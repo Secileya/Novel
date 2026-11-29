@@ -3,109 +3,24 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "5d4b338d173987e911b81607ea516398daf4180d",
-  "sourceTreeSha": "a730b262381afdb78856218d4fb0d01af0ea9d77",
-  "previousSourceCommit": "5fa985564faac120aa542348fde77e1244d6ae7e",
+  "sourceCommit": "04a8a3ffe5b66419d5316d02d3c607acc5af3fda",
+  "sourceTreeSha": "24d6bb0d45eca1c9ab6888632b52f7934eeb6274",
+  "previousSourceCommit": "5d4b338d173987e911b81607ea516398daf4180d",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/00_最新版閱讀導航.md",
-      "sha": "96830a2b4eeb0213c4cd9c89a29a230c24a5c7e2",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "13fe9915d35fb3d5f4d0a40cd3b08e4ea19f82b2",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_001.md",
-      "sha": "3fc1cb7ccc3b5b3a81b0ce25be9b35af9b498005",
+      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
+      "sha": "eea77e29d12945e3039e9feef92b5db5cfa25e6b",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_002.md",
-      "sha": "edee2ef84a20d6d5ea7f05490bad22d645fa37ac",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_003.md",
-      "sha": "1dda12dffc121d0d368c3eb86d51109cb565623d",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_004.md",
-      "sha": "c59674cda794e5d9702e91d2c219f549d94861d9",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_005.md",
-      "sha": "4b8b21b8a95f46fd657f49c49514097c9fb02d84",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_006.md",
-      "sha": "afb2838abfda1f56d4451d1f8626abc3975922fd",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_007.md",
-      "sha": "9eb7de614ab2d4ee1575617081791bbac7b7b11c",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_008.md",
-      "sha": "557bd58113f4438ff2df2fc00bc6761fbe547543",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_009.md",
-      "sha": "57953f465dc6e7aaddf4b45026f66fe775cdd2c8",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_010.md",
-      "sha": "90563a5bd1f0ba37c143262b177943144bb99ac8",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_011.md",
-      "sha": "85dccb8b7919aab4f438de9abd127fc180e22aac",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_012.md",
-      "sha": "5239c85ca041a673060a98856c18d58c14e8efcd",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_013.md",
-      "sha": "bd90812c87962e166f0426de42ca6ce77a0c5307",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_014.md",
-      "sha": "ebda36b265fc5ddd41a432913bc31d9e123546b0",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_015.md",
-      "sha": "e8b7b6670c03769c673ac4cfaad25c867156c39c",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_016.md",
-      "sha": "90a02a14d35e89090ea8d4f94c5c923bfd37527e",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_017.md",
-      "sha": "d5c4068184de414c53f2794e597e7050cf7021ef",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_018.md",
-      "sha": "2cfd6d6e8b26277b29b8fe04afa1995f396d6f66",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_019.md",
-      "sha": "53a9e0261bb49c122c0fe14810cb1effff94fb32",
-      "change": "modified"
+      "path": "小說/家庭總檔/03_互動文案/97_芙蘭妮雅_獨立情境文案.md",
+      "sha": "80801af9f41832fe3b24290f6fca20f3b3516d11",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -122,8 +37,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "7b38c3247b84412eb04c3ef8198d7f4e21862bdd",
-      "size": 137191
+      "sha": "13fe9915d35fb3d5f4d0a40cd3b08e4ea19f82b2",
+      "size": 137923
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
@@ -152,8 +67,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "fcdb7b21c52016f8aa0aadc205656c1fcaec9061",
-      "size": 24940
+      "sha": "eea77e29d12945e3039e9feef92b5db5cfa25e6b",
+      "size": 25430
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
@@ -899,6 +814,11 @@
       "path": "小說/家庭總檔/03_互動文案/08_九人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅×法月懷×璃安×小曦×芙蘭妮雅×朔凜月×洛琪莉卡.md",
       "sha": "f33722ddddb076a05e7e2385e54128824911b0ae",
       "size": 60368
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/97_芙蘭妮雅_獨立情境文案.md",
+      "sha": "80801af9f41832fe3b24290f6fca20f3b3516d11",
+      "size": 6740
     },
     {
       "path": "小說/家庭總檔/03_互動文案/98_朔凜月與洛琪莉卡_舊對話演出素材_2026-10-15.md",
