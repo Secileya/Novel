@@ -3,14 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "c7b7ae0e5e1cd55787efac936b2dfc9304af5d56",
-  "sourceTreeSha": "dd1fdf80a2158f7d94adc96401faf5704412aca1",
-  "previousSourceCommit": "04a8a3ffe5b66419d5316d02d3c607acc5af3fda",
+  "sourceCommit": "00544cd922b053c26e34d66e108c6ad85353ac65",
+  "sourceTreeSha": "47c73ea43f0458bb68830bb0a4f888fa05655ff8",
+  "previousSourceCommit": "c7b7ae0e5e1cd55787efac936b2dfc9304af5d56",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/14_塞希莉雅少女感俏皮感與完整人格表現補充.md",
-      "sha": "db5452851765d9bd3b40909ab32ac27aaa6e259f",
-      "change": "added"
+      "sha": "c68389579cc91314a23b53f10777b876d393bd44",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -1017,8 +1017,8 @@
     },
     {
       "path": "小說/家庭總檔/14_塞希莉雅少女感俏皮感與完整人格表現補充.md",
-      "sha": "db5452851765d9bd3b40909ab32ac27aaa6e259f",
-      "size": 27338
+      "sha": "c68389579cc91314a23b53f10777b876d393bd44",
+      "size": 33685
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
