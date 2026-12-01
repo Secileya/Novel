@@ -3,23 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "04a8a3ffe5b66419d5316d02d3c607acc5af3fda",
-  "sourceTreeSha": "24d6bb0d45eca1c9ab6888632b52f7934eeb6274",
-  "previousSourceCommit": "5d4b338d173987e911b81607ea516398daf4180d",
+  "sourceCommit": "c7b7ae0e5e1cd55787efac936b2dfc9304af5d56",
+  "sourceTreeSha": "dd1fdf80a2158f7d94adc96401faf5704412aca1",
+  "previousSourceCommit": "04a8a3ffe5b66419d5316d02d3c607acc5af3fda",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "13fe9915d35fb3d5f4d0a40cd3b08e4ea19f82b2",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "eea77e29d12945e3039e9feef92b5db5cfa25e6b",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/97_芙蘭妮雅_獨立情境文案.md",
-      "sha": "80801af9f41832fe3b24290f6fca20f3b3516d11",
+      "path": "小說/家庭總檔/14_塞希莉雅少女感俏皮感與完整人格表現補充.md",
+      "sha": "db5452851765d9bd3b40909ab32ac27aaa6e259f",
       "change": "added"
     }
   ],
@@ -1024,6 +1014,11 @@
       "path": "小說/家庭總檔/13_跨世界力量體系與客觀層級差_共通寫作準則.md",
       "sha": "0d636c1dc8b562e1be1228d8d73b85c03d6fb189",
       "size": 25621
+    },
+    {
+      "path": "小說/家庭總檔/14_塞希莉雅少女感俏皮感與完整人格表現補充.md",
+      "sha": "db5452851765d9bd3b40909ab32ac27aaa6e259f",
+      "size": 27338
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
