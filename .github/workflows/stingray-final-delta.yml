@@ -19,7 +19,7 @@ jobs:
           python - <<'PY'
           import subprocess,hashlib,json,zipfile
           from pathlib import Path
-          pairs=[('c8af483edbb79fcb927111d1ad0017638fe27edb','04474db91ce20f6eba68ee146c52528828569e69')]
+          pairs=[('04474db91ce20f6eba68ee146c52528828569e69','ecbe947c996e76a9ec1b102b9589e509371dff72')]
           def tree(ref):
               d={}
               for row in subprocess.check_output(['git','ls-tree','-r','-l','-z',ref]).split(b'\0'):
