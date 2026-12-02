@@ -3,24 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "630e81dd1e1353cc38401e2e3544e1be8f61d5bb",
-  "sourceTreeSha": "8e1bb8ad3a8efe3c32b267645c7c6111be874534",
-  "previousSourceCommit": "8cb85939897cba89ae68bd09406af7082573e9a6",
+  "sourceCommit": "01c57a9e173a41116285fe962cb220bd628ab1cd",
+  "sourceTreeSha": "18a5c0177a9ffcabaec6ade2919e478903a0c7d9",
+  "previousSourceCommit": "630e81dd1e1353cc38401e2e3544e1be8f61d5bb",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "f07e1609ec31ffb188c358ae54324061ac43bb11",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "3f7f6432301f9f83f1a41397d080b14dd410932e",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/04_五人組/00_五人組索引.md",
-      "sha": "1adfbfee96d83266419b8e982769c3f2516b21c7",
-      "change": "modified"
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第3版_2026-12-02.md",
+      "sha": "751037168300a6f24366de2c04dc2f6336d82738",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -424,6 +414,11 @@
       "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第2版_2026-12-02.md",
       "sha": "4b5b949f9405085fafc0d7452b0557b1ff341528",
       "size": 3556
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第3版_2026-12-02.md",
+      "sha": "751037168300a6f24366de2c04dc2f6336d82738",
+      "size": 5360
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/33_法月懷×璃安×芙蘭妮雅_第1版_原稿_2026-11-09.md",
