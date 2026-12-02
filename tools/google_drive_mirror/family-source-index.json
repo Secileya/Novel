@@ -3,18 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "7ca5a0fb5108f53b9a5528fd45c0edd4e8467558",
-  "sourceTreeSha": "fdd109b77262f3074851b92cde9b64731b134d13",
-  "previousSourceCommit": "eda947b55fb42e32cc0861fd080794d1b5f5971c",
+  "sourceCommit": "79393351f4bd78802acaa68776b86bd0693be24f",
+  "sourceTreeSha": "abc08b1a873a04a3a454375f7efbdf5cf1631f9c",
+  "previousSourceCommit": "7ca5a0fb5108f53b9a5528fd45c0edd4e8467558",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_20261202_塞希莉雅補錄自檢與接續.md",
-      "sha": "ea65cdec6f0df84a0d8d44244b947e058c4f96ca",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "b119e79941ea89fc2aa248870630648d59ab704a",
+      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
+      "sha": "1fbf681d175c61499b5ecf87f664c27536a217bd",
       "change": "modified"
     }
   ],
@@ -42,8 +37,8 @@
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "6e1a4a1d158d0330f9ebafd8ca1e2a25204a3059",
-      "size": 6290
+      "sha": "1fbf681d175c61499b5ecf87f664c27536a217bd",
+      "size": 8000
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
