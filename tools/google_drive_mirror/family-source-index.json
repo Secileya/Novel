@@ -3,14 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "01c57a9e173a41116285fe962cb220bd628ab1cd",
-  "sourceTreeSha": "18a5c0177a9ffcabaec6ade2919e478903a0c7d9",
-  "previousSourceCommit": "630e81dd1e1353cc38401e2e3544e1be8f61d5bb",
+  "sourceCommit": "7bed3084397e6924cc212891bc81b4970cdcea5c",
+  "sourceTreeSha": "73b2022d6566de1a8cfb9c76abef6f259a751833",
+  "previousSourceCommit": "01c57a9e173a41116285fe962cb220bd628ab1cd",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第3版_2026-12-02.md",
-      "sha": "751037168300a6f24366de2c04dc2f6336d82738",
-      "change": "added"
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
+      "sha": "956713cd0b28040709a9e92579fb18f4583d0c2e",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -192,8 +192,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
-      "sha": "3aa63fa98b8f6f61c1e2647bfa391c94ac7fc05b",
-      "size": 11935
+      "sha": "956713cd0b28040709a9e92579fb18f4583d0c2e",
+      "size": 13872
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/02_絲蒂莉雅×薇絲莉雅×法月懷.md",
