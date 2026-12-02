@@ -3,23 +3,33 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "ddc4c913fad6450717a049d41a5358cba1627e40",
-  "sourceTreeSha": "4da05c9d143a94ed0693972239fae88a8e18d371",
-  "previousSourceCommit": "a2976b452443b139995aed2c5897c4b953969f0d",
+  "sourceCommit": "06375dad86487e939ef5ff3c0806725c2989b8ea",
+  "sourceTreeSha": "9966df67b363b8fc448887d523880eb5c95b2b91",
+  "previousSourceCommit": "ddc4c913fad6450717a049d41a5358cba1627e40",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "ed88cce3c67d3411e8abab6dc6bd5a2c497c69d9",
+      "sha": "49fff5dc911261a1421d41e2dc81f3aa0a835004",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "8e953f2c700d871f71fffe405feb3d664237cbbc",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "6ad1dfb24aaf3391f0aa854063a208ffbc924093",
+      "sha": "45c7eec123cfb395bd4f2065f830e31086da7aab",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/00_三人組索引.md",
-      "sha": "e14b8d5bd2b204dc55cd2d2ef87796b1de9b8835",
+      "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
+      "sha": "d5dfb2cebaa692ae4a3035707d5e154ce572fd60",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/01_兩人組/18_塞希莉雅×芙蘭妮雅.md",
+      "sha": "5969739a30ef6a7027959b08af5460c36b493c12",
       "change": "modified"
     }
   ],
@@ -42,8 +52,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "ed88cce3c67d3411e8abab6dc6bd5a2c497c69d9",
-      "size": 142112
+      "sha": "49fff5dc911261a1421d41e2dc81f3aa0a835004",
+      "size": 142996
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
@@ -52,8 +62,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "b713fcf96a42d1ce45a4fc5dca106ecfe2e010c6",
-      "size": 1149045
+      "sha": "8e953f2c700d871f71fffe405feb3d664237cbbc",
+      "size": 1150541
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -72,13 +82,13 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "6ad1dfb24aaf3391f0aa854063a208ffbc924093",
-      "size": 25931
+      "sha": "45c7eec123cfb395bd4f2065f830e31086da7aab",
+      "size": 26365
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
-      "sha": "b0d8b4fde7bb4feaa0c2ee865314e4f8a7fb3f21",
-      "size": 3973
+      "sha": "d5dfb2cebaa692ae4a3035707d5e154ce572fd60",
+      "size": 4109
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/01_絲蒂莉雅×薇絲莉雅.md",
@@ -167,8 +177,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/18_塞希莉雅×芙蘭妮雅.md",
-      "sha": "6bc62f20f3ba75b111ab5f30321d96c49e706f84",
-      "size": 436
+      "sha": "5969739a30ef6a7027959b08af5460c36b493c12",
+      "size": 1151
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/19_法月懷×芙蘭妮雅.md",
