@@ -131,5 +131,22 @@ test('Raw upload recovers orphan created before checkpoint, with no duplicate', 
   assert.equal(c.nsUpload_(x,p,x.git.files[p]),'ORPHAN');assert.equal(creates,0);
 });
 
+test('Temporary transport failures are retried for reads', () => {
+  const c=context();c.props.NOVEL_GITHUB_TOKEN='TEST-TOKEN';let calls=0;
+  c.UrlFetchApp={fetch:()=>{if(++calls<3)throw Error('temporary transport failure');return {getResponseCode:()=>200};}};
+  assert.equal(c.nsFetch_('https://api.github.com/user').getResponseCode(),200);assert.equal(calls,3);
+});
+test('Git snapshot reuse requires the live head to match the saved snapshot', () => {
+  const c=context();let head='1'.repeat(40), treeReads=0, cache=null;
+  const tree='a'.repeat(40), path='小說/測試.txt';
+  c.nsGh_=p=>{if(p.startsWith('/git/ref/'))return {object:{sha:head}};
+    if(p.startsWith('/git/commits/'))return {tree:{sha:tree}};
+    treeReads++;return {sha:tree,truncated:false,tree:[{type:'blob',mode:'100644',path,sha:'b'.repeat(40),size:10}]};};
+  const file={getBlob:()=>({getDataAsString:()=>cache}),setContent:value=>{cache=value;}};
+  const folder={getFilesByName:()=>{let present=!!cache;return {hasNext:()=>present,next:()=>{present=false;return file;}};},createFile:(_name,value)=>{cache=value;}};
+  assert.equal(c.nsSnapshot_(folder).files[path].size,10);
+  assert.equal(c.nsSnapshot_(folder).head,head);assert.equal(treeReads,1);
+  head='2'.repeat(40);assert.equal(c.nsSnapshot_(folder).head,head);assert.equal(treeReads,2);
+});
 fs.writeFileSync(path.join(__dirname,'OFFLINE_TEST_RESULTS.json'),JSON.stringify({generatedAt:new Date().toISOString(),passed:results.filter(x=>x.passed).length,total:results.length,results},null,2));
 for(const r of results) console.log(`${r.passed?'PASS':'FAIL'} ${r.name}${r.passed?'':'\n'+r.error}`);

@@ -44,13 +44,17 @@ function nsSkip_(name) {
 function nsFetch_(url, method, body, google) {
   var token = google ? ScriptApp.getOAuthToken() : PropertiesService.getScriptProperties().getProperty('NOVEL_GITHUB_TOKEN');
   if (!token) throw Error('Missing NOVEL_GITHUB_TOKEN in Script Properties');
-  var options = {method: method || 'get', muteHttpExceptions: true,
+  var options = {method: method || 'get', muteHttpExceptions: true, timeoutSeconds: 25,
     headers: {Authorization: 'Bearer ' + token}};
   if (!google) { options.headers.Accept = 'application/vnd.github+json'; options.headers['X-GitHub-Api-Version'] = '2022-11-28'; }
   if (body !== undefined) { options.contentType = 'application/json'; options.payload = JSON.stringify(body); }
   var r, code;
   for (var attempt = 0; attempt < 3; attempt++) {
-    r = UrlFetchApp.fetch(url, options); code = r.getResponseCode();
+    try { r = UrlFetchApp.fetch(url, options); code = r.getResponseCode(); }
+    catch (transportError) {
+      if (options.method !== 'get' || attempt === 2) throw transportError;
+      Utilities.sleep(250 * Math.pow(2, attempt)); continue;
+    }
     if (code < 500 && code !== 429) break;
     if (attempt < 2) Utilities.sleep(250 * Math.pow(2, attempt));
   }
@@ -69,13 +73,33 @@ function nsIdentity_() {
   if (u.login !== NS.account) throw Error('GitHub token must belong to Secileya');
   if (NS.repo !== 'Secileya/Novel' || NS.main !== 'main' || NS.review === 'main' || !/^repair\//.test(NS.review)) throw Error('Repository/branch guard failed');
 }
-function nsSnapshot_() {
-  var c = nsGh_('/commits/' + encodeURIComponent(NS.main));
-  var t = nsGh_('/git/trees/' + c.commit.tree.sha + '?recursive=1');
+function nsSnapshot_(folder) {
+  var ref = NS.main.split('/').map(encodeURIComponent).join('/');
+  var head = nsGh_('/git/ref/heads/' + ref).object.sha;
+  var cache, cached;
+  if (folder) {
+    var existing = folder.getFilesByName('github-snapshot-cache.json');
+    if (existing.hasNext()) {
+      cache = existing.next();
+      if (existing.hasNext()) throw Error('Duplicate GitHub snapshot cache files');
+      try { cached = JSON.parse(cache.getBlob().getDataAsString('UTF-8')); }
+      catch (invalidCache) { cached = null; }
+      if (cached && cached.repo === NS.repo && cached.head === head && /^[a-f0-9]{40}$/.test(cached.tree) &&
+          cached.files && Object.keys(cached.files).length === cached.fileCount) return cached;
+    }
+  }
+  var commit = nsGh_('/git/commits/' + head);
+  var t = nsGh_('/git/trees/' + commit.tree.sha + '?recursive=1');
   if (t.truncated) throw Error('Truncated Git tree: refusing an incomplete snapshot');
+  if (t.sha !== commit.tree.sha) throw Error('Git snapshot tree mismatch');
   var files = {};
-  t.tree.forEach(function(x) { if (x.type === 'blob') files[nsPath_(x.path)] = x; });
-  return {head: c.sha, tree: c.commit.tree.sha, files: files};
+  t.tree.forEach(function(x) {
+    if (x.type === 'blob') files[nsPath_(x.path)] = {sha: x.sha, mode: x.mode, size: x.size};
+  });
+  var snapshot = {repo: NS.repo, head: head, tree: commit.tree.sha, fileCount: Object.keys(files).length, files: files};
+  if (cache) cache.setContent(JSON.stringify(snapshot));
+  else if (folder) folder.createFile('github-snapshot-cache.json', JSON.stringify(snapshot), 'application/json');
+  return snapshot;
 }
 function nsGitBytes_(sha) {
   var b = nsGh_('/git/blobs/' + sha);
@@ -132,7 +156,7 @@ function nsRun_(direction, fn) {
   try {
     nsIdentity_(); c = nsLoad_();
     c.state.lastRun = {direction: direction, startedAt: new Date().toISOString(), status: 'RUNNING'};
-    c.git = nsSnapshot_(); c.state.latestObservedHead = c.git.head;
+    c.git = nsSnapshot_(c.folder); c.state.latestObservedHead = c.git.head;
     var result = fn(c);
     c.state.lastRun.status = 'CHECKPOINTED'; c.state.lastRun.result = result;
     nsSave_(c); nsPublishIndex_(c); console.log(JSON.stringify(result)); return result;
@@ -175,7 +199,7 @@ function setupNovelSync() {
       if (s.watch[x.drive_id]) s.watch[x.drive_id].aliasOnly = true;
       else s.watch[x.drive_id] = {path: x.path, baseGit: x.git_blob_sha, seeded: true, representation: x.verification};
     });
-    var snapshot = nsSnapshot_(); s.importedReceipts = [];
+    var snapshot = nsSnapshot_(root); s.importedReceipts = [];
     NS.receipts.forEach(function(id) {
       var raw = DriveApp.getFileById(id).getBlob().getBytes(), data = JSON.parse(nsText_(raw));
       var rows = data.receipts || data.entries;
@@ -587,7 +611,7 @@ function nsMainAllowed_(path, approval, meta) {
 }
 function nsWriteMain_(c, id, r, path, expectedBlob) {
   c.mainReviewReason = null;
-  var fresh = nsSnapshot_(), current = fresh.files[path];
+  var fresh = nsSnapshot_(c.folder), current = fresh.files[path];
   if ((current ? current.sha : null) !== expectedBlob) return null;
   if (current && current.mode !== '100644' && current.mode !== '100755') { c.mainReviewReason = 'UNSUPPORTED_GIT_MODE'; return null; }
   if (!current && nsGh_('/commits?path=' + encodeURIComponent(path) + '&per_page=1').length) {
@@ -601,7 +625,7 @@ function nsWriteMain_(c, id, r, path, expectedBlob) {
     tree: tree.sha, parents: [fresh.head]});
   try { nsGh_('/git/refs/heads/' + NS.main.split('/').map(encodeURIComponent).join('/'), 'patch', {sha: next.sha, force: false}); }
   catch (e) { if (e.httpStatus === 409 || e.httpStatus === 422) return null; throw e; }
-  var after = nsSnapshot_();
+  var after = nsSnapshot_(c.folder);
   if (!after.files[path] || after.files[path].sha !== r.sha) throw Error('Main readback mismatch');
   if (nsSha_(nsGitBytes_(r.sha)) !== r.sha) throw Error('Main bytes readback mismatch');
   nsReceipt_(c, 'D2MAIN:' + id + ':' + r.sha, {direction: 'DRIVE_TO_MAIN', driveId: id,

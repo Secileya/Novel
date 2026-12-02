@@ -123,7 +123,7 @@ function nsMainAllowed_(path, approval, meta) {
 }
 function nsWriteMain_(c, id, r, path, expectedBlob) {
   c.mainReviewReason = null;
-  var fresh = nsSnapshot_(), current = fresh.files[path];
+  var fresh = nsSnapshot_(c.folder), current = fresh.files[path];
   if ((current ? current.sha : null) !== expectedBlob) return null;
   if (current && current.mode !== '100644' && current.mode !== '100755') { c.mainReviewReason = 'UNSUPPORTED_GIT_MODE'; return null; }
   if (!current && nsGh_('/commits?path=' + encodeURIComponent(path) + '&per_page=1').length) {
@@ -137,7 +137,7 @@ function nsWriteMain_(c, id, r, path, expectedBlob) {
     tree: tree.sha, parents: [fresh.head]});
   try { nsGh_('/git/refs/heads/' + NS.main.split('/').map(encodeURIComponent).join('/'), 'patch', {sha: next.sha, force: false}); }
   catch (e) { if (e.httpStatus === 409 || e.httpStatus === 422) return null; throw e; }
-  var after = nsSnapshot_();
+  var after = nsSnapshot_(c.folder);
   if (!after.files[path] || after.files[path].sha !== r.sha) throw Error('Main readback mismatch');
   if (nsSha_(nsGitBytes_(r.sha)) !== r.sha) throw Error('Main bytes readback mismatch');
   nsReceipt_(c, 'D2MAIN:' + id + ':' + r.sha, {direction: 'DRIVE_TO_MAIN', driveId: id,

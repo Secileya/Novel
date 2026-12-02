@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T16:13:21.014Z",
-  "passed": 20,
-  "total": 20,
+  "generatedAt": "2026-12-02T16:38:29.799Z",
+  "passed": 22,
+  "total": 22,
   "results": [
     {
       "name": "Git blob hash preserves Unicode, BOM, CRLF and binary bytes",
@@ -81,6 +81,14 @@
     },
     {
       "name": "Raw upload recovers orphan created before checkpoint, with no duplicate",
+      "passed": true
+    },
+    {
+      "name": "Temporary transport failures are retried for reads",
+      "passed": true
+    },
+    {
+      "name": "Git snapshot reuse requires the live head to match the saved snapshot",
       "passed": true
     }
   ]
