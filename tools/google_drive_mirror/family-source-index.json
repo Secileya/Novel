@@ -3,34 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "06375dad86487e939ef5ff3c0806725c2989b8ea",
-  "sourceTreeSha": "9966df67b363b8fc448887d523880eb5c95b2b91",
-  "previousSourceCommit": "ddc4c913fad6450717a049d41a5358cba1627e40",
+  "sourceCommit": "8cb85939897cba89ae68bd09406af7082573e9a6",
+  "sourceTreeSha": "4121a1662023841d2731582bb6f9ee5e1614e617",
+  "previousSourceCommit": "06375dad86487e939ef5ff3c0806725c2989b8ea",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "49fff5dc911261a1421d41e2dc81f3aa0a835004",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "8e953f2c700d871f71fffe405feb3d664237cbbc",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "45c7eec123cfb395bd4f2065f830e31086da7aab",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
-      "sha": "d5dfb2cebaa692ae4a3035707d5e154ce572fd60",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/01_兩人組/18_塞希莉雅×芙蘭妮雅.md",
-      "sha": "5969739a30ef6a7027959b08af5460c36b493c12",
-      "change": "modified"
+      "path": "小說/家庭總檔/03_互動文案/04_五人組/128_塞希莉雅×法月懷×小曦×芙蘭妮雅×瑟莉思媞.md",
+      "sha": "927eacefeeb751f23d6208b3d9ebe1aeb847da42",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -724,6 +704,11 @@
       "path": "小說/家庭總檔/03_互動文案/04_五人組/127_塞希莉雅×法月懷×朔凜月×芙蘭妮雅×瑟莉思媞.md",
       "sha": "9c3035307406c099dab329dadb62a3fb666bf3f6",
       "size": 5085
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/04_五人組/128_塞希莉雅×法月懷×小曦×芙蘭妮雅×瑟莉思媞.md",
+      "sha": "927eacefeeb751f23d6208b3d9ebe1aeb847da42",
+      "size": 6924
     },
     {
       "path": "小說/家庭總檔/03_互動文案/04_五人組/12_絲蒂莉雅×薇絲莉雅×璃安×小曦×芙蘭妮雅.md",
