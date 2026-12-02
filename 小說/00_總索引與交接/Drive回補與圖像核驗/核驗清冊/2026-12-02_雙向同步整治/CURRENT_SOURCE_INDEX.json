@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "repository": "Secileya/Novel",
-  "source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
-  "generated_at": "2026-12-02T11:09:16.848755+00:00",
+  "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+  "generated_at": "2026-12-02T11:16:38.770167+00:00",
   "scope": "One record per original Git path. A null Drive ID is unresolved, not a proven missing file.",
   "reading_rule": "Use the unique Drive ID only when status is VERIFIED_DRIVE and its current source SHA remains valid; otherwise use the pinned GitHub source or report MIRROR_PENDING. Never substitute stale reading volumes or ZIP.",
-  "pinned_github_prefix": "https://github.com/Secileya/Novel/blob/84b1a6714a7b11eb54c7739f4b1a9d9e2012744b/",
+  "pinned_github_prefix": "https://github.com/Secileya/Novel/blob/b151305ae178d69ef6012eae38367a12482fa342/",
   "counts": {
     "DRIVE_MAPPING_PENDING": 4109,
-    "VERIFIED_DRIVE": 639
+    "VERIFIED_DRIVE": 640
   },
   "entries": [
     {
@@ -104,8 +104,8 @@
     },
     {
       "path": "AGENTS.md",
-      "git_blob_sha": "24917de8c64e89be0d1359c7b923bfc23f8d08b7",
-      "drive_id": "1HClvZ_GiOuEFEsjwyU85gRFK2Dq9-HZx",
+      "git_blob_sha": "b964b5309d8b3fec57221d19b8d917345c173815",
+      "drive_id": "1qJhfNnqjb1b5HIzAXoYFtu5SQv3jX_Yg",
       "status": "VERIFIED_DRIVE",
       "verification": "raw_bytes_git_sha1_sha256_length"
     },
@@ -160,8 +160,8 @@
     },
     {
       "path": "tools/google_drive_mirror/family-source-index.json",
-      "git_blob_sha": "3cd1abbee5667d358943028c7745e23ccf013394",
-      "drive_id": "1BD-5GNDugEv988dRNtvNzoWj5MqVFhNr",
+      "git_blob_sha": "617b6f9fdaaa7190b84a676ba5f90fb20ddcd051",
+      "drive_id": "1UKPxZ3Xt4Dr0sy5PRUuMped27jamcRo4",
       "status": "VERIFIED_DRIVE",
       "verification": "raw_bytes_git_sha1_sha256_length"
     },
@@ -6712,7 +6712,7 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "git_blob_sha": "f07e1609ec31ffb188c358ae54324061ac43bb11",
+      "git_blob_sha": "b4b9eec21f8decc62d4c5f9290ff1427d1b165ff",
       "drive_id": "1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8",
       "status": "VERIFIED_DRIVE",
       "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs"
@@ -7216,8 +7216,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "git_blob_sha": "3f7f6432301f9f83f1a41397d080b14dd410932e",
-      "drive_id": "1LB0V25zoZ5cyJ4bUNpvsCCXLfyzcBYkV",
+      "git_blob_sha": "f549cd8c48b5d2d164cf314e9792097db8df8403",
+      "drive_id": "1BZ992jljLtrdm_m7q_8yQ5RqRkrRT6Fp",
       "status": "VERIFIED_DRIVE",
       "verification": "raw_bytes_git_sha1_sha256_length"
     },
@@ -7398,10 +7398,10 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
-      "git_blob_sha": "3aa63fa98b8f6f61c1e2647bfa391c94ac7fc05b",
+      "git_blob_sha": "956713cd0b28040709a9e92579fb18f4583d0c2e",
       "drive_id": "1aYVri-vx45UhfcC4XrYmsZR1FM0uUwxj",
       "status": "VERIFIED_DRIVE",
-      "verification": "source_body_exact_after_line_ending_normalization; wrapper differs"
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs"
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/02_絲蒂莉雅×薇絲莉雅×法月懷.md",
@@ -7710,6 +7710,13 @@
       "drive_id": "1GjrndbsRRepHTUv3KsQSnngRFQjQOkHu",
       "status": "VERIFIED_DRIVE",
       "verification": "source_body_exact_after_line_ending_normalization; wrapper differs"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第3版_2026-12-02.md",
+      "git_blob_sha": "751037168300a6f24366de2c04dc2f6336d82738",
+      "drive_id": "1l3GE6Dx35XbrCOn82FfHWYLRJTH4Oa_N",
+      "status": "VERIFIED_DRIVE",
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs"
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/33_法月懷×璃安×芙蘭妮雅_第1版_原稿_2026-11-09.md",
@@ -33247,5 +33254,6 @@
       "status": "DRIVE_MAPPING_PENDING",
       "verification": null
     }
-  ]
+  ],
+  "previous_source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b"
 }

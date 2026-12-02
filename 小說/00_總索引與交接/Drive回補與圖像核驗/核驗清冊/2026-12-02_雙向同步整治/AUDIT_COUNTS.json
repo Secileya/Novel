@@ -1,6 +1,6 @@
 {
-  "source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
-  "main_paths": 4748,
+  "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+  "main_paths": 4749,
   "root_folder_pages": 300,
   "root_files": 3294,
   "ecbe_raw_revalidated": 550,
@@ -12,11 +12,17 @@
   "reused_outside_ecbe_raw": 55,
   "reused_outside_ecbe_embedded_body": 30,
   "old_183_paths_remaining_unresolved": 96,
-  "whole_library_drive_verified_paths": 639,
+  "whole_library_drive_verified_paths": 640,
   "whole_library_mapping_pending": 4109,
   "reverse_existing_same_bytes": 23,
   "reverse_new_source_documents": 9,
   "reverse_variant_groups": 2,
   "parallel_project_divergence": 1,
-  "full_library_complete": false
+  "full_library_complete": false,
+  "previous_source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+  "latest_followup_paths": 6,
+  "latest_followup_uploads": 3,
+  "latest_followup_reused": 3,
+  "total_source_uploads": 6,
+  "ecbe_matches_current_main_final": 548
 }

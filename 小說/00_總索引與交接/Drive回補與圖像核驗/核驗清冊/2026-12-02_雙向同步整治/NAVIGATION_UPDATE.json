@@ -1,0 +1,12 @@
+{
+  "document_id": "1o0TBpXigKIhrDCZcC4UCyavcfeALlxlBpAutYnmbOR8",
+  "url": "https://docs.google.com/document/d/1o0TBpXigKIhrDCZcC4UCyavcfeALlxlBpAutYnmbOR8",
+  "operation": "Prepended current-index pointer; preserved all existing text",
+  "revision_before": "AHj4eMQovCMla6am8nm4I_T3qQchUFwOV-VCstPq-y8W4KVx35UHXQIZqShrPGkX6_RaW4Z7E4v6OWcVivP1zs5upMr1R-Cmfmka5R7dFF0g",
+  "revision_after": "AHj4eMRkugzNRt1410mhuiS0oTJYEbi8kDTeOh8YmfAmogTEou-TRbdZeJ7s3JqcGLNj6C9NsiOBK2E-4MkKkPrDOjGjgvX58Luuovhj9BRd",
+  "inserted_text": "【2026-12-02 雙向整治｜目前有效定位入口】\n先查唯一有效路徑定位索引：https://drive.google.com/file/d/1Ok1DzG6jnxJnEcBmuqSM7ZjIaTN4yttv/view?usp=drivesdk\n索引來源 main b151305ae178d69ef6012eae38367a12482fa342，共4749條原始路徑；640條有已驗Drive目標，其餘4109條待核，不等同缺件。讀取時核對原始路徑與Git blob SHA，無已驗目標則讀釘選GitHub來源或回報MIRROR_PENDING，不拿舊分卷或ZIP代替。後續接續收據：https://drive.google.com/drive/folders/1FCBC2cEi0U2IbE7bNTp9cNTj9fG_KjpV\nDrive獨有九份《全球劇變》重啟原件與兩組版本差異已存隔離待審：https://github.com/Secileya/Novel/pull/28；未合併main。下方2026-11-25驗收終點仍保留作歷史，不代表今日全庫完成。\n\n",
+  "original_text_preserved": true,
+  "index_id": "1Ok1DzG6jnxJnEcBmuqSM7ZjIaTN4yttv",
+  "checkpoint_folder_id": "1FCBC2cEi0U2IbE7bNTp9cNTj9fG_KjpV",
+  "draft_pr_url": "https://github.com/Secileya/Novel/pull/28"
+}

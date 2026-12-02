@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+  "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
   "generated_at": "2026-12-02T11:09:16.848755+00:00",
   "receipts": [
     {
@@ -27,7 +27,7 @@
       "git_blob_sha": "24917de8c64e89be0d1359c7b923bfc23f8d08b7",
       "sha256": "adbf05ddf080b2ab5f6e3bdbdec5205870c93b24ff7188dc93456d8099eed60c",
       "manifest_matches": true,
-      "matches_current_main": true,
+      "matches_current_main": false,
       "verification": "raw_bytes_git_sha1_sha256_length",
       "action": "verified_existing",
       "evidence_file": "ecbe-550-receipts.json",
@@ -11523,7 +11523,7 @@
       "evidence_file": "mirror-34-audit.json",
       "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
       "checked_at": "2026-12-02T11:09:16.848755+00:00",
-      "matches_current_main": true,
+      "matches_current_main": false,
       "producer": "Codex manual reconciliation; not a scheduled automation result"
     },
     {
@@ -11882,7 +11882,7 @@
       "action": "verified_uploaded",
       "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
       "checked_at": "2026-12-02T11:09:16.848755+00:00",
-      "matches_current_main": true,
+      "matches_current_main": false,
       "producer": "Codex manual reconciliation; not a scheduled automation result"
     },
     {
@@ -11896,7 +11896,7 @@
       "action": "verified_existing",
       "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
       "checked_at": "2026-12-02T11:09:16.848755+00:00",
-      "matches_current_main": true,
+      "matches_current_main": false,
       "producer": "Codex manual reconciliation; not a scheduled automation result"
     },
     {
@@ -11910,7 +11910,7 @@
       "action": "verified_uploaded",
       "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
       "checked_at": "2026-12-02T11:09:16.848755+00:00",
-      "matches_current_main": true,
+      "matches_current_main": false,
       "producer": "Codex manual reconciliation; not a scheduled automation result"
     },
     {
@@ -11940,6 +11940,98 @@
       "checked_at": "2026-12-02T11:09:16.848755+00:00",
       "matches_current_main": true,
       "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "AGENTS.md",
+      "git_blob_sha": "b964b5309d8b3fec57221d19b8d917345c173815",
+      "bytes": 10652,
+      "sha256": "96d4467b8053917735b0b48c00519a4aabd534a56e4dfd7dab038e91d7dd268c",
+      "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+      "drive_id": "1qJhfNnqjb1b5HIzAXoYFtu5SQv3jX_Yg",
+      "url": "https://docs.google.com/document/d/1qJhfNnqjb1b5HIzAXoYFtu5SQv3jX_Yg/edit?usp=drivesdk&ouid=107172445644695482882&rtpof=true&sd=true",
+      "action": "verified_uploaded",
+      "verification": "raw_bytes_git_sha1_sha256_length",
+      "source_commit_checked": "b151305ae178d69ef6012eae38367a12482fa342",
+      "checked_at": "2026-12-02T11:16:38.770167+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "tools/google_drive_mirror/family-source-index.json",
+      "git_blob_sha": "617b6f9fdaaa7190b84a676ba5f90fb20ddcd051",
+      "bytes": 44023,
+      "sha256": "331165991443c2b1a9b6db13ed06e29f625ab8fe5989b220114aaca5a3bf444d",
+      "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+      "drive_id": "1UKPxZ3Xt4Dr0sy5PRUuMped27jamcRo4",
+      "url": "https://drive.google.com/file/d/1UKPxZ3Xt4Dr0sy5PRUuMped27jamcRo4/view?usp=drivesdk",
+      "action": "verified_uploaded",
+      "verification": "raw_bytes_git_sha1_sha256_length",
+      "source_commit_checked": "b151305ae178d69ef6012eae38367a12482fa342",
+      "checked_at": "2026-12-02T11:16:38.770167+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "git_blob_sha": "b4b9eec21f8decc62d4c5f9290ff1427d1b165ff",
+      "bytes": 144868,
+      "sha256": "f730beadd72b5150a970e90f2f6726ffcad1087c6cd44fe601aa3c2f47879e97",
+      "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+      "drive_id": "1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8",
+      "url": "https://drive.google.com/file/d/1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8/view",
+      "action": "verified_existing",
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs",
+      "source_commit_checked": "b151305ae178d69ef6012eae38367a12482fa342",
+      "checked_at": "2026-12-02T11:16:38.770167+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
+      "git_blob_sha": "f549cd8c48b5d2d164cf314e9792097db8df8403",
+      "bytes": 28503,
+      "sha256": "bab8034c2126c2b857425bc609a03068b848b958557655ceac75b300d8992936",
+      "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+      "drive_id": "1BZ992jljLtrdm_m7q_8yQ5RqRkrRT6Fp",
+      "url": "https://docs.google.com/document/d/1BZ992jljLtrdm_m7q_8yQ5RqRkrRT6Fp/edit?usp=drivesdk&ouid=107172445644695482882&rtpof=true&sd=true",
+      "action": "verified_uploaded",
+      "verification": "raw_bytes_git_sha1_sha256_length",
+      "source_commit_checked": "b151305ae178d69ef6012eae38367a12482fa342",
+      "checked_at": "2026-12-02T11:16:38.770167+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
+      "git_blob_sha": "956713cd0b28040709a9e92579fb18f4583d0c2e",
+      "bytes": 13872,
+      "sha256": "ca56dbe6817e174dd08bee20e3b6414f6cd9d4006863d4a6fd1d3fda637eb54a",
+      "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+      "drive_id": "1aYVri-vx45UhfcC4XrYmsZR1FM0uUwxj",
+      "url": "https://drive.google.com/file/d/1aYVri-vx45UhfcC4XrYmsZR1FM0uUwxj/view",
+      "action": "verified_existing",
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs",
+      "source_commit_checked": "b151305ae178d69ef6012eae38367a12482fa342",
+      "checked_at": "2026-12-02T11:16:38.770167+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第3版_2026-12-02.md",
+      "git_blob_sha": "751037168300a6f24366de2c04dc2f6336d82738",
+      "bytes": 5360,
+      "sha256": "871624690f024377b143ee35dbec07a2d3dc4278ae33f34e59e604bfaa9929d9",
+      "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
+      "drive_id": "1l3GE6Dx35XbrCOn82FfHWYLRJTH4Oa_N",
+      "url": "https://drive.google.com/file/d/1l3GE6Dx35XbrCOn82FfHWYLRJTH4Oa_N/view",
+      "action": "verified_existing",
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs",
+      "source_commit_checked": "b151305ae178d69ef6012eae38367a12482fa342",
+      "checked_at": "2026-12-02T11:16:38.770167+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
     }
-  ]
+  ],
+  "previous_source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+  "updated_at": "2026-12-02T11:16:38.770167+00:00"
 }

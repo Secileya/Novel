@@ -3,23 +3,18 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "630e81dd1e1353cc38401e2e3544e1be8f61d5bb",
-  "sourceTreeSha": "8e1bb8ad3a8efe3c32b267645c7c6111be874534",
-  "previousSourceCommit": "8cb85939897cba89ae68bd09406af7082573e9a6",
+  "sourceCommit": "d3d939ea84f592f6c39ce104e21720324ed35ca9",
+  "sourceTreeSha": "55c8854adc839bc924554037e4041a0e5f26c321",
+  "previousSourceCommit": "7bed3084397e6924cc212891bc81b4970cdcea5c",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "f07e1609ec31ffb188c358ae54324061ac43bb11",
+      "sha": "b4b9eec21f8decc62d4c5f9290ff1427d1b165ff",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "3f7f6432301f9f83f1a41397d080b14dd410932e",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/04_五人組/00_五人組索引.md",
-      "sha": "1adfbfee96d83266419b8e982769c3f2516b21c7",
+      "sha": "f549cd8c48b5d2d164cf314e9792097db8df8403",
       "change": "modified"
     }
   ],
@@ -42,8 +37,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "f07e1609ec31ffb188c358ae54324061ac43bb11",
-      "size": 143988
+      "sha": "b4b9eec21f8decc62d4c5f9290ff1427d1b165ff",
+      "size": 144868
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
@@ -72,8 +67,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "3f7f6432301f9f83f1a41397d080b14dd410932e",
-      "size": 27292
+      "sha": "f549cd8c48b5d2d164cf314e9792097db8df8403",
+      "size": 28503
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
@@ -202,8 +197,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
-      "sha": "3aa63fa98b8f6f61c1e2647bfa391c94ac7fc05b",
-      "size": 11935
+      "sha": "956713cd0b28040709a9e92579fb18f4583d0c2e",
+      "size": 13872
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/02_絲蒂莉雅×薇絲莉雅×法月懷.md",
@@ -424,6 +419,11 @@
       "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第2版_2026-12-02.md",
       "sha": "4b5b949f9405085fafc0d7452b0557b1ff341528",
       "size": 3556
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第3版_2026-12-02.md",
+      "sha": "751037168300a6f24366de2c04dc2f6336d82738",
+      "size": 5360
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/33_法月懷×璃安×芙蘭妮雅_第1版_原稿_2026-11-09.md",
