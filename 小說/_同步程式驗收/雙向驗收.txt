@@ -1,2 +1,1 @@
-Drive edit / 雲端原件修訂
-2026-12-02
+Git-side concurrent edit
