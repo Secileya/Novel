@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "driveId": "1ACFEjzYZ_kXQ0GBhkch5qtEnjUuFttY9",
+  "originalName": "雙向驗收.txt",
+  "mime": "text/plain",
+  "driveVersion": "2026-12-02T12:53:42.771Z:42",
+  "sourceModifiedTime": "2026-12-02T12:53:42.771Z",
+  "sourceBlob": "05f0b19da3a75557de2ad699164ee5b905c54d1f",
+  "bytes": 42,
+  "proposedPath": "小說/_同步程式驗收/雙向驗收.txt",
+  "reason": "CONFLICT",
+  "authority": "PENDING_REVIEW_NOT_CANON",
+  "export": "original raw bytes"
+}
