@@ -2,13 +2,13 @@
   "schema": 1,
   "repository": "Secileya/Novel",
   "source_commit": "b151305ae178d69ef6012eae38367a12482fa342",
-  "generated_at": "2026-12-02T11:16:38.770167+00:00",
+  "generated_at": "2026-12-02T12:10:59.773927+00:00",
   "scope": "One record per original Git path. A null Drive ID is unresolved, not a proven missing file.",
   "reading_rule": "Use the unique Drive ID only when status is VERIFIED_DRIVE and its current source SHA remains valid; otherwise use the pinned GitHub source or report MIRROR_PENDING. Never substitute stale reading volumes or ZIP.",
   "pinned_github_prefix": "https://github.com/Secileya/Novel/blob/b151305ae178d69ef6012eae38367a12482fa342/",
   "counts": {
-    "DRIVE_MAPPING_PENDING": 4109,
-    "VERIFIED_DRIVE": 640
+    "DRIVE_MAPPING_PENDING": 4013,
+    "VERIFIED_DRIVE": 736
   },
   "entries": [
     {
@@ -6720,9 +6720,9 @@
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
       "git_blob_sha": "cb3cf96ac8cf204f88cc059b2a1ca17cefc272e9",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1SrcwNail69aafa7QYxekJ5kuJNx4KvjU",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
@@ -6748,23 +6748,23 @@
     {
       "path": "小說/家庭總檔/02_圖像參考/Anzu_Secileya_HayakuYoruhe_24FrameMVBoard_2026-11-28.webp",
       "git_blob_sha": "4e8919963b5834bde02090f7fbd44e083942076f",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "108JK1ug4x9p3lwvBWsIk46Gad1NQqwUd",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Anzu_Secileya_HayakuYoruhe_After008_2026-11-28.png",
       "git_blob_sha": "8c605f598d5a3e0c66a1a1f782aef3b5453cfb95",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "172s-pfcfL5H0SJ_X4mXqHrYHqZ8DGAjO",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Anzu_Secileya_HayakuYoruhe_FantasySmile_Derived_2026-11-29.png",
       "git_blob_sha": "7fd73ffc0ee2e440f3de11c286ba12b2f2858f2a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "11nXd_4hFJA2kpo-_NztapdG9H2n-_vtJ",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Franiya_內層身形與襯衫貼合輪廓參考_2026-09-26.png",
@@ -6832,51 +6832,51 @@
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_01_側面與日常神態_2026-11-27.png",
       "git_blob_sha": "d8c4fbcad014684efc666c7c0b5870be83935380",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1LC-sWE38lSh-h2Lqa-CEWWbkz_XN2GGP",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_02_強烈情緒與五官_2026-11-27.png",
       "git_blob_sha": "823509c78290424e734a10adbdc62ffbc9b90e4a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1nLUYTJ1atS1e2d5hgub1e5mVlkC61Xq_",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_03_自然從容的標準神韻_2026-11-27.png",
       "git_blob_sha": "ca00b4c74dc0796c41f7836bd5d9e975806faaec",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1n58mIeNdVvw-ojwOsRue-w5X85SVwRI9",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_04_細長眼型與臉部比例_2026-11-27.png",
       "git_blob_sha": "2bfec647d253576ea3be5dd0f10d72b692bdb407",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1_fqODYJXOLaOv9gcbbbBlO942jTGpTjh",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_05_雨景與細膩情緒_2026-11-27.png",
       "git_blob_sha": "f7acc7dca5380cbdbe3db7cfc49f6d1ffa3bcf3a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1IvjQBUOVRNrMXYR4qzD0mM02gVB6Fy7K",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_06_半垂眼鮮活笑容_2026-11-27.png",
       "git_blob_sha": "009025cddc617d67c50fcb1e190a3c7dcf25ef8c",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1vqKw9hppOA0peboKbaiNrUYWuIznbs6n",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_Hozuki_共同神韻參考_07_閉眼柔和微笑_2026-11-27.png",
       "git_blob_sha": "9c34c2048f3a1c92fc0692b1ae7285022d801e7b",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "18N291jMAt2YDnsRFconfruFbxVSvSYAF",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/Secileya_標準圓框頭像_2026-09-13.png",
@@ -7224,9 +7224,9 @@
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
       "git_blob_sha": "d5dfb2cebaa692ae4a3035707d5e154ce572fd60",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "13oP4NhoDAjVhWftxQVe8pFLWYGS1veWa",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/01_絲蒂莉雅×薇絲莉雅.md",
@@ -7294,9 +7294,9 @@
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/10_塞希莉雅×法月懷.md",
       "git_blob_sha": "4846ba0ad05ced1c76a7b789cabc4823474dc7de",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1cHeJHu_JYnLjyJztX07PvCsP06jtwxF5",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/11_塞希莉雅×璃安.md",
@@ -8379,9 +8379,9 @@
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/00_最新版閱讀導航.md",
       "git_blob_sha": "39dea0546ee9ded94935de52df31094336efa220",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1rMHpR3a9uyOecIDqTFffQ5SYhUbd1fN5",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_001.md",
@@ -19432,9 +19432,9 @@
     {
       "path": "小說/末世開店玩家線/00_專案交接.md",
       "git_blob_sha": "694743d51a7eb12aad17298cbc2f1f91639598a3",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1pRfMyw-EQAIb_xRdFLuDJD8fIYhynI3a",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/01_章節/001_第一章_這間店還沒有門.md",
@@ -20328,9 +20328,9 @@
     {
       "path": "小說/末世開店玩家線/04_連續性與索引/07_未發生伏筆帳.md",
       "git_blob_sha": "8e165c0fccb52ec11675a4aa4f0e5012293054af",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "13QSUbewt4su2QXqqnz1pc9y57-HFyFys",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/04_連續性與索引/08_槍擊事件重寫規格.md",
@@ -20874,44 +20874,44 @@
     {
       "path": "小說/末世開店玩家線/08_劇情規劃/27_20261125_遠期候選原文_隕石幕後意志_三回.md",
       "git_blob_sha": "de68de5a74304dd9ec47a62a12a4418f72809ca0",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1gL5QfKdaAvFa9BqoK1zcgvdzPYMwxQv-",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/08_劇情規劃/28_20261125_法月初訪_金黑交融眼_三回_原文候選.md",
       "git_blob_sha": "91e69d36d0e3282d3e5134a89c2e1442cff2c29a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1WCBCV2flGHGVJUyK2sqN7SeO7eSuWGQf",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/08_劇情規劃/29_20261125_法月初訪_深層金瞳_三回_原文候選.md",
       "git_blob_sha": "e7c075fd2858b381b5c5945db6b77493c8a81e08",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1D1CCDRkpUrjxCuywBmvRZHW6EEvd0thf",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/08_劇情規劃/30_20261125_法月初訪_完整黑瞳_三回_原文候選.md",
       "git_blob_sha": "9bc71c1d26843affd2740babdb4d663ae8f6076a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "14SKOzqkjE05yZ9ZIXkawgyLZgNnY5ZFx",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/08_劇情規劃/31_20261125_三版到訪與小曦反應_編輯核對.md",
       "git_blob_sha": "0c8b8ef40173ad7eba8cc4f1948fef92e65e592e",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1tZugGRuRXNpkGHlnyyQkDlFiv3EwYH6O",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/末世開店玩家線/08_劇情規劃/32_20261125_小曦完整黑瞳恐懼仍想擁抱_獨立補強試寫.md",
       "git_blob_sha": "1ed788f43cd1ee34c016ee1b930a2d01b1fe4f94",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "13686ycDoKFyfh5u3qYYqFfK_EhloZySA",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/無界宗/00_專案交接.md",
@@ -31311,9 +31311,9 @@
     {
       "path": "小說/都市世界觀（正史與分支）/00_專案交接.md",
       "git_blob_sha": "7f24937d4671a6b40a2f4b3f6a259311f50a4dcd",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1P30a4jW0KHP3zKrnuDEzzMt3z1BGCd9q",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百一十一章_拒絕之後.md",
@@ -31780,93 +31780,93 @@
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百六十六章_被看見之前.md",
       "git_blob_sha": "162e732d8b730197dd7194185938ae6dd8a20402",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1L8AU7sD9CBhbTkfVLl4TNM_qR5nhHC06",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百六十四章_回來以後.md",
       "git_blob_sha": "b55aea602719a71749ad0f8a403125e99ea278e8",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1EB27IXz374jR-4PFHSb0HyOr2jPgj2jG",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百六十章_一起走.md",
       "git_blob_sha": "482dae2e0e960ad24bb20221d46b1d21ecba1fe8",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1cUc5a0wetdfJPo0i-_JQqxEXrph5qd4j",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十一章_只是一起待著.md",
       "git_blob_sha": "d7dfead52457a56c5f335c4ac08036b155681e13",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1wAkLRu47bupxlfMUADfeGTw9rLIhP89a",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十七章_從我這裡出去的東西.md",
       "git_blob_sha": "29b99b5b6c5a4215a3c61de0859e061f19615e19",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1d8Ma8I2o5ctZJhqltahQ9ZlHr0wawA-i",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十三章_明天醒來，妳還在.md",
       "git_blob_sha": "0292e027d74017366b7d1437795f40410ed88943",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1gUD1qt6_s0bMSFbj0tFIUhyR1bp5QpOG",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十九章_答案之後.md",
       "git_blob_sha": "0a8912a78a79a563d61480c53df1cc6e9686eba0",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "17cZ1XbeubbUn4nZ3UPDcs6ubeRRScdos",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十二章_醒來的時候，她還在.md",
       "git_blob_sha": "73ac55e912b8de9215db5d5daa0da9cfa6bd9bce",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1mBDq7qlBnk1nqoQcxDyCmMEH6G1orAMQ",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十五章_如果這一步會改變很多事.md",
       "git_blob_sha": "daf900c09397d42670149b87a49a98f3dcac5808",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1fe6YVDKCMuwS2iXKx855T2SPHxXCMIBE",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十八章_我願意讓它帶著什麼出去.md",
       "git_blob_sha": "3bc9bce71e7f0492cc60ecae32ce11a688080f62",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "148FZIkC1lM9Cixr7n-vADzWQmZutv_Ml",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十六章_想做給妳.md",
       "git_blob_sha": "39c73520867d1b19b78dd898671506e022601e8a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1miZcY9LS_DlixElgTu1CH-EoD9pAhXPu",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十四章_想再多待一下.md",
       "git_blob_sha": "ce7806bb1e2c5f867c165b5cf9af04a38db84c74",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1-U9axkdoWhhlirzBQwwWEryUvx9W0PKz",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十章_不用一次說完.md",
       "git_blob_sha": "55968a628de35cf7debd224003203e76dbaffac7",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1MSmOShGv0CIFPyZs0sbjIxqhOC1AhfDA",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/01_正史章節/第二百章_自己的時間.md",
@@ -31927,9 +31927,9 @@
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/都市_20261128新機制定案與版本遷移_第十四批.md",
       "git_blob_sha": "b58b16d945f16ac14e9d54417e20052631810ff9",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1FF_PubQRhlix7mrByXRDb-XYDXDddyNM",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/都市_現存核心記憶遷移稽核_第一批_20261127.md",
@@ -32109,16 +32109,16 @@
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/都市_血魔家族_遺物_外郭遺跡框架.md",
       "git_blob_sha": "6bc0dc550f0902fa3ce683058cfba662dfc69d3f",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1yD_yFg8J5qTo-Y3pHh5wezTlfl-BF8wY",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/都市世界觀完整記憶總表.md",
       "git_blob_sha": "f6aee388279c3b311f80d99b9ec4419919f4e585",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1FKhajDwnXGFTWCg4X27PJT6X6cYHe2B0",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/都市階級_戰力_社會重量與認知差框架.md",
@@ -32130,9 +32130,9 @@
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/陽_EGO完整正式設定.md",
       "git_blob_sha": "0748149389686d64805522225f7b72cbcee71ff0",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1dxVhX_xAiluVYs4bcEM22TOnNEung7u_",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/03_世界觀設定/陽與塞薇莉特_三次相遇情感動作與意境定案.md",
@@ -32151,9 +32151,9 @@
     {
       "path": "小說/都市世界觀（正史與分支）/04_連續性與索引/都市世界觀_正史分支資產知情與未回收台帳.md",
       "git_blob_sha": "ebc8502d33d3120b269f4a594d00c754b49eed3a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1sWmkSQ2blcucHtwqZcWJd0h4v78Bfg7Q",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/05_非正史分支/01_合聲線/00_合聲線設定.md",
@@ -32508,72 +32508,72 @@
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/00_恢復說明與版本索引.md",
       "git_blob_sha": "014dd752fb2d8447e235478467e56be50ef10386",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1wNBkmMuzhX_VNsp4_69NSgUe5xsrUeGc",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT_READBACK"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/110_不是事件材料__xn5p5s4.txt",
       "git_blob_sha": "39db72d03cb97c6a385b25e665a8bad955124b88",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1pJmti8z7DMJY2fwLEWWkE1CUuIOctHdC",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/111_拒絕之後__p7dknxk.txt",
       "git_blob_sha": "bbf261973f6b5ac713ed7b8141123e17bd33cc8f",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1RTGK3QPzitkWsTLabYrjyYLhLn1JjQ4z",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/112_如果留下也是命令__0jvjjr8.txt",
       "git_blob_sha": "690ed60576b7aa918ec4c9e94bcb17f35553816e",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1IzRX9cjt6GWXMn019kbNFdJ-tQbfPn6A",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/113_至少這次，是我選錯了__xv7mhvx.txt",
       "git_blob_sha": "6e1c1593903eabd73248b78cb26a28107f6224fd",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1aX-ze4x0CCa7oeQrE2ufptF8SObq4OIf",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/114_那不是指令教你的__dbnr04q.txt",
       "git_blob_sha": "229085d22d8a72ae916eb719aefa80088d6058da",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1UCkkkiqSDiMOgsBIejZSiL1w_n4pAtQP",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/115_總要有人承認__686k356.txt",
       "git_blob_sha": "f0947a416649acaacc55b9487479a2d4a5c5088b",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "15s1dry0q6GcqbDBqwOZAR8pw3j9uOGIZ",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/116_指令也會救人__fpstdjb.txt",
       "git_blob_sha": "7d1dacc8834ba322fcddfd6f67d432185835cf3b",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "19FGhjRfVeorNwQDJ6KVPmu_ZNQ0WbNYo",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/117_妳也可以選錯__x39zv4x.txt",
       "git_blob_sha": "0fc9c9f5101ed94a6a8f2abf20a0e8c24d2dbe06",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1gURac83F1aV-up2qM9GVIfMgxXUKVMek",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/118_沒有第一步__7rkkj5f-1.txt",
       "git_blob_sha": "4d631a7a25d04547a3d4c20686528c259ce1663a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1WSm87EVZiL7dLYseqs41UwZ2lr6A0-hC",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/119_不是起點__聊天貼文.txt",
@@ -32585,79 +32585,79 @@
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/120_醒來以後，她不在__1m735q4.txt",
       "git_blob_sha": "a6c73fcdf2928e1cd75517fd544c086d16cc8631",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1LGdjqA-18BjABEIpxbDaDU8Hw1orrdO2",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/121_先證明我還能回去__1s0b1n7-1.txt",
       "git_blob_sha": "f28f938b59d2879ff96addf0baa1b031ebb9f39d",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1WUt7f-tgWBN6-m_j1L_BZ2UN4tz0aL0E",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/122_你看得到的不是答案__k630bbb.txt",
       "git_blob_sha": "bedfbc8eca70d8a229e193948760ee5b1d882d3c",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1HUP8aQmo7rKCW1fqgDmo0gwcU7oqV9_K",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/123_把劍留下__d5rk03f.txt",
       "git_blob_sha": "9a9503db8316318fb2f2985befcf462ee99254be",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1NVDB8H-BnGQ3nT6txt0jY_RVH8M06X8i",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/125_留下來，不等於沒變__2bmwmd2.txt",
       "git_blob_sha": "533598c33f91e1e3b589f3810f7516df555017cc",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1En1ooMncvMPGu9asHOUUqkwCWUUiYPga",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/126_不是只有一條路__0s3spbm.txt",
       "git_blob_sha": "df41be185a13a64b4a23fa0ccd7c8d4d904d76ab",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1zGWrFFW0Xy3peg3jNRKQR7FNCxaML4NJ",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/127_我還是會走__kdh0xqm.txt",
       "git_blob_sha": "ee21df3afa70e54129786ede1f300ce5eb76f519",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1Rr-9U66WGIqyHTSIBPK_Qy6r05VroHZ6",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/128_妳還記得我__nw64pfz.txt",
       "git_blob_sha": "6de7ab5a058e9f08d182432433ac333551c3dd6c",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1lH83URRMJMOa_yjgcJ5w1xYQK6Nhp30X",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/129_那也是我__3pf381j.txt",
       "git_blob_sha": "b1081ed44bc954fa466f70eb0f9e992b7977b4bb",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1KPJE1ke0ktPTbNXscj0K86QjQYcVqokj",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/130_最後這一段，要自己走__thhrkrt.txt",
       "git_blob_sha": "ac649b82193bd2c39d898751bdf0958b86dc945b",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1ggm9TaghS21XcY6ERLKHd9DyNpQZpM_C",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/131_如果沒有下一次__b358j1h.txt",
       "git_blob_sha": "58e127c65e7cd00ea0ceb68407d4ae0337afe0fa",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1bTxXgp7EWKS0OANq2wTXt3sheP6D3iLc",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/132_沒有名字的首例__聊天貼文.txt",
@@ -32704,191 +32704,191 @@
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/139_嗯。我在。__txtfhxq.txt",
       "git_blob_sha": "e23d823a1f74301add52087e9867424e4a7cbca4",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1Ya92zY-rv0pbioTmdbmeqdhdv8LquU0c",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/140_不用一次說完__qzffm9j.txt",
       "git_blob_sha": "55968a628de35cf7debd224003203e76dbaffac7",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1MSmOShGv0CIFPyZs0sbjIxqhOC1AhfDA",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/141_只是一起待著__910hjs9.txt",
       "git_blob_sha": "d7dfead52457a56c5f335c4ac08036b155681e13",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1wAkLRu47bupxlfMUADfeGTw9rLIhP89a",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/142_醒來的時候，她還在__jdwp3p6.txt",
       "git_blob_sha": "73ac55e912b8de9215db5d5daa0da9cfa6bd9bce",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1mBDq7qlBnk1nqoQcxDyCmMEH6G1orAMQ",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/143_明天醒來，妳還在__z7r11d5.txt",
       "git_blob_sha": "0292e027d74017366b7d1437795f40410ed88943",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1gUD1qt6_s0bMSFbj0tFIUhyR1bp5QpOG",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/144_想再多待一下__xnsh9b4.txt",
       "git_blob_sha": "ce7806bb1e2c5f867c165b5cf9af04a38db84c74",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1-U9axkdoWhhlirzBQwwWEryUvx9W0PKz",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/145_如果這一步會改變很多事__nf3h9wt.txt",
       "git_blob_sha": "daf900c09397d42670149b87a49a98f3dcac5808",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1fe6YVDKCMuwS2iXKx855T2SPHxXCMIBE",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/146_想做給妳__1fsqzz6.txt",
       "git_blob_sha": "39c73520867d1b19b78dd898671506e022601e8a",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1miZcY9LS_DlixElgTu1CH-EoD9pAhXPu",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/147_從我這裡出去的東西__8hv951d.txt",
       "git_blob_sha": "29b99b5b6c5a4215a3c61de0859e061f19615e19",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1d8Ma8I2o5ctZJhqltahQ9ZlHr0wawA-i",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/148_我願意讓它帶著什麼出去__556wwmm.txt",
       "git_blob_sha": "3bc9bce71e7f0492cc60ecae32ce11a688080f62",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "148FZIkC1lM9Cixr7n-vADzWQmZutv_Ml",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/149_答案之後__10nq7sq.txt",
       "git_blob_sha": "0a8912a78a79a563d61480c53df1cc6e9686eba0",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "17cZ1XbeubbUn4nZ3UPDcs6ubeRRScdos",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/150_妳做給我的__jvfxp92.txt",
       "git_blob_sha": "7d4cf039f89f744f81df03b7bf6395438d8c9deb",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1NCF9dhWTe1cVs7A5ZDJU9iQPSlhoyrd1",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/151_帶著妳給我的東西__2qtbqnp.txt",
       "git_blob_sha": "7d13669ecdb0851f73165d83bb7e92f4387b29b9",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1v3jOLFwUCMcrXT4Q-qOaOPjIYD0ek5e3",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/152_第一次聽妳這樣說__4mf50w0.txt",
       "git_blob_sha": "001cb64359b92250c9a1e28721898c93b5a77c6b",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1ZZlwDROgFPB0Q2-Gq5FXIlXXD2eYVu7f",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/153_今晚不用坐在旁邊__78dqz7s.txt",
       "git_blob_sha": "4a5deeda442d16cbeca2ddc0bb7a80045aec56f6",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1yaNgWz3oFmeFqIs8v_2pot_iOMml9er7",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/154_今天換我__7jr7xt1.txt",
       "git_blob_sha": "4520569e592024050da2e97ddd3b5121352d5330",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1lLd-eyk5x04Zh9wtazHqe2369Ty8DJpo",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/155_妳也可以睡__989rj06.txt",
       "git_blob_sha": "728cdb09ba4178951f7beddc344cb7a825e3c012",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1GMwZfmoh4dFUSMg-UwHU2i3ThGk5lzHT",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/156_新鮮現榨的__m2vf85r.txt",
       "git_blob_sha": "cb4df671de2c86941c40174bba6eb573019952cf",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1Bbset_8yIifuys2jzE917rOnUH3GJExJ",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/157_換一句也一樣__bq5xw54.txt",
       "git_blob_sha": "6717cf790726713ebaef18ea08266bf792e4307c",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "156hfLLl2RuQC3sExH-O0v1Jjzt5H0b35",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/158_我家的陽__9f9jf1b.txt",
       "git_blob_sha": "4783ea11e8a8050731c266d8516e1e9827c0afb0",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1GlMwK4asQVhIhAWX-1qcWYyfxcfQdqMm",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/159_今天的妳__qwmbw61.txt",
       "git_blob_sha": "e6fcec0a990b4b1f3c0b7c787ef215d51bbb7191",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "17x_UjWC_l-R554H5T2RFj5rjWQx6Y27j",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/160_一起走__q0t7skj.txt",
       "git_blob_sha": "482dae2e0e960ad24bb20221d46b1d21ecba1fe8",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1cUc5a0wetdfJPo0i-_JQqxEXrph5qd4j",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/161_掌心空了__xw3qk5r.txt",
       "git_blob_sha": "1ce012eb1787f137187b2f76eb7803dc93861453",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1jc1x0txahOZ5j73zvq_6GZI6q20gbDz2",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/162_第二個碗__06x4f0t.txt",
       "git_blob_sha": "53dfc968342d7d43e9b839bda0b91fce8eb747e5",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1cfGTYPUnfT5D9dpE-Zj0seWZEVKJwGNL",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/163_只有名字__q2bbkwm.txt",
       "git_blob_sha": "ec8413dda53776d40d25ef172b3a655285ce1aa3",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1zsJnhbkGn2rV0aGa44gx75KAnQIdtR2n",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/164_回來以後__x1b5r3s.txt",
       "git_blob_sha": "b55aea602719a71749ad0f8a403125e99ea278e8",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1EB27IXz374jR-4PFHSb0HyOr2jPgj2jG",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/165_留下的東西__5hxn150.txt",
       "git_blob_sha": "c65d025931a90d42ce9da6e20a48305cd71001fb",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "17XixNPjFvyT911Ym1K70QRTllSESs2kv",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/165_重新開始的日子__nx9ps1n.txt",
@@ -32900,44 +32900,44 @@
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/166_被看見之前__94fxn02.txt",
       "git_blob_sha": "162e732d8b730197dd7194185938ae6dd8a20402",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1L8AU7sD9CBhbTkfVLl4TNM_qR5nhHC06",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/167_名字之外__spdbjpp.txt",
       "git_blob_sha": "a1f314f9c5e95c5e4c765bcd2db562c959939a60",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "15vqGar80QEGsZCO-b2_d4ANjVT2mp5gk",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/168_名字開始流動__m9rjqp9.txt",
       "git_blob_sha": "65cd16373288c667bb06c2e203987e0f2a902fe3",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1r52Nu6csa3rn61sWfWAhwCfVaW-o0QlH",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/169_沒有稱號的人__14dnqrs.txt",
       "git_blob_sha": "a4e4a47c19004f67780c9ebddf465f0c74a99513",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "12OdpiTThdEpYqaaEo25GYVtzJYJ7UjB_",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/171_第一次見面之前__6bkh1z0.txt",
       "git_blob_sha": "7637b7bb5e06790852e86a8560060e57ca994021",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1uvMh3GgWfBLlrQ9AsHiapUhs19m8vG7j",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/172_見過那個聲音的人__5bws8bn.txt",
       "git_blob_sha": "0515e46e2bd88c193b23dfe1a374efbdd9fe4172",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "1Pq207XIYTYu8OOtU2PbHXVLvaIr_tGtC",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/173_有人看見了它__h4s3f0n.txt",
@@ -33054,9 +33054,9 @@
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/181_不在了__4m4wq98.txt",
       "git_blob_sha": "9a1fa6fa072f8554c544176df95c66387a4776eb",
-      "drive_id": null,
-      "status": "DRIVE_MAPPING_PENDING",
-      "verification": null
+      "drive_id": "19z8xy0QIgoSXhGvJFkDkMtpsMoUeiieB",
+      "status": "VERIFIED_DRIVE",
+      "verification": "RAW_BYTES_EXACT"
     },
     {
       "path": "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/181_越過界線__k299dd6.txt",
