@@ -46,7 +46,7 @@ function nsDiscover_(c) {
     }
     while (d.at < d.items.length && nsRoom_(c)) {
       var f = d.items[d.at], logical = job.path + f.name;
-      if (!nsSkip_(logical)) {
+      if (f.id !== NS.geminiInbox.id && !nsSkip_(logical)) {
         if (f.mimeType === NS.folderMime) {
           var childRoute = job.route ? Object.assign({}, job.route, {prefix: job.route.prefix.replace(/\/$/, '') + '/' + f.name + '/'}) : null;
           d.queue.push({id: f.id, path: logical + '/', route: childRoute});

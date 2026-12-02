@@ -148,5 +148,23 @@ test('Git snapshot reuse requires the live head to match the saved snapshot', ()
   assert.equal(c.nsSnapshot_(folder).head,head);assert.equal(treeReads,1);
   head='2'.repeat(40);assert.equal(c.nsSnapshot_(folder).head,head);assert.equal(treeReads,2);
 });
+test('Gemini inbox picks up native Docs before the historical queue and sends them to review', () => {
+  const c=context(), {x}=state(c); const inbox=c.NS.geminiInbox.id;
+  x.state.reverseCursor=100; x.state.discovery.complete=false;
+  const raw=read('Gemini manuscript','1');raw.meta={id:'G',name:'稿件',mimeType:c.NS.docMime,parents:[inbox],version:'1',modifiedTime:'T1'};
+  c.nsFetch_=()=>({getContentText:()=>JSON.stringify({files:[raw.meta,{id:'X',name:'test.txt',mimeType:c.NS.folderMime}]})});
+  c.nsMeta_=()=>raw.meta; c.nsStableRead_=()=>raw;
+  c.props.NOVEL_AUTO_MAIN_ENABLED='true'; c.props.NOVEL_MAIN_WRITE_PREFIXES='["小說"]';
+  c.nsWriteMain_=()=>{throw Error('Gemini intake must stay on review');};
+  let staged=0; c.nsStage_=(_ctx,id,received,path,reason)=>{staged++;assert.equal(id,'G');assert.equal(received.sha,raw.sha);assert.equal(reason,'NEW_APPROVED_SOURCE');assert.ok(path.endsWith('/稿件.txt'));return {path,commit:'R'};};
+  assert.equal(c.nsReverse_(x).staged,1);assert.equal(staged,1);assert.ok(!x.state.routes.X);
+  assert.equal(c.nsReverse_(x).staged,0);assert.equal(staged,1);
+});
+test('Gemini inbox never transfers a file that moved out after listing', () => {
+  const c=context(),{x}=state(c);const m={id:'G',name:'draft.txt',mimeType:'text/plain',version:'2',parents:[]};
+  c.nsFetch_=()=>({getContentText:()=>JSON.stringify({files:[m]})});c.nsMeta_=()=>m;
+  c.nsStage_=()=>{throw Error('Out-of-scope write');};
+  assert.equal(c.nsReverse_(x).staged,0);assert.ok(!x.state.routes.G);
+});
 fs.writeFileSync(path.join(__dirname,'OFFLINE_TEST_RESULTS.json'),JSON.stringify({generatedAt:new Date().toISOString(),passed:results.filter(x=>x.passed).length,total:results.length,results},null,2));
 for(const r of results) console.log(`${r.passed?'PASS':'FAIL'} ${r.name}${r.passed?'':'\n'+r.error}`);

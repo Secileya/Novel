@@ -13,8 +13,10 @@ function nsStage_(c, id, r, proposedPath, reason) {
   }
   var head = ref.object.sha, commit = nsGh_('/git/commits/' + head);
   var name = r.meta.name.replace(/[\\/\u0000-\u001f]/g, '_');
-  if (r.meta.mimeType === NS.docMime) name += '.txt';
-  var base = NS.pendingPrefix + id + '/' + r.sha + '/', target = nsPath_(base + 'original/' + name);
+  if (r.meta.mimeType === NS.docMime && !/\.txt$/i.test(name)) name += '.txt';
+  var route = (c.state.routes || {})[id];
+  var prefix = route && route.inboxId ? NS.geminiInbox.prefix + '/' : NS.pendingPrefix;
+  var base = prefix + id + '/' + r.sha + '/', target = nsPath_(base + 'original/' + name);
   var provenance = {schema: 1, driveId: id, originalName: r.meta.name, mime: r.meta.mimeType,
     driveVersion: String(r.meta.version), sourceModifiedTime: r.meta.modifiedTime,
     sourceBlob: r.sha, bytes: r.bytes.length, proposedPath: proposedPath, reason: reason,
@@ -50,25 +52,64 @@ function nsApprovals_() {
   });
   return mappings;
 }
+function nsScanGeminiInbox_(c) {
+  var s = c.state, inbox = NS.geminiInbox;
+  var q = "'" + inbox.id + "' in parents and trashed = false";
+  var url = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) +
+    '&pageSize=100&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,version)' +
+    (s.geminiPageToken ? '&pageToken=' + encodeURIComponent(s.geminiPageToken) : '');
+  var page = JSON.parse(nsFetch_(url, 'get', undefined, true).getContentText());
+  if (page.incompleteSearch) throw Error('Gemini inbox search incomplete');
+  s.routes = s.routes || {};
+  (page.files || []).forEach(function(f) {
+    var managed = s.routes[f.id], watched = s.watch[f.id];
+    if (nsSkip_(f.name) || (watched && !(managed && managed.inboxId === inbox.id))) return;
+    var nativeDoc = f.mimeType === NS.docMime;
+    if (!nativeDoc && (!/\.(?:md|txt)$/i.test(f.name) || !/^(?:text\/|application\/octet-stream$)/i.test(f.mimeType))) return;
+    var name = f.name.replace(/[\\/\u0000-\u001f]/g, '_');
+    if (nativeDoc && !/\.txt$/i.test(name)) name += '.txt';
+    var path = nsPath_(inbox.prefix + '/' + name);
+    s.routes[f.id] = {path: path, reviewed: true, purpose: 'Gemini manuscript intake', allowMain: false,
+      inboxId: inbox.id, export: nativeDoc ? 'text/plain' : undefined};
+    if (!watched || watched.version !== String(f.version)) s.reversePending[f.id] = true;
+    delete s.candidates[f.id];
+  });
+  s.geminiPageToken = page.nextPageToken || null;
+  s.geminiLastScan = {at: new Date().toISOString(), filesSeen: (page.files || []).length};
+  nsSave_(c);
+}
 function nsReverse_(c) {
   nsPollChanges_(c);
-  var s = c.state, approvals = Object.assign({}, s.routes || {}, nsApprovals_()), staged = 0, mainWrites = 0, conflicts = 0, unchanged = 0;
+  var s = c.state, inboxScanError;
+  try { nsScanGeminiInbox_(c); }
+  catch (e) { inboxScanError = e.message; }
+  var approvals = Object.assign({}, s.routes || {}, nsApprovals_()), staged = 0, mainWrites = 0, conflicts = 0, unchanged = 0;
+  Object.keys(s.routes || {}).forEach(function(id) { if (s.routes[id].inboxId) approvals[id] = s.routes[id]; });
   var ids = Object.keys(s.watch).filter(function(id) { var w = s.watch[id]; return w.seeded || (w.dirty && !w.lastStagedSha) || s.reversePending[id]; })
     .concat(Object.keys(approvals).filter(function(id) { return !s.watch[id] || s.reversePending[id]; }))
     .filter(function(id, i, a) { return a.indexOf(id) === i; }).sort();
-  var cursor = s.reverseCursor || 0;
-  for (var i = cursor; i < ids.length && nsRoom_(c); i++) {
+  var priority = ids.filter(function(id) { return !!(approvals[id] && approvals[id].inboxId); });
+  var normal = ids.filter(function(id) { return !approvals[id] || !approvals[id].inboxId; });
+  var cursor = Math.min(s.reverseCursor || 0, normal.length);
+  ids = priority.concat(normal.slice(cursor));
+  for (var i = 0; i < ids.length && nsRoom_(c); i++) {
     var id = ids[i], w = s.watch[id], approval = approvals[id];
+    if (i >= priority.length) s.reverseCursor = cursor + i - priority.length + 1;
     try {
       var meta = nsMeta_(id);
-      if (meta.trashed) { if (w) { w.missing = true; w.seeded = false; w.dirty = false; } delete s.reversePending[id]; s.reverseCursor = i + 1; c.used++; nsSave_(c); continue; }
+      if (meta.trashed || approval && approval.inboxId && (meta.parents || []).indexOf(approval.inboxId) === -1) {
+        if (w) { w.missing = true; w.seeded = false; w.dirty = false; }
+        if (!w && approval && approval.inboxId) delete s.routes[id];
+        delete s.reversePending[id]; c.used++; nsSave_(c); continue;
+      }
       if (w && !w.seeded && w.version === String(meta.version) && w.modifiedTime === meta.modifiedTime && !w.dirty) {
         delete s.reversePending[id];
-        unchanged++; s.reverseCursor = i + 1; c.used++; nsSave_(c); continue;
+        unchanged++; c.used++; nsSave_(c); continue;
       }
       var path = w ? w.path : approval.path, r;
       if (w) { r = nsObserve_(c, id, path); w.seeded = false; }
       else r = nsStableRead_(id);
+      if (approval && approval.inboxId && (r.meta.parents || []).indexOf(approval.inboxId) === -1) throw Error('File moved out of the Gemini inbox during read');
       var git = c.git.files[path], decision = w ? nsDecision_(w.baseGit, w.baseDrive || null, git ? git.sha : null, r.sha) : (git ? 'UNBASELINED_DIFFERENCE' : 'NEW_APPROVED_SOURCE');
       if (w && w.unbaselined) decision = 'UNBASELINED_DIFFERENCE';
       if (git && r.sha === git.sha) {
@@ -101,11 +142,12 @@ function nsReverse_(c) {
       s.reversePending[id] = true;
       s.errors['drive:' + id] = {id: id, reason: e.message};
     }
-    s.reverseCursor = i + 1; c.used++; nsSave_(c);
+    c.used++; nsSave_(c);
   }
-  if (s.reverseCursor >= ids.length) s.reverseCursor = 0;
+  if (s.reverseCursor >= normal.length) s.reverseCursor = 0;
   return {status: 'CHECKPOINTED', staged: staged, mainWrites: mainWrites, conflicts: conflicts, unchanged: unchanged,
-    nextFile: s.reverseCursor, candidatesAwaitingSourceReview: Object.keys(s.candidates).length};
+    nextFile: s.reverseCursor, candidatesAwaitingSourceReview: Object.keys(s.candidates).length,
+    geminiInbox: {id: NS.geminiInbox.id, pending: priority.length, lastScan: s.geminiLastScan || null, error: inboxScanError || null}};
 }
 function nsMainAllowed_(path, approval, meta) {
   var p = PropertiesService.getScriptProperties();

@@ -8,6 +8,8 @@ var NS = {
   receipts: ['1-FFBbwj8k84CoPZTsDQqkqw3iSAYebZH', '1tZEX8XzHswaQznas81xkW41CBz2YqXI1',
     '1OnhwMVfs19dB1ctMJ2XQzGqeH47rmGNE', '1vptnr5DpSsp6uzeioqxyR_3wkJlwkxi2'],
   controlName: 'NOVEL_BIDIRECTIONAL_V1', seconds: 220, filesPerRun: 60,
+  geminiInbox: {id: '1RZWbx6_grSjfaqeKYaVRmxSxQ2FgMuoX',
+    prefix: '小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/Gemini新稿入庫'},
   maxBytes: 20 * 1024 * 1024,
   pendingPrefix: '小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/',
   folderMime: 'application/vnd.google-apps.folder',
@@ -229,10 +231,11 @@ function nsPollChanges_(c) {
     'get', undefined, true).getContentText());
   (page.changes || []).forEach(function(change) {
     var id = change.fileId, f = change.file;
-    if (id === NS.index || id === s.controlFolder || NS.receipts.indexOf(id) !== -1) return;
+    if (id === NS.index || id === s.controlFolder || id === NS.geminiInbox.id || NS.receipts.indexOf(id) !== -1) return;
     if (s.watch[id]) s.reversePending[id] = true;
     // Ignore metadata outside the scoped library. Do not fetch its names or content.
     else if (f && !change.removed && !f.trashed) {
+      if ((f.parents || []).indexOf(NS.geminiInbox.id) !== -1) return;
       var ownFolder, parent = (f.parents || []).find(function(p) {
         ownFolder = Object.keys(s.folders).find(function(k) { return s.folders[k] === p; });
         return p === NS.library || p === NS.delta || s.discovery.seen[p] || ownFolder;

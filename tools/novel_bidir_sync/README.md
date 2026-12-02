@@ -1,5 +1,9 @@
 # Secileya/Novel ↔ Stingray Drive 自動雙向同步
 
+## Gemini 新稿入庫
+
+把 Google 文件、`.md` 或 `.txt` 放在 [Gemini 新稿入庫](https://drive.google.com/drive/folders/1RZWbx6_grSjfaqeKYaVRmxSxQ2FgMuoX) 的第一層。每輪同步優先檢查這個資料夾，將新稿送到 GitHub [待審分支](https://github.com/Secileya/Novel/pull/28) 的 `Gemini新稿入庫` 目錄，附上 Drive 來源與內容雜湊。原生 Google 文件匯出為純文字。相同內容重跑只保留一個版本，修訂稿依雜湊另存。此入口的內容會進公開 GitHub 的待審分支，請只放要入庫的稿件。驗收函式 `verifyGeminiInboxTransfer` 使用獨立測試資料夾與分支。
+
 兩個入口共用一份同步基準與 Drive changes 游標：
 
 - `syncGitHubToDrive()`：GitHub 新增／更新 → Drive 原始檔。

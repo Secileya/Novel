@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-02T16:38:29.799Z",
-  "passed": 22,
-  "total": 22,
+  "generatedAt": "2026-12-02T16:57:40.790Z",
+  "passed": 24,
+  "total": 24,
   "results": [
     {
       "name": "Git blob hash preserves Unicode, BOM, CRLF and binary bytes",
@@ -89,6 +89,14 @@
     },
     {
       "name": "Git snapshot reuse requires the live head to match the saved snapshot",
+      "passed": true
+    },
+    {
+      "name": "Gemini inbox picks up native Docs before the historical queue and sends them to review",
+      "passed": true
+    },
+    {
+      "name": "Gemini inbox never transfers a file that moved out after listing",
       "passed": true
     }
   ]
