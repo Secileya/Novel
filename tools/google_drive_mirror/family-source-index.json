@@ -3,18 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "d60ca7af3ac210dcca4b2ebdc14242f5cf3c1fc0",
-  "sourceTreeSha": "f81e2d2866ae5d544d03f2931968f66f4d03bd65",
-  "previousSourceCommit": "73225723877e73cba496d98a4f1a2f9ea137682d",
+  "sourceCommit": "eda947b55fb42e32cc0861fd080794d1b5f5971c",
+  "sourceTreeSha": "87fd54bf75f8ea33c2dee4931918af58bf5b3245",
+  "previousSourceCommit": "d60ca7af3ac210dcca4b2ebdc14242f5cf3c1fc0",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_20261202_塞希莉雅補錄自檢與接續.md",
-      "sha": "e5c940fa78feb4864c8f11ed8622c3fa12ab49ea",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "74d4afa97f60ecad76901142b7a18ba7bffbfece",
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "b713fcf96a42d1ce45a4fc5dca106ecfe2e010c6",
       "change": "modified"
     }
   ],
@@ -47,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "a3dfb3615bce850dbb31f27889d38447ea1e4b67",
-      "size": 1109670
+      "sha": "b713fcf96a42d1ce45a4fc5dca106ecfe2e010c6",
+      "size": 1149045
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
