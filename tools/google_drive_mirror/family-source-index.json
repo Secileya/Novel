@@ -3,13 +3,18 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "eda947b55fb42e32cc0861fd080794d1b5f5971c",
-  "sourceTreeSha": "87fd54bf75f8ea33c2dee4931918af58bf5b3245",
-  "previousSourceCommit": "d60ca7af3ac210dcca4b2ebdc14242f5cf3c1fc0",
+  "sourceCommit": "7ca5a0fb5108f53b9a5528fd45c0edd4e8467558",
+  "sourceTreeSha": "fdd109b77262f3074851b92cde9b64731b134d13",
+  "previousSourceCommit": "eda947b55fb42e32cc0861fd080794d1b5f5971c",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "b713fcf96a42d1ce45a4fc5dca106ecfe2e010c6",
+      "path": "小說/家庭總檔/00_20261202_塞希莉雅補錄自檢與接續.md",
+      "sha": "ea65cdec6f0df84a0d8d44244b947e058c4f96ca",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "b119e79941ea89fc2aa248870630648d59ab704a",
       "change": "modified"
     }
   ],
@@ -17,8 +22,8 @@
   "files": [
     {
       "path": "小說/家庭總檔/00_20261202_塞希莉雅補錄自檢與接續.md",
-      "sha": "e5c940fa78feb4864c8f11ed8622c3fa12ab49ea",
-      "size": 5553
+      "sha": "ea65cdec6f0df84a0d8d44244b947e058c4f96ca",
+      "size": 6892
     },
     {
       "path": "小說/家庭總檔/00_寫作原則_角色台詞喜好習慣不可模板化.md",
@@ -32,8 +37,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "74d4afa97f60ecad76901142b7a18ba7bffbfece",
-      "size": 139807
+      "sha": "b119e79941ea89fc2aa248870630648d59ab704a",
+      "size": 140800
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
