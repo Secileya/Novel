@@ -1,0 +1,47 @@
+{
+  "complete_batches": [
+    {
+      "complete_id": "1x_RzGjfqyyajANLCKjy2hMBvUk8w6Y-5",
+      "head": "5b223ad0820911b48a2eeb1e970198f204683740",
+      "files": 16,
+      "plan_sha256_matches": true,
+      "plan_count": 16,
+      "downloaded_original_count": 16
+    },
+    {
+      "complete_id": "1tbNOWLL5hEjxIt8M__kRcGLI-g6A7Ppl",
+      "head": "9804e2665f317cf5f5fafb6856b0461acb4e9285",
+      "files": 20,
+      "plan_sha256_matches": true,
+      "plan_count": 20,
+      "downloaded_original_count": 20
+    },
+    {
+      "complete_id": "1w45IcrHQE65trUia_676pJ2lOmO9hxa3",
+      "head": "9475e24ad7c20be13210d1d4b6d92d3f6fb8679c",
+      "files": 7,
+      "plan_sha256_matches": true,
+      "plan_count": 7,
+      "downloaded_original_count": 7
+    },
+    {
+      "complete_id": "1GpBDUVKXL5ASEHDj1SDH5b0j5ZyzNM9X",
+      "head": "976754169be7a8064b3f90557238b6721913ef99",
+      "files": 19,
+      "plan_sha256_matches": true,
+      "plan_count": 19,
+      "downloaded_original_count": 19
+    }
+  ],
+  "invalid_receipts": [
+    {
+      "id": "1eAbqnd9_KoHa9NCBiqPJ5aBzFV7c_msr",
+      "path": "03_GitHub增量更新_保留原版/AUTO_5b223ad0820911b48a2eeb1e970198f204683740__e6f3b21cb2f666cc58ab23495fbb2ce95a63d8bd/核驗與閱讀導航/000037.json",
+      "size": 0,
+      "prefix_hex": "",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    }
+  ],
+  "valid_original_receipts": 99,
+  "latest_AUTO_complete": false
+}

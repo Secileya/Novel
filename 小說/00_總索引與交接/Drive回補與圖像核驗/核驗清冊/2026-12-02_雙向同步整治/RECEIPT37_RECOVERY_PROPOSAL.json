@@ -1,0 +1,18 @@
+{
+  "status": "REVIEW_ONLY_NOT_INSTALLED",
+  "corrupt_receipt_id": "1eAbqnd9_KoHa9NCBiqPJ5aBzFV7c_msr",
+  "corrupt_bytes": 0,
+  "source_plan_id": "1Gc9zrXlDP1_TTowLeeT8rUrNP5NktQXg",
+  "reconstructed_from_verified_original": {
+    "index": 37,
+    "path": "小說/00_總索引與交接/Drive回補與圖像核驗/導航原件/18_AI接手導航.txt",
+    "gitBlobSha": "aa3233698baf0d4a85ca5a09ea706fe72bfae67c",
+    "mode": "100644",
+    "bytes": 4254,
+    "sha256": "00ae1901321386aa708e233c0978e375ffa5a05085a362c4033d6d4d120773d6",
+    "driveId": "1y3BhtJdP7PTFJmRT_GZv0X6_NaDyZTNd",
+    "url": "https://drive.google.com/file/d/1y3BhtJdP7PTFJmRT_GZv0X6_NaDyZTNd/view?usp=drivesdk"
+  },
+  "observed_log": "2026-12-02 17:36:02 Asia/Taipei: Error: Immutable file conflict/damage: 000037.json at nfImmutableText_(FulllNovelSync:136:72) at fullNovelSyncNow(FulllNovelSync:71:7)",
+  "boundary": "Existing receipt, cursor, Apps Script and triggers were not changed. This proposal does not repair the live channel."
+}

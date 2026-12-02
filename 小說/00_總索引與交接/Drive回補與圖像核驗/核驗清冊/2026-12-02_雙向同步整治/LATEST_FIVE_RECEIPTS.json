@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "source_commit": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+  "generated_at": "2026-12-02T11:09:16.848755+00:00",
+  "receipts": [
+    {
+      "path": "tools/google_drive_mirror/family-source-index.json",
+      "git_blob_sha": "3cd1abbee5667d358943028c7745e23ccf013394",
+      "bytes": 43969,
+      "sha256": "27453b21ab0b642de5e33b8386864c6153ce04ca9238f3bd97aa2e93de606137",
+      "drive_id": "1BD-5GNDugEv988dRNtvNzoWj5MqVFhNr",
+      "url": "https://drive.google.com/file/d/1BD-5GNDugEv988dRNtvNzoWj5MqVFhNr/view?usp=drivesdk",
+      "verification": "raw_bytes_git_sha1_sha256_length",
+      "action": "verified_uploaded",
+      "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+      "checked_at": "2026-12-02T11:09:16.848755+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "git_blob_sha": "f07e1609ec31ffb188c358ae54324061ac43bb11",
+      "bytes": 143988,
+      "sha256": "79bb5155d4bcedf040c3312da2815167cac75c3c5e07c19755b2c36a1503b770",
+      "drive_id": "1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8",
+      "url": "https://drive.google.com/file/d/1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8/view",
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs",
+      "action": "verified_existing",
+      "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+      "checked_at": "2026-12-02T11:09:16.848755+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
+      "git_blob_sha": "3f7f6432301f9f83f1a41397d080b14dd410932e",
+      "bytes": 27292,
+      "sha256": "0cfcad34da9dfb6becce5acaec5b5e7477534216e55ae5aeb5b8f1969f4cdfd0",
+      "drive_id": "1LB0V25zoZ5cyJ4bUNpvsCCXLfyzcBYkV",
+      "url": "https://docs.google.com/document/d/1LB0V25zoZ5cyJ4bUNpvsCCXLfyzcBYkV/edit?usp=drivesdk&ouid=107172445644695482882&rtpof=true&sd=true",
+      "verification": "raw_bytes_git_sha1_sha256_length",
+      "action": "verified_uploaded",
+      "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+      "checked_at": "2026-12-02T11:09:16.848755+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/04_五人組/00_五人組索引.md",
+      "git_blob_sha": "1adfbfee96d83266419b8e982769c3f2516b21c7",
+      "bytes": 16765,
+      "sha256": "fb2c6ad757c7c17cb191cc9d5a11fc45c049de28901055d6ec0068453c4d3f3d",
+      "drive_id": "14pB46vMG0G2ge0sJO35Y_jDAl0l9ug4t",
+      "url": "https://docs.google.com/document/d/14pB46vMG0G2ge0sJO35Y_jDAl0l9ug4t/edit?usp=drivesdk&ouid=107172445644695482882&rtpof=true&sd=true",
+      "verification": "raw_bytes_git_sha1_sha256_length",
+      "action": "verified_uploaded",
+      "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+      "checked_at": "2026-12-02T11:09:16.848755+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/04_五人組/128_塞希莉雅×法月懷×小曦×芙蘭妮雅×瑟莉思媞.md",
+      "git_blob_sha": "927eacefeeb751f23d6208b3d9ebe1aeb847da42",
+      "bytes": 6924,
+      "sha256": "91a69083c4b1f749ce2788a77e57699d4090111b49156907fa1177b07aa5a776",
+      "drive_id": "1akNPC9UJrhXiyDawsJVZQHbiu7yFu6Ys",
+      "url": "https://drive.google.com/file/d/1akNPC9UJrhXiyDawsJVZQHbiu7yFu6Ys/view",
+      "verification": "exact_original_source_bytes_embedded_in_readable_mirror; header differs",
+      "action": "verified_existing",
+      "source_commit_checked": "84b1a6714a7b11eb54c7739f4b1a9d9e2012744b",
+      "checked_at": "2026-12-02T11:09:16.848755+00:00",
+      "matches_current_main": true,
+      "producer": "Codex manual reconciliation; not a scheduled automation result"
+    }
+  ],
+  "complete_for_this_five_path_scope": true,
+  "whole_library_complete": false
+}

@@ -1,0 +1,24 @@
+{
+  "checked_at": "2026-12-02T11:09:16.848755+00:00",
+  "chatgpt_automation": {
+    "id": "6b05ac5a2c1c8191a7598f8ddd0ae8bd",
+    "active": true,
+    "frequency": "hourly",
+    "next_run_observed_taipei": "2026-12-02 19:26",
+    "configuration_read_in_ui": true,
+    "direction": "GitHub to Stingray Drive only",
+    "main_write_forbidden": true,
+    "changed_by_this_task": false,
+    "execution_acceptance": "NOT_VERIFIED: the task UI routes to the prior conversation; no post-revision immutable checkpoint or byte-verified scheduled outcome was available at inspection. This manual audit is not evidence that its scheduler performed the work."
+  },
+  "apps_script": {
+    "project_id": "1DPDrliDG1EXJVNfzunHmD7j_G9pVAHqHvI2rABnSHZRQrVvbCI4dXZUm",
+    "online_execution_history_accessible": true,
+    "latest_sampled_failure": "2026-12-02 17:35:55 fullNovelSyncNow; Immutable file conflict/damage: 000037.json",
+    "actual_receipt_bytes": 0,
+    "line": "nfImmutableText_(FulllNovelSync:136:72), fullNovelSyncNow(FulllNovelSync:71:7)",
+    "403": "Not reproduced in the inspected log. No API or authorization cause is asserted for the historical 403.",
+    "successful_execution_rows": "18:35 fullNovelSyncNow, 18:40 syncDrain and minute syncQuick rows were observed, but completion alone does not prove full-library success.",
+    "changed": false
+  }
+}
