@@ -3,24 +3,24 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "a2976b452443b139995aed2c5897c4b953969f0d",
-  "sourceTreeSha": "416522234bb562077abeaa8565f9e680d09d7a7e",
-  "previousSourceCommit": "44d4665fd456133c8218be94fa05a207b2688bb4",
+  "sourceCommit": "ddc4c913fad6450717a049d41a5358cba1627e40",
+  "sourceTreeSha": "4da05c9d143a94ed0693972239fae88a8e18d371",
+  "previousSourceCommit": "a2976b452443b139995aed2c5897c4b953969f0d",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
-      "sha": "3aa63fa98b8f6f61c1e2647bfa391c94ac7fc05b",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "ed88cce3c67d3411e8abab6dc6bd5a2c497c69d9",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第1版_2026-12-02.md",
-      "sha": "5a260966e16b99231ed583c8cb6f1d80444f6c31",
-      "change": "added"
+      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
+      "sha": "6ad1dfb24aaf3391f0aa854063a208ffbc924093",
+      "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/99_版本留存/01_今天也是兩隻需要照顧的小傢伙_第2版_2026-12-02.md",
-      "sha": "4b5b949f9405085fafc0d7452b0557b1ff341528",
-      "change": "added"
+      "path": "小說/家庭總檔/03_互動文案/02_三人組/00_三人組索引.md",
+      "sha": "e14b8d5bd2b204dc55cd2d2ef87796b1de9b8835",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -42,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "bf1daaac746ce909604b0925ba41c5f6bcacfb74",
-      "size": 141440
+      "sha": "ed88cce3c67d3411e8abab6dc6bd5a2c497c69d9",
+      "size": 142112
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
@@ -72,8 +72,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "eea77e29d12945e3039e9feef92b5db5cfa25e6b",
-      "size": 25430
+      "sha": "6ad1dfb24aaf3391f0aa854063a208ffbc924093",
+      "size": 25931
     },
     {
       "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
@@ -197,8 +197,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/00_三人組索引.md",
-      "sha": "dc4188de30db32f7e25b08a4dc52c57ed4b50384",
-      "size": 10917
+      "sha": "e14b8d5bd2b204dc55cd2d2ef87796b1de9b8835",
+      "size": 11061
     },
     {
       "path": "小說/家庭總檔/03_互動文案/02_三人組/01_絲蒂莉雅×薇絲莉雅×塞希莉雅.md",
