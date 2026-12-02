@@ -1,0 +1,135 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+const assert = require('node:assert/strict');
+const results = [];
+function sha(b) { return crypto.createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(Buffer.from(b)).digest('hex'); }
+function context() {
+  const props = {};
+  const c = vm.createContext({console, Date, JSON, Error, Utilities: {
+    DigestAlgorithm: {SHA_1: 'sha1'},
+    newBlob: (b, mime, name) => { const buf = typeof b === 'string' ? Buffer.from(b) : Buffer.from(b || []);
+      return {getBytes: () => [...buf], getDataAsString: () => buf.toString('utf8'), name, mime}; },
+    computeDigest: (algorithm, b) => [...crypto.createHash(algorithm).update(Buffer.from(b)).digest()],
+    base64Decode: x => [...Buffer.from(x, 'base64')], base64Encode: x => Buffer.from(x).toString('base64'),sleep:()=>{}
+  }, PropertiesService: {getScriptProperties: () => ({getProperty: k => props[k] || null, setProperty: (k,v) => props[k] = v})}});
+  for (const f of ['SyncCore.gs', 'GitHubToDrive.gs', 'DriveToGitHub.gs']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), c, {filename: f});
+  c.props = props; c.nsSave_ = () => {}; c.nsReceipt_ = () => {}; c.nsPollChanges_ = () => {};
+  return c;
+}
+function state(c, text = 'base') {
+  const b = [...Buffer.from(text)], h = sha(b), p = '小說/測試/原文.md';
+  const s = {schema:1, files: {[p]: {id: 'D', gitSha:h}}, watch: {D:{path:p, baseGit:h, baseDrive:h, verified:true, version:'1', modifiedTime:'T1'}},
+    reversePending: {}, candidates:{}, errors:{}, folders:{}, discovery:{complete:true}};
+  const x = {state:s, git:{head:'HEAD', tree:'TREE', files:{[p]:{sha:h,mode:'100644',size:b.length}}},
+    folder:{}, used:0, deadline:Date.now()+10000};
+  return {x,p,b,h};
+}
+function read(text, version = '2') { const b = [...Buffer.from(text)]; return {bytes:b, sha:sha(b), meta:{id:'D',name:'原文.md',mimeType:'text/markdown',version,modifiedTime:'T'+version}}; }
+function test(name, fn) { try { fn(); results.push({name,passed:true}); } catch(e) { results.push({name,passed:false,error:e.stack}); process.exitCode=1; } }
+
+test('Git blob hash preserves Unicode, BOM, CRLF and binary bytes', () => {
+  const c=context(); for(const b of [Buffer.from('\ufeff中文\r\n'), Buffer.from([0,255,128,1]),Buffer.alloc(0)]) assert.equal(c.nsSha_([...b]),sha(b));
+});
+test('Three-way baseline: both edit means conflict even if timestamps match', () => {
+  const c=context();assert.equal(c.nsDecision_('A','A','B','C'),'CONFLICT');assert.equal(c.nsDecision_('A','A','A','C'),'DRIVE_TO_REVIEW');
+  assert.equal(c.nsDecision_('A','A','B','A'),'GIT_TO_DRIVE');assert.equal(c.nsDecision_('A','A','C','C'),'SAME');
+});
+test('Deletion does not propagate as destructive deletion', () => {
+  const c=context();assert.equal(c.nsDecision_('A','A',null,'A'),'KEEP_HISTORY');assert.equal(c.nsDecision_('A','A','A',null),'RESTORE_DRIVE');
+});
+test('Unsafe paths rejected', () => {
+  const c=context();for(const p of ['../x','a/../x','/x','a\\x','a//x','a\0x']) assert.throws(()=>c.nsPath_(p));
+});
+test('ZIP, generated receipts, old backups and reading volumes excluded', () => {
+  const c=context(); for(const p of ['a.zip','AUTO_123/01.md','GPT_SYNC_CHECKPOINT/a.json','歷史備份/a.md','05_最新版閱讀分卷/01.md','CURRENT_SOURCE_INDEX.json','NOVEL_BIDIRECTIONAL_V1/原始檔/a.md']) assert.equal(c.nsSkip_(p),true,p);
+  assert.equal(c.nsSkip_('小說/測試/原文.md'),false);
+});
+test('Auto-main disabled without explicit grant, and prefix matching has boundaries', () => {
+  const c=context();const m={mimeType:'text/markdown'};assert.equal(c.nsMainAllowed_('小說/測試/a.md',null,m),false);
+  c.props.NOVEL_AUTO_MAIN_ENABLED='true';c.props.NOVEL_MAIN_WRITE_PREFIXES='["小說/測試"]';
+  assert.equal(c.nsMainAllowed_('小說/測試/a.md',null,m),true);assert.equal(c.nsMainAllowed_('小說/測試別處/a.md',null,m),false);
+});
+test('Family merge gate and native export ambiguity route to review', () => {
+  const c=context();c.props.NOVEL_AUTO_MAIN_ENABLED='true';c.props.NOVEL_MAIN_WRITE_PREFIXES='["小說"]';
+  assert.equal(c.nsMainAllowed_('小說/家庭總檔/02_補充.md',null,{mimeType:'text/markdown'}),false);
+  assert.equal(c.nsMainAllowed_('小說/測試/a.md',null,{mimeType:c.NS.docMime}),false);
+  assert.equal(c.nsMainAllowed_('小說/測試/a.txt',{reviewed:true,export:'text/plain'},{mimeType:c.NS.docMime}),true);
+});
+test('No-change forward run performs zero reads and zero uploads', () => {
+  const c=context(),{x}=state(c);c.nsObserve_=()=>{throw Error('unexpected read')};c.nsUpload_=()=>{throw Error('unexpected write')};
+  const r=c.nsForward_(x);assert.equal(r.uploaded,0);assert.equal(r.pendingAtStart,0);
+});
+test('Forward initial discovery resumes without uploading blindly', () => {
+  const c=context(),{x}=state(c);x.state.discovery={complete:false,queue:[{}]};c.nsDiscover_=()=>false;
+  c.nsUpload_=()=>{throw Error('unexpected upload')};assert.equal(c.nsForward_(x).status,'DISCOVERY_CHECKPOINTED');
+});
+test('Missing Drive target restores source without deleting history', () => {
+  const c=context(),{x,p}=state(c);x.state.watch.D.missing=true;
+  c.nsObserve_=()=>{const e=Error('not found');e.httpStatus=404;throw e};let uploaded=0;c.nsUpload_=()=>uploaded++;
+  assert.equal(c.nsForward_(x).uploaded,1);assert.equal(uploaded,1);assert.ok(x.state.watch.D);
+});
+test('Unstaged Drive edit is preserved before a new Git version is published', () => {
+  const c=context(),{x,p}=state(c);x.git.files[p].sha='NEW_GIT';
+  c.nsObserve_=()=>{x.state.watch.D.dirty=true;return read('drive edit')};c.nsUpload_=()=>{throw Error('would overwrite unstaged edit')};
+  assert.equal(c.nsForward_(x).uploaded,0);
+});
+test('Drive-only change auto-writes authorized main and advances common baseline', () => {
+  const c=context(),{x,p}=state(c),r=read('Drive only');x.state.reversePending.D=true;
+  c.nsMeta_=()=>r.meta;c.nsStableRead_=()=>r;c.nsMainAllowed_=()=>true;let calls=0;
+  c.nsWriteMain_=()=>{calls++;x.git.files[p].sha=r.sha;return {main:true,commit:'NEW'}};
+  c.nsStage_=()=>{throw Error('unexpected review')};
+  const out=c.nsReverse_(x);assert.equal(out.mainWrites,1);assert.equal(calls,1);assert.equal(x.state.watch.D.baseGit,r.sha);assert.equal(x.state.watch.D.baseDrive,r.sha);
+  const again=c.nsReverse_(x);assert.equal(again.mainWrites,0);assert.equal(calls,1);
+});
+test('Conflict never calls main writer and preserves full Drive version', () => {
+  const c=context(),{x,p}=state(c),r=read('Drive conflict');x.git.files[p].sha='GIT_EDIT';x.state.reversePending.D=true;
+  c.nsMeta_=()=>r.meta;c.nsStableRead_=()=>r;c.nsMainAllowed_=()=>true;
+  c.nsWriteMain_=()=>{throw Error('main overwrite')};let saved;c.nsStage_=(ctx,id,raw,path,reason)=>{saved={raw,path,reason};return {commit:'REVIEW'}};
+  const out=c.nsReverse_(x);assert.equal(out.conflicts,1);assert.equal(out.staged,1);assert.equal(saved.reason,'CONFLICT');assert.deepEqual(saved.raw.bytes,r.bytes);
+});
+test('Main race falls back to review instead of forcing a branch', () => {
+  const c=context(),{x}=state(c),r=read('drive change');x.state.reversePending.D=true;
+  c.nsMeta_=()=>r.meta;c.nsStableRead_=()=>r;c.nsMainAllowed_=()=>true;c.nsWriteMain_=()=>null;
+  let reason;c.nsStage_=(ctx,id,raw,path,why)=>{reason=why;return {commit:'R'}};
+  const out=c.nsReverse_(x);assert.equal(out.mainWrites,0);assert.equal(reason,'CONCURRENT_MAIN_CHANGE');assert.equal(out.conflicts,1);
+});
+test('Crash after committed main is recovered without another commit', () => {
+  const c=context(),{x,p}=state(c),r=read('already committed');x.git.files[p].sha=r.sha;x.state.reversePending.D=true;
+  c.nsMeta_=()=>r.meta;c.nsStableRead_=()=>r;c.nsWriteMain_=()=>{throw Error('duplicate commit')};c.nsStage_=()=>{throw Error('duplicate review')};
+  const out=c.nsReverse_(x);assert.equal(out.mainWrites,0);assert.equal(x.state.watch.D.baseGit,r.sha);assert.equal(x.state.watch.D.dirty,false);
+});
+test('Branch head race is rejected by fast-forward writer', () => {
+  const c=context(),{x,p,h}=state(c),r=read('safe change');
+  c.nsSnapshot_=()=>({head:'OLD',tree:'T',files:{[p]:{sha:h,mode:'100644'}}});let updates=0;
+  c.nsGh_=(url,method,body)=>{
+    if(url==='/git/blobs')return {sha:r.sha};if(url==='/git/trees')return {sha:'NT'};if(url==='/git/commits')return {sha:'NC'};
+    if(url.startsWith('/git/refs/heads/')){updates++;assert.equal(body.force,false);const e=Error('race');e.httpStatus=422;throw e;}throw Error(url);
+  };
+  assert.equal(c.nsWriteMain_(x,'D',r,p,h),null);assert.equal(updates,1);
+});
+test('Main path changed since common baseline causes zero writes', () => {
+  const c=context(),{x,p,h}=state(c);c.nsSnapshot_=()=>({files:{[p]:{sha:'CONCURRENT'}}});c.nsGh_=()=>{throw Error('unexpected write')};
+  assert.equal(c.nsWriteMain_(x,'D',read('edit'),p,h),null);
+});
+test('Drive change log checkpoints scoped events and ignores outside files', () => {
+  const c=context(),{x}=state(c);delete c.nsPollChanges_;vm.runInContext(fs.readFileSync(path.join(__dirname,'SyncCore.gs'),'utf8'),c);
+  x.state.changeToken='TOKEN1';x.state.discovery={seen:{P:true},queue:[],complete:true};c.nsSave_=()=>{};
+  c.nsFetch_=()=>({getContentText:()=>JSON.stringify({newStartPageToken:'TOKEN2',changes:[
+    {fileId:'D',file:{parents:['P']}},{fileId:'OUTSIDE',file:{parents:['Q']}},{fileId:'NEW',file:{parents:['P']}}]})});
+  c.nsPollChanges_(x);assert.equal(x.state.changeToken,'TOKEN2');assert.equal(x.state.reversePending.D,true);assert.equal(x.state.reversePending.OUTSIDE,undefined);assert.equal(x.state.discovery.queue[0].id,'P');
+});
+test('Version changes while reading block the transfer', () => {
+  const c=context();let count=0;c.nsMeta_=()=>({version:String(++count),modifiedTime:'T'});c.nsDriveBytes_=()=>[1];
+  assert.throws(()=>c.nsStableRead_('D'),/changed during read/);
+});
+test('Raw upload recovers orphan created before checkpoint, with no duplicate', () => {
+  const c=context(),{x,p,b,h}=state(c);let creates=0;const existing={getId:()=> 'ORPHAN',getDescription:()=>'',getBlob:()=>({getBytes:()=>b})};
+  c.nsTargetFolder_=()=>({getFilesByName:()=>{let once=true;return {hasNext:()=>once,next:()=>{once=false;return existing}}},createFile:()=>{creates++;throw Error('duplicate')}});
+  c.nsGitBytes_=()=>b;c.nsStableRead_=()=>({sha:h,bytes:b,meta:{version:'1',modifiedTime:'T1'}});
+  assert.equal(c.nsUpload_(x,p,x.git.files[p]),'ORPHAN');assert.equal(creates,0);
+});
+
+fs.writeFileSync(path.join(__dirname,'OFFLINE_TEST_RESULTS.json'),JSON.stringify({generatedAt:new Date().toISOString(),passed:results.filter(x=>x.passed).length,total:results.length,results},null,2));
+for(const r of results) console.log(`${r.passed?'PASS':'FAIL'} ${r.name}${r.passed?'':'\n'+r.error}`);

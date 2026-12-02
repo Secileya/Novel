@@ -1,0 +1,7 @@
+{
+  "NOVEL_GITHUB_TOKEN": "僅填入新專案的私密指令碼屬性，不放進GitHub",
+  "NOVEL_AUTO_MAIN_ENABLED": "true",
+  "NOVEL_MAIN_WRITE_PREFIXES": "[\"小說/\"]",
+  "NOVEL_REVERSE_MAPPINGS": "{}",
+  "NOVEL_REVERSE_ROOTS": "[]"
+}
