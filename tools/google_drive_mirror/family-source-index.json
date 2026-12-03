@@ -3,23 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "0ec4b6d9089011dc7cadf4a9d5e804584f7446f3",
-  "sourceTreeSha": "a35963d3d2ab184b5b28309396e11493770b67ad",
-  "previousSourceCommit": "c9c9c6f3bf3814525258fdc824ccc0a904f944d6",
+  "sourceCommit": "f8e83afe20411a5187ea24381c43462a2c10d39a",
+  "sourceTreeSha": "daa2fae1737d232f737279e8b14979b69fbd2c73",
+  "previousSourceCommit": "0ec4b6d9089011dc7cadf4a9d5e804584f7446f3",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "a6896437d653ba5327463e427c9b71200daaefae",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "d80f12a6fcef5ecde06a3b8061b9b454ed73f9ac",
-      "change": "modified"
-    },
-    {
       "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
-      "sha": "0093f7e760e973afdce7ce449554ebe09fc4b5cb",
+      "sha": "0cae05c1831eb7afed7d1c938baa010ab66ad808",
       "change": "modified"
     }
   ],
@@ -842,8 +832,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
-      "sha": "0093f7e760e973afdce7ce449554ebe09fc4b5cb",
-      "size": 20112
+      "sha": "0cae05c1831eb7afed7d1c938baa010ab66ad808",
+      "size": 36169
     },
     {
       "path": "小說/家庭總檔/03_互動文案/97_芙蘭妮雅_獨立情境文案.md",
