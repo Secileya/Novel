@@ -3,13 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "340b135c2e4344124d9619d927a3a5b37a912711",
-  "sourceTreeSha": "5dd816114945d97726954a44c619970ea96f4196",
-  "previousSourceCommit": "d3d939ea84f592f6c39ce104e21720324ed35ca9",
+  "sourceCommit": "ba10ce5ddb026f4af420c9647df6e3c7039d3073",
+  "sourceTreeSha": "a084f7e28858c497815792e0cf569a08d0e96a4b",
+  "previousSourceCommit": "340b135c2e4344124d9619d927a3a5b37a912711",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "a99a9cbd06f80f29c88b0035f026807da49dce39",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "700ad88047dee42d52e8008810b836a5a4f8a5fa",
       "change": "modified"
     }
   ],
@@ -32,8 +32,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "b4b9eec21f8decc62d4c5f9290ff1427d1b165ff",
-      "size": 144868
+      "sha": "700ad88047dee42d52e8008810b836a5a4f8a5fa",
+      "size": 145531
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
