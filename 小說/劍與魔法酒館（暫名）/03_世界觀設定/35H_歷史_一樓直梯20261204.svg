@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1020" width="1200" height="1020">
+<title>晴眠蜜庭一樓固定方位示意（2026-12-04修訂，非比例施工圖）</title>
+<desc>上北下南左西右東。湖泊西、正門南、廚房西北、花園北、吧檯北偏東、洗手間東北且南門、公共過道在洗手間與樓梯間、東西向直梯往東上二樓、梯下門通地下酒窖、壁爐閱讀區東南、馬棚東、釣魚臺西。桌椅數量示意。</desc>
+<defs>
+ <pattern id="wood" width="84" height="26" patternUnits="userSpaceOnUse"><rect width="84" height="26" fill="#e0c49d"/><path d="M0 0H84 M42 0V26" stroke="#c6a77e" stroke-width="1"/></pattern>
+ <pattern id="stone" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#e4e0d5"/><path d="M0 0H30V30" fill="none" stroke="#c9c4b7" stroke-width="1"/></pattern>
+ <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#3e785e"/></marker>
+ <style>text{font-family:"Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;fill:#493b2d} .small{font-size:17px} .label{font-size:22px;font-weight:600} .note{font-size:16px;fill:#625f50} .wall{fill:none;stroke:#66503d;stroke-width:9;stroke-linecap:square} .win{stroke:#9dc8d3;stroke-width:10;stroke-linecap:round} .table{fill:#96734d;stroke:#64472f;stroke-width:2} .chair{fill:#b09370;stroke:#795d40;stroke-width:1.5} .path{fill:none;stroke:#3e785e;stroke-width:3;stroke-dasharray:7 5;marker-end:url(#arrow)} </style>
+</defs>
+<rect width="1200" height="1020" rx="18" fill="#f6f2e7"/>
+<text x="36" y="43" font-size="29" font-weight="700">晴眠蜜庭｜一樓初始常規平面</text>
+<text x="36" y="72" class="note">2026-12-04 最後修正：東西直梯往東上；洗手間南門。比例與桌椅數量僅示意。</text>
+<path d="M0 105H120Q143 180 117 250T120 400T116 570T130 735T123 950H0Z" fill="#add5df"/>
+<text x="58" y="432" text-anchor="middle" class="label" fill="#416d7a">湖泊</text>
+<g stroke="#83b9c9" stroke-width="3" fill="none"><path d="M18 180q18 -7 35 0t35 0"/><path d="M18 280q18 -7 35 0t35 0"/><path d="M18 370q18 -7 35 0t35 0"/><path d="M18 530q18 -7 35 0t35 0"/><path d="M18 620q18 -7 35 0t35 0"/><path d="M18 780q18 -7 35 0t35 0"/><path d="M18 900q18 -7 35 0t35 0"/></g>
+<rect x="75" y="665" width="114" height="43" rx="3" fill="#98764e" stroke="#705336" stroke-width="2"/><path d="M90 666v41" stroke="#cdb18a" stroke-width="2"/><path d="M108 666v41" stroke="#cdb18a" stroke-width="2"/><path d="M126 666v41" stroke="#cdb18a" stroke-width="2"/><path d="M144 666v41" stroke="#cdb18a" stroke-width="2"/><path d="M162 666v41" stroke="#cdb18a" stroke-width="2"/><path d="M180 666v41" stroke="#cdb18a" stroke-width="2"/><text x="97" y="733" text-anchor="middle" class="small">釣魚木臺</text>
+<rect x="205" y="100" width="770" height="95" rx="9" fill="#c9d9b5" stroke="#99ad84" stroke-width="2"/>
+<text x="589" y="151" class="label" text-anchor="middle">屋後花園</text><text x="589" y="178" class="small" text-anchor="middle">香草、花圃、季節蔬果、木梯</text>
+<circle cx="245" cy="130" r="13" fill="#7b9e70"/><circle cx="248" cy="124" r="5" fill="#f3d475"/><circle cx="290" cy="130" r="13" fill="#7b9e70"/><circle cx="293" cy="124" r="5" fill="#f3d475"/><circle cx="335" cy="130" r="13" fill="#7b9e70"/><circle cx="338" cy="124" r="5" fill="#f3d475"/><circle cx="380" cy="130" r="13" fill="#7b9e70"/><circle cx="383" cy="124" r="5" fill="#f3d475"/><circle cx="800" cy="130" r="13" fill="#7b9e70"/><circle cx="803" cy="124" r="5" fill="#f3d475"/><circle cx="845" cy="130" r="13" fill="#7b9e70"/><circle cx="848" cy="124" r="5" fill="#f3d475"/><circle cx="890" cy="130" r="13" fill="#7b9e70"/><circle cx="893" cy="124" r="5" fill="#f3d475"/><circle cx="935" cy="130" r="13" fill="#7b9e70"/><circle cx="938" cy="124" r="5" fill="#f3d475"/>
+<rect x="200" y="210" width="780" height="600" fill="url(#wood)"/>
+<!-- Kitchen -->
+<rect x="205" y="215" width="315" height="200" fill="url(#stone)"/>
+<path class="wall" d="M200 210H335M390 210H980V810H610M550 810H200V210 M520 210V334M520 384V415H200"/>
+<!-- doors kitchen -->
+<path d="M335 210V265A55 55 0 0 0 390 210" fill="none" stroke="#8b7255" stroke-width="2"/>
+<text x="363" y="204" class="small" text-anchor="middle">後門</text>
+<path d="M520 334H470A50 50 0 0 0 520 384" fill="none" stroke="#8b7255" stroke-width="2"/>
+<rect x="225" y="235" width="75" height="50" rx="4" fill="#8b8175" stroke="#60574c" stroke-width="2"/><circle cx="243" cy="251" r="10" fill="#524a40"/><circle cx="275" cy="266" r="10" fill="#524a40"/><text x="261" y="306" class="small" text-anchor="middle">爐灶</text>
+<rect x="225" y="347" width="89" height="45" rx="4" fill="#afaa9e" stroke="#82796b" stroke-width="2"/><rect x="237" y="353" width="62" height="33" rx="8" fill="#a3c9d1"/><text x="357" y="378" class="small">水槽</text>
+<rect x="433" y="232" width="65" height="70" rx="4" fill="#947454" stroke="#715539" stroke-width="2"/><text x="466" y="272" font-size="18" fill="#fff" text-anchor="middle">烤爐</text>
+<text x="355" y="325" class="label" text-anchor="middle">廚房</text>
+<!-- bar -->
+<rect x="546" y="225" width="142" height="30" fill="#41584a" stroke="#775a3d" stroke-width="4"/>
+<text x="617" y="246" font-size="17" text-anchor="middle" style="fill:#f6f0de">每日黑板</text>
+<rect x="706" y="225" width="52" height="30" rx="3" fill="#8d6d4a"/>
+<text x="650" y="286" class="small" text-anchor="middle">吧檯內側・酒架</text>
+<circle cx="660" cy="308" r="12" class="chair"/><text x="683" y="312" class="small">店長高腳椅</text>
+<rect x="535" y="336" width="225" height="34" rx="6" class="table"/>
+<circle cx="560" cy="353" r="14" fill="#e1f0e9" stroke="#91a798" stroke-width="2"/><path d="M553 353h14v8h-14Z" fill="#dfbd83"/>
+<text x="650" y="359" text-anchor="middle" style="fill:#fff5e5;font-size:19px">原木吧檯</text>
+<circle cx="590" cy="390" r="12" class="chair"/><circle cx="650" cy="390" r="12" class="chair"/><circle cx="710" cy="390" r="12" class="chair"/>
+<!-- restroom -->
+<rect x="797" y="215" width="178" height="138" fill="url(#stone)"/>
+<path class="wall" d="M795 210V355H867 M915 355H980"/>
+<rect x="931" y="231" width="30" height="46" rx="10" fill="#faf7ef" stroke="#a8a497" stroke-width="2"/>
+<ellipse cx="818" cy="246" rx="13" ry="17" fill="#faf7ef" stroke="#a8a497" stroke-width="2"/>
+<text x="884" y="301" class="label" text-anchor="middle">客用洗手間</text>
+<path d="M867 355V307A48 48 0 0 1 915 355" stroke="#826b50" stroke-width="2" fill="none"/>
+<path d="M892 390V361" class="path"/><text x="855" y="380" class="small" text-anchor="end" style="fill:#3e785e">南側入口</text>
+<!-- public passage -->
+<path d="M730 400H890V361" class="path"/>
+<text x="854" y="420" class="small" text-anchor="middle">公共過道</text>
+<!-- E-W stairs -->
+<rect x="790" y="447" width="185" height="66" rx="2" fill="#ab855a" stroke="#6b5137" stroke-width="3"/>
+<path d="M801 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M814 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M827 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M840 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M853 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M866 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M879 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M892 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M905 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M918 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M931 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M944 449v62" stroke="#edd3b1" stroke-width="2"/><path d="M957 449v62" stroke="#edd3b1" stroke-width="2"/>
+<path d="M800 480H963" stroke="#fdf4df" stroke-width="5" marker-end="url(#arrow)"/>
+<text x="878" y="441" class="small" text-anchor="middle">東西直梯｜往東上2F</text>
+<text x="882" y="538" class="small" text-anchor="middle">梯下內門通 B1 酒窖</text>
+<text x="882" y="557" font-size="13" text-anchor="middle" fill="#736957">地下門扇位置示意未鎖死</text>
+<!-- windows west -->
+<path class="win" d="M200 255v45"/><path class="win" d="M200 440v45"/><path class="win" d="M200 530v45"/><path class="win" d="M200 620v45"/><path class="win" d="M200 720v45"/>
+<!-- tables -->
+<g><rect x="255" y="465" width="72" height="48" rx="7" class="table"/><rect x="274" y="447" width="34" height="13" rx="3" class="chair"/><rect x="274" y="518" width="34" height="13" rx="3" class="chair"/><rect x="255" y="555" width="72" height="48" rx="7" class="table"/><rect x="274" y="537" width="34" height="13" rx="3" class="chair"/><rect x="274" y="608" width="34" height="13" rx="3" class="chair"/><rect x="255" y="645" width="72" height="48" rx="7" class="table"/><rect x="274" y="627" width="34" height="13" rx="3" class="chair"/><rect x="274" y="698" width="34" height="13" rx="3" class="chair"/></g>
+<text x="343" y="480" class="small">臨湖桌群</text>
+<circle cx="324" cy="755" r="42" class="table"/><circle cx="324" cy="755" r="35" fill="none" stroke="#bca27c" stroke-width="2"/>
+<circle cx="324" cy="701" r="11" class="chair"/><circle cx="324" cy="798" r="11" class="chair"/><circle cx="270" cy="755" r="11" class="chair"/><circle cx="378" cy="755" r="11" class="chair"/>
+<text x="324" y="750" text-anchor="middle" style="fill:#fff5e5;font-size:18px">看湖</text><text x="324" y="772" text-anchor="middle" style="fill:#fff5e5;font-size:18px">圓桌</text>
+<rect x="425" y="455" width="62" height="41" rx="5" class="table"/><rect x="438" y="438" width="36" height="12" rx="3" class="chair"/><rect x="438" y="501" width="36" height="12" rx="3" class="chair"/><rect x="425" y="570" width="62" height="41" rx="5" class="table"/><rect x="438" y="553" width="36" height="12" rx="3" class="chair"/><rect x="438" y="616" width="36" height="12" rx="3" class="chair"/><rect x="630" y="455" width="62" height="41" rx="5" class="table"/><rect x="643" y="438" width="36" height="12" rx="3" class="chair"/><rect x="643" y="501" width="36" height="12" rx="3" class="chair"/><rect x="630" y="570" width="62" height="41" rx="5" class="table"/><rect x="643" y="553" width="36" height="12" rx="3" class="chair"/><rect x="643" y="616" width="36" height="12" rx="3" class="chair"/>
+<rect x="457" y="678" width="105" height="49" rx="5" class="table"/><rect x="617" y="678" width="112" height="49" rx="5" class="table"/>
+<rect x="459" y="658" width="22" height="14" rx="3" class="chair"/><rect x="459" y="733" width="22" height="14" rx="3" class="chair"/><rect x="499" y="658" width="22" height="14" rx="3" class="chair"/><rect x="499" y="733" width="22" height="14" rx="3" class="chair"/><rect x="539" y="658" width="22" height="14" rx="3" class="chair"/><rect x="539" y="733" width="22" height="14" rx="3" class="chair"/><rect x="619" y="658" width="22" height="14" rx="3" class="chair"/><rect x="619" y="733" width="22" height="14" rx="3" class="chair"/><rect x="659" y="658" width="22" height="14" rx="3" class="chair"/><rect x="659" y="733" width="22" height="14" rx="3" class="chair"/><rect x="699" y="658" width="22" height="14" rx="3" class="chair"/><rect x="699" y="733" width="22" height="14" rx="3" class="chair"/>
+<text x="509" y="708" font-size="17" text-anchor="middle" style="fill:#fff5e5">長桌</text><text x="673" y="708" font-size="17" text-anchor="middle" style="fill:#fff5e5">長桌</text>
+<text x="548" y="540" class="label" text-anchor="middle">一樓大廳</text><text x="548" y="562" font-size="15" text-anchor="middle">保留中央通道</text>
+<!-- fireplace -->
+<rect x="937" y="597" width="38" height="91" fill="#969086" stroke="#686056" stroke-width="3"/><rect x="945" y="610" width="22" height="65" rx="5" fill="#4f3c2d"/><path d="M950 662Q938 645 956 626Q953 638 962 649Q969 660 959 667Z" fill="#edab4b"/>
+<text x="927" y="590" class="small" text-anchor="end">石砌壁爐</text>
+<rect x="850" y="609" width="55" height="42" rx="10" fill="#63725d" stroke="#485740" stroke-width="2"/><rect x="901" y="715" width="47" height="52" rx="10" fill="#63725d" stroke="#485740" stroke-width="2"/>
+<rect x="809" y="779" width="144" height="21" rx="3" fill="#79583b"/>
+<rect x="816" y="781" width="8" height="15" fill="#d8c79f"/><rect x="828" y="781" width="8" height="15" fill="#a6b49a"/><rect x="840" y="781" width="8" height="15" fill="#ba9b79"/><rect x="852" y="781" width="8" height="15" fill="#d8c79f"/><rect x="864" y="781" width="8" height="15" fill="#a6b49a"/><rect x="876" y="781" width="8" height="15" fill="#ba9b79"/><rect x="888" y="781" width="8" height="15" fill="#d8c79f"/><rect x="900" y="781" width="8" height="15" fill="#a6b49a"/><rect x="912" y="781" width="8" height="15" fill="#ba9b79"/><rect x="924" y="781" width="8" height="15" fill="#d8c79f"/><rect x="936" y="781" width="8" height="15" fill="#a6b49a"/>
+<text x="867" y="754" class="small" text-anchor="middle">閱讀角</text>
+<!-- main door and porch -->
+<path d="M550 810V750A60 60 0 0 1 610 810" stroke="#826b50" stroke-width="2" fill="none"/>
+<rect x="560" y="786" width="40" height="15" rx="2" fill="#a69b73"/>
+<rect x="300" y="823" width="520" height="60" rx="4" fill="url(#wood)" stroke="#96734d" stroke-width="2"/>
+<text x="560" y="859" text-anchor="middle" class="label">南側正門・木造門廊</text>
+<rect x="332" y="836" width="72" height="22" rx="3" fill="#9a7956"/><text x="368" y="875" font-size="14" text-anchor="middle">戶外椅</text>
+<!-- horse stable -->
+<rect x="1001" y="570" width="168" height="218" rx="6" fill="#d4bc90" stroke="#886b49" stroke-width="3"/>
+<rect x="1018" y="589" width="131" height="34" rx="5" fill="#a5c6cf" stroke="#7d9297" stroke-width="2"/>
+<text x="1085" y="611" class="small" text-anchor="middle">水槽</text><path d="M1002 685h166" stroke="#886b49" stroke-width="2"/>
+<text x="1085" y="659" class="label" text-anchor="middle">側面馬棚</text><text x="1085" y="714" class="small" text-anchor="middle">乾草・馬具</text>
+<path d="M579 883q0 38 25 66" stroke="#c9c3b4" stroke-width="26" fill="none"/><path d="M164 955H1200" stroke="#b7b2a4" stroke-width="29"/><text x="830" y="962" class="label">石板古道</text><text x="624" y="912" class="small">開花碎石小徑</text>
+<path d="M1100 170V105" stroke="#53664b" stroke-width="3" marker-end="url(#arrow)"/><text x="1100" y="98" class="small" text-anchor="middle">北</text><text x="1150" y="145" class="small">東</text><text x="1050" y="145" class="small">西</text><text x="1100" y="191" class="small" text-anchor="middle">南</text>
+<text x="36" y="1000" class="note">圖為小說連續性用途。原圖 35B、35C 保留歷史；新增設施尚未逐一出現在第一章。任何永久改造需更新基準與 POSTWRITE。</text>
+</svg>
