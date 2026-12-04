@@ -9,7 +9,7 @@
 </defs>
 <rect width="1200" height="1020" rx="18" fill="#f6f2e7"/>
 <text x="36" y="43" font-size="29" font-weight="700">晴眠蜜庭｜一樓初始常規平面</text>
-<text x="36" y="72" class="note">2026-12-05 最後修正：U型折返梯西→東→西；洗手間南門。比例與桌椅數量僅示意。</text>
+<text x="36" y="72" class="note">2026-12-05 最後修正：U型折返梯西→東→西；洗手間南門。北跑出口向西（不同高度投影）；比例與桌椅數量僅示意。</text>
 <path d="M0 105H120Q143 180 117 250T120 400T116 570T130 735T123 950H0Z" fill="#add5df"/>
 <text x="58" y="432" text-anchor="middle" class="label" fill="#416d7a">湖泊</text>
 <g stroke="#83b9c9" stroke-width="3" fill="none"><path d="M18 180q18 -7 35 0t35 0"/><path d="M18 280q18 -7 35 0t35 0"/><path d="M18 370q18 -7 35 0t35 0"/><path d="M18 530q18 -7 35 0t35 0"/><path d="M18 620q18 -7 35 0t35 0"/><path d="M18 780q18 -7 35 0t35 0"/><path d="M18 900q18 -7 35 0t35 0"/></g>
@@ -52,7 +52,7 @@
 <text x="854" y="420" class="small" text-anchor="middle">公共過道</text>
 <!-- U-shaped stairs -->
 <g><rect x="790" y="447" width="185" height="118" rx="3" fill="#c4a47b" stroke="#6b5137" stroke-width="3"/><path d="M802 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M817 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M832 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M847 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M862 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M877 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M892 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M907 449v114" stroke="#ead4b5" stroke-width="2"/><path d="M922 449v114" stroke="#ead4b5" stroke-width="2"/><rect x="938" y="449" width="35" height="114" fill="#dec8a6"/><path d="M790 506h148" stroke="#6b5137" stroke-width="3"/><path d="M799 538H956V476H799" stroke="#326b53" stroke-width="4" fill="none" marker-end="url(#arrow)"/><path d="M862 531l10 7 -10 7" stroke="#326b53" fill="none" stroke-width="3"/><text x="862" y="465" font-size="13" text-anchor="middle">北跑 東→西上</text><text x="862" y="525" font-size="13" text-anchor="middle">南跑 西→東上</text><text x="956" y="505" font-size="12" text-anchor="middle">轉臺</text></g>
-<path d="M836 447h36" stroke="#f6f2e7" stroke-width="5"/><text x="882" y="439" font-size="13" text-anchor="middle">北跑下方：B1木門（朝過道）</text><path d="M980 482v44" class="win"/><text x="884" y="582" font-size="13" text-anchor="middle">上層出口向西（不同高度投影）</text>
+<path d="M836 447h36" stroke="#f6f2e7" stroke-width="5"/><text x="882" y="439" font-size="13" text-anchor="middle">北跑下方：B1木門（朝過道）</text><path d="M980 482v44" class="win"/>
 <!-- windows west -->
 <path class="win" d="M200 255v45"/><path class="win" d="M200 440v45"/><path class="win" d="M200 530v45"/><path class="win" d="M200 620v45"/><path class="win" d="M200 720v45"/>
 <!-- tables -->
