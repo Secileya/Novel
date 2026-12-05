@@ -3,13 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "ffe8733e4f3960c78131844f15b2333cc5569c30",
-  "sourceTreeSha": "e2cd71318723deb7859879f2d2b096b5e6683266",
-  "previousSourceCommit": "637bc21199ed6ac7cb7df77ce83a35a89f7e3383",
+  "sourceCommit": "cead76850c98d04454d7706ff605912ca991e9da",
+  "sourceTreeSha": "c42213186d34bbefc24cd25462b58b916ca44748",
+  "previousSourceCommit": "ffe8733e4f3960c78131844f15b2333cc5569c30",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/03_互動文案/97_五圖演出試寫_小曦晨芙蘭璃安與醉態.md",
-      "sha": "9bfc712ae89b657d9494baaefad08751dfc3eae7",
+      "path": "小說/家庭總檔/16_家庭慣用稱呼與自然暱稱變體補充.md",
+      "sha": "4bb5b91952eee2e48e7605d45ce53fb306f3b18c",
       "change": "added"
     }
   ],
@@ -1069,6 +1069,11 @@
       "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
       "sha": "27af68de3a8e558812eb2aa56d09d35f84d60da9",
       "size": 23224
+    },
+    {
+      "path": "小說/家庭總檔/16_家庭慣用稱呼與自然暱稱變體補充.md",
+      "sha": "4bb5b91952eee2e48e7605d45ce53fb306f3b18c",
+      "size": 6023
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
