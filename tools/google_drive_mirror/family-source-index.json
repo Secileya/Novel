@@ -3,14 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "4093996f0e6fabc7f409b50f71e2059754da8ca5",
-  "sourceTreeSha": "1cb0538f2b7f28bda13fd400aaed3dd3da9f573d",
-  "previousSourceCommit": "e9bb7f6ac7390312b31cbe817479bdf75073310b",
+  "sourceCommit": "9ea77ef50a005803f7d230a31f6b6dce41037148",
+  "sourceTreeSha": "7ad3368c3c0245cdfda2f701285538ccdcbdb56d",
+  "previousSourceCommit": "4093996f0e6fabc7f409b50f71e2059754da8ca5",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
-      "sha": "1ac9ec43ac2eef6bc7d698a752153127a8f1b5fe",
-      "change": "added"
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "0a73da69414503218e1f11b8fab1393bab0193a6",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -42,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "a99a9cbd06f80f29c88b0035f026807da49dce39",
-      "size": 1150961
+      "sha": "0a73da69414503218e1f11b8fab1393bab0193a6",
+      "size": 1174153
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
