@@ -1,0 +1,103 @@
+{
+  "generatedAt": "2026-12-02T16:57:40.790Z",
+  "passed": 24,
+  "total": 24,
+  "results": [
+    {
+      "name": "Git blob hash preserves Unicode, BOM, CRLF and binary bytes",
+      "passed": true
+    },
+    {
+      "name": "Three-way baseline: both edit means conflict even if timestamps match",
+      "passed": true
+    },
+    {
+      "name": "Deletion does not propagate as destructive deletion",
+      "passed": true
+    },
+    {
+      "name": "Unsafe paths rejected",
+      "passed": true
+    },
+    {
+      "name": "ZIP, generated receipts, old backups and reading volumes excluded",
+      "passed": true
+    },
+    {
+      "name": "Auto-main disabled without explicit grant, and prefix matching has boundaries",
+      "passed": true
+    },
+    {
+      "name": "Family merge gate and native export ambiguity route to review",
+      "passed": true
+    },
+    {
+      "name": "No-change forward run performs zero reads and zero uploads",
+      "passed": true
+    },
+    {
+      "name": "Forward initial discovery resumes without uploading blindly",
+      "passed": true
+    },
+    {
+      "name": "Missing Drive target restores source without deleting history",
+      "passed": true
+    },
+    {
+      "name": "Unstaged Drive edit is preserved before a new Git version is published",
+      "passed": true
+    },
+    {
+      "name": "Drive-only change auto-writes authorized main and advances common baseline",
+      "passed": true
+    },
+    {
+      "name": "Conflict never calls main writer and preserves full Drive version",
+      "passed": true
+    },
+    {
+      "name": "Main race falls back to review instead of forcing a branch",
+      "passed": true
+    },
+    {
+      "name": "Crash after committed main is recovered without another commit",
+      "passed": true
+    },
+    {
+      "name": "Branch head race is rejected by fast-forward writer",
+      "passed": true
+    },
+    {
+      "name": "Main path changed since common baseline causes zero writes",
+      "passed": true
+    },
+    {
+      "name": "Drive change log checkpoints scoped events and ignores outside files",
+      "passed": true
+    },
+    {
+      "name": "Version changes while reading block the transfer",
+      "passed": true
+    },
+    {
+      "name": "Raw upload recovers orphan created before checkpoint, with no duplicate",
+      "passed": true
+    },
+    {
+      "name": "Temporary transport failures are retried for reads",
+      "passed": true
+    },
+    {
+      "name": "Git snapshot reuse requires the live head to match the saved snapshot",
+      "passed": true
+    },
+    {
+      "name": "Gemini inbox picks up native Docs before the historical queue and sends them to review",
+      "passed": true
+    },
+    {
+      "name": "Gemini inbox never transfers a file that moved out after listing",
+      "passed": true
+    }
+  ]
+}

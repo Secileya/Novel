@@ -1,0 +1,188 @@
+{
+  "source_folder": {
+    "id": "1wj-n2zxJoLxtyoqos096emRWZrB3jk8_",
+    "title": "全球劇變末世（芙蘭妮雅線）｜重啟新版（設定與正文）"
+  },
+  "sources": [
+    {
+      "drive_id": "12fgfLxb3Da0CbXMwiH19pvavEJFfwoLmsOlljAFxpzA",
+      "title": "00_重啟設定總綱與章節規劃_v1.0",
+      "url": "https://docs.google.com/document/d/12fgfLxb3Da0CbXMwiH19pvavEJFfwoLmsOlljAFxpzA/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-02T05:59:15.541Z",
+      "source_parent_ids": [
+        "1wj-n2zxJoLxtyoqos096emRWZrB3jk8_"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/00_重啟設定總綱與章節規劃_v1.0__12fgfLxb3Da0CbXMwiH19pvavEJFfwoLmsOlljAFxpzA.txt",
+      "git_blob_sha": "082ccfec3d4fd1350985e4b8e0324472e30fab9b",
+      "sha256": "456bf0c5af8e79ab29d71e1e8f1f6905078131e062842410cc230d16a44066e3",
+      "bytes": 30942,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU",
+      "title": "01_暗線與狀態台帳",
+      "url": "https://docs.google.com/document/d/1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:54:53.735Z",
+      "source_parent_ids": [
+        "1wj-n2zxJoLxtyoqos096emRWZrB3jk8_"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/01_暗線與狀態台帳__1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU.txt",
+      "git_blob_sha": "962bff2795f032e5eb67dadef23da980b5b86793",
+      "sha256": "e5506773684210e99f28b48a19aeb2bd4b0e1f33edad1d38a8518b3d829abf2e",
+      "bytes": 10075,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ",
+      "title": "01_暗線與狀態台帳",
+      "url": "https://docs.google.com/document/d/1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:33:37.388Z",
+      "source_parent_ids": [
+        "1wj-n2zxJoLxtyoqos096emRWZrB3jk8_"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/01_暗線與狀態台帳__1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ.txt",
+      "git_blob_sha": "76cc66df9209ce9d4d5d372b4caa7d92775c800b",
+      "sha256": "788f3839a5fabbc097711820302350a60920a440d3992f807ea522ffeeb3ce01",
+      "bytes": 11233,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1V7TTDfxv3CJJHIvAOr1wbJJGZC91cuzjwjHRUg4XzWo",
+      "title": "005_第五章_背叛還沒發生清算已經開始",
+      "url": "https://docs.google.com/document/d/1V7TTDfxv3CJJHIvAOr1wbJJGZC91cuzjwjHRUg4XzWo/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:54:25.163Z",
+      "source_parent_ids": [
+        "19_alNdR9LcOtD8u75-UKor7pkwIBdXK7"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/005_第五章_背叛還沒發生清算已經開始__1V7TTDfxv3CJJHIvAOr1wbJJGZC91cuzjwjHRUg4XzWo.txt",
+      "git_blob_sha": "49cca938a6f65d868b776f2ecb2df8f81b4bcda4",
+      "sha256": "bf10b12b1b5b8e61250617c56f90b4993dcbffa8dc8c2ee49d184a9a12624b3f",
+      "bytes": 20806,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1cIYKnNY8b0y2y7C85X5Zt_bX-b8Wv8x1n1HLY9EZFds",
+      "title": "004_第四章_地下獵場與第一個進化種",
+      "url": "https://docs.google.com/document/d/1cIYKnNY8b0y2y7C85X5Zt_bX-b8Wv8x1n1HLY9EZFds/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:51:20.652Z",
+      "source_parent_ids": [
+        "19_alNdR9LcOtD8u75-UKor7pkwIBdXK7"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/004_第四章_地下獵場與第一個進化種__1cIYKnNY8b0y2y7C85X5Zt_bX-b8Wv8x1n1HLY9EZFds.txt",
+      "git_blob_sha": "879689edff0d6d1c240174b53f4e4d70e177c448",
+      "sha256": "f0aaf26dccd01eccf8bdc5630d7345f9b75a55748d60f978a97e38652034afc0",
+      "bytes": 25531,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1xO6Xs8ZifX3l3e1GVyyrKGH6gjiINkX84x5DUhadnWY",
+      "title": "001_第一章_倒數四十三分鐘與不請自來的首殺",
+      "url": "https://docs.google.com/document/d/1xO6Xs8ZifX3l3e1GVyyrKGH6gjiINkX84x5DUhadnWY/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:33:28.413Z",
+      "source_parent_ids": [
+        "19_alNdR9LcOtD8u75-UKor7pkwIBdXK7"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/001_第一章_倒數四十三分鐘與不請自來的首殺__1xO6Xs8ZifX3l3e1GVyyrKGH6gjiINkX84x5DUhadnWY.txt",
+      "git_blob_sha": "fd55453c070a77abfa160cb8e504c608aeea7ac9",
+      "sha256": "d7ddb9e1217d5f370425bd7e50d76307778f843d1248198a17058f209d1a13dc",
+      "bytes": 19789,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1UT-TFMGHPQi68VkpFiaawc-oslVcPTdNprJO7UwtfoE",
+      "title": "003_第三章_重返地球還沒結束的夜晚",
+      "url": "https://docs.google.com/document/d/1UT-TFMGHPQi68VkpFiaawc-oslVcPTdNprJO7UwtfoE/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:33:19.859Z",
+      "source_parent_ids": [
+        "19_alNdR9LcOtD8u75-UKor7pkwIBdXK7"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/003_第三章_重返地球還沒結束的夜晚__1UT-TFMGHPQi68VkpFiaawc-oslVcPTdNprJO7UwtfoE.txt",
+      "git_blob_sha": "f724aad8d014dfc7c0f3c805ebc97e112bf8c58a",
+      "sha256": "84c08d33f02284f4aeb4fd9c849ff8e4737bbdc24f6b4e764068e7880ec6a47e",
+      "bytes": 16965,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "1F1Ic7WL7OxWgk-Bw3-B3SSpHMDfuS16NkJKvMJTizBE",
+      "title": "002_第二章_首殺匣內訌與死亡結算",
+      "url": "https://docs.google.com/document/d/1F1Ic7WL7OxWgk-Bw3-B3SSpHMDfuS16NkJKvMJTizBE/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T10:04:22.094Z",
+      "source_parent_ids": [
+        "19_alNdR9LcOtD8u75-UKor7pkwIBdXK7"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/002_第二章_首殺匣內訌與死亡結算__1F1Ic7WL7OxWgk-Bw3-B3SSpHMDfuS16NkJKvMJTizBE.txt",
+      "git_blob_sha": "ee3a3c143da6d29a74084f4f58cb5fc25e13b95d",
+      "sha256": "465f1dc7ac919f84f5f65298eb3cff3ae51d57395d92081818d18e52e86f0663",
+      "bytes": 23852,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    },
+    {
+      "drive_id": "18tJnqkjhdrM5ElHxx993Q66VNPImySoMzQ2kwV1jGhM",
+      "title": "002_第二章_首殺匣、內訌與死亡結算",
+      "url": "https://docs.google.com/document/d/18tJnqkjhdrM5ElHxx993Q66VNPImySoMzQ2kwV1jGhM/edit?usp=drivesdk",
+      "mime_type": "application/vnd.google-apps.document",
+      "source_modified_time": "2026-12-01T06:55:11.319Z",
+      "source_parent_ids": [
+        "19_alNdR9LcOtD8u75-UKor7pkwIBdXK7"
+      ],
+      "target_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/002_第二章_首殺匣、內訌與死亡結算__18tJnqkjhdrM5ElHxx993Q66VNPImySoMzQ2kwV1jGhM.txt",
+      "git_blob_sha": "691d4231f644f3f244599af26d061c94c7a65dc8",
+      "sha256": "e1765934c7a83623295a1e5054f1409ad19d0d0fd5bb2a9fc9a36a5f0f758b85",
+      "bytes": 26179,
+      "source_format": "Google Docs complete text export; UTF-8 BOM and CRLF preserved as returned",
+      "status": "STAGED_REVIEW_NOT_CANON",
+      "source_stable_at_readback": true
+    }
+  ],
+  "review_groups": [
+    {
+      "kind": "parallel_project_version",
+      "reason": "Drive reboot outline explicitly separates itself from the old two-chapter storyline; main old project remains unchanged.",
+      "count": 1
+    },
+    {
+      "kind": "second_chapter_variants",
+      "drive_ids": [
+        "1F1Ic7WL7OxWgk-Bw3-B3SSpHMDfuS16NkJKvMJTizBE",
+        "18tJnqkjhdrM5ElHxx993Q66VNPImySoMzQ2kwV1jGhM"
+      ],
+      "resolution": "Preserve both; no automatic winner."
+    },
+    {
+      "kind": "state_ledger_variants",
+      "drive_ids": [
+        "1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU",
+        "1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ"
+      ],
+      "resolution": "Preserve chapter-3 and chapter-5 ledgers separately; no overwrite."
+    }
+  ],
+  "limitations": [
+    "Text and tab-separated table content are preserved; native layout, comments and revision history are not represented by TXT.",
+    "The source documents are live; this is a frozen readback-verified snapshot, not a claim to author approval."
+  ]
+}

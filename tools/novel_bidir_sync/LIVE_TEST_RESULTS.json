@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-12-02T12:56:13.779Z",
+  "scope": "Real GitHub/Drive writes through a connector adapter; production main is untouched. Apps Script authorization and Drive changes endpoint still require deployed validation.",
+  "sourceBranch": "repair/novel-sync-validation-source-20261202",
+  "reviewBranch": "repair/novel-sync-validation-conflict-20261202",
+  "driveFolder": "1SwIaTgBBq859Wxrw43mEvbINsxV4-i3N",
+  "passed": 8,
+  "total": 8,
+  "results": [
+    {
+      "name": "真实 GitHub -> Drive 原始 bytes 核验",
+      "passed": true,
+      "driveId": "1ACFEjzYZ_kXQ0GBhkch5qtEnjUuFttY9",
+      "sourceBlob": "90fb3c09d4db30c8bcde2d435d73f73620af718a"
+    },
+    {
+      "name": "正向重复执行零上传",
+      "passed": true,
+      "uploaded": 0
+    },
+    {
+      "name": "真实 Drive -> GitHub 无冲突自动写入测试分支",
+      "passed": true,
+      "commit": "9ec55c83b7b4578e2c4dfc4261aec8a74080e4fa",
+      "productionMainTouched": false
+    },
+    {
+      "name": "反向重复执行零提交",
+      "passed": true,
+      "mainWrites": 0,
+      "staged": 0
+    },
+    {
+      "name": "真实双方冲突保全，来源分支未被覆盖",
+      "passed": true,
+      "reviewCommit": "d043f949a99655535f8d109d53d24ef97d0a620d",
+      "reviewPath": "小說/_同步程式驗收/衝突保全/1ACFEjzYZ_kXQ0GBhkch5qtEnjUuFttY9/05f0b19da3a75557de2ad699164ee5b905c54d1f/雙向驗收.txt"
+    },
+    {
+      "name": "真实上传后模拟中断，旧基准保持",
+      "passed": true,
+      "error": "SIMULATED_CRASH_AFTER_DRIVE_CREATE"
+    },
+    {
+      "name": "中断后从真实持久状态恢复，复用孤儿上传，未生成重复档",
+      "passed": true,
+      "currentDriveId": "1Qd3q6EK5KovHZ0qSh_ygU8UcVucjnLMM",
+      "rawCopyCount": 1
+    },
+    {
+      "name": "恢复后再次执行零上传",
+      "passed": true,
+      "uploaded": 0
+    }
+  ],
+  "rpcCount": 44
+}
