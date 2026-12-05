@@ -3,13 +3,23 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "9ea77ef50a005803f7d230a31f6b6dce41037148",
-  "sourceTreeSha": "7ad3368c3c0245cdfda2f701285538ccdcbdb56d",
-  "previousSourceCommit": "4093996f0e6fabc7f409b50f71e2059754da8ca5",
+  "sourceCommit": "be25f6bd969b6131e19b8ca705044f02e05ba339",
+  "sourceTreeSha": "bc6aaa13688d3354d3b0f1f19347f1f8a8d805d9",
+  "previousSourceCommit": "9ea77ef50a005803f7d230a31f6b6dce41037148",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "0a73da69414503218e1f11b8fab1393bab0193a6",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "6efe070cb4ee887f36383596ed571eade8731ff8",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+      "sha": "85d5e2923830883a3f384265d0dcd59cc89cf5d9",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
+      "sha": "222f9fe791e1eb11ea524df1fee403495c5ea586",
       "change": "modified"
     }
   ],
@@ -32,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "467b1891fd182543caa0a1216908994a6f8d8cd5",
-      "size": 149495
+      "sha": "6efe070cb4ee887f36383596ed571eade8731ff8",
+      "size": 150462
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
@@ -47,8 +57,8 @@
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "80c0b0e5b6a229718a95659f07a356f7b94516a0",
-      "size": 38589
+      "sha": "85d5e2923830883a3f384265d0dcd59cc89cf5d9",
+      "size": 39576
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/01_Versiliya與雙人圖像參考_2026-10-10.md",
@@ -832,8 +842,8 @@
     },
     {
       "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
-      "sha": "b68804a8d554274a6dc339ab26a2801a1fbfeb0b",
-      "size": 41950
+      "sha": "222f9fe791e1eb11ea524df1fee403495c5ea586",
+      "size": 42908
     },
     {
       "path": "小說/家庭總檔/03_互動文案/97_芙蘭妮雅_獨立情境文案.md",
