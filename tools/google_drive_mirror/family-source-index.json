@@ -3,29 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "620e0d6d5882455b1ff3996ea30727a30bc73f81",
-  "sourceTreeSha": "6071facdcf5d7f6bb39b83118c00488e203bc228",
-  "previousSourceCommit": "cead76850c98d04454d7706ff605912ca991e9da",
+  "sourceCommit": "ab1ecc43fb6192cffc0de8aabdfa8cf4d1f50883",
+  "sourceTreeSha": "f531e896c12ce35b1e0d959fc3d5aaf8c5fdac15",
+  "previousSourceCommit": "620e0d6d5882455b1ff3996ea30727a30bc73f81",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "e97e76ef5234205b1c5010a42cd39435206e6308",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "846a56676547984e54741daa326ca953d82205e1",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "4241d3dc074edfb2ea6b25fd5b681d49e7662e5f",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "ea41d3e087ebcd75a4e7034d2fc8fd3455f29981",
-      "change": "modified"
+      "path": "小說/家庭總檔/03_互動文案/97_20261205五圖參考五段試寫_非正史.md",
+      "sha": "9fc231c8f79a163a087a89745285178110db2e2c",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -849,6 +834,11 @@
       "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
       "sha": "222f9fe791e1eb11ea524df1fee403495c5ea586",
       "size": 42908
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/97_20261205五圖參考五段試寫_非正史.md",
+      "sha": "9fc231c8f79a163a087a89745285178110db2e2c",
+      "size": 10514
     },
     {
       "path": "小說/家庭總檔/03_互動文案/97_五圖演出試寫_小曦晨芙蘭璃安與醉態.md",
