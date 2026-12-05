@@ -3,19 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "637bc21199ed6ac7cb7df77ce83a35a89f7e3383",
-  "sourceTreeSha": "d1cbef1e0316b342d2daa9c742f04d0c008905d6",
-  "previousSourceCommit": "23f3a153c35234d52eac271a34b7ea21315ecd67",
+  "sourceCommit": "ffe8733e4f3960c78131844f15b2333cc5569c30",
+  "sourceTreeSha": "e2cd71318723deb7859879f2d2b096b5e6683266",
+  "previousSourceCommit": "637bc21199ed6ac7cb7df77ce83a35a89f7e3383",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "07d231f9425c91da0544f1751d03d3e82d038b12",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "3f47f8daf0f5bfec29f49423787e00475137b36d",
-      "change": "modified"
+      "path": "小說/家庭總檔/03_互動文案/97_五圖演出試寫_小曦晨芙蘭璃安與醉態.md",
+      "sha": "9bfc712ae89b657d9494baaefad08751dfc3eae7",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -839,6 +834,11 @@
       "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
       "sha": "222f9fe791e1eb11ea524df1fee403495c5ea586",
       "size": 42908
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/97_五圖演出試寫_小曦晨芙蘭璃安與醉態.md",
+      "sha": "9bfc712ae89b657d9494baaefad08751dfc3eae7",
+      "size": 10752
     },
     {
       "path": "小說/家庭總檔/03_互動文案/97_芙蘭妮雅_獨立情境文案.md",
