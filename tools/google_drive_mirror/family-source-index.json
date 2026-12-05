@@ -3,14 +3,29 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "cead76850c98d04454d7706ff605912ca991e9da",
-  "sourceTreeSha": "c42213186d34bbefc24cd25462b58b916ca44748",
-  "previousSourceCommit": "ffe8733e4f3960c78131844f15b2333cc5569c30",
+  "sourceCommit": "620e0d6d5882455b1ff3996ea30727a30bc73f81",
+  "sourceTreeSha": "6071facdcf5d7f6bb39b83118c00488e203bc228",
+  "previousSourceCommit": "cead76850c98d04454d7706ff605912ca991e9da",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/16_家庭慣用稱呼與自然暱稱變體補充.md",
-      "sha": "4bb5b91952eee2e48e7605d45ce53fb306f3b18c",
-      "change": "added"
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "e97e76ef5234205b1c5010a42cd39435206e6308",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
+      "sha": "846a56676547984e54741daa326ca953d82205e1",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "4241d3dc074edfb2ea6b25fd5b681d49e7662e5f",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+      "sha": "ea41d3e087ebcd75a4e7034d2fc8fd3455f29981",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -32,23 +47,23 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "07d231f9425c91da0544f1751d03d3e82d038b12",
-      "size": 151957
+      "sha": "e97e76ef5234205b1c5010a42cd39435206e6308",
+      "size": 153221
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "cb3cf96ac8cf204f88cc059b2a1ca17cefc272e9",
-      "size": 9011
+      "sha": "846a56676547984e54741daa326ca953d82205e1",
+      "size": 9640
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "c9e054d98cfc9b129bf75e19154a05d579104a99",
-      "size": 1178747
+      "sha": "4241d3dc074edfb2ea6b25fd5b681d49e7662e5f",
+      "size": 1187080
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "3f47f8daf0f5bfec29f49423787e00475137b36d",
-      "size": 40248
+      "sha": "ea41d3e087ebcd75a4e7034d2fc8fd3455f29981",
+      "size": 40588
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/01_Versiliya與雙人圖像參考_2026-10-10.md",
