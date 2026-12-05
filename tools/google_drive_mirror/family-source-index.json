@@ -3,24 +3,29 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "6367ea3a8bc1288840c84edc15543e844d0c6377",
-  "sourceTreeSha": "5a98f042e4e32c0deea3bd56929bf55033c2cca1",
-  "previousSourceCommit": "86d078c1f6c24e94b6ff099a9e18eeb2cab6b2a7",
+  "sourceCommit": "159853e86e8dfb41a3c1800243ebc40e160e0fed",
+  "sourceTreeSha": "7af1bc17f9347510f478c814fdfb4edad726683f",
+  "previousSourceCommit": "6367ea3a8bc1288840c84edc15543e844d0c6377",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "2f3f660324df2cedf324a8b1f958ff736009e6bd",
+      "sha": "4a82aa55b7bb5177b71b3d61a587adfa260aad67",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "3f46497ce4f58aa174bf530b48e26165a8990179",
+      "sha": "f87d2c24978a35f77e6a44f81c61fac7c9acb5fb",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "5603fe4d808c76ed9eb8505c7bc0bcd9ed4d0546",
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "b81ccf76f5d0d20aa9824982d5e4de9905267c0c",
       "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/17_塞希莉雅清醒瘋狂與力量尺度區分補充.md",
+      "sha": "04fffdb78663993d0552a31e7dc526bd0c26cdda",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -42,18 +47,18 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "2f3f660324df2cedf324a8b1f958ff736009e6bd",
-      "size": 155005
+      "sha": "4a82aa55b7bb5177b71b3d61a587adfa260aad67",
+      "size": 156179
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "3f46497ce4f58aa174bf530b48e26165a8990179",
-      "size": 10623
+      "sha": "f87d2c24978a35f77e6a44f81c61fac7c9acb5fb",
+      "size": 11797
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "5f4b936bfa3bc75944c6928086dab08a0fecef1d",
-      "size": 1196987
+      "sha": "b81ccf76f5d0d20aa9824982d5e4de9905267c0c",
+      "size": 1211782
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -1089,6 +1094,11 @@
       "path": "小說/家庭總檔/16_家庭慣用稱呼與自然暱稱變體補充.md",
       "sha": "4bb5b91952eee2e48e7605d45ce53fb306f3b18c",
       "size": 6023
+    },
+    {
+      "path": "小說/家庭總檔/17_塞希莉雅清醒瘋狂與力量尺度區分補充.md",
+      "sha": "04fffdb78663993d0552a31e7dc526bd0c26cdda",
+      "size": 13358
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
