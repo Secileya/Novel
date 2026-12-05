@@ -3,19 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "e9bb7f6ac7390312b31cbe817479bdf75073310b",
-  "sourceTreeSha": "daeb464be48a0e73e3a6312aaaf6add6c7606f20",
-  "previousSourceCommit": "e59d963b11fac38871f5b8f592cb63c7e13d2401",
+  "sourceCommit": "4093996f0e6fabc7f409b50f71e2059754da8ca5",
+  "sourceTreeSha": "1cb0538f2b7f28bda13fd400aaed3dd3da9f573d",
+  "previousSourceCommit": "e9bb7f6ac7390312b31cbe817479bdf75073310b",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "467b1891fd182543caa0a1216908994a6f8d8cd5",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
-      "sha": "b68804a8d554274a6dc339ab26a2801a1fbfeb0b",
-      "change": "modified"
+      "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
+      "sha": "1ac9ec43ac2eef6bc7d698a752153127a8f1b5fe",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -1064,6 +1059,11 @@
       "path": "小說/家庭總檔/14_塞希莉雅少女感俏皮感與完整人格表現補充.md",
       "sha": "481b9da0f9ef3038f3b3520f9e81082aa27d06b6",
       "size": 36455
+    },
+    {
+      "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
+      "sha": "1ac9ec43ac2eef6bc7d698a752153127a8f1b5fe",
+      "size": 19763
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
