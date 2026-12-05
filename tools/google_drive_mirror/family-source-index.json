@@ -3,18 +3,23 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "86d078c1f6c24e94b6ff099a9e18eeb2cab6b2a7",
-  "sourceTreeSha": "4ea56a2999a208d1b2eb3df2ff5cb4f20760db57",
-  "previousSourceCommit": "ab1ecc43fb6192cffc0de8aabdfa8cf4d1f50883",
+  "sourceCommit": "6367ea3a8bc1288840c84edc15543e844d0c6377",
+  "sourceTreeSha": "5a98f042e4e32c0deea3bd56929bf55033c2cca1",
+  "previousSourceCommit": "86d078c1f6c24e94b6ff099a9e18eeb2cab6b2a7",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "5f4b936bfa3bc75944c6928086dab08a0fecef1d",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "2f3f660324df2cedf324a8b1f958ff736009e6bd",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
-      "sha": "eb6545ce6f11ea61eeed19e022be4984d9276fe9",
+      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
+      "sha": "3f46497ce4f58aa174bf530b48e26165a8990179",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+      "sha": "5603fe4d808c76ed9eb8505c7bc0bcd9ed4d0546",
       "change": "modified"
     }
   ],
@@ -37,13 +42,13 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "e97e76ef5234205b1c5010a42cd39435206e6308",
-      "size": 153221
+      "sha": "2f3f660324df2cedf324a8b1f958ff736009e6bd",
+      "size": 155005
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "846a56676547984e54741daa326ca953d82205e1",
-      "size": 9640
+      "sha": "3f46497ce4f58aa174bf530b48e26165a8990179",
+      "size": 10623
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
@@ -52,8 +57,8 @@
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "ea41d3e087ebcd75a4e7034d2fc8fd3455f29981",
-      "size": 40588
+      "sha": "5603fe4d808c76ed9eb8505c7bc0bcd9ed4d0546",
+      "size": 41357
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/01_Versiliya與雙人圖像參考_2026-10-10.md",
