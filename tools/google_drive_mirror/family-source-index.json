@@ -3,29 +3,19 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "159853e86e8dfb41a3c1800243ebc40e160e0fed",
-  "sourceTreeSha": "7af1bc17f9347510f478c814fdfb4edad726683f",
-  "previousSourceCommit": "6367ea3a8bc1288840c84edc15543e844d0c6377",
+  "sourceCommit": "c262e6cb509565e5936339fcd80788281b73ca7a",
+  "sourceTreeSha": "8756447843fab108ffb5d406e333e2482441d77f",
+  "previousSourceCommit": "159853e86e8dfb41a3c1800243ebc40e160e0fed",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "4a82aa55b7bb5177b71b3d61a587adfa260aad67",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "f87d2c24978a35f77e6a44f81c61fac7c9acb5fb",
-      "change": "modified"
-    },
-    {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "b81ccf76f5d0d20aa9824982d5e4de9905267c0c",
+      "sha": "6f20dde1c2964838314f3fb299b7d52e2b4c61da",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/17_塞希莉雅清醒瘋狂與力量尺度區分補充.md",
-      "sha": "04fffdb78663993d0552a31e7dc526bd0c26cdda",
-      "change": "added"
+      "sha": "6715bf5e12cdb19467df3c939d3a23b5352d62ec",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -57,8 +47,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "b81ccf76f5d0d20aa9824982d5e4de9905267c0c",
-      "size": 1211782
+      "sha": "6f20dde1c2964838314f3fb299b7d52e2b4c61da",
+      "size": 1237063
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -1097,8 +1087,8 @@
     },
     {
       "path": "小說/家庭總檔/17_塞希莉雅清醒瘋狂與力量尺度區分補充.md",
-      "sha": "04fffdb78663993d0552a31e7dc526bd0c26cdda",
-      "size": 13358
+      "sha": "6715bf5e12cdb19467df3c939d3a23b5352d62ec",
+      "size": 36180
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
