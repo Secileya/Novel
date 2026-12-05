@@ -3,23 +3,28 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "be25f6bd969b6131e19b8ca705044f02e05ba339",
-  "sourceTreeSha": "bc6aaa13688d3354d3b0f1f19347f1f8a8d805d9",
-  "previousSourceCommit": "9ea77ef50a005803f7d230a31f6b6dce41037148",
+  "sourceCommit": "bde5da1ac0fe4cea9bb585a83f7f86eac81dcf11",
+  "sourceTreeSha": "e056574025d6a55890fbe42946ab2849f74fd5a1",
+  "previousSourceCommit": "be25f6bd969b6131e19b8ca705044f02e05ba339",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "6efe070cb4ee887f36383596ed571eade8731ff8",
+      "sha": "4a63e5397a2d122156ca48901e35dcbba6097f65",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "78d04257478229fb42977bdf141666cba1f1d7bb",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "85d5e2923830883a3f384265d0dcd59cc89cf5d9",
+      "sha": "f4d7b8eb2a0432ef8b9efa7c07ba5b8cc1244e7d",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/03_互動文案/96_晨曦世界線_塞希莉雅×法月懷×晨_真主大人雙版本.md",
-      "sha": "222f9fe791e1eb11ea524df1fee403495c5ea586",
+      "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
+      "sha": "e521fc356508711f84690b39c1b93aff93c370c9",
       "change": "modified"
     }
   ],
@@ -42,8 +47,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "6efe070cb4ee887f36383596ed571eade8731ff8",
-      "size": 150462
+      "sha": "4a63e5397a2d122156ca48901e35dcbba6097f65",
+      "size": 151163
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
@@ -52,13 +57,13 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "0a73da69414503218e1f11b8fab1393bab0193a6",
-      "size": 1174153
+      "sha": "78d04257478229fb42977bdf141666cba1f1d7bb",
+      "size": 1176285
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "85d5e2923830883a3f384265d0dcd59cc89cf5d9",
-      "size": 39576
+      "sha": "f4d7b8eb2a0432ef8b9efa7c07ba5b8cc1244e7d",
+      "size": 39885
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/01_Versiliya與雙人圖像參考_2026-10-10.md",
@@ -1072,8 +1077,8 @@
     },
     {
       "path": "小說/家庭總檔/15_五張圖像神韻帽飾貼貼醉態雙輪補充.md",
-      "sha": "1ac9ec43ac2eef6bc7d698a752153127a8f1b5fe",
-      "size": 19763
+      "sha": "e521fc356508711f84690b39c1b93aff93c370c9",
+      "size": 21333
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
