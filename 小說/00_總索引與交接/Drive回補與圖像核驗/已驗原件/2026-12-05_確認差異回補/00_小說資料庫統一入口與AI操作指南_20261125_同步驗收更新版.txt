@@ -1,0 +1,122 @@
+﻿【2026-12-02 雙向整治｜目前有效定位入口】
+先查唯一有效路徑定位索引：https://drive.google.com/file/d/1Ok1DzG6jnxJnEcBmuqSM7ZjIaTN4yttv/view?usp=drivesdk
+索引來源 main b151305ae178d69ef6012eae38367a12482fa342，共4749條原始路徑；736條有已驗Drive目標，其餘4013條待核，不等同缺件。讀取時核對原始路徑與Git blob SHA，無已驗目標則讀釘選GitHub來源或回報MIRROR_PENDING，不拿舊分卷或ZIP代替。後續接續收據：https://drive.google.com/drive/folders/1FCBC2cEi0U2IbE7bNTp9cNTj9fG_KjpV
+Drive獨有九份《全球劇變》重啟原件與兩組版本差異已存隔離待審：https://github.com/Secileya/Novel/pull/28；未合併main。下方2026-11-25驗收終點仍保留作歷史，不代表今日全庫完成。
+
+
+Secileya/Novel → Stingray Google Drive｜全庫總入口
+已確認的手動全庫備份終點（2026-11-25）：3234d9eb8d7bf2c79ca5931515457f11bb36a373；先前 AUTO 完成終點 5b223ad0820911b48a2eeb1e970198f204683740，手動補齊後續35份（29新增、6修改、0刪除），ZIP與5卷全文已下載重驗。舊驗收終點9475e24ad7c20be13210d1d4b6d92d3f6fb8679c保留於歷史清冊；每次使用先查最新main及增量根目錄。
+本次增量接續入口：https://drive.google.com/file/d/1zdeN_Wpnp5OKCCPjAfAwjpgJvro8vYFu/view
+作者最新指定：雙向資料完整性，Google Drive 有而 GitHub 缺少的實質專案資料亦必須回補。GitHub 保持正式版本權威；研究、候選、歷史、作者修正及圖像解讀獨立分類，不盲目覆蓋、不自動逐章研究原著。ZIP與可重建衍生品不是獨有原始資料；不在未驗證完整恢復鏈前刪除。請先讀 https://github.com/Secileya/Novel/blob/main/AGENTS.md 。手動增量不改 AUTO 游標與既有觸發器。
+2026-11-25 反向回補：23份研究文件完整文字、8份圖像索引、4份同步維護原件、1份原著完整性報告已存入 GitHub，另有雙向核驗台帳。固定 GitHub 提交 249ce02e3d95108d48a8877addcbb2d2aae9b52f；Drive 原始備份終點仍為3234d9e，兩者勿混淆，後續需補新Git路徑差異。台帳：https://github.com/Secileya/Novel/tree/main/小說/00_總索引與交接/Drive回補與圖像核驗 。圖片261份獨立原圖均已定位，V3家庭56／理惠77；並非全部新版視讀完成，11組家庭缺件仍待回收。
+更新：2026-11-25（此文件為已核對的導航，不等於即時同步狀態）
+
+
+【優先閱讀】
+家庭十人跨文件關聯索引 V1（非Canon）：https://docs.google.com/document/d/1Tu8ydm1EpcaBet2eA0usF7i4pXrZ4XxlutpcJale8JY/edit
+AI小說資料庫操作指南：https://drive.google.com/file/d/1TV53GG39kQWWo80hcZh3d0G_IAwixs7h/view
+同步維護及驗收：https://drive.google.com/drive/folders/10kAkAtAcKA1mIDFGAhwSdVFJ6E4QFYwz
+家庭及理惠最新版V3圖鑑：https://drive.google.com/drive/folders/14ZHbpyNqCfCU8RQMO1dS3QrtPqDMxpnG
+家庭56張作者確認索引：https://drive.google.com/file/d/1IaPtERINpw8DQdo_ReYYtFBfZn0xQ9-7/view
+理惠77張一般情境索引：https://drive.google.com/file/d/1KLXIaWn8vhaeiWB3uQQm3YkgsYlrg8Oc/view
+家庭未入庫圖像文字證據：https://drive.google.com/file/d/1wyw8YU1lyqIKlb9iDRt5r6eoE4eFZGGy/view
+巨構8張地圖集（候選標示保留）：https://drive.google.com/file/d/1YmqnbcmU6vlPzCbIWxP85PCLhMZmxKve/view
+圖鑑不是正文；作者確認使用邊界高於圖中偶發偏差。
+
+
+【閱讀入口】
+全庫閱讀根目錄：https://drive.google.com/drive/folders/1AwWosO_m36QNmSqsEgLMS6VHMi8jLt6_
+AI全域導航及22份入口：https://drive.google.com/drive/folders/1MnlMGvy4W-5lfmFhUpt9P_R_U8qeZE8d
+832卷全文基礎快照（14a38e1）：https://drive.google.com/drive/folders/1xXpdjQ04JaPfu58Hdzd1_v2Ns2dR1Vvu
+四部原著：異常大舞台70卷：https://drive.google.com/drive/folders/11oZqEzqwF38M9Xx9Qpctyoh8n7BMW2m5
+其餘三部137卷：https://drive.google.com/drive/folders/1oy83ujO724aewEpoIeXJ0O_9Ho43kidh
+261份原圖：https://drive.google.com/drive/folders/1nsDQvxujChGIuAMS4ZI7DdfZAi-rKPEf
+56卷正文連續閱讀（529份來源，含已標示的歷史及候選）：https://drive.google.com/drive/folders/1AHllZ91ne5vB_D3QOdbtiVCb-fRGbSPZ
+78份候選與歷史分流原件：https://drive.google.com/drive/folders/1OaRgCN6of7owklsTk4h77knMFoU4zl8g
+家庭18冊正式閱讀分卷：https://drive.google.com/drive/folders/19YNla512cJb3mWqWgXEIuLpHCoTmP8af
+家庭十人DNA原文導航：https://drive.google.com/file/d/1ujtViMqKUa1Qnfbb7tjqdDdm27rvgxQY/view
+
+
+【原始備份與恢復鏈】
+原始全庫快照 f02ec20：https://drive.google.com/drive/folders/1uUKmCnitOInp3CdUnhm2kKnw3jAHorZO
+依順序應用以下差異清冊；保留舊版本，刪除項僅以清冊表示，不直接刪舊資料。
+f02ec20 → 14a38e1（2份變更）：https://drive.google.com/drive/folders/1CNyF_olBn21l1muDb9h9kCbxT2k7kafL
+14a38e1 → b84d99a（10份）：https://drive.google.com/drive/folders/1get5tr1YS7hEpNqGn01w5ue9kZCs6PbM
+b84d99a → ac42f26（4份）：https://drive.google.com/drive/folders/1A77atKBFWVe6RL1t2aSwqxqsyhGWVP4t
+ac42f26 → b1ee6d2（4份）：https://drive.google.com/drive/folders/1ZnBLSkSJ8qaXw_xE1B4qYoyszu99ocrj
+b1ee6d2 → c8af483（3份）：https://drive.google.com/drive/folders/1Rkvzw2BdLr0cPY5we5Bo7ehywCQ6jRCS
+增量根目錄：https://drive.google.com/drive/folders/1eppxXt86PrH4Xd5vNS4q3EIzc4hdBURK
+c8af483 → 04474db（3份）：https://drive.google.com/drive/folders/14xt1_lVNjq5sLSunYcAuuFSyGevMKAyj
+26份變更紀錄（包含同一檔案不同版本，不等於23個不同檔案）。每批以 DELTA_MANIFEST.json 的完整 commit SHA、原始路徑、Git SHA 與 SHA256 為準。
+閱讀庫屬於衍生快照；後續變更需查增量清冊，不得把快照當最新全文。正式設定、候選、歷史分開。不得宣稱未讀文件已閱讀。
+
+
+【後續已完成增量】
+04474db → 9767541（19份，刪除0）：https://drive.google.com/drive/folders/1QDkkgXHiauKHVLJsGLPjHRLNKdcPqdY9
+9767541 → 9475e24（7份，刪除0）：https://drive.google.com/drive/folders/1uRuMOez8FwIaNy2ZAwBCQzo-XIzBSaRQ
+26份新增核驗紀錄，不代表26份不同檔案，也不代表新增Canon。
+每次接手：以完整 commit SHA 接續已完成鏈，讀 _PLAN.json、_COMPLETE.json、逐檔回執及原檔；確認 GitHub main 是否更新。不要把尚未完成批次或舊合冊當成最新正文。若同路徑有更新，讀最新有效版本而非混寫。
+
+
+【同步狀態及限制】
+已實際完成上述兩批全庫增量；已安裝每小時 fullNovelSyncNow，保留每分鐘 syncQuick 和 syncHourly。舊清冊防護已產生四份歷史備援（截至01:52:51），正式清冊最新寫入01:52:56；相同大小不等於獨立 SHA256 證明。防護備援：https://drive.google.com/drive/folders/1SV1ZNu3doQDo7SUzAWP5HV-BF_UKEgky
+舊巨構及家庭狀態：https://docs.google.com/document/d/18eYp79stmjF0vhTwWwRllwTQHyVGH09ELk8wpQl4j-0/edit
+尚待確認新版定時執行的實際日誌、長期穩定性及隔離環境損壞恢復測試，不故意破壞正式清冊。保留現有所有歷史資料。
+832卷等衍生合冊、圖鑑及導航不是自動重建。舊 ChatGPT 自動化不自行停用，須另核對其狀態。GitHub 正史原文未改。
+
+
+【AI統一操作指南：完整保留既有規則】
+Secileya/Novel × Stingray Drive｜AI資料庫使用規則（2026-11-25）
+此文件是檢索、閱讀與續寫工作流程，不是任何小說世界的正式設定，不新增Canon。
+
+
+一、從哪裡開始
+統一入口：本文件（舊 TXT 入口屬前一版導航）
+全庫導航：https://drive.google.com/drive/folders/1MnlMGvy4W-5lfmFhUpt9P_R_U8qeZE8d
+完整增量根目錄：https://drive.google.com/drive/folders/1eppxXt86PrH4Xd5vNS4q3EIzc4hdBURK
+GitHub main 是來源：https://github.com/Secileya/Novel/tree/main
+舊巨構、家庭同步狀態：https://docs.google.com/document/d/18eYp79stmjF0vhTwWwRllwTQHyVGH09ELk8wpQl4j-0/edit
+不要從文件名稱或日期猜最新版本；先查來源清冊及已完成的增量鏈。舊同步 HEAD 是範圍索引組合，不等於整個 GitHub HEAD。
+
+
+二、閱讀順序（按實際任務選取，不要求每次讀遍全庫）
+1. 確認小說專案與世界線。先讀該專案導航、正式主檔、正式續寫交接及狀態。各專案的候選、歷史、廢棄版本分開。
+2. 查最新已完成的增量（從基礎快照至最新完整清冊），如果 GitHub 可讀則核對 main。對同一路徑，新版原件覆蓋閱讀優先級但不刪舊歷史。刪除記錄表示來源已移除，不等於物理刪除備份。
+3. 讀任務所需的原文，而不僅是搜尋摘要。若是續寫，讀最近正式正文、未收束事件、相關人物設定、關係、場景與時間線。若正文與新明示修訂不一致，按修訂適用範圍判定，不能機械認為最新日期的一切都覆蓋全世界線。
+4. 原著研究先查原著章節/卷號與研究筆記的對應證據。研究、對照、候選、PREWRITE HOLD、NON-CANON 不得升格為本小說正式正文。原著中的重複/缺號照原來源記錄，不能自行補造。
+5. 讀取量必須誠實：列出實際打開的文件、分卷與範圍；只讀索引不等於讀完整原文；未取得原圖不可宣稱看過圖。大型任務分批並記下已讀範圍和待讀範圍。
+
+
+三、家庭角色
+正式家庭主檔：https://drive.google.com/file/d/1xUF7VBAAWbI3VIGHg1IFWbXvcfIGLMFP/view
+18冊閱讀分卷：https://drive.google.com/drive/folders/19YNla512cJb3mWqWgXEIuLpHCoTmP8af
+十人DNA原文導航：https://drive.google.com/file/d/1ujtViMqKUa1Qnfbb7tjqdDdm27rvgxQY/view
+先查共用DNA，再查當前世界線修正與雙人/多人互動文件。不要把單個互動範例變成固定口頭禪、永久主導權、每次重複的姿勢或情緒模板。
+
+
+四、圖像讀取與作者限制
+完整原圖：https://drive.google.com/drive/folders/1nsDQvxujChGIuAMS4ZI7DdfZAi-rKPEf
+V3圖鑑：https://drive.google.com/drive/folders/14ZHbpyNqCfCU8RQMO1dS3QrtPqDMxpnG
+家庭V3作者確認索引：https://drive.google.com/file/d/1IaPtERINpw8DQdo_ReYYtFBfZn0xQ9-7/view
+理惠V3一般情境77張索引：https://drive.google.com/file/d/1KLXIaWn8vhaeiWB3uQQm3YkgsYlrg8Oc/view
+家庭未入庫圖像文字導航：https://drive.google.com/file/d/1wyw8YU1lyqIKlb9iDRt5r6eoE4eFZGGy/view
+巨構地圖集：https://drive.google.com/file/d/1YmqnbcmU6vlPzCbIWxP85PCLhMZmxKve/view
+家庭圖鑑旁的作者確認/禁止項目高於畫面偶發偏差；例如局部髮型或眼型參考不自動固定原圖顏色、服飾、飾品與世界線。沒有原圖的文字證據不得冒稱視覺核驗。圖像實際內容、解讀與正式DNA分層。理惠先查眼睛、眉、嘴型、紅暈、汗滴、姿勢和場景，再綜合情緒；檔名只定位。和好、求婚等圖片不代表事件已發生。Gemini 若只能讀PDF文字，必須標明，必要時手動附加原圖或PDF做視覺驗證。
+
+
+五、續寫前後核對（不是機械模板）
+續寫前：確認唯一正式游標；上一章起訖時間、地點、出場者與已知資訊；角色能力、衣物、傷勢、關係和情緒；事件的既有因果、真正未解問題；各組織和人物的資訊差；哪些設定只是候選。重大事件需要清楚因果，不為追求刺激追加不相關幕後。
+續寫後：檢查人物語氣、性格與行動一致性；世界規則、時間、地理與能力限制；是否不合理地讓所有人知道同一訊息；是否把候選/研究當正式；是否誤讀圖像與作者限制；是否讓既有伏筆不合理消失。列出必要疑點，未確定不編造。
+
+
+六、長期更新
+完整增量批次由base/head、_PLAN.json及_COMPLETE.json界定；已完成標記以前不可宣稱整批已同步。各檔核驗回執提供原始路徑、Git SHA1、SHA256、Drive ID。原始備份鏈保持不刪除。新版本的原始檔可獨立閱讀；832卷等衍生合冊、PDF圖鑑及角色導航不是自動重建，需獨立更新與驗證。遇到同步延遲或工具無法讀取，先明確說明，不自行補齊。
+
+
+【巨構地圖／續寫及圖像任務的操作邊界】
+地圖集 M001–M008 分別為K01剖面、R04局部構造、三組交通候選、W01大區、W/K宏觀總圖、V0.5主升程、V0.5.1非對稱骨架、V0.4立體空域。依圖中文字候選／重建／非正史標示處理。W、K、P、S、T、J等不可混為同一層級；相鄰、承力骨架、虛線、投影裁切均不能證明可通行或真實距離。不得把三組交通候選相連，去程與回程分別核對。上述只根據既有地圖集的文字擷取，尚非8張原圖的逐圖視覺核驗。
+續寫或設定一致性檢查按任務讀取正式游標、涉及角色、世界線、前後原文及增量差異，記錄來源路徑、commit、行號／卷、衝突、適用範圍、未驗證項，不改寫Canon。共通家庭角色索引 V1 是路徑及檔名反查，不能替代語義交叉閱讀。
+缺失圖片：先查V3缺件導航；沒有原圖僅能讀文字作者證據，不重畫冒充。尋回後比對原始來源、作者確認與版本，另行納管。
+
+
+2026-11-25 第02輪驗收：正式待辦與驗收台帳（GitHub為工作權威）：https://github.com/Secileya/Novel/blob/main/小說/00_總索引與交接/Drive回補與圖像核驗/TODO.md ；Drive同輪全文副本：https://docs.google.com/document/d/1qv77I6qTQtqrTZ-u0t2F7SEEuTCSD3yDBCFrB5JWcYo/edit 。23份導航原件已回補GitHub且原始雜湊一致；5b223ad→3234d9e 35份原件已獨立展開、讀回雙雜湊全數通過：https://drive.google.com/drive/folders/1MYwGzOV8BZkdwa24qSqcpHJnOenWTWSX ；逐檔完整路徑映射清冊：https://drive.google.com/file/d/1Vvd9bDHO0FIS2TucVZGWSCFXt-v1Gjg3/view 。原始備份終點仍為3234d9e；固定751ef9a有75份路徑差異待續接，不冒稱新main已備份完成。下輪依TODO實作，圖像細讀、缺件、全部ZIP與Gemini真實驗收仍有待辦。

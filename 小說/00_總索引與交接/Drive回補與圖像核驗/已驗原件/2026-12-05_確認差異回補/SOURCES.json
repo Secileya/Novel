@@ -1,0 +1,373 @@
+{
+  "status": "SOURCE_PRESERVATION_NOT_CANON",
+  "main_before": "c6eff2472a8f0dfeb3ae06ff40bf163482cf8011",
+  "review_snapshot": "3897e4b318635bb2e6c6a0a74aaedebd217790e6",
+  "live_sources": 23,
+  "old_branch_versions": 3,
+  "excluded_reading_volumes": [
+    {
+      "drive_id": "1l0l1piBNjw6-1JgB_cr0HquBUKzBj_k5",
+      "name": "01_最新版閱讀分卷_001.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1oeigpD09QHyD1sn3E_GLJ5NsiD4nzBea",
+      "name": "01_最新版閱讀分卷_002.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1mMevNQtg3KCXhRjJRoXN6Y7hezZ0FrgF",
+      "name": "01_最新版閱讀分卷_003.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1Siq8sHer81g9ZPMVH_6EEkx8hduAsA0O",
+      "name": "01_最新版閱讀分卷_004.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1mLNo71Q-G7dV3_wTlGJ2PJ3iR4lrkz0j",
+      "name": "01_最新版閱讀分卷_005.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1nm55GYiXVVGh1EEhyjqnCVE7l2rtRZIj",
+      "name": "01_最新版閱讀分卷_006.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1O9rFxYaDGKZOdbQGHQYb7A6XuiRQFNny",
+      "name": "01_最新版閱讀分卷_007.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "14uNoMUWDmjdjP-sEDrDK2N49zNn7hFPq",
+      "name": "01_最新版閱讀分卷_008.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1Wxr4joS22-WOfDaYfo8qnsrirWgDoEod",
+      "name": "01_最新版閱讀分卷_009.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1g0FKBBwIHK6dlxsphs7FsqrFA96Pngxj",
+      "name": "01_最新版閱讀分卷_010.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1JplA5vhkIJ3cSCI8EAftp5Q4fbUBR9iq",
+      "name": "01_最新版閱讀分卷_011.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1H7LpmBgd9Ja2VQnGcNbzlx3hnLErTmT2",
+      "name": "01_最新版閱讀分卷_012.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "147oxTsESWlzDzh78hJFrZtzHFqdcgcdS",
+      "name": "01_最新版閱讀分卷_013.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1Op4XI5TGDZz0Us5AJ8DiZZbgJ9l-R86u",
+      "name": "01_最新版閱讀分卷_014.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1CXClmNU9_7lluLyH4Ea4D77KXudw88tQ",
+      "name": "01_最新版閱讀分卷_015.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1sTyBkeVKct2AmCLARWtjo8rkOITEPSUI",
+      "name": "01_最新版閱讀分卷_016.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1sa8ruf6LT9qjh6f6whBklHNp1Y2TrsCB",
+      "name": "01_最新版閱讀分卷_017.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1StaR19FzLB9s5canqnaDKyDR4Cp5Qral",
+      "name": "01_最新版閱讀分卷_018.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1lsTXIC7YNfu7r0ndnlW68rPF9ZMYhh6m",
+      "name": "01_最新版閱讀分卷_019.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    },
+    {
+      "drive_id": "1sfaCecyW5dsI6-Y1tD-tCAWUKlQ3B77X",
+      "name": "01_最新版閱讀分卷_020.md",
+      "reason": "derived reading partition; family authoritative 01 retained; no re-import"
+    }
+  ],
+  "source_files": [
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/03_第二章_正文工作稿.txt",
+      "drive_id": "1pjBnYEfd_DLv9ntJ4V5KvP2wL2jubjKfG3oodues6q0",
+      "git_blob_sha": "024ffe0539a2b70c924dd72c3c4b832dfd8d7fdf",
+      "bytes": 44229,
+      "classification": "工作稿，保留現行正式第二章",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/03a_第二章_林外晨光與雨夜鱒魚_v02_經濟V1與局部修訂候選.txt",
+      "drive_id": "15rq8wibkKQo1aZ-7UWcGOSQy2EBtanQMNVJHaq4ubwY",
+      "git_blob_sha": "68e4e2bacd0633a4dba0237f981afc6574307f6b",
+      "bytes": 46603,
+      "classification": "採用前工作稿",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/31_魔物材料與物品階位制度_候選.txt",
+      "drive_id": "1M1lvT1yMRa24k_UJAX_DQXXqVP93dHavlmwVWZaUIVg",
+      "git_blob_sha": "ec2928e3af710f3391f4853f770f5a0627908897",
+      "bytes": 18374,
+      "classification": "原生候選，後出規則優先",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/32_跨體系戰力尺度與實戰參照_候選.txt",
+      "drive_id": "19l6VOmux6nvTDJkcuBgVLDVTd2yZwYaGs5TTnIbEZJk",
+      "git_blob_sha": "918da548bed3cac76c14c13035c833991680802e",
+      "bytes": 12590,
+      "classification": "原生候選，後出規則優先",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/33_貨幣金融貿易與社會物價_候選.txt",
+      "drive_id": "1zFCLOfOtCA-_mTaSRa5qDkJ-BEpPqvodmGkZQ9TYhTk",
+      "git_blob_sha": "71643412e5a4565422f7fc778894879faa9c968e",
+      "bytes": 25844,
+      "classification": "歷史價格保留；經濟V1.0優先",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/34_特殊料理與自備食材客製機制_候選.txt",
+      "drive_id": "19JlOd-Mn8_Agfx-l3yYb4fkf3M-JirSUdZX1Pu-ywBE",
+      "git_blob_sha": "cd34370bdae939c669a16d3cfc225d3d20d47cc3",
+      "bytes": 20595,
+      "classification": "原生候選",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/00_工作區使用說明.txt",
+      "drive_id": "1pxLkFp3ddBEeCu9k6fV0xn4N6eFm1KRNoFuUn0fXJKg",
+      "git_blob_sha": "c8943aed3f635ce1974007bdc3e37eb0715f26a3",
+      "bytes": 1175,
+      "classification": "歷史工作區說明",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/00_總索引與交接/Drive回補與圖像核驗/已驗原件/2026-12-05_確認差異回補/00_小說資料庫統一入口與AI操作指南_20261125_同步驗收更新版.txt",
+      "drive_id": "1o0TBpXigKIhrDCZcC4UCyavcfeALlxlBpAutYnmbOR8",
+      "git_blob_sha": "c12d0be0d190e2b6b2379c51db997927391ed583",
+      "bytes": 14165,
+      "classification": "全庫歷史導航原件，不作即時狀態",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/004_第四章_地下獵場與第一個進化種.txt",
+      "drive_id": "1cIYKnNY8b0y2y7C85X5Zt_bX-b8Wv8x1n1HLY9EZFds",
+      "git_blob_sha": "2c533dd7d760120e361e128890805c3f426440b4",
+      "bytes": 26135,
+      "classification": "本次重啟新版Drive現存原文",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/00_重啟設定總綱與章節規劃_v1.0.txt",
+      "drive_id": "12fgfLxb3Da0CbXMwiH19pvavEJFfwoLmsOlljAFxpzA",
+      "git_blob_sha": "49ceb718e5ee47077b3f0eeea15d7f3111167085",
+      "bytes": 31878,
+      "classification": "本次重啟新版Drive現存原文",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/01_暗線與狀態台帳__1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU.txt",
+      "drive_id": "1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU",
+      "git_blob_sha": "a700ab80f8b9073e65c17694d67e50d178609439",
+      "bytes": 11452,
+      "classification": "本次Drive現存版本，保留其他台帳",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": null
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/001_第一章_倒數四十三分鐘與不請自來的首殺.txt",
+      "drive_id": "1xO6Xs8ZifX3l3e1GVyyrKGH6gjiINkX84x5DUhadnWY",
+      "git_blob_sha": "fd55453c070a77abfa160cb8e504c608aeea7ac9",
+      "bytes": 19789,
+      "classification": "與待審原件一致",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/001_第一章_倒數四十三分鐘與不請自來的首殺__1xO6Xs8ZifX3l3e1GVyyrKGH6gjiINkX84x5DUhadnWY.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/002_第二章_首殺匣、內訌與死亡結算.txt",
+      "drive_id": "18tJnqkjhdrM5ElHxx993Q66VNPImySoMzQ2kwV1jGhM",
+      "git_blob_sha": "691d4231f644f3f244599af26d061c94c7a65dc8",
+      "bytes": 26179,
+      "classification": "並存第二章版本一，不指定勝出",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/002_第二章_首殺匣、內訌與死亡結算__18tJnqkjhdrM5ElHxx993Q66VNPImySoMzQ2kwV1jGhM.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/002_第二章_首殺匣內訌與死亡結算.txt",
+      "drive_id": "1F1Ic7WL7OxWgk-Bw3-B3SSpHMDfuS16NkJKvMJTizBE",
+      "git_blob_sha": "ee3a3c143da6d29a74084f4f58cb5fc25e13b95d",
+      "bytes": 23852,
+      "classification": "並存第二章版本二，不指定勝出",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/002_第二章_首殺匣內訌與死亡結算__1F1Ic7WL7OxWgk-Bw3-B3SSpHMDfuS16NkJKvMJTizBE.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/003_第三章_重返地球還沒結束的夜晚.txt",
+      "drive_id": "1UT-TFMGHPQi68VkpFiaawc-oslVcPTdNprJO7UwtfoE",
+      "git_blob_sha": "f724aad8d014dfc7c0f3c805ebc97e112bf8c58a",
+      "bytes": 16965,
+      "classification": "與待審原件一致",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/003_第三章_重返地球還沒結束的夜晚__1UT-TFMGHPQi68VkpFiaawc-oslVcPTdNprJO7UwtfoE.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/005_第五章_背叛還沒發生清算已經開始.txt",
+      "drive_id": "1V7TTDfxv3CJJHIvAOr1wbJJGZC91cuzjwjHRUg4XzWo",
+      "git_blob_sha": "49cca938a6f65d868b776f2ecb2df8f81b4bcda4",
+      "bytes": 20806,
+      "classification": "與待審原件一致",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/005_第五章_背叛還沒發生清算已經開始__1V7TTDfxv3CJJHIvAOr1wbJJGZC91cuzjwjHRUg4XzWo.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/01_暗線與狀態台帳__1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ.txt",
+      "drive_id": "1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ",
+      "git_blob_sha": "76cc66df9209ce9d4d5d372b4caa7d92775c800b",
+      "bytes": 11233,
+      "classification": "並存另一份Drive台帳，與待審一致",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/01_暗線與狀態台帳__1B3FcbpJDglP6JxASx2ebU_jcGTf8uzVbMm1j2U8QqfQ.txt"
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/歷史建築圖/35A_晴眠蜜庭一樓方位_現行示意.svg",
+      "drive_id": "12BVJyLLG4Z14Jjk84M8ZPNpRJzqFLJC3",
+      "git_blob_sha": "728aacaf3574c2b2c48f0b39f29f85f29b1c44b4",
+      "bytes": 15079,
+      "classification": "舊圖名含現行但非現行，禁止覆蓋35A",
+      "source_format": "raw original",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/12BVJyLLG4Z14Jjk84M8ZPNpRJzqFLJC3/728aacaf3574c2b2c48f0b39f29f85f29b1c44b4/original/35A_晴眠蜜庭一樓方位_現行示意.svg"
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/歷史建築圖/35D_晴眠蜜庭二樓客房方位.svg",
+      "drive_id": "1ObKTvWTBdc1OxjBLIiSe4QYBlhLmHLDY",
+      "git_blob_sha": "4f3ca4c0e4540a8d97a7467cdc8f0e18bf852d1b",
+      "bytes": 5894,
+      "classification": "歷史圖",
+      "source_format": "raw original",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/1ObKTvWTBdc1OxjBLIiSe4QYBlhLmHLDY/4f3ca4c0e4540a8d97a7467cdc8f0e18bf852d1b/original/35D_晴眠蜜庭二樓客房方位.svg"
+    },
+    {
+      "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/歷史建築圖/35E_晴眠蜜庭三樓私人方位.svg",
+      "drive_id": "11vt63k7nmDICljzAJJxmrI6xtzDwjalo",
+      "git_blob_sha": "dcea1416d31955bdb3331808131ea97129094b30",
+      "bytes": 4874,
+      "classification": "歷史圖",
+      "source_format": "raw original",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/11vt63k7nmDICljzAJJxmrI6xtzDwjalo/dcea1416d31955bdb3331808131ea97129094b30/original/35E_晴眠蜜庭三樓私人方位.svg"
+    },
+    {
+      "path": "小說/00_總索引與交接/Drive回補與圖像核驗/已驗原件/2026-12-05_確認差異回補/家庭版本快照/00_總檔交接.md",
+      "drive_id": "1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8",
+      "git_blob_sha": "1bef536643b65d9aa3c35429a4d407e344ca1a9f",
+      "bytes": 152582,
+      "classification": "差異版本原件，非現行主檔",
+      "source_format": "raw original",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/1GCvIpvzZZj6jL0Z2VLFv7DYoDjslOcy8/1bef536643b65d9aa3c35429a4d407e344ca1a9f/original/00_總檔交接.md"
+    },
+    {
+      "path": "小說/00_總索引與交接/Drive回補與圖像核驗/已驗原件/2026-12-05_確認差異回補/家庭版本快照/00_圖像參考索引.md",
+      "drive_id": "1ljvqRObL4u3mLHRwjhmxtDNO5eaNGhnJ",
+      "git_blob_sha": "120a02449b7ba6046558421b84628cdbf814ad64",
+      "bytes": 40953,
+      "classification": "差異版本原件，非現行主檔",
+      "source_format": "raw original",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/1ljvqRObL4u3mLHRwjhmxtDNO5eaNGhnJ/120a02449b7ba6046558421b84628cdbf814ad64/original/00_圖像參考索引.md"
+    },
+    {
+      "path": "小說/00_總索引與交接/Drive回補與圖像核驗/已驗原件/2026-12-05_確認差異回補/家庭版本快照/01_家庭完整角色設定總檔.md",
+      "drive_id": "1xUF7VBAAWbI3VIGHg1IFWbXvcfIGLMFP",
+      "git_blob_sha": "c0785fbf96c9604ccf0cc82ca9ffe66260ba9260",
+      "bytes": 1179444,
+      "classification": "差異版本原件，非現行主檔",
+      "source_format": "raw original",
+      "source_snapshot": "2026-12-05 live Drive read",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/自動雙向回補/1xUF7VBAAWbI3VIGHg1IFWbXvcfIGLMFP/c0785fbf96c9604ccf0cc82ca9ffe66260ba9260/original/01_家庭完整角色設定總檔.md"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/歷史版本_20261202/004_第四章_地下獵場與第一個進化種.txt",
+      "drive_id": "1cIYKnNY8b0y2y7C85X5Zt_bX-b8Wv8x1n1HLY9EZFds",
+      "git_blob_sha": "879689edff0d6d1c240174b53f4e4d70e177c448",
+      "bytes": 25531,
+      "classification": "待審分支2026-12-02舊版",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-02 staged branch",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/004_第四章_地下獵場與第一個進化種__1cIYKnNY8b0y2y7C85X5Zt_bX-b8Wv8x1n1HLY9EZFds.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/歷史版本_20261202/00_重啟設定總綱與章節規劃_v1.0.txt",
+      "drive_id": "12fgfLxb3Da0CbXMwiH19pvavEJFfwoLmsOlljAFxpzA",
+      "git_blob_sha": "082ccfec3d4fd1350985e4b8e0324472e30fab9b",
+      "bytes": 30942,
+      "classification": "待審分支2026-12-02舊版",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-02 staged branch",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/00_重啟設定總綱與章節規劃_v1.0__12fgfLxb3Da0CbXMwiH19pvavEJFfwoLmsOlljAFxpzA.txt"
+    },
+    {
+      "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/歷史版本_20261202/01_暗線與狀態台帳__1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU.txt",
+      "drive_id": "1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU",
+      "git_blob_sha": "962bff2795f032e5eb67dadef23da980b5b86793",
+      "bytes": 10075,
+      "classification": "待審分支2026-12-02舊版",
+      "source_format": "complete text export or historic staged export",
+      "source_snapshot": "2026-12-02 staged branch",
+      "branch_original_path": "小說/00_總索引與交接/Drive回補與圖像核驗/待審原件/2026-12-02_全球劇變重啟新版/原生Docs全文/01_暗線與狀態台帳__1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU.txt"
+    }
+  ],
+  "scope_limit": "1223 unscreened candidates assigned to user's program; not scanned. Original screenshot audit hyperlinks not available; identified seven tavern originals and one global entry guide independently. No claim of exact identity with inaccessible eighth report row.",
+  "original_notes": "Native Google Docs complete TXT bytes (BOM/CRLF preserved as returned); no claim native layout/comments/revision history. Raw SVG/family snapshots preserved. No branch merge, no automation modification or canon promotion."
+}
