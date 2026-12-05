@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "driveId": "13QOqBApLyzBzX6BCim27yAxria4GFols",
+  "originalName": "family-source-index.json",
+  "mime": "application/json",
+  "driveVersion": "3",
+  "sourceModifiedTime": "2026-12-05T16:04:09.033Z",
+  "sourceBlob": "725c0422278501e58d8bdf1f7103ca7c5de47740",
+  "bytes": 44847,
+  "proposedPath": "tools/google_drive_mirror/family-source-index.json",
+  "reason": "UNBASELINED_DIFFERENCE",
+  "authority": "PENDING_REVIEW_NOT_CANON",
+  "export": "original raw bytes"
+}
