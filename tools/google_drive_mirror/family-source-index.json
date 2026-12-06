@@ -3,34 +3,29 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "bae2a162646aa0213b055b0af6a7902fd2dca034",
-  "sourceTreeSha": "33d8e2244bd1b7b817993e008602d8dc3361d0d2",
-  "previousSourceCommit": "e250a4d1905c203fa51c43fa5a845f9d317ceec0",
+  "sourceCommit": "085ae2140ea743ce5d22a61b1572decb5580c073",
+  "sourceTreeSha": "475f9271d8473d88727e56e53fe3be2642492655",
+  "previousSourceCommit": "bae2a162646aa0213b055b0af6a7902fd2dca034",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "95cd0a211c50468dab59c3bd5094c6514aa2632c",
+      "sha": "92d75a8bce99d4b71cff95c27ba7cd88391a9db5",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "cbbb1ef5dca3c02b1789d298f41761713525e68d",
+      "sha": "b2bbee26df9ecd357159711535a37fcd1073b488",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "8cb4f3bd02b8cb5aa2b501513c9d30391dec33e4",
+      "sha": "eceac1e3156abd18cbd6c74b39196625eab0ce56",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "a78cc2c68e15ae3950f951b6b7a69e03c52bbbe0",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/17_塞希莉雅清醒瘋狂與力量尺度區分補充.md",
-      "sha": "35cf313341ad5c366c07fdb3ca163fd882f4bfc4",
-      "change": "modified"
+      "path": "小說/家庭總檔/18_塞希莉雅與法月懷世界觀頂點才智補充.md",
+      "sha": "60ed82ecb20368a71df428bfb49d6c5b8b449305",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -52,18 +47,18 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "95cd0a211c50468dab59c3bd5094c6514aa2632c",
-      "size": 160582
+      "sha": "92d75a8bce99d4b71cff95c27ba7cd88391a9db5",
+      "size": 161917
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "cbbb1ef5dca3c02b1789d298f41761713525e68d",
-      "size": 16200
+      "sha": "b2bbee26df9ecd357159711535a37fcd1073b488",
+      "size": 17535
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "8cb4f3bd02b8cb5aa2b501513c9d30391dec33e4",
-      "size": 1253152
+      "sha": "eceac1e3156abd18cbd6c74b39196625eab0ce56",
+      "size": 1267631
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -1104,6 +1099,11 @@
       "path": "小說/家庭總檔/17_塞希莉雅清醒瘋狂與力量尺度區分補充.md",
       "sha": "35cf313341ad5c366c07fdb3ca163fd882f4bfc4",
       "size": 50330
+    },
+    {
+      "path": "小說/家庭總檔/18_塞希莉雅與法月懷世界觀頂點才智補充.md",
+      "sha": "60ed82ecb20368a71df428bfb49d6c5b8b449305",
+      "size": 12472
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
