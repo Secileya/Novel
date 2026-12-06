@@ -3,28 +3,18 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "085ae2140ea743ce5d22a61b1572decb5580c073",
-  "sourceTreeSha": "475f9271d8473d88727e56e53fe3be2642492655",
-  "previousSourceCommit": "bae2a162646aa0213b055b0af6a7902fd2dca034",
+  "sourceCommit": "c76a6bea080b42dbb5ac1df221d86a9c96687be2",
+  "sourceTreeSha": "36962ab3709ca376cd75d2401dd890e4a306ec4d",
+  "previousSourceCommit": "085ae2140ea743ce5d22a61b1572decb5580c073",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "92d75a8bce99d4b71cff95c27ba7cd88391a9db5",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "b2bbee26df9ecd357159711535a37fcd1073b488",
-      "change": "modified"
-    },
-    {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "eceac1e3156abd18cbd6c74b39196625eab0ce56",
+      "sha": "26afc9619bc215420eea7c71729c15c9c4c6764c",
       "change": "modified"
     },
     {
-      "path": "小說/家庭總檔/18_塞希莉雅與法月懷世界觀頂點才智補充.md",
-      "sha": "60ed82ecb20368a71df428bfb49d6c5b8b449305",
+      "path": "小說/家庭總檔/19_明媚少女感與華麗春夜圖像參考補充.md",
+      "sha": "c251d0f2110866f969f212ea274ab82e15d547c5",
       "change": "added"
     }
   ],
@@ -57,8 +47,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "eceac1e3156abd18cbd6c74b39196625eab0ce56",
-      "size": 1267631
+      "sha": "26afc9619bc215420eea7c71729c15c9c4c6764c",
+      "size": 1279319
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -1104,6 +1094,11 @@
       "path": "小說/家庭總檔/18_塞希莉雅與法月懷世界觀頂點才智補充.md",
       "sha": "60ed82ecb20368a71df428bfb49d6c5b8b449305",
       "size": 12472
+    },
+    {
+      "path": "小說/家庭總檔/19_明媚少女感與華麗春夜圖像參考補充.md",
+      "sha": "c251d0f2110866f969f212ea274ab82e15d547c5",
+      "size": 10077
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
