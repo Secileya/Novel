@@ -3,10 +3,31 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "4bb651778bc3ef230e352db8362a5377324dfe4f",
-  "sourceTreeSha": "47e8f229dff11c481130735142850ea5d96b0589",
-  "previousSourceCommit": "da6623472c93b044f4022cbbc00294c1f8018b21",
-  "changedFiles": [],
+  "sourceCommit": "c98d9de2a4fea5558b634f910ec65b580fba0b2e",
+  "sourceTreeSha": "b8709cdc64fd17393196bfed57f0af1ab025e066",
+  "previousSourceCommit": "4bb651778bc3ef230e352db8362a5377324dfe4f",
+  "changedFiles": [
+    {
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "b991de717980e1cf98c8119a80fdbf26ef55ae31",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
+      "sha": "d5da9b4aa242eb97b01becd0f548e5712c39b93c",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "84a9556d05ef959ec8732bdd31a7d5b7e30069f5",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/19_明媚少女感與華麗春夜圖像參考補充.md",
+      "sha": "06b64cf4186881e17208985521a3e9b933b01ab9",
+      "change": "modified"
+    }
+  ],
   "removedFiles": [],
   "files": [
     {
@@ -26,18 +47,18 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "92d75a8bce99d4b71cff95c27ba7cd88391a9db5",
-      "size": 161917
+      "sha": "b991de717980e1cf98c8119a80fdbf26ef55ae31",
+      "size": 163673
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "b2bbee26df9ecd357159711535a37fcd1073b488",
-      "size": 17535
+      "sha": "d5da9b4aa242eb97b01becd0f548e5712c39b93c",
+      "size": 19291
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "26afc9619bc215420eea7c71729c15c9c4c6764c",
-      "size": 1279319
+      "sha": "84a9556d05ef959ec8732bdd31a7d5b7e30069f5",
+      "size": 1280086
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -1096,8 +1117,8 @@
     },
     {
       "path": "小說/家庭總檔/19_明媚少女感與華麗春夜圖像參考補充.md",
-      "sha": "c251d0f2110866f969f212ea274ab82e15d547c5",
-      "size": 10077
+      "sha": "06b64cf4186881e17208985521a3e9b933b01ab9",
+      "size": 10844
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
