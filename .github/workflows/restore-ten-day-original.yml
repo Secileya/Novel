@@ -1,0 +1,52 @@
+name: Restore verified Ten Day original TXT
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/restore-ten-day-original.yml'
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify each source and concatenate all 71 volumes without changing bytes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          root = Path('小說/灰幕城/原著精讀/十日終焉')
+          manifest = dict((name, digest) for digest, name in (line.split('  ', 1) for line in (root/'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines()))
+          volumes = sorted((root/'TXT分卷_依序閱讀').glob('VOL_*.txt'))
+          assert len(volumes) == 71
+          assert [int(p.name.split('_')[1]) for p in volumes] == list(range(1,72))
+          chunks = []
+          for p in volumes:
+              data = p.read_bytes()
+              assert hashlib.sha256(data).hexdigest() == manifest[p.relative_to(root).as_posix()], p.name
+              chunks.append(data)
+          data = b''.join(chunks)
+          target = root/'完整原文/十日终焉 - 杀虫队队员.txt'
+          assert len(data) == 9876017
+          assert hashlib.sha256(data).hexdigest() == manifest[target.relative_to(root).as_posix()] == '995ecfa645a970318cd655dad368c078778b311a8b9d7dd38ba33039c0d142df'
+          target.parent.mkdir(exist_ok=True)
+          if target.exists():
+              assert target.read_bytes() == data, 'Existing target differs; do not overwrite'
+          else:
+              target.write_bytes(data)
+          assert target.read_bytes() == data
+          print('PASS: 71 per-volume SHA256, 9876017 bytes, complete original SHA256 matches.')
+          PY
+          python3 "小說/灰幕城/原著精讀/十日終焉/驗證完整性.py"
+      - name: Commit and push only the verified full original
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "小說/灰幕城/原著精讀/十日終焉/完整原文/十日终焉 - 杀虫队队员.txt"
+          if ! git diff --cached --quiet; then
+            git commit -m "原著：無損合併十日終焉71卷為完整TXT"
+            git push origin HEAD:main
+          fi
