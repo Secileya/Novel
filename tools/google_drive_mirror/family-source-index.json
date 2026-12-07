@@ -3,19 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "8b2b2bebc84dce514491f8b1311b3167a57c5830",
-  "sourceTreeSha": "abbd507273cb752b16f39e53bb91ab16faa23bfa",
-  "previousSourceCommit": "a0ced274af37d95edf915d7045e61001e175dd22",
+  "sourceCommit": "ab260159c9c15c59f9d5d1fb5e25eb9acb374b8e",
+  "sourceTreeSha": "f40a0ae25dcc46c49aa10938995c0b8162dff048",
+  "previousSourceCommit": "8b2b2bebc84dce514491f8b1311b3167a57c5830",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "055d3ac469f14ba5989656e70ec68991428e0156",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "3732739b4d43bb7d6b1cd08786fdc7a3a4092629",
-      "change": "modified"
+      "path": "小說/家庭總檔/23_朔凜月法月懷塞希莉雅慵懶隨興御姊引導感與完整人格補充.md",
+      "sha": "d5c5db2042e55a04f4e3f94c005bc3044fffca6f",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -1129,6 +1124,11 @@
       "path": "小說/家庭總檔/22_洛琪莉卡七張神態氣質與青綠視覺參考補充.md",
       "sha": "d5dd692c959234df38607cfae1f4c37a8e121cfa",
       "size": 12148
+    },
+    {
+      "path": "小說/家庭總檔/23_朔凜月法月懷塞希莉雅慵懶隨興御姊引導感與完整人格補充.md",
+      "sha": "d5c5db2042e55a04f4e3f94c005bc3044fffca6f",
+      "size": 41153
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
