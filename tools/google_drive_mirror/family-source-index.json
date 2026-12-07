@@ -3,10 +3,16 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "cc8ff17b88e67240f0144fa0deadda008d2b92d4",
-  "sourceTreeSha": "49372b5c9e1ab3581afd2f2c2a8e05f8d3bcf589",
-  "previousSourceCommit": "4f29e9bc68ae70333a3be1913e8bfc296ea86f53",
-  "changedFiles": [],
+  "sourceCommit": "f418418202a7590fcb54969a7d88bde68417e0f8",
+  "sourceTreeSha": "0c3ac3ca85036b599aaef3b7ee376caac1380c3a",
+  "previousSourceCommit": "cc8ff17b88e67240f0144fa0deadda008d2b92d4",
+  "changedFiles": [
+    {
+      "path": "小說/家庭總檔/22_洛琪莉卡七張神態氣質與青綠視覺參考補充.md",
+      "sha": "d5dd692c959234df38607cfae1f4c37a8e121cfa",
+      "change": "added"
+    }
+  ],
   "removedFiles": [],
   "files": [
     {
@@ -1113,6 +1119,11 @@
       "path": "小說/家庭總檔/21_洛琪莉卡極致疼愛母性姊性與完整人格相輔相成補充.md",
       "sha": "9553b6c30e47505714b3665eb8bd96336b1218cc",
       "size": 17581
+    },
+    {
+      "path": "小說/家庭總檔/22_洛琪莉卡七張神態氣質與青綠視覺參考補充.md",
+      "sha": "d5dd692c959234df38607cfae1f4c37a8e121cfa",
+      "size": 12148
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
