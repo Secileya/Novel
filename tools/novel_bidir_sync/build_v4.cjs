@@ -28,6 +28,10 @@ function integrateV4(source, reconcile, projectPatch, helper, moduleCode){
   });
 }
 `+s.slice(end);
+  // Historical format-equivalent and explicit-path receipts must also belong to the planned project.
+  rep("  if (gitFiles && entry.formatMatch && entry.version===entry.formatMatch.version", "  var scopedPlan=gitFiles&&nsLegacyPlan_(entry,gitFiles);\n  var scopedPrefix=scopedPlan&&scopedPlan.kind==='archiveOriginal'?'小說/'+scopedPlan.project+'/':null;\n  if (gitFiles && entry.formatMatch && (!scopedPrefix||entry.formatMatch.path.indexOf(scopedPrefix)===0) && entry.version===entry.formatMatch.version");
+  rep("  if (entry.path && nsProjectOriginal_(entry.path) && gitFiles) {","  if (entry.path && (!scopedPrefix||entry.path.indexOf(scopedPrefix)===0) && nsProjectOriginal_(entry.path) && gitFiles) {");
+  rep("return Object.keys(c.git.files).find(function(p){return p.indexOf(prefix)===0 && c.git.files[p].sha===sha;})||null;","return Object.keys(c.git.files).find(function(p){return p.indexOf(prefix)===0 && nsProjectOriginal_(p) && c.git.files[p].sha===sha;})||null;");
   // A global SHA hit is not sufficient for an original that has a known project.
   rep("  if (entry.driveSha && mainBlobs.has(entry.driveSha)) return 'alreadyInMain';",String.raw`  if (gitFiles && entry.driveSha) {
     var knownPlan=nsLegacyPlan_(entry,gitFiles);
