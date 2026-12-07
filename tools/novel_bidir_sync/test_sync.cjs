@@ -14,7 +14,7 @@ function context() {
     computeDigest: (algorithm, b) => [...crypto.createHash(algorithm).update(Buffer.from(b)).digest()],
     base64Decode: x => [...Buffer.from(x, 'base64')], base64Encode: x => Buffer.from(x).toString('base64'),sleep:()=>{}
   }, PropertiesService: {getScriptProperties: () => ({getProperty: k => props[k] || null, setProperty: (k,v) => props[k] = v})}});
-  for (const f of ['SyncCore.gs', 'GitHubToDrive.gs', 'DriveToGitHub.gs']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), c, {filename: f});
+  for (const f of ['SyncCore.gs', 'OriginalRouting.gs', 'GitHubToDrive.gs', 'DriveToGitHub.gs']) vm.runInContext(fs.readFileSync(path.join(__dirname, f), 'utf8'), c, {filename: f});
   c.props = props; c.nsSave_ = () => {}; c.nsReceipt_ = () => {}; c.nsPollChanges_ = () => {};
   return c;
 }
@@ -24,6 +24,7 @@ function state(c, text = 'base') {
     reversePending: {}, candidates:{}, errors:{}, folders:{}, discovery:{complete:true}};
   const x = {state:s, git:{head:'HEAD', tree:'TREE', files:{[p]:{sha:h,mode:'100644',size:b.length}}},
     folder:{}, used:0, deadline:Date.now()+10000};
+  c.nsRouteForLiveOriginal_ = (_c, m) => m.id === 'D' ? {path:p,managedParent:'P',reviewed:true} : null;
   return {x,p,b,h};
 }
 function read(text, version = '2') { const b = [...Buffer.from(text)]; return {bytes:b, sha:sha(b), meta:{id:'D',name:'原文.md',mimeType:'text/markdown',version,modifiedTime:'T'+version}}; }
@@ -103,6 +104,7 @@ test('Crash after committed main is recovered without another commit', () => {
 test('Branch head race is rejected by fast-forward writer', () => {
   const c=context(),{x,p,h}=state(c),r=read('safe change');
   c.nsSnapshot_=()=>({head:'OLD',tree:'T',files:{[p]:{sha:h,mode:'100644'}}});let updates=0;
+  c.nsMeta_=()=>r.meta;
   c.nsGh_=(url,method,body)=>{
     if(url==='/git/blobs')return {sha:r.sha};if(url==='/git/trees')return {sha:'NT'};if(url==='/git/commits')return {sha:'NC'};
     if(url.startsWith('/git/refs/heads/')){updates++;assert.equal(body.force,false);const e=Error('race');e.httpStatus=422;throw e;}throw Error(url);
@@ -165,6 +167,74 @@ test('Gemini inbox never transfers a file that moved out after listing', () => {
   c.nsFetch_=()=>({getContentText:()=>JSON.stringify({files:[m]})});c.nsMeta_=()=>m;
   c.nsStage_=()=>{throw Error('Out-of-scope write');};
   assert.equal(c.nsReverse_(x).staged,0);assert.ok(!x.state.routes.G);
+});
+test('Candidate count excludes later Git matches and generated reports without deleting history', () => {
+  const c=context(),{x,h}=state(c);
+  x.state.candidates = {
+    copy: {name:'copy.txt',driveSha:h},
+    report: {logicalPath:'04_自動同步維護與AI操作指南/1ad2d25_確認差異回補_MANIFEST.json',driveSha:'OTHER'},
+    volume: {logicalPath:'02_正文連續閱讀_來源版本保留/舊版本/VOL_01.txt',driveSha:'OTHER'},
+    empty: {name:'empty.txt',driveSha:sha(Buffer.alloc(0))},
+    changed: {name:'fresh.txt',driveSha:h,awaitingReadback:true},
+    removed: {name:'old.txt',driveSha:h,removed:true},
+    unknown: {name:'稿件.txt',driveSha:'UNKNOWN'},
+    native: {name:'有價值的原生檔'},
+  };
+  const before=JSON.stringify(x.state.candidates);
+  const r=c.nsCandidateReview_(x);
+  assert.equal(r.totalRecords,8);
+  assert.equal(r.alreadyInMain,1);
+  assert.equal(r.excluded,2);
+  assert.equal(r.emptyText,1);
+  assert.equal(r.pending,3);
+  assert.equal(JSON.stringify(x.state.candidates),before);
+});
+test('An updated candidate cannot keep the matched status until Drive is reread', () => {
+  const c=context(),{x,h}=state(c);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'SyncCore.gs'),'utf8'),c);
+  c.nsSave_=()=>{};
+  x.state.changeToken='TOKEN';
+  x.state.discovery={seen:{P:true},queue:[],complete:true,paths:{P:'庫/'}};
+  x.state.candidates.C={id:'C',name:'copy.txt',driveSha:h,version:'1'};
+  c.nsFetch_=()=>({getContentText:()=>JSON.stringify({newStartPageToken:'NEW',changes:[{fileId:'C',file:{version:'2',parents:['P']}}]})});
+  assert.equal(c.nsCandidateReview_(x).pending,0);
+  c.nsPollChanges_(x);
+  assert.equal(c.nsCandidateReview_(x).awaitingReadback,1);
+  x.state.discovery.items=[{id:'C',name:'copy.txt',mimeType:'text/plain'}];
+  x.state.discovery.at=0;
+  c.nsStableRead_=()=>({sha:h,meta:{version:'2'}});
+  assert.ok(c.nsDiscover_(x));
+  assert.equal(x.state.candidates.C.version,'2');
+  assert.equal(c.nsCandidateReview_(x).pending,0);
+});
+test('New nested project route derives from verified managed folder IDs; lookalikes are held', () => {
+  const c=context(), {x}=state(c);
+  delete c.nsRouteForLiveOriginal_;
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'OriginalRouting.gs'),'utf8'),c);
+  x.state.controlFolder='CTRL';
+  x.state.folders={'/原始檔':'SOURCE','/原始檔/小說':'NOVEL'};
+  const dirs={CH:['01_章節','NEW'],NEW:['新小說','NOVEL'],NOVEL:['小說','SOURCE'],SOURCE:['原始檔','CTRL'],COPY:['小說','OTHER'],OTHER:['另一處']};
+  c.nsMeta_=id=>({id,name:dirs[id][0],mimeType:c.NS.folderMime,parents:dirs[id].slice(1)});
+  assert.equal(c.nsRouteForLiveOriginal_(x,{name:'初章.md',mimeType:'text/markdown',parents:['CH']}).path,'小說/新小說/01_章節/初章.md');
+  assert.equal(c.nsRouteForLiveOriginal_(x,{name:'初章.md',mimeType:'text/markdown',parents:['COPY']}),null);
+  assert.equal(c.nsRouteForLiveOriginal_(x,{name:'初章',mimeType:c.NS.docMime,parents:['CH']}).path,'小說/新小說/01_章節/初章.docx');
+});
+test('Source classification blocks control files and holds credential-shaped text off GitHub', () => {
+  const c=context();
+  assert.equal(c.nsOriginalRoute_('P','小說/作品/Drive回補與圖像核驗/',{name:'a.md',mimeType:'text/markdown'}),null);
+  assert.equal(c.nsOriginalRoute_('P','小說/作品/',{name:'密鑰.json',mimeType:'application/json'}),null);
+  assert.equal(c.nsPublicProjectBytes_(read('api_key: "'+'a'.repeat(30)+'"'),'小說/作品/a.md'),false);
+  assert.equal(c.nsPublicProjectBytes_(read('小說正文'),'小說/作品/a.md'),true);
+});
+test('An out-of-scope Drive edit is retained privately and cannot replace the Git baseline', () => {
+  const c=context(), {x}=state(c);
+  c.nsRouteForLiveOriginal_=()=>null;
+  const raw=read('edit outside managed roots');
+  c.nsMeta_=()=>raw.meta;c.nsStableRead_=()=>raw;x.state.reversePending.D=true;
+  c.nsStage_=()=>{throw Error('would disclose');};c.nsWriteMain_=c.nsStage_;
+  c.nsReverse_(x);
+  assert.equal(x.state.candidates.D.heldInDrive,true);
+  assert.equal(x.state.watch.D.heldSha,raw.sha);
 });
 fs.writeFileSync(path.join(__dirname,'OFFLINE_TEST_RESULTS.json'),JSON.stringify({generatedAt:new Date().toISOString(),passed:results.filter(x=>x.passed).length,total:results.length,results},null,2));
 for(const r of results) console.log(`${r.passed?'PASS':'FAIL'} ${r.name}${r.passed?'':'\n'+r.error}`);

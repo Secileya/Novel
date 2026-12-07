@@ -1,4 +1,4 @@
-/** Direction 2: changed/approved Drive originals -> review branch, never main. */
+/** Direction 2: approved Drive originals to main; ambiguous versions to review. */
 function syncDriveToGitHub() { return nsRun_('DRIVE_TO_GITHUB', nsReverse_); }
 
 function nsStage_(c, id, r, proposedPath, reason) {
@@ -13,14 +13,15 @@ function nsStage_(c, id, r, proposedPath, reason) {
   }
   var head = ref.object.sha, commit = nsGh_('/git/commits/' + head);
   var name = r.meta.name.replace(/[\\/\u0000-\u001f]/g, '_');
-  if (r.meta.mimeType === NS.docMime && !/\.txt$/i.test(name)) name += '.txt';
+  if (r.export) name = proposedPath.split('/').pop();
+  else if (r.meta.mimeType === NS.docMime && !/\.txt$/i.test(name)) name += '.txt';
   var route = (c.state.routes || {})[id];
   var prefix = route && route.inboxId ? NS.geminiInbox.prefix + '/' : NS.pendingPrefix;
   var base = prefix + id + '/' + r.sha + '/', target = nsPath_(base + 'original/' + name);
   var provenance = {schema: 1, driveId: id, originalName: r.meta.name, mime: r.meta.mimeType,
     driveVersion: String(r.meta.version), sourceModifiedTime: r.meta.modifiedTime,
     sourceBlob: r.sha, bytes: r.bytes.length, proposedPath: proposedPath, reason: reason,
-    authority: 'PENDING_REVIEW_NOT_CANON', export: r.meta.mimeType === NS.docMime ? 'text/plain; native formatting/history not included' : 'original raw bytes'};
+    authority: 'PENDING_REVIEW_NOT_CANON', export: r.export || (r.meta.mimeType === NS.docMime ? 'text/plain; native formatting/history not included' : 'original raw bytes')};
   var pbytes = nsBytes_(JSON.stringify(provenance, null, 2));
   var blob = nsGh_('/git/blobs', 'post', {encoding: 'base64', content: Utilities.base64Encode(r.bytes)});
   if (blob.sha !== r.sha) throw Error('GitHub upload blob mismatch');
@@ -85,16 +86,16 @@ function nsReverse_(c) {
   catch (e) { inboxScanError = e.message; }
   var approvals = Object.assign({}, s.routes || {}, nsApprovals_()), staged = 0, mainWrites = 0, conflicts = 0, unchanged = 0;
   Object.keys(s.routes || {}).forEach(function(id) { if (s.routes[id].inboxId) approvals[id] = s.routes[id]; });
-  var ids = Object.keys(s.watch).filter(function(id) { var w = s.watch[id]; return w.seeded || (w.dirty && !w.lastStagedSha) || s.reversePending[id]; })
+  var ids = Object.keys(s.watch).filter(function(id) { var w = s.watch[id]; return w.seeded || (w.dirty && !w.lastStagedSha && !w.heldSha) || s.reversePending[id]; })
     .concat(Object.keys(approvals).filter(function(id) { return !s.watch[id] || s.reversePending[id]; }))
     .filter(function(id, i, a) { return a.indexOf(id) === i; }).sort();
   var priority = ids.filter(function(id) { return !!(approvals[id] && approvals[id].inboxId); });
   var normal = ids.filter(function(id) { return !approvals[id] || !approvals[id].inboxId; });
-  var cursor = Math.min(s.reverseCursor || 0, normal.length);
-  ids = priority.concat(normal.slice(cursor));
+  var afterId = s.reverseAfterId || '';
+  ids = priority.concat(normal.filter(function(id) { return id > afterId; }), normal.filter(function(id) { return id <= afterId; }));
   for (var i = 0; i < ids.length && nsRoom_(c); i++) {
     var id = ids[i], w = s.watch[id], approval = approvals[id];
-    if (i >= priority.length) s.reverseCursor = cursor + i - priority.length + 1;
+    if (i >= priority.length) s.reverseAfterId = id;
     try {
       var meta = nsMeta_(id);
       if (meta.trashed || approval && approval.inboxId && (meta.parents || []).indexOf(approval.inboxId) === -1) {
@@ -108,13 +109,19 @@ function nsReverse_(c) {
       }
       var path = w ? w.path : approval.path, r;
       if (w) { r = nsObserve_(c, id, path); w.seeded = false; }
-      else r = nsStableRead_(id);
+      else r = approval.managedParent && approval.export ? nsPreserveNative_(id, approval) : nsStableRead_(id);
       if (approval && approval.inboxId && (r.meta.parents || []).indexOf(approval.inboxId) === -1) throw Error('File moved out of the Gemini inbox during read');
+      var liveRoute = nsRouteForLiveOriginal_(c, r.meta);
+      if (approval && approval.managedParent && (!liveRoute || liveRoute.path !== approval.path || liveRoute.managedParent !== approval.managedParent)) {
+        nsHoldOriginal_(c, id, r, path, 'MANAGED_SOURCE_MOVED_OR_RENAMED');
+        continue;
+      }
       var git = c.git.files[path], decision = w ? nsDecision_(w.baseGit, w.baseDrive || null, git ? git.sha : null, r.sha) : (git ? 'UNBASELINED_DIFFERENCE' : 'NEW_APPROVED_SOURCE');
       if (w && w.unbaselined) decision = 'UNBASELINED_DIFFERENCE';
       if (git && r.sha === git.sha) {
         if (!w) w = s.watch[id] = {path: path, aliasOnly: !!(s.files[path] && s.files[path].id !== id)};
         w.baseGit = git.sha; w.baseDrive = r.sha; w.dirty = false; w.verified = true; w.unbaselined = false;
+        if (r.export) w.nativeExport = true;
         w.version = String(r.meta.version); w.modifiedTime = r.meta.modifiedTime;
         if (!w.aliasOnly) s.files[path] = {id: id, gitSha: git.sha}; decision = 'SAME';
       }
@@ -122,14 +129,23 @@ function nsReverse_(c) {
           (w && w.lastStagedSha === r.sha)) { unchanged++; }
       else {
         var eligible = (!w || !w.aliasOnly || approval && approval.path === path) &&
-          (decision === 'DRIVE_TO_REVIEW' || decision === 'NEW_APPROVED_SOURCE') && nsMainAllowed_(path, approval, r.meta);
+          (decision === 'DRIVE_TO_REVIEW' || decision === 'NEW_APPROVED_SOURCE') &&
+          (!approval || approval.allowMain !== false) && liveRoute && liveRoute.path === path && nsMainAllowed_(path, liveRoute, r.meta);
+        var explicitlyIngested = approval && (approval.inboxId || approval.reviewed && !approval.managedParent &&
+          approval.purpose !== 'New original in an existing managed Git-relative folder');
+        if ((!liveRoute && !explicitlyIngested) || !nsPublicProjectBytes_(r, path)) {
+          nsHoldOriginal_(c, id, r, path, 'SOURCE_OR_PUBLICATION_REVIEW_REQUIRED');
+          continue;
+        }
         var saved = eligible ? nsWriteMain_(c, id, r, path, w ? w.baseGit : null) : null;
         if (!saved) saved = nsStage_(c, id, r, path, eligible ? (c.mainReviewReason || 'CONCURRENT_MAIN_CHANGE') : decision);
         else mainWrites++;
         if (!w) w = s.watch[id] = {path: path, baseGit: git ? git.sha : null, baseDrive: r.sha, approvedOnly: true};
+        if (r.export) w.nativeExport = true;
         w.lastStagedSha = r.sha; w.lastReview = saved; w.version = String(r.meta.version); w.modifiedTime = r.meta.modifiedTime;
         if (saved.main) {
           w.baseGit = r.sha; w.baseDrive = r.sha; w.dirty = false; w.verified = true; w.unbaselined = false;
+          delete w.heldSha;
           s.files[path] = {id: id, gitSha: r.sha};
         } else staged++;
         if (decision === 'CONFLICT' || decision === 'UNBASELINED_DIFFERENCE' || eligible && !saved.main) conflicts++;
@@ -144,23 +160,24 @@ function nsReverse_(c) {
     }
     c.used++; nsSave_(c);
   }
-  if (s.reverseCursor >= normal.length) s.reverseCursor = 0;
   return {status: 'CHECKPOINTED', staged: staged, mainWrites: mainWrites, conflicts: conflicts, unchanged: unchanged,
-    nextFile: s.reverseCursor, candidatesAwaitingSourceReview: Object.keys(s.candidates).length,
+    nextFile: s.reverseAfterId || null, candidatesAwaitingSourceReview: nsCandidateReview_(c).pending,
     geminiInbox: {id: NS.geminiInbox.id, pending: priority.length, lastScan: s.geminiLastScan || null, error: inboxScanError || null}};
 }
 function nsMainAllowed_(path, approval, meta) {
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('NOVEL_AUTO_MAIN_ENABLED') !== 'true') return false;
+  if (!NS.validation && p.getProperty('NOVEL_AUTO_MAIN_ENABLED') !== 'true') return false;
   if (approval && approval.allowMain === false) return false;
-  var prefixes = JSON.parse(p.getProperty('NOVEL_MAIN_WRITE_PREFIXES') || '[]');
+  var prefixes = NS.validation ? [NS.validation] : JSON.parse(p.getProperty('NOVEL_MAIN_WRITE_PREFIXES') || '[]');
   nsPath_(path);
   if (!prefixes.some(function(prefix) { var clean = nsPath_(prefix.replace(/\/$/, '')); return path === clean || path.indexOf(clean + '/') === 0; })) return false;
   if (nsSkip_(path) || /(?:^|\/)(?:AGENTS\.md|\.github|tools)(?:\/|$)/.test(path)) return false;
   // Family setting changes require the repository's multi-file FULL_MERGE_GATE.
   // The file transport cannot prove that semantic gate, so they require review.
   if (path.indexOf('小說/家庭總檔/') === 0 && path.indexOf('/03_互動文案/') < 0 && !/\.(?:png|webp|jpg|jpeg)$/i.test(path)) return false;
-  if (meta.mimeType === NS.docMime && !(approval && approval.reviewed && approval.export === 'text/plain' && /\.txt$/i.test(path))) return false;
+  var office = NS_OFFICE_EXPORTS[meta.mimeType];
+  if (office && !(approval && approval.reviewed && ((approval.export === office[1] && path.toLowerCase().endsWith('.' + office[0])) ||
+      (meta.mimeType === NS.docMime && approval.export === 'text/plain' && /\.txt$/i.test(path))))) return false;
   return true;
 }
 function nsWriteMain_(c, id, r, path, expectedBlob) {
@@ -177,6 +194,16 @@ function nsWriteMain_(c, id, r, path, expectedBlob) {
     {path: nsPath_(path), mode: current ? current.mode : '100644', type: 'blob', sha: r.sha}]});
   var next = nsGh_('/git/commits', 'post', {message: 'sync: Drive original ' + id + ' -> ' + path,
     tree: tree.sha, parents: [fresh.head]});
+  if (r.meta && r.meta.id === id) {
+    var live = nsMeta_(id);
+    if (live.trashed || String(live.version) !== String(r.meta.version) || live.name !== r.meta.name ||
+        JSON.stringify(live.parents) !== JSON.stringify(r.meta.parents)) throw Error('Drive changed before GitHub write; retry next run');
+    if (c.state && c.state.folders && c.state.folders['/原始檔/小說']) {
+      delete c.managedFolderRoutes;
+      var route = nsRouteForLiveOriginal_(c, live);
+      if (!route || route.path !== path) throw Error('Drive source ancestry changed before GitHub write');
+    }
+  }
   try { nsGh_('/git/refs/heads/' + NS.main.split('/').map(encodeURIComponent).join('/'), 'patch', {sha: next.sha, force: false}); }
   catch (e) { if (e.httpStatus === 409 || e.httpStatus === 422) return null; throw e; }
   var after = nsSnapshot_(c.folder);

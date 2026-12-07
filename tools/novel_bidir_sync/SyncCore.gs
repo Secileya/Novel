@@ -43,6 +43,36 @@ function nsSkip_(name) {
     /(?:^|\/)(?:_GITHUB_SYNC_STATE|CURRENT_SOURCE_INDEX|FILE_RECEIPTS|ROUND\d.*|MANIFEST|.*逐檔.*收據|.*清冊).*\.json$/i.test(name) ||
     /(?:^|\/)(?:_PLAN|_COMPLETE|\d{6})\.json$/i.test(name);
 }
+function nsReverseInventoryExcluded_(path) {
+  var name = path.split('/').pop();
+  return nsSkip_(path) ||
+    /^04_自動同步維護與AI操作指南\/[a-f0-9]{7,40}_[^/]+_MANIFEST\.json$/i.test(path) ||
+    path.indexOf('02_正文連續閱讀_來源版本保留/') === 0 &&
+      /(?:^|_)VOL_\d+\.txt$|(?:閱讀|讀取)(?:總)?入口\.txt$|(?:原文|正文)索引\.json$/i.test(name) ||
+    /^(?:00_目前有效閱讀定位索引\.json|00_同步整治實際核驗報告_b151305a\.md|第二輪96條核驗結果\.md)$/i.test(name);
+}
+function nsCandidateStatus_(entry, mainBlobs) {
+  var path = entry.logicalPath || entry.path || entry.name || '';
+  if (entry.removed) return 'removed';
+  if (entry.awaitingReadback) return 'awaitingReadback';
+  if (nsReverseInventoryExcluded_(path)) return 'excluded';
+  if (entry.driveSha === 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391' ||
+      entry.driveSha === '5f282702bb03ef11d7184d19c80927b47f919764') return 'emptyText';
+  if (entry.driveSha && mainBlobs.has(entry.driveSha)) return 'alreadyInMain';
+  if (typeof NS_KNOWN_HISTORICAL !== 'undefined' && NS_KNOWN_HISTORICAL[entry.driveSha]) return 'historical';
+  return entry.driveSha ? 'sourceReview' : 'exportReview';
+}
+function nsCandidateReview_(c) {
+  var bySha = new Set(Object.keys(c.git.files).map(function(p) { return c.git.files[p].sha; }));
+  var counts = {totalRecords: 0, alreadyInMain: 0, historical: 0, excluded: 0, removed: 0, emptyText: 0,
+    awaitingReadback: 0, sourceReview: 0, exportReview: 0, pending: 0};
+  Object.keys(c.state.candidates).forEach(function(id) {
+    counts.totalRecords++;
+    counts[nsCandidateStatus_(c.state.candidates[id], bySha)]++;
+  });
+  counts.pending = counts.sourceReview + counts.exportReview + counts.awaitingReadback;
+  return counts;
+}
 function nsFetch_(url, method, body, google) {
   var token = google ? ScriptApp.getOAuthToken() : PropertiesService.getScriptProperties().getProperty('NOVEL_GITHUB_TOKEN');
   if (!token) throw Error('Missing NOVEL_GITHUB_TOKEN in Script Properties');
@@ -161,6 +191,9 @@ function nsRun_(direction, fn) {
     c.git = nsSnapshot_(c.folder); c.state.latestObservedHead = c.git.head;
     var result = fn(c);
     c.state.lastRun.status = 'CHECKPOINTED'; c.state.lastRun.result = result;
+    c.state.lastRun.reverseCandidateCounts = nsCandidateReview_(c);
+    var reverseResult = direction === 'BOTH' ? result.reverse : direction === 'DRIVE_TO_GITHUB' ? result : null;
+    if (reverseResult) reverseResult.candidatesAwaitingSourceReview = c.state.lastRun.reverseCandidateCounts.pending;
     nsSave_(c); nsPublishIndex_(c); console.log(JSON.stringify(result)); return result;
   } catch (e) {
     if (c) { c.state.lastRun.status = 'FAILED'; c.state.lastRun.error = e.message; nsSave_(c); }
@@ -232,9 +265,20 @@ function nsPollChanges_(c) {
   (page.changes || []).forEach(function(change) {
     var id = change.fileId, f = change.file;
     if (id === NS.index || id === s.controlFolder || id === NS.geminiInbox.id || NS.receipts.indexOf(id) !== -1) return;
-    if (s.watch[id]) s.reversePending[id] = true;
+    var candidate = s.candidates[id];
+    if (candidate) {
+      if (change.removed || f && f.trashed) candidate.removed = true;
+      else {
+        if (candidate.removed || !f || candidate.version !== String(f.version)) candidate.awaitingReadback = true;
+        delete candidate.removed;
+      }
+    }
+    if (s.watch[id]) {
+      if (!f || change.removed || f.trashed || s.watch[id].version !== String(f.version)) s.reversePending[id] = true;
+      return;
+    }
     // Ignore metadata outside the scoped library. Do not fetch its names or content.
-    else if (f && !change.removed && !f.trashed) {
+    if (f && !change.removed && !f.trashed) {
       if ((f.parents || []).indexOf(NS.geminiInbox.id) !== -1) return;
       var ownFolder, parent = (f.parents || []).find(function(p) {
         ownFolder = Object.keys(s.folders).find(function(k) { return s.folders[k] === p; });
@@ -265,9 +309,11 @@ function nsPublishIndex_(c) {
     return {path: path, git_blob_sha: g.sha, drive_id: current ? f.id : null, status: status,
       verification: current ? (w.representation || 'raw_bytes_git_sha1_readback') : null};
   });
+  var candidateCounts = c.state.lastRun.reverseCandidateCounts || nsCandidateReview_(c);
   var index = {schema: 1, repository: NS.repo, source_commit: c.git.head, generated_at: new Date().toISOString(),
     scope: 'One record per original Git path; pending is not proof of a missing file.', counts: counts, entries: rows,
-    discovery_complete: c.state.discovery.complete, pending_reverse_candidates: Object.keys(c.state.candidates).length,
+    discovery_complete: c.state.discovery.complete, pending_reverse_candidates: candidateCounts.pending,
+    reverse_candidate_counts: candidateCounts,
     last_run: c.state.lastRun};
   // Only this already designated reading index is updated, never old sync states.
   DriveApp.getFileById(NS.index).setContent(JSON.stringify(index, null, 2));
@@ -303,6 +349,9 @@ function syncNovelBothWays() {
     // Split the budget: discovery/forward must not starve changed Drive originals.
     var original = c.deadline; c.deadline = Math.min(original, Date.now() + NS.seconds * 500);
     var reverse = nsReverse_(c); c.deadline = original; c.used = 0;
-    var forward = nsForward_(c); return {reverse: reverse, forward: forward};
+    var forward = nsForward_(c);
+    c.used = 0;
+    var triage = nsTriageOriginals_(c);
+    return {reverse: reverse, forward: forward, triage: triage};
   });
 }

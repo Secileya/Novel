@@ -9,7 +9,8 @@ function nsContains_(whole, part) {
   return false;
 }
 function nsObserve_(c, id, path) {
-  var r = nsStableRead_(id), w = c.state.watch[id];
+  var w = c.state.watch[id], route = c.state.routes && c.state.routes[id];
+  var r = w && w.nativeExport && route ? nsPreserveNative_(id, route) : nsStableRead_(id);
   var g = c.git.files[path];
   if (!w) w = c.state.watch[id] = {path: path, baseGit: g ? g.sha : null};
   if (!w.baseDrive) {
@@ -53,7 +54,20 @@ function nsDiscover_(c) {
         }
         else if (!c.state.watch[f.id]) {
           try {
+            var managed = null;
+            if (job.route && job.route.purpose === 'New original in an existing managed Git-relative folder') {
+              managed = nsOriginalRoute_(job.id, job.route.prefix, f);
+            }
+            if (managed && managed.export) {
+              c.state.routes[f.id] = managed; c.state.reversePending[f.id] = true;
+              delete c.state.errors[f.id];
+              d.at++; c.used++; nsSave_(c); continue;
+            }
             var raw = nsStableRead_(f.id), matches = bySha[raw.sha] || [];
+            if (matches.length && c.state.candidates[f.id]) {
+              c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical, mime: f.mimeType,
+                driveSha: raw.sha, version: String(raw.meta.version), reason: 'NEEDS_SOURCE_AND_DESTINATION_REVIEW'};
+            }
             if (matches.length) matches.forEach(function(path) {
               if (!c.state.files[path] || c.state.files[path].gitSha !== raw.sha) {
                 c.state.files[path] = {id: f.id, gitSha: raw.sha};
@@ -62,13 +76,19 @@ function nsDiscover_(c) {
                   version: String(raw.meta.version), modifiedTime: raw.meta.modifiedTime, verified: true};
               }
             });
-            else if (job.route && (f.mimeType !== NS.docMime || job.route.nativeText === true)) {
+            else if (managed) {
+              c.state.routes[f.id] = managed; c.state.reversePending[f.id] = true;
+            }
+            else if (job.route && job.route.purpose !== 'New original in an existing managed Git-relative folder' &&
+                (f.mimeType !== NS.docMime || job.route.nativeText === true)) {
               var proposed = nsPath_(job.route.prefix.replace(/\/$/, '') + '/' + f.name + (f.mimeType === NS.docMime ? '.txt' : ''));
               c.state.routes = c.state.routes || {}; c.state.routes[f.id] = {path: proposed, reviewed: true,
                 purpose: job.route.purpose, export: f.mimeType === NS.docMime ? 'text/plain' : undefined};
               c.state.reversePending[f.id] = true;
-            } else c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical, mime: f.mimeType,
-              driveSha: raw.sha, version: String(raw.meta.version), reason: 'NEEDS_SOURCE_AND_DESTINATION_REVIEW'};
+            } else if (!nsReverseInventoryExcluded_(logical) || c.state.candidates[f.id]) {
+              c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical, mime: f.mimeType,
+                driveSha: raw.sha, version: String(raw.meta.version), reason: 'NEEDS_SOURCE_AND_DESTINATION_REVIEW'};
+            }
             delete c.state.errors[f.id];
           } catch (e) {
             if (e.unsupportedNative) c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical,
@@ -111,7 +131,10 @@ function nsUpload_(c, path, git) {
   if (!file) {
     var ext = name.split('.').pop().toLowerCase();
     var mime = {md: 'text/markdown', txt: 'text/plain', json: 'application/json', png: 'image/png', webp: 'image/webp',
-      jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', csv: 'text/csv'}[ext] || 'application/octet-stream';
+      jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', csv: 'text/csv', pdf: 'application/pdf', gif: 'image/gif',
+      docx: NS_OFFICE_EXPORTS['application/vnd.google-apps.document'][1],
+      xlsx: NS_OFFICE_EXPORTS['application/vnd.google-apps.spreadsheet'][1],
+      pptx: NS_OFFICE_EXPORTS['application/vnd.google-apps.presentation'][1]}[ext] || 'application/octet-stream';
     file = folder.createFile(Utilities.newBlob(bytes, mime, name));
     file.setDescription(marker);
   }
@@ -149,7 +172,7 @@ function nsForward_(c) {
   }
   var uncertainDiscovery = Object.keys(s.errors).some(function(k) { return s.errors[k].kind === 'DISCOVERY'; });
   var paths = Object.keys(c.git.files).filter(function(p) {
-    if (nsSkip_(p)) return false;
+    if (nsSkip_(p) || NS.validation && p.indexOf(NS.validation + '/') !== 0) return false;
     var f = s.files[p], w = f && s.watch[f.id];
     return !(f && f.gitSha === c.git.files[p].sha && w && w.verified && !w.dirty && !w.missing && !s.reversePending[f.id]);
   }).sort();
@@ -167,7 +190,7 @@ function nsForward_(c) {
         }
         if (!w.missing && known.gitSha === g.sha && w.verified && !w.dirty) { reused++; s.forwardAfter = path; c.used++; nsSave_(c); continue; }
         // Preserve edits before publishing another current Git copy.
-        if (!w.missing && w.dirty && w.lastStagedSha !== r.sha) { s.forwardAfter = path; c.used++; nsSave_(c); continue; }
+        if (!w.missing && w.dirty && (w.heldSha === r.sha || w.lastStagedSha !== r.sha)) { s.forwardAfter = path; c.used++; nsSave_(c); continue; }
       }
       nsUpload_(c, path, g); uploaded++; delete s.errors['git:' + path];
     } catch (e) { s.errors['git:' + path] = {path: path, reason: e.message}; }

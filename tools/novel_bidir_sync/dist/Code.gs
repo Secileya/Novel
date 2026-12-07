@@ -43,6 +43,36 @@ function nsSkip_(name) {
     /(?:^|\/)(?:_GITHUB_SYNC_STATE|CURRENT_SOURCE_INDEX|FILE_RECEIPTS|ROUND\d.*|MANIFEST|.*逐檔.*收據|.*清冊).*\.json$/i.test(name) ||
     /(?:^|\/)(?:_PLAN|_COMPLETE|\d{6})\.json$/i.test(name);
 }
+function nsReverseInventoryExcluded_(path) {
+  var name = path.split('/').pop();
+  return nsSkip_(path) ||
+    /^04_自動同步維護與AI操作指南\/[a-f0-9]{7,40}_[^/]+_MANIFEST\.json$/i.test(path) ||
+    path.indexOf('02_正文連續閱讀_來源版本保留/') === 0 &&
+      /(?:^|_)VOL_\d+\.txt$|(?:閱讀|讀取)(?:總)?入口\.txt$|(?:原文|正文)索引\.json$/i.test(name) ||
+    /^(?:00_目前有效閱讀定位索引\.json|00_同步整治實際核驗報告_b151305a\.md|第二輪96條核驗結果\.md)$/i.test(name);
+}
+function nsCandidateStatus_(entry, mainBlobs) {
+  var path = entry.logicalPath || entry.path || entry.name || '';
+  if (entry.removed) return 'removed';
+  if (entry.awaitingReadback) return 'awaitingReadback';
+  if (nsReverseInventoryExcluded_(path)) return 'excluded';
+  if (entry.driveSha === 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391' ||
+      entry.driveSha === '5f282702bb03ef11d7184d19c80927b47f919764') return 'emptyText';
+  if (entry.driveSha && mainBlobs.has(entry.driveSha)) return 'alreadyInMain';
+  if (typeof NS_KNOWN_HISTORICAL !== 'undefined' && NS_KNOWN_HISTORICAL[entry.driveSha]) return 'historical';
+  return entry.driveSha ? 'sourceReview' : 'exportReview';
+}
+function nsCandidateReview_(c) {
+  var bySha = new Set(Object.keys(c.git.files).map(function(p) { return c.git.files[p].sha; }));
+  var counts = {totalRecords: 0, alreadyInMain: 0, historical: 0, excluded: 0, removed: 0, emptyText: 0,
+    awaitingReadback: 0, sourceReview: 0, exportReview: 0, pending: 0};
+  Object.keys(c.state.candidates).forEach(function(id) {
+    counts.totalRecords++;
+    counts[nsCandidateStatus_(c.state.candidates[id], bySha)]++;
+  });
+  counts.pending = counts.sourceReview + counts.exportReview + counts.awaitingReadback;
+  return counts;
+}
 function nsFetch_(url, method, body, google) {
   var token = google ? ScriptApp.getOAuthToken() : PropertiesService.getScriptProperties().getProperty('NOVEL_GITHUB_TOKEN');
   if (!token) throw Error('Missing NOVEL_GITHUB_TOKEN in Script Properties');
@@ -161,6 +191,9 @@ function nsRun_(direction, fn) {
     c.git = nsSnapshot_(c.folder); c.state.latestObservedHead = c.git.head;
     var result = fn(c);
     c.state.lastRun.status = 'CHECKPOINTED'; c.state.lastRun.result = result;
+    c.state.lastRun.reverseCandidateCounts = nsCandidateReview_(c);
+    var reverseResult = direction === 'BOTH' ? result.reverse : direction === 'DRIVE_TO_GITHUB' ? result : null;
+    if (reverseResult) reverseResult.candidatesAwaitingSourceReview = c.state.lastRun.reverseCandidateCounts.pending;
     nsSave_(c); nsPublishIndex_(c); console.log(JSON.stringify(result)); return result;
   } catch (e) {
     if (c) { c.state.lastRun.status = 'FAILED'; c.state.lastRun.error = e.message; nsSave_(c); }
@@ -232,9 +265,20 @@ function nsPollChanges_(c) {
   (page.changes || []).forEach(function(change) {
     var id = change.fileId, f = change.file;
     if (id === NS.index || id === s.controlFolder || id === NS.geminiInbox.id || NS.receipts.indexOf(id) !== -1) return;
-    if (s.watch[id]) s.reversePending[id] = true;
+    var candidate = s.candidates[id];
+    if (candidate) {
+      if (change.removed || f && f.trashed) candidate.removed = true;
+      else {
+        if (candidate.removed || !f || candidate.version !== String(f.version)) candidate.awaitingReadback = true;
+        delete candidate.removed;
+      }
+    }
+    if (s.watch[id]) {
+      if (!f || change.removed || f.trashed || s.watch[id].version !== String(f.version)) s.reversePending[id] = true;
+      return;
+    }
     // Ignore metadata outside the scoped library. Do not fetch its names or content.
-    else if (f && !change.removed && !f.trashed) {
+    if (f && !change.removed && !f.trashed) {
       if ((f.parents || []).indexOf(NS.geminiInbox.id) !== -1) return;
       var ownFolder, parent = (f.parents || []).find(function(p) {
         ownFolder = Object.keys(s.folders).find(function(k) { return s.folders[k] === p; });
@@ -265,9 +309,11 @@ function nsPublishIndex_(c) {
     return {path: path, git_blob_sha: g.sha, drive_id: current ? f.id : null, status: status,
       verification: current ? (w.representation || 'raw_bytes_git_sha1_readback') : null};
   });
+  var candidateCounts = c.state.lastRun.reverseCandidateCounts || nsCandidateReview_(c);
   var index = {schema: 1, repository: NS.repo, source_commit: c.git.head, generated_at: new Date().toISOString(),
     scope: 'One record per original Git path; pending is not proof of a missing file.', counts: counts, entries: rows,
-    discovery_complete: c.state.discovery.complete, pending_reverse_candidates: Object.keys(c.state.candidates).length,
+    discovery_complete: c.state.discovery.complete, pending_reverse_candidates: candidateCounts.pending,
+    reverse_candidate_counts: candidateCounts,
     last_run: c.state.lastRun};
   // Only this already designated reading index is updated, never old sync states.
   DriveApp.getFileById(NS.index).setContent(JSON.stringify(index, null, 2));
@@ -303,10 +349,199 @@ function syncNovelBothWays() {
     // Split the budget: discovery/forward must not starve changed Drive originals.
     var original = c.deadline; c.deadline = Math.min(original, Date.now() + NS.seconds * 500);
     var reverse = nsReverse_(c); c.deadline = original; c.used = 0;
-    var forward = nsForward_(c); return {reverse: reverse, forward: forward};
+    var forward = nsForward_(c);
+    c.used = 0;
+    var triage = nsTriageOriginals_(c);
+    return {reverse: reverse, forward: forward, triage: triage};
   });
 }
 
+/* Exact Git blob matches checked against the fixed commits named below. */
+var NS_KNOWN_HISTORICAL = {
+  "025d0edca35c25bf0909fd07f06183cc9f52ab26": "ac42f26",
+  "0bb526351226f48215c3c5db84722b9110e5a299": "b1ee6d2",
+  "104046b11cd3783552e3a10cc31d2445b0d0f67a": "ac42f26",
+  "16a38b81083a8deb263f4f2eb5a7ecaa15caef38": "04474db",
+  "211e2df6a34aaac801fd9f67865f2900fe26d16b": "c8af483",
+  "29b591967dfe73221853ca5a375f793a19b70edc": "c8af483",
+  "307fe827a9e48d59dd74c8c405ca06a74696a0e9": "04474db",
+  "344cb8591be503c6f2b5fd6193ca2cc2f1d983b7": "c6fbe2d",
+  "35b1b7952163ea716bf6c559cc1ed69840eb78b9": "3234d9e",
+  "411960be6d2d691f02c49a04d17e3eb185f84dcc": "e6f3b21",
+  "41bef26525c368c5c6d41c1e70494bf7d00913c8": "9d6721e",
+  "41cbce3028bbbd4c0d8cd80b659cdbdde84bcac9": "b84d99a",
+  "437599cde25b5ef495ca29b940c4afe3f428b9ae": "14a38e1",
+  "49e5a6089777f79e9b5d0fe4a41f64ff61ec7e0e": "3234d9e",
+  "4decd5840fbed6ef034d5aba6c8a773cfbbd5dea": "9d6721e",
+  "5b6dde7b1fdb20c56c59f5fa45305813955a041f": "e6f3b21",
+  "64d8430e0b629f5db0449c9970de54642201efc3": "e6f3b21",
+  "66d6d882957c61f1b4e60a3e739da67fb463c1d0": "c6fbe2d",
+  "7898870dbc25adc877ba10d0a00f4cf6338c2f9a": "9d6721e",
+  "78e253e50cb531275bcda07031a7858d48b54b10": "e6f3b21",
+  "86e2e13a4a822b20fc119ac4f4aad40071192df4": "3234d9e",
+  "87969b3acd5ae4bce55861b98161062311f3bf4c": "e6f3b21",
+  "8e03d9fb502f5ea5ba6ab0ef3323b744b5d5f98c": "9d6721e",
+  "9569a04b0d83a99c4fd8e7e97f28ede737741247": "c8af483",
+  "9a5151f1ffe19d0e578cc746c7c09a03d0c9f73c": "9d6721e",
+  "9af7aadaae216100e2c3133165979f9fb54c2cd3": "e6f3b21",
+  "9b4a939fb575dcc47026caea83ef0cd6c71cd5c1": "9d6721e",
+  "9d4eceed4662a8ba434480d98dcabad4c088dce0": "c6fbe2d",
+  "be95659554d8dc474c6ba382d57f86d1783f2d83": "e6f3b21",
+  "c31d8e2397cb51d81c9d8227a8c43ac1388d5c0a": "3234d9e",
+  "c3997206d7db60f45d95db659e54bfa1a6092f18": "b1ee6d2",
+  "c3c1e0d305ad1fde37dafae2bd8f08ff9a307788": "3234d9e",
+  "d45d493c318e5dbed05d4509c2f671e527e35a8d": "9d6721e",
+  "dba4cc6257e1938c653e20274d1a4515716d8795": "b84d99a",
+  "ec857c253aa7e45ecbde7c354f0993941a507b46": "9d6721e"
+};
+
+var NS_OFFICE_EXPORTS = {
+  'application/vnd.google-apps.document': ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  'application/vnd.google-apps.spreadsheet': ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  'application/vnd.google-apps.presentation': ['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']
+};
+
+function nsProjectOriginal_(path) {
+  return /^小說\/[^/.][^/]*\/.+/.test(path) && !nsReverseInventoryExcluded_(path) &&
+    !/(?:^|\/)(?:\.[^/]+|AGENTS\.md|待審原件|核驗清冊|同步維護原件|Drive回補與圖像核驗|歷史版本[^/]*|[^/]*衍生閱讀[^/]*|[A-Fa-f0-9]{7,40}_[^/]*(?:補件|核驗))(?=\/|$)/.test(path);
+}
+
+function nsOriginalRoute_(folder, prefix, meta) {
+  if (!/^小說\//.test(prefix) || !meta.name || /[\\/\u0000-\u001f]/.test(meta.name)) return null;
+  var office = NS_OFFICE_EXPORTS[meta.mimeType];
+  var name = meta.name;
+  if (office && !name.toLowerCase().endsWith('.' + office[0])) name += '.' + office[0];
+  var path = nsPath_(prefix + name);
+  if (!nsProjectOriginal_(path) || !/\.(?:md|txt|csv|tsv|json|pdf|png|webp|jpe?g|gif|svg|docx|xlsx|pptx)$/i.test(name)) return null;
+  if (/^(?:\.env|id_rsa|id_ed25519)$|(?:credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密)/i.test(name)) return null;
+  return {path: path, reviewed: true, managedParent: folder, export: office && office[1], purpose: 'Verified managed project path'};
+}
+
+function nsManagedFolderRoute_(c, folderId) {
+  var s = c.state, parent = s.folders && s.folders['/原始檔'];
+  var root = s.folders && s.folders['/原始檔/小說'];
+  if (!root || !parent || !folderId) return '';
+  c.managedFolderRoutes = c.managedFolderRoutes || Object.create(null);
+  if (Object.prototype.hasOwnProperty.call(c.managedFolderRoutes, folderId)) return c.managedFolderRoutes[folderId];
+  var names = [], id = folderId, seen = {};
+  while (id && !seen[id] && names.length < 32) {
+    seen[id] = true;
+    var meta = nsMeta_(id), parents = meta.parents || [];
+    if (meta.trashed || meta.mimeType !== NS.folderMime || parents.length !== 1) break;
+    if (id === root) {
+      if (meta.name !== '小說' || parents[0] !== parent) break;
+      var original = nsMeta_(parent);
+      if (!original.trashed && (original.parents || []).indexOf(s.controlFolder) !== -1) {
+        return c.managedFolderRoutes[folderId] = '小說/' + (names.length ? names.reverse().join('/') + '/' : '');
+      }
+      break;
+    }
+    if (!meta.name || /[\\/\u0000-\u001f]/.test(meta.name) || nsSkip_(meta.name)) break;
+    names.push(meta.name);
+    id = parents[0];
+  }
+  return c.managedFolderRoutes[folderId] = '';
+}
+
+function nsRouteForLiveOriginal_(c, meta) {
+  var parents = meta.parents || [];
+  if (parents.length !== 1) return null;
+  var prefix = nsManagedFolderRoute_(c, parents[0]);
+  return prefix ? nsOriginalRoute_(parents[0], prefix, meta) : null;
+}
+
+function nsPreserveNative_(id, route) {
+  var before = nsMeta_(id);
+  if (before.trashed || !NS_OFFICE_EXPORTS[before.mimeType] || !route.export) throw Error('Source export format changed');
+  var bytes = nsFetch_('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) +
+    '/export?mimeType=' + encodeURIComponent(route.export), 'get', undefined, true).getContent();
+  if (!bytes.length || bytes.length > NS.maxBytes) throw Error('Native export empty or over transfer limit');
+  var after = nsMeta_(id);
+  if (String(before.version) !== String(after.version) || before.modifiedTime !== after.modifiedTime ||
+      JSON.stringify(before.parents) !== JSON.stringify(after.parents) || before.name !== after.name) throw Error('Drive changed during native export');
+  return {meta: after, bytes: bytes, sha: nsSha_(bytes), export: route.export};
+}
+
+function nsPublicProjectBytes_(r, path) {
+  if (!r.bytes.length) return false;
+  var secret = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:ghp_|github_pat_|gho_|xox[baprs]-|sk-proj-)[a-z0-9_-]{16,}|\bAIza[a-z0-9_-]{30,}|\bAKIA[0-9A-Z]{16}\b|["']?(?:client_secret|refresh_token|access_token|api_key)["']?\s*[:=]\s*["'][^"'\s]{16,}/i;
+  if (/\.(?:docx|xlsx|pptx)$/i.test(path)) {
+    try {
+      var parts = Utilities.unzip(Utilities.newBlob(r.bytes, 'application/zip', 'office.zip'));
+      var size = 0;
+      return parts.length > 0 && parts.length <= 2000 && parts.every(function(part) {
+        if (/(?:vbaProject|embeddings\/|activeX\/)/i.test(part.getName())) return false;
+        if (!/\.(?:xml|rels|txt)$/i.test(part.getName())) return true;
+        var text = part.getDataAsString('UTF-8'); size += text.length;
+        return size <= 20 * 1024 * 1024 && !secret.test(text.replace(/<[^>]+>/g, '')) && !secret.test(text);
+      });
+    } catch (e) { return false; }
+  }
+  if (/\.(?:md|txt|csv|tsv|json|svg)$/i.test(path)) return !secret.test(nsText_(r.bytes));
+  return /\.(?:pdf|png|webp|jpe?g|gif)$/i.test(path);
+}
+
+function nsHoldOriginal_(c, id, r, path, reason) {
+  var s = c.state, w = s.watch[id];
+  s.candidates[id] = {id: id, name: r.meta.name, path: path, mime: r.meta.mimeType,
+    driveSha: r.sha, version: String(r.meta.version), reason: reason, heldInDrive: true};
+  if (w) w.heldSha = r.sha;
+  else delete s.routes[id];
+  delete s.reversePending[id]; delete s.errors['drive:' + id];
+  c.used++; nsSave_(c);
+}
+
+function nsTriageOriginals_(c) {
+  var s = c.state, hashes = new Set(Object.keys(c.git.files).map(function(p) { return c.git.files[p].sha; }));
+  var ids = Object.keys(s.candidates).filter(function(id) {
+    var a = s.candidates[id], status = nsCandidateStatus_(a, hashes);
+    return status === 'awaitingReadback' || (!a.triagedVersion && !s.reversePending[id] && (status === 'sourceReview' || status === 'exportReview'));
+  }).sort();
+  var after = s.triageAfterId || '';
+  ids = ids.filter(function(id) { return id > after; }).concat(ids.filter(function(id) { return id <= after; }));
+  var inspected = 0, routed = 0, held = 0;
+  for (var j = 0; j < ids.length && inspected < 10 && nsRoom_(c); j++) {
+    var id = ids[j], a = s.candidates[id];
+    s.triageAfterId = id; inspected++; c.used++;
+    try {
+      var meta = nsMeta_(id);
+      if (meta.trashed) { a.removed = true; continue; }
+      var route = nsRouteForLiveOriginal_(c, meta);
+      if (route && !s.watch[id]) {
+        s.routes[id] = route; s.reversePending[id] = true; routed++;
+        a.triagedVersion = String(meta.version);
+        continue;
+      }
+      if (a.awaitingReadback || a.version !== String(meta.version)) {
+        var raw;
+        try { raw = nsStableRead_(id); }
+        catch (error) { if (!error.unsupportedNative) throw error; }
+        a.driveSha = raw ? raw.sha : null;
+        delete a.awaitingReadback;
+      }
+      a.version = String(meta.version); a.triagedVersion = a.version; a.heldInDrive = true;
+      if (!hashes.has(a.driveSha)) held++;
+      delete s.errors['candidate:' + id];
+    } catch (e) {
+      if (e.httpStatus === 404) a.removed = true;
+      else s.errors['candidate:' + id] = {id: id, reason: e.message};
+    }
+  }
+  return {inspected: inspected, routed: routed, retainedForReview: held};
+}
+
+function enableNovelProductionReverse() {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    nsIdentity_();
+    var c = nsLoad_(), root = c.state.folders && c.state.folders['/原始檔/小說'];
+    if (!root || nsManagedFolderRoute_(c, root) !== '小說/') throw Error('Managed novel originals folder could not be verified');
+    var p = PropertiesService.getScriptProperties();
+    p.setProperty('NOVEL_MAIN_WRITE_PREFIXES', JSON.stringify(['小說']));
+    p.setProperty('NOVEL_AUTO_MAIN_ENABLED', 'true');
+    return {enabled: true, root: root};
+  } finally { lock.releaseLock(); }
+}
 
 /** Direction 1: GitHub main -> directly readable Drive originals. */
 function syncGitHubToDrive() { return nsRun_('GITHUB_TO_DRIVE', nsForward_); }
@@ -319,7 +554,8 @@ function nsContains_(whole, part) {
   return false;
 }
 function nsObserve_(c, id, path) {
-  var r = nsStableRead_(id), w = c.state.watch[id];
+  var w = c.state.watch[id], route = c.state.routes && c.state.routes[id];
+  var r = w && w.nativeExport && route ? nsPreserveNative_(id, route) : nsStableRead_(id);
   var g = c.git.files[path];
   if (!w) w = c.state.watch[id] = {path: path, baseGit: g ? g.sha : null};
   if (!w.baseDrive) {
@@ -363,7 +599,20 @@ function nsDiscover_(c) {
         }
         else if (!c.state.watch[f.id]) {
           try {
+            var managed = null;
+            if (job.route && job.route.purpose === 'New original in an existing managed Git-relative folder') {
+              managed = nsOriginalRoute_(job.id, job.route.prefix, f);
+            }
+            if (managed && managed.export) {
+              c.state.routes[f.id] = managed; c.state.reversePending[f.id] = true;
+              delete c.state.errors[f.id];
+              d.at++; c.used++; nsSave_(c); continue;
+            }
             var raw = nsStableRead_(f.id), matches = bySha[raw.sha] || [];
+            if (matches.length && c.state.candidates[f.id]) {
+              c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical, mime: f.mimeType,
+                driveSha: raw.sha, version: String(raw.meta.version), reason: 'NEEDS_SOURCE_AND_DESTINATION_REVIEW'};
+            }
             if (matches.length) matches.forEach(function(path) {
               if (!c.state.files[path] || c.state.files[path].gitSha !== raw.sha) {
                 c.state.files[path] = {id: f.id, gitSha: raw.sha};
@@ -372,13 +621,19 @@ function nsDiscover_(c) {
                   version: String(raw.meta.version), modifiedTime: raw.meta.modifiedTime, verified: true};
               }
             });
-            else if (job.route && (f.mimeType !== NS.docMime || job.route.nativeText === true)) {
+            else if (managed) {
+              c.state.routes[f.id] = managed; c.state.reversePending[f.id] = true;
+            }
+            else if (job.route && job.route.purpose !== 'New original in an existing managed Git-relative folder' &&
+                (f.mimeType !== NS.docMime || job.route.nativeText === true)) {
               var proposed = nsPath_(job.route.prefix.replace(/\/$/, '') + '/' + f.name + (f.mimeType === NS.docMime ? '.txt' : ''));
               c.state.routes = c.state.routes || {}; c.state.routes[f.id] = {path: proposed, reviewed: true,
                 purpose: job.route.purpose, export: f.mimeType === NS.docMime ? 'text/plain' : undefined};
               c.state.reversePending[f.id] = true;
-            } else c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical, mime: f.mimeType,
-              driveSha: raw.sha, version: String(raw.meta.version), reason: 'NEEDS_SOURCE_AND_DESTINATION_REVIEW'};
+            } else if (!nsReverseInventoryExcluded_(logical) || c.state.candidates[f.id]) {
+              c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical, mime: f.mimeType,
+                driveSha: raw.sha, version: String(raw.meta.version), reason: 'NEEDS_SOURCE_AND_DESTINATION_REVIEW'};
+            }
             delete c.state.errors[f.id];
           } catch (e) {
             if (e.unsupportedNative) c.state.candidates[f.id] = {id: f.id, name: f.name, logicalPath: logical,
@@ -421,7 +676,10 @@ function nsUpload_(c, path, git) {
   if (!file) {
     var ext = name.split('.').pop().toLowerCase();
     var mime = {md: 'text/markdown', txt: 'text/plain', json: 'application/json', png: 'image/png', webp: 'image/webp',
-      jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', csv: 'text/csv'}[ext] || 'application/octet-stream';
+      jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml', csv: 'text/csv', pdf: 'application/pdf', gif: 'image/gif',
+      docx: NS_OFFICE_EXPORTS['application/vnd.google-apps.document'][1],
+      xlsx: NS_OFFICE_EXPORTS['application/vnd.google-apps.spreadsheet'][1],
+      pptx: NS_OFFICE_EXPORTS['application/vnd.google-apps.presentation'][1]}[ext] || 'application/octet-stream';
     file = folder.createFile(Utilities.newBlob(bytes, mime, name));
     file.setDescription(marker);
   }
@@ -459,7 +717,7 @@ function nsForward_(c) {
   }
   var uncertainDiscovery = Object.keys(s.errors).some(function(k) { return s.errors[k].kind === 'DISCOVERY'; });
   var paths = Object.keys(c.git.files).filter(function(p) {
-    if (nsSkip_(p)) return false;
+    if (nsSkip_(p) || NS.validation && p.indexOf(NS.validation + '/') !== 0) return false;
     var f = s.files[p], w = f && s.watch[f.id];
     return !(f && f.gitSha === c.git.files[p].sha && w && w.verified && !w.dirty && !w.missing && !s.reversePending[f.id]);
   }).sort();
@@ -477,7 +735,7 @@ function nsForward_(c) {
         }
         if (!w.missing && known.gitSha === g.sha && w.verified && !w.dirty) { reused++; s.forwardAfter = path; c.used++; nsSave_(c); continue; }
         // Preserve edits before publishing another current Git copy.
-        if (!w.missing && w.dirty && w.lastStagedSha !== r.sha) { s.forwardAfter = path; c.used++; nsSave_(c); continue; }
+        if (!w.missing && w.dirty && (w.heldSha === r.sha || w.lastStagedSha !== r.sha)) { s.forwardAfter = path; c.used++; nsSave_(c); continue; }
       }
       nsUpload_(c, path, g); uploaded++; delete s.errors['git:' + path];
     } catch (e) { s.errors['git:' + path] = {path: path, reason: e.message}; }
@@ -488,8 +746,7 @@ function nsForward_(c) {
     pendingAtStart: paths.length, afterPath: s.forwardAfter, errors: Object.keys(s.errors).length};
 }
 
-
-/** Direction 2: changed/approved Drive originals -> review branch, never main. */
+/** Direction 2: approved Drive originals to main; ambiguous versions to review. */
 function syncDriveToGitHub() { return nsRun_('DRIVE_TO_GITHUB', nsReverse_); }
 
 function nsStage_(c, id, r, proposedPath, reason) {
@@ -504,14 +761,15 @@ function nsStage_(c, id, r, proposedPath, reason) {
   }
   var head = ref.object.sha, commit = nsGh_('/git/commits/' + head);
   var name = r.meta.name.replace(/[\\/\u0000-\u001f]/g, '_');
-  if (r.meta.mimeType === NS.docMime && !/\.txt$/i.test(name)) name += '.txt';
+  if (r.export) name = proposedPath.split('/').pop();
+  else if (r.meta.mimeType === NS.docMime && !/\.txt$/i.test(name)) name += '.txt';
   var route = (c.state.routes || {})[id];
   var prefix = route && route.inboxId ? NS.geminiInbox.prefix + '/' : NS.pendingPrefix;
   var base = prefix + id + '/' + r.sha + '/', target = nsPath_(base + 'original/' + name);
   var provenance = {schema: 1, driveId: id, originalName: r.meta.name, mime: r.meta.mimeType,
     driveVersion: String(r.meta.version), sourceModifiedTime: r.meta.modifiedTime,
     sourceBlob: r.sha, bytes: r.bytes.length, proposedPath: proposedPath, reason: reason,
-    authority: 'PENDING_REVIEW_NOT_CANON', export: r.meta.mimeType === NS.docMime ? 'text/plain; native formatting/history not included' : 'original raw bytes'};
+    authority: 'PENDING_REVIEW_NOT_CANON', export: r.export || (r.meta.mimeType === NS.docMime ? 'text/plain; native formatting/history not included' : 'original raw bytes')};
   var pbytes = nsBytes_(JSON.stringify(provenance, null, 2));
   var blob = nsGh_('/git/blobs', 'post', {encoding: 'base64', content: Utilities.base64Encode(r.bytes)});
   if (blob.sha !== r.sha) throw Error('GitHub upload blob mismatch');
@@ -576,16 +834,16 @@ function nsReverse_(c) {
   catch (e) { inboxScanError = e.message; }
   var approvals = Object.assign({}, s.routes || {}, nsApprovals_()), staged = 0, mainWrites = 0, conflicts = 0, unchanged = 0;
   Object.keys(s.routes || {}).forEach(function(id) { if (s.routes[id].inboxId) approvals[id] = s.routes[id]; });
-  var ids = Object.keys(s.watch).filter(function(id) { var w = s.watch[id]; return w.seeded || (w.dirty && !w.lastStagedSha) || s.reversePending[id]; })
+  var ids = Object.keys(s.watch).filter(function(id) { var w = s.watch[id]; return w.seeded || (w.dirty && !w.lastStagedSha && !w.heldSha) || s.reversePending[id]; })
     .concat(Object.keys(approvals).filter(function(id) { return !s.watch[id] || s.reversePending[id]; }))
     .filter(function(id, i, a) { return a.indexOf(id) === i; }).sort();
   var priority = ids.filter(function(id) { return !!(approvals[id] && approvals[id].inboxId); });
   var normal = ids.filter(function(id) { return !approvals[id] || !approvals[id].inboxId; });
-  var cursor = Math.min(s.reverseCursor || 0, normal.length);
-  ids = priority.concat(normal.slice(cursor));
+  var afterId = s.reverseAfterId || '';
+  ids = priority.concat(normal.filter(function(id) { return id > afterId; }), normal.filter(function(id) { return id <= afterId; }));
   for (var i = 0; i < ids.length && nsRoom_(c); i++) {
     var id = ids[i], w = s.watch[id], approval = approvals[id];
-    if (i >= priority.length) s.reverseCursor = cursor + i - priority.length + 1;
+    if (i >= priority.length) s.reverseAfterId = id;
     try {
       var meta = nsMeta_(id);
       if (meta.trashed || approval && approval.inboxId && (meta.parents || []).indexOf(approval.inboxId) === -1) {
@@ -599,13 +857,19 @@ function nsReverse_(c) {
       }
       var path = w ? w.path : approval.path, r;
       if (w) { r = nsObserve_(c, id, path); w.seeded = false; }
-      else r = nsStableRead_(id);
+      else r = approval.managedParent && approval.export ? nsPreserveNative_(id, approval) : nsStableRead_(id);
       if (approval && approval.inboxId && (r.meta.parents || []).indexOf(approval.inboxId) === -1) throw Error('File moved out of the Gemini inbox during read');
+      var liveRoute = nsRouteForLiveOriginal_(c, r.meta);
+      if (approval && approval.managedParent && (!liveRoute || liveRoute.path !== approval.path || liveRoute.managedParent !== approval.managedParent)) {
+        nsHoldOriginal_(c, id, r, path, 'MANAGED_SOURCE_MOVED_OR_RENAMED');
+        continue;
+      }
       var git = c.git.files[path], decision = w ? nsDecision_(w.baseGit, w.baseDrive || null, git ? git.sha : null, r.sha) : (git ? 'UNBASELINED_DIFFERENCE' : 'NEW_APPROVED_SOURCE');
       if (w && w.unbaselined) decision = 'UNBASELINED_DIFFERENCE';
       if (git && r.sha === git.sha) {
         if (!w) w = s.watch[id] = {path: path, aliasOnly: !!(s.files[path] && s.files[path].id !== id)};
         w.baseGit = git.sha; w.baseDrive = r.sha; w.dirty = false; w.verified = true; w.unbaselined = false;
+        if (r.export) w.nativeExport = true;
         w.version = String(r.meta.version); w.modifiedTime = r.meta.modifiedTime;
         if (!w.aliasOnly) s.files[path] = {id: id, gitSha: git.sha}; decision = 'SAME';
       }
@@ -613,14 +877,23 @@ function nsReverse_(c) {
           (w && w.lastStagedSha === r.sha)) { unchanged++; }
       else {
         var eligible = (!w || !w.aliasOnly || approval && approval.path === path) &&
-          (decision === 'DRIVE_TO_REVIEW' || decision === 'NEW_APPROVED_SOURCE') && nsMainAllowed_(path, approval, r.meta);
+          (decision === 'DRIVE_TO_REVIEW' || decision === 'NEW_APPROVED_SOURCE') &&
+          (!approval || approval.allowMain !== false) && liveRoute && liveRoute.path === path && nsMainAllowed_(path, liveRoute, r.meta);
+        var explicitlyIngested = approval && (approval.inboxId || approval.reviewed && !approval.managedParent &&
+          approval.purpose !== 'New original in an existing managed Git-relative folder');
+        if ((!liveRoute && !explicitlyIngested) || !nsPublicProjectBytes_(r, path)) {
+          nsHoldOriginal_(c, id, r, path, 'SOURCE_OR_PUBLICATION_REVIEW_REQUIRED');
+          continue;
+        }
         var saved = eligible ? nsWriteMain_(c, id, r, path, w ? w.baseGit : null) : null;
         if (!saved) saved = nsStage_(c, id, r, path, eligible ? (c.mainReviewReason || 'CONCURRENT_MAIN_CHANGE') : decision);
         else mainWrites++;
         if (!w) w = s.watch[id] = {path: path, baseGit: git ? git.sha : null, baseDrive: r.sha, approvedOnly: true};
+        if (r.export) w.nativeExport = true;
         w.lastStagedSha = r.sha; w.lastReview = saved; w.version = String(r.meta.version); w.modifiedTime = r.meta.modifiedTime;
         if (saved.main) {
           w.baseGit = r.sha; w.baseDrive = r.sha; w.dirty = false; w.verified = true; w.unbaselined = false;
+          delete w.heldSha;
           s.files[path] = {id: id, gitSha: r.sha};
         } else staged++;
         if (decision === 'CONFLICT' || decision === 'UNBASELINED_DIFFERENCE' || eligible && !saved.main) conflicts++;
@@ -635,23 +908,24 @@ function nsReverse_(c) {
     }
     c.used++; nsSave_(c);
   }
-  if (s.reverseCursor >= normal.length) s.reverseCursor = 0;
   return {status: 'CHECKPOINTED', staged: staged, mainWrites: mainWrites, conflicts: conflicts, unchanged: unchanged,
-    nextFile: s.reverseCursor, candidatesAwaitingSourceReview: Object.keys(s.candidates).length,
+    nextFile: s.reverseAfterId || null, candidatesAwaitingSourceReview: nsCandidateReview_(c).pending,
     geminiInbox: {id: NS.geminiInbox.id, pending: priority.length, lastScan: s.geminiLastScan || null, error: inboxScanError || null}};
 }
 function nsMainAllowed_(path, approval, meta) {
   var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('NOVEL_AUTO_MAIN_ENABLED') !== 'true') return false;
+  if (!NS.validation && p.getProperty('NOVEL_AUTO_MAIN_ENABLED') !== 'true') return false;
   if (approval && approval.allowMain === false) return false;
-  var prefixes = JSON.parse(p.getProperty('NOVEL_MAIN_WRITE_PREFIXES') || '[]');
+  var prefixes = NS.validation ? [NS.validation] : JSON.parse(p.getProperty('NOVEL_MAIN_WRITE_PREFIXES') || '[]');
   nsPath_(path);
   if (!prefixes.some(function(prefix) { var clean = nsPath_(prefix.replace(/\/$/, '')); return path === clean || path.indexOf(clean + '/') === 0; })) return false;
   if (nsSkip_(path) || /(?:^|\/)(?:AGENTS\.md|\.github|tools)(?:\/|$)/.test(path)) return false;
   // Family setting changes require the repository's multi-file FULL_MERGE_GATE.
   // The file transport cannot prove that semantic gate, so they require review.
   if (path.indexOf('小說/家庭總檔/') === 0 && path.indexOf('/03_互動文案/') < 0 && !/\.(?:png|webp|jpg|jpeg)$/i.test(path)) return false;
-  if (meta.mimeType === NS.docMime && !(approval && approval.reviewed && approval.export === 'text/plain' && /\.txt$/i.test(path))) return false;
+  var office = NS_OFFICE_EXPORTS[meta.mimeType];
+  if (office && !(approval && approval.reviewed && ((approval.export === office[1] && path.toLowerCase().endsWith('.' + office[0])) ||
+      (meta.mimeType === NS.docMime && approval.export === 'text/plain' && /\.txt$/i.test(path))))) return false;
   return true;
 }
 function nsWriteMain_(c, id, r, path, expectedBlob) {
@@ -668,6 +942,16 @@ function nsWriteMain_(c, id, r, path, expectedBlob) {
     {path: nsPath_(path), mode: current ? current.mode : '100644', type: 'blob', sha: r.sha}]});
   var next = nsGh_('/git/commits', 'post', {message: 'sync: Drive original ' + id + ' -> ' + path,
     tree: tree.sha, parents: [fresh.head]});
+  if (r.meta && r.meta.id === id) {
+    var live = nsMeta_(id);
+    if (live.trashed || String(live.version) !== String(r.meta.version) || live.name !== r.meta.name ||
+        JSON.stringify(live.parents) !== JSON.stringify(r.meta.parents)) throw Error('Drive changed before GitHub write; retry next run');
+    if (c.state && c.state.folders && c.state.folders['/原始檔/小說']) {
+      delete c.managedFolderRoutes;
+      var route = nsRouteForLiveOriginal_(c, live);
+      if (!route || route.path !== path) throw Error('Drive source ancestry changed before GitHub write');
+    }
+  }
   try { nsGh_('/git/refs/heads/' + NS.main.split('/').map(encodeURIComponent).join('/'), 'patch', {sha: next.sha, force: false}); }
   catch (e) { if (e.httpStatus === 409 || e.httpStatus === 422) return null; throw e; }
   var after = nsSnapshot_(c.folder);
@@ -677,7 +961,6 @@ function nsWriteMain_(c, id, r, path, expectedBlob) {
     path: path, sourceBlob: r.sha, verification: 'PINNED_BASE_FAST_FORWARD_GIT_BLOB_READBACK'});
   c.git = after; return {main: true, commit: next.sha, path: path};
 }
-
 
 /** Manual cloud acceptance test. Uses only the synthetic fixture and test branch. */
 function verifyGeminiInboxTransfer() {
@@ -709,4 +992,62 @@ function verifyGeminiInboxTransfer() {
       testBranch: testBranch, commit: staged.lastReview.commit, path: staged.lastReview.path};
     console.log(JSON.stringify(result)); return result;
   } finally { NS.geminiInbox = deployInbox; NS.review = deployReview; }
+}
+
+function verifyNovelProductionTransport() {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  var original = {main: NS.main, review: NS.review, inbox: NS.geminiInbox};
+  try {
+    nsIdentity_();
+    var head = nsGh_('/git/ref/heads/main').object.sha;
+    var run = Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd-HHmmss');
+    NS.main = 'repair/novel-validation-' + run;
+    NS.review = NS.main + '-review';
+    NS.validation = '小說/雙向同步驗收_' + run;
+    nsGh_('/git/refs', 'post', {ref: 'refs/heads/' + NS.main, sha: head});
+    var control = DriveApp.getFolderById(NS.delta).createFolder('NOVEL_SYNC_VALIDATION_' + run);
+    NS.geminiInbox = {id: control.createFolder('empty-inbox').getId(), prefix: original.inbox.prefix};
+    var s = {repo: NS.repo, controlFolder: control.getId(), schema: 1, files: {}, watch: {},
+      folders: {}, routes: {}, candidates: {}, errors: {}, reversePending: {}, discovery: {complete: true, seen: {}, queue: []}};
+    var c = {state: s, stateFile: nsJsonFile_(control, 'state.json', s), folder: control, used: 0,
+      deadline: Date.now() + 285000, changesPolled: true, git: nsSnapshot_(control)};
+    var path = NS.validation + '/新子資料夾/雙向測試.txt', name = path.split('/').pop();
+    var folder = nsTargetFolder_(c, path), source = folder.createFile(name, 'drive-1', MimeType.PLAIN_TEXT), id = source.getId();
+    var results = {};
+    function ensure(key, pass) { results[key] = !!pass; if (!pass) throw Error('Acceptance failed: ' + key); }
+    var route = nsRouteForLiveOriginal_(c, nsMeta_(id));
+    ensure('new_subfolder_path', route && route.path === path);
+    s.routes[id] = route; s.reversePending[id] = true;
+    ensure('drive_create_to_git', nsReverse_(c).mainWrites === 1 && c.git.files[path].sha === nsSha_(nsBytes_('drive-1')));
+    source.setContent('drive-2'); s.reversePending[id] = true;
+    ensure('drive_update_to_git', nsReverse_(c).mainWrites === 1 && c.git.files[path].sha === nsSha_(nsBytes_('drive-2')));
+    var priorHead = c.git.head;
+    ensure('repeat_no_duplicate', nsReverse_(c).mainWrites === 0 && c.git.head === priorHead);
+    function githubEdit(p, value) {
+      var bytes = nsBytes_(value), sha = nsSha_(bytes), old = c.git.files[p];
+      return nsWriteMain_(c, 'isolated-fixture', {bytes: bytes, sha: sha}, p, old ? old.sha : null) && sha;
+    }
+    var newPath = NS.validation + '/新子資料夾/GitHub原件.txt';
+    var newSha = githubEdit(newPath, 'github-new');
+    ensure('git_create_to_drive', newSha && nsForward_(c).uploaded === 1 && nsStableRead_(s.files[newPath].id).sha === newSha);
+    var sameFile = s.files[newPath].id;
+    delete s.files[newPath]; delete s.watch[sameFile];
+    ensure('checkpoint_resume_no_duplicate', nsForward_(c).uploaded === 1 && s.files[newPath].id === sameFile);
+    var gitSha = githubEdit(path, 'github-3');
+    ensure('git_update_to_drive', gitSha && nsForward_(c).uploaded === 1 && nsStableRead_(s.files[path].id).sha === gitSha);
+    var trackedId = s.files[path].id;
+    DriveApp.getFileById(trackedId).setContent('drive-conflict');
+    var finalGit = githubEdit(path, 'git-conflict');
+    s.reversePending[trackedId] = true;
+    var conflict = nsReverse_(c), w = s.watch[trackedId];
+    ensure('conflict_preserved_on_both_remotes', conflict.conflicts === 1 && conflict.mainWrites === 0 &&
+      c.git.files[path].sha === finalGit && w.lastReview && nsSha_(nsGitBytes_(w.lastStagedSha)) === nsSha_(nsBytes_('drive-conflict')));
+    var report = {results: results, gitBranch: NS.main, review: NS.review, driveFolder: control.getId(),
+      finalGit: c.git.head, conflictCommit: w.lastReview.commit};
+    nsJsonFile_(control, 'acceptance.json', report); console.log(JSON.stringify(report)); return report;
+  } finally {
+    NS.main = original.main; NS.review = original.review; NS.geminiInbox = original.inbox;
+    delete NS.validation;
+    lock.releaseLock();
+  }
 }
