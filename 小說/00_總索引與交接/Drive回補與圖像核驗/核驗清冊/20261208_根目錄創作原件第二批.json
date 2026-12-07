@@ -1,0 +1,49 @@
+{
+  "base": "9852cd342f09f1c5197989a09e54201f4ad29a54",
+  "rows": [
+    {
+      "id": "1nOasx84W-njQ-LDnXI-PNFIQpR4WZbBx6ivHUCOvlmg",
+      "project": "方九×莉雅（改寫線）",
+      "sourceName": "方九與莉雅對話存檔_2026-11-26",
+      "modified": "2026-12-06T12:20:56.901Z",
+      "sha": "0d1c5898a67075c4ffc8b2b42dcafb533dbd555b",
+      "path": "小說/方九×莉雅（改寫線）/原始對話/Drive原生來源全文/方九與莉雅對話存檔_2026-11-26.txt",
+      "bytes": 168943,
+      "disposition": "EXISTING_EXACT_EXPORT",
+      "representation": "Native Docs text export, native source retained; not canon adoption"
+    },
+    {
+      "id": "1WKtvUTXso4p2Z5wVQB7TGfW2k7WbFVCTSkpx8TZcdg4",
+      "project": "方九×莉雅（改寫線）",
+      "sourceName": "異常大舞台｜方九與莉雅完整對話紀錄（2026-11-26）",
+      "modified": "2026-11-26T11:01:17.685Z",
+      "sha": "53d4bfef90fef75cb0a5e197e27fbd70b7244b81",
+      "path": "小說/方九×莉雅（改寫線）/原始對話/Drive原生來源全文/異常大舞台_方九與莉雅完整對話紀錄_2026-11-26_六輪版本.txt",
+      "bytes": 21231,
+      "disposition": "EXISTING_EXACT_EXPORT",
+      "representation": "Native Docs text export, native source retained; not canon adoption"
+    },
+    {
+      "id": "1awUkvIZaSHIScaDyOcE4hrf6sMPog4XFy37fXF4b3Ts",
+      "project": "末世莉月",
+      "sourceName": "末世莉月（重寫另存線）｜第一卷正文",
+      "modified": "2026-12-02T09:11:03.430Z",
+      "sha": "9cb6b92424becb3ed2655c4c6699c3bf1a724e75",
+      "path": "小說/末世莉月/重寫另存線_Drive原文封存/末世莉月（重寫另存線）｜第一卷正文.txt",
+      "bytes": 192189,
+      "disposition": "EXISTING_EXACT_EXPORT",
+      "representation": "Native Docs text export, native source retained; not canon adoption"
+    },
+    {
+      "id": "1itaaNE4BsE9argtIpVnKmQ_z1fLxvUtNVCysGU9uAqc",
+      "project": "末世莉月",
+      "sourceName": "末世莉月（重寫另存線）｜完整設定總綱與五卷規劃",
+      "modified": "2026-12-02T07:00:22.275Z",
+      "sha": "841c6420f462b3f7b1912199e7d75edf911e2fe3",
+      "path": "小說/末世莉月/重寫另存線_Drive原文封存/末世莉月（重寫另存線）｜完整設定總綱與五卷規劃.txt",
+      "bytes": 39282,
+      "disposition": "EXISTING_EXACT_EXPORT",
+      "representation": "Native Docs text export, native source retained; not canon adoption"
+    }
+  ]
+}
