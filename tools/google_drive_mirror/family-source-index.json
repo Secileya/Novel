@@ -3,14 +3,19 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "7e1fdc431c7b208f62a5c8bb32aed49bcab19092",
-  "sourceTreeSha": "8409521e6a6d7cf68b1384440a889a6cd7d67efc",
-  "previousSourceCommit": "0a785b64246f7effb00fd2ede7c5d8b4f34bf46a",
+  "sourceCommit": "9043f09c246cd2e521c99c3c2708008aa3f150ca",
+  "sourceTreeSha": "333616873b832682d748ce27038e7436a9009ad0",
+  "previousSourceCommit": "7e1fdc431c7b208f62a5c8bb32aed49bcab19092",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/25_璃安思媞小曦芙蘭含淚微笑幸福神韻與體態參考.md",
-      "sha": "55e9ca43c2339e3cc709b5d59c48b3904d08116b",
-      "change": "added"
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "d3f05e8a4df2e962cda67b70d5b86ab125ab1150",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+      "sha": "bfd43aa2f5fd99d4a5a90ff6e13b9336e7678298",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -42,13 +47,13 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "2e1bea13228c09a576217de9d7a17d99bf49d99d",
-      "size": 1398473
+      "sha": "d3f05e8a4df2e962cda67b70d5b86ab125ab1150",
+      "size": 1409433
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "ccc3a52183cbb9c450e77b508418ba58ae05891f",
-      "size": 52055
+      "sha": "bfd43aa2f5fd99d4a5a90ff6e13b9336e7678298",
+      "size": 53809
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/01_Versiliya與雙人圖像參考_2026-10-10.md",
