@@ -3,21 +3,10 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "4f29e9bc68ae70333a3be1913e8bfc296ea86f53",
-  "sourceTreeSha": "9e8cb568afb9812bdcfbcb5aa4d3811a072bd7d8",
-  "previousSourceCommit": "8af6e1114a3074eaaa979326e988a770f1b8d464",
-  "changedFiles": [
-    {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "aa8a54be4b7c97075e6d0e30b356fce0707d9afa",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "b98242778b2d66e83daab2af1f6048322bf81ba5",
-      "change": "modified"
-    }
-  ],
+  "sourceCommit": "cc8ff17b88e67240f0144fa0deadda008d2b92d4",
+  "sourceTreeSha": "49372b5c9e1ab3581afd2f2c2a8e05f8d3bcf589",
+  "previousSourceCommit": "4f29e9bc68ae70333a3be1913e8bfc296ea86f53",
+  "changedFiles": [],
   "removedFiles": [],
   "files": [
     {
