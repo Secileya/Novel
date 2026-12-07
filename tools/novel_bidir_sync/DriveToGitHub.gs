@@ -128,7 +128,7 @@ function nsReverse_(c) {
       if (decision === 'SAME' || decision === 'GIT_TO_DRIVE' || decision === 'KEEP_HISTORY' ||
           (w && w.lastStagedSha === r.sha)) { unchanged++; }
       else {
-        var eligible = (!w || !w.aliasOnly || approval && approval.path === path) &&
+        var eligible = (!w || !w.aliasOnly || s.files[path] && s.files[path].id === id || approval && approval.path === path) &&
           (decision === 'DRIVE_TO_REVIEW' || decision === 'NEW_APPROVED_SOURCE') &&
           (!approval || approval.allowMain !== false) && liveRoute && liveRoute.path === path && nsMainAllowed_(path, liveRoute, r.meta);
         var explicitlyIngested = approval && (approval.inboxId || approval.reviewed && !approval.managedParent &&
