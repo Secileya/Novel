@@ -3,14 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "f418418202a7590fcb54969a7d88bde68417e0f8",
-  "sourceTreeSha": "0c3ac3ca85036b599aaef3b7ee376caac1380c3a",
-  "previousSourceCommit": "cc8ff17b88e67240f0144fa0deadda008d2b92d4",
+  "sourceCommit": "18179d62c2ddf166fd9b9fbc81d1919daf3c74b6",
+  "sourceTreeSha": "161a3528bdc5246fbf2af6ef24468fd979377360",
+  "previousSourceCommit": "f418418202a7590fcb54969a7d88bde68417e0f8",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/22_洛琪莉卡七張神態氣質與青綠視覺參考補充.md",
-      "sha": "d5dd692c959234df38607cfae1f4c37a8e121cfa",
-      "change": "added"
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "c121e1bb77b5d18648210052dfc7521ac7912f5c",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -42,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "bd828d52c8a8d4e90926676674c7ab5b7267f921",
-      "size": 1322525
+      "sha": "c121e1bb77b5d18648210052dfc7521ac7912f5c",
+      "size": 1337099
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
