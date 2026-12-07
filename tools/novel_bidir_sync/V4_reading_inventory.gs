@@ -99,16 +99,17 @@ function nsV4DocRows_(d){
   if(tabs.length>1||tab&&tab.childTabs&&tab.childTabs.length)throw Error('MULTI_TAB_REVIEW');
   var body=tab&&tab.documentTab?tab.documentTab.body:d.body;
   if(!body||!body.content)throw Error('DOC_BODY_MISSING');
-  var rows=[];
+  var rows=[],rules=[];
   body.content.forEach(function(x){
     if(x.sectionBreak)return;
     if(!x.paragraph)throw Error('COMPLEX_LAYOUT_REVIEW');
     var p=x.paragraph,els=p.elements||[];
-    if(els.some(function(e){return !e.textRun;}))throw Error('NON_TEXT_ELEMENT_REVIEW');
-    rows.push({start:x.startIndex,end:x.endIndex,text:els.map(function(e){return e.textRun.content||'';}).join(''),style:p.paragraphStyle&&p.paragraphStyle.namedStyleType||'NORMAL_TEXT'});
+    if(els.some(function(e){return !e.textRun&&!e.horizontalRule;}))throw Error('NON_TEXT_ELEMENT_REVIEW');
+    els.forEach(function(e){if(e.horizontalRule)rules.push([e.startIndex,e.endIndex]);});
+    rows.push({start:x.startIndex,end:x.endIndex,text:els.map(function(e){return e.textRun&&e.textRun.content||'';}).join(''),style:p.paragraphStyle&&p.paragraphStyle.namedStyleType||'NORMAL_TEXT'});
   });
   if(!rows.length)throw Error('EMPTY_DOC');
-  return {tabId:tab&&tab.tabProperties&&tab.tabProperties.tabId,rows:rows,text:rows.map(function(x){return x.text;}).join(''),body:body,namedStyles:tab&&tab.documentTab?tab.documentTab.namedStyles:d.namedStyles,documentStyle:tab&&tab.documentTab?tab.documentTab.documentStyle:d.documentStyle};
+  return {tabId:tab&&tab.tabProperties&&tab.tabProperties.tabId,rows:rows,rules:rules,text:rows.map(function(x){return x.text;}).join(''),body:body,namedStyles:tab&&tab.documentTab?tab.documentTab.namedStyles:d.namedStyles,documentStyle:tab&&tab.documentTab?tab.documentTab.documentStyle:d.documentStyle};
 }
 function nsV4FormatPlan_(view,infer) {
   var b=view.rows,last=b[b.length-1].end;
@@ -160,6 +161,7 @@ function nsV4VerifyStyle_(view){
   if(!page||page.width.magnitude!==468||page.height.magnitude!==648)failures.push('page size');
   return {passed:!failures.length,failures:failures.slice(0,20),totalFailures:failures.length,paragraphs:view.rows.length};
 }
+function nsV4DocFingerprint_(view){return JSON.stringify({text:view.text,rules:view.rules,headings:view.rows.map(function(x){return x.style;})});}
 function nsV4ReadDoc_(id){return nsV4Get_('https://docs.googleapis.com/v1/documents/'+encodeURIComponent(id)+'?includeTabsContent=true');}
 function nsV4NormText_(t){return t.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');}
 function nsV4ReaderSource_(c,path){
@@ -223,7 +225,7 @@ function nsV4ReaderTick_(c){
       var r=nsStableRead_(s.id);
       if(r.sha!==s.baseDrive||r.meta.version.toString()!==s.version)return finish('RETRY','Source baseline changed');
       j.native=r.meta.mimeType===NS.docMime;
-      if(j.native){var sourceView=nsV4DocRows_(nsV4ReadDoc_(s.id));j.textSha=nsSha_(nsBytes_(sourceView.text));}
+      if(j.native){var sourceView=nsV4DocRows_(nsV4ReadDoc_(s.id));j.textSha=nsSha_(nsBytes_(nsV4DocFingerprint_(sourceView)));}
       else {
         var raw=nsText_(r.bytes);if(raw.length>180000||raw.indexOf('\uFFFD')>=0||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw))return finish('FORMAT_REVIEW','Too large or non-text controls');
         j.raw=nsV4NormText_(raw);j.textSha=nsSha_(nsBytes_(j.raw));
@@ -249,7 +251,7 @@ function nsV4ReaderTick_(c){
       j.phase='PLAN';nsV4SaveAux_(x);return {status:'READER_TEXT_INSERTED'};
     }
     if(j.phase==='PLAN'){
-      if(nsSha_(nsBytes_(j.native?view.text:nsV4NormText_(view.text)))!==j.textSha)throw Error('Reader text mismatch before styling');
+      if(nsSha_(nsBytes_(j.native?nsV4DocFingerprint_(view):nsV4NormText_(view.text)))!==j.textSha)throw Error('Reader text mismatch before styling');
       j.plan=nsV4FormatPlan_(view,!j.native);j.revision=doc.revisionId;j.phase='STYLE';delete j.raw;nsV4SaveAux_(x);return {status:'READER_PLAN_READY',requests:j.plan.length};
     }
     if(j.phase==='STYLE'){
@@ -261,7 +263,7 @@ function nsV4ReaderTick_(c){
         if(!j.revision)throw Error('Missing new revision; preserve copy');
         nsV4SaveAux_(x);return {status:'READER_STYLE_CHECKPOINT',offset:j.offset,total:j.plan.length};
       }
-      if(nsSha_(nsBytes_(j.native?view.text:nsV4NormText_(view.text)))!==j.textSha)throw Error('Reader text mismatch after styling');
+      if(nsSha_(nsBytes_(j.native?nsV4DocFingerprint_(view):nsV4NormText_(view.text)))!==j.textSha)throw Error('Reader text mismatch after styling');
       if(String(nsMeta_(s.id).version)!==s.version)return finish('RETRY','Source changed before final verification');
       var styleCheck=nsV4VerifyStyle_(view);if(!styleCheck.passed)return finish('FORMAT_REVIEW','Style readback mismatch: '+styleCheck.totalFailures);
       return finish('TEXT_AND_STYLE_VERIFIED','Exact native text; raw text only normalizes BOM and line endings. Visual page review separate.');
