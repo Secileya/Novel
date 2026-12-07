@@ -3,14 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "e2a20689b68e4ee8461c8b9debacc13fc27b2308",
-  "sourceTreeSha": "78b2aaaaa7aa42fde3ae055bcd6f8262b6a243a4",
-  "previousSourceCommit": "af7d3050b8f94eeb5106420d78a5f6f1e93b7ad4",
+  "sourceCommit": "7fd960359a9439de4f7c244617f14e5311cc7aca",
+  "sourceTreeSha": "033fd4e9a44ad9fcc3d955b5ec8df186735e8e1a",
+  "previousSourceCommit": "e2a20689b68e4ee8461c8b9debacc13fc27b2308",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/20_塞希莉雅與法月懷極致母性姊姊風範與家庭疼愛補充.md",
-      "sha": "ca08450cc4bc2ab61bc0c18e06c063d63951d991",
-      "change": "added"
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "9d2a9a4a5602d7d24acdd1c6512b2c871fed26c9",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -42,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "84a9556d05ef959ec8732bdd31a7d5b7e30069f5",
-      "size": 1280086
+      "sha": "9d2a9a4a5602d7d24acdd1c6512b2c871fed26c9",
+      "size": 1301777
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
