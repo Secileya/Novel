@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "driveId": "155mK8JMZz55vWnJa5lKm0sYxbiISXh15",
+  "originalName": "雙向測試.txt",
+  "mime": "text/plain",
+  "driveVersion": "7",
+  "sourceModifiedTime": "2026-12-07T12:21:57.114Z",
+  "sourceBlob": "b7f5af3fd9680075f71a676a5aa533d37391f394",
+  "bytes": 14,
+  "proposedPath": "小說/雙向同步驗收_20261207-121951/新子資料夾/雙向測試.txt",
+  "reason": "CONFLICT",
+  "authority": "PENDING_REVIEW_NOT_CANON",
+  "export": "original raw bytes"
+}
