@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "overall": "PARTIAL",
+  "baseline": {
+    "source": "Drive V3 deployed-acceptance backup",
+    "characters": 93005,
+    "lines": 1454,
+    "productionExactMatch": false,
+    "reason": "Live browser capture returned only 7015 chars and 110 lines, includes truncation marker; renamed and isolated. It is not rollback evidence."
+  },
+  "candidate": {
+    "characters": 129141,
+    "lines": 1945,
+    "syntax": "passed",
+    "uniqueTopLevelFunctions": 103,
+    "privateDocsSourceReadback": "exact candidate + Docs structural terminal newline",
+    "buildBlob": "991e244e34869dfd975ac8262225c017fdde7e86",
+    "reconcileBlob": "e63884aca1ba22af7ededb1f9797fc09dd15abe7",
+    "intakeBlob": "cc00ca62c9c7f62e0a002d40e1e47040c1366ca4",
+    "readerBlob": "df5a00120b50e520e65afcba66b18d382fe84088",
+    "runtimeFlagsDefaultOff": true
+  },
+  "tests": {
+    "type": "offline executed in JS against assembled source and mocked interfaces; not Apps Script runtime",
+    "passed": 17,
+    "checks": [
+      "Unique top-level function names",
+      "Cross-project blob rejected",
+      "Correct-project blob accepted",
+      "Flags off preserve existing scheduler lanes",
+      "Flags on allocate all lanes",
+      "Nested known project metadata candidate",
+      "New named project metadata candidate",
+      "Unclassified remains unresolved",
+      "Control and generated descendants excluded",
+      "Conflicting titles remain ambiguous",
+      "Unknown ancestry remains unresolved",
+      "Reject different baseline",
+      "Existing route not duplicated",
+      "Existing source edits use baseline conflict handling",
+      "Wrong-project native format match rejected",
+      "Wrong-project explicit path rejected",
+      "Derivative blob cannot satisfy project original"
+    ]
+  },
+  "realDocsSamples": {
+    "type": "Actual native cloud copies styled via connected Docs API, read back with candidate format verifier; not scheduled generation",
+    "samples": [
+      {
+        "name": "晨曦 CH120",
+        "paragraphs": 126,
+        "headings": 1,
+        "rules": 0,
+        "exactTextAndStructure": true,
+        "styleFailures": 0,
+        "firstPageRendered": true,
+        "pagesInitial": 9,
+        "pagesRevised": 5
+      },
+      {
+        "name": "方九與莉雅",
+        "paragraphs": 1783,
+        "headings": 109,
+        "horizontalRules": 38,
+        "exactTextAndStructure": true,
+        "styleFailures": 0,
+        "firstPageRendered": true,
+        "pages": 94
+      }
+    ],
+    "originalsUnchanged": true
+  },
+  "remaining": [
+    "Exact production source backup and rollback verification",
+    "Actual isolated Apps Script execution with cloud transport and recovery",
+    "Deploy with explicit feature flag activation after acceptance",
+    "User corpus metadata scan actually run to completion",
+    "Unknown and nested project candidates adjudicated and routed; private staging is not automatic main publication",
+    "Full library reading jobs and per-project indices actually generated and verified",
+    "Complex native layout, binary attachments and shared-drive scope separate",
+    "All system completion gates not yet passed"
+  ]
+}
