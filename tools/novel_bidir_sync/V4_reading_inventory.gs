@@ -2,7 +2,7 @@
  * No top-level side effects. Requires V3 + the guarded project intake patch.
  * Only enabled via NOVEL_V4_AUX_ENABLED; never modifies an original or publishes catalog data.
  */
-var NS_V4_FORMAT = 'reader-20261208-v1';
+var NS_V4_FORMAT = 'reader-20261208-v2';
 var NS_V4_PREFIX = 'NOVEL_V4_PRIVATE_';
 function nsV4LoadAux_(c,name,initial) {
   var it=c.folder.getFilesByName(NS_V4_PREFIX+name+'.json');
@@ -12,7 +12,7 @@ function nsV4LoadAux_(c,name,initial) {
   if(v.schema!==1)throw Error('Invalid V4 checkpoint; not reset');
   return {file:f,value:v};
 }
-function nsV4SaveAux_(x) { x.value.updatedAt=new Date().toISOString();x.file.setContent(JSON.stringify(x.value)); }
+function nsV4SaveAux_(x) { x.value.updatedAt=new Date().toISOString();var raw=JSON.stringify(x.value);if(nsBytes_(raw).length>8*1024*1024)throw Error('V4 checkpoint requires sharding; existing checkpoint preserved');x.file.setContent(raw); }
 function nsV4Get_(url) {return JSON.parse(nsFetch_(url,'get',undefined,true).getContentText());}
 function nsV4Post_(url,payload) {return JSON.parse(nsFetch_(url,'post',payload,true).getContentText());}
 function nsV4PrivateAncestor_(m,items,controlId) {
@@ -76,7 +76,7 @@ function nsV4InventoryTick_(c){
   if(v.phase==='LIST'){
     if(!v.scanStarted)v.scanStarted=new Date().toISOString();
     // All nontrashed items visible in user corpus; not shared-drive corpora enumeration.
-    var url='https://www.googleapis.com/drive/v3/files?corpora=user&spaces=drive&q='+encodeURIComponent('trashed = false')+'&pageSize=100&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,parents,version,modifiedTime,driveId,appProperties)'+(v.cursor?'&pageToken='+encodeURIComponent(v.cursor):'');
+    var url='https://www.googleapis.com/drive/v3/files?corpora=user&spaces=drive&q='+encodeURIComponent('trashed = false')+'&pageSize=500&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,parents,version,modifiedTime,driveId,appProperties)'+(v.cursor?'&pageToken='+encodeURIComponent(v.cursor):'');
     var page=nsV4Get_(url);if(page.incompleteSearch)throw Error('Drive returned incompleteSearch');
     (page.files||[]).forEach(function(m){v.items[m.id]=m;});
     v.cursor=page.nextPageToken||null;
@@ -85,12 +85,12 @@ function nsV4InventoryTick_(c){
     return {status:'LIST_CHECKPOINT',listed:Object.keys(v.items).length,more:!!v.cursor};
   }
   if(v.phase!=='CLASSIFY')throw Error('Unknown catalog phase');
-  var ids=Object.keys(v.items).sort(),batch=ids.filter(function(id){return id>v.after;}).slice(0,100),used=0;
+  var ids=Object.keys(v.items).sort(),batch=ids.filter(function(id){return id>v.after;}).slice(0,300),used=0;
   for(var i=0;i<batch.length&&Date.now()<c.deadline;i++){
     var id=batch[i],row=nsV4Classify_(v.items[id],v.items,c);
     v.items[id].classification=row;v.counts[row.status]=(v.counts[row.status]||0)+1;v.after=id;used++;
   }
-  if(used===batch.length&&batch.length<100){v.phase='COMPLETE';v.completedAt=new Date().toISOString();v.scope='User Drive corpus metadata only; unclassified and shared-drive omissions not certified';}
+  if(used===batch.length&&batch.length<300){v.phase='COMPLETE';v.completedAt=new Date().toISOString();v.scope='User Drive corpus metadata only; unclassified and shared-drive omissions not certified';}
   nsV4SaveAux_(x);
   return {status:v.phase==='COMPLETE'?'PRIVATE_METADATA_SNAPSHOT':'CLASSIFY_CHECKPOINT',listed:ids.length,counts:v.counts,completeAt:v.completedAt||null};
 }
@@ -111,14 +111,16 @@ function nsV4DocRows_(d){
   if(!rows.length)throw Error('EMPTY_DOC');
   return {tabId:tab&&tab.tabProperties&&tab.tabProperties.tabId,rows:rows,rules:rules,text:rows.map(function(x){return x.text;}).join(''),body:body,namedStyles:tab&&tab.documentTab?tab.documentTab.namedStyles:d.namedStyles,documentStyle:tab&&tab.documentTab?tab.documentTab.documentStyle:d.documentStyle};
 }
+function nsV4IsDialogue_(view){return view.rows.filter(function(x){return /^第\s*[0-9一二三四五六七八九十百千]+\s*輪$/.test(x.text.trim());}).length>=2;}
 function nsV4FormatPlan_(view,infer) {
-  var b=view.rows,last=b[b.length-1].end;
+  var b=view.rows,last=b[b.length-1].end,dialogue=nsV4IsDialogue_(view);
   if(last<=2)return [];
   function pt(n){return {magnitude:n,unit:'PT'};}
   function range(s,e){var r={startIndex:s,endIndex:e};if(view.tabId)r.tabId=view.tabId;return r;}
   var ds={documentStyle:{pageSize:{width:pt(468),height:pt(648)},marginTop:pt(40),marginBottom:pt(40),marginLeft:pt(42),marginRight:pt(42)},fields:'pageSize,marginTop,marginBottom,marginLeft,marginRight'};
   if(view.tabId)ds.tabId=view.tabId;
-  var req=[{updateDocumentStyle:ds},{updateParagraphStyle:{range:range(1,last-1),paragraphStyle:{lineSpacing:135,spaceAbove:pt(0),spaceBelow:pt(0),keepWithNext:false},fields:'lineSpacing,spaceAbove,spaceBelow,keepWithNext'}},{updateTextStyle:{range:range(1,last-1),textStyle:{fontSize:pt(12)},fields:'fontSize'}}];
+  var req=[{updateDocumentStyle:ds},{updateParagraphStyle:{range:range(1,last-1),paragraphStyle:{lineSpacing:dialogue?135:125,spaceAbove:pt(0),spaceBelow:pt(0),keepWithNext:false},fields:'lineSpacing,spaceAbove,spaceBelow,keepWithNext'}},{updateTextStyle:{range:range(1,last-1),textStyle:{fontSize:pt(12)},fields:'fontSize'}}];
+  if(!dialogue)req.push({updateTextStyle:{range:range(1,last-1),textStyle:{weightedFontFamily:{fontFamily:'Arial',weight:400}},fields:'weightedFontFamily'}});
   var inTurn=false;
   b.forEach(function(x,i){
     var t=x.text.trim(),end=Math.min(x.end-1,last-1);
@@ -142,19 +144,20 @@ function nsV4FormatPlan_(view,infer) {
 }
 function nsV4VerifyStyle_(view){
   var styles={};((view.namedStyles||{}).styles||[]).forEach(function(s){styles[s.namedStyleType]=s;});
-  var failures=[],p=0,last=view.rows[view.rows.length-1].end;
+  var failures=[],p=0,last=view.rows[view.rows.length-1].end,dialogue=nsV4IsDialogue_(view);
   view.body.content.forEach(function(x){
     if(!x.paragraph)return;
     var row=view.rows[p++],ps=x.paragraph.paragraphStyle||{},h=row.style,blank=!row.text.trim();
     var inherited=styles[h]&&styles[h].textStyle||{};
     var heading=/^(?:TITLE|HEADING_[1-6])$/.test(h);
     var font=blank?5:h==='TITLE'||h==='HEADING_1'?22:h==='HEADING_2'?18:heading?13:12;
-    if(!blank&&Math.abs((ps.lineSpacing||0)-(heading?120:135))>0.1)failures.push('line:'+row.start);
+    if(!blank&&Math.abs((ps.lineSpacing||0)-(heading?120:dialogue?135:125))>0.1)failures.push('line:'+row.start);
     if(!blank&&heading&&ps.keepWithNext!==true)failures.push('heading:'+row.start);
     (x.paragraph.elements||[]).forEach(function(e){
       var t=e.textRun;if(!t||(!blank&&!t.content.trim())||(blank&&row.start>=last-1))return;
       var size=(t.textStyle&&t.textStyle.fontSize||inherited.fontSize||{}).magnitude;
       if(size!==font)failures.push('font:'+row.start);
+      if(!dialogue&&!blank&&(t.textStyle&&t.textStyle.weightedFontFamily||inherited.weightedFontFamily||{}).fontFamily!=='Arial')failures.push('family:'+row.start);
     });
   });
   var page=view.documentStyle&&view.documentStyle.pageSize;
