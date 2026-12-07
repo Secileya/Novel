@@ -576,6 +576,8 @@ function nsObserve_(c, id, path) {
 }
 function nsDiscover_(c) {
   var d = c.state.discovery, bySha = {};
+  d.items = d.items || [];
+  d.at = d.at || 0;
   Object.keys(c.git.files).forEach(function(p) { if (nsSkip_(p)) return; var sha = c.git.files[p].sha; (bySha[sha] || (bySha[sha] = [])).push(p); });
   while (d.queue.length && nsRoom_(c)) {
     var job = d.queue[0];
