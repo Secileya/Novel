@@ -3,19 +3,29 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "d2195bd0da582040f57ff3adc7ba5ce9d7b4a6c2",
-  "sourceTreeSha": "32c24e0ae09612781a09394dc5cc4a7d8b1a8b62",
-  "previousSourceCommit": "9043f09c246cd2e521c99c3c2708008aa3f150ca",
+  "sourceCommit": "89de6af1629273a054f97defe9c2d80fbb463257",
+  "sourceTreeSha": "01dacf5312c35c1b0105befe4800346bd28550fa",
+  "previousSourceCommit": "d2195bd0da582040f57ff3adc7ba5ce9d7b4a6c2",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "2d7e6cfb430d40024f386c2a8351f7df7415309b",
-      "change": "modified"
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/00_20261202_塞希莉雅補錄自檢與接續.md.txt",
+      "sha": "e5c940fa78feb4864c8f11ed8622c3fa12ab49ea",
+      "change": "added"
     },
     {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "991e925124b1154ab41edc6b463161141cfb6d79",
-      "change": "modified"
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/01_家庭完整角色設定總檔_20261202_手動核驗.md.txt",
+      "sha": "a3dfb3615bce850dbb31f27889d38447ea1e4b67",
+      "change": "added"
+    },
+    {
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/README.md",
+      "sha": "be92cf69bf6c44c72c9d135147024b0a6df86879",
+      "change": "added"
+    },
+    {
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/絲蒂莉雅×薇絲莉雅_文案11_沒擦乾的長髮（2026-11-29）.txt",
+      "sha": "6baf58822db98ef77f357734914c759faffd506a",
+      "change": "added"
     }
   ],
   "removedFiles": [],
@@ -1164,6 +1174,26 @@
       "path": "小說/家庭總檔/99_原文匯出/朔凜月洛琪莉卡完整定稿後_主總檔現行增修原文_逐字.txt",
       "sha": "ab615534f596baccf75ed92b13055e3add390912",
       "size": 111993
+    },
+    {
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/00_20261202_塞希莉雅補錄自檢與接續.md.txt",
+      "sha": "e5c940fa78feb4864c8f11ed8622c3fa12ab49ea",
+      "size": 5553
+    },
+    {
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/01_家庭完整角色設定總檔_20261202_手動核驗.md.txt",
+      "sha": "a3dfb3615bce850dbb31f27889d38447ea1e4b67",
+      "size": 1109670
+    },
+    {
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/README.md",
+      "sha": "be92cf69bf6c44c72c9d135147024b0a6df86879",
+      "size": 859
+    },
+    {
+      "path": "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/絲蒂莉雅×薇絲莉雅_文案11_沒擦乾的長髮（2026-11-29）.txt",
+      "sha": "6baf58822db98ef77f357734914c759faffd506a",
+      "size": 18405
     },
     {
       "path": "小說/家庭總檔/家人生活/00_家人生活_總索引.md",
