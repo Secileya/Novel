@@ -1,0 +1,658 @@
+{
+  "schema": 1,
+  "base": "d73701b323432f030138985a8cbf90cd58a2ec4d",
+  "scope": "現行 main 封存樹與七專案固定樹的 blob SHA 比對；非 Drive bytes 重驗",
+  "archiveCount": 71,
+  "alreadyInProject": 68,
+  "newHistoricalCopies": 3,
+  "rows": [
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/102PZ6_181wbddPKoXiQSLzAGxqc2Ft80wLf8iy6UV-M/1bba8d8ec744363dde28d4cb0d20ac72ed79c596/全新重啟_第002章_越界的人.txt",
+      "sha": "1bba8d8ec744363dde28d4cb0d20ac72ed79c596",
+      "bytes": 26158,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第002章_越界的人.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/12r2Y3o4__ZIBeRPr2lzzmb9yf0f4eZ0aEqF0jlWb3lo/880267a9fb56a3c404112a5bbc5caaf7cfea6d21/全新重啟_第013章_看得見的人與未斷的燈火.txt",
+      "sha": "880267a9fb56a3c404112a5bbc5caaf7cfea6d21",
+      "bytes": 18295,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第013章_看得見的人與未斷的燈火__880267a9fb.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/17kW-zkylWXipzYgI42stApUnJE94AyMCILUob55RjyE/c72fb26deca1daeab09c4e889afc2b513bab6769/全新重啟_第011章_雨夜交界與劇院的門票.txt",
+      "sha": "c72fb26deca1daeab09c4e889afc2b513bab6769",
+      "bytes": 22704,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第011章_雨夜交界與劇院的門票.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/18H-vjIXJHfj7lvWyTMBllZFKQMmMmo_Vl_JACA1xGlI/2da3ca3d7123ce63403a5ecdaf4513a9eb76ba15/全新重啟_第002章_越界的人.txt",
+      "sha": "2da3ca3d7123ce63403a5ecdaf4513a9eb76ba15",
+      "bytes": 26303,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第002章_越界的人__2da3ca3d71.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1AtBirbX3EGN5P5RfK_sIqNLxYNQiWmxa9YriaCeamwo/bc224f936cd200a4126891331a1b42e3b170a310/全新重啟_第015章_第十二層與重來的昨日.txt",
+      "sha": "bc224f936cd200a4126891331a1b42e3b170a310",
+      "bytes": 20978,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第015章_第十二層與重來的昨日__bc224f936c.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1DR0ugZRAiYYETwyI_zwbQJZLPP4NZE6d_2LZ4sIDt1o/f1546b7f6cb32771ba6d3e77f053804f032796fd/全新重啟_第005章_醫院長廊與發牌時刻.txt",
+      "sha": "f1546b7f6cb32771ba6d3e77f053804f032796fd",
+      "bytes": 19498,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第005章_醫院長廊與發牌時刻.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1E3X1a-l9HoJdu6iNt-2TV9uNqUoJTVdIZSHyeYvVd8w/5453223609f1950723a72b46c6f7404f6cd668fd/全新重啟_第014章_三聲輕響與地下月台的匯合.txt",
+      "sha": "5453223609f1950723a72b46c6f7404f6cd668fd",
+      "bytes": 21711,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第014章_三聲輕響與地下月台的匯合.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1FKcL3NcYJVgCtAkV2Cl7sSDda3JQVkKCGSQY7yEkTTI/3028aa45b66f55128b2c43a776f6fd3489085ef9/全新重啟_第017章_焦土火海與霜寒之眼.txt",
+      "sha": "3028aa45b66f55128b2c43a776f6fd3489085ef9",
+      "bytes": 24409,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第017章_焦土火海與霜寒之眼__3028aa45b6.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1JFfokCu6QMJWybrWIjgCQysYEarDI9xWumAHjkYI8rg/e4ff13b8d5665dea380d60a0a0bb0268021cc772/全新重啟_第013章_看得見的人與未斷的燈火.txt",
+      "sha": "e4ff13b8d5665dea380d60a0a0bb0268021cc772",
+      "bytes": 18347,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第013章_看得見的人與未斷的燈火.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1K6qYIAZ2dUaCcqwmR4FwMzAuxRS_QehP81T-DCN9-Ys/b63c5f6885cad46b9d043d479e50764f61f6466d/全新重啟_第007章_清除程序與失控的棋盤.txt",
+      "sha": "b63c5f6885cad46b9d043d479e50764f61f6466d",
+      "bytes": 24886,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第007章_清除程序與失控的棋盤.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1Ly1FQpOGTR0CePsy-t3fR2GC9ChlNJBu82EGpOe9S28/9468b212d773364be6ded6e6cfdc19b1d070c438/全新重啟_第007章_清除程序與失控的棋盤.txt",
+      "sha": "9468b212d773364be6ded6e6cfdc19b1d070c438",
+      "bytes": 24874,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第007章_清除程序與失控的棋盤__9468b212d7.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1PDFBk6n6yid_HAj3lyp9WTd2Jgu8ys9_CQjMAy6dFAg/b6cf2db4e6941fe0aac8c6423188336062a15836/全新重啟_第020章_地下商街的交易、奪旗鐘響與第十三層.txt",
+      "sha": "b6cf2db4e6941fe0aac8c6423188336062a15836",
+      "bytes": 19370,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第020章_地下商街的交易、奪旗鐘響與第十三層__b6cf2db4e6.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1QAZbSC_0C39X82Pw7l4ztOD2CzGkzNoCiJWsFgqECfw/6c0b9da94197665848c6b639320a97f0e973f0e7/全新重啟_第003章_夜色與問路人.txt",
+      "sha": "6c0b9da94197665848c6b639320a97f0e973f0e7",
+      "bytes": 21609,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第003章_夜色與問路人.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1R1xjUcy1ONDju_0b1U_qjbolLwMs9ARmNAEnrADoOrg/b88808ada51260813ad7cccd665f504e69a10c2b/全新重啟_第009章_三分鐘的休戰與一鍋咖哩.txt",
+      "sha": "b88808ada51260813ad7cccd665f504e69a10c2b",
+      "bytes": 23809,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第009章_三分鐘的休戰與一鍋咖哩.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1RI5GDWYI2uSk-qWVj06ctfAu1GOdPToket2BF4TFqQw/6d07f03ea06141aaa48065f9553a7ca317c10c40/全新重啟_第016章_重寫的鐘聲與南線急報.txt",
+      "sha": "6d07f03ea06141aaa48065f9553a7ca317c10c40",
+      "bytes": 20910,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第016章_重寫的鐘聲與南線急報.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1Y6cvZnoYsRURkEVQZnMI8ivpKIiUCCvx_iRvOdQ9f_k/b650b963280314b407ba64b612e3d3f857ed1529/全新重啟_第012章_拆戲院與單行道.txt",
+      "sha": "b650b963280314b407ba64b612e3d3f857ed1529",
+      "bytes": 19799,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第012章_拆戲院與單行道.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1bgix0f29izY9tlhfupeC1B-piXO4EKinEVZphKJoGgw/3658e7785121cd17534032eac3751968aabd1bd7/全新重啟_第001章_紅線之外的晚餐.txt",
+      "sha": "3658e7785121cd17534032eac3751968aabd1bd7",
+      "bytes": 23694,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第001章_紅線之外的晚餐.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1cpgtVjeTCNWW4moYqJ6uc7poVKp_KTrMQessjhgr_Sc/70d911485125fff9bbbfa64a5f56bf39647366f4/全新重啟_第010章_停車場的清道夫與交界線的氣味.txt",
+      "sha": "70d911485125fff9bbbfa64a5f56bf39647366f4",
+      "bytes": 22183,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第010章_停車場的清道夫與交界線的氣味.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1d85fj9MP6vB23aOJQNVmGDa4PyldudCbftTsaY4XpE4/8b11bfc136eba65211dc9164eb54e56266fbc9d1/全新重啟_第001章_紅線之外的晚餐.txt",
+      "sha": "8b11bfc136eba65211dc9164eb54e56266fbc9d1",
+      "bytes": 23404,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第001章_紅線之外的晚餐__8b11bfc136.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1dctJ-hVmvrLOAeqtuiioQ4CoLcS6QQCb80g3XaqvCDo/53532aac591ad849f28ba0ffacb0e428de7e91f0/全新重啟_第004章_橋頭與江岸.txt",
+      "sha": "53532aac591ad849f28ba0ffacb0e428de7e91f0",
+      "bytes": 20042,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第004章_橋頭與江岸.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1eOn6GsZaYDxvDzvz9E37RvlZaVOqeW7uzs1st0XBve0/d2f96aa3885ae2f486cc6d5dd7f7a09a8d785a1b/全新重啟_第003章_夜色與問路人.txt",
+      "sha": "d2f96aa3885ae2f486cc6d5dd7f7a09a8d785a1b",
+      "bytes": 21597,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第003章_夜色與問路人__d2f96aa388.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1gu0QdwwVmjikOKr2gMRcYok9ad0TVxizcRnJGCHJ4xg/4dae9cfedad5ff934df1fc2b71905a21ae06ec4b/全新重啟_第019章_鐵灰裂口、白衣訪客與西城集市.txt",
+      "sha": "4dae9cfedad5ff934df1fc2b71905a21ae06ec4b",
+      "bytes": 25040,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第019章_鐵灰裂口、白衣訪客與西城集市.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1hAVbn7VE8NEvQWbKNOed9g6NJ27dBbWdUeQMWfa3WEQ/f43e9df210327768ec803a0703550bbb06d344c9/全新重啟設定總綱_v1.0（五部韓漫融合獵人世界×最新家庭總檔Franiya校準）.txt",
+      "sha": "f43e9df210327768ec803a0703550bbb06d344c9",
+      "bytes": 60038,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟設定總綱_v1.0（五部韓漫融合獵人世界×最新家庭總檔Franiya校準）.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1hTpmwan7Q3CW2uX-f-bjjge-zRdgBoZ3h3QnL-yNQ-8/c94bcb1cb522da037094ea5c7a607fa781261962/全新重啟_第017章_焦土火海與霜寒之眼.txt",
+      "sha": "c94bcb1cb522da037094ea5c7a607fa781261962",
+      "bytes": 24421,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第017章_焦土火海與霜寒之眼.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1kQl43iw4fnRk0_Zi0Xj8nxFHVVQ5-I90L_5bOmc3LSE/959943a3b1ebe75e7927566b301081c67add5506/全新重啟_第020章_地下商街的交易、奪旗鐘響與第十三層.txt",
+      "sha": "959943a3b1ebe75e7927566b301081c67add5506",
+      "bytes": 19351,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第020章_地下商街的交易、奪旗鐘響與第十三層.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1ks7T6Er2zIPN1QFKNSenIWjaZi7D4jObzXYB8mq13_4/bc5a25856acb9fc75f675c46870ab35493f4fb25/全新重啟_第006章_魚腹裡的交易與發牌失誤.txt",
+      "sha": "bc5a25856acb9fc75f675c46870ab35493f4fb25",
+      "bytes": 22868,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第006章_魚腹裡的交易與發牌失誤__bc5a25856a.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1qFn-q0uL24IYHfK9nkleNWJ9WjvdulZix-7sxI5VJxs/6366c167eecb69623bc9cc970e8b04fe4b2f9ace/全新重啟_第018章_長安門的骨頭、首爾的暗潮與折斷的未來視.txt",
+      "sha": "6366c167eecb69623bc9cc970e8b04fe4b2f9ace",
+      "bytes": 21382,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第018章_長安門的骨頭、首爾的暗潮與折斷的未來視.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1stycg7j_ZRAn2uINnGG_qu5t0QeE_ZxHWREnY7a3oLA/f22a0763ec972bd1aa348cdc5ff0b6a3eefde19a/全新重啟_第016章_重寫的鐘聲與南線急報.txt",
+      "sha": "f22a0763ec972bd1aa348cdc5ff0b6a3eefde19a",
+      "bytes": 21243,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第016章_重寫的鐘聲與南線急報__f22a0763ec.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1vbMZuy6pYKNtaaLzruQ4lIptXkYXWAv5qxwRcCGVSNY/49a3ed4d65419a21fedaf4aba9be86a7557ddfec/全新重啟_第015章_第十二層與重來的昨日.txt",
+      "sha": "49a3ed4d65419a21fedaf4aba9be86a7557ddfec",
+      "bytes": 19298,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第015章_第十二層與重來的昨日.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1w_Z9Azd6S1oqg3vJ78_fSb2s6xZwqYCIljlzEQk1nEc/1ced6ad4351c9a5f617f1e6b60da77de0e3e2ff0/全新重啟_第008章_繞路的怪物與忠武路的門票.txt",
+      "sha": "1ced6ad4351c9a5f617f1e6b60da77de0e3e2ff0",
+      "bytes": 22788,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第008章_繞路的怪物與忠武路的門票.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1yTotDm78Zpb3KxQMhTn6vsVWx7NTHqSRWqUde7bv05k/d565a7d9f206e22f4699100353df27056f370055/全新重啟_第006章_魚腹裡的交易與發牌失誤.txt",
+      "sha": "d565a7d9f206e22f4699100353df27056f370055",
+      "bytes": 22424,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/全新重啟_第006章_魚腹裡的交易與發牌失誤.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/五部韓漫獵人世界融合（芙蘭妮雅線）/1zlrI5zuL5Yc-dQ0NbD4yGhDHbTJdy0qHKCdVbJPYUFY/137a252d223d15089aa64eccd79e78079102eda4/全新重啟_第004章_橋頭與江岸.txt",
+      "sha": "137a252d223d15089aa64eccd79e78079102eda4",
+      "bytes": 20171,
+      "projectPaths": [
+        "小說/五部韓漫獵人世界融合（芙蘭妮雅線）/11_正式章節/全新重啟_Drive原文封存/其他來源版本/全新重啟_第004章_橋頭與江岸__137a252d22.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/102Yh51uMpksHCfLHB9UCYdkaQOSnHCvm/7aa3657526d231fbec8de5253a7d78e0c65f1280/第一章_晴眠蜜庭.md",
+      "sha": "7aa3657526d231fbec8de5253a7d78e0c65f1280",
+      "bytes": 27546,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/第一章_晴眠蜜庭.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/10i0NQ4T1q8APpBoopSf3iS3DFSrfV-IoM_g8cU5XiOo/5902054dd8bb6df414a15296f3459a3bde67a8d2/04_露娜媞雅日常細節與魔導書延伸候選.txt",
+      "sha": "5902054dd8bb6df414a15296f3459a3bde67a8d2",
+      "bytes": 2620,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/04_露娜媞雅日常細節與魔導書延伸候選.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1D6FQgjIUn3W-4d0qs9nunCCIaHGTSU6S/ea1b954d5e433fa8b92d88425cb75d6577333dae/15_林邊城鎮與古道周邊地域候選.md",
+      "sha": "ea1b954d5e433fa8b92d88425cb75d6577333dae",
+      "bytes": 2766,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/15_林邊城鎮與古道周邊地域候選.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1F7vHZDMhLB-zVtZwzCPygehHhEFT5ZG0/0d32a8c7a4857f3fdc362da65c944e27d0a644d7/07_章節索引與第一章狀態.md",
+      "sha": "0d32a8c7a4857f3fdc362da65c944e27d0a644d7",
+      "bytes": 3200,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/07_章節索引與第一章狀態.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1LCAE1JuR7h9BNAsvisjOcgNYUW5z_G35/cb3662f8b35c35c77749d8ed8a23333d5b97551f/04_長篇寫作規則與開篇台帳.md",
+      "sha": "cb3662f8b35c35c77749d8ed8a23333d5b97551f",
+      "bytes": 5084,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/04_長篇寫作規則與開篇台帳.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1P5vS1Cj7GR86GMJ-bdNcMcRGsDPade5PZL8JewK0Ju4/a36b135ba7af8e5c0639239f3fb440938bbb4631/15_林邊城鎮與古道周邊地域及地圖候選.txt",
+      "sha": "a36b135ba7af8e5c0639239f3fb440938bbb4631",
+      "bytes": 4442,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/15_林邊城鎮與古道周邊地域及地圖候選.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1RaGCQBJPT593zm1NKQ6UinQX8ySzEUh7/99a08285b124917047f53283954d28e3daa0040e/16_晴眠蜜庭常駐菜單外帶與空間細節候選.md",
+      "sha": "99a08285b124917047f53283954d28e3daa0040e",
+      "bytes": 3658,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/16_晴眠蜜庭常駐菜單外帶與空間細節候選.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1WbWzvoLu_ZoAwRVMlrfrcKVZn09I3olyGOz251g3Wl0/acbb1df2525cd09714c7a1cfc2a9a14792a186a0/16_晴眠蜜庭常駐菜單外帶與空間細節候選.txt",
+      "sha": "acbb1df2525cd09714c7a1cfc2a9a14792a186a0",
+      "bytes": 3557,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/16_晴眠蜜庭常駐菜單外帶與空間細節候選.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1ehbaCIWhrGHkRyyUiNXhS_lmvQmfe8K7/5fdaa2b118254acc9ab6ceb23235e8ed1eb351ad/04_露娜媞雅日常細節與魔導書延伸候選.md",
+      "sha": "5fdaa2b118254acc9ab6ceb23235e8ed1eb351ad",
+      "bytes": 2659,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/04_露娜媞雅日常細節與魔導書延伸候選.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1h9BZ783qvrO4V6XQMoE_zVUxveOznoBx/73e21831f5dc3495878dfb61dc9cdab29d8a99cf/00_專案交接.md",
+      "sha": "73e21831f5dc3495878dfb61dc9cdab29d8a99cf",
+      "bytes": 9145,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/00_專案交接__73e21831f5.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1lKi7P8ra0ssyeaI5_7nxQ4M5S7cJEsZN/170b2b7b3facffea58217656ef6fe640e82fe88d/17_森林周邊鄰居與潛在過客雛形.md",
+      "sha": "170b2b7b3facffea58217656ef6fe640e82fe88d",
+      "bytes": 2995,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/17_森林周邊鄰居與潛在過客雛形.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1pb69dvNi99pqmuJQzUHXnf13FUllYFQg/c191426948d7c8bcc255ef1092a7438ece2af377/00_專案交接.md",
+      "sha": "c191426948d7c8bcc255ef1092a7438ece2af377",
+      "bytes": 9554,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/00_專案交接__c191426948.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1sU7vGfAfVBYyhEaHbxLDKpfHc174VegK/8ce8aca59a9656506675b7d67dc3a683b6506d98/09_新增候選設定索引與接續備忘.md",
+      "sha": "8ce8aca59a9656506675b7d67dc3a683b6506d98",
+      "bytes": 2316,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/09_新增候選設定索引與接續備忘.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1uId9n4brK--0Y34QEp0xigoN4PCQZ2ql/26573a662548809e562db7914bc84aaf8f150f97/00_專案交接.md",
+      "sha": "26573a662548809e562db7914bc84aaf8f150f97",
+      "bytes": 8609,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/00_專案交接__26573a6625.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1ya4fcXsRawhEcML30CzxnDavIZRxHpQqdARVoXGzB2w/a8a49e630c626a83dd00fbe3b5c549cedd3f9076/09_新增候選設定索引與接續備忘.txt",
+      "sha": "a8a49e630c626a83dd00fbe3b5c549cedd3f9076",
+      "bytes": 3019,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/09_新增候選設定索引與接續備忘.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/劍與魔法酒館（暫名）/1yggch69ENTVKYjoi7KdUdtOlhnDSjnZtFbufv4VkfRs/064d01ca6ace0de72e598d371b95ecd7ceacde1e/17_森林周邊鄰居與潛在過客雛形.txt",
+      "sha": "064d01ca6ace0de72e598d371b95ecd7ceacde1e",
+      "bytes": 2942,
+      "projectPaths": [
+        "小說/劍與魔法酒館（暫名）/Drive原生來源封存/17_森林周邊鄰居與潛在過客雛形.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/家庭總檔/1DZz-hx_mED7MJy2RnJJCCyh_ZWIJF9MI/e5c940fa78feb4864c8f11ed8622c3fa12ab49ea/00_20261202_塞希莉雅補錄自檢與接續.md.txt",
+      "sha": "e5c940fa78feb4864c8f11ed8622c3fa12ab49ea",
+      "bytes": 5553,
+      "projectPaths": [
+        "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/00_20261202_塞希莉雅補錄自檢與接續.md.txt"
+      ],
+      "disposition": "HISTORICAL_SOURCE_COPY_NON_CANON"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/家庭總檔/1WTtDqwjwePJbJ-F4ruFizCo6OH58ueu3/a3dfb3615bce850dbb31f27889d38447ea1e4b67/01_家庭完整角色設定總檔_20261202_手動核驗.md.txt",
+      "sha": "a3dfb3615bce850dbb31f27889d38447ea1e4b67",
+      "bytes": 1109670,
+      "projectPaths": [
+        "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/01_家庭完整角色設定總檔_20261202_手動核驗.md.txt"
+      ],
+      "disposition": "HISTORICAL_SOURCE_COPY_NON_CANON"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/家庭總檔/1iSPMxgsr2uzkw2lZbRTXmVTw8pjVDh4LZoI13GptHdI/6baf58822db98ef77f357734914c759faffd506a/絲蒂莉雅×薇絲莉雅_文案11_沒擦乾的長髮（2026-11-29）.txt",
+      "sha": "6baf58822db98ef77f357734914c759faffd506a",
+      "bytes": 18405,
+      "projectPaths": [
+        "小說/家庭總檔/Drive原生來源封存/2026-12-02_歷史原件_非現行設定/絲蒂莉雅×薇絲莉雅_文案11_沒擦乾的長髮（2026-11-29）.txt"
+      ],
+      "disposition": "HISTORICAL_SOURCE_COPY_NON_CANON"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/末世莉月/1Kg-yNfl-HxL6aokiYmzjFqyZUYJRo7mRdylQ0uZONCs/d72e3238c5f14aaef33c690761fb5ce810a2127b/末世莉月（重寫 v2）｜世界觀與角色設定總綱.txt",
+      "sha": "d72e3238c5f14aaef33c690761fb5ce810a2127b",
+      "bytes": 32414,
+      "projectPaths": [
+        "小說/末世莉月/重寫v2_Drive原文封存/末世莉月（重寫 v2）｜世界觀與角色設定總綱.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/末世莉月/1iSV4_fc5JgW1FrL6blcdOptNRnm14VPJkDE-M0j8bF4/36c076f15a27c63176b15034f2c8ad0a746809f6/末世莉月（重寫 v2）｜長篇創作總指令與三組提示詞.txt",
+      "sha": "36c076f15a27c63176b15034f2c8ad0a746809f6",
+      "bytes": 20866,
+      "projectPaths": [
+        "小說/末世莉月/重寫v2_Drive原文封存/末世莉月（重寫 v2）｜長篇創作總指令與三組提示詞.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/理惠/1w9H4A94BeAibQ01aRwGM1ntGD57GeyGmalNGJIinSa0/9a284243df2f84c6376f5f8272eabcce0f902935/理惠_Gemini新增續寫與逐圖視覺解讀紀錄_20261129.txt",
+      "sha": "9a284243df2f84c6376f5f8272eabcce0f902935",
+      "bytes": 79288,
+      "projectPaths": [
+        "小說/理惠/Drive原生來源封存/理惠_Gemini新增續寫與逐圖視覺解讀紀錄_20261129.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/輪轉之境/1CHWJ7dHAhcI4CdDnJCezm1XRSO3QvsyeKHvhico-Ovk/d9aa5929ead8bf3fd0bf62dcb9af1fb84d800ec2/輪轉之境_獨立試寫分支B_正文_04號寄存室與立體停車場.txt",
+      "sha": "d9aa5929ead8bf3fd0bf62dcb9af1fb84d800ec2",
+      "bytes": 80799,
+      "projectPaths": [
+        "小說/輪轉之境/Drive原生來源封存/輪轉之境_獨立試寫分支B_正文_04號寄存室與立體停車場.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/輪轉之境/1_IFtFEKvhxRPXAZbE8bW1dZM0eIMorQSdaNltBnCXbs/e69ba98d877531e29ee849398d06060a060d24c9/場域設計候選_海上琉璃館（閉館品評）.txt",
+      "sha": "e69ba98d877531e29ee849398d06060a060d24c9",
+      "bytes": 11049,
+      "projectPaths": [
+        "小說/輪轉之境/Drive原生來源封存/場域設計候選_海上琉璃館（閉館品評）.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/輪轉之境/1_ZBO4iqDY5GcvY6P0NImC6z62rhdkZGzhKZstMoRt4w/5e64b99c7bfdb6cd3b7c9f90879686a6ebfc622b/獨立試寫B_正文_04號自助寄存室與立體停車場.txt",
+      "sha": "5e64b99c7bfdb6cd3b7c9f90879686a6ebfc622b",
+      "bytes": 99235,
+      "projectPaths": [
+        "小說/輪轉之境/Drive原生來源封存/獨立試寫B_正文_04號自助寄存室與立體停車場.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/輪轉之境/1iARpx4oWLgjgQ3DgBDBz-9ryPhTKUvYKJIlGgIEaEe0/71be95ac80e22d1fec97de7d530b5ba8d56f8315/試寫B_作者層底檔_第019區與六人組（非正史獨立開局）.txt",
+      "sha": "71be95ac80e22d1fec97de7d530b5ba8d56f8315",
+      "bytes": 8495,
+      "projectPaths": [
+        "小說/輪轉之境/Drive原生來源封存/試寫B_作者層底檔_第019區與六人組（非正史獨立開局）.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/輪轉之境/1jxdINJ4zw_3Cpxf8WKCWwie36zWGhLpML9e8fCpP3bQ/c25ae162607bc68eda37ac6292cc683c8e0bb04c/獨立試寫B_作者層設定底檔.txt",
+      "sha": "c25ae162607bc68eda37ac6292cc683c8e0bb04c",
+      "bytes": 15201,
+      "projectPaths": [
+        "小說/輪轉之境/Drive原生來源封存/獨立試寫B_作者層設定底檔.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/輪轉之境/1sBXlB2evVbFGY__8gRqiqvTKCHNhDgnNeC1Dm1jRiaI/1e340f2a3f63ce450091ada5a9d19914724266fe/輪轉之境_獨立試寫分支B_作者層底檔與時間表.txt",
+      "sha": "1e340f2a3f63ce450091ada5a9d19914724266fe",
+      "bytes": 7464,
+      "projectPaths": [
+        "小說/輪轉之境/Drive原生來源封存/輪轉之境_獨立試寫分支B_作者層底檔與時間表.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/12cEmUIjgYp3k-rIkL7w0zHafHaTuAqDzsziAVgL0uFo/2f62a7b643dc00620b996a00bef4fe7490b7ad82/血洗與孤途_差分版利維坦_正文彙編.txt",
+      "sha": "2f62a7b643dc00620b996a00bef4fe7490b7ad82",
+      "bytes": 65955,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/血洗與孤途_差分版利維坦_正文彙編.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/160jgL47Jgxx_Wr-uXXNfocHZ-64jkU873bfVQIO15pQ/d81e0bd7c20cc426d5e0691ba7b790037e9e12ff/十二區暗潮_正文彙編.txt",
+      "sha": "d81e0bd7c20cc426d5e0691ba7b790037e9e12ff",
+      "bytes": 81294,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/十二區暗潮_正文彙編.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/19l3Yl5B2aQnykhwvJz_dD_Ygr4mbqF9dZsLWgHBdaPE/08c2567328fe521beb4e54df23a6c3ee8f3af31a/空皮與新頁_正文彙編.txt",
+      "sha": "08c2567328fe521beb4e54df23a6c3ee8f3af31a",
+      "bytes": 29549,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/空皮與新頁_正文彙編.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1F5uCybWfO0cyJYSsy3HvjBysYo7-nGIF/00175ffacec52f0c153ad4cf5b312f9d860a81d9/都市世界觀完整記憶總表.md",
+      "sha": "00175ffacec52f0c153ad4cf5b312f9d860a81d9",
+      "bytes": 322659,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/都市世界觀完整記憶總表.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1Fo7x0TE4PaDnLqgRxKtBiYdxZDTDyqXXno16BHiHj4I/c6e9e629eaa7bb1dd544aea30a097905bd39f9f6/都市世界觀｜新修與增補設定紀錄_20261126.txt",
+      "sha": "c6e9e629eaa7bb1dd544aea30a097905bd39f9f6",
+      "bytes": 10189,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/都市世界觀｜新修與增補設定紀錄_20261126.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1GtWajGYzhZB9O7-cU8EvC54WAAZaEkKDtKbcaY-TiYI/868188b86d863b3b9783ac3782d4ddc9917ff80c/七日後過渡篇_重寫正文彙編.txt",
+      "sha": "868188b86d863b3b9783ac3782d4ddc9917ff80c",
+      "bytes": 69455,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/七日後過渡篇_重寫正文彙編.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1NQDsVjiE4jn9Z_wWll-qdRXFZdAO9SPy/96cc0c76f69977e042a152356237d8af6526a323/00_專案交接.md",
+      "sha": "96cc0c76f69977e042a152356237d8af6526a323",
+      "bytes": 48985,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/00_專案交接.md"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1e_EWCMXtpGQwzkfXiwAfsDtScI1VK2STcI1ANNF4pAU/64eab9fc41cf3cd6c040dbd4f7b82f9ab012c6ab/都市世界觀_新增與修訂設定對照帳_20261126.txt",
+      "sha": "64eab9fc41cf3cd6c040dbd4f7b82f9ab012c6ab",
+      "bytes": 101924,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/都市世界觀_新增與修訂設定對照帳_20261126.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1egnmDDKC5mnTQ6P4ns1R-KU8_PCnjQbsYuz-hbzf1hE/e211044ef16507e7893bd1d170aef8d32022ecaf/現行流通中_正文彙編.txt",
+      "sha": "e211044ef16507e7893bd1d170aef8d32022ecaf",
+      "bytes": 78983,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/現行流通中_正文彙編.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1mC7zQNFyVEEWlyC4R7Sn2OC-qTg64yaP-Fr_A3qSi44/e6dfd7fd28c202278a53aca10d0314736fa8798d/不屬於這裡的漆黑_正文彙編.txt",
+      "sha": "e6dfd7fd28c202278a53aca10d0314736fa8798d",
+      "bytes": 81193,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/不屬於這裡的漆黑_正文彙編.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    },
+    {
+      "archive": "小說/00_總索引與交接/Drive原生來源封存/都市世界觀（正史與分支）/1zsbo5tgpl4hv771w-tF_YPN4_ow0JjPaAlVxW3tngc4/4adc21d61483f67cbcd6ec5f0c8684c8cbcc3232/七日事件_重寫正文彙編_序幕至第四章（完結）.txt",
+      "sha": "4adc21d61483f67cbcd6ec5f0c8684c8cbcc3232",
+      "bytes": 97412,
+      "projectPaths": [
+        "小說/都市世界觀（正史與分支）/Drive原生來源封存/七日事件_重寫正文彙編_序幕至第四章（完結）.txt"
+      ],
+      "disposition": "EXISTING_EXACT_BLOB"
+    }
+  ],
+  "diagnosis": {
+    "stateUpdatedAt": "2026-12-07T22:32:18.272Z",
+    "stateObservedHead": "d73701b323432f030138985a8cbf90cd58a2ec4d",
+    "forwardPendingAtStart": 0,
+    "errorRecords": 370,
+    "storedVerifiedCleanMapping": 369,
+    "remainingCandidateError": "Main readback mismatch: 晴眠蜜庭 07_章節索引與第一章狀態.md，原始 blob 0d32a8c7a4857f3fdc362da65c944e27d0a644d7 已在 main 專案 Drive原生來源封存 中",
+    "note": "尚未重新讀取每一 Drive 實體；不清除線上錯誤，不宣告部署已修復。"
+  }
+}
