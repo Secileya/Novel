@@ -3,14 +3,14 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "ab260159c9c15c59f9d5d1fb5e25eb9acb374b8e",
-  "sourceTreeSha": "f40a0ae25dcc46c49aa10938995c0b8162dff048",
-  "previousSourceCommit": "8b2b2bebc84dce514491f8b1311b3167a57c5830",
+  "sourceCommit": "78034bfd203b67d8dbc09cd12eba3d6d64088369",
+  "sourceTreeSha": "4cdc2820a0e5be60a4e7515528c62c48469af6b0",
+  "previousSourceCommit": "ab260159c9c15c59f9d5d1fb5e25eb9acb374b8e",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/23_朔凜月法月懷塞希莉雅慵懶隨興御姊引導感與完整人格補充.md",
-      "sha": "d5c5db2042e55a04f4e3f94c005bc3044fffca6f",
-      "change": "added"
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "3f3626696cdfaf9e488586ca985a11c376634575",
+      "change": "modified"
     }
   ],
   "removedFiles": [],
@@ -42,8 +42,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "c121e1bb77b5d18648210052dfc7521ac7912f5c",
-      "size": 1337099
+      "sha": "3f3626696cdfaf9e488586ca985a11c376634575",
+      "size": 1383742
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
