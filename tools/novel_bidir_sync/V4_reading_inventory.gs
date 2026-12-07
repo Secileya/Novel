@@ -1,0 +1,236 @@
+/** V4 candidate module: private metadata inventory and derived native reading documents.
+ * No top-level side effects. Requires V3 + the guarded project intake patch.
+ * Only enabled via NOVEL_V4_AUX_ENABLED; never modifies an original or publishes catalog data.
+ */
+var NS_V4_FORMAT = 'reader-20261208-v1';
+var NS_V4_PREFIX = 'NOVEL_V4_PRIVATE_';
+function nsV4LoadAux_(c,name,initial) {
+  var it=c.folder.getFilesByName(NS_V4_PREFIX+name+'.json');
+  if(!it.hasNext()) return {file:c.folder.createFile(NS_V4_PREFIX+name+'.json',JSON.stringify(initial),'application/json'),value:initial};
+  var f=it.next();if(it.hasNext())throw Error('Duplicate V4 checkpoint '+name);
+  var v=JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+  if(v.schema!==1)throw Error('Invalid V4 checkpoint; not reset');
+  return {file:f,value:v};
+}
+function nsV4SaveAux_(x) { x.value.updatedAt=new Date().toISOString();x.file.setContent(JSON.stringify(x.value)); }
+function nsV4Get_(url) {return JSON.parse(nsFetch_(url,'get',undefined,true).getContentText());}
+function nsV4Post_(url,payload) {return JSON.parse(nsFetch_(url,'post',payload,true).getContentText());}
+function nsV4PrivateAncestor_(m,items,controlId) {
+  var at=m,seen={},names=[];
+  for(var i=0;at&&i<64;i++){
+    if(seen[at.id])return {status:'ANCESTRY_UNRESOLVED',names:names};
+    seen[at.id]=true;
+    if(at.id===controlId || at.appProperties&&at.appProperties.novelDerived==='true' || /^NOVEL_V4_PRIVATE_/.test(at.name||''))
+      return {status:'DERIVED_OR_CONTROL',names:names};
+    names.push(at.name||'');
+    var p=at.parents||[];
+    if(p.length===0||p[0]===NS_PI_ROOT)return {status:'ROOT_REACHED',names:names};
+    if(p.length!==1 || !items[p[0]])return {status:'ANCESTRY_UNRESOLVED',names:names};
+    at=items[p[0]];
+  }
+  return {status:'ANCESTRY_UNRESOLVED',names:names};
+}
+function nsV4ProjectHint_(name,gitFiles){
+  if(!name||!nsPiTitle_(name))return null;
+  return nsPiRootProject_(name,gitFiles);
+}
+function nsV4NewHint_(name) {
+  if(!name||!nsPiTitle_(name))return null;
+  var m=/^《([^《》]{2,70})》(?:[ _｜：:]*)?(?:創作|小說|世界觀|正文|設定|總帳|企劃|專案)/.exec(name);
+  return m?m[1]:null;
+}
+function nsV4Classify_(m,items,c){
+  var anc=nsV4PrivateAncestor_(m,items,c.state.controlFolder);
+  if(anc.status==='DERIVED_OR_CONTROL')return {status:anc.status};
+  if(m.mimeType===NS.folderMime)return {status:'FOLDER_METADATA'};
+  if(c.state.watch[m.id]&&c.state.watch[m.id].path){
+    var w=c.state.watch[m.id],g=c.git.files[w.path];
+    return {status:g&&w.verified&&!w.dirty&&!w.missing&&!c.state.reversePending[m.id]&&w.baseGit===g.sha&&String(w.version)===String(m.version)?'MAPPED_VERIFIED_VERSION':'MAPPED_RECHECK',path:w.path};
+  }
+  var exact=c.state.projectIntake&&c.state.projectIntake.ledger&&c.state.projectIntake.ledger[m.id];
+  if(exact&&exact.status==='PROJECT_VERIFIED'&&exact.version===String(m.version)&&c.git.files[exact.path]&&c.git.files[exact.path].sha===exact.sha)
+    return {status:'PROJECT_SOURCE_VERIFIED',path:exact.path,project:exact.project};
+  if(anc.status!=='ROOT_REACHED')return {status:'ANCESTRY_UNRESOLVED'};
+  // Historical or private title hints are not proof of a safe publication route.
+  if(anc.names.some(function(x){return /(?:備份|歷史|鏡像|分卷|衍生|驗收|核驗|暫存|中轉|私密|私人|密鑰|憑證)/.test(x)||nsSkip_(x);}))
+    return {status:'HISTORY_OR_SCOPE_REVIEW'};
+  var matches={},proposals={};
+  anc.names.forEach(function(x){var p=nsV4ProjectHint_(x,c.git.files);if(p)matches[p]=true;var n=nsV4NewHint_(x);if(n)proposals[n]=true;});
+  var p=Object.keys(matches),n=Object.keys(proposals);
+  if(p.length>1||n.length>1||p.length&&n.length)return {status:'AMBIGUOUS_PROJECT',projects:p,proposals:n};
+  if(p.length===1)return {status:'KNOWN_PROJECT_CANDIDATE',project:p[0]};
+  if(n.length===1)return {status:'NEW_PROJECT_CANDIDATE',project:n[0]};
+  return {status:'UNCLASSIFIED_NOT_EXCLUDED'};
+}
+function nsV4InventoryTick_(c){
+  if(NS.validation)return {status:'ISOLATION_NO_ACCOUNT_SCAN'};
+  var x=nsV4LoadAux_(c,'catalog',{schema:1,phase:'LIST',items:{},cursor:null,scanStarted:null}),v=x.value;
+  if(v.phase==='COMPLETE'&&Date.now()-Date.parse(v.completedAt)<24*3600000)
+    return {status:'PRIVATE_METADATA_SNAPSHOT',completeAt:v.completedAt,counts:v.counts,scope:v.scope};
+  if(v.phase==='COMPLETE'){v.phase='LIST';v.items={};v.cursor=null;v.scanStarted=null;delete v.completedAt;delete v.counts;}
+  if(v.phase==='LIST'){
+    if(!v.scanStarted)v.scanStarted=new Date().toISOString();
+    // All nontrashed items visible in user corpus; not shared-drive corpora enumeration.
+    var url='https://www.googleapis.com/drive/v3/files?corpora=user&spaces=drive&q='+encodeURIComponent('trashed = false')+'&pageSize=100&fields=nextPageToken,incompleteSearch,files(id,name,mimeType,parents,version,modifiedTime,driveId,appProperties)'+(v.cursor?'&pageToken='+encodeURIComponent(v.cursor):'');
+    var page=nsV4Get_(url);if(page.incompleteSearch)throw Error('Drive returned incompleteSearch');
+    (page.files||[]).forEach(function(m){v.items[m.id]=m;});
+    v.cursor=page.nextPageToken||null;
+    if(!v.cursor){v.phase='CLASSIFY';v.after='';v.counts={};}
+    nsV4SaveAux_(x);
+    return {status:'LIST_CHECKPOINT',listed:Object.keys(v.items).length,more:!!v.cursor};
+  }
+  if(v.phase!=='CLASSIFY')throw Error('Unknown catalog phase');
+  var ids=Object.keys(v.items).sort(),batch=ids.filter(function(id){return id>v.after;}).slice(0,100),used=0;
+  for(var i=0;i<batch.length&&Date.now()<c.deadline;i++){
+    var id=batch[i],row=nsV4Classify_(v.items[id],v.items,c);
+    v.items[id].classification=row;v.counts[row.status]=(v.counts[row.status]||0)+1;v.after=id;used++;
+  }
+  if(used===batch.length&&batch.length<100){v.phase='COMPLETE';v.completedAt=new Date().toISOString();v.scope='User Drive corpus metadata only; unclassified and shared-drive omissions not certified';}
+  nsV4SaveAux_(x);
+  return {status:v.phase==='COMPLETE'?'PRIVATE_METADATA_SNAPSHOT':'CLASSIFY_CHECKPOINT',listed:ids.length,counts:v.counts,completeAt:v.completedAt||null};
+}
+function nsV4DocRows_(d){
+  var tabs=d.tabs||[],tab=tabs.length?tabs[0]:null;
+  if(tabs.length>1||tab&&tab.childTabs&&tab.childTabs.length)throw Error('MULTI_TAB_REVIEW');
+  var body=tab&&tab.documentTab?tab.documentTab.body:d.body;
+  if(!body||!body.content)throw Error('DOC_BODY_MISSING');
+  var rows=[];
+  body.content.forEach(function(x){
+    if(x.sectionBreak)return;
+    if(!x.paragraph)throw Error('COMPLEX_LAYOUT_REVIEW');
+    var p=x.paragraph,els=p.elements||[];
+    if(els.some(function(e){return !e.textRun;}))throw Error('NON_TEXT_ELEMENT_REVIEW');
+    rows.push({start:x.startIndex,end:x.endIndex,text:els.map(function(e){return e.textRun.content||'';}).join(''),style:p.paragraphStyle&&p.paragraphStyle.namedStyleType||'NORMAL_TEXT'});
+  });
+  if(!rows.length)throw Error('EMPTY_DOC');
+  return {tabId:tab&&tab.tabProperties&&tab.tabProperties.tabId,rows:rows,text:rows.map(function(x){return x.text;}).join('')};
+}
+function nsV4FormatPlan_(view,infer) {
+  var b=view.rows,last=b[b.length-1].end;
+  if(last<=2)return [];
+  function pt(n){return {magnitude:n,unit:'PT'};}
+  function range(s,e){var r={startIndex:s,endIndex:e};if(view.tabId)r.tabId=view.tabId;return r;}
+  var ds={documentStyle:{pageSize:{width:pt(468),height:pt(648)},marginTop:pt(40),marginBottom:pt(40),marginLeft:pt(42),marginRight:pt(42)},fields:'pageSize,marginTop,marginBottom,marginLeft,marginRight'};
+  if(view.tabId)ds.tabId=view.tabId;
+  var req=[{updateDocumentStyle:ds},{updateParagraphStyle:{range:range(1,last-1),paragraphStyle:{lineSpacing:135,spaceAbove:pt(0),spaceBelow:pt(0),keepWithNext:false},fields:'lineSpacing,spaceAbove,spaceBelow,keepWithNext'}},{updateTextStyle:{range:range(1,last-1),textStyle:{fontSize:pt(12)},fields:'fontSize'}}];
+  var inTurn=false;
+  b.forEach(function(x,i){
+    var t=x.text.trim(),end=Math.min(x.end-1,last-1);
+    if(!t){if(x.start<last-1)req.push({updateTextStyle:{range:range(x.start,Math.min(x.end,last-1)),textStyle:{fontSize:pt(5)},fields:'fontSize'}});return;}
+    var h=x.style,detected=null;
+    if(infer&&h==='NORMAL_TEXT'){
+      if(/^第\s*[0-9一二三四五六七八九十百千]+\s*輪$/.test(t)){detected='HEADING_2';inTurn=true;}
+      else if(inTurn&&/^(?:你|使用者|User|AI|Assistant|系統／AI 回覆|莉雅)$/.test(t))detected='HEADING_3';
+      else if(i===0&&/^第\s*[0-9一二三四五六七八九十百千零〇]+\s*章/.test(t))detected='TITLE';
+      else if(/^#{1,4}\s+\S/.test(t))detected=['','HEADING_1','HEADING_2','HEADING_3','HEADING_4'][t.match(/^#+/)[0].length];
+      if(detected&&end>x.start){
+        req.push({updateParagraphStyle:{range:range(x.start,end),paragraphStyle:{namedStyleType:detected},fields:'namedStyleType'}});h=detected;
+      }
+    }
+    if(!/^(?:TITLE|HEADING_[1-6])$/.test(h)||end<=x.start)return;
+    var top=h==='TITLE'||h==='HEADING_1',turn=h==='HEADING_2',size=top?22:turn?18:13;
+    req.push({updateParagraphStyle:{range:range(x.start,end),paragraphStyle:{spaceAbove:pt(top?0:turn?18:6),spaceBelow:pt(top?10:turn?6:3),keepWithNext:true,lineSpacing:120},fields:'spaceAbove,spaceBelow,keepWithNext,lineSpacing'}});
+    req.push({updateTextStyle:{range:range(x.start,end),textStyle:{fontSize:pt(size)},fields:'fontSize'}});
+  });
+  return req;
+}
+function nsV4ReadDoc_(id){return nsV4Get_('https://docs.googleapis.com/v1/documents/'+encodeURIComponent(id)+'?includeTabsContent=true');}
+function nsV4NormText_(t){return t.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/\n$/,'');}
+function nsV4ReaderSource_(c,path){
+  var f=c.state.files[path],w=f&&c.state.watch[f.id],g=c.git.files[path];
+  if(!g||!f||!w||f.gitSha!==g.sha||w.baseGit!==g.sha||!w.verified||w.dirty||w.missing||c.state.reversePending[f.id]||c.state.errors['git:'+path])return null;
+  if(!/^小說\/(?!00_)[^/]+\/.+\.(?:md|txt)$/i.test(path)||!nsProjectOriginal_(path)||nsSkip_(path))return null;
+  return {id:f.id,path:path,sha:g.sha,baseDrive:w.baseDrive,version:String(w.version),project:path.split('/')[1]};
+}
+function nsV4ReaderFolder_(c){
+  var name=NS_V4_PREFIX+'閱讀版_衍生資料不入庫',it=c.folder.getFoldersByName(name),f;
+  if(it.hasNext()){f=it.next();if(it.hasNext())throw Error('Duplicate V4 reader folder');}
+  else f=c.folder.createFolder(name);
+  return f.getId();
+}
+function nsV4GetMarker_(id){return nsV4Get_('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?fields=id,parents,trashed,appProperties');}
+function nsV4CheckCopy_(id,folder,key){
+  var m=nsV4GetMarker_(id);
+  if(m.trashed||(m.parents||[]).length!==1||m.parents[0]!==folder||!m.appProperties||m.appProperties.novelDerived!=='true'||m.appProperties.novelReaderKey!==key)throw Error('Generated document identity guard');
+}
+function nsV4ReaderTick_(c){
+  if(NS.validation)return {status:'ISOLATION_NO_PRODUCTION_READER'};
+  var x=nsV4LoadAux_(c,'reader',{schema:1,ledger:{},after:'',job:null}),v=x.value;
+  if(!v.job){
+    var paths=Object.keys(c.git.files).sort(),ordered=paths.filter(function(p){return p>v.after;}).concat(paths.filter(function(p){return p<=v.after;}));
+    var pick=ordered.map(function(p){return nsV4ReaderSource_(c,p);}).find(function(s){
+      if(!s)return false;var l=v.ledger[s.path];return !l||l.sha!==s.sha||l.version!==s.version||l.format!==NS_V4_FORMAT||l.status==='RETRY'&&Date.now()>Date.parse(l.retryAfter);
+    });
+    if(!pick)return {status:'NO_ELIGIBLE_READER_JOB',count:Object.keys(v.ledger).length};
+    v.after=pick.path;v.job={source:pick,phase:'PREPARE',offset:0,format:NS_V4_FORMAT};nsV4SaveAux_(x);
+  }
+  var j=v.job,s=j.source;
+  function finish(status,detail){
+    v.ledger[s.path]={status:status,detail:detail||null,id:j.id||null,sha:s.sha,version:s.version,format:NS_V4_FORMAT,retryAfter:status==='RETRY'?new Date(Date.now()+60*60000).toISOString():null};
+    v.job=null;nsV4SaveAux_(x);return {status:status,path:s.path};
+  }
+  try{
+    var now=nsV4ReaderSource_(c,s.path);
+    if(!now||now.id!==s.id||now.sha!==s.sha||now.version!==s.version)return finish('RETRY','Source mapping changed; keep any prior reading copy');
+    var live=nsMeta_(s.id);if(live.trashed||String(live.version)!==s.version)return finish('RETRY','Source changed');
+    if(j.phase==='PREPARE'){
+      var r=nsStableRead_(s.id);
+      if(r.sha!==s.baseDrive||r.meta.version.toString()!==s.version)return finish('RETRY','Source baseline changed');
+      j.native=r.meta.mimeType===NS.docMime;
+      if(j.native){var sourceView=nsV4DocRows_(nsV4ReadDoc_(s.id));j.textSha=nsSha_(nsBytes_(sourceView.text));}
+      else {
+        var raw=nsText_(r.bytes);if(raw.length>180000||raw.indexOf('\uFFFD')>=0||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw))return finish('FORMAT_REVIEW','Too large or non-text controls');
+        j.raw=nsV4NormText_(raw);j.textSha=nsSha_(nsBytes_(j.raw));
+      }
+      j.folder=nsV4ReaderFolder_(c);j.key=nsSha_(nsBytes_(s.path+'\n'+s.sha+'\n'+s.version+'\n'+NS_V4_FORMAT));
+      j.phase='CREATE';nsV4SaveAux_(x);return {status:'READER_PREPARED'};
+    }
+    if(j.phase==='CREATE'){
+      var q="'"+j.folder+"' in parents and trashed = false and appProperties has { key='novelReaderKey' and value='"+j.key+"' }";
+      var matches=nsV4Get_('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent(q)+'&fields=nextPageToken,files(id,appProperties)&pageSize=10');
+      if(matches.nextPageToken||(matches.files||[]).length>1)throw Error('Duplicate reading marker');
+      var payload={name:'閱讀版｜'+s.project+'｜'+s.path.split('/').pop()+'｜'+s.sha.slice(0,8),parents:[j.folder],appProperties:{novelDerived:'true',novelReaderKey:j.key,sourceId:s.id,sourceBlob:s.sha}};
+      var made=(matches.files||[])[0]||nsV4Post_('https://www.googleapis.com/drive/v3/files'+(j.native?'/'+encodeURIComponent(s.id)+'/copy':'')+'?fields=id',j.native?payload:Object.assign(payload,{mimeType:NS.docMime}));
+      j.id=made.id;nsV4CheckCopy_(j.id,j.folder,j.key);j.phase=j.native?'PLAN':'INSERT';nsV4SaveAux_(x);return {status:'READER_CREATED'};
+    }
+    nsV4CheckCopy_(j.id,j.folder,j.key);
+    var doc=nsV4ReadDoc_(j.id),view=nsV4DocRows_(doc);
+    if(j.phase==='INSERT'){
+      if(nsV4NormText_(view.text)===''){
+        if(!doc.revisionId)throw Error('Missing revision guard');
+        nsV4Post_('https://docs.googleapis.com/v1/documents/'+j.id+':batchUpdate',{writeControl:{requiredRevisionId:doc.revisionId},requests:[{insertText:{location:Object.assign({index:1},view.tabId?{tabId:view.tabId}:{}),text:j.raw}}]});
+      }else if(nsSha_(nsBytes_(nsV4NormText_(view.text)))!==j.textSha)throw Error('Nonempty reading copy differs; do not overwrite');
+      j.phase='PLAN';nsV4SaveAux_(x);return {status:'READER_TEXT_INSERTED'};
+    }
+    if(j.phase==='PLAN'){
+      if(nsSha_(nsBytes_(j.native?view.text:nsV4NormText_(view.text)))!==j.textSha)throw Error('Reader text mismatch before styling');
+      j.plan=nsV4FormatPlan_(view,!j.native);j.revision=doc.revisionId;j.phase='STYLE';delete j.raw;nsV4SaveAux_(x);return {status:'READER_PLAN_READY',requests:j.plan.length};
+    }
+    if(j.phase==='STYLE'){
+      if(!doc.revisionId||doc.revisionId!==j.revision)return finish('FORMAT_REVIEW','Reader revision changed; do not overwrite user edit or interrupted batch');
+      var batch=j.plan.slice(j.offset,j.offset+150);
+      if(batch.length){
+        var response=nsV4Post_('https://docs.googleapis.com/v1/documents/'+j.id+':batchUpdate',{writeControl:{requiredRevisionId:j.revision},requests:batch});
+        j.offset+=batch.length;j.revision=response.writeControl&&response.writeControl.requiredRevisionId;
+        if(!j.revision)throw Error('Missing new revision; preserve copy');
+        nsV4SaveAux_(x);return {status:'READER_STYLE_CHECKPOINT',offset:j.offset,total:j.plan.length};
+      }
+      if(nsSha_(nsBytes_(j.native?view.text:nsV4NormText_(view.text)))!==j.textSha)throw Error('Reader text mismatch after styling');
+      if(String(nsMeta_(s.id).version)!==s.version)return finish('RETRY','Source changed before final verification');
+      return finish('TEXT_AND_STYLE_REQUESTS_VERIFIED','Exact native text; raw text only normalizes BOM and line endings. Visual page review separate.');
+    }
+    throw Error('Unknown reader job phase');
+  }catch(e){
+    return finish(/(?:MULTI_TAB|COMPLEX_LAYOUT|NON_TEXT_ELEMENT|revision|revisionId|Missing new revision)/i.test(e.message)?'FORMAT_REVIEW':'RETRY',String(e.message).slice(0,300));
+  }
+}
+function nsV4AuxTick_(c){
+  if(NS.validation||PropertiesService.getScriptProperties().getProperty('NOVEL_V4_AUX_ENABLED')!=='true')return {status:'V4_AUX_DISABLED'};
+  // One short auxiliary operation per run; alternate to avoid starvation.
+  if(Date.now()+12000>=c.deadline)return {status:'V4_AUX_BUDGET_DEFERRED'};
+  var old=c.deadline,kind=c.state.v4AuxNext==='reading'?'reading':'catalog';c.state.v4AuxNext=kind==='reading'?'catalog':'reading';
+  c.deadline=Math.min(old,Date.now()+20000);
+  try{return {kind:kind,result:kind==='reading'?nsV4ReaderTick_(c):nsV4InventoryTick_(c)};}
+  catch(e){return {kind:kind,status:'RETRY_REQUIRED',reason:String(e.message).slice(0,300)};}
+  finally{c.deadline=old;}
+}
