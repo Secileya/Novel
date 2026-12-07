@@ -29,7 +29,8 @@
 ## 工作入口
 
 - [小說總交接](小說/00_總索引與交接/PROJECT_HANDOFF_MASTER_v0.1.md)
-- [Drive 同步維護工具](tools/google_drive_mirror/README.md)
+- [現行雙向同步入口](小說/00_總索引與交接/Drive回補與圖像核驗/現行雙向同步入口.md)，含實際運作程式、原件去向與待審入口。
+- [舊版 Drive 鏡像工具](tools/google_drive_mirror/README.md)，供查考舊鏡像與收據。
 - Drive 全庫入口：https://drive.google.com/drive/folders/1AwWosO_m36QNmSqsEgLMS6VHMi8jLt6_
 - 全庫增量：https://drive.google.com/drive/folders/1eppxXt86PrH4Xd5vNS4q3EIzc4hdBURK
 - 原始基礎備份：https://drive.google.com/drive/folders/1uUKmCnitOInp3CdUnhm2kKnw3jAHorZO
