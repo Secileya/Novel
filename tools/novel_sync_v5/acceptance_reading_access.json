@@ -1,0 +1,20 @@
+{
+  "status": "PARTIAL",
+  "sourceBase": "13527006f841c6153b3d1196a945b45cf5203ce2",
+  "tests": [
+    "exact current index link",
+    "stale archive signature cannot serve latest",
+    "corrupt index withheld",
+    "manifest change withheld",
+    "edited bytes independently preserved",
+    "original receipt and Canon untouched",
+    "same observed version idempotent",
+    "damaged saved edit cannot report verified",
+    "shared edit refused",
+    "version changed during read blocks save",
+    "no unauthorized write",
+    "revoked edited content scope",
+    "metadata-only change not duplicate content"
+  ],
+  "scope": "mock readback current-index resolver and edited derived copy; no actual Drive reads/writes"
+}

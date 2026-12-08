@@ -19,6 +19,7 @@ function run(U,S,B,digest){
  modules['apps_script_cloud_outcome.gs']='function novelV5VerifyUnifiedCloudV1(){} function novelV5UpdateUnifiedCloudFixture(){} function novelV5VerifyUnifiedCloudV2(){}';
  modules['apps_script_destination_audit.gs']='function novelV5RunDestinationAuditIsolated(){}';
  modules['apps_script_cloud_flow.gs']='function novelV5RunUnifiedCloudAcceptanceStep(){}';
+ modules['apps_script_reading_access.gs']='function novelV5GetPrivateReadingEntrance(){} function novelV5PreserveEditedDerivative(){}';
  const built=B.build(base,b,source,modules,seed,digest);ok(built.importJson.files[1].source===built.code&&built.registrySha256===digest(seed),'builder import roundtrip and pinned registry');
  fails(()=>B.build(base,b,'bad',modules,seed,digest),'wrong V3 pin denied');
  fails(()=>B.build(base,b,source,{...modules,'reading.js':''},seed,digest),'missing module denied');
