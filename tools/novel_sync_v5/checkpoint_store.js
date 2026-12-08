@@ -28,37 +28,49 @@ function build(io,scope){
   var id=io.put(scope,raw);if(!good(id))throw Error('invalid stored object id');
   var ref={id,sha256};if(canonical(read(ref))!==raw)throw Error('checkpoint readback mismatch');return ref;
  }
- function load(){
+ function loadSelected(selected){
   var ptr=io.head(scope);if(ptr===null)return null;
   var m=read(ptr);
   if(m.schema!==1||m.scope!==scope||m.shards.length!==N||!Number.isSafeInteger(m.revision))throw Error('manifest mismatch');
   var state=Object.assign({},m.header,{rows:Object.create(null),receipts:Object.create(null)});
   if(state.scope!==scope||state.revision!==m.revision)throw Error('header mismatch');
   m.shards.forEach((ref,i)=>{
+   if(selected!==null&&!selected.has(i))return;
    var p=read(ref);if(p.scope!==scope||p.bucket!==i)throw Error('shard identity mismatch');
    ['rows','receipts'].forEach(k=>Object.keys(p[k]).forEach(id=>{if(bucket(id)!==i||Object.prototype.hasOwnProperty.call(state[k],id))throw Error('shard key collision');state[k][id]=p[k][id];}));
   });
-  return {ptr,manifest:m,state};
+  return {ptr,manifest:m,state,partial:selected!==null};
  }
- function transaction(expected,fn){
+ function load(){return loadSelected(null);}
+ function loadHeader(){return loadSelected(new Set());}
+ function transact(expected,selected,fn){
   return io.lock(function(){
-   var old=load(),rev=old?old.state.revision:null;
+   var old=loadSelected(selected),rev=old?old.state.revision:null;
+   if(!old&&selected!==null)throw Error('bootstrap requires full transaction');
    if(rev!==expected)throw Error('checkpoint CAS mismatch');
    var next=fn(old?old.state:null);
    if(!next||next.scope!==scope||next.schema!==1||next.revision!==(rev===null?0:rev+1))throw Error('invalid next state');
    var pieces=Array.from({length:N},(_,i)=>({scope,bucket:i,rows:Object.create(null),receipts:Object.create(null)}));
-   ['rows','receipts'].forEach(k=>Object.keys(next[k]).forEach(id=>{pieces[bucket(id)][k][id]=next[k][id];}));
-   var shards=pieces.map((p,i)=>put(p,old&&old.manifest.shards[i]));
+   ['rows','receipts'].forEach(k=>Object.keys(next[k]).forEach(id=>{
+    var b=bucket(id);if(selected!==null&&!selected.has(b))throw Error('mutation outside selected shards');
+    pieces[b][k][id]=next[k][id];
+   }));
+   var shards=pieces.map((p,i)=>selected!==null&&!selected.has(i)?old.manifest.shards[i]:put(p,old&&old.manifest.shards[i]));
    var header=Object.assign({},next);delete header.rows;delete header.receipts;
    var m={schema:1,scope,revision:next.revision,header,shards,previous:old?old.ptr:null};
    var ptr=put(m,null);
    if(canonical(io.head(scope))!==canonical(old?old.ptr:null))throw Error('checkpoint pointer changed');
    io.setHead(scope,ptr);
    if(canonical(io.head(scope))!==canonical(ptr))throw Error('checkpoint pointer readback mismatch');
-   return {state:next,pointer:ptr};
+   return {state:next,pointer:ptr,partial:selected!==null};
   });
  }
- return {load,transaction};
+ function transaction(expected,fn){return transact(expected,null,fn);}
+ function transactionKeys(expected,keys,fn){
+  if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');
+  return transact(expected,new Set(keys.map(bucket)),fn);
+ }
+ return {load,loadHeader,transaction,transactionKeys};
 }
 return {build,canonical};
 })();

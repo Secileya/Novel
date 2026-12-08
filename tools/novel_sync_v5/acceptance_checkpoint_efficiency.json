@@ -1,0 +1,42 @@
+{
+  "status": "PARTIAL",
+  "scope": "synthetic 5239-row ledger, instrumented immutable mock store; no real Drive quota measurements",
+  "tests": [
+    "5239-row partial change retains all untouched rows",
+    "single change only reads header, touched shard, and readback",
+    "unchanged cursor reads one manifest and writes nothing",
+    "partial transaction cannot masquerade as full inventory",
+    "stale partial CAS rejected",
+    "partial write outside selected shard rejected",
+    "rejected mutation preserves prior checkpoint"
+  ],
+  "counts": {
+    "baseline": {
+      "changed": {
+        "reads": 36,
+        "writes": 2
+      },
+      "idle": {
+        "reads": 35,
+        "writes": 1
+      }
+    },
+    "optimized": {
+      "changed": {
+        "reads": 5,
+        "writes": 2
+      },
+      "idle": {
+        "reads": 1,
+        "writes": 0
+      }
+    }
+  },
+  "priorPersistenceTests": 22,
+  "fullScanStillRequired": [
+    "initial bootstrap",
+    "final replay of new scan generation",
+    "full audit/load"
+  ],
+  "migration": "same checkpoint manifest schema and immutable shards; no production state touched"
+}

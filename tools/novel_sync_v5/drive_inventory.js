@@ -49,17 +49,26 @@ function create(D,controlIds){
  return {start,list,changes,roster};
 }
 function tick(L,store,provider,scope,epoch){
- var old=store.load();
+ var selective=typeof store.loadHeader==='function'&&typeof store.transactionKeys==='function';
+ var old=selective?store.loadHeader():store.load();
  if(!old)return store.transaction(null,()=>L.init(scope,provider.start(scope),epoch));
  var s=old.state;
- if(s.phase==='RESCAN_REQUIRED')return store.transaction(s.revision,current=>L.restart(current,s.revision,provider.start(scope),epoch));
- if(s.phase==='LIST')return store.transaction(s.revision,current=>L.listPage(current,s.revision,s.listCursor,provider.list(scope,s.listCursor)));
+ function mutate(keys,fn){return selective&&keys!==null?store.transactionKeys(s.revision,keys,fn):store.transaction(s.revision,fn);}
+ if(s.phase==='RESCAN_REQUIRED')return mutate([],current=>L.restart(current,s.revision,provider.start(scope),epoch));
+ if(s.phase==='LIST'){
+  var listed=provider.list(scope,s.listCursor);
+  return mutate(listed.items.map(x=>x.id),current=>L.listPage(current,s.revision,s.listCursor,listed));
+ }
  var page;
  try{page=provider.changes(scope,s.changeCursor);}catch(e){
-  if(e&&Number(e.code||e.statusCode)===410)return store.transaction(s.revision,current=>L.invalidate(current,s.revision,'expired change cursor'));
+  if(e&&Number(e.code||e.statusCode)===410)return mutate([],current=>L.invalidate(current,s.revision,'expired change cursor'));
   throw e;
  }
- return store.transaction(s.revision,current=>{
+ // A completed live poll with no changes and the same terminal token needs no write.
+ if(s.phase==='LIVE'&&s.complete===true&&page.final===s.changeCursor&&!page.next&&!page.rosterChanged&&Array.isArray(page.items)&&page.items.length===0)return {status:'NO_CHANGE',revision:s.revision,partial:true};
+ // Final replay must check all rows from previous generations. Ordinary pages only touch listed IDs.
+ var keys=s.phase==='REPLAY'&&page.final?null:page.items.map(x=>x.id);
+ return mutate(keys,current=>{
   var next=L.changes(current,s.revision,s.changeCursor,page);
   if(page.rosterChanged)next.rosterRefreshRequired=true;
   return next;
