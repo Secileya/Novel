@@ -1,0 +1,37 @@
+{
+  "status": "SYNTHETIC_CORE_END_TO_END_PASSED",
+  "tests": [
+    "Git raw -> current candidate -> exact no-echo",
+    "Drive external folder -> current private receipt",
+    "new project reservation: NEW_PROJECT_RESERVATION_CANDIDATE / DECLARATION_AND_ANCHOR",
+    "new permanent registry without public grant",
+    "registered anchor recognized by classifier",
+    "lost raw upload response",
+    "same preallocated ID recovered through real archive core",
+    "archive rerun no duplicate",
+    "binary attachment inherits verified project anchor",
+    "Git reverse raw into existing project",
+    "managed child under approved existing folder",
+    "receipt interruption after raw creation",
+    "receipt recovery same raw",
+    "two text versions and binary retained with difference",
+    "archive replica no-echo",
+    "reading editions for both text versions; binary retained",
+    "latest index links archived versions",
+    "derived index no-echo",
+    "index idempotence",
+    "index honestly links binary and historical versions",
+    "edited derivative review",
+    "reading revoked",
+    "no publication permission produced"
+  ],
+  "counts": {
+    "tests": 23,
+    "createdRaw": 11,
+    "allocated": 14
+  },
+  "overall": "PARTIAL",
+  "scope": "IN_MEMORY_ONLY",
+  "sourceBase": "552b030cd2b83c45f7bc7ea9fafc560f4e2fff90",
+  "method": "actual core modules + synthetic provider, deterministic byte digest; no cloud IO"
+}
