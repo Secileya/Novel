@@ -37,6 +37,17 @@ function step(S,W,provider,inv,reverse,reg,env){
  }
  var n=cur.shard+1;save(n,null,n===inv.shardCount?now+300000:0);return {status:n===inv.shardCount?'RESOLUTION_IDLE':'RESOLUTION_SHARD_ADVANCED',overall:'PARTIAL'};
 }
-return {candidate,step};
+function selected(S,W,inv,reg,env,id){
+ if(!env.held()||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('RESOLUTION_SELECTED_SCOPE');
+ var h=inv.loadHeader();if(!h||!h.state.complete||h.state.phase!=='LIVE')return {status:'RESOLUTION_INVENTORY_PENDING',overall:'PARTIAL'};
+ var x=inv.loadKeys([id]);if(!x||x.state.revision!==h.state.revision)return {status:'RESOLUTION_CHECKPOINT_RETRY',overall:'PARTIAL'};
+ var row=x.state.rows[id],input=candidate('drive',h.state,row,null,W);
+ if(!input)return {status:'RESOLUTION_SELECTED_PROOF_PENDING',overall:'PARTIAL'};
+ var book=env.bookFor(input,row,h.state),cached=book.peek(reg,input.source,input.rep);
+ if(cached)return {status:'RESOLUTION_SELECTED_CACHED',overall:'PARTIAL'};
+ try{var r=book.resolve(reg,input);return {status:r.status,reason:r.reason,overall:'PARTIAL'};}
+ catch(e){if(e&&e.v5Deferred)throw e;return {status:'RESOLUTION_RECHECK_REQUIRED',overall:'PARTIAL'};}
+}
+return {candidate,step,selected};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5ResolutionLane;

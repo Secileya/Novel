@@ -1,6 +1,6 @@
 /* Separate local classification entrypoint, candidate only. Does not install
  * a trigger, download original source contents, publish or register Canon. */
-function novelV5RunPrivateResolutionIsolated(provider,operation){
+function novelV5RunPrivateResolutionIsolated(provider,operation,selectedSourceId){
  operation=operation||'classify';if(!['classify','register','archive'].includes(operation))throw Error('resolution operation invalid');
  if(!['drive','github'].includes(provider))throw Error('resolution provider required');
  var props=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),S=NovelV5Store,V=NovelV5;
@@ -8,6 +8,7 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
  if(!cfg||cfg.enabled!==true||cfg.ownerApproved!==true||cfg.mode!=='LOCAL_PRIVATE_ONLY'||cfg.writerId!==writer||typeof cfg.folderId!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cfg.folderId)||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.providers)||!cfg.providers.includes(provider)||!Array.isArray(cfg.folderBindings)||cfg.folderBindings.length>200||cfg.folderBindings.some(b=>!b||typeof b.folderId!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(b.folderId)||typeof b.projectId!=='string'||b.ownerVerified!==true))throw Error('explicit private local classification config required');
  var drive=provider==='drive',rk=drive?'NOVEL_V5_PRIVATE_SOURCE_CONFIG':'NOVEL_V5_GIT_PRIVATE_CONFIG',ik=drive?'NOVEL_V5_INVENTORY_CONFIG':'NOVEL_V5_GIT_INVENTORY_CONFIG',re=drive?'NOVEL_V5_PRIVATE_SOURCE_ENABLED':'NOVEL_V5_GIT_PRIVATE_ENABLED',ie=drive?'NOVEL_V5_INVENTORY_ENABLED':'NOVEL_V5_GIT_INVENTORY_ENABLED';
  var c=(drive?NovelV5Source:NovelV5GitPrivate).config(JSON.parse(props.getProperty(rk)||'null'),writer),ic=(drive?NovelV5InventoryRuntime:NovelV5GitInventory).config(JSON.parse(props.getProperty(ik)||'null'),writer);
+ if(selectedSourceId!==undefined&&(!drive||!c.rules.some(r=>r.effect==='allow'&&r.sourceId===selectedSourceId)))throw Error('resolution selected source not explicitly approved');
  if(c.folderId!==cfg.folderId||ic.folderId!==cfg.folderId||drive&&S.canonical(c.controlIds.slice().sort())!==S.canonical(ic.controlIds.slice().sort()))throw Error('resolution storage mismatch');
  var extraKey=operation==='register'?'NOVEL_V5_PRIVATE_REGISTRATION_CONFIG':operation==='archive'?'NOVEL_V5_PRIVATE_ARCHIVE_CONFIG':null,extra=extraKey?JSON.parse(props.getProperty(extraKey)||'null'):null;
  if(extraKey&&(!extra||extra.enabled!==true||extra.ownerApproved!==true||extra.writerId!==writer||extra.controlFolderId!==cfg.folderId))throw Error('separate private registration/archive approval required');
@@ -110,7 +111,7 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
        }return r;
       }};
      }};
-    return NovelV5ResolutionLane.step(S,NovelV5Work,provider,inv,reverse,reg,lane);
+    return selectedSourceId===undefined?NovelV5ResolutionLane.step(S,NovelV5Work,provider,inv,reverse,reg,lane):NovelV5ResolutionLane.selected(S,NovelV5Work,inv,reg,lane,selectedSourceId);
    }finally{held=false;}
   });
   var safe=Object.assign({},result,{requests:budget.counts()});console.log(JSON.stringify(safe));return safe;

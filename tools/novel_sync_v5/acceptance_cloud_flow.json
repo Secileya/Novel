@@ -1,0 +1,25 @@
+{
+  "status": "PARTIAL",
+  "sourceBase": "7a5514bdb03c7416d38c35e61825dafa2973b511",
+  "tests": [
+    "explicit synthetic version mutation approval",
+    "one active controller lease",
+    "partial setup stays setup",
+    "setup verified before v1",
+    "inventory catchup before content",
+    "live inventory enables exact raw lane",
+    "shared cooldown honored",
+    "selected synthetic ID not global raw scan",
+    "uncertain write stays selected",
+    "expired controller recovers same step, stale finish rejected",
+    "pending verifier restarts bounded cycle",
+    "verified v1 required before mutation",
+    "mutation advances v2",
+    "incomplete v2 cannot complete",
+    "verified v2 stops, no new mutation",
+    "changed fixture config cannot reuse controller",
+    "revoked owner scope blocks"
+  ],
+  "regression": 10,
+  "scope": "offline synthetic acceptance controller, not cloud execution"
+}

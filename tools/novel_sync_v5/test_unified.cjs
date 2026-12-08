@@ -18,6 +18,7 @@ function run(U,S,B,digest){
  modules['apps_script_unified.gs']='function novelV5UnifiedSelfTest(){} function novelV5BootstrapUnifiedRegistry(){} function novelV5RunUnifiedPrivateStep(){}';modules['apps_script_git_inventory.gs']='function novelV5RunGitInventoryIsolated(){}';modules['apps_script_git_private.gs']='function novelV5RunGitPrivateIsolated(){}';modules['apps_script_resolution.gs']='function novelV5RunPrivateResolutionIsolated(){}';modules['apps_script_reading.gs']='function novelV5RunPrivateReadingIsolated(){}';modules['apps_script_forward.gs']='function novelV5RunForwardIsolated(){} function novelV5RecoverForwardIsolated(){}';modules['apps_script_cloud_fixture.gs']='function novelV5PrepareUnifiedCloudFixture(){}';
  modules['apps_script_cloud_outcome.gs']='function novelV5VerifyUnifiedCloudV1(){} function novelV5UpdateUnifiedCloudFixture(){} function novelV5VerifyUnifiedCloudV2(){}';
  modules['apps_script_destination_audit.gs']='function novelV5RunDestinationAuditIsolated(){}';
+ modules['apps_script_cloud_flow.gs']='function novelV5RunUnifiedCloudAcceptanceStep(){}';
  const built=B.build(base,b,source,modules,seed,digest);ok(built.importJson.files[1].source===built.code&&built.registrySha256===digest(seed),'builder import roundtrip and pinned registry');
  fails(()=>B.build(base,b,'bad',modules,seed,digest),'wrong V3 pin denied');
  fails(()=>B.build(base,b,source,{...modules,'reading.js':''},seed,digest),'missing module denied');
