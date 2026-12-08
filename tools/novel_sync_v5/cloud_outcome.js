@@ -11,6 +11,8 @@ function scope(S,F,env,c){
  if(!env.held()||!env.approved()||!st||st.complete!==true||st.tag!==tag||!st.roles)throw Error('CLOUD_OUTCOME_SCOPE');
  var specs=F.spec(c,env),ids=specs.map(x=>st.roles[x.role]&&st.roles[x.role].id);
  if(ids.some(x=>!id(x))||new Set(ids).size!==ids.length||specs.some(x=>st.roles[x.role].status!=='VERIFIED'))throw Error('CLOUD_OUTCOME_ROLES');
+ var root=env.root();if(!root||!id(root.id)||root.mimeType!=='application/vnd.google-apps.folder'||root.ownedByMe!==true||root.shared!==false||root.trashed!==false||root.driveId)throw Error('CLOUD_OUTCOME_ROOT');
+ for(var r of specs.filter(x=>x.bytes===null)){var fid=st.roles[r.role].id,m=env.meta(fid),p=env.permissions(fid),parent=r.parent==='root'?root.id:st.roles[r.parent].id;if(!m||m.id!==fid||m.name!==r.name||m.mimeType!==r.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==parent||!m.appProperties||m.appProperties.v5UnifiedFixture!==tag||m.appProperties.v5FixtureRole!==r.role||!p||p.nextPageToken||!Array.isArray(p.permissions)||p.permissions.length!==1||p.permissions[0].type!=='user'||p.permissions[0].role!=='owner')throw Error('CLOUD_OUTCOME_FIXTURE_FOLDER');}
  return {st,tag,specs};
 }
 function source(S,env,ctx,r,expected){
@@ -52,7 +54,7 @@ function verify(V,S,F,R,env,c,phase){
   if(latest.length!==1||latest[0].identity!==live.identity)return {status:'CLOUD_OUTCOME_PENDING',reason:'LATEST_VERSION',role:r.role};
   for(var a of items){
    var want=a===live?now.sha256:env.digestBytes(r.bytes);if(a.projectId!==p.id||a.sha256!==want||a.mime!==r.mime||a.sourceKey!==key||a===live&&a.bytes!==now.bytes)throw Error('CLOUD_OUTCOME_ARCHIVE_LINEAGE');
-   if(a!==live&&(!mutation||a.sourceVersion!==mutation.beforeVersion||a.sha256!==mutation.beforeSha256))throw Error('CLOUD_OUTCOME_HISTORY_VERSION');
+   if(a!==live){if(!mutation||a.sourceVersion!==mutation.beforeVersion||a.sha256!==mutation.beforeSha256)throw Error('CLOUD_OUTCOME_HISTORY_VERSION');var historical=Object.values(iv.privateReceipts).find(x=>x.sourceId===now.id&&x.version===a.sourceVersion&&x.sha256===a.sha256&&x.readbackVerified===true);if(!historical||!env.verifyPrivate(historical,{id:now.id,version:a.sourceVersion,sha256:a.sha256,bytes:a.bytes,mime:a.mime}))throw Error('CLOUD_OUTCOME_HISTORY_PRIVATE_READBACK');}
    var read=readReceipt(env,a,false),line=read.receipt.source;
    if(line.id!==now.id||line.version!==a.sourceVersion||line.sha256!==a.sha256||line.parentId!==now.parentId)throw Error('CLOUD_OUTCOME_REPLICA_LINEAGE');
    if(r.mime==='text/plain'){

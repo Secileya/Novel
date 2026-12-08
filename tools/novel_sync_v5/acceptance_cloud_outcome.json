@@ -1,18 +1,45 @@
 {
   "status": "PARTIAL",
-  "tests": [
-    "v1 actual receipt and byte readback",
-    "corrupt archive cannot pass",
-    "snapshot changed cannot pass",
-    "lost update response retains intent",
-    "readback recovery no second update",
-    "mutation idempotent",
-    "new source not sufficient without archive/index",
-    "v2 old and new bytes, differences and latest index",
-    "missing edition blocks baseline",
-    "no mutation without verified baseline",
-    "revoked setup no mutation"
-  ],
-  "sourceBase": "9416fe93ebc5041158689ec098d1ff22f5fe418c",
-  "scope": "mock cloud outcome/readback and exact synthetic version mutation; no actual cloud write"
+  "sourceBase": "733f0cda508816a52048122ac2101ec01badd19e",
+  "tests": {
+    "fixture": [
+      "complete PNG chunk CRC fixture",
+      "existing publication or unrelated setup denied",
+      "existing config cannot be adopted silently",
+      "lost creation response",
+      "same preallocated role recovers even if list invisible",
+      "one synthetic role 0",
+      "one synthetic role 1",
+      "one synthetic role 2",
+      "one synthetic role 3",
+      "one synthetic role 4",
+      "one synthetic role 5",
+      "one synthetic role 6",
+      "all roles verified before configuring",
+      "only exact synthetic file IDs read and exact adopted parent",
+      "synthetic-only seed and no public/Git permission",
+      "completed setup idempotent and config hash pinned",
+      "revoked config never reenabled",
+      "shared role blocks setup",
+      "metadata approval explicit"
+    ],
+    "outcome": [
+      "v1 actual receipt and byte readback",
+      "corrupt archive cannot pass",
+      "private raw object readback required",
+      "foreign synthetic role digest prevents mutation",
+      "snapshot changed cannot pass",
+      "lost update response retains intent",
+      "readback recovery no second update",
+      "mutation idempotent",
+      "new source not sufficient without archive/index",
+      "v2 old and new bytes, differences and latest index",
+      "historical private raw object reverified",
+      "shared fixture ancestor blocks acceptance",
+      "missing edition blocks baseline",
+      "no mutation without verified baseline",
+      "revoked setup no mutation"
+    ]
+  },
+  "scope": "mock readback, pinned configuration, ancestor and historical private raw checks"
 }

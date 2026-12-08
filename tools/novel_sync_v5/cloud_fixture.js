@@ -67,8 +67,8 @@ function prepare(S,env,c){
  var unified={enabled:true,ownerApproved:true,mode:'PRIVATE_UNIFIED_ONLY',writerId,controlFolderId:folderId,revision:1,lanes:['drive_inventory','drive_raw','drive_classify','drive_register','drive_archive','reading']};
  var configs={NOVEL_V5_INVENTORY_CONFIG:JSON.stringify(inv),NOVEL_V5_PRIVATE_SOURCE_CONFIG:JSON.stringify(read),NOVEL_V5_LOCAL_RESOLUTION_CONFIG:JSON.stringify(local),NOVEL_V5_PRIVATE_REGISTRATION_CONFIG:JSON.stringify(register),NOVEL_V5_PRIVATE_ARCHIVE_CONFIG:JSON.stringify(archive),NOVEL_V5_PRIVATE_READING_CONFIG:JSON.stringify(reading),NOVEL_V5_UNIFIED_CONFIG:JSON.stringify(unified),NOVEL_V5_INVENTORY_ENABLED:'true',NOVEL_V5_PRIVATE_SOURCE_ENABLED:'true'};
  guard();Object.keys(configs).forEach(k=>{var old=env.get(k);if(old!==null&&old!==configs[k])throw Error('CLOUD_FIXTURE_CONFIG_CONFLICT');});
- if(!state.complete){env.bootstrap(folderId,registry);guard();env.set(configs);Object.keys(configs).forEach(k=>{if(env.get(k)!==configs[k])throw Error('CLOUD_FIXTURE_CONFIG_READBACK');});state.complete=true;save(state);}
- else Object.keys(configs).forEach(k=>{if(env.get(k)!==configs[k])throw Error('CLOUD_FIXTURE_CONFIG_REVOKED');});
+ if(!state.complete){env.bootstrap(folderId,registry);guard();env.set(configs);Object.keys(configs).forEach(k=>{if(env.get(k)!==configs[k])throw Error('CLOUD_FIXTURE_CONFIG_READBACK');});state.configurationSha256=env.digestText(S.canonical(Object.keys(configs).sort().map(k=>[k,configs[k]])));if(!hash(state.configurationSha256))throw Error('CLOUD_FIXTURE_CONFIG_DIGEST');state.complete=true;save(state);}
+ else{Object.keys(configs).forEach(k=>{if(env.get(k)!==configs[k])throw Error('CLOUD_FIXTURE_CONFIG_REVOKED');});if(state.configurationSha256!==env.digestText(S.canonical(Object.keys(configs).sort().map(k=>[k,configs[k]]))))throw Error('CLOUD_FIXTURE_CONFIG_DIGEST_CHANGED');}
  return {status:'CLOUD_FIXTURE_PREPARED',roles:all.length,scope:'SYNTHETIC_PRIVATE_ONLY',overall:'PARTIAL'};
 }
 return {config,spec,prepare,version2};
