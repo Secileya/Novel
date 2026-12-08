@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個既有專案/設定集合、5239 檔（起始快照）。最新已核驗開發提交 bc0e4213007992c77aad48409accbaba44a94e40，隔離 Apps Script 接入 707cd8f8b7261b053f5b7635b561f83aff92ac3d，組裝器 bc0e4213007992c77aad48409accbaba44a94e40。先前132項離線測試，本輪新增9項Git讀回重跑通過（mock IO及測試digest），累計141項；另有真實獨立Git origin PNG原件測試及實際V3 source組裝語法核驗。未正式部署。不要盲目合併PR #28。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 c281aff7d389581e9d70d1b1b72828d7e9876e53。效率優化 de919fb552ce3c398142b4fea9193a0ab9248140（Git/Drive傳輸）及 c281aff7d389581e9d70d1b1b72828d7e9876e53（按需分片）。舊隔離組裝hash仍屬bc0e421版本，不是最新source；尚未重新組裝。未部署。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -58,10 +58,15 @@
 - build_isolated.cjs 以核驗V3 code SHA256 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645 為硬前置，抽取六個必要傳輸函式、縮減NS、禁止模糊寫入自動重試、組合V5六模組。以實際備份source組裝，40787字元、Code SHA256 bf31cb0844af2d5f75f0eefe3c94ba006468c60e3cd3876c4b73b847539fe730，語法通過、JSON匯入roundtrip一致、重讀Git組裝器重新組裝同hash；未包含正式排程入口或原正式路徑ID。輸出含帳號身份，僅私人存放；組裝測試在記憶體執行，未實際將生成的Code或import JSON裝進Apps Script。使用說明ISOLATED_RUNTIME.md。不能將組裝成功當作部署成功。
 - 自行判斷優先做可隔離執行的最小bundle，而非直接將所有V5模組與V3/V4正式排程拼接。仍有缺點：隔離adapter使用全tree多次讀取及每job ScriptProperties pointer，不適合大規模正式盤點；source多次完整重讀亦耗額度；正式registry/ledger/授權及對應閱讀索引尚未接進來。私有event不等同正式索引更新。新專案reservation、複雜原生文件、圖片內嵌及大型附件仍未完成。未開通付費API。
 
-### 下一個優先施工點
-1. **先解除部署/執行阻塞，不再以增加離線測試替代。** 以build_isolated.cjs產生私人Code.gs及manifest/import JSON，取得官方Apps Script projects.updateContent或可用的隔離Script原生編輯介面及其必要OAuth授權；只有成功寫入、讀回code hash、單次運行取得真實收據才算通過。原生Script部署接口尚未取得；若現有工具仍不支援，明確指出必要的最小一次性授權/操作，不重複無效瀏覽器搬碼、不擅自付費。不要把候選貼進正式V3或開啟正式觸發器。驗收執行需私人token（不公開、不寫入Git）及owner-only folder、合成hash、選定fixture；驗收分支不可合併main。
-2. 真實隔離executor測試：原始文字任意換行、圖片、兩向、新檔/版本、回應遺失、中斷恢復、重跑及正式檔不變。未通過者保留PENDING/FAILED。讀回來源及目標bytes、journal/events，避免手動connector傳輸冒充自動執行。修正實際API行為問題。
-3. 接正式私有registry、範圍政策、ancestry/stable read、cache/budget、分片清冊及可恢復new project registration。優先改善重複全tree/全shard讀取及配額調度。原生多表示形式、內嵌圖、大檔、閱讀版與實際索引寫入仍待實作與驗收。語義provider仍未授權，不擅自付費或外傳私人資料。
-4. 通過隔離測試後再組裝正式候選、備份V3/manifest/狀態/觸發器、分批部署與全庫差分。按SYNC_FULL_GOAL_GATE及SYNC_READING_QUALITY_GATE，無未解釋缺件、錯分、未處理、錯誤方可宣告整體完成。整體PARTIAL。
-
-歷史施工順序及證據保留於main bb8fe5217daa3c9d6ca7dfe1e9e209d396baa1ac 的CURRENT.md Git歷史及開發驗收JSON；以上為唯一現行停點。
+### 中斷後重新核驗（2026-12-08）
+- 上一輪確實提交兩批效率改善，後續配額、組裝及交接未完成；中斷原因不可確認。不要重做已提交的工作。兩份acceptance_*_efficiency.json是相同mock情境前後比較：首次Git全樹4→2、重跑2→1，Drive原件4→1、metadata8→5；5239筆合成清冊單檔變更讀36→5、寫2→2，空閒同游標讀35→1、寫1→0。全量重掃結束及完整稽核仍須全讀。22項原持久化回歸通過，另7項清冊效率及3項傳輸效率新增測試；此前141項總數基準加10項為151項歷史通過紀錄，未做本輪全套重跑。非正式API耗量。
+- 原生隔離builder的MODULES只有policy/authority/control/executor/private_store/transport，沒有checkpoint_store、ledger_core、drive_inventory、semantic_evidence。故隔離傳輸成功不能代表清冊、增量監控、語義、讀取品質或正式完整同步成功。已提交的按需分片尚未接入隔離runtime。不得把舊40,787字元bundle當作最新候選。
+- 配額控制尚未完成：舊builder僅阻止mutating HTTP自動重試，無完整budget/cooldown；V4 quota patch可參考但不是V5已接入。Drive Advanced Service、DriveApp、UrlFetch各自的實際成本須分辨；不能以單一計數冒充官方總配額。需確保配額中斷後可安全恢復，並保留最低限度的收據/狀態保存機會。
+- 目前無已核驗的Apps Script原生寫入及執行授權。Google Drive連接器可讀備份，不等同擁有script.projects或script execution API授權。原生接口及必要使用者授權若確實缺失，明確記為阻塞，不反覆付費搬碼或以新mock掩飾。正式V3、小說Canon、觸發器未變。
+### 唯一現行下一步（可依真實測試修正）
+1. 收尾效率版本：檢查最新兩次提交安全性（commit固定快照不等於live head；Drive原件hash及live metadata不能被快取略過；partial shard不能當全清冊）；補上隔離傳輸的請求/時間預算及可恢復停止，限定服務與測試場景；用實際V3備份重組最小隔離傳輸bundle，檢查所有必要依賴、版本hash及完整回歸。避免為追求優化無止境推遲最小真實測試。
+2. 明確分兩層驗收。A：僅隔離傳輸runtime，真實原始文字/圖片雙向、版本、重跑、中斷、收據、API計數與正式資料不變。B：另接入清冊/registry/policy/增量及配額調度，真實Drive changes與跨批效率驗收，再整合新作、AI語義、native bundle、閱讀版/索引、全庫差分。A通過絕非B通過。尚缺的正式功能不能由隔離合成權限替代。
+3. 取得原生Apps Script更新/執行接口，僅安裝至核驗過的隔離Script，回讀source hash，單次真實執行。若缺授權則提出具體最小一次性操作；並行可做不受阻工作，不能承諾已部署或背景執行。禁止直接替換正式V3。
+4. 完成所有正式功能整合及雲端驗收後才考慮正式切換，備份回滾、分批啟用、完整來源差分、讀取品質、未分類與錯誤處理。遵守SYNC_FULL_GOAL_GATE及SYNC_READING_QUALITY_GATE。每輪結束先保存現行停點、實際SHA及阻塞；工作中斷時下輪先比較開發head與main CURRENT。設計與順序允許自主改善，不能降低目標。
+整體PARTIAL。本次核對只修正接續紀錄，不宣稱新增配額程式、重新組裝或正式部署。
+歷史施工次序保留於main 63304d2fb11723064fc8e93b2b78c8aced58892b 的CURRENT.md Git歷史與開發驗收JSON。
