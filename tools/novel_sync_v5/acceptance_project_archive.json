@@ -1,0 +1,31 @@
+{
+  "status": "PARTIAL",
+  "base": "d065fed5dbbf0cab2d0a85714922401b28bf05e1",
+  "tests": [
+    "actual destination contract and project manifest",
+    "same version idempotent",
+    "different versions retained and difference recorded",
+    "folder create response lost",
+    "preallocated folder retry 409 no duplicate",
+    "missing verified folder never recreated",
+    "shared root denied",
+    "no content on shared root",
+    "separate destination grant required",
+    "deny wins",
+    "unresolved route held",
+    "sensitive raw held",
+    "private source checksum mismatch",
+    "no corrupt source uploaded",
+    "destination checksum mismatch",
+    "no index for unverified copy",
+    "replica receipt required",
+    "retry receipt without duplicate",
+    "manifest interruption",
+    "manifest retry same object",
+    "post-write revoke historical only",
+    "registry change before write"
+  ],
+  "scope": "offline mock private destination, folder intent and manifest; no deployed adapter or actual project write",
+  "providerReference": "https://developers.google.com/workspace/drive/api/guides/create-file",
+  "productionChanged": false
+}
