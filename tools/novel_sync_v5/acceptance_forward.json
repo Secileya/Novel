@@ -1,0 +1,33 @@
+{
+  "status": "PARTIAL",
+  "base": "e7cdb05d800be20c367215d5431f8c794d50d500",
+  "tests": [
+    "exact owner-reviewed content and metadata accepted",
+    "changed source version requires new evidence",
+    "policy revision invalidates evidence",
+    "registry revision invalidates evidence",
+    "path metadata release independently approved",
+    "third-party review required",
+    "deny precedence",
+    "ambiguous approvals held",
+    "private corruption denied",
+    "privacy warning overrides approval",
+    "credential warning overrides approval",
+    "create-only exact raw with independent Git readback",
+    "repeat cannot overwrite",
+    "authorization revoked before upload",
+    "no bytes uploaded after revoke",
+    "head changed before PUT",
+    "no write on stale head",
+    "provider rejects concurrent existing path",
+    "concurrent original intact",
+    "ambiguous create response",
+    "lost response recovered by pinned readback",
+    "corrupt provider readback denied",
+    "Canon path blocked",
+    "nonapproved metadata path blocked",
+    "different payload blocked"
+  ],
+  "scope": "offline mocked Contents API and owner review; no actual public writes",
+  "productionChanged": false
+}
