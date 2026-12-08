@@ -1,0 +1,30 @@
+{
+  "status": "PARTIAL",
+  "scope": "private raw only, actual GAS service adapter authored, injected mock service tests, no installed B execution",
+  "tests": [
+    "authorized nested raw read and private preservation through actual queue/store contract",
+    "private proof persisted without public completion",
+    "no duplicate source read on idle",
+    "unapproved source not read",
+    "ancestor deny takes priority",
+    "nested control subtree excluded from content reads",
+    "ancestry cycle held",
+    "shared source held",
+    "shortcut target never dereferenced",
+    "ancestor moved during raw read blocks saving",
+    "changed source version blocks saving",
+    "revoked read policy blocks save",
+    "bad private readback not recorded as verified",
+    "ambiguous preservation response recoverable",
+    "source edit retains private receipt and queues new work"
+  ],
+  "priorInventory": 18,
+  "bundleCodeUnits": 47842,
+  "remaining": [
+    "no publication authorization or semantic provider connected",
+    "no raw read rules configured",
+    "native/shared/large/shortcut held, full provider support pending",
+    "policy revision automatic reconsideration and receipt compaction",
+    "actual cloud execution and raw readback"
+  ]
+}

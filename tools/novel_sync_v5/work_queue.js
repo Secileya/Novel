@@ -58,6 +58,18 @@ function settle(s,expected,id,nonce,now,result){
  }else if(result.status==='PRIVATE_PENDING'){
   if(typeof result.reason!=='string'||!result.reason||!result.privateReceipt)throw Error('private preservation evidence required');
   w.status='PRIVATE_PENDING';w.reason=result.reason;w.privateReceipt=result.privateReceipt;
+  if(result.privateProof){var pp=result.privateProof;
+   if(pp.sourceId!==id||pp.version!==x.r.version||pp.objectId!==result.privateReceipt||!hash(pp.sha256)||!hash(pp.key)||pp.readbackVerified!==true||!Number.isSafeInteger(pp.bytes)||pp.bytes<0)throw Error('invalid private proof');
+   var prior=n.rows[id].privateReceipts||{},key=pp.key;
+   if(prior[key]&&JSON.stringify(prior[key])!==JSON.stringify(pp)){
+    // Live-current status may change on rerun; immutable bytes and identity may not.
+    var old=prior[key];if(['sourceId','version','sha256','bytes','mime','representation','objectId'].some(k=>old[k]!==pp[k]))throw Error('private receipt collision');
+   }
+   n.rows[id].privateReceipts=Object.assign({},prior,{[key]:cp(pp)});w.privateKey=key;
+  }
+ }else if(result.status==='METADATA_PENDING'){
+  if(typeof result.reason!=='string'||!result.reason||!Number.isSafeInteger(result.policyRevision)||result.policyRevision<1)throw Error('metadata hold reason required');
+  w.status='METADATA_PENDING';w.reason=result.reason;w.policyRevision=result.policyRevision;
  }else if(result.status==='RETRY'){
   if(!Number.isFinite(result.retryAt)||result.retryAt<=now)throw Error('invalid retry deadline');
   w.status='RETRY';w.retryAt=result.retryAt;w.reason=String(result.reason||'retry');
@@ -115,7 +127,7 @@ function next(store,worker,nonce,clock,ttl,process,idle){
 function reconsider(s,expected,id,reason){
  if(s.revision!==expected||!['POLICY_CHANGED','REPRESENTATION_READY','OPERATOR_REVIEW'].includes(reason))throw Error('reconsideration invalid');
  var r=current(s,id),w=r&&work(s,r);
- if(!w||!['PRIVATE_PENDING','NATIVE_BUNDLE_PENDING','REPRESENTATION_SCOPE_PENDING','EXCLUDED'].includes(w.status))throw Error('not a held work item');
+ if(!w||!['PRIVATE_PENDING','METADATA_PENDING','NATIVE_BUNDLE_PENDING','REPRESENTATION_SCOPE_PENDING','EXCLUDED'].includes(w.status))throw Error('not a held work item');
  var n=cp(s);delete n.rows[id].work;n.revision++;return n;
 }
 return {identity,eligible,candidates,claim,settle,tick,next,reconsider};

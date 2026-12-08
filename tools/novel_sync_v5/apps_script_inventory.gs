@@ -9,7 +9,7 @@ function config(c,scriptId){
  if(!c||c.enabled!==true||c.metadataScopeApproved!==true||c.writerId!==scriptId||!validId(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!validId(x))||c.scope!=='user'||c.mode!=='METADATA_ONLY')throw Error('explicit isolated metadata config required');
  return c;
 }
-function step(L,S,D,io,provider,epoch){
+function withStore(S,io,fn){
  // All state reads and mutations are performed under the one writer lock.
  // Store transactions use a lock adapter that is reentrant only inside this
  // invocation. Do not let other scripts share the writer storage folder.
@@ -37,7 +37,8 @@ function step(L,S,D,io,provider,epoch){
    return unwrap(result);
   }
   var adapted={
-   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),
+   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),shardCount:store.shardCount,
+   scan:fn=>store.scan((st,read)=>fn(st?unwrapState(st,base):null,read?i=>unwrapState(read(i),base):null)),
    transaction:(rev,fn)=>acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
    transactionKeys:(rev,keys,fn)=>acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
    advanceEmpty:(rev,previous,next)=>{
@@ -52,12 +53,16 @@ function step(L,S,D,io,provider,epoch){
     return {status:'EMPTY_CURSOR_ADVANCED',revision:rev,partial:true};
    }
   };
+  return fn(adapted);
+ });
+}
+function step(L,S,D,io,provider,epoch){return withStore(S,io,adapted=>{
   var result=D.tick(L,adapted,provider,'user',epoch);
   var header=adapted.loadHeader();
   return {status:result.status||'INVENTORY_PAGE_COMMITTED',phase:header.state.phase,revision:header.state.revision,metadataCoverage:header.state.phase==='LIVE'&&header.state.complete?'USER_SCOPE_LIST_AND_REPLAY_COMPLETE':'INCOMPLETE',overall:'PARTIAL'};
  });
 }
-return {config,step};
+return {config,step,withStore};
 })();
 function novelV5RunInventoryIsolated(){
  var props=PropertiesService.getScriptProperties();

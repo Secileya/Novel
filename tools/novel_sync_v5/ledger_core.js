@@ -23,6 +23,7 @@ function sameMeta(a,b){return a.version===b.version&&a.mime===b.mime&&a.name===b
 function retainWork(old,r){
  if(!old)return r;
  if(old.workReceipts)r.workReceipts=cp(old.workReceipts);
+ if(old.privateReceipts)r.privateReceipts=cp(old.privateReceipts);
  if(sameMeta(old,r)&&old.work&& !['UNAVAILABLE_KEEP_HISTORY','NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY'].includes(old.status))r.work=cp(old.work);
  return r;
 }
