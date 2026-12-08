@@ -1,0 +1,43 @@
+{
+  "status": "PARTIAL",
+  "base": "5b7399fa48ea7c27dd79c2f4e20d3231103a15de",
+  "scope": "offline mock Git and private IO; synthetic tests, deterministic test digest; actual GAS entrypoint authored, not installed",
+  "tests": [
+    "owner approval required",
+    "branch restricted",
+    "large limit enforced",
+    "prefix is segment bounded",
+    "exact replica never echoed",
+    "derived hint requires separate explicit role",
+    "deny overrides allow",
+    "overlapping allows held",
+    "exact private raw receipt with CRLF",
+    "stable key idempotence",
+    "path absent before blob read",
+    "head changed before read",
+    "head change during blob prevents save",
+    "revocation during blob prevents save",
+    "post-save revocation preserves historical proof only",
+    "wrong destination digest denied",
+    "writer lock required",
+    "nonrecursive pinned path and blob verified",
+    "worker does not download full tree",
+    "immutable subtree cache within run",
+    "truncated subtree denied",
+    "wrong Git blob hash denied",
+    "independent work queue bootstraps",
+    "bounded shard selection processes only authorized row",
+    "idle cache no blob read",
+    "verified current version not reread after rescan",
+    "lost create response persists retry",
+    "retry recovers same raw without duplicate"
+  ],
+  "remaining": [
+    "Actual owner-approved private read config and cloud runner",
+    "Drive project destination and source screening/classification",
+    "Receipt-backed cross-direction provenance and Drive no-echo",
+    "Large files, native/LFS representations, historical commit replay",
+    "Real quota and safe retry with concurrent main updates"
+  ],
+  "productionChanged": false
+}
