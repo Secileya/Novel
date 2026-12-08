@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 c281aff7d389581e9d70d1b1b72828d7e9876e53。效率優化 de919fb552ce3c398142b4fea9193a0ab9248140（Git/Drive傳輸）及 c281aff7d389581e9d70d1b1b72828d7e9876e53（按需分片）。舊隔離組裝hash仍屬bc0e421版本，不是最新source；尚未重新組裝。未部署。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 896b60ca349f06f4b852bbd9aeb21bc364f52479，最新程式65a8951eb5d1e076030d5d3a4d19dd6dd4f3a620。效率與隔離配額收尾完成，最新隔離bundle SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972。9組165項離線回歸讀回重跑通過；私人匯入包已存並讀回一致。未安裝／未執行正式或隔離Script。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -63,10 +63,14 @@
 - 原生隔離builder的MODULES只有policy/authority/control/executor/private_store/transport，沒有checkpoint_store、ledger_core、drive_inventory、semantic_evidence。故隔離傳輸成功不能代表清冊、增量監控、語義、讀取品質或正式完整同步成功。已提交的按需分片尚未接入隔離runtime。不得把舊40,787字元bundle當作最新候選。
 - 配額控制尚未完成：舊builder僅阻止mutating HTTP自動重試，無完整budget/cooldown；V4 quota patch可參考但不是V5已接入。Drive Advanced Service、DriveApp、UrlFetch各自的實際成本須分辨；不能以單一計數冒充官方總配額。需確保配額中斷後可安全恢復，並保留最低限度的收據/狀態保存機會。
 - 目前無已核驗的Apps Script原生寫入及執行授權。Google Drive連接器可讀備份，不等同擁有script.projects或script execution API授權。原生接口及必要使用者授權若確實缺失，明確記為阻塞，不反覆付費搬碼或以新mock掩飾。正式V3、小說Canon、觸發器未變。
-### 唯一現行下一步（可依真實測試修正）
-1. 收尾效率版本：檢查最新兩次提交安全性（commit固定快照不等於live head；Drive原件hash及live metadata不能被快取略過；partial shard不能當全清冊）；補上隔離傳輸的請求/時間預算及可恢復停止，限定服務與測試場景；用實際V3備份重組最小隔離傳輸bundle，檢查所有必要依賴、版本hash及完整回歸。避免為追求優化無止境推遲最小真實測試。
-2. 明確分兩層驗收。A：僅隔離傳輸runtime，真實原始文字/圖片雙向、版本、重跑、中斷、收據、API計數與正式資料不變。B：另接入清冊/registry/policy/增量及配額調度，真實Drive changes與跨批效率驗收，再整合新作、AI語義、native bundle、閱讀版/索引、全庫差分。A通過絕非B通過。尚缺的正式功能不能由隔離合成權限替代。
-3. 取得原生Apps Script更新/執行接口，僅安裝至核驗過的隔離Script，回讀source hash，單次真實執行。若缺授權則提出具體最小一次性操作；並行可做不受阻工作，不能承諾已部署或背景執行。禁止直接替換正式V3。
-4. 完成所有正式功能整合及雲端驗收後才考慮正式切換，備份回滾、分批啟用、完整來源差分、讀取品質、未分類與錯誤處理。遵守SYNC_FULL_GOAL_GATE及SYNC_READING_QUALITY_GATE。每輪結束先保存現行停點、實際SHA及阻塞；工作中斷時下輪先比較開發head與main CURRENT。設計與順序允許自主改善，不能降低目標。
-整體PARTIAL。本次核對只修正接續紀錄，不宣稱新增配額程式、重新組裝或正式部署。
-歷史施工次序保留於main 63304d2fb11723064fc8e93b2b78c8aced58892b 的CURRENT.md Git歷史與開發驗收JSON。
+### 效率版本收尾已完成（2026-12-08）
+- 最新程式65a8951eb5d1e076030d5d3a4d19dd6dd4f3a620；已核驗最新驗收提交896b60ca349f06f4b852bbd9aeb21bc364f52479。保留Git固定commit快照、live head/ref non-force guard、Drive stable read前後metadata及hash、寫前寫後live版本、partial shard CAS與全量重掃必要核對。快取僅同一git adapter instance，非正式跨批共享快取。
+- isolation_budget.js及整合：180秒操作邊界、40次UrlFetch、100次Advanced Drive、40次邏輯blob讀取；各自計數，不冒充官方配額。遇429或明確限流，尊重Retry-After/Git reset並保存cooldown；每日配額錯誤保守一小時後可再檢查，不宣稱配額重置時間。不重試模糊HTTP寫入。Git ref寫入前留8 fetch/16 drive/8 blob與30秒讀回預算；中途限流可能阻止收據，使用既有durable intent重跑核對。預算暫停不誤標來源已變；實際provider回應與中斷尚待雲端驗收。正式每日調度仍待接入，不能宣稱V3配額已改善。
+- 9組165項完整離線回歸從Git讀回重跑：32 policy、16 ledger、22 persistence、13 authority、33 control/semantic、7 checkpoint efficiency、18 transfer、12 GAS transport/efficiency、12 isolation budget。真SHA256標準向量驗證；外部IO仍mock，Git測試digest為模擬。效率測試數字不變：首次Git全樹4→2、重跑2→1，Drive raw4→1、metadata8→5，5239筆清冊單檔36→5、空閒35→1、空閒不寫。正式初始盤點/重掃末頁與稽核仍全讀。
+- 用實際V3核驗備份重新組裝，Code 45626字元、SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972；manifest canonical JSON SHA256 256c0b694dd4c238d602cb988cf2880c6a6e5a204dfc5278e218bd9d690683c9。語法、可重現性及import JSON roundtrip均通過。實際Drive既有隔離控制資料夾保存native Doc JSON載體 `NOVEL_V5_PRIVATE_隔離匯入JSON_65a8951_未安裝`（46993字元ASCII escaped JSON）；核對parent及讀回解析Code與manifest完全一致。原生Script尚未安裝，owner-only權限須runtime重驗。私有ID不放公開Git。舊40787字元bundle不再是現行候選。
+- 原生Apps Script API授權仍是實際阻塞：官方projects.updateContent可替換HEAD（https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent），需啟用Apps Script API並授予應用script.projects等必要scope（https://developers.google.com/apps-script/api/how-tos/enable）；當前Drive connector無原生Script寫入/執行action。此輪未嘗試繞過授權或付費、未修改任何正式Script或觸發器。不能只因可以讀備份就當作可寫。
+### 唯一現行下一步
+1. **安裝及執行已組裝的隔離傳輸bundle（不替換V3）。** 已完成效率優化的程式收尾，不重做前階段。先取得實際原生Script編輯授權（使用者需明確授權、選擇隔離專案，不交付token到chat）；若無法取得，明確BLOCKED並交付現成私人匯入包與最小必要操作，避免持續堆疊mock。先核對目標Script ID、原內容備份與無正式觸發器；寫入完整Code+manifest，readback hash；私有fixture設定、專用權限及token；執行synthetic文字/PNG雙向、重跑/中斷及收據，記錄實際API耗量。獨立Git-origin raw文字仍未完成，應以真raw輸送驗收，不以Docs等價替代。
+2. B層整合真實清冊/增量、registry、policy、new project、native bundle、語義及閱讀索引。隔離bundle尚不包含ledger/drive_inventory/semantic，故A傳輸通過不能代表B；正式日配額、跨批增量及完整資料發現要另驗。可合理並行不受部署阻塞的實作，但不能假裝A完成。
+3. 所有正式功能及真實驗收完成後才備份、分批切換正式V3，確認排程與全庫差分及可讀性；依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE，未知/缺件/錯分/無驗收證據不得宣告成功。
+本輪狀態：效率隔離候選BUILT_STAGED_NOT_DEPLOYED；整體PARTIAL；正式V3及小說Canon未改。歷史紀錄保留於main 2a8fbc892004278b74ee3ffefd7b8e92133c9076 的CURRENT.md Git歷史與開發驗收JSON。
