@@ -11,11 +11,15 @@ function bootstrap(V,store,registry){
  V.validate(registry);
  return store.transaction(null,()=>({schema:1,scope:'control',revision:0,registry:cp(registry),policy:{schema:1,revision:1,rules:[]},rows:{},receipts:{}}));
 }
-function change(store,expected,fn){
- return store.transaction(expected,old=>{
+function change(store,expected,fn,keys){
+ var mutate=old=>{
   if(!old||old.scope!=='control'||!old.registry||!old.policy)throw Error('invalid control state');
   var n=cp(old);fn(n);n.revision++;return n;
- });
+ };
+ return keys?store.transactionKeys(expected,keys,mutate):store.transaction(expected,mutate);
+}
+function readForSource(V,store,source){
+ var o=store.loadKeys([V.key(source)]);return o&&o.state;
 }
 function replacePolicy(store,expected,rules,operator){
  if(!operator||operator.ownerAuthorized!==true||!str(operator.receipt)||!Array.isArray(rules))throw Error('owner authorization required');
@@ -30,15 +34,15 @@ function replacePolicy(store,expected,rules,operator){
 function bind(V,store,expected,source,proof){
  var key=V.key(source);
  if(!proof||proof.key!==key||!str(source.version)||proof.version!==source.version||!hash(proof.sourceSha256)||proof.sourceSha256!==proof.destinationSha256||proof.sourceReadback!==true||proof.destinationReadback!==true||proof.liveVersionVerified!==true||!str(proof.receiptId)||!str(proof.representation)||!str(proof.projectId)||!str(proof.destination))throw Error('source binding requires exact version and project-local readback');
+ var receiptKey='binding:'+key+':'+source.version+':'+proof.representation;
  return change(store,expected,n=>{
   var project=n.registry.projects.find(p=>p.id===proof.projectId);
   if(!project||!proof.destination.startsWith(project.path+'/')||proof.destination.split('/').some(x=>x==='..'||x==='.'))throw Error('binding destination not in project');
   var old=n.rows[key];if(old&&old.projectId!==project.id)throw Error('cross-project binding change requires correction workflow');
-  var receiptKey='binding:'+key+':'+source.version+':'+proof.representation;
   if(n.receipts[receiptKey]&&JSON.stringify(n.receipts[receiptKey])!==JSON.stringify(proof))throw Error('binding receipt collision');
   n.receipts[receiptKey]=cp(proof);
   n.rows[key]={key,projectId:project.id,version:source.version,digest:proof.sourceSha256,representation:proof.representation,receiptId:proof.receiptId,status:'VERIFIED_VERSION'};
- });
+ },[key,receiptKey]);
 }
 function lookup(V,state,source,rep){
  var row=state.rows[V.key(source)];
@@ -57,6 +61,6 @@ function revalidate(V,A,state,source,classification,rep,e,grant){
  if(fields.some(k=>latest.grant[k]!==grant[k]))return {status:'BLOCKED_REISSUE_REQUIRED',reason:'GRANT_CHANGED'};
  return {status:'CURRENT_GRANT_VERIFIED',grant:latest.grant,controlRevision:state.revision};
 }
-return {bootstrap,replacePolicy,bind,lookup,register,revalidate};
+return {bootstrap,replacePolicy,bind,lookup,register,revalidate,readForSource};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Control;

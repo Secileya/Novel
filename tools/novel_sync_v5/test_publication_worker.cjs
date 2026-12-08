@@ -24,7 +24,7 @@ function run(V,A,C,E,P,M,B,L,S,W,registry,digest){
    getJournal:k=>journal[k],putJournal:(k,v)=>{journal[k]=v},destination:path=>dest[path]||null,destinationHead:()=>{if(flags.revokeBeforeWrite){flags.revokeBeforeWrite=false;policy([])}return String(writes)},
    createOnly:x=>{if(dest[x.path]||x.expectedHead!==String(writes))throw Error('CAS');writes++;dest[x.path]={bytes:x.bytes.slice(),sha256:x.sha256};if(flags.lost)throw Error('lost');if(flags.revokeAfterWrite)policy([])},
    readDestination:path=>dest[path]&&{bytes:flags.badDestination?[0]:dest[path].bytes,receiptId:'dest'},recordDifference:()=>{},refreshIndex:()=>{if(flags.indexFail)throw Error('index failed');indices++}};
-  const revision=()=>[cfg.revision,control.load().state.revision,control.load().state.policy.revision,'screen1'].join(':');
+  const revision=()=>[cfg.revision,control.loadHeader().state.registry.revision,control.loadHeader().state.policy.revision,'classification1','screen1'].join(':');
   const go=()=>under(()=>W.next(inv,'public','u'+now,()=>now,10000,j=>B.process(V,A,C,E,P,M,pub,j),null,{lane:'publication',policyRevision:revision()}));
   return {inv,control,cfg,meta,flags,go,privateRun,policy,rule,advance:n=>now+=n,stats:()=>({body,rawReads,writes,indices}),row:()=>inv.load().state.rows.a};
  }

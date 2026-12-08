@@ -68,11 +68,10 @@ function build(io,scope){
   });
  }
  function transaction(expected,fn){return transact(expected,null,fn);}
- function transactionKeys(expected,keys,fn){
-  if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');
-  return transact(expected,new Set(keys.map(bucket)),fn);
- }
- return {load,loadHeader,loadShard,scan,shardCount:N,transaction,transactionKeys};
+ function selectedKeys(keys){if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');return new Set(keys.map(bucket));}
+ function loadKeys(keys){return loadSelected(selectedKeys(keys));}
+ function transactionKeys(expected,keys,fn){return transact(expected,selectedKeys(keys),fn);}
+ return {load,loadHeader,loadShard,loadKeys,scan,shardCount:N,transaction,transactionKeys};
 }
 return {build,canonical};
 })();

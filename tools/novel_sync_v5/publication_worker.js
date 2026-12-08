@@ -22,7 +22,7 @@ function process(V,A,C,E,P,M,env,job){
  var after=inspect();if(!after||after.fingerprint!==before.fingerprint)return hold('SOURCE_OR_ANCESTRY_CHANGED');
  var source={provider:'drive',scope:job.scope,id:job.id,version:job.version,name:after.m.name},rep={sha256:p.sha256,label:'raw',mime:p.mime,bytes:p.bytes},key=V.key(source),bytes=obj.bytes,raw=null;
  if(['text/plain','text/markdown','application/json'].includes(rep.mime)&&env.decodeText){var decoded=env.decodeText(bytes);if(typeof decoded==='string'&&env.digestText(decoded)===rep.sha256)raw=decoded;}
- function loadControl(){var o=env.controlStore.load();return o&&o.state;}
+ function loadControl(){return C.readForSource(V,env.controlStore,source);}
  if(!loadControl())return hold('PRIVATE_CONTROL_NOT_INITIALIZED');
  function matches(x,st){return x&&x.key===key&&x.version===source.version&&x.sha256===rep.sha256&&x.label===rep.label&&x.mime===rep.mime&&x.registryRevision===st.registry.revision;}
  function evidence(live,st){

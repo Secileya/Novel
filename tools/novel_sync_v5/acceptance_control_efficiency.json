@@ -1,0 +1,40 @@
+{
+  "status": "PARTIAL",
+  "scope": "mock IO, deterministic test digest; old/new source with identical synthetic control state; not actual Drive API counts",
+  "base": "3d3c59b8d6b8fc12d738cb9d2d3f2e7560d15a4f",
+  "tests": [
+    "single-source control read uses manifest and one shard",
+    "partial binding avoids unrelated shard reads",
+    "full state after partial binding equals full transaction",
+    "unrelated binding preserved",
+    "stale partial revision rejected",
+    "immutable binding receipt collision rejected",
+    "new version keeps old binding receipt",
+    "invalid shard key denied"
+  ],
+  "counts": {
+    "fullRead": {
+      "reads": 17,
+      "writes": 0
+    },
+    "selectedRead": {
+      "reads": 2,
+      "writes": 0
+    },
+    "fullBind": {
+      "reads": 20,
+      "writes": 3
+    },
+    "partialBind": {
+      "reads": 6,
+      "writes": 3
+    }
+  },
+  "regressions": {
+    "publication": 25,
+    "controlSemantic": 33,
+    "persistence": 22
+  },
+  "notes": "Publication wake revision should include read, registry, public policy, classification and screening revisions, not unrelated successful binding revisions. Actual runner and per-source evidence adapter still pending.",
+  "productionChanged": false
+}
