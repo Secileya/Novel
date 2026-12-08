@@ -30,6 +30,12 @@ function run(V,A,C,M,S,r,digest){
  ok(M.validate(r,raw,{...result,quotes:['不存在的引文']}).status==='MODEL_EVIDENCE_INVALID','invented quotation rejected');
  ok(M.validate(r,raw,{...result,grant:true}).status==='MODEL_REJECTED','model cannot inject permissions');
  ok(M.validate(r,'芙蘭妮雅在場。', {...result,quotes:['芙蘭妮雅在場']}).status==='PROPOSAL_REVIEW','common character does not prove worldline');
+ const family=r.projects.find(p=>p.title==='家庭總檔');
+ for(const heading of ['《塞希莉雅 × 十日終焉》原著精讀筆記與創作專案總帳','塞希莉雅 ×《十日終焉》｜原著精讀筆記與創作專案總帳']){
+  const sample='\uFEFF'+heading+'\n本文件參照家庭總檔。';
+  ok(M.local(r,sample).join()===project.id,'real heading normalization: '+heading);
+ }
+ ok(!M.local(r,'普通正文\n這裡引用家庭總檔').includes(family.id),'body reference cannot become owner project');
  const parts=M.chunks('a'.repeat(99)+'😀'+'b'.repeat(200),100);ok(parts.map(x=>x.text).join('')==='a'.repeat(99)+'😀'+'b'.repeat(200)&&parts[0].text.length===99,'no surrogate split or missing text');
  fails(()=>M.request(r,src,rep,parts[0],{}),'disabled provider cannot prepare request');
  const cfg={enabled:true,externalProcessingApproved:true,providerTermsVerified:true,privateDataProtectionVerified:true,costBudgetApproved:true,provider:'fixture',model:'fixture-model',policyRevision:1};

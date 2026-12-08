@@ -5,15 +5,17 @@
 var NovelV5Semantic=(function(){
 'use strict';
 var REV='semantic-v1',KINDS=['chapter','setting','character','research','conversation','image','attachment','mixed','unknown'];
-var norm=s=>String(s||'').normalize('NFKC').toLowerCase();
+var norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s\uFEFF《》〈〉]/g,'');
 var hash=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
 function signatures(reg){
  return reg.projects.map(p=>({projectId:p.id,terms:[p.title].concat(p.aliases).filter(t=>norm(t).length>=4)}));
 }
 function local(reg,raw){
  if(typeof raw!=='string')return [];
- var prefix=raw.slice(0,3000);
- return signatures(reg).filter(p=>p.terms.some(t=>norm(prefix).includes(norm(t)))).map(p=>p.projectId);
+ // A reference in body prose is not proof of the document's own project.
+ var first=raw.split(/\r\n|\n|\r/).find(line=>line.replace(/\uFEFF/g,'').trim())||'';
+ var heading=norm(first.replace(/^\uFEFF/,'').replace(/^\s*#{1,6}\s+/,'').slice(0,240));
+ return signatures(reg).filter(p=>p.terms.some(t=>heading.startsWith(norm(t)))).map(p=>p.projectId);
 }
 function chunks(raw,size){
  if(typeof raw!=='string'||!Number.isSafeInteger(size)||size<100||size>12000)throw Error('invalid semantic chunk');
