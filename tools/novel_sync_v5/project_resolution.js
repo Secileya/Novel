@@ -107,18 +107,22 @@ function build(V,S,store,env){
   if(oldRes&&(oldRes.id!==res.id||oldRes.anchor!==res.anchor||norm(oldRes.title)!==norm(res.title)))throw Error('RESERVATION_COLLISION');
   var candidates=res?unique((titleRow?titleRow.candidates:[]).concat(res.id)):null;
   if(candidates&&candidates.length>64)throw Error('RESERVATION_TITLE_REVIEW_LIMIT');
-  var entry=Object.assign({},result,{reservationId:res?res.id:null,titleConflict:!!(candidates&&candidates.length>1)});
-  if(prior&&S.canonical(prior)===S.canonical(entry)&&(!res||oldRes))return entry;
+  var now=env.now?env.now():0,context=env.contextRevision?env.contextRevision():'local-v1';
+  if(!Number.isFinite(now)||typeof context!=='string'||!context||context.length>160)throw Error('RESOLUTION_CACHE_CONTEXT');
+  var entry=Object.assign({},result,{reservationId:res?res.id:null,titleConflict:!!(candidates&&candidates.length>1),contextRevision:context,checkedAt:now});
+  if(prior&&prior.checkedAt<=now&&now-prior.checkedAt<21600000&&S.canonical(prior)===S.canonical(Object.assign({},entry,{checkedAt:prior.checkedAt}))&&(!res||oldRes))return prior;
   function mutate(st){st.rows[rowKey]=entry;if(res){st.rows[rkey]=oldRes||res;st.rows[tkey]={kind:'title_index',title:norm(res.title),candidates};}st.revision++;return st;}
   if(!h)store.transaction(null,()=>mutate({schema:1,scope:SCOPE,revision:-1,rows:{},receipts:{}}));
   else store.transactionKeys(h.state.revision,keys,mutate);
   return entry;
  }
  function reservation(anchor,t){check();var k=digest(['reservation',anchor,norm(t)]),tk=digest(['reservation-title',norm(t)]),x=store.loadKeys([k,tk]);if(!x||!x.state.rows[k])return null;var r=x.state.rows[k],v=x.state.rows[tk];if(!v||!v.candidates.includes(r.id))throw Error('RESERVATION_INDEX_INVALID');return Object.assign({},r,{titleConflict:v.candidates.length!==1});}
- function read(reg,source,rep){check();var k=digest(['resolution',V.key(source),rep.label]),x=store.loadKeys([k]),r=x&&x.state.rows[k];
-  if(!r||r.sourceVersion!==source.version||r.sha256!==rep.sha256||r.mime!==rep.mime||r.bytes!==rep.bytes||r.registryRevision!==reg.revision||r.permissionRevision!==env.permissionRevision()||!env.authorized(source,rep)||!env.liveMatches(source,rep))return null;
+ function peek(reg,source,rep){check();var k=digest(['resolution',V.key(source),rep.label]),x=store.loadKeys([k]),r=x&&x.state.rows[k],now=env.now?env.now():0,context=env.contextRevision?env.contextRevision():'local-v1';
+  return r&&r.classifier===REV&&r.sourceVersion===source.version&&r.sha256===rep.sha256&&r.mime===rep.mime&&r.bytes===rep.bytes&&r.registryRevision===reg.revision&&r.permissionRevision===env.permissionRevision()&&r.contextRevision===context&&Number.isFinite(r.checkedAt)&&r.checkedAt<=now&&now-r.checkedAt<21600000?r:null;}
+ function read(reg,source,rep){var r=peek(reg,source,rep);
+  if(!r||!env.authorized(source,rep)||!env.liveMatches(source,rep))return null;
   if(r.reservationId){var v=reservation(r.newProject.anchor,r.newProject.title);if(!v||v.id!==r.reservationId)throw Error('RESERVATION_READBACK');return Object.assign({},r,{titleConflict:v.titleConflict});}return r;}
- return {resolve,read,reservation};
+ return {resolve,read,reservation,peek};
 }
 return {analyze,build,textEvidence,screen,REV,SCOPE};
 })();

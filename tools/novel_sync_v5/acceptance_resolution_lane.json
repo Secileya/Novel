@@ -1,0 +1,59 @@
+{
+  "status": "PARTIAL",
+  "base": "4ed4c017b3eaacafba3e3b01cf192a68c7492531",
+  "scope": "offline mocked receipt/queue/private IO, no installation; candidate GAS entrypoint",
+  "tests": {
+    "resolution": [
+      "short exact declaration routes outside root",
+      "private routing no publication grant",
+      "filename and body mention not enough",
+      "multiple projects held",
+      "unknown worldline held",
+      "worldline and version label without Canon",
+      "verified ancestor routes attachment",
+      "ancestor versus declaration held",
+      "new declaration not merged into existing folder",
+      "dialogue declaration not identity",
+      "credential warning without secret text",
+      "no warning is not clearance",
+      "durable provisional identity",
+      "reservation retry no write",
+      "same title independent anchors not merged",
+      "title alone cannot register",
+      "verified Git root anchors reservation",
+      "same verified new root shares identity",
+      "verified existing path routes private file",
+      "unverified source archive held",
+      "exact private routing receipt",
+      "old route not current after version change",
+      "old permission revision not current",
+      "shared raw denied",
+      "raw digest mismatch denied",
+      "revoked local processing denied",
+      "stale source denied",
+      "interrupted checkpoint fails closed",
+      "prior routing survives interruption",
+      "writer lock required"
+    ],
+    "lane": [
+      "Drive current private receipt selected",
+      "old Drive version not selected",
+      "removed Drive source not selected",
+      "Git reverse verified receipt selected",
+      "historical Git receipt not current",
+      "bounded lane automatically processes receipt",
+      "idle cursor avoids rescans",
+      "fresh resolution avoids raw re-read",
+      "failed raw remains review and other shards proceed",
+      "failed resolution retried in next scan"
+    ]
+  },
+  "limitations": [
+    "Explicit local classification approval and owner registry required; not configured or deployed",
+    "Only existing current private raw receipts; large/native and long text or images lack full semantic analysis",
+    "Folder bindings must be owner-verified; unknown sources remain private review",
+    "No actual formal project registration, destination import or publication authority",
+    "6h local cache; source config invalidation; periodic full raw audit and quota pending"
+  ],
+  "productionChanged": false
+}
