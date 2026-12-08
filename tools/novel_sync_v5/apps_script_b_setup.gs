@@ -11,6 +11,7 @@ function config(c,writer){
 }
 function prepare(G,env,c){
  config(c,env.writerId);if(!env.held()||env.hasAState())throw Error('B_REQUIRES_SEPARATE_SCRIPT');
+ ['NOVEL_V5_INVENTORY_ENABLED','NOVEL_V5_PRIVATE_SOURCE_ENABLED','NOVEL_V5_PUBLICATION_FIXTURE_ENABLED'].forEach(k=>{var old=env.get(k);if(old!==null&&old!=='true')throw Error('SETUP_EXISTING_CONFIG_CONFLICT');});
  var root=env.rootId();if(!id(root))throw Error('root unverified');
  var tag=env.digestText(JSON.stringify(['novel-v5-b-setup-v1',env.writerId,c.branch]));
  if(!/^[a-f0-9]{64}$/.test(tag))throw Error('setup digest invalid');
@@ -47,6 +48,7 @@ function prepare(G,env,c){
 function choose(h,row,c,W){
  if(!h||h.phase!=='LIVE'||h.complete!==true)return 'inventory';
  if(!row||row.epoch!==h.epoch)return 'inventory';
+ if(['UNAVAILABLE_KEEP_HISTORY','NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY'].includes(row.status))return 'hold';
  if(row.version!==c.sourceVersion||row.name!==NovelV5BSetup.fixtureName||row.mime!=='text/plain'||row.parents.length!==1||row.parents[0]!==c.sourceFolderId)return 'hold';
  if(row.work&&row.work.status==='PRIVATE_PENDING'&&row.work.identity===W.identity(h,row)&&row.work.privateKey&&row.privateReceipts&&row.privateReceipts[row.work.privateKey])return 'publication';
  return 'private';

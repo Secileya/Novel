@@ -72,10 +72,10 @@ function step(V,A,C,E,P,M,B,S,W,G,io,inventory,env,cfg){
   screen,projectEvidence:()=>attestation&&attestation.project,
   getJournal:audit.getJournal,putJournal:audit.putJournal,destination:git.read,destinationHead:git.head,
   createOnly:git.createOnly,readDestination:git.read,recordDifference:r=>audit.event('difference',r),refreshIndex:r=>audit.event('index',r)};
- var r=W.next(queue,'fixture_publication',nonce,now,240000,j=>{heldJob=j;try{return B.process(V,A,C,E,P,M,workerEnv,j);}finally{heldJob=null;}},null,{lane:'publication',policyRevision:revision});
+ var r=W.selected(queue,'fixture_publication',nonce,now,240000,j=>{heldJob=j;try{return B.process(V,A,C,E,P,M,workerEnv,j);}finally{heldJob=null;}},row.id,{lane:'publication',policyRevision:revision});
  // This private audit index is not the public project index.
  if(r.status==='REPRESENTATION_VERIFIED')return safe('FIXTURE_REPRESENTATION_VERIFIED');
- if(r.status==='IDLE'||r.status==='IDLE_CACHED'){
+ if(r.status==='SELECTED_SOURCE_HELD'){
   var actual=queue.loadKeys([row.id]).state.rows[row.id];
   return safe(actual.work.status==='REPRESENTATION_VERIFIED'?'FIXTURE_ALREADY_VERIFIED':'FIXTURE_HELD');
  }

@@ -30,6 +30,7 @@ function run(Q,S,L,W,G,digest){
  ok(Q.choose(h,row,c,W)==='private','fixture stage selects private lane');
  ok(Q.choose(h,{...row,version:'2'},c,W)==='hold','changed fixture held');
  ok(Q.choose(h,null,c,W)==='inventory','missing fixture requires inventory');
+ ok(Q.choose(h,{...row,status:'UNAVAILABLE_KEEP_HISTORY'},c,W)==='hold','removed fixture held rather than retried');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

@@ -1,7 +1,7 @@
 {
   "status": "PARTIAL",
-  "base": "aa00d2263318a2ae73284c2c37cb6a9f17f514ef",
-  "scope": "mock provider and test digest; setup and selected queue path authored, no deployment",
+  "base": "bf77d70bfb8a1e632ee6aba32d651bc87522edfa",
+  "scope": "offline mock provider; deterministic test digest; no deployment",
   "tests": [
     "create separate private control/source folders and exact synthetic raw",
     "only one synthetic source read authorized",
@@ -21,7 +21,8 @@
     "selected missing source not claimed",
     "fixture stage selects private lane",
     "changed fixture held",
-    "missing fixture requires inventory"
+    "missing fixture requires inventory",
+    "removed fixture held rather than retried"
   ],
   "remaining": [
     "actual V3-backed bundle construction and private carrier readback",
