@@ -1,0 +1,42 @@
+{
+  "status": "PARTIAL",
+  "base": "d43f8f42de4562e020e250f7022b8dc6a72de99b",
+  "scope": "offline Git service mock; actual GAS adapter authored, no deployment; deterministic test hashes; built-in synthetic text only",
+  "tests": [
+    "main cannot be fixture branch",
+    "wrong script rejected",
+    "wrong repository rejected",
+    "explicit fixture approval required",
+    "exact fixture transfer with both live authority fences",
+    "destination readback exact",
+    "existing destination cannot be overwritten",
+    "canonical path denied",
+    "canonical denial before public blob",
+    "arbitrary bytes denied even with matching hash",
+    "unapproved bytes never uploaded",
+    "missing live guard denied",
+    "revocation before public blob stops upload",
+    "no blob after early revocation",
+    "revocation before ref stops commit publication",
+    "only synthetic orphan blob after late revocation",
+    "concurrent head change before blob stops upload",
+    "head mismatch before upload",
+    "concurrent head change before ref stops update",
+    "no force update on head change",
+    "truncated tree fails closed",
+    "symlink ancestor denied",
+    "insufficient reserve stops write",
+    "no blob on budget pause",
+    "lost ref response leaves ambiguous intent",
+    "lost ref response recovered by pinned readback",
+    "wrong returned Git bytes rejected",
+    "Git operations require writer lock"
+  ],
+  "remaining": [
+    "Wire selected fixture publication runner to actual B inventory/private raw and durable control/evidence store",
+    "Cloud service quota and provider readback tests",
+    "Production Git adapter with approved sources, production scope and safe publication governance",
+    "Actual reading index and reverse discovery"
+  ],
+  "productionChanged": false
+}
