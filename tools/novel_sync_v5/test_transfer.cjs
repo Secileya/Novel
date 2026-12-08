@@ -23,6 +23,8 @@ function run(V,A,C,E,r,digest){
  x=make();x.flags.noPrivateReceipt=true;ok(go(x).status==='PRIVATE_PRESERVATION_PENDING'&&x.stats().writes===0,'missing private receipt blocks writes');
  x=make();x.flags.revokeAfterWrite=true;ok(go(x).status==='HISTORICAL_VERSION_VERIFIED_POLICY_CHANGED'&&x.stats().writes===1&&x.stats().indices===0,'revocation after commit blocks index, keeps actual historical write visible in journal');
  x=make();x.flags.sourceAfterWrite=true;ok(go(x).status==='HISTORICAL_VERSION_VERIFIED_SOURCE_CHANGED'&&x.stats().writes===1&&x.stats().indices===0,'source change after commit prevents stale index');
+ x=make();let recorded=0;x.io.recordDestination=()=>{recorded++};x.flags.revokeAfterWrite=true;ok(go(x).status==='HISTORICAL_VERSION_VERIFIED_POLICY_CHANGED'&&recorded===1,'historical receipt before postwrite policy check');
+ x=make();x.io.recordDestination=()=>{throw Error('receipt failed')};fails(()=>go(x),'destination receipt failure prevents current index');ok(x.stats().indices===0,'no current index before durable lineage');
  x=make();x.flags.defer=true;fails(()=>go(x),'budget pause propagates instead of incorrect source change');ok(x.stats().writes===0&&Object.keys(x.journal).length===0,'budget pause before source leaves journal untouched');
  return names;
 }

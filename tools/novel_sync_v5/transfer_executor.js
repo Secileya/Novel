@@ -58,6 +58,7 @@ function execute(V,A,C,io,request){
   }
   var read=io.readDestination(action.path);
   if(!read||read.bytes.length!==rep.bytes||io.digestBytes(read.bytes)!==rep.sha256)return record('DESTINATION_READBACK_PENDING',{path:action.path,privateReceipt:saved.receiptId});
+  if(io.recordDestination)io.recordDestination({jid,key,source:live.source,rep,path:action.path,projectId:project.id,read,privateReceipt:saved.receiptId});
   var after=io.loadControl(),afterEvidence=io.evidence(live,after);
   if(!afterEvidence||!io.liveMatches(live.source,rep,afterEvidence))return record('HISTORICAL_VERSION_VERIFIED_SOURCE_CHANGED',{path:action.path,privateReceipt:saved.receiptId});
   if(C.revalidate(V,A,after,live.source,classification,rep,afterEvidence,grant.grant).status!=='CURRENT_GRANT_VERIFIED')return record('HISTORICAL_VERSION_VERIFIED_POLICY_CHANGED',{path:action.path,privateReceipt:saved.receiptId});

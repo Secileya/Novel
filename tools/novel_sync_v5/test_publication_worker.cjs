@@ -25,7 +25,7 @@ function run(V,A,C,E,P,M,B,L,S,W,registry,digest){
    createOnly:x=>{if(dest[x.path]||x.expectedHead!==String(writes))throw Error('CAS');writes++;dest[x.path]={bytes:x.bytes.slice(),sha256:x.sha256};if(flags.lost)throw Error('lost');if(flags.revokeAfterWrite)policy([])},
    readDestination:path=>dest[path]&&{bytes:flags.badDestination?[0]:dest[path].bytes,receiptId:'dest'},recordDifference:()=>{},refreshIndex:()=>{if(flags.indexFail)throw Error('index failed');indices++}};
   const revision=()=>[cfg.revision,control.loadHeader().state.registry.revision,control.loadHeader().state.policy.revision,'classification1','screen1'].join(':');
-  const go=()=>under(()=>W.next(inv,'public','u'+now,()=>now,10000,j=>B.process(V,A,C,E,P,M,pub,j),null,{lane:'publication',policyRevision:revision()}));
+  const go=()=>under(()=>W.next(inv,'public','u'+now,()=>now,10000,j=>B.process(V,A,C,E,P,M,{...pub,strictProvenance:!!flags.strict},j),null,{lane:'publication',policyRevision:revision()}));
   return {inv,control,cfg,meta,flags,go,privateRun,policy,rule,advance:n=>now+=n,stats:()=>({body,rawReads,writes,indices}),row:()=>inv.load().state.rows.a};
  }
  let x=fixture();ok(x.row().work.status==='PRIVATE_PENDING'&&x.stats().body===1,'private worker feeds durable publication queue');
@@ -54,6 +54,7 @@ function run(V,A,C,E,P,M,B,L,S,W,registry,digest){
  x=fixture();x.flags.indexFail=true;ok(x.go().status==='LEASED_RECOVERY_REQUIRED'&&x.stats().writes===1,'index interruption not marked complete');
  x.flags.indexFail=false;x.advance(10000);ok(x.go().status==='REPRESENTATION_VERIFIED'&&x.stats().writes===1,'index interruption recovery keeps original bytes');
  x=fixture();x.flags.echo=true;ok(x.go().status==='PRIVATE_PENDING'&&x.stats().rawReads===0&&x.stats().writes===0,'known replica fenced even with earlier private receipt');
+ x=fixture();x.flags.strict=true;ok(x.go().status==='PRIVATE_PENDING'&&x.stats().writes===0,'strict production guard holds edited known output');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module)console.log(JSON.stringify(run(require('./policy_core.js'),require('./scope_authority.js'),require('./control_state.js'),require('./transfer_executor.js'),require('./source_worker.js'),require('./semantic_evidence.js'),require('./publication_worker.js'),require('./ledger_core.js'),require('./checkpoint_store.js'),require('./work_queue.js'),require('./project_registry.json'),s=>require('node:crypto').createHash('sha256').update(s).digest('hex')),null,2));}

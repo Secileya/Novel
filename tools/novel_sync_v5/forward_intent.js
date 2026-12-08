@@ -20,7 +20,7 @@ function build(S,env){
   set(pointer(jid));return j;
  }
  function complete(j,actual){
-  locked();var w=j.witness,a=w.approval;
+  locked();var stored=j&&env.getJournal(j.jid);if(!stored||S.canonical(stored)!==S.canonical(j)||key(j.witness)!==j.jid)throw Error('FORWARD_INTENT_NOT_DURABLE');var w=j.witness,a=w.approval;
   if(!actual||actual.path!==w.path||actual.sha256!==a.sha256||!actual.bytes||actual.bytes.length!==a.bytes||env.digestBytes(actual.bytes)!==a.sha256||!hex40(actual.blob)||!hex40(actual.commit)||actual.mode!=='100644'||env.gitSha(actual.bytes)!==actual.blob)throw Error('FORWARD_INTENT_DESTINATION_UNVERIFIED');
   // Historical lineage is preserved even if owner authorization/source changes
   // after the already-completed write. No current index or grant is produced.

@@ -15,7 +15,7 @@ function process(V,A,C,E,P,M,env,job){
  if(!p||p.sourceId!==job.id||p.version!==job.version||p.representation!=='raw'||p.mime!==job.metadata.mime||p.objectId!==w.privateReceipt||!id(p.objectId)||p.key!==w.privateKey||!hash(p.key)||!hash(p.sha256)||p.readbackVerified!==true||!Number.isSafeInteger(p.bytes)||p.bytes<0)return hold('PRIVATE_PROOF_INVALID');
  if(env.digestText(JSON.stringify(['drive',job.scope,job.id,job.version,p.sha256,'raw',p.mime]))!==p.key)return hold('PRIVATE_PROOF_KEY_MISMATCH');
  var cfg;try{cfg=P.config(env.currentConfig(),env.writerId);}catch(e){if(e&&e.v5Deferred)throw e;return hold('READ_POLICY_DISABLED_OR_INVALID');}var cfgKey=JSON.stringify(cfg);
- function inspect(){fence();var c=P.config(env.currentConfig(),env.writerId);if(JSON.stringify(c)!==cfgKey)return null;var a=P.inspect(env,c,job);return a.reason||a.n!==p.bytes||env.provenance&&['VERIFIED_REPLICA_NO_ECHO','KNOWN_DERIVED_REVIEW'].includes(env.provenance(a.m).status)?null:a;}
+ function inspect(){fence();var c;try{c=P.config(env.currentConfig(),env.writerId);}catch(e){if(e&&e.v5Deferred)throw e;return null;}if(JSON.stringify(c)!==cfgKey)return null;var a=P.inspect(env,c,job);if(a.reason||a.n!==p.bytes)return null;if(env.provenance){var status=env.provenance(a.m).status;if(['VERIFIED_REPLICA_NO_ECHO','KNOWN_DERIVED_REVIEW'].includes(status)||env.strictProvenance===true&&status!=='NO_RECEIPT')return null;}return a;}
  var before=inspect();if(!before)return hold('LIVE_READ_SCOPE_OR_SOURCE_UNVERIFIED');
  var obj;try{obj=env.readPrivate(p);}catch(e){if(e&&e.v5Deferred)throw e;if(/^PRIVATE_/.test(String(e&&e.message||'')))return hold('PRIVATE_OBJECT_RECHECK_REQUIRED');throw e;}fence();
  if(!obj||obj.objectId!==p.objectId||obj.key!==p.key||obj.mime!==p.mime||obj.ownerOnly!==true||obj.identityVerified!==true||!obj.bytes||obj.bytes.length!==p.bytes||env.digestBytes(obj.bytes)!==p.sha256)return hold('PRIVATE_RAW_READBACK_FAILED');
@@ -54,6 +54,7 @@ function process(V,A,C,E,P,M,env,job){
   liveMatches:(s,r,t)=>!!t&&t.liveVerified===true&&t.key===key&&t.version===source.version&&t.digest===rep.sha256,
   destination:path=>env.destination(path),destinationHead:()=>env.destinationHead(),createOnly:x=>{guard();env.createOnly(x,guard);},readDestination:path=>env.readDestination(path),
   recordDifference:r=>{guard();env.recordDifference(r);},refreshIndex:r=>{guard();env.refreshIndex(r);}};
+ if(env.recordDestination)io.recordDestination=r=>env.recordDestination(r,after.m);
  var result=E.execute(V,A,C,io,{source,rep});
  if(result.status!=='REPRESENTATION_VERIFIED')return hold(result.reason||result.status);
  var st=guard(),old=C.lookup(V,st,source,rep);

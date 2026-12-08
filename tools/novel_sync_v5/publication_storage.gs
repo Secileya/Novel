@@ -124,7 +124,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Publication
  */
 function novelV5PublicationServices_(folder,writer,held,privateIO){
  if(ScriptApp.getScriptId()!==writer||typeof held!=='function'||!held())throw Error('publication writer not held');
- function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:'id,name,mimeType,version,parents,modifiedTime,size,trashed,ownedByMe,shared,driveId,shortcutDetails,capabilities(canDownload),appProperties',supportsAllDrives:true}));}
+ function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:'id,name,mimeType,version,parents,modifiedTime,size,sha256Checksum,trashed,ownedByMe,shared,driveId,shortcutDetails,capabilities(canDownload),appProperties',supportsAllDrives:true}));}
  function permissions(id){return novelV5Call_('drive',()=>Drive.Permissions.list(id,{fields:'nextPageToken,permissions(type,role)',supportsAllDrives:true}));}
  function digestBytes(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');}
  var readPrivate=NovelV5PublicationStorage.rawReader({held,meta,permissions,digestBytes,raw:id=>novelV5Call_('blob',()=>DriveApp.getFileById(id).getBlob().getBytes())},folder,writer);
