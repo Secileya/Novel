@@ -1,0 +1,322 @@
+{
+  "date": "2026-12-09",
+  "status": "PARTIAL",
+  "pinnedMain": "a54899d2a6379a6916090d1ebcd2e4d55ec3e554",
+  "fixedCandidate": "4165edf0d041ad4f7f021ef7f5486d33d2e68438",
+  "family": {
+    "rows": [
+      {
+        "name": "00_最新版閱讀導航.md",
+        "blob": "35f222990e56d985d7f92725c227a2eb2bf24816",
+        "bytes": 5844,
+        "status": "RAW_BLOB_EXACT_IN_NEW_PRIVATE_DERIVED_BACKUP"
+      },
+      {
+        "name": "01_最新版閱讀分卷_001.md",
+        "blob": "e41f90243b57983c5e3730d0a2514adb7c053b2a",
+        "bytes": 61810,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_002.md",
+        "blob": "d0b0609f5ab2e8ecfc5b6b6122d811092ff3565f",
+        "bytes": 56722,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_003.md",
+        "blob": "7ed79baf88e7ea97c9970bf37c7d93db0b63a8a2",
+        "bytes": 67001,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_004.md",
+        "blob": "708b1278753634f9714d0daf05108af7a4094ffc",
+        "bytes": 68404,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_005.md",
+        "blob": "451c16c2690f932e70ecb97cd4d46f119f9ee1af",
+        "bytes": 67770,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_006.md",
+        "blob": "b5b3468e054eb148e1fd7a04279309379ef20058",
+        "bytes": 57108,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_007.md",
+        "blob": "9dae1b69b20d5ae12b838ebb7cb7c849b322a7a8",
+        "bytes": 56425,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_008.md",
+        "blob": "6bdbdffa1509db8c9f00b9229905461177caa20e",
+        "bytes": 56008,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_009.md",
+        "blob": "b486ea40fb24fa6423cbd1507fade908d655f7e3",
+        "bytes": 56016,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_010.md",
+        "blob": "a5bc19801241747625c77e9cbdc429d5c3ef8d2d",
+        "bytes": 53808,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_011.md",
+        "blob": "eaea4a425acdc53d60238a97c3c8158526e30fe6",
+        "bytes": 38945,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_012.md",
+        "blob": "16b36f422af73f3fbd1c969401d8675993a7fe55",
+        "bytes": 61985,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_013.md",
+        "blob": "6363b7518d721e0ded035b90e08ced958ab327ea",
+        "bytes": 57332,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_014.md",
+        "blob": "263e87af1fc0b30005b8ca5ad0b722cdea4b672d",
+        "bytes": 63224,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_015.md",
+        "blob": "112b3919ffaff0fd28a5236fa428c29bfdf0d72c",
+        "bytes": 68550,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_016.md",
+        "blob": "8de597d3cfa2ed46c17601846a5328553759019f",
+        "bytes": 56037,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_017.md",
+        "blob": "8d9031ad79a41069575e15b8316dfbc84630d1d1",
+        "bytes": 45341,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_018.md",
+        "blob": "d5c884b09fa0a48571cd4ccf69f0b74baa229e2e",
+        "bytes": 52381,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_019.md",
+        "blob": "17b9bdefc2f35d825627b4c556421f7da6c95246",
+        "bytes": 55698,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_020.md",
+        "blob": "7e7b16cb149f07e4346f9947c60f1e42e4313c9a",
+        "bytes": 59636,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_021.md",
+        "blob": "b2fae003603d4b8a211337310b03eb16b7797c93",
+        "bytes": 57221,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_022.md",
+        "blob": "fa0a36cd98ab18e98dd38532a9a2689773b080d3",
+        "bytes": 57711,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_023.md",
+        "blob": "95fca0a1fa20d37bb1fc185efb8aea81c50428a8",
+        "bytes": 56277,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "01_最新版閱讀分卷_024.md",
+        "blob": "42aca5cc9784caebe8d9c1481d9ae10b7e98c387",
+        "bytes": 56658,
+        "status": "RAW_BLOB_EXACT_IN_NEW_PRIVATE_DERIVED_BACKUP"
+      },
+      {
+        "name": "01_最新版閱讀分卷_025.md",
+        "blob": "8da49ac8741739f043d690910285bcc7f35b5661",
+        "bytes": 41738,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      },
+      {
+        "name": "README.md",
+        "blob": "59cc49f5b2360e460baa4b595c81bb07349eb6c9",
+        "bytes": 1378,
+        "status": "WRAPPED_PAYLOAD_BYTES_EXACT"
+      }
+    ],
+    "summary": {
+      "expected": 27,
+      "wrappedPayloadExact": 25,
+      "newRawDerivedBackups": 2,
+      "all27Recoverable": true,
+      "wrappedPayloadBytes": 1374526,
+      "rawBackupBytes": 62502
+    },
+    "method": "Actual Drive raw downloads, Git blob SHA1 over exact bytes after known V3 wrapper, sizes checked against pinned tree; separate Python hashlib verification of 25 mounted raw files. Master separately downloaded and independently verified against pinned Git blob and Drive provider SHA256. Reconstructed 024 from exact master byte range and pinned generated header; reconstructed navigation from exact 25 slice boundaries, source hashes and pinned generator rules; both matched Git blob and were separately uploaded in owner-only project subfolder, then downloaded and verified again. Original native reading objects retained.",
+    "master": {
+      "bytes": 1409433,
+      "blob": "d3f05e8a4df2e962cda67b70d5b86ab125ab1150",
+      "sha256": "fd39725a83863e7c2fbd5b4aad60e3ef5bd94802c3d170f078e99ecb3c817cc5",
+      "slicesReconstructExactly": 25
+    },
+    "backupDigests": [
+      {
+        "name": "navigation",
+        "blob": "35f222990e56d985d7f92725c227a2eb2bf24816",
+        "bytes": 5844,
+        "sha256": "852d690269d651880f4d99b217357ac8cd4fc53dcec689406bee9ab34e3c4b44"
+      },
+      {
+        "name": "024",
+        "blob": "42aca5cc9784caebe8d9c1481d9ae10b7e98c387",
+        "bytes": 56658,
+        "sha256": "a28cc8d44df3a8c8d3e81bc7f2042394b2b40878a27e60f465b57d8b4dbbc7c8"
+      }
+    ],
+    "backupFolderName": "V5_閱讀衍生原件補備_d3f05e8_非正式來源",
+    "backupPolicy": "Manual derived backup only, never eligible as a new creative source or Canon. Existing V3/undeployed V5 no-echo enforcement for new folder not independently verified; explicit path/identity review required before automated source adoption."
+  },
+  "projects": [
+    {
+      "project": "易楓式爽文（重啟線）",
+      "files": [
+        {
+          "path": "小說/易楓式爽文（重啟線）/00_專案交接.md",
+          "blob": "86d5c4b7ca9a8d7c6b83f73319ec1f92fa1417c9",
+          "bytes": 348,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/易楓式爽文（重啟線）/01_章節/第一章_石頭為什麼在哭.md",
+          "blob": "a7bf6618608b12db8ce03a228e41a7bc3db5d327",
+          "bytes": 18716,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/易楓式爽文（重啟線）/01_章節/第二章_山門記起了自己的名字.md",
+          "blob": "671ebd783ec74d7ae491c732d027afbb5d16866b",
+          "bytes": 18608,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/易楓式爽文（重啟線）/03_世界觀設定/易楓式爽文世界線_重啟基準.md",
+          "blob": "b3e01f120b70c047a1fc838564f7e13f143787f8",
+          "bytes": 10850,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/易楓式爽文（重啟線）/03_世界觀設定/易楓式爽文世界觀_境界勢力地域與飛升.md",
+          "blob": "722d92efda4014095f2a9568574036984d44c00a",
+          "bytes": 17428,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/易楓式爽文（重啟線）/04_連續性與索引/世界線連續性索引.md",
+          "blob": "e207b7e4c76e1cb4391cec2d1b696506f7fe244e",
+          "bytes": 7889,
+          "status": "RAW_BLOB_EXACT"
+        }
+      ]
+    },
+    {
+      "project": "十日終焉×塞希莉雅",
+      "files": [
+        {
+          "path": "小說/十日終焉×塞希莉雅/Drive原生來源封存/SOURCES.json",
+          "blob": "9820ab3f68ac7628df8c4cc616f7c09dc623154a",
+          "bytes": 2081,
+          "status": "RAW_BLOB_EXACT",
+          "manualSupplement": true,
+          "storedMime": "text/plain"
+        },
+        {
+          "path": "小說/十日終焉×塞希莉雅/Drive原生來源封存/根目錄創作原件/1-ypKyKAR_JiH7LKvAYpvnBiA0GNHuDubXzrv7BAxkk8/1d8031e3fda6fcb44640316410a37ebf7840e3b6/十日終焉×塞希莉雅｜原著精讀與創作總帳.txt",
+          "blob": "1d8031e3fda6fcb44640316410a37ebf7840e3b6",
+          "bytes": 13032,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/十日終焉×塞希莉雅/Drive原生來源封存/根目錄創作原件/18k4BbOgIP5MUVDM8qVsQBolx_LFZpPgtyZywdhtPSA8/3d370c546cd159b18f03712a58be411f415c961f/塞希莉雅×十日終焉｜原著精讀筆記與創作專案總帳.txt",
+          "blob": "3d370c546cd159b18f03712a58be411f415c961f",
+          "bytes": 19023,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/十日終焉×塞希莉雅/Drive原生來源封存/根目錄創作原件/1mCr6fvssvqM7lPx1Kuj3jw1Ky0TkfVIcBQN3czefKvM/3321c0dcb991113cd75090cbd06a19b33653582f/塞希莉雅×十日終焉｜原著精讀筆記與創作專案總帳.txt",
+          "blob": "3321c0dcb991113cd75090cbd06a19b33653582f",
+          "bytes": 20130,
+          "status": "RAW_BLOB_EXACT"
+        },
+        {
+          "path": "小說/十日終焉×塞希莉雅/README.md",
+          "blob": "569f2977c8b9da766c29d22df98aba2bccf7000e",
+          "bytes": 1788,
+          "status": "RAW_BLOB_EXACT"
+        }
+      ]
+    }
+  ],
+  "tenDayNative": {
+    "exportsChecked": 3,
+    "exactExportBlob": 3,
+    "modifiedTimesMatched": 3,
+    "ownerOnly": 3,
+    "scope": "Current native text/plain exports match pinned archived representations; formatting/history not asserted",
+    "manualManifest": {
+      "bytes": 2081,
+      "blob": "9820ab3f68ac7628df8c4cc616f7c09dc623154a",
+      "sha256": "2ba0910aa89368f58a073bdbdfb31582dd77da21a357e27194f9e5f1ee568dd2",
+      "ownerOnly": true,
+      "exactReadback": true
+    }
+  },
+  "topFolderAudit": {
+    "expected": 23,
+    "visible": 23,
+    "uniqueMatches": 23,
+    "missing": 0,
+    "ambiguous": 0,
+    "extra": 0,
+    "scope": "Direct children of existing raw mirror's 小說 folder, including shared index/rules folders, not all descendants or all Drive sources."
+  },
+  "tool": {
+    "file": "mirror_raw_audit.cjs",
+    "commit": "7b55cf283ef85dbe3dc596e0528be6e7e68a0ab8",
+    "selfTests": 7,
+    "postCommitSelfTests": 7,
+    "standalone": true,
+    "liveRawComparisons": 38,
+    "notIntegratedIntoFixedCandidate": true
+  },
+  "limitations": [
+    "Manual backup/manifest repair is not automatic deployment or acceptance.",
+    "27 reading files include two new separately stored derived backups; original native formatting/history not verified.",
+    "Project scopes cover fixed Git tree known paths only; unrelated/private new Drive sources not classified.",
+    "Raw verifier independently checks Git blob digest/size, does not grant permission or prove atomic provider snapshot.",
+    "No actual Apps Script execution; candidate installation still pending; no V3, A/B, trigger, Canon or paid setting changes."
+  ]
+}
