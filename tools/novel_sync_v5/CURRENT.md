@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個既有專案/設定集合、5239 檔（起始快照）。最新已核驗開發提交 0023faa7635781365170ae5554fee8d0b884b214，private control 9440362b37522fdcae23ae66602fbfc3e7565ec9、語義worker 1c3f95dde4b9d04773b4fb34b34d9badf1b546f9，實際標題回歸修正 0023faa7635781365170ae5554fee8d0b884b214。前輪83項離線測試及本輪新增33項（Git讀回、真SHA256標準向量驗證，外部接口仍為mock），累計116項；不代表雲端驗收。不要盲目合併PR #28。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個既有專案/設定集合、5239 檔（起始快照）。最新已核驗開發提交 2babf50debc37dc85a914aad9195ab56f5effe0d。來源執行器 c8d0ff59b777ec20f43bc60d4603a77110a23bc6，寫後競態修正 2babf50debc37dc85a914aad9195ab56f5effe0d。先前116項離線測試，本輪新增16項並從Git讀回重跑（注入測試digest及mock IO），累計132項；另有真實連接器隔離位元組測試，不代表正式排程驗收。不要盲目合併PR #28。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -44,10 +44,17 @@
 - 真實本地標題試跑3份：第一版僅1份正確、十日終焉2份錯指家庭總檔；修正空格、書名號及正文引用後2份正確、末世莉月因工作規則前言變未判定；再修正前8個非空、具標題形狀的有限行之後，3/3正確唯一作品線索。僅標題證據，非AI分類或正式入庫。無標題正文及多世界線仍需內容/來源/獨立證據，不以角色名替代。
 - 先前真實metadata probe：root59項14線索、全球劇變重啟4項0線索、晨曦來源40項8線索，共103項，81無名稱線索；三範圍非完整盤點，connector無version及changes token。V3真實運行索引仍需每次部署前刷新。
 
-### 下一個優先施工點
-1. 不再只堆疊純規則：安全執行器與真實隔離雙向傳輸。先用非敏感合成文字/圖片fixture在隔離Drive與GitHub測試原始bytes兩向、不同版本、重跑/中斷、拒絕覆寫Canon；將private control、checkpoint、source plan、grant revalidate串成實際可恢復工作，不將手動fixture測試計作正式排程驗收。大型檔、原生表示與圖片另驗。
-2. 將owner-only store與私有registry/scope政策、來源stable read、live ancestry、cache/budget persistent reserve連接真實adapter；調整16分片全量重讀的配額負擔、重掃及checkpoint生命周期。單writer ScriptLock非跨Script鎖；不得共享寫入者。
-3. AI provider須先核對使用資格、條款及資料保護，不擅自開通付費/外傳私人創作。Gemini官方structured output文檔 https://ai.google.dev/gemini-api/docs/structured-output 及條款 https://ai.google.dev/gemini-api/terms 已查，當前條款明列API使用資格及專業/商業用途限制，不能假定適合本人的私人創作情境。架構保持provider-neutral，可改用符合用途及授權的服務或本地處理。新作多文件聚類、同名不同作、圖片語義及長文上下文仍未完成。
-4. 取得原生Apps Script寫入/執行接口，使用完整source與manifest備份、隔離真實雲端驗收，再正式部署和全庫差分。可調整順序、工具及底座，不能降低完整性目標。
+### 最新實作及實際傳輸驗收（本輪）
+- 真實隔離Git分支 validation/novel-v5-transport-20261208，最新fixture commit 0fb512787a0502b46570cf0d9b83bc72bc806324；位於tools/novel_sync_v5/validation_fixtures/，只有非敏感合成素材，不得合併至main或當作小說。Drive隔離區沿用私人控制下的驗收資料夾，未把私人控制ID寫入公開清冊。
+- Drive→Git PNG 101 bytes，SHA256 fb146e2649d14f69e7c5fd132afe3d2638c00c03f838c024b737bb2ba411d8c0，Git blob 8657510099886d4ad24d578b4995cbe8f56efef6。原圖讀回完全一致。預設UTF8 Git fetch拒絕圖片，已驗證fetch_file encoding=base64可讀回真正二進位。GitHub→Drive PNG使用Git讀回base64在本地重建原始快照、再上傳，101 bytes讀回SHA256一致，無轉檔。
+- Drive→Git native Docs純文字匯出v1 72 bytes SHA256 c26014a45ab07dad5442737179c0b5056b3fbd549ce47d6ce07b15d159f223e3，Git blob a46040191b0a3c76b7eedf98c0df35bd13da9c90。保留BOM/CRLF/Unicode。反向文字使用已逐byte與Git核對的Drive raw carrier上傳，72 bytes核驗一致，但不是完全獨立Git origin文字傳輸，仍欠驗收。修改隔離Docs後v2 104 bytes SHA256 6494ce8b395f1f94108ae056941b8f64cb6e8481f10fe874579aef5740bef074，Git blob 59f6782fb8772097ba6e69efe5936fb53d131ce0；v1與v2皆從同一最新隔離commit讀回確認，v1未覆蓋。這是人員/連接器分步實測，不是V5 executor實際跑的雲端工作，也不是native bundle。
+- transfer_executor.js 已串接既有project registry、scope grant issuer、control revalidate與source-only plan；以注入IO處理單writer、stable read、private preservation+receipt、create-only CAS、destination exact readback、durable write intent、source/policy寫前寫後重驗、差異及索引更新。16個mock測試覆蓋原稿不變、重跑不重寫、授權撤銷、私存收據、讀回錯誤、回應遺失後恢復、索引失敗、immutable collision及寫後競態。讀回最終程式重跑通過。實際private journal/IO adapter、索引/差異冪等、新作註冊reservation仍欠；不能把注入的IO契約算成實際執行。寫後撤銷只能阻止後續索引並記錄已發生的公開寫入，不能抹除Git歷史。
+- 本輪決定優先實測傳輸，而不是先接外部語義服務；正史、main小說、V3、觸發器及付費API均未更動。測試檔留在隔離區，不需要作者搬檔。
 
-歷史接續紀錄保留於前一版 main ca69d921aa5656cfc7b675fb5c127cc8787f240e 的 CURRENT.md（Git歷史）及各開發驗收JSON；以上才是本輪現行停點。未改V3、排程、小說Canon、公開權限或付費API。整體PARTIAL。
+### 下一個優先施工點
+1. 將transfer_executor的IO契約落地到真實V3/V4可重用的Git/Drive transport及私有store/journal。重用原生export、stable read及git fast-forward；補回真正的Git origin raw文字、獨立Git origin圖、兩端修改、實際中斷/重跑、冪等差異/index、新作registry reservation/recovery及source-only兩端寫入。單writer鎖非跨服務原子性，任何不確定回應需readback；測試分支/資料夾不得合入main。
+2. 原生多表示形式、內嵌圖、大檔、閱讀版與索引更新，接持久控制、變更清冊與配額管理。改善16分片全讀成本；保留舊狀態和原件。
+3. 語義provider必須核對授權與資料保護及費用；保持provider-neutral，適合本人的私人創作服務或本地方案，勿擅自開通付費。仍需真實private cache/budget、模型接口、同名多作、新作聚類及圖像理解。
+4. 取得Apps Script原生部署/執行接口，候選整合、完整source與manifest備份、真實隔離排程驗收再分批正式部署、全庫差分。V3持續運行；不得因手動fixture或mock成功宣稱自動化完成。整體PARTIAL。
+
+歷史施工順序保留於main 39e41ec92d142fe985ce5253847f4e5ed66efa2c 的CURRENT.md Git歷史及開發驗收JSON；以上為唯一現行停點。
