@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "overall": "PARTIAL",
+  "completed": {
+    "productionSource": "Exact source export matched V3 backup",
+    "rollbackNativeCopy": "Source exact; manifest JSON equivalent",
+    "rollbackRawJSON": "Byte-identical 114863 byte raw production export saved privately in Drive; SHA256 1f8cdfef21d8760b028ff691ff6903c93482fd37767b56bc96e9d5a21ef53a8c",
+    "candidateImportPayload": "Parsed native JSON staging export; candidate SHA256 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b; manifest matches production JSON",
+    "familyArchive": "All three originals and README found in the correct family archive folder; exact Git blob match after stripping old mirror provenance header. Not counted as raw-byte mapping."
+  },
+  "attempts": [
+    {
+      "method": "Cross-tab clipboard",
+      "result": "Stopped: actual clipboard unavailable"
+    },
+    {
+      "method": "Native project update via Drive connector",
+      "result": "Rejected by connector: raw file update does not support Workspace MIME types; no target change"
+    },
+    {
+      "method": "Temporary isolated API installer",
+      "result": "Browser backend failed before source install; no OAuth or execution. Temporary copy renamed to unused; no future scheduling."
+    }
+  ],
+  "postReadback": {
+    "productionCodeSHA256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "isolationCodeSHA256": "e7c961b35bdf470864177311b996195bb52abffeda1d15cd4fb3bfe007419459",
+    "helperCodeSHA256": "e7c961b35bdf470864177311b996195bb52abffeda1d15cd4fb3bfe007419459",
+    "productionUnchanged": true,
+    "isolationUnchanged": true
+  },
+  "remaining": "Authorized native Apps Script import interface and actual isolated execution are still required; production state and flags unchanged. No complete sync claim."
+}
