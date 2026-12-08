@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "8eb05c0fb8205826de17a6a41ea5b1f5ff96a2ea",
+  "base": "4895713741fcd3c05f398ab89e11dbee1ea86534",
   "tests": [
     "actual destination contract and project manifest",
     "same version idempotent",
@@ -27,8 +27,12 @@
     "approved structural archive scope covers new permanent project ids",
     "title-only route cannot use broad archive scope",
     "prior verified source cannot silently change project",
-    "scope deny overrides narrow allow even without auto flags"
+    "scope deny overrides narrow allow even without auto flags",
+    "managed archive child under exact existing project folder",
+    "cannot split previously archived project across roots",
+    "existing folder must be explicitly approved",
+    "one existing folder cannot be assigned to two projects"
   ],
-  "scope": "offline mocks; no live folder or project writes",
+  "scope": "offline mock destination and existing folder binding; no live folder changes",
   "productionChanged": false
 }

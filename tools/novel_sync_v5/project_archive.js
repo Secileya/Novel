@@ -5,7 +5,14 @@
 var NovelV5ProjectArchive=(function(){
 'use strict';
 var id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x),hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),pid=x=>typeof x==='string'&&/^p[0-9]{5,}$/.test(x),FOLDER='application/vnd.google-apps.folder';
-function folder(S,env,parent,project,writer,guard){
+function parentPlan(c,project){
+ if(!c||!id(c.rootId)||!id(c.controlFolderId)||c.rootId===c.controlFolderId||!pid(project.id))throw Error('PROJECT_PARENT_CONFIG');
+ var rules=c.existingFolders===undefined?[]:c.existingFolders;
+ if(!Array.isArray(rules)||rules.length>200||rules.some(r=>!r||!pid(r.projectId)||!id(r.folderId)||r.folderId===c.controlFolderId||r.folderId===c.rootId||r.ownerApproved!==true)||new Set(rules.map(r=>r.projectId)).size!==rules.length||new Set(rules.map(r=>r.folderId)).size!==rules.length)throw Error('PROJECT_EXISTING_FOLDER_BINDINGS_INVALID');
+ var binding=rules.find(r=>r.projectId===project.id);
+ return {parentId:binding?binding.folderId:c.rootId,adopted:!!binding};
+}
+function folder(S,env,parent,project,writer,guard,expectedFolder){
  if(!id(parent)||!id(writer)||!pid(project.id))throw Error('PROJECT_FOLDER_IDENTITY');
  var key=env.digestText(S.canonical(['project-folder-v1',writer,parent,project.id]));
  if(!hash(key))throw Error('PROJECT_FOLDER_KEY');
@@ -14,6 +21,7 @@ function folder(S,env,parent,project,writer,guard){
  function verifyJournal(x){if(!x||x.jid!==key||!id(x.objectId)||!['FOLDER_INTENT','FOLDER_VERIFIED'].includes(x.status)||S.canonical(x.binding)!==S.canonical(binding))throw Error('PROJECT_FOLDER_JOURNAL_CONFLICT');}
  function save(x){env.putJournal(key,x);var read=env.getJournal(key);verifyJournal(read);if(S.canonical(read)!==S.canonical(x))throw Error('PROJECT_FOLDER_JOURNAL_READBACK');}
  check();
+ if(expectedFolder&&(!j||j.objectId!==expectedFolder))throw Error('PROJECT_FOLDER_RELOCATION_REVIEW');
  if(!j){var objectId=env.allocate();if(!id(objectId)||objectId===parent)throw Error('PROJECT_FOLDER_ALLOCATE');j={jid:key,binding,objectId,status:'FOLDER_INTENT'};save(j);}else verifyJournal(j);
  check();var f=env.find(j.objectId);
  if(!f){
@@ -49,8 +57,17 @@ function build(V,S,store,env){
   function guard(){if(!env.held()||S.canonical(env.policy())!==grant.seal||!env.liveMatches(s,r,route)||!env.registryMatches(reg.revision))throw Error('PROJECT_ARCHIVE_AUTHORITY_CHANGED');}
   guard();var raw=env.readPrivate(p);
   if(!raw||raw.objectId!==p.objectId||raw.key!==p.key||raw.mime!==p.mime||raw.ownerOnly!==true||raw.identityVerified!==true||!raw.bytes||raw.bytes.length!==r.bytes||env.digestBytes(raw.bytes)!==r.sha256)throw Error('PROJECT_ARCHIVE_PRIVATE_READBACK');
-  guard();var target=env.folderFor(grant.config,project,guard);
-  if(!target||target.projectId!==project.id||!id(target.folderId)||target.folderId===grant.config.rootId||target.folderId===grant.config.controlFolderId||target.folderId===p.objectId)throw Error('PROJECT_ARCHIVE_TARGET');
+  var targetKey=dig(['project-target',project.id]),targetBinding=load(targetKey),plan=parentPlan(grant.config,project);
+  if(targetBinding&&(targetBinding.parentId!==plan.parentId||targetBinding.projectId!==project.id))return {status:'PROJECT_ARCHIVE_RELOCATION_REVIEW'};
+  // Legacy manifests predate the project target pointer. Read once only when
+  // no pointer exists, never infer a new destination from a folder name.
+  if(!targetBinding){
+   var priorManifest=store.load(),folders=priorManifest?Array.from(new Set(Object.values(priorManifest.state.rows).filter(x=>x.projectId===project.id&&x.readbackVerified===true&&x.authority==='SOURCE_ONLY').map(x=>x.folderId))):[];
+   if(folders.length>1)return {status:'PROJECT_ARCHIVE_RELOCATION_REVIEW'};
+   if(folders.length)targetBinding={projectId:project.id,folderId:folders[0],parentId:plan.parentId};
+  }
+  guard();var target=env.folderFor(grant.config,project,guard,targetBinding&&targetBinding.folderId);
+  if(!target||target.projectId!==project.id||!id(target.folderId)||target.folderId===grant.config.rootId||target.folderId===grant.config.controlFolderId||target.folderId===p.objectId||targetBinding&&targetBinding.folderId!==target.folderId)throw Error('PROJECT_ARCHIVE_TARGET');
   var identity=dig(['archive-v1',project.id,k,s.version,r.sha256,r.label,r.mime]),indexKey=dig(['manifest',project.id,identity]),latestKey=dig(['latest',project.id,k,r.label]),previous=load(latestKey);
   if(previous&&previous.projectId!==project.id)throw Error('PROJECT_ARCHIVE_INDEX_COLLISION');
   var old=load(indexKey);
@@ -63,10 +80,10 @@ function build(V,S,store,env){
   var live=true;try{guard();}catch(e){if(e&&e.v5Deferred)throw e;live=false;}
   var receipt={identity,projectId:project.id,folderId:target.folderId,sourceKey:k,sourceVersion:s.version,sourceName:String(s.name||'來源原件').slice(0,240),sha256:r.sha256,bytes:r.bytes,mime:r.mime,label:r.label,worldlineId:route.worldlineId||null,kind:route.kind||'unknown',sourceLayerHint:route.sourceLayerHint||null,objectId:dest.objectId,destinationVersion:dest.destinationVersion,authority:'SOURCE_ONLY',readbackVerified:true};
   if(old&&S.canonical(old)!==S.canonical(receipt))throw Error('PROJECT_ARCHIVE_IMMUTABLE_RECEIPT_CONFLICT');
-  var head=store.loadHeader(),diffKey=previous&&previous.identity!==identity&&previous.sha256!==r.sha256?dig(['difference',project.id,k,previous.identity,identity]):null,keys=[indexKey,latestKey,bindingKey];if(diffKey)keys.push(diffKey);
+  var head=store.loadHeader(),diffKey=previous&&previous.identity!==identity&&previous.sha256!==r.sha256?dig(['difference',project.id,k,previous.identity,identity]):null,keys=[indexKey,latestKey,bindingKey,targetKey];if(diffKey)keys.push(diffKey);
   var latest={projectId:project.id,identity,sha256:r.sha256,sourceVersion:s.version,status:'CURRENT_SOURCE_VERIFIED'};
   if(old&&(!live||binding&&previous&&S.canonical(previous)===S.canonical(latest)))return {status:live?'PROJECT_RAW_ALREADY_VERIFIED':'PROJECT_RAW_HISTORICAL_VERIFIED',projectId:project.id,identity};
-  function mutate(st){st.rows[indexKey]=receipt;if(live){st.rows[bindingKey]={projectId:project.id,sourceKey:k,label:r.label,authority:'SOURCE_ONLY'};st.rows[latestKey]=latest;if(diffKey)st.rows[diffKey]={projectId:project.id,sourceKey:k,previous:previous.identity,current:identity,authority:'NOT_CANON',status:'DIFFERENCE_REVIEW'};}st.revision++;return st;}
+  function mutate(st){st.rows[indexKey]=receipt;st.rows[targetKey]={projectId:project.id,folderId:target.folderId,parentId:plan.parentId};if(live){st.rows[bindingKey]={projectId:project.id,sourceKey:k,label:r.label,authority:'SOURCE_ONLY'};st.rows[latestKey]=latest;if(diffKey)st.rows[diffKey]={projectId:project.id,sourceKey:k,previous:previous.identity,current:identity,authority:'NOT_CANON',status:'DIFFERENCE_REVIEW'};}st.revision++;return st;}
   if(!head)store.transaction(null,()=>mutate({schema:1,scope:'project_archive_manifest',revision:-1,rows:{},receipts:{}}));else store.transactionKeys(head.state.revision,keys,mutate);
   if(S.canonical(load(indexKey))!==S.canonical(receipt)||live&&(S.canonical(load(latestKey))!==S.canonical(latest)||!load(bindingKey)||load(bindingKey).projectId!==project.id))throw Error('PROJECT_ARCHIVE_INDEX_READBACK');
   return {status:live?'PROJECT_RAW_VERIFIED':'PROJECT_RAW_HISTORICAL_VERIFIED',projectId:project.id,identity};
@@ -74,6 +91,6 @@ function build(V,S,store,env){
  function list(projectId){if(!env.held()||!pid(projectId))throw Error('PROJECT_ARCHIVE_LIST');var h=store.load();return h?Object.values(h.state.rows).filter(x=>x.projectId===projectId&&x.readbackVerified===true&&x.authority==='SOURCE_ONLY'):[];}
  return {importRaw,list};
 }
-return {folder,build,FOLDER,SCOPE:'project_archive_manifest'};
+return {folder,parentPlan,build,FOLDER,SCOPE:'project_archive_manifest'};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5ProjectArchive;
