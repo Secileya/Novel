@@ -212,3 +212,11 @@
 - `7016833d259b2518b7a0d3b8b6701e4cb7e2420b` 保存 `acceptance_family_mirror_full_text_20261209.json` 並讀回。上一輪22份待核分卷002～023，從固定main `8333c6f` 及實際Drive分批讀回全文逐字完全一致，來源blob標頭亦一致。加前次001、025、README，總計25份完整wrapped text一致；該資料夾27份均已檢查，0缺名、0未檢查，非全庫且非獨立raw bytes驗收。
 - 原生導航及024再核：BOM/CRLF正規化及移除標頭後，分別42、545非空白行逐行完全一致，額外空白行6、434；無非空白行文字差異，非原生格式/圖片/排版完整性證明。保留現有閱讀文件，不覆寫；全庫差分應辨認WRAPPED_TEXT_EXACT、NATIVE_NONBLANK_LINES_EXACT與真正RAW驗收，不能以同名或自報SHA替代內容核驗。
 - 固定統一候選 `4165edf` 私人安裝載體未變；本輪未修改Drive、V3、A/B、觸發器或Canon，未執行GAS。主要阻塞仍為獨立Apps Script真實驗收。下一步可獨立推進全庫盤點與差分、真實原始bytes核驗、既有閱讀衍生辨識與保全；不要再要求重裝不同候選或把文字核驗當作全庫完成。
+
+## 2026-12-09 — 原始位元組、家庭完整還原、兩作品與實際補備（PARTIAL）
+
+- `7b55cf283ef85dbe3dc596e0528be6e7e68a0ab8` 新增獨立唯讀 `mirror_raw_audit.cjs`，7項自測及提交後重跑通過；以原始下載 bytes 計算 Git blob SHA1/size，不依賴來源標頭自報或connector文字。未併入固定51模組候選。既有候選770項與獨立文字比較器20項保持，另計此7項。
+- `aaa2c164bd8ff9547646a9854985bb6cd140bdff` 保存 `acceptance_raw_mirror_recovery_projects_20261209.json`，重新讀回。固定 main `a54899d2a6379a6916090d1ebcd2e4d55ec3e554`，家庭閱讀資料夾25份純文字鏡像原始下載、剝除已知V3標頭後，1,374,526 bytes原文全部對應 Git blob；另以Python hashlib獨立複核25份。完整家庭01實際Drive raw下載1,409,433 bytes，blob `d3f05e8a4df2e962cda67b70d5b86ab125ab1150`、SHA256 `fd39725a83863e7c2fbd5b4aad60e3ef5bd94802c3d170f078e99ecb3c817cc5` 均一致。以主檔精確區間重建024、再按25冊區間及固定生成規則重建導航，25冊payload逐bytes串接等同完整主檔。
+- 已在家庭專案內獨立owner-only `V5_閱讀衍生原件補備_d3f05e8_非正式來源` 保存導航及024的原始精確bytes（5,844及56,658 bytes），重新下載核對 Git blob SHA、SHA256、大小、parent及owner-only全部通過。原有Google Docs不改，兩份補備是衍生備份，嚴禁當新來源/Canon；既有V3及未部署V5對新增folder的no-echo尚未真實驗證，部署前需明確納入排除/身分核驗。此限定範圍27/27原文可精確恢復，不宣稱原生格式或修訂史已保存，也不將手動補備算自動化驗收。
+- 《易楓式爽文（重啟線）》固定Git樹6個檔案全部在對應Drive路徑raw逐bytes驗收通過。《十日終焉×塞希莉雅》固定Git樹5個檔案，既有README與3份版本封存文字原件精確；發現該封存資料夾無SOURCES.json，已按固定Git原件補入2,081 bytes、儲存MIME text/plain，owner-only、parent、SHA256與Git blob重新讀回通過；3份對應原生Docs modifiedTime未變，重新text/plain export亦逐blob與封存版本一致。不是原生格式/歷史驗收。兩個小專案僅指固定Git樹路徑，不代表Drive額外來源盤點完成。
+- 既有原件鏡像小說根目錄23個直屬資料夾（包含共用索引與規範）與固定Git樹一一對應，0缺、0重複、0額外；不代表所有後代文件同步。已實際補備3個檔案及建立1個私人衍生備份資料夾，未改正式正文或既有原件。固定候選4165edf私人安裝載體、V3、A/B、觸發器、付費設定不動，未執行GAS；整體PARTIAL。後續擴大固定Git樹/Drive實際原件清冊，對新補備先核no-echo，優先實際部署與真實驗收，不為更多候選反覆重裝。
