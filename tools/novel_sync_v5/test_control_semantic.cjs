@@ -1,0 +1,42 @@
+'use strict';
+function run(V,A,C,M,S,r,digest){
+ const out=[],ok=(v,n)=>{if(!v)throw Error(n);out.push(n);},fails=(f,n)=>{let x=false;try{f()}catch(_){x=true}ok(x,n);};
+ let objects={},head=null,counter=0;
+ const store=S.build({digest,head:()=>head,setHead:(s,p)=>head=p,put:(s,raw)=>{let id='o'+(++counter);objects[id]=raw;return id},get:id=>objects[id],lock:f=>f()},'control');
+ C.bootstrap(V,store,r);let state=store.load().state;
+ ok(state.registry.projects.length===21&&state.policy.rules.length===0,'registry persisted with default-deny policy');
+ const project=r.projects.find(p=>p.title==='十日終焉×塞希莉雅'),src={provider:'drive',scope:'fixture',id:'doc1',version:'1',name:'新稿'},rep={sha256:'a'.repeat(64),label:'text',mime:'text/plain',bytes:123},key=V.key(src),cls={status:'IDENTIFIED',projectId:project.id};
+ const proof={key,version:'1',sourceSha256:rep.sha256,destinationSha256:rep.sha256,sourceReadback:true,destinationReadback:true,liveVersionVerified:true,projectId:project.id,receiptId:'fixture-receipt',representation:'text',destination:project.path+'/原件/a.txt'};
+ fails(()=>C.bind(V,store,0,src,{...proof,liveVersionVerified:false}),'connector without original version cannot bind');
+ fails(()=>C.bind(V,store,0,src,{...proof,destination:'小說/家庭總檔/a.txt'}),'wrong project binding rejected');
+ C.bind(V,store,0,src,proof);state=store.load().state;
+ ok(C.lookup(V,state,src,rep).boundProjectId===project.id,'verified source binding retrieved');
+ ok(C.lookup(V,state,{...src,version:'2'},rep).status==='HISTORICAL_HINT_ONLY','changed version retains only historical hint');
+ fails(()=>C.replacePolicy(store,1,[],{}),'policy requires owner authorization');
+ const rule={id:'scope1',effect:'allow',ownerApproved:true,provider:'drive',scope:'fixture',folderId:'creative',targets:['project:'+project.id],mimes:['text/plain'],maxBytes:1000};
+ const operator={ownerAuthorized:true,receipt:'synthetic-test-operator'};
+ C.replacePolicy(store,1,[rule],operator);state=store.load().state;
+ const e={liveVerified:true,key,version:'1',digest:rep.sha256,label:rep.label,mime:rep.mime,scope:'creative',ancestryVerified:true,ancestors:['creative'],screening:{passed:true,sha256:rep.sha256,label:rep.label,mime:rep.mime}};
+ const grant=A.issue(V,r,state.policy,src,cls,rep,e).grant;
+ ok(C.revalidate(V,A,state,src,cls,rep,e,grant).status==='CURRENT_GRANT_VERIFIED','fresh policy grant checked');
+ C.replacePolicy(store,2,[],operator);state=store.load().state;
+ ok(C.revalidate(V,A,state,src,cls,rep,e,grant).status==='BLOCKED_REISSUE_REQUIRED','revoked grant cannot be used');
+ fails(()=>C.replacePolicy(store,2,[rule],operator),'stale policy update rejected');
+ C.register(V,store,3,'永夜之城',{verifiedCreativeDeclaration:true,receiptId:'synthetic'});state=store.load().state;
+ ok(state.registry.projects.length===22&&state.registry.revision===r.revision+1,'new project registered in private control state');
+ const raw='十日終焉×塞希莉雅：創作專案總帳。原創故事測試。';
+ const result={projectIds:[project.id],kind:'setting',quotes:['創作專案總帳'],newTitle:''};
+ ok(M.validate(r,raw,result).status==='CORROBORATED_PROPOSAL','model proposal verified against local project title');
+ ok(M.validate(r,raw,{...result,quotes:['不存在的引文']}).status==='MODEL_EVIDENCE_INVALID','invented quotation rejected');
+ ok(M.validate(r,raw,{...result,grant:true}).status==='MODEL_REJECTED','model cannot inject permissions');
+ ok(M.validate(r,'芙蘭妮雅在場。', {...result,quotes:['芙蘭妮雅在場']}).status==='PROPOSAL_REVIEW','common character does not prove worldline');
+ const parts=M.chunks('a'.repeat(99)+'😀'+'b'.repeat(200),100);ok(parts.map(x=>x.text).join('')==='a'.repeat(99)+'😀'+'b'.repeat(200)&&parts[0].text.length===99,'no surrogate split or missing text');
+ fails(()=>M.request(r,src,rep,parts[0],{}),'disabled provider cannot prepare request');
+ const cfg={enabled:true,externalProcessingApproved:true,providerTermsVerified:true,privateDataProtectionVerified:true,costBudgetApproved:true,provider:'fixture',model:'fixture-model',policyRevision:1};
+ ok(M.request(r,src,rep,parts[0],cfg).responseSchema.required.includes('quotes'),'structured response contract');
+ const k=M.cacheKey(V,r,src,rep,cfg,parts[0],digest);
+ ok(k!==M.cacheKey(V,r,{...src,version:'2'},rep,cfg,parts[0],digest)&&k!==M.cacheKey(V,r,src,rep,{...cfg,model:'new'},parts[0],digest),'cache keyed by source version and model');
+ ok(M.aggregate(parts,[M.validate(r,raw,result)]).status==='PARTIAL_CLASSIFICATION','partial long file analysis not complete');
+ return out;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module)console.log(JSON.stringify(run(require('./policy_core.js'),require('./scope_authority.js'),require('./control_state.js'),require('./semantic_evidence.js'),require('./checkpoint_store.js'),require('./project_registry.json'),s=>require('node:crypto').createHash('sha256').update(s).digest('hex')),null,2));}

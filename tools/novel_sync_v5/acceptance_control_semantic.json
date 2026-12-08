@@ -1,0 +1,39 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "registry persisted with default-deny policy",
+    "connector without original version cannot bind",
+    "wrong project binding rejected",
+    "verified source binding retrieved",
+    "changed version retains only historical hint",
+    "policy requires owner authorization",
+    "fresh policy grant checked",
+    "revoked grant cannot be used",
+    "stale policy update rejected",
+    "new project registered in private control state",
+    "model proposal verified against local project title",
+    "invented quotation rejected",
+    "model cannot inject permissions",
+    "common character does not prove worldline",
+    "no surrogate split or missing text",
+    "disabled provider cannot prepare request",
+    "structured response contract",
+    "cache keyed by source version and model",
+    "partial long file analysis not complete"
+  ],
+  "scope": "offline mock private store; provider-neutral request contract; no external API invocation, no live grants",
+  "actualHistoricalSourceReadback": {
+    "count": 5,
+    "exactText": 5,
+    "projects": 3,
+    "sourceVersionAvailable": 0,
+    "liveBindings": 0
+  },
+  "limitations": [
+    "no real credential or model provider activation",
+    "no executed private registry runtime",
+    "no automatic new title clustering, image classification or trusted semantic provider",
+    "single-writer store still requires live tests",
+    "not a canonical setting update"
+  ]
+}
