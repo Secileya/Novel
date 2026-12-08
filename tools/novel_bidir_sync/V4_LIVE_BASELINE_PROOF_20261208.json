@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "scope": "Live source export and rollback backup; not production deployment",
+  "production": {
+    "method": "Drive API export application/vnd.google-apps.script+json",
+    "exportBytes": 114863,
+    "codeBytes": 94909,
+    "codeUtf16": 93005,
+    "codeLines": 1454,
+    "codeSHA256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "manifestSHA256": "b27433d80cae74f877aeae56c7c91483003273cb1fa8dcddf194ab215b7d945e",
+    "exactV3Baseline": true,
+    "nodeSyntaxPassed": true
+  },
+  "rollback": {
+    "nativeScriptCopy": true,
+    "codeByteExact": true,
+    "manifestJSONEquivalent": true,
+    "manifestByteExact": false,
+    "privateControlFolder": true,
+    "scriptPropertiesAndTriggersNotIncludedInSourceProof": true
+  },
+  "previousIsolation": {
+    "codeUtf16": 64597,
+    "codeLines": 1084,
+    "codeSHA256": "e7c961b35bdf470864177311b996195bb52abffeda1d15cd4fb3bfe007419459",
+    "sameCodeAsPreviousRollback": true,
+    "notCurrentProductionVersion": true
+  },
+  "candidate": {
+    "codeUtf16": 129141,
+    "codeLines": 1945,
+    "codeSHA256": "423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b",
+    "rebuiltFromExactLiveBaseline": true,
+    "docsStructuredReadbackExact": true,
+    "docsPlainTextExportUnsuitable": true
+  },
+  "state": "LIVE_BASELINE_VERIFIED_ISOLATED_INSTALLATION_NOT_YET_VERIFIED",
+  "notes": [
+    "Do not publish source or private control IDs in this receipt.",
+    "Do not use the old isolation project's content as a current-production rollback.",
+    "Verify exact candidate export and correct target before any isolated execution. Only synthetic test branches and folders; never run regular production sync from isolation."
+  ]
+}
