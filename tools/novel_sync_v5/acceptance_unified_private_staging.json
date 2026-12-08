@@ -1,0 +1,84 @@
+{
+  "status": "PARTIAL",
+  "candidateStatus": "BUILT_STAGED_PRIVATE_NOT_DEPLOYED",
+  "sourceCommit": "4165edf0d041ad4f7f021ef7f5486d33d2e68438",
+  "implementation": {
+    "controller": "13527006f841c6153b3d1196a945b45cf5203ce2",
+    "readingAccess": "8c0eec914a0a3f019f72e6a34bf1a6ca40bcbb83",
+    "preinstallHardening": "4165edf0d041ad4f7f021ef7f5486d33d2e68438"
+  },
+  "offline": {
+    "new": 37,
+    "regression": 192,
+    "total": 229,
+    "historicalCumulative": 770,
+    "groups": {
+      "source": 24,
+      "fixture": 20,
+      "inventory": 20,
+      "resolutionLane": 13,
+      "cloudFlow": 17,
+      "readingAccess": 13,
+      "outcome": 15,
+      "reading": 25,
+      "unified": 15,
+      "archive": 32,
+      "rawIntent": 22,
+      "audit": 13
+    },
+    "method": "Fixed final source readback, deterministic test digest and simulated provider. Full assembled selftest 23 with true SHA256 and mocked Utilities repeats earlier integrated checks, not added to unique count."
+  },
+  "build": {
+    "status": "FULL_UNIFIED_BUILD_VERIFIED_AND_STAGED_PRIVATE",
+    "inputs": 52,
+    "modules": 51,
+    "sourceBytes": 94909,
+    "sourceSha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "codeUnits": 355816,
+    "utf8Bytes": 359041,
+    "sha256": "ac9cb7a3e94fcf0bc16f66c5e2ec41ef913c4440fd3e061969ed76549fc00fea",
+    "registrySha256": "8d0f6dac39c6fabeec475ee01e635e6813f98c1591c6218862ef684c177028c4",
+    "manifestSha256": "e16f52a0122fa6294c33da04c8007263720a425ad9c9d72be188ba610f026983",
+    "deterministic": true,
+    "pinnedBlobMatches": 52,
+    "importRoundtrip": true,
+    "assembledSelftest": 23,
+    "additionalPublicCodeOnlyPack": "ffff86240ee9508eadfe61c12b8e23e4fd83b50a",
+    "privateCarriers": [
+      {
+        "kind": "direct Code.gs native Docs text carrier",
+        "characters": 355816,
+        "sha256": "ac9cb7a3e94fcf0bc16f66c5e2ec41ef913c4440fd3e061969ed76549fc00fea",
+        "exactReadback": true,
+        "ownerOnlyBeforeAndAfter": true,
+        "verifiedPrivateParent": true,
+        "notes": "Paragraph index reconstruction and final LF matched exact expected digest."
+      },
+      {
+        "kind": "ASCII escaped import JSON native Docs carrier",
+        "characters": 369350,
+        "sha256": "07ee6b787307f9241d058f397dc337d25808198cc0a44c22fb3ea0fe299b0b7f",
+        "exactReadback": true,
+        "ownerOnlyBeforeAndAfter": true,
+        "verifiedPrivateParent": true,
+        "decodedCodeSha256": "ac9cb7a3e94fcf0bc16f66c5e2ec41ef913c4440fd3e061969ed76549fc00fea",
+        "decodedManifestSha256": "e16f52a0122fa6294c33da04c8007263720a425ad9c9d72be188ba610f026983"
+      }
+    ],
+    "notes": "Private IDs, account identity, backup and generated code not committed. Both new carriers physically created and written in existing owner-only control folder, then independently re-read and verified. Original A/B/V3 unchanged. Not installed."
+  },
+  "resolved": [
+    "Cloud controller now directly selects exact fixture IDs for raw/register/archive and uses bounded 500-item metadata pages, avoiding global unapproved raw queue rotation. Default page size 100; official maximum 1000 for files.list and changes.list.",
+    "Setup now checks provider checksum before reading bytes; explicit version mutation approval in direct GAS mutator as well as controller.",
+    "Edited known derivative now held in ordinary source worker before reading; separate exact object/project owner-approved private preservation with new immutable key and review-only evidence.",
+    "Initial tool call cap prevented preinstall patch commit; split write and reran fixed-source tests successfully."
+  ],
+  "limitations": [
+    "No native Apps Script install/run connector. Unified package is staged and exact, not deployed. Manual owner installation/authorization in clean separate script still required. No actual cloud acceptance execution, API quota measurements or actual V5 production sync.",
+    "Single manual controller runs one existing bounded runner per invocation, setup and metadata pages require repeated runs. A controller lease cannot block deliberate direct runner calls, though existing writer locks remain. Persistent REVIEW_REQUIRED may require investigation, not skip. No trigger installed or production authorization.",
+    "Reader entrance is a stable project-ID lookup function returning exact checked latest immutable index link, not an always-stable Drive file URL or deployed web interface. Freshness applies to last verified archive, not live source freshness or all edition bytes. Full archive/reading manifest load remains bounded by current checkpoint design.",
+    "Edited derivative preservation is separately approved per exact object/project, not automated blanket audit salvage. Original edited object left untouched; no current source/Canon promotion, no repair or publication. Actual cloud I/O still pending.",
+    "Synthetic Git live sequential create-only evidence from prior round, not actual GAS validation branch forward/reverse. Native/large attachments, scalable independent review, full inventory and reading quality remain open."
+  ],
+  "productionChanged": false
+}
