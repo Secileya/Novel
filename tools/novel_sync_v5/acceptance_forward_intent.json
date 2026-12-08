@@ -1,0 +1,19 @@
+{
+  "status": "PARTIAL",
+  "base": "1e50b74aac3602afc92f7e5d8e131a0cc708bfd3",
+  "tests": [
+    "intent and pending pointer durable before upload",
+    "one unresolved public write at a time",
+    "absence cannot prove lost request did not commit",
+    "already-public bytes recovered despite later revocation",
+    "receipt failure leaves pending intent",
+    "receipt retry readback only",
+    "mismatched public bytes not attributed",
+    "collision remains pending",
+    "revocation before intent",
+    "no intent on revoked approval",
+    "pointer interruption prevents provider call",
+    "journal reused after interrupted pointer"
+  ],
+  "scope": "offline durable public intent and already-public readback recovery, no cloud write"
+}
