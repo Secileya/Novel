@@ -23,3 +23,5 @@ function run(U,S,B,digest){
  return out;
 }
 module.exports=run;
+
+if(require.main===module){const c=require('node:crypto');console.log(JSON.stringify(run(require('./unified.js'),require('./checkpoint_store.js'),require('./build_unified.cjs'),s=>c.createHash('sha256').update(s).digest('hex')),null,2));}
