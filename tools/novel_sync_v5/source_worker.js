@@ -10,7 +10,7 @@ function config(c,writer){
  if(!c||c.enabled!==true||c.mode!=='PRIVATE_RAW_ONLY'||c.writerId!==writer||!id(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!id(x))||!Number.isSafeInteger(c.revision)||c.revision<1||!Array.isArray(c.rules)||c.rules.length>200)throw Error('explicit private content scope required');
  var seen=new Set();
  c.rules.forEach(r=>{if(!r||!id(r.id)||seen.has(r.id)||!['allow','deny'].includes(r.effect)||Number(!!r.sourceId)+Number(!!r.folderId)!==1||!id(r.sourceId||r.folderId))throw Error('invalid read rule');seen.add(r.id);
- if(r.effect==='allow'&&(r.ownerApproved!==true||!Array.isArray(r.mimes)||!r.mimes.length||r.mimes.some(x=>typeof x!=='string')||!Number.isSafeInteger(r.maxBytes)||r.maxBytes<1||r.maxBytes>20*1024*1024))throw Error('bounded owner read consent required');});
+ if(r.effect==='allow'&&(r.ownerApproved!==true||!Array.isArray(r.mimes)||!r.mimes.length||r.mimes.some(x=>typeof x!=='string')||!Number.isSafeInteger(r.maxBytes)||r.maxBytes<1||r.maxBytes>20*1024*1024))throw Error('bounded owner read consent required');if(r.allowedSha256!==undefined&&(r.effect!=='allow'||!r.sourceId||!Array.isArray(r.allowedSha256)||!r.allowedSha256.length||r.allowedSha256.length>16||r.allowedSha256.some(x=>!hash(x))||new Set(r.allowedSha256).size!==r.allowedSha256.length))throw Error('exact source digest scope invalid');});
  return c;
 }
 function size(m){if(typeof m.size!=='string'&&typeof m.size!=='number')return null;var n=Number(m.size);return Number.isSafeInteger(n)&&n>=0?n:null;}
@@ -46,7 +46,8 @@ function inspect(env,c,job){
  if(n===null||n>20*1024*1024)return {reason:'SIZE_OR_LARGE_TRANSPORT_PENDING'};
  var rules=c.rules.filter(r=>r.effect==='allow'&&match(r)&&r.mimes.includes(m.mimeType)&&n<=r.maxBytes);
  if(rules.length!==1||!m.capabilities||m.capabilities.canDownload!==true)return {reason:'PRIVATE_READ_NOT_APPROVED'};
- return {m,n,rule:rules[0].id,ancestry:ids,fingerprint:JSON.stringify([meta(m),nodes.map(meta),c.revision,rules[0].id])};
+ if(rules[0].allowedSha256&&!rules[0].allowedSha256.includes(m.sha256Checksum))return {reason:'SOURCE_DIGEST_NOT_APPROVED'};
+ return {m,n,rule:rules[0].id,allowedSha256:rules[0].allowedSha256||null,ancestry:ids,fingerprint:JSON.stringify([meta(m),nodes.map(meta),c.revision,rules[0].id,m.sha256Checksum||null])};
 }
 function process(env,c,job){
  function hold(reason){return {status:'METADATA_PENDING',reason,policyRevision:c.revision,recheckAt:env.now()+21600000};}
@@ -61,7 +62,7 @@ function process(env,c,job){
  if(env.provenance&&env.provenance(a.m).status==='VERIFIED_REPLICA_NO_ECHO')return hold('VERIFIED_REPLICA_NO_ECHO');
  var bytes=env.readRaw(a.m);
  if(!bytes||bytes.length!==a.n) return retry('RAW_LENGTH_CHANGED');
- var digest=env.digestBytes(bytes);if(!hash(digest))throw Error('invalid raw digest');
+ var digest=env.digestBytes(bytes);if(!hash(digest))throw Error('invalid raw digest');if(a.allowedSha256&&(!a.allowedSha256.includes(digest)||digest!==a.m.sha256Checksum))return hold('SOURCE_DIGEST_READBACK_MISMATCH');
  fence();
  var latest=env.currentConfig();if(JSON.stringify(latest)!==JSON.stringify(c))return retry('READ_POLICY_CHANGED');
  var after=inspect(env,c,job);if(after.reason||after.fingerprint!==a.fingerprint)return retry('SOURCE_OR_ANCESTRY_CHANGED');

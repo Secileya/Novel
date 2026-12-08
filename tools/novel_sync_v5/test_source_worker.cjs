@@ -32,6 +32,9 @@ function run(L,S,W,R,P,digest){
  x=fixture();x.meta.nested.parents=['control'];x.go();x.meta.nested.parents=['creative'];x.advance(21600000);ok(x.go().status==='PRIVATE_PENDING','ancestor move reconsidered at bounded metadata recheck without leaf event');
  x=fixture();x.flags.echo=true;ok(x.go().status==='METADATA_PENDING'&&x.stats().body===0&&x.state().rows.a.work.reason==='VERIFIED_REPLICA_NO_ECHO','exact known output held before raw download');
  x.flags.echo=false;x.advance(21600000);ok(x.go().status==='PRIVATE_PENDING'&&x.stats().body===1,'changed output becomes source candidate after recheck');
+ x=fixture();x.cfg.rules=[{id:'exact',effect:'allow',ownerApproved:true,sourceId:'a',mimes:['text/plain'],maxBytes:1024,allowedSha256:[digest('1,2,3')]}];P.config(x.cfg,'writer');ok(x.go().status==='METADATA_PENDING'&&x.stats().body===0,'missing digest never downloads exact-approved content');
+ x=fixture();x.cfg.rules=[{id:'exact',effect:'allow',ownerApproved:true,sourceId:'a',mimes:['text/plain'],maxBytes:1024,allowedSha256:[digest('1,2,3')]}];x.meta.a.sha256Checksum=digest('1,2,3');ok(x.go().status==='PRIVATE_PENDING'&&x.stats().body===1,'exact approved checksum allows source read');
+ x=fixture();x.cfg.rules=[{id:'exact',effect:'allow',ownerApproved:true,sourceId:'a',mimes:['text/plain'],maxBytes:1024,allowedSha256:[digest('other')]}];x.meta.a.sha256Checksum=digest('other');ok(x.go().status==='METADATA_PENDING'&&x.stats().saves===0,'raw digest mismatch cannot preserve unapproved data');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

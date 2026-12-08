@@ -4,7 +4,7 @@
 var NovelV5CloudOutcome=(function(){
 'use strict';
 var hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);
-function version2(F,c,env){var r=F.spec(c,env).find(x=>x.role==='new_text');return env.encode('作品：'+F.spec(c,env).find(x=>x.role==='new').name+'\r\n第一章｜合成驗收\r\n這是第二個合成版本，保留第一版並驗證差異。\r\n');}
+function version2(F,c,env){return F.version2(c,env);}
 function scope(S,F,env,c){
  F.config(c,env.writerId);
  var st=env.state(),tag=env.digestText(S.canonical(['unified-cloud-fixture-v1',c.writerId,c.runId]));
@@ -17,8 +17,10 @@ function source(S,env,ctx,r,expected){
  var o=ctx.st.roles[r.role],p=ctx.st.roles[r.parent],before=env.meta(o.id),permissions=env.permissions(o.id);
  function valid(m){return m&&m.id===o.id&&m.name===r.name&&m.mimeType===r.mime&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===p.id&&m.appProperties&&m.appProperties.v5UnifiedFixture===ctx.tag&&m.appProperties.v5FixtureRole===r.role&&/^[0-9]+$/.test(String(m.version));}
  if(!valid(before)||!permissions||permissions.nextPageToken||!Array.isArray(permissions.permissions)||permissions.permissions.length!==1||permissions.permissions[0].type!=='user'||permissions.permissions[0].role!=='owner')throw Error('CLOUD_OUTCOME_SOURCE_IDENTITY');
+ if(!expected.some(b=>env.digestBytes(b)===before.sha256Checksum))throw Error('CLOUD_OUTCOME_SOURCE_DIGEST_NOT_APPROVED');
  var bytes=env.raw(o.id),after=env.meta(o.id),sha=env.digestBytes(bytes);
- if(!valid(after)||String(before.version)!==String(after.version)||Number(after.size)!==bytes.length||!hex(sha)||!expected.some(b=>b.length===bytes.length&&env.digestBytes(b)===sha))throw Error('CLOUD_OUTCOME_SOURCE_BYTES');
+ var pp=env.permissions(o.id);if(!pp||pp.nextPageToken||!Array.isArray(pp.permissions)||pp.permissions.length!==1||pp.permissions[0].type!=='user'||pp.permissions[0].role!=='owner')throw Error('CLOUD_OUTCOME_SOURCE_PERMISSIONS_CHANGED');
+ if(!valid(after)||String(before.version)!==String(after.version)||Number(after.size)!==bytes.length||!hex(sha)||sha!==before.sha256Checksum||sha!==after.sha256Checksum||!expected.some(b=>b.length===bytes.length&&env.digestBytes(b)===sha))throw Error('CLOUD_OUTCOME_SOURCE_BYTES');
  return {id:o.id,version:String(after.version),sha256:sha,bytes:bytes.length,mime:r.mime,parentId:p.id,body:bytes};
 }
 function readReceipt(env,r,derived){
@@ -44,6 +46,8 @@ function verify(V,S,F,R,env,c,phase){
   if(items.length!==expected)return {status:'CLOUD_OUTCOME_PENDING',reason:'ARCHIVE_VERSION_COUNT',role:r.role};
   var live=items.find(x=>x.sourceVersion===now.version&&x.sha256===now.sha256),iv=snap.inventory.rows[now.id];
   if(!live||!iv||iv.version!==now.version||!Object.values(iv.privateReceipts||{}).some(x=>x.sourceId===now.id&&x.version===now.version&&x.sha256===now.sha256&&x.readbackVerified===true&&x.liveVersionVerified===true))return {status:'CLOUD_OUTCOME_PENDING',reason:'LIVE_RECEIPT',role:r.role};
+  var proof=Object.values(iv.privateReceipts).find(x=>x.sourceId===now.id&&x.version===now.version&&x.sha256===now.sha256&&x.readbackVerified===true&&x.liveVersionVerified===true);
+  if(!env.verifyPrivate(proof,now))throw Error('CLOUD_OUTCOME_PRIVATE_RAW_READBACK');
   var latest=rows.filter(x=>x.status==='CURRENT_SOURCE_VERIFIED'&&items.some(y=>y.identity===x.identity));
   if(latest.length!==1||latest[0].identity!==live.identity)return {status:'CLOUD_OUTCOME_PENDING',reason:'LATEST_VERSION',role:r.role};
   for(var a of items){
@@ -86,7 +90,7 @@ function mutate(V,S,F,R,env,c){
  if(prior.status==='VERIFIED'){if(now.sha256!==prior.afterSha256||now.version!==prior.afterVersion)throw Error('CLOUD_MUTATION_CHANGED');return {status:'CLOUD_FIXTURE_VERSION_ALREADY_UPDATED'};}
  if(now.sha256===prior.beforeSha256){
   if(now.version!==prior.beforeVersion||!env.approved())throw Error('CLOUD_MUTATION_SOURCE_CHANGED');
-  env.update(now.id,next,now.version);
+  if(!env.approved())throw Error('CLOUD_MUTATION_REVOKED');env.update(now.id,next,now.version,now.sha256);
   now=source(S,env,ctx,r,[next]);
  }
  if(now.sha256!==prior.afterSha256||now.version===prior.beforeVersion||!env.approved())throw Error('CLOUD_MUTATION_READBACK');

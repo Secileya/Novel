@@ -46,9 +46,9 @@ function build(S,stores,env){
    return {skip:slice.length===12?slice[11]:null};
   });
   if(!pick||!pick.t){advance({revision:c.revision,index:pick&&pick.skip?index:(index+1)%(2*n),after:pick&&pick.skip||null});return {status:'DESTINATION_AUDIT_CURSOR_ADVANCED',overall:'PARTIAL'};}
-  var t=pick.t;guard();env.verifyFolder(t);
+  var t=pick.t;guard();
   var verdict;
-  try{
+  try{env.verifyFolder(t);
    var o=env.read(t);
    if(!o||o.objectId!==t.objectId||o.parentId!==t.folderId||o.key!==t.key||o.mime!==t.mime||o.ownerOnly!==true||o.identityVerified!==true||o.version!==t.version||!o.bytes||o.bytes.length!==t.bytes||env.digestBytes(o.bytes)!==t.sha256)verdict='DESTINATION_CHANGED_REVIEW';
    else{var p=env.provenance(t);verdict=p&&p.status==='VERIFIED_REPLICA_NO_ECHO'&&p.receipt&&p.receipt.destination.id===t.objectId&&p.receipt.destination.sha256===t.sha256&&(kind==='derived'?p.receipt.kind==='DERIVED_OUTPUT':['DRIVE_INTERNAL_REPLICA','GITHUB_REPLICA'].includes(p.receipt.kind))?'DESTINATION_BYTES_VERIFIED':'DESTINATION_PROVENANCE_REVIEW';}

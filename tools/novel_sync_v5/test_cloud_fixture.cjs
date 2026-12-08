@@ -17,7 +17,7 @@ function run(F,S,digest){
  for(let i=0;i<7;i++)ok(x.go().status==='CLOUD_FIXTURE_ROLE_VERIFIED','one synthetic role '+i);
  ok(x.go().status==='CLOUD_FIXTURE_PREPARED'&&x.stats().creates===8,'all roles verified before configuring');
  let read=JSON.parse(x.props.NOVEL_V5_PRIVATE_SOURCE_CONFIG),archive=JSON.parse(x.props.NOVEL_V5_PRIVATE_ARCHIVE_CONFIG);
- ok(read.rules.length===3&&read.rules.every(r=>['known_text','new_text','new_png'].some(k=>r.sourceId===x.state().roles[k].id)&&!r.folderId)&&archive.existingFolders[0].folderId===x.state().roles.known.id,'only exact synthetic file IDs read and exact adopted parent');
+ ok(read.rules.length===3&&read.rules.every(r=>['known_text','new_text','new_png'].some(k=>r.sourceId===x.state().roles[k].id)&&!r.folderId&&Array.isArray(r.allowedSha256)&&r.allowedSha256.length===(r.id==='fixture-new_text'?2:1))&&archive.existingFolders[0].folderId===x.state().roles.known.id,'only exact synthetic file IDs read and exact adopted parent');
  ok(x.seed().projects.length===1&&!Object.keys(x.props).some(k=>/FORWARD|PUBLICATION|GIT_/.test(k)),'synthetic-only seed and no public/Git permission');
  ok(x.go().status==='CLOUD_FIXTURE_PREPARED'&&x.stats().creates===8,'completed setup idempotent');
  x.props.NOVEL_V5_PRIVATE_SOURCE_ENABLED='false';fails(()=>x.go(),'revoked config never reenabled');
