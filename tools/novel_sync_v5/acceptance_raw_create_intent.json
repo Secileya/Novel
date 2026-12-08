@@ -1,0 +1,37 @@
+{
+  "status": "PARTIAL",
+  "base": "cd2473356756728e2b2215db3caf24cb8b2af6f3",
+  "scope": "offline mock Drive/checkpoint; actual GAS API adapter authored, not run",
+  "docs": "https://developers.google.com/workspace/drive/api/guides/manage-uploads#use_a_pre-generated_id_to_upload_files",
+  "tests": [
+    "intent then exact binary create and verified version",
+    "same key rerun no reallocation",
+    "durable intent write required",
+    "no raw upload before intent",
+    "unused id after pre-intent failure harmless",
+    "lost create response retained",
+    "intent remains after ambiguous write",
+    "same preallocated id retries 409 without duplicate even with invisible lookup",
+    "readback idempotent",
+    "modified verified destination held",
+    "missing verified object never silently recreated",
+    "missing object retains original intent",
+    "nonowner readback rejected",
+    "unverified raw not promoted",
+    "wrong bytes rejected",
+    "revocation before allocate",
+    "no allocation on revoked authority",
+    "shared folder rejected before upload",
+    "writer lock required",
+    "ambiguous legacy objects held",
+    "legacy exact raw adopted without duplication",
+    "same key different identity denied"
+  ],
+  "remaining": [
+    "Cloud generateIds/create with id and 409 behavior",
+    "Provider error classification and actual quota",
+    "Periodic readback audit and historical retention",
+    "Other forward/private writer integration"
+  ],
+  "productionChanged": false
+}

@@ -17,25 +17,13 @@ function novelV5RunGitPrivateIsolated(){
    try{
     nsIdentity_();var scoped=Object.assign({},io,{lock:f=>f()}),inventory=NovelV5Store.build(scoped,NovelV5GitInventory.SCOPE),work=NovelV5Store.build(scoped,NovelV5GitPrivate.SCOPE);
     var services=novelV5PublicationServices_(c.folderId,writer,()=>held,io),git=NovelV5GitPrivate.provider(p=>nsGh_(p,'get'),nsGitBytes_,nsSha_);
-    function checkFolder(){var m=services.meta(c.folderId),p=novelV5Call_('drive',()=>Drive.Permissions.list(c.folderId,{fields:'nextPageToken,permissions(type,role)',supportsAllDrives:true}));
-     if(m.id!==c.folderId||m.mimeType!=='application/vnd.google-apps.folder'||m.trashed!==false||m.ownedByMe!==true||m.shared!==false||m.driveId||p.nextPageToken||!p.permissions||p.permissions.length!==1||p.permissions[0].type!=='user'||p.permissions[0].role!=='owner')throw Error('PRIVATE_FOLDER_UNVERIFIED');
-    }
+    var rawWriter=novelV5RawIntentServices_(NovelV5Store,io,c.folderId,writer,()=>held,services,budget);
     var env={writerId:writer,held:()=>held,currentConfig:()=>{
       if(props.getProperty('NOVEL_V5_GIT_INVENTORY_ENABLED')!=='true'||NovelV5Store.canonical(JSON.parse(props.getProperty('NOVEL_V5_GIT_INVENTORY_CONFIG')||'null'))!==NovelV5Store.canonical(ic))return null;
       return cfg();
      },digestText:io.digest,digestBytes:services.digestBytes,now:()=>Date.now(),git,
-     reserve:()=>budget.reserve({drive:30,blob:16,fetch:4},30000),
-     preserve:(key,bytes,p,guard)=>{
-      checkFolder();guard();
-      var q="trashed = false and '"+c.folderId+"' in parents and appProperties has {key='v5PrivateRawKey' and value='"+key+"'}";
-      var list=novelV5Call_('drive',()=>Drive.Files.list({q,fields:'nextPageToken,incompleteSearch,files(id)',pageSize:100}));
-      if(!list||list.nextPageToken||list.incompleteSearch||!Array.isArray(list.files)||list.files.length>1)throw Error('PRIVATE_RAW_AMBIGUOUS');
-      var f=list.files[0];
-      if(!f){checkFolder();guard();f=novelV5Call_('drive',()=>Drive.Files.create({name:'NOVEL_V5_GIT_PRIVATE_RAW_'+key,parents:[c.folderId],mimeType:p.mime,appProperties:{v5PrivateRawKey:key,novelV5Writer:writer}},Utilities.newBlob(bytes,p.mime),{fields:'id'}));}
-      var proof=Object.assign({},p,{objectId:f.id}),read=services.readPrivate(proof);
-      if(read.objectId!==f.id||read.key!==key||read.mime!==p.mime||read.ownerOnly!==true||read.identityVerified!==true||services.digestBytes(read.bytes)!==p.sha256||read.bytes.length!==p.bytes)throw Error('PRIVATE_RAW_READBACK_FAILED');
-      return Object.assign(proof,{readbackVerified:true,ownerOnly:true});
-     }};
+     reserve:()=>budget.reserve({drive:60,blob:30,fetch:6},30000),
+     preserve:rawWriter.preserve};
     return NovelV5GitPrivate.step(NovelV5GitInventory,NovelV5Store,inventory,work,env,c);
    }finally{held=false;}
   });

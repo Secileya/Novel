@@ -33,7 +33,7 @@ function rawReader(env,folder,writer){
   if(!env.held()||!bytes||bytes.length!==p.bytes||env.digestBytes(bytes)!==p.sha256)throw Error('PRIVATE_RAW_READBACK_FAILED');
   var after=inspect(p);folderCheck();
   if(before!==after||!env.held())throw Error('PRIVATE_RAW_CHANGED');
-  return {objectId:p.objectId,key:p.key,mime:p.mime,bytes,ownerOnly:true,identityVerified:true};
+  return {objectId:p.objectId,key:p.key,mime:p.mime,bytes,ownerOnly:true,identityVerified:true,version:JSON.parse(before)[1],parentId:folder};
  };
 }
 function build(S,io,held,namespace){
