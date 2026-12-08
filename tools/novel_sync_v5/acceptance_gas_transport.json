@@ -24,11 +24,22 @@
     "bytes": 44,
     "sha256": "0f41123410a0b7a45410488f7aeb05bb70b6fff474adad3e03161d8990901218",
     "status": "PENDING",
-    "reason": "library reference rejected by Drive upload; native reconstruction missing final CRLF, Docs rate limit"
+    "reason": "library reference rejected; native export normalizes final CRLF (44 expected / 42 observed), exact raw upload still pending"
   },
   "limitations": [
     "fixture-only config and private journal; production control and scalable persistence not connected",
     "GAS deployment authorization unavailable",
     "real scheduler and native bundles not tested"
-  ]
+  ],
+  "bundle": {
+    "sourceSha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "assembledCodeSha256": "bf31cb0844af2d5f75f0eefe3c94ba006468c60e3cd3876c4b73b847539fe730",
+    "characters": 40787,
+    "syntaxChecked": true,
+    "importJsonRoundtrip": true,
+    "productionEntryPointsExcluded": true,
+    "builtFromActualV3Backup": true,
+    "installed": false,
+    "privateRuntimeConfigRequired": true
+  }
 }
