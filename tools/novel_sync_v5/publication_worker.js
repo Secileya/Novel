@@ -15,7 +15,7 @@ function process(V,A,C,E,P,M,env,job){
  if(!p||p.sourceId!==job.id||p.version!==job.version||p.representation!=='raw'||p.mime!==job.metadata.mime||p.objectId!==w.privateReceipt||!id(p.objectId)||p.key!==w.privateKey||!hash(p.key)||!hash(p.sha256)||p.readbackVerified!==true||!Number.isSafeInteger(p.bytes)||p.bytes<0)return hold('PRIVATE_PROOF_INVALID');
  if(env.digestText(JSON.stringify(['drive',job.scope,job.id,job.version,p.sha256,'raw',p.mime]))!==p.key)return hold('PRIVATE_PROOF_KEY_MISMATCH');
  var cfg;try{cfg=P.config(env.currentConfig(),env.writerId);}catch(e){if(e&&e.v5Deferred)throw e;return hold('READ_POLICY_DISABLED_OR_INVALID');}var cfgKey=JSON.stringify(cfg);
- function inspect(){fence();var c=P.config(env.currentConfig(),env.writerId);if(JSON.stringify(c)!==cfgKey)return null;var a=P.inspect(env,c,job);return a.reason||a.n!==p.bytes?null:a;}
+ function inspect(){fence();var c=P.config(env.currentConfig(),env.writerId);if(JSON.stringify(c)!==cfgKey)return null;var a=P.inspect(env,c,job);return a.reason||a.n!==p.bytes||env.provenance&&env.provenance(a.m).status==='VERIFIED_REPLICA_NO_ECHO'?null:a;}
  var before=inspect();if(!before)return hold('LIVE_READ_SCOPE_OR_SOURCE_UNVERIFIED');
  var obj;try{obj=env.readPrivate(p);}catch(e){if(e&&e.v5Deferred)throw e;if(/^PRIVATE_/.test(String(e&&e.message||'')))return hold('PRIVATE_OBJECT_RECHECK_REQUIRED');throw e;}fence();
  if(!obj||obj.objectId!==p.objectId||obj.key!==p.key||obj.mime!==p.mime||obj.ownerOnly!==true||obj.identityVerified!==true||!obj.bytes||obj.bytes.length!==p.bytes||env.digestBytes(obj.bytes)!==p.sha256)return hold('PRIVATE_RAW_READBACK_FAILED');

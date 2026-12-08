@@ -15,10 +15,11 @@ function novelV5RunPrivateSourceIsolated(selectedSourceId){
   var io=novelV5PrivateIO_(c.folderId,writer);
   var result=NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
    var root=null,now=()=>Date.now(),nonce=Utilities.getUuid(),heldJob=null;
-   function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:'id,name,mimeType,version,parents,modifiedTime,size,trashed,ownedByMe,shared,driveId,shortcutDetails,capabilities(canDownload),appProperties',supportsAllDrives:true}));}
+   function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:'id,name,mimeType,version,parents,modifiedTime,size,sha256Checksum,trashed,ownedByMe,shared,driveId,shortcutDetails,capabilities(canDownload),appProperties',supportsAllDrives:true}));}
    function digest(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');}
    function raw(id){return novelV5Call_('blob',()=>DriveApp.getFileById(id).getBlob().getBytes());}
-   var env={now,currentConfig:getCfg,rootId:()=>{if(!root)root=meta('root').id;return root;},meta,readRaw:m=>raw(m.id),digestText:io.digest,digestBytes:digest,
+   var provenance=typeof NovelV5Provenance==='undefined'?null:NovelV5Provenance.build(NovelV5Store,NovelV5Store.build(Object.assign({},io,{lock:f=>f()}),NovelV5Provenance.SCOPE),io.digest,()=>true);
+   var env={now,provenance:provenance?provenance.drive:null,currentConfig:getCfg,rootId:()=>{if(!root)root=meta('root').id;return root;},meta,readRaw:m=>raw(m.id),digestText:io.digest,digestBytes:digest,
     leaseValid:job=>heldJob===job&&job.leaseNonce===nonce&&job.metadata.work&&job.metadata.work.nonce===nonce&&job.metadata.work.expires>now(),
     preserve:(key,bytes,mime)=>{
      budget.reserve({drive:8,blob:4,fetch:0},20000);

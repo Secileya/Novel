@@ -58,6 +58,7 @@ function process(env,c,job){
  var a=inspect(env,c,job);if(a.reason)return a.retry?retry(a.reason):hold(a.reason);
  if(JSON.stringify(env.currentConfig())!==JSON.stringify(c))return retry('READ_POLICY_CHANGED');
  fence();
+ if(env.provenance&&env.provenance(a.m).status==='VERIFIED_REPLICA_NO_ECHO')return hold('VERIFIED_REPLICA_NO_ECHO');
  var bytes=env.readRaw(a.m);
  if(!bytes||bytes.length!==a.n) return retry('RAW_LENGTH_CHANGED');
  var digest=env.digestBytes(bytes);if(!hash(digest))throw Error('invalid raw digest');

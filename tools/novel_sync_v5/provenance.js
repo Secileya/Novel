@@ -1,0 +1,76 @@
+/* Private cross-direction receipt registry. No raw content, external calls,
+ * grant creation, or destination writes. Trusted runtime adapters only.
+ * Exact destination identity/version/hash, not name or appProperties.
+ * Historical records remain in immutable checkpoint chain.
+ */
+var NovelV5Provenance=(function(){
+'use strict';
+var SCOPE='cross_direction_receipts',REPO='Secileya/Novel',hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);
+function endpoint(x){
+ if(!x||x.readbackVerified!==true||!hex(x.sha256)||!Number.isSafeInteger(x.bytes)||x.bytes<0)throw Error('PROVENANCE_READBACK_REQUIRED');
+ var common={provider:x.provider,sha256:x.sha256,bytes:x.bytes,readbackVerified:true};
+ if(x.provider==='drive'){
+  if(x.scope!=='user'||!id(x.id)||typeof x.version!=='string'||!/^[0-9]{1,40}$/.test(x.version)||!id(x.parentId)||typeof x.mime!=='string'||x.ownerOnly!==true)throw Error('PROVENANCE_DRIVE_IDENTITY_REQUIRED');
+  return Object.assign(common,{scope:'user',id:x.id,version:x.version,parentId:x.parentId,mime:x.mime,ownerOnly:true});
+ }
+ if(x.provider==='github'){
+  if(x.repository!==REPO||x.branch!=='main'||typeof x.path!=='string'||!x.path||x.path.length>4096||x.path.includes('\u0000')||x.path.split('/').some(p=>!p||p==='.'||p==='..')||!blob(x.commit)||!blob(x.blob)||!['100644','100755'].includes(x.mode))throw Error('PROVENANCE_GIT_IDENTITY_REQUIRED');
+  return Object.assign(common,{repository:REPO,branch:'main',path:x.path,commit:x.commit,blob:x.blob,mode:x.mode});
+ }
+ throw Error('PROVENANCE_PROVIDER_UNSUPPORTED');
+}
+function targetKey(S,digest,e){
+ var v=e.provider==='drive'?['drive','user',e.id]:['github',REPO,'main',e.path],k=digest(S.canonical(v));if(!hex(k))throw Error('PROVENANCE_KEY_INVALID');return k;
+}
+function version(e){return e.provider==='drive'?e.version:e.blob+':'+e.mode;}
+function build(S,store,digest,held){
+ function guard(){if(!held())throw Error('PROVENANCE_LOCK_REQUIRED');}
+ function record(w){
+  guard();if(!w||w.authority!=='SOURCE_ONLY'||typeof w.transferReceipt!=='string'||!w.transferReceipt||w.transferReceipt.length>240)throw Error('PROVENANCE_TRANSFER_WITNESS_REQUIRED');
+  var from=endpoint(w.source),to=endpoint(w.destination);
+  if(from.provider===to.provider||from.sha256!==to.sha256||from.bytes!==to.bytes)throw Error('PROVENANCE_REPLICA_MISMATCH');
+  var k=targetKey(S,digest,to),h=store.loadHeader(),x=h&&store.loadKeys([k]);
+  if(x&&x.state.revision!==h.state.revision)throw Error('PROVENANCE_CAS_CHANGED');
+  var prev=x&&x.state.rows[k];
+  // Same destination version from differing origin is ambiguous, never silently
+  // replace its lineage. A changed destination version gets its own observation.
+  var receipt={kind:from.provider==='drive'?'DRIVE_REPLICA':'GITHUB_REPLICA',source:from,destination:to,authority:'SOURCE_ONLY',transferReceipt:w.transferReceipt};
+  receipt.receiptId=digest(S.canonical(receipt));
+  if(!hex(receipt.receiptId))throw Error('PROVENANCE_RECEIPT_ID_INVALID');
+  if(prev){
+   if(version(prev.destination)===version(to)){
+    if(prev.receiptId===receipt.receiptId)return prev;
+    // Git head may move without changing destination blob. A readback at a
+    // different commit is equivalent only if all other lineage fields match.
+    function lineage(r){var p=JSON.parse(JSON.stringify(r));delete p.receiptId;if(p.source.provider==='github')delete p.source.commit;if(p.destination.provider==='github')delete p.destination.commit;return p;}
+    if(S.canonical(lineage(prev))===S.canonical(lineage(receipt)))return prev;
+    throw Error('PROVENANCE_SAME_VERSION_CONFLICT');
+   }
+  }
+  if(!h)store.transaction(null,()=>({schema:1,scope:SCOPE,revision:0,rows:{[k]:receipt},receipts:{}}));
+  else store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=receipt;s.revision++;return s;});
+  return receipt;
+ }
+ function readFor(e){guard();var k=targetKey(S,digest,e),x=store.loadKeys([k]);return x&&x.state.rows[k]||null;}
+ function revision(){guard();var x=store.loadHeader();return x?'receipts-'+x.state.revision:'receipts-empty';}
+ function gitView(){
+  guard();var h=store.loadHeader(),rev=h?'receipts-'+h.state.revision:'receipts-empty',rows=null;
+  return {revision:rev,lookup:path=>{
+   guard();if(!h)return null;
+   if(!rows){var x=store.load();if(!x||x.state.revision!==h.state.revision)throw Error('PROVENANCE_VIEW_CHANGED');rows=x.state.rows;}
+   var r=rows[targetKey(S,digest,{provider:'github',path})];if(!r||r.kind!=='DRIVE_REPLICA'||r.destination.path!==path)return null;
+   var d=r.destination;return {repository:d.repository,branch:d.branch,path:d.path,blob:d.blob,mode:d.mode,sha256:d.sha256,verified:true,readbackVerified:true,kind:r.kind,receiptId:r.receiptId};
+  }};
+ }
+ function drive(m){
+  guard();if(!m||!id(m.id))return {status:'NO_RECEIPT'};
+  var r=readFor({provider:'drive',id:m.id});if(!r)return {status:'NO_RECEIPT'};
+  var d=r.destination,ver=typeof m.version==='number'&&Number.isSafeInteger(m.version)||typeof m.version==='string'?String(m.version):null;
+  var exact=r.kind==='GITHUB_REPLICA'&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
+  return {status:exact?'VERIFIED_REPLICA_NO_ECHO':'KNOWN_OUTPUT_REVIEW',receiptId:r.receiptId,receipt:r};
+ }
+ return {record,readFor,revision,gitView,drive};
+}
+return {build,SCOPE};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Provenance;

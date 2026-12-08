@@ -64,6 +64,10 @@ function process(G,S,env,header,row,c){
  if(env.reserve)env.reserve();
  var saved=env.preserve(key,bytes,{key,sha256:sha,bytes:bytes.length,mime:MIME},guard);
  if(!saved||!id(saved.objectId)||saved.key!==key||saved.sha256!==sha||saved.bytes!==bytes.length||saved.mime!==MIME||saved.readbackVerified!==true||saved.ownerOnly!==true)throw Error('GIT_PRIVATE_DESTINATION_UNVERIFIED');
+ if(env.recordReplica){
+  if(typeof saved.destinationVersion!=='string'||!saved.parentId)throw Error('GIT_PRIVATE_DESTINATION_VERSION_REQUIRED');
+  env.recordReplica({authority:'SOURCE_ONLY',transferReceipt:key,source:{provider:'github',repository:G.REPO,branch:'main',path:row.path,commit:header.head,blob:row.blob,mode:row.mode,sha256:sha,bytes:bytes.length,readbackVerified:true},destination:{provider:'drive',scope:'user',id:saved.objectId,version:saved.destinationVersion,parentId:saved.parentId,mime:MIME,sha256:sha,bytes:bytes.length,ownerOnly:true,readbackVerified:true}});
+ }
  var stillLive=live();
  return {status:stillLive?'PRIVATE_RAW_VERIFIED':'PRIVATE_HISTORICAL_VERIFIED',receipt:{sourceId:row.id,path:row.path,version:row.version,commit:header.head,blob:row.blob,mode:row.mode,key,sha256:sha,bytes:bytes.length,mime:MIME,objectId:saved.objectId,ownerOnly:true,readbackVerified:true,liveVersionVerified:stillLive,ruleId:selected.id,policyRevision:c.revision,representation:'raw'}};
 }
