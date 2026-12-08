@@ -1,0 +1,83 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "8fdb7bc6cad26d1cf63cb6f319b7e952406adee5",
+  "method": "Two actual immutable GitHub main commit/tree metadata responses, processed by pinned candidate in V8 with actual SHA256 and in-memory checkpoint IO; no blob reads, no cloud persistence or reverse transfer.",
+  "sourceScope": "Secileya/Novel main only; not other branches or all historical commits",
+  "first": {
+    "head": "9712132612f10244175b7d6322eeded2bb30b2ff",
+    "tree": "faa92ba2f63f29615e01a699cb0cd07f876cab61",
+    "entries": 5699,
+    "directories": 459,
+    "files": 5240,
+    "truncated": false
+  },
+  "second": {
+    "head": "da053141accc8d05d20e4dc8f0ae7864f42000c7",
+    "tree": "b898c94445092c0f5493a797adb3859cdd2ac330",
+    "entries": 5704,
+    "directories": 462,
+    "files": 5242,
+    "truncated": false
+  },
+  "delta": {
+    "added": 2,
+    "modified": 1,
+    "removed": 0,
+    "unchanged": 5239
+  },
+  "independentPathBlobModeDiffMatched": true,
+  "roleHints": {
+    "SUPPORT_REVIEW": 28,
+    "POSSIBLE_DERIVED_REVIEW": 483,
+    "SOURCE_CANDIDATE_REVIEW": 3090,
+    "SYNC_PATH_PROVENANCE_REVIEW": 338,
+    "AUTHORITY_PATH_SOURCE_REVIEW": 1303
+  },
+  "routes": {
+    "KNOWN_PROJECT_PATH": 4907,
+    "SHARED_CREATIVE_PATH": 303,
+    "REPOSITORY_SUPPORT_PATH": 32
+  },
+  "knownProjectsObserved": 21,
+  "exactProvenanceExclusions": 0,
+  "checkpointMockCost": {
+    "first": {
+      "reads": 17,
+      "puts": 17,
+      "head": 2,
+      "commit": 1,
+      "tree": 1
+    },
+    "changed": {
+      "reads": 22,
+      "puts": 4,
+      "head": 2,
+      "commit": 1,
+      "tree": 1
+    },
+    "unchanged": {
+      "reads": 1,
+      "puts": 0,
+      "head": 1,
+      "commit": 0,
+      "tree": 0
+    },
+    "maxObjectChars": 234848
+  },
+  "tests": {
+    "newReadback": 28,
+    "historicalCumulative": 375,
+    "earlier255NotRerunThisRound": true,
+    "digest": "deterministic test digest for synthetic tests; SHA256 for actual metadata replay"
+  },
+  "limitations": [
+    "Role and project path hints are review candidates, not verified project bindings or source exclusions",
+    "Core logical GET/read/put counters exclude GAS identity, permissions and provider retries; real quota not measured",
+    "Current GAS provenance callback deliberately unwired; no real Drive replica/derived receipts admitted",
+    "Recursive tree requires complete response <=20000 entries; truncation/size limit fail closed, resumable nonrecursive fallback still needed",
+    "Metadata path identity not stable through renames; only suggest exact unambiguous same-blob moves, no automatic binding migration",
+    "Private persistence, reverse raw bytes, owner source-read and destination authority, actual project index, native representations and deployment pending",
+    "Pinned B installation package unchanged; new Git inventory runner not included in it"
+  ],
+  "productionChanged": false
+}
