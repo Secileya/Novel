@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個既有專案/設定集合、5239 檔（起始快照）。最新已核驗開發提交 2babf50debc37dc85a914aad9195ab56f5effe0d。來源執行器 c8d0ff59b777ec20f43bc60d4603a77110a23bc6，寫後競態修正 2babf50debc37dc85a914aad9195ab56f5effe0d。先前116項離線測試，本輪新增16項並從Git讀回重跑（注入測試digest及mock IO），累計132項；另有真實連接器隔離位元組測試，不代表正式排程驗收。不要盲目合併PR #28。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個既有專案/設定集合、5239 檔（起始快照）。最新已核驗開發提交 bc0e4213007992c77aad48409accbaba44a94e40，隔離 Apps Script 接入 707cd8f8b7261b053f5b7635b561f83aff92ac3d，組裝器 bc0e4213007992c77aad48409accbaba44a94e40。先前132項離線測試，本輪新增9項Git讀回重跑通過（mock IO及測試digest），累計141項；另有真實獨立Git origin PNG原件測試及實際V3 source組裝語法核驗。未正式部署。不要盲目合併PR #28。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -51,10 +51,17 @@
 - transfer_executor.js 已串接既有project registry、scope grant issuer、control revalidate與source-only plan；以注入IO處理單writer、stable read、private preservation+receipt、create-only CAS、destination exact readback、durable write intent、source/policy寫前寫後重驗、差異及索引更新。16個mock測試覆蓋原稿不變、重跑不重寫、授權撤銷、私存收據、讀回錯誤、回應遺失後恢復、索引失敗、immutable collision及寫後競態。讀回最終程式重跑通過。實際private journal/IO adapter、索引/差異冪等、新作註冊reservation仍欠；不能把注入的IO契約算成實際執行。寫後撤銷只能阻止後續索引並記錄已發生的公開寫入，不能抹除Git歷史。
 - 本輪決定優先實測傳輸，而不是先接外部語義服務；正史、main小說、V3、觸發器及付費API均未更動。測試檔留在隔離區，不需要作者搬檔。
 
-### 下一個優先施工點
-1. 將transfer_executor的IO契約落地到真實V3/V4可重用的Git/Drive transport及私有store/journal。重用原生export、stable read及git fast-forward；補回真正的Git origin raw文字、獨立Git origin圖、兩端修改、實際中斷/重跑、冪等差異/index、新作registry reservation/recovery及source-only兩端寫入。單writer鎖非跨服務原子性，任何不確定回應需readback；測試分支/資料夾不得合入main。
-2. 原生多表示形式、內嵌圖、大檔、閱讀版與索引更新，接持久控制、變更清冊與配額管理。改善16分片全讀成本；保留舊狀態和原件。
-3. 語義provider必須核對授權與資料保護及費用；保持provider-neutral，適合本人的私人創作服務或本地方案，勿擅自開通付費。仍需真實private cache/budget、模型接口、同名多作、新作聚類及圖像理解。
-4. 取得Apps Script原生部署/執行接口，候選整合、完整source與manifest備份、真實隔離排程驗收再分批正式部署、全庫差分。V3持續運行；不得因手動fixture或mock成功宣稱自動化完成。整體PARTIAL。
+### 最新實作停點（2026-12-08 19:53後接續，覆蓋上方舊施工次序）
+- 獨立 Git origin 合成素材 commit 24cdc6b237891c3307acbe38f6fd961d36e115fc，驗收分支 validation/novel-v5-transport-20261208。PNG 68 bytes、Git blob 7e1c6e5e96e8a11fc8c493005b1b1f32603b4bea、SHA256 c3cf66b1e324310fd0496aa628dab09cb9abac62767deb3b1829d6744b94db4f，從Git base64讀回、本地重建、Drive上傳後base64逐位元組一致。非既有Drive來源、非自動排程。
+- 獨立 Git origin文字44 bytes、Git blob f117ee8d44e75505b036a5ffff27b1d1b99e6c62、SHA256 0f41123410a0b7a45410488f7aeb05bb70b6fff474adad3e03161d8990901218。原始Git bytes及本地重建已核對。個人Library合成文字快照成功建立，但Drive upload不接受該類型file reference；以native Docs重建的純文字匯出為42 bytes，缺最後CRLF；修正嘗試仍42 bytes，Docs connector另遇HTTP429每分鐘讀配額限制。保留驗收資料，不將此列成功；不得用閱讀等價掩蓋原件差異。合成Library檔保留於Novel_V5_驗收專用，不是小說。正式raw bytes傳輸應直接使用Git base64及Drive raw，不走Docs。現有正式小說與V3排程未改。
+- apps_script_transport.gs 已接入真實Apps Script服務與V3 nsGh_/nsGitBytes_/nsSha_/nsDriveBytes_，單writer、驗收branch嚴格guard、明確指定合成fixture及hash、owner-only資料夾與privateIO、不可變raw與讀回、Git固定head且create-only及non-force fast-forward，source讀前讀後核對version/metadata；反向直接從固定commit/blob讀bytes並保存private raw；私有job與event snapshot+pointer保留歷史，索引事件冪等。本模組是隔離fixture專用，不是正式授權政策/完整同步器；不讀寫main，不安裝trigger。9個mock測試Git讀回重跑通過。實際GAS adapter及owner-only權限尚未在雲端跑過。
+- build_isolated.cjs 以核驗V3 code SHA256 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645 為硬前置，抽取六個必要傳輸函式、縮減NS、禁止模糊寫入自動重試、組合V5六模組。以實際備份source組裝，40787字元、Code SHA256 bf31cb0844af2d5f75f0eefe3c94ba006468c60e3cd3876c4b73b847539fe730，語法通過、JSON匯入roundtrip一致、重讀Git組裝器重新組裝同hash；未包含正式排程入口或原正式路徑ID。輸出含帳號身份，僅私人存放；組裝測試在記憶體執行，未實際將生成的Code或import JSON裝進Apps Script。使用說明ISOLATED_RUNTIME.md。不能將組裝成功當作部署成功。
+- 自行判斷優先做可隔離執行的最小bundle，而非直接將所有V5模組與V3/V4正式排程拼接。仍有缺點：隔離adapter使用全tree多次讀取及每job ScriptProperties pointer，不適合大規模正式盤點；source多次完整重讀亦耗額度；正式registry/ledger/授權及對應閱讀索引尚未接進來。私有event不等同正式索引更新。新專案reservation、複雜原生文件、圖片內嵌及大型附件仍未完成。未開通付費API。
 
-歷史施工順序保留於main 39e41ec92d142fe985ce5253847f4e5ed66efa2c 的CURRENT.md Git歷史及開發驗收JSON；以上為唯一現行停點。
+### 下一個優先施工點
+1. **先解除部署/執行阻塞，不再以增加離線測試替代。** 以build_isolated.cjs產生私人Code.gs及manifest/import JSON，取得官方Apps Script projects.updateContent或可用的隔離Script原生編輯介面及其必要OAuth授權；只有成功寫入、讀回code hash、單次運行取得真實收據才算通過。原生Script部署接口尚未取得；若現有工具仍不支援，明確指出必要的最小一次性授權/操作，不重複無效瀏覽器搬碼、不擅自付費。不要把候選貼進正式V3或開啟正式觸發器。驗收執行需私人token（不公開、不寫入Git）及owner-only folder、合成hash、選定fixture；驗收分支不可合併main。
+2. 真實隔離executor測試：原始文字任意換行、圖片、兩向、新檔/版本、回應遺失、中斷恢復、重跑及正式檔不變。未通過者保留PENDING/FAILED。讀回來源及目標bytes、journal/events，避免手動connector傳輸冒充自動執行。修正實際API行為問題。
+3. 接正式私有registry、範圍政策、ancestry/stable read、cache/budget、分片清冊及可恢復new project registration。優先改善重複全tree/全shard讀取及配額調度。原生多表示形式、內嵌圖、大檔、閱讀版與實際索引寫入仍待實作與驗收。語義provider仍未授權，不擅自付費或外傳私人資料。
+4. 通過隔離測試後再組裝正式候選、備份V3/manifest/狀態/觸發器、分批部署與全庫差分。按SYNC_FULL_GOAL_GATE及SYNC_READING_QUALITY_GATE，無未解釋缺件、錯分、未處理、錯誤方可宣告整體完成。整體PARTIAL。
+
+歷史施工順序及證據保留於main bb8fe5217daa3c9d6ca7dfe1e9e209d396baa1ac 的CURRENT.md Git歷史及開發驗收JSON；以上為唯一現行停點。
