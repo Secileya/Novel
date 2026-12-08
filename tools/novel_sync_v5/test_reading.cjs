@@ -23,7 +23,7 @@ function run(R,S,digest){
  }
  let x=fixture();ok(x.book.step(project,v).status==='READING_EDITION_VERIFIED'&&x.stats().writes===1,'one edition per step');
  ok(x.book.step(project,v).status==='READING_EDITION_VERIFIED'&&x.stats().writes===2,'second version retained');
- ok(x.book.step(project,v).status==='READING_INDEX_VERIFIED'&&x.stats().writes===3,'index generated after editions');
+ ok(x.book.step(project,v).status==='READING_INDEX_VERIFIED'&&x.stats().writes===3&&!!x.book.latest(project.id).indexId,'index generated and latest pointer verified');
  ok(x.book.step(project,v).status==='READING_INDEX_ALREADY_VERIFIED'&&x.stats().writes===3&&x.stats().reads===2,'unchanged avoids raw rereads and writes');
  x=fixture();x.flags.corrupt=true;fail(()=>x.book.step(project,v),'damaged archive held');ok(x.stats().writes===0,'no derivative of corrupt source');
  x=fixture();x.flags.badEncoding=true;ok(x.book.step(project,v).status==='READING_ENCODING_REVIEW'&&x.book.step(project,v).status==='READING_ENCODING_REVIEW'&&x.book.step(project,v).status==='READING_INDEX_VERIFIED','unsupported encoding held without blocking index');
@@ -31,6 +31,11 @@ function run(R,S,digest){
  x=fixture();x.flags.interrupt=true;fail(()=>x.book.step(project,v),'checkpoint failure preserves output intent');x.flags.interrupt=false;ok(x.book.step(project,v).status==='READING_EDITION_VERIFIED'&&x.stats().writes===1,'checkpoint retry no duplicate');
  x=fixture();x.flags.revoked=true;ok(x.book.step(project,v).status==='READING_POLICY_OR_SOURCE_REQUIRED','separate derivative approval required');
  x=fixture();x.flags.changed=true;fail(()=>x.book.step(project,v),'manifest revision fence');
+ let reg={projects:[{...project,kind:'creative_project'},{id:'p00022',kind:'creative_project'}]},state={rows:{a:receipt(),b:{...receipt(),projectId:'p00022'}}};
+ ok(R.selectProject(reg,state,{projectIds:[project.id]},null)===project.id,'explicit reading scope');
+ ok(R.selectProject(reg,state,{projectIds:[],autoApprovedArchiveProjects:true},project.id)==='p00022','automatic reading rotation covers newly archived projects');
+ ok(R.selectProject(reg,state,{projectIds:[],autoApprovedArchiveProjects:true},'p00022')===project.id,'rotation wraps');
+ ok(R.selectProject(reg,state,{projectIds:[]},null)===null,'no implicit reading approval');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

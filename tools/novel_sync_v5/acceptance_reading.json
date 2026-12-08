@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "1922a8e698a4cb348a013a298b0b73194e9673db",
+  "base": "90196894522b3ef704695abd5de6f386bedc628f",
   "tests": [
     "BOM CRLF LF tab whitespace and labels exact in body",
     "raw markup escaped no scripts",
@@ -11,7 +11,7 @@
     "mixed destination folders held",
     "one edition per step",
     "second version retained",
-    "index generated after editions",
+    "index generated and latest pointer verified",
     "unchanged avoids raw rereads and writes",
     "damaged archive held",
     "no derivative of corrupt source",
@@ -21,7 +21,11 @@
     "checkpoint failure preserves output intent",
     "checkpoint retry no duplicate",
     "separate derivative approval required",
-    "manifest revision fence"
+    "manifest revision fence",
+    "explicit reading scope",
+    "automatic reading rotation covers newly archived projects",
+    "rotation wraps",
+    "no implicit reading approval"
   ],
-  "scope": "offline text/HTML source structure and mock immutable output; no actual rendering or cloud writes"
+  "scope": "offline text/HTML source structure, rotation and mock immutable output; no actual rendering or cloud writes"
 }

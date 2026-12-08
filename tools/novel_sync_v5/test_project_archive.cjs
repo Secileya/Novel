@@ -39,6 +39,8 @@ function run(P,V,S,reg,digest){
  x=fixture();x.go();x.c.existingFolders=[{projectId:project.id,folderId:'existing',ownerApproved:true}];ok(x.go(x.input('new:100644',[66])).status==='PROJECT_ARCHIVE_RELOCATION_REVIEW'&&x.stats().alloc===1,'cannot split previously archived project across roots');
  x=fixture();x.c.existingFolders=[{projectId:project.id,folderId:'existing',ownerApproved:false}];fails(()=>x.go(),'existing folder must be explicitly approved');
  x=fixture();x.c.existingFolders=[{projectId:project.id,folderId:'existing',ownerApproved:true},{projectId:'p00013',folderId:'existing',ownerApproved:true}];fails(()=>x.go(),'one existing folder cannot be assigned to two projects');
+ x=fixture();P.bindParent(S,x.folderEnv,'writer',project,'root',()=>{});fails(()=>P.bindParent(S,x.folderEnv,'writer',project,'other',()=>{}),'parent intent survives interrupted archive before manifest');
+ ok(P.bindParent(S,x.folderEnv,'writer',project,'root',()=>{}).parentId==='root','same parent intent reusable');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

@@ -12,6 +12,14 @@ function parentPlan(c,project){
  var binding=rules.find(r=>r.projectId===project.id);
  return {parentId:binding?binding.folderId:c.rootId,adopted:!!binding};
 }
+function bindParent(S,env,writer,project,parent,guard){
+ if(!id(writer)||!pid(project.id)||!id(parent)||!env.held())throw Error('PROJECT_PARENT_INTENT');
+ var k=env.digestText(S.canonical(['project-parent-intent-v1',writer,project.id])),v={jid:k,status:'PROJECT_PARENT_INTENT',writer,projectId:project.id,parentId:parent},old=env.getJournal(k);
+ if(!hash(k)||old&&S.canonical(old)!==S.canonical(v))throw Error('PROJECT_FOLDER_RELOCATION_REVIEW');
+ guard();if(!old)env.putJournal(k,v);
+ if(S.canonical(env.getJournal(k))!==S.canonical(v))throw Error('PROJECT_PARENT_INTENT_READBACK');
+ return v;
+}
 function folder(S,env,parent,project,writer,guard,expectedFolder){
  if(!id(parent)||!id(writer)||!pid(project.id))throw Error('PROJECT_FOLDER_IDENTITY');
  var key=env.digestText(S.canonical(['project-folder-v1',writer,parent,project.id]));
@@ -91,6 +99,6 @@ function build(V,S,store,env){
  function list(projectId){if(!env.held()||!pid(projectId))throw Error('PROJECT_ARCHIVE_LIST');var h=store.load();return h?Object.values(h.state.rows).filter(x=>x.projectId===projectId&&x.readbackVerified===true&&x.authority==='SOURCE_ONLY'):[];}
  return {importRaw,list};
 }
-return {folder,parentPlan,build,FOLDER,SCOPE:'project_archive_manifest'};
+return {folder,parentPlan,bindParent,build,FOLDER,SCOPE:'project_archive_manifest'};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5ProjectArchive;

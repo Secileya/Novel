@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "4895713741fcd3c05f398ab89e11dbee1ea86534",
+  "base": "90196894522b3ef704695abd5de6f386bedc628f",
   "tests": [
     "actual destination contract and project manifest",
     "same version idempotent",
@@ -31,8 +31,9 @@
     "managed archive child under exact existing project folder",
     "cannot split previously archived project across roots",
     "existing folder must be explicitly approved",
-    "one existing folder cannot be assigned to two projects"
+    "one existing folder cannot be assigned to two projects",
+    "parent intent survives interrupted archive before manifest",
+    "same parent intent reusable"
   ],
-  "scope": "offline mock destination and existing folder binding; no live folder changes",
-  "productionChanged": false
+  "scope": "offline mock destination, existing folder binding and parent intent; no live folder changes"
 }

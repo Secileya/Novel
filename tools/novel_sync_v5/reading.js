@@ -48,10 +48,21 @@ function index(project,view,outputs){
  });body+='</ul>';});
  return page(project.title+'｜作品來源索引',body,'index');
 }
+function selectProject(reg,state,cfg,after){
+ if(!cfg||!Array.isArray(cfg.projectIds)||cfg.projectIds.some(x=>!/^p[0-9]{5,}$/.test(x)))throw Error('READING_PROJECT_SCOPE');
+ var available=new Set(Object.values(state.rows||{}).filter(r=>r.authority==='SOURCE_ONLY'&&r.readbackVerified===true).map(r=>r.projectId));
+ var list=reg.projects.filter(p=>p.kind==='creative_project'&&available.has(p.id)&&(cfg.autoApprovedArchiveProjects===true||cfg.projectIds.includes(p.id))).map(p=>p.id).sort();
+ return list.find(x=>!after||x>after)||list[0]||null;
+}
 function build(S,store,env){
  function dig(v){var k=env.digestText(S.canonical(v));if(!hash(k))throw Error('READING_DIGEST');return k;}
  function row(k){var x=store.loadKeys([k]);return x&&x.state.rows[k]||null;}
  function commit(k,v){var h=store.loadHeader(),old=row(k);if(old&&S.canonical(old)===S.canonical(v))return;if(old)throw Error('READING_IMMUTABLE_CONFLICT');if(!h)store.transaction(null,()=>({schema:1,scope:SCOPE,revision:0,rows:{[k]:v},receipts:{}}));else store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});if(S.canonical(row(k))!==S.canonical(v))throw Error('READING_MANIFEST_READBACK');}
+ function latest(projectId){return row(dig([REV,'latest-index',projectId]));}
+ function setLatest(project,signature,indexReceipt,guard){
+  guard();var k=dig([REV,'latest-index',project.id]),v={projectId:project.id,signature,indexId:indexReceipt.objectId,indexKey:indexReceipt.key,authority:'DERIVED_ONLY'},old=row(k);if(old&&S.canonical(old)===S.canonical(v))return;
+  var h=store.loadHeader();store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});if(S.canonical(row(k))!==S.canonical(v))throw Error('READING_LATEST_INDEX_READBACK');
+ }
  function step(project,view){
   if(!env.held()||!env.approved(project,view)||!view.folderId||!view.entries.length)return {status:'READING_POLICY_OR_SOURCE_REQUIRED'};
   var seal=env.policySeal(),signature=dig([REV,project.id,view.folderId,view.entries]),target=null;
@@ -79,12 +90,12 @@ function build(S,store,env){
    save(k,render(text,r),r.identity,'edition',r.sourceName+'.閱讀版.html');return {status:'READING_EDITION_VERIFIED'};
   }
   var ik=dig([REV,'index',signature,Object.keys(outputs).sort().map(k=>[k,outputs[k].key])]),old=rows[ik];
-  if(old){if(old.type!=='index'||old.projectId!==project.id||old.authority!=='DERIVED_ONLY'||old.readbackVerified!==true||!id(old.objectId))throw Error('READING_INDEX_RECEIPT_INVALID');return {status:'READING_INDEX_ALREADY_VERIFIED',indexId:old.objectId};}
+  if(old){if(old.type!=='index'||old.projectId!==project.id||old.authority!=='DERIVED_ONLY'||old.readbackVerified!==true||!id(old.objectId))throw Error('READING_INDEX_RECEIPT_INVALID');setLatest(project,signature,old,guard);return {status:'READING_INDEX_ALREADY_VERIFIED',indexId:old.objectId};}
   var result=save(ik,index(project,view,outputs),signature,'index','00_作品閱讀索引_'+signature.slice(0,12)+'.html');
-  return {status:'READING_INDEX_VERIFIED',indexId:result.objectId};
+  setLatest(project,signature,result,guard);return {status:'READING_INDEX_VERIFIED',indexId:result.objectId};
  }
- return {step};
+ return {step,latest};
 }
-return {render,index,sourceMarkup,manifestView,build,REV,SCOPE};
+return {render,index,sourceMarkup,manifestView,selectProject,build,REV,SCOPE};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Reading;
