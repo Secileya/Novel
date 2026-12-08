@@ -79,7 +79,7 @@ function build(S,store,env){
    save(k,render(text,r),r.identity,'edition',r.sourceName+'.閱讀版.html');return {status:'READING_EDITION_VERIFIED'};
   }
   var ik=dig([REV,'index',signature,Object.keys(outputs).sort().map(k=>[k,outputs[k].key])]),old=rows[ik];
-  if(old)return {status:'READING_INDEX_ALREADY_VERIFIED',indexId:old.objectId};
+  if(old){if(old.type!=='index'||old.projectId!==project.id||old.authority!=='DERIVED_ONLY'||old.readbackVerified!==true||!id(old.objectId))throw Error('READING_INDEX_RECEIPT_INVALID');return {status:'READING_INDEX_ALREADY_VERIFIED',indexId:old.objectId};}
   var result=save(ik,index(project,view,outputs),signature,'index','00_作品閱讀索引_'+signature.slice(0,12)+'.html');
   return {status:'READING_INDEX_VERIFIED',indexId:result.objectId};
  }

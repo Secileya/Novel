@@ -28,5 +28,23 @@ function novelV5ProjectArchiveServices_(S,io,held,writer,controlFolder,budget){
   var at=name.lastIndexOf('.'),suffix='__'+key.slice(0,16);name=at>0&&name.length-at<=12?name.slice(0,at)+suffix+name.slice(at):name+suffix;
   check();return novelV5RawIntentServices_(S,io,folder,writer,held,reader,budget,name).preserve(key,bytes,rep,check);
  }
- return {folderFor,preserve};
+ function verifyTarget(c,p,target){
+  if(c.writerId!==writer||c.controlFolderId!==controlFolder||target.projectId!==p.id)throw Error('PROJECT_ARCHIVE_WRITER');
+  verifyRoot(c.rootId);
+  var key=io.digest(S.canonical(['project-folder-v1',writer,c.rootId,p.id])),f=fenv.readFolder(target.folderId),j=audit.getJournal(key);
+  if(!j||j.status!=='FOLDER_VERIFIED'||j.objectId!==target.folderId||f.parentId!==c.rootId||f.projectId!==p.id||f.key!==key||f.writer!==writer)throw Error('PROJECT_ARCHIVE_FOLDER_UNVERIFIED');
+  return true;
+ }
+ function readingFolder(c,p,view,guard){
+  function parentCheck(id){if(id!==view.folderId)throw Error('READING_PARENT');verifyTarget(c,p,{folderId:id,projectId:p.id});}
+  var renv=Object.assign({},fenv,{verifyRoot:parentCheck,createFolder:(id,parent,p,key)=>novelV5Call_('drive',()=>Drive.Files.create({id,name:'V5_閱讀衍生',parents:[parent],mimeType:NovelV5ProjectArchive.FOLDER,appProperties:{v5ProjectId:p.id,v5ProjectFolderKey:key,novelV5Writer:writer}},null,{fields:'id'}))});
+  guard();return Object.assign({},NovelV5ProjectArchive.folder(S,renv,view.folderId,p,writer,guard),{parentId:view.folderId});
+ }
+ function preserveReading(c,p,view,target,key,bytes,rep,guard,source){
+  var reader=novelV5PublicationServices_(target.folderId,writer,held,io);
+  function check(){guard();verifyTarget(c,p,{folderId:view.folderId,projectId:p.id});var f=fenv.readFolder(target.folderId);if(f.parentId!==view.folderId||f.projectId!==p.id||f.key!==target.key||f.writer!==writer)throw Error('READING_FOLDER_MOVED');}
+  var name=String(source.name||'閱讀版.html').normalize('NFKC').replace(/[\/\\\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'_').slice(0,150).replace(/\.html$/i,'')+'__'+key.slice(0,12)+'.html';
+  check();return novelV5RawIntentServices_(S,io,target.folderId,writer,held,reader,budget,name).preserve(key,bytes,rep,check);
+ }
+ return {folderFor,preserve,verifyTarget,readingFolder,preserveReading};
 }

@@ -33,6 +33,12 @@ function run(P,S,G,V,reg,digest){
  const internal=p.record({...witness(drive,{...drive,id:'d3'},'archive'),internalArchive:true});ok(internal.kind==='DRIVE_INTERNAL_REPLICA'&&p.drive({...meta,id:'d3'}).status==='VERIFIED_REPLICA_NO_ECHO','private project copy has exact no-echo witness');
  fails(()=>p.record({...witness(drive,drive),internalArchive:true}),'same Drive object cannot be its own replica');
  fails(()=>p.record(witness(drive,{...drive,id:'d4'})),'same-provider receipt requires explicit internal archive');
+ const derived={authority:'DERIVED_ONLY',projectId:reg.projects[0].id,type:'edition',sourceId:digest('source'),key:digest('edition'),destination:{...drive,id:'html1',mime:'text/html'}};
+ let d=p.recordDerived(derived);ok(d.kind==='DERIVED_OUTPUT'&&p.drive({...meta,id:'html1',mimeType:'text/html'}).status==='VERIFIED_REPLICA_NO_ECHO','exact reading output excluded by receipt');
+ ok(p.drive({...meta,id:'html1',mimeType:'text/html',version:'2'}).status==='KNOWN_DERIVED_REVIEW','edited derivative remains a review item');
+ let ww=writes;p.recordDerived(derived);ok(writes===ww,'derived receipt idempotent');
+ fails(()=>p.recordDerived({...derived,sourceId:digest('different')}),'derived destination cannot be reassigned');
+ fails(()=>p.record(witness(git,{...derived.destination,version:'2'})),'derivative cannot be promoted by replica receipt');
  held=false;fails(()=>p.drive(meta),'reader lock required');fails(()=>p.record(witness(git,drive)),'writer lock required');
  return out;
 }

@@ -39,6 +39,7 @@ function build(S,store,digest,held){
   receipt.receiptId=digest(S.canonical(receipt));
   if(!hex(receipt.receiptId))throw Error('PROVENANCE_RECEIPT_ID_INVALID');
   if(prev){
+   if(prev.kind==='DERIVED_OUTPUT')throw Error('PROVENANCE_DERIVED_ID_COLLISION');
    if(version(prev.destination)===version(to)){
     if(prev.receiptId===receipt.receiptId)return prev;
     // Git head may move without changing destination blob. A readback at a
@@ -51,6 +52,18 @@ function build(S,store,digest,held){
   var lane=to.provider==='github'?'gitRevision':'driveRevision';
   if(!h)store.transaction(null,()=>({schema:1,scope:SCOPE,revision:0,gitRevision:to.provider==='github'?1:0,driveRevision:to.provider==='drive'?1:0,rows:{[k]:receipt},receipts:{}}));
   else store.transactionKeys(h.state.revision,[k],s=>{if(!Number.isSafeInteger(s.gitRevision)||!Number.isSafeInteger(s.driveRevision))throw Error('PROVENANCE_REVISION_INVALID');s.rows[k]=receipt;s.revision++;s[lane]++;return s;});
+  return receipt;
+ }
+ function recordDerived(w){
+  guard();if(!w||w.authority!=='DERIVED_ONLY'||!/^p[0-9]{5,}$/.test(w.projectId)||!['edition','index'].includes(w.type)||!hex(w.sourceId)||!hex(w.key))throw Error('PROVENANCE_DERIVED_WITNESS_REQUIRED');
+  var to=endpoint(w.destination);if(to.provider!=='drive'||to.mime!=='text/html')throw Error('PROVENANCE_DERIVED_DESTINATION');
+  var k=targetKey(S,digest,to),h=store.loadHeader(),x=h&&store.loadKeys([k]);
+  if(x&&x.state.revision!==h.state.revision)throw Error('PROVENANCE_CAS_CHANGED');
+  var receipt={kind:'DERIVED_OUTPUT',projectId:w.projectId,type:w.type,sourceId:w.sourceId,authority:'DERIVED_ONLY',destination:to,transferReceipt:w.key};
+  receipt.receiptId=digest(S.canonical(receipt));if(!hex(receipt.receiptId))throw Error('PROVENANCE_RECEIPT_ID_INVALID');
+  var prev=x&&x.state.rows[k];if(prev){if(prev.receiptId===receipt.receiptId)return prev;throw Error('PROVENANCE_DERIVED_ID_COLLISION');}
+  if(!h)store.transaction(null,()=>({schema:1,scope:SCOPE,revision:0,gitRevision:0,driveRevision:1,rows:{[k]:receipt},receipts:{}}));
+  else store.transactionKeys(h.state.revision,[k],s=>{if(!Number.isSafeInteger(s.driveRevision))throw Error('PROVENANCE_REVISION_INVALID');s.rows[k]=receipt;s.revision++;s.driveRevision++;return s;});
   return receipt;
  }
  function readFor(e){guard();var k=targetKey(S,digest,e),x=store.loadKeys([k]);return x&&x.state.rows[k]||null;}
@@ -68,10 +81,10 @@ function build(S,store,digest,held){
   guard();if(!m||!id(m.id))return {status:'NO_RECEIPT'};
   var r=readFor({provider:'drive',id:m.id});if(!r)return {status:'NO_RECEIPT'};
   var d=r.destination,ver=typeof m.version==='number'&&Number.isSafeInteger(m.version)||typeof m.version==='string'?String(m.version):null;
-  var exact=['GITHUB_REPLICA','DRIVE_INTERNAL_REPLICA'].includes(r.kind)&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&['number','string'].includes(typeof m.size)&&String(m.size).length>0&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
-  return {status:exact?'VERIFIED_REPLICA_NO_ECHO':'KNOWN_OUTPUT_REVIEW',receiptId:r.receiptId,receipt:r};
+  var exact=['GITHUB_REPLICA','DRIVE_INTERNAL_REPLICA','DERIVED_OUTPUT'].includes(r.kind)&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&['number','string'].includes(typeof m.size)&&String(m.size).length>0&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
+  return {status:exact?'VERIFIED_REPLICA_NO_ECHO':r.kind==='DERIVED_OUTPUT'?'KNOWN_DERIVED_REVIEW':'KNOWN_OUTPUT_REVIEW',receiptId:r.receiptId,receipt:r};
  }
- return {record,readFor,revision,gitView,drive};
+ return {record,recordDerived,readFor,revision,gitView,drive};
 }
 return {build,SCOPE};
 })();
