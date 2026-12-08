@@ -13,8 +13,10 @@
     "destination mismatch rejected",
     "verified bytes only verify representation",
     "immutable receipt collision rejected",
+    "identical event retains verified representation",
     "updated file requeued, earlier receipt retained",
-    "expired cursor invalidates coverage without discarding history"
+    "expired cursor invalidates coverage without discarding history",
+    "prototype-like metadata ID rejected"
   ],
   "scope": "synthetic pure transitions; private persistence and actual paginated API adapters still required",
   "rootMetadataDryRun": {

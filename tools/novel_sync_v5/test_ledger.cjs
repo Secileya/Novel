@@ -20,9 +20,12 @@ function run(L){
  fails(()=>L.verified(s,4,'rootdoc',{...proof,destinationSha256:'b'.repeat(64)}),'destination mismatch rejected');
  s=L.verified(s,4,'rootdoc',proof);ok(s.rows.rootdoc.status==='VERIFIED_REPRESENTATION','verified bytes only verify representation');
  fails(()=>L.verified(s,5,'rootdoc',{...proof,destination:'different'}),'immutable receipt collision rejected');
- s=L.changes(s,5,'change-2',{items:[item('rootdoc','4',['nested'])],final:'change-3'});
+ s=L.changes(s,5,'change-2',{items:[item('rootdoc','3',['nested'])],final:'change-3'});
+ ok(s.rows.rootdoc.status==='VERIFIED_REPRESENTATION','identical event retains verified representation');
+ s=L.changes(s,6,'change-3',{items:[item('rootdoc','4',['nested'])],final:'change-4'});
  ok(s.rows.rootdoc.status==='DISCOVERED_UNCLASSIFIED'&&Object.keys(s.receipts).length===1,'updated file requeued, earlier receipt retained');
- s=L.invalidate(s,6,'expired cursor');ok(!s.complete&&s.phase==='RESCAN_REQUIRED'&&Object.keys(s.receipts).length===1,'expired cursor invalidates coverage without discarding history');
+ s=L.invalidate(s,7,'expired cursor');ok(!s.complete&&s.phase==='RESCAN_REQUIRED'&&Object.keys(s.receipts).length===1,'expired cursor invalidates coverage without discarding history');
+ fails(()=>L.listPage(L.init('fixture','start','epoch1'),0,null,{items:[item('__proto__','1')],next:null}),'prototype-like metadata ID rejected');
  return names;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module)console.log(JSON.stringify(run(require('./ledger_core.js')),null,2));}

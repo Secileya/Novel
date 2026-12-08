@@ -6,7 +6,7 @@ var NovelV5Ledger=(function(){
 'use strict';
 var cp=x=>JSON.parse(JSON.stringify(x));
 var token=x=>typeof x==='string'&&x.length>0&&x.length<=4096;
-var goodId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);
+var goodId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);
 var sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 function init(scope,startToken,epoch){
  if(!goodId(scope)||!token(startToken)||!goodId(epoch))throw Error('invalid inventory scope');
@@ -36,7 +36,7 @@ function changes(s,expected,cursor,page){
    var old=n.rows[item.id];
    if(item.removed===true){n.rows[item.id]=Object.assign({},old||{id:item.id,epoch:n.epoch},{status:'UNAVAILABLE_KEEP_HISTORY'});return;}
    var r=row(item,n.epoch);
-   if(old&&sameMeta(old,r)&&old.status==='VERIFIED_DESTINATION')r=Object.assign({},old,{epoch:n.epoch});
+   if(old&&sameMeta(old,r)&&old.status==='VERIFIED_REPRESENTATION')r=Object.assign({},old,{epoch:n.epoch});
    n.rows[item.id]=r;
  });
  n.changeCursor=page.next||page.final;n.revision++;
