@@ -68,7 +68,8 @@ function process(env,c,job){
  var key=env.digestText(JSON.stringify(['drive',job.scope,job.id,job.version,digest,'raw',a.m.mimeType]));
  if(!hash(key))throw Error('invalid private object key');
  fence();
- var receipt=env.preserve(key,bytes,a.m.mimeType);
+ function writeGuard(){fence();if(JSON.stringify(env.currentConfig())!==JSON.stringify(c))throw Error('PRIVATE_READ_SCOPE_CHANGED');var x=inspect(env,c,job);if(x.reason||x.fingerprint!==a.fingerprint)throw Error('PRIVATE_SOURCE_CHANGED_BEFORE_WRITE');}
+ var receipt=env.preserve(key,bytes,a.m.mimeType,writeGuard);
  if(!receipt||receipt.sha256!==digest||receipt.bytes!==bytes.length||receipt.readbackVerified!==true||!id(receipt.objectId))throw Error('private raw readback failed');
  fence();
  var final=inspect(env,c,job);

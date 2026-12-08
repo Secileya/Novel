@@ -18,7 +18,7 @@ function novelV5RawIntentServices_(S,io,folder,writer,held,services,budget,displ
   allocate:()=>{var r=novelV5Call_('drive',()=>Drive.Files.generateIds({count:1,space:'drive',type:'files'}));if(!r||!Array.isArray(r.ids)||r.ids.length!==1)throw Error('RAW_INTENT_ID_INVALID');return r.ids[0];},
   findById:id=>{try{return services.meta(id);}catch(e){if(e&&e.v5Deferred)throw e;if(status(e)===404)return null;throw e;}},
   createAt:(id,bytes,p)=>{
-   budget.reserve({drive:20,blob:12,fetch:2},20000);
+   budget.reserve({drive:20,blob:12,fetch:0},20000);
    return novelV5Call_('drive',()=>Drive.Files.create({id,name:displayName||'NOVEL_V5_PRIVATE_RAW_'+p.key,parents:[folder],mimeType:p.mime,appProperties:{v5PrivateRawKey:p.key,novelV5Writer:writer}},Utilities.newBlob(bytes,p.mime),{fields:'id'}));
   },isConflict:e=>status(e)===409,readPrivate:services.readPrivate},folder,writer);
 }

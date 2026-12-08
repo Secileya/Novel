@@ -4,11 +4,11 @@
 function novelV5RunPrivateSourceIsolated(selectedSourceId){
  var props=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId();
  if(props.getProperty('NOVEL_V5_PRIVATE_SOURCE_ENABLED')!=='true')throw Error('private source isolation disabled');
- var getCfg=()=>NovelV5Source.config(JSON.parse(props.getProperty('NOVEL_V5_PRIVATE_SOURCE_CONFIG')||'null'),writer);
- var c=getCfg(),ic=NovelV5InventoryRuntime.config(JSON.parse(props.getProperty('NOVEL_V5_INVENTORY_CONFIG')||'null'),writer);
+ var getCfg=()=>props.getProperty('NOVEL_V5_PRIVATE_SOURCE_ENABLED')==='true'?NovelV5Source.config(JSON.parse(props.getProperty('NOVEL_V5_PRIVATE_SOURCE_CONFIG')||'null'),writer):null;
+ var c=getCfg();if(!c)throw Error('private source isolation disabled');var ic=NovelV5InventoryRuntime.config(JSON.parse(props.getProperty('NOVEL_V5_INVENTORY_CONFIG')||'null'),writer);
  if(c.folderId!==ic.folderId||JSON.stringify(c.controlIds.slice().sort())!==JSON.stringify(ic.controlIds.slice().sort()))throw Error('inventory and private source scope mismatch');
  if(novelV5ActiveBudget_)throw Error('nested budget');
- var k='NOVEL_V5_INVENTORY_DRIVE_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(k),u=>props.setProperty(k,String(u)),{ms:180000,fetch:0,drive:100,blob:40});
+ var k='NOVEL_V5_INVENTORY_DRIVE_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(k),u=>props.setProperty(k,String(u)),{ms:180000,fetch:0,drive:180,blob:100});
  novelV5ActiveBudget_=budget;
  try{
   budget.check();
@@ -21,8 +21,13 @@ function novelV5RunPrivateSourceIsolated(selectedSourceId){
    var provenance=typeof NovelV5Provenance==='undefined'?null:NovelV5Provenance.build(NovelV5Store,NovelV5Store.build(Object.assign({},io,{lock:f=>f()}),NovelV5Provenance.SCOPE),io.digest,()=>true);
    var env={now,provenance:provenance?provenance.drive:null,currentConfig:getCfg,rootId:()=>{if(!root)root=meta('root').id;return root;},meta,readRaw:m=>raw(m.id),digestText:io.digest,digestBytes:digest,
     leaseValid:job=>heldJob===job&&job.leaseNonce===nonce&&job.metadata.work&&job.metadata.work.nonce===nonce&&job.metadata.work.expires>now(),
-    preserve:(key,bytes,mime)=>{
-     budget.reserve({drive:8,blob:4,fetch:0},20000);
+    preserve:(key,bytes,mime,guard)=>{
+     if(typeof NovelV5RawIntent!=='undefined'&&typeof novelV5RawIntentServices_==='function'){
+      var sv=novelV5PublicationServices_(c.folderId,writer,()=>!!heldJob,io);
+      budget.reserve({drive:70,blob:35,fetch:0},30000);
+      return novelV5RawIntentServices_(NovelV5Store,io,c.folderId,writer,()=>!!heldJob,sv,budget).preserve(key,bytes,{key,sha256:digest(bytes),bytes:bytes.length,mime},guard);
+     }
+     budget.reserve({drive:8,blob:4,fetch:0},20000);if(guard)guard();
      var q="trashed = false and '"+c.folderId+"' in parents and appProperties has {key='v5PrivateRawKey' and value='"+key+"'}";
      var list=novelV5Call_('drive',()=>Drive.Files.list({q,fields:'nextPageToken,incompleteSearch,files(id)',pageSize:100}));
      if(list.nextPageToken||list.incompleteSearch||(list.files||[]).length>1)throw Error('ambiguous private raw');
