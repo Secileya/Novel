@@ -1,0 +1,39 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "63f2103e5c9f57e43484c2b3359dce123d0ab892",
+  "implementation": {
+    "registration": "d065fed5dbbf0cab2d0a85714922401b28bf05e1",
+    "archive": "e2ee227ff0e5d50456c2ed1b35df51bbae8be30c",
+    "runtime": "1a72e8828921a7e8879cf3d9d81cc6985553c62e",
+    "scopeAndFolder": "e753f867302e3c2797dc29fa406c6e278148c779",
+    "cache": "8eb05c0fb8205826de17a6a41ea5b1f5ff96a2ea",
+    "crossProjectFence": "63f2103e5c9f57e43484c2b3359dce123d0ab892"
+  },
+  "offline": {
+    "new": 51,
+    "regression": 157,
+    "total": 208,
+    "historicalCumulative": 560,
+    "groups": {
+      "registration": 22,
+      "archive": 26,
+      "provenance": 29,
+      "rawIntent": 22,
+      "resolution": 38,
+      "resolutionLane": 10,
+      "gitInventory": 28,
+      "controlSemantic": 33
+    },
+    "method": "Fixed Git readback in V8, mocked services and checkpoint IO, deterministic test digest; combined core/GAS syntax checked."
+  },
+  "providerReference": "https://developers.google.com/workspace/drive/api/guides/create-file",
+  "limitations": [
+    "No actual Apps Script execution, new active registry entry, Drive project folder, private source copy or owner policy configured. Core tested; GAS integration syntax only, real adapter and end-to-end quotas remain unverified.",
+    "Private registry promotion supports exact owner-approved anchors or preapproved bounded structural scopes; fresh reservation and declaration evidence required, independent same-title reservations held. Cross-provider explicit LINK core tested but separate live link entrypoint not wired.",
+    "Private per-project folder under dedicated owner-only archive root, not existing user's production project folder. Names are readable source name with stable key suffix; all actual bytes and index receipts await live acceptance. Existing folder adoption/migration is not implemented.",
+    "Private manifest records actual destination identity/versions in control store; not a user-facing Markdown reading index, derivative or full reading quality gate. Versions and cross-project conflicts preserved. Destination audit and operation-cache expiry are not full reconciliation.",
+    "Modified known generated Drive output held for review by candidate archive/registration; not silently reimported. Source preservation still requires current independent read authorization.",
+    "No automatic public grant, no formal Canon merge, no public forward production adapter. A and old B bundle unchanged."
+  ],
+  "productionChanged": false
+}
