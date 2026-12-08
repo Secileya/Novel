@@ -1,0 +1,61 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "8984f7c4e9371ef1bc790ecced620a385bd22e2b",
+  "implementation": {
+    "integrated": "c69f126a8e6102c36ae94d94ac72d67295b89ebe",
+    "unified": "0c8622944439a0b2a631a1f6817b56e150021a83",
+    "signedByteAndNodeEntry": "8984f7c4e9371ef1bc790ecced620a385bd22e2b"
+  },
+  "offline": {
+    "new": 38,
+    "regression": 160,
+    "total": 198,
+    "historicalCumulative": 633,
+    "groups": {
+      "integratedCore": 23,
+      "unifiedDispatcherBuilder": 15,
+      "reading": 24,
+      "archive": 32,
+      "provenance": 34,
+      "rawIntent": 22,
+      "resolution": 38,
+      "resolutionLane": 10
+    },
+    "method": "Pinned Git readback; 23 integrated +15 dispatcher/builder tests with independently verified SHA256 standard vectors and signed UTF-8 bytes; 160 prior regressions with deterministic test digest. Assembled selftest 23 is repeat evidence, not additional unique test count."
+  },
+  "build": {
+    "status": "FULL_UNIFIED_BUILD_VERIFIED_IN_MEMORY",
+    "sourceBytes": 94909,
+    "sourceSha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "sourceOwnerOnlyVerified": true,
+    "sourceProviderSha256Matched": true,
+    "sourceReadbackSha256Matched": true,
+    "inputModules": 38,
+    "outputModules": 37,
+    "codeUnits": 270235,
+    "utf8Bytes": 273280,
+    "sha256": "3c0b6291fceefb54882db4d98a97a0075ba34ae1dfbf20944254783a28693d14",
+    "registrySha256": "8d0f6dac39c6fabeec475ee01e635e6813f98c1591c6218862ef684c177028c4",
+    "registryProjects": 21,
+    "deterministic": true,
+    "importRoundtrip": true,
+    "assembledSelftestPassed": 23,
+    "publicCodeOnlyTemporaryGitBlobs": [
+      "303c919244720c55277c29ed749297d08801b4e3",
+      "1b820dbec9ec04b3bc85134436f3ee198115ed0e"
+    ],
+    "notes": "Actual pinned public modules and exact private V3 source built twice in memory; full syntax/global entrypoint and assembled selftest with mocked Utilities. No generated private package persisted or exposed. Temporary unreferenced Git blobs contain only already-public module text and blob IDs to bridge connector call cap; no private backup, account identity, config or novel contents."
+  },
+  "failuresResolved": [
+    "Initial integration used inconsistent simulated text/byte digests, so valid UTF8 failed routing. Corrected to same byte digest, then reran with actual SHA256 and signed byte array.",
+    "Local container DNS cannot reach GitHub. Used connected GitHub source and two public-code-only Git blob packs for complete build."
+  ],
+  "limitations": [
+    "Synthetic integrated provider/checkpoints/rawReader and mocked Utilities; not Apps Script live provider integration or inventory exhaustive discovery, actual Git blob verification or cloud publication. No actual Drive or Git content writes from selftest.",
+    "Unified dispatch is private-only, one independently authorized configured lane per invocation, global cooldown and lease rotation; it does not install a trigger or grant permission. Individual direct runners are not protected by dispatcher lease, though existing per-run writer lock remains; live concurrency, scope changes and quota pending.",
+    "Registry bootstrap requires owner approval of exact seed hash, and a dedicated owner-only folder. No live seed/config installed. Existing registry never overwritten.",
+    "New unified package built in memory and deterministic; not privately staged for user installation. Old A and B package unchanged. Production forward publishing, native/large content and full reading quality/audits still open.",
+    "No actual full goal or reading quality gate acceptance."
+  ],
+  "productionChanged": false
+}
