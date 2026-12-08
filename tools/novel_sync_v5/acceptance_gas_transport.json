@@ -1,0 +1,34 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "main denied",
+    "wrong script denied",
+    "unpinned fixture denied",
+    "actual adapter contract joins executor to Git and private storage",
+    "rerun no duplicate destination or private raw",
+    "independent pinned Git source to private Drive exact bytes idempotence",
+    "source moved outside fixture folder denied",
+    "canonical path cannot be written",
+    "incorrect pinned Git source denied"
+  ],
+  "scope": "injected mock adapter regression; real GAS entrypoint not installed or run",
+  "gitOriginPng": {
+    "commit": "24cdc6b237891c3307acbe38f6fd961d36e115fc",
+    "blob": "7e1c6e5e96e8a11fc8c493005b1b1f32603b4bea",
+    "bytes": 68,
+    "sha256": "c3cf66b1e324310fd0496aa628dab09cb9abac62767deb3b1829d6744b94db4f",
+    "driveReadbackExact": true
+  },
+  "gitOriginText": {
+    "blob": "f117ee8d44e75505b036a5ffff27b1d1b99e6c62",
+    "bytes": 44,
+    "sha256": "0f41123410a0b7a45410488f7aeb05bb70b6fff474adad3e03161d8990901218",
+    "status": "PENDING",
+    "reason": "library reference rejected by Drive upload; native reconstruction missing final CRLF, Docs rate limit"
+  },
+  "limitations": [
+    "fixture-only config and private journal; production control and scalable persistence not connected",
+    "GAS deployment authorization unavailable",
+    "real scheduler and native bundles not tested"
+  ]
+}
