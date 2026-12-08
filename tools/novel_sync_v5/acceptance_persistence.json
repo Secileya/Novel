@@ -17,15 +17,39 @@
     "incomplete provider list cannot advance",
     "unsafe numeric version rejected",
     "unresolved live change cannot advance",
-    "live partial page cannot claim coverage"
+    "live partial page cannot claim coverage",
+    "rescan keeps earlier rows",
+    "prior unseen row not marked missing before replay",
+    "not observed after full rescan preserves history",
+    "rescan must have new epoch",
+    "unseen row cannot be certified"
   ],
   "existingLedgerTests": 16,
   "scope": "mock Drive and immutable IO tests with deterministic test digest; CLI uses actual SHA-256; no Apps Script live execution or private checkpoint storage provisioned",
   "remaining": [
     "single writer binding and owner-only folder verified in runtime",
     "real Drive API start/list/replay including shared roster",
-    "rescan merge preserving prior history",
     "storage sharding performance and lifecycle",
     "registry persistence and grant issuer"
-  ]
+  ],
+  "realMetadataProbe": {
+    "scope": "Three explicit folders; not full corpus or Changes API",
+    "root": {
+      "total": 59,
+      "projectHints": 14
+    },
+    "reboot": {
+      "total": 4,
+      "projectHints": 0
+    },
+    "source": {
+      "total": 40,
+      "projectHints": 8
+    },
+    "versionFieldPresent": 0,
+    "total": 103,
+    "projectHints": 22,
+    "noTitleHint": 81,
+    "publicationWrites": 0
+  }
 }

@@ -52,7 +52,7 @@ function tick(L,store,provider,scope,epoch){
  var old=store.load();
  if(!old)return store.transaction(null,()=>L.init(scope,provider.start(scope),epoch));
  var s=old.state;
- if(s.phase==='RESCAN_REQUIRED')return {status:'RESCAN_REQUIRED_KEEP_PRIOR_GENERATION'};
+ if(s.phase==='RESCAN_REQUIRED')return store.transaction(s.revision,current=>L.restart(current,s.revision,provider.start(scope),epoch));
  if(s.phase==='LIST')return store.transaction(s.revision,current=>L.listPage(current,s.revision,s.listCursor,provider.list(scope,s.listCursor)));
  var page;
  try{page=provider.changes(scope,s.changeCursor);}catch(e){

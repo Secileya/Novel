@@ -23,6 +23,14 @@ function run(L,S,A,hash){
  fails(()=>A.create({Files:{list(){return {files:[{id:'x',version:9223372036854776000}]}}}},[]).list('user',null),'unsafe numeric version rejected');
  fails(()=>A.create({Changes:{list(){return {changes:[{fileId:'x'}],newStartPageToken:'next'}}}},[]).changes('user','c2'),'unresolved live change cannot advance');
  let live=L.changes(s,s.revision,s.changeCursor,{items:[],next:'c3'});ok(!live.complete,'live partial page cannot claim coverage');
+ let old=L.invalidate(s,s.revision,'expired token');let re=L.restart(old,old.revision,'c4','e2');
+ ok(re.rows.A&&re.rows.B&&re.rows.C&&!re.complete&&re.phase==='LIST','rescan keeps earlier rows');
+ re=L.listPage(re,re.revision,null,{items:[{id:'A',version:'3',parents:['nested'],name:'新名稱',mime:'text/plain'}],next:null});
+ ok(re.rows.C.status==='DISCOVERED_UNCLASSIFIED','prior unseen row not marked missing before replay');
+ re=L.changes(re,re.revision,'c4',{items:[],final:'c5'});
+ ok(re.rows.C.status==='NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY'&&re.rows.C.shortcut.targetId==='T','not observed after full rescan preserves history');
+ fails(()=>L.restart(old,old.revision,'c4','e1'),'rescan must have new epoch');
+ fails(()=>L.verified(re,re.revision,'C',{sourceId:'C'}),'unseen row cannot be certified');
  return names;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module){const crypto=require('node:crypto');console.log(JSON.stringify(run(require('./ledger_core.js'),require('./checkpoint_store.js'),require('./drive_inventory.js'),s=>crypto.createHash('sha256').update(s).digest('hex')),null,2));}}
