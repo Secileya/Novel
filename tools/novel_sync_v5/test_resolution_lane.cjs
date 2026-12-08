@@ -21,6 +21,7 @@ function run(L,R,V,S,W,reg,digest){
  now+=300001;ok(cycle().includes('RESOLUTION_IDLE')&&calls===1,'fresh resolution avoids raw re-read');
  context='c2';cache=false;fail=true;ok(cycle().includes('RESOLUTION_RECHECK_REQUIRED')&&calls===2,'failed raw remains review and other shards proceed');
  now+=300001;fail=false;ok(cycle().includes('PRIVATE_PROJECT_IDENTIFIED')&&calls===3,'failed resolution retried in next scan');
+ cache=false;const prior=cursor;ok(L.selected(S,W,inv,reg,env,'a').status==='PRIVATE_PROJECT_IDENTIFIED'&&calls===4&&cursor===prior,'selected source uses scoped load without moving general cursor');ok(L.selected(S,W,inv,reg,env,'a').status==='RESOLUTION_SELECTED_CACHED'&&calls===4,'selected cache reused');ok(L.selected(S,W,inv,reg,env,'missing').status==='RESOLUTION_SELECTED_PROOF_PENDING'&&calls===4,'missing selected proof not replaced by unrelated source');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

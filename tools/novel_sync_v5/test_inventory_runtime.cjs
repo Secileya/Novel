@@ -33,6 +33,7 @@ function run(L,S,D,W,R,digest){
  reads=0;let cached=W.next(store,'worker','nonce3',()=>at,10000,process,idle);
  ok(cached.status==='IDLE_CACHED'&&reads===1&&writes===0,'revision-scoped idle hint avoids rescanning');
  at=9000;ok(W.next(store,'worker','nonce4',()=>at,10000,()=>({status:'RETRY',retryAt:15000}),idle).status==='RETRY','retry deadline invalidates idle hint');
+ let sizes=[];const paged=D.create({Files:{list:o=>{sizes.push(o.pageSize);return {files:[],nextPageToken:'p'};}},Changes:{list:(t,o)=>{sizes.push(o.pageSize);return {changes:[],newStartPageToken:'c'};}}},[],500);ok(paged.list('user',null).next==='p'&&paged.changes('user','p').final==='c'&&sizes.join(',')==='500,500','bounded larger pages preserve pagination');fails(()=>R.config({...cfg,pageSize:1001},'writer'),'provider maximum page size enforced');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

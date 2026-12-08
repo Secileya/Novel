@@ -59,7 +59,7 @@ function process(env,c,job){
  var a=inspect(env,c,job);if(a.reason)return a.retry?retry(a.reason):hold(a.reason);
  if(JSON.stringify(env.currentConfig())!==JSON.stringify(c))return retry('READ_POLICY_CHANGED');
  fence();
- if(env.provenance&&env.provenance(a.m).status==='VERIFIED_REPLICA_NO_ECHO')return hold('VERIFIED_REPLICA_NO_ECHO');
+ if(env.provenance){var prov=env.provenance(a.m).status;if(prov==='VERIFIED_REPLICA_NO_ECHO')return hold(prov);if(prov==='KNOWN_DERIVED_REVIEW')return hold('EDITED_DERIVATIVE_REVIEW_REQUIRED');}
  var bytes=env.readRaw(a.m);
  if(!bytes||bytes.length!==a.n) return retry('RAW_LENGTH_CHANGED');
  var digest=env.digestBytes(bytes);if(!hash(digest))throw Error('invalid raw digest');if(a.allowedSha256&&(!a.allowedSha256.includes(digest)||digest!==a.m.sha256Checksum))return hold('SOURCE_DIGEST_READBACK_MISMATCH');

@@ -6,7 +6,7 @@ var NovelV5InventoryRuntime=(function(){
 'use strict';
 function validId(x){return typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);}
 function config(c,scriptId){
- if(!c||c.enabled!==true||c.metadataScopeApproved!==true||c.writerId!==scriptId||!validId(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!validId(x))||c.scope!=='user'||c.mode!=='METADATA_ONLY')throw Error('explicit isolated metadata config required');
+ if(!c||c.enabled!==true||c.metadataScopeApproved!==true||c.writerId!==scriptId||!validId(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!validId(x))||c.scope!=='user'||c.mode!=='METADATA_ONLY'||c.pageSize!==undefined&&(!Number.isSafeInteger(c.pageSize)||c.pageSize<1||c.pageSize>1000))throw Error('explicit isolated metadata config required');
  return c;
 }
 function withStore(S,io,fn){
@@ -80,7 +80,7 @@ function novelV5RunInventoryIsolated(){
    Drives:{list:o=>novelV5Call_('drive',()=>Drive.Drives.list(o))}
   };
   var io=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
-  var result=NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,NovelV5Drive,io,NovelV5Drive.create(D,cfg.controlIds),Utilities.getUuid());
+  var result=NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,NovelV5Drive,io,NovelV5Drive.create(D,cfg.controlIds,cfg.pageSize),Utilities.getUuid());
   var safe=Object.assign({},result,{requests:budget.counts()});console.log(JSON.stringify(safe));return safe;
  }catch(e){if(e&&e.v5Deferred){var deferred={status:'INVENTORY_DEFERRED',reason:e.message,retryAt:e.retryAt||null,requests:budget.counts()};console.log(JSON.stringify(deferred));return deferred;}throw e;}
  finally{novelV5ActiveBudget_=null;}

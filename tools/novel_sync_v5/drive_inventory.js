@@ -17,19 +17,20 @@ function normalized(f){
  if(typeof v!=='string'&&typeof v!=='number')throw Error('missing provider version');
  return {id:f.id,version:String(v),name:f.name||null,mime:f.mimeType||null,parents:f.parents||[],driveId:f.driveId||null,shortcut:f.shortcutDetails||null};
 }
-function create(D,controlIds){
+function create(D,controlIds,pageSize){
+ pageSize=pageSize===undefined?100:pageSize;if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>1000)throw Error('invalid inventory page size');
  var controls=new Set(controlIds||[]);
  function control(f){return controls.has(f.id)||(f.parents||[]).some(p=>controls.has(p));}
  function opts(s){var c=scopeConfig(s);return c.driveId?{driveId:c.driveId,supportsAllDrives:true}:{supportsAllDrives:true};}
  function start(s){var r=D.Changes.getStartPageToken(opts(s));if(!r||!r.startPageToken)throw Error('start token missing');return r.startPageToken;}
  function list(s,cursor){
-  var c=scopeConfig(s),o=Object.assign(opts(s),{corpora:c.driveId?'drive':'user',includeItemsFromAllDrives:!!c.driveId,spaces:'drive',q:'trashed = false',pageSize:100,fields:'nextPageToken,incompleteSearch,files('+FIELDS+')'});
+  var c=scopeConfig(s),o=Object.assign(opts(s),{corpora:c.driveId?'drive':'user',includeItemsFromAllDrives:!!c.driveId,spaces:'drive',q:'trashed = false',pageSize,fields:'nextPageToken,incompleteSearch,files('+FIELDS+')'});
   if(cursor)o.pageToken=cursor;
   var r=D.Files.list(o);if(!r||r.incompleteSearch)throw Error('incomplete search');
   return {items:(r.files||[]).filter(f=>!control(f)&&!f.trashed).map(normalized),next:r.nextPageToken||null};
  }
  function changes(s,cursor){
-  var c=scopeConfig(s),o=Object.assign(opts(s),{includeItemsFromAllDrives:!!c.driveId,includeRemoved:true,includeCorpusRemovals:true,spaces:'drive',pageSize:100,fields:'nextPageToken,newStartPageToken,changes(changeType,fileId,removed,driveId,file('+FIELDS+'))'});
+  var c=scopeConfig(s),o=Object.assign(opts(s),{includeItemsFromAllDrives:!!c.driveId,includeRemoved:true,includeCorpusRemovals:true,spaces:'drive',pageSize,fields:'nextPageToken,newStartPageToken,changes(changeType,fileId,removed,driveId,file('+FIELDS+'))'});
   var r=D.Changes.list(cursor,o);if(!r)throw Error('empty change page');
   var rosterChanged=false,items=[];
   (r.changes||[]).forEach(ch=>{

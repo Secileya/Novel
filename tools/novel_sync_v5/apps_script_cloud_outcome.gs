@@ -2,6 +2,7 @@
  * built-in v2 payload after a verified v1 baseline and durable intent. */
 function novelV5CloudOutcome_(operation){
  var props=novelV5UnifiedSeparate_(),S=NovelV5Store,writer=ScriptApp.getScriptId(),ck='NOVEL_V5_CLOUD_FIXTURE_CONFIG',sk='NOVEL_V5_CLOUD_FIXTURE_STATE',mk='NOVEL_V5_CLOUD_FIXTURE_MUTATION',c=NovelV5CloudFixture.config(JSON.parse(props.getProperty(ck)||'null'),writer),state=JSON.parse(props.getProperty(sk)||'null');
+ if(operation==='mutate'&&c.autoVersionMutationApproved!==true)throw Error('CLOUD_MUTATION_APPROVAL_REQUIRED');
  if(!state||!state.complete||!state.roles||!state.roles.control)throw Error('CLOUD_OUTCOME_SETUP_REQUIRED');
  var keys=['NOVEL_V5_INVENTORY_CONFIG','NOVEL_V5_PRIVATE_SOURCE_CONFIG','NOVEL_V5_LOCAL_RESOLUTION_CONFIG','NOVEL_V5_PRIVATE_REGISTRATION_CONFIG','NOVEL_V5_PRIVATE_ARCHIVE_CONFIG','NOVEL_V5_PRIVATE_READING_CONFIG','NOVEL_V5_UNIFIED_CONFIG','NOVEL_V5_INVENTORY_ENABLED','NOVEL_V5_PRIVATE_SOURCE_ENABLED'],seal=S.canonical(keys.map(k=>props.getProperty(k)));
  var configDigest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,S.canonical(keys.slice().sort().map(k=>[k,props.getProperty(k)])),Utilities.Charset.UTF_8).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');if(configDigest!==state.configurationSha256)throw Error('CLOUD_OUTCOME_CONFIGURATION_CHANGED');
