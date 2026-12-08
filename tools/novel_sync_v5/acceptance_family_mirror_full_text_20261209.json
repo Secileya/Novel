@@ -1,0 +1,195 @@
+{
+  "date": "2026-12-09",
+  "status": "PARTIAL",
+  "scope": "家庭最新版閱讀鏡像單一資料夾（27份）",
+  "pinnedGitMain": "8333c6fa09e8cd6672c1c4674a6027a4ff313b55",
+  "previousEvidence": "1a90e15fc1623ef6f84ce08c073b7a924cf8dbec",
+  "method": "connector完整文字讀回；固定GitHub blob原文與Drive去除V3來源標頭後逐字比對。非原始bytes獨立下載驗收。",
+  "newFullTextChecks": [
+    {
+      "volume": "002",
+      "blob": "d0b0609f5ab2e8ecfc5b6b6122d811092ff3565f",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "003",
+      "blob": "7ed79baf88e7ea97c9970bf37c7d93db0b63a8a2",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "004",
+      "blob": "708b1278753634f9714d0daf05108af7a4094ffc",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "005",
+      "blob": "451c16c2690f932e70ecb97cd4d46f119f9ee1af",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "006",
+      "blob": "b5b3468e054eb148e1fd7a04279309379ef20058",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "007",
+      "blob": "9dae1b69b20d5ae12b838ebb7cb7c849b322a7a8",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "008",
+      "blob": "6bdbdffa1509db8c9f00b9229905461177caa20e",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "009",
+      "blob": "b486ea40fb24fa6423cbd1507fade908d655f7e3",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "010",
+      "blob": "a5bc19801241747625c77e9cbdc429d5c3ef8d2d",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "011",
+      "blob": "eaea4a425acdc53d60238a97c3c8158526e30fe6",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "012",
+      "blob": "16b36f422af73f3fbd1c969401d8675993a7fe55",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "013",
+      "blob": "6363b7518d721e0ded035b90e08ced958ab327ea",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "014",
+      "blob": "263e87af1fc0b30005b8ca5ad0b722cdea4b672d",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "015",
+      "blob": "112b3919ffaff0fd28a5236fa428c29bfdf0d72c",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "016",
+      "blob": "8de597d3cfa2ed46c17601846a5328553759019f",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "017",
+      "blob": "8d9031ad79a41069575e15b8316dfbc84630d1d1",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "018",
+      "blob": "d5c884b09fa0a48571cd4ccf69f0b74baa229e2e",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "019",
+      "blob": "17b9bdefc2f35d825627b4c556421f7da6c95246",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "020",
+      "blob": "7e7b16cb149f07e4346f9947c60f1e42e4313c9a",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "021",
+      "blob": "b2fae003603d4b8a211337310b03eb16b7797c93",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "022",
+      "blob": "fa0a36cd98ab18e98dd38532a9a2689773b080d3",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    },
+    {
+      "volume": "023",
+      "blob": "95fca0a1fa20d37bb1fc185efb8aea81c50428a8",
+      "status": "WRAPPED_TEXT_EXACT",
+      "headerBlobMatches": true
+    }
+  ],
+  "priorExact": [
+    "001",
+    "025",
+    "README"
+  ],
+  "native": [
+    {
+      "name": "00_最新版閱讀導航.md",
+      "blob": "35f222990e56d985d7f92725c227a2eb2bf24816",
+      "nonblankLines": 42,
+      "extraBlankLines": 6,
+      "status": "NATIVE_NONBLANK_LINES_EXACT"
+    },
+    {
+      "name": "01_最新版閱讀分卷_024.md",
+      "blob": "42aca5cc9784caebe8d9c1481d9ae10b7e98c387",
+      "nonblankLines": 545,
+      "extraBlankLines": 434,
+      "status": "NATIVE_NONBLANK_LINES_EXACT"
+    }
+  ],
+  "summary": {
+    "expected": 27,
+    "inspected": 27,
+    "exactWrappedText": 25,
+    "nativeNonblankExact": 2,
+    "missingName": 0,
+    "remainingUninspected": 0,
+    "rawByteAcceptance": false
+  },
+  "comparator": {
+    "commit": "1a285e4bf0495108a322d9c5dc1babe43c64282a",
+    "blob": "5477dd4b0bd9bb2d24d7d492734f6d678a6105de",
+    "file": "mirror_readback_audit.cjs",
+    "syntheticTests": 20,
+    "syntheticPassed": 20,
+    "postCommitReadbackExecuted": true,
+    "liveReplay": [
+      "002",
+      "navigation",
+      "024"
+    ],
+    "liveReplayPassed": 3,
+    "standalone": true,
+    "integratedIntoFixedCandidate": false
+  },
+  "limitations": [
+    "僅一個閱讀資料夾，不代表全庫",
+    "Google Docs非空白行相同不代表排版、內嵌物件或原生格式完整",
+    "25份為全文文字比對，不等同獨立原始bytes驗收",
+    "未修改Drive或正式Apps Script；51模組固定候選不變，770項原離線計數不改；獨立工具另計20項",
+    "固定候選真實Apps Script驗收仍未完成"
+  ]
+}
