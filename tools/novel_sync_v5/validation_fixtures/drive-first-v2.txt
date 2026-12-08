@@ -1,0 +1,4 @@
+﻿版本二：保留舊版本。
+V5 synthetic fixture only.
+測試原件：版本一。
+Unicode 😀
