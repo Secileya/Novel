@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "e753f867302e3c2797dc29fa406c6e278148c779",
+  "base": "8eb05c0fb8205826de17a6a41ea5b1f5ff96a2ea",
   "tests": [
     "active private registry permanent id",
     "registration never grants publication",
@@ -22,8 +22,9 @@
     "one approved ancestor scope admits verified new work",
     "auto registration not outside live approved scope",
     "auto policy requires independent declaration",
+    "scope deny overrides exact anchor allow",
     "writer lock required"
   ],
-  "scope": "offline mocks; no actual registry mutation",
+  "scope": "offline mocks; no live registry changes",
   "productionChanged": false
 }

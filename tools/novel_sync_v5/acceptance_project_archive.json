@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "e753f867302e3c2797dc29fa406c6e278148c779",
+  "base": "8eb05c0fb8205826de17a6a41ea5b1f5ff96a2ea",
   "tests": [
     "actual destination contract and project manifest",
     "same version idempotent",
@@ -25,8 +25,10 @@
     "post-write revoke historical only",
     "registry change before write",
     "approved structural archive scope covers new permanent project ids",
-    "title-only route cannot use broad archive scope"
+    "title-only route cannot use broad archive scope",
+    "prior verified source cannot silently change project",
+    "scope deny overrides narrow allow even without auto flags"
   ],
-  "scope": "offline mocks; no actual project creation or write",
+  "scope": "offline mocks; no live folder or project writes",
   "productionChanged": false
 }

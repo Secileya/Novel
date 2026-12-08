@@ -11,7 +11,8 @@ function build(V,S,store,env){
  function allowed(a,title,action,pid,e){
   var c=env.policy();if(!c||c.enabled!==true||c.ownerApproved!==true||c.mode!=='PRIVATE_PROJECT_REGISTRY_ONLY'||!Number.isSafeInteger(c.revision)||c.revision<1||!Array.isArray(c.rules)||c.rules.length>200)return null;
   function scope(r){return r&&r.autoCreate===true&&action==='CREATE'&&r.action==='CREATE'&&e.independentDeclarationVerified===true&&Array.isArray(e.verifiedScopes)&&typeof r.scopeAnchor==='string'&&e.verifiedScopes.includes(r.scopeAnchor)&&r.scopeAnchor!==a&&(r.scopeAnchor==='github:小說'&&a.startsWith('github:小說/')||/^drive:folder:[A-Za-z0-9_-]{1,160}$/.test(r.scopeAnchor)&&a.startsWith('drive:folder:'));}
-  var m=c.rules.filter(r=>r&&(r.anchor===a||scope(r)));
+  function denyScope(r){return r&&r.effect==='deny'&&Array.isArray(e.verifiedScopes)&&typeof r.scopeAnchor==='string'&&e.verifiedScopes.includes(r.scopeAnchor);}
+  var m=c.rules.filter(r=>r&&(r.anchor===a||scope(r)||denyScope(r)));
   if(m.some(r=>r.effect==='deny'))return null;
   m=m.filter(r=>r.effect==='allow'&&r.ownerApproved===true&&id(r.id)&&(scope(r)||r.anchor===a&&norm(r.title)===norm(title))&&r.action===action&&(action==='CREATE'?r.projectId===null:r.projectId===pid));
   return m.length===1?{policyRevision:c.revision,ruleId:m[0].id,seal:S.canonical(c)}:null;

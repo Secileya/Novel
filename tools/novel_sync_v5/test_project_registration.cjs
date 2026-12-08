@@ -30,6 +30,7 @@ function run(P,V,S,C,reg,digest){
  x.flags.noLink=false;ok(x.b.resolve(x.input,'LINK','p00015').status==='PRIVATE_PROJECT_ANCHOR_LINKED'&&x.store.loadHeader().state.registry.projects.length===reg.projects.length,'explicit link does not duplicate existing work');
  x=fixture();x.policy.rules=[{id:'auto',effect:'allow',ownerApproved:true,autoCreate:true,scopeAnchor:'drive:folder:approvedroot',action:'CREATE',projectId:null}];ok(x.go().status==='PRIVATE_PROJECT_REGISTERED','one approved ancestor scope admits verified new work');
  x=fixture();x.policy.rules=[{id:'auto',effect:'allow',ownerApproved:true,autoCreate:true,scopeAnchor:'drive:folder:approvedroot',action:'CREATE',projectId:null}];x.flags.noScope=true;ok(x.go().status==='REGISTRATION_POLICY_REQUIRED','auto registration not outside live approved scope');x.flags.noScope=false;x.flags.noDeclaration=true;ok(x.go().status==='REGISTRATION_POLICY_REQUIRED','auto policy requires independent declaration');
+ x=fixture();x.policy.rules.push({effect:'deny',scopeAnchor:'drive:folder:approvedroot'});ok(x.go().status==='REGISTRATION_POLICY_REQUIRED','scope deny overrides exact anchor allow');
  x.unlock();fail(()=>x.b.lookup('drive:folder:newfolder'),'writer lock required');
  return out;
 }
