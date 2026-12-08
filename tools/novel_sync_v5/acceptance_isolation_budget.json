@@ -1,0 +1,25 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "ISOLATION_FETCH_BUDGET",
+    "budget blocks before remote call",
+    "separate service lanes",
+    "ISOLATION_INSUFFICIENT_READBACK_RESERVE",
+    "ISOLATION_TIME_BUDGET",
+    "ISOLATION_HTTP_RATE_LIMIT",
+    "honor retry-after",
+    "ISOLATION_COOLDOWN",
+    "normal forbidden not rate limit",
+    "ISOLATION_HTTP_RATE_LIMIT",
+    "ISOLATION_PROVIDER_RATE_LIMIT",
+    "daily quota conservative one-hour cooldown, not reset promise"
+  ],
+  "scope": "isolation per-execution logical request budgets and observed provider cooldown; not production quota scheduling; journal writes may also stop, durable intent recovered next run",
+  "limits": {
+    "ms": 180000,
+    "fetch": 40,
+    "drive": 100,
+    "blob": 40
+  },
+  "installed": false
+}

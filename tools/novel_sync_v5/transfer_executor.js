@@ -23,7 +23,7 @@ function execute(V,A,C,io,request){
   function record(status,extra){var row=Object.assign({key,jid,version:request.source.version,sha256:rep.sha256,label:rep.label,status},extra||{});io.putJournal(jid,row);return row;}
   var live;
   try{live=io.stableRead(request.source,rep);checked(V,request,live,io);}
-  catch(e){return record('SOURCE_RECHECK_REQUIRED',{previous:journal&&journal.status||null});}
+  catch(e){if(e&&e.v5Deferred)throw e;return record('SOURCE_RECHECK_REQUIRED',{previous:journal&&journal.status||null});}
   // Private bytes must survive every public-write failure. Adapter is create-only
   // and returns readback evidence, not merely a successful upload response.
   var saved=io.preservePrivate(jid,live);

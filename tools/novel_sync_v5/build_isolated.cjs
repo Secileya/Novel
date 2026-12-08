@@ -4,7 +4,7 @@
  * Do not commit the generated package (it contains account identity).
  */
 const PIN='1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645';
-const MODULES=['policy_core.js','scope_authority.js','control_state.js','transfer_executor.js','apps_script_private_store.gs','apps_script_transport.gs'];
+const MODULES=['policy_core.js','scope_authority.js','control_state.js','transfer_executor.js','isolation_budget.js','apps_script_private_store.gs','apps_script_transport.gs'];
 function build(source,modules,digest){
  if(digest(source)!==PIN)throw Error('V3 backup digest mismatch');
  const decl=source.match(/^var NS = \{[\s\S]*?^\};/m);
@@ -22,8 +22,11 @@ function build(source,modules,digest){
  let fetch=extract('nsFetch_');
  const anchor="if (code < 500 && code !== 429) break;";
  if(fetch.split(anchor).length!==2)throw Error('V3 retry anchor changed');
- fetch=fetch.replace(anchor,"if (options.method !== 'get' || (code < 500 && code !== 429)) break;");
- const transport=['nsSha_','nsGh_','nsIdentity_','nsGitBytes_','nsDriveBytes_'].map(extract);
+ fetch=fetch.replace(anchor,"break;");
+ fetch=fetch.replace("attempt < 3","attempt < 1").replace("r = UrlFetchApp.fetch(url, options); code = r.getResponseCode();","r = novelV5Call_('fetch',()=>UrlFetchApp.fetch(url, options)); code = r.getResponseCode(); novelV5ActiveBudget_.http(code,r.getAllHeaders());");
+ fetch=fetch.replace("if (options.method !== 'get' || attempt === 2) throw transportError;","throw transportError;");
+ if(!fetch.includes("novelV5Call_('fetch'")||!fetch.includes("attempt < 1")||!fetch.includes("novelV5ActiveBudget_.http"))throw Error('budget patch failed');
+ const transport=['nsSha_','nsGh_','nsIdentity_','nsGitBytes_','nsDriveBytes_'].map(name=>{const code=extract(name);return name==='nsDriveBytes_'?code.replace('DriveApp.getFileById(meta.id).getBlob().getBytes()',"novelV5Call_('blob',()=>DriveApp.getFileById(meta.id).getBlob().getBytes())"):code;});
  const code=['/* PRIVATE V5 isolation bundle. NO SCHEDULE. */','var NS = '+JSON.stringify(ns)+';',fetch,...transport,...MODULES.map(n=>{if(typeof modules[n]!=='string'||!modules[n])throw Error('missing module '+n);return modules[n]})].join('\n\n');
  new Function(code);
  if(/function (syncNovelBothWays|nsRun_|nsWriteMain_|nsSnapshot_|nsForward_|nsReverse_)\s*\(/.test(code)||code.includes('ScriptApp.newTrigger'))throw Error('production function leaked into bundle');

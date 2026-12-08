@@ -50,6 +50,7 @@ function git(env,cfg){
   var tree=env.gh('/git/trees','post',{base_tree:s.tree,tree:[{path:x.path,type:'blob',mode:'100644',sha:blob.sha}]});
   var next=env.gh('/git/commits','post',{message:'V5 isolated synthetic source fixture',tree:tree.sha,parents:[s.head]});
   if(head()!==s.head)throw Error('branch changed before commit');
+  if(env.reserveReadback)env.reserveReadback();
   env.gh('/git/refs/heads/'+ref,'patch',{sha:next.sha,force:false});
   var actual=read(x.path);
   if(!actual||actual.sha256!==x.sha256)throw Error('Git commit readback mismatch');
@@ -89,7 +90,7 @@ function forward(V,A,C,E,env,cfg,f){
  var io={lock:env.lock,digestBytes:env.digestBytes,digestText:env.digestText,getJournal:env.getJournal,putJournal:env.putJournal,
  stableRead:()=>{var l=sourceRead(env,cfg,f);verifiedMeta=l.meta;return l;},preservePrivate:(key,live)=>privateBytes(env,cfg,key,'raw',live.bytes,live.rep.mime,'V5_PRIVATE_'+f.name),
  loadControl:()=>state,evidence:(live)=>({scope:'creative',boundProjectId:'p00001',kind:f.mime==='image/png'?'image':'chapter',key:V.key(live.source),version:live.source.version,digest:f.sha256,label:'raw',mime:f.mime,liveVerified:true,ancestryVerified:true,ancestors:[cfg.folderId],screening:{passed:true,sha256:f.sha256,label:'raw',mime:f.mime}}),
- liveMatches:(s,rep)=>{try{var current=driveFixture(env,cfg,f);return !!verifiedMeta&&sameMetadata(verifiedMeta,current)&&String(current.version)===s.version&&rep.sha256===f.sha256;}catch(e){return false;}},
+ liveMatches:(s,rep)=>{try{var current=driveFixture(env,cfg,f);return !!verifiedMeta&&sameMetadata(verifiedMeta,current)&&String(current.version)===s.version&&rep.sha256===f.sha256;}catch(e){if(e&&e.v5Deferred)throw e;return false;}},
  destination:path=>g.read(destinationPath(path)),destinationHead:g.head,createOnly:g.create,readDestination:path=>g.read(destinationPath(path)),
  recordDifference:r=>env.event('difference',r),refreshIndex:r=>env.event('index',r)};
  // The fixture state is intentionally not the live production control registry.
@@ -119,6 +120,12 @@ function novelV5RunIsolatedTransport(){
  var props=PropertiesService.getScriptProperties(),cfg=JSON.parse(props.getProperty('NOVEL_V5_ISOLATED_TRANSPORT_CONFIG')||'null');
  if(props.getProperty('NOVEL_V5_ISOLATION_ENABLED')!=='true')throw Error('isolation disabled');
  NovelV5GasTransport.assertConfig(cfg,ScriptApp.getScriptId(),NS.repo);
+ var cooldownKey='NOVEL_V5_ISOLATION_RETRY_AT';
+ if(novelV5ActiveBudget_)throw Error('nested isolation entry');
+ var budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(cooldownKey),until=>props.setProperty(cooldownKey,String(until)),{ms:180000,fetch:40,drive:100,blob:40});
+ novelV5ActiveBudget_=budget;
+ try{
+ budget.check();
  nsIdentity_();
  var env=novelV5GasEnvironment_(cfg);
  var selected=cfg.fixtures.filter(f=>f.id===cfg.selectedFixture);
@@ -127,13 +134,14 @@ function novelV5RunIsolatedTransport(){
  var result=f.provider==='drive'?NovelV5GasTransport.forward(NovelV5,NovelV5Authority,NovelV5Control,NovelV5Executor,env,cfg,f):NovelV5GasTransport.reverse(env,cfg,f);
  // Only status, never source bytes or private identifiers, in execution log.
  console.log(JSON.stringify({status:result.status,direction:f.provider}));
- return {status:result.status,direction:f.provider};
+ return {status:result.status,direction:f.provider,requests:budget.counts()};
+ }catch(e){if(e&&e.v5Deferred){var deferred={status:'DEFERRED_RETRY_REQUIRED',reason:e.message,retryAt:e.retryAt||null,requests:budget.counts()};console.log(JSON.stringify(deferred));return deferred;}throw e;}finally{novelV5ActiveBudget_=null;}
 }
 function novelV5GasEnvironment_(cfg){
  var privateIO=novelV5PrivateIO_(cfg.folderId,cfg.writerId),held=false,stateCache=null;
  function check(){if(!held)throw Error('single writer lock required');}
  function hex(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');}
- function meta(id){return Drive.Files.get(id,{fields:'id,name,mimeType,version,modifiedTime,parents,trashed,shared,ownedByMe,appProperties',supportsAllDrives:true});}
+ function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:'id,name,mimeType,version,modifiedTime,parents,trashed,shared,ownedByMe,appProperties',supportsAllDrives:true}));}
  function readState(scope){
   var ref=privateIO.head(scope);if(!ref)return null;
   if(stateCache&&stateCache.has(scope)){var cached=stateCache.get(scope);if(JSON.stringify(cached.ref)===JSON.stringify(ref))return cached;}
@@ -155,18 +163,19 @@ function novelV5GasEnvironment_(cfg){
  }
  return {
   lock:fn=>privateIO.lock(()=>{if(held)throw Error('nested writer lock');held=true;stateCache=new Map();try{return fn();}finally{stateCache=null;held=false;}}),
+  reserveReadback:()=>novelV5ActiveBudget_.reserve({fetch:8,drive:16,blob:8},30000),
   gh:(p,m,b)=>{check();return nsGh_(p,m,b);},gitBytes:sha=>{check();return nsGitBytes_(sha);},gitSha:nsSha_,base64:bytes=>Utilities.base64Encode(bytes),
   digestBytes:hex,digestText:privateIO.digest,meta:meta,driveBytes:m=>{check();return nsDriveBytes_(m);},
   listObjects:(folder,key,role)=>{
-   check();var r=Drive.Files.list({q:"trashed = false and '"+folder+"' in parents and appProperties has {key='v5FixtureKey' and value='"+key+"'} and appProperties has {key='v5FixtureRole' and value='"+role+"'}",fields:'nextPageToken,incompleteSearch,files(id)',pageSize:100,supportsAllDrives:true});
+   check();var r=novelV5Call_('drive',()=>Drive.Files.list({q:"trashed = false and '"+folder+"' in parents and appProperties has {key='v5FixtureKey' and value='"+key+"'} and appProperties has {key='v5FixtureRole' and value='"+role+"'}",fields:'nextPageToken,incompleteSearch,files(id)',pageSize:100,supportsAllDrives:true}));
    if(r.nextPageToken||r.incompleteSearch)throw Error('incomplete fixture object search');return r.files||[];
   },
   createObject:(folder,key,role,bytes,mime,name)=>{
-   check();return Drive.Files.create({name,parents:[folder],mimeType:mime,appProperties:{v5FixtureKey:key,v5FixtureRole:role,novelV5Writer:cfg.writerId}},Utilities.newBlob(bytes,mime,name),{fields:'id'});
+   check();return novelV5Call_('drive',()=>Drive.Files.create({name,parents:[folder],mimeType:mime,appProperties:{v5FixtureKey:key,v5FixtureRole:role,novelV5Writer:cfg.writerId}},Utilities.newBlob(bytes,mime,name),{fields:'id'}));
   },
   readObject:(folder,id,key,role)=>{
    check();var m=meta(id);if(m.trashed||m.ownedByMe!==true||m.shared!==false||!m.parents||m.parents.length!==1||m.parents[0]!==folder||!m.appProperties||m.appProperties.v5FixtureKey!==key||m.appProperties.v5FixtureRole!==role||m.appProperties.novelV5Writer!==cfg.writerId)throw Error('private raw identity changed');
-   return {bytes:DriveApp.getFileById(id).getBlob().getBytes(),mime:m.mimeType};
+   return {bytes:novelV5Call_('blob',()=>DriveApp.getFileById(id).getBlob().getBytes()),mime:m.mimeType};
   },
   getJournal:key=>{check();var r=readState('job_'+key);return r?r.value.value:null;},
   putJournal:(key,value)=>writeState('job_'+key,value),
