@@ -1,0 +1,29 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "first page cannot certify coverage",
+    "stale checkpoint rejected",
+    "wrong cursor rejected",
+    "provider incomplete search rejected",
+    "change during list requires replay",
+    "move and concurrent creation discovered",
+    "deletion preserves record",
+    "inventory complete not overall success",
+    "stale version receipt rejected",
+    "destination mismatch rejected",
+    "verified bytes only verify representation",
+    "immutable receipt collision rejected",
+    "updated file requeued, earlier receipt retained",
+    "expired cursor invalidates coverage without discarding history"
+  ],
+  "scope": "synthetic pure transitions; private persistence and actual paginated API adapters still required",
+  "rootMetadataDryRun": {
+    "total": 59,
+    "folders": 8,
+    "files": 51,
+    "projectHints": 14,
+    "unclassified": 45,
+    "publicationWrites": 0,
+    "semanticClassification": false
+  }
+}
