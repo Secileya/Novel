@@ -1,0 +1,47 @@
+{
+  "status": "BUILT_NOT_DEPLOYED",
+  "sourceCommit": "fba84fa19211522f46512dd13a20bdff46a1743d",
+  "v3BackupSha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+  "codeSha256": "534d08c2667aa92883e994b0fdabac3fd1ebcc9451205bdd5f23cc04a47ab27d",
+  "manifestSourceSha256": "e16f52a0122fa6294c33da04c8007263720a425ad9c9d72be188ba610f026983",
+  "modules": 19,
+  "codeUnits": 131791,
+  "asciiImportChars": 134347,
+  "privateCarrierTitles": [
+    "NOVEL_V5_PRIVATE_B_隔離匯入JSON_fba84fa_未安裝",
+    "NOVEL_V5_PRIVATE_B_直接複製Code.gs_fba84fa_未安裝"
+  ],
+  "buildChecks": [
+    "V3 source recovered from native backup using exact paragraph offsets and final LF; pinned SHA256 matched",
+    "SHA256 implementation checked against empty and abc vectors",
+    "actual V3 backup with pinned B source built twice with identical code and module hashes",
+    "missing module and mismatched source refused",
+    "combined code syntax verified; no A or production entrypoint and no trigger creation",
+    "manifest Advanced Drive v3 and V8",
+    "ASCII import JSON roundtrip and Drive private readback exact",
+    "direct-copy Code.gs carrier readback exact to parsed import JSON",
+    "both carriers metadata private owner-only and correct private parent"
+  ],
+  "offlineTests": {
+    "newBSetup": 20,
+    "priorRegression": 235,
+    "total": 255,
+    "historicalCumulative": 347,
+    "method": "latest source fixed ref; injected mock IO and deterministic test digest; build SHA256 actual"
+  },
+  "validationBranch": {
+    "name": "validation/novel-v5-publication-20261208",
+    "base": "9712132612f10244175b7d6322eeded2bb30b2ff",
+    "actualCreatedAndReadback": true,
+    "fixturePublished": false
+  },
+  "limitations": [
+    "Native Apps Script updateContent and execution still unavailable in current connector; no B installation or execution",
+    "V3 backup verified; live production code and triggers not refreshed",
+    "A installed isolation unchanged; retry result unknown",
+    "One Google Docs read encountered project quota HTTP429; staged import and direct-copy carriers later independently verified, no duplicate write",
+    "B setup and selected runner tests use mocks; actual Drive metadata, permission, raw preservation, Git commit and quota acceptance not yet run",
+    "Full source classification, reverse discovery, new projects, native/large/embedded representations, genuine project index, receipt compaction and full-goal acceptance incomplete"
+  ],
+  "productionChanged": false
+}
