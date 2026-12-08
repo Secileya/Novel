@@ -1,0 +1,56 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "existing project source only transfer and index",
+    "canonical content untouched",
+    "rerun verifies instead of duplicate write",
+    "private readback required before destination write",
+    "revoked scope no destination write",
+    "new source version cannot reuse request",
+    "immediate live source recheck",
+    "lost write response interrupts safely",
+    "resume after committed write with lost response",
+    "bad destination readback no index",
+    "index failure not reported complete",
+    "resume index without duplicate blob",
+    "conflicting immutable path never overwritten"
+  ],
+  "scope": "mock transport executor, actual separate connector fixture transfer not automatic executor or scheduled Apps Script",
+  "validationBranch": "validation/novel-v5-transport-20261208",
+  "fixtureCommit": "0fb512787a0502b46570cf0d9b83bc72bc806324",
+  "actualFixtures": {
+    "driveToGitPng": {
+      "bytes": 101,
+      "exact": true,
+      "sha256": "fb146e2649d14f69e7c5fd132afe3d2638c00c03f838c024b737bb2ba411d8c0"
+    },
+    "driveToGitTextV1": {
+      "bytes": 72,
+      "exact": true,
+      "sha256": "c26014a45ab07dad5442737179c0b5056b3fbd549ce47d6ce07b15d159f223e3"
+    },
+    "gitToDrivePng": {
+      "bytes": 101,
+      "exact": true,
+      "method": "Git base64 readback to exact generated snapshot then Drive upload"
+    },
+    "gitToDriveText": {
+      "bytes": 72,
+      "exact": true,
+      "method": "verified equal Drive export carrier; not independent Git origin"
+    },
+    "sourceEdit": {
+      "v2Bytes": 104,
+      "exact": true,
+      "oldVersionPreserved": true
+    }
+  },
+  "blockers": [
+    "real executor IO adapter and journal persistence",
+    "new project reservation/recovery",
+    "independent Git-origin text transfer",
+    "native bundle and large files",
+    "actual production deploy and cloud automation",
+    "index/difference adapter must be idempotent"
+  ]
+}
