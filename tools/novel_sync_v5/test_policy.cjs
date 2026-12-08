@@ -4,12 +4,14 @@ const out=[];function ok(v,n){if(!v)throw Error(n);out.push(n);}function throws(
 V.validate(r);const pid=t=>r.projects.find(p=>p.title===t).id;
 const family=pid('家庭總檔'),han=pid('五部韓漫獵人世界融合（芙蘭妮雅線）'),world=pid('全球劇變末世（芙蘭妮雅線）');
 const s={provider:'drive',scope:'fixture',id:'f1',version:'1',name:'芙蘭妮雅新設定'};
-const rep={sha256:'a'.repeat(64),label:'raw',mime:'text/plain',bytes:42},grant={allowed:true,key:V.key(s),version:'1',sha256:rep.sha256,label:rep.label,mime:rep.mime};
+const rep={sha256:'a'.repeat(64),label:'raw',mime:'text/plain',bytes:42},grant={allowed:true,key:V.key(s),version:'1',sha256:rep.sha256,label:rep.label,mime:rep.mime,target:'project:'+family,registryRevision:r.revision};
 const t={scope:'creative',boundProjectId:family,kind:'setting',grant,screening:{passed:true,sha256:rep.sha256,label:rep.label,mime:rep.mime},conflict:true};
 const p=V.plan(r,s,t,null,'髮色白色',rep,{});
 ok(p.status==='PLAN_NOT_EXECUTED'&&p.actions.some(x=>x.type==='RECORD_DIFFERENCE')&&p.actions.filter(x=>x.type==='CREATE_ONLY').every(x=>x.path.includes('/來源原件/')&&x.authority==='SOURCE_ONLY'),'setting conflict is source-only');
 ok(V.plan(r,{...s,version:'2'},t,null,'',rep,{}).reason==='PUBLICATION_GRANT_REQUIRED','old grant does not authorize changed source');
 ok(V.plan(r,s,{...t,grant:null},null,'',rep,{}).reason==='PUBLICATION_GRANT_REQUIRED','no grant no publication');
+ok(V.plan(r,s,{...t,grant:{...grant,target:'project:'+han}},null,'',rep,{}).reason==='PUBLICATION_GRANT_REQUIRED','grant cannot cross projects');
+ok(V.plan(r,s,{...t,grant:{...grant,registryRevision:r.revision+1}},null,'',rep,{}).reason==='PUBLICATION_GRANT_REQUIRED','grant cannot survive registry change');
 ok(V.plan(r,s,{...t,privateData:true},null,'',rep,{}).reason==='PUBLICATION_SCREENING_REQUIRED','private source blocked');
 ok(V.plan(r,s,{...t,thirdPartyOriginal:true},null,'',rep,{}).reason==='PUBLICATION_SCREENING_REQUIRED','third-party source blocked');
 ok(V.plan(r,s,{...t,screening:{passed:true}},null,'',rep,{}).reason==='PUBLICATION_SCREENING_REQUIRED','screening bound to representation');
@@ -20,7 +22,7 @@ ok(V.classify(r,s,{semanticCorroborated:true},{projectIds:[han],quotes:['不存�
 ok(V.classify(r,s,{semanticCorroborated:true},{projectIds:[han],quotes:['原創測試正文']},'原創測試正文').projectId===han,'corroborated semantic evidence');
 ok(V.classify(r,s,{}, {projectIds:[han,world],quotes:['原創測試正文']},'原創測試正文').status==='MULTI_PROJECT_REVIEW','multi-project original preserved');
 const title='永夜之城',raw='《永夜之城》是本次新創小說';
-const q=V.plan(r,s,{...t,boundProjectId:null,declaration:{title,quote:raw,authorVerified:true}},null,raw,rep,{});
+const q=V.plan(r,s,{...t,grant:{...grant,target:'new:'+title},boundProjectId:null,declaration:{title,quote:raw,authorVerified:true}},null,raw,rep,{});
 ok(q.actions.some(x=>x.type==='REGISTER_PROJECT'&&x.project.path==='小說/'+title)&&q.actions.some(x=>x.type==='CREATE_ONLY'&&x.path.startsWith('小說/'+title+'/')),'new named project planned');
 ok(V.classify(r,s,{}, {projectIds:[],title,quotes:[raw]},raw).status==='REVIEW','model cannot create project by itself');
 const n=V.register(r,title);ok(V.register(n.registry,title).created===false,'idempotent registration');

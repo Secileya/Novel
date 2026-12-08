@@ -53,8 +53,8 @@ function plan(r,s,t,m,raw,rep,dest){
  function hold(reason){return {status:'PRIVATE_PENDING',reason:reason,classification:c,actions:a};}
  if(!['IDENTIFIED','NEW_PROJECT'].includes(c.status))return hold(c.reason||c.status);
  // A reusable scope policy may issue per-version grants automatically. Model suggestions cannot issue them.
- var g=t.grant,scan=t.screening;
- if(t.scope!=='creative'||!g||g.allowed!==true||g.key!==k||g.version!==s.version||g.sha256!==rep.sha256||g.label!==rep.label||g.mime!==rep.mime)return hold('PUBLICATION_GRANT_REQUIRED');
+ var g=t.grant,scan=t.screening,target=c.projectId?'project:'+c.projectId:'new:'+norm(c.title);
+ if(t.scope!=='creative'||!g||g.allowed!==true||g.key!==k||g.version!==s.version||g.sha256!==rep.sha256||g.label!==rep.label||g.mime!==rep.mime||g.target!==target||g.registryRevision!==r.revision)return hold('PUBLICATION_GRANT_REQUIRED');
  if(!scan||scan.passed!==true||scan.sha256!==rep.sha256||scan.label!==rep.label||scan.mime!==rep.mime||t.privateData||t.credentials||t.thirdPartyOriginal)return hold('PUBLICATION_SCREENING_REQUIRED');
  if(!formats[rep.mime]||!rep.bytes)return hold('UNSUPPORTED_REPRESENTATION');
  if(rep.bytes>20*1024*1024)return hold('LARGE_TRANSPORT_REQUIRED');
