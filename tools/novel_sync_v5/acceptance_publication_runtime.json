@@ -1,0 +1,26 @@
+{
+  "status": "PARTIAL",
+  "base": "1fab1ecb5b354c724058bcd1cae1a3e76530f1cb",
+  "scope": "offline actual core integration with mock Drive, Git and private IO; GAS entrypoint authored, not installed; private audit index only",
+  "tests": [
+    "runner waits for actual B private receipt",
+    "real private receipt copied to isolated fixture queue",
+    "fixture control and independent publication policy staged",
+    "fixture bridge uses verified private raw and durable audit end to end",
+    "actual B inventory not marked published by synthetic acceptance",
+    "fixture rerun does not write again",
+    "wrong version cannot reuse private proof",
+    "private raw mismatch stops fixture publication",
+    "lost public response leaves recoverable lease",
+    "retry reads existing public destination without duplicate write",
+    "revoked fixture policy not silently regranted",
+    "disabled fixture stops before writes"
+  ],
+  "remaining": [
+    "Real B inventory/private worker fixture provisioning and source consent",
+    "Install unified B bundle and configure isolated Git branch; live quota and byte readback",
+    "Actual project reading index, production classification and publication adapter, reverse discovery",
+    "Source IDs in fixture path are synthetic source identifiers; no private control IDs or real source data authorized"
+  ],
+  "productionChanged": false
+}
