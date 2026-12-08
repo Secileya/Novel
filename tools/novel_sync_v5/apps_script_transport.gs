@@ -23,14 +23,20 @@ function assertConfig(cfg,scriptId,repo){
 }
 function destinationPath(path){if(typeof path!=='string'||!path.startsWith(projectRoot+'/來源原件/drive/fixture/')||path.split('/').some(p=>!p||p==='.'||p==='..')||/[\\\u0000-\u001f]/.test(path))throw Error('fixture path guard');return path;}
 function git(env,cfg){
- var ref=cfg.branch.split('/').map(encodeURIComponent).join('/');
+ var ref=cfg.branch.split('/').map(encodeURIComponent).join('/'),snapshots=new Map();
  function head(){var h=env.gh('/git/ref/heads/'+ref).object.sha;if(!hex40(h))throw Error('invalid branch head');return h;}
  function snapshot(commit){
+  if(!hex40(commit))throw Error('invalid snapshot commit');
+  if(snapshots.has(commit))return snapshots.get(commit);
   var c=env.gh('/git/commits/'+commit),t=env.gh('/git/trees/'+c.tree.sha+'?recursive=1');
-  if(t.truncated||t.sha!==c.tree.sha)throw Error('incomplete pinned tree');
-  return {head:commit,tree:c.tree.sha,files:t.tree};
+  if(t.truncated||t.sha!==c.tree.sha||!Array.isArray(t.tree))throw Error('incomplete pinned tree');
+  var files=new Map();
+  t.tree.forEach(f=>{if(files.has(f.path))throw Error('duplicate tree entry');files.set(f.path,f);});
+  var snap={head:commit,tree:c.tree.sha,files};
+  if(snapshots.size>=4)snapshots.delete(snapshots.keys().next().value);
+  snapshots.set(commit,snap);return snap;
  }
- function find(s,path){var f=s.files.find(x=>x.path===path);if(!f)return null;if(f.type!=='blob'||f.mode!=='100644'||!hex40(f.sha))throw Error('not a regular file');return f;}
+ function find(s,path){var f=s.files.get(path);if(!f)return null;if(f.type!=='blob'||f.mode!=='100644'||!hex40(f.sha))throw Error('not a regular file');return f;}
  function read(path,commit){
   var f=find(snapshot(commit||head()),path);if(!f)return null;
   var bytes=env.gitBytes(f.sha);if(env.gitSha(bytes)!==f.sha)throw Error('Git bytes mismatch');
@@ -38,7 +44,7 @@ function git(env,cfg){
  }
  function create(x){
   destinationPath(x.path);if(!x.expectedAbsent||!hex40(x.expectedHead)||head()!==x.expectedHead||env.digestBytes(x.bytes)!==x.sha256)throw Error('create-only CAS refused');
-  var s=snapshot(x.expectedHead);if(s.files.some(y=>y.path===x.path))throw Error('destination already exists');
+  var s=snapshot(x.expectedHead);if(s.files.has(x.path))throw Error('destination already exists');
   var blob=env.gh('/git/blobs','post',{encoding:'base64',content:env.base64(x.bytes)});
   if(blob.sha!==env.gitSha(x.bytes))throw Error('created blob mismatch');
   var tree=env.gh('/git/trees','post',{base_tree:s.tree,tree:[{path:x.path,type:'blob',mode:'100644',sha:blob.sha}]});
@@ -67,26 +73,27 @@ function driveFixture(env,cfg,f){
  if(typeof m.version!=='string'&&typeof m.version!=='number')throw Error('missing Drive version');
  return m;
 }
+function sameMetadata(a,b){return a.id===b.id&&String(a.version)===String(b.version)&&a.modifiedTime===b.modifiedTime&&a.name===b.name&&a.mimeType===b.mimeType&&JSON.stringify(a.parents)===JSON.stringify(b.parents);}
 function sourceRead(env,cfg,f){
  var before=driveFixture(env,cfg,f),bytes=env.driveBytes(before),after=driveFixture(env,cfg,f);
- if(String(before.version)!==String(after.version)||before.modifiedTime!==after.modifiedTime||env.digestBytes(bytes)!==f.sha256||bytes.length!==f.bytes)throw Error('fixture bytes/version changed');
- return {source:{provider:'drive',scope:'fixture',id:f.id,version:String(after.version),name:f.name},rep:{sha256:f.sha256,label:'raw',mime:f.mime,bytes:f.bytes},bytes};
+ if(!sameMetadata(before,after)||env.digestBytes(bytes)!==f.sha256||bytes.length!==f.bytes)throw Error('fixture bytes/version changed');
+ return {source:{provider:'drive',scope:'fixture',id:f.id,version:String(after.version),name:f.name},rep:{sha256:f.sha256,label:'raw',mime:f.mime,bytes:f.bytes},bytes,meta:after};
 }
 function registry(){return {schema:1,revision:1,nextId:2,projects:[{id:'p00001',title:'V5_合成驗收',path:projectRoot,aliases:[],worldlines:[],kind:'creative_project'}]};}
 function forward(V,A,C,E,env,cfg,f){
  if(f.provider!=='drive')throw Error('wrong fixture direction');
  var g=git(env,cfg);
  // Read metadata/bytes inside the same exclusive writer scope as journal updates.
- var initial=env.lock(()=>sourceRead(env,cfg,f));
+ var initial=env.lock(()=>driveFixture(env,cfg,f)),verifiedMeta=null;
  var state={registry:registry(),policy:{schema:1,revision:1,rules:[{id:'fixture-only',effect:'allow',ownerApproved:true,provider:'drive',scope:'fixture',sourceId:f.id,targets:['project:p00001'],mimes:[f.mime],maxBytes:f.bytes}]},revision:1};
  var io={lock:env.lock,digestBytes:env.digestBytes,digestText:env.digestText,getJournal:env.getJournal,putJournal:env.putJournal,
- stableRead:()=>sourceRead(env,cfg,f),preservePrivate:(key,live)=>privateBytes(env,cfg,key,'raw',live.bytes,live.rep.mime,'V5_PRIVATE_'+f.name),
+ stableRead:()=>{var l=sourceRead(env,cfg,f);verifiedMeta=l.meta;return l;},preservePrivate:(key,live)=>privateBytes(env,cfg,key,'raw',live.bytes,live.rep.mime,'V5_PRIVATE_'+f.name),
  loadControl:()=>state,evidence:(live)=>({scope:'creative',boundProjectId:'p00001',kind:f.mime==='image/png'?'image':'chapter',key:V.key(live.source),version:live.source.version,digest:f.sha256,label:'raw',mime:f.mime,liveVerified:true,ancestryVerified:true,ancestors:[cfg.folderId],screening:{passed:true,sha256:f.sha256,label:'raw',mime:f.mime}}),
- liveMatches:(s,rep)=>{try{var l=sourceRead(env,cfg,f);return l.source.version===s.version&&l.rep.sha256===rep.sha256;}catch(e){return false;}},
+ liveMatches:(s,rep)=>{try{var current=driveFixture(env,cfg,f);return !!verifiedMeta&&sameMetadata(verifiedMeta,current)&&String(current.version)===s.version&&rep.sha256===f.sha256;}catch(e){return false;}},
  destination:path=>g.read(destinationPath(path)),destinationHead:g.head,createOnly:g.create,readDestination:path=>g.read(destinationPath(path)),
  recordDifference:r=>env.event('difference',r),refreshIndex:r=>env.event('index',r)};
  // The fixture state is intentionally not the live production control registry.
- return E.execute(V,A,C,io,{source:initial.source,rep:initial.rep});
+ return E.execute(V,A,C,io,{source:{provider:'drive',scope:'fixture',id:f.id,version:String(initial.version),name:f.name},rep:{sha256:f.sha256,label:'raw',mime:f.mime,bytes:f.bytes}});
 }
 function reverse(env,cfg,f){
  if(f.provider!=='github')throw Error('wrong fixture direction');
@@ -123,20 +130,22 @@ function novelV5RunIsolatedTransport(){
  return {status:result.status,direction:f.provider};
 }
 function novelV5GasEnvironment_(cfg){
- var privateIO=novelV5PrivateIO_(cfg.folderId,cfg.writerId),held=false;
+ var privateIO=novelV5PrivateIO_(cfg.folderId,cfg.writerId),held=false,stateCache=null;
  function check(){if(!held)throw Error('single writer lock required');}
  function hex(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');}
  function meta(id){return Drive.Files.get(id,{fields:'id,name,mimeType,version,modifiedTime,parents,trashed,shared,ownedByMe,appProperties',supportsAllDrives:true});}
  function readState(scope){
   var ref=privateIO.head(scope);if(!ref)return null;
+  if(stateCache&&stateCache.has(scope)){var cached=stateCache.get(scope);if(JSON.stringify(cached.ref)===JSON.stringify(ref))return cached;}
   var raw=privateIO.get(ref.id);if(privateIO.digest(raw)!==ref.sha256)throw Error('private journal digest mismatch');
-  return {ref,value:JSON.parse(raw)};
+  var loaded={ref,value:JSON.parse(raw)};if(stateCache)stateCache.set(scope,loaded);return loaded;
  }
  function writeState(scope,value){
   check();var old=readState(scope),raw=JSON.stringify({value,previous:old?old.ref:null}),ref={id:privateIO.put(scope,raw),sha256:privateIO.digest(raw)};
   if(privateIO.get(ref.id)!==raw)throw Error('journal readback mismatch');
   privateIO.setHead(scope,ref);
   if(JSON.stringify(privateIO.head(scope))!==JSON.stringify(ref))throw Error('journal pointer mismatch');
+  if(stateCache)stateCache.set(scope,{ref,value:JSON.parse(raw)});
  }
  function ensureEvent(type,receipt){
   check();var id=privateIO.digest(JSON.stringify([type,receipt.key||receipt.blob,receipt.version||null,receipt.sha256,receipt.label||null,receipt.path||null]));
@@ -145,7 +154,7 @@ function novelV5GasEnvironment_(cfg){
   writeState(scope,receipt);
  }
  return {
-  lock:fn=>privateIO.lock(()=>{if(held)throw Error('nested writer lock');held=true;try{return fn();}finally{held=false;}}),
+  lock:fn=>privateIO.lock(()=>{if(held)throw Error('nested writer lock');held=true;stateCache=new Map();try{return fn();}finally{stateCache=null;held=false;}}),
   gh:(p,m,b)=>{check();return nsGh_(p,m,b);},gitBytes:sha=>{check();return nsGitBytes_(sha);},gitSha:nsSha_,base64:bytes=>Utilities.base64Encode(bytes),
   digestBytes:hex,digestText:privateIO.digest,meta:meta,driveBytes:m=>{check();return nsDriveBytes_(m);},
   listObjects:(folder,key,role)=>{

@@ -1,0 +1,47 @@
+{
+  "status": "PARTIAL",
+  "scope": "same mock transport scenario executed against old and new actual source; counts are mocked service calls, not real quotas",
+  "baseline": {
+    "first": {
+      "tree": 4,
+      "body": 4,
+      "meta": 8,
+      "head": 6
+    },
+    "repeat": {
+      "tree": 2,
+      "body": 4,
+      "meta": 8,
+      "head": 2
+    }
+  },
+  "optimized": {
+    "first": {
+      "tree": 2,
+      "body": 1,
+      "meta": 5,
+      "head": 6
+    },
+    "repeat": {
+      "tree": 1,
+      "body": 1,
+      "meta": 5,
+      "head": 2
+    }
+  },
+  "tests": [
+    "main denied",
+    "wrong script denied",
+    "unpinned fixture denied",
+    "actual adapter contract joins executor to Git and private storage",
+    "rerun no duplicate destination or private raw",
+    "independent pinned Git source to private Drive exact bytes idempotence",
+    "source moved outside fixture folder denied",
+    "canonical path cannot be written",
+    "incorrect pinned Git source denied",
+    "first write two immutable tree snapshots",
+    "rerun one immutable tree snapshot",
+    "one source body read on first and repeated transfer"
+  ],
+  "productionChanged": false
+}
