@@ -18,14 +18,32 @@ function step(L,S,D,io,provider,epoch){
   var store=S.build(scoped,'inventory_user');
   // The storage namespace is distinct from A's journal, but Drive scope is user.
   // Map the persisted namespace transparently rather than alter provider scope.
+  // Internal checkpoint creation itself generates Drive change events. A
+  // filtered-only final page must advance without creating another Drive file.
+  // Store an optional small cursor sidecar in ScriptProperties, bound to the
+  // exact immutable manifest. If lost/stale, replay from the original manifest.
+  var sideKey='inventory_user_empty_cursor',base=store.loadHeader(),side=io.head(sideKey);
+  function usable(o){
+   return !!(o&&o.ptr&&side&&side.manifest===o.ptr.sha256&&side.revision===o.state.revision&&o.state.phase==='LIVE'&&o.state.complete===true&&typeof side.cursor==='string'&&side.cursor.length>0&&side.cursor.length<=4096);
+  }
+  function unwrapState(s,anchor){return Object.assign({},s,{scope:'user'},usable(anchor)?{changeCursor:side.cursor}:{});}
+  function wrap(s){return Object.assign({},s,{scope:'inventory_user'});}
+  function unwrap(o){return o&&o.state?Object.assign({},o,{state:unwrapState(o.state,o)}):o;}
   var adapted={
    load:()=>unwrap(store.load()),loadHeader:()=>unwrap(store.loadHeader()),
-   transaction:(rev,fn)=>unwrap(store.transaction(rev,s=>wrap(fn(s?unwrapState(s):null)))),
-   transactionKeys:(rev,keys,fn)=>unwrap(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s)))))
+   transaction:(rev,fn)=>unwrap(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
+   transactionKeys:(rev,keys,fn)=>unwrap(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
+   advanceEmpty:(rev,previous,next)=>{
+    var latest=store.loadHeader(),effective=unwrap(latest);
+    if(!latest||latest.state.revision!==rev||latest.state.phase!=='LIVE'||!latest.state.complete||effective.state.changeCursor!==previous||typeof next!=='string'||!next||next.length>4096)throw Error('empty cursor CAS mismatch');
+    var value={manifest:latest.ptr.sha256,revision:rev,cursor:next};
+    io.setHead(sideKey,value);
+    var check=io.head(sideKey);
+    if(!check||check.manifest!==value.manifest||check.revision!==rev||check.cursor!==next)throw Error('empty cursor readback mismatch');
+    side=value;
+    return {status:'EMPTY_CURSOR_ADVANCED',revision:rev,partial:true};
+   }
   };
-  function unwrapState(s){return Object.assign({},s,{scope:'user'});}
-  function wrap(s){return Object.assign({},s,{scope:'inventory_user'});}
-  function unwrap(o){return o&&o.state?Object.assign({},o,{state:unwrapState(o.state)}):o;}
   var result=D.tick(L,adapted,provider,'user',epoch);
   var header=adapted.loadHeader();
   return {status:result.status||'INVENTORY_PAGE_COMMITTED',phase:header.state.phase,revision:header.state.revision,metadataCoverage:header.state.phase==='LIVE'&&header.state.complete?'USER_SCOPE_LIST_AND_REPLAY_COMPLETE':'INCOMPLETE',overall:'PARTIAL'};

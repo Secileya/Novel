@@ -65,7 +65,10 @@ function tick(L,store,provider,scope,epoch){
   throw e;
  }
  // A completed live poll with no changes and the same terminal token needs no write.
- if(s.phase==='LIVE'&&s.complete===true&&page.final===s.changeCursor&&!page.next&&!page.rosterChanged&&Array.isArray(page.items)&&page.items.length===0)return {status:'NO_CHANGE',revision:s.revision,partial:true};
+ if(s.phase==='LIVE'&&s.complete===true&&typeof page.final==='string'&&page.final.length>0&&page.final.length<=4096&&!page.next&&!page.rosterChanged&&!page.incomplete&&Array.isArray(page.items)&&page.items.length===0){
+  if(page.final===s.changeCursor)return {status:'NO_CHANGE',revision:s.revision,partial:true};
+  if(typeof store.advanceEmpty==='function')return store.advanceEmpty(s.revision,s.changeCursor,page.final);
+ }
  // Final replay must check all rows from previous generations. Ordinary pages only touch listed IDs.
  var keys=s.phase==='REPLAY'&&page.final?null:page.items.map(x=>x.id);
  return mutate(keys,current=>{

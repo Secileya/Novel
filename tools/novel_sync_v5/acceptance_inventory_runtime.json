@@ -9,6 +9,11 @@
     "terminal replay reaches user metadata coverage",
     "control direct child excluded",
     "idle poll no new manifest",
+    "internal-only change advances small cursor without Drive write",
+    "next poll uses durable empty cursor",
+    "actual change commits from effective cursor",
+    "old sidecar cannot override newer manifest",
+    "missing sidecar replays immutable cursor",
     "claim and cursor commit together",
     "idle full pass one manifest plus sixteen shards, zero writes",
     "revision-scoped idle hint avoids rescanning",
@@ -23,6 +28,14 @@
     "folder subtree/control moves and authoritative exclusion review",
     "actual raw source worker",
     "persistent idle hint adapter and receipt compaction",
-    "real cloud execution; A remains installed unchanged"
-  ]
+    "real cloud execution; A remains installed unchanged",
+    "multi-page internal-only changes and initial scan still create checkpoints; control subtree moves need reconciliation; live Apps Script test"
+  ],
+  "priorPersistence": 22,
+  "internalCursor": {
+    "status": "IMPLEMENTED_NOT_LIVE",
+    "storage": "small ScriptProperties sidecar bound to immutable manifest SHA/revision",
+    "fallback": "replay old cursor if missing or stale",
+    "noDriveWritesOnFilteredTerminalPage": true
+  }
 }
