@@ -1,0 +1,27 @@
+{
+  "status": "PARTIAL",
+  "base": "1922a8e698a4cb348a013a298b0b73194e9673db",
+  "tests": [
+    "BOM CRLF LF tab whitespace and labels exact in body",
+    "raw markup escaped no scripts",
+    "reading layout and speaker separators",
+    "chapter heading annotation",
+    "all versions and latest verified marker",
+    "index distinguishes history and authority",
+    "mixed destination folders held",
+    "one edition per step",
+    "second version retained",
+    "index generated after editions",
+    "unchanged avoids raw rereads and writes",
+    "damaged archive held",
+    "no derivative of corrupt source",
+    "unsupported encoding held without blocking index",
+    "receipt failure prevents manifest completion",
+    "same immutable output recovered",
+    "checkpoint failure preserves output intent",
+    "checkpoint retry no duplicate",
+    "separate derivative approval required",
+    "manifest revision fence"
+  ],
+  "scope": "offline text/HTML source structure and mock immutable output; no actual rendering or cloud writes"
+}
