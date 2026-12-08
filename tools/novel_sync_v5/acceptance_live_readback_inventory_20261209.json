@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-09",
+  "status": "PARTIAL",
+  "candidate": "4165edf0d041ad4f7f021ef7f5486d33d2e68438",
+  "scope": "Read-only live provider audit, not GAS execution or full-library acceptance",
+  "githubInventory": {
+    "base": "9076fdfe58545f4dce072ba76c188559270c9753",
+    "head": "ed3a648827ab5e45ba25d58d94d0e0fd41414f49",
+    "baseFiles": 5239,
+    "currentFiles": 5244,
+    "currentTreeEntries": 5708,
+    "truncated": false,
+    "added": 5,
+    "modified": 29,
+    "deleted": 0,
+    "unchanged": 5210,
+    "comparison": "path, blob SHA, mode; two actual recursive Git tree responses; base is historical V5 development baseline, not a verified Drive snapshot"
+  },
+  "aFixture": {
+    "status": "GITHUB_TO_DRIVE_FIXTURE_VERIFIED_LIVE",
+    "sourceCommit": "24cdc6b237891c3307acbe38f6fd961d36e115fc",
+    "sourceBlob": "f117ee8d44e75505b036a5ffff27b1d1b99e6c62",
+    "bytes": 44,
+    "sha256": "0f41123410a0b7a45410488f7aeb05bb70b6fff474adad3e03161d8990901218",
+    "providerSha256Matches": true,
+    "independentDriveRawDownloadAndLocalHash": true,
+    "sourceBase64Matches": true,
+    "bomPreserved": true,
+    "crlfPreserved": true,
+    "ownerOnly": true,
+    "journalAndIndex": "NOT_INDEPENDENTLY_VERIFIED; exact and contains name searches returned zero visible checkpoints; absence not established; script properties unavailable",
+    "rerun": "NOT_EXECUTED"
+  },
+  "familyReading": {
+    "scope": "one existing family reading mirror folder, not full Drive",
+    "expectedNames": 27,
+    "visibleNames": 27,
+    "missingNames": 0,
+    "extraNames": 0,
+    "equalMetadataSize": 0,
+    "plainTextVolumesWith775ByteOverhead": 24,
+    "plainTextExactPayloadSamples": [
+      "01_最新版閱讀分卷_001.md",
+      "01_最新版閱讀分卷_025.md",
+      "README.md"
+    ],
+    "sampleMethod": "connector text exact suffix comparison against pinned Git file; header identifies same Git blob; not independent raw byte download for these three",
+    "nativeTextDifferences": [
+      {
+        "name": "00_最新版閱讀導航.md",
+        "gitUtf16Units": 3562,
+        "normalizedPayloadUtf16Units": 3568,
+        "firstMismatchOffset": 29
+      },
+      {
+        "name": "01_最新版閱讀分卷_024.md",
+        "gitUtf16Units": 22177,
+        "normalizedPayloadUtf16Units": 22611,
+        "firstMismatchOffset": 27
+      }
+    ],
+    "nativeMethod": "strip BOM, normalize CRLF to LF, remove recognized mirror header; still different beyond trailing LF; no claim of lost semantic content or corruption; native internal representation size not comparable to Git bytes",
+    "notFullyReadBack": 22,
+    "conclusion": "Never use same filename or header SHA alone as raw acceptance. Separate immutable raw, exact wrapped text, and native derived reading content. Preserve native docs; no overwrite or publication."
+  },
+  "limitations": [
+    "Bulk tool call cap prevented full per-file payload verification; unfinished 22 plain text volumes are metadata only.",
+    "No Apps Script run/installation, no new offline test count, no full Drive snapshot, no native content layout audit.",
+    "No private file IDs or private content in this evidence. No mutation of source files, staged package, deployed scripts, triggers or Canon."
+  ]
+}
