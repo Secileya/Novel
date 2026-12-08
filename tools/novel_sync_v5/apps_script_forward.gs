@@ -17,7 +17,7 @@ function novelV5RunForwardIsolated(){
  var seal=S.canonical([c,rc,ic]);
  function approved(){return props.getProperty('NOVEL_V5_FORWARD_ENABLED')==='true'&&props.getProperty('NOVEL_V5_INVENTORY_ENABLED')==='true'&&S.canonical([get(),getRead(),JSON.parse(props.getProperty(ik)||'null')])===seal;}
  if(novelV5ActiveBudget_)throw Error('nested forward budget');
- var retry='NOVEL_V5_FORWARD_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),u=>props.setProperty(retry,String(u)),{ms:180000,fetch:90,drive:360,blob:210});novelV5ActiveBudget_=budget;
+ var retry='NOVEL_V5_FORWARD_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>novelV5UnifiedCooldown_(props),u=>props.setProperty(retry,String(u)),{ms:180000,fetch:90,drive:360,blob:210});novelV5ActiveBudget_=budget;
  try{
   budget.check();var io=novelV5PrivateIO_(c.folderId,writer),held=false;
   var result=NovelV5InventoryRuntime.withStore(S,io,inventory=>{
@@ -79,7 +79,7 @@ function novelV5RecoverForwardIsolated(){
  var props=novelV5UnifiedSeparate_(),writer=ScriptApp.getScriptId(),S=NovelV5Store,k='NOVEL_V5_FORWARD_RECOVERY_CONFIG',c=JSON.parse(props.getProperty(k)||'null');
  if(!c||c.enabled!==true||c.ownerApproved!==true||c.mode!=='PUBLIC_READBACK_ONLY'||c.writerId!==writer||typeof c.folderId!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(c.folderId)||NS.repo!=='Secileya/Novel')throw Error('FORWARD_RECOVERY_SCOPE_REQUIRED');
  if(novelV5ActiveBudget_)throw Error('nested forward recovery budget');
- var retry='NOVEL_V5_FORWARD_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),u=>props.setProperty(retry,String(u)),{ms:180000,fetch:40,drive:140,blob:80});novelV5ActiveBudget_=budget;
+ var retry='NOVEL_V5_FORWARD_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>novelV5UnifiedCooldown_(props),u=>props.setProperty(retry,String(u)),{ms:180000,fetch:40,drive:140,blob:80});novelV5ActiveBudget_=budget;
  try{budget.check();var io=novelV5PrivateIO_(c.folderId,writer),held=false;return io.lock(()=>{held=true;try{if(S.canonical(JSON.parse(props.getProperty(k)||'null'))!==S.canonical(c))throw Error('FORWARD_RECOVERY_CHANGED');nsIdentity_();return Object.assign({},novelV5ForwardContext_(S,io,()=>held,c.folderId,writer,budget).pending.recover(),{overall:'PARTIAL',requests:budget.counts()});}finally{held=false;}});}
  finally{novelV5ActiveBudget_=null;}
 }

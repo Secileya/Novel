@@ -4,7 +4,7 @@
 function novelV5PrepareUnifiedCloudFixture(){
  var props=novelV5UnifiedSeparate_(),writer=ScriptApp.getScriptId(),S=NovelV5Store,ck='NOVEL_V5_CLOUD_FIXTURE_CONFIG',sk='NOVEL_V5_CLOUD_FIXTURE_STATE',current=()=>JSON.parse(props.getProperty(ck)||'null'),c=NovelV5CloudFixture.config(current(),writer);
  if(novelV5ActiveBudget_)throw Error('nested cloud fixture budget');
- var k='NOVEL_V5_CLOUD_FIXTURE_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(k),u=>props.setProperty(k,String(u)),{ms:180000,fetch:0,drive:200,blob:100});novelV5ActiveBudget_=budget;
+ var k='NOVEL_V5_CLOUD_FIXTURE_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>novelV5UnifiedCooldown_(props),u=>props.setProperty(k,String(u)),{ms:180000,fetch:0,drive:200,blob:100});novelV5ActiveBudget_=budget;
  var lock=LockService.getScriptLock(),held=false;
  try{
   budget.check();if(!lock.tryLock(5000))throw Error('cloud fixture writer busy');held=true;

@@ -8,6 +8,7 @@ function novelV5UnifiedSelfTest(){
  var r=NovelV5Integrated.run({V:NovelV5,S:NovelV5Store,C:NovelV5Control,G:NovelV5GitInventory,P:NovelV5Source,Q:NovelV5GitPrivate,R:NovelV5Resolution,A:NovelV5ProjectArchive,T:NovelV5RawIntent,J:NovelV5PublicationStorage,Z:NovelV5Provenance,H:NovelV5ProjectRegistration,W:NovelV5Work,L:NovelV5ResolutionLane,Reading:NovelV5Reading},t=>db(enc(t)),enc,dec,db);
  console.log(JSON.stringify(r));return r;
 }
+function novelV5UnifiedCooldown_(props){return Math.max(0,...['NOVEL_V5_INVENTORY_DRIVE_RETRY_AT','NOVEL_V5_GIT_INVENTORY_RETRY_AT','NOVEL_V5_GIT_PRIVATE_RETRY_AT','NOVEL_V5_LOCAL_RESOLUTION_RETRY_AT','NOVEL_V5_READING_RETRY_AT','NOVEL_V5_UNIFIED_BOOTSTRAP_RETRY_AT','NOVEL_V5_PUBLICATION_FIXTURE_RETRY_AT','NOVEL_V5_FORWARD_RETRY_AT','NOVEL_V5_CLOUD_FIXTURE_RETRY_AT'].map(k=>Number(props.getProperty(k)||0)).filter(Number.isFinite));}
 function novelV5UnifiedSeparate_(){
  var p=PropertiesService.getScriptProperties();
  if(['NOVEL_V5_ISOLATION_ENABLED','NOVEL_V5_ISOLATED_TRANSPORT_CONFIG','NOVEL_V5_ISOLATION_RETRY_AT'].some(k=>p.getProperty(k)!==null)||ScriptApp.getProjectTriggers().length!==0)throw Error('UNIFIED_REQUIRES_SEPARATE_SCRIPT');
@@ -47,7 +48,7 @@ function novelV5RunUnifiedPrivateStep(){
  function digest(t){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,t,Utilities.Charset.UTF_8).map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');}
  function lock(fn){var l=LockService.getScriptLock();if(!l.tryLock(5000))return {status:'UNIFIED_BUSY'};held=true;try{return fn();}finally{held=false;l.releaseLock();}}
  var env={held:()=>held,writerId:writer,now:()=>Date.now(),digest,nonce:()=>Utilities.getUuid(),getState:()=>parse(sk),setState:v=>props.setProperty(sk,JSON.stringify(v)),ready,
-  cooldown:()=>Math.max(0,...['NOVEL_V5_INVENTORY_DRIVE_RETRY_AT','NOVEL_V5_GIT_INVENTORY_RETRY_AT','NOVEL_V5_GIT_PRIVATE_RETRY_AT','NOVEL_V5_LOCAL_RESOLUTION_RETRY_AT','NOVEL_V5_READING_RETRY_AT','NOVEL_V5_UNIFIED_BOOTSTRAP_RETRY_AT','NOVEL_V5_PUBLICATION_FIXTURE_RETRY_AT'].map(k=>Number(props.getProperty(k)||0)).filter(Number.isFinite))};
+  cooldown:()=>novelV5UnifiedCooldown_(props)};
  var ticket=lock(()=>NovelV5Unified.claim(S,env,c));if(ticket.status!=='UNIFIED_LANE_CLAIMED')return Object.assign({},ticket,{overall:'PARTIAL'});
  var r;
  try{

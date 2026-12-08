@@ -58,7 +58,7 @@ function prepare(S,env,c){
  var registry={schema:1,revision:1,nextId:2,projects:[{id:'p00001',title:all[3].name,path:'小說/'+all[3].name,aliases:[],worldlines:[],kind:'creative_project'}]};
  var writerId=c.writerId,folderId=ids.control,controlIds=[ids.control,ids.archive],mimes=['text/plain','image/png'],scopeAnchor='drive:folder:'+ids.source;
  var inv={enabled:true,metadataScopeApproved:true,writerId,folderId,controlIds,scope:'user',mode:'METADATA_ONLY'};
- var read={enabled:true,mode:'PRIVATE_RAW_ONLY',writerId,folderId,controlIds,revision:1,rules:[{id:'synthetic-only',effect:'allow',ownerApproved:true,folderId:ids.source,mimes,maxBytes:1048576}]};
+ var read={enabled:true,mode:'PRIVATE_RAW_ONLY',writerId,folderId,controlIds,revision:1,rules:['known_text','new_text','new_png'].map(role=>({id:'fixture-'+role,effect:'allow',ownerApproved:true,sourceId:ids[role],mimes:[all.find(r=>r.role===role).mime],maxBytes:1048576}))};
  var local={enabled:true,ownerApproved:true,mode:'LOCAL_PRIVATE_ONLY',writerId,folderId,revision:1,providers:['drive'],folderBindings:[{folderId:ids.known,projectId:'p00001',ownerVerified:true}]};
  var register={enabled:true,ownerApproved:true,mode:'PRIVATE_PROJECT_REGISTRY_ONLY',writerId,controlFolderId:folderId,revision:1,rules:[{id:'fixture-new',effect:'allow',ownerApproved:true,autoCreate:true,scopeAnchor,action:'CREATE',projectId:null}]};
  var archive={enabled:true,ownerApproved:true,mode:'PRIVATE_PROJECT_ARCHIVE_ONLY',writerId,rootId:ids.archive,controlFolderId:folderId,revision:1,existingFolders:[{projectId:'p00001',folderId:ids.known,ownerApproved:true}],rules:[{id:'fixture-archive',effect:'allow',ownerApproved:true,provider:'drive',projectId:null,autoArchive:true,anchor:scopeAnchor,mimes,maxBytes:1048576}]};

@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "de3279253721bf10402a170a2e25b43ad5794cfd",
+  "base": "c7173f0bd266df8bbab12d2bd5dab2259e9cad97",
   "tests": [
     "complete PNG chunk CRC fixture",
     "existing publication or unrelated setup denied",
@@ -15,7 +15,7 @@
     "one synthetic role 5",
     "one synthetic role 6",
     "all roles verified before configuring",
-    "only synthetic subtree read and exact adopted parent",
+    "only exact synthetic file IDs read and exact adopted parent",
     "synthetic-only seed and no public/Git permission",
     "completed setup idempotent",
     "revoked config never reenabled",
@@ -23,5 +23,5 @@
     "metadata approval explicit"
   ],
   "pngBytes": 73,
-  "scope": "mock Drive fixture setup; CRC checked actual generated PNG, no cloud create/render"
+  "scope": "mock Drive fixture setup; exact source IDs, CRC checked PNG, no cloud create/render"
 }
