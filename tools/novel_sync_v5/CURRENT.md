@@ -197,3 +197,11 @@
 2. 舊B fba84fa固定私人載體保留BUILT_NOT_DEPLOYED，不再要求先裝舊B。新版統一51-module候選4165edf0d041ad4f7f021ef7f5486d33d2e68438已實際staged兩份owner-only載體且精確readback，狀態BUILT_STAGED_PRIVATE_NOT_DEPLOYED。依UNIFIED_INSTALL_PRIVATE.md一次安裝至全新獨立Stingray Script（不改A/V3/舊B）、Advanced Drive v3、自測23、明確批准synthetic metadata及固定v2 mutation配置，重跑單一novelV5RunUnifiedCloudAcceptanceStep至CLOUD_FLOW_SYNTHETIC_PRIVATE_VERIFIED，遵守retryAt、不清狀態。無原生GAS install/run接口，等待實際owner執行log後才核驗；若仍可獨立推進，優先真實synthetic Git forward/reverse、stable browser閱讀入口、control raw audit/edited derivative自動保全、native/大檔/長文、scalable獨立screen/review及全庫差分。不要以更多候選取代實際驗收或反覆替換安裝包。
 3. 集中組裝完整候選及統一驗收入口，不要求作者逐項反覆替換程式；真實雲端驗收、正式每日配額、全庫差分後才備份、分批切換V3。依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE。不得把mock當雲端實績。
 狀態：A GITHUB_TO_DRIVE_FIXTURE_VERIFIED_LIVE（44 bytes，provider SHA256一致）；B metadata/private raw/publication合成隔離候選BUILT_NOT_DEPLOYED，已實際組裝兩份私有載體及專用驗收分支，待實際雲端驗收，未安裝／未運行；整體PARTIAL。正式V3、使用者已安裝A、觸發器、小說Canon及付費設定未修改。歷史停點見main 585707e789561fe47a22c40eb07588ca2df33b12 的CURRENT.md及開發驗收JSON。
+
+## 2026-12-09 — 獨立實際讀回及全庫差分基準（PARTIAL）
+
+- 開發分支新增實證提交 `1a90e15fc1623ef6f84ce08c073b7a924cf8dbec`，檔案 `acceptance_live_readback_inventory_20261209.json`，已重新讀回。51 模組固定安裝候選 `4165edf`、私人載體及 770 項歷史離線測試計數不變；本輪未重新組裝、未執行 Apps Script。
+- A：44-byte 合成 Git→Drive 回傳檔已下載原始位元組，獨立 SHA256、Git blob SHA、來源 Base64、BOM、CRLF 與私人權限均吻合。checkpoint 精確名稱及包含名稱搜尋均未返回可見結果，無法獨立核對 journal/index 或 Script Properties，保留待驗證；未重跑 A。
+- GitHub：固定 `9076fdfe` → `ed3a648` 的實際完整 recursive tree，5,239 → 5,244 blobs；新增 5、修改 29、刪除 0、未變 5,210，無截斷。歷史開發基準不是 Drive 已同步快照；本輪僅確立 GitHub 端可重現差分，不宣稱全庫同步。
+- 家庭閱讀鏡像：同一資料夾預期 27、可見同名 27；24 個純文字分卷各多 775 bytes。001、025 及 README 取出 V3 鏡像來源標頭後，connector 讀回文字與 GitHub 原文完全吻合。另 22 冊仍僅完成 metadata 核對（批次工具呼叫上限）。導航、024 為 Google Docs，來源 SHA 標頭吻合，但正規化 BOM/CRLF 後仍有正文格式差異，須區分原始位元組、帶標頭鏡像、原生閱讀衍生檔。保留全部原件及閱讀檔，不覆寫、不反向升格 Canon。不得把名稱、大小或自報 SHA 當作逐字驗收。
+- 下一步：固定候選的真正 Apps Script 雲端驗收仍是主要關卡；可獨立推進全庫 Drive metadata/原件/閱讀差分的分類驗證、既有鏡像辨識及原生文件保全。不得無限增建候選或以離線測試代替實際雲端驗收。
