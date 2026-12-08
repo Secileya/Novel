@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 6a49dd2fe31ea7bb8cb95a1f62737e4832e7261c；私人原件→作品/公開授權/安全傳輸橋接 3d3c59b8d6b8fc12d738cb9d2d3f2e7560d15a4f，控制分片讀寫優化 6a49dd2fe31ea7bb8cb95a1f62737e4832e7261c。新25+8項；前段97項及後段88項從Git讀回重跑通過（兩段有重疊，不相加當獨立測試）；252項為歷史累計（非本輪全套）。原B私人來源worker eea88949a63fec08d500a623894473281a21246d、重評84f4ea0628a033012729bb87bfa97c684876d8f7保留。A隔離候選仍為65a8951，SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972，首次實際執行限流，尚未收到重試結果。B未安裝。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 6a49dd2fe31ea7bb8cb95a1f62737e4832e7261c；私人原件→作品/公開授權/安全傳輸橋接 3d3c59b8d6b8fc12d738cb9d2d3f2e7560d15a4f，控制分片讀寫優化 6a49dd2fe31ea7bb8cb95a1f62737e4832e7261c。新25+8項；最新提交固定版本從Git讀回分兩批重跑，合計160項不重複測試通過（97+88-25）；252項為歷史累計（非本輪全套）。原B私人來源worker eea88949a63fec08d500a623894473281a21246d、重評84f4ea0628a033012729bb87bfa97c684876d8f7保留。A隔離候選仍為65a8951，SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972，首次實際執行限流，尚未收到重試結果。B未安裝。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -91,7 +91,7 @@
 - 追加寫前/差異/索引/綁定fence：在executor取得目標head後、實際createOnly前重新驗證授權與分類；寫後撤銷停止後續索引，已發生的Git公開歷史不可抹除。模擬遺失寫入回應與索引失敗重跑不重複建立目的地；真正append-only journal、索引/差異冪等、實際目標head及讀寫API仍須實作/驗證。
 - 25項新公開lane整合+11 queue+7 rotation+18 inventory+18 source+18 transfer＝97項，從提交讀回在V8重跑通過，見acceptance_publication_worker.json。IO mock、deterministic test digest非SHA256，沒有實際公開檔案或Drive私存讀寫。第一次測試載入及工具呼叫數限制已透過修正載入及分批提交處理，分支更新與讀回成功。
 - 6a49dd2fe31ea7bb8cb95a1f62737e4832e7261c：checkpoint_store.loadKeys與control_state.readForSource，C.bind只CAS來源key與不可變binding receipt所在分片；publication重驗只讀當前來源分片與manifest的registry/policy header。相同合成控制資料：單來源讀17→2（0寫），bind讀20→6、寫3→3，完整狀態相等、其他binding/舊版本保留、拒絕stale revision和immutable collision。wake revision組合改依read/registry/public policy/classification/screening版本，不因其他來源成功binding無謂重評全部待核。新增8效率+25 publication+33 control/semantic+22 persistence＝88項從Git讀回重跑通過，見acceptance_control_efficiency.json；測試與前段25項重疊。上述儲存物件讀寫量為離線mock，非實際Drive配額。
-- 兩段增加33個新測試，歷史累計252（219+25+8），不是本輪完整全套。B仍未安裝/運行，無實際policy配置、live公開授權或原件公開入庫；A及V3不變。尚需實際owner-only私人raw讀回、持久分類/安全篩查證據、隔離Git adapter、append-only journal、索引冪等及配額/長祖先鏈測試。控制分片優化不解決privateReceipts隨inventory row增長，仍須獨立收據物件。讀取政策全域disable與實際服務錯誤的持久hold/retry分類也應補測；不宣稱所有故障已閉環。
+- 最後另從6a49dd2fe31ea7bb8cb95a1f62737e4832e7261c讀回重跑publication25+queue11+rotation7+inventory18+source18+transfer18＝97，與同提交效率8+publication25+control/semantic33+persistence22＝88合計160個不重複測試（25重疊），全部通過。兩段增加33個新測試，歷史累計252（219+25+8），不是本輪完整全套。B仍未安裝/運行，無實際policy配置、live公開授權或原件公開入庫；A及V3不變。尚需實際owner-only私人raw讀回、持久分類/安全篩查證據、隔離Git adapter、append-only journal、索引冪等及配額/長祖先鏈測試。控制分片優化不解決privateReceipts隨inventory row增長，仍須獨立收據物件。讀取政策全域disable與實際服務錯誤的持久hold/retry分類也應補測；不宣稱所有故障已閉環。
 
 ### 唯一現行下一步
 1. A維持現已安裝版本與設定。使用者冷卻期限2026-12-08 23:32:19台北時間後重跑novelV5RunIsolatedTransport一次；沒有新結果前不聲稱成功。若仍限流查V3及真實服務原因，不刪冷卻、不改token、不擅停V3。成功後讀回44 bytes/SHA256/journal、冪等/PNG/反向/版本/中斷。A僅隔離傳輸。
