@@ -1,0 +1,49 @@
+{
+  "status": "BUILT_STAGED_NOT_DEPLOYED",
+  "sourceCommit": "65a8951eb5d1e076030d5d3a4d19dd6dd4f3a620",
+  "sourceV3Sha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+  "codeSha256": "a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972",
+  "codeChars": 45626,
+  "manifestSha256": "256c0b694dd4c238d602cb988cf2880c6a6e5a204dfc5278e218bd9d690683c9",
+  "syntaxChecked": true,
+  "reproducible": true,
+  "importJsonRoundtrip": true,
+  "privateStaging": {
+    "nativeDocument": true,
+    "carrierChars": 46993,
+    "parentVerified": true,
+    "parsedCodeAndManifestExact": true,
+    "ownerOnlyPermissionRecheckAtRuntimeRequired": true,
+    "privateIdNotPublic": true
+  },
+  "testCounts": {
+    "policy": 32,
+    "ledger": 16,
+    "persistence": 22,
+    "authority": 13,
+    "controlSemantic": 33,
+    "checkpointEfficiency": 7,
+    "transfer": 18,
+    "gasTransportAndEfficiency": 12,
+    "isolationBudget": 12
+  },
+  "total": 165,
+  "testScope": "all nine suites reread from Git and rerun; injected mock IO; SHA256 standard-vector checked; Git digest in adapter tests simulated with 40-char truncated SHA256, not actual Git service",
+  "limits": {
+    "timeMs": 180000,
+    "urlFetchCalls": 40,
+    "advancedDriveCalls": 100,
+    "driveBlobReadOperations": 40
+  },
+  "knownLimits": [
+    "isolation single fixture per execution, not production daily quota management",
+    "guard counts logical operations, not official backend billable quotas; in-flight calls may cross deadline",
+    "retry-after / Git rate-reset cooldown; daily quota one-hour conservative defer, no reset guarantee",
+    "write-intent recovery when stopped; actual cloud quota/interruption test outstanding",
+    "cached snapshots per git adapter instance only, not cross-batch; full initial/replay audit retained",
+    "ledger optimization not included in minimal transport bundle",
+    "independent Git-origin text raw transfer still pending",
+    "no native Apps Script updateContent/execute authorization or deployment"
+  ],
+  "productionChanged": false
+}
