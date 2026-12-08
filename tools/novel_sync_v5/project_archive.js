@@ -30,7 +30,7 @@ function build(V,S,store,env){
  function policy(project,source,rep,route){
   var c=env.policy(),k=V.key(source);
   if(!c||c.enabled!==true||c.ownerApproved!==true||c.mode!=='PRIVATE_PROJECT_ARCHIVE_ONLY'||!id(c.writerId)||!id(c.rootId)||c.rootId===c.controlFolderId||!id(c.controlFolderId)||!Number.isSafeInteger(c.revision)||c.revision<1||!Array.isArray(c.rules)||c.rules.length>200)return null;
-  var matches=c.rules.filter(r=>r&&r.projectId===project.id&&r.provider===source.provider&&(r.sourceKey===k||r.anchor&&route.verifiedAnchors.includes(r.anchor)));
+  var matches=c.rules.filter(r=>r&&r.provider===source.provider&&(r.projectId===project.id&&(r.sourceKey===k||r.anchor&&route.verifiedAnchors.includes(r.anchor))||r.projectId===null&&r.autoArchive===true&&route.structuralProjectVerified===true&&typeof r.anchor==='string'&&route.verifiedAnchors.includes(r.anchor)));
   if(matches.some(r=>r.effect==='deny'))return null;
   matches=matches.filter(r=>r.effect==='allow'&&r.ownerApproved===true&&id(r.id)&&Array.isArray(r.mimes)&&r.mimes.includes(rep.mime)&&Number.isSafeInteger(r.maxBytes)&&rep.bytes<=r.maxBytes);
   return matches.length===1?{config:c,ruleId:matches[0].id,seal:S.canonical(c)}:null;

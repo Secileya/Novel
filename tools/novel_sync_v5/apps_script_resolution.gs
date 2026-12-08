@@ -23,8 +23,8 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
     var scoped=Object.assign({},io,{lock:f=>f()}),control=S.build(scoped,'control'),ch=control.loadHeader();
     if(!ch||!ch.state.registry)throw Error('owner registry required');var reg=V.validate(ch.state.registry),services=novelV5PublicationServices_(cfg.folderId,writer,()=>held,io),root=null,git=null;
     if(!drive){if(NS.repo!==c.repository)throw Error('repository mismatch');nsIdentity_();git=NovelV5GitPrivate.provider(p=>nsGh_(p,'get'),nsGitBytes_,nsSha_);}
-    var inv=S.build(scoped,drive?'inventory_user':NovelV5GitInventory.SCOPE),reverse=drive?null:S.build(scoped,NovelV5GitPrivate.SCOPE),store=S.build(scoped,NovelV5Resolution.SCOPE),context=io.digest(seal),cursor='local_resolution_cursor_'+provider+'_'+operation;
-    var archiveStore=S.build(scoped,NovelV5ProjectArchive.SCOPE),provenance=NovelV5Provenance.build(S,S.build(scoped,NovelV5Provenance.SCOPE),io.digest,()=>held);
+    var inv=S.build(scoped,drive?'inventory_user':NovelV5GitInventory.SCOPE),reverse=drive?null:S.build(scoped,NovelV5GitPrivate.SCOPE),store=S.build(scoped,NovelV5Resolution.SCOPE),context=io.digest(S.canonical([seal,ch.state.projectAnchorRevision||0])),cursor='local_resolution_cursor_'+provider+'_'+operation;
+    var opStore=S.build(scoped,'project_operation_cache'),archiveStore=S.build(scoped,NovelV5ProjectArchive.SCOPE),provenance=NovelV5Provenance.build(S,S.build(scoped,NovelV5Provenance.SCOPE),io.digest,()=>held);
     var lane={held:()=>held,contextRevision:()=>context,now:()=>Date.now(),digestText:io.digest,cursorGet:()=>io.head(cursor),cursorSet:v=>io.setHead(cursor,v),
      bookFor:(input,row,h)=>{
       var last=null;
@@ -70,7 +70,7 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
         // Deep/ambiguous mappings remain review rather than silently truncated.
         var liveAnchors=anchors();if(liveAnchors.length>16)throw Error('PROJECT_ANCHOR_DEPTH_REVIEW');
         var registration=NovelV5ProjectRegistration.build(V,S,control,{held:()=>held,digestText:io.digest});
-        var mapped=liveAnchors.map(a=>registration.lookup(a)).filter(Boolean).map(x=>x.projectId);
+        var mapped=registration.lookupMany(liveAnchors).map(x=>x.projectId);
         e.ancestorProjectIds=Array.from(new Set(e.ancestorProjectIds.concat(mapped)));
        }
        return e;
@@ -78,7 +78,9 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
       if(operation==='classify')return book;
       // Separate lanes deliberately revalidate instead of treating a cache as
       // authorization. One source per step; idle cursor bounds retry frequency.
-      return {peek:()=>false,resolve:(reg,input)=>{
+      function cacheKey(input){return io.digest(S.canonical(['project-operation',operation,V.key(input.source),input.rep.label]));}
+      function cacheSeal(input){return io.digest(S.canonical([input.source.version,input.rep.sha256,input.rep.mime,input.rep.bytes,reg.revision,context]));}
+      function perform(reg,input){
        if(operation==='register'){
         var resolution=book.resolve(reg,input);
         if(resolution.status!=='NEW_PROJECT_RESERVATION_CANDIDATE')return resolution;
@@ -91,7 +93,8 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
        var adapter=novelV5ProjectArchiveServices_(S,io,()=>held,writer,cfg.folderId,budget),snapshot=null;
        var ar=NovelV5ProjectArchive.build(V,S,archiveStore,{held:()=>held,digestText:io.digest,digestBytes:services.digestBytes,policy:()=>approved()?extra:null,registryMatches:rev=>control.loadHeader().state.registry.revision===rev,liveMatches:live,readPrivate:services.readPrivate,
         resolveFresh:(reg,input)=>{var r=NovelV5Resolution.analyze(V,reg,env,input);if(r.status==='PRIVATE_PROJECT_IDENTIFIED'){
-         r.verifiedAnchors=anchors();
+         r.verifiedAnchors=anchors();if(!drive&&r.verifiedAnchors.length)r.verifiedAnchors.push('github:小說');
+         r.structuralProjectVerified=drive?r.evidence.ancestor.includes(r.projectId):r.evidence.path.includes(r.projectId);
          var q=input.source;
          snapshot=drive?{provider:'drive',scope:'user',id:q.id,version:q.version,parentId:last.m.parents[0],mime:input.rep.mime,ownerOnly:true,sha256:input.rep.sha256,bytes:input.rep.bytes,readbackVerified:true}:{provider:'github',repository:NS.repo,branch:'main',path:row.path,commit:h.head,blob:row.blob,mode:row.mode,sha256:input.rep.sha256,bytes:input.rep.bytes,readbackVerified:true};
         }return r;},
@@ -99,6 +102,12 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
         recordReplica:x=>{if(!snapshot)throw Error('PROJECT_SOURCE_WITNESS');var d=x.destination;provenance.record({authority:'SOURCE_ONLY',internalArchive:drive,transferReceipt:x.identity,source:snapshot,destination:{provider:'drive',scope:'user',id:d.objectId,version:d.destinationVersion,parentId:d.parentId,mime:d.mime,ownerOnly:true,sha256:d.sha256,bytes:d.bytes,readbackVerified:true}});}
        });
        return ar.importRaw(reg,input);
+      }
+      return {peek:()=>{var k=cacheKey(input),x=opStore.loadKeys([k]),r=x&&x.state.rows[k];return r&&r.seal===cacheSeal(input)&&r.checkedAt<=Date.now()&&Date.now()-r.checkedAt<21600000?r:null;},resolve:(reg,input)=>{
+       var r=perform(reg,input),k=cacheKey(input),h=opStore.loadHeader(),v={status:r.status,checkedAt:Date.now(),seal:cacheSeal(input)};
+       if(/^(?:PROJECT_RAW_(?:VERIFIED|ALREADY_VERIFIED)|PRIVATE_PROJECT_(?:REGISTERED|IDENTIFIED)|PROJECT_ALREADY_REGISTERED|PROJECT_ARCHIVE_(?:ROUTE_REVIEW|POLICY_REQUIRED)|REGISTRATION_(?:POLICY_REQUIRED|RESERVATION_REQUIRED|TITLE_CONFLICT|STRUCTURAL_ANCHOR_REQUIRED)|PRIVATE_REVIEW)$/.test(r.status)){
+        if(!h)opStore.transaction(null,()=>({schema:1,scope:'project_operation_cache',revision:0,rows:{[k]:v},receipts:{}}));else opStore.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});
+       }return r;
       }};
      }};
     return NovelV5ResolutionLane.step(S,NovelV5Work,provider,inv,reverse,reg,lane);

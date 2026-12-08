@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "d065fed5dbbf0cab2d0a85714922401b28bf05e1",
+  "base": "e753f867302e3c2797dc29fa406c6e278148c779",
   "tests": [
     "actual destination contract and project manifest",
     "same version idempotent",
@@ -23,9 +23,10 @@
     "manifest interruption",
     "manifest retry same object",
     "post-write revoke historical only",
-    "registry change before write"
+    "registry change before write",
+    "approved structural archive scope covers new permanent project ids",
+    "title-only route cannot use broad archive scope"
   ],
-  "scope": "offline mock private destination, folder intent and manifest; no deployed adapter or actual project write",
-  "providerReference": "https://developers.google.com/workspace/drive/api/guides/create-file",
+  "scope": "offline mocks; no actual project creation or write",
   "productionChanged": false
 }

@@ -14,6 +14,7 @@ function run(P,V,S,C,reg,digest){
  let x=fixture(),r=x.go();ok(r.status==='PRIVATE_PROJECT_REGISTERED'&&r.projectId==='p00022','active private registry permanent id');
  ok(x.store.loadHeader().state.registry.projects.length===reg.projects.length+1&&x.store.loadHeader().state.policy.rules.length===0,'registration never grants publication');
  let w=x.writes();ok(x.go().projectId===r.projectId&&x.writes()===w,'same anchor rerun no duplicate');
+ ok(x.b.lookupMany(['drive:folder:newfolder','drive:folder:other']).length===1&&x.store.loadHeader().state.projectAnchorRevision===1,'anchor batch lookup and separate routing revision');
  x=fixture();x.policy.ownerApproved=false;ok(x.go().status==='REGISTRATION_POLICY_REQUIRED','owner policy independent');
  x=fixture();x.flags.conflict=true;ok(x.go().status==='REGISTRATION_RESERVATION_REQUIRED','same-title reservation conflict held');
  x=fixture();x.flags.raw=true;ok(x.go().status==='REGISTRATION_EVIDENCE_REQUIRED','private raw verification required');

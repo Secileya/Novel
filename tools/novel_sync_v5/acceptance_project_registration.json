@@ -1,10 +1,11 @@
 {
   "status": "PARTIAL",
-  "base": "1a72e8828921a7e8879cf3d9d81cc6985553c62e",
+  "base": "e753f867302e3c2797dc29fa406c6e278148c779",
   "tests": [
     "active private registry permanent id",
     "registration never grants publication",
     "same anchor rerun no duplicate",
+    "anchor batch lookup and separate routing revision",
     "owner policy independent",
     "same-title reservation conflict held",
     "private raw verification required",
@@ -23,6 +24,6 @@
     "auto policy requires independent declaration",
     "writer lock required"
   ],
-  "scope": "offline mocks; automatic approved structural scope and exact anchor policies; no live registry changes",
+  "scope": "offline mocks; no actual registry mutation",
   "productionChanged": false
 }

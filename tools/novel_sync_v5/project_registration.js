@@ -17,6 +17,7 @@ function build(V,S,store,env){
   return m.length===1?{policyRevision:c.revision,ruleId:m[0].id,seal:S.canonical(c)}:null;
  }
  function lookup(a){lock();var k=key(a),x=store.loadKeys([k]);return x&&x.state.rows[k]||null;}
+ function lookupMany(anchors){lock();if(!Array.isArray(anchors)||anchors.length>16)throw Error('REGISTRATION_ANCHOR_BATCH');var keys=anchors.map(key),x=store.loadKeys(keys);return x?keys.map(k=>x.state.rows[k]).filter(Boolean):[];}
  function resolve(input,mode,pid){
   lock();if(!input||!['CREATE','LINK'].includes(mode)||mode==='LINK'&&!id(pid))throw Error('REGISTRATION_REQUEST');
   var h=store.loadHeader();if(!h||h.state.scope!=='control')throw Error('REGISTRATION_CONTROL_REQUIRED');
@@ -43,11 +44,11 @@ function build(V,S,store,env){
   }
   if(!env.held()||S.canonical(env.policy())!==grant.seal||!env.revalidate(e,input,reg))return {status:'REGISTRATION_RECHECK_REQUIRED'};
   var entry={kind:'PROJECT_ANCHOR',anchor:e.anchor,title:e.title,projectId:result.project.id,evidenceId:e.evidenceId,sourceKey:e.sourceKey,version:e.version,sha256:e.sha256,policyRevision:grant.policyRevision,ruleId:grant.ruleId,authority:'PRIVATE_ROUTING_ONLY',publication:'REVIEW_REQUIRED'};
-  store.transactionKeys(h.state.revision,[k],s=>{s.registry=result.registry;s.rows[k]=entry;s.revision++;return s;});
+  store.transactionKeys(h.state.revision,[k],s=>{s.registry=result.registry;s.rows[k]=entry;s.projectAnchorRevision=(s.projectAnchorRevision||0)+1;s.revision++;return s;});
   var read=lookup(e.anchor);if(S.canonical(read)!==S.canonical(entry))throw Error('REGISTRATION_READBACK');
   return {status:mode==='CREATE'?'PRIVATE_PROJECT_REGISTERED':'PRIVATE_PROJECT_ANCHOR_LINKED',projectId:entry.projectId};
  }
- return {lookup,resolve};
+ return {lookup,lookupMany,resolve};
 }
 return {build,anchorOK};
 })();
