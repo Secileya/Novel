@@ -11,9 +11,20 @@ var unavailable=r=>!r||['UNAVAILABLE_KEEP_HISTORY','NOT_OBSERVED_IN_SCOPE_KEEP_H
 function identity(s,r){return JSON.stringify([s.scope,r.id,r.version,r.name,r.mime,r.driveId,r.parents.slice().sort(),r.shortcut]);}
 function current(s,id){var r=s.rows[id];if(unavailable(r)||r.epoch!==s.epoch||!r.version)return null;return r;}
 function work(s,r){var w=r.work;return w&&w.identity===identity(s,r)?w:null;}
+function publicationLane(o){return o&&o.lane==='publication';}
+function publicationRevision(o){if(!publicationLane(o)||typeof o.policyRevision!=='string'||!o.policyRevision||o.policyRevision.length>240)throw Error('publication revision required');return o.policyRevision;}
+function privateProof(r,w){var p=w&&w.privateKey&&r.privateReceipts&&r.privateReceipts[w.privateKey];return p&&p.sourceId===r.id&&p.version===r.version&&p.objectId===w.privateReceipt&&p.key===w.privateKey&&p.readbackVerified===true?p:null;}
 function eligible(s,r,now,options){
  if(unavailable(r)||r.epoch!==s.epoch||!r.version||r.mime==='application/vnd.google-apps.folder')return false;
- var w=work(s,r);if(!w)return true;
+ var w=work(s,r);
+ if(publicationLane(options)){
+  var rev=publicationRevision(options);
+  if(!w||!privateProof(r,w))return false;
+  if(w.status==='LEASED')return w.lane==='publication'&&w.expires<=now;
+  return w.status==='PRIVATE_PENDING'&&(w.publicationRevision!==rev||!Number.isFinite(w.publicationRecheckAt)||w.publicationRecheckAt<=now);
+ }
+ if(!w)return true;
+ if(w.lane==='publication')return false;
  if(w.status==='METADATA_PENDING'&&options&&Number.isSafeInteger(options.policyRevision))return w.policyRevision!==options.policyRevision||Number.isFinite(w.recheckAt)&&w.recheckAt<=now;
  return w.status==='RETRY'&&w.retryAt<=now||w.status==='LEASED'&&w.expires<=now;
 }
@@ -28,6 +39,7 @@ function claim(s,expected,id,worker,nonce,now,ttl,options){
  if(s.revision!==expected||!idOk(worker)||!idOk(nonce)||!Number.isFinite(now)||!Number.isSafeInteger(ttl)||ttl<1000||ttl>600000)throw Error('invalid claim');
  var r=current(s,id);if(!r||!eligible(s,r,now,options))throw Error('work not eligible');
  var n=cp(s),old=work(s,r),w={identity:identity(s,r),status:'LEASED',worker,nonce,expires:now+ttl,attempt:old?old.attempt+1:1};
+ if(publicationLane(options)){w.lane='publication';w.privateKey=old.privateKey;w.privateReceipt=old.privateReceipt;w.publicationRevision=publicationRevision(options);}
  n.rows[id].work=w;n.revision++;return n;
 }
 function lease(s,id,nonce,now){
@@ -39,9 +51,13 @@ function settle(s,expected,id,nonce,now,result){
  if(s.revision!==expected||!result)throw Error('work CAS mismatch');
  var x=lease(s,id,nonce,now),n=cp(s),w=Object.assign({},x.w);
  delete w.worker;delete w.nonce;delete w.expires;
+ var publishing=x.w.lane==='publication';
+ if(publishing&&!['REPRESENTATION_VERIFIED','PUBLICATION_PENDING'].includes(result.status))throw Error('publication result lane mismatch');
+ if(!publishing&&result.status==='PUBLICATION_PENDING')throw Error('private lane cannot settle publication');
  if(result.status==='REPRESENTATION_VERIFIED'){
   var p=result.proof;
   if(!p||p.sourceId!==id||p.version!==x.r.version||!hash(p.sourceSha256)||p.sourceSha256!==p.destinationSha256||p.readbackVerified!==true||p.privateSourceVerified!==true||!idOk(p.representation)||typeof p.receiptId!=='string'||!p.receiptId||typeof p.destination!=='string'||!p.destination||typeof p.projectId!=='string'||!p.projectId)throw Error('invalid transfer receipt');
+  if(publishing){var saved=privateProof(x.r,x.w);if(!saved||p.sourceSha256!==saved.sha256||p.representation!==saved.representation||p.privateReceipt!==saved.objectId)throw Error('publication receipt does not match private raw');delete w.lane;delete w.publicationRevision;}
   // Receipts remain in the same source-ID shard as the work row, using the row
   // as the durable pointer. Historical receipts never get overwritten.
   var key=id+':'+x.r.version+':'+p.representation,old=n.rows[id].workReceipts||{};
@@ -56,6 +72,9 @@ function settle(s,expected,id,nonce,now,result){
    if(p.representation!=='raw')throw Error('raw source receipt required');
    w.status='REPRESENTATION_VERIFIED';
   }else{w.status='REPRESENTATION_SCOPE_PENDING';w.reason='source type requires representation policy';}
+ }else if(result.status==='PUBLICATION_PENDING'){
+  if(!privateProof(x.r,x.w)||typeof result.reason!=='string'||!result.reason||result.publicationRevision!==x.w.publicationRevision||!Number.isFinite(result.recheckAt)||result.recheckAt<=now)throw Error('invalid publication hold');
+  w.status='PRIVATE_PENDING';w.reason=result.reason;w.publicationRecheckAt=result.recheckAt;delete w.lane;
  }else if(result.status==='PRIVATE_PENDING'){
   if(typeof result.reason!=='string'||!result.reason||!result.privateReceipt)throw Error('private preservation evidence required');
   w.status='PRIVATE_PENDING';w.reason=result.reason;w.privateReceipt=result.privateReceipt;
@@ -89,7 +108,7 @@ function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  if(!idOk(limit))throw Error('source ID required');
  var id=limit,claimResult;
  if(selection&&selection.revision!==s.revision)return {status:'WORK_CURSOR_RECHECK'};
- try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl,selection&&selection.options);if(selection)n.workCursor=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
+ try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl,selection&&selection.options);if(selection)n[publicationLane(selection.options)?'publicationCursor':'workCursor']=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
  var row=claimResult.state.rows[id],result;
  try{result=process({scope:s.scope,id,version:row.version,metadata:cp(row),leaseNonce:nonce});}
  catch(e){if(e&&e.v5Deferred)throw e;return {status:'LEASED_RECOVERY_REQUIRED'};}
@@ -107,17 +126,18 @@ function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  */
 function next(store,worker,nonce,clock,ttl,process,idle,options){
  if(typeof clock!=='function'||typeof store.scan!=='function')throw Error('pinned store/clock required');
+ if(publicationLane(options))publicationRevision(options);
  var at=clock(),pick=store.scan((st,read)=>{
   if(!st)return {status:'NO_INVENTORY'};
   if(st.phase!=='LIVE'||!st.complete)return {status:'INVENTORY_PENDING'};
   if(idle&&idle.revision===st.revision&&idle.policyRevision===(options?options.policyRevision:undefined)&&Number.isFinite(idle.until)&&at<idle.until&&idle.until-at<=300000)return Object.assign({status:'IDLE_CACHED',revision:st.revision,until:idle.until},options?{policyRevision:options.policyRevision}:{});
-  var c=st.workCursor||{shard:0,after:null},earliest=Infinity,first=null;
+  var c=st[publicationLane(options)?'publicationCursor':'workCursor']||{shard:0,after:null},earliest=Infinity,first=null;
   if(!Number.isSafeInteger(c.shard)||c.shard<0||c.shard>=store.shardCount)throw Error('invalid work cursor');
   for(var i=0;i<store.shardCount;i++){
    var idx=(c.shard+i)%store.shardCount,p=read(idx);if(i===0)first=p;
    var ids=candidates(p,at,1,i===0?c.after:null,options);
    if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:idx,after:ids[0]}};
-   Object.keys(p.rows).forEach(id=>{var r=p.rows[id],v=work(p,r);if(!unavailable(r)&&r.epoch===p.epoch&&v){var when=v.status==='RETRY'?v.retryAt:v.status==='LEASED'?v.expires:v.status==='METADATA_PENDING'&&options&&Number.isFinite(v.recheckAt)?v.recheckAt:Infinity;if(when>at)earliest=Math.min(earliest,when);}});
+   Object.keys(p.rows).forEach(id=>{var r=p.rows[id],v=work(p,r);if(!unavailable(r)&&r.epoch===p.epoch&&v){var when=publicationLane(options)?(privateProof(r,v)?v.status==='LEASED'&&v.lane==='publication'?v.expires:v.status==='PRIVATE_PENDING'?v.publicationRecheckAt:Infinity:Infinity):v.lane==='publication'?Infinity:v.status==='RETRY'?v.retryAt:v.status==='LEASED'?v.expires:v.status==='METADATA_PENDING'&&options&&Number.isFinite(v.recheckAt)?v.recheckAt:Infinity;if(when>at)earliest=Math.min(earliest,when);}});
   }
   // Wrap the starting shard so a changed/new item before the last ID is found.
   if(c.after){var ids=candidates(first,at,1,null,options);if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:c.shard,after:ids[0]}};}

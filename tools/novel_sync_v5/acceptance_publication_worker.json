@@ -1,0 +1,47 @@
+{
+  "status": "PARTIAL",
+  "base": "84f4ea0628a033012729bb87bfa97c684876d8f7",
+  "scope": "offline injected adapters; V8 JavaScript, deterministic test digest not cryptographic hash; no live IO; actual policy/control/queue/executor modules",
+  "tests": [
+    "private worker feeds durable publication queue",
+    "private exact bytes reach real policy and executor without source redownload: {\"status\":\"REPRESENTATION_VERIFIED\",\"id\":\"a\"}",
+    "verified binding and queue receipt both persisted",
+    "completed source idle in both lanes",
+    "private read consent not publication grant",
+    "held publication does not spin or trigger private download",
+    "policy revision automatically wakes private receipt",
+    "corrupt private bytes denied",
+    "private object sharing denied",
+    "read consent revoked before private reread",
+    "changed live source blocked",
+    "ancestry change during private read blocked",
+    "nonancestor cannot classify",
+    "screening failure overrides approved scope",
+    "no screening no public write",
+    "late policy revocation fenced immediately before write",
+    "expired public lease cannot be claimed by private worker",
+    "publication lane recovers own lease",
+    "ambiguous commit retains publication lease",
+    "lost commit recovered without duplicate public write",
+    "after-commit revocation records historical write and no index",
+    "bad destination readback not complete",
+    "bounded recheck recovers without rewriting destination",
+    "index interruption not marked complete",
+    "index interruption recovery keeps original bytes"
+  ],
+  "regressions": {
+    "queue": 11,
+    "rotation": 7,
+    "inventory": 18,
+    "source": 18,
+    "transfer": 18
+  },
+  "remaining": [
+    "Apps Script owner-only private read adapter and publication configuration",
+    "actual content screening and persistent classification evidence",
+    "safe isolated Git IO, append-only journal and idempotent index/difference adapter",
+    "new project reservation, external model authorization, native bundle, reverse discovery and receipt compaction",
+    "cloud execution and production acceptance"
+  ],
+  "productionChanged": false
+}
