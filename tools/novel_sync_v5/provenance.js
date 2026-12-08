@@ -28,13 +28,14 @@ function build(S,store,digest,held){
  function record(w){
   guard();if(!w||w.authority!=='SOURCE_ONLY'||typeof w.transferReceipt!=='string'||!w.transferReceipt||w.transferReceipt.length>240)throw Error('PROVENANCE_TRANSFER_WITNESS_REQUIRED');
   var from=endpoint(w.source),to=endpoint(w.destination);
-  if(from.provider===to.provider||from.sha256!==to.sha256||from.bytes!==to.bytes)throw Error('PROVENANCE_REPLICA_MISMATCH');
+  var internal=from.provider==='drive'&&to.provider==='drive'&&w.internalArchive===true&&from.id!==to.id;
+  if(from.provider===to.provider&&!internal||from.sha256!==to.sha256||from.bytes!==to.bytes)throw Error('PROVENANCE_REPLICA_MISMATCH');
   var k=targetKey(S,digest,to),h=store.loadHeader(),x=h&&store.loadKeys([k]);
   if(x&&x.state.revision!==h.state.revision)throw Error('PROVENANCE_CAS_CHANGED');
   var prev=x&&x.state.rows[k];
   // Same destination version from differing origin is ambiguous, never silently
   // replace its lineage. A changed destination version gets its own observation.
-  var receipt={kind:from.provider==='drive'?'DRIVE_REPLICA':'GITHUB_REPLICA',source:from,destination:to,authority:'SOURCE_ONLY',transferReceipt:w.transferReceipt};
+  var receipt={kind:internal?'DRIVE_INTERNAL_REPLICA':from.provider==='drive'?'DRIVE_REPLICA':'GITHUB_REPLICA',source:from,destination:to,authority:'SOURCE_ONLY',transferReceipt:w.transferReceipt};
   receipt.receiptId=digest(S.canonical(receipt));
   if(!hex(receipt.receiptId))throw Error('PROVENANCE_RECEIPT_ID_INVALID');
   if(prev){
@@ -67,7 +68,7 @@ function build(S,store,digest,held){
   guard();if(!m||!id(m.id))return {status:'NO_RECEIPT'};
   var r=readFor({provider:'drive',id:m.id});if(!r)return {status:'NO_RECEIPT'};
   var d=r.destination,ver=typeof m.version==='number'&&Number.isSafeInteger(m.version)||typeof m.version==='string'?String(m.version):null;
-  var exact=r.kind==='GITHUB_REPLICA'&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&['number','string'].includes(typeof m.size)&&String(m.size).length>0&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
+  var exact=['GITHUB_REPLICA','DRIVE_INTERNAL_REPLICA'].includes(r.kind)&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&['number','string'].includes(typeof m.size)&&String(m.size).length>0&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
   return {status:exact?'VERIFIED_REPLICA_NO_ECHO':'KNOWN_OUTPUT_REVIEW',receiptId:r.receiptId,receipt:r};
  }
  return {record,readFor,revision,gitView,drive};

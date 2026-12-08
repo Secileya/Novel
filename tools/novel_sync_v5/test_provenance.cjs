@@ -30,6 +30,9 @@ function run(P,S,G,V,reg,digest){
  ok(G.classify(row,reg,fresh.lookup).role==='VERIFIED_REPLICA_NO_ECHO','Git inventory consumes verified receipt');
  ok(G.classify({...row,blob:'4'.repeat(40)},reg,fresh.lookup).role==='MODIFIED_KNOWN_OUTPUT_REVIEW','edited Git output reviewed');
  ok(G.classify({...row,path:git.path+'2'},reg,fresh.lookup).role!=='VERIFIED_REPLICA_NO_ECHO','similar path not excluded');
+ const internal=p.record({...witness(drive,{...drive,id:'d3'},'archive'),internalArchive:true});ok(internal.kind==='DRIVE_INTERNAL_REPLICA'&&p.drive({...meta,id:'d3'}).status==='VERIFIED_REPLICA_NO_ECHO','private project copy has exact no-echo witness');
+ fails(()=>p.record({...witness(drive,drive),internalArchive:true}),'same Drive object cannot be its own replica');
+ fails(()=>p.record(witness(drive,{...drive,id:'d4'})),'same-provider receipt requires explicit internal archive');
  held=false;fails(()=>p.drive(meta),'reader lock required');fails(()=>p.record(witness(git,drive)),'writer lock required');
  return out;
 }
