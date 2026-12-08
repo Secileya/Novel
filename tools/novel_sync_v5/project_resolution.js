@@ -75,6 +75,7 @@ function analyze(V,reg,env,input){
  if(unique(te.explicit.map(norm)).length>1||ids.length>1||ids.length===1&&nameHints.some(x=>x!==ids[0])){out.reason='CONFLICTING_PROJECT_EVIDENCE';return out;}
  if(['SUPPORT_REVIEW','POSSIBLE_DERIVED_REVIEW','SYNC_PATH_PROVENANCE_REVIEW','MODIFIED_KNOWN_OUTPUT_REVIEW','SPECIAL_ENTRY_REVIEW','VERIFIED_REPLICA_NO_ECHO','VERIFIED_DERIVED_NO_ECHO'].includes(e.role)){out.reason='SOURCE_LAYER_REVIEW_REQUIRED';return out;}
  if(ids.length===1){
+  if(root&&!pathIds.length&&!root.slice(3).startsWith('00_')&&!exact(reg,root.slice(3)).includes(ids[0])){out.reason='UNREGISTERED_ROOT_CONFLICT';return out;}
   if(te.explicit.some(t=>!exact(reg,t).includes(ids[0]))){out.reason='DECLARED_TITLE_CONFLICT';return out;}
   out.projectId=ids[0];var project=reg.projects.find(p=>p.id===ids[0]);
   if(te.worldlines.length){var matches=unique(te.worldlines.flatMap(t=>project.worldlines.filter(w=>[w.id,w.title,w.name,...(Array.isArray(w.aliases)?w.aliases:[])].filter(Boolean).some(a=>norm(a)===norm(t))).map(w=>w.id)));

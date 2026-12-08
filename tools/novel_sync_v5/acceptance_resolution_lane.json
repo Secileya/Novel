@@ -1,7 +1,7 @@
 {
   "status": "PARTIAL",
-  "base": "4ed4c017b3eaacafba3e3b01cf192a68c7492531",
-  "scope": "offline mocked receipt/queue/private IO, no installation; candidate GAS entrypoint",
+  "base": "f1fa2193c49207a6cf4610ef963114b0ce1dff2c",
+  "scope": "offline mocked receipt/queue/private IO, candidate GAS entrypoint",
   "tests": {
     "resolution": [
       "short exact declaration routes outside root",
@@ -23,6 +23,8 @@
       "verified Git root anchors reservation",
       "same verified new root shares identity",
       "verified existing path routes private file",
+      "unknown root conflicts with existing declared title",
+      "verified Drive folder groups new chapters without manual sorting",
       "unverified source archive held",
       "exact private routing receipt",
       "old route not current after version change",
@@ -50,10 +52,10 @@
   },
   "limitations": [
     "Explicit local classification approval and owner registry required; not configured or deployed",
-    "Only existing current private raw receipts; large/native and long text or images lack full semantic analysis",
-    "Folder bindings must be owner-verified; unknown sources remain private review",
-    "No actual formal project registration, destination import or publication authority",
-    "6h local cache; source config invalidation; periodic full raw audit and quota pending"
+    "Only existing current private raw receipts; long text, native and images lack full semantic analysis",
+    "Private new work candidates are not active registry projects",
+    "No actual project destination, public screening clearance or publication authority",
+    "6h cache is a scheduling hint; destination must independently revalidate evidence"
   ],
   "productionChanged": false
 }

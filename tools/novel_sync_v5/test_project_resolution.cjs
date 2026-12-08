@@ -38,6 +38,10 @@ function run(R,V,S,reg,digest){
  i=git('小說/另一新作/01_章節/001.md','作品：另一新作','g1');r=x.save(i);ok(r.status==='NEW_PROJECT_RESERVATION_CANDIDATE','verified Git root anchors reservation');
  j=git('小說/另一新作/01_章節/002.md','作品：另一新作','g2');ok(x.save(j).reservationId===r.reservationId,'same verified new root shares identity');
  i=git('小說/理惠/稿.txt','正文','g3');ok(x.analyze(i).projectId==='p00015','verified existing path routes private file');
+ i=git('小說/獨立新作/稿.txt','作品：理惠','g4');ok(x.analyze(i).reason==='UNREGISTERED_ROOT_CONFLICT','unknown root conflicts with existing declared title');
+ i=x.input('作品：長夜新作','第一章.txt',{source:{id:'f5',evidence:{projectAnchorVerified:true,projectFolderId:'fnew',projectFolderTitle:'長夜新作'}}});r=x.save(i);
+ j=x.input('作品：長夜新作','第二章.txt',{source:{id:'f6',evidence:{projectAnchorVerified:true,projectFolderId:'fnew',projectFolderTitle:'長夜新作'}}});
+ ok(r.status==='NEW_PROJECT_RESERVATION_CANDIDATE'&&x.save(j).reservationId===r.reservationId,'verified Drive folder groups new chapters without manual sorting');
  i=x.input('作品：理惠','稿.txt',{source:{evidence:{role:'SYNC_PATH_PROVENANCE_REVIEW'}}});ok(x.analyze(i).reason==='SOURCE_LAYER_REVIEW_REQUIRED','unverified source archive held');
  i=x.input('作品：理惠','稿.txt');r=x.save(i);ok(x.read(i).projectId===r.projectId,'exact private routing receipt');
  ok(!x.book.read(reg,{...i.source,version:'2'},i.rep),'old route not current after version change');

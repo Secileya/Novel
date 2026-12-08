@@ -37,7 +37,16 @@ function novelV5RunPrivateResolutionIsolated(provider){
         if(!last)throw Error('live source evidence required');
         var st=NovelV5Control.readForSource(V,control,s);if(!st||st.registry.revision!==reg.revision)throw Error('registry moved');
         var b=NovelV5Control.lookup(V,st,s,r),e={key:V.key(s),version:s.version,sha256:r.sha256,verified:true,bindingVerified:b.status==='VERSION_BOUND',boundProjectId:b.boundProjectId||null};
-        if(drive){e.ancestorVerified=true;e.ancestorProjectIds=cfg.folderBindings.filter(x=>last.ancestry.includes(x.folderId)).map(x=>x.projectId);}
+        if(drive){
+         e.ancestorVerified=true;e.ancestorProjectIds=cfg.folderBindings.filter(x=>last.ancestry.includes(x.folderId)).map(x=>x.projectId);
+         // Parent name is structural evidence only, never owner declaration or
+         // publication permission. It permits grouping a new private candidate.
+         var parent=row.parents&&row.parents.length===1?row.parents[0]:null;
+         if(parent&&parent!==root&&last.ancestry.includes(parent)){
+          var m=services.meta(parent);
+          if(m&&m.id===parent&&m.mimeType==='application/vnd.google-apps.folder'&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&typeof m.name==='string'){e.projectAnchorVerified=true;e.projectFolderId=parent;e.projectFolderTitle=m.name;}
+         }
+        }
         else{e.pathVerified=true;e.path=row.path;e.role=row.tags&&row.tags.role;}
         return e;
        }};
