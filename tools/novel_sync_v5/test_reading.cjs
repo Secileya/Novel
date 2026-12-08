@@ -11,6 +11,7 @@ function run(R,S,digest){
  ok(restore(content)===raw,'BOM CRLF LF tab whitespace and labels exact in body');
  ok(!h.includes('<script>')&&h.includes('&lt;script&gt;')&&h.includes('Content-Security-Policy'),'raw markup escaped no scripts');
  ok(h.includes('white-space:pre-wrap')&&h.includes('class="speaker"')&&h.includes('class="divider"'),'reading layout and speaker separators');
+ ok(h.includes('<span class="speaker">使用者：</span>你好')&&!h.includes('<span class="speaker">使用者：你好'),'speaker label only, prose normal weight');
  ok(R.render('第一章\n正文', {...receipt(),kind:'chapter'}).includes('class="line-heading"'),'chapter heading annotation');
  const v=view();ok(v.entries.length===2&&v.entries.filter(r=>r.lastVerified).length===1,'all versions and latest verified marker');
  const idx=R.index(project,v,{});ok(idx.includes('歷史／待重核')&&idx.includes('最近驗證')&&idx.includes('閱讀版待生成')&&idx.includes('不等於 Canon'),'index distinguishes history and authority');

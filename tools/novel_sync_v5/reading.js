@@ -3,7 +3,7 @@
  */
 var NovelV5Reading=(function(){
 'use strict';
-var REV='reading-html-v1',SCOPE='project_reading_manifest',MAX=1048576,hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);
+var REV='reading-html-v2',SCOPE='project_reading_manifest',MAX=1048576,hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);
 function escape(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function txt(s){return escape(s).replace(/\r/g,'&#13;');}
 function page(title,body,kind){
@@ -19,7 +19,7 @@ function sourceMarkup(raw,kind){
  for(var i=0;i<lines.length;i++){
   var line=lines[i];if(i%2){out+=txt(line);continue;}
   var cls=/^\s*(?:#{1,6}\s+|第[一二三四五六七八九十百千零〇0-9]+[章節卷])/.test(line)?'line-heading':/^\s*(?:[-—─]{3,}|\*{3,})\s*$/.test(line)?'divider':kind==='conversation'&&/^\s*(?:使用者|助手|系統|user|assistant|system|[^：:\s]{1,24})[：:]/i.test(line)?'speaker':null;
-  out+=cls?'<span class="'+cls+'">'+txt(line)+'</span>':txt(line);
+  if(cls==='speaker'){var m=line.match(/^\s*[^：:]+[：:]/);out+='<span class="speaker">'+txt(m[0])+'</span>'+txt(line.slice(m[0].length));}else out+=cls?'<span class="'+cls+'">'+txt(line)+'</span>':txt(line);
  }return out;
 }
 function render(raw,r){

@@ -1,10 +1,11 @@
 {
   "status": "PARTIAL",
-  "base": "90196894522b3ef704695abd5de6f386bedc628f",
+  "sourceBase": "6bb6174a60f515427ea5000e1814cb8bc375a6ce",
   "tests": [
     "BOM CRLF LF tab whitespace and labels exact in body",
     "raw markup escaped no scripts",
     "reading layout and speaker separators",
+    "speaker label only, prose normal weight",
     "chapter heading annotation",
     "all versions and latest verified marker",
     "index distinguishes history and authority",
@@ -27,5 +28,5 @@
     "rotation wraps",
     "no implicit reading approval"
   ],
-  "scope": "offline text/HTML source structure, rotation and mock immutable output; no actual rendering or cloud writes"
+  "scope": "offline exact reading layout; v2 speaker label only, immutable v1 retained"
 }
