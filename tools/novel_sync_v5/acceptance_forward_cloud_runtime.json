@@ -1,0 +1,66 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "a1267ea575147b72677aaa72dd680bdba70865f3",
+  "implementation": {
+    "reviewAndGit": "1e50b74aac3602afc92f7e5d8e131a0cc708bfd3",
+    "intent": "882dc12d2c8131c4623e1dd971da53321ae16812",
+    "runtime": "a5347cef2c81ad73d991dc64b80e52da0c547b22",
+    "driveDurability": "611ccdcf1fb6475f60f3aab0bfef1a99fd2c3056",
+    "fixtureSetup": "de3279253721bf10402a170a2e25b43ad5794cfd",
+    "png": "63d60516110e8a8f9e0d1a920107a70b31b9d4aa",
+    "runtimeTests": "c7173f0bd266df8bbab12d2bd5dab2259e9cad97",
+    "exactFixtureIdsAndCooldown": "a1267ea575147b72677aaa72dd680bdba70865f3"
+  },
+  "offline": {
+    "new": 68,
+    "regression": 176,
+    "total": 244,
+    "historicalCumulative": 701,
+    "groups": {
+      "forwardReviewGit": 25,
+      "forwardIntent": 12,
+      "forwardRuntime": 8,
+      "cloudFixture": 19,
+      "transfer": 21,
+      "publicationWorker": 27,
+      "unified": 15,
+      "rawIntent": 22,
+      "source": 20,
+      "publicationStorage": 35,
+      "gitFixture": 28,
+      "publicationFixtureRuntime": 12
+    },
+    "method": "Fixed development sources, deterministic test digest, mocked Drive/Git/Utilities/checkpoints/budget; actual forward GAS function executed with injected provider and actual queue, reader, executor, Git traversal, journal and provenance. Counts exclude repeated assembled 23 checks. Related suites run on source commits with unchanged tested files or final readback; not full historical suite."
+  },
+  "build": {
+    "status": "FULL_UNIFIED_BUILD_VERIFIED_IN_MEMORY",
+    "inputModules": 44,
+    "outputModules": 43,
+    "sourceBytes": 94909,
+    "sourceSha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "codeUnits": 305430,
+    "utf8Bytes": 308587,
+    "sha256": "30b8f0e561f41b9562a975ff32fdbe376c5f6b76db200081d09b591cbfddad3a",
+    "registrySha256": "8d0f6dac39c6fabeec475ee01e635e6813f98c1591c6218862ef684c177028c4",
+    "deterministic": true,
+    "pinnedBlobMatches": 44,
+    "importRoundtrip": true,
+    "assembledSelftest": 23,
+    "publicCodeOnlyTemporaryBlob": "9d0d1315295b480f81307aca2fae18d937ea6553",
+    "notes": "Verified actual V3 backup SHA256, all 44 input blob IDs against fixed commit listing, real SHA256 standard vectors, repeated build and assembled mock Utilities selftest. No account-containing package persisted, installed or published."
+  },
+  "limitations": [
+    "Exact reviewed UTF8 raw text/Markdown/JSON only, <=1MiB; manual owner attestation per version and exact metadata path plus separate control publication policy. No general automatic review/authorization, native/image/large publication, scalable review store or approval UI. ScriptProperties size imposes practical review limit; no live config or public policy set.",
+    "Contents PUT deliberately omits update SHA; expected head precheck and regular-blob independent readback. Not atomic head CAS; actual provider concurrency/permissions and uncertain response behavior need live validation. No public main source write performed. Existing same-byte object without trusted lineage held. One unresolved durable intent; absent destination remains pending, explicit resolution/abandonment workflow still needed. Revocation after public write cannot undo disclosure.",
+    "Separate read-only recovery accepts already-public bytes and stores historical lineage, no current promotion. Actual provider quotas and direct-run concurrency not tested. Private audit index still not full reader index.",
+    "Synthetic setup is eight preallocated verified roles, dedicated script, user-scope metadata approval and only three exact synthetic file IDs for content reading. Includes two synthetic works and a 73-byte PNG with valid chunk CRC, not visual rendering. No cloud fixture created, no version-update entry or final cloud outcome verifier yet. Does not configure Git or public grants. Existing source subtree test only.",
+    "Unified Drive raw path now uses durable writer where available; legacy fixed B package unchanged. No trigger or installed A/V3 changes; no paid/external processing."
+  ],
+  "resolved": [
+    "Original PNG sample had invalid IDAT CRC; replaced with generated 73-byte 1x1 RGBA PNG and chunk CRC test.",
+    "Drive-only raw intent erroneously reserved fetch quota; removed fetch reserve from Drive create adapter.",
+    "Forward context now fetches Drive sha256Checksum for exact provenance, blocks all known output states in strict mode; disabled read config mid-run holds.",
+    "Forward and cloud setup respect unified shared cooldown; synthetic read grant narrowed from subtree to exact generated IDs."
+  ],
+  "productionChanged": false
+}
