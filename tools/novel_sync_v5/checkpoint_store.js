@@ -43,6 +43,7 @@ function build(io,scope){
  }
  function load(){return loadSelected(null);}
  function loadHeader(){return loadSelected(new Set());}
+ function loadShard(i){if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]));}
  function transact(expected,selected,fn){
   return io.lock(function(){
    var old=loadSelected(selected),rev=old?old.state.revision:null;
@@ -70,7 +71,7 @@ function build(io,scope){
   if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');
   return transact(expected,new Set(keys.map(bucket)),fn);
  }
- return {load,loadHeader,transaction,transactionKeys};
+ return {load,loadHeader,loadShard,shardCount:N,transaction,transactionKeys};
 }
 return {build,canonical};
 })();

@@ -23,6 +23,7 @@ function candidates(s,now,limit,after){
  return out;
 }
 function claim(s,expected,id,worker,nonce,now,ttl){
+ if(s.phase!=='LIVE'||!s.complete)throw Error('inventory not caught up');
  if(s.revision!==expected||!idOk(worker)||!idOk(nonce)||!Number.isFinite(now)||!Number.isSafeInteger(ttl)||ttl<1000||ttl>600000)throw Error('invalid claim');
  var r=current(s,id);if(!r||!eligible(s,r,now))throw Error('work not eligible');
  var n=cp(s),old=work(s,r),w={identity:identity(s,r),status:'LEASED',worker,nonce,expires:now+ttl,attempt:old?old.attempt+1:1};
@@ -45,7 +46,15 @@ function settle(s,expected,id,nonce,now,result){
   var key=id+':'+x.r.version+':'+p.representation,old=n.rows[id].workReceipts||{};
   if(old[key]&&JSON.stringify(old[key])!==JSON.stringify(p))throw Error('immutable receipt collision');
   n.rows[id].workReceipts=Object.assign({},old,{[key]:cp(p)});
-  w.status='REPRESENTATION_VERIFIED';w.receiptKey=key;
+  w.receiptKey=key;
+  // Native items require a verified bundle inventory, not just a text export.
+  // Until a bundle verifier exists, never mark a native source as fully handled.
+  if(String(x.r.mime||'').startsWith('application/vnd.google-apps.')){
+   w.status='NATIVE_BUNDLE_PENDING';w.reason='additional representations and attachments require verification';
+  }else if(x.r.mime==='text/plain'||x.r.mime==='image/png'||x.r.mime==='image/jpeg'||x.r.mime==='image/webp'||x.r.mime==='image/gif'||x.r.mime==='application/pdf'||x.r.mime==='text/markdown'){
+   if(p.representation!=='raw')throw Error('raw source receipt required');
+   w.status='REPRESENTATION_VERIFIED';
+  }else{w.status='REPRESENTATION_SCOPE_PENDING';w.reason='source type requires representation policy';}
  }else if(result.status==='PRIVATE_PENDING'){
   if(typeof result.reason!=='string'||!result.reason||!result.privateReceipt)throw Error('private preservation evidence required');
   w.status='PRIVATE_PENDING';w.reason=result.reason;w.privateReceipt=result.privateReceipt;
@@ -58,7 +67,7 @@ function settle(s,expected,id,nonce,now,result){
  }else throw Error('unknown work result');
  n.rows[id].work=w;n.revision++;return n;
 }
-function tick(store,worker,nonce,now,ttl,process,limit){
+function tick(store,worker,nonce,now,ttl,process,limit,clock){
  // Full audit scans should not be used per job. Caller supplies a bounded
  // selected shard view; this helper consumes one selected source ID.
  var loaded=store.loadHeader();if(!loaded)return {status:'NO_INVENTORY'};
@@ -72,11 +81,39 @@ function tick(store,worker,nonce,now,ttl,process,limit){
  // A provider may have committed even if the worker lost its response.
  // Never settle a stale lease. The executor's immutable destination readback
  // makes a later recovery safe.
- var at=result&&result.finishedAt;
+ var at=typeof clock==='function'?clock():result&&result.finishedAt;
  if(!Number.isFinite(at)||at<now)return {status:'LEASED_RECOVERY_REQUIRED'};
- try{var latest=store.loadHeader();store.transactionKeys(latest.state.revision,[id],x=>settle(x,latest.state.revision,id,nonce,at,result));return {status:result.status,id};}
+ try{var latest=store.loadHeader();var done=store.transactionKeys(latest.state.revision,[id],x=>settle(x,latest.state.revision,id,nonce,at,result));return {status:done.state.rows[id].work.status,id};}
  catch(e){return {status:'SETTLEMENT_RECHECK_REQUIRED'};}
 }
-return {identity,eligible,candidates,claim,settle,tick};
+/* Rotate through one bounded shard per scheduling step, with the cursor stored
+ * in the ledger header. Empty shards also advance. Header CAS prevents a stale
+ * shard snapshot from selecting work after a concurrent inventory mutation.
+ * The actual worker still has to use source-version fencing and immutable I/O.
+ */
+function next(store,worker,nonce,clock,ttl,process){
+ if(typeof clock!=='function'||typeof store.loadShard!=='function')throw Error('bounded store/clock required');
+ var hdr=store.loadHeader();if(!hdr)return {status:'NO_INVENTORY'};
+ var st=hdr.state;if(st.phase!=='LIVE'||!st.complete)return {status:'INVENTORY_PENDING'};
+ var cursor=st.workCursor||{shard:0,after:null};
+ if(!Number.isSafeInteger(cursor.shard)||cursor.shard<0||cursor.shard>=store.shardCount)throw Error('invalid work cursor');
+ var page=store.loadShard(cursor.shard);
+ if(page.state.revision!==st.revision)return {status:'WORK_CURSOR_RECHECK'};
+ var ids=candidates(page.state,clock(),1,cursor.after),id=ids[0]||null;
+ try{
+  store.transactionKeys(st.revision,[],x=>{x.workCursor=id?{shard:cursor.shard,after:id}:{shard:(cursor.shard+1)%store.shardCount,after:null};x.revision++;return x;});
+ }catch(e){return {status:'WORK_CURSOR_RECHECK'};}
+ // If interrupted after cursor advance but before claim, the next rotation
+ // rediscovers the unclaimed row. No separate enqueue cursor can lose it.
+ if(!id)return {status:'SHARD_ADVANCED',shard:cursor.shard};
+ return tick(store,worker,nonce,clock(),ttl,process,id,clock);
+}
+function reconsider(s,expected,id,reason){
+ if(s.revision!==expected||!['POLICY_CHANGED','REPRESENTATION_READY','OPERATOR_REVIEW'].includes(reason))throw Error('reconsideration invalid');
+ var r=current(s,id),w=r&&work(s,r);
+ if(!w||!['PRIVATE_PENDING','NATIVE_BUNDLE_PENDING','REPRESENTATION_SCOPE_PENDING','EXCLUDED'].includes(w.status))throw Error('not a held work item');
+ var n=cp(s);delete n.rows[id].work;n.revision++;return n;
+}
+return {identity,eligible,candidates,claim,settle,tick,next,reconsider};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Work;

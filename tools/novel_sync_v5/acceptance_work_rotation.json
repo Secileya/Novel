@@ -1,0 +1,21 @@
+{
+  "status": "PARTIAL",
+  "scope": "durable version queue + bounded shard rotation + representation holds, mock IO only",
+  "tests": [
+    "rotation reaches each eligible item once",
+    "native text receipt not full completion",
+    "raw text verified",
+    "unknown MIME retained for representation policy",
+    "held source reconsideration retains receipt",
+    "one shard scan reads manifest and one shard",
+    "invalid shard refused"
+  ],
+  "priorQueueTests": 11,
+  "remaining": [
+    "actual Drive API worker and private state bootstrap",
+    "Git reverse queue",
+    "real native representation verification",
+    "automatic reevaluation on registry/policy revisions",
+    "actual provider writes and scheduling"
+  ]
+}
