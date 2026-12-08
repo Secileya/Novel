@@ -1,0 +1,15 @@
+{
+  "status": "PARTIAL",
+  "sourceBase": "63d60516110e8a8f9e0d1a920107a70b31b9d4aa",
+  "tests": [
+    "actual GAS entry -> exact public worker -> Git readback -> no-echo receipt",
+    "completed queue is idle",
+    "exact public path mismatch held before provider",
+    "no reviewed source no byte read or upload",
+    "ambiguous provider response keeps durable intent",
+    "separate historical recovery succeeds with release revoked",
+    "release disabled cannot publish again",
+    "postwrite revocation keeps historical receipt but no current queue promotion"
+  ],
+  "scope": "actual GAS entrypoint executed with mocked Drive/Git/Utilities/budget; no cloud IO; deterministic test digest, simulated Git SHA"
+}
