@@ -1,0 +1,116 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "0fefe92be1a82c67e6188e560ebbd384ff91fa62",
+  "implementation": {
+    "cloudOutcome": "f72530a96a71d34ae783cbfb969f34325d33432a",
+    "destinationAudit": "afe85871a697712d03fc16de32b01b9907b16d67",
+    "exactDigestScopeAndReadback": "6bb6174a60f515427ea5000e1814cb8bc375a6ce",
+    "readingV2": "733f0cda508816a52048122ac2101ec01badd19e",
+    "configurationAndHistoryFence": "0fefe92be1a82c67e6188e560ebbd384ff91fa62"
+  },
+  "offline": {
+    "new": 32,
+    "regression": 78,
+    "total": 110,
+    "historicalCumulative": 733,
+    "groups": {
+      "cloudOutcome": 15,
+      "cloudFixture": 19,
+      "destinationAudit": 13,
+      "reading": 25,
+      "source": 23,
+      "unified": 15
+    },
+    "method": "Fixed latest source readback; deterministic test digest and mock provider/checkpoint. Additional assembled core selftest 23 with real SHA256 and simulated Utilities, distinct from these 110 but already in historical count."
+  },
+  "liveGit": {
+    "scope": "Synthetic public text only; actual GitHub connector Contents create endpoint, not installed GAS forward adapter.",
+    "branch": "validation/novel-v5-forward-20261209",
+    "base": "72dad5f395359bb973b5e78ae36ea52fd84b3f06",
+    "head": "f45638daf3395b98f137b40adf1a4b58275dc5b1",
+    "path": "tools/novel_sync_v5/fixtures/forward-20261209.txt",
+    "bytes": 58,
+    "sha256": "da4c05805293e1e25c545a291fa4acfc8de39830819ad004dc16cfdb03cbe3f6",
+    "blob": "5a79a1dbaac5b084c7657da50ab2a5734f22fb01",
+    "duplicateCreateHttpStatus": 422,
+    "reason": "sha wasn't supplied",
+    "originalUnchanged": true,
+    "headUnchanged": true,
+    "notes": "First branch-head URL containing encoded slash rejected by connector; queried branch commits instead. Independent Node crypto SHA256/Git SHA1 matched blob. Sequential duplicate behavior verified; concurrent remote race, auth/token, Apps Script transport and actual Drive↔Git flow still pending."
+  },
+  "browser": {
+    "scope": "Actual local Chromium DOM and rendered viewport checks with synthetic content; no Drive preview or actual novel source visual verification.",
+    "renderer": "reading-html-v2",
+    "sourceExtraction": {
+      "v1Chars": 2766,
+      "v1FNV32": "059d0bc8",
+      "v2Chars": 2906,
+      "v2FNV32": "f1dc55db",
+      "method": "Copied exact render function segment from fixed Git source, checked matching UTF16 length and FNV32; Node generated synthetic documents. Playwright Chromium set_content (file:// blocked by environment policy). Browser textContent SHA256 compared with original using Python hashlib."
+    },
+    "viewports": [
+      390,
+      1280
+    ],
+    "baselineV1Checks": 6,
+    "finalV2Checks": 6,
+    "visualChange": "Conversation speaker label only bold; actual mobile screenshot inspected before and after. V1 retained, new immutable generation uses v2.",
+    "cases": [
+      {
+        "kind": "chapter",
+        "bytes": 19005,
+        "sha256": "7413142b6968cd12de8c63eb6ef3954dcec58af641531d9cc9c543532a9476b4",
+        "headings": 1,
+        "speakers": 0,
+        "lineHeight": "32.3px"
+      },
+      {
+        "kind": "conversation",
+        "bytes": 12582,
+        "sha256": "ca3bc5389cc18aabeb0bf6f1e7d70e2e1caba83d2175748a82149ffd79adbeaa",
+        "headings": 0,
+        "speakers": 160,
+        "lineHeight": "34.85px"
+      },
+      {
+        "kind": "setting",
+        "bytes": 6551,
+        "sha256": "4305864d4c65a084ab329d6932b897954d6b518267be54b35d585a7fe83810d6",
+        "headings": 2,
+        "speakers": 0,
+        "lineHeight": "29.75px"
+      }
+    ],
+    "allDomExact": true,
+    "noHorizontalOverflow": true,
+    "noScripts": true,
+    "notes": "Actual reading format still HTML downloadable; stable owner-facing alias and native document/attachment rendering not implemented. Only conversation mobile screenshot inspected visually; other cases DOM/layout checks and screenshots captured."
+  },
+  "build": {
+    "status": "FULL_UNIFIED_BUILD_VERIFIED_IN_MEMORY",
+    "inputs": 48,
+    "modules": 47,
+    "sourceBytes": 94909,
+    "sourceSha256": "1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645",
+    "codeUnits": 334291,
+    "utf8Bytes": 337516,
+    "sha256": "9da6ff65bdfc09822170bec9938352444adf66e4e334b8e2aea624d923de3aba",
+    "registrySha256": "8d0f6dac39c6fabeec475ee01e635e6813f98c1591c6218862ef684c177028c4",
+    "deterministic": true,
+    "pinnedBlobMatches": 48,
+    "importRoundtrip": true,
+    "assembledSelftest": 23,
+    "additionalPublicCodeOnlyPacks": [
+      "5484a07a43780fe9905257a1bc3c1fad20638f45",
+      "795c73dd7a7104c6ca5d6693d17b2456a18274da"
+    ]
+  },
+  "limitations": [
+    "Cloud outcome and version update are candidates; actual Apps Script setup, fixture creation, cloud readback and quotas still not executed. Update uses a local writer lock and immediate version/hash precheck, not remote atomic CAS, and only the exact synthetic role. V1 baseline must pass before update. Setup rerun expects v1; after v2 use outcome endpoints rather than rerun setup.",
+    "Audit is separate owner-approved managed archive/derived scope; does not audit every raw control-store object, preserve edited derivative bytes, auto-repair, invalidate current reading pointers or install a trigger. Known object failures recorded, provider transient/unknown errors propagate; actual quota/large manifests untested.",
+    "Cloud verifier loads full small synthetic archive/reading/control manifests and exact inventory shards, not whole library. It compares control pointers and rechecks role metadata/permissions/bytes, but not a globally atomic snapshot of provider state.",
+    "Live Git synthetic branch test is not real GAS forward/reverse end-to-end; no production publication approval or write. Real Git validation branch adapter integration and reverse provenance remain pending.",
+    "No private install package persisted; no installed A, old B, V3, triggers or novel Canon modified. No full gate acceptance."
+  ],
+  "productionChanged": false
+}
