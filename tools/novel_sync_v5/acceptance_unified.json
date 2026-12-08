@@ -1,0 +1,22 @@
+{
+  "status": "PARTIAL",
+  "base": "c69f126a8e6102c36ae94d94ac72d67295b89ebe",
+  "tests": [
+    "first approved lane",
+    "concurrent dispatcher blocked",
+    "config edit cannot bypass active lease",
+    "skip disabled lane, rotate",
+    "interrupted invocation recovers next lane after lease",
+    "old lease cannot settle newer dispatcher",
+    "global cooldown before calls",
+    "no implicit permission",
+    "public publication not in dispatcher",
+    "owner approval required",
+    "dispatcher lock required",
+    "builder import roundtrip and pinned registry",
+    "wrong V3 pin denied",
+    "missing module denied",
+    "production entrypoint excluded"
+  ],
+  "scope": "offline dispatcher and builder stub contract; no real full bundle or live install"
+}
