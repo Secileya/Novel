@@ -1,0 +1,362 @@
+{
+  "date": "2026-12-09",
+  "status": "PARTIAL",
+  "pinnedMain": "14812ba96136b61475005f2698dc03fea90a0bc2",
+  "fixedCandidate": "4165edf0d041ad4f7f021ef7f5486d33d2e68438",
+  "historicalReading": {
+    "files": [
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/00_歷史版本聲明_非現行請讀最新版.md",
+        "bytes": 1133,
+        "blob": "082488bd6e48fea073f7a45e0356e75a97d54059",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/00_給Gemini_五冊索引與核對.md",
+        "bytes": 11858,
+        "blob": "050e4b742fbdf06016b13f53a26d313ed1a97f5f",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/01A_家庭完整角色設定_索引至第八章.md",
+        "bytes": 205464,
+        "blob": "345a392bfe344d405156ad0c31529586be063a99",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/01B_家庭完整角色設定_第九至十二章.md",
+        "bytes": 235340,
+        "blob": "ec95decd6bbbc10da73c6fc836fc9c7f336dd744",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/01C_家庭完整角色設定_第十三至十五章.md",
+        "bytes": 234724,
+        "blob": "2b6afba11ae729bc50de92f61cff7550f5c49643",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/01D_家庭完整角色設定_第十六至十八章.md",
+        "bytes": 154026,
+        "blob": "8bffcd0c4cdc87825f508a37b46d6f2fa41c220f",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/家庭總檔/04_Gemini_01總檔五冊_2026-11-07/01E_家庭完整角色設定_第十九至二十六章.md",
+        "bytes": 167074,
+        "blob": "98e35c3cfc3015cf1b946971bca28d65ea9eeed4",
+        "status": "RAW_BLOB_EXACT"
+      }
+    ],
+    "bytes": 1009619,
+    "allRawExact": true
+  },
+  "project": {
+    "files": [
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/00_專案交接.md",
+        "bytes": 8916,
+        "blob": "5d8098bfb000b2f9946e04102711c8b4268e82bf",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/01_章節/001_第一章_錢先變成了攻擊力.md",
+        "bytes": 30396,
+        "blob": "ffe7203507acdff4e0d7a01470dfc43fce11a0c7",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/01_章節/002_第二章_錢的兩次價值.md",
+        "bytes": 22050,
+        "blob": "0aa465edb04027d78146af9dd10b609dd5fe30f1",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/01_章節/003_第三章_看過一次就夠了.md",
+        "bytes": 28187,
+        "blob": "3b7eb81b1a344d330240a99d1307042d04139d85",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/01_章節/004_第四章_裝備可以賣，金幣留下.md",
+        "bytes": 10865,
+        "blob": "4303c86deb8cb126ee60b12d20b47b20e4005f07",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/01_章節/README.md",
+        "bytes": 194,
+        "blob": "b9ec2d9d699c38920e25914808be3fbd7d173c0a",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/02_角色設定/01_Franiya替換與全角色動態建模.md",
+        "bytes": 6491,
+        "blob": "28dfb89240b5b4b89e07a1458bf6596c01722260",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/03_世界觀設定/01_天命與賞金獵人硬規則.md",
+        "bytes": 5288,
+        "blob": "aef8088ceba140841051d649c4e1739c2960f4f1",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/04_連續性與索引/01_當前狀態與事件佇列.md",
+        "bytes": 9304,
+        "blob": "e6def2716c8e497cef015e89b698a76cb568e214",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/04_連續性與索引/02_規則數值與戰鬥計算稽核.md",
+        "bytes": 7185,
+        "blob": "84b3af316113a6d1c7fc9eff1912374ddf8a747c",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/04_連續性與索引/03_章節索引.md",
+        "bytes": 2140,
+        "blob": "287c073d6b388cefd53149eec49479558d512f95",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/04_連續性與索引/04_Franiya每章能力與知情Gate.md",
+        "bytes": 9886,
+        "blob": "dc6dc4ec72247e8d6d78fca1d31d72a85c7cb788",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/05_原著參考/00_原著索引與改編原則.md",
+        "bytes": 3079,
+        "blob": "332be7fdc0264b77da12f5debab487dec3dea93a",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/05_原著參考/02A_原著事件全文補強_018-030.md",
+        "bytes": 13039,
+        "blob": "e726e226c6845c1da87afaf5b79f505ab413ead2",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/05_原著參考/02_原著事件捕捉_001-030.md",
+        "bytes": 29273,
+        "blob": "80ad77cf2e126dfdb442a822c1b575c2ddf0c53d",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/05_原著參考/03_原著事件捕捉_031-060.md",
+        "bytes": 22584,
+        "blob": "399eedc5f634d1469c0f5003f56fb30a0ce9f7ab",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/05_原著參考/网游：卖掉装备，我就无敌了 - 盐巴半两.txt",
+        "bytes": 3548467,
+        "blob": "cb67f812372d445ee776723fc0fc7b8012e7870b",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/06_研究/01_原著開局與後期結構稽核.md",
+        "bytes": 7670,
+        "blob": "0834c481367244ae8566fff692bce152d0e41b86",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/07_工作流程/00_新對話長期主提示詞.md",
+        "bytes": 11558,
+        "blob": "6fcd6de2de2860b691ccdeabef6e41dda1516d23",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/07_工作流程/00_長期寫作流程.md",
+        "bytes": 6552,
+        "blob": "e51684849a2dae7d17a1f1fab72cb71aafa3610a",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/08_劇情規劃/01_開局篇章架構_v1.0.md",
+        "bytes": 5364,
+        "blob": "9411fc6865cedc4bfc984f60e8f4fe11943231a7",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/08_劇情規劃/02_後期重建核定表_v1.0.md",
+        "bytes": 7135,
+        "blob": "9c990e08cb2f24b04cb702c3219537109cb1d7ac",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/08_劇情規劃/03_第一章原著事件捕捉.md",
+        "bytes": 10622,
+        "blob": "5797abbc783505d1fc4e510ce19829a9ca70cb8e",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/08_劇情規劃/04_第二章原著事件捕捉.md",
+        "bytes": 7191,
+        "blob": "a9c125b3cb106b149b7ed424c07d4d24264ba7a9",
+        "status": "RAW_BLOB_EXACT"
+      },
+      {
+        "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）/08_劇情規劃/05_第三章原著事件捕捉.md",
+        "bytes": 8648,
+        "blob": "02ff25014fa0cd0f6e28169c101bae30d1c799f8",
+        "status": "RAW_BLOB_EXACT"
+      }
+    ],
+    "scopeComplete": true,
+    "extra": 0,
+    "duplicate": 0,
+    "allRawExact": true,
+    "largeText": {
+      "bytes": 3548467,
+      "blob": "cb67f812372d445ee776723fc0fc7b8012e7870b",
+      "sha256": "3792524c5250d97f629cfc8c7070e4a83e9a5b3adb289786fa7d9e24a32f1b35",
+      "ownerOnly": true,
+      "streamedToContainer": true,
+      "chunkBytes": 65536
+    }
+  },
+  "sameNameMaster": {
+    "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+    "visible": 9,
+    "ownerOnly": 9,
+    "distinctProviderSha256": 9,
+    "current": {
+      "bytes": 1409433,
+      "blob": "d3f05e8a4df2e962cda67b70d5b86ab125ab1150",
+      "commit": "b540edcb65f51b4d5c01f71c86df4b441737f3f7",
+      "status": "PREVIOUS_RAW_EXACT_CURRENT_PROVIDER_METADATA_RECHECKED"
+    },
+    "historical": [
+      {
+        "bytes": 1280086,
+        "blob": "84a9556d05ef959ec8732bdd31a7d5b7e30069f5",
+        "commit": "2fda1062296505f6cf5e359fcbda53a3d42d199d",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1279319,
+        "blob": "26afc9619bc215420eea7c71729c15c9c4c6764c",
+        "commit": "c76a6bea080b42dbb5ac1df221d86a9c96687be2",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1267631,
+        "blob": "eceac1e3156abd18cbd6c74b39196625eab0ce56",
+        "commit": "44f31517d2bb03f08f2d89cd41a3aecca71904a9",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1253152,
+        "blob": "8cb4f3bd02b8cb5aa2b501513c9d30391dec33e4",
+        "commit": "10b8522a08ee63b2e9e8d4660d24fe4bc1cdd59b",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1211782,
+        "blob": "b81ccf76f5d0d20aa9824982d5e4de9905267c0c",
+        "commit": "998c0c177a3301b18310d69ac152427e1eeb69f1",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1178747,
+        "blob": "c9e054d98cfc9b129bf75e19154a05d579104a99",
+        "commit": "23f3a153c35234d52eac271a34b7ea21315ecd67",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1176285,
+        "blob": "78d04257478229fb42977bdf141666cba1f1d7bb",
+        "commit": "a95596ccfaecd0bcf204c81d6c2b9436f69932b7",
+        "status": "HISTORICAL_BYTES_EXACT"
+      },
+      {
+        "bytes": 1150961,
+        "blob": "a99a9cbd06f80f29c88b0035f026807da49dce39",
+        "commit": "340b135c2e4344124d9619d927a3a5b37a912711",
+        "status": "HISTORICAL_BYTES_EXACT"
+      }
+    ],
+    "decision": "KEEP_ALL_HISTORY_NO_RENAME_OR_DELETE"
+  },
+  "images": {
+    "expected": 102,
+    "matchingNameAndSizeAcrossFolders": 102,
+    "rawExact": 2,
+    "remainingMetadataOnly": 100,
+    "topLevelExpected": 66,
+    "topLevelSizeMatches": 66,
+    "nestedExpected": 36,
+    "nestedSizeMatches": 36,
+    "rows": [
+      {
+        "name": "Hozuki_Huai_髮型與臉型主參考_四圖第3張_2026-11-17.png",
+        "bytes": 5372325,
+        "blob": "8c44a97755136a41f4d493d56335977c3c38af74",
+        "sha256": "0dfcfdf97a23b3adb697d16e5c647eaab4da55daad16f4e354642e489943ea8c",
+        "status": "RAW_BLOB_EXACT",
+        "pngSignature": true,
+        "ownerOnly": true
+      },
+      {
+        "name": "Franiya_長短分層與動態髮束參考_2026-09-22.png",
+        "bytes": 4178368,
+        "blob": "03bd30abab34d519183f54828a35b344083b9398",
+        "sha256": "46c9ec50ee43e23e2a7202d665b5ca8f4d48da6a8995bfa70d0e698c713f0a78",
+        "status": "RAW_BLOB_EXACT",
+        "pngSignature": true,
+        "ownerOnly": true
+      }
+    ],
+    "scope": "Six candidate parent folders and supplemental exact-name searches; four named nested folders cover 30 and remaining six found by basename. Physical path equivalence and uniqueness not established; metadata is not bytes.",
+    "correction": "First exact-name pass incorrectly used relative path including subfolders. Corrected by separating basename and parent search. No missing image conclusion from that first pass."
+  },
+  "noEcho": {
+    "actualAncestryNodes": 10,
+    "ownerOnly": true,
+    "sourceReplayCases": 8,
+    "sourceRawReads": 0,
+    "sourceWrites": 0,
+    "publicationReplayCases": 8,
+    "syntheticBaselineGrants": 2,
+    "explicitDenyCases": 6,
+    "actualPublicationPerformed": false,
+    "cloudApplied": false,
+    "productionConfig": "Folder deny plus two exact source ID denies in read and publication policy. Use actual verified IDs privately; do not alter fixed synthetic acceptance config. Keep policy revisions and approvals; no new grant. Actual provider version and download capability were synthetic in replay; real ancestry and identities verified.",
+    "privatePatch": "Generated local private JSON fragment; not published."
+  },
+  "tool": {
+    "name": "mirror_inventory_diff.cjs",
+    "commit": "72939fa86ac34d3daf3f7ff3509d48d395020985",
+    "tests": 17,
+    "postCommitTests": 17,
+    "actualMasterReplay": {
+      "currentExact": 1,
+      "historicalExact": 8,
+      "status": "CURRENT_PLUS_HISTORY"
+    },
+    "syntheticScale": {
+      "expected": 5212,
+      "observed": 5212,
+      "exact": 5212,
+      "source": "Actual Git tree plus synthetic matching observations; not live Drive coverage"
+    },
+    "standalone": true
+  },
+  "summary": {
+    "newActualRawChecks": 42,
+    "priorCurrentMasterRecheck": "metadata",
+    "actualImageBytes": 9550693,
+    "actualScriptExecution": false,
+    "actualDriveWrites": 0,
+    "actualCanonWrites": 0
+  },
+  "limitations": [
+    "Full repository synchronization remains partial.",
+    "No Apps Script install or cloud execution.",
+    "No live production deny rules applied.",
+    "No automatic folder repair or binary upload; existing attachments found elsewhere.",
+    "Standalone tools do not grant publication authority. No private Drive IDs in this public evidence."
+  ]
+}
