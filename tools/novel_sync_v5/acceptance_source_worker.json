@@ -13,18 +13,29 @@
     "shortcut target never dereferenced",
     "ancestor moved during raw read blocks saving",
     "changed source version blocks saving",
-    "revoked read policy blocks save",
+    "revoked read policy blocks source read and save",
     "bad private readback not recorded as verified",
     "ambiguous preservation response recoverable",
-    "source edit retains private receipt and queues new work"
+    "source edit retains private receipt and queues new work",
+    "metadata hold does not repeatedly consume calls",
+    "new read-policy revision wakes held source without manual sorting",
+    "ancestor move reconsidered at bounded metadata recheck without leaf event"
   ],
   "priorInventory": 18,
-  "bundleCodeUnits": 47842,
+  "bundleCodeUnits": 49345,
   "remaining": [
     "no publication authorization or semantic provider connected",
     "no raw read rules configured",
     "native/shared/large/shortcut held, full provider support pending",
-    "policy revision automatic reconsideration and receipt compaction",
-    "actual cloud execution and raw readback"
-  ]
+    "actual cloud execution and raw readback",
+    "private receipt compaction and public-lane reevaluation on authorization revision",
+    "metadata recheck six-hour default subject to actual quota testing"
+  ],
+  "relatedQueue": 18,
+  "reevaluation": {
+    "revisionChange": true,
+    "metadataHoldRecheckMs": 21600000,
+    "privateIdleHintPersistent": true,
+    "cloudVerified": false
+  }
 }

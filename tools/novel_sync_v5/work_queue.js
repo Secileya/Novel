@@ -11,21 +11,22 @@ var unavailable=r=>!r||['UNAVAILABLE_KEEP_HISTORY','NOT_OBSERVED_IN_SCOPE_KEEP_H
 function identity(s,r){return JSON.stringify([s.scope,r.id,r.version,r.name,r.mime,r.driveId,r.parents.slice().sort(),r.shortcut]);}
 function current(s,id){var r=s.rows[id];if(unavailable(r)||r.epoch!==s.epoch||!r.version)return null;return r;}
 function work(s,r){var w=r.work;return w&&w.identity===identity(s,r)?w:null;}
-function eligible(s,r,now){
+function eligible(s,r,now,options){
  if(unavailable(r)||r.epoch!==s.epoch||!r.version||r.mime==='application/vnd.google-apps.folder')return false;
  var w=work(s,r);if(!w)return true;
+ if(w.status==='METADATA_PENDING'&&options&&Number.isSafeInteger(options.policyRevision))return w.policyRevision!==options.policyRevision||Number.isFinite(w.recheckAt)&&w.recheckAt<=now;
  return w.status==='RETRY'&&w.retryAt<=now||w.status==='LEASED'&&w.expires<=now;
 }
-function candidates(s,now,limit,after){
+function candidates(s,now,limit,after,options){
  if(!s||!Number.isFinite(now)||!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('invalid work scan');
  var ids=Object.keys(s.rows).sort(),out=[];
- for(var i=0;i<ids.length&&out.length<limit;i++){var id=ids[i];if(after&&id<=after)continue;var r=s.rows[id];if(eligible(s,r,now))out.push(id);}
+ for(var i=0;i<ids.length&&out.length<limit;i++){var id=ids[i];if(after&&id<=after)continue;var r=s.rows[id];if(eligible(s,r,now,options))out.push(id);}
  return out;
 }
-function claim(s,expected,id,worker,nonce,now,ttl){
+function claim(s,expected,id,worker,nonce,now,ttl,options){
  if(s.phase!=='LIVE'||!s.complete)throw Error('inventory not caught up');
  if(s.revision!==expected||!idOk(worker)||!idOk(nonce)||!Number.isFinite(now)||!Number.isSafeInteger(ttl)||ttl<1000||ttl>600000)throw Error('invalid claim');
- var r=current(s,id);if(!r||!eligible(s,r,now))throw Error('work not eligible');
+ var r=current(s,id);if(!r||!eligible(s,r,now,options))throw Error('work not eligible');
  var n=cp(s),old=work(s,r),w={identity:identity(s,r),status:'LEASED',worker,nonce,expires:now+ttl,attempt:old?old.attempt+1:1};
  n.rows[id].work=w;n.revision++;return n;
 }
@@ -70,6 +71,7 @@ function settle(s,expected,id,nonce,now,result){
  }else if(result.status==='METADATA_PENDING'){
   if(typeof result.reason!=='string'||!result.reason||!Number.isSafeInteger(result.policyRevision)||result.policyRevision<1)throw Error('metadata hold reason required');
   w.status='METADATA_PENDING';w.reason=result.reason;w.policyRevision=result.policyRevision;
+  if(result.recheckAt!==undefined){if(!Number.isFinite(result.recheckAt)||result.recheckAt<=now)throw Error('invalid metadata recheck deadline');w.recheckAt=result.recheckAt;}
  }else if(result.status==='RETRY'){
   if(!Number.isFinite(result.retryAt)||result.retryAt<=now)throw Error('invalid retry deadline');
   w.status='RETRY';w.retryAt=result.retryAt;w.reason=String(result.reason||'retry');
@@ -87,7 +89,7 @@ function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  if(!idOk(limit))throw Error('source ID required');
  var id=limit,claimResult;
  if(selection&&selection.revision!==s.revision)return {status:'WORK_CURSOR_RECHECK'};
- try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl);if(selection)n.workCursor=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
+ try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl,selection&&selection.options);if(selection)n.workCursor=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
  var row=claimResult.state.rows[id],result;
  try{result=process({scope:s.scope,id,version:row.version,metadata:cp(row),leaseNonce:nonce});}
  catch(e){if(e&&e.v5Deferred)throw e;return {status:'LEASED_RECOVERY_REQUIRED'};}
@@ -103,25 +105,26 @@ function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  * actually claimed. Empty shards are read once per pass, not written.
  * A full idle pass can be cached by revision and earliest eligibility time.
  */
-function next(store,worker,nonce,clock,ttl,process,idle){
+function next(store,worker,nonce,clock,ttl,process,idle,options){
  if(typeof clock!=='function'||typeof store.scan!=='function')throw Error('pinned store/clock required');
  var at=clock(),pick=store.scan((st,read)=>{
   if(!st)return {status:'NO_INVENTORY'};
   if(st.phase!=='LIVE'||!st.complete)return {status:'INVENTORY_PENDING'};
-  if(idle&&idle.revision===st.revision&&Number.isFinite(idle.until)&&at<idle.until&&idle.until-at<=300000)return {status:'IDLE_CACHED',revision:st.revision,until:idle.until};
+  if(idle&&idle.revision===st.revision&&idle.policyRevision===(options?options.policyRevision:undefined)&&Number.isFinite(idle.until)&&at<idle.until&&idle.until-at<=300000)return Object.assign({status:'IDLE_CACHED',revision:st.revision,until:idle.until},options?{policyRevision:options.policyRevision}:{});
   var c=st.workCursor||{shard:0,after:null},earliest=Infinity,first=null;
   if(!Number.isSafeInteger(c.shard)||c.shard<0||c.shard>=store.shardCount)throw Error('invalid work cursor');
   for(var i=0;i<store.shardCount;i++){
    var idx=(c.shard+i)%store.shardCount,p=read(idx);if(i===0)first=p;
-   var ids=candidates(p,at,1,i===0?c.after:null);
+   var ids=candidates(p,at,1,i===0?c.after:null,options);
    if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:idx,after:ids[0]}};
-   Object.keys(p.rows).forEach(id=>{var r=p.rows[id],v=work(p,r);if(!unavailable(r)&&r.epoch===p.epoch&&v){var when=v.status==='RETRY'?v.retryAt:v.status==='LEASED'?v.expires:Infinity;if(when>at)earliest=Math.min(earliest,when);}});
+   Object.keys(p.rows).forEach(id=>{var r=p.rows[id],v=work(p,r);if(!unavailable(r)&&r.epoch===p.epoch&&v){var when=v.status==='RETRY'?v.retryAt:v.status==='LEASED'?v.expires:v.status==='METADATA_PENDING'&&options&&Number.isFinite(v.recheckAt)?v.recheckAt:Infinity;if(when>at)earliest=Math.min(earliest,when);}});
   }
   // Wrap the starting shard so a changed/new item before the last ID is found.
-  if(c.after){var ids=candidates(first,at,1,null);if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:c.shard,after:ids[0]}};}
-  return {status:'IDLE',revision:st.revision,until:Math.min(earliest,at+300000)};
+  if(c.after){var ids=candidates(first,at,1,null,options);if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:c.shard,after:ids[0]}};}
+  return Object.assign({status:'IDLE',revision:st.revision,until:Math.min(earliest,at+300000)},options?{policyRevision:options.policyRevision}:{});
  });
  if(!pick.id)return pick;
+ pick.options=options;
  return tick(store,worker,nonce,clock(),ttl,process,pick.id,clock,pick);
 }
 function reconsider(s,expected,id,reason){

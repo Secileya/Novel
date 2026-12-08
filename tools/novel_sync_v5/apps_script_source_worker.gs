@@ -32,7 +32,14 @@ function novelV5RunPrivateSourceIsolated(){
      if(String(m.version)!==String(again.version)||again.shared!==false||again.ownedByMe!==true||JSON.stringify(m.parents)!==JSON.stringify(again.parents)||digest(read)!==digest(bytes)||read.length!==bytes.length)throw Error('private raw readback mismatch');
      return {objectId:f.id,sha256:digest(read),bytes:read.length,readbackVerified:true};
     }};
-   return NovelV5Work.next(store,'private_worker',nonce,now,240000,job=>{heldJob=job;try{return NovelV5Source.process(env,c,job);}finally{heldJob=null;}});
+   var idleKey='inventory_user_private_idle',stored=io.head(idleKey);
+   function seal(v){return io.digest(JSON.stringify([v.revision,v.policyRevision,v.until]));}
+   var idle=stored&&stored.checksum===seal(stored)?stored:null;
+   var result=NovelV5Work.next(store,'private_worker',nonce,now,240000,job=>{heldJob=job;try{return NovelV5Source.process(env,c,job);}finally{heldJob=null;}},idle,{policyRevision:c.revision});
+   if(result.status==='IDLE'){
+    var hint={revision:result.revision,policyRevision:c.revision,until:result.until};hint.checksum=seal(hint);io.setHead(idleKey,hint);
+   }
+   return result;
   });
   var safe={status:result.status,requests:budget.counts(),overall:'PARTIAL'};console.log(JSON.stringify(safe));return safe;
  }catch(e){if(e&&e.v5Deferred){var safe={status:'PRIVATE_SOURCE_DEFERRED',reason:e.message,retryAt:e.retryAt||null,requests:budget.counts()};console.log(JSON.stringify(safe));return safe;}throw e;}

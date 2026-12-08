@@ -10,8 +10,8 @@ function run(L,S,W,R,P,digest){
  let item={id:'a',name:meta.a.name,mime:meta.a.mimeType,parents:meta.a.parents,version:'1'};
  R.withStore(S,io,st=>{st.transaction(null,()=>L.init('user','c0','e1'));st.transactionKeys(0,['a'],s=>L.listPage(s,0,null,{items:[item],next:null}));st.transaction(1,s=>L.changes(s,1,'c0',{items:[],final:'c1'}));});
  const env={now:()=>now,currentConfig:()=>flags.revoke?{...cfg,revision:2,rules:[]}:cfg,rootId:()=> 'root',meta:id=>{reads++;return JSON.parse(JSON.stringify(meta[id]));},leaseValid:job=>locked&&!flags.expired&&job.metadata.work.expires>now,readRaw:()=>{body++;if(flags.move)meta.nested.parents=['control'];if(flags.version)meta.a.version='2';return [1,2,3]},digestBytes:x=>digest(x.join(',')),digestText:digest,preserve:(key,b,m)=>{saves++;if(flags.lost)throw Error('lost response');return {objectId:'saved',sha256:digest(b.join(',')),bytes:b.length,readbackVerified:!flags.bad}}};
- const go=()=>R.withStore(S,io,st=>W.next(st,'worker','nonce',()=>now,10000,job=>P.process(env,cfg,job)));
- return {cfg,meta,flags,go,stats:()=>({body,saves,reads}),state:()=>S.build(io,'inventory_user').load().state,io};
+ const go=()=>R.withStore(S,io,st=>W.next(st,'worker','nonce',()=>now,10000,job=>P.process(env,cfg,job),null,{policyRevision:cfg.revision}));
+ return {cfg,meta,flags,go,advance:n=>now+=n,stats:()=>({body,saves,reads}),state:()=>S.build(io,'inventory_user').load().state,io};
  }
  let x=fixture();P.config(x.cfg,'writer');ok(x.go().status==='PRIVATE_PENDING'&&x.stats().body===1&&x.stats().saves===1,'authorized nested raw read and private preservation through actual queue/store contract');
  let row=x.state().rows.a;ok(row.work.reason==='PRIVATE_RAW_VERIFIED_PUBLICATION_PENDING'&&Object.values(row.privateReceipts)[0].liveVersionVerified===true,'private proof persisted without public completion');
@@ -24,10 +24,12 @@ function run(L,S,W,R,P,digest){
  x=fixture();x.meta.a.shortcutDetails={targetId:'secret'};ok(x.go().status==='METADATA_PENDING'&&x.stats().body===0,'shortcut target never dereferenced');
  x=fixture();x.flags.move=true;ok(x.go().status==='RETRY'&&x.stats().saves===0,'ancestor moved during raw read blocks saving');
  x=fixture();x.flags.version=true;ok(x.go().status==='RETRY'&&x.stats().saves===0,'changed source version blocks saving');
- x=fixture();x.flags.revoke=true;ok(x.go().status==='RETRY'&&x.stats().saves===0,'revoked read policy blocks save');
+ x=fixture();x.flags.revoke=true;ok(x.go().status==='RETRY'&&x.stats().saves===0&&x.stats().body===0,'revoked read policy blocks source read and save');
  x=fixture();x.flags.bad=true;ok(x.go().status==='LEASED_RECOVERY_REQUIRED'&&!x.state().rows.a.privateReceipts,'bad private readback not recorded as verified');
  x=fixture();x.flags.lost=true;ok(x.go().status==='LEASED_RECOVERY_REQUIRED','ambiguous preservation response recoverable');
  x=fixture();x.go();R.withStore(S,x.io,st=>{let rev=st.loadHeader().state.revision;st.transactionKeys(rev,['a'],s=>L.changes(s,rev,'c1',{items:[{id:'a',version:'2',name:'chapter.txt',mime:'text/plain',parents:['nested']}],final:'c2'}));});ok(Object.keys(x.state().rows.a.privateReceipts).length===1&&!x.state().rows.a.work,'source edit retains private receipt and queues new work');
+ x=fixture();const allow=x.cfg.rules[0];x.cfg.rules=[];x.go();ok(x.go().status==='IDLE','metadata hold does not repeatedly consume calls');x.cfg.rules=[allow];x.cfg.revision++;ok(x.go().status==='PRIVATE_PENDING'&&x.stats().body===1,'new read-policy revision wakes held source without manual sorting');
+ x=fixture();x.meta.nested.parents=['control'];x.go();x.meta.nested.parents=['creative'];x.advance(21600000);ok(x.go().status==='PRIVATE_PENDING','ancestor move reconsidered at bounded metadata recheck without leaf event');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

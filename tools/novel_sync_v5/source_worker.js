@@ -49,11 +49,15 @@ function inspect(env,c,job){
  return {m,n,rule:rules[0].id,ancestry:ids,fingerprint:JSON.stringify([meta(m),nodes.map(meta),c.revision,rules[0].id])};
 }
 function process(env,c,job){
- function hold(reason){return {status:'METADATA_PENDING',reason,policyRevision:c.revision};}
+ function hold(reason){return {status:'METADATA_PENDING',reason,policyRevision:c.revision,recheckAt:env.now()+21600000};}
  function retry(reason){return {status:'RETRY',reason,retryAt:env.now()+60000};}
  function fence(){if(!env.leaseValid(job))throw Error('source worker lease expired');}
  fence();
+ if(job.scope!=='user')return hold('UNSUPPORTED_SCOPE');
+ if(JSON.stringify(env.currentConfig())!==JSON.stringify(c))return retry('READ_POLICY_CHANGED');
  var a=inspect(env,c,job);if(a.reason)return a.retry?retry(a.reason):hold(a.reason);
+ if(JSON.stringify(env.currentConfig())!==JSON.stringify(c))return retry('READ_POLICY_CHANGED');
+ fence();
  var bytes=env.readRaw(a.m);
  if(!bytes||bytes.length!==a.n) return retry('RAW_LENGTH_CHANGED');
  var digest=env.digestBytes(bytes);if(!hash(digest))throw Error('invalid raw digest');
