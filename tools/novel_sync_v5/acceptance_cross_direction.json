@@ -1,0 +1,49 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "cf43c40411d89b4559ec2dfdf815df884afcb881",
+  "implementationCommits": {
+    "rawIntent": "a588a8739d35bb26e4494ad2cd2965c199f479ce",
+    "provenance": "4aa3a4b9f4c3cd136136f89eed4d8780ad8faa7e",
+    "integrationAndRevisionSplit": "cf43c40411d89b4559ec2dfdf815df884afcb881"
+  },
+  "offline": {
+    "new": 55,
+    "relatedRegression": 149,
+    "total": 204,
+    "historicalCumulative": 461,
+    "groups": {
+      "rawCreateIntent": 22,
+      "provenance": 26,
+      "gitPrivate": 35,
+      "gitInventory": 28,
+      "publicationStorage": 35,
+      "drivePrivateWorker": 20,
+      "publicationWorker": 26,
+      "publicationFixtureRuntime": 12
+    },
+    "method": "pinned Git readback, injected service/checkpoint mocks and deterministic test digest; combined relevant core/GAS syntax checked"
+  },
+  "design": {
+    "preallocatedDriveIds": "Before raw upload, persist and read back intent including generated ID, raw SHA256, size, MIME, owner writer and folder; retry only same ID after lost response, require exact raw verification including destination version and parent; no silent replacement of missing or changed verified object.",
+    "provenance": "Single private registry of trusted cross-direction source and destination readback witness, exact content checksum and identity; latest destination version plus immutable checkpoint history. Separate per-provider receipt revisions avoid rescanning Git after Drive-only receipt changes.",
+    "wired": [
+      "Git reverse private runner uses durable intent and registers Git->Drive receipt after exact readback, before marking work complete",
+      "Git inventory consumes receipt view; no per-file private storage reads in lookup",
+      "Drive private worker checks exact provider SHA256/identity/version/parent, hold with bounded recheck before reading raw; publication bridge supports same fence via trusted runtime callback"
+    ],
+    "notWired": [
+      "Actual main forward publication writer and its receipt registration (fixture branch cannot count as main)",
+      "Actual production publication runtime injection of provenance callback; synthetic fixture remains isolated",
+      "Derived output generation/provenance, non-private project destination and periodic independent raw audits"
+    ]
+  },
+  "officialDriveReference": "https://developers.google.com/workspace/drive/api/guides/manage-uploads#use_a_pre-generated_id_to_upload_files",
+  "limitations": [
+    "No Apps Script cloud execution of these new modules; preallocated ID and 409 behavior tested with mocks, supported by provider docs but still requires live validation",
+    "Legacy pre-intent object adoption depends on visible unique appProperties listing; new durable-intent retries no longer depend on listing; no claim of recovering all old/orphan objects",
+    "Private receipt version metadata exactness not periodic byte-level audit or actual project import",
+    "Cross-script race and external metadata changes remain bounded not atomic; real quota measurement pending",
+    "Existing private B package source fba84fa remains unchanged and not installed; new modules not bundled; A live 44-byte result unchanged"
+  ],
+  "productionChanged": false
+}
