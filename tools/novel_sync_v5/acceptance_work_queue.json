@@ -1,0 +1,26 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "inventory cursor and pending work atomic",
+    "active lease cannot duplicate",
+    "expired lease recovered",
+    "wrong nonce denied",
+    "verified receipt stops repeat work",
+    "same metadata preserves work receipt",
+    "new version queues work and preserves history",
+    "rate-limit retry durable",
+    "lost response recoverable",
+    "removed source retains history",
+    "removed source cannot settle stale work"
+  ],
+  "priorLedger": 16,
+  "priorPersistence": 22,
+  "scope": "mock durable checkpoint and selected-row work transitions",
+  "remaining": [
+    "bounded shard selector and runner service",
+    "real provider worker adapters",
+    "multi-representation receipts and native bundle",
+    "private hold reevaluation on policy change",
+    "actual cloud execution"
+  ]
+}

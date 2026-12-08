@@ -20,10 +20,16 @@ function row(item,epoch){
  return {id:item.id,version:item.version,parents:item.parents.slice(),mime:item.mime||null,name:item.name||null,driveId:item.driveId||null,shortcut:item.shortcut||null,epoch,status:'DISCOVERED_UNCLASSIFIED'};
 }
 function sameMeta(a,b){return a.version===b.version&&a.mime===b.mime&&a.name===b.name&&a.driveId===b.driveId&&JSON.stringify(a.shortcut)===JSON.stringify(b.shortcut)&&JSON.stringify(a.parents.slice().sort())===JSON.stringify(b.parents.slice().sort());}
+function retainWork(old,r){
+ if(!old)return r;
+ if(old.workReceipts)r.workReceipts=cp(old.workReceipts);
+ if(sameMeta(old,r)&&old.work&& !['UNAVAILABLE_KEEP_HISTORY','NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY'].includes(old.status))r.work=cp(old.work);
+ return r;
+}
 function listPage(s,expected,cursor,page){
  guard(s,expected,'LIST');if(cursor!==s.listCursor||!page||page.incomplete===true||!Array.isArray(page.items)||page.next!==null&&!token(page.next)||page.next!==null&&page.next===cursor)throw Error('invalid inventory page');
  var n=cp(s);
- page.items.forEach(item=>{var r=row(item,n.epoch),old=n.rows[r.id];if(old&&sameMeta(old,r)&&old.status==='VERIFIED_REPRESENTATION')r.status=old.status;else if(old&&!sameMeta(old,r))r.status='RECHECK_DURING_SCAN';n.rows[r.id]=r;});
+ page.items.forEach(item=>{var r=row(item,n.epoch),old=n.rows[r.id];if(old&&sameMeta(old,r)&&old.status==='VERIFIED_REPRESENTATION')r.status=old.status;else if(old&&!sameMeta(old,r))r.status='RECHECK_DURING_SCAN';n.rows[r.id]=retainWork(old,r);});
  n.listCursor=page.next;n.revision++;if(page.next===null)n.phase='REPLAY';return n;
 }
 function changes(s,expected,cursor,page){
@@ -37,7 +43,7 @@ function changes(s,expected,cursor,page){
    if(item.removed===true){n.rows[item.id]=Object.assign({},old||{id:item.id,epoch:n.epoch},{status:'UNAVAILABLE_KEEP_HISTORY',epoch:n.epoch});return;}
    var r=row(item,n.epoch);
    if(old&&sameMeta(old,r)&&old.status==='VERIFIED_REPRESENTATION')r=Object.assign({},old,{epoch:n.epoch});
-   n.rows[item.id]=r;
+   n.rows[item.id]=retainWork(old,r);
  });
  n.changeCursor=page.next||page.final;n.revision++;n.complete=false;
  if(page.final){if(n.phase==='REPLAY'){Object.keys(n.rows).forEach(id=>{if(n.rows[id].epoch!==n.epoch)n.rows[id].status='NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY';});}n.phase='LIVE';n.complete=true;}
