@@ -17,9 +17,9 @@ function guard(s,expected,phase){
 }
 function row(item,epoch){
  if(!item||!goodId(item.id)||typeof item.version!=='string'||!item.version||!Array.isArray(item.parents)||item.parents.some(p=>!goodId(p)))throw Error('invalid metadata');
- return {id:item.id,version:item.version,parents:item.parents.slice(),mime:item.mime||null,epoch,status:'DISCOVERED_UNCLASSIFIED'};
+ return {id:item.id,version:item.version,parents:item.parents.slice(),mime:item.mime||null,name:item.name||null,driveId:item.driveId||null,shortcut:item.shortcut||null,epoch,status:'DISCOVERED_UNCLASSIFIED'};
 }
-function sameMeta(a,b){return a.version===b.version&&a.mime===b.mime&&JSON.stringify(a.parents.slice().sort())===JSON.stringify(b.parents.slice().sort());}
+function sameMeta(a,b){return a.version===b.version&&a.mime===b.mime&&a.name===b.name&&a.driveId===b.driveId&&JSON.stringify(a.shortcut)===JSON.stringify(b.shortcut)&&JSON.stringify(a.parents.slice().sort())===JSON.stringify(b.parents.slice().sort());}
 function listPage(s,expected,cursor,page){
  guard(s,expected,'LIST');if(cursor!==s.listCursor||!page||page.incomplete===true||!Array.isArray(page.items)||page.next!==null&&!token(page.next)||page.next!==null&&page.next===cursor)throw Error('invalid inventory page');
  var n=cp(s);
@@ -39,7 +39,7 @@ function changes(s,expected,cursor,page){
    if(old&&sameMeta(old,r)&&old.status==='VERIFIED_REPRESENTATION')r=Object.assign({},old,{epoch:n.epoch});
    n.rows[item.id]=r;
  });
- n.changeCursor=page.next||page.final;n.revision++;
+ n.changeCursor=page.next||page.final;n.revision++;n.complete=false;
  if(page.final){n.phase='LIVE';n.complete=true;}
  return n;
 }

@@ -1,0 +1,31 @@
+{
+  "status": "PARTIAL",
+  "passed": [
+    "start token before listing",
+    "control descendants filtered and first page persisted",
+    "crash before pointer publication",
+    "old pointer remains after crash",
+    "precise version and shortcut preserved",
+    "unchanged shards reused",
+    "concurrent rename, move, removal and roster change",
+    "terminal replay persisted",
+    "stale transaction rejected",
+    "corruption detected",
+    "restored exact shard reads correctly",
+    "shared drive roster scope",
+    "shared scope uses drive corpus",
+    "incomplete provider list cannot advance",
+    "unsafe numeric version rejected",
+    "unresolved live change cannot advance",
+    "live partial page cannot claim coverage"
+  ],
+  "existingLedgerTests": 16,
+  "scope": "mock Drive and immutable IO tests with deterministic test digest; CLI uses actual SHA-256; no Apps Script live execution or private checkpoint storage provisioned",
+  "remaining": [
+    "single writer binding and owner-only folder verified in runtime",
+    "real Drive API start/list/replay including shared roster",
+    "rescan merge preserving prior history",
+    "storage sharding performance and lifecycle",
+    "registry persistence and grant issuer"
+  ]
+}
