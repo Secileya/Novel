@@ -13,9 +13,13 @@ function signatures(reg){
 function local(reg,raw){
  if(typeof raw!=='string')return [];
  // A reference in body prose is not proof of the document's own project.
- var first=raw.split(/\r\n|\n|\r/).find(line=>line.replace(/\uFEFF/g,'').trim())||'';
- var heading=norm(first.replace(/^\uFEFF/,'').replace(/^\s*#{1,6}\s+/,'').slice(0,240));
- return signatures(reg).filter(p=>p.terms.some(t=>heading.startsWith(norm(t)))).map(p=>p.projectId);
+ // Some saved drafts begin with author workflow notes before their actual title.
+ // Only bounded, heading-shaped leading lines count; body mentions remain separate.
+ var headings=raw.slice(0,6000).split(/\r\n|\n|\r/).filter(line=>line.replace(/\uFEFF/g,'').trim()).slice(0,8).filter(line=>line.length<=240).map(line=>norm(line.replace(/^\uFEFF/,'').replace(/^\s*#{1,6}\s+/,'')));
+ return signatures(reg).filter(p=>p.terms.some(t=>headings.some(h=>{
+  var k=norm(t);if(!h.startsWith(k))return false;
+  var rest=h.slice(k.length);return !rest||/^(?:[|(:\-_.]|第|原著|創作|完整設定|正文|世界觀|對話存檔|總帳)/.test(rest);
+ }))).map(p=>p.projectId);
 }
 function chunks(raw,size){
  if(typeof raw!=='string'||!Number.isSafeInteger(size)||size<100||size>12000)throw Error('invalid semantic chunk');

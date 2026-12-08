@@ -36,6 +36,9 @@ function run(V,A,C,M,S,r,digest){
   ok(M.local(r,sample).join()===project.id,'real heading normalization: '+heading);
  }
  ok(!M.local(r,'普通正文\n這裡引用家庭總檔').includes(family.id),'body reference cannot become owner project');
+ const apoc=r.projects.find(p=>p.title==='末世莉月');
+ ok(M.local(r,'【最高優先執行紅線】\n動筆前應核對原稿。\n末世莉月（重寫另存線）｜完整設定總綱與五卷規劃\n角色權威：家庭總檔。').join()===apoc.id,'workflow preamble before actual project heading');
+ ok(M.local(r,'末世莉月的角色被提及。').length===0,'mere title prefix in prose not a heading');
  const parts=M.chunks('a'.repeat(99)+'😀'+'b'.repeat(200),100);ok(parts.map(x=>x.text).join('')==='a'.repeat(99)+'😀'+'b'.repeat(200)&&parts[0].text.length===99,'no surrogate split or missing text');
  fails(()=>M.request(r,src,rep,parts[0],{}),'disabled provider cannot prepare request');
  const cfg={enabled:true,externalProcessingApproved:true,providerTermsVerified:true,privateDataProtectionVerified:true,costBudgetApproved:true,provider:'fixture',model:'fixture-model',policyRevision:1};

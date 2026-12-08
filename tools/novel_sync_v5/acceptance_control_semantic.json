@@ -18,6 +18,8 @@
     "real heading normalization: 《塞希莉雅 × 十日終焉》原著精讀筆記與創作專案總帳",
     "real heading normalization: 塞希莉雅 ×《十日終焉》｜原著精讀筆記與創作專案總帳",
     "body reference cannot become owner project",
+    "workflow preamble before actual project heading",
+    "mere title prefix in prose not a heading",
     "no surrogate split or missing text",
     "disabled provider cannot prepare request",
     "structured response contract",
@@ -52,6 +54,8 @@
   "realLocalProbe": {
     "initialCorrect": 1,
     "initialWrong": 2,
+    "intermediateCorrect": 2,
+    "intermediateUnresolved": 1,
     "after": [
       {
         "expected": "十日終焉×塞希莉雅",
@@ -65,8 +69,8 @@
       },
       {
         "expected": "末世莉月",
-        "uniqueExpected": false,
-        "hintCount": 0
+        "uniqueExpected": true,
+        "hintCount": 1
       }
     ],
     "scope": "real source text title hints only; no model invocation or verified classification"
