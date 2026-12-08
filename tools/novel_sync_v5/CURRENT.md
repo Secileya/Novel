@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 896b60ca349f06f4b852bbd9aeb21bc364f52479，最新程式65a8951eb5d1e076030d5d3a4d19dd6dd4f3a620。效率與隔離配額收尾完成，最新隔離bundle SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972。9組165項離線回歸讀回重跑通過；私人匯入包已存並讀回一致。未安裝／未執行正式或隔離Script。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753（21專案、5239檔，歷史快照）。最新已核驗開發提交 896b60ca349f06f4b852bbd9aeb21bc364f52479，最新程式65a8951eb5d1e076030d5d3a4d19dd6dd4f3a620。效率與隔離配額收尾完成，最新隔離bundle SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972。9組165項離線回歸讀回重跑通過；私人匯入包已存並讀回一致。作者已建立新隔離Script、手動貼上候選並第一次執行；2026-12-08 22:32:18 遇服務配額保護，傳輸未驗收，已安裝source hash尚未獨立讀回。正式V3未切換。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -69,8 +69,12 @@
 - 9組165項完整離線回歸從Git讀回重跑：32 policy、16 ledger、22 persistence、13 authority、33 control/semantic、7 checkpoint efficiency、18 transfer、12 GAS transport/efficiency、12 isolation budget。真SHA256標準向量驗證；外部IO仍mock，Git測試digest為模擬。效率測試數字不變：首次Git全樹4→2、重跑2→1，Drive raw4→1、metadata8→5，5239筆清冊單檔36→5、空閒35→1、空閒不寫。正式初始盤點/重掃末頁與稽核仍全讀。
 - 用實際V3核驗備份重新組裝，Code 45626字元、SHA256 a22bcecffae4e5f98c00dfb9adb0a5975a673dbc1d5fc3d3122449d376969972；manifest canonical JSON SHA256 256c0b694dd4c238d602cb988cf2880c6a6e5a204dfc5278e218bd9d690683c9。語法、可重現性及import JSON roundtrip均通過。實際Drive既有隔離控制資料夾保存native Doc JSON載體 `NOVEL_V5_PRIVATE_隔離匯入JSON_65a8951_未安裝`（46993字元ASCII escaped JSON）；核對parent及讀回解析Code與manifest完全一致。原生Script尚未安裝，owner-only權限須runtime重驗。私有ID不放公開Git。舊40787字元bundle不再是現行候選。
 - 原生Apps Script API授權仍是實際阻塞：官方projects.updateContent可替換HEAD（https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent），需啟用Apps Script API並授予應用script.projects等必要scope（https://developers.google.com/apps-script/api/how-tos/enable）；當前Drive connector無原生Script寫入/執行action。此輪未嘗試繞過授權或付費、未修改任何正式Script或觸發器。不能只因可以讀備份就當作可寫。
+### 第一次真實雲端執行（2026-12-08 22:32 台北時間）
+- 作者回報開啟Apps Script API、建立獨立Novel V5專案、貼上最新版Code、設定隔離參數及專用90天GitHub token（不記錄秘密或私有ID）；執行畫面顯示開始22:32:09，22:32:18輸出 `{"status":"DEFERRED_RETRY_REQUIRED","reason":"ISOLATION_PROVIDER_RATE_LIMIT","retryAt":1796743938193,"requests":{"fetch":2,"drive":2,"blob":0}}`，22:32:20執行完畢。這是作者截圖提供的實際運行證據，非mock。隔離候選在雲端啟動並進入配額保護；尚未成功傳輸44-byte Git原生文字，沒有REPRESENTATION_VERIFIED。單獨讀回新Script source時Drive connector HTTP403，不能宣稱安裝hash已核驗。
+- retryAt換算2026-12-08 23:32:18.193台北時間。一小時冷卻與目前程式對每日配額類錯誤的判定吻合；依執行路徑推測第二次UrlFetch時受到限制，但紀錄未保存服務名稱與完整錯誤，不能確認根因。正式V3若仍持續消耗同帳號服務配額，可能影響隔離執行；不能保證23:32後實際配額重置。未達自訂40次上限，非V5本次處理量過大。不要刪cooldown、改token、反覆重跑或擅停正式V3來繞過限制。
 ### 唯一現行下一步
-1. **安裝及執行已組裝的隔離傳輸bundle（不替換V3）。** 已完成效率優化的程式收尾，不重做前階段。先取得實際原生Script編輯授權（使用者需明確授權、選擇隔離專案，不交付token到chat）；若無法取得，明確BLOCKED並交付現成私人匯入包與最小必要操作，避免持續堆疊mock。先核對目標Script ID、原內容備份與無正式觸發器；寫入完整Code+manifest，readback hash；私有fixture設定、專用權限及token；執行synthetic文字/PNG雙向、重跑/中斷及收據，記錄實際API耗量。獨立Git-origin raw文字仍未完成，應以真raw輸送驗收，不以Docs等價替代。
-2. B層整合真實清冊/增量、registry、policy、new project、native bundle、語義及閱讀索引。隔離bundle尚不包含ledger/drive_inventory/semantic，故A傳輸通過不能代表B；正式日配額、跨批增量及完整資料發現要另驗。可合理並行不受部署阻塞的實作，但不能假裝A完成。
-3. 所有正式功能及真實驗收完成後才備份、分批切換正式V3，確認排程與全庫差分及可讀性；依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE，未知/缺件/錯分/無驗收證據不得宣告成功。
-本輪狀態：效率隔離候選BUILT_STAGED_NOT_DEPLOYED；整體PARTIAL；正式V3及小說Canon未改。歷史紀錄保留於main 2a8fbc892004278b74ee3ffefd7b8e92133c9076 的CURRENT.md Git歷史與開發驗收JSON。
+1. 保留已建立隔離專案及設定。冷卻到期後由作者在編輯器重跑novelV5RunIsolatedTransport一次，選擇目前github_text fixture；不得直接部署正式版。若仍限流，檢查同帳號V3實際配額錯誤、觸發器與服務消耗，必要時改善診斷lane；不將一小時冷卻當官方重置承諾。任何暫停正式排程或變更資源策略須先說明影響及取得必要授權。可並行不受阻的B層整合工作。
+2. 成功後讀回隔離Drive的raw文字、私有journal/event，對照Git固定blob、44 bytes及SHA256；確認重跑不重複、圖片與反向source-only寫入、來源版本、讀回、中斷和配額耗量。再核驗已安裝Code+manifest與正式V3未變；沒有真實收據不得標A驗收完成。A僅最小傳輸，非整體V5。
+3. B層整合真實清冊/增量、registry、policy、new project、native bundle、語義及閱讀索引；隔離bundle尚不包含ledger/drive_inventory/semantic，正式每日配額、跨批增量及完整資料發現仍須實作/驗收。
+4. 全部功能與雲端驗收後才備份、分批切換正式V3，依SYNC_FULL_GOAL_GATE及SYNC_READING_QUALITY_GATE核對全庫差分及閱讀品質。
+狀態：ISOLATION_EXECUTED_RATE_LIMIT_DEFERRED；整體PARTIAL。作者已手動完成設定，不需要再次建立專案或token。歷史停點見main 5c78002c1ef2019fae2e1c9df27a04226d55e916 的CURRENT.md及開發驗收JSON。
