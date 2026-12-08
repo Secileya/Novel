@@ -1,0 +1,43 @@
+{
+  "status": "PARTIAL",
+  "base": "1ba631dca68d082915b54031f7167178ec224a6d",
+  "scope": "offline mock provider and checkpoint; deterministic test digest; real main metadata scan separately",
+  "tests": [
+    "all root and nested files inventoried",
+    "canonical-looking path read-only classification hint",
+    "unproven replica not silently excluded",
+    "derived path without proof held",
+    "root source not lost",
+    "unknown project retained",
+    "same ref no tree reads or writes",
+    "new commit same tree updates only header",
+    "exact provenance revision changes reclassify same tree",
+    "addition modification removal exact delta",
+    "modified replica retained for conflict review",
+    "deletion preserves metadata",
+    "duplicate blob cannot imply unique rename",
+    "immutable prior checkpoint preserves old version",
+    "restored path retains identity",
+    "truncated tree cannot cause false removal",
+    "head movement prevents false latest snapshot",
+    "pointer interruption fails closed",
+    "old snapshot survives interrupted commit",
+    "duplicate tree path rejected",
+    "missing parent tree rejected",
+    "path traversal rejected",
+    "symlink not followed",
+    "submodule not followed",
+    "unverified receipt no echo exclusion",
+    "unique exact rename suggestion not binding move",
+    "pinned metadata-only API paths",
+    "arbitrary branch rejected"
+  ],
+  "remaining": [
+    "Real private persistence/cloud budget and runner installation",
+    "Truncated tree bounded resumable nonrecursive traversal",
+    "Receipt-backed provenance adapter (current GAS lookup intentionally unwired)",
+    "Actual reverse raw byte transfer, project index and new project registration",
+    "Other branch scopes explicitly authorized; no full-repo history guarantee"
+  ],
+  "productionChanged": false
+}
