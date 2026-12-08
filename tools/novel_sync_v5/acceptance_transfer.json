@@ -13,7 +13,10 @@
     "bad destination readback no index",
     "index failure not reported complete",
     "resume index without duplicate blob",
-    "conflicting immutable path never overwritten"
+    "conflicting immutable path never overwritten",
+    "missing private receipt blocks writes",
+    "revocation after commit blocks index, keeps actual historical write visible in journal",
+    "source change after commit prevents stale index"
   ],
   "scope": "mock transport executor, actual separate connector fixture transfer not automatic executor or scheduled Apps Script",
   "validationBranch": "validation/novel-v5-transport-20261208",
@@ -51,6 +54,7 @@
     "independent Git-origin text transfer",
     "native bundle and large files",
     "actual production deploy and cloud automation",
-    "index/difference adapter must be idempotent"
+    "index/difference adapter must be idempotent",
+    "cross-service race: after-commit revocation cannot erase public Git history; stop index and record"
   ]
 }

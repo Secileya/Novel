@@ -27,7 +27,7 @@ function execute(V,A,C,io,request){
   // Private bytes must survive every public-write failure. Adapter is create-only
   // and returns readback evidence, not merely a successful upload response.
   var saved=io.preservePrivate(jid,live);
-  if(!saved||saved.sha256!==rep.sha256||saved.readbackVerified!==true)return record('PRIVATE_PRESERVATION_PENDING');
+  if(!saved||saved.sha256!==rep.sha256||saved.readbackVerified!==true||typeof saved.receiptId!=='string'||!saved.receiptId)return record('PRIVATE_PRESERVATION_PENDING');
   record('PRIVATE_VERIFIED',{privateReceipt:saved.receiptId});
   function hold(reason){return record('PRIVATE_PENDING',{reason,privateReceipt:saved.receiptId});}
   var state=io.loadControl(),trusted=io.evidence(live,state);
@@ -58,7 +58,11 @@ function execute(V,A,C,io,request){
   }
   var read=io.readDestination(action.path);
   if(!read||read.bytes.length!==rep.bytes||io.digestBytes(read.bytes)!==rep.sha256)return record('DESTINATION_READBACK_PENDING',{path:action.path,privateReceipt:saved.receiptId});
-  if(!io.liveMatches(live.source,rep,io.evidence(live,io.loadControl())))return record('HISTORICAL_VERSION_VERIFIED_SOURCE_CHANGED',{path:action.path,privateReceipt:saved.receiptId});
+  var after=io.loadControl(),afterEvidence=io.evidence(live,after);
+  if(!afterEvidence||!io.liveMatches(live.source,rep,afterEvidence))return record('HISTORICAL_VERSION_VERIFIED_SOURCE_CHANGED',{path:action.path,privateReceipt:saved.receiptId});
+  if(C.revalidate(V,A,after,live.source,classification,rep,afterEvidence,grant.grant).status!=='CURRENT_GRANT_VERIFIED')return record('HISTORICAL_VERSION_VERIFIED_POLICY_CHANGED',{path:action.path,privateReceipt:saved.receiptId});
+  // Revocation after a public write cannot unpublish the already committed bytes.
+  // Record the event and stop further writes; owner-controlled remediation is separate.
   var receipt={key,version:live.source.version,sha256:rep.sha256,label:rep.label,path:action.path,projectId:project.id,privateReceipt:saved.receiptId,destinationReceipt:read.receiptId,authority:'SOURCE_ONLY'};
   if(!receipt.destinationReceipt)throw Error('destination receipt missing');
   record('DESTINATION_VERIFIED_INDEX_PENDING',receipt);
