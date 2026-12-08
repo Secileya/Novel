@@ -13,7 +13,7 @@
 ## 版本與證據
 - 正式運行 V3，5 分鐘觸發；完整線上原碼及回滾原生副本已核驗，V3 Code SHA256: 1f661dc3a784b40cc28977ff6a30cc4f3e2727c4b5405e740023fe9aa3a17645。最近一次核驗的狀態不是此刻線上狀態，部署前重新取得。
 - V4/PR #28：repair/stingray-reconcile-20261202，已有修復、分類候選、閱讀模組、整合器、配額補丁與測試；未正式部署。原始 V4 候選 SHA256: 423c8152b0a6a0dc7b10d9d753839b783ee640c0e4b9d7fd5b134c795d228c6b，配額補丁另見 5f26b9f27d0821c70ef102319fb9354acf604af4。兩份真實閱讀樣本已完成雲端格式驗證，非自動排程驗收。
-- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個專案/設定集合、5239 檔。最新已核驗開發提交 8170d87d10ba1da3333ddf77fc04e0cc27313003，增量盤點與持久化 d27abf3430afc649f5b5874114a9009da44f57bb、重掃恢復 24e40898cc24742ffb8389215b439ec09d07848c、範圍授權 8170d87d10ba1da3333ddf77fc04e0cc27313003。原始碼讀回後四組 83 項離線測試全部通過（持久化用已通過標準向量的SHA256）。不要盲目合併整個 PR #28。
+- V5 開發分支：development/novel-sync-v5，起始 main 9076fdfe58545f4dce072ba76c188559270c9753，21 個既有專案/設定集合、5239 檔（起始快照）。最新已核驗開發提交 0023faa7635781365170ae5554fee8d0b884b214，private control 9440362b37522fdcae23ae66602fbfc3e7565ec9、語義worker 1c3f95dde4b9d04773b4fb34b34d9badf1b546f9，實際標題回歸修正 0023faa7635781365170ae5554fee8d0b884b214。前輪83項離線測試及本輪新增33項（Git讀回、真SHA256標準向量驗證，外部接口仍為mock），累計116項；不代表雲端驗收。不要盲目合併PR #28。
 - 最近一筆實際同步索引：2026-12-08 16:59 台北，5030 VERIFIED_DRIVE、209 EXCLUDED_DERIVED_OR_HISTORY、正向待映射 0；反向待處理101、錯誤382（373舊映射錯誤、8 URL Fetch 配額、1封存）。這只是歷史快照，不是 V5 驗收。
 
 ## 實作優先順序（可依證據重排）
@@ -31,15 +31,23 @@
 ## 每輪接續
 讀最新 main AGENTS.md 與本頁，讀最新 V5 開發分支的 README/測試/提交，再核對實際 Drive/Script 狀態。更新本頁時使用最新 main SHA 的比較式寫入，避免覆蓋其他對話；保留原有規則。此入口優先於歷史工程施工順序，但不撤銷其他創作規則、保全規則與硬驗收閘門。
 
-## 最新實作停點（2026-12-08，本輪已核驗）
-- 已建立21個既有專案永久ID，初始映射由實際main完整tree產生，尚未部署為執行中的registry。政策核心計畫僅新增來源版本檔，設定差異不改Canon；同名/跨作/授權/格式/原件雜湊/新作註冊規則測試30項。實際根目錄唯讀盤點59項：8資料夾、51檔；14有名稱線索、45未分類，尚未做語義、全庫掃描或排除判斷。未分類不等於創作缺件，也不等於無關文件。
-- 清冊狀態機16項測試：先取變更起始游標、逐頁盤點、重播並行變更再宣告範圍盤點完成、CAS防舊進度覆蓋、游標過期重掃、保留歷史、收據綁定原始版本/表示格式/兩端雜湊、重複事件保留已驗表示。測試為模擬，尚無持久化adapter、實際changes API或分片儲存。修正重複事件狀態名稱不一致及拒絕prototype類型鍵值。
-- 下一施工點：優先把兩個核心連入真正的私人持久化registry/ledger與Drive changes API，制定可重用的創作公開範圍政策及每版授權證據產生器（避免逐檔人工批准），建立可驗證的來源綁定、GitHub檔案改名身分、世界線及新作聚類。AI模型尚未接入；模型回傳不能自行設定trusted。圖像目前僅原始格式入庫計畫，未做真實雙向測試。原生bundle目前只是政策證據要求，未實作完整匯出；大型檔暫留私人待處理。現行20MiB僅候選閘門，可替換，不視為作者要求的最終限制。
-- 執行器仍需驗證私人保存、CAS、來源live版本、目標讀回與索引原子/可恢復；不能把plan當成實際寫入。全部正式V5雲端驗收及部署尚未完成，V3仍運行。本輪僅修改GitHub工程入口與開發分支，不修改任何故事文件、正式Script、觸發器、公開權限或付費API。
+## 唯一現行施工停點（2026-12-08）
 
-## 後續實作停點（2026-12-08，覆蓋前一節的下一施工點）
-- 已實作16分片的不可變checkpoint與manifest/pointer交易、版本CAS、讀回雜湊、重用未變分片、舊指標保全；Apps Script Advanced Drive adapter（先start token再list再changes replay；共用硬碟獨立scope及roster；shortcut與name/parent版本保存；失效游標重掃且保留舊收據）。實作owner-only資料夾檢查、單一Script writer ID及ScriptLock儲存adapter，尚未在實際Apps Script執行，沒有開啟新觸發器或正式盤點。32 policy +16 ledger +22 persistence +13 authority=83 項離線測試從Git讀回重跑通過；持久化此次以自測標準向量的真SHA256測試，外部API/儲存仍為mock。
-- 實際Drive connector唯讀三範圍：root 59項（14名稱線索），全球劇變重啟工作區4項（0線索），晨曦來源工作區40項（8線索），共103項、22線索、81未具線索。三批均返回無下一頁；不等於全域盤點，尚未讀正文，connector不提供原生version欄位，不能用結果冒充changes API、排除證明或原件驗收。未公開私人檔案名稱或內容。
-- 可重用scope授權發行器已實作：核准的來源/資料夾及子資料夾、目的project、MIME/大小、即時來源版本及雜湊、核驗祖先、內容安全掃描；拒絕優先，授權與registry revision綁定。未配置任何實際allow規則、未發行實際公開授權。需後續基於作者的創作範圍授權和真實來源證據配置，不依賴逐檔人工搬移。當前模型回覆無權發行授權。
-- 主動發現限制：分片store現仍整體讀取16個分片並在CAS內重讀，配額成本可能過高，需真實壓測並改進lazy shard/journal、分片大小超限與歷史checkpoint垃圾回收。ScriptLock只保證同一Script，跨Script不得共享寫入者；權限檢查與實際原生部署尚未核驗。持久registry尚缺adapter；scope政策仍需私有持久化/撤銷及執行前重驗最新policy revision；真正語義/圖片服務尚缺；自動新作聚類與同名不同作品未完整實作。現階段不要部署未整合模組。
-- 下一步優先：實作可信來源綁定與private registry/scope policy持久化、可重用的授權證據adapter與撤銷；用既有真實已入庫來源做版本及歸屬核對，然後實作語義分類cache/evidence adapter及安全執行器。可依資源與新證據調整架構（作者允許），但不可將這些離線結果當作實際自動同步。原本V3/既有作品無改動。整體PARTIAL。
+### 已實作且核驗的候選程式（未上線）
+- 專案 registry 21永久ID、來源保全政策、設定衝突只增原件；32 policy 測試；16 ledger 測試。分片不可變checkpoint、manifest/pointer CAS、Drive changes 增量adapter與游標失效重掃，共22 persistence測試。公開範圍授權發行器13 authority測試。前輪提交8170d87d10ba1da3333ddf77fc04e0cc27313003。
+- 本輪 private control_state.js：使用不可變store保存registry、scope policy、精確版本綁定及撤銷紀錄。已驗證的舊版本在新版本僅作歸屬線索；再授權需重發並核對最新policy/registry revision。模型不能授予權限；仍需執行器持鎖及寫入前 live recheck，不宣稱跨服務原子性。
+- semantic_evidence.js：本地名稱線索、逐段原文引用驗證、provider-neutral structured output request及注入式worker，依來源/版本/digest/表示格式、registry、模型與政策版本建快取鍵；送出前需要對應來源的獨立資料處理授權、費用/資料保護/服務條款核准、真正來源digest與live版本核對，持久預留額度後才呼叫；拒絕/失敗保留來源與待核狀態。尚未配置外部模型、實際私有cache/budget adapter或發出API請求，沒有付費。
+- 本輪33項control/semantic測試從Git讀回重跑通過，SHA256自測標準向量通過；網路、私人儲存與模型接口為mock。累計116項（前輪83未改的回歸組、本輪33）。開發分支 acceptance_control_semantic.json 保留實際測試範圍。
+
+### 真實資料證據
+- 本輪讀取5份既有原件的Drive可讀全文和各自GitHub專案現存全文：十日終焉3、方九×莉雅1、末世莉月1，5/5字串一致；同名兩份總帳仍是兩個獨立版本/來源。connector未提供原生version，沒有發行正式live綁定或公開grant；文字一致不等同native bundle或附件驗收。
+- 真實本地標題試跑3份：第一版僅1份正確、十日終焉2份錯指家庭總檔；修正空格、書名號及正文引用後2份正確、末世莉月因工作規則前言變未判定；再修正前8個非空、具標題形狀的有限行之後，3/3正確唯一作品線索。僅標題證據，非AI分類或正式入庫。無標題正文及多世界線仍需內容/來源/獨立證據，不以角色名替代。
+- 先前真實metadata probe：root59項14線索、全球劇變重啟4項0線索、晨曦來源40項8線索，共103項，81無名稱線索；三範圍非完整盤點，connector無version及changes token。V3真實運行索引仍需每次部署前刷新。
+
+### 下一個優先施工點
+1. 不再只堆疊純規則：安全執行器與真實隔離雙向傳輸。先用非敏感合成文字/圖片fixture在隔離Drive與GitHub測試原始bytes兩向、不同版本、重跑/中斷、拒絕覆寫Canon；將private control、checkpoint、source plan、grant revalidate串成實際可恢復工作，不將手動fixture測試計作正式排程驗收。大型檔、原生表示與圖片另驗。
+2. 將owner-only store與私有registry/scope政策、來源stable read、live ancestry、cache/budget persistent reserve連接真實adapter；調整16分片全量重讀的配額負擔、重掃及checkpoint生命周期。單writer ScriptLock非跨Script鎖；不得共享寫入者。
+3. AI provider須先核對使用資格、條款及資料保護，不擅自開通付費/外傳私人創作。Gemini官方structured output文檔 https://ai.google.dev/gemini-api/docs/structured-output 及條款 https://ai.google.dev/gemini-api/terms 已查，當前條款明列API使用資格及專業/商業用途限制，不能假定適合本人的私人創作情境。架構保持provider-neutral，可改用符合用途及授權的服務或本地處理。新作多文件聚類、同名不同作、圖片語義及長文上下文仍未完成。
+4. 取得原生Apps Script寫入/執行接口，使用完整source與manifest備份、隔離真實雲端驗收，再正式部署和全庫差分。可調整順序、工具及底座，不能降低完整性目標。
+
+歷史接續紀錄保留於前一版 main ca69d921aa5656cfc7b675fb5c127cc8787f240e 的 CURRENT.md（Git歷史）及各開發驗收JSON；以上才是本輪現行停點。未改V3、排程、小說Canon、公開權限或付費API。整體PARTIAL。
