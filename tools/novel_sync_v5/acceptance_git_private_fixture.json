@@ -1,0 +1,31 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "e2c9ad8a3d095fafafc03447b4ee7f0f02c3121b",
+  "scope": "actual synthetic validation Git commit replay through pinned locator and raw verifier; not live GAS or destination write",
+  "fixture": {
+    "commit": "24cdc6b237891c3307acbe38f6fd961d36e115fc",
+    "path": "tools/novel_sync_v5/validation_fixtures/github-origin.txt",
+    "blob": "f117ee8d44e75505b036a5ffff27b1d1b99e6c62",
+    "bytes": 44,
+    "sha256": "0f41123410a0b7a45410488f7aeb05bb70b6fff474adad3e03161d8990901218",
+    "crlfPreserved": true,
+    "gitSha1AndSha256Verified": true,
+    "gitResponses": 6
+  },
+  "method": "Git connector returns decoded UTF-8 text for this blob rather than JSON/base64; reconstruct original bytes and independently verify Git blob SHA1 and SHA256 using standard test vectors. Replay actual commit/tree responses and bytes through new candidate locator and raw verifier. Previous A live destination provider SHA256 matches; no new Drive write.",
+  "offline": {
+    "new": 31,
+    "inventoryRegression": 28,
+    "total": 59,
+    "historicalCumulative": 406,
+    "other255NotRerun": true
+  },
+  "limitations": [
+    "Git private runtime not installed, no real owner read policy configured, no automatic real-content read or write",
+    "Current raw size cap 1 MiB; deep paths over 48 segments held; native/LFS and large objects pending",
+    "Receipt checksums and status stored privately; actual source project destinations, cross-direction provenance and reading index pending",
+    "Stable key and mock retry recover lost create response; real Drive list eventual consistency, durable create-intent/preallocated ID and periodic object audit still need work",
+    "One shard and at most one job per step; idle core skips blob reads but runtime identity and folder checks still have cost; live quota not measured"
+  ],
+  "productionChanged": false
+}
