@@ -1,0 +1,57 @@
+/* B metadata-only isolated runner: explicit opt-in, no Git token, no content
+ * reads except its own checkpoint objects, no source writes, no trigger.
+ * This entrypoint is not installed in the user's running A transport bundle.
+ */
+var NovelV5InventoryRuntime=(function(){
+'use strict';
+function validId(x){return typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x);}
+function config(c,scriptId){
+ if(!c||c.enabled!==true||c.metadataScopeApproved!==true||c.writerId!==scriptId||!validId(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!validId(x))||c.scope!=='user'||c.mode!=='METADATA_ONLY')throw Error('explicit isolated metadata config required');
+ return c;
+}
+function step(L,S,D,io,provider,epoch){
+ // All state reads and mutations are performed under the one writer lock.
+ // Store transactions use a lock adapter that is reentrant only inside this
+ // invocation. Do not let other scripts share the writer storage folder.
+ return io.lock(()=>{
+  var scoped=Object.assign({},io,{lock:fn=>fn()});
+  var store=S.build(scoped,'inventory_user');
+  // The storage namespace is distinct from A's journal, but Drive scope is user.
+  // Map the persisted namespace transparently rather than alter provider scope.
+  var adapted={
+   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(store.loadHeader()),
+   transaction:(rev,fn)=>unwrap(store.transaction(rev,s=>wrap(fn(s?unwrapState(s):null)))),
+   transactionKeys:(rev,keys,fn)=>unwrap(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s)))))
+  };
+  function unwrapState(s){return Object.assign({},s,{scope:'user'});}
+  function wrap(s){return Object.assign({},s,{scope:'inventory_user'});}
+  function unwrap(o){return o&&o.state?Object.assign({},o,{state:unwrapState(o.state)}):o;}
+  var result=D.tick(L,adapted,provider,'user',epoch);
+  var header=adapted.loadHeader();
+  return {status:result.status||'INVENTORY_PAGE_COMMITTED',phase:header.state.phase,revision:header.state.revision,metadataCoverage:header.state.phase==='LIVE'&&header.state.complete?'USER_SCOPE_LIST_AND_REPLAY_COMPLETE':'INCOMPLETE',overall:'PARTIAL'};
+ });
+}
+return {config,step};
+})();
+function novelV5RunInventoryIsolated(){
+ var props=PropertiesService.getScriptProperties();
+ if(props.getProperty('NOVEL_V5_INVENTORY_ENABLED')!=='true')throw Error('inventory isolation disabled');
+ var cfg=NovelV5InventoryRuntime.config(JSON.parse(props.getProperty('NOVEL_V5_INVENTORY_CONFIG')||'null'),ScriptApp.getScriptId());
+ if(novelV5ActiveBudget_)throw Error('nested budget');
+ var k='NOVEL_V5_INVENTORY_DRIVE_RETRY_AT';
+ var budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(k),u=>props.setProperty(k,String(u)),{ms:180000,fetch:0,drive:100,blob:40});
+ novelV5ActiveBudget_=budget;
+ try{
+  budget.check();
+  var D={
+   Files:{list:o=>novelV5Call_('drive',()=>Drive.Files.list(o))},
+   Changes:{getStartPageToken:o=>novelV5Call_('drive',()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_('drive',()=>Drive.Changes.list(t,o))},
+   Drives:{list:o=>novelV5Call_('drive',()=>Drive.Drives.list(o))}
+  };
+  var io=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
+  var result=NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,NovelV5Drive,io,NovelV5Drive.create(D,cfg.controlIds),Utilities.getUuid());
+  var safe=Object.assign({},result,{requests:budget.counts()});console.log(JSON.stringify(safe));return safe;
+ }catch(e){if(e&&e.v5Deferred){var deferred={status:'INVENTORY_DEFERRED',reason:e.message,retryAt:e.retryAt||null,requests:budget.counts()};console.log(JSON.stringify(deferred));return deferred;}throw e;}
+ finally{novelV5ActiveBudget_=null;}
+}
+if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5InventoryRuntime;

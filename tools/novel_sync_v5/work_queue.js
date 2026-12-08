@@ -67,46 +67,50 @@ function settle(s,expected,id,nonce,now,result){
  }else throw Error('unknown work result');
  n.rows[id].work=w;n.revision++;return n;
 }
-function tick(store,worker,nonce,now,ttl,process,limit,clock){
+function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  // Full audit scans should not be used per job. Caller supplies a bounded
  // selected shard view; this helper consumes one selected source ID.
  var loaded=store.loadHeader();if(!loaded)return {status:'NO_INVENTORY'};
  var s=loaded.state;if(s.phase!=='LIVE'||!s.complete)return {status:'INVENTORY_PENDING'};
  if(!idOk(limit))throw Error('source ID required');
  var id=limit,claimResult;
- try{claimResult=store.transactionKeys(s.revision,[id],x=>claim(x,s.revision,id,worker,nonce,now,ttl));}catch(e){return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
+ if(selection&&selection.revision!==s.revision)return {status:'WORK_CURSOR_RECHECK'};
+ try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl);if(selection)n.workCursor=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
  var row=claimResult.state.rows[id],result;
  try{result=process({scope:s.scope,id,version:row.version,metadata:cp(row),leaseNonce:nonce});}
- catch(e){return {status:'LEASED_RECOVERY_REQUIRED'};}
+ catch(e){if(e&&e.v5Deferred)throw e;return {status:'LEASED_RECOVERY_REQUIRED'};}
  // A provider may have committed even if the worker lost its response.
  // Never settle a stale lease. The executor's immutable destination readback
  // makes a later recovery safe.
  var at=typeof clock==='function'?clock():result&&result.finishedAt;
  if(!Number.isFinite(at)||at<now)return {status:'LEASED_RECOVERY_REQUIRED'};
  try{var latest=store.loadHeader();var done=store.transactionKeys(latest.state.revision,[id],x=>settle(x,latest.state.revision,id,nonce,at,result));return {status:done.state.rows[id].work.status,id};}
- catch(e){return {status:'SETTLEMENT_RECHECK_REQUIRED'};}
+ catch(e){if(e&&e.v5Deferred)throw e;return {status:'SETTLEMENT_RECHECK_REQUIRED'};}
 }
-/* Rotate through one bounded shard per scheduling step, with the cursor stored
- * in the ledger header. Empty shards also advance. Header CAS prevents a stale
- * shard snapshot from selecting work after a concurrent inventory mutation.
- * The actual worker still has to use source-version fencing and immutable I/O.
+/* Scan a pinned manifest, advancing the durable cursor only when a lease is
+ * actually claimed. Empty shards are read once per pass, not written.
+ * A full idle pass can be cached by revision and earliest eligibility time.
  */
-function next(store,worker,nonce,clock,ttl,process){
- if(typeof clock!=='function'||typeof store.loadShard!=='function')throw Error('bounded store/clock required');
- var hdr=store.loadHeader();if(!hdr)return {status:'NO_INVENTORY'};
- var st=hdr.state;if(st.phase!=='LIVE'||!st.complete)return {status:'INVENTORY_PENDING'};
- var cursor=st.workCursor||{shard:0,after:null};
- if(!Number.isSafeInteger(cursor.shard)||cursor.shard<0||cursor.shard>=store.shardCount)throw Error('invalid work cursor');
- var page=store.loadShard(cursor.shard);
- if(page.state.revision!==st.revision)return {status:'WORK_CURSOR_RECHECK'};
- var ids=candidates(page.state,clock(),1,cursor.after),id=ids[0]||null;
- try{
-  store.transactionKeys(st.revision,[],x=>{x.workCursor=id?{shard:cursor.shard,after:id}:{shard:(cursor.shard+1)%store.shardCount,after:null};x.revision++;return x;});
- }catch(e){return {status:'WORK_CURSOR_RECHECK'};}
- // If interrupted after cursor advance but before claim, the next rotation
- // rediscovers the unclaimed row. No separate enqueue cursor can lose it.
- if(!id)return {status:'SHARD_ADVANCED',shard:cursor.shard};
- return tick(store,worker,nonce,clock(),ttl,process,id,clock);
+function next(store,worker,nonce,clock,ttl,process,idle){
+ if(typeof clock!=='function'||typeof store.scan!=='function')throw Error('pinned store/clock required');
+ var at=clock(),pick=store.scan((st,read)=>{
+  if(!st)return {status:'NO_INVENTORY'};
+  if(st.phase!=='LIVE'||!st.complete)return {status:'INVENTORY_PENDING'};
+  if(idle&&idle.revision===st.revision&&Number.isFinite(idle.until)&&at<idle.until)return {status:'IDLE_CACHED',revision:st.revision,until:idle.until};
+  var c=st.workCursor||{shard:0,after:null},earliest=Infinity,first=null;
+  if(!Number.isSafeInteger(c.shard)||c.shard<0||c.shard>=store.shardCount)throw Error('invalid work cursor');
+  for(var i=0;i<store.shardCount;i++){
+   var idx=(c.shard+i)%store.shardCount,p=read(idx);if(i===0)first=p;
+   var ids=candidates(p,at,1,i===0?c.after:null);
+   if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:idx,after:ids[0]}};
+   Object.keys(p.rows).forEach(id=>{var r=p.rows[id],v=work(p,r);if(!unavailable(r)&&r.epoch===p.epoch&&v){var when=v.status==='RETRY'?v.retryAt:v.status==='LEASED'?v.expires:Infinity;if(when>at)earliest=Math.min(earliest,when);}});
+  }
+  // Wrap the starting shard so a changed/new item before the last ID is found.
+  if(c.after){var ids=candidates(first,at,1,null);if(ids.length)return {id:ids[0],revision:st.revision,cursor:{shard:c.shard,after:ids[0]}};}
+  return {status:'IDLE',revision:st.revision,until:Math.min(earliest,at+300000)};
+ });
+ if(!pick.id)return pick;
+ return tick(store,worker,nonce,clock(),ttl,process,pick.id,clock,pick);
 }
 function reconsider(s,expected,id,reason){
  if(s.revision!==expected||!['POLICY_CHANGED','REPRESENTATION_READY','OPERATOR_REVIEW'].includes(reason))throw Error('reconsideration invalid');

@@ -1,0 +1,28 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "metadata scope explicitly approved",
+    "wrong writer denied",
+    "real runner contract initializes before listing",
+    "pointer interruption does not publish partial list",
+    "list page resumed",
+    "terminal replay reaches user metadata coverage",
+    "control direct child excluded",
+    "idle poll no new manifest",
+    "claim and cursor commit together",
+    "idle full pass one manifest plus sixteen shards, zero writes",
+    "revision-scoped idle hint avoids rescanning",
+    "retry deadline invalidates idle hint"
+  ],
+  "priorQueue": 11,
+  "priorRotation": 7,
+  "scope": "metadata-only Apps Script entrypoint with mock service and durable store; syntax combined modules checked; no installed execution",
+  "guard": "explicit metadata approval; user scope only; no Git/contents writes or source content reads; dedicated private storage; own direct child exclusion",
+  "remaining": [
+    "shared-drive roster runner",
+    "folder subtree/control moves and authoritative exclusion review",
+    "actual raw source worker",
+    "persistent idle hint adapter and receipt compaction",
+    "real cloud execution; A remains installed unchanged"
+  ]
+}

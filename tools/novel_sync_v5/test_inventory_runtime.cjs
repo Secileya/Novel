@@ -1,0 +1,30 @@
+'use strict';
+function run(L,S,D,W,R,digest){
+ const out=[],ok=(v,n)=>{if(!v)throw Error(n);out.push(n);},fails=(f,n)=>{let e=false;try{f()}catch(_){e=true;}ok(e,n);};
+ let objects={},heads={},seq=0,reads=0,writes=0,locked=false,failHead=false;
+ const io={digest,head:s=>heads[s]||null,setHead:(s,p)=>{if(failHead)throw Error('interrupted');heads[s]=p},put:(s,raw)=>{writes++;let id='o'+(++seq);objects[id]=raw;return id},get:id=>{reads++;return objects[id]},lock:f=>{if(locked)throw Error('nested lock');locked=true;try{return f()}finally{locked=false;}}};
+ const cfg={enabled:true,metadataScopeApproved:true,writerId:'writer',folderId:'control',controlIds:['control'],scope:'user',mode:'METADATA_ONLY'};
+ R.config(cfg,'writer');fails(()=>R.config({...cfg,metadataScopeApproved:false},'writer'),'metadata scope explicitly approved');
+ fails(()=>R.config(cfg,'wrong'),'wrong writer denied');
+ let provider=D.create({Files:{list:()=>({files:[{id:'x',version:'1',name:'chapter',mimeType:'text/plain',parents:['root']},{id:'own',version:'1',parents:['control']}]})},Changes:{getStartPageToken:()=>({startPageToken:'c0'}),list:(t)=>({changes:[],newStartPageToken:'c1'})}},['control']);
+ let step=()=>R.step(L,S,D,io,provider,'epoch1');
+ ok(step().phase==='LIST','real runner contract initializes before listing');
+ failHead=true;fails(step,'pointer interruption does not publish partial list');failHead=false;
+ ok(step().phase==='REPLAY','list page resumed');
+ ok(step().metadataCoverage==='USER_SCOPE_LIST_AND_REPLAY_COMPLETE','terminal replay reaches user metadata coverage');
+ let native=S.build(io,'inventory_user'),state=native.load().state;ok(state.rows.x&&!state.rows.own,'control direct child excluded');
+ ok(step().status==='NO_CHANGE','idle poll no new manifest');
+ // Exercise queue selection on the same store, with a user-scope view for standalone work tests.
+ let store=S.build(io,'user');store.transaction(null,()=>L.init('user','c0','e1'));
+ store.transactionKeys(0,['x'],s=>L.listPage(s,0,null,{items:[{id:'x',version:'1',parents:[],name:'x',mime:'text/plain'}],next:null}));
+ store.transaction(1,s=>L.changes(s,1,'c0',{items:[],final:'c1'}));
+ let at=1000,process=()=>({status:'RETRY',retryAt:9000,reason:'fixture'});
+ ok(W.next(store,'worker','nonce',()=>at,10000,process).status==='RETRY','claim and cursor commit together');
+ writes=0;reads=0;let idle=W.next(store,'worker','nonce2',()=>at,10000,process);
+ ok(idle.status==='IDLE'&&writes===0&&reads===17&&idle.until===9000,'idle full pass one manifest plus sixteen shards, zero writes');
+ reads=0;let cached=W.next(store,'worker','nonce3',()=>at,10000,process,idle);
+ ok(cached.status==='IDLE_CACHED'&&reads===1&&writes===0,'revision-scoped idle hint avoids rescanning');
+ at=9000;ok(W.next(store,'worker','nonce4',()=>at,10000,()=>({status:'RETRY',retryAt:15000}),idle).status==='RETRY','retry deadline invalidates idle hint');
+ return out;
+}
+if(typeof module!=='undefined'&&module.exports)module.exports=run;

@@ -28,9 +28,9 @@ function build(io,scope){
   var id=io.put(scope,raw);if(!good(id))throw Error('invalid stored object id');
   var ref={id,sha256};if(canonical(read(ref))!==raw)throw Error('checkpoint readback mismatch');return ref;
  }
- function loadSelected(selected){
-  var ptr=io.head(scope);if(ptr===null)return null;
-  var m=read(ptr);
+ function loadSelected(selected,pinned){
+  var ptr=pinned?pinned.ptr:io.head(scope);if(ptr===null)return null;
+  var m=pinned?pinned.manifest:read(ptr);
   if(m.schema!==1||m.scope!==scope||m.shards.length!==N||!Number.isSafeInteger(m.revision))throw Error('manifest mismatch');
   var state=Object.assign({},m.header,{rows:Object.create(null),receipts:Object.create(null)});
   if(state.scope!==scope||state.revision!==m.revision)throw Error('header mismatch');
@@ -44,6 +44,7 @@ function build(io,scope){
  function load(){return loadSelected(null);}
  function loadHeader(){return loadSelected(new Set());}
  function loadShard(i){if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]));}
+ function scan(fn){if(typeof fn!=='function')throw Error('scan callback required');var h=loadHeader();if(!h)return fn(null,null);return fn(h.state,i=>{if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]),h).state;});}
  function transact(expected,selected,fn){
   return io.lock(function(){
    var old=loadSelected(selected),rev=old?old.state.revision:null;
@@ -71,7 +72,7 @@ function build(io,scope){
   if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');
   return transact(expected,new Set(keys.map(bucket)),fn);
  }
- return {load,loadHeader,loadShard,shardCount:N,transaction,transactionKeys};
+ return {load,loadHeader,loadShard,scan,shardCount:N,transaction,transactionKeys};
 }
 return {build,canonical};
 })();
