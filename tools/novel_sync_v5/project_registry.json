@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "sourceCommit": "9076fdfe58545f4dce072ba76c188559270c9753",
+  "revision": 1,
+  "nextId": 22,
+  "projects": [
+    {
+      "id": "p00001",
+      "title": "Backrooms：無盡層級（沈耀重寫版）",
+      "path": "小說/Backrooms：無盡層級（沈耀重寫版）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00002",
+      "title": "Grave-Digger（地下戰爭同人世界線）",
+      "path": "小說/Grave-Digger（地下戰爭同人世界線）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00003",
+      "title": "五部韓漫獵人世界融合（芙蘭妮雅線）",
+      "path": "小說/五部韓漫獵人世界融合（芙蘭妮雅線）",
+      "aliases": [
+        "五部韓漫獵人世界融合"
+      ],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00004",
+      "title": "全球劇變末世（芙蘭妮雅線）",
+      "path": "小說/全球劇變末世（芙蘭妮雅線）",
+      "aliases": [
+        "全球劇變末世"
+      ],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00005",
+      "title": "劍與魔法酒館（暫名）",
+      "path": "小說/劍與魔法酒館（暫名）",
+      "aliases": [
+        "晴眠蜜庭"
+      ],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00006",
+      "title": "十日終焉×塞希莉雅",
+      "path": "小說/十日終焉×塞希莉雅",
+      "aliases": [
+        "塞希莉雅×十日終焉"
+      ],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00007",
+      "title": "家庭總檔",
+      "path": "小說/家庭總檔",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "authority_collection"
+    },
+    {
+      "id": "p00008",
+      "title": "巨構世界（法月懷造物）",
+      "path": "小說/巨構世界（法月懷造物）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00009",
+      "title": "方九×莉雅（改寫線）",
+      "path": "小說/方九×莉雅（改寫線）",
+      "aliases": [
+        "方九與莉雅對話存檔",
+        "異常大舞台｜方九與莉雅完整對話紀錄",
+        "方九與莉雅",
+        "方九×莉雅"
+      ],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00010",
+      "title": "易楓式爽文（重啟線）",
+      "path": "小說/易楓式爽文（重啟線）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00011",
+      "title": "末世莉月",
+      "path": "小說/末世莉月",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00012",
+      "title": "末世開店玩家線",
+      "path": "小說/末世開店玩家線",
+      "aliases": [
+        "晨曦"
+      ],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00013",
+      "title": "灰幕城",
+      "path": "小說/灰幕城",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00014",
+      "title": "無界宗",
+      "path": "小說/無界宗",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00015",
+      "title": "理惠",
+      "path": "小說/理惠",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00016",
+      "title": "網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）",
+      "path": "小說/網遊：賣掉裝備，我就無敵了（芙蘭妮雅改寫版）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00017",
+      "title": "網遊：重生就是最大的BUG（芙蘭妮雅改寫版）",
+      "path": "小說/網遊：重生就是最大的BUG（芙蘭妮雅改寫版）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00018",
+      "title": "輪轉之境",
+      "path": "小說/輪轉之境",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00019",
+      "title": "造物群像原創長篇_企劃資料庫",
+      "path": "小說/造物群像原創長篇_企劃資料庫",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00020",
+      "title": "都市世界觀（正史與分支）",
+      "path": "小說/都市世界觀（正史與分支）",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    },
+    {
+      "id": "p00021",
+      "title": "都市重生修仙",
+      "path": "小說/都市重生修仙",
+      "aliases": [],
+      "worldlines": [],
+      "kind": "creative_project"
+    }
+  ]
+}
