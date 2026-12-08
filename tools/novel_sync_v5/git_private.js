@@ -43,13 +43,15 @@ function provider(gh,readBlob,gitSha){
  return {head,locate,raw};
 }
 function process(G,S,env,header,row,c){
+ config(c,env.writerId);
  if(!env.held()||!header||header.scope!==G.SCOPE||header.complete!==true||header.phase!=='LIVE'||!hex40(header.head)||row.id!==G.key(env.digestText,row.path)||row.version!==row.blob+':'+row.mode)throw Error('GIT_PRIVATE_SOURCE_FENCE');
  var selected=rule(c,row);if(!selected)return {status:'PRIVATE_READ_NOT_AUTHORIZED'};
  var seal=S.canonical(c);
  function current(){try{return S.canonical(config(env.currentConfig(),env.writerId))===seal&&env.held();}catch(e){if(e&&e.v5Deferred)throw e;return false;}}
  function live(){return current()&&env.git.head()===header.head;}
  function guard(){if(!live())throw Error('GIT_PRIVATE_AUTHORITY_OR_HEAD_CHANGED');}
- if(!live())return {status:'GIT_PRIVATE_SOURCE_RECHECK'};
+ if(!current())return {status:'GIT_PRIVATE_POLICY_RECHECK'};
+ if(env.git.head()!==header.head)return {status:'GIT_PRIVATE_INVENTORY_REFRESH_REQUIRED'};
  var at=env.git.locate(header.head,row.path);
  if(!at||at.blob!==row.blob||at.type!==row.type||at.mode!==row.mode||at.bytes!==row.bytes)return {status:'GIT_PRIVATE_SOURCE_RECHECK'};
  guard();var bytes=env.git.raw(row);
@@ -95,12 +97,13 @@ function step(G,S,inventory,work,env,c){
  }
  var result;
  try{result=process(G,S,env,h,chosen,c);}catch(e){if(e&&e.v5Deferred)throw e;result={status:'GIT_PRIVATE_RETRY',reason:/^GIT_PRIVATE_[A-Z_]+$/.test(String(e&&e.message))?e.message:'PRIVATE_IO_RECHECK'};}
+ if(result.status==='GIT_PRIVATE_INVENTORY_REFRESH_REQUIRED'||result.status==='GIT_PRIVATE_POLICY_RECHECK')return {status:result.status,overall:'PARTIAL'};
  var retryAt=result.status==='PRIVATE_RAW_VERIFIED'?0:now+300000;
  if(retryAt)earliest=earliest===null?retryAt:Math.min(earliest,retryAt);
  // No unverified status replaces a previously preserved object: previous
  // checkpoint retains it, and the latest row retains the last receipt.
  mutate([chosen.id],st=>{
-  var prior=st.rows[chosen.id];st.rows[chosen.id]={id:chosen.id,version:chosen.version,policyKey:cfgKey,status:result.status,retryAt,receipt:result.receipt||prior&&prior.receipt||null};
+  var prior=st.rows[chosen.id];st.rows[chosen.id]={id:chosen.id,version:chosen.version,policyKey:cfgKey,status:result.status,retryAt,receipt:result.receipt||prior&&prior.receipt&&prior.receipt.version===chosen.version&&prior.receipt||null};
   st.shard=shard;st.after=chosen.id;st.until=0;st.earliest=earliest;return st;
  });
  return {status:result.status,overall:'PARTIAL'};

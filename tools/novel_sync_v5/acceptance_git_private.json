@@ -1,6 +1,6 @@
 {
   "status": "PARTIAL",
-  "base": "5b7399fa48ea7c27dd79c2f4e20d3231103a15de",
+  "base": "3329dbbbed7ead698ec79758db9c7392baaee34b",
   "scope": "offline mock Git and private IO; synthetic tests, deterministic test digest; actual GAS entrypoint authored, not installed",
   "tests": [
     "owner approval required",
@@ -30,14 +30,18 @@
     "idle cache no blob read",
     "verified current version not reread after rescan",
     "lost create response persists retry",
-    "retry recovers same raw without duplicate"
+    "retry recovers same raw without duplicate",
+    "stale inventory holds cursor without blob or checkpoint writes",
+    "stale inventory requests refresh",
+    "disabled policy stops before metadata or blob processing"
   ],
   "remaining": [
     "Actual owner-approved private read config and cloud runner",
     "Drive project destination and source screening/classification",
     "Receipt-backed cross-direction provenance and Drive no-echo",
     "Large files, native/LFS representations, historical commit replay",
-    "Real quota and safe retry with concurrent main updates"
+    "Real quota and safe retry with concurrent main updates",
+    "Raw retention/periodic independent audit; eventual-consistency duplicate detection and recovery"
   ],
   "productionChanged": false
 }

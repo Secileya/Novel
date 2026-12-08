@@ -20,7 +20,10 @@ function novelV5RunGitPrivateIsolated(){
     function checkFolder(){var m=services.meta(c.folderId),p=novelV5Call_('drive',()=>Drive.Permissions.list(c.folderId,{fields:'nextPageToken,permissions(type,role)',supportsAllDrives:true}));
      if(m.id!==c.folderId||m.mimeType!=='application/vnd.google-apps.folder'||m.trashed!==false||m.ownedByMe!==true||m.shared!==false||m.driveId||p.nextPageToken||!p.permissions||p.permissions.length!==1||p.permissions[0].type!=='user'||p.permissions[0].role!=='owner')throw Error('PRIVATE_FOLDER_UNVERIFIED');
     }
-    var env={writerId:writer,held:()=>held,currentConfig:cfg,digestText:io.digest,digestBytes:services.digestBytes,now:()=>Date.now(),git,
+    var env={writerId:writer,held:()=>held,currentConfig:()=>{
+      if(props.getProperty('NOVEL_V5_GIT_INVENTORY_ENABLED')!=='true'||NovelV5Store.canonical(JSON.parse(props.getProperty('NOVEL_V5_GIT_INVENTORY_CONFIG')||'null'))!==NovelV5Store.canonical(ic))return null;
+      return cfg();
+     },digestText:io.digest,digestBytes:services.digestBytes,now:()=>Date.now(),git,
      reserve:()=>budget.reserve({drive:30,blob:16,fetch:4},30000),
      preserve:(key,bytes,p,guard)=>{
       checkFolder();guard();
