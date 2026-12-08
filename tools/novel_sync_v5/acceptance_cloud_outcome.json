@@ -1,0 +1,18 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "v1 actual receipt and byte readback",
+    "corrupt archive cannot pass",
+    "snapshot changed cannot pass",
+    "lost update response retains intent",
+    "readback recovery no second update",
+    "mutation idempotent",
+    "new source not sufficient without archive/index",
+    "v2 old and new bytes, differences and latest index",
+    "missing edition blocks baseline",
+    "no mutation without verified baseline",
+    "revoked setup no mutation"
+  ],
+  "sourceBase": "9416fe93ebc5041158689ec098d1ff22f5fe418c",
+  "scope": "mock cloud outcome/readback and exact synthetic version mutation; no actual cloud write"
+}
