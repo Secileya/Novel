@@ -1,7 +1,8 @@
 {
   "status": "PARTIAL",
-  "base": "611ccdcf1fb6475f60f3aab0bfef1a99fd2c3056",
+  "base": "de3279253721bf10402a170a2e25b43ad5794cfd",
   "tests": [
+    "complete PNG chunk CRC fixture",
     "existing publication or unrelated setup denied",
     "existing config cannot be adopted silently",
     "lost creation response",
@@ -21,5 +22,6 @@
     "shared role blocks setup",
     "metadata approval explicit"
   ],
-  "scope": "mock Drive fixture setup only; actual cloud fixture not created"
+  "pngBytes": 73,
+  "scope": "mock Drive fixture setup; CRC checked actual generated PNG, no cloud create/render"
 }

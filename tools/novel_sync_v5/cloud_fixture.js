@@ -20,7 +20,7 @@ function spec(c,env){
  {role:'new',parent:'source',name:newTitle,mime:F,bytes:null},
  {role:'known_text',parent:'known',name:'第一章.txt',mime:'text/plain',bytes:text(known)},
  {role:'new_text',parent:'new',name:'第一章.txt',mime:'text/plain',bytes:text(newTitle)},
- {role:'new_png',parent:'new',name:'合成插圖.png',mime:'image/png',bytes:env.decode64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN9sAAAAASUVORK5CYII=')}
+ {role:'new_png',parent:'new',name:'合成插圖.png',mime:'image/png',bytes:env.decode64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AB5kyP8EOAJKNYaejAAAAABJRU5ErkJggg==')}
  ];
 }
 function prepare(S,env,c){
