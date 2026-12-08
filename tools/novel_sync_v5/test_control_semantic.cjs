@@ -33,10 +33,24 @@ function run(V,A,C,M,S,r,digest){
  const parts=M.chunks('a'.repeat(99)+'😀'+'b'.repeat(200),100);ok(parts.map(x=>x.text).join('')==='a'.repeat(99)+'😀'+'b'.repeat(200)&&parts[0].text.length===99,'no surrogate split or missing text');
  fails(()=>M.request(r,src,rep,parts[0],{}),'disabled provider cannot prepare request');
  const cfg={enabled:true,externalProcessingApproved:true,providerTermsVerified:true,privateDataProtectionVerified:true,costBudgetApproved:true,provider:'fixture',model:'fixture-model',policyRevision:1};
- ok(M.request(r,src,rep,parts[0],cfg).responseSchema.required.includes('quotes'),'structured response contract');
+ const permission={allowed:true,provider:src.provider,scope:src.scope,id:src.id,version:src.version,sha256:rep.sha256,label:rep.label,modelProvider:cfg.provider,policyRevision:cfg.policyRevision};
+ ok(M.request(r,src,rep,parts[0],cfg,permission).responseSchema.required.includes('quotes'),'structured response contract');
+ fails(()=>M.request(r,src,rep,parts[0],cfg,null),'provider config is not source consent');
  const k=M.cacheKey(V,r,src,rep,cfg,parts[0],digest);
  ok(k!==M.cacheKey(V,r,{...src,version:'2'},rep,cfg,parts[0],digest)&&k!==M.cacheKey(V,r,src,rep,{...cfg,model:'new'},parts[0],digest),'cache keyed by source version and model');
  ok(M.aggregate(parts,[M.validate(r,raw,result)]).status==='PARTIAL_CLASSIFICATION','partial long file analysis not complete');
+ const realRep={...rep,sha256:digest(raw)},perm={...permission,sha256:realRep.sha256};const chunk={start:0,end:raw.length,text:raw};
+ let calls=0,reservations=0,cache={},allowBudget=true,live=true,blocked=false;
+ const io={digest,liveSourceMatches:()=>live,cacheGet:k=>cache[k],cachePut:(k,x)=>cache[k]=x,reserve:()=>{reservations++;return allowBudget;},classify:()=>{calls++;return blocked?{blocked:true}:{result};}};
+ const analyze=(opts={})=>M.analyzeChunk(V,r,opts.source||src,opts.rep||realRep,raw,opts.part||chunk,opts.config||cfg,Object.prototype.hasOwnProperty.call(opts,'permission')?opts.permission:perm,io);
+ ok(analyze({permission:null}).status==='SEMANTIC_SOURCE_NOT_AUTHORIZED'&&calls===0,'no source consent means no external call');
+ ok(analyze({rep:{...realRep,sha256:'b'.repeat(64)}}).status==='SOURCE_DIGEST_MISMATCH'&&calls===0,'source digest mismatch no call');
+ ok(analyze({part:{...chunk,text:'different'}}).status==='SOURCE_CHUNK_MISMATCH'&&calls===0,'chunk must match exact source');
+ allowBudget=false;ok(analyze().status==='BUDGET_DEFERRED'&&calls===0,'budget reserved before provider request');
+ allowBudget=true;ok(analyze().status==='CORROBORATED_PROPOSAL'&&calls===1,'approved provider adapter executes');
+ ok(analyze().cacheHit===true&&calls===1,'verified cached proposal avoids repeated provider call');
+ live=false;ok(analyze().status==='SOURCE_CHANGED'&&calls===1,'even cached result requires live source match');
+ live=true;cache={};blocked=true;ok(analyze().status==='PROVIDER_BLOCKED_KEEP_SOURCE'&&calls===2&&!Object.keys(cache).length,'provider refusal preserved as unresolved, no fake cache');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module)console.log(JSON.stringify(run(require('./policy_core.js'),require('./scope_authority.js'),require('./control_state.js'),require('./semantic_evidence.js'),require('./checkpoint_store.js'),require('./project_registry.json'),s=>require('node:crypto').createHash('sha256').update(s).digest('hex')),null,2));}

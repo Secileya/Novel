@@ -18,10 +18,19 @@
     "no surrogate split or missing text",
     "disabled provider cannot prepare request",
     "structured response contract",
+    "provider config is not source consent",
     "cache keyed by source version and model",
-    "partial long file analysis not complete"
+    "partial long file analysis not complete",
+    "no source consent means no external call",
+    "source digest mismatch no call",
+    "chunk must match exact source",
+    "budget reserved before provider request",
+    "approved provider adapter executes",
+    "verified cached proposal avoids repeated provider call",
+    "even cached result requires live source match",
+    "provider refusal preserved as unresolved, no fake cache"
   ],
-  "scope": "offline mock private store; provider-neutral request contract; no external API invocation, no live grants",
+  "scope": "offline mock private store and injected mock semantic provider; no external API call; no live grants",
   "actualHistoricalSourceReadback": {
     "count": 5,
     "exactText": 5,
@@ -29,11 +38,11 @@
     "sourceVersionAvailable": 0,
     "liveBindings": 0
   },
-  "limitations": [
-    "no real credential or model provider activation",
-    "no executed private registry runtime",
-    "no automatic new title clustering, image classification or trusted semantic provider",
-    "single-writer store still requires live tests",
-    "not a canonical setting update"
+  "remaining": [
+    "private persistence live execution",
+    "real source scope evidence, budget reservation/cache adapters and model provider approval",
+    "provider-specific HTTP transport and model eligibility check",
+    "new project clustering, image semantic classification",
+    "safe transfer executor and cloud tests"
   ]
 }
