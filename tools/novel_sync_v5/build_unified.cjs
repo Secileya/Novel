@@ -1,14 +1,14 @@
 'use strict';
 /* New unified candidate builder; A and B pinned builders unchanged.
  * Output contains account identity and must stay private. */
-const EXTRA=['git_inventory.js','provenance.js','raw_create_intent.js','apps_script_raw_intent.gs','git_private.js','apps_script_git_inventory.gs','apps_script_git_private.gs','project_resolution.js','resolution_lane.js','project_registration.js','project_archive.js','apps_script_project_archive.gs','apps_script_resolution.gs','reading.js','apps_script_reading.gs','integrated_acceptance.js','unified.js','apps_script_unified.gs','forward_review.js','forward_git.js','forward_intent.js','apps_script_forward.gs'];
+const EXTRA=['git_inventory.js','provenance.js','raw_create_intent.js','apps_script_raw_intent.gs','git_private.js','apps_script_git_inventory.gs','apps_script_git_private.gs','project_resolution.js','resolution_lane.js','project_registration.js','project_archive.js','apps_script_project_archive.gs','apps_script_resolution.gs','reading.js','apps_script_reading.gs','integrated_acceptance.js','unified.js','apps_script_unified.gs','forward_review.js','forward_git.js','forward_intent.js','apps_script_forward.gs','cloud_fixture.js','apps_script_cloud_fixture.gs'];
 function build(base,b,source,modules,registryText,digest){
  if(!base||!b||digest(source)!==base.PIN)throw Error('verified V3 backup required');
  const old=b.build(base,source,modules,digest),reg=JSON.parse(registryText);
  if(!reg||reg.schema!==1||!Array.isArray(reg.projects)||!reg.projects.length)throw Error('registry seed required');
  const parts=EXTRA.map(n=>{if(typeof modules[n]!=='string'||!modules[n])throw Error('missing '+n);return modules[n]});
  const registrySha256=digest(registryText),code=[old.code,'var NOVEL_V5_UNIFIED_SEED='+JSON.stringify(registryText)+';\nvar NOVEL_V5_UNIFIED_SEED_SHA256='+JSON.stringify(registrySha256)+';',...parts].join('\n\n');
- const globals=['NovelV5','NovelV5Store','NovelV5Integrated','NovelV5Unified','NovelV5Reading','NovelV5ProjectArchive','NovelV5ProjectRegistration','NovelV5Provenance','novelV5UnifiedSelfTest','novelV5BootstrapUnifiedRegistry','novelV5RunUnifiedPrivateStep','novelV5RunGitInventoryIsolated','novelV5RunGitPrivateIsolated','novelV5RunPrivateResolutionIsolated','novelV5RunPrivateReadingIsolated','novelV5RunForwardIsolated','novelV5RecoverForwardIsolated'];
+ const globals=['NovelV5','NovelV5Store','NovelV5Integrated','NovelV5Unified','NovelV5Reading','NovelV5ProjectArchive','NovelV5ProjectRegistration','NovelV5Provenance','novelV5UnifiedSelfTest','novelV5BootstrapUnifiedRegistry','novelV5RunUnifiedPrivateStep','novelV5RunGitInventoryIsolated','novelV5RunGitPrivateIsolated','novelV5RunPrivateResolutionIsolated','novelV5RunPrivateReadingIsolated','novelV5RunForwardIsolated','novelV5RecoverForwardIsolated','novelV5PrepareUnifiedCloudFixture'];
  const verify=new Function(code+'\nreturn ['+globals.map(n=>'typeof '+n).join(',')+'];')();
  if(verify.some(t=>t==='undefined')||verify.slice(9).some(t=>t!=='function'))throw Error('unified global missing');
  if(/function (syncNovelBothWays|nsRun_|nsWriteMain_|nsSnapshot_|nsForward_|nsReverse_|novelV5RunIsolatedTransport)\s*\(/.test(code)||code.includes('ScriptApp.newTrigger'))throw Error('production/A entrypoint leaked');

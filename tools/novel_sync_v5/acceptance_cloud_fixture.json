@@ -1,0 +1,25 @@
+{
+  "status": "PARTIAL",
+  "base": "611ccdcf1fb6475f60f3aab0bfef1a99fd2c3056",
+  "tests": [
+    "existing publication or unrelated setup denied",
+    "existing config cannot be adopted silently",
+    "lost creation response",
+    "same preallocated role recovers even if list invisible",
+    "one synthetic role 0",
+    "one synthetic role 1",
+    "one synthetic role 2",
+    "one synthetic role 3",
+    "one synthetic role 4",
+    "one synthetic role 5",
+    "one synthetic role 6",
+    "all roles verified before configuring",
+    "only synthetic subtree read and exact adopted parent",
+    "synthetic-only seed and no public/Git permission",
+    "completed setup idempotent",
+    "revoked config never reenabled",
+    "shared role blocks setup",
+    "metadata approval explicit"
+  ],
+  "scope": "mock Drive fixture setup only; actual cloud fixture not created"
+}
