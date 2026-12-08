@@ -1,0 +1,25 @@
+{
+  "status": "PARTIAL",
+  "base": "b4ea0652f9211368b437706af6b405df416d8cae",
+  "tests": [
+    "active private registry permanent id",
+    "registration never grants publication",
+    "same anchor rerun no duplicate",
+    "owner policy independent",
+    "same-title reservation conflict held",
+    "private raw verification required",
+    "verified structural anchor required",
+    "final revalidation required",
+    "reservation identity fenced",
+    "explicit deny wins",
+    "ambiguous allow held",
+    "existing title cannot silently merge",
+    "atomic registry and anchor pointer interruption",
+    "retry after interrupted checkpoint assigns same id",
+    "cross-provider link requires independent evidence",
+    "explicit link does not duplicate existing work",
+    "writer lock required"
+  ],
+  "scope": "offline trusted-adapter mocks; no actual registry mutation or cloud deployment",
+  "productionChanged": false
+}
