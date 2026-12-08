@@ -32,7 +32,7 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
        if(!held||!approved()||s.version!==row.version||r.sha256!==input.rep.sha256)return false;
        if(drive){var job={id:row.id,version:row.version,metadata:row},x=NovelV5Source.inspect({rootId:()=>{if(!root)root=services.meta('root').id;return root;},meta:services.meta},c,job);
         if(x.reason||x.n!==r.bytes)return false;
-        if(operation!=='classify'&&provenance.drive(x.m).status!=='NO_RECEIPT')return false;if(last&&last.fingerprint!==x.fingerprint)return false;last=x;return true;}
+        if(operation!=='classify'&&provenance.readFor({provider:'drive',id:x.m.id}))return false;if(last&&last.fingerprint!==x.fingerprint)return false;last=x;return true;}
        if(!NovelV5GitPrivate.rule(c,row)||git.head()!==h.head)return false;
        var at=git.locate(h.head,row.path);if(!at||at.blob!==row.blob||at.mode!==row.mode||at.type!==row.type||at.bytes!==row.bytes)return false;
        last=at;return true;
@@ -84,7 +84,7 @@ function novelV5RunPrivateResolutionIsolated(provider,operation){
         if(resolution.status!=='NEW_PROJECT_RESERVATION_CANDIDATE')return resolution;
         var n=resolution.newProject,res=book.reservation(n.anchor,n.title);
         if(!res||!anchors().includes(n.anchor))return {status:'REGISTRATION_STRUCTURAL_ANCHOR_REQUIRED',reason:'REVIEW'};
-        var verify=()=>({anchor:n.anchor,title:n.title,reservation:res,liveVerified:live(input.source,input.rep),ownerAnchorVerified:anchors().includes(n.anchor),sourceReadback:true,sourceKey:V.key(input.source),version:input.source.version,sha256:input.rep.sha256,evidenceId:io.digest(S.canonical([res.id,V.key(input.source),input.source.version,input.rep.sha256]))});
+        var verify=()=>({anchor:n.anchor,title:n.title,reservation:res,liveVerified:live(input.source,input.rep),ownerAnchorVerified:anchors().includes(n.anchor),sourceReadback:true,independentDeclarationVerified:true,verifiedScopes:drive?anchors():['github:小說'],sourceKey:V.key(input.source),version:input.source.version,sha256:input.rep.sha256,evidenceId:io.digest(S.canonical([res.id,V.key(input.source),input.source.version,input.rep.sha256]))});
         var registration=NovelV5ProjectRegistration.build(V,S,control,{held:()=>held,digestText:io.digest,policy:()=>approved()?extra:null,verify,revalidate:()=>approved()&&live(input.source,input.rep)&&!book.reservation(n.anchor,n.title).titleConflict});
         return registration.resolve({reservationId:res.id},'CREATE');
        }

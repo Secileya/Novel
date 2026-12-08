@@ -20,10 +20,13 @@ function novelV5ProjectArchiveServices_(S,io,held,writer,controlFolder,budget){
   createFolder:(id,parent,p,key)=>novelV5Call_('drive',()=>Drive.Files.create({id,name:p.id+'_'+p.title,parents:[parent],mimeType:NovelV5ProjectArchive.FOLDER,appProperties:{v5ProjectId:p.id,v5ProjectFolderKey:key,novelV5Writer:writer}},null,{fields:'id'})),
   readFolder:id=>{var m=privateFolder(id),a=m.appProperties||{};return {id:m.id,parentId:m.parents&&m.parents.length===1?m.parents[0]:null,mime:m.mimeType,ownerOnly:true,identityVerified:true,projectId:a.v5ProjectId,key:a.v5ProjectFolderKey,writer:a.novelV5Writer};},
   isConflict:e=>status(e)===409};
- function folderFor(c,p,guard){if(c.writerId!==writer||c.controlFolderId!==controlFolder)throw Error('PROJECT_ARCHIVE_WRITER');budget.reserve({drive:60,blob:25,fetch:8},30000);return NovelV5ProjectArchive.folder(S,fenv,c.rootId,p,writer,guard);}
- function preserve(target,key,bytes,rep,guard){
+ function folderFor(c,p,guard){if(c.writerId!==writer||c.controlFolderId!==controlFolder)throw Error('PROJECT_ARCHIVE_WRITER');budget.reserve({drive:60,blob:25,fetch:8},30000);return Object.assign({},NovelV5ProjectArchive.folder(S,fenv,c.rootId,p,writer,guard),{rootId:c.rootId});}
+ function preserve(target,key,bytes,rep,guard,source){
   var folder=target.folderId,reader=novelV5PublicationServices_(folder,writer,held,io);
-  return novelV5RawIntentServices_(S,io,folder,writer,held,reader,budget).preserve(key,bytes,rep,guard);
+  function check(){guard();verifyRoot(target.rootId);var f=fenv.readFolder(folder);if(f.parentId!==target.rootId||f.projectId!==target.projectId||f.key!==target.key||f.writer!==writer)throw Error('PROJECT_ARCHIVE_FOLDER_MOVED');}
+  var name=String(source&&source.name||'來源原件').normalize('NFKC').replace(/[\/\\\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'_').trim().slice(0,150)||'來源原件';
+  var at=name.lastIndexOf('.'),suffix='__'+key.slice(0,16);name=at>0&&name.length-at<=12?name.slice(0,at)+suffix+name.slice(at):name+suffix;
+  check();return novelV5RawIntentServices_(S,io,folder,writer,held,reader,budget,name).preserve(key,bytes,rep,check);
  }
  return {folderFor,preserve};
 }

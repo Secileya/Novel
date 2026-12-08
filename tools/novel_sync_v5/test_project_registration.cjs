@@ -7,7 +7,7 @@ function run(P,V,S,C,reg,digest){
   let store=S.build(io,'control');C.bootstrap(V,store,reg);
   let anchor='drive:folder:newfolder',title='星河新篇',rid='candidate_test';
   let policy={enabled:true,ownerApproved:true,mode:'PRIVATE_PROJECT_REGISTRY_ONLY',revision:1,rules:[{anchor,title,action:'CREATE',projectId:null,effect:'allow',ownerApproved:true,id:'rule'}]};
-  let env={held:()=>held,digestText:digest,policy:()=>policy,verify:(i,r,mode,pid)=>({anchor:i.anchor||anchor,title:i.title||title,liveVerified:!flags.stale,ownerAnchorVerified:!flags.anchor,sourceReadback:!flags.raw,sha256:digest('raw'),sourceKey:'drive:user:f',version:'1',evidenceId:digest('evidence'),independentLinkVerified:!flags.noLink,reservation:{id:rid,anchor:i.anchor||anchor,title:i.title||title,status:'RESERVED_PRIVATE',titleConflict:!!flags.conflict}}),revalidate:()=>!flags.revoke};
+  let env={held:()=>held,digestText:digest,policy:()=>policy,verify:(i,r,mode,pid)=>({anchor:i.anchor||anchor,title:i.title||title,liveVerified:!flags.stale,ownerAnchorVerified:!flags.anchor,sourceReadback:!flags.raw,sha256:digest('raw'),sourceKey:'drive:user:f',version:'1',evidenceId:digest('evidence'),independentLinkVerified:!flags.noLink,independentDeclarationVerified:!flags.noDeclaration,verifiedScopes:flags.noScope?[]:['drive:folder:approvedroot'],reservation:{id:rid,anchor:i.anchor||anchor,title:i.title||title,status:'RESERVED_PRIVATE',titleConflict:!!flags.conflict}}),revalidate:()=>!flags.revoke};
   let b=P.build(V,S,store,env),input={reservationId:rid};
   return {b,store,flags,policy,input,go:()=>b.resolve(input,'CREATE'),writes:()=>write,unlock:()=>held=false};
  }
@@ -27,7 +27,9 @@ function run(P,V,S,C,reg,digest){
  x=fixture();x.input.anchor='github:小說/理惠';x.input.title='理惠';x.policy.rules[0]={...x.policy.rules[0],anchor:x.input.anchor,title:'理惠',action:'LINK',projectId:'p00015'};
  x.flags.noLink=true;ok(x.b.resolve(x.input,'LINK','p00015').status==='REGISTRATION_LINK_EVIDENCE_REQUIRED','cross-provider link requires independent evidence');
  x.flags.noLink=false;ok(x.b.resolve(x.input,'LINK','p00015').status==='PRIVATE_PROJECT_ANCHOR_LINKED'&&x.store.loadHeader().state.registry.projects.length===reg.projects.length,'explicit link does not duplicate existing work');
- x.unlock();fail(()=>x.b.lookup(x.input.anchor),'writer lock required');
+ x=fixture();x.policy.rules=[{id:'auto',effect:'allow',ownerApproved:true,autoCreate:true,scopeAnchor:'drive:folder:approvedroot',action:'CREATE',projectId:null}];ok(x.go().status==='PRIVATE_PROJECT_REGISTERED','one approved ancestor scope admits verified new work');
+ x=fixture();x.policy.rules=[{id:'auto',effect:'allow',ownerApproved:true,autoCreate:true,scopeAnchor:'drive:folder:approvedroot',action:'CREATE',projectId:null}];x.flags.noScope=true;ok(x.go().status==='REGISTRATION_POLICY_REQUIRED','auto registration not outside live approved scope');x.flags.noScope=false;x.flags.noDeclaration=true;ok(x.go().status==='REGISTRATION_POLICY_REQUIRED','auto policy requires independent declaration');
+ x.unlock();fail(()=>x.b.lookup('drive:folder:newfolder'),'writer lock required');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=run;

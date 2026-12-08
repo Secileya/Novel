@@ -8,11 +8,12 @@ function anchorOK(x){return typeof x==='string'&&( /^drive:folder:[A-Za-z0-9_-]{
 function build(V,S,store,env){
  function lock(){if(!env.held())throw Error('REGISTRATION_LOCK_REQUIRED');}
  function key(a){if(!anchorOK(a))throw Error('REGISTRATION_ANCHOR_INVALID');var k=env.digestText(S.canonical(['project-anchor-v1',a]));if(!hash(k))throw Error('REGISTRATION_DIGEST_INVALID');return 'anchor:'+k;}
- function allowed(a,title,action,pid){
+ function allowed(a,title,action,pid,e){
   var c=env.policy();if(!c||c.enabled!==true||c.ownerApproved!==true||c.mode!=='PRIVATE_PROJECT_REGISTRY_ONLY'||!Number.isSafeInteger(c.revision)||c.revision<1||!Array.isArray(c.rules)||c.rules.length>200)return null;
-  var m=c.rules.filter(r=>r&&r.anchor===a);
+  function scope(r){return r&&r.autoCreate===true&&action==='CREATE'&&r.action==='CREATE'&&e.independentDeclarationVerified===true&&Array.isArray(e.verifiedScopes)&&typeof r.scopeAnchor==='string'&&e.verifiedScopes.includes(r.scopeAnchor)&&r.scopeAnchor!==a&&(r.scopeAnchor==='github:小說'&&a.startsWith('github:小說/')||/^drive:folder:[A-Za-z0-9_-]{1,160}$/.test(r.scopeAnchor)&&a.startsWith('drive:folder:'));}
+  var m=c.rules.filter(r=>r&&(r.anchor===a||scope(r)));
   if(m.some(r=>r.effect==='deny'))return null;
-  m=m.filter(r=>r.effect==='allow'&&r.ownerApproved===true&&id(r.id)&&norm(r.title)===norm(title)&&r.action===action&&(action==='CREATE'?r.projectId===null:r.projectId===pid));
+  m=m.filter(r=>r.effect==='allow'&&r.ownerApproved===true&&id(r.id)&&(scope(r)||r.anchor===a&&norm(r.title)===norm(title))&&r.action===action&&(action==='CREATE'?r.projectId===null:r.projectId===pid));
   return m.length===1?{policyRevision:c.revision,ruleId:m[0].id,seal:S.canonical(c)}:null;
  }
  function lookup(a){lock();var k=key(a),x=store.loadKeys([k]);return x&&x.state.rows[k]||null;}
@@ -23,7 +24,7 @@ function build(V,S,store,env){
   // This adapter must re-read exact source and private bytes, owner folder/root,
   // and reservation (including dynamic same-title conflict). It cannot be a model.
   if(!e||e.liveVerified!==true||e.ownerAnchorVerified!==true||e.sourceReadback!==true||!hash(e.sha256)||typeof e.sourceKey!=='string'||!e.sourceKey||typeof e.version!=='string'||!e.version||!anchorOK(e.anchor)||typeof e.title!=='string'||!e.title||!hash(e.evidenceId))return {status:'REGISTRATION_EVIDENCE_REQUIRED'};
-  var grant=allowed(e.anchor,e.title,mode,pid);if(!grant)return {status:'REGISTRATION_POLICY_REQUIRED'};
+  var grant=allowed(e.anchor,e.title,mode,pid,e);if(!grant)return {status:'REGISTRATION_POLICY_REQUIRED'};
   var k=key(e.anchor),x=store.loadKeys([k]);if(!x||x.state.revision!==h.state.revision)throw Error('REGISTRATION_CAS');
   var old=x.state.rows[k];
   if(old){
