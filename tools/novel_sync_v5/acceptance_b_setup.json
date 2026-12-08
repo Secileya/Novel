@@ -1,0 +1,32 @@
+{
+  "status": "PARTIAL",
+  "base": "aa00d2263318a2ae73284c2c37cb6a9f17f514ef",
+  "scope": "mock provider and test digest; setup and selected queue path authored, no deployment",
+  "tests": [
+    "create separate private control/source folders and exact synthetic raw",
+    "only one synthetic source read authorized",
+    "setup idempotence",
+    "cannot silently re-enable disabled source",
+    "existing A script refused",
+    "A guard before creation",
+    "setup requires lock",
+    "lost create response interrupts",
+    "retry recovers created object",
+    "bad fixture bytes no configuration",
+    "no properties on bad readback",
+    "metadata consent required",
+    "main denied",
+    "selected source never claims unrelated source",
+    "selected retry deadline honored",
+    "selected missing source not claimed",
+    "fixture stage selects private lane",
+    "changed fixture held",
+    "missing fixture requires inventory"
+  ],
+  "remaining": [
+    "actual V3-backed bundle construction and private carrier readback",
+    "cloud setup, quota and fixture transfer",
+    "production classification, reverse discovery, native bundle and reading index"
+  ],
+  "productionChanged": false
+}

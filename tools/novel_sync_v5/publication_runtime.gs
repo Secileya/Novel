@@ -25,7 +25,7 @@ function step(V,A,C,E,P,M,B,S,W,G,io,inventory,env,cfg){
  if(readCfg.folderId!==cfg.folderId||readCfg.controlIds.includes(cfg.sourceFolderId)||readCfg.controlIds.includes(cfg.sourceId))return safe('FIXTURE_SCOPE_MISMATCH');
  var h=inventory.loadHeader();
  if(!h||h.state.phase!=='LIVE'||h.state.complete!==true)return safe('B_INVENTORY_PENDING');
- var row=inventory.scan((st,read)=>{if(!st||st.revision!==h.state.revision)return null;for(var i=0;i<inventory.shardCount;i++){var r=read(i).rows[cfg.sourceId];if(r)return r;}return null;});
+ var selected=inventory.loadKeys([cfg.sourceId]),row=selected&&selected.state.revision===h.state.revision?selected.state.rows[cfg.sourceId]:null;
  if(!row||row.epoch!==h.state.epoch||row.version!==cfg.sourceVersion||row.name!==G.name||row.mime!=='text/plain'||row.parents.length!==1||row.parents[0]!==cfg.sourceFolderId||!row.work||row.work.status!=='PRIVATE_PENDING'||row.work.identity!==W.identity(h.state,row))return safe('FIXTURE_PRIVATE_RECEIPT_PENDING');
  var proof=row.privateReceipts&&row.privateReceipts[row.work.privateKey],body=G.payload(),sha=env.digestBytes(body);
  if(!proof||proof.key!==row.work.privateKey||proof.objectId!==row.work.privateReceipt||proof.sourceId!==row.id||proof.version!==row.version||proof.sha256!==sha||proof.mime!=='text/plain'||proof.representation!=='raw'||proof.bytes!==body.length||proof.readbackVerified!==true)return safe('FIXTURE_PRIVATE_PROOF_MISMATCH');

@@ -1,7 +1,7 @@
 /* Private raw worker entrypoint, separate from metadata and A transport.
  * No public writes or trigger. Uses same inventory namespace and writer lock.
  */
-function novelV5RunPrivateSourceIsolated(){
+function novelV5RunPrivateSourceIsolated(selectedSourceId){
  var props=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId();
  if(props.getProperty('NOVEL_V5_PRIVATE_SOURCE_ENABLED')!=='true')throw Error('private source isolation disabled');
  var getCfg=()=>NovelV5Source.config(JSON.parse(props.getProperty('NOVEL_V5_PRIVATE_SOURCE_CONFIG')||'null'),writer);
@@ -35,7 +35,11 @@ function novelV5RunPrivateSourceIsolated(){
    var idleKey='inventory_user_private_idle',stored=io.head(idleKey);
    function seal(v){return io.digest(JSON.stringify([v.revision,v.policyRevision,v.until]));}
    var idle=stored&&stored.checksum===seal(stored)?stored:null;
-   var result=NovelV5Work.next(store,'private_worker',nonce,now,240000,job=>{heldJob=job;try{return NovelV5Source.process(env,c,job);}finally{heldJob=null;}},idle,{policyRevision:c.revision});
+   var process=job=>{heldJob=job;try{return NovelV5Source.process(env,c,job);}finally{heldJob=null;}};
+   // Selected synthetic fixture never claims an unrelated row. Ordinary B
+   // callers retain the existing rotation behavior.
+   if(selectedSourceId!==undefined&&!c.rules.some(r=>r.effect==='allow'&&r.sourceId===selectedSourceId))throw Error('selected source not explicitly approved');
+   var result=selectedSourceId===undefined?NovelV5Work.next(store,'private_worker',nonce,now,240000,process,idle,{policyRevision:c.revision}):NovelV5Work.selected(store,'private_worker',nonce,now,240000,process,selectedSourceId,{policyRevision:c.revision});
    if(result.status==='IDLE'){
     var hint={revision:result.revision,policyRevision:c.revision,until:result.until};hint.checksum=seal(hint);io.setHead(idleKey,hint);
    }

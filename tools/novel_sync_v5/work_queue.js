@@ -108,7 +108,7 @@ function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  if(!idOk(limit))throw Error('source ID required');
  var id=limit,claimResult;
  if(selection&&selection.revision!==s.revision)return {status:'WORK_CURSOR_RECHECK'};
- try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl,selection&&selection.options);if(selection)n[publicationLane(selection.options)?'publicationCursor':'workCursor']=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
+ try{claimResult=store.transactionKeys(s.revision,[id],x=>{var n=claim(x,s.revision,id,worker,nonce,now,ttl,selection&&selection.options);if(selection&&selection.cursor)n[publicationLane(selection.options)?'publicationCursor':'workCursor']=selection.cursor;return n;});}catch(e){if(e&&e.v5Deferred)throw e;return {status:'NOT_CLAIMED',reason:String(e.message||e)};}
  var row=claimResult.state.rows[id],result;
  try{result=process({scope:s.scope,id,version:row.version,metadata:cp(row),leaseNonce:nonce});}
  catch(e){if(e&&e.v5Deferred)throw e;return {status:'LEASED_RECOVERY_REQUIRED'};}
@@ -124,6 +124,15 @@ function tick(store,worker,nonce,now,ttl,process,limit,clock,selection){
  * actually claimed. Empty shards are read once per pass, not written.
  * A full idle pass can be cached by revision and earliest eligibility time.
  */
+function selected(store,worker,nonce,clock,ttl,process,id,options){
+ if(!idOk(id)||typeof clock!=='function')throw Error('selected source required');
+ var h=store.loadHeader();if(!h)return {status:'NO_INVENTORY'};
+ if(h.state.phase!=='LIVE'||!h.state.complete)return {status:'INVENTORY_PENDING'};
+ var x=store.loadKeys([id]);if(!x||x.state.revision!==h.state.revision)return {status:'WORK_CURSOR_RECHECK'};
+ var row=x.state.rows[id];if(!row)return {status:'SELECTED_SOURCE_NOT_FOUND'};
+ var at=clock();if(!eligible(x.state,row,at,options))return {status:'SELECTED_SOURCE_HELD'};
+ return tick(store,worker,nonce,at,ttl,process,id,clock,{revision:h.state.revision,options});
+}
 function next(store,worker,nonce,clock,ttl,process,idle,options){
  if(typeof clock!=='function'||typeof store.scan!=='function')throw Error('pinned store/clock required');
  if(publicationLane(options))publicationRevision(options);
@@ -153,6 +162,6 @@ function reconsider(s,expected,id,reason){
  if(!w||!['PRIVATE_PENDING','METADATA_PENDING','NATIVE_BUNDLE_PENDING','REPRESENTATION_SCOPE_PENDING','EXCLUDED'].includes(w.status))throw Error('not a held work item');
  var n=cp(s);delete n.rows[id].work;n.revision++;return n;
 }
-return {identity,eligible,candidates,claim,settle,tick,next,reconsider};
+return {identity,eligible,candidates,claim,settle,tick,next,selected,reconsider};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Work;
