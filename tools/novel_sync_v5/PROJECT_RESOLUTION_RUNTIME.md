@@ -1,0 +1,18 @@
+# V5 private project resolution and bounded classification lane
+
+Candidate source: `7c00cdcff4438e35d99e514b6680d621920240b0`. Private routing is not public authorization and is not Canon.
+
+## Evidence and behavior
+A locally approved source must have a current source version and verified private raw receipt. The runtime rechecks source scope, exact bytes/SHA256, owner-only private readback, live version and registry. A verified Git project root or owner-verified Drive ancestor, exact title/header, and version-bound evidence are used for private project resolution. Conflicting signals, ambiguous roots, and unresolved source layers or worldlines stay in private review. A filename or body mention alone does not establish project identity. Exact existing repository section names supply type and source-layer hints. Formal-looking paths never promote Canon. Unverified archives and derived-looking sources remain review candidates.
+
+New works require an explicit title and structural anchor (matching verified Git root, verified Drive parent, or exact filename). A durable provisional ID is keyed by anchor and normalized title; documents sharing a verified anchor can share a reservation, independent same-title anchors cannot silently merge. Candidate membership is not an active registry project, publication grant or new public folder. Title conflicts remain visible even when an earlier reservation is read again. Future promotion needs independent trusted evidence and an owner-approved registration policy.
+
+Local warning patterns flag likely credentials/private notices, without storing matched secrets. No warning is not permission to publish. No external model or paid API used. UTF-8 text analysis requires exact round-trip digest, at most 1 MiB; identity headings are bounded to twelve nonempty lines within the first 8192 characters. Other representations need dedicated processing.
+
+## Candidate runtime
+`novelV5RunPrivateResolutionIsolated(provider)` accepts drive or github, separately approved local classification scope, current source-read policy and owner registry. It uses already verified current private raw receipts, not a new download of original source content. One shard, at most eight cached checks and one new resolution per invocation; checksum-protected cursor is only a scheduling hint. Six-hour cache bound to source version/hash, registry and permission/config revisions. Failure stays pending and rotation proceeds. Future destination must freshly verify evidence; no cached result can issue a grant. No trigger, no live installation, no real project write.
+
+## Tests and historical replay
+109 relevant offline tests (48 new, 61 prior) rerun from fixed source. Eight real Git blobs at main snapshot `da053141accc8d05d20e4dc8f0ae7864f42000c7` verified by length, Git SHA1 and SHA256 and replayed with simulated private IO. Six known project roots/types matched; two unverified archived/derived-looking examples stayed in review. Initial replay exposed unknown file kinds; exact section hints were added and all eight replayed again. This is a bounded structural regression, not an independent semantic accuracy estimate or complete classification of the 5242-file inventory. See acceptance_project_resolution_replay.json. No source text or private identifiers written to evidence.
+
+Next: trusted reservation promotion and cross-provider project anchors; actual per-project private destination/create/readback and receipt/index; richer body/native/attachment classification and independent publication screening. Keep A, V3, installed settings, fixed B bundle and novel Canon unchanged.

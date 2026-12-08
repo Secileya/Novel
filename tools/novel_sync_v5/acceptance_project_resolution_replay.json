@@ -1,0 +1,139 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "7c00cdcff4438e35d99e514b6680d621920240b0",
+  "implementation": {
+    "privateResolution": "4ed4c017b3eaacafba3e3b01cf192a68c7492531",
+    "classificationLane": "f1fa2193c49207a6cf4610ef963114b0ce1dff2c",
+    "folderGrouping": "959b23281beac9982b2580ca7eabb431b5c7ec23",
+    "sectionHints": "7c00cdcff4438e35d99e514b6680d621920240b0"
+  },
+  "offline": {
+    "new": 48,
+    "regression": 61,
+    "total": 109,
+    "historicalCumulative": 509,
+    "groups": {
+      "resolution": 38,
+      "lane": 10,
+      "gitInventory": 28,
+      "controlSemantic": 33
+    },
+    "method": "Fixed commit readback in V8; mock services/checkpoints and deterministic test digest. Combined candidate syntax checked."
+  },
+  "actualReplay": {
+    "mainCommit": "da053141accc8d05d20e4dc8f0ae7864f42000c7",
+    "tree": "b898c94445092c0f5493a797adb3859cdd2ac330",
+    "method": "Actual public Git blob connector decoded UTF-8 re-encoded; verified byte length, Git blob SHA1 and SHA256 with known hash vectors. Replayed candidate with simulated private-read/live/approval adapters. Expected project and kind derived from known project root and section; not an independent semantic ground-truth dataset.",
+    "cases": [
+      {
+        "blob": "8977536d1742a5572b709946102d248715983adc",
+        "bytes": 311,
+        "sha256": "8821125832bf92d8c6d03a58fd713b35406aa73c55924eccab0b86b971ca7eab",
+        "projectId": "p00015",
+        "kind": "conversation",
+        "sourceLayerHint": "CONVERSATION_PATH_HINT",
+        "status": "PRIVATE_PROJECT_IDENTIFIED",
+        "reason": "CORROBORATED_PRIVATE_ROUTE",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "5ae3cc10777f861271a7f36ca4fbedd22262e866",
+        "bytes": 892,
+        "sha256": "2a11e6ff8ae38ab987d46f25f0302c68ad60de831271c1b1d35411f1d69f0be3",
+        "projectId": "p00013",
+        "kind": "research",
+        "sourceLayerHint": "REFERENCE_PATH_HINT",
+        "status": "PRIVATE_PROJECT_IDENTIFIED",
+        "reason": "CORROBORATED_PRIVATE_ROUTE",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "efdba4bfd70e81afe8290164d528edd2f18c1e5b",
+        "bytes": 1047,
+        "sha256": "3adee897262e3d0690415735af2160e50c4b73a3dc6c8f1dd0ac2630d556ac37",
+        "projectId": "p00017",
+        "kind": "planning",
+        "sourceLayerHint": "PLANNING_PATH_HINT",
+        "status": "PRIVATE_PROJECT_IDENTIFIED",
+        "reason": "CORROBORATED_PRIVATE_ROUTE",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "27065251d9f607f428334746d84d50f87312b828",
+        "bytes": 2950,
+        "sha256": "baddfd075767da13d70f51db4979994d24875f41190e4d6072b86312523728e0",
+        "projectId": "p00020",
+        "kind": "setting",
+        "sourceLayerHint": "AUTHORITY_PATH_HINT",
+        "status": "PRIVATE_PROJECT_IDENTIFIED",
+        "reason": "CORROBORATED_PRIVATE_ROUTE",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "d8c9d20160f172c1ba5b127e049d363dcf1c8192",
+        "bytes": 932,
+        "sha256": "202ed8817044e48e68de71020d68b40d588d81f48a4605c93ed1bfead63160aa",
+        "projectId": "p00009",
+        "kind": "conversation",
+        "sourceLayerHint": "CONVERSATION_PATH_HINT",
+        "status": "PRIVATE_PROJECT_IDENTIFIED",
+        "reason": "CORROBORATED_PRIVATE_ROUTE",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "da4fc9fcc9d223c018604bb4014b56c92549d278",
+        "bytes": 196,
+        "sha256": "a3d70702bd6ef8f285f0f0df24cb566e7cce1d9f6e72afcf749669b8f331c50f",
+        "projectId": "p00007",
+        "kind": "mixed",
+        "sourceLayerHint": null,
+        "status": "PRIVATE_PROJECT_IDENTIFIED",
+        "reason": "CORROBORATED_PRIVATE_ROUTE",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "5902054dd8bb6df414a15296f3459a3bde67a8d2",
+        "bytes": 2620,
+        "sha256": "a5adc25c00a04992992c806af441e51fd065d856e6a67ff6143f35c0d27d2a4c",
+        "projectId": null,
+        "kind": "unknown",
+        "sourceLayerHint": null,
+        "status": "PRIVATE_REVIEW",
+        "reason": "SOURCE_LAYER_REVIEW_REQUIRED",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      },
+      {
+        "blob": "a506431cdc0473fb3bf4b494619f53b79b813caa",
+        "bytes": 5400,
+        "sha256": "864088987ce5decef01b80351f79e0823c5eba68e93948ce63f1279e385332bb",
+        "projectId": null,
+        "kind": "unknown",
+        "sourceLayerHint": null,
+        "status": "PRIVATE_REVIEW",
+        "reason": "SOURCE_LAYER_REVIEW_REQUIRED",
+        "publication": "REVIEW_REQUIRED",
+        "matched": true
+      }
+    ],
+    "matched": 8,
+    "existingProjectAndKind": 6,
+    "sourceLayerHeld": 2,
+    "publicationGranted": 0
+  },
+  "limitations": [
+    "Local exact-title/heading and verified source structure, not general AI semantic understanding. Text analysis capped at 1 MiB; identity headings limited to first 12 nonempty leading lines within 8192 characters; native/binary content and long-body semantic analysis not solved.",
+    "Credential/privacy patterns are warning-only; a clean warning result is not public screening clearance.",
+    "Owner-approved local scope/verified registry and live read policy required; no live config, Apps Script execution, private source read/write or formal project registration performed.",
+    "New projects get stable provisional IDs within private reservation store; independent same-title groups retained and title conflict surfaced. Active registry promotion, cross-provider linking and actual project destination/reading index pending.",
+    "Six-hour cache is scheduling only. New destination must revalidate fresh source and routing evidence. No all-source coverage or production quota result.",
+    "Fixed B package unchanged; new candidate modules are not installed."
+  ],
+  "productionChanged": false
+}
