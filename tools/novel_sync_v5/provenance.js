@@ -47,17 +47,18 @@ function build(S,store,digest,held){
     throw Error('PROVENANCE_SAME_VERSION_CONFLICT');
    }
   }
-  if(!h)store.transaction(null,()=>({schema:1,scope:SCOPE,revision:0,rows:{[k]:receipt},receipts:{}}));
-  else store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=receipt;s.revision++;return s;});
+  var lane=to.provider==='github'?'gitRevision':'driveRevision';
+  if(!h)store.transaction(null,()=>({schema:1,scope:SCOPE,revision:0,gitRevision:to.provider==='github'?1:0,driveRevision:to.provider==='drive'?1:0,rows:{[k]:receipt},receipts:{}}));
+  else store.transactionKeys(h.state.revision,[k],s=>{if(!Number.isSafeInteger(s.gitRevision)||!Number.isSafeInteger(s.driveRevision))throw Error('PROVENANCE_REVISION_INVALID');s.rows[k]=receipt;s.revision++;s[lane]++;return s;});
   return receipt;
  }
  function readFor(e){guard();var k=targetKey(S,digest,e),x=store.loadKeys([k]);return x&&x.state.rows[k]||null;}
  function revision(){guard();var x=store.loadHeader();return x?'receipts-'+x.state.revision:'receipts-empty';}
  function gitView(){
-  guard();var h=store.loadHeader(),rev=h?'receipts-'+h.state.revision:'receipts-empty',rows=null;
+  guard();var h=store.loadHeader();if(h&&(!Number.isSafeInteger(h.state.gitRevision)||h.state.gitRevision<0))throw Error('PROVENANCE_REVISION_INVALID');var rev='git-receipts-'+(h?h.state.gitRevision:0),rows=null;
   return {revision:rev,lookup:path=>{
-   guard();if(!h)return null;
-   if(!rows){var x=store.load();if(!x||x.state.revision!==h.state.revision)throw Error('PROVENANCE_VIEW_CHANGED');rows=x.state.rows;}
+   guard();if(!h||h.state.gitRevision===0)return null;
+   if(!rows){var x=store.load();if(!x||x.state.gitRevision!==h.state.gitRevision)throw Error('PROVENANCE_VIEW_CHANGED');rows=x.state.rows;}
    var r=rows[targetKey(S,digest,{provider:'github',path})];if(!r||r.kind!=='DRIVE_REPLICA'||r.destination.path!==path)return null;
    var d=r.destination;return {repository:d.repository,branch:d.branch,path:d.path,blob:d.blob,mode:d.mode,sha256:d.sha256,verified:true,readbackVerified:true,kind:r.kind,receiptId:r.receiptId};
   }};
@@ -66,7 +67,7 @@ function build(S,store,digest,held){
   guard();if(!m||!id(m.id))return {status:'NO_RECEIPT'};
   var r=readFor({provider:'drive',id:m.id});if(!r)return {status:'NO_RECEIPT'};
   var d=r.destination,ver=typeof m.version==='number'&&Number.isSafeInteger(m.version)||typeof m.version==='string'?String(m.version):null;
-  var exact=r.kind==='GITHUB_REPLICA'&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
+  var exact=r.kind==='GITHUB_REPLICA'&&d.id===m.id&&d.version===ver&&d.sha256===m.sha256Checksum&&['number','string'].includes(typeof m.size)&&String(m.size).length>0&&Number(m.size)===d.bytes&&m.mimeType===d.mime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===d.parentId;
   return {status:exact?'VERIFIED_REPLICA_NO_ECHO':'KNOWN_OUTPUT_REVIEW',receiptId:r.receiptId,receipt:r};
  }
  return {record,readFor,revision,gitView,drive};

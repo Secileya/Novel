@@ -18,7 +18,7 @@ function run(V,A,C,E,P,M,B,L,S,W,registry,digest){
   const base={now:()=>now,writerId:'writer',currentConfig:()=>cfg,rootId:()=> 'root',meta:id=>JSON.parse(JSON.stringify(meta[id])),leaseValid:j=>locked&&!flags.expired&&j.metadata.work.expires>now,digestText:digest,digestBytes:db,
    readRaw:()=>{body++;return sourceBytes.slice()},preserve:(key,b,m)=>{saved={objectId:'saved',key,mime:m,bytes:b.slice(),ownerOnly:true,identityVerified:true};return {objectId:'saved',sha256:db(b),bytes:b.length,readbackVerified:true}}};
   const privateRun=()=>under(()=>W.next(inv,'private','p'+now,()=>now,10000,j=>P.process(base,cfg,j),null,{policyRevision:cfg.revision}));privateRun();
-  const pub={...base,controlStore:control,readPrivate:()=>{rawReads++;if(flags.moveDuringRead)meta.folder.parents=['folder'];return {...saved,ownerOnly:!flags.shared,bytes:flags.corrupt?[0,0,0]:saved.bytes.slice()}},
+  const pub={...base,provenance:()=>({status:flags.echo?'VERIFIED_REPLICA_NO_ECHO':'KNOWN_OUTPUT_REVIEW'}),controlStore:control,readPrivate:()=>{rawReads++;if(flags.moveDuringRead)meta.folder.parents=['folder'];return {...saved,ownerOnly:!flags.shared,bytes:flags.corrupt?[0,0,0]:saved.bytes.slice()}},
    screen:(s,r,b,st)=>flags.noScreen?null:{key:V.key(s),version:s.version,sha256:r.sha256,label:r.label,mime:r.mime,registryRevision:st.registry.revision,policyRevision:st.policy.revision,passed:true,scope:'creative',privateData:false,credentials:!!flags.secret,thirdPartyOriginal:false,derived:false},
    projectEvidence:(s,r,st)=>flags.unclassified?null:{key:V.key(s),version:s.version,sha256:r.sha256,label:r.label,mime:r.mime,registryRevision:st.registry.revision,ownerVerified:true,folderBindings:[{folderId:flags.wrongFolder?'not_ancestor':'folder',projectId:project.id}],kind:'chapter'},
    getJournal:k=>journal[k],putJournal:(k,v)=>{journal[k]=v},destination:path=>dest[path]||null,destinationHead:()=>{if(flags.revokeBeforeWrite){flags.revokeBeforeWrite=false;policy([])}return String(writes)},
@@ -53,6 +53,7 @@ function run(V,A,C,E,P,M,B,L,S,W,registry,digest){
  x.flags.badDestination=false;x.advance(21600000);ok(x.go().status==='REPRESENTATION_VERIFIED'&&x.stats().writes===1,'bounded recheck recovers without rewriting destination');
  x=fixture();x.flags.indexFail=true;ok(x.go().status==='LEASED_RECOVERY_REQUIRED'&&x.stats().writes===1,'index interruption not marked complete');
  x.flags.indexFail=false;x.advance(10000);ok(x.go().status==='REPRESENTATION_VERIFIED'&&x.stats().writes===1,'index interruption recovery keeps original bytes');
+ x=fixture();x.flags.echo=true;ok(x.go().status==='PRIVATE_PENDING'&&x.stats().rawReads===0&&x.stats().writes===0,'known replica fenced even with earlier private receipt');
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module)console.log(JSON.stringify(run(require('./policy_core.js'),require('./scope_authority.js'),require('./control_state.js'),require('./transfer_executor.js'),require('./source_worker.js'),require('./semantic_evidence.js'),require('./publication_worker.js'),require('./ledger_core.js'),require('./checkpoint_store.js'),require('./work_queue.js'),require('./project_registry.json'),s=>require('node:crypto').createHash('sha256').update(s).digest('hex')),null,2));}

@@ -19,7 +19,11 @@ function run(P,S,G,V,reg,digest){
  fails(()=>p.record(witness({...git,path:'other.txt'},drive)),'conflicting lineage same destination version held');
  let old=store.loadHeader().ptr;p.record(witness(git,{...drive,version:'2'},'new-transfer'));ok(p.drive({...meta,version:'2'}).status==='VERIFIED_REPLICA_NO_ECHO'&&p.drive(meta).status==='KNOWN_OUTPUT_REVIEW','new readback version does not implicitly suppress old');
  ok(JSON.parse(objs[store.loadHeader().ptr.id]).previous.sha256===old.sha256,'previous receipt preserved in checkpoint history');
- const view=p.gitView();p.record(witness(drive,git));fails(()=>view.lookup(git.path),'pinned provenance revision change rejected');
+ const view=p.gitView(),gr=view.revision,oldReads=reads;p.record(witness(git,{...drive,id:'d2'},'second-drive'));let dr=reads;
+ ok(p.gitView().revision===gr,'Drive-only receipt does not invalidate Git inventory');
+ let beforeEmpty=reads;ok(view.lookup(git.path)===null&&reads===beforeEmpty,'empty Git receipt view reads no shards');
+ p.record(witness(drive,git));
+ const pinned=p.gitView();p.record(witness(drive,{...git,path:git.path+'new'},'next-git'));fails(()=>pinned.lookup(git.path),'pinned Git provenance revision change rejected');
  const fresh=p.gitView(),before=reads,proof=fresh.lookup(git.path),after=reads;for(let i=0;i<50;i++)fresh.lookup('other'+i);
  ok(proof.kind==='DRIVE_REPLICA'&&after-before===17&&reads===after,'one bulk private read for all Git lookups');
  const row={path:git.path,blob:git.blob,mode:git.mode,type:'blob'};

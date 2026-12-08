@@ -49,6 +49,13 @@ function run(R,G,S,digest){
  x.advance();for(let i=0;i<20;i++){if(x.step().status==='GIT_PRIVATE_IDLE')break;}ok(x.stats().writes===1&&x.work.loadKeys([x.row.id]).state.rows[x.row.id].status==='PRIVATE_RAW_VERIFIED','retry recovers same raw without duplicate');
  x=fixture();x.step();x.flags.moved=true;let stopped=false;for(let i=0;i<17;i++){let v=x.step();if(v.status==='GIT_PRIVATE_INVENTORY_REFRESH_REQUIRED'){let rev=x.work.loadHeader().state.revision;ok(x.step().status===v.status&&x.work.loadHeader().state.revision===rev&&x.stats().rawCount===0,'stale inventory holds cursor without blob or checkpoint writes');stopped=true;break;}}ok(stopped,'stale inventory requests refresh');
  x=fixture();x.revoke();ok(x.run().status==='GIT_PRIVATE_POLICY_RECHECK'&&x.stats().rawCount===0,'disabled policy stops before metadata or blob processing');
+ x=fixture();let saved=x.env.preserve,witness=null,failReceipt=true;
+ x.env.preserve=(...args)=>({...saved(...args),destinationVersion:'1',parentId:'private'});
+ x.env.recordReplica=w=>{witness=w;if(failReceipt)throw Error('receipt interrupted');};
+ fails(()=>x.run(),'receipt interruption stops completion');
+ ok(x.stats().writes===1&&witness.destination.id==='raw1'&&witness.source.blob===sha,'witness binds exact raw destination and Git source');
+ failReceipt=false;r=x.run();ok(r.status==='PRIVATE_RAW_VERIFIED'&&x.stats().writes===1,'receipt retry uses same raw object');
+ x=fixture();x.env.recordReplica=()=>{};fails(()=>x.run(),'missing destination version cannot register provenance');
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module){const c=require('node:crypto');console.log(JSON.stringify(run(require('./git_private.js'),require('./git_inventory.js'),require('./checkpoint_store.js'),s=>c.createHash('sha256').update(s).digest('hex')),null,2));}}
