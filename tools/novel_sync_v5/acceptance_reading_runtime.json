@@ -1,0 +1,62 @@
+{
+  "status": "PARTIAL",
+  "sourceCommit": "ba82aeefe4c774bb28c34d6334957d7466da4247",
+  "implementation": {
+    "reading": "d469e5fd18179104de483a76e9b723f085d4ffb9",
+    "derivedRuntime": "4895713741fcd3c05f398ab89e11dbee1ea86534",
+    "existingFolder": "90196894522b3ef704695abd5de6f386bedc628f",
+    "rotationAndParentIntent": "ba82aeefe4c774bb28c34d6334957d7466da4247"
+  },
+  "offline": {
+    "new": 35,
+    "regression": 77,
+    "total": 112,
+    "historicalCumulative": 595,
+    "groups": {
+      "reading": 24,
+      "archive": 32,
+      "provenance": 34,
+      "rawIntent": 22
+    },
+    "method": "Fixed Git readback, deterministic test digest and mock provider/checkpoint; combined core/GAS syntax checked."
+  },
+  "actualReplay": {
+    "method": "Three actual public Git historical blobs, independently verified length, Git SHA1 and SHA256; generated HTML, extracted and decoded source body, compared exact string and SHA256. Not a browser DOM or visual render.",
+    "cases": [
+      {
+        "blob": "8977536d1742a5572b709946102d248715983adc",
+        "bytes": 311,
+        "sha256": "8821125832bf92d8c6d03a58fd713b35406aa73c55924eccab0b86b971ca7eab",
+        "kind": "conversation",
+        "htmlBytes": 1802,
+        "styleAnnotations": 1
+      },
+      {
+        "blob": "27065251d9f607f428334746d84d50f87312b828",
+        "bytes": 2950,
+        "sha256": "baddfd075767da13d70f51db4979994d24875f41190e4d6072b86312523728e0",
+        "kind": "setting",
+        "htmlBytes": 4572,
+        "styleAnnotations": 5
+      },
+      {
+        "blob": "efdba4bfd70e81afe8290164d528edd2f18c1e5b",
+        "bytes": 1047,
+        "sha256": "3adee897262e3d0690415735af2160e50c4b73a3dc6c8f1dd0ac2630d556ac37",
+        "kind": "planning",
+        "htmlBytes": 2642,
+        "styleAnnotations": 4
+      }
+    ],
+    "exactText": 3
+  },
+  "limitations": [
+    "No actual Apps Script execution or Drive folder creation, project linking, archive, reading HTML/index write, or owner config. Core mock and GAS syntax evidence only.",
+    "Existing folders need verified exact owner-approved mapping. Creates managed child, never moves or edits existing files; relocation requires explicit migration procedure. Ancestors capped at 16.",
+    "Downloadable HTML, not native Google Docs or verified Drive preview. Actual browser/DOM/rendered style and long chapter/conversation quality checks pending. Text only exact UTF8 <=1 MiB; output <=4 MiB; images/native/non-UTF8 need separate treatment.",
+    "Index lists only verified archived representations, <=5000 entries per project; not all inventory. Latest pointer stored privately, not stable user-facing alias. Immutable historical indexes/editions retained; periodic live destination audits and repair pending.",
+    "Derived exact receipt excludes echo; edited output held for review by provenance, production publication callback and deployed source processing not verified. No public grant or Canon mutation.",
+    "Reading runner can rotate explicitly approved archived projects; separate config required, no trigger or unified installation bundle yet. Quota and repeated full manifest loads need measurement."
+  ],
+  "productionChanged": false
+}
