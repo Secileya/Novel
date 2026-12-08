@@ -52,6 +52,13 @@ function run(R,V,S,reg,digest){
  x.flags.stale=true;fails(()=>x.analyze(i),'stale source denied');x.flags.stale=false;
  x.flags.pointer=true;let k=x.input('作品：灰幕城','稿.txt',{source:{id:'f3'}});fails(()=>x.save(k),'interrupted checkpoint fails closed');x.flags.pointer=false;ok(x.read(i).projectId===r.projectId,'prior routing survives interruption');
  x.unlock();fails(()=>x.analyze(i),'writer lock required');
+ ok(R.sectionHint('小說/理惠/分日對話/第五天/20.md').kind==='conversation','historical conversation section recognized');
+ ok(R.sectionHint('小說/灰幕城/原著精讀/十日終焉/說明.txt').kind==='research','reference path remains research');
+ ok(R.sectionHint('小說/任意作品/08_劇情規劃/191.md').kind==='planning','planning section distinguished from chapter');
+ ok(R.sectionHint('小說/任意作品/03_世界觀設定/a.md').layer==='AUTHORITY_PATH_HINT','authority-looking path only hint');
+ ok(R.sectionHint('小說/任意作品/待定正文/a.md').layer==='CANDIDATE_PATH_HINT','candidate body not promoted');
+ ok(R.sectionHint('小說/任意作品/正文以外/a.md').kind===null,'similar arbitrary folder not classified');
+
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports=run;if(require.main===module){const c=require('node:crypto');console.log(JSON.stringify(run(require('./project_resolution.js'),require('./policy_core.js'),require('./checkpoint_store.js'),require('./project_registry.json'),s=>c.createHash('sha256').update(s).digest('hex')),null,2));}}

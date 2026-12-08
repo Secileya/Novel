@@ -37,6 +37,24 @@ function textEvidence(raw,reg){
  }
  Object.keys(result).forEach(k=>result[k]=unique(result[k]));return result;
 }
+// Exact section names learned from the existing repository, not arbitrary
+// substring searches. Path evidence describes a source layer, never Canon.
+function sectionHint(path){
+ var parts=typeof path==='string'?path.split('/'):[],section=parts.length>=4&&parts[0]==='小說'?parts[2]:'';
+ var groups={
+  chapter:['01_章節','01_正史章節','11_正式章節','正文','待定正文','09_新版正文試寫'],
+  conversation:['分日對話','原始對話','06_Discord原文恢復_20261126','09_跨AI原始來源'],
+  research:['原著精讀','05_原著參考','01_原著研究','12_原作證據與譯名','06_參考資料'],
+  character:['02_角色設定','人物設定','03_人物關係與語感','03_人物與關係'],
+  setting:['03_世界觀設定','01_世界本體與文明','02_原創世界','04_能力武器與試煉'],
+  image:['圖庫','02_圖像參考'],
+  planning:['06_敘事規劃與工作流','08_劇情規劃','04_劇情與伏筆','07_候選故事與場景','07_工作流程','05_寫作流程'],
+  mixed:['03_互動文案','06_對話與候選正文']
+ };
+ var kind=Object.keys(groups).find(k=>groups[k].includes(section))||null;
+ var layer=/^(?:待定正文|09_新版正文試寫|07_候選故事與場景)$/.test(section)?'CANDIDATE_PATH_HINT':/^(?:01_正史章節|11_正式章節|02_角色設定|03_世界觀設定)$/.test(section)?'AUTHORITY_PATH_HINT':kind==='research'?'REFERENCE_PATH_HINT':kind==='planning'?'PLANNING_PATH_HINT':kind==='conversation'?'CONVERSATION_PATH_HINT':null;
+ return {kind,layer};
+}
 function screen(raw){
  var flags=[];
  if(typeof raw!=='string')return {status:'UNINSPECTED_REPRESENTATION',flags,publication:'REVIEW_REQUIRED'};
@@ -64,7 +82,7 @@ function analyze(V,reg,env,input){
  var pathIds=root?reg.projects.filter(p=>p.path===root).map(p=>p.id):[],ancestorIds=e.ancestorVerified===true&&Array.isArray(e.ancestorProjectIds)?unique(e.ancestorProjectIds):[],bound=e.bindingVerified===true&&typeof e.boundProjectId==='string'?[e.boundProjectId]:[];
  var ids=unique(pathIds.concat(ancestorIds,bound,te.ids)),nameHints=V.hints(reg,String(s.name||'').replace(/\.[a-z0-9]{1,8}$/i,''));
  var out={schema:1,classifier:REV,key,sourceVersion:s.version,sha256:r.sha256,label:r.label,mime:r.mime,bytes:r.bytes,registryRevision:reg.revision,permissionRevision:perm,authority:'PRIVATE_ROUTING_ONLY',publication:'REVIEW_REQUIRED',screen:screen(raw),status:'PRIVATE_REVIEW',reason:'INSUFFICIENT_PROJECT_EVIDENCE',projectId:null,worldlineId:null,worldlineLabels:te.worldlines,versionLabels:te.versions,kind:'unknown',evidence:{path:pathIds,ancestor:ancestorIds,binding:bound,heading:te.ids,filenameHints:nameHints},newProject:null};
- var kinds=te.kinds.slice(),n=String(s.name||'');
+ var kinds=te.kinds.slice(),n=String(s.name||''),section=sectionHint(path);out.sourceLayerHint=section.layer;out.evidence.sectionKind=section.kind;if(section.kind)kinds.push(section.kind);
  if(/\.(?:png|jpe?g|webp|gif|svg)$/i.test(n)||r.mime.startsWith('image/'))kinds.push('image');
  if(/(?:對話存檔|對話紀錄|聊天紀錄)/.test(n))kinds.push('conversation');
  if(/第[一二三四五六七八九十百千零〇0-9]+[章節]/.test(n))kinds.push('chapter');
@@ -125,6 +143,6 @@ function build(V,S,store,env){
   if(r.reservationId){var v=reservation(r.newProject.anchor,r.newProject.title);if(!v||v.id!==r.reservationId)throw Error('RESERVATION_READBACK');return Object.assign({},r,{titleConflict:v.titleConflict});}return r;}
  return {resolve,read,reservation,peek};
 }
-return {analyze,build,textEvidence,screen,REV,SCOPE};
+return {analyze,build,textEvidence,screen,sectionHint,REV,SCOPE};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Resolution;

@@ -1,7 +1,7 @@
 {
   "status": "PARTIAL",
-  "base": "f1fa2193c49207a6cf4610ef963114b0ce1dff2c",
-  "scope": "offline mocked receipt/queue/private IO, candidate GAS entrypoint",
+  "base": "959b23281beac9982b2580ca7eabb431b5c7ec23",
+  "scope": "offline mocked receipt/queue/private IO; exact section hints from actual repository",
   "tests": {
     "resolution": [
       "short exact declaration routes outside root",
@@ -35,7 +35,13 @@
       "stale source denied",
       "interrupted checkpoint fails closed",
       "prior routing survives interruption",
-      "writer lock required"
+      "writer lock required",
+      "historical conversation section recognized",
+      "reference path remains research",
+      "planning section distinguished from chapter",
+      "authority-looking path only hint",
+      "candidate body not promoted",
+      "similar arbitrary folder not classified"
     ],
     "lane": [
       "Drive current private receipt selected",
@@ -51,11 +57,11 @@
     ]
   },
   "limitations": [
-    "Explicit local classification approval and owner registry required; not configured or deployed",
-    "Only existing current private raw receipts; long text, native and images lack full semantic analysis",
-    "Private new work candidates are not active registry projects",
-    "No actual project destination, public screening clearance or publication authority",
-    "6h cache is a scheduling hint; destination must independently revalidate evidence"
+    "Explicit local approval and owner registry required; not deployed",
+    "Text analysis limited to UTF-8 <=1MiB and first twelve nonempty leading lines; images/native and semantic body analysis pending",
+    "Private reservations are not active registry projects; actual destinations and independent publication screening pending",
+    "Source layer and file type are hints; no Canon authority",
+    "Cache is scheduling only; destination needs fresh evidence"
   ],
   "productionChanged": false
 }
