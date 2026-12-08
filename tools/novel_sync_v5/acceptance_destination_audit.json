@@ -1,0 +1,19 @@
+{
+  "status": "PARTIAL",
+  "tests": [
+    "raw receipt verified",
+    "derived receipt verified",
+    "cooldown avoids repeated bytes and unapproved project",
+    "periodic revisit",
+    "edited destination held",
+    "audit does not change original manifest",
+    "missing object recorded not recreated",
+    "missing lineage held",
+    "quota pause propagates",
+    "retry same object after quota",
+    "revocation fences audit",
+    "explicit scope required"
+  ],
+  "sourceBase": "f72530a96a71d34ae783cbfb969f34325d33432a",
+  "scope": "offline periodic destination audit, no actual cloud reads or repair"
+}
