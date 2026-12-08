@@ -23,23 +23,31 @@ function step(L,S,D,io,provider,epoch){
   // Store an optional small cursor sidecar in ScriptProperties, bound to the
   // exact immutable manifest. If lost/stale, replay from the original manifest.
   var sideKey='inventory_user_empty_cursor',base=store.loadHeader(),side=io.head(sideKey);
+  function seal(v){return io.digest(JSON.stringify([v.manifest,v.revision,v.cursor]));}
   function usable(o){
-   return !!(o&&o.ptr&&side&&side.manifest===o.ptr.sha256&&side.revision===o.state.revision&&o.state.phase==='LIVE'&&o.state.complete===true&&typeof side.cursor==='string'&&side.cursor.length>0&&side.cursor.length<=4096);
+   return !!(o&&o.ptr&&side&&side.manifest===o.ptr.sha256&&side.revision===o.state.revision&&o.state.phase==='LIVE'&&o.state.complete===true&&typeof side.cursor==='string'&&side.cursor.length>0&&side.cursor.length<=4096&&side.checksum===seal(side));
   }
   function unwrapState(s,anchor){return Object.assign({},s,{scope:'user'},usable(anchor)?{changeCursor:side.cursor}:{});}
   function wrap(s){return Object.assign({},s,{scope:'inventory_user'});}
   function unwrap(o){return o&&o.state?Object.assign({},o,{state:unwrapState(o.state,o)}):o;}
+  function acceptCommit(result){
+   // Store transaction already verified pointer readback. Reuse its immutable
+   // header inside this single writer lock, never across invocations.
+   base={ptr:result.pointer,state:Object.assign({},result.state,{rows:{},receipts:{}})};
+   return unwrap(result);
+  }
   var adapted={
-   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(store.loadHeader()),
-   transaction:(rev,fn)=>unwrap(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
-   transactionKeys:(rev,keys,fn)=>unwrap(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
+   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),
+   transaction:(rev,fn)=>acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
+   transactionKeys:(rev,keys,fn)=>acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
    advanceEmpty:(rev,previous,next)=>{
-    var latest=store.loadHeader(),effective=unwrap(latest);
+    var latest=base,effective=unwrap(latest);
+    if(latest&&JSON.stringify(io.head('inventory_user'))!==JSON.stringify(latest.ptr))throw Error('manifest pointer changed');
     if(!latest||latest.state.revision!==rev||latest.state.phase!=='LIVE'||!latest.state.complete||effective.state.changeCursor!==previous||typeof next!=='string'||!next||next.length>4096)throw Error('empty cursor CAS mismatch');
-    var value={manifest:latest.ptr.sha256,revision:rev,cursor:next};
+    var value={manifest:latest.ptr.sha256,revision:rev,cursor:next};value.checksum=seal(value);
     io.setHead(sideKey,value);
     var check=io.head(sideKey);
-    if(!check||check.manifest!==value.manifest||check.revision!==rev||check.cursor!==next)throw Error('empty cursor readback mismatch');
+    if(!check||check.manifest!==value.manifest||check.revision!==rev||check.cursor!==next||check.checksum!==value.checksum)throw Error('empty cursor readback mismatch');
     side=value;
     return {status:'EMPTY_CURSOR_ADVANCED',revision:rev,partial:true};
    }

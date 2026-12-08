@@ -96,7 +96,7 @@ function next(store,worker,nonce,clock,ttl,process,idle){
  var at=clock(),pick=store.scan((st,read)=>{
   if(!st)return {status:'NO_INVENTORY'};
   if(st.phase!=='LIVE'||!st.complete)return {status:'INVENTORY_PENDING'};
-  if(idle&&idle.revision===st.revision&&Number.isFinite(idle.until)&&at<idle.until)return {status:'IDLE_CACHED',revision:st.revision,until:idle.until};
+  if(idle&&idle.revision===st.revision&&Number.isFinite(idle.until)&&at<idle.until&&idle.until-at<=300000)return {status:'IDLE_CACHED',revision:st.revision,until:idle.until};
   var c=st.workCursor||{shard:0,after:null},earliest=Infinity,first=null;
   if(!Number.isSafeInteger(c.shard)||c.shard<0||c.shard>=store.shardCount)throw Error('invalid work cursor');
   for(var i=0;i<store.shardCount;i++){

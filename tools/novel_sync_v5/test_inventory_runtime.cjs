@@ -13,13 +13,14 @@ function run(L,S,D,W,R,digest){
  ok(step().phase==='REPLAY','list page resumed');
  ok(step().metadataCoverage==='USER_SCOPE_LIST_AND_REPLAY_COMPLETE','terminal replay reaches user metadata coverage');
  let native=S.build(io,'inventory_user'),state=native.load().state;ok(state.rows.x&&!state.rows.own,'control direct child excluded');
- ok(step().status==='NO_CHANGE','idle poll no new manifest');
- mode='internal';writes=0;let before=native.loadHeader().state.revision;
- ok(step().status==='EMPTY_CURSOR_ADVANCED'&&writes===0&&native.loadHeader().state.revision===before,'internal-only change advances small cursor without Drive write');
+ reads=0;writes=0;ok(step().status==='NO_CHANGE'&&reads===1&&writes===0,'idle poll one manifest read and no new manifest');
+ mode='internal';let before=native.loadHeader().state.revision;writes=0;reads=0;
+ let only=step(),onlyReads=reads;ok(only.status==='EMPTY_CURSOR_ADVANCED'&&writes===0&&onlyReads===1&&native.loadHeader().state.revision===before,'internal-only change one manifest read and no Drive write');
  mode='normal';writes=0;ok(step().status==='NO_CHANGE'&&seen.at(-1)==='c2'&&writes===0,'next poll uses durable empty cursor');
  mode='real';ok(step().status==='INVENTORY_PAGE_COMMITTED'&&seen.at(-1)==='c2'&&native.load().state.rows.x.version==='2','actual change commits from effective cursor');
  mode='normal';ok(step().status==='NO_CHANGE'&&seen.at(-1)==='c3','old sidecar cannot override newer manifest');
  // A lost sidecar causes harmless replay, not a skipped cursor.
+ mode='internal2';step();heads.inventory_user_empty_cursor.cursor='corrupted';mode='normal';step();ok(seen.at(-1)==='c3','corrupt sidecar replays immutable cursor');
  mode='internal2';step();delete heads.inventory_user_empty_cursor;mode='normal';step();ok(seen.at(-1)==='c3','missing sidecar replays immutable cursor');
  // Exercise queue selection on the same store, with a user-scope view for standalone work tests.
  let store=S.build(io,'user');store.transaction(null,()=>L.init('user','c0','e1'));
