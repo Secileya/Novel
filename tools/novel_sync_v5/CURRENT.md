@@ -1,5 +1,18 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第十二批：獨立來源占用證據、現行授權接合與免費級別查核（現行施工停點）
+
+承接第十一批 d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1，固定開發提交 e97623748d084c837ce695afd02ad6bcd3636110。開始時 main 4a94456d51177770024215f1854fb051a4a881bc；本輪僅修改 V6 分支既有程式並追加 main CURRENT。無新增獨立程式檔。
+
+- 作者詢問費用。AGENTS.md 2026-12-09 現行修訂明確取消內建 AI/外部模型 API 及相應模型金錢費用控制，仍以既有免費規則式 GAS+Drive+GitHub 為目標、額外運行費用 NT$0，不另開付費伺服器、不自動加購/升級/啟用付費 API。API 配額/時間/退避不等於貨幣預算。2026-12-09 查 Google 官方新公布 Standard/Scaled tier，Standard 為預設；Drive API Scaled tier 超日免額計費預定自2027-04-01起，MCP與一般REST須分開。官方 https://developers.google.com/workspace/guides/quota-usage-tiers 及 https://developers.google.com/workspace/drive/api/guides/quotas （本次搜尋結果可見、全文頁面工具未能開啟）。正式部署前須核實當時條款/實際 Cloud 專案使用級別與 billing 綁定，不切換 Scaled、不開新付費服務；既有訂閱/儲存費用及帳戶 Billing 本輪無法讀取，不能保證帳戶總帳單為零。保留 Apps Script 免費個人觸發器90min/day、每5min平均18.75秒理論上限與其他觸發器共享之實測要求；未改任何付費設定。
+- 411682c26ca59d1e8cb727be768d1f849f81ec8b / e97623748d084c837ce695afd02ad6bcd3636110：rule_upgrade_core.js 增 buildV6ClaimIndex，基於完整LIVE user ledger、固定mirror根到祖先ID/name、來源與版本、格式計畫建立所有路徑/原生伴隨/同project/line/chapter獨立占用索引；不把mirror或managed artifacts當新來源。正常及衝突相鄰路徑claim分開。查出單一無法解析路由可能阻擋全部作品，後續修正為依可能命中的規則/作品世界線/重疊目的地限制影響，未知祖先對可能的繼承路由仍保守；11項新測試。未知歸屬、異常managed artifact、不可存取仍需全庫稽核，不算已處置。
+- 32a031dcd28ca46a27254830bff5fe543d98b6ca：apps_script_rule_inventory.gs 增 verifyV6ClaimFreshness、novelV6ReadClaimSnapshotUnderLock_，真實GAS候選同writer lock核對私人清冊folder權限、binding seal/manifest pointer、實際shared roster及從既有change cursor有界追至terminal；不把新發現共享硬碟當零，非空roster目前停止user-only寫入，等待共享範圍正式支援。真實來源更新/移除、未核副本、過期/缺終止/循環/過多頁即延後；完全相同事件及可信收據驗證的自產私人副本不必重建索引。只讀，不推進真實inventory cursor；9項mock。提交工具首次讀回參數報錯，另從實際branch HEAD成功讀回及重跑9/9；此檔未宣稱逐字相等驗證（其餘本輪修改有逐字核對），固定最終提交亦重讀及測試。
+- 7118c0aa891a82434b99a25bd3e1dedafaff8c74 / 88140afa38bf3698a553c3f2631da189bb210526：scope_authority.js 增 createV6PublicationControl，把sealed route/scope、獨立claim snapshot、當前真實provider metadata/完整祖先、私人原件收據/owner/parent/version/sha/bytes接合，拒絕managed marker、越出scope、私密命名、source改版/移動。只在明確owner opt-in automaticTextScreeningApproved + privateDataScopeApproved 與既有authorRightsScopeApproved/futureAuthorContentApproved下對可無損UTF8的TXT/MD等文字做規則篩查（credential樣式、郵件、控制字元）；權利/私密範圍依核定政策，不將regex當作語義或著作權證明。未審二進位與native DOCX不可自動公開，目前需獨立證據流程，不能將它們當已支援完整自動公開。更新權限只由實際發行grant的同一條scope rule提供，不能向其他MIME規則借權。衝突另發精確grant/claim。9項mock。
+- d8809453e693210258dcd3e7f5cedb0592f155f3：forward_git.js 的 novelV6BuildGitPlacementIO_ 改用 novelV6PublicationControlFromGas_ 實際sealed control readers、readClaimSnapshot、selective transfer receipt與privateIO；GAS UTF8實際roundtrip保證解碼不偷改bytes，測試可注入adapter但正式candidate factory不接受任意control flags。尚無真實GAS執行、隔離授權配置與完整runner；privateIO的持續私人保存control reader仍未接完。現況反覆讀scope/route/metadata/receipt與完整inventory的成本偏高，必須優化同鎖內快取/選擇性claim索引、保留寫前重核，測量配額及多章吞吐，不能宣稱已長期自動運行。共享scope/freshness非跨provider原子保證。
+- 固定 e9762374 重讀20檔，417/417相關離線/mock回歸（較388新增29＝claimIndex11+freshness9+publicationControl9）。所有GAS候選JS語法可解析。正式V3、歷史V5、Canon、小說原件、正式觸發器、實際公開授權、Drive資料、費用未改。整體 PARTIAL。
+
+下一步：完成持續私人保存policy/route reader、binary/native各表示的公開證據（不得依純文本判定附件）、高效率claim快照與同鎖重核；G2D既有文件更新/版本競態、舊V3映射安全遷移與同章異版鏡像/索引；Office匯出/Docs原生及結構附件修訂、方九莉雅差異、閱讀排版及人工修改保全、共享硬碟與固定報告快照、健康/公平排程與實際困難案例/配額/免費級別驗收。不要重裝歷史V5或中間候選。作者目前無須操作，真正完整隔離包準備好再安排必要授權。
+
 ## 2026-12-09｜V6 第十一批：章節旁衝突異版、獨立證據與持久路由封印（現行施工停點）
 
 承接 V6 第十批 c100a0cdb8f183e02a79df30df9e2106bfcdb7d7，V6 最終固定 d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1。開始時 main 已前進至 8d388b736422b0e6de8169cabb11051844e86032（家庭索引更新），本輪僅在 main 追加 CURRENT，保留現有家庭資料及歷史交接。無新獨立模組；tools/novel_sync_v5 下改良只存在 V6 開發分支。
