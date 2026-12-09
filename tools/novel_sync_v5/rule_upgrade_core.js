@@ -28,6 +28,12 @@ function createRuleCore(){
  function managedArtifact(meta,view){
   if(!meta||!safeId(meta.id))return null;
   const o=meta.originMeta||{},t=o.tags||{},known=view&&view.receipts&&Object.prototype.hasOwnProperty.call(view.receipts,meta.id)?view.receipts[meta.id]:null;
+  const mirror=view&&view.mirrorReceipts&&Object.prototype.hasOwnProperty.call(view.mirrorReceipts,meta.id)?view.mirrorReceipts[meta.id]:null;
+  if(mirror){
+   const r=mirror.receipt,j=mirror.intent;
+   const good=view.mirrorVerifiedBinding===true&&r&&j&&r.kind==="VERIFIED_MIRROR_VERSION"&&r.id===meta.id&&j.objectId===meta.id&&r.intentKey===j.key&&r.path===j.path&&r.parentId===j.parentId&&r.version===meta.version&&j.name===meta.name&&r.mime===meta.mime&&r.sha256===j.sha256&&Number.isSafeInteger(r.bytes)&&r.bytes>=0&&o.size===String(r.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===r.parentId&&t.novelV6Writer===view.mirrorWriterId&&t.novelV6Placement===j.key;
+   return good?{status:"PRIVATE_MIRROR_VERSION_VERIFIED",path:r.path,originalPath:r.originalPath,blob:r.blob,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
+  }
   const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents"].includes(t.novelV5Scope));
   if(!hinted&&!known)return null;
   const valid=known&&view&&view.verifiedBinding===true&&known.status==="PRIVATE_VERIFIED"&&known.objectId===meta.id&&known.sourceId!==meta.id&&/^[a-f0-9]{64}$/.test(known.key||"")&&/^[a-f0-9]{64}$/.test(known.sha256||"")&&typeof known.destinationVersion==="string"&&known.destinationVersion===meta.version&&known.name===meta.name&&known.mime===meta.mime&&Number.isSafeInteger(known.bytes)&&known.bytes>=0&&o.size===String(known.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===view.folderId&&t.novelV6Writer===view.writerId&&t.novelV6Intent===known.key;
@@ -171,6 +177,10 @@ function runRuleTests(C){
  check("stripped tags still review with durable receipt",C.managedArtifact({...stage,originMeta:{...stage.originMeta,tags:{}}},view).status==="MANAGED_ARTIFACT_REVIEW");
  check("wrong binding cannot exclude",C.managedArtifact(stage,{...view,folderId:"other"}).status==="MANAGED_ARTIFACT_REVIEW");
  check("ordinary untagged file remains source",C.managedArtifact(md,view)===null);
+ const mk="8".repeat(64),mi={key:mk,objectId:"mirrorfile",path:"小說/Test/原稿_GitHub版本_"+ "a".repeat(40)+".txt",parentId:"folder1",name:"原稿_GitHub版本_"+ "a".repeat(40)+".txt",sha256:"f".repeat(64)},mr={kind:"VERIFIED_MIRROR_VERSION",id:mi.objectId,intentKey:mk,path:mi.path,originalPath:"小說/Test/原稿.txt",parentId:mi.parentId,version:"1",mime:"text/plain",sha256:mi.sha256,bytes:10,blob:"a".repeat(40)},mv={mirrorVerifiedBinding:true,mirrorWriterId:"writer",mirrorReceipts:{mirrorfile:{intent:mi,receipt:mr}}},mm={...stage,id:"mirrorfile",version:"1",name:mi.name,originMeta:{...stage.originMeta,tags:{novelV6Writer:"writer",novelV6Placement:mk}}};
+ check("verified mirror edition lineage remains separate",C.managedArtifact(mm,mv).status==="PRIVATE_MIRROR_VERSION_VERIFIED");
+ check("stripped tags and moved mirror edition retain review identity",C.managedArtifact({...mm,parents:["other"],originMeta:{...mm.originMeta,tags:{}}},mv).status==="MANAGED_ARTIFACT_REVIEW");
+ check("edited mirror edition retained for review",C.managedArtifact({...mm,version:"2"},mv).status==="MANAGED_ARTIFACT_REVIEW");
  return tests;
 }
 var NovelRuleUpgrade=createRuleCore();
