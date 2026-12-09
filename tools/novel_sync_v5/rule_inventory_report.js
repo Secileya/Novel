@@ -5,12 +5,29 @@ function createRuleInventory(D,routeCore){
  const scopes=["inventory_user"];
  function binding(b){if(!b||!id(b.folderId)||!id(b.writerId)||!id(b.rootId)||b.rootId===b.folderId||b.ownerApproved!==true||b.mode!=="RULE_METADATA_ONLY"||!Number.isSafeInteger(b.pageSize)||b.pageSize<1||b.pageSize>1000)throw Error("RULE_INVENTORY_BINDING_REQUIRED");return b;}
  function checkpoint(f,b){return !!(f&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&((f.name===CHECKPOINT&&scopes.includes(f.appProperties.novelV5Scope))||(f.appProperties.novelV5Scope==="rule_inventory_report"&&/^[a-f0-9]{64}$/.test(f.appProperties.novelRuleReportDigest||"")&&f.name==="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+f.appProperties.novelRuleReportDigest+".json")));}
+ function cursorFailure(e,hasCursor){
+  if(!hasCursor||!e||e.v5Deferred)return false;
+  const status=Number(e.httpStatus||e.statusCode||e.code),msg=String(e.message||"");
+  return status===410||((status===400||!Number.isFinite(status))&&/(?:page.?token|change.?token).{0,80}(?:invalid|expired)|(?:invalid|expired).{0,80}(?:page.?token|change.?token)/i.test(msg));
+ }
+ function cursorCall(fn,hasCursor){
+  try{return fn();}catch(e){if(!cursorFailure(e,hasCursor))throw e;const x=Error("RULE_PROVIDER_CURSOR_EXPIRED");x.ruleInventoryCursorExpired=true;throw x;}
+ }
+ function tick(L,store,provider,scope,epoch){
+  try{return D.tick(L,store,provider,scope,epoch);}catch(e){
+   if(!e||!e.ruleInventoryCursorExpired)throw e;
+   const h=typeof store.loadHeader==="function"?store.loadHeader():store.load();
+   if(!h||!["LIST","REPLAY","LIVE"].includes(h.state.phase))throw e;
+   const rev=h.state.revision,fn=s=>L.invalidate(s,rev,"provider cursor expired; retain history and restart");
+   return typeof store.transactionKeys==="function"?store.transactionKeys(rev,[],fn):store.transaction(rev,fn);
+  }
+ }
  function provider(api,b){
   binding(b);
   const fields=o=>({...o,fields:o.fields.replace(/shortcutDetails\(targetId,targetMimeType\)/g,"shortcutDetails(targetId,targetMimeType),ownedByMe,shared,appProperties")});
   const adapted={
-   Files:{list:o=>{const r=api.Files.list(fields(o));if(!r||!Array.isArray(r.files||[]))throw Error("RULE_PROVIDER_LIST_INVALID");return {...r,files:(r.files||[]).filter(f=>!checkpoint(f,b))};}},
-   Changes:{getStartPageToken:o=>api.Changes.getStartPageToken(o),list:(t,o)=>{const r=api.Changes.list(t,fields(o));if(!r||!Array.isArray(r.changes||[]))throw Error("RULE_PROVIDER_CHANGE_INVALID");return {...r,changes:(r.changes||[]).filter(ch=>!(ch.file&&ch.file.id===ch.fileId&&checkpoint(ch.file,b)))};}},
+   Files:{list:o=>{const r=cursorCall(()=>api.Files.list(fields(o)),!!o.pageToken);if(!r||!Array.isArray(r.files||[]))throw Error("RULE_PROVIDER_LIST_INVALID");return {...r,files:(r.files||[]).filter(f=>!checkpoint(f,b))};}},
+   Changes:{getStartPageToken:o=>api.Changes.getStartPageToken(o),list:(t,o)=>{const r=cursorCall(()=>api.Changes.list(t,fields(o)),!!t);if(!r||!Array.isArray(r.changes||[]))throw Error("RULE_PROVIDER_CHANGE_INVALID");return {...r,changes:(r.changes||[]).filter(ch=>!(ch.file&&ch.file.id===ch.fileId&&checkpoint(ch.file,b)))};}},
    Drives:{list:o=>api.Drives.list(o)}
   };
   // No blanket parent, filename, content type or path exclusion. Only this writer's
@@ -61,7 +78,7 @@ function createRuleInventory(D,routeCore){
   if(n>page.length)nextAfter=page[page.length-1].id;
   return {schema:1,scope:"DRIVE_USER_CORPUS_EXCLUDING_VERIFIED_OWN_CONTROL_ARTIFACTS",sharedDriveCoverage:"NOT_ASSESSED",epoch:state.epoch,revision:state.revision,routeRevision:table.revision,metadataCoverage:state.phase==="LIVE"&&state.complete===true&&!state.rosterRefreshRequired?"USER_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE",totalLedgerRecords:ids.length,counts,ancestryCounts,exclusionPolicy:"Only this writer's owner-only tagged direct checkpoint and immutable inventory report objects; configured control folder itself is recorded. Other objects are not excluded by name.",page,nextAfter,overall:"PARTIAL",authority:"METADATA_ONLY_NO_PUBLICATION"};
  }
- return {binding,provider,report,checkpoint};
+ return {binding,provider,report,checkpoint,tick};
 }
 function runRuleInventoryTests(core,D,L,Routes){
  const x=core(D,Routes),b={folderId:"control",writerId:"writer",rootId:"root",ownerApproved:true,mode:"RULE_METADATA_ONLY",pageSize:500},good={id:"checkpoint",name:"NOVEL_V5_PRIVATE_CHECKPOINT",mimeType:"application/json",ownedByMe:true,shared:false,trashed:false,parents:["control"],appProperties:{novelV5Writer:"writer",novelV5Scope:"inventory_user"},version:"1"};
@@ -127,4 +144,23 @@ function runRuleReportPublishTests(publish){
  objects.push(objects[0]);ok("duplicate report refused",fails(()=>publish(io,b,s)));
  return checks;
 }
-if(typeof module!=='undefined')module.exports={createRuleInventory,runRuleInventoryTests,publishRuleInventorySnapshot,runRuleReportPublishTests};
+
+function runRuleCursorTests(make,D,L,R){
+ const core=make(D,R),cfg={folderId:"ctrl",writerId:"writer",rootId:"root",ownerApproved:true,mode:"RULE_METADATA_ONLY",pageSize:100},tests=[];
+ const ok=(n,x)=>{if(!x)throw Error(n);tests.push(n)},err=(message,code)=>Object.assign(Error(message),{code});
+ let state=L.init("user","old","epoch1");
+ state=L.listPage(state,state.revision,null,{items:[{id:"keep",name:"keep",mime:"text/plain",parents:["root"],version:"1"}],next:"p2"});
+ let mode="expired",calls=0;
+ const api={Files:{list:()=>{if(mode==="expired")throw err("Invalid page token",400);if(mode==="unrelated")throw err("invalid query",400);return {files:[]};}},Changes:{getStartPageToken:()=>{calls++;return {startPageToken:"new"}},list:()=>{throw err("Expired page token",410)}},Drives:{list:()=>({drives:[]})}};
+ const p=core.provider(api,cfg),store={load:()=>({state}),transaction:(rev,fn)=>{if(rev!==state.revision)throw Error("CAS");state=fn(state);return state;}};
+ core.tick(L,store,p,"user","epoch2");ok("invalid list cursor requests rescan without losing rows",state.phase==="RESCAN_REQUIRED"&&state.rows.keep.name==="keep"&&!state.complete);
+ core.tick(L,store,p,"user","epoch2");ok("rescan has fresh token and retains old history",state.phase==="LIST"&&state.startToken==="new"&&state.rows.keep.epoch==="epoch1"&&calls===1);
+ mode="unrelated";let failed=false,rev=state.revision;try{core.tick(L,store,p,"user","epoch3")}catch(e){failed=true;}ok("unrelated HTTP error does not advance cursor or reset",failed&&state.revision===rev);
+ mode="normal";core.tick(L,store,p,"user","epoch3");ok("empty terminal list still needs catch-up",state.phase==="REPLAY"&&!state.complete);
+ core.tick(L,store,p,"user","epoch3");ok("expired change token retains history and requests rescan",state.phase==="RESCAN_REQUIRED"&&state.rows.keep);
+ const digest="a".repeat(64),report={id:"report",name:"NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+digest+".json",mimeType:"application/json",ownedByMe:true,shared:false,trashed:false,parents:["ctrl"],appProperties:{novelV5Writer:"writer",novelV5Scope:"rule_inventory_report",novelRuleReportDigest:digest}};
+ ok("own exact tagged report excluded",core.checkpoint(report,cfg));
+ ok("unverified similar report not excluded",!core.checkpoint({...report,appProperties:{...report.appProperties,novelRuleReportDigest:"b".repeat(64)}},cfg));
+ return tests;
+}
+if(typeof module!=='undefined')module.exports={createRuleInventory,runRuleInventoryTests,publishRuleInventorySnapshot,runRuleReportPublishTests,runRuleCursorTests};

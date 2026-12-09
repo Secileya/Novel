@@ -1,2 +1,2 @@
-const m=require('./rule_inventory_report.js');
-const tests=m.runRuleInventoryTests(m.createRuleInventory,require('./drive_inventory.js'),require('./ledger_core.js'),require('./rule_upgrade_core.js').createRuleCore()).concat(m.runRuleReportPublishTests(m.publishRuleInventorySnapshot));console.log(JSON.stringify({passed:tests.length,tests},null,2));
+const m=require('./rule_inventory_report.js'),D=require('./drive_inventory.js'),L=require('./ledger_core.js'),R=require('./rule_upgrade_core.js').createRuleCore();
+const tests=m.runRuleInventoryTests(m.createRuleInventory,D,L,R).concat(m.runRuleReportPublishTests(m.publishRuleInventorySnapshot),m.runRuleCursorTests(m.createRuleInventory,D,L,R));console.log(JSON.stringify({passed:tests.length,tests},null,2));

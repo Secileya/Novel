@@ -9,7 +9,26 @@ function nsRuleInventoryConfig_(){
   var actual=novelV5Call_('drive',()=>Drive.Files.get('root',{fields:'id'}));
   if(!actual||actual.id!==cfg.rootId)throw Error('RULE_INVENTORY_ROOT_MISMATCH');
   var core=createRuleInventory(NovelV5Drive,NovelRuleUpgrade);core.binding(cfg);
-  return {cfg:cfg,core:core};
+  if(cfg.separateStorageConfirmed!==true)throw Error('separate inventory storage required');
+  var seal=JSON.stringify({writerId:cfg.writerId,folderId:cfg.folderId,rootId:cfg.rootId}),stored=props.getProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING');
+  if(stored&&stored!==seal)throw Error('inventory storage binding changed; preserve old state');
+  if(!stored&&props.getProperty('NOVEL_V5_HEAD_RULE_UPGRADE_inventory_user'))throw Error('existing inventory pointer requires storage binding recovery');
+  return {cfg:cfg,core:core,storageSeal:seal};
+}
+
+function nsRuleInventoryIO_(c){
+  var cfg=c.cfg,base=novelV5PrivateIO_(cfg.folderId,cfg.writerId),props=PropertiesService.getScriptProperties();
+  return Object.assign({},base,{
+    lock:function(fn){return base.lock(function(){
+      var stored=props.getProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING');
+      if(stored&&stored!==c.storageSeal)throw Error('inventory storage binding changed');
+      if(!stored){if(props.getProperty('NOVEL_V5_HEAD_RULE_UPGRADE_inventory_user'))throw Error('inventory storage seal missing');props.setProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING',c.storageSeal);}
+      if(props.getProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING')!==c.storageSeal)throw Error('inventory binding readback');
+      return fn();
+    });},
+    head:function(scope){return base.head('RULE_UPGRADE_'+scope);},
+    setHead:function(scope,value){return base.setHead('RULE_UPGRADE_'+scope,value);}
+  });
 }
 function novelRuleUpgradeInventoryStep(){
   var props=PropertiesService.getScriptProperties();
@@ -19,7 +38,7 @@ function novelRuleUpgradeInventoryStep(){
   try{
     var c=nsRuleInventoryConfig_(),cfg=c.cfg;
     var api={Files:{list:o=>novelV5Call_('drive',()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_('drive',()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_('drive',()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_('drive',()=>Drive.Drives.list(o))}};
-    var result=NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,NovelV5Drive,novelV5PrivateIO_(cfg.folderId,cfg.writerId),c.core.provider(api,cfg),Utilities.getUuid());
+    var result=NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,{tick:c.core.tick},nsRuleInventoryIO_(c),c.core.provider(api,cfg),Utilities.getUuid());
     return Object.assign({},result,{scope:'USER_CORPUS_ONLY',sharedDriveCoverage:'NOT_ASSESSED',requests:budget.counts()});
   }catch(e){if(e&&e.v5Deferred)return {status:'INVENTORY_DEFERRED',reason:e.message,retryAt:e.retryAt||null,overall:'PARTIAL'};throw e;}
   finally{novelV5ActiveBudget_=null;}
@@ -37,7 +56,7 @@ function novelRuleUpgradePublishInventoryReport(){
   try{
     var c=nsRuleInventoryConfig_(),cfg=c.cfg;
     if(cfg.publishPrivateReportApproved!==true)throw Error('private report approval required');
-    var io=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
+    var io=nsRuleInventoryIO_(c);
     var metadataFields='id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId,appProperties';
     function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:metadataFields,supportsAllDrives:true}));}
     function stableRead(id){

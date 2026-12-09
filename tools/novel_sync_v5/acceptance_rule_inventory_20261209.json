@@ -1,0 +1,37 @@
+{
+  "codeReplay": "151fed6c93dce88f0badba1316de34ab18f12df4",
+  "replayedTests": 26,
+  "actualConnectorMetadata": {
+    "folder": {
+      "pages": 2,
+      "count": 911,
+      "terminal": true
+    },
+    "image": {
+      "pages": 1,
+      "count": 406,
+      "terminal": true
+    },
+    "document": {
+      "pages": 5,
+      "count": 2300,
+      "terminal": false
+    },
+    "rootItems": 59,
+    "rootSeen": 59,
+    "uniqueRecords": 3660,
+    "dispositions": {
+      "FOLDER_OBSERVED": 911,
+      "UNCLASSIFIED": 2748,
+      "METADATA_REVIEW": 1
+    },
+    "ancestry": {
+      "ROOT_RESOLVED": 3656,
+      "PARENT_NOT_OBSERVED": 1,
+      "NO_PARENT_OR_EXTERNAL_ROOT": 3
+    },
+    "maxObservedDepth": 10
+  },
+  "notes": "Partial actual metadata connector replay, not live GAS inventory. Connector category listing only; no provider version, change cursor or complete all-MIME proof. Empty route table used for visibility, not proof of missing source. No private metadata names/IDs in public evidence. Actual source body unchanged.",
+  "overall": "PARTIAL"
+}
