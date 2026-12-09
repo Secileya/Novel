@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第七批：實際 Drive 位置介接、缺目錄安全建立與雙向意圖修復（現行施工停點）
+
+作者要求繼續，返家後會提供舊對話核對遺漏。屆時應逐項整理「作者要求→當前實作→實測證據→缺口」，補入現行驗收清單，不把舊候選當現行架構或重置已完成成果。此次從 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90 接續，V6 固定開發提交 a6e8be62d00416c27761516a60e1b74eddb11313。
+
+- 20e2aec7ff2919110952447feb9c01063aebf442 / 581d7b327b067d91ba9ebf0026facfc7a2f822aa / 5b6e521735d52f03e3acdeb1edd9bb2b59da7f42：apps_script_mirror_placement.gs（V6 新建）。實際 GAS factory 對接 UrlFetchApp/Advanced Drive v3，精確 parent/name 查詢、完整分頁含空白頁、拒絕 incompleteSearch/重複 cursor/錯位、固定 My Drive root 到 mirror 全祖先、owner-only permissions、單一目錄一步建立，blob/file/folder 預配置 ID、持久意圖、寫前再核授權和 Git blob、寫後位置與 bytes 核對。Google 官方確認預配置 ID 支援 folder 及 blob，不支援一般 Workspace native Docs；32頁/8MiB cap 為隔離保守限制，超限不當缺件，正式調度與大檔仍待。15 項測試含 1 項實際 V6 placement core + adapter + V5 checkpoint 經 V6 placement journal 的 G2D 端到端 mock；缺父→建立一層→跨 invocation 重開 journal→寫檔讀回→重跑零重複，通過。尚無實際 GAS 部署及雲端寫入；目前 adapter 限已核定 owner-only 私人 mirror，不是所有共享範圍。
+- 7797e49249ed8e41d3af27166f66ac95db8ed848：pinned_git.js 補暴露 gitBlob 供實際 mirror adapter 使用，新增1測試（合計10）。
+- 1a4c56743ff01f5d151f4152e4213f8dc108679c：placement_journal.js（V6 改良介接，重用 V5 immutable checkpoint）。位置意圖與 raw transfer 分 scope，固定 writer/root/mirror/祖先/journal folder；預配置 ID 不可改，遺失 pointer/binding 即停，明確一次性初始化後須關閉 allowInitialize。8/8 mock 測試。
+- 整合測試首次失敗，查出 V5 canonical checkpoint 重新排序 JSON key，原字串比較誤判同一 intent；5b6e521 修正 Drive adapter canonical 比較後通過；a6e8be62d00416c27761516a60e1b74eddb11313 同步修正 placement.js D2G 中斷後已保存 intent 的 key 順序，新增1回歸（合計24）。如 control JSON key 順序變動仍可能保守停止，後續可統一 canonical。沒有將首次失敗隱去。
+- 固定 a6e8be6 從 Git 重新讀取13模組，161/161相關新舊測試（22格式+20傳輸+16私人GAS+11日誌+24位置+8管線+10雙向audit+17 mirror audit+10 pinned Git+15 mirror adapter+8 placement journal），本輪25新。全部為 JS 離線/mock，並非真實 Drive/GAS 完成；各修改提交逐字讀回一致。正式 V3/A/B/觸發器、V5 分支、小說原件/Canon、授權/費用未更動。
+
+下一步：完成 D2G 真實非覆蓋 Git adapter（固定 ref/path、create-only、驗 raw 與授權，先隔離測試，未核准不寫公開 main）；將 control reader/companion claim/兩端 intent 與實際 private storage adapter 接入可部署 runner；建立更新/同章衝突版與 no-echo 及實際範圍稽核。原生 Docs copy/結構附件修訂、方九莉雅36輪表示差異、大檔、閱讀排版與索引、固定報告快照和有界 scheduler 仍為必要未完成事項。全庫 gate PARTIAL，作者現在無需操作；舊對話到手即對照核漏，不以任何舊候選安裝取代 V6。
+
 ## 2026-12-09｜V6 第六批：雙向正確位置執行核心、管線串聯與固定 Git 讀取（現行施工停點）
 
 本輪從 022f2d9af46930ca20535136d9966fd16a62655e 接續，V6 開發分支現為 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90。V3/V5 歷史分支保持不變。新增程式均在 tools/novel_sync_v6。
