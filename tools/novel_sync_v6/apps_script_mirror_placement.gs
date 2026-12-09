@@ -165,3 +165,48 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6DrivePlacementIO,runV6DrivePlacementIOTests};if(require.main===module)console.log(JSON.stringify(runV6DrivePlacementIOTests(createV6DrivePlacementIO,require('./placement.js').createV6Placement(),require('./placement_journal.js').buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
+
+/* V6 private legacy index snapshot reader and bounded import entry. */
+function readV6LegacySnapshot(io,b){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(!b||!id(b.fileId)||!id(b.folderId)||b.fileId===b.folderId||!id(b.writerId)||io.writerId()!==b.writerId||b.ownerApproved!==true||!hex(b.digest)||!Number.isSafeInteger(b.bytes)||b.bytes<2||b.bytes>8*1024*1024||io.held()!==true)throw Error("V6_LEGACY_SNAPSHOT_BINDING");
+ const owner=(m,k)=>m&&m.id===k&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version)&&io.ownerOnly(k)===true;
+ function observe(){
+  const folder=io.meta(b.folderId),file=io.meta(b.fileId);
+  if(!owner(folder,b.folderId)||folder.mimeType!=="application/vnd.google-apps.folder"||!owner(file,b.fileId)||file.mimeType!=="application/json"||!Array.isArray(file.parents)||file.parents.length!==1||file.parents[0]!==b.folderId||String(file.size)!==String(b.bytes))throw Error("V6_LEGACY_SNAPSHOT_LOCATION");
+  return [folder.version,file.version,file.name];
+ }
+ const first=observe(),raw=io.read(b.fileId);
+ if(!raw||typeof raw.text!=="string"||raw.bytes!==b.bytes||raw.digest!==b.digest||io.digestText(raw.text)!==b.digest||JSON.stringify(first)!==JSON.stringify(observe())||io.held()!==true)throw Error("V6_LEGACY_SNAPSHOT_CHANGED");
+ return {text:raw.text,digest:b.digest};
+}
+
+function novelV6ImportLegacyBatch_(journal,limit){
+ // Uses a privately bound, owner-approved immutable index snapshot, never
+ // follows the changing V3 live index as if it were a single fixed snapshot.
+ return journal.lock(()=>{
+  const held=journal.isHeld,props=PropertiesService.getScriptProperties(),name="NOVEL_V6_LEGACY_INDEX_BINDING",bindingText=props.getProperty(name),b=JSON.parse(bindingText||"null");
+  if(!b||b.writerId!==ScriptApp.getScriptId())throw Error("V6_LEGACY_WRITER");
+  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
+  const snap=readV6LegacySnapshot({
+   held,writerId:()=>ScriptApp.getScriptId(),
+   meta:k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),
+   ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
+   read:k=>{const raw=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=raw.getBytes();if(bytes.length>8*1024*1024)throw Error("V6_LEGACY_SIZE");return {text:raw.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},
+   digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes())
+  },b);
+  if(props.getProperty(name)!==bindingText||!held())throw Error("V6_LEGACY_BINDING_CHANGED");
+  return journal.importLegacyBatch(snap,limit);
+ });
+}
+
+function testV6LegacySnapshot(read){
+ const H="a".repeat(64),text="{}",b={fileId:"file",folderId:"folder",writerId:"writer",ownerApproved:true,digest:H,bytes:2},out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const base={held:()=>true,writerId:()=>"writer",meta:k=>({id:k,name:k,ownedByMe:true,shared:false,trashed:false,version:"1",mimeType:k==="file"?"application/json":"application/vnd.google-apps.folder",parents:k==="file"?["folder"]:["root"],size:"2"}),ownerOnly:()=>true,read:()=>({text,bytes:2,digest:H}),digestText:()=>H};
+ ok("fixed private snapshot read under writer lock",read(base,b).digest===H);
+ ok("owner opt-in and lock required",fails(()=>read(base,{...b,ownerApproved:false}))&&fails(()=>read({...base,held:()=>false},b)));
+ ok("snapshot digest not equal to binding rejected",fails(()=>read({...base,read:()=>({text,bytes:2,digest:"b".repeat(64)})},b)));
+ ok("permissions and parent position rechecked",fails(()=>read({...base,ownerOnly:()=>false},b))&&fails(()=>read({...base,meta:k=>({...base.meta(k),parents:["other"]})},b)));
+ let changed=false;ok("source changes during read rejected",fails(()=>read({...base,meta:k=>({...base.meta(k),version:changed?"2":"1"}),read:()=>{changed=true;return base.read();}},b)));
+ return out;
+}
