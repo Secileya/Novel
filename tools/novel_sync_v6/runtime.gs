@@ -32,7 +32,7 @@ function createV6Runtime(env){
    const s=env.read();if(!s||!s.lease||s.lease.id!==lease)throw Error("V6_RUNTIME_LEASE_LOST");
    const x=s.lanes[lane],review=failed||/REVIEW|REQUIRED|DEFERRED|PENDING|CHANGED|COOLDOWN|MISSING|BLOCKED|ERROR/.test(status);
    const count=review?(x.failures||0)+1:0;
-   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended};
+   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(lane==="DRIVE"&&result?.discovery?{discovery:result.discovery}:{})};
    s.lease=null;env.write(s);
    return out(status,{lane,health:s.lanes[lane],chargedMs:s.chargedMs,allowanceMs:3600000});
   });
@@ -105,7 +105,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_("drive",()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
   return NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,{tick:c.core.tick},nsRuleInventoryIO_(c),c.core.provider(api,config),Utilities.getUuid());
  }
- if(lane==="LEGACY"){const r=novelV6ImportLegacyBatch_(pj(),16);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS"};}
+ if(lane==="LEGACY"){const limit=cfg.legacyBatchSize===undefined?64:cfg.legacyBatchSize;if(!Number.isSafeInteger(limit)||limit<1||limit>128)throw Error("V6_LEGACY_BATCH_CONFIG");const r=novelV6ImportLegacyBatch_(pj(),limit);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS",progress:{next:r.next,total:r.total,imported:r.imported,skipped:r.skipped}};}
  // Job lists are fixed approved private control files, not public source grants.
  // Select by persisted cursor; don't advance it until a job is selected.
  let held=false;
@@ -115,10 +115,19 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const table=novelV6FixedControl_(name,budget,()=>held);
   if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000)throw Error("V6_RUNTIME_JOBS");
   const jobs=table.jobs.filter(j=>j&&j.lane===lane);
-  if(!jobs.length)return null;
-  const k="NOVEL_V6_RUNTIME_CURSOR_"+lane,old=JSON.parse(props.getProperty(k)||"null"),i=old&&old.digest===table.digest&&Number.isSafeInteger(old.next)&&old.next>=0?old.next%jobs.length:0;
-  props.setProperty(k,JSON.stringify({digest:table.digest,next:(i+1)%jobs.length}));
-  return {job:jobs[i],digest:table.digest,revision:table.revision};
+  if(jobs.some(j=>j.autoRouteKey!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
+  let discovery=null;
+  if(lane==="DRIVE"&&table.autoDrive!==undefined){
+   const routes=novelV6ReadRouteTable_(()=>held,false).table,inv=nsRuleInventoryConfig_().cfg;
+   const snapshot=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement);
+   discovery=v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),snapshot,routes,table.autoDrive,v6RuntimeExcludedIds(b,inv,props));
+   const explicit=new Set(jobs.map(j=>JSON.stringify([j.sourceId,j.representation])));
+   jobs.push(...discovery.jobs.filter(j=>!explicit.has(JSON.stringify([j.sourceId,j.representation]))));
+  }
+  const k="NOVEL_V6_RUNTIME_CURSOR_"+lane,old=JSON.parse(props.getProperty(k)||"null"),picked=v6RuntimeSelectJob(jobs,old,table.digest);
+  if(!picked)return null;
+  props.setProperty(k,JSON.stringify({digest:table.digest,lastKey:picked.lastKey}));
+  return {job:picked.job,digest:table.digest,revision:table.revision,discovery:discovery?{candidates:jobs.length,reviews:discovery.reviews,inventoryRevision:discovery.inventoryRevision}:null};
  });
  if(!selection)return out("NO_REVIEWED_JOBS");
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
@@ -134,17 +143,16 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const t=novelV6FixedControl_(name,budget,isHeld);
   if(!t||t.digest!==selection.digest||!Array.isArray(t.jobs))return null;
   const list=t.jobs.filter(x=>x.lane==="DRIVE"&&x.sourceId===sourceId&&x.privateApproved===true);
-  if(!list.length)return null;
-  const g=list[0];if(list.some(x=>x.sourceParentId!==g.sourceParentId||x.sourceName!==g.sourceName||x.privateOnly!==g.privateOnly))return null;
+  if(!list.length&&job.autoRouteKey===undefined)return null;
+  if(job.autoRouteKey!==undefined&&sourceId!==job.sourceId)return null;
+  const g=job.autoRouteKey!==undefined?job:list[0];if(list.some(x=>x.sourceParentId!==g.sourceParentId||x.sourceName!==g.sourceName||x.privateOnly!==g.privateOnly))return null;
   const m=io.meta(sourceId);if(!m||m.name!==g.sourceName||!same(m.parents,[g.sourceParentId])||m.trashed!==false)return null;
   const tags=m.appProperties||{},meta={...m,originMeta:{tags}};
   const inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null");
   if(!inv||inv.writerId!==writer||inv.rootId!==b.transfer.rootId||!same(inv.v6TransferBinding,b.transfer)||!same(inv.v6PlacementBinding,b.placement))throw Error("V6_RUNTIME_ARTIFACT_BINDING");
   const av=nsV6InventoryArtifactView_(inv,true).artifactView;
   if(createRuleCore().managedArtifact(meta,av)||[b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId].includes(g.sourceParentId))return null;
-  const exclusions=new Set([b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId]);
-  for(const prop of ["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING"]){const v=JSON.parse(props.getProperty(prop)||"null");if(v)for(const k of [v.fileId,v.folderId,v.controlFolderId])if(k)exclusions.add(k);}
-  for(const v of [inv.v6NativeBinding,inv.v6NativeEvidenceBinding,inv.v6ReadingBinding])if(v)for(const k of [v.folderId,v.journalFolderId])if(k)exclusions.add(k);
+  const exclusions=new Set(v6RuntimeExcludedIds(b,inv,props));
   if(exclusions.has(sourceId))return null;
   const folders=Object.create(null),seen=new Set([sourceId]);let k=g.sourceParentId;
   for(let i=0;k!==bind.rootId;i++){
@@ -153,6 +161,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   if(g.privateOnly===true)return {privateApproved:true,unclassifiedPrivateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId};
   const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
   if(route.status!=="ROUTED")return null;
+  if(g.autoRouteKey!==undefined){const p=Array.isArray(t.autoDrive)&&t.autoDrive.find(x=>x.routeKey===g.autoRouteKey);const plan=createV6FormatPolicy().plan(meta,route);if(!p||p.privateApproved!==true||p.routeRevision!==route.revision||route.routeKey!==g.autoRouteKey||route.revision!==g.autoRouteRevision||m.version!==g.sourceVersion||p.publicPlacementRequested!==g.publicPlacementRequested||!p.representations.includes(g.representation)||plan.status!=="PLANNED"||!plan.representations.some(x=>x.key===g.representation&&x.path===g.autoPath))return null;}
   return {privateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId,route};
  }
  io=novelV6GasPrivateIO_({read:privateRead},transferJournal,budget);
@@ -162,7 +171,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const transferJob={sourceId:job.sourceId,sourceVersion:m.version,representation:job.representation,privateOnly:job.privateOnly===true};
   const env={privateIO:io,privateBinding:b.transfer};
   if(job.publicPlacementRequested===true&&cfg.publicWritesEnabled===true)env.placementIO=novelV6BuildGitPlacementIO_(b,j,io,budget,token);
-  return pipe.driveStep(env,transferJob);
+  return {...pipe.driveStep(env,transferJob),discovery:selection.discovery};
  }
  if(lane==="MIRROR"){
   if(job.privateMirrorApproved!==true||!job.path||job.path.includes("/衍生閱讀/"))return out("MIRROR_APPROVAL_REQUIRED");
@@ -197,3 +206,58 @@ function nsGh_(path){
 function nsSha_(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bytes.length+"\u0000").getBytes().concat(Array.from(bytes))).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");}
 
 function nsGitBytes_(sha){const r=nsGh_("/git/blobs/"+sha);if(!r||r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(bytes.length!==r.size||nsSha_(bytes)!==sha)throw Error("V6_GIT_BLOB_READBACK");return bytes;}
+
+function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
+ const ledger=snapshot&&snapshot.ledger,root=snapshot?.binding?.rootId,mirror=snapshot?.binding?.mirrorId;
+ if(!ledger||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.scope!=="user"||!snapshot.observed||snapshot.observed.inventoryRevision!==ledger.revision||snapshot.observed.epoch!==ledger.epoch||snapshot.observed.sharedRosterEmpty!==true||!root||!mirror||!Array.isArray(policy)||policy.length>1000)throw Error("V6_AUTO_DRIVE_SNAPSHOT");
+ core.validate(routes);
+ const active=new Map(),denied=new Set(excluded||[]);denied.add(mirror);
+ for(const p of policy){
+  if(!p||typeof p.routeKey!=="string"||active.has(p.routeKey)||p.routeRevision!==routes.revision||p.privateApproved!==true||typeof p.publicPlacementRequested!=="boolean"||!Array.isArray(p.representations)||!p.representations.length||new Set(p.representations).size!==p.representations.length||p.representations.some(x=>!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(x))||!routes.rules.some(r=>r.key===p.routeKey))throw Error("V6_AUTO_DRIVE_POLICY");
+  active.set(p.routeKey,p);
+ }
+ const folders=Object.create(null),jobs=[],reviews=Object.create(null),live=r=>r&&r.epoch===ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status);
+ const hold=s=>{reviews[s]=(reviews[s]||0)+1;};
+ for(const [k,r] of Object.entries(ledger.rows)){
+  if(k!==r.id)throw Error("V6_AUTO_LEDGER_ID");
+  if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;
+ }
+ const claims=buildV6ClaimIndex(core,format,ledger,routes,snapshot.binding,snapshot.artifactView);
+ for(const r of Object.values(ledger.rows)){
+  if(!live(r)||r.mime==="application/vnd.google-apps.folder")continue;
+  if(denied.has(r.id)||core.managedArtifact(r,snapshot.artifactView)){hold("MANAGED_OR_EXCLUDED");continue;}
+  if(r.driveId||r.originMeta?.ownedByMe!==true||r.originMeta?.shared!==false||r.originMeta?.trashed!==false||!Array.isArray(r.parents)||r.parents.length!==1){hold("SOURCE_SCOPE_REVIEW");continue;}
+  let k=r.parents[0],seen=new Set([r.id]),ok=true;
+  while(k!==root){if(denied.has(k)||seen.has(k)||seen.size>32||!folders[k]||folders[k].parents.length!==1){ok=false;break;}seen.add(k);k=folders[k].parents[0];}
+  if(!ok){hold("ANCESTRY_REVIEW");continue;}
+  const route=core.resolve(routes,r,folders),p=active.get(route.routeKey);
+  if(route.status!=="ROUTED"){hold(route.status);continue;}
+  if(!p){hold("ROUTE_NOT_PRIVATE_APPROVED");continue;}
+  const plan=format.plan(r,route);
+  if(plan.status!=="PLANNED"){hold("FORMAT_REVIEW");continue;}
+  for(const rep of plan.representations){
+   if(!p.representations.includes(rep.key)){hold("REPRESENTATION_NOT_APPROVED");continue;}
+   const claim=claims.claim(rep.path,{path:rep.path,sourceId:r.id,sourceVersion:r.version,representation:rep.key,mime:rep.mime});
+   if(!claim||claim.conflict){hold("DESTINATION_CLAIM_REVIEW");continue;}
+   jobs.push({lane:"DRIVE",sourceId:r.id,sourceName:r.name,sourceParentId:r.parents[0],sourceVersion:r.version,privateApproved:true,privateOnly:false,representation:rep.key,publicPlacementRequested:p.publicPlacementRequested,autoRouteKey:route.routeKey,autoRouteRevision:route.revision,autoPath:rep.path});
+  }
+ }
+ if(jobs.length>100000)throw Error("V6_AUTO_JOB_LIMIT");
+ return {jobs,reviews,inventoryRevision:ledger.revision,coverage:"USER_INVENTORY_ONLY"};
+}
+
+function v6RuntimeSelectJob(jobs,old,digest){
+ const key=j=>JSON.stringify(j.lane==="DRIVE"?[j.sourceId,j.representation]:[j.path||j.sourcePath]),byKey=new Map();
+ for(const j of jobs){const k=key(j);if(byKey.has(k))throw Error("V6_RUNTIME_JOB_DUPLICATE");byKey.set(k,j);}
+ const keys=[...byKey.keys()].sort();if(!keys.length)return null;
+ const previous=old&&old.digest===digest&&typeof old.lastKey==="string"?old.lastKey:null;
+ const k=keys.find(x=>previous===null||x>previous)||keys[0];
+ return {job:byKey.get(k),lastKey:k};
+}
+
+function v6RuntimeExcludedIds(b,inv,props){
+ const e=new Set([b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId]);
+ for(const prop of ["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING"]){const v=JSON.parse(props.getProperty(prop)||"null");if(v)for(const k of [v.fileId,v.folderId,v.controlFolderId])if(k)e.add(k);}
+ for(const v of [inv.v6NativeBinding,inv.v6NativeEvidenceBinding,inv.v6ReadingBinding])if(v)for(const k of [v.folderId,v.journalFolderId])if(k)e.add(k);
+ return [...e];
+}
