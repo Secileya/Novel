@@ -77,7 +77,7 @@ function createV6GitWriter(env,b){
   if(!current||current.blob!==wanted||current.sha256!==x.sha256)throw Error("V6_GIT_WRITE_HISTORICAL_REVIEW");
   return {...current,writeCommit:oid,previousCommit:x.expectedHead,previousBlob:prior?prior.blob:null};
  }
- return {head,readGit,readAt:at,pathHasHistory,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
+ return {head,readGit,readAt:at,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
 }
 
 function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
@@ -123,12 +123,13 @@ function testV6GitWriter(make){
  ok("path escape rejected",()=>{let f=fixture();return fails(()=>f.w.createOnly({...x,path:"小說/../AGENTS.md"},f.guard))&&f.calls===0;});
  ok("no lock no write",()=>{let f=fixture();f.held=false;return fails(()=>f.w.createOnly(x,f.guard))&&f.calls===0;});
  ok("20 MiB configured boundary accepts bytes with no normalization",()=>{let f=fixture(),n=20*1024*1024,bytes=new Uint8Array(n);bytes[0]=1;bytes[n-1]=255;f.env.base64=()=>("A".repeat(4*Math.ceil(n/3)-1)+"=");f.env.raw=()=>bytes;const c=f.env.reader.locate;f.env.reader.locate=(k,p)=>{const e=c(k,p);return e?{...e,bytes:n}:null};return f.w.createOnly({...x,bytes},f.guard).bytes.length===n;});
+ ok("path history requires trusted pinned provider",()=>{let f=fixture();return fails(()=>f.w.pathHasHistory(path));});
+ ok("path history queried at exact head and race rejected",()=>{let f=fixture();f.env.history=(c,p)=>c===C&&p===path;let yes=f.w.pathHasHistory(path);f.env.history=()=>{f.head=OTHER;return false;};return yes&&fails(()=>f.w.pathHasHistory(path));});
  return checks;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GitWriter=createV6GitWriter;module.exports.testV6GitWriter=testV6GitWriter;if(require.main===module)console.log(JSON.stringify(testV6GitWriter(createV6GitWriter)));}
 
 function createV6GitPlacementIO(env,journal,writer,privateIO,b){
- const eq=(a,z)=>JSON.stringify(a)===JSON.stringify(z);
  function held(){if(journal.isHeld()!==true)throw Error("V6_PLACEMENT_ADAPTER_LOCK");}
  function readPrivateStage(s){
   held();
@@ -178,3 +179,17 @@ function testV6GitPlacementIO(make,build,placement,journalFactory,S){
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GitPlacementIO=createV6GitPlacementIO;module.exports.testV6GitPlacementIO=testV6GitPlacementIO;}
+
+/* V6 GAS wiring candidate: requires real owner-controlled evidence adapter. */
+function novelV6BuildGitPlacementIO_(cfg,journal,privateIO,budget,token,control){
+ // Candidate wiring only. control must supply real private-policy-backed
+ // publicationGrant, claim and sourceIdentityCurrent, never job booleans.
+ if(!cfg||!cfg.git||!cfg.transfer||!control||typeof control.publicationGrant!=="function"||typeof control.claim!=="function"||typeof control.sourceIdentityCurrent!=="function")throw Error("V6_GIT_PLACEMENT_CONTROL");
+ const held=journal.isHeld;
+ const reader=novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget),writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,reader);
+ return createV6GitPlacementIO({
+  readTransferReceipt:key=>novelV6ReadTransferReceiptUnderLock_(cfg.transfer,key,held),
+  publicationGrant:s=>control.publicationGrant(s),claim:p=>control.claim(p),sourceIdentityCurrent:(s,m,c)=>control.sourceIdentityCurrent(s,m,c),
+  format:createV6FormatPolicy(),gitBlob:writer.gitBlob,reserve:()=>budget.reserve({fetch:12,drive:8},3000)
+ },journal,writer,privateIO,cfg.transfer);
+}
