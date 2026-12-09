@@ -1,0 +1,65 @@
+/* V6 integration: actual format, private transfer, placement and audit contracts. One representation per step, no global completion claim. */
+function createV6Pipeline(format,transfer,placement){
+ const h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
+ const out=(status,extra)=>Object.assign({status,overall:"PARTIAL",reading:"NOT_VERIFIED"},extra||{});
+ function driveStep(env,job){
+  // Transfer and placement each own their lock. The placement adapter must
+  // revalidate stage identity, source and current publication grant under lock.
+  const stage=transfer.step(format,env.privateIO,env.privateBinding,job);
+  if(stage.status!=="PRIVATE_VERIFIED")return out(stage.status,{stage});
+  if(stage.currentSourceVerified!==true)return out("PRIVATE_HISTORY_ONLY",{stage});
+  if(stage.authority!=="PRIVATE_STAGE_ONLY"||stage.sourceId!==job.sourceId||stage.sourceVersion!==job.sourceVersion||stage.representation!==job.representation||!h64(stage.sha256)||stage.destinationLocationVerified!==false)throw Error("V6_STAGE_RECEIPT");
+  const s={provider:"drive",sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,objectId:stage.objectId,destinationVersion:stage.destinationVersion,key:stage.key,representation:stage.representation,authority:stage.authority,path:stage.proposedPath,sha256:stage.sha256,mime:stage.mime,bytes:stage.bytes};
+  if(!env.placementIO)return out("PRIVATE_VERIFIED_PLACEMENT_PENDING",{stage});
+  const placed=placement.driveToGit(env.placementIO,s);
+  if(placed.status!=="CORRECT_LOCATION_VERIFIED")return out(placed.status,{stage,placement:placed});
+  const p=placed.receipt;
+  if(!p||p.path!==s.path||p.sha256!==s.sha256||p.bytes!==s.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_PLACEMENT_RECEIPT");
+  // Only evidence for the one transferred representation. Native completeness
+  // and current end-to-end status need fresh multi-representation audit.
+  return out("REPRESENTATION_AT_ROUTE",{stage,placement:placed,observation:{key:s.representation,sourceId:s.sourceId,sourceVersionBefore:s.sourceVersion,sourceVersionAfter:s.sourceVersion,mime:s.mime,path:s.path,sourceSha256:s.sha256,destinationSha256:p.sha256,sourceBytes:s.bytes,destinationBytes:p.bytes,destinationReadbackVerified:true,destinationLocationVerified:true},auditProof:{sourceId:s.sourceId,version:s.sourceVersion,representation:s.representation,blob:p.blob,bytes:p.bytes,readbackVerified:true,gitCommit:p.commit,path:p.path}});
+ }
+ function githubStep(env,job){
+  const placed=placement.gitToDrive(env.placementIO,env.mirrorBinding,job);
+  if(placed.status!=="CORRECT_LOCATION_VERIFIED")return out(placed.status,{placement:placed});
+  const p=placed.receipt;
+  if(!p||p.path!==job.path||p.blob!==job.blob||p.sha256!==job.sha256||p.bytes!==job.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_MIRROR_RECEIPT");
+  return out("REPRESENTATION_AT_ROUTE",{placement:placed,auditProof:{sourceId:p.id,version:p.version,representation:"DIRECT",blob:p.blob,bytes:p.bytes,readbackVerified:true,path:p.path}});
+ }
+ return {driveStep,githubStep};
+}
+
+function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,audit,mirror){
+ const tests=[],check=(n,x)=>{if(!x)throw Error(n);tests.push(n);};
+ const H="a".repeat(64),B="b".repeat(40),C="c".repeat(40),bytes=[0,255,13,10,228,184,173],path="小說/作品/01_章節/GEMINI_120章起/120_測試_Gemini版.txt",mime="text/plain";
+ const digest=a=>JSON.stringify(a)===JSON.stringify(bytes)?H:"d".repeat(64);
+ const digestText=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const cfg={writerId:"writer",folderId:"private",rootId:"root",journalFolderId:"journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024,allowInitialize:true};
+ const m={id:"src",version:"7",name:"120_測試.txt",mime,parents:["srcfolder"],trashed:false,canDownload:true,size:String(bytes.length)};
+ const job={sourceId:"src",sourceVersion:"7",representation:"RAW"};
+ const rules={schema:1,revision:1,rules:[{key:"rule",kind:"folder",sourceId:"srcfolder",parentId:"root",sourceName:"Gemini",destination:"小說/作品/01_章節/GEMINI_120章起",layout:"chapter",format:"raw",reviewed:true,projectId:"p1",lineId:"l1",edition:"parallel",firstChapter:120}]};
+ const folder=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",version:"1",epoch:"e",status:"DISCOVERED_UNCLASSIFIED",trashed:false,ownedByMe:true,shared:false});
+ const srcFolder=folder("srcfolder","Gemini","root");
+ const route=R.resolve(rules,m,{srcfolder:srcFolder});
+ check("actual rule core routes correct chapter",route.status==="ROUTED"&&route.path===path);
+ function fixture(){
+  let f={obj:new Map(),heads:new Map(),state:new Map(),seq:0,locked:false,git:null,rawWrites:0,gitWrites:0,approved:false,current:true};
+  const io={digest:digestText,lock:fn=>{if(f.locked)throw Error("nested lock");f.locked=true;try{return fn();}finally{f.locked=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,s)=>{let id="checkpoint"+(++f.seq);f.state.set(id,s);return id;},get:id=>f.state.get(id)};
+  const j=journalFactory(S,io,cfg);
+  f.privateIO={lock:j.lock,getJournal:j.get,putJournal:j.put,checkBinding:()=>true,control:()=>({privateApproved:true,revision:1,route}),meta:()=>({...m}),digestBytes:digest,digestText,reserve:()=>{},readSource:()=>bytes,allocateId:()=>"raw"+(++f.seq),readPrivate:id=>f.obj.get(id)||null,createPrivate:(j,b)=>{f.rawWrites++;f.obj.set(j.objectId,{meta:{id:j.objectId,version:"1",name:j.name,mime:j.mime,trashed:false,ownedByMe:true,shared:false,parents:[cfg.folderId],appProperties:{novelV6Intent:j.key,novelV6Writer:cfg.writerId}},bytes:b});}};
+  f.placementIO={lock:io.lock,publicationGrant:s=>f.approved?{...s,explicitOwnerApproval:true,contentReviewed:true,metadataReviewed:true,thirdPartyRightsReviewed:true,repository:"Secileya/Novel",branch:"main",layer:"PARALLEL_SOURCE_ONLY",canonWrite:false,revision:1}:null,claim:p=>({sourceId:"src",representation:"RAW",path:p,conflict:false,parallelPathApproved:true}),readPrivateStage:s=>{let o=f.obj.get(s.objectId);return o&&{objectId:o.meta.id,version:o.meta.version,key:o.meta.appProperties.novelV6Intent,privateVerified:true,bytes:o.bytes};},sourceCurrent:()=>f.current,head:()=>C,readGit:()=>f.git,pathHasHistory:()=>false,digestText,digestBytes:digest,gitBlob:b=>digest(b)===H?B:"e".repeat(40),getIntent:k=>f.state.get(k),putIntent:(k,v)=>f.state.set(k,v),reserve:()=>{},createGitOnly:r=>{if(f.git)throw Error("exists");f.gitWrites++;f.git={path:r.path,commit:C,blob:B,mode:"100644",bytes:r.bytes};}};
+  f.env={privateIO:f.privateIO,privateBinding:cfg,placementIO:f.placementIO};f.run=()=>make(format,transfer,placement).driveStep(f.env,job);return f;
+ }
+ let f=fixture(),r=f.run();check("private pipeline no grant no public write",r.status==="PUBLICATION_APPROVAL_REQUIRED"&&f.rawWrites===1&&f.gitWrites===0&&!r.auditProof);
+ f.approved=true;r=f.run();check("resume from durable stage into correct route",r.status==="REPRESENTATION_AT_ROUTE"&&f.rawWrites===1&&f.gitWrites===1&&r.auditProof.blob===B);
+ let z=f.run();check("pipeline rerun idempotent",z.status==="REPRESENTATION_AT_ROUTE"&&f.rawWrites===1&&f.gitWrites===1);
+ const p=format.plan(m,route),v=format.verify(p,[r.observation],null,[{path,sourceId:"src",representation:"RAW",conflict:false}]);
+ check("format proof generated from stage and placement",v.complete===true&&v.overall==="PARTIAL");
+ const rows={mirror:folder("mirror","小說","root"),srcfolder:srcFolder,src:{...m,epoch:"e",status:"DISCOVERED_UNCLASSIFIED"}};
+ const report=audit(R,mirror,{ledger:{rows,epoch:"e",revision:1,phase:"LIVE",complete:true},rootId:"root",mirrorRootId:"mirror",mirrorPrefix:"小說/",routeTable:rules,git:[{path,sha:B,size:bytes.length}],proofs:{src:r.auditProof},scope:{gitCommit:C,gitTreeComplete:true,scopeMatched:true,sharedDriveCoverageVerified:true}});
+ check("real existing audit consumes exact proof",report.driveToGit.rows.find(x=>x.id==="src").status==="EXACT_AT_ROUTE"&&report.gitToDrive.rows[0].status==="MISSING_OBSERVED"&&report.overall==="PARTIAL");
+ f=fixture();f.approved=true;f.current=false;r=f.run();check("stale source prevents public write",r.status==="SOURCE_ADVANCED"&&f.rawWrites===1&&f.gitWrites===0&&!r.auditProof);
+ f=fixture();f.approved=true;f.git={path,commit:C,blob:"e".repeat(40),mode:"100644",bytes:[1]};r=f.run();check("existing different revision retained and no audit proof",r.status==="CONFLICT_KEEP_BOTH"&&f.gitWrites===0&&f.rawWrites===1&&!r.auditProof);
+ return tests;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
