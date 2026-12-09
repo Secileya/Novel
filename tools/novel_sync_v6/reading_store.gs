@@ -32,7 +32,7 @@ function createV6ReadingStore(reader){
    const candidate=reader.fromStage({...env.stageIO,lock:fn=>fn()},env.stageBinding,stage,p,codec);if(candidate.status!=="READING_CANDIDATE_FROM_VERIFIED_STAGE")return out(candidate.status);
    const io=env.targetIO,bytes=codec.encode(candidate.rendered.html),sha256=io.digestBytes(bytes),key=io.digestText(env.journal.canonical(["V6_READING",b.writerId,b.folderId,stage.sourceId,stage.sourceVersion,stage.objectId,stage.sha256,p.projectId,p.lineId,p.editionId,p.path,p.kind,p.chapter||null,p.roles||[],reader.REV]));
    const template={key,authority:"DERIVED_ONLY",kind:"EDITION",projectId:p.projectId,lineId:p.lineId,editionId:p.editionId,path:p.path,chapter:p.chapter||null,category:p.kind,sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,sourceStageId:stage.objectId,sourceSha256:stage.sha256,sourceStageVersion:stage.destinationVersion,representation:stage.representation,renderRevision:reader.REV,outline:candidate.rendered.outline.map(x=>({number:x.number,id:x.id})),name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
-   function current(){const m=env.stageIO.meta(stage.sourceId),g=env.stageIO.control(stage.sourceId,env.stageBinding);return same(p,env.profile(stage.sourceId))&&g&&g.privateApproved===true&&m&&m.id===stage.sourceId&&m.version===stage.sourceVersion&&m.trashed===false&&io.checkBinding(b)&&env.stageIO.checkBinding(env.stageBinding);}
+   function current(){const m=env.stageIO.meta(stage.sourceId),g=env.stageIO.control(stage.sourceId,env.stageBinding),raw=env.stageIO.meta(stage.objectId);return raw&&raw.id===stage.objectId&&raw.version===stage.destinationVersion&&same(p,env.profile(stage.sourceId))&&g&&g.privateApproved===true&&m&&m.id===stage.sourceId&&m.version===stage.sourceVersion&&m.trashed===false&&io.checkBinding(b)&&env.stageIO.checkBinding(env.stageBinding);}
    return save(env,b,key,template,bytes,current);
   });
  }
@@ -57,7 +57,7 @@ function testV6ReadingStore(make,build,S){
   let held=false,seq=0;const heads=new Map(),objects=new Map(),files=new Map(),f={b,stage,p,writes:0,version:"1",allowed:true,files};
   const storage={digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{const k="j"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)};
   const journal=build(S,storage,b,()=>held),reader={REV:"v3",fromStage:()=>({status:"READING_CANDIDATE_FROM_VERIFIED_STAGE",rendered:{html:"<html>測試</html>",outline:[{number:1,id:"chapter-1"}]}})};
-  const stageIO={lock:fn=>{if(held)throw Error("nested");held=true;try{return fn()}finally{held=false}},meta:()=>({id:"source",version:f.version,trashed:false}),control:()=>({privateApproved:f.allowed}),checkBinding:()=>true};
+  const stageIO={lock:fn=>{if(held)throw Error("nested");held=true;try{return fn()}finally{held=false}},meta:k=>k==="raw"?{id:"raw",version:"1",trashed:false}:{id:"source",version:f.version,trashed:false},control:()=>({privateApproved:f.allowed}),checkBinding:()=>true};
   const targetIO={checkBinding:()=>true,digestText:digest,digestBytes:digest,allocateId:()=>"file"+(++seq),readPrivate:k=>files.get(k)||null,createPrivate:(j,bytes)=>{f.writes++;files.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,ownedByMe:true,shared:false,trashed:false,parents:["reading"],appProperties:{novelV6Writer:"writer",novelV6Intent:j.key},version:"1"},bytes});}};
   f.env={stageIO,stageBinding:{...b,folderId:"rawfolder"},targetIO,journal,profile:()=>f.p,reserve:()=>{}};f.step=()=>make(reader).edition(f.env,b,f.stage,{encode:s=>Array.from(s).map(c=>c.charCodeAt(0))});return f;
  }
@@ -68,6 +68,7 @@ function testV6ReadingStore(make,build,S){
  f=fixture();const write=f.env.targetIO.createPrivate;f.env.targetIO.createPrivate=(...a)=>{write(...a);throw Error("lost response")};ok("lost write recovered from reserved ID",fail(()=>f.step())&&f.step().status==="READING_EDITION_BYTES_VERIFIED"&&f.writes===1);
  f=fixture();f.p={...f.p,readingApproved:false};ok("unapproved profile no writes",f.step().status==="READING_PROFILE_OR_TARGET_REVIEW"&&f.writes===0);
  f=fixture();f.version="2";ok("changed source held",f.step().status==="READING_SOURCE_CHANGED"&&f.writes===0);
+ f=fixture();f.step();f.env.indexApproved=()=>true;const engine=make({REV:"v3"}),codec={encode:s=>Array.from(s).map(c=>c.charCodeAt(0))},scope={projectId:"project",lineId:"line",editionId:"parallel"};const ix=engine.index(f.env,f.b,scope,codec);ok("index saved from fixed edition receipts",ix.status==="READING_INDEX_BYTES_VERIFIED"&&ix.receipt.entryCount===1&&f.writes===2);ok("index rerun stable despite its own journal row",engine.index(f.env,f.b,scope,codec).receipt?.objectId===ix.receipt.objectId&&f.writes===2);
  return out;
 }
 
@@ -99,4 +100,29 @@ function testV6ReadingIndex(){
  ok("pending edition no reading link",!html.includes("id=four")&&html.includes("尚未驗證"));
  ok("stable numerical chapter order",p.entries[3].chapter===10);
  return out;
+}
+
+function novelV6ReadingStore_(stageBinding,b,stageControl,profileControl,indexControl,budget,job){
+ if(!b||!stageBinding||b.writerId!==ScriptApp.getScriptId()||b.writerId!==stageBinding.writerId||b.rootId!==stageBinding.rootId||new Set([b.rootId,b.folderId,b.journalFolderId,stageBinding.folderId,stageBinding.journalFolderId]).size!==5)throw Error("V6_READING_FACTORY_BINDING");
+ const sourceJournal=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(stageBinding.journalFolderId,b.writerId),stageBinding);
+ const sourceIO=novelV6GasPrivateIO_(stageControl,sourceJournal,budget),targetIO=novelV6GasPrivateIO_({read:()=>null},{lock:()=>{throw Error("V6_READING_TARGET_LOCK");}},budget);
+ let held=false;
+ const stageIO={...sourceIO,lock:fn=>sourceIO.lock(()=>{
+  // The stage writer holds the actual ScriptLock. Explicitly verify the other
+  // private checkpoint folder, whose storage lock is not reacquired.
+  const m=novelV5Call_("drive",()=>Drive.Files.get(b.journalFolderId,{fields:"id,mimeType,ownedByMe,shared,trashed,driveId",supportsAllDrives:true}));
+  const p=novelV5Call_("drive",()=>Drive.Permissions.list(b.journalFolderId,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));
+  if(!m||m.id!==b.journalFolderId||m.mimeType!=="application/vnd.google-apps.folder"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||p.nextPageToken||!Array.isArray(p.permissions)||p.permissions.length!==1||p.permissions[0].type!=="user"||p.permissions[0].role!=="owner")throw Error("V6_READING_JOURNAL_PRIVATE");
+  held=true;try{return fn();}finally{held=false;}
+ })};
+ const journal=buildV6ReadingJournal(NovelV5Store,novelV5PrivateIO_(b.journalFolderId,b.writerId),b,()=>held),codec={encode:s=>Utilities.newBlob(s,"text/plain").getBytes(),decode:bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8")};
+ const env={stageIO,stageBinding,targetIO,journal,profile:sourceId=>{
+  const p=profileControl.read(sourceId),g=sourceIO.control(sourceId,stageBinding),r=g&&g.route;
+  if(!p||!g||g.privateApproved!==true||!r||r.status!=="ROUTED"||r.path!==p.path||r.projectId!==p.projectId||r.lineId!==p.lineId||r.chapter!==p.chapter&&p.kind==="chapter")return null;
+  return p;
+ },indexApproved:scope=>indexControl.read(scope)===true,reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
+ const engine=createV6ReadingStore(createV6Reading());
+ if(job.kind==="EDITION")return engine.edition(env,b,job.stage,codec);
+ if(job.kind==="INDEX")return engine.index(env,b,job.scope,codec);
+ throw Error("V6_READING_JOB");
 }
