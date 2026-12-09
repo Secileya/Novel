@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜精簡升級第二批：獨立Drive盤點與私人清冊（最新施工停點）
+
+本輪回到全Drive盤點主線，重用現有V5 drive_inventory.js、ledger_core.js、checkpoint_store.js、apps_script_inventory.gs及private store/budget，不重寫核心、不改歷史固定候選或V3。
+- f08b7c0c5a3cdf21db677767408a4498a39bd90f：新增rule_inventory_report.js、test_rule_inventory_report.cjs、apps_script_rule_inventory.gs。以user corpus無已知工作區篩選的files.list和changes回放，開始列舉前取得token，最後一頁列舉後仍須changes追趕；由既有ledger/store持久化。取消控制folder的整片排除，只對同writer、owner-only、直接控制父folder、appProperties與名稱相符的自產checkpoint排除，其他文件仍進清冊。report由實際parent ID還原位置（分段），列出未知、根目錄、深層、捷徑、缺父節點、循環、失去存取/歷史及路由待原文核對；不因檔名暫存而略過，metadata complete不等於全庫同步。分頁報告拒絕inventory或route revision改變。
+- 151fed6c93dce88f0badba1316de34ab18f12df4：private immutable完整metadata報告輸出，novelRuleUpgradePublishInventoryReport；同digest重跑重用，讀回全文/bytes/digest/owner/父ID/標籤核驗，重複或被人工修改不盲覆蓋。8MiB報告上限，超限明示待分頁輸出，並非刪除或略過來源。可讀已綁定私人路由表，未設定時顯示NO_CONFIGURED_ROUTES（不表示全部都是缺件）。報告及checkpoint只排除明確同writer標籤與owner/folder驗證的自產控制件，不排除其他檔案。仍欠正式V3對此控制區的no-echo接軌；不得在未隔離驗證的正式環境直接執行候選。
+- 356dacfa2b5a3dd7f48feeed13cfcc744873bbbf：過期/無效的provider分頁cursor轉RESCAN_REQUIRED，保留舊資料，重新取得start token；一般HTTP錯誤不前進、不假裝成功。RULE_UPGRADE獨立checkpoint pointer/sidecar namespace、單writer鎖下核對持久storage binding，拒絕不同folder/root/writer混用。需隔離storage與明確approval。最新提交原始碼讀回相同，33/33新盤點/報告/游標測試重跑通過（19+7+7，舊36項非本輪重跑）；Apps Script語法檢查通過，實際GAS尚未安裝/執行。acceptance_rule_inventory_20261209.json存匿名聚合真實觀測。
+- 本輪實際connector重放（151fed6c）：全部資料夾類別2頁911項、圖片類別1頁406項，文件類別前5頁2300項仍有下一頁；另列根目錄59/59全進重放清冊，合計3660唯一記錄。3656可沿已觀察parent鏈回到root，1缺父節點、3無父節點/外部root，最深觀察10層。空路由測試911 folder、2748 UNCLASSIFIED、1 METADATA_REVIEW，只證明發現及保留例外，不是2748缺件。Connector不提供provider file version/change token，類別分頁也非全MIME完整範圍；實際報告metadata coverage INCOMPLETE、shared drive NOT_ASSESSED。尚未建立線上持久清冊或執行完整全庫稽核。公開驗收只存匿名聚合計數，不寫私人檔案名稱/ID。
+- 作者進一步確認格式/排版不可犧牲文字保全。實際方九莉雅36輪Docs原件與隔離閱讀版逐字一致（56412 UTF16 code units）；GitHub TXT與Drive TXT鏡像一致（60572 UTF16 code units），原生Docs與TXT表示差異仍未逐項釐清，不能把排版符號/原生格式差異當全文等價。保持原生文件、原始位元組、中文異體/繁簡/標點/擬聲/表情及有意義結構，閱讀版僅衍生，需文字/結構/實際呈現三層驗收。保留原有SYNC_READING_QUALITY_GATE，閱讀工作不阻塞盤點，但不能從正式目標移除。
+
+下一步：將已驗證的metadata ledger與路由核心及雙向實際目的地差分接軌（先只讀檢查、source/version/readback與Git固定完整樹，納入已封存錯位及未知項；Git→Drive亦核對真實parent，不用舊index自證）。完善shared-drive roster及可存取範圍、不支援/失敗逐項保留、正式V3防迴圈、永久路由seal/舊映射遷移/衝突阻寫、可控公開授權、健康狀態與8MiB以上報告分片；驗證私人報告能由AI實際取回（現在僅程式與mock），接到V3有界調度再安排一次隔離部署驗收。總體PARTIAL。未更動正式V3/A/B/觸發器、原稿、現有Drive資料、Canon或費用，未真正啟用任何新同步路由。舊施工順序仍保留供歷史查證，不是現行方向。
+
+
 ## 2026-12-09｜精簡升級第一批實作與實際重放（最新施工停點）
 
 本輪接續最新作者修訂與缺漏檢查，V3 保持正式運作；不安裝舊統一V5、不改正式觸發器、不引入模型服務。開發分支 development/novel-sync-v5 追加：
