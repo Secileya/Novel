@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：c29fbf03a0bab5d99463acb58c4cab1473033de6。Code1重新生成rule core；Code2沿用未變模組；Code3重新生成runtime。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：afdff06702ad7bd8147a466c8e04a7c38589d77a。Code1/2/3分別更新清冊provider、封印讀取、runtime及初始化/驗收入口。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | b0a6964bf6266b8dcaeb49d784bc5894b53031b6 |
-| Code2.gs | 369ddafd80096b60c06c6ca8909d31a32aed0d2f |
-| Code3.gs | 6dfc6cf241183cc502dc9cfa146bb1bc235ee5df |
+| Code1.gs | 2a6feabf82123396039965c0467d826aa8197b47 |
+| Code2.gs | 79b1d27e8fc8d503293b9d793099958249c3220e |
+| Code3.gs | 9aa0eb6ca901980e39378deabd6b4a2c90dcc685 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定提交讀回、組合載入，256項相關離線測試通過。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定提交讀回、組合載入，320項相關離線測試通過，另1項配置範本驗證通過。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
 
 ## 現有入口
 
@@ -43,3 +43,15 @@
 Drive索引首次建立或候選變更先持久對帳並回傳WORK_INDEX_REFRESHED，不執行傳輸；清冊更新後，派工只用小型Script Properties reservation（10分鐘、token+fingerprint），不在傳輸前新增queue Drive checkpoint；結果核驗後才保存索引。此設計避免工作索引自己新增Drive change妨礙publication freshness gate，不放寬原有gate。Mirror在固定main HEAD、政策digest、runtime revision、maxBytes、publicWritesEnabled完全相同且6小時內，重用持久完整tree plan，仍重新驗證live blob/size及控制；HEAD變更/過期必須重新完整發現，不以舊plan替代失敗或截斷tree。新增queue scope標記列MANAGED_ARTIFACT_REVIEW，移動/改名且標記保留時不當原稿。
 
 限制：Drive仍每次重建完整核定候選與重查freshness，兩方向索引仍需讀完整16 shards，初次/大量變更有真實配額及75秒budget風險；持續來源變動可延後Drive派工。現行freshness gate對其他新control checkpoint的接受能力仍需真實驗收/改進，禁止直接忽略未知change。尚未實際GAS安裝/執行、未驗證實際數千筆吞吐、未實跑Node CLI，無完整逐檔雲端稽核、原生附件/閱讀分卷/完整audit lane。256/256為固定三分檔組合離線/mock；34個新work index測試、2個runtime、1個route測試（共37新），5276候選為合成規模，非實際遷移。生成檔固定提交84738e2ac8ae0a615e755cb1c206836e73d45dd9讀回組合508209 UTF16 units，兩個修改模組與源碼逐字相符。未修改正式V3、原稿、Canon、Drive、觸發器或費用。
+
+
+## 第二十四批：初始化與實際私人合成驗收入口（尚未安裝）
+
+參見 [bootstrap_template.json](../bootstrap_template.json)。該檔只有虛構ID及固定無秘密的空政策/合成文字，不是可直接安裝的Script Properties匯入檔。後續應由owner在全新獨立GAS專案及owner-only資料夾配置真實ID，逐個property貼入內層JSON。控制檔為application/json原始blob，不能轉為Docs；固定字串不含BOM、不附加換行（合成TXT例外，有一個LF）。本機實算三個控制檔及38-byte合成TXT的SHA256與byte count，範本以原始字串提供。
+
+- `novelV6BootstrapStep`：只在bootstrapApproved=true、isolated=true、enabled=false、publicWritesEnabled=false、scheduleApproved=false、Git writer disabled、唯一lane INVENTORY、無任何專案trigger、精確writer/root/配置/固定控制檔綁定下接受。一輪一phase：LAYOUT→TRANSFER→PLACEMENT→ROUTE→SCOPE→JOBS→INVENTORY_BINDING→VERIFY。LAYOUT核對全新空raw/兩journal/inventory/隔離mirror，控制folder及各鏡像anchor需owner-only且父子鏈正確；原始journal的allowInitialize=false，僅bootstrap在雙指標皆無且資料夾空時暫時允許初始化。部分指標遺失或資料夾非空即停待核，不盲目重建。先日誌後清冊，解決清冊要求已有seal的初始化順序。三個空控制檔須固定SHA256與bytes，route/scope先核空再seal；配置pin及進度保存在私有Script Properties，失敗不前移。完成後回BOOTSTRAP_PRIVATE_READY，仍未啟用runner、trigger、Git或遷移。尚未配置legacy/reading/native完整初始化，禁止將空鏡像直接當正式V3鏡像替換。
+- `novelV6SyntheticPrivateAcceptance`：只接受完成上述8步且同一配置pin、仍disabled/無trigger的專案，精確指定控制folder內的NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt，owner-only、父ID、text/plain、固定38 bytes及provider SHA256核對，下載後逐byte確認才允許寫private raw。復用實際private transfer adapter、pipeline及journal，不帶placementIO，獨立重讀receipt及實際blob與來源版本，私人證據相同時再跑回SYNTHETIC_PRIVATE_REPEAT_VERIFIED。不得以真實小說代替fixture；此入口不試驗公開寫入、反向鏡像、排程、native、全庫或正式V3。若配置/來源版本/權限/證據改變停待核。需要owner日後真實GAS執行才能得出實際結果，本輪僅離線測試guards與相關底層模組。
+- 清冊只在確認placement journal及獨立work index head+seal+binding+dispatches後，將相應queue scope納入既有精確writer/name/parent/owner-only metadata checkpoint過濾；不以普通檔名或整個資料夾排除，未封印、移動/改名/共享、removed事件仍可見或停待核。此為metadata過濾，非所有歷史checkpoint逐byte稽核，也未證明實際provider changes feed不再自循環。保留先對帳、後派工設計，不放寬來源freshness gate。
+- 本輪固定生成提交1180760b77b97fb86fcef0fadd396fd7032cdace，三分檔讀回組合537405 UTF16 units，3個修改模組與源碼逐字相符，320/320相關offline/mock及1項template驗證。較上輪新增38項（bootstrap21、synthetic guard10、runtime1、artifact3、inventory3），另加入26項既有inventory測試回歸（256+38+26=320）。無實際Apps Script執行、未安裝、未建立Drive資料夾、未寫真實原稿、未實跑Node CLI。
+
+下一步：真正隔離GAS驗收仍是必要閘門；現有工具無原生Apps Script安裝/執行介面，目前不要求作者安裝此中間候選。Drive全量候選重建與16 shards、legacy固定snapshot採納、真實錯位修復、超長Markdown分卷與固定目錄、native/Office/附件、共享範圍、完整audit lane及全庫差分仍待完成。初始化本次只覆蓋空私有候選，並非正式V6部署完成。
