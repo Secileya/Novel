@@ -68,7 +68,17 @@ function buildV6PlacementJournal(S,io,b){
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_CONFLICT_RECEIPT_READBACK");
   return true;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,isHeld:()=>held};
+ function mirrorReceiptKey(k){if(!hex(k))throw Error("V6_MIRROR_VERSION_KEY");const v=io.digest(S.canonical(["V6_MIRROR_VERSION_RECEIPT",k]));if(!hex(v)||v===k)throw Error("V6_MIRROR_VERSION_RECEIPT_KEY");return v;}
+ function getMirrorVersion(k){return get(mirrorReceiptKey(k));}
+ function recordMirrorVersion(s,r,j){
+  if(!s||s.provider!=="github"||s.repository!=="Secileya/Novel"||s.branch!=="main"||!blob(s.commit)||!blob(s.blob)||!hex(s.sha256)||!j||j.operation!=="G2D_VERSION_CREATE"||!hex(j.key)||S.canonical(get(j.key))!==S.canonical(j)||j.originalPath!==s.path||j.path===s.path||j.path.slice(0,j.path.lastIndexOf("/"))!==s.path.slice(0,s.path.lastIndexOf("/"))||!id(j.originalId)||!version(j.originalVersion)||!id(j.objectId)||j.objectId===j.originalId||!id(j.parentId)||j.blob!==s.blob||j.sha256!==s.sha256||j.mime!==s.mime||j.bytes!==s.bytes||!Number.isSafeInteger(s.bytes)||s.bytes<0||!r||r.provider!=="drive"||r.intentKey!==j.key||r.originalPath!==s.path||r.originalId!==j.originalId||r.originalVersion!==j.originalVersion||r.path!==j.path||r.parentId!==j.parentId||r.id!==j.objectId||!version(r.version)||r.sourceCommit!==s.commit||r.blob!==s.blob||r.sha256!==s.sha256||r.mime!==s.mime||r.bytes!==s.bytes||r.destinationLocationVerified!==true||r.destinationReadbackVerified!==true||r.authority!=="PRIVATE_MIRROR_VERSION"||r.canonSelected!==false)throw Error("V6_MIRROR_VERSION_WITNESS");
+  const k=mirrorReceiptKey(j.key),h=header(),old=get(k),next={...r,kind:"VERIFIED_MIRROR_VERSION"};
+  const stable=x=>{const v={...x};delete v.sourceCommit;return S.canonical(v);};
+  if(old){if(stable(old)!==stable(next))throw Error("V6_MIRROR_VERSION_IMMUTABLE");return true;}
+  store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
+  if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_MIRROR_VERSION_READBACK");return true;
+ }
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -98,6 +108,9 @@ function runV6PlacementJournalTests(make,S){
  test("conflict receipt survives reopening without changing baseline",()=>{let f=fixture();f.j.lock(()=>{f.j.put(ci.key,ci);f.j.recordConflict(s,cr,ci,cc);});const reopen=make(S,f.io,{...b,allowInitialize:false});return reopen.lock(()=>reopen.getConflict(ci.key).path===cp&&reopen.getBaseline(s)===null);});
  test("later unrelated commit does not replace first conflict receipt",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(ci.key,ci);f.j.recordConflict(s,cr,ci,cc);return f.j.recordConflict(s,{...cr,commit:"f".repeat(40)},ci,cc)&&f.j.getConflict(ci.key).commit===cr.commit;});});
  test("changed conflict bytes or Canon selection rejected",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(ci.key,ci);f.j.recordConflict(s,cr,ci,cc);return fail(()=>f.j.recordConflict(s,{...cr,blob:"1".repeat(40)},ci,cc))&&fail(()=>f.j.recordConflict(s,{...cr,canonSelected:true},ci,cc));});});
+ const gs={provider:"github",repository:"Secileya/Novel",branch:"main",path:s.path,commit:receipt.commit,blob:receipt.blob,sha256:s.sha256,mime:s.mime,bytes:s.bytes},gp=s.path.replace(/\.txt$/,"_GitHub版本_"+gs.blob+".txt"),gi={key:"2".repeat(64),operation:"G2D_VERSION_CREATE",path:gp,originalPath:gs.path,originalId:"old",originalVersion:"1",objectId:"new",parentId:"parent",name:gp.split("/").pop(),sha256:gs.sha256,blob:gs.blob,mime:gs.mime,bytes:gs.bytes},gr={provider:"drive",id:"new",version:"1",parentId:"parent",path:gp,originalPath:gs.path,originalId:"old",originalVersion:"1",sourceCommit:gs.commit,blob:gs.blob,sha256:gs.sha256,mime:gs.mime,bytes:gs.bytes,intentKey:gi.key,authority:"PRIVATE_MIRROR_VERSION",canonSelected:false,destinationReadbackVerified:true,destinationLocationVerified:true};
+ test("mirror version requires durable intent and survives reopening",()=>{let f=fixture();f.j.lock(()=>{if(!fail(()=>f.j.recordMirrorVersion(gs,gr,gi)))throw Error("intent");f.j.put(gi.key,gi);f.j.recordMirrorVersion(gs,gr,gi);});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>re.getMirrorVersion(gi.key).id==="new"&&re.getBaseline(s)===null);});
+ test("mirror version receipt immutable except later same blob source commit",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(gi.key,gi);f.j.recordMirrorVersion(gs,gr,gi);let newer={...gs,commit:"9".repeat(40)};return f.j.recordMirrorVersion(newer,{...gr,sourceCommit:newer.commit},gi)&&f.j.getMirrorVersion(gi.key).sourceCommit===gs.commit&&fail(()=>f.j.recordMirrorVersion(gs,{...gr,version:"2"},gi));});});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
