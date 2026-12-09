@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十三批：持久版本工作索引、Git樹快取及分離派工（現行施工停點）
+
+承接第二十二批80b62752369c67de060a29b8fb03e6531629f8cb。源碼固定c29fbf03a0bab5d99463acb58c4cab1473033de6；含隔離建置與說明的開發提交6051944da05751e3f7fbd2cc52164b99b6e7b21a。仍以V3為正式運行基準、V6為候選、V5為歷史候選；GitHub原生Markdown閱讀、額外費用NT$0，不部署中間候選。
+
+- cc73ccf856205ab946e5c4e6f3b8528a4bb227a5：runtime.gs接入獨立封印v6_work_index_drive/mirror sharded private checkpoint，identity、固定source version/blob及job/policy/runtime revision fingerprint，NEW/BACKLOG/ATTEMPT_PENDING/REVIEW/LAST_VERIFIED/EXPLICIT_RECHECK。初始舊工作為backlog，新章/新版優先，每四次保留一次非新工作；持久核驗收據只作排程提示，不取代正式journal與即時來源/權限/目的地核驗。精確私人stage、已請求公開且route正確、mirror正確route才標LAST_VERIFIED；24h重新可選，非24h內完成重驗的保證。相鄰異版不冒充route，explicit無固定版本不標完成，15min可重派；個別review首10min、最多60min，provider冷卻仍整lane。移除scope/政策改變/新版重新計算，不重新使用舊授權。
+- b7472e664817180bfeefc6eb069a8ad09fd55250：Mirror在相同固定main HEAD、policy digest、cfg revision、maxBytes、publicWritesEnabled及6h內讀持久完整plan，避免反覆讀Git recursive tree，仍核實live blob/size、control與既有鏡像閘門；HEAD/配置/TTL變更重新發現，截斷、失敗不得回退舊plan。Drive仍完整發現，兩方向索引仍全讀16 shards，尚未做到真正小範圍增量更新。
+- 33ae5ef592e81453c77154e5fec2e7efbb18690a：發現queue本身在Drive寫checkpoint會妨礙既有清冊freshness gate，改成DRIVE先持久化變更並回WORK_INDEX_REFRESHED，不派工；待清冊更新，派工只寫小型Script Properties reservation（10min、token及fingerprint），核驗結果後才寫索引；重啟、過期、舊attempt拒絕。不放寬freshness gate，其他既有control checkpoint與實際provider交互仍需真實驗收。c29fbf0：V6分支內rule_upgrade_core.js將兩queue scope標為MANAGED_ARTIFACT_REVIEW（即使移動/改名仍有標記），不作新原稿。配置需明確workIndexEnabled:true及初始化initializeWorkIndex:true，首次完成後應關閉initialize；不自動修改正式配置。
+- d2c2cadfe1b804e9d424d99bc97eb412ae6c568b / 84738e2ac8ae0a615e755cb1c206836e73d45dd9：重新生成Code1/3，Code2不變。固定84738e2三檔讀回及組合載入508209 UTF16 units，兩個改動模組逐字與源碼一致；256/256相關離線/mock（runtime12、workIndex34、auto15、Markdown8、publisher7、policy4、placementJournal31、transfer25、route52、GitWriter15、mirrorAdapter19、native11、readingStore9、artifact14），新37項＝34 index+2 runtime+1 route；含合成5276舊件優先級、斷點、核驗不符、政策撤回、Git快取、Drive分離派工。Code1 blob b0a6964bf6266b8dcaeb49d784bc5894b53031b6，Code2 369ddafd80096b60c06c6ca8909d31a32aed0d2f，Code3 6dfc6cf241183cc502dc9cfa146bb1bc235ee5df，manifest不變。6051944更新README；未真正執行Node CLI、實際GAS、雲端全庫或完整歷史回歸。第一次組合測試傳錯publisher factory參數，修正後全通過且固定提交讀回重跑，未提交失敗build。
+- 尚未完成：Drive全量發現/claim snapshot及16 shards仍可能成本過高，第一次/大量變更75秒budget與provider配額待驗；持續變動可延後Drive派工，24h只為重新可選時間。尚未證明實際遷移5276筆、完整雲端雙向及控制checkpoint freshness、錯位修復、原生/附件、超長Markdown分卷及自動總目錄、shared scope與完整audit lane。正式V3、歷史V5、原稿/Canon、Drive、正式觸發器、真實授權及費用均未修改，整體PARTIAL。
+
+下一步優先：配置範本/初始化與隔離實際驗收入口、解決control checkpoint與freshness的真實交互及有界/可擴展Drive增量發現、實際legacy採納和錯位修復；接續超長Markdown穩定分卷及固定總目錄，native/Office/完整audit lane、共享範圍和全庫差分。不得以更多mock代替真實GAS驗收，不要求使用者先安裝中間候選。
+
 ## 2026-12-10｜V6 第二十二批：雙向自動工作發現、穩定輪轉及遷移追趕（現行施工停點）
 
 承接第二十一批5e9289fe80d8bc4f1c5c08f5b60f351731b360e9，源碼固定64ffadddb8c5f1b96a211067a213b795c72c1e95，含建置與說明之開發提交80b62752369c67de060a29b8fb03e6531629f8cb。開始main 862815f3d9b181954b8d37cc33d3a24a3044afb6。作者要求繼續整合，維持GitHub原生Markdown、額外費用NT$0，不部署中間候選。
