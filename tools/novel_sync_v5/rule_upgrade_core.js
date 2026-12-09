@@ -24,9 +24,19 @@ function createRuleCore(){
   }
   return c;
  }
+ // view is supplied only by the private journal reader, not by source files.
+ function managedArtifact(meta,view){
+  if(!meta||!safeId(meta.id))return null;
+  const o=meta.originMeta||{},t=o.tags||{},known=view&&view.receipts&&Object.prototype.hasOwnProperty.call(view.receipts,meta.id)?view.receipts[meta.id]:null;
+  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents"].includes(t.novelV5Scope));
+  if(!hinted&&!known)return null;
+  const valid=known&&view&&view.verifiedBinding===true&&known.status==="PRIVATE_VERIFIED"&&known.objectId===meta.id&&known.sourceId!==meta.id&&/^[a-f0-9]{64}$/.test(known.key||"")&&/^[a-f0-9]{64}$/.test(known.sha256||"")&&typeof known.destinationVersion==="string"&&known.destinationVersion===meta.version&&known.name===meta.name&&known.mime===meta.mime&&Number.isSafeInteger(known.bytes)&&known.bytes>=0&&o.size===String(known.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===view.folderId&&t.novelV6Writer===view.writerId&&t.novelV6Intent===known.key;
+  return valid?{status:"PRIVATE_REPLICA_VERIFIED",sourceId:known.sourceId,sourceVersion:known.sourceVersion,representation:known.representation,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
+ }
  function resolve(c,meta,folders){
   validate(c);
   if(!meta||!safeId(meta.id)||!seg(meta.name)||!Array.isArray(meta.parents)||meta.parents.length!==1||!safeId(meta.parents[0])||meta.trashed===true)return {status:"METADATA_REVIEW"};
+  const artifact=managedArtifact(meta,null);if(artifact)return artifact;
   if(meta.mime==="application/vnd.google-apps.shortcut")return {status:"SHORTCUT_REVIEW"};
   if(secret.test(meta.name))return {status:"SENSITIVE_REVIEW"};
   const candidates=[],rejected=[],formatRejected=[];
@@ -101,7 +111,7 @@ function createRuleCore(){
   const counts={};for(const r of rows)counts[r.status]=(counts[r.status]||0)+1;
   return {authority:"AUDIT_ONLY",coverageComplete:!!complete,rows,counts,status:complete&&rows.length>0&&rows.every(r=>r.status==="EXACT_AT_ROUTE")?"ALL_ROUTED_SOURCE_BYTES_EXACT_IN_SCOPE":"PARTIAL_OR_REVIEW"};
  }
- return {validate,resolve,migration,audit};
+ return {validate,resolve,migration,audit,managedArtifact};
 }
 function runRuleTests(C){
  const A="a".repeat(40),B="b".repeat(40);
@@ -152,6 +162,15 @@ function runRuleTests(C){
  check("zip requires explicit reviewed route",C.resolve({...c,rules:[pRule]},z,folders).reasons.includes("ZIP_CLASSIFICATION_REVIEW"));
  check("approved unique zip routes raw",C.resolve({...c,rules:[{...pRule,allowZip:true}]},z,folders).path==="小說/Test/設定/附件.zip");
  check("DOCX chapter retains format",C.resolve({...c,rules:[auto]},{...md,name:"121_章.docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},folders).path.endsWith("121_章_Gemini版.docx"));
+ const key="e".repeat(64),stage={...f,id:"stage",name:"V6_RAW_"+key+".txt",mime:"text/plain",parents:["folder1"],originMeta:{ownedByMe:true,shared:false,trashed:false,size:"10",tags:{novelV6Writer:"writer",novelV6Intent:key}}};
+ const receipt={status:"PRIVATE_VERIFIED",key,objectId:"stage",sourceId:"doc1",sourceVersion:"7",destinationVersion:stage.version,name:stage.name,mime:stage.mime,bytes:10,sha256:"f".repeat(64),representation:"NATIVE_TEXT"};
+ const view={verifiedBinding:true,writerId:"writer",folderId:"folder1",receipts:{stage:receipt}};
+ check("V6 artifact marker alone cannot authorize route or exclusion",C.resolve(c,stage,folders).status==="MANAGED_ARTIFACT_REVIEW");
+ check("exact stage receipt identifies private replica",C.managedArtifact(stage,view).status==="PRIVATE_REPLICA_VERIFIED");
+ check("changed replica remains visible for review",C.managedArtifact({...stage,version:"8"},view).status==="MANAGED_ARTIFACT_REVIEW");
+ check("stripped tags still review with durable receipt",C.managedArtifact({...stage,originMeta:{...stage.originMeta,tags:{}}},view).status==="MANAGED_ARTIFACT_REVIEW");
+ check("wrong binding cannot exclude",C.managedArtifact(stage,{...view,folderId:"other"}).status==="MANAGED_ARTIFACT_REVIEW");
+ check("ordinary untagged file remains source",C.managedArtifact(md,view)===null);
  return tests;
 }
 var NovelRuleUpgrade=createRuleCore();
