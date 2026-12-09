@@ -36,8 +36,9 @@ function createRuleCore(){
   }
   const native=view&&view.nativeReceipts&&Object.prototype.hasOwnProperty.call(view.nativeReceipts,meta.id)?view.nativeReceipts[meta.id]:null;
   const evidence=view&&view.evidenceReceipts&&Object.prototype.hasOwnProperty.call(view.evidenceReceipts,meta.id)?view.evidenceReceipts[meta.id]:null;
-  if(evidence||native||t.novelV6Native)return {status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
-  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents","v6_native_copy","v6_native_evidence"].includes(t.novelV5Scope));
+  const reading=view&&view.readingReceipts&&Object.prototype.hasOwnProperty.call(view.readingReceipts,meta.id)?view.readingReceipts[meta.id]:null;
+  if(reading||evidence||native||t.novelV6Native)return {status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
+  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents","v6_native_copy","v6_native_evidence","v6_reading"].includes(t.novelV5Scope));
   if(!hinted&&!known)return null;
   const valid=known&&view&&view.verifiedBinding===true&&known.status==="PRIVATE_VERIFIED"&&known.objectId===meta.id&&known.sourceId!==meta.id&&/^[a-f0-9]{64}$/.test(known.key||"")&&/^[a-f0-9]{64}$/.test(known.sha256||"")&&typeof known.destinationVersion==="string"&&known.destinationVersion===meta.version&&known.name===meta.name&&known.mime===meta.mime&&Number.isSafeInteger(known.bytes)&&known.bytes>=0&&o.size===String(known.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===view.folderId&&t.novelV6Writer===view.writerId&&t.novelV6Intent===known.key;
   return valid?{status:"PRIVATE_REPLICA_VERIFIED",sourceId:known.sourceId,sourceVersion:known.sourceVersion,representation:known.representation,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
@@ -189,6 +190,8 @@ function runRuleTests(C){
  check("native marker without journal is held",C.managedArtifact({...nm,originMeta:{...nm.originMeta,tags:{novelV6Native:mk}}},null).status==="MANAGED_ARTIFACT_REVIEW");
  check("native evidence with stripped tags remains managed",C.managedArtifact({...stage,id:"evidence",originMeta:{...stage.originMeta,tags:{}}},{evidenceReceipts:{evidence:{objectId:"evidence",phase:"WRITE_INTENT"}}}).status==="MANAGED_ARTIFACT_REVIEW");
  check("native evidence checkpoint cannot become source",C.managedArtifact({...stage,originMeta:{...stage.originMeta,tags:{novelV5Scope:"v6_native_evidence"}}},null).status==="MANAGED_ARTIFACT_REVIEW");
+ check("reading index or edition with stripped marker remains managed",C.managedArtifact({...stage,id:"reading",originMeta:{...stage.originMeta,tags:{}}},{readingReceipts:{reading:{objectId:"reading",phase:"WRITE_INTENT",authority:"DERIVED_ONLY"}}}).status==="MANAGED_ARTIFACT_REVIEW");
+ check("reading checkpoint is never ordinary source",C.managedArtifact({...stage,originMeta:{...stage.originMeta,tags:{novelV5Scope:"v6_reading"}}},null).status==="MANAGED_ARTIFACT_REVIEW");
  return tests;
 }
 var NovelRuleUpgrade=createRuleCore();
