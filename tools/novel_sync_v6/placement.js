@@ -53,6 +53,58 @@ function createV6Placement(){
   if(latest.status!=="EXISTS"||latest.meta.id!==loc.meta.id||latest.meta.version!==r.meta.version||latest.parentId!==loc.parentId)return null;
   return {provider:"drive",id:r.meta.id,version:r.meta.version,parentId:loc.parentId,path:s.path,sha256:s.sha256,bytes:s.bytes,blob:s.blob,destinationLocationVerified:true,destinationReadbackVerified:true};
  }
+ // Drive v3 media updates have no verified compare-and-swap contract here.
+ // Keep both files, with a content-addressed adjacent version, never overwrite.
+ function mirrorVersionPath(s){
+  if(!s||!validPath(s.path)||!h40(s.blob))return null;
+  const at=s.path.lastIndexOf("/"),leaf=s.path.slice(at+1),m=/^(.+)\.([A-Za-z0-9]{1,12})$/.exec(leaf);
+  if(!m||/_GitHub版本_[a-f0-9]{40}$/i.test(m[1]))return null;
+  const name=m[1]+"_GitHub版本_"+s.blob+"."+m[2];
+  try{if(encodeURIComponent(name).replace(/%[A-F0-9]{2}/g,"x").length>255)return null;}catch(e){return null;}
+  const path=s.path.slice(0,at+1)+name;
+  return validPath(path)?path:null;
+ }
+ function preserveMirrorVersion(io,b,s,r,ctrl,original){
+  const out=(status,extra)=>result(status,{existingId:original.meta.id,...extra});
+  if(ctrl.versionArchiveApproved!==true||typeof io.createVersionOnly!=="function"||typeof io.recordMirrorVersion!=="function"||typeof io.getMirrorVersion!=="function")return out("CONFLICT_KEEP_BOTH");
+  const path=mirrorVersionPath(s);if(!path)return out("MIRROR_VERSION_FILENAME_REVIEW");
+  const alt={...s,path};
+  const key=io.digestText(canonical(["G2D_VERSION",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,s.mime]));
+  if(!h64(key))throw Error("V6_MIRROR_VERSION_KEY");
+  let j=io.getIntent(key);
+  const prior=io.getMirrorVersion(key);
+  const base={key,operation:"G2D_VERSION_CREATE",path,originalPath:s.path,parentId:original.parentId,name:path.split("/").pop(),sha256:s.sha256,blob:s.blob,mime:s.mime,bytes:s.bytes};
+  if(j&&(!id(j.objectId)||!id(j.originalId)||!ver(j.originalVersion)||Object.keys(base).some(k=>j[k]!==base[k])))throw Error("V6_MIRROR_VERSION_INTENT");
+  const authority=()=>canonical(ctrl)===canonical(io.control(s.path))&&io.currentGitBlob(s.path)===s.blob;
+  const originalMatches=()=>{const o=locate(io,b,s.path);return o.status==="EXISTS"&&o.meta.id===(j?j.originalId:original.meta.id)&&o.meta.version===(j?j.originalVersion:original.meta.version)&&o.parentId===original.parentId;};
+  function finish(loc){
+   if(!j||loc.meta.id!==j.objectId||!loc.meta.appProperties||loc.meta.appProperties.novelV6Placement!==j.key||loc.meta.appProperties.novelV6Writer!==b.writerId)return out("MIRROR_VERSION_PATH_OCCUPIED",{archivePath:path});
+   const proof=verifiedDrive(io,b,alt,loc);
+   if(!proof)return out("MIRROR_VERSION_READBACK_REVIEW",{archivePath:path});
+   if(prior&&(prior.id!==proof.id||prior.version!==proof.version||prior.sha256!==proof.sha256||prior.blob!==proof.blob))return out("MIRROR_VERSION_CHANGED",{archivePath:path});
+   const receipt={...proof,originalPath:s.path,originalId:j.originalId,originalVersion:j.originalVersion,sourceCommit:s.commit,mime:s.mime,intentKey:key,authority:"PRIVATE_MIRROR_VERSION",canonSelected:false};
+   if(io.recordMirrorVersion(s,receipt,j)!==true)return out("MIRROR_VERSION_RECEIPT_PENDING",{archivePath:path});
+   return out(authority()&&originalMatches()?"MIRROR_VERSION_PRESERVED":"MIRROR_VERSION_HISTORICAL_REVIEW",{archivePath:path,versionReceipt:receipt});
+  }
+  let loc=locate(io,b,path);
+  if(loc.status==="EXISTS")return finish(loc);
+  if(loc.status!=="ABSENT")return out(loc.status,{archivePath:path});
+  if(prior)return out("MIRROR_VERSION_MISSING_REVIEW",{archivePath:path});
+  if(j&&io.meta(j.objectId))return out("MIRROR_VERSION_INTENT_LOCATION_REVIEW",{archivePath:path});
+  if(!originalMatches()||loc.parentId!==original.parentId)return out("MIRROR_VERSION_ORIGINAL_CHANGED",{archivePath:path});
+  if(!j){
+   j={...base,originalId:original.meta.id,originalVersion:original.meta.version,objectId:io.allocateId()};
+   if(!id(j.objectId)||j.objectId===j.originalId)throw Error("V6_MIRROR_VERSION_ID");
+   io.putIntent(key,j);
+  }
+  io.reserve();
+  const guard=()=>{const q=locate(io,b,path);return authority()&&originalMatches()&&q.status==="ABSENT"&&q.parentId===j.parentId&&canonical(io.getIntent(key))===canonical(j)&&!io.meta(j.objectId);};
+  if(!guard())return out("MIRROR_VERSION_RECHECK_REQUIRED",{archivePath:path});
+  io.createVersionOnly(j,r.bytes,s.mime,guard);
+  loc=locate(io,b,path);
+  if(loc.status!=="EXISTS"||loc.meta.id!==j.objectId)return out("MIRROR_VERSION_READBACK_PENDING",{archivePath:path});
+  return finish(loc);
+ }
  function gitToDrive(io,b,request){
   const s=source(request);if(s.provider!=="github")throw Error("V6_DIRECTION");
   return io.lock(()=>{
@@ -62,8 +114,8 @@ function createV6Placement(){
    if(io.currentGitBlob(s.path)!==s.blob)return result("SOURCE_ADVANCED");
    let loc=locate(io,b,s.path);
    if(loc.status==="EXISTS"){
-    const receipt=verifiedDrive(io,b,s,loc);
-    return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):result("CONFLICT_KEEP_BOTH",{source:s,existingId:loc.meta.id});
+    const receipt=loc.meta.mime===s.mime&&!loc.meta.mime.startsWith("application/vnd.google-apps.")?verifiedDrive(io,b,s,loc):null;
+    return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):preserveMirrorVersion(io,b,s,r,ctrl,loc);
    }
    if(loc.status!=="ABSENT")return result(loc.status);
    const key=io.digestText(JSON.stringify(["G2D",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,loc.parentId,s.mime]));
@@ -219,7 +271,7 @@ function createV6Placement(){
    return finish(o,journaled||intent);
   });
  }
- return {locate,gitToDrive,driveToGit,conflictPath};
+ return {locate,gitToDrive,driveToGit,conflictPath,mirrorVersionPath};
 }
 
 function runV6PlacementTests(make,scopeAuthority){
@@ -247,6 +299,24 @@ function runV6PlacementTests(make,scopeAuthority){
  test("source advanced before write",()=>{let f=fixture();f.current="e".repeat(40);return E.gitToDrive(f.io,b,s).status==="SOURCE_ADVANCED";});
  test("lost response no duplicate",()=>{let f=fixture(),c=f.io.createOnly;f.io.createOnly=(...x)=>{c(...x);throw Error("lost");};let yes=fail(()=>E.gitToDrive(f.io,b,s));f.io.createOnly=c;return yes&&E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("intent moved cannot recreate",()=>{let f=fixture();f.io.createOnly=(j)=>{f.add(j.objectId,"p");throw Error("lost");};fail(()=>E.gitToDrive(f.io,b,s));return E.gitToDrive(f.io,b,s).status==="INTENT_OBJECT_NOT_AT_EXPECTED_LOCATION";});
+ function versions(){
+  const f=fixture(),control=f.io.control;f.add("old","chap",[1]);f.v=new Map();f.b={...b,writerId:"writer"};f.versionApproved=true;
+  f.io.control=()=>({...control(),versionArchiveApproved:f.versionApproved});
+  f.io.getMirrorVersion=k=>f.v.get(k)||null;
+  f.io.recordMirrorVersion=(s,r,j)=>{f.v.set(j.key,r);return true;};
+  f.io.createVersionOnly=(j,bytes,mime,guard)=>{if(!guard())throw Error("guard");f.writes++;f.add(j.objectId,j.parentId,bytes);f.items[j.objectId].name=j.name;f.items[j.objectId].appProperties={novelV6Placement:j.key,novelV6Writer:"writer"};};
+  return f;
+ }
+ test("Git version saved beside divergent Drive original",()=>{let f=versions(),r=E.gitToDrive(f.io,f.b,s);return r.status==="MIRROR_VERSION_PRESERVED"&&r.archivePath===E.mirrorVersionPath(s)&&f.data.old[0]===1&&f.writes===1&&r.versionReceipt.canonSelected===false;});
+ test("Git mirror version idempotent",()=>{let f=versions();E.gitToDrive(f.io,f.b,s);return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PRESERVED"&&f.writes===1;});
+ test("no archive opt in no mutation",()=>{let f=versions();f.versionApproved=false;return E.gitToDrive(f.io,f.b,s).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
+ test("original changes just before creation stops",()=>{let f=versions();f.io.reserve=()=>{f.items.old.version="2";};return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_RECHECK_REQUIRED"&&f.writes===0;});
+ test("source advances before create stops",()=>{let f=versions();f.io.reserve=()=>{f.current="e".repeat(40);};return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_RECHECK_REQUIRED"&&f.writes===0;});
+ test("lost mirror version response recovered by reserved identity",()=>{let f=versions(),create=f.io.createVersionOnly;f.io.createVersionOnly=(...x)=>{create(...x);throw Error("lost");};let lost=fail(()=>E.gitToDrive(f.io,f.b,s));f.io.createVersionOnly=create;return lost&&E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PRESERVED"&&f.writes===1;});
+ test("deleted verified alternate not recreated",()=>{let f=versions(),r=E.gitToDrive(f.io,f.b,s);delete f.items[r.versionReceipt.id];return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_MISSING_REVIEW"&&f.writes===1;});
+ test("unrelated same-name alternate never adopted",()=>{let f=versions();f.add("stranger","chap");f.items.stranger.name=E.mirrorVersionPath(s).split("/").pop();return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PATH_OCCUPIED"&&f.writes===0;});
+ test("native original kept without attempting raw download",()=>{let f=versions();f.items.old.mime="application/vnd.google-apps.document";let read=f.io.readDestination;f.io.readDestination=k=>{if(k==="old")throw Error("native");return read(k);};return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PRESERVED"&&f.items.old.mime==="application/vnd.google-apps.document";});
+ test("later original edit retains version without claiming resolved",()=>{let f=versions();E.gitToDrive(f.io,f.b,s);f.items.old.version="2";return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_HISTORICAL_REVIEW"&&f.writes===1;});
  const d={provider:"drive",sourceId:"src",sourceVersion:"3",objectId:"stage",destinationVersion:"1",key:H,representation:"RAW",authority:"PRIVATE_STAGE_ONLY",path,sha256:H,mime:"text/plain",bytes:4};
  function forward(){
   let f={grant:{...d,explicitOwnerApproval:true,contentReviewed:true,metadataReviewed:true,thirdPartyRightsReviewed:true,repository:"Secileya/Novel",branch:"main",layer:"PARALLEL_SOURCE_ONLY",canonWrite:false,revision:1},current:true,claim:{sourceId:"src",representation:"RAW",path,conflict:false,parallelPathApproved:true},j:new Map(),dest:null,writes:0,history:false};
