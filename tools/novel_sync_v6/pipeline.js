@@ -8,6 +8,10 @@ function createV6Pipeline(format,transfer,placement){
   const stage=transfer.step(format,env.privateIO,env.privateBinding,job);
   if(stage.status!=="PRIVATE_VERIFIED")return out(stage.status,{stage});
   if(stage.currentSourceVerified!==true)return out("PRIVATE_HISTORY_ONLY",{stage});
+  if(stage.authority==="PRIVATE_UNCLASSIFIED_ONLY"){
+   if(job.privateOnly!==true||stage.sourceId!==job.sourceId||stage.sourceVersion!==job.sourceVersion||stage.representation!==job.representation||!h64(stage.sha256)||!stage.proposedPath.startsWith("PRIVATE/")||stage.destinationLocationVerified!==false)throw Error("V6_UNCLASSIFIED_RECEIPT");
+   return out("UNCLASSIFIED_PRIVATE_PRESERVED",{stage});
+  }
   if(stage.authority!=="PRIVATE_STAGE_ONLY"||stage.sourceId!==job.sourceId||stage.sourceVersion!==job.sourceVersion||stage.representation!==job.representation||!h64(stage.sha256)||stage.destinationLocationVerified!==false)throw Error("V6_STAGE_RECEIPT");
   const s={provider:"drive",sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,objectId:stage.objectId,destinationVersion:stage.destinationVersion,key:stage.key,representation:stage.representation,authority:stage.authority,path:stage.proposedPath,sha256:stage.sha256,mime:stage.mime,bytes:stage.bytes};
   if(!env.placementIO)return out("PRIVATE_VERIFIED_PLACEMENT_PENDING",{stage});
@@ -60,6 +64,7 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  check("real existing audit consumes exact proof",report.driveToGit.rows.find(x=>x.id==="src").status==="EXACT_AT_ROUTE"&&report.gitToDrive.rows[0].status==="MISSING_OBSERVED"&&report.overall==="PARTIAL");
  f=fixture();f.approved=true;f.current=false;r=f.run();check("stale source prevents public write",r.status==="SOURCE_ADVANCED"&&f.rawWrites===1&&f.gitWrites===0&&!r.auditProof);
  f=fixture();f.approved=true;f.git={path,commit:C,blob:"e".repeat(40),mode:"100644",bytes:[1]};r=f.run();check("existing different revision retained and no audit proof",r.status==="CONFLICT_KEEP_BOTH"&&f.gitWrites===0&&f.rawWrites===1&&!r.auditProof);
+ f=fixture();f.approved=true;f.privateIO.control=()=>({privateApproved:true,unclassifiedPrivateApproved:true,revision:1});r=make(format,transfer,placement).driveStep(f.env,{...job,privateOnly:true});check("unclassified private copy cannot reach public placement even with grant",r.status==="UNCLASSIFIED_PRIVATE_PRESERVED"&&f.rawWrites===1&&f.gitWrites===0&&!r.auditProof);
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
