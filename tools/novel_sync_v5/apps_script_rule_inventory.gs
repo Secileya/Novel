@@ -78,7 +78,7 @@ function novelRuleUpgradePublishInventoryReport(){
       var snap=c.core.report(inventory.state,cfg,table,{after:null,limit:Math.max(1,Object.keys(inventory.state.rows).length),fullSnapshot:true});
       snap.routeMode=routeMode;
       if(seal)snap.routeTableDigest=seal.digest;
-      var report=publishRuleInventorySnapshot({
+      var reportIO={
         digest:io.digest,bytes:s=>Utilities.newBlob(s,'application/json').getBytes().length,
         find:function(name){
           var r=novelV5Call_('drive',()=>Drive.Files.list({q:"'"+cfg.folderId+"' in parents and trashed = false and name = '"+name+"'",fields:'nextPageToken,incompleteSearch,files(id)',pageSize:2,spaces:'drive'}));
@@ -87,7 +87,13 @@ function novelRuleUpgradePublishInventoryReport(){
         },
         create:function(name,text,digest){return novelV5Call_('drive',()=>Drive.Files.create({name:name,parents:[cfg.folderId],mimeType:'application/json',appProperties:{novelV5Writer:cfg.writerId,novelV5Scope:'rule_inventory_report',novelRuleReportDigest:digest}},Utilities.newBlob(text,'application/json'),{fields:'id'}));},
         read:stableRead
-      },cfg,snap);
+      };
+      var plan=buildRuleReportParts(snap,reportIO,2*1024*1024,500);
+      var progressKey='NOVEL_RULE_INVENTORY_REPORT_PROGRESS',progress=JSON.parse(props.getProperty(progressKey)||'null');
+      if(progress&&progress.seed!==plan.seed)progress=null; // previous immutable parts remain; never mix snapshots
+      var report=stepRuleReportParts(plan,progress,function(part){return publishRuleInventorySnapshot(reportIO,cfg,part);});
+      props.setProperty(progressKey,JSON.stringify(report.progress));
+      if(props.getProperty(progressKey)!==JSON.stringify(report.progress))throw Error('report progress readback');
       if(seal){props.setProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL',JSON.stringify(seal));if(props.getProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL')!==JSON.stringify(seal))throw Error('route seal readback');}
       return Object.assign({},report,{requests:budget.counts()});
     });
