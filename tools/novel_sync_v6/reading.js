@@ -201,3 +201,49 @@ function testV6GithubReadingPublisher(make,reader){
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GithubReadingPublisher=createV6GithubReadingPublisher;module.exports.testV6GithubReadingPublisher=testV6GithubReadingPublisher;}
+
+function readV6GithubReadingProfile(R,snapshot,sourcePath){
+ if(!snapshot||typeof snapshot.text!=="string"||!/^[a-f0-9]{64}$/.test(snapshot.digest||""))return null;
+ const p=JSON.parse(snapshot.text),dest=R.targetPath(sourcePath);
+ if(!dest||dest===sourcePath||p.schema!==1||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||!Array.isArray(p.rules)||p.rules.length>10000)throw Error("V6_GIT_READING_POLICY");
+ const seen=new Set();
+ for(const r of p.rules){
+  if(!r||!R.targetPath(r.sourcePath)||R.targetPath(r.sourcePath)===r.sourcePath||r.path!==R.targetPath(r.sourcePath)||seen.has(r.sourcePath)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(r.kind)||typeof r.publicDerivativeApproved!=="boolean"||typeof r.managedUpdateApproved!=="boolean"||!Array.isArray(r.roles)||r.roles.length>32||r.roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x)))throw Error("V6_GIT_READING_POLICY_RULE");
+  seen.add(r.sourcePath);
+ }
+ const r=p.rules.find(x=>x.sourcePath===sourcePath);
+ if(!r||r.publicDerivativeApproved!==true)return null;
+ // Only an injective reserved derivative path is approved; the publisher still
+ // independently verifies current public source and existing destination.
+ return {repository:p.repository,branch:p.branch,sourcePath,path:dest,kind:r.kind,roles:r.roles,revision:p.revision,policyDigest:snapshot.digest,ownerApproved:true,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved};
+}
+
+function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job){
+ if(!cfg||!cfg.git||!journal||!job||typeof job.sourcePath!=="string")throw Error("V6_GIT_READING_CONFIG");
+ const held=journal.isHeld,props=PropertiesService.getScriptProperties(),R=createV6GithubReading();
+ const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
+ const encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
+ function profile(sourcePath){
+  const key="NOVEL_V6_GITHUB_READING_BINDING",raw=props.getProperty(key),b=JSON.parse(raw||"null");
+  if(!b||b.writerId!==ScriptApp.getScriptId()||b.bytes>1024*1024||!held())return null;
+  const snap=readV6LegacySnapshot({held,writerId:()=>ScriptApp.getScriptId(),
+   meta:k=>{const m=novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true}));if(k===b.fileId&&m.name!=="NOVEL_V6_GITHUB_READING.json")throw Error("V6_GIT_READING_POLICY_NAME");return m;},
+   ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
+   read:k=>{const blob=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=blob.getBytes();return {text:blob.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},
+   digestText:s=>digest(encode(s))
+  },b);
+  if(raw!==props.getProperty(key)||!held())return null;
+  return readV6GithubReadingProfile(R,snap,sourcePath);
+ }
+ const writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget));
+ return createV6GithubReadingPublisher(R).step({journal,writer,profile,canonical:NovelV5Store.canonical,encode,decode,digestBytes:digest},job.sourcePath);
+}
+
+function testV6GithubReadingPolicy(read,R){
+ const path="小說/作品/原稿.txt",r={sourcePath:path,path:R.targetPath(path),kind:"conversation",roles:["你"],publicDerivativeApproved:true,managedUpdateApproved:true},p={schema:1,repository:"Secileya/Novel",branch:"main",ownerApproved:true,revision:1,rules:[r]},snap=x=>({text:JSON.stringify(x),digest:"a".repeat(64)}),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}};
+ ok("approved exact reserved path profile",read(R,snap(p),path).path===r.path);
+ ok("revoked profile holds",read(R,snap({...p,rules:[{...r,publicDerivativeApproved:false}]}),path)===null);
+ ok("cannot redirect to Canon or other path",fail(()=>read(R,snap({...p,rules:[{...r,path:"小說/作品/正式.md"}]}),path)));
+ ok("duplicate scope rejected",fail(()=>read(R,snap({...p,rules:[r,r]}),path)));
+ return out;
+}
