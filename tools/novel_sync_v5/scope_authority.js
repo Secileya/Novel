@@ -80,7 +80,23 @@ function createV6ScopeAuthority(){
   if(previous&&(previous.fileId!==seal.fileId||previous.folderId!==seal.folderId||!hash(previous.digest)||!Number.isSafeInteger(previous.revision)||previous.revision>seal.revision||previous.revision===seal.revision&&previous.digest!==seal.digest))throw Error("V6_SCOPE_ROLLBACK_OR_REUSE");
   return {policy,seal,providerVersion:before[1]};
  }
- return {validate,issue,readPolicy};
+ function readSealedPolicy(io,binding,initialize=false){
+  if(typeof io.held!=="function"||io.held()!==true)throw Error("V6_SCOPE_LOCK_REQUIRED");
+  const prior=io.getSeal();
+  if(!prior&&initialize!==true)throw Error("V6_SCOPE_SEAL_MISSING");
+  if(prior&&initialize===true)throw Error("V6_SCOPE_ALREADY_INITIALIZED");
+  const current=readPolicy(io,binding,prior);
+  // Check again in the same writer lock before accepting a higher revision.
+  const check=io.getSeal();
+  if(JSON.stringify(check)!==JSON.stringify(prior)||io.held()!==true)throw Error("V6_SCOPE_SEAL_CHANGED");
+  if(!prior||prior.revision!==current.seal.revision||prior.digest!==current.seal.digest){
+   io.setSeal(current.seal);
+   const stored=io.getSeal();
+   if(!stored||stored.fileId!==current.seal.fileId||stored.folderId!==current.seal.folderId||stored.revision!==current.seal.revision||stored.digest!==current.seal.digest)throw Error("V6_SCOPE_SEAL_READBACK");
+  }
+  return current;
+ }
+ return {validate,issue,readPolicy,readSealedPolicy};
 }
 
 function testV6ScopeAuthority(make){
@@ -112,6 +128,11 @@ function testV6ScopeAuthority(make){
  test("private policy seal and version verified",()=>read.seal.digest===H&&read.providerVersion==="1");
  test("rollback and reused revision denied",()=>fails(()=>A.readPolicy(io,binding,{...read.seal,revision:2}))&&fails(()=>A.readPolicy(io,binding,{...read.seal,digest:"b".repeat(64)})));
  test("public scope policy file rejected",()=>fails(()=>A.readPolicy({...io,ownerOnly:()=>false},binding,null)));
+ let saved=null,held=true;const store={...io,held:()=>held,getSeal:()=>saved,setSeal:v=>{saved=JSON.parse(JSON.stringify(v));}};
+ test("normal scope read fails if seal lost",()=>fails(()=>A.readSealedPolicy(store,binding)));
+ test("one explicit initialization then repeated reads",()=>A.readSealedPolicy(store,binding,true).seal.digest===H&&A.readSealedPolicy(store,binding).seal.digest===H&&fails(()=>A.readSealedPolicy(store,binding,true)));
+ test("scope write guard requires lock",()=>{held=false;const yes=fails(()=>A.readSealedPolicy(store,binding));held=true;return yes;});
+ saved=null;test("failed seal persistence fails closed",()=>fails(()=>A.readSealedPolicy({...store,setSeal:()=>{}},binding,true)));
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6ScopeAuthority=createV6ScopeAuthority;module.exports.testV6ScopeAuthority=testV6ScopeAuthority;if(require.main===module)console.log(JSON.stringify(testV6ScopeAuthority(createV6ScopeAuthority)));}
