@@ -1,4 +1,4 @@
-/* V6 NEW placement executor: adapter-driven, create-only, independently verified path and bytes. Never delete, move, overwrite or select Canon. Public adapter not installed. */
+/* V6 placement executor: create-only by default; verified managed parallel update requires durable baseline and exact CAS. Never delete, force or select Canon. */
 function createV6Placement(){
  const canonical=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}";
  const h40=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
@@ -103,19 +103,61 @@ function createV6Placement(){
    const locate=()=>{const o=io.readGit(s.path);if(o===null)return null;if(!o||o.path!==s.path||!h40(o.commit)||!h40(o.blob)||o.mode!=="100644"||!o.bytes||io.gitBlob(o.bytes)!==o.blob)throw Error("V6_GIT_DESTINATION_READBACK");return o;};
    const exact=o=>!!(o&&o.bytes.length===s.bytes&&io.digestBytes(o.bytes)===s.sha256);
    const prior=locate();
-   if(prior)return exact(prior)?result(io.sourceCurrent(s)&&JSON.stringify(grant)===JSON.stringify(io.publicationGrant(s))&&JSON.stringify(c)===JSON.stringify(io.claim(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt:{path:s.path,commit:prior.commit,blob:prior.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true}}):result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob});
-   if(io.pathHasHistory(s.path))return result("PATH_HISTORY_REVIEW");
+   const currentAuthority=()=>io.sourceCurrent(s)&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(c)===canonical(io.claim(s.path));
    const key=io.digestText(JSON.stringify(["D2G",s.sourceId,s.sourceVersion,s.representation,s.path,s.sha256]));
    if(!h64(key))throw Error("V6_PLACEMENT_KEY");
-   const intent={key,path:s.path,sha256:s.sha256,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation};
-   const j=io.getIntent(key);if(j&&canonical(j)!==canonical(intent))throw Error("V6_INTENT_MISMATCH");
-   if(!j)io.putIntent(key,intent);
+   const receiptFor=o=>({path:s.path,commit:o.commit,blob:o.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true});
+   const readBase=()=>typeof io.getBaseline==="function"?io.getBaseline(s):null;
+   const previous=readBase();
+   const baseValid=b=>!!(b&&b.verified===true&&b.sourceId===s.sourceId&&b.representation===s.representation&&b.path===s.path&&b.mime===s.mime&&ver(b.sourceVersion)&&h40(b.commit)&&h40(b.blob)&&h64(b.sha256)&&h64(b.key)&&id(b.objectId)&&ver(b.destinationVersion)&&Number.isSafeInteger(b.bytes)&&b.bytes>=0);
+   const cmp=(a,b)=>{a=a.replace(/^0+(?=\d)/,"");b=b.replace(/^0+(?=\d)/,"");return a.length-b.length||(a===b?0:a>b?1:-1);};
+   const journaled=io.getIntent(key);
+   function intentFor(mode,base){return {key,path:s.path,sha256:s.sha256,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,operation:mode,expectedBlob:base?base.blob:null};}
+   function compatibleIntent(j,expected){
+    // Preserve recovery for older V6 create-only intents. Never reinterpret
+    // an old create intent as permission to update an existing file.
+    const legacy={key,path:s.path,sha256:s.sha256,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation};
+    return canonical(j)===canonical(expected)||expected.operation==="CREATE"&&canonical(j)===canonical(legacy);
+   }
+   function finish(o,intent){
+    const receipt=receiptFor(o);
+    if(!currentAuthority())return result("HISTORICAL_VERSION_VERIFIED",{receipt});
+    // A trusted durable baseline may only advance after current, exact readback.
+    // Existing coincidental matches require explicit adoption or a prior intent.
+    if(typeof io.recordBaseline==="function"&&(intent||c.adoptionApproved===true)){
+     if(previous&&(!baseValid(previous)||cmp(s.sourceVersion,previous.sourceVersion)<0||cmp(s.sourceVersion,previous.sourceVersion)===0&&(previous.sha256!==s.sha256||previous.blob!==o.blob)))return result("BASELINE_REVIEW",{receipt});
+     if(io.recordBaseline(s,receipt,intent,previous,c)!==true)return result("BASELINE_WRITE_PENDING",{receipt});
+    }
+    return result("CORRECT_LOCATION_VERIFIED",{receipt});
+   }
+   if(prior&&exact(prior)){
+    if(journaled&&!compatibleIntent(journaled,intentFor(journaled.operation==="UPDATE"?"UPDATE":"CREATE",journaled.operation==="UPDATE"?{blob:journaled.expectedBlob}:null)))throw Error("V6_INTENT_MISMATCH");
+    return finish(prior,journaled);
+   }
+   let mode="CREATE",expected=null;
+   if(prior){
+    // Update only a managed parallel file at its last independently verified
+    // version. All other divergent content stays intact.
+    if(!baseValid(previous)||c.managedUpdateApproved!==true||typeof io.verifyBaseline!=="function"||typeof io.updateGitOnly!=="function"||typeof io.recordBaseline!=="function")return result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob});
+    if(cmp(s.sourceVersion,previous.sourceVersion)<=0||s.sha256===previous.sha256||prior.blob!==previous.blob||prior.bytes.length!==previous.bytes||io.digestBytes(prior.bytes)!==previous.sha256)return result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob,baselineBlob:previous.blob});
+    if(io.verifyBaseline(previous)!==true)return result("BASELINE_REVIEW",{source:s,existingBlob:prior.blob});
+    mode="UPDATE";expected=previous;
+   }else if(previous||io.pathHasHistory(s.path))return result("PATH_HISTORY_REVIEW");
+   const intent=intentFor(mode,expected);
+   if(journaled&&!compatibleIntent(journaled,intent))throw Error("V6_INTENT_MISMATCH");
+   if(!journaled)io.putIntent(key,intent);
    io.reserve();
-   if(!allowed(io.publicationGrant(s))||JSON.stringify(grant)!==JSON.stringify(io.publicationGrant(s))||JSON.stringify(c)!==JSON.stringify(io.claim(s.path))||!io.sourceCurrent(s)||io.head()!==head||locate()||io.pathHasHistory(s.path))return result("WRITE_RECHECK_REQUIRED");
-   io.createGitOnly({path:s.path,expectedHead:head,expectedAbsent:true,bytes:r.bytes,sha256:s.sha256,mime:s.mime});
+   const guard=()=>{
+    if(!allowed(io.publicationGrant(s))||!currentAuthority()||io.head()!==head||canonical(readBase())!==canonical(previous))return false;
+    const now=locate();
+    return mode==="CREATE"?!now&&!io.pathHasHistory(s.path):!!(now&&now.blob===expected.blob&&now.bytes.length===expected.bytes&&io.digestBytes(now.bytes)===expected.sha256&&io.verifyBaseline(expected)===true);
+   };
+   if(!guard())return result("WRITE_RECHECK_REQUIRED");
+   const request={path:s.path,expectedHead:head,bytes:r.bytes,sha256:s.sha256,mime:s.mime};
+   if(mode==="CREATE")io.createGitOnly({...request,expectedAbsent:true},guard);
+   else io.updateGitOnly({...request,expectedBlob:expected.blob},guard);
    const o=locate();if(!exact(o))return result("DESTINATION_READBACK_PENDING");
-   const receipt={path:s.path,commit:o.commit,blob:o.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true};
-   return result(io.sourceCurrent(s)&&JSON.stringify(grant)===JSON.stringify(io.publicationGrant(s))&&JSON.stringify(c)===JSON.stringify(io.claim(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
+   return finish(o,journaled||intent);
   });
  }
  return {locate,gitToDrive,driveToGit};
@@ -163,6 +205,23 @@ function runV6PlacementTests(make,scopeAuthority){
  test("lost Git response recovers exact path",()=>{let f=forward(),c=f.io.createGitOnly;f.io.createGitOnly=x=>{c(x);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=c;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("sorted durable Git intent resumes after interrupted create",()=>{let f=forward(),create=f.io.createGitOnly;f.io.putIntent=(k,v)=>f.j.set(k,Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])));f.io.createGitOnly=()=>{throw Error("interrupted");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=create;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("stage mismatch blocked",()=>{let f=forward();f.io.readPrivateStage=()=>({objectId:"bad"});return fail(()=>E.driveToGit(f.io,d))&&f.writes===0;});
+ function updating(){
+  let f=forward();const old="e".repeat(40),oldHash="f".repeat(64),oldBytes=[1];
+  f.dest={path,commit:C,blob:old,mode:"100644",bytes:oldBytes};
+  f.base={verified:true,sourceId:d.sourceId,sourceVersion:"2",representation:d.representation,path:d.path,mime:d.mime,commit:C,blob:old,sha256:oldHash,key:H,objectId:"oldstage",destinationVersion:"1",bytes:1};
+  f.claim.managedUpdateApproved=true;f.io.getBaseline=()=>f.base;f.io.verifyBaseline=()=>true;
+  f.io.recordBaseline=(s,r,j,b)=>{f.base={verified:true,...s,...r};return true;};
+  f.io.updateGitOnly=(r,guard)=>{if(!guard()||r.expectedBlob!==f.dest.blob)throw Error("CAS");f.writes++;f.dest={path,commit:C,blob:G,mode:"100644",bytes:r.bytes};};
+  return f;
+ }
+ test("single-side change updates only verified managed baseline",()=>{let f=updating();let r=E.driveToGit(f.io,d);return r.status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1&&f.base.sourceVersion===d.sourceVersion&&f.base.blob===G;});
+ test("changed destination retains both sides",()=>{let f=updating();f.base={...f.base,blob:"d".repeat(40)};return E.driveToGit(f.io,d).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
+ test("no explicit managed update scope no update",()=>{let f=updating();f.claim.managedUpdateApproved=false;return E.driveToGit(f.io,d).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
+ test("unverified historical baseline no update",()=>{let f=updating();f.io.verifyBaseline=()=>false;return E.driveToGit(f.io,d).status==="BASELINE_REVIEW"&&f.writes===0;});
+ test("source rollback not promoted",()=>{let f=updating();f.base.sourceVersion="4";return E.driveToGit(f.io,d).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
+ test("lost update response recovers from exact readback",()=>{let f=updating(),u=f.io.updateGitOnly;f.io.updateGitOnly=(...x)=>{u(...x);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.updateGitOnly=u;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1&&f.base.blob===G;});
+ test("destination removed after verified baseline not recreated",()=>{let f=updating();f.dest=null;return E.driveToGit(f.io,d).status==="PATH_HISTORY_REVIEW"&&f.writes===0;});
+ test("baseline persistence failure not reported complete",()=>{let f=updating();f.io.recordBaseline=()=>false;return E.driveToGit(f.io,d).status==="BASELINE_WRITE_PENDING"&&f.writes===1;});
  if(scopeAuthority){
   const policy={schema:1,repository:"Secileya/Novel",branch:"main",revision:1,rules:[{id:"scope",effect:"allow",kind:"folder",sourceId:"folder",parentId:"root",sourceName:"創作",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,projectId:"p",lineId:"l",routeKey:"route",destinationPrefix:"小說/作品/01_章節",representations:["RAW"],mimes:["text/plain"],maxBytes:20*1024*1024}]};
   const evidence={liveVerified:true,ancestryVerified:true,sourceId:d.sourceId,sourceVersion:d.sourceVersion,sha256:H,bytes:d.bytes,mime:d.mime,representation:d.representation,path:d.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:d.sourceId,version:d.sourceVersion,name:"120_測試.txt",parentId:"folder"},ancestors:[{id:"folder",parentId:"root",name:"創作"}],screening:{passed:true,sha256:H,mime:d.mime,representation:d.representation,bytes:d.bytes},route:{status:"ROUTED",authority:"ROUTING_ONLY",revision:1,routeKey:"route",projectId:"p",lineId:"l",representation:d.representation,path:d.path}};
