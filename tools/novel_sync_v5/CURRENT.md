@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第十九批：閱讀版持久保存、世界線及異版索引、防反向循環（現行施工停點）
+
+承接第十八批 4c4e55c8641d549af7dce3f0715ad40f7392c654，固定開發提交 e60047af45ba7e080635f711429c3e79a6f2bd6c。開始時 main a329f5337b6604de2be9660306759abc463347d1；本輪只修改 V6 分支程式並追加 main CURRENT，延續作者選擇的本對話施工方式。
+
+- c17210ca4d1dee9605226b3d80e89cc6d5a2f17f / a11fde00c9490b62ae2aaad431e181a46893649d / 2c024b205df30fe7502c2375fd0a7965a54a0ce3：新增並擴充 reading_store.gs。獨立 v6_reading sealed checkpoint journal，沿用同一 writer lock、先存WRITE_INTENT再以預留raw blob ID建立HTML、重新讀回metadata/version/hash/bytes/marker，成功後immutable VERIFIED。來源版本、route及核定profile、private stage收據與UTF8 roundtrip由既有fromStage核驗，寫前重核stage版本/source/profile/target；新來源版本生成不同edition，不改原件/舊閱讀版。重跑找回同ID，回應遺失可從已建立物件恢復；人工修改、移動或缺失不覆寫，缺失WRITE_INTENT也保守不重建。初版測試遇canonical JSON鍵序差異，改用NovelV5Store canonical後通過，未提交失敗版。GAS候選novelV6ReadingStore_使用現有實際private IO、ScriptLock、兩個獨立checkpoint/資料夾與UTF8 Utilities codec；profileControl/indexControl仍需真實受控reader注入、未配置部署。閱讀資料夾/原件/日誌分開；HTML不當Canon或公開證據。
+- 同模組 v6ReadingIndexPlan/v6RenderReadingIndex，按projectId/lineId/editionId分別建立immutable index，數字章號與任意長度十進位sourceVersion排序，同章不同source並列標待核，WRITE_INTENT不提供閱讀版連結，歷史版本保留；最高章號僅是該日誌內最近已保存的章號，不代表作品完結/連續/當前來源或完整庫存。索引以固定edition內容signature保存/readback，新增自己的索引journal row不引發無限生成。500 entries以上明示需分頁，尚未完成分頁/全作品總入口/穩定latest指標/來源與閱讀版現場重驗/人工修改新副本保存及可讀性重驗。索引顯示曾核驗連結，不聲稱現在仍可讀，ID和私人內容只在私人執行結果中。indexControl需明確允許歷史來源範圍，尚未接逐來源撤權檢查。HTML閱讀引擎仍以第十八批真實36輪驗收為基準，本輪未再次讀原稿或重跑真實瀏覽器/Drive。
+- ae5516408e96ebac49ce53ad8c8de6fbf0cdde66 / 608df6ea197097bca5cebe6b6b4b7385dab2761e：V6分支內改善V5 apps_script_rule_inventory.gs及rule_upgrade_core.js，v6ReadingBinding獨立seal及保留所有預留物件ID（含未完成intent），閱讀版和index即使被移除標記亦列managed review，不當普通新稿；尚需正式runner在所有相關階段實際載入bindings並產生完整缺失/移動/變更報告。新增4項mock。
+- e60047af45ba7e080635f711429c3e79a6f2bd6c：pipeline.readingSaveStep接入EDITION/INDEX持久保存介面，驗source/sha/stage或scope收據，保留reading NOT_VERIFIED且不產生auditProof。新增2項mock。不是正式GAS trigger。
+- 固定e60047a重讀89項相關離線/mock（readingStore9+index5+renderer10+artifact14+route51）及同提交pipeline20項，共109/109；本輪新增20（store/index14+artifact2+route2+pipeline2）。6次開發提交逐字讀回一致；未重跑無關歷史回歸，不把前輪真實36輪測試冒充本輪。未新增Drive資料、部署、遷移或真實雲端端到端驗收；正式V3、歷史V5、原稿、Canon、觸發器、公開授權、費用均未修改。整體 PARTIAL，額外費用目標NT$0。
+
+下一步優先轉向可部署整合包：實際private/G2D/profile/index受控reader、V6獨立入口與建置manifest、共享鎖/有界公平runner/健康、V3 legacy固定遷移及實際錯位修復。閱讀仍須穩定人類/AI入口、分頁、最新索引、撤權/人工修改現場核對、Markdown語義與native閱讀；Office Sheets/Slides恢復、20MiB、共享範圍、原生證據、實際隔離/全庫差分與正式trigger驗收不可漏。避免持續增加孤立模組/mock，優先形成完整可執行隔離包再安排一次必要GAS操作；作者目前無需操作。
+
 ## 2026-12-10｜V6 第十八批：真實36輪表示差異、Office實檔核驗與閱讀排版（現行施工停點）
 
 承接第十七批 feb2f65303befbeefb4391eb6424602e7d43c3fe，固定開發提交 4c4e55c8641d549af7dce3f0715ad40f7392c654。開始時 main d1eea61ae58738ec2c242e64ac3e11b0211e22eb；本輪只修改 V6 分支程式並追加 main CURRENT。作者先前拒絕工作模式交接，沿用本對話施工方式。
