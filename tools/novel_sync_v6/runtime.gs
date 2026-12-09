@@ -137,18 +137,24 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
    const explicit=new Set(jobs.map(j=>JSON.stringify([j.sourceId,j.representation])));
    jobs.push(...discovery.jobs.filter(j=>!explicit.has(JSON.stringify([j.sourceId,j.representation]))));
   }
+  let cachedDiscovery=null;
   if(lane==="MIRROR"&&table.autoMirror!==undefined){
-   const head=nsGh_("/git/ref/heads/main").object.sha,commit=nsGh_("/git/commits/"+head);
-   if(commit.sha!==head||!/^[a-f0-9]{40}$/.test(commit.tree?.sha||""))throw Error("V6_AUTO_MIRROR_COMMIT");
-   const tree=nsGh_("/git/trees/"+commit.tree.sha+"?recursive=1");
-   if(tree.sha!==commit.tree.sha||nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_AUTO_MIRROR_HEAD_CHANGED");
-   const plan=v6AutomaticMirrorJobs(tree,table.autoMirror,b.git.maxBytes),explicit=new Set(jobs.map(j=>j.path));
-   jobs.push(...plan.jobs.filter(j=>!explicit.has(j.path)));
-   discovery={jobs:plan.jobs,reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:plan.held},inventoryRevision:null};
+   const head=nsGh_("/git/ref/heads/main").object.sha;
+   if(!/^[a-f0-9]{40}$/.test(head||""))throw Error("V6_AUTO_MIRROR_HEAD");
+   const discover=()=>{
+    const commit=nsGh_("/git/commits/"+head);
+    if(commit.sha!==head||!/^[a-f0-9]{40}$/.test(commit.tree?.sha||""))throw Error("V6_AUTO_MIRROR_COMMIT");
+    const tree=nsGh_("/git/trees/"+commit.tree.sha+"?recursive=1");
+    if(tree.sha!==commit.tree.sha||nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_AUTO_MIRROR_HEAD_CHANGED");
+    const plan=v6AutomaticMirrorJobs(tree,table.autoMirror,b.git.maxBytes),explicit=new Set(jobs.map(j=>j.path));
+    return {jobs:[...jobs,...plan.jobs.filter(j=>!explicit.has(j.path))],reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:plan.held}};
+   };
+   if(indexed)cachedDiscovery={head,maxBytes:b.git.maxBytes,discover};
+   else{const d=discover();jobs.splice(0,jobs.length,...d.jobs);discovery={reviews:d.reviews,inventoryRevision:null};}
   }
   if(indexed){
-   const picked=queue.select(jobs,table.digest,cfg.revision,cfg.publicWritesEnabled===true,Date.now(),Utilities.getUuid(),cfg.initializeWorkIndex===true);
-   return {job:picked.job,digest:table.digest,revision:table.revision,work:picked,discovery:{candidates:jobs.length,reviews:discovery?.reviews||{},inventoryRevision:discovery?.inventoryRevision??null,workIndex:picked.stats}};
+   const picked=queue.select(jobs,table.digest,cfg.revision,cfg.publicWritesEnabled===true,Date.now(),Utilities.getUuid(),cfg.initializeWorkIndex===true,cachedDiscovery);
+   return {job:picked.job,digest:table.digest,revision:table.revision,work:picked,discovery:{candidates:picked.stats.candidates,reviews:picked.reviews||discovery?.reviews||{},inventoryRevision:discovery?.inventoryRevision??null,workIndex:picked.stats}};
   }
   const k="NOVEL_V6_RUNTIME_CURSOR_"+lane,old=JSON.parse(props.getProperty(k)||"null"),picked=v6RuntimeSelectJob(jobs,old,table.digest);
   if(!picked)return null;
@@ -356,7 +362,8 @@ function testV6AutomaticJobs(){
 
 /* Persistent scheduling hints, not authority or live audit evidence.
  * Caller holds the owner-only private-store lock throughout each operation.
- * The full candidate list is still independently discovered on each pass.
+ * Drive is independently discovered on each pass. Mirror may reuse a
+ * sealed, complete pinned-tree plan; each transfer still revalidates live Git.
  */
 function buildV6WorkIndex(S,io,b,lane){
  if(!["DRIVE","MIRROR"].includes(lane)||!b||!b.writerId||!b.rootId||!b.journalFolderId)throw Error("V6_WORK_INDEX_BINDING");
@@ -370,16 +377,32 @@ function buildV6WorkIndex(S,io,b,lane){
   if(!h||h.state.binding!==seal||io.head(sealScope)?.digest!==seal||!Number.isSafeInteger(h.state.dispatches)||h.state.dispatches<0)throw Error("V6_WORK_INDEX_POINTER_OR_SEAL");
   return h;
  }
- function select(jobs,digest,revision,pub,now,attempt,initialize){
+ function select(jobs,digest,revision,pub,now,attempt,initialize,cacheRequest=null){
   if(!Array.isArray(jobs)||jobs.length>100000||!hex(digest)||!Number.isSafeInteger(revision)||revision<1||typeof pub!=="boolean"||!Number.isSafeInteger(now)||now<0||typeof attempt!=="string"||!attempt)throw Error("V6_WORK_INDEX_INPUT");
+  const h=store.load(),prior=io.head(sealScope);
+  if(h||prior)checked(h);
+  else if(initialize!==true)throw Error("V6_WORK_INDEX_INITIALIZATION_REQUIRED");
+  let cache=null,cacheHit=false;
+  if(cacheRequest){
+   if(lane!=="MIRROR"||!blob(cacheRequest.head)||!Number.isSafeInteger(cacheRequest.maxBytes)||cacheRequest.maxBytes<1||typeof cacheRequest.discover!=="function")throw Error("V6_WORK_INDEX_CACHE_INPUT");
+   const pin=hash(["MIRROR_DISCOVERY_V1",cacheRequest.head,cacheRequest.maxBytes,digest,revision,pub]);
+   const previous=h?.state.cache;
+   if(previous?.pin===pin&&Number.isSafeInteger(previous.checkedAt)&&now>=previous.checkedAt&&now-previous.checkedAt<6*60*60*1000){
+    const saved=Object.values(h.state.rows);
+    if(saved.length!==previous.count||saved.some(r=>!r.job||key(r.job)!==r.key||fp(r.job,digest,revision,pub)!==r.fingerprint))throw Error("V6_WORK_INDEX_CACHE_INTEGRITY");
+    jobs=saved.map(r=>r.job);cache=previous;cacheHit=true;
+   }else{
+    const plan=cacheRequest.discover();
+    if(!plan||!Array.isArray(plan.jobs)||!plan.reviews||!Number.isSafeInteger(plan.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW)||plan.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW<0)throw Error("V6_WORK_INDEX_DISCOVERY");
+    jobs=plan.jobs;cache={pin,checkedAt:now,count:jobs.length,reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:plan.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW}};
+   }
+  }
+  if(jobs.length>100000)throw Error("V6_AUTO_JOB_LIMIT");
   const by=new Map();
   for(const j of jobs){
    if(!j||j.lane!==lane||lane==="DRIVE"&&(!j.sourceId||!j.representation)||lane==="MIRROR"&&!j.path)throw Error("V6_WORK_INDEX_JOB");
    const k=key(j);if(by.has(k))throw Error("V6_RUNTIME_JOB_DUPLICATE");by.set(k,{job:j,fingerprint:fp(j,digest,revision,pub)});
   }
-  const h=store.load(),prior=io.head(sealScope);
-  if(h||prior)checked(h);
-  else if(initialize!==true)throw Error("V6_WORK_INDEX_INITIALIZATION_REQUIRED");
   const old=h?h.state.rows:Object.create(null),rows=Object.create(null),changed=new Set(),dispatches=h?h.state.dispatches:0;
   for(const [k,v] of by){
    const p=old[k];
@@ -387,6 +410,8 @@ function buildV6WorkIndex(S,io,b,lane){
     if(p.key!==k||!Number.isSafeInteger(p.due)||!Number.isSafeInteger(p.priority)||p.priority<0||p.priority>3||!Number.isSafeInteger(p.attempts)||p.attempts<0||!["NEW","BACKLOG","ATTEMPT_PENDING","REVIEW","LAST_VERIFIED","EXPLICIT_RECHECK"].includes(p.status))throw Error("V6_WORK_INDEX_ROW");
     rows[k]=p;
    }else{rows[k]={key:k,fingerprint:v.fingerprint,priority:h?0:1,due:now,attempts:0,status:h?"NEW":"BACKLOG",attempt:null,evidence:null};changed.add(k);}
+   if(cache&&!rows[k].job){rows[k]={...rows[k],job:v.job};changed.add(k);}
+   else if(!cache&&rows[k].job){rows[k]={...rows[k]};delete rows[k].job;changed.add(k);}
   }
   for(const k of Object.keys(old))if(!by.has(k))changed.add(k);
   const due=Object.values(rows).filter(r=>r.due<=now);
@@ -395,16 +420,16 @@ function buildV6WorkIndex(S,io,b,lane){
   const picked=(fair?due.filter(r=>r.priority!==0).sort(order):due.sort((a,z)=>a.priority-z.priority||order(a,z)))[0]||null;
   if(picked){rows[picked.key]={...picked,priority:2,due:now+10*60*1000,attempts:picked.attempts+1,status:"ATTEMPT_PENDING",attempt};changed.add(picked.key);}
   if(!h){
-   store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,dispatches:picked?1:0,rows,receipts:{}}));
+   store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,dispatches:picked?1:0,cache,rows,receipts:{}}));
    io.setHead(sealScope,{digest:seal});checked(store.loadHeader());
-  }else if(changed.size){
+  }else if(changed.size||S.canonical(h.state.cache||null)!==S.canonical(cache)){
    store.transactionKeys(h.state.revision,[...changed],state=>{
     for(const k of changed){if(rows[k])state.rows[k]=rows[k];else delete state.rows[k];}
-    state.dispatches+=picked?1:0;state.revision++;return state;
+    state.dispatches+=picked?1:0;state.cache=cache;state.revision++;return state;
    });
   }
-  const stats={candidates:by.size,due:due.length,newOrChanged:Object.values(rows).filter(x=>x.priority===0).length,lastVerified:Object.values(rows).filter(x=>x.status==="LAST_VERIFIED").length};
-  return picked?{job:by.get(picked.key).job,key:picked.key,fingerprint:picked.fingerprint,attempt,stats}: {job:null,stats};
+  const stats={candidates:by.size,due:due.length,newOrChanged:Object.values(rows).filter(x=>x.priority===0).length,lastVerified:Object.values(rows).filter(x=>x.status==="LAST_VERIFIED").length,cacheHit};
+  return picked?{job:by.get(picked.key).job,key:picked.key,fingerprint:picked.fingerprint,attempt,stats,reviews:cache?.reviews}: {job:null,stats,reviews:cache?.reviews};
  }
  function outcome(job,result,pub){
   const status=result?.status,s=result?.stage,p=result?.auditProof;
@@ -442,7 +467,7 @@ function testV6WorkIndex(S){
   const heads=new Map(),objects=new Map();let seq=0,attempt=0;
   const io={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="o"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)};
   const open=()=>buildV6WorkIndex(S,io,bind,lane);
-  return {heads,objects,open,select:(jobs,now=1000,d=D,rev=1,pub=false,init=true)=>open().select(jobs,d,rev,pub,now,"attempt"+(++attempt),init),finish:(s,r,pub=false,now=1001)=>open().finish(s,r,pub,now)};
+  return {heads,objects,open,select:(jobs,now=1000,d=D,rev=1,pub=false,init=true,cache=null)=>open().select(jobs,d,rev,pub,now,"attempt"+(++attempt),init,cache),finish:(s,r,pub=false,now=1001)=>open().finish(s,r,pub,now)};
  }
  const job=(id,v="1",pub=false)=>({lane:"DRIVE",sourceId:id,sourceVersion:v,representation:"RAW",autoRouteKey:"r",autoPath:"小說/Test/"+id+".txt",publicPlacementRequested:pub});
  const receipt=j=>({status:"PRIVATE_VERIFIED_PLACEMENT_PENDING",stage:{status:"PRIVATE_VERIFIED",currentSourceVerified:true,authority:"PRIVATE_STAGE_ONLY",sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation,proposedPath:j.autoPath,sha256:D,bytes:3,objectId:"obj",destinationVersion:"1"}});
@@ -475,5 +500,12 @@ function testV6WorkIndex(S){
  ok("new Git blob invalidates previous version",f.select([{...m,autoMirrorBlob:"c".repeat(40)}],1002).job.autoMirrorBlob!==B);
  f=fixture("MIRROR");p=f.select([m]);ok("adjacent version not route success",f.finish(p,{status:"GIT_VERSION_AT_ADJACENT_DRIVE_PATH"}).status==="REVIEW");
  f=fixture();const explicit={lane:"DRIVE",sourceId:"a",representation:"RAW"};p=f.select([explicit]);ok("unversioned explicit job not marked verified",f.finish(p,receipt(job("a"))).status==="EXPLICIT_RECHECK");
+ f=fixture("MIRROR");let scans=0;const request={head:B,maxBytes:1024,discover:()=>{scans++;return {jobs:[m],reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:2}};}};
+ p=f.select([],1000,D,1,false,true,request);f.finish(p,mr);
+ let cached=f.select([],1002,D,1,false,true,request);ok("unchanged pinned head and policy reuse persistent plan",scans===1&&cached.stats.cacheHit&&cached.job===null&&cached.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW===2);
+ cached=f.select([],1003,D,1,false,true,{...request,head:"c".repeat(40)});ok("head change requires new complete discovery",scans===2&&!cached.stats.cacheHit);
+ cached=f.select([],1004,"d".repeat(64),2,false,true,{...request,head:"c".repeat(40)});ok("policy change invalidates pinned plan",scans===3&&!cached.stats.cacheHit&&cached.job!==null);
+ cached=f.select([],21601005,"d".repeat(64),2,false,true,{...request,head:"c".repeat(40)});ok("periodic discovery refresh even with unchanged head",scans===4&&!cached.stats.cacheHit);
+ ok("discovery failure not replaced with stale plan",fails(()=>f.select([],21601006,D,1,false,true,{...request,discover:()=>{throw Error("truncated");}})));
  return out;
 }
