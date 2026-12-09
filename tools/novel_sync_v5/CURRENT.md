@@ -1,5 +1,16 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十一批：共同執行入口、初始排程及可重現隔離建置（現行施工停點）
+
+承接第二十批 278ef459155439e3a3cc79bbb21d68f82e6a800b，源碼固定6f00339bf835f02bdc2d0766e7b3b0a40e273f95，包含生成建置產物之開發提交5e9289fe80d8bc4f1c5c08f5b60f351731b360e9。開始時main b213350efb5b7468c6b97e2601e4a4c712be21a0。作者確認優先整合、建置與實際部署能力，同時保留GitHub原生Markdown閱讀、超長文件分卷與固定總目錄。第37輪測試只用合成「新增內容」與「（合成驗證文字，非正文）」兩種文字，不曾寫入故事。
+
+- bbadae01317066a049a85e5ea2db1145e3b1c915 / c34a18d9fddb258cd4f46b9fdc9f10b4329113bb / f909913d8940f90d996beac0f59380d3ef2df02b：新增runtime.gs，novelV6RuntimeTick/Health/InstallSchedule，持久小型ScriptProperties健康狀態、round-robin lanes、10分鐘lease、過期中斷記錄、lane backoff、每日預留額度、通用錯誤名稱（不保存來源文字或憑證）、已核定獨立writer及明確安裝條件。30分鐘一次、75秒合作式budget、每次預留120秒及每日3600秒（最多30次預留）是保守初始決策，並非Google實測硬上限或最終吞吐；若每次只做16筆legacy，五lane輪轉不能快速遷完5276筆，仍須專用追趕、較高有效吞吐及配額實測。7項runtime mock。接入實際候選INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING五lane，固定owner-only jobs JSON與版本/ID、private控制、封印路由、現行source版本及publicWritesEnabled；沿用既有各自writer lock，修正transfer journal無isHeld介面；獨立Git read transport不再需V3 identity/source，僅使用受限讀路徑與私人NOVEL_V6_GITHUB_TOKEN。現在只支援明確jobs及user盤點，尚未把盤點自動生成完整工作清單、G2D mkdir追趕、native/private HTML/reading index/完整audit全部接入排程；初始化順序、完整seal/control roster、來源授權、遷移與真實provider交互仍待核。未配置任何真實job/secret/control或執行runtime。
+- 6f00339bf835f02bdc2d0766e7b3b0a40e273f95：build.cjs明確27個模組manifest、去舊V3 route入口及Node standalone exports、檢查舊V3 runtime未混入、Apps Script V8 manifest/Advanced Drive/OAuth、CLI SHA256及新輸出目錄排他寫。單次connector 27檔超過工具呼叫上限，container GitHub DNS不可用，故未實跑Node CLI或SHA256整包；改成固定source commit分三組，每組9個模組，生成分檔供隔離建置，非新的維護源碼。
+- 168c1aea3225268cce614228bb355bd1d4625ad8 / d759c0a86176aa8e0b9e65cf4553a0ddeeafbd8a / da7301b24db1dffe8504a76ee0e333a20527a8aa：生成isolated_build/Code1.gs、Code2.gs、Code3.gs，逐字讀回及各自載入後，固定da7301b讀回三檔合併載入成功（471857 UTF16 units）。Git blobs 3815612b9b258a5214658a617068d7a4abe17783 / 369ddafd80096b60c06c6ca8909d31a32aed0d2f / 5815b0160448c5b50fb999f5907ab723551a2d03。同一組合環境重跑201項相關offline/mock（runtime7、Markdown8、publisher7、policy4、placementJournal31、transfer25、route51、GitWriter15、mirrorAdapter19、native11、readingStore9、artifact14），新增runtime7，不將歷史測試當新功能數。f8d5ab0ad0eeb82ae50348c72d7039ae97ebbe77 manifest及5e9289fe80d8bc4f1c5c08f5b60f351731b360e9 README逐字讀回；記錄配置前提、未通過的部署閘門及各分檔git blob。生成物沒有真實私人資料/憑證。未建立雲端隔離專案、未安裝、未執行實際觸發器/雲端端到端。不可將此包當正式全庫同步器。
+- 本輪未完成自動分卷、穩定總目錄自動發布、共享範圍、自動工作發現、全庫遷移/錯位修復與native完整runner；上述仍是明確未完成。正式V3、歷史V5、原稿、Canon、Drive、觸發器、公開授權及費用均未修改。整體PARTIAL，額外費用NT$0目標。
+
+下一步優先把候選包推向真實可執行驗收：配置範本/初始化與隔離自測入口、完整private/G2D source control/工作生成（從盤點和固定Git tree獨立得出任務）、legacy採納和錯位修復、合理批量追趕與健康/配額計量。同步完成Markdown長文分卷、固定總目錄的安全更新與真實GitHub閱讀。逐步接原生/Office、完整證據及audit lane，進行實際隔離雲端、雙向全庫驗收與正式部署前回滾保全。不要求作者先裝中間候選，不能用201項離線測試代替雲端驗收。
+
 ## 2026-12-10｜V6 第二十批：GitHub 原生 Markdown 閱讀與固定路徑更新（現行施工停點）
 
 承接第十九批 e60047af45ba7e080635f711429c3e79a6f2bd6c，固定開發提交 278ef459155439e3a3cc79bbb21d68f82e6a800b；開始時 main 2992487d00d075e77117ba960dee5e871666537c。作者澄清主要人類閱讀入口是 GitHub 儲存庫本身，不是下載HTML、Google Docs或獨立網站；之後新增37輪、38輪或修改既有輪次應維持固定閱讀入口，自動重生目錄。HTML保留作輔助，不再是GitHub主要閱讀格式，不開Pages或付費服務。仍維持原件、Canon、私人資料、雙向同步及閱讀品質硬閘門。
