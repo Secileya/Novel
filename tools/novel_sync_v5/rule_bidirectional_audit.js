@@ -51,10 +51,11 @@ function auditRuleBothWays(routeCore,mirrorAudit,input){
    if(m.mime==="application/vnd.google-apps.document"&&row.route.path.endsWith(".txt"))claim(row.route.path.slice(0,-4)+".docx",row.id,"NATIVE_DOCX");
   }
  }
+ const collidedIds=new Set();for(const group of pathOwners.values())if(group.length>1)for(const owner of group)collidedIds.add(owner.sourceId);
  for(const row of d2g.rows){
   if(row.route.status!=="ROUTED")continue;
   const m=rows[row.id],native=m.mime==="application/vnd.google-apps.document",p=plans.get(row.id);
-  const collision=[...pathOwners.values()].some(group=>group.length>1&&group.some(x=>x.sourceId===row.id));
+  const collision=collidedIds.has(row.id);
   if(collision){row.priorStatus=row.status;row.status="DESTINATION_OR_CHAPTER_COLLISION";}
   if(!native)continue;
   row.primaryRepresentationStatus=row.priorStatus||row.status;
@@ -76,6 +77,7 @@ function auditRuleBothWays(routeCore,mirrorAudit,input){
  }
  d2g.counts={};for(const row of d2g.rows)d2g.counts[row.status]=(d2g.counts[row.status]||0)+1;
  if(d2g.rows.some(row=>row.status!=="EXACT_AT_ROUTE"&&row.status!=="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="PARTIAL_OR_REVIEW";
+ else if(d2g.coverageComplete&&d2g.rows.length&&d2g.rows.some(row=>row.status==="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="ALL_ROUTED_REPRESENTATIONS_VERIFIED_IN_SCOPE";
  const g2d=mirrorAudit(git,observed,history,coverage);
  return {authority:"AUDIT_ONLY_NO_WRITES",gitCommit:scope.gitCommit,inventoryRevision:ledger.revision,coverage,driveToGit:d2g,gitToDrive:g2d,locationReview,originReview,overall:"PARTIAL",note:"Exact findings apply only to actual observed paths and version-bound representations; no publication or Canon authority."};
 }
