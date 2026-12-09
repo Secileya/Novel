@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第十七批：原生結構、圖片與修訂證據私人保存及管線整合（現行施工停點）
+
+承接第十六批 2631d632903fd225c11524d3c43006bfa02b8993，固定開發提交 feb2f65303befbeefb4391eb6424602e7d43c3fe。開始時 main cc18a65c823279ed4a15d90f2477028b21c56e35；僅修改 V6 開發分支程式並追加 main CURRENT，延續作者先前選擇的本對話施工方式。
+
+- 官方規格核對：https://developers.google.com/workspace/docs/api/reference/rest/v1/documents 的 ImageProperties.contentUri 是短效且帶請求者存取能力的URL，不應寫入公開資料、任意跟隨外部sourceUri或傳遞OAuth；https://developers.google.com/workspace/drive/api/guides/manage-revisions 及 https://developers.google.com/workspace/drive/api/guides/manage-downloads 說明 revisions.list 的歷史可能不完整，歷史Workspace文件可由 revisions.get 的 exportLinks 匯出。不是宣稱所有舊revision均可取得，也不假定實際export URL固定。
+- 38cac31ee041d8a482269df183fa449d3888ea94 / c723276271093958196908ed0b23cadea045d37f：新增 native_evidence.gs，one-artifact-per-step，STRUCTURE保存全tab API結構JSON（移除暫時contentUri、保留結構及物件locator），IMAGE只從實際Docs imageProperties的googleusercontent HTTPS暫時URI取資料，不帶OAuth、不跟redirect、不讀外部超連結，保存服務回傳之rendered representation而非宣稱原始上傳圖片。REVISION_INDEX完整處理最多32頁、拒絕重複ID/cursor，保存提供者revision ID與modifiedTime/mimeType，標明API可能未列全部歷史；REVISION_DOCX 只接受嚴格核對實際sourceId/revisionId的docs.google.com export URL形狀，不跟redirect，ZIP header初步檢查後私存原始匯出bytes。不同實際URL形狀、需redirect、舊修訂無匯出或超限保守待核；Google真實exportLinks與內容尚未取得實驗驗證，ZIP header不等於DOCX package完整，image MIME目前未進行全部二進位格式檢查。固定source ID/version/private grant/owner-only/parent/root/writer，分立v6_native_evidence sealed checkpoint journal，預配置raw blob ID、先保存WRITE_INTENT、寫後重新讀回bytes/SHA256/metadata/permissions，丟失回應後以預留ID找回；缺少或修改歷史證據不自動重建。8MiB物件、128KiB manifest summary、32頁及結構節點界線，尚無大檔分片或實測配額，ambiguous未寫入intent仍須後續人工/受控恢復策略。實際GAS adapter候選 novelV6NativeEvidence_ 重用privateIO、budget與官方GET/Drive原始寫入，尚未部署。12個核心mock+3個持久journal mock，兩次提交逐字讀回一致。
+- 89bbc2eb402685e655366c7c0aee9a54b567e9b5 / 4a2a27f521f64b32ad11fea0af9872e5a92d4b7a：V6分支內改良V5 apps_script_rule_inventory.gs及rule_upgrade_core.js，v6NativeEvidenceBinding獨立封印查核，持久預留物件ID（含WRITE_INTENT）辨認，來源標記被移除仍列managed review，未確認證據不當一般新稿反向發布。4項mock。完整missing/moved/changed報告及runner實際使用所有bindings仍待整合。
+- feb2f65303befbeefb4391eb6424602e7d43c3fe：pipeline.js增nativeStep/nativeEvidenceStep候選介面與evaluateV6NativeEvidence，核對相同source/version/structure digest/Docs revision、列出每個image及revision待補狀態、拒絕重複結構證據，PRIVATE evidence不產生公開auditProof。附件及revision的verified仍刻意false，直到原始物件/外部連結與實際DOCX結構等驗證足夠；已列出的exports全部取得也不宣稱完整原生歷史。此為格式驗收前的bundle證據整理，尚未接上正式scheduler或把完整format gate改為可通過。5項mock。
+- 固定 feb2f65 分兩批讀回共22個不同程式檔，382+128＝510/510相關離線/mock回歸（較486新增24＝evidence12+journal3+artifact2+route2+pipeline5）。本輪5次開發提交均逐字讀回核對。未執行真實GAS原生複製、圖片保存、修訂匯出、方九莉雅36輪回歸或真實全庫遷移；正式V3、歷史V5、小說原件、Canon、Drive資料、觸發器、真實授權及費用未修改。整體PARTIAL。
+
+下一步：優先完成真實DOCX/Office package結構、完整文本及附件關係核驗（ZIP header不足），實際方九莉雅36輪representation差異與原生copy/匯出讀回；開始閱讀排版與章節/世界線索引，不再僅增加證據安全模組。仍須接上真實private/G2D control reader、完整runner/有界公平調度、固定遷移快照與錯位修復、共享範圍、20MiB大檔、binary/native公開權利、健康報告與正式全庫驗收。保持額外費用NT$0目標，不新增付費服務，不重裝中間候選；作者目前無需操作。
+
 ## 2026-12-10｜V6 第十六批：原生 Docs 私人副本、全分頁結構核驗與遷移完成閘門（現行施工停點）
 
 承接第十五批 9e2a9e6b5e7f203a806892cf180e2bc4c429017d，固定開發提交 2631d632903fd225c11524d3c43006bfa02b8993。開始時 main c2772ae71e5eba7f907bdf41776c0cae9dcb0cad；本輪只修改 V6 分支及追加 main CURRENT。沿用作者先前拒絕工作模式交接之本對話施工方式。
