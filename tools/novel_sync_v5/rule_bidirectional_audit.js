@@ -17,12 +17,22 @@ function auditRuleBothWays(routeCore,mirrorAudit,input){
   }return null;
  }
  const coverage={gitTreeComplete:scope.gitTreeComplete===true,drivePagesComplete:ledger.phase==="LIVE"&&ledger.complete===true&&!ledger.rosterRefreshRequired,scopeMatched:scope.scopeMatched===true&&scope.sharedDriveCoverageVerified===true};
+ const mirrorVersions=[],gitPaths=new Set(git.map(g=>g.path)),knownVersions=artifactView&&artifactView.mirrorReceipts||{},seenVersions=new Set();
  const mirrorRoot=folders[mirrorRootId];
  if(!mirrorRoot||!pathUnder(mirrorRoot,rootId))coverage.scopeMatched=false;
  for(const r of Object.values(rows)){
   if(!live(r)||folder(r))continue;
   const path=pathUnder(r,mirrorRootId),rootPath=pathUnder(r,rootId),e=proofs[r.id];
   const fresh=!!(e&&e.sourceId===r.id&&typeof r.version==="string"&&e.version===r.version&&e.readbackVerified===true&&/^[a-f0-9]{40}$/.test(e.blob)&&Number.isSafeInteger(e.bytes)&&e.bytes>=0);
+  if(Object.prototype.hasOwnProperty.call(knownVersions,r.id)){
+   const known=knownVersions[r.id],witness=routeCore.managedArtifact(r,artifactView),q=known.receipt,actual=path===null?null:mirrorPrefix+path;
+   seenVersions.add(r.id);
+   const verified=witness&&witness.status==="PRIVATE_MIRROR_VERSION_VERIFIED"&&q&&actual===q.path&&fresh&&e.representation==="DIRECT"&&e.blob===q.blob&&e.bytes===q.bytes&&e.sha256===q.sha256;
+   const status=gitPaths.has(actual)?"MIRROR_VERSION_ROUTE_COLLISION":verified?"MIRROR_VERSION_AT_ADJACENT_PATH":witness&&witness.status==="PRIVATE_MIRROR_VERSION_VERIFIED"&&actual===q.path?"MIRROR_VERSION_READBACK_REQUIRED":"MIRROR_VERSION_LOCATION_OR_IDENTITY_REVIEW";
+   mirrorVersions.push({id:r.id,path:q?q.path:known.intent.path,actualPath:actual,originalPath:q?q.originalPath:known.intent.originalPath,blob:q?q.blob:null,status});
+   if(status!=="MIRROR_VERSION_AT_ADJACENT_PATH")managedArtifacts.push({id:r.id,name:r.name,version:r.version,status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"});
+   if(status!=="MIRROR_VERSION_ROUTE_COLLISION")continue;
+  }
   if(path!==null&&mirrorRoot){
    observed.push({id:r.id,path:mirrorPrefix+path,raw:fresh&&["DIRECT","WRAPPED_PAYLOAD"].includes(e.representation)?e:null});
    if(routeCore.resolve(routeTable,r,folders).status==="ROUTED")originReview.push({id:r.id,status:"MIRROR_SOURCE_ROUTE_CONFLICT"});
@@ -102,8 +112,9 @@ function auditRuleBothWays(routeCore,mirrorAudit,input){
  if(d2g.rows.some(row=>row.status!=="EXACT_AT_ROUTE"&&row.status!=="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="PARTIAL_OR_REVIEW";
  else if(d2g.coverageComplete&&d2g.rows.length&&d2g.rows.some(row=>row.status==="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="ALL_ROUTED_REPRESENTATIONS_VERIFIED_IN_SCOPE";
  for(const item of managedArtifacts)if(item.status==="MANAGED_ARTIFACT_REVIEW")d2g.status="PARTIAL_OR_REVIEW";
+ for(const [id,k] of Object.entries(knownVersions))if(!seenVersions.has(id))mirrorVersions.push({id,path:k.receipt?k.receipt.path:k.intent.path,originalPath:k.receipt?k.receipt.originalPath:k.intent.originalPath,status:coverage.drivePagesComplete&&coverage.scopeMatched?"MIRROR_VERSION_MISSING_REVIEW":"MIRROR_VERSION_NOT_OBSERVED"});
  const g2d=mirrorAudit(git,observed,history,coverage);
- return {authority:"AUDIT_ONLY_NO_WRITES",gitCommit:scope.gitCommit,inventoryRevision:ledger.revision,coverage,driveToGit:d2g,gitToDrive:g2d,locationReview,originReview,managedArtifacts,conflictEditions,overall:"PARTIAL",note:"Exact findings apply only to actual observed paths and version-bound representations; no publication or Canon authority."};
+ return {authority:"AUDIT_ONLY_NO_WRITES",gitCommit:scope.gitCommit,inventoryRevision:ledger.revision,coverage,driveToGit:d2g,gitToDrive:g2d,locationReview,originReview,managedArtifacts,conflictEditions,mirrorVersions,overall:"PARTIAL",note:"Exact findings apply only to actual observed paths and version-bound representations; no publication or Canon authority."};
 }
 function testRuleBothWays(run,R,M,F){
  const A="a".repeat(40),B="b".repeat(40),C="c".repeat(40),f=(id,name,parent,mime="text/plain")=>({id,name,parents:[parent],mime,version:"1",epoch:"e",status:"DISCOVERED_UNCLASSIFIED"}),folder=(id,name,parent)=>f(id,name,parent,"application/vnd.google-apps.folder");
@@ -162,6 +173,13 @@ function testRuleBothWays(run,R,M,F){
   ok("new source version keeps older conflict receipt historical",exec({...ci,ledger:{...ci.ledger,rows:{...rows,doc:{...rows.doc,version:"2"}}}}).conflictEditions[0].status==="HISTORICAL_CONFLICT_EDITION_AT_PATH");
   ok("duplicate alternate receipts not trusted",exec({...ci,conflictReceipts:[cr,cr]}).conflictEditions.every(x=>x.status==="CONFLICT_RECEIPT_REVIEW"));
  }
+ const vk="8".repeat(64),vh="9".repeat(64),vp="小說/Test/120_GitHub版本_"+A+".md",vj={key:vk,objectId:"versioncopy",name:vp.split("/").pop(),path:vp,originalPath:"小說/Test/120.md",parentId:"p",sha256:vh},vr={kind:"VERIFIED_MIRROR_VERSION",id:vj.objectId,intentKey:vk,path:vp,originalPath:vj.originalPath,parentId:"p",version:"1",mime:"text/plain",sha256:vh,bytes:10,blob:A},vv={mirrorVerifiedBinding:true,mirrorWriterId:"writer",mirrorReceipts:{versioncopy:{intent:vj,receipt:vr}}},vm={...f("versioncopy",vj.name,"p"),originMeta:{ownedByMe:true,shared:false,trashed:false,size:"10",tags:{novelV6Writer:"writer",novelV6Placement:vk}}};
+ const vi={...input,artifactView:vv,ledger:{...input.ledger,rows:{...rows,versioncopy:vm}},proofs:{...input.proofs,versioncopy:{...proof("versioncopy",A,"DIRECT"),sha256:vh}}};
+ let vout=exec(vi);ok("mirror edition independently verified and not counted as new source or extra",vout.mirrorVersions[0].status==="MIRROR_VERSION_AT_ADJACENT_PATH"&&!vout.driveToGit.rows.some(x=>x.id==="versioncopy")&&!vout.gitToDrive.extras.some(x=>x.path===vp));
+ ok("mirror edition without fresh bytes evidence needs readback",exec({...vi,proofs:input.proofs}).mirrorVersions[0].status==="MIRROR_VERSION_READBACK_REQUIRED");
+ ok("moved mirror edition without tags remains review",exec({...vi,ledger:{...vi.ledger,rows:{...rows,versioncopy:{...vm,parents:["src"],originMeta:{...vm.originMeta,tags:{}}}}}}).mirrorVersions[0].status==="MIRROR_VERSION_LOCATION_OR_IDENTITY_REVIEW");
+ ok("deleted version receipt remains visible",exec({...vi,ledger:input.ledger}).mirrorVersions[0].status==="MIRROR_VERSION_MISSING_REVIEW");
+ ok("real Git path collision not hidden",exec({...vi,git:[...vi.git,{path:vp,sha:A,size:10}]}).mirrorVersions[0].status==="MIRROR_VERSION_ROUTE_COLLISION");
  return check;
 }
 if(typeof module!=='undefined')module.exports={auditRuleBothWays,testRuleBothWays};
