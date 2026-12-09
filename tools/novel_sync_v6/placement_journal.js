@@ -150,7 +150,25 @@ function buildV6PlacementJournal(S,io,b){
   const k=io.digest(S.canonical(["V6_LEGACY_IMPORT",binding.digest])),r=get(k);
   return !!(r&&r.kind==="LEGACY_IMPORT_PROGRESS"&&r.authority==="HISTORY_ONLY"&&r.digest===binding.digest&&r.sourceCommit===binding.sourceCommit&&r.total===binding.total&&r.next===r.total&&r.complete===true&&Number.isSafeInteger(r.imported)&&r.imported>=0&&Number.isSafeInteger(r.skipped)&&r.skipped>=0&&r.imported+r.skipped===r.total);
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,isHeld:()=>held};
+ // Stable GitHub reading paths have a distinct baseline and recoverable intent.
+ function readingKey(path){
+  if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/[^/]+\.txt\.md$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
+  const k=io.digest(S.canonical(["V6_GIT_READING_STATE",path]));if(!hex(k))throw Error("V6_GIT_READING_KEY");return k;
+ }
+ function getGitReading(path){const v=get(readingKey(path));if(v&&(v.kind!=="GITHUB_READING_STATE"||v.path!==path))throw Error("V6_GIT_READING_STATE");return v;}
+ function saveGitReading(next,previous){
+  const k=readingKey(next.path),h=header(),old=get(k);
+  if(S.canonical(old)!==S.canonical(previous||null)||next.kind!=="GITHUB_READING_STATE"||next.authority!=="DERIVED_ONLY"||typeof next.sourcePath!=="string"||next.path!==next.sourcePath.slice(0,next.sourcePath.lastIndexOf("/"))+"/衍生閱讀/"+next.sourcePath.split("/").pop()+".md"||!blob(next.sourceBlob)||!blob(next.desiredBlob)||!hex(next.sha256)||!blob(next.expectedHead)||!Number.isSafeInteger(next.bytes)||next.bytes<1||next.bytes>400*1024||!["PENDING","VERIFIED"].includes(next.phase)||next.previousBlob!==null&&!blob(next.previousBlob)||next.phase==="VERIFIED"&&!blob(next.commit))throw Error("V6_GIT_READING_WITNESS");
+  if(next.phase==="PENDING"){
+   if(old&&(old.phase!=="VERIFIED"||old.sourcePath!==next.sourcePath||old.desiredBlob!==next.previousBlob)||!old&&next.previousBlob!==null)throw Error("V6_GIT_READING_PREDECESSOR");
+  }else{
+   const stable=x=>{const z={...x};delete z.phase;delete z.commit;return S.canonical(z);};
+   if(!old||old.phase!=="PENDING"||stable(old)!==stable(next))throw Error("V6_GIT_READING_INTENT");
+  }
+  store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
+  if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_GIT_READING_READBACK");return true;
+ }
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,saveGitReading,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -196,6 +214,9 @@ function runV6PlacementJournalTests(make,S){
  test("import keeps verified observation and skips excluded or pending entries",()=>{let f=fixture(),entry={path:gs.path,git_blob_sha:gs.blob,drive_id:"legacy",status:"VERIFIED_DRIVE"},snap=snapshot([entry,legacyEntries[5275],legacyEntries[5026]]);return f.j.lock(()=>{f.j.rememberMirrorPath(gs,observed);let r=f.j.importLegacyBatch(snap,2);if(r.complete)return false;r=f.j.importLegacyBatch(snap,2);return r.complete&&r.imported===1&&r.skipped===2&&f.j.mirrorPathHistory(gs.path).kind==="MIRROR_PATH_OBSERVED"&&f.j.mirrorPathHistory(legacyEntries[5026].path)===null;});});
  test("completed import is idempotent",()=>{let f=fixture(),snap=snapshot(legacyEntries.slice(0,2));return f.j.lock(()=>{let x=f.j.importLegacyBatch(snap,2),y=f.j.importLegacyBatch(snap,2);return x.complete&&S.canonical(x)===S.canonical(y);});});
  test("legacy gate requires entire fixed snapshot",()=>{let f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),binding={writerId:"writer",fileId:"snapshot",folderId:"private",ownerApproved:true,digest:snap.digest,sourceCommit:gs.commit,total:2};return f.j.lock(()=>{if(f.j.legacyImportComplete(binding))return false;f.j.importLegacyBatch(snap,1);if(f.j.legacyImportComplete(binding))return false;f.j.importLegacyBatch(snap,1);return f.j.legacyImportComplete(binding)&&!f.j.legacyImportComplete({...binding,total:3})&&!f.j.legacyImportComplete({...binding,digest:"0".repeat(64)})&&!f.j.legacyImportComplete({...binding,writerId:"other"})});});
+ const rp="小說/作品/對話.txt",rs={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:rp,path:"小說/作品/衍生閱讀/對話.txt.md",sourceBlob:gs.blob,desiredBlob:"d".repeat(40),sha256:gs.sha256,expectedHead:gs.commit,previousBlob:null,bytes:12};
+ test("GitHub reading intent survives restart, receipt requires exact pending state",()=>{const f=fixture();f.j.lock(()=>f.j.saveGitReading(rs,null));const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const old=re.getGitReading(rs.path);if(!fail(()=>re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit,bytes:13},old)))return false;return re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit},old)&&re.getGitReading(rs.path).phase==="VERIFIED";});});
+ test("GitHub reading update requires previous verified derivative blob",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rs,null);const v={...rs,phase:"VERIFIED",commit:gs.commit};f.j.saveGitReading(v,rs);return fail(()=>f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40)},v))&&f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40),previousBlob:v.desiredBlob},v);});});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
