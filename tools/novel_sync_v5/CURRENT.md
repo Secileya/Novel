@@ -1,5 +1,19 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第十一批：章節旁衝突異版、獨立證據與持久路由封印（現行施工停點）
+
+承接 V6 第十批 c100a0cdb8f183e02a79df30df9e2106bfcdb7d7，V6 最終固定 d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1。開始時 main 已前進至 8d388b736422b0e6de8169cabb11051844e86032（家庭索引更新），本輪僅在 main 追加 CURRENT，保留現有家庭資料及歷史交接。無新獨立模組；tools/novel_sync_v5 下改良只存在 V6 開發分支。
+
+- fbf2246d16871539e5fd0187301f9aa1d38f891e / 1d9a95c7dc1cdd32f02478f8dce22bde938a013a：placement.js 追加相鄰衝突原件 create-only 流程，確定性檔名「原檔名_Drive異版_v來源版本_24位hex.原副檔名」，識別碼來自來源ID/版本/原路徑stem之digest（不直接公開來源ID，保留TXT/DOCX同stem），原父目錄不變，拒絕超長/遞迴異版命名。需原來源精確 grant、另行衝突目標 grant（與原 grant digest 綁定）、獨立目標 claim、現有原路徑 blob/bytes 或缺件證據；核定碰撞可保留兩來源各自相鄰異版而不選定原路徑或Canon。寫前重查授權、來源、目標、原路徑及 HEAD，持久 intent後原子 create，讀回核對 bytes/sha/blob；無授權維持待審，已有無意圖同名檔、曾刪異版、原路徑變更均不盲覆蓋/重新建立。衝突回復不推進原路徑同步基準。原有單方更新、create-only 行為維持。claim lookup 加 exact source/representation context。
+- 1178189f6d5df8f49aaf54363e010d798d55ad5a：placement_journal.js 增不可變 conflict receipt，引用原 private stage key/object/version、original path/blob、相鄰 path/blob/commit/sha/bytes 及非Canon層；必須有相符 durable intent、合法獨立claim；跨次恢復保留首次見證commit，不覆蓋基準。da90662ce3d09e237051d42ebfd00c4793b0ba8e：scope_authority.js 增明確 owner scope conflictArchiveApproved opt-in；由當前正常 scope grant、同一來源證據及受控確定性相鄰位置產生獨立 grant，不因一般公開授權自動允許新異版位置；撤權即失效。未建立任何真實公開 policy 或授權。
+- 9b50829d5af13289c1c8ea56d649346288f8f1ae / d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1：forward_git.js 將 conflictClaim/conflictGrant/recordConflict 接入既有 atomic Git writer、scope、journal、GAS factory callbacks，保留原始章節，跨次讀回同一新檔、遺失回應不重複、撤權/碰撞阻擋。5項真正組裝既有核心的 mock 整合，不是雲端寫入；scope evidence、獨立 claim provider 仍待真實建構，不把測試注入旗標當實際公開內容審核。
+- 9d1720e62e07f1958f4184438199055daff56fc8 / 2e46a8e7f50b3f18dd545480cc4d95c054ba6131：pipeline.js 獨立 conflictProof，禁止產出原路徑 ordinary auditProof；rule_bidirectional_audit.js 讀可信 conflictReceipts + 確定性命名/同源表示/目前固定Git樹，分辨相鄰副本存在、缺件、內容變更、原章節變更、來源前進後歷史版及重複receipt。原路徑仍VERSION_DIFFERENCE或碰撞，不能用異版冒充 EXACT_AT_ROUTE。實際持久收據聚合/報告、閱讀及版本索引、G2D異版實際鏡像與來源血緣仍待 runner 接入。
+- 16a38e9136c238c35fce7f2613d73aff50f361c3：apps_script_rule_routes.gs 重用 readReviewedRouteTable，增 V6 owner-only permissions、actual digest、writer lock、持久 monotonic seal、明確一次初始化及 revision advance/revocation。GAS候選讀獨立私人控制檔及 Script Properties；同版不同內容、rollback、遺失seal停止，合法新revision不需重安裝。未設定正式綁定、未實際運行。
+- cd211e08c91cb13d35cf4190aef41111d8c46360：實讀原碼發現 format_policy.js 第八批未知 MIME regexp 中誤植「function verify(...)」字串（字串替換展開 $& 的問題），修復 token grammar，補不合法空白/braces/參數等負例及合法MIME正例。之前通過的未知 raw 測試未涵蓋此負例，本輪新增回歸，不宣稱舊版本已正確。
+- 固定 d9d7ca8 重新讀回20個程式檔，388/388相關離線/mock回歸，較348新增40（placement12、placementJournal4、scope4、conflictIntegration5、format2、pipeline1、audit6、sealedRoute6）。各提交原文讀回一致，GAS候選語法可解析；無正式Apps Script執行、實際GitHub/Drive衝突副本、20MiB傳輸、真實授權、正式V3/歷史V5、Canon/原稿、trigger或費用變更。整體仍PARTIAL。
+
+下一步應先把真實 source/version/ancestry/representation/receipt 及內容篩查、來源權利範圍、獨立完整 inventory claim（含章節/伴隨格式碰撞）、sealed route/scope 接入同一可執行 control adapter，不讓注入旗標當作實際審查。再接 G2D 既有文件安全更新與舊V3映射遷移、衝突索引與防迴圈；原生 Office/Docs原件及結構附件修訂、方九莉雅真實差異、閱讀排版/分支索引、固定報告快照、共享範圍、健康與公平有界排程、真實隔離/全庫驗收仍不可遺漏。作者目前無需操作；待形成真正可隔離驗收的完整 runner 再提出必要權限，不反覆安裝中間候選。
+
 ## 2026-12-09｜V6 第十批：GitHub 原子寫入候選、已驗證基準更新與跨次恢復（現行施工停點）
 
 承接第九批 11ef97e054c303e4a549df8a0f30abeac5cb4dd9，V6 固定提交 c100a0cdb8f183e02a79df30df9e2106bfcdb7d7。改善現有模組，沒有新增架構/獨立檔案；tools/novel_sync_v5 下改良僅存在 V6 開發分支，正式 V3 與歷史 V5 保持原狀。
