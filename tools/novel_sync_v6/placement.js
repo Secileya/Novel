@@ -118,6 +118,12 @@ function createV6Placement(){
     return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):preserveMirrorVersion(io,b,s,r,ctrl,loc);
    }
    if(loc.status!=="ABSENT")return result(loc.status);
+   if(typeof io.getMirrorVersion==="function"){
+    const priorKey=io.digestText(canonical(["G2D_VERSION",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,s.mime]));
+    if(!h64(priorKey))throw Error("V6_MIRROR_VERSION_KEY");
+    const prior=io.getIntent(priorKey);
+    if(prior&&prior.operation==="G2D_VERSION_CREATE"&&prior.originalPath===s.path&&prior.blob===s.blob||io.getMirrorVersion(priorKey))return result("MIRROR_ORIGINAL_MISSING_REVIEW");
+   }
    const key=io.digestText(JSON.stringify(["G2D",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,loc.parentId,s.mime]));
    if(!h64(key))throw Error("V6_PLACEMENT_KEY");
    let j=io.getIntent(key);
@@ -316,6 +322,7 @@ function runV6PlacementTests(make,scopeAuthority){
  test("deleted verified alternate not recreated",()=>{let f=versions(),r=E.gitToDrive(f.io,f.b,s);delete f.items[r.versionReceipt.id];return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_MISSING_REVIEW"&&f.writes===1;});
  test("unrelated same-name alternate never adopted",()=>{let f=versions();f.add("stranger","chap");f.items.stranger.name=E.mirrorVersionPath(s).split("/").pop();return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PATH_OCCUPIED"&&f.writes===0;});
  test("native original kept without attempting raw download",()=>{let f=versions();f.items.old.mime="application/vnd.google-apps.document";let read=f.io.readDestination;f.io.readDestination=k=>{if(k==="old")throw Error("native");return read(k);};return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PRESERVED"&&f.items.old.mime==="application/vnd.google-apps.document";});
+ test("deleted original after adjacent version is not recreated",()=>{let f=versions();E.gitToDrive(f.io,f.b,s);delete f.items.old;return E.gitToDrive(f.io,f.b,s).status==="MIRROR_ORIGINAL_MISSING_REVIEW"&&f.writes===1;});
  test("later original edit retains version without claiming resolved",()=>{let f=versions();E.gitToDrive(f.io,f.b,s);f.items.old.version="2";return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_HISTORICAL_REVIEW"&&f.writes===1;});
  const d={provider:"drive",sourceId:"src",sourceVersion:"3",objectId:"stage",destinationVersion:"1",key:H,representation:"RAW",authority:"PRIVATE_STAGE_ONLY",path,sha256:H,mime:"text/plain",bytes:4};
  function forward(){
