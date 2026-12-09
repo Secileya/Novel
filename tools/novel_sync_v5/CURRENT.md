@@ -1,5 +1,18 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第十三批：Git→Drive 相鄰版本保全、持久收據與防循環稽核（現行施工停點）
+
+承接第十二批 e97623748d084c837ce695afd02ad6bcd3636110，固定開發提交 9757124cd07c70e3b8969727cd0bd7e1f08435ea。開始時 main 42ef228dd3d675aea411596f77b6da17ec571559；本輪修改 V6 分支既有程式並追加 main CURRENT，無新增獨立程式檔。
+
+- 研究 Google Drive v3 files.update / manage uploads 官方文件（https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update、https://developers.google.com/workspace/drive/api/guides/manage-uploads），未取得足以依賴的媒體原位覆寫 CAS/If-Match 契約及實際競態驗證。不可把先讀 Drive version 再更新或 Apps Script writer lock 當跨服務原子 CAS。採保守相鄰版本保存作為當前安全替代，並非宣稱 Drive 原位更新已完成；日後若取得可靠 CAS 契約及隔離競態測試再評估。不得覆寫/刪除/搬移既有原件。
+- 5529563242e29ff3638b14bc6f812d46158680c5 / 9757124cd07c70e3b8969727cd0bd7e1f08435ea：placement.js 新增 G2D 私人鏡像相鄰版本，現有檔不同時保留原件，需獨立 versionArchiveApproved，檔名為「原檔名_GitHub版本_完整40位blob.原副檔名」，固定同父目錄，避免同內容反覆產生副本；不選Canon。明確拒絕遞迴版本命名/超長名稱、無意圖同名、已驗證版本缺件、意圖物件位置異常；核對 Git blob/sha/bytes、目前來源、原檔ID/version、目的地與持久意圖，寫前重核，create-only，讀回身分、標記、位置、bytes及收據。原檔為native Docs時不盲目當raw讀取；可保存經核定的Git表示但原生資料仍需後續驗證。原件後續變更回報歷史待核，不宣稱已同步原路徑；同一已知相鄰版本blob的原件被刪除不重建。跨不同blob的原路徑刪移歷史與完整雙方三方基準尚待補齊。11項新增placement測試。
+- df3043d0cce53d0bb75cf6af6f9694de1a84184d：placement_journal.js 新增獨立 immutable G2D mirror version receipt，綁持久intent、原始路徑/原件ID/version、相鄰物件ID/version/parent/path、Git commit/blob、sha、bytes與mime。相同blob後續commit不改首次紀錄；不推進D2G基準。2項mock。1752e996dadd89fb0f27e3716dadd652697d336f：apps_script_mirror_placement.gs 實際Drive adapter候選接 createVersionOnly，核定原路徑、相鄰命名、owner-only原件與父鏈、Git source、intent、reserved ID，最後重查guard再create；1項整合mock跨日誌重開、原稿內容名稱未改、無重複副本。無真實Drive寫入驗收。
+- e923278bb68aef05776e1d7a417886d0d17b3eeb：pipeline.js 獨立 mirrorVersionProof，不生成原路徑 ordinary auditProof；1項mock。4c65e372c5f962fc9f4ebf4011000df38f7b3671 / fe218966eff0f6dc17150377e7619bd9d69a851f：rule_upgrade_core.js、apps_script_rule_inventory.gs 從已封印placement journal讀取相鄰版本intent及receipt，以objectId識別，移走/移除tags/修改version仍保留待核血緣，不當新創作；可與transfer view合併或單獨使用。3+2項mock。此血緣驗證屬metadata與收據，實際位置及內容仍需獨立稽核，不表示普通V3 mirror映射均已遷移。
+- 4bb03ef949ae5df21451224f2b4d746fcb7d67da：rule_bidirectional_audit.js 增 mirrorVersions 狀態，需獨立實際父鏈/路徑、當前版本/bytes/sha/blob證據才能確認相鄰版；未讀回、被移動/改標記、缺件及與真實Git路徑碰撞分別列出，不以相鄰版滿足原路徑或計為新創作。5項mock；runner仍須聚合真實讀回proof和持久receipt，不能以舊收據取代fresh proof。
+- 固定 9757124 重讀20檔，442/442 相關離線/mock回歸（較417新增25＝placement11+placementJournal2+mirrorAdapter1+pipeline1+route3+artifactBinding2+audit5）。每個本輪修改均逐字讀回核對。正式V3、歷史V5、原稿、Canon、Drive資料、觸發器、真實公開授權、費用均未改。整體 PARTIAL。
+
+下一步：優先實作舊V3映射的逐項安全遷移、持續私人保存及G2D核定control reader（本輪仍依注入的control介面，未建立真實設定），建立跨blob原路徑歷史與正確位置/版本索引，避免刪除後重建、人工編輯漏掉；同時改善重複讀取與免費配額。binary/native表示授權與保全、Office/Docs結構附件修訂、方九莉雅實際差異、閱讀排版及人工修改保全、共享硬碟、固定報告快照、健康/公平調度、真實隔離及全庫驗收仍必須完成。維持額外費用NT$0目標，不新增付費服務，禁止將本輪相鄰版本保全當成原位更新/全庫完成。作者拒絕工作模式交接後本對話直接施工；目前無需操作，完整隔離包準備好再安排必要權限。
+
 ## 2026-12-09｜V6 第十二批：獨立來源占用證據、現行授權接合與免費級別查核（現行施工停點）
 
 承接第十一批 d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1，固定開發提交 e97623748d084c837ce695afd02ad6bcd3636110。開始時 main 4a94456d51177770024215f1854fb051a4a881bc；本輪僅修改 V6 分支既有程式並追加 main CURRENT。無新增獨立程式檔。
