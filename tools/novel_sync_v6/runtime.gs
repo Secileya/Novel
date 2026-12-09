@@ -2,7 +2,7 @@
 function createV6Runtime(env){
  const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
  function tick(cfg){
-  if(!cfg||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x)))return out("RUNTIME_CONFIG_REQUIRED");
+  if(!cfg||cfg.bootstrapApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x)))return out("RUNTIME_CONFIG_REQUIRED");
   const now=env.now(),day=env.day(now),lease=env.uuid();
   const selected=env.atomic(()=>{
    let s=env.read();
@@ -60,7 +60,8 @@ function novelV6FixedControl_(name,budget,held){
 function novelV6RuntimeTick(){
  const props=PropertiesService.getScriptProperties(),raw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(raw||"null");
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");try{return fn();}finally{l.releaseLock();}};
- const healthKey="NOVEL_V6_RUNTIME_HEALTH";
+ const healthKey="NOVEL_V6_RUNTIME_HEALTH",setup=JSON.parse(props.getProperty("NOVEL_V6_BOOTSTRAP_PROGRESS")||"null");
+ if(setup&&(setup.schema!==1||setup.next!==8))return {status:"BOOTSTRAP_REVIEW_REQUIRED",overall:"PARTIAL"};
  const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
   const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),{ms:75000,fetch:180,drive:150,blob:80});
@@ -79,7 +80,9 @@ function novelV6RuntimeHealth(){
 
 function novelV6RuntimeInstallSchedule(){
  const p=PropertiesService.getScriptProperties(),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
- if(!c||c.writerId!==ScriptApp.getScriptId()||c.isolated!==true||c.enabled!==true||c.scheduleApproved!==true||![5,10,15,30].includes(c.intervalMinutes))throw Error("V6_SCHEDULE_EXPLICIT_APPROVAL_REQUIRED");
+ if(!c||c.bootstrapApproved===true||c.writerId!==ScriptApp.getScriptId()||c.isolated!==true||c.enabled!==true||c.scheduleApproved!==true||![5,10,15,30].includes(c.intervalMinutes))throw Error("V6_SCHEDULE_EXPLICIT_APPROVAL_REQUIRED");
+ const setup=JSON.parse(p.getProperty("NOVEL_V6_BOOTSTRAP_PROGRESS")||"null");
+ if(setup&&(setup.schema!==1||setup.next!==8))throw Error("V6_BOOTSTRAP_INCOMPLETE");
  const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");
  try{
   const matches=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==="novelV6RuntimeTick");
@@ -98,6 +101,7 @@ function testV6Runtime(make){
  f=fixture();f.tick();f.s.lease={id:"previous",lane:"DRIVE",until:2000};ok("active lease prevents overlap",f.tick().status==="RUNTIME_BUSY");f.now=3000;ok("expired lease records interruption",f.tick().lane==="DRIVE"&&f.s.lanes.DRIVE.attempts===1);
  f=fixture();f.tick();f.s.chargedMs=3600000;ok("daily allowance blocks new work",f.tick().status==="RUNTIME_DAILY_ALLOWANCE");f.now=86400001;ok("day rollover resumes",f.tick().lane==="DRIVE");
  f=fixture();f.cfg.initializeHealth=false;ok("missing health requires explicit init",f.tick().status==="RUNTIME_HEALTH_INITIALIZATION_REQUIRED");
+ f=fixture();f.cfg.bootstrapApproved=true;ok("bootstrap configuration cannot activate ordinary runtime",f.tick().status==="RUNTIME_CONFIG_REQUIRED"&&f.ran.length===0);
  f=fixture();f.env.run=()=>{f.now+=2000;return {status:"STEP_OK"}};ok("successful execution settles reserve conservatively",f.tick().chargedMs===10000);
  f=fixture();f.cfg.lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING"];f.cfg.catchUpLegacy=true;for(let i=0;i<7;i++)f.tick();ok("catch-up grants extra legacy slots without starving other lanes",f.ran.join(",")==="INVENTORY,LEGACY,LEGACY,LEGACY,DRIVE,MIRROR,GITHUB_READING");
  f=fixture();f.cfg.lanes=["LEGACY","DRIVE"];f.cfg.catchUpLegacy=true;f.env.run=k=>({status:k==="LEGACY"?"LEGACY_IMPORT_COMPLETE":"STEP_OK",progress:{next:10,total:10,imported:9,skipped:1}});f.tick();ok("completed import records progress and ordinary wheel resumes",f.s.lanes.LEGACY.progress.next===10&&f.tick().lane==="DRIVE");
@@ -556,8 +560,7 @@ function validateV6BootstrapConfig(c,inv,controls,writer){
  if(!id(controlFolders[0])||controlFolders.some(k=>k!==controlFolders[0]))throw Error("V6_BOOTSTRAP_CONTROL_FOLDER");
  const all=[t.rootId,...anchor.map(x=>x.id),...folders,controlFolders[0],...controlFiles];
  if(all.some(x=>!id(x))||new Set(all).size!==all.length)throw Error("V6_BOOTSTRAP_ID_COLLISION");
- const j=controls.jobs;
- if(j.ownerApproved!==true||!Number.isSafeInteger(j.bytes)||j.bytes<2||j.bytes>1024*1024||!/^[a-f0-9]{64}$/.test(j.digest||""))throw Error("V6_BOOTSTRAP_JOBS_BINDING");
+ for(const k of fixed){const j=controls[k];if(j.folderId!==controlFolders[0]||j.ownerApproved!==true||!Number.isSafeInteger(j.bytes)||j.bytes<2||j.bytes>1024*1024||!/^[a-f0-9]{64}$/.test(j.digest||""))throw Error("V6_BOOTSTRAP_FIXED_CONTROL_BINDING");}
  return {t,p,g,inv,controlFolder:controlFolders[0],controlFiles,folders,anchor};
 }
 function createV6Bootstrap(env){
@@ -621,8 +624,16 @@ function novelV6BootstrapStep(){
    folder(v.controlFolder,v.t.rootId,null,false);
    let parent=v.t.rootId;for(const a of v.anchor){folder(a.id,parent,a.name,a.id===v.p.mirrorId);parent=a.id;}
   }else if(phase==="TRANSFER"||phase==="PLACEMENT")journal(phase);
-  else if(phase==="ROUTE"){const r=novelV6ReadRouteTable_(()=>held,!props.getProperty("NOVEL_V6_ROUTE_TABLE_SEAL"));if(r.table.rules.length)throw Error("V6_BOOTSTRAP_EMPTY_ROUTE_REQUIRED");}
-  else if(phase==="SCOPE"){const r=novelV6ReadScopePolicy_(()=>held,!props.getProperty("NOVEL_V6_PUBLIC_SCOPE_SEAL"));if(r.policy.rules.length)throw Error("V6_BOOTSTRAP_EMPTY_SCOPE_REQUIRED");}
+  else if(phase==="ROUTE"){
+   const fixed=novelV6FixedControl_(names.route,budget,()=>held);if(!fixed||!Array.isArray(fixed.rules)||fixed.rules.length)throw Error("V6_BOOTSTRAP_EMPTY_ROUTE_REQUIRED");
+   createRuleCore().validate(fixed);
+   const r=novelV6ReadRouteTable_(()=>held,!props.getProperty("NOVEL_V6_ROUTE_TABLE_SEAL"));if(r.table.rules.length||r.seal.digest!==fixed.digest)throw Error("V6_BOOTSTRAP_ROUTE_CHANGED");
+  }
+  else if(phase==="SCOPE"){
+   const fixed=novelV6FixedControl_(names.scope,budget,()=>held);if(!fixed||!Array.isArray(fixed.rules)||fixed.rules.length)throw Error("V6_BOOTSTRAP_EMPTY_SCOPE_REQUIRED");
+   createV6ScopeAuthority().validate(fixed);
+   const r=novelV6ReadScopePolicy_(()=>held,!props.getProperty("NOVEL_V6_PUBLIC_SCOPE_SEAL"));if(r.policy.rules.length||r.seal.digest!==fixed.digest)throw Error("V6_BOOTSTRAP_SCOPE_CHANGED");
+  }
   else if(phase==="JOBS"){
    const j=novelV6FixedControl_(names.jobs,budget,()=>held);if(!j||j.schema!==1||j.ownerApproved!==true||!Number.isSafeInteger(j.revision)||j.revision<1||!Array.isArray(j.jobs)||j.jobs.length||j.autoDrive!==undefined||j.autoMirror!==undefined)throw Error("V6_BOOTSTRAP_EMPTY_JOBS_REQUIRED");
   }else if(phase==="INVENTORY_BINDING"){
@@ -635,7 +646,7 @@ function novelV6BootstrapStep(){
    const c=nsRuleInventoryConfig_();if(props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal)throw Error("V6_BOOTSTRAP_INVENTORY_SEAL");
    const artifact=nsV6InventoryArtifactView_(c.cfg,false);if(!artifact.verified.transfer||!artifact.verified.placement)throw Error("V6_BOOTSTRAP_JOURNAL_VERIFY");
    const route=novelV6ReadRouteTable_(()=>held,false),scope=novelV6ReadScopePolicy_(()=>held,false);
-   if(route.table.rules.length||scope.policy.rules.length)throw Error("V6_BOOTSTRAP_POLICY_NOT_EMPTY");
+   if(route.table.rules.length||scope.policy.rules.length||route.seal.digest!==input.controls.route.digest||scope.seal.digest!==input.controls.scope.digest)throw Error("V6_BOOTSTRAP_POLICY_NOT_EMPTY_OR_CHANGED");
    const jobs=novelV6FixedControl_(names.jobs,budget,()=>held);if(!jobs||!Array.isArray(jobs.jobs)||jobs.jobs.length||jobs.autoDrive!==undefined||jobs.autoMirror!==undefined)throw Error("V6_BOOTSTRAP_JOBS_NOT_EMPTY");
    if(props.getProperty("NOVEL_V6_RUNTIME_HEALTH")||props.getProperty("NOVEL_V5_HEAD_RULE_UPGRADE_inventory_user"))throw Error("V6_BOOTSTRAP_RUNTIME_ALREADY_STARTED");
   }else throw Error("V6_BOOTSTRAP_PHASE");
@@ -650,7 +661,7 @@ function novelV6BootstrapStep(){
 function testV6Bootstrap(){
  const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},writer="writer";
  const t={writerId:writer,rootId:"root",folderId:"raw",journalFolderId:"transfer",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024,allowInitialize:false},p={writerId:writer,rootId:"root",mirrorId:"mirror",journalFolderId:"placement",anchor:[{id:"mirror",name:"小說"}],isolated:true,maxBytes:1024,allowInitialize:false},g={repository:"Secileya/Novel",branch:"main",enabled:false,ownerApproved:false,maxBytes:1024};
- const config={writerId:writer,revision:1,bootstrapApproved:true,isolated:true,enabled:false,publicWritesEnabled:false,scheduleApproved:false,lanes:["INVENTORY"],bindings:{transfer:t,placement:p,git:g}},inventory={writerId:writer,rootId:"root",folderId:"inventory",ownerApproved:true,separateStorageConfirmed:true,mode:"RULE_METADATA_ONLY",pageSize:100,v6TransferBinding:t,v6PlacementBinding:p},controls={jobs:{writerId:writer,fileId:"jobs",folderId:"control",bytes:2,digest:"a".repeat(64),ownerApproved:true},route:{writerId:writer,fileId:"route",controlFolderId:"control"},scope:{writerId:writer,fileId:"scope",folderId:"control"}},input={config,inventory,controls};
+ const config={writerId:writer,revision:1,bootstrapApproved:true,isolated:true,enabled:false,publicWritesEnabled:false,scheduleApproved:false,lanes:["INVENTORY"],bindings:{transfer:t,placement:p,git:g}},inventory={writerId:writer,rootId:"root",folderId:"inventory",ownerApproved:true,separateStorageConfirmed:true,mode:"RULE_METADATA_ONLY",pageSize:100,v6TransferBinding:t,v6PlacementBinding:p},controls={jobs:{writerId:writer,fileId:"jobs",folderId:"control",bytes:2,digest:"a".repeat(64),ownerApproved:true},route:{writerId:writer,fileId:"route",controlFolderId:"control",folderId:"control",bytes:2,digest:"b".repeat(64),ownerApproved:true},scope:{writerId:writer,fileId:"scope",folderId:"control",bytes:2,digest:"c".repeat(64),ownerApproved:true}},input={config,inventory,controls};
  const validate=x=>validateV6BootstrapConfig(x.config,x.inventory,x.controls,writer);
  ok("disabled isolated bootstrap configuration accepted",validate(input).folders.length===4);
  ok("enabled runtime rejected",fails(()=>validate({...input,config:{...config,enabled:true}})));
@@ -660,6 +671,8 @@ function testV6Bootstrap(){
  ok("storage collision rejected",fails(()=>validate({...input,inventory:{...inventory,folderId:"raw"}})));
  ok("inventory binding must be identical",fails(()=>validate({...input,inventory:{...inventory,v6TransferBinding:{...t,maxBytes:99}}})));
  ok("distinct control files required",fails(()=>validate({...input,controls:{...controls,scope:{...controls.scope,fileId:"jobs"}}})));
+ ok("all initial control files pinned to exact bytes",fails(()=>validate({...input,controls:{...controls,route:{...controls.route,digest:null}}})));
+ ok("route control parent aliases must agree",fails(()=>validate({...input,controls:{...controls,route:{...controls.route,folderId:"else"}}})));
  ok("native lane bootstrap cannot assume existing seals",fails(()=>validate({...input,inventory:{...inventory,v6NativeBinding:{}}})));
  ok("bootstrap cannot authorize Git writes",fails(()=>validate({...input,config:{...config,bindings:{...config.bindings,git:{...g,enabled:true}}}})));
  ok("journal normal runtime cannot auto initialize",fails(()=>validate({...input,config:{...config,bindings:{...config.bindings,transfer:{...t,allowInitialize:true}}}})));
@@ -721,14 +734,14 @@ function novelV6SyntheticPrivateAcceptance(){
  finally{novelV5ActiveBudget_=null;}
 }
 function testV6SyntheticAcceptanceGuards(){
- const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},sha="a".repeat(64),expected={sha256:sha,bytes:37},b={fileId:"fixture",folderId:"control",ownerApproved:true},m={id:"fixture",name:"NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt",mimeType:"text/plain",ownedByMe:true,shared:false,trashed:false,parents:["control"],version:"1",size:"37",sha256Checksum:sha,capabilities:{canDownload:true}};
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},sha="a".repeat(64),expected={sha256:sha,bytes:V6_PRIVATE_FIXTURE_TEXT.length},b={fileId:"fixture",folderId:"control",ownerApproved:true},m={id:"fixture",name:"NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt",mimeType:"text/plain",ownedByMe:true,shared:false,trashed:false,parents:["control"],version:"1",size:String(expected.bytes),sha256Checksum:sha,capabilities:{canDownload:true}};
  ok("exact synthetic fixture metadata accepted",verifyV6SyntheticFixture(m,b,expected,true)==="1");
  ok("unapproved fixture rejected",fails(()=>verifyV6SyntheticFixture(m,{...b,ownerApproved:false},expected,true)));
  ok("different source id or name rejected",fails(()=>verifyV6SyntheticFixture({...m,id:"other"},b,expected,true))&&fails(()=>verifyV6SyntheticFixture({...m,name:"小說.txt"},b,expected,true)));
  ok("changed bytes or missing provider checksum rejected",fails(()=>verifyV6SyntheticFixture({...m,sha256Checksum:"b".repeat(64)},b,expected,true))&&fails(()=>verifyV6SyntheticFixture({...m,sha256Checksum:undefined},b,expected,true)));
  ok("shared or moved fixture rejected",fails(()=>verifyV6SyntheticFixture({...m,shared:true},b,expected,true))&&fails(()=>verifyV6SyntheticFixture({...m,parents:["other"]},b,expected,true)));
  ok("owner-only permissions required",fails(()=>verifyV6SyntheticFixture(m,b,expected,false)));
- const stage={status:"PRIVATE_VERIFIED",authority:"PRIVATE_UNCLASSIFIED_ONLY",currentSourceVerified:true,sourceId:"fixture",sourceVersion:"1",representation:"RAW",sha256:sha,bytes:37,destinationLocationVerified:false,objectId:"copy",destinationVersion:"1",key:sha},r={status:"UNCLASSIFIED_PRIVATE_PRESERVED",stage};
+ const stage={status:"PRIVATE_VERIFIED",authority:"PRIVATE_UNCLASSIFIED_ONLY",currentSourceVerified:true,sourceId:"fixture",sourceVersion:"1",representation:"RAW",sha256:sha,bytes:expected.bytes,destinationLocationVerified:false,objectId:"copy",destinationVersion:"1",key:sha},r={status:"UNCLASSIFIED_PRIVATE_PRESERVED",stage};
  ok("exact private preservation receipt accepted",verifyV6SyntheticResult(r,"fixture","1",expected).objectId==="copy");
  ok("public or ordinary placement proof rejected",fails(()=>verifyV6SyntheticResult({...r,auditProof:{}}, "fixture","1",expected)));
  ok("source changed during transfer rejected",fails(()=>verifyV6SyntheticResult({...r,stage:{...stage,currentSourceVerified:false}},"fixture","1",expected)));
