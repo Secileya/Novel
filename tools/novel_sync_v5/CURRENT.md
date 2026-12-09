@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第十批：GitHub 原子寫入候選、已驗證基準更新與跨次恢復（現行施工停點）
+
+承接第九批 11ef97e054c303e4a549df8a0f30abeac5cb4dd9，V6 固定提交 c100a0cdb8f183e02a79df30df9e2106bfcdb7d7。改善現有模組，沒有新增架構/獨立檔案；tools/novel_sync_v5 下改良僅存在 V6 開發分支，正式 V3 與歷史 V5 保持原狀。
+
+- 0a03df14c2e7c1282fb33f36fb7eb24f4ac37298 / c76621f1a0d3be8728ca1145dc84fc2c250bb3a4 / c100a0cdb8f183e02a79df30df9e2106bfcdb7d7：在既有 forward_git.js 追加 V6 Git writer、placement adapter 與 GAS 組裝 factory，保留歷史 V5 writer。採 GitHub 官方 GraphQL createCommitOnBranch、expectedHeadOid、FileAddition base64（https://docs.github.com/en/graphql/reference/commits#createcommitonbranch、https://docs.github.com/en/graphql/reference/git#fileaddition），不同於舊 REST 預查 HEAD 後 PUT 的非原子整個 HEAD 比對；固定 commit/tree/path 核對不存在或精確舊 blob，寫前再核授權與 HEAD，GraphQL 原子預期 HEAD，無 loose blob、force、delete。寫後驗固定返回 commit 及當前 path、SHA1 blob/SHA256/bytes。用實際 GAS UrlFetchApp/Utilities 候選，歷史查詢綁定已讀 HEAD；HTTP/GraphQL 拒絕或回應遺失不盲重送。20MiB 可配置上限的合成 bytes/base64 長度測試通過，不是實際20MiB編碼/傳輸/GraphQL限制驗收。GAS factory 尚需真實既有 token/provider、control/evidence adapter、quota/權限/實際 GitHub CAS 測試，不可宣稱已上線。
+- e639d8d8332c4ffa6b6173aa77985b0815379648：placement.js 的 D2G 安全單方更新候選。僅當已驗證同 sourceId/representation/path/MIME 的舊基準、當前 Git bytes/blob 等於基準、Drive sourceVersion 向前、新內容 SHA 不同、明確 managedUpdateApproved、現行 grant/claim/來源重核均通過，才允許同一已管理平行來源路徑以原子 expectedHead 更新。未核基準、目的地另有改動、舊版倒退、已刪路徑皆不覆蓋或擅自重建。既有同內容但無寫入意圖的檔案須有明確 adoptionApproved 才能登錄新基準。中斷後以實際讀回及 durable intent 恢復，基準保存失敗為 BASELINE_WRITE_PENDING，不誤報完成；保留原本 V6 create-only intent 的回復相容性。
+- 14e2d291e919572f4a3dfdea3ae67cff51830259：placement_journal.js 追加按 sourceId/representation/path 綁定的持久已驗證基準與逐版本 receipt，保存舊版原件、固定 commit/blob 及 predecessor，鎖內CAS與寫後讀回。記錄與歷史 checkpoint 分離，不憑同名採用、禁止基準倒退或同版本不同 bytes。Git placement adapter 實際讀回舊 private stage 及舊 pinned Git commit 驗證才允許更新。整合 mock 從建立→重開持久 journal→新版本更新→重跑無重複，舊 commit/舊 stage保留；測試舊 stage消失、當前stage版本改動、來源前進、撤權，均停止。
+- 2784cadd035b948234de8e10b321a30335e0cd78：transfer_journal.js 新增 readV6TransferReceiptUnderLock / novelV6ReadTransferReceiptUnderLock_，使用已持有的同 writer placement lock，核 owner-only folder/root、journal seal/manifest、按 key 讀單一 shard，拒絕未驗證 intent、失 seal、鎖遺失；避免每章掃整個私人 journal 或巢狀鎖。novelV6BuildGitPlacementIO_ 串接該 reader、私人 stage readback、既有 pinned Git、scope/claim callbacks；真實 scope evidence、路由/claim owner-controlled reader 尚未全部接入可執行 runner。
+- 由 c100a0c 固定提交重讀20檔，348/348相關離線/mock回歸；本輪39新增（Git writer15、Git placement整合5、placement更新8、placement journal5、receipt reader6），其餘309為前批範圍。全部提交原碼讀回一致；實際 GAS factory 僅語法可解析。沒有實際向正式 main 寫小說、修改Drive原件/正式V3/歷史V5/trigger/Canon/授權/費用，沒有真實雲端20MiB測試。整體 PARTIAL。
+
+尚未解決：D2G 衝突當前仍留現有目的原件與私人 stage，不算章節旁可閱讀雙版本歸檔完成；G2D 既有文件更新/Drive provider 版本競態、舊V3映射安全遷移、完整兩方變更和刪移語意尚缺。寫入介面原子 HEAD 不等於 Google Drive 與 Git 跨服務原子；寫後源再變仍需當歷史版本並重核。下一步優先完成真實 scope/source evidence/claim/route reader 持續接軌（原件內容審核不得靠注入旗標）、同章衝突兩側版本的穩定章節旁路徑及實際歸檔，再接 G2D 更新與舊 mapping 遷移。原生 Office/Docs 結構及方九莉雅實例、閱讀排版、分支索引、固定報告快照、共享範圍、健康與公平有界調度、實際隔離及全庫驗收仍必須完成。勿重裝舊 V5 或中間候選；作者目前無需操作，待有完整可隔離驗收包才安排必要 GAS 授權/操作。
+
 ## 2026-12-09｜V6 第九批：防循環來源血緣與持續範圍授權（現行施工停點）
 
 承接第八批 d6f2f0415d59d4f219049598a2c9a80adc1e30bf，V6 開發固定提交 11ef97e054c303e4a549df8a0f30abeac5cb4dd9。直接改善現有模組，未新建獨立程式檔。tools/novel_sync_v5 下的修改僅在 V6 開發分支，是 V6 改良重用；歷史 V5 分支 149c727 與正式 V3 不動。
