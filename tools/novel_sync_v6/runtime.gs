@@ -101,6 +101,8 @@ function testV6Runtime(make){
  f=fixture();f.env.run=()=>{f.now+=2000;return {status:"STEP_OK"}};ok("successful execution settles reserve conservatively",f.tick().chargedMs===10000);
  f=fixture();f.cfg.lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING"];f.cfg.catchUpLegacy=true;for(let i=0;i<7;i++)f.tick();ok("catch-up grants extra legacy slots without starving other lanes",f.ran.join(",")==="INVENTORY,LEGACY,LEGACY,LEGACY,DRIVE,MIRROR,GITHUB_READING");
  f=fixture();f.cfg.lanes=["LEGACY","DRIVE"];f.cfg.catchUpLegacy=true;f.env.run=k=>({status:k==="LEGACY"?"LEGACY_IMPORT_COMPLETE":"STEP_OK",progress:{next:10,total:10,imported:9,skipped:1}});f.tick();ok("completed import records progress and ordinary wheel resumes",f.s.lanes.LEGACY.progress.next===10&&f.tick().lane==="DRIVE");
+ f=fixture();f.cfg.lanes=["DRIVE"];f.env.run=()=>({status:"SOURCE_REVIEW_REQUIRED",workIndex:{status:"REVIEW"}});f.tick();ok("individual review does not cool whole indexed lane",f.tick().lane==="DRIVE");
+ f=fixture();f.cfg.lanes=["DRIVE"];f.env.run=()=>({status:"PROVIDER_DEFERRED",retryAt:4000,workIndex:{status:"REVIEW"}});f.tick();ok("provider cooldown remains lane-wide",f.tick().status==="RUNTIME_ALL_LANES_COOLDOWN");
  return out;
 }
 
@@ -121,7 +123,9 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  // Select by persisted cursor; don't advance it until a job is selected.
  let held=false;
  const indexed=cfg.workIndexEnabled===true&&["DRIVE","MIRROR"].includes(lane),queueIO=indexed?novelV5PrivateIO_(b.placement.journalFolderId,writer):null;
- const queue=indexed?buildV6WorkIndex(NovelV5Store,queueIO,b.placement,lane):null;
+ const attemptKey="NOVEL_V6_WORK_ATTEMPT_"+lane;
+ const reservation=indexed&&lane==="DRIVE"?{read:()=>JSON.parse(props.getProperty(attemptKey)||"null"),write:v=>{const raw=JSON.stringify(v);props.setProperty(attemptKey,raw);if(props.getProperty(attemptKey)!==raw)throw Error("V6_WORK_RESERVATION_READBACK");},clear:()=>{props.deleteProperty(attemptKey);if(props.getProperty(attemptKey)!==null)throw Error("V6_WORK_RESERVATION_CLEAR");}}:null;
+ const queue=indexed?buildV6WorkIndex(NovelV5Store,queueIO,b.placement,lane,reservation):null;
  function controlLock(fn){return (indexed?queueIO.lock:atomic)(()=>{held=true;try{return fn()}finally{held=false;}});}
  const name="NOVEL_V6_RUNTIME_JOBS_BINDING";
  const selection=controlLock(()=>{
@@ -162,7 +166,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   return {job:picked.job,digest:table.digest,revision:table.revision,discovery:discovery?{candidates:jobs.length,reviews:discovery.reviews,inventoryRevision:discovery.inventoryRevision}:null};
  });
  if(!selection)return out("NO_REVIEWED_JOBS");
- if(!selection.job)return {...out("NO_DUE_WORK"),discovery:selection.discovery};
+ if(!selection.job)return {...out(selection.work?.refreshed?"WORK_INDEX_REFRESHED":"NO_DUE_WORK"),discovery:selection.discovery};
  function finishWork(result){if(!indexed)return result;const workIndex=queueIO.lock(()=>queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now()));return {...result,discovery:selection.discovery,workIndex};}
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled!==true)return out("PUBLIC_WRITES_DISABLED");
@@ -365,11 +369,12 @@ function testV6AutomaticJobs(){
  * Drive is independently discovered on each pass. Mirror may reuse a
  * sealed, complete pinned-tree plan; each transfer still revalidates live Git.
  */
-function buildV6WorkIndex(S,io,b,lane){
+function buildV6WorkIndex(S,io,b,lane,reservation=null){
  if(!["DRIVE","MIRROR"].includes(lane)||!b||!b.writerId||!b.rootId||!b.journalFolderId)throw Error("V6_WORK_INDEX_BINDING");
  const scope="v6_work_index_"+lane.toLowerCase(),sealScope=scope+"_binding",hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
  const hash=x=>{const h=io.digest(S.canonical(x));if(!hex(h))throw Error("V6_WORK_INDEX_DIGEST");return h;};
  const seal=hash([b.writerId,b.rootId,b.journalFolderId,lane]),store=S.build({...io,lock:fn=>fn()},scope);
+ if(reservation&&(lane!=="DRIVE"||["read","write","clear"].some(k=>typeof reservation[k]!=="function")))throw Error("V6_WORK_RESERVATION_CONFIG");
  const key=j=>hash(lane==="DRIVE"?[j.sourceId,j.representation]:[j.path]);
  const fp=(j,d,revision,pub)=>hash([d,revision,pub,j]);
  const order=(a,z)=>a.due-z.due||(a.key<z.key?-1:a.key>z.key?1:0);
@@ -380,6 +385,14 @@ function buildV6WorkIndex(S,io,b,lane){
  function select(jobs,digest,revision,pub,now,attempt,initialize,cacheRequest=null){
   if(!Array.isArray(jobs)||jobs.length>100000||!hex(digest)||!Number.isSafeInteger(revision)||revision<1||typeof pub!=="boolean"||!Number.isSafeInteger(now)||now<0||typeof attempt!=="string"||!attempt)throw Error("V6_WORK_INDEX_INPUT");
   const h=store.load(),prior=io.head(sealScope);
+  if(reservation){
+   const pending=reservation.read();
+   if(pending){
+    if(pending.seal!==seal||!hex(pending.key)||!hex(pending.fingerprint)||typeof pending.attempt!=="string"||!Number.isSafeInteger(pending.until))throw Error("V6_WORK_RESERVATION_INVALID");
+    if(pending.until>now)throw Error("V6_WORK_RESERVATION_ACTIVE");
+    reservation.clear();
+   }
+  }
   if(h||prior)checked(h);
   else if(initialize!==true)throw Error("V6_WORK_INDEX_INITIALIZATION_REQUIRED");
   let cache=null,cacheHit=false;
@@ -418,18 +431,24 @@ function buildV6WorkIndex(S,io,b,lane){
   // Every fourth dispatch services the oldest eligible non-new item if any.
   const fair=dispatches%4===3&&due.some(r=>r.priority!==0);
   const picked=(fair?due.filter(r=>r.priority!==0).sort(order):due.sort((a,z)=>a.priority-z.priority||order(a,z)))[0]||null;
-  if(picked){rows[picked.key]={...picked,priority:2,due:now+10*60*1000,attempts:picked.attempts+1,status:"ATTEMPT_PENDING",attempt};changed.add(picked.key);}
+  // A Drive checkpoint written before placement would itself appear in
+  // the user changes feed. Reconcile separately; dispatch on the next fresh
+  // inventory. Reserve the actual attempt only in small Script Properties.
+  const refreshed=!!reservation&&(!h||changed.size>0);
+  const selected=refreshed?null:picked;
+  if(selected&&!reservation){rows[selected.key]={...selected,priority:2,due:now+10*60*1000,attempts:selected.attempts+1,status:"ATTEMPT_PENDING",attempt};changed.add(selected.key);}
   if(!h){
-   store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,dispatches:picked?1:0,cache,rows,receipts:{}}));
+   store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,dispatches:selected?1:0,cache,rows,receipts:{}}));
    io.setHead(sealScope,{digest:seal});checked(store.loadHeader());
   }else if(changed.size||S.canonical(h.state.cache||null)!==S.canonical(cache)){
    store.transactionKeys(h.state.revision,[...changed],state=>{
     for(const k of changed){if(rows[k])state.rows[k]=rows[k];else delete state.rows[k];}
-    state.dispatches+=picked?1:0;state.cache=cache;state.revision++;return state;
+    state.dispatches+=selected&&!reservation?1:0;state.cache=cache;state.revision++;return state;
    });
   }
+  if(selected&&reservation)reservation.write({seal,key:selected.key,fingerprint:selected.fingerprint,attempt,until:now+10*60*1000});
   const stats={candidates:by.size,due:due.length,newOrChanged:Object.values(rows).filter(x=>x.priority===0).length,lastVerified:Object.values(rows).filter(x=>x.status==="LAST_VERIFIED").length,cacheHit};
-  return picked?{job:by.get(picked.key).job,key:picked.key,fingerprint:picked.fingerprint,attempt,stats,reviews:cache?.reviews}: {job:null,stats,reviews:cache?.reviews};
+  return selected?{job:by.get(selected.key).job,key:selected.key,fingerprint:selected.fingerprint,attempt,stats,reviews:cache?.reviews}: {job:null,stats,reviews:cache?.reviews,refreshed};
  }
  function outcome(job,result,pub){
   const status=result?.status,s=result?.stage,p=result?.auditProof;
@@ -447,12 +466,14 @@ function buildV6WorkIndex(S,io,b,lane){
  function finish(selection,result,pub,now){
   if(!selection?.job||!hex(selection.key)||!Number.isSafeInteger(now)||now<0)throw Error("V6_WORK_INDEX_FINISH");
   const h=checked(store.loadHeader()),x=store.loadKeys([selection.key]),row=x.state.rows[selection.key];
-  if(x.state.revision!==h.state.revision||!row||row.fingerprint!==selection.fingerprint||row.attempt!==selection.attempt||row.status!=="ATTEMPT_PENDING"||key(selection.job)!==selection.key)throw Error("V6_WORK_INDEX_STALE_ATTEMPT");
-  const evidence=outcome(selection.job,result,pub),explicit=selection.job.autoRouteKey===undefined&&selection.job.autoMirrorBlob===undefined;
-  const next={...row,status:evidence?"LAST_VERIFIED":explicit?"EXPLICIT_RECHECK":"REVIEW",priority:evidence?3:2,due:now+(evidence?24*60*60*1000:explicit?15*60*1000:Math.min(60*60*1000,5*60*1000*2**Math.min(row.attempts,4))),attempt:null,attempts:evidence?0:row.attempts,evidence:evidence||null};
+  const pending=reservation?reservation.read():row;
+  if(x.state.revision!==h.state.revision||!row||row.fingerprint!==selection.fingerprint||!pending||pending.attempt!==selection.attempt||reservation&&(pending.seal!==seal||pending.key!==selection.key||pending.fingerprint!==selection.fingerprint)||!reservation&&row.status!=="ATTEMPT_PENDING"||key(selection.job)!==selection.key)throw Error("V6_WORK_INDEX_STALE_ATTEMPT");
+  const attempts=row.attempts+(reservation?1:0),evidence=outcome(selection.job,result,pub),explicit=selection.job.autoRouteKey===undefined&&selection.job.autoMirrorBlob===undefined;
+  const next={...row,status:evidence?"LAST_VERIFIED":explicit?"EXPLICIT_RECHECK":"REVIEW",priority:evidence?3:2,due:now+(evidence?24*60*60*1000:explicit?15*60*1000:Math.min(60*60*1000,5*60*1000*2**Math.min(attempts,4))),attempt:null,attempts:evidence?0:attempts,evidence:evidence||null};
   // A provider cooldown remains a lane-wide concern; never bypass a supplied deadline.
   if(Number.isSafeInteger(result?.retryAt)&&result.retryAt>next.due)next.due=result.retryAt;
-  store.transactionKeys(h.state.revision,[selection.key],state=>{state.rows[selection.key]=next;state.revision++;return state;});
+  store.transactionKeys(h.state.revision,[selection.key],state=>{state.rows[selection.key]=next;if(reservation)state.dispatches++;state.revision++;return state;});
+  if(reservation)reservation.clear();
   return {status:next.status,nextDue:next.due};
  }
  return {select,finish};
@@ -463,10 +484,11 @@ function testV6WorkIndex(S){
  // Deterministic mock digest, not cryptographic evidence.
  const digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return ((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);};
  const D="a".repeat(64),B="b".repeat(40),bind={writerId:"writer",rootId:"root",journalFolderId:"journal"};
- function fixture(lane="DRIVE"){
-  const heads=new Map(),objects=new Map();let seq=0,attempt=0;
+ function fixture(lane="DRIVE",twoPhase=false){
+  const heads=new Map(),objects=new Map();let seq=0,attempt=0,pending=null;
+  const reservation=twoPhase?{read:()=>pending,write:v=>{pending=JSON.parse(JSON.stringify(v));},clear:()=>{pending=null;}}:null;
   const io={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="o"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)};
-  const open=()=>buildV6WorkIndex(S,io,bind,lane);
+  const open=()=>buildV6WorkIndex(S,io,bind,lane,reservation);
   return {heads,objects,open,select:(jobs,now=1000,d=D,rev=1,pub=false,init=true,cache=null)=>open().select(jobs,d,rev,pub,now,"attempt"+(++attempt),init,cache),finish:(s,r,pub=false,now=1001)=>open().finish(s,r,pub,now)};
  }
  const job=(id,v="1",pub=false)=>({lane:"DRIVE",sourceId:id,sourceVersion:v,representation:"RAW",autoRouteKey:"r",autoPath:"小說/Test/"+id+".txt",publicPlacementRequested:pub});
@@ -507,5 +529,13 @@ function testV6WorkIndex(S){
  cached=f.select([],1004,"d".repeat(64),2,false,true,{...request,head:"c".repeat(40)});ok("policy change invalidates pinned plan",scans===3&&!cached.stats.cacheHit&&cached.job!==null);
  cached=f.select([],21601005,"d".repeat(64),2,false,true,{...request,head:"c".repeat(40)});ok("periodic discovery refresh even with unchanged head",scans===4&&!cached.stats.cacheHit);
  ok("discovery failure not replaced with stale plan",fails(()=>f.select([],21601006,D,1,false,true,{...request,discover:()=>{throw Error("truncated");}})));
+ f=fixture("DRIVE",true);j=job("a");p=f.select([j]);ok("Drive reconciliation creates only index not transfer",p.refreshed===true&&p.job===null);
+ const count=f.objects.size;p=f.select([j],1002);ok("Drive dispatch writes no new Drive checkpoint",p.job.sourceId==="a"&&f.objects.size===count);
+ ok("active property reservation blocks duplicate dispatch",fails(()=>f.select([j],1003)));
+ ok("Drive completion persisted after transfer",f.finish(p,receipt(j),false,1004).status==="LAST_VERIFIED"&&f.objects.size>count);
+ p=f.select([job("a","2")],1005);ok("Drive version change reconciled before new attempt",p.refreshed&&p.job===null);
+ p=f.select([job("a","2")],1006);const oldAttempt=p;ok("Drive interruption keeps retryable reservation",fails(()=>f.select([job("a","2")],1007)));
+ p=f.select([job("a","2")],601007);ok("Drive expired reservation can retry, old completion rejected",p.job.sourceVersion==="2"&&fails(()=>f.finish(oldAttempt,receipt(oldAttempt.job),false,601008)));
+ f=fixture("DRIVE",true);f.select([job("a")]);p=f.select([job("a")],1001);f.finish(p,receipt(p.job),false,1002);ok("Drive removed scope never dispatched",f.select([],1003).refreshed&&f.select([],1004).job===null);
  return out;
 }
