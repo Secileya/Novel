@@ -147,7 +147,7 @@ function createV6GitPlacementIO(env,journal,writer,privateIO,b){
   const p=env.format.plan(m,control.route);
   return p.status==="PLANNED"&&p.representations.some(r=>r.key===s.representation&&r.mime===s.mime&&r.path===s.path)&&env.sourceIdentityCurrent(s,m,control)===true;
  }
- return {lock:journal.lock,publicationGrant:s=>{held();return env.publicationGrant(s);},claim:p=>{held();return env.claim(p);},readPrivateStage,sourceCurrent,head:writer.head,readGit:writer.readGit,pathHasHistory:writer.pathHasHistory,digestText:privateIO.digestText,digestBytes:privateIO.digestBytes,gitBlob:env.gitBlob,getIntent:journal.get,putIntent:journal.put,getBaseline:journal.getBaseline,recordBaseline:journal.recordBaseline,verifyBaseline,reserve:()=>{held();env.reserve();},createGitOnly:writer.createOnly,updateGitOnly:writer.updateOnly};
+ return {lock:journal.lock,publicationGrant:s=>{held();return env.publicationGrant(s);},claim:p=>{held();return env.claim(p);},readPrivateStage,sourceCurrent,head:writer.head,readGit:writer.readGit,pathHasHistory:writer.pathHasHistory,digestText:privateIO.digestText,digestBytes:privateIO.digestBytes,gitBlob:env.gitBlob,getIntent:journal.get,putIntent:journal.put,getBaseline:journal.getBaseline,recordBaseline:journal.recordBaseline,recordConflict:journal.recordConflict,conflictClaim:typeof env.conflictClaim==='function'?(s,x)=>{held();return env.conflictClaim(s,x);}:undefined,conflictGrant:typeof env.conflictGrant==='function'?(s,x)=>{held();return env.conflictGrant(s,x);}:undefined,verifyBaseline,reserve:()=>{held();env.reserve();},createGitOnly:writer.createOnly,updateGitOnly:writer.updateOnly};
 }
 
 function testV6GitPlacementIO(make,build,placement,journalFactory,S){
@@ -189,7 +189,35 @@ function novelV6BuildGitPlacementIO_(cfg,journal,privateIO,budget,token,control)
  const reader=novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget),writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,reader);
  return createV6GitPlacementIO({
   readTransferReceipt:key=>novelV6ReadTransferReceiptUnderLock_(cfg.transfer,key,held),
-  publicationGrant:s=>control.publicationGrant(s),claim:p=>control.claim(p),sourceIdentityCurrent:(s,m,c)=>control.sourceIdentityCurrent(s,m,c),
+  publicationGrant:s=>control.publicationGrant(s),claim:p=>control.claim(p),conflictGrant:typeof control.conflictGrant==='function'?(s,x)=>control.conflictGrant(s,x):undefined,conflictClaim:typeof control.conflictClaim==='function'?(s,x)=>control.conflictClaim(s,x):undefined,sourceIdentityCurrent:(s,m,c)=>control.sourceIdentityCurrent(s,m,c),
   format:createV6FormatPolicy(),gitBlob:writer.gitBlob,reserve:()=>budget.reserve({fetch:12,drive:8},3000)
  },journal,writer,privateIO,cfg.transfer);
 }
+
+function testV6ConflictGitPlacement(make,build,placement,journalFactory,S,authority){
+ const tests=[],ok=(n,f)=>{if(!f())throw Error(n);tests.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const prefix="小說/作品/01_章節/GEMINI_120章起",path=prefix+"/121_正文_Gemini版.txt",H="a".repeat(64),OH="b".repeat(64),B="c".repeat(40),OB="d".repeat(40),C="e".repeat(40),NEXT="f".repeat(40),raw=[1,2,3],old=[4,5,6],pb={folderId:"raw",writerId:"writer"};
+ const s={provider:"drive",authority:"PRIVATE_STAGE_ONLY",sourceId:"src",sourceVersion:"7",representation:"RAW",path,mime:"text/plain",sha256:H,bytes:3,objectId:"stage",destinationVersion:"1",key:"7".repeat(64)};
+ const policy={schema:1,repository:"Secileya/Novel",branch:"main",revision:1,rules:[{id:"scope",effect:"allow",kind:"folder",sourceId:"folder",parentId:"root",sourceName:"Gemini",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,conflictArchiveApproved:true,projectId:"p",lineId:"l",routeKey:"route",destinationPrefix:prefix,representations:["RAW"],mimes:["text/plain"],maxBytes:1024}]},seal={revision:1,digest:H};
+ const evidence={liveVerified:true,ancestryVerified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,sha256:H,bytes:3,mime:s.mime,representation:s.representation,path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:"src",version:"7",name:"121_正文.txt",parentId:"folder"},ancestors:[{id:"folder",parentId:"root",name:"Gemini"}],screening:{passed:true,sha256:H,mime:s.mime,representation:"RAW",bytes:3},route:{status:"ROUTED",authority:"ROUTING_ONLY",revision:1,routeKey:"route",projectId:"p",lineId:"l",representation:"RAW",path}};
+ function fixture(){
+  let f={head:C,trees:new Map([[C,new Map([[path,OB]])]]),objects:new Map(),heads:new Map(),seq:0,calls:0,policy:JSON.parse(JSON.stringify(policy)),occupied:false};
+  const cfg={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"control",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true},storage={digest,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{let k="cp"+(++f.seq);f.objects.set(k,v);return k;},get:k=>f.objects.get(k)};
+  const dg=b=>b[0]===1?H:OH,gb=b=>b[0]===1?B:OB;
+  f.open=init=>{
+   const j=journalFactory(S,storage,{...cfg,allowInitialize:init}),reader={head:()=>f.head,locate:(c,p)=>{const b=f.trees.get(c)?.get(p);return b?{path:p,commit:c,blob:b,mode:"100644",bytes:3}:null;}};
+   const writer=build({held:j.isHeld,reader,raw:b=>b===B?raw:old,gitBlob:gb,digestBytes:dg,base64:()=>"AQID",reserve:()=>{},history:()=>false,commit:i=>{if(i.expectedHeadOid!==f.head)throw Error("CAS");const next=new Map(f.trees.get(f.head));for(const a of i.fileChanges.additions){if(a.path===path||next.has(a.path))throw Error("overwrite");next.set(a.path,B);}f.trees.set(NEXT,next);f.head=NEXT;f.calls++;if(f.lose)throw Error("lost");return {oid:NEXT};}},{repository:"Secileya/Novel",branch:"main",enabled:true,ownerApproved:true,maxBytes:1024});
+   const claim={sourceId:s.sourceId,representation:"RAW",path,conflict:false,parallelPathApproved:true},receipt={...s,status:"PRIVATE_VERIFIED",name:"stage"};
+   const io=make({readTransferReceipt:k=>k===s.key?receipt:null,publicationGrant:()=>authority.issue(f.policy,seal,s,evidence).grant,claim:()=>claim,conflictGrant:(s,x)=>authority.issueConflict(f.policy,seal,s,evidence,x,placement.conflictPath,digest).grant,conflictClaim:(s,x)=>({sourceId:s.sourceId,representation:s.representation,originalPath:s.path,path:x.archivePath,conflict:f.occupied,parallelPathApproved:true,conflictArchiveApproved:true}),format:{plan:()=>({status:"PLANNED",representations:[{key:"RAW",mime:s.mime,path}]})},sourceIdentityCurrent:()=>true,gitBlob:gb,reserve:()=>{if(f.revoke)f.policy.rules[0].conflictArchiveApproved=false;}},j,writer,{checkBinding:()=>true,readPrivate:()=>({meta:{id:s.objectId,version:"1",name:"stage",mime:s.mime,trashed:false,ownedByMe:true,shared:false,parents:["raw"],appProperties:{novelV6Writer:"writer",novelV6Intent:s.key}},bytes:raw}),meta:()=>({id:s.sourceId,version:s.sourceVersion,trashed:false,canDownload:true}),control:()=>({privateApproved:true,route:{status:"ROUTED"}}),digestText:digest,digestBytes:dg},pb);
+   return {io,j};
+  };return f;
+ }
+ ok("actual scope writer placement and journal preserve both versions across invocations",()=>{let f=fixture(),x=f.open(true),r=placement.driveToGit(x.io,s);if(r.status!=="CONFLICT_ARCHIVED")return false;x=f.open(false);let q=placement.driveToGit(x.io,s);return q.status==="CONFLICT_ARCHIVED"&&q.archivePath===r.archivePath&&f.calls===1&&f.trees.get(NEXT).get(path)===OB&&f.trees.get(NEXT).get(r.archivePath)===B&&x.j.lock(()=>x.j.getBaseline(s))===null;});
+ ok("scope opt out leaves original unchanged",()=>{let f=fixture();f.policy.rules[0].conflictArchiveApproved=false;return placement.driveToGit(f.open(true).io,s).status==="CONFLICT_ARCHIVE_APPROVAL_REQUIRED"&&f.calls===0;});
+ ok("scope revoked at final boundary stops commit",()=>{let f=fixture();f.revoke=true;return placement.driveToGit(f.open(true).io,s).status==="CONFLICT_ARCHIVE_RECHECK_REQUIRED"&&f.calls===0;});
+ ok("lost atomic response recovers conflict with same durable intent",()=>{let f=fixture(),x=f.open(true);f.lose=true;let lost=fails(()=>placement.driveToGit(x.io,s));f.lose=false;return lost&&placement.driveToGit(f.open(false).io,s).status==="CONFLICT_ARCHIVED"&&f.calls===1;});
+ ok("collision at alternate path claim blocks write",()=>{let f=fixture();f.occupied=true;return placement.driveToGit(f.open(true).io,s).status==="CONFLICT_ARCHIVE_APPROVAL_REQUIRED"&&f.calls===0;});
+ return tests;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.testV6ConflictGitPlacement=testV6ConflictGitPlacement;if(require.main===module)console.log(JSON.stringify(testV6ConflictGitPlacement(createV6GitPlacementIO,createV6GitWriter,require('../novel_sync_v6/placement.js').createV6Placement(),require('../novel_sync_v6/placement_journal.js').buildV6PlacementJournal,require('./checkpoint_store.js'),require('./scope_authority.js').createV6ScopeAuthority())));}
