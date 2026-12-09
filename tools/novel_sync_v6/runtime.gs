@@ -307,3 +307,30 @@ function v6AutomaticMirrorJobs(tree,policy,maxBytes){
  }
  return {jobs,held,coverage:"PINNED_GIT_TREE"};
 }
+
+function testV6AutomaticJobs(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e"}),source=(id,name,parent="src",version="1")=>({id,name,mime:"text/plain",version,parents:[parent],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}});
+ const routes={schema:1,revision:1,rules:[{key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:"小說/Test/01_章節/GEMINI_120章起",layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120}]},rows={mirror:folder("mirror","小說","root"),src:folder("src","Gemini","root"),doc:source("doc","121_章.txt")},ledger={scope:"user",phase:"LIVE",complete:true,rows,epoch:"e",revision:1},snapshot={ledger,binding:{rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null},policy=[{routeKey:"r",routeRevision:1,privateApproved:true,publicPlacementRequested:false,representations:["RAW"]}];
+ const plan=(s=snapshot,p=policy,ex=[])=>v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),s,routes,p,ex);
+ let p=plan();ok("reviewed folder yields automatic work without per-file jobs",p.jobs.length===1&&p.jobs[0].autoPath.endsWith("121_章_Gemini版.txt")&&!p.jobs[0].publicPlacementRequested);
+ let newer={...snapshot,ledger:{...ledger,rows:{...rows,doc:source("doc","121_章.txt","src","2"),next:source("next","122_次章.txt")}}};
+ p=plan(newer);ok("new source and new version discovered",p.jobs.length===2&&p.jobs.find(x=>x.sourceId==="doc").sourceVersion==="2");
+ ok("no scope no transfer",plan(snapshot,[]).jobs.length===0);
+ ok("route revision changes require renewed scope",fail(()=>plan(snapshot,[{...policy[0],routeRevision:2}])));
+ ok("incomplete inventory not treated as full",fail(()=>plan({...snapshot,ledger:{...ledger,complete:false}})));
+ ok("new shared drive holds automatic source authority",fail(()=>plan({...snapshot,observed:{...snapshot.observed,sharedRosterEmpty:false}})));
+ ok("private control ancestor excluded",plan(snapshot,policy,["src"]).jobs.length===0);
+ ok("managed artifact cannot enter work",plan({...snapshot,ledger:{...ledger,rows:{...rows,doc:{...rows.doc,originMeta:{...rows.doc.originMeta,tags:{novelV6Writer:"writer"}}}}}}).jobs.length===0);
+ ok("same chapter collision held",plan({...snapshot,ledger:{...ledger,rows:{...rows,other:source("other","121_另一章.txt")}}}).jobs.length===0);
+ const d="a".repeat(64),first=v6RuntimeSelectJob(p.jobs,null,d),second=v6RuntimeSelectJob([...p.jobs,sourceJob("aaa")],{digest:d,lastKey:first.lastKey},d);
+ function sourceJob(id){return {lane:"DRIVE",sourceId:id,representation:"RAW"};}
+ ok("stable cursor not shifted by insertion before current key",second.job.sourceId==="next");
+ ok("duplicate jobs rejected",fail(()=>v6RuntimeSelectJob([sourceJob("a"),sourceJob("a")],null,d)));
+ const m=[{prefix:"小說/Test",privateMirrorApproved:true,versionArchiveApproved:true,extensions:["txt","png"]}],blob=(path)=>({path,type:"blob",mode:"100644",sha:"a".repeat(40),size:3}),tree={truncated:false,tree:[blob("小說/Test/原稿.txt"),blob("小說/Test/圖.png"),blob("小說/Test/衍生閱讀/原稿.txt.md"),blob("小說/Test/99_歷史版本/舊.txt"),blob("小說/Test/secret.txt"),blob("小說/Other/原稿.txt")]};
+ const mp=v6AutomaticMirrorJobs(tree,m,1024);
+ ok("independent Git tree includes only approved ordinary source types",mp.jobs.length===2&&mp.held===4&&mp.jobs.find(x=>x.path.endsWith(".png")).mime==="image/png");
+ ok("truncated tree never treated as complete",fail(()=>v6AutomaticMirrorJobs({...tree,truncated:true},m,1024)));
+ ok("overlapping scope held",v6MirrorScopeJob("小說/Test/子/原稿.txt",[...m,{...m[0],prefix:"小說/Test/子"}],1024,blob("小說/Test/子/原稿.txt"))===null);
+ ok("symlinks and oversized blobs held",v6MirrorScopeJob("小說/Test/原稿.txt",m,2,tree.tree[0])===null&&v6MirrorScopeJob("小說/Test/原稿.txt",m,1024,{...tree.tree[0],mode:"120000"})===null);
+ return out;
+}
