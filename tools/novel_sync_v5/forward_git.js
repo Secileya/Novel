@@ -52,6 +52,7 @@ function createV6GitWriter(env,b){
   return {...e,bytes,sha256};
  }
  function readGit(path){const c=head(),r=at(c,path);if(head()!==c)throw Error("V6_GIT_READ_RACE");return r;}
+ function pathHasHistory(path){if(!valid(path)||typeof env.history!=="function")throw Error("V6_GIT_HISTORY_REQUIRED");const c=head(),r=env.history(c,path);if(typeof r!=="boolean"||head()!==c)throw Error("V6_GIT_HISTORY_UNVERIFIED");return r;}
  function write(x,guard,mode){
   held();
   if(!x||!valid(x.path)||!h40(x.expectedHead)||!h64(x.sha256)||typeof x.mime!=="string"||x.mime.startsWith("application/vnd.google-apps.")||!x.bytes||!Number.isSafeInteger(x.bytes.length)||x.bytes.length>b.maxBytes||env.digestBytes(x.bytes)!==x.sha256||typeof guard!=="function")throw Error("V6_GIT_WRITE_REQUEST");
@@ -76,7 +77,7 @@ function createV6GitWriter(env,b){
   if(!current||current.blob!==wanted||current.sha256!==x.sha256)throw Error("V6_GIT_WRITE_HISTORICAL_REVIEW");
   return {...current,writeCommit:oid,previousCommit:x.expectedHead,previousBlob:prior?prior.blob:null};
  }
- return {head,readGit,readAt:at,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
+ return {head,readGit,readAt:at,pathHasHistory,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
 }
 
 function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
@@ -92,7 +93,7 @@ function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
   return JSON.parse(r.getContentText());
  }
  function raw(blob){const r=req("https://api.github.com/repos/Secileya/Novel/git/blobs/"+blob,"get");if(!r||r.sha!==blob||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(r.size!==bytes.length)throw Error("V6_GIT_BLOB_SIZE");return bytes;}
- return createV6GitWriter({held,reader,raw,gitBlob,digestBytes:b=>digest(Utilities.DigestAlgorithm.SHA_256,b),base64:b=>Utilities.base64Encode(b),reserve:n=>budget.reserve({fetch:12},3000),commit:input=>{
+ return createV6GitWriter({held,reader,raw,gitBlob,history:(commit,path)=>{const r=req("https://api.github.com/repos/Secileya/Novel/commits?sha="+encodeURIComponent(commit)+"&path="+encodeURIComponent(path)+"&per_page=1","get");if(!Array.isArray(r)||r.some(x=>!x||!/^[a-f0-9]{40}$/.test(x.sha||"")))throw Error("V6_GIT_HISTORY_RESPONSE");return r.length>0;},digestBytes:b=>digest(Utilities.DigestAlgorithm.SHA_256,b),base64:b=>Utilities.base64Encode(b),reserve:n=>budget.reserve({fetch:12},3000),commit:input=>{
   const r=req("https://api.github.com/graphql","post",{query:"mutation V6Commit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}",variables:{input}});
   if(!r||r.errors&&r.errors.length||!r.data||!r.data.createCommitOnBranch||!r.data.createCommitOnBranch.commit)throw Error("V6_GIT_GRAPHQL_REJECTED");
   return r.data.createCommitOnBranch.commit;
@@ -125,3 +126,55 @@ function testV6GitWriter(make){
  return checks;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GitWriter=createV6GitWriter;module.exports.testV6GitWriter=testV6GitWriter;if(require.main===module)console.log(JSON.stringify(testV6GitWriter(createV6GitWriter)));}
+
+function createV6GitPlacementIO(env,journal,writer,privateIO,b){
+ const eq=(a,z)=>JSON.stringify(a)===JSON.stringify(z);
+ function held(){if(journal.isHeld()!==true)throw Error("V6_PLACEMENT_ADAPTER_LOCK");}
+ function readPrivateStage(s){
+  held();
+  const j=env.readTransferReceipt(s.key);
+  if(!j||j.status!=="PRIVATE_VERIFIED"||j.key!==s.key||j.sourceId!==s.sourceId||j.sourceVersion!==s.sourceVersion||j.representation!==s.representation||j.path!==s.path||j.objectId!==s.objectId||j.destinationVersion!==s.destinationVersion||j.sha256!==s.sha256||j.mime!==s.mime||j.bytes!==s.bytes||!privateIO.checkBinding(b))throw Error("V6_STAGE_JOURNAL_REQUIRED");
+  const o=privateIO.readPrivate(j.objectId,b),m=o&&o.meta;
+  if(!m||m.id!==j.objectId||m.version!==j.destinationVersion||m.name!==j.name||m.mime!==j.mime||m.trashed!==false||m.ownedByMe!==true||m.shared!==false||m.driveId||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==b.folderId||!m.appProperties||m.appProperties.novelV6Writer!==b.writerId||m.appProperties.novelV6Intent!==j.key||!o.bytes||o.bytes.length!==j.bytes||privateIO.digestBytes(o.bytes)!==j.sha256)throw Error("V6_STAGE_READBACK");
+  return {objectId:j.objectId,version:j.destinationVersion,key:j.key,privateVerified:true,bytes:o.bytes};
+ }
+ function verifyBaseline(old){held();const stage=readPrivateStage(old),r=writer.readAt(old.commit,old.path);return !!(r&&r.blob===old.blob&&r.sha256===old.sha256&&r.bytes.length===old.bytes&&env.gitBlob(stage.bytes)===old.blob);}
+ function sourceCurrent(s){
+  held();
+  const m=privateIO.meta(s.sourceId),control=privateIO.control(s.sourceId,b);
+  if(!m||m.id!==s.sourceId||m.version!==s.sourceVersion||m.trashed!==false||m.canDownload!==true||!control||control.privateApproved!==true||!control.route)return false;
+  const p=env.format.plan(m,control.route);
+  return p.status==="PLANNED"&&p.representations.some(r=>r.key===s.representation&&r.mime===s.mime&&r.path===s.path)&&env.sourceIdentityCurrent(s,m,control)===true;
+ }
+ return {lock:journal.lock,publicationGrant:s=>{held();return env.publicationGrant(s);},claim:p=>{held();return env.claim(p);},readPrivateStage,sourceCurrent,head:writer.head,readGit:writer.readGit,pathHasHistory:writer.pathHasHistory,digestText:privateIO.digestText,digestBytes:privateIO.digestBytes,gitBlob:env.gitBlob,getIntent:journal.get,putIntent:journal.put,getBaseline:journal.getBaseline,recordBaseline:journal.recordBaseline,verifyBaseline,reserve:()=>{held();env.reserve();},createGitOnly:writer.createOnly,updateGitOnly:writer.updateOnly};
+}
+
+function testV6GitPlacementIO(make,build,placement,journalFactory,S){
+ const tests=[],ok=(n,f)=>{if(!f())throw Error(n);tests.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const path="小說/作品/章節/原稿.txt",H="a".repeat(64),H2="b".repeat(64),B="c".repeat(40),B2="d".repeat(40),C="e".repeat(40),C2="f".repeat(40),C3="1".repeat(40),raw1=[1,2,3],raw2=[4,5,6],pb={folderId:"raw",writerId:"writer"};
+ function fixture(){
+  let f={head:C,tree:new Map([[C,null]]),raw:new Map([[B,raw1],[B2,raw2]]),version:"1",granted:true,calls:0,receipts:new Map(),objects:new Map(),heads:new Map(),seq:0,stages:new Map()};
+  const storage={digest,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{let k="cp"+(++f.seq);f.objects.set(k,v);return k;},get:k=>f.objects.get(k)};
+  const cfg={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"control",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true};
+  const dg=b=>b[0]===1?H:H2,gb=b=>b[0]===1?B:B2;
+  f.job=(v,b,h)=>{const key=digest(v),s={provider:"drive",authority:"PRIVATE_STAGE_ONLY",sourceId:"src",sourceVersion:v,representation:"RAW",path,mime:"text/plain",sha256:h,bytes:3,objectId:"stage"+v,destinationVersion:"1",key};const j={...s,status:"PRIVATE_VERIFIED",name:"原件"+v};f.receipts.set(key,j);f.stages.set(s.objectId,{meta:{id:s.objectId,version:"1",name:j.name,mime:s.mime,trashed:false,ownedByMe:true,shared:false,parents:["raw"],appProperties:{novelV6Writer:"writer",novelV6Intent:key}},bytes:b});return s;};
+  f.s1=f.job("1",raw1,H);f.s2=f.job("2",raw2,H2);
+  f.open=init=>{
+   const j=journalFactory(S,storage,{...cfg,allowInitialize:init});
+   const reader={head:()=>f.head,locate:(c,p)=>{const b=f.tree.get(c);return b?{path:p,commit:c,blob:b,mode:"100644",bytes:3}:null;}};
+   const writer=build({held:j.isHeld,reader,raw:b=>f.raw.get(b),gitBlob:gb,digestBytes:dg,base64:b=>b[0]===1?"AQID":"BAUG",reserve:()=>{},history:()=>false,commit:i=>{if(i.expectedHeadOid!==f.head)throw Error("CAS");const n=f.head===C?C2:C3;f.tree.set(n,i.fileChanges.additions[0].contents==="AQID"?B:B2);f.head=n;f.calls++;return {oid:n};}},{repository:"Secileya/Novel",branch:"main",enabled:true,ownerApproved:true,maxBytes:1024});
+   const claim={sourceId:"src",representation:"RAW",path,conflict:false,parallelPathApproved:true,managedUpdateApproved:true};
+   const io=make({readTransferReceipt:k=>f.receipts.get(k),publicationGrant:s=>f.granted?{...s,explicitOwnerApproval:true,contentReviewed:true,metadataReviewed:true,thirdPartyRightsReviewed:true,repository:"Secileya/Novel",branch:"main",layer:"PARALLEL_SOURCE_ONLY",canonWrite:false,revision:1}:null,claim:()=>claim,format:{plan:()=>({status:"PLANNED",representations:[{key:"RAW",mime:"text/plain",path}]})},sourceIdentityCurrent:()=>true,gitBlob:gb,reserve:()=>{}},j,writer,{checkBinding:()=>true,readPrivate:id=>f.stages.get(id),meta:id=>({id,version:f.version,trashed:false,canDownload:true}),control:()=>({privateApproved:true,route:{status:"ROUTED"}}),digestText:digest,digestBytes:dg},pb);
+   return {io,j,writer};
+  };
+  return f;
+ }
+ ok("integrated creation then reopened managed update and idempotent retry",()=>{const f=fixture();let x=f.open(true);if(placement.driveToGit(x.io,f.s1).status!=="CORRECT_LOCATION_VERIFIED")return false;f.version="2";x=f.open(false);if(placement.driveToGit(x.io,f.s2).status!=="CORRECT_LOCATION_VERIFIED")return false;if(placement.driveToGit(x.io,f.s2).status!=="CORRECT_LOCATION_VERIFIED")return false;return f.calls===2&&f.tree.get(C2)===B&&f.tree.get(C3)===B2&&x.j.lock(()=>x.j.getBaseline(f.s2).sourceVersion)==="2";});
+ ok("missing historical stage prevents replacement",()=>{const f=fixture();let x=f.open(true);placement.driveToGit(x.io,f.s1);f.version="2";f.stages.delete(f.s1.objectId);x=f.open(false);return fails(()=>placement.driveToGit(x.io,f.s2))&&f.calls===1;});
+ ok("current stage modified prevents any publication",()=>{const f=fixture(),x=f.open(true);f.stages.get(f.s1.objectId).meta.version="9";return fails(()=>placement.driveToGit(x.io,f.s1))&&f.calls===0;});
+ ok("source changed after staging blocks write",()=>{const f=fixture(),x=f.open(true);f.version="2";return placement.driveToGit(x.io,f.s1).status==="SOURCE_ADVANCED"&&f.calls===0;});
+ ok("missing grant leaves existing file untouched",()=>{const f=fixture();let x=f.open(true);placement.driveToGit(x.io,f.s1);f.version="2";f.granted=false;x=f.open(false);return placement.driveToGit(x.io,f.s2).status==="PUBLICATION_APPROVAL_REQUIRED"&&f.calls===1;});
+ return tests;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.createV6GitPlacementIO=createV6GitPlacementIO;module.exports.testV6GitPlacementIO=testV6GitPlacementIO;}
