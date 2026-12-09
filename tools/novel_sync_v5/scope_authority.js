@@ -158,3 +158,110 @@ function testV6ScopeAuthority(make){
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6ScopeAuthority=createV6ScopeAuthority;module.exports.testV6ScopeAuthority=testV6ScopeAuthority;if(require.main===module)console.log(JSON.stringify(testV6ScopeAuthority(createV6ScopeAuthority)));}
+
+/* V6 live publication control: sealed policies + independent claims + verified stage + conservative text screening. */
+function createV6PublicationControl(core,format,authority,placement,env,b){
+ const canon=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canon).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canon(x[k])).join(",")+"}";
+ const same=(a,z)=>canon(a)===canon(z),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ const denied=/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i;
+ if(!b||!id(b.rootId)||!id(b.folderId)||!id(b.writerId)||!Array.isArray(b.excludedIds)||b.excludedIds.some(x=>!id(x)))throw Error("V6_PUBLIC_CONTROL_BINDING");
+ let snapshot=null,index=null,routeSeal=null;
+ function locked(){if(env.held()!==true)throw Error("V6_PUBLIC_CONTROL_LOCK");}
+ function checkedIndex(){
+  locked();const r=env.readRoute();if(!r||!r.table||!r.seal||r.seal.revision!==r.table.revision)throw Error("V6_PUBLIC_ROUTE_REQUIRED");
+  if(!snapshot){snapshot=env.readSnapshot();if(!snapshot||!snapshot.binding||snapshot.binding.rootId!==b.rootId||snapshot.binding.writerId!==b.writerId||typeof snapshot.recheck!=="function")throw Error("V6_PUBLIC_SNAPSHOT");}
+  const fresh=snapshot.recheck();
+  if(!fresh||fresh.sharedRosterEmpty!==true||fresh.inventoryRevision!==snapshot.ledger.revision||fresh.epoch!==snapshot.ledger.epoch)throw Error("V6_PUBLIC_CLAIM_FRESHNESS");
+  if(!routeSeal||!same(routeSeal,r.seal)){index=env.buildIndex(core,format,snapshot.ledger,r.table,snapshot.binding,snapshot.artifactView);routeSeal=r.seal;}
+  return index;
+ }
+ function metadataMatch(m,r){
+  return m&&r&&m.id===r.id&&m.version===r.version&&m.name===r.name&&m.mime===r.mime&&same(m.parents,r.parents)&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&!denied.test(m.name)&&!b.excludedIds.includes(m.id)&&m.id!==b.folderId;
+ }
+ function observe(s){
+  const ix=checkedIndex(),entry=ix.source(s.sourceId),claim=ix.claim(s.path,s);
+  if(!entry||!claim)return null;
+  const m=env.meta(s.sourceId),root=env.meta("root");
+  if(!metadataMatch(m,entry.meta)||m.canDownload!==true||!root||root.id!==b.rootId||root.trashed!==false)return null;
+  const marked=x=>Object.keys(x.appProperties||{}).some(k=>/^novel(?:V5|V6|Rule)/.test(k));
+  if(marked(m)||core.managedArtifact(entry.meta,snapshot.artifactView))return null;
+  const ancestors=[];
+  for(const a of entry.ancestors){
+   const v=env.meta(a.id);
+   if(!metadataMatch(v,a)||marked(v)||v.id===snapshot.binding.mirrorId||!Array.isArray(v.parents)||v.parents.length!==1)return null;
+   ancestors.push({id:v.id,parentId:v.parents[0],name:v.name});
+  }
+  if(!ancestors.length||ancestors[ancestors.length-1].parentId!==b.rootId||m.parents[0]!==ancestors[0].id)return null;
+  const control=env.privateControl(s.sourceId);
+  if(!control||control.privateApproved!==true||!same(control.route,entry.route))return null;
+  return {ix,entry,claim,m,ancestors,control};
+ }
+ function textScreen(s,bytes){
+  // Only reviewed text lanes automatically screened. Binary formats and native
+  // companion exports need independent content/attachment review; never infer
+  // third-party rights or absence of all sensitive material from a regex.
+  if(!["text/plain","text/markdown","text/csv","text/tab-separated-values","application/json"].includes(s.mime)||!["RAW","NATIVE_TEXT"].includes(s.representation))return false;
+  if(!bytes||bytes.length!==s.bytes||env.digestBytes(bytes)!==s.sha256)return false;
+  const text=env.decodeUtf8Exact(bytes);
+  if(typeof text!=="string"||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text))return false;
+  return !/(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:sk-proj-|ghp_|github_pat_|AIza)[A-Za-z0-9_-]{16,}|(?:api[_ -]?key|access[_ -]?token|client[_ -]?secret|refresh[_ -]?token|password|密碼|密鑰|憑證)\s*[:=]\s*["']?[^\s"']{6,}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i.test(text);
+ }
+ function stageBytes(s){
+  const j=env.readReceipt(s.key);
+  if(!j||j.status!=="PRIVATE_VERIFIED"||j.key!==s.key||j.objectId!==s.objectId||j.destinationVersion!==s.destinationVersion||j.sourceId!==s.sourceId||j.sourceVersion!==s.sourceVersion||j.representation!==s.representation||j.path!==s.path||j.mime!==s.mime||j.sha256!==s.sha256||j.bytes!==s.bytes||!env.checkPrivateBinding())return null;
+  const o=env.readPrivate(j.objectId),m=o&&o.meta;
+  if(!m||m.id!==j.objectId||m.version!==j.destinationVersion||m.name!==j.name||m.mime!==j.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[b.folderId])||!m.appProperties||m.appProperties.novelV6Writer!==b.writerId||m.appProperties.novelV6Intent!==j.key||!o.bytes||o.bytes.length!==s.bytes||env.digestBytes(o.bytes)!==s.sha256)return null;
+  return o.bytes;
+ }
+ function evidence(s){
+  const o=observe(s);if(!o)return null;
+  const scope=env.readScope(),bytes=stageBytes(s);
+  if(!scope||!scope.policy||!scope.seal||!textScreen(s,bytes))return null;
+  // These declarations derive from explicitly approved author-content scope;
+  // they are not a claim that automatic screening can establish authorship.
+  const e={liveVerified:true,ancestryVerified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,sha256:s.sha256,bytes:s.bytes,mime:s.mime,representation:s.representation,path:s.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:o.m.id,version:o.m.version,name:o.m.name,parentId:o.m.parents[0]},ancestors:o.ancestors,screening:{passed:true,sha256:s.sha256,mime:s.mime,representation:s.representation,bytes:s.bytes},route:o.entry.route};
+  const g=authority.issue(scope.policy,scope.seal,s,e).grant;
+  const rule=g&&scope.policy.rules.find(r=>r.id===g.scopeRuleId);
+  if(!rule||rule.automaticTextScreeningApproved!==true||rule.privateDataScopeApproved!==true)return null;
+  const latest=env.meta(s.sourceId);
+  if(!metadataMatch(latest,o.entry.meta)||latest.canDownload!==true||!same(latest.appProperties||{},o.m.appProperties||{}))return null;
+  return {scope,e,g,rule,o};
+ }
+ function publicationGrant(s){const x=evidence(s);return x?x.g:null;}
+ function claim(path,s){
+  const o=observe(s);if(!o||path!==s.path)return null;
+  // Only explicitly opted-in continuing owner policy can replace a verified baseline.
+  const p=env.readScope();const matches=p&&p.policy.rules.filter(r=>r.effect==="allow"&&r.routeKey===o.entry.route.routeKey&&r.projectId===o.entry.route.projectId&&r.lineId===o.entry.route.lineId&&r.managedUpdateApproved===true&&(r.kind==="file"?r.sourceId===s.sourceId:o.ancestors.some((a,i)=>a.id===r.sourceId&&(i===0||r.descendants)&&a.name===r.sourceName&&a.parentId===r.parentId)));
+  return {...o.claim,managedUpdateApproved:!!(matches&&matches.length===1)};
+ }
+ function sourceIdentityCurrent(s,m,c){const o=observe(s);return !!(o&&metadataMatch(m,o.entry.meta)&&same(c.route,o.entry.route));}
+ function conflictGrant(s,ct){const x=evidence(s);return x?authority.issueConflict(x.scope.policy,x.scope.seal,s,x.e,ct,placement.conflictPath,env.digestText).grant:null;}
+ function conflictClaim(s,ct){const o=observe(s);return o?o.ix.alternateClaim(s,ct,placement.conflictPath,env.digestText):null;}
+ return {publicationGrant,claim,sourceIdentityCurrent,conflictGrant,conflictClaim};
+}
+
+function testV6PublicationControl(make,R,F,A,P,build){
+ const out=[],ok=(n,f)=>{if(!f())throw Error(n);out.push(n)};
+ const H="a".repeat(64),prefix="小說/Test/01_章節/GEMINI_120章起",path=prefix+"/121_章_Gemini版.txt",key="b".repeat(64),raw=[65,66],s={authority:"PRIVATE_STAGE_ONLY",sourceId:"doc",sourceVersion:"1",representation:"RAW",path,mime:"text/plain",sha256:H,bytes:2,objectId:"stage",destinationVersion:"1",key};
+ const b={writerId:"writer",rootId:"root",folderId:"raw",excludedIds:["raw","journal","mirror"]};
+ const folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e",ownedByMe:true,shared:false,trashed:false});
+ const m={id:"doc",name:"121_章.txt",mime:"text/plain",version:"1",parents:["src"],epoch:"e",ownedByMe:true,shared:false,trashed:false,canDownload:true};
+ const table={schema:1,revision:1,rules:[{key:"route",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:prefix,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120}]};
+ function fixture(){
+  let f={live:{doc:{...m},src:folder("src","Gemini","root"),root:{id:"root",trashed:false}},text:"AB",receipt:{...s,status:"PRIVATE_VERIFIED",name:"rawstage"},scope:{schema:1,repository:"Secileya/Novel",branch:"main",revision:1,rules:[{id:"scope",effect:"allow",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,automaticTextScreeningApproved:true,privateDataScopeApproved:true,managedUpdateApproved:true,conflictArchiveApproved:true,projectId:"p",lineId:"l",routeKey:"route",destinationPrefix:prefix,representations:["RAW"],mimes:["text/plain"],maxBytes:1024}]},fresh:true};
+  const rows={doc:{...m},src:{...f.live.src},mirror:folder("mirror","小說","root")},ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},binding={rootId:"root",writerId:"writer",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]};
+  const route=R.resolve(table,m,rows);
+  const env={held:()=>true,readRoute:()=>({table,seal:{revision:1,digest:H}}),readScope:()=>({policy:f.scope,seal:{revision:f.scope.revision,digest:H}}),readSnapshot:()=>({ledger,binding,artifactView:null,recheck:()=>f.fresh?{sharedRosterEmpty:true,inventoryRevision:1,epoch:"e"}:null}),buildIndex:build,meta:k=>f.live[k],privateControl:()=>({privateApproved:true,route}),readReceipt:()=>f.receipt,checkPrivateBinding:()=>true,readPrivate:()=>({meta:{id:"stage",version:"1",name:"rawstage",mime:"text/plain",ownedByMe:true,shared:false,trashed:false,parents:["raw"],appProperties:{novelV6Writer:"writer",novelV6Intent:key}},bytes:raw}),digestBytes:()=>H,digestText:()=>H,decodeUtf8Exact:()=>f.text};
+  f.control=make(R,F,A,P,env,b);return f;
+ }
+ ok("actual route and inventory plus exact receipt yield continuing grant",()=>{let f=fixture(),g=f.control.publicationGrant(s);return g&&g.sourceId==="doc"&&g.sha256===H&&f.control.claim(path,s).managedUpdateApproved===true;});
+ ok("owner text screening opt-in required",()=>{let f=fixture();f.scope.rules[0].automaticTextScreeningApproved=false;return f.control.publicationGrant(s)===null;});
+ ok("actual live source version and moved ancestor rejected",()=>{let f=fixture();f.live.doc.version="2";if(f.control.publicationGrant(s)!==null)return false;f=fixture();f.live.src.parents=["else"];return f.control.publicationGrant(s)===null;});
+ ok("actual staged receipt mismatch rejected",()=>{let f=fixture();f.receipt.sha256=key;return f.control.publicationGrant(s)===null;});
+ ok("credential-like content never automatically granted",()=>{let f=fixture();f.text="api_key = abcdefghijkl";return f.control.publicationGrant(s)===null;});
+ ok("revocation after earlier grant prevents next grant",()=>{let f=fixture();if(!f.control.publicationGrant(s))return false;f.scope.rules=[];return f.control.publicationGrant(s)===null;});
+ ok("managed source marker rejected even if not in old ledger",()=>{let f=fixture();f.live.doc.appProperties={novelV6Intent:key};return f.control.publicationGrant(s)===null;});
+ ok("explicit conflict scope uses same real evidence and exact derived path",()=>{let f=fixture(),ct={originalPath:path,archivePath:P.conflictPath(s,()=>H),sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sha256:H,bytes:2,mime:s.mime,originalBlob:null};return f.control.conflictGrant(s,ct).path===ct.archivePath&&f.control.conflictClaim(s,ct).conflict===false;});
+ return out;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.createV6PublicationControl=createV6PublicationControl;module.exports.testV6PublicationControl=testV6PublicationControl;}
