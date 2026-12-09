@@ -123,6 +123,18 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
   const io=env.io(b.journalFolderId),digest=io.digest(S.canonical(identity)),seal=io.head(sealScope),store=S.build(io,scope),h=store.loadHeader();
   if(!/^[a-f0-9]{64}$/.test(digest)||!seal||seal.digest!==digest||!h||h.state.binding!==digest)throw Error("V6_ARTIFACT_SEAL_REQUIRED");
   verified[lane]={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
+  if(lane==="placement"){
+   // Only a currently bound queue namespace is eligible for the existing
+   // narrow metadata checkpoint exclusion. Partial seals stop the run.
+   for(const [workLane,label] of [["DRIVE","workDrive"],["MIRROR","workMirror"]]){
+    const q="v6_work_index_"+workLane.toLowerCase(),ptr=io.head(q),qs=io.head(q+"_binding");
+    if(!ptr&&!qs)continue;
+    const expected=io.digest(S.canonical([b.writerId,b.rootId,b.journalFolderId,workLane]));
+    const qh=ptr&&S.build(io,q).loadHeader();
+    if(!qs||qs.digest!==expected||!qh||qh.state.binding!==expected||!Number.isSafeInteger(qh.state.dispatches)||qh.state.dispatches<0)throw Error("V6_WORK_ARTIFACT_SEAL_REQUIRED");
+    verified[label]={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
+   }
+  }
   if(lane==="transfer"&&withReceipts){
    const state=store.load(),receipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
@@ -209,6 +221,11 @@ function testV6ArtifactBindings(read,S){
  const both=read(S,{...cfg,v6PlacementBinding:mb},env,true).artifactView;
  ok("placement version receipts read independently of transfer stage",both.mirrorReceipts.copy.receipt.id==="copy"&&both.receipts.stage.objectId==="stage");
  ok("placement-only configuration retains version identity",read(S,{writerId:"writer",rootId:"root",v6PlacementBinding:mb},env,true).artifactView.mirrorReceipts.copy.intent.key===mk);
+ const workScope="v6_work_index_drive",workSeal=digest(S.canonical([mb.writerId,mb.rootId,mb.journalFolderId,"DRIVE"]));
+ S.build(io,workScope).transaction(null,()=>({schema:1,scope:workScope,revision:0,binding:workSeal,dispatches:0,rows:{},receipts:{}}));io.setHead(workScope+"_binding",{digest:workSeal});
+ ok("sealed work index separately recognized",read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.workDrive.verifiedBinding===true);
+ ok("absent optional mirror work index grants no exclusion",!read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.workMirror);
+ heads.delete(workScope+"_binding");ok("partial work index seal stops inventory",fail(()=>read(S,{...cfg,v6PlacementBinding:mb},env,false)));io.setHead(workScope+"_binding",{digest:workSeal});
  const nb={writerId:"writer",rootId:"root",folderId:"native",journalFolderId:"nativejournal"},ns=digest(S.canonical(nb)),nk="c".repeat(64),nr={key:nk,phase:"COPY_OBSERVED",sourceId:"source",objectId:"nativecopy",sourceVersion:"1",copyVersion:"1"};
  S.build(io,"v6_native_copy").transaction(null,()=>({schema:1,scope:"v6_native_copy",revision:0,binding:ns,rows:{[nk]:nr},receipts:{}}));io.setHead("v6_native_copy_binding",{digest:ns});
  ok("native copy lineage reads from sealed native journal",read(S,{...cfg,v6NativeBinding:nb},env,true).artifactView.nativeReceipts.nativecopy.sourceId==="source");
