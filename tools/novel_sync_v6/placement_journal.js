@@ -52,7 +52,23 @@ function buildV6PlacementJournal(S,io,b){
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_BASELINE_READBACK");
   return true;
  }
- return {lock,get,put,getBaseline,recordBaseline,isHeld:()=>held};
+ function conflictReceiptKey(intentKey){
+  if(!hex(intentKey))throw Error("V6_CONFLICT_RECEIPT_KEY");
+  const k=io.digest(S.canonical(["V6_CONFLICT_RECEIPT",intentKey]));
+  if(!hex(k)||k===intentKey)throw Error("V6_CONFLICT_RECEIPT_COLLISION");
+  return k;
+ }
+ function getConflict(intentKey){return get(conflictReceiptKey(intentKey));}
+ function recordConflict(s,r,j,claim){
+  if(!s||!j||j.operation!=="CONFLICT_CREATE"||!hex(j.key)||S.canonical(get(j.key))!==S.canonical(j)||!claim||claim.conflict!==false||claim.parallelPathApproved!==true||claim.conflictArchiveApproved!==true||claim.sourceId!==s.sourceId||claim.representation!==s.representation||claim.originalPath!==s.path||claim.path!==j.path||j.originalPath!==s.path||j.path===s.path||j.path.slice(0,j.path.lastIndexOf("/"))!==s.path.slice(0,s.path.lastIndexOf("/"))||j.sourceId!==s.sourceId||j.sourceVersion!==s.sourceVersion||j.representation!==s.representation||j.sha256!==s.sha256||!hex(s.key)||!id(s.objectId)||!version(s.destinationVersion)||!version(s.sourceVersion)||!hex(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||typeof s.mime!=="string"||!r||r.originalPath!==s.path||r.path!==j.path||r.originalBlob!==j.originalBlob||j.originalBlob!==null&&!blob(j.originalBlob)||r.sourceId!==s.sourceId||r.sourceVersion!==s.sourceVersion||r.representation!==s.representation||r.sourceStageKey!==s.key||r.sourceStageObjectId!==s.objectId||r.sourceStageVersion!==s.destinationVersion||r.mime!==s.mime||r.sha256!==s.sha256||r.bytes!==s.bytes||!blob(r.commit)||!blob(r.blob)||r.destinationLocationVerified!==true||r.destinationReadbackVerified!==true||r.authority!=="PARALLEL_CONFLICT_ONLY"||r.canonSelected!==false)throw Error("V6_CONFLICT_RECEIPT_WITNESS");
+  const k=conflictReceiptKey(j.key),h=header(),old=get(k),next={kind:"VERIFIED_CONFLICT_EDITION",intentKey:j.key,...r};
+  const stable=x=>{const v={...x};delete v.commit;return S.canonical(v);};
+  if(old){if(stable(old)!==stable(next))throw Error("V6_CONFLICT_RECEIPT_IMMUTABLE");return true;}
+  store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
+  if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_CONFLICT_RECEIPT_READBACK");
+  return true;
+ }
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -77,6 +93,11 @@ function runV6PlacementJournalTests(make,S){
  test("same version cannot silently change bytes",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(intent.key,intent);f.j.recordBaseline(s,receipt,intent,null,claim);return fail(()=>f.j.recordBaseline({...s,sha256:"f".repeat(64)},{...receipt,sha256:"f".repeat(64)},null,f.j.getBaseline(s),{...claim,adoptionApproved:true}));});});
  test("new version requires exact previous baseline",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(intent.key,intent);f.j.recordBaseline(s,receipt,intent,null,claim);const next={...s,sourceVersion:"3",sha256:"f".repeat(64)},r={...receipt,sha256:next.sha256,blob:"f".repeat(40)},i={...intent,key:"1".repeat(64),sourceVersion:"3",sha256:next.sha256,operation:"UPDATE",expectedBlob:receipt.blob};f.j.put(i.key,i);return fail(()=>f.j.recordBaseline(next,r,i,null,claim))&&f.j.recordBaseline(next,r,i,f.j.getBaseline(s),claim)&&f.j.getBaseline(s).sourceVersion==="3";});});
  test("no coincidental existing file adoption without explicit claim",()=>{let f=fixture();return f.j.lock(()=>fail(()=>f.j.recordBaseline(s,receipt,null,null,claim))&&f.j.recordBaseline(s,receipt,null,null,{...claim,adoptionApproved:true}));});
+ const cp="小說/作品/原稿_Drive異版_v2_aaaaaaaaaaaaaaaaaaaaaaaa.txt",ci={...intent,key:"9".repeat(64),operation:"CONFLICT_CREATE",path:cp,originalPath:s.path,originalBlob:receipt.blob},cc={...claim,path:cp,originalPath:s.path,conflictArchiveApproved:true},cr={...receipt,path:cp,originalPath:s.path,originalBlob:receipt.blob,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sourceStageKey:s.key,sourceStageObjectId:s.objectId,sourceStageVersion:s.destinationVersion,mime:s.mime,authority:"PARALLEL_CONFLICT_ONLY",canonSelected:false};
+ test("conflict receipt requires durable intent",()=>{let f=fixture();return f.j.lock(()=>fail(()=>f.j.recordConflict(s,cr,ci,cc)));});
+ test("conflict receipt survives reopening without changing baseline",()=>{let f=fixture();f.j.lock(()=>{f.j.put(ci.key,ci);f.j.recordConflict(s,cr,ci,cc);});const reopen=make(S,f.io,{...b,allowInitialize:false});return reopen.lock(()=>reopen.getConflict(ci.key).path===cp&&reopen.getBaseline(s)===null);});
+ test("later unrelated commit does not replace first conflict receipt",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(ci.key,ci);f.j.recordConflict(s,cr,ci,cc);return f.j.recordConflict(s,{...cr,commit:"f".repeat(40)},ci,cc)&&f.j.getConflict(ci.key).commit===cr.commit;});});
+ test("changed conflict bytes or Canon selection rejected",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(ci.key,ci);f.j.recordConflict(s,cr,ci,cc);return fail(()=>f.j.recordConflict(s,{...cr,blob:"1".repeat(40)},ci,cc))&&fail(()=>f.j.recordConflict(s,{...cr,canonSelected:true},ci,cc));});});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
