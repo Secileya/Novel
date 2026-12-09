@@ -1,5 +1,18 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜精簡升級第三批：雙向位置差分與清冊分片（最新施工停點）
+
+作者要求繼續，並詢問共享硬碟、8MiB清冊、正式V3/GAS驗收及排版格式的實際解法。現行決策不變：保留V3傳輸基礎，僅吸收可用V5模組，不重裝舊統一候選、不內建AI、不另開付費服務。
+- 實際呼叫Stingray Drive list_drives回傳drives:[]，當次可列舉的共享硬碟為0。共享硬碟範圍與一般被分享文件不同；後者仍須盤點。現階段不必為零個共享硬碟部署另一流程；正式候選應定期重列Drives.list完整分頁，若有新增則以driveId/corpora=drive及獨立changes token盤點，拒絕未核驗scope，不能永遠硬編碼0。Google官方shared-drive API與Apps Script配額已核對。當前connector無Apps Script project/execute工具，不能直接驗證線上源碼、觸發器或Script Properties；需最終隔離雲端測試及一次部署操作。
+- 50bcf591b05c54f39846881a52bcc25a94e1eaa1：rule_report_parts.js及測試，接入apps_script_rule_inventory.gs的私人報告發布器。以實際UTF8 bytes和最多500筆/2MiB分片（測試使用200筆/2MiB），每次執行一個immutable part，讀回雜湊後推進Script Properties progress；全部part完成才發出manifest，包含每片digest、筆數、bytes、順序及邊界ID。原有owner-only/父ID/標籤及全文讀回要求不變；同snapshot重跑確定性重用，snapshot變更不混片。合成>8MiB中英/emoji測試11/11，從commit重讀重跑通過；adapter語法通過，未執行GAS。尚待真正固定snapshot以避免活躍變更反覆重啟報告、跨次發布後整組現況讀回、超大單筆/二級manifest及實際配額/AI讀取驗證。8MiB不是Drive平台硬上限；分片不是對原稿切割。
+- 149c72719b87c6d3bb6b03a28c5455c6114582dd：rule_bidirectional_audit.js及測試，重用rule_upgrade_core與mirror_inventory_diff。由獨立ledger的真實parent chain還原mirror root下實際路徑（不信任舊mapping/索引），對固定Git tree做兩方向差分；內容在其他位置、缺件、移動、差異、版本過期、孤兒位置、來源路由衝突分別保留。mirror subtree不自動當新來源；raw proof須與來源ID/version/表示類型一致。10/10新測試從commit重讀重跑通過。這是只讀核心，未接入實際GAS執行/全庫讀回/修復器。正式使用仍要核定mirror root的完整預期祖先位置、明確scope與多個實際mirror roots/合法衍生與歷史排除，不能把任意folder ID當正確位置。
+- 本輪實際重放main 5c88a1666cc077d526cad917c660ff41574c97e3，5212個小說blob，Git tree未截斷；重新列911個資料夾（類別分頁到終點），沿真實parent chain找到方九莉雅36輪TXT實際位置，168943 bytes raw Git blob與同路徑Git完全相同。connector未提供Drive file version，正式聯合稽核仍標REVIEW_REQUIRED（不把實際bytes一致錯報成完整版本證明）。重啟正文6份實際metadata重放（本輪未重新讀其原文）有4待readback及2同章衝突；前輪004/005實際原文錯位證據仍保留。此輪只是實際選定樣本、非全庫差分完成，未移動/重發原件。所有測試只計本輪11+10，非整套V3或GAS驗收。
+- 排版與格式施工固定進入正式管線：①來源發現/作品與世界線路由；②傳輸前格式策略（原生Docs保留＋逐項核驗文字/結構/附件及可取得修訂資訊，TXT/MD/Office/PDF/圖片原格式raw保留，不能一律轉TXT、不能自動繁簡轉換/替換標點）；③原件與正確章節附近目的地寫入及精確讀回、衝突版本分開保存；④生成衍生閱讀版（原生Docs或其他適合格式，章節/對話/設定樣式分別處理，保留有意義的結構，使用者可直接找章節）；⑤閱讀索引與分支最新進度、逐字/結構/實際呈現驗收，衍生防迴圈；⑥全庫兩向稽核與雲端部署。格式策略在傳輸前完成，閱讀版不阻塞raw原件保存，卻不能從正式完成閘門移除。方九莉雅36輪Docs與隔離閱讀版逐字一致而TXT表示仍有未釐清差異的真實案例納入回歸。
+- 配額：官方一般帳號單次6min、trigger總計90min/day，5min週期288次/日，若全日均勻分配約18.75秒/次（其他trigger也佔用配額）。長期設計需單writer、有界incremental/idle快速退出、分批掃描/補件/閱讀與健康狀態；不能把每次150/180秒預算當可長期頻繁耗滿。真實配額與實際source版本/部署回滾仍待驗證。
+
+下一步優先從只讀核心走向可恢復的實際處置：擷取V3實際備份的傳輸入口及watch對應，建立原件格式/多表示策略、真實父路徑與來源/版本proof接入、路由遷移及同章多版本保全；完善共享scope重新核對、私人report快照固定及分片讀回、來源排除/控制區no-echo，然後把安全處置接到V3有界調度。排版不是最後才決定檔案格式，格式保全必須在寫入之前；閱讀排版在raw保存後生成。不得因只讀核心或合成測試增加就宣告正式完成。整體PARTIAL。正式V3/A/B/觸發器、小說正文、原件、Canon、費用未更動，未正式安裝新候選或建立新公開路由。作者目前不需操作；實際GAS驗收及部署時才提出具體必要操作。
+
+
 ## 2026-12-09｜精簡升級第二批：獨立Drive盤點與私人清冊（最新施工停點）
 
 本輪回到全Drive盤點主線，重用現有V5 drive_inventory.js、ledger_core.js、checkpoint_store.js、apps_script_inventory.gs及private store/budget，不重寫核心、不改歷史固定候選或V3。
