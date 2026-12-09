@@ -1,0 +1,60 @@
+{
+  "main": "fefc4efd400a5e2655443dd94492300f68079651",
+  "code": "134b3beede50daef3bc42844d78e17fdd5feecf3",
+  "gitBlobs": 5244,
+  "gitTreeTruncated": false,
+  "rootItems": 59,
+  "rootNonFolders": 51,
+  "rootNoRouteCounts": {
+    "UNCLASSIFIED": 51
+  },
+  "chapterReplayCount": 6,
+  "chapterReplayCounts": {
+    "CONTENT_ELSEWHERE_VERSION_UNVERIFIED": 2,
+    "READBACK_REQUIRED": 2,
+    "DESTINATION_OR_CHAPTER_COLLISION": 2
+  },
+  "chapterCases": [
+    {
+      "chapter": 4,
+      "status": "CONTENT_ELSEWHERE_VERSION_UNVERIFIED",
+      "matchedGitPaths": [
+        "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/004_第四章_地下獵場與第一個進化種.txt"
+      ],
+      "versionVerified": false
+    },
+    {
+      "chapter": 5,
+      "status": "CONTENT_ELSEWHERE_VERSION_UNVERIFIED",
+      "matchedGitPaths": [
+        "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/005_第五章_背叛還沒發生清算已經開始.txt"
+      ],
+      "versionVerified": false
+    },
+    {
+      "chapter": 1,
+      "status": "READBACK_REQUIRED",
+      "matchedGitPaths": [],
+      "versionVerified": false
+    },
+    {
+      "chapter": 3,
+      "status": "READBACK_REQUIRED",
+      "matchedGitPaths": [],
+      "versionVerified": false
+    },
+    {
+      "chapter": 2,
+      "status": "DESTINATION_OR_CHAPTER_COLLISION",
+      "matchedGitPaths": [],
+      "versionVerified": false
+    },
+    {
+      "chapter": 2,
+      "status": "DESTINATION_OR_CHAPTER_COLLISION",
+      "matchedGitPaths": [],
+      "versionVerified": false
+    }
+  ],
+  "coverage": "PARTIAL: real scoped listing and two actual Docs text exports; proposed hypothetical route only; connector lacks Drive provider version; no publication, route installation, or full audit"
+}
