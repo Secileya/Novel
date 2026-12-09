@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：64ffadddb8c5f1b96a211067a213b795c72c1e95。Code1/2沿用上一輪未改的模組；Code3重新生成runtime。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：c29fbf03a0bab5d99463acb58c4cab1473033de6。Code1重新生成rule core；Code2沿用未變模組；Code3重新生成runtime。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | 3815612b9b258a5214658a617068d7a4abe17783 |
+| Code1.gs | b0a6964bf6266b8dcaeb49d784bc5894b53031b6 |
 | Code2.gs | 369ddafd80096b60c06c6ca8909d31a32aed0d2f |
-| Code3.gs | 0d3cadce6de33a66351d0c1fb08f8df06466862a |
+| Code3.gs | 6dfc6cf241183cc502dc9cfa146bb1bc235ee5df |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定提交讀回、組合載入，219項相關離線測試通過。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定提交讀回、組合載入，256項相關離線測試通過。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
 
 ## 現有入口
 
@@ -35,3 +35,11 @@
 ## 第二十二批：核定範圍自動工作
 
 固定私人 jobs JSON可額外包含 autoDrive 陣列：每條 {routeKey,routeRevision,privateApproved:true,publicPlacementRequested:boolean,representations:[RAW/NATIVE_TEXT/NATIVE_DOCX]}。僅從完整、現行user盤點及空shared roster核驗生成，路由revision改變須重新核定，重查實際source identity/version/ancestors及格式、來源授權、物件血緣；公開仍須獨立publication grant。autoMirror 陣列：每條 {prefix,privateMirrorApproved:true,versionArchiveApproved:boolean,extensions:[...] }，只選固定main完整非截斷Git tree普通blob及明確副檔名，排除衍生閱讀/歷史/敏感名稱，重查live blob及政策，缺資料夾進入現有受控建立流程，每次最多一個。現有精確jobs優先，重複鍵拒絕；游標按穩定鍵輪轉。auto policy本身不是全庫公開授權。自動發現尚無實際雲端驗收、完整初始化、持久增量已完成工作優先級或非遞迴Git tree截斷替代；不能直接宣告全庫完成。另需超長閱讀分卷與自動總目錄、native/audit lane。
+
+## 第二十三批：持久版本工作索引（未部署）
+
+新增 opt-in runtime config `workIndexEnabled:true`、`initializeWorkIndex:true`（初次建立後應關閉initialize）。僅DRIVE/MIRROR使用獨立封印的v6_work_index_drive、v6_work_index_mirror scopes，保存在既有核定owner-only placement journal folder；不得與V3/V5共用。舊配置不會隱式啟用。每個核定候選按identity及完整job/policy/runtime revision fingerprint保存，初始視為backlog，後來新增或改版優先，每四次派工保留一次給非新待辦。核驗證據只是歷史排程提示：對應精確版本的private stage、已要求公開的正確route或精確mirror receipt才標LAST_VERIFIED，24小時後重新成為可派工，不保證24小時內完成重驗；異版保存不冒充正確route。個別review延後5–60分鐘（首失敗10分鐘），不拖累其他正常job；provider冷卻仍整lane執行。無固定版本的explicit jobs不標完成，15分鐘後可重派。未授權範圍、政策修改、來源版本變化均重新計算。
+
+Drive索引首次建立或候選變更先持久對帳並回傳WORK_INDEX_REFRESHED，不執行傳輸；清冊更新後，派工只用小型Script Properties reservation（10分鐘、token+fingerprint），不在傳輸前新增queue Drive checkpoint；結果核驗後才保存索引。此設計避免工作索引自己新增Drive change妨礙publication freshness gate，不放寬原有gate。Mirror在固定main HEAD、政策digest、runtime revision、maxBytes、publicWritesEnabled完全相同且6小時內，重用持久完整tree plan，仍重新驗證live blob/size及控制；HEAD變更/過期必須重新完整發現，不以舊plan替代失敗或截斷tree。新增queue scope標記列MANAGED_ARTIFACT_REVIEW，移動/改名且標記保留時不當原稿。
+
+限制：Drive仍每次重建完整核定候選與重查freshness，兩方向索引仍需讀完整16 shards，初次/大量變更有真實配額及75秒budget風險；持續來源變動可延後Drive派工。現行freshness gate對其他新control checkpoint的接受能力仍需真實驗收/改進，禁止直接忽略未知change。尚未實際GAS安裝/執行、未驗證實際數千筆吞吐、未實跑Node CLI，無完整逐檔雲端稽核、原生附件/閱讀分卷/完整audit lane。256/256為固定三分檔組合離線/mock；34個新work index測試、2個runtime、1個route測試（共37新），5276候選為合成規模，非實際遷移。生成檔固定提交84738e2ac8ae0a615e755cb1c206836e73d45dd9讀回組合508209 UTF16 units，兩個修改模組與源碼逐字相符。未修改正式V3、原稿、Canon、Drive、觸發器或費用。
