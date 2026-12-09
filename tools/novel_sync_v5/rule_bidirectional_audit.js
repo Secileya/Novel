@@ -183,3 +183,63 @@ function testRuleBothWays(run,R,M,F){
  return check;
 }
 if(typeof module!=='undefined')module.exports={auditRuleBothWays,testRuleBothWays};
+
+/* V6 migration of actual V3 published index schema. No writes or legacy authority. */
+function assessV6LegacyIndex(index,ledger,git,binding,proofs,coverage){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ const path=x=>typeof x==="string"&&x.startsWith("小說/")&&x.split("/").every(p=>p&&p!=="."&&p!==".."&&!/[\\\u0000-\u001f]/.test(p));
+ if(!index||index.schema!==1||index.repository!=="Secileya/Novel"||!blob(index.source_commit)||!Array.isArray(index.entries)||!ledger||!ledger.rows||!binding||!id(binding.rootId)||!id(binding.mirrorId)||!Array.isArray(binding.anchor)||!binding.anchor.length||!Array.isArray(git)||!coverage||!blob(coverage.gitCommit))throw Error("V6_LEGACY_INDEX_INPUT");
+ const complete=ledger.phase==="LIVE"&&ledger.complete===true&&!ledger.rosterRefreshRequired&&coverage.gitTreeComplete===true&&coverage.scopeMatched===true&&coverage.sharedDriveCoverageVerified===true;
+ const rows=ledger.rows,live=x=>x&&x.epoch===ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(x.status),folder=x=>x&&x.mime==="application/vnd.google-apps.folder";
+ let parent=binding.rootId;
+ for(const a of binding.anchor){const r=rows[a.id];if(!live(r)||!folder(r)||r.name!==a.name||!Array.isArray(r.parents)||r.parents.length!==1||r.parents[0]!==parent||r.driveId)throw Error("V6_LEGACY_MIRROR_ANCHOR");parent=a.id;}
+ if(parent!==binding.mirrorId)throw Error("V6_LEGACY_MIRROR_ANCHOR");
+ function actual(r){let names=[r.name],seen=new Set([r.id]),p=r.parents||[];while(p.length===1){const k=p[0];if(k===binding.mirrorId){const x="小說/"+names.reverse().join("/");return path(x)?x:null;}const a=rows[k];if(seen.has(k)||seen.size>=128||!live(a)||!folder(a))return null;seen.add(k);names.push(a.name);p=a.parents||[];}return null;}
+ const byPath=new Map(),byId=new Map(),dest=new Map(),tree=new Map();
+ for(const g of git){if(!g||typeof g.path!=="string"||!blob(g.sha)||!Number.isSafeInteger(g.size)||g.size<0||tree.has(g.path))throw Error("V6_LEGACY_GIT_TREE");tree.set(g.path,g);}
+ for(const e of index.entries){if(!e||typeof e.path!=="string"||!blob(e.git_blob_sha))throw Error("V6_LEGACY_INDEX_ROW");byPath.set(e.path,(byPath.get(e.path)||0)+1);if(id(e.drive_id))byId.set(e.drive_id,(byId.get(e.drive_id)||0)+1);}
+ for(const r of Object.values(rows)){if(!live(r)||folder(r))continue;const p=actual(r);if(p)dest.set(p,(dest.get(p)||0)+1);}
+ const result=[];
+ for(const e of index.entries){
+  const o={path:e.path,legacyBlob:e.git_blob_sha,legacyStatus:e.status,legacyDriveId:id(e.drive_id)?e.drive_id:null,status:"LEGACY_REVIEW",authority:"MIGRATION_EVIDENCE_ONLY",deleteAllowed:false,overwriteAllowed:false};
+  const g=tree.get(e.path),r=rows[e.drive_id],p=proofs&&proofs[e.drive_id];
+  if(!path(e.path)||e.status==="EXCLUDED_DERIVED_OR_HISTORY")o.status="LEGACY_EXCLUDED_REVIEW";
+  else if(byPath.get(e.path)!==1||id(e.drive_id)&&byId.get(e.drive_id)!==1)o.status="LEGACY_MAPPING_COLLISION";
+  else if(!g)o.status=complete?"LEGACY_GIT_PATH_REMOVED":"LEGACY_GIT_NOT_OBSERVED";
+  else if(!id(e.drive_id))o.status="LEGACY_MAPPING_PENDING";
+  else if(!live(r))o.status=complete?"LEGACY_DRIVE_MISSING_REVIEW":"LEGACY_DRIVE_NOT_OBSERVED";
+  else {
+   o.actualPath=actual(r);o.currentGitBlob=g.sha;o.driveVersion=r.version;
+   if(o.actualPath!==e.path)o.status="LEGACY_WRONG_LOCATION";
+   else if(dest.get(e.path)!==1)o.status="LEGACY_DESTINATION_COLLISION";
+   else if(!p||p.sourceId!==r.id||typeof r.version!=="string"||p.version!==r.version||p.path!==e.path||p.representation!=="DIRECT"||p.readbackVerified!==true||!hex(p.sha256)||!blob(p.blob)||!Number.isSafeInteger(p.bytes)||p.bytes<0)o.status="LEGACY_FRESH_READBACK_REQUIRED";
+   else if(p.blob!==g.sha||p.bytes!==g.size)o.status="LEGACY_VERSION_DIFFERENCE";
+   else if(!complete)o.status="LEGACY_SCOPE_INCOMPLETE";
+   else {
+    o.status="LEGACY_EXACT_ADOPTION_CANDIDATE";
+    o.witness={provider:"drive",id:r.id,version:r.version,parentId:r.parents[0],path:e.path,blob:p.blob,sha256:p.sha256,bytes:p.bytes,destinationLocationVerified:true,destinationReadbackVerified:true};
+    o.source={provider:"github",repository:"Secileya/Novel",branch:"main",commit:coverage.gitCommit,blob:g.sha,path:e.path,sha256:p.sha256,bytes:p.bytes,mime:r.mime};
+   }
+  }
+  result.push(o);
+ }
+ return {authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:index.source_commit,currentCommit:coverage.gitCommit,coverageComplete:complete,rows:result,overall:"PARTIAL"};
+}
+
+function testV6LegacyIndex(assess){
+ const A="a".repeat(40),B="b".repeat(40),C="c".repeat(40),H="d".repeat(64),p="小說/作品/004_正文.txt",q="小說/作品/005_正文.txt";
+ const folder=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",epoch:"e"}),r={id:"f",name:"004_正文.txt",parents:["work"],mime:"text/plain",version:"7",epoch:"e"},rows={mirror:folder("mirror","小說","root"),work:folder("work","作品","mirror"),f:r},ledger={rows,epoch:"e",phase:"LIVE",complete:true},binding={rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},git=[{path:p,sha:A,size:4}],index={schema:1,repository:"Secileya/Novel",source_commit:C,entries:[{path:p,git_blob_sha:A,drive_id:"f",status:"VERIFIED_DRIVE"}]},proof={f:{sourceId:"f",version:"7",path:p,representation:"DIRECT",readbackVerified:true,sha256:H,blob:A,bytes:4}},coverage={gitCommit:B,gitTreeComplete:true,scopeMatched:true,sharedDriveCoverageVerified:true};
+ const run=(i=index,l=ledger,g=git,w=proof,c=coverage)=>assess(i,l,g,binding,w,c).rows[0],out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
+ ok("legacy verified flag alone never adoption",run(index,ledger,git,{}).status==="LEGACY_FRESH_READBACK_REQUIRED");
+ ok("actual path plus fresh raw evidence eligible only for adoption",run().status==="LEGACY_EXACT_ADOPTION_CANDIDATE"&&run().authority==="MIGRATION_EVIDENCE_ONLY");
+ ok("historical wrong location identical bytes held",run(index,{...ledger,rows:{...rows,f:{...r,parents:["mirror"]}}}).status==="LEGACY_WRONG_LOCATION");
+ ok("legacy stale version rejected",run(index,{...ledger,rows:{...rows,f:{...r,version:"8"}}}).status==="LEGACY_FRESH_READBACK_REQUIRED");
+ ok("actual differing bytes retained",run(index,ledger,[{path:p,sha:B,size:4}]).status==="LEGACY_VERSION_DIFFERENCE");
+ ok("removed source does not request recreation",run(index,ledger,[]).status==="LEGACY_GIT_PATH_REMOVED");
+ ok("missing destination held not recreated",run(index,{...ledger,rows:{mirror:rows.mirror,work:rows.work}}).status==="LEGACY_DRIVE_MISSING_REVIEW");
+ ok("duplicate alias mapping not adopted",run({...index,entries:[...index.entries,{...index.entries[0],path:q}]}).status==="LEGACY_MAPPING_COLLISION");
+ ok("native text export not raw adoption",run(index,ledger,git,{f:{...proof.f,representation:"NATIVE_TEXT"}}).status==="LEGACY_FRESH_READBACK_REQUIRED");
+ ok("partial scope cannot adopt",run(index,ledger,git,proof,{...coverage,scopeMatched:false}).status==="LEGACY_SCOPE_INCOMPLETE");
+ return out;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.assessV6LegacyIndex=assessV6LegacyIndex;module.exports.testV6LegacyIndex=testV6LegacyIndex;}
