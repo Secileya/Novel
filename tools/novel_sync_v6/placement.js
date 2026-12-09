@@ -1,5 +1,6 @@
 /* V6 NEW placement executor: adapter-driven, create-only, independently verified path and bytes. Never delete, move, overwrite or select Canon. Public adapter not installed. */
 function createV6Placement(){
+ const canonical=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}";
  const h40=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
  const validPath=x=>typeof x==="string"&&x.length<=1800&&x.startsWith("小說/")&&x.split("/").length>=3&&x.split("/").every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(p));
  function result(status,extra){return Object.assign({status,overall:"PARTIAL",deleteAllowed:false,overwriteAllowed:false},extra||{});}
@@ -107,7 +108,7 @@ function createV6Placement(){
    const key=io.digestText(JSON.stringify(["D2G",s.sourceId,s.sourceVersion,s.representation,s.path,s.sha256]));
    if(!h64(key))throw Error("V6_PLACEMENT_KEY");
    const intent={key,path:s.path,sha256:s.sha256,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation};
-   const j=io.getIntent(key);if(j&&JSON.stringify(j)!==JSON.stringify(intent))throw Error("V6_INTENT_MISMATCH");
+   const j=io.getIntent(key);if(j&&canonical(j)!==canonical(intent))throw Error("V6_INTENT_MISMATCH");
    if(!j)io.putIntent(key,intent);
    io.reserve();
    if(!allowed(io.publicationGrant(s))||JSON.stringify(grant)!==JSON.stringify(io.publicationGrant(s))||JSON.stringify(c)!==JSON.stringify(io.claim(s.path))||!io.sourceCurrent(s)||io.head()!==head||locate()||io.pathHasHistory(s.path))return result("WRITE_RECHECK_REQUIRED");
@@ -160,6 +161,7 @@ function runV6PlacementTests(make){
  test("deleted path history not recreated",()=>{let f=forward();f.history=true;return E.driveToGit(f.io,d).status==="PATH_HISTORY_REVIEW"&&f.writes===0;});
  test("revoked just before write",()=>{let f=forward();f.io.reserve=()=>{f.grant=null;};return E.driveToGit(f.io,d).status==="WRITE_RECHECK_REQUIRED"&&f.writes===0;});
  test("lost Git response recovers exact path",()=>{let f=forward(),c=f.io.createGitOnly;f.io.createGitOnly=x=>{c(x);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=c;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
+ test("sorted durable Git intent resumes after interrupted create",()=>{let f=forward(),create=f.io.createGitOnly;f.io.putIntent=(k,v)=>f.j.set(k,Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])));f.io.createGitOnly=()=>{throw Error("interrupted");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=create;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("stage mismatch blocked",()=>{let f=forward();f.io.readPrivateStage=()=>({objectId:"bad"});return fail(()=>E.driveToGit(f.io,d))&&f.writes===0;});
  return tests;
 }
