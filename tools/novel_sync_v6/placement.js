@@ -62,7 +62,7 @@ function createV6Placement(){
    let loc=locate(io,b,s.path);
    if(loc.status==="EXISTS"){
     const receipt=verifiedDrive(io,b,s,loc);
-    return receipt?result("CORRECT_LOCATION_VERIFIED",{receipt}):result("CONFLICT_KEEP_BOTH",{source:s,existingId:loc.meta.id});
+    return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):result("CONFLICT_KEEP_BOTH",{source:s,existingId:loc.meta.id});
    }
    if(loc.status!=="ABSENT")return result(loc.status);
    const key=io.digestText(JSON.stringify(["G2D",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,loc.parentId,s.mime]));
@@ -83,7 +83,7 @@ function createV6Placement(){
    if(loc.status!=="EXISTS"||loc.meta.id!==j.objectId)return result("DESTINATION_READBACK_PENDING");
    const receipt=verifiedDrive(io,b,s,loc);
    if(!receipt)return result("DESTINATION_READBACK_PENDING");
-   return result(io.currentGitBlob(s.path)===s.blob?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
+   return result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
   });
  }
  function driveToGit(io,request){
@@ -102,7 +102,7 @@ function createV6Placement(){
    const locate=()=>{const o=io.readGit(s.path);if(o===null)return null;if(!o||o.path!==s.path||!h40(o.commit)||!h40(o.blob)||o.mode!=="100644"||!o.bytes||io.gitBlob(o.bytes)!==o.blob)throw Error("V6_GIT_DESTINATION_READBACK");return o;};
    const exact=o=>!!(o&&o.bytes.length===s.bytes&&io.digestBytes(o.bytes)===s.sha256);
    const prior=locate();
-   if(prior)return exact(prior)?result("CORRECT_LOCATION_VERIFIED",{receipt:{path:s.path,commit:prior.commit,blob:prior.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true}}):result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob});
+   if(prior)return exact(prior)?result(io.sourceCurrent(s)&&JSON.stringify(grant)===JSON.stringify(io.publicationGrant(s))&&JSON.stringify(c)===JSON.stringify(io.claim(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt:{path:s.path,commit:prior.commit,blob:prior.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true}}):result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob});
    if(io.pathHasHistory(s.path))return result("PATH_HISTORY_REVIEW");
    const key=io.digestText(JSON.stringify(["D2G",s.sourceId,s.sourceVersion,s.representation,s.path,s.sha256]));
    if(!h64(key))throw Error("V6_PLACEMENT_KEY");
@@ -114,7 +114,7 @@ function createV6Placement(){
    io.createGitOnly({path:s.path,expectedHead:head,expectedAbsent:true,bytes:r.bytes,sha256:s.sha256,mime:s.mime});
    const o=locate();if(!exact(o))return result("DESTINATION_READBACK_PENDING");
    const receipt={path:s.path,commit:o.commit,blob:o.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true};
-   return result(io.sourceCurrent(s)&&JSON.stringify(grant)===JSON.stringify(io.publicationGrant(s))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
+   return result(io.sourceCurrent(s)&&JSON.stringify(grant)===JSON.stringify(io.publicationGrant(s))&&JSON.stringify(c)===JSON.stringify(io.claim(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
   });
  }
  return {locate,gitToDrive,driveToGit};
@@ -135,6 +135,7 @@ function runV6PlacementTests(make){
  }
  test("exact bytes at wrong parent do not satisfy",()=>{let f=fixture();f.add("old","p");let r=E.gitToDrive(f.io,b,s);return r.status==="CORRECT_LOCATION_VERIFIED"&&r.receipt.parentId==="chap"&&f.items.old&&f.writes===1;});
  test("existing exact location reused",()=>{let f=fixture();f.add("old","chap");return E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===0;});
+ test("source advanced during existing readback",()=>{let f=fixture();f.add("old","chap");let read=f.io.readDestination;f.io.readDestination=id=>{let r=read(id);f.current="e".repeat(40);return r;};return E.gitToDrive(f.io,b,s).status==="HISTORICAL_VERSION_VERIFIED"&&f.writes===0;});
  test("conflict never overwritten",()=>{let f=fixture();f.add("old","chap",[1]);return E.gitToDrive(f.io,b,s).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
  test("duplicate name held",()=>{let f=fixture();f.add("old","chap");f.add("two","chap");return E.gitToDrive(f.io,b,s).status==="DESTINATION_COLLISION";});
  test("missing parent held",()=>{let f=fixture();delete f.items.chap;return E.gitToDrive(f.io,b,s).status==="PARENT_MISSING";});
@@ -154,6 +155,7 @@ function runV6PlacementTests(make){
  test("companion collision blocks",()=>{let f=forward();f.claim.conflict=true;return E.driveToGit(f.io,d).status==="ROUTE_CLAIM_REVIEW";});
  test("canonical write denied",()=>{let f=forward();f.grant.canonWrite=true;return E.driveToGit(f.io,d).status==="PUBLICATION_APPROVAL_REQUIRED";});
  test("exact approved creation",()=>{let f=forward();return E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
+ test("source advanced during Git readback",()=>{let f=forward();f.dest={path,commit:C,blob:G,mode:"100644",bytes:raw};let read=f.io.readGit;f.io.readGit=()=>{f.current=false;return read();};return E.driveToGit(f.io,d).status==="HISTORICAL_VERSION_VERIFIED"&&f.writes===0;});
  test("existing divergent version preserved",()=>{let f=forward();f.dest={path,commit:C,blob:"e".repeat(40),mode:"100644",bytes:[1]};return E.driveToGit(f.io,d).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
  test("deleted path history not recreated",()=>{let f=forward();f.history=true;return E.driveToGit(f.io,d).status==="PATH_HISTORY_REVIEW"&&f.writes===0;});
  test("revoked just before write",()=>{let f=forward();f.io.reserve=()=>{f.grant=null;};return E.driveToGit(f.io,d).status==="WRITE_RECHECK_REQUIRED"&&f.writes===0;});
