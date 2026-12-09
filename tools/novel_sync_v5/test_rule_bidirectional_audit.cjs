@@ -1,1 +1,1 @@
-const m=require('./rule_bidirectional_audit.js');console.log(JSON.stringify(m.testRuleBothWays(m.auditRuleBothWays,require('./rule_upgrade_core.js').createRuleCore(),require('./mirror_inventory_diff.cjs').auditInventory)));
+const m=require('./rule_bidirectional_audit.js');console.log(JSON.stringify(m.testRuleBothWays(m.auditRuleBothWays,require('./rule_upgrade_core.js').createRuleCore(),require('./mirror_inventory_diff.cjs').auditInventory,require('../novel_sync_v6/format_policy.js').createV6FormatPolicy())));
