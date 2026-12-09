@@ -15,7 +15,14 @@ function normalized(f){
  var v=f.version;
  if(typeof v==='number'&&!Number.isSafeInteger(v))throw Error('unsafe provider version precision');
  if(typeof v!=='string'&&typeof v!=='number')throw Error('missing provider version');
- return {id:f.id,version:String(v),name:f.name||null,mime:f.mimeType||null,parents:f.parents||[],driveId:f.driveId||null,shortcut:f.shortcutDetails||null};
+ var m={id:f.id,version:String(v),name:f.name||null,mime:f.mimeType||null,parents:f.parents||[],driveId:f.driveId||null,shortcut:f.shortcutDetails||null};
+ // Only metadata needed for origin checks; never persist arbitrary appProperties.
+ if(f.ownedByMe!==undefined||f.shared!==undefined||f.appProperties!==undefined||f.size!==undefined){
+  var p=f.appProperties||{},tags={};
+  ['novelV6Writer','novelV6Intent','novelV6Placement','novelV6Derived','novelV5Writer','novelV5Scope','novelRuleReportDigest'].forEach(k=>{if(typeof p[k]==='string'&&p[k].length<=200)tags[k]=p[k];});
+  m.originMeta={ownedByMe:f.ownedByMe===true,shared:f.shared!==false,trashed:f.trashed!==false,size:f.size===undefined?null:String(f.size),tags:tags};
+ }
+ return m;
 }
 function create(D,controlIds,pageSize){
  pageSize=pageSize===undefined?100:pageSize;if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>1000)throw Error('invalid inventory page size');
