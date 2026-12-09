@@ -16,6 +16,12 @@ function createV6Pipeline(format,transfer,placement){
   const s={provider:"drive",sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,objectId:stage.objectId,destinationVersion:stage.destinationVersion,key:stage.key,representation:stage.representation,authority:stage.authority,path:stage.proposedPath,sha256:stage.sha256,mime:stage.mime,bytes:stage.bytes};
   if(!env.placementIO)return out("PRIVATE_VERIFIED_PLACEMENT_PENDING",{stage});
   const placed=placement.driveToGit(env.placementIO,s);
+  if(placed.status==="CONFLICT_ARCHIVED"){
+   const q=placed.conflictReceipt;
+   if(!q||q.originalPath!==s.path||q.path!==placed.archivePath||q.path===s.path||q.sourceId!==s.sourceId||q.sourceVersion!==s.sourceVersion||q.representation!==s.representation||q.sourceStageKey!==s.key||q.sourceStageObjectId!==s.objectId||q.sourceStageVersion!==s.destinationVersion||q.mime!==s.mime||q.sha256!==s.sha256||q.bytes!==s.bytes||q.destinationReadbackVerified!==true||q.destinationLocationVerified!==true||q.authority!=="PARALLEL_CONFLICT_ONLY"||q.canonSelected!==false)throw Error("V6_CONFLICT_PIPELINE_RECEIPT");
+   // Deliberately no ordinary auditProof: this is not exact at the old route.
+   return out("CONFLICT_EDITION_AT_ADJACENT_PATH",{stage,placement:placed,conflictProof:q});
+  }
   if(placed.status!=="CORRECT_LOCATION_VERIFIED")return out(placed.status,{stage,placement:placed});
   const p=placed.receipt;
   if(!p||p.path!==s.path||p.sha256!==s.sha256||p.bytes!==s.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_PLACEMENT_RECEIPT");
@@ -65,6 +71,11 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  f=fixture();f.approved=true;f.current=false;r=f.run();check("stale source prevents public write",r.status==="SOURCE_ADVANCED"&&f.rawWrites===1&&f.gitWrites===0&&!r.auditProof);
  f=fixture();f.approved=true;f.git={path,commit:C,blob:"e".repeat(40),mode:"100644",bytes:[1]};r=f.run();check("existing different revision retained and no audit proof",r.status==="CONFLICT_KEEP_BOTH"&&f.gitWrites===0&&f.rawWrites===1&&!r.auditProof);
  f=fixture();f.approved=true;f.privateIO.control=()=>({privateApproved:true,unclassifiedPrivateApproved:true,revision:1});r=make(format,transfer,placement).driveStep(f.env,{...job,privateOnly:true});check("unclassified private copy cannot reach public placement even with grant",r.status==="UNCLASSIFIED_PRIVATE_PRESERVED"&&f.rawWrites===1&&f.gitWrites===0&&!r.auditProof);
+ f=fixture();f.approved=true;
+ const archive=path.replace(/\.txt$/,"_Drive異版_v7_aaaaaaaaaaaaaaaaaaaaaaaa.txt");
+ const stub={...placement,driveToGit:(io,s)=>({status:"CONFLICT_ARCHIVED",archivePath:archive,conflictReceipt:{path:archive,originalPath:s.path,originalBlob:"e".repeat(40),commit:C,blob:B,sha256:s.sha256,bytes:s.bytes,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sourceStageKey:s.key,sourceStageObjectId:s.objectId,sourceStageVersion:s.destinationVersion,mime:s.mime,destinationReadbackVerified:true,destinationLocationVerified:true,authority:"PARALLEL_CONFLICT_ONLY",canonSelected:false}})};
+ r=make(format,transfer,stub).driveStep(f.env,job);
+ check("adjacent conflict receipt never becomes original route proof",r.status==="CONFLICT_EDITION_AT_ADJACENT_PATH"&&r.conflictProof.path===archive&&!r.auditProof&&r.overall==="PARTIAL");
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
