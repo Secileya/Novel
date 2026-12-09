@@ -1,5 +1,16 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第六批：雙向正確位置執行核心、管線串聯與固定 Git 讀取（現行施工停點）
+
+本輪從 022f2d9af46930ca20535136d9966fd16a62655e 接續，V6 開發分支現為 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90。V3/V5 歷史分支保持不變。新增程式均在 tools/novel_sync_v6。
+
+- 66da41bc5dd2f6ee20b3792135035544fa7b1cf7 / d9f8102759526164cc3612f29180b7d396e19f72：placement.js（V6 新建雙向 create-only 位置執行核心）。G2D 從實際 My Drive root 至已核定 mirror 完整祖先 ID/名稱/父鏈，沿實際目的地逐層查找，完整列舉且只有唯一目標才可讀回；同 bytes 在其他父位置不算完成。目的地確實缺件才預配置 ID、持久 intent、寫前再核對控制/來源/位置，寫後驗 Git blob、SHA256、bytes、版本與位置。D2G 從私人 stage 讀回，要求逐表示精確公開授權、內容/metadata/第三方權利審核、parallel source-only、獨立無碰撞 claim，禁止 Canon write，已存在異版/曾刪除路徑停核。兩方向讀回後再核來源與權限，變更則歷史結果。既有舊位置不刪不移；衝突目前保存私人 stage/原有資料並回報，不是已自動生成可閱讀衝突副本。缺父資料夾、共享範圍、正式更新覆蓋/雙方同時修改版本政策及實際 create-only provider 仍待完成。23/23 mock 測試從提交重跑通過。
+- e2163c0f93e0c648338159bc5f4a05e0309e10ff：pipeline.js（V6 新建串聯）。一表示一執行，實際串用 V6 format/private transfer/placement、V5 checkpoint 經 V6 journal、V5 rule core/雙向 audit；只有正確位置真實 readback 合同成立才產生可供 audit 的版本 proof。私人暫存不算已入庫；D2G 完成仍可顯示 G2D 缺件。8/8 整合 mock 測試含 stage 恢復、授權、衝突、格式證據與雙向 audit；整合測試主要覆蓋 D2G，G2D placement 單獨測試已做，尚待完整雙方向端到端/實際 GAS。
+- 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90：pinned_git.js（V6 改良介接，候選沿用 V3 nsGh_/nsGitBytes_/nsSha_ 讀取原語，未改 V3）。固定 commit→逐層 tree→regular blob，拒絕 truncated/錯位/錯 mode/大檔及 ref 競態，Git SHA1 blob + SHA256 + size 驗證，9/9 mock 測試從提交讀回重跑通過。8MiB 隔離 cap，非正式全庫上限；當前 currentGitBlob 回傳 blob，後續仍須核對當前 mode/完整 source receipt、實際 budget 與真實 API 行為。
+- d9f8102 固定提交重讀 10 個模組並執行 127/127（22 format+20 transfer+16 GAS+11 journal+23 placement+8 pipeline+10 既有雙向 audit+17 既有 mirror audit），後續 pinned_git 固定提交另重跑9/9，本輪合計136相關測試通過，其中40新（23+8+9）。非全套、非雲端實測；各新建/改良程式提交原文讀回相同。本輪沒有修改正式 V3/A/B/觸發器、Drive 原件、小說 Canon、授權或費用。尚無真正公開資料寫入或私人 Drive 上線執行。
+
+下一步：接上真實 GAS 正確位置 adapter（實際子目錄分頁/版本與 owner-only 權限、固定 mirror ancestor、預配置 ID 與 durable placement intent、缺目錄安全建立）及真實獨立公開控制 reader/claim/非覆蓋 Git adapter（先隔離合成分支驗收，未授權不寫 main）；完善 native 原件副本、結構/附件/修訂證據與大檔策略、真實方九莉雅36輪/重啟章節錯位/同章衝突回歸，再做閱讀排版與索引、增量 scheduler、完整隔離部署。不能用只讀或 mock 測試替代正式全庫 gate；總體 PARTIAL，作者現在不必操作。
+
 ## 2026-12-09｜V6 第五批：私人多表示傳輸、持久意圖與 GAS 介接（現行施工停點）
 
 本輪 V6 開發分支固定至 022f2d9af46930ca20535136d9966fd16a62655e。V3 正式程式與 V5 歷史分支均未更動。目的為先讓格式策略具備可恢復、可實際介接的私人保存通道，再接正確作品位置與獨立雙向稽核；私人暫存不算正式入庫。
