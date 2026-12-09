@@ -221,3 +221,75 @@ function runRouteReaderTests(core,read){
  return checks;
 }
 if(typeof module!=='undefined')module.exports={createRuleCore,runRuleTests,readReviewedRouteTable,runRouteReaderTests};
+
+/* V6 independent path/companion/chapter ownership index. No publication authority. */
+function buildV6ClaimIndex(core,format,ledger,table,binding,artifactView){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ if(!ledger||ledger.scope!=="user"||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.rosterRefreshRequired||!ledger.rows||!id(ledger.epoch)||!Number.isSafeInteger(ledger.revision)||!binding||!id(binding.rootId)||!id(binding.mirrorId)||binding.rootId===binding.mirrorId||!Array.isArray(binding.anchor)||!binding.anchor.length)throw Error("V6_CLAIM_INVENTORY_REQUIRED");
+ core.validate(table);
+ const folders=Object.create(null),sources=new Map(),byPath=new Map(),byChapter=new Map();
+ const live=x=>x&&x.epoch===ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(x.status);
+ for(const [k,r] of Object.entries(ledger.rows)){if(!r||k!==r.id)throw Error("V6_CLAIM_LEDGER_ID");if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;}
+ let parent=binding.rootId;
+ for(const expected of binding.anchor){const x=folders[expected.id];if(!x||x.name!==expected.name||!Array.isArray(x.parents)||x.parents.length!==1||x.parents[0]!==parent||x.driveId)throw Error("V6_CLAIM_MIRROR_ANCHOR");parent=x.id;}
+ if(parent!==binding.mirrorId)throw Error("V6_CLAIM_MIRROR_ANCHOR");
+ function ancestry(r){
+  let p=r.parents||[],seen=new Set([r.id]),chain=[];
+  while(p.length===1){const k=p[0];if(k===binding.rootId)return chain;if(seen.has(k)||seen.size>=128||!folders[k])return null;seen.add(k);chain.push(folders[k]);p=folders[k].parents||[];}return null;
+ }
+ function add(map,k,v){if(!map.has(k))map.set(k,[]);map.get(k).push(v);}
+ const reviews=[];
+ for(const r of Object.values(ledger.rows)){
+  if(!live(r)||r.mime==="application/vnd.google-apps.folder")continue;
+  const a=ancestry(r),route=core.resolve(table,r,folders);
+  if(a&&a.some(x=>x.id===binding.mirrorId)){if(route.status==="ROUTED")reviews.push({id:r.id,reason:"MIRROR_SOURCE_ROUTE_CONFLICT"});continue;}
+  if(core.managedArtifact(r,artifactView))continue;
+  if(route.status!=="ROUTED"){if(route.status==="ROUTE_REVIEW"||route.status==="METADATA_REVIEW")reviews.push({id:r.id,reason:route.status});continue;}
+  const plan=format.plan(r,route);
+  if(!a||r.driveId||plan.status!=="PLANNED"){reviews.push({id:r.id,reason:"ROUTED_SOURCE_UNVERIFIED"});continue;}
+  const chapter=route.chapter===null?null:JSON.stringify([route.projectId,route.lineId,route.chapter]),entry={meta:r,route,plan,ancestors:a,chapter};
+  sources.set(r.id,entry);
+  for(const rep of plan.representations)add(byPath,rep.path,{sourceId:r.id,representation:rep.key});
+  if(chapter!==null)add(byChapter,chapter,r.id);
+ }
+ function claim(path,s){
+  if(!s||s.path!==path)return null;
+  const entry=sources.get(s.sourceId),rep=entry&&entry.plan.representations.find(x=>x.key===s.representation&&x.path===path&&x.mime===s.mime);
+  if(!rep||entry.meta.version!==s.sourceVersion)return null;
+  const group=byPath.get(path)||[],ch=entry.chapter===null?[]:byChapter.get(entry.chapter)||[],conflict=group.length!==1||new Set(ch).size>1;
+  // Unresolved routes may hide another owner. No normal write until resolved;
+  // unknown but not routed files remain visible in inventory, not auto assigned.
+  if(reviews.length)return null;
+  return {sourceId:s.sourceId,representation:s.representation,path,parallelPathApproved:true,conflict,conflictArchiveEligible:conflict,inventoryRevision:ledger.revision,routeRevision:table.revision};
+ }
+ function alternateClaim(s,context,derive,digest){
+  const c=claim(s.path,s);if(!c||!context||context.originalPath!==s.path||context.archivePath!==derive(s,digest)||context.archivePath===s.path)return null;
+  return {...c,path:context.archivePath,originalPath:s.path,conflict:byPath.has(context.archivePath),conflictArchiveApproved:true};
+ }
+ return {claim,alternateClaim,source:s=>sources.get(s)||null,reviews,revision:ledger.revision,routeRevision:table.revision};
+}
+
+function testV6ClaimIndex(build,R,F){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e"});
+ const source=(id,name,mime="text/plain",parent="src")=>({id,name,mime,version:"1",parents:[parent],epoch:"e"});
+ const rootId="root",mirrorId="mirror",binding={rootId,mirrorId,anchor:[{id:mirrorId,name:"小說"}]},rows={mirror:folder("mirror","小說","root"),src:folder("src","Gemini","root"),doc:source("doc","121_章.txt")};
+ const table={schema:1,revision:1,rules:[{key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:"小說/Test/01_章節/GEMINI_120章起",layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120}]};
+ const path=table.rules[0].destination+"/121_章_Gemini版.txt",s={sourceId:"doc",sourceVersion:"1",representation:"RAW",mime:"text/plain",path};
+ const ledger={scope:"user",phase:"LIVE",complete:true,rows,epoch:"e",revision:1};
+ const x=(l=ledger,t=table,b=binding)=>build(R,F,l,t,b,null);
+ ok("independent current claim",x().claim(path,s).conflict===false);
+ ok("partial inventory and moved mirror rejected",fails(()=>x({...ledger,complete:false}))&&fails(()=>x(ledger,table,{...binding,anchor:[{id:"mirror",name:"other"}]})));
+ ok("stale source version rejected",x().claim(path,{...s,sourceVersion:"2"})===null);
+ let collision=x({...ledger,rows:{...rows,other:source("other","121_另一章.txt")}});
+ ok("same chapter different name collision",collision.claim(path,s).conflict===true&&collision.claim(path,s).conflictArchiveEligible===true);
+ const nrows={...rows,doc:source("doc","121_章","application/vnd.google-apps.document"),other:source("other","121_章.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")};
+ ok("native companion collision",x({...ledger,rows:nrows}).claim(path,{...s,representation:"NATIVE_TEXT"}).conflict===true);
+ const alt=path.replace(".txt","_異版.txt"),ct={originalPath:path,archivePath:alt};
+ ok("alternate claim exact path",x().alternateClaim(s,ct,()=>alt,()=>null).conflict===false&&x().alternateClaim(s,{...ct,archivePath:"小說/else.txt"},()=>alt,()=>null)===null);
+ ok("unknown path not a new claim",x().claim("小說/other.txt",{...s,path:"小說/other.txt"})===null);
+ ok("mirror not a new source",x({...ledger,rows:{...rows,copy:source("copy","121_章.txt","text/plain","mirror")}}).source("copy")===null);
+ ok("unresolved matched route blocks publication",x({...ledger,rows:{...rows,other:source("other","unparsed.txt")}}).claim(path,s)===null);
+ return out;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.buildV6ClaimIndex=buildV6ClaimIndex;module.exports.testV6ClaimIndex=testV6ClaimIndex;}
