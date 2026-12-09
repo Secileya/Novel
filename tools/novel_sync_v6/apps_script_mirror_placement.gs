@@ -88,7 +88,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
 
 function novelV6DrivePlacementIO_(b,control,journal,budget,git){
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
- return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,control,journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
+ return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,guardV6LegacyMirrorControl(control,journal,()=>JSON.parse(PropertiesService.getScriptProperties().getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null")),journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
 }
 
 function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
@@ -162,6 +162,8 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
    return placement.gitToDrive(reopened,b,source).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===2;
   });
  }
+ test("actual mirror control gated by complete legacy import",()=>{let done=false,held=true,calls=0,binding={digest:H},j={isHeld:()=>held,legacyImportComplete:b=>!!b&&b.digest===H&&done},g=guardV6LegacyMirrorControl({read:()=>{calls++;return ctrl;}},j,()=>binding);if(g.read(path)!==null||calls!==0)return false;done=true;if(g.read(path)!==ctrl||calls!==1)return false;held=false;return g.read(path)===null;});
+ test("changed legacy snapshot during control read blocks grant",()=>{let binding={digest:H};const g=guardV6LegacyMirrorControl({read:()=>{binding={digest:"f".repeat(64)};return ctrl;}},{isHeld:()=>true,legacyImportComplete:()=>true},()=>binding);return g.read(path)===null;});
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6DrivePlacementIO,runV6DrivePlacementIOTests};if(require.main===module)console.log(JSON.stringify(runV6DrivePlacementIOTests(createV6DrivePlacementIO,require('./placement.js').createV6Placement(),require('./placement_journal.js').buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
@@ -209,4 +211,14 @@ function testV6LegacySnapshot(read){
  ok("permissions and parent position rechecked",fails(()=>read({...base,ownerOnly:()=>false},b))&&fails(()=>read({...base,meta:k=>({...base.meta(k),parents:["other"]})},b)));
  let changed=false;ok("source changes during read rejected",fails(()=>read({...base,meta:k=>({...base.meta(k),version:changed?"2":"1"}),read:()=>{changed=true;return base.read();}},b)));
  return out;
+}
+
+function guardV6LegacyMirrorControl(control,journal,readBinding){
+ return {read(path){
+  const b=readBinding();
+  if(!journal.isHeld()||!journal.legacyImportComplete(b))return null;
+  const grant=control.read(path);
+  if(JSON.stringify(b)!==JSON.stringify(readBinding())||!journal.legacyImportComplete(b))return null;
+  return grant;
+ }};
 }
