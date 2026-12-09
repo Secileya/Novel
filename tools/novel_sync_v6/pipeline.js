@@ -31,6 +31,11 @@ function createV6Pipeline(format,transfer,placement){
  }
  function githubStep(env,job){
   const placed=placement.gitToDrive(env.placementIO,env.mirrorBinding,job);
+  if(placed.status==="MIRROR_VERSION_PRESERVED"){
+   const p=placed.versionReceipt;
+   if(!p||p.originalPath!==job.path||p.path!==placement.mirrorVersionPath(job)||p.path!==placed.archivePath||p.blob!==job.blob||p.sha256!==job.sha256||p.bytes!==job.bytes||p.mime!==job.mime||p.sourceCommit!==job.commit||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true||p.authority!=="PRIVATE_MIRROR_VERSION"||p.canonSelected!==false)throw Error("V6_MIRROR_VERSION_RECEIPT");
+   return out("GIT_VERSION_AT_ADJACENT_DRIVE_PATH",{placement:placed,mirrorVersionProof:p});
+  }
   if(placed.status!=="CORRECT_LOCATION_VERIFIED")return out(placed.status,{placement:placed});
   const p=placed.receipt;
   if(!p||p.path!==job.path||p.blob!==job.blob||p.sha256!==job.sha256||p.bytes!==job.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_MIRROR_RECEIPT");
@@ -76,6 +81,10 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  const stub={...placement,driveToGit:(io,s)=>({status:"CONFLICT_ARCHIVED",archivePath:archive,conflictReceipt:{path:archive,originalPath:s.path,originalBlob:"e".repeat(40),commit:C,blob:B,sha256:s.sha256,bytes:s.bytes,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sourceStageKey:s.key,sourceStageObjectId:s.objectId,sourceStageVersion:s.destinationVersion,mime:s.mime,destinationReadbackVerified:true,destinationLocationVerified:true,authority:"PARALLEL_CONFLICT_ONLY",canonSelected:false}})};
  r=make(format,transfer,stub).driveStep(f.env,job);
  check("adjacent conflict receipt never becomes original route proof",r.status==="CONFLICT_EDITION_AT_ADJACENT_PATH"&&r.conflictProof.path===archive&&!r.auditProof&&r.overall==="PARTIAL");
+ const gj={provider:"github",repository:"Secileya/Novel",branch:"main",commit:C,blob:B,path,sha256:H,bytes:bytes.length,mime,mode:"100644"},gp=placement.mirrorVersionPath(gj);
+ const reverseStub={...placement,gitToDrive:()=>({status:"MIRROR_VERSION_PRESERVED",archivePath:gp,versionReceipt:{originalPath:path,path:gp,blob:B,sha256:H,bytes:bytes.length,mime,sourceCommit:C,destinationLocationVerified:true,destinationReadbackVerified:true,authority:"PRIVATE_MIRROR_VERSION",canonSelected:false}})};
+ r=make(format,transfer,reverseStub).githubStep({},gj);
+ check("adjacent Drive version has independent receipt not exact route proof",r.status==="GIT_VERSION_AT_ADJACENT_DRIVE_PATH"&&r.mirrorVersionProof.path===gp&&!r.auditProof&&r.overall==="PARTIAL");
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
