@@ -1,6 +1,6 @@
 /* V6 adapted (V5 historical branch unchanged): read-only join of independent Drive ledger and pinned Git tree. Proofs are trusted adapter observations, never document assertions. */
 function auditRuleBothWays(routeCore,mirrorAudit,input){
- const {ledger,rootId,mirrorRootId,mirrorPrefix,routeTable,git,history=[],proofs={},representationProofs={},nativeEvidence={},formatPolicy=null,artifactView=null,scope}=input;
+ const {ledger,rootId,mirrorRootId,mirrorPrefix,routeTable,git,history=[],proofs={},representationProofs={},nativeEvidence={},formatPolicy=null,artifactView=null,conflictReceipts=[],conflictPath=null,digestText=null,scope}=input;
  if(!ledger||!ledger.rows||typeof rootId!=="string"||typeof mirrorRootId!=="string"||typeof mirrorPrefix!=="string"||!Array.isArray(git)||!scope||!/^[a-f0-9]{40}$/.test(scope.gitCommit||""))throw Error("RULE_BIDIRECTIONAL_INPUT");
  const files=[],folders=Object.create(null),observed=[],locationReview=[],originReview=[],managedArtifacts=[];
  const rows=ledger.rows,live=r=>r&&r.epoch===ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),folder=r=>r.mime==="application/vnd.google-apps.folder";
@@ -77,12 +77,33 @@ function auditRuleBothWays(routeCore,mirrorAudit,input){
   if(v.complete&&row.status==="EXACT_AT_ROUTE"){row.nativeCompleteness="REPRESENTATIONS_VERIFIED";row.status="NATIVE_REPRESENTATIONS_VERIFIED";}
   else if(row.status==="EXACT_AT_ROUTE")row.status="NATIVE_REPRESENTATIONS_PARTIAL";
  }
+ // Conflict copies have their own lineage and state; never substitute them
+ // for the original route, or infer full native completeness from one export.
+ if(!Array.isArray(conflictReceipts))throw Error("V6_CONFLICT_RECEIPTS");
+ const conflictEditions=[],bySource=new Map(d2g.rows.map(x=>[x.id,x])),seenConflict=new Set(),duplicateConflict=new Set();
+ for(const e of conflictReceipts){if(e&&typeof e.path==="string"){if(seenConflict.has(e.path))duplicateConflict.add(e.path);seenConflict.add(e.path);}}
+ for(const e of conflictReceipts){
+  const report={sourceId:e&&e.sourceId,sourceVersion:e&&e.sourceVersion,representation:e&&e.representation,path:e&&e.path,originalPath:e&&e.originalPath,status:"CONFLICT_RECEIPT_REVIEW"};
+  const row=e&&bySource.get(e.sourceId),m=e&&rows[e.sourceId],p=e&&plans.get(e.sourceId),rep=p&&p.representations.find(x=>x.key===e.representation);
+  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
+  const witness=e&&e.kind==="VERIFIED_CONFLICT_EDITION"&&hex(e.intentKey)&&hex(e.sourceStageKey)&&hex(e.sha256)&&blob(e.commit)&&blob(e.blob)&&(e.originalBlob===null||blob(e.originalBlob))&&typeof e.sourceVersion==="string"&&/^[0-9]{1,40}$/.test(e.sourceVersion)&&Number.isSafeInteger(e.bytes)&&e.bytes>=0&&e.canonSelected===false&&e.authority==="PARALLEL_CONFLICT_ONLY"&&e.destinationReadbackVerified===true&&e.destinationLocationVerified===true&&typeof conflictPath==="function"&&typeof digestText==="function"&&e.path!==e.originalPath&&conflictPath({path:e.originalPath,sourceId:e.sourceId,sourceVersion:e.sourceVersion},digestText)===e.path;
+  if(witness&&!duplicateConflict.has(e.path)&&!pathOwners.has(e.path)){
+   const g=byPath.get(e.path),original=byPath.get(e.originalPath);
+   if(!g)report.status=coverage.gitTreeComplete&&coverage.scopeMatched?"CONFLICT_EDITION_MISSING":"CONFLICT_EDITION_NOT_OBSERVED";
+   else if(g.sha!==e.blob||g.size!==e.bytes)report.status="CONFLICT_EDITION_CHANGED";
+   else if(!row||!m||m.version!==e.sourceVersion||!rep||rep.path!==e.originalPath||rep.mime!==e.mime)report.status="HISTORICAL_CONFLICT_EDITION_AT_PATH";
+   else if(e.originalBlob===null?(original||!coverage.gitTreeComplete||!coverage.scopeMatched):(!original||original.sha!==e.originalBlob))report.status="CONFLICT_EDITION_AT_PATH_ORIGINAL_REVIEW";
+   else report.status="CONFLICT_EDITION_AT_PATH";
+  }
+  conflictEditions.push(report);
+  if(row){if(!row.conflictEditions)row.conflictEditions=[];row.conflictEditions.push(report);}
+ }
  d2g.counts={};for(const row of d2g.rows)d2g.counts[row.status]=(d2g.counts[row.status]||0)+1;
  if(d2g.rows.some(row=>row.status!=="EXACT_AT_ROUTE"&&row.status!=="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="PARTIAL_OR_REVIEW";
  else if(d2g.coverageComplete&&d2g.rows.length&&d2g.rows.some(row=>row.status==="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="ALL_ROUTED_REPRESENTATIONS_VERIFIED_IN_SCOPE";
  for(const item of managedArtifacts)if(item.status==="MANAGED_ARTIFACT_REVIEW")d2g.status="PARTIAL_OR_REVIEW";
  const g2d=mirrorAudit(git,observed,history,coverage);
- return {authority:"AUDIT_ONLY_NO_WRITES",gitCommit:scope.gitCommit,inventoryRevision:ledger.revision,coverage,driveToGit:d2g,gitToDrive:g2d,locationReview,originReview,managedArtifacts,overall:"PARTIAL",note:"Exact findings apply only to actual observed paths and version-bound representations; no publication or Canon authority."};
+ return {authority:"AUDIT_ONLY_NO_WRITES",gitCommit:scope.gitCommit,inventoryRevision:ledger.revision,coverage,driveToGit:d2g,gitToDrive:g2d,locationReview,originReview,managedArtifacts,conflictEditions,overall:"PARTIAL",note:"Exact findings apply only to actual observed paths and version-bound representations; no publication or Canon authority."};
 }
 function testRuleBothWays(run,R,M,F){
  const A="a".repeat(40),B="b".repeat(40),C="c".repeat(40),f=(id,name,parent,mime="text/plain")=>({id,name,parents:[parent],mime,version:"1",epoch:"e",status:"DISCOVERED_UNCLASSIFIED"}),folder=(id,name,parent)=>f(id,name,parent,"application/vnd.google-apps.folder");
@@ -131,6 +152,16 @@ function testRuleBothWays(run,R,M,F){
  let ar=exec(si);ok("private replica never becomes reverse source",!ar.driveToGit.rows.some(x=>x.id==="stage")&&ar.managedArtifacts.some(x=>x.id==="stage"&&x.status==="PRIVATE_REPLICA_VERIFIED"));
  ar=exec({...si,ledger:{...si.ledger,rows:{...si.ledger.rows,stage:{...st,version:"2",originMeta:{...st.originMeta,tags:{}}}}}});
  ok("edited or untagged known replica visible not republished",ar.managedArtifacts.some(x=>x.id==="stage"&&x.status==="MANAGED_ARTIFACT_REVIEW")&&!ar.driveToGit.rows.some(x=>x.id==="stage"));
+ if(F){
+  const alt=target.replace(/\.txt$/,"_Drive異版_v1_aaaaaaaaaaaaaaaaaaaaaaaa.txt"),cr={kind:"VERIFIED_CONFLICT_EDITION",intentKey:k,sourceStageKey:k,sourceId:"doc",sourceVersion:"1",representation:"RAW",path:alt,originalPath:target,originalBlob:C,commit:C,blob:B,sha256:k,bytes:10,mime:"text/plain",authority:"PARALLEL_CONFLICT_ONLY",canonSelected:false,destinationLocationVerified:true,destinationReadbackVerified:true};
+  const ci={...input,formatPolicy:F,conflictReceipts:[cr],conflictPath:()=>alt,digestText:()=>k,git:[...input.git,{path:alt,sha:B,size:10}]};
+  let x=exec(ci);ok("conflict edition visible but original route remains divergent",x.conflictEditions[0].status==="CONFLICT_EDITION_AT_PATH"&&x.driveToGit.rows.find(x=>x.id==="doc").status==="VERSION_DIFFERENCE");
+  ok("missing conflict edition never verified",exec({...ci,git:input.git}).conflictEditions[0].status==="CONFLICT_EDITION_MISSING");
+  ok("modified conflict edition detected",exec({...ci,git:[...input.git,{path:alt,sha:A,size:10}]}).conflictEditions[0].status==="CONFLICT_EDITION_CHANGED");
+  ok("changed original still preserves alternate as review",exec({...ci,git:ci.git.map(g=>g.path===target?{...g,sha:A}:g)}).conflictEditions[0].status==="CONFLICT_EDITION_AT_PATH_ORIGINAL_REVIEW");
+  ok("new source version keeps older conflict receipt historical",exec({...ci,ledger:{...ci.ledger,rows:{...rows,doc:{...rows.doc,version:"2"}}}}).conflictEditions[0].status==="HISTORICAL_CONFLICT_EDITION_AT_PATH");
+  ok("duplicate alternate receipts not trusted",exec({...ci,conflictReceipts:[cr,cr]}).conflictEditions.every(x=>x.status==="CONFLICT_RECEIPT_REVIEW"));
+ }
  return check;
 }
 if(typeof module!=='undefined')module.exports={auditRuleBothWays,testRuleBothWays};
