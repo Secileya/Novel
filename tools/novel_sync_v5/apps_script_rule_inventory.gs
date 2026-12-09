@@ -79,7 +79,8 @@ function novelRuleUpgradePublishInventoryReport(){
       }else if(props.getProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL'))throw Error('previous route binding removed; review required');
       var artifact=nsV6InventoryArtifactView_(cfg,true);
       var snap=c.core.report(inventory.state,cfg,table,{after:null,limit:Math.max(1,Object.keys(inventory.state.rows).length),fullSnapshot:true,artifactView:artifact.artifactView});
-      if(artifact.artifactView)snap.artifactReceiptRevision=artifact.artifactView.revision;
+      if(artifact.artifactView&&artifact.artifactView.revision!==undefined)snap.artifactReceiptRevision=artifact.artifactView.revision;
+      if(artifact.artifactView&&artifact.artifactView.mirrorRevision!==undefined)snap.mirrorReceiptRevision=artifact.artifactView.mirrorRevision;
       snap.routeMode=routeMode;
       if(seal)snap.routeTableDigest=seal.digest;
       var reportIO={
@@ -131,6 +132,19 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
    }
    artifactView={verifiedBinding:true,writerId:b.writerId,folderId:b.folderId,revision:h.state.revision,receipts};
   }
+  if(lane==="placement"&&withReceipts){
+   const state=store.load(),mirrorReceipts=Object.create(null);
+   if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
+   for(const [k,j] of Object.entries(state.state.rows)){
+    if(!j||j.operation!=="G2D_VERSION_CREATE")continue;
+    if(j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(mirrorReceipts,j.objectId))throw Error("V6_MIRROR_ARTIFACT_COLLISION");
+    const rk=io.digest(S.canonical(["V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
+    if(r&&(r.kind!=="VERIFIED_MIRROR_VERSION"||r.id!==j.objectId||r.intentKey!==k||r.path!==j.path))throw Error("V6_MIRROR_ARTIFACT_RECEIPT");
+    if(artifactView&&artifactView.receipts&&Object.prototype.hasOwnProperty.call(artifactView.receipts,j.objectId))throw Error("V6_ARTIFACT_LANE_COLLISION");
+    mirrorReceipts[j.objectId]={intent:j,receipt:r};
+   }
+   artifactView={...artifactView,mirrorVerifiedBinding:true,mirrorWriterId:b.writerId,mirrorRevision:h.state.revision,mirrorReceipts};
+  }
  }
  return {verified,artifactView};
 }
@@ -161,6 +175,11 @@ function testV6ArtifactBindings(read,S){
  ok("wrong private folder blocked",fail(()=>read(S,cfg,{...env,privateFolder:()=>false},true)));
  ok("changed root binding blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,rootId:"else"}},env,true)));
  ok("changed stage folder seal blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,folderId:"else"}},env,true)));
+ const mb={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"placement",anchor:[{id:"mirror",name:"小說"}]},ms=digest(S.canonical(mb)),mk="b".repeat(64),mi={key:mk,operation:"G2D_VERSION_CREATE",objectId:"copy",path:"小說/Test/原稿.txt"},mr={kind:"VERIFIED_MIRROR_VERSION",id:"copy",intentKey:mk,path:mi.path},rk=digest(S.canonical(["V6_MIRROR_VERSION_RECEIPT",mk]));
+ S.build(io,"v6_placement_intents").transaction(null,()=>({schema:1,scope:"v6_placement_intents",revision:0,binding:ms,rows:{[mk]:mi,[rk]:mr},receipts:{}}));io.setHead("v6_placement_binding",{digest:ms});
+ const both=read(S,{...cfg,v6PlacementBinding:mb},env,true).artifactView;
+ ok("placement version receipts read independently of transfer stage",both.mirrorReceipts.copy.receipt.id==="copy"&&both.receipts.stage.objectId==="stage");
+ ok("placement-only configuration retains version identity",read(S,{writerId:"writer",rootId:"root",v6PlacementBinding:mb},env,true).artifactView.mirrorReceipts.copy.intent.key===mk);
  heads.delete("v6_transfer_binding");ok("lost seal blocks exclusion",fail(()=>read(S,cfg,env,true)));
  return tests;
 }
