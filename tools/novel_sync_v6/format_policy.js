@@ -25,8 +25,23 @@ function createV6FormatPolicy(){
   }
   return {status:"PLANNED",sourceId:meta.id,sourceVersion:meta.version,sourceMime:meta.mime,retainSource:true,authority:"NO_PUBLICATION",representations:reps,requiredNativeEvidence:isDoc?["nativeOriginal","textStructure","attachments","revisionCoverage"]:[],reading,readingAuthority:"DERIVED_ONLY",writes:[]};
  }
+ function planPrivate(meta){
+  const hold=reason=>({status:"REVIEW_REQUIRED",reason,retainSource:true,authority:"NO_PUBLICATION",writes:[]});
+  if(!meta||typeof meta.id!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(meta.id)||!version(meta.version)||meta.trashed!==false||typeof meta.mime!=="string"||typeof meta.name!=="string")return hold("SOURCE_METADATA");
+  const base="PRIVATE/"+meta.id+"/"+meta.version+"/";
+  let reps,requiredNativeEvidence=[];
+  if(meta.mime===DOC){
+   reps=[{key:"NATIVE_TEXT",mime:"text/plain",path:base+"text.txt",method:"EXPORT"},{key:"NATIVE_DOCX",mime:DOCX,path:base+"document.docx",method:"EXPORT"}];
+   requiredNativeEvidence=["nativeOriginal","textStructure","attachments","revisionCoverage"];
+  }else{
+   if(meta.mime.startsWith("application/vnd.google-apps.")||!/^[a-zA-Z0-9!# function verify(p,observations,nativeEvidence,claims){^_.+*-]+\/[a-zA-Z0-9!# function verify(p,observations,nativeEvidence,claims){^_.+*-]+$/.test(meta.mime))return hold("PRIVATE_NATIVE_OR_MIME_REVIEW");
+   const ext=extension(meta.name),safe=ext&&ext.length<=12?ext:"bin";
+   reps=[{key:RAW,mime:meta.mime,path:base+"raw."+safe,method:"DOWNLOAD"}];
+  }
+  return {status:"PLANNED",sourceId:meta.id,sourceVersion:meta.version,sourceMime:meta.mime,retainSource:true,authority:"NO_PUBLICATION",privateOnly:true,representations:reps,requiredNativeEvidence,reading:"NOT_CLASSIFIED",writes:[]};
+ }
  function verify(p,observations,nativeEvidence,claims){
-  if(!p||p.status!=="PLANNED"||!Array.isArray(observations)||!Array.isArray(claims))return {status:"REVIEW_REQUIRED",complete:false};
+  if(!p||p.status!=="PLANNED"||p.privateOnly===true||!Array.isArray(observations)||!Array.isArray(claims))return {status:"REVIEW_REQUIRED",complete:false};
   const problems=[];
   for(const rep of p.representations){
    const o=observations.filter(x=>x&&x.key===rep.key),c=claims.filter(x=>x&&x.path===rep.path);
@@ -45,7 +60,7 @@ function createV6FormatPolicy(){
   }
   return {status:problems.length?"PARTIAL":"REPRESENTATIONS_VERIFIED",complete:problems.length===0,problems,overall:"PARTIAL",reading:"NOT_VERIFIED",authority:"NO_PUBLICATION"};
  }
- return {plan,verify};
+ return {plan,planPrivate,verify};
 }
 
 function runV6FormatTests(make){
@@ -75,6 +90,11 @@ function runV6FormatTests(make){
  check("revision omission fails",!f.verify(p,obs,{...ev,revisionCoverage:null},claims).complete);
  check("same length different text bytes fail",!f.verify(p,[{...obs[0],destinationSha256:"b".repeat(64)},obs[1]],ev,claims).complete);
  check("all representation proofs not global completion",f.verify(p,obs,ev,claims).complete&&f.verify(p,obs,ev,claims).overall==="PARTIAL");
+ const pending=f.planPrivate({...base,trashed:false});
+ check("unclassified native privately planned without route",pending.privateOnly===true&&pending.representations.length===2&&pending.representations.every(r=>r.path.startsWith("PRIVATE/"))&&pending.authority==="NO_PUBLICATION");
+ check("private unknown blob retains original MIME",f.planPrivate({...base,trashed:false,mime:"application/x-custom",name:"奇怪檔.unknown"}).representations[0].mime==="application/x-custom");
+ check("private plan cannot become public format completion",!f.verify(pending,obs,ev,claims).complete);
+ check("shortcut not copied as raw",f.planPrivate({...base,trashed:false,mime:"application/vnd.google-apps.shortcut"}).status==="REVIEW_REQUIRED");
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6FormatPolicy,runV6FormatTests};if(require.main===module)console.log(JSON.stringify(runV6FormatTests(createV6FormatPolicy)));}
