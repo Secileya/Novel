@@ -91,7 +91,7 @@ function createV6Placement(){
   const s=source(request);if(s.provider!=="drive")throw Error("V6_DIRECTION");
   return io.lock(()=>{
    const grant=io.publicationGrant(s);
-   const allowed=g=>g&&g.explicitOwnerApproval===true&&g.contentReviewed===true&&g.metadataReviewed===true&&g.thirdPartyRightsReviewed===true&&g.sourceId===s.sourceId&&g.sourceVersion===s.sourceVersion&&g.representation===s.representation&&g.path===s.path&&g.sha256===s.sha256&&g.mime===s.mime&&g.bytes===s.bytes&&g.repository==="Secileya/Novel"&&g.branch==="main"&&g.layer==="PARALLEL_SOURCE_ONLY"&&g.canonWrite===false&&Number.isSafeInteger(g.revision)&&g.revision>0;
+   const allowed=g=>g&&g.explicitOwnerApproval===true&&((!g.grantKind||g.grantKind==="EXACT_REVIEW")&&g.contentReviewed===true||g.grantKind==="CONTINUING_SCOPE"&&g.futureAuthorContentApproved===true&&g.automaticScreeningPassed===true&&h64(g.policyDigest)&&id(g.scopeRuleId)&&id(g.routeKey)&&Number.isSafeInteger(g.routeRevision)&&g.routeRevision>0)&&g.metadataReviewed===true&&g.thirdPartyRightsReviewed===true&&g.sourceId===s.sourceId&&g.sourceVersion===s.sourceVersion&&g.representation===s.representation&&g.path===s.path&&g.sha256===s.sha256&&g.mime===s.mime&&g.bytes===s.bytes&&g.repository==="Secileya/Novel"&&g.branch==="main"&&g.layer==="PARALLEL_SOURCE_ONLY"&&g.canonWrite===false&&Number.isSafeInteger(g.revision)&&g.revision>0;
    if(!allowed(grant))return result("PUBLICATION_APPROVAL_REQUIRED");
    const c=io.claim(s.path);
    if(!c||c.conflict!==false||c.sourceId!==s.sourceId||c.representation!==s.representation||c.path!==s.path||c.parallelPathApproved!==true)return result("ROUTE_CLAIM_REVIEW");
@@ -121,7 +121,7 @@ function createV6Placement(){
  return {locate,gitToDrive,driveToGit};
 }
 
-function runV6PlacementTests(make){
+function runV6PlacementTests(make,scopeAuthority){
  const E=make(),tests=[],test=(n,f)=>{if(!f())throw Error(n);tests.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}};
  const H="a".repeat(64),G="b".repeat(40),C="c".repeat(40),path="小說/作品/01_章節/120_測試.txt",raw=[0,255,13,10];
  const digest=b=>JSON.stringify(b)===JSON.stringify(raw)?H:"f".repeat(64),gitBlob=b=>JSON.stringify(b)===JSON.stringify(raw)?G:"e".repeat(40);
@@ -163,6 +163,14 @@ function runV6PlacementTests(make){
  test("lost Git response recovers exact path",()=>{let f=forward(),c=f.io.createGitOnly;f.io.createGitOnly=x=>{c(x);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=c;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("sorted durable Git intent resumes after interrupted create",()=>{let f=forward(),create=f.io.createGitOnly;f.io.putIntent=(k,v)=>f.j.set(k,Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])));f.io.createGitOnly=()=>{throw Error("interrupted");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=create;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("stage mismatch blocked",()=>{let f=forward();f.io.readPrivateStage=()=>({objectId:"bad"});return fail(()=>E.driveToGit(f.io,d))&&f.writes===0;});
+ if(scopeAuthority){
+  const policy={schema:1,repository:"Secileya/Novel",branch:"main",revision:1,rules:[{id:"scope",effect:"allow",kind:"folder",sourceId:"folder",parentId:"root",sourceName:"創作",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,projectId:"p",lineId:"l",routeKey:"route",destinationPrefix:"小說/作品/01_章節",representations:["RAW"],mimes:["text/plain"],maxBytes:20*1024*1024}]};
+  const evidence={liveVerified:true,ancestryVerified:true,sourceId:d.sourceId,sourceVersion:d.sourceVersion,sha256:H,bytes:d.bytes,mime:d.mime,representation:d.representation,path:d.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:d.sourceId,version:d.sourceVersion,name:"120_測試.txt",parentId:"folder"},ancestors:[{id:"folder",parentId:"root",name:"創作"}],screening:{passed:true,sha256:H,mime:d.mime,representation:d.representation,bytes:d.bytes},route:{status:"ROUTED",authority:"ROUTING_ONLY",revision:1,routeKey:"route",projectId:"p",lineId:"l",representation:d.representation,path:d.path}};
+  const grant=(p=policy,x=evidence)=>scopeAuthority.issue(p,{revision:p.revision,digest:H},d,x).grant;
+  test("actual continuing authority integrates with create-only placement",()=>{let f=forward();f.grant=grant();return f.grant&&f.grant.contentReviewed===undefined&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
+  test("continuing grant rechecked on revocation",()=>{let f=forward();f.grant=grant();f.io.reserve=()=>{f.grant=grant({...policy,revision:2,rules:[]});};return E.driveToGit(f.io,d).status==="WRITE_RECHECK_REQUIRED"&&f.writes===0;});
+  test("scope grant without current screening denied",()=>{let f=forward();f.grant={...grant(),automaticScreeningPassed:false};return E.driveToGit(f.io,d).status==="PUBLICATION_APPROVAL_REQUIRED"&&f.writes===0;});
+ }
  return tests;
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={createV6Placement,runV6PlacementTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementTests(createV6Placement)));}
+if(typeof module!=='undefined'&&module.exports){module.exports={createV6Placement,runV6PlacementTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementTests(createV6Placement,require('../novel_sync_v5/scope_authority.js').createV6ScopeAuthority())));}
