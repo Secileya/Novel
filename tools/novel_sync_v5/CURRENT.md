@@ -1,5 +1,13 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 明確分代，第四批：傳輸前格式策略（現行施工停點）
+
+作者指出本次精簡重構應作為 V6，須明確區分正式 V3、歷史 V4/V5、V6 移植/改良/新建/實際整合模組。新分支 development/novel-sync-v6 從 149c72719b87c6d3bb6b03a28c5455c6114582dd 建立；原 development/novel-sync-v5 保留，不再作 V6 新施工分支。既有 tools/novel_sync_v5 模組是可重用來源，不能因分支繼承就視為全部納入正式 V6；新建程式放 tools/novel_sync_v6。此 CURRENT.md 保留既有入口以免舊連結斷裂。正式 V3/A/B/觸發器、Canon、原件、路由授權及費用未更動。
+
+- 實際讀取私人 V3 隔離編輯器讀回備份，確認 nsDriveBytes_ 原生 Docs 只匯出 text/plain、其他 native 明確拒絕，非 native 走 getBlob().getBytes()，前後皆受 NS.maxBytes 限制；nsGitBytes_ 解碼後驗 Git blob SHA；nsReverse_ / nsForward_ / nsDiscover_ / nsWriteMain_ 的實際傳輸呼叫關係已重查。此輪僅依段落讀回辨識函式，未重新重建/雜湊完整備份，未驗證當前線上 V3。V5 rule_upgrade_core.js 仍將 native_text 固定路由至 TXT；reading.js 限文字及 HTML 衍生；provenance.js 使用 exact raw bytes receipts，不可直接當 native 多表示證明。
+- 14a97f93e895e6511de23fb3dd8f195b1fcb8f10：新增 tools/novel_sync_v6/format_policy.js（V6 新建純核心，無 I/O、無公開授權）。在已核定 route 之後、寫入之前計畫原件表示；Google Docs 候選保留 native 原件，TXT + DOCX 各自獨立匯出/目的地候選，附件、結構、原件、修訂覆蓋另需證據；非 native 依 MIME/副檔名保留 raw，不改編碼/格式。來源 ID/version 前後一致、每種表示 SHA256/bytes/實際位置/目的地 claim 逐項核對，碰撞/來源變更/缺證據停在 PARTIAL；未知 MIME 或未路由來源保留待核，未擴張公開授權。候選 DOCX 同名伴隨檔須核定 claim，尚未接入正式路由/寫入；非 Docs native 目前待映射。22/22 合成測試在 JS 執行環境通過，提交後完整原文讀回一致；非實際 GAS/Drive 傳輸驗收。Google 官方匯出 MIME 清單及 files.export 10MB 限制已核對，不能視為原生修訂史或所有格式的完整等價。
+- 下一步：為既有 V3 的 nsStableRead_/nsDriveBytes_/nsPreserveNative_/nsUpload_/nsWriteMain_ 建立 V6 專用、可測試、有界多表示 adapter（保留舊 V3 不改），處理 native 原件保全、實際結構/附件/版本證據及超過 export 限制的明確例外；接入雙向稽核、路由 companion claim、持久意圖/修復及 no-echo。逐項處理格式與閱讀層，不把 TXT 或 DOCX 單獨當原生 Docs 完整備份；方九莉雅 36 輪原生/文字表示差異仍待真實回歸。閱讀原則：原件先存、衍生版後建；文字/結構/實際渲染與索引全閘門不變。整體 PARTIAL。
+
 ## 2026-12-09｜精簡升級第三批：雙向位置差分與清冊分片（最新施工停點）
 
 作者要求繼續，並詢問共享硬碟、8MiB清冊、正式V3/GAS驗收及排版格式的實際解法。現行決策不變：保留V3傳輸基礎，僅吸收可用V5模組，不重裝舊統一候選、不內建AI、不另開付費服務。
