@@ -73,3 +73,52 @@ function runV6JournalTests(make,S){
  return results;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6TransferJournal,runV6JournalTests};if(require.main===module)console.log(JSON.stringify(runV6JournalTests(buildV6TransferJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
+
+/* V6 selective read-only receipt reader for an already-held placement lock. */
+function readV6TransferReceiptUnderLock(S,io,b,key,held,verifyPrivateFolders){
+ const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ if(typeof held!=="function"||held()!==true||typeof verifyPrivateFolders!=="function"||!hex(key)||!b||!id(b.writerId)||!id(b.rootId)||!id(b.folderId)||!id(b.journalFolderId)||new Set([b.rootId,b.folderId,b.journalFolderId]).size!==3||verifyPrivateFolders(b)!==true)throw Error("V6_TRANSFER_RECEIPT_BINDING");
+ const identity={writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId},seal=io.digest(S.canonical(identity));
+ const store=S.build(io,"v6_transfer_journal"),h=store.loadHeader(),p=io.head("v6_transfer_binding");
+ if(!hex(seal)||!h||h.state.binding!==seal||!p||p.digest!==seal)throw Error("V6_TRANSFER_RECEIPT_SEAL");
+ const selected=store.loadKeys([key]);
+ if(!selected||selected.state.revision!==h.state.revision||S.canonical(selected.ptr)!==S.canonical(h.ptr)||held()!==true)throw Error("V6_TRANSFER_RECEIPT_RACE");
+ const r=selected.state.rows[key];
+ if(!r)return null;
+ if(r.key!==key||r.status!=="PRIVATE_VERIFIED"||!id(r.objectId)||!hex(r.sha256)||typeof r.destinationVersion!=="string"||!/^[0-9]{1,40}$/.test(r.destinationVersion))throw Error("V6_TRANSFER_RECEIPT_UNVERIFIED");
+ return r;
+}
+
+function novelV6ReadTransferReceiptUnderLock_(b,key,held){
+ if(typeof held!=="function"||held()!==true||!b||b.writerId!==ScriptApp.getScriptId())throw Error("V6_TRANSFER_RECEIPT_WRITER");
+ const verify=x=>{
+  function privateFolder(id,parent){
+   const m=novelV5Call_("drive",()=>Drive.Files.get(id,{fields:"id,mimeType,parents,ownedByMe,shared,trashed,driveId",supportsAllDrives:true}));
+   if(!m||m.id!==id||m.mimeType!=="application/vnd.google-apps.folder"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||parent&&(!m.parents||m.parents.length!==1||m.parents[0]!==parent))return false;
+   const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));
+   return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";
+  }
+  const root=novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"}));
+  return !!(root&&root.id===x.rootId&&privateFolder(x.folderId,x.rootId)&&privateFolder(x.journalFolderId));
+ };
+ return readV6TransferReceiptUnderLock(NovelV5Store,novelV5PrivateIO_(b.journalFolderId,b.writerId),b,key,held,verify);
+}
+
+function testV6TransferReceiptReader(read,make,S){
+ const tests=[],ok=(n,x)=>{if(!x)throw Error(n);tests.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const b={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"control",allowInitialize:true},key="a".repeat(64),row={status:"WRITE_INTENT",key,objectId:"stage",sourceId:"source",sourceVersion:"1",sha256:"b".repeat(64),path:"小說/作品/章節.txt"};
+ let f={objects:new Map(),heads:new Map(),seq:0,held:false,gets:0};
+ const io={digest,lock:fn=>{if(f.held)throw Error("nested lock");f.held=true;try{return fn();}finally{f.held=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{let id="o"+(++f.seq);f.objects.set(id,v);return id;},get:id=>{f.gets++;return f.objects.get(id);}};
+ const j=make(S,io,b);j.lock(()=>j.put(key,row));
+ const readIt=(k=key,verify=()=>true)=>read(S,io,b,k,()=>f.held,verify);
+ ok("unverified intent not usable",io.lock(()=>fails(()=>readIt())));
+ j.lock(()=>j.put(key,{...row,status:"PRIVATE_VERIFIED",destinationVersion:"1"}));
+ f.gets=0;ok("verified receipt selective read under existing lock",io.lock(()=>readIt().objectId==="stage")&&f.gets<6);
+ ok("unknown receipt is absent",io.lock(()=>readIt("c".repeat(64))===null));
+ ok("private binding must remain verified",io.lock(()=>fails(()=>readIt(key,()=>false))));
+ ok("no unlocked read",fails(()=>readIt()));
+ f.heads.delete("v6_transfer_binding");ok("lost seal blocks receipt",io.lock(()=>fails(()=>readIt())));
+ return tests;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.readV6TransferReceiptUnderLock=readV6TransferReceiptUnderLock;module.exports.testV6TransferReceiptReader=testV6TransferReceiptReader;if(require.main===module)console.log(JSON.stringify(testV6TransferReceiptReader(readV6TransferReceiptUnderLock,buildV6TransferJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
