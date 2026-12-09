@@ -19,7 +19,8 @@ function row(item,epoch){
  if(!item||!goodId(item.id)||typeof item.version!=='string'||!item.version||!Array.isArray(item.parents)||item.parents.some(p=>!goodId(p)))throw Error('invalid metadata');
  var r={id:item.id,version:item.version,parents:item.parents.slice(),mime:item.mime||null,name:item.name||null,driveId:item.driveId||null,shortcut:item.shortcut||null,epoch,status:'DISCOVERED_UNCLASSIFIED'};if(item.originMeta)r.originMeta=cp(item.originMeta);return r;
 }
-function sameMeta(a,b){return a.version===b.version&&a.mime===b.mime&&a.name===b.name&&a.driveId===b.driveId&&JSON.stringify(a.originMeta||null)===JSON.stringify(b.originMeta||null)&&JSON.stringify(a.shortcut)===JSON.stringify(b.shortcut)&&JSON.stringify(a.parents.slice().sort())===JSON.stringify(b.parents.slice().sort());}
+function canonicalMeta(x){if(x===null||typeof x!=='object')return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(canonicalMeta).join(',')+']';return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonicalMeta(x[k])).join(',')+'}';}
+function sameMeta(a,b){return a.version===b.version&&a.mime===b.mime&&a.name===b.name&&a.driveId===b.driveId&&canonicalMeta(a.originMeta||null)===canonicalMeta(b.originMeta||null)&&canonicalMeta(a.shortcut)===canonicalMeta(b.shortcut)&&JSON.stringify(a.parents.slice().sort())===JSON.stringify(b.parents.slice().sort());}
 function retainWork(old,r){
  if(!old)return r;
  if(old.workReceipts)r.workReceipts=cp(old.workReceipts);
