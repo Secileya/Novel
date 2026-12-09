@@ -36,7 +36,18 @@ function createV6ReadingStore(reader){
    return save(env,b,key,template,bytes,current);
   });
  }
- return {edition};
+ function index(env,b,scope,codec){
+  if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024||!env.indexApproved)return out("READING_INDEX_POLICY_REQUIRED");
+  return env.stageIO.lock(()=>{
+   if(!env.indexApproved(scope)||!env.targetIO.checkBinding(b))return out("READING_INDEX_POLICY_REQUIRED");
+   const j=env.journal,plan=v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId);
+   if(plan.entries.length>500)return out("READING_INDEX_REQUIRES_PAGING",{entries:plan.entries.length});
+   const signature=env.targetIO.digestText(j.canonical(plan)),key=env.targetIO.digestText(j.canonical(["V6_READING_INDEX",b.writerId,b.folderId,signature])),bytes=codec.encode(v6RenderReadingIndex(plan)),sha256=env.targetIO.digestBytes(bytes);
+   const template={key,kind:"INDEX",authority:"DERIVED_ONLY",projectId:scope.projectId,lineId:scope.lineId,editionId:scope.editionId,signature,entryCount:plan.entries.length,highestKnownChapter:plan.highestKnownChapter,name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
+   return save(env,b,key,template,bytes,()=>env.indexApproved(scope)&&env.targetIO.checkBinding(b)&&env.targetIO.digestText(j.canonical(v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId)))===signature);
+  });
+ }
+ return {edition,index};
 }
 
 function testV6ReadingStore(make,build,S){
@@ -57,5 +68,35 @@ function testV6ReadingStore(make,build,S){
  f=fixture();const write=f.env.targetIO.createPrivate;f.env.targetIO.createPrivate=(...a)=>{write(...a);throw Error("lost response")};ok("lost write recovered from reserved ID",fail(()=>f.step())&&f.step().status==="READING_EDITION_BYTES_VERIFIED"&&f.writes===1);
  f=fixture();f.p={...f.p,readingApproved:false};ok("unapproved profile no writes",f.step().status==="READING_PROFILE_OR_TARGET_REVIEW"&&f.writes===0);
  f=fixture();f.version="2";ok("changed source held",f.step().status==="READING_SOURCE_CHANGED"&&f.writes===0);
+ return out;
+}
+
+function v6ReadingIndexPlan(rows,projectId,lineId,editionId){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(![projectId,lineId,editionId].every(id)||!Array.isArray(rows)||rows.length>50000)throw Error("V6_INDEX_SCOPE");
+ const entries=rows.filter(r=>r.kind==="EDITION"&&r.projectId===projectId&&r.lineId===lineId&&r.editionId===editionId),keys=new Set(),objects=new Set();
+ for(const r of entries){if(!hex(r.key)||keys.has(r.key)||!id(r.objectId)||objects.has(r.objectId)||!id(r.sourceId)||!id(r.sourceStageId)||!hex(r.sourceSha256)||!hex(r.sha256)||!["WRITE_INTENT","VERIFIED"].includes(r.phase)||r.authority!=="DERIVED_ONLY"||!/^[0-9]{1,40}$/.test(r.sourceVersion)||!r.path.startsWith("小說/")||r.chapter!==null&&(!Number.isSafeInteger(r.chapter)||r.chapter<1))throw Error("V6_INDEX_ENTRY");keys.add(r.key);objects.add(r.objectId);}
+ const cmp=(a,b)=>a===b?0:a<b?-1:1,versionCmp=(a,b)=>{a=a.replace(/^0+(?=\d)/,"");b=b.replace(/^0+(?=\d)/,"");return a.length-b.length||cmp(a,b);};
+ const max=new Map();for(const r of entries){const v=max.get(r.sourceId);if(!v||versionCmp(v,r.sourceVersion)<0)max.set(r.sourceId,r.sourceVersion);}
+ const distinct=new Map();for(const r of entries){if(r.chapter===null||versionCmp(r.sourceVersion,max.get(r.sourceId))!==0)continue;const s=distinct.get(r.chapter)||new Set();s.add(r.sourceId);distinct.set(r.chapter,s);}
+ const sorted=entries.sort((a,b)=>(a.chapter??Number.MAX_SAFE_INTEGER)-(b.chapter??Number.MAX_SAFE_INTEGER)||cmp(a.path,b.path)||cmp(a.sourceId,b.sourceId)||versionCmp(b.sourceVersion,a.sourceVersion)||cmp(a.key,b.key)).map(r=>({key:r.key,path:r.path,chapter:r.chapter,category:r.category,sourceId:r.sourceId,sourceVersion:r.sourceVersion,sourceStageId:r.sourceStageId,sourceSha256:r.sourceSha256,objectId:r.objectId,phase:r.phase,sha256:r.sha256,destinationVersion:r.destinationVersion||null,latestKnown:versionCmp(r.sourceVersion,max.get(r.sourceId))===0,chapterConflict:r.chapter!==null&&distinct.get(r.chapter)?.size>1}));
+ const chapters=sorted.filter(r=>r.latestKnown&&r.phase==="VERIFIED"&&r.chapter!==null).map(r=>r.chapter);
+ return {projectId,lineId,editionId,entries:sorted,highestKnownChapter:chapters.length?Math.max(...chapters):null,authority:"DERIVED_ONLY",coverage:"READING_JOURNAL_ONLY_NOT_FULL_LIBRARY"};
+}
+
+function v6RenderReadingIndex(plan){
+ const e=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),link=(id,label)=>'<a href="https://drive.google.com/open?id='+e(id)+'">'+label+'</a>';
+ return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;"><title>作品閱讀索引</title><style>body{max-width:52rem;margin:2rem auto;padding:0 1rem;font:16px/1.8 sans-serif;overflow-wrap:anywhere}li{margin:1rem 0}small{opacity:.8}</style></head><body><h1>'+e(plan.projectId)+' / '+e(plan.lineId)+' / '+e(plan.editionId)+'</h1><p>私人衍生索引。最高已保存章號：'+e(plan.highestKnownChapter??"無")+'。此索引只涵蓋閱讀日誌，不代表完整作品或目前來源版本，不具Canon權限。人工修改與當前可讀性需重核。</p><ol>'+plan.entries.map(r=>'<li>'+e(r.path)+'<br><small>版本 '+e(r.sourceVersion)+'｜'+(r.latestKnown?"日誌最新":"歷史")+(r.chapterConflict?"｜同章多來源，待核":"")+'｜'+e(r.phase)+'</small><br>'+link(r.sourceStageId,"保存原件")+(r.phase==="VERIFIED"?" · "+link(r.objectId,"曾核驗閱讀版"):" · 閱讀版尚未驗證")+'</li>').join("")+'</ol></body></html>';
+}
+
+function testV6ReadingIndex(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},r={kind:"EDITION",projectId:"p",lineId:"l",editionId:"e",authority:"DERIVED_ONLY",key:"a".repeat(64),objectId:"one",sourceId:"src",sourceStageId:"raw",sourceSha256:"b".repeat(64),sha256:"c".repeat(64),phase:"VERIFIED",destinationVersion:"1",sourceVersion:"9",path:"小說/作品/第2章.txt",chapter:2,category:"chapter"};
+ const rows=[r,{...r,key:"d".repeat(64),objectId:"two",sourceVersion:"10"},{...r,key:"e".repeat(64),objectId:"three",sourceId:"other",chapter:2,sourceVersion:"1"},{...r,key:"f".repeat(64),objectId:"four",chapter:10,sourceId:"new",phase:"WRITE_INTENT",path:"小說/作品/第10章.txt"},{...r,key:"1".repeat(64),objectId:"five",editionId:"other",chapter:99}];
+ const p=v6ReadingIndexPlan(rows,"p","l","e"),html=v6RenderReadingIndex(p);
+ ok("separate branch and edition",p.entries.length===4&&p.highestKnownChapter===2);
+ ok("numeric revision, not lexical",p.entries.find(x=>x.objectId==="two").latestKnown&&!p.entries.find(x=>x.objectId==="one").latestKnown);
+ ok("same chapter different sources retained",p.entries.filter(x=>x.chapterConflict).length===3);
+ ok("pending edition no reading link",!html.includes("id=four")&&html.includes("尚未驗證"));
+ ok("stable numerical chapter order",p.entries[3].chapter===10);
  return out;
 }
