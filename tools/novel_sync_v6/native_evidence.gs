@@ -75,6 +75,7 @@ function createV6NativeEvidence(inspect,plan){
    if(job.kind==="STRUCTURE"||job.kind==="IMAGE"){
     const d=io.document(job.sourceId);if(d.documentId!==job.sourceId)throw Error("V6_EVIDENCE_DOCUMENT_ID");
     const structure=inspect(d,io.digestText),p=plan(d);summary={structureSha256:structure.sha256,docsRevision:d.revisionId,imageLocators:p.images.map(x=>x.locator),unresolved:p.unresolved};
+    if(v6NativeCanonical(summary).length>131072)return out("EVIDENCE_MANIFEST_TOO_LARGE");
     if(job.kind==="STRUCTURE"){mime="application/json";bytes=io.encode(v6NativeCanonical(p.sanitized));}
     else {
      const list=p.images.filter(x=>x.locator===item);
@@ -93,6 +94,7 @@ function createV6NativeEvidence(inspect,plan){
      if(typeof token!=="string"||seen.has(token))throw Error("V6_REVISION_CURSOR");seen.add(token);
     }
     summary={revisionIds:rows.map(x=>x.id),apiPagesComplete:true,providerHistoryMayBeIncomplete:true};
+    if(v6NativeCanonical(summary).length>131072)return out("REVISION_MANIFEST_TOO_LARGE");
     mime="application/json";bytes=io.encode(v6NativeCanonical({sourceId:job.sourceId,sourceVersion:job.sourceVersion,revisions:rows,providerHistoryMayBeIncomplete:true}));
    }else{
     const r=io.revision(job.sourceId,job.revisionId),url=r&&r.exportLinks&&r.exportLinks[DOCX];
@@ -141,5 +143,54 @@ function testV6NativeEvidence(make,inspect,plan){
  f=fixture();let save=f.io.createPrivate;f.io.createPrivate=(...x)=>{save(...x);throw Error("lost response")};ok("lost binary write response recovered from reserved identity",fail(()=>engine.step(f.io,b,job))&&engine.step(f.io,b,job).status==="EVIDENCE_VERIFIED"&&f.writes===1);
  f=fixture();r=engine.step(f.io,b,job);f.objects.delete(r.receipt.objectId);ok("missing historical evidence not silently recreated",engine.step(f.io,b,job).status==="EVIDENCE_PRIOR_MISSING_OR_CHANGED_NO_RETRY");
  f=fixture();f.io.revisions=()=>({revisions:[],nextPageToken:"same"});ok("repeated revision cursor fails",fail(()=>engine.step(f.io,b,{...job,kind:"REVISION_INDEX"}))&&f.writes===0);
+ return out;
+}
+
+function buildV6NativeEvidenceJournal(S,storage,b){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(!b||![b.writerId,b.rootId,b.folderId,b.journalFolderId].every(id)||new Set([b.rootId,b.folderId,b.journalFolderId]).size!==3)throw Error("V6_EVIDENCE_JOURNAL_CONFIG");
+ const scope="v6_native_evidence",seal=storage.digest(S.canonical({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId})),store=S.build({...storage,lock:fn=>fn()},scope);let held=false;
+ function header(){if(!held)throw Error("V6_EVIDENCE_LOCK");const h=store.loadHeader(),p=storage.head(scope+"_binding");if(!h||h.state.binding!==seal||!p||p.digest!==seal)throw Error("V6_EVIDENCE_JOURNAL_BINDING");return h;}
+ function lock(fn){if(held)throw Error("V6_EVIDENCE_NESTED");return storage.lock(()=>{held=true;try{if(!store.loadHeader()&&!storage.head(scope+"_binding")&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));storage.setHead(scope+"_binding",{digest:seal});}header();return fn();}finally{held=false;}});}
+ function get(k){if(!hex(k))throw Error("V6_EVIDENCE_JOURNAL_KEY");const h=header(),r=store.loadKeys([k]);if(!r||r.state.revision!==h.state.revision)throw Error("V6_EVIDENCE_JOURNAL_RACE");return r.state.rows[k]||null;}
+ function put(k,v){
+  if(!hex(k)||!v||v.key!==k||!id(v.objectId)||!id(v.sourceId)||v.objectId===v.sourceId||!hex(v.sha256)||!Number.isSafeInteger(v.bytes)||v.bytes<1||v.bytes>8*1024*1024||v.name!=="V6_EVIDENCE_"+k||!["STRUCTURE","IMAGE","REVISION_INDEX","REVISION_DOCX"].includes(v.kind)||!["WRITE_INTENT","VERIFIED"].includes(v.phase)||v.phase==="VERIFIED"&&!/^[0-9]{1,40}$/.test(v.copyVersion||"")||S.canonical(v.summary).length>131072)throw Error("V6_EVIDENCE_JOURNAL_ROW");
+  const h=header(),old=get(k),base=x=>{const y={...x};delete y.phase;delete y.copyVersion;return S.canonical(y);};
+  if(!old&&v.phase!=="WRITE_INTENT"||old&&base(old)!==base(v)||old&&old.phase==="VERIFIED"&&S.canonical(old)!==S.canonical(v))throw Error("V6_EVIDENCE_JOURNAL_IMMUTABLE");
+  if(old&&S.canonical(old)===S.canonical(v))return;
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});
+  if(S.canonical(get(k))!==S.canonical(v))throw Error("V6_EVIDENCE_JOURNAL_READBACK");
+ }
+ return {lock,get,put};
+}
+
+function novelV6NativeEvidence_(b,privateIO,journal,budget,job){
+ const root="https://www.googleapis.com/drive/v3/files/",id=x=>{if(!/^[A-Za-z0-9_-]{1,180}$/.test(x))throw Error("V6_EVIDENCE_ID");return encodeURIComponent(x);};
+ function get(url,auth,cap){
+  let r;try{r=budget.call("fetch",()=>UrlFetchApp.fetch(url,{method:"get",headers:auth?{Authorization:"Bearer "+ScriptApp.getOAuthToken()}:{},followRedirects:false,muteHttpExceptions:true}));}catch(e){if(e&&e.v5Deferred)throw e;throw Error("V6_EVIDENCE_FETCH_FAILED");}
+  budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200)throw Error("V6_EVIDENCE_HTTP_"+r.getResponseCode());const bytes=r.getContent();if(bytes.length>cap)throw Error("V6_EVIDENCE_RESPONSE_LIMIT");return {bytes,response:r};
+ }
+ const json=u=>JSON.parse(get(u,true,8*1024*1024).response.getContentText());
+ const io={lock:journal.lock,get:journal.get,put:journal.put,checkBinding:privateIO.checkBinding,control:privateIO.control,meta:privateIO.meta,digestText:privateIO.digestText,digestBytes:privateIO.digestBytes,allocateId:privateIO.allocateId,readPrivate:privateIO.readPrivate,createPrivate:privateIO.createPrivate,
+  encode:s=>Utilities.newBlob(s,"application/json").getBytes(),
+  ownerOnly:k=>{const p=json(root+id(k)+"/permissions?fields=nextPageToken%2Cpermissions(type%2Crole)&supportsAllDrives=true");return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
+  document:k=>json("https://docs.googleapis.com/v1/documents/"+id(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE"),
+  image:u=>{if(!v6NativeEvidenceImageUrl(u))throw Error("V6_IMAGE_HOST");const r=get(u,false,b.maxBytes),h=r.response.getAllHeaders(),k=Object.keys(h).find(k=>k.toLowerCase()==="content-type");return {bytes:r.bytes,mime:String(h[k]||"").split(";")[0].trim().toLowerCase()};},
+  revisions:(k,t)=>json(root+id(k)+"/revisions?pageSize=100&fields=nextPageToken%2Crevisions(id%2CmodifiedTime%2CmimeType)"+(t?"&pageToken="+encodeURIComponent(t):"")),
+  revision:(k,v)=>json(root+id(k)+"/revisions/"+id(v)+"?fields=id%2CexportLinks"),
+  revisionBytes:u=>{if(!v6NativeRevisionUrl(u,job.sourceId,job.revisionId))throw Error("V6_REVISION_HOST");return get(u,true,b.maxBytes).bytes;},
+  reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
+ return createV6NativeEvidence(inspectV6NativeDocument,v6NativeEvidencePlan).step(io,b,job);
+}
+
+function testV6EvidenceJournal(build,S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}};
+ const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},heads=new Map(),objects=new Map();let seq=0;
+ const storage={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{const k="j"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)},b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",allowInitialize:true},k="a".repeat(64),r={key:k,objectId:"object",sourceId:"source",sourceVersion:"7",sha256:"b".repeat(64),bytes:7,name:"V6_EVIDENCE_"+k,kind:"STRUCTURE",summary:{},phase:"WRITE_INTENT"};
+ let j=build(S,storage,b);j.lock(()=>j.put(k,r));j=build(S,storage,{...b,allowInitialize:false});
+ ok("durable intent survives new invocation",j.lock(()=>j.get(k).phase==="WRITE_INTENT"));
+ j.lock(()=>j.put(k,{...r,phase:"VERIFIED",copyVersion:"1"}));
+ ok("verified receipt immutable",j.lock(()=>fail(()=>j.put(k,{...r,phase:"VERIFIED",copyVersion:"2"}))));
+ ok("bound writer/folder cannot change",fail(()=>build(S,storage,{...b,folderId:"other",allowInitialize:false}).lock(()=>true)));
  return out;
 }
