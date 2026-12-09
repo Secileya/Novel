@@ -19,7 +19,7 @@ function normalized(f){
  // Only metadata needed for origin checks; never persist arbitrary appProperties.
  if(f.ownedByMe!==undefined||f.shared!==undefined||f.appProperties!==undefined||f.size!==undefined){
   var p=f.appProperties||{},tags={};
-  ['novelV6Writer','novelV6Intent','novelV6Placement','novelV6Derived','novelV5Writer','novelV5Scope','novelRuleReportDigest'].forEach(k=>{if(typeof p[k]==='string'&&p[k].length<=200)tags[k]=p[k];});
+  ['novelV6Writer','novelV6Intent','novelV6Placement','novelV6Derived','novelV6Native','novelV5Writer','novelV5Scope','novelRuleReportDigest'].forEach(k=>{if(typeof p[k]==='string'&&p[k].length<=200)tags[k]=p[k];});
   m.originMeta={ownedByMe:f.ownedByMe===true,shared:f.shared!==false,trashed:f.trashed!==false,size:f.size===undefined?null:String(f.size),tags:tags};
  }
  return m;
