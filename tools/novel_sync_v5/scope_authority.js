@@ -229,10 +229,11 @@ function createV6PublicationControl(core,format,authority,placement,env,b){
  }
  function publicationGrant(s){const x=evidence(s);return x?x.g:null;}
  function claim(path,s){
-  const o=observe(s);if(!o||path!==s.path)return null;
-  // Only explicitly opted-in continuing owner policy can replace a verified baseline.
-  const p=env.readScope();const matches=p&&p.policy.rules.filter(r=>r.effect==="allow"&&r.routeKey===o.entry.route.routeKey&&r.projectId===o.entry.route.projectId&&r.lineId===o.entry.route.lineId&&r.managedUpdateApproved===true&&(r.kind==="file"?r.sourceId===s.sourceId:o.ancestors.some((a,i)=>a.id===r.sourceId&&(i===0||r.descendants)&&a.name===r.sourceName&&a.parentId===r.parentId)));
-  return {...o.claim,managedUpdateApproved:!!(matches&&matches.length===1)};
+  const x=evidence(s);
+  if(!x||path!==s.path)return null;
+  // Use only the exact rule that issued this grant, never another rule with
+  // broader update rights. Both claim and grant are regenerated before write.
+  return {...x.o.claim,managedUpdateApproved:x.rule.managedUpdateApproved===true,scopeRuleId:x.rule.id,scopeRevision:x.scope.seal.revision,scopeDigest:x.scope.seal.digest};
  }
  function sourceIdentityCurrent(s,m,c){const o=observe(s);return !!(o&&metadataMatch(m,o.entry.meta)&&same(c.route,o.entry.route));}
  function conflictGrant(s,ct){const x=evidence(s);return x?authority.issueConflict(x.scope.policy,x.scope.seal,s,x.e,ct,placement.conflictPath,env.digestText).grant:null;}
@@ -262,6 +263,7 @@ function testV6PublicationControl(make,R,F,A,P,build){
  ok("revocation after earlier grant prevents next grant",()=>{let f=fixture();if(!f.control.publicationGrant(s))return false;f.scope.rules=[];return f.control.publicationGrant(s)===null;});
  ok("managed source marker rejected even if not in old ledger",()=>{let f=fixture();f.live.doc.appProperties={novelV6Intent:key};return f.control.publicationGrant(s)===null;});
  ok("explicit conflict scope uses same real evidence and exact derived path",()=>{let f=fixture(),ct={originalPath:path,archivePath:P.conflictPath(s,()=>H),sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sha256:H,bytes:2,mime:s.mime,originalBlob:null};return f.control.conflictGrant(s,ct).path===ct.archivePath&&f.control.conflictClaim(s,ct).conflict===false;});
+ ok("other MIME rule cannot lend managed update permission",()=>{let f=fixture(),r=f.scope.rules[0];r.managedUpdateApproved=false;f.scope.rules.push({...r,id:"other",mimes:["text/markdown"],managedUpdateApproved:true});return f.control.publicationGrant(s).scopeRuleId==="scope"&&f.control.claim(path,s).managedUpdateApproved===false;});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6PublicationControl=createV6PublicationControl;module.exports.testV6PublicationControl=testV6PublicationControl;}
