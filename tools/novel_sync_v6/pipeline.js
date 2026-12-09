@@ -53,7 +53,14 @@ function createV6Pipeline(format,transfer,placement){
   if(!r||r.sourceId!==job.sourceId||r.sourceVersion!==job.sourceVersion||r.kind!==job.kind||r.authority!=="PRIVATE_EVIDENCE_ONLY"||r.overall!=="PARTIAL")throw Error("V6_NATIVE_EVIDENCE_PIPELINE_RECEIPT");
   return out(r.status,{nativeEvidence:r});
  }
- return {driveStep,githubStep,nativeStep,nativeEvidenceStep};
+ function readingStep(env,stage,profile){
+  if(!env.reader||typeof env.reader.fromStage!=="function"||!env.privateIO||!env.privateBinding||!env.readingCodec)return out("READING_RUNNER_REQUIRED");
+  const r=env.reader.fromStage(env.privateIO,env.privateBinding,stage,profile,env.readingCodec);
+  if(!r||r.authority!=="DERIVED_ONLY"||r.overall!=="PARTIAL")throw Error("V6_READING_PIPELINE_RECEIPT");
+  if(r.status==="READING_CANDIDATE_FROM_VERIFIED_STAGE"&&(r.sourceId!==stage.sourceId||r.sourceVersion!==stage.sourceVersion||r.sourceStageId!==stage.objectId||r.sourceSha256!==stage.sha256||r.persisted!==false||!r.rendered||r.rendered.renderVerified!==false||r.rendered.authority!=="DERIVED_ONLY"))throw Error("V6_READING_CANDIDATE_IDENTITY");
+  return out(r.status,{readingCandidate:r});
+ }
+ return {driveStep,githubStep,nativeStep,nativeEvidenceStep,readingStep};
 }
 
 function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,audit,mirror){
@@ -106,6 +113,11 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  check("same source version and Docs revision required",evaluateV6NativeEvidence(nativeCopy,[struct,{...image,sourceVersion:"8"},index],"src","7").attachments.status==="IMAGE_BYTES_PENDING");
  check("all listed exports never claim all history",evaluateV6NativeEvidence(nativeCopy,[struct,image,index,revision,ev("REVISION_DOCX","r2",{revisionId:"r2"})],"src","7").revisionCoverage.status==="EXPOSED_EXPORTS_CAPTURED_PACKAGE_REVIEW"&&!e.revisionCoverage.verified);
  check("duplicate structure evidence blocks aggregate",!evaluateV6NativeEvidence(nativeCopy,[struct,struct,image,index],"src","7").textStructure.verified);
+ const st={sourceId:"src",sourceVersion:"7",objectId:"stage",sha256:H},candidate={status:"READING_CANDIDATE_FROM_VERIFIED_STAGE",authority:"DERIVED_ONLY",overall:"PARTIAL",sourceId:"src",sourceVersion:"7",sourceStageId:"stage",sourceSha256:H,persisted:false,rendered:{authority:"DERIVED_ONLY",renderVerified:false}};
+ const renv={reader:{fromStage:()=>candidate},privateIO:{},privateBinding:{},readingCodec:{}};
+ const rd=make(format,transfer,placement).readingStep(renv,st,{kind:"conversation"});
+ check("reading candidate pipeline never claims publication or persistence",rd.readingCandidate===candidate&&!rd.auditProof&&rd.reading==="NOT_VERIFIED"&&rd.overall==="PARTIAL");
+ check("no reading engine holds",make(format,transfer,placement).readingStep({},st,{}).status==="READING_RUNNER_REQUIRED");
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
