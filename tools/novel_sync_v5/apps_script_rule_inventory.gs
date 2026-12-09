@@ -8,6 +8,7 @@ function nsRuleInventoryConfig_(){
   if(!cfg||cfg.writerId!==ScriptApp.getScriptId())throw Error('RULE_INVENTORY_WRITER_REQUIRED');
   var actual=novelV5Call_('drive',()=>Drive.Files.get('root',{fields:'id'}));
   if(!actual||actual.id!==cfg.rootId)throw Error('RULE_INVENTORY_ROOT_MISMATCH');
+  delete cfg.verifiedArtifactBindings; // derived from live private binding, never trusted from configuration
   var core=createRuleInventory(NovelV5Drive,NovelRuleUpgrade);core.binding(cfg);
   if(cfg.separateStorageConfirmed!==true)throw Error('separate inventory storage required');
   var seal=JSON.stringify({writerId:cfg.writerId,folderId:cfg.folderId,rootId:cfg.rootId}),stored=props.getProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING');
@@ -24,6 +25,7 @@ function nsRuleInventoryIO_(c){
       if(stored&&stored!==c.storageSeal)throw Error('inventory storage binding changed');
       if(!stored){if(props.getProperty('NOVEL_V5_HEAD_RULE_UPGRADE_inventory_user'))throw Error('inventory storage seal missing');props.setProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING',c.storageSeal);}
       if(props.getProperty('NOVEL_RULE_INVENTORY_STORAGE_BINDING')!==c.storageSeal)throw Error('inventory binding readback');
+      cfg.verifiedArtifactBindings=nsV6InventoryArtifactView_(cfg,false).verified;
       return fn();
     });},
     head:function(scope){return base.head('RULE_UPGRADE_'+scope);},
@@ -75,7 +77,9 @@ function novelRuleUpgradePublishInventoryReport(){
         var r=readReviewedRouteTable({meta:meta,read:stableRead},NovelRuleUpgrade,{fileId:cfg.routeFileId,controlFolderId:cfg.routeControlFolderId},old);
         table=r.table;seal=r.seal;routeMode='REVIEWED_ROUTE_TABLE';
       }else if(props.getProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL'))throw Error('previous route binding removed; review required');
-      var snap=c.core.report(inventory.state,cfg,table,{after:null,limit:Math.max(1,Object.keys(inventory.state.rows).length),fullSnapshot:true});
+      var artifact=nsV6InventoryArtifactView_(cfg,true);
+      var snap=c.core.report(inventory.state,cfg,table,{after:null,limit:Math.max(1,Object.keys(inventory.state.rows).length),fullSnapshot:true,artifactView:artifact.artifactView});
+      if(artifact.artifactView)snap.artifactReceiptRevision=artifact.artifactView.revision;
       snap.routeMode=routeMode;
       if(seal)snap.routeTableDigest=seal.digest;
       var reportIO={
@@ -99,4 +103,64 @@ function novelRuleUpgradePublishInventoryReport(){
     });
   }catch(e){if(e&&e.v5Deferred)return {status:'REPORT_DEFERRED',reason:e.message,retryAt:e.retryAt||null,overall:'PARTIAL'};throw e;}
   finally{novelV5ActiveBudget_=null;}
+}
+
+function readV6ArtifactBindings(S,cfg,env,withReceipts){
+ const verified=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ let artifactView=null;
+ for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding]]){
+  if(!b)continue;
+  if(b.writerId!==cfg.writerId||b.rootId!==cfg.rootId||!id(b.journalFolderId)||b.journalFolderId===b.rootId||!env.privateFolder(b.journalFolderId))throw Error("V6_ARTIFACT_JOURNAL_BINDING");
+  let scope,sealScope,identity;
+  if(lane==="transfer"){
+   if(!id(b.folderId)||new Set([b.folderId,b.rootId,b.journalFolderId]).size!==3||!env.privateFolder(b.folderId,b.rootId))throw Error("V6_ARTIFACT_RAW_BINDING");
+   scope="v6_transfer_journal";sealScope="v6_transfer_binding";identity={writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId};
+  }else{
+   if(!id(b.mirrorId)||new Set([b.rootId,b.mirrorId,b.journalFolderId]).size!==3||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor[b.anchor.length-1].id!==b.mirrorId)throw Error("V6_ARTIFACT_MIRROR_BINDING");
+   scope="v6_placement_intents";sealScope="v6_placement_binding";identity={writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,anchor:b.anchor};
+  }
+  const io=env.io(b.journalFolderId),digest=io.digest(S.canonical(identity)),seal=io.head(sealScope),store=S.build(io,scope),h=store.loadHeader();
+  if(!/^[a-f0-9]{64}$/.test(digest)||!seal||seal.digest!==digest||!h||h.state.binding!==digest)throw Error("V6_ARTIFACT_SEAL_REQUIRED");
+  verified[lane]={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
+  if(lane==="transfer"&&withReceipts){
+   const state=store.load(),receipts=Object.create(null);
+   if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
+   for(const [k,j] of Object.entries(state.state.rows)){
+    if(!j||j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(receipts,j.objectId))throw Error("V6_ARTIFACT_RECEIPT_COLLISION");
+    receipts[j.objectId]=j;
+   }
+   artifactView={verifiedBinding:true,writerId:b.writerId,folderId:b.folderId,revision:h.state.revision,receipts};
+  }
+ }
+ return {verified,artifactView};
+}
+
+function nsV6InventoryArtifactView_(cfg,withReceipts){
+ return readV6ArtifactBindings(NovelV5Store,cfg,{
+  privateFolder:function(k,parent){
+   var m=novelV5Call_('drive',()=>Drive.Files.get(k,{fields:'id,mimeType,parents,ownedByMe,shared,trashed,driveId',supportsAllDrives:true}));
+   if(!m||m.id!==k||m.mimeType!=='application/vnd.google-apps.folder'||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||parent&&(!m.parents||m.parents.length!==1||m.parents[0]!==parent))return false;
+   var p=novelV5Call_('drive',()=>Drive.Permissions.list(k,{fields:'nextPageToken,permissions(type,role)',supportsAllDrives:true}));
+   return !p.nextPageToken&&p.permissions&&p.permissions.length===1&&p.permissions[0].type==='user'&&p.permissions[0].role==='owner';
+  },io:k=>novelV5PrivateIO_(k,cfg.writerId)
+ },withReceipts);
+}
+
+function testV6ArtifactBindings(read,S){
+ let tests=[],ok=(n,x)=>{if(!x)throw Error(n);tests.push(n)},fail=f=>{try{f();return false}catch(e){return true}};
+ const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const b={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"journal"},cfg={writerId:"writer",rootId:"root",v6TransferBinding:b};
+ const heads=new Map(),objects=new Map();let seq=0;
+ const io={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{let k="o"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)};
+ const seal=digest(S.canonical(b)),key="a".repeat(64),r={key,objectId:"stage",status:"PRIVATE_VERIFIED",sourceId:"source",sourceVersion:"1",destinationVersion:"1"};
+ S.build(io,"v6_transfer_journal").transaction(null,()=>({schema:1,scope:"v6_transfer_journal",revision:0,binding:seal,rows:{[key]:r},receipts:{}}));
+ io.setHead("v6_transfer_binding",{digest:seal});
+ const env={privateFolder:()=>true,io:()=>io};
+ ok("bound actual journal view read",read(S,cfg,env,true).artifactView.receipts.stage.sourceId==="source");
+ ok("inventory step only needs header binding",read(S,cfg,env,false).verified.transfer.verifiedBinding===true&&read(S,cfg,env,false).artifactView===null);
+ ok("wrong private folder blocked",fail(()=>read(S,cfg,{...env,privateFolder:()=>false},true)));
+ ok("changed root binding blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,rootId:"else"}},env,true)));
+ ok("changed stage folder seal blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,folderId:"else"}},env,true)));
+ heads.delete("v6_transfer_binding");ok("lost seal blocks exclusion",fail(()=>read(S,cfg,env,true)));
+ return tests;
 }
