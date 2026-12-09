@@ -42,6 +42,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
   if(!j||!id(j.objectId)||!hash(j.key)||!hash(j.sha256)||!seg(j.name)||j.name!==j.path.split("/").pop()||typeof mime!=="string"||mime.startsWith("application/vnd.google-apps.")||bytes.length>b.maxBytes||s.digestBytes(bytes)!==j.sha256||parentFor(j.path)!==j.parentId)throw Error("V6_MIRROR_CREATE");
   if(JSON.stringify(journal.get(j.key))!==JSON.stringify(j))throw Error("V6_INTENT_NOT_DURABLE");
   const q=children(j.parentId,j.name);if(!q.complete||q.items.length||meta(j.objectId))throw Error("V6_DESTINATION_CHANGED");
+  const approved=control.read(j.path);if(!approved||approved.privateMirrorApproved!==true||approved.path!==j.path||approved.sha256!==j.sha256||approved.mime!==mime||approved.bytes!==bytes.length||git.currentGitBlob(j.path)!==approved.blob)throw Error("V6_MIRROR_CONTROL_CHANGED");
   const m={id:j.objectId,name:j.name,mimeType:mime,parents:[j.parentId],appProperties:{novelV6Placement:j.key,novelV6Writer:b.writerId}};
   const r=budget.call("drive",()=>s.create(m,s.blob(bytes,mime,j.name)));if(!r||r.id!==j.objectId)throw Error("V6_CREATED_ID");
  }
@@ -80,7 +81,7 @@ function novelV6DrivePlacementIO_(b,control,journal,budget,git){
 }
 
 function runV6DrivePlacementIOTests(make){
- const tests=[],test=(n,f)=>{if(!f())throw Error(n);tests.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},F="application/vnd.google-apps.folder",H="a".repeat(64),b={isolated:true,writerId:"writer",rootId:"rootid",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}],maxBytes:1024},path="小說/作品/章節/原稿.txt",ctrl={privateMirrorApproved:true,path};
+ const tests=[],test=(n,f)=>{if(!f())throw Error(n);tests.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},F="application/vnd.google-apps.folder",H="a".repeat(64),b={isolated:true,writerId:"writer",rootId:"rootid",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}],maxBytes:1024},path="小說/作品/章節/原稿.txt",ctrl={privateMirrorApproved:true,path,sha256:H,mime:"text/plain",bytes:2,blob:"b".repeat(40)};
  const folder=(id,name,parent)=>({id,name,mimeType:F,version:"1",parents:parent?[parent]:[],trashed:false,shared:false,ownedByMe:true,capabilities:{canAddChildren:true,canDownload:true}});
  function fixture(){
   let f={m:{rootid:folder("rootid","My Drive"),mirror:folder("mirror","小說","rootid"),p:folder("p","作品","mirror")},bytes:{},j:new Map(),seq:0,writes:0,pages:null,ctrl,permissions:null,urls:[]};
@@ -93,7 +94,7 @@ function runV6DrivePlacementIOTests(make){
    return response(200,f.m[k],f.bytes[k]);
   },generate:()=>({ids:["reserved"+(++f.seq)]}),create:(m,bytes)=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m,size:String(bytes.length)};f.bytes[m.id]=bytes;return {id:m.id};},createFolder:m=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m};return {id:m.id};},blob:b=>b,digestBytes:()=>H,digestText:()=>H};
   f.service=service;const j={lock:fn=>fn(),get:k=>f.j.get(k),put:(k,v)=>f.j.set(k,v)},budget={call:(l,f)=>f(),http:()=>{},reserve:()=>{}};
-  f.io=make(service,b,{read:()=>f.ctrl},j,budget,{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>{}});return f;
+  f.io=make(service,b,{read:()=>f.ctrl},j,budget,{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>"b".repeat(40)});return f;
  }
  test("actual query escaped and complete listing",()=>{let f=fixture(),r=f.io.children("mirror","作品");return r.complete&&r.items.length===1&&f.urls.some(x=>x.includes("corpora=user"));});
  test("pagination including empty first page",()=>{let f=fixture();f.pages=[{files:[],nextPageToken:"next"},{files:[f.m.p]}];return f.io.children("mirror","作品").items.length===1;});
@@ -107,6 +108,7 @@ function runV6DrivePlacementIOTests(make){
  test("wrong parent denied",()=>{let f=fixture();f.m.mirror.parents=["other"];return fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true));});
  test("lost folder response no duplicate",()=>{let f=fixture(),c=f.service.createFolder;f.service.createFolder=m=>{c(m);throw Error("lost");};let ok=fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true));f.service.createFolder=c;return ok&&f.io.ensureOneFolder(path,ctrl,()=>true).status==="PARENTS_READY"&&f.writes===1;});
  test("blob create requires durable intent",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};return fail(()=>f.io.createOnly(j,[1,2],"text/plain"))&&f.writes===0;});
+ test("late revoked permission no blob write",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};f.j.set(H,j);f.ctrl=null;return fail(()=>f.io.createOnly(j,[1,2],"text/plain"))&&f.writes===0;});
  test("blob exact parent and readback",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};f.j.set(H,j);f.io.createOnly(j,[1,2],"text/plain");return f.io.readDestination("reserved").bytes.length===2&&f.writes===1;});
  return tests;
 }
