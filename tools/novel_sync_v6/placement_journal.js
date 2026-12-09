@@ -78,7 +78,31 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_MIRROR_VERSION_READBACK");return true;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,isHeld:()=>held};
+ // Observations reserve path history, not ownership or authority to overwrite.
+ function pathKey(path){
+  if(typeof path!=="string"||!path.startsWith("小說/")||!path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f]/.test(x)))throw Error("V6_MIRROR_PATH");
+  const k=io.digest(S.canonical(["V6_MIRROR_PATH_OBSERVED",path]));if(!hex(k))throw Error("V6_MIRROR_PATH_KEY");return k;
+ }
+ function mirrorPathHistory(path){
+  const k=pathKey(path),h=header(),known=get(k);
+  if(known){if(known.kind!=="MIRROR_PATH_OBSERVED"||known.path!==path)throw Error("V6_MIRROR_PATH_COLLISION");return known;}
+  // Compatibility with pre-index V6 intents. Absence is not established by a
+  // missing new-format key; scan immutable legacy rows before first creation.
+  const all=store.load();if(!all||all.state.revision!==h.state.revision)throw Error("V6_MIRROR_HISTORY_RACE");
+  for(const v of Object.values(all.state.rows)){
+   if(v&&id(v.objectId)&&id(v.parentId)&&hex(v.sha256)&&(v.path===path||v.operation==="G2D_VERSION_CREATE"&&v.originalPath===path))return {kind:"LEGACY_MIRROR_INTENT",path,objectId:v.originalId||v.objectId,intentKey:v.key};
+  }
+  return null;
+ }
+ function rememberMirrorPath(s,r){
+  const k=pathKey(s.path);
+  if(!s||s.provider!=="github"||!blob(s.commit)||!blob(s.blob)||!hex(s.sha256)||!r||r.provider!=="drive"||r.path!==s.path||!id(r.id)||!id(r.parentId)||!version(r.version)||r.blob!==s.blob||r.sha256!==s.sha256||r.bytes!==s.bytes||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.destinationLocationVerified!==true||r.destinationReadbackVerified!==true)throw Error("V6_MIRROR_PATH_WITNESS");
+  const h=header(),old=get(k),next={kind:"MIRROR_PATH_OBSERVED",path:s.path,id:r.id,parentId:r.parentId,version:r.version,blob:s.blob,sha256:s.sha256,bytes:s.bytes,sourceCommit:s.commit};
+  if(old){if(old.kind!==next.kind||old.path!==next.path)throw Error("V6_MIRROR_PATH_COLLISION");return true;}
+  store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
+  if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_MIRROR_PATH_READBACK");return true;
+ }
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -111,6 +135,10 @@ function runV6PlacementJournalTests(make,S){
  const gs={provider:"github",repository:"Secileya/Novel",branch:"main",path:s.path,commit:receipt.commit,blob:receipt.blob,sha256:s.sha256,mime:s.mime,bytes:s.bytes},gp=s.path.replace(/\.txt$/,"_GitHub版本_"+gs.blob+".txt"),gi={key:"2".repeat(64),operation:"G2D_VERSION_CREATE",path:gp,originalPath:gs.path,originalId:"old",originalVersion:"1",objectId:"new",parentId:"parent",name:gp.split("/").pop(),sha256:gs.sha256,blob:gs.blob,mime:gs.mime,bytes:gs.bytes},gr={provider:"drive",id:"new",version:"1",parentId:"parent",path:gp,originalPath:gs.path,originalId:"old",originalVersion:"1",sourceCommit:gs.commit,blob:gs.blob,sha256:gs.sha256,mime:gs.mime,bytes:gs.bytes,intentKey:gi.key,authority:"PRIVATE_MIRROR_VERSION",canonSelected:false,destinationReadbackVerified:true,destinationLocationVerified:true};
  test("mirror version requires durable intent and survives reopening",()=>{let f=fixture();f.j.lock(()=>{if(!fail(()=>f.j.recordMirrorVersion(gs,gr,gi)))throw Error("intent");f.j.put(gi.key,gi);f.j.recordMirrorVersion(gs,gr,gi);});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>re.getMirrorVersion(gi.key).id==="new"&&re.getBaseline(s)===null);});
  test("mirror version receipt immutable except later same blob source commit",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(gi.key,gi);f.j.recordMirrorVersion(gs,gr,gi);let newer={...gs,commit:"9".repeat(40)};return f.j.recordMirrorVersion(newer,{...gr,sourceCommit:newer.commit},gi)&&f.j.getMirrorVersion(gi.key).sourceCommit===gs.commit&&fail(()=>f.j.recordMirrorVersion(gs,{...gr,version:"2"},gi));});});
+ const observed={...gr,path:gs.path,id:"old",parentId:"parent"};
+ test("exact observation survives new blob and restart",()=>{let f=fixture();f.j.lock(()=>f.j.rememberMirrorPath(gs,observed));const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>re.mirrorPathHistory(gs.path).blob===gs.blob&&re.mirrorPathHistory("小說/作品/新稿.txt")===null);});
+ test("legacy adjacent intent protects original path across blob changes",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(gi.key,gi);return f.j.mirrorPathHistory(gs.path).objectId==="old";});});
+ test("unverified observation cannot reserve path",()=>{let f=fixture();return f.j.lock(()=>fail(()=>f.j.rememberMirrorPath(gs,{...observed,destinationReadbackVerified:false})));});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
