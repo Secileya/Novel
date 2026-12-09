@@ -41,7 +41,19 @@ function createV6Pipeline(format,transfer,placement){
   if(!p||p.path!==job.path||p.blob!==job.blob||p.sha256!==job.sha256||p.bytes!==job.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_MIRROR_RECEIPT");
   return out("REPRESENTATION_AT_ROUTE",{placement:placed,auditProof:{sourceId:p.id,version:p.version,representation:"DIRECT",blob:p.blob,bytes:p.bytes,readbackVerified:true,path:p.path}});
  }
- return {driveStep,githubStep};
+ function nativeStep(env,job){
+  if(!env.nativePreserve)return out("NATIVE_COPY_RUNNER_REQUIRED");
+  const r=env.nativePreserve(job);
+  if(!r||r.sourceId!==job.sourceId||r.sourceVersion!==job.sourceVersion||r.authority!=="PRIVATE_ONLY"||r.overall!=="PARTIAL")throw Error("V6_NATIVE_PIPELINE_RECEIPT");
+  return out(r.status,{nativeCopy:r});
+ }
+ function nativeEvidenceStep(env,job){
+  if(!env.nativeEvidence)return out("NATIVE_EVIDENCE_RUNNER_REQUIRED");
+  const r=env.nativeEvidence(job);
+  if(!r||r.sourceId!==job.sourceId||r.sourceVersion!==job.sourceVersion||r.kind!==job.kind||r.authority!=="PRIVATE_EVIDENCE_ONLY"||r.overall!=="PARTIAL")throw Error("V6_NATIVE_EVIDENCE_PIPELINE_RECEIPT");
+  return out(r.status,{nativeEvidence:r});
+ }
+ return {driveStep,githubStep,nativeStep,nativeEvidenceStep};
 }
 
 function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,audit,mirror){
@@ -85,6 +97,26 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  const reverseStub={...placement,gitToDrive:()=>({status:"MIRROR_VERSION_PRESERVED",archivePath:gp,versionReceipt:{originalPath:path,path:gp,blob:B,sha256:H,bytes:bytes.length,mime,sourceCommit:C,destinationLocationVerified:true,destinationReadbackVerified:true,authority:"PRIVATE_MIRROR_VERSION",canonSelected:false}})};
  r=make(format,transfer,reverseStub).githubStep({},gj);
  check("adjacent Drive version has independent receipt not exact route proof",r.status==="GIT_VERSION_AT_ADJACENT_DRIVE_PATH"&&r.mirrorVersionProof.path===gp&&!r.auditProof&&r.overall==="PARTIAL");
+ const nativeJob={sourceId:"src",sourceVersion:"7",kind:"STRUCTURE"},nativePipe=make(format,transfer,placement),nativeCopy={sourceId:"src",sourceVersion:"7",status:"NATIVE_COPY_STRUCTURE_VERIFIED",authority:"PRIVATE_ONLY",overall:"PARTIAL",nativeOriginal:{verified:true,status:"VERIFIED",evidenceSha256:H},textStructure:{verified:true,status:"VERIFIED",evidenceSha256:H},sourceStructure:{sha256:H}};
+ const ev=(kind,item,summary)=>({sourceId:"src",sourceVersion:"7",kind,status:"EVIDENCE_VERIFIED",authority:"PRIVATE_EVIDENCE_ONLY",overall:"PARTIAL",receipt:{sourceId:"src",sourceVersion:"7",kind,item,summary,sha256:H,objectId:"artifact"+kind,copyVersion:"1",phase:"VERIFIED",bytes:10}});
+ const struct=ev("STRUCTURE","",{structureSha256:H,docsRevision:"rev",imageLocators:["a"],unresolved:[]}),image=ev("IMAGE","a",{locator:"a",structureSha256:H,docsRevision:"rev"}),index=ev("REVISION_INDEX","",{apiPagesComplete:true,providerHistoryMayBeIncomplete:true,revisionIds:["r1","r2"]}),revision=ev("REVISION_DOCX","r1",{revisionId:"r1"});
+ check("native copy and evidence flow through private pipeline without publication proof",nativePipe.nativeStep({nativePreserve:()=>nativeCopy},nativeJob).nativeCopy===nativeCopy&&nativePipe.nativeEvidenceStep({nativeEvidence:()=>struct},nativeJob).nativeEvidence===struct&&!nativePipe.nativeEvidenceStep({nativeEvidence:()=>struct},nativeJob).auditProof);
+ const e=evaluateV6NativeEvidence(nativeCopy,[struct,image,index,revision],"src","7");
+ check("native bundle enumerates missing historical exports",e.textStructure.verified&&e.revisionCoverage.status==="REVISION_EXPORTS_PENDING"&&e.revisionCoverage.items[1].captured===false);
+ check("same source version and Docs revision required",evaluateV6NativeEvidence(nativeCopy,[struct,{...image,sourceVersion:"8"},index],"src","7").attachments.status==="IMAGE_BYTES_PENDING");
+ check("all listed exports never claim all history",evaluateV6NativeEvidence(nativeCopy,[struct,image,index,revision,ev("REVISION_DOCX","r2",{revisionId:"r2"})],"src","7").revisionCoverage.status==="EXPOSED_EXPORTS_CAPTURED_PACKAGE_REVIEW"&&!e.revisionCoverage.verified);
+ check("duplicate structure evidence blocks aggregate",!evaluateV6NativeEvidence(nativeCopy,[struct,struct,image,index],"src","7").textStructure.verified);
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
+
+function evaluateV6NativeEvidence(copy,results,sourceId,version){
+ const good=x=>x&&x.status==="EVIDENCE_VERIFIED"&&x.authority==="PRIVATE_EVIDENCE_ONLY"&&x.sourceId===sourceId&&x.sourceVersion===version&&x.receipt&&x.receipt.sourceId===sourceId&&x.receipt.sourceVersion===version&&x.receipt.kind===x.kind&&x.receipt.phase==="VERIFIED"&&/^[a-f0-9]{64}$/.test(x.receipt.sha256)&&typeof x.receipt.objectId==="string"&&/^[0-9]+$/.test(x.receipt.copyVersion)&&Number.isSafeInteger(x.receipt.bytes)&&x.receipt.bytes>0;
+ const eligible=(Array.isArray(results)?results:[]).filter(good).map(x=>x.receipt),sameCopy=copy&&copy.sourceId===sourceId&&copy.sourceVersion===version&&copy.status==="NATIVE_COPY_STRUCTURE_VERIFIED"&&copy.nativeOriginal?.verified===true&&copy.textStructure?.verified===true;
+ const unique=k=>{const a=eligible.filter(x=>x.kind===k);return a.length===1?a[0]:null;};
+ const structure=unique("STRUCTURE"),index=unique("REVISION_INDEX"),summary=structure&&structure.summary,ri=index&&index.summary;
+ const coherent=!!(sameCopy&&summary&&summary.structureSha256===copy.sourceStructure?.sha256&&Array.isArray(summary.imageLocators)&&new Set(summary.imageLocators).size===summary.imageLocators.length&&Array.isArray(summary.unresolved));
+ const images=coherent?summary.imageLocators.map(locator=>({locator,captured:eligible.filter(x=>x.kind==="IMAGE"&&x.item===locator&&x.summary?.locator===locator&&x.summary.structureSha256===summary.structureSha256&&x.summary.docsRevision===summary.docsRevision).length===1})):null;
+ const revisions=ri&&ri.apiPagesComplete===true&&ri.providerHistoryMayBeIncomplete===true&&Array.isArray(ri.revisionIds)&&new Set(ri.revisionIds).size===ri.revisionIds.length?ri.revisionIds.map(id=>({id,captured:eligible.filter(x=>x.kind==="REVISION_DOCX"&&x.item===id&&x.summary?.revisionId===id).length===1})):null;
+ return {sourceId,sourceVersion:version,overall:"PARTIAL",authority:"NO_PUBLICATION",nativeOriginal:sameCopy?copy.nativeOriginal:{verified:false,status:"NATIVE_COPY_REQUIRED"},textStructure:coherent?copy.textStructure:{verified:false,status:"STRUCTURE_ARTIFACT_REQUIRED"},attachments:{verified:false,status:!images?"STRUCTURE_REQUIRED":summary.unresolved.length?"UNRESOLVED_OBJECTS":images.some(x=>!x.captured)?"IMAGE_BYTES_PENDING":"RENDERED_IMAGE_SET_CAPTURED_OR_EMPTY_REVIEW",items:images,unresolved:coherent?summary.unresolved:null},revisionCoverage:{verified:false,status:!revisions?"REVISION_INDEX_REQUIRED":revisions.some(x=>!x.captured)?"REVISION_EXPORTS_PENDING":"EXPOSED_EXPORTS_CAPTURED_PACKAGE_REVIEW",items:revisions,providerHistoryMayBeIncomplete:true}};
+}
