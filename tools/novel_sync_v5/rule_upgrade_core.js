@@ -34,7 +34,9 @@ function createRuleCore(){
    const good=view.mirrorVerifiedBinding===true&&r&&j&&r.kind==="VERIFIED_MIRROR_VERSION"&&r.id===meta.id&&j.objectId===meta.id&&r.intentKey===j.key&&r.path===j.path&&r.parentId===j.parentId&&r.version===meta.version&&j.name===meta.name&&r.mime===meta.mime&&r.sha256===j.sha256&&Number.isSafeInteger(r.bytes)&&r.bytes>=0&&o.size===String(r.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===r.parentId&&t.novelV6Writer===view.mirrorWriterId&&t.novelV6Placement===j.key;
    return good?{status:"PRIVATE_MIRROR_VERSION_VERIFIED",path:r.path,originalPath:r.originalPath,blob:r.blob,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
   }
-  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents"].includes(t.novelV5Scope));
+  const native=view&&view.nativeReceipts&&Object.prototype.hasOwnProperty.call(view.nativeReceipts,meta.id)?view.nativeReceipts[meta.id]:null;
+  if(native||t.novelV6Native)return {status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
+  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents","v6_native_copy"].includes(t.novelV5Scope));
   if(!hinted&&!known)return null;
   const valid=known&&view&&view.verifiedBinding===true&&known.status==="PRIVATE_VERIFIED"&&known.objectId===meta.id&&known.sourceId!==meta.id&&/^[a-f0-9]{64}$/.test(known.key||"")&&/^[a-f0-9]{64}$/.test(known.sha256||"")&&typeof known.destinationVersion==="string"&&known.destinationVersion===meta.version&&known.name===meta.name&&known.mime===meta.mime&&Number.isSafeInteger(known.bytes)&&known.bytes>=0&&o.size===String(known.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===view.folderId&&t.novelV6Writer===view.writerId&&t.novelV6Intent===known.key;
   return valid?{status:"PRIVATE_REPLICA_VERIFIED",sourceId:known.sourceId,sourceVersion:known.sourceVersion,representation:known.representation,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
@@ -181,6 +183,9 @@ function runRuleTests(C){
  check("verified mirror edition lineage remains separate",C.managedArtifact(mm,mv).status==="PRIVATE_MIRROR_VERSION_VERIFIED");
  check("stripped tags and moved mirror edition retain review identity",C.managedArtifact({...mm,parents:["other"],originMeta:{...mm.originMeta,tags:{}}},mv).status==="MANAGED_ARTIFACT_REVIEW");
  check("edited mirror edition retained for review",C.managedArtifact({...mm,version:"2"},mv).status==="MANAGED_ARTIFACT_REVIEW");
+ const nv={nativeVerifiedBinding:true,nativeReceipts:{nativecopy:{objectId:"nativecopy",phase:"COPY_OBSERVED"}}},nm={...stage,id:"nativecopy",mime:"application/vnd.google-apps.document",originMeta:{...stage.originMeta,tags:{}}};
+ check("native copy with stripped tags still cannot be a new source",C.managedArtifact(nm,nv).status==="MANAGED_ARTIFACT_REVIEW");
+ check("native marker without journal is held",C.managedArtifact({...nm,originMeta:{...nm.originMeta,tags:{novelV6Native:mk}}},null).status==="MANAGED_ARTIFACT_REVIEW");
  return tests;
 }
 var NovelRuleUpgrade=createRuleCore();
