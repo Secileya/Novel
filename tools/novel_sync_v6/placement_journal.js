@@ -18,7 +18,41 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=j;s.revision++;return s;});
   if(S.canonical(get(k))!==S.canonical(j))throw Error("V6_PLACEMENT_INTENT_READBACK");
  }
- return {lock,get,put};
+ // Baseline is a verified current observation, distinct from immutable intents.
+ // Its predecessor and per-version receipt stay in the immutable store history.
+ const version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
+ function baselineKey(s){
+  if(!s||!id(s.sourceId)||!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(s.representation)||typeof s.path!=="string"||!s.path.startsWith("小說/"))throw Error("V6_BASELINE_IDENTITY");
+  const k=io.digest(S.canonical(["V6_D2G_BASELINE",s.sourceId,s.representation,s.path]));
+  if(!hex(k))throw Error("V6_BASELINE_KEY");return k;
+ }
+ function getBaseline(s){return get(baselineKey(s));}
+ function recordBaseline(s,r,intent,previous,claim){
+  const k=baselineKey(s);
+  if(!claim||claim.sourceId!==s.sourceId||claim.representation!==s.representation||claim.path!==s.path||claim.conflict!==false||claim.parallelPathApproved!==true||(!intent&&claim.adoptionApproved!==true)||!version(s.sourceVersion)||!id(s.objectId)||!version(s.destinationVersion)||!hex(s.key)||!hex(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||typeof s.mime!=="string"||!r||r.path!==s.path||r.sha256!==s.sha256||r.bytes!==s.bytes||!blob(r.commit)||!blob(r.blob)||r.destinationLocationVerified!==true||r.destinationReadbackVerified!==true)throw Error("V6_BASELINE_WITNESS");
+  if(intent){
+   if(!hex(intent.key)||intent.key===k||intent.sourceId!==s.sourceId||intent.sourceVersion!==s.sourceVersion||intent.representation!==s.representation||intent.path!==s.path||intent.sha256!==s.sha256||S.canonical(get(intent.key))!==S.canonical(intent))throw Error("V6_BASELINE_INTENT");
+  }
+  const h=header(),old=get(k);
+  if(S.canonical(old)!==S.canonical(previous||null))throw Error("V6_BASELINE_CAS");
+  const next={kind:"VERIFIED_D2G_BASELINE",verified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,path:s.path,mime:s.mime,sha256:s.sha256,bytes:s.bytes,objectId:s.objectId,destinationVersion:s.destinationVersion,key:s.key,commit:r.commit,blob:r.blob};
+  if(old){
+   if(old.kind!=="VERIFIED_D2G_BASELINE"||old.sourceId!==s.sourceId||old.path!==s.path||old.representation!==s.representation)throw Error("V6_BASELINE_COLLISION");
+   const a=s.sourceVersion.replace(/^0+(?=\d)/,""),z=old.sourceVersion.replace(/^0+(?=\d)/,"");
+   if(a.length<z.length||a.length===z.length&&a<z)throw Error("V6_BASELINE_ROLLBACK");
+   if(a===z){if(old.sha256!==next.sha256||old.blob!==next.blob||old.mime!==next.mime||old.bytes!==next.bytes)throw Error("V6_BASELINE_SAME_VERSION_CONFLICT");return true;}
+   if(intent&&intent.operation==="UPDATE"&&intent.expectedBlob!==old.blob)throw Error("V6_BASELINE_PREDECESSOR");
+  }else if(intent&&intent.operation==="UPDATE")throw Error("V6_BASELINE_PREDECESSOR");
+  const rk=io.digest(S.canonical(["V6_D2G_VERSION",s.sourceId,s.representation,s.path,s.sourceVersion,s.sha256]));
+  if(!hex(rk)||rk===k)throw Error("V6_BASELINE_VERSION_KEY");
+  store.transactionKeys(h.state.revision,[k,rk],state=>{
+   const prior=state.receipts[rk];if(prior&&S.canonical(prior)!==S.canonical(next))throw Error("V6_BASELINE_IMMUTABLE_VERSION");
+   state.rows[k]=next;state.receipts[rk]=next;state.revision++;return state;
+  });
+  if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_BASELINE_READBACK");
+  return true;
+ }
+ return {lock,get,put,getBaseline,recordBaseline,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -34,6 +68,15 @@ function runV6PlacementJournalTests(make,S){
  test("missing pointer stops",()=>{let f=fixture();f.j.lock(()=>f.j.put(key,j));f.heads.delete("v6_placement_intents");return fail(()=>f.j.lock(()=>{}));});
  test("changed anchor stops",()=>{let f=fixture();f.j.lock(()=>{});return fail(()=>make(S,f.io,{...b,anchor:[{id:"other",name:"x"},{id:"mirror",name:"小說"}]}).lock(()=>{}));});
  test("no writes without lock",()=>fail(()=>fixture().j.put(key,j)));
+ const s={sourceId:"source",sourceVersion:"2",representation:"RAW",path:"小說/作品/原稿.txt",mime:"text/plain",sha256:key,bytes:3,objectId:"stage",destinationVersion:"1",key:"b".repeat(64)};
+ const claim={sourceId:s.sourceId,representation:s.representation,path:s.path,conflict:false,parallelPathApproved:true};
+ const receipt={path:s.path,commit:"c".repeat(40),blob:"d".repeat(40),sha256:key,bytes:3,destinationLocationVerified:true,destinationReadbackVerified:true};
+ const intent={key:"e".repeat(64),path:s.path,sha256:key,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,operation:"CREATE",expectedBlob:null};
+ test("baseline requires verified placement and durable intent",()=>{let f=fixture();return f.j.lock(()=>fail(()=>f.j.recordBaseline(s,receipt,intent,null,claim)));});
+ test("baseline readback and reopen preserve exact previous blob",()=>{let f=fixture();f.j.lock(()=>{f.j.put(intent.key,intent);f.j.recordBaseline(s,receipt,intent,null,claim);});const reopen=make(S,f.io,{...b,allowInitialize:false});return reopen.lock(()=>reopen.getBaseline(s).blob===receipt.blob&&reopen.getBaseline(s).sourceVersion==="2");});
+ test("same version cannot silently change bytes",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(intent.key,intent);f.j.recordBaseline(s,receipt,intent,null,claim);return fail(()=>f.j.recordBaseline({...s,sha256:"f".repeat(64)},{...receipt,sha256:"f".repeat(64)},null,f.j.getBaseline(s),{...claim,adoptionApproved:true}));});});
+ test("new version requires exact previous baseline",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(intent.key,intent);f.j.recordBaseline(s,receipt,intent,null,claim);const next={...s,sourceVersion:"3",sha256:"f".repeat(64)},r={...receipt,sha256:next.sha256,blob:"f".repeat(40)},i={...intent,key:"1".repeat(64),sourceVersion:"3",sha256:next.sha256,operation:"UPDATE",expectedBlob:receipt.blob};f.j.put(i.key,i);return fail(()=>f.j.recordBaseline(next,r,i,null,claim))&&f.j.recordBaseline(next,r,i,f.j.getBaseline(s),claim)&&f.j.getBaseline(s).sourceVersion==="3";});});
+ test("no coincidental existing file adoption without explicit claim",()=>{let f=fixture();return f.j.lock(()=>fail(()=>f.j.recordBaseline(s,receipt,null,null,claim))&&f.j.recordBaseline(s,receipt,null,null,{...claim,adoptionApproved:true}));});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
