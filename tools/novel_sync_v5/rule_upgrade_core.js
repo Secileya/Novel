@@ -239,14 +239,31 @@ function buildV6ClaimIndex(core,format,ledger,table,binding,artifactView){
  }
  function add(map,k,v){if(!map.has(k))map.set(k,[]);map.get(k).push(v);}
  const reviews=[];
+ function review(r,reason,a){
+  // An unresolved file can block only routes it could actually claim.
+  // Incomplete ancestry remains conservative for descendant-enabled rules.
+  const parents=Array.isArray(r.parents)?r.parents:[],ancestors=new Set((a||[]).map(x=>x.id));
+  const possible=table.rules.filter(rule=>rule.kind==="file"?rule.sourceId===r.id:parents.includes(rule.sourceId)||rule.descendants==="preserve"&&(!a||ancestors.has(rule.sourceId)));
+  reviews.push({id:r.id,reason,possibleRoutes:possible.map(x=>x.key)});
+ }
+ function affects(review,entry,path){
+  return review.possibleRoutes.some(k=>{
+   const r=table.rules.find(x=>x.key===k);
+   if(!r)return true;
+   const base=r.destination,under=p=>p===base||p.startsWith(base+"/");
+   // Exact-file native DOCX companion shares the same stem.
+   const companion=r.kind==="file"&&r.format==="native_text"&&base.endsWith(".txt")?base.slice(0,-4)+".docx":null;
+   return r.projectId===entry.route.projectId&&r.lineId===entry.route.lineId||under(path)||companion===path;
+  });
+ }
  for(const r of Object.values(ledger.rows)){
   if(!live(r)||r.mime==="application/vnd.google-apps.folder")continue;
   const a=ancestry(r),route=core.resolve(table,r,folders);
-  if(a&&a.some(x=>x.id===binding.mirrorId)){if(route.status==="ROUTED")reviews.push({id:r.id,reason:"MIRROR_SOURCE_ROUTE_CONFLICT"});continue;}
+  if(a&&a.some(x=>x.id===binding.mirrorId)){if(route.status==="ROUTED")review(r,"MIRROR_SOURCE_ROUTE_CONFLICT",a);continue;}
   if(core.managedArtifact(r,artifactView))continue;
-  if(route.status!=="ROUTED"){if(route.status==="ROUTE_REVIEW"||route.status==="METADATA_REVIEW")reviews.push({id:r.id,reason:route.status});continue;}
+  if(route.status!=="ROUTED"){if(route.status==="ROUTE_REVIEW"||route.status==="METADATA_REVIEW")review(r,route.status,a);continue;}
   const plan=format.plan(r,route);
-  if(!a||r.driveId||plan.status!=="PLANNED"){reviews.push({id:r.id,reason:"ROUTED_SOURCE_UNVERIFIED"});continue;}
+  if(!a||r.driveId||plan.status!=="PLANNED"){review(r,"ROUTED_SOURCE_UNVERIFIED",a);continue;}
   const chapter=route.chapter===null?null:JSON.stringify([route.projectId,route.lineId,route.chapter]),entry={meta:r,route,plan,ancestors:a,chapter};
   sources.set(r.id,entry);
   for(const rep of plan.representations)add(byPath,rep.path,{sourceId:r.id,representation:rep.key});
@@ -259,12 +276,13 @@ function buildV6ClaimIndex(core,format,ledger,table,binding,artifactView){
   const group=byPath.get(path)||[],ch=entry.chapter===null?[]:byChapter.get(entry.chapter)||[],conflict=group.length!==1||new Set(ch).size>1;
   // Unresolved routes may hide another owner. No normal write until resolved;
   // unknown but not routed files remain visible in inventory, not auto assigned.
-  if(reviews.length)return null;
+  if(reviews.some(r=>affects(r,entry,path)))return null;
   return {sourceId:s.sourceId,representation:s.representation,path,parallelPathApproved:true,conflict,conflictArchiveEligible:conflict,inventoryRevision:ledger.revision,routeRevision:table.revision};
  }
  function alternateClaim(s,context,derive,digest){
   const c=claim(s.path,s);if(!c||!context||context.originalPath!==s.path||context.archivePath!==derive(s,digest)||context.archivePath===s.path)return null;
-  return {...c,path:context.archivePath,originalPath:s.path,conflict:byPath.has(context.archivePath),conflictArchiveApproved:true};
+  const entry=sources.get(s.sourceId);
+  return {...c,path:context.archivePath,originalPath:s.path,conflict:byPath.has(context.archivePath)||reviews.some(r=>affects(r,entry,context.archivePath)),conflictArchiveApproved:true};
  }
  return {claim,alternateClaim,source:s=>sources.get(s)||null,reviews,revision:ledger.revision,routeRevision:table.revision};
 }
@@ -290,6 +308,9 @@ function testV6ClaimIndex(build,R,F){
  ok("unknown path not a new claim",x().claim("小說/other.txt",{...s,path:"小說/other.txt"})===null);
  ok("mirror not a new source",x({...ledger,rows:{...rows,copy:source("copy","121_章.txt","text/plain","mirror")}}).source("copy")===null);
  ok("unresolved matched route blocks publication",x({...ledger,rows:{...rows,other:source("other","unparsed.txt")}}).claim(path,s)===null);
+ const otherRule={...table.rules[0],key:"other",sourceId:"otherfolder",sourceName:"其他",destination:"小說/Other/01_章節/GEMINI_120章起",projectId:"p2",lineId:"l2"},otherTable={...table,rules:[...table.rules,otherRule]},otherRows={...rows,otherfolder:folder("otherfolder","其他","root"),bad:source("bad","未編號.txt","text/plain","otherfolder")};
+ ok("unrelated malformed chapter does not block normal work",x({...ledger,rows:otherRows},otherTable).claim(path,s).conflict===false);
+ ok("other project's overlapping destination still blocks",x({...ledger,rows:otherRows},{...table,rules:[table.rules[0],{...otherRule,destination:table.rules[0].destination}]}).claim(path,s)===null);
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.buildV6ClaimIndex=buildV6ClaimIndex;module.exports.testV6ClaimIndex=testV6ClaimIndex;}
