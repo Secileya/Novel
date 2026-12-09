@@ -87,6 +87,63 @@ function createV6Placement(){
    return result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
   });
  }
+
+ // Conflict editions are adjacent immutable raw representations, never the
+ // original path or an automatically selected Canon. Native TXT/DOCX share
+ // a stem for the same source/version; the public name never exposes source ID.
+ function conflictPath(s,digestText){
+  if(!s||!validPath(s.path)||!id(s.sourceId)||!ver(s.sourceVersion)||typeof digestText!=="function")return null;
+  const slash=s.path.lastIndexOf("/"),name=s.path.slice(slash+1),m=/^(.+)\.([A-Za-z0-9]{1,12})$/.exec(name);
+  if(!m||/_Drive異版_v[0-9]+_[a-f0-9]{24}$/i.test(m[1]))return null;
+  const prefix=s.path.slice(0,slash+1),stem=prefix+m[1];
+  const hash=digestText(canonical(["V6_CONFLICT_EDITION",s.sourceId,s.sourceVersion,stem]));
+  if(!h64(hash))return null;
+  const leaf=m[1]+"_Drive異版_v"+s.sourceVersion+"_"+hash.slice(0,24)+"."+m[2];
+  let bytes;try{bytes=encodeURIComponent(leaf).replace(/%[A-F0-9]{2}/g,"x").length;}catch(e){return null;}
+  const p=prefix+leaf;return bytes<=255&&validPath(p)?p:null;
+ }
+ function archiveConflict(io,s,r,prior,grant,claim,allowed){
+  const pending=(status,extra)=>result(status,{source:s,existingBlob:prior?prior.blob:null,...extra});
+  if(typeof io.conflictGrant!=="function"||typeof io.conflictClaim!=="function"||typeof io.recordConflict!=="function")return pending("CONFLICT_KEEP_BOTH");
+  const path=conflictPath(s,io.digestText);
+  if(!path)return pending("CONFLICT_FILENAME_REVIEW");
+  const context={originalPath:s.path,archivePath:path,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sha256:s.sha256,bytes:s.bytes,mime:s.mime,originalBlob:prior?prior.blob:null};
+  const ac=io.conflictClaim(s,context),g=io.conflictGrant(s,context);
+  const claimOK=x=>x&&x.conflict===false&&x.parallelPathApproved===true&&x.conflictArchiveApproved===true&&x.sourceId===s.sourceId&&x.representation===s.representation&&x.originalPath===s.path&&x.path===path;
+  const grantOK=x=>x&&x.conflictArchiveApproved===true&&x.originalPath===s.path&&x.originalBlob===context.originalBlob&&x.path===path&&x.sourceId===s.sourceId&&x.sourceVersion===s.sourceVersion&&x.representation===s.representation&&x.sha256===s.sha256&&x.mime===s.mime&&x.bytes===s.bytes&&x.repository==="Secileya/Novel"&&x.branch==="main"&&x.canonWrite===false&&x.layer==="PARALLEL_CONFLICT_ONLY"&&x.explicitOwnerApproval===true&&Number.isSafeInteger(x.revision)&&x.revision>0&&x.parentGrantDigest===io.digestText(canonical(grant));
+  if(!claimOK(ac)||!grantOK(g))return pending("CONFLICT_ARCHIVE_APPROVAL_REQUIRED",{archivePath:path});
+  const key=io.digestText(canonical(["V6_CONFLICT_WRITE",s.sourceId,s.sourceVersion,s.representation,s.path,path,s.sha256]));
+  if(!h64(key))throw Error("V6_CONFLICT_INTENT_KEY");
+  const h=io.head();if(!h40(h))throw Error("V6_GIT_HEAD");
+  const read=p=>{const o=io.readGit(p);if(o===null)return null;if(!o||o.path!==p||!h40(o.commit)||!h40(o.blob)||o.mode!=="100644"||!o.bytes||io.gitBlob(o.bytes)!==o.blob)throw Error("V6_CONFLICT_READBACK");return o;};
+  const exact=o=>!!(o&&o.bytes.length===s.bytes&&io.digestBytes(o.bytes)===s.sha256);
+  const originalMatches=()=>{const o=read(s.path);return prior?!!(o&&o.blob===prior.blob&&o.bytes.length===prior.bytes.length&&io.digestBytes(o.bytes)===io.digestBytes(prior.bytes)):o===null;};
+  const authority=()=>allowed(io.publicationGrant(s))&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(claim)===canonical(io.claim(s.path))&&io.sourceCurrent(s)&&canonical(ac)===canonical(io.conflictClaim(s,context))&&canonical(g)===canonical(io.conflictGrant(s,context));
+  const next={key,operation:"CONFLICT_CREATE",path,originalPath:s.path,originalBlob:context.originalBlob,sha256:s.sha256,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation};
+  let j=io.getIntent(key);
+  if(j&&canonical(j)!==canonical(next))return pending("CONFLICT_ORIGINAL_CHANGED_REVIEW",{archivePath:path});
+  function finish(o){
+   if(!exact(o))return pending("CONFLICT_ARCHIVE_READBACK_PENDING",{archivePath:path});
+   const receipt={path,originalPath:s.path,originalBlob:context.originalBlob,commit:o.commit,blob:o.blob,sha256:s.sha256,bytes:s.bytes,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation,sourceStageKey:s.key,sourceStageObjectId:s.objectId,sourceStageVersion:s.destinationVersion,mime:s.mime,destinationReadbackVerified:true,destinationLocationVerified:true,authority:"PARALLEL_CONFLICT_ONLY",canonSelected:false};
+   if(!authority()||!originalMatches())return pending("CONFLICT_ARCHIVE_HISTORICAL",{archivePath:path,conflictReceipt:receipt});
+   if(io.recordConflict(s,receipt,j,ac)!==true)return pending("CONFLICT_ARCHIVE_RECEIPT_PENDING",{archivePath:path,conflictReceipt:receipt});
+   return pending("CONFLICT_ARCHIVED",{archivePath:path,conflictReceipt:receipt});
+  }
+  const existing=read(path);
+  if(existing){
+   // Never adopt an unrelated same-named file, even if bytes coincide.
+   if(!j||!exact(existing))return pending("CONFLICT_ARCHIVE_PATH_OCCUPIED",{archivePath:path});
+   return finish(existing);
+  }
+  if(io.pathHasHistory(path))return pending("CONFLICT_ARCHIVE_HISTORY_REVIEW",{archivePath:path});
+  if(!originalMatches())return pending("CONFLICT_ORIGINAL_CHANGED_REVIEW",{archivePath:path});
+  if(!j){io.putIntent(key,next);j=next;}
+  io.reserve();
+  const guard=()=>authority()&&io.head()===h&&originalMatches()&&read(path)===null&&!io.pathHasHistory(path)&&canonical(io.getIntent(key))===canonical(j);
+  if(!guard())return pending("CONFLICT_ARCHIVE_RECHECK_REQUIRED",{archivePath:path});
+  io.createGitOnly({path,expectedHead:h,expectedAbsent:true,bytes:r.bytes,sha256:s.sha256,mime:s.mime},guard);
+  return finish(read(path));
+ }
  function driveToGit(io,request){
   const s=source(request);if(s.provider!=="drive")throw Error("V6_DIRECTION");
   return io.lock(()=>{
@@ -94,7 +151,7 @@ function createV6Placement(){
    const allowed=g=>g&&g.explicitOwnerApproval===true&&((!g.grantKind||g.grantKind==="EXACT_REVIEW")&&g.contentReviewed===true||g.grantKind==="CONTINUING_SCOPE"&&g.futureAuthorContentApproved===true&&g.automaticScreeningPassed===true&&h64(g.policyDigest)&&id(g.scopeRuleId)&&id(g.routeKey)&&Number.isSafeInteger(g.routeRevision)&&g.routeRevision>0)&&g.metadataReviewed===true&&g.thirdPartyRightsReviewed===true&&g.sourceId===s.sourceId&&g.sourceVersion===s.sourceVersion&&g.representation===s.representation&&g.path===s.path&&g.sha256===s.sha256&&g.mime===s.mime&&g.bytes===s.bytes&&g.repository==="Secileya/Novel"&&g.branch==="main"&&g.layer==="PARALLEL_SOURCE_ONLY"&&g.canonWrite===false&&Number.isSafeInteger(g.revision)&&g.revision>0;
    if(!allowed(grant))return result("PUBLICATION_APPROVAL_REQUIRED");
    const c=io.claim(s.path);
-   if(!c||c.conflict!==false||c.sourceId!==s.sourceId||c.representation!==s.representation||c.path!==s.path||c.parallelPathApproved!==true)return result("ROUTE_CLAIM_REVIEW");
+   if(!c||c.sourceId!==s.sourceId||c.representation!==s.representation||c.path!==s.path||c.parallelPathApproved!==true||c.conflict!==false&&!(c.conflict===true&&c.conflictArchiveEligible===true))return result("ROUTE_CLAIM_REVIEW");
    const r=io.readPrivateStage(s);
    if(!r||r.objectId!==s.objectId||r.version!==s.destinationVersion||r.key!==s.key||r.privateVerified!==true)throw Error("V6_STAGE_READBACK");
    verifyBytes(io,s,r);
@@ -103,6 +160,8 @@ function createV6Placement(){
    const locate=()=>{const o=io.readGit(s.path);if(o===null)return null;if(!o||o.path!==s.path||!h40(o.commit)||!h40(o.blob)||o.mode!=="100644"||!o.bytes||io.gitBlob(o.bytes)!==o.blob)throw Error("V6_GIT_DESTINATION_READBACK");return o;};
    const exact=o=>!!(o&&o.bytes.length===s.bytes&&io.digestBytes(o.bytes)===s.sha256);
    const prior=locate();
+   const conflict=()=>archiveConflict(io,s,r,prior,grant,c,allowed);
+   if(c.conflict===true)return prior&&exact(prior)?result("CONFLICT_CONTENT_PRESENT_AT_ORIGINAL",{source:s,existingBlob:prior.blob}):conflict();
    const currentAuthority=()=>io.sourceCurrent(s)&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(c)===canonical(io.claim(s.path));
    const key=io.digestText(JSON.stringify(["D2G",s.sourceId,s.sourceVersion,s.representation,s.path,s.sha256]));
    if(!h64(key))throw Error("V6_PLACEMENT_KEY");
@@ -138,8 +197,8 @@ function createV6Placement(){
    if(prior){
     // Update only a managed parallel file at its last independently verified
     // version. All other divergent content stays intact.
-    if(!baseValid(previous)||c.managedUpdateApproved!==true||typeof io.verifyBaseline!=="function"||typeof io.updateGitOnly!=="function"||typeof io.recordBaseline!=="function")return result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob});
-    if(cmp(s.sourceVersion,previous.sourceVersion)<=0||s.sha256===previous.sha256||prior.blob!==previous.blob||prior.bytes.length!==previous.bytes||io.digestBytes(prior.bytes)!==previous.sha256)return result("CONFLICT_KEEP_BOTH",{source:s,existingBlob:prior.blob,baselineBlob:previous.blob});
+    if(!baseValid(previous)||c.managedUpdateApproved!==true||typeof io.verifyBaseline!=="function"||typeof io.updateGitOnly!=="function"||typeof io.recordBaseline!=="function")return conflict();
+    if(cmp(s.sourceVersion,previous.sourceVersion)<=0||s.sha256===previous.sha256||prior.blob!==previous.blob||prior.bytes.length!==previous.bytes||io.digestBytes(prior.bytes)!==previous.sha256)return conflict();
     if(io.verifyBaseline(previous)!==true)return result("BASELINE_REVIEW",{source:s,existingBlob:prior.blob});
     mode="UPDATE";expected=previous;
    }else if(previous||io.pathHasHistory(s.path))return result("PATH_HISTORY_REVIEW");
@@ -160,7 +219,7 @@ function createV6Placement(){
    return finish(o,journaled||intent);
   });
  }
- return {locate,gitToDrive,driveToGit};
+ return {locate,gitToDrive,driveToGit,conflictPath};
 }
 
 function runV6PlacementTests(make,scopeAuthority){
@@ -222,6 +281,29 @@ function runV6PlacementTests(make,scopeAuthority){
  test("lost update response recovers from exact readback",()=>{let f=updating(),u=f.io.updateGitOnly;f.io.updateGitOnly=(...x)=>{u(...x);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.updateGitOnly=u;return yes&&E.driveToGit(f.io,d).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1&&f.base.blob===G;});
  test("destination removed after verified baseline not recreated",()=>{let f=updating();f.dest=null;return E.driveToGit(f.io,d).status==="PATH_HISTORY_REVIEW"&&f.writes===0;});
  test("baseline persistence failure not reported complete",()=>{let f=updating();f.io.recordBaseline=()=>false;return E.driveToGit(f.io,d).status==="BASELINE_WRITE_PENDING"&&f.writes===1;});
+ function conflictFixture(){
+  const f=forward(),hash=v=>{let h=2166136261;for(let i=0;i<v.length;i++)h=Math.imul(h^v.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,"0").repeat(8);};
+  f.io.digestText=hash;f.dest={path,commit:C,blob:"e".repeat(40),mode:"100644",bytes:[1]};
+  f.extra=new Map();f.archives=new Map();f.conflictApproved=true;
+  f.io.readGit=p=>p===path?f.dest:f.extra.get(p)||null;
+  f.io.conflictClaim=(s,x)=>({sourceId:s.sourceId,representation:s.representation,originalPath:s.path,path:x.archivePath,conflict:false,parallelPathApproved:true,conflictArchiveApproved:true});
+  f.io.conflictGrant=(s,x)=>f.conflictApproved?{...s,originalPath:s.path,originalBlob:x.originalBlob,path:x.archivePath,repository:"Secileya/Novel",branch:"main",layer:"PARALLEL_CONFLICT_ONLY",canonWrite:false,explicitOwnerApproval:true,conflictArchiveApproved:true,revision:1,parentGrantDigest:hash(canonicalTest(f.grant))}:null;
+  function canonicalTest(x){return x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonicalTest).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonicalTest(x[k])).join(",")+"}";}
+  f.io.createGitOnly=(r,guard)=>{if(!guard()||r.path===path||f.extra.has(r.path))throw Error("CAS");f.writes++;f.extra.set(r.path,{path:r.path,commit:C,blob:G,mode:"100644",bytes:r.bytes});};
+  f.io.recordConflict=(s,r,j,claim)=>{if(!j||!f.j.has(j.key))return false;f.archives.set(r.path,r);return true;};
+  return f;
+ }
+ test("approved conflict creates adjacent immutable edition, preserves original",()=>{let f=conflictFixture(),r=E.driveToGit(f.io,d);return r.status==="CONFLICT_ARCHIVED"&&r.archivePath.startsWith("小說/作品/01_章節/120_測試_Drive異版_v3_")&&r.archivePath.endsWith(".txt")&&f.dest.blob==="e".repeat(40)&&f.extra.size===1&&f.writes===1&&r.conflictReceipt.canonSelected===false;});
+ test("conflict re-run recovers same path without another commit",()=>{let f=conflictFixture(),r=E.driveToGit(f.io,d),q=E.driveToGit(f.io,d);return q.status==="CONFLICT_ARCHIVED"&&q.archivePath===r.archivePath&&f.writes===1;});
+ test("regular publication approval not sufficient for conflict path",()=>{let f=conflictFixture();f.conflictApproved=false;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_APPROVAL_REQUIRED"&&f.writes===0;});
+ test("late conflict revocation no write",()=>{let f=conflictFixture();f.io.reserve=()=>{f.conflictApproved=false;};return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_RECHECK_REQUIRED"&&f.writes===0;});
+ test("existing unrelated conflict edition never adopted or overwritten",()=>{let f=conflictFixture(),p=E.conflictPath(d,f.io.digestText);f.extra.set(p,{path:p,commit:C,blob:G,mode:"100644",bytes:raw});return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_PATH_OCCUPIED"&&f.writes===0;});
+ test("lost archive response recovers same intent",()=>{let f=conflictFixture(),create=f.io.createGitOnly;f.io.createGitOnly=(...a)=>{create(...a);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=create;return yes&&E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVED"&&f.writes===1;});
+ test("deleted archive path not automatically recreated",()=>{let f=conflictFixture();f.io.pathHasHistory=p=>p!==path;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_HISTORY_REVIEW"&&f.writes===0;});
+ test("same chapter claim collision archives without selecting an original",()=>{let f=conflictFixture();f.dest=null;f.claim.conflict=true;f.claim.conflictArchiveEligible=true;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVED"&&f.dest===null&&f.writes===1;});
+ test("unreviewed claim collision cannot archive",()=>{let f=conflictFixture();f.claim.conflict=true;return E.driveToGit(f.io,d).status==="ROUTE_CLAIM_REVIEW"&&f.writes===0;});
+ test("native companion conflict names share stem without source ID",()=>{let f=conflictFixture(),p=E.conflictPath({...d,representation:"NATIVE_TEXT"},f.io.digestText),q=E.conflictPath({...d,path:path.replace(/\.txt$/,".docx"),representation:"NATIVE_DOCX"},f.io.digestText);return p.slice(0,-4)===q.slice(0,-5)&&!p.includes(d.sourceId);});
+ test("conflict archive receipt failure not reported complete",()=>{let f=conflictFixture();f.io.recordConflict=()=>false;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_RECEIPT_PENDING"&&f.writes===1;});
  if(scopeAuthority){
   const policy={schema:1,repository:"Secileya/Novel",branch:"main",revision:1,rules:[{id:"scope",effect:"allow",kind:"folder",sourceId:"folder",parentId:"root",sourceName:"創作",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,projectId:"p",lineId:"l",routeKey:"route",destinationPrefix:"小說/作品/01_章節",representations:["RAW"],mimes:["text/plain"],maxBytes:20*1024*1024}]};
   const evidence={liveVerified:true,ancestryVerified:true,sourceId:d.sourceId,sourceVersion:d.sourceVersion,sha256:H,bytes:d.bytes,mime:d.mime,representation:d.representation,path:d.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:d.sourceId,version:d.sourceVersion,name:"120_測試.txt",parentId:"folder"},ancestors:[{id:"folder",parentId:"root",name:"創作"}],screening:{passed:true,sha256:H,mime:d.mime,representation:d.representation,bytes:d.bytes},route:{status:"ROUTED",authority:"ROUTING_ONLY",revision:1,routeKey:"route",projectId:"p",lineId:"l",representation:d.representation,path:d.path}};
