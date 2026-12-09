@@ -112,12 +112,15 @@ function createV6Placement(){
    if(!ctrl||ctrl.privateMirrorApproved!==true||ctrl.path!==s.path||ctrl.commit!==s.commit||ctrl.blob!==s.blob||ctrl.sha256!==s.sha256||ctrl.mime!==s.mime||ctrl.bytes!==s.bytes)return result("MIRROR_APPROVAL_REQUIRED");
    const r=io.readPinnedGit(s);verifyBytes(io,s,r);
    if(io.currentGitBlob(s.path)!==s.blob)return result("SOURCE_ADVANCED");
+   const remember=r=>typeof io.rememberMirrorPath!=="function"||io.rememberMirrorPath(s,r)===true;
    let loc=locate(io,b,s.path);
    if(loc.status==="EXISTS"){
     const receipt=loc.meta.mime===s.mime&&!loc.meta.mime.startsWith("application/vnd.google-apps.")?verifiedDrive(io,b,s,loc):null;
+    if(receipt&&!remember(receipt))return result("MIRROR_PATH_HISTORY_PENDING",{receipt});
     return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):preserveMirrorVersion(io,b,s,r,ctrl,loc);
    }
    if(loc.status!=="ABSENT")return result(loc.status);
+   if(typeof io.mirrorPathHistory==="function"&&io.mirrorPathHistory(s.path))return result("MIRROR_ORIGINAL_MISSING_REVIEW");
    if(typeof io.getMirrorVersion==="function"){
     const priorKey=io.digestText(canonical(["G2D_VERSION",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,s.mime]));
     if(!h64(priorKey))throw Error("V6_MIRROR_VERSION_KEY");
@@ -142,6 +145,7 @@ function createV6Placement(){
    if(loc.status!=="EXISTS"||loc.meta.id!==j.objectId)return result("DESTINATION_READBACK_PENDING");
    const receipt=verifiedDrive(io,b,s,loc);
    if(!receipt)return result("DESTINATION_READBACK_PENDING");
+   if(!remember(receipt))return result("MIRROR_PATH_HISTORY_PENDING",{receipt});
    return result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt});
   });
  }
@@ -324,6 +328,8 @@ function runV6PlacementTests(make,scopeAuthority){
  test("native original kept without attempting raw download",()=>{let f=versions();f.items.old.mime="application/vnd.google-apps.document";let read=f.io.readDestination;f.io.readDestination=k=>{if(k==="old")throw Error("native");return read(k);};return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_PRESERVED"&&f.items.old.mime==="application/vnd.google-apps.document";});
  test("deleted original after adjacent version is not recreated",()=>{let f=versions();E.gitToDrive(f.io,f.b,s);delete f.items.old;return E.gitToDrive(f.io,f.b,s).status==="MIRROR_ORIGINAL_MISSING_REVIEW"&&f.writes===1;});
  test("later original edit retains version without claiming resolved",()=>{let f=versions();E.gitToDrive(f.io,f.b,s);f.items.old.version="2";return E.gitToDrive(f.io,f.b,s).status==="MIRROR_VERSION_HISTORICAL_REVIEW"&&f.writes===1;});
+ test("original observed at old blob blocks different blob recreation",()=>{let f=fixture(),known=null;f.io.rememberMirrorPath=(s,r)=>{known=r;return true;};f.io.mirrorPathHistory=()=>known;f.add("old","chap");if(E.gitToDrive(f.io,b,s).status!=="CORRECT_LOCATION_VERIFIED")return false;delete f.items.old;const next={...s,blob:"e".repeat(40),sha256:"f".repeat(64)};f.current=next.blob;f.io.control=()=>({...next,privateMirrorApproved:true});f.io.readPinnedGit=()=>({bytes:[1,2,3,4]});return E.gitToDrive(f.io,b,next).status==="MIRROR_ORIGINAL_MISSING_REVIEW"&&f.writes===0;});
+ test("path history persistence failure cannot report exact",()=>{let f=fixture();f.add("old","chap");f.io.rememberMirrorPath=()=>false;return E.gitToDrive(f.io,b,s).status==="MIRROR_PATH_HISTORY_PENDING";});
  const d={provider:"drive",sourceId:"src",sourceVersion:"3",objectId:"stage",destinationVersion:"1",key:H,representation:"RAW",authority:"PRIVATE_STAGE_ONLY",path,sha256:H,mime:"text/plain",bytes:4};
  function forward(){
   let f={grant:{...d,explicitOwnerApproval:true,contentReviewed:true,metadataReviewed:true,thirdPartyRightsReviewed:true,repository:"Secileya/Novel",branch:"main",layer:"PARALLEL_SOURCE_ONLY",canonWrite:false,revision:1},current:true,claim:{sourceId:"src",representation:"RAW",path,conflict:false,parallelPathApproved:true},j:new Map(),dest:null,writes:0,history:false};
