@@ -83,7 +83,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    return {status:"PARENTS_READY"};
   });
  }
- return {lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,createVersionOnly,getMirrorVersion:k=>journal.getMirrorVersion(k),recordMirrorVersion:(s,r,j)=>journal.recordMirrorVersion(s,r,j),ensureOneFolder};
+ return {lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,createVersionOnly,mirrorPathHistory:p=>journal.mirrorPathHistory(p),rememberMirrorPath:(s,r)=>journal.rememberMirrorPath(s,r),getMirrorVersion:k=>journal.getMirrorVersion(k),recordMirrorVersion:(s,r,j)=>journal.recordMirrorVersion(s,r,j),ensureOneFolder};
 }
 
 function novelV6DrivePlacementIO_(b,control,journal,budget,git){
@@ -137,7 +137,12 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
    const budget={call:(l,f)=>f(),http:()=>{},reserve:()=>{}},git={gitBlob:bytes=>bytes[0]===1?source.blob:"e".repeat(40),readPinnedGit:()=>({bytes:[1,2]}),currentGitBlob:()=>source.blob,mirrorVersionPath:placement.mirrorVersionPath},build=init=>make(f.service,b,{read:()=>f.ctrl},journalFactory(S,storage,{...jc,allowInitialize:init}),budget,git);
    const first=placement.gitToDrive(build(true),b,source);if(first.status!=="MIRROR_VERSION_PRESERVED"||f.bytes.old[0]!==9||f.writes!==1)throw Error("version:"+first.status);
    const again=placement.gitToDrive(build(false),b,source);
-   return again.status==="MIRROR_VERSION_PRESERVED"&&again.versionReceipt.id===first.versionReceipt.id&&f.writes===1&&f.m.old.name==="原稿.txt";
+   if(again.status!=="MIRROR_VERSION_PRESERVED"||again.versionReceipt.id!==first.versionReceipt.id||f.writes!==1||f.m.old.name!=="原稿.txt")return false;
+   delete f.m.old;
+   const next={...source,blob:"e".repeat(40),sha256:"f".repeat(64)};
+   f.ctrl={...next,privateMirrorApproved:true,versionArchiveApproved:true};
+   const nextIO=make(f.service,b,{read:()=>f.ctrl},journalFactory(S,storage,{...jc,allowInitialize:false}),budget,{...git,gitBlob:()=>next.blob,readPinnedGit:()=>({bytes:[9,9]}),currentGitBlob:()=>next.blob});
+   return placement.gitToDrive(nextIO,b,next).status==="MIRROR_ORIGINAL_MISSING_REVIEW"&&f.writes===1;
   });
   test("integrated G2D actual placement core and durable journal",()=>{
    let f=fixture(),objects=new Map(),heads=new Map(),seq=0,held=false;
