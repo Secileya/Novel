@@ -109,13 +109,13 @@ function novelRuleUpgradePublishInventoryReport(){
 function readV6ArtifactBindings(S,cfg,env,withReceipts){
  const verified=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  let artifactView=null;
- for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding]]){
+ for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding],["native",cfg.v6NativeBinding]]){
   if(!b)continue;
   if(b.writerId!==cfg.writerId||b.rootId!==cfg.rootId||!id(b.journalFolderId)||b.journalFolderId===b.rootId||!env.privateFolder(b.journalFolderId))throw Error("V6_ARTIFACT_JOURNAL_BINDING");
   let scope,sealScope,identity;
-  if(lane==="transfer"){
+  if(lane==="transfer"||lane==="native"){
    if(!id(b.folderId)||new Set([b.folderId,b.rootId,b.journalFolderId]).size!==3||!env.privateFolder(b.folderId,b.rootId))throw Error("V6_ARTIFACT_RAW_BINDING");
-   scope="v6_transfer_journal";sealScope="v6_transfer_binding";identity={writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId};
+   scope=lane==="native"?"v6_native_copy":"v6_transfer_journal";sealScope=lane==="native"?"v6_native_copy_binding":"v6_transfer_binding";identity={writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId};
   }else{
    if(!id(b.mirrorId)||new Set([b.rootId,b.mirrorId,b.journalFolderId]).size!==3||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor[b.anchor.length-1].id!==b.mirrorId)throw Error("V6_ARTIFACT_MIRROR_BINDING");
    scope="v6_placement_intents";sealScope="v6_placement_binding";identity={writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,anchor:b.anchor};
@@ -144,6 +144,17 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
     mirrorReceipts[j.objectId]={intent:j,receipt:r};
    }
    artifactView={...artifactView,mirrorVerifiedBinding:true,mirrorWriterId:b.writerId,mirrorRevision:h.state.revision,mirrorReceipts};
+  }
+  if(lane==="native"&&withReceipts){
+   const state=store.load(),nativeReceipts=Object.create(null);
+   if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_NATIVE_ARTIFACT_VIEW_CHANGED");
+   for(const [k,j] of Object.entries(state.state.rows)){
+    if(!j||j.key!==k||!["DISPATCHED","COPY_OBSERVED"].includes(j.phase))throw Error("V6_NATIVE_ARTIFACT_ROW");
+    if(j.phase==="DISPATCHED")continue;
+    if(!id(j.objectId)||j.objectId===j.sourceId||nativeReceipts[j.objectId]||artifactView&&artifactView.receipts&&artifactView.receipts[j.objectId]||artifactView&&artifactView.mirrorReceipts&&artifactView.mirrorReceipts[j.objectId])throw Error("V6_NATIVE_ARTIFACT_COLLISION");
+    nativeReceipts[j.objectId]=j;
+   }
+   artifactView={...artifactView,nativeVerifiedBinding:true,nativeWriterId:b.writerId,nativeFolderId:b.folderId,nativeRevision:h.state.revision,nativeReceipts};
   }
  }
  return {verified,artifactView};
@@ -180,6 +191,10 @@ function testV6ArtifactBindings(read,S){
  const both=read(S,{...cfg,v6PlacementBinding:mb},env,true).artifactView;
  ok("placement version receipts read independently of transfer stage",both.mirrorReceipts.copy.receipt.id==="copy"&&both.receipts.stage.objectId==="stage");
  ok("placement-only configuration retains version identity",read(S,{writerId:"writer",rootId:"root",v6PlacementBinding:mb},env,true).artifactView.mirrorReceipts.copy.intent.key===mk);
+ const nb={writerId:"writer",rootId:"root",folderId:"native",journalFolderId:"nativejournal"},ns=digest(S.canonical(nb)),nk="c".repeat(64),nr={key:nk,phase:"COPY_OBSERVED",sourceId:"source",objectId:"nativecopy",sourceVersion:"1",copyVersion:"1"};
+ S.build(io,"v6_native_copy").transaction(null,()=>({schema:1,scope:"v6_native_copy",revision:0,binding:ns,rows:{[nk]:nr},receipts:{}}));io.setHead("v6_native_copy_binding",{digest:ns});
+ ok("native copy lineage reads from sealed native journal",read(S,{...cfg,v6NativeBinding:nb},env,true).artifactView.nativeReceipts.nativecopy.sourceId==="source");
+ ok("missing native journal seal fails closed",fail(()=>read(S,{...cfg,v6NativeBinding:{...nb,folderId:"other"}},env,true)));
  heads.delete("v6_transfer_binding");ok("lost seal blocks exclusion",fail(()=>read(S,cfg,env,true)));
  return tests;
 }
