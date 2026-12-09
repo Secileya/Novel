@@ -1,6 +1,6 @@
-/* Read-only join of independent Drive ledger and pinned Git tree. Proofs are trusted adapter observations, never document assertions. */
+/* V6 adapted (V5 historical branch unchanged): read-only join of independent Drive ledger and pinned Git tree. Proofs are trusted adapter observations, never document assertions. */
 function auditRuleBothWays(routeCore,mirrorAudit,input){
- const {ledger,rootId,mirrorRootId,mirrorPrefix,routeTable,git,history=[],proofs={},scope}=input;
+ const {ledger,rootId,mirrorRootId,mirrorPrefix,routeTable,git,history=[],proofs={},representationProofs={},nativeEvidence={},formatPolicy=null,scope}=input;
  if(!ledger||!ledger.rows||typeof rootId!=="string"||typeof mirrorRootId!=="string"||typeof mirrorPrefix!=="string"||!Array.isArray(git)||!scope||!/^[a-f0-9]{40}$/.test(scope.gitCommit||""))throw Error("RULE_BIDIRECTIONAL_INPUT");
  const files=[],folders=Object.create(null),observed=[],locationReview=[],originReview=[];
  const rows=ledger.rows,live=r=>r&&r.epoch===ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),folder=r=>r.mime==="application/vnd.google-apps.folder";
@@ -29,14 +29,57 @@ function auditRuleBothWays(routeCore,mirrorAudit,input){
    continue;
   }
   if(!rootPath){locationReview.push({id:r.id,status:"LOCATION_OR_ACCESS_REVIEW"});}
-  const raw=e&&e.sourceId===r.id?e:null;
-  files.push({...r,raw:raw?{...raw,readbackVerified:raw.readbackVerified===true&&(!fresh?raw.version==null&&r.version==null:true)}:null});
+  const bundle=representationProofs[r.id];
+  const primary=bundle&&bundle[r.mime==="application/vnd.google-apps.document"?"NATIVE_TEXT":"RAW"];
+  const raw=primary&&primary.sourceId===r.id?primary:e&&e.sourceId===r.id?e:null;
+  files.push({...r,raw:raw?{...raw,readbackVerified:raw.readbackVerified===true&&((typeof r.version==="string"&&raw.version===r.version)||raw.version==null&&r.version==null)}:null});
  }
  const d2g=routeCore.audit(routeTable,files,folders,git,coverage);
+ // A route-level match is only one representation. Independently check every
+ // planned companion against the same pinned tree, including destination ownership.
+ const pathOwners=new Map(),plans=new Map(),byPath=new Map(git.map(g=>[g.path,g]));
+ const claim=(path,id,key)=>{const v=pathOwners.get(path)||[];v.push({path,sourceId:id,representation:key,conflict:false});pathOwners.set(path,v);};
+ for(const row of d2g.rows){
+  if(row.route.status!=="ROUTED")continue;
+  const m=rows[row.id],plan=formatPolicy&&formatPolicy.plan(m,row.route);
+  if(plan&&plan.status==="PLANNED"){
+   plans.set(row.id,plan);
+   for(const rep of plan.representations)claim(rep.path,row.id,rep.key);
+  }else{
+   claim(row.route.path,row.id,row.route.representation);
+   // Even without a loaded format engine, reserve the known companion path.
+   if(m.mime==="application/vnd.google-apps.document"&&row.route.path.endsWith(".txt"))claim(row.route.path.slice(0,-4)+".docx",row.id,"NATIVE_DOCX");
+  }
+ }
+ for(const row of d2g.rows){
+  if(row.route.status!=="ROUTED")continue;
+  const m=rows[row.id],native=m.mime==="application/vnd.google-apps.document",p=plans.get(row.id);
+  const collision=[...pathOwners.values()].some(group=>group.length>1&&group.some(x=>x.sourceId===row.id));
+  if(collision){row.priorStatus=row.status;row.status="DESTINATION_OR_CHAPTER_COLLISION";}
+  if(!native)continue;
+  row.primaryRepresentationStatus=row.priorStatus||row.status;
+  row.representations=[];row.nativeCompleteness="PARTIAL";
+  if(!p){if(row.status==="EXACT_AT_ROUTE")row.status="NATIVE_REPRESENTATIONS_PARTIAL";row.nativeProblems=["FORMAT_PLAN_REQUIRED"];continue;}
+  const bundle=representationProofs[row.id]||{},observations=[],claims=[];
+  for(const rep of p.representations){
+   const e=bundle[rep.key]||(rep.key===row.route.representation?proofs[row.id]:null),g=byPath.get(rep.path),group=pathOwners.get(rep.path)||[];
+   claims.push(...group.map(x=>({...x,conflict:group.length!==1})));
+   const fresh=!!(e&&e.sourceId===m.id&&e.version===m.version&&typeof m.version==="string"&&e.representation===rep.key&&e.path===rep.path&&e.mime===rep.mime&&e.gitCommit===scope.gitCommit&&e.readbackVerified===true&&/^[a-f0-9]{64}$/.test(e.sha256||"")&&/^[a-f0-9]{40}$/.test(e.blob||"")&&Number.isSafeInteger(e.bytes)&&e.bytes>=0);
+   const exact=fresh&&g&&g.sha===e.blob&&g.size===e.bytes&&group.length===1;
+   row.representations.push({key:rep.key,path:rep.path,status:exact?"REPRESENTATION_AT_ROUTE":!g&&coverage.gitTreeComplete&&coverage.scopeMatched?"MISSING_DESTINATION":!fresh?"PROOF_REQUIRED":group.length!==1?"DESTINATION_COLLISION":"VERSION_DIFFERENCE"});
+   if(exact)observations.push({key:rep.key,sourceId:m.id,sourceVersionBefore:m.version,sourceVersionAfter:m.version,mime:rep.mime,path:rep.path,sourceSha256:e.sha256,destinationSha256:e.sha256,sourceBytes:e.bytes,destinationBytes:e.bytes,destinationReadbackVerified:true,destinationLocationVerified:true});
+  }
+  const v=formatPolicy.verify(p,observations,nativeEvidence[row.id],claims);
+  row.nativeProblems=v.problems||[];
+  if(v.complete&&row.status==="EXACT_AT_ROUTE"){row.nativeCompleteness="REPRESENTATIONS_VERIFIED";row.status="NATIVE_REPRESENTATIONS_VERIFIED";}
+  else if(row.status==="EXACT_AT_ROUTE")row.status="NATIVE_REPRESENTATIONS_PARTIAL";
+ }
+ d2g.counts={};for(const row of d2g.rows)d2g.counts[row.status]=(d2g.counts[row.status]||0)+1;
+ if(d2g.rows.some(row=>row.status!=="EXACT_AT_ROUTE"&&row.status!=="NATIVE_REPRESENTATIONS_VERIFIED"))d2g.status="PARTIAL_OR_REVIEW";
  const g2d=mirrorAudit(git,observed,history,coverage);
  return {authority:"AUDIT_ONLY_NO_WRITES",gitCommit:scope.gitCommit,inventoryRevision:ledger.revision,coverage,driveToGit:d2g,gitToDrive:g2d,locationReview,originReview,overall:"PARTIAL",note:"Exact findings apply only to actual observed paths and version-bound representations; no publication or Canon authority."};
 }
-function testRuleBothWays(run,R,M){
+function testRuleBothWays(run,R,M,F){
  const A="a".repeat(40),B="b".repeat(40),C="c".repeat(40),f=(id,name,parent,mime="text/plain")=>({id,name,parents:[parent],mime,version:"1",epoch:"e",status:"DISCOVERED_UNCLASSIFIED"}),folder=(id,name,parent)=>f(id,name,parent,"application/vnd.google-apps.folder");
  const rows={mirror:folder("mirror","小說","root"),p:folder("p","Test","mirror"),src:folder("src","Gemini","root"),doc:f("doc","121_章.txt","src"),copy:f("copy","120.md","p"),wrong:f("wrong","elsewhere.md","p")};
  const table={schema:1,revision:1,rules:[{key:"r1",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:"小說/Test/01_章節/GEMINI_120章起",layout:"chapter",format:"raw",reviewed:true,projectId:"p1",lineId:"line1",edition:"parallel",firstChapter:120}]};
@@ -57,6 +100,27 @@ function testRuleBothWays(run,R,M){
  const missing=exec({...input,ledger:{...input.ledger,rows:{...rows,doc:{...rows.doc,parents:["unobserved"]}}}});ok("orphan visible",missing.locationReview.some(x=>x.id==="doc"));
  ok("mirror not automatically new source",!a.driveToGit.rows.some(x=>x.id==="copy"));
  ok("no full-completion claim",a.overall==="PARTIAL");
+ const docs={...rows,doc:{...rows.doc,name:"121_章",mime:"application/vnd.google-apps.document"}},nativeTable={...table,rules:[{...table.rules[0],format:"native_text"}]},nPath=target,dx=nPath.slice(0,-4)+".docx";
+ const nInput={...input,ledger:{...input.ledger,rows:docs},routeTable:nativeTable,git:[{path:nPath,sha:B,size:10}],proofs:{doc:proof("doc",B,"NATIVE_TEXT")}};
+ ok("native TXT exact is not complete without format engine",exec(nInput).driveToGit.rows.find(x=>x.id==="doc").status==="NATIVE_REPRESENTATIONS_PARTIAL");
+ if(F){
+  const sh="d".repeat(64),rep=(key,path,mime,blob)=>({...proof("doc",blob,key),path,mime,gitCommit:C,sha256:sh});
+  const txt=rep("NATIVE_TEXT",nPath,"text/plain",B),docx=rep("NATIVE_DOCX",dx,"application/vnd.openxmlformats-officedocument.wordprocessingml.document",A);
+  const base={...nInput,formatPolicy:F,representationProofs:{doc:{NATIVE_TEXT:txt}}};
+  let row=exec(base).driveToGit.rows.find(x=>x.id==="doc");
+  ok("TXT-only reports missing companion and incomplete native",row.status==="NATIVE_REPRESENTATIONS_PARTIAL"&&row.representations[1].status==="MISSING_DESTINATION");
+  const both={...base,git:[...base.git,{path:dx,sha:A,size:10}],representationProofs:{doc:{NATIVE_TEXT:txt,NATIVE_DOCX:docx}}};
+  ok("both exports alone not native complete",exec(both).driveToGit.rows.find(x=>x.id==="doc").status==="NATIVE_REPRESENTATIONS_PARTIAL");
+  const evidence={sourceId:"doc",sourceVersion:"1",nativeOriginal:{verified:true,status:"VERIFIED",evidenceSha256:sh},textStructure:{verified:true,status:"VERIFIED",evidenceSha256:sh},attachments:{verified:true,status:"NONE_VERIFIED",evidenceSha256:sh},revisionCoverage:{verified:true,status:"PROVIDER_LIMIT_DOCUMENTED",evidenceSha256:sh}};
+  const all={...both,nativeEvidence:{doc:evidence}};
+  ok("all representation and native evidence verified separately",exec(all).driveToGit.rows.find(x=>x.id==="doc").status==="NATIVE_REPRESENTATIONS_VERIFIED"&&exec(all).overall==="PARTIAL");
+  ok("stale companion commit rejected",exec({...all,representationProofs:{doc:{NATIVE_TEXT:txt,NATIVE_DOCX:{...docx,gitCommit:B}}}}).driveToGit.rows.find(x=>x.id==="doc").status==="NATIVE_REPRESENTATIONS_PARTIAL");
+  ok("stale native evidence rejected",exec({...all,nativeEvidence:{doc:{...evidence,sourceVersion:"2"}}}).driveToGit.rows.find(x=>x.id==="doc").status==="NATIVE_REPRESENTATIONS_PARTIAL");
+  const collisionRows={...docs,other:f("other","另存.docx","src","application/vnd.openxmlformats-officedocument.wordprocessingml.document")};
+  const collisionTable={...nativeTable,rules:[...nativeTable.rules,{...nativeTable.rules[0],key:"other",kind:"file",sourceId:"other",parentId:"src",sourceName:"另存.docx",layout:"plain",format:"raw",destination:dx}]};
+  const collided=exec({...all,ledger:{...all.ledger,rows:collisionRows},routeTable:collisionTable});
+  ok("companion path claimed by another source blocks both",collided.driveToGit.rows.filter(x=>["doc","other"].includes(x.id)).every(x=>x.status==="DESTINATION_OR_CHAPTER_COLLISION"));
+ }
  return check;
 }
 if(typeof module!=='undefined')module.exports={auditRuleBothWays,testRuleBothWays};
