@@ -140,3 +140,64 @@ function testV6GithubReading(make){
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GithubReading=createV6GithubReading;module.exports.testV6GithubReading=testV6GithubReading;}
+
+function createV6GithubReadingPublisher(R){
+ const out=(status,extra={})=>({status,authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,...extra}),h40=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ function step(env,sourcePath){
+  const path=R.targetPath(sourcePath);if(!path)return out("GIT_READING_PATH_REVIEW");if(path===sourcePath)return out("GIT_READING_NATIVE_MARKDOWN",{path});
+  return env.journal.lock(()=>{
+   const j=env.journal,w=env.writer,head=w.head(),source=w.readAt(head,sourcePath),same=(x,y)=>env.canonical(x)===env.canonical(y);
+   if(!source||source.path!==sourcePath||source.commit!==head||!h40(source.blob)||!h64(source.sha256)||!source.bytes)return out("GIT_READING_SOURCE_MISSING");
+   const p=env.profile(sourcePath);
+   if(!p||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.sourcePath!==sourcePath||p.path!==path||p.publicDerivativeApproved!==true||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||p.sourceAlreadyPublic!==true||p.claimReserved!==true)return out("GIT_READING_POLICY_REQUIRED");
+   const raw=env.decode(source.bytes);if(typeof raw!=="string"||env.digestBytes(env.encode(raw))!==source.sha256)return out("GIT_READING_ENCODING_REVIEW");
+   const r=R.render(raw,{sourcePath,sourceBlob:source.blob,sourceSha256:source.sha256,kind:p.kind,roles:p.roles||[]}),bytes=env.encode(r.markdown);
+   if(bytes.length>R.MAX)return out("GIT_READING_REQUIRES_PAGING",{path,bytes:bytes.length});
+   const sha256=env.digestBytes(bytes),desiredBlob=w.gitBlob(bytes),old=j.getGitReading(path),prior=w.readAt(head,path);
+   if(!h64(sha256)||!h40(desiredBlob))throw Error("V6_GIT_READING_DIGEST");
+   const current=()=>{if(!same(p,env.profile(sourcePath)))return false;const h=w.head(),s=w.readAt(h,sourcePath);return !!(s&&s.blob===source.blob&&s.sha256===source.sha256&&s.path===sourcePath&&w.head()===h);};
+   function verified(actual,intent){
+    return actual&&actual.path===path&&actual.blob===desiredBlob&&actual.sha256===sha256&&actual.bytes.length===bytes.length&&h40(actual.commit)&&j.saveGitReading({...intent,phase:"VERIFIED",commit:actual.commit},intent)===true;
+   }
+   if(old&&old.phase==="PENDING"){
+    if(old.sourcePath!==sourcePath||old.sourceBlob!==source.blob||old.desiredBlob!==desiredBlob||old.sha256!==sha256||old.bytes!==bytes.length)return out("GIT_READING_PENDING_OTHER_VERSION",{path});
+    // Recover only a matching observed write; do not reissue an ambiguous one.
+    if(!prior||prior.blob!==desiredBlob||!current())return out("GIT_READING_PENDING_REVIEW",{path});
+    return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:desiredBlob,outline:r.outline}):out("GIT_READING_READBACK_REVIEW",{path});
+   }
+   if(old&&(old.phase!=="VERIFIED"||old.sourcePath!==sourcePath||!prior||prior.blob!==old.desiredBlob||prior.sha256!==old.sha256))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
+   if(old&&prior.blob===desiredBlob)return current()?out("GIT_READING_CURRENT",{path,blob:desiredBlob,outline:r.outline}):out("GIT_READING_SOURCE_CHANGED",{path});
+   if(!old&&(prior||w.pathHasHistory(path)))return out("GIT_READING_UNMANAGED_PATH",{path});
+   if(old&&p.managedUpdateApproved!==true)return out("GIT_READING_UPDATE_REVIEW",{path});
+   const intent={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath,path,sourceBlob:source.blob,desiredBlob,sha256,bytes:bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null};
+   if(w.head()!==head||!current())return out("GIT_READING_SOURCE_CHANGED",{path});
+   j.saveGitReading(intent,old);
+   const guard=()=>same(j.getGitReading(path),intent)&&w.head()===head&&current();
+   if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
+   const req={path,expectedHead:head,sha256,bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
+   if(!verified(actual,intent))return out("GIT_READING_READBACK_REVIEW",{path});
+   return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:desiredBlob,outline:r.outline});
+  });
+ }
+ return {step};
+}
+
+function testV6GithubReadingPublisher(make,reader){
+ const R=reader(),E=make(R),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},hash=(s,n)=>{let h=2166136261;for(const x of JSON.stringify(s))h=Math.imul(h^x.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,"0").repeat(n/8);},sourcePath="小說/測試/對話.txt",path=R.targetPath(sourcePath);
+ function fixture(){
+  const f={raw:"第36輪\n你\n正文",head:"a".repeat(40),target:null,state:null,writes:0,allowed:true,history:false},encode=s=>Array.from(s).map(c=>c.codePointAt(0)),digestBytes=x=>hash(x,64),blob=x=>hash(x,40),canonical=x=>JSON.stringify(x),profile=()=>({repository:"Secileya/Novel",branch:"main",sourcePath,path,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:f.allowed,ownerApproved:true,managedUpdateApproved:true,revision:1,kind:"conversation",roles:["你"]});
+  const w={head:()=>f.head,readAt:(head,p)=>p===sourcePath?{path:p,commit:head,bytes:encode(f.raw),sha256:digestBytes(encode(f.raw)),blob:blob(encode(f.raw))}:f.target&&{...f.target,commit:head},pathHasHistory:()=>f.history,gitBlob:blob};
+  function write(x,g){if(!g())throw Error("guard");f.writes++;f.head=hash(f.writes,40);f.target={path,bytes:x.bytes,sha256:x.sha256,blob:blob(x.bytes)};return {...f.target,commit:f.head};}w.createOnly=write;w.updateOnly=write;
+  const journal={lock:fn=>fn(),getGitReading:()=>f.state,saveGitReading:(n,o)=>{if(canonical(o)!==canonical(f.state))throw Error("cas");f.state=n;return true;}};
+  f.env={writer:w,journal,profile,canonical,encode,decode:b=>String.fromCodePoint(...b),digestBytes};f.step=()=>E.step(f.env,sourcePath);return f;
+ }
+ let f=fixture();ok("first published original yields fixed derived path",f.step().status==="GIT_READING_BYTES_VERIFIED"&&f.writes===1);
+ ok("unchanged original no repeat write",f.step().status==="GIT_READING_CURRENT"&&f.writes===1);
+ f.raw+="\n第37輪\n你\n新增內容";const r=f.step();ok("37th round updates same path and navigation",r.status==="GIT_READING_BYTES_VERIFIED"&&r.path===path&&r.outline.some(x=>x.number===37)&&f.writes===2);
+ f.target.blob="b".repeat(40);ok("human edit never overwritten",f.step().status==="GIT_READING_HUMAN_EDIT_OR_MISSING"&&f.writes===2);
+ f=fixture();f.history=true;ok("historical path not recreated",f.step().status==="GIT_READING_UNMANAGED_PATH"&&f.writes===0);
+ f=fixture();f.allowed=false;ok("no explicit derivative approval no write",f.step().status==="GIT_READING_POLICY_REQUIRED"&&f.writes===0);
+ f=fixture();const w=f.env.writer.createOnly;f.env.writer.createOnly=(...a)=>{w(...a);throw Error("lost")};let lost=false;try{f.step()}catch(e){lost=true}ok("lost response recovered from exact pending receipt",lost&&f.step().status==="GIT_READING_RECOVERED"&&f.writes===1);
+ return out;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports.createV6GithubReadingPublisher=createV6GithubReadingPublisher;module.exports.testV6GithubReadingPublisher=testV6GithubReadingPublisher;}
