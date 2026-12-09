@@ -164,3 +164,70 @@ function testV6ArtifactBindings(read,S){
  heads.delete("v6_transfer_binding");ok("lost seal blocks exclusion",fail(()=>read(S,cfg,env,true)));
  return tests;
 }
+
+/* V6 read-only claim snapshot and bounded provider catch-up check. */
+function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4){
+ if(!ledger||ledger.scope!=="user"||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.rosterRefreshRequired||typeof ledger.changeCursor!=="string"||!ledger.changeCursor||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>16)throw Error("V6_CLAIM_FRESHNESS_INPUT");
+ // Current implementation supports the independently checked user corpus only.
+ // Do not silently treat newly available shared drives as an empty roster.
+ let cursor=null,seen=new Set(),pages=0;
+ do{
+  if(++pages>maxPages)throw Error("V6_CLAIM_ROSTER_DEFERRED");
+  const r=provider.roster(cursor);
+  if(!r||!Array.isArray(r.drives)||r.drives.length)throw Error("V6_CLAIM_SHARED_SCOPE_REQUIRED");
+  if(r.next!==null&&(typeof r.next!=="string"||!r.next||seen.has(r.next)))throw Error("V6_CLAIM_ROSTER_CURSOR");
+  cursor=r.next;if(cursor)seen.add(cursor);
+ }while(cursor);
+ const canonical=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}";
+ const identity=r=>[r.id,r.version,r.name,r.mime,r.parents,r.driveId||null,r.shortcut||null,r.originMeta||null];
+ cursor=ledger.changeCursor;seen=new Set([cursor]);pages=0;
+ do{
+  if(++pages>maxPages)throw Error("V6_CLAIM_CHANGES_DEFERRED");
+  const p=provider.changes("user",cursor);
+  if(!p||!Array.isArray(p.items)||p.incomplete||p.rosterChanged)throw Error("V6_CLAIM_CHANGES_UNVERIFIED");
+  for(const item of p.items){
+   if(!item||!item.id||item.removed)throw Error("V6_CLAIM_INVENTORY_ADVANCED");
+   const old=ledger.rows[item.id];
+   if(old&&old.epoch===ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(old.status)&&canonical(identity(old))===canonical(identity(item)))continue;
+   const artifact=core.managedArtifact(item,artifactView);
+   if(artifact&&artifact.status==="PRIVATE_REPLICA_VERIFIED")continue;
+   throw Error("V6_CLAIM_INVENTORY_ADVANCED");
+  }
+  if(p.next){if(p.final||typeof p.next!=="string"||seen.has(p.next))throw Error("V6_CLAIM_CHANGE_CURSOR");cursor=p.next;seen.add(cursor);}
+  else {if(typeof p.final!=="string"||!p.final)throw Error("V6_CLAIM_CHANGE_TERMINAL");return {inventoryRevision:ledger.revision,epoch:ledger.epoch,observedTerminal:p.final,sharedRosterEmpty:true};}
+ }while(true);
+}
+
+function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding){
+ if(typeof held!=="function"||held()!==true)throw Error("V6_CLAIM_LOCK");
+ const c=nsRuleInventoryConfig_(),cfg=c.cfg,props=PropertiesService.getScriptProperties(),base=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
+ if(props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||!mirrorBinding||mirrorBinding.rootId!==cfg.rootId||mirrorBinding.writerId!==cfg.writerId)throw Error("V6_CLAIM_STORAGE_BINDING");
+ const m=novelV5Call_("drive",()=>Drive.Files.get(cfg.folderId,{fields:"id,mimeType,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),p=novelV5Call_("drive",()=>Drive.Permissions.list(cfg.folderId,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));
+ if(!m||m.id!==cfg.folderId||m.mimeType!=="application/vnd.google-apps.folder"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||p.nextPageToken||!Array.isArray(p.permissions)||p.permissions.length!==1||p.permissions[0].type!=="user"||p.permissions[0].role!=="owner")throw Error("V6_CLAIM_PRIVATE_INVENTORY");
+ const artifact=nsV6InventoryArtifactView_(cfg,true);cfg.verifiedArtifactBindings=artifact.verified;
+ const core=createRuleCore(),api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_("drive",()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
+ const provider=c.core.provider(api,cfg),io={...base,lock:fn=>{if(!held())throw Error("V6_CLAIM_LOCK");return fn();},head:k=>base.head("RULE_UPGRADE_"+k),setHead:()=>{throw Error("V6_CLAIM_READ_ONLY");},put:()=>{throw Error("V6_CLAIM_READ_ONLY");}};
+ return NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
+  const loaded=store.load();if(!loaded)throw Error("V6_CLAIM_LEDGER_MISSING");
+  const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");return verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);};
+  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check};
+ });
+}
+
+function testV6ClaimFreshness(verify,core){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const item={id:"doc",version:"1",name:"原件.txt",mime:"text/plain",parents:["src"],epoch:"e"},ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,changeCursor:"c",rows:{doc:item}};
+ const env={roster:()=>({drives:[],next:null}),changes:()=>({items:[],next:null,final:"c2"})};
+ const run=(p=env,l=ledger,v=null,max=4)=>verify(l,p,core,v,max);
+ ok("zero shared roster plus terminal change replay",run().observedTerminal==="c2");
+ ok("new shared drive blocks user-only claims",fails(()=>run({...env,roster:()=>({drives:[{id:"new"}],next:null})})));
+ ok("changed or removed source invalidates snapshot",fails(()=>run({...env,changes:()=>({items:[{...item,version:"2"}],final:"c2"})}))&&fails(()=>run({...env,changes:()=>({items:[{id:"doc",removed:true}],final:"c2"})})));
+ ok("identical provider event does not block",run({...env,changes:()=>({items:[{...item,epoch:undefined}],final:"c2"})}).observedTerminal==="c2");
+ ok("pagination cycle and missing terminal rejected",fails(()=>run({...env,changes:()=>({items:[],next:"c"})}))&&fails(()=>run({...env,changes:()=>({items:[]})})));
+ ok("bounded pagination defers not silently succeeds",fails(()=>run({...env,changes:()=>({items:[],next:"more"})},ledger,null,1)));
+ ok("incomplete snapshot cannot be used",fails(()=>run(env,{...ledger,complete:false})));
+ const k="a".repeat(64),stage={id:"stage",name:"backup",version:"1",mime:"text/plain",parents:["raw"],originMeta:{ownedByMe:true,shared:false,trashed:false,size:"2",tags:{novelV6Writer:"writer",novelV6Intent:k}}},view={verifiedBinding:true,writerId:"writer",folderId:"raw",receipts:{stage:{status:"PRIVATE_VERIFIED",key:k,objectId:"stage",sourceId:"doc",sourceVersion:"1",destinationVersion:"1",name:"backup",mime:"text/plain",bytes:2,sha256:k,representation:"RAW"}}};
+ ok("verified new private replica does not stale independent claims",run({...env,changes:()=>({items:[stage],final:"c2"})},ledger,view).observedTerminal==="c2");
+ ok("unverified or modified private replica must be inventoried",fails(()=>run({...env,changes:()=>({items:[stage],final:"c2"})}))&&fails(()=>run({...env,changes:()=>({items:[{...stage,version:"2"}],final:"c2"})},ledger,view)));
+ return out;
+}
