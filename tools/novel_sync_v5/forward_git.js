@@ -147,7 +147,7 @@ function createV6GitPlacementIO(env,journal,writer,privateIO,b){
   const p=env.format.plan(m,control.route);
   return p.status==="PLANNED"&&p.representations.some(r=>r.key===s.representation&&r.mime===s.mime&&r.path===s.path)&&env.sourceIdentityCurrent(s,m,control)===true;
  }
- return {lock:journal.lock,publicationGrant:s=>{held();return env.publicationGrant(s);},claim:p=>{held();return env.claim(p);},readPrivateStage,sourceCurrent,head:writer.head,readGit:writer.readGit,pathHasHistory:writer.pathHasHistory,digestText:privateIO.digestText,digestBytes:privateIO.digestBytes,gitBlob:env.gitBlob,getIntent:journal.get,putIntent:journal.put,getBaseline:journal.getBaseline,recordBaseline:journal.recordBaseline,recordConflict:journal.recordConflict,conflictClaim:typeof env.conflictClaim==='function'?(s,x)=>{held();return env.conflictClaim(s,x);}:undefined,conflictGrant:typeof env.conflictGrant==='function'?(s,x)=>{held();return env.conflictGrant(s,x);}:undefined,verifyBaseline,reserve:()=>{held();env.reserve();},createGitOnly:writer.createOnly,updateGitOnly:writer.updateOnly};
+ return {lock:journal.lock,publicationGrant:s=>{held();return env.publicationGrant(s);},claim:(p,s)=>{held();return env.claim(p,s);},readPrivateStage,sourceCurrent,head:writer.head,readGit:writer.readGit,pathHasHistory:writer.pathHasHistory,digestText:privateIO.digestText,digestBytes:privateIO.digestBytes,gitBlob:env.gitBlob,getIntent:journal.get,putIntent:journal.put,getBaseline:journal.getBaseline,recordBaseline:journal.recordBaseline,recordConflict:journal.recordConflict,conflictClaim:typeof env.conflictClaim==='function'?(s,x)=>{held();return env.conflictClaim(s,x);}:undefined,conflictGrant:typeof env.conflictGrant==='function'?(s,x)=>{held();return env.conflictGrant(s,x);}:undefined,verifyBaseline,reserve:()=>{held();env.reserve();},createGitOnly:writer.createOnly,updateGitOnly:writer.updateOnly};
 }
 
 function testV6GitPlacementIO(make,build,placement,journalFactory,S){
@@ -189,7 +189,7 @@ function novelV6BuildGitPlacementIO_(cfg,journal,privateIO,budget,token,control)
  const reader=novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget),writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,reader);
  return createV6GitPlacementIO({
   readTransferReceipt:key=>novelV6ReadTransferReceiptUnderLock_(cfg.transfer,key,held),
-  publicationGrant:s=>control.publicationGrant(s),claim:p=>control.claim(p),conflictGrant:typeof control.conflictGrant==='function'?(s,x)=>control.conflictGrant(s,x):undefined,conflictClaim:typeof control.conflictClaim==='function'?(s,x)=>control.conflictClaim(s,x):undefined,sourceIdentityCurrent:(s,m,c)=>control.sourceIdentityCurrent(s,m,c),
+  publicationGrant:s=>control.publicationGrant(s),claim:(p,s)=>control.claim(p,s),conflictGrant:typeof control.conflictGrant==='function'?(s,x)=>control.conflictGrant(s,x):undefined,conflictClaim:typeof control.conflictClaim==='function'?(s,x)=>control.conflictClaim(s,x):undefined,sourceIdentityCurrent:(s,m,c)=>control.sourceIdentityCurrent(s,m,c),
   format:createV6FormatPolicy(),gitBlob:writer.gitBlob,reserve:()=>budget.reserve({fetch:12,drive:8},3000)
  },journal,writer,privateIO,cfg.transfer);
 }
