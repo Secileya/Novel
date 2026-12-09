@@ -47,6 +47,16 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
   const m={id:j.objectId,name:j.name,mimeType:mime,parents:[j.parentId],appProperties:{novelV6Placement:j.key,novelV6Writer:b.writerId}};
   const r=budget.call("drive",()=>s.create(m,s.blob(bytes,mime,j.name)));if(!r||r.id!==j.objectId)throw Error("V6_CREATED_ID");
  }
+ function createVersionOnly(j,bytes,mime,guard){
+  if(!j||j.operation!=="G2D_VERSION_CREATE"||typeof guard!=="function"||!id(j.objectId)||!id(j.originalId)||j.objectId===j.originalId||!hash(j.key)||!hash(j.sha256)||!/^[a-f0-9]{40}$/.test(j.blob||"")||!seg(j.name)||typeof j.originalPath!=="string"||typeof git.mirrorVersionPath!=="function"||j.path!==git.mirrorVersionPath({path:j.originalPath,blob:j.blob})||j.name!==j.path.split("/").pop()||j.mime!==mime||mime.startsWith("application/vnd.google-apps.")||j.bytes!==bytes.length||bytes.length>b.maxBytes||s.digestBytes(bytes)!==j.sha256||git.gitBlob(bytes)!==j.blob||parentFor(j.path)!==j.parentId||parentFor(j.originalPath)!==j.parentId)throw Error("V6_MIRROR_VERSION_CREATE");
+  if(canonical(journal.get(j.key))!==canonical(j))throw Error("V6_INTENT_NOT_DURABLE");
+  const approved=control.read(j.originalPath);
+  if(!approved||approved.privateMirrorApproved!==true||approved.versionArchiveApproved!==true||approved.path!==j.originalPath||approved.blob!==j.blob||approved.sha256!==j.sha256||approved.mime!==mime||approved.bytes!==bytes.length||git.currentGitBlob(j.originalPath)!==j.blob)throw Error("V6_MIRROR_VERSION_CONTROL");
+  const original=meta(j.originalId),q=children(j.parentId,j.name),o=children(j.parentId,j.originalPath.split("/").pop());
+  if(!owner(original)||!ownerPermission(j.originalId)||original.version!==j.originalVersion||original.name!==j.originalPath.split("/").pop()||canonical(original.parents)!==canonical([j.parentId])||!o.complete||o.items.length!==1||o.items[0].id!==j.originalId||!q.complete||q.items.length||meta(j.objectId)||guard()!==true)throw Error("V6_MIRROR_VERSION_RECHECK");
+  const m={id:j.objectId,name:j.name,mimeType:mime,parents:[j.parentId],appProperties:{novelV6Placement:j.key,novelV6Writer:b.writerId}};
+  const r=budget.call("drive",()=>s.create(m,s.blob(bytes,mime,j.name)));if(!r||r.id!==j.objectId)throw Error("V6_CREATED_ID");
+ }
  // Implement bounded one-directory creation using the verified existing
  // parent path. A lost response recovers by exact name and parent on next run.
  function ensureOneFolder(path,expectedControl,sourceCurrent){
@@ -73,12 +83,12 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    return {status:"PARENTS_READY"};
   });
  }
- return {lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,ensureOneFolder};
+ return {lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,createVersionOnly,getMirrorVersion:k=>journal.getMirrorVersion(k),recordMirrorVersion:(s,r,j)=>journal.recordMirrorVersion(s,r,j),ensureOneFolder};
 }
 
 function novelV6DrivePlacementIO_(b,control,journal,budget,git){
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
- return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,control,journal,budget,git);
+ return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,control,journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
 }
 
 function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
@@ -116,6 +126,19 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
  const io=make(f.service,{...b,maxBytes:n},{read:()=>f.ctrl},{lock:fn=>fn(),get:k=>f.j.get(k),put:(k,v)=>f.j.set(k,v)},{call:(l,fn)=>fn(),http:()=>{},reserve:()=>{}},{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>"b".repeat(40)});
  io.createOnly(j,bytes,"text/plain");const r=io.readDestination("reserved");return r.bytes.length===n&&r.bytes[n-1]===255&&f.writes===1;});
  if(placement&&journalFactory&&S){
+  test("integrated divergent Drive file preserved through actual adapter and reopened journal",()=>{
+   let f=fixture(),objects=new Map(),heads=new Map(),seq=0;
+   const d=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+   f.service.digestText=d;f.service.digestBytes=bytes=>bytes[0]===1?H:"f".repeat(64);
+   f.m.ch=folder("ch","章節","p");f.m.old={...folder("old","原稿.txt","ch"),mimeType:"text/plain",size:"2"};f.bytes.old=[9,9];
+   const storage={digest:d,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{let id="checkpoint"+(++seq);objects.set(id,v);return id;},get:id=>objects.get(id)};
+   const jc={...b,journalFolderId:"journal",allowInitialize:true},source={provider:"github",repository:"Secileya/Novel",branch:"main",commit:"c".repeat(40),blob:"b".repeat(40),mode:"100644",path,sha256:H,bytes:2,mime:"text/plain"};
+   f.ctrl={...source,privateMirrorApproved:true,versionArchiveApproved:true};
+   const budget={call:(l,f)=>f(),http:()=>{},reserve:()=>{}},git={gitBlob:bytes=>bytes[0]===1?source.blob:"e".repeat(40),readPinnedGit:()=>({bytes:[1,2]}),currentGitBlob:()=>source.blob,mirrorVersionPath:placement.mirrorVersionPath},build=init=>make(f.service,b,{read:()=>f.ctrl},journalFactory(S,storage,{...jc,allowInitialize:init}),budget,git);
+   const first=placement.gitToDrive(build(true),b,source);if(first.status!=="MIRROR_VERSION_PRESERVED"||f.bytes.old[0]!==9||f.writes!==1)throw Error("version:"+first.status);
+   const again=placement.gitToDrive(build(false),b,source);
+   return again.status==="MIRROR_VERSION_PRESERVED"&&again.versionReceipt.id===first.versionReceipt.id&&f.writes===1&&f.m.old.name==="原稿.txt";
+  });
   test("integrated G2D actual placement core and durable journal",()=>{
    let f=fixture(),objects=new Map(),heads=new Map(),seq=0,held=false;
    const d=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
