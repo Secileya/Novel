@@ -92,3 +92,102 @@ function testV6Runtime(make){
  f=fixture();f.cfg.initializeHealth=false;ok("missing health requires explicit init",f.tick().status==="RUNTIME_HEALTH_INITIALIZATION_REQUIRED");
  return out;
 }
+
+function novelV6RunLane_(cfg,lane,budget,atomic){
+ const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),out=status=>({status,overall:"PARTIAL"});
+ if(!cfg.bindings||!cfg.bindings.placement||!cfg.bindings.transfer)throw Error("V6_RUNTIME_BINDINGS");
+ const b=cfg.bindings,writer=ScriptApp.getScriptId();
+ if([b.placement,b.transfer].some(x=>x.writerId!==writer)||b.placement.rootId!==b.transfer.rootId||new Set([b.placement.journalFolderId,b.transfer.journalFolderId,b.transfer.folderId,b.placement.mirrorId,b.transfer.rootId]).size!==5)throw Error("V6_RUNTIME_BINDING_COLLISION");
+ const pj=()=>buildV6PlacementJournal(NovelV5Store,novelV5PrivateIO_(b.placement.journalFolderId,writer),b.placement);
+ if(lane==="INVENTORY"){
+  const c=nsRuleInventoryConfig_(),config=c.cfg;
+  if(config.rootId!==b.transfer.rootId||!same(config.v6TransferBinding,b.transfer)||!same(config.v6PlacementBinding,b.placement))throw Error("V6_RUNTIME_INVENTORY_BINDING");
+  const api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_("drive",()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
+  return NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,{tick:c.core.tick},nsRuleInventoryIO_(c),c.core.provider(api,config),Utilities.getUuid());
+ }
+ if(lane==="LEGACY"){const r=novelV6ImportLegacyBatch_(pj(),16);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS"};}
+ // Job lists are fixed approved private control files, not public source grants.
+ // Select by persisted cursor; don't advance it until a job is selected.
+ let held=false;
+ function controlLock(fn){return atomic(()=>{held=true;try{return fn()}finally{held=false;}});}
+ const name="NOVEL_V6_RUNTIME_JOBS_BINDING";
+ const selection=controlLock(()=>{
+  const table=novelV6FixedControl_(name,budget,()=>held);
+  if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000)throw Error("V6_RUNTIME_JOBS");
+  const jobs=table.jobs.filter(j=>j&&j.lane===lane);
+  if(!jobs.length)return null;
+  const k="NOVEL_V6_RUNTIME_CURSOR_"+lane,old=JSON.parse(props.getProperty(k)||"null"),i=old&&old.digest===table.digest&&Number.isSafeInteger(old.next)&&old.next>=0?old.next%jobs.length:0;
+  props.setProperty(k,JSON.stringify({digest:table.digest,next:(i+1)%jobs.length}));
+  return {job:jobs[i],digest:table.digest,revision:table.revision};
+ });
+ if(!selection)return out("NO_REVIEWED_JOBS");
+ const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
+ if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j)},job);
+ const j=pj(),tj=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(b.transfer.journalFolderId,writer),b.transfer);
+ let io;
+ function privateRead(sourceId,bind){
+  // Called under transfer/placement writer lock. Require exact source opt-in,
+  // and resolve destination from a separate sealed route table, never the job.
+  const isHeld=()=>tj.isHeld()||j.isHeld();
+  const t=novelV6FixedControl_(name,budget,isHeld);
+  if(!t||t.digest!==selection.digest||!Array.isArray(t.jobs))return null;
+  const list=t.jobs.filter(x=>x.lane==="DRIVE"&&x.sourceId===sourceId&&x.privateApproved===true);
+  if(!list.length)return null;
+  const g=list[0];if(list.some(x=>x.sourceParentId!==g.sourceParentId||x.sourceName!==g.sourceName||x.privateOnly!==g.privateOnly))return null;
+  const m=io.meta(sourceId);if(!m||m.name!==g.sourceName||!same(m.parents,[g.sourceParentId])||m.trashed!==false)return null;
+  const tags=m.appProperties||{},meta={...m,originMeta:{tags}};
+  const inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null");
+  if(!inv||inv.writerId!==writer||inv.rootId!==b.transfer.rootId||!same(inv.v6TransferBinding,b.transfer)||!same(inv.v6PlacementBinding,b.placement))throw Error("V6_RUNTIME_ARTIFACT_BINDING");
+  const av=nsV6InventoryArtifactView_(inv,true).artifactView;
+  if(createRuleCore().managedArtifact(meta,av)||[b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId].includes(g.sourceParentId))return null;
+  const folders=Object.create(null),seen=new Set([sourceId]);let k=g.sourceParentId;
+  for(let i=0;k!==bind.rootId;i++){
+   if(i>=32||seen.has(k))return null;seen.add(k);const f=io.meta(k);if(!f||f.trashed!==false||!Array.isArray(f.parents)||f.parents.length!==1||f.mime!=="application/vnd.google-apps.folder")return null;folders[k]=f;k=f.parents[0];
+  }
+  if(g.privateOnly===true)return {privateApproved:true,unclassifiedPrivateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId};
+  const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
+  if(route.status!=="ROUTED")return null;
+  return {privateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId,route};
+ }
+ io=novelV6GasPrivateIO_({read:privateRead},tj,budget);
+ if(lane==="DRIVE"){
+  if(job.privateApproved!==true)return out("PRIVATE_APPROVAL_REQUIRED");
+  const m=io.meta(job.sourceId);if(!m||m.trashed!==false)return out("SOURCE_REVIEW_REQUIRED");
+  const transferJob={sourceId:job.sourceId,sourceVersion:m.version,representation:job.representation,privateOnly:job.privateOnly===true};
+  const env={privateIO:io,privateBinding:b.transfer};
+  if(job.publicPlacementRequested===true&&cfg.publicWritesEnabled===true)env.placementIO=novelV6BuildGitPlacementIO_(b,j,io,budget,token);
+  return pipe.driveStep(env,transferJob);
+ }
+ if(lane==="MIRROR"){
+  if(job.privateMirrorApproved!==true||!job.path||job.path.includes("/衍生閱讀/"))return out("MIRROR_APPROVAL_REQUIRED");
+  const git=novelV6PinnedGitFromV3_(b.git.maxBytes,budget);
+  const s=j.lock(()=>{
+   const c=git.head(),e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes)return null;
+   const bytes=nsGitBytes_(e.blob);if(bytes.length!==e.bytes||git.gitBlob(bytes)!==e.blob||git.head()!==c)return null;
+   return {provider:"github",repository:"Secileya/Novel",branch:"main",commit:c,blob:e.blob,mode:e.mode,path:e.path,sha256:io.digestBytes(bytes),bytes:e.bytes,mime:job.mime};
+  });
+  if(!s)return out("MIRROR_SOURCE_REVIEW");
+  const control={read:path=>{
+   const t=novelV6FixedControl_(name,budget,j.isHeld);
+   if(!t||t.digest!==selection.digest||git.currentGitBlob(s.path)!==s.blob||!t.jobs.some(x=>same(x,job)))return null;
+   return path===s.path?{privateMirrorApproved:true,path,commit:s.commit,blob:s.blob,sha256:s.sha256,mime:s.mime,bytes:s.bytes}:null;
+  }};
+  const mirrorIO=novelV6DrivePlacementIO_(b.placement,control,j,budget,git);
+  return pipe.githubStep({placementIO:mirrorIO,mirrorBinding:b.placement},s);
+ }
+ throw Error("V6_RUNTIME_LANE");
+}
+var NS={repo:"Secileya/Novel"};
+function nsGh_(path){
+ if(typeof path!=="string"||!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}|blobs\/[a-f0-9]{40})$/.test(path))throw Error("V6_GIT_READ_PATH");
+ const token=PropertiesService.getScriptProperties().getProperty("NOVEL_V6_GITHUB_TOKEN");
+ if(!token||!novelV5ActiveBudget_)throw Error("V6_GIT_READ_AUTH");
+ const r=novelV5Call_("fetch",()=>UrlFetchApp.fetch("https://api.github.com/repos/Secileya/Novel"+path,{method:"get",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},muteHttpExceptions:true,followRedirects:false}));
+ novelV5ActiveBudget_.http(r.getResponseCode(),r.getAllHeaders());
+ if(r.getResponseCode()!==200)throw Error("V6_GIT_READ_HTTP_"+r.getResponseCode());
+ return JSON.parse(r.getContentText());
+}
+
+function nsSha_(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bytes.length+"\u0000").getBytes().concat(Array.from(bytes))).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");}
+
+function nsGitBytes_(sha){const r=nsGh_("/git/blobs/"+sha);if(!r||r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(bytes.length!==r.size||nsSha_(bytes)!==sha)throw Error("V6_GIT_BLOB_READBACK");return bytes;}
