@@ -32,7 +32,7 @@ function createV6PinnedGit(env){
   return {bytes,entry:e};
  }
  function currentGitBlob(path){const c=head(),e=locate(c,path);if(head()!==c)throw Error("V6_GIT_HEAD_CHANGED_DURING_READ");return e?e.blob:null;}
- return {head,locate,readPinnedGit,currentGitBlob};
+ return {head,locate,readPinnedGit,currentGitBlob,gitBlob:env.gitBlob};
 }
 
 function novelV6PinnedGitFromV3_(maxBytes,budget){
@@ -51,6 +51,7 @@ function runV6PinnedGitTests(make){
   f.env={repository:"Secileya/Novel",maxBytes:1024,get:p=>{f.calls.push(p);if(p==="/git/ref/heads/main")return {ref:"refs/heads/main",object:{type:"commit",sha:f.head}};if(p.startsWith("/git/commits/"))return {sha:p.split("/").pop(),tree:{sha:T}};return f.data[p.split("/").pop()];},gitBytes:()=>{f.read++;return f.raw;},gitBlob:()=>B,digestBytes:()=>H,reserve:()=>{}};
   f.r=make(f.env);return f;
  }
+ check("placement adapter can verify Git blob",()=>fixture().r.gitBlob(raw)===B);
  check("exact pinned tree and bytes",()=>{let f=fixture();return f.r.readPinnedGit(s).bytes.length===4&&f.read===1;});
  check("current ref independently checked",()=>{let f=fixture();return f.r.currentGitBlob(path)===B&&f.calls.filter(x=>x.includes("/ref/")).length===2;});
  check("truncated tree rejected",()=>{let f=fixture();f.data[U].truncated=true;return fails(()=>f.r.readPinnedGit(s))&&f.read===0;});
