@@ -1,4 +1,4 @@
-/* V3 rule upgrade: pure, read-only routing and source-to-destination audit. No publication authority, no I/O, no Canon selection. */
+/* V6 adapted rule upgrade (V5 historical branch unchanged): pure, read-only routing and source-to-destination audit. No publication authority, no I/O, no Canon selection. */
 function createRuleCore(){
  const safeId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const seg=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\u0000-\u001f\u007f]/.test(x)&&x!=="."&&x!==".."&&!x.startsWith(".");
@@ -6,7 +6,7 @@ function createRuleCore(){
  const hash=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
  const int=x=>Number.isSafeInteger(x)&&x>=0;
  const DOC="application/vnd.google-apps.document";
- const rawExt=/\.(md|txt|json|csv|tsv|pdf|png|webp|jpe?g|gif|svg|docx|xlsx|pptx)$/i;
+ const rawExt=/\.(md|txt|json|csv|tsv|pdf|png|webp|jpe?g|gif|svg|docx|xlsx|pptx|markdown|zip)$/i;
  const secret=/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i;
  const blocked=/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i;
  const outputPath=x=>path(x)&&!blocked.test(x)&&!secret.test(x);
@@ -14,10 +14,12 @@ function createRuleCore(){
   if(!c||c.schema!==1||!Number.isSafeInteger(c.revision)||c.revision<1||!Array.isArray(c.rules)||c.rules.length>2000)throw Error("INVALID_ROUTE_TABLE");
   const ids=new Set();
   for(const r of c.rules){
-   if(!r||!safeId(r.key)||ids.has(r.key)||!["file","folder"].includes(r.kind)||!safeId(r.sourceId)||!safeId(r.parentId)||!seg(r.sourceName)||!outputPath(r.destination)||!["chapter","plain"].includes(r.layout)||!["native_text","raw"].includes(r.format)||r.reviewed!==true||!safeId(r.projectId)||!safeId(r.lineId)||!["parallel","unselected"].includes(r.edition))throw Error("INVALID_ROUTE");
-   if(r.kind==="file"&&r.layout!=="plain")throw Error("EXACT_FILE_REQUIRES_EXACT_PATH");
+   if(!r||!safeId(r.key)||ids.has(r.key)||!["file","folder"].includes(r.kind)||!safeId(r.sourceId)||!safeId(r.parentId)||!seg(r.sourceName)||!outputPath(r.destination)||!["chapter","plain"].includes(r.layout)||!["native_text","raw","auto"].includes(r.format)||r.reviewed!==true||!safeId(r.projectId)||!safeId(r.lineId)||!["parallel","unselected"].includes(r.edition))throw Error("INVALID_ROUTE");
+   if(r.kind==="file"&&(r.layout!=="plain"||r.format==="auto"||r.descendants!==undefined))throw Error("EXACT_FILE_REQUIRES_EXACT_PATH");
    if(r.kind==="file"&&(r.format==="native_text"?!r.destination.endsWith(".txt"):!rawExt.test(r.destination)))throw Error("FILE_FORMAT");
    if(r.layout==="chapter"&&(r.kind!=="folder"||!int(r.firstChapter)||r.firstChapter<1||!/(?:^|\/)01_章節\/GEMINI_[^/]+$/.test(r.destination)))throw Error("INVALID_CHAPTER_ROUTE");
+   if(r.descendants!==undefined&&(r.kind!=="folder"||r.layout!=="plain"||r.descendants!=="preserve"))throw Error("INVALID_DESCENDANT_POLICY");
+   if(r.allowZip!==undefined&&typeof r.allowZip!=="boolean")throw Error("INVALID_ZIP_POLICY");
    ids.add(r.key);
   }
   return c;
@@ -27,32 +29,43 @@ function createRuleCore(){
   if(!meta||!safeId(meta.id)||!seg(meta.name)||!Array.isArray(meta.parents)||meta.parents.length!==1||!safeId(meta.parents[0])||meta.trashed===true)return {status:"METADATA_REVIEW"};
   if(meta.mime==="application/vnd.google-apps.shortcut")return {status:"SHORTCUT_REVIEW"};
   if(secret.test(meta.name))return {status:"SENSITIVE_REVIEW"};
-  const candidates=[],rejected=[];
+  const candidates=[],rejected=[],formatRejected=[];
   for(const r of c.rules){
-   let matched=false,reason=null;
+   let matched=false,reason=null,relative=[];
    if(r.kind==="file"&&r.sourceId===meta.id){matched=true;if(meta.parents[0]!==r.parentId||meta.name!==r.sourceName)reason="FILE_MOVED_OR_RENAMED";}
-   if(r.kind==="folder"&&r.sourceId===meta.parents[0]){
-    matched=true;const f=folders[r.sourceId];
-    if(!f||f.trashed||f.mime!=="application/vnd.google-apps.folder"||f.name!==r.sourceName||!Array.isArray(f.parents)||f.parents.length!==1||f.parents[0]!==r.parentId)reason="FOLDER_LINEAGE_CHANGED";
+   if(r.kind==="folder"){
+    let current=meta.parents[0],seen=new Set([meta.id]);
+    while(current!==r.sourceId&&r.descendants==="preserve"){
+     if(seen.has(current)||seen.size>=128)break;
+     seen.add(current);const sub=folders[current];
+     if(!sub||sub.id!==current||sub.trashed===true||sub.mime!=="application/vnd.google-apps.folder"||!seg(sub.name)||secret.test(sub.name)||!Array.isArray(sub.parents)||sub.parents.length!==1||!safeId(sub.parents[0]))break;
+     relative.unshift(sub.name);current=sub.parents[0];
+    }
+    if(current===r.sourceId){
+     matched=true;const f=folders[r.sourceId];
+     if(!f||f.id!==undefined&&f.id!==r.sourceId||f.trashed||f.mime!=="application/vnd.google-apps.folder"||f.name!==r.sourceName||!Array.isArray(f.parents)||f.parents.length!==1||f.parents[0]!==r.parentId||seen.has(r.sourceId))reason="FOLDER_LINEAGE_CHANGED";
+    }
    }
    if(!matched)continue;
    if(reason){rejected.push(reason);continue;}
-   if(r.format==="native_text"&&meta.mime!==DOC||r.format==="raw"&&(typeof meta.mime!=="string"||meta.mime.startsWith("application/vnd.google-apps.")||!rawExt.test(meta.name))){rejected.push("FORMAT_REVIEW");continue;}
+   const fmt=r.format==="auto"?(meta.mime===DOC?"native_text":"raw"):r.format;
+   if(fmt==="native_text"&&meta.mime!==DOC||fmt==="raw"&&(typeof meta.mime!=="string"||meta.mime.startsWith("application/vnd.google-apps.")||!rawExt.test(meta.name))){formatRejected.push("FORMAT_REVIEW");continue;}
+   if(fmt==="raw"&&/\.zip$/i.test(meta.name)&&r.allowZip!==true){rejected.push("ZIP_CLASSIFICATION_REVIEW");continue;}
    let name=meta.name,chapter=null;
    if(r.layout==="chapter"){
     const m=/^([0-9]{1,7})[_ -](.+)$/.exec(name);
     if(!m||!Number.isSafeInteger(Number(m[1]))||Number(m[1])<r.firstChapter){rejected.push("CHAPTER_NAME_REVIEW");continue;}
     chapter=Number(m[1]);
-    let title=m[2].replace(/\.(?:md|txt)$/i,"").replace(/_Gemini版$/i,"");
+    let title=m[2].replace(/\.(?:md|markdown|txt|docx)$/i,"").replace(/_Gemini版$/i,"");
     if(!seg(title)){rejected.push("CHAPTER_NAME_REVIEW");continue;}
-    name=String(chapter).padStart(3,"0")+"_"+title+"_Gemini版"+(r.format==="native_text"?".txt":meta.name.match(/\.[^.]+$/)[0]);
-    if(r.format==="raw"&&!/\.(md|txt)$/i.test(meta.name)){rejected.push("CHAPTER_FORMAT_REVIEW");continue;}
-   }else if(r.format==="native_text"&&!name.endsWith(".txt"))name+=".txt";
-   const dest=r.kind==="file"?r.destination:r.destination+"/"+name;
+    if(fmt==="raw"&&!/\.(md|markdown|txt|docx)$/i.test(meta.name)){rejected.push("CHAPTER_FORMAT_REVIEW");continue;}
+    name=String(chapter).padStart(3,"0")+"_"+title+"_Gemini版"+(fmt==="native_text"?".txt":meta.name.match(/\.[^.]+$/)[0]);
+   }else if(fmt==="native_text"&&!name.endsWith(".txt"))name+=".txt";
+   const dest=r.kind==="file"?r.destination:r.destination+"/"+[...relative,name].join("/");
    if(!outputPath(dest)){rejected.push("DESTINATION_REVIEW");continue;}
-   candidates.push({status:"ROUTED",path:dest,routeKey:r.key,revision:c.revision,projectId:r.projectId,lineId:r.lineId,chapter,representation:r.format==="native_text"?"NATIVE_TEXT":"RAW",authority:"ROUTING_ONLY"});
+   candidates.push({status:"ROUTED",path:dest,routeKey:r.key,revision:c.revision,projectId:r.projectId,lineId:r.lineId,chapter,representation:fmt==="native_text"?"NATIVE_TEXT":"RAW",authority:"ROUTING_ONLY"});
   }
-  if(rejected.length||candidates.length>1)return {status:"ROUTE_REVIEW",reasons:rejected.concat(candidates.length>1?["MULTIPLE_RULES"]:[])};
+  if(rejected.length||candidates.length>1||!candidates.length&&formatRejected.length)return {status:"ROUTE_REVIEW",reasons:rejected.concat(candidates.length>1?["MULTIPLE_RULES"]:[],!candidates.length?formatRejected:[])};
   return candidates[0]||{status:"UNCLASSIFIED"};
  }
  function migration(previous,route){
@@ -123,6 +136,21 @@ function runRuleTests(C){
  const exact={...r,key:"r2",kind:"file",sourceId:"doc1",parentId:"folder1",sourceName:f.name,layout:"plain",destination:p};
  check("file exact",C.resolve({...c,rules:[exact]},f,folders).path===p);
  check("file rename holds",C.resolve({...c,rules:[exact]},{...f,name:"other"},folders).status==="ROUTE_REVIEW");
+ const md={...f,name:"121_章.md",mime:"text/markdown"},raw={...r,key:"raw",format:"raw"},auto={...r,format:"auto"};
+ check("mixed legacy formats only compatible rule selected",C.resolve({...c,rules:[r,raw]},md,folders).representation==="RAW"&&C.resolve({...c,rules:[r,raw]},f,folders).representation==="NATIVE_TEXT");
+ check("auto format works for Docs and Markdown",C.resolve({...c,rules:[auto]},md,folders).representation==="RAW"&&C.resolve({...c,rules:[auto]},f,folders).representation==="NATIVE_TEXT");
+ check("two compatible formats still ambiguous",C.resolve({...c,rules:[auto,raw]},md,folders).status==="ROUTE_REVIEW");
+ const pRule={...auto,layout:"plain",destination:"小說/Test/設定",descendants:"preserve"},deep={...folders,sub:{id:"sub",name:"角色",parents:["folder1"],mime:"application/vnd.google-apps.folder"},sub2:{id:"sub2",name:"補充",parents:["sub"],mime:"application/vnd.google-apps.folder"}};
+ const dm={...md,name:"補充.md",parents:["sub2"]};
+ check("reviewed ancestor preserves nested path",C.resolve({...c,rules:[pRule]},dm,deep).path==="小說/Test/設定/角色/補充/補充.md");
+ check("no inheritance without approval",C.resolve({...c,rules:[{...pRule,descendants:undefined}]},dm,deep).status==="UNCLASSIFIED");
+ check("unobserved parent cannot inherit",C.resolve({...c,rules:[pRule]},dm,{...deep,sub:undefined}).status==="UNCLASSIFIED");
+ check("cycle cannot inherit",C.resolve({...c,rules:[pRule]},dm,{...deep,sub:{...deep.sub,parents:["sub2"]}}).status==="UNCLASSIFIED");
+ check("moved anchor blocks descendants",C.resolve({...c,rules:[pRule]},dm,{...deep,folder1:{...deep.folder1,parents:["elsewhere"]}}).status==="ROUTE_REVIEW");
+ const z={...md,name:"附件.zip",mime:"application/zip"};
+ check("zip requires explicit reviewed route",C.resolve({...c,rules:[pRule]},z,folders).reasons.includes("ZIP_CLASSIFICATION_REVIEW"));
+ check("approved unique zip routes raw",C.resolve({...c,rules:[{...pRule,allowZip:true}]},z,folders).path==="小說/Test/設定/附件.zip");
+ check("DOCX chapter retains format",C.resolve({...c,rules:[auto]},{...md,name:"121_章.docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},folders).path.endsWith("121_章_Gemini版.docx"));
  return tests;
 }
 var NovelRuleUpgrade=createRuleCore();
