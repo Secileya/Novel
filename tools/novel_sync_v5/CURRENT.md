@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第十六批：原生 Docs 私人副本、全分頁結構核驗與遷移完成閘門（現行施工停點）
+
+承接第十五批 9e2a9e6b5e7f203a806892cf180e2bc4c429017d，固定開發提交 2631d632903fd225c11524d3c43006bfa02b8993。開始時 main c2772ae71e5eba7f907bdf41776c0cae9dcb0cad；本輪只修改 V6 分支及追加 main CURRENT。沿用作者先前拒絕工作模式交接之本對話施工方式。
+
+- 核對 Google Docs tabs 與 documents.get 官方規格（https://developers.google.com/workspace/docs/api/how-tos/tabs、https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get）：預設只提供第一分頁，須 includeTabsContent=true 並遞迴 childTabs；Drive revisions.list 官方明示長修訂歷史可省略較舊項目（https://developers.google.com/workspace/drive/api/guides/manage-revisions、https://developers.google.com/workspace/drive/api/reference/rest/v3/revisions/list）。files.copy 為新native物件，不能以copy或TXT/DOCX匯出宣稱完整修訂史；本輪未取得真實完整revision內容。
+- f8b8e85cf5e299eda66a2501270d1403c74501bb：新增 V6 native_preservation.gs，重用 V5 immutable checkpoint store，獨立 v6_native_copy journal scope。inspectV6NativeDocument 驗documentId/revisionId/all tabs、巢狀分頁完整性、結構及文本長度統計，canonical JSON digest只排除頂層documentId/title/revisionId及暫時contentUri，物件/連結明確列待核，並非抽取全部附件或逐字閱讀驗收。source/copy結構若不同（包括Google重新配置tab/object ID的合理差異）保守待核，尚需真實案例做精確結構對照。createV6NativePreservation 真實GAS候選介面經privateIO control、source owner-only/parent/version/canCopy、固定private folder/root/writer、source/copy Docs GET與metadata前後核對；copy前先持久DISPATCHED意圖，由appProperties尋找唯一副本，不能預配置native ID，回應遺失後只查找不再次複製，無副本或多筆列待核。COPY_OBSERVED固定ID/version，重開journal後可再驗，不覆寫人工修改。結構相同可產生獨立nativeOriginal/textStructure proof，但attachments/revisionCoverage固定verified=false；沒有附件bytes、修訂內容、原生閱讀預覽及全面保全，overall PARTIAL。8MiB API回應、500k結構節點及32層tabs為保守限制，35 fetch reserve尚需真實配額驗證。11項mock；第一次整合未過，改用canonical比對後通過。新檔自固定commit讀回並重跑，未保留首次生成字串供逐字比較，不誇稱此檔逐字核對。
+- c25d9fd771651c4ed318f00ba56e2243e72cfa18 / 78c11448a9b6aa51b4a9d4c3dd18027c0748bea2 / b2207800dbec91f732349cf0506cb8ed3cf48148：V6分支內改善V5 apps_script_rule_inventory.gs、rule_upgrade_core.js、drive_inventory.js；readV6ArtifactBindings接v6NativeBinding及私有journal seal/物件ID，清冊白名單保留novelV6Native marker，已知native副本即使標記移除仍hold，標記但無收據也hold，不算普通新稿，不將任何native copy自動歸為完全驗證。4項mock（artifact2+route2）；缺失/移動/改版native副本獨立報告、DISPATCHED未知ID後標記移除、全scope no-echo與pipeline/runner wiring仍須完成。未配置真實v6NativeBinding，未建立任何實際副本。
+- c6b0c2f5baab0a0a0bc10861e333b396ea6d9927 / 2631d632903fd225c11524d3c43006bfa02b8993：placement_journal.js 增legacyImportComplete，需同writer、核定固定digest/sourceCommit/total、完整cursor及計數；apps_script_mirror_placement.gs 的實際GAS factory包 guardV6LegacyMirrorControl，writer lock內核對NOVEL_V6_LEGACY_INDEX_BINDING及完成收據，缺失/部分匯入/綁定改變時不發mirror grant，避免尚未匯入的舊路徑被誤當新檔。3項mock（journal1+adapter2）。正式設定需新增sourceCommit/total欄位；此gate不代替真正舊映射採納、錯位修復及實際持續G2D control reader。未配置、未執行真實遷移。
+- 固定2631d63，因單次工具21檔讀取超過上限，分兩批重讀共21個不同程式檔，360+126＝486/486相關離線/mock回歸（較468新增18＝native11+artifact2+route2+legacy gate3）。既有檔修改逐字讀回一致；新native檔固定提交讀回測試通過。正式V3、歷史V5、原稿、Canon、Drive資料、觸發器、真實授權、費用均未改；整體PARTIAL。
+
+下一步：優先把原生保全從候選copy/結構比對推進至獨立附件及可取得修訂內容保存、實際Docs結構與DOCX ZIP差異、真正native/Office閱讀品質及方九莉雅36輪回歸；同時補齊持續私人保存control reader、G2D control reader、native journal與format/pipeline/runner接合、完整no-echo報告、固定快照遷移與錯位修復。後續閱讀排版與分支索引、共享範圍、20MiB大檔、binary/native公開證據、固定報告、健康公平排程與實際隔離/正式全庫驗收仍必要。維持NT$0額外費用目標，不新增付費服務；作者目前無需操作。
+
 ## 2026-12-10｜V6 第十五批：真實 V3 索引核查與有界歷史遷移（現行施工停點）
 
 承接第十四批 de498c658d234f17965fa712e53e11f370b52fc5，固定開發提交 9e2a9e6b5e7f203a806892cf180e2bc4c429017d。開始時 main e87c8b3d6e97fcee5f54ae10c677a89542259433；本輪只修改 V6 開發分支既有程式並追加 main CURRENT，沿用作者先前選擇之本對話施工方式。
