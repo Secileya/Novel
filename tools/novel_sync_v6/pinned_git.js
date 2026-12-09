@@ -2,7 +2,7 @@
 function createV6PinnedGit(env){
  const h40=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
  const safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f\u007f]/.test(x));
- if(!env||env.repository!=="Secileya/Novel"||!Number.isSafeInteger(env.maxBytes)||env.maxBytes<1||env.maxBytes>8*1024*1024)throw Error("V6_GIT_BINDING");
+ if(!env||env.repository!=="Secileya/Novel"||!Number.isSafeInteger(env.maxBytes)||env.maxBytes<1||env.maxBytes>20*1024*1024)throw Error("V6_GIT_BINDING");
  function gh(path){return env.get(path);}
  function head(){const r=gh("/git/ref/heads/main");if(!r||r.ref!=="refs/heads/main"||!r.object||r.object.type!=="commit"||!h40(r.object.sha))throw Error("V6_GIT_REF");return r.object.sha;}
  function locate(commit,path){
@@ -61,6 +61,8 @@ function runV6PinnedGitTests(make){
  check("wrong byte length rejected",()=>{let f=fixture();f.raw=[1];return fails(()=>f.r.readPinnedGit(s));});
  check("unknown path returns absent",()=>{let f=fixture();return f.r.currentGitBlob("小說/作品/缺件.txt")===null;});
  check("head race rejected",()=>{let f=fixture(),g=f.env.get;f.env.get=p=>{const r=g(p);if(p.includes("/trees/"))f.head=U;return r;};return fails(()=>f.r.currentGitBlob(path));});
+ check("20 MiB configured Git read accepts exact fixture",()=>{let f=fixture(),n=20*1024*1024;f.env.maxBytes=n;f.raw=new Uint8Array(n);f.raw[n-1]=255;f.data[V].tree[0].size=n;let r=make(f.env).readPinnedGit({...s,bytes:n});return r.bytes.length===n&&r.bytes[n-1]===255&&f.read===1;});
+ check("above 20 MiB configured cap rejected",()=>{let f=fixture();f.env.maxBytes=20*1024*1024+1;return fails(()=>make(f.env));});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6PinnedGit,runV6PinnedGitTests};if(require.main===module)console.log(JSON.stringify(runV6PinnedGitTests(createV6PinnedGit)));}
