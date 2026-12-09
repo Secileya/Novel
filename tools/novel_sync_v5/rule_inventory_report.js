@@ -4,7 +4,7 @@ function createRuleInventory(D,routeCore){
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);
  const scopes=["inventory_user"];
  function binding(b){if(!b||!id(b.folderId)||!id(b.writerId)||!id(b.rootId)||b.rootId===b.folderId||b.ownerApproved!==true||b.mode!=="RULE_METADATA_ONLY"||!Number.isSafeInteger(b.pageSize)||b.pageSize<1||b.pageSize>1000)throw Error("RULE_INVENTORY_BINDING_REQUIRED");return b;}
- function checkpoint(f,b){return !!(f&&f.name===CHECKPOINT&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&scopes.includes(f.appProperties.novelV5Scope));}
+ function checkpoint(f,b){return !!(f&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&((f.name===CHECKPOINT&&scopes.includes(f.appProperties.novelV5Scope))||(f.appProperties.novelV5Scope==="rule_inventory_report"&&/^[a-f0-9]{64}$/.test(f.appProperties.novelRuleReportDigest||"")&&f.name==="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+f.appProperties.novelRuleReportDigest+".json")));}
  function provider(api,b){
   binding(b);
   const fields=o=>({...o,fields:o.fields.replace(/shortcutDetails\(targetId,targetMimeType\)/g,"shortcutDetails(targetId,targetMimeType),ownedByMe,shared,appProperties")});
@@ -20,12 +20,12 @@ function createRuleInventory(D,routeCore){
  function report(state,b,table,request){
   binding(b);routeCore.validate(table);
   if(!state||state.schema!==1||state.scope!=="user"||!state.rows||!Number.isSafeInteger(state.revision))throw Error("RULE_INVENTORY_STATE_REQUIRED");
-  if(!request||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>200||request.after!==null&&!id(request.after))throw Error("RULE_REPORT_PAGE_REQUIRED");
+  if(!request||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>(request.fullSnapshot===true?100000:200)||request.after!==null&&!id(request.after))throw Error("RULE_REPORT_PAGE_REQUIRED");
   if(request.revision!==undefined&&request.revision!==state.revision)throw Error("RULE_REPORT_REVISION_CHANGED");
   if(request.routeRevision!==undefined&&request.routeRevision!==table.revision)throw Error("RULE_REPORT_ROUTE_REVISION_CHANGED");
   const ids=Object.keys(state.rows).sort();
   if(ids.length>100000)throw Error("RULE_REPORT_REQUIRES_SHARDED_READER");
-  const folders=Object.create(null),rows=state.rows,cache=new Map();
+  const folders=Object.create(null),rows=state.rows;
   function live(x){return x&&x.epoch===state.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(x.status);}
   for(const k of ids){const x=rows[k];if(!id(k)||x.id!==k)throw Error("RULE_ROW_IDENTITY");if(live(x)&&x.mime===FOLDER)folders[k]=x;}
   function ancestry(x){
@@ -59,7 +59,7 @@ function createRuleInventory(D,routeCore){
    if(request.after===null||k>request.after){n++;if(page.length<request.limit)page.push(row);}
   }
   if(n>page.length)nextAfter=page[page.length-1].id;
-  return {schema:1,scope:"DRIVE_USER_CORPUS_EXCLUDING_VERIFIED_OWN_CHECKPOINTS",sharedDriveCoverage:"NOT_ASSESSED",revision:state.revision,routeRevision:table.revision,metadataCoverage:state.phase==="LIVE"&&state.complete===true&&!state.rosterRefreshRequired?"USER_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE",totalLedgerRecords:ids.length,counts,ancestryCounts,exclusionPolicy:"Only this writer's owner-only tagged direct checkpoint objects; configured control folder itself is recorded. Other objects are not excluded by name.",page,nextAfter,overall:"PARTIAL",authority:"METADATA_ONLY_NO_PUBLICATION"};
+  return {schema:1,scope:"DRIVE_USER_CORPUS_EXCLUDING_VERIFIED_OWN_CONTROL_ARTIFACTS",sharedDriveCoverage:"NOT_ASSESSED",epoch:state.epoch,revision:state.revision,routeRevision:table.revision,metadataCoverage:state.phase==="LIVE"&&state.complete===true&&!state.rosterRefreshRequired?"USER_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE",totalLedgerRecords:ids.length,counts,ancestryCounts,exclusionPolicy:"Only this writer's owner-only tagged direct checkpoint and immutable inventory report objects; configured control folder itself is recorded. Other objects are not excluded by name.",page,nextAfter,overall:"PARTIAL",authority:"METADATA_ONLY_NO_PUBLICATION"};
  }
  return {binding,provider,report,checkpoint};
 }
@@ -97,4 +97,34 @@ function runRuleInventoryTests(core,D,L,Routes){
  ok("explicit permission binding",fails(()=>x.provider(api,{...b,ownerApproved:false})));
  return checks;
 }
-if(typeof module!=='undefined')module.exports={createRuleInventory,runRuleInventoryTests};
+
+function publishRuleInventorySnapshot(io,b,snapshot){
+ if(!b||b.publishPrivateReportApproved!==true||!snapshot||snapshot.overall!=="PARTIAL"||snapshot.nextAfter!==null||!Array.isArray(snapshot.page)||snapshot.page.length!==snapshot.totalLedgerRecords||snapshot.authority!=="METADATA_ONLY_NO_PUBLICATION")throw Error("RULE_PRIVATE_FULL_SNAPSHOT_REQUIRED");
+ const body=JSON.stringify(snapshot),digest=io.digest(body),bytes=io.bytes(body);
+ if(!/^[a-f0-9]{64}$/.test(digest)||!Number.isSafeInteger(bytes)||bytes<2||bytes>8*1024*1024)throw Error("RULE_REPORT_SIZE_OR_DIGEST_REVIEW");
+ const name="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+digest+".json";
+ let found=io.find(name);
+ if(!Array.isArray(found)||found.length>1)throw Error("RULE_REPORT_DUPLICATE_REVIEW");
+ let obj=found[0];
+ if(!obj)obj=io.create(name,body,digest);
+ const check=io.read(obj.id);
+ const meta=check&&check.meta;
+ if(!meta||meta.id!==obj.id||meta.name!==name||meta.mimeType!=="application/json"||meta.ownedByMe!==true||meta.shared!==false||meta.trashed!==false||meta.driveId||!Array.isArray(meta.parents)||meta.parents.length!==1||meta.parents[0]!==b.folderId||meta.appProperties?.novelV5Writer!==b.writerId||meta.appProperties?.novelV5Scope!=="rule_inventory_report"||meta.appProperties?.novelRuleReportDigest!==digest||check.text!==body||Number(meta.size)!==bytes||io.digest(check.text)!==digest)throw Error("RULE_REPORT_EXACT_PRIVATE_READBACK_REQUIRED");
+ return {status:"PRIVATE_INVENTORY_REPORT_READBACK",id:obj.id,sha256:digest,bytes,revision:snapshot.revision,records:snapshot.totalLedgerRecords,metadataCoverage:snapshot.metadataCoverage,overall:"PARTIAL"};
+}
+function runRuleReportPublishTests(publish){
+ let checks=[],ok=(n,x)=>{if(!x)throw Error(n);checks.push(n)},fails=f=>{try{f();return false}catch(e){return true}};
+ const b={folderId:"ctrl",writerId:"writer",publishPrivateReportApproved:true},dig="a".repeat(64),s={overall:"PARTIAL",nextAfter:null,page:[{id:"f"}],totalLedgerRecords:1,authority:"METADATA_ONLY_NO_PUBLICATION",revision:3,metadataCoverage:"INCOMPLETE"};
+ let objects=[],writes=0;
+ const io={digest:()=>dig,bytes:s=>s.length,find:name=>objects.filter(o=>o.meta.name===name).map(o=>({id:o.meta.id})),create:(name,text,digest)=>{writes++;objects.push({meta:{id:"r"+writes,name,mimeType:"application/json",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV5Writer:b.writerId,novelV5Scope:"rule_inventory_report",novelRuleReportDigest:digest},size:text.length},text});return{id:"r"+writes}},read:id=>objects.find(o=>o.meta.id===id)};
+ let r=publish(io,b,s);
+ ok("private full report exact readback",r.status==="PRIVATE_INVENTORY_REPORT_READBACK"&&writes===1&&r.records===1);
+ ok("replay reuses exact immutable report",publish(io,b,s).id===r.id&&writes===1);
+ ok("no unapproved report",fails(()=>publish(io,{...b,publishPrivateReportApproved:false},s)));
+ ok("partial page cannot masquerade as full report",fails(()=>publish(io,b,{...s,nextAfter:"f"})));
+ objects[0].text+="!";ok("edited report never overwritten",fails(()=>publish(io,b,s))&&writes===1);
+ objects[0].text=JSON.stringify(s);objects[0].meta.shared=true;ok("shared report refused",fails(()=>publish(io,b,s)));objects[0].meta.shared=false;
+ objects.push(objects[0]);ok("duplicate report refused",fails(()=>publish(io,b,s)));
+ return checks;
+}
+if(typeof module!=='undefined')module.exports={createRuleInventory,runRuleInventoryTests,publishRuleInventorySnapshot,runRuleReportPublishTests};

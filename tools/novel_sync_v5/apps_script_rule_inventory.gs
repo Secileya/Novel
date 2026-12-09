@@ -24,3 +24,54 @@ function novelRuleUpgradeInventoryStep(){
   }catch(e){if(e&&e.v5Deferred)return {status:'INVENTORY_DEFERRED',reason:e.message,retryAt:e.retryAt||null,overall:'PARTIAL'};throw e;}
   finally{novelV5ActiveBudget_=null;}
 }
+
+/* Explicit immutable private report export: no source body read, no public writes.
+ * The optional route table must be bound to a private exact file. Without it,
+ * all unclassified files remain visible; no route is inferred or approved.
+ */
+function novelRuleUpgradePublishInventoryReport(){
+  var props=PropertiesService.getScriptProperties();
+  if(novelV5ActiveBudget_)throw Error('nested budget');
+  var key='NOVEL_RULE_INVENTORY_RETRY_AT',budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),u=>props.setProperty(key,String(u)),{ms:180000,fetch:0,drive:100,blob:48});
+  novelV5ActiveBudget_=budget;
+  try{
+    var c=nsRuleInventoryConfig_(),cfg=c.cfg;
+    if(cfg.publishPrivateReportApproved!==true)throw Error('private report approval required');
+    var io=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
+    var metadataFields='id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId,appProperties';
+    function meta(id){return novelV5Call_('drive',()=>Drive.Files.get(id,{fields:metadataFields,supportsAllDrives:true}));}
+    function stableRead(id){
+      var first=meta(id);
+      if(first.ownedByMe!==true||first.shared!==false||first.trashed||first.driveId||Number(first.size)>8*1024*1024||!Number.isSafeInteger(Number(first.size)))throw Error('private report read authority');
+      var blob=novelV5Call_('blob',()=>DriveApp.getFileById(id).getBlob()),text=blob.getDataAsString('UTF-8'),after=meta(id);
+      if(JSON.stringify(first)!==JSON.stringify(after)||blob.getBytes().length!==Number(first.size))throw Error('private report read race');
+      return {meta:after,text:text,bytes:blob.getBytes().length,digest:io.digest(text)};
+    }
+    return NovelV5InventoryRuntime.withStore(NovelV5Store,io,function(store){
+      var inventory=store.load();
+      if(!inventory)throw Error('inventory not started');
+      var table={schema:1,revision:1,rules:[]},routeMode='NO_CONFIGURED_ROUTES',seal=null;
+      if(cfg.routeFileId||cfg.routeControlFolderId){
+        var sealKey='NOVEL_RULE_INVENTORY_ROUTE_SEAL',old=JSON.parse(props.getProperty(sealKey)||'null');
+        var r=readReviewedRouteTable({meta:meta,read:stableRead},NovelRuleUpgrade,{fileId:cfg.routeFileId,controlFolderId:cfg.routeControlFolderId},old);
+        table=r.table;seal=r.seal;routeMode='REVIEWED_ROUTE_TABLE';
+      }else if(props.getProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL'))throw Error('previous route binding removed; review required');
+      var snap=c.core.report(inventory.state,cfg,table,{after:null,limit:Math.max(1,Object.keys(inventory.state.rows).length),fullSnapshot:true});
+      snap.routeMode=routeMode;
+      if(seal)snap.routeTableDigest=seal.digest;
+      var report=publishRuleInventorySnapshot({
+        digest:io.digest,bytes:s=>Utilities.newBlob(s,'application/json').getBytes().length,
+        find:function(name){
+          var r=novelV5Call_('drive',()=>Drive.Files.list({q:"'"+cfg.folderId+"' in parents and trashed = false and name = '"+name+"'",fields:'nextPageToken,incompleteSearch,files(id)',pageSize:2,spaces:'drive'}));
+          if(r.incompleteSearch||r.nextPageToken)throw Error('report lookup incomplete');
+          return r.files||[];
+        },
+        create:function(name,text,digest){return novelV5Call_('drive',()=>Drive.Files.create({name:name,parents:[cfg.folderId],mimeType:'application/json',appProperties:{novelV5Writer:cfg.writerId,novelV5Scope:'rule_inventory_report',novelRuleReportDigest:digest}},Utilities.newBlob(text,'application/json'),{fields:'id'}));},
+        read:stableRead
+      },cfg,snap);
+      if(seal){props.setProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL',JSON.stringify(seal));if(props.getProperty('NOVEL_RULE_INVENTORY_ROUTE_SEAL')!==JSON.stringify(seal))throw Error('route seal readback');}
+      return Object.assign({},report,{requests:budget.counts()});
+    });
+  }catch(e){if(e&&e.v5Deferred)return {status:'REPORT_DEFERRED',reason:e.message,retryAt:e.retryAt||null,overall:'PARTIAL'};throw e;}
+  finally{novelV5ActiveBudget_=null;}
+}
