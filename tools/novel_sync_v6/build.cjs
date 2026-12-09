@@ -1,0 +1,60 @@
+'use strict';
+/* Isolated V6 Apps Script build. No V3 backup or credentials required. */
+const MODULES=[
+  "novel_sync_v5/isolation_budget.js",
+  "novel_sync_v5/checkpoint_store.js",
+  "novel_sync_v5/drive_inventory.js",
+  "novel_sync_v5/ledger_core.js",
+  "novel_sync_v5/rule_upgrade_core.js",
+  "novel_sync_v5/rule_inventory_report.js",
+  "novel_sync_v5/rule_report_parts.js",
+  "novel_sync_v5/apps_script_private_store.gs",
+  "novel_sync_v5/apps_script_inventory.gs",
+  "novel_sync_v5/apps_script_rule_inventory.gs",
+  "novel_sync_v5/apps_script_rule_routes.gs",
+  "novel_sync_v5/scope_authority.js",
+  "novel_sync_v5/forward_git.js",
+  "novel_sync_v6/format_policy.js",
+  "novel_sync_v6/private_transfer.js",
+  "novel_sync_v6/transfer_journal.js",
+  "novel_sync_v6/apps_script_private_transfer.gs",
+  "novel_sync_v6/placement.js",
+  "novel_sync_v6/placement_journal.js",
+  "novel_sync_v6/pinned_git.js",
+  "novel_sync_v6/apps_script_mirror_placement.gs",
+  "novel_sync_v6/pipeline.js",
+  "novel_sync_v6/native_preservation.gs",
+  "novel_sync_v6/native_evidence.gs",
+  "novel_sync_v6/reading.js",
+  "novel_sync_v6/reading_store.gs",
+  "novel_sync_v6/runtime.gs"
+];
+function buildV6(modules,digest){
+ const parts=[],hashes={};
+ for(const p of MODULES){
+  let s=modules[p];if(typeof s!=="string"||!s)throw Error("missing "+p);hashes[p]=digest(s);
+  if(p.endsWith("/apps_script_rule_routes.gs")){
+   const i=s.indexOf("function novelV6ReadScopePolicy_");if(i<0)throw Error("route adapter changed");s=s.slice(i);
+  }
+  // Strip only standalone Node exports (some include CLI self-tests).
+  s=s.split("\n").filter(l=>!/^\s*if\s*\(typeof module[^\n]*module\.exports/.test(l)).join("\n");
+  parts.push("/* "+p+" */\n"+s);
+ }
+ const code="/* V6 isolated candidate. No credentials or installed trigger. */\n"+parts.join("\n\n");
+ if(/function\s+(syncNovelBothWays|nsRun_|nsWriteMain_|nsForward_|nsReverse_|nsLoad_|nsIdentity_|nsFetch_)\s*\(/.test(code))throw Error("legacy runtime leaked");
+ const symbols=["novelV6RuntimeTick","novelV6RuntimeHealth","novelV6RuntimeInstallSchedule","novelV6RunLane_","novelV6GithubReadingFromGas_","novelV6ImportLegacyBatch_","novelV6BuildGitPlacementIO_","novelV6DrivePlacementIO_","novelV6GasPrivateIO_","novelV6NativePreserve_","novelV6NativeEvidence_","novelV6ReadingStore_","nsGh_","nsSha_","nsGitBytes_"];
+ const verified=new Function(code+"\nreturn ["+symbols.map(s=>"typeof "+s).join(",")+"];")();
+ if(verified.some(x=>x!=="function"))throw Error("missing runtime symbol");
+ const manifest={timeZone:"Asia/Taipei",dependencies:{enabledAdvancedServices:[{userSymbol:"Drive",version:"v3",serviceId:"drive"}]},exceptionLogging:"STACKDRIVER",runtimeVersion:"V8",oauthScopes:["https://www.googleapis.com/auth/drive","https://www.googleapis.com/auth/script.external_request","https://www.googleapis.com/auth/script.scriptapp"]};
+ return {code,manifest,moduleHashes:hashes,sha256:digest(code),importJson:{files:[{name:"appsscript",type:"json",source:JSON.stringify(manifest,null,2)},{name:"Code",type:"server_js",source:code}]}};
+}
+module.exports={MODULES,buildV6};
+if(require.main===module){
+ const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+ const out=process.argv[2];if(!out)throw Error("Usage: node tools/novel_sync_v6/build.cjs <new-output-directory>");
+ const root=path.resolve(__dirname,".."),data=Object.fromEntries(MODULES.map(p=>[p,fs.readFileSync(path.join(root,p),"utf8")]));
+ const r=buildV6(data,s=>crypto.createHash("sha256").update(s).digest("hex"));
+ fs.mkdirSync(out,{recursive:true,mode:0o700});
+ for(const [n,v] of Object.entries({"Code.gs":r.code,"appsscript.json":JSON.stringify(r.manifest,null,2),"import.json":JSON.stringify(r.importJson),"build-evidence.json":JSON.stringify({sha256:r.sha256,moduleHashes:r.moduleHashes,status:"BUILT_NOT_DEPLOYED"},null,2)}))fs.writeFileSync(path.join(out,n),v,{mode:0o600,flag:"wx"});
+ console.log(JSON.stringify({modules:MODULES.length,sha256:r.sha256,status:"BUILT_NOT_DEPLOYED"}));
+}
