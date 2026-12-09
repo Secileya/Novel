@@ -34,7 +34,7 @@ function createV6FormatPolicy(){
    reps=[{key:"NATIVE_TEXT",mime:"text/plain",path:base+"text.txt",method:"EXPORT"},{key:"NATIVE_DOCX",mime:DOCX,path:base+"document.docx",method:"EXPORT"}];
    requiredNativeEvidence=["nativeOriginal","textStructure","attachments","revisionCoverage"];
   }else{
-   if(meta.mime.startsWith("application/vnd.google-apps.")||!/^[a-zA-Z0-9!# function verify(p,observations,nativeEvidence,claims){^_.+*-]+\/[a-zA-Z0-9!# function verify(p,observations,nativeEvidence,claims){^_.+*-]+$/.test(meta.mime))return hold("PRIVATE_NATIVE_OR_MIME_REVIEW");
+   if(meta.mime.startsWith("application/vnd.google-apps.")||!/^[a-zA-Z0-9!#$&^_.+*-]+\/[a-zA-Z0-9!#$&^_.+*-]+$/.test(meta.mime))return hold("PRIVATE_NATIVE_OR_MIME_REVIEW");
    const ext=extension(meta.name),safe=ext&&ext.length<=12?ext:"bin";
    reps=[{key:RAW,mime:meta.mime,path:base+"raw."+safe,method:"DOWNLOAD"}];
   }
@@ -95,6 +95,8 @@ function runV6FormatTests(make){
  check("private unknown blob retains original MIME",f.planPrivate({...base,trashed:false,mime:"application/x-custom",name:"奇怪檔.unknown"}).representations[0].mime==="application/x-custom");
  check("private plan cannot become public format completion",!f.verify(pending,obs,ev,claims).complete);
  check("shortcut not copied as raw",f.planPrivate({...base,trashed:false,mime:"application/vnd.google-apps.shortcut"}).status==="REVIEW_REQUIRED");
+ check("invalid MIME with spaces or braces never planned",["application/not valid","application/{bad}","application/x,raw","application/x;param","application/x/raw"].every(mime=>f.planPrivate({...base,trashed:false,name:"原件.bin",mime}).status==="REVIEW_REQUIRED"));
+ check("legal MIME punctuation is retained literally",f.planPrivate({...base,trashed:false,name:"原件.bin",mime:"application/vnd.x+raw"}).representations[0].mime==="application/vnd.x+raw");
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6FormatPolicy,runV6FormatTests};if(require.main===module)console.log(JSON.stringify(runV6FormatTests(createV6FormatPolicy)));}
