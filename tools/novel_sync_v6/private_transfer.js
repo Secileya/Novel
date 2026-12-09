@@ -3,7 +3,7 @@ function createV6PrivateTransfer(){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x), id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x), version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
  const statuses=["WRITE_INTENT","PRIVATE_VERIFIED"];
  function fail(s){throw Error(s);}
- function binding(b){if(!b||!id(b.writerId)||!id(b.folderId)||!id(b.rootId)||b.folderId===b.rootId||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024)fail("V6_PRIVATE_BINDING");return b;}
+ function binding(b){if(!b||!id(b.writerId)||!id(b.folderId)||!id(b.rootId)||b.folderId===b.rootId||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>20*1024*1024)fail("V6_PRIVATE_BINDING");return b;}
  function stable(m){if(!m||!id(m.id)||!version(m.version)||m.trashed!==false||m.canDownload!==true||typeof m.name!=="string"||!m.name||typeof m.mime!=="string"||!Array.isArray(m.parents)||m.parents.length!==1||!id(m.parents[0]))fail("V6_SOURCE_METADATA");return [m.id,m.version,m.name,m.mime,m.parents[0],m.modifiedTime||null,m.size===undefined?null:String(m.size)];}
  function same(a,b){return JSON.stringify(stable(a))===JSON.stringify(stable(b));}
  function assertScope(io,b){if(!io.checkBinding(b))fail("V6_PRIVATE_SCOPE_CHANGED");}
@@ -14,7 +14,7 @@ function createV6PrivateTransfer(){
   const m=object.meta;
   if(!m||m.id!==j.objectId||!version(m.version)||m.trashed!==false||m.ownedByMe!==true||m.shared!==false||m.driveId||m.name!==j.name||m.mime!==j.mime||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==b.folderId||!m.appProperties||m.appProperties.novelV6Intent!==j.key||m.appProperties.novelV6Writer!==b.writerId||!object.bytes||object.bytes.length!==j.bytes||io.digestBytes(object.bytes)!==j.sha256)fail("V6_PRIVATE_OBJECT_MISMATCH");
   if(j.destinationVersion&&j.destinationVersion!==m.version)fail("V6_PRIVATE_OBJECT_VERSION_CHANGED");
-  return {status:"PRIVATE_VERIFIED",key:j.key,sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation,mime:j.mime,proposedPath:j.path,objectId:j.objectId,destinationVersion:m.version,sha256:j.sha256,bytes:j.bytes,privateParent:b.folderId,authority:"PRIVATE_STAGE_ONLY",destinationLocationVerified:false,overall:"PARTIAL"};
+  return {status:"PRIVATE_VERIFIED",key:j.key,sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation,mime:j.mime,proposedPath:j.path,objectId:j.objectId,destinationVersion:m.version,sha256:j.sha256,bytes:j.bytes,privateParent:b.folderId,authority:j.path.startsWith("PRIVATE/")?"PRIVATE_UNCLASSIFIED_ONLY":"PRIVATE_STAGE_ONLY",destinationLocationVerified:false,overall:"PARTIAL"};
  }
  function step(policy,io,b,job){
   binding(b);if(!job||!id(job.sourceId)||!version(job.sourceVersion)||typeof job.representation!=="string")fail("V6_JOB");
@@ -22,10 +22,12 @@ function createV6PrivateTransfer(){
    assertScope(io,b);
    // Private scope/route is re-evaluated from the owner-controlled adapter, not from the job.
    const ctl=io.control(job.sourceId,b);
-   if(!ctl||ctl.privateApproved!==true||!Number.isSafeInteger(ctl.revision)||ctl.revision<1||!ctl.route)return {status:"PRIVATE_APPROVAL_REQUIRED",overall:"PARTIAL"};
+   if(!ctl||ctl.privateApproved!==true||!Number.isSafeInteger(ctl.revision)||ctl.revision<1)return {status:"PRIVATE_APPROVAL_REQUIRED",overall:"PARTIAL"};
+   const privateOnly=job.privateOnly===true;
+   if(privateOnly?ctl.unclassifiedPrivateApproved!==true:!ctl.route)return {status:"PRIVATE_APPROVAL_REQUIRED",overall:"PARTIAL"};
    const before=io.meta(job.sourceId);stable(before);
    if(before.id!==job.sourceId||before.version!==job.sourceVersion||before.id===b.folderId)return {status:"SOURCE_CHANGED",overall:"PARTIAL"};
-   const p=policy.plan(before,ctl.route);
+   const p=privateOnly?policy.planPrivate(before):policy.plan(before,ctl.route);
    if(p.status!=="PLANNED")return {...p,overall:"PARTIAL"};
    const r=p.representations.find(x=>x.key===job.representation);
    if(!r)fail("V6_REPRESENTATION_NOT_PLANNED");
@@ -58,7 +60,7 @@ function createV6PrivateTransfer(){
     io.putJournal(key,j);
    }
    const fresh=io.control(job.sourceId,b);
-   if(!fresh||fresh.privateApproved!==true||fresh.revision!==ctl.revision||JSON.stringify(fresh.route)!==JSON.stringify(ctl.route)||!same(before,io.meta(job.sourceId)))return {status:"WRITE_RECHECK_REQUIRED",overall:"PARTIAL"};
+   if(!fresh||fresh.privateApproved!==true||fresh.revision!==ctl.revision||privateOnly&&fresh.unclassifiedPrivateApproved!==true||JSON.stringify(fresh.route)!==JSON.stringify(ctl.route)||!same(before,io.meta(job.sourceId)))return {status:"WRITE_RECHECK_REQUIRED",overall:"PARTIAL"};
    assertScope(io,b);io.reserve("WRITE_AND_READBACK");
    // Only the durable preallocated ID is ever used. Uncertain responses throw; no second ID is allocated.
    io.createPrivate(j,bytes,b);
@@ -103,6 +105,11 @@ function runV6PrivateTransferTests(make,policy){
  test("no source approval no write",()=>{let f=fixture();f.approved=false;return f.step().status==="PRIVATE_APPROVAL_REQUIRED"&&f.reads===0;});
  test("budget before write leaves durable intent",()=>{let f=fixture();f.io.reserve=lane=>{if(lane==="WRITE_AND_READBACK")throw Error("budget");};return fail(()=>f.step())&&f.journal.size===1&&f.writes===0;});
  test("failed journal persistence no write",()=>{let f=fixture();f.io.putJournal=()=>{throw Error("storage");};return fail(()=>f.step())&&f.writes===0;});
+ test("approved unclassified raw is privately saved and recoverable",()=>{let f=fixture();f.io.control=()=>({privateApproved:true,unclassifiedPrivateApproved:true,revision:1});let x=f.step({...job,privateOnly:true}),y=f.step({...job,privateOnly:true});return x.authority==="PRIVATE_UNCLASSIFIED_ONLY"&&x.proposedPath.startsWith("PRIVATE/")&&y.recovered&&f.writes===1;});
+ test("unclassified mode needs explicit private scope approval",()=>{let f=fixture();f.io.control=()=>({privateApproved:true,revision:1});return f.step({...job,privateOnly:true}).status==="PRIVATE_APPROVAL_REQUIRED"&&f.writes===0;});
+ test("unclassified approval withdrawn before write",()=>{let f=fixture(),approved=true;f.io.control=()=>({privateApproved:true,unclassifiedPrivateApproved:approved,revision:1});f.io.readSource=()=>{approved=false;return raw;};return f.step({...job,privateOnly:true}).status==="WRITE_RECHECK_REQUIRED"&&f.writes===0;});
+ test("20 MiB raw fixture passes configured boundary and exact readback",()=>{let f=fixture(),n=20*1024*1024;f.bytes=new Uint8Array(n);f.bytes[0]=23;f.bytes[n-1]=255;f.m.size=String(n);let x=make().step(policy,f.io,{...b,maxBytes:n},job);return x.status==="PRIVATE_VERIFIED"&&x.bytes===n&&f.objects.get(x.objectId).bytes[n-1]===255&&f.writes===1;});
+ test("20 MiB plus one defers before reading",()=>{let f=fixture(),n=20*1024*1024;f.m.size=String(n+1);return make().step(policy,f.io,{...b,maxBytes:n},job).status==="RAW_SIZE_REVIEW"&&f.reads===0;});
  return results;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6PrivateTransfer,runV6PrivateTransferTests};if(require.main===module)console.log(JSON.stringify(runV6PrivateTransferTests(createV6PrivateTransfer,require('./format_policy.js').createV6FormatPolicy())));}
