@@ -1,5 +1,30 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜舊對話需求回溯與 V6 第七批實際缺口稽核（現行優先；本輪不改程式）
+
+作者提供兩份連續舊對話，要求依時間線、實作與證據核對漏項。舊 V5 內建 AI/自動推論/統一候選安裝及替換底座建議已被其後作者修訂覆蓋，不恢復；保留 V3 底座與能力、選擇性重用 V5、新 V6 的名稱分代與免費規則式同步＋對話例外處置。實讀兩份對話、main AGENTS.md/CURRENT.md、V6 固定 a6e8be62d00416c27761516a60e1b74eddb11313 程式及私人 V3 編輯器讀回備份。查核時 main 1b8be6cf5ed59965a49ab715f909e1e978f1eeac（家庭閱讀卷索引更新，與 V6 不同工作），V5 歷史 149c727。舊對話數字（15:19:06 的 V3 索引 5035/5035、209排除、107反向候選、375錯誤；家庭圖片2/102精確等）是當時證據，不能當今天此刻的全庫實測或清零。
+
+### 必須新增為部署不倒退驗收（優先於繼續堆疊候選）
+- V3 備份實查 maxBytes=20*1024*1024、nsUpload_/nsStableRead_/nsPreserveNative_、nsUpdateNativeText_（正式寫入預設禁用）、每5min trigger。V6 private_transfer/pinned_git/mirror adapter 強制8MiB cap，僅隔離測試限制，但不得成正式倒退；至少驗收 V3 20MiB 原件能力（分流/串流及 provider 限制明示）、Office native export、圖片/PDF/二進位、既有檔案更新、版本歷史、5k+ mapping 遷移、讀取索引與排程、完整可回滾狀態。不是聲稱 V3 實測全部20MiB 或其原生保全完整。不能以 create-only 成功代替已知來源日常更新。
+- 已核定作品/資料夾/命名/公開範圍之後，新增及更新應自動；目前 placement.js 要求逐 sourceId/version/representation/path/hash/mime/bytes 的 grant，尚無長期範圍政策→每一新版本自動生成可撤銷精確 grant 的實際 reader，若每章人工簽核便違反作者目標。公開授權必須獨立（無關私密、憑證、未經授權第三方不公開），不能為方便而放寬成全 Drive 允許。未知作品由對話AI實際辨認、回補正確目錄、寫永久 route 並讀回驗證下一新章；不要只交待辦或要求作者每次提醒/搬檔/重新安裝。
+- 既有 watch/mapping 遷移、改名/移動/刪除與權限失效分開判定，保存歷史且不連鎖刪除。兩端改動與同章異版應在章節附近保留可閱讀的獨立版本，不能僅 hold/私人 stage；保留舊檔，必要時安全更新已驗證單方變更，分支索引明示 GPT/Gemini 各自最新章、分歧起點，設定/研究各自歸位，Canon 不自動變更。已有路由核心只回 MIGRATION_REVIEW，未完成遷移執行器。規則表讀取/seal 部分候選存在，持久撤銷、每輪/寫前 recheck、runtime/route editor 接軌未驗收。
+
+### 本輪從固定程式重現的具體缺口（不是已修復或新通過測試）
+1. rule_upgrade_core.js：同一核定 folder 下為 native_text/raw 各建規則，普通 MD 因另一規則 FORMAT_REVIEW 導致整體 ROUTE_REVIEW；混合格式自動路由失敗。單一規則 format 不能同時涵蓋 Docs/TXT/MD/附件。需消除錯誤歧義，仍對真正衝突 fail closed。另有 rawExt 不含 ZIP：同樣 ZIP 的 route=ROUTE_REVIEW，V6 format_policy 對合法 RAW path 卻為 PLANNED；需分類 ZIP 實質唯一內容、恢復鏈/派生包並核驗，不盲公開或重複傳輸。
+2. 直接 folder ID 只比對直接 parent，子孫 folder 即 UNCLASSIFIED（已重現）。根目錄個別文件 ID 可路由，但明確作品名稱/別名/已核准檔名規則、固定續寫與完整重寫各自章節/設定路由尚未完整；無可辨識標記的新根檔仍由對話 AI 處理，不能假推論。混合格式/不同章命名/單章標記/續寫/完整重寫都要真實驗收。
+3. format_policy.plan(未知路由)=REVIEW_REQUIRED ROUTE_REQUIRED，private_transfer 在 control.route 缺失時拒絕；未分類來源雖留在原 Drive 與 metadata 清冊，尚無已核定私人範圍內不必先決定作品路由的獨立原件保全/版本快照。不可將 retainSource 當已備份。
+4. rule_bidirectional_audit.js 使用 proofs[sourceId] 單一證據；只提供 native TXT 與 Git TXT 路徑，已重現 driveToGit row EXACT_AT_ROUTE，即使 DOCX、原生原件、附件、結構、修訂證據皆缺。整體仍 PARTIAL，並非已宣告全庫完成，但細項標籤可能誤導。必須改成逐 sourceId/version/representation proof + 逐來源完整性及分層狀態；伴隨 DOCX/衍生產物去重與讀取入口也不能污染章節數/當新來源。
+5. 新 V6 no-echo 接軌未完成。既有 rule_inventory_report.js 只辨識特定 V5 inventory_user checkpoint/report；V6 transfer/placement 新 intent/checkpoint/stage 與原件/閱讀衍生標記未被同一政策納入。原碼證實範圍不匹配，實際循環未重現；須用可信 writer/owner/parent/tag/receipt/binding 精確排除，保留控制區內非自產實質資料，不按「暫存」名稱全排除。V5 provenance 有 raw/HTML DERIVED 候選，非 V6 完整 no-echo。
+6. 全域盤點 runner 仍 USER_CORPUS_ONLY/shared NOT_ASSESSED，曾實查0 shared drives 不是永久零；共享給我的檔案仍要列舉；目前 V6 介接僅 owner-only，不表示所有可存取來源均已處置。共享 scope roster 更新、每 drive token、可存取/讀取權限/公開權限分離。report 每次重新產生 snapshot，seed 改變清空 progress（原碼已核對），固定快照/跨次讀回全部 part/超大單筆與二級 manifest/AI取回仍欠。
+7. 目前 V6 尚未完成實際健康監控及公平調度：last successful sync（秒級）、last full scan、D2G/G2D各自 backlog、最老未處理時間、錯誤及重試/冷卻、永久錯誤隔離、正常新稿不被舊錯誤阻塞；失效 OAuth/觸發器停擺、checkpoint/control table/mapping/原件版本恢復要實測。反覆沿父鏈、重讀、journal 與 Git API 開銷須用真實配額/時間測量，5min平均18.75秒（90min/day且其他trigger分攤）只是上限估計，不能把單步 budget reserve 當長期通過。
+8. 閱讀層詳細規則不可遺漏：原件不改字/繁簡/標點/Unicode/有意義換行、粗斜體/表格/附件/引用；閱讀版允許只視覺減少過多空白，小說正文、角色設定、長篇角色互動（動作/台詞/內心/狀態欄）、GPT/Gemini發言者及輪次、研究、章節索引各自樣式。可讀繁中適合字體、寬度/行距/字級、手機/桌面實際呈現；既有隔離樣本12pt/5pt/18pt/135%是歷史樣式，不是作者硬鎖數值。人工修改閱讀版另存、不被覆蓋或反向回傳；原生Docs與適當匯出、穩定可收藏人類入口及AI實際可讀的分卷/展開文件/索引，分支與快照一致。V5 reading.js 1MiB/4MiB、有限 Markdown 與 native 結構待改；V6 尚未接閱讀引擎。方九莉雅 56412 vs 60572 UTF16 差異需要實際逐項比較，不只文字長度或 hash。
+9. 具體歷史案例重新排入真實驗收：重啟版004/005 raw相同但錯位、兩份002版本衝突、001/003尚待實際讀回；方九莉雅原生vsTXT；家庭1,409,433B主檔/25卷精確恢復與目前家庭新版索引、舊圖片102候選僅2 raw歷史記錄（重新核對實際剩餘）、>5MB圖片、>3MB原著及至少20MiB原件、根及陌生深層新檔、實際讀者與AI入口。歷史手動成功不計V6自動驗收；全庫實際差分須另驗，禁止由單向索引/隊列0/檔名/封存位置/閱讀版相同宣告完成。
+
+### 已實作/尚未上線的部分與後續決定
+前三批路由/全域metadata/分片/獨立差分，V6四至七批多表示規劃、私人原件/持久意圖、create-only正確位置/父鏈、目錄建立、固定Git讀取及mock端到端已存在。161/161是第七批固定提交的相關離線/mock回歸；本輪新增缺陷探針為查漏證據，不能算功能通過。V6開發碼未修改。本輪未重新全庫掃描、未讀當前 live Apps Script/trigger/Properties、未修復正式資料、未改Canon、未部署/費用。整體 PARTIAL。
+
+下一施工不單純繼續堆模組：先將上述不倒退與可重現缺口加入實際回歸，優先接回 V3 成熟傳輸/更新與持久授權/路由，完成最小可執行隔離路徑、真實困難樣本/配額測量，再完成 native/閱讀、雙向版本及全庫驗收。不安裝舊 V5，不反覆請作者安裝中間版；真實 GAS 權限阻塞時才安排一次具體隔離驗收操作。本節為工程核對與驗收追蹤，不改作者規則或創作內容。
+
 ## 2026-12-09｜V6 第七批：實際 Drive 位置介接、缺目錄安全建立與雙向意圖修復（現行施工停點）
 
 作者要求繼續，返家後會提供舊對話核對遺漏。屆時應逐項整理「作者要求→當前實作→實測證據→缺口」，補入現行驗收清單，不把舊候選當現行架構或重置已完成成果。此次從 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90 接續，V6 固定開發提交 a6e8be62d00416c27761516a60e1b74eddb11313。
