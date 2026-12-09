@@ -4,7 +4,12 @@ function createRuleInventory(D,routeCore){
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);
  const scopes=["inventory_user"];
  function binding(b){if(!b||!id(b.folderId)||!id(b.writerId)||!id(b.rootId)||b.rootId===b.folderId||b.ownerApproved!==true||b.mode!=="RULE_METADATA_ONLY"||!Number.isSafeInteger(b.pageSize)||b.pageSize<1||b.pageSize>1000)throw Error("RULE_INVENTORY_BINDING_REQUIRED");return b;}
- function checkpoint(f,b){return !!(f&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&((f.name===CHECKPOINT&&scopes.includes(f.appProperties.novelV5Scope))||(f.appProperties.novelV5Scope==="rule_inventory_report"&&/^[a-f0-9]{64}$/.test(f.appProperties.novelRuleReportDigest||"")&&f.name==="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+f.appProperties.novelRuleReportDigest+".json")));}
+ function v6Checkpoint(f,b){
+  const p=f&&f.appProperties||{},v=b.verifiedArtifactBindings||{};
+  const target=p.novelV5Scope==="v6_transfer_journal"?v.transfer:p.novelV5Scope==="v6_placement_intents"?v.placement:null;
+  return !!(target&&target.verifiedBinding===true&&target.writerId===b.writerId&&id(target.journalFolderId)&&f.name===CHECKPOINT&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&f.trashed===false&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===target.journalFolderId&&p.novelV5Writer===b.writerId);
+ }
+ function checkpoint(f,b){return v6Checkpoint(f,b)||!!(f&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&((f.name===CHECKPOINT&&scopes.includes(f.appProperties.novelV5Scope))||(f.appProperties.novelV5Scope==="rule_inventory_report"&&/^[a-f0-9]{64}$/.test(f.appProperties.novelRuleReportDigest||"")&&f.name==="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+f.appProperties.novelRuleReportDigest+".json")));}
  function cursorFailure(e,hasCursor){
   if(!hasCursor||!e||e.v5Deferred)return false;
   const status=Number(e.httpStatus||e.statusCode||e.code),msg=String(e.message||"");
@@ -24,7 +29,7 @@ function createRuleInventory(D,routeCore){
  }
  function provider(api,b){
   binding(b);
-  const fields=o=>({...o,fields:o.fields.replace(/shortcutDetails\(targetId,targetMimeType\)/g,"shortcutDetails(targetId,targetMimeType),ownedByMe,shared,appProperties")});
+  const fields=o=>({...o,fields:o.fields.replace(/shortcutDetails\(targetId,targetMimeType\)/g,"shortcutDetails(targetId,targetMimeType),ownedByMe,shared,size,appProperties")});
   const adapted={
    Files:{list:o=>{const r=cursorCall(()=>api.Files.list(fields(o)),!!o.pageToken);if(!r||!Array.isArray(r.files||[]))throw Error("RULE_PROVIDER_LIST_INVALID");return {...r,files:(r.files||[]).filter(f=>!checkpoint(f,b))};}},
    Changes:{getStartPageToken:o=>api.Changes.getStartPageToken(o),list:(t,o)=>{const r=cursorCall(()=>api.Changes.list(t,fields(o)),!!t);if(!r||!Array.isArray(r.changes||[]))throw Error("RULE_PROVIDER_CHANGE_INVALID");return {...r,changes:(r.changes||[]).filter(ch=>!(ch.file&&ch.file.id===ch.fileId&&checkpoint(ch.file,b)))};}},
@@ -64,7 +69,7 @@ function createRuleInventory(D,routeCore){
    else if(x.mime===FOLDER)disposition="FOLDER_OBSERVED";
    else if(x.mime==="application/vnd.google-apps.shortcut")disposition="SHORTCUT_REVIEW";
    else{
-    const r=routeCore.resolve(table,x,folders);route=r;
+    const r=routeCore.managedArtifact(x,request.artifactView)||routeCore.resolve(table,x,folders);route=r;
     disposition=r.status==="ROUTED"?"ROUTED_NEEDS_CONTENT_AUDIT":r.status;
     if(r.status==="ROUTED"&&location.status!=="ROOT_RESOLVED")disposition="ROUTED_ANCESTRY_REVIEW";
    }
@@ -76,7 +81,7 @@ function createRuleInventory(D,routeCore){
    if(request.after===null||k>request.after){n++;if(page.length<request.limit)page.push(row);}
   }
   if(n>page.length)nextAfter=page[page.length-1].id;
-  return {schema:1,scope:"DRIVE_USER_CORPUS_EXCLUDING_VERIFIED_OWN_CONTROL_ARTIFACTS",sharedDriveCoverage:"NOT_ASSESSED",epoch:state.epoch,revision:state.revision,routeRevision:table.revision,metadataCoverage:state.phase==="LIVE"&&state.complete===true&&!state.rosterRefreshRequired?"USER_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE",totalLedgerRecords:ids.length,counts,ancestryCounts,exclusionPolicy:"Only this writer's owner-only tagged direct checkpoint and immutable inventory report objects; configured control folder itself is recorded. Other objects are not excluded by name.",page,nextAfter,overall:"PARTIAL",authority:"METADATA_ONLY_NO_PUBLICATION"};
+  return {schema:1,scope:"DRIVE_USER_CORPUS_EXCLUDING_VERIFIED_OWN_CONTROL_ARTIFACTS",sharedDriveCoverage:"NOT_ASSESSED",epoch:state.epoch,revision:state.revision,routeRevision:table.revision,metadataCoverage:state.phase==="LIVE"&&state.complete===true&&!state.rosterRefreshRequired?"USER_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE",totalLedgerRecords:ids.length,counts,ancestryCounts,exclusionPolicy:"Only this writer's owner-only tagged direct checkpoint and immutable inventory report objects with verified bindings; managed replicas remain in the report as verified or review. Other objects are not excluded by name.",page,nextAfter,overall:"PARTIAL",authority:"METADATA_ONLY_NO_PUBLICATION"};
  }
  return {binding,provider,report,checkpoint,tick};
 }
@@ -112,6 +117,18 @@ function runRuleInventoryTests(core,D,L,Routes){
  const cyc={...state,rows:{...state.rows,inner:{...state.rows.inner,parents:["nested"]},nested:{...state.rows.nested,parents:["inner"]}}};ok("cycle retained for review",x.report(cyc,b,table,{after:null,limit:200}).page.find(v=>v.id==="doc").location.status==="ANCESTRY_CYCLE");
  const inc={...state,complete:false};ok("partial remains incomplete",x.report(inc,b,table,{after:null,limit:200}).metadataCoverage==="INCOMPLETE");
  ok("explicit permission binding",fails(()=>x.provider(api,{...b,ownerApproved:false})));
+ const k="a".repeat(64),stage={...f("stage","V6_RAW_"+k+".txt","raw"),ownedByMe:true,shared:false,trashed:false,size:"10",appProperties:{novelV6Writer:"writer",novelV6Intent:k}};
+ const checkpoint={...good,id:"journal",parents:["journalFolder"],trashed:false,appProperties:{novelV5Writer:"writer",novelV5Scope:"v6_transfer_journal"}};
+ const binding={...b,verifiedArtifactBindings:{transfer:{verifiedBinding:true,writerId:"writer",journalFolderId:"journalFolder"}}};
+ ok("bound V6 checkpoint excluded; unbound or unrelated file visible",x.checkpoint(checkpoint,binding)&&!x.checkpoint(checkpoint,b)&&!x.checkpoint({...checkpoint,name:"my notes.json"},binding));
+ const provider=x.provider({...api,Files:{list:()=>({files:[stage,checkpoint,{...checkpoint,id:"other",parents:["root"]}]})}},binding),p2=provider.list("user",null);
+ ok("stage retained with exact minimal origin metadata",p2.items.some(v=>v.id==="stage"&&v.originMeta.tags.novelV6Intent===k&&v.originMeta.size==="10")&&!p2.items.some(v=>v.id==="journal")&&p2.items.some(v=>v.id==="other"));
+ let s2=L.init("user","c","e");s2=L.listPage(s2,0,null,p2);s2=L.changes(s2,s2.revision,"c",{items:[],final:"c2"});
+ const v={verifiedBinding:true,writerId:"writer",folderId:"raw",receipts:{stage:{status:"PRIVATE_VERIFIED",key:k,objectId:"stage",sourceId:"original",sourceVersion:"3",destinationVersion:"1",name:stage.name,mime:"text/plain",bytes:10,sha256:k,representation:"RAW"}}};
+ ok("report separates exact replica from unknown creation",x.report(s2,b,table,{after:null,limit:200,artifactView:v}).page.find(q=>q.id==="stage").status==="PRIVATE_REPLICA_VERIFIED");
+ ok("stage without trusted receipt remains review",x.report(s2,b,table,{after:null,limit:200}).page.find(q=>q.id==="stage").status==="MANAGED_ARTIFACT_REVIEW");
+ const altered={...s2,rows:{...s2.rows,stage:{...s2.rows.stage,version:"2"}}};
+ ok("edited stage cannot disappear from report",x.report(altered,b,table,{after:null,limit:200,artifactView:v}).page.find(q=>q.id==="stage").status==="MANAGED_ARTIFACT_REVIEW");
  return checks;
 }
 
