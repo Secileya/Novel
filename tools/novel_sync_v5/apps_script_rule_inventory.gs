@@ -109,13 +109,13 @@ function novelRuleUpgradePublishInventoryReport(){
 function readV6ArtifactBindings(S,cfg,env,withReceipts){
  const verified=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  let artifactView=null;
- for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding],["native",cfg.v6NativeBinding]]){
+ for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding],["native",cfg.v6NativeBinding],["evidence",cfg.v6NativeEvidenceBinding]]){
   if(!b)continue;
   if(b.writerId!==cfg.writerId||b.rootId!==cfg.rootId||!id(b.journalFolderId)||b.journalFolderId===b.rootId||!env.privateFolder(b.journalFolderId))throw Error("V6_ARTIFACT_JOURNAL_BINDING");
   let scope,sealScope,identity;
-  if(lane==="transfer"||lane==="native"){
+  if(lane==="transfer"||lane==="native"||lane==="evidence"){
    if(!id(b.folderId)||new Set([b.folderId,b.rootId,b.journalFolderId]).size!==3||!env.privateFolder(b.folderId,b.rootId))throw Error("V6_ARTIFACT_RAW_BINDING");
-   scope=lane==="native"?"v6_native_copy":"v6_transfer_journal";sealScope=lane==="native"?"v6_native_copy_binding":"v6_transfer_binding";identity={writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId};
+   scope=lane==="native"?"v6_native_copy":lane==="evidence"?"v6_native_evidence":"v6_transfer_journal";sealScope=lane==="native"?"v6_native_copy_binding":lane==="evidence"?"v6_native_evidence_binding":"v6_transfer_binding";identity={writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId};
   }else{
    if(!id(b.mirrorId)||new Set([b.rootId,b.mirrorId,b.journalFolderId]).size!==3||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor[b.anchor.length-1].id!==b.mirrorId)throw Error("V6_ARTIFACT_MIRROR_BINDING");
    scope="v6_placement_intents";sealScope="v6_placement_binding";identity={writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,anchor:b.anchor};
@@ -156,6 +156,15 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
    }
    artifactView={...artifactView,nativeVerifiedBinding:true,nativeWriterId:b.writerId,nativeFolderId:b.folderId,nativeRevision:h.state.revision,nativeReceipts};
   }
+  if(lane==="evidence"&&withReceipts){
+   const state=store.load(),evidenceReceipts=Object.create(null);
+   if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_EVIDENCE_ARTIFACT_VIEW_CHANGED");
+   for(const [k,j] of Object.entries(state.state.rows)){
+    if(!j||j.key!==k||!id(j.objectId)||j.objectId===j.sourceId||!["WRITE_INTENT","VERIFIED"].includes(j.phase)||evidenceReceipts[j.objectId]||artifactView&&["receipts","nativeReceipts","mirrorReceipts"].some(l=>artifactView[l]&&artifactView[l][j.objectId]))throw Error("V6_EVIDENCE_ARTIFACT_COLLISION");
+    evidenceReceipts[j.objectId]=j;
+   }
+   artifactView={...artifactView,evidenceVerifiedBinding:true,evidenceRevision:h.state.revision,evidenceReceipts};
+  }
  }
  return {verified,artifactView};
 }
@@ -195,6 +204,10 @@ function testV6ArtifactBindings(read,S){
  S.build(io,"v6_native_copy").transaction(null,()=>({schema:1,scope:"v6_native_copy",revision:0,binding:ns,rows:{[nk]:nr},receipts:{}}));io.setHead("v6_native_copy_binding",{digest:ns});
  ok("native copy lineage reads from sealed native journal",read(S,{...cfg,v6NativeBinding:nb},env,true).artifactView.nativeReceipts.nativecopy.sourceId==="source");
  ok("missing native journal seal fails closed",fail(()=>read(S,{...cfg,v6NativeBinding:{...nb,folderId:"other"}},env,true)));
+ const eb={writerId:"writer",rootId:"root",folderId:"evidence",journalFolderId:"evidencejournal"},es=digest(S.canonical(eb)),ek="d".repeat(64),er={key:ek,phase:"WRITE_INTENT",sourceId:"source",objectId:"evidencecopy"};
+ S.build(io,"v6_native_evidence").transaction(null,()=>({schema:1,scope:"v6_native_evidence",revision:0,binding:es,rows:{[ek]:er},receipts:{}}));io.setHead("v6_native_evidence_binding",{digest:es});
+ ok("evidence reserved ID retained even before verification",read(S,{...cfg,v6NativeEvidenceBinding:eb},env,true).artifactView.evidenceReceipts.evidencecopy.phase==="WRITE_INTENT");
+ ok("wrong evidence binding stops inventory",fail(()=>read(S,{...cfg,v6NativeEvidenceBinding:{...eb,folderId:"other"}},env,true)));
  heads.delete("v6_transfer_binding");ok("lost seal blocks exclusion",fail(()=>read(S,cfg,env,true)));
  return tests;
 }
