@@ -1,5 +1,16 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第五批：私人多表示傳輸、持久意圖與 GAS 介接（現行施工停點）
+
+本輪 V6 開發分支固定至 022f2d9af46930ca20535136d9966fd16a62655e。V3 正式程式與 V5 歷史分支均未更動。目的為先讓格式策略具備可恢復、可實際介接的私人保存通道，再接正確作品位置與獨立雙向稽核；私人暫存不算正式入庫。
+
+- 4619d42b4934bcabc26ccbe1ede8ef76724b88e2：V6 新建 private_transfer.js。單次一種表示，owner 控制/路由重核、來源版本及父位置前後核對、raw size/bytes、SHA256、預配置 Drive blob ID、寫前持久意圖、原件精確讀回。上傳失去回應則以同 ID 找回，不重新配置；原件被移動/更改/共享/消失、意圖 bytes 改變均停核。TXT/DOCX 各自獨立，不宣稱 native 完整。私人保存收據明標 PRIVATE_STAGE_ONLY、destinationLocationVerified=false、overall=PARTIAL。
+- 8dd138f07e92af2531a82482d27afb5d89e7e1dc / dfe0f1da86916ae065b54dd5b8c2f6e424a6d030：V6 新建 apps_script_private_transfer.gs，實際 GAS factory 對接 UrlFetchApp、Advanced Drive v3 Files.generateIds/create、Utilities SHA256、V5 budget 介面；raw alt=media、Docs TXT/DOCX export、owner-only direct-root 私人資料夾及完整 permissions roster、讀前後 metadata、HTTP 錯誤不當成空檔。預配置 ID 為 Google 官方 blob 上傳防重機制，不能直接用於 Google Docs native copy。8MiB 是此隔離候選的保守單表示 cap，並非正式檔案上限；超限必須另走大檔處理。此候選暫只允許核定 owner-only 非共享來源，正式共享來源 scope/permission 尚待接軌。
+- 022f2d9af46930ca20535136d9966fd16a62655e：transfer_journal.js（V6 改良/介接，沿用未改的 V5 checkpoint_store.js）。獨立 scope/binding、同 writer 鎖、immutable 意圖、只允許 WRITE_INTENT→PRIVATE_VERIFIED、指標或 binding 遺失即停；明確一次性 bootstrap，正式使用須停用 allowInitialize，避免雙指標同時遺失時盲建。仍需實際注入已核定私人 journal storage 及 control reader，並驗證 storage/quota 成本，不能聲稱已接入 V3 scheduler。
+- 從最後固定 Git 提交重新讀取 5 個程式（format、transfer、GAS adapter、journal、既有 V5 checkpoint），在 JS 執行環境重跑 69/69：22 舊格式回歸 + 20 新傳輸 + 16 新介接 + 11 新日誌 = 47 新測試。均為合成/注入 mock provider 測試；協議測試以 deterministic mock digest，GAS factory 寫有真正 SHA256 呼叫但未雲端執行。各提交原碼已讀回一致，沒有實際建立或修改 Drive 原件、公開創作檔、正式觸發器、V3/A/B、Canon、授權或費用。三個介面各自測試，不等於全管線組裝驗收。
+
+下一步：把私人傳輸收據、journal、control reader、V3 pinned Git blob 驗證及現有雙向 audit 接成可運行的隔離端到端流程；建立 Git→Drive 正確父位置及 Drive→Git 作品位置的 create-only/衝突保全路徑，公開授權仍獨立逐表示核對；native 原件副本、文字結構/附件/修訂資訊、超限/長檔與閱讀層仍待實作。需要針對方九莉雅36輪真實差異、同章多版本和錯位案例回歸，不能把私人 staging 算作歸檔、把 69 個 mock/離線測試算作雲端驗收。正式總體 PARTIAL；作者現在不必操作。
+
 ## 2026-12-09｜V6 明確分代，第四批：傳輸前格式策略（現行施工停點）
 
 作者指出本次精簡重構應作為 V6，須明確區分正式 V3、歷史 V4/V5、V6 移植/改良/新建/實際整合模組。新分支 development/novel-sync-v6 從 149c72719b87c6d3bb6b03a28c5455c6114582dd 建立；原 development/novel-sync-v5 保留，不再作 V6 新施工分支。既有 tools/novel_sync_v5 模組是可重用來源，不能因分支繼承就視為全部納入正式 V6；新建程式放 tools/novel_sync_v6。此 CURRENT.md 保留既有入口以免舊連結斷裂。正式 V3/A/B/觸發器、Canon、原件、路由授權及費用未更動。
