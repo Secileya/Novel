@@ -1,5 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜V6 第十四批：跨版本原路徑歷史與 V3 舊索引遷移判定（現行施工停點）
+
+承接第十三批 9757124cd07c70e3b8969727cd0bd7e1f08435ea，固定開發提交 de498c658d234f17965fa712e53e11f370b52fc5。開始時 main d6717024fa6012deefe45f61f51e6ce9b5ca50da；本輪僅修改 V6 分支既有程式並追加 main CURRENT，無新增獨立程式檔。作者先前拒絕工作模式交接，沿用本對話施工。
+
+- 實讀私人 V3 原始碼備份之 nsForward_、nsPublishIndex_、nsAcceptNativeForward_，確認舊 published index schema 1（repository/source_commit/entries，entries含path/git_blob_sha/drive_id/status/verification）及內部 files[path].id/gitSha、watch[id].baseGit/baseDrive/version等欄位。舊 index 的 VERIFIED_DRIVE 依既有映射、驗證旗標與baseGit等判定，不足以單獨證明現行實際父位置；別名或歷史同blob映射仍需重新核驗。這是私人備份原碼實讀，未讀取正式線上Apps Script現行版本、完整V3 state或當前live index，未取得全庫實際遷移結果；不在公開repo保存私人來源ID或原始碼備份。
+- db66971b60a098e31c7ea67298730754157c4f1b / de498c658d234f17965fa712e53e11f370b52fc5：placement_journal.js 新增跨blob原路徑歷史，按path建立持久觀測紀錄，不依賴當前blob。只接受精確位置與原始位元組已讀回的觀測；舊V6未建索引時查既有immutable intent以保守判斷歷史。rememberLegacyHint接收遷移判定結果，舊映射僅作HISTORY_ONLY阻止誤重建，不授權覆寫、不證明現行檔已驗證，須重新實讀才能升為精確觀測。5項新增mock。既有已觀測路徑保存首次見證，不是完整逐版G2D baseline；legacy全量掃描成本、舊紀錄索引批次遷移仍待優化。舊未完成intent若沒有物件，當前保守列待核而非盲目重試，尚需區分確定未執行與失去回應後刪除的可靠恢復策略。
+- 42abae56d1bdad1f03cebd8fd48b0dd172459799 / af4719d6b15a45309d69499dbca3f80a73cce7f1：placement.js / apps_script_mirror_placement.gs 接入跨版本路徑歷史。曾存在的原檔消失後，即使Git來源blob已更新亦停止自動建立；精確讀回後歷史保存失敗不報完成。GAS adapter mock整合測試在既有相鄰版本保存後刪除原檔並換Git blob、重開journal，確認無額外寫入。2項新增placement測試，既有1項integration延伸覆蓋，不重複計數。
+- 38d0a75a1cae9bd050336aa70f9e626cf7e6af98：rule_bidirectional_audit.js 增 assessV6LegacyIndex，按實讀的V3 published index schema，結合當前固定Git tree、獨立Drive ledger、根與父鏈、fresh sourceId/version/path/raw blob/sha/bytes證據，逐項區分舊映射碰撞、原路徑移除、缺件、實際錯位、內容差異、需讀回、範圍不完整及精確採納候選。只讀計畫不改舊mapping、不直接發寫入權限、不因native文字export等同raw而採納；同blob錯位仍待修。10項mock。真正V3 live index/state的私有讀取、完整逐筆遷移/進度/回滾、舊錯位補到正確位置及更新持續路由仍待接入。不可把此判定器當作全庫遷移完成。
+- 固定 de498c65 重讀20檔，459/459相關離線/mock回歸（較442新增17＝placement2+placementJournal5+legacyIndex10）；既有mirrorAdapter整合測試延伸。各本輪提交原碼逐字讀回一致。正式V3、歷史V5、原稿、Canon、Drive資料、正式觸發器、實際公開授權、費用均未改。整體 PARTIAL。
+
+下一步：接入真實V3索引/私有state只讀取得與逐批遷移執行、持續私人保存及G2D control reader，完善跨版本基準/安全錯位修復/來源血緣（含人工移動原鏡像、未完成intent恢復），有界索引替代反覆全掃並實測配額；原生Office/Docs原件與結構附件修訂、binary證據授權、方九莉雅實際差異、閱讀排版/分支索引、共享範圍/固定報告、健康與公平排程及完整真實雲端隔離/全庫驗收仍必要。維持免費額外費用NT$0目標，不重裝中間候選，不把mock算正式驗收。作者目前無需操作；待完整可隔離包再安排必要權限。
+
 ## 2026-12-09｜V6 第十三批：Git→Drive 相鄰版本保全、持久收據與防循環稽核（現行施工停點）
 
 承接第十二批 e97623748d084c837ce695afd02ad6bcd3636110，固定開發提交 9757124cd07c70e3b8969727cd0bd7e1f08435ea。開始時 main 42ef228dd3d675aea411596f77b6da17ec571559；本輪修改 V6 分支既有程式並追加 main CURRENT，無新增獨立程式檔。
