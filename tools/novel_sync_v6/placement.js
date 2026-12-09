@@ -118,7 +118,7 @@ function createV6Placement(){
   const read=p=>{const o=io.readGit(p);if(o===null)return null;if(!o||o.path!==p||!h40(o.commit)||!h40(o.blob)||o.mode!=="100644"||!o.bytes||io.gitBlob(o.bytes)!==o.blob)throw Error("V6_CONFLICT_READBACK");return o;};
   const exact=o=>!!(o&&o.bytes.length===s.bytes&&io.digestBytes(o.bytes)===s.sha256);
   const originalMatches=()=>{const o=read(s.path);return prior?!!(o&&o.blob===prior.blob&&o.bytes.length===prior.bytes.length&&io.digestBytes(o.bytes)===io.digestBytes(prior.bytes)):o===null;};
-  const authority=()=>allowed(io.publicationGrant(s))&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(claim)===canonical(io.claim(s.path))&&io.sourceCurrent(s)&&canonical(ac)===canonical(io.conflictClaim(s,context))&&canonical(g)===canonical(io.conflictGrant(s,context));
+  const authority=()=>allowed(io.publicationGrant(s))&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(claim)===canonical(io.claim(s.path,s))&&io.sourceCurrent(s)&&canonical(ac)===canonical(io.conflictClaim(s,context))&&canonical(g)===canonical(io.conflictGrant(s,context));
   const next={key,operation:"CONFLICT_CREATE",path,originalPath:s.path,originalBlob:context.originalBlob,sha256:s.sha256,sourceId:s.sourceId,sourceVersion:s.sourceVersion,representation:s.representation};
   let j=io.getIntent(key);
   if(j&&canonical(j)!==canonical(next))return pending("CONFLICT_ORIGINAL_CHANGED_REVIEW",{archivePath:path});
@@ -150,7 +150,7 @@ function createV6Placement(){
    const grant=io.publicationGrant(s);
    const allowed=g=>g&&g.explicitOwnerApproval===true&&((!g.grantKind||g.grantKind==="EXACT_REVIEW")&&g.contentReviewed===true||g.grantKind==="CONTINUING_SCOPE"&&g.futureAuthorContentApproved===true&&g.automaticScreeningPassed===true&&h64(g.policyDigest)&&id(g.scopeRuleId)&&id(g.routeKey)&&Number.isSafeInteger(g.routeRevision)&&g.routeRevision>0)&&g.metadataReviewed===true&&g.thirdPartyRightsReviewed===true&&g.sourceId===s.sourceId&&g.sourceVersion===s.sourceVersion&&g.representation===s.representation&&g.path===s.path&&g.sha256===s.sha256&&g.mime===s.mime&&g.bytes===s.bytes&&g.repository==="Secileya/Novel"&&g.branch==="main"&&g.layer==="PARALLEL_SOURCE_ONLY"&&g.canonWrite===false&&Number.isSafeInteger(g.revision)&&g.revision>0;
    if(!allowed(grant))return result("PUBLICATION_APPROVAL_REQUIRED");
-   const c=io.claim(s.path);
+   const c=io.claim(s.path,s);
    if(!c||c.sourceId!==s.sourceId||c.representation!==s.representation||c.path!==s.path||c.parallelPathApproved!==true||c.conflict!==false&&!(c.conflict===true&&c.conflictArchiveEligible===true))return result("ROUTE_CLAIM_REVIEW");
    const r=io.readPrivateStage(s);
    if(!r||r.objectId!==s.objectId||r.version!==s.destinationVersion||r.key!==s.key||r.privateVerified!==true)throw Error("V6_STAGE_READBACK");
@@ -162,7 +162,7 @@ function createV6Placement(){
    const prior=locate();
    const conflict=()=>archiveConflict(io,s,r,prior,grant,c,allowed);
    if(c.conflict===true)return prior&&exact(prior)?result("CONFLICT_CONTENT_PRESENT_AT_ORIGINAL",{source:s,existingBlob:prior.blob}):conflict();
-   const currentAuthority=()=>io.sourceCurrent(s)&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(c)===canonical(io.claim(s.path));
+   const currentAuthority=()=>io.sourceCurrent(s)&&canonical(grant)===canonical(io.publicationGrant(s))&&canonical(c)===canonical(io.claim(s.path,s));
    const key=io.digestText(JSON.stringify(["D2G",s.sourceId,s.sourceVersion,s.representation,s.path,s.sha256]));
    if(!h64(key))throw Error("V6_PLACEMENT_KEY");
    const receiptFor=o=>({path:s.path,commit:o.commit,blob:o.blob,sha256:s.sha256,bytes:s.bytes,destinationLocationVerified:true,destinationReadbackVerified:true});
@@ -301,6 +301,7 @@ function runV6PlacementTests(make,scopeAuthority){
  test("lost archive response recovers same intent",()=>{let f=conflictFixture(),create=f.io.createGitOnly;f.io.createGitOnly=(...a)=>{create(...a);throw Error("lost");};let yes=fail(()=>E.driveToGit(f.io,d));f.io.createGitOnly=create;return yes&&E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVED"&&f.writes===1;});
  test("deleted archive path not automatically recreated",()=>{let f=conflictFixture();f.io.pathHasHistory=p=>p!==path;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_HISTORY_REVIEW"&&f.writes===0;});
  test("same chapter claim collision archives without selecting an original",()=>{let f=conflictFixture();f.dest=null;f.claim.conflict=true;f.claim.conflictArchiveEligible=true;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVED"&&f.dest===null&&f.writes===1;});
+ test("claim lookup receives exact source and representation for collisions",()=>{let f=conflictFixture();f.dest=null;f.claim.conflict=true;f.claim.conflictArchiveEligible=true;f.io.claim=(p,s)=>p===path&&s&&s.sourceId===d.sourceId&&s.representation===d.representation?f.claim:null;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVED"&&f.writes===1;});
  test("unreviewed claim collision cannot archive",()=>{let f=conflictFixture();f.claim.conflict=true;return E.driveToGit(f.io,d).status==="ROUTE_CLAIM_REVIEW"&&f.writes===0;});
  test("native companion conflict names share stem without source ID",()=>{let f=conflictFixture(),p=E.conflictPath({...d,representation:"NATIVE_TEXT"},f.io.digestText),q=E.conflictPath({...d,path:path.replace(/\.txt$/,".docx"),representation:"NATIVE_DOCX"},f.io.digestText);return p.slice(0,-4)===q.slice(0,-5)&&!p.includes(d.sourceId);});
  test("conflict archive receipt failure not reported complete",()=>{let f=conflictFixture();f.io.recordConflict=()=>false;return E.driveToGit(f.io,d).status==="CONFLICT_ARCHIVE_RECEIPT_PENDING"&&f.writes===1;});
