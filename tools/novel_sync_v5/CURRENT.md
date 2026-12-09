@@ -1,5 +1,16 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第十五批：真實 V3 索引核查與有界歷史遷移（現行施工停點）
+
+承接第十四批 de498c658d234f17965fa712e53e11f370b52fc5，固定開發提交 9e2a9e6b5e7f203a806892cf180e2bc4c429017d。開始時 main e87c8b3d6e97fcee5f54ae10c677a89542259433；本輪只修改 V6 開發分支既有程式並追加 main CURRENT，沿用作者先前選擇之本對話施工方式。
+
+- 真實資料新證據：從私人 V3 原碼備份中 nsPublishIndex_ 所用 index 綁定取得 Stingray Drive「00_目前有效閱讀定位索引.json」，metadata 顯示 application/json、shared=false、1,867,534 bytes，modifiedTime 2026-12-09T16:24:29.704Z。connector 文字輸出為空但完整下載附件已實際取得，使用 Python 解析全部 bytes，SHA256 4f3ba91d935047a12a268f1b93986c0f3e67dac90fbf6abc35932419ded5d4ed；source_commit e87c8b3d6e97fcee5f54ae10c677a89542259433，generated_at 2026-12-09T16:24:29.015Z（台灣12/10 00:24）。共5276唯一path，5026 VERIFIED_DRIVE、37 DRIVE_MAPPING_PENDING、213 EXCLUDED_DERIVED_OR_HISTORY；小說/範圍5244，分別4997/34/213；全索引13組drive_id重複（26筆），13組均同Git blob，不能以此單獨判定哪個實際位置正確。verification類型4999 raw_bytes_git_sha1_readback、17 native_text_export_git_sha1_readback、10 exact_source_bytes_embedded_with_sha_header、250 null。discovery_complete=false；上述是實際V3索引的舊聲稱/歷史證據，不是V6獨立現行讀回，未實際取得完整V3 state/live GAS原碼或全域Drive完整清冊。私人JSON/ID未上傳公開repo。
+- 1047053833712a49fe4a7db2e6bcb6b22cdc0e70：placement_journal.js 增 importLegacyBatch。以固定snapshot text/digest、V3 schema/repo/commit、全索引唯一path/合法狀態/drive_id欄位驗證，最多50000 entries、text 8000000 chars、每批1～128（預設32）。匯入小說範圍非排除且帶舊ID之path history-only hints，與進度游標、總數及已處理/跳過計數同一checkpoint CAS交易寫入及讀回，保留已獨立核驗觀測、不覆寫原件、不發採納/公開權限；固定digest中斷後可接續、完成後冪等。imported計數指處理的合格hint數，包含既有已觀測path，非新建數。4項mock（5276筆合成索引只驗前兩批跨重開續跑，小型樣本驗完整收束，並非全5276筆實際匯入或GAS配額驗收）。目前每批仍會解析及驗證全index，須做固定分片/成本實測；不同digest有獨立進度，不自動合併為同一次遷移。
+- 9e2a9e6b5e7f203a806892cf180e2bc4c429017d：apps_script_mirror_placement.gs 增 readV6LegacySnapshot / novelV6ImportLegacyBatch_。候選實際GAS入口在既有writer lock讀取私人NOVEL_V6_LEGACY_INDEX_BINDING，要求owner opt-in、固定file/folder/writer、owner-only permissions、父鏈與版本讀前後穩定、實際bytes及SHA256、UTF8 roundtrip及配置重核；8MiB上限，固定私有快照不把不斷更新的live index混為一批。5項mock，未建立實際綁定或私人快照副本，未執行正式匯入。須接續匯入完整性閘門（避免未匯入舊路徑提前寫入）、真實讀回採納/錯位安全修復及來源血緣，逐批執行及回滾確認。
+- 固定9e2a9e6重讀20檔，468/468相關離線/mock回歸（較459新增9＝批次匯入4+固定快照5）。兩個修改均提交原文逐字讀回一致；真實V3索引另行完整解析，但未把資料提交測試fixture、未做全5276筆雲端遷移。正式V3、歷史V5、小說原件、Canon、Drive資料、觸發器、實際公開授權與費用均未修改。整體PARTIAL。
+
+下一步：完成固定快照綁定、匯入完整性閘門、逐筆真實採納/錯位修復執行與歷史索引效率；但不應長期只做遷移稽核，優先開始接續持續私人保存/G2D control reader、原生Docs/Office保全與閱讀索引實作，兼顧共享範圍、binary/native權利證據、方九莉雅36輪及重啟實際失敗案例、20MiB、健康公平調度、完整隔離與正式全庫驗收。保持NT$0額外費用目標，不重裝中間候選。作者目前無需操作；必要GAS隔離配置在可執行整包完成後安排。
+
 ## 2026-12-09｜V6 第十四批：跨版本原路徑歷史與 V3 舊索引遷移判定（現行施工停點）
 
 承接第十三批 9757124cd07c70e3b8969727cd0bd7e1f08435ea，固定開發提交 de498c658d234f17965fa712e53e11f370b52fc5。開始時 main d6717024fa6012deefe45f61f51e6ce9b5ca50da；本輪僅修改 V6 分支既有程式並追加 main CURRENT，無新增獨立程式檔。作者先前拒絕工作模式交接，沿用本對話施工。
