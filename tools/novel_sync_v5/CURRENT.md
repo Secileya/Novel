@@ -1,5 +1,15 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-09｜精簡升級第一批實作與實際重放（最新施工停點）
+
+本輪接續最新作者修訂與缺漏檢查，V3 保持正式運作；不安裝舊統一V5、不改正式觸發器、不引入模型服務。開發分支 development/novel-sync-v5 追加：
+- 134b3beede50daef3bc42844d78e17fdd5feecf3：rule_upgrade_core.js、test_rule_upgrade_core.cjs。明確來源file ID/直接父folder ID路由，核對名稱及父ID、格式/章號起點、作品/分支ID、固定GEMINI章節子目錄；路由只給ROUTING_ONLY權限，未授予公開權。新章按同一路由，改名/移動、重疊規則、原路徑變更、同章/同目的地多來源進review；未知來源留在清冊，不自行推論Canon。D2G獨立比對查完整Git樹的預期路徑及內容，任意位置hash相同不等於正確入庫。來源版本/表示格式/原件讀回/範圍不足時保留未核驗狀態，不以未掃描冒充缺件或完成。
+- 71a2d209c4418c1ee44bb68e4a8fbb0904410188：acceptance_rule_upgrade_20261209.json。實際讀取main fefc4efd400a5e2655443dd94492300f68079651完整Git樹5244 blobs、無截斷；Stingray根目錄59項（8 folder、51非folder，空路由重放51均UNCLASSIFIED，僅證明可見、不等於51缺件）。真實全球劇變重啟正文資料夾6份：假設路由重放，004/005實際Google Docs text/plain匯出以Git blob計算與現有封存檔完全一致，但目標章節位置不同，2筆CONTENT_ELSEWHERE_VERSION_UNVERIFIED；另2筆READBACK_REQUIRED、2筆DESTINATION_OR_CHAPTER_COLLISION（兩份第2章）。Connector不提供原生Drive version，不能升格為完整版本核驗。該假設路由並未實際核定或安裝；本輪未移動或重發原稿。
+- b677ec045f2c6a0744102ca69acd991b9063b530：新增apps_script_rule_routes.gs及核心私人路由表reader，綁定NOVEL_RULE_TABLE_ID及現有V3 controlFolder，owner-only/非shared/非shared drive/固定檔名MIME與父ID/大小/讀前後version核對；持有舊seal時拒絕回退、同revision異digest、換binding，接受新revision。read-only novelRuleUpgradeInspectTable 只讀取、核對路由表，不更改state/watch、無寫入授權。尚未建立實際私人路由表、未實際持久提交seal、未接入正式run/reverse/triage或GAS雲端測試。24項核心與12項reader測試從最後Git提交讀回重新執行36/36通過（7項既有raw工具測試另重跑，非新測試）；adapter語法檢查通過，provider測試為mock，不能算雲端驗收。
+
+缺漏及下一施工：現有候選status/nsDiscover_能用全域同blob判成已入庫，nsForward_依舊mapping可跳過實際位置讀回，nsPollChanges_明確忽略既知scope外變更；nsSkip_以暫存等名稱排除，不能當全域獨立盤點規則。保留V3既有功能但必須修正這些完成判定。下一步優先重用V5 drive_inventory.js/ledger完整分頁+changes與既有mirror_inventory_diff.cjs，實際接入獨立全域清冊（含未知/排除原因、實際路徑核驗、來源版本、兩方向差分、掃描完整性）；完善私人route table的持久seal/撤銷、每輪/寫前重驗、舊watch mapping遷移保全、路由碰撞阻寫及公開權限獨立校驗，再接V3有界調度。直接父folder路由目前不自動涵蓋任意深層，須增加已核定子folder路由或安全祖先解析；此限制不應阻塞全域盤點。保留舊資料/狀態/回滾，不重新安裝每個候選。新增健康狀態、分支章節索引、移動刪除保全、錯誤隔離及原生/大檔/閱讀回歸；實測真實歷史問題後才正式切換。整體PARTIAL，尚無新版自動同步部署；main小說正文/Canon、Drive原件、V3/A/B/觸發器及付費設定未更動。
+
+
 ## 2026-12-09｜現行方向變更：V3 精簡升級，取消內建 AI 辨識（優先於下方所有舊施工停點）
 
 依作者最新修訂，採 V3 既有正式傳輸/排程/映射/原生匯出為基礎，選擇性重用 V5 已核驗的全域盤點、來源血緣、防迴圈、持久恢復及獨立比對能力，不必整套融合或安裝舊統一候選 4165edf。取消內建模型分類、未知新作/世界線自動推論及模型費用控制的必要性；原程式與歷史證據保留，不刪除。由對話中的AI處理例外、讀原文、修補正確位置、建立持久路由。新章應自動走已核定路由；Gemini續寫可於01_章節下建立固定GEMINI_120章起等子資料夾，單章亦可標_Gemini版，並存、不改Canon。AGENTS.md最新規則為權威。
