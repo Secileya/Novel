@@ -70,7 +70,17 @@ function createV6Pipeline(format,transfer,placement){
   }
   return out(r.status,{readingSaved:r});
  }
- return {driveStep,githubStep,nativeStep,nativeEvidenceStep,readingStep,readingSaveStep};
+ function githubReadingStep(env,job){
+  if(!job||typeof job.sourcePath!=="string"||typeof env.githubReading!=="function")return out("GIT_READING_RUNNER_REQUIRED");
+  const r=env.githubReading(job);
+  if(!r||r.authority!=="DERIVED_ONLY"||r.overall!=="PARTIAL"||r.renderVerified!==false)throw Error("V6_GIT_READING_PIPELINE_RECEIPT");
+  if(["GIT_READING_BYTES_VERIFIED","GIT_READING_CURRENT","GIT_READING_RECOVERED"].includes(r.status)){
+   const p=job.sourcePath,at=p.lastIndexOf("/");
+   if(!p.startsWith("小說/")||!r.path||r.path!==p.slice(0,at)+"/衍生閱讀/"+p.slice(at+1)+".md"||!/^[a-f0-9]{40}$/.test(r.blob||"")||!Array.isArray(r.outline))throw Error("V6_GIT_READING_PIPELINE_IDENTITY");
+  }
+  return out(r.status,{githubReading:r});
+ }
+ return {driveStep,githubStep,nativeStep,nativeEvidenceStep,readingStep,readingSaveStep,githubReadingStep};
 }
 
 function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,audit,mirror){
@@ -132,6 +142,10 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  const sv=make(format,transfer,placement).readingSaveStep({readingSave:()=>saved},{kind:"EDITION",stage:st});
  check("reading durable bytes never imply full reading verification",sv.readingSaved===saved&&sv.reading==="NOT_VERIFIED"&&!sv.auditProof);
  check("reading store absent holds",make(format,transfer,placement).readingSaveStep({},{kind:"EDITION",stage:st}).status==="READING_STORE_RUNNER_REQUIRED");
+ const gpath="小說/作品/原稿.txt",gview={status:"GIT_READING_BYTES_VERIFIED",authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,path:"小說/作品/衍生閱讀/原稿.txt.md",blob:B,outline:[{number:37,id:"v6-turn-37"}]};
+ const gr=make(format,transfer,placement).githubReadingStep({githubReading:()=>gview},{sourcePath:gpath});
+ check("GitHub reading bytes receipt is not source sync or render proof",gr.githubReading===gview&&gr.reading==="NOT_VERIFIED"&&!gr.auditProof);
+ check("missing GitHub reading runner holds",make(format,transfer,placement).githubReadingStep({},{sourcePath:gpath}).status==="GIT_READING_RUNNER_REQUIRED");
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Pipeline,runV6PipelineTests};if(require.main===module)console.log(JSON.stringify(runV6PipelineTests(createV6Pipeline,require('./format_policy.js').createV6FormatPolicy(),require('./private_transfer.js').createV6PrivateTransfer(),require('./placement.js').createV6Placement(),require('../novel_sync_v5/checkpoint_store.js'),require('./transfer_journal.js').buildV6TransferJournal,require('../novel_sync_v5/rule_upgrade_core.js').createRuleCore(),require('../novel_sync_v5/rule_bidirectional_audit.js').auditRuleBothWays,require('../novel_sync_v5/mirror_inventory_diff.cjs').auditInventory)));}
