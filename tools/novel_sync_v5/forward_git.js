@@ -181,10 +181,11 @@ function testV6GitPlacementIO(make,build,placement,journalFactory,S){
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GitPlacementIO=createV6GitPlacementIO;module.exports.testV6GitPlacementIO=testV6GitPlacementIO;}
 
 /* V6 GAS wiring candidate: requires real owner-controlled evidence adapter. */
-function novelV6BuildGitPlacementIO_(cfg,journal,privateIO,budget,token,control){
- // Candidate wiring only. control must supply real private-policy-backed
- // publicationGrant, claim and sourceIdentityCurrent, never job booleans.
- if(!cfg||!cfg.git||!cfg.transfer||!control||typeof control.publicationGrant!=="function"||typeof control.claim!=="function"||typeof control.sourceIdentityCurrent!=="function")throw Error("V6_GIT_PLACEMENT_CONTROL");
+function novelV6BuildGitPlacementIO_(cfg,journal,privateIO,budget,token){
+ // Production candidate uses only sealed control readers and provider evidence.
+ // Tests may inject adapters into createV6GitPlacementIO, never this factory.
+ if(!cfg||!cfg.git||!cfg.transfer||!cfg.placement)throw Error("V6_GIT_PLACEMENT_CONTROL");
+ const control=novelV6PublicationControlFromGas_(cfg,journal,privateIO);
  const held=journal.isHeld;
  const reader=novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget),writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,reader);
  return createV6GitPlacementIO({
@@ -221,3 +222,19 @@ function testV6ConflictGitPlacement(make,build,placement,journalFactory,S,author
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.testV6ConflictGitPlacement=testV6ConflictGitPlacement;if(require.main===module)console.log(JSON.stringify(testV6ConflictGitPlacement(createV6GitPlacementIO,createV6GitWriter,require('../novel_sync_v6/placement.js').createV6Placement(),require('../novel_sync_v6/placement_journal.js').buildV6PlacementJournal,require('./checkpoint_store.js'),require('./scope_authority.js').createV6ScopeAuthority())));}
+
+/* V6 provider-backed control wiring, not an installed trigger. */
+function novelV6PublicationControlFromGas_(cfg,journal,privateIO){
+ if(!cfg||!cfg.transfer||!cfg.placement||cfg.transfer.writerId!==cfg.placement.writerId||cfg.transfer.rootId!==cfg.placement.rootId||cfg.transfer.writerId!==ScriptApp.getScriptId())throw Error("V6_PUBLIC_CONTROL_CONFIG");
+ const held=journal.isHeld,t=cfg.transfer,p=cfg.placement,props=PropertiesService.getScriptProperties();
+ // Only known private control bindings are excluded. No folder-name inference.
+ const route=JSON.parse(props.getProperty("NOVEL_V6_ROUTE_TABLE_BINDING")||"null"),scope=JSON.parse(props.getProperty("NOVEL_V6_SCOPE_POLICY_BINDING")||"null"),inventory=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null");
+ if(!route||!scope||!inventory||[route.writerId,scope.writerId,inventory.writerId].some(x=>x!==t.writerId))throw Error("V6_PUBLIC_CONTROL_PRIVATE_BINDINGS");
+ const excludedIds=[t.folderId,t.journalFolderId,p.journalFolderId,p.mirrorId,route.fileId,route.controlFolderId,scope.fileId,scope.folderId,inventory.folderId];
+ const sameBytes=(a,z)=>a.length===z.length&&a.every((v,i)=>(v&255)===(z[i]&255));
+ const decodeUtf8Exact=bytes=>{const s=Utilities.newBlob(bytes,"application/octet-stream").getDataAsString("UTF-8"),round=Utilities.newBlob(s,"text/plain").getBytes();return sameBytes(bytes,round)?s:null;};
+ return createV6PublicationControl(createRuleCore(),createV6FormatPolicy(),createV6ScopeAuthority(),createV6Placement(),{
+  held,readRoute:()=>novelV6ReadRouteTable_(held,false),readScope:()=>novelV6ReadScopePolicy_(held,false),readSnapshot:()=>novelV6ReadClaimSnapshotUnderLock_(held,p),buildIndex:buildV6ClaimIndex,
+  meta:k=>privateIO.meta(k),privateControl:k=>privateIO.control(k,t),readReceipt:k=>novelV6ReadTransferReceiptUnderLock_(t,k,held),checkPrivateBinding:()=>privateIO.checkBinding(t),readPrivate:k=>privateIO.readPrivate(k,t),digestBytes:privateIO.digestBytes,digestText:privateIO.digestText,decodeUtf8Exact
+ },{rootId:t.rootId,folderId:t.folderId,writerId:t.writerId,excludedIds:[...new Set(excludedIds)]});
+}
