@@ -49,7 +49,7 @@ function createRuleCore(){
    if(!matched)continue;
    if(reason){rejected.push(reason);continue;}
    const fmt=r.format==="auto"?(meta.mime===DOC?"native_text":"raw"):r.format;
-   if(fmt==="native_text"&&meta.mime!==DOC||fmt==="raw"&&(typeof meta.mime!=="string"||meta.mime.startsWith("application/vnd.google-apps.")||!rawExt.test(meta.name))){formatRejected.push("FORMAT_REVIEW");continue;}
+   if(fmt==="native_text"&&meta.mime!==DOC||fmt==="raw"&&(typeof meta.mime!=="string"||meta.mime.startsWith("application/vnd.google-apps.")||!rawExt.test(meta.name))){(r.kind==="file"?rejected:formatRejected).push("FORMAT_REVIEW");continue;}
    if(fmt==="raw"&&/\.zip$/i.test(meta.name)&&r.allowZip!==true){rejected.push("ZIP_CLASSIFICATION_REVIEW");continue;}
    let name=meta.name,chapter=null;
    if(r.layout==="chapter"){
@@ -137,6 +137,7 @@ function runRuleTests(C){
  check("file exact",C.resolve({...c,rules:[exact]},f,folders).path===p);
  check("file rename holds",C.resolve({...c,rules:[exact]},{...f,name:"other"},folders).status==="ROUTE_REVIEW");
  const md={...f,name:"121_章.md",mime:"text/markdown"},raw={...r,key:"raw",format:"raw"},auto={...r,format:"auto"};
+ check("incompatible explicit file route cannot fall back to folder route",C.resolve({...c,rules:[auto,{...r,key:"exact",kind:"file",layout:"plain",sourceId:md.id,parentId:"folder1",sourceName:md.name,destination:"小說/Test/原件.txt"}]},md,folders).status==="ROUTE_REVIEW");
  check("mixed legacy formats only compatible rule selected",C.resolve({...c,rules:[r,raw]},md,folders).representation==="RAW"&&C.resolve({...c,rules:[r,raw]},f,folders).representation==="NATIVE_TEXT");
  check("auto format works for Docs and Markdown",C.resolve({...c,rules:[auto]},md,folders).representation==="RAW"&&C.resolve({...c,rules:[auto]},f,folders).representation==="NATIVE_TEXT");
  check("two compatible formats still ambiguous",C.resolve({...c,rules:[auto,raw]},md,folders).status==="ROUTE_REVIEW");
