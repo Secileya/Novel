@@ -126,4 +126,50 @@ function runRuleTests(C){
  return tests;
 }
 var NovelRuleUpgrade=createRuleCore();
-if(typeof module!=='undefined')module.exports={createRuleCore,runRuleTests};
+
+function readReviewedRouteTable(io,core,binding,previous){
+ if(!binding||typeof binding.fileId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(binding.fileId)||typeof binding.controlFolderId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(binding.controlFolderId)||binding.fileId===binding.controlFolderId)throw Error("ROUTE_BINDING_REQUIRED");
+ const privateItem=(m,id)=>m&&m.id===id&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;
+ const version=m=>{const v=m&&m.version;if(typeof v==="number"&&!Number.isSafeInteger(v))throw Error("ROUTE_UNSAFE_VERSION");if(typeof v!=="string"&&typeof v!=="number"||!/^[0-9]+$/.test(String(v)))throw Error("ROUTE_VERSION_REQUIRED");return String(v)};
+ function observe(){
+  const root=io.meta(binding.controlFolderId),f=io.meta(binding.fileId);
+  if(!privateItem(root,binding.controlFolderId)||root.mimeType!=="application/vnd.google-apps.folder"||!privateItem(f,binding.fileId)||f.name!=="NOVEL_RULE_ROUTES.json"||f.mimeType!=="application/json"||!Array.isArray(f.parents)||f.parents.length!==1||f.parents[0]!==binding.controlFolderId||!Number.isSafeInteger(Number(f.size))||Number(f.size)<2||Number(f.size)>1048576)throw Error("ROUTE_PRIVATE_CONTROL_REQUIRED");
+  return {fileVersion:version(f),folderVersion:version(root),size:Number(f.size)};
+ }
+ const before=observe(),payload=io.read(binding.fileId);
+ if(!payload||typeof payload.text!=="string"||payload.bytes!==before.size||typeof payload.digest!=="string"||!/^[a-f0-9]{64}$/.test(payload.digest))throw Error("ROUTE_READBACK_REQUIRED");
+ const after=observe();
+ if(JSON.stringify(before)!==JSON.stringify(after))throw Error("ROUTE_CHANGED_DURING_READ");
+ const table=core.validate(JSON.parse(payload.text));
+ const seal={fileId:binding.fileId,controlFolderId:binding.controlFolderId,revision:table.revision,digest:payload.digest};
+ if(previous){
+  if(previous.fileId!==seal.fileId||previous.controlFolderId!==seal.controlFolderId)throw Error("ROUTE_BINDING_CHANGED_REVIEW");
+  if(!Number.isSafeInteger(previous.revision)||!(/^[a-f0-9]{64}$/).test(previous.digest)||table.revision<previous.revision||table.revision===previous.revision&&seal.digest!==previous.digest)throw Error("ROUTE_REVISION_ROLLBACK_OR_REUSE");
+ }
+ return {table,seal,providerVersion:after.fileVersion,authority:"ROUTING_ONLY"};
+}
+function runRouteReaderTests(core,read){
+ let checks=[];const test=(name,fn)=>{if(!fn())throw Error(name);checks.push(name)};
+ const c={schema:1,revision:1,rules:[]},str=JSON.stringify(c),b={fileId:"config",controlFolderId:"control"};
+ const root={id:"control",ownedByMe:true,shared:false,trashed:false,mimeType:"application/vnd.google-apps.folder",version:"1"};
+ const file={id:"config",ownedByMe:true,shared:false,trashed:false,mimeType:"application/json",version:"1",name:"NOVEL_RULE_ROUTES.json",parents:["control"],size:String(str.length)};
+ const digest="a".repeat(64);
+ const io={meta:id=>id==="control"?root:file,read:()=>({text:str,bytes:str.length,digest})};
+ const first=read(io,core,b);
+ const fails=fn=>{try{fn();return false}catch(e){return true}};
+ test("valid private control read",()=>first.table.revision===1&&first.authority==="ROUTING_ONLY");
+ test("unchanged config",()=>read(io,core,b,first.seal).seal.digest===digest);
+ test("shared config refused",()=>fails(()=>read({...io,meta:id=>id==="control"?root:{...file,shared:true}},core,b)));
+ test("foreign folder refused",()=>fails(()=>read({...io,meta:id=>id==="control"?{...root,ownedByMe:false}:file},core,b)));
+ test("moved config refused",()=>fails(()=>read({...io,meta:id=>id==="control"?root:{...file,parents:["elsewhere"]}},core,b)));
+ test("read bytes mismatch",()=>fails(()=>read({...io,read:()=>({text:str,bytes:1,digest})},core,b)));
+ test("same revision changed digest",()=>fails(()=>read({...io,read:()=>({text:str,bytes:str.length,digest:"b".repeat(64)})},core,b,first.seal)));
+ test("rollback rejected",()=>fails(()=>read(io,core,b,{...first.seal,revision:2})));
+ test("changed binding rejected",()=>fails(()=>read(io,core,b,{...first.seal,fileId:"old"})));
+ let n=0;test("version race",()=>fails(()=>read({...io,meta:id=>id==="control"?root:{...file,version:String(++n)}},core,b)));
+ const two=JSON.stringify({...c,revision:2});
+ test("approved new revision accepted without reinstall",()=>read({...io,read:()=>({text:two,bytes:two.length,digest:"b".repeat(64)})},core,b,first.seal).table.revision===2);
+ test("unsafe version rejected",()=>fails(()=>read({...io,meta:id=>id==="control"?root:{...file,version:9007199254740992}},core,b)));
+ return checks;
+}
+if(typeof module!=='undefined')module.exports={createRuleCore,runRuleTests,readReviewedRouteTable,runRouteReaderTests};
