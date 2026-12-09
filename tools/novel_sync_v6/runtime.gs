@@ -122,13 +122,15 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  });
  if(!selection)return out("NO_REVIEWED_JOBS");
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
+ if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled!==true)return out("PUBLIC_WRITES_DISABLED");
  if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j)},job);
  const j=pj(),tj=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(b.transfer.journalFolderId,writer),b.transfer);
- let io;
+ let io,transferHeld=false;
+ const transferJournal={...tj,lock:fn=>tj.lock(()=>{transferHeld=true;try{return fn();}finally{transferHeld=false;}})};
  function privateRead(sourceId,bind){
   // Called under transfer/placement writer lock. Require exact source opt-in,
   // and resolve destination from a separate sealed route table, never the job.
-  const isHeld=()=>tj.isHeld()||j.isHeld();
+  const isHeld=()=>transferHeld||j.isHeld();
   const t=novelV6FixedControl_(name,budget,isHeld);
   if(!t||t.digest!==selection.digest||!Array.isArray(t.jobs))return null;
   const list=t.jobs.filter(x=>x.lane==="DRIVE"&&x.sourceId===sourceId&&x.privateApproved===true);
@@ -140,16 +142,20 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   if(!inv||inv.writerId!==writer||inv.rootId!==b.transfer.rootId||!same(inv.v6TransferBinding,b.transfer)||!same(inv.v6PlacementBinding,b.placement))throw Error("V6_RUNTIME_ARTIFACT_BINDING");
   const av=nsV6InventoryArtifactView_(inv,true).artifactView;
   if(createRuleCore().managedArtifact(meta,av)||[b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId].includes(g.sourceParentId))return null;
+  const exclusions=new Set([b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId]);
+  for(const prop of ["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING"]){const v=JSON.parse(props.getProperty(prop)||"null");if(v)for(const k of [v.fileId,v.folderId,v.controlFolderId])if(k)exclusions.add(k);}
+  for(const v of [inv.v6NativeBinding,inv.v6NativeEvidenceBinding,inv.v6ReadingBinding])if(v)for(const k of [v.folderId,v.journalFolderId])if(k)exclusions.add(k);
+  if(exclusions.has(sourceId))return null;
   const folders=Object.create(null),seen=new Set([sourceId]);let k=g.sourceParentId;
   for(let i=0;k!==bind.rootId;i++){
-   if(i>=32||seen.has(k))return null;seen.add(k);const f=io.meta(k);if(!f||f.trashed!==false||!Array.isArray(f.parents)||f.parents.length!==1||f.mime!=="application/vnd.google-apps.folder")return null;folders[k]=f;k=f.parents[0];
+   if(i>=32||seen.has(k)||exclusions.has(k))return null;seen.add(k);const f=io.meta(k);if(!f||f.trashed!==false||!Array.isArray(f.parents)||f.parents.length!==1||f.mime!=="application/vnd.google-apps.folder")return null;folders[k]=f;k=f.parents[0];
   }
   if(g.privateOnly===true)return {privateApproved:true,unclassifiedPrivateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId};
   const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
   if(route.status!=="ROUTED")return null;
   return {privateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId,route};
  }
- io=novelV6GasPrivateIO_({read:privateRead},tj,budget);
+ io=novelV6GasPrivateIO_({read:privateRead},transferJournal,budget);
  if(lane==="DRIVE"){
   if(job.privateApproved!==true)return out("PRIVATE_APPROVAL_REQUIRED");
   const m=io.meta(job.sourceId);if(!m||m.trashed!==false)return out("SOURCE_REVIEW_REQUIRED");
