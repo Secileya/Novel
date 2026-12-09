@@ -26,7 +26,9 @@ function createV6GasPrivateIO(s,control,journal,budget){
  function checkBinding(b){
   if(s.scriptId()!==b.writerId)return false;
   const r=metadata("root");if(!r||r.id!==b.rootId||r.trashed!==false)return false;
-  return !!privateFolder(metadata(b.folderId),b);
+  if(!privateFolder(metadata(b.folderId),b))return false;
+  const perms=JSON.parse(get(root+encodeURIComponent(b.folderId)+"/permissions?fields=nextPageToken%2Cpermissions(type%2Crole)&supportsAllDrives=true",false).getContentText());
+  return !perms.nextPageToken&&Array.isArray(perms.permissions)&&perms.permissions.length===1&&perms.permissions[0].type==="user"&&perms.permissions[0].role==="owner";
  }
  function readSource(m,r,b){
   if(m.canDownload!==true||m.trashed!==false)throw Error("V6_DOWNLOAD_DENIED");
@@ -67,7 +69,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   return c;
  },digestBytes:s.digestBytes,digestText:s.digestText,getJournal:k=>journal.get(k),putJournal:(k,v)=>journal.put(k,v),reserve:lane=>{
   if(lane==="SOURCE_READ")budget.reserve({fetch:2},1000);
-  else if(lane==="WRITE_AND_READBACK")budget.reserve({fetch:6,drive:1},3000);
+  else if(lane==="WRITE_AND_READBACK")budget.reserve({fetch:10,drive:1},3000);
   else throw Error("V6_RESERVE_LANE");
  },readSource,readPrivate,createPrivate,allocateId};
 }
@@ -94,6 +96,7 @@ function runV6GasPrivateIOTests(make){
    f.calls.push(url);if(opts.followRedirects!==false||opts.headers.Authorization!=="Bearer synthetic")throw Error("transport auth");
    const k=decodeURIComponent(url.split("/files/")[1].split(/[/?]/)[0]);
    if(f.code!==200)return resp(f.code,{});
+   if(url.includes("/permissions?"))return resp(200,f.permissions||{permissions:[{type:"user",role:"owner"}]});
    if(url.includes("/export?"))return resp(200,{},[1,2,3]);
    if(url.includes("alt=media"))return resp(200,{},f.objects[k]?.bytes||[1,2]);
    let m=k==="root"?f.root:k==="private"?f.folder:k==="source"?f.source:f.objects[k]?.meta;
@@ -104,6 +107,8 @@ function runV6GasPrivateIOTests(make){
  }
  test("private direct root child verified",()=>fixture().io.checkBinding(b));
  test("shared target refused",()=>{let f=fixture();f.folder.shared=true;return !f.io.checkBinding(b);});
+ test("extra permission refused",()=>{let f=fixture();f.permissions={permissions:[{type:"user",role:"owner"},{type:"anyone",role:"reader"}]};return !f.io.checkBinding(b);});
+ test("partial permission roster refused",()=>{let f=fixture();f.permissions={permissions:[{type:"user",role:"owner"}],nextPageToken:"more"};return !f.io.checkBinding(b);});
  test("wrong parent refused",()=>{let f=fixture();f.folder.parents=["other"];return !f.io.checkBinding(b);});
  test("source parent approval",()=>{let f=fixture();return f.io.control("source",b).privateApproved===true;});
  test("source moved refused",()=>{let f=fixture();f.source.parents=["else"];return f.io.control("source",b)===null;});
