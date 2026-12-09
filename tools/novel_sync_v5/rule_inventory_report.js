@@ -129,6 +129,12 @@ function runRuleInventoryTests(core,D,L,Routes){
  ok("stage without trusted receipt remains review",x.report(s2,b,table,{after:null,limit:200}).page.find(q=>q.id==="stage").status==="MANAGED_ARTIFACT_REVIEW");
  const altered={...s2,rows:{...s2.rows,stage:{...s2.rows.stage,version:"2"}}};
  ok("edited stage cannot disappear from report",x.report(altered,b,table,{after:null,limit:200,artifactView:v}).page.find(q=>q.id==="stage").status==="MANAGED_ARTIFACT_REVIEW");
+ const m=p2.items.find(q=>q.id==="stage"),sortKeys=v=>v&&typeof v==="object"?(Array.isArray(v)?v.map(sortKeys):Object.fromEntries(Object.keys(v).sort().map(k=>[k,sortKeys(v[k])]))):v;
+ let persisted=sortKeys(s2);persisted.rows.stage.status="VERIFIED_REPRESENTATION";
+ let updated=L.changes(persisted,persisted.revision,persisted.changeCursor,{items:[m],final:"c3"});
+ ok("canonical persisted origin metadata retains verification",updated.rows.stage.status==="VERIFIED_REPRESENTATION");
+ updated=L.changes(updated,updated.revision,updated.changeCursor,{items:[{...m,originMeta:{...m.originMeta,shared:true}}],final:"c4"});
+ ok("actual sharing change requires verification again",updated.rows.stage.status!=="VERIFIED_REPRESENTATION");
  return checks;
 }
 
