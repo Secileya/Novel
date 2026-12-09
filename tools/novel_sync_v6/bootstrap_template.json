@@ -1,0 +1,158 @@
+{
+  "warning": "TEMPLATE ONLY. Replace all REPLACE_* IDs after owner-only verification. Never import this outer JSON as one Script Property. Never put actual IDs, tokens or private policies in GitHub. No automatic installation.",
+  "scriptProperties": {
+    "NOVEL_V6_RUNTIME_CONFIG": {
+      "writerId": "REPLACE_WRITER_ID",
+      "revision": 1,
+      "bootstrapApproved": true,
+      "isolated": true,
+      "enabled": false,
+      "publicWritesEnabled": false,
+      "scheduleApproved": false,
+      "initializeHealth": false,
+      "workIndexEnabled": false,
+      "initializeWorkIndex": false,
+      "lanes": [
+        "INVENTORY"
+      ],
+      "bindings": {
+        "transfer": {
+          "writerId": "REPLACE_WRITER_ID",
+          "rootId": "REPLACE_MY_DRIVE_ROOT_ID",
+          "folderId": "REPLACE_PRIVATE_RAW_FOLDER_ID",
+          "journalFolderId": "REPLACE_TRANSFER_JOURNAL_FOLDER_ID",
+          "scope": "PRIVATE_ISOLATED",
+          "approved": true,
+          "maxBytes": 20971520,
+          "allowInitialize": false
+        },
+        "placement": {
+          "writerId": "REPLACE_WRITER_ID",
+          "rootId": "REPLACE_MY_DRIVE_ROOT_ID",
+          "mirrorId": "REPLACE_EMPTY_MIRROR_FOLDER_ID",
+          "journalFolderId": "REPLACE_PLACEMENT_JOURNAL_FOLDER_ID",
+          "anchor": [
+            {
+              "id": "REPLACE_ISOLATION_PARENT_FOLDER_ID",
+              "name": "NOVEL_V6_ISOLATED"
+            },
+            {
+              "id": "REPLACE_EMPTY_MIRROR_FOLDER_ID",
+              "name": "小說"
+            }
+          ],
+          "isolated": true,
+          "maxBytes": 20971520,
+          "allowInitialize": false
+        },
+        "git": {
+          "repository": "Secileya/Novel",
+          "branch": "main",
+          "enabled": false,
+          "ownerApproved": false,
+          "maxBytes": 20971520
+        }
+      }
+    },
+    "NOVEL_RULE_INVENTORY_CONFIG": {
+      "writerId": "REPLACE_WRITER_ID",
+      "rootId": "REPLACE_MY_DRIVE_ROOT_ID",
+      "folderId": "REPLACE_INVENTORY_FOLDER_ID",
+      "ownerApproved": true,
+      "separateStorageConfirmed": true,
+      "mode": "RULE_METADATA_ONLY",
+      "pageSize": 100,
+      "v6TransferBinding": {
+        "writerId": "REPLACE_WRITER_ID",
+        "rootId": "REPLACE_MY_DRIVE_ROOT_ID",
+        "folderId": "REPLACE_PRIVATE_RAW_FOLDER_ID",
+        "journalFolderId": "REPLACE_TRANSFER_JOURNAL_FOLDER_ID",
+        "scope": "PRIVATE_ISOLATED",
+        "approved": true,
+        "maxBytes": 20971520,
+        "allowInitialize": false
+      },
+      "v6PlacementBinding": {
+        "writerId": "REPLACE_WRITER_ID",
+        "rootId": "REPLACE_MY_DRIVE_ROOT_ID",
+        "mirrorId": "REPLACE_EMPTY_MIRROR_FOLDER_ID",
+        "journalFolderId": "REPLACE_PLACEMENT_JOURNAL_FOLDER_ID",
+        "anchor": [
+          {
+            "id": "REPLACE_ISOLATION_PARENT_FOLDER_ID",
+            "name": "NOVEL_V6_ISOLATED"
+          },
+          {
+            "id": "REPLACE_EMPTY_MIRROR_FOLDER_ID",
+            "name": "小說"
+          }
+        ],
+        "isolated": true,
+        "maxBytes": 20971520,
+        "allowInitialize": false
+      }
+    },
+    "NOVEL_V6_RUNTIME_JOBS_BINDING": {
+      "writerId": "REPLACE_WRITER_ID",
+      "folderId": "REPLACE_CONTROL_FOLDER_ID",
+      "fileId": "REPLACE_JOBS_FILE_ID",
+      "bytes": 56,
+      "digest": "4b5c38492092ddd3e77c728cb0239443a42b0695809665ccb9ecf5393813ab62",
+      "ownerApproved": true
+    },
+    "NOVEL_V6_ROUTE_TABLE_BINDING": {
+      "writerId": "REPLACE_WRITER_ID",
+      "folderId": "REPLACE_CONTROL_FOLDER_ID",
+      "fileId": "REPLACE_ROUTE_FILE_ID",
+      "bytes": 36,
+      "digest": "0c00a3d85f25101b18e720b77263a1a54c19ae7b5d427a8c1ce56dc5f5e06323",
+      "ownerApproved": true,
+      "controlFolderId": "REPLACE_CONTROL_FOLDER_ID"
+    },
+    "NOVEL_V6_SCOPE_POLICY_BINDING": {
+      "writerId": "REPLACE_WRITER_ID",
+      "folderId": "REPLACE_CONTROL_FOLDER_ID",
+      "fileId": "REPLACE_SCOPE_FILE_ID",
+      "bytes": 82,
+      "digest": "10c230adf9fbc223cc93c30a69160a24690b3a29c89c9a3ea94cefc1f2e3b724",
+      "ownerApproved": true
+    }
+  },
+  "controlFiles": [
+    {
+      "name": "NOVEL_V6_RUNTIME_JOBS.json",
+      "mime": "application/json",
+      "content": "{\"schema\":1,\"ownerApproved\":true,\"revision\":1,\"jobs\":[]}",
+      "bytes": 56,
+      "sha256": "4b5c38492092ddd3e77c728cb0239443a42b0695809665ccb9ecf5393813ab62"
+    },
+    {
+      "name": "NOVEL_RULE_ROUTES.json",
+      "mime": "application/json",
+      "content": "{\"schema\":1,\"revision\":1,\"rules\":[]}",
+      "bytes": 36,
+      "sha256": "0c00a3d85f25101b18e720b77263a1a54c19ae7b5d427a8c1ce56dc5f5e06323"
+    },
+    {
+      "name": "NOVEL_V6_PUBLIC_SCOPE.json",
+      "mime": "application/json",
+      "content": "{\"schema\":1,\"repository\":\"Secileya/Novel\",\"branch\":\"main\",\"revision\":1,\"rules\":[]}",
+      "bytes": 82,
+      "sha256": "10c230adf9fbc223cc93c30a69160a24690b3a29c89c9a3ea94cefc1f2e3b724"
+    }
+  ],
+  "optionalSyntheticFixture": {
+    "property": "NOVEL_V6_SYNTHETIC_FIXTURE_BINDING",
+    "binding": {
+      "writerId": "REPLACE_WRITER_ID",
+      "folderId": "REPLACE_CONTROL_FOLDER_ID",
+      "fileId": "REPLACE_SYNTHETIC_FIXTURE_FILE_ID",
+      "ownerApproved": true
+    },
+    "name": "NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt",
+    "mime": "text/plain",
+    "content": "NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE_V1\n",
+    "bytes": 38,
+    "sha256": "0f4204fb334a2d279c7230eeadfe6de73f9fd03d0d5954ab5ff4f6f4481dfff0"
+  }
+}
