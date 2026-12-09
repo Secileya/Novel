@@ -13,10 +13,13 @@ function createV6Runtime(env){
    if(s.day!==day){s.day=day;s.chargedMs=0;}
    // Reserve elapsed allowance even for crashes; never report this as Google quota.
    if(s.chargedMs+120000>3600000){env.write(s);return out("RUNTIME_DAILY_ALLOWANCE");}
+   // Catch-up adds slots, never removes the ordinary lanes. Completion is only
+   // a scheduling hint; the actual legacy lane revalidates the bound snapshot.
+   const wheel=cfg.lanes.flatMap(k=>k==="LEGACY"&&cfg.catchUpLegacy===true&&s.lanes.LEGACY?.lastStatus!=="LEGACY_IMPORT_COMPLETE"?[k,k,k]:[k]);
    let lane=null;
-   for(let n=0;n<cfg.lanes.length;n++){
-    const i=(s.next+n)%cfg.lanes.length,k=cfg.lanes[i],x=s.lanes[k]||{};
-    if((x.retryAt||0)<=now){lane=k;s.next=(i+1)%cfg.lanes.length;break;}
+   for(let n=0;n<wheel.length;n++){
+    const i=(s.next+n)%wheel.length,k=wheel[i],x=s.lanes[k]||{};
+    if((x.retryAt||0)<=now){lane=k;s.next=(i+1)%wheel.length;break;}
    }
    if(!lane){env.write(s);return out("RUNTIME_ALL_LANES_COOLDOWN");}
    s.revision=cfg.revision;s.chargedMs+=120000;s.lease={id:lease,lane,until:now+10*60*1000};
@@ -33,6 +36,10 @@ function createV6Runtime(env){
    const x=s.lanes[lane],review=failed||/REVIEW|REQUIRED|DEFERRED|PENDING|CHANGED|COOLDOWN|MISSING|BLOCKED|ERROR/.test(status);
    const count=review?(x.failures||0)+1:0;
    s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{})};
+   // On a completed invocation replace reservation with measured elapsed time
+   // plus conservative overhead. Interrupted runs retain their full reserve.
+   const elapsed=Math.max(0,ended-now),charged=Math.max(10000,elapsed+5000);
+   if(s.day===day)s.chargedMs=Math.max(0,s.chargedMs-120000)+charged;
    s.lease=null;env.write(s);
    return out(status,{lane,health:s.lanes[lane],chargedMs:s.chargedMs,allowanceMs:3600000});
   });
@@ -66,18 +73,18 @@ function novelV6RuntimeTick(){
 function novelV6RuntimeHealth(){
  const p=PropertiesService.getScriptProperties(),s=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_HEALTH")||"null"),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
  if(!c||c.writerId!==ScriptApp.getScriptId())return {status:"RUNTIME_CONFIG_REQUIRED",overall:"PARTIAL"};
- return {status:s?"HEALTH_OBSERVED":"HEALTH_NOT_INITIALIZED",overall:"PARTIAL",health:s,enabled:c.enabled===true,matchingTriggers:ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==="novelV6RuntimeTick").length,coverage:"EXPLICIT_JOBS_AND_USER_INVENTORY_ONLY"};
+ return {status:s?"HEALTH_OBSERVED":"HEALTH_NOT_INITIALIZED",overall:"PARTIAL",health:s,enabled:c.enabled===true,matchingTriggers:ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==="novelV6RuntimeTick").length,coverage:"REVIEWED_SCOPES_AND_USER_INVENTORY_ONLY"};
 }
 
 function novelV6RuntimeInstallSchedule(){
  const p=PropertiesService.getScriptProperties(),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
- if(!c||c.writerId!==ScriptApp.getScriptId()||c.isolated!==true||c.enabled!==true||c.scheduleApproved!==true||c.intervalMinutes!==30)throw Error("V6_SCHEDULE_EXPLICIT_APPROVAL_REQUIRED");
+ if(!c||c.writerId!==ScriptApp.getScriptId()||c.isolated!==true||c.enabled!==true||c.scheduleApproved!==true||![5,10,15,30].includes(c.intervalMinutes))throw Error("V6_SCHEDULE_EXPLICIT_APPROVAL_REQUIRED");
  const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");
  try{
   const matches=ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==="novelV6RuntimeTick");
   if(matches.length>1)throw Error("V6_DUPLICATE_TRIGGER_REVIEW");
   if(matches.length===1)return {status:"SCHEDULE_ALREADY_PRESENT",overall:"PARTIAL"};
-  ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(30).create();
+  ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(c.intervalMinutes).create();
   return {status:"SCHEDULE_CREATED",overall:"PARTIAL"};
  }finally{l.releaseLock();}
 }
@@ -90,6 +97,9 @@ function testV6Runtime(make){
  f=fixture();f.tick();f.s.lease={id:"previous",lane:"DRIVE",until:2000};ok("active lease prevents overlap",f.tick().status==="RUNTIME_BUSY");f.now=3000;ok("expired lease records interruption",f.tick().lane==="DRIVE"&&f.s.lanes.DRIVE.attempts===1);
  f=fixture();f.tick();f.s.chargedMs=3600000;ok("daily allowance blocks new work",f.tick().status==="RUNTIME_DAILY_ALLOWANCE");f.now=86400001;ok("day rollover resumes",f.tick().lane==="DRIVE");
  f=fixture();f.cfg.initializeHealth=false;ok("missing health requires explicit init",f.tick().status==="RUNTIME_HEALTH_INITIALIZATION_REQUIRED");
+ f=fixture();f.env.run=()=>{f.now+=2000;return {status:"STEP_OK"}};ok("successful execution settles reserve conservatively",f.tick().chargedMs===10000);
+ f=fixture();f.cfg.lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING"];f.cfg.catchUpLegacy=true;for(let i=0;i<7;i++)f.tick();ok("catch-up grants extra legacy slots without starving other lanes",f.ran.join(",")==="INVENTORY,LEGACY,LEGACY,LEGACY,DRIVE,MIRROR,GITHUB_READING");
+ f=fixture();f.cfg.lanes=["LEGACY","DRIVE"];f.cfg.catchUpLegacy=true;f.env.run=k=>({status:k==="LEGACY"?"LEGACY_IMPORT_COMPLETE":"STEP_OK",progress:{next:10,total:10,imported:9,skipped:1}});f.tick();ok("completed import records progress and ordinary wheel resumes",f.s.lanes.LEGACY.progress.next===10&&f.tick().lane==="DRIVE");
  return out;
 }
 
@@ -105,7 +115,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_("drive",()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
   return NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,{tick:c.core.tick},nsRuleInventoryIO_(c),c.core.provider(api,config),Utilities.getUuid());
  }
- if(lane==="LEGACY"){const limit=cfg.legacyBatchSize===undefined?64:cfg.legacyBatchSize;if(!Number.isSafeInteger(limit)||limit<1||limit>128)throw Error("V6_LEGACY_BATCH_CONFIG");const r=novelV6ImportLegacyBatch_(pj(),limit);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS",progress:{next:r.next,total:r.total,imported:r.imported,skipped:r.skipped}};}
+ if(lane==="LEGACY"){const limit=cfg.legacyBatchSize===undefined?(cfg.catchUpLegacy===true?128:64):cfg.legacyBatchSize;if(!Number.isSafeInteger(limit)||limit<1||limit>128)throw Error("V6_LEGACY_BATCH_CONFIG");const r=novelV6ImportLegacyBatch_(pj(),limit);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS",progress:{next:r.next,total:r.total,imported:r.imported,skipped:r.skipped}};}
  // Job lists are fixed approved private control files, not public source grants.
  // Select by persisted cursor; don't advance it until a job is selected.
  let held=false;
