@@ -549,7 +549,7 @@ function validateV6BootstrapConfig(c,inv,controls,writer){
  if(!id(writer)||!t||!p||!g||t.writerId!==writer||p.writerId!==writer||!id(t.rootId)||p.rootId!==t.rootId||t.scope!=="PRIVATE_ISOLATED"||t.approved!==true||p.isolated!==true||!max(t.maxBytes)||!max(p.maxBytes)||!max(g.maxBytes)||g.repository!=="Secileya/Novel"||g.branch!=="main"||g.enabled!==false||g.ownerApproved!==false||t.allowInitialize!==false||p.allowInitialize!==false)throw Error("V6_BOOTSTRAP_BINDINGS");
  if(!inv||inv.writerId!==writer||inv.rootId!==t.rootId||inv.ownerApproved!==true||inv.separateStorageConfirmed!==true||inv.mode!=="RULE_METADATA_ONLY"||!Number.isSafeInteger(inv.pageSize)||inv.pageSize<1||inv.pageSize>1000||!eq(inv.v6TransferBinding,t)||!eq(inv.v6PlacementBinding,p)||inv.v6NativeBinding||inv.v6NativeEvidenceBinding||inv.v6ReadingBinding||inv.verifiedArtifactBindings||inv.publishPrivateReportApproved===true)throw Error("V6_BOOTSTRAP_INVENTORY");
  const anchor=p.anchor;
- if(!Array.isArray(anchor)||!anchor.length||anchor.length>24||anchor.some(x=>!x||!id(x.id)||typeof x.name!=="string"||!x.name||x.name==="."||x.name===".."||/[\\/]/.test(x.name))||anchor[anchor.length-1].id!==p.mirrorId||anchor[anchor.length-1].name!=="小說")throw Error("V6_BOOTSTRAP_ANCHOR");
+ if(!Array.isArray(anchor)||!anchor.length||anchor.length>24||anchor.some(x=>!x||!id(x.id)||typeof x.name!=="string"||!x.name||x.name==="."||x.name===".."||x.name.includes(String.fromCharCode(92))||x.name.includes("/"))||anchor[anchor.length-1].id!==p.mirrorId||anchor[anchor.length-1].name!=="小說")throw Error("V6_BOOTSTRAP_ANCHOR");
  const folders=[t.folderId,t.journalFolderId,p.journalFolderId,inv.folderId],fixed=["jobs","route","scope"];
  if(!controls||fixed.some(k=>!controls[k]||controls[k].writerId!==writer||!id(controls[k].fileId)))throw Error("V6_BOOTSTRAP_CONTROLS");
  const controlFolders=fixed.map(k=>k==="route"?controls[k].controlFolderId:controls[k].folderId),controlFiles=fixed.map(k=>controls[k].fileId);
@@ -672,5 +672,66 @@ function testV6Bootstrap(){
  f=fixture();f.step();f.failure="TRANSFER";ok("failed phase leaves progress unchanged",fails(()=>f.step())&&f.state.next===1);f.failure=null;ok("same phase can resume after interruption",f.step().phase==="TRANSFER");
  f=fixture();f.step();f.input={...input,config:{...config,revision:2}};ok("configuration mutation stops pinned bootstrap",fails(()=>f.step())&&f.state.next===1);
  f=fixture();f.env.run=()=>{f.input={...input,config:{...config,revision:2}};};ok("midphase config mutation does not advance progress",fails(()=>f.step())&&f.state.next===0);
+ return out;
+}
+
+/* Actual provider acceptance entry. The owner supplies only the fixed synthetic
+ * fixture inside the already excluded control folder. Never publishes. */
+var V6_PRIVATE_FIXTURE_TEXT="NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE_V1\n";
+function verifyV6SyntheticFixture(m,b,expected,ownerOnly){
+ if(!b||b.ownerApproved!==true||typeof b.fileId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(b.fileId)||!m||m.id!==b.fileId||m.name!=="NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt"||m.mimeType!=="text/plain"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==b.folderId||!Number.isSafeInteger(expected.bytes)||String(m.size)!==String(expected.bytes)||!/^[a-f0-9]{64}$/.test(expected.sha256||"")||m.sha256Checksum!==expected.sha256||typeof m.version!=="string"||!/^[0-9]{1,40}$/.test(m.version)||m.capabilities?.canDownload!==true||ownerOnly!==true)throw Error("V6_SYNTHETIC_FIXTURE_REVIEW");
+ return m.version;
+}
+function verifyV6SyntheticResult(r,sourceId,version,expected){
+ const s=r?.stage;
+ if(r?.status!=="UNCLASSIFIED_PRIVATE_PRESERVED"||r.auditProof||r.placement||!s||s.status!=="PRIVATE_VERIFIED"||s.authority!=="PRIVATE_UNCLASSIFIED_ONLY"||s.currentSourceVerified!==true||s.sourceId!==sourceId||s.sourceVersion!==version||s.representation!=="RAW"||s.sha256!==expected.sha256||s.bytes!==expected.bytes||s.destinationLocationVerified!==false||!s.objectId||s.objectId===sourceId||!/^[0-9]{1,40}$/.test(s.destinationVersion||"")||!/^[a-f0-9]{64}$/.test(s.key||""))throw Error("V6_SYNTHETIC_RESULT_REVIEW");
+ return s;
+}
+function novelV6SyntheticPrivateAcceptance(){
+ const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId();
+ const cfg=read("NOVEL_V6_RUNTIME_CONFIG"),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),controls={jobs:read("NOVEL_V6_RUNTIME_JOBS_BINDING"),route:read("NOVEL_V6_ROUTE_TABLE_BINDING"),scope:read("NOVEL_V6_SCOPE_POLICY_BINDING")};
+ const v=validateV6BootstrapConfig(cfg,inv,controls,writer),key="NOVEL_V6_SYNTHETIC_FIXTURE_BINDING",raw=props.getProperty(key),b=JSON.parse(raw||"null"),state=read("NOVEL_V6_BOOTSTRAP_PROGRESS");
+ const dg=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=x=>Utilities.newBlob(x,"text/plain").getBytes(),pin=dg(encode(NovelV5Store.canonical({config:cfg,inventory:inv,controls})));
+ if(!state||state.schema!==1||state.next!==8||state.pin!==pin||!b||b.writerId!==writer||b.folderId!==v.controlFolder||v.controlFiles.includes(b.fileId)||b.ownerApproved!==true||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)throw Error("V6_SYNTHETIC_SETUP_REQUIRED");
+ const expectedBytes=encode(V6_PRIVATE_FIXTURE_TEXT),expected={bytes:expectedBytes.length,sha256:dg(expectedBytes)},retry="NOVEL_V6_SYNTHETIC_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),x=>props.setProperty(retry,String(x)),{ms:75000,fetch:100,drive:100,blob:40});
+ const exact=bytes=>bytes.length===expectedBytes.length&&Array.from(bytes).every((x,i)=>(x&255)===(expectedBytes[i]&255));
+ function guard(){
+  if(props.getProperty(key)!==raw||ScriptApp.getProjectTriggers().length||dg(encode(NovelV5Store.canonical({config:read("NOVEL_V6_RUNTIME_CONFIG"),inventory:read("NOVEL_RULE_INVENTORY_CONFIG"),controls:{jobs:read("NOVEL_V6_RUNTIME_JOBS_BINDING"),route:read("NOVEL_V6_ROUTE_TABLE_BINDING"),scope:read("NOVEL_V6_SCOPE_POLICY_BINDING")}})))!==pin)throw Error("V6_SYNTHETIC_CONFIG_CHANGED");
+  const fields="id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId,capabilities(canDownload)";
+  const folder=novelV5Call_("drive",()=>Drive.Files.get(b.folderId,{fields,supportsAllDrives:true})),ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";};
+  if(!folder||folder.id!==b.folderId||folder.mimeType!=="application/vnd.google-apps.folder"||folder.ownedByMe!==true||folder.shared!==false||folder.trashed!==false||folder.driveId||JSON.stringify(folder.parents)!==JSON.stringify([v.t.rootId])||!ownerOnly(b.folderId))throw Error("V6_SYNTHETIC_CONTROL_FOLDER");
+  const m=novelV5Call_("drive",()=>Drive.Files.get(b.fileId,{fields,supportsAllDrives:true}));return verifyV6SyntheticFixture(m,b,expected,ownerOnly(b.fileId));
+ }
+ novelV5ActiveBudget_=budget;
+ try{
+  const version=guard(),j=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(v.t.journalFolderId,writer),v.t);
+  const base=novelV6GasPrivateIO_({read:id=>id===b.fileId&&guard()===version?{privateApproved:true,unclassifiedPrivateApproved:true,revision:1,sourceParentId:b.folderId}:null},j,budget);
+  const io={...base,readSource:(m,r,bind)=>{if(m.id!==b.fileId||m.version!==version||guard()!==version)throw Error("V6_SYNTHETIC_SOURCE_CHANGED");const bytes=base.readSource(m,r,bind);if(!exact(bytes)||guard()!==version)throw Error("V6_SYNTHETIC_BYTES_CHANGED");return bytes;}};
+  const pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
+  const result=pipe.driveStep({privateIO:io,privateBinding:v.t},{sourceId:b.fileId,sourceVersion:version,representation:"RAW",privateOnly:true}),receipt=verifyV6SyntheticResult(result,b.fileId,version,expected);
+  return j.lock(()=>{
+   const saved=j.get(receipt.key),obj=base.readPrivate(receipt.objectId,v.t);
+   if(!saved||saved.status!=="PRIVATE_VERIFIED"||saved.objectId!==receipt.objectId||saved.destinationVersion!==receipt.destinationVersion||saved.sha256!==expected.sha256||!obj||obj.meta.version!==receipt.destinationVersion||obj.meta.id!==receipt.objectId||obj.meta.appProperties?.novelV6Intent!==receipt.key||obj.meta.appProperties?.novelV6Writer!==writer||!exact(obj.bytes)||guard()!==version)throw Error("V6_SYNTHETIC_INDEPENDENT_READBACK");
+   const evidenceKey="NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE",old=read(evidenceKey),next={pin,sourceId:b.fileId,version,key:receipt.key,objectId:receipt.objectId,destinationVersion:receipt.destinationVersion,sha256:expected.sha256,bytes:expected.bytes};
+   if(old&&NovelV5Store.canonical(old)!==NovelV5Store.canonical(next))throw Error("V6_SYNTHETIC_EVIDENCE_CHANGED");
+   props.setProperty(evidenceKey,JSON.stringify(next));if(NovelV5Store.canonical(read(evidenceKey))!==NovelV5Store.canonical(next))throw Error("V6_SYNTHETIC_EVIDENCE_READBACK");
+   return {status:old?"SYNTHETIC_PRIVATE_REPEAT_VERIFIED":"SYNTHETIC_PRIVATE_FIRST_VERIFIED",overall:"PARTIAL",bytes:expected.bytes,sourceUnchanged:true,privateReadbackVerified:true,sameRecordedObject:!!old,publicWrites:false,activated:false};
+  });
+ }catch(e){return {status:e?.v5Deferred?"SYNTHETIC_PRIVATE_DEFERRED":"SYNTHETIC_PRIVATE_REVIEW_REQUIRED",retryAt:Number(e?.retryAt)||null,overall:"PARTIAL",activated:false};}
+ finally{novelV5ActiveBudget_=null;}
+}
+function testV6SyntheticAcceptanceGuards(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},sha="a".repeat(64),expected={sha256:sha,bytes:37},b={fileId:"fixture",folderId:"control",ownerApproved:true},m={id:"fixture",name:"NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt",mimeType:"text/plain",ownedByMe:true,shared:false,trashed:false,parents:["control"],version:"1",size:"37",sha256Checksum:sha,capabilities:{canDownload:true}};
+ ok("exact synthetic fixture metadata accepted",verifyV6SyntheticFixture(m,b,expected,true)==="1");
+ ok("unapproved fixture rejected",fails(()=>verifyV6SyntheticFixture(m,{...b,ownerApproved:false},expected,true)));
+ ok("different source id or name rejected",fails(()=>verifyV6SyntheticFixture({...m,id:"other"},b,expected,true))&&fails(()=>verifyV6SyntheticFixture({...m,name:"小說.txt"},b,expected,true)));
+ ok("changed bytes or missing provider checksum rejected",fails(()=>verifyV6SyntheticFixture({...m,sha256Checksum:"b".repeat(64)},b,expected,true))&&fails(()=>verifyV6SyntheticFixture({...m,sha256Checksum:undefined},b,expected,true)));
+ ok("shared or moved fixture rejected",fails(()=>verifyV6SyntheticFixture({...m,shared:true},b,expected,true))&&fails(()=>verifyV6SyntheticFixture({...m,parents:["other"]},b,expected,true)));
+ ok("owner-only permissions required",fails(()=>verifyV6SyntheticFixture(m,b,expected,false)));
+ const stage={status:"PRIVATE_VERIFIED",authority:"PRIVATE_UNCLASSIFIED_ONLY",currentSourceVerified:true,sourceId:"fixture",sourceVersion:"1",representation:"RAW",sha256:sha,bytes:37,destinationLocationVerified:false,objectId:"copy",destinationVersion:"1",key:sha},r={status:"UNCLASSIFIED_PRIVATE_PRESERVED",stage};
+ ok("exact private preservation receipt accepted",verifyV6SyntheticResult(r,"fixture","1",expected).objectId==="copy");
+ ok("public or ordinary placement proof rejected",fails(()=>verifyV6SyntheticResult({...r,auditProof:{}}, "fixture","1",expected)));
+ ok("source changed during transfer rejected",fails(()=>verifyV6SyntheticResult({...r,stage:{...stage,currentSourceVerified:false}},"fixture","1",expected)));
+ ok("wrong saved hash rejected",fails(()=>verifyV6SyntheticResult({...r,stage:{...stage,sha256:"b".repeat(64)}},"fixture","1",expected)));
  return out;
 }
