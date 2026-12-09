@@ -1,0 +1,113 @@
+/* V6 new GAS mirror placement adapter. Isolated owner-only scope; complete path queries and one-directory create-only steps. */
+function createV6DrivePlacementIO(s,b,control,journal,budget,git){
+ const F="application/vnd.google-apps.folder",id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),seg=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\/\\\u0000-\u001f\u007f]/.test(x);
+ if(!b||b.isolated!==true||!id(b.writerId)||!id(b.rootId)||!id(b.mirrorId)||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor.length>24||b.anchor.some(x=>!id(x.id)||!seg(x.name))||new Set([b.rootId,...b.anchor.map(x=>x.id)]).size!==b.anchor.length+1||b.anchor[b.anchor.length-1].id!==b.mirrorId||b.anchor[b.anchor.length-1].name!=="小說"||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024)throw Error("V6_MIRROR_CONFIG");
+ const fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canAddChildren)";
+ const api="https://www.googleapis.com/drive/v3/files",norm=m=>({id:m.id,name:m.name,mime:m.mimeType,version:typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version)?m.version:Number.isSafeInteger(m.version)&&m.version>=0?String(m.version):null,size:m.size,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities?.canDownload===true,canAddChildren:m.capabilities?.canAddChildren===true});
+ function get(url,missing=false){const r=budget.call("fetch",()=>s.fetch(url,{method:"get",headers:{Authorization:"Bearer "+s.token()},muteHttpExceptions:true,followRedirects:false}));const code=r.getResponseCode();budget.http(code,r.getAllHeaders());if(code===404&&missing)return null;if(code!==200)throw Error("V6_DRIVE_HTTP_"+code);return r;}
+ const json=url=>JSON.parse(get(url).getContentText());
+ function meta(k){if(!id(k))throw Error("V6_DRIVE_ID");const r=get(api+"/"+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),true);if(!r)return null;const m=norm(JSON.parse(r.getContentText()));if(k!=="root"&&m.id!==k)throw Error("V6_METADATA_ID");return m;}
+ function owner(m){return m&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;}
+ function ownerPermission(k){const p=json(api+"/"+encodeURIComponent(k)+"/permissions?fields="+encodeURIComponent("nextPageToken,permissions(type,role)")+"&supportsAllDrives=true");return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";}
+ function rootMatches(k){const m=meta("root");return s.scriptId()===b.writerId&&k===b.rootId&&m&&m.id===k&&m.mime===F&&owner(m);}
+ function folder(m,parent,name){return owner(m)&&m.mime===F&&m.name===name&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===parent;}
+ function quote(x){return "'"+x.replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";}
+ function children(parent,name){
+  if(!id(parent)||!seg(name))throw Error("V6_LIST_SCOPE");
+  let token=null,seen=new Set(),ids=new Set(),items=[];
+  for(let i=0;i<32;i++){
+   const q=quote(parent)+" in parents and trashed = false and name = "+quote(name);
+   const p=json(api+"?corpora=user&spaces=drive&includeItemsFromAllDrives=false&supportsAllDrives=true&pageSize=100&fields="+encodeURIComponent("nextPageToken,incompleteSearch,files("+fields+")")+"&q="+encodeURIComponent(q)+(token?"&pageToken="+encodeURIComponent(token):""));
+   if(!Array.isArray(p.files)||p.incompleteSearch===true)return {complete:false,items};
+   for(const r of p.files){const m=norm(r);if(!id(m.id)||ids.has(m.id)||m.name!==name||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==parent||m.trashed!==false)return {complete:false,items};ids.add(m.id);items.push(m);}
+   if(!p.nextPageToken)return {complete:true,items};
+   if(typeof p.nextPageToken!=="string"||seen.has(p.nextPageToken))return {complete:false,items};
+   token=p.nextPageToken;seen.add(token);
+  }
+  return {complete:false,items};
+ }
+ // Verify every ancestor by ID, name, parent and owner-only permissions. Only an
+ // existing unique descendant under the configured mirror may be a write parent.
+ function anchor(){if(!rootMatches(b.rootId))throw Error("V6_ROOT_CHANGED");let parent=b.rootId;for(const x of b.anchor){if(!folder(meta(x.id),parent,x.name)||!ownerPermission(x.id))throw Error("V6_ANCHOR_CHANGED");parent=x.id;}return parent;}
+ function parentFor(path){
+  if(typeof path!=="string"||path.length>1800||!path.startsWith("小說/")||!path.split("/").every(seg))throw Error("V6_PATH");
+  let parent=anchor();const parts=path.split("/").slice(1);parts.pop();
+  for(const n of parts){const q=children(parent,n);if(!q.complete||q.items.length!==1||!folder(q.items[0],parent,n)||!folder(meta(q.items[0].id),parent,n)||!ownerPermission(q.items[0].id))throw Error("V6_PARENT_NOT_UNIQUE");parent=q.items[0].id;}
+  const m=meta(parent);if(!owner(m)||m.mime!==F||m.canAddChildren!==true)throw Error("V6_PARENT_WRITE_DENIED");
+  return parent;
+ }
+ function allocateId(){const r=budget.call("drive",()=>s.generate({count:1,space:"drive",type:"files"}));if(!r||!Array.isArray(r.ids)||r.ids.length!==1||!id(r.ids[0]))throw Error("V6_GENERATE_ID");return r.ids[0];}
+ function readDestination(k){const a=meta(k);if(!owner(a)||!ownerPermission(k)||!a.version||a.mime.startsWith("application/vnd.google-apps.")||a.canDownload!==true||!/^[0-9]+$/.test(String(a.size))||Number(a.size)>b.maxBytes)throw Error("V6_DESTINATION_READ");const bytes=get(api+"/"+encodeURIComponent(k)+"?alt=media&supportsAllDrives=true").getContent(),z=meta(k);if(JSON.stringify(a)!==JSON.stringify(z)||bytes.length!==Number(a.size))throw Error("V6_DESTINATION_RACE");return {meta:z,bytes};}
+ function createOnly(j,bytes,mime){
+  if(!j||!id(j.objectId)||!hash(j.key)||!hash(j.sha256)||!seg(j.name)||j.name!==j.path.split("/").pop()||typeof mime!=="string"||mime.startsWith("application/vnd.google-apps.")||bytes.length>b.maxBytes||s.digestBytes(bytes)!==j.sha256||parentFor(j.path)!==j.parentId)throw Error("V6_MIRROR_CREATE");
+  if(JSON.stringify(journal.get(j.key))!==JSON.stringify(j))throw Error("V6_INTENT_NOT_DURABLE");
+  const q=children(j.parentId,j.name);if(!q.complete||q.items.length||meta(j.objectId))throw Error("V6_DESTINATION_CHANGED");
+  const m={id:j.objectId,name:j.name,mimeType:mime,parents:[j.parentId],appProperties:{novelV6Placement:j.key,novelV6Writer:b.writerId}};
+  const r=budget.call("drive",()=>s.create(m,s.blob(bytes,mime,j.name)));if(!r||r.id!==j.objectId)throw Error("V6_CREATED_ID");
+ }
+ // Implement bounded one-directory creation using the verified existing
+ // parent path. A lost response recovers by exact name and parent on next run.
+ function ensureOneFolder(path,expectedControl,sourceCurrent){
+  return journal.lock(()=>{
+   if(!expectedControl||expectedControl.privateMirrorApproved!==true||expectedControl.path!==path||typeof sourceCurrent!=="function"||JSON.stringify(control.read(path))!==JSON.stringify(expectedControl)||!sourceCurrent())return {status:"FOLDER_APPROVAL_REQUIRED"};
+   if(typeof path!=="string"||path.length>1800||!path.startsWith("小說/")||!path.split("/").every(seg))throw Error("V6_FOLDER_PATH");
+   let parent=anchor();const parts=path.split("/").slice(1);parts.pop();let prefix="小說";
+   for(const n of parts){
+    prefix+="/"+n;const q=children(parent,n);if(!q.complete)return {status:"LIST_INCOMPLETE"};if(q.items.length>1)return {status:"ANCESTOR_COLLISION"};
+    if(q.items.length){const m=q.items[0];if(!folder(m,parent,n)||!folder(meta(m.id),parent,n)||!ownerPermission(m.id))return {status:"ANCESTOR_CHANGED"};parent=m.id;continue;}
+    if(parentFor(prefix)!==parent)return {status:"PARENT_CHANGED"};
+    const key=s.digestText(JSON.stringify(["FOLDER",b.writerId,b.mirrorId,parent,n]));if(!hash(key))throw Error("V6_FOLDER_KEY");
+    let j=journal.get(key);
+    if(j){if(j.key!==key||j.parentId!==parent||j.name!==n||j.path!==prefix||!id(j.objectId))throw Error("V6_FOLDER_INTENT");if(meta(j.objectId))return {status:"FOLDER_INTENT_LOCATION_REVIEW"};}
+    else{j={key,parentId:parent,name:n,path:prefix,objectId:allocateId()};journal.put(key,j);}
+    budget.reserve({fetch:8,drive:1},3000);
+    if(JSON.stringify(journal.get(key))!==JSON.stringify(j)||JSON.stringify(control.read(path))!==JSON.stringify(expectedControl)||!sourceCurrent()||parentFor(prefix)!==parent)return {status:"FOLDER_RECHECK_REQUIRED"};
+    const latest=children(parent,n);if(!latest.complete||latest.items.length||meta(j.objectId))return {status:"FOLDER_RECHECK_REQUIRED"};
+    const r=budget.call("drive",()=>s.createFolder({id:j.objectId,name:n,mimeType:F,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId}}));
+    if(!r||r.id!==j.objectId)throw Error("V6_FOLDER_ID");
+    const read=children(parent,n),m=meta(j.objectId);
+    return {status:read.complete&&read.items.length===1&&read.items[0].id===j.objectId&&folder(m,parent,n)&&ownerPermission(j.objectId)?"FOLDER_CREATED_VERIFIED":"FOLDER_READBACK_PENDING"};
+   }
+   return {status:"PARENTS_READY"};
+  });
+ }
+ return {lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,ensureOneFolder};
+}
+
+function novelV6DrivePlacementIO_(b,control,journal,budget,git){
+ const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
+ return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,control,journal,budget,git);
+}
+
+function runV6DrivePlacementIOTests(make){
+ const tests=[],test=(n,f)=>{if(!f())throw Error(n);tests.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},F="application/vnd.google-apps.folder",H="a".repeat(64),b={isolated:true,writerId:"writer",rootId:"rootid",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}],maxBytes:1024},path="小說/作品/章節/原稿.txt",ctrl={privateMirrorApproved:true,path};
+ const folder=(id,name,parent)=>({id,name,mimeType:F,version:"1",parents:parent?[parent]:[],trashed:false,shared:false,ownedByMe:true,capabilities:{canAddChildren:true,canDownload:true}});
+ function fixture(){
+  let f={m:{rootid:folder("rootid","My Drive"),mirror:folder("mirror","小說","rootid"),p:folder("p","作品","mirror")},bytes:{},j:new Map(),seq:0,writes:0,pages:null,ctrl,permissions:null,urls:[]};
+  const response=(c,m,bytes)=>({getResponseCode:()=>c,getAllHeaders:()=>({}),getContentText:()=>JSON.stringify(m),getContent:()=>bytes});
+  const service={scriptId:()=>"writer",token:()=>"mock",fetch:(u,o)=>{
+   f.urls.push(u);if(o.followRedirects!==false)throw Error("redirect");let tail=u.split("/files")[1],k=decodeURIComponent(tail.split("?")[0].slice(1));
+   if(tail.startsWith("?")){if(f.pages){let p=tail.includes("pageToken=")?1:0;return response(200,f.pages[p]);}let q=decodeURIComponent(tail.split("&q=")[1].split("&")[0]);let m=q.match(/^'([^']+)' in parents and trashed = false and name = '(.+)'$/);if(!m)throw Error("query");return response(200,{files:Object.values(f.m).filter(x=>x.parents[0]===m[1]&&x.name===m[2]),incompleteSearch:false});}
+   if(k.endsWith("/permissions"))return response(200,f.permissions||{permissions:[{type:"user",role:"owner"}]});
+   if(k==="root")k="rootid";if(!f.m[k])return response(404,{});
+   return response(200,f.m[k],f.bytes[k]);
+  },generate:()=>({ids:["reserved"+(++f.seq)]}),create:(m,bytes)=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m,size:String(bytes.length)};f.bytes[m.id]=bytes;return {id:m.id};},createFolder:m=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m};return {id:m.id};},blob:b=>b,digestBytes:()=>H,digestText:()=>H};
+  f.service=service;const j={lock:fn=>fn(),get:k=>f.j.get(k),put:(k,v)=>f.j.set(k,v)},budget={call:(l,f)=>f(),http:()=>{},reserve:()=>{}};
+  f.io=make(service,b,{read:()=>f.ctrl},j,budget,{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>{}});return f;
+ }
+ test("actual query escaped and complete listing",()=>{let f=fixture(),r=f.io.children("mirror","作品");return r.complete&&r.items.length===1&&f.urls.some(x=>x.includes("corpora=user"));});
+ test("pagination including empty first page",()=>{let f=fixture();f.pages=[{files:[],nextPageToken:"next"},{files:[f.m.p]}];return f.io.children("mirror","作品").items.length===1;});
+ test("incomplete search refused",()=>{let f=fixture();f.pages=[{files:[],incompleteSearch:true}];return !f.io.children("mirror","作品").complete;});
+ test("repeated cursor refused",()=>{let f=fixture();f.pages=[{files:[],nextPageToken:"n"},{files:[],nextPageToken:"n"}];return !f.io.children("mirror","作品").complete;});
+ test("one missing directory created and verified",()=>{let f=fixture();return f.io.ensureOneFolder(path,ctrl,()=>true).status==="FOLDER_CREATED_VERIFIED"&&f.writes===1&&f.io.ensureOneFolder(path,ctrl,()=>true).status==="PARENTS_READY";});
+ test("missing two folders only one per step",()=>{let f=fixture();let p="小說/作品/分支/章節/原稿.txt";f.ctrl={...ctrl,path:p};return f.io.ensureOneFolder(p,f.ctrl,()=>true).status==="FOLDER_CREATED_VERIFIED"&&f.writes===1;});
+ test("revoked control no writes",()=>{let f=fixture();f.ctrl=null;return f.io.ensureOneFolder(path,ctrl,()=>true).status==="FOLDER_APPROVAL_REQUIRED"&&f.writes===0;});
+ test("shared anchor denied",()=>{let f=fixture();f.m.mirror.shared=true;return fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true))&&f.writes===0;});
+ test("extra permission denied",()=>{let f=fixture();f.permissions={permissions:[{type:"user",role:"owner"},{type:"anyone",role:"reader"}]};return fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true))&&f.writes===0;});
+ test("wrong parent denied",()=>{let f=fixture();f.m.mirror.parents=["other"];return fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true));});
+ test("lost folder response no duplicate",()=>{let f=fixture(),c=f.service.createFolder;f.service.createFolder=m=>{c(m);throw Error("lost");};let ok=fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true));f.service.createFolder=c;return ok&&f.io.ensureOneFolder(path,ctrl,()=>true).status==="PARENTS_READY"&&f.writes===1;});
+ test("blob create requires durable intent",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};return fail(()=>f.io.createOnly(j,[1,2],"text/plain"))&&f.writes===0;});
+ test("blob exact parent and readback",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};f.j.set(H,j);f.io.createOnly(j,[1,2],"text/plain");return f.io.readDestination("reserved").bytes.length===2&&f.writes===1;});
+ return tests;
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={createV6DrivePlacementIO,runV6DrivePlacementIOTests};if(require.main===module)console.log(JSON.stringify(runV6DrivePlacementIOTests(createV6DrivePlacementIO)));}
