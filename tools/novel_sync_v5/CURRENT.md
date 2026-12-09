@@ -1,5 +1,16 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十二批：雙向自動工作發現、穩定輪轉及遷移追趕（現行施工停點）
+
+承接第二十一批5e9289fe80d8bc4f1c5c08f5b60f351731b360e9，源碼固定64ffadddb8c5f1b96a211067a213b795c72c1e95，含建置與說明之開發提交80b62752369c67de060a29b8fb03e6531629f8cb。開始main 862815f3d9b181954b8d37cc33d3a24a3044afb6。作者要求繼續整合，維持GitHub原生Markdown、額外費用NT$0，不部署中間候選。
+
+- 7b6c59f1aba402cae6a29f4bd6f48d249aaaa887：runtime.gs 實際DRIVE lane接v6AutomaticDriveJobs，固定owner-only jobs JSON的autoDrive[]明確 routeKey/routeRevision/privateApproved/publicPlacementRequested/representations，使用sealed routes及既有novelV6ReadClaimSnapshotUnderLock_（完整現行user ledger、freshness changes及空shared roster）、實際claim、owner-only metadata、祖先/managed artifacts/控制資料排除，產生已核定路由中新增/新版來源候選，未知、撞章、缺權限留待核。執行前重核policy digest、source版本/name/parent、路由與表示；public grant仍獨立。explicit jobs優先，來源ID/representation或path穩定cursor輪轉，拒絕重複。尚未做跨版本已完成工作優先級、避免每次全量重建候選、所有待核類型持久完整報告；私人scope核定非公開授權，初始化/真實控制配置與大庫配額未驗。
+- ea1b35653937b4d5093ab4ca2c390bfa42d69aaf：MIRROR lane接v6AutomaticMirrorJobs及v6MirrorScopeJob，以獨立main pinned recursive tree（截斷/重複/HEAD變動停止）、固定私人autoMirror[] prefix/privateMirrorApproved/versionArchiveApproved/extensions，明確MIME map/20MiB、普通blob/排除衍生歷史敏感名稱與overlapping prefix，執行核對live blob/size/政策；缺父資料夾使用既有ensureOneFolder、原legacy完成閘門，每次最多一個。若版本不同可依已核定versionArchiveApproved走既有相鄰保存。未做recursive tree截斷後的非遞迴分頁替代，尚未實際GAS執行、核對大庫MIME、完整鏡像自動範圍。64612d3062978cb6d5aae9140ac29ff36c86c388：15項自動工作mock測試，新章/版、無授權、路由revision、部分清冊/shared roster、排除、同章碰撞、cursor/重複、Git tree與blob類型。
+- 64ffadddb8c5f1b96a211067a213b795c72c1e95：catchUpLegacy=true給未完成遷移三slot，其餘lane仍輪轉；普通64、追趕128、可核定1-128筆；5276筆理論330→42批，不是實測吞吐。每次預留120秒，正常完成按elapsed+5秒/最少10秒結算、中斷保留預留，日額3600秒、單次75秒合作budget，顯式核定5/10/15/30分鐘觸發器候選，健康保存legacy進度與有界discovery統計。新增3項runtime mock；保守工程限制而非官方配額/硬截止/即時速度，未安裝觸發器或測量真正GAS。
+- 5fcf917cee1fe00f76db422429c170d60b757cab：生成Code3.gs新版（只變runtime），Code1/2沿用未改模組，固定提交三分檔讀回合併載入487699 UTF16 units，219/219相關離線/mock（原201+auto15+runtime3）。Code1/2 blob保持3815612b9b258a5214658a617068d7a4abe17783 / 369ddafd80096b60c06c6ca8909d31a32aed0d2f，Code3新blob 0d3cadce6de33a66351d0c1fb08f8df06466862a，manifest不變。80b62752369c67de060a29b8fb03e6531629f8cb更新isolated_build README。此為離線組合測試，非雲端部署或完整回歸。未改正式V3/歷史V5/原稿/Canon/Drive/觸發器/真實授權/費用。
+
+下一步優先：完成持久待辦、已完成證據與優先級增量索引（避免數千舊件反覆全量輪轉拖延新章），配置範本/初始化及隔離實際驗收入口，實際遷移採納及錯位修復；完成超長Markdown穩定分卷、固定總目錄自動更新，接入native/Office/完整audit lane、共享範圍及全庫差分。不要將自動發現或219測試當成真實部署；整體PARTIAL，使用者現在不必安裝中間版本。
+
 ## 2026-12-10｜V6 第二十一批：共同執行入口、初始排程及可重現隔離建置（現行施工停點）
 
 承接第二十批 278ef459155439e3a3cc79bbb21d68f82e6a800b，源碼固定6f00339bf835f02bdc2d0766e7b3b0a40e273f95，包含生成建置產物之開發提交5e9289fe80d8bc4f1c5c08f5b60f351731b360e9。開始時main b213350efb5b7468c6b97e2601e4a4c712be21a0。作者確認優先整合、建置與實際部署能力，同時保留GitHub原生Markdown閱讀、超長文件分卷與固定總目錄。第37輪測試只用合成「新增內容」與「（合成驗證文字，非正文）」兩種文字，不曾寫入故事。
