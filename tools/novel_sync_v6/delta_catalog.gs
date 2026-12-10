@@ -1,0 +1,121 @@
+/* Incremental pure route/format resolution. The complete current claim graph
+ * and global collisions are always rebuilt. No cached authority or bytes. */
+function v6DeltaRoutePolicyPin(S,io,snapshot,policyPin){
+ if(!snapshot?.catalogIdentity||!snapshot.ledger||typeof snapshot.ledger.epoch!=="string"||!/^[a-f0-9]{64}$/.test(policyPin||""))throw Error("V6_DELTA_POLICY");
+ return io.digest(S.canonical(["V6_DELTA_ROUTE_V1",policyPin,snapshot.ledger.epoch,snapshot.catalogIdentity.artifactPins,snapshot.binding]));
+}
+function createV6DeltaRouteMemo(S,io,core,format,routes,prior={}){
+ core.validate(routes);
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0};
+ // Callers supply immutable rows from a single verified snapshot.
+ function metaKey(m){
+  if(!m||typeof m!=="object"||!validId(m.id))return null;
+  if(!metaMemo.has(m))metaMemo.set(m,io.digest(S.canonical(clean(m))));
+  return metaMemo.get(m);
+ }
+ function lineage(m,folders){
+  if(!folders||typeof folders!=="object"||own(folders,m.id)||!Array.isArray(m.parents)||m.parents.length!==1||!validId(m.parents[0]))return null;
+  let memo=folderMaps.get(folders);if(!memo){memo=new Map();folderMaps.set(folders,memo);}
+  const root=m.parents[0];if(memo.has(root))return memo.get(root);
+  const chain=[],seen=new Set([m.id]);let p=root;
+  while(true){
+   if(!validId(p)||seen.has(p)||seen.size>=128){memo.set(root,null);return null;}
+   seen.add(p);
+   if(!own(folders,p)){chain.push([p,null]);break;}
+   const f=folders[p],k=metaKey(f);
+   if(!k||f.id!==p||!Array.isArray(f.parents)||f.parents.length!==1){memo.set(root,null);return null;}
+   chain.push([p,k]);p=f.parents[0];
+  }
+  const value=io.digest(S.canonical(chain));memo.set(root,value);return value;
+ }
+ function resolve(table,m,folders){
+  if(table!==routes){stats.uncacheable++;return core.resolve(table,m,folders);}
+  const mk=metaKey(m),ak=mk&&lineage(m,folders);
+  if(!hex(mk)||!hex(ak)){stats.uncacheable++;return core.resolve(table,m,folders);}
+  const key=io.digest(S.canonical([mk,ak])),id=m.id,current=next[id];
+  if(current&&current.key===key)return current.route;
+  const old=own(prior,id)?prior[id]:null;
+  if(old&&old.key===key&&old.metaKey===mk&&old.ancestorKey===ak){
+   next[id]=clean(old);stats.routeReused++;return next[id].route;
+  }
+  const route=core.resolve(table,m,folders);stats.routeComputed++;
+  next[id]={id,key,metaKey:mk,ancestorKey:ak,route:clean(route),format:null};
+  return next[id].route;
+ }
+ const planned=new Set();
+ function plan(m,route){
+  const row=m&&next[m.id],mk=metaKey(m);
+  if(!row||row.metaKey!==mk||!same(row.route,route)){stats.uncacheable++;return format.plan(m,route);}
+  if(row.format!==null){
+   if(!planned.has(row.id)){stats.formatReused++;planned.add(row.id);}return row.format;
+  }
+  row.format=clean(format.plan(m,route));stats.formatComputed++;planned.add(row.id);return row.format;
+ }
+ return {core:{...core,resolve},format:{...format,plan},rows:()=>next,stats};
+}
+function buildV6DeltaRouteStore(S,io,binding){
+ const scope="v6_byte_audit_delta_routes",storage="v6_byte_audit",N=16,MAX=768*1024,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,ref=x=>x&&id(x.id)&&hex(x.sha256)&&Object.keys(x).sort().join(",")==="id,sha256",same=(a,b)=>S.canonical(a)===S.canonical(b);
+ const bucket=k=>{let h=2166136261;for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%N;};
+ function read(r,limit){if(!ref(r))throw Error("V6_DELTA_REF");const raw=io.get(r.id);if(typeof raw!=="string"||raw.length>limit||io.digest(raw)!==r.sha256)throw Error("V6_DELTA_DIGEST");return JSON.parse(raw);}
+ function put(value,limit,old=null){const raw=S.canonical(value);if(raw.length>limit)throw Error("V6_DELTA_LIMIT");const sha256=io.digest(raw);if(old&&old.sha256===sha256)return old;const r={id:io.put(storage,raw),sha256};if(!same(read(r,limit),value))throw Error("V6_DELTA_READBACK");return r;}
+ function validateRow(k,r,i){if(!id(k)||bucket(k)!==i||!r||r.id!==k||!hex(r.key)||!hex(r.metaKey)||!hex(r.ancestorKey)||!r.route||typeof r.route.status!=="string"||r.format!==null&&(!r.format||typeof r.format.status!=="string"))throw Error("V6_DELTA_ROW");}
+ function load(pin,now,ttl){
+  if(!hex(pin)||!int(now)||!int(ttl)||ttl<60000||ttl>86400000)throw Error("V6_DELTA_REQUEST");
+  const h=io.head(scope),empty={rows:Object.create(null),shards:Array(N).fill(null),createdAt:now};
+  if(!h)return {...empty,status:"MISS",previous:null};
+  if(h.schema!==1||h.binding!==binding||!hex(h.pin)||!int(h.createdAt)||!ref(h.ref))throw Error("V6_DELTA_POINTER");
+  if(h.pin!==pin)return {...empty,status:"POLICY_CHANGED",previous:h};
+  if(now<h.createdAt||now-h.createdAt>=ttl)return {...empty,status:"EXPIRED",previous:h};
+  const m=read(h.ref,16384);
+  if(m.schema!==1||m.binding!==binding||m.pin!==pin||m.createdAt!==h.createdAt||!int(m.count)||m.count>200000||!Array.isArray(m.shards)||m.shards.length!==N||m.shards.some(x=>x!==null&&!ref(x)))throw Error("V6_DELTA_MANIFEST");
+  const rows=Object.create(null);
+  for(let i=0;i<N;i++){if(!m.shards[i])continue;const p=read(m.shards[i],MAX);if(p.schema!==1||p.binding!==binding||p.pin!==pin||p.bucket!==i||!p.rows||typeof p.rows!=="object"||Array.isArray(p.rows))throw Error("V6_DELTA_SHARD");for(const [k,r] of Object.entries(p.rows)){validateRow(k,r,i);if(rows[k])throw Error("V6_DELTA_DUPLICATE");rows[k]=r;}}
+  if(Object.keys(rows).length!==m.count)throw Error("V6_DELTA_COUNT");
+  return {status:"REUSE",previous:h,rows,shards:m.shards,createdAt:m.createdAt};
+ }
+ function publish(prior,pin,rows,guard){
+  if(!prior||!hex(pin)||!int(prior.createdAt)||!Array.isArray(prior.shards)||prior.shards.length!==N||!rows||Object.keys(rows).length>200000)throw Error("V6_DELTA_PUBLISH");
+  const buckets=Array.from({length:N},()=>Object.create(null));
+  for(const [k,r] of Object.entries(rows)){const i=bucket(k);validateRow(k,r,i);buckets[i][k]=r;}
+  const pages=buckets.map((rows,i)=>Object.keys(rows).length?{schema:1,binding,pin,bucket:i,rows}:null);
+  if(pages.some(p=>p&&S.canonical(p).length>MAX))return {status:"BYPASS_CAPACITY",writtenBuckets:0};
+  if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:0};
+  let changed=0;const shards=pages.map((p,i)=>{const old=prior.shards[i];if(!p){if(old)changed++;return null;}const r=put(p,MAX,old);if(!old||r.id!==old.id)changed++;return r;});
+  if(prior.status==="REUSE"&&!changed)return {status:"UNCHANGED",writtenBuckets:0};
+  const m={schema:1,binding,pin,createdAt:prior.createdAt,count:Object.keys(rows).length,shards},r=put(m,16384);
+  if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:changed};
+  const h={schema:1,binding,pin,createdAt:prior.createdAt,ref:r};io.setHead(scope,h);if(!same(io.head(scope),h))throw Error("V6_DELTA_POINTER_READBACK");
+  return {status:"PUBLISHED",writtenBuckets:changed};
+ }
+ return {load,publish};
+}
+function testV6DeltaRouteMemo(S,makeCore,makeFormat){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},io={digest},core=makeCore(),format=makeFormat(),folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}}),source=(id,name,parent="src",version="1",mime="text/plain")=>({id,name,mime,version,parents:[parent],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}});
+ const rule={key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:"小說/Test/01_章節/GEMINI_120章起",layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120};
+ const table={schema:1,revision:1,rules:[rule,{...rule,key:"plain",sourceId:"plain",sourceName:"設定",destination:"小說/Other/設定",layout:"plain",projectId:"p2",lineId:"l2",descendants:"preserve"}]},binding={rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},rows={mirror:folder("mirror","小說","root"),src:folder("src","Gemini","root"),plain:folder("plain","設定","root"),sub:folder("sub","子","plain"),a:source("a","121_甲.txt"),b:source("b","122_乙.txt"),c:source("c","原稿","sub","1","application/vnd.google-apps.document")};
+ delete table.rules[1].firstChapter;
+ const clone=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>S.canonical(a)===S.canonical(b),ledger=r=>({scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows:r});
+ const run=(r,prior={})=>{const memo=createV6DeltaRouteMemo(S,io,core,format,table,prior),index=buildV6ClaimIndex(memo.core,memo.format,ledger(r),table,binding,null),full=buildV6ClaimIndex(core,format,ledger(r),table,binding,null);for(const k of Object.keys(r)){const a=index.source(k),b=full.source(k);if(!same(a,b))throw Error("delta source differs "+k);for(const rep of a?.plan?.representations||[]){const x={path:rep.path,sourceId:k,sourceVersion:a.meta.version,representation:rep.key,mime:rep.mime};if(!same(index.claim(rep.path,x),full.claim(rep.path,x)))throw Error("delta claim differs "+k);}}if(!same(index.reviews,full.reviews))throw Error("delta reviews differ");return {memo,index};};
+ let initial=run(rows);ok("cold claims match independent full build",initial.memo.stats.routeComputed===3&&initial.memo.stats.formatComputed===3);
+ let warm=run(clone(rows),initial.memo.rows());ok("unchanged snapshot reuses every pure route and format",warm.memo.stats.routeComputed===0&&warm.memo.stats.routeReused===3&&warm.memo.stats.formatReused===3);
+ let changed=clone(rows);changed.a.version="2";let x=run(changed,warm.memo.rows());ok("one changed file recomputes one route and one format",x.memo.stats.routeComputed===1&&x.memo.stats.formatComputed===1&&x.memo.stats.routeReused===2);
+ changed=clone(rows);changed.sub.name="重新命名";x=run(changed,warm.memo.rows());ok("ancestor rename invalidates only its descendants",x.memo.stats.routeComputed===1&&x.index.source("c").plan.representations[0].path.includes("重新命名"));
+ changed=clone(rows);changed.a.name="122_新名.txt";x=run(changed,warm.memo.rows());const b=x.index.source("b"),rep=b.plan.representations[0],claim={path:rep.path,sourceId:"b",sourceVersion:"1",representation:rep.key,mime:rep.mime};ok("changed chapter can invalidate reused peer claim",x.memo.stats.routeComputed===1&&x.index.claim(rep.path,claim).conflict===true);
+ changed=clone(rows);changed.a.parents=["mirror"];x=run(changed,warm.memo.rows());ok("move to mirror never keeps old source claim",x.index.source("a")===null);
+ changed=clone(rows);changed.a.originMeta.shared=true;x=run(changed,warm.memo.rows());ok("permission metadata invalidates pure cache entry",x.memo.stats.routeComputed===1);
+ changed=clone(rows);changed.a.originMeta.tags={novelV6Writer:"writer"};x=run(changed,warm.memo.rows());ok("managed artifact change not reused as source",x.index.source("a")===null);
+ changed=clone(rows);delete changed.a;x=run(changed,warm.memo.rows());ok("deleted source drops cached row",!x.memo.rows().a&&x.index.source("a")===null);
+ changed=clone(rows);changed.a.status="UNAVAILABLE_KEEP_HISTORY";x=run(changed,warm.memo.rows());ok("unavailable source has no live cache entry",!x.memo.rows().a);
+ changed=clone(rows);changed.sub.parents=["sub"];x=run(changed,warm.memo.rows());ok("cyclic ancestor bypasses cache",x.memo.stats.uncacheable>0&&x.index.source("c")===null);
+ changed=clone(rows);changed.a.name="無章號.txt";x=run(changed,warm.memo.rows());ok("unresolved route can block previously valid reused peer",x.index.claim(rep.path,claim)===null);
+ const snap={ledger:ledger(rows),binding,catalogIdentity:{artifactPins:{transfer:{ptr:"a"}}}},pin="a".repeat(64);ok("artifact state and policy changes invalidate memo generation",v6DeltaRoutePolicyPin(S,io,snap,pin)!==v6DeltaRoutePolicyPin(S,io,{...snap,catalogIdentity:{artifactPins:{transfer:{ptr:"b"}}}},pin)&&v6DeltaRoutePolicyPin(S,io,snap,pin)!==v6DeltaRoutePolicyPin(S,io,snap,"b".repeat(64)));
+ const objects=new Map(),heads=new Map();let seq=0;Object.assign(io,{put:(s,v)=>{if(s!=="v6_byte_audit")throw Error("scope");const k="o"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v)});
+ const store=buildV6DeltaRouteStore(S,io,"f".repeat(64)),cold=store.load(pin,1000,60000);ok("cold private memo persisted",store.publish(cold,pin,warm.memo.rows(),()=>true).status==="PUBLISHED");
+ let p=store.load(pin,2000,60000);ok("sealed memo round trip",same(p.rows,warm.memo.rows()));
+ x=run({...rows,a:{...rows.a,version:"2"}},p.rows);const updated=store.publish(p,pin,x.memo.rows(),()=>true);ok("one file changes one immutable bucket",updated.status==="PUBLISHED"&&updated.writtenBuckets===1);
+ p=store.load(pin,3000,60000);ok("unchanged memo avoids all writes",store.publish(p,pin,p.rows,()=>true).status==="UNCHANGED");
+ ok("expiry not extended by incremental publication",store.load(pin,61000,60000).status==="EXPIRED"&&store.load("b".repeat(64),3000,60000).status==="POLICY_CHANGED");
+ const before=heads.get("v6_byte_audit_delta_routes");let calls=0;ok("revocation preserves prior pointer",store.publish(p,pin,warm.memo.rows(),()=>++calls===1).status==="INPUT_CHANGED"&&same(heads.get("v6_byte_audit_delta_routes"),before));
+ const m=JSON.parse(objects.get(before.ref.id)),first=m.shards.find(Boolean);objects.set(first.id,"tampered");ok("tampered dependency bucket rejected",fails(()=>store.load(pin,3000,60000)));
+ return out;
+}
