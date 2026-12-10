@@ -456,5 +456,28 @@ function testV6ByteAuditCandidates(S,core,format){
  calls=0;const shared=v6ByteAuditCandidates(cc,format,x.snapshot,routes,x.tree,pp,x.table,bindings,x.excluded,ctx),sharedCalls=calls;
  calls=0;const separate=v6ByteAuditCandidates(cc,format,x.snapshot,routes,x.tree,pp,x.table,bindings,x.excluded);
  ok("same invocation claim graph reused instead of rebuilding and output equal",sharedCalls<calls&&S.canonical(shared)===S.canonical(separate));
+ // Exercise the actual immutable inventory store and the actual route memo store
+ // across simulated invocations; the full planner is still the independent oracle.
+ const objects=new Map(),heads=new Map();let seq=0;
+ const privateIO={digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),get:k=>objects.get(k),put:(scope,v)=>{const id="p"+(++seq);objects.set(id,v);return id;},lock:f=>f()};
+ const inventory=S.build(privateIO,"inventory_user"),binding="a".repeat(64),pin="e".repeat(64),cache=buildV6DeltaRouteStore(S,privateIO,binding);
+ x=fixture();x.table.autoDrive=autoDrive;
+ const saveInventory=(expected,next)=>inventory.transaction(expected,()=>({schema:1,scope:"inventory_user",revision:expected===null?0:expected+1,epoch:"e",phase:"LIVE",complete:true,rows:next,receipts:{}}));
+ saveInventory(null,x.snapshot.ledger.rows);let inv=inventory.load();
+ const useInventory=inv=>{x.snapshot.ledger={...inv.state,scope:"user"};x.snapshot.observed={...x.snapshot.observed,inventoryRevision:inv.state.revision};};
+ useInventory(inv);cold=shard(x,{},null);let cacheBase=cache.load(pin,1000,60000);
+ ok("cold persistent cache publishes with exact inventory base",cache.publish(cacheBase,pin,cold.memo.rows(),()=>true,inv.ptr).status==="PUBLISHED");
+ cacheBase=cache.load(pin,2000,60000);
+ ok("persisted cache readback retains exact inventory pointer and positive job",S.canonical(cacheBase.inventory)===S.canonical(inv.ptr)&&!!cacheBase.rows.doc.candidates.RAW.job);
+ saveInventory(0,{...inv.state.rows,doc:{...inv.state.rows.doc,version:"10"}});inv=inventory.load();useInventory(inv);
+ let dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
+ ok("persistent shard change recomputes current version",dd.changedIds.length===1&&warm.memo.stats.candidateComputed===1&&warm.jobs[0].source.version==="10");
+ ok("updated candidate cache commits new exact base",cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="PUBLISHED");
+ cacheBase=cache.load(pin,3000,60000);dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
+ ok("next invocation reads immutable cache and reuses unchanged candidate",dd.changedIds.length===0&&warm.memo.stats.candidateReused===1&&cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="UNCHANGED");
+ const newer=inventory.transaction(1,()=>({...inv.state,revision:2,changeCursor:"new-cursor"}));inv=inventory.load();useInventory(inv);
+ dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
+ ok("header-only manifest change safely retains prior immutable base without new cache writes",!!newer.pointer&&dd.changedBuckets===0&&warm.memo.stats.candidateReused===1&&cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="UNCHANGED"&&S.canonical(cache.load(pin,4000,60000).inventory)===S.canonical(cacheBase.inventory));
+ ok("changed policy cannot load prior positive candidate",cache.load("f".repeat(64),4000,60000).status==="POLICY_CHANGED");
  return out;
 }
