@@ -1,17 +1,32 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：1f7cac45c9432bf270f6272eaca1c865f6b4b97e。第三十六批第一階段新增獨立 Shared Drive 名冊及各硬碟 metadata 清冊、持久分頁與變更游標、私人待核頁和可選公平排程。38 個允許模組；生成分檔不是另一份維護源碼。
+固定源碼：f346154951a982c240935a1c8c15c98194afe97d。第三十六批第二階段新增獨立 inclusive user corpus 清冊、跨清冊分片 ID 合併與版本/可見性差異、固定快照私人頁、個別來源即時 metadata 核驗及可重跑驗收腳本。39個允許模組；生成分檔不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | 27dfe59739aed66d77d320ebe42058472f70202c |
-| Code2.gs | a5ed71f9241626c0016f43df6149cdf1bb91aa23 |
-| Code3.gs | da4e2f65236df77fa78764fb488ecd1df7ae8905 |
+| Code1.gs | f1f4b4470a9878a0fad7d1b27870a00fbe6a034c |
+| Code2.gs | dd501a6701f54adb3ab22dd1476036e288b30471 |
+| Code3.gs | 1dca1d46872a3a0aeaa0e843f47299f26215ea1f |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-固定生成 51c84822123a47b9dac3373e7fb9cf3292b0948d；三分檔讀回以 build.cjs 標準標頭與模組雙換行接合，947900 UTF16 units，標準 Code.gs SHA256 71c16cd71b8faa09f5c5de3b1a27fab8cecacca8bc5f202538d4555998035666。以先前建置三分檔重構並重新計算 SHA256（與第三十五批 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1 一致），未變動模組沿用已核驗內容；3 個變動/新增生成模組以固定源碼替換，再經實際 buildV6 組合及 SHA256 驗證。固定生成重新讀回後執行 645/645 本輪相關 offline/mock：580 前批全部重跑、28 shared inventory、4 shared runtime、33 rule inventory（其中 1 新增）；33 新增、612 回歸。非全部歷史測試、實際 GAS 或部署驗收。不可與 V3 或歷史 V5 混用。
+固定生成 73c401bff47445c79d6f224f611cf9b4d1ac97c6；三分檔讀回按 build.cjs 標準標頭及模組雙換行接合，989663 UTF16 units，標準 Code.gs SHA256 ac6efc038c9fb75e35e4f7d343a1baf4b12111b30c2731c5f97977c0d035c691。先重構並重算前批947900 units SHA256 71c16cd71b8faa09f5c5de3b1a27fab8cecacca8bc5f202538d4555998035666 相符，再替換 runtime.gs、shared_inventory.gs、新增 shared_visibility.gs 交由 buildV6。單次全量39模組工具呼叫超限，改分四組實際重讀固定源碼與固定生成，9+9+11+10=39/39 模組按 build transform 逐字一致，包含末端換行；沒有只抽查變動模組。固定生成重新讀回、驗 SHA256、執行699/699相關離線/mock（645前批全部回歸、49 visible、5 visibleRuntime）。非全部歷史測試、真實 GAS 或部署驗收。
 
-## 第三十六批第一階段（現行）
+## 第三十六批第二階段（現行）
+
+- 官方依據：https://developers.google.com/workspace/drive/api/guides/enable-shareddrives 、https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list 、https://developers.google.com/workspace/drive/api/reference/rest/v3/changes/list 。新增 v6_shared_visible 獨立 ledger，corpora=user、includeItemsFromAllDrives:true、supportsAllDrives:true、不限制既知工作區或 sharedWithMe 旗標，完整非垃圾桶 metadata 清冊。Changes 使用 user start token、restrictToMyDrive:false、includeRemoved/includeCorpusRemovals；保留既有 inventory_user 與各 member drive scope，不混游標、不把跨清冊觀測推論成直接權限。LIST→REPLAY→LIVE，LIVE 非末頁 CHANGE_REPLAY；空非末頁、invalid/incompleteSearch、無法解析 change、失效/循環 token、控制變動都有 fail-closed 行為。drive membership event 使 visible corpus rescan，保留歷史。空末頁使用綁 immutable manifest 的 cursor sidecar，避免自生 checkpoint 迴圈。scope page token hash 上限2048，超限重新盤點/待核。
+- CORPUS_REMOVAL_WITH_FILE_METADATA、CORPUS_REMOVAL_REASON_UNKNOWN、TRASHED_OBSERVED 分開保留；移出該 corpus 不推論全域刪除或目前絕對無權限，重新觀察以新 metadata 記錄，舊 manifest 保留。新 visibility checkpoint 只在既有精確私有 writer/scope/parent/name/MIME/owner-only 條件與 sharedMetadataApproved 成立時排除，foreign/shared/spoof 保留。未擴大 owner-only public claim grant，verifyV6ClaimFreshness 原 guard 不變。
+- runtime 及 inventory config 同時 sharedMetadataApproved:true、sharedVisibilityApproved:true，runtime lanes 可加 SHARED_VISIBILITY。SHARED_INVENTORY 與 INVENTORY 原 lane 各自獨立公平排程，75秒/150 drive/80 blob 等原預算不增加，無新增 OAuth。health 只保留 revision/phase/snapshotObserved/freshWholeScope:false，非完整即時觀測，不含路徑、ID、正文。
+- novelV6SharedVisibilityReview({bucket:0..15,after:null,limit:1..200}) 在既有 owner-only 私人 storage/lock、固定 config/roster/ledger heads/sidecar 下讀取每個選定 scope 一個已驗證 shard。以 exact file ID 合併，保留每 scope 的版本/name/mime/parent/driveId/shortcut/originMeta/epoch/可見性與移除證據；相同內容 metadata 可標 MULTI_CORPUS_SAME_METADATA，版本或其他 metadata 不同則 METADATA_CONFLICT_REVIEW，不等於 byte equality；歷史/撤權 scope 不作現行有效觀測，部分 snapshot 明標未完成。非會員名冊但 inclusive corpus 可見的 driveId 另標 VISIBLE_OUTSIDE_MEMBER_ROSTER；無完整 roster 則 VISIBLE_ROSTER_UNCONFIRMED。folder/shortcut/managed tag/共享或不確定來源全部留在私人分類，所有 row publicAuthorized:false/contentReadAuthorized:false，標記不等於有效 receipt。
+- 回傳 bucket pin 和跨16桶 snapshotPin；續頁必須原 pin，換桶可固定 snapshotPin，任一 pointer/sidecar/config 當輪改變拒絕，16桶相同 snapshot 的 exact ID 不會重複計數。每份 join 最多16個 member scope 加 user/visible；超過回 scope limit review 並提供固定 rosterPin 續頁名單，可明確選 driveIds 子集；子集 unselectedMemberScopes 非零，不能將不同子集簡單相加冒充全域去重。無自動全庫跨群組累計，沒有真實配額量測。報告保留父ID與根位置提示；完整深層路徑仍沿既有清冊/後續 AI 讀取，非新自動路由。
+- novelV6SharedVisibilityProbe({id,bucket,after,limit,pin,snapshotPin?,driveIds?}) 限該固定私人 review 頁實際出現的 ID，以 Files.get supportsAllDrives 真實 metadata，核對 ID/版本/位置等、capabilities canDownload/canCopy/canListChildren（未知保留null）；403/404 回 ITEM_ACCESS_UNVERIFIED / UNKNOWN，quota deferred 保留，非全域刪除證據。不抓內容、不讀完整 permission list、不新增授權、不自動公開/搬移。
+- 真實只讀 connector：Stingray list_drives 再回0；sharedWithMe=true、trashed=false 的 metadata-only 類型查詢回 document 21、folder 3、image 0，三類各無下一頁。這是限定類型觀測，不能宣稱全共享清冊24項或 GAS 權限等價。沒有真實非空 member drive/共享來源寫入或完整雲端驗收。
+- 新 verify_isolated.cjs 可用 `node tools/novel_sync_v6/verify_isolated.cjs [expected Code.gs SHA256]` 在完整 repo 核對本地 build、三分檔順序/固定 source header、SHA256、manifest 及本輪相關 suite。實際本輪在 connector JS V8 runner 使用同一個 verifyV6Generated 函式，非已執行 Node CLI。未安裝中間候選。
+- 下一步第三十七批：收束全庫格式與保全缺口，先按 shared review/probe 及既有 route/claim/transfer authority 查清可獨立核定的共享來源私人保全（明確實際下載/複製權限、來源版本/位置與私有目標讀回；不能以 metadata 或僅共享可見性授權公開），同步盤點 native/Office 既有能力及缺項，優先實作實質格式保全/證據，不增加理論快取。之後閱讀品質、真實隔離雙向、正式部署與全庫差分。V3、實際 Drive、Canon、trigger、OAuth 及費用均未修改。
+
+## 歷史第三十六批第一階段固定建置
+源碼 1f7cac45c9432bf270f6272eaca1c865f6b4b97e；生成 51c84822123a47b9dac3373e7fb9cf3292b0948d；含說明 f1d86a2887bb2285e8094861c212531ab8a317d2。38模組，947900 UTF16 units / SHA256 71c16cd71b8faa09f5c5de3b1a27fab8cecacca8bc5f202538d4555998035666，645/645相關離線/mock。Code1 27dfe59739aed66d77d320ebe42058472f70202c、Code2 a5ed71f9241626c0016f43df6149cdf1bb91aa23、Code3 da4e2f65236df77fa78764fb488ecd1df7ae8905。
+
+## 第三十六批第一階段（歷史）
 
 - 依 Google Drive v3 Shared Drive 支援文件：https://developers.google.com/workspace/drive/api/guides/enable-shareddrives 與 https://developers.google.com/workspace/drive/api/reference/rest/v3/drives/list ，各名冊可見 Shared Drive 以獨立 corpora=drive、driveId、supportsAllDrives、includeItemsFromAllDrives 查詢 metadata，先取得各自 start token，完整 LIST 後 REPLAY 才進 LIVE。名冊每輪完整分頁（含空非末頁）、逐硬碟公平續跑，每個 lane invocation 一個名冊或 scope 步驟，無額外預算。不可把名冊會員可見範圍當成所有被單獨分享的檔案、網域可見資料或完整 Drive 權限證明。
 - 明確雙重 opt-in：runtime config 及 rule inventory config 同時 sharedMetadataApproved:true，runtime lanes 增加 SHARED_INVENTORY；沿用既有 isolated writer、root、transfer/placement binding、owner-only 私人 inventory folder 和 writer lock；預設不啟用。不變更 OAuth、正式觸發器或 V3。既有 USER_CORPUS_ONLY claim guard 完全保留；名冊非空仍阻擋依賴零 shared roster 的 owner-only 公開授權，這是本階段保守待核而非完成全庫合併。
