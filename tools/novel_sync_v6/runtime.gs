@@ -933,6 +933,11 @@ function testV6NativeScheduling(){
  ok("native storage distinct and exactly bound",validateV6NativeBindings(cfg,inv,[],"writer").native.folderId==="native");
  ok("private storage collision denied",fails(()=>validateV6NativeBindings(cfg,inv,["native"],"writer")));
  ok("inventory binding disagreement denied",fails(()=>validateV6NativeBindings(cfg,{...inv,v6NativeBinding:{...n,maxBytes:2}},[],"writer")));
+ const routes={schema:1,revision:1,rules:[{key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:"小說/Test/01_章節/GEMINI_120章起",layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120}]},folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e"}),rows={src:folder("src","Gemini","root"),mirror:folder("mirror","小說","root"),doc:{id:"doc",name:"121_章",version:"7",mime:"application/vnd.google-apps.document",parents:["src"],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}}},ledger={scope:"user",phase:"LIVE",complete:true,rows,epoch:"e",revision:1},snapshot={ledger,binding:{rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null},auto={autoNative:[{routeKey:"r",routeRevision:1,privateApproved:true,captureImages:true,captureRevisionExports:false}]};
+ const discover=t=>v6NativeDiscover(createRuleCore(),createV6FormatPolicy(),t,snapshot,routes,[]);
+ ok("approved native route discovers Docs without per-file task",discover(auto).length===1&&discover(auto)[0].sourceVersion==="7"&&discover(auto)[0].captureImages===true);
+ ok("explicit deny wins over approved route",discover({...auto,nativeSources:[{sourceId:"doc",privateApproved:false}]}).length===0);
+ ok("stale route revision denied",fails(()=>discover({autoNative:[{...auto.autoNative[0],routeRevision:2}]})));
  return out;
 }
 
