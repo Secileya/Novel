@@ -123,5 +123,19 @@ function testV6FreshCatalog(S){
  ok("unsupported route Git tree remains a diagnostic rather than blocking the cache",cache.publish(old,pin,head,1,{...c,rows:[c.rows[0],{...c.rows[1],job:{...route,gitEntry:{path,type:"tree",mode:"040000",sha:"e".repeat(40)}}}]},()=>true).status==="BUILT");
  const m=JSON.parse(objects.get(heads.get("v6_byte_audit_catalog").ref.id));objects.set(m.pages[0].id,"tampered");ok("tampered cache payload fails closed",fails(()=>cache.load(pin,head,1,60000)));
  ok("missing required authoritative identity rejected",fails(()=>v6FreshCatalogPin(S,io,{...identity,artifactPins:{}},policy,head)));
+ const shards=Array(16).fill("a".repeat(64)),reuse=v6FreshCatalogReusePin(S,io,identity,policy,head,shards),headerOnly={...identity,inventory:{id:"new_manifest",sha256:"f".repeat(64)}};
+ ok("header-only inventory update changes exact coverage pin but not cache reuse identity",v6FreshCatalogPin(S,io,headerOnly,policy,head)!==pin&&v6FreshCatalogReusePin(S,io,headerOnly,policy,head,shards)===reuse);
+ const changed=[...shards];changed[7]="b".repeat(64);
+ ok("any changed inventory shard changes cache reuse identity",v6FreshCatalogReusePin(S,io,identity,policy,head,changed)!==reuse);
+ ok("artifact pointer and policy and Git and epoch independently change reuse identity",v6FreshCatalogReusePin(S,io,{...identity,artifactPins:{...identity.artifactPins,transfer:{...identity.artifactPins.transfer,ptr:{...ref,id:"new"}}}},policy,head,shards)!==reuse&&v6FreshCatalogReusePin(S,io,identity,"f".repeat(64),head,shards)!==reuse&&v6FreshCatalogReusePin(S,io,identity,policy,"f".repeat(40),shards)!==reuse&&v6FreshCatalogReusePin(S,io,{...identity,epoch:"next"},policy,head,shards)!==reuse);
+ ok("missing or malformed shard identity rejected",fails(()=>v6FreshCatalogReusePin(S,io,identity,policy,head,[]))&&fails(()=>v6FreshCatalogReusePin(S,io,identity,policy,head,Array(16).fill("bad"))));
+ const current=heads.get("v6_byte_audit_catalog");ok("new identity can publish cache without reading invalid old generation",cache.publish(current,reuse,head,1000,c,()=>true).status==="BUILT");
+ reads=0;let rebuilt=0;for(let i=0;i<20;i++){const ident={...identity,inventory:{id:"revision"+i,sha256:digest("revision"+i)}};if(cache.load(v6FreshCatalogReusePin(S,io,ident,policy,head,shards),head,1001+i,60000).status!=="HIT")rebuilt++;}
+ ok("20 header-only revisions reuse fixed catalog, no new plan or tree needed",rebuilt===0&&reads===40);
+ ok("header-only reuse cannot extend expiry or survive shard change",cache.load(reuse,head,61000,60000).status==="EXPIRED"&&cache.load(v6FreshCatalogReusePin(S,io,identity,policy,head,changed),head,2000,60000).status==="INPUT_CHANGED");
+ const projection={...plan,projection:"BYTE_CANDIDATE_ONLY",metadataRows:7,counts:{A:2,B:5},kinds:{...plan.kinds,OTHER:5}};
+ ok("projection preserves complete denominator despite omitted rows",v6FreshCatalogFromPlan(projection,[job,route]).denominators.metadataRows===7);
+ ok("projection mismatched kind or status count rejected",fails(()=>v6FreshCatalogFromPlan({...projection,metadataRows:6},[job,route]))&&fails(()=>v6FreshCatalogFromPlan({...projection,counts:{A:2}},[job,route])));
+ ok("projection omitted candidate row and extraneous kind rejected",fails(()=>v6FreshCatalogFromPlan({...projection,rows:[plan.rows[0]]},[job,route]))&&fails(()=>v6FreshCatalogFromPlan({...projection,rows:[...plan.rows,{kind:"OTHER"}]},[job,route])));
  return out;
 }
