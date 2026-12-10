@@ -1,19 +1,19 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：37f0e0d162d20db209ff69cde28b299f02501007。Code1沿用，Code2/3更新Git reader/writer、閱讀分卷、日誌、pipeline及runtime。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：4322ca164c3f270d0aaade67427850a031e039a7。Code1/3更新清冊過濾、原生文件工作、私人證據及Office核驗；Code2沿用。28個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | 2a6feabf82123396039965c0467d826aa8197b47 |
+| Code1.gs | 2286f2b6b5c781b62c087717e0a495f273261825 |
 | Code2.gs | a686ff1615408b91f48d36228743e00008d368ec |
-| Code3.gs | 010d808d87bc34967effc83a233a94b2e164db9a |
+| Code3.gs | 229198ffbeddae6b66be11603c685f1721997a1d |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定提交讀回、組合載入，381項相關離線測試通過；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定提交讀回、組合載入，521項相關離線測試通過；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
 
 ## 現有入口
 
-- novelV6RuntimeTick：單次一個公平輪轉lane，INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING。
+- novelV6RuntimeTick：單次一個公平輪轉lane，INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING、NATIVE（須另初始化及核定）。
 - novelV6RuntimeHealth：讀取小型健康紀錄及匹配trigger數，記錄未完成/失敗/冷卻/中斷；lastNonReview只是最近非待核狀態，不是全庫驗收。
 - novelV6RuntimeInstallSchedule：只在獨立writer明確核定scheduleApproved、intervalMinutes為5、10、15或30及enabled時建立自己的trigger；不刪除或變更V3觸發器。
 
@@ -66,3 +66,13 @@ Drive索引首次建立或候選變更先持久對帳並回傳WORK_INDEX_REFRESH
 - 私人jobs control JSON可明確設定 `autoReading:true`，runtime GITHUB_READING lane才從已核定rules、chapterFolders和indexes自動建立工作；也可用精確job {lane:"GITHUB_READING",sourcePath:"小說/.../原檔.txt"} 或 {lane:"GITHUB_READING",indexFolder:"小說/..."}。重新核對runtime config、jobs digest及閱讀policy；仍需publicWritesEnabled與Git writer authority。輪轉仍按穩定key，不是持久閱讀增量索引。自動新章發現目前每次掃完整Git tree，尚未優化閱讀lane大庫吞吐；完整tree截斷無替代策略。
 - 生成固定提交577bab7a6bfd9c55f1e01c7f2397b2233e74e5f9，三分檔讀回組合571658 UTF16 units，六修改模組逐字相符；381/381相關離線/mock測試（320上輪+49新增+12既有pinned Git回歸）。新增paging10、paged publisher21（真實候選日誌+mock Git）、policy10、placement journal4、auto1、immutable cache3。未實跑Node CLI、真實Git公開閱讀發布、GAS/全庫或GitHub網頁渲染驗收。未修改正式V3、原稿、Canon、實際Drive、授權、trigger或費用。生成檔中有Node測試fallback，GAS使用已組合的全域renderer。未做全部歷史測試回歸。
 - 下一步：native/Office/附件保全與對應lane、實際隔離雲端驗收，並收斂Drive增量成本、legacy採納/錯位修復、共享範圍及全庫audit。閱讀方面仍有超出2 Mi UTF-16/48卷或單目錄500項、截斷tree、真實renderer顯示、預算/輪轉吞吐及跨資料夾閱讀總入口等限制。不可把offline mock當部署就緒。
+
+
+## 第二十六批：原生 Docs、Office 與圖片的私人保全整合（未部署）
+
+- 新增 `NATIVE` runtime lane，與公開授權及Git寫入分離。固定私人jobs JSON可加 `nativeSources`（精確sourceId、sourceName、sourceParentId、privateApproved:true、captureImages:boolean、captureRevisionExports:boolean；privateApproved:false明確排除）及 `autoNative`（routeKey、routeRevision、privateApproved:true、captureImages:boolean、captureRevisionExports:boolean）。後者只使用完整清冊、既有核定路由與唯一NATIVE_TEXT claim發現Google Docs來源；逐檔deny優先。每次重新核對固定jobs digest、runtime/inventory/storage、版本、owner-only原件、祖先及managed exclusions；無公開傳輸、無替換或刪除原件。COPY、STRUCTURE、REVISION_INDEX為基礎任務，已核驗結構／修訂索引才展開對應IMAGE及REVISION_DOCX項目，兩種擷取須個別批准。每次只執行一個任務，按來源持久游標/round及已觀察receipt輪轉，缺失項優先並保留重驗機會；最多1024任務/來源/版本。歷史收據只是排程提示，沒有宣告完整性或即時驗證。來源新版本另建證據。現有native copy的DISPATCHED不確定狀態不盲目再copy。
+- `novelV6NativeSetupStep()` 是第24批已完成base bootstrap的可選延伸，先完成原本固定38-byte synthetic私人首跑/重跑驗收（若要做該驗收，應在延伸前做，因原配置pin將改變）。全新owner-only專案、無trigger/health、仍bootstrapApproved=true、enabled=false、publicWritesEnabled=false、scheduleApproved=false、原base配置pin及controls不得改。只額外增加runtime config的 `nativeSetupApproved:true` 與 `bindings.native`、`bindings.nativeEvidence`；兩者各含 writerId/rootId/獨立folderId/journalFolderId/scope:"PRIVATE_ISOLATED"/approved:true/maxBytes（1..8388608）/allowInitialize:false。inventory config增加完全相同 `v6NativeBinding`、`v6NativeEvidenceBinding`。四個新資料夾須位於My Drive root、owner-only、全空且與其他控制/儲存區不重疊。LAYOUT→NATIVE_JOURNAL→EVIDENCE_JOURNAL→VERIFY每次一步，私有狀態NOVEL_V6_NATIVE_SETUP_PROGRESS固定pin；兩日誌的head/seal缺一或非空停待核。完成仍停用，不建立資料夾、不自動啟用。日後另核定配置修訂及nativeSources/autoNative後才加入NATIVE lane；Docs API須於實際GAS環境驗證可用。尚未執行真實初始化。
+- 新增 `office_audit.gs`：DOCX/XLSX/PPTX的保守OOXML診斷，ZIP raw<=8 MiB、總解壓<=16 MiB、<=2048 entries、XML part<=2 MiB。單disk，拒絕Zip64/加密/不安全或非ASCII member名稱、重複、overlap/gap、local/central/descriptor不符、無界inflate；自己實作bounded raw DEFLATE（stored/fixed/dynamic Huffman）及CRC32，核對所有成員byte數、CRC、XML、OPC content types、內部relationships、main part與其MIME；列出內嵌media/embeddings的SHA256與大小，外部連結只計數不下載。任何不支援/超限/結構異常明確留REVIEW；不執行巨集、不解壓到路徑、不改原件、不宣稱Office呈現完全相同。PNG/JPEG/GIF/WebP只核signature，非完整解碼或像素比較；其他格式保留原本RAW位元組核驗。native Google Sheets/Slides尚未支援。
+- Runtime `binaryAuditEnabled:true` 為可選Drive後置診斷；已私人保存且當前源版本相符的Office/圖片stage，在transfer journal鎖下再核權限、原stage收據、object ID/version/location/bytes/SHA256，結果在已封印placement journal以獨立BINARY_PRIVATE_DIAGNOSTIC key保存，不覆蓋舊診斷、不提供普通placement proof、不把package檢查當完整保全。重跑重驗原stage再用舊診斷；異常/配額延後不取消已保存RAW。診斷可隨原有工作重驗，不是專屬持久audit queue。Native IMAGE及REVISION_DOCX證據也附精簡diagnostic；渲染圖片不等於原始上傳、修訂匯出不等於全歷史。全分頁原生copy結構若有provider ID差異，可能保守待核。未知連結/繪圖/修訂仍部分。v6_native_copy、v6_native_evidence、v6_reading的checkpoint僅在既有精確封印、writer、name、parent及private metadata條件下過濾；保存的文件/圖片證據不是可忽略的checkpoint，仍進清冊。
+- 固定源碼4322ca1、生成提交cb7aae1390b6a57f2295e84bb53bfa24899e0026。三分檔組合632705 UTF16 units，5個變動模組（含新增office）逐字符合來源，28個模組順序符合build.cjs。521/521相關offline/mock＝上輪381+本批新61+既有相關79；Python zlib固定/動態/stored stream及zipfile nonseekable descriptor參考fixture通過；XML結構測試採mock parser，真實GAS XmlService及provider尚未跑。未實跑Node CLI、GAS、實際Drive/Docs或全庫驗收。未新增實際授權、費用或變更正式V3、Canon、原稿、Drive、trigger。
+- 下一步：全庫audit lane、可核驗的逐版本/表示法/位置與未知差分報告，收斂Drive全量清冊與journal讀取成本、legacy採納/錯位修復及共享範圍，實際GAS隔離雙向驗收。原生文件與附件只完成上述候選整合，未證明全修訂歷史、原始上傳或所有原生Office內容完整性。native lane仍全量discovery/讀artifact journals、逐來源輪轉，真實預算及provider回應待驗；Office caps/strict OOXML/非ASCII part等格式仍需review。
