@@ -77,7 +77,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={createV6Reading,t
 
 /* GitHub repository-native Markdown reading, separate from private HTML. */
 function createV6GithubReading(){
- const REV="github-reading-md-v1",MAX=400*1024;
+ const REV="github-reading-md-v1",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
  const pathOk=p=>typeof p==="string"&&p.length<=1600&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p);
  function targetPath(p){if(!pathOk(p)||!/\.(txt|md|markdown)$/i.test(p))return null;const i=p.lastIndexOf("/");return /\.(md|markdown)$/i.test(p)?p:p.slice(0,i)+"/衍生閱讀/"+p.slice(i+1)+".md";}
  // ASCII punctuation is escaped by entities, preventing source text from
@@ -101,7 +101,7 @@ function createV6GithubReading(){
   for(const l of lines){
    const v=l.trim();if(!v){gap=true;continue;}
    const m=(p.kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ].*)?$/:p.kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v),n=m&&number(m[1]);
-   if(n){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
+   if(n&&v.length<=300){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
    else if(p.kind==="conversation"&&role.has(v))block("**"+literal(v)+"**");
    else if(/^【[^】]{1,80}】$/.test(v))block("**"+literal(v)+"**");
    else if(/^(?:_{3,}|[-—─]{3,}|\*{3,})$/.test(v))block(literal(v));
@@ -109,7 +109,7 @@ function createV6GithubReading(){
   }
   const nav=outline.length?"## 目錄\n\n"+outline.map(x=>"- ["+literal(x.label)+(x.duplicate?"（重複標號）":"")+"](#"+x.id+")").join("\n")+"\n\n---\n\n":"";
   const name=p.sourcePath.split("/").pop(),markdown="# "+literal(name.replace(/\.txt$/i,""))+"\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+p.sourceBlob+"\n> 原稿保留；本版只調整閱讀呈現，並非正式版本選擇。\n\n"+nav+body.join("\n")+"\n";
-  return {revision:REV,sourcePath:p.sourcePath,path:target,sourceBlob:p.sourceBlob,sourceSha256:p.sourceSha256,markdown,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",renderVerified:false,maxBytes:MAX};
+  return {revision:REV,sourcePath:p.sourcePath,path:target,sourceBlob:p.sourceBlob,sourceSha256:p.sourceSha256,markdown,outline,body,sourceUnits:raw.length,authority:"DERIVED_ONLY",renderVerified:false,maxBytes:MAX};
  }
  function index(entries,scope){
   if(!Array.isArray(entries)||entries.length>500||!scope||!pathOk(scope.folder+"/index.txt"))throw Error("V6_GITHUB_READING_INDEX");
@@ -120,7 +120,52 @@ function createV6GithubReading(){
   const counts=new Map();for(const x of items)if(x.chapter!==null)counts.set(x.chapter,(counts.get(x.chapter)||0)+1);
   return {path:scope.folder+"/衍生閱讀/00_閱讀目錄.md",markdown:"# 閱讀目錄\n\n> 已核驗的閱讀入口，非 Canon 選擇；範圍僅限此目錄。\n\n"+items.map(x=>"- ["+literal(x.label)+"]("+rel("../"+x.path.slice(scope.folder.length+1))+")"+(counts.get(x.chapter)>1?"（同章異版）":"")).join("\n")+"\n",entries:items.length,authority:"DERIVED_ONLY",renderVerified:false};
  }
- return {REV,MAX,targetPath,render,index};
+ function volumePath(sourcePath,generation,n){
+  const target=targetPath(sourcePath);
+  if(!target||target===sourcePath||!/^[a-f0-9]{64}$/.test(generation||"")||!Number.isSafeInteger(n)||n<1||n>MAX_PAGES)return null;
+  return target.slice(0,-3)+".vol-"+generation+"-"+String(n).padStart(3,"0")+".md";
+ }
+ function folderIndexPath(folder){return typeof folder==="string"&&pathOk(folder+"/index.txt")?folder+"/衍生閱讀/00_閱讀目錄.md":null;}
+ function paginate(r,generation,encode){
+  if(!r||r.path!==targetPath(r.sourcePath)||!Array.isArray(r.body)||typeof encode!=="function"||!volumePath(r.sourcePath,generation,1))throw Error("V6_READING_PAGE_INPUT");
+  const bytes=s=>encode(s).length,basename=p=>p.split("/").pop(),link=p=>rel(basename(p)),name=basename(r.sourcePath),heading="# "+literal(name.replace(/\.txt$/i,"")),entry=r.path;
+  if(bytes(r.markdown)<=MAX)return {entry:{path:entry,markdown:r.markdown},parts:[],outline:r.outline};
+  const chunks=[];let current=[],used=0;
+  const limit=PAGE-8192;
+  function flush(){if(current.length){chunks.push(current.join("\n"));current=[];used=0;if(chunks.length>MAX_PAGES)throw Error("V6_READING_PAGE_LIMIT");}}
+  function append(line){const n=bytes(line)+1;if(n>limit)throw Error("V6_READING_PAGE_LINE");if(used+n>limit)flush();current.push(line);used+=n;}
+  for(const line of r.body){
+   if(bytes(line)+1<=limit){append(line);continue;}
+   // Only ordinary escaped prose may be split inside a line. Never cut an
+   // HTML entity, surrogate pair, generated heading or link.
+   if(line.startsWith("<a ")||line.startsWith("**"))throw Error("V6_READING_PAGE_MARKUP_LIMIT");
+   let piece="",count=0;
+   for(const token of line.match(/&#[0-9]+;|[\s\S]/gu)||[]){
+    const n=bytes(token);
+    if(count+n>limit-64){append(piece+"  ");piece="";count=0;}
+    piece+=token;count+=n;
+   }
+   if(piece)append(piece);
+  }
+  flush();
+  if(!chunks.length||chunks.length>MAX_PAGES)throw Error("V6_READING_PAGE_LIMIT");
+  const parts=chunks.map((body,i)=>{
+   const n=i+1,path=volumePath(r.sourcePath,generation,n),nav=[n>1?"[上一卷]("+link(volumePath(r.sourcePath,generation,n-1))+")":null,"[固定閱讀入口]("+link(entry)+")",n<chunks.length?"[下一卷]("+link(volumePath(r.sourcePath,generation,n+1))+")":null].filter(Boolean).join(" ｜ ");
+   const markdown=heading+"｜第 "+n+" / "+chunks.length+" 卷\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+r.sourceBlob+"\n\n"+nav+"\n\n---\n\n"+body+"\n\n---\n\n"+nav+"\n";
+   if(bytes(markdown)>PAGE)throw Error("V6_READING_PAGE_SIZE");
+   return {path,markdown};
+  });
+  const locations=new Map();
+  for(let i=0;i<chunks.length;i++)for(const m of chunks[i].matchAll(/<a name="(v6-(?:turn|chapter)-[0-9]+(?:-[0-9]+)?)"><\/a>/g))locations.set(m[1],i);
+  const volumeList=parts.map((p,i)=>"- [第 "+(i+1)+" 卷]("+link(p.path)+")").join("\n");
+  const outline=r.outline.map(x=>{const i=locations.get(x.id);if(i===undefined)throw Error("V6_READING_PAGE_ANCHOR");return {...x,part:i+1,path:parts[i].path};});
+  const base=heading+"\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+r.sourceBlob+"\n> 此為固定閱讀入口；原稿保留，分卷不代表正式版本選擇。\n\n## 分卷\n\n"+volumeList+"\n";
+  const nav=outline.length?"\n## 章節／對話目錄\n\n"+outline.map(x=>"- ["+literal(x.label)+(x.duplicate?"（重複標號）":"")+"]("+link(x.path)+"#"+x.id+")").join("\n")+"\n":"";
+  const markdown=bytes(base+nav)<=MAX?base+nav:base+"\n章節標題保留於各分卷內。\n";
+  if(bytes(markdown)>MAX)throw Error("V6_READING_ENTRY_SIZE");
+  return {entry:{path:entry,markdown},parts,outline};
+ }
+ return {REV,MAX,PAGE,MAX_PAGES,targetPath,render,index,volumePath,folderIndexPath,paginate};
 }
 
 function testV6GithubReading(make){
@@ -245,5 +290,21 @@ function testV6GithubReadingPolicy(read,R){
  ok("revoked profile holds",read(R,snap({...p,rules:[{...r,publicDerivativeApproved:false}]}),path)===null);
  ok("cannot redirect to Canon or other path",fail(()=>read(R,snap({...p,rules:[{...r,path:"小說/作品/正式.md"}]}),path)));
  ok("duplicate scope rejected",fail(()=>read(R,snap({...p,rules:[r,r]}),path)));
+ return out;
+}
+
+function testV6ReadingPaging(make){
+ const R=make(),out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},encode=s=>({length:Array.from(s).reduce((n,c)=>{const v=c.codePointAt(0);return n+(v<128?1:v<2048?2:v<65536?3:4);},0)}),p={sourcePath:"小說/測試/長篇 #1.txt",sourceBlob:"a".repeat(40),sourceSha256:"b".repeat(64),kind:"chapter",roles:[]},g="c".repeat(64);
+ const small=R.paginate(R.render("第一章\n短文。",p),g,encode);ok("small source retains original reading layout",small.parts.length===0&&small.entry.path===R.targetPath(p.sourcePath));
+ const raw=Array.from({length:8},(_,i)=>"第"+(i+1)+"章\n"+("小說😀 <script> & * 原稿文字。\n".repeat(6000))).join("\n"),r=R.render(raw,p),page=R.paginate(r,g,encode);
+ ok("long Unicode source split by actual UTF8 size",page.parts.length>1&&page.parts.every(x=>encode(x.markdown).length<=R.PAGE)&&encode(page.entry.markdown).length<=R.MAX);
+ ok("stable entry and immutable generation paths",page.entry.path===small.entry.path&&page.parts.every((x,i)=>x.path===R.volumePath(p.sourcePath,g,i+1)));
+ ok("all chapter anchors appear exactly once",page.outline.length===8&&page.outline.every(x=>page.parts.filter(z=>z.markdown.includes('<a name="'+x.id+'"></a>')).length===1&&page.entry.markdown.includes("#"+x.id)));
+ ok("links encode spaces and hashes",page.entry.markdown.includes("%20%231.txt.vol-")&&page.parts[0].markdown.includes("%20%231.txt"));
+ ok("navigation and source escaping maintained",page.parts[0].markdown.includes("下一卷")&&page.parts.at(-1).markdown.includes("上一卷")&&!page.parts.some(x=>x.markdown.includes("<script>")));
+ const giant=R.paginate(R.render("😀&".repeat(65000),p),g,encode);
+ ok("oversized single prose line splits without cutting entities or codepoints",giant.parts.length>1&&giant.parts.every(x=>!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(x.markdown)&&!x.markdown.includes("&#38  ")));
+ ok("different generation leaves old volume paths untouched",R.volumePath(p.sourcePath,"d".repeat(64),1)!==page.parts[0].path);
+ ok("derived files cannot become volume sources",R.volumePath(page.parts[0].path,g,1)===null);
  return out;
 }
