@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 37f0e0d162d20db209ff69cde28b299f02501007. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 7e00ae0d4ece3af7bed4783767da8acb2e97d2fa. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -108,9 +108,9 @@ function novelRuleUpgradePublishInventoryReport(){
   finally{novelV5ActiveBudget_=null;}
 }
 
-function readV6ArtifactBindings(S,cfg,env,withReceipts){
+function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
  const verified=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
- let artifactView=null;
+ let artifactView=null,placementRows=null;
  for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding],["native",cfg.v6NativeBinding],["evidence",cfg.v6NativeEvidenceBinding],["reading",cfg.v6ReadingBinding]]){
   if(!b)continue;
   if(b.writerId!==cfg.writerId||b.rootId!==cfg.rootId||!id(b.journalFolderId)||b.journalFolderId===b.rootId||!env.privateFolder(b.journalFolderId))throw Error("V6_ARTIFACT_JOURNAL_BINDING");
@@ -126,6 +126,8 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
   if(!/^[a-f0-9]{64}$/.test(digest)||!seal||seal.digest!==digest||!h||h.state.binding!==digest)throw Error("V6_ARTIFACT_SEAL_REQUIRED");
   verified[lane]={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
   if(lane==="placement"){
+   const ah=v6LibraryAuditHead(S,io,b);
+   if(ah)verified.libraryAudit={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
    // Only a currently bound queue namespace is eligible for the existing
    // narrow metadata checkpoint exclusion. Partial seals stop the run.
    for(const [workLane,label] of [["DRIVE","workDrive"],["MIRROR","workMirror"]]){
@@ -149,6 +151,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
   if(lane==="placement"&&withReceipts){
    const state=store.load(),mirrorReceipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
+   if(auditPlacement)placementRows=state.state.rows;
    for(const [k,j] of Object.entries(state.state.rows)){
     if(!j||j.operation!=="G2D_VERSION_CREATE")continue;
     if(j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(mirrorReceipts,j.objectId))throw Error("V6_MIRROR_ARTIFACT_COLLISION");
@@ -189,10 +192,10 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts){
    artifactView={...artifactView,readingVerifiedBinding:true,readingRevision:h.state.revision,readingReceipts};
   }
  }
- return {verified,artifactView};
+ return {verified,artifactView,...(auditPlacement?{placementRows}:{})};
 }
 
-function nsV6InventoryArtifactView_(cfg,withReceipts){
+function nsV6InventoryArtifactView_(cfg,withReceipts,auditPlacement=false){
  return readV6ArtifactBindings(NovelV5Store,cfg,{
   privateFolder:function(k,parent){
    var m=novelV5Call_('drive',()=>Drive.Files.get(k,{fields:'id,mimeType,parents,ownedByMe,shared,trashed,driveId',supportsAllDrives:true}));
@@ -200,7 +203,7 @@ function nsV6InventoryArtifactView_(cfg,withReceipts){
    var p=novelV5Call_('drive',()=>Drive.Permissions.list(k,{fields:'nextPageToken,permissions(type,role)',supportsAllDrives:true}));
    return !p.nextPageToken&&p.permissions&&p.permissions.length===1&&p.permissions[0].type==='user'&&p.permissions[0].role==='owner';
   },io:k=>novelV5PrivateIO_(k,cfg.writerId)
- },withReceipts);
+ },withReceipts,auditPlacement);
 }
 
 function testV6ArtifactBindings(read,S){
@@ -223,6 +226,11 @@ function testV6ArtifactBindings(read,S){
  const both=read(S,{...cfg,v6PlacementBinding:mb},env,true).artifactView;
  ok("placement version receipts read independently of transfer stage",both.mirrorReceipts.copy.receipt.id==="copy"&&both.receipts.stage.objectId==="stage");
  ok("placement-only configuration retains version identity",read(S,{writerId:"writer",rootId:"root",v6PlacementBinding:mb},env,true).artifactView.mirrorReceipts.copy.intent.key===mk);
+ ok("audit reuses exact already loaded placement snapshot without exposing it to normal calls",read(S,{...cfg,v6PlacementBinding:mb},env,true,true).placementRows[mk].key===mk&&both.placementRows===undefined);
+ const as="v6_library_audit",aseal=v6LibraryAuditSeal(S,io,mb),ap={schema:1,binding:aseal,generation:"f".repeat(64),next:1,total:2,complete:false,ref:{id:"report",sha256:"e".repeat(64)},lastComplete:null};
+ io.setHead(as,ap);io.setHead(as+"_binding",{digest:aseal});
+ ok("sealed audit report scope separately recognized",read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.libraryAudit.verifiedBinding===true);
+ heads.delete(as+"_binding");ok("partial audit seal stops inventory",fail(()=>read(S,{...cfg,v6PlacementBinding:mb},env,false)));heads.delete(as);
  const workScope="v6_work_index_drive",workSeal=digest(S.canonical([mb.writerId,mb.rootId,mb.journalFolderId,"DRIVE"]));
  S.build(io,workScope).transaction(null,()=>({schema:1,scope:workScope,revision:0,binding:workSeal,dispatches:0,rows:{},receipts:{}}));io.setHead(workScope+"_binding",{digest:workSeal});
  ok("sealed work index separately recognized",read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.workDrive.verifiedBinding===true);
@@ -277,19 +285,19 @@ function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4){
  }while(true);
 }
 
-function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding){
+function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=false){
  if(typeof held!=="function"||held()!==true)throw Error("V6_CLAIM_LOCK");
  const c=nsRuleInventoryConfig_(),cfg=c.cfg,props=PropertiesService.getScriptProperties(),base=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
  if(props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||!mirrorBinding||mirrorBinding.rootId!==cfg.rootId||mirrorBinding.writerId!==cfg.writerId)throw Error("V6_CLAIM_STORAGE_BINDING");
  const m=novelV5Call_("drive",()=>Drive.Files.get(cfg.folderId,{fields:"id,mimeType,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),p=novelV5Call_("drive",()=>Drive.Permissions.list(cfg.folderId,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));
  if(!m||m.id!==cfg.folderId||m.mimeType!=="application/vnd.google-apps.folder"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||p.nextPageToken||!Array.isArray(p.permissions)||p.permissions.length!==1||p.permissions[0].type!=="user"||p.permissions[0].role!=="owner")throw Error("V6_CLAIM_PRIVATE_INVENTORY");
- const artifact=nsV6InventoryArtifactView_(cfg,true);cfg.verifiedArtifactBindings=artifact.verified;
+ const artifact=nsV6InventoryArtifactView_(cfg,true,auditPlacement);cfg.verifiedArtifactBindings=artifact.verified;
  const core=createRuleCore(),api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_("drive",()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
  const provider=c.core.provider(api,cfg),io={...base,lock:fn=>{if(!held())throw Error("V6_CLAIM_LOCK");return fn();},head:k=>base.head("RULE_UPGRADE_"+k),setHead:()=>{throw Error("V6_CLAIM_READ_ONLY");},put:()=>{throw Error("V6_CLAIM_READ_ONLY");}};
  return NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
   const loaded=store.load();if(!loaded)throw Error("V6_CLAIM_LEDGER_MISSING");
   const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");return verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);};
-  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check};
+  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,...(auditPlacement?{placementRows:artifact.placementRows}:{})};
  });
 }
 
