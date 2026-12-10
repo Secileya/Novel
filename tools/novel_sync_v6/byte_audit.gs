@@ -21,13 +21,19 @@ function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,
  function routeJob(g){
   const k=key(g.sourceId,g.representation),r=l.rows[g.sourceId],report=rows.get(k);
   if(g.privateApproved!==true||g.privateOnly===true||!id(g.sourceId)||!live(r)||!report||report.status==="ROUTE_CLAIM_REVIEW"||!safe(report.path)||deny.has(r.id)||r.originMeta?.ownedByMe!==true||r.originMeta?.shared!==false||r.originMeta?.trashed!==false||r.driveId||r.name!==g.sourceName||r.parents.length!==1||r.parents[0]!==g.sourceParentId)return;
+  const candidateStage=stageMap.get(key(r.id,r.version,g.representation,report.path))||[],stage=candidateStage.length===1&&candidateStage[0].status==="PRIVATE_VERIFIED"?candidateStage[0]:null,entry=git.get(report.path)||null;
+  // Current full report already rejected global conflicts. Only a previous
+  // positive candidate with unchanged shard closure, policy, artifact pins,
+  // exact current descriptor, stage, Git entry and priority may be reused.
+  const reused=context?.memo?.reuseCandidate(g,r,report,entry,stage);
+  if(reused){add(reused);return;}
   let parent=r.parents[0],visited=new Set([r.id]);
   while(parent!==snap.binding.rootId){const f=folders[parent];if(deny.has(parent)||visited.has(parent)||visited.size>32||!f||f.originMeta?.ownedByMe!==true||f.originMeta?.shared!==false||f.originMeta?.trashed!==false||f.driveId||f.parents.length!==1)return;visited.add(parent);parent=f.parents[0];}
   if(core.managedArtifact(r,snap.artifactView))return;
   const route=core.resolve(routes,r,folders),p=format.plan(r,route),rep=p.status==="PLANNED"&&p.representations.find(x=>x.key===g.representation&&x.path===report.path&&x.mime===report.expectedMime);
   if(!rep||g.autoRouteKey!==undefined&&(g.sourceVersion!==r.version||g.autoPath!==rep.path||g.autoRouteKey!==route.routeKey||g.autoRouteRevision!==routes.revision))return;
-  const st=stageMap.get(key(r.id,r.version,rep.key,rep.path))||[],stage=st.length===1&&st[0].status==="PRIVATE_VERIFIED"?st[0]:null;
-  add({kind:"ROUTE",key:key("ROUTE",r.id,rep.key),source:{id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null},rep,stage,gitEntry:git.get(rep.path)||null,priority:report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0});
+  const job={kind:"ROUTE",key:key("ROUTE",r.id,rep.key),source:{id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null},rep,stage,gitEntry:entry,priority:report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0};
+  context?.memo?.computedCandidate(g,job);add(job);
  }
  for(const g of exact.values())routeJob(g);
  if(table.autoDrive!==undefined)for(const g of v6AutomaticDriveJobs(core,format,snap,routes,table.autoDrive,excluded,context).jobs)if(!exact.has(key(g.sourceId,g.representation)))routeJob(g);
@@ -252,9 +258,9 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
      shardDiff=snap.diffInventory(routePrior.inventory,maxBuckets,maxIds);
      affected=v6DeltaAffectedIds(snap.ledger.rows,shardDiff,maxIds);
     }
-    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows,affected);core=memo.core;format=memo.format;
+    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows,affected,cfg.freshDeltaShardEnabled===true);core=memo.core;format=memo.format;
    }else tree=novelV6ReadingTreeAt_(head);
-   const context={};
+   const context={memo};
    const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded},context);
    const jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded,context).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
    const catalog=v6FreshCatalogFromPlan(plan,jobs);
