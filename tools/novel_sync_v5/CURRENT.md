@@ -1,6 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
-## 2026-12-10｜V6 第二十九批（第二階段）：持久錯位候選、精確核准與保留原件的修復執行器（現行施工停點）
+## 2026-12-10｜V6 第三十批：V3 包裝與原生文字表示的獨立核驗（現行施工停點）
+
+承接第二十九批第二階段 ccab5c070158176afee543dc45d5b518b1542bfd；源碼固定 e3d3bba3dbeca77cfea0d73ab6c12ee21fec209e，隔離生成 95f496e61f8e7682deb36d0c85fcd7c69b5da989，含說明 bf3fc60cfb253d214f43365bf491e1742e9ea76b。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
+
+- 2eb419b：representation_audit.gs 依固定 V5 比較器 mirror_readback_audit.cjs（1a285e4）、mirror_raw_audit.cjs（7b55cf2）已知 V3 八行標頭規格，核 repo/path/blob/commit宣稱/URL/authority/marker，標頭最多8192 bytes、UTF8嚴格解碼（拒overlong/surrogate/非法續位）；Git實際blob先核，原始包裝不改BOM/CRLF/尾端LF，逐byte比較payload及Git blob，保存整體/標頭/payload長度與SHA256及payload blob，不保存內容。WRAPPED_PAYLOAD_BYTES_EXACT 不等於整檔RAW相同；標頭commit只是宣稱，不證明其歷史commit/path。
+- eb9c7fa：BYTE_AUDIT 的文字 MIRROR raw difference 可附獨立 formatEvidence；原生 Google Docs 鏡像的 text/plain export 另需 nativeMirrorTextAuditApproved:true、已核 MIRROR job、既有audit授權、owner-only/完整路徑及前後版本重驗。nativeMirror measurement與raw mirror分立，native比較不冒充fresh raw mirror。NATIVE_TEXT route亦附診斷，嚴格UTF8、只在文字層正規化BOM/CRLF及比較有序非空白行，保留行內差異；NATIVE_TEXT_EXACT、NATIVE_NONBLANK_LINES_EXACT及DIFFERENT均不證明原生完整性。私人byte journal schema綁git/other測量與payload證據、拒raw內容/假授權，舊record相容；29d4447 health僅formatStatus/nativeExportMeasured等紅acted資訊。
+- 038f044/2c01cdd：舊映射preview辨識同ID的包裝及native文字表示（native額外授權只開PREVIEW）；仍保留待核、無採納或修復資格。第29批候選/執行器原始byte gate不變，不新增自動剝標頭/轉換/修復/公開授權。已重讀前述比較器與歷史交接，沒有重新讀取私人V3原始碼、實際Drive原件或家庭閱讀案例；先前真實案例證據仍為歷史資料。
+- e3d3bba更新build allowlist；95f496e更新Code3、Code1/2及manifest沿用。固定三分檔組合載入778143 UTF16 units，33模組順序及四個變動模組逐字相符。373/373本輪相關offline/mock（legacy20、repair14、placement66、journal42、fresh28、byteJournal13、candidate12、libraryAudit23、rules55、artifact23、claimFreshness9、claims11、adapter19、representation21、runtime17）；新增31（representation21+fresh7+legacy3）、回歸342，另更新既有runtime測試。非完整歷史611項重跑。Code1 f6b40b7ef8f02d564e18b7c67696c611d79b7f1e、Code2 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045、Code3 a0a09c0064677dc87df2ac787d4d2d78e6cdd476。未實跑Node CLI/GAS/雲端。正式V3、原稿、Canon、Drive、trigger、實際授權及費用未改。
+
+下一步第三十一批：優先持久逐job fresh最新證據索引與全庫覆蓋匯總，必須綁source/version/representation/path及Git blob/head與現行policy，歷史不能冒充當前fresh；再推進低成本Drive增量、持久批量候選、shared/native/Office缺口及隔離雲端雙向實測。原生export及大文本記憶體/配額、V3實際live格式覆蓋與安全修復仍待驗。不要求作者安裝中間版本。
+
+## 2026-12-10｜V6 第二十九批（第二階段）：持久錯位候選、精確核准與保留原件的修復執行器（歷史施工停點）
 
 承接第一階段 200d5b687925ccf915f14151dbbef9fe4f2b4c19；源碼固定 47d86960045fb6284b06fe6bc85f7b1fe155eaee，隔離生成 70f88be88a555d5bde885bab73882f036d4920fe，含說明 ccab5c070158176afee543dc45d5b518b1542bfd。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
 
