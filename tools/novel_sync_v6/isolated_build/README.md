@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：afdff06702ad7bd8147a466c8e04a7c38589d77a。Code1/2/3分別更新清冊provider、封印讀取、runtime及初始化/驗收入口。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：37f0e0d162d20db209ff69cde28b299f02501007。Code1沿用，Code2/3更新Git reader/writer、閱讀分卷、日誌、pipeline及runtime。27個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
 | Code1.gs | 2a6feabf82123396039965c0467d826aa8197b47 |
-| Code2.gs | 79b1d27e8fc8d503293b9d793099958249c3220e |
-| Code3.gs | 9aa0eb6ca901980e39378deabd6b4a2c90dcc685 |
+| Code2.gs | a686ff1615408b91f48d36228743e00008d368ec |
+| Code3.gs | 010d808d87bc34967effc83a233a94b2e164db9a |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定提交讀回、組合載入，320項相關離線測試通過，另1項配置範本驗證通過。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定提交讀回、組合載入，381項相關離線測試通過；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
 
 ## 現有入口
 
@@ -55,3 +55,14 @@ Drive索引首次建立或候選變更先持久對帳並回傳WORK_INDEX_REFRESH
 - 本輪固定生成提交1180760b77b97fb86fcef0fadd396fd7032cdace，三分檔讀回組合537405 UTF16 units，3個修改模組與源碼逐字相符，320/320相關offline/mock及1項template驗證。較上輪新增38項（bootstrap21、synthetic guard10、runtime1、artifact3、inventory3），另加入26項既有inventory測試回歸（256+38+26=320）。無實際Apps Script執行、未安裝、未建立Drive資料夾、未寫真實原稿、未實跑Node CLI。
 
 下一步：真正隔離GAS驗收仍是必要閘門；現有工具無原生Apps Script安裝/執行介面，目前不要求作者安裝此中間候選。Drive全量候選重建與16 shards、legacy固定snapshot採納、真實錯位修復、超長Markdown分卷與固定目錄、native/Office/附件、共享範圍、完整audit lane及全庫差分仍待完成。初始化本次只覆蓋空私有候選，並非正式V6部署完成。
+
+
+## 第二十五批：GitHub 閱讀分卷與固定總目錄（候選，未部署）
+
+- 原件維持不變；已批准的 TXT 在同層 `衍生閱讀/原檔.txt.md` 提供固定閱讀入口。渲染不超過400 KiB時維持單檔；超出則以實際UTF-8長度分卷，每卷不超過300 KiB，最多48卷，原始解碼後字串仍受2 Mi UTF-16 units上限。分卷路徑為 `原檔.txt.vol-<generation SHA256>-001.md` 等，generation綁定source blob、renderer版本及kind/roles；上下卷、固定入口、來源連結和章/輪錨點保留。極長單行按Unicode code point與HTML entity邊界拆分，超大總章目錄時保留分卷連結和卷內標題。此為閱讀排版衍生物，原稿原始bytes不改；頁面間可能斷在段落/行邊界，非每卷固定章數。
+- 先逐次發布/讀回不可變分卷（每次至多一個實際Git commit），全部當前blob與日誌相符後，才CAS更新固定入口。來源改版建立新generation，舊卷不刪；長版變短仍使用同一入口。人工改動、未受管或有歷史的缺失路徑、撤權均停待核。已送出但回應遺失且目標完全相符時恢復；未送出僅在原expectedHead不變、精確前置狀態及授權再驗時重派；HEAD已前進且無相符證據停人工待核，不盲目rebase。未完成/孤立generation不刪除。工作日誌每卷與入口獨立；入口volumeRefs綁定所有卷的blob、SHA256及bytes。Git immutable commit/tree元資料限同次invocation快取128筆，live ref及截斷tree不快取。
+- 固定目錄 `小說/<已核定資料夾>/衍生閱讀/00_閱讀目錄.md` 只列當前source blob、已核驗stable entry及其全部分卷與完整固定Git tree相符者；按阿拉伯/中文章號排序，同章異版標示，不選Canon。來源新版未完成時目錄暫不列該項，直接舊入口仍保留；不刪除舊卷。單目錄上限500來源，目錄本身400 KiB；截斷tree、超限、人工改動停待核。此不是跨專案全庫總目錄。Markdown原稿仍直接閱讀，本批自動總目錄以TXT衍生閱讀為主。
+- 私人固定 `NOVEL_V6_GITHUB_READING_BINDING` 所指 `NOVEL_V6_GITHUB_READING.json` 新增可選 `indexes` 與 `chapterFolders`。既有schema=1, repository=Secileya/Novel, branch=main, ownerApproved=true, revision>=1, rules陣列維持；indexes元素 {folder,path:folder+"/衍生閱讀/00_閱讀目錄.md",publicDerivativeApproved:boolean,managedUpdateApproved:boolean}，必須獨立核定。chapterFolders元素 {folder,futureChapterApproved:true,publicDerivativeApproved:true,managedUpdateApproved:boolean} 只授權當前公開Git主分支完整tree內該直接資料夾、普通100644 blob、章節命名TXT；不含子資料夾、衍生/歷史/敏感名稱；逐檔rules優先，明確deny不得被folder覆蓋。現有規則可配置其他kind；不自動猜私人內容/範圍。需更新private binding的精確SHA256及bytes，無真實政策變更。
+- 私人jobs control JSON可明確設定 `autoReading:true`，runtime GITHUB_READING lane才從已核定rules、chapterFolders和indexes自動建立工作；也可用精確job {lane:"GITHUB_READING",sourcePath:"小說/.../原檔.txt"} 或 {lane:"GITHUB_READING",indexFolder:"小說/..."}。重新核對runtime config、jobs digest及閱讀policy；仍需publicWritesEnabled與Git writer authority。輪轉仍按穩定key，不是持久閱讀增量索引。自動新章發現目前每次掃完整Git tree，尚未優化閱讀lane大庫吞吐；完整tree截斷無替代策略。
+- 生成固定提交577bab7a6bfd9c55f1e01c7f2397b2233e74e5f9，三分檔讀回組合571658 UTF16 units，六修改模組逐字相符；381/381相關離線/mock測試（320上輪+49新增+12既有pinned Git回歸）。新增paging10、paged publisher21（真實候選日誌+mock Git）、policy10、placement journal4、auto1、immutable cache3。未實跑Node CLI、真實Git公開閱讀發布、GAS/全庫或GitHub網頁渲染驗收。未修改正式V3、原稿、Canon、實際Drive、授權、trigger或費用。生成檔中有Node測試fallback，GAS使用已組合的全域renderer。未做全部歷史測試回歸。
+- 下一步：native/Office/附件保全與對應lane、實際隔離雲端驗收，並收斂Drive增量成本、legacy採納/錯位修復、共享範圍及全庫audit。閱讀方面仍有超出2 Mi UTF-16/48卷或單目錄500項、截斷tree、真實renderer顯示、預算/輪轉吞吐及跨資料夾閱讀總入口等限制。不可把offline mock當部署就緒。
