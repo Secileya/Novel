@@ -1,5 +1,9 @@
 /* V6 isolated runtime: one fair bounded lane per invocation; explicit installation only. */
 // Only numeric progress and known stop reasons leave the private byte journal.
+function v6SafeWorkBatch(m,safe){
+ if(!m||!["limit","attempted","settled","verified"].every(k=>Number.isSafeInteger(m[k])&&m[k]>=0)||m.limit<2||m.limit>4||m.verified>m.settled||m.settled>m.attempted||m.attempted>m.limit||!["BATCH_LIMIT","NO_DUE_WORK","INDEX_REFRESHED","WORK_REVIEW","INPUT_CHANGED","UNSETTLED_ATTEMPT","BUDGET_OR_PROVIDER","EXECUTION_REVIEW"].includes(m.stop))return null;
+ return {limit:m.limit,attempted:m.attempted,settled:m.settled,verified:m.verified,lastStatus:m.lastStatus===null?null:safe(m.lastStatus),stop:m.stop};
+}
 function v6SafeByteBatch(m,safe){
  if(!m)return null;
  const int=x=>Number.isSafeInteger(x)&&x>=0,seq=x=>Number.isSafeInteger(x)&&x>0;
@@ -46,8 +50,9 @@ function createV6Runtime(env){
    const x=s.lanes[lane],review=failed||/REVIEW|REQUIRED|DEFERRED|PENDING|CHANGED|COOLDOWN|MISSING|BLOCKED|ERROR|UNCERTAIN|COLLISION|INCOMPLETE/.test(status);
    const individual=!!result?.workIndex&&!failed&&!/DEFERRED|COOLDOWN/.test(status);
    const byteBatch=lane==="BYTE_AUDIT"?v6SafeByteBatch(result?.byteBatch,safe):null;
+   const workBatch=["DRIVE","MIRROR"].includes(lane)?v6SafeWorkBatch(result?.workBatch,safe):null;
    const count=review?(x.failures||0)+1:0;
-   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review&&!individual?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{}),...(lane==="NATIVE"&&result?.nativeProgress?{nativeProgress:{task:safe(result.nativeProgress.task),plannedItems:Number(result.nativeProgress.plannedItems)||0,historyOnly:true}}:{}),...(lane==="DRIVE"&&result?.binaryAudit?{binaryDiagnosticStatus:safe(result.binaryAudit.status)}:{}),...(lane==="AUDIT"&&result?.progress&&["next","total"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)&&result.progress.next<=result.progress.total?{auditProgress:{next:result.progress.next,total:result.progress.total,snapshotComplete:result.progress.snapshotComplete===true&&result.progress.next===result.progress.total,freshByteReadback:false}}:{}),...(lane==="BYTE_AUDIT"?{byteBatch}:{}),...(lane==="BYTE_AUDIT"&&result?.byteAudit&&Number.isSafeInteger(result.byteAudit.sequence)&&result.byteAudit.sequence>0?{byteAudit:{sequence:result.byteAudit.sequence,kind:safe(result.byteAudit.kind),resultStatus:safe(result.byteAudit.resultStatus),freshByteReadback:result.byteAudit.freshByteReadback===true,routeComparison:result.byteAudit.routeComparison?safe(result.byteAudit.routeComparison):null,stageComparison:result.byteAudit.stageComparison?safe(result.byteAudit.stageComparison):null,mirrorComparison:result.byteAudit.mirrorComparison?safe(result.byteAudit.mirrorComparison):null,formatStatus:result.byteAudit.formatStatus?safe(result.byteAudit.formatStatus):null,nativeExportMeasured:result.byteAudit.nativeExportMeasured===true}}:{}),...(lane==="FRESH_COVERAGE"&&result?.coverage&&["next","totalBuckets","processed","total","indexSequence","latestSequence"].every(k=>Number.isSafeInteger(result.coverage[k])&&result.coverage[k]>=0)&&result.coverage.next<=result.coverage.totalBuckets&&result.coverage.processed<=result.coverage.total?{freshCoverage:{next:result.coverage.next,totalBuckets:result.coverage.totalBuckets,processed:result.coverage.processed,total:result.coverage.total,indexSequence:result.coverage.indexSequence,latestSequence:result.coverage.latestSequence,snapshotComplete:result.coverage.complete===true&&result.coverage.next===result.coverage.totalBuckets&&result.coverage.processed===result.coverage.total,indexAdvanced:result.coverage.indexAdvanced===true,freshReadbackNow:false}}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&typeof result?.catalogStatus==="string"?{catalogStatus:safe(result.catalogStatus)}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&result?.deltaMetrics?{deltaMetrics:v6SafeDeltaMetrics(result.deltaMetrics,safe)}:{})};
+   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review&&!individual?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{}),...(lane==="NATIVE"&&result?.nativeProgress?{nativeProgress:{task:safe(result.nativeProgress.task),plannedItems:Number(result.nativeProgress.plannedItems)||0,historyOnly:true}}:{}),...(lane==="DRIVE"&&result?.binaryAudit?{binaryDiagnosticStatus:safe(result.binaryAudit.status)}:{}),...(lane==="AUDIT"&&result?.progress&&["next","total"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)&&result.progress.next<=result.progress.total?{auditProgress:{next:result.progress.next,total:result.progress.total,snapshotComplete:result.progress.snapshotComplete===true&&result.progress.next===result.progress.total,freshByteReadback:false}}:{}),...(["DRIVE","MIRROR"].includes(lane)?{workBatch}:{}),...(lane==="BYTE_AUDIT"?{byteBatch}:{}),...(lane==="BYTE_AUDIT"&&result?.byteAudit&&Number.isSafeInteger(result.byteAudit.sequence)&&result.byteAudit.sequence>0?{byteAudit:{sequence:result.byteAudit.sequence,kind:safe(result.byteAudit.kind),resultStatus:safe(result.byteAudit.resultStatus),freshByteReadback:result.byteAudit.freshByteReadback===true,routeComparison:result.byteAudit.routeComparison?safe(result.byteAudit.routeComparison):null,stageComparison:result.byteAudit.stageComparison?safe(result.byteAudit.stageComparison):null,mirrorComparison:result.byteAudit.mirrorComparison?safe(result.byteAudit.mirrorComparison):null,formatStatus:result.byteAudit.formatStatus?safe(result.byteAudit.formatStatus):null,nativeExportMeasured:result.byteAudit.nativeExportMeasured===true}}:{}),...(lane==="FRESH_COVERAGE"&&result?.coverage&&["next","totalBuckets","processed","total","indexSequence","latestSequence"].every(k=>Number.isSafeInteger(result.coverage[k])&&result.coverage[k]>=0)&&result.coverage.next<=result.coverage.totalBuckets&&result.coverage.processed<=result.coverage.total?{freshCoverage:{next:result.coverage.next,totalBuckets:result.coverage.totalBuckets,processed:result.coverage.processed,total:result.coverage.total,indexSequence:result.coverage.indexSequence,latestSequence:result.coverage.latestSequence,snapshotComplete:result.coverage.complete===true&&result.coverage.next===result.coverage.totalBuckets&&result.coverage.processed===result.coverage.total,indexAdvanced:result.coverage.indexAdvanced===true,freshReadbackNow:false}}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&typeof result?.catalogStatus==="string"?{catalogStatus:safe(result.catalogStatus)}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&result?.deltaMetrics?{deltaMetrics:v6SafeDeltaMetrics(result.deltaMetrics,safe)}:{})};
    // On a completed invocation replace reservation with measured elapsed time
    // plus conservative overhead. Interrupted runs retain their full reserve.
    const elapsed=Math.max(0,ended-now),charged=Math.max(10000,elapsed+5000);
@@ -134,10 +139,66 @@ function testV6Runtime(make){
  return out;
 }
 
+function v6WorkBatchLimit(cfg,lane){
+ if(!["DRIVE","MIRROR"].includes(lane))return 1;
+ const n=cfg[lane==="DRIVE"?"driveBatchSize":"mirrorBatchSize"]??1;
+ if(!Number.isSafeInteger(n)||n<1||n>4||n>1&&cfg.workIndexEnabled!==true)throw Error("V6_WORK_BATCH_CONFIG");
+ // Never carry a public placement grant into a multi-work invocation.
+ return lane==="DRIVE"&&cfg.publicWritesEnabled===true?1:n;
+}
+function v6WorkBatchVerified(lane,r){
+ if(lane==="DRIVE")return ["PRIVATE_VERIFIED_PLACEMENT_PENDING","UNCLASSIFIED_PRIVATE_PRESERVED"].includes(r.status)&&r.stage?.status==="PRIVATE_VERIFIED"&&r.stage.currentSourceVerified===true&&["PRIVATE_STAGE_ONLY","PRIVATE_UNCLASSIFIED_ONLY"].includes(r.stage.authority)&&!r.auditProof&&!r.placement;
+ return r.status==="REPRESENTATION_AT_ROUTE"&&r.auditProof?.readbackVerified===true&&r.auditProof.representation==="DIRECT"&&r.placement?.receipt?.destinationReadbackVerified===true&&r.placement.receipt.destinationLocationVerified===true;
+}
+/* No batch write transaction: each existing worker owns its own intent,
+ * reservation, live authority checks, and queue completion. */
+function v6RunWorkBatch(lane,limit,env){
+ if(!["DRIVE","MIRROR"].includes(lane)||!Number.isSafeInteger(limit)||limit<2||limit>4||["step","reserve","current"].some(k=>typeof env[k]!=="function"))throw Error("V6_WORK_BATCH_INPUT");
+ const seen=new Set();let attempted=0,settled=0,verified=0,last=null,lastStatus=null,picked=null;
+ const context={...env.context,seen,selected:key=>{if(picked!==null||typeof key!=="string"||!/^[a-f0-9]{64}$/.test(key)||seen.has(key))throw Error("V6_WORK_BATCH_DUPLICATE");picked=key;seen.add(key);attempted++;}};
+ const summary=(status,stop,retryAt=0,individual=false)=>({status,overall:"PARTIAL",...(last?.discovery?{discovery:last.discovery}:{}),...(individual&&last?.workIndex?{workIndex:last.workIndex}:{}),...(retryAt>0?{retryAt}:{}),workBatch:{limit,attempted,settled,verified,lastStatus,stop}});
+ while(attempted<limit){
+  picked=null;
+  try{
+   if(env.current()!==true)return summary("WORK_BATCH_INPUT_CHANGED","INPUT_CHANGED");
+   env.reserve();
+   const result=env.step(context);if(!result||typeof result.status!=="string")throw Error("V6_WORK_BATCH_RESULT");
+   lastStatus=result.status;last=result;
+   if(picked!==null&&result.workIndex&&["LAST_VERIFIED","EXPLICIT_RECHECK","REVIEW"].includes(result.workIndex.status)){
+    settled++;
+    if(v6WorkBatchVerified(lane,result))verified++;
+    if(Number(result.retryAt)>0||/DEFERRED|COOLDOWN/.test(result.binaryAudit?.status||""))return summary("WORK_BATCH_DEFERRED","BUDGET_OR_PROVIDER",Number(result.retryAt)||0);
+    if(!v6WorkBatchVerified(lane,result))return summary(result.status,"WORK_REVIEW",0,true);
+    continue;
+   }
+   if(picked!==null)return summary("WORK_BATCH_INPUT_CHANGED","UNSETTLED_ATTEMPT");
+   if(result.status==="WORK_INDEX_REFRESHED")return summary(result.status,"INDEX_REFRESHED");
+   if(["NO_DUE_WORK","NO_REVIEWED_JOBS"].includes(result.status))return summary(settled?"WORK_BATCH_RECORDED":result.status,"NO_DUE_WORK");
+   return summary(result.status,"INPUT_CHANGED");
+  }catch(e){
+   if(e?.v5Deferred)return summary("WORK_BATCH_DEFERRED","BUDGET_OR_PROVIDER",Number(e.retryAt)||0);
+   if(e?.v6WorkBatchChanged===true)return summary("WORK_BATCH_INPUT_CHANGED","INPUT_CHANGED");
+   return summary("WORK_BATCH_REVIEW_REQUIRED","EXECUTION_REVIEW");
+  }
+ }
+ return summary("WORK_BATCH_RECORDED","BATCH_LIMIT",0,true);
+}
 function novelV6RunLane_(cfg,lane,budget,atomic){
+ const limit=v6WorkBatchLimit(cfg,lane);
+ if(limit===1)return novelV6RunLaneOnce_(cfg,lane,budget,atomic);
+ const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b);
+ const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING"];
+ const pinned=keys.map(k=>props.getProperty(k)),current=()=>same(JSON.parse(pinned[0]||"null"),cfg)&&keys.every((k,i)=>props.getProperty(k)===pinned[i]);
+ let tablePin=null,gitPin=null;
+ const pin=(value,old,valid,set)=>{if(!valid(value)||old!==null&&value!==old){const e=Error("V6_WORK_BATCH_INPUT_CHANGED");e.v6WorkBatchChanged=true;throw e;}set(value);return value;};
+ const context={current,table:d=>pin(d,tablePin,x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),x=>tablePin=x),head:h=>pin(h,gitPin,x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),x=>gitPin=x)};
+ return v6RunWorkBatch(lane,limit,{context,current,reserve:()=>budget.reserve({fetch:12,drive:10,blob:6},8000),step:c=>novelV6RunLaneOnce_(cfg,lane,budget,atomic,c)});
+}
+function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
  const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),out=status=>({status,overall:"PARTIAL"});
  if(!cfg.bindings||!cfg.bindings.placement||!cfg.bindings.transfer)throw Error("V6_RUNTIME_BINDINGS");
  const b=cfg.bindings,writer=ScriptApp.getScriptId();
+ const current=()=>same(JSON.parse(props.getProperty('NOVEL_V6_RUNTIME_CONFIG')||'null'),cfg)&&(!batch||batch.current());
  if([b.placement,b.transfer].some(x=>x.writerId!==writer)||b.placement.rootId!==b.transfer.rootId||new Set([b.placement.journalFolderId,b.transfer.journalFolderId,b.transfer.folderId,b.placement.mirrorId,b.transfer.rootId]).size!==5)throw Error("V6_RUNTIME_BINDING_COLLISION");
  const pj=()=>buildV6PlacementJournal(NovelV5Store,novelV5PrivateIO_(b.placement.journalFolderId,writer),b.placement);
  if(lane==="INVENTORY"){
@@ -161,8 +222,11 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  function controlLock(fn){return (indexed?queueIO.lock:atomic)(()=>{held=true;try{return fn()}finally{held=false;}});}
  const name="NOVEL_V6_RUNTIME_JOBS_BINDING";
  const selection=controlLock(()=>{
+  if(batch&&!current()){const e=Error("V6_WORK_BATCH_INPUT_CHANGED");e.v6WorkBatchChanged=true;throw e;}
   const table=novelV6FixedControl_(name,budget,()=>held);
   if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000)throw Error("V6_RUNTIME_JOBS");
+  if(batch)batch.table(table.digest);
+  const batchHead=batch&&lane==="MIRROR"?batch.head(nsGh_("/git/ref/heads/main").object.sha):null;
   const jobs=table.jobs.filter(j=>j&&j.lane===lane);
   if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
@@ -182,7 +246,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   }
   let cachedDiscovery=null;
   if(lane==="MIRROR"&&table.autoMirror!==undefined){
-   const head=nsGh_("/git/ref/heads/main").object.sha;
+   const head=batchHead||nsGh_("/git/ref/heads/main").object.sha;
    if(!/^[a-f0-9]{40}$/.test(head||""))throw Error("V6_AUTO_MIRROR_HEAD");
    const discover=()=>{
     const commit=nsGh_("/git/commits/"+head);
@@ -196,7 +260,8 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
    else{const d=discover();jobs.splice(0,jobs.length,...d.jobs);discovery={reviews:d.reviews,inventoryRevision:null};}
   }
   if(indexed){
-   const picked=queue.select(jobs,table.digest,cfg.revision,cfg.publicWritesEnabled===true,Date.now(),Utilities.getUuid(),cfg.initializeWorkIndex===true,cachedDiscovery);
+   const picked=queue.select(jobs,table.digest,cfg.revision,cfg.publicWritesEnabled===true,Date.now(),Utilities.getUuid(),cfg.initializeWorkIndex===true,cachedDiscovery,batch?.seen||null);
+   if(batch&&picked.job)batch.selected(picked.key);
    return {job:picked.job,digest:table.digest,revision:table.revision,work:picked,discovery:{candidates:picked.stats.candidates,reviews:picked.reviews||discovery?.reviews||{},inventoryRevision:discovery?.inventoryRevision??null,workIndex:picked.stats}};
   }
   const k="NOVEL_V6_RUNTIME_CURSOR_"+lane,old=JSON.parse(props.getProperty(k)||"null"),picked=v6RuntimeSelectJob(jobs,old,table.digest);
@@ -206,7 +271,22 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  });
  if(!selection)return out("NO_REVIEWED_JOBS");
  if(!selection.job)return {...out(selection.work?.refreshed?"WORK_INDEX_REFRESHED":"NO_DUE_WORK"),discovery:selection.discovery};
- function finishWork(result){if(!indexed)return result;const workIndex=queueIO.lock(()=>queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now()));return {...result,discovery:selection.discovery,workIndex};}
+ function finishWork(result){
+  if(!indexed)return result;
+  const workIndex=queueIO.lock(()=>{
+   if(batch){
+    held=true;
+    try{
+     if(!current())return null;
+     const t=novelV6FixedControl_(name,budget,()=>held);if(!t||t.digest!==selection.digest)return null;
+     batch.table(t.digest);if(lane==="MIRROR")batch.head(nsGh_("/git/ref/heads/main").object.sha);
+    }finally{held=false;}
+   }
+   return queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now());
+  });
+  if(!workIndex)return out("WORK_BATCH_INPUT_CHANGED");
+  return {...result,discovery:selection.discovery,workIndex};
+ }
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled!==true)return out("PUBLIC_WRITES_DISABLED");
  if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j,isHeld=>{
@@ -222,6 +302,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   // Called under transfer/placement writer lock. Require exact source opt-in,
   // and resolve destination from a separate sealed route table, never the job.
   const isHeld=()=>transferHeld||j.isHeld();
+  if(!current())return null;
   const t=novelV6FixedControl_(name,budget,isHeld);
   if(!t||t.digest!==selection.digest||!Array.isArray(t.jobs))return null;
   const list=t.jobs.filter(x=>x.lane==="DRIVE"&&x.sourceId===sourceId&&x.privateApproved===true);
@@ -264,12 +345,15 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   if(job.privateMirrorApproved!==true||!job.path||job.path.includes("/衍生閱讀/"))return finishWork(out("MIRROR_APPROVAL_REQUIRED"));
   const git=novelV6PinnedGitFromV3_(b.git.maxBytes,budget);
   const s=j.lock(()=>{
-   const c=git.head(),e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
+   if(!current())return null;
+   const c=git.head();if(batch)batch.head(c);const e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
    const bytes=nsGitBytes_(e.blob);if(bytes.length!==e.bytes||git.gitBlob(bytes)!==e.blob||git.head()!==c)return null;
    return {provider:"github",repository:"Secileya/Novel",branch:"main",commit:c,blob:e.blob,mode:e.mode,path:e.path,sha256:io.digestBytes(bytes),bytes:e.bytes,mime:job.mime};
   });
   if(!s)return finishWork(out("MIRROR_SOURCE_REVIEW"));
   const control={read:path=>{
+   if(!current())return null;
+   if(batch)batch.head(git.head());
    const t=novelV6FixedControl_(name,budget,j.isHeld);
    if(!t||t.digest!==selection.digest||git.currentGitBlob(s.path)!==s.blob)return null;
    if(job.autoMirrorPrefix!==undefined){
@@ -282,7 +366,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const placed=pipe.githubStep({placementIO:mirrorIO,mirrorBinding:b.placement},s);
   if(placed.status==="PARENT_MISSING"){
    const grant=j.lock(()=>control.read(s.path));
-   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
+   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>current()&&(!batch||batch.head(git.head())===s.commit)&&git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
   }
   return finishWork({...placed,discovery:selection.discovery});
  }
@@ -436,8 +520,9 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   if(!h||h.state.binding!==seal||io.head(sealScope)?.digest!==seal||!Number.isSafeInteger(h.state.dispatches)||h.state.dispatches<0)throw Error("V6_WORK_INDEX_POINTER_OR_SEAL");
   return h;
  }
- function select(jobs,digest,revision,pub,now,attempt,initialize,cacheRequest=null){
+ function select(jobs,digest,revision,pub,now,attempt,initialize,cacheRequest=null,excludedAttempts=null){
   if(!Array.isArray(jobs)||jobs.length>100000||!hex(digest)||!Number.isSafeInteger(revision)||revision<1||typeof pub!=="boolean"||!Number.isSafeInteger(now)||now<0||typeof attempt!=="string"||!attempt)throw Error("V6_WORK_INDEX_INPUT");
+  if(excludedAttempts!==null&&(!(excludedAttempts instanceof Set)||excludedAttempts.size>4||[...excludedAttempts].some(k=>!hex(k))))throw Error('V6_WORK_BATCH_EXCLUSIONS');
   const h=store.load(),prior=io.head(sealScope);
   if(reservation){
    const pending=reservation.read();
@@ -483,8 +568,9 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   for(const k of Object.keys(old))if(!by.has(k))changed.add(k);
   const due=Object.values(rows).filter(r=>r.due<=now);
   // Every fourth dispatch services the oldest eligible non-new item if any.
-  const fair=dispatches%4===3&&due.some(r=>r.priority!==0);
-  const picked=(fair?due.filter(r=>r.priority!==0).sort(order):due.sort((a,z)=>a.priority-z.priority||order(a,z)))[0]||null;
+  const eligible=excludedAttempts?due.filter(r=>!excludedAttempts.has(r.key)):due;
+  const fair=dispatches%4===3&&eligible.some(r=>r.priority!==0);
+  const picked=(fair?eligible.filter(r=>r.priority!==0).sort(order):eligible.sort((a,z)=>a.priority-z.priority||order(a,z)))[0]||null;
   // A Drive checkpoint written before placement would itself appear in
   // the user changes feed. Reconcile separately; dispatch on the next fresh
   // inventory. Reserve the actual attempt only in small Script Properties.
