@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：ad9a8dc3a181344b0bd82ff01e978bf3ddb0bc4b。第二十九批候選更新Code2/3（Code1沿用），新增私人舊映射核驗與鏡像採納身分閘門。31個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：47d86960045fb6284b06fe6bc85f7b1fe155eaee。第二十九批第二階段更新 Code1/2/3，新增持久修復候選、精確核准與 create-only 修復。32 個明確允許模組；生成分檔是可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | 405d9f6e5213199f2301a0f48bf960952eca28db |
-| Code2.gs | ebc620393f0f067bb83dce84afa1baf1922fa1db |
-| Code3.gs | a013023fe6696dce58cb865e9bef8c971507c6aa |
+| Code1.gs | f6b40b7ef8f02d564e18b7c67696c611d79b7f1e |
+| Code2.gs | 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045 |
+| Code3.gs | 772c3c7f897c83400878716cd697d5f96230c272 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定d26cb703fdb7e5cfda8c10d058778908cb688203讀回、組合載入735052 UTF16 units，四個變動模組逐字比對；本批190/190相關離線/mock（25新增，165回歸），上批611歷史紀錄不重算為本批全部實測；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定 70f88be88a555d5bde885bab73882f036d4920fe 讀回、組合載入 759467 UTF16 units，32 模組順序相符，七個變動模組逐字比對。本階段 325/325 相關離線/mock（22 新增、303 回歸）；既有歷史測試數不計為本次全部實測。不是實際 Apps Script 執行、完整回歸或雲端驗收。不可與舊 V3 或歷史 V5 混用。
 
 ## 現有入口
 
@@ -17,11 +17,13 @@
 - novelV6RuntimeHealth：讀取小型健康紀錄及匹配trigger數，記錄未完成/失敗/冷卻/中斷；lastNonReview只是最近非待核狀態，不是全庫驗收。
 - novelV6RuntimeInstallSchedule：只在獨立writer明確核定scheduleApproved、intervalMinutes為5、10、15或30及enabled時建立自己的trigger；不刪除或變更V3觸發器。
 
-### 第二十九批舊映射採納候選（仍未部署）
+### 第二十九批舊映射採納與錯位修復候選（仍未部署）
 
-- 私人配置另需 auditApproved、byteAuditApproved、legacyReviewApproved 均為 true；novelV6LegacyReviewPreview(path) 是單一精確路徑的唯讀函式，非排程lane或公開授權。仍需已核定MIRROR工作、完整清冊、固定main tree及封印控制；僅比較真正同ID、同legacy blob的現行原始bytes，不用V3標頭/原生匯出正規化冒充原件。
-- 既有MIRROR lane採納時核對歷史ID/blob、fresh bytes及現行控制，正確原件可無重新傳輸建立收據；不同ID、舊blob、格式差異保留待核，原始legacy資訊留在收據。錯位候選只回報，不搬移、複製、覆蓋或刪除。
-- 尚未做錯位的受控create-only修復執行器、持久候選及核准表、批量採納實際運行或真實雲端驗收。預覽重新讀全清冊和journals，成本未測。不得把候選結果當授權。無需安裝本中間版本。
+- 第一階段的 novelV6LegacyReviewPreview(path) 保持單路徑唯讀；正確位置同 ID、同歷史 blob 且原始位元組重新核驗相符，既有 MIRROR 可採納私人收據而不重新傳輸。
+- 第二階段新增 novelV6LegacyRepairCandidate(path)：須另核定 runtime config 的 legacyRepairApproved:true（亦需 auditApproved、byteAuditApproved、legacyReviewApproved），舊映射匯入完成、核定 MIRROR 工作、完整清冊及現行封印；只把精確錯位原始位元組證據寫入私人 placement journal，回傳 candidateKey，不建立鏡像副本。
+- novelV6LegacyRepairStep(path,candidateKey) 須另在原有私人固定 jobs 控制 JSON 加入 legacyRepairs:[{path,candidateKey,createOnlyApproved:true}]，同一路徑不得重複；依原固定控制流程重新核定 digest。僅批准該精確候選；原件、目的位置、Git head/原始 blob、版本、權限或控制變動均停止。不能以一般 MIRROR 核准取代。
+- 每路徑一個持久 intent、預留新 ID，先保存 dispatch 再 create-only；保留舊件，不移動、覆蓋、刪除或寫公開 Git。建立回應僅為 pending，刷新 INVENTORY 後重新執行精確 step，核驗新 ID、位置、標記、原始 bytes、原件仍在原位，原子記錄收據及新鏡像對應。若已派送但物件不存在，保留待核而不盲目重試。已完成收據歷史查詢不冒充當前 fresh proof。
+- 預留修復 ID 即使失去標記仍由封印清冊識別為受管理物件；原生/包裝格式差異不自動修復。沒有自動排程修復、真實雲端搬移或全庫修復驗收。控制、預算及實際 Drive 競態仍須隔離測試；不要安裝本中間版本。
 
 ## 安裝前必要條件（本輪不安裝）
 
