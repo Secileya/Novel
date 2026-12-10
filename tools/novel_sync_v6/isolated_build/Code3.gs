@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source a5f36e6a62c26eccfef364567ca52be9929ccf3d. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 1aed1c90965963be6d352c3fa6d9d0e88f274f85. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -2014,7 +2014,7 @@ function novelV6ReadingStore_(stageBinding,b,stageControl,profileControl,indexCo
 function createV6LibraryAudit(core,format){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0;
  const same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),regular=x=>x&&x.type==="blob"&&["100644","100755"].includes(x.mode)&&blob(x.sha)&&int(x.size);
- function plan(input){
+ function plan(input,context=null){
   const {snapshot,table,tree,head,placementRows,bindings,excluded}=input||{},l=snapshot?.ledger,v=snapshot?.artifactView||{},b=snapshot?.binding,o=snapshot?.observed;
   if(!l||l.scope!=="user"||l.phase!=="LIVE"||l.complete!==true||l.rosterRefreshRequired||!o||o.inventoryRevision!==l.revision||o.epoch!==l.epoch||o.sharedRosterEmpty!==true||!b||!blob(head)||!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000||!placementRows||!bindings?.transfer||!Array.isArray(excluded))throw Error("V6_AUDIT_SCOPE_REQUIRED");
   core.validate(table);
@@ -2026,6 +2026,8 @@ function createV6LibraryAudit(core,format){
   }
   for(const [k,r] of Object.entries(l.rows)){if(!r||!id(k)||r.id!==k)throw Error("V6_AUDIT_LEDGER_ID");if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;}
   const claim=buildV6ClaimIndex(core,format,l,table,b,v);
+  // Ephemeral same-invocation graph only; never serialized or reused cross-snapshot.
+  if(context)Object.assign(context,{claim,ledger:l,table,binding:b,artifactView:snapshot.artifactView,core,format});
   for(const e of tree.tree){
    if(!e||typeof e.path!=="string"||!e.path||git.has(e.path))throw Error("V6_AUDIT_TREE_ENTRY");git.set(e.path,e);
    if(e.path.startsWith("小說/")&&regular(e))add(byBlob,key(e.sha,e.size),e.path);
@@ -2310,10 +2312,11 @@ function testV6LibraryAuditPages(S){
  return out;
 }
 
+
 /* novel_sync_v6/byte_audit.gs */
 /* Fresh byte verification. A separate diagnostic, never a write/adoption grant.
  * No original bytes in the report; no transfer or placement mutations. */
-function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,excluded){
+function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,excluded,context=null){
  const l=snap.ledger,live=r=>r&&r.epoch===l.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),key=(...x)=>JSON.stringify(x),safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p)&&!/(?:secret|credential|token|password|私密|密碼|金鑰|_GitHub版本_[a-f0-9]{40})/i.test(p);
  if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000||!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY")throw Error("V6_BYTE_AUDIT_POLICY");
  const rows=new Map(),git=new Map(tree.tree.map(e=>[e.path,e])),exact=new Map(),mirror=new Map(),jobs=[],seen=new Set(),deny=new Set(excluded),folders=Object.create(null),stageMap=new Map();
@@ -2334,16 +2337,22 @@ function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,
  function routeJob(g){
   const k=key(g.sourceId,g.representation),r=l.rows[g.sourceId],report=rows.get(k);
   if(g.privateApproved!==true||g.privateOnly===true||!id(g.sourceId)||!live(r)||!report||report.status==="ROUTE_CLAIM_REVIEW"||!safe(report.path)||deny.has(r.id)||r.originMeta?.ownedByMe!==true||r.originMeta?.shared!==false||r.originMeta?.trashed!==false||r.driveId||r.name!==g.sourceName||r.parents.length!==1||r.parents[0]!==g.sourceParentId)return;
+  const candidateStage=stageMap.get(key(r.id,r.version,g.representation,report.path))||[],stage=candidateStage.length===1&&candidateStage[0].status==="PRIVATE_VERIFIED"?candidateStage[0]:null,entry=git.get(report.path)||null;
+  // Current full report already rejected global conflicts. Only a previous
+  // positive candidate with unchanged shard closure, policy, artifact pins,
+  // exact current descriptor, stage, Git entry and priority may be reused.
+  const reused=context?.memo?.reuseCandidate(g,r,report,entry,stage);
+  if(reused){add(reused);return;}
   let parent=r.parents[0],visited=new Set([r.id]);
   while(parent!==snap.binding.rootId){const f=folders[parent];if(deny.has(parent)||visited.has(parent)||visited.size>32||!f||f.originMeta?.ownedByMe!==true||f.originMeta?.shared!==false||f.originMeta?.trashed!==false||f.driveId||f.parents.length!==1)return;visited.add(parent);parent=f.parents[0];}
   if(core.managedArtifact(r,snap.artifactView))return;
   const route=core.resolve(routes,r,folders),p=format.plan(r,route),rep=p.status==="PLANNED"&&p.representations.find(x=>x.key===g.representation&&x.path===report.path&&x.mime===report.expectedMime);
   if(!rep||g.autoRouteKey!==undefined&&(g.sourceVersion!==r.version||g.autoPath!==rep.path||g.autoRouteKey!==route.routeKey||g.autoRouteRevision!==routes.revision))return;
-  const st=stageMap.get(key(r.id,r.version,rep.key,rep.path))||[],stage=st.length===1&&st[0].status==="PRIVATE_VERIFIED"?st[0]:null;
-  add({kind:"ROUTE",key:key("ROUTE",r.id,rep.key),source:{id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null},rep,stage,gitEntry:git.get(rep.path)||null,priority:report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0});
+  const job={kind:"ROUTE",key:key("ROUTE",r.id,rep.key),source:{id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null},rep,stage,gitEntry:entry,priority:report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0};
+  context?.memo?.computedCandidate(g,job);add(job);
  }
  for(const g of exact.values())routeJob(g);
- if(table.autoDrive!==undefined)for(const g of v6AutomaticDriveJobs(core,format,snap,routes,table.autoDrive,excluded).jobs)if(!exact.has(key(g.sourceId,g.representation)))routeJob(g);
+ if(table.autoDrive!==undefined)for(const g of v6AutomaticDriveJobs(core,format,snap,routes,table.autoDrive,excluded,context).jobs)if(!exact.has(key(g.sourceId,g.representation)))routeJob(g);
  function mirrorJob(g){
   const e=git.get(g.path),report=gitRows.get(g.path);
   if(g.privateMirrorApproved!==true||!safe(g.path)||typeof g.mime!=="string"||g.mime.startsWith("application/vnd.google-apps.")||!e||e.type!=="blob"||!["100644","100755"].includes(e.mode)||!report)return;
@@ -2550,7 +2559,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
   };
   let deltaMetrics=null;
   const buildCatalog=()=>{
-   let tree,core=createRuleCore(),format=createV6FormatPolicy(),memo=null,routeStore=null,routePrior=null,routePin=null,treeStore=null,treePrior=null,treePin=null,delta=null;
+   let tree,core=createRuleCore(),format=createV6FormatPolicy(),memo=null,routeStore=null,routePrior=null,routePin=null,treeStore=null,treePrior=null,treePin=null,delta=null,shardDiff=null,affected=null;
    if(cfg.freshDeltaCatalogEnabled===true){
     const ttl=cfg.freshDeltaCatalogMaxAgeMs===undefined?21600000:cfg.freshDeltaCatalogMaxAgeMs,now=Date.now(),binding=v6ByteAuditSeal(S,store,b.placement);
     const maxChanged=cfg.freshDeltaGitMaxChangedTrees===undefined?24:cfg.freshDeltaGitMaxChangedTrees;
@@ -2559,15 +2568,22 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
     delta=v6ResolveDeltaGitTree(nsGh_,head,treePrior.tree,maxChanged);tree=delta.tree;
     routePin=v6DeltaRoutePolicyPin(S,store,snap,pin);
     routeStore=buildV6DeltaRouteStore(S,store,binding);routePrior=routeStore.load(routePin,now,ttl);
-    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows);core=memo.core;format=memo.format;
+    if(cfg.freshDeltaShardEnabled===true&&routePrior.inventory){
+     const maxBuckets=cfg.freshDeltaMaxChangedBuckets===undefined?4:cfg.freshDeltaMaxChangedBuckets,maxIds=cfg.freshDeltaMaxAffectedIds===undefined?2048:cfg.freshDeltaMaxAffectedIds;
+     if(!Number.isSafeInteger(maxBuckets)||maxBuckets<1||maxBuckets>16||!Number.isSafeInteger(maxIds)||maxIds<1||maxIds>200000)throw Error("V6_DELTA_SHARD_LIMIT");
+     shardDiff=snap.diffInventory(routePrior.inventory,maxBuckets,maxIds);
+     affected=v6DeltaAffectedIds(snap.ledger.rows,shardDiff,maxIds);
+    }
+    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows,affected,cfg.freshDeltaShardEnabled===true);core=memo.core;format=memo.format;
    }else tree=novelV6ReadingTreeAt_(head);
-   const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded});
-   const jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
+   const context={memo};
+   const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded},context);
+   const jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded,context).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
    const catalog=v6FreshCatalogFromPlan(plan,jobs);
    if(memo){
-    const a=routeStore.publish(routePrior,routePin,memo.rows(),guard);if(a.status==="INPUT_CHANGED")return null;
+    const a=routeStore.publish(routePrior,routePin,memo.rows(),guard,cfg.freshDeltaShardEnabled===true?snap.catalogIdentity.inventory:null);if(a.status==="INPUT_CHANGED")return null;
     const t=treeStore.publish(treePrior,treePin,tree,guard);if(t.status==="INPUT_CHANGED")return null;
-    deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees};
+    deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees,shardStatus:shardDiff?(affected?"DELTA":"FULL_FALLBACK"):"NOT_USED",changedBuckets:shardDiff?.changedBuckets||0,affectedIds:affected?.size||0};
    }
    return catalog;
   };
@@ -2732,13 +2748,61 @@ function testV6ByteAuditCandidates(S,core,format){
  for(let i=0;i<1000;i++){const id="doc"+i;many[id]={...source,id,name:String(120+i)+"_章.txt"};}
  cold=compare(x,{});x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.doc500.version="8";warm=compare(x,cold.memo.rows());
  ok("1000-file catalog recomputes one route and one format, full result equal",cold.jobs.length===1000&&warm.jobs.length===1000&&warm.memo.stats.routeComputed===1&&warm.memo.stats.routeReused===999&&warm.memo.stats.formatComputed===1&&warm.memo.stats.formatReused===999);
+ const shard=(x,prior,affected)=>{const memo=createV6DeltaRouteMemo(S,io,core,format,routes,prior,affected,true),context={memo},plan=createV6LibraryAudit(memo.core,memo.format).plan({snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded},context),jobs=v6ByteAuditCandidates(memo.core,memo.format,x.snapshot,routes,x.tree,plan,x.table,bindings,x.excluded,context);if(S.canonical({plan,jobs})!==S.canonical(full(x)))throw Error("shard candidate differs from independent full");return {memo,plan,jobs};};
+ cold=shard(x,{},null);ok("cold shard candidate cache seeded from complete independent plan",cold.memo.stats.candidateComputed===1000);
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.doc500.version="9";
+ let affected=v6DeltaAffectedIds(x.snapshot.ledger.rows,{status:"DELTA",changedIds:["doc500"]},2048);
+ warm=shard(x,cold.memo.rows(),affected);
+ ok("single changed source reuses 999 route and candidate computations",warm.memo.stats.shardReused===999&&warm.memo.stats.routeComputed===1&&warm.memo.stats.candidateReused===999&&warm.memo.stats.candidateComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.tree.tree[0].sha="d".repeat(40);
+ let g=shard(x,warm.memo.rows(),new Set());ok("changed Git entry invalidates one otherwise unchanged positive candidate",g.memo.stats.candidateReused===999&&g.memo.stats.candidateComputed===1&&g.jobs.find(j=>j.source?.id==="doc1").gitEntry.sha==="d".repeat(40));
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.duplicate={...source,id:"duplicate",name:"121_重複.txt"};
+ let c=shard(x,g.memo.rows(),new Set(["duplicate"]));
+ ok("new chapter collision drops previous untouched candidate and never persists stale positive",c.jobs.length===999&&!c.jobs.some(j=>j.source?.id==="doc1")&&!c.memo.rows().doc1.candidates);
+ delete x.snapshot.ledger.rows.duplicate;let resolved=shard(x,c.memo.rows(),new Set(["duplicate"]));
+ ok("removed competing source recomputes restored candidate",resolved.jobs.length===1000&&resolved.memo.stats.candidateComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.src.originMeta={...owner,shared:true};
+ affected=v6DeltaAffectedIds(x.snapshot.ledger.rows,{status:"DELTA",changedIds:["src"]},2048);
+ let revoked=shard(x,resolved.memo.rows(),affected);ok("ancestor sharing invalidates all descendants without positive reuse",revoked.jobs.length===0&&revoked.memo.stats.candidateReused===0);
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;
+ cold=shard(x,{},null);warm=shard(x,cold.memo.rows(),null);ok("uncertain shard fallback recomputes candidate, preserves full equivalence",warm.memo.stats.candidateReused===0&&warm.memo.stats.candidateComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.table.jobs=[{...explicit,privateApproved:false}];warm=shard(x,cold.memo.rows(),new Set());ok("current explicit denial cannot be bypassed by positive cache",warm.jobs.every(j=>j.kind!=="ROUTE"));
+ let calls=0;const cc={...core,resolve:(...a)=>{calls++;return core.resolve(...a);}},ctx={};x=fixture();x.table.autoDrive=autoDrive;
+ const pp=createV6LibraryAudit(cc,format).plan({snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded},ctx);
+ calls=0;const shared=v6ByteAuditCandidates(cc,format,x.snapshot,routes,x.tree,pp,x.table,bindings,x.excluded,ctx),sharedCalls=calls;
+ calls=0;const separate=v6ByteAuditCandidates(cc,format,x.snapshot,routes,x.tree,pp,x.table,bindings,x.excluded);
+ ok("same invocation claim graph reused instead of rebuilding and output equal",sharedCalls<calls&&S.canonical(shared)===S.canonical(separate));
+ // Exercise the actual immutable inventory store and the actual route memo store
+ // across simulated invocations; the full planner is still the independent oracle.
+ const objects=new Map(),heads=new Map();let seq=0;
+ const privateIO={digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),get:k=>objects.get(k),put:(scope,v)=>{const id="p"+(++seq);objects.set(id,v);return id;},lock:f=>f()};
+ const inventory=S.build(privateIO,"inventory_user"),binding="a".repeat(64),pin="e".repeat(64),cache=buildV6DeltaRouteStore(S,privateIO,binding);
+ x=fixture();x.table.autoDrive=autoDrive;
+ const saveInventory=(expected,next)=>inventory.transaction(expected,()=>({schema:1,scope:"inventory_user",revision:expected===null?0:expected+1,epoch:"e",phase:"LIVE",complete:true,rows:next,receipts:{}}));
+ saveInventory(null,x.snapshot.ledger.rows);let inv=inventory.load();
+ const useInventory=inv=>{x.snapshot.ledger={...inv.state,scope:"user"};x.snapshot.observed={...x.snapshot.observed,inventoryRevision:inv.state.revision};};
+ useInventory(inv);cold=shard(x,{},null);let cacheBase=cache.load(pin,1000,60000);
+ ok("cold persistent cache publishes with exact inventory base",cache.publish(cacheBase,pin,cold.memo.rows(),()=>true,inv.ptr).status==="PUBLISHED");
+ cacheBase=cache.load(pin,2000,60000);
+ ok("persisted cache readback retains exact inventory pointer and positive job",S.canonical(cacheBase.inventory)===S.canonical(inv.ptr)&&!!cacheBase.rows.doc.candidates.RAW.job);
+ saveInventory(0,{...inv.state.rows,doc:{...inv.state.rows.doc,version:"10"}});inv=inventory.load();useInventory(inv);
+ let dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
+ ok("persistent shard change recomputes current version",dd.changedIds.length===1&&warm.memo.stats.candidateComputed===1&&warm.jobs[0].source.version==="10");
+ ok("updated candidate cache commits new exact base",cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="PUBLISHED");
+ cacheBase=cache.load(pin,3000,60000);dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
+ ok("next invocation reads immutable cache and reuses unchanged candidate",dd.changedIds.length===0&&warm.memo.stats.candidateReused===1&&cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="UNCHANGED");
+ const newer=inventory.transaction(1,()=>({...inv.state,revision:2,changeCursor:"new-cursor"}));inv=inventory.load();useInventory(inv);
+ dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
+ ok("header-only manifest change safely retains prior immutable base without new cache writes",!!newer.pointer&&dd.changedBuckets===0&&warm.memo.stats.candidateReused===1&&cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="UNCHANGED"&&S.canonical(cache.load(pin,4000,60000).inventory)===S.canonical(cacheBase.inventory));
+ ok("changed policy cannot load prior positive candidate",cache.load("f".repeat(64),4000,60000).status==="POLICY_CHANGED");
  return out;
 }
+
 
 /* novel_sync_v6/runtime.gs */
 /* V6 isolated runtime: one fair bounded lane per invocation; explicit installation only. */
 function v6SafeDeltaMetrics(m,safe){
- const out={};for(const k of ["routeComputed","routeReused","formatComputed","formatReused","uncacheable","routeBuckets","gitBuckets","changedPaths","changedTreeReads","reusedSubtrees"])if(Number.isSafeInteger(m[k])&&m[k]>=0)out[k]=m[k];for(const k of ["routeCache","gitCache","gitStatus"])if(typeof m[k]==="string")out[k]=safe(m[k]);return out;
+ const out={};for(const k of ["routeComputed","routeReused","formatComputed","formatReused","uncacheable","routeBuckets","gitBuckets","changedPaths","changedTreeReads","reusedSubtrees","shardReused","candidateReused","candidateComputed","changedBuckets","affectedIds"])if(Number.isSafeInteger(m[k])&&m[k]>=0)out[k]=m[k];for(const k of ["routeCache","gitCache","gitStatus","shardStatus"])if(typeof m[k]==="string")out[k]=safe(m[k]);return out;
 }
 function createV6Runtime(env){
  const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","AUDIT","BYTE_AUDIT","FRESH_COVERAGE"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
@@ -2856,7 +2920,7 @@ function testV6Runtime(make){
  f=fixture();f.cfg.lanes=["DRIVE"];f.env.run=()=>({status:"PRIVATE_VERIFIED_PLACEMENT_PENDING",binaryAudit:{status:"OFFICE_PACKAGE_REVIEW"}});ok("binary diagnostic is separate from transfer result",f.tick().health.binaryDiagnosticStatus==="OFFICE_PACKAGE_REVIEW");
  f=fixture();f.cfg.lanes=["AUDIT"];f.env.run=()=>({status:"AUDIT_SNAPSHOT_RECORDED",progress:{next:10,total:10,snapshotComplete:true,privatePath:"secret"}});const a=f.tick();ok("audit health tracks snapshot coverage only, no private rows",a.lane==="AUDIT"&&a.health.auditProgress.snapshotComplete===true&&a.health.auditProgress.freshByteReadback===false&&!JSON.stringify(f.s).includes("secret"));
  f=fixture();f.cfg.lanes=["BYTE_AUDIT"];f.env.run=()=>({status:"BYTE_AUDIT_RECORDED",byteAudit:{sequence:1,kind:"ROUTE",resultStatus:"ROUTE_BYTES_DIFFER",freshByteReadback:true,routeComparison:"ROUTE_BYTES_DIFFER",sourceId:"secret",formatStatus:"NATIVE_TEXT_EXACT",nativeExportMeasured:true}});const q=f.tick();ok("fresh byte diagnostic health independent and redacted",q.lane==="BYTE_AUDIT"&&q.health.byteAudit.routeComparison==="ROUTE_BYTES_DIFFER"&&q.health.byteAudit.formatStatus==="NATIVE_TEXT_EXACT"&&q.health.byteAudit.nativeExportMeasured&&!JSON.stringify(f.s).includes("secret"));
- f=fixture();f.cfg.lanes=["BYTE_AUDIT","FRESH_COVERAGE","INVENTORY"];f.env.run=k=>k==="FRESH_COVERAGE"?{status:"FRESH_COVERAGE_PAGE_RECORDED",coverage:{next:8,totalBuckets:256,processed:3,total:20,indexSequence:5,latestSequence:7,complete:false,indexAdvanced:true,privatePath:"secret"},catalogStatus:"HIT",deltaMetrics:{routeComputed:1,routeReused:999,gitStatus:"ROOT_REUSED",privatePath:"secret"}}:{status:"STEP_OK"};f.tick();const cv=f.tick();ok("fresh coverage has independent fair slot and redacted historical progress",cv.lane==="FRESH_COVERAGE"&&cv.health.freshCoverage.processed===3&&cv.health.freshCoverage.indexAdvanced===true&&cv.health.catalogStatus==="HIT"&&cv.health.deltaMetrics.routeReused===999&&cv.health.deltaMetrics.gitStatus==="ROOT_REUSED"&&!cv.health.freshCoverage.freshReadbackNow&&!JSON.stringify(f.s).includes("secret")&&f.tick().lane==="INVENTORY");
+ f=fixture();f.cfg.lanes=["BYTE_AUDIT","FRESH_COVERAGE","INVENTORY"];f.env.run=k=>k==="FRESH_COVERAGE"?{status:"FRESH_COVERAGE_PAGE_RECORDED",coverage:{next:8,totalBuckets:256,processed:3,total:20,indexSequence:5,latestSequence:7,complete:false,indexAdvanced:true,privatePath:"secret"},catalogStatus:"HIT",deltaMetrics:{routeComputed:1,routeReused:999,shardReused:999,candidateReused:999,changedBuckets:1,affectedIds:1,shardStatus:"DELTA",gitStatus:"ROOT_REUSED",privatePath:"secret"}}:{status:"STEP_OK"};f.tick();const cv=f.tick();ok("fresh coverage has independent fair slot and redacted historical progress",cv.lane==="FRESH_COVERAGE"&&cv.health.freshCoverage.processed===3&&cv.health.freshCoverage.indexAdvanced===true&&cv.health.catalogStatus==="HIT"&&cv.health.deltaMetrics.routeReused===999&&cv.health.deltaMetrics.candidateReused===999&&cv.health.deltaMetrics.changedBuckets===1&&cv.health.deltaMetrics.shardStatus==="DELTA"&&cv.health.deltaMetrics.gitStatus==="ROOT_REUSED"&&!cv.health.freshCoverage.freshReadbackNow&&!JSON.stringify(f.s).includes("secret")&&f.tick().lane==="INVENTORY");
  return out;
 }
 
@@ -3029,7 +3093,7 @@ function nsSha_(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.
 
 function nsGitBytes_(sha){const r=nsGh_("/git/blobs/"+sha);if(!r||r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(bytes.length!==r.size||nsSha_(bytes)!==sha)throw Error("V6_GIT_BLOB_READBACK");return bytes;}
 
-function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
+function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded,context=null){
  const ledger=snapshot&&snapshot.ledger,root=snapshot?.binding?.rootId,mirror=snapshot?.binding?.mirrorId;
  if(!ledger||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.scope!=="user"||!snapshot.observed||snapshot.observed.inventoryRevision!==ledger.revision||snapshot.observed.epoch!==ledger.epoch||snapshot.observed.sharedRosterEmpty!==true||!root||!mirror||!Array.isArray(policy)||policy.length>1000)throw Error("V6_AUTO_DRIVE_SNAPSHOT");
  core.validate(routes);
@@ -3044,7 +3108,7 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
   if(k!==r.id)throw Error("V6_AUTO_LEDGER_ID");
   if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;
  }
- const claims=buildV6ClaimIndex(core,format,ledger,routes,snapshot.binding,snapshot.artifactView);
+ const claims=context&&context.ledger===ledger&&context.table===routes&&context.binding===snapshot.binding&&context.artifactView===snapshot.artifactView&&context.core===core&&context.format===format?context.claim:buildV6ClaimIndex(core,format,ledger,routes,snapshot.binding,snapshot.artifactView);
  for(const r of Object.values(ledger.rows)){
   if(!live(r)||r.mime==="application/vnd.google-apps.folder")continue;
   if(denied.has(r.id)||core.managedArtifact(r,snapshot.artifactView)){hold("MANAGED_OR_EXCLUDED");continue;}
@@ -3084,7 +3148,7 @@ function v6RuntimeExcludedIds(b,inv,props){
  return [...e];
 }
 
-function v6MirrorScopeJob(path,policy,maxBytes,entry){
+function v6MirrorScopeResolver(policy,maxBytes){
  const safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(s=>s&&s!=="."&&s!==".."&&!s.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(s))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p)&&!/(?:secret|credential|token|password|私密|密碼|金鑰|_GitHub版本_[a-f0-9]{40})/i.test(p);
  const mimes={txt:"text/plain",md:"text/markdown",markdown:"text/markdown",json:"application/json",csv:"text/csv",tsv:"text/tab-separated-values",pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",zip:"application/zip"};
  if(!Array.isArray(policy)||policy.length>1000||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>20*1024*1024)throw Error("V6_AUTO_MIRROR_POLICY");
@@ -3093,20 +3157,23 @@ function v6MirrorScopeJob(path,policy,maxBytes,entry){
   if(!p||typeof p.prefix!=="string"||!safe(p.prefix+"/x.txt")||p.prefix.endsWith("/")||seen.has(p.prefix)||p.privateMirrorApproved!==true||typeof p.versionArchiveApproved!=="boolean"||!Array.isArray(p.extensions)||!p.extensions.length||new Set(p.extensions).size!==p.extensions.length||p.extensions.some(e=>!Object.prototype.hasOwnProperty.call(mimes,e)))throw Error("V6_AUTO_MIRROR_SCOPE");
   seen.add(p.prefix);
  }
+ return function(path,entry){
  if(!safe(path)||!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0||entry.size>maxBytes)return null;
  const ext=path.split(".").pop().toLowerCase(),matches=policy.filter(p=>path.startsWith(p.prefix+"/")&&p.extensions.includes(ext));
  if(matches.length!==1)return null;
  return {lane:"MIRROR",path,mime:mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:matches[0].prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
+ };
 }
+function v6MirrorScopeJob(path,policy,maxBytes,entry){return v6MirrorScopeResolver(policy,maxBytes)(path,entry);}
 
 function v6AutomaticMirrorJobs(tree,policy,maxBytes){
  if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000)throw Error("V6_AUTO_MIRROR_TREE_INCOMPLETE");
- const jobs=[],paths=new Set();let held=0;
+ const jobs=[],paths=new Set(),resolve=v6MirrorScopeResolver(policy,maxBytes);let held=0;
  for(const e of tree.tree){
   if(!e||typeof e.path!=="string"||paths.has(e.path))throw Error("V6_AUTO_MIRROR_TREE_ENTRY");
   paths.add(e.path);if(e.type==="tree")continue;
   if(!e.path.startsWith("小說/"))continue;
-  const j=v6MirrorScopeJob(e.path,policy,maxBytes,e);
+  const j=resolve(e.path,e);
   if(j)jobs.push(j);else held++;
  }
  return {jobs,held,coverage:"PINNED_GIT_TREE"};
@@ -3769,6 +3836,7 @@ function testV6NativeSetup(){
  return out;
 }
 
+
 /* novel_sync_v6/legacy_review.gs */
 /* V6 legacy review: read-only candidate evidence. No adoption, repair, public
  * grant, move, deletion, creation or placement-journal mutation. */
@@ -4386,9 +4454,26 @@ function v6DeltaRoutePolicyPin(S,io,snapshot,policyPin){
  if(!snapshot?.catalogIdentity||!snapshot.ledger||typeof snapshot.ledger.epoch!=="string"||!/^[a-f0-9]{64}$/.test(policyPin||""))throw Error("V6_DELTA_POLICY");
  return io.digest(S.canonical(["V6_DELTA_ROUTE_V1",policyPin,snapshot.ledger.epoch,snapshot.catalogIdentity.artifactPins,snapshot.binding]));
 }
-function createV6DeltaRouteMemo(S,io,core,format,routes,prior={}){
+/* Conservative closure over current parent edges. Deleted/missing parents
+ * are keys too; a newly present ancestor invalidates its dependent sources.
+ * Affected includes every changed ID and every current descendant. */
+function v6DeltaAffectedIds(rows,diff,maxIds){
+ if(!diff||diff.status!=="DELTA"||!Array.isArray(diff.changedIds)||!Number.isSafeInteger(maxIds)||maxIds<1)return null;
+ const affected=new Set(diff.changedIds);
+ if(affected.size>maxIds)return null;
+ if(!affected.size)return affected;
+ const children=new Map();
+ for(const [id,r] of Object.entries(rows)){
+  if(!r||r.id!==id||!Array.isArray(r.parents))return null;
+  for(const parent of r.parents){if(typeof parent!=="string")return null;if(!children.has(parent))children.set(parent,[]);children.get(parent).push(id);}
+ }
+ const queue=[...affected];
+ for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[]){if(affected.has(child))continue;affected.add(child);if(affected.size>maxIds)return null;queue.push(child);}
+ return affected;
+}
+function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null,cacheCandidates=false){
  core.validate(routes);
- const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0};
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0,shardReused:0,candidateReused:0,candidateComputed:0};
  // Callers supply immutable rows from a single verified snapshot.
  function metaKey(m){
   if(!m||typeof m!=="object"||!validId(m.id))return null;
@@ -4412,13 +4497,22 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={}){
  }
  function resolve(table,m,folders){
   if(table!==routes){stats.uncacheable++;return core.resolve(table,m,folders);}
+  // The shard diff is bound to the exact prior inventory of this memo.
+  // It covers all current descendants; never use it for an unknown prior row.
+  if(affected instanceof Set&&m&&validId(m.id)&&!affected.has(m.id)&&own(prior,m.id)){
+   if(next[m.id])return next[m.id].route;
+   const old=prior[m.id];
+   if(old&&hex(old.metaKey)&&hex(old.ancestorKey)&&hex(old.key)){
+    next[m.id]=clean(old);delete next[m.id].candidates;metaMemo.set(m,old.metaKey);stats.routeReused++;stats.shardReused++;return next[m.id].route;
+   }
+  }
   const mk=metaKey(m),ak=mk&&lineage(m,folders);
   if(!hex(mk)||!hex(ak)){stats.uncacheable++;return core.resolve(table,m,folders);}
   const key=io.digest(S.canonical([mk,ak])),id=m.id,current=next[id];
   if(current&&current.key===key)return current.route;
   const old=own(prior,id)?prior[id]:null;
   if(old&&old.key===key&&old.metaKey===mk&&old.ancestorKey===ak){
-   next[id]=clean(old);stats.routeReused++;return next[id].route;
+   next[id]=clean(old);delete next[id].candidates;stats.routeReused++;return next[id].route;
   }
   const route=core.resolve(table,m,folders);stats.routeComputed++;
   next[id]={id,key,metaKey:mk,ancestorKey:ak,route:clean(route),format:null};
@@ -4433,7 +4527,24 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={}){
   }
   row.format=clean(format.plan(m,route));stats.formatComputed++;planned.add(row.id);return row.format;
  }
- return {core:{...core,resolve},format:{...format,plan},rows:()=>next,stats};
+ function rememberCandidate(g,job){
+  if(!cacheCandidates)return;
+  const row=next[g.sourceId];if(!row)return;
+  if(!row.candidates)row.candidates=Object.create(null);
+  row.candidates[g.representation]={g:clean(g),job:clean(job)};
+ }
+ function reuseCandidate(g,r,report,gitEntry,stage){
+  if(!cacheCandidates||!(affected instanceof Set)||affected.has(r.id)||!next[r.id])return null;
+  const row=next[r.id],old=prior[r.id]?.candidates?.[g.representation],j=old?.job;
+  if(!old||!old.g||!j||Object.keys(j).sort().join(",")!=="gitEntry,key,kind,priority,rep,source,stage"||!same(old.g,g))return null;
+  const rep=row.format?.representations?.find(x=>x.key===g.representation&&x.path===report.path&&x.mime===report.expectedMime);
+  const src={id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null};
+  const priority=report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0;
+  if(!rep||j.kind!=="ROUTE"||j.key!==JSON.stringify(["ROUTE",r.id,rep.key])||!same(j.rep,rep)||!same(j.source,src)||!same(j.stage,stage)||!same(j.gitEntry,gitEntry)||j.priority!==priority)return null;
+  const job=clean(j);rememberCandidate(g,job);stats.candidateReused++;return job;
+ }
+ function computedCandidate(g,job){if(cacheCandidates){stats.candidateComputed++;rememberCandidate(g,job);}}
+ return {core:{...core,resolve},format:{...format,plan},rows:()=>next,stats,reuseCandidate,computedCandidate};
 }
 function buildV6DeltaRouteStore(S,io,binding){
  const scope="v6_byte_audit_delta_routes",storage="v6_byte_audit",N=16,MAX=768*1024,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,ref=x=>x&&id(x.id)&&hex(x.sha256)&&Object.keys(x).sort().join(",")==="id,sha256",same=(a,b)=>S.canonical(a)===S.canonical(b);
@@ -4452,10 +4563,11 @@ function buildV6DeltaRouteStore(S,io,binding){
   if(m.schema!==1||m.binding!==binding||m.pin!==pin||m.createdAt!==h.createdAt||!int(m.count)||m.count>200000||!Array.isArray(m.shards)||m.shards.length!==N||m.shards.some(x=>x!==null&&!ref(x)))throw Error("V6_DELTA_MANIFEST");
   const rows=Object.create(null);
   for(let i=0;i<N;i++){if(!m.shards[i])continue;const p=read(m.shards[i],MAX);if(p.schema!==1||p.binding!==binding||p.pin!==pin||p.bucket!==i||!p.rows||typeof p.rows!=="object"||Array.isArray(p.rows))throw Error("V6_DELTA_SHARD");for(const [k,r] of Object.entries(p.rows)){validateRow(k,r,i);if(rows[k])throw Error("V6_DELTA_DUPLICATE");rows[k]=r;}}
-  if(Object.keys(rows).length!==m.count)throw Error("V6_DELTA_COUNT");
-  return {status:"REUSE",previous:h,rows,shards:m.shards,createdAt:m.createdAt};
+  if(Object.keys(rows).length!==m.count||m.inventory!==undefined&&m.inventory!==null&&!ref(m.inventory))throw Error("V6_DELTA_COUNT");
+  return {status:"REUSE",previous:h,rows,shards:m.shards,createdAt:m.createdAt,inventory:m.inventory===undefined?null:m.inventory};
  }
- function publish(prior,pin,rows,guard){
+ function publish(prior,pin,rows,guard,inventory=null){
+  if(inventory!==null&&!ref(inventory))throw Error("V6_DELTA_INVENTORY_REF");
   if(!prior||!hex(pin)||!int(prior.createdAt)||!Array.isArray(prior.shards)||prior.shards.length!==N||!rows||Object.keys(rows).length>200000)throw Error("V6_DELTA_PUBLISH");
   const buckets=Array.from({length:N},()=>Object.create(null));
   for(const [k,r] of Object.entries(rows)){const i=bucket(k);validateRow(k,r,i);buckets[i][k]=r;}
@@ -4463,8 +4575,8 @@ function buildV6DeltaRouteStore(S,io,binding){
   if(pages.some(p=>p&&S.canonical(p).length>MAX))return {status:"BYPASS_CAPACITY",writtenBuckets:0};
   if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:0};
   let changed=0;const shards=pages.map((p,i)=>{const old=prior.shards[i];if(!p){if(old)changed++;return null;}const r=put(p,MAX,old);if(!old||r.id!==old.id)changed++;return r;});
-  if(prior.status==="REUSE"&&!changed)return {status:"UNCHANGED",writtenBuckets:0};
-  const m={schema:1,binding,pin,createdAt:prior.createdAt,count:Object.keys(rows).length,shards},r=put(m,16384);
+  if(prior.status==="REUSE"&&!changed&&(inventory===null||prior.inventory))return {status:"UNCHANGED",writtenBuckets:0};
+  const m={schema:1,binding,pin,createdAt:prior.createdAt,count:Object.keys(rows).length,shards,...(inventory?{inventory}:{})},r=put(m,16384);
   if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:changed};
   const h={schema:1,binding,pin,createdAt:prior.createdAt,ref:r};io.setHead(scope,h);if(!same(io.head(scope),h))throw Error("V6_DELTA_POINTER_READBACK");
   return {status:"PUBLISHED",writtenBuckets:changed};
@@ -4499,6 +4611,40 @@ function testV6DeltaRouteMemo(S,makeCore,makeFormat){
  ok("expiry not extended by incremental publication",store.load(pin,61000,60000).status==="EXPIRED"&&store.load("b".repeat(64),3000,60000).status==="POLICY_CHANGED");
  const before=heads.get("v6_byte_audit_delta_routes");let calls=0;ok("revocation preserves prior pointer",store.publish(p,pin,warm.memo.rows(),()=>++calls===1).status==="INPUT_CHANGED"&&same(heads.get("v6_byte_audit_delta_routes"),before));
  const m=JSON.parse(objects.get(before.ref.id)),first=m.shards.find(Boolean);objects.set(first.id,"tampered");ok("tampered dependency bucket rejected",fails(()=>store.load(pin,3000,60000)));
+ return out;
+}
+
+function testV6ShardInventoryDelta(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},objects=new Map(),heads=new Map(),reads=[];
+ let seq=0;const io={digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,raw)=>{const id="o"+(++seq);objects.set(id,raw);return id;},get:k=>{reads.push(k);return objects.get(k);},lock:f=>f()};
+ const store=S.build(io,"inventory_user"),row=(id,parent="src",version="1")=>({id,parents:[parent],version,epoch:"e"}),rows={src:row("src","root"),sub:row("sub","src"),a:row("a","sub"),b:row("b","src"),other:row("other","root")};
+ const state=(revision,r,epoch="e")=>({schema:1,scope:"inventory_user",revision,epoch,phase:"LIVE",complete:true,rows:r,receipts:{}});
+ const same=(a,b)=>S.canonical(a)===S.canonical(b);
+ store.transaction(null,()=>state(0,rows));const base=store.load();
+ store.transaction(0,()=>state(1,{...rows,a:row("a","sub","2")}));let now=store.load();reads.length=0;
+ let d=store.diffRows(base.ptr,now,4,100);
+ ok("one changed shard reads only old manifest and changed shard",d.status==="DELTA"&&d.changedBuckets===1&&same(d.changedIds,["a"])&&reads.length===2);
+ ok("same manifest requires no prior object read",(()=>{reads.length=0;const x=store.diffRows(now.ptr,now,4,100);return x.status==="DELTA"&&x.changedIds.length===0&&reads.length===0;})());
+ store.transaction(1,()=>({...state(2,now.state.rows),changeCursor:"later"}));let header=store.load();reads.length=0;
+ d=store.diffRows(now.ptr,header,4,100);ok("header-only cursor advancement reads no previous shards",d.status==="DELTA"&&d.changedBuckets===0&&reads.length===1);
+ let next={...header.state.rows,sub:row("sub","other","2"),newdoc:row("newdoc","sub")};delete next.b;
+ store.transaction(2,()=>state(3,next));let moved=store.load();
+ d=store.diffRows(header.ptr,moved,16,100);ok("addition removal and folder move all identified",d.status==="DELTA"&&same(d.changedIds,["b","newdoc","sub"]));
+ let affected=v6DeltaAffectedIds(moved.state.rows,d,100);ok("changed folder transitively reaches unchanged descendants only",affected.has("a")&&affected.has("newdoc")&&affected.has("b")&&!affected.has("other")&&!affected.has("src"));
+ ok("closure size cap falls back",v6DeltaAffectedIds(moved.state.rows,d,2)===null);
+ ok("changed ID cap falls back",store.diffRows(header.ptr,moved,16,1).status==="FULL_REQUIRED");
+ ok("changed bucket cap falls back when exceeded",d.changedBuckets>1&&store.diffRows(header.ptr,moved,1,100).status==="FULL_REQUIRED");
+ ok("unavailable older manifest falls back",store.diffRows({id:"missing",sha256:"a".repeat(64)},moved,16,100).status==="FULL_REQUIRED");
+ ok("stale current pointer rejected",fails(()=>store.diffRows(base.ptr,now,16,100)));
+ const bad=moved.manifest.shards.find((r,i)=>r.sha256!==header.manifest.shards[i].sha256);
+ const old=header.manifest.shards.find((r,i)=>r.sha256!==moved.manifest.shards[i].sha256),oldRaw=objects.get(old.id);
+ objects.set(old.id,"tampered");ok("corrupt older changed shard cannot support reuse",store.diffRows(header.ptr,moved,16,100).status==="FULL_REQUIRED");objects.set(old.id,oldRaw);
+ const missing={a:row("a","missing"),b:row("b","a")};
+ affected=v6DeltaAffectedIds(missing,{status:"DELTA",changedIds:["missing"]},100);ok("missing or restored parent reaches all dependent descendants",affected.has("a")&&affected.has("b"));
+ affected=v6DeltaAffectedIds({a:row("a","b"),b:row("b","a")},{status:"DELTA",changedIds:["a"]},100);ok("cycle closure terminates without dropping members",affected.size===2);
+ ok("malformed dependency graph conservatively falls back",v6DeltaAffectedIds({a:{id:"a"}},{status:"DELTA",changedIds:["x"]},100)===null);
+ store.transaction(3,()=>state(4,moved.state.rows,"new_epoch"));let newer=store.load();ok("epoch change forces full fallback",store.diffRows(moved.ptr,newer,16,100).status==="FULL_REQUIRED");
+ ok("stored old state immutable",same(base.state.rows,rows)&&!!bad);
  return out;
 }
 
