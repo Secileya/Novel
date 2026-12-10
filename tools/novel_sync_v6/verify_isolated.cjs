@@ -1,0 +1,51 @@
+'use strict';
+/* Dependency-free verification of the committed V6 isolated candidate.
+ * Run: node tools/novel_sync_v6/verify_isolated.cjs [expected Code.gs SHA256]
+ * Rebuild from current repository sources, compare exact generated text,
+ * then run the current related regression suite. Never deploys or writes Drive. */
+function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource){
+ if(!Array.isArray(parts)||parts.length!==3||!Array.isArray(modules)||typeof digest!=="function")throw Error("V6_VERIFY_INPUT");
+ let source=null;
+ const bodies=parts.map((s,i)=>{
+  if(typeof s!=="string")throw Error("V6_VERIFY_PART");
+  const p=s.indexOf("\n"),header=s.slice(0,p),m=/^\/\* GENERATED V6 isolated build, source ([a-f0-9]{40})\. Part ([1-3]) of 3\. Do not edit\. \*\/$/.exec(header);
+  if(!m||Number(m[2])!==i+1||source!==null&&source!==m[1])throw Error("V6_VERIFY_PART_HEADER");
+  source=m[1];return s.slice(p+1);
+ });
+ if(expectedSource!==undefined&&source!==expectedSource)throw Error("V6_VERIFY_SOURCE");
+ const code="/* V6 isolated candidate. No credentials or installed trigger. */\n"+bodies.join("\n\n"),sha256=digest(code),actual=[...code.matchAll(/^\/\* (novel_sync_v[56]\/[^*\n]+) \*\/\n/gm)].map(x=>x[1]);
+ if(!/^[a-f0-9]{64}$/.test(sha256)||expectedSha!==undefined&&expectedSha!==sha256||JSON.stringify(actual)!==JSON.stringify(modules))throw Error("V6_VERIFY_BUILD_IDENTITY");
+ const S="NovelV5Store",C="NovelRuleUpgrade",F="createV6FormatPolicy()";
+ const tests={
+  workBatch:"testV6WorkBatch("+S+")",pinnedSession:"testV6PinnedManifestSession("+S+")",batch:"testV6ByteAuditBatch("+S+")",shard:"testV6ShardInventoryDelta("+S+")",candidate:"testV6ByteAuditCandidates("+S+","+C+","+F+")",
+  deltaRoute:"testV6DeltaRouteMemo("+S+",createRuleCore,createV6FormatPolicy)",deltaGit:"testV6DeltaGitTree("+S+")",audit:"testV6LibraryAudit("+S+","+C+","+F+")",auditPages:"testV6LibraryAuditPages("+S+")",
+  fresh:"testV6FreshByteAudit("+S+")",byteJournal:"testV6ByteAuditJournal("+S+")",freshIndex:"testV6FreshIndex("+S+")",catalog:"testV6FreshCatalog("+S+")",
+  legacy:"testV6LegacyReview()",repair:"testV6LegacyRepair()",representation:"testV6RepresentationEvidence()",auto:"testV6AutomaticJobs()",runtime:"testV6Runtime(createV6Runtime)",
+  artifact:"testV6ArtifactBindings(readV6ArtifactBindings,"+S+")",claimFreshness:"testV6ClaimFreshness(verifyV6ClaimFreshness,"+C+")",claims:"testV6ClaimIndex(buildV6ClaimIndex,"+C+","+F+")",
+  workIndex:"testV6WorkIndex("+S+")",bootstrap:"testV6Bootstrap()",syntheticGuards:"testV6SyntheticAcceptanceGuards()",nativeScheduling:"testV6NativeScheduling()",nativeSetup:"testV6NativeSetup()",
+  transferJournal:"runV6JournalTests(buildV6TransferJournal,"+S+")",privateTransfer:"runV6PrivateTransferTests(createV6PrivateTransfer,"+F+")",mirrorAdapter:"runV6DrivePlacementIOTests(createV6DrivePlacementIO,createV6Placement(),buildV6PlacementJournal,"+S+")",
+  shared:"testV6SharedInventory("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",sharedRuntime:"testV6SharedRuntime(createV6Runtime)",ruleInventory:"runRuleInventoryTests(createRuleInventory,NovelV5Drive,NovelV5Ledger,NovelRuleUpgrade)",
+  visible:"testV6SharedVisibility("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",visibleRuntime:"testV6VisibleRuntime(createV6Runtime)"
+ };
+ const run=new Function(code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(),counts={};
+ for(const [k,f] of Object.entries(run)){
+  let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}
+  const n=Array.isArray(result)?result.length:result?.passed;
+  if(!Number.isSafeInteger(n)||n<1||!Array.isArray(result)&&result.total!==n)throw Error("V6_VERIFY_TEST_RESULT_"+k);
+  counts[k]=n;
+ }
+ return {source,sha256,utf16Units:code.length,modules:actual.length,counts,total:Object.values(counts).reduce((a,b)=>a+b,0),status:"OFFLINE_VERIFIED_NOT_DEPLOYED"};
+}
+module.exports={verifyV6Generated};
+if(require.main===module){
+ const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto"),{MODULES,buildV6}=require("./build.cjs");
+ const digest=s=>crypto.createHash("sha256").update(s).digest("hex"),root=path.resolve(__dirname,"..");
+ const parts=[1,2,3].map(i=>fs.readFileSync(path.join(__dirname,"isolated_build","Code"+i+".gs"),"utf8"));
+ const data=Object.fromEntries(MODULES.map(p=>[p,fs.readFileSync(path.join(root,p),"utf8")]));
+ const built=buildV6(data,digest);
+ if(process.argv[2]!==undefined&&process.argv[2]!==built.sha256)throw Error("V6_VERIFY_EXPECTED_SOURCE_HASH");
+ const report=verifyV6Generated(parts,MODULES,digest,built.sha256);
+ const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,"isolated_build","appsscript.json"),"utf8"));
+ if(JSON.stringify(manifest)!==JSON.stringify(built.manifest))throw Error("V6_VERIFY_MANIFEST");
+ console.log(JSON.stringify(report,null,2));
+}
