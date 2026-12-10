@@ -156,6 +156,40 @@ function novelV6SharedVisibilityReview(request){
  }finally{novelV5ActiveBudget_=null;}
 }
 
+/* Current single-file metadata probe tied to a previously enumerated private page.
+ * A removal event is not a proof of global deletion or a publication grant. */
+function v6VisibleProbe(row,read,current,S){
+ if(!row||!v6SharedFileId(row.id)||!Array.isArray(row.observations)||!row.observations.length||!current())throw Error("V6_VISIBLE_PROBE_INPUT");
+ const base={id:row.id,authority:"PRIVATE_METADATA_ONLY_NO_PUBLICATION",overall:"PARTIAL",publicAuthorized:false,contentReadAuthorized:false};
+ let f;try{f=read(row.id);}catch(e){
+  if(e?.v5Deferred)throw e;
+  if(!current())throw Error("V6_VISIBLE_CONTROL_CHANGED");
+  if([403,404].includes(Number(e?.httpStatus||e?.statusCode||e?.code)))return {...base,status:"ITEM_ACCESS_UNVERIFIED",currentMetadataObserved:false,removalCause:"UNKNOWN"};
+  throw e;
+ }
+ if(!current())throw Error("V6_VISIBLE_CONTROL_CHANGED");
+ if(!f||f.id!==row.id||typeof f.name!=="string"||typeof f.mimeType!=="string"||typeof f.trashed!=="boolean"||!(typeof f.version==="string"&&/^[0-9]+$/.test(f.version)||Number.isSafeInteger(f.version)&&f.version>=0)||f.driveId!=null&&!v6SharedDriveId(f.driveId)||f.parents!==undefined&&(!Array.isArray(f.parents)||f.parents.some(x=>!v6SharedFileId(x))))throw Error("V6_VISIBLE_PROBE_METADATA");
+ const metadata={id:f.id,name:f.name,mime:f.mimeType,version:String(f.version),parents:f.parents||[],driveId:f.driveId||null,trashed:f.trashed,ownedByMe:typeof f.ownedByMe==="boolean"?f.ownedByMe:null,shared:typeof f.shared==="boolean"?f.shared:null,shortcut:f.shortcutDetails||null,capabilities:Object.fromEntries(["canDownload","canCopy","canListChildren"].map(k=>[k,typeof f.capabilities?.[k]==="boolean"?f.capabilities[k]:null]))};
+ const identity=o=>S.canonical([o.name,o.mime,String(o.version),o.parents.slice().sort(),o.driveId||null,o.shortcut||null]),matches=row.observations.filter(o=>o.observed&&identity(o)===identity(metadata)).map(o=>o.scope);
+ return {...base,status:metadata.trashed?"ITEM_TRASHED_OBSERVED":matches.length?"ITEM_METADATA_MATCH_OBSERVED":"ITEM_METADATA_CHANGED_OR_NEWLY_VISIBLE",currentMetadataObserved:true,metadata,matchingObservedScopes:matches,permissionsVerified:false};
+}
+function novelV6SharedVisibilityProbe(request){
+ const props=PropertiesService.getScriptProperties(),cfg=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+ if(!cfg||cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.isolated!==true||cfg.writerId!==ScriptApp.getScriptId()||novelV5ActiveBudget_||!request||!v6SharedFileId(request.id)||typeof request.pin!=="string"||!/^[a-f0-9]{64}$/.test(request.pin))throw Error("V6_VISIBLE_PROBE_APPROVAL");
+ const k="NOVEL_V6_RUNTIME_RETRY_SHARED_VISIBILITY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(k),t=>props.setProperty(k,String(t)),{ms:75000,fetch:0,drive:150,blob:80});
+ novelV5ActiveBudget_=budget;
+ try{
+  const {c,b,current}=v6VisibleConfigContext_(cfg),base=novelV5PrivateIO_(b.folderId,b.writerId);
+  return base.lock(()=>{
+   if(!current()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal)throw Error("V6_VISIBLE_REVIEW_BINDING");
+   const io={...base,head:s=>base.head("RULE_UPGRADE_"+s),lock:f=>f(),put:()=>{throw Error("V6_VISIBLE_READ_ONLY");},setHead:()=>{throw Error("V6_VISIBLE_READ_ONLY");}};
+   const page=v6VisibleJoinRead(NovelV5Store,io,request,b.rootId,current),row=page.page?.find(x=>x.id===request.id);
+   if(!row)throw Error("V6_VISIBLE_PROBE_NOT_IN_PINNED_PAGE");
+   return v6VisibleProbe(row,id=>novelV5Call_("drive",()=>Drive.Files.get(id,{supportsAllDrives:true,fields:"id,name,mimeType,version,parents,driveId,trashed,ownedByMe,shared,shortcutDetails(targetId,targetMimeType),capabilities(canDownload,canCopy,canListChildren)"})),current,NovelV5Store);
+  });
+ }finally{novelV5ActiveBudget_=null;}
+}
+
 function testV6SharedVisibility(S,L,D,R){
  const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);};
  const file=(id,drive=null,version="1",extra={})=>({id,name:id,mimeType:"text/plain",parents:[drive||"root"],...(drive?{driveId:drive}:{}),version,trashed:false,ownedByMe:!drive,shared:!!drive,size:"3",appProperties:{},...extra});
@@ -226,5 +260,14 @@ function testV6SharedVisibility(S,L,D,R){
  const tail=v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null,scopeAfter:list.nextScopeAfter,rosterPin:list.rosterPin},"root",()=>true);
  ok("scope list continuation fixed roster",tail.driveIds.length===1&&tail.nextScopeAfter===null);
  ok("explicit subset never claims complete union",v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null,driveIds:list.driveIds},"root",()=>true).unselectedMemberScopes===1);
+ const probeRow=by("outside"),liveFile=file("outside","Z");
+ const probe=v6VisibleProbe(probeRow,()=>({...liveFile,capabilities:{canDownload:false}}),()=>true,S);
+ ok("pinned item probe matches current metadata without granting download or publication",probe.status==="ITEM_METADATA_MATCH_OBSERVED"&&probe.metadata.capabilities.canDownload===false&&probe.metadata.capabilities.canCopy===null&&!probe.contentReadAuthorized&&!probe.publicAuthorized&&!probe.permissionsVerified);
+ ok("item move or version change explicitly reviewable",v6VisibleProbe(probeRow,()=>file("outside","Y","9"),()=>true,S).status==="ITEM_METADATA_CHANGED_OR_NEWLY_VISIBLE");
+ ok("403 and 404 never asserted global deletion", [403,404].every(code=>{const r=v6VisibleProbe(probeRow,()=>{throw Object.assign(Error("denied"),{code});},()=>true,S);return r.status==="ITEM_ACCESS_UNVERIFIED"&&r.removalCause==="UNKNOWN"&&!r.currentMetadataObserved;}));
+ ok("provider deferral preserved",fails(()=>v6VisibleProbe(probeRow,()=>{throw Object.assign(Error("quota"),{code:403,v5Deferred:true});},()=>true,S)));
+ ok("wrong returned file and unsafe version rejected",fails(()=>v6VisibleProbe(probeRow,()=>file("other","Z"),()=>true,S))&&fails(()=>v6VisibleProbe(probeRow,()=>({...liveFile,version:9007199254740992}),()=>true,S)));
+ ok("trash observation explicit",v6VisibleProbe(probeRow,()=>({...liveFile,trashed:true}),()=>true,S).status==="ITEM_TRASHED_OBSERVED");
+ let valid=true;ok("late control change during item probe rejected",fails(()=>v6VisibleProbe(probeRow,()=>{valid=false;return liveFile;},()=>valid,S)));
  return out;
 }
