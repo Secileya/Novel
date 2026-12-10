@@ -206,6 +206,16 @@ function testV6ShardInventoryDelta(S){
  ok("malformed dependency graph conservatively falls back",v6DeltaAffectedIds({a:{id:"a"}},{status:"DELTA",changedIds:["x"]},100)===null);
  store.transaction(3,()=>state(4,moved.state.rows,"new_epoch"));let newer=store.load();ok("epoch change forces full fallback",store.diffRows(moved.ptr,newer,16,100).status==="FULL_REQUIRED");
  ok("stored old state immutable",same(base.state.rows,rows)&&!!bad);
+ reads.length=0;const pinned=store.loadHeader(),pinnedFull=store.loadFromHeader(pinned);
+ ok("pinned header full read saves exactly one manifest read and checks all sixteen shards",reads.length===17&&same(pinnedFull.state,newer.state));
+ ok("a copied or cross-store header cannot be used as a trusted read token",fails(()=>store.loadFromHeader({...pinned}))&&fails(()=>S.build(io,"inventory_user").loadFromHeader(pinned)));
+ const pointerBefore=heads.get("inventory_user");heads.set("inventory_user",{id:"another",sha256:"a".repeat(64)});ok("pinned read refuses changed current pointer",fails(()=>store.loadFromHeader(pinned)));heads.set("inventory_user",pointerBefore);
+ const pinShard=newer.manifest.shards[0],pinRaw=objects.get(pinShard.id);objects.set(pinShard.id,"tampered");ok("pinned header still rejects current shard corruption",fails(()=>store.loadFromHeader(pinned)));objects.set(pinShard.id,pinRaw);
+ pinned.manifest.shards[0]={id:"invented",sha256:"b".repeat(64)};ok("caller mutation of returned header cannot redirect trusted reads",same(store.loadFromHeader(pinned).state,newer.state));
+ const racing={...io,get:id=>{const raw=io.get(id);if(id===pinShard.id)heads.set("inventory_user",{id:"another",sha256:"a".repeat(64)});return raw;}},raceStore=S.build(racing,"inventory_user"),raceHeader=raceStore.loadHeader();
+ ok("pointer changed mid-shard read is rejected",fails(()=>raceStore.loadFromHeader(raceHeader)));heads.set("inventory_user",pointerBefore);
+ reads.length=0;const ro=NovelV5InventoryRuntime.withStore(S,io,s=>{const l=s.load();return {l,writeRejected:fails(()=>s.transaction(l.state.revision,x=>x))};},true);
+ ok("read-only inventory adapter consumes verified header once and rejects mutation",reads.length===17&&ro.l.state.scope==="user"&&ro.writeRejected);
  const routeCache=buildV6DeltaRouteStore(S,io,"a".repeat(64)),pin="b".repeat(64),hash="c".repeat(64),make=(id,extra={})=>({id,key:hash,metaKey:hash,ancestorKey:hash,route:{status:"ROUTED"},format:{status:"PLANNED"},...extra}),large=make("doc",{candidates:{RAW:{g:{},job:{padding:"x".repeat(768*1024)}}}}),small=make("peer",{candidates:{RAW:{g:{},job:{key:"small"}}}});
  let cp=routeCache.load(pin,1000,60000),rr=routeCache.publish(cp,pin,{doc:large,peer:small},()=>true,newer.ptr);
  ok("oversize optional candidate cache prunes only its bucket and still publishes route memo",rr.status==="PUBLISHED_CANDIDATES_PRUNED"&&rr.candidateOmittedBuckets===1&&rr.candidateOmittedRows===1);
