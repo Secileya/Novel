@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source b3d79eee866c32053d793df38b177a7070f24f3b. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 80c09335328a7dc4ee8971577c34a849ecea2ca4. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -1160,7 +1160,7 @@ function buildV6TransferJournal(S,io,binding){
  }
  function lock(fn){
   if(held)throw Error("V6_JOURNAL_NESTED_LOCK");
-  return io.lock(()=>{
+  return io.lock(()=>store.withPinnedManifest(()=>{
    held=true;
    try{
     const h=store.loadHeader(),s=io.head(sealScope);
@@ -1170,7 +1170,7 @@ function buildV6TransferJournal(S,io,binding){
     }
     header();return fn();
    }finally{held=false;}
-  });
+  }));
  }
  function get(k){
   guard();if(!hex(k))throw Error("V6_JOURNAL_KEY");
