@@ -2,7 +2,21 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-10｜V6 第三十三批：逐檔路由差量解析與 Git 子樹差量讀取（現行施工停點）
+## 2026-12-10｜V6 第三十四批第一階段：清冊分片差量、依賴閉包、正候選重用及容量保護（現行施工停點）
+
+承接第三十三批 33f6cf23c47f8fc55a47f14a8f6588cfa4af88be。固定開發分支 development/novel-sync-v6；源碼 4c79e9ab084acd276be3b3f7ef20ce87142ec2a7、隔離生成 42b479c056c7bf784cb8c8e969bda0da2670f2f0、含說明 681f46105dbaeadb139a260524d04e4fdfb1035c。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。第三十四批第一階段開發與相關離線驗收完成；非完整端到端增量或部署。
+
+- checkpoint_store.js 新增 diffRows(previous,current,maxBuckets,maxIds)，基於已完整讀取/核驗的當輪不可變清冊 manifest，比對16固定 shard digest，只讀有差異的舊分片，逐 ID 比對；綁當輪 head 且前後重核，歷史 manifest/shard 不可用、epoch 不同、桶/ID 超限回退原完整指紋，不信任舊候選。apps_script_inventory.gs 及 apps_script_rule_inventory.gs 提供同一鎖內的差量入口；當輪完整 snapshot 與 freshness/roster 等既有安全閘門未放寬。
+- delta_catalog.gs 的 v6DeltaAffectedIds 沿當輪所有父子邊建立保守閉包：新增、移除、父層改名/移動/撤權、缺失或恢復祖先及循環。只對既有且不在閉包內的純route/format memo直接重用，未知/不穩定回到舊 metadata 指紋。route store 持久綁精確 prior inventory pointer；header-only 變更不強迫重寫 checkpoint。freshDeltaCatalogEnabled:true 為基礎，freshDeltaShardEnabled:true opt-in；freshDeltaMaxChangedBuckets 預設4（1..16），freshDeltaMaxAffectedIds 預設2048（1..200000），沿用既有完整刷新期限。
+- 正候選重用另須 freshDeltaCandidateReuseEnabled:true，避免增加純分片模式儲存成本。policy/epoch/artifact pins、完整當輪 claim/report、精確 g/rep/source/Git entry/stage/priority 全相符且不在閉包內才重用；當輪新衝突、權限撤回、deny、版本或 Git 變更使舊候選失效，不採用歷史候選授權。library_audit 與 automaticDrive 在同一次 invocation 共用同一個現行 claim index，鏡像 scope policy 單次解析；未改正式規則。
+- 1000 合成來源單份修改，與獨立全量 planner/candidate 逐項相符，route/format 與正候選重用999/重算1；純 route memo 指紋 digest 呼叫 5005→10。正候選全開時序列化 memo 839031→1494181 UTF16 chars（+78.1%），不是實際 Drive 容量/耗時；固定清冊一桶修改舊 manifest+舊 shard 讀2次、同 manifest 0次、header-only 1次。共用既有16個768Ki UTF16 chars桶；超容量只剝除該桶正候選，純 route 仍超限則 BYPASS_CAPACITY，不改 pointer；重跑不增加無變化寫入，新增 redacted health 計數。沒有增加模組。
+- 最終 437/437 本輪相關 offline/mock 在固定建置讀回後重跑，新增36（shard20、candidate16）、401回歸，另更新既有runtime測試。shard20、candidate34、deltaRoute20、deltaGit15、audit23、auditPages14、fresh28、byteJournal17、freshIndex22、catalog18、legacy20、repair14、representation21、auto16、runtime18、artifact25、claimFreshness9、claims11、workIndex34、bootstrap21、syntheticGuards10、nativeScheduling19、nativeSetup8。32項差量/持久化及4項容量新增測試包括跨 invocation readback、父層及競爭改變、舊物件損壞、回退、分桶容量保護；非全部歷史測試重跑。
+- 三分檔固定讀回，按標準 build.cjs 標頭、模組雙換行組合868568 UTF16 units、37模組，標準完整 Code.gs SHA256 788c70c9918fc55261cbb3f9987addb8e16ffefa2191f3181831bf08ea65e340。Code1 ade5032e0d5307e49a96b52c4e17a2dd7f20f986、Code2 2bb53accf4ddcdb332ddcbae726166a36a4e9f65、Code3 aea42478071fff86295ca9782fec8aa9f21a524a；manifest沿用。工具單次呼叫上限改分批逐模組讀回，發現四個歷史生成模組末端LF差異已修正，後續三個變動模組逐字相符；初次容量fixture doc/other同桶，改peer分桶後通過。所有本批生成檔重新讀回後執行437測試。
+- 限制：每輪仍完整讀當前清冊/receipts、全局 claim/report 與候選枚舉/分母，差量目前主要省下指紋/正候選重複計算及舊分片讀取，不是端到端 O(changes)。真實GAS配額、延遲、實際成本與隔離雙向尚未驗收。未修改正式V3、原稿、Canon、Drive、trigger、實際授權或費用。
+
+下一步第三十四批第二階段：優先量測並降低當輪完整清冊/receipts與全局報告重組成本，利用既有 immutable shard/head 及安全的反向依賴閉包，對未變分片或報告工作嘗試有界重用；必須保持完整claim/碰撞/未知路由、權限、保全與統計分母獨立核驗。若局部化成本/安全性不合理，保留全量算法，轉向持久批量候選、shared/native/Office缺口、實際隔離雙向實測與正式驗收，不為理論優化無限堆快取。不要求作者安裝中間版本。
+
+## 2026-12-10｜V6 第三十三批：逐檔路由差量解析與 Git 子樹差量讀取（歷史施工停點）
 
 承接第三十二批 1eeae7d2331cbd0789355b7170664154894c8ae5；源碼固定 a5f36e6a62c26eccfef364567ca52be9929ccf3d，隔離生成 abe197fda5b7782017b269b0aafa4b2c2febe70b，含說明 33f6cf23c47f8fc55a47f14a8f6588cfa4af88be。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
 
