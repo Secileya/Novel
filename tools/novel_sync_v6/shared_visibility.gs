@@ -3,19 +3,29 @@
 function v6VisibleMetadataProvider(api,core,b){
  const envelope=(r,k)=>{if(!r||r.incompleteSearch===true||r[k]!==undefined&&!Array.isArray(r[k])||r.nextPageToken!==undefined&&!v6SharedToken(r.nextPageToken))throw Error("V6_VISIBLE_PROVIDER_PAGE");return r;};
  const file=f=>{if(!f||!v6SharedFileId(f.id)||typeof f.name!=="string"||typeof f.mimeType!=="string"||typeof f.trashed!=="boolean"||f.driveId!=null&&!v6SharedDriveId(f.driveId)||f.parents!==undefined&&(!Array.isArray(f.parents)||f.parents.some(x=>!v6SharedFileId(x))))throw Error("V6_VISIBLE_PROVIDER_FILE");};
+ let removals=new Map();
  const adapted={
   Files:{list:o=>{if(o.corpora!=="user"||o.driveId)throw Error("V6_VISIBLE_USER_SCOPE");const r=envelope(api.Files.list({...o,includeItemsFromAllDrives:true,supportsAllDrives:true}),"files");for(const f of r.files||[])file(f);return r;}},
   Changes:{getStartPageToken:o=>{if(o.driveId)throw Error("V6_VISIBLE_USER_SCOPE");const r=api.Changes.getStartPageToken({...o,supportsAllDrives:true});if(!r||!v6SharedToken(r.startPageToken))throw Error("V6_VISIBLE_START_TOKEN");return r;},list:(t,o)=>{
    if(o.driveId)throw Error("V6_VISIBLE_USER_SCOPE");
    const r=envelope(api.Changes.list(t,{...o,supportsAllDrives:true,includeItemsFromAllDrives:true,restrictToMyDrive:false,includeRemoved:true,includeCorpusRemovals:true}),"changes");
    if(r.newStartPageToken!==undefined&&!v6SharedToken(r.newStartPageToken))throw Error("V6_VISIBLE_CHANGE_TOKEN");
-   for(const c of r.changes||[]){if(!c||c.changeType!==undefined&&!["file","drive"].includes(c.changeType))throw Error("V6_VISIBLE_CHANGE_TYPE");if(c.changeType==="drive"){if(!v6SharedDriveId(c.driveId))throw Error("V6_VISIBLE_DRIVE_CHANGE");continue;}if(!v6SharedFileId(c.fileId)||c.removed!==undefined&&typeof c.removed!=="boolean")throw Error("V6_VISIBLE_CHANGE_ID");if(c.file){file(c.file);if(c.file.id!==c.fileId)throw Error("V6_VISIBLE_CHANGE_ID");}else if(c.removed!==true)throw Error("V6_VISIBLE_CHANGE_UNRESOLVED");}
+   removals=new Map();
+   for(const c of r.changes||[]){
+    if(!c||c.changeType!==undefined&&!["file","drive"].includes(c.changeType))throw Error("V6_VISIBLE_CHANGE_TYPE");
+    if(c.changeType==="drive"){if(!v6SharedDriveId(c.driveId))throw Error("V6_VISIBLE_DRIVE_CHANGE");continue;}
+    if(!v6SharedFileId(c.fileId)||c.removed!==undefined&&typeof c.removed!=="boolean"||c.file&&c.file.id!==c.fileId)throw Error("V6_VISIBLE_CHANGE_ID");
+    if(c.removed===true){removals.set(c.fileId,c.file?"CORPUS_REMOVAL_WITH_FILE_METADATA":"CORPUS_REMOVAL_REASON_UNKNOWN");continue;}
+    if(!c.file)throw Error("V6_VISIBLE_CHANGE_UNRESOLVED");file(c.file);
+    if(c.file.trashed)removals.set(c.fileId,"TRASHED_OBSERVED");else removals.delete(c.fileId);
+   }
    return r;
   }},
   Drives:{list:o=>api.Drives.list(o)}
  };
  // Original core filters only independently bound private persistence artifacts.
- return core.provider(adapted,b);
+ const p=core.provider(adapted,b);
+ return {...p,changes:(s,c)=>{const r=p.changes(s,c);return {...r,items:r.items.map(x=>x.removed?{...x,visibilityEvent:removals.get(x.id)||"CORPUS_REMOVAL_REASON_UNKNOWN"}:x)};}};
 }
 function v6VisibleInventoryStep(S,L,core,io,provider,env){
  const scope="v6_shared_visible",sideKey=scope+"_empty_cursor",same=(a,b)=>S.canonical(a)===S.canonical(b),check=()=>{if(!env.current())throw Error("V6_VISIBLE_CONTROL_CHANGED");};
@@ -28,7 +38,7 @@ function v6VisibleInventoryStep(S,L,core,io,provider,env){
   const seal=v=>io.digest(S.canonical([v.manifest,v.revision,v.cursor])),usable=h=>!!(h&&side&&side.manifest===h.ptr.sha256&&side.revision===h.state.revision&&h.state.phase==="LIVE"&&h.state.complete===true&&v6SharedToken(side.cursor)&&side.checksum===seal(side));
   const unwrap=(s,h)=>s&&{...s,scope:"user",...(usable(h)?{changeCursor:side.cursor}:{})};
   const read=o=>o&&{...o,state:unwrap(o.state,header)};
-  const wrap=(n,prev)=>{const next={...n,scope,pageSeen:observed?.next?[...(prev?.pageSeen||[]),observed.next]:[]};if(next.phase==="LIST"&&prev?.phase==="RESCAN_REQUIRED")delete next.rosterRefreshRequired;return next;};
+  const wrap=(n,prev)=>{const next={...n,scope,pageSeen:observed?.next?[...(prev?.pageSeen||[]),observed.next]:[]};if(observed?.events)for(const [id,event] of observed.events){if(next.rows[id]?.status==="UNAVAILABLE_KEEP_HISTORY")next.rows[id]={...next.rows[id],visibilityEvent:event};}if(next.phase==="LIST"&&prev?.phase==="RESCAN_REQUIRED")delete next.rosterRefreshRequired;return next;};
   const accept=r=>{header=store.loadHeader();if(!header||!same(header.ptr,r.pointer))throw Error("V6_VISIBLE_POINTER_READBACK");return read(r);};
   const mutate=(r,keys,f)=>{check();const apply=s=>wrap(f(unwrap(s,header)),s);return accept(keys===null?store.transaction(r,apply):store.transactionKeys(r,keys,apply));};
   const adapted={loadHeader:()=>read(header),load:()=>read(store.load()),transaction:(r,f)=>mutate(r,null,f),transactionKeys:(r,keys,f)=>mutate(r,keys,f),advanceEmpty:(r,previous,next)=>{
@@ -45,7 +55,8 @@ function v6VisibleInventoryStep(S,L,core,io,provider,env){
    if(!p||!Array.isArray(p.items)||p.items.some(x=>!x||!v6SharedFileId(x.id)||!x.removed&&x.driveId!=null&&!v6SharedDriveId(x.driveId))||p.next!==null&&!v6SharedToken(p.next)||!isList&&(p.next===null?!v6SharedToken(p.final):p.final!==null))throw Error("V6_VISIBLE_PAGE");
    const next=p.next===null?null:io.digest(p.next),seen=header?.state.pageSeen||[];
    if(next!==null&&(seen.includes(next)||seen.length>=2048)){const e=Error("V6_VISIBLE_PAGE_CYCLE_OR_LIMIT");e.ruleInventoryCursorExpired=true;throw e;}
-   observed={next};return p;
+   const events=new Map();if(!isList)for(const x of p.items){if(x.removed)events.set(x.id,["CORPUS_REMOVAL_WITH_FILE_METADATA","CORPUS_REMOVAL_REASON_UNKNOWN","TRASHED_OBSERVED"].includes(x.visibilityEvent)?x.visibilityEvent:"CORPUS_REMOVAL_REASON_UNKNOWN");else events.delete(x.id);}
+   observed={next,events};return p;
   };
   const p={start:s=>guarded(()=>provider.start(s)),list:(s,c)=>guarded(()=>page(provider.list(s,c),true)),changes:(s,c)=>guarded(()=>page(provider.changes(s,c),false))};
   const r=core.tick(L,adapted,p,"user",env.epoch());
@@ -77,11 +88,11 @@ function v6VisibleJoinPage(S,roster,scopes,request,pin,rootId){
    if(!v6SharedFileId(id)||!row||row.id!==id)throw Error("V6_VISIBLE_JOIN_ROW_ID");
    const member=scope.startsWith("v6_shared_drive_"),observed=e.eligible&&row.epoch===state.epoch&&!history(row);
    if(observed&&member&&row.driveId!==scope.slice(16))throw Error("V6_VISIBLE_JOIN_ROW_SCOPE");
-   const x={scope,observed,snapshotObserved:e.complete,status:row.status,epoch:row.epoch??null,version:row.version??null,name:row.name??null,mime:row.mime??null,parents:row.parents||[],driveId:row.driveId||null,shortcut:row.shortcut||null,originMeta:row.originMeta||null};
+   const x={scope,observed,snapshotObserved:e.complete,status:row.status,epoch:row.epoch??null,version:row.version??null,name:row.name??null,mime:row.mime??null,parents:row.parents||[],driveId:row.driveId||null,shortcut:row.shortcut||null,originMeta:row.originMeta||null,visibilityEvent:row.visibilityEvent||null};
    if(!found.has(id))found.set(id,[]);found.get(id).push(x);
   }
  }
- const known=Object.keys(roster?.rows||{}).sort(),members=scopes.filter(x=>x.scope.startsWith("v6_shared_drive_")).map(x=>x.scope.slice(16)).sort(),allKnown=known.length===members.length&&known.every((k,i)=>k===members[i]);
+ const known=Object.keys(roster?.rows||{}).sort(),members=scopes.filter(x=>x.scope.startsWith("v6_shared_drive_")).map(x=>x.scope.slice(16)).sort(),allKnown=!!roster&&known.length===members.length&&known.every((k,i)=>k===members[i]);
  const metadataIdentity=x=>S.canonical([x.version,x.name,x.mime,x.parents.slice().sort(),x.driveId,x.shortcut,x.originMeta]);
  const counts=Object.create(null),dispositions=Object.create(null),page=[];let observedIds=0,remaining=0;
  for(const id of [...found.keys()].sort()){
@@ -107,6 +118,7 @@ function v6VisibleJoinRead(S,io,request,rootId,current){
   const after=request.scopeAfter??null;if(after!==null&&!v6SharedDriveId(after))throw Error("V6_VISIBLE_JOIN_SCOPE_CURSOR");
   const rosterPin=io.digest(S.canonical(r?.ptr||null));if(after!==null&&request.rosterPin!==rosterPin)throw Error("V6_VISIBLE_JOIN_ROSTER_CHANGED");
   const rest=all.filter(x=>after===null||x>after),page=rest.slice(0,16);
+  if(!current()||S.canonical(io.head(rosterScope))!==S.canonical(r?.ptr||null))throw Error("V6_VISIBLE_JOIN_POINTER_CHANGED");
   return {status:"VISIBLE_JOIN_SCOPE_LIMIT_REVIEW",overall:"PARTIAL",authority:"PRIVATE_METADATA_ONLY_NO_PUBLICATION",scopeCount:all.length,driveIds:page,rosterPin,nextScopeAfter:rest.length>page.length?page[page.length-1]:null,freshWholeScope:false};
  }
  ids=ids.slice().sort();
@@ -142,4 +154,77 @@ function novelV6SharedVisibilityReview(request){
    return v6VisibleJoinRead(NovelV5Store,io,request,b.rootId,current);
   });
  }finally{novelV5ActiveBudget_=null;}
+}
+
+function testV6SharedVisibility(S,L,D,R){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);};
+ const file=(id,drive=null,version="1",extra={})=>({id,name:id,mimeType:"text/plain",parents:[drive||"root"],...(drive?{driveId:drive}:{}),version,trashed:false,ownedByMe:!drive,shared:!!drive,size:"3",appProperties:{},...extra});
+ function fixture(){
+  const f={heads:new Map(),objects:new Map(),seq:0,epoch:0,events:[],current:true,mode:"normal",change:"normal",hook:null};
+  f.io={digest,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,JSON.parse(JSON.stringify(v))),put:(k,v)=>{const id="o"+(++f.seq);f.objects.set(id,v);return id},get:k=>f.objects.get(k)};
+  const api={Files:{list:o=>{f.events.push(["list",o]);let r;
+   if(f.mode==="incomplete")r={incompleteSearch:true,files:[]};else if(f.mode==="invalid")r={files:[{id:"x",name:"x"}]};else if(f.mode==="cycle")r={files:[],nextPageToken:o.pageToken==="x"?"y":"x"};else if(f.mode==="expired"&&o.pageToken)throw Object.assign(Error("page token expired"),{code:400});
+   else r=o.pageToken==="p2"?{files:[file("outside","Z"),file("individual",null,"1",{ownedByMe:false,shared:true})]}:o.pageToken==="p1"?{files:[],nextPageToken:"p2"}:{files:[file("owner"),file("member","A")],nextPageToken:"p1"};
+   if(f.hook)f.hook();return r;
+  }},Changes:{getStartPageToken:o=>{f.events.push(["start",o]);return {startPageToken:"c0"};},list:(t,o)=>{f.events.push(["changes",t,o]);if(f.change==="expired")throw Object.assign(Error("expired"),{code:410});if(f.change==="unresolved")return {changes:[{fileId:"outside"}],newStartPageToken:"c2"};if(f.change==="member")return {changes:[{changeType:"drive",driveId:"A"}],newStartPageToken:"c2"};
+   if(f.change==="update"&&t==="c1")return {changes:[{fileId:"outside",file:file("outside","Z","2")},{fileId:"individual",removed:true}],nextPageToken:"c2"};
+   if(f.change==="update"&&t==="c2")return {changes:[{fileId:"member",removed:true,file:{id:"member"}},{fileId:"owner",file:file("owner",null,"2",{trashed:true})}],newStartPageToken:"c3"};
+   if(f.change==="restore")return {changes:[{fileId:"individual",file:file("individual",null,"3",{ownedByMe:false,shared:true})}],newStartPageToken:"c4"};
+   if(f.change==="emptyAdvance")return {changes:[],newStartPageToken:"c9"};
+   return {changes:[],newStartPageToken:"c1"};
+  }},Drives:{list:()=>{throw Error("visible census must not need membership roster")}}};
+  const b={folderId:"control",writerId:"writer",rootId:"root",ownerApproved:true,mode:"RULE_METADATA_ONLY",pageSize:100,sharedMetadataApproved:true,sharedVisibilityApproved:true};
+  const provider=v6VisibleMetadataProvider(api,R,b);
+  f.step=()=>v6VisibleInventoryStep(S,L,R,f.io,provider,{current:()=>f.current,epoch:()=>"e"+(++f.epoch)});
+  f.state=()=>S.build(f.io,"v6_shared_visible").load()?.state;
+  f.until=pred=>{for(let i=0;i<20;i++){if(pred())return;f.step();}throw Error("fixture convergence")};
+  f.put=(scope,rows,header={})=>{const store=S.build(f.io,scope),old=store.load();return store.transaction(old?.state.revision??null,()=>({schema:1,scope,revision:old?old.state.revision+1:0,epoch:"e",phase:"LIVE",complete:true,rows,receipts:{},...header}));};
+  f.bucket=id=>{const st=S.build(f.io,"v6_shared_visible"),full=st.load();if(!full)return null;for(let i=0;i<16;i++)if(st.loadShard(i).state.rows[id])return i;return null;};
+  return f;
+ }
+ let f=fixture();ok("visibility baseline acquired before enumeration",f.step().visibleProgress.phase==="LIST"&&f.events[0][0]==="start"&&f.events[0][1].supportsAllDrives===true);
+ f.step();ok("first user corpus page incomplete",f.state().phase==="LIST"&&!f.state().complete);f.step();ok("empty nonterminal user page preserved",f.state().listCursor==="p2"&&!f.state().complete);f.step();ok("terminal list requires replay",f.state().phase==="REPLAY"&&!f.state().complete);
+ f.step();ok("full replay includes nonmember drive file and ordinary direct share",f.state().complete&&f.state().rows.outside.driveId==="Z"&&f.state().rows.individual.originMeta.ownedByMe===false&&f.state().rows.owner);
+ ok("user corpus explicitly includes shared drives and no known-folder filter",f.events.filter(e=>e[0]==="list").every(e=>e[1].corpora==="user"&&!e[1].driveId&&e[1].includeItemsFromAllDrives===true&&e[1].supportsAllDrives===true&&e[1].q==="trashed = false"&&e[1].fields.includes("appProperties")));
+ ok("user changes include direct shares outside My Drive and corpus removals",f.events.filter(e=>e[0]==="changes").every(e=>e[2].restrictToMyDrive===false&&e[2].includeItemsFromAllDrives&&e[2].includeRemoved&&e[2].includeCorpusRemovals&&!e[2].driveId));
+ const before=f.seq,rev=f.state().revision;f.change="emptyAdvance";ok("empty replay advances bound sidecar without self-generated checkpoint",f.step().status==="VISIBLE_CURSOR_OBSERVED"&&f.seq===before&&f.state().revision===rev&&f.io.head("v6_shared_visible_empty_cursor").cursor==="c9");f.step();ok("next invocation reads effective cursor",f.events.at(-1)[1]==="c9"&&f.seq===before);
+ f=fixture();f.until(()=>f.state()?.complete);f.change="update";ok("nonterminal live changes never marked complete",f.step().visibleProgress.phase==="CHANGE_REPLAY"&&!f.state().complete);
+ ok("version and removal reason persisted",f.state().rows.outside.version==="2"&&f.state().rows.individual.visibilityEvent==="CORPUS_REMOVAL_REASON_UNKNOWN");
+ f.step();ok("corpus removal with accessible metadata distinct from trash",f.state().rows.member.visibilityEvent==="CORPUS_REMOVAL_WITH_FILE_METADATA"&&f.state().rows.owner.visibilityEvent==="TRASHED_OBSERVED"&&f.state().complete);
+ f.change="restore";f.step();ok("re-observed file gets new metadata without old tombstone",f.state().rows.individual.version==="3"&&f.state().rows.individual.status==="DISCOVERED_UNCLASSIFIED"&&!f.state().rows.individual.visibilityEvent);
+ f.change="member";ok("membership event forces independent rescan",f.step().status==="VISIBLE_MEMBERSHIP_RESCAN_REQUIRED"&&f.state().phase==="RESCAN_REQUIRED"&&!f.state().complete&&f.state().rows.individual.version==="3");f.change="normal";f.step();ok("restart new epoch retains prior rows",f.state().phase==="LIST"&&f.state().rows.individual.version==="3"&&!f.state().rosterRefreshRequired);
+ f=fixture();f.step();f.mode="incomplete";const h=f.io.head("v6_shared_visible");ok("incomplete search rejected without cursor advance",fails(f.step)&&S.canonical(h)===S.canonical(f.io.head("v6_shared_visible")));f.mode="invalid";ok("invalid live metadata rejected",fails(f.step)&&S.canonical(h)===S.canonical(f.io.head("v6_shared_visible")));
+ f.mode="normal";f.hook=()=>{f.current=false};ok("late control revocation prevents commit",fails(f.step)&&S.canonical(h)===S.canonical(f.io.head("v6_shared_visible")));
+ f=fixture();f.mode="cycle";f.until(()=>f.state()?.phase==="RESCAN_REQUIRED");ok("multi-page token cycle detected",!f.state().complete);
+ f=fixture();f.step();f.step();f.mode="expired";ok("expired list token invalidates and retains history",f.step().visibleProgress.phase==="RESCAN_REQUIRED"&&f.state().rows.owner);
+ f=fixture();f.until(()=>f.state()?.complete);f.change="expired";ok("expired change token invalidates without discarding sources",f.step().visibleProgress.phase==="RESCAN_REQUIRED"&&f.state().rows.outside);
+ f=fixture();f.until(()=>f.state()?.complete);f.change="unresolved";const old=f.io.head("v6_shared_visible");ok("unresolved live change cannot advance",fails(f.step)&&S.canonical(old)===S.canonical(f.io.head("v6_shared_visible")));
+ const row=(id,drive=null,v="1",extra={})=>({id,name:id,mime:"text/plain",version:v,parents:[drive||"root"],driveId:drive,shortcut:null,epoch:"e",status:"DISCOVERED_UNCLASSIFIED",originMeta:{ownedByMe:!drive,shared:!!drive,trashed:false,size:"3",tags:{}},...extra});
+ const entry=(id,visible=true,generation=1)=>({id,visible,generation,seenRound:1,status:visible?"LIVE":"NOT_OBSERVED"});
+ const roster={scope:"v6_shared_roster",phase:"DISPATCH",rows:{A:entry("A"),B:entry("B",false)}},visible={scope:"v6_shared_visible",phase:"LIVE",complete:true,revision:3,epoch:"e",rows:{same:row("same","A"),conflict:row("conflict","A","3"),outside:row("outside","Z"),individual:row("individual",null,"1",{originMeta:{ownedByMe:false,shared:true,trashed:false,tags:{}}}),tag:row("tag",null,"1",{originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{novelV6Writer:"fake"}}}),gone:row("gone","B","1",{status:"UNAVAILABLE_KEEP_HISTORY",visibilityEvent:"CORPUS_REMOVAL_REASON_UNKNOWN"})}},user={scope:"inventory_user",phase:"LIVE",complete:true,revision:4,epoch:"e",rows:{individual:visible.rows.individual,owner:row("owner")}},member={scope:"v6_shared_drive_A",membership:1,phase:"LIVE",complete:true,revision:5,epoch:"e",rows:{same:row("same","A"),conflict:row("conflict","A","2"),memberOnly:row("memberOnly","A")}},lost={scope:"v6_shared_drive_B",membership:1,phase:"LIVE",complete:true,revision:6,epoch:"e",rows:{gone:row("gone","B")}};
+ const scopes=[user,visible,member,lost].map(state=>({scope:state.scope,state})),req={bucket:0,after:null,limit:200},pin="a".repeat(64);
+ const joined=v6VisibleJoinPage(S,roster,scopes,req,pin,"root"),by=id=>joined.page.find(x=>x.id===id);
+ ok("union uses file ID once, with all origin observations",joined.totalUniqueIds===8&&by("same").observations.length===2&&by("same").status==="MULTI_CORPUS_SAME_METADATA"&&by("individual").observations.length===2);
+ ok("version conflict remains two versions, not overwritten",by("conflict").status==="METADATA_CONFLICT_REVIEW"&&by("conflict").observations.map(x=>x.version).join(",")==="3,2");
+ ok("nonmember item explicitly visible outside roster",by("outside").visibility==="VISIBLE_OUTSIDE_MEMBER_ROSTER"&&by("outside").disposition==="SHARED_OR_UNCERTAIN_AI_REVIEW");
+ ok("member-only observation does not imply direct share",by("memberOnly").visibility==="MEMBER_SCOPE_OBSERVED");
+ ok("lost member metadata historical even if old ledger was LIVE",by("gone").status==="HISTORY_ONLY"&&by("gone").observations.some(o=>o.visibilityEvent==="CORPUS_REMOVAL_REASON_UNKNOWN")&&by("gone").observations.every(o=>!o.observed));
+ ok("managed tags and owner metadata cannot grant publication or content reads",by("tag").disposition==="MANAGED_TAG_REVIEW"&&joined.page.every(x=>!x.publicAuthorized&&!x.contentReadAuthorized)&&joined.freshWholeScope===false);
+ ok("partial roster not called complete membership visibility",v6VisibleJoinPage(S,{...roster,phase:"ROSTER"},scopes,req,pin,"root").page.find(x=>x.id==="outside").visibility==="VISIBLE_ROSTER_UNCONFIRMED");
+ ok("scope subset explicitly non-global",v6VisibleJoinPage(S,roster,scopes.slice(0,3),req,pin,"root").unselectedMemberScopes===1&&!v6VisibleJoinPage(S,roster,scopes.slice(0,3),req,pin,"root").allKnownMemberScopesIncluded);
+ const p1=v6VisibleJoinPage(S,roster,scopes,{...req,limit:2},pin,"root");ok("pagination bound to fixed pointer pin",p1.page.length===2&&fails(()=>v6VisibleJoinPage(S,roster,scopes,{...req,after:p1.nextAfter},pin,"root"))&&v6VisibleJoinPage(S,roster,scopes,{...req,after:p1.nextAfter,pin},pin,"root").page.length===6);
+ const altered={...member,rows:{bad:row("bad","Z")}};ok("corrupt cross-drive member observation rejected",fails(()=>v6VisibleJoinPage(S,roster,[...scopes.slice(0,2),{scope:member.scope,state:altered}],req,pin,"root")));
+ f=fixture();f.put("v6_shared_roster",roster.rows,{phase:"DISPATCH",round:1});f.put(user.scope,user.rows);f.put(visible.scope,visible.rows);f.put(member.scope,member.rows,{membership:1});f.put(lost.scope,lost.rows,{membership:1});
+ const q={bucket:f.bucket("same"),limit:1,after:null},result=v6VisibleJoinRead(S,f.io,q,"root",()=>true);
+ ok("actual sharded union read retains matching ID",result.totalUniqueIds>=1&&result.scopes.length===4&&result.allKnownMemberScopesIncluded);
+ f.put(visible.scope,{...visible.rows,same:row("same","A","8")});
+ ok("readback pointer change invalidates prior pin",fails(()=>v6VisibleJoinRead(S,f.io,{...q,pin:result.pin},"root",()=>true)));
+ ok("private report control revocation rejected",fails(()=>v6VisibleJoinRead(S,f.io,q,"root",()=>false)));
+ f=fixture();const big=Object.fromEntries(Array.from({length:17},(_,i)=>["D"+i,entry("D"+i)]));f.put("v6_shared_roster",big,{phase:"DISPATCH",round:1});
+ const list=v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null},"root",()=>true);
+ ok("too many scopes explicit review and bounded private scope list",list.status==="VISIBLE_JOIN_SCOPE_LIMIT_REVIEW"&&list.driveIds.length===16&&list.scopeCount===17&&list.nextScopeAfter);
+ const tail=v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null,scopeAfter:list.nextScopeAfter,rosterPin:list.rosterPin},"root",()=>true);
+ ok("scope list continuation fixed roster",tail.driveIds.length===1&&tail.nextScopeAfter===null);
+ ok("explicit subset never claims complete union",v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null,driveIds:list.driveIds},"root",()=>true).unselectedMemberScopes===1);
+ return out;
 }
