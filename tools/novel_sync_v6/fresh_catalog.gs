@@ -17,7 +17,7 @@ function v6FreshCatalogFromPlan(plan,jobs){
  }
  const approvedRoute=jobs.filter(j=>j.kind==="ROUTE").length,approvedMirror=jobs.length-approvedRoute,routeRows=plan.kinds.DRIVE_REPRESENTATION||0,gitPaths=plan.kinds.GIT_PATH||0;
  if(approvedRoute>routeRows||approvedMirror>gitPaths||reports.size!==approvedMirror)throw Error("V6_CATALOG_DENOMINATOR");
- return {rows:jobs.map(j=>({job:j,report:j.kind==="MIRROR"?reports.get(j.path):null})),denominators:{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length}};
+ return {rows:jobs.map(j=>({job:JSON.parse(JSON.stringify(j)),report:j.kind==="MIRROR"?reports.get(j.path):null})),denominators:{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length}};
 }
 function buildV6FreshCatalog(S,io,binding){
  const scope="v6_byte_audit_catalog",storage="v6_byte_audit",maxChars=768*1024,maxPages=8,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),ref=x=>x&&id(x.id)&&hex(x.sha256)&&Object.keys(x).sort().join(",")==="id,sha256",same=(a,b)=>S.canonical(a)===S.canonical(b);
@@ -34,7 +34,7 @@ function buildV6FreshCatalog(S,io,binding){
    seen.add(j.key);
    const p=j.kind==="ROUTE"?j.rep?.path:j.path;
    if(typeof p!=="string"||!p.startsWith("小說/")||p.length>1800||p.split("/").some(t=>!t||t==="."||t===".."||t.startsWith("."))||/[\\\u0000-\u001f\u007f]/.test(p))throw Error("V6_CATALOG_PATH");
-   if(j.gitEntry&&(!sha(j.gitEntry.sha)||j.gitEntry.path!==p||!int(j.gitEntry.size)))throw Error("V6_CATALOG_GIT_ENTRY");
+   if(j.gitEntry&&(!sha(j.gitEntry.sha)||j.gitEntry.path!==p||j.gitEntry.type==="blob"&&!int(j.gitEntry.size)||j.gitEntry.size!==undefined&&j.gitEntry.size!==null&&!int(j.gitEntry.size)))throw Error("V6_CATALOG_GIT_ENTRY");
    if(j.kind==="ROUTE"){
     routes++;
     if(r!==null||!j.source||!id(j.source.id)||typeof j.source.version!=="string"||!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(j.rep.key)||j.key!==io.digest(JSON.stringify(["ROUTE",j.source.id,j.rep.key])))throw Error("V6_CATALOG_ROUTE");
@@ -105,7 +105,8 @@ function testV6FreshCatalog(S){
  ok("wrong source hash rejected",fails(()=>cache.publish(old,pin,head,1,{...c,rows:[c.rows[0],{...c.rows[1],job:{...route,key:job.key.slice(0,-1)+"0"}}]},()=>true)));
  ok("missing or malformed report refused",fails(()=>cache.publish(old,pin,head,1,{...c,rows:[{...c.rows[0],report:{driveCount:2,driveIds:["copy"]}},c.rows[1]]},()=>true)));
  ok("oversize row safely bypassed without pointer mutation",cache.publish(old,pin,head,1,{...c,rows:[{...c.rows[0],job:{...job,extra:"x".repeat(768*1024)}},c.rows[1]]},()=>true).status==="BYPASS_CAPACITY"&&heads.get("v6_byte_audit_catalog").ref.id===old.ref.id);
- const m=JSON.parse(objects.get(old.ref.id));objects.set(m.pages[0].id,"tampered");ok("tampered cache payload fails closed",fails(()=>cache.load(pin,head,1,60000)));
+ ok("unsupported route Git tree remains a diagnostic rather than blocking the cache",cache.publish(old,pin,head,1,{...c,rows:[c.rows[0],{...c.rows[1],job:{...route,gitEntry:{path,type:"tree",mode:"040000",sha:"e".repeat(40)}}}]},()=>true).status==="BUILT");
+ const m=JSON.parse(objects.get(heads.get("v6_byte_audit_catalog").ref.id));objects.set(m.pages[0].id,"tampered");ok("tampered cache payload fails closed",fails(()=>cache.load(pin,head,1,60000)));
  ok("missing required authoritative identity rejected",fails(()=>v6FreshCatalogPin(S,io,{...identity,artifactPins:{}},policy,head)));
  return out;
 }
