@@ -261,7 +261,13 @@ function testV6LibraryAudit(S,core,format){
   const ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},artifactView={verifiedBinding:true,writerId:"writer",folderId:"raw",receipts:{stage}};
   return {snapshot:{ledger,binding:b,observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView},table,head,tree:{truncated:false,tree:[g(path)]},placementRows:{base:{...stage,kind:"VERIFIED_D2G_BASELINE",verified:true,blob,commit:head},mirror:{kind:"MIRROR_PATH_OBSERVED",path,id:"copy",parentId:"chapter",version:"1",blob,sha256:sha,bytes:3,sourceCommit:head}},bindings:{transfer,placement:b},excluded:["raw","pj","tj","mirror"]};
  }
- const run=x=>createV6LibraryAudit(core,format).plan(x),find=(p,k)=>p.rows.find(x=>x.kind===k),change=fn=>{const x=fixture();fn(x);return run(x);};
+ const verifyProjection=x=>{
+  const planner=createV6LibraryAudit(core,format),full=planner.plan(x),projection=planner.candidatePlan(x);
+  const expected=full.rows.filter(r=>["DRIVE_REPRESENTATION","GIT_PATH"].includes(r.kind)).map(r=>r.kind==="DRIVE_REPRESENTATION"?{kind:r.kind,status:r.status,sourceId:r.sourceId,version:r.version,representation:r.representation,path:r.path,expectedMime:r.expectedMime,stageStatus:r.stageStatus}:{kind:r.kind,status:r.status,path:r.path,driveCount:r.driveCount,driveIds:r.driveIds});
+  if(S.canonical(projection.rows)!==S.canonical(expected)||S.canonical(projection.kinds)!==S.canonical(full.kinds)||S.canonical(projection.counts)!==S.canonical(full.counts)||projection.metadataRows!==full.rows.length||projection.coverage.freshByteReadback!==false)throw Error("candidate projection differs from complete report");
+  return {full,projection};
+ };
+ const run=x=>verifyProjection(x).full,find=(p,k)=>p.rows.find(x=>x.kind===k),change=fn=>{const x=fixture();fn(x);return run(x);};
  let p=run(fixture());ok("route receipt metadata match is not fresh byte proof",find(p,"DRIVE_REPRESENTATION").status==="ROUTE_RECEIPT_METADATA_MATCH"&&p.overall==="PARTIAL"&&p.coverage.freshByteReadback===false);
  ok("mirror path receipt independently matched",find(p,"GIT_PATH").status==="MIRROR_RECEIPT_METADATA_MATCH");
  function repaired(x,strip=false){
@@ -290,12 +296,19 @@ function testV6LibraryAudit(S,core,format){
  ok("truncated tree rejected",fails(()=>change(x=>x.tree.truncated=true)));
  ok("duplicate tree rejected",fails(()=>change(x=>x.tree.tree.push(g(path)))));
  ok("empty replay does not reset report",S.canonical(run(fixture()))===S.canonical(change(x=>{x.snapshot.ledger.revision=2;x.snapshot.observed.inventoryRevision=2;})));
+ let pair=verifyProjection(fixture());ok("projection retains exact two candidate kinds and all denominator counts",pair.projection.rows.length===2&&pair.projection.metadataRows>pair.projection.rows.length);
+ const bulk=fixture();for(let i=0;i<1000;i++){let id="history"+i;bulk.snapshot.ledger.rows[id]={id,status:"UNAVAILABLE_KEEP_HISTORY",epoch:"e"};}
+ pair=verifyProjection(bulk);ok("1000 history rows counted but not retained or sorted by candidate projection",pair.projection.rows.length===2&&pair.projection.metadataRows===pair.full.rows.length&&pair.projection.kinds.DRIVE_HISTORY===1000);
+ const repeated=fixture();repeated.tree.tree=[];for(let i=0;i<1000;i++)repeated.tree.tree.push(g("小說/Test/other/"+i+".txt"));
+ pair=verifyProjection(repeated);ok("many equal-content alternate paths preserve exact route status and denominator",pair.projection.rows.find(r=>r.kind==="DRIVE_REPRESENTATION").status==="CONTENT_ELSEWHERE_RECEIPT_MATCH"&&pair.full.rows.find(r=>r.kind==="DRIVE_REPRESENTATION").alternateCount===1000);
+ const native=fixture();native.snapshot.ledger.rows.doc.mime="application/vnd.google-apps.document";native.snapshot.ledger.rows.doc.name="121_章";pair=verifyProjection(native);ok("native coverage remains counted without retaining its diagnostic detail",pair.projection.kinds.NATIVE_COVERAGE===1&&pair.projection.rows.every(r=>r.kind!=="NATIVE_COVERAGE"));
  return out;
 }
 function testV6LibraryAuditPages(S){
  const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},b={writerId:"writer",rootId:"root",journalFolderId:"pj"},options={inputPin:"a".repeat(64),pageSize:2,allowInitialize:true},plan={authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",overall:"PARTIAL",coverage:{freshByteReadback:false},head:"b".repeat(40),routeRevision:1,epoch:"e",rows:[{kind:"x",status:"a"},{kind:"x",status:"b"},{kind:"x",status:"c"}],counts:{a:1,b:1,c:1},kinds:{x:3}};
  function fixture(){const f={heads:new Map(),objects:new Map(),seq:0,allowed:true};f.io={digest,head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(k,v)=>{const id="obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};f.open=()=>buildV6LibraryAuditPages(S,f.io,b);f.step=(p=plan,o=options,guard=()=>f.allowed)=>f.open().step(p,o,guard);return f;}
  let f=fixture();ok("initialization explicit",fails(()=>f.step(plan,{...options,allowInitialize:false})));
+ ok("candidate projection cannot be published as a full library report",fails(()=>f.step({...plan,projection:"BYTE_CANDIDATE_ONLY",metadataRows:100})));
  ok("seal precedes report writes",f.step().status==="AUDIT_STORE_INITIALIZED"&&f.seq===0&&f.open().latest()===null);
  ok("bounded first page not complete",f.step().status==="AUDIT_SNAPSHOT_PROGRESS"&&f.open().latest().page.end===2&&f.open().latest(true)===null);
  const first=f.open().latest();ok("next invocation resumes",f.step().status==="AUDIT_SNAPSHOT_RECORDED"&&f.open().latest(true).page.previousPage.id===first.ref.id);
