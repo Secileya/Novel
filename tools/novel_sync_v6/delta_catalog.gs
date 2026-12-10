@@ -6,7 +6,7 @@ function v6DeltaRoutePolicyPin(S,io,snapshot,policyPin){
 }
 /* Conservative closure over current parent edges. Deleted/missing parents
  * are keys too; a newly present ancestor invalidates its dependent sources.
- * Affected includes changed sources, ancestors and every current descendant. */
+ * Affected includes every changed ID and every current descendant. */
 function v6DeltaAffectedIds(rows,diff,maxIds){
  if(!diff||diff.status!=="DELTA"||!Array.isArray(diff.changedIds)||!Number.isSafeInteger(maxIds)||maxIds<1)return null;
  const affected=new Set(diff.changedIds);
@@ -21,9 +21,9 @@ function v6DeltaAffectedIds(rows,diff,maxIds){
  for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[]){if(affected.has(child))continue;affected.add(child);if(affected.size>maxIds)return null;queue.push(child);}
  return affected;
 }
-function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null){
+function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null,cacheCandidates=false){
  core.validate(routes);
- const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0,shardReused:0};
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0,shardReused:0,candidateReused:0,candidateComputed:0};
  // Callers supply immutable rows from a single verified snapshot.
  function metaKey(m){
   if(!m||typeof m!=="object"||!validId(m.id))return null;
@@ -53,7 +53,7 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null){
    if(next[m.id])return next[m.id].route;
    const old=prior[m.id];
    if(old&&hex(old.metaKey)&&hex(old.ancestorKey)&&hex(old.key)){
-    next[m.id]=clean(old);metaMemo.set(m,old.metaKey);stats.routeReused++;stats.shardReused++;return next[m.id].route;
+    next[m.id]=clean(old);delete next[m.id].candidates;metaMemo.set(m,old.metaKey);stats.routeReused++;stats.shardReused++;return next[m.id].route;
    }
   }
   const mk=metaKey(m),ak=mk&&lineage(m,folders);
@@ -62,7 +62,7 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null){
   if(current&&current.key===key)return current.route;
   const old=own(prior,id)?prior[id]:null;
   if(old&&old.key===key&&old.metaKey===mk&&old.ancestorKey===ak){
-   next[id]=clean(old);stats.routeReused++;return next[id].route;
+   next[id]=clean(old);delete next[id].candidates;stats.routeReused++;return next[id].route;
   }
   const route=core.resolve(table,m,folders);stats.routeComputed++;
   next[id]={id,key,metaKey:mk,ancestorKey:ak,route:clean(route),format:null};
@@ -77,7 +77,24 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null){
   }
   row.format=clean(format.plan(m,route));stats.formatComputed++;planned.add(row.id);return row.format;
  }
- return {core:{...core,resolve},format:{...format,plan},rows:()=>next,stats};
+ function rememberCandidate(g,job){
+  if(!cacheCandidates)return;
+  const row=next[g.sourceId];if(!row)return;
+  if(!row.candidates)row.candidates=Object.create(null);
+  row.candidates[g.representation]={g:clean(g),job:clean(job)};
+ }
+ function reuseCandidate(g,r,report,gitEntry,stage){
+  if(!cacheCandidates||!(affected instanceof Set)||affected.has(r.id)||!next[r.id])return null;
+  const row=next[r.id],old=prior[r.id]?.candidates?.[g.representation],j=old?.job;
+  if(!old||!j||!same(old.g,g))return null;
+  const rep=row.format?.representations?.find(x=>x.key===g.representation&&x.path===report.path&&x.mime===report.expectedMime);
+  const src={id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null};
+  const priority=report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0;
+  if(!rep||j.kind!=="ROUTE"||j.key!==JSON.stringify(["ROUTE",r.id,rep.key])||!same(j.rep,rep)||!same(j.source,src)||!same(j.stage,stage)||!same(j.gitEntry,gitEntry)||j.priority!==priority)return null;
+  const job=clean(j);rememberCandidate(g,job);stats.candidateReused++;return job;
+ }
+ function computedCandidate(g,job){if(cacheCandidates){stats.candidateComputed++;rememberCandidate(g,job);}}
+ return {core:{...core,resolve},format:{...format,plan},rows:()=>next,stats,reuseCandidate,computedCandidate};
 }
 function buildV6DeltaRouteStore(S,io,binding){
  const scope="v6_byte_audit_delta_routes",storage="v6_byte_audit",N=16,MAX=768*1024,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,ref=x=>x&&id(x.id)&&hex(x.sha256)&&Object.keys(x).sort().join(",")==="id,sha256",same=(a,b)=>S.canonical(a)===S.canonical(b);
