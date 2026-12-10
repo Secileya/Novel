@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 4c79e9ab084acd276be3b3f7ef20ce87142ec2a7. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 3a63bae598be951c563d82c02c971bd6af0da5dd. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -123,8 +123,23 @@ function build(io,scope){
   if(canonical(io.head(scope))!==canonical(current.ptr))throw Error("checkpoint diff current pointer changed");
   return {status:"DELTA",reason:null,changedBuckets:changed.length,changedIds:[...ids].sort()};
  }
+ // The verified header is kept inside this store instance only. The
+ // complete current shards still undergo normal identity and digest reads.
+ const verifiedHeaders=new WeakMap();
  function load(){return loadSelected(null);}
- function loadHeader(){return loadSelected(new Set());}
+ function loadHeader(){
+  const h=loadSelected(new Set());
+  if(h)verifiedHeaders.set(h,JSON.parse(canonical({ptr:h.ptr,manifest:h.manifest})));
+  return h;
+ }
+ function loadFromHeader(h){
+  const trusted=h&&verifiedHeaders.get(h);
+  if(!trusted)throw Error("checkpoint unverified header");
+  if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
+  const full=loadSelected(null,trusted);
+  if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
+  return full;
+ }
  function loadShard(i){if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]));}
  function scan(fn){if(typeof fn!=='function')throw Error('scan callback required');var h=loadHeader();if(!h)return fn(null,null);return fn(h.state,i=>{if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]),h).state;});}
  function transact(expected,selected,fn){
@@ -153,7 +168,7 @@ function build(io,scope){
  function selectedKeys(keys){if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');return new Set(keys.map(bucket));}
  function loadKeys(keys){return loadSelected(selectedKeys(keys));}
  function transactionKeys(expected,keys,fn){return transact(expected,selectedKeys(keys),fn);}
- return {load,loadHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys};
+ return {load,loadHeader,loadFromHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys};
 }
 return {build,canonical};
 })();
@@ -985,7 +1000,7 @@ function config(c,scriptId){
  if(!c||c.enabled!==true||c.metadataScopeApproved!==true||c.writerId!==scriptId||!validId(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!validId(x))||c.scope!=='user'||c.mode!=='METADATA_ONLY'||c.pageSize!==undefined&&(!Number.isSafeInteger(c.pageSize)||c.pageSize<1||c.pageSize>1000))throw Error('explicit isolated metadata config required');
  return c;
 }
-function withStore(S,io,fn){
+function withStore(S,io,fn,readOnly=false){
  // All state reads and mutations are performed under the one writer lock.
  // Store transactions use a lock adapter that is reentrant only inside this
  // invocation. Do not let other scripts share the writer storage folder.
@@ -1013,11 +1028,12 @@ function withStore(S,io,fn){
    return unwrap(result);
   }
   var adapted={
-   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),loadKeys:keys=>unwrap(store.loadKeys(keys)),shardCount:store.shardCount,diffRows:(previous,current,maxBuckets,maxIds)=>store.diffRows(previous,current,maxBuckets,maxIds),
+   load:()=>{if(!readOnly)return unwrap(store.load());if(base)return unwrap(store.loadFromHeader(base));if(io.head('inventory_user')!==null)throw Error('read-only inventory pointer changed');return null;},loadHeader:()=>unwrap(base),loadKeys:keys=>unwrap(store.loadKeys(keys)),shardCount:store.shardCount,diffRows:(previous,current,maxBuckets,maxIds)=>store.diffRows(previous,current,maxBuckets,maxIds),
    scan:fn=>store.scan((st,read)=>fn(st?unwrapState(st,base):null,read?i=>unwrapState(read(i),base):null)),
-   transaction:(rev,fn)=>acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
-   transactionKeys:(rev,keys,fn)=>acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
+   transaction:(rev,fn)=>{if(readOnly)throw Error('read-only inventory store');return acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null))));},
+   transactionKeys:(rev,keys,fn)=>{if(readOnly)throw Error('read-only inventory store');return acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base)))));},
    advanceEmpty:(rev,previous,next)=>{
+    if(readOnly)throw Error('read-only inventory store');
     var latest=base,effective=unwrap(latest);
     if(latest&&JSON.stringify(io.head('inventory_user'))!==JSON.stringify(latest.ptr))throw Error('manifest pointer changed');
     if(!latest||latest.state.revision!==rev||latest.state.phase!=='LIVE'||!latest.state.complete||effective.state.changeCursor!==previous||typeof next!=='string'||!next||next.length>4096)throw Error('empty cursor CAS mismatch');
