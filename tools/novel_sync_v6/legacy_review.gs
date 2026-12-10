@@ -75,3 +75,41 @@ function testV6LegacyReview(){
  test("no authorization from hints alone",()=>v6LegacyReviewPlan({authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",head:H,rows:[]},{h:hint},[]).length===0);
  return {passed:tests.filter(t=>t.pass).length,total:tests.length,tests};
 }
+
+/* Explicit private owner entry; no trigger, no journal mutation.
+ * legacyReviewApproved extends read scope only to the exact imported legacy
+ * ID at its independently observed private mirror path, never ordinary sources. */
+function novelV6LegacyReviewPreview(path){
+ const props=PropertiesService.getScriptProperties(),S=NovelV5Store,read=k=>JSON.parse(props.getProperty(k)||"null"),same=(x,y)=>S.canonical(x)===S.canonical(y),cfg=read("NOVEL_V6_RUNTIME_CONFIG"),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),b=cfg?.bindings;
+ if(typeof path!=="string"||path.length>1800||!cfg||cfg.writerId!==ScriptApp.getScriptId()||cfg.isolated!==true||cfg.auditApproved!==true||cfg.byteAuditApproved!==true||cfg.legacyReviewApproved!==true||novelV5ActiveBudget_||!b?.git||b.git.repository!=="Secileya/Novel"||b.git.branch!=="main"||!inv||inv.writerId!==cfg.writerId||inv.rootId!==b.transfer.rootId||!same(inv.v6TransferBinding,b.transfer)||!same(inv.v6PlacementBinding,b.placement)||!same(inv.v6NativeBinding||null,b.native||null)||!same(inv.v6NativeEvidenceBinding||null,b.nativeEvidence||null))throw Error("V6_LEGACY_REVIEW_AUTHORITY");
+ const limit=Math.min(8*1024*1024,b.transfer.maxBytes,b.placement.maxBytes,b.git.maxBytes),maxBytes=cfg.byteAuditMaxBytes===undefined?Math.min(4*1024*1024,limit):cfg.byteAuditMaxBytes;
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>limit)throw Error("V6_LEGACY_REVIEW_LIMIT");
+ const retry="NOVEL_V6_LEGACY_REVIEW_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:75000,fetch:220,drive:300,blob:180});
+ const out=status=>({authority:"PRIVATE_LEGACY_REVIEW_ONLY",overall:"PARTIAL",status,freshByteReadback:false,adoptionApproved:false,repairApproved:false});
+ novelV5ActiveBudget_=budget;
+ try{
+  const store=novelV5PrivateIO_(b.placement.journalFolderId,cfg.writerId);let held=false;
+  return store.lock(()=>{held=true;try{
+   const name="NOVEL_V6_RUNTIME_JOBS_BINDING",current=()=>held&&same(read("NOVEL_V6_RUNTIME_CONFIG"),cfg)&&same(read("NOVEL_RULE_INVENTORY_CONFIG"),inv);
+   if(!current())return out("LEGACY_INPUT_CHANGED");
+   const table=novelV6FixedControl_(name,budget,()=>held),route=novelV6ReadRouteTable_(()=>held,false),snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement,true),git=novelV6PinnedGitFromV3_(maxBytes,budget),head=git.head(),tree=novelV6ReadingTreeAt_(head),excluded=v6RuntimeExcludedIds(b,inv,props);
+   const core=createRuleCore(),format=createV6FormatPolicy(),plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded}),jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded),candidate=v6LegacyReviewPlan(plan,snap.placementRows,jobs).find(c=>c.path===path);
+   if(!candidate)return out("NO_APPROVED_LEGACY_REVIEW_CANDIDATE");
+   const denied=new Set(excluded),r=snap.ledger.rows[candidate.hint.objectId];
+   // Independently reject control/managed objects, not merely sensitive names.
+   if(!r||denied.has(r.id)||core.managedArtifact(r,snap.artifactView))return out("LEGACY_OBJECT_SCOPE_REVIEW");
+   const seen=new Set([r.id]);let q=r;
+   while(q.id!==b.placement.mirrorId){
+    if(seen.size>32||!Array.isArray(q.parents)||q.parents.length!==1||q.originMeta?.ownedByMe!==true||q.originMeta?.shared!==false||q.originMeta?.trashed!==false||q.driveId)return out("LEGACY_OBJECT_SCOPE_REVIEW");
+    const parent=q.parents[0];if(seen.has(parent)||denied.has(parent)&&parent!==b.placement.mirrorId)return out("LEGACY_OBJECT_SCOPE_REVIEW");seen.add(parent);q=snap.ledger.rows[parent];if(!q)return out("LEGACY_OBJECT_SCOPE_REVIEW");
+   }
+   const guard=()=>{budget.check();if(!current())return false;const t=novelV6FixedControl_(name,budget,()=>held);if(!t||t.digest!==table.digest||!same(novelV6ReadRouteTable_(()=>held,false).seal,route.seal))return false;snap.recheck();return git.head()===head;};
+   const ro={lock:()=>{throw Error("V6_LEGACY_REVIEW_NESTED_LOCK");},get:()=>{throw Error("V6_LEGACY_REVIEW_NO_JOURNAL");},put:()=>{throw Error("V6_LEGACY_REVIEW_READ_ONLY");}},privateIO=novelV6GasPrivateIO_({read:()=>null},ro,budget),mirrorIO=novelV6DrivePlacementIO_(b.placement,{read:()=>null},ro,budget,git);
+   const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";};
+   const locateMirror=p=>{for(const x of b.placement.anchor)if(!ownerOnly(x.id))return {status:"MIRROR_ANCESTOR_PERMISSION_REVIEW"};return createV6Placement().locate({rootMatches:mirrorIO.rootMatches,meta:mirrorIO.meta,children:(parent,name)=>{const q=mirrorIO.children(parent,name);return q.complete&&q.items.some(m=>m.mime==="application/vnd.google-apps.folder"&&!ownerOnly(m.id))?{complete:false,items:[]}:q;}},b.placement,p);};
+   const env={canonical:S.canonical,maxBytes,authorized:guard,head:git.head,locateMirror,ownerOnly,locateGit:git.locate,readGit:p=>nsGitBytes_(p.blob),gitBlob:git.gitBlob,readMirror:mirrorIO.readDestination,digestBytes:privateIO.digestBytes};
+   budget.reserve({fetch:30,drive:30,blob:9},12000);
+   return verifyV6LegacyReview(env,candidate);
+  }finally{held=false;}});
+ }finally{novelV5ActiveBudget_=null;}
+}
