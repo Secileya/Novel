@@ -122,14 +122,25 @@ function buildV6DeltaRouteStore(S,io,binding){
   const buckets=Array.from({length:N},()=>Object.create(null));
   for(const [k,r] of Object.entries(rows)){const i=bucket(k);validateRow(k,r,i);buckets[i][k]=r;}
   const pages=buckets.map((rows,i)=>Object.keys(rows).length?{schema:1,binding,pin,bucket:i,rows}:null);
-  if(pages.some(p=>p&&S.canonical(p).length>MAX))return {status:"BYPASS_CAPACITY",writtenBuckets:0};
+  // The optional positive-candidate cache must never crowd out the smaller
+  // pure route cache. Prune only oversize buckets, preserving other buckets.
+  let candidateOmittedBuckets=0,candidateOmittedRows=0;
+  for(const page of pages){
+   if(!page||S.canonical(page).length<=MAX)continue;
+   let removed=0;
+   for(const [id,row] of Object.entries(page.rows))if(row.candidates!==undefined){
+    const copy={...row};delete copy.candidates;page.rows[id]=copy;removed++;
+   }
+   if(removed){candidateOmittedBuckets++;candidateOmittedRows+=removed;}
+   if(S.canonical(page).length>MAX)return {status:"BYPASS_CAPACITY",writtenBuckets:0,candidateOmittedBuckets,candidateOmittedRows};
+  }
   if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:0};
   let changed=0;const shards=pages.map((p,i)=>{const old=prior.shards[i];if(!p){if(old)changed++;return null;}const r=put(p,MAX,old);if(!old||r.id!==old.id)changed++;return r;});
-  if(prior.status==="REUSE"&&!changed&&(inventory===null||prior.inventory))return {status:"UNCHANGED",writtenBuckets:0};
+  if(prior.status==="REUSE"&&!changed&&(inventory===null||prior.inventory))return {status:candidateOmittedBuckets?"UNCHANGED_CANDIDATES_PRUNED":"UNCHANGED",writtenBuckets:0,candidateOmittedBuckets,candidateOmittedRows};
   const m={schema:1,binding,pin,createdAt:prior.createdAt,count:Object.keys(rows).length,shards,...(inventory?{inventory}:{})},r=put(m,16384);
   if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:changed};
   const h={schema:1,binding,pin,createdAt:prior.createdAt,ref:r};io.setHead(scope,h);if(!same(io.head(scope),h))throw Error("V6_DELTA_POINTER_READBACK");
-  return {status:"PUBLISHED",writtenBuckets:changed};
+  return {status:candidateOmittedBuckets?"PUBLISHED_CANDIDATES_PRUNED":"PUBLISHED",writtenBuckets:changed,candidateOmittedBuckets,candidateOmittedRows};
  }
  return {load,publish};
 }
@@ -195,5 +206,15 @@ function testV6ShardInventoryDelta(S){
  ok("malformed dependency graph conservatively falls back",v6DeltaAffectedIds({a:{id:"a"}},{status:"DELTA",changedIds:["x"]},100)===null);
  store.transaction(3,()=>state(4,moved.state.rows,"new_epoch"));let newer=store.load();ok("epoch change forces full fallback",store.diffRows(moved.ptr,newer,16,100).status==="FULL_REQUIRED");
  ok("stored old state immutable",same(base.state.rows,rows)&&!!bad);
+ const routeCache=buildV6DeltaRouteStore(S,io,"a".repeat(64)),pin="b".repeat(64),hash="c".repeat(64),make=(id,extra={})=>({id,key:hash,metaKey:hash,ancestorKey:hash,route:{status:"ROUTED"},format:{status:"PLANNED"},...extra}),large=make("doc",{candidates:{RAW:{g:{},job:{padding:"x".repeat(768*1024)}}}}),small=make("peer",{candidates:{RAW:{g:{},job:{key:"small"}}}});
+ let cp=routeCache.load(pin,1000,60000),rr=routeCache.publish(cp,pin,{doc:large,peer:small},()=>true,newer.ptr);
+ ok("oversize optional candidate cache prunes only its bucket and still publishes route memo",rr.status==="PUBLISHED_CANDIDATES_PRUNED"&&rr.candidateOmittedBuckets===1&&rr.candidateOmittedRows===1);
+ cp=routeCache.load(pin,2000,60000);
+ ok("capacity fallback retains pure route and unaffected candidate bucket",!!cp.rows.doc.route&&!cp.rows.doc.candidates&&cp.rows.peer.candidates.RAW.job.key==="small");
+ rr=routeCache.publish(cp,pin,{doc:large,peer:small},()=>true,newer.ptr);
+ ok("repeated oversize optional candidate prunes without extra writes",rr.status==="UNCHANGED_CANDIDATES_PRUNED"&&rr.writtenBuckets===0);
+ const oldPointer=heads.get("v6_byte_audit_delta_routes");
+ rr=routeCache.publish(cp,pin,{doc:make("doc",{route:{status:"ROUTED",padding:"x".repeat(768*1024)}})},()=>true,newer.ptr);
+ ok("oversize pure route still fails safely without changing cache pointer",rr.status==="BYPASS_CAPACITY"&&same(heads.get("v6_byte_audit_delta_routes"),oldPointer));
  return out;
 }
