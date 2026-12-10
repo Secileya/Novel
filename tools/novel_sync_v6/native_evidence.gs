@@ -152,7 +152,12 @@ function buildV6NativeEvidenceJournal(S,storage,b){
  const scope="v6_native_evidence",seal=storage.digest(S.canonical({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId})),store=S.build({...storage,lock:fn=>fn()},scope);let held=false;
  function header(){if(!held)throw Error("V6_EVIDENCE_LOCK");const h=store.loadHeader(),p=storage.head(scope+"_binding");if(!h||h.state.binding!==seal||!p||p.digest!==seal)throw Error("V6_EVIDENCE_JOURNAL_BINDING");return h;}
  function lock(fn){if(held)throw Error("V6_EVIDENCE_NESTED");return storage.lock(()=>{held=true;try{if(!store.loadHeader()&&!storage.head(scope+"_binding")&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));storage.setHead(scope+"_binding",{digest:seal});}header();return fn();}finally{held=false;}});}
- function get(k){if(!hex(k))throw Error("V6_EVIDENCE_JOURNAL_KEY");const h=header(),r=store.loadKeys([k]);if(!r||r.state.revision!==h.state.revision)throw Error("V6_EVIDENCE_JOURNAL_RACE");return r.state.rows[k]||null;}
+ function getMany(keys){
+  if(!Array.isArray(keys)||keys.length>1024||new Set(keys).size!==keys.length||keys.some(k=>!hex(k)))throw Error("V6_EVIDENCE_JOURNAL_KEYS");
+  const h=header(),r=store.loadKeys(keys);if(!r||r.state.revision!==h.state.revision)throw Error("V6_EVIDENCE_JOURNAL_RACE");
+  return keys.map(k=>r.state.rows[k]||null);
+ }
+ function get(k){return getMany([k])[0];}
  function put(k,v){
   if(!hex(k)||!v||v.key!==k||!id(v.objectId)||!id(v.sourceId)||v.objectId===v.sourceId||!hex(v.sha256)||!Number.isSafeInteger(v.bytes)||v.bytes<1||v.bytes>8*1024*1024||v.name!=="V6_EVIDENCE_"+k||!["STRUCTURE","IMAGE","REVISION_INDEX","REVISION_DOCX"].includes(v.kind)||!["WRITE_INTENT","VERIFIED"].includes(v.phase)||v.phase==="VERIFIED"&&!/^[0-9]{1,40}$/.test(v.copyVersion||"")||S.canonical(v.summary).length>131072)throw Error("V6_EVIDENCE_JOURNAL_ROW");
   const h=header(),old=get(k),base=x=>{const y={...x};delete y.phase;delete y.copyVersion;return S.canonical(y);};
@@ -161,7 +166,7 @@ function buildV6NativeEvidenceJournal(S,storage,b){
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});
   if(S.canonical(get(k))!==S.canonical(v))throw Error("V6_EVIDENCE_JOURNAL_READBACK");
  }
- return {lock,get,put};
+ return {lock,get,getMany,put};
 }
 
 function novelV6NativeEvidence_(b,privateIO,journal,budget,job){
@@ -189,6 +194,7 @@ function testV6EvidenceJournal(build,S){
  const storage={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{const k="j"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)},b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",allowInitialize:true},k="a".repeat(64),r={key:k,objectId:"object",sourceId:"source",sourceVersion:"7",sha256:"b".repeat(64),bytes:7,name:"V6_EVIDENCE_"+k,kind:"STRUCTURE",summary:{},phase:"WRITE_INTENT"};
  let j=build(S,storage,b);j.lock(()=>j.put(k,r));j=build(S,storage,{...b,allowInitialize:false});
  ok("durable intent survives new invocation",j.lock(()=>j.get(k).phase==="WRITE_INTENT"));
+ ok("bounded batch lookup distinguishes absent receipts",j.lock(()=>j.getMany([k,"c".repeat(64)])[0].phase==="WRITE_INTENT"&&j.getMany(["c".repeat(64)])[0]===null));
  j.lock(()=>j.put(k,{...r,phase:"VERIFIED",copyVersion:"1"}));
  ok("verified receipt immutable",j.lock(()=>fail(()=>j.put(k,{...r,phase:"VERIFIED",copyVersion:"2"}))));
  ok("bound writer/folder cannot change",fail(()=>build(S,storage,{...b,folderId:"other",allowInitialize:false}).lock(()=>true)));
