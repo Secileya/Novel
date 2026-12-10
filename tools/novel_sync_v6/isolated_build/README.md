@@ -1,24 +1,25 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：4c79e9ab084acd276be3b3f7ef20ce87142ec2a7。第三十四批第一階段完成固定清冊分片差量、依賴閉包、可選正候選重用及容量保護。37 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
+源碼固定提交：3a63bae598be951c563d82c02c971bd6af0da5dd。第三十四批第二階段完成固定清冊 header 單次讀取、內容相同分片的候選目錄重用、精簡候選報告與當輪索引共用、收據 head/seal 再核驗。37 個允許模組；生成分檔不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | ade5032e0d5307e49a96b52c4e17a2dd7f20f986 |
-| Code2.gs | 2bb53accf4ddcdb332ddcbae726166a36a4e9f65 |
-| Code3.gs | aea42478071fff86295ca9782fec8aa9f21a524a |
+| Code1.gs | ee606cf77dd735bf72f1931654231974c6aeb453 |
+| Code2.gs | e55166f943b1adb7cbb265cfc32dc6953dcef4f9 |
+| Code3.gs | fec80969386a271041f3f381db336847d0a4e51b |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定 42b479c056c7bf784cb8c8e969bda0da2670f2f0，讀回後去除各自生成標頭、按 build.cjs 的標準標頭及雙換行接合，載入 868568 UTF16 units，標準完整 Code.gs SHA256 788c70c9918fc55261cbb3f9987addb8e16ffefa2191f3181831bf08ea65e340。37 模組順序相符；初次完整讀回逐模組核對時發現四個舊生成模組末端少一個 LF，已修正並讀回；此後固定源碼差分僅三個模組，均再次逐字核對。437/437 本輪相關離線/mock（36 新增、401 回歸；既有 runtime 測試另增欄位），不是所有歷史測試重跑或 GAS 真實驗收。不可與舊 V3 或歷史 V5 混用。
+固定生成 70e4948a1c1a860d2ef884ebf2851a73f34f11c2；三分檔讀回後以 build.cjs 標準標頭及模組雙換行接合，883045 UTF16 units，標準 Code.gs SHA256 46dc7c93981288d097ed7b8fb1d1d8eb7932a99e24209d17c9c1ed309ffc175d。37 模組順序相符，8 變動模組逐字一致，未變動模組沿用上一批已驗證內容。467/467 本輪相關離線/mock（30 新增、437 回歸；另更新既有 runtime 測試）。另以第三十四批第一階段原始完整 planner 為獨立對照，25 組案例新舊完整結果逐項一致、精簡報告統計與所需資料列一致。不是全部歷史測試重跑、實際 GAS 驗收或正式部署。不可與舊 V3 或歷史 V5 混用。
 
-## 第三十四批第一階段：清冊分片及候選差量（現行）
+## 第三十四批第二階段（現行）
 
-- 沿用已固定 checkpoint store，diffRows 比較不可變 manifest 的 16 個 shard digest，只讀有差異的舊分片；現行完整清冊已讀並重驗。變動 ID 及現行父子邊閉包包含新增、移除、移動、改名、父層/缺失祖先、權限變化。舊 manifest/shard 不可讀、epoch 不同、超過變更桶或 ID 界線、圖不完整均回退原 metadata/祖先指紋方式；現行 pointer 改變拒絕，不能重用失效清冊。
-- freshDeltaCatalogEnabled:true 是基礎；freshDeltaShardEnabled:true 單獨啟用分片差量。freshDeltaMaxChangedBuckets 預設 4（1..16），freshDeltaMaxAffectedIds 預設 2048（1..200000），沿用原 6h 完整刷新期限（可配置）。freshDeltaCandidateReuseEnabled:true 另行 opt-in，且須啟用分片差量，才重用曾核定的正候選。未變 source/祖先、原 policy/epoch/artifact pins、當輪完整 claim/report、精確候選描述、rep、Git entry、stage、priority 全部匹配才可重用；未通過當輪報告者不保留候選。
-- 當輪完整 library plan 及 automaticDrive 使用同一 invocation 內的同一 claim index；不跨輪重用權限。Mirror scope policy 單次編譯而非每個 Git 路徑重新驗證。全局碰撞與未解決 route 仍完整重驗；未變動源也可能因新章節競爭而失效。
-- 候選快取與純路由快取共用 16 個 768Ki UTF16 chars 的既有分片；過大桶只剝除該桶正候選，其他桶保留。若純路由仍超限則 BYPASS_CAPACITY，不改 pointer。重複超限無變動不新增 checkpoint；health 僅公開 candidateOmittedBuckets/Rows、shardReused、candidateReused/Computed、changedBuckets、affectedIds 與狀態，無原件路徑或內容。
-- 合成 1000 來源單份修改：與獨立全量 plan/candidate 完全一致，route/format 及正候選皆重用999/重算1；純 route memo 的 digest 呼叫 5005→10。正候選全開的序列化 memo 839031→1494181 UTF16 chars（+78.1%），不含實際 provider 儲存/配額及總時間。固定清冊一桶修改舊 manifest+一個舊 shard 讀2次，同 manifest 讀0次，header-only 舊 manifest 讀1次。四個容量測試涵蓋保留其他桶、重跑無寫入、純路由仍超限；第一版測試資料 doc/other 恰落同桶，改 peer 後通過。沒有額外模組、正式部署、V3、原稿、Canon、實際授權/trigger 或費用變更。
-- 限制：現行清冊、receipts、全局 claim/report、候選枚舉及統計分母仍完整讀取/重組；此版是計算差量和舊分片選擇性讀取，尚非端到端 O(changes)，未完成完整報告分片增量或真實 GAS 配額/吞吐/隔離雙向驗收。候選快取預設關閉，不要求作者安裝中間候選。
+- checkpoint store 的 loadFromHeader 只接受同一 store instance 已驗證的 header token，內部固定不可變 manifest；前後核對 current pointer，完整16分片仍逐一讀取、驗身及核對 digest；read-only inventory adapter 禁止 transaction/transactionKeys/advanceEmpty。整次清冊載入從18物件讀取減至17（含1 manifest+16 shards）。不使用跨 invocation RAM/CacheService、不省略任何當輪分片權限或內容核驗。
+- readV6ArtifactBindings 持有各 journal head/seal 的固定觀測值，claim freshness 前後重核，變動直接拒絕，不依靠舊 receipt 授權；仍完整讀取各 journal 收據與驗證當輪 private folder。
+- freshCatalogEnabled:true 且 freshCatalogShardIdentityEnabled:true 時，額外 cache reuse pin 以全部16個清冊 shard SHA256、epoch、現行 artifact exact pins、policy、Git head 綁定。完整清冊和 provider freshness 已獨立核對，才允許 cache HIT；標頭/游標變動而 shard bytes 完全相同可重用候選，不會延長既有到期時間。任何分片、epoch、收據 pin、policy 或 Git 變動失效。原精確 manifest-based catalogPin 仍用於 coverage snapshot context，不能以 reuse pin 代替當輪核驗。20 個合成 header-only revisions：20 HIT、40 cache object reads、0 次額外候選/樹重建；不代表整輪零 provider calls。
+- freshCandidateProjectionEnabled:true 時，BYTE_AUDIT/FRESH_COVERAGE 使用 candidatePlan：保留 DRIVE_REPRESENTATION、GIT_PATH 兩種派工需要的最少欄位，仍建立全局 claim、碰撞、未解決 route、完整狀態 counts/kinds 與 metadataRows；不保留或排序其他診斷列，不計算僅供完整報告顯示的已確認衝突版本及封存數、完整 alternate 路徑清單。完整 AUDIT 報告原樣保留，發布器明確拒絕 projection。候選 catalog 重驗分母、kind 與 status sums；任何少列/多列或不符分母拒絕。
+- 同一 invocation 的 candidate planner 與候選生成器透過確切 plan/snapshot/tree/core/format/table 身分共用 folders/git/stages，無跨輪權限或索引重用；新 health 欄位 reportRows、metadataRows、reportMode 僅計數/狀態。
+- 合成歷史偏多案例：1004→2 保留列，108821→1068 UTF16 chars；合成1000原稿、1000 stage、1000 mirror、1000歷史、1000 Git 路徑（5000完整報告列）：2000投影列，2384344→409709 UTF16 chars（減82.8%），完整分母仍5000。這是報告保留/序列化量，不是實際 GAS 速度、記憶體峰值或 Drive 計費。未變更 stage 原件、Canon、授權、正式 V3 或 trigger。
+- 仍需完整讀當輪清冊、receipts、全局 claim/report 判定與候選枚舉；不宣稱端到端 O(changes)。不為理論局部化而額外複製大量收據、削弱當輪 storage identity 或全庫分母。下一階段轉向持久批量候選及有限時間續跑、shared/native/Office 缺口、真實隔離雙向實測。所有新快取/投影 flag 預設未啟用；不要求作者安裝中間候選。
 
 ## 現有入口
 
