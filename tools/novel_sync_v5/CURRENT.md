@@ -1,5 +1,16 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十八批：逐檔fresh byte內容核驗與私人歷史證據（現行施工停點）
+
+承接第二十七批77c3dc4911d0dc197344ea9949fd376814bf7908。源碼固定2cc8a05d8548532404b7aab07e30fc6e2e0d4b3c；隔離生成c6216ed98b256bb5381c2f39159e0ddfc9df416d，含說明最新開發提交df76c072890b7c4bd3f18c400f0c9a9a6834abd1。V3正式、V5歷史候選、V6仍PARTIAL，額外費用NT$0。
+
+- 0457657/3b95105/c00808e/25166c6：新增byte_audit.gs及獨立BYTE_AUDIT lane，須auditApproved:true、byteAuditApproved:true、首次byteAuditInitialize:true並加入lane。以封印jobs JSON既有DRIVE/MIRROR明確批准與autoDrive/autoMirror核定範圍、完整user清冊/空shared roster、封印route、固定main tree、第27批snapshot plan選擇；明確deny優先，路由本身不是讀授權。來源name/parent/version、owner-only祖先、唯一claim、非managed/sensitive/derivative；privateOnly/未分類不納入。每4次至少1次全體公平輪轉、其餘優先清冊差異，持久兩個hash cursor；每次一job。仍每次全載清冊/journals及重建plan，無持久逐job最新證據索引、無全庫fresh匯總。
+- caf12ea/6fe75b3/2cc8a05：ROUTE重新讀RAW或Docs TXT/DOCX export，核source ID/version/name/mime/parent/owner-only/size及前後一致；固定Git commit/path/blob核SHA-1、實際SHA256/bytes、逐byte比較（signed/unsigned一致）。唯一當前stage receipt存在則另核owner-only/storage/ID/version/name/mime/marker/實際bytes，獨立比來源及receipt。MIRROR重新核每層owner-only、唯一完整路徑、mirror ID/version/MIME與Git實際bytes。缺失、超限、type、位置、重複等分開留待核。Native匯出bytes差異不宣告原生Docs損壞，nativeBundleComplete=false。讀取途中權限/版本/head/位置變動不推進；非deferred讀取異常可記錄無bytes REVIEW，仍須guard有效。無source/Git/mirror/Canon/transfer baseline變更，diagnostic不作採納/修復/發佈權限。
+- 私人scope v6_byte_audit獨立seal及空pointer先初始化，後續每次一immutable record，binding/jobKey/policyPin/sequence/observedAt、來源version/representation/path/Git commit/blob、各SHA256/bytes/comparison。結果schema拒raw payload、錯job/commit、無實測的相等宣稱；record讀回hash，再核config/jobs digest/route seal/snapshot freshness/head/舊pointer才推進cursor；孤立頁不刪不推進。novelV6ByteAuditLatest()/novelV6ByteAuditPrevious(ref)查私人歷史，核binding/hash/sequence。health僅sequence/kind/status/freshByteReadback/各comparison，非全庫驗收。3ee3c4d/45e18ca/db1d349：只按獨立封印及精確checkpoint metadata過濾，異常搬移/改名/共享仍待核。dcfb82d/d7dc972接runtime/build。
+- byteAuditMaxBytes預設min(4MiB,8MiB及transfer/placement/git配置上限)，可1..min(8MiB及配置上限)；RAW/Git/mirror先size，Docs export後核限制。75s合作式budget fetch220/drive300/blob180（logical calls非官方quota）；大庫與深路徑實際吞吐未證明。未涵蓋privateOnly/未分類、任意舊stage、native structure/image/revision evidence、reading全部內容、共享Drive與超限。snapshot audit和fresh evidence仍分離。私人歷史record持續累積，無自動刪除。
+- 2cc8a05 source、ceefda7/900bb89/c6216ed三分檔生成；固定c6216ed讀回組合715247 UTF16 units，5變動模組含新增byte audit逐字相符、30模組順序符合build.cjs。611/611相關offline/mock＝上輪561+本批50（fresh21、byteJournal13、candidate12、artifact2、inventory1、runtime1）。Code1 blob405d9f6e5213199f2301a0f48bf960952eca28db、Code2 fc2b05be8ff6778efb71307929add6f9e74e354d、Code3 8148285c524202b6fb3ec7a2a11ef5cb2c31a101；manifest不變。df76c07 README更新。未實跑Node CLI/GAS/真實雲端逐檔核驗/完整歷史回歸，實際adapter組合及provider quota待驗。正式V3、原稿、Canon、Drive、實際授權、trigger、費用均未修改。
+- 下一批第二十九批：legacy採納與安全錯位修復，先依新鮮證據產生可核定的採納候選，不擅自搬移/覆蓋/刪除；收斂低成本Drive增量、逐job fresh最新證據索引與全庫匯總、原生附件/shared scope、真實隔離雙向驗收與跨資料夾閱讀入口。不要求作者安裝中間候選。
+
 ## 2026-12-10｜V6 第二十七批：全庫清冊差異稽核與私人不可變分頁報告（現行施工停點）
 
 承接第二十六批04bff3977ae89344032e7b94c999d53bb3b680be。源碼固定7e00ae0d4ece3af7bed4783767da8acb2e97d2fa；隔離生成0ebd0d8231851a6d26e396650d778f298ef68fa1，含說明最新開發提交77c3dc4911d0dc197344ea9949fd376814bf7908。V3正式、V5歷史候選、V6仍PARTIAL、額外費用NT$0。
