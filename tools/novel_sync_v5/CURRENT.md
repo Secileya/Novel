@@ -1,6 +1,17 @@
 # V5 現行接續入口（2026-12-08）
 
-## 2026-12-10｜V6 第二十九批（第一階段）：舊映射採納候選與實際鏡像身分閘門（現行施工停點）
+## 2026-12-10｜V6 第二十九批（第二階段）：持久錯位候選、精確核准與保留原件的修復執行器（現行施工停點）
+
+承接第一階段 200d5b687925ccf915f14151dbbef9fe4f2b4c19；源碼固定 47d86960045fb6284b06fe6bc85f7b1fe155eaee，隔離生成 70f88be88a555d5bde885bab73882f036d4920fe，含說明 ccab5c070158176afee543dc45d5b518b1542bfd。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
+
+- 新增 legacy_repair.gs、持久候選與修復執行器；novelV6LegacyRepairCandidate(path) 須獨立核定 legacyRepairApproved 並完成舊映射匯入、現行封印與私人鏡像原始 bytes 證據，生成 candidateKey；novelV6LegacyRepairStep(path,candidateKey) 另須私人固定 jobs JSON 的 legacyRepairs 精確 path/key/createOnlyApproved:true，依原固定控制方式核定新 digest。單一手動精確路徑、非排程批量，無公開授權。一般 MIRROR 核准不能替代修復核准。
+- 每路徑一個持久 intent、預留新物件 ID、先寫 dispatch 再 create-only，原件不移動、不覆蓋、不刪除；寫前重核 authority、完整清冊、固定 Git head、原件 ID/版本/路徑及 raw bytes、目的資料夾、空位置與預留 ID。建立回應只表示 pending，須刷新 INVENTORY 再重跑精確 step，確認新物件標記、ID、父資料夾、版本、內容 SHA256/ Git blob 及原件仍在原位，原子保存 verified repair receipt 與新鏡像對應、保留 legacyOrigin。若派送後新 ID 不存在、位置或證據變化，停止待核、不盲目重建。保留舊件及歷史收據，不選 Canon。
+- 封印清冊將預留修復 ID 納入受管理物件，即使標記被剝離或搬移也不能變成新原稿；全庫 audit 對完整修復收據只表示 metadata match，不冒充 fresh proof。對 V3 包裝內容及原生特殊表示仍待獨立判定，不自動轉換或修復。
+- 32 模組、三分檔固定 70f88be88a555d5bde885bab73882f036d4920fe 組合載入 759467 UTF16 units，允許清單順序及七個變動模組逐字相符。325/325 本次相關離線/mock：legacy17、repair14、placement66、journal42、fresh21、byte journal13、candidate12、library audit23、rules55、artifact23、claim freshness9、claims11、Drive adapter19；新增22、回歸303，非全套611歷史測試重跑。首次組合測試誤傳 adapter factory 而非 instance，已更正測試參數後重跑成功。Code1 f6b40b7ef8f02d564e18b7c67696c611d79b7f1e、Code2 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045、Code3 772c3c7f897c83400878716cd697d5f96230c272；manifest 沿用。未實際安裝 Apps Script、執行真實修復或改正式 V3、原稿、Canon、Drive、trigger、授權及費用。
+
+下一步：第三十批優先處理 V3 包裝原文與 native 特殊表示的可逆證據判定，不能以去標頭或純文字相同冒充原始 bytes 等同；再改善持久候選批次與低成本增量、fresh 最新證據索引/全庫匯總、shared/native 缺口及真正隔離雙向驗收。修復全量成本、Drive 同名競態及實際中斷恢復仍待隔離實測，不能將候選或 mock 當正式部署。不要求作者安裝中間候選。
+
+## 2026-12-10｜V6 第二十九批（第一階段）：舊映射採納候選與實際鏡像身分閘門（歷史施工停點）
 
 承接第二十八批 df76c072890b7c4bd3f18c400f0c9a9a6834abd1；源碼固定 ad9a8dc3a181344b0bd82ff01e978bf3ddb0bc4b，隔離生成 d26cb703fdb7e5cfda8c10d058778908cb688203，含說明 200d5b687925ccf915f14151dbbef9fe4f2b4c19。V3正式、V6仍PARTIAL，額外費用NT$0。
 
