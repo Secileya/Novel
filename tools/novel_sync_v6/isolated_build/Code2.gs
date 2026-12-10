@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 41d6006bdcca04b4686c3c095668bae593414473. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 1aed1c90965963be6d352c3fa6d9d0e88f274f85. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -306,7 +306,7 @@ function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=fa
  return NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
   const loaded=store.load();if(!loaded)throw Error("V6_CLAIM_LEDGER_MISSING");
   const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");return verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);};
-  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,catalogIdentity:{inventory:loaded.ptr,artifactPins:artifact.catalogPins,epoch:ledger.epoch},...(auditPlacement?{placementRows:artifact.placementRows}:{})};
+  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,catalogIdentity:{inventory:loaded.ptr,artifactPins:artifact.catalogPins,epoch:ledger.epoch},diffInventory:(previous,maxBuckets,maxIds)=>{if(!held())throw Error("V6_CLAIM_LOCK");return store.diffRows(previous,loaded,maxBuckets,maxIds);},...(auditPlacement?{placementRows:artifact.placementRows}:{})};
  });
 }
 
@@ -327,6 +327,7 @@ function testV6ClaimFreshness(verify,core){
  ok("unverified or modified private replica must be inventoried",fails(()=>run({...env,changes:()=>({items:[stage],final:"c2"})}))&&fails(()=>run({...env,changes:()=>({items:[{...stage,version:"2"}],final:"c2"})},ledger,view)));
  return out;
 }
+
 
 /* novel_sync_v5/apps_script_rule_routes.gs */
 function novelV6ReadScopePolicy_(held,initialize){
