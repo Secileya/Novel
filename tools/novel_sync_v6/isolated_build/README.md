@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：47d86960045fb6284b06fe6bc85f7b1fe155eaee。第二十九批第二階段更新 Code1/2/3，新增持久修復候選、精確核准與 create-only 修復。32 個明確允許模組；生成分檔是可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：e3d3bba3dbeca77cfea0d73ab6c12ee21fec209e。第三十批新增 V3 包裝與原生文字表示核驗，更新 Code3，Code1/2 沿用第二十九批。33 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
 | Code1.gs | f6b40b7ef8f02d564e18b7c67696c611d79b7f1e |
 | Code2.gs | 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045 |
-| Code3.gs | 772c3c7f897c83400878716cd697d5f96230c272 |
+| Code3.gs | a0a09c0064677dc87df2ac787d4d2d78e6cdd476 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定 70f88be88a555d5bde885bab73882f036d4920fe 讀回、組合載入 759467 UTF16 units，32 模組順序相符，七個變動模組逐字比對。本階段 325/325 相關離線/mock（22 新增、303 回歸）；既有歷史測試數不計為本次全部實測。不是實際 Apps Script 執行、完整回歸或雲端驗收。不可與舊 V3 或歷史 V5 混用。
+三個分檔固定 95f496e61f8e7682deb36d0c85fcd7c69b5da989 讀回、組合載入 778143 UTF16 units，33 模組順序相符，四個變動模組逐字比對。第三十批 373/373 相關離線/mock（31 新增、342 回歸，另更新一項 runtime 既有測試）；非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
 
 ## 現有入口
 
@@ -24,6 +24,12 @@
 - novelV6LegacyRepairStep(path,candidateKey) 須另在原有私人固定 jobs 控制 JSON 加入 legacyRepairs:[{path,candidateKey,createOnlyApproved:true}]，同一路徑不得重複；依原固定控制流程重新核定 digest。僅批准該精確候選；原件、目的位置、Git head/原始 blob、版本、權限或控制變動均停止。不能以一般 MIRROR 核准取代。
 - 每路徑一個持久 intent、預留新 ID，先保存 dispatch 再 create-only；保留舊件，不移動、覆蓋、刪除或寫公開 Git。建立回應僅為 pending，刷新 INVENTORY 後重新執行精確 step，核驗新 ID、位置、標記、原始 bytes、原件仍在原位，原子記錄收據及新鏡像對應。若已派送但物件不存在，保留待核而不盲目重試。已完成收據歷史查詢不冒充當前 fresh proof。
 - 預留修復 ID 即使失去標記仍由封印清冊識別為受管理物件；原生/包裝格式差異不自動修復。沒有自動排程修復、真實雲端搬移或全庫修復驗收。控制、預算及實際 Drive 競態仍須隔離測試；不要安裝本中間版本。
+
+### 第三十批 V3 包裝及 native 文字表示核驗（診斷，不授權）
+
+- representation_audit.gs 依固定 V5 mirror_raw_audit.cjs / mirror_readback_audit.cjs 的已知 V3 八行標頭，核對 repository、原路徑、blob、commit 宣稱、URL、authority、marker；原始 bytes 不去 BOM、不轉 CRLF、不去尾端換行。只對實測 Git blob 與 payload 逐 byte 相符給 WRAPPED_PAYLOAD_BYTES_EXACT，另存完整包裝、標頭與 payload 的 SHA256/長度、payload blob。標頭的 commit 仍只是宣稱，未獨立證明歷史 commit/path。
+- BYTE_AUDIT 的 MIRROR 原始 bytes 差異可附 formatEvidence；native Google Docs 的私人鏡像 TXT 匯出另需 runtime nativeMirrorTextAuditApproved:true、核定 MIRROR 工作及既有 audit/byteAudit 授權、owner-only 與路徑/版本重驗。nativeMirror 與 raw mirror 欄位分立；native export 僅 BOM/CRLF 與空白行的文字診斷，保留各非空白行文字與順序，不證明原生內容、排版、圖片、附件、修訂完整。ROUTE 的 NATIVE_TEXT 亦可附表示證據。
+- Legacy preview 可顯示同 ID 舊包裝/原生表示診斷；legacy 修復候選與既有修復執行器仍只接受原始 bytes 精確相同，沒有新增採納、轉換、修復或公開授權。BYTE_AUDIT 私人歷史記錄可保留新證據，health 僅回傳狀態與 export measured 旗標，無內容。無真實雲端重測；原有私人 V3 真實案例只作歷史參考。
 
 ## 安裝前必要條件（本輪不安裝）
 
