@@ -50,7 +50,7 @@ function runV6LegacyRepair(io,candidate){
  // is held for review rather than attempting to recreate an externally deleted file.
  io.putDispatch(dispatchKey,dispatch);
  if(!same(io.get(dispatchKey),dispatch)||!allowed()||!same(io.locate(e.path),dst)||io.meta(j.objectId))return out("LEGACY_REPAIR_DISPATCH_UNCERTAIN_REVIEW");
- io.create(j,bytes,e.mime,()=>allowed()&&proof()&&same(io.get(key),j)&&same(io.get(dispatchKey),dispatch));
+ io.create(j,bytes,e.mime,()=>allowed()&&proof()&&same(io.get(key),j)&&same(io.get(dispatchKey),dispatch)&&!io.meta(j.objectId)&&same(io.locate(e.path),dst));
  // Refresh inventory before final verification; do not treat create response as proof.
  return out("LEGACY_REPAIR_CREATED_PENDING_READBACK");
 }
