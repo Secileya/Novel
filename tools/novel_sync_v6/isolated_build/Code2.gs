@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source afdff06702ad7bd8147a466c8e04a7c38589d77a. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 37f0e0d162d20db209ff69cde28b299f02501007. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -736,7 +736,7 @@ function createV6GitWriter(env,b){
   if(!current||current.blob!==wanted||current.sha256!==x.sha256)throw Error("V6_GIT_WRITE_HISTORICAL_REVIEW");
   return {...current,writeCommit:oid,previousCommit:x.expectedHead,previousBlob:prior?prior.blob:null};
  }
- return {head,readGit,readAt:at,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
+ return {head,readGit,readAt:at,inspectAt:entry,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
 }
 
 function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
