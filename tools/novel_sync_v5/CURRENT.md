@@ -2,7 +2,21 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十五批第二階段：DRIVE 私有保全、MIRROR 私人鏡像批量派工及鎖內 manifest 重用（現行施工停點）
+## 2026-12-11｜V6 第三十六批第一階段：Shared Drive 獨立名冊、持久 metadata 清冊與私人待核頁（現行施工停點）
+
+承接第三十五批第二階段 81bad79af60100f5e92fb772f9c5d5ff686d6783。固定開發分支 development/novel-sync-v6，源碼 1f7cac45c9432bf270f6272eaca1c865f6b4b97e、隔離生成 51c84822123a47b9dac3373e7fb9cf3292b0948d、含說明 f1d86a2887bb2285e8094861c212531ab8a317d2。V3 正式、V6 PARTIAL、額外費用 NT$0。本階段完成名冊可見 Shared Drive 的獨立 metadata 盤點核心及候選接入，非全共享範圍/內容/公開授權完成。
+
+- 本輪先獨立核驗第三十五批固定三分檔 blobs、37 模組，執行全部580/580相關 offline/mock；4個變動模組與固定源碼比對一致（移除 build 的 Node exports，忽略末端空白）。原標準完整 Code.gs 920110 UTF16 units / SHA256 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1 本輪重構重新計算相符。第三十五批開發和離線驗收確立，未冒充真實 GAS 吞吐/雙向驗收。
+- shared_inventory.gs 新增 v6_shared_roster、v6_shared_drive_<id> 持久名冊/每硬碟 ledger；依實際官方 Drive v3 docs，逐硬碟 corpora=drive、獨立 start/list/replay/change cursor，完整名冊分頁（含空非末頁）、每次一個名冊或 scope 步驟、公平輪轉。名冊中消失保留歷史，重入新 membership generation rescan，403/404 明確待核，cursor expiry/cycle、錯誤 scope、incompleteSearch、控制變更 fail closed；變更非末頁標 CHANGE_REPLAY，不冒充 LIVE complete。
+- 雙重 opt-in runtime 及 inventory config sharedMetadataApproved:true，SHARED_INVENTORY 可選 runtime lane，沿用既有 writer lock/owner-only storage/root/transfer/placement binding、預算不提高。runtime health 只保留有界計數和狀態，freshWholeScope:false；精確同 writer 私有 checkpoint tag 及父層等條件才能排除自己儲存物件，不以 tag 授權共享原稿或外部物件。原 verifyV6ClaimFreshness 零 shared roster guard 未放寬，仍禁止將非空共享名冊當成 owner-only 公開來源。
+- 私人 novelV6SharedInventoryReview(driveId,{after:null,limit:1..200})；後續固定 rosterRevision/inventoryRevision；報告深層祖先路徑、不可用歷史、未知來源、folder/shortcut/managed tag 待核，snapshotObserved 是歷史觀測、非真實即時 freshness；不讀內容、不搬移、不建立 route/claim、不公開。無 shared source 寫入。
+- 本輪從 Stingray Google Drive connector 直接只讀查詢 list_drives 回傳 drives:[]。僅當時該帳戶名冊，非 GAS 同授權/全共享檔證明；尚無真實非空 shared drive 樣本。正式 V3、實際 Drive、授權、trigger、原稿、Canon 均未修改。
+- 38模組生成、標準 Code.gs 947900 UTF16 units、SHA256 71c16cd71b8faa09f5c5de3b1a27fab8cecacca8bc5f202538d4555998035666；3個變動/新增生成模組固定源碼替換並經 buildV6，未變動生成模組沿用已重核前批。Code1 27dfe59739aed66d77d320ebe42058472f70202c、Code2 a5ed71f9241626c0016f43df6149cdf1bb91aa23、Code3 da4e2f65236df77fa78764fb488ecd1df7ae8905；manifest f610f8cb83d35d0b07f314d02e3019483925532b 沿用。寫入後固定生成讀回重算 SHA256 相符，實際重新執行645/645相關 offline/mock（580前批、28 shared、4 sharedRuntime、33 ruleInventory，其中1新增；33新增、612回歸）。非全部歷史測試及 GAS 真實部署。
+- 限制：本機 Git 無外網 DNS，改用 GitHub connector 固定讀取及 JS V8 runner，非 Node CLI。第一輪測試呼叫 claim freshness 函式名誤拼，改正為 verifyV6ClaimFreshness 後9/9通過；不是產品程式失敗。名冊2000項、256非末頁 token hash、scope512 hash 有界，達限停或重掃，並非任意規模吞吐保證；私人 review 仍讀完整 scope 分片。共享來源 content/route/claim、真實 quota、全部可見性和隔離雙向尚未驗收。
+
+下一步第三十六批第二階段：優先補 user corpus includeItemsFromAllDrives:true 的直接共享來源（包含可能不在會員名冊中的 Shared Drive 個別可見檔案）、與各硬碟清冊的交集/重複及來源血緣、獨立 item-level 可見性及撤權待核；以官方 Files.list / Changes.list 及實際帳戶觀測驗證不漏記。保持 owner-only 授權、禁止 metadata 合併直接取得 public write grant。其後依 SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE 完成 native/Office、閱讀品質、真實隔離雙向和正式部署。不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十五批第二階段：DRIVE 私有保全、MIRROR 私人鏡像批量派工及鎖內 manifest 重用（歷史施工停點）
 
 承接第三十五批第一階段 b040c44c6ddaec0c74b824d12b2d55b696e4a092。固定開發分支 development/novel-sync-v6，源碼 80c09335328a7dc4ee8971577c34a849ecea2ca4、隔離生成 06caf5eea09f76c7a6f1c16e92edc5cfd150af6a、含說明 81bad79af60100f5e92fb772f9c5d5ff686d6783。V3 正式、V6 仍 PARTIAL、額外費用 NT$0。本階段完成私有方向有界批次及離線整合驗收；第三十五批有界派工開發收束，不代表真實雲端批量吞吐或完整雙向同步已驗收。
 
