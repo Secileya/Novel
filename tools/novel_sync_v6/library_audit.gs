@@ -7,7 +7,7 @@ function createV6LibraryAudit(core,format){
   const {snapshot,table,tree,head,placementRows,bindings,excluded}=input||{},l=snapshot?.ledger,v=snapshot?.artifactView||{},b=snapshot?.binding,o=snapshot?.observed;
   if(!l||l.scope!=="user"||l.phase!=="LIVE"||l.complete!==true||l.rosterRefreshRequired||!o||o.inventoryRevision!==l.revision||o.epoch!==l.epoch||o.sharedRosterEmpty!==true||!b||!blob(head)||!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000||!placementRows||!bindings?.transfer||!Array.isArray(excluded))throw Error("V6_AUDIT_SCOPE_REQUIRED");
   core.validate(table);
-  const rows=[],folders=Object.create(null),live=r=>r&&r.epoch===l.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),deny=new Set(excluded),git=new Map(),byBlob=new Map(),mirrors=new Map(),stages=new Map(),baselines=new Map(),conflicts=new Map(),mirrorHistory=new Map(),archives=new Map(),reading=new Map(),claimed=new Set(),counts=Object.create(null),kinds=Object.create(null);
+  const rows=[],folders=Object.create(null),live=r=>r&&r.epoch===l.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),deny=new Set(excluded),git=new Map(),byBlob=new Map(),mirrors=new Map(),mirrorArtifacts=new Map(),stages=new Map(),baselines=new Map(),conflicts=new Map(),mirrorHistory=new Map(),archives=new Map(),reading=new Map(),claimed=new Set(),counts=Object.create(null),kinds=Object.create(null);
   const add=(m,k,x)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(x);},key=(...x)=>JSON.stringify(x);
   function emit(kind,status,x){
    if(rows.length>=200000)throw Error("V6_AUDIT_ROW_LIMIT");
@@ -61,13 +61,16 @@ function createV6LibraryAudit(core,format){
     emit("DRIVE_CONTROL","CONTROL_OR_ISOLATED_STORAGE",{...base});continue;
    }
    const managed=core.managedArtifact(r,v);
-   if(managed){emit("DRIVE_ARTIFACT",managed.status,{...base});continue;}
    if(a?.some(f=>f.id===b.mirrorId)){
     const parts=[];for(const f of a){if(f.id===b.mirrorId)break;parts.unshift(f.name);}
     const names=[...parts,r.name],safe=names.every(x=>typeof x==="string"&&x&&x!=="."&&x!==".."&&!/[\\/\u0000-\u001f]/.test(x));
     if(!safe){emit("DRIVE_MIRROR","MIRROR_PATH_REVIEW",base);continue;}
-    const path="小說/"+names.join("/");add(mirrors,path,r);continue;
+    const path="小說/"+names.join("/");
+    if(managed){add(mirrorArtifacts,path,r);emit("DRIVE_ARTIFACT",managed.status,{...base,path});}
+    else add(mirrors,path,r);
+    continue;
    }
+   if(managed){emit("DRIVE_ARTIFACT",managed.status,{...base});continue;}
    if(!a||!owner(r)){emit("DRIVE_SOURCE","SOURCE_SCOPE_OR_ANCESTRY_REVIEW",base);continue;}
    const route=core.resolve(table,r,folders);
    if(route.status!=="ROUTED"){emit("DRIVE_SOURCE",route.status,base);continue;}
@@ -109,9 +112,9 @@ function createV6LibraryAudit(core,format){
   for(const j of Object.values(placementRows))if(j.kind==="BINARY_PRIVATE_DIAGNOSTIC")emit("BINARY_DIAGNOSTIC","HISTORICAL_BINARY_DIAGNOSTIC",{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,diagnosticStatus:j.report?.status||null,sha256:j.report?.sha256||null,freshByteReadback:false});
   for(const e of git.values()){
    if(!e.path.startsWith("小說/")||e.type==="tree")continue;
-   const m=mirrors.get(e.path)||[],h=mirrorHistory.get(e.path)||[],r=m.length===1?m[0]:null,w=h.length===1?h[0]:null,read=reading.get(e.path)||[],a=archives.get(e.path)||[];
+   const m=[...(mirrors.get(e.path)||[]),...(mirrorArtifacts.get(e.path)||[])],h=mirrorHistory.get(e.path)||[],r=m.length===1?m[0]:null,w=h.length===1?h[0]:null,read=reading.get(e.path)||[],a=archives.get(e.path)||[];
    const mirrorMatch=regular(e)&&r&&w?.kind==="MIRROR_PATH_OBSERVED"&&w.path===e.path&&w.id===r.id&&w.parentId===r.parents[0]&&w.version===r.version&&w.blob===e.sha&&w.bytes===e.size&&owner(r)&&r.originMeta.size===String(e.size)&&hex(w.sha256);
-   const archiveMatches=a.filter(x=>{const q=mirrors.get(x.path)||[],d=q.length===1?q[0]:null;return d&&d.id===x.id&&d.version===x.version&&d.parents[0]===x.parentId&&owner(d)&&d.originMeta.size===String(x.bytes)&&x.blob===e.sha&&x.bytes===e.size&&hex(x.sha256)&&x.destinationReadbackVerified===true&&x.destinationLocationVerified===true;});
+   const archiveMatches=a.filter(x=>{const q=[...(mirrors.get(x.path)||[]),...(mirrorArtifacts.get(x.path)||[])],d=q.length===1?q[0]:null;return d&&d.id===x.id&&d.version===x.version&&d.parents[0]===x.parentId&&owner(d)&&d.originMeta.size===String(x.bytes)&&x.blob===e.sha&&x.bytes===e.size&&hex(x.sha256)&&x.destinationReadbackVerified===true&&x.destinationLocationVerified===true;});
    let status;
    if(!regular(e))status="GIT_ENTRY_TYPE_REVIEW";
    else if(read.length){
@@ -120,14 +123,65 @@ function createV6LibraryAudit(core,format){
    }else if(e.path.split("/").some(x=>/衍生閱讀|歷史版本/.test(x))||/_GitHub版本_[a-f0-9]{40}/.test(e.path))status="DERIVED_OR_HISTORY_PATH_REVIEW";
    else if(m.length>1)status="MIRROR_PATH_COLLISION";
    else if(!m.length)status="MIRROR_PATH_NOT_OBSERVED";
-   else if(mirrorMatch)status="MIRROR_RECEIPT_METADATA_MATCH";
+   else if(mirrorMatch&&!mirrorArtifacts.has(e.path))status="MIRROR_RECEIPT_METADATA_MATCH";
    else if(w?.kind==="LEGACY_PATH_HINT")status="LEGACY_HINT_REQUIRES_ADOPTION";
    else status="MIRROR_RECEIPT_OR_VERSION_REVIEW";
    emit("GIT_PATH",status,{path:e.path,blob:regular(e)?e.sha:null,bytes:regular(e)?e.size:null,driveCount:m.length,driveIds:m.slice(0,20).map(x=>x.id),claimedBySource:claimed.has(e.path),archiveMatches:archiveMatches.length,freshByteReadback:false});
   }
   for(const [path,items] of mirrors)if(!git.has(path))emit("DRIVE_MIRROR",items.length>1?"MIRROR_PATH_COLLISION":"MIRROR_ONLY_PATH_REVIEW",{path,driveCount:items.length,driveIds:items.slice(0,20).map(x=>x.id),freshByteReadback:false});
+  for(const [path,items] of mirrorHistory)if(!git.has(path))emit("MIRROR_HISTORY","GIT_PATH_HISTORY_ONLY",{path,receiptCount:items.length,freshByteReadback:false});
+  for(const [path,items] of reading)if(!git.has(path))emit("READING_HISTORY","READING_PATH_NOT_OBSERVED",{path,receiptCount:items.length,freshByteReadback:false});
   rows.sort((a,z)=>{const x=key(a.kind,a.sourceId||"",a.version||"",a.path||"",a.representation||"",a.objectId||""),y=key(z.kind,z.sourceId||"",z.version||"",z.path||"",z.representation||"",z.objectId||"");return x<y?-1:x>y?1:0;});
   return {authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",overall:"PARTIAL",coverage:{drive:"USER_CORPUS_METADATA",git:"PINNED_MAIN_NOVEL_TREE",sharedDrives:"EMPTY_ROSTER_OBSERVED",publicationAuthority:"NOT_ASSESSED",freshByteReadback:false},head,routeRevision:table.revision,epoch:l.epoch,rows,counts,kinds};
  }
  return {plan};
+}
+
+/* Immutable private page chain. Small head and binding in script properties.
+ * Snapshot identity depends on report content, not empty replay revisions. */
+function v6LibraryAuditSeal(S,io,b){
+ if(!b||![b.writerId,b.rootId,b.journalFolderId].every(x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x))||b.rootId===b.journalFolderId)throw Error("V6_AUDIT_BINDING");
+ const k=io.digest(S.canonical(["V6_LIBRARY_AUDIT_V1",b.writerId,b.rootId,b.journalFolderId]));if(!/^[a-f0-9]{64}$/.test(k))throw Error("V6_AUDIT_DIGEST");return k;
+}
+function v6LibraryAuditHead(S,io,b){
+ const scope="v6_library_audit",h=io.head(scope),s=io.head(scope+"_binding"),binding=v6LibraryAuditSeal(S,io,b),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ref=x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x.id)&&hex(x.sha256);
+ if(!h&&!s)return null;
+ if(!s||S.canonical(s)!==S.canonical({digest:binding})||!h||h.schema!==1||h.binding!==binding||!hex(h.generation)||!Number.isSafeInteger(h.next)||h.next<0||!Number.isSafeInteger(h.total)||h.total<0||h.total>200000||h.next>h.total||h.complete!==(h.next===h.total)||!ref(h.ref)||h.lastComplete!==null&&!ref(h.lastComplete)||h.complete&&S.canonical(h.lastComplete)!==S.canonical(h.ref))throw Error("V6_AUDIT_POINTER_OR_SEAL");
+ return h;
+}
+function buildV6LibraryAuditPages(S,io,b){
+ const scope="v6_library_audit",binding=v6LibraryAuditSeal(S,io,b),canonical=S.canonical,digest=x=>{const v=io.digest(canonical(x));if(!/^[a-f0-9]{64}$/.test(v))throw Error("V6_AUDIT_DIGEST");return v;},same=(x,y)=>canonical(x)===canonical(y);
+ function load(ref){
+  if(!ref||typeof ref.id!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(ref.id)||!/^[a-f0-9]{64}$/.test(ref.sha256||""))throw Error("V6_AUDIT_PAGE_REF");
+  const raw=io.get(ref.id);if(typeof raw!=="string"||raw.length>400000||io.digest(raw)!==ref.sha256)throw Error("V6_AUDIT_PAGE_DIGEST");
+  const p=JSON.parse(raw);
+  if(p.schema!==1||p.binding!==binding||p.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||p.overall!=="PARTIAL"||!Array.isArray(p.rows)||p.rows.length>64||!Number.isSafeInteger(p.start)||p.start<0||p.end!==p.start+p.rows.length||!Number.isSafeInteger(p.total)||p.end>p.total||p.snapshotComplete!==(p.end===p.total)||!/^[a-f0-9]{64}$/.test(p.generation||"")||p.coverage?.freshByteReadback!==false)throw Error("V6_AUDIT_PAGE_IDENTITY");
+  return p;
+ }
+ function head(){const h=v6LibraryAuditHead(S,io,b);if(h){const p=load(h.ref);if(p.generation!==h.generation||p.end!==h.next||p.total!==h.total)throw Error("V6_AUDIT_HEAD_PAGE");}return h;}
+ function step(plan,options,guard){
+  if(!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||plan.overall!=="PARTIAL"||plan.coverage?.freshByteReadback!==false||!Array.isArray(plan.rows)||plan.rows.length>200000||!options||!Number.isSafeInteger(options.pageSize)||options.pageSize<1||options.pageSize>64||typeof options.inputPin!=="string"||!/^[a-f0-9]{64}$/.test(options.inputPin)||typeof guard!=="function")throw Error("V6_AUDIT_PAGE_INPUT");
+  const generation=digest([options.inputPin,plan]),h=head();
+  if(!h&&options.allowInitialize!==true)throw Error("V6_AUDIT_INITIALIZATION_REQUIRED");
+  if(!guard())return {status:"AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
+  if(h&&h.generation===generation&&h.complete)return {status:"AUDIT_SNAPSHOT_ALREADY_RECORDED",overall:"PARTIAL",progress:{next:h.next,total:h.total,snapshotComplete:true}};
+  const resume=h&&h.generation===generation,start=resume?h.next:0,total=plan.rows.length;
+  if(resume&&h.total!==total)throw Error("V6_AUDIT_GENERATION_SIZE");
+  let end=Math.min(start+options.pageSize,total),page;
+  do{
+   page={schema:1,binding,generation,authority:plan.authority,overall:"PARTIAL",coverage:plan.coverage,head:plan.head,routeRevision:plan.routeRevision,epoch:plan.epoch,start,end,total,rows:plan.rows.slice(start,end),counts:plan.counts,kinds:plan.kinds,snapshotComplete:end===total,previousPage:resume?h.ref:null,previousGeneration:!resume&&h?h.ref:null};
+   if(canonical(page).length<=400000)break;
+   if(end<=start+1)throw Error("V6_AUDIT_PAGE_SIZE");end=Math.max(start+1,start+Math.floor((end-start)/2));
+  }while(true);
+  const raw=canonical(page),sha256=io.digest(raw),ref={id:io.put(scope,raw),sha256};
+  if(!same(load(ref),page))throw Error("V6_AUDIT_PAGE_READBACK");
+  if(!guard()||!same(v6LibraryAuditHead(S,io,b),h))return {status:"AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
+  const next={schema:1,binding,generation,next:end,total,complete:end===total,ref,lastComplete:end===total?ref:h?.lastComplete||null};
+  if(!h){io.setHead(scope+"_binding",{digest:binding});if(!same(io.head(scope+"_binding"),{digest:binding}))throw Error("V6_AUDIT_SEAL_READBACK");}
+  io.setHead(scope,next);if(!same(head(),next))throw Error("V6_AUDIT_POINTER_READBACK");
+  return {status:next.complete?"AUDIT_SNAPSHOT_RECORDED":"AUDIT_SNAPSHOT_PROGRESS",overall:"PARTIAL",progress:{next:end,total,snapshotComplete:next.complete}};
+ }
+ function latest(completeOnly=false){const h=head();return !h?null:completeOnly?(h.lastComplete?{ref:h.lastComplete,page:load(h.lastComplete)}:null):{ref:h.ref,page:load(h.ref)};}
+ function previous(ref){const p=load(ref);return {ref,page:p};}
+ return {step,latest,previous};
 }
