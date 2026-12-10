@@ -179,3 +179,45 @@ function testV6OfficePackage(){
  ok("wrong image signature remains review",auditV6BinaryPackage([1,2,3],"image/jpeg",env).status==="IMAGE_SIGNATURE_REVIEW");
  return out;
 }
+
+function v6BinaryAuditEligible(mime){return !!v6OfficeMimeKind(mime)||["image/png","image/jpeg","image/gif","image/webp"].includes(mime);}
+function auditV6PrivateStage(env,stage){
+ const out=(status,extra={})=>({status,authority:"PRIVATE_DIAGNOSTIC_ONLY",overall:"PARTIAL",...extra});
+ if(!stage||stage.status!=="PRIVATE_VERIFIED"||stage.currentSourceVerified!==true||!v6BinaryAuditEligible(stage.mime))return out("BINARY_AUDIT_NOT_APPLICABLE");
+ const old=env.journal.lock(()=>env.journal.getBinaryAudit(stage));
+ const observed=env.privateIO.lock(()=>{
+  const io=env.privateIO,b=env.binding,j=io.getJournal(stage.key);
+  if(!env.authorized()||!io.checkBinding(b)||!io.control(stage.sourceId,b)||!j||j.status!=="PRIVATE_VERIFIED"||j.key!==stage.key||j.sourceId!==stage.sourceId||j.sourceVersion!==stage.sourceVersion||j.objectId!==stage.objectId||j.destinationVersion!==stage.destinationVersion||j.representation!==stage.representation||j.sha256!==stage.sha256||j.bytes!==stage.bytes||j.mime!==stage.mime||j.path!==stage.proposedPath)return null;
+  const source=io.meta(stage.sourceId);if(!source||source.version!==stage.sourceVersion||source.trashed!==false)return null;
+  const r=io.readPrivate(stage.objectId,b),m=r?.meta;
+  if(!m||m.id!==stage.objectId||m.version!==stage.destinationVersion||m.name!==j.name||m.mime!==stage.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||JSON.stringify(m.parents)!==JSON.stringify([b.folderId])||m.appProperties?.novelV6Intent!==stage.key||m.appProperties?.novelV6Writer!==b.writerId||!env.ownerOnly(m.id)||!r.bytes||r.bytes.length!==stage.bytes||env.auditEnv.digestBytes(r.bytes)!==stage.sha256)return null;
+  if(old)return old.report;
+  return auditV6BinaryPackage(r.bytes,stage.mime,env.auditEnv);
+ });
+ if(!observed)return out("BINARY_AUDIT_STAGE_REVIEW");
+ if(!env.authorized())return out("BINARY_AUDIT_AUTHORITY_CHANGED");
+ const record=env.journal.lock(()=>env.authorized()?env.journal.saveBinaryAudit(stage,observed):null);
+ if(!record)return out("BINARY_AUDIT_AUTHORITY_CHANGED");
+ return out(record.report.status,{persisted:true,readbackVerified:true,previousDiagnostic:!!old,complete:false});
+}
+function novelV6BinaryAuditStage_(stage,privateIO,binding,journal,budget,authorized){
+ return auditV6PrivateStage({privateIO,binding,journal,authorized,auditEnv:novelV6BinaryAuditEnvironment_(budget),ownerOnly:id=>{
+  const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";
+ }},stage);
+}
+function testV6BinaryStageAudit(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},sha="a".repeat(64),raw=[137,80,78,71,13,10,26,10],stage={status:"PRIVATE_VERIFIED",authority:"PRIVATE_STAGE_ONLY",sourceId:"source",sourceVersion:"7",objectId:"obj",destinationVersion:"1",representation:"RAW",key:sha,sha256:sha,bytes:8,mime:"image/png",proposedPath:"小說/Test/a.png",currentSourceVerified:true},binding={writerId:"writer",folderId:"private"};
+ function fixture(){const f={record:null,allowed:true,owner:true,version:"1",sourceVersion:"7",reads:0,bytes:raw,receipt:{...stage,path:stage.proposedPath,name:"raw.png"}};
+  const privateIO={lock:fn=>fn(),getJournal:()=>f.receipt,checkBinding:()=>true,control:()=>({privateApproved:true}),meta:()=>({version:f.sourceVersion,trashed:false}),readPrivate:()=>{f.reads++;return {meta:{id:"obj",version:f.version,name:"raw.png",mime:stage.mime,ownedByMe:true,shared:false,trashed:false,parents:["private"],appProperties:{novelV6Intent:sha,novelV6Writer:"writer"}},bytes:f.bytes};}};
+  const env={privateIO,binding,authorized:()=>f.allowed,ownerOnly:()=>f.owner,auditEnv:{digestBytes:b=>b===raw?sha:"b".repeat(64),check:()=>{}},journal:{lock:fn=>fn(),getBinaryAudit:()=>f.record,saveBinaryAudit:(s,report)=>f.record={report}}};
+  f.run=()=>auditV6PrivateStage(env,stage);return f;
+ }
+ let f=fixture();ok("verified private stage audited and persisted",f.run().status==="IMAGE_SIGNATURE_VERIFIED"&&f.record.report.complete===false);
+ ok("repeat diagnostic still reads current stage bytes",f.run().previousDiagnostic===true&&f.reads===2);
+ f.version="2";ok("modified stage never reuses old proof",f.run().status==="BINARY_AUDIT_STAGE_REVIEW");
+ f=fixture();f.bytes=[1,2,3,4,5,6,7,8];ok("stage hash mismatch no diagnostic saved",f.run().status==="BINARY_AUDIT_STAGE_REVIEW"&&!f.record);
+ f=fixture();f.owner=false;ok("owner-only permission necessary",f.run().status==="BINARY_AUDIT_STAGE_REVIEW");
+ f=fixture();f.allowed=false;ok("revoked configuration no binary read",f.run().status==="BINARY_AUDIT_STAGE_REVIEW"&&f.reads===0);
+ f=fixture();f.sourceVersion="8";ok("changed original does not produce current diagnostic",f.run().status==="BINARY_AUDIT_STAGE_REVIEW");
+ return out;
+}
