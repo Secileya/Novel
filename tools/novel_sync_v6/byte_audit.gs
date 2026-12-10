@@ -148,6 +148,7 @@ function v6ByteAuditHead(S,io,b){
  if(!h&&!s)return null;
  if(!h||!s||S.canonical(s)!==S.canonical({digest:binding})||h.schema!==1||h.binding!==binding||!Number.isSafeInteger(h.sequence)||h.sequence<0)throw Error("V6_BYTE_AUDIT_POINTER");
  if(h.sequence===0){if(S.canonical(h)!==S.canonical({schema:1,binding,sequence:0,cursor:null,ref:null}))throw Error("V6_BYTE_AUDIT_EMPTY");return h;}
+ if(h.indexRef!==undefined&&!ref(h.indexRef))throw Error("V6_BYTE_AUDIT_INDEX_POINTER");
  if(!ref(h.ref)||!h.cursor||!hex(h.cursor.pin)||!Number.isSafeInteger(h.cursor.dispatches)||h.cursor.dispatches<1||![h.cursor.all,h.cursor.review].every(x=>x===null||hex(x)))throw Error("V6_BYTE_AUDIT_CURSOR_POINTER");
  return h;
 }
@@ -171,12 +172,13 @@ function v6ValidateByteAuditResult(r,job=null,head=null){
  return true;
 }
 function buildV6ByteAuditJournal(S,io,b){
- const scope="v6_byte_audit",binding=v6ByteAuditSeal(S,io,b),same=(x,y)=>S.canonical(x)===S.canonical(y),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ const scope="v6_byte_audit",binding=v6ByteAuditSeal(S,io,b),same=(x,y)=>S.canonical(x)===S.canonical(y),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),index=buildV6FreshIndex(S,io,binding);
  function load(ref){
   if(!ref||typeof ref.id!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(ref.id)||!hex(ref.sha256))throw Error("V6_BYTE_AUDIT_REF");
   const raw=io.get(ref.id);if(typeof raw!=="string"||raw.length>24000||io.digest(raw)!==ref.sha256)throw Error("V6_BYTE_AUDIT_RECORD_DIGEST");
   const r=JSON.parse(raw);
   if(r.schema!==1||r.binding!==binding||!Number.isSafeInteger(r.sequence)||r.sequence<1||!hex(r.jobKey)||!hex(r.policyPin)||!Number.isSafeInteger(r.observedAt)||r.observedAt<0||r.result?.authority!=="PRIVATE_BYTE_DIAGNOSTIC_ONLY"||r.result.overall!=="PARTIAL"||r.result.publicationAuthority!=="NOT_ASSESSED"||r.result.nativeBundleComplete!==false||typeof r.result.freshByteReadback!=="boolean")throw Error("V6_BYTE_AUDIT_RECORD");
+  if(r.jobWitness!==undefined&&!hex(r.jobWitness))throw Error("V6_BYTE_AUDIT_WITNESS");
   v6ValidateByteAuditResult(r.result);return r;
  }
  function head(){const h=v6ByteAuditHead(S,io,b);if(h?.ref){const r=load(h.ref);if(r.sequence!==h.sequence||r.policyPin!==h.cursor.pin||![h.cursor.all,h.cursor.review].includes(r.jobKey))throw Error("V6_BYTE_AUDIT_HEAD_RECORD");}return h;}
@@ -191,22 +193,27 @@ function buildV6ByteAuditJournal(S,io,b){
   const h=head();
   if(!selected||!same(h,selected.previous)||!h||!hex(selected.job.key)||!hex(selected.cursor.pin)||![selected.cursor.all,selected.cursor.review].includes(selected.job.key)||result?.authority!=="PRIVATE_BYTE_DIAGNOSTIC_ONLY"||result.overall!=="PARTIAL"||result.publicationAuthority!=="NOT_ASSESSED"||result.nativeBundleComplete!==false||!Number.isSafeInteger(observedAt)||observedAt<0)throw Error("V6_BYTE_AUDIT_COMMIT_INPUT");
   v6ValidateByteAuditResult(result,selected.job,selected.job.gitHead||null);
+  if(!hex(selected.job.witness))throw Error("V6_BYTE_AUDIT_JOB_WITNESS");
   if(!Number.isSafeInteger(h.sequence+1))throw Error("V6_BYTE_AUDIT_SEQUENCE");
   if(guard()!==true)return {status:"BYTE_AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
-  const r={schema:1,binding,sequence:h.sequence+1,jobKey:selected.job.key,policyPin:selected.cursor.pin,observedAt,result,previous:h.ref};
+  const r={schema:1,binding,sequence:h.sequence+1,jobKey:selected.job.key,jobWitness:selected.job.witness,policyPin:selected.cursor.pin,observedAt,result,previous:h.ref};
   const raw=S.canonical(r);if(raw.length>24000)throw Error("V6_BYTE_AUDIT_RECORD_LIMIT");
   const ref={id:io.put(scope,raw),sha256:io.digest(raw)};
   if(!same(load(ref),r))throw Error("V6_BYTE_AUDIT_RECORD_READBACK");
   if(guard()!==true||!same(v6ByteAuditHead(S,io,b),h))return {status:"BYTE_AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
-  const n={schema:1,binding,sequence:r.sequence,cursor:selected.cursor,ref};io.setHead(scope,n);if(!same(head(),n))throw Error("V6_BYTE_AUDIT_COMMIT_READBACK");
+  const indexRef=index.update(h.indexRef||null,h.sequence,r,ref);
+  if(guard()!==true||!same(v6ByteAuditHead(S,io,b),h))return {status:"BYTE_AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
+  const n={schema:1,binding,sequence:r.sequence,cursor:selected.cursor,ref,indexRef};io.setHead(scope,n);if(!same(head(),n))throw Error("V6_BYTE_AUDIT_COMMIT_READBACK");
   return {status:"BYTE_AUDIT_RECORDED",overall:"PARTIAL",byteAudit:{sequence:n.sequence,kind:result.kind,resultStatus:result.status,freshByteReadback:result.freshByteReadback,routeComparison:result.routeComparison,stageComparison:result.stageComparison,mirrorComparison:result.mirrorComparison,stageStatus:result.stageStatus||null,gitStatus:result.gitStatus||null,mirrorStatus:result.mirrorStatus||null,formatStatus:result.formatEvidence?.status||null,nativeExportMeasured:!!result.nativeMirror}};
  }
  function latest(){const h=head();return h?.ref?{ref:h.ref,record:load(h.ref)}:null;}
  function previous(ref){const r=load(ref);if(!r.previous){if(r.sequence!==1)throw Error("V6_BYTE_AUDIT_CHAIN");return null;}const p=load(r.previous);if(p.sequence!==r.sequence-1)throw Error("V6_BYTE_AUDIT_CHAIN");return {ref:r.previous,record:p};}
- return {init,select,record,latest,previous};
+ function latestFor(key){const h=head(),entry=h&&index.lookup(h.indexRef||null,h.sequence,key);if(!entry)return null;const r=load(entry.record);if(r.jobKey!==key||r.jobWitness!==entry.witness||r.policyPin!==entry.policyPin||r.sequence!==entry.sequence||r.observedAt!==entry.observedAt||r.result.kind!==entry.kind||r.result.freshByteReadback!==entry.freshByteReadback||v6FreshIndexedClass(r.result)!==entry.classification)throw Error("V6_FRESH_INDEX_EVENT_MISMATCH");return {entry,record:r,authority:"PRIVATE_HISTORICAL_EVIDENCE_ONLY",freshReadbackNow:false};}
+ function coverage(jobs,pin,denominators,guard,limit){const h=head();if(!h)throw Error("V6_BYTE_AUDIT_INITIALIZATION_REQUIRED");return buildV6FreshCoverage(S,io,binding,index).step(h,jobs,pin,denominators,guard,limit);}
+ return {init,select,record,latest,previous,latestFor,coverage,head};
 }
 
-function novelV6ByteAuditLane_(cfg,budget){
+function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,b=cfg.bindings,read=k=>JSON.parse(props.getProperty(k)||"null"),same=(x,y)=>S.canonical(x)===S.canonical(y),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),out=status=>({status,overall:"PARTIAL"});
  if(cfg.byteAuditApproved!==true||cfg.auditApproved!==true)return out("BYTE_AUDIT_APPROVAL_REQUIRED");
  if(!b.git||b.git.repository!=="Secileya/Novel"||b.git.branch!=="main"||!inv||inv.writerId!==cfg.writerId||inv.rootId!==b.transfer.rootId||!same(inv.v6TransferBinding,b.transfer)||!same(inv.v6PlacementBinding,b.placement)||!same(inv.v6NativeBinding||null,b.native||null)||!same(inv.v6NativeEvidenceBinding||null,b.nativeEvidence||null))throw Error("V6_BYTE_AUDIT_BINDINGS");
@@ -220,13 +227,20 @@ function novelV6ByteAuditLane_(cfg,budget){
   if(journal.init(cfg.byteAuditInitialize===true,configCurrent))return out("BYTE_AUDIT_STORE_INITIALIZED");
   const table=novelV6FixedControl_(name,budget,()=>held),route=novelV6ReadRouteTable_(()=>held,false),snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement,true),git=novelV6PinnedGitFromV3_(maxBytes,budget),head=git.head(),tree=novelV6ReadingTreeAt_(head),excluded=v6RuntimeExcludedIds(b,inv,props);
   if(git.head()!==head)return out("BYTE_AUDIT_INPUT_CHANGED");
-  const core=createRuleCore(),format=createV6FormatPolicy(),plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded}),jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded).map(j=>({...j,key:store.digest(j.key),gitHead:head})),pin=store.digest(S.canonical([cfg.revision,table.digest,route.seal,maxBytes]));
-  const selected=journal.select(jobs,pin);if(!selected)return out("NO_APPROVED_BYTE_AUDIT_JOBS");
-  const job=selected.job,guard=()=>{
+  const core=createRuleCore(),format=createV6FormatPolicy(),plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded}),pin=store.digest(S.canonical([cfg.revision,table.digest,route.seal,maxBytes,cfg.nativeMirrorTextAuditApproved===true])),byPath=new Map(plan.rows.filter(r=>r.kind==="GIT_PATH").map(r=>[r.path,r])),jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded).map(j=>({...j,key:store.digest(j.key),gitHead:head,witness:v6FreshJobWitness(S,store,j,snap,byPath.get(j.path),head,pin)}));
+  const guard=()=>{
    budget.check();if(!configCurrent())return false;
    const t=novelV6FixedControl_(name,budget,()=>held);if(!t||t.digest!==table.digest||!same(novelV6ReadRouteTable_(()=>held,false).seal,route.seal))return false;
    snap.recheck();return git.head()===head;
   };
+  if(coverageOnly){
+   if(cfg.freshCoverageApproved!==true)return out("FRESH_COVERAGE_APPROVAL_REQUIRED");
+   const approvedRoute=jobs.filter(j=>j.kind==="ROUTE").length,approvedMirror=jobs.length-approvedRoute,routeRows=plan.kinds.DRIVE_REPRESENTATION||0,gitPaths=plan.kinds.GIT_PATH||0;
+   if(approvedRoute>routeRows||approvedMirror>gitPaths)throw Error("V6_FRESH_COVERAGE_DENOMINATOR");
+   return journal.coverage(jobs,pin,{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length},guard,8);
+  }
+  const selected=journal.select(jobs,pin);if(!selected)return out("NO_APPROVED_BYTE_AUDIT_JOBS");
+  const job=selected.job;
   // Mutation methods exist on reused adapters but the verifier receives only
   // explicitly selected read methods and a journal that rejects writes.
   const readOnly={lock:()=>{throw Error("V6_BYTE_AUDIT_NESTED_LOCK");},get:()=>{throw Error("V6_BYTE_AUDIT_NO_JOURNAL");},put:()=>{throw Error("V6_BYTE_AUDIT_READ_ONLY");}},privateIO=novelV6GasPrivateIO_({read:()=>null},readOnly,budget),mirrorIO=novelV6DrivePlacementIO_(b.placement,{read:()=>null},readOnly,budget,git);
@@ -249,6 +263,13 @@ function novelV6ByteAuditLane_(cfg,budget){
   if(/CHANGED$/.test(result.status))return out("BYTE_AUDIT_INPUT_CHANGED");
   return journal.record(selected,result,Date.now(),guard);
  }finally{held=false;}});
+}
+function novelV6FreshEvidenceLatest(jobKey){return novelV6ByteAuditRead_(j=>j.latestFor(jobKey));}
+function novelV6FreshCoverageStep(){
+ const p=PropertiesService.getScriptProperties(),cfg=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+ if(!cfg||cfg.writerId!==ScriptApp.getScriptId()||cfg.isolated!==true||cfg.byteAuditApproved!==true||cfg.auditApproved!==true||cfg.freshCoverageApproved!==true||novelV5ActiveBudget_)throw Error("V6_FRESH_COVERAGE_AUTHORITY");
+ const retry="NOVEL_V6_FRESH_COVERAGE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:220,drive:300,blob:180});
+ novelV5ActiveBudget_=budget;try{return novelV6ByteAuditLane_(cfg,budget,true);}finally{novelV5ActiveBudget_=null;}
 }
 function novelV6ByteAuditLatest(){return novelV6ByteAuditRead_(j=>j.latest());}
 function novelV6ByteAuditPrevious(ref){return novelV6ByteAuditRead_(j=>j.previous(ref));}
@@ -303,13 +324,14 @@ function testV6FreshByteAudit(S){
  return out;
 }
 function testV6ByteAuditJournal(S){
- const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},b={writerId:"writer",rootId:"root",journalFolderId:"pj"},pin="a".repeat(64),path="小說/Test/原稿.txt",gitHead="f".repeat(40),body={sha256:"c".repeat(64),bytes:4},job={kind:"ROUTE",source:{id:"doc",version:"1"},rep:{key:"RAW",path,mime:"text/plain"},gitEntry:{sha:"d".repeat(40)},gitHead},jobs=[{...job,key:"b".repeat(64),priority:0},{...job,key:"c".repeat(64),priority:0},{...job,key:"d".repeat(64),priority:1}],result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,kind:"ROUTE",path,gitCommit:gitHead,sourceId:"doc",sourceVersion:"1",representation:"RAW",mime:"text/plain",source:body,git:{...body,blob:"d".repeat(40),mode:"100644"},stage:null,mirror:null,status:"ROUTE_BYTES_EQUAL",freshByteReadback:true,routeComparison:"ROUTE_BYTES_EQUAL",stageComparison:null,mirrorComparison:null,observed:true};
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},b={writerId:"writer",rootId:"root",journalFolderId:"pj"},pin="a".repeat(64),path="小說/Test/原稿.txt",gitHead="f".repeat(40),body={sha256:"c".repeat(64),bytes:4},job={kind:"ROUTE",source:{id:"doc",version:"1"},rep:{key:"RAW",path,mime:"text/plain"},gitEntry:{sha:"d".repeat(40)},gitHead,witness:"9".repeat(64)},jobs=[{...job,key:"b".repeat(64),priority:0},{...job,key:"c".repeat(64),priority:0},{...job,key:"d".repeat(64),priority:1}],result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,kind:"ROUTE",path,gitCommit:gitHead,sourceId:"doc",sourceVersion:"1",representation:"RAW",mime:"text/plain",source:body,git:{...body,blob:"d".repeat(40),mode:"100644"},stage:null,mirror:null,status:"ROUTE_BYTES_EQUAL",freshByteReadback:true,routeComparison:"ROUTE_BYTES_EQUAL",stageComparison:null,mirrorComparison:null,observed:true};
  function fixture(){const f={h:new Map(),o:new Map(),seq:0};f.io={digest,head:k=>f.h.get(k)||null,setHead:(k,v)=>f.h.set(k,v),put:(k,v)=>{const id="obj"+(++f.seq);f.o.set(id,v);return id;},get:k=>f.o.get(k)};f.open=()=>buildV6ByteAuditJournal(S,f.io,b);f.step=()=>{const j=f.open();return j.record(j.select(jobs,pin),result,1000,()=>true);};return f;}
  let f=fixture(),j=f.open();ok("explicit initialization required",fails(()=>j.init(false,()=>true)));
  ok("seal before first private record",j.init(true,()=>true)&&f.seq===0&&j.latest()===null);
  let selected=j.select(jobs,pin);ok("review priority first",selected.job.key===jobs[0].key);
  ok("journal refuses evidence for a different source or Git head",fails(()=>j.record(selected,{...result,sourceId:"other"},1000,()=>true))&&fails(()=>j.record(selected,{...result,gitCommit:"e".repeat(40)},1000,()=>true))&&f.seq===0);
  ok("observation committed with cursor",j.record(selected,result,1000,()=>true).byteAudit.sequence===1&&j.latest().record.result.freshByteReadback===true);
+ ok("latest by job reads durable witness",f.open().latestFor(jobs[0].key).record.jobWitness===job.witness&&f.open().latestFor(jobs[1].key)===null);
  ok("cursor resumes after new invocation",f.open().select(jobs,pin).job.key===jobs[1].key);
  let first=j.latest();f.step();ok("historical chain readback",j.previous(j.latest().ref).ref.id===first.ref.id&&j.previous(first.ref)===null);
  ok("stale selection cannot advance",fails(()=>j.record(selected,result,1000,()=>true)));
@@ -317,6 +339,9 @@ function testV6ByteAuditJournal(S){
  ok("changed policy resets scheduling cursor",v6ByteAuditSelect(jobs,cursor,"e".repeat(64)).cursor.dispatches===1);
  f=fixture();j=f.open();j.init(true,()=>true);selected=j.select(jobs,pin);let calls=0;ok("lost authority after evidence write leaves cursor unchanged",j.record(selected,result,1000,()=>++calls===1).status==="BYTE_AUDIT_INPUT_CHANGED"&&j.latest()===null&&f.seq===1);
  f.step();const h=j.latest();f.o.set(h.ref.id,"changed");ok("tampered evidence blocks subsequent selection",fails(()=>j.select(jobs,pin)));
+ f=fixture();j=f.open();j.init(true,()=>true);selected=j.select(jobs,pin);let n=0;ok("index objects orphaned if authority changes before joint publication",j.record(selected,result,1000,()=>++n<3).status==="BYTE_AUDIT_INPUT_CHANGED"&&j.latest()===null&&j.latestFor(jobs[0].key)===null&&f.seq===3);
+ f=fixture();j=f.open();j.init(true,()=>true);f.step();const oldHead=f.h.get("v6_byte_audit");delete oldHead.indexRef;ok("old schema head remains readable without asserting indexed history",j.latest().record.sequence===1&&j.latestFor(jobs[0].key)===null);
+ f.step();ok("new index starts after legacy history without inventing previous proof",j.latest().record.sequence===2&&j.latestFor(jobs[0].key)===null&&j.latestFor(jobs[1].key).record.sequence===2);
  f=fixture();j=f.open();j.init(true,()=>true);f.h.delete("v6_byte_audit_binding");ok("partial seal rejected",fails(()=>j.select(jobs,pin)));
  return out;
 }
