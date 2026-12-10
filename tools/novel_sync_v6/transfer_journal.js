@@ -16,7 +16,7 @@ function buildV6TransferJournal(S,io,binding){
  }
  function lock(fn){
   if(held)throw Error("V6_JOURNAL_NESTED_LOCK");
-  return io.lock(()=>{
+  return io.lock(()=>store.withPinnedManifest(()=>{
    held=true;
    try{
     const h=store.loadHeader(),s=io.head(sealScope);
@@ -26,7 +26,7 @@ function buildV6TransferJournal(S,io,binding){
     }
     header();return fn();
    }finally{held=false;}
-  });
+  }));
  }
  function get(k){
   guard();if(!hex(k))throw Error("V6_JOURNAL_KEY");
