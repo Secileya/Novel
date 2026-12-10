@@ -126,6 +126,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
   if(lane==="placement"){
    const ah=v6LibraryAuditHead(S,io,b);
    if(ah)verified.libraryAudit={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
+   const bh=v6ByteAuditHead(S,io,b);if(bh)verified.byteAudit={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
    // Only a currently bound queue namespace is eligible for the existing
    // narrow metadata checkpoint exclusion. Partial seals stop the run.
    for(const [workLane,label] of [["DRIVE","workDrive"],["MIRROR","workMirror"]]){
@@ -229,6 +230,9 @@ function testV6ArtifactBindings(read,S){
  io.setHead(as,ap);io.setHead(as+"_binding",{digest:aseal});
  ok("sealed audit report scope separately recognized",read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.libraryAudit.verifiedBinding===true);
  heads.delete(as+"_binding");ok("partial audit seal stops inventory",fail(()=>read(S,{...cfg,v6PlacementBinding:mb},env,false)));heads.delete(as);
+ const bs="v6_byte_audit",bseal=v6ByteAuditSeal(S,io,mb);io.setHead(bs+"_binding",{digest:bseal});io.setHead(bs,{schema:1,binding:bseal,sequence:0,cursor:null,ref:null});
+ ok("fresh byte audit sealed control namespace independently recognized",read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.byteAudit.verifiedBinding===true);
+ heads.delete(bs+"_binding");ok("unsealed fresh byte audit namespace rejected",fail(()=>read(S,{...cfg,v6PlacementBinding:mb},env,false)));heads.delete(bs);
  const workScope="v6_work_index_drive",workSeal=digest(S.canonical([mb.writerId,mb.rootId,mb.journalFolderId,"DRIVE"]));
  S.build(io,workScope).transaction(null,()=>({schema:1,scope:workScope,revision:0,binding:workSeal,dispatches:0,rows:{},receipts:{}}));io.setHead(workScope+"_binding",{digest:workSeal});
  ok("sealed work index separately recognized",read(S,{...cfg,v6PlacementBinding:mb},env,false).verified.workDrive.verifiedBinding===true);
