@@ -64,7 +64,8 @@ function verifyV6FreshBytes(env,job,head){
  let raw=null,gitBytes=null,stageBytes=null,mirrorBytes=null,sourceBefore=null,stageBefore=null,mirrorBefore=null,stageStatus="STAGE_RECEIPT_REQUIRED",gitStatus="GIT_DESTINATION_NOT_OBSERVED",mirrorStatus=null;
  if(job.kind==="ROUTE"){
   sourceBefore=env.sourceMeta(job.source.id);
-  if(!sourceMatches(sourceBefore)||!env.ownerOnly(sourceBefore.id))return invalid("BYTE_AUDIT_SOURCE_CHANGED");
+  if(!sourceMatches(sourceBefore))return invalid("BYTE_AUDIT_SOURCE_CHANGED");
+  if(!env.ownerOnly(sourceBefore.id))return invalid("BYTE_AUDIT_SOURCE_PERMISSION_REVIEW");
   if(job.rep.method==="DOWNLOAD"&&(!/^[0-9]+$/.test(String(sourceBefore.size))||Number(sourceBefore.size)>env.maxBytes))return invalid("BYTE_AUDIT_SIZE_REVIEW");
   raw=env.readSource(sourceBefore,job.rep);
   if(!validBytes(raw))return invalid("BYTE_AUDIT_SIZE_REVIEW");
@@ -161,7 +162,7 @@ function buildV6ByteAuditJournal(S,io,b){
   if(!same(load(ref),r))throw Error("V6_BYTE_AUDIT_RECORD_READBACK");
   if(guard()!==true||!same(v6ByteAuditHead(S,io,b),h))return {status:"BYTE_AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
   const n={schema:1,binding,sequence:r.sequence,cursor:selected.cursor,ref};io.setHead(scope,n);if(!same(head(),n))throw Error("V6_BYTE_AUDIT_COMMIT_READBACK");
-  return {status:"BYTE_AUDIT_RECORDED",overall:"PARTIAL",byteAudit:{sequence:n.sequence,kind:result.kind,resultStatus:result.status,freshByteReadback:result.freshByteReadback,routeComparison:result.routeComparison,stageComparison:result.stageComparison,mirrorComparison:result.mirrorComparison}};
+  return {status:"BYTE_AUDIT_RECORDED",overall:"PARTIAL",byteAudit:{sequence:n.sequence,kind:result.kind,resultStatus:result.status,freshByteReadback:result.freshByteReadback,routeComparison:result.routeComparison,stageComparison:result.stageComparison,mirrorComparison:result.mirrorComparison,stageStatus:result.stageStatus||null,gitStatus:result.gitStatus||null,mirrorStatus:result.mirrorStatus||null}};
  }
  function latest(){const h=head();return h?.ref?{ref:h.ref,record:load(h.ref)}:null;}
  function previous(ref){const r=load(ref);if(!r.previous){if(r.sequence!==1)throw Error("V6_BYTE_AUDIT_CHAIN");return null;}const p=load(r.previous);if(p.sequence!==r.sequence-1)throw Error("V6_BYTE_AUDIT_CHAIN");return {ref:r.previous,record:p};}
@@ -205,7 +206,9 @@ function novelV6ByteAuditLane_(cfg,budget){
   };
   const env={canonical:S.canonical,maxBytes,writerId:cfg.writerId,privateFolderId:b.transfer.folderId,digestBytes:privateIO.digestBytes,head:git.head,authorized:guard,sourceMeta:id=>privateIO.meta(id,true),ownerOnly,readSource:(m,rep)=>privateIO.readSource(m,rep,{...b.transfer,maxBytes}),privateBindingValid:()=>privateIO.checkBinding(b.transfer),readStage:id=>privateIO.readPrivate(id,{...b.transfer,maxBytes}),locateGit:git.locate,readGit:p=>nsGitBytes_(p.blob),gitBlob:git.gitBlob,locateMirror,readMirror:mirrorIO.readDestination};
   budget.reserve({fetch:30,drive:30,blob:9},12000);
-  const result=verifyV6FreshBytes(env,job,head);
+  let result;
+  try{result=verifyV6FreshBytes(env,job,head);}
+  catch(e){if(e?.v5Deferred)throw e;if(!guard())return out("BYTE_AUDIT_INPUT_CHANGED");result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",kind:job.kind,path:job.rep?.path||job.path,gitCommit:head,sourceId:job.source?.id||null,sourceVersion:job.source?.version||null,representation:job.rep?.key||"DIRECT",mime:job.rep?.mime||job.mime,source:null,git:null,stage:null,mirror:null,routeComparison:null,stageComparison:null,mirrorComparison:null,freshByteReadback:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,status:"BYTE_AUDIT_READ_REVIEW",observed:false};}
   if(/CHANGED$/.test(result.status))return out("BYTE_AUDIT_INPUT_CHANGED");
   return journal.record(selected,result,Date.now(),guard);
  }finally{held=false;}});
@@ -218,4 +221,55 @@ function novelV6ByteAuditRead_(read){
  const retry="NOVEL_V6_BYTE_AUDIT_READ_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:30000,fetch:0,drive:24,blob:12});
  novelV5ActiveBudget_=budget;try{const io=novelV5PrivateIO_(b.journalFolderId,cfg.writerId);return io.lock(()=>read(buildV6ByteAuditJournal(NovelV5Store,io,b)));}
  finally{novelV5ActiveBudget_=null;}
+}
+
+function testV6FreshByteAudit(S){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},head="a".repeat(40),blob="b".repeat(40),sha="c".repeat(64),path="小說/Test/章節/原稿.txt",raw=[0,255,13,10],dg=bytes=>{let h=2166136261;for(const x of bytes)h=Math.imul(h^(x&255),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const meta=(id,name,parent,version="1",mime="text/plain",tags={})=>({id,name,parents:[parent],version,mime,size:"4",ownedByMe:true,shared:false,trashed:false,canDownload:true,appProperties:tags,driveId:undefined});
+ const src=meta("doc","原稿.txt","src","7"),stage=meta("stage","raw.txt","private","1","text/plain",{novelV6Intent:sha,novelV6Writer:"writer"}),dest=meta("mirror","原稿.txt","folder"),rep={key:"RAW",path,mime:"text/plain",method:"DOWNLOAD"},entry={path,type:"blob",mode:"100644",sha:blob,size:4},receipt={objectId:"stage",destinationVersion:"1",name:"raw.txt",mime:"text/plain",key:sha,bytes:4,sha256:dg(raw)};
+ function fixture(){
+  const f={head,approved:true,src:{...src},stage:{...stage},dest:{...dest},raw:raw.slice(),stageBytes:raw.slice(),gitBytes:raw.slice(),mirrorBytes:raw.slice(),sourceReads:0,stageReads:0,gitReads:0,mirrorReads:0,permission:true,stagePermission:true,locStatus:"EXISTS",binding:true,gitPresent:true};
+  f.route={kind:"ROUTE",source:{id:"doc",version:"7",name:src.name,mime:src.mime,parents:["src"],size:"4"},rep,stage:receipt,gitEntry:entry};
+  f.mirror={kind:"MIRROR",path,mime:"text/plain",gitEntry:entry};
+  f.env={canonical:S.canonical,maxBytes:1024,writerId:"writer",privateFolderId:"private",digestBytes:dg,head:()=>f.head,authorized:()=>f.approved,sourceMeta:k=>k==="doc"?f.src:f.stage,ownerOnly:k=>f.permission&&(k!=="stage"||f.stagePermission),readSource:()=>{f.sourceReads++;return f.raw;},privateBindingValid:()=>f.binding,readStage:()=>{f.stageReads++;return {meta:f.stage,bytes:f.stageBytes};},locateGit:(c,p)=>f.gitPresent?{commit:c,path:p,blob,mode:"100644",bytes:4}:null,readGit:()=>{f.gitReads++;return f.gitBytes;},gitBlob:()=>blob,locateMirror:()=>f.locStatus==="EXISTS"?{status:"EXISTS",parentId:"folder",meta:f.dest}:{status:f.locStatus},readMirror:()=>{f.mirrorReads++;return {meta:f.dest,bytes:f.mirrorBytes};}};
+  f.run=(j=f.route)=>verifyV6FreshBytes(f.env,j,head);return f;
+ }
+ let f=fixture(),r=f.run();
+ ok("fresh route bytes and private stage bytes equal independently",r.routeComparison==="ROUTE_BYTES_EQUAL"&&r.stageComparison==="STAGE_SOURCE_BYTES_EQUAL"&&r.stage.receiptMatches&&r.freshByteReadback&&r.nativeBundleComplete===false&&r.overall==="PARTIAL"&&f.sourceReads===1&&f.gitReads===1&&f.stageReads===1);
+ f=fixture();f.gitBytes=[0,254,13,10];r=f.run();ok("equal length different raw bytes detected",r.routeComparison==="ROUTE_BYTES_DIFFER"&&r.source.sha256!==r.git.sha256&&r.stageComparison==="STAGE_SOURCE_BYTES_EQUAL");
+ f=fixture();f.stageBytes=[0,253,13,10];r=f.run();ok("tampered stage differs despite matching metadata",r.stageStatus==="STAGE_RECEIPT_BYTES_DIFFER"&&r.stageComparison==="STAGE_SOURCE_BYTES_DIFFER"&&r.routeComparison==="ROUTE_BYTES_EQUAL");
+ f=fixture();f.stage.version="2";r=f.run();ok("modified stage version never downloaded as original receipt",r.stageStatus==="STAGE_IDENTITY_REVIEW"&&f.stageReads===0&&r.routeComparison==="ROUTE_BYTES_EQUAL");
+ f=fixture();f.stagePermission=false;r=f.run();ok("stage permission checked before any stage download",r.stageStatus==="STAGE_IDENTITY_REVIEW"&&f.stageReads===0);
+ f=fixture();f.permission=false;r=f.run();ok("source permission checked before download",r.status==="BYTE_AUDIT_SOURCE_PERMISSION_REVIEW"&&f.sourceReads===0&&!r.freshByteReadback);
+ f=fixture();f.src.version="8";ok("source version mismatch no download",f.run().status==="BYTE_AUDIT_SOURCE_CHANGED"&&f.sourceReads===0);
+ f=fixture();f.approved=false;ok("revocation blocks all reads",f.run().status==="BYTE_AUDIT_AUTHORITY_OR_HEAD_CHANGED"&&f.sourceReads===0&&f.gitReads===0);
+ f=fixture();f.env.readSource=()=>{f.src={...f.src,version:"8"};return raw;};ok("source changes during read discard all measurements",f.run().status==="BYTE_AUDIT_SOURCE_CHANGED"&&f.gitReads===0);
+ f=fixture();f.env.readGit=()=>{f.head="d".repeat(40);return raw;};r=f.run();ok("branch advances during read discard comparisons and hashes",r.status==="BYTE_AUDIT_AUTHORITY_OR_HEAD_CHANGED"&&r.source===null&&r.git===null&&!r.freshByteReadback);
+ f=fixture();f.env.gitBlob=()=>"d".repeat(40);ok("invalid Git blob content rejected",fails(()=>f.run()));
+ f=fixture();f.gitPresent=false;r=f.run({...f.route,gitEntry:null});ok("missing destination has measured source not fabricated equality",r.gitStatus==="GIT_DESTINATION_NOT_OBSERVED"&&r.routeComparison===null&&r.git===null);
+ f=fixture();f.env.maxBytes=3;r=f.run();ok("oversized raw source rejected before download",r.status==="BYTE_AUDIT_SIZE_REVIEW"&&f.sourceReads===0);
+ f=fixture();f.src.mime="application/vnd.google-apps.document";f.gitBytes=[0,253,13,10];r=f.run({...f.route,source:{...f.route.source,mime:f.src.mime},rep:{...rep,key:"NATIVE_TEXT",method:"EXPORT"},stage:null});ok("native re-export mismatch separate from raw corruption",r.routeComparison==="NATIVE_EXPORT_BYTES_DIFFER"&&r.nativeBundleComplete===false);
+ f=fixture();r=f.run(f.mirror);ok("fresh Git and unique mirror exact bytes equal",r.mirrorComparison==="MIRROR_BYTES_EQUAL"&&f.mirrorReads===1&&r.mirror.objectId==="mirror");
+ f=fixture();f.mirrorBytes=[0,253,13,10];ok("mirror difference independent from source route",f.run(f.mirror).mirrorComparison==="MIRROR_BYTES_DIFFER");
+ f=fixture();f.locStatus="DESTINATION_COLLISION";r=f.run(f.mirror);ok("duplicate mirror path no ambiguous download",r.mirrorStatus==="DESTINATION_COLLISION"&&f.mirrorReads===0&&!r.freshByteReadback);
+ f=fixture();f.env.readMirror=()=>{const before=f.dest;f.dest={...before,version:"2"};return {meta:before,bytes:raw};};r=f.run(f.mirror);ok("mirror version changes during read no proof",r.status==="BYTE_AUDIT_MIRROR_CHANGED"&&!r.freshByteReadback&&r.git===null);
+ f=fixture();f.raw=[0,-1,13,10];ok("signed Apps Script bytes and unsigned Git bytes compare identically",f.run().routeComparison==="ROUTE_BYTES_EQUAL");
+ return out;
+}
+function testV6ByteAuditJournal(S){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},b={writerId:"writer",rootId:"root",journalFolderId:"pj"},pin="a".repeat(64),jobs=[{key:"b".repeat(64),priority:0},{key:"c".repeat(64),priority:0},{key:"d".repeat(64),priority:1}],result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,kind:"ROUTE",status:"ROUTE_BYTES_EQUAL",freshByteReadback:true,routeComparison:"ROUTE_BYTES_EQUAL",stageComparison:null,mirrorComparison:null};
+ function fixture(){const f={h:new Map(),o:new Map(),seq:0};f.io={digest,head:k=>f.h.get(k)||null,setHead:(k,v)=>f.h.set(k,v),put:(k,v)=>{const id="obj"+(++f.seq);f.o.set(id,v);return id;},get:k=>f.o.get(k)};f.open=()=>buildV6ByteAuditJournal(S,f.io,b);f.step=()=>{const j=f.open();return j.record(j.select(jobs,pin),result,1000,()=>true);};return f;}
+ let f=fixture(),j=f.open();ok("explicit initialization required",fails(()=>j.init(false,()=>true)));
+ ok("seal before first private record",j.init(true,()=>true)&&f.seq===0&&j.latest()===null);
+ let selected=j.select(jobs,pin);ok("review priority first",selected.job.key===jobs[0].key);
+ ok("observation committed with cursor",j.record(selected,result,1000,()=>true).byteAudit.sequence===1&&j.latest().record.result.freshByteReadback===true);
+ ok("cursor resumes after new invocation",f.open().select(jobs,pin).job.key===jobs[1].key);
+ let first=j.latest();f.step();ok("historical chain readback",j.previous(j.latest().ref).ref.id===first.ref.id&&j.previous(first.ref)===null);
+ ok("stale selection cannot advance",fails(()=>j.record(selected,result,1000,()=>true)));
+ let cursor=null,seen=new Set();for(let i=0;i<12;i++){const x=v6ByteAuditSelect(jobs,cursor,pin);cursor=x.cursor;seen.add(x.job.key);}ok("regular fairness reaches matching candidates despite review backlog",seen.size===3);
+ ok("changed policy resets scheduling cursor",v6ByteAuditSelect(jobs,cursor,"e".repeat(64)).cursor.dispatches===1);
+ f=fixture();j=f.open();j.init(true,()=>true);selected=j.select(jobs,pin);let calls=0;ok("lost authority after evidence write leaves cursor unchanged",j.record(selected,result,1000,()=>++calls===1).status==="BYTE_AUDIT_INPUT_CHANGED"&&j.latest()===null&&f.seq===1);
+ f.step();const h=j.latest();f.o.set(h.ref.id,"changed");ok("tampered evidence blocks subsequent selection",fails(()=>j.select(jobs,pin)));
+ f=fixture();j=f.open();j.init(true,()=>true);f.h.delete("v6_byte_audit_binding");ok("partial seal rejected",fails(()=>j.select(jobs,pin)));
+ return out;
 }
