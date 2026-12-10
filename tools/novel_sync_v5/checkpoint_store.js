@@ -75,8 +75,23 @@ function build(io,scope){
   if(canonical(io.head(scope))!==canonical(current.ptr))throw Error("checkpoint diff current pointer changed");
   return {status:"DELTA",reason:null,changedBuckets:changed.length,changedIds:[...ids].sort()};
  }
+ // The verified header is kept inside this store instance only. The
+ // complete current shards still undergo normal identity and digest reads.
+ const verifiedHeaders=new WeakMap();
  function load(){return loadSelected(null);}
- function loadHeader(){return loadSelected(new Set());}
+ function loadHeader(){
+  const h=loadSelected(new Set());
+  if(h)verifiedHeaders.set(h,JSON.parse(canonical({ptr:h.ptr,manifest:h.manifest})));
+  return h;
+ }
+ function loadFromHeader(h){
+  const trusted=h&&verifiedHeaders.get(h);
+  if(!trusted)throw Error("checkpoint unverified header");
+  if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
+  const full=loadSelected(null,trusted);
+  if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
+  return full;
+ }
  function loadShard(i){if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]));}
  function scan(fn){if(typeof fn!=='function')throw Error('scan callback required');var h=loadHeader();if(!h)return fn(null,null);return fn(h.state,i=>{if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]),h).state;});}
  function transact(expected,selected,fn){
@@ -105,7 +120,7 @@ function build(io,scope){
  function selectedKeys(keys){if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');return new Set(keys.map(bucket));}
  function loadKeys(keys){return loadSelected(selectedKeys(keys));}
  function transactionKeys(expected,keys,fn){return transact(expected,selectedKeys(keys),fn);}
- return {load,loadHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys};
+ return {load,loadHeader,loadFromHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys};
 }
 return {build,canonical};
 })();
