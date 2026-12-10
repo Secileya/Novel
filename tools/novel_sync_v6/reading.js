@@ -389,3 +389,58 @@ function testV6ReadingPaging(make){
  ok("derived files cannot become volume sources",R.volumePath(page.parts[0].path,g,1)===null);
  return out;
 }
+
+function testV6PagedReadingPublisher(make,reader,journalFactory,S){
+ const R=reader(),E=make(R),out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},folder="小說/測試",sourcePath=folder+"/001_長篇.txt",path=R.targetPath(sourcePath),indexPath=R.folderIndexPath(folder);
+ // Test-only hash, not provider/cryptographic evidence.
+ const hash=(v,n)=>{let a=2166136261,b=5381;for(const x of v){const c=typeof x==="number"?x:x.charCodeAt(0);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return ((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4).slice(0,n);};
+ const encode=s=>{const a=[];for(const c of s){const v=c.codePointAt(0);if(v<128)a.push(v);else if(v<2048)a.push(192|(v>>6),128|(v&63));else if(v<65536)a.push(224|(v>>12),128|((v>>6)&63),128|(v&63));else a.push(240|(v>>18),128|((v>>12)&63),128|((v>>6)&63),128|(v&63));}return a;};
+ const decode=a=>{let s="";for(let i=0;i<a.length;){const x=a[i++];let v=x;if(x>=240)v=((x&7)<<18)|((a[i++]&63)<<12)|((a[i++]&63)<<6)|(a[i++]&63);else if(x>=224)v=((x&15)<<12)|((a[i++]&63)<<6)|(a[i++]&63);else if(x>=192)v=((x&31)<<6)|(a[i++]&63);s+=String.fromCodePoint(v);}return s;};
+ const digestBytes=a=>hash(a,64),blob=a=>hash(a,40),digestText=s=>digestBytes(encode(s)),canonical=S.canonical;
+ const large="第1章\n"+"小說正文😀。\n".repeat(29000)+"第2章\n"+"後續正文。\n".repeat(4000);
+ function fixture(){
+  const f={head:"a".repeat(40),seq:0,files:new Map(),history:new Set(),states:new Map(),heads:new Map(),ids:0,writes:0,approved:true,indexApproved:true,update:true,lose:false,treeTruncated:false};
+  const binding={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true};
+  const io={digest:digestText,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{const k="o"+(++f.ids);f.states.set(k,v);return k;},get:k=>f.states.get(k)};
+  const open=()=>journalFactory(S,io,binding);
+  const file=(path,raw)=>{const bytes=encode(raw);return {path,bytes,blob:blob(bytes),sha256:digestBytes(bytes)};};
+  const advance=()=>{f.head=hash(encode(String(++f.seq)),40);};
+  f.edit=(p,raw)=>{f.files.set(p,file(p,raw));f.history.add(p);advance();};f.edit(sourcePath,large);
+  const profile=()=>f.approved?{repository:"Secileya/Novel",branch:"main",sourcePath,path,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,ownerApproved:true,managedUpdateApproved:f.update,revision:1,kind:"chapter",roles:[]}:null;
+  const readAt=(h,p)=>{if(h!==f.head)throw Error("un-pinned test read");const x=f.files.get(p);return x?{...x,commit:h}:null;};
+  const w={head:()=>f.head,readAt,inspectAt:(h,p)=>{const x=readAt(h,p);return x?{path:x.path,blob:x.blob,commit:h,mode:"100644",bytes:x.bytes.length}:null;},pathHasHistory:p=>f.history.has(p),gitBlob:blob};
+  function write(x,g,update){
+   if(x.expectedHead!==f.head||!g()||(update?f.files.get(x.path)?.blob!==x.expectedBlob:f.files.has(x.path)))throw Error("CAS");
+   f.writes++;f.files.set(x.path,{path:x.path,bytes:x.bytes,sha256:x.sha256,blob:blob(x.bytes)});f.history.add(x.path);advance();
+   if(f.lose){f.lose=false;throw Error("lost response");}
+   return readAt(f.head,x.path);
+  }
+  w.createOnly=(x,g)=>write(x,g,false);w.updateOnly=(x,g)=>write(x,g,true);
+  const treeAt=h=>{if(h!==f.head)throw Error("tree race");return {truncated:f.treeTruncated,tree:[...f.files.values()].map(x=>({path:x.path,type:"blob",mode:"100644",sha:x.blob,size:x.bytes.length}))};};
+  const indexProfile=()=>f.indexApproved?{folder,path:indexPath,ownerApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true,rules:[{sourcePath,path,kind:"chapter",publicDerivativeApproved:f.approved}]}:null;
+  const env=()=>({journal:open(),writer:w,profile,indexProfile,treeAt,canonical,encode,decode,digestBytes});
+  f.step=()=>E.step(env(),sourcePath);f.index=()=>E.indexStep(env(),folder);f.read=p=>decode(f.files.get(p).bytes);f.volumes=()=>[...f.files.keys()].filter(x=>x.includes(".vol-"));
+  f.complete=()=>{let r;for(let i=0;i<20;i++){r=f.step();if(r.status!=="GIT_READING_VOLUME_PROGRESS")return r;}throw Error("too many mock invocations");};
+  return f;
+ }
+ let f=fixture(),first=f.step();ok("one verified volume per invocation; stable entry not yet published",first.status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1&&!f.files.has(path));
+ ok("stable entry only published after all volumes verified",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.files.has(path)&&f.volumes().length>=2);
+ const old=f.files.get(path).blob,oldVolumes=f.volumes(),oldContents=oldVolumes.map(p=>f.files.get(p).blob),writes=f.writes;
+ ok("unchanged generation no repeated write",f.step().status==="GIT_READING_CURRENT"&&f.writes===writes);
+ f.edit(sourcePath,large+"\n新增內容。");ok("old stable entry preserved during new generation",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.files.get(path).blob===old);
+ ok("new generation switches stable entry; older volumes unchanged",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.files.get(path).blob!==old&&oldVolumes.every((p,i)=>f.files.get(p).blob===oldContents[i]));
+ ok("fixed catalog lists verified current entry",f.index().entries===1&&f.read(indexPath).includes("001"));
+ const count=f.writes;ok("unchanged catalog no repeated write",f.index().status==="GIT_READING_CURRENT"&&f.writes===count);
+ f.edit(sourcePath,"第1章\n短篇新版");ok("stale source excluded from catalog",f.index().entries===0);
+ ok("short replacement updates same stable entry; old volumes preserved",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.volumes().length>oldVolumes.length&&!f.read(path).includes("## 分卷"));
+ ok("catalog automatically re-adds current verified reading",f.index().entries===1);
+ f=fixture();f.lose=true;ok("lost volume response leaves recoverable intent",fails(()=>f.step())&&f.volumes().length===1&&!f.files.has(path));
+ ok("recovered volume reuses object without repeat commit",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1);
+ f=fixture();f.step();const v=f.volumes()[0];f.edit(v,"人工改動");ok("edited immutable volume stops stable switch",f.step().status==="GIT_READING_VOLUME_REVIEW"&&!f.files.has(path));
+ f=fixture();f.edit(path,"人工入口");ok("unmanaged stable path blocks all volume writes",f.step().status==="GIT_READING_UNMANAGED_PATH"&&f.writes===0);
+ f=fixture();f.step();f.approved=false;ok("revocation stops further volume writes",f.step().status==="GIT_READING_POLICY_REQUIRED"&&f.writes===1);
+ f=fixture();f.complete();f.edit(f.volumes()[0],"人工修改");ok("catalog excludes damaged volume generation",f.index().entries===0);
+ f=fixture();f.indexApproved=false;ok("catalog independent opt-in",f.index().status==="GIT_READING_INDEX_POLICY_REQUIRED"&&f.writes===0);
+ f=fixture();f.treeTruncated=true;ok("truncated tree never used as complete catalog",fails(()=>f.index())&&f.writes===0);
+ return out;
+}
