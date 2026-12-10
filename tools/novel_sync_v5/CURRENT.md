@@ -2,7 +2,22 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十五批第一階段：BYTE_AUDIT 有界多工作派工、逐筆持久證據及續跑（現行施工停點）
+## 2026-12-11｜V6 第三十五批第二階段：DRIVE 私有保全、MIRROR 私人鏡像批量派工及鎖內 manifest 重用（現行施工停點）
+
+承接第三十五批第一階段 b040c44c6ddaec0c74b824d12b2d55b696e4a092。固定開發分支 development/novel-sync-v6，源碼 80c09335328a7dc4ee8971577c34a849ecea2ca4、隔離生成 06caf5eea09f76c7a6f1c16e92edc5cfd150af6a、含說明 81bad79af60100f5e92fb772f9c5d5ff686d6783。V3 正式、V6 仍 PARTIAL、額外費用 NT$0。本階段完成私有方向有界批次及離線整合驗收；第三十五批有界派工開發收束，不代表真實雲端批量吞吐或完整雙向同步已驗收。
+
+- driveBatchSize/mirrorBatchSize 預設1、整數1..4；多筆需 workIndexEnabled:true。DRIVE 若 publicWritesEnabled:true 強制單筆，公開寫入不跨快照批次；MIRROR 仍為私人鏡像。v6RunWorkBatch 呼叫原單筆 novelV6RunLaneOnce_、原 pipeline/journal/工作索引，先 reservation/ATTEMPT_PENDING，逐筆實際重驗、讀回與 queue.finish 才計入 settled；verified 僅當輪私人 stage/正確鏡像證據，不能冒充全庫或公開完成。不另立發布引擎，不提高時間/服務呼叫預算。
+- 逐筆重讀當前候選與控制；固定整份 runtime/inventory config、相關固定控制 binding properties、jobs digest；MIRROR 額外固定 Git head，實際控制及索引提交前重驗。DRIVE 自動發現重新讀取完整當前清冊，未追上則停止；索引重整與派工分離。MIRROR 沿既有 pinned persistent discovery cache，不變則免重掃樹。保留所有候選及分母，僅排除同次 invocation 已嘗試工作鍵。遇待核、來源/政策/權限變動、未結算、配額或不確定寫入停止；已結算前綴保留，未結算預留仍待恢復，不盲重試。新增私有讀取與鏡像控制現行 runtime config 核對。
+- workBatch 健康欄位僅有界計數及狀態，驗證 attempted/settled/verified 關係，不含來源路徑/ID。輪轉、冷卻及未完成 reservation 不變。實際核心＋mock 四份保全/鏡像各自結算；鏡像四筆只發現候選一次。失去第二筆建立回應，重新執行恢復原物件，零重複建立；版本變動、撤權、清冊刷新、預算中斷、重跑等23新測試。
+- 根因量測發現新鏡像暖啟動仍76次 checkpoint get，接近80 blob限額。新增 withPinnedManifest：同一 store instance、排他 writer lock callback 內僅重用第一次摘要驗證的 manifest，前後核 exact current pointer，每次 shard 仍實際讀取/摘要/身份驗證；自己的成功提交只採新 manifest 實際讀回及 CAS 後結果，跨鎖丟棄。transfer_journal、placement_journal、workIndex 接入；舊 V5 預設不變。外部未受同一 writer lock 約束修改不保證能在鎖內偵測已讀 manifest 的原地竄改，跨鎖重驗；不快取 shard bytes。10項新測試含跨鎖損壞、shard同鎖損壞、pointer race、自身commit、回調異常與header防竄改。
+- 暖啟動 checkpoint get（不含其他 provider calls）：DRIVE 新49→34、既有32→25；MIRROR 新76→54、既有37→28；冷啟動含初始化 DRIVE65→50、MIRROR89→67；持久 put 次數不變。仍需實際 Drive API、控制讀取、全清冊/receipts、時間/配額驗收；現行80 blob限制下，多筆新增可能只能完成一筆，4筆只是上限。不得將 mock 計數當真實 GAS 效能。
+- 固定生成三分檔讀回重跑580/580相關離線/mock，36新增（workBatch23、pinnedSession10、runtime3）、489前批回歸、55額外重跑舊測試（transferJournal11、privateTransfer25、mirrorAdapter19）。workBatch23、pinnedSession10、batch19、shard27、candidate39、deltaRoute20、deltaGit15、audit27、auditPages15、fresh28、byteJournal17、freshIndex22、catalog28、legacy20、repair14、representation21、auto16、runtime24、artifact28、claimFreshness9、claims11、workIndex34、bootstrap21、syntheticGuards10、nativeScheduling19、nativeSetup8、transferJournal11、privateTransfer25、mirrorAdapter19。非全部歷史測試重跑。
+- 37模組順序、4變動模組逐字一致，未變動模組沿前批已核對內容；標準完整Code.gs 920110 UTF16 units、SHA256 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1。Code1 3d1c370104827b48fdbc5b479dba5529e30dca7a、Code2 c7302f644916657d328e4a56a98fda9c880f2fdf、Code3 7bb6973f4eb9df13dc732cd8f35e4c7a52870ed8；manifest f610f8cb83d35d0b07f314d02e3019483925532b 沿用。
+- 限制：一度查詢舊副檔名路徑404，改讀 build 模組白名單；首次 manifest 批次編輯 anchor 不符、未寫入，修正後通過。實際 GAS runner/正式授權、shared/native/Office、全庫差分及真實隔離雙向尚未驗收。未修改正式V3、原稿、Canon、實際Drive、trigger、授權及費用。
+
+下一步第三十六批：回到全庫同步缺口，優先檢查 shared Drive 實際可見範圍及現有 user-only/roster guard、完整 metadata 分頁、變更游標、受管理物件、route/claim/授權與未知來源 AI 例外邊界；在不擴權、不把共享來源誤授權為 owner-only 公開同步的前提下，先實作可驗證的共享範圍盤點與待核狀態。其後處理 native/Office、閱讀品質及真實隔離雙向驗收；沒有真實配額證據前不再優先堆快取或增加預算。按 SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE 核驗，不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十五批第一階段：BYTE_AUDIT 有界多工作派工、逐筆持久證據及續跑（歷史施工停點）
 
 承接第三十四批第二階段 e6067236de53771ac82bb1ea5cded5bf5c48fb41。固定開發分支 development/novel-sync-v6，源碼 b3d79eee866c32053d793df38b177a7070f24f3b、隔離生成 99aedd1adf945ae157e0c273e6fb671b09f1c935、含說明 b040c44c6ddaec0c74b824d12b2d55b696e4a092。V3 正式、V6 仍 PARTIAL、額外費用 NT$0。第一階段相關實作及離線驗收完成，實際 DRIVE/MIRROR 寫入批次尚未實作。
 
