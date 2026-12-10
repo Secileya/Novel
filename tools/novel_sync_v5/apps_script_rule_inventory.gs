@@ -152,10 +152,10 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
    if(auditPlacement)placementRows=state.state.rows;
    for(const [k,j] of Object.entries(state.state.rows)){
-    if(!j||j.operation!=="G2D_VERSION_CREATE")continue;
+    if(!j||!["G2D_VERSION_CREATE","G2D_LEGACY_REPAIR"].includes(j.operation))continue;
     if(j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(mirrorReceipts,j.objectId))throw Error("V6_MIRROR_ARTIFACT_COLLISION");
-    const rk=io.digest(S.canonical(["V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
-    if(r&&(r.kind!=="VERIFIED_MIRROR_VERSION"||r.id!==j.objectId||r.intentKey!==k||r.path!==j.path))throw Error("V6_MIRROR_ARTIFACT_RECEIPT");
+    const repair=j.operation==="G2D_LEGACY_REPAIR",rk=io.digest(S.canonical([repair?"V6_LEGACY_REPAIR_RECEIPT":"V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
+    if(r&&(r.kind!==(repair?"VERIFIED_LEGACY_REPAIR":"VERIFIED_MIRROR_VERSION")||r.id!==j.objectId||r.intentKey!==k||r.path!==j.path||repair&&(r.candidateKey!==j.candidateKey||r.originalId!==j.originalId||r.originalPreserved!==true||r.canonSelected!==false)))throw Error("V6_MIRROR_ARTIFACT_RECEIPT");
     if(artifactView&&artifactView.receipts&&Object.prototype.hasOwnProperty.call(artifactView.receipts,j.objectId))throw Error("V6_ARTIFACT_LANE_COLLISION");
     mirrorReceipts[j.objectId]={intent:j,receipt:r};
    }
