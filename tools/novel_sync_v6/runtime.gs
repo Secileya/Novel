@@ -62,6 +62,8 @@ function novelV6RuntimeTick(){
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");try{return fn();}finally{l.releaseLock();}};
  const healthKey="NOVEL_V6_RUNTIME_HEALTH",setup=JSON.parse(props.getProperty("NOVEL_V6_BOOTSTRAP_PROGRESS")||"null");
  if(setup&&(setup.schema!==1||setup.next!==8))return {status:"BOOTSTRAP_REVIEW_REQUIRED",overall:"PARTIAL"};
+ const nativeSetup=JSON.parse(props.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS")||"null");
+ if(nativeSetup&&(nativeSetup.schema!==1||nativeSetup.next!==4))return {status:"NATIVE_SETUP_REQUIRED",overall:"PARTIAL"};
  const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
   const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),{ms:75000,fetch:180,drive:150,blob:80});
@@ -827,8 +829,9 @@ function v6NativeChooseTask(tasks,receipts,copy,round){
  if(!Array.isArray(tasks)||!tasks.length||!Array.isArray(receipts)||receipts.length!==tasks.length-1||!Number.isSafeInteger(round)||round<0)throw Error("V6_NATIVE_TASK_SELECTION");
  const pending=tasks.filter((t,i)=>i===0?copy?.phase!=="COPY_OBSERVED":receipts[i-1]?.phase!=="VERIFIED");
  // Keep visiting observed copies and evidence as well; no completion flag.
- const pool=round%4===3||!pending.length?tasks:pending;
- return pool[round%pool.length];
+ if(!pending.length)return tasks[round%tasks.length];
+ const fair=round%4===3,pool=fair?tasks:pending,ordinal=fair?Math.floor(round/4):round-Math.floor(round/4);
+ return pool[ordinal%pool.length];
 }
 function novelV6NativeLane_(cfg,budget,atomic){
  const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),same=(x,y)=>NovelV5Store.canonical(x)===NovelV5Store.canonical(y),writer=ScriptApp.getScriptId(),b=cfg.bindings,name="NOVEL_V6_RUNTIME_JOBS_BINDING",inv=read("NOVEL_RULE_INVENTORY_CONFIG"),out=status=>({status,overall:"PARTIAL"});
@@ -914,9 +917,93 @@ function testV6NativeScheduling(){
  const records=[manifest,index,null,null,null];
  ok("pending task takes priority over historical receipt",["IMAGE","REVISION_DOCX"].includes(v6NativeChooseTask(tasks,records,{phase:"COPY_OBSERVED"},2).kind));
  ok("rechecks include previously observed items",tasks.includes(v6NativeChooseTask(tasks,records,{phase:"COPY_OBSERVED"},3)));
+ const four=tasks.slice(0,4),observed=[manifest,index,null],visited=new Set();
+ for(let i=3;i<16;i+=4)visited.add(v6NativeChooseTask(four,observed,{phase:"COPY_OBSERVED"},i).kind);
+ ok("fair slots rotate rather than repeating same item on multiple-of-four task count",visited.size===4);
  const t={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"tj"},pbind={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"pj",anchor:[{id:"mirror"}]},n={...b,folderId:"native",journalFolderId:"nj"},cfg={writerId:"writer",isolated:true,bindings:{transfer:t,placement:pbind,native:n,nativeEvidence:b}},inv={writerId:"writer",rootId:"root",folderId:"inventory",v6TransferBinding:t,v6PlacementBinding:pbind,v6NativeBinding:n,v6NativeEvidenceBinding:b};
  ok("native storage distinct and exactly bound",validateV6NativeBindings(cfg,inv,[],"writer").native.folderId==="native");
  ok("private storage collision denied",fails(()=>validateV6NativeBindings(cfg,inv,["native"],"writer")));
  ok("inventory binding disagreement denied",fails(()=>validateV6NativeBindings(cfg,{...inv,v6NativeBinding:{...n,maxBytes:2}},[],"writer")));
+ return out;
+}
+
+/* A separate setup extension, pinned to the already completed base bootstrap.
+ * It may create only empty journal checkpoints, never source copies or triggers.
+ */
+function validateV6NativeSetup(input,base,digest,writer,otherIds=[]){
+ const {config,inventory,controls}=input||{};
+ if(!config||config.nativeSetupApproved!==true)throw Error("V6_NATIVE_SETUP_APPROVAL");
+ const b=validateV6NativeBindings(config,inventory,otherIds,writer),c={...config,bindings:{...config.bindings}},inv={...inventory};
+ delete c.nativeSetupApproved;delete c.bindings.native;delete c.bindings.nativeEvidence;delete inv.v6NativeBinding;delete inv.v6NativeEvidenceBinding;
+ const old={config:c,inventory:inv,controls},v=validateV6BootstrapConfig(c,inv,controls,writer);
+ if(!base||base.schema!==1||base.next!==8||base.pin!==digest(old))throw Error("V6_NATIVE_SETUP_BASE_PIN");
+ validateV6NativeBindings(config,inventory,[v.controlFolder,...v.controlFiles],writer);
+ return b;
+}
+function createV6NativeSetup(env){
+ const phases=["LAYOUT","NATIVE_JOURNAL","EVIDENCE_JOURNAL","VERIFY"];
+ return {step(input){
+  const bindings=env.validate(input),pin=env.digest(input);
+  if(!/^[a-f0-9]{64}$/.test(pin||""))throw Error("V6_NATIVE_SETUP_PIN");
+  let state=env.read();
+  if(!state){if(!env.fresh())throw Error("V6_NATIVE_SETUP_EXISTING");state={schema:1,pin,bindings,next:0};env.write(state);}
+  if(state.schema!==1||state.pin!==pin||env.canonical(state.bindings)!==env.canonical(bindings)||!Number.isSafeInteger(state.next)||state.next<0||state.next>4)throw Error("V6_NATIVE_SETUP_CHANGED");
+  const phase=state.next===4?"VERIFY":phases[state.next];env.run(phase,bindings);
+  if(env.digest(env.current())!==pin||env.canonical(env.read())!==env.canonical(state))throw Error("V6_NATIVE_SETUP_RACE");
+  if(state.next<4){state={...state,next:state.next+1};env.write(state);}
+  return {status:state.next===4?"NATIVE_SETUP_PRIVATE_READY":"NATIVE_SETUP_PROGRESS",phase,completed:state.next,total:4,activated:false,overall:"PARTIAL"};
+ }};
+}
+function novelV6NativeSetupStep(){
+ const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),key="NOVEL_V6_NATIVE_SETUP_PROGRESS",base=read("NOVEL_V6_BOOTSTRAP_PROGRESS");
+ const current=()=>({config:read("NOVEL_V6_RUNTIME_CONFIG"),inventory:read("NOVEL_RULE_INVENTORY_CONFIG"),controls:{jobs:read("NOVEL_V6_RUNTIME_JOBS_BINDING"),route:read("NOVEL_V6_ROUTE_TABLE_BINDING"),scope:read("NOVEL_V6_SCOPE_POLICY_BINDING")}});
+ const input=current(),canonical=NovelV5Store.canonical,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,canonical(x),Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join(""),otherIds=[];
+ for(const k of ["NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"]){const b=read(k);if(b)otherIds.push(...[b.fileId,b.folderId,b.controlFolderId].filter(Boolean));}
+ const validate=x=>validateV6NativeSetup(x,base,digest,writer,otherIds),bindings=validate(input);
+ if(novelV5ActiveBudget_||ScriptApp.getProjectTriggers().length||props.getProperty("NOVEL_V6_RUNTIME_HEALTH"))throw Error("V6_NATIVE_SETUP_NOT_IDLE");
+ const retry="NOVEL_V6_NATIVE_SETUP_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),x=>props.setProperty(retry,String(x)),{ms:75000,fetch:0,drive:120,blob:50}),lock=LockService.getScriptLock();
+ if(!lock.tryLock(5000))throw Error("V6_NATIVE_SETUP_BUSY");
+ const scopes={NATIVE_JOURNAL:["v6_native_copy","v6_native_copy_binding"],EVIDENCE_JOURNAL:["v6_native_evidence","v6_native_evidence_binding"]};
+ let held=true;
+ function folder(id,empty){
+  const m=novelV5Call_("drive",()=>Drive.Files.get(id,{fields:"id,mimeType,parents,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));
+  if(!m||m.id!==id||m.mimeType!=="application/vnd.google-apps.folder"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||canonical(m.parents)!==canonical([bindings.native.rootId])||p.nextPageToken||p.permissions?.length!==1||p.permissions[0].type!=="user"||p.permissions[0].role!=="owner")throw Error("V6_NATIVE_SETUP_PRIVATE_FOLDER");
+  if(empty){const r=novelV5Call_("drive",()=>Drive.Files.list({q:"'"+id+"' in parents and trashed=false",fields:"nextPageToken,incompleteSearch,files(id)",pageSize:2,spaces:"drive"}));if(r.incompleteSearch||r.nextPageToken||!Array.isArray(r.files)||r.files.length)throw Error("V6_NATIVE_SETUP_NONEMPTY");}
+ }
+ function run(phase){
+  if(!held||digest(current())!==digest(input)||canonical(read("NOVEL_V6_BOOTSTRAP_PROGRESS"))!==canonical(base)||ScriptApp.getProjectTriggers().length||props.getProperty("NOVEL_V6_RUNTIME_HEALTH"))throw Error("V6_NATIVE_SETUP_RACE");
+  if(novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id!==bindings.native.rootId)throw Error("V6_NATIVE_SETUP_ROOT");
+  if(phase==="LAYOUT"){for(const x of Object.values(bindings)){folder(x.folderId,true);folder(x.journalFolderId,true);}return;}
+  if(phase==="VERIFY"){
+   for(const x of Object.values(bindings)){folder(x.folderId,true);folder(x.journalFolderId,false);}
+   const v=nsV6InventoryArtifactView_(input.inventory,false).verified;
+   if(!v.native||!v.evidence||!v.transfer||!v.placement)throw Error("V6_NATIVE_SETUP_VERIFY");
+   return;
+  }
+  const b=phase==="NATIVE_JOURNAL"?bindings.native:bindings.evidence,[scope,seal]=scopes[phase],io=novelV5PrivateIO_(b.journalFolderId,writer),head=io.head(scope),prior=io.head(seal);
+  folder(b.folderId,true);folder(b.journalFolderId,!head&&!prior);
+  if(!!head!==!!prior)throw Error("V6_NATIVE_SETUP_PARTIAL_SEAL");
+  const local={...io,lock:fn=>{if(!held)throw Error("V6_NATIVE_SETUP_LOCK");return fn();}},factory=phase==="NATIVE_JOURNAL"?buildV6NativeJournal:buildV6NativeEvidenceJournal;
+  factory(NovelV5Store,local,{...b,allowInitialize:!head}).lock(()=>{});
+ }
+ novelV5ActiveBudget_=budget;
+ try{return createV6NativeSetup({validate,digest,canonical,current,read:()=>read(key),write:x=>{const raw=JSON.stringify(x);props.setProperty(key,raw);if(props.getProperty(key)!==raw)throw Error("V6_NATIVE_SETUP_READBACK");},fresh:()=>!Object.values(scopes).flat().some(x=>props.getProperty("NOVEL_V5_HEAD_"+x)),run}).step(input);}
+ catch(e){return {status:e?.v5Deferred?"NATIVE_SETUP_DEFERRED":"NATIVE_SETUP_REVIEW_REQUIRED",retryAt:Number(e?.retryAt)||null,overall:"PARTIAL",activated:false};}
+ finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+function testV6NativeSetup(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},canonical=NovelV5Store.canonical,dg=x=>{let h=2166136261;for(const c of canonical(x))h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const writer="writer",rootId="root",t={writerId:writer,rootId,folderId:"raw",journalFolderId:"tj",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024,allowInitialize:false},p={writerId:writer,rootId,mirrorId:"mirror",journalFolderId:"pj",anchor:[{id:"mirror",name:"小說"}],isolated:true,maxBytes:1024,allowInitialize:false},g={repository:"Secileya/Novel",branch:"main",enabled:false,ownerApproved:false,maxBytes:1024},n={...t,folderId:"native",journalFolderId:"nj"},e={...t,folderId:"evidence",journalFolderId:"ej"};
+ const config={writerId:writer,revision:1,bootstrapApproved:true,isolated:true,enabled:false,publicWritesEnabled:false,scheduleApproved:false,lanes:["INVENTORY"],bindings:{transfer:t,placement:p,git:g}},inventory={writerId:writer,rootId,folderId:"inventory",ownerApproved:true,separateStorageConfirmed:true,mode:"RULE_METADATA_ONLY",pageSize:100,v6TransferBinding:t,v6PlacementBinding:p},fixed=id=>({writerId:writer,fileId:id,folderId:"control",ownerApproved:true,bytes:2,digest:"a".repeat(64)}),controls={jobs:fixed("jobs"),route:{...fixed("route"),controlFolderId:"control"},scope:fixed("scope")},base={schema:1,next:8,pin:dg({config,inventory,controls})};
+ const input={config:{...config,nativeSetupApproved:true,bindings:{...config.bindings,native:n,nativeEvidence:e}},inventory:{...inventory,v6NativeBinding:n,v6NativeEvidenceBinding:e},controls},validate=x=>validateV6NativeSetup(x,base,dg,writer);
+ ok("extension pinned to completed disabled base bootstrap",validate(input).native.folderId==="native");
+ ok("incomplete base never extends",fails(()=>validateV6NativeSetup(input,{...base,next:7},dg,writer)));
+ ok("changed original base configuration refused",fails(()=>validate({...input,config:{...input.config,revision:2}})));
+ ok("native layout cannot alias existing control folders",fails(()=>validateV6NativeSetup(input,base,dg,writer,["evidence"])));
+ function fixture(){let f={state:null,input,ran:[],failure:null};f.env={validate,digest:dg,canonical,current:()=>f.input,read:()=>f.state,write:x=>{f.state=JSON.parse(JSON.stringify(x));},fresh:()=>true,run:k=>{f.ran.push(k);if(k===f.failure)throw Error("failure");}};f.step=()=>createV6NativeSetup(f.env).step(f.input);return f;}
+ let f=fixture();ok("one setup stage per invocation",f.step().phase==="LAYOUT"&&f.state.next===1);
+ f.failure="NATIVE_JOURNAL";ok("failed journal setup not advanced",fails(()=>f.step())&&f.state.next===1);
+ f.failure=null;f.step();f.step();ok("both journals precede verification and no activation",f.step().status==="NATIVE_SETUP_PRIVATE_READY"&&f.state.next===4&&f.ran.at(-1)==="VERIFY");
+ ok("completed extension verifies without reinitializing journals",f.step().phase==="VERIFY");
  return out;
 }
