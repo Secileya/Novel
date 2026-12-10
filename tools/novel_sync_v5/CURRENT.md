@@ -1,6 +1,18 @@
 # V5 現行接續入口（2026-12-08）
 
-## 2026-12-10｜V6 第三十批：V3 包裝與原生文字表示的獨立核驗（現行施工停點）
+## 2026-12-10｜V6 第三十一批：持久最新核驗證據索引與固定快照覆蓋統計（現行施工停點）
+
+承接第三十批 bf3fc60cfb253d214f43365bf491e1742e9ea76b；源碼固定 376c008e22b35423c002fa6318b5c8fd1632af16，隔離生成 69a441022bc3d78028227d4e7b9bc6e7235f8024，含說明 73b0d6b6d82573e8c2e7e62c7325bd05e5f37024。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
+
+- 69812a2/2fa93e5：新增 fresh_index.gs。256個固定雜湊桶，以 job key 保存最新不可變歷史record ref、witness、policy pin、序號及分類；單工作更新只讀寫相關桶與manifest。最新 REVIEW 可取代舊一致指標但保留歷史。無index的舊歷史仍能讀，不假造witness或回填已核驗。witness綁來源ID/version/表示/path、Git head/blob、鏡像ID/version/父位置、來源/保全/鏡像祖先metadata及政策；量測的物件身份須與清冊相符，碰撞不升格。原始byte一致、匯出一致、包裝payload一致、native文字/非空白行一致、差異、待核分立；路由stage另計。指標非新readback。
+- 4d22277/507525f/aaad365：byte_audit.gs 在同一既有sealed head原子發布歷史紀錄、cursor與indexRef，權限或快照變動時未發布物件不具有效索引權限；原有歷史head相容。novelV6FreshEvidenceLatest(jobKey) 有界讀最新歷史證據（key=SHA256(JSON.stringify(["MIRROR",path]))或["ROUTE",sourceId,representation]），不聲稱當前一致。novelV6FreshCoverageStep()/Latest()需freshCoverageApproved:true及既有audit/byteAudit授權；Latest僅讀歷史統計，currentCatalogRechecked:false。
+- 固定索引generation與當前catalog fingerprint做跨輪累計，預設每次16桶、可設freshCoverageBucketsPerStep 1至16；若index新增則仍可完成舊generation並標記indexAdvanced，完成後新一輪更新；catalog變動則重新統計，不混算。分母為已核定route/mirror jobs及metadata plan的route rows/git paths，未核准項目另計，STALE/NOT_INDEXED/REVIEW均不計一致；coverage complete是桶掃描完成，freshReadbackNow:false，不是全庫完成或共享Drive證明。19eba9f 新增可選FRESH_COVERAGE公平輪轉lane與紅acted health進度，不新增觸發器或實際授權。
+- 376c008更新build allowlist，69a4410更新Code3，Code1/2及manifest沿用。固定三分檔組合載入802209 UTF16 units，34模組順序及三個變動模組逐字相符；400/400本輪相關offline/mock（legacy20、repair14、placement66、journal42、fresh28、byteJournal17、candidate12、libraryAudit23、rules55、artifact23、claimFreshness9、claims11、adapter19、representation21、runtime18、freshIndex22），新增27（index22、journal4、runtime1）、373回歸，非完整歷史測試重跑。Code1 f6b40b7ef8f02d564e18b7c67696c611d79b7f1e、Code2 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045、Code3 4bd6886b3ecf69f174cfe576b5b8a8f4a0fd5cda。未執行真實GAS/雲端或部署。正式V3、原稿、Canon、Drive、trigger、實際授權與費用未改。
+- 限制：仍每輪重讀完整清冊/plan，coverage全metadata fingerprint尚未實測大型資料量/記憶體/配額；單項核驗僅算當次witness，coverage只對有索引的當頁jobs重算witness。immutable index長期成長與容量界線待量測，不刪歷史。沒有真實全庫覆蓋數字，沒有實際雲端一致性驗收。
+
+下一步第三十二批：優先做低成本增量catalog/工作發現與核驗索引效率，盡量重用固定版本清冊/plan及變動指標，避免每輪反覆全量掃描，並保留按時完整校驗及變動失效。再完成持久批量候選、shared/native/Office缺口、隔離雲端雙向實測及正式驗收。不要求作者安裝中間版本。
+
+## 2026-12-10｜V6 第三十批：V3 包裝與原生文字表示的獨立核驗（歷史施工停點）
 
 承接第二十九批第二階段 ccab5c070158176afee543dc45d5b518b1542bfd；源碼固定 e3d3bba3dbeca77cfea0d73ab6c12ee21fec209e，隔離生成 95f496e61f8e7682deb36d0c85fcd7c69b5da989，含說明 bf3fc60cfb253d214f43365bf491e1742e9ea76b。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
 
