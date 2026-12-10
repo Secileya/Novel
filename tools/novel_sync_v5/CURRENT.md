@@ -1,4 +1,6 @@
-# V5 現行接續入口（2026-12-08）
+# 小說同步程式 CURRENT｜現行工程交接（歷史路徑保留）
+
+> 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
 ## 2026-12-10｜V6 第三十三批：逐檔路由差量解析與 Git 子樹差量讀取（現行施工停點）
 
@@ -10,6 +12,8 @@
 - 4af0251 以原完整library plan及candidate算法獨立交叉核驗。合成1000來源單份修改：route/format各重算1、重用999，完整報告與候選工作逐項一致；新章節衝突可使未改來源的舊候選失效，Git blob變更用新條目、Drive解析可重用。涵蓋移動/改名、權限、父層、刪除/不可用、managed artifact、Git子樹增量及完整回退、損壞與撤權。第一次測試fixture錯用chapter的descendants preserve（規格僅plain），更正fixture後重跑。
 - 固定三分檔組合載入846836 UTF16 units，37模組順序及4變動模組逐字相符。461/461本輪相關offline/mock，新增41（deltaRoute20、deltaGit15、candidate6）、420回歸，另更新既有runtime測試。legacy20、repair14、placement66、journal42、fresh28、byteJournal17、candidate18、audit23、rules55、artifact25、claimFreshness9、claims11、adapter19、representation21、runtime18、freshIndex22、catalog18、deltaRoute20、deltaGit15。非完整歷史測試重跑。Code1 f6b40b7ef8f02d564e18b7c67696c611d79b7f1e、Code2 03a90952d2fe1acb8e9e1d77c86696b5b0e246b9、Code3 20076cb38a20a2b18d41ea7e3fbfeb16950338e2；manifest沿用。
 - 限制：仍每輪完整讀現行清冊/receipts並重驗；差量來源依metadata指紋非僅Drive change IDs；全局claim圖與完整報告仍重組，不宣稱端到端O(changes)。Git部分實作子樹差量，Drive部分實作純解析差量，尚非完整逐項catalog增量。額外快取讀寫、指紋CPU、長期儲存、實際GAS配額/效能、真實隔離雲端未驗收。本輪未部署或改正式V3、原稿、Canon、Drive、trigger、實際授權及費用。
+
+**2026-12-10 接手獨立複核（非新施工批次）**：重新讀取固定三分檔 abe197fda5b7782017b269b0aafa4b2c2febe70b，組合載入 846836 UTF16 units，37 模組順序核對、4 個變動模組與 a5f36e6 源碼按 build 規則比對一致（末端分隔換行除外）。實際重跑 230/230：deltaRoute20、deltaGit15、candidate18、libraryAudit23、auditPages14、fresh28、byteJournal17、freshIndex22、catalog18、legacy20、repair14、representation21；包含本批新增41。不是完整461項重跑或GAS驗收。第三十三批開發範圍可接續，整體仍 PARTIAL。僅整改導航與補錄核驗證據，未修改執行程式、正式V3或Drive。
 
 下一步第三十四批：優先針對差量流程做固定清冊分片的變動辨識、依賴閉包與只重算安全受影響的候選工作，保留定期全量比較與不確定時回退；評估快取讀寫成本及有界批次。之後持久批量候選、shared/native/Office缺口、真實隔離雙向實測與正式驗收。不要求作者安裝中間版本。
 
@@ -69,7 +73,7 @@
 
 下一步仍屬第二十九批：持久候選/逐項核准與安全錯位修復執行器（只允許核定create-only副本，原件保留，先持久intent、再核authority、結果原始bytes/位置驗證、阻止反向循環及重複；不要直接搬移/覆寫/刪除），V3包裝原文與native特殊表示的獨立判定；之後低成本增量、fresh最新證據索引/全庫匯總、shared/native缺口、真正隔離雙向驗收。不要將候選或mock當全庫部署。使用者目前無需安裝中間版本。
 
-## 2026-12-10｜V6 第二十八批：逐檔fresh byte內容核驗與私人歷史證據（現行施工停點）
+## 2026-12-10｜V6 第二十八批：逐檔fresh byte內容核驗與私人歷史證據（歷史施工停點）
 
 承接第二十七批77c3dc4911d0dc197344ea9949fd376814bf7908。源碼固定2cc8a05d8548532404b7aab07e30fc6e2e0d4b3c；隔離生成c6216ed98b256bb5381c2f39159e0ddfc9df416d，含說明最新開發提交df76c072890b7c4bd3f18c400f0c9a9a6834abd1。V3正式、V5歷史候選、V6仍PARTIAL，額外費用NT$0。
 
@@ -80,7 +84,7 @@
 - 2cc8a05 source、ceefda7/900bb89/c6216ed三分檔生成；固定c6216ed讀回組合715247 UTF16 units，5變動模組含新增byte audit逐字相符、30模組順序符合build.cjs。611/611相關offline/mock＝上輪561+本批50（fresh21、byteJournal13、candidate12、artifact2、inventory1、runtime1）。Code1 blob405d9f6e5213199f2301a0f48bf960952eca28db、Code2 fc2b05be8ff6778efb71307929add6f9e74e354d、Code3 8148285c524202b6fb3ec7a2a11ef5cb2c31a101；manifest不變。df76c07 README更新。未實跑Node CLI/GAS/真實雲端逐檔核驗/完整歷史回歸，實際adapter組合及provider quota待驗。正式V3、原稿、Canon、Drive、實際授權、trigger、費用均未修改。
 - 下一批第二十九批：legacy採納與安全錯位修復，先依新鮮證據產生可核定的採納候選，不擅自搬移/覆蓋/刪除；收斂低成本Drive增量、逐job fresh最新證據索引與全庫匯總、原生附件/shared scope、真實隔離雙向驗收與跨資料夾閱讀入口。不要求作者安裝中間候選。
 
-## 2026-12-10｜V6 第二十七批：全庫清冊差異稽核與私人不可變分頁報告（現行施工停點）
+## 2026-12-10｜V6 第二十七批：全庫清冊差異稽核與私人不可變分頁報告（歷史施工停點）
 
 承接第二十六批04bff3977ae89344032e7b94c999d53bb3b680be。源碼固定7e00ae0d4ece3af7bed4783767da8acb2e97d2fa；隔離生成0ebd0d8231851a6d26e396650d778f298ef68fa1，含說明最新開發提交77c3dc4911d0dc197344ea9949fd376814bf7908。V3正式、V5歷史候選、V6仍PARTIAL、額外費用NT$0。
 
@@ -90,7 +94,7 @@
 - 7e00ae0 build.cjs新增第29模組與入口；1d99c92/eddebc5/0ebd0d8重建三分檔，固定0ebd0d8讀回組合670310 UTF16 units，5變動模組逐字相符、29模組順序符合allowlist。561/561相關offline/mock＝上輪521+本批40（audit分類21、分頁14、artifact3、inventory1、runtime1）。Code1 db7f15ab7d2a5b45ed78054b34bf96b77ada3567、Code2 697788180f25bc36d52514b2be43d4488a38be6f、Code3 9096b9b697ed291008cc35861492c332f1747897；manifest不變。77c3dc4 README更新。未實跑Node CLI/GAS/真實全庫資料或完整歷史回歸。正式V3、原稿、Canon、Drive、實際授權、trigger與費用未修改。
 - 下一批第二十八批：真正逐來源/表示法fresh byte readback（read-only verification，不用歷史receipt替代當前內容）、差異證據、優先核驗待核項；收斂低成本Drive增量、legacy採納/錯位修復、shared scope、原生/附件/Office缺口與隔離雲端雙向驗收。全庫報告非自動修復權限，不要求作者安裝中間候選。
 
-## 2026-12-10｜V6 第二十六批：原生Docs工作通道、私人附件保全與有界Office核驗（現行施工停點）
+## 2026-12-10｜V6 第二十六批：原生Docs工作通道、私人附件保全與有界Office核驗（歷史施工停點）
 
 承接第二十五批5532032396fb716a9d48492c2162f6a3072a5a52。源碼固定4322ca164c3f270d0aaade67427850a031e039a7；隔離生成提交cb7aae1390b6a57f2295e84bb53bfa24899e0026，含說明最新開發提交04bff3977ae89344032e7b94c999d53bb3b680be。V3仍正式、V5歷史候選、V6仍PARTIAL候選，額外費用NT$0。
 
@@ -101,7 +105,7 @@
 - c55f028/build.cjs新增allowlist module及入口，28模組。f5dba29/cb7aae1重新生成Code1/3，Code2不變；固定cb7aae1三檔讀回組合632705 UTF16 units，5變動模組含新增office逐字符合源碼。521/521相關offline/mock（runtime15、workIndex34、auto16、Markdown8、publisher7、policy14、placementJournal38、transfer25、route52、GitWriter15、mirrorAdapter19、native11、readingStore9、artifact17、bootstrap21、synthetic10、inventory30、paging10、pagedPublisher21、pinned12、cache3、nativeScheduling19、nativeSetup8、Office18、binaryStage7、nativeEvidence14、evidenceJournal4、format28、privateAdapter16、transferJournal11、freshness9）。本批新61＝runtime2+placement3+inventory1+nativeScheduling19+setup8+office18+binaryStage7+nativeEvidence2+evidenceJournal1；另重跑既有79。Code1 blob2286f2b6b5c781b62c087717e0a495f273261825、Code2 a686ff1615408b91f48d36228743e00008d368ec、Code3 229198ffbeddae6b66be11603c685f1721997a1d，manifest不變。04bff39 README更新。未實跑Node CLI/GAS或真實原生Docs、Office、Drive/Git全庫驗收；原稿、Canon、正式V3、Drive、真實授權、trigger與費用均未修改。
 - 下一批第二十七批：全庫稽核lane與逐版本/表示法/位置、未知差分報告。接續低成本Drive增量與journal查詢、legacy採納/錯位修復、共享範圍及真正隔離雲端雙向驗收；讀取已完成核驗證據不應冒充即時全庫狀態。原生附件、修訂API、copy結構ID、Office strict/超限/非ASCII、全部原生格式與實際配額仍有缺口，閱讀跨資料夾總入口也待完成。不要求作者安裝中間版本。
 
-## 2026-12-10｜V6 第二十五批：超長閱讀分卷、固定閱讀總目錄與未來章節自動發現（現行施工停點）
+## 2026-12-10｜V6 第二十五批：超長閱讀分卷、固定閱讀總目錄與未來章節自動發現（歷史施工停點）
 
 承接第二十四批818a8afc07303cb545057ba7d241b694f82c3ee9。源碼固定37f0e0d162d20db209ff69cde28b299f02501007；隔離生成提交577bab7a6bfd9c55f1e01c7f2397b2233e74e5f9，含說明最新開發提交5532032396fb716a9d48492c2162f6a3072a5a52。正式V3不變，V5歷史候選，V6仍PARTIAL候選，額外費用NT$0。
 
@@ -111,7 +115,7 @@
 - 21e8112/577bab7重新生成Code2/3，Code1不變。固定577bab7讀回三檔組合571658 UTF16 units，六改動模組逐字與源碼一致，381/381相關offline/mock（runtime13、workIndex34、auto16、Markdown8、publisher7、policy14、placementJournal35、transfer25、route52、GitWriter15、mirrorAdapter19、native11、readingStore9、artifact17、bootstrap21、synthetic10、inventory29、paging10、pagedPublisher21、pinned12、cache3）。新增49項＝paging10+新publisher21+policy10+placement4+auto1+cache3；另重跑12項既有pinned測試。Code1 blob 2a6feabf82123396039965c0467d826aa8197b47、Code2 a686ff1615408b91f48d36228743e00008d368ec、Code3 010d808d87bc34967effc83a233a94b2e164db9a、manifest不變；5532032更新README。未實跑Node CLI/GAS、未發佈實際閱讀檔、未驗證GitHub網頁渲染、真實配額與吞吐、全庫/全部歷史回歸。正式V3、原稿、Canon、Drive、真實授權、trigger、費用均未修改。
 - 下一步第二十六批：native/Office/附件完整保存及接入runtime lane，持續實際隔離驗收與低成本Drive增量、legacy採納/錯位修復、共享範圍、全庫audit。閱讀仍有超出2 Mi UTF16/48卷、500來源、截斷tree、渲染/配額/輪轉及跨資料夾入口限制；不可宣告正式部署，不要求使用者先安裝中間候選。
 
-## 2026-12-10｜V6 第二十四批：安全分步初始化、固定私人合成驗收與queue清冊過濾（現行施工停點）
+## 2026-12-10｜V6 第二十四批：安全分步初始化、固定私人合成驗收與queue清冊過濾（歷史施工停點）
 
 承接第二十三批6051944da05751e3f7fbd2cc52164b99b6e7b21a。源碼/範本固定afdff06702ad7bd8147a466c8e04a7c38589d77a；含隔離建置/說明的開發提交818a8afc07303cb545057ba7d241b694f82c3ee9。正式V3、歷史V5不變，V6仍候選，額外費用NT$0，GitHub原生Markdown主要閱讀，不部署中間候選。
 
@@ -121,7 +125,7 @@
 - afdff06702ad7bd8147a466c8e04a7c38589d77a新增bootstrap_template.json（虛構ID、逐property配置、三個空控制檔原始字串與SHA256/bytes、38-byte固定fixture），本機sha256sum/byte count確認固定內容，範本通過配置及route/scope schema驗證，無真實私人ID/憑證。ca48c6e / d6e19c4 / 1180760b77b97fb86fcef0fadd396fd7032cdace重新生成三分檔，固定1180760讀回組合537405 UTF16 units，三修改模組逐字相符。320/320相關offline/mock（runtime13、workIndex34、auto15、Markdown8、publisher7、policy4、placementJournal31、transfer25、route52、GitWriter15、mirrorAdapter19、native11、readingStore9、artifact17、bootstrap21、synthetic10、inventory29），另1項template檢查。新增38項＝bootstrap21+synthetic10+runtime1+artifact3+inventory3；另重跑26既有inventory測試，不能把64差額全當新增。Code1 blob 2a6feabf82123396039965c0467d826aa8197b47，Code2 79b1d27e8fc8d503293b9d793099958249c3220e，Code3 9aa0eb6ca901980e39378deabd6b4a2c90dcc685，manifest不變；818a8af更新README。未實跑Node CLI或真正GAS。未修改正式V3、歷史V5 main程式、原稿、Canon、Drive、實際授權、觸發器或費用。整體PARTIAL。
 - 仍未完成：實際雲端初始化與合成首跑/重跑、真實雙向provider、legacy遷移/錯位修復、Drive全量候選重建與16 shards成本（未完成真正低成本增量）、真實控制checkpoint freshness、原生/附件/Office、超長Markdown分卷及固定總目錄、shared scope/full audit lane及全庫差分。下一批宜將已有閱讀publisher補齊穩定分卷與總目錄，並持續收斂實際隔離驗收/增量瓶頸；不可再把offline/mock數量當部署進度。現有工具無原生Apps Script安裝/執行介面，不要求作者先裝中間候選。
 
-## 2026-12-10｜V6 第二十三批：持久版本工作索引、Git樹快取及分離派工（現行施工停點）
+## 2026-12-10｜V6 第二十三批：持久版本工作索引、Git樹快取及分離派工（歷史施工停點）
 
 承接第二十二批80b62752369c67de060a29b8fb03e6531629f8cb。源碼固定c29fbf03a0bab5d99463acb58c4cab1473033de6；含隔離建置與說明的開發提交6051944da05751e3f7fbd2cc52164b99b6e7b21a。仍以V3為正式運行基準、V6為候選、V5為歷史候選；GitHub原生Markdown閱讀、額外費用NT$0，不部署中間候選。
 
@@ -133,7 +137,7 @@
 
 下一步優先：配置範本/初始化與隔離實際驗收入口、解決control checkpoint與freshness的真實交互及有界/可擴展Drive增量發現、實際legacy採納和錯位修復；接續超長Markdown穩定分卷及固定總目錄，native/Office/完整audit lane、共享範圍和全庫差分。不得以更多mock代替真實GAS驗收，不要求使用者先安裝中間候選。
 
-## 2026-12-10｜V6 第二十二批：雙向自動工作發現、穩定輪轉及遷移追趕（現行施工停點）
+## 2026-12-10｜V6 第二十二批：雙向自動工作發現、穩定輪轉及遷移追趕（歷史施工停點）
 
 承接第二十一批5e9289fe80d8bc4f1c5c08f5b60f351731b360e9，源碼固定64ffadddb8c5f1b96a211067a213b795c72c1e95，含建置與說明之開發提交80b62752369c67de060a29b8fb03e6531629f8cb。開始main 862815f3d9b181954b8d37cc33d3a24a3044afb6。作者要求繼續整合，維持GitHub原生Markdown、額外費用NT$0，不部署中間候選。
 
@@ -144,7 +148,7 @@
 
 下一步優先：完成持久待辦、已完成證據與優先級增量索引（避免數千舊件反覆全量輪轉拖延新章），配置範本/初始化及隔離實際驗收入口，實際遷移採納及錯位修復；完成超長Markdown穩定分卷、固定總目錄自動更新，接入native/Office/完整audit lane、共享範圍及全庫差分。不要將自動發現或219測試當成真實部署；整體PARTIAL，使用者現在不必安裝中間版本。
 
-## 2026-12-10｜V6 第二十一批：共同執行入口、初始排程及可重現隔離建置（現行施工停點）
+## 2026-12-10｜V6 第二十一批：共同執行入口、初始排程及可重現隔離建置（歷史施工停點）
 
 承接第二十批 278ef459155439e3a3cc79bbb21d68f82e6a800b，源碼固定6f00339bf835f02bdc2d0766e7b3b0a40e273f95，包含生成建置產物之開發提交5e9289fe80d8bc4f1c5c08f5b60f351731b360e9。開始時main b213350efb5b7468c6b97e2601e4a4c712be21a0。作者確認優先整合、建置與實際部署能力，同時保留GitHub原生Markdown閱讀、超長文件分卷與固定總目錄。第37輪測試只用合成「新增內容」與「（合成驗證文字，非正文）」兩種文字，不曾寫入故事。
 
@@ -155,7 +159,7 @@
 
 下一步優先把候選包推向真實可執行驗收：配置範本/初始化與隔離自測入口、完整private/G2D source control/工作生成（從盤點和固定Git tree獨立得出任務）、legacy採納和錯位修復、合理批量追趕與健康/配額計量。同步完成Markdown長文分卷、固定總目錄的安全更新與真實GitHub閱讀。逐步接原生/Office、完整證據及audit lane，進行實際隔離雲端、雙向全庫驗收與正式部署前回滾保全。不要求作者先裝中間候選，不能用201項離線測試代替雲端驗收。
 
-## 2026-12-10｜V6 第二十批：GitHub 原生 Markdown 閱讀與固定路徑更新（現行施工停點）
+## 2026-12-10｜V6 第二十批：GitHub 原生 Markdown 閱讀與固定路徑更新（歷史施工停點）
 
 承接第十九批 e60047af45ba7e080635f711429c3e79a6f2bd6c，固定開發提交 278ef459155439e3a3cc79bbb21d68f82e6a800b；開始時 main 2992487d00d075e77117ba960dee5e871666537c。作者澄清主要人類閱讀入口是 GitHub 儲存庫本身，不是下載HTML、Google Docs或獨立網站；之後新增37輪、38輪或修改既有輪次應維持固定閱讀入口，自動重生目錄。HTML保留作輔助，不再是GitHub主要閱讀格式，不開Pages或付費服務。仍維持原件、Canon、私人資料、雙向同步及閱讀品質硬閘門。
 
@@ -166,7 +170,7 @@
 
 下一步：優先整合可部署隔離包（V6獨立入口/建置manifest、實際private/G2D/profile/index reader、共享鎖/公平runner/健康/配額），讓現有同步和GitHub Markdown在同一程序運作；完成穩定分卷和索引發布及既有人工預覽採納/真正GFM實際閱讀、舊映射實際遷移和錯位修復、Office/Docs完整保全、共享範圍及全庫真實驗收，不再只堆疊測試。正式部署前不得把開發預覽視為正式自動同步，作者目前無需配置或付費。
 
-## 2026-12-10｜V6 第十九批：閱讀版持久保存、世界線及異版索引、防反向循環（現行施工停點）
+## 2026-12-10｜V6 第十九批：閱讀版持久保存、世界線及異版索引、防反向循環（歷史施工停點）
 
 承接第十八批 4c4e55c8641d549af7dce3f0715ad40f7392c654，固定開發提交 e60047af45ba7e080635f711429c3e79a6f2bd6c。開始時 main a329f5337b6604de2be9660306759abc463347d1；本輪只修改 V6 分支程式並追加 main CURRENT，延續作者選擇的本對話施工方式。
 
@@ -178,7 +182,7 @@
 
 下一步優先轉向可部署整合包：實際private/G2D/profile/index受控reader、V6獨立入口與建置manifest、共享鎖/有界公平runner/健康、V3 legacy固定遷移及實際錯位修復。閱讀仍須穩定人類/AI入口、分頁、最新索引、撤權/人工修改現場核對、Markdown語義與native閱讀；Office Sheets/Slides恢復、20MiB、共享範圍、原生證據、實際隔離/全庫差分與正式trigger驗收不可漏。避免持續增加孤立模組/mock，優先形成完整可執行隔離包再安排一次必要GAS操作；作者目前無需操作。
 
-## 2026-12-10｜V6 第十八批：真實36輪表示差異、Office實檔核驗與閱讀排版（現行施工停點）
+## 2026-12-10｜V6 第十八批：真實36輪表示差異、Office實檔核驗與閱讀排版（歷史施工停點）
 
 承接第十七批 feb2f65303befbeefb4391eb6424602e7d43c3fe，固定開發提交 4c4e55c8641d549af7dce3f0715ad40f7392c654。開始時 main d1eea61ae58738ec2c242e64ac3e11b0211e22eb；本輪只修改 V6 分支程式並追加 main CURRENT。作者先前拒絕工作模式交接，沿用本對話施工方式。
 
@@ -190,7 +194,7 @@
 
 下一步優先：實作閱讀衍生版的持久write/readback、人工修改保留與索引（每作品/世界線章號、不同版本/最新進度、AI與人類實際可讀入口），接入原有private stage/control與G2D；恢復V3原生Office匯出（Sheets/Slides等）與20MiB大檔能力、真正native evidence的附件/修訂package核驗，接共享範圍、舊映射真實修復及固定快照、有界公平runner/健康、真實隔離與全庫驗收。不要反覆只做mock或重裝中間候選；作者目前無需操作。
 
-## 2026-12-10｜V6 第十七批：原生結構、圖片與修訂證據私人保存及管線整合（現行施工停點）
+## 2026-12-10｜V6 第十七批：原生結構、圖片與修訂證據私人保存及管線整合（歷史施工停點）
 
 承接第十六批 2631d632903fd225c11524d3c43006bfa02b8993，固定開發提交 feb2f65303befbeefb4391eb6424602e7d43c3fe。開始時 main cc18a65c823279ed4a15d90f2477028b21c56e35；僅修改 V6 開發分支程式並追加 main CURRENT，延續作者先前選擇的本對話施工方式。
 
@@ -202,7 +206,7 @@
 
 下一步：優先完成真實DOCX/Office package結構、完整文本及附件關係核驗（ZIP header不足），實際方九莉雅36輪representation差異與原生copy/匯出讀回；開始閱讀排版與章節/世界線索引，不再僅增加證據安全模組。仍須接上真實private/G2D control reader、完整runner/有界公平調度、固定遷移快照與錯位修復、共享範圍、20MiB大檔、binary/native公開權利、健康報告與正式全庫驗收。保持額外費用NT$0目標，不新增付費服務，不重裝中間候選；作者目前無需操作。
 
-## 2026-12-10｜V6 第十六批：原生 Docs 私人副本、全分頁結構核驗與遷移完成閘門（現行施工停點）
+## 2026-12-10｜V6 第十六批：原生 Docs 私人副本、全分頁結構核驗與遷移完成閘門（歷史施工停點）
 
 承接第十五批 9e2a9e6b5e7f203a806892cf180e2bc4c429017d，固定開發提交 2631d632903fd225c11524d3c43006bfa02b8993。開始時 main c2772ae71e5eba7f907bdf41776c0cae9dcb0cad；本輪只修改 V6 分支及追加 main CURRENT。沿用作者先前拒絕工作模式交接之本對話施工方式。
 
@@ -214,7 +218,7 @@
 
 下一步：優先把原生保全從候選copy/結構比對推進至獨立附件及可取得修訂內容保存、實際Docs結構與DOCX ZIP差異、真正native/Office閱讀品質及方九莉雅36輪回歸；同時補齊持續私人保存control reader、G2D control reader、native journal與format/pipeline/runner接合、完整no-echo報告、固定快照遷移與錯位修復。後續閱讀排版與分支索引、共享範圍、20MiB大檔、binary/native公開證據、固定報告、健康公平排程與實際隔離/正式全庫驗收仍必要。維持NT$0額外費用目標，不新增付費服務；作者目前無需操作。
 
-## 2026-12-10｜V6 第十五批：真實 V3 索引核查與有界歷史遷移（現行施工停點）
+## 2026-12-10｜V6 第十五批：真實 V3 索引核查與有界歷史遷移（歷史施工停點）
 
 承接第十四批 de498c658d234f17965fa712e53e11f370b52fc5，固定開發提交 9e2a9e6b5e7f203a806892cf180e2bc4c429017d。開始時 main e87c8b3d6e97fcee5f54ae10c677a89542259433；本輪只修改 V6 開發分支既有程式並追加 main CURRENT，沿用作者先前選擇之本對話施工方式。
 
@@ -225,7 +229,7 @@
 
 下一步：完成固定快照綁定、匯入完整性閘門、逐筆真實採納/錯位修復執行與歷史索引效率；但不應長期只做遷移稽核，優先開始接續持續私人保存/G2D control reader、原生Docs/Office保全與閱讀索引實作，兼顧共享範圍、binary/native權利證據、方九莉雅36輪及重啟實際失敗案例、20MiB、健康公平調度、完整隔離與正式全庫驗收。保持NT$0額外費用目標，不重裝中間候選。作者目前無需操作；必要GAS隔離配置在可執行整包完成後安排。
 
-## 2026-12-09｜V6 第十四批：跨版本原路徑歷史與 V3 舊索引遷移判定（現行施工停點）
+## 2026-12-09｜V6 第十四批：跨版本原路徑歷史與 V3 舊索引遷移判定（歷史施工停點）
 
 承接第十三批 9757124cd07c70e3b8969727cd0bd7e1f08435ea，固定開發提交 de498c658d234f17965fa712e53e11f370b52fc5。開始時 main d6717024fa6012deefe45f61f51e6ce9b5ca50da；本輪僅修改 V6 分支既有程式並追加 main CURRENT，無新增獨立程式檔。作者先前拒絕工作模式交接，沿用本對話施工。
 
@@ -237,7 +241,7 @@
 
 下一步：接入真實V3索引/私有state只讀取得與逐批遷移執行、持續私人保存及G2D control reader，完善跨版本基準/安全錯位修復/來源血緣（含人工移動原鏡像、未完成intent恢復），有界索引替代反覆全掃並實測配額；原生Office/Docs原件與結構附件修訂、binary證據授權、方九莉雅實際差異、閱讀排版/分支索引、共享範圍/固定報告、健康與公平排程及完整真實雲端隔離/全庫驗收仍必要。維持免費額外費用NT$0目標，不重裝中間候選，不把mock算正式驗收。作者目前無需操作；待完整可隔離包再安排必要權限。
 
-## 2026-12-09｜V6 第十三批：Git→Drive 相鄰版本保全、持久收據與防循環稽核（現行施工停點）
+## 2026-12-09｜V6 第十三批：Git→Drive 相鄰版本保全、持久收據與防循環稽核（歷史施工停點）
 
 承接第十二批 e97623748d084c837ce695afd02ad6bcd3636110，固定開發提交 9757124cd07c70e3b8969727cd0bd7e1f08435ea。開始時 main 42ef228dd3d675aea411596f77b6da17ec571559；本輪修改 V6 分支既有程式並追加 main CURRENT，無新增獨立程式檔。
 
@@ -250,7 +254,7 @@
 
 下一步：優先實作舊V3映射的逐項安全遷移、持續私人保存及G2D核定control reader（本輪仍依注入的control介面，未建立真實設定），建立跨blob原路徑歷史與正確位置/版本索引，避免刪除後重建、人工編輯漏掉；同時改善重複讀取與免費配額。binary/native表示授權與保全、Office/Docs結構附件修訂、方九莉雅實際差異、閱讀排版及人工修改保全、共享硬碟、固定報告快照、健康/公平調度、真實隔離及全庫驗收仍必須完成。維持額外費用NT$0目標，不新增付費服務，禁止將本輪相鄰版本保全當成原位更新/全庫完成。作者拒絕工作模式交接後本對話直接施工；目前無需操作，完整隔離包準備好再安排必要權限。
 
-## 2026-12-09｜V6 第十二批：獨立來源占用證據、現行授權接合與免費級別查核（現行施工停點）
+## 2026-12-09｜V6 第十二批：獨立來源占用證據、現行授權接合與免費級別查核（歷史施工停點）
 
 承接第十一批 d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1，固定開發提交 e97623748d084c837ce695afd02ad6bcd3636110。開始時 main 4a94456d51177770024215f1854fb051a4a881bc；本輪僅修改 V6 分支既有程式並追加 main CURRENT。無新增獨立程式檔。
 
@@ -263,7 +267,7 @@
 
 下一步：完成持續私人保存policy/route reader、binary/native各表示的公開證據（不得依純文本判定附件）、高效率claim快照與同鎖重核；G2D既有文件更新/版本競態、舊V3映射安全遷移與同章異版鏡像/索引；Office匯出/Docs原生及結構附件修訂、方九莉雅差異、閱讀排版及人工修改保全、共享硬碟與固定報告快照、健康/公平排程與實際困難案例/配額/免費級別驗收。不要重裝歷史V5或中間候選。作者目前無須操作，真正完整隔離包準備好再安排必要授權。
 
-## 2026-12-09｜V6 第十一批：章節旁衝突異版、獨立證據與持久路由封印（現行施工停點）
+## 2026-12-09｜V6 第十一批：章節旁衝突異版、獨立證據與持久路由封印（歷史施工停點）
 
 承接 V6 第十批 c100a0cdb8f183e02a79df30df9e2106bfcdb7d7，V6 最終固定 d9d7ca8df39194b8b742c79c12da35bb9bd5f9d1。開始時 main 已前進至 8d388b736422b0e6de8169cabb11051844e86032（家庭索引更新），本輪僅在 main 追加 CURRENT，保留現有家庭資料及歷史交接。無新獨立模組；tools/novel_sync_v5 下改良只存在 V6 開發分支。
 
@@ -277,7 +281,7 @@
 
 下一步應先把真實 source/version/ancestry/representation/receipt 及內容篩查、來源權利範圍、獨立完整 inventory claim（含章節/伴隨格式碰撞）、sealed route/scope 接入同一可執行 control adapter，不讓注入旗標當作實際審查。再接 G2D 既有文件安全更新與舊V3映射遷移、衝突索引與防迴圈；原生 Office/Docs原件及結構附件修訂、方九莉雅真實差異、閱讀排版/分支索引、固定報告快照、共享範圍、健康與公平有界排程、真實隔離/全庫驗收仍不可遺漏。作者目前無需操作；待形成真正可隔離驗收的完整 runner 再提出必要權限，不反覆安裝中間候選。
 
-## 2026-12-09｜V6 第十批：GitHub 原子寫入候選、已驗證基準更新與跨次恢復（現行施工停點）
+## 2026-12-09｜V6 第十批：GitHub 原子寫入候選、已驗證基準更新與跨次恢復（歷史施工停點）
 
 承接第九批 11ef97e054c303e4a549df8a0f30abeac5cb4dd9，V6 固定提交 c100a0cdb8f183e02a79df30df9e2106bfcdb7d7。改善現有模組，沒有新增架構/獨立檔案；tools/novel_sync_v5 下改良僅存在 V6 開發分支，正式 V3 與歷史 V5 保持原狀。
 
@@ -289,7 +293,7 @@
 
 尚未解決：D2G 衝突當前仍留現有目的原件與私人 stage，不算章節旁可閱讀雙版本歸檔完成；G2D 既有文件更新/Drive provider 版本競態、舊V3映射安全遷移、完整兩方變更和刪移語意尚缺。寫入介面原子 HEAD 不等於 Google Drive 與 Git 跨服務原子；寫後源再變仍需當歷史版本並重核。下一步優先完成真實 scope/source evidence/claim/route reader 持續接軌（原件內容審核不得靠注入旗標）、同章衝突兩側版本的穩定章節旁路徑及實際歸檔，再接 G2D 更新與舊 mapping 遷移。原生 Office/Docs 結構及方九莉雅實例、閱讀排版、分支索引、固定報告快照、共享範圍、健康與公平有界調度、實際隔離及全庫驗收仍必須完成。勿重裝舊 V5 或中間候選；作者目前無需操作，待有完整可隔離驗收包才安排必要 GAS 授權/操作。
 
-## 2026-12-09｜V6 第九批：防循環來源血緣與持續範圍授權（現行施工停點）
+## 2026-12-09｜V6 第九批：防循環來源血緣與持續範圍授權（歷史施工停點）
 
 承接第八批 d6f2f0415d59d4f219049598a2c9a80adc1e30bf，V6 開發固定提交 11ef97e054c303e4a549df8a0f30abeac5cb4dd9。直接改善現有模組，未新建獨立程式檔。tools/novel_sync_v5 下的修改僅在 V6 開發分支，是 V6 改良重用；歷史 V5 分支 149c727 與正式 V3 不動。
 
@@ -302,7 +306,7 @@
 
 下一步不要只增加稽核：優先實作真正 D2G create-only Git adapter（V5 forward_git 舊集中封存路徑/1MiB 不能直接當 V6）、以實際 source/version/ancestry/representation/screening/receipt 生成 continuing scope evidence 及寫前重核，並接回既有文件單方更新/兩方衝突版本、安全遷移舊映射及持續路由。接續原生 Office 匯出/Docs原件與結構、方九莉雅實例、閱讀排版及分支索引、全域共享範圍與固定快照、健康和有界公平排程、實際 no-echo/20MiB/歷史缺件隔離驗收。V6 不得低於 V3 已有能力；不要重新安裝舊 V5 或每個中間候選。作者目前無須操作，真實 GAS 隔離安裝必要時再明確安排。
 
-## 2026-12-09｜V6 第八批：舊對話查漏後的實際缺陷修正與不倒退回歸（現行施工停點）
+## 2026-12-09｜V6 第八批：舊對話查漏後的實際缺陷修正與不倒退回歸（歷史施工停點）
 
 從 a6e8be62d00416c27761516a60e1b74eddb11313 接續，固定開發提交 d6f2f0415d59d4f219049598a2c9a80adc1e30bf。本輪依上一節查漏結果優先修既有核心及介面，未增加新架構或新模組。tools/novel_sync_v5 下三個既有路由/稽核/測試檔的修改僅存在 V6 開發分支，是 V6 改良重用，歷史 V5 branch 149c727 不變。V3 生產未改。
 
@@ -339,7 +343,7 @@
 
 下一施工不單純繼續堆模組：先將上述不倒退與可重現缺口加入實際回歸，優先接回 V3 成熟傳輸/更新與持久授權/路由，完成最小可執行隔離路徑、真實困難樣本/配額測量，再完成 native/閱讀、雙向版本及全庫驗收。不安裝舊 V5，不反覆請作者安裝中間版；真實 GAS 權限阻塞時才安排一次具體隔離驗收操作。本節為工程核對與驗收追蹤，不改作者規則或創作內容。
 
-## 2026-12-09｜V6 第七批：實際 Drive 位置介接、缺目錄安全建立與雙向意圖修復（現行施工停點）
+## 2026-12-09｜V6 第七批：實際 Drive 位置介接、缺目錄安全建立與雙向意圖修復（歷史施工停點）
 
 作者要求繼續，返家後會提供舊對話核對遺漏。屆時應逐項整理「作者要求→當前實作→實測證據→缺口」，補入現行驗收清單，不把舊候選當現行架構或重置已完成成果。此次從 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90 接續，V6 固定開發提交 a6e8be62d00416c27761516a60e1b74eddb11313。
 
@@ -351,7 +355,7 @@
 
 下一步：完成 D2G 真實非覆蓋 Git adapter（固定 ref/path、create-only、驗 raw 與授權，先隔離測試，未核准不寫公開 main）；將 control reader/companion claim/兩端 intent 與實際 private storage adapter 接入可部署 runner；建立更新/同章衝突版與 no-echo 及實際範圍稽核。原生 Docs copy/結構附件修訂、方九莉雅36輪表示差異、大檔、閱讀排版與索引、固定報告快照和有界 scheduler 仍為必要未完成事項。全庫 gate PARTIAL，作者現在無需操作；舊對話到手即對照核漏，不以任何舊候選安裝取代 V6。
 
-## 2026-12-09｜V6 第六批：雙向正確位置執行核心、管線串聯與固定 Git 讀取（現行施工停點）
+## 2026-12-09｜V6 第六批：雙向正確位置執行核心、管線串聯與固定 Git 讀取（歷史施工停點）
 
 本輪從 022f2d9af46930ca20535136d9966fd16a62655e 接續，V6 開發分支現為 58b7e8e6dc874cb75abdf01f09f2e42b8f0c0b90。V3/V5 歷史分支保持不變。新增程式均在 tools/novel_sync_v6。
 
@@ -362,7 +366,7 @@
 
 下一步：接上真實 GAS 正確位置 adapter（實際子目錄分頁/版本與 owner-only 權限、固定 mirror ancestor、預配置 ID 與 durable placement intent、缺目錄安全建立）及真實獨立公開控制 reader/claim/非覆蓋 Git adapter（先隔離合成分支驗收，未授權不寫 main）；完善 native 原件副本、結構/附件/修訂證據與大檔策略、真實方九莉雅36輪/重啟章節錯位/同章衝突回歸，再做閱讀排版與索引、增量 scheduler、完整隔離部署。不能用只讀或 mock 測試替代正式全庫 gate；總體 PARTIAL，作者現在不必操作。
 
-## 2026-12-09｜V6 第五批：私人多表示傳輸、持久意圖與 GAS 介接（現行施工停點）
+## 2026-12-09｜V6 第五批：私人多表示傳輸、持久意圖與 GAS 介接（歷史施工停點）
 
 本輪 V6 開發分支固定至 022f2d9af46930ca20535136d9966fd16a62655e。V3 正式程式與 V5 歷史分支均未更動。目的為先讓格式策略具備可恢復、可實際介接的私人保存通道，再接正確作品位置與獨立雙向稽核；私人暫存不算正式入庫。
 
@@ -373,7 +377,7 @@
 
 下一步：把私人傳輸收據、journal、control reader、V3 pinned Git blob 驗證及現有雙向 audit 接成可運行的隔離端到端流程；建立 Git→Drive 正確父位置及 Drive→Git 作品位置的 create-only/衝突保全路徑，公開授權仍獨立逐表示核對；native 原件副本、文字結構/附件/修訂資訊、超限/長檔與閱讀層仍待實作。需要針對方九莉雅36輪真實差異、同章多版本和錯位案例回歸，不能把私人 staging 算作歸檔、把 69 個 mock/離線測試算作雲端驗收。正式總體 PARTIAL；作者現在不必操作。
 
-## 2026-12-09｜V6 明確分代，第四批：傳輸前格式策略（現行施工停點）
+## 2026-12-09｜V6 明確分代，第四批：傳輸前格式策略（歷史施工停點）
 
 作者指出本次精簡重構應作為 V6，須明確區分正式 V3、歷史 V4/V5、V6 移植/改良/新建/實際整合模組。新分支 development/novel-sync-v6 從 149c72719b87c6d3bb6b03a28c5455c6114582dd 建立；原 development/novel-sync-v5 保留，不再作 V6 新施工分支。既有 tools/novel_sync_v5 模組是可重用來源，不能因分支繼承就視為全部納入正式 V6；新建程式放 tools/novel_sync_v6。此 CURRENT.md 保留既有入口以免舊連結斷裂。正式 V3/A/B/觸發器、Canon、原件、路由授權及費用未更動。
 
