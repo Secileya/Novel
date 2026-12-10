@@ -41,6 +41,40 @@ function build(io,scope){
   });
   return {ptr,manifest:m,state,partial:selected!==null};
  }
+ // Compare an older immutable manifest against the current full, pinned load.
+ // No previous unchanged shards are fetched. Header-only cursor changes are not rows.
+ function diffRows(previous,current,maxBuckets,maxIds){
+  const fallback=reason=>({status:"FULL_REQUIRED",reason,changedBuckets:0,changedIds:[]});
+  if(!previous||!current||current.partial||!Number.isSafeInteger(maxBuckets)||maxBuckets<1||maxBuckets>N||!Number.isSafeInteger(maxIds)||maxIds<1||maxIds>200000)throw Error("checkpoint diff input");
+  if(canonical(io.head(scope))!==canonical(current.ptr))throw Error("checkpoint diff current pointer changed");
+  const next=current.manifest;
+  if(!next||next.scope!==scope||next.schema!==1||!Array.isArray(next.shards)||next.shards.length!==N)throw Error("checkpoint diff current manifest");
+  let old;
+  try{old=canonical(previous)===canonical(current.ptr)?next:read(previous);}
+  catch(e){if(e&&e.v5Deferred)throw e;return fallback("PREVIOUS_UNAVAILABLE");}
+  if(!old||old.scope!==scope||old.schema!==1||!Array.isArray(old.shards)||old.shards.length!==N||!Number.isSafeInteger(old.revision)||old.revision>next.revision||old.header?.epoch!==next.header?.epoch||old.header?.scope!==scope)return fallback("BASE_CHANGED");
+  const validRef=r=>r&&good(r.id)&&hashOk(r.sha256);
+  if(!old.shards.every(validRef)||!next.shards.every(validRef))throw Error("checkpoint diff shard reference");
+  const changed=[];
+  for(let i=0;i<N;i++)if(old.shards[i].sha256!==next.shards[i].sha256)changed.push(i);
+  if(changed.length>maxBuckets)return fallback("BUCKET_LIMIT");
+  const selected=new Set(changed),now=Array.from({length:N},()=>Object.create(null));
+  if(changed.length)for(const [id,row] of Object.entries(current.state.rows)){const i=bucket(id);if(selected.has(i))now[i][id]=row;}
+  const ids=new Set();
+  try{
+   for(const i of changed){
+    const page=read(old.shards[i]);if(page.scope!==scope||page.bucket!==i||!page.rows||typeof page.rows!=="object"||Array.isArray(page.rows))throw Error("checkpoint diff old shard");
+    for(const id of new Set([...Object.keys(page.rows),...Object.keys(now[i])])){
+     if(bucket(id)!==i)throw Error("checkpoint diff old key");
+     const a=page.rows[id],b=now[i][id];
+     if(a===undefined||b===undefined||canonical(a)!==canonical(b))ids.add(id);
+     if(ids.size>maxIds)return fallback("ID_LIMIT");
+    }
+   }
+  }catch(e){if(e&&e.v5Deferred)throw e;return fallback("PREVIOUS_SHARD_UNAVAILABLE");}
+  if(canonical(io.head(scope))!==canonical(current.ptr))throw Error("checkpoint diff current pointer changed");
+  return {status:"DELTA",reason:null,changedBuckets:changed.length,changedIds:[...ids].sort()};
+ }
  function load(){return loadSelected(null);}
  function loadHeader(){return loadSelected(new Set());}
  function loadShard(i){if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]));}
@@ -71,7 +105,7 @@ function build(io,scope){
  function selectedKeys(keys){if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');return new Set(keys.map(bucket));}
  function loadKeys(keys){return loadSelected(selectedKeys(keys));}
  function transactionKeys(expected,keys,fn){return transact(expected,selectedKeys(keys),fn);}
- return {load,loadHeader,loadShard,loadKeys,scan,shardCount:N,transaction,transactionKeys};
+ return {load,loadHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys};
 }
 return {build,canonical};
 })();
