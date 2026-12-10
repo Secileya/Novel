@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 2cc8a05d8548532404b7aab07e30fc6e2e0d4b3c. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 47d86960045fb6284b06fe6bc85f7b1fe155eaee. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -329,8 +329,8 @@ function createRuleCore(){
   const mirror=view&&view.mirrorReceipts&&Object.prototype.hasOwnProperty.call(view.mirrorReceipts,meta.id)?view.mirrorReceipts[meta.id]:null;
   if(mirror){
    const r=mirror.receipt,j=mirror.intent;
-   const good=view.mirrorVerifiedBinding===true&&r&&j&&r.kind==="VERIFIED_MIRROR_VERSION"&&r.id===meta.id&&j.objectId===meta.id&&r.intentKey===j.key&&r.path===j.path&&r.parentId===j.parentId&&r.version===meta.version&&j.name===meta.name&&r.mime===meta.mime&&r.sha256===j.sha256&&Number.isSafeInteger(r.bytes)&&r.bytes>=0&&o.size===String(r.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===r.parentId&&t.novelV6Writer===view.mirrorWriterId&&t.novelV6Placement===j.key;
-   return good?{status:"PRIVATE_MIRROR_VERSION_VERIFIED",path:r.path,originalPath:r.originalPath,blob:r.blob,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
+   const repair=j?.operation==="G2D_LEGACY_REPAIR",good=view.mirrorVerifiedBinding===true&&r&&j&&r.kind===(repair?"VERIFIED_LEGACY_REPAIR":"VERIFIED_MIRROR_VERSION")&&(!repair||r.candidateKey===j.candidateKey&&r.originalId===j.originalId&&r.originalPreserved===true&&r.canonSelected===false&&r.destinationReadbackVerified===true&&r.destinationLocationVerified===true)&&r.id===meta.id&&j.objectId===meta.id&&r.intentKey===j.key&&r.path===j.path&&r.parentId===j.parentId&&r.version===meta.version&&j.name===meta.name&&r.mime===meta.mime&&r.sha256===j.sha256&&Number.isSafeInteger(r.bytes)&&r.bytes>=0&&o.size===String(r.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===r.parentId&&t.novelV6Writer===view.mirrorWriterId&&t.novelV6Placement===j.key;
+   return good?{status:repair?"PRIVATE_MIRROR_REPAIR_VERIFIED":"PRIVATE_MIRROR_VERSION_VERIFIED",path:r.path,originalPath:r.originalPath,blob:r.blob,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
   }
   const native=view&&view.nativeReceipts&&Object.prototype.hasOwnProperty.call(view.nativeReceipts,meta.id)?view.nativeReceipts[meta.id]:null;
   const evidence=view&&view.evidenceReceipts&&Object.prototype.hasOwnProperty.call(view.evidenceReceipts,meta.id)?view.evidenceReceipts[meta.id]:null;
@@ -484,6 +484,10 @@ function runRuleTests(C){
  check("verified mirror edition lineage remains separate",C.managedArtifact(mm,mv).status==="PRIVATE_MIRROR_VERSION_VERIFIED");
  check("stripped tags and moved mirror edition retain review identity",C.managedArtifact({...mm,parents:["other"],originMeta:{...mm.originMeta,tags:{}}},mv).status==="MANAGED_ARTIFACT_REVIEW");
  check("edited mirror edition retained for review",C.managedArtifact({...mm,version:"2"},mv).status==="MANAGED_ARTIFACT_REVIEW");
+ const ri={...mi,operation:"G2D_LEGACY_REPAIR",candidateKey:"c".repeat(64),originalId:"old"},rr={...mr,kind:"VERIFIED_LEGACY_REPAIR",candidateKey:ri.candidateKey,originalId:"old",originalPreserved:true,canonSelected:false,destinationReadbackVerified:true,destinationLocationVerified:true},rv={...mv,mirrorReceipts:{mirrorfile:{intent:ri,receipt:rr}}};
+ check("verified repair is a managed mirror not a new source",C.managedArtifact(mm,rv).status==="PRIVATE_MIRROR_REPAIR_VERIFIED");
+ check("reserved repair without receipt cannot become new source",C.managedArtifact({...mm,originMeta:{...mm.originMeta,tags:{}}},{...rv,mirrorReceipts:{mirrorfile:{intent:ri,receipt:null}}}).status==="MANAGED_ARTIFACT_REVIEW");
+ check("moved or stripped repair remains managed",C.managedArtifact({...mm,parents:["other"],originMeta:{...mm.originMeta,tags:{}}},rv).status==="MANAGED_ARTIFACT_REVIEW");
  const nv={nativeVerifiedBinding:true,nativeReceipts:{nativecopy:{objectId:"nativecopy",phase:"COPY_OBSERVED"}}},nm={...stage,id:"nativecopy",mime:"application/vnd.google-apps.document",originMeta:{...stage.originMeta,tags:{}}};
  check("native copy with stripped tags still cannot be a new source",C.managedArtifact(nm,nv).status==="MANAGED_ARTIFACT_REVIEW");
  check("native marker without journal is held",C.managedArtifact({...nm,originMeta:{...nm.originMeta,tags:{novelV6Native:mk}}},null).status==="MANAGED_ARTIFACT_REVIEW");
@@ -632,7 +636,6 @@ function testV6ClaimIndex(build,R,F){
  ok("other project's overlapping destination still blocks",x({...ledger,rows:otherRows},{...table,rules:[table.rules[0],{...otherRule,destination:table.rules[0].destination}]}).claim(path,s)===null);
  return out;
 }
-
 
 /* novel_sync_v5/rule_inventory_report.js */
 /* Rule-upgrade metadata inventory: reuse V5 provider/ledger/store. No source body reads or publication. */
