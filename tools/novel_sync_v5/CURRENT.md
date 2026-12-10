@@ -1,5 +1,15 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十五批：超長閱讀分卷、固定閱讀總目錄與未來章節自動發現（現行施工停點）
+
+承接第二十四批818a8afc07303cb545057ba7d241b694f82c3ee9。源碼固定37f0e0d162d20db209ff69cde28b299f02501007；隔離生成提交577bab7a6bfd9c55f1e01c7f2397b2233e74e5f9，含說明最新開發提交5532032396fb716a9d48492c2162f6a3072a5a52。正式V3不變，V5歷史候選，V6仍PARTIAL候選，額外費用NT$0。
+
+- b58fc24/6731176/4bf0338/a77ed5a/37f0e0d：reading.js完成長TXT原生Markdown分卷，固定同層衍生閱讀/原檔.txt.md入口；渲染<=400 KiB單檔，超出按實際UTF8每卷<=300 KiB，最多48卷，原解碼字串仍限2 Mi UTF16 units。不可變路徑原檔.txt.vol-<generation SHA256>-001.md，generation綁source blob及renderer/kind/roles，章/輪錨點及上下卷、固定入口、原始TXT連結，極長行不切斷HTML entity或Unicode codepoint。超大章目錄保留分卷導航，原稿bytes不改。逐次發布、讀回各卷，再核當前完整分卷才CAS切換固定入口；舊版與孤立卷不刪，長變短入口不變。人工改動/未受管路徑/撤權停止。已寫回應遺失匹配核驗恢復；未派送只在原expectedHead、原前置狀態與授權均不變時重派，HEAD前進且不匹配停待核，不盲目rebase。此為每次最多1實際commit的候選流程。
+- 2b5f640/4a5ae58：placement_journal.js獨立分卷及目錄合法路徑、不可變卷意圖、入口volumeRefs綁定卷blob/hash/bytes；最多500來源加1目錄的批量讀取。6edc5c1/caa9929：forward_git.js提供固定版本blob metadata inspectAt；pinned_git.js同次invocation最多128個不可變commit/非遞迴tree快取，live ref/截斷tree不快取。68a4c18 pipeline確認目錄與正文入口不同的收據身分。
+- ad18769/dd1733a/86f38fc/ba7df56：固定資料夾目錄 衍生閱讀/00_閱讀目錄.md，僅列已核驗入口、source現行blob及全卷在完整Git tree相符者；數字/中文章號排序、同章異版標示、不選Canon。來源改版尚未完成時目錄暫不列，舊固定入口仍保留。單資料夾最多500來源/目錄<=400 KiB，不是全庫或跨資料夾總目錄。NOVEL_V6_GITHUB_READING.json新增indexes (folder/path/publicDerivativeApproved/managedUpdateApproved)獨立核定及chapterFolders (folder/futureChapterApproved:true/publicDerivativeApproved:true/managedUpdateApproved)；只從已公開main完整tree中指定直接資料夾、普通100644、編號章節TXT發現，排除子資料夾、衍生、歷史及敏感命名，明確逐檔deny優先。私人jobs control可autoReading:true派送規則、未來章節及目錄；或精確sourcePath/indexFolder工作，重新核對jobs digest、runtime配置和policy；仍需公開授權。未改真實policy。閱讀lane仍穩定key輪轉、每次完整tree發現，無持久增量；原生Markdown仍直接閱讀。
+- 21e8112/577bab7重新生成Code2/3，Code1不變。固定577bab7讀回三檔組合571658 UTF16 units，六改動模組逐字與源碼一致，381/381相關offline/mock（runtime13、workIndex34、auto16、Markdown8、publisher7、policy14、placementJournal35、transfer25、route52、GitWriter15、mirrorAdapter19、native11、readingStore9、artifact17、bootstrap21、synthetic10、inventory29、paging10、pagedPublisher21、pinned12、cache3）。新增49項＝paging10+新publisher21+policy10+placement4+auto1+cache3；另重跑12項既有pinned測試。Code1 blob 2a6feabf82123396039965c0467d826aa8197b47、Code2 a686ff1615408b91f48d36228743e00008d368ec、Code3 010d808d87bc34967effc83a233a94b2e164db9a、manifest不變；5532032更新README。未實跑Node CLI/GAS、未發佈實際閱讀檔、未驗證GitHub網頁渲染、真實配額與吞吐、全庫/全部歷史回歸。正式V3、原稿、Canon、Drive、真實授權、trigger、費用均未修改。
+- 下一步第二十六批：native/Office/附件完整保存及接入runtime lane，持續實際隔離驗收與低成本Drive增量、legacy採納/錯位修復、共享範圍、全庫audit。閱讀仍有超出2 Mi UTF16/48卷、500來源、截斷tree、渲染/配額/輪轉及跨資料夾入口限制；不可宣告正式部署，不要求使用者先安裝中間候選。
+
 ## 2026-12-10｜V6 第二十四批：安全分步初始化、固定私人合成驗收與queue清冊過濾（現行施工停點）
 
 承接第二十三批6051944da05751e3f7fbd2cc52164b99b6e7b21a。源碼/範本固定afdff06702ad7bd8147a466c8e04a7c38589d77a；含隔離建置/說明的開發提交818a8afc07303cb545057ba7d241b694f82c3ee9。正式V3、歷史V5不變，V6仍候選，額外費用NT$0，GitHub原生Markdown主要閱讀，不部署中間候選。
