@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source afdff06702ad7bd8147a466c8e04a7c38589d77a. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 4322ca164c3f270d0aaade67427850a031e039a7. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -643,7 +643,7 @@ function createRuleInventory(D,routeCore){
  function binding(b){if(!b||!id(b.folderId)||!id(b.writerId)||!id(b.rootId)||b.rootId===b.folderId||b.ownerApproved!==true||b.mode!=="RULE_METADATA_ONLY"||!Number.isSafeInteger(b.pageSize)||b.pageSize<1||b.pageSize>1000)throw Error("RULE_INVENTORY_BINDING_REQUIRED");return b;}
  function v6Checkpoint(f,b){
   const p=f&&f.appProperties||{},v=b.verifiedArtifactBindings||{};
-  const target=p.novelV5Scope==="v6_transfer_journal"?v.transfer:p.novelV5Scope==="v6_placement_intents"?v.placement:p.novelV5Scope==="v6_work_index_drive"?v.workDrive:p.novelV5Scope==="v6_work_index_mirror"?v.workMirror:null;
+  const target=p.novelV5Scope==="v6_transfer_journal"?v.transfer:p.novelV5Scope==="v6_placement_intents"?v.placement:p.novelV5Scope==="v6_work_index_drive"?v.workDrive:p.novelV5Scope==="v6_work_index_mirror"?v.workMirror:p.novelV5Scope==="v6_native_copy"?v.native:p.novelV5Scope==="v6_native_evidence"?v.evidence:p.novelV5Scope==="v6_reading"?v.reading:null;
   return !!(target&&target.verifiedBinding===true&&target.writerId===b.writerId&&id(target.journalFolderId)&&f.name===CHECKPOINT&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&f.trashed===false&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===target.journalFolderId&&p.novelV5Writer===b.writerId);
  }
  function checkpoint(f,b){return v6Checkpoint(f,b)||!!(f&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&((f.name===CHECKPOINT&&scopes.includes(f.appProperties.novelV5Scope))||(f.appProperties.novelV5Scope==="rule_inventory_report"&&/^[a-f0-9]{64}$/.test(f.appProperties.novelRuleReportDigest||"")&&f.name==="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+f.appProperties.novelRuleReportDigest+".json")));}
@@ -761,6 +761,9 @@ function runRuleInventoryTests(core,D,L,Routes){
  const queue={...checkpoint,appProperties:{novelV5Writer:"writer",novelV5Scope:"v6_work_index_drive"}},queueBinding={...binding,verifiedArtifactBindings:{...binding.verifiedArtifactBindings,workDrive:{verifiedBinding:true,writerId:"writer",journalFolderId:"journalFolder"}}};
  ok("sealed queue checkpoint filtered by exact writer scope and parent",x.checkpoint(queue,queueBinding)&&!x.checkpoint(queue,binding)&&!x.checkpoint({...queue,parents:["root"]},queueBinding));
  ok("queue name permission or writer changes remain visible",!x.checkpoint({...queue,name:"notes.json"},queueBinding)&&!x.checkpoint({...queue,shared:true},queueBinding)&&!x.checkpoint({...queue,appProperties:{...queue.appProperties,novelV5Writer:"other"}},queueBinding));
+ const nb={...binding,verifiedArtifactBindings:{...binding.verifiedArtifactBindings,native:{verifiedBinding:true,writerId:"writer",journalFolderId:"nativeJ"},evidence:{verifiedBinding:true,writerId:"writer",journalFolderId:"evidenceJ"},reading:{verifiedBinding:true,writerId:"writer",journalFolderId:"readingJ"}}};
+ ok("native evidence and reading checkpoints excluded only by their bound scopes",[["v6_native_copy","nativeJ"],["v6_native_evidence","evidenceJ"],["v6_reading","readingJ"]].every(([scope,parent])=>{const f={...queue,parents:[parent],appProperties:{novelV5Writer:"writer",novelV5Scope:scope}};return x.checkpoint(f,nb)&&!x.checkpoint(f,binding)&&!x.checkpoint({...f,parents:["root"]},nb);}));
+
  ok("queue removal or missing metadata not silently ignored",x.provider({...api,Changes:{...api.Changes,list:()=>({changes:[{fileId:"queueGone",removed:true},{fileId:queue.id,file:queue}],newStartPageToken:"c2"})}},queueBinding).changes("user","c1").items.some(x=>x.id==="queueGone"&&x.removed));
  const provider=x.provider({...api,Files:{list:()=>({files:[stage,checkpoint,{...checkpoint,id:"other",parents:["root"]}]})}},binding),p2=provider.list("user",null);
  ok("stage retained with exact minimal origin metadata",p2.items.some(v=>v.id==="stage"&&v.originMeta.tags.novelV6Intent===k&&v.originMeta.size==="10")&&!p2.items.some(v=>v.id==="journal")&&p2.items.some(v=>v.id==="other"));
