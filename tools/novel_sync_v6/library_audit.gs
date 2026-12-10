@@ -3,15 +3,17 @@
 function createV6LibraryAudit(core,format){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0;
  const same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),regular=x=>x&&x.type==="blob"&&["100644","100755"].includes(x.mode)&&blob(x.sha)&&int(x.size);
- function plan(input,context=null){
+ function plan(input,context=null,projected=false){
   const {snapshot,table,tree,head,placementRows,bindings,excluded}=input||{},l=snapshot?.ledger,v=snapshot?.artifactView||{},b=snapshot?.binding,o=snapshot?.observed;
   if(!l||l.scope!=="user"||l.phase!=="LIVE"||l.complete!==true||l.rosterRefreshRequired||!o||o.inventoryRevision!==l.revision||o.epoch!==l.epoch||o.sharedRosterEmpty!==true||!b||!blob(head)||!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000||!placementRows||!bindings?.transfer||!Array.isArray(excluded))throw Error("V6_AUDIT_SCOPE_REQUIRED");
   core.validate(table);
   const rows=[],folders=Object.create(null),live=r=>r&&r.epoch===l.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),deny=new Set(excluded),git=new Map(),byBlob=new Map(),mirrors=new Map(),mirrorArtifacts=new Map(),stages=new Map(),baselines=new Map(),conflicts=new Map(),mirrorHistory=new Map(),archives=new Map(),reading=new Map(),claimed=new Set(),counts=Object.create(null),kinds=Object.create(null);
   const add=(m,k,x)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(x);},key=(...x)=>JSON.stringify(x);
+  let metadataRows=0;
   function emit(kind,status,x){
-   if(rows.length>=200000)throw Error("V6_AUDIT_ROW_LIMIT");
-   const row={kind,status,...x};rows.push(row);counts[status]=(counts[status]||0)+1;kinds[kind]=(kinds[kind]||0)+1;
+   if(metadataRows>=200000)throw Error("V6_AUDIT_ROW_LIMIT");
+   metadataRows++;counts[status]=(counts[status]||0)+1;kinds[kind]=(kinds[kind]||0)+1;
+   if(!projected||kind==="DRIVE_REPRESENTATION"||kind==="GIT_PATH")rows.push({kind,status,...x});
   }
   for(const [k,r] of Object.entries(l.rows)){if(!r||!id(k)||r.id!==k)throw Error("V6_AUDIT_LEDGER_ID");if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;}
   const claim=buildV6ClaimIndex(core,format,l,table,b,v);
@@ -82,16 +84,19 @@ function createV6LibraryAudit(core,format){
     claimed.add(rep.path);
     const identity={path:rep.path,sourceId:r.id,sourceVersion:r.version,representation:rep.key,mime:rep.mime},c=claim.claim(rep.path,identity),g=git.get(rep.path),st=stages.get(key(r.id,r.version,rep.key,rep.path))||[],bs=baselines.get(key(r.id,rep.key,rep.path))||[],cf=conflicts.get(key(r.id,r.version,rep.key,rep.path))||[],s=st.length===1?st[0]:null,h=bs.length===1?bs[0]:null,ss=s?stageStatus(s):st.length?"STAGE_RECEIPT_COLLISION":"STAGE_RECEIPT_REQUIRED";
     const match=h&&s&&h.verified===true&&h.sourceVersion===r.version&&h.sourceId===r.id&&h.path===rep.path&&h.representation===rep.key&&h.mime===rep.mime&&s.mime===rep.mime&&h.key===s.key&&h.objectId===s.objectId&&h.destinationVersion===s.destinationVersion&&h.sha256===s.sha256&&h.bytes===s.bytes&&blob(h.blob)&&blob(h.commit)&&s.status==="PRIVATE_VERIFIED";
-    const alternate=match?(byBlob.get(key(h.blob,h.bytes))||[]).filter(x=>x!==rep.path):[];
-    const confirmedConflicts=cf.filter(x=>s&&x.sourceStageKey===s.key&&x.sourceStageObjectId===s.objectId&&x.sourceStageVersion===s.destinationVersion&&x.sha256===s.sha256&&x.bytes===s.bytes&&x.authority==="PARALLEL_CONFLICT_ONLY"&&x.canonSelected===false&&regular(git.get(x.path))&&git.get(x.path).sha===x.blob&&git.get(x.path).size===x.bytes);
+    const alternatives=match?(byBlob.get(key(h.blob,h.bytes))||[]):[],alternate=projected?null:alternatives.filter(x=>x!==rep.path);
+    // On the candidate projection we only need existence of another
+    // destination. With no current Git entry, every alternate is distinct.
+    const elsewhere=projected?alternatives.some(x=>x!==rep.path):alternate.length>0;
+    const confirmedConflicts=projected?[]:cf.filter(x=>s&&x.sourceStageKey===s.key&&x.sourceStageObjectId===s.objectId&&x.sourceStageVersion===s.destinationVersion&&x.sha256===s.sha256&&x.bytes===s.bytes&&x.authority==="PARALLEL_CONFLICT_ONLY"&&x.canonSelected===false&&regular(git.get(x.path))&&git.get(x.path).sha===x.blob&&git.get(x.path).size===x.bytes);
     let status;
     if(!c||c.conflict)status="ROUTE_CLAIM_REVIEW";
-    else if(!g)status=match&&alternate.length?"CONTENT_ELSEWHERE_RECEIPT_MATCH":"ROUTE_DESTINATION_ABSENT";
+    else if(!g)status=match&&elsewhere?"CONTENT_ELSEWHERE_RECEIPT_MATCH":"ROUTE_DESTINATION_ABSENT";
     else if(!regular(g))status="GIT_DESTINATION_TYPE_REVIEW";
     else if(!match)status=h&&h.sourceVersion!==r.version?"BASELINE_SOURCE_VERSION_CHANGED":"CURRENT_REPRESENTATION_RECEIPT_REQUIRED";
     else if(g.sha!==h.blob||g.size!==h.bytes)status="GIT_VERSION_DIFFERENCE";
     else status=ss==="STAGE_RECEIPT_METADATA_MATCH"?"ROUTE_RECEIPT_METADATA_MATCH":"ROUTE_GIT_MATCH_PRIVATE_STAGE_REVIEW";
-    emit("DRIVE_REPRESENTATION",status,{...base,representation:rep.key,path:rep.path,expectedMime:rep.mime,stageStatus:ss,gitBlob:regular(g)?g.sha:null,receiptBlob:match?h.blob:null,receiptVersion:h?.sourceVersion||null,alternateCount:alternate.length,alternatePaths:alternate.slice(0,20),conflictEditionCount:confirmedConflicts.length,conflictEditionPaths:confirmedConflicts.slice(0,20).map(x=>x.path),publicationAuthority:"NOT_ASSESSED",freshByteReadback:false});
+    emit("DRIVE_REPRESENTATION",status,projected?{sourceId:r.id,version:r.version,representation:rep.key,path:rep.path,expectedMime:rep.mime,stageStatus:ss}:{...base,representation:rep.key,path:rep.path,expectedMime:rep.mime,stageStatus:ss,gitBlob:regular(g)?g.sha:null,receiptBlob:match?h.blob:null,receiptVersion:h?.sourceVersion||null,alternateCount:alternate.length,alternatePaths:alternate.slice(0,20),conflictEditionCount:confirmedConflicts.length,conflictEditionPaths:confirmedConflicts.slice(0,20).map(x=>x.path),publicationAuthority:"NOT_ASSESSED",freshByteReadback:false});
    }
    if(p.requiredNativeEvidence.length){
     const copies=nativeBySource.get(key(r.id,r.version))||[],ev=evidenceBySource.get(key(r.id,r.version))||[],unique=k=>{const a=ev.filter(x=>x.kind===k&&x.phase==="VERIFIED");return a.length===1?a[0]:null;},str=unique("STRUCTURE"),ix=unique("REVISION_INDEX"),imageIds=str?.summary?.imageLocators,revisionIds=ix?.summary?.revisionIds;
@@ -116,7 +121,7 @@ function createV6LibraryAudit(core,format){
    if(!e.path.startsWith("小說/")||e.type==="tree")continue;
    const m=[...(mirrors.get(e.path)||[]),...(mirrorArtifacts.get(e.path)||[])],h=mirrorHistory.get(e.path)||[],r=m.length===1?m[0]:null,w=h.length===1?h[0]:null,read=reading.get(e.path)||[],a=archives.get(e.path)||[];
    const mirrorMatch=regular(e)&&r&&w?.kind==="MIRROR_PATH_OBSERVED"&&w.path===e.path&&w.id===r.id&&w.parentId===r.parents[0]&&w.version===r.version&&w.blob===e.sha&&w.bytes===e.size&&owner(r)&&r.originMeta.size===String(e.size)&&hex(w.sha256);
-   const archiveMatches=a.filter(x=>{const q=[...(mirrors.get(x.path)||[]),...(mirrorArtifacts.get(x.path)||[])],d=q.length===1?q[0]:null;return d&&d.id===x.id&&d.version===x.version&&d.parents[0]===x.parentId&&owner(d)&&d.originMeta.size===String(x.bytes)&&x.blob===e.sha&&x.bytes===e.size&&hex(x.sha256)&&x.destinationReadbackVerified===true&&x.destinationLocationVerified===true;});
+   const archiveMatches=projected?[]:a.filter(x=>{const q=[...(mirrors.get(x.path)||[]),...(mirrorArtifacts.get(x.path)||[])],d=q.length===1?q[0]:null;return d&&d.id===x.id&&d.version===x.version&&d.parents[0]===x.parentId&&owner(d)&&d.originMeta.size===String(x.bytes)&&x.blob===e.sha&&x.bytes===e.size&&hex(x.sha256)&&x.destinationReadbackVerified===true&&x.destinationLocationVerified===true;});
    let status;
    if(!regular(e))status="GIT_ENTRY_TYPE_REVIEW";
    else if(read.length){
@@ -128,15 +133,21 @@ function createV6LibraryAudit(core,format){
    else if(mirrorMatch&&(!mirrorArtifacts.has(e.path)||core.managedArtifact(r,v)?.status==="PRIVATE_MIRROR_REPAIR_VERIFIED"))status="MIRROR_RECEIPT_METADATA_MATCH";
    else if(w?.kind==="LEGACY_PATH_HINT")status="LEGACY_HINT_REQUIRES_ADOPTION";
    else status="MIRROR_RECEIPT_OR_VERSION_REVIEW";
-   emit("GIT_PATH",status,{path:e.path,blob:regular(e)?e.sha:null,bytes:regular(e)?e.size:null,driveCount:m.length,driveIds:m.slice(0,20).map(x=>x.id),claimedBySource:claimed.has(e.path),archiveMatches:archiveMatches.length,freshByteReadback:false});
+   emit("GIT_PATH",status,projected?{path:e.path,driveCount:m.length,driveIds:m.slice(0,20).map(x=>x.id)}:{path:e.path,blob:regular(e)?e.sha:null,bytes:regular(e)?e.size:null,driveCount:m.length,driveIds:m.slice(0,20).map(x=>x.id),claimedBySource:claimed.has(e.path),archiveMatches:archiveMatches.length,freshByteReadback:false});
   }
   for(const [path,items] of mirrors)if(!git.has(path))emit("DRIVE_MIRROR",items.length>1?"MIRROR_PATH_COLLISION":"MIRROR_ONLY_PATH_REVIEW",{path,driveCount:items.length,driveIds:items.slice(0,20).map(x=>x.id),freshByteReadback:false});
   for(const [path,items] of mirrorHistory)if(!git.has(path))emit("MIRROR_HISTORY","GIT_PATH_HISTORY_ONLY",{path,receiptCount:items.length,freshByteReadback:false});
   for(const [path,items] of reading)if(!git.has(path))emit("READING_HISTORY","READING_PATH_NOT_OBSERVED",{path,receiptCount:items.length,freshByteReadback:false});
-  rows.sort((a,z)=>{const x=key(a.kind,a.sourceId||"",a.version||"",a.path||"",a.representation||"",a.objectId||""),y=key(z.kind,z.sourceId||"",z.version||"",z.path||"",z.representation||"",z.objectId||"");return x<y?-1:x>y?1:0;});
-  return {authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",overall:"PARTIAL",coverage:{drive:"USER_CORPUS_METADATA",git:"PINNED_MAIN_NOVEL_TREE",sharedDrives:"EMPTY_ROSTER_OBSERVED",publicationAuthority:"NOT_ASSESSED",freshByteReadback:false},head,routeRevision:table.revision,epoch:l.epoch,rows,counts,kinds};
+  const order=r=>key(r.kind,r.sourceId||"",r.version||"",r.path||"",r.representation||"",r.objectId||"");
+  // Full report keeps its exact ordering. Projection retains identical
+  // relative order of the two candidate kinds; no sort of discarded rows.
+  const ordered=rows.map(r=>({r,k:order(r)})).sort((a,z)=>a.k<z.k?-1:a.k>z.k?1:0).map(x=>x.r);
+  if(context)Object.assign(context,{snapshot,tree,folders,git,stages});
+  const result={authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",overall:"PARTIAL",coverage:{drive:"USER_CORPUS_METADATA",git:"PINNED_MAIN_NOVEL_TREE",sharedDrives:"EMPTY_ROSTER_OBSERVED",publicationAuthority:"NOT_ASSESSED",freshByteReadback:false},head,routeRevision:table.revision,epoch:l.epoch,rows:ordered,counts,kinds,...(projected?{projection:"BYTE_CANDIDATE_ONLY",metadataRows}:{})};
+  if(context)context.plan=result;
+  return result;
  }
- return {plan};
+ return {plan:(input,context=null)=>plan(input,context,false),candidatePlan:(input,context=null)=>plan(input,context,true)};
 }
 
 /* Immutable private page chain. Small head and binding in script properties.
@@ -164,7 +175,7 @@ function buildV6LibraryAuditPages(S,io,b){
  }
  function head(){const h=v6LibraryAuditHead(S,io,b);if(h&&h.ref){const p=load(h.ref);if(p.generation!==h.generation||p.end!==h.next||p.total!==h.total)throw Error("V6_AUDIT_HEAD_PAGE");}return h;}
  function step(plan,options,guard){
-  if(!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||plan.overall!=="PARTIAL"||plan.coverage?.freshByteReadback!==false||!Array.isArray(plan.rows)||plan.rows.length>200000||!options||!Number.isSafeInteger(options.pageSize)||options.pageSize<1||options.pageSize>256||typeof options.inputPin!=="string"||!/^[a-f0-9]{64}$/.test(options.inputPin)||typeof guard!=="function")throw Error("V6_AUDIT_PAGE_INPUT");
+  if(!plan||plan.projection!==undefined||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||plan.overall!=="PARTIAL"||plan.coverage?.freshByteReadback!==false||!Array.isArray(plan.rows)||plan.rows.length>200000||!options||!Number.isSafeInteger(options.pageSize)||options.pageSize<1||options.pageSize>256||typeof options.inputPin!=="string"||!/^[a-f0-9]{64}$/.test(options.inputPin)||typeof guard!=="function")throw Error("V6_AUDIT_PAGE_INPUT");
   const generation=digest([options.inputPin,plan]),h=head();
   if(!h&&options.allowInitialize!==true)throw Error("V6_AUDIT_INITIALIZATION_REQUIRED");
   if(!guard())return {status:"AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
