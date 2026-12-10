@@ -1,5 +1,6 @@
 /* V6 independent shared-drive metadata census. No source bytes, routes, grants or public writes. */
 function v6SharedDriveId(x){return typeof x==="string"&&/^[A-Za-z0-9_-]{1,140}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);}
+function v6SharedFileId(x){return typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);}
 function v6SharedToken(x){return typeof x==="string"&&x.length>0&&x.length<=4096;}
 function v6SharedCheckpointScope(x){return x==="v6_shared_roster"||typeof x==="string"&&x.startsWith("v6_shared_drive_")&&v6SharedDriveId(x.slice(16));}
 function v6SharedProvider(api,core,b){
@@ -89,7 +90,7 @@ function novelV6SharedInventoryLane_(cfg){
 
 /* Private metadata review; never a current source permission check or claim. */
 function v6SharedReviewPage(roster,state,id,request){
- if(!v6SharedDriveId(id)||!roster||roster.scope!=="v6_shared_roster"||!roster.rows[id]||!request||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>200||request.after!==null&&!v6SharedDriveId(request.after))throw Error("V6_SHARED_REVIEW_INPUT");
+ if(!v6SharedDriveId(id)||!roster||roster.scope!=="v6_shared_roster"||!roster.rows[id]||!request||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>200||request.after!==null&&!v6SharedFileId(request.after))throw Error("V6_SHARED_REVIEW_INPUT");
  const entry=roster.rows[id],revision=state?.revision??null;
  if(request.after!==null&&(request.rosterRevision===undefined||request.inventoryRevision===undefined)||request.rosterRevision!==undefined&&request.rosterRevision!==roster.revision||request.inventoryRevision!==undefined&&request.inventoryRevision!==revision)throw Error("V6_SHARED_REVIEW_REVISION_CHANGED");
  if(state&&state.scope!=="v6_shared_drive_"+id)throw Error("V6_SHARED_REVIEW_SCOPE");
@@ -109,7 +110,7 @@ function v6SharedReviewPage(roster,state,id,request){
    seen.add(a.id);names.unshift(a.name);p=a.parents||[];
   }
   const tags=x.originMeta?.tags||{},status=x.mime==="application/vnd.google-apps.folder"?"FOLDER_OBSERVED":x.mime==="application/vnd.google-apps.shortcut"?"SHORTCUT_REVIEW":Object.keys(tags).length?"MANAGED_TAG_REVIEW":"SHARED_SOURCE_AI_REVIEW";
-  return {id:x.id,name:x.name,mime:x.mime,version:x.version,parents:x.parents,ancestry,path:ancestry==="ROOT_RESOLVED"?[...names,x.name]:null,status,publicAuthorized:false};
+  return {id:x.id,name:x.name,mime:x.mime,version:x.version,parents:x.parents,ancestry,path:ancestry==="ROOT_RESOLVED"?[...names,x.name]:null,status,snapshotObserved:snapshot,publicAuthorized:false};
  }
  for(const k of ids){const x=rows[k];if(!x||x.id!==k)throw Error("V6_SHARED_REVIEW_ROW_ID");const d=describe(x);counts[d.status]=(counts[d.status]||0)+1;if(request.after===null||k>request.after){remaining++;if(page.length<request.limit)page.push(d);}}
  return {authority:"PRIVATE_METADATA_ONLY_NO_PUBLICATION",overall:"PARTIAL",rosterRevision:roster.revision,inventoryRevision:revision,scopeObserved:entry.visible,scopeStatus:entry.status,snapshotObserved:snapshot,freshWholeScope:false,counts,total:ids.length,page,nextAfter:remaining>page.length?page[page.length-1].id:null};
