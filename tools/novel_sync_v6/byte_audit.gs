@@ -1,6 +1,6 @@
 /* Fresh byte verification. A separate diagnostic, never a write/adoption grant.
  * No original bytes in the report; no transfer or placement mutations. */
-function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,excluded){
+function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,excluded,context=null){
  const l=snap.ledger,live=r=>r&&r.epoch===l.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),key=(...x)=>JSON.stringify(x),safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p)&&!/(?:secret|credential|token|password|私密|密碼|金鑰|_GitHub版本_[a-f0-9]{40})/i.test(p);
  if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000||!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY")throw Error("V6_BYTE_AUDIT_POLICY");
  const rows=new Map(),git=new Map(tree.tree.map(e=>[e.path,e])),exact=new Map(),mirror=new Map(),jobs=[],seen=new Set(),deny=new Set(excluded),folders=Object.create(null),stageMap=new Map();
@@ -30,7 +30,7 @@ function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,
   add({kind:"ROUTE",key:key("ROUTE",r.id,rep.key),source:{id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null},rep,stage,gitEntry:git.get(rep.path)||null,priority:report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0});
  }
  for(const g of exact.values())routeJob(g);
- if(table.autoDrive!==undefined)for(const g of v6AutomaticDriveJobs(core,format,snap,routes,table.autoDrive,excluded).jobs)if(!exact.has(key(g.sourceId,g.representation)))routeJob(g);
+ if(table.autoDrive!==undefined)for(const g of v6AutomaticDriveJobs(core,format,snap,routes,table.autoDrive,excluded,context).jobs)if(!exact.has(key(g.sourceId,g.representation)))routeJob(g);
  function mirrorJob(g){
   const e=git.get(g.path),report=gitRows.get(g.path);
   if(g.privateMirrorApproved!==true||!safe(g.path)||typeof g.mime!=="string"||g.mime.startsWith("application/vnd.google-apps.")||!e||e.type!=="blob"||!["100644","100755"].includes(e.mode)||!report)return;
@@ -237,7 +237,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
   };
   let deltaMetrics=null;
   const buildCatalog=()=>{
-   let tree,core=createRuleCore(),format=createV6FormatPolicy(),memo=null,routeStore=null,routePrior=null,routePin=null,treeStore=null,treePrior=null,treePin=null,delta=null;
+   let tree,core=createRuleCore(),format=createV6FormatPolicy(),memo=null,routeStore=null,routePrior=null,routePin=null,treeStore=null,treePrior=null,treePin=null,delta=null,shardDiff=null,affected=null;
    if(cfg.freshDeltaCatalogEnabled===true){
     const ttl=cfg.freshDeltaCatalogMaxAgeMs===undefined?21600000:cfg.freshDeltaCatalogMaxAgeMs,now=Date.now(),binding=v6ByteAuditSeal(S,store,b.placement);
     const maxChanged=cfg.freshDeltaGitMaxChangedTrees===undefined?24:cfg.freshDeltaGitMaxChangedTrees;
@@ -246,15 +246,22 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
     delta=v6ResolveDeltaGitTree(nsGh_,head,treePrior.tree,maxChanged);tree=delta.tree;
     routePin=v6DeltaRoutePolicyPin(S,store,snap,pin);
     routeStore=buildV6DeltaRouteStore(S,store,binding);routePrior=routeStore.load(routePin,now,ttl);
-    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows);core=memo.core;format=memo.format;
+    if(cfg.freshDeltaShardEnabled===true&&routePrior.inventory){
+     const maxBuckets=cfg.freshDeltaMaxChangedBuckets===undefined?4:cfg.freshDeltaMaxChangedBuckets,maxIds=cfg.freshDeltaMaxAffectedIds===undefined?2048:cfg.freshDeltaMaxAffectedIds;
+     if(!Number.isSafeInteger(maxBuckets)||maxBuckets<1||maxBuckets>16||!Number.isSafeInteger(maxIds)||maxIds<1||maxIds>200000)throw Error("V6_DELTA_SHARD_LIMIT");
+     shardDiff=snap.diffInventory(routePrior.inventory,maxBuckets,maxIds);
+     affected=v6DeltaAffectedIds(snap.ledger.rows,shardDiff,maxIds);
+    }
+    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows,affected);core=memo.core;format=memo.format;
    }else tree=novelV6ReadingTreeAt_(head);
-   const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded});
-   const jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
+   const context={};
+   const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded},context);
+   const jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded,context).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
    const catalog=v6FreshCatalogFromPlan(plan,jobs);
    if(memo){
-    const a=routeStore.publish(routePrior,routePin,memo.rows(),guard);if(a.status==="INPUT_CHANGED")return null;
+    const a=routeStore.publish(routePrior,routePin,memo.rows(),guard,cfg.freshDeltaShardEnabled===true?snap.catalogIdentity.inventory:null);if(a.status==="INPUT_CHANGED")return null;
     const t=treeStore.publish(treePrior,treePin,tree,guard);if(t.status==="INPUT_CHANGED")return null;
-    deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees};
+    deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees,shardStatus:shardDiff?(affected?"DELTA":"FULL_FALLBACK"):"NOT_USED",changedBuckets:shardDiff?.changedBuckets||0,affectedIds:affected?.size||0};
    }
    return catalog;
   };
