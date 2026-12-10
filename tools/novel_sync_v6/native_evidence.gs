@@ -142,6 +142,11 @@ function testV6NativeEvidence(make,inspect,plan){
  let f=fixture(),r=engine.step(f.io,b,job);ok("private structure bytes verified separately",r.status==="EVIDENCE_VERIFIED"&&r.receipt.summary.imageLocators[0]===loc&&f.writes===1);
  ok("rerun reads preserved bytes without another write",engine.step(f.io,b,job).status==="EVIDENCE_VERIFIED"&&f.writes===1);
  r=engine.step(f.io,b,{...job,kind:"IMAGE",locator:loc});ok("image bytes recorded as rendered representation",r.receipt.summary.representation==="DOCS_RENDERED_IMAGE_NOT_ORIGINAL_UPLOAD"&&f.writes===2);
+ f.io.auditBinary=(bytes,mime)=>({authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:false,sha256:digest(bytes),bytes:bytes.length,mime,status:"OFFICE_PACKAGE_REVIEW"});
+ const g=fixture();g.io.auditBinary=f.io.auditBinary;const revAudit=engine.step(g.io,b,{...job,kind:"REVISION_DOCX",revisionId:"rev1"});
+ ok("revision export bytes preserved while package review remains explicit",revAudit.status==="EVIDENCE_VERIFIED"&&revAudit.receipt.summary.binaryDiagnostic.status==="OFFICE_PACKAGE_REVIEW"&&revAudit.receipt.summary.binaryDiagnostic.complete===false&&g.writes===1);
+ g.io.auditBinary=(bytes,mime)=>({authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:true,sha256:digest(bytes),bytes:bytes.length,mime,status:"OFFICE_PACKAGE_CHECKS_PASSED"});
+ ok("binary diagnostic cannot assert complete native preservation",fail(()=>engine.step(g.io,b,{...job,kind:"IMAGE",locator:loc}))&&g.writes===1);
  r=engine.step(f.io,b,{...job,kind:"REVISION_INDEX"});ok("all API pages captured without claiming all history",r.receipt.summary.revisionIds.length===2&&r.receipt.summary.providerHistoryMayBeIncomplete);
  r=engine.step(f.io,b,{...job,kind:"REVISION_DOCX",revisionId:"rev1"});ok("revision export separately verified",r.status==="EVIDENCE_VERIFIED"&&r.receipt.summary.revisionId==="rev1");
  f=fixture();f.allowed=false;ok("no private approval no read/write",engine.step(f.io,b,job).status==="EVIDENCE_SOURCE_REVIEW"&&f.writes===0);
