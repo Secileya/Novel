@@ -25,7 +25,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource){
   workIndex:"testV6WorkIndex("+S+")",bootstrap:"testV6Bootstrap()",syntheticGuards:"testV6SyntheticAcceptanceGuards()",nativeScheduling:"testV6NativeScheduling()",nativeSetup:"testV6NativeSetup()",
   transferJournal:"runV6JournalTests(buildV6TransferJournal,"+S+")",privateTransfer:"runV6PrivateTransferTests(createV6PrivateTransfer,"+F+")",mirrorAdapter:"runV6DrivePlacementIOTests(createV6DrivePlacementIO,createV6Placement(),buildV6PlacementJournal,"+S+")",
   shared:"testV6SharedInventory("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",sharedRuntime:"testV6SharedRuntime(createV6Runtime)",ruleInventory:"runRuleInventoryTests(createRuleInventory,NovelV5Drive,NovelV5Ledger,NovelRuleUpgrade)",
-  visible:"testV6SharedVisibility("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",visibleRuntime:"testV6VisibleRuntime(createV6Runtime)"
+  visible:"testV6SharedVisibility("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",visibleRuntime:"testV6VisibleRuntime(createV6Runtime)",sharedPreservation:"testV6SharedPreservation("+S+")",sharedPreservationRuntime:"testV6SharedPreservationRuntime(createV6Runtime)"
  };
  const run=new Function(code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(),counts={};
  for(const [k,f] of Object.entries(run)){
