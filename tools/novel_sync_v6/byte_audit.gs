@@ -266,8 +266,8 @@ function testV6FreshByteAudit(S){
  f=fixture();f.locStatus="DESTINATION_COLLISION";r=f.run(f.mirror);ok("duplicate mirror path no ambiguous download",r.mirrorStatus==="DESTINATION_COLLISION"&&f.mirrorReads===0&&!r.freshByteReadback);
  f=fixture();f.env.readMirror=()=>{const before=f.dest;f.dest={...before,version:"2"};return {meta:before,bytes:raw};};r=f.run(f.mirror);ok("mirror version changes during read no proof",r.status==="BYTE_AUDIT_MIRROR_CHANGED"&&!r.freshByteReadback&&r.git===null);
  f=fixture();f.raw=[0,-1,13,10];ok("signed Apps Script bytes and unsigned Git bytes compare identically",f.run().routeComparison==="ROUTE_BYTES_EQUAL");
-  ok("receipt validation rejects fabricated equality or raw payload",fails(()=>v6ValidateByteAuditResult({...r,source:{sha256:sha,bytes:4,raw}}))&&fails(()=>v6ValidateByteAuditResult({...r,routeComparison:"ROUTE_BYTES_EQUAL",source:null})));
- const v=fixture().run();ok("actual readback result satisfies persisted witness schema",v6ValidateByteAuditResult(v));
+  const v=fixture().run();ok("actual readback result satisfies persisted witness schema",v6ValidateByteAuditResult(v));
+ ok("receipt validation rejects fabricated equality or raw payload",fails(()=>v6ValidateByteAuditResult({...v,source:{...v.source,raw}}))&&fails(()=>v6ValidateByteAuditResult({...v,source:null}))&&fails(()=>v6ValidateByteAuditResult({...v,git:{...v.git,sha256:"f".repeat(64)}})));
  return out;
 }
 function testV6ByteAuditJournal(S){
