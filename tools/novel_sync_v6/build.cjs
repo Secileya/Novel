@@ -25,6 +25,7 @@ const MODULES=[
   "novel_sync_v6/pipeline.js",
   "novel_sync_v6/native_preservation.gs",
   "novel_sync_v6/native_evidence.gs",
+  "novel_sync_v6/office_audit.gs",
   "novel_sync_v6/reading.js",
   "novel_sync_v6/reading_store.gs",
   "novel_sync_v6/runtime.gs"
@@ -42,7 +43,7 @@ function buildV6(modules,digest){
  }
  const code="/* V6 isolated candidate. No credentials or installed trigger. */\n"+parts.join("\n\n");
  if(/function\s+(syncNovelBothWays|nsRun_|nsWriteMain_|nsForward_|nsReverse_|nsLoad_|nsIdentity_|nsFetch_)\s*\(/.test(code))throw Error("legacy runtime leaked");
- const symbols=["novelV6RuntimeTick","novelV6RuntimeHealth","novelV6RuntimeInstallSchedule","novelV6RunLane_","novelV6GithubReadingFromGas_","novelV6ImportLegacyBatch_","novelV6BuildGitPlacementIO_","novelV6DrivePlacementIO_","novelV6GasPrivateIO_","novelV6NativePreserve_","novelV6NativeEvidence_","novelV6ReadingStore_","nsGh_","nsSha_","nsGitBytes_"];
+ const symbols=["novelV6RuntimeTick","novelV6RuntimeHealth","novelV6RuntimeInstallSchedule","novelV6RunLane_","novelV6GithubReadingFromGas_","novelV6ImportLegacyBatch_","novelV6BuildGitPlacementIO_","novelV6DrivePlacementIO_","novelV6GasPrivateIO_","novelV6NativePreserve_","novelV6NativeEvidence_","novelV6NativeSetupStep","novelV6NativeLane_","novelV6BinaryAuditStage_","novelV6ReadingStore_","nsGh_","nsSha_","nsGitBytes_"];
  const verified=new Function(code+"\nreturn ["+symbols.map(s=>"typeof "+s).join(",")+"];")();
  if(verified.some(x=>x!=="function"))throw Error("missing runtime symbol");
  const manifest={timeZone:"Asia/Taipei",dependencies:{enabledAdvancedServices:[{userSymbol:"Drive",version:"v3",serviceId:"drive"}]},exceptionLogging:"STACKDRIVER",runtimeVersion:"V8",oauthScopes:["https://www.googleapis.com/auth/drive","https://www.googleapis.com/auth/script.external_request","https://www.googleapis.com/auth/script.scriptapp"]};
