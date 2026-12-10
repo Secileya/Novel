@@ -138,6 +138,10 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const jobs=table.jobs.filter(j=>j&&j.lane===lane);
   if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
+  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled===true&&table.autoReading===true){
+   const R=createV6GithubReading(),automatic=v6AutomaticReadingJobs(R,novelV6ReadingSnapshot_(()=>held)),key=j=>j.indexFolder!==undefined?"INDEX:"+j.indexFolder:"SOURCE:"+j.sourcePath,explicit=new Set(jobs.map(key));
+   jobs.push(...automatic.filter(j=>!explicit.has(key(j))));
+  }
   if(lane==="DRIVE"&&table.autoDrive!==undefined){
    const routes=novelV6ReadRouteTable_(()=>held,false).table,inv=nsRuleInventoryConfig_().cfg;
    const snapshot=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement);
@@ -174,7 +178,12 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  function finishWork(result){if(!indexed)return result;const workIndex=queueIO.lock(()=>queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now()));return {...result,discovery:selection.discovery,workIndex};}
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled!==true)return out("PUBLIC_WRITES_DISABLED");
- if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j)},job);
+ if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j,isHeld=>{
+  const live=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+  if(!same(live,cfg)||live.publicWritesEnabled!==true)return false;
+  const t=novelV6FixedControl_(name,budget,isHeld);
+  return !!(t&&t.digest===selection.digest&&(t.autoReading===true||t.jobs.some(x=>same(x,j))));
+ })},job);
  const j=pj(),tj=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(b.transfer.journalFolderId,writer),b.transfer);
  let io,transferHeld=false;
  const transferJournal={...tj,lock:fn=>tj.lock(()=>{transferHeld=true;try{return fn();}finally{transferHeld=false;}})};
@@ -298,7 +307,7 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
 }
 
 function v6RuntimeSelectJob(jobs,old,digest){
- const key=j=>JSON.stringify(j.lane==="DRIVE"?[j.sourceId,j.representation]:[j.path||j.sourcePath]),byKey=new Map();
+ const key=j=>JSON.stringify(j.lane==="DRIVE"?[j.sourceId,j.representation]:j.lane==="GITHUB_READING"?j.indexFolder!==undefined?["INDEX",j.indexFolder]:["SOURCE",j.sourcePath]:[j.path]),byKey=new Map();
  for(const j of jobs){const k=key(j);if(byKey.has(k))throw Error("V6_RUNTIME_JOB_DUPLICATE");byKey.set(k,j);}
  const keys=[...byKey.keys()].sort();if(!keys.length)return null;
  const previous=old&&old.digest===digest&&typeof old.lastKey==="string"?old.lastKey:null;
@@ -359,6 +368,8 @@ function testV6AutomaticJobs(){
  function sourceJob(id){return {lane:"DRIVE",sourceId:id,representation:"RAW"};}
  ok("stable cursor not shifted by insertion before current key",second.job.sourceId==="next");
  ok("duplicate jobs rejected",fail(()=>v6RuntimeSelectJob([sourceJob("a"),sourceJob("a")],null,d)));
+ const readingJobs=[{lane:"GITHUB_READING",indexFolder:"小說/Test"},{lane:"GITHUB_READING",indexFolder:"小說/Other"},{lane:"GITHUB_READING",sourcePath:"小說/Test/a.txt"}],readFirst=v6RuntimeSelectJob(readingJobs,null,d),readSecond=v6RuntimeSelectJob(readingJobs,{digest:d,lastKey:readFirst.lastKey},d);
+ ok("separate catalog jobs have distinct stable cursor keys",readFirst.job.indexFolder!==readSecond.job.indexFolder&&readFirst.job.indexFolder&&readSecond.job.indexFolder);
  const m=[{prefix:"小說/Test",privateMirrorApproved:true,versionArchiveApproved:true,extensions:["txt","png"]}],blob=(path)=>({path,type:"blob",mode:"100644",sha:"a".repeat(40),size:3}),tree={truncated:false,tree:[blob("小說/Test/原稿.txt"),blob("小說/Test/圖.png"),blob("小說/Test/衍生閱讀/原稿.txt.md"),blob("小說/Test/99_歷史版本/舊.txt"),blob("小說/Test/secret.txt"),blob("小說/Other/原稿.txt")]};
  const mp=v6AutomaticMirrorJobs(tree,m,1024);
  ok("independent Git tree includes only approved ordinary source types",mp.jobs.length===2&&mp.held===4&&mp.jobs.find(x=>x.path.endsWith(".png")).mime==="image/png");
