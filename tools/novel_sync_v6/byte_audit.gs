@@ -460,6 +460,48 @@ function testV6ByteAuditJournal(S){
  return out;
 }
 
+function testV6ByteAuditBatch(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},same=(a,b)=>S.canonical(a)===S.canonical(b),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},pin="a".repeat(64),head="f".repeat(40),b={writerId:"writer",rootId:"root",journalFolderId:"pj"},body={sha256:"c".repeat(64),bytes:4};
+ const jobs=Array.from({length:6},(_,i)=>({kind:"ROUTE",key:(i+1).toString(16).repeat(64),priority:i<2?0:1,source:{id:"doc"+i,version:"1"},rep:{key:"RAW",path:"小說/Test/原稿"+i+".txt",mime:"text/plain"},gitEntry:{sha:"d".repeat(40)},gitHead:head}));
+ const measure=job=>({authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,kind:"ROUTE",path:job.rep.path,gitCommit:job.gitHead,sourceId:job.source.id,sourceVersion:job.source.version,representation:"RAW",mime:"text/plain",source:body,git:{...body,blob:"d".repeat(40),mode:"100644"},stage:null,mirror:null,status:"ROUTE_BYTES_EQUAL",freshByteReadback:true,routeComparison:"ROUTE_BYTES_EQUAL",stageComparison:null,mirrorComparison:null,observed:true});
+ function fixture(){
+  const f={h:new Map(),o:new Map(),seq:0,measures:[],reserves:0,guardCalls:0,prepared:0,now:1000};
+  f.io={digest,head:k=>f.h.get(k)||null,setHead:(k,v)=>f.h.set(k,v),put:(k,v)=>{const id="obj"+(++f.seq);f.o.set(id,v);return id;},get:k=>f.o.get(k)};
+  f.open=()=>{const j=buildV6ByteAuditJournal(S,f.io,b);return {...j,prepare:(...args)=>{f.prepared++;return j.prepare(...args)}}};
+  f.open().init(true,()=>true);
+  f.env={reserve:()=>{f.reserves++},measure:j=>{f.measures.push(j.key);return measure(j)},now:()=>++f.now,witnessFor:j=>digest(j.key+j.source.version),guard:()=>{f.guardCalls++;return true}};
+  f.run=(n=4,list=jobs,p=pin)=>v6RunByteAuditBatch(f.open(),list,p,n,f.env);return f;
+ }
+ function oldChoose(jobs,prior,pin){
+  const by=new Map(jobs.map(j=>[j.key,j])),keys=[...by.keys()].sort(),review=keys.filter(k=>by.get(k).priority===0);
+  if(!keys.length)return null;
+  const state=prior?.pin===pin?prior:{pin,dispatches:0,all:null,review:null},lane=state.dispatches%4===3||!review.length?"all":"review",pool=lane==="all"?keys:review,k=pool.find(k=>state[lane]===null||k>state[lane])||pool[0];
+  return {job:by.get(k),cursor:{...state,[lane]:k,dispatches:state.dispatches+1}};
+ }
+ let cursor=null;for(let i=0;i<100;i++){const a=oldChoose(jobs,cursor,pin),b=v6ByteAuditSelect(jobs,cursor,pin);if(!same(a,b))throw Error("single selector regression");cursor=b.cursor;}
+ ok("single-job selector equals old fairness over 100 dispatches",true);
+ ok("single-job default and bounded explicit batch limit",v6ByteAuditBatchLimit({})===1&&v6ByteAuditBatchLimit({byteAuditBatchSize:8})===8&&[0,9,1.5,"4",null].every(n=>fails(()=>v6ByteAuditBatchLimit({byteAuditBatchSize:n}))));
+ let f=fixture(),r=f.run(4);ok("four unique jobs selected from one prepared catalog",r.byteBatch.committed===4&&r.byteBatch.attempted===4&&r.byteBatch.measured===4&&new Set(f.measures).size===4&&f.prepared===1&&f.reserves===4);
+ ok("batch preserves per-record sequence and durable cursor",r.byteBatch.firstSequence===1&&r.byteBatch.lastSequence===4&&f.open().head().sequence===4&&f.open().head().cursor.dispatches===4&&f.guardCalls===12);
+ const index=f.open();ok("all four records independently indexed",f.measures.every(k=>index.latestFor(k)?.record.jobKey===k));
+ let chain=[],entry=index.latest();while(entry){chain.push(entry.record.sequence);entry=index.previous(entry.ref)}
+ ok("history chain preserved across entire batch",same(chain,[4,3,2,1]));
+ f=fixture();r=f.run(8,jobs.slice(0,2));ok("small pool stops without repeated measurement",r.byteBatch.committed===2&&r.byteBatch.stop==="ALL_CANDIDATES_VISITED"&&new Set(f.measures).size===2);
+ f=fixture();r=f.run(4,[]);ok("empty pool no reservation or measurement",r.status==="NO_APPROVED_BYTE_AUDIT_JOBS"&&r.byteBatch.committed===0&&f.reserves===0&&f.measures.length===0);
+ f=fixture();const initial=f.env.measure;f.env.measure=j=>f.measures.length===2?null:initial(j);r=f.run();ok("input change on third work preserves first two only",r.status==="BYTE_AUDIT_INPUT_CHANGED"&&r.byteBatch.committed===2&&r.byteBatch.attempted===3&&f.open().head().sequence===2);
+ const pending=f.open().select(jobs,pin).job.key;f.env.measure=initial;r=f.run(1);ok("restart resumes persistent cursor without losing interrupted job",r.byteBatch.firstSequence===3&&f.measures[2]===pending&&f.open().head().sequence===3);
+ f=fixture();let n=0;f.env.reserve=()=>{if(++n===3){const e=Error("budget");e.v5Deferred=true;throw e;}};r=f.run();ok("reserve exhaustion stops before third measurement",r.status==="BYTE_AUDIT_BATCH_DEFERRED"&&r.byteBatch.attempted===2&&r.byteBatch.committed===2&&f.measures.length===2);
+ f=fixture();f.env.measure=j=>{if(f.measures.length===1){const e=Error("rate");e.v5Deferred=true;e.retryAt=9000;throw e;}f.measures.push(j.key);return measure(j);};r=f.run();ok("provider cooldown after first record preserved",r.status==="BYTE_AUDIT_BATCH_DEFERRED"&&r.retryAt===9000&&r.byteBatch.committed===1&&r.byteBatch.attempted===2);
+ f=fixture();f.env.reserve=()=>{const e=Error("budget");e.v5Deferred=true;throw e;};ok("first job budget deferral retains old scheduler exception semantics",fails(()=>f.run())&&f.open().head().sequence===0);
+ f=fixture();f.env.guard=()=>++f.guardCalls<6;r=f.run();ok("revocation after second index object write cannot publish second head",r.status==="BYTE_AUDIT_INPUT_CHANGED"&&r.byteBatch.committed===1&&f.open().head().sequence===1&&f.seq===6);
+ f=fixture();const put=f.io.put;f.io.put=(scope,raw)=>{if(f.seq===3)throw Error("uncertain storage");return put(scope,raw);};r=f.run();ok("unexpected publication error halts rather than retries",r.status==="BYTE_AUDIT_BATCH_REVIEW_REQUIRED"&&r.byteBatch.committed===1&&r.byteBatch.attempted===2&&f.open().head().sequence===1);
+ f=fixture();f.env.measure=j=>({...measure(j),source:null,git:null,routeComparison:null,freshByteReadback:false,observed:false,status:"BYTE_AUDIT_READ_REVIEW"});r=f.run(2);ok("review outcomes indexed separately from measured ones",r.byteBatch.committed===2&&r.byteBatch.reviewed===2&&r.byteBatch.measured===0);
+ f=fixture();r=f.run(1);const previous=f.open().head();r=f.run(1,jobs,"e".repeat(64));ok("changed policy restarts scheduling but preserves historical sequence",f.open().head().cursor.dispatches===1&&f.open().head().sequence===previous.sequence+1&&r.byteBatch.firstSequence===2);
+ f=fixture();ok("duplicate catalog rejected before any measurement",fails(()=>f.run(4,[jobs[0],jobs[0]]))&&f.measures.length===0);
+ f=fixture();r=f.run(4);ok("summary contains no source path ID or witness",!JSON.stringify(r).includes("小說/")&&!JSON.stringify(r).includes("doc0")&&!JSON.stringify(r).includes("witness"));
+ return out;
+}
+
 function testV6ByteAuditCandidates(S,core,format){
  const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},head="a".repeat(40),blob="b".repeat(40),folder="小說/Test/01_章節/GEMINI_120章起",path=folder+"/121_章_Gemini版.txt",route={key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:folder,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120},routes={schema:1,revision:1,rules:[route]},b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"pj",anchor:[{id:"mirror",name:"小說"}]},bindings={placement:b,transfer:{writerId:"writer",rootId:"root",folderId:"raw"},git:{maxBytes:1024}},owner={ownedByMe:true,shared:false,trashed:false,size:"4",tags:{}},f=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",version:"1",epoch:"e",originMeta:owner}),source={id:"doc",name:"121_章.txt",parents:["src"],mime:"text/plain",version:"7",epoch:"e",originMeta:owner},explicit={lane:"DRIVE",sourceId:"doc",sourceName:source.name,sourceParentId:"src",representation:"RAW",privateApproved:true,publicPlacementRequested:false},m={lane:"MIRROR",path,mime:"text/plain",privateMirrorApproved:true},autoDrive=[{routeKey:"r",routeRevision:1,privateApproved:true,publicPlacementRequested:false,representations:["RAW"]}],autoMirror=[{prefix:folder,privateMirrorApproved:true,versionArchiveApproved:false,extensions:["txt"]}];
  function fixture(){
