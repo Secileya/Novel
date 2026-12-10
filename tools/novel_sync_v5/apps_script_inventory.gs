@@ -9,7 +9,7 @@ function config(c,scriptId){
  if(!c||c.enabled!==true||c.metadataScopeApproved!==true||c.writerId!==scriptId||!validId(c.folderId)||!Array.isArray(c.controlIds)||!c.controlIds.includes(c.folderId)||c.controlIds.some(x=>!validId(x))||c.scope!=='user'||c.mode!=='METADATA_ONLY'||c.pageSize!==undefined&&(!Number.isSafeInteger(c.pageSize)||c.pageSize<1||c.pageSize>1000))throw Error('explicit isolated metadata config required');
  return c;
 }
-function withStore(S,io,fn){
+function withStore(S,io,fn,readOnly=false){
  // All state reads and mutations are performed under the one writer lock.
  // Store transactions use a lock adapter that is reentrant only inside this
  // invocation. Do not let other scripts share the writer storage folder.
@@ -37,11 +37,12 @@ function withStore(S,io,fn){
    return unwrap(result);
   }
   var adapted={
-   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),loadKeys:keys=>unwrap(store.loadKeys(keys)),shardCount:store.shardCount,diffRows:(previous,current,maxBuckets,maxIds)=>store.diffRows(previous,current,maxBuckets,maxIds),
+   load:()=>unwrap(readOnly&&base?store.loadFromHeader(base):store.load()),loadHeader:()=>unwrap(base),loadKeys:keys=>unwrap(store.loadKeys(keys)),shardCount:store.shardCount,diffRows:(previous,current,maxBuckets,maxIds)=>store.diffRows(previous,current,maxBuckets,maxIds),
    scan:fn=>store.scan((st,read)=>fn(st?unwrapState(st,base):null,read?i=>unwrapState(read(i),base):null)),
-   transaction:(rev,fn)=>acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
-   transactionKeys:(rev,keys,fn)=>acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
+   transaction:(rev,fn)=>{if(readOnly)throw Error('read-only inventory store');return acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null))));},
+   transactionKeys:(rev,keys,fn)=>{if(readOnly)throw Error('read-only inventory store');return acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base)))));},
    advanceEmpty:(rev,previous,next)=>{
+    if(readOnly)throw Error('read-only inventory store');
     var latest=base,effective=unwrap(latest);
     if(latest&&JSON.stringify(io.head('inventory_user'))!==JSON.stringify(latest.ptr))throw Error('manifest pointer changed');
     if(!latest||latest.state.revision!==rev||latest.state.phase!=='LIVE'||!latest.state.complete||effective.state.changeCursor!==previous||typeof next!=='string'||!next||next.length>4096)throw Error('empty cursor CAS mismatch');
