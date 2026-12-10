@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：e3d3bba3dbeca77cfea0d73ab6c12ee21fec209e。第三十批新增 V3 包裝與原生文字表示核驗，更新 Code3，Code1/2 沿用第二十九批。33 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
+源碼固定提交：376c008e22b35423c002fa6318b5c8fd1632af16。第三十一批新增逐工作最新核驗證據索引、固定快照覆蓋統計與獨立排程，更新 Code3，Code1/2 沿用。34 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
 | Code1.gs | f6b40b7ef8f02d564e18b7c67696c611d79b7f1e |
 | Code2.gs | 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045 |
-| Code3.gs | a0a09c0064677dc87df2ac787d4d2d78e6cdd476 |
+| Code3.gs | 4bd6886b3ecf69f174cfe576b5b8a8f4a0fd5cda |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定 95f496e61f8e7682deb36d0c85fcd7c69b5da989 讀回、組合載入 778143 UTF16 units，33 模組順序相符，四個變動模組逐字比對。第三十批 373/373 相關離線/mock（31 新增、342 回歸，另更新一項 runtime 既有測試）；非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
+三個分檔固定 69a441022bc3d78028227d4e7b9bc6e7235f8024 讀回、組合載入 802209 UTF16 units，34 模組順序相符，三個變動模組逐字比對。第三十一批 400/400 相關離線/mock（27 新增、373 回歸）；非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
 
 ## 現有入口
 
@@ -30,6 +30,15 @@
 - representation_audit.gs 依固定 V5 mirror_raw_audit.cjs / mirror_readback_audit.cjs 的已知 V3 八行標頭，核對 repository、原路徑、blob、commit 宣稱、URL、authority、marker；原始 bytes 不去 BOM、不轉 CRLF、不去尾端換行。只對實測 Git blob 與 payload 逐 byte 相符給 WRAPPED_PAYLOAD_BYTES_EXACT，另存完整包裝、標頭與 payload 的 SHA256/長度、payload blob。標頭的 commit 仍只是宣稱，未獨立證明歷史 commit/path。
 - BYTE_AUDIT 的 MIRROR 原始 bytes 差異可附 formatEvidence；native Google Docs 的私人鏡像 TXT 匯出另需 runtime nativeMirrorTextAuditApproved:true、核定 MIRROR 工作及既有 audit/byteAudit 授權、owner-only 與路徑/版本重驗。nativeMirror 與 raw mirror 欄位分立；native export 僅 BOM/CRLF 與空白行的文字診斷，保留各非空白行文字與順序，不證明原生內容、排版、圖片、附件、修訂完整。ROUTE 的 NATIVE_TEXT 亦可附表示證據。
 - Legacy preview 可顯示同 ID 舊包裝/原生表示診斷；legacy 修復候選與既有修復執行器仍只接受原始 bytes 精確相同，沒有新增採納、轉換、修復或公開授權。BYTE_AUDIT 私人歷史記錄可保留新證據，health 僅回傳狀態與 export measured 旗標，無內容。無真實雲端重測；原有私人 V3 真實案例只作歷史參考。
+
+### 第三十一批 最新證據索引與固定快照覆蓋統計（診斷，不授權）
+
+- fresh_index.gs 以256個固定雜湊桶保存每個工作最後一次觀測指標及獨立歷史 record ref；更新僅讀寫相關桶與manifest，再由原 byte-audit head 一次發布新歷史紀錄、cursor及indexRef。原有無索引的歷史仍可讀，但不假造job witness、不自動回填為已核驗。孤立未發布物件不具有效索引權限。
+- job witness 綁定來源ID/version/表示/path、Git head/blob、鏡像實際ID/version/父路徑、來源/保全/鏡像祖先metadata及現行policy pin（完整配置、核定jobs digest、路由seal、limit與excluded）。量測的鏡像/保全物件必須與當前清冊吻合；新版本、政策或位置變動視為STALE。最新指標可被後續REVIEW取代，舊一致證據留在歷史，不冒充現在仍一致。
+- novelV6FreshEvidenceLatest(jobKey) 依 SHA256(JSON.stringify(["MIRROR",path])) 或 SHA256(JSON.stringify(["ROUTE",sourceId,representation])) 查最新歷史紀錄，不重新讀原件、不宣告當前一致。novelV6FreshCoverageLatest() 查已保存的覆蓋統計（currentCatalogRechecked:false），須另核定 freshCoverageApproved:true。
+- novelV6FreshCoverageStep() 或 opt-in runtime lane FRESH_COVERAGE 需既有audit/byteAudit授權及 freshCoverageApproved:true，固定jobs/路由/當前清冊/主分支head/metadata snapshot。每次預設16個桶，可設 freshCoverageBucketsPerStep 為1至16。固定index generation跨輪累計；新index可繼續生成，不混算；完成後若index已更新，下一輪重新統計。若catalog snapshot改變則重開；當前核驗證據查不到、過期、差異、原生匯出一致、包裝payload一致、原始byte一致等分類分開，route的stage另計，未核准的route/git paths另計。
+- coverage complete只表示固定snapshot的桶統計完成，indexAdvanced顯示是否已有更新；freshReadbackNow永遠false。分母為當前核定工作與library audit metadata rows，不是共享Drive或未知來源全庫證明；無新增寫原件、發布、修復或原生完整性權限。
+- 此次仍每輪重讀完整清冊/plan，覆蓋統計需全metadata fingerprint；單項核驗僅生成當次job witness，覆蓋桶只對已索引工作生成witness，未做真實GAS quota/效能測試。每次索引更新新增immutable物件，長期儲存成長及容量上限待量測，不自動清除歷史。
 
 ## 安裝前必要條件（本輪不安裝）
 
