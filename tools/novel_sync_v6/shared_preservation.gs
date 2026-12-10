@@ -277,3 +277,83 @@ function testV6SharedPreservationRuntime(make){
  ok("health sanitizer rejects arbitrary representation or unverified source proof",v6SafeSharedPreservationProgress({representation:"SECRET",privateReadbackVerified:true,currentSourceVerified:true})===null&&v6SafeSharedPreservationProgress({representation:"RAW",privateReadbackVerified:false,currentSourceVerified:true}).currentSourceVerified===false);
  return out;
 }
+
+/* Historical receipts and optional Office/image package diagnostics. Both read
+ * only the exact owner-only private archive, never the original shared source. */
+function v6SharedPreservationReceiptPage(S,io,b,request){
+ const scope="v6_shared_preservation",hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),same=(a,b)=>S.canonical(a)===S.canonical(b);
+ if(!request||!Number.isSafeInteger(request.bucket)||request.bucket<0||request.bucket>=16||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>200||request.after!==null&&!hex(request.after))throw Error("V6_SHARED_RECEIPT_PAGE");
+ const ptr=io.head(scope),seal=io.head(scope+"_binding"),expected=io.digest(S.canonical({writerId:b.writerId,folderId:b.folderId,rootId:b.rootId,journalFolderId:b.journalFolderId}));
+ if(!ptr&&!seal)return {status:"SHARED_RECEIPTS_NOT_INITIALIZED",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",overall:"PARTIAL",freshWholeScope:false,page:[],nextAfter:null};
+ if(!ptr||!seal||seal.digest!==expected)throw Error("V6_SHARED_RECEIPT_SEAL");
+ const pin=io.digest(S.canonical([scope,expected,ptr]));
+ if(request.pin!==undefined&&request.pin!==pin||request.after!==null&&request.pin!==pin)throw Error("V6_SHARED_RECEIPT_PIN_CHANGED");
+ const h=S.build(io,scope).loadShard(request.bucket);
+ if(!h||!same(h.ptr,ptr)||h.state.binding!==expected)throw Error("V6_SHARED_RECEIPT_POINTER_CHANGED");
+ const ids=Object.keys(h.state.rows).sort(),remaining=ids.filter(k=>request.after===null||k>request.after),selected=remaining.slice(0,request.limit),page=[];
+ for(const k of selected){
+  const r=h.state.rows[k],m=v6SharedPreservationIdentity(r?.sourceIdentity);
+  const rep=v6SharedPreservationPlan(m).representations.find(x=>x.key===r.representation);
+  if(!hex(k)||r.key!==k||r.sourceId!==m.id||r.sourceVersion!==m.version||r.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(r.status)||!rep||rep.mime!==r.mime||r.name!=="V6_SHARED_RAW_"+k+"."+rep.ext||r.path!=="PRIVATE_SHARED/"+m.id+"/"+m.version+"/"+rep.key+"."+rep.ext||!hex(r.sha256)||!v6SharedFileId(r.objectId)||r.objectId===r.sourceId||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>20*1024*1024||r.status==="PRIVATE_VERIFIED"&&(typeof r.destinationVersion!=="string"||!/^[0-9]{1,40}$/.test(r.destinationVersion)))throw Error("V6_SHARED_RECEIPT_ROW");
+  page.push({...r,privateReadbackPreviouslyVerified:r.status==="PRIVATE_VERIFIED",currentSourceVerified:false,publicAuthorized:false,nativeOriginalVerified:false,nativeBundleComplete:false});
+ }
+ if(!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal))throw Error("V6_SHARED_RECEIPT_POINTER_CHANGED");
+ return {status:"SHARED_RECEIPT_PAGE_OBSERVED",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",overall:"PARTIAL",pin,bucket:request.bucket,revision:h.state.revision,totalInBucket:ids.length,page,nextAfter:remaining.length>page.length?page[page.length-1].key:null,freshWholeScope:false};
+}
+function v6SharedPreservationPackageAudit(S,io,b,receipt,auditEnv){
+ const out=(status,extra={})=>({status,authority:"SHARED_PRIVATE_DIAGNOSTIC_ONLY",overall:"PARTIAL",currentSourceVerified:false,publicAuthorized:false,nativeOriginalVerified:false,nativeBundleComplete:false,renderVerified:false,...extra});
+ if(!receipt||receipt.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||receipt.status!=="PRIVATE_VERIFIED"||receipt.privateReadbackPreviouslyVerified!==true||!v6BinaryAuditEligible(receipt.mime))return out("SHARED_PACKAGE_NOT_APPLICABLE");
+ if(!io.current()||!io.checkBinding(b)||!io.ownerOnly(receipt.objectId))return out("SHARED_PACKAGE_PRIVATE_BINDING_REVIEW");
+ const r=io.readPrivate(receipt.objectId,b),m=r?.meta;
+ if(!m||m.id!==receipt.objectId||m.version!==receipt.destinationVersion||m.name!==receipt.name||m.mime!==receipt.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||S.canonical(m.parents)!==S.canonical([b.folderId])||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Intent!==receipt.key||!io.ownerOnly(m.id)||!r.bytes||r.bytes.length!==receipt.bytes||auditEnv.digestBytes(r.bytes)!==receipt.sha256)return out("SHARED_PACKAGE_PRIVATE_READBACK_REVIEW");
+ if(!io.current()||!io.checkBinding(b))return out("SHARED_PACKAGE_PRIVATE_BINDING_REVIEW");
+ const report=auditV6BinaryPackage(r.bytes,receipt.mime,auditEnv);
+ if(!io.current()||!io.checkBinding(b)||!io.ownerOnly(m.id))return out("SHARED_PACKAGE_PRIVATE_BINDING_REVIEW");
+ return out(report.status,{privateReadbackVerified:true,report});
+}
+function novelV6SharedPreservationReview(request){
+ const props=PropertiesService.getScriptProperties(),cfg=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+ if(!cfg||cfg.sharedPreservationApproved!==true||cfg.isolated!==true||cfg.writerId!==ScriptApp.getScriptId()||novelV5ActiveBudget_||!request)throw Error("V6_SHARED_RECEIPT_APPROVAL");
+ if(request.auditKey!==undefined&&(typeof request.auditKey!=="string"||!/^[a-f0-9]{64}$/.test(request.auditKey)||typeof request.pin!=="string"||!/^[a-f0-9]{64}$/.test(request.pin)))throw Error("V6_SHARED_PACKAGE_PIN");
+ const k="NOVEL_V6_RUNTIME_RETRY_SHARED_PRESERVATION",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(k),t=>props.setProperty(k,String(t)),{ms:75000,fetch:180,drive:150,blob:80});
+ novelV5ActiveBudget_=budget;
+ try{
+  const S=NovelV5Store,{c,b:inv,current:visibleCurrent}=v6VisibleConfigContext_(cfg),b=cfg.bindings.transfer,current=()=>visibleCurrent()&&cfg.sharedPreservationApproved===true&&inv.sharedPreservationApproved===true&&props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")===c.storageSeal,storage=novelV5PrivateIO_(b.journalFolderId,b.writerId);
+  if(!current())throw Error("V6_SHARED_RECEIPT_APPROVAL");
+  return storage.lock(()=>{
+   if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
+   const journal={lock:()=>{throw Error("V6_SHARED_RECEIPT_NESTED");},get:()=>null,put:()=>{throw Error("V6_SHARED_RECEIPT_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},journal,budget);
+   if(!io.checkBinding(b))throw Error("V6_SHARED_RECEIPT_TARGET_BINDING");
+   const page=v6SharedPreservationReceiptPage(S,storage,b,request);
+   if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
+   if(request.auditKey===undefined)return page;
+   const receipt=page.page.find(x=>x.key===request.auditKey);
+   if(!receipt)throw Error("V6_SHARED_PACKAGE_NOT_IN_PAGE");
+   const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+   return v6SharedPreservationPackageAudit(S,{...io,current,ownerOnly},b,receipt,novelV6BinaryAuditEnvironment_(budget));
+  });
+ }finally{novelV5ActiveBudget_=null;}
+}
+function testV6SharedReceiptReview(S){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);};
+ const b={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"journal",allowInitialize:true},heads=new Map(),objects=new Map();let seq=0;
+ const storage={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,JSON.parse(JSON.stringify(v))),put:(s,v)=>{const id="o"+(++seq);objects.set(id,v);return id;},get:id=>objects.get(id)};
+ const mime="image/png",bytes=[137,80,78,71,13,10,26,10],hash=x=>digest(JSON.stringify(Array.from(x))),key="a".repeat(64),identity={id:"source",version:"7",name:"img.png",mime,parents:[],driveId:null},row={key,sourceId:"source",sourceVersion:"7",sourceIdentity:identity,sourceScope:"v6_shared_visible",representation:"RAW",mime,path:"PRIVATE_SHARED/source/7/RAW.png",name:"V6_SHARED_RAW_"+key+".png",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",objectId:"reserved",sha256:hash(bytes),bytes:bytes.length,status:"WRITE_INTENT"};
+ ok("absent historical journal explicitly reported",v6SharedPreservationReceiptPage(S,storage,b,{bucket:0,limit:10,after:null}).status==="SHARED_RECEIPTS_NOT_INITIALIZED");
+ const j=buildV6TransferJournal(S,storage,b,"v6_shared_preservation");j.lock(()=>j.put(key,row));
+ let page=null;for(let i=0;i<16;i++){const p=v6SharedPreservationReceiptPage(S,storage,b,{bucket:i,limit:1,after:null});if(p.page.length)page=p;}
+ ok("intent metadata exposed privately but not counted as verified",page?.page[0].status==="WRITE_INTENT"&&!page.page[0].privateReadbackPreviouslyVerified&&!page.page[0].publicAuthorized);
+ const prev=page.pin;j.lock(()=>j.put(key,{...row,status:"PRIVATE_VERIFIED",destinationVersion:"1"}));
+ ok("stale receipt snapshot pin rejected",fails(()=>v6SharedPreservationReceiptPage(S,storage,b,{bucket:page.bucket,limit:1,after:null,pin:prev})));
+ page=v6SharedPreservationReceiptPage(S,storage,b,{bucket:page.bucket,limit:1,after:null});
+ ok("verified receipt distinguishes historical from live source proof",page.page[0].privateReadbackPreviouslyVerified&&!page.page[0].currentSourceVerified&&!page.page[0].nativeOriginalVerified&&!page.freshWholeScope);
+ ok("continuation requires exact current pin",fails(()=>v6SharedPreservationReceiptPage(S,storage,b,{bucket:page.bucket,limit:1,after:key})));
+ const rec=page.page[0],meta={id:rec.objectId,version:"1",name:rec.name,mime:rec.mime,ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:key}},env={digestBytes:hash,check:()=>{}},io={current:()=>true,checkBinding:()=>true,ownerOnly:()=>true,readPrivate:()=>({meta,bytes})};
+ const audit=v6SharedPreservationPackageAudit(S,io,b,rec,env);
+ ok("readback archive image signature diagnostic has no source or native proof",audit.privateReadbackVerified&&audit.report?.signatureVerified===true&&!audit.publicAuthorized&&!audit.currentSourceVerified&&!audit.renderVerified);
+ ok("changed target bytes block diagnostic",v6SharedPreservationPackageAudit(S,{...io,readPrivate:()=>({meta,bytes:[0]})},b,rec,env).status==="SHARED_PACKAGE_PRIVATE_READBACK_REVIEW");
+ ok("shared target permissions prevent diagnostic",v6SharedPreservationPackageAudit(S,{...io,ownerOnly:()=>false},b,rec,env).status==="SHARED_PACKAGE_PRIVATE_BINDING_REVIEW");
+ ok("unverified intent cannot trigger archive byte read",v6SharedPreservationPackageAudit(S,{...io,readPrivate:()=>{throw Error("unexpected read");}},b,{...rec,status:"WRITE_INTENT"},env).status==="SHARED_PACKAGE_NOT_APPLICABLE");
+ heads.delete("v6_shared_preservation_binding");ok("lost seal blocks all receipt pages",fails(()=>v6SharedPreservationReceiptPage(S,storage,b,{bucket:page.bucket,limit:1,after:null})));
+ return out;
+}
