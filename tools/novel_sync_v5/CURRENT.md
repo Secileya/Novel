@@ -1,6 +1,18 @@
 # V5 現行接續入口（2026-12-08）
 
-## 2026-12-10｜V6 第三十一批：持久最新核驗證據索引與固定快照覆蓋統計（現行施工停點）
+## 2026-12-10｜V6 第三十二批：固定快照候選目錄重用與精確失效（現行施工停點）
+
+承接第三十一批 73b0d6b6d82573e8c2e7e62c7325bd05e5f37024；源碼固定 41d6006bdcca04b4686c3c095668bae593414473，隔離生成 3045d1f17309cf17d32b2899374eefb6264fb1ec，含說明 1eeae7d2331cbd0789355b7170664154894c8ae5。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
+
+- 新增 fresh_catalog.gs，固定核定ROUTE/MIRROR工作、鏡像必要ID/count與統計分母；精確綁已讀回清冊manifest、相關artifact manifest/seal、epoch、Git head及policy pin。未變的完整快照可跳過Git tree下載與全庫library plan/自動候選重算；空cursor sidecar不改immutable manifest仍可重用。任一輸入指標變更保守重建，不冒稱逐項差量。
+- 可選 freshCatalogEnabled:true，freshCatalogMaxAgeMs預設6小時（60秒至24小時），到期或時計倒退重建。目錄immutable manifest及最多8頁、每頁768Ki UTF16 chars，獨立小head，沿用封印的v6_byte_audit私有儲存範圍。CAS/guard失敗不發布，超過容量BYPASS_CAPACITY回到原候選路徑，損壞快取fail closed。BYTE_AUDIT及FRESH_COVERAGE共享目錄，runtime health顯示catalogStatus。coverage metadataSnapshotDigest改用已驗證catalog pin，免再全清冊序列化雜湊。
+- readV6ArtifactBindings(withReceipts)合併原先header及full load的重複manifest讀取，核pointer未變並回傳catalogPins；mock單一journal 18→17 object reads。20次同一合成快照，候選目錄讀40物件、Git tree fetch及plan重算0次，僅該核心mock，非GAS實際配額。固定控制檔、完整claim ledger與receipts、provider changes/roster guard及每次實際版本/bytes核對仍保留。沒有新增原件寫入、發布或修復授權。
+- 固定生成三分檔組合載入815986 UTF16 units，35模組順序與4變動模組逐字相符。420/420本輪相關offline/mock，新增20（catalog18、artifact2）、400回歸；另更新既有runtime測試。分項legacy20、repair14、placement66、journal42、fresh28、byteJournal17、candidate12、audit23、rules55、artifact25、claimFreshness9、claims11、adapter19、representation21、runtime18、freshIndex22、catalog18。非完整歷史測試重跑。Code1 f6b40b7ef8f02d564e18b7c67696c611d79b7f1e、Code2 03a90952d2fe1acb8e9e1d77c86696b5b0e246b9、Code3 387829abfc2b73fcdfbaebf0428e5c69eabdad5f，manifest沿用。
+- 限制：仍每輪讀完整claim ledger/receipts並重驗，目錄變更後全量重算；不等於完成真正增量清冊/逐項catalog。快取增加immutable checkpoint，長期容量、實際hit率、GAS效能及雲端雙向驗收未實測。本輪未部署或改動正式V3、小說原件、Canon、Drive資料、trigger、實際授權與費用。
+
+下一步第三十三批：優先實作真正差量claim/候選目錄更新的安全基礎，按Drive change IDs及Git blob差異辨識受影響工作，涵蓋路徑碰撞、移動/改名、父層變更、權限撤回、artifact狀態與政策變更的依賴閉包；不能安全局部處理時回退全量，並保留定期完整校驗。其後推進持久批量候選、shared/native/Office缺口、真實隔離雙向與正式驗收。不要求作者安裝中間版本。
+
+## 2026-12-10｜V6 第三十一批：持久最新核驗證據索引與固定快照覆蓋統計（歷史施工停點）
 
 承接第三十批 bf3fc60cfb253d214f43365bf491e1742e9ea76b；源碼固定 376c008e22b35423c002fa6318b5c8fd1632af16，隔離生成 69a441022bc3d78028227d4e7b9bc6e7235f8024，含說明 73b0d6b6d82573e8c2e7e62c7325bd05e5f37024。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
 
