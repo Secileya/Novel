@@ -127,6 +127,27 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
   catalogPins[lane]={scope,seal:digest,ptr:h.ptr};
   const expectedPtr=S.canonical(h.ptr),expectedSeal=S.canonical(seal);
   rechecks.push(()=>{if(S.canonical(io.head(scope))!==expectedPtr||S.canonical(io.head(sealScope))!==expectedSeal)throw Error('V6_ARTIFACT_SNAPSHOT_CHANGED');});
+  if(lane==="transfer"){
+   // Shared private representations have a separate immutable receipt namespace.
+   // Never merge their receipts into the owner-only publication-stage view.
+   const q="v6_shared_preservation",ptr=io.head(q),sealShared=io.head(q+"_binding");
+   if(ptr||sealShared){
+    const sh=ptr&&(withReceipts?S.build(io,q).load():S.build(io,q).loadHeader());
+    if(!sh||!sealShared||sealShared.digest!==digest||sh.state.binding!==digest||S.canonical(io.head(q))!==S.canonical(sh.ptr))throw Error("V6_SHARED_ARTIFACT_SEAL_REQUIRED");
+    verified.sharedPreservation={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
+    catalogPins.sharedPreservation={scope:q,seal:digest,ptr:sh.ptr};
+    const sp=S.canonical(sh.ptr),ss=S.canonical(sealShared);
+    rechecks.push(()=>{if(S.canonical(io.head(q))!==sp||S.canonical(io.head(q+"_binding"))!==ss)throw Error("V6_SHARED_ARTIFACT_SNAPSHOT_CHANGED");});
+    if(withReceipts){
+     const sharedReceipts=Object.create(null);
+     for(const [key,j] of Object.entries(sh.state.rows)){
+      if(!j||j.key!==key||!id(j.objectId)||j.objectId===j.sourceId||j.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(j.status)||sharedReceipts[j.objectId])throw Error("V6_SHARED_ARTIFACT_ROW");
+      sharedReceipts[j.objectId]=j;
+     }
+     artifactView={...artifactView,sharedReceipts,sharedPreservationRevision:sh.state.revision};
+    }
+   }else rechecks.push(()=>{if(io.head(q)||io.head(q+"_binding"))throw Error("V6_SHARED_ARTIFACT_SNAPSHOT_CHANGED");});
+  }
   if(lane==="placement"){
    const ah=v6LibraryAuditHead(S,io,b);
    if(ah)verified.libraryAudit={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
@@ -149,7 +170,8 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
     if(!j||j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(receipts,j.objectId))throw Error("V6_ARTIFACT_RECEIPT_COLLISION");
     receipts[j.objectId]=j;
    }
-   artifactView={verifiedBinding:true,writerId:b.writerId,folderId:b.folderId,revision:h.state.revision,receipts};
+   artifactView={...artifactView,verifiedBinding:true,writerId:b.writerId,folderId:b.folderId,revision:h.state.revision,receipts};
+   if(artifactView.sharedReceipts&&Object.keys(receipts).some(k=>Object.prototype.hasOwnProperty.call(artifactView.sharedReceipts,k)))throw Error("V6_SHARED_ARTIFACT_COLLISION");
   }
   if(lane==="placement"&&withReceipts){
    const state=h,mirrorReceipts=Object.create(null);
