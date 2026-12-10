@@ -620,7 +620,7 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   if(reservation)reservation.clear();
   return {status:next.status,nextDue:next.due};
  }
- return {select,finish};
+ return {select:(...args)=>store.withPinnedManifest(()=>select(...args)),finish:(...args)=>store.withPinnedManifest(()=>finish(...args))};
 }
 
 function testV6WorkIndex(S){
@@ -684,6 +684,25 @@ function testV6WorkIndex(S){
  return out;
 }
 
+function testV6PinnedManifestSession(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},heads=new Map(),objects=new Map();let seq=0,reads=[];
+ const io={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="o"+(++seq);objects.set(id,v);return id},get:k=>{reads.push(k);return objects.get(k)}};
+ const scope="session",store=S.build(io,scope);store.transaction(null,()=>({schema:1,scope,revision:0,rows:{doc:{version:1}},receipts:{}}));const original=store.loadHeader(),manifest=original.ptr.id;
+ reads=[];store.withPinnedManifest(()=>{store.loadHeader();store.loadKeys(["doc"]);store.loadKeys(["doc"]);store.loadHeader()});
+ ok("one manifest read per lock session but selected shard reads are never cached",reads.filter(k=>k===manifest).length===1&&reads.length===3);
+ reads=[];store.withPinnedManifest(()=>store.loadHeader());ok("next lock session rereads immutable manifest",reads.length===1&&reads[0]===manifest);
+ store.withPinnedManifest(()=>{const x=store.loadHeader();x.manifest.shards[0]={id:"fake",sha256:"a".repeat(64)};ok("external header mutation cannot alter internal pinned manifest",S.canonical(store.loadHeader().manifest)===S.canonical(original.manifest));});
+ const pointer=io.head(scope);ok("changed pointer during session fails closed",fails(()=>store.withPinnedManifest(()=>{store.loadHeader();io.setHead(scope,{id:"other",sha256:"a".repeat(64)});store.loadKeys(["doc"])})));io.setHead(scope,pointer);
+ let ref=original.manifest.shards.find(r=>JSON.parse(objects.get(r.id)).rows.doc),raw=objects.get(ref.id);
+ ok("tampered selected shard after earlier successful read is still rejected",fails(()=>store.withPinnedManifest(()=>{store.loadKeys(["doc"]);objects.set(ref.id,"bad");store.loadKeys(["doc"])})));objects.set(ref.id,raw);
+ ok("nested sessions refused",fails(()=>store.withPinnedManifest(()=>store.withPinnedManifest(()=>{}))));
+ store.withPinnedManifest(()=>{store.loadHeader();const r=store.transactionKeys(0,["doc"],state=>{state.rows.doc.version=2;state.revision++;return state;});reads=[];ok("own verified commit advances trusted session head",store.loadHeader().state.revision===1&&store.loadKeys(["doc"]).state.rows.doc.version===2&&reads.length===1&&io.head(scope).id===r.pointer.id);});
+ const now=io.head(scope),nowRaw=objects.get(now.id);objects.set(now.id,"corrupt");ok("manifest corruption across locks cannot use old cached header",fails(()=>store.withPinnedManifest(()=>store.loadHeader())));objects.set(now.id,nowRaw);
+ ok("session exception does not poison next invocation",store.withPinnedManifest(()=>store.loadKeys(["doc"]).state.rows.doc.version)===2);
+ const raceIO={...io,get:id=>{const v=io.get(id);if(id!==now.id)io.setHead(scope,pointer);return v;}},race=S.build(raceIO,scope);
+ ok("mid-shard external pointer replacement rejected at read completion",fails(()=>race.withPinnedManifest(()=>race.loadKeys(["doc"]))));io.setHead(scope,now);
+ return out;
+}
 function testV6WorkBatch(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);},raw=[0,255,13,10,228,184,173],H=digest(JSON.stringify(raw)),D="a".repeat(64),G="b".repeat(40),C="c".repeat(40),mime="text/plain",b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"placement",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true},t={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"transfer",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024,allowInitialize:true};
  const path=id=>"小說/Test/"+id+".txt",folder=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",trashed:false,ownedByMe:true,shared:false,version:"1"});
