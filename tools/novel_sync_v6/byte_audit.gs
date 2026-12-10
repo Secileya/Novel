@@ -258,7 +258,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
      shardDiff=snap.diffInventory(routePrior.inventory,maxBuckets,maxIds);
      affected=v6DeltaAffectedIds(snap.ledger.rows,shardDiff,maxIds);
     }
-    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows,affected,cfg.freshDeltaShardEnabled===true);core=memo.core;format=memo.format;
+    memo=createV6DeltaRouteMemo(S,store,core,format,route.table,routePrior.rows,affected,cfg.freshDeltaShardEnabled===true&&cfg.freshDeltaCandidateReuseEnabled===true);core=memo.core;format=memo.format;
    }else tree=novelV6ReadingTreeAt_(head);
    const context={memo};
    const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded},context);
@@ -267,7 +267,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
    if(memo){
     const a=routeStore.publish(routePrior,routePin,memo.rows(),guard,cfg.freshDeltaShardEnabled===true?snap.catalogIdentity.inventory:null);if(a.status==="INPUT_CHANGED")return null;
     const t=treeStore.publish(treePrior,treePin,tree,guard);if(t.status==="INPUT_CHANGED")return null;
-    deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees,shardStatus:shardDiff?(affected?"DELTA":"FULL_FALLBACK"):"NOT_USED",changedBuckets:shardDiff?.changedBuckets||0,affectedIds:affected?.size||0};
+    deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,candidateOmittedBuckets:a.candidateOmittedBuckets||0,candidateOmittedRows:a.candidateOmittedRows||0,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees,shardStatus:shardDiff?(affected?"DELTA":"FULL_FALLBACK"):"NOT_USED",changedBuckets:shardDiff?.changedBuckets||0,affectedIds:affected?.size||0};
    }
    return catalog;
   };
