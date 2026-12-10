@@ -1,17 +1,29 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：80c09335328a7dc4ee8971577c34a849ecea2ca4。第三十五批第二階段完成 DRIVE 私有保全及 MIRROR 私人鏡像有界批量派工、持久索引續跑及鎖內 manifest 重用。37 個允許模組；生成分檔不是另一份維護源碼。
+源碼固定提交：1f7cac45c9432bf270f6272eaca1c865f6b4b97e。第三十六批第一階段新增獨立 Shared Drive 名冊及各硬碟 metadata 清冊、持久分頁與變更游標、私人待核頁和可選公平排程。38 個允許模組；生成分檔不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | 3d1c370104827b48fdbc5b479dba5529e30dca7a |
-| Code2.gs | c7302f644916657d328e4a56a98fda9c880f2fdf |
-| Code3.gs | 7bb6973f4eb9df13dc732cd8f35e4c7a52870ed8 |
+| Code1.gs | 27dfe59739aed66d77d320ebe42058472f70202c |
+| Code2.gs | a5ed71f9241626c0016f43df6149cdf1bb91aa23 |
+| Code3.gs | da4e2f65236df77fa78764fb488ecd1df7ae8905 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-固定生成 06caf5eea09f76c7a6f1c16e92edc5cfd150af6a；三分檔讀回以 build.cjs 標準標頭與模組雙換行接合，920110 UTF16 units，標準 Code.gs SHA256 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1。37 模組順序一致，4 變動模組逐字核對，未變動模組沿用上一批已核對內容。580/580 本輪相關離線/mock（36 新增、489 前批回歸及55既有 journal/transfer/mirror adapter 測試）。非全部歷史測試、真實 GAS 或部署驗收。不可與舊 V3 或歷史 V5 混用。
+固定生成 51c84822123a47b9dac3373e7fb9cf3292b0948d；三分檔讀回以 build.cjs 標準標頭與模組雙換行接合，947900 UTF16 units，標準 Code.gs SHA256 71c16cd71b8faa09f5c5de3b1a27fab8cecacca8bc5f202538d4555998035666。以先前建置三分檔重構並重新計算 SHA256（與第三十五批 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1 一致），未變動模組沿用已核驗內容；3 個變動/新增生成模組以固定源碼替換，再經實際 buildV6 組合及 SHA256 驗證。固定生成重新讀回後執行 645/645 本輪相關 offline/mock：580 前批全部重跑、28 shared inventory、4 shared runtime、33 rule inventory（其中 1 新增）；33 新增、612 回歸。非全部歷史測試、實際 GAS 或部署驗收。不可與 V3 或歷史 V5 混用。
 
-## 第三十五批第二階段（現行）
+## 第三十六批第一階段（現行）
+
+- 依 Google Drive v3 Shared Drive 支援文件：https://developers.google.com/workspace/drive/api/guides/enable-shareddrives 與 https://developers.google.com/workspace/drive/api/reference/rest/v3/drives/list ，各名冊可見 Shared Drive 以獨立 corpora=drive、driveId、supportsAllDrives、includeItemsFromAllDrives 查詢 metadata，先取得各自 start token，完整 LIST 後 REPLAY 才進 LIVE。名冊每輪完整分頁（含空非末頁）、逐硬碟公平續跑，每個 lane invocation 一個名冊或 scope 步驟，無額外預算。不可把名冊會員可見範圍當成所有被單獨分享的檔案、網域可見資料或完整 Drive 權限證明。
+- 明確雙重 opt-in：runtime config 及 rule inventory config 同時 sharedMetadataApproved:true，runtime lanes 增加 SHARED_INVENTORY；沿用既有 isolated writer、root、transfer/placement binding、owner-only 私人 inventory folder 和 writer lock；預設不啟用。不變更 OAuth、正式觸發器或 V3。既有 USER_CORPUS_ONLY claim guard 完全保留；名冊非空仍阻擋依賴零 shared roster 的 owner-only 公開授權，這是本階段保守待核而非完成全庫合併。
+- v6_shared_roster / v6_shared_drive_<id> 持久 namespace；只排除本 writer 精確私有父層、scope tag、名稱、MIME、非共享 owner-only checkpoint，且 inventory opt-in 成立。Shared Drive 原稿、仿造 tag、共享或外部物件不因名稱或標記而被排除。名冊不完整、cursor cycle、scope 不一致、不完整搜尋不能冒充完成；離開名冊保留舊 ledger，重入以新 membership generation invalidate/rescan；403/404 顯式 access review，其他 scope 仍可輪轉；遇失效 cursor/變更事件重新盤點，保留歷史。控制變動拒絕推進 pointer。LIVE 但 nonterminal changes 明確標 CHANGE_REPLAY。
+- novelV6SharedInventoryReview(driveId,{after:null,limit:1..200}) 為明確核定的私人 metadata 讀取入口；後續頁固定 rosterRevision/inventoryRevision。回報深層父層與未觀察祖先、folder、shortcut、MANAGED_TAG_REVIEW、SHARED_SOURCE_AI_REVIEW、不可用歷史；不將 tag 當有效 receipt，不推論路由、不讀正文、不自動搬移、不公開。snapshotObserved 僅既存觀測狀態，freshWholeScope 一律 false。健康資訊僅有 round/rosterComplete/observed/historical/live/review 數字及狀態，不含路徑、ID、正文。scope 盤點本身只使用既有私有 storage 寫入，沒有共享來源寫入。
+- 真實只讀觀測：Stingray Google Drive connector 的 list_drives 本次回傳 drives:[]；僅該帳戶當時可見名冊，非 GAS 同授權/完整共享檔案證據。未獲真實非空 Shared Drive 測試樣本，未修改實際 Drive 資料、部署、授權、Canon、費用。
+- 限制：名冊持久上限2000個歷史/現行項目、256個非末頁 token hash、scope 分頁512個 token hash（達限停/重掃，不默默截斷）；每輪仍有名冊與 ledger 私人 checkpoint 成本，真實 quota/時間未測。私人 metadata review 目前整份讀取固定分片後做 bounded report；非完整 shared content/representation/route/claim、單獨分享項、全庫差分或閱讀層驗收。下一階段應查 user corpus includeItemsFromAllDrives:true 的單獨共享項與名冊覆蓋的交集，保留獨立可見性/來源血緣、核對無權限項/已管理物件，禁止以合併清冊直接升格公開授權；其後 native/Office、閱讀品質與真實隔離雙向驗收。不要安裝中間候選。
+
+## 歷史第三十五批固定建置資料
+源碼 80c09335328a7dc4ee8971577c34a849ecea2ca4；生成 06caf5eea09f76c7a6f1c16e92edc5cfd150af6a；含說明 81bad79af60100f5e92fb772f9c5d5ff686d6783。三分檔 blobs 3d1c370104827b48fdbc5b479dba5529e30dca7a、c7302f644916657d328e4a56a98fda9c880f2fdf、7bb6973f4eb9df13dc732cd8f35e4c7a52870ed8；37 模組、920110 UTF16 units、SHA256 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1。本輪另由固定生成重跑全部580項皆通過，4個變動模組比對去除 build 所移除 Node exports 且忽略末端空白後一致。
+
+## 第三十五批第二階段（歷史）
 
 - driveBatchSize、mirrorBatchSize 預設1；整數1..4，超過1須 workIndexEnabled:true。DRIVE 若 publicWritesEnabled:true 強制回單筆，不能以私有批次跨 Git 公開寫入。MIRROR 為私人鏡像。BYTE_AUDIT/FRESH_COVERAGE、其他 lane 不變；不增加既有時間及服務呼叫預算。
 - v6RunWorkBatch 使用原單筆 novelV6RunLaneOnce_、實際 pipeline、journal 和工作索引。逐筆重新讀控制、候選及授權、實際來源/目標、收據與索引；每筆先保留原 reservation/ATTEMPT_PENDING，完成既有讀回及 queue.finish 才增加 settled。verified 指當輪原有 pipeline 私有保全/正確鏡像證據，不等於全庫、公開或原生格式驗收。已驗證的 stage 可獨立存在於尚未完成索引的工作，不能提前宣稱批次已結算。
