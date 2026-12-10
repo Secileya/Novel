@@ -190,9 +190,20 @@ function buildV6LibraryAuditPages(S,io,b){
   io.setHead(scope,next);if(!same(head(),next))throw Error("V6_AUDIT_POINTER_READBACK");
   return {status:next.complete?"AUDIT_SNAPSHOT_RECORDED":"AUDIT_SNAPSHOT_PROGRESS",overall:"PARTIAL",progress:{next:end,total,snapshotComplete:next.complete}};
  }
- function latest(completeOnly=false){const h=head();return !h||!h.ref?null:completeOnly?(h.lastComplete?{ref:h.lastComplete,page:load(h.lastComplete)}:null):{ref:h.ref,page:load(h.ref)};}
+ function latest(completeOnly=false){
+  const h=head();if(!h||!h.ref)return null;
+  const ref=completeOnly?h.lastComplete:h.ref;if(!ref)return null;const page=load(ref);
+  if(completeOnly&&!page.snapshotComplete)throw Error("V6_AUDIT_COMPLETE_POINTER");
+  return {ref,page};
+ }
  function previous(ref){const p=load(ref);return {ref,page:p};}
- return {step,latest,previous};
+ function preceding(ref){
+  const current=load(ref);if(!current.previousPage){if(current.start!==0)throw Error("V6_AUDIT_PAGE_CHAIN");return null;}
+  const p=load(current.previousPage);
+  if(p.generation!==current.generation||p.end!==current.start||p.start>=current.start||p.total!==current.total||p.head!==current.head||p.routeRevision!==current.routeRevision||p.epoch!==current.epoch||!same(p.counts,current.counts)||!same(p.kinds,current.kinds)||!same(p.coverage,current.coverage))throw Error("V6_AUDIT_PAGE_CHAIN");
+  return {ref:current.previousPage,page:p};
+ }
+ return {step,latest,previous,preceding};
 }
 
 function novelV6LibraryAuditLane_(cfg,budget){
@@ -217,12 +228,14 @@ function novelV6LibraryAuditLane_(cfg,budget){
 }
 // Explicit owner-only read. No execution log, no publication, no mutation.
 // Without an argument returns latest complete historical snapshot page.
-function novelV6LibraryAuditLatest(completeOnly=true){
+function novelV6LibraryAuditLatest(completeOnly=true){return novelV6LibraryAuditRead_(pages=>pages.latest(completeOnly!==false));}
+function novelV6LibraryAuditPrevious(ref){return novelV6LibraryAuditRead_(pages=>pages.preceding(ref));}
+function novelV6LibraryAuditRead_(read){
  const props=PropertiesService.getScriptProperties(),cfg=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null"),inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),b=cfg?.bindings?.placement;
  if(!cfg||cfg.writerId!==ScriptApp.getScriptId()||cfg.isolated!==true||cfg.auditApproved!==true||!b||b.writerId!==cfg.writerId||!inv||NovelV5Store.canonical(inv.v6PlacementBinding)!==NovelV5Store.canonical(b)||novelV5ActiveBudget_)throw Error("V6_AUDIT_READ_AUTHORITY");
  const retry="NOVEL_V6_AUDIT_READ_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:30000,fetch:0,drive:24,blob:12});
  novelV5ActiveBudget_=budget;
- try{const io=novelV5PrivateIO_(b.journalFolderId,b.writerId);return io.lock(()=>buildV6LibraryAuditPages(NovelV5Store,io,b).latest(completeOnly!==false));}
+ try{const io=novelV5PrivateIO_(b.journalFolderId,b.writerId);return io.lock(()=>read(buildV6LibraryAuditPages(NovelV5Store,io,b)));}
  finally{novelV5ActiveBudget_=null;}
 }
 
@@ -269,6 +282,8 @@ function testV6LibraryAuditPages(S){
  ok("same snapshot no repeated write",f.step().status==="AUDIT_SNAPSHOT_ALREADY_RECORDED"&&f.seq===2);
  const old=f.open().latest(true),changed={...plan,head:"c".repeat(40)};ok("new generation preserves previous complete report",f.step(changed).status==="AUDIT_SNAPSHOT_PROGRESS"&&f.open().latest().page.start===0&&f.open().latest(true).ref.id===old.ref.id);
  ok("history accessible by exact reference",f.open().previous(first.ref).page.end===2);
+ ok("verified contiguous previous-page traversal",f.open().preceding(old.ref).ref.id===first.ref.id&&f.open().preceding(first.ref)===null);
+ const raw=f.objects.get(first.ref.id);f.objects.set(first.ref.id,"bad");ok("historical page tampering detected on traversal",fails(()=>f.open().preceding(old.ref)));f.objects.set(first.ref.id,raw);
  const current=f.open().latest();f.objects.set(current.ref.id,"corrupted");ok("tampered page blocks continuation",fails(()=>f.step(changed)));
  f=fixture();f.step();let calls=0;ok("changed guard after write does not advance",f.step(plan,options,()=>++calls===1).status==="AUDIT_INPUT_CHANGED"&&f.open().latest()===null&&f.seq===1);
  f=fixture();f.step();f.heads.delete("v6_library_audit_binding");ok("partial seal refused",fails(()=>f.step()));
