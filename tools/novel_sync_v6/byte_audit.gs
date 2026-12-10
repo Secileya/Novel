@@ -236,7 +236,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
   if(journal.init(cfg.byteAuditInitialize===true,configCurrent))return out("BYTE_AUDIT_STORE_INITIALIZED");
   const table=novelV6FixedControl_(name,budget,()=>held),route=novelV6ReadRouteTable_(()=>held,false),snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement,true),git=novelV6PinnedGitFromV3_(maxBytes,budget),head=git.head(),excluded=v6RuntimeExcludedIds(b,inv,props);
   if(git.head()!==head)return out("BYTE_AUDIT_INPUT_CHANGED");
-  const pin=store.digest(S.canonical(["V6_FRESH_POLICY_V1",cfg,inv,table.digest,route.seal,maxBytes,[...excluded].sort()])),catalogPin=v6FreshCatalogPin(S,store,snap.catalogIdentity,pin,head),reusePin=cfg.freshCatalogShardIdentityEnabled===true?v6FreshCatalogReusePin(S,store,snap.catalogIdentity,pin,head,snap.inventoryShards):catalogPin;
+  const pin=store.digest(S.canonical(["V6_FRESH_POLICY_V1",cfg,inv,table.digest,route.seal,maxBytes,[...excluded].sort()])),catalogPin=v6FreshCatalogPin(S,store,snap.catalogIdentity,pin,head),reusePin=cfg.freshCatalogEnabled===true&&cfg.freshCatalogShardIdentityEnabled===true?v6FreshCatalogReusePin(S,store,snap.catalogIdentity,pin,head,snap.inventoryShards):catalogPin;
   const guard=()=>{
    budget.check();if(!configCurrent())return false;
    const t=novelV6FixedControl_(name,budget,()=>held);if(!t||t.digest!==table.digest||!same(novelV6ReadRouteTable_(()=>held,false).seal,route.seal))return false;
@@ -271,6 +271,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
     const t=treeStore.publish(treePrior,treePin,tree,guard);if(t.status==="INPUT_CHANGED")return null;
     deltaMetrics={...memo.stats,routeCache:a.status,routeBuckets:a.writtenBuckets,candidateOmittedBuckets:a.candidateOmittedBuckets||0,candidateOmittedRows:a.candidateOmittedRows||0,gitCache:t.status,gitBuckets:t.writtenBuckets,gitStatus:delta.status,changedPaths:delta.changedPaths,changedTreeReads:delta.changedTreeReads,reusedSubtrees:delta.reusedSubtrees,shardStatus:shardDiff?(affected?"DELTA":"FULL_FALLBACK"):"NOT_USED",changedBuckets:shardDiff?.changedBuckets||0,affectedIds:affected?.size||0};
    }
+   deltaMetrics={...(deltaMetrics||{}),reportRows:plan.rows.length,metadataRows:plan.metadataRows??plan.rows.length,reportMode:plan.projection||"FULL"};
    return catalog;
   };
   const cache=cfg.freshCatalogEnabled===true?buildV6FreshCatalog(S,store,v6ByteAuditSeal(S,store,b.placement)):null;
@@ -481,5 +482,19 @@ function testV6ByteAuditCandidates(S,core,format){
  dd=inventory.diffRows(cacheBase.inventory,inv,4,2048);warm=shard(x,cacheBase.rows,v6DeltaAffectedIds(inv.state.rows,dd,2048));
  ok("header-only manifest change safely retains prior immutable base without new cache writes",!!newer.pointer&&dd.changedBuckets===0&&warm.memo.stats.candidateReused===1&&cache.publish(cacheBase,pin,warm.memo.rows(),()=>true,inv.ptr).status==="UNCHANGED"&&S.canonical(cache.load(pin,4000,60000).inventory)===S.canonical(cacheBase.inventory));
  ok("changed policy cannot load prior positive candidate",cache.load("f".repeat(64),4000,60000).status==="POLICY_CHANGED");
+ const projectionCompare=x=>{
+  const base=full(x),context={},input={snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded},projection=createV6LibraryAudit(core,format).candidatePlan(input,context);
+  const jobs=v6ByteAuditCandidates(core,format,x.snapshot,routes,x.tree,projection,x.table,bindings,x.excluded,context);
+  const baseCatalog=v6FreshCatalogFromPlan(base.plan,base.jobs),nextCatalog=v6FreshCatalogFromPlan(projection,jobs);
+  if(S.canonical(baseCatalog)!==S.canonical(nextCatalog)||S.canonical(jobs)!==S.canonical(base.jobs))throw Error("projection candidate/catalog divergence");
+  return {base,projection,jobs,catalog:nextCatalog};
+ };
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;let q=projectionCompare(x);
+ ok("projection and independent full planner produce identical candidate catalog",q.jobs.length===2);
+ x.snapshot.ledger.rows.other={...source,id:"other",name:"121_另一章.txt"};q=projectionCompare(x);ok("projected collision still invalidates prior candidate",q.jobs.every(j=>j.kind!=="ROUTE"));
+ delete x.snapshot.ledger.rows.other;x.snapshot.ledger.rows.src.originMeta={...owner,shared:true};q=projectionCompare(x);ok("projected ancestor revocation still blocks source",q.jobs.every(j=>j.kind!=="ROUTE"));
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;x.table.jobs=[{...explicit,privateApproved:false}];q=projectionCompare(x);ok("explicit deny preserved under projection",q.jobs.length===1&&q.jobs[0].kind==="MIRROR");
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;for(let i=0;i<1000;i++){const id="history"+i;x.snapshot.ledger.rows[id]={id,status:"UNAVAILABLE_KEEP_HISTORY",epoch:"e"};}
+ q=projectionCompare(x);ok("1000 discarded history details preserve complete catalog metadata denominator",q.projection.rows.length===2&&q.catalog.denominators.metadataRows===q.base.plan.rows.length&&q.catalog.denominators.metadataRows>=1002);
  return out;
 }
