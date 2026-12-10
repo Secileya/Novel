@@ -1,19 +1,19 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：4322ca164c3f270d0aaade67427850a031e039a7。Code1/3更新清冊過濾、原生文件工作、私人證據及Office核驗；Code2沿用。28個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：7e00ae0d4ece3af7bed4783767da8acb2e97d2fa。Code1/2/3更新清冊、私人稽核封印、全庫差異與runtime。29個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | 2286f2b6b5c781b62c087717e0a495f273261825 |
-| Code2.gs | a686ff1615408b91f48d36228743e00008d368ec |
-| Code3.gs | 229198ffbeddae6b66be11603c685f1721997a1d |
+| Code1.gs | db7f15ab7d2a5b45ed78054b34bf96b77ada3567 |
+| Code2.gs | 697788180f25bc36d52514b2be43d4488a38be6f |
+| Code3.gs | 9096b9b697ed291008cc35861492c332f1747897 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定提交讀回、組合載入，521項相關離線測試通過；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定提交讀回、組合載入，561項相關離線測試通過；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
 
 ## 現有入口
 
-- novelV6RuntimeTick：單次一個公平輪轉lane，INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING、NATIVE（須另初始化及核定）。
+- novelV6RuntimeTick：單次一個公平輪轉lane，INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING、NATIVE（須另初始化及核定）、AUDIT（須獨立核定及初始化）。
 - novelV6RuntimeHealth：讀取小型健康紀錄及匹配trigger數，記錄未完成/失敗/冷卻/中斷；lastNonReview只是最近非待核狀態，不是全庫驗收。
 - novelV6RuntimeInstallSchedule：只在獨立writer明確核定scheduleApproved、intervalMinutes為5、10、15或30及enabled時建立自己的trigger；不刪除或變更V3觸發器。
 
@@ -28,7 +28,7 @@
 
 75秒合作式預算，每次先預留120秒，正常結束依實際耗時加5秒且至少10秒結算，中斷保留原預留；每日3600秒為本程式保守額度，並非Google官方配額或硬中止保證。catchUpLegacy=true時未完成遷移有3個輪轉slot，預設批次128，普通64；可用明確核定5/10/15/30分鐘間隔。仍需真實配額與吞吐測試。
 
-此候選仍需核對真實GAS配置、各模組初始化/共享鎖與provider交互、來源授權和所有managed artifacts、共享Drive範圍、自動job實際配置、已完成工作與優先級增量索引、真實雙向讀回與錯位修復、原生及附件保存、閱讀分卷及自動索引、實際trigger/配額、全庫差分。Native、private HTML、audit等核心雖已包含或保留在源碼，並未全接入本版五lane。不可視為部署就緒的正式全庫同步器。
+此候選仍需核對真實GAS配置、各模組初始化/共享鎖與provider交互、來源授權和所有managed artifacts、共享Drive範圍、自動job實際配置、已完成工作與優先級增量索引、真實雙向讀回與錯位修復、原生及附件保存、閱讀分卷及自動索引、實際trigger/配額、全庫差分。Native與metadata audit已接入候選lane，private HTML、實際全庫fresh byte audit及其他未完成範圍仍需整合或驗收。不可視為部署就緒的正式全庫同步器。
 
 本機可從固定源碼提交用 Node.js 執行 `node tools/novel_sync_v6/build.cjs <新輸出目錄>` 生成單檔Code.gs、manifest、import JSON與SHA256證據；本輪因工具限制採三分檔組合實測，未在Node環境真正執行CLI。任何新的源碼修正均需重新建置，不直接修改生成檔。
 
@@ -76,3 +76,13 @@ Drive索引首次建立或候選變更先持久對帳並回傳WORK_INDEX_REFRESH
 - Runtime `binaryAuditEnabled:true` 為可選Drive後置診斷；已私人保存且當前源版本相符的Office/圖片stage，在transfer journal鎖下再核權限、原stage收據、object ID/version/location/bytes/SHA256，結果在已封印placement journal以獨立BINARY_PRIVATE_DIAGNOSTIC key保存，不覆蓋舊診斷、不提供普通placement proof、不把package檢查當完整保全。重跑重驗原stage再用舊診斷；異常/配額延後不取消已保存RAW。診斷可隨原有工作重驗，不是專屬持久audit queue。Native IMAGE及REVISION_DOCX證據也附精簡diagnostic；渲染圖片不等於原始上傳、修訂匯出不等於全歷史。全分頁原生copy結構若有provider ID差異，可能保守待核。未知連結/繪圖/修訂仍部分。v6_native_copy、v6_native_evidence、v6_reading的checkpoint僅在既有精確封印、writer、name、parent及private metadata條件下過濾；保存的文件/圖片證據不是可忽略的checkpoint，仍進清冊。
 - 固定源碼4322ca1、生成提交cb7aae1390b6a57f2295e84bb53bfa24899e0026。三分檔組合632705 UTF16 units，5個變動模組（含新增office）逐字符合來源，28個模組順序符合build.cjs。521/521相關offline/mock＝上輪381+本批新61+既有相關79；Python zlib固定/動態/stored stream及zipfile nonseekable descriptor參考fixture通過；XML結構測試採mock parser，真實GAS XmlService及provider尚未跑。未實跑Node CLI、GAS、實際Drive/Docs或全庫驗收。未新增實際授權、費用或變更正式V3、Canon、原稿、Drive、trigger。
 - 下一步：全庫audit lane、可核驗的逐版本/表示法/位置與未知差分報告，收斂Drive全量清冊與journal讀取成本、legacy採納/錯位修復及共享範圍，實際GAS隔離雙向驗收。原生文件與附件只完成上述候選整合，未證明全修訂歷史、原始上傳或所有原生Office內容完整性。native lane仍全量discovery/讀artifact journals、逐來源輪轉，真實預算及provider回應待驗；Office caps/strict OOXML/非ASCII part等格式仍需review。
+
+
+## 第二十七批：全庫清冊差異稽核及私人分頁報告（未部署）
+
+- 新增 `library_audit.gs` 及 `AUDIT` lane。沿用已封印的私人placement journal資料夾，需另經owner明確配置 `auditApproved:true`、加入AUDIT lane，首次初始化需 `auditInitialize:true`，`auditPageSize` 預設128、可1..256。此lane無原稿/Git/鏡像/Canon/授權變更，不需publicWritesEnabled，但必須可讀固定Git main tree、已封印路由及完整user清冊。既有共享drive roster非空或不完整、tree截斷、來源變更等不產生完整報告。只有報告自身的私人控制頁寫入。
+- 使用同一鎖內已載入的placement rows（不另外全載一次），與現有transfer/native/evidence artifact view、清冊、路由及固定Git main tree交叉比對。分離來源表示法、私人stage各版本、原生證據、Git path、Drive鏡像及歷史/未分類/控制物件，使用既有claim index找路由及章節碰撞，區分預定位置不存在、相同歷史receipt blob位於其他路徑、版本差異、stage metadata變更、不足或未觀察證據、legacy hint、鏡像同名重複、閱讀receipt與分卷tree匹配等。Docs已路由來源分別列TXT/DOCX及native bundle gap，統計已記錄image/revision manifest項目及未相符數，provider未暴露的歷史仍未知。報告中不同kind分開計數，不可將所有rows當作檔案數或同等缺陷。無發佈/鏡像政策判定，不可把缺目的地當已批准工作同步失敗；publicationAuthority=NOT_ASSESSED。歷史receipt+metadata/tree相符不是fresh byte readback，overall=PARTIAL。
+- 私人report scope `v6_library_audit` 先建立雙pointer/seal（空頭，無Drive page），後續每次至多一頁，256 rows及400000 UTF16 units上限，每snapshot最多200000 rows。報告generation以config revision、route seal、binding及確定性plan計算；空清冊replay revision不重啟，真正report內容或Git head變更另起世代。讀回頁digest、鎖內兩次freshness/route/config/head核對後才推進；失敗可留未連結的私人頁但不推進pointer，不刪歷史。保留最新完整歷史report ref及未完成世代；completed只指同一報告rows已分頁記錄，非live同步完成。報告仍需每頁重建完整plan，頻繁Git/Drive變更會延遲完成，未優化大庫成本。每次75s合作式上限，AUDIT獨立logical budget fetch20/drive240/blob160，不代表官方配額；真實吞吐待測。
+- `novelV6LibraryAuditLatest()` explicit owner-only讀取最近完整歷史報告最後一頁；參數false取最新進度頁；`novelV6LibraryAuditPrevious(ref)` 逐頁沿previousPage讀取，核SHA256、generation、連續start/end、coverage/counts等，單次不遍歷整庫。不記錄完整內容於執行log或公開Git。私有Script Properties `NOVEL_V5_HEAD_v6_library_audit` 保存最新ref及lastComplete，可由owner查看對應私人Drive頁。過去頁在遍歷時核驗，最新完成指標不表示所有舊頁已再次重讀。runtime health只保存next/total/snapshotComplete/freshByteReadback:false，無原稿名稱/內容/ID。清冊只對已封印audit scope且精確writer/name/MIME/parent/private metadata過濾，異常移動/改名/共享/removed繼續待核。
+- 固定source 7e00ae0d4ece3af7bed4783767da8acb2e97d2fa；固定生成 0ebd0d8231851a6d26e396650d778f298ef68fa1，三分檔讀回組合670310 UTF16 units，5變動模組（含新增audit）逐字相符，29模組順序符合build.cjs，561/561相關offline/mock（上輪521+本批新增40＝audit21+page14+artifact3+inventory1+runtime1）。未實跑Node CLI、GAS、實際全庫清冊/內容、完整歷史回歸。正式V3、原稿、Canon、Drive、實際授權、trigger與費用均未修改。
+- 下一步：逐來源真正fresh byte readback與差異分類、低成本Drive增量及分片成本、legacy採納與安全錯位修復；此snapshot report不可作自動搬移、刪除、覆蓋或公開權限。共享範圍、完整native/附件/Office保全、跨資料夾閱讀總入口、真正隔離GAS雙向驗收及V3替換仍待完成。
