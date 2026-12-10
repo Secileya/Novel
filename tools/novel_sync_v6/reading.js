@@ -195,8 +195,15 @@ function createV6GithubReadingPublisher(R){
   function verified(actual,intent){return matches(actual,d)&&actual.sha256===d.sha256&&h40(actual.commit)&&j.saveGitReading({...intent,phase:"VERIFIED",commit:actual.commit},intent)===true;}
   if(old&&old.phase==="PENDING"){
    if(old.sourcePath!==meta.sourcePath||old.sourceBlob!==meta.sourceBlob||old.desiredBlob!==d.blob||old.sha256!==d.sha256||old.bytes!==d.bytes.length)return out("GIT_READING_PENDING_OTHER_VERSION",{path});
-   if(!matches(prior,d)||!current())return out("GIT_READING_PENDING_REVIEW",{path});
-   return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:d.blob}):out("GIT_READING_READBACK_REVIEW",{path});
+   if(matches(prior,d)&&current())return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:d.blob}):out("GIT_READING_READBACK_REVIEW",{path});
+   // Only the original unchanged CAS head and exact prior state permit
+   // retrying an intent whose write never took effect. Never rebase it.
+   if(head!==old.expectedHead||!current()||(old.previousBlob===null?prior!==null||w.pathHasHistory(path):!prior||prior.blob!==old.previousBlob||!allowUpdate||meta.volume))return out("GIT_READING_PENDING_REVIEW",{path});
+   const guard=()=>same(j.getGitReading(path),old)&&w.head()===head&&current();
+   if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
+   const req={path,expectedHead:head,sha256:d.sha256,bytes:d.bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
+   if(!verified(actual,old))return out("GIT_READING_READBACK_REVIEW",{path});
+   return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:d.blob});
   }
   if(old&&(old.phase!=="VERIFIED"||old.kind!==meta.kind||old.sourcePath!==meta.sourcePath||!prior||prior.blob!==old.desiredBlob||prior.sha256!==old.sha256))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
   if(old&&prior.blob===d.blob)return current()?out("GIT_READING_CURRENT",{path,blob:d.blob}):out("GIT_READING_SOURCE_CHANGED",{path});
@@ -399,7 +406,7 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  const digestBytes=a=>hash(a,64),blob=a=>hash(a,40),digestText=s=>digestBytes(encode(s)),canonical=S.canonical;
  const large="第1章\n"+"小說正文😀。\n".repeat(29000)+"第2章\n"+"後續正文。\n".repeat(4000);
  function fixture(){
-  const f={head:"a".repeat(40),seq:0,files:new Map(),history:new Set(),states:new Map(),heads:new Map(),ids:0,writes:0,approved:true,indexApproved:true,update:true,lose:false,treeTruncated:false};
+  const f={head:"a".repeat(40),seq:0,files:new Map(),history:new Set(),states:new Map(),heads:new Map(),ids:0,writes:0,approved:true,indexApproved:true,update:true,lose:false,stopBeforeWrite:false,treeTruncated:false};
   const binding={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true};
   const io={digest:digestText,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{const k="o"+(++f.ids);f.states.set(k,v);return k;},get:k=>f.states.get(k)};
   const open=()=>journalFactory(S,io,binding);
@@ -411,6 +418,7 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
   const w={head:()=>f.head,readAt,inspectAt:(h,p)=>{const x=readAt(h,p);return x?{path:x.path,blob:x.blob,commit:h,mode:"100644",bytes:x.bytes.length}:null;},pathHasHistory:p=>f.history.has(p),gitBlob:blob};
   function write(x,g,update){
    if(x.expectedHead!==f.head||!g()||(update?f.files.get(x.path)?.blob!==x.expectedBlob:f.files.has(x.path)))throw Error("CAS");
+   if(f.stopBeforeWrite){f.stopBeforeWrite=false;throw Error("budget before dispatch");}
    f.writes++;f.files.set(x.path,{path:x.path,bytes:x.bytes,sha256:x.sha256,blob:blob(x.bytes)});f.history.add(x.path);advance();
    if(f.lose){f.lose=false;throw Error("lost response");}
    return readAt(f.head,x.path);
@@ -436,6 +444,9 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  ok("catalog automatically re-adds current verified reading",f.index().entries===1);
  f=fixture();f.lose=true;ok("lost volume response leaves recoverable intent",fails(()=>f.step())&&f.volumes().length===1&&!f.files.has(path));
  ok("recovered volume reuses object without repeat commit",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1);
+ f=fixture();f.stopBeforeWrite=true;ok("intent persisted before budget interruption",fails(()=>f.step())&&f.writes===0);
+ ok("unchanged CAS head safely resumes undispatched intent",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1);
+ f=fixture();f.stopBeforeWrite=true;fails(()=>f.step());f.edit(folder+"/別檔.txt","其他提交");ok("intervening head change never blindly rebases pending write",f.step().status==="GIT_READING_PENDING_REVIEW"&&f.writes===0);
  f=fixture();f.step();const v=f.volumes()[0];f.edit(v,"人工改動");ok("edited immutable volume stops stable switch",f.step().status==="GIT_READING_VOLUME_REVIEW"&&!f.files.has(path));
  f=fixture();f.edit(path,"人工入口");ok("unmanaged stable path blocks all volume writes",f.step().status==="GIT_READING_UNMANAGED_PATH"&&f.writes===0);
  f=fixture();f.step();f.approved=false;ok("revocation stops further volume writes",f.step().status==="GIT_READING_POLICY_REQUIRED"&&f.writes===1);
