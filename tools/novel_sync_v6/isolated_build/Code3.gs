@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 559b73a514f27cc762e0e4eff1904d96457e28d9. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source cf6ac83494e31e72fec9b102f3c9b4192240b147. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -4714,7 +4714,7 @@ function testV6FreshIndex(S){
 function v6FreshCatalogPin(S,io,identity,policyPin,head){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ref=x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x.id)&&hex(x.sha256);
  if(!identity||!ref(identity.inventory)||typeof identity.epoch!=="string"||!identity.epoch||!identity.artifactPins||!["transfer","placement"].every(k=>identity.artifactPins[k])||!hex(policyPin)||!/^[a-f0-9]{40}$/.test(head||""))throw Error("V6_CATALOG_IDENTITY");
- for(const [k,x] of Object.entries(identity.artifactPins))if(!["transfer","placement","native","evidence","reading"].includes(k)||!x||!ref(x.ptr)||!hex(x.seal)||typeof x.scope!=="string"||!x.scope)throw Error("V6_CATALOG_ARTIFACT_PIN");
+ for(const [k,x] of Object.entries(identity.artifactPins))if(!["transfer","placement","native","evidence","reading","sharedPreservation"].includes(k)||!x||!ref(x.ptr)||!hex(x.seal)||typeof x.scope!=="string"||!x.scope||k==="sharedPreservation"&&x.scope!=="v6_shared_preservation")throw Error("V6_CATALOG_ARTIFACT_PIN");
  return io.digest(S.canonical(["V6_FRESH_CATALOG_V1",identity,policyPin,head]));
 }
 /* Reuse identity only: full current snapshot and original exact catalog pin
@@ -4832,6 +4832,11 @@ function testV6FreshCatalog(S){
  ok("unsupported route Git tree remains a diagnostic rather than blocking the cache",cache.publish(old,pin,head,1,{...c,rows:[c.rows[0],{...c.rows[1],job:{...route,gitEntry:{path,type:"tree",mode:"040000",sha:"e".repeat(40)}}}]},()=>true).status==="BUILT");
  const m=JSON.parse(objects.get(heads.get("v6_byte_audit_catalog").ref.id));objects.set(m.pages[0].id,"tampered");ok("tampered cache payload fails closed",fails(()=>cache.load(pin,head,1,60000)));
  ok("missing required authoritative identity rejected",fails(()=>v6FreshCatalogPin(S,io,{...identity,artifactPins:{}},policy,head)));
+ const sharedPin={scope:"v6_shared_preservation",seal:policy,ptr:ref},sharedIdentity={...identity,artifactPins:{...identity.artifactPins,sharedPreservation:sharedPin}},sp=v6FreshCatalogPin(S,io,sharedIdentity,policy,head);
+ ok("shared preservation activation invalidates ordinary catalog identity",sp!==pin);
+ ok("shared receipt pointer changes invalidate exact and shard-reuse catalog pins",v6FreshCatalogPin(S,io,{...sharedIdentity,artifactPins:{...sharedIdentity.artifactPins,sharedPreservation:{...sharedPin,ptr:{...ref,id:"shared_new"}}}},policy,head)!==sp&&v6FreshCatalogReusePin(S,io,sharedIdentity,policy,head,Array(16).fill(policy))!==v6FreshCatalogReusePin(S,io,identity,policy,head,Array(16).fill(policy)));
+ ok("shared preservation pin cannot impersonate ordinary transfer namespace",fails(()=>v6FreshCatalogPin(S,io,{...sharedIdentity,artifactPins:{...sharedIdentity.artifactPins,sharedPreservation:{...sharedPin,scope:"v6_transfer_journal"}}},policy,head)));
+
  const shards=Array(16).fill("a".repeat(64)),reuse=v6FreshCatalogReusePin(S,io,identity,policy,head,shards),headerOnly={...identity,inventory:{id:"new_manifest",sha256:"f".repeat(64)}};
  ok("header-only inventory update changes exact coverage pin but not cache reuse identity",v6FreshCatalogPin(S,io,headerOnly,policy,head)!==pin&&v6FreshCatalogReusePin(S,io,headerOnly,policy,head,shards)===reuse);
  const changed=[...shards];changed[7]="b".repeat(64);
