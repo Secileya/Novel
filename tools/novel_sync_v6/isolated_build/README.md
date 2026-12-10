@@ -1,17 +1,32 @@
 # V6 隔離建置候選｜未部署
 
-固定源碼：f346154951a982c240935a1c8c15c98194afe97d。第三十六批第二階段新增獨立 inclusive user corpus 清冊、跨清冊分片 ID 合併與版本/可見性差異、固定快照私人頁、個別來源即時 metadata 核驗及可重跑驗收腳本。39個允許模組；生成分檔不是另一份維護源碼。
+固定源碼：cf6ac83494e31e72fec9b102f3c9b4192240b147。第三十七批第一階段新增共享來源確切版本私人保全、RAW/Workspace 匯出、獨立 immutable 日誌、私人收據頁、Office/圖片讀回核驗及公平 opt-in lane。40個允許模組；生成分檔不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | f1f4b4470a9878a0fad7d1b27870a00fbe6a034c |
-| Code2.gs | dd501a6701f54adb3ab22dd1476036e288b30471 |
-| Code3.gs | 1dca1d46872a3a0aeaa0e843f47299f26215ea1f |
+| Code1.gs | 134f1cbb2617d2ace10cb2335d4f9b3af911c4a4 |
+| Code2.gs | 6c95004e0c74f25ab5997cad1573b9ca82a779dc |
+| Code3.gs | 8799c23a3bc09554b6e32014708e389ac97f0a12 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-固定生成 73c401bff47445c79d6f224f611cf9b4d1ac97c6；三分檔讀回按 build.cjs 標準標頭及模組雙換行接合，989663 UTF16 units，標準 Code.gs SHA256 ac6efc038c9fb75e35e4f7d343a1baf4b12111b30c2731c5f97977c0d035c691。先重構並重算前批947900 units SHA256 71c16cd71b8faa09f5c5de3b1a27fab8cecacca8bc5f202538d4555998035666 相符，再替換 runtime.gs、shared_inventory.gs、新增 shared_visibility.gs 交由 buildV6。單次全量39模組工具呼叫超限，改分四組實際重讀固定源碼與固定生成，9+9+11+10=39/39 模組按 build transform 逐字一致，包含末端換行；沒有只抽查變動模組。固定生成重新讀回、驗 SHA256、執行699/699相關離線/mock（645前批全部回歸、49 visible、5 visibleRuntime）。非全部歷史測試、真實 GAS 或部署驗收。
+固定生成 cd248bdcdc86bff8746177d66b047c150f8f8c14；三分檔讀回按 build.cjs 標準標頭及模組雙換行接合，1041982 UTF16 units，標準 Code.gs SHA256 55454a6267e3baa7582c85678df19d22fb291312d3235fdbc363079b3e984336。生成分檔 UTF8 bytes 101354/200398/744540。第三十六批固定生成重構並重算舊 SHA256 ac6efc038c9fb75e35e4f7d343a1baf4b12111b30c2731c5f97977c0d035c691 相符；經 buildV6 更新，完成初版生成後發現 fresh_catalog allowlist 尚未涵蓋共享日誌，補正並重新建置。最終40/40固定源碼與生成按 build transform 逐字核對（9+9+11+11，含末端換行），固定生成讀回後重新驗 SHA256、執行792/792相關 offline/mock：699前批全部回歸、50 sharedPreservation、5 sharedPreservationRuntime、10 sharedReceiptReview、3新增catalog回歸、重新納入18既有Office package及7既有binary stage測試。共68新增、724既有；非全部歷史測試、真實 GAS 或部署驗收。
 
-## 第三十六批第二階段（現行）
+## 第三十七批第一階段（現行）
+
+- 既有 owner-only transfer/native/public claim 路徑不放寬。新增 `shared_preservation.gs`，只在 runtime config 及 inventory config 同時 sharedMetadataApproved:true、sharedVisibilityApproved:true、sharedPreservationApproved:true 且明確配置 `SHARED_PRESERVATION` lane 時使用。沿用既有 transfer private folder/journal folder、root、writer lock、owner-only 驗證及 request budget；不建立新共享權限、不移除原件、不寫 GitHub 原稿、不選 Canon。普通 transfer journal 不接受 shared receipt。
+- 獨立私人固定控制 `NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING` 使用既有 novelV6FixedControl_ 的 owner-approved fixed digest/private control folder/file 機制，table schema:1、ownerApproved:true、revision、authority:"SHARED_PRIVATE_PRESERVATION_ONLY"、jobs（最多512筆）。每個 job 精確欄位：sourceId、sourceVersion、sourceName、sourceMime、sourceParents（可為[]以處理父層不可見的直接共享）、sourceDriveId（null或實際drive ID）、sourceScope（v6_shared_visible 或與 drive ID 一致的 v6_shared_drive_<id>）、representation、privateApproved:true、publicPlacementRequested:false。禁止 route/額外欄位/重複ID+版本+representation/互相矛盾版本身分；digest由固定控制讀取器導出。每輪一個精確 job、公平持久游標，table revision/digest 變化重置；不依名稱或可見性自行批准，也不自動將舊版批准擴及新版本。尚未配置真實工作表。
+- 執行時在相同 lock 下重驗控制、完整 LIVE inclusive/member snapshot（member 需當前 roster generation）、精確 source ID/version/name/MIME/parents/driveId、實際 canDownload:true、確實共享或非所有者來源、排除 managed receipts/tags及控制目錄；讀取前後及寫入前重新核驗，來源移動/改版/撤權/尺寸不符停於 review。403/404 為權限待核，quota deferred 原樣，不推論刪除。RAW byte cap 依既有 transfer binding、最大20 MiB；Workspace export 保守最大8 MiB（官方 files.export 限10MB）。RAW 保留 MIME/原始bytes/安全後綴，不轉換；native Docs TXT/DOCX/PDF、Sheets XLSX/PDF、Slides PPTX/PDF、Drawings PDF/SVG，無 CSV 首工作表冒充全工作簿；folder、shortcut、Apps Script 及其他未映射 native 類型留 review。官方：https://developers.google.com/workspace/drive/api/guides/manage-downloads 、https://developers.google.com/workspace/drive/api/guides/ref-export-formats 、https://developers.google.com/workspace/drive/api/reference/rest/v3/files/export 。
+- v6_shared_preservation 以獨立 seal + immutable sharded journal、PRIVATE_SHARED/ private-only 路徑及 V6_SHARED_RAW_ 專屬名稱存放 source identity/representation/hash/bytes/預留objectId；在 create 前寫入且讀回 WRITE_INTENT，使用同一預留 blob ID，寫回應遺失可在後續輪次讀回同一物件，永不無故分配第二個ID。目標需 exact parent/name/MIME/version、own/private、intent/writer tags、owner-only permission、完整 bytes/SHA256；驗證後才記 PRIVATE_VERIFIED。移動、改版、缺失、內容損壞或權限變更均保留歷史並拒絕偽造新 verified copy。來源在寫後變更時僅 historical private proof，非目前來源 proof。預生成 ID 限 blob/create，不用於 Workspace 原生複本；官方：https://developers.google.com/workspace/drive/api/guides/manage-uploads 。
+- readV6ArtifactBindings 增加 sharedReceipts 獨立 view（不合併普通 transfer receipts）、精確 seal/pointer/absence recheck、checkpoint narrow exclusion。即使副本移動/改名/標記消失，managedArtifact 以持久 ID 阻止成為新發布來源。共享日誌出現或 pointer 變化使 fresh_catalog exact/reuse pin 及既有 delta pin 失效，不可使用過期授權快取。runtime health 只回 representation 及布林 privateReadbackVerified/currentSourceVerified，nativeOriginalVerified:false；不含正文、ID、名稱或來源路徑。
+- `novelV6SharedPreservationReview({bucket:0..15,limit:1..200,after:null})` 私人收據頁，續頁固定 pin，可跨桶固定相同 pin；顯示歷史 intent/receipt，不能冒充 currentSourceVerified 或 nativeOriginalVerified。可在同一固定頁指定 auditKey 重新讀回已驗證的私人 Office/圖片副本、核對 owner-only/location/version/hash/size，執行既有 ZIP/CRC/XML/internal/external relationship/media SHA 或 image signature 檢查；不讀共享原始來源、不執行巨集、不抓外部連結、不寫新診斷記錄，返回即時私人 diagnostic。Office 套件檢查非 native originals/修訂史/完整附件/渲染驗收。預留未完成 intent 不得觸發內容診斷。
+- 本輪真實來源內容讀取/搬移/建立保全複本數：0；未配置共享保全私人工作表、未獲真實 GAS 執行或非空 member drive 驗收。開發僅 GitHub 程式/生成檔/交接，正式 V3、OAuth、實際 Drive、trigger、Canon、費用不變。使用既有 transfer 資料夾而非額外共用資料夾是本輪設計決策；普通原件/共享備份 receipt namespaces 嚴格分離。已有 Google Docs native copy/evidence 只屬既有 owner-only pipeline，不能誤算共享 native 完成。新 export 仍需 native original、附件/修訂、實際 Office 套件及閱讀層另驗。
+- 下一步第三十七批第二階段：共享 Google Docs 原生 copy 與結構/附件/修訂證據（canCopy 及實際來源核定、非 blob 預留ID、不可確定 copy 結果只能復核不能盲重建），原生 Sheets/Slides 真正格式保存與可驗證限制、原件保全與實際閱讀格式的銜接；檢查現有 owner-only 非 Docs native 缺口並補可獨立驗收的格式保全。之後閱讀品質、真實隔離雙向、正式部署、全庫差分。不要求作者安裝中間候選。
+
+## 歷史第三十六批第二階段固定建置
+
+源碼 f346154951a982c240935a1c8c15c98194afe97d；生成 73c401bff47445c79d6f224f611cf9b4d1ac97c6；含說明 ebb9ff7b5d0dd1e3bf583d7ea3bba519cff8ca8a。39模組、989663 UTF16 units、SHA256 ac6efc038c9fb75e35e4f7d343a1baf4b12111b30c2731c5f97977c0d035c691、699/699相關 offline/mock。
+
+## 第三十六批第二階段（歷史）
 
 - 官方依據：https://developers.google.com/workspace/drive/api/guides/enable-shareddrives 、https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list 、https://developers.google.com/workspace/drive/api/reference/rest/v3/changes/list 。新增 v6_shared_visible 獨立 ledger，corpora=user、includeItemsFromAllDrives:true、supportsAllDrives:true、不限制既知工作區或 sharedWithMe 旗標，完整非垃圾桶 metadata 清冊。Changes 使用 user start token、restrictToMyDrive:false、includeRemoved/includeCorpusRemovals；保留既有 inventory_user 與各 member drive scope，不混游標、不把跨清冊觀測推論成直接權限。LIST→REPLAY→LIVE，LIVE 非末頁 CHANGE_REPLAY；空非末頁、invalid/incompleteSearch、無法解析 change、失效/循環 token、控制變動都有 fail-closed 行為。drive membership event 使 visible corpus rescan，保留歷史。空末頁使用綁 immutable manifest 的 cursor sidecar，避免自生 checkpoint 迴圈。scope page token hash 上限2048，超限重新盤點/待核。
 - CORPUS_REMOVAL_WITH_FILE_METADATA、CORPUS_REMOVAL_REASON_UNKNOWN、TRASHED_OBSERVED 分開保留；移出該 corpus 不推論全域刪除或目前絕對無權限，重新觀察以新 metadata 記錄，舊 manifest 保留。新 visibility checkpoint 只在既有精確私有 writer/scope/parent/name/MIME/owner-only 條件與 sharedMetadataApproved 成立時排除，foreign/shared/spoof 保留。未擴大 owner-only public claim grant，verifyV6ClaimFreshness 原 guard 不變。
