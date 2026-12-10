@@ -671,6 +671,7 @@ function testV6ClaimIndex(build,R,F){
  return out;
 }
 
+
 /* novel_sync_v5/rule_inventory_report.js */
 /* Rule-upgrade metadata inventory: reuse V5 provider/ledger/store. No source body reads or publication. */
 function createRuleInventory(D,routeCore){
