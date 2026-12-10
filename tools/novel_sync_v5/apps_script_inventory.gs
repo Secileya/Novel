@@ -37,7 +37,7 @@ function withStore(S,io,fn){
    return unwrap(result);
   }
   var adapted={
-   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),loadKeys:keys=>unwrap(store.loadKeys(keys)),shardCount:store.shardCount,
+   load:()=>unwrap(store.load()),loadHeader:()=>unwrap(base),loadKeys:keys=>unwrap(store.loadKeys(keys)),shardCount:store.shardCount,diffRows:(previous,current,maxBuckets,maxIds)=>store.diffRows(previous,current,maxBuckets,maxIds),
    scan:fn=>store.scan((st,read)=>fn(st?unwrapState(st,base):null,read?i=>unwrapState(read(i),base):null)),
    transaction:(rev,fn)=>acceptCommit(store.transaction(rev,s=>wrap(fn(s?unwrapState(s,base):null)))),
    transactionKeys:(rev,keys,fn)=>acceptCommit(store.transactionKeys(rev,keys,s=>wrap(fn(unwrapState(s,base))))),
