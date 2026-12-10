@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source b3d79eee866c32053d793df38b177a7070f24f3b. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 80c09335328a7dc4ee8971577c34a849ecea2ca4. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -8,7 +8,7 @@ function buildV6PlacementJournal(S,io,b){
  if(!hex(seal))throw Error("V6_PLACEMENT_SEAL");
  const store=S.build({...io,lock:fn=>fn()},scope);let held=false;
  function header(){if(!held)throw Error("V6_PLACEMENT_LOCK");const h=store.loadHeader(),p=io.head(sealScope);if(!h||h.state.binding!==seal||!p||p.digest!==seal)throw Error("V6_PLACEMENT_BINDING_LOST");return h;}
- function lock(fn){if(held)throw Error("V6_PLACEMENT_NESTED_LOCK");return io.lock(()=>{held=true;try{const h=store.loadHeader(),p=io.head(sealScope);if(!h&&!p&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));io.setHead(sealScope,{digest:seal});}header();return fn();}finally{held=false;}});}
+ function lock(fn){if(held)throw Error("V6_PLACEMENT_NESTED_LOCK");return io.lock(()=>store.withPinnedManifest(()=>{held=true;try{const h=store.loadHeader(),p=io.head(sealScope);if(!h&&!p&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));io.setHead(sealScope,{digest:seal});}header();return fn();}finally{held=false;}}));}
  function get(k){if(!hex(k))throw Error("V6_PLACEMENT_KEY");const h=header(),r=store.loadKeys([k]);if(!r||r.state.revision!==h.state.revision)throw Error("V6_PLACEMENT_CAS");return r.state.rows[k]||null;}
  function put(k,j){
   if(!hex(k)||!j||j.key!==k||typeof j.path!=="string"||!j.path.startsWith("小說/")||!j.path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f]/.test(x)))throw Error("V6_PLACEMENT_INTENT");
@@ -2945,6 +2945,10 @@ function testV6ByteAuditCandidates(S,core,format){
 /* novel_sync_v6/runtime.gs */
 /* V6 isolated runtime: one fair bounded lane per invocation; explicit installation only. */
 // Only numeric progress and known stop reasons leave the private byte journal.
+function v6SafeWorkBatch(m,safe){
+ if(!m||!["limit","attempted","settled","verified"].every(k=>Number.isSafeInteger(m[k])&&m[k]>=0)||m.limit<2||m.limit>4||m.verified>m.settled||m.settled>m.attempted||m.attempted>m.limit||!["BATCH_LIMIT","NO_DUE_WORK","INDEX_REFRESHED","WORK_REVIEW","INPUT_CHANGED","UNSETTLED_ATTEMPT","BUDGET_OR_PROVIDER","EXECUTION_REVIEW"].includes(m.stop))return null;
+ return {limit:m.limit,attempted:m.attempted,settled:m.settled,verified:m.verified,lastStatus:m.lastStatus===null?null:safe(m.lastStatus),stop:m.stop};
+}
 function v6SafeByteBatch(m,safe){
  if(!m)return null;
  const int=x=>Number.isSafeInteger(x)&&x>=0,seq=x=>Number.isSafeInteger(x)&&x>0;
@@ -2991,8 +2995,9 @@ function createV6Runtime(env){
    const x=s.lanes[lane],review=failed||/REVIEW|REQUIRED|DEFERRED|PENDING|CHANGED|COOLDOWN|MISSING|BLOCKED|ERROR|UNCERTAIN|COLLISION|INCOMPLETE/.test(status);
    const individual=!!result?.workIndex&&!failed&&!/DEFERRED|COOLDOWN/.test(status);
    const byteBatch=lane==="BYTE_AUDIT"?v6SafeByteBatch(result?.byteBatch,safe):null;
+   const workBatch=["DRIVE","MIRROR"].includes(lane)?v6SafeWorkBatch(result?.workBatch,safe):null;
    const count=review?(x.failures||0)+1:0;
-   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review&&!individual?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{}),...(lane==="NATIVE"&&result?.nativeProgress?{nativeProgress:{task:safe(result.nativeProgress.task),plannedItems:Number(result.nativeProgress.plannedItems)||0,historyOnly:true}}:{}),...(lane==="DRIVE"&&result?.binaryAudit?{binaryDiagnosticStatus:safe(result.binaryAudit.status)}:{}),...(lane==="AUDIT"&&result?.progress&&["next","total"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)&&result.progress.next<=result.progress.total?{auditProgress:{next:result.progress.next,total:result.progress.total,snapshotComplete:result.progress.snapshotComplete===true&&result.progress.next===result.progress.total,freshByteReadback:false}}:{}),...(lane==="BYTE_AUDIT"?{byteBatch}:{}),...(lane==="BYTE_AUDIT"&&result?.byteAudit&&Number.isSafeInteger(result.byteAudit.sequence)&&result.byteAudit.sequence>0?{byteAudit:{sequence:result.byteAudit.sequence,kind:safe(result.byteAudit.kind),resultStatus:safe(result.byteAudit.resultStatus),freshByteReadback:result.byteAudit.freshByteReadback===true,routeComparison:result.byteAudit.routeComparison?safe(result.byteAudit.routeComparison):null,stageComparison:result.byteAudit.stageComparison?safe(result.byteAudit.stageComparison):null,mirrorComparison:result.byteAudit.mirrorComparison?safe(result.byteAudit.mirrorComparison):null,formatStatus:result.byteAudit.formatStatus?safe(result.byteAudit.formatStatus):null,nativeExportMeasured:result.byteAudit.nativeExportMeasured===true}}:{}),...(lane==="FRESH_COVERAGE"&&result?.coverage&&["next","totalBuckets","processed","total","indexSequence","latestSequence"].every(k=>Number.isSafeInteger(result.coverage[k])&&result.coverage[k]>=0)&&result.coverage.next<=result.coverage.totalBuckets&&result.coverage.processed<=result.coverage.total?{freshCoverage:{next:result.coverage.next,totalBuckets:result.coverage.totalBuckets,processed:result.coverage.processed,total:result.coverage.total,indexSequence:result.coverage.indexSequence,latestSequence:result.coverage.latestSequence,snapshotComplete:result.coverage.complete===true&&result.coverage.next===result.coverage.totalBuckets&&result.coverage.processed===result.coverage.total,indexAdvanced:result.coverage.indexAdvanced===true,freshReadbackNow:false}}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&typeof result?.catalogStatus==="string"?{catalogStatus:safe(result.catalogStatus)}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&result?.deltaMetrics?{deltaMetrics:v6SafeDeltaMetrics(result.deltaMetrics,safe)}:{})};
+   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review&&!individual?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{}),...(lane==="NATIVE"&&result?.nativeProgress?{nativeProgress:{task:safe(result.nativeProgress.task),plannedItems:Number(result.nativeProgress.plannedItems)||0,historyOnly:true}}:{}),...(lane==="DRIVE"&&result?.binaryAudit?{binaryDiagnosticStatus:safe(result.binaryAudit.status)}:{}),...(lane==="AUDIT"&&result?.progress&&["next","total"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)&&result.progress.next<=result.progress.total?{auditProgress:{next:result.progress.next,total:result.progress.total,snapshotComplete:result.progress.snapshotComplete===true&&result.progress.next===result.progress.total,freshByteReadback:false}}:{}),...(["DRIVE","MIRROR"].includes(lane)?{workBatch}:{}),...(lane==="BYTE_AUDIT"?{byteBatch}:{}),...(lane==="BYTE_AUDIT"&&result?.byteAudit&&Number.isSafeInteger(result.byteAudit.sequence)&&result.byteAudit.sequence>0?{byteAudit:{sequence:result.byteAudit.sequence,kind:safe(result.byteAudit.kind),resultStatus:safe(result.byteAudit.resultStatus),freshByteReadback:result.byteAudit.freshByteReadback===true,routeComparison:result.byteAudit.routeComparison?safe(result.byteAudit.routeComparison):null,stageComparison:result.byteAudit.stageComparison?safe(result.byteAudit.stageComparison):null,mirrorComparison:result.byteAudit.mirrorComparison?safe(result.byteAudit.mirrorComparison):null,formatStatus:result.byteAudit.formatStatus?safe(result.byteAudit.formatStatus):null,nativeExportMeasured:result.byteAudit.nativeExportMeasured===true}}:{}),...(lane==="FRESH_COVERAGE"&&result?.coverage&&["next","totalBuckets","processed","total","indexSequence","latestSequence"].every(k=>Number.isSafeInteger(result.coverage[k])&&result.coverage[k]>=0)&&result.coverage.next<=result.coverage.totalBuckets&&result.coverage.processed<=result.coverage.total?{freshCoverage:{next:result.coverage.next,totalBuckets:result.coverage.totalBuckets,processed:result.coverage.processed,total:result.coverage.total,indexSequence:result.coverage.indexSequence,latestSequence:result.coverage.latestSequence,snapshotComplete:result.coverage.complete===true&&result.coverage.next===result.coverage.totalBuckets&&result.coverage.processed===result.coverage.total,indexAdvanced:result.coverage.indexAdvanced===true,freshReadbackNow:false}}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&typeof result?.catalogStatus==="string"?{catalogStatus:safe(result.catalogStatus)}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&result?.deltaMetrics?{deltaMetrics:v6SafeDeltaMetrics(result.deltaMetrics,safe)}:{})};
    // On a completed invocation replace reservation with measured elapsed time
    // plus conservative overhead. Interrupted runs retain their full reserve.
    const elapsed=Math.max(0,ended-now),charged=Math.max(10000,elapsed+5000);
@@ -3075,14 +3080,74 @@ function testV6Runtime(make){
  let batch=f.tick();ok("partial byte batch preserves committed count and provider cooldown with redacted health",batch.health.byteBatch.committed===2&&batch.health.byteBatch.reviewed===1&&batch.health.byteAudit.sequence===11&&batch.health.retryAt>=9000&&!JSON.stringify(f.s).includes("private"));
  ok("batch yields to next ordinary lane",f.tick().lane==="INVENTORY");
  f.now=1000000;f.env.run=()=>({status:"STEP_OK",byteBatch:{limit:4,candidates:1,attempted:9,committed:9,measured:9,reviewed:0,firstSequence:1,lastSequence:9,stop:"BATCH_LIMIT"}});batch=f.tick();ok("invalid batch counts not retained as health",batch.lane==="BYTE_AUDIT"&&batch.health.byteBatch===null);
+ f=fixture();f.cfg.lanes=["DRIVE","INVENTORY"];f.env.run=k=>k==="DRIVE"?{status:"WORK_BATCH_DEFERRED",retryAt:9000,workBatch:{limit:4,attempted:3,settled:2,verified:1,lastStatus:"PRIVATE_VERIFIED_PLACEMENT_PENDING",stop:"BUDGET_OR_PROVIDER",secret:"private"}}:{status:"STEP_OK"};
+ let work=f.tick();ok("write batch health preserves settled counts and redacts identities",work.health.workBatch.settled===2&&work.health.workBatch.verified===1&&work.health.retryAt>=9000&&!JSON.stringify(f.s).includes("private"));
+ ok("write batch yields to inventory lane",f.tick().lane==="INVENTORY");
+ f.now=1000000;f.env.run=()=>({status:"STEP_OK",workBatch:{limit:4,attempted:1,settled:2,verified:2,lastStatus:"BAD",stop:"BATCH_LIMIT"}});work=f.tick();ok("invalid batch counts rejected in runtime health",work.lane==="DRIVE"&&work.health.workBatch===null);
  f=fixture();f.cfg.lanes=["BYTE_AUDIT","FRESH_COVERAGE","INVENTORY"];f.env.run=k=>k==="FRESH_COVERAGE"?{status:"FRESH_COVERAGE_PAGE_RECORDED",coverage:{next:8,totalBuckets:256,processed:3,total:20,indexSequence:5,latestSequence:7,complete:false,indexAdvanced:true,privatePath:"secret"},catalogStatus:"HIT",deltaMetrics:{routeComputed:1,routeReused:999,shardReused:999,candidateReused:999,candidateOmittedBuckets:1,candidateOmittedRows:4,changedBuckets:1,affectedIds:1,reportRows:2,metadataRows:1002,reportMode:"BYTE_CANDIDATE_ONLY",shardStatus:"DELTA",gitStatus:"ROOT_REUSED",privatePath:"secret"}}:{status:"STEP_OK"};f.tick();const cv=f.tick();ok("fresh coverage has independent fair slot and redacted historical progress",cv.lane==="FRESH_COVERAGE"&&cv.health.freshCoverage.processed===3&&cv.health.freshCoverage.indexAdvanced===true&&cv.health.catalogStatus==="HIT"&&cv.health.deltaMetrics.routeReused===999&&cv.health.deltaMetrics.candidateReused===999&&cv.health.deltaMetrics.candidateOmittedBuckets===1&&cv.health.deltaMetrics.candidateOmittedRows===4&&cv.health.deltaMetrics.changedBuckets===1&&cv.health.deltaMetrics.reportRows===2&&cv.health.deltaMetrics.metadataRows===1002&&cv.health.deltaMetrics.reportMode==="BYTE_CANDIDATE_ONLY"&&cv.health.deltaMetrics.shardStatus==="DELTA"&&cv.health.deltaMetrics.gitStatus==="ROOT_REUSED"&&!cv.health.freshCoverage.freshReadbackNow&&!JSON.stringify(f.s).includes("secret")&&f.tick().lane==="INVENTORY");
  return out;
 }
 
+function v6WorkBatchLimit(cfg,lane){
+ if(!["DRIVE","MIRROR"].includes(lane))return 1;
+ const value=cfg[lane==="DRIVE"?"driveBatchSize":"mirrorBatchSize"],n=value===undefined?1:value;
+ if(!Number.isSafeInteger(n)||n<1||n>4||n>1&&cfg.workIndexEnabled!==true)throw Error("V6_WORK_BATCH_CONFIG");
+ // Never carry a public placement grant into a multi-work invocation.
+ return lane==="DRIVE"&&cfg.publicWritesEnabled===true?1:n;
+}
+function v6WorkBatchVerified(lane,r){
+ if(lane==="DRIVE")return ["PRIVATE_VERIFIED_PLACEMENT_PENDING","UNCLASSIFIED_PRIVATE_PRESERVED"].includes(r.status)&&r.stage?.status==="PRIVATE_VERIFIED"&&r.stage.currentSourceVerified===true&&["PRIVATE_STAGE_ONLY","PRIVATE_UNCLASSIFIED_ONLY"].includes(r.stage.authority)&&!r.auditProof&&!r.placement;
+ return r.status==="REPRESENTATION_AT_ROUTE"&&r.auditProof?.readbackVerified===true&&r.auditProof.representation==="DIRECT"&&r.placement?.receipt?.destinationReadbackVerified===true&&r.placement.receipt.destinationLocationVerified===true;
+}
+/* No batch write transaction: each existing worker owns its own intent,
+ * reservation, live authority checks, and queue completion. */
+function v6RunWorkBatch(lane,limit,env){
+ if(!["DRIVE","MIRROR"].includes(lane)||!Number.isSafeInteger(limit)||limit<2||limit>4||["step","reserve","current"].some(k=>typeof env[k]!=="function"))throw Error("V6_WORK_BATCH_INPUT");
+ const seen=new Set();let attempted=0,settled=0,verified=0,last=null,lastStatus=null,picked=null;
+ const context={...env.context,seen,selected:key=>{if(picked!==null||typeof key!=="string"||!/^[a-f0-9]{64}$/.test(key)||seen.has(key))throw Error("V6_WORK_BATCH_DUPLICATE");picked=key;seen.add(key);attempted++;}};
+ const summary=(status,stop,retryAt=0,individual=false)=>({status,overall:"PARTIAL",...(last?.discovery?{discovery:last.discovery}:{}),...(individual&&last?.workIndex?{workIndex:last.workIndex}:{}),...(retryAt>0?{retryAt}:{}),workBatch:{limit,attempted,settled,verified,lastStatus,stop}});
+ while(attempted<limit){
+  picked=null;
+  try{
+   if(env.current()!==true)return summary("WORK_BATCH_INPUT_CHANGED","INPUT_CHANGED");
+   env.reserve();
+   const result=env.step(context);if(!result||typeof result.status!=="string")throw Error("V6_WORK_BATCH_RESULT");
+   lastStatus=result.status;last=result;
+   if(picked!==null&&result.workIndex&&["LAST_VERIFIED","EXPLICIT_RECHECK","REVIEW"].includes(result.workIndex.status)){
+    settled++;
+    if(v6WorkBatchVerified(lane,result))verified++;
+    if(Number(result.retryAt)>0||/DEFERRED|COOLDOWN/.test(result.binaryAudit?.status||""))return summary("WORK_BATCH_DEFERRED","BUDGET_OR_PROVIDER",Number(result.retryAt)||0);
+    if(!v6WorkBatchVerified(lane,result))return summary(result.status,"WORK_REVIEW",0,true);
+    continue;
+   }
+   if(picked!==null)return summary("WORK_BATCH_INPUT_CHANGED","UNSETTLED_ATTEMPT");
+   if(result.status==="WORK_INDEX_REFRESHED")return summary(result.status,"INDEX_REFRESHED");
+   if(["NO_DUE_WORK","NO_REVIEWED_JOBS"].includes(result.status))return summary(settled?"WORK_BATCH_RECORDED":result.status,"NO_DUE_WORK");
+   return summary(result.status,"INPUT_CHANGED");
+  }catch(e){
+   if(e?.v5Deferred)return summary("WORK_BATCH_DEFERRED","BUDGET_OR_PROVIDER",Number(e.retryAt)||0);
+   if(e?.v6WorkBatchChanged===true)return summary("WORK_BATCH_INPUT_CHANGED","INPUT_CHANGED");
+   return summary("WORK_BATCH_REVIEW_REQUIRED","EXECUTION_REVIEW");
+  }
+ }
+ return summary("WORK_BATCH_RECORDED","BATCH_LIMIT",0,true);
+}
 function novelV6RunLane_(cfg,lane,budget,atomic){
+ const limit=v6WorkBatchLimit(cfg,lane);
+ if(limit===1)return novelV6RunLaneOnce_(cfg,lane,budget,atomic);
+ const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b);
+ const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING"];
+ const pinned=keys.map(k=>props.getProperty(k)),current=()=>same(JSON.parse(pinned[0]||"null"),cfg)&&keys.every((k,i)=>props.getProperty(k)===pinned[i]);
+ let tablePin=null,gitPin=null;
+ const pin=(value,old,valid,set)=>{if(!valid(value)||old!==null&&value!==old){const e=Error("V6_WORK_BATCH_INPUT_CHANGED");e.v6WorkBatchChanged=true;throw e;}set(value);return value;};
+ const context={current,table:d=>pin(d,tablePin,x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),x=>tablePin=x),head:h=>pin(h,gitPin,x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),x=>gitPin=x)};
+ return v6RunWorkBatch(lane,limit,{context,current,reserve:()=>budget.reserve({fetch:12,drive:10,blob:6},8000),step:c=>novelV6RunLaneOnce_(cfg,lane,budget,atomic,c)});
+}
+function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
  const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),out=status=>({status,overall:"PARTIAL"});
  if(!cfg.bindings||!cfg.bindings.placement||!cfg.bindings.transfer)throw Error("V6_RUNTIME_BINDINGS");
  const b=cfg.bindings,writer=ScriptApp.getScriptId();
+ const current=()=>same(JSON.parse(props.getProperty('NOVEL_V6_RUNTIME_CONFIG')||'null'),cfg)&&(!batch||batch.current());
  if([b.placement,b.transfer].some(x=>x.writerId!==writer)||b.placement.rootId!==b.transfer.rootId||new Set([b.placement.journalFolderId,b.transfer.journalFolderId,b.transfer.folderId,b.placement.mirrorId,b.transfer.rootId]).size!==5)throw Error("V6_RUNTIME_BINDING_COLLISION");
  const pj=()=>buildV6PlacementJournal(NovelV5Store,novelV5PrivateIO_(b.placement.journalFolderId,writer),b.placement);
  if(lane==="INVENTORY"){
@@ -3106,8 +3171,11 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  function controlLock(fn){return (indexed?queueIO.lock:atomic)(()=>{held=true;try{return fn()}finally{held=false;}});}
  const name="NOVEL_V6_RUNTIME_JOBS_BINDING";
  const selection=controlLock(()=>{
+  if(batch&&!current()){const e=Error("V6_WORK_BATCH_INPUT_CHANGED");e.v6WorkBatchChanged=true;throw e;}
   const table=novelV6FixedControl_(name,budget,()=>held);
   if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000)throw Error("V6_RUNTIME_JOBS");
+  if(batch)batch.table(table.digest);
+  const batchHead=batch&&lane==="MIRROR"?batch.head(nsGh_("/git/ref/heads/main").object.sha):null;
   const jobs=table.jobs.filter(j=>j&&j.lane===lane);
   if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
@@ -3127,7 +3195,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   }
   let cachedDiscovery=null;
   if(lane==="MIRROR"&&table.autoMirror!==undefined){
-   const head=nsGh_("/git/ref/heads/main").object.sha;
+   const head=batchHead||nsGh_("/git/ref/heads/main").object.sha;
    if(!/^[a-f0-9]{40}$/.test(head||""))throw Error("V6_AUTO_MIRROR_HEAD");
    const discover=()=>{
     const commit=nsGh_("/git/commits/"+head);
@@ -3141,7 +3209,8 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
    else{const d=discover();jobs.splice(0,jobs.length,...d.jobs);discovery={reviews:d.reviews,inventoryRevision:null};}
   }
   if(indexed){
-   const picked=queue.select(jobs,table.digest,cfg.revision,cfg.publicWritesEnabled===true,Date.now(),Utilities.getUuid(),cfg.initializeWorkIndex===true,cachedDiscovery);
+   const picked=queue.select(jobs,table.digest,cfg.revision,cfg.publicWritesEnabled===true,Date.now(),Utilities.getUuid(),cfg.initializeWorkIndex===true,cachedDiscovery,batch?.seen||null);
+   if(batch&&picked.job)batch.selected(picked.key);
    return {job:picked.job,digest:table.digest,revision:table.revision,work:picked,discovery:{candidates:picked.stats.candidates,reviews:picked.reviews||discovery?.reviews||{},inventoryRevision:discovery?.inventoryRevision??null,workIndex:picked.stats}};
   }
   const k="NOVEL_V6_RUNTIME_CURSOR_"+lane,old=JSON.parse(props.getProperty(k)||"null"),picked=v6RuntimeSelectJob(jobs,old,table.digest);
@@ -3151,7 +3220,22 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  });
  if(!selection)return out("NO_REVIEWED_JOBS");
  if(!selection.job)return {...out(selection.work?.refreshed?"WORK_INDEX_REFRESHED":"NO_DUE_WORK"),discovery:selection.discovery};
- function finishWork(result){if(!indexed)return result;const workIndex=queueIO.lock(()=>queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now()));return {...result,discovery:selection.discovery,workIndex};}
+ function finishWork(result){
+  if(!indexed)return result;
+  const workIndex=queueIO.lock(()=>{
+   if(batch){
+    held=true;
+    try{
+     if(!current())return null;
+     const t=novelV6FixedControl_(name,budget,()=>held);if(!t||t.digest!==selection.digest)return null;
+     batch.table(t.digest);if(lane==="MIRROR")batch.head(nsGh_("/git/ref/heads/main").object.sha);
+    }finally{held=false;}
+   }
+   return queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now());
+  });
+  if(!workIndex)return out("WORK_BATCH_INPUT_CHANGED");
+  return {...result,discovery:selection.discovery,workIndex};
+ }
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled!==true)return out("PUBLIC_WRITES_DISABLED");
  if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j,isHeld=>{
@@ -3167,6 +3251,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   // Called under transfer/placement writer lock. Require exact source opt-in,
   // and resolve destination from a separate sealed route table, never the job.
   const isHeld=()=>transferHeld||j.isHeld();
+  if(!current())return null;
   const t=novelV6FixedControl_(name,budget,isHeld);
   if(!t||t.digest!==selection.digest||!Array.isArray(t.jobs))return null;
   const list=t.jobs.filter(x=>x.lane==="DRIVE"&&x.sourceId===sourceId&&x.privateApproved===true);
@@ -3209,12 +3294,15 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   if(job.privateMirrorApproved!==true||!job.path||job.path.includes("/衍生閱讀/"))return finishWork(out("MIRROR_APPROVAL_REQUIRED"));
   const git=novelV6PinnedGitFromV3_(b.git.maxBytes,budget);
   const s=j.lock(()=>{
-   const c=git.head(),e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
+   if(!current())return null;
+   const c=git.head();if(batch)batch.head(c);const e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
    const bytes=nsGitBytes_(e.blob);if(bytes.length!==e.bytes||git.gitBlob(bytes)!==e.blob||git.head()!==c)return null;
    return {provider:"github",repository:"Secileya/Novel",branch:"main",commit:c,blob:e.blob,mode:e.mode,path:e.path,sha256:io.digestBytes(bytes),bytes:e.bytes,mime:job.mime};
   });
   if(!s)return finishWork(out("MIRROR_SOURCE_REVIEW"));
   const control={read:path=>{
+   if(!current())return null;
+   if(batch)batch.head(git.head());
    const t=novelV6FixedControl_(name,budget,j.isHeld);
    if(!t||t.digest!==selection.digest||git.currentGitBlob(s.path)!==s.blob)return null;
    if(job.autoMirrorPrefix!==undefined){
@@ -3227,7 +3315,7 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const placed=pipe.githubStep({placementIO:mirrorIO,mirrorBinding:b.placement},s);
   if(placed.status==="PARENT_MISSING"){
    const grant=j.lock(()=>control.read(s.path));
-   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
+   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>current()&&(!batch||batch.head(git.head())===s.commit)&&git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
   }
   return finishWork({...placed,discovery:selection.discovery});
  }
@@ -3381,8 +3469,9 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   if(!h||h.state.binding!==seal||io.head(sealScope)?.digest!==seal||!Number.isSafeInteger(h.state.dispatches)||h.state.dispatches<0)throw Error("V6_WORK_INDEX_POINTER_OR_SEAL");
   return h;
  }
- function select(jobs,digest,revision,pub,now,attempt,initialize,cacheRequest=null){
+ function select(jobs,digest,revision,pub,now,attempt,initialize,cacheRequest=null,excludedAttempts=null){
   if(!Array.isArray(jobs)||jobs.length>100000||!hex(digest)||!Number.isSafeInteger(revision)||revision<1||typeof pub!=="boolean"||!Number.isSafeInteger(now)||now<0||typeof attempt!=="string"||!attempt)throw Error("V6_WORK_INDEX_INPUT");
+  if(excludedAttempts!==null&&(!(excludedAttempts instanceof Set)||excludedAttempts.size>4||[...excludedAttempts].some(k=>!hex(k))))throw Error('V6_WORK_BATCH_EXCLUSIONS');
   const h=store.load(),prior=io.head(sealScope);
   if(reservation){
    const pending=reservation.read();
@@ -3428,8 +3517,9 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   for(const k of Object.keys(old))if(!by.has(k))changed.add(k);
   const due=Object.values(rows).filter(r=>r.due<=now);
   // Every fourth dispatch services the oldest eligible non-new item if any.
-  const fair=dispatches%4===3&&due.some(r=>r.priority!==0);
-  const picked=(fair?due.filter(r=>r.priority!==0).sort(order):due.sort((a,z)=>a.priority-z.priority||order(a,z)))[0]||null;
+  const eligible=excludedAttempts?due.filter(r=>!excludedAttempts.has(r.key)):due;
+  const fair=dispatches%4===3&&eligible.some(r=>r.priority!==0);
+  const picked=(fair?eligible.filter(r=>r.priority!==0).sort(order):eligible.sort((a,z)=>a.priority-z.priority||order(a,z)))[0]||null;
   // A Drive checkpoint written before placement would itself appear in
   // the user changes feed. Reconcile separately; dispatch on the next fresh
   // inventory. Reserve the actual attempt only in small Script Properties.
@@ -3475,7 +3565,7 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   if(reservation)reservation.clear();
   return {status:next.status,nextDue:next.due};
  }
- return {select,finish};
+ return {select:(...args)=>store.withPinnedManifest(()=>select(...args)),finish:(...args)=>store.withPinnedManifest(()=>finish(...args))};
 }
 
 function testV6WorkIndex(S){
@@ -3536,6 +3626,92 @@ function testV6WorkIndex(S){
  p=f.select([job("a","2")],1006);const oldAttempt=p;ok("Drive interruption keeps retryable reservation",fails(()=>f.select([job("a","2")],1007)));
  p=f.select([job("a","2")],601007);ok("Drive expired reservation can retry, old completion rejected",p.job.sourceVersion==="2"&&fails(()=>f.finish(oldAttempt,receipt(oldAttempt.job),false,601008)));
  f=fixture("DRIVE",true);f.select([job("a")]);p=f.select([job("a")],1001);f.finish(p,receipt(p.job),false,1002);ok("Drive removed scope never dispatched",f.select([],1003).refreshed&&f.select([],1004).job===null);
+ return out;
+}
+
+function testV6PinnedManifestSession(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},heads=new Map(),objects=new Map();let seq=0,reads=[];
+ const io={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="o"+(++seq);objects.set(id,v);return id},get:k=>{reads.push(k);return objects.get(k)}};
+ const scope="session",store=S.build(io,scope);store.transaction(null,()=>({schema:1,scope,revision:0,rows:{doc:{version:1}},receipts:{}}));const original=store.loadHeader(),manifest=original.ptr.id;
+ reads=[];store.withPinnedManifest(()=>{store.loadHeader();store.loadKeys(["doc"]);store.loadKeys(["doc"]);store.loadHeader()});
+ ok("one manifest read per lock session but selected shard reads are never cached",reads.filter(k=>k===manifest).length===1&&reads.length===3);
+ reads=[];store.withPinnedManifest(()=>store.loadHeader());ok("next lock session rereads immutable manifest",reads.length===1&&reads[0]===manifest);
+ store.withPinnedManifest(()=>{const x=store.loadHeader();x.manifest.shards[0]={id:"fake",sha256:"a".repeat(64)};ok("external header mutation cannot alter internal pinned manifest",S.canonical(store.loadHeader().manifest)===S.canonical(original.manifest));});
+ const pointer=io.head(scope);ok("changed pointer during session fails closed",fails(()=>store.withPinnedManifest(()=>{store.loadHeader();io.setHead(scope,{id:"other",sha256:"a".repeat(64)});store.loadKeys(["doc"])})));io.setHead(scope,pointer);
+ let ref=original.manifest.shards.find(r=>JSON.parse(objects.get(r.id)).rows.doc),raw=objects.get(ref.id);
+ ok("tampered selected shard after earlier successful read is still rejected",fails(()=>store.withPinnedManifest(()=>{store.loadKeys(["doc"]);objects.set(ref.id,"bad");store.loadKeys(["doc"])})));objects.set(ref.id,raw);
+ ok("nested sessions refused",fails(()=>store.withPinnedManifest(()=>store.withPinnedManifest(()=>{}))));
+ store.withPinnedManifest(()=>{store.loadHeader();const r=store.transactionKeys(0,["doc"],state=>{state.rows.doc.version=2;state.revision++;return state;});reads=[];ok("own verified commit advances trusted session head",store.loadHeader().state.revision===1&&store.loadKeys(["doc"]).state.rows.doc.version===2&&reads.length===1&&io.head(scope).id===r.pointer.id);});
+ const now=io.head(scope),nowRaw=objects.get(now.id);objects.set(now.id,"corrupt");ok("manifest corruption across locks cannot use old cached header",fails(()=>store.withPinnedManifest(()=>store.loadHeader())));objects.set(now.id,nowRaw);
+ ok("session exception does not poison next invocation",store.withPinnedManifest(()=>store.loadKeys(["doc"]).state.rows.doc.version)===2);
+ const raceIO={...io,get:id=>{const v=io.get(id);if(id!==now.id)io.setHead(scope,pointer);return v;}},race=S.build(raceIO,scope);
+ ok("mid-shard external pointer replacement rejected at read completion",fails(()=>race.withPinnedManifest(()=>race.loadKeys(["doc"]))));io.setHead(scope,now);
+ return out;
+}
+function testV6WorkBatch(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);},raw=[0,255,13,10,228,184,173],H=digest(JSON.stringify(raw)),D="a".repeat(64),G="b".repeat(40),C="c".repeat(40),mime="text/plain",b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"placement",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true},t={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"transfer",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024,allowInitialize:true};
+ const path=id=>"小說/Test/"+id+".txt",folder=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",trashed:false,ownedByMe:true,shared:false,version:"1"});
+ const makeJobs=lane=>Array.from({length:4},(_,i)=>lane==="DRIVE"?{lane,sourceId:"doc"+i,sourceVersion:"1",representation:"RAW",autoRouteKey:"r",autoPath:path("doc"+i),publicPlacementRequested:false,privateApproved:true}:{lane,path:path("doc"+i),mime,autoMirrorBlob:G,autoMirrorSize:raw.length,privateMirrorApproved:true});
+ function fixture(lane){
+  const f={now:1000,heads:new Map(),objects:new Map(),raws:new Map(),items:{mirror:folder("mirror","小說","root"),p:folder("p","Test","mirror")},data:{},seq:0,alloc:0,attempt:0,pending:null,locked:false,jobs:makeJobs(lane),active:true,approved:true,head:C,policy:D,privateWrites:0,mirrorWrites:0,publicWrites:0,discoveries:0,reserves:0,steps:0,selected:[],settled:[],controls:0,breakAfter:null,failWriteAt:null,failReserveAt:null,sourceChangeAt:null,revokedAt:null,staleHeadAt:null,finishBlockedAt:null,forceDue:false};
+  f.sources=Object.fromEntries(makeJobs("DRIVE").map(j=>[j.sourceId,{id:j.sourceId,version:"1",name:j.sourceId+".txt",mime,parents:["src"],trashed:false,ownedByMe:true,shared:false,canDownload:true,size:String(raw.length)}]));
+  const storage={digest,lock:fn=>{if(f.locked)throw Error("nested lock");f.locked=true;try{return fn();}finally{f.locked=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,JSON.parse(JSON.stringify(v))),put:(scope,v)=>{const id="obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
+  const reservation=lane==="DRIVE"?{read:()=>f.pending,write:v=>{f.pending=JSON.parse(JSON.stringify(v))},clear:()=>{f.pending=null}}:null;
+  const queue=()=>buildV6WorkIndex(S,storage,b,lane,reservation);
+  const cache=()=>lane==="MIRROR"?{head:f.head,maxBytes:1024,discover:()=>{f.discoveries++;return {jobs:f.jobs,reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:0}}}}:null;
+  const select=ctx=>storage.lock(()=>queue().select(lane==="DRIVE"?f.jobs:[],f.policy,1,false,f.now,"attempt"+(++f.attempt),true,cache(),ctx?.seen||null));
+  f.select=select;
+  const pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
+  if(lane==="DRIVE"){const first=select();if(!first.refreshed||first.job)throw Error("DRIVE_INDEX_REFRESH");}
+  f.step=ctx=>{
+   f.steps++;const picked=select(ctx);if(!picked.job)return {status:picked.refreshed?"WORK_INDEX_REFRESHED":"NO_DUE_WORK",overall:"PARTIAL"};
+   const j=picked.job;ctx.selected(picked.key);f.selected.push(j.sourceId||j.path);
+   let result;
+   if(lane==="DRIVE"){
+    const journal=buildV6TransferJournal(S,storage,t),io={lock:journal.lock,getJournal:journal.get,putJournal:journal.put,checkBinding:()=>true,control:id=>{f.controls++;return f.approved&&f.active?{privateApproved:true,revision:1,route:{status:"ROUTED",authority:"ROUTING_ONLY",path:path(id),representation:"RAW"}}:null;},meta:id=>({...f.sources[id]}),digestBytes:x=>digest(JSON.stringify(x)),digestText:digest,reserve:()=>{},readSource:m=>{if(f.selected.length===f.sourceChangeAt)f.sources[m.id].version="2";if(f.selected.length===f.revokedAt)f.approved=false;return raw.slice();},allocateId:()=>"raw"+(++f.alloc),readPrivate:id=>f.raws.get(id)||null,createPrivate:(j,bytes)=>{if(f.raws.has(j.objectId))throw Error("duplicate private write");f.privateWrites++;f.raws.set(j.objectId,{meta:{id:j.objectId,version:"1",name:j.name,mime:j.mime,trashed:false,ownedByMe:true,shared:false,parents:[t.folderId],appProperties:{novelV6Intent:j.key,novelV6Writer:t.writerId}},bytes:bytes.slice()});if(f.privateWrites===f.failWriteAt)throw Error("lost private response");}};
+    result=pipe.driveStep({privateIO:io,privateBinding:t},{sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation});
+   }else{
+    const journal=buildV6PlacementJournal(S,storage,b),source={provider:"github",repository:"Secileya/Novel",branch:"main",commit:f.head,blob:G,mode:"100644",path:j.path,sha256:H,bytes:raw.length,mime};
+    const io={lock:journal.lock,rootMatches:id=>id==="root",meta:id=>f.items[id]||null,children:(p,n)=>({complete:true,items:Object.values(f.items).filter(x=>x.parents[0]===p&&x.name===n)}),control:()=>{f.controls++;return f.approved&&f.active?{...source,privateMirrorApproved:true}:null;},readPinnedGit:()=>{if(f.selected.length===f.revokedAt)f.approved=false;if(f.selected.length===f.staleHeadAt)f.head="e".repeat(40);return {bytes:raw.slice()};},currentGitBlob:()=>f.head===source.commit?G:"f".repeat(40),digestBytes:x=>digest(JSON.stringify(x)),gitBlob:x=>digest(JSON.stringify(x))===H?G:"f".repeat(40),digestText:digest,readDestination:id=>({meta:f.items[id],bytes:f.data[id]}),getIntent:journal.get,putIntent:journal.put,allocateId:()=>"mirrorfile"+(++f.alloc),reserve:()=>{},createOnly:(j,bytes,m)=>{if(f.items[j.objectId])throw Error("duplicate mirror write");f.mirrorWrites++;f.items[j.objectId]={id:j.objectId,name:j.name,parents:[j.parentId],mime:m,trashed:false,ownedByMe:true,shared:false,version:"1"};f.data[j.objectId]=bytes.slice();if(f.mirrorWrites===f.failWriteAt)throw Error("lost mirror response");},rememberMirrorPath:journal.rememberMirrorPath,mirrorPathKnown:journal.mirrorPathKnown,mirrorPathHistory:journal.mirrorPathHistory};
+    result=pipe.githubStep({placementIO:io,mirrorBinding:b},source);
+   }
+   if(f.selected.length===f.finishBlockedAt)return {status:"WORK_BATCH_INPUT_CHANGED",overall:"PARTIAL"};
+   const workIndex=storage.lock(()=>queue().finish(picked,result,false,++f.now));
+   f.settled.push(j.sourceId||j.path);
+   if(f.breakAfter===f.settled.length)f.active=false;
+   return {...result,workIndex,discovery:{candidates:picked.stats.candidates}};
+  };
+  f.run=(limit=4)=>v6RunWorkBatch(lane,limit,{current:()=>f.active,reserve:()=>{if(++f.reserves===f.failReserveAt){const e=Error("quota");e.v5Deferred=true;e.retryAt=9000;throw e;}},step:f.step});
+  f.queueRows=()=>S.build(storage,"v6_work_index_"+lane.toLowerCase()).load().state.rows;
+  return f;
+ }
+ ok("batch opt-in is bounded and requires durable work index",v6WorkBatchLimit({},"DRIVE")===1&&v6WorkBatchLimit({workIndexEnabled:true,driveBatchSize:4},"DRIVE")===4&&v6WorkBatchLimit({workIndexEnabled:true,mirrorBatchSize:3},"MIRROR")===3&&v6WorkBatchLimit({workIndexEnabled:true,driveBatchSize:4,publicWritesEnabled:true},"DRIVE")===1&&[null,0,5,"2",2.5].every(n=>fails(()=>v6WorkBatchLimit({workIndexEnabled:true,driveBatchSize:n},"DRIVE")))&&fails(()=>v6WorkBatchLimit({driveBatchSize:2},"DRIVE")));
+ let f=fixture("DRIVE"),r=f.run();
+ ok("actual private transfer pipeline and durable queue settle four unique jobs",r.status==="WORK_BATCH_RECORDED"&&r.workBatch.verified===4&&r.workBatch.settled===4&&f.privateWrites===4&&f.raws.size===4&&new Set(f.selected).size===4&&f.pending===null);
+ ok("private stage results persisted as current version evidence",Object.values(f.queueRows()).every(x=>x.status==="LAST_VERIFIED"&&x.evidence.kind==="PRIVATE_STAGE_LAST_VERIFIED"));
+ r=f.run();ok("already verified due work not reissued immediately",r.workBatch.attempted===0&&r.workBatch.stop==="NO_DUE_WORK"&&f.privateWrites===4);
+ f.now+=86400001;r=f.run();ok("private scheduled recheck reuses original durable IDs without creating again",r.workBatch.verified===4&&f.privateWrites===4&&f.alloc===4);
+ f=fixture("DRIVE");f.failWriteAt=2;r=f.run();
+ ok("lost second private create response stops batch and retains reservation",r.status==="WORK_BATCH_REVIEW_REQUIRED"&&r.workBatch.settled===1&&r.workBatch.attempted===2&&f.privateWrites===2&&f.pending!==null);
+ const before=f.privateWrites;f.failWriteAt=null;f.now+=600001;r=f.run(4);ok("expired reservation recovers existing private object without duplicate publication",r.workBatch.verified===3&&f.privateWrites===before+2&&f.raws.size===4&&f.alloc===4&&f.pending===null);
+ f=fixture("DRIVE");f.revokedAt=2;r=f.run();ok("revocation during second source read blocks create and later dispatch",r.status==="WRITE_RECHECK_REQUIRED"&&r.workBatch.attempted===2&&r.workBatch.settled===2&&r.workBatch.verified===1&&f.privateWrites===1);
+ f=fixture("DRIVE");f.sourceChangeAt=2;r=f.run();ok("source version changes during second read stop private batch",r.status==="SOURCE_CHANGED_DURING_READ"&&r.workBatch.verified===1&&f.privateWrites===1&&f.selected.length===2);
+ f=fixture("DRIVE");f.breakAfter=1;r=f.run();ok("live config revoked between jobs stops before new reserve or selection",r.status==="WORK_BATCH_INPUT_CHANGED"&&r.workBatch.settled===1&&f.steps===1&&f.reserves===1);
+ f=fixture("DRIVE");f.failReserveAt=3;r=f.run();ok("budget exhausted before third job retains two settled receipts and cooldown",r.status==="WORK_BATCH_DEFERRED"&&r.retryAt===9000&&r.workBatch.settled===2&&f.privateWrites===2&&f.pending===null);
+ f=fixture("DRIVE");f.finishBlockedAt=2;r=f.run();ok("verified bytes with unsettled queue attempt not counted as committed batch work",r.workBatch.stop==="UNSETTLED_ATTEMPT"&&r.workBatch.verified===1&&f.privateWrites===2&&f.pending!==null);
+ f=fixture("DRIVE");f.jobs=[...f.jobs,{...f.jobs[0],sourceId:"newdoc",autoPath:path("newdoc")}];r=f.run();ok("Drive changed catalog reconciles separately without dispatch",r.status==="WORK_INDEX_REFRESHED"&&r.workBatch.attempted===0&&f.privateWrites===0);
+ f=fixture("MIRROR");r=f.run();ok("actual mirror placement pipeline and durable queue settle four unique paths",r.workBatch.verified===4&&f.mirrorWrites===4&&f.alloc===4&&f.discoveries===1&&new Set(f.selected).size===4);
+ ok("persistent mirror tree discovery reused through all four work steps",f.steps===4&&f.discoveries===1&&Object.values(f.queueRows()).every(x=>x.status==="LAST_VERIFIED"&&x.evidence.kind==="MIRROR_ROUTE_LAST_VERIFIED"));
+ f.now+=86400001;r=f.run();ok("mirror recheck after expiry keeps exact objects and no duplicate writes",r.workBatch.verified===4&&f.mirrorWrites===4&&f.discoveries===2);
+ f=fixture("MIRROR");f.failWriteAt=2;r=f.run();ok("ambiguous second mirror write stops and leaves durable pending row",r.status==="WORK_BATCH_REVIEW_REQUIRED"&&r.workBatch.verified===1&&f.mirrorWrites===2&&Object.values(f.queueRows()).some(x=>x.status==="ATTEMPT_PENDING"));
+ f.failWriteAt=null;f.now+=600001;r=f.run();ok("mirror restart reads existing exact object, never duplicates lost response",r.workBatch.verified===3&&f.mirrorWrites===4&&f.alloc===4);
+ f=fixture("MIRROR");f.staleHeadAt=2;r=f.run();ok("Git source advance during second mirror job stops before write",r.status==="SOURCE_ADVANCED"&&r.workBatch.verified===1&&f.mirrorWrites===1);
+ f=fixture("MIRROR");f.revokedAt=2;r=f.run();ok("mirror approval revoked during read prevents second create",r.status==="WRITE_RECHECK_REQUIRED"&&r.workBatch.verified===1&&f.mirrorWrites===1);
+ f=fixture("MIRROR");f.jobs=f.jobs.slice(0,1);r=f.run();ok("small due pool terminates instead of looping",r.workBatch.stop==="NO_DUE_WORK"&&r.workBatch.verified===1&&f.steps===2&&f.mirrorWrites===1);
+ // Force a mock clock advance past the ordinary recheck interval. The
+ // per-invocation exclusion must not remove the durable candidate row.
+ f=fixture("MIRROR");f.jobs=f.jobs.slice(0,1);const step=f.step;f.step=ctx=>{const r=step(ctx);f.now+=86400001;return r;};r=f.run();ok("batch excludes already attempted key even if it becomes due again",r.workBatch.verified===1&&r.workBatch.attempted===1&&Object.keys(f.queueRows()).length===1&&f.mirrorWrites===1);
+ ok("batch progress redacts private job identity and paths",!JSON.stringify(r.workBatch).includes("小說/")&&!JSON.stringify(r.workBatch).includes("doc0"));
  return out;
 }
 
