@@ -1,6 +1,7 @@
 /* V6 adapted journal: reuses V5 immutable sharded checkpoint store, dedicated namespace and binding. io must be owner-only and exclusively locked. */
-function buildV6TransferJournal(S,io,binding){
- const scope="v6_transfer_journal",sealScope="v6_transfer_binding",hex=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s),id=s=>typeof s==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(s);
+function buildV6TransferJournal(S,io,binding,scope="v6_transfer_journal"){
+ if(!["v6_transfer_journal","v6_shared_preservation"].includes(scope))throw Error("V6_JOURNAL_NAMESPACE");
+ const sealScope=scope==="v6_transfer_journal"?"v6_transfer_binding":"v6_shared_preservation_binding",hex=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s),id=s=>typeof s==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(s);
  if(!binding||!id(binding.writerId)||!id(binding.folderId)||!id(binding.rootId)||!id(binding.journalFolderId)||new Set([binding.folderId,binding.rootId,binding.journalFolderId]).size!==3)throw Error("V6_JOURNAL_BINDING");
  const seal={writerId:binding.writerId,folderId:binding.folderId,rootId:binding.rootId,journalFolderId:binding.journalFolderId};
  const sealDigest=io.digest(S.canonical(seal));
