@@ -152,15 +152,24 @@ function buildV6PlacementJournal(S,io,b){
  }
  // Stable GitHub reading paths have a distinct baseline and recoverable intent.
  function readingKey(path){
-  if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/[^/]+\.txt\.md$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
+  if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/(?:[^/]+\.txt(?:\.vol-[a-f0-9]{64}-[0-9]{3})?\.md|00_閱讀目錄\.md)$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
   const k=io.digest(S.canonical(["V6_GIT_READING_STATE",path]));if(!hex(k))throw Error("V6_GIT_READING_KEY");return k;
  }
- function getGitReading(path){const v=get(readingKey(path));if(v&&(v.kind!=="GITHUB_READING_STATE"||v.path!==path))throw Error("V6_GIT_READING_STATE");return v;}
+ function getGitReading(path){const v=get(readingKey(path));if(v&&(!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(v.kind)||v.path!==path))throw Error("V6_GIT_READING_STATE");return v;}
+ function getGitReadingMany(paths){
+  if(!Array.isArray(paths)||paths.length>500||new Set(paths).size!==paths.length)throw Error("V6_GIT_READING_BATCH");
+  const keys=paths.map(readingKey),h=header(),r=store.loadKeys(keys);
+  if(!r||r.state.revision!==h.state.revision)throw Error("V6_GIT_READING_BATCH_CAS");
+  return paths.map((p,i)=>{const v=r.state.rows[keys[i]]||null;if(v&&(!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(v.kind)||v.path!==p))throw Error("V6_GIT_READING_STATE");return v;});
+ }
  function saveGitReading(next,previous){
   const k=readingKey(next.path),h=header(),old=get(k);
-  if(S.canonical(old)!==S.canonical(previous||null)||next.kind!=="GITHUB_READING_STATE"||next.authority!=="DERIVED_ONLY"||typeof next.sourcePath!=="string"||next.path!==next.sourcePath.slice(0,next.sourcePath.lastIndexOf("/"))+"/衍生閱讀/"+next.sourcePath.split("/").pop()+".md"||!blob(next.sourceBlob)||!blob(next.desiredBlob)||!hex(next.sha256)||!blob(next.expectedHead)||!Number.isSafeInteger(next.bytes)||next.bytes<1||next.bytes>400*1024||!["PENDING","VERIFIED"].includes(next.phase)||next.previousBlob!==null&&!blob(next.previousBlob)||next.phase==="VERIFIED"&&!blob(next.commit))throw Error("V6_GIT_READING_WITNESS");
+  const R=(typeof createV6GithubReading==="function"?createV6GithubReading:require("./reading.js").createV6GithubReading)(),catalog=next.kind==="GITHUB_READING_INDEX_STATE",entry=!catalog&&R.targetPath(next.sourcePath),volume=!catalog&&next.volume!==undefined;
+  if(catalog?next.path!==R.folderIndexPath(next.sourcePath)||next.volume!==undefined||next.volumeRefs!==undefined:!entry||entry===next.sourcePath||next.path!==(volume?R.volumePath(next.sourcePath,next.volume.generation,next.volume.number):entry))throw Error("V6_GIT_READING_WITNESS_PATH");
+  if(volume&&(next.previousBlob!==null||next.volumeRefs!==undefined)||next.volumeRefs!==undefined&&(!Array.isArray(next.volumeRefs)||next.volumeRefs.length<1||next.volumeRefs.length>R.MAX_PAGES||next.volumeRefs.some((v,i)=>!v||v.path!==R.volumePath(next.sourcePath,v.generation,i+1)||v.generation!==next.volumeRefs[0].generation||!blob(v.blob)||!hex(v.sha256)||!Number.isSafeInteger(v.bytes)||v.bytes<1||v.bytes>R.PAGE)))throw Error("V6_GIT_READING_VOLUME_WITNESS");
+  if(S.canonical(old)!==S.canonical(previous||null)||!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(next.kind)||next.authority!=="DERIVED_ONLY"||typeof next.sourcePath!=="string"||!blob(next.sourceBlob)||!blob(next.desiredBlob)||!hex(next.sha256)||!blob(next.expectedHead)||!Number.isSafeInteger(next.bytes)||next.bytes<1||next.bytes>400*1024||!["PENDING","VERIFIED"].includes(next.phase)||next.previousBlob!==null&&!blob(next.previousBlob)||next.phase==="VERIFIED"&&!blob(next.commit))throw Error("V6_GIT_READING_WITNESS");
   if(next.phase==="PENDING"){
-   if(old&&(old.phase!=="VERIFIED"||old.sourcePath!==next.sourcePath||old.desiredBlob!==next.previousBlob)||!old&&next.previousBlob!==null)throw Error("V6_GIT_READING_PREDECESSOR");
+   if(old&&(volume||old.kind!==next.kind||old.phase!=="VERIFIED"||old.sourcePath!==next.sourcePath||old.desiredBlob!==next.previousBlob)||!old&&next.previousBlob!==null)throw Error("V6_GIT_READING_PREDECESSOR");
   }else{
    const stable=x=>{const z={...x};delete z.phase;delete z.commit;return S.canonical(z);};
    if(!old||old.phase!=="PENDING"||stable(old)!==stable(next))throw Error("V6_GIT_READING_INTENT");
@@ -168,7 +177,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_GIT_READING_READBACK");return true;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,saveGitReading,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -217,6 +226,10 @@ function runV6PlacementJournalTests(make,S){
  const rp="小說/作品/對話.txt",rs={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:rp,path:"小說/作品/衍生閱讀/對話.txt.md",sourceBlob:gs.blob,desiredBlob:"d".repeat(40),sha256:gs.sha256,expectedHead:gs.commit,previousBlob:null,bytes:12};
  test("GitHub reading intent survives restart, receipt requires exact pending state",()=>{const f=fixture();f.j.lock(()=>f.j.saveGitReading(rs,null));const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const old=re.getGitReading(rs.path);if(!fail(()=>re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit,bytes:13},old)))return false;return re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit},old)&&re.getGitReading(rs.path).phase==="VERIFIED";});});
  test("GitHub reading update requires previous verified derivative blob",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rs,null);const v={...rs,phase:"VERIFIED",commit:gs.commit};f.j.saveGitReading(v,rs);return fail(()=>f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40)},v))&&f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40),previousBlob:v.desiredBlob},v);});});
+ const R=(typeof createV6GithubReading==="function"?createV6GithubReading:require("./reading.js").createV6GithubReading)(),sp="小說/Test/長篇.txt",generation="c".repeat(64),vp=R.volumePath(sp,generation,1),ep=R.targetPath(sp),ip=R.folderIndexPath("小說/Test"),rw={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:sp,path:vp,sourceBlob:"a".repeat(40),desiredBlob:"b".repeat(40),sha256:key,bytes:3,expectedHead:"d".repeat(40),previousBlob:null,volume:{generation,number:1}};
+ test("immutable volume journal path and batch read",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rw,null);f.j.saveGitReading({...rw,phase:"VERIFIED",commit:"e".repeat(40)},rw);return f.j.getGitReadingMany([vp,ep])[0].desiredBlob===rw.desiredBlob&&f.j.getGitReadingMany([vp,ep])[1]===null;});});
+ test("volume cannot redirect or overwrite",()=>{const f=fixture();return f.j.lock(()=>{if(!fail(()=>f.j.saveGitReading({...rw,path:ep},null)))return false;f.j.saveGitReading(rw,null);const verified={...rw,phase:"VERIFIED",commit:"e".repeat(40)};f.j.saveGitReading(verified,rw);return fail(()=>f.j.saveGitReading({...rw,previousBlob:rw.desiredBlob},verified));});});
+ test("catalog journal reserved fixed path",()=>{const f=fixture(),v={...rw,kind:"GITHUB_READING_INDEX_STATE",sourcePath:"小說/Test",path:ip};delete v.volume;return f.j.lock(()=>f.j.saveGitReading(v,null)&&f.j.getGitReading(ip).kind===v.kind);});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
