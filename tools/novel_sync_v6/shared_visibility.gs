@@ -124,10 +124,11 @@ function v6VisibleJoinRead(S,io,request,rootId,current){
  ids=ids.slice().sort();
  const names=["inventory_user","v6_shared_visible",...ids.map(id=>"v6_shared_drive_"+id)],same=(a,b)=>S.canonical(a)===S.canonical(b);
  const before=names.map(n=>io.head(n)),side=[io.head("inventory_user_empty_cursor"),io.head("v6_shared_visible_empty_cursor")];
- const pin=io.digest(S.canonical([rootId,request.bucket,r?.ptr||null,names,before,side]));
+ const snapshotPin=io.digest(S.canonical([rootId,r?.ptr||null,names,before,side])),pin=io.digest(S.canonical([snapshotPin,request.bucket]));
+ if(request.snapshotPin!==undefined&&request.snapshotPin!==snapshotPin)throw Error("V6_VISIBLE_JOIN_SNAPSHOT_CHANGED");
  if(request.pin!==undefined&&request.pin!==pin||request.after!==null&&request.pin!==pin)throw Error("V6_VISIBLE_JOIN_PIN_CHANGED");
  const scopes=names.map((scope,i)=>{const x=S.build(io,scope).loadShard(request.bucket);if(!same(x?.ptr||null,before[i]))throw Error("V6_VISIBLE_JOIN_POINTER_CHANGED");return {scope,state:x?.state||null};});
- const result=v6VisibleJoinPage(S,roster,scopes,request,pin,rootId);
+ const result={...v6VisibleJoinPage(S,roster,scopes,request,pin,rootId),snapshotPin};
  if(!current()||!same(io.head(rosterScope),r?.ptr||null)||names.some((n,i)=>!same(io.head(n),before[i]))||!same([io.head("inventory_user_empty_cursor"),io.head("v6_shared_visible_empty_cursor")],side))throw Error("V6_VISIBLE_JOIN_POINTER_CHANGED");
  return result;
 }
@@ -260,6 +261,20 @@ function testV6SharedVisibility(S,L,D,R){
  const tail=v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null,scopeAfter:list.nextScopeAfter,rosterPin:list.rosterPin},"root",()=>true);
  ok("scope list continuation fixed roster",tail.driveIds.length===1&&tail.nextScopeAfter===null);
  ok("explicit subset never claims complete union",v6VisibleJoinRead(S,f.io,{bucket:0,limit:10,after:null,driveIds:list.driveIds},"root",()=>true).unselectedMemberScopes===1);
+ // Cross-bucket pages must be aggregatable only under the same exact metadata snapshot.
+ f=fixture();f.put("v6_shared_roster",roster.rows,{phase:"DISPATCH",round:1});f.put(user.scope,user.rows);f.put(visible.scope,visible.rows);f.put(member.scope,member.rows,{membership:1});f.put(lost.scope,lost.rows,{membership:1});
+ let total=0,seen=new Set(),fixed=null;
+ for(let i=0;i<16;i++){const x=v6VisibleJoinRead(S,f.io,{bucket:i,limit:200,after:null,...(fixed?{snapshotPin:fixed}:{})},"root",()=>true);fixed=x.snapshotPin;total+=x.totalUniqueIds;for(const r of x.page){if(seen.has(r.id))throw Error("duplicate across buckets");seen.add(r.id);}}
+ ok("all sixteen buckets same snapshot deduplicate exact file IDs",total===8&&seen.size===8&&typeof fixed==="string");
+ f.put(user.scope,{...user.rows,added:row("added")});
+ ok("cross-bucket snapshot pin rejects later ledger changes",fails(()=>v6VisibleJoinRead(S,f.io,{bucket:15,limit:200,after:null,snapshotPin:fixed},"root",()=>true)));
+ const ctl={folderId:"control",writerId:"writer",rootId:"root",ownerApproved:true,mode:"RULE_METADATA_ONLY",pageSize:100,sharedMetadataApproved:true,sharedVisibilityApproved:true};
+ const own=file("self",null,"1",{name:"NOVEL_V5_PRIVATE_CHECKPOINT",mimeType:"application/json",parents:["control"],ownedByMe:true,shared:false,appProperties:{novelV5Writer:"writer",novelV5Scope:"v6_shared_visible"}});
+ const other={...own,id:"foreign",appProperties:{...own.appProperties,novelV5Writer:"other"}},shared={...own,id:"shared",shared:true},spoof={...own,id:"spoof",parents:["elsewhere"]};
+ const checkpointApi={Files:{list:()=>({files:[own,other,shared,spoof]})},Changes:{getStartPageToken:()=>({startPageToken:"c"}),list:()=>({changes:[{fileId:"self",file:own},{fileId:"foreign",file:other}],newStartPageToken:"d"})},Drives:{list:()=>({drives:[]})}};
+ const cp=v6VisibleMetadataProvider(checkpointApi,R,ctl);
+ ok("own sealed visibility checkpoint excluded; foreign shared and spoof tags retained",cp.list("user",null).items.map(x=>x.id).join(",")==="foreign,shared,spoof"&&cp.changes("user","c").items.map(x=>x.id).join(",")==="foreign");
+ ok("visibility opt-out cannot silently filter unapproved checkpoint scope",v6VisibleMetadataProvider(checkpointApi,R,{...ctl,sharedMetadataApproved:false}).list("user",null).items.some(x=>x.id==="self"));
  const probeRow=by("outside"),liveFile=file("outside","Z");
  const probe=v6VisibleProbe(probeRow,()=>({...liveFile,capabilities:{canDownload:false}}),()=>true,S);
  ok("pinned item probe matches current metadata without granting download or publication",probe.status==="ITEM_METADATA_MATCH_OBSERVED"&&probe.metadata.capabilities.canDownload===false&&probe.metadata.capabilities.canCopy===null&&!probe.contentReadAuthorized&&!probe.publicAuthorized&&!probe.permissionsVerified);
