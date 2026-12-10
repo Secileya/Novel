@@ -295,6 +295,7 @@ function runV6PlacementJournalTests(make,S){
  return out;
 }
 
+
 /* novel_sync_v6/pinned_git.js */
 /* V6 adapted read-only Git adapter: V3 nsGh_/nsGitBytes_/nsSha_ are pinned reuse candidates. No Git writes. */
 function createV6PinnedGit(env){
@@ -613,6 +614,7 @@ function guardV6LegacyMirrorControl(control,journal,readBinding){
   return grant;
  }};
 }
+
 
 /* novel_sync_v6/pipeline.js */
 /* V6 integration: actual format, private transfer, placement and audit contracts. One representation per step, no global completion claim. */
@@ -3988,6 +3990,7 @@ function novelV6LegacyReviewRun_(path,mode,candidateKey){
   }finally{held=false;}});
  }finally{novelV5ActiveBudget_=null;}
 }
+
 
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
