@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source ad9a8dc3a181344b0bd82ff01e978bf3ddb0bc4b. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 47d86960045fb6284b06fe6bc85f7b1fe155eaee. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -154,10 +154,10 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
    if(auditPlacement)placementRows=state.state.rows;
    for(const [k,j] of Object.entries(state.state.rows)){
-    if(!j||j.operation!=="G2D_VERSION_CREATE")continue;
+    if(!j||!["G2D_VERSION_CREATE","G2D_LEGACY_REPAIR"].includes(j.operation))continue;
     if(j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(mirrorReceipts,j.objectId))throw Error("V6_MIRROR_ARTIFACT_COLLISION");
-    const rk=io.digest(S.canonical(["V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
-    if(r&&(r.kind!=="VERIFIED_MIRROR_VERSION"||r.id!==j.objectId||r.intentKey!==k||r.path!==j.path))throw Error("V6_MIRROR_ARTIFACT_RECEIPT");
+    const repair=j.operation==="G2D_LEGACY_REPAIR",rk=io.digest(S.canonical([repair?"V6_LEGACY_REPAIR_RECEIPT":"V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
+    if(r&&(r.kind!==(repair?"VERIFIED_LEGACY_REPAIR":"VERIFIED_MIRROR_VERSION")||r.id!==j.objectId||r.intentKey!==k||r.path!==j.path||repair&&(r.candidateKey!==j.candidateKey||r.originalId!==j.originalId||r.originalPreserved!==true||r.canonSelected!==false)))throw Error("V6_MIRROR_ARTIFACT_RECEIPT");
     if(artifactView&&artifactView.receipts&&Object.prototype.hasOwnProperty.call(artifactView.receipts,j.objectId))throw Error("V6_ARTIFACT_LANE_COLLISION");
     mirrorReceipts[j.objectId]={intent:j,receipt:r};
    }
@@ -223,9 +223,10 @@ function testV6ArtifactBindings(read,S){
  ok("changed root binding blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,rootId:"else"}},env,true)));
  ok("changed stage folder seal blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,folderId:"else"}},env,true)));
  const mb={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"placement",anchor:[{id:"mirror",name:"小說"}]},ms=digest(S.canonical(mb)),mk="b".repeat(64),mi={key:mk,operation:"G2D_VERSION_CREATE",objectId:"copy",path:"小說/Test/原稿.txt"},mr={kind:"VERIFIED_MIRROR_VERSION",id:"copy",intentKey:mk,path:mi.path},rk=digest(S.canonical(["V6_MIRROR_VERSION_RECEIPT",mk]));
- S.build(io,"v6_placement_intents").transaction(null,()=>({schema:1,scope:"v6_placement_intents",revision:0,binding:ms,rows:{[mk]:mi,[rk]:mr},receipts:{}}));io.setHead("v6_placement_binding",{digest:ms});
+ S.build(io,"v6_placement_intents").transaction(null,()=>({schema:1,scope:"v6_placement_intents",revision:0,binding:ms,rows:{[mk]:mi,[rk]:mr,["c".repeat(64)]:{key:"c".repeat(64),operation:"G2D_LEGACY_REPAIR",objectId:"repair",path:"小說/Test/修復.txt"}},receipts:{}}));io.setHead("v6_placement_binding",{digest:ms});
  const both=read(S,{...cfg,v6PlacementBinding:mb},env,true).artifactView;
  ok("placement version receipts read independently of transfer stage",both.mirrorReceipts.copy.receipt.id==="copy"&&both.receipts.stage.objectId==="stage");
+ ok("reserved legacy repair object retained even without receipt",both.mirrorReceipts.repair.intent.operation==="G2D_LEGACY_REPAIR"&&both.mirrorReceipts.repair.receipt===null);
  ok("placement-only configuration retains version identity",read(S,{writerId:"writer",rootId:"root",v6PlacementBinding:mb},env,true).artifactView.mirrorReceipts.copy.intent.key===mk);
  ok("audit reuses exact already loaded placement snapshot without exposing it to normal calls",read(S,{...cfg,v6PlacementBinding:mb},env,true,true).placementRows[mk].key===mk&&both.placementRows===undefined);
  const as="v6_library_audit",aseal=v6LibraryAuditSeal(S,io,mb),ap={schema:1,binding:aseal,generation:"f".repeat(64),next:1,total:2,complete:false,ref:{id:"report",sha256:"e".repeat(64)},lastComplete:null};
@@ -322,7 +323,6 @@ function testV6ClaimFreshness(verify,core){
  ok("unverified or modified private replica must be inventoried",fails(()=>run({...env,changes:()=>({items:[stage],final:"c2"})}))&&fails(()=>run({...env,changes:()=>({items:[{...stage,version:"2"}],final:"c2"})},ledger,view)));
  return out;
 }
-
 
 /* novel_sync_v5/apps_script_rule_routes.gs */
 function novelV6ReadScopePolicy_(held,initialize){
