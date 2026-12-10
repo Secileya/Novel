@@ -83,6 +83,35 @@ function buildV6PlacementJournal(S,io,b){
   if(typeof path!=="string"||!path.startsWith("小說/")||!path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f]/.test(x)))throw Error("V6_MIRROR_PATH");
   const k=io.digest(S.canonical(["V6_MIRROR_PATH_OBSERVED",path]));if(!hex(k))throw Error("V6_MIRROR_PATH_KEY");return k;
  }
+ function legacyKey(label,x){const k=io.digest(S.canonical([label,x]));if(!hex(k))throw Error("V6_LEGACY_REPAIR_KEY");return k;}
+ function saveLegacyCandidate(report,mime){
+  const evidence=v6LegacyRepairEvidence(report,mime),key=legacyKey("V6_LEGACY_REPAIR_CANDIDATE",evidence),next={kind:"LEGACY_REPAIR_CANDIDATE",key,evidence},h=header(),old=get(key);
+  if(old){if(S.canonical(old)!==S.canonical(next))throw Error("V6_LEGACY_CANDIDATE_COLLISION");return old;}
+  store.transactionKeys(h.state.revision,[key],s=>{s.rows[key]=next;s.revision++;return s;});
+  if(S.canonical(get(key))!==S.canonical(next))throw Error("V6_LEGACY_CANDIDATE_READBACK");return next;
+ }
+ function putLegacyDispatch(k,d){
+  const j=get(d?.intentKey),c=j&&get(j.candidateKey);
+  if(!j||j.operation!=="G2D_LEGACY_REPAIR"||!c||c.kind!=="LEGACY_REPAIR_CANDIDATE"||k!==legacyKey("V6_LEGACY_REPAIR_DISPATCH",j.key)||S.canonical(d)!==S.canonical({kind:"LEGACY_REPAIR_DISPATCH",key:k,intentKey:j.key,candidateKey:c.key}))throw Error("V6_LEGACY_DISPATCH");
+  const h=header(),old=get(k);
+  if(old){if(S.canonical(old)!==S.canonical(d))throw Error("V6_LEGACY_DISPATCH_COLLISION");return;}
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=d;s.revision++;return s;});
+  if(S.canonical(get(k))!==S.canonical(d))throw Error("V6_LEGACY_DISPATCH_READBACK");
+ }
+ function getLegacyRepairReceipt(path){return get(legacyKey("V6_LEGACY_REPAIR_RECEIPT",legacyKey("V6_LEGACY_REPAIR_INTENT",path)));}
+ function recordLegacyRepair(j,c,r){
+  const e=c?.evidence,k=legacyKey("V6_LEGACY_REPAIR_INTENT",e?.path),rk=legacyKey("V6_LEGACY_REPAIR_RECEIPT",k),pk=pathKey(e.path),dk=legacyKey("V6_LEGACY_REPAIR_DISPATCH",k);
+  if(!e||!j||j.key!==k||j.operation!=="G2D_LEGACY_REPAIR"||!id(j.objectId)||j.objectId===e.originalId||j.candidateKey!==c.key||c.kind!=="LEGACY_REPAIR_CANDIDATE"||legacyKey("V6_LEGACY_REPAIR_CANDIDATE",e)!==c.key||S.canonical(get(k))!==S.canonical(j)||S.canonical(get(c.key))!==S.canonical(c)||S.canonical(get(dk))!==S.canonical({kind:"LEGACY_REPAIR_DISPATCH",key:dk,intentKey:k,candidateKey:c.key})||!r||!version(r.version))throw Error("V6_LEGACY_REPAIR_RECEIPT_INPUT");
+  const expected={kind:"VERIFIED_LEGACY_REPAIR",intentKey:k,candidateKey:c.key,path:e.path,id:j.objectId,parentId:e.parentId,version:r.version,originalId:e.originalId,originalPath:e.observedPath,originalVersion:e.originalVersion,blob:e.blob,sha256:e.sha256,bytes:e.bytes,mime:e.mime,gitCommit:e.gitCommit,destinationReadbackVerified:true,destinationLocationVerified:true,originalPreserved:true,canonSelected:false};
+  const intent={key:k,operation:"G2D_LEGACY_REPAIR",candidateKey:c.key,path:e.path,name:e.path.split("/").pop(),parentId:e.parentId,originalId:e.originalId,originalVersion:e.originalVersion,originalPath:e.observedPath,blob:e.blob,sha256:e.sha256,bytes:e.bytes,mime:e.mime,objectId:j.objectId};
+  if(S.canonical(j)!==S.canonical(intent)||S.canonical(r)!==S.canonical(expected))throw Error("V6_LEGACY_REPAIR_RECEIPT_WITNESS");
+  const h=header(),old=get(pk),prior=get(rk);
+  if(prior)return S.canonical(prior)===S.canonical(r)&&old?.kind==="MIRROR_PATH_OBSERVED"&&old.id===r.id&&old.legacyRepairIntent===k;
+  if(!old||old.kind!=="LEGACY_PATH_HINT"||old.path!==e.path||old.objectId!==e.originalId||old.legacyBlob!==e.blob||old.legacyCommit!==e.legacyCommit||old.authority!=="HISTORY_ONLY")return false;
+  const next={kind:"MIRROR_PATH_OBSERVED",path:e.path,id:r.id,parentId:e.parentId,version:r.version,blob:e.blob,sha256:e.sha256,bytes:e.bytes,sourceCommit:e.gitCommit,legacyOrigin:{legacyCommit:old.legacyCommit,legacyBlob:old.legacyBlob,objectId:old.objectId},legacyRepairIntent:k};
+  store.transactionKeys(h.state.revision,[pk,rk],s=>{s.rows[pk]=next;s.rows[rk]=r;s.revision++;return s;});
+  if(S.canonical(get(pk))!==S.canonical(next)||S.canonical(get(rk))!==S.canonical(r))throw Error("V6_LEGACY_REPAIR_RECEIPT_READBACK");return true;
+ }
  function mirrorPathKnown(path){
   const k=pathKey(path),known=get(k);
   if(known&&(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(known.kind)||known.path!==path))throw Error("V6_MIRROR_PATH_COLLISION");
@@ -198,7 +227,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
   if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -239,6 +268,8 @@ function runV6PlacementJournalTests(make,S){
  test("legacy hint cannot be replaced by same bytes at different ID",()=>{let f=fixture(),row={path:gs.path,legacyDriveId:"old",legacyBlob:gs.blob,status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"},plan={authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[row]};return f.j.lock(()=>f.j.rememberLegacyHint(plan,row)&&!f.j.rememberMirrorPath(gs,{...observed,id:"other"})&&f.j.mirrorPathKnown(gs.path).kind==="LEGACY_PATH_HINT");});
  test("legacy hint cannot silently adopt changed blob",()=>{let f=fixture(),row={path:gs.path,legacyDriveId:"old",legacyBlob:"f".repeat(40),status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"},plan={authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[row]};return f.j.lock(()=>f.j.rememberLegacyHint(plan,row)&&!f.j.rememberMirrorPath(gs,observed)&&f.j.mirrorPathKnown(gs.path).legacyBlob===row.legacyBlob);});
  test("adoption retains historical origin and rejects subsequent different ID",()=>{let f=fixture(),row={path:gs.path,legacyDriveId:"old",legacyBlob:gs.blob,status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"},plan={authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[row]};return f.j.lock(()=>f.j.rememberLegacyHint(plan,row)&&f.j.rememberMirrorPath(gs,observed)&&f.j.mirrorPathKnown(gs.path).legacyOrigin.objectId==="old"&&!f.j.rememberMirrorPath(gs,{...observed,id:"other"}));});
+ test("legacy repair durable candidate dispatch and atomic path receipt",()=>{let f=fixture(),path=gs.path,wrong="小說/別處/原稿.txt",row={path,legacyDriveId:"old",legacyBlob:gs.blob,status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"},plan={authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[row]},report={authority:"PRIVATE_LEGACY_REVIEW_ONLY",status:"LEGACY_EXACT_WRONG_LOCATION_CANDIDATE",freshByteReadback:true,comparison:"EXACT_RAW_BYTES",adoptionApproved:false,repairApproved:false,path,observedPath:wrong,gitCommit:gs.commit,legacyCommit:gs.commit,legacyBlob:gs.blob,objectId:"old",expectedParentId:"parent",git:{blob:gs.blob,sha256:gs.sha256,bytes:gs.bytes},drive:{id:"old",parentId:"origin",version:"1",sha256:gs.sha256,bytes:gs.bytes}};
+  let receipt,candidate;f.j.lock(()=>{f.j.rememberLegacyHint(plan,row);candidate=f.j.saveLegacyCandidate(report,gs.mime);const key=f.io.digest(S.canonical(["V6_LEGACY_REPAIR_INTENT",path])),j={key,operation:"G2D_LEGACY_REPAIR",candidateKey:candidate.key,path,name:path.split("/").pop(),parentId:"parent",originalId:"old",originalVersion:"1",originalPath:wrong,blob:gs.blob,sha256:gs.sha256,bytes:gs.bytes,mime:gs.mime,objectId:"repair"};f.j.put(key,j);receipt={kind:"VERIFIED_LEGACY_REPAIR",intentKey:key,candidateKey:candidate.key,path,id:"repair",parentId:"parent",version:"1",originalId:"old",originalPath:wrong,originalVersion:"1",blob:gs.blob,sha256:gs.sha256,bytes:gs.bytes,mime:gs.mime,gitCommit:gs.commit,destinationReadbackVerified:true,destinationLocationVerified:true,originalPreserved:true,canonSelected:false};if(!fail(()=>f.j.recordLegacyRepair(j,candidate,receipt)))throw Error("missing dispatch accepted");const dk=f.io.digest(S.canonical(["V6_LEGACY_REPAIR_DISPATCH",key]));f.j.putLegacyDispatch(dk,{kind:"LEGACY_REPAIR_DISPATCH",key:dk,intentKey:key,candidateKey:candidate.key});if(!f.j.recordLegacyRepair(j,candidate,receipt)||!f.j.recordLegacyRepair(j,candidate,receipt))throw Error("repair receipt");});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>re.getLegacyRepairReceipt(path).id==="repair"&&re.mirrorPathKnown(path).legacyOrigin.objectId==="old"&&re.mirrorPathKnown(path).id==="repair"&&re.get(candidate.key).evidence.originalId==="old");});
  test("unbound legacy hint rejected",()=>{let f=fixture(),row={path:gs.path,legacyDriveId:"old",legacyBlob:gs.blob,status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"};return f.j.lock(()=>fail(()=>f.j.rememberLegacyHint({authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[]},row)));});
  const legacyEntries=Array.from({length:5276},(_,i)=>({path:"小說/合成作品/"+String(i).padStart(4,"0")+".txt",git_blob_sha:gs.blob,drive_id:i<5026?"item"+i:null,status:i<5026?"VERIFIED_DRIVE":i<5063?"DRIVE_MAPPING_PENDING":"EXCLUDED_DERIVED_OR_HISTORY"}));
  function snapshot(entries=legacyEntries){const text=JSON.stringify({schema:1,repository:"Secileya/Novel",source_commit:gs.commit,entries});return {text,digest:digest(text)};}
