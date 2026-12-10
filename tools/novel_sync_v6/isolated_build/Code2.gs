@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 2cc8a05d8548532404b7aab07e30fc6e2e0d4b3c. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source ad9a8dc3a181344b0bd82ff01e978bf3ddb0bc4b. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -1500,7 +1500,14 @@ function createV6Placement(){
    const remember=r=>typeof io.rememberMirrorPath!=="function"||io.rememberMirrorPath(s,r)===true;
    let loc=locate(io,b,s.path);
    if(loc.status==="EXISTS"){
+    const known=typeof io.mirrorPathKnown==="function"?io.mirrorPathKnown(s.path):null;
+    if(known?.kind==="LEGACY_PATH_HINT"&&(known.objectId!==loc.meta.id||known.legacyBlob!==s.blob))return result("LEGACY_IDENTITY_OR_VERSION_REVIEW");
+    if(known?.kind==="MIRROR_PATH_OBSERVED"&&known.id!==loc.meta.id)return result("MIRROR_IDENTITY_REVIEW");
     const receipt=loc.meta.mime===s.mime&&!loc.meta.mime.startsWith("application/vnd.google-apps.")?verifiedDrive(io,b,s,loc):null;
+    if(known?.kind==="LEGACY_PATH_HINT"){
+     if(!receipt)return result("LEGACY_RAW_OR_FORMAT_REVIEW");
+     if(io.currentGitBlob(s.path)!==s.blob||JSON.stringify(ctrl)!==JSON.stringify(io.control(s.path))||JSON.stringify(known)!==JSON.stringify(io.mirrorPathKnown(s.path)))return result("LEGACY_ADOPTION_RECHECK_REQUIRED");
+    }
     if(receipt&&!remember(receipt))return result("MIRROR_PATH_HISTORY_PENDING",{receipt});
     return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):preserveMirrorVersion(io,b,s,r,ctrl,loc);
    }
@@ -1683,6 +1690,12 @@ function runV6PlacementTests(make,scopeAuthority){
   return f;
  }
  test("exact bytes at wrong parent do not satisfy",()=>{let f=fixture();f.add("old","p");let r=E.gitToDrive(f.io,b,s);return r.status==="CORRECT_LOCATION_VERIFIED"&&r.receipt.parentId==="chap"&&f.items.old&&f.writes===1;});
+ test("legacy same ID same blob can adopt without new file",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});let n=0;f.io.rememberMirrorPath=()=>{n++;return true;};return E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&n===1&&f.writes===0;});
+ test("legacy different ID cannot adopt or create alternate",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"other",legacyBlob:s.blob});return E.gitToDrive(f.io,b,s).status==="LEGACY_IDENTITY_OR_VERSION_REVIEW"&&f.writes===0;});
+ test("legacy changed blob held before adoption",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:"f".repeat(40)});return E.gitToDrive(f.io,b,s).status==="LEGACY_IDENTITY_OR_VERSION_REVIEW"&&f.writes===0;});
+ test("legacy wrapper or different raw bytes held",()=>{let f=fixture();f.add("old","chap",[1]);f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});return E.gitToDrive(f.io,b,s).status==="LEGACY_RAW_OR_FORMAT_REVIEW"&&f.writes===0;});
+ test("legacy source change during verification cannot record adoption",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});let read=f.io.readDestination,n=0;f.io.readDestination=id=>{let x=read(id);f.current="e".repeat(40);return x;};f.io.rememberMirrorPath=()=>{n++;return true;};return E.gitToDrive(f.io,b,s).status==="LEGACY_ADOPTION_RECHECK_REQUIRED"&&n===0;});
+ test("existing observed ID replacement held",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"MIRROR_PATH_OBSERVED",id:"other"});return E.gitToDrive(f.io,b,s).status==="MIRROR_IDENTITY_REVIEW"&&f.writes===0;});
  test("existing exact location reused",()=>{let f=fixture();f.add("old","chap");return E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===0;});
  test("source advanced during existing readback",()=>{let f=fixture();f.add("old","chap");let read=f.io.readDestination;f.io.readDestination=id=>{let r=read(id);f.current="e".repeat(40);return r;};return E.gitToDrive(f.io,b,s).status==="HISTORICAL_VERSION_VERIFIED"&&f.writes===0;});
  test("conflict never overwritten",()=>{let f=fixture();f.add("old","chap",[1]);return E.gitToDrive(f.io,b,s).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
