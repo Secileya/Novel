@@ -37,8 +37,9 @@ function createV6PinnedGit(env){
 
 function novelV6PinnedGitFromV3_(maxBytes,budget){
  // Only the original read primitives are reused; no V3 write or schedule entrypoint.
+ const get=v6ImmutableGitReadCache(nsGh_);
  return createV6PinnedGit({repository:NS.repo,maxBytes,
-  get:path=>nsGh_(path),gitBytes:sha=>nsGitBytes_(sha),gitBlob:bytes=>nsSha_(bytes),
+  get,gitBytes:sha=>nsGitBytes_(sha),gitBlob:bytes=>nsSha_(bytes),
   digestBytes:bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),
   reserve:()=>budget.reserve({fetch:1},1000)});
 }
@@ -66,3 +67,25 @@ function runV6PinnedGitTests(make){
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6PinnedGit,runV6PinnedGitTests};if(require.main===module)console.log(JSON.stringify(runV6PinnedGitTests(createV6PinnedGit)));}
+
+/* Commit and nonrecursive tree objects are content-addressed. Never cache
+ * mutable refs, blob payloads or truncated tree responses. Invocation only. */
+function v6ImmutableGitReadCache(get){
+ const cache=new Map();
+ return path=>{
+  const m=/^\/git\/(commits|trees)\/([a-f0-9]{40})$/.exec(path);
+  if(!m)return get(path);
+  if(cache.has(path))return cache.get(path);
+  const value=get(path);
+  if(value?.sha===m[2]&&(m[1]==="commits"||value.truncated===false&&Array.isArray(value.tree))&&cache.size<128)cache.set(path,value);
+  return value;
+ };
+}
+function testV6ImmutableGitReadCache(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},h="a".repeat(40),calls=[],get=p=>{calls.push(p);return {sha:h,truncated:p.includes("trees")?false:undefined,tree:[]};},r=v6ImmutableGitReadCache(get);
+ r("/git/commits/"+h);r("/git/commits/"+h);r("/git/trees/"+h);r("/git/trees/"+h);
+ ok("pinned immutable metadata reused within invocation",calls.length===2);
+ r("/git/ref/heads/main");r("/git/ref/heads/main");ok("live branch head never cached",calls.length===4);
+ let n=0;const t=v6ImmutableGitReadCache(()=>{n++;return {sha:h,truncated:true,tree:[]};});t("/git/trees/"+h);t("/git/trees/"+h);ok("truncated tree never cached",n===2);
+ return out;
+}
