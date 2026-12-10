@@ -77,7 +77,7 @@ function createV6GitWriter(env,b){
   if(!current||current.blob!==wanted||current.sha256!==x.sha256)throw Error("V6_GIT_WRITE_HISTORICAL_REVIEW");
   return {...current,writeCommit:oid,previousCommit:x.expectedHead,previousBlob:prior?prior.blob:null};
  }
- return {head,readGit,readAt:at,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
+ return {head,readGit,readAt:at,inspectAt:entry,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
 }
 
 function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
