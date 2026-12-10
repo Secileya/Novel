@@ -4,9 +4,26 @@ function v6DeltaRoutePolicyPin(S,io,snapshot,policyPin){
  if(!snapshot?.catalogIdentity||!snapshot.ledger||typeof snapshot.ledger.epoch!=="string"||!/^[a-f0-9]{64}$/.test(policyPin||""))throw Error("V6_DELTA_POLICY");
  return io.digest(S.canonical(["V6_DELTA_ROUTE_V1",policyPin,snapshot.ledger.epoch,snapshot.catalogIdentity.artifactPins,snapshot.binding]));
 }
-function createV6DeltaRouteMemo(S,io,core,format,routes,prior={}){
+/* Conservative closure over current parent edges. Deleted/missing parents
+ * are keys too; a newly present ancestor invalidates its dependent sources.
+ * Affected includes changed sources, ancestors and every current descendant. */
+function v6DeltaAffectedIds(rows,diff,maxIds){
+ if(!diff||diff.status!=="DELTA"||!Array.isArray(diff.changedIds)||!Number.isSafeInteger(maxIds)||maxIds<1)return null;
+ const affected=new Set(diff.changedIds);
+ if(affected.size>maxIds)return null;
+ if(!affected.size)return affected;
+ const children=new Map();
+ for(const [id,r] of Object.entries(rows)){
+  if(!r||r.id!==id||!Array.isArray(r.parents))return null;
+  for(const parent of r.parents){if(typeof parent!=="string")return null;if(!children.has(parent))children.set(parent,[]);children.get(parent).push(id);}
+ }
+ const queue=[...affected];
+ for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[]){if(affected.has(child))continue;affected.add(child);if(affected.size>maxIds)return null;queue.push(child);}
+ return affected;
+}
+function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null){
  core.validate(routes);
- const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0};
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),clean=x=>JSON.parse(JSON.stringify(x)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),next=Object.create(null),metaMemo=new WeakMap(),folderMaps=new WeakMap(),stats={routeComputed:0,routeReused:0,formatComputed:0,formatReused:0,uncacheable:0,shardReused:0};
  // Callers supply immutable rows from a single verified snapshot.
  function metaKey(m){
   if(!m||typeof m!=="object"||!validId(m.id))return null;
@@ -30,6 +47,15 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={}){
  }
  function resolve(table,m,folders){
   if(table!==routes){stats.uncacheable++;return core.resolve(table,m,folders);}
+  // The shard diff is bound to the exact prior inventory of this memo.
+  // It covers all current descendants; never use it for an unknown prior row.
+  if(affected instanceof Set&&m&&validId(m.id)&&!affected.has(m.id)&&own(prior,m.id)){
+   if(next[m.id])return next[m.id].route;
+   const old=prior[m.id];
+   if(old&&hex(old.metaKey)&&hex(old.ancestorKey)&&hex(old.key)){
+    next[m.id]=clean(old);metaMemo.set(m,old.metaKey);stats.routeReused++;stats.shardReused++;return next[m.id].route;
+   }
+  }
   const mk=metaKey(m),ak=mk&&lineage(m,folders);
   if(!hex(mk)||!hex(ak)){stats.uncacheable++;return core.resolve(table,m,folders);}
   const key=io.digest(S.canonical([mk,ak])),id=m.id,current=next[id];
@@ -70,10 +96,11 @@ function buildV6DeltaRouteStore(S,io,binding){
   if(m.schema!==1||m.binding!==binding||m.pin!==pin||m.createdAt!==h.createdAt||!int(m.count)||m.count>200000||!Array.isArray(m.shards)||m.shards.length!==N||m.shards.some(x=>x!==null&&!ref(x)))throw Error("V6_DELTA_MANIFEST");
   const rows=Object.create(null);
   for(let i=0;i<N;i++){if(!m.shards[i])continue;const p=read(m.shards[i],MAX);if(p.schema!==1||p.binding!==binding||p.pin!==pin||p.bucket!==i||!p.rows||typeof p.rows!=="object"||Array.isArray(p.rows))throw Error("V6_DELTA_SHARD");for(const [k,r] of Object.entries(p.rows)){validateRow(k,r,i);if(rows[k])throw Error("V6_DELTA_DUPLICATE");rows[k]=r;}}
-  if(Object.keys(rows).length!==m.count)throw Error("V6_DELTA_COUNT");
-  return {status:"REUSE",previous:h,rows,shards:m.shards,createdAt:m.createdAt};
+  if(Object.keys(rows).length!==m.count||m.inventory!==undefined&&m.inventory!==null&&!ref(m.inventory))throw Error("V6_DELTA_COUNT");
+  return {status:"REUSE",previous:h,rows,shards:m.shards,createdAt:m.createdAt,inventory:m.inventory===undefined?null:m.inventory};
  }
- function publish(prior,pin,rows,guard){
+ function publish(prior,pin,rows,guard,inventory=null){
+  if(inventory!==null&&!ref(inventory))throw Error("V6_DELTA_INVENTORY_REF");
   if(!prior||!hex(pin)||!int(prior.createdAt)||!Array.isArray(prior.shards)||prior.shards.length!==N||!rows||Object.keys(rows).length>200000)throw Error("V6_DELTA_PUBLISH");
   const buckets=Array.from({length:N},()=>Object.create(null));
   for(const [k,r] of Object.entries(rows)){const i=bucket(k);validateRow(k,r,i);buckets[i][k]=r;}
@@ -81,8 +108,8 @@ function buildV6DeltaRouteStore(S,io,binding){
   if(pages.some(p=>p&&S.canonical(p).length>MAX))return {status:"BYPASS_CAPACITY",writtenBuckets:0};
   if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:0};
   let changed=0;const shards=pages.map((p,i)=>{const old=prior.shards[i];if(!p){if(old)changed++;return null;}const r=put(p,MAX,old);if(!old||r.id!==old.id)changed++;return r;});
-  if(prior.status==="REUSE"&&!changed)return {status:"UNCHANGED",writtenBuckets:0};
-  const m={schema:1,binding,pin,createdAt:prior.createdAt,count:Object.keys(rows).length,shards},r=put(m,16384);
+  if(prior.status==="REUSE"&&!changed&&(inventory===null||prior.inventory))return {status:"UNCHANGED",writtenBuckets:0};
+  const m={schema:1,binding,pin,createdAt:prior.createdAt,count:Object.keys(rows).length,shards,...(inventory?{inventory}:{})},r=put(m,16384);
   if(!guard()||!same(io.head(scope),prior.previous))return {status:"INPUT_CHANGED",writtenBuckets:changed};
   const h={schema:1,binding,pin,createdAt:prior.createdAt,ref:r};io.setHead(scope,h);if(!same(io.head(scope),h))throw Error("V6_DELTA_POINTER_READBACK");
   return {status:"PUBLISHED",writtenBuckets:changed};
