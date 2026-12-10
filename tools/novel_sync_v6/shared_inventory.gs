@@ -2,7 +2,7 @@
 function v6SharedDriveId(x){return typeof x==="string"&&/^[A-Za-z0-9_-]{1,140}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);}
 function v6SharedFileId(x){return typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x);}
 function v6SharedToken(x){return typeof x==="string"&&x.length>0&&x.length<=4096;}
-function v6SharedCheckpointScope(x){return x==="v6_shared_roster"||typeof x==="string"&&x.startsWith("v6_shared_drive_")&&v6SharedDriveId(x.slice(16));}
+function v6SharedCheckpointScope(x){return x==="v6_shared_roster"||x==="v6_shared_visible"||typeof x==="string"&&x.startsWith("v6_shared_drive_")&&v6SharedDriveId(x.slice(16));}
 function v6SharedProvider(api,core,b){
  // Require actual envelopes before the historical adapter normalizes omitted arrays.
  const envelope=(r,k)=>{if(!r||r.incompleteSearch===true||r[k]!==undefined&&!Array.isArray(r[k]))throw Error("V6_SHARED_PROVIDER_ENVELOPE");return r;};
@@ -166,6 +166,6 @@ function testV6SharedInventory(S,L,D,R){
  f=fixture();f.visible=["A"];f.until(()=>f.drive("A")?.complete);f.changeMode="event";f.until(()=>f.drive("A")?.phase==="RESCAN_REQUIRED");ok("drive change event forces roster reconfirmation",f.roster().phase==="ROSTER"&&!f.drive("A").rosterRefreshRequired);
  f=fixture();f.visible=[];ok("empty terminal roster only observed metadata",f.step().sharedProgress.observed===0&&f.roster().phase==="DISPATCH");ok("empty roster refreshes rather than permanently complete",f.step().freshWholeScope===false&&f.roster().phase==="ROSTER");
  f=fixture();f.visible=["A"];f.listMode="pages";f.until(()=>f.drive("A")?.complete);let rr=v6SharedReviewPage(f.roster(),f.drive("A"),"A",{after:null,limit:1});ok("bounded private review preserves unknown source and ancestry",rr.page[0].status==="SHARED_SOURCE_AI_REVIEW"&&rr.page[0].path.join("/")==="folder/deep"&&rr.page[0].publicAuthorized===false&&rr.nextAfter==="deep");ok("review page continuation pinned",fails(()=>v6SharedReviewPage(f.roster(),f.drive("A"),"A",{after:"deep",limit:1}))&&v6SharedReviewPage(f.roster(),f.drive("A"),"A",{after:"deep",limit:1,rosterRevision:rr.rosterRevision,inventoryRevision:rr.inventoryRevision}).page[0].status==="FOLDER_OBSERVED");
- ok("scope checkpoint tags restricted",v6SharedCheckpointScope("v6_shared_roster")&&v6SharedCheckpointScope("v6_shared_drive_A")&&!v6SharedCheckpointScope("v6_shared_drive_constructor")&&!v6SharedCheckpointScope("v6_shared_anything"));
+ ok("scope checkpoint tags restricted",v6SharedCheckpointScope("v6_shared_roster")&&v6SharedCheckpointScope("v6_shared_visible")&&v6SharedCheckpointScope("v6_shared_drive_A")&&!v6SharedCheckpointScope("v6_shared_drive_constructor")&&!v6SharedCheckpointScope("v6_shared_anything"));
  return out;
 }
