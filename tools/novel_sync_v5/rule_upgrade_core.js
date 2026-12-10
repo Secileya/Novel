@@ -186,6 +186,10 @@ function runRuleTests(C){
  check("verified mirror edition lineage remains separate",C.managedArtifact(mm,mv).status==="PRIVATE_MIRROR_VERSION_VERIFIED");
  check("stripped tags and moved mirror edition retain review identity",C.managedArtifact({...mm,parents:["other"],originMeta:{...mm.originMeta,tags:{}}},mv).status==="MANAGED_ARTIFACT_REVIEW");
  check("edited mirror edition retained for review",C.managedArtifact({...mm,version:"2"},mv).status==="MANAGED_ARTIFACT_REVIEW");
+ const ri={...mi,operation:"G2D_LEGACY_REPAIR",candidateKey:"c".repeat(64),originalId:"old"},rr={...mr,kind:"VERIFIED_LEGACY_REPAIR",candidateKey:ri.candidateKey,originalId:"old",originalPreserved:true,canonSelected:false,destinationReadbackVerified:true,destinationLocationVerified:true},rv={...mv,mirrorReceipts:{mirrorfile:{intent:ri,receipt:rr}}};
+ check("verified repair is a managed mirror not a new source",C.managedArtifact(mm,rv).status==="PRIVATE_MIRROR_REPAIR_VERIFIED");
+ check("reserved repair without receipt cannot become new source",C.managedArtifact({...mm,originMeta:{...mm.originMeta,tags:{}}},{...rv,mirrorReceipts:{mirrorfile:{intent:ri,receipt:null}}}).status==="MANAGED_ARTIFACT_REVIEW");
+ check("moved or stripped repair remains managed",C.managedArtifact({...mm,parents:["other"],originMeta:{...mm.originMeta,tags:{}}},rv).status==="MANAGED_ARTIFACT_REVIEW");
  const nv={nativeVerifiedBinding:true,nativeReceipts:{nativecopy:{objectId:"nativecopy",phase:"COPY_OBSERVED"}}},nm={...stage,id:"nativecopy",mime:"application/vnd.google-apps.document",originMeta:{...stage.originMeta,tags:{}}};
  check("native copy with stripped tags still cannot be a new source",C.managedArtifact(nm,nv).status==="MANAGED_ARTIFACT_REVIEW");
  check("native marker without journal is held",C.managedArtifact({...nm,originMeta:{...nm.originMeta,tags:{novelV6Native:mk}}},null).status==="MANAGED_ARTIFACT_REVIEW");
