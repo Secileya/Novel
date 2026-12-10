@@ -71,12 +71,12 @@ function createV6Pipeline(format,transfer,placement){
   return out(r.status,{readingSaved:r});
  }
  function githubReadingStep(env,job){
-  if(!job||typeof job.sourcePath!=="string"||typeof env.githubReading!=="function")return out("GIT_READING_RUNNER_REQUIRED");
+  if(!job||((typeof job.sourcePath==="string")===(typeof job.indexFolder==="string"))||typeof env.githubReading!=="function")return out("GIT_READING_RUNNER_REQUIRED");
   const r=env.githubReading(job);
   if(!r||r.authority!=="DERIVED_ONLY"||r.overall!=="PARTIAL"||r.renderVerified!==false)throw Error("V6_GIT_READING_PIPELINE_RECEIPT");
   if(["GIT_READING_BYTES_VERIFIED","GIT_READING_CURRENT","GIT_READING_RECOVERED"].includes(r.status)){
-   const p=job.sourcePath,at=p.lastIndexOf("/");
-   if(!p.startsWith("小說/")||!r.path||r.path!==p.slice(0,at)+"/衍生閱讀/"+p.slice(at+1)+".md"||!/^[a-f0-9]{40}$/.test(r.blob||"")||!Array.isArray(r.outline))throw Error("V6_GIT_READING_PIPELINE_IDENTITY");
+   const p=job.sourcePath,folder=job.indexFolder,index=typeof folder==="string",at=index?0:p.lastIndexOf("/"),expected=index?folder+"/衍生閱讀/00_閱讀目錄.md":p.slice(0,at)+"/衍生閱讀/"+p.slice(at+1)+".md";
+   if(!(index?folder:p).startsWith("小說/")||!r.path||r.path!==expected||!/^[a-f0-9]{40}$/.test(r.blob||"")||(index?r.index!==true||!Number.isSafeInteger(r.entries)||r.entries<0:!Array.isArray(r.outline)))throw Error("V6_GIT_READING_PIPELINE_IDENTITY");
   }
   return out(r.status,{githubReading:r});
  }
