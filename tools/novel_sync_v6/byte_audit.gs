@@ -405,5 +405,19 @@ function testV6ByteAuditCandidates(S,core,format){
  x=fixture();x.table.jobs=[explicit,explicit];ok("duplicate approvals fail closed",fails(()=>run(x)));
  x=fixture();x.table.jobs=[explicit];x.tree.tree=[];ok("approved source with missing Git still eligible for measurement",run(x)[0].gitEntry===null);
  x=fixture();x.table.jobs=[{...m,path:"小說/Test/衍生閱讀/原件.txt.md"}];x.tree.tree=[{path:x.table.jobs[0].path,type:"blob",mode:"100644",sha:blob,size:4}];ok("derived reading path not used as source mirror target",run(x).length===0);
+ // Run the production plan and candidate generation through the delta wrappers,
+ // and independently compare every report row and job against the base functions.
+ const digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},io={digest},full=(x,cc=core,ff=format)=>{const plan=createV6LibraryAudit(cc,ff).plan({snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded});return {plan,jobs:v6ByteAuditCandidates(cc,ff,x.snapshot,routes,x.tree,plan,x.table,bindings,x.excluded)};};
+ const compare=(x,prior)=>{const memo=createV6DeltaRouteMemo(S,io,core,format,routes,prior),delta=full(x,memo.core,memo.format),base=full(x);if(S.canonical(delta)!==S.canonical(base))throw Error("delta catalog diverged from full");return {memo,...delta};};
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;
+ let cold=compare(x,{});ok("delta full-plan and candidate cold equivalence",cold.jobs.length===2&&cold.memo.stats.routeComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.doc.version="8";let warm=compare(x,cold.memo.rows());ok("changed Drive source version survives exact catalog comparison",warm.jobs.some(j=>j.kind==="ROUTE"&&j.source.version==="8")&&warm.memo.stats.routeComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.tree.tree[0].sha="c".repeat(40);let gitDelta=compare(x,warm.memo.rows());ok("Git blob change recomputes current candidate while reusing Drive resolution",gitDelta.jobs.every(j=>j.gitEntry.sha==="c".repeat(40))&&gitDelta.memo.stats.routeComputed===0);
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.other={...source,id:"other",name:"121_另一章.txt"};let collision=compare(x,gitDelta.memo.rows());ok("new conflicting chapter invalidates unchanged candidate globally",collision.jobs.every(j=>j.kind!=="ROUTE")&&collision.memo.stats.routeReused>=1);
+ delete x.snapshot.ledger.rows.other;x.snapshot.ledger.rows.doc.originMeta={...owner,shared:true};let permission=compare(x,collision.memo.rows());ok("permission change excludes source in complete candidate generation",permission.jobs.every(j=>j.kind!=="ROUTE"));
+ x=fixture();x.table.autoDrive=autoDrive;const many=x.snapshot.ledger.rows;delete many.doc;
+ for(let i=0;i<1000;i++){const id="doc"+i;many[id]={...source,id,name:String(120+i)+"_章.txt"};}
+ cold=compare(x,{});x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.doc500.version="8";warm=compare(x,cold.memo.rows());
+ ok("1000-file catalog recomputes one route and one format, full result equal",cold.jobs.length===1000&&warm.jobs.length===1000&&warm.memo.stats.routeComputed===1&&warm.memo.stats.routeReused===999&&warm.memo.stats.formatComputed===1&&warm.memo.stats.formatReused===999);
  return out;
 }
