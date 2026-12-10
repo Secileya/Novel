@@ -8,8 +8,23 @@ function v6FreshCatalogPin(S,io,identity,policyPin,head){
  for(const [k,x] of Object.entries(identity.artifactPins))if(!["transfer","placement","native","evidence","reading"].includes(k)||!x||!ref(x.ptr)||!hex(x.seal)||typeof x.scope!=="string"||!x.scope)throw Error("V6_CATALOG_ARTIFACT_PIN");
  return io.digest(S.canonical(["V6_FRESH_CATALOG_V1",identity,policyPin,head]));
 }
+/* Reuse identity only: full current snapshot and original exact catalog pin
+ * remain mandatory for freshness/coverage. Receipts keep exact pointers. */
+function v6FreshCatalogReusePin(S,io,identity,policyPin,head,shards){
+ // Validate exact identity even though a header-only inventory revision
+ // is deliberately ignored in the separate cache identity.
+ v6FreshCatalogPin(S,io,identity,policyPin,head);
+ if(!Array.isArray(shards)||shards.length!==16||shards.some(x=>typeof x!=="string"||!/^[a-f0-9]{64}$/.test(x)))throw Error("V6_CATALOG_SHARD_IDENTITY");
+ return io.digest(S.canonical(["V6_FRESH_CATALOG_SHARD_V1",identity.epoch,shards,identity.artifactPins,policyPin,head]));
+}
 function v6FreshCatalogFromPlan(plan,jobs){
  if(!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||!Array.isArray(plan.rows)||!Array.isArray(jobs))throw Error("V6_CATALOG_PLAN");
+ let metadataRows=plan.rows.length;
+ if(plan.projection!==undefined){
+  const validCount=x=>Number.isSafeInteger(x)&&x>=0&&x<=200000;
+  if(plan.projection!=="BYTE_CANDIDATE_ONLY"||!validCount(plan.metadataRows)||!plan.kinds||!plan.counts||![...Object.values(plan.kinds),...Object.values(plan.counts)].every(validCount)||Object.values(plan.kinds).reduce((a,b)=>a+b,0)!==plan.metadataRows||Object.values(plan.counts).reduce((a,b)=>a+b,0)!==plan.metadataRows||plan.rows.some(r=>!["DRIVE_REPRESENTATION","GIT_PATH"].includes(r.kind))||plan.rows.filter(r=>r.kind==="DRIVE_REPRESENTATION").length!==(plan.kinds.DRIVE_REPRESENTATION||0)||plan.rows.filter(r=>r.kind==="GIT_PATH").length!==(plan.kinds.GIT_PATH||0))throw Error("V6_CATALOG_PROJECTION");
+  metadataRows=plan.metadataRows;
+ }
  const paths=new Set(jobs.filter(j=>j.kind==="MIRROR").map(j=>j.path)),reports=new Map();
  for(const r of plan.rows)if(r.kind==="GIT_PATH"&&paths.has(r.path)){
   if(reports.has(r.path))throw Error("V6_CATALOG_REPORT_DUPLICATE");
@@ -17,7 +32,7 @@ function v6FreshCatalogFromPlan(plan,jobs){
  }
  const approvedRoute=jobs.filter(j=>j.kind==="ROUTE").length,approvedMirror=jobs.length-approvedRoute,routeRows=plan.kinds.DRIVE_REPRESENTATION||0,gitPaths=plan.kinds.GIT_PATH||0;
  if(approvedRoute>routeRows||approvedMirror>gitPaths||reports.size!==approvedMirror)throw Error("V6_CATALOG_DENOMINATOR");
- return {rows:jobs.map(j=>({job:JSON.parse(JSON.stringify(j)),report:j.kind==="MIRROR"?reports.get(j.path):null})),denominators:{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length}};
+ return {rows:jobs.map(j=>({job:JSON.parse(JSON.stringify(j)),report:j.kind==="MIRROR"?reports.get(j.path):null})),denominators:{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows}};
 }
 function buildV6FreshCatalog(S,io,binding){
  const scope="v6_byte_audit_catalog",storage="v6_byte_audit",maxChars=768*1024,maxPages=8,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),ref=x=>x&&id(x.id)&&hex(x.sha256)&&Object.keys(x).sort().join(",")==="id,sha256",same=(a,b)=>S.canonical(a)===S.canonical(b);
