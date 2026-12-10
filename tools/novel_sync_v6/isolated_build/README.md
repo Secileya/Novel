@@ -1,15 +1,24 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：a5f36e6a62c26eccfef364567ca52be9929ccf3d。第三十三批新增逐檔路由與格式差量解析、Git 子樹差量讀取與持久分片更新，更新 Code3，Code1/2 沿用。37 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
+源碼固定提交：4c79e9ab084acd276be3b3f7ef20ce87142ec2a7。第三十四批第一階段完成固定清冊分片差量、依賴閉包、可選正候選重用及容量保護。37 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | f6b40b7ef8f02d564e18b7c67696c611d79b7f1e |
-| Code2.gs | 03a90952d2fe1acb8e9e1d77c86696b5b0e246b9 |
-| Code3.gs | 20076cb38a20a2b18d41ea7e3fbfeb16950338e2 |
+| Code1.gs | ade5032e0d5307e49a96b52c4e17a2dd7f20f986 |
+| Code2.gs | 2bb53accf4ddcdb332ddcbae726166a36a4e9f65 |
+| Code3.gs | aea42478071fff86295ca9782fec8aa9f21a524a |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定 abe197fda5b7782017b269b0aafa4b2c2febe70b 讀回、組合載入 846836 UTF16 units，37 模組順序相符，四個變動模組逐字比對。第三十三批 461/461 相關離線/mock（41 新增、420 回歸；另更新runtime既有測試），非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
+三個分檔固定 42b479c056c7bf784cb8c8e969bda0da2670f2f0，讀回後去除各自生成標頭、按 build.cjs 的標準標頭及雙換行接合，載入 868568 UTF16 units，標準完整 Code.gs SHA256 788c70c9918fc55261cbb3f9987addb8e16ffefa2191f3181831bf08ea65e340。37 模組順序相符；初次完整讀回逐模組核對時發現四個舊生成模組末端少一個 LF，已修正並讀回；此後固定源碼差分僅三個模組，均再次逐字核對。437/437 本輪相關離線/mock（36 新增、401 回歸；既有 runtime 測試另增欄位），不是所有歷史測試重跑或 GAS 真實驗收。不可與舊 V3 或歷史 V5 混用。
+
+## 第三十四批第一階段：清冊分片及候選差量（現行）
+
+- 沿用已固定 checkpoint store，diffRows 比較不可變 manifest 的 16 個 shard digest，只讀有差異的舊分片；現行完整清冊已讀並重驗。變動 ID 及現行父子邊閉包包含新增、移除、移動、改名、父層/缺失祖先、權限變化。舊 manifest/shard 不可讀、epoch 不同、超過變更桶或 ID 界線、圖不完整均回退原 metadata/祖先指紋方式；現行 pointer 改變拒絕，不能重用失效清冊。
+- freshDeltaCatalogEnabled:true 是基礎；freshDeltaShardEnabled:true 單獨啟用分片差量。freshDeltaMaxChangedBuckets 預設 4（1..16），freshDeltaMaxAffectedIds 預設 2048（1..200000），沿用原 6h 完整刷新期限（可配置）。freshDeltaCandidateReuseEnabled:true 另行 opt-in，且須啟用分片差量，才重用曾核定的正候選。未變 source/祖先、原 policy/epoch/artifact pins、當輪完整 claim/report、精確候選描述、rep、Git entry、stage、priority 全部匹配才可重用；未通過當輪報告者不保留候選。
+- 當輪完整 library plan 及 automaticDrive 使用同一 invocation 內的同一 claim index；不跨輪重用權限。Mirror scope policy 單次編譯而非每個 Git 路徑重新驗證。全局碰撞與未解決 route 仍完整重驗；未變動源也可能因新章節競爭而失效。
+- 候選快取與純路由快取共用 16 個 768Ki UTF16 chars 的既有分片；過大桶只剝除該桶正候選，其他桶保留。若純路由仍超限則 BYPASS_CAPACITY，不改 pointer。重複超限無變動不新增 checkpoint；health 僅公開 candidateOmittedBuckets/Rows、shardReused、candidateReused/Computed、changedBuckets、affectedIds 與狀態，無原件路徑或內容。
+- 合成 1000 來源單份修改：與獨立全量 plan/candidate 完全一致，route/format 及正候選皆重用999/重算1；純 route memo 的 digest 呼叫 5005→10。正候選全開的序列化 memo 839031→1494181 UTF16 chars（+78.1%），不含實際 provider 儲存/配額及總時間。固定清冊一桶修改舊 manifest+一個舊 shard 讀2次，同 manifest 讀0次，header-only 舊 manifest 讀1次。四個容量測試涵蓋保留其他桶、重跑無寫入、純路由仍超限；第一版測試資料 doc/other 恰落同桶，改 peer 後通過。沒有額外模組、正式部署、V3、原稿、Canon、實際授權/trigger 或費用變更。
+- 限制：現行清冊、receipts、全局 claim/report、候選枚舉及統計分母仍完整讀取/重組；此版是計算差量和舊分片選擇性讀取，尚非端到端 O(changes)，未完成完整報告分片增量或真實 GAS 配額/吞吐/隔離雙向驗收。候選快取預設關閉，不要求作者安裝中間候選。
 
 ## 現有入口
 
