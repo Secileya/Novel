@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：376c008e22b35423c002fa6318b5c8fd1632af16。第三十一批新增逐工作最新核驗證據索引、固定快照覆蓋統計與獨立排程，更新 Code3，Code1/2 沿用。34 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
+源碼固定提交：41d6006bdcca04b4686c3c095668bae593414473。第三十二批新增固定快照候選目錄重用、精確失效與定期重建，更新 Code2/3，Code1 沿用。35 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
 | Code1.gs | f6b40b7ef8f02d564e18b7c67696c611d79b7f1e |
-| Code2.gs | 0273f8419df5fd26e7dbf97b1b0b24a4d6eb0045 |
-| Code3.gs | 4bd6886b3ecf69f174cfe576b5b8a8f4a0fd5cda |
+| Code2.gs | 03a90952d2fe1acb8e9e1d77c86696b5b0e246b9 |
+| Code3.gs | 387829abfc2b73fcdfbaebf0428e5c69eabdad5f |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定 69a441022bc3d78028227d4e7b9bc6e7235f8024 讀回、組合載入 802209 UTF16 units，34 模組順序相符，三個變動模組逐字比對。第三十一批 400/400 相關離線/mock（27 新增、373 回歸）；非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
+三個分檔固定 3045d1f17309cf17d32b2899374eefb6264fb1ec 讀回、組合載入 815986 UTF16 units，35 模組順序相符，四個變動模組逐字比對。第三十二批 420/420 相關離線/mock（20 新增、400 回歸；另更新runtime既有測試），非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
 
 ## 現有入口
 
@@ -39,6 +39,14 @@
 - novelV6FreshCoverageStep() 或 opt-in runtime lane FRESH_COVERAGE 需既有audit/byteAudit授權及 freshCoverageApproved:true，固定jobs/路由/當前清冊/主分支head/metadata snapshot。每次預設16個桶，可設 freshCoverageBucketsPerStep 為1至16。固定index generation跨輪累計；新index可繼續生成，不混算；完成後若index已更新，下一輪重新統計。若catalog snapshot改變則重開；當前核驗證據查不到、過期、差異、原生匯出一致、包裝payload一致、原始byte一致等分類分開，route的stage另計，未核准的route/git paths另計。
 - coverage complete只表示固定snapshot的桶統計完成，indexAdvanced顯示是否已有更新；freshReadbackNow永遠false。分母為當前核定工作與library audit metadata rows，不是共享Drive或未知來源全庫證明；無新增寫原件、發布、修復或原生完整性權限。
 - 此次仍每輪重讀完整清冊/plan，覆蓋統計需全metadata fingerprint；單項核驗僅生成當次job witness，覆蓋桶只對已索引工作生成witness，未做真實GAS quota/效能測試。每次索引更新新增immutable物件，長期儲存成長及容量上限待量測，不自動清除歷史。
+
+### 第三十二批 固定快照候選目錄重用（opt-in，仍須完整權限重驗）
+
+- fresh_catalog.gs 將核定ROUTE/MIRROR工作、鏡像報告必要ID/count及分母持久保存；只在完整已讀回的清冊manifest指標、各相關artifact manifest/seal、epoch、Git head及policy pin完全一致時重用，避免重取完整Git tree及重算library plan/自動工作候選。空cursor sidecar更新不改immutable manifest，允許重用。任何影響輸入的manifest變更保守重建，不自稱逐項增量。
+- runtime config freshCatalogEnabled:true 才啟用，freshCatalogMaxAgeMs預設21600000（6小時），允許60000至86400000；到期即重建，時計倒退亦失效。immutable manifest及最多8頁、每頁768Ki UTF16 chars，獨立小head，存於已封印v6_byte_audit私有namespace；核定/快照變動、CAS失敗不發布；超出容量繼續原全量候選路徑（BYPASS_CAPACITY）；有效期內損壞的快取fail closed，不靜默視為成功。
+- BYTE_AUDIT / FRESH_COVERAGE使用同一目錄，健康狀態記錄catalogStatus；coverage固定metadataSnapshotDigest改用經完整驗證的catalog pin，避免全清冊再序列化雜湊。所有實際逐檔核驗、固定控制檔讀取、完整claim ledger/receipts讀取、provider changes/roster guard、實際版本與bytes核對維持。沒有新增資料寫入/公開/修復授權。
+- readV6ArtifactBindings(withReceipts) 從原先header+full重讀manifest改為一次完整讀取（mock一份journal 18→17 object reads），回傳精確catalogPins並核pointer未變動。20次相同合成快照測試中，候選目錄讀40物件、tree/plan重算0次（僅純核心mock，並非GAS配額實測）。
+- 仍需每輪載入完整claim ledger和artifact資料並重驗，目錄未命中仍全量規則重算；cache pages會增加私人不可變checkpoint量，長期容量、cache hit實際比率和GAS效能未測。後續須做真正差量claim/工作目錄更新與低成本完整校驗，不能把本次視為完成全部效能優化。
 
 ## 安裝前必要條件（本輪不安裝）
 
