@@ -48,15 +48,70 @@ function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,
  if(jobs.length>100000)throw Error("V6_BYTE_AUDIT_JOB_LIMIT");
  return jobs;
 }
-function v6ByteAuditSelect(jobs,prior,pin){
+/* One validated/sorted current catalog per invocation. A successful commit
+ * advances the durable cursor; the invocation-local exclusion set avoids
+ * measuring one job twice in the same batch. */
+function v6PrepareByteAuditSelection(jobs,pin){
  if(!Array.isArray(jobs)||jobs.length>100000||typeof pin!=="string"||!/^[a-f0-9]{64}$/.test(pin))throw Error("V6_BYTE_AUDIT_SELECTION");
  const by=new Map();for(const j of jobs){if(!j||typeof j.key!=="string"||by.has(j.key)||![0,1].includes(j.priority))throw Error("V6_BYTE_AUDIT_JOB");by.set(j.key,j);}
- if(!jobs.length)return null;
- const state=prior?.pin===pin?prior:{pin,dispatches:0,all:null,review:null};
- if(!Number.isSafeInteger(state.dispatches)||state.dispatches<0||![state.all,state.review].every(x=>x===null||typeof x==="string"))throw Error("V6_BYTE_AUDIT_CURSOR");
- const keys=[...by.keys()].sort(),review=keys.filter(k=>by.get(k).priority===0),lane=state.dispatches%4===3||!review.length?"all":"review",pool=lane==="all"?keys:review,k=pool.find(k=>state[lane]===null||k>state[lane])||pool[0];
- if(!Number.isSafeInteger(state.dispatches+1))throw Error("V6_BYTE_AUDIT_CURSOR");
- return {job:by.get(k),cursor:{...state,[lane]:k,dispatches:state.dispatches+1}};
+ const keys=[...by.keys()].sort(),review=keys.filter(k=>by.get(k).priority===0);
+ function after(pool,last,seen){
+  if(!pool.length)return null;
+  let lo=0,hi=pool.length;
+  if(last!==null)while(lo<hi){const mid=(lo+hi)>>>1;if(pool[mid]<=last)lo=mid+1;else hi=mid;}
+  for(let i=0;i<pool.length;i++){const k=pool[(lo+i)%pool.length];if(!seen.has(k))return k;}
+  return null;
+ }
+ return {size:keys.length,choose(prior,seen=new Set()){
+  if(!(seen instanceof Set))throw Error("V6_BYTE_AUDIT_BATCH_SEEN");
+  if(!keys.length)return null;
+  const state=prior?.pin===pin?prior:{pin,dispatches:0,all:null,review:null};
+  if(!Number.isSafeInteger(state.dispatches)||state.dispatches<0||![state.all,state.review].every(x=>x===null||typeof x==="string"))throw Error("V6_BYTE_AUDIT_CURSOR");
+  let lane=state.dispatches%4===3?"all":"review",k=lane==="review"?after(review,state.review,seen):null;
+  if(k===null){lane="all";k=after(keys,state.all,seen);}
+  if(k===null)return null;
+  if(!Number.isSafeInteger(state.dispatches+1))throw Error("V6_BYTE_AUDIT_CURSOR");
+  return {job:by.get(k),cursor:{...state,[lane]:k,dispatches:state.dispatches+1}};
+ }};
+}
+function v6ByteAuditSelect(jobs,prior,pin){return v6PrepareByteAuditSelection(jobs,pin).choose(prior);}
+function v6ByteAuditBatchLimit(cfg){
+ const n=cfg.byteAuditBatchSize===undefined?1:cfg.byteAuditBatchSize;
+ if(!Number.isSafeInteger(n)||n<1||n>8)throw Error("V6_BYTE_AUDIT_BATCH_CONFIG");
+ return n;
+}
+/* No second journal or batch commit. Each successful record uses the existing
+ * journal/index joint publication. Stop at the first uncertain outcome;
+ * an interrupted job is never claimed complete by this invocation. */
+function v6RunByteAuditBatch(journal,jobs,pin,limit,env){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>8||!env||["reserve","measure","now","witnessFor","guard"].some(k=>typeof env[k]!=="function"))throw Error("V6_BYTE_AUDIT_BATCH_CONFIG");
+ const next=journal.prepare(jobs,pin),seen=new Set();let last=null,attempted=0,measured=0,reviewed=0,firstSequence=null;
+ const summary=(status,stop,retryAt=0)=>({status,overall:"PARTIAL",...(last?{byteAudit:last.byteAudit}:{}),...(retryAt>0?{retryAt}:{}),byteBatch:{limit,candidates:jobs.length,attempted,committed:seen.size,measured,reviewed,firstSequence,lastSequence:last?.byteAudit?.sequence??null,stop}});
+ if(!jobs.length)return summary("NO_APPROVED_BYTE_AUDIT_JOBS","NO_JOBS");
+ while(seen.size<limit&&seen.size<jobs.length){
+  try{
+   // Fresh journal head (and previous event integrity) for every dispatch.
+   const chosen=next(seen);if(!chosen)break;
+   env.reserve();
+   const job={...chosen.job};job.witness=env.witnessFor(job);
+   attempted++;
+   const result=env.measure(job);
+   if(!result||/CHANGED$/.test(result.status))return summary("BYTE_AUDIT_INPUT_CHANGED","INPUT_CHANGED");
+   const committed=journal.record({...chosen,job},result,env.now(),env.guard);
+   if(committed.status!=="BYTE_AUDIT_RECORDED")return summary("BYTE_AUDIT_INPUT_CHANGED","INPUT_CHANGED");
+   const seq=committed.byteAudit?.sequence;
+   if(!Number.isSafeInteger(seq)||seq<1||last&&seq!==last.byteAudit.sequence+1)throw Error("V6_BYTE_AUDIT_BATCH_SEQUENCE");
+   if(firstSequence===null)firstSequence=seq;
+   last=committed;seen.add(job.key);
+   if(result.freshByteReadback===true)measured++;else reviewed++;
+  }catch(e){
+   if(!seen.size)throw e;
+   // Prior records are durable; never retry an ambiguous current publication.
+   if(e?.v5Deferred)return summary("BYTE_AUDIT_BATCH_DEFERRED","BUDGET_OR_PROVIDER",Number(e.retryAt)||0);
+   return summary("BYTE_AUDIT_BATCH_REVIEW_REQUIRED","EXECUTION_REVIEW");
+  }
+ }
+ return summary(seen.size?"BYTE_AUDIT_RECORDED":"NO_APPROVED_BYTE_AUDIT_JOBS",seen.size===jobs.length?"ALL_CANDIDATES_VISITED":"BATCH_LIMIT");
 }
 function verifyV6FreshBytes(env,job,head){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),same=(x,y)=>env.canonical(JSON.parse(JSON.stringify(x)))===env.canonical(JSON.parse(JSON.stringify(y))),path=job.kind==="ROUTE"?job.rep.path:job.path;
@@ -195,7 +250,8 @@ function buildV6ByteAuditJournal(S,io,b){
   const n={schema:1,binding,sequence:0,cursor:null,ref:null};io.setHead(scope+"_binding",{digest:binding});io.setHead(scope,n);
   if(!same(head(),n))throw Error("V6_BYTE_AUDIT_INIT_READBACK");return true;
  }
- function select(jobs,pin){const h=head();if(!h)throw Error("V6_BYTE_AUDIT_INITIALIZATION_REQUIRED");const chosen=v6ByteAuditSelect(jobs,h.cursor,pin);return chosen?{...chosen,previous:h}:null;}
+ function prepare(jobs,pin){const prepared=v6PrepareByteAuditSelection(jobs,pin);return (seen=new Set())=>{const h=head();if(!h)throw Error("V6_BYTE_AUDIT_INITIALIZATION_REQUIRED");const chosen=prepared.choose(h.cursor,seen);return chosen?{...chosen,previous:h}:null;};}
+ function select(jobs,pin){return prepare(jobs,pin)();}
  function record(selected,result,observedAt,guard){
   const h=head();
   if(!selected||!same(h,selected.previous)||!h||!hex(selected.job.key)||!hex(selected.cursor.pin)||![selected.cursor.all,selected.cursor.review].includes(selected.job.key)||result?.authority!=="PRIVATE_BYTE_DIAGNOSTIC_ONLY"||result.overall!=="PARTIAL"||result.publicationAuthority!=="NOT_ASSESSED"||result.nativeBundleComplete!==false||!Number.isSafeInteger(observedAt)||observedAt<0)throw Error("V6_BYTE_AUDIT_COMMIT_INPUT");
@@ -218,13 +274,14 @@ function buildV6ByteAuditJournal(S,io,b){
  function latestFor(key){const h=head(),entry=h&&index.lookup(h.indexRef||null,h.sequence,key);if(!entry)return null;const r=load(entry.record);if(r.jobKey!==key||r.jobWitness!==entry.witness||r.policyPin!==entry.policyPin||r.sequence!==entry.sequence||r.observedAt!==entry.observedAt||r.result.kind!==entry.kind||r.result.freshByteReadback!==entry.freshByteReadback||v6FreshIndexedClass(r.result)!==entry.classification)throw Error("V6_FRESH_INDEX_EVENT_MISMATCH");return {entry,record:r,authority:"PRIVATE_HISTORICAL_EVIDENCE_ONLY",freshReadbackNow:false};}
  function coverage(jobs,pin,denominators,guard,limit,context,witnessFor){const h=head();if(!h)throw Error("V6_BYTE_AUDIT_INITIALIZATION_REQUIRED");return buildV6FreshCoverage(S,io,binding,index).step(h,jobs,pin,denominators,guard,limit,context,witnessFor);}
  function coverageLatest(){const h=head(),r=buildV6FreshCoverage(S,io,binding,index).load()?.record;if(!r)return null;return {authority:"PRIVATE_HISTORICAL_COVERAGE_ONLY",overall:"PARTIAL",freshReadbackNow:false,currentCatalogRechecked:false,indexAdvanced:h?.sequence!==r.indexSequence,record:r};}
- return {init,select,record,latest,previous,latestFor,coverage,coverageLatest,head};
+ return {init,select,prepare,record,latest,previous,latestFor,coverage,coverageLatest,head};
 }
 
 function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,b=cfg.bindings,read=k=>JSON.parse(props.getProperty(k)||"null"),same=(x,y)=>S.canonical(x)===S.canonical(y),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),out=status=>({status,overall:"PARTIAL"});
  if(cfg.byteAuditApproved!==true||cfg.auditApproved!==true)return out("BYTE_AUDIT_APPROVAL_REQUIRED");
  if(coverageOnly&&cfg.freshCoverageApproved!==true)return out("FRESH_COVERAGE_APPROVAL_REQUIRED");
+ const batchLimit=coverageOnly?1:v6ByteAuditBatchLimit(cfg);
  if(!b.git||b.git.repository!=="Secileya/Novel"||b.git.branch!=="main"||!inv||inv.writerId!==cfg.writerId||inv.rootId!==b.transfer.rootId||!same(inv.v6TransferBinding,b.transfer)||!same(inv.v6PlacementBinding,b.placement)||!same(inv.v6NativeBinding||null,b.native||null)||!same(inv.v6NativeEvidenceBinding||null,b.nativeEvidence||null))throw Error("V6_BYTE_AUDIT_BINDINGS");
  const limit=Math.min(8*1024*1024,b.transfer.maxBytes,b.placement.maxBytes,b.git.maxBytes),maxBytes=cfg.byteAuditMaxBytes===undefined?Math.min(4*1024*1024,limit):cfg.byteAuditMaxBytes;
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>limit)throw Error("V6_BYTE_AUDIT_BUDGET");
@@ -294,8 +351,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
    if(!Number.isSafeInteger(buckets)||buckets<1||buckets>16)throw Error("V6_FRESH_COVERAGE_BATCH");
    return {...journal.coverage(jobs,pin,catalog.denominators,guard,buckets,context,witnessFor),catalogStatus,...(deltaMetrics?{deltaMetrics}:{})};
   }
-  const selected=journal.select(jobs,pin);if(!selected)return {...out("NO_APPROVED_BYTE_AUDIT_JOBS"),catalogStatus,...(deltaMetrics?{deltaMetrics}:{})};
-  const job=selected.job;job.witness=witnessFor(job);
+  if(!jobs.length)return {...out("NO_APPROVED_BYTE_AUDIT_JOBS"),catalogStatus,...(deltaMetrics?{deltaMetrics}:{})};
   // Mutation methods exist on reused adapters but the verifier receives only
   // explicitly selected read methods and a journal that rejects writes.
   const readOnly={lock:()=>{throw Error("V6_BYTE_AUDIT_NESTED_LOCK");},get:()=>{throw Error("V6_BYTE_AUDIT_NO_JOURNAL");},put:()=>{throw Error("V6_BYTE_AUDIT_READ_ONLY");}},privateIO=novelV6GasPrivateIO_({read:()=>null},readOnly,budget),mirrorIO=novelV6DrivePlacementIO_(b.placement,{read:()=>null},readOnly,budget,git);
@@ -311,12 +367,14 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
    return createV6Placement().locate(io,b.placement,path);
   };
   const env={canonical:S.canonical,maxBytes,writerId:cfg.writerId,privateFolderId:b.transfer.folderId,digestBytes:privateIO.digestBytes,head:git.head,authorized:guard,sourceMeta:id=>privateIO.meta(id,true),ownerOnly,readSource:(m,rep)=>privateIO.readSource(m,rep,{...b.transfer,maxBytes}),privateBindingValid:()=>privateIO.checkBinding(b.transfer),readStage:id=>privateIO.readPrivate(id,{...b.transfer,maxBytes}),locateGit:git.locate,readGit:p=>nsGitBytes_(p.blob),gitBlob:git.gitBlob,locateMirror,readMirror:mirrorIO.readDestination,...(cfg.nativeMirrorTextAuditApproved===true?{readNativeMirror:m=>privateIO.readSource(m,{method:"EXPORT",key:"NATIVE_TEXT",mime:"text/plain"},{...b.transfer,maxBytes})}:{})};
-  budget.reserve({fetch:30,drive:30,blob:9},12000);
+  const measure=job=>{
   let result;
   try{result=verifyV6FreshBytes(env,job,head);}
-  catch(e){if(e?.v5Deferred)throw e;if(!guard())return out("BYTE_AUDIT_INPUT_CHANGED");result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",kind:job.kind,path:job.rep?.path||job.path,gitCommit:head,sourceId:job.source?.id||null,sourceVersion:job.source?.version||null,representation:job.rep?.key||"DIRECT",mime:job.rep?.mime||job.mime,source:null,git:null,stage:null,mirror:null,routeComparison:null,stageComparison:null,mirrorComparison:null,freshByteReadback:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,status:"BYTE_AUDIT_READ_REVIEW",observed:false};}
-  if(/CHANGED$/.test(result.status)||!v6FreshMeasuredIdentityMatches(job,snap,byPath.get(job.path),result))return out("BYTE_AUDIT_INPUT_CHANGED");
-  return {...journal.record(selected,result,Date.now(),guard),catalogStatus,...(deltaMetrics?{deltaMetrics}:{})};
+  catch(e){if(e?.v5Deferred)throw e;if(!guard())return null;result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",kind:job.kind,path:job.rep?.path||job.path,gitCommit:head,sourceId:job.source?.id||null,sourceVersion:job.source?.version||null,representation:job.rep?.key||"DIRECT",mime:job.rep?.mime||job.mime,source:null,git:null,stage:null,mirror:null,routeComparison:null,stageComparison:null,mirrorComparison:null,freshByteReadback:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,status:"BYTE_AUDIT_READ_REVIEW",observed:false};}
+  if(/CHANGED$/.test(result.status)||!v6FreshMeasuredIdentityMatches(job,snap,byPath.get(job.path),result))return null;
+  return result;
+  };
+  return {...v6RunByteAuditBatch(journal,jobs,pin,batchLimit,{reserve:()=>budget.reserve({fetch:30,drive:30,blob:9},12000),measure,witnessFor,now:()=>Date.now(),guard}),catalogStatus,...(deltaMetrics?{deltaMetrics}:{})};
  }finally{held=false;}});
 }
 function novelV6FreshEvidenceLatest(jobKey){return novelV6ByteAuditRead_(j=>j.latestFor(jobKey));}
