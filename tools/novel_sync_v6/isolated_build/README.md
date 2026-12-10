@@ -1,17 +1,28 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：b3d79eee866c32053d793df38b177a7070f24f3b。第三十五批第一階段完成 BYTE_AUDIT 有界多工作派工、逐筆持久證據及批次健康資訊。37 個允許模組；生成分檔不是另一份維護源碼。
+源碼固定提交：80c09335328a7dc4ee8971577c34a849ecea2ca4。第三十五批第二階段完成 DRIVE 私有保全及 MIRROR 私人鏡像有界批量派工、持久索引續跑及鎖內 manifest 重用。37 個允許模組；生成分檔不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | dafb3f73dfd1b46e3920bd384e2609a4fde4a0b5 |
-| Code2.gs | 4b91015491b9d69b03778d5770de77d22a955254 |
-| Code3.gs | 0d9b8010f93cf242757f968cf6b7af910b87f7d6 |
+| Code1.gs | 3d1c370104827b48fdbc5b479dba5529e30dca7a |
+| Code2.gs | c7302f644916657d328e4a56a98fda9c880f2fdf |
+| Code3.gs | 7bb6973f4eb9df13dc732cd8f35e4c7a52870ed8 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-固定生成 99aedd1adf945ae157e0c273e6fb671b09f1c935；三分檔讀回後按 build.cjs 標準標頭與模組雙換行接合，895563 UTF16 units，標準 Code.gs SHA256 99dda3a1d4d545c3209666fa14ac4b1fb3241217151a54d9b06f9f482f72c4ec。37 模組順序相符，2 變動模組逐字一致，未變動模組沿用上一批已核對內容。489/489 本輪相關離線/mock（22 新增、467 回歸）。非全部歷史測試重跑、真實 GAS 或部署驗收。不可與舊 V3 或歷史 V5 混用。
+固定生成 06caf5eea09f76c7a6f1c16e92edc5cfd150af6a；三分檔讀回以 build.cjs 標準標頭與模組雙換行接合，920110 UTF16 units，標準 Code.gs SHA256 29d439ce26d3a93ee8fd436b920b3b27e1b512d8787754115304f91739b355c1。37 模組順序一致，4 變動模組逐字核對，未變動模組沿用上一批已核對內容。580/580 本輪相關離線/mock（36 新增、489 前批回歸及55既有 journal/transfer/mirror adapter 測試）。非全部歷史測試、真實 GAS 或部署驗收。不可與舊 V3 或歷史 V5 混用。
 
-## 第三十五批第一階段（現行）
+## 第三十五批第二階段（現行）
+
+- driveBatchSize、mirrorBatchSize 預設1；整數1..4，超過1須 workIndexEnabled:true。DRIVE 若 publicWritesEnabled:true 強制回單筆，不能以私有批次跨 Git 公開寫入。MIRROR 為私人鏡像。BYTE_AUDIT/FRESH_COVERAGE、其他 lane 不變；不增加既有時間及服務呼叫預算。
+- v6RunWorkBatch 使用原單筆 novelV6RunLaneOnce_、實際 pipeline、journal 和工作索引。逐筆重新讀控制、候選及授權、實際來源/目標、收據與索引；每筆先保留原 reservation/ATTEMPT_PENDING，完成既有讀回及 queue.finish 才增加 settled。verified 指當輪原有 pipeline 私有保全/正確鏡像證據，不等於全庫、公開或原生格式驗收。已驗證的 stage 可獨立存在於尚未完成索引的工作，不能提前宣稱批次已結算。
+- 批次固定 runtime/inventory/控制 binding properties 與 jobs digest；MIRROR 另固定整個 Git head，實際控制及提交索引前再驗。DRIVE 自動發現重新查完整現行清冊，未追上即停止；index refresh 獨立執行，下一輪才可派工。MIRROR 沿既有有期限的持久候選 cache，可在 head/policy 不變時重用發現結果。每筆不得盲用上一筆快照；設定、Git、權限、讀回、配額、碰撞或不確定寫入異常停止，保留已提交工作及未結算預留，後續按舊持久規則恢復。不在批次內重試不確定寫入。已嘗試 key 僅在同次 invocation 排除，完整候選清冊與分母不變。
+- 既有 privateRead/mirror control 加 runtime config 現行核對，鏡像 source/folder 路徑重核仍保留。健康狀態 workBatch 僅 limit/attempted/settled/verified/lastStatus/stop，驗數值及狀態；一般 lane 輪轉、冷卻與預留不變。
+- checkpoint_store.js 新增 withPinnedManifest：限同一 store instance、同一排他寫入鎖 callback，第一次完整摘要核驗後重用 manifest，前後確認 exact pointer；每次選定 shard 仍實際讀取、摘要核對及身份驗證；自身成功提交後只接受已讀回的新 manifest，跨鎖丟棄，不快取 shard bytes、不跨 invocation。transfer_journal、placement_journal、workIndex 已接入；舊 V5 預設行為未變。未阻止不受同一 writer lock 約束的外部修改，跨鎖重新驗證。
+- 實際核心＋mock：四份私有保全及四份鏡像皆獨立結算；鏡像4筆只發現候選一次。失去第2筆 create response，保留已建立物件與持久 intent/預留，重開不再建立同一物件。版本變更、撤權、預算、清冊重整、未結算收據、重複派工、已完成 recheck 等23新測試；鎖內 manifest 10、runtime health 3 新測試。
+- 暖啟動 checkpoint get 計數（未含其他 provider calls）：DRIVE 新49→34、既有32→25；MIRROR 新76→54、既有37→28。冷啟動含初始化分別65→50及89→67；持久物件寫入數不變。實際 Drive/Blob 配額、延遲、控制讀取、完整清冊/receipt 成本另計；既有80 blob限額下多筆新增仍可能只完成一筆，四筆為上限而非吞吐保證。沒有真實 GAS 驗收，不提高配額或額外費用。
+- 下一批回到全庫缺口，優先查 shared Drive 實際範圍及 metadata/權限鏈路，再處理 native/Office、閱讀品質、真實隔離雙向驗收與正式部署門檻。勿無限增加 cache 取代真正驗收；不要求作者安裝中間候選。
+
+## 第三十五批第一階段（歷史）
 
 - byteAuditBatchSize 預設1，明確設定整數1..8 才允許多筆；未增加現有75秒合作式預算或服務呼叫限額。僅適用 BYTE_AUDIT，FRESH_COVERAGE 仍為獨立固定快照桶統計，DRIVE/MIRROR 實際寫入不套用此唯讀批次。
 - v6PrepareByteAuditSelection 在一次 invocation 驗證、排序同一份現行候選目錄；沿既有公平游標派工，同批次排除已成功提交鍵，review pool 用完則選 all。單筆模式100次派工與舊選擇器逐項對照一致。無新的跨 invocation 快取授權或私有 scope。
