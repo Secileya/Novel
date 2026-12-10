@@ -135,13 +135,17 @@ function testV6Runtime(make){
  let batch=f.tick();ok("partial byte batch preserves committed count and provider cooldown with redacted health",batch.health.byteBatch.committed===2&&batch.health.byteBatch.reviewed===1&&batch.health.byteAudit.sequence===11&&batch.health.retryAt>=9000&&!JSON.stringify(f.s).includes("private"));
  ok("batch yields to next ordinary lane",f.tick().lane==="INVENTORY");
  f.now=1000000;f.env.run=()=>({status:"STEP_OK",byteBatch:{limit:4,candidates:1,attempted:9,committed:9,measured:9,reviewed:0,firstSequence:1,lastSequence:9,stop:"BATCH_LIMIT"}});batch=f.tick();ok("invalid batch counts not retained as health",batch.lane==="BYTE_AUDIT"&&batch.health.byteBatch===null);
+ f=fixture();f.cfg.lanes=["DRIVE","INVENTORY"];f.env.run=k=>k==="DRIVE"?{status:"WORK_BATCH_DEFERRED",retryAt:9000,workBatch:{limit:4,attempted:3,settled:2,verified:1,lastStatus:"PRIVATE_VERIFIED_PLACEMENT_PENDING",stop:"BUDGET_OR_PROVIDER",secret:"private"}}:{status:"STEP_OK"};
+ let work=f.tick();ok("write batch health preserves settled counts and redacts identities",work.health.workBatch.settled===2&&work.health.workBatch.verified===1&&work.health.retryAt>=9000&&!JSON.stringify(f.s).includes("private"));
+ ok("write batch yields to inventory lane",f.tick().lane==="INVENTORY");
+ f.now=1000000;f.env.run=()=>({status:"STEP_OK",workBatch:{limit:4,attempted:1,settled:2,verified:2,lastStatus:"BAD",stop:"BATCH_LIMIT"}});work=f.tick();ok("invalid batch counts rejected in runtime health",work.lane==="DRIVE"&&work.health.workBatch===null);
  f=fixture();f.cfg.lanes=["BYTE_AUDIT","FRESH_COVERAGE","INVENTORY"];f.env.run=k=>k==="FRESH_COVERAGE"?{status:"FRESH_COVERAGE_PAGE_RECORDED",coverage:{next:8,totalBuckets:256,processed:3,total:20,indexSequence:5,latestSequence:7,complete:false,indexAdvanced:true,privatePath:"secret"},catalogStatus:"HIT",deltaMetrics:{routeComputed:1,routeReused:999,shardReused:999,candidateReused:999,candidateOmittedBuckets:1,candidateOmittedRows:4,changedBuckets:1,affectedIds:1,reportRows:2,metadataRows:1002,reportMode:"BYTE_CANDIDATE_ONLY",shardStatus:"DELTA",gitStatus:"ROOT_REUSED",privatePath:"secret"}}:{status:"STEP_OK"};f.tick();const cv=f.tick();ok("fresh coverage has independent fair slot and redacted historical progress",cv.lane==="FRESH_COVERAGE"&&cv.health.freshCoverage.processed===3&&cv.health.freshCoverage.indexAdvanced===true&&cv.health.catalogStatus==="HIT"&&cv.health.deltaMetrics.routeReused===999&&cv.health.deltaMetrics.candidateReused===999&&cv.health.deltaMetrics.candidateOmittedBuckets===1&&cv.health.deltaMetrics.candidateOmittedRows===4&&cv.health.deltaMetrics.changedBuckets===1&&cv.health.deltaMetrics.reportRows===2&&cv.health.deltaMetrics.metadataRows===1002&&cv.health.deltaMetrics.reportMode==="BYTE_CANDIDATE_ONLY"&&cv.health.deltaMetrics.shardStatus==="DELTA"&&cv.health.deltaMetrics.gitStatus==="ROOT_REUSED"&&!cv.health.freshCoverage.freshReadbackNow&&!JSON.stringify(f.s).includes("secret")&&f.tick().lane==="INVENTORY");
  return out;
 }
 
 function v6WorkBatchLimit(cfg,lane){
  if(!["DRIVE","MIRROR"].includes(lane))return 1;
- const n=cfg[lane==="DRIVE"?"driveBatchSize":"mirrorBatchSize"]??1;
+ const value=cfg[lane==="DRIVE"?"driveBatchSize":"mirrorBatchSize"],n=value===undefined?1:value;
  if(!Number.isSafeInteger(n)||n<1||n>4||n>1&&cfg.workIndexEnabled!==true)throw Error("V6_WORK_BATCH_CONFIG");
  // Never carry a public placement grant into a multi-work invocation.
  return lane==="DRIVE"&&cfg.publicWritesEnabled===true?1:n;
@@ -677,6 +681,73 @@ function testV6WorkIndex(S){
  p=f.select([job("a","2")],1006);const oldAttempt=p;ok("Drive interruption keeps retryable reservation",fails(()=>f.select([job("a","2")],1007)));
  p=f.select([job("a","2")],601007);ok("Drive expired reservation can retry, old completion rejected",p.job.sourceVersion==="2"&&fails(()=>f.finish(oldAttempt,receipt(oldAttempt.job),false,601008)));
  f=fixture("DRIVE",true);f.select([job("a")]);p=f.select([job("a")],1001);f.finish(p,receipt(p.job),false,1002);ok("Drive removed scope never dispatched",f.select([],1003).refreshed&&f.select([],1004).job===null);
+ return out;
+}
+
+function testV6WorkBatch(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);},raw=[0,255,13,10,228,184,173],H=digest(JSON.stringify(raw)),D="a".repeat(64),G="b".repeat(40),C="c".repeat(40),mime="text/plain",b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"placement",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true},t={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"transfer",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024,allowInitialize:true};
+ const path=id=>"小說/Test/"+id+".txt",folder=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",trashed:false,ownedByMe:true,shared:false,version:"1"});
+ const makeJobs=lane=>Array.from({length:4},(_,i)=>lane==="DRIVE"?{lane,sourceId:"doc"+i,sourceVersion:"1",representation:"RAW",autoRouteKey:"r",autoPath:path("doc"+i),publicPlacementRequested:false,privateApproved:true}:{lane,path:path("doc"+i),mime,autoMirrorBlob:G,autoMirrorSize:raw.length,privateMirrorApproved:true});
+ function fixture(lane){
+  const f={now:1000,heads:new Map(),objects:new Map(),raws:new Map(),items:{mirror:folder("mirror","小說","root"),p:folder("p","Test","mirror")},data:{},seq:0,alloc:0,attempt:0,pending:null,locked:false,jobs:makeJobs(lane),active:true,approved:true,head:C,policy:D,privateWrites:0,mirrorWrites:0,publicWrites:0,discoveries:0,reserves:0,steps:0,selected:[],settled:[],controls:0,breakAfter:null,failWriteAt:null,failReserveAt:null,sourceChangeAt:null,revokedAt:null,staleHeadAt:null,finishBlockedAt:null,forceDue:false};
+  f.sources=Object.fromEntries(makeJobs("DRIVE").map(j=>[j.sourceId,{id:j.sourceId,version:"1",name:j.sourceId+".txt",mime,parents:["src"],trashed:false,ownedByMe:true,shared:false,canDownload:true,size:String(raw.length)}]));
+  const storage={digest,lock:fn=>{if(f.locked)throw Error("nested lock");f.locked=true;try{return fn();}finally{f.locked=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,JSON.parse(JSON.stringify(v))),put:(scope,v)=>{const id="obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
+  const reservation=lane==="DRIVE"?{read:()=>f.pending,write:v=>{f.pending=JSON.parse(JSON.stringify(v))},clear:()=>{f.pending=null}}:null;
+  const queue=()=>buildV6WorkIndex(S,storage,b,lane,reservation);
+  const cache=()=>lane==="MIRROR"?{head:f.head,maxBytes:1024,discover:()=>{f.discoveries++;return {jobs:f.jobs,reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:0}}}}:null;
+  const select=ctx=>storage.lock(()=>queue().select(lane==="DRIVE"?f.jobs:[],f.policy,1,false,f.now,"attempt"+(++f.attempt),true,cache(),ctx?.seen||null));
+  f.select=select;
+  const pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
+  if(lane==="DRIVE"){const first=select();if(!first.refreshed||first.job)throw Error("DRIVE_INDEX_REFRESH");}
+  f.step=ctx=>{
+   f.steps++;const picked=select(ctx);if(!picked.job)return {status:picked.refreshed?"WORK_INDEX_REFRESHED":"NO_DUE_WORK",overall:"PARTIAL"};
+   const j=picked.job;ctx.selected(picked.key);f.selected.push(j.sourceId||j.path);
+   let result;
+   if(lane==="DRIVE"){
+    const journal=buildV6TransferJournal(S,storage,t),io={lock:journal.lock,getJournal:journal.get,putJournal:journal.put,checkBinding:()=>true,control:id=>{f.controls++;return f.approved&&f.active?{privateApproved:true,revision:1,route:{status:"ROUTED",authority:"ROUTING_ONLY",path:path(id),representation:"RAW"}}:null;},meta:id=>({...f.sources[id]}),digestBytes:x=>digest(JSON.stringify(x)),digestText:digest,reserve:()=>{},readSource:m=>{if(f.selected.length===f.sourceChangeAt)f.sources[m.id].version="2";if(f.selected.length===f.revokedAt)f.approved=false;return raw.slice();},allocateId:()=>"raw"+(++f.alloc),readPrivate:id=>f.raws.get(id)||null,createPrivate:(j,bytes)=>{if(f.raws.has(j.objectId))throw Error("duplicate private write");f.privateWrites++;f.raws.set(j.objectId,{meta:{id:j.objectId,version:"1",name:j.name,mime:j.mime,trashed:false,ownedByMe:true,shared:false,parents:[t.folderId],appProperties:{novelV6Intent:j.key,novelV6Writer:t.writerId}},bytes:bytes.slice()});if(f.privateWrites===f.failWriteAt)throw Error("lost private response");}};
+    result=pipe.driveStep({privateIO:io,privateBinding:t},{sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation});
+   }else{
+    const journal=buildV6PlacementJournal(S,storage,b),source={provider:"github",repository:"Secileya/Novel",branch:"main",commit:f.head,blob:G,mode:"100644",path:j.path,sha256:H,bytes:raw.length,mime};
+    const io={lock:journal.lock,rootMatches:id=>id==="root",meta:id=>f.items[id]||null,children:(p,n)=>({complete:true,items:Object.values(f.items).filter(x=>x.parents[0]===p&&x.name===n)}),control:()=>{f.controls++;return f.approved&&f.active?{...source,privateMirrorApproved:true}:null;},readPinnedGit:()=>{if(f.selected.length===f.revokedAt)f.approved=false;if(f.selected.length===f.staleHeadAt)f.head="e".repeat(40);return {bytes:raw.slice()};},currentGitBlob:()=>f.head===source.commit?G:"f".repeat(40),digestBytes:x=>digest(JSON.stringify(x)),gitBlob:x=>digest(JSON.stringify(x))===H?G:"f".repeat(40),digestText:digest,readDestination:id=>({meta:f.items[id],bytes:f.data[id]}),getIntent:journal.get,putIntent:journal.put,allocateId:()=>"mirrorfile"+(++f.alloc),reserve:()=>{},createOnly:(j,bytes,m)=>{if(f.items[j.objectId])throw Error("duplicate mirror write");f.mirrorWrites++;f.items[j.objectId]={id:j.objectId,name:j.name,parents:[j.parentId],mime:m,trashed:false,ownedByMe:true,shared:false,version:"1"};f.data[j.objectId]=bytes.slice();if(f.mirrorWrites===f.failWriteAt)throw Error("lost mirror response");},rememberMirrorPath:journal.rememberMirrorPath,mirrorPathKnown:journal.mirrorPathKnown,mirrorPathHistory:journal.mirrorPathHistory};
+    result=pipe.githubStep({placementIO:io,mirrorBinding:b},source);
+   }
+   if(f.selected.length===f.finishBlockedAt)return {status:"WORK_BATCH_INPUT_CHANGED",overall:"PARTIAL"};
+   const workIndex=storage.lock(()=>queue().finish(picked,result,false,++f.now));
+   f.settled.push(j.sourceId||j.path);
+   if(f.breakAfter===f.settled.length)f.active=false;
+   return {...result,workIndex,discovery:{candidates:picked.stats.candidates}};
+  };
+  f.run=(limit=4)=>v6RunWorkBatch(lane,limit,{current:()=>f.active,reserve:()=>{if(++f.reserves===f.failReserveAt){const e=Error("quota");e.v5Deferred=true;e.retryAt=9000;throw e;}},step:f.step});
+  f.queueRows=()=>S.build(storage,"v6_work_index_"+lane.toLowerCase()).load().state.rows;
+  return f;
+ }
+ ok("batch opt-in is bounded and requires durable work index",v6WorkBatchLimit({},"DRIVE")===1&&v6WorkBatchLimit({workIndexEnabled:true,driveBatchSize:4},"DRIVE")===4&&v6WorkBatchLimit({workIndexEnabled:true,mirrorBatchSize:3},"MIRROR")===3&&v6WorkBatchLimit({workIndexEnabled:true,driveBatchSize:4,publicWritesEnabled:true},"DRIVE")===1&&[null,0,5,"2",2.5].every(n=>fails(()=>v6WorkBatchLimit({workIndexEnabled:true,driveBatchSize:n},"DRIVE")))&&fails(()=>v6WorkBatchLimit({driveBatchSize:2},"DRIVE")));
+ let f=fixture("DRIVE"),r=f.run();
+ ok("actual private transfer pipeline and durable queue settle four unique jobs",r.status==="WORK_BATCH_RECORDED"&&r.workBatch.verified===4&&r.workBatch.settled===4&&f.privateWrites===4&&f.raws.size===4&&new Set(f.selected).size===4&&f.pending===null);
+ ok("private stage results persisted as current version evidence",Object.values(f.queueRows()).every(x=>x.status==="LAST_VERIFIED"&&x.evidence.kind==="PRIVATE_STAGE_LAST_VERIFIED"));
+ r=f.run();ok("already verified due work not reissued immediately",r.workBatch.attempted===0&&r.workBatch.stop==="NO_DUE_WORK"&&f.privateWrites===4);
+ f.now+=86400001;r=f.run();ok("private scheduled recheck reuses original durable IDs without creating again",r.workBatch.verified===4&&f.privateWrites===4&&f.alloc===4);
+ f=fixture("DRIVE");f.failWriteAt=2;r=f.run();
+ ok("lost second private create response stops batch and retains reservation",r.status==="WORK_BATCH_REVIEW_REQUIRED"&&r.workBatch.settled===1&&r.workBatch.attempted===2&&f.privateWrites===2&&f.pending!==null);
+ const before=f.privateWrites;f.failWriteAt=null;f.now+=600001;r=f.run(4);ok("expired reservation recovers existing private object without duplicate publication",r.workBatch.verified===3&&f.privateWrites===before+2&&f.raws.size===4&&f.alloc===4&&f.pending===null);
+ f=fixture("DRIVE");f.revokedAt=2;r=f.run();ok("revocation during second source read blocks create and later dispatch",r.status==="WRITE_RECHECK_REQUIRED"&&r.workBatch.attempted===2&&r.workBatch.settled===2&&r.workBatch.verified===1&&f.privateWrites===1);
+ f=fixture("DRIVE");f.sourceChangeAt=2;r=f.run();ok("source version changes during second read stop private batch",r.status==="SOURCE_CHANGED_DURING_READ"&&r.workBatch.verified===1&&f.privateWrites===1&&f.selected.length===2);
+ f=fixture("DRIVE");f.breakAfter=1;r=f.run();ok("live config revoked between jobs stops before new reserve or selection",r.status==="WORK_BATCH_INPUT_CHANGED"&&r.workBatch.settled===1&&f.steps===1&&f.reserves===1);
+ f=fixture("DRIVE");f.failReserveAt=3;r=f.run();ok("budget exhausted before third job retains two settled receipts and cooldown",r.status==="WORK_BATCH_DEFERRED"&&r.retryAt===9000&&r.workBatch.settled===2&&f.privateWrites===2&&f.pending===null);
+ f=fixture("DRIVE");f.finishBlockedAt=2;r=f.run();ok("verified bytes with unsettled queue attempt not counted as committed batch work",r.workBatch.stop==="UNSETTLED_ATTEMPT"&&r.workBatch.verified===1&&f.privateWrites===2&&f.pending!==null);
+ f=fixture("DRIVE");f.jobs=[...f.jobs,{...f.jobs[0],sourceId:"newdoc",autoPath:path("newdoc")}];r=f.run();ok("Drive changed catalog reconciles separately without dispatch",r.status==="WORK_INDEX_REFRESHED"&&r.workBatch.attempted===0&&f.privateWrites===0);
+ f=fixture("MIRROR");r=f.run();ok("actual mirror placement pipeline and durable queue settle four unique paths",r.workBatch.verified===4&&f.mirrorWrites===4&&f.alloc===4&&f.discoveries===1&&new Set(f.selected).size===4);
+ ok("persistent mirror tree discovery reused through all four work steps",f.steps===4&&f.discoveries===1&&Object.values(f.queueRows()).every(x=>x.status==="LAST_VERIFIED"&&x.evidence.kind==="MIRROR_ROUTE_LAST_VERIFIED"));
+ f.now+=86400001;r=f.run();ok("mirror recheck after expiry keeps exact objects and no duplicate writes",r.workBatch.verified===4&&f.mirrorWrites===4&&f.discoveries===2);
+ f=fixture("MIRROR");f.failWriteAt=2;r=f.run();ok("ambiguous second mirror write stops and leaves durable pending row",r.status==="WORK_BATCH_REVIEW_REQUIRED"&&r.workBatch.verified===1&&f.mirrorWrites===2&&Object.values(f.queueRows()).some(x=>x.status==="ATTEMPT_PENDING"));
+ f.failWriteAt=null;f.now+=600001;r=f.run();ok("mirror restart reads existing exact object, never duplicates lost response",r.workBatch.verified===3&&f.mirrorWrites===4&&f.alloc===4);
+ f=fixture("MIRROR");f.staleHeadAt=2;r=f.run();ok("Git source advance during second mirror job stops before write",r.status==="SOURCE_ADVANCED"&&r.workBatch.verified===1&&f.mirrorWrites===1);
+ f=fixture("MIRROR");f.revokedAt=2;r=f.run();ok("mirror approval revoked during read prevents second create",r.status==="WRITE_RECHECK_REQUIRED"&&r.workBatch.verified===1&&f.mirrorWrites===1);
+ f=fixture("MIRROR");f.jobs=f.jobs.slice(0,1);r=f.run();ok("small due pool terminates instead of looping",r.workBatch.stop==="NO_DUE_WORK"&&r.workBatch.verified===1&&f.steps===2&&f.mirrorWrites===1);
+ // Force a mock clock advance past the ordinary recheck interval. The
+ // per-invocation exclusion must not remove the durable candidate row.
+ f=fixture("MIRROR");f.jobs=f.jobs.slice(0,1);const step=f.step;f.step=ctx=>{const r=step(ctx);f.now+=86400001;return r;};r=f.run();ok("batch excludes already attempted key even if it becomes due again",r.workBatch.verified===1&&r.workBatch.attempted===1&&Object.keys(f.queueRows()).length===1&&f.mirrorWrites===1);
+ ok("batch progress redacts private job identity and paths",!JSON.stringify(r.workBatch).includes("小說/")&&!JSON.stringify(r.workBatch).includes("doc0"));
  return out;
 }
 
