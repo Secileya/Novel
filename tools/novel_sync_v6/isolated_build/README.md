@@ -1,21 +1,27 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：2cc8a05d8548532404b7aab07e30fc6e2e0d4b3c。Code1/2/3更新清冊、私人內容核驗封印、byte audit與runtime。30個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
+源碼固定提交：ad9a8dc3a181344b0bd82ff01e978bf3ddb0bc4b。第二十九批候選更新Code2/3（Code1沿用），新增私人舊映射核驗與鏡像採納身分閘門。31個明確允許模組；生成分檔僅為可重現的建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
 | Code1.gs | 405d9f6e5213199f2301a0f48bf960952eca28db |
-| Code2.gs | fc2b05be8ff6778efb71307929add6f9e74e354d |
-| Code3.gs | 8148285c524202b6fb3ec7a2a11ef5cb2c31a101 |
+| Code2.gs | ebc620393f0f067bb83dce84afa1baf1922fa1db |
+| Code3.gs | a013023fe6696dce58cb865e9bef8c971507c6aa |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定提交讀回、組合載入，611項相關離線測試通過；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
+三個分檔固定d26cb703fdb7e5cfda8c10d058778908cb688203讀回、組合載入735052 UTF16 units，四個變動模組逐字比對；本批190/190相關離線/mock（25新增，165回歸），上批611歷史紀錄不重算為本批全部實測；配置範本另於第二十四批驗證。並非實際Apps Script執行、雲端驗收或完整回歸。不可與舊V3專案或歷史V5直接混用。
 
 ## 現有入口
 
 - novelV6RuntimeTick：單次一個公平輪轉lane，INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING、NATIVE（須另初始化及核定）、AUDIT（須獨立核定及初始化）、BYTE_AUDIT（須獨立核定及初始化）。
 - novelV6RuntimeHealth：讀取小型健康紀錄及匹配trigger數，記錄未完成/失敗/冷卻/中斷；lastNonReview只是最近非待核狀態，不是全庫驗收。
 - novelV6RuntimeInstallSchedule：只在獨立writer明確核定scheduleApproved、intervalMinutes為5、10、15或30及enabled時建立自己的trigger；不刪除或變更V3觸發器。
+
+### 第二十九批舊映射採納候選（仍未部署）
+
+- 私人配置另需 auditApproved、byteAuditApproved、legacyReviewApproved 均為 true；novelV6LegacyReviewPreview(path) 是單一精確路徑的唯讀函式，非排程lane或公開授權。仍需已核定MIRROR工作、完整清冊、固定main tree及封印控制；僅比較真正同ID、同legacy blob的現行原始bytes，不用V3標頭/原生匯出正規化冒充原件。
+- 既有MIRROR lane採納時核對歷史ID/blob、fresh bytes及現行控制，正確原件可無重新傳輸建立收據；不同ID、舊blob、格式差異保留待核，原始legacy資訊留在收據。錯位候選只回報，不搬移、複製、覆蓋或刪除。
+- 尚未做錯位的受控create-only修復執行器、持久候選及核准表、批量採納實際運行或真實雲端驗收。預覽重新讀全清冊和journals，成本未測。不得把候選結果當授權。無需安裝本中間版本。
 
 ## 安裝前必要條件（本輪不安裝）
 
