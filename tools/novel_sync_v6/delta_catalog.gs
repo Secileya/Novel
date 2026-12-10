@@ -86,7 +86,7 @@ function createV6DeltaRouteMemo(S,io,core,format,routes,prior={},affected=null,c
  function reuseCandidate(g,r,report,gitEntry,stage){
   if(!cacheCandidates||!(affected instanceof Set)||affected.has(r.id)||!next[r.id])return null;
   const row=next[r.id],old=prior[r.id]?.candidates?.[g.representation],j=old?.job;
-  if(!old||!j||!same(old.g,g))return null;
+  if(!old||!old.g||!j||Object.keys(j).sort().join(",")!=="gitEntry,key,kind,priority,rep,source,stage"||!same(old.g,g))return null;
   const rep=row.format?.representations?.find(x=>x.key===g.representation&&x.path===report.path&&x.mime===report.expectedMime);
   const src={id:r.id,version:r.version,name:r.name,mime:r.mime,parents:r.parents,size:r.originMeta.size??null};
   const priority=report.status==="ROUTE_RECEIPT_METADATA_MATCH"&&report.stageStatus==="STAGE_RECEIPT_METADATA_MATCH"?1:0;
@@ -161,5 +161,39 @@ function testV6DeltaRouteMemo(S,makeCore,makeFormat){
  ok("expiry not extended by incremental publication",store.load(pin,61000,60000).status==="EXPIRED"&&store.load("b".repeat(64),3000,60000).status==="POLICY_CHANGED");
  const before=heads.get("v6_byte_audit_delta_routes");let calls=0;ok("revocation preserves prior pointer",store.publish(p,pin,warm.memo.rows(),()=>++calls===1).status==="INPUT_CHANGED"&&same(heads.get("v6_byte_audit_delta_routes"),before));
  const m=JSON.parse(objects.get(before.ref.id)),first=m.shards.find(Boolean);objects.set(first.id,"tampered");ok("tampered dependency bucket rejected",fails(()=>store.load(pin,3000,60000)));
+ return out;
+}
+
+function testV6ShardInventoryDelta(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},objects=new Map(),heads=new Map(),reads=[];
+ let seq=0;const io={digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,raw)=>{const id="o"+(++seq);objects.set(id,raw);return id;},get:k=>{reads.push(k);return objects.get(k);},lock:f=>f()};
+ const store=S.build(io,"inventory_user"),row=(id,parent="src",version="1")=>({id,parents:[parent],version,epoch:"e"}),rows={src:row("src","root"),sub:row("sub","src"),a:row("a","sub"),b:row("b","src"),other:row("other","root")};
+ const state=(revision,r,epoch="e")=>({schema:1,scope:"inventory_user",revision,epoch,phase:"LIVE",complete:true,rows:r,receipts:{}});
+ const same=(a,b)=>S.canonical(a)===S.canonical(b);
+ store.transaction(null,()=>state(0,rows));const base=store.load();
+ store.transaction(0,()=>state(1,{...rows,a:row("a","sub","2")}));let now=store.load();reads.length=0;
+ let d=store.diffRows(base.ptr,now,4,100);
+ ok("one changed shard reads only old manifest and changed shard",d.status==="DELTA"&&d.changedBuckets===1&&same(d.changedIds,["a"])&&reads.length===2);
+ ok("same manifest requires no prior object read",(()=>{reads.length=0;const x=store.diffRows(now.ptr,now,4,100);return x.status==="DELTA"&&x.changedIds.length===0&&reads.length===0;})());
+ store.transaction(1,()=>({...state(2,now.state.rows),changeCursor:"later"}));let header=store.load();reads.length=0;
+ d=store.diffRows(now.ptr,header,4,100);ok("header-only cursor advancement reads no previous shards",d.status==="DELTA"&&d.changedBuckets===0&&reads.length===1);
+ let next={...header.state.rows,sub:row("sub","other","2"),newdoc:row("newdoc","sub")};delete next.b;
+ store.transaction(2,()=>state(3,next));let moved=store.load();
+ d=store.diffRows(header.ptr,moved,16,100);ok("addition removal and folder move all identified",d.status==="DELTA"&&same(d.changedIds,["b","newdoc","sub"]));
+ let affected=v6DeltaAffectedIds(moved.state.rows,d,100);ok("changed folder transitively reaches unchanged descendants only",affected.has("a")&&affected.has("newdoc")&&affected.has("b")&&!affected.has("other")&&!affected.has("src"));
+ ok("closure size cap falls back",v6DeltaAffectedIds(moved.state.rows,d,2)===null);
+ ok("changed ID cap falls back",store.diffRows(header.ptr,moved,16,1).status==="FULL_REQUIRED");
+ ok("changed bucket cap falls back when exceeded",d.changedBuckets>1&&store.diffRows(header.ptr,moved,1,100).status==="FULL_REQUIRED");
+ ok("unavailable older manifest falls back",store.diffRows({id:"missing",sha256:"a".repeat(64)},moved,16,100).status==="FULL_REQUIRED");
+ ok("stale current pointer rejected",fails(()=>store.diffRows(base.ptr,now,16,100)));
+ const bad=moved.manifest.shards.find((r,i)=>r.sha256!==header.manifest.shards[i].sha256);
+ const old=header.manifest.shards.find((r,i)=>r.sha256!==moved.manifest.shards[i].sha256),oldRaw=objects.get(old.id);
+ objects.set(old.id,"tampered");ok("corrupt older changed shard cannot support reuse",store.diffRows(header.ptr,moved,16,100).status==="FULL_REQUIRED");objects.set(old.id,oldRaw);
+ const missing={a:row("a","missing"),b:row("b","a")};
+ affected=v6DeltaAffectedIds(missing,{status:"DELTA",changedIds:["missing"]},100);ok("missing or restored parent reaches all dependent descendants",affected.has("a")&&affected.has("b"));
+ affected=v6DeltaAffectedIds({a:row("a","b"),b:row("b","a")},{status:"DELTA",changedIds:["a"]},100);ok("cycle closure terminates without dropping members",affected.size===2);
+ ok("malformed dependency graph conservatively falls back",v6DeltaAffectedIds({a:{id:"a"}},{status:"DELTA",changedIds:["x"]},100)===null);
+ store.transaction(3,()=>state(4,moved.state.rows,"new_epoch"));let newer=store.load();ok("epoch change forces full fallback",store.diffRows(moved.ptr,newer,16,100).status==="FULL_REQUIRED");
+ ok("stored old state immutable",same(base.state.rows,rows)&&!!bad);
  return out;
 }
