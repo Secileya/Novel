@@ -1,15 +1,15 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：41d6006bdcca04b4686c3c095668bae593414473。第三十二批新增固定快照候選目錄重用、精確失效與定期重建，更新 Code2/3，Code1 沿用。35 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
+源碼固定提交：a5f36e6a62c26eccfef364567ca52be9929ccf3d。第三十三批新增逐檔路由與格式差量解析、Git 子樹差量讀取與持久分片更新，更新 Code3，Code1/2 沿用。37 個明確允許模組；生成分檔是建置產物，不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
 | Code1.gs | f6b40b7ef8f02d564e18b7c67696c611d79b7f1e |
 | Code2.gs | 03a90952d2fe1acb8e9e1d77c86696b5b0e246b9 |
-| Code3.gs | 387829abfc2b73fcdfbaebf0428e5c69eabdad5f |
+| Code3.gs | 20076cb38a20a2b18d41ea7e3fbfeb16950338e2 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-三個分檔固定 3045d1f17309cf17d32b2899374eefb6264fb1ec 讀回、組合載入 815986 UTF16 units，35 模組順序相符，四個變動模組逐字比對。第三十二批 420/420 相關離線/mock（20 新增、400 回歸；另更新runtime既有測試），非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
+三個分檔固定 abe197fda5b7782017b269b0aafa4b2c2febe70b 讀回、組合載入 846836 UTF16 units，37 模組順序相符，四個變動模組逐字比對。第三十三批 461/461 相關離線/mock（41 新增、420 回歸；另更新runtime既有測試），非完整歷史測試重跑、真實 Apps Script 或雲端驗收。不可與舊 V3 或歷史 V5 混用。
 
 ## 現有入口
 
@@ -47,6 +47,15 @@
 - BYTE_AUDIT / FRESH_COVERAGE使用同一目錄，健康狀態記錄catalogStatus；coverage固定metadataSnapshotDigest改用經完整驗證的catalog pin，避免全清冊再序列化雜湊。所有實際逐檔核驗、固定控制檔讀取、完整claim ledger/receipts讀取、provider changes/roster guard、實際版本與bytes核對維持。沒有新增資料寫入/公開/修復授權。
 - readV6ArtifactBindings(withReceipts) 從原先header+full重讀manifest改為一次完整讀取（mock一份journal 18→17 object reads），回傳精確catalogPins並核pointer未變動。20次相同合成快照測試中，候選目錄讀40物件、tree/plan重算0次（僅純核心mock，並非GAS配額實測）。
 - 仍需每輪載入完整claim ledger和artifact資料並重驗，目錄未命中仍全量規則重算；cache pages會增加私人不可變checkpoint量，長期容量、cache hit實際比率和GAS效能未測。後續須做真正差量claim/工作目錄更新與低成本完整校驗，不能把本次視為完成全部效能優化。
+
+### 第三十三批 差量路由與 Git 子樹讀取（opt-in，保留全局碰撞核對）
+
+- freshDeltaCatalogEnabled:true 啟用於 BYTE_AUDIT/FRESH_COVERAGE 的候選目錄重建；若第三十二批整份候選目錄已命中則不必再進入差量路徑。freshDeltaCatalogMaxAgeMs 預設21600000（6小時），可設60000至86400000。freshDeltaGitMaxChangedTrees 預設24，可設1至64。
+- delta_catalog.gs 僅重用純 route/format 結果，逐檔 fingerprint 包含完整來源metadata及完整可遍歷祖先鏈（含缺失祖先識別）；跨輪policy/epoch/artifact manifest變更全量失效，移動/改名/版本/權限變動重算相關來源，父層變更失效其相關子孫，循環或不可穩定解析的祖先直接使用原演算法。完整當前claim圖、路徑與章號碰撞、未解決route、權限/managed artifact判定、stage及baseline、候選與統計仍重新組合，從不重用舊claim授權。
+- delta_git_tree.gs 每輪重新讀固定head commit，root SHA相同直接重用既有完整樹，否則沿變動目錄非遞迴讀取，僅在相同路徑及相同tree SHA時重用子樹；完整輸出仍驗父層與唯一path、type/mode/blob/size。變動目錄超過限制或深度過大回退完整recursive tree；truncated、錯SHA、結構不合法與損壞checkpoint拒絕。新增/移除不擅自判定為改名。
+- 兩個快取各採16個固定雜湊桶、每桶最多768Ki UTF16 chars，immutable物件及獨立head，存既有封印v6_byte_audit私有範圍；只發布變動桶，無變動不新增物件，增量更新不延長完整重建期限；capacity bypass當輪使用已計算結果，權限/快照/CAS失效不發布。健康狀態僅計數與狀態碼（deltaMetrics），不含原始路徑或內容。
+- 合成1,000來源修改1份，純路由及格式各重算1、重用999；完整library report及候選job與獨立全量演算法逐項一致。測試亦涵蓋新章節碰撞、原生伴隨、父層、權限、刪除/不可用、managed artifact、Git blob及子樹變更、完整回退與持久安全。首個測試fixture誤用chapter layout的descendants preserve（原規則僅plain允許），未通過，已依規格改用獨立plain rule再測通過。
+- 限制：每輪仍讀完整現行清冊與憑證，差量判定採metadata fingerprint而非僅消費Drive change IDs；全局claim圖及報告仍重組，這是分階段差量化而非O(changes)端到端全量消除。差量快取分片的讀寫及指紋計算有成本；GAS quota、實際節省、長期儲存及隔離雲端尚未實測。未改正式V3、來源、Canon、Drive、trigger或實際授權。
 
 ## 安裝前必要條件（本輪不安裝）
 
