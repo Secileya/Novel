@@ -139,7 +139,10 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
   if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled===true&&table.autoReading===true){
-   const R=createV6GithubReading(),automatic=v6AutomaticReadingJobs(R,novelV6ReadingSnapshot_(()=>held)),key=j=>j.indexFolder!==undefined?"INDEX:"+j.indexFolder:"SOURCE:"+j.sourcePath,explicit=new Set(jobs.map(key));
+   const R=createV6GithubReading(),snap=novelV6ReadingSnapshot_(()=>held),p=readV6GithubReadingPolicy(R,snap);if(!p)throw Error("V6_READING_POLICY_REQUIRED");
+   let tree=null;
+   if(p.chapterFolders.length){const head=nsGh_("/git/ref/heads/main").object.sha;tree=novelV6ReadingTreeAt_(head);if(nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_READING_DISCOVERY_HEAD_CHANGED");}
+   const automatic=v6AutomaticReadingJobs(R,snap,tree),key=j=>j.indexFolder!==undefined?"INDEX:"+j.indexFolder:"SOURCE:"+j.sourcePath,explicit=new Set(jobs.map(key));
    jobs.push(...automatic.filter(j=>!explicit.has(key(j))));
   }
   if(lane==="DRIVE"&&table.autoDrive!==undefined){
