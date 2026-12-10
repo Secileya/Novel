@@ -225,3 +225,54 @@ function novelV6LibraryAuditLatest(completeOnly=true){
  try{const io=novelV5PrivateIO_(b.journalFolderId,b.writerId);return io.lock(()=>buildV6LibraryAuditPages(NovelV5Store,io,b).latest(completeOnly!==false));}
  finally{novelV5ActiveBudget_=null;}
 }
+
+function testV6LibraryAudit(S,core,format){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},sha="a".repeat(64),blob="b".repeat(40),head="c".repeat(40),folder="小說/Test/01_章節/GEMINI_120章起",path=folder+"/121_章_Gemini版.txt",b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"pj",anchor:[{id:"mirror",name:"小說"}]},transfer={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"tj"},table={schema:1,revision:1,rules:[{key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:folder,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120}]};
+ const owner=(size,tags={})=>({ownedByMe:true,shared:false,trashed:false,size:String(size),tags}),f=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e",originMeta:owner(0)}),source=(id,name,parent,mime="text/plain",version="7",size=3,tags={})=>({id,name,parents:[parent],mime,version,epoch:"e",originMeta:owner(size,tags)}),g=(path,sha=blob,size=3)=>({path,type:"blob",mode:"100644",sha,size});
+ function fixture(){
+  const stage={key:sha,status:"PRIVATE_VERIFIED",sourceId:"doc",sourceVersion:"7",representation:"RAW",mime:"text/plain",path,objectId:"stage",destinationVersion:"1",sha256:sha,bytes:3,name:"raw.txt"};
+  const rows={src:f("src","Gemini","root"),mirror:f("mirror","小說","root"),test:f("test","Test","mirror"),chapters:f("chapters","01_章節","test"),chapter:f("chapter","GEMINI_120章起","chapters"),raw:f("raw","原件","root"),doc:source("doc","121_章.txt","src"),stage:source("stage","raw.txt","raw","text/plain","1",3,{novelV6Writer:"writer",novelV6Intent:sha}),copy:source("copy","121_章_Gemini版.txt","chapter","text/plain","1")};
+  const ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},artifactView={verifiedBinding:true,writerId:"writer",folderId:"raw",receipts:{stage}};
+  return {snapshot:{ledger,binding:b,observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView},table,head,tree:{truncated:false,tree:[g(path)]},placementRows:{base:{...stage,kind:"VERIFIED_D2G_BASELINE",verified:true,blob,commit:head},mirror:{kind:"MIRROR_PATH_OBSERVED",path,id:"copy",parentId:"chapter",version:"1",blob,sha256:sha,bytes:3,sourceCommit:head}},bindings:{transfer,placement:b},excluded:["raw","pj","tj","mirror"]};
+ }
+ const run=x=>createV6LibraryAudit(core,format).plan(x),find=(p,k)=>p.rows.find(x=>x.kind===k),change=fn=>{const x=fixture();fn(x);return run(x);};
+ let p=run(fixture());ok("route receipt metadata match is not fresh byte proof",find(p,"DRIVE_REPRESENTATION").status==="ROUTE_RECEIPT_METADATA_MATCH"&&p.overall==="PARTIAL"&&p.coverage.freshByteReadback===false);
+ ok("mirror path receipt independently matched",find(p,"GIT_PATH").status==="MIRROR_RECEIPT_METADATA_MATCH");
+ ok("private stage excluded from source routing",p.rows.filter(r=>r.kind==="DRIVE_REPRESENTATION").length===1&&find(p,"PRIVATE_STAGE").status==="STAGE_RECEIPT_METADATA_MATCH");
+ p=change(x=>x.snapshot.ledger.rows.doc.version="8");ok("stale source version",find(p,"DRIVE_REPRESENTATION").status==="BASELINE_SOURCE_VERSION_CHANGED"&&find(p,"PRIVATE_STAGE").currentSourceVersion===false);
+ p=change(x=>x.tree.tree=[g(folder+"/移動.txt")]);ok("wrong location distinct from correct route",find(p,"DRIVE_REPRESENTATION").status==="CONTENT_ELSEWHERE_RECEIPT_MATCH");
+ ok("different Git blob",find(change(x=>x.tree.tree=[g(path,"d".repeat(40))]),"DRIVE_REPRESENTATION").status==="GIT_VERSION_DIFFERENCE");
+ ok("missing stage ledger row does not assert actual deletion",find(change(x=>delete x.snapshot.ledger.rows.stage),"DRIVE_REPRESENTATION").stageStatus==="STAGE_NOT_OBSERVED_IN_LEDGER");
+ ok("stage metadata mismatch",find(change(x=>x.snapshot.ledger.rows.stage.version="2"),"DRIVE_REPRESENTATION").status==="ROUTE_GIT_MATCH_PRIVATE_STAGE_REVIEW");
+ ok("chapter collision",change(x=>x.snapshot.ledger.rows.other=source("other","121_另一章.txt","src")).rows.filter(r=>r.status==="ROUTE_CLAIM_REVIEW").length===2);
+ ok("duplicate mirror path",find(change(x=>x.snapshot.ledger.rows.extra=source("extra","121_章_Gemini版.txt","chapter","text/plain","1")),"GIT_PATH").status==="MIRROR_PATH_COLLISION");
+ ok("legacy hint not proof",find(change(x=>x.placementRows.mirror={kind:"LEGACY_PATH_HINT",path,objectId:"copy"}),"GIT_PATH").status==="LEGACY_HINT_REQUIRES_ADOPTION");
+ p=change(x=>x.tree.tree=[]);ok("missing route and mirror-only path",find(p,"DRIVE_REPRESENTATION").status==="ROUTE_DESTINATION_ABSENT"&&find(p,"DRIVE_MIRROR").status==="MIRROR_ONLY_PATH_REVIEW");
+ ok("unclassified files visible",change(x=>x.snapshot.ledger.rows.unknown=source("unknown","備忘.txt","root")).rows.some(r=>r.sourceId==="unknown"&&r.status==="UNCLASSIFIED"));
+ ok("removed source history",change(x=>x.snapshot.ledger.rows.old={id:"old",status:"UNAVAILABLE_KEEP_HISTORY",epoch:"e"}).rows.some(r=>r.sourceId==="old"&&r.kind==="DRIVE_HISTORY"));
+ ok("symlink review",change(x=>x.tree.tree.push({...g("小說/Test/link"),mode:"120000"})).rows.some(r=>r.status==="GIT_ENTRY_TYPE_REVIEW"));
+ ok("unmanaged derivative-looking path review",change(x=>x.tree.tree.push(g("小說/Test/衍生閱讀/手寫.md"))).rows.some(r=>r.status==="DERIVED_OR_HISTORY_PATH_REVIEW"));
+ p=change(x=>{x.snapshot.ledger.rows.doc.mime="application/vnd.google-apps.document";x.snapshot.ledger.rows.doc.name="121_章";});ok("Docs TXT DOCX and native gaps separate",p.rows.filter(r=>r.kind==="DRIVE_REPRESENTATION").length===2&&find(p,"NATIVE_COVERAGE").status==="NATIVE_BUNDLE_REVIEW");
+ ok("shared scope rejected",fails(()=>change(x=>x.snapshot.observed.sharedRosterEmpty=false)));
+ ok("truncated tree rejected",fails(()=>change(x=>x.tree.truncated=true)));
+ ok("duplicate tree rejected",fails(()=>change(x=>x.tree.tree.push(g(path)))));
+ ok("empty replay does not reset report",S.canonical(run(fixture()))===S.canonical(change(x=>{x.snapshot.ledger.revision=2;x.snapshot.observed.inventoryRevision=2;})));
+ return out;
+}
+function testV6LibraryAuditPages(S){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},b={writerId:"writer",rootId:"root",journalFolderId:"pj"},options={inputPin:"a".repeat(64),pageSize:2,allowInitialize:true},plan={authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",overall:"PARTIAL",coverage:{freshByteReadback:false},head:"b".repeat(40),routeRevision:1,epoch:"e",rows:[{kind:"x",status:"a"},{kind:"x",status:"b"},{kind:"x",status:"c"}],counts:{a:1,b:1,c:1},kinds:{x:3}};
+ function fixture(){const f={heads:new Map(),objects:new Map(),seq:0,allowed:true};f.io={digest,head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(k,v)=>{const id="obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};f.open=()=>buildV6LibraryAuditPages(S,f.io,b);f.step=(p=plan,o=options,guard=()=>f.allowed)=>f.open().step(p,o,guard);return f;}
+ let f=fixture();ok("initialization explicit",fails(()=>f.step(plan,{...options,allowInitialize:false})));
+ ok("seal precedes report writes",f.step().status==="AUDIT_STORE_INITIALIZED"&&f.seq===0&&f.open().latest()===null);
+ ok("bounded first page not complete",f.step().status==="AUDIT_SNAPSHOT_PROGRESS"&&f.open().latest().page.end===2&&f.open().latest(true)===null);
+ const first=f.open().latest();ok("next invocation resumes",f.step().status==="AUDIT_SNAPSHOT_RECORDED"&&f.open().latest(true).page.previousPage.id===first.ref.id);
+ ok("same snapshot no repeated write",f.step().status==="AUDIT_SNAPSHOT_ALREADY_RECORDED"&&f.seq===2);
+ const old=f.open().latest(true),changed={...plan,head:"c".repeat(40)};ok("new generation preserves previous complete report",f.step(changed).status==="AUDIT_SNAPSHOT_PROGRESS"&&f.open().latest().page.start===0&&f.open().latest(true).ref.id===old.ref.id);
+ ok("history accessible by exact reference",f.open().previous(first.ref).page.end===2);
+ const current=f.open().latest();f.objects.set(current.ref.id,"corrupted");ok("tampered page blocks continuation",fails(()=>f.step(changed)));
+ f=fixture();f.step();let calls=0;ok("changed guard after write does not advance",f.step(plan,options,()=>++calls===1).status==="AUDIT_INPUT_CHANGED"&&f.open().latest()===null&&f.seq===1);
+ f=fixture();f.step();f.heads.delete("v6_library_audit_binding");ok("partial seal refused",fails(()=>f.step()));
+ f=fixture();f.step();f.allowed=false;ok("revocation blocks write",f.step().status==="AUDIT_INPUT_CHANGED"&&f.seq===0);
+ f=fixture();f.step();f.step();ok("changed binding cannot read page",fails(()=>buildV6LibraryAuditPages(S,f.io,{...b,rootId:"another"}).latest()));
+ return out;
+}
