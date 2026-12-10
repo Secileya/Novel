@@ -241,7 +241,9 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
    const approvedRoute=jobs.filter(j=>j.kind==="ROUTE").length,approvedMirror=jobs.length-approvedRoute,routeRows=plan.kinds.DRIVE_REPRESENTATION||0,gitPaths=plan.kinds.GIT_PATH||0;
    if(approvedRoute>routeRows||approvedMirror>gitPaths)throw Error("V6_FRESH_COVERAGE_DENOMINATOR");
    const context={gitCommit:head,inventoryEpoch:snap.ledger.epoch,metadataSnapshotDigest:store.digest(S.canonical(JSON.parse(JSON.stringify([snap.ledger.rows,jobs,plan.counts,plan.kinds]))))};
-   return journal.coverage(jobs,pin,{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length},guard,8,context,witnessFor);
+   const buckets=cfg.freshCoverageBucketsPerStep===undefined?16:cfg.freshCoverageBucketsPerStep;
+   if(!Number.isSafeInteger(buckets)||buckets<1||buckets>16)throw Error("V6_FRESH_COVERAGE_BATCH");
+   return journal.coverage(jobs,pin,{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length},guard,buckets,context,witnessFor);
   }
   const selected=journal.select(jobs,pin);if(!selected)return out("NO_APPROVED_BYTE_AUDIT_JOBS");
   const job=selected.job;job.witness=witnessFor(job);
