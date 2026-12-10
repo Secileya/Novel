@@ -2,7 +2,22 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十六批第二階段：inclusive user corpus、跨清冊固定快照 ID 去重與單檔核驗（現行施工停點）
+## 2026-12-11｜V6 第三十七批第一階段：共享來源確切版本私人保全、Workspace 匯出與私人收據核驗（現行施工停點）
+
+承接第三十六批第二階段 ebb9ff7b5d0dd1e3bf583d7ea3bba519cff8ca8a。固定開發分支 development/novel-sync-v6，源碼 cf6ac83494e31e72fec9b102f3c9b4192240b147、隔離生成 cd248bdcdc86bff8746177d66b047c150f8f8c14、含說明 9793ecbad236425e6f920df62e3eb0f392734040。V3 正式、V6 PARTIAL、額外費用 NT$0。共享 RAW/Workspace 匯出私人保全候選接入，尚非共享原生本體/附件/修訂史/全庫同步完成。
+
+- 新 shared_preservation.gs，runtime/inventory config 同時 sharedMetadataApproved:true、sharedVisibilityApproved:true、sharedPreservationApproved:true，新增公平 opt-in SHARED_PRESERVATION lane。沿用既有 transfer owner-only private folder/journal folder、root、writer lock 與服務預算，不建立新共享權限、不移除原件、不公開/選Canon。普通 owner-only pipeline 原守門不放寬。
+- 固定私人控制 NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING 用既有 novelV6FixedControl_ 的 owner-approved fixed digest/private folder/file；schema:1、ownerApproved:true、revision、authority:"SHARED_PRIVATE_PRESERVATION_ONLY"、jobs 最多512筆。job 精確 sourceId/sourceVersion/sourceName/sourceMime/sourceParents（[]或一個實際觀察父層）/sourceDriveId（null或實際ID）/sourceScope（v6_shared_visible 或與driveID一致的v6_shared_drive_<id>）/representation/privateApproved:true/publicPlacementRequested:false；不接受額外 route、重複ID+版本+rep 或衝突身分。digest由固定控制讀取器導出。每輪一job，持久公平 cursor綁定table digest/revision；不將舊版批准自動擴及新版；真實工作表尚未配置。
+- 同一 lock 下重驗完整 LIVE inclusive/member snapshot（member需當前 roster generation）、實際 metadata ID/version/name/MIME/parents/driveId、canDownload:true、共享/非所有者來源、排除 managed/control。讀前/讀後/寫前重驗；移動/改版/撤權/長度不符停review；403/404不推論刪除，quota deferred不吞。RAW最大20MiB且依既有binding，Workspace export保守8MiB；原始 Office/其他blob原bytes/MIME保留。Docs TXT/DOCX/PDF、Sheets XLSX/PDF、Slides PPTX/PDF、Drawings PDF/SVG；CSV首工作表不替代完整工作簿，未支援 native/shortcut/folder留待核。Google官方 files.export/ref-export-formats/manage-downloads 與 generateIds blob 限制見隔離README。
+- v6_shared_preservation 獨立 sealed immutable journal、PRIVATE_SHARED/ 路徑、V6_SHARED_RAW_ 名稱。create前持久 WRITE_INTENT+讀回，預留blob ID；不確定寫回應沿同ID復核、不新增第二份；exact private parent/name/MIME/version/owner-only permission/tags/bytes/SHA256 驗證後才記 PRIVATE_VERIFIED。已驗證物件缺失/移動/損壞/分享權限變動均拒絕偽造完成，來源在寫後變化僅歷史私人證據。native export 絕不等於 native original。
+- readV6ArtifactBindings 將 sharedReceipts 與普通 transfer receipts 分離，managedArtifact 以持久ID識別已改名/移動/去標記副本，精確checkpoint exclusion、seal/pointer/absence recheck。初版789測試後跨模組檢查發現 fresh_catalog artifact pin allowlist 缺新namespace；已修正並加3項回歸，exact/reuse catalog pin 及既有delta pin在共享日誌出現/變動後失效。runtime health僅representation與privateReadbackVerified/currentSourceVerified布林，nativeOriginalVerified:false，不含來源名稱、ID、路徑、正文。
+- novelV6SharedPreservationReview({bucket:0..15,limit:1..200,after:null}) 固定pin私人歷史收據頁；可附該頁auditKey重新驗證私人Office/圖片已完成副本的location/version/owner-only/hash/size，執行既有ZIP/CRC/XML/relationships/media SHA與image signature診斷；無來源重下載/外連/巨集/公開授權，不寫新診斷記錄，非渲染、native本體/修訂/附件全證明。未完成intent不允許診斷。
+- 40模組標準Code.gs 1041982 UTF16 units / SHA256 55454a6267e3baa7582c85678df19d22fb291312d3235fdbc363079b3e984336。前批固定生成hash ac6efc038c9fb75e35e4f7d343a1baf4b12111b30c2731c5f97977c0d035c691 重算一致。Code1 134f1cbb2617d2ace10cb2335d4f9b3af911c4a4、Code2 6c95004e0c74f25ab5997cad1573b9ca82a779dc、Code3 8799c23a3bc09554b6e32014708e389ac97f0a12；manifest f610f8cb83d35d0b07f314d02e3019483925532b 沿用。9+9+11+11分批逐字比對40/40固定源碼與生成（含末端換行、依build transform），固定生成寫後讀回hash一致，verifyV6Generated實際執行792/792相關offline/mock：699前批全回歸、50 sharedPreservation、5 sharedPreservationRuntime、10 sharedReceiptReview、3新增catalog回歸、18既有Office package+7既有binary stage重新納入；68新增、724既有。非全部歷史測試、Node CLI或真實GAS上線。
+- 真實共享內容讀取/搬移/建立私人複本0，未配置真實共享保全工作表或實際GAS驗收。V3、實際Drive、原稿、Canon、trigger、OAuth、費用未變動。設計選擇沿用既有private folder而將共享receipt namespace獨立，無新共享資料夾；本階段raw/export不等於原生copy、修訂/附件、閱讀品質或全庫差分。未獲真實非空member drive樣本與雲端權限/吞吐證據。
+
+下一步第三十七批第二階段：共享Google Docs native copy及結構/附件/修訂證據（實際canCopy與核定、不得將blob預留ID套用原生複本；不確定copy只能復核不盲重建），Sheets/Slides原生保存與限制；核對owner-only非Docs native缺口及實質格式保全。後續依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE完成閱讀品質、真實隔離雙向、正式部署與全庫差分。不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十六批第二階段：inclusive user corpus、跨清冊固定快照 ID 去重與單檔核驗（歷史施工停點）
 
 承接第三十六批第一階段 f1d86a2887bb2285e8094861c212531ab8a317d2。固定開發分支 development/novel-sync-v6，源碼 f346154951a982c240935a1c8c15c98194afe97d、隔離生成 73c401bff47445c79d6f224f611cf9b4d1ac97c6、含說明 ebb9ff7b5d0dd1e3bf583d7ea3bba519cff8ca8a。V3 正式、V6 PARTIAL、額外費用 NT$0。本階段完成共享可見性盤點和私人 metadata 核驗候選接入，非共享來源內容/授權/全庫同步完成。
 
