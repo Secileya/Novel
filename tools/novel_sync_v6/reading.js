@@ -128,7 +128,7 @@ function createV6GithubReading(){
  function folderIndexPath(folder){return typeof folder==="string"&&pathOk(folder+"/index.txt")?folder+"/衍生閱讀/00_閱讀目錄.md":null;}
  function paginate(r,generation,encode){
   if(!r||r.path!==targetPath(r.sourcePath)||!Array.isArray(r.body)||typeof encode!=="function"||!volumePath(r.sourcePath,generation,1))throw Error("V6_READING_PAGE_INPUT");
-  const bytes=s=>encode(s).length,basename=p=>p.split("/").pop(),link=p=>rel(basename(p)),name=basename(r.sourcePath),heading="# "+literal(name.replace(/\.txt$/i,"")),entry=r.path;
+  const bytes=s=>{let n=0;for(const c of s){const v=c.codePointAt(0);n+=v<128?1:v<2048?2:v<65536?3:4;}return n;},basename=p=>p.split("/").pop(),link=p=>rel(basename(p)),name=basename(r.sourcePath),heading="# "+literal(name.replace(/\.txt$/i,"")),entry=r.path;
   if(bytes(r.markdown)<=MAX)return {entry:{path:entry,markdown:r.markdown},parts:[],outline:r.outline};
   const chunks=[];let current=[],used=0;
   const limit=PAGE-8192;
@@ -152,7 +152,7 @@ function createV6GithubReading(){
   const parts=chunks.map((body,i)=>{
    const n=i+1,path=volumePath(r.sourcePath,generation,n),nav=[n>1?"[上一卷]("+link(volumePath(r.sourcePath,generation,n-1))+")":null,"[固定閱讀入口]("+link(entry)+")",n<chunks.length?"[下一卷]("+link(volumePath(r.sourcePath,generation,n+1))+")":null].filter(Boolean).join(" ｜ ");
    const markdown=heading+"｜第 "+n+" / "+chunks.length+" 卷\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+r.sourceBlob+"\n\n"+nav+"\n\n---\n\n"+body+"\n\n---\n\n"+nav+"\n";
-   if(bytes(markdown)>PAGE)throw Error("V6_READING_PAGE_SIZE");
+   if(bytes(markdown)>PAGE||encode(markdown).length>PAGE)throw Error("V6_READING_PAGE_SIZE");
    return {path,markdown};
   });
   const locations=new Map();
@@ -188,6 +188,29 @@ if(typeof module!=='undefined'&&module.exports){module.exports.createV6GithubRea
 
 function createV6GithubReadingPublisher(R){
  const out=(status,extra={})=>({status,authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,...extra}),h40=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ function descriptor(env,part){const bytes=env.encode(part.markdown),sha256=env.digestBytes(bytes),blob=env.writer.gitBlob(bytes);if(!h64(sha256)||!h40(blob)||bytes.length<1||bytes.length>R.MAX)throw Error("V6_GIT_READING_DIGEST");return {path:part.path,bytes,sha256,blob};}
+ function matches(actual,d){return !!(actual&&actual.path===d.path&&actual.blob===d.blob&&(typeof actual.bytes==="number"?actual.bytes===d.bytes.length:actual.bytes.length===d.bytes.length)&&(!actual.sha256||actual.sha256===d.sha256));}
+ function publish(env,head,d,meta,old,current,allowUpdate){
+  const j=env.journal,w=env.writer,same=(x,y)=>env.canonical(x)===env.canonical(y),path=d.path,prior=w.readAt(head,path);
+  function verified(actual,intent){return matches(actual,d)&&actual.sha256===d.sha256&&h40(actual.commit)&&j.saveGitReading({...intent,phase:"VERIFIED",commit:actual.commit},intent)===true;}
+  if(old&&old.phase==="PENDING"){
+   if(old.sourcePath!==meta.sourcePath||old.sourceBlob!==meta.sourceBlob||old.desiredBlob!==d.blob||old.sha256!==d.sha256||old.bytes!==d.bytes.length)return out("GIT_READING_PENDING_OTHER_VERSION",{path});
+   if(!matches(prior,d)||!current())return out("GIT_READING_PENDING_REVIEW",{path});
+   return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:d.blob}):out("GIT_READING_READBACK_REVIEW",{path});
+  }
+  if(old&&(old.phase!=="VERIFIED"||old.kind!==meta.kind||old.sourcePath!==meta.sourcePath||!prior||prior.blob!==old.desiredBlob||prior.sha256!==old.sha256))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
+  if(old&&prior.blob===d.blob)return current()?out("GIT_READING_CURRENT",{path,blob:d.blob}):out("GIT_READING_SOURCE_CHANGED",{path});
+  if(!old&&(prior||w.pathHasHistory(path)))return out("GIT_READING_UNMANAGED_PATH",{path});
+  if(old&&(!allowUpdate||meta.volume))return out("GIT_READING_UPDATE_REVIEW",{path});
+  const intent={kind:meta.kind,authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:meta.sourcePath,path,sourceBlob:meta.sourceBlob,desiredBlob:d.blob,sha256:d.sha256,bytes:d.bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null,...(meta.volume?{volume:meta.volume}:{}),...(meta.volumeRefs?.length?{volumeRefs:meta.volumeRefs}:{})};
+  if(w.head()!==head||!current())return out("GIT_READING_SOURCE_CHANGED",{path});
+  j.saveGitReading(intent,old);
+  const guard=()=>same(j.getGitReading(path),intent)&&w.head()===head&&current();
+  if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
+  const req={path,expectedHead:head,sha256:d.sha256,bytes:d.bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
+  if(!verified(actual,intent))return out("GIT_READING_READBACK_REVIEW",{path});
+  return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:d.blob});
+ }
  function step(env,sourcePath){
   const path=R.targetPath(sourcePath);if(!path)return out("GIT_READING_PATH_REVIEW");if(path===sourcePath)return out("GIT_READING_NATIVE_MARKDOWN",{path});
   return env.journal.lock(()=>{
@@ -196,35 +219,62 @@ function createV6GithubReadingPublisher(R){
    const p=env.profile(sourcePath);
    if(!p||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.sourcePath!==sourcePath||p.path!==path||p.publicDerivativeApproved!==true||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||p.sourceAlreadyPublic!==true||p.claimReserved!==true)return out("GIT_READING_POLICY_REQUIRED");
    const raw=env.decode(source.bytes);if(typeof raw!=="string"||env.digestBytes(env.encode(raw))!==source.sha256)return out("GIT_READING_ENCODING_REVIEW");
-   const r=R.render(raw,{sourcePath,sourceBlob:source.blob,sourceSha256:source.sha256,kind:p.kind,roles:p.roles||[]}),bytes=env.encode(r.markdown);
-   if(bytes.length>R.MAX)return out("GIT_READING_REQUIRES_PAGING",{path,bytes:bytes.length});
-   const sha256=env.digestBytes(bytes),desiredBlob=w.gitBlob(bytes),old=j.getGitReading(path),prior=w.readAt(head,path);
-   if(!h64(sha256)||!h40(desiredBlob))throw Error("V6_GIT_READING_DIGEST");
-   const current=()=>{if(!same(p,env.profile(sourcePath)))return false;const h=w.head(),s=w.readAt(h,sourcePath);return !!(s&&s.blob===source.blob&&s.sha256===source.sha256&&s.path===sourcePath&&w.head()===h);};
-   function verified(actual,intent){
-    return actual&&actual.path===path&&actual.blob===desiredBlob&&actual.sha256===sha256&&actual.bytes.length===bytes.length&&h40(actual.commit)&&j.saveGitReading({...intent,phase:"VERIFIED",commit:actual.commit},intent)===true;
-   }
-   if(old&&old.phase==="PENDING"){
-    if(old.sourcePath!==sourcePath||old.sourceBlob!==source.blob||old.desiredBlob!==desiredBlob||old.sha256!==sha256||old.bytes!==bytes.length)return out("GIT_READING_PENDING_OTHER_VERSION",{path});
-    // Recover only a matching observed write; do not reissue an ambiguous one.
-    if(!prior||prior.blob!==desiredBlob||!current())return out("GIT_READING_PENDING_REVIEW",{path});
-    return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:desiredBlob,outline:r.outline}):out("GIT_READING_READBACK_REVIEW",{path});
-   }
-   if(old&&(old.phase!=="VERIFIED"||old.sourcePath!==sourcePath||!prior||prior.blob!==old.desiredBlob||prior.sha256!==old.sha256))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
-   if(old&&prior.blob===desiredBlob)return current()?out("GIT_READING_CURRENT",{path,blob:desiredBlob,outline:r.outline}):out("GIT_READING_SOURCE_CHANGED",{path});
+   const r=R.render(raw,{sourcePath,sourceBlob:source.blob,sourceSha256:source.sha256,kind:p.kind,roles:p.roles||[]}),generation=env.digestBytes(env.encode(env.canonical(["github-reading-pages-v1",R.REV,source.blob,p.kind,p.roles||[]]))),plan=R.paginate(r,generation,env.encode);
+   const parts=plan.parts.map(q=>descriptor(env,q)),entry=descriptor(env,plan.entry),meta={kind:"GITHUB_READING_STATE",sourcePath,sourceBlob:source.blob};
+   const inspect=(h,p)=>typeof w.inspectAt==="function"?w.inspectAt(h,p):w.readAt(h,p);
+   const current=()=>{if(!same(p,env.profile(sourcePath)))return false;const h=w.head(),s=inspect(h,sourcePath);return !!(s&&s.blob===source.blob&&s.path===sourcePath&&w.head()===h);};
+   const paths=[...parts.map(q=>q.path),path],states=typeof j.getGitReadingMany==="function"?j.getGitReadingMany(paths):paths.map(q=>j.getGitReading(q));
+   const old=states[states.length-1],prior=inspect(head,path);
+   // Refuse volume publication if stable entry is unmanaged or manually edited.
+   if(old&&old.phase==="VERIFIED"&&(!prior||prior.blob!==old.desiredBlob))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
    if(!old&&(prior||w.pathHasHistory(path)))return out("GIT_READING_UNMANAGED_PATH",{path});
-   if(old&&p.managedUpdateApproved!==true)return out("GIT_READING_UPDATE_REVIEW",{path});
-   const intent={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath,path,sourceBlob:source.blob,desiredBlob,sha256,bytes:bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null};
-   if(w.head()!==head||!current())return out("GIT_READING_SOURCE_CHANGED",{path});
-   j.saveGitReading(intent,old);
-   const guard=()=>same(j.getGitReading(path),intent)&&w.head()===head&&current();
-   if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
-   const req={path,expectedHead:head,sha256,bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
-   if(!verified(actual,intent))return out("GIT_READING_READBACK_REVIEW",{path});
-   return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:desiredBlob,outline:r.outline});
+   if(old&&old.phase==="VERIFIED"&&old.desiredBlob!==entry.blob&&p.managedUpdateApproved!==true)return out("GIT_READING_UPDATE_REVIEW",{path});
+   if(old&&old.phase==="PENDING"&&(old.sourceBlob!==source.blob||old.desiredBlob!==entry.blob))return out("GIT_READING_PENDING_OTHER_VERSION",{path});
+   for(let i=0;i<parts.length;i++){
+    const d=parts[i],st=states[i],actual=inspect(head,d.path);
+    if(st?.phase==="VERIFIED"){
+     if(st.sourcePath!==sourcePath||st.sourceBlob!==source.blob||st.desiredBlob!==d.blob||st.sha256!==d.sha256||st.bytes!==d.bytes.length||!matches(actual,d))return out("GIT_READING_VOLUME_REVIEW",{path,part:i+1});
+     continue;
+    }
+    const v=publish(env,head,d,{...meta,volume:{generation,number:i+1}},st,current,false);
+    return ["GIT_READING_BYTES_VERIFIED","GIT_READING_RECOVERED","GIT_READING_CURRENT"].includes(v.status)?out("GIT_READING_VOLUME_PROGRESS",{path,part:i+1,total:parts.length}):v;
+   }
+   const refs=parts.map(d=>({path:d.path,generation,blob:d.blob,sha256:d.sha256,bytes:d.bytes.length}));
+   // Recheck every immutable part at the same current head before switching
+   // the stable entry. No incomplete generation is linked.
+   const ready=()=>{if(!current())return false;const h=w.head();return parts.every(d=>matches(inspect(h,d.path),d))&&w.head()===h;};
+   const result=publish(env,head,entry,{...meta,volumeRefs:refs},old,ready,p.managedUpdateApproved===true);
+   return {...result,outline:plan.outline,volumes:parts.length};
   });
  }
- return {step};
+ function indexStep(env,folder){
+  const path=R.folderIndexPath(folder);if(!path)return out("GIT_READING_INDEX_PATH_REVIEW");
+  return env.journal.lock(()=>{
+   const j=env.journal,w=env.writer,p=env.indexProfile(folder);
+   if(!p||p.folder!==folder||p.path!==path||p.ownerApproved!==true||p.publicDerivativeApproved!==true||!Array.isArray(p.rules)||p.rules.length>500)return out("GIT_READING_INDEX_POLICY_REQUIRED");
+   const head=w.head(),tree=env.treeAt(head),by=new Map();
+   if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000)throw Error("V6_READING_INDEX_TREE");
+   for(const x of tree.tree){if(!x||typeof x.path!=="string"||by.has(x.path))throw Error("V6_READING_INDEX_TREE_ENTRY");by.set(x.path,x);}
+   const rules=p.rules.filter(x=>x.publicDerivativeApproved===true),paths=rules.map(x=>x.path),states=j.getGitReadingMany([...paths,path]),old=states.at(-1),entries=[];
+   const regular=(e,b)=>e&&e.type==="blob"&&e.mode==="100644"&&e.sha===b;
+   for(let i=0;i<rules.length;i++){
+    const x=rules[i],st=states[i],src=by.get(x.sourcePath),dst=by.get(x.path);
+    if(!st||st.kind!=="GITHUB_READING_STATE"||st.phase!=="VERIFIED"||st.sourcePath!==x.sourcePath||!regular(src,st.sourceBlob)||!regular(dst,st.desiredBlob)||dst.size!==st.bytes)continue;
+    if(st.volumeRefs&&!st.volumeRefs.every(v=>regular(by.get(v.path),v.blob)&&by.get(v.path).size===v.bytes))continue;
+    const label=x.sourcePath.split("/").pop().replace(/\.txt$/i,""),n=/^(?:第\s*)?([0-9]{1,7})(?:章|[_ -])/.exec(label);
+    entries.push({sourcePath:x.sourcePath,path:x.path,verified:true,chapter:x.kind==="chapter"&&n&&Number(n[1])>0?Number(n[1]):null,kind:x.kind,label});
+   }
+   const plan=R.index(entries,{folder}),d=descriptor(env,plan),meta={kind:"GITHUB_READING_INDEX_STATE",sourcePath:folder,sourceBlob:d.blob};
+   const current=()=>env.canonical(p)===env.canonical(env.indexProfile(folder))&&w.head()===head;
+   // publish() needs a post-commit current check too; on our own write the
+   // source tree is unchanged, so distinguish the exact catalog output.
+   const stable=()=>{if(env.canonical(p)!==env.canonical(env.indexProfile(folder)))return false;const h=w.head();if(h===head)return true;const t=env.treeAt(h);if(!t||t.truncated!==false)return false;const m=new Map(t.tree.map(x=>[x.path,x]));return rules.every(x=>env.canonical(by.get(x.sourcePath)||null)===env.canonical(m.get(x.sourcePath)||null)&&env.canonical(by.get(x.path)||null)===env.canonical(m.get(x.path)||null))&&rules.every((x,i)=>!states[i]?.volumeRefs||states[i].volumeRefs.every(v=>env.canonical(by.get(v.path)||null)===env.canonical(m.get(v.path)||null)))&&w.head()===h;};
+   if(!current())return out("GIT_READING_INDEX_SOURCE_CHANGED",{path});
+   const result=publish(env,head,d,meta,old,stable,p.managedUpdateApproved===true);
+   return {...result,index:true,entries:entries.length,approved:rules.length};
+  });
+ }
+ return {step,indexStep};
 }
 
 function testV6GithubReadingPublisher(make,reader){
