@@ -1,5 +1,15 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十七批：全庫清冊差異稽核與私人不可變分頁報告（現行施工停點）
+
+承接第二十六批04bff3977ae89344032e7b94c999d53bb3b680be。源碼固定7e00ae0d4ece3af7bed4783767da8acb2e97d2fa；隔離生成0ebd0d8231851a6d26e396650d778f298ef68fa1，含說明最新開發提交77c3dc4911d0dc197344ea9949fd376814bf7908。V3正式、V5歷史候選、V6仍PARTIAL、額外費用NT$0。
+
+- 14ecbdf/537e848/19cee6d：新增library_audit.gs，依完整user清冊/空shared roster/固定main Git tree、已封印route、transfer/native/evidence receipt view及placement rows逐來源version/representation/path分類。可找route destination absent、同歷史receipt blob在別路徑、版本差異、stage metadata mismatch或未觀察、claim/章節碰撞、鏡像同名重複、legacy hint、Git-only/Drive-only、未分類/控制/歷史、reading receipt及分卷tree匹配、Office歷史診斷、已路由Docs TXT/DOCX與native copy/structure/image/revision gap。每種kind各自計數，不是檔案數；metadata/tree相符不等於fresh byte readback；publicationAuthority NOT_ASSESSED、overall PARTIAL，無搬移/刪除/覆蓋/公開授權。native bundle仍未知完整provider history。
+- 01886bc/75110ca/aadc989：audit重用同鎖已載入placement rows，不額外全載，normal claim不暴露rows；新增精確sealed scope v6_library_audit控制頁過濾，異常移動/改名/共享/removed留待核，不可當新原稿。e5e1f1b：先初始化空head及seal、無Drive page，下一次provider freshness才安全辨識新控制頁，半封印停待核。私人placement journal folder沿用既有owner-only儲存。報告以config revision/route seal/binding/plan計generation，不因空replay revision重啟，真實內容或Git head改變另起generation；每頁<=256rows及400000 UTF16 units、總<=200000rows，逐頁SHA256讀回、重驗freshness/route/config/head後CAS前進；孤立寫入不改pointer，不刪歷史。保留lastComplete；snapshotComplete僅報告分頁完成，不是全庫同步或所有歷史頁已再核。
+- 4036246/da6bae4/cfcdb23：runtime新增AUDIT lane，需auditApproved:true，首次auditInitialize:true，auditPageSize預設128範圍1..256；無需公開寫入但需Git read token/已核定路由/完整清冊。75s合作式budget fetch20/drive240/blob160，logical calls非官方quota；仍每頁重算完整plan及讀清冊/journals，頻繁變更可能重啟，真實吞吐未證明。health只進度next/total/snapshotComplete/freshByteReadback:false。novelV6LibraryAuditLatest()讀最新完整歷史報告最後一頁，false取最新進度頁；novelV6LibraryAuditPrevious(ref)驗證SHA256/同generation/contiguous start/end/counts/coverage逐頁回看。owner可查私人NOVEL_V5_HEAD_v6_library_audit pointer/lastComplete；不自動輸出private rows到log或Git。
+- 7e00ae0 build.cjs新增第29模組與入口；1d99c92/eddebc5/0ebd0d8重建三分檔，固定0ebd0d8讀回組合670310 UTF16 units，5變動模組逐字相符、29模組順序符合allowlist。561/561相關offline/mock＝上輪521+本批40（audit分類21、分頁14、artifact3、inventory1、runtime1）。Code1 db7f15ab7d2a5b45ed78054b34bf96b77ada3567、Code2 697788180f25bc36d52514b2be43d4488a38be6f、Code3 9096b9b697ed291008cc35861492c332f1747897；manifest不變。77c3dc4 README更新。未實跑Node CLI/GAS/真實全庫資料或完整歷史回歸。正式V3、原稿、Canon、Drive、實際授權、trigger與費用未修改。
+- 下一批第二十八批：真正逐來源/表示法fresh byte readback（read-only verification，不用歷史receipt替代當前內容）、差異證據、優先核驗待核項；收斂低成本Drive增量、legacy採納/錯位修復、shared scope、原生/附件/Office缺口與隔離雲端雙向驗收。全庫報告非自動修復權限，不要求作者安裝中間候選。
+
 ## 2026-12-10｜V6 第二十六批：原生Docs工作通道、私人附件保全與有界Office核驗（現行施工停點）
 
 承接第二十五批5532032396fb716a9d48492c2162f6a3072a5a52。源碼固定4322ca164c3f270d0aaade67427850a031e039a7；隔離生成提交cb7aae1390b6a57f2295e84bb53bfa24899e0026，含說明最新開發提交04bff3977ae89344032e7b94c999d53bb3b680be。V3仍正式、V5歷史候選、V6仍PARTIAL候選，額外費用NT$0。
