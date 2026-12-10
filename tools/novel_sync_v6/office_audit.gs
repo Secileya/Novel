@@ -156,6 +156,10 @@ function testV6OfficePackage(){
  ok("CRC32 standard reference vector",crc(ascii("123456789"))===0xcbf43926);
  const fixed=[203,72,205,201,201,7,0],hello=ascii("hello");
  ok("bounded fixed Huffman DEFLATE",Array.from(v6OfficeInflate(Uint8Array.from(fixed),5,()=>{})).join()===hello.join());
+ const dyn=[237,203,177,17,128,48,12,4,193,86,190,15,234,121,99,37,210,140,109,12,229,51,148,64,126,249,110,165,181,238,210,234,195,86,171,107,168,197,182,102,60,154,222,78,57,206,190,148,241,65,231,161,98,48,24,12,6,131,193,96,48,24,12,6,131,193,96,48,24,63,199,11];
+ ok("Python zlib dynamic Huffman reference vector",Array.from(v6OfficeInflate(Uint8Array.from(dyn),5000,()=>{})).join()===ascii("one two three four five six seven eight nine ten; ".repeat(100)).join());
+ ok("Python zlib stored block reference vector",Array.from(v6OfficeInflate(Uint8Array.from([1,3,0,252,255,97,98,99]),3,()=>{})).join()===ascii("abc").join());
+ ok("reject truncated dynamic stream and trailing data",fails(()=>v6OfficeInflate(Uint8Array.from(dyn.slice(0,-1)),5000,()=>{}))&&fails(()=>v6OfficeInflate(Uint8Array.from([...dyn,0]),5000,()=>{})));
  ok("declared expansion cap enforced before output",fails(()=>v6OfficeInflate(Uint8Array.from(fixed),4,()=>{})));
  const z=zip([["word/document.xml",hello,fixed],["word/media/a.png",[1,2,3]]]);
  ok("stored and deflated ZIP parts verified",v6OfficeZip(z).members.size===2&&v6OfficeZip(z).expandedBytes===8);
