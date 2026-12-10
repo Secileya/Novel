@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 4322ca164c3f270d0aaade67427850a031e039a7. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 7e00ae0d4ece3af7bed4783767da8acb2e97d2fa. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -336,7 +336,7 @@ function createRuleCore(){
   const evidence=view&&view.evidenceReceipts&&Object.prototype.hasOwnProperty.call(view.evidenceReceipts,meta.id)?view.evidenceReceipts[meta.id]:null;
   const reading=view&&view.readingReceipts&&Object.prototype.hasOwnProperty.call(view.readingReceipts,meta.id)?view.readingReceipts[meta.id]:null;
   if(reading||evidence||native||t.novelV6Native)return {status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
-  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents","v6_native_copy","v6_native_evidence","v6_reading","v6_work_index_drive","v6_work_index_mirror"].includes(t.novelV5Scope));
+  const hinted=!!(t.novelV6Writer||t.novelV6Intent||t.novelV6Placement||t.novelV6Derived||["v6_transfer_journal","v6_placement_intents","v6_native_copy","v6_native_evidence","v6_reading","v6_work_index_drive","v6_work_index_mirror","v6_library_audit"].includes(t.novelV5Scope));
   if(!hinted&&!known)return null;
   const valid=known&&view&&view.verifiedBinding===true&&known.status==="PRIVATE_VERIFIED"&&known.objectId===meta.id&&known.sourceId!==meta.id&&/^[a-f0-9]{64}$/.test(known.key||"")&&/^[a-f0-9]{64}$/.test(known.sha256||"")&&typeof known.destinationVersion==="string"&&known.destinationVersion===meta.version&&known.name===meta.name&&known.mime===meta.mime&&Number.isSafeInteger(known.bytes)&&known.bytes>=0&&o.size===String(known.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===view.folderId&&t.novelV6Writer===view.writerId&&t.novelV6Intent===known.key;
   return valid?{status:"PRIVATE_REPLICA_VERIFIED",sourceId:known.sourceId,sourceVersion:known.sourceVersion,representation:known.representation,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
@@ -436,7 +436,7 @@ function runRuleTests(C){
  check("ambiguous rules",C.resolve({...c,rules:[r,{...r,key:"r2"}]},f,folders).status==="ROUTE_REVIEW");
  check("first chapter fence",C.resolve(c,{...f,name:"119_舊章"},folders).status==="ROUTE_REVIEW");
  check("shortcut",C.resolve(c,{...f,mime:"application/vnd.google-apps.shortcut"},folders).status==="SHORTCUT_REVIEW");
- check("renamed or moved work index checkpoint remains managed review",["v6_work_index_drive","v6_work_index_mirror"].every(scope=>C.resolve(c,{...f,name:"122_新章.txt",mime:"text/plain",originMeta:{tags:{novelV5Scope:scope}}},folders).status==="MANAGED_ARTIFACT_REVIEW"));
+ check("renamed or moved work index checkpoint remains managed review",["v6_work_index_drive","v6_work_index_mirror","v6_library_audit"].every(scope=>C.resolve(c,{...f,name:"122_新章.txt",mime:"text/plain",originMeta:{tags:{novelV5Scope:scope}}},folders).status==="MANAGED_ARTIFACT_REVIEW"));
  check("metadata path injection",C.resolve(c,{...f,name:"../121_章"},folders).status==="METADATA_REVIEW");
  check("route migration hold",C.migration({path:"小說/Test/封存/121.txt"},C.resolve(c,f,folders))==="MIGRATION_REVIEW");
  check("exact route",audit([f],[g]).rows[0].status==="EXACT_AT_ROUTE");
@@ -643,7 +643,7 @@ function createRuleInventory(D,routeCore){
  function binding(b){if(!b||!id(b.folderId)||!id(b.writerId)||!id(b.rootId)||b.rootId===b.folderId||b.ownerApproved!==true||b.mode!=="RULE_METADATA_ONLY"||!Number.isSafeInteger(b.pageSize)||b.pageSize<1||b.pageSize>1000)throw Error("RULE_INVENTORY_BINDING_REQUIRED");return b;}
  function v6Checkpoint(f,b){
   const p=f&&f.appProperties||{},v=b.verifiedArtifactBindings||{};
-  const target=p.novelV5Scope==="v6_transfer_journal"?v.transfer:p.novelV5Scope==="v6_placement_intents"?v.placement:p.novelV5Scope==="v6_work_index_drive"?v.workDrive:p.novelV5Scope==="v6_work_index_mirror"?v.workMirror:p.novelV5Scope==="v6_native_copy"?v.native:p.novelV5Scope==="v6_native_evidence"?v.evidence:p.novelV5Scope==="v6_reading"?v.reading:null;
+  const target=p.novelV5Scope==="v6_transfer_journal"?v.transfer:p.novelV5Scope==="v6_placement_intents"?v.placement:p.novelV5Scope==="v6_work_index_drive"?v.workDrive:p.novelV5Scope==="v6_work_index_mirror"?v.workMirror:p.novelV5Scope==="v6_native_copy"?v.native:p.novelV5Scope==="v6_native_evidence"?v.evidence:p.novelV5Scope==="v6_reading"?v.reading:p.novelV5Scope==="v6_library_audit"?v.libraryAudit:null;
   return !!(target&&target.verifiedBinding===true&&target.writerId===b.writerId&&id(target.journalFolderId)&&f.name===CHECKPOINT&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&f.trashed===false&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===target.journalFolderId&&p.novelV5Writer===b.writerId);
  }
  function checkpoint(f,b){return v6Checkpoint(f,b)||!!(f&&f.mimeType==="application/json"&&f.ownedByMe===true&&f.shared===false&&!f.trashed&&!f.driveId&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===b.folderId&&f.appProperties&&f.appProperties.novelV5Writer===b.writerId&&((f.name===CHECKPOINT&&scopes.includes(f.appProperties.novelV5Scope))||(f.appProperties.novelV5Scope==="rule_inventory_report"&&/^[a-f0-9]{64}$/.test(f.appProperties.novelRuleReportDigest||"")&&f.name==="NOVEL_RULE_PRIVATE_INVENTORY_REPORT_"+f.appProperties.novelRuleReportDigest+".json")));}
@@ -763,6 +763,8 @@ function runRuleInventoryTests(core,D,L,Routes){
  ok("queue name permission or writer changes remain visible",!x.checkpoint({...queue,name:"notes.json"},queueBinding)&&!x.checkpoint({...queue,shared:true},queueBinding)&&!x.checkpoint({...queue,appProperties:{...queue.appProperties,novelV5Writer:"other"}},queueBinding));
  const nb={...binding,verifiedArtifactBindings:{...binding.verifiedArtifactBindings,native:{verifiedBinding:true,writerId:"writer",journalFolderId:"nativeJ"},evidence:{verifiedBinding:true,writerId:"writer",journalFolderId:"evidenceJ"},reading:{verifiedBinding:true,writerId:"writer",journalFolderId:"readingJ"}}};
  ok("native evidence and reading checkpoints excluded only by their bound scopes",[["v6_native_copy","nativeJ"],["v6_native_evidence","evidenceJ"],["v6_reading","readingJ"]].every(([scope,parent])=>{const f={...queue,parents:[parent],appProperties:{novelV5Writer:"writer",novelV5Scope:scope}};return x.checkpoint(f,nb)&&!x.checkpoint(f,binding)&&!x.checkpoint({...f,parents:["root"]},nb);}));
+ const ab={...binding,verifiedArtifactBindings:{...binding.verifiedArtifactBindings,libraryAudit:{verifiedBinding:true,writerId:"writer",journalFolderId:"auditJ"}}},ap={...queue,parents:["auditJ"],appProperties:{novelV5Writer:"writer",novelV5Scope:"v6_library_audit"}};
+ ok("audit report pages excluded only under matching bound namespace",x.checkpoint(ap,ab)&&!x.checkpoint(ap,binding)&&!x.checkpoint({...ap,shared:true},ab)&&!x.checkpoint({...ap,parents:["root"]},ab));
 
  ok("queue removal or missing metadata not silently ignored",x.provider({...api,Changes:{...api.Changes,list:()=>({changes:[{fileId:"queueGone",removed:true},{fileId:queue.id,file:queue}],newStartPageToken:"c2"})}},queueBinding).changes("user","c1").items.some(x=>x.id==="queueGone"&&x.removed));
  const provider=x.provider({...api,Files:{list:()=>({files:[stage,checkpoint,{...checkpoint,id:"other",parents:["root"]}]})}},binding),p2=provider.list("user",null);
