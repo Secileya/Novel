@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source afdff06702ad7bd8147a466c8e04a7c38589d77a. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 37f0e0d162d20db209ff69cde28b299f02501007. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -154,15 +154,24 @@ function buildV6PlacementJournal(S,io,b){
  }
  // Stable GitHub reading paths have a distinct baseline and recoverable intent.
  function readingKey(path){
-  if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/[^/]+\.txt\.md$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
+  if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/(?:[^/]+\.txt(?:\.vol-[a-f0-9]{64}-[0-9]{3})?\.md|00_閱讀目錄\.md)$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
   const k=io.digest(S.canonical(["V6_GIT_READING_STATE",path]));if(!hex(k))throw Error("V6_GIT_READING_KEY");return k;
  }
- function getGitReading(path){const v=get(readingKey(path));if(v&&(v.kind!=="GITHUB_READING_STATE"||v.path!==path))throw Error("V6_GIT_READING_STATE");return v;}
+ function getGitReading(path){const v=get(readingKey(path));if(v&&(!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(v.kind)||v.path!==path))throw Error("V6_GIT_READING_STATE");return v;}
+ function getGitReadingMany(paths){
+  if(!Array.isArray(paths)||paths.length>501||new Set(paths).size!==paths.length)throw Error("V6_GIT_READING_BATCH");
+  const keys=paths.map(readingKey),h=header(),r=store.loadKeys(keys);
+  if(!r||r.state.revision!==h.state.revision)throw Error("V6_GIT_READING_BATCH_CAS");
+  return paths.map((p,i)=>{const v=r.state.rows[keys[i]]||null;if(v&&(!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(v.kind)||v.path!==p))throw Error("V6_GIT_READING_STATE");return v;});
+ }
  function saveGitReading(next,previous){
   const k=readingKey(next.path),h=header(),old=get(k);
-  if(S.canonical(old)!==S.canonical(previous||null)||next.kind!=="GITHUB_READING_STATE"||next.authority!=="DERIVED_ONLY"||typeof next.sourcePath!=="string"||next.path!==next.sourcePath.slice(0,next.sourcePath.lastIndexOf("/"))+"/衍生閱讀/"+next.sourcePath.split("/").pop()+".md"||!blob(next.sourceBlob)||!blob(next.desiredBlob)||!hex(next.sha256)||!blob(next.expectedHead)||!Number.isSafeInteger(next.bytes)||next.bytes<1||next.bytes>400*1024||!["PENDING","VERIFIED"].includes(next.phase)||next.previousBlob!==null&&!blob(next.previousBlob)||next.phase==="VERIFIED"&&!blob(next.commit))throw Error("V6_GIT_READING_WITNESS");
+  const R=(typeof createV6GithubReading==="function"?createV6GithubReading:require("./reading.js").createV6GithubReading)(),catalog=next.kind==="GITHUB_READING_INDEX_STATE",entry=!catalog&&R.targetPath(next.sourcePath),volume=!catalog&&next.volume!==undefined;
+  if(catalog?next.path!==R.folderIndexPath(next.sourcePath)||next.volume!==undefined||next.volumeRefs!==undefined:!entry||entry===next.sourcePath||next.path!==(volume?R.volumePath(next.sourcePath,next.volume.generation,next.volume.number):entry))throw Error("V6_GIT_READING_WITNESS_PATH");
+  if(volume&&(next.previousBlob!==null||next.volumeRefs!==undefined)||next.volumeRefs!==undefined&&(!Array.isArray(next.volumeRefs)||next.volumeRefs.length<1||next.volumeRefs.length>R.MAX_PAGES||next.volumeRefs.some((v,i)=>!v||v.path!==R.volumePath(next.sourcePath,v.generation,i+1)||v.generation!==next.volumeRefs[0].generation||!blob(v.blob)||!hex(v.sha256)||!Number.isSafeInteger(v.bytes)||v.bytes<1||v.bytes>R.PAGE)))throw Error("V6_GIT_READING_VOLUME_WITNESS");
+  if(S.canonical(old)!==S.canonical(previous||null)||!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(next.kind)||next.authority!=="DERIVED_ONLY"||typeof next.sourcePath!=="string"||!blob(next.sourceBlob)||!blob(next.desiredBlob)||!hex(next.sha256)||!blob(next.expectedHead)||!Number.isSafeInteger(next.bytes)||next.bytes<1||next.bytes>400*1024||!["PENDING","VERIFIED"].includes(next.phase)||next.previousBlob!==null&&!blob(next.previousBlob)||next.phase==="VERIFIED"&&!blob(next.commit))throw Error("V6_GIT_READING_WITNESS");
   if(next.phase==="PENDING"){
-   if(old&&(old.phase!=="VERIFIED"||old.sourcePath!==next.sourcePath||old.desiredBlob!==next.previousBlob)||!old&&next.previousBlob!==null)throw Error("V6_GIT_READING_PREDECESSOR");
+   if(old&&(volume||old.kind!==next.kind||old.phase!=="VERIFIED"||old.sourcePath!==next.sourcePath||old.desiredBlob!==next.previousBlob)||!old&&next.previousBlob!==null)throw Error("V6_GIT_READING_PREDECESSOR");
   }else{
    const stable=x=>{const z={...x};delete z.phase;delete z.commit;return S.canonical(z);};
    if(!old||old.phase!=="PENDING"||stable(old)!==stable(next))throw Error("V6_GIT_READING_INTENT");
@@ -170,7 +179,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_GIT_READING_READBACK");return true;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,saveGitReading,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -219,6 +228,11 @@ function runV6PlacementJournalTests(make,S){
  const rp="小說/作品/對話.txt",rs={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:rp,path:"小說/作品/衍生閱讀/對話.txt.md",sourceBlob:gs.blob,desiredBlob:"d".repeat(40),sha256:gs.sha256,expectedHead:gs.commit,previousBlob:null,bytes:12};
  test("GitHub reading intent survives restart, receipt requires exact pending state",()=>{const f=fixture();f.j.lock(()=>f.j.saveGitReading(rs,null));const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const old=re.getGitReading(rs.path);if(!fail(()=>re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit,bytes:13},old)))return false;return re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit},old)&&re.getGitReading(rs.path).phase==="VERIFIED";});});
  test("GitHub reading update requires previous verified derivative blob",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rs,null);const v={...rs,phase:"VERIFIED",commit:gs.commit};f.j.saveGitReading(v,rs);return fail(()=>f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40)},v))&&f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40),previousBlob:v.desiredBlob},v);});});
+ const R=(typeof createV6GithubReading==="function"?createV6GithubReading:require("./reading.js").createV6GithubReading)(),sp="小說/Test/長篇.txt",generation="c".repeat(64),vp=R.volumePath(sp,generation,1),ep=R.targetPath(sp),ip=R.folderIndexPath("小說/Test"),rw={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:sp,path:vp,sourceBlob:"a".repeat(40),desiredBlob:"b".repeat(40),sha256:key,bytes:3,expectedHead:"d".repeat(40),previousBlob:null,volume:{generation,number:1}};
+ test("immutable volume journal path and batch read",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rw,null);f.j.saveGitReading({...rw,phase:"VERIFIED",commit:"e".repeat(40)},rw);return f.j.getGitReadingMany([vp,ep])[0].desiredBlob===rw.desiredBlob&&f.j.getGitReadingMany([vp,ep])[1]===null;});});
+ test("volume cannot redirect or overwrite",()=>{const f=fixture();return f.j.lock(()=>{if(!fail(()=>f.j.saveGitReading({...rw,path:ep},null)))return false;f.j.saveGitReading(rw,null);const verified={...rw,phase:"VERIFIED",commit:"e".repeat(40)};f.j.saveGitReading(verified,rw);return fail(()=>f.j.saveGitReading({...rw,previousBlob:rw.desiredBlob},verified));});});
+ test("catalog journal reserved fixed path",()=>{const f=fixture(),v={...rw,kind:"GITHUB_READING_INDEX_STATE",sourcePath:"小說/Test",path:ip};delete v.volume;return f.j.lock(()=>f.j.saveGitReading(v,null)&&f.j.getGitReading(ip).kind===v.kind);});
+ test("catalog batch allows 500 sources plus its own entry",()=>{const f=fixture();return f.j.lock(()=>f.j.getGitReadingMany([...Array.from({length:500},(_,i)=>R.targetPath("小說/Test/"+i+".txt")),ip]).length===501);});
  return out;
 }
 
@@ -263,8 +277,9 @@ function createV6PinnedGit(env){
 
 function novelV6PinnedGitFromV3_(maxBytes,budget){
  // Only the original read primitives are reused; no V3 write or schedule entrypoint.
+ const get=v6ImmutableGitReadCache(nsGh_);
  return createV6PinnedGit({repository:NS.repo,maxBytes,
-  get:path=>nsGh_(path),gitBytes:sha=>nsGitBytes_(sha),gitBlob:bytes=>nsSha_(bytes),
+  get,gitBytes:sha=>nsGitBytes_(sha),gitBlob:bytes=>nsSha_(bytes),
   digestBytes:bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),
   reserve:()=>budget.reserve({fetch:1},1000)});
 }
@@ -289,6 +304,28 @@ function runV6PinnedGitTests(make){
  check("head race rejected",()=>{let f=fixture(),g=f.env.get;f.env.get=p=>{const r=g(p);if(p.includes("/trees/"))f.head=U;return r;};return fails(()=>f.r.currentGitBlob(path));});
  check("20 MiB configured Git read accepts exact fixture",()=>{let f=fixture(),n=20*1024*1024;f.env.maxBytes=n;f.raw=new Uint8Array(n);f.raw[n-1]=255;f.data[V].tree[0].size=n;let r=make(f.env).readPinnedGit({...s,bytes:n});return r.bytes.length===n&&r.bytes[n-1]===255&&f.read===1;});
  check("above 20 MiB configured cap rejected",()=>{let f=fixture();f.env.maxBytes=20*1024*1024+1;return fails(()=>make(f.env));});
+ return out;
+}
+
+/* Commit and nonrecursive tree objects are content-addressed. Never cache
+ * mutable refs, blob payloads or truncated tree responses. Invocation only. */
+function v6ImmutableGitReadCache(get){
+ const cache=new Map();
+ return path=>{
+  const m=/^\/git\/(commits|trees)\/([a-f0-9]{40})$/.exec(path);
+  if(!m)return get(path);
+  if(cache.has(path))return cache.get(path);
+  const value=get(path);
+  if(value?.sha===m[2]&&(m[1]==="commits"||value.truncated===false&&Array.isArray(value.tree))&&cache.size<128)cache.set(path,value);
+  return value;
+ };
+}
+function testV6ImmutableGitReadCache(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},h="a".repeat(40),calls=[],get=p=>{calls.push(p);return {sha:h,truncated:p.includes("trees")?false:undefined,tree:[]};},r=v6ImmutableGitReadCache(get);
+ r("/git/commits/"+h);r("/git/commits/"+h);r("/git/trees/"+h);r("/git/trees/"+h);
+ ok("pinned immutable metadata reused within invocation",calls.length===2);
+ r("/git/ref/heads/main");r("/git/ref/heads/main");ok("live branch head never cached",calls.length===4);
+ let n=0;const t=v6ImmutableGitReadCache(()=>{n++;return {sha:h,truncated:true,tree:[]};});t("/git/trees/"+h);t("/git/trees/"+h);ok("truncated tree never cached",n===2);
  return out;
 }
 
@@ -593,12 +630,12 @@ function createV6Pipeline(format,transfer,placement){
   return out(r.status,{readingSaved:r});
  }
  function githubReadingStep(env,job){
-  if(!job||typeof job.sourcePath!=="string"||typeof env.githubReading!=="function")return out("GIT_READING_RUNNER_REQUIRED");
+  if(!job||((typeof job.sourcePath==="string")===(typeof job.indexFolder==="string"))||typeof env.githubReading!=="function")return out("GIT_READING_RUNNER_REQUIRED");
   const r=env.githubReading(job);
   if(!r||r.authority!=="DERIVED_ONLY"||r.overall!=="PARTIAL"||r.renderVerified!==false)throw Error("V6_GIT_READING_PIPELINE_RECEIPT");
   if(["GIT_READING_BYTES_VERIFIED","GIT_READING_CURRENT","GIT_READING_RECOVERED"].includes(r.status)){
-   const p=job.sourcePath,at=p.lastIndexOf("/");
-   if(!p.startsWith("小說/")||!r.path||r.path!==p.slice(0,at)+"/衍生閱讀/"+p.slice(at+1)+".md"||!/^[a-f0-9]{40}$/.test(r.blob||"")||!Array.isArray(r.outline))throw Error("V6_GIT_READING_PIPELINE_IDENTITY");
+   const p=job.sourcePath,folder=job.indexFolder,index=typeof folder==="string",at=index?0:p.lastIndexOf("/"),expected=index?folder+"/衍生閱讀/00_閱讀目錄.md":p.slice(0,at)+"/衍生閱讀/"+p.slice(at+1)+".md";
+   if(!(index?folder:p).startsWith("小說/")||!r.path||r.path!==expected||!/^[a-f0-9]{40}$/.test(r.blob||"")||(index?r.index!==true||!Number.isSafeInteger(r.entries)||r.entries<0:!Array.isArray(r.outline)))throw Error("V6_GIT_READING_PIPELINE_IDENTITY");
   }
   return out(r.status,{githubReading:r});
  }
@@ -1104,7 +1141,7 @@ function testV6Reading(make){
 
 /* GitHub repository-native Markdown reading, separate from private HTML. */
 function createV6GithubReading(){
- const REV="github-reading-md-v1",MAX=400*1024;
+ const REV="github-reading-md-v1",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
  const pathOk=p=>typeof p==="string"&&p.length<=1600&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p);
  function targetPath(p){if(!pathOk(p)||!/\.(txt|md|markdown)$/i.test(p))return null;const i=p.lastIndexOf("/");return /\.(md|markdown)$/i.test(p)?p:p.slice(0,i)+"/衍生閱讀/"+p.slice(i+1)+".md";}
  // ASCII punctuation is escaped by entities, preventing source text from
@@ -1118,6 +1155,10 @@ function createV6GithubReading(){
   let n=0;for(const [i,u] of [[1,1000],[2,100],[3,10]])if(s.includes(u===1000?"千":u===100?"百":"十"))n+=(m[i]?digits.indexOf(m[i]):1)*u;
   return (n+(m[4]?digits.indexOf(m[4]):0))||null;
  }
+ function chapterNumber(name){
+  const m=/^(?:第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*章|([0-9]{1,7})[_ -])/.exec(name);
+  return m?number(m[1]||m[2]):null;
+ }
  function render(raw,p){
   const target=targetPath(p&&p.sourcePath);
   if(!target||target===p.sourcePath||typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(p.kind)||!/^[a-f0-9]{40}$/.test(p.sourceBlob||"")||!/^[a-f0-9]{64}$/.test(p.sourceSha256||""))throw Error("V6_GITHUB_READING_INPUT");
@@ -1128,7 +1169,7 @@ function createV6GithubReading(){
   for(const l of lines){
    const v=l.trim();if(!v){gap=true;continue;}
    const m=(p.kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ].*)?$/:p.kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v),n=m&&number(m[1]);
-   if(n){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
+   if(n&&v.length<=300){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
    else if(p.kind==="conversation"&&role.has(v))block("**"+literal(v)+"**");
    else if(/^【[^】]{1,80}】$/.test(v))block("**"+literal(v)+"**");
    else if(/^(?:_{3,}|[-—─]{3,}|\*{3,})$/.test(v))block(literal(v));
@@ -1136,7 +1177,7 @@ function createV6GithubReading(){
   }
   const nav=outline.length?"## 目錄\n\n"+outline.map(x=>"- ["+literal(x.label)+(x.duplicate?"（重複標號）":"")+"](#"+x.id+")").join("\n")+"\n\n---\n\n":"";
   const name=p.sourcePath.split("/").pop(),markdown="# "+literal(name.replace(/\.txt$/i,""))+"\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+p.sourceBlob+"\n> 原稿保留；本版只調整閱讀呈現，並非正式版本選擇。\n\n"+nav+body.join("\n")+"\n";
-  return {revision:REV,sourcePath:p.sourcePath,path:target,sourceBlob:p.sourceBlob,sourceSha256:p.sourceSha256,markdown,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",renderVerified:false,maxBytes:MAX};
+  return {revision:REV,sourcePath:p.sourcePath,path:target,sourceBlob:p.sourceBlob,sourceSha256:p.sourceSha256,markdown,outline,body,sourceUnits:raw.length,authority:"DERIVED_ONLY",renderVerified:false,maxBytes:MAX};
  }
  function index(entries,scope){
   if(!Array.isArray(entries)||entries.length>500||!scope||!pathOk(scope.folder+"/index.txt"))throw Error("V6_GITHUB_READING_INDEX");
@@ -1147,7 +1188,52 @@ function createV6GithubReading(){
   const counts=new Map();for(const x of items)if(x.chapter!==null)counts.set(x.chapter,(counts.get(x.chapter)||0)+1);
   return {path:scope.folder+"/衍生閱讀/00_閱讀目錄.md",markdown:"# 閱讀目錄\n\n> 已核驗的閱讀入口，非 Canon 選擇；範圍僅限此目錄。\n\n"+items.map(x=>"- ["+literal(x.label)+"]("+rel("../"+x.path.slice(scope.folder.length+1))+")"+(counts.get(x.chapter)>1?"（同章異版）":"")).join("\n")+"\n",entries:items.length,authority:"DERIVED_ONLY",renderVerified:false};
  }
- return {REV,MAX,targetPath,render,index};
+ function volumePath(sourcePath,generation,n){
+  const target=targetPath(sourcePath);
+  if(!target||target===sourcePath||!/^[a-f0-9]{64}$/.test(generation||"")||!Number.isSafeInteger(n)||n<1||n>MAX_PAGES)return null;
+  return target.slice(0,-3)+".vol-"+generation+"-"+String(n).padStart(3,"0")+".md";
+ }
+ function folderIndexPath(folder){return typeof folder==="string"&&pathOk(folder+"/index.txt")?folder+"/衍生閱讀/00_閱讀目錄.md":null;}
+ function paginate(r,generation,encode){
+  if(!r||r.path!==targetPath(r.sourcePath)||!Array.isArray(r.body)||typeof encode!=="function"||!volumePath(r.sourcePath,generation,1))throw Error("V6_READING_PAGE_INPUT");
+  const bytes=s=>{let n=0;for(const c of s){const v=c.codePointAt(0);n+=v<128?1:v<2048?2:v<65536?3:4;}return n;},basename=p=>p.split("/").pop(),link=p=>rel(basename(p)),name=basename(r.sourcePath),heading="# "+literal(name.replace(/\.txt$/i,"")),entry=r.path;
+  if(bytes(r.markdown)<=MAX)return {entry:{path:entry,markdown:r.markdown},parts:[],outline:r.outline};
+  const chunks=[];let current=[],used=0;
+  const limit=PAGE-8192;
+  function flush(){if(current.length){chunks.push(current.join("\n"));current=[];used=0;if(chunks.length>MAX_PAGES)throw Error("V6_READING_PAGE_LIMIT");}}
+  function append(line){const n=bytes(line)+1;if(n>limit)throw Error("V6_READING_PAGE_LINE");if(used+n>limit)flush();current.push(line);used+=n;}
+  for(const line of r.body){
+   if(bytes(line)+1<=limit){append(line);continue;}
+   // Only ordinary escaped prose may be split inside a line. Never cut an
+   // HTML entity, surrogate pair, generated heading or link.
+   if(line.startsWith("<a ")||line.startsWith("**"))throw Error("V6_READING_PAGE_MARKUP_LIMIT");
+   let piece="",count=0;
+   for(const token of line.match(/&#[0-9]+;|[\s\S]/gu)||[]){
+    const n=bytes(token);
+    if(count+n>limit-64){append(piece+"  ");piece="";count=0;}
+    piece+=token;count+=n;
+   }
+   if(piece)append(piece);
+  }
+  flush();
+  if(!chunks.length||chunks.length>MAX_PAGES)throw Error("V6_READING_PAGE_LIMIT");
+  const parts=chunks.map((body,i)=>{
+   const n=i+1,path=volumePath(r.sourcePath,generation,n),nav=[n>1?"[上一卷]("+link(volumePath(r.sourcePath,generation,n-1))+")":null,"[固定閱讀入口]("+link(entry)+")",n<chunks.length?"[下一卷]("+link(volumePath(r.sourcePath,generation,n+1))+")":null].filter(Boolean).join(" ｜ ");
+   const markdown=heading+"｜第 "+n+" / "+chunks.length+" 卷\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+r.sourceBlob+"\n\n"+nav+"\n\n---\n\n"+body+"\n\n---\n\n"+nav+"\n";
+   if(bytes(markdown)>PAGE||encode(markdown).length>PAGE)throw Error("V6_READING_PAGE_SIZE");
+   return {path,markdown};
+  });
+  const locations=new Map();
+  for(let i=0;i<chunks.length;i++)for(const m of chunks[i].matchAll(/<a name="(v6-(?:turn|chapter)-[0-9]+(?:-[0-9]+)?)"><\/a>/g))locations.set(m[1],i);
+  const volumeList=parts.map((p,i)=>"- [第 "+(i+1)+" 卷]("+link(p.path)+")").join("\n");
+  const outline=r.outline.map(x=>{const i=locations.get(x.id);if(i===undefined)throw Error("V6_READING_PAGE_ANCHOR");return {...x,part:i+1,path:parts[i].path};});
+  const base=heading+"\n\n> 衍生閱讀版｜[原始 TXT](../"+rel(name)+")｜來源 Git blob："+r.sourceBlob+"\n> 此為固定閱讀入口；原稿保留，分卷不代表正式版本選擇。\n\n## 分卷\n\n"+volumeList+"\n";
+  const nav=outline.length?"\n## 章節／對話目錄\n\n"+outline.map(x=>"- ["+literal(x.label)+(x.duplicate?"（重複標號）":"")+"]("+link(x.path)+"#"+x.id+")").join("\n")+"\n":"";
+  const markdown=bytes(base+nav)<=MAX?base+nav:base+"\n章節標題保留於各分卷內。\n";
+  if(bytes(markdown)>MAX)throw Error("V6_READING_ENTRY_SIZE");
+  return {entry:{path:entry,markdown},parts,outline};
+ }
+ return {REV,MAX,PAGE,MAX_PAGES,targetPath,render,index,volumePath,folderIndexPath,paginate,chapterNumber};
 }
 
 function testV6GithubReading(make){
@@ -1169,6 +1255,36 @@ function testV6GithubReading(make){
 
 function createV6GithubReadingPublisher(R){
  const out=(status,extra={})=>({status,authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,...extra}),h40=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ function descriptor(env,part){const bytes=env.encode(part.markdown),sha256=env.digestBytes(bytes),blob=env.writer.gitBlob(bytes);if(!h64(sha256)||!h40(blob)||bytes.length<1||bytes.length>R.MAX)throw Error("V6_GIT_READING_DIGEST");return {path:part.path,bytes,sha256,blob};}
+ function matches(actual,d){return !!(actual&&actual.path===d.path&&actual.blob===d.blob&&(typeof actual.bytes==="number"?actual.bytes===d.bytes.length:actual.bytes.length===d.bytes.length)&&(!actual.sha256||actual.sha256===d.sha256));}
+ function publish(env,head,d,meta,old,current,allowUpdate){
+  const j=env.journal,w=env.writer,same=(x,y)=>env.canonical(x)===env.canonical(y),path=d.path,prior=w.readAt(head,path);
+  function verified(actual,intent){return matches(actual,d)&&actual.sha256===d.sha256&&h40(actual.commit)&&j.saveGitReading({...intent,phase:"VERIFIED",commit:actual.commit},intent)===true;}
+  if(old&&old.phase==="PENDING"){
+   if(old.sourcePath!==meta.sourcePath||old.sourceBlob!==meta.sourceBlob||old.desiredBlob!==d.blob||old.sha256!==d.sha256||old.bytes!==d.bytes.length)return out("GIT_READING_PENDING_OTHER_VERSION",{path});
+   if(matches(prior,d)&&current())return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:d.blob}):out("GIT_READING_READBACK_REVIEW",{path});
+   // Only the original unchanged CAS head and exact prior state permit
+   // retrying an intent whose write never took effect. Never rebase it.
+   if(head!==old.expectedHead||!current()||(old.previousBlob===null?prior!==null||w.pathHasHistory(path):!prior||prior.blob!==old.previousBlob||!allowUpdate||meta.volume))return out("GIT_READING_PENDING_REVIEW",{path});
+   const guard=()=>same(j.getGitReading(path),old)&&w.head()===head&&current();
+   if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
+   const req={path,expectedHead:head,sha256:d.sha256,bytes:d.bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
+   if(!verified(actual,old))return out("GIT_READING_READBACK_REVIEW",{path});
+   return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:d.blob});
+  }
+  if(old&&(old.phase!=="VERIFIED"||old.kind!==meta.kind||old.sourcePath!==meta.sourcePath||!prior||prior.blob!==old.desiredBlob||prior.sha256!==old.sha256))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
+  if(old&&prior.blob===d.blob)return current()?out("GIT_READING_CURRENT",{path,blob:d.blob}):out("GIT_READING_SOURCE_CHANGED",{path});
+  if(!old&&(prior||w.pathHasHistory(path)))return out("GIT_READING_UNMANAGED_PATH",{path});
+  if(old&&(!allowUpdate||meta.volume))return out("GIT_READING_UPDATE_REVIEW",{path});
+  const intent={kind:meta.kind,authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:meta.sourcePath,path,sourceBlob:meta.sourceBlob,desiredBlob:d.blob,sha256:d.sha256,bytes:d.bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null,...(meta.volume?{volume:meta.volume}:{}),...(meta.volumeRefs?.length?{volumeRefs:meta.volumeRefs}:{})};
+  if(w.head()!==head||!current())return out("GIT_READING_SOURCE_CHANGED",{path});
+  j.saveGitReading(intent,old);
+  const guard=()=>same(j.getGitReading(path),intent)&&w.head()===head&&current();
+  if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
+  const req={path,expectedHead:head,sha256:d.sha256,bytes:d.bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
+  if(!verified(actual,intent))return out("GIT_READING_READBACK_REVIEW",{path});
+  return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:d.blob});
+ }
  function step(env,sourcePath){
   const path=R.targetPath(sourcePath);if(!path)return out("GIT_READING_PATH_REVIEW");if(path===sourcePath)return out("GIT_READING_NATIVE_MARKDOWN",{path});
   return env.journal.lock(()=>{
@@ -1177,35 +1293,62 @@ function createV6GithubReadingPublisher(R){
    const p=env.profile(sourcePath);
    if(!p||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.sourcePath!==sourcePath||p.path!==path||p.publicDerivativeApproved!==true||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||p.sourceAlreadyPublic!==true||p.claimReserved!==true)return out("GIT_READING_POLICY_REQUIRED");
    const raw=env.decode(source.bytes);if(typeof raw!=="string"||env.digestBytes(env.encode(raw))!==source.sha256)return out("GIT_READING_ENCODING_REVIEW");
-   const r=R.render(raw,{sourcePath,sourceBlob:source.blob,sourceSha256:source.sha256,kind:p.kind,roles:p.roles||[]}),bytes=env.encode(r.markdown);
-   if(bytes.length>R.MAX)return out("GIT_READING_REQUIRES_PAGING",{path,bytes:bytes.length});
-   const sha256=env.digestBytes(bytes),desiredBlob=w.gitBlob(bytes),old=j.getGitReading(path),prior=w.readAt(head,path);
-   if(!h64(sha256)||!h40(desiredBlob))throw Error("V6_GIT_READING_DIGEST");
-   const current=()=>{if(!same(p,env.profile(sourcePath)))return false;const h=w.head(),s=w.readAt(h,sourcePath);return !!(s&&s.blob===source.blob&&s.sha256===source.sha256&&s.path===sourcePath&&w.head()===h);};
-   function verified(actual,intent){
-    return actual&&actual.path===path&&actual.blob===desiredBlob&&actual.sha256===sha256&&actual.bytes.length===bytes.length&&h40(actual.commit)&&j.saveGitReading({...intent,phase:"VERIFIED",commit:actual.commit},intent)===true;
-   }
-   if(old&&old.phase==="PENDING"){
-    if(old.sourcePath!==sourcePath||old.sourceBlob!==source.blob||old.desiredBlob!==desiredBlob||old.sha256!==sha256||old.bytes!==bytes.length)return out("GIT_READING_PENDING_OTHER_VERSION",{path});
-    // Recover only a matching observed write; do not reissue an ambiguous one.
-    if(!prior||prior.blob!==desiredBlob||!current())return out("GIT_READING_PENDING_REVIEW",{path});
-    return verified(prior,old)?out("GIT_READING_RECOVERED",{path,blob:desiredBlob,outline:r.outline}):out("GIT_READING_READBACK_REVIEW",{path});
-   }
-   if(old&&(old.phase!=="VERIFIED"||old.sourcePath!==sourcePath||!prior||prior.blob!==old.desiredBlob||prior.sha256!==old.sha256))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
-   if(old&&prior.blob===desiredBlob)return current()?out("GIT_READING_CURRENT",{path,blob:desiredBlob,outline:r.outline}):out("GIT_READING_SOURCE_CHANGED",{path});
+   const r=R.render(raw,{sourcePath,sourceBlob:source.blob,sourceSha256:source.sha256,kind:p.kind,roles:p.roles||[]}),generation=env.digestBytes(env.encode(env.canonical(["github-reading-pages-v1",R.REV,source.blob,p.kind,p.roles||[]]))),plan=R.paginate(r,generation,env.encode);
+   const parts=plan.parts.map(q=>descriptor(env,q)),entry=descriptor(env,plan.entry),meta={kind:"GITHUB_READING_STATE",sourcePath,sourceBlob:source.blob};
+   const inspect=(h,p)=>typeof w.inspectAt==="function"?w.inspectAt(h,p):w.readAt(h,p);
+   const current=()=>{if(!same(p,env.profile(sourcePath)))return false;const h=w.head(),s=inspect(h,sourcePath);return !!(s&&s.blob===source.blob&&s.path===sourcePath&&w.head()===h);};
+   const paths=[...parts.map(q=>q.path),path],states=typeof j.getGitReadingMany==="function"?j.getGitReadingMany(paths):paths.map(q=>j.getGitReading(q));
+   const old=states[states.length-1],prior=inspect(head,path);
+   // Refuse volume publication if stable entry is unmanaged or manually edited.
+   if(old&&old.phase==="VERIFIED"&&(!prior||prior.blob!==old.desiredBlob))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
    if(!old&&(prior||w.pathHasHistory(path)))return out("GIT_READING_UNMANAGED_PATH",{path});
-   if(old&&p.managedUpdateApproved!==true)return out("GIT_READING_UPDATE_REVIEW",{path});
-   const intent={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath,path,sourceBlob:source.blob,desiredBlob,sha256,bytes:bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null};
-   if(w.head()!==head||!current())return out("GIT_READING_SOURCE_CHANGED",{path});
-   j.saveGitReading(intent,old);
-   const guard=()=>same(j.getGitReading(path),intent)&&w.head()===head&&current();
-   if(!guard())return out("GIT_READING_PENDING_REVIEW",{path});
-   const req={path,expectedHead:head,sha256,bytes,mime:"text/markdown"},actual=prior?w.updateOnly({...req,expectedBlob:prior.blob},guard):w.createOnly({...req,expectedAbsent:true},guard);
-   if(!verified(actual,intent))return out("GIT_READING_READBACK_REVIEW",{path});
-   return out(current()?"GIT_READING_BYTES_VERIFIED":"GIT_READING_HISTORICAL_ONLY",{path,blob:desiredBlob,outline:r.outline});
+   if(old&&old.phase==="VERIFIED"&&old.desiredBlob!==entry.blob&&p.managedUpdateApproved!==true)return out("GIT_READING_UPDATE_REVIEW",{path});
+   if(old&&old.phase==="PENDING"&&(old.sourceBlob!==source.blob||old.desiredBlob!==entry.blob))return out("GIT_READING_PENDING_OTHER_VERSION",{path});
+   for(let i=0;i<parts.length;i++){
+    const d=parts[i],st=states[i],actual=inspect(head,d.path);
+    if(st?.phase==="VERIFIED"){
+     if(st.sourcePath!==sourcePath||st.sourceBlob!==source.blob||st.desiredBlob!==d.blob||st.sha256!==d.sha256||st.bytes!==d.bytes.length||!matches(actual,d))return out("GIT_READING_VOLUME_REVIEW",{path,part:i+1});
+     continue;
+    }
+    const v=publish(env,head,d,{...meta,volume:{generation,number:i+1}},st,current,false);
+    return ["GIT_READING_BYTES_VERIFIED","GIT_READING_RECOVERED","GIT_READING_CURRENT"].includes(v.status)?out("GIT_READING_VOLUME_PROGRESS",{path,part:i+1,total:parts.length}):v;
+   }
+   const refs=parts.map(d=>({path:d.path,generation,blob:d.blob,sha256:d.sha256,bytes:d.bytes.length}));
+   // Recheck every immutable part at the same current head before switching
+   // the stable entry. No incomplete generation is linked.
+   const ready=()=>{if(!current())return false;const h=w.head();return parts.every(d=>matches(inspect(h,d.path),d))&&w.head()===h;};
+   const result=publish(env,head,entry,{...meta,volumeRefs:refs},old,ready,p.managedUpdateApproved===true);
+   return {...result,outline:plan.outline,volumes:parts.length};
   });
  }
- return {step};
+ function indexStep(env,folder){
+  const path=R.folderIndexPath(folder);if(!path)return out("GIT_READING_INDEX_PATH_REVIEW");
+  return env.journal.lock(()=>{
+   const j=env.journal,w=env.writer,p=env.indexProfile(folder);
+   if(!p||p.folder!==folder||p.path!==path||p.ownerApproved!==true||p.publicDerivativeApproved!==true||!Array.isArray(p.rules)||p.rules.length>500)return out("GIT_READING_INDEX_POLICY_REQUIRED");
+   const head=w.head(),tree=env.treeAt(head),by=new Map();
+   if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000)throw Error("V6_READING_INDEX_TREE");
+   for(const x of tree.tree){if(!x||typeof x.path!=="string"||by.has(x.path))throw Error("V6_READING_INDEX_TREE_ENTRY");by.set(x.path,x);}
+   const rules=p.rules.filter(x=>x.publicDerivativeApproved===true),paths=rules.map(x=>x.path),states=j.getGitReadingMany([...paths,path]),old=states.at(-1),entries=[];
+   const regular=(e,b)=>e&&e.type==="blob"&&e.mode==="100644"&&e.sha===b;
+   for(let i=0;i<rules.length;i++){
+    const x=rules[i],st=states[i],src=by.get(x.sourcePath),dst=by.get(x.path);
+    if(!st||st.kind!=="GITHUB_READING_STATE"||st.phase!=="VERIFIED"||st.sourcePath!==x.sourcePath||!regular(src,st.sourceBlob)||!regular(dst,st.desiredBlob)||dst.size!==st.bytes)continue;
+    if(st.volumeRefs&&!st.volumeRefs.every(v=>regular(by.get(v.path),v.blob)&&by.get(v.path).size===v.bytes))continue;
+    const label=x.sourcePath.split("/").pop().replace(/\.txt$/i,"");
+    entries.push({sourcePath:x.sourcePath,path:x.path,verified:true,chapter:x.kind==="chapter"?R.chapterNumber(label):null,kind:x.kind,label});
+   }
+   const plan=R.index(entries,{folder}),d=descriptor(env,plan),meta={kind:"GITHUB_READING_INDEX_STATE",sourcePath:folder,sourceBlob:d.blob};
+   const current=()=>env.canonical(p)===env.canonical(env.indexProfile(folder))&&w.head()===head;
+   // publish() needs a post-commit current check too; on our own write the
+   // source tree is unchanged, so distinguish the exact catalog output.
+   const stable=()=>{if(env.canonical(p)!==env.canonical(env.indexProfile(folder)))return false;const h=w.head();if(h===head)return true;const t=env.treeAt(h);if(!t||t.truncated!==false)return false;const m=new Map(t.tree.map(x=>[x.path,x]));return rules.every(x=>env.canonical(by.get(x.sourcePath)||null)===env.canonical(m.get(x.sourcePath)||null)&&env.canonical(by.get(x.path)||null)===env.canonical(m.get(x.path)||null))&&rules.every((x,i)=>!states[i]?.volumeRefs||states[i].volumeRefs.every(v=>env.canonical(by.get(v.path)||null)===env.canonical(m.get(v.path)||null)))&&w.head()===h;};
+   if(!current())return out("GIT_READING_INDEX_SOURCE_CHANGED",{path});
+   const result=publish(env,head,d,meta,old,stable,p.managedUpdateApproved===true);
+   return {...result,index:true,entries:entries.length,approved:rules.length};
+  });
+ }
+ return {step,indexStep};
 }
 
 function testV6GithubReadingPublisher(make,reader){
@@ -1227,28 +1370,74 @@ function testV6GithubReadingPublisher(make,reader){
  return out;
 }
 
-function readV6GithubReadingProfile(R,snapshot,sourcePath){
+function readV6GithubReadingPolicy(R,snapshot){
  if(!snapshot||typeof snapshot.text!=="string"||!/^[a-f0-9]{64}$/.test(snapshot.digest||""))return null;
- const p=JSON.parse(snapshot.text),dest=R.targetPath(sourcePath);
- if(!dest||dest===sourcePath||p.schema!==1||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||!Array.isArray(p.rules)||p.rules.length>10000)throw Error("V6_GIT_READING_POLICY");
+ const p=JSON.parse(snapshot.text);
+ if(!p||p.schema!==1||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||!Array.isArray(p.rules)||p.rules.length>10000)throw Error("V6_GIT_READING_POLICY");
  const seen=new Set();
  for(const r of p.rules){
-  if(!r||!R.targetPath(r.sourcePath)||R.targetPath(r.sourcePath)===r.sourcePath||r.path!==R.targetPath(r.sourcePath)||seen.has(r.sourcePath)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(r.kind)||typeof r.publicDerivativeApproved!=="boolean"||typeof r.managedUpdateApproved!=="boolean"||!Array.isArray(r.roles)||r.roles.length>32||r.roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x)))throw Error("V6_GIT_READING_POLICY_RULE");
+  if(!r||!R.targetPath(r.sourcePath)||R.targetPath(r.sourcePath)===r.sourcePath||r.path!==R.targetPath(r.sourcePath)||seen.has(r.sourcePath)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(r.kind)||typeof r.publicDerivativeApproved!=="boolean"||typeof r.managedUpdateApproved!=="boolean"||!Array.isArray(r.roles)||r.roles.length>32||new Set(r.roles).size!==r.roles.length||r.roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x)))throw Error("V6_GIT_READING_POLICY_RULE");
   seen.add(r.sourcePath);
  }
- const r=p.rules.find(x=>x.sourcePath===sourcePath);
+ const indexes=p.indexes===undefined?[]:p.indexes,folders=new Set();
+ if(!Array.isArray(indexes)||indexes.length>500)throw Error("V6_GIT_READING_INDEX_POLICY");
+ for(const x of indexes){
+  if(!x||!R.folderIndexPath(x.folder)||x.path!==R.folderIndexPath(x.folder)||folders.has(x.folder)||typeof x.publicDerivativeApproved!=="boolean"||typeof x.managedUpdateApproved!=="boolean"||p.rules.filter(r=>r.sourcePath.slice(0,r.sourcePath.lastIndexOf("/"))===x.folder).length>500)throw Error("V6_GIT_READING_INDEX_POLICY_RULE");
+  folders.add(x.folder);
+ }
+ const chapterFolders=p.chapterFolders===undefined?[]:p.chapterFolders,chapterSeen=new Set();
+ if(!Array.isArray(chapterFolders)||chapterFolders.length>500)throw Error("V6_GIT_READING_CHAPTER_SCOPE");
+ for(const x of chapterFolders){
+  if(!x||!R.folderIndexPath(x.folder)||chapterSeen.has(x.folder)||x.futureChapterApproved!==true||x.publicDerivativeApproved!==true||typeof x.managedUpdateApproved!=="boolean"||v6ReadingSensitivePath(x.folder))throw Error("V6_GIT_READING_CHAPTER_SCOPE_RULE");
+  chapterSeen.add(x.folder);
+ }
+ return {...p,indexes,chapterFolders,digest:snapshot.digest};
+}
+function v6ReadingSensitivePath(path){return /(?:secret|credential|token|password|私密|密碼|金鑰|待審|_GitHub版本_[a-f0-9]{40})/i.test(path);}
+function v6ReadingRuleForPath(R,p,sourcePath){
+ const explicit=p.rules.find(x=>x.sourcePath===sourcePath);
+ if(explicit)return explicit; // an explicit deny overrides a folder approval
+ const target=R.targetPath(sourcePath),parent=sourcePath.slice(0,sourcePath.lastIndexOf("/")),name=sourcePath.split("/").pop(),scope=p.chapterFolders.find(x=>x.folder===parent);
+ if(!scope||!target||target===sourcePath||v6ReadingSensitivePath(sourcePath)||!/^([0-9]{1,7}[_ -].+|第[0-9一二三四五六七八九十百千零]{1,12}章.*)\.txt$/i.test(name))return null;
+ return {sourcePath,path:target,kind:"chapter",roles:[],publicDerivativeApproved:true,managedUpdateApproved:scope.managedUpdateApproved};
+}
+function v6ReadingDiscoveredRules(R,p,tree,folder=null){
+ const rules=p.rules.filter(x=>folder===null||x.sourcePath.slice(0,x.sourcePath.lastIndexOf("/"))===folder),scopes=p.chapterFolders.filter(x=>folder===null||x.folder===folder);
+ if(!scopes.length)return rules;
+ if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000)throw Error("V6_READING_DISCOVERY_TREE");
+ const seen=new Set(),known=new Set(rules.map(x=>x.sourcePath)),parents=new Set(scopes.map(x=>x.folder));
+ for(const x of tree.tree){
+  if(!x||typeof x.path!=="string"||seen.has(x.path))throw Error("V6_READING_DISCOVERY_TREE_ENTRY");seen.add(x.path);
+  if(x.type!=="blob"||x.mode!=="100644"||!/^[a-f0-9]{40}$/.test(x.sha||"")||!Number.isSafeInteger(x.size)||x.size<0||x.size>20*1024*1024||known.has(x.path)||!parents.has(x.path.slice(0,x.path.lastIndexOf("/"))))continue;
+  const r=v6ReadingRuleForPath(R,p,x.path);if(r){rules.push(r);known.add(x.path);}
+  if(rules.length>(folder===null?10000:500))throw Error("V6_READING_DISCOVERY_LIMIT");
+ }
+ return rules.sort((a,b)=>a.sourcePath<b.sourcePath?-1:a.sourcePath>b.sourcePath?1:0);
+}
+function readV6GithubReadingProfile(R,snapshot,sourcePath){
+ const p=readV6GithubReadingPolicy(R,snapshot),dest=R.targetPath(sourcePath);
+ if(!p)return null;
+ if(!dest||dest===sourcePath)throw Error("V6_GIT_READING_POLICY");
+ const r=v6ReadingRuleForPath(R,p,sourcePath);
  if(!r||r.publicDerivativeApproved!==true)return null;
- // Only an injective reserved derivative path is approved; the publisher still
- // independently verifies current public source and existing destination.
- return {repository:p.repository,branch:p.branch,sourcePath,path:dest,kind:r.kind,roles:r.roles,revision:p.revision,policyDigest:snapshot.digest,ownerApproved:true,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved};
+ return {repository:p.repository,branch:p.branch,sourcePath,path:dest,kind:r.kind,roles:r.roles,revision:p.revision,policyDigest:p.digest,ownerApproved:true,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved};
+}
+function readV6GithubReadingIndexProfile(R,snapshot,folder,tree=null){
+ const p=readV6GithubReadingPolicy(R,snapshot);if(!p)return null;
+ const r=p.indexes.find(x=>x.folder===folder);
+ if(!r||r.publicDerivativeApproved!==true)return null;
+ return {folder,path:r.path,repository:p.repository,branch:p.branch,ownerApproved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved,revision:p.revision,policyDigest:p.digest,rules:v6ReadingDiscoveredRules(R,p,tree,folder)};
+}
+function v6AutomaticReadingJobs(R,snapshot,tree=null){
+ const p=readV6GithubReadingPolicy(R,snapshot);if(!p)throw Error("V6_GIT_READING_POLICY_REQUIRED");
+ return [...v6ReadingDiscoveredRules(R,p,tree).filter(x=>x.publicDerivativeApproved===true).map(x=>({lane:"GITHUB_READING",sourcePath:x.sourcePath})),...p.indexes.filter(x=>x.publicDerivativeApproved===true).map(x=>({lane:"GITHUB_READING",indexFolder:x.folder}))];
 }
 
-function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job){
- if(!cfg||!cfg.git||!journal||!job||typeof job.sourcePath!=="string")throw Error("V6_GIT_READING_CONFIG");
- const held=journal.isHeld,props=PropertiesService.getScriptProperties(),R=createV6GithubReading();
+function novelV6ReadingSnapshot_(held){
+ const props=PropertiesService.getScriptProperties();
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
  const encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
- function profile(sourcePath){
+ 
   const key="NOVEL_V6_GITHUB_READING_BINDING",raw=props.getProperty(key),b=JSON.parse(raw||"null");
   if(!b||b.writerId!==ScriptApp.getScriptId()||b.bytes>1024*1024||!held())return null;
   const snap=readV6LegacySnapshot({held,writerId:()=>ScriptApp.getScriptId(),
@@ -1258,10 +1447,29 @@ function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job){
    digestText:s=>digest(encode(s))
   },b);
   if(raw!==props.getProperty(key)||!held())return null;
-  return readV6GithubReadingProfile(R,snap,sourcePath);
- }
+  return snap;
+}
+function novelV6ReadingTreeAt_(head){
+ if(!/^[a-f0-9]{40}$/.test(head||""))throw Error("V6_READING_TREE_HEAD");
+ const c=nsGh_("/git/commits/"+head);if(c.sha!==head||!/^[a-f0-9]{40}$/.test(c.tree?.sha||""))throw Error("V6_READING_INDEX_COMMIT");
+ const tree=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1");if(tree.sha!==c.tree.sha||tree.truncated!==false||!Array.isArray(tree.tree))throw Error("V6_READING_INDEX_TREE");
+ return tree;
+}
+function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized){
+ if(!cfg||!cfg.git||!journal||!job||((typeof job.sourcePath==="string")===(typeof job.indexFolder==="string")))throw Error("V6_GIT_READING_CONFIG");
+ const held=journal.isHeld,R=createV6GithubReading(),digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
+ const snapshot=()=>typeof authorized==="function"&&authorized(held)!==true?null:novelV6ReadingSnapshot_(held);
+ const profile=sourcePath=>readV6GithubReadingProfile(R,snapshot(),sourcePath);
  const writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget));
- return createV6GithubReadingPublisher(R).step({journal,writer,profile,canonical:NovelV5Store.canonical,encode,decode,digestBytes:digest},job.sourcePath);
+ const trees=new Map(),treeAt=head=>{if(trees.has(head))return trees.get(head);const t=novelV6ReadingTreeAt_(head);if(trees.size<4)trees.set(head,t);return t;};
+ const indexProfile=folder=>{
+  const snap=snapshot(),p=readV6GithubReadingPolicy(R,snap);if(!p)return null;
+  if(!p.chapterFolders.some(x=>x.folder===folder))return readV6GithubReadingIndexProfile(R,snap,folder);
+  const h=writer.head(),t=treeAt(h),r=readV6GithubReadingIndexProfile(R,snap,folder,t);
+  return writer.head()===h?r:null;
+ };
+ const env={journal,writer,profile,indexProfile,treeAt,canonical:NovelV5Store.canonical,encode,decode,digestBytes:digest},publisher=createV6GithubReadingPublisher(R);
+ return job.indexFolder!==undefined?publisher.indexStep(env,job.indexFolder):publisher.step(env,job.sourcePath);
 }
 
 function testV6GithubReadingPolicy(read,R){
@@ -1270,6 +1478,94 @@ function testV6GithubReadingPolicy(read,R){
  ok("revoked profile holds",read(R,snap({...p,rules:[{...r,publicDerivativeApproved:false}]}),path)===null);
  ok("cannot redirect to Canon or other path",fail(()=>read(R,snap({...p,rules:[{...r,path:"小說/作品/正式.md"}]}),path)));
  ok("duplicate scope rejected",fail(()=>read(R,snap({...p,rules:[r,r]}),path)));
+ const folder="小說/作品",ix={folder,path:R.folderIndexPath(folder),publicDerivativeApproved:true,managedUpdateApproved:true},v={...p,indexes:[ix]};
+ ok("index approval separate from source derivative",readV6GithubReadingIndexProfile(R,snap(p),folder)===null&&readV6GithubReadingIndexProfile(R,snap(v),folder).rules.length===1);
+ ok("index cannot redirect outside reserved derivative path",fail(()=>readV6GithubReadingIndexProfile(R,snap({...p,indexes:[{...ix,path:folder+"/README.md"}]}),folder)));
+ ok("automatic jobs exactly reflect reviewed source and folder index",v6AutomaticReadingJobs(R,snap(v)).length===2&&v6AutomaticReadingJobs(R,snap({...v,rules:[{...r,publicDerivativeApproved:false}]})).length===1);
+ ok("duplicate index scope rejected",fail(()=>readV6GithubReadingIndexProfile(R,snap({...p,indexes:[ix,ix]}),folder)));
+ const approved={...v,chapterFolders:[{folder,futureChapterApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true}]},chapter=folder+"/122_新章.txt",entry=(path,mode="100644")=>({path,type:"blob",mode,sha:"a".repeat(40),size:9}),tree={truncated:false,tree:[entry(chapter),entry(folder+"/123_secret.txt"),entry(folder+"/124_連結.txt","120000"),entry(folder+"/子/125_章.txt"),entry(folder+"/雜記.txt"),entry(folder+"/衍生閱讀/126_章.txt")]};
+ ok("reviewed folder discovers new ordinary numbered TXT without per-file approval",v6AutomaticReadingJobs(R,snap(approved),tree).some(j=>j.sourcePath===chapter)&&v6AutomaticReadingJobs(R,snap(approved),tree).length===3);
+ ok("new chapter profile derives only from approved direct folder",read(R,snap(approved),chapter).kind==="chapter"&&read(R,snap(approved),folder+"/子/125_章.txt")===null);
+ ok("explicit per-file deny takes precedence over continuing chapter approval",read(R,snap({...approved,rules:[...approved.rules,{...r,sourcePath:chapter,path:R.targetPath(chapter),publicDerivativeApproved:false}]}),chapter)===null);
+ ok("folder index sees newly discovered chapter and excludes unrelated files",readV6GithubReadingIndexProfile(R,snap(approved),folder,tree).rules.length===2);
+ ok("chapter discovery rejects incomplete tree",fail(()=>v6AutomaticReadingJobs(R,snap(approved),{...tree,truncated:true})));
+ ok("future chapter approval must be explicit",fail(()=>v6AutomaticReadingJobs(R,snap({...approved,chapterFolders:[{...approved.chapterFolders[0],futureChapterApproved:false}]}),tree)));
+ return out;
+}
+
+function testV6ReadingPaging(make){
+ const R=make(),out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},encode=s=>({length:Array.from(s).reduce((n,c)=>{const v=c.codePointAt(0);return n+(v<128?1:v<2048?2:v<65536?3:4);},0)}),p={sourcePath:"小說/測試/長篇 #1.txt",sourceBlob:"a".repeat(40),sourceSha256:"b".repeat(64),kind:"chapter",roles:[]},g="c".repeat(64);
+ const small=R.paginate(R.render("第一章\n短文。",p),g,encode);ok("small source retains original reading layout",small.parts.length===0&&small.entry.path===R.targetPath(p.sourcePath));
+ const raw=Array.from({length:8},(_,i)=>"第"+(i+1)+"章\n"+("小說😀 <script> & * 原稿文字。\n".repeat(6000))).join("\n"),r=R.render(raw,p),page=R.paginate(r,g,encode);
+ ok("long Unicode source split by actual UTF8 size",page.parts.length>1&&page.parts.every(x=>encode(x.markdown).length<=R.PAGE)&&encode(page.entry.markdown).length<=R.MAX);
+ ok("stable entry and immutable generation paths",page.entry.path===small.entry.path&&page.parts.every((x,i)=>x.path===R.volumePath(p.sourcePath,g,i+1)));
+ ok("all chapter anchors appear exactly once",page.outline.length===8&&page.outline.every(x=>page.parts.filter(z=>z.markdown.includes('<a name="'+x.id+'"></a>')).length===1&&page.entry.markdown.includes("#"+x.id)));
+ ok("links encode spaces and hashes",page.entry.markdown.includes("%20%231.txt.vol-")&&page.parts[0].markdown.includes("%20%231.txt"));
+ ok("navigation and source escaping maintained",page.parts[0].markdown.includes("下一卷")&&page.parts.at(-1).markdown.includes("上一卷")&&!page.parts.some(x=>x.markdown.includes("<script>")));
+ const giant=R.paginate(R.render("😀&".repeat(65000),p),g,encode);
+ ok("oversized single prose line splits without cutting entities or codepoints",giant.parts.length>1&&giant.parts.every(x=>!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(x.markdown)&&!x.markdown.includes("&#38  ")));
+ ok("different generation leaves old volume paths untouched",R.volumePath(p.sourcePath,"d".repeat(64),1)!==page.parts[0].path);
+ ok("derived files cannot become volume sources",R.volumePath(page.parts[0].path,g,1)===null);
+ ok("catalog recognizes Chinese and Arabic chapter numbers",R.chapterNumber("第十二章")===12&&R.chapterNumber("002_標題")===2&&R.chapterNumber("資料")===null);
+ return out;
+}
+
+function testV6PagedReadingPublisher(make,reader,journalFactory,S){
+ const R=reader(),E=make(R),out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},folder="小說/測試",sourcePath=folder+"/001_長篇.txt",path=R.targetPath(sourcePath),indexPath=R.folderIndexPath(folder);
+ // Test-only hash, not provider/cryptographic evidence.
+ const hash=(v,n)=>{let a=2166136261,b=5381;for(const x of v){const c=typeof x==="number"?x:x.charCodeAt(0);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c;}return ((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4).slice(0,n);};
+ const encode=s=>{const a=[];for(const c of s){const v=c.codePointAt(0);if(v<128)a.push(v);else if(v<2048)a.push(192|(v>>6),128|(v&63));else if(v<65536)a.push(224|(v>>12),128|((v>>6)&63),128|(v&63));else a.push(240|(v>>18),128|((v>>12)&63),128|((v>>6)&63),128|(v&63));}return a;};
+ const decode=a=>{let s="";for(let i=0;i<a.length;){const x=a[i++];let v=x;if(x>=240)v=((x&7)<<18)|((a[i++]&63)<<12)|((a[i++]&63)<<6)|(a[i++]&63);else if(x>=224)v=((x&15)<<12)|((a[i++]&63)<<6)|(a[i++]&63);else if(x>=192)v=((x&31)<<6)|(a[i++]&63);s+=String.fromCodePoint(v);}return s;};
+ const digestBytes=a=>hash(a,64),blob=a=>hash(a,40),digestText=s=>digestBytes(encode(s)),canonical=S.canonical;
+ const large="第1章\n"+"小說正文😀。\n".repeat(29000)+"第2章\n"+"後續正文。\n".repeat(4000);
+ function fixture(){
+  const f={head:"a".repeat(40),seq:0,files:new Map(),history:new Set(),states:new Map(),heads:new Map(),ids:0,writes:0,approved:true,indexApproved:true,update:true,lose:false,stopBeforeWrite:false,treeTruncated:false};
+  const binding={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true};
+  const io={digest:digestText,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{const k="o"+(++f.ids);f.states.set(k,v);return k;},get:k=>f.states.get(k)};
+  const open=()=>journalFactory(S,io,binding);
+  const file=(path,raw)=>{const bytes=encode(raw);return {path,bytes,blob:blob(bytes),sha256:digestBytes(bytes)};};
+  const advance=()=>{f.head=hash(encode(String(++f.seq)),40);};
+  f.edit=(p,raw)=>{f.files.set(p,file(p,raw));f.history.add(p);advance();};f.edit(sourcePath,large);
+  const profile=()=>f.approved?{repository:"Secileya/Novel",branch:"main",sourcePath,path,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,ownerApproved:true,managedUpdateApproved:f.update,revision:1,kind:"chapter",roles:[]}:null;
+  const readAt=(h,p)=>{if(h!==f.head)throw Error("un-pinned test read");const x=f.files.get(p);return x?{...x,commit:h}:null;};
+  const w={head:()=>f.head,readAt,inspectAt:(h,p)=>{const x=readAt(h,p);return x?{path:x.path,blob:x.blob,commit:h,mode:"100644",bytes:x.bytes.length}:null;},pathHasHistory:p=>f.history.has(p),gitBlob:blob};
+  function write(x,g,update){
+   if(x.expectedHead!==f.head||!g()||(update?f.files.get(x.path)?.blob!==x.expectedBlob:f.files.has(x.path)))throw Error("CAS");
+   if(f.stopBeforeWrite){f.stopBeforeWrite=false;throw Error("budget before dispatch");}
+   f.writes++;f.files.set(x.path,{path:x.path,bytes:x.bytes,sha256:x.sha256,blob:blob(x.bytes)});f.history.add(x.path);advance();
+   if(f.lose){f.lose=false;throw Error("lost response");}
+   return readAt(f.head,x.path);
+  }
+  w.createOnly=(x,g)=>write(x,g,false);w.updateOnly=(x,g)=>write(x,g,true);
+  const treeAt=h=>{if(h!==f.head)throw Error("tree race");return {truncated:f.treeTruncated,tree:[...f.files.values()].map(x=>({path:x.path,type:"blob",mode:"100644",sha:x.blob,size:x.bytes.length}))};};
+  const indexProfile=()=>f.indexApproved?{folder,path:indexPath,ownerApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true,rules:[{sourcePath,path,kind:"chapter",publicDerivativeApproved:f.approved}]}:null;
+  const env=()=>({journal:open(),writer:w,profile,indexProfile,treeAt,canonical,encode,decode,digestBytes});
+  f.step=()=>E.step(env(),sourcePath);f.index=()=>E.indexStep(env(),folder);f.read=p=>decode(f.files.get(p).bytes);f.volumes=()=>[...f.files.keys()].filter(x=>x.includes(".vol-"));
+  f.complete=()=>{let r;for(let i=0;i<20;i++){r=f.step();if(r.status!=="GIT_READING_VOLUME_PROGRESS")return r;}throw Error("too many mock invocations");};
+  return f;
+ }
+ let f=fixture(),first=f.step();ok("one verified volume per invocation; stable entry not yet published",first.status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1&&!f.files.has(path));
+ ok("stable entry only published after all volumes verified",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.files.has(path)&&f.volumes().length>=2);
+ const old=f.files.get(path).blob,oldVolumes=f.volumes(),oldContents=oldVolumes.map(p=>f.files.get(p).blob),writes=f.writes;
+ ok("unchanged generation no repeated write",f.step().status==="GIT_READING_CURRENT"&&f.writes===writes);
+ f.edit(sourcePath,large+"\n新增內容。");ok("old stable entry preserved during new generation",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.files.get(path).blob===old);
+ ok("new generation switches stable entry; older volumes unchanged",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.files.get(path).blob!==old&&oldVolumes.every((p,i)=>f.files.get(p).blob===oldContents[i]));
+ ok("fixed catalog lists verified current entry",f.index().entries===1&&f.read(indexPath).includes("001"));
+ const count=f.writes;ok("unchanged catalog no repeated write",f.index().status==="GIT_READING_CURRENT"&&f.writes===count);
+ f.edit(sourcePath,"第1章\n短篇新版");ok("stale source excluded from catalog",f.index().entries===0);
+ ok("short replacement updates same stable entry; old volumes preserved",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.volumes().length>oldVolumes.length&&!f.read(path).includes("## 分卷"));
+ ok("catalog automatically re-adds current verified reading",f.index().entries===1);
+ f=fixture();f.lose=true;ok("lost volume response leaves recoverable intent",fails(()=>f.step())&&f.volumes().length===1&&!f.files.has(path));
+ ok("recovered volume reuses object without repeat commit",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1);
+ f=fixture();f.stopBeforeWrite=true;ok("intent persisted before budget interruption",fails(()=>f.step())&&f.writes===0);
+ ok("unchanged CAS head safely resumes undispatched intent",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1);
+ f=fixture();f.stopBeforeWrite=true;fails(()=>f.step());f.edit(folder+"/別檔.txt","其他提交");ok("intervening head change never blindly rebases pending write",f.step().status==="GIT_READING_PENDING_REVIEW"&&f.writes===0);
+ f=fixture();f.step();const v=f.volumes()[0];f.edit(v,"人工改動");ok("edited immutable volume stops stable switch",f.step().status==="GIT_READING_VOLUME_REVIEW"&&!f.files.has(path));
+ f=fixture();f.edit(path,"人工入口");ok("unmanaged stable path blocks all volume writes",f.step().status==="GIT_READING_UNMANAGED_PATH"&&f.writes===0);
+ f=fixture();f.step();f.approved=false;ok("revocation stops further volume writes",f.step().status==="GIT_READING_POLICY_REQUIRED"&&f.writes===1);
+ f=fixture();f.complete();f.edit(f.volumes()[0],"人工修改");ok("catalog excludes damaged volume generation",f.index().entries===0);
+ f=fixture();f.indexApproved=false;ok("catalog independent opt-in",f.index().status==="GIT_READING_INDEX_POLICY_REQUIRED"&&f.writes===0);
+ f=fixture();f.treeTruncated=true;ok("truncated tree never used as complete catalog",fails(()=>f.index())&&f.writes===0);
  return out;
 }
 
@@ -1546,6 +1842,13 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
   const jobs=table.jobs.filter(j=>j&&j.lane===lane);
   if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
+  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled===true&&table.autoReading===true){
+   const R=createV6GithubReading(),snap=novelV6ReadingSnapshot_(()=>held),p=readV6GithubReadingPolicy(R,snap);if(!p)throw Error("V6_READING_POLICY_REQUIRED");
+   let tree=null;
+   if(p.chapterFolders.length){const head=nsGh_("/git/ref/heads/main").object.sha;tree=novelV6ReadingTreeAt_(head);if(nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_READING_DISCOVERY_HEAD_CHANGED");}
+   const automatic=v6AutomaticReadingJobs(R,snap,tree),key=j=>j.indexFolder!==undefined?"INDEX:"+j.indexFolder:"SOURCE:"+j.sourcePath,explicit=new Set(jobs.map(key));
+   jobs.push(...automatic.filter(j=>!explicit.has(key(j))));
+  }
   if(lane==="DRIVE"&&table.autoDrive!==undefined){
    const routes=novelV6ReadRouteTable_(()=>held,false).table,inv=nsRuleInventoryConfig_().cfg;
    const snapshot=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement);
@@ -1582,7 +1885,12 @@ function novelV6RunLane_(cfg,lane,budget,atomic){
  function finishWork(result){if(!indexed)return result;const workIndex=queueIO.lock(()=>queue.finish(selection.work,result,cfg.publicWritesEnabled===true,Date.now()));return {...result,discovery:selection.discovery,workIndex};}
  const job=selection.job,token=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),pipe=createV6Pipeline(createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement());
  if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled!==true)return out("PUBLIC_WRITES_DISABLED");
- if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j)},job);
+ if(lane==="GITHUB_READING")return pipe.githubReadingStep({githubReading:j=>novelV6GithubReadingFromGas_(b,pj(),budget,token,j,isHeld=>{
+  const live=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+  if(!same(live,cfg)||live.publicWritesEnabled!==true)return false;
+  const t=novelV6FixedControl_(name,budget,isHeld);
+  return !!(t&&t.digest===selection.digest&&(t.autoReading===true||t.jobs.some(x=>same(x,j))));
+ })},job);
  const j=pj(),tj=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(b.transfer.journalFolderId,writer),b.transfer);
  let io,transferHeld=false;
  const transferJournal={...tj,lock:fn=>tj.lock(()=>{transferHeld=true;try{return fn();}finally{transferHeld=false;}})};
@@ -1706,7 +2014,7 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
 }
 
 function v6RuntimeSelectJob(jobs,old,digest){
- const key=j=>JSON.stringify(j.lane==="DRIVE"?[j.sourceId,j.representation]:[j.path||j.sourcePath]),byKey=new Map();
+ const key=j=>JSON.stringify(j.lane==="DRIVE"?[j.sourceId,j.representation]:j.lane==="GITHUB_READING"?j.indexFolder!==undefined?["INDEX",j.indexFolder]:["SOURCE",j.sourcePath]:[j.path]),byKey=new Map();
  for(const j of jobs){const k=key(j);if(byKey.has(k))throw Error("V6_RUNTIME_JOB_DUPLICATE");byKey.set(k,j);}
  const keys=[...byKey.keys()].sort();if(!keys.length)return null;
  const previous=old&&old.digest===digest&&typeof old.lastKey==="string"?old.lastKey:null;
@@ -1767,6 +2075,8 @@ function testV6AutomaticJobs(){
  function sourceJob(id){return {lane:"DRIVE",sourceId:id,representation:"RAW"};}
  ok("stable cursor not shifted by insertion before current key",second.job.sourceId==="next");
  ok("duplicate jobs rejected",fail(()=>v6RuntimeSelectJob([sourceJob("a"),sourceJob("a")],null,d)));
+ const readingJobs=[{lane:"GITHUB_READING",indexFolder:"小說/Test"},{lane:"GITHUB_READING",indexFolder:"小說/Other"},{lane:"GITHUB_READING",sourcePath:"小說/Test/a.txt"}],readFirst=v6RuntimeSelectJob(readingJobs,null,d),readSecond=v6RuntimeSelectJob(readingJobs,{digest:d,lastKey:readFirst.lastKey},d);
+ ok("separate catalog jobs have distinct stable cursor keys",readFirst.job.indexFolder!==readSecond.job.indexFolder&&readFirst.job.indexFolder&&readSecond.job.indexFolder);
  const m=[{prefix:"小說/Test",privateMirrorApproved:true,versionArchiveApproved:true,extensions:["txt","png"]}],blob=(path)=>({path,type:"blob",mode:"100644",sha:"a".repeat(40),size:3}),tree={truncated:false,tree:[blob("小說/Test/原稿.txt"),blob("小說/Test/圖.png"),blob("小說/Test/衍生閱讀/原稿.txt.md"),blob("小說/Test/99_歷史版本/舊.txt"),blob("小說/Test/secret.txt"),blob("小說/Other/原稿.txt")]};
  const mp=v6AutomaticMirrorJobs(tree,m,1024);
  ok("independent Git tree includes only approved ordinary source types",mp.jobs.length===2&&mp.held===4&&mp.jobs.find(x=>x.path.endsWith(".png")).mime==="image/png");
