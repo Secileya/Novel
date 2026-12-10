@@ -1,5 +1,15 @@
 # V5 現行接續入口（2026-12-08）
 
+## 2026-12-10｜V6 第二十九批（第一階段）：舊映射採納候選與實際鏡像身分閘門（現行施工停點）
+
+承接第二十八批 df76c072890b7c4bd3f18c400f0c9a9a6834abd1；源碼固定 ad9a8dc3a181344b0bd82ff01e978bf3ddb0bc4b，隔離生成 d26cb703fdb7e5cfda8c10d058778908cb688203，含說明 200d5b687925ccf915f14151dbbef9fe4f2b4c19。V3正式、V6仍PARTIAL，額外費用NT$0。
+
+- 27baca8/e18380f：legacy_review.gs 依第27批清冊報告、LEGACY_PATH_HINT、已核定MIRROR候選與固定main tree辨識唯一同ID/同blob及錯位候選；重核當前授權、版本、完整路徑、owner-only、實際Git blob/SHA256、逐byte與前後位置。不同ID、舊blob、原生/包裝表示差異、重複、缺資料夾、權限或版本改變均留待核。novelV6LegacyReviewPreview(path) 單路徑私人唯讀入口，需auditApproved/byteAuditApproved/legacyReviewApproved，重用現行鎖、預算、seal、清冊、固定jobs及read adapters；不是排程lane，無持久候選報告、無實際GAS驗收。允許讀的錯位舊ID仍必須屬核定私人鏡像範圍且非managed/control，不輸出原始內容或授予採納/修復權限。
+- 797533d/74715c1/ad9a8dc：既有placement journal與MIRROR流程增加有界已知身分查詢、舊ID及legacy blob雙重閘門，正確位置同ID同blob且現行內容一致可建立私人收據，不重新傳輸；原legacyOrigin保留於新收據。不同ID/舊blob/格式或內容差異hold，重新檢查現行授權及歷史hint才記錄；已觀察路徑不同ID也hold，防止錯誤接管。無實際legacy migration、搬移、複製、覆蓋、刪除或公開寫入。
+- d347da4更新build allowlist；11bda0b/d26cb70更新Code2/3，Code1及manifest沿用。固定d26cb70三分檔組合載入735052 UTF16 units，31模組，四個變動模組逐字相符。190/190本批相關offline/mock（legacy16、placement66、journal41、fresh21、byte journal13、candidate12、audit21），新增25（legacy16+placement6+journal3）、165回歸；上一批611/611是歷史紀錄，未重跑所有611項。首次分開測試缺reading依賴及一次scope factory傳參錯誤，已用完整組合及實例正確重跑。Code1 405d9f6e5213199f2301a0f48bf960952eca28db、Code2 ebc620393f0f067bb83dce84afa1baf1922fa1db、Code3 a013023fe6696dce58cb865e9bef8c971507c6aa。未實跑Node CLI/GAS/真實雲端。正式V3、原稿、Canon、Drive、trigger、真實授權與費用未修改。
+
+下一步仍屬第二十九批：持久候選/逐項核准與安全錯位修復執行器（只允許核定create-only副本，原件保留，先持久intent、再核authority、結果原始bytes/位置驗證、阻止反向循環及重複；不要直接搬移/覆寫/刪除），V3包裝原文與native特殊表示的獨立判定；之後低成本增量、fresh最新證據索引/全庫匯總、shared/native缺口、真正隔離雙向驗收。不要將候選或mock當全庫部署。使用者目前無需安裝中間版本。
+
 ## 2026-12-10｜V6 第二十八批：逐檔fresh byte內容核驗與私人歷史證據（現行施工停點）
 
 承接第二十七批77c3dc4911d0dc197344ea9949fd376814bf7908。源碼固定2cc8a05d8548532404b7aab07e30fc6e2e0d4b3c；隔離生成c6216ed98b256bb5381c2f39159e0ddfc9df416d，含說明最新開發提交df76c072890b7c4bd3f18c400f0c9a9a6834abd1。V3正式、V5歷史候選、V6仍PARTIAL，額外費用NT$0。
