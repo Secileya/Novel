@@ -1,6 +1,19 @@
 # V5 現行接續入口（2026-12-08）
 
-## 2026-12-10｜V6 第三十二批：固定快照候選目錄重用與精確失效（現行施工停點）
+## 2026-12-10｜V6 第三十三批：逐檔路由差量解析與 Git 子樹差量讀取（現行施工停點）
+
+承接第三十二批 1eeae7d2331cbd0789355b7170664154894c8ae5；源碼固定 a5f36e6a62c26eccfef364567ca52be9929ccf3d，隔離生成 abe197fda5b7782017b269b0aafa4b2c2febe70b，含說明 33f6cf23c47f8fc55a47f14a8f6588cfa4af88be。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
+
+- 00c00a0 新增 delta_catalog.gs：逐檔純route/format memo綁完整來源metadata及可遍歷祖先鏈（含缺失祖先識別）；跨輪policy/epoch/artifact manifest變化全量失效。來源版本、位置、名稱、權限或祖先變化使相關來源重算；循環/不穩定祖先走原解析。每輪完整現行claim圖、路徑/章號碰撞、未解決route、managed artifact/權限、保全及baseline、候選與分母仍重新組合，不把舊claim當成授權。
+- 89abfd7 新增 delta_git_tree.gs：重新讀固定head commit，比對root SHA，未變樹直接重用；有變動時沿非遞迴目錄讀取，只重用同path同tree SHA的子樹，完整輸出核對父層/唯一path/type/mode/blob/size；變動目錄超上限或深度過大回退完整recursive tree，truncated/錯SHA/結構不合法及損壞cache拒絕。新增移除不自動判改名。各快取16固定桶、每桶768Ki UTF16 chars，immutable objects及獨立head，沿用sealed v6_byte_audit storage；只發布變動桶，未變不新增物件；增量發布不延長full refresh期限。容量超出bypass、權限/快照/CAS變更不發布。
+- 8d5879e 接入 BYTE_AUDIT/FRESH_COVERAGE 目錄重建，freshDeltaCatalogEnabled:true opt-in、freshDeltaCatalogMaxAgeMs預設6小時（60秒至24小時）、freshDeltaGitMaxChangedTrees預設24（1至64）。第三十二批整份catalog HIT優先；082efeb health只保留deltaMetrics數字/狀態，不含路徑及內容。未改正式設定或核准。
+- 4af0251 以原完整library plan及candidate算法獨立交叉核驗。合成1000來源單份修改：route/format各重算1、重用999，完整報告與候選工作逐項一致；新章節衝突可使未改來源的舊候選失效，Git blob變更用新條目、Drive解析可重用。涵蓋移動/改名、權限、父層、刪除/不可用、managed artifact、Git子樹增量及完整回退、損壞與撤權。第一次測試fixture錯用chapter的descendants preserve（規格僅plain），更正fixture後重跑。
+- 固定三分檔組合載入846836 UTF16 units，37模組順序及4變動模組逐字相符。461/461本輪相關offline/mock，新增41（deltaRoute20、deltaGit15、candidate6）、420回歸，另更新既有runtime測試。legacy20、repair14、placement66、journal42、fresh28、byteJournal17、candidate18、audit23、rules55、artifact25、claimFreshness9、claims11、adapter19、representation21、runtime18、freshIndex22、catalog18、deltaRoute20、deltaGit15。非完整歷史測試重跑。Code1 f6b40b7ef8f02d564e18b7c67696c611d79b7f1e、Code2 03a90952d2fe1acb8e9e1d77c86696b5b0e246b9、Code3 20076cb38a20a2b18d41ea7e3fbfeb16950338e2；manifest沿用。
+- 限制：仍每輪完整讀現行清冊/receipts並重驗；差量來源依metadata指紋非僅Drive change IDs；全局claim圖與完整報告仍重組，不宣稱端到端O(changes)。Git部分實作子樹差量，Drive部分實作純解析差量，尚非完整逐項catalog增量。額外快取讀寫、指紋CPU、長期儲存、實際GAS配額/效能、真實隔離雲端未驗收。本輪未部署或改正式V3、原稿、Canon、Drive、trigger、實際授權及費用。
+
+下一步第三十四批：優先針對差量流程做固定清冊分片的變動辨識、依賴閉包與只重算安全受影響的候選工作，保留定期全量比較與不確定時回退；評估快取讀寫成本及有界批次。之後持久批量候選、shared/native/Office缺口、真實隔離雙向實測與正式驗收。不要求作者安裝中間版本。
+
+## 2026-12-10｜V6 第三十二批：固定快照候選目錄重用與精確失效（歷史施工停點）
 
 承接第三十一批 73b0d6b6d82573e8c2e7e62c7325bd05e5f37024；源碼固定 41d6006bdcca04b4686c3c095668bae593414473，隔離生成 3045d1f17309cf17d32b2899374eefb6264fb1ec，含說明 1eeae7d2331cbd0789355b7170664154894c8ae5。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。
 
