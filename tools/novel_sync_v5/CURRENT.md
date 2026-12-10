@@ -460,7 +460,7 @@
 ## 每輪接續
 讀最新 main AGENTS.md 與本頁，讀最新 V5 開發分支的 README/測試/提交，再核對實際 Drive/Script 狀態。更新本頁時使用最新 main SHA 的比較式寫入，避免覆蓋其他對話；保留原有規則。此入口優先於歷史工程施工順序，但不撤銷其他創作規則、保全規則與硬驗收閘門。
 
-## 唯一現行施工停點（2026-12-08）
+## 歷史施工停點（2026-12-08；已由後續批次取代）
 
 ### 已實作且核驗的候選程式（未上線）
 - 專案 registry 21永久ID、來源保全政策、設定衝突只增原件；32 policy 測試；16 ledger 測試。分片不可變checkpoint、manifest/pointer CAS、Drive changes 增量adapter與游標失效重掃，共22 persistence測試。公開範圍授權發行器13 authority測試。前輪提交8170d87d10ba1da3333ddf77fc04e0cc27313003。
@@ -621,7 +621,7 @@
 - 實際新增2份私人原生Docs載體於先前核驗Stingray owner-only控制folder：NOVEL_V5_PRIVATE_UNIFIED_直接複製Code.gs_4165edf_未安裝、NOVEL_V5_PRIVATE_UNIFIED_匯入JSON_4165edf_未安裝。寫入前後兩份owner-only權限及parent核對、獨立完整讀回；直接code 3584 paragraphs按UTF16 offset重建含末LF，355816 chars及SHA256一致；ASCII import 369350 chars SHA256 07ee6b787307f9241d058f397dc337d25808198cc0a44c22fb3ea0fe299b0b7f，解析Code及manifest SHA256均一致。私人文件ID/帳戶識別/完整code不寫公開Git，連結已在對話提供。f1d33db1fed580282a9c302ddc5207961607b921保存acceptance_unified_private_staging.json與UNIFIED_INSTALL_PRIVATE.md、精確讀回。已實際stage而非只記憶體build。舊B fba84fa及A/V3未變。未安裝、未實際GAS cloud驗收；無原生Apps Script install/run接口。
 - 下一步以這份固定51-module私人候選一次獨立新Script安裝、Advanced Drive v3 manifest、自測、明確synthetic config及novelV5RunUnifiedCloudAcceptanceStep真實執行結果為優先。勿再要求舊B安裝或反覆替換程式。實際GitHub validation branch GAS forward/reverse、stable browser reader、control raw audit/edited derivative自動化、native/大檔/長文、scalable screen/review及全庫差分仍待。所有真實驗收需遵守冷卻、無公開真實來源/正式觸發器變動，不得把stage/mock當已部署或完成全庫。
 
-### 唯一現行下一步
+### 當時的下一步（歷史紀錄，已被後續批次取代）
 1. A維持現已安裝版本與設定；2026-12-09 00:23已重跑成功，44-byte Git-origin→Drive raw與provider SHA256已核驗，不再要求執行原先冷卻重試。待另行核驗journal、冪等、另一方向及版本/中斷；如遇新限流遵守冷卻，不改token、不擅停V3。A僅隔離傳輸，不等於全雙向驗收。
 2. 舊B fba84fa固定私人載體保留BUILT_NOT_DEPLOYED，不再要求先裝舊B。新版統一51-module候選4165edf0d041ad4f7f021ef7f5486d33d2e68438已實際staged兩份owner-only載體且精確readback，狀態BUILT_STAGED_PRIVATE_NOT_DEPLOYED。依UNIFIED_INSTALL_PRIVATE.md一次安裝至全新獨立Stingray Script（不改A/V3/舊B）、Advanced Drive v3、自測23、明確批准synthetic metadata及固定v2 mutation配置，重跑單一novelV5RunUnifiedCloudAcceptanceStep至CLOUD_FLOW_SYNTHETIC_PRIVATE_VERIFIED，遵守retryAt、不清狀態。無原生GAS install/run接口，等待實際owner執行log後才核驗；若仍可獨立推進，優先真實synthetic Git forward/reverse、stable browser閱讀入口、control raw audit/edited derivative自動保全、native/大檔/長文、scalable獨立screen/review及全庫差分。不要以更多候選取代實際驗收或反覆替換安裝包。
 3. 集中組裝完整候選及統一驗收入口，不要求作者逐項反覆替換程式；真實雲端驗收、正式每日配額、全庫差分後才備份、分批切換V3。依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE。不得把mock當雲端實績。
