@@ -432,5 +432,29 @@ function testV6ByteAuditCandidates(S,core,format){
  for(let i=0;i<1000;i++){const id="doc"+i;many[id]={...source,id,name:String(120+i)+"_章.txt"};}
  cold=compare(x,{});x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.doc500.version="8";warm=compare(x,cold.memo.rows());
  ok("1000-file catalog recomputes one route and one format, full result equal",cold.jobs.length===1000&&warm.jobs.length===1000&&warm.memo.stats.routeComputed===1&&warm.memo.stats.routeReused===999&&warm.memo.stats.formatComputed===1&&warm.memo.stats.formatReused===999);
+ const shard=(x,prior,affected)=>{const memo=createV6DeltaRouteMemo(S,io,core,format,routes,prior,affected,true),context={memo},plan=createV6LibraryAudit(memo.core,memo.format).plan({snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded},context),jobs=v6ByteAuditCandidates(memo.core,memo.format,x.snapshot,routes,x.tree,plan,x.table,bindings,x.excluded,context);if(S.canonical({plan,jobs})!==S.canonical(full(x)))throw Error("shard candidate differs from independent full");return {memo,plan,jobs};};
+ cold=shard(x,{},null);ok("cold shard candidate cache seeded from complete independent plan",cold.memo.stats.candidateComputed===1000);
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.doc500.version="9";
+ let affected=v6DeltaAffectedIds(x.snapshot.ledger.rows,{status:"DELTA",changedIds:["doc500"]},2048);
+ warm=shard(x,cold.memo.rows(),affected);
+ ok("single changed source reuses 999 route and candidate computations",warm.memo.stats.shardReused===999&&warm.memo.stats.routeComputed===1&&warm.memo.stats.candidateReused===999&&warm.memo.stats.candidateComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.tree.tree[0].sha="d".repeat(40);
+ let g=shard(x,warm.memo.rows(),new Set());ok("changed Git entry invalidates one otherwise unchanged positive candidate",g.memo.stats.candidateReused===999&&g.memo.stats.candidateComputed===1&&g.jobs.find(j=>j.source?.id==="doc1").gitEntry.sha==="d".repeat(40));
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.duplicate={...source,id:"duplicate",name:"121_重複.txt"};
+ let c=shard(x,g.memo.rows(),new Set(["duplicate"]));
+ ok("new chapter collision drops previous untouched candidate and never persists stale positive",c.jobs.length===999&&!c.jobs.some(j=>j.source?.id==="doc1")&&!c.memo.rows().doc1.candidates);
+ delete x.snapshot.ledger.rows.duplicate;let resolved=shard(x,c.memo.rows(),new Set(["duplicate"]));
+ ok("removed competing source recomputes restored candidate",resolved.jobs.length===1000&&resolved.memo.stats.candidateComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.snapshot.ledger.rows.src.originMeta={...owner,shared:true};
+ affected=v6DeltaAffectedIds(x.snapshot.ledger.rows,{status:"DELTA",changedIds:["src"]},2048);
+ let revoked=shard(x,resolved.memo.rows(),affected);ok("ancestor sharing invalidates all descendants without positive reuse",revoked.jobs.length===0&&revoked.memo.stats.candidateReused===0);
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;
+ cold=shard(x,{},null);warm=shard(x,cold.memo.rows(),null);ok("uncertain shard fallback recomputes candidate, preserves full equivalence",warm.memo.stats.candidateReused===0&&warm.memo.stats.candidateComputed===1);
+ x=JSON.parse(JSON.stringify(x));x.table.jobs=[{...explicit,privateApproved:false}];warm=shard(x,cold.memo.rows(),new Set());ok("current explicit denial cannot be bypassed by positive cache",warm.jobs.every(j=>j.kind!=="ROUTE"));
+ let calls=0;const cc={...core,resolve:(...a)=>{calls++;return core.resolve(...a);}},ctx={};x=fixture();x.table.autoDrive=autoDrive;
+ const pp=createV6LibraryAudit(cc,format).plan({snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded},ctx);
+ calls=0;const shared=v6ByteAuditCandidates(cc,format,x.snapshot,routes,x.tree,pp,x.table,bindings,x.excluded,ctx),sharedCalls=calls;
+ calls=0;const separate=v6ByteAuditCandidates(cc,format,x.snapshot,routes,x.tree,pp,x.table,bindings,x.excluded);
+ ok("same invocation claim graph reused instead of rebuilding and output equal",sharedCalls<calls&&S.canonical(shared)===S.canonical(separate));
  return out;
 }
