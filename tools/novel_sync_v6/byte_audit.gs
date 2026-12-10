@@ -273,3 +273,25 @@ function testV6ByteAuditJournal(S){
  f=fixture();j=f.open();j.init(true,()=>true);f.h.delete("v6_byte_audit_binding");ok("partial seal rejected",fails(()=>j.select(jobs,pin)));
  return out;
 }
+
+function testV6ByteAuditCandidates(S,core,format){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},head="a".repeat(40),blob="b".repeat(40),folder="小說/Test/01_章節/GEMINI_120章起",path=folder+"/121_章_Gemini版.txt",route={key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:folder,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120},routes={schema:1,revision:1,rules:[route]},b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"pj",anchor:[{id:"mirror",name:"小說"}]},bindings={placement:b,transfer:{writerId:"writer",rootId:"root",folderId:"raw"},git:{maxBytes:1024}},owner={ownedByMe:true,shared:false,trashed:false,size:"4",tags:{}},f=(id,name,parent)=>({id,name,parents:[parent],mime:"application/vnd.google-apps.folder",version:"1",epoch:"e",originMeta:owner}),source={id:"doc",name:"121_章.txt",parents:["src"],mime:"text/plain",version:"7",epoch:"e",originMeta:owner},explicit={lane:"DRIVE",sourceId:"doc",sourceName:source.name,sourceParentId:"src",representation:"RAW",privateApproved:true,publicPlacementRequested:false},m={lane:"MIRROR",path,mime:"text/plain",privateMirrorApproved:true},autoDrive=[{routeKey:"r",routeRevision:1,privateApproved:true,publicPlacementRequested:false,representations:["RAW"]}],autoMirror=[{prefix:folder,privateMirrorApproved:true,versionArchiveApproved:false,extensions:["txt"]}];
+ function fixture(){
+  const rows={src:f("src","Gemini","root"),mirror:f("mirror","小說","root"),doc:{...source}},ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},snapshot={ledger,binding:b,observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null},tree={truncated:false,tree:[{path,type:"blob",mode:"100644",sha:blob,size:4}]},table={schema:1,revision:1,ownerApproved:true,jobs:[]};
+  return {snapshot,tree,table,excluded:["raw","mirror","pj"]};
+ }
+ function run(x){const plan=createV6LibraryAudit(core,format).plan({snapshot:x.snapshot,table:routes,tree:x.tree,head,placementRows:{},bindings,excluded:x.excluded});return v6ByteAuditCandidates(core,format,x.snapshot,routes,x.tree,plan,x.table,bindings,x.excluded);}
+ let x=fixture();ok("routing and audit report do not grant content read",run(x).length===0);
+ x.table.jobs=[explicit,m];let p=run(x);ok("approved exact source and mirror independently scheduled",p.length===2&&p.some(j=>j.kind==="ROUTE"&&j.rep.path===path&&j.source.version==="7")&&p.some(j=>j.kind==="MIRROR"));
+ x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;ok("approved automatic scopes discover eligible source and mirror",run(x).length===2);
+ x.table.jobs=[{...explicit,privateApproved:false},{...m,privateMirrorApproved:false}];ok("explicit denial overrides automatic grants",run(x).length===0);
+ x.table.jobs=[{...explicit,privateOnly:true}];ok("private-only grant never becomes public route comparison",run(x).every(j=>j.kind!=="ROUTE"));
+ x=fixture();x.table.jobs=[{...explicit,sourceName:"舊名.txt"}];ok("stale source name prevents read",run(x).length===0);
+ x=fixture();x.table.jobs=[explicit];x.snapshot.ledger.rows.src.originMeta={...owner,shared:true};ok("shared ancestor excluded",run(x).length===0);
+ x=fixture();x.table.jobs=[explicit];x.excluded.push("src");ok("control ancestry excluded",run(x).length===0);
+ x=fixture();x.table.jobs=[explicit];x.snapshot.ledger.rows.other={...source,id:"other",name:"121_另一章.txt"};ok("ambiguous chapter claim excluded",run(x).length===0);
+ x=fixture();x.table.jobs=[explicit,explicit];ok("duplicate approvals fail closed",fails(()=>run(x)));
+ x=fixture();x.table.jobs=[explicit];x.tree.tree=[];ok("approved source with missing Git still eligible for measurement",run(x)[0].gitEntry===null);
+ x=fixture();x.table.jobs=[{...m,path:"小說/Test/衍生閱讀/原件.txt.md"}];x.tree.tree=[{path:x.table.jobs[0].path,type:"blob",mode:"100644",sha:blob,size:4}];ok("derived reading path not used as source mirror target",run(x).length===0);
+ return out;
+}
