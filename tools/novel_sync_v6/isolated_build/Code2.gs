@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 47d86960045fb6284b06fe6bc85f7b1fe155eaee. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 41d6006bdcca04b4686c3c095668bae593414473. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -109,7 +109,7 @@ function novelRuleUpgradePublishInventoryReport(){
 }
 
 function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
- const verified=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ const verified=Object.create(null),catalogPins=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  let artifactView=null,placementRows=null;
  for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding],["native",cfg.v6NativeBinding],["evidence",cfg.v6NativeEvidenceBinding],["reading",cfg.v6ReadingBinding]]){
   if(!b)continue;
@@ -122,9 +122,10 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    if(!id(b.mirrorId)||new Set([b.rootId,b.mirrorId,b.journalFolderId]).size!==3||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor[b.anchor.length-1].id!==b.mirrorId)throw Error("V6_ARTIFACT_MIRROR_BINDING");
    scope="v6_placement_intents";sealScope="v6_placement_binding";identity={writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,anchor:b.anchor};
   }
-  const io=env.io(b.journalFolderId),digest=io.digest(S.canonical(identity)),seal=io.head(sealScope),store=S.build(io,scope),h=store.loadHeader();
-  if(!/^[a-f0-9]{64}$/.test(digest)||!seal||seal.digest!==digest||!h||h.state.binding!==digest)throw Error("V6_ARTIFACT_SEAL_REQUIRED");
+  const io=env.io(b.journalFolderId),digest=io.digest(S.canonical(identity)),seal=io.head(sealScope),store=S.build(io,scope),h=withReceipts?store.load():store.loadHeader();
+  if(!/^[a-f0-9]{64}$/.test(digest)||!seal||seal.digest!==digest||!h||h.state.binding!==digest||S.canonical(io.head(scope))!==S.canonical(h.ptr))throw Error("V6_ARTIFACT_SEAL_REQUIRED");
   verified[lane]={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
+  catalogPins[lane]={scope,seal:digest,ptr:h.ptr};
   if(lane==="placement"){
    const ah=v6LibraryAuditHead(S,io,b);
    if(ah)verified.libraryAudit={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
@@ -141,7 +142,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    }
   }
   if(lane==="transfer"&&withReceipts){
-   const state=store.load(),receipts=Object.create(null);
+   const state=h,receipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
    for(const [k,j] of Object.entries(state.state.rows)){
     if(!j||j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(receipts,j.objectId))throw Error("V6_ARTIFACT_RECEIPT_COLLISION");
@@ -150,7 +151,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={verifiedBinding:true,writerId:b.writerId,folderId:b.folderId,revision:h.state.revision,receipts};
   }
   if(lane==="placement"&&withReceipts){
-   const state=store.load(),mirrorReceipts=Object.create(null);
+   const state=h,mirrorReceipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_ARTIFACT_VIEW_CHANGED");
    if(auditPlacement)placementRows=state.state.rows;
    for(const [k,j] of Object.entries(state.state.rows)){
@@ -164,7 +165,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,mirrorVerifiedBinding:true,mirrorWriterId:b.writerId,mirrorRevision:h.state.revision,mirrorReceipts};
   }
   if(lane==="native"&&withReceipts){
-   const state=store.load(),nativeReceipts=Object.create(null);
+   const state=h,nativeReceipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_NATIVE_ARTIFACT_VIEW_CHANGED");
    for(const [k,j] of Object.entries(state.state.rows)){
     if(!j||j.key!==k||!["DISPATCHED","COPY_OBSERVED"].includes(j.phase))throw Error("V6_NATIVE_ARTIFACT_ROW");
@@ -175,7 +176,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,nativeVerifiedBinding:true,nativeWriterId:b.writerId,nativeFolderId:b.folderId,nativeRevision:h.state.revision,nativeReceipts};
   }
   if(lane==="evidence"&&withReceipts){
-   const state=store.load(),evidenceReceipts=Object.create(null);
+   const state=h,evidenceReceipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_EVIDENCE_ARTIFACT_VIEW_CHANGED");
    for(const [k,j] of Object.entries(state.state.rows)){
     if(!j||j.key!==k||!id(j.objectId)||j.objectId===j.sourceId||!["WRITE_INTENT","VERIFIED"].includes(j.phase)||evidenceReceipts[j.objectId]||artifactView&&["receipts","nativeReceipts","mirrorReceipts"].some(l=>artifactView[l]&&artifactView[l][j.objectId]))throw Error("V6_EVIDENCE_ARTIFACT_COLLISION");
@@ -184,7 +185,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,evidenceVerifiedBinding:true,evidenceRevision:h.state.revision,evidenceReceipts};
   }
   if(lane==="reading"&&withReceipts){
-   const state=store.load(),readingReceipts=Object.create(null);
+   const state=h,readingReceipts=Object.create(null);
    if(!state||state.state.binding!==digest||state.state.revision!==h.state.revision)throw Error("V6_READING_ARTIFACT_VIEW_CHANGED");
    for(const [k,j] of Object.entries(state.state.rows)){
     if(!j||j.key!==k||!id(j.objectId)||j.objectId===j.sourceId||!["WRITE_INTENT","VERIFIED"].includes(j.phase)||j.authority!=="DERIVED_ONLY"||readingReceipts[j.objectId]||artifactView&&["receipts","nativeReceipts","mirrorReceipts","evidenceReceipts"].some(l=>artifactView[l]&&artifactView[l][j.objectId]))throw Error("V6_READING_ARTIFACT_COLLISION");
@@ -193,7 +194,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,readingVerifiedBinding:true,readingRevision:h.state.revision,readingReceipts};
   }
  }
- return {verified,artifactView,...(auditPlacement?{placementRows}:{})};
+ return {verified,artifactView,catalogPins,...(auditPlacement?{placementRows}:{})};
 }
 
 function nsV6InventoryArtifactView_(cfg,withReceipts,auditPlacement=false){
@@ -211,13 +212,16 @@ function testV6ArtifactBindings(read,S){
  let tests=[],ok=(n,x)=>{if(!x)throw Error(n);tests.push(n)},fail=f=>{try{f();return false}catch(e){return true}};
  const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
  const b={writerId:"writer",rootId:"root",folderId:"raw",journalFolderId:"journal"},cfg={writerId:"writer",rootId:"root",v6TransferBinding:b};
- const heads=new Map(),objects=new Map();let seq=0;
- const io={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{let k="o"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)};
+ const heads=new Map(),objects=new Map();let seq=0,reads=0;
+ const io={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{let k="o"+(++seq);objects.set(k,v);return k;},get:k=>{reads++;return objects.get(k);}};
  const seal=digest(S.canonical(b)),key="a".repeat(64),r={key,objectId:"stage",status:"PRIVATE_VERIFIED",sourceId:"source",sourceVersion:"1",destinationVersion:"1"};
  S.build(io,"v6_transfer_journal").transaction(null,()=>({schema:1,scope:"v6_transfer_journal",revision:0,binding:seal,rows:{[key]:r},receipts:{}}));
  io.setHead("v6_transfer_binding",{digest:seal});
  const env={privateFolder:()=>true,io:()=>io};
- ok("bound actual journal view read",read(S,cfg,env,true).artifactView.receipts.stage.sourceId==="source");
+ reads=0;const first=read(S,cfg,env,true);ok("bound actual journal view read",first.artifactView.receipts.stage.sourceId==="source");
+ ok("full artifact view uses one manifest plus sixteen shards",reads===17&&S.canonical(first.catalogPins.transfer.ptr)===S.canonical(io.head("v6_transfer_journal")));
+ const changingIO={...io,get:k=>{const raw=io.get(k);if(k===first.catalogPins.transfer.ptr.id)heads.set("v6_transfer_journal",{id:"other",sha256:"f".repeat(64)});return raw;}};
+ ok("artifact pointer race invalidates catalog identity",fail(()=>read(S,cfg,{...env,io:()=>changingIO},true)));io.setHead("v6_transfer_journal",first.catalogPins.transfer.ptr);
  ok("inventory step only needs header binding",read(S,cfg,env,false).verified.transfer.verifiedBinding===true&&read(S,cfg,env,false).artifactView===null);
  ok("wrong private folder blocked",fail(()=>read(S,cfg,{...env,privateFolder:()=>false},true)));
  ok("changed root binding blocked",fail(()=>read(S,{...cfg,v6TransferBinding:{...b,rootId:"else"}},env,true)));
@@ -302,7 +306,7 @@ function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=fa
  return NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
   const loaded=store.load();if(!loaded)throw Error("V6_CLAIM_LEDGER_MISSING");
   const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");return verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);};
-  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,...(auditPlacement?{placementRows:artifact.placementRows}:{})};
+  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,catalogIdentity:{inventory:loaded.ptr,artifactPins:artifact.catalogPins,epoch:ledger.epoch},...(auditPlacement?{placementRows:artifact.placementRows}:{})};
  });
 }
 
