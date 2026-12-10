@@ -297,28 +297,47 @@ function testV6GithubReadingPublisher(make,reader){
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6GithubReadingPublisher=createV6GithubReadingPublisher;module.exports.testV6GithubReadingPublisher=testV6GithubReadingPublisher;}
 
-function readV6GithubReadingProfile(R,snapshot,sourcePath){
+function readV6GithubReadingPolicy(R,snapshot){
  if(!snapshot||typeof snapshot.text!=="string"||!/^[a-f0-9]{64}$/.test(snapshot.digest||""))return null;
- const p=JSON.parse(snapshot.text),dest=R.targetPath(sourcePath);
- if(!dest||dest===sourcePath||p.schema!==1||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||!Array.isArray(p.rules)||p.rules.length>10000)throw Error("V6_GIT_READING_POLICY");
+ const p=JSON.parse(snapshot.text);
+ if(!p||p.schema!==1||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||!Array.isArray(p.rules)||p.rules.length>10000)throw Error("V6_GIT_READING_POLICY");
  const seen=new Set();
  for(const r of p.rules){
-  if(!r||!R.targetPath(r.sourcePath)||R.targetPath(r.sourcePath)===r.sourcePath||r.path!==R.targetPath(r.sourcePath)||seen.has(r.sourcePath)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(r.kind)||typeof r.publicDerivativeApproved!=="boolean"||typeof r.managedUpdateApproved!=="boolean"||!Array.isArray(r.roles)||r.roles.length>32||r.roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x)))throw Error("V6_GIT_READING_POLICY_RULE");
+  if(!r||!R.targetPath(r.sourcePath)||R.targetPath(r.sourcePath)===r.sourcePath||r.path!==R.targetPath(r.sourcePath)||seen.has(r.sourcePath)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(r.kind)||typeof r.publicDerivativeApproved!=="boolean"||typeof r.managedUpdateApproved!=="boolean"||!Array.isArray(r.roles)||r.roles.length>32||new Set(r.roles).size!==r.roles.length||r.roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x)))throw Error("V6_GIT_READING_POLICY_RULE");
   seen.add(r.sourcePath);
  }
+ const indexes=p.indexes===undefined?[]:p.indexes,folders=new Set();
+ if(!Array.isArray(indexes)||indexes.length>500)throw Error("V6_GIT_READING_INDEX_POLICY");
+ for(const x of indexes){
+  if(!x||!R.folderIndexPath(x.folder)||x.path!==R.folderIndexPath(x.folder)||folders.has(x.folder)||typeof x.publicDerivativeApproved!=="boolean"||typeof x.managedUpdateApproved!=="boolean"||p.rules.filter(r=>r.sourcePath.slice(0,r.sourcePath.lastIndexOf("/"))===x.folder).length>500)throw Error("V6_GIT_READING_INDEX_POLICY_RULE");
+  folders.add(x.folder);
+ }
+ return {...p,indexes,digest:snapshot.digest};
+}
+function readV6GithubReadingProfile(R,snapshot,sourcePath){
+ const p=readV6GithubReadingPolicy(R,snapshot),dest=R.targetPath(sourcePath);
+ if(!p)return null;
+ if(!dest||dest===sourcePath)throw Error("V6_GIT_READING_POLICY");
  const r=p.rules.find(x=>x.sourcePath===sourcePath);
  if(!r||r.publicDerivativeApproved!==true)return null;
- // Only an injective reserved derivative path is approved; the publisher still
- // independently verifies current public source and existing destination.
- return {repository:p.repository,branch:p.branch,sourcePath,path:dest,kind:r.kind,roles:r.roles,revision:p.revision,policyDigest:snapshot.digest,ownerApproved:true,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved};
+ return {repository:p.repository,branch:p.branch,sourcePath,path:dest,kind:r.kind,roles:r.roles,revision:p.revision,policyDigest:p.digest,ownerApproved:true,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved};
+}
+function readV6GithubReadingIndexProfile(R,snapshot,folder){
+ const p=readV6GithubReadingPolicy(R,snapshot);if(!p)return null;
+ const r=p.indexes.find(x=>x.folder===folder);
+ if(!r||r.publicDerivativeApproved!==true)return null;
+ return {folder,path:r.path,repository:p.repository,branch:p.branch,ownerApproved:true,publicDerivativeApproved:true,managedUpdateApproved:r.managedUpdateApproved,revision:p.revision,policyDigest:p.digest,rules:p.rules.filter(x=>x.sourcePath.slice(0,x.sourcePath.lastIndexOf("/"))===folder)};
+}
+function v6AutomaticReadingJobs(R,snapshot){
+ const p=readV6GithubReadingPolicy(R,snapshot);if(!p)throw Error("V6_GIT_READING_POLICY_REQUIRED");
+ return [...p.rules.filter(x=>x.publicDerivativeApproved===true).map(x=>({lane:"GITHUB_READING",sourcePath:x.sourcePath})),...p.indexes.filter(x=>x.publicDerivativeApproved===true).map(x=>({lane:"GITHUB_READING",indexFolder:x.folder}))];
 }
 
-function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job){
- if(!cfg||!cfg.git||!journal||!job||typeof job.sourcePath!=="string")throw Error("V6_GIT_READING_CONFIG");
- const held=journal.isHeld,props=PropertiesService.getScriptProperties(),R=createV6GithubReading();
+function novelV6ReadingSnapshot_(held){
+ const props=PropertiesService.getScriptProperties();
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
  const encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
- function profile(sourcePath){
+ 
   const key="NOVEL_V6_GITHUB_READING_BINDING",raw=props.getProperty(key),b=JSON.parse(raw||"null");
   if(!b||b.writerId!==ScriptApp.getScriptId()||b.bytes>1024*1024||!held())return null;
   const snap=readV6LegacySnapshot({held,writerId:()=>ScriptApp.getScriptId(),
@@ -328,10 +347,17 @@ function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job){
    digestText:s=>digest(encode(s))
   },b);
   if(raw!==props.getProperty(key)||!held())return null;
-  return readV6GithubReadingProfile(R,snap,sourcePath);
- }
+  return snap;
+}
+function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized){
+ if(!cfg||!cfg.git||!journal||!job||((typeof job.sourcePath==="string")===(typeof job.indexFolder==="string")))throw Error("V6_GIT_READING_CONFIG");
+ const held=journal.isHeld,R=createV6GithubReading(),digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
+ const snapshot=()=>typeof authorized==="function"&&authorized(held)!==true?null:novelV6ReadingSnapshot_(held);
+ const profile=sourcePath=>readV6GithubReadingProfile(R,snapshot(),sourcePath),indexProfile=folder=>readV6GithubReadingIndexProfile(R,snapshot(),folder);
  const writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget));
- return createV6GithubReadingPublisher(R).step({journal,writer,profile,canonical:NovelV5Store.canonical,encode,decode,digestBytes:digest},job.sourcePath);
+ const treeAt=head=>{const c=nsGh_("/git/commits/"+head);if(c.sha!==head||!/^([a-f0-9]{40})$/.test(c.tree?.sha||""))throw Error("V6_READING_INDEX_COMMIT");const tree=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1");if(tree.sha!==c.tree.sha||tree.truncated!==false)throw Error("V6_READING_INDEX_TREE");return tree;};
+ const env={journal,writer,profile,indexProfile,treeAt,canonical:NovelV5Store.canonical,encode,decode,digestBytes:digest},publisher=createV6GithubReadingPublisher(R);
+ return job.indexFolder!==undefined?publisher.indexStep(env,job.indexFolder):publisher.step(env,job.sourcePath);
 }
 
 function testV6GithubReadingPolicy(read,R){
@@ -340,6 +366,11 @@ function testV6GithubReadingPolicy(read,R){
  ok("revoked profile holds",read(R,snap({...p,rules:[{...r,publicDerivativeApproved:false}]}),path)===null);
  ok("cannot redirect to Canon or other path",fail(()=>read(R,snap({...p,rules:[{...r,path:"小說/作品/正式.md"}]}),path)));
  ok("duplicate scope rejected",fail(()=>read(R,snap({...p,rules:[r,r]}),path)));
+ const folder="小說/作品",ix={folder,path:R.folderIndexPath(folder),publicDerivativeApproved:true,managedUpdateApproved:true},v={...p,indexes:[ix]};
+ ok("index approval separate from source derivative",readV6GithubReadingIndexProfile(R,snap(p),folder)===null&&readV6GithubReadingIndexProfile(R,snap(v),folder).rules.length===1);
+ ok("index cannot redirect outside reserved derivative path",fail(()=>readV6GithubReadingIndexProfile(R,snap({...p,indexes:[{...ix,path:folder+"/README.md"}]}),folder)));
+ ok("automatic jobs exactly reflect reviewed source and folder index",v6AutomaticReadingJobs(R,snap(v)).length===2&&v6AutomaticReadingJobs(R,snap({...v,rules:[{...r,publicDerivativeApproved:false}]})).length===1);
+ ok("duplicate index scope rejected",fail(()=>readV6GithubReadingIndexProfile(R,snap({...p,indexes:[ix,ix]}),folder)));
  return out;
 }
 
