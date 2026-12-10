@@ -291,7 +291,7 @@ function nsSha_(bytes){return Utilities.computeDigest(Utilities.DigestAlgorithm.
 
 function nsGitBytes_(sha){const r=nsGh_("/git/blobs/"+sha);if(!r||r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(bytes.length!==r.size||nsSha_(bytes)!==sha)throw Error("V6_GIT_BLOB_READBACK");return bytes;}
 
-function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
+function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded,context=null){
  const ledger=snapshot&&snapshot.ledger,root=snapshot?.binding?.rootId,mirror=snapshot?.binding?.mirrorId;
  if(!ledger||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.scope!=="user"||!snapshot.observed||snapshot.observed.inventoryRevision!==ledger.revision||snapshot.observed.epoch!==ledger.epoch||snapshot.observed.sharedRosterEmpty!==true||!root||!mirror||!Array.isArray(policy)||policy.length>1000)throw Error("V6_AUTO_DRIVE_SNAPSHOT");
  core.validate(routes);
@@ -306,7 +306,7 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded){
   if(k!==r.id)throw Error("V6_AUTO_LEDGER_ID");
   if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;
  }
- const claims=buildV6ClaimIndex(core,format,ledger,routes,snapshot.binding,snapshot.artifactView);
+ const claims=context&&context.ledger===ledger&&context.table===routes&&context.binding===snapshot.binding&&context.artifactView===(snapshot.artifactView||{})&&context.core===core&&context.format===format?context.claim:buildV6ClaimIndex(core,format,ledger,routes,snapshot.binding,snapshot.artifactView);
  for(const r of Object.values(ledger.rows)){
   if(!live(r)||r.mime==="application/vnd.google-apps.folder")continue;
   if(denied.has(r.id)||core.managedArtifact(r,snapshot.artifactView)){hold("MANAGED_OR_EXCLUDED");continue;}
