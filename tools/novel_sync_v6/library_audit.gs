@@ -146,7 +146,9 @@ function v6LibraryAuditSeal(S,io,b){
 function v6LibraryAuditHead(S,io,b){
  const scope="v6_library_audit",h=io.head(scope),s=io.head(scope+"_binding"),binding=v6LibraryAuditSeal(S,io,b),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ref=x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x.id)&&hex(x.sha256);
  if(!h&&!s)return null;
- if(!s||S.canonical(s)!==S.canonical({digest:binding})||!h||h.schema!==1||h.binding!==binding||!hex(h.generation)||!Number.isSafeInteger(h.next)||h.next<0||!Number.isSafeInteger(h.total)||h.total<0||h.total>200000||h.next>h.total||h.complete!==(h.next===h.total)||!ref(h.ref)||h.lastComplete!==null&&!ref(h.lastComplete)||h.complete&&S.canonical(h.lastComplete)!==S.canonical(h.ref))throw Error("V6_AUDIT_POINTER_OR_SEAL");
+ if(!s||S.canonical(s)!==S.canonical({digest:binding})||!h||h.schema!==1||h.binding!==binding)throw Error("V6_AUDIT_POINTER_OR_SEAL");
+ if(h.generation===null){if(S.canonical(h)!==S.canonical({schema:1,binding,generation:null,next:0,total:0,complete:false,ref:null,lastComplete:null}))throw Error("V6_AUDIT_EMPTY_POINTER");return h;}
+ if(!hex(h.generation)||!Number.isSafeInteger(h.next)||h.next<0||!Number.isSafeInteger(h.total)||h.total<0||h.total>200000||h.next>h.total||h.complete!==(h.next===h.total)||!ref(h.ref)||h.lastComplete!==null&&!ref(h.lastComplete)||h.complete&&S.canonical(h.lastComplete)!==S.canonical(h.ref))throw Error("V6_AUDIT_POINTER_OR_SEAL");
  return h;
 }
 function buildV6LibraryAuditPages(S,io,b){
@@ -155,15 +157,23 @@ function buildV6LibraryAuditPages(S,io,b){
   if(!ref||typeof ref.id!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(ref.id)||!/^[a-f0-9]{64}$/.test(ref.sha256||""))throw Error("V6_AUDIT_PAGE_REF");
   const raw=io.get(ref.id);if(typeof raw!=="string"||raw.length>400000||io.digest(raw)!==ref.sha256)throw Error("V6_AUDIT_PAGE_DIGEST");
   const p=JSON.parse(raw);
-  if(p.schema!==1||p.binding!==binding||p.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||p.overall!=="PARTIAL"||!Array.isArray(p.rows)||p.rows.length>64||!Number.isSafeInteger(p.start)||p.start<0||p.end!==p.start+p.rows.length||!Number.isSafeInteger(p.total)||p.end>p.total||p.snapshotComplete!==(p.end===p.total)||!/^[a-f0-9]{64}$/.test(p.generation||"")||p.coverage?.freshByteReadback!==false)throw Error("V6_AUDIT_PAGE_IDENTITY");
+  if(p.schema!==1||p.binding!==binding||p.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||p.overall!=="PARTIAL"||!Array.isArray(p.rows)||p.rows.length>256||!Number.isSafeInteger(p.start)||p.start<0||p.end!==p.start+p.rows.length||!Number.isSafeInteger(p.total)||p.end>p.total||p.snapshotComplete!==(p.end===p.total)||!/^[a-f0-9]{64}$/.test(p.generation||"")||p.coverage?.freshByteReadback!==false)throw Error("V6_AUDIT_PAGE_IDENTITY");
   return p;
  }
- function head(){const h=v6LibraryAuditHead(S,io,b);if(h){const p=load(h.ref);if(p.generation!==h.generation||p.end!==h.next||p.total!==h.total)throw Error("V6_AUDIT_HEAD_PAGE");}return h;}
+ function head(){const h=v6LibraryAuditHead(S,io,b);if(h&&h.ref){const p=load(h.ref);if(p.generation!==h.generation||p.end!==h.next||p.total!==h.total)throw Error("V6_AUDIT_HEAD_PAGE");}return h;}
  function step(plan,options,guard){
-  if(!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||plan.overall!=="PARTIAL"||plan.coverage?.freshByteReadback!==false||!Array.isArray(plan.rows)||plan.rows.length>200000||!options||!Number.isSafeInteger(options.pageSize)||options.pageSize<1||options.pageSize>64||typeof options.inputPin!=="string"||!/^[a-f0-9]{64}$/.test(options.inputPin)||typeof guard!=="function")throw Error("V6_AUDIT_PAGE_INPUT");
+  if(!plan||plan.authority!=="PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY"||plan.overall!=="PARTIAL"||plan.coverage?.freshByteReadback!==false||!Array.isArray(plan.rows)||plan.rows.length>200000||!options||!Number.isSafeInteger(options.pageSize)||options.pageSize<1||options.pageSize>256||typeof options.inputPin!=="string"||!/^[a-f0-9]{64}$/.test(options.inputPin)||typeof guard!=="function")throw Error("V6_AUDIT_PAGE_INPUT");
   const generation=digest([options.inputPin,plan]),h=head();
   if(!h&&options.allowInitialize!==true)throw Error("V6_AUDIT_INITIALIZATION_REQUIRED");
   if(!guard())return {status:"AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
+  if(!h){
+   const initial={schema:1,binding,generation:null,next:0,total:0,complete:false,ref:null,lastComplete:null};
+   // Seal before creating any Drive report page, so the next inventory
+   // freshness check can recognize this exact private namespace.
+   io.setHead(scope+"_binding",{digest:binding});if(!same(io.head(scope+"_binding"),{digest:binding}))throw Error("V6_AUDIT_SEAL_READBACK");
+   io.setHead(scope,initial);if(!same(head(),initial))throw Error("V6_AUDIT_POINTER_READBACK");
+   return {status:"AUDIT_STORE_INITIALIZED",overall:"PARTIAL",progress:{next:0,total:plan.rows.length,snapshotComplete:false}};
+  }
   if(h&&h.generation===generation&&h.complete)return {status:"AUDIT_SNAPSHOT_ALREADY_RECORDED",overall:"PARTIAL",progress:{next:h.next,total:h.total,snapshotComplete:true}};
   const resume=h&&h.generation===generation,start=resume?h.next:0,total=plan.rows.length;
   if(resume&&h.total!==total)throw Error("V6_AUDIT_GENERATION_SIZE");
@@ -177,11 +187,10 @@ function buildV6LibraryAuditPages(S,io,b){
   if(!same(load(ref),page))throw Error("V6_AUDIT_PAGE_READBACK");
   if(!guard()||!same(v6LibraryAuditHead(S,io,b),h))return {status:"AUDIT_INPUT_CHANGED",overall:"PARTIAL"};
   const next={schema:1,binding,generation,next:end,total,complete:end===total,ref,lastComplete:end===total?ref:h?.lastComplete||null};
-  if(!h){io.setHead(scope+"_binding",{digest:binding});if(!same(io.head(scope+"_binding"),{digest:binding}))throw Error("V6_AUDIT_SEAL_READBACK");}
   io.setHead(scope,next);if(!same(head(),next))throw Error("V6_AUDIT_POINTER_READBACK");
   return {status:next.complete?"AUDIT_SNAPSHOT_RECORDED":"AUDIT_SNAPSHOT_PROGRESS",overall:"PARTIAL",progress:{next:end,total,snapshotComplete:next.complete}};
  }
- function latest(completeOnly=false){const h=head();return !h?null:completeOnly?(h.lastComplete?{ref:h.lastComplete,page:load(h.lastComplete)}:null):{ref:h.ref,page:load(h.ref)};}
+ function latest(completeOnly=false){const h=head();return !h||!h.ref?null:completeOnly?(h.lastComplete?{ref:h.lastComplete,page:load(h.lastComplete)}:null):{ref:h.ref,page:load(h.ref)};}
  function previous(ref){const p=load(ref);return {ref,page:p};}
  return {step,latest,previous};
 }
