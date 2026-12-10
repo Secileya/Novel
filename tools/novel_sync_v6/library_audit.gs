@@ -1,0 +1,133 @@
+/* Snapshot audit only. No source, Git, mirror, Canon or permission mutation.
+ * Historical receipts are never promoted to fresh byte readback. */
+function createV6LibraryAudit(core,format){
+ const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0;
+ const same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),regular=x=>x&&x.type==="blob"&&["100644","100755"].includes(x.mode)&&blob(x.sha)&&int(x.size);
+ function plan(input){
+  const {snapshot,table,tree,head,placementRows,bindings,excluded}=input||{},l=snapshot?.ledger,v=snapshot?.artifactView||{},b=snapshot?.binding,o=snapshot?.observed;
+  if(!l||l.scope!=="user"||l.phase!=="LIVE"||l.complete!==true||l.rosterRefreshRequired||!o||o.inventoryRevision!==l.revision||o.epoch!==l.epoch||o.sharedRosterEmpty!==true||!b||!blob(head)||!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000||!placementRows||!bindings?.transfer||!Array.isArray(excluded))throw Error("V6_AUDIT_SCOPE_REQUIRED");
+  core.validate(table);
+  const rows=[],folders=Object.create(null),live=r=>r&&r.epoch===l.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),deny=new Set(excluded),git=new Map(),byBlob=new Map(),mirrors=new Map(),stages=new Map(),baselines=new Map(),conflicts=new Map(),mirrorHistory=new Map(),archives=new Map(),reading=new Map(),claimed=new Set(),counts=Object.create(null),kinds=Object.create(null);
+  const add=(m,k,x)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(x);},key=(...x)=>JSON.stringify(x);
+  function emit(kind,status,x){
+   if(rows.length>=200000)throw Error("V6_AUDIT_ROW_LIMIT");
+   const row={kind,status,...x};rows.push(row);counts[status]=(counts[status]||0)+1;kinds[kind]=(kinds[kind]||0)+1;
+  }
+  for(const [k,r] of Object.entries(l.rows)){if(!r||!id(k)||r.id!==k)throw Error("V6_AUDIT_LEDGER_ID");if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;}
+  const claim=buildV6ClaimIndex(core,format,l,table,b,v);
+  for(const e of tree.tree){
+   if(!e||typeof e.path!=="string"||!e.path||git.has(e.path))throw Error("V6_AUDIT_TREE_ENTRY");git.set(e.path,e);
+   if(e.path.startsWith("小說/")&&regular(e))add(byBlob,key(e.sha,e.size),e.path);
+  }
+  for(const [oid,j] of Object.entries(v.receipts||{})){
+   if(!j||j.objectId!==oid||!id(j.sourceId)||!ver(j.sourceVersion)||!hex(j.key)||!hex(j.sha256)||!int(j.bytes)||typeof j.path!=="string"||typeof j.mime!=="string"||!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(j.representation))throw Error("V6_AUDIT_STAGE_RECEIPT");
+   add(stages,key(j.sourceId,j.sourceVersion,j.representation,j.path),j);
+  }
+  for(const j of Object.values(placementRows)){
+   if(!j||typeof j!=="object")throw Error("V6_AUDIT_PLACEMENT_ROW");
+   if(j.kind==="VERIFIED_D2G_BASELINE")add(baselines,key(j.sourceId,j.representation,j.path),j);
+   if(j.kind==="VERIFIED_CONFLICT_EDITION")add(conflicts,key(j.sourceId,j.sourceVersion,j.representation,j.originalPath),j);
+   if(["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(j.kind))add(mirrorHistory,j.path,j);
+   if(j.kind==="VERIFIED_MIRROR_VERSION")add(archives,j.originalPath,j);
+   if(["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(j.kind))add(reading,j.path,j);
+  }
+  function ancestry(r){
+   if(!Array.isArray(r.parents)||r.parents.length!==1)return null;
+   const chain=[],seen=new Set([r.id]);let p=r.parents[0];
+   while(p!==b.rootId){if(seen.has(p)||seen.size>128||!folders[p])return null;seen.add(p);const f=folders[p];if(f.driveId||!Array.isArray(f.parents)||f.parents.length!==1)return null;chain.push(f);p=f.parents[0];}
+   return chain;
+  }
+  function owner(r){return !!(r&&r.originMeta?.ownedByMe===true&&r.originMeta?.shared===false&&r.originMeta?.trashed===false&&!r.driveId);}
+  function stageStatus(j){
+   if(j.status!=="PRIVATE_VERIFIED")return "STAGE_INTENT_PENDING";
+   const r=l.rows[j.objectId];if(!live(r))return "STAGE_NOT_OBSERVED_IN_LEDGER";
+   return r.version===j.destinationVersion&&r.name===j.name&&r.mime===j.mime&&owner(r)&&same(r.parents,[bindings.transfer.folderId])&&r.originMeta.size===String(j.bytes)&&r.originMeta.tags?.novelV6Writer===bindings.transfer.writerId&&r.originMeta.tags?.novelV6Intent===j.key?"STAGE_RECEIPT_METADATA_MATCH":"STAGE_METADATA_DIFFERENCE";
+  }
+  function receiptObject(j,bind,tag){
+   const r=l.rows[j.objectId];if(!live(r))return "ARTIFACT_NOT_OBSERVED_IN_LEDGER";
+   if(!bind||!owner(r)||r.version!==j.copyVersion||r.name!==j.name||!same(r.parents,[bind.folderId])||r.originMeta.tags?.novelV6Writer!==bind.writerId||r.originMeta.tags?.[tag]!==j.key)return "ARTIFACT_METADATA_DIFFERENCE";
+   if(tag==="novelV6Intent"&&(r.mime!==j.mime||r.originMeta.size!==String(j.bytes)))return "ARTIFACT_METADATA_DIFFERENCE";
+   if(tag==="novelV6Native"&&r.mime!=="application/vnd.google-apps.document")return "ARTIFACT_METADATA_DIFFERENCE";
+   return "ARTIFACT_RECEIPT_METADATA_MATCH";
+  }
+  const nativeBySource=new Map(),evidenceBySource=new Map();
+  for(const [oid,j] of Object.entries(v.nativeReceipts||{})){if(j.objectId!==oid)throw Error("V6_AUDIT_NATIVE_ID");add(nativeBySource,key(j.sourceId,j.sourceVersion),j);}
+  for(const [oid,j] of Object.entries(v.evidenceReceipts||{})){if(j.objectId!==oid)throw Error("V6_AUDIT_EVIDENCE_ID");add(evidenceBySource,key(j.sourceId,j.sourceVersion),j);}
+  for(const r of Object.values(l.rows)){
+   if(!live(r)){emit("DRIVE_HISTORY","SOURCE_HISTORY_ONLY",{sourceId:r.id,version:r.version||null,name:r.name||null});continue;}
+   if(r.mime==="application/vnd.google-apps.folder")continue;
+   const a=ancestry(r),base={sourceId:r.id,version:r.version||null,name:r.name||null,mime:r.mime||null};
+   if(deny.has(r.id)||a?.some(f=>deny.has(f.id)&&f.id!==b.mirrorId)){
+    emit("DRIVE_CONTROL","CONTROL_OR_ISOLATED_STORAGE",{...base});continue;
+   }
+   const managed=core.managedArtifact(r,v);
+   if(managed){emit("DRIVE_ARTIFACT",managed.status,{...base});continue;}
+   if(a?.some(f=>f.id===b.mirrorId)){
+    const parts=[];for(const f of a){if(f.id===b.mirrorId)break;parts.unshift(f.name);}
+    const names=[...parts,r.name],safe=names.every(x=>typeof x==="string"&&x&&x!=="."&&x!==".."&&!/[\\/\u0000-\u001f]/.test(x));
+    if(!safe){emit("DRIVE_MIRROR","MIRROR_PATH_REVIEW",base);continue;}
+    const path="小說/"+names.join("/");add(mirrors,path,r);continue;
+   }
+   if(!a||!owner(r)){emit("DRIVE_SOURCE","SOURCE_SCOPE_OR_ANCESTRY_REVIEW",base);continue;}
+   const route=core.resolve(table,r,folders);
+   if(route.status!=="ROUTED"){emit("DRIVE_SOURCE",route.status,base);continue;}
+   const p=format.plan(r,route);
+   if(p.status!=="PLANNED"){emit("DRIVE_SOURCE","FORMAT_REVIEW",{...base,routePath:route.path});continue;}
+   for(const rep of p.representations){
+    claimed.add(rep.path);
+    const identity={path:rep.path,sourceId:r.id,sourceVersion:r.version,representation:rep.key,mime:rep.mime},c=claim.claim(rep.path,identity),g=git.get(rep.path),st=stages.get(key(r.id,r.version,rep.key,rep.path))||[],bs=baselines.get(key(r.id,rep.key,rep.path))||[],cf=conflicts.get(key(r.id,r.version,rep.key,rep.path))||[],s=st.length===1?st[0]:null,h=bs.length===1?bs[0]:null,ss=s?stageStatus(s):st.length?"STAGE_RECEIPT_COLLISION":"STAGE_RECEIPT_REQUIRED";
+    const match=h&&s&&h.verified===true&&h.sourceVersion===r.version&&h.sourceId===r.id&&h.path===rep.path&&h.representation===rep.key&&h.mime===rep.mime&&s.mime===rep.mime&&h.key===s.key&&h.objectId===s.objectId&&h.destinationVersion===s.destinationVersion&&h.sha256===s.sha256&&h.bytes===s.bytes&&blob(h.blob)&&blob(h.commit)&&s.status==="PRIVATE_VERIFIED";
+    const alternate=match?(byBlob.get(key(h.blob,h.bytes))||[]).filter(x=>x!==rep.path):[];
+    const confirmedConflicts=cf.filter(x=>s&&x.sourceStageKey===s.key&&x.sourceStageObjectId===s.objectId&&x.sourceStageVersion===s.destinationVersion&&x.sha256===s.sha256&&x.bytes===s.bytes&&x.authority==="PARALLEL_CONFLICT_ONLY"&&x.canonSelected===false&&regular(git.get(x.path))&&git.get(x.path).sha===x.blob&&git.get(x.path).size===x.bytes);
+    let status;
+    if(!c||c.conflict)status="ROUTE_CLAIM_REVIEW";
+    else if(!g)status=match&&alternate.length?"CONTENT_ELSEWHERE_RECEIPT_MATCH":"ROUTE_DESTINATION_ABSENT";
+    else if(!regular(g))status="GIT_DESTINATION_TYPE_REVIEW";
+    else if(!match)status=h&&h.sourceVersion!==r.version?"BASELINE_SOURCE_VERSION_CHANGED":"CURRENT_REPRESENTATION_RECEIPT_REQUIRED";
+    else if(g.sha!==h.blob||g.size!==h.bytes)status="GIT_VERSION_DIFFERENCE";
+    else status=ss==="STAGE_RECEIPT_METADATA_MATCH"?"ROUTE_RECEIPT_METADATA_MATCH":"ROUTE_GIT_MATCH_PRIVATE_STAGE_REVIEW";
+    emit("DRIVE_REPRESENTATION",status,{...base,representation:rep.key,path:rep.path,expectedMime:rep.mime,stageStatus:ss,gitBlob:regular(g)?g.sha:null,receiptBlob:match?h.blob:null,receiptVersion:h?.sourceVersion||null,alternateCount:alternate.length,alternatePaths:alternate.slice(0,20),conflictEditionCount:confirmedConflicts.length,conflictEditionPaths:confirmedConflicts.slice(0,20).map(x=>x.path),publicationAuthority:"NOT_ASSESSED",freshByteReadback:false});
+   }
+   if(p.requiredNativeEvidence.length){
+    const copies=nativeBySource.get(key(r.id,r.version))||[],ev=evidenceBySource.get(key(r.id,r.version))||[],unique=k=>{const a=ev.filter(x=>x.kind===k&&x.phase==="VERIFIED");return a.length===1?a[0]:null;},str=unique("STRUCTURE"),ix=unique("REVISION_INDEX"),imageIds=str?.summary?.imageLocators,revisionIds=ix?.summary?.revisionIds;
+    const itemStatus=j=>j.phase==="VERIFIED"?receiptObject(j,bindings.nativeEvidence,"novelV6Intent"):"ARTIFACT_INTENT_PENDING";
+    function covered(items,kind,coherent){
+     if(!Array.isArray(items)||new Set(items).size!==items.length||items.length>1024)return null;
+     return items.filter(item=>ev.filter(j=>j.kind===kind&&j.item===item&&coherent(j,item)&&itemStatus(j)==="ARTIFACT_RECEIPT_METADATA_MATCH").length!==1).length;
+    }
+    emit("NATIVE_COVERAGE","NATIVE_BUNDLE_REVIEW",{...base,copies:copies.length,copyStatus:copies.length===1?receiptObject(copies[0],bindings.native,"novelV6Native"):"NATIVE_COPY_RECEIPT_REQUIRED",structureStatus:str?itemStatus(str):"STRUCTURE_RECEIPT_REQUIRED",revisionIndexStatus:ix?itemStatus(ix):"REVISION_INDEX_REQUIRED",imagesExpected:Array.isArray(imageIds)?imageIds.length:null,imagesPending:covered(imageIds,"IMAGE",(j,item)=>j.summary?.locator===item&&j.summary?.structureSha256===str.summary.structureSha256&&j.summary?.docsRevision===str.summary.docsRevision),unresolvedObjects:Array.isArray(str?.summary?.unresolved)?str.summary.unresolved.length:null,revisionsExposed:Array.isArray(revisionIds)?revisionIds.length:null,revisionsPending:covered(revisionIds,"REVISION_DOCX",(j,item)=>j.summary?.revisionId===item),providerHistoryMayBeIncomplete:true,complete:false});
+   }
+  }
+  for(const j of Object.values(v.receipts||{})){
+   const source=l.rows[j.sourceId],current=live(source)&&source.version===j.sourceVersion;
+   emit("PRIVATE_STAGE",stageStatus(j),{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,representation:j.representation,path:j.path,sha256:j.sha256,bytes:j.bytes,currentSourceVersion:!!current,freshByteReadback:false});
+  }
+  for(const [group,bind,tag] of [[v.nativeReceipts||{},bindings.native,"novelV6Native"],[v.evidenceReceipts||{},bindings.nativeEvidence,"novelV6Intent"]])for(const j of Object.values(group)){
+   const current=live(l.rows[j.sourceId])&&l.rows[j.sourceId].version===j.sourceVersion;
+   emit("NATIVE_ARTIFACT",j.phase==="WRITE_INTENT"?"ARTIFACT_INTENT_PENDING":receiptObject(j,bind,tag),{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,artifactKind:j.kind||"COPY",currentSourceVersion:!!current,binaryDiagnostic:j.summary?.binaryDiagnostic?.status||null,freshByteReadback:false});
+  }
+  for(const j of Object.values(placementRows))if(j.kind==="BINARY_PRIVATE_DIAGNOSTIC")emit("BINARY_DIAGNOSTIC","HISTORICAL_BINARY_DIAGNOSTIC",{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,diagnosticStatus:j.report?.status||null,sha256:j.report?.sha256||null,freshByteReadback:false});
+  for(const e of git.values()){
+   if(!e.path.startsWith("小說/")||e.type==="tree")continue;
+   const m=mirrors.get(e.path)||[],h=mirrorHistory.get(e.path)||[],r=m.length===1?m[0]:null,w=h.length===1?h[0]:null,read=reading.get(e.path)||[],a=archives.get(e.path)||[];
+   const mirrorMatch=regular(e)&&r&&w?.kind==="MIRROR_PATH_OBSERVED"&&w.path===e.path&&w.id===r.id&&w.parentId===r.parents[0]&&w.version===r.version&&w.blob===e.sha&&w.bytes===e.size&&owner(r)&&r.originMeta.size===String(e.size)&&hex(w.sha256);
+   const archiveMatches=a.filter(x=>{const q=mirrors.get(x.path)||[],d=q.length===1?q[0]:null;return d&&d.id===x.id&&d.version===x.version&&d.parents[0]===x.parentId&&owner(d)&&d.originMeta.size===String(x.bytes)&&x.blob===e.sha&&x.bytes===e.size&&hex(x.sha256)&&x.destinationReadbackVerified===true&&x.destinationLocationVerified===true;});
+   let status;
+   if(!regular(e))status="GIT_ENTRY_TYPE_REVIEW";
+   else if(read.length){
+    const x=read.length===1?read[0]:null,src=x?.kind==="GITHUB_READING_STATE"?git.get(x.sourcePath):null,parts=x?.volumeRefs||[];
+    status=x?.phase==="VERIFIED"&&x.desiredBlob===e.sha&&x.bytes===e.size&&(x.kind==="GITHUB_READING_INDEX_STATE"||regular(src)&&src.sha===x.sourceBlob)&&Array.isArray(parts)&&parts.every(p=>regular(git.get(p.path))&&git.get(p.path).sha===p.blob&&git.get(p.path).size===p.bytes)?"READING_RECEIPT_TREE_MATCH":"READING_RECEIPT_REVIEW";
+   }else if(e.path.split("/").some(x=>/衍生閱讀|歷史版本/.test(x))||/_GitHub版本_[a-f0-9]{40}/.test(e.path))status="DERIVED_OR_HISTORY_PATH_REVIEW";
+   else if(m.length>1)status="MIRROR_PATH_COLLISION";
+   else if(!m.length)status="MIRROR_PATH_NOT_OBSERVED";
+   else if(mirrorMatch)status="MIRROR_RECEIPT_METADATA_MATCH";
+   else if(w?.kind==="LEGACY_PATH_HINT")status="LEGACY_HINT_REQUIRES_ADOPTION";
+   else status="MIRROR_RECEIPT_OR_VERSION_REVIEW";
+   emit("GIT_PATH",status,{path:e.path,blob:regular(e)?e.sha:null,bytes:regular(e)?e.size:null,driveCount:m.length,driveIds:m.slice(0,20).map(x=>x.id),claimedBySource:claimed.has(e.path),archiveMatches:archiveMatches.length,freshByteReadback:false});
+  }
+  for(const [path,items] of mirrors)if(!git.has(path))emit("DRIVE_MIRROR",items.length>1?"MIRROR_PATH_COLLISION":"MIRROR_ONLY_PATH_REVIEW",{path,driveCount:items.length,driveIds:items.slice(0,20).map(x=>x.id),freshByteReadback:false});
+  rows.sort((a,z)=>{const x=key(a.kind,a.sourceId||"",a.version||"",a.path||"",a.representation||"",a.objectId||""),y=key(z.kind,z.sourceId||"",z.version||"",z.path||"",z.representation||"",z.objectId||"");return x<y?-1:x>y?1:0;});
+  return {authority:"PRIVATE_SNAPSHOT_DIAGNOSTIC_ONLY",overall:"PARTIAL",coverage:{drive:"USER_CORPUS_METADATA",git:"PINNED_MAIN_NOVEL_TREE",sharedDrives:"EMPTY_ROSTER_OBSERVED",publicationAuthority:"NOT_ASSESSED",freshByteReadback:false},head,routeRevision:table.revision,epoch:l.epoch,rows,counts,kinds};
+ }
+ return {plan};
+}
