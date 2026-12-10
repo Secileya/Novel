@@ -16,6 +16,17 @@ function canonical(x){
 function bucket(k){var h=2166136261;for(var i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);return (h>>>0)%N;}
 function build(io,scope){
  if(!good(scope))throw Error('invalid storage scope');
+ var pinnedSession=null;
+ const clone=x=>JSON.parse(canonical(x));
+ function checkSession(){if(pinnedSession&&canonical(io.head(scope))!==canonical(pinnedSession.ptr))throw Error('checkpoint session pointer changed');}
+ // Caller must hold the exclusive writer lock for the full callback. Cache
+ // only the already digest-verified immutable manifest, never shard bytes.
+ // No permission/digest bypass across locks or change of current pointer.
+ function withPinnedManifest(fn){
+  if(typeof fn!=='function'||pinnedSession)throw Error('checkpoint manifest session');
+  pinnedSession={ptr:clone(io.head(scope)),manifest:null};
+  try{const r=fn();checkSession();return r;}finally{pinnedSession=null;}
+ }
  function read(ref){
   if(!ref||!good(ref.id)||!hashOk(ref.sha256))throw Error('invalid object reference');
   var raw=io.get(ref.id);if(typeof raw!=='string'||io.digest(raw)!==ref.sha256)throw Error('checkpoint digest mismatch');
@@ -29,8 +40,11 @@ function build(io,scope){
   var ref={id,sha256};if(canonical(read(ref))!==raw)throw Error('checkpoint readback mismatch');return ref;
  }
  function loadSelected(selected,pinned){
+  checkSession();
   var ptr=pinned?pinned.ptr:io.head(scope);if(ptr===null)return null;
-  var m=pinned?pinned.manifest:read(ptr);
+  if(pinnedSession&&canonical(ptr)!==canonical(pinnedSession.ptr))throw Error('checkpoint session pointer changed');
+  var m=pinned?pinned.manifest:pinnedSession&&pinnedSession.manifest?clone(pinnedSession.manifest):read(ptr);
+  if(pinnedSession&&!pinnedSession.manifest)pinnedSession.manifest=clone(m);
   if(m.schema!==1||m.scope!==scope||m.shards.length!==N||!Number.isSafeInteger(m.revision))throw Error('manifest mismatch');
   var state=Object.assign({},m.header,{rows:Object.create(null),receipts:Object.create(null)});
   if(state.scope!==scope||state.revision!==m.revision)throw Error('header mismatch');
@@ -39,7 +53,7 @@ function build(io,scope){
    var p=read(ref);if(p.scope!==scope||p.bucket!==i)throw Error('shard identity mismatch');
    ['rows','receipts'].forEach(k=>Object.keys(p[k]).forEach(id=>{if(bucket(id)!==i||Object.prototype.hasOwnProperty.call(state[k],id))throw Error('shard key collision');state[k][id]=p[k][id];}));
   });
-  return {ptr,manifest:m,state,partial:selected!==null};
+  checkSession();return {ptr,manifest:m,state,partial:selected!==null};
  }
  // Compare an older immutable manifest against the current full, pinned load.
  // No previous unchanged shards are fetched. Header-only cursor changes are not rows.
@@ -113,6 +127,9 @@ function build(io,scope){
    if(canonical(io.head(scope))!==canonical(old?old.ptr:null))throw Error('checkpoint pointer changed');
    io.setHead(scope,ptr);
    if(canonical(io.head(scope))!==canonical(ptr))throw Error('checkpoint pointer readback mismatch');
+   // put() already verified the newly written manifest and changed shards.
+   // Retain only its exact verified header until this lock/session ends.
+   if(pinnedSession){pinnedSession.ptr=clone(ptr);pinnedSession.manifest=clone(m);}
    return {state:next,pointer:ptr,partial:selected!==null};
   });
  }
@@ -120,7 +137,7 @@ function build(io,scope){
  function selectedKeys(keys){if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');return new Set(keys.map(bucket));}
  function loadKeys(keys){return loadSelected(selectedKeys(keys));}
  function transactionKeys(expected,keys,fn){return transact(expected,selectedKeys(keys),fn);}
- return {load,loadHeader,loadFromHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys};
+ return {load,loadHeader,loadFromHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys,withPinnedManifest};
 }
 return {build,canonical};
 })();
