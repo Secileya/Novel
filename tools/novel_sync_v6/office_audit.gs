@@ -124,7 +124,8 @@ function auditV6BinaryPackage(bytes,mime,env){
    }
   }
   const expected={DOCX:["word/document.xml","document","http://schemas.openxmlformats.org/wordprocessingml/2006/main"],XLSX:["xl/workbook.xml","workbook","http://schemas.openxmlformats.org/spreadsheetml/2006/main"],PPTX:["ppt/presentation.xml","presentation","http://schemas.openxmlformats.org/presentationml/2006/main"]}[kind],root=xml.get(expected[0]);
-  if(main.length!==1||main[0]!==expected[0]||!root||root.name!==expected[1]||root.ns!==expected[2])throw Error("OFFICE_MAIN_PART");
+  const mainType={DOCX:"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",XLSX:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",PPTX:"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"}[kind];
+  if(main.length!==1||main[0]!==expected[0]||!root||root.name!==expected[1]||root.ns!==expected[2]||(overrides.get(expected[0])||defaults.get("xml"))!==mainType)throw Error("OFFICE_MAIN_PART");
   const media=[];for(const [part,data] of m)if(/\/(?:media|embeddings)\//.test(part)){env.check();media.push({part,bytes:data.length,sha256:env.digestBytes(data)});}
   const result={...base,kind,status:missing.length||unresolved.length?"OFFICE_PACKAGE_REVIEW":external?"OFFICE_PACKAGE_EXTERNAL_REVIEW":"OFFICE_PACKAGE_CHECKS_PASSED",crcVerified:true,members:m.size,expandedBytes:z.expandedBytes,xmlParts:xml.size,internalRelationships:internal,externalRelationshipsUnverified:external,unresolvedInternalRelationships:unresolved,missingContentTypes:missing,media,renderVerified:false};
   if(JSON.stringify(result).length>120000)return {...base,kind,status:"OFFICE_PACKAGE_SUMMARY_LIMIT",crcVerified:true,members:m.size,mediaCount:media.length,externalRelationshipsUnverified:external};
@@ -163,12 +164,17 @@ function testV6OfficePackage(){
  ok("declared expansion cap enforced before output",fails(()=>v6OfficeInflate(Uint8Array.from(fixed),4,()=>{})));
  const z=zip([["word/document.xml",hello,fixed],["word/media/a.png",[1,2,3]]]);
  ok("stored and deflated ZIP parts verified",v6OfficeZip(z).members.size===2&&v6OfficeZip(z).expandedBytes===8);
+ const descriptorZip="504b030414000800080020148a5d00000000000000000000000010000000776f72642f6d656469612f612e62696e4b4c4a4e494d1c254689516294182546895162281300504b0708625df30e16000000d0070000504b0102140314000800080020148a5d625df30e16000000d0070000100000000000000000000000800100000000776f72642f6d656469612f612e62696e504b050600000000010001003e000000540000000000";
+ const dbytes=descriptorZip.match(/../g).map(x=>parseInt(x,16));
+ ok("Python zipfile nonseekable data descriptor archive verified",Array.from(v6OfficeZip(dbytes).members.get("word/media/a.bin")).join()===ascii("abcde".repeat(400)).join());
+ dbytes[72]^=1;ok("corrupted descriptor rejected",fails(()=>v6OfficeZip(dbytes)));
  let corrupt=z.slice();corrupt[30+"word/document.xml".length]^=1;
  ok("corrupt compressed bytes rejected",fails(()=>v6OfficeZip(corrupt)));
  ok("unsafe member path rejected",fails(()=>v6OfficeZip(zip([["../evil",[1]]]))));
  ok("duplicate ZIP member rejected",fails(()=>v6OfficeZip(zip([["a",[1]],["a",[2]]]))));
  const CT="http://schemas.openxmlformats.org/package/2006/content-types",REL="http://schemas.openxmlformats.org/package/2006/relationships",W="http://schemas.openxmlformats.org/wordprocessingml/2006/main",type={name:"Types",ns:CT,children:["xml","rels","png"].map(x=>({name:"Default",ns:CT,attrs:{Extension:x,ContentType:"test/"+x}}))},rel={name:"Relationships",ns:REL,children:[{name:"Relationship",ns:REL,attrs:{Id:"r1",Type:"http://example/officeDocument",Target:"word/document.xml"}}]},root={name:"document",ns:W};
  const env={digestBytes:()=>"a".repeat(64),check:()=>{},decode:x=>String.fromCharCode(...x),parseXml:x=>({types:type,rels:rel,main:root})[x]},mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",packageBytes=zip([["[Content_Types].xml",ascii("types")],["_rels/.rels",ascii("rels")],["word/document.xml",ascii("main")],["word/media/a.png",[1,2,3]]]);
+ type.children.push({name:"Override",ns:CT,attrs:{PartName:"/word/document.xml",ContentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"}});
  let r=auditV6BinaryPackage(packageBytes,mime,env);ok("package roots relationships CRC and media evidence",r.status==="OFFICE_PACKAGE_CHECKS_PASSED"&&r.crcVerified&&r.media.length===1&&!r.complete&&!r.renderVerified);
  rel.children.push({name:"Relationship",ns:REL,attrs:{Id:"r2",Type:"http://example/link",Target:"https://example.invalid",TargetMode:"External"}});
  ok("external link retained as unresolved coverage",auditV6BinaryPackage(packageBytes,mime,env).status==="OFFICE_PACKAGE_EXTERNAL_REVIEW");
@@ -187,7 +193,7 @@ function auditV6PrivateStage(env,stage){
  const old=env.journal.lock(()=>env.journal.getBinaryAudit(stage));
  const observed=env.privateIO.lock(()=>{
   const io=env.privateIO,b=env.binding,j=io.getJournal(stage.key);
-  if(!env.authorized()||!io.checkBinding(b)||!io.control(stage.sourceId,b)||!j||j.status!=="PRIVATE_VERIFIED"||j.key!==stage.key||j.sourceId!==stage.sourceId||j.sourceVersion!==stage.sourceVersion||j.objectId!==stage.objectId||j.destinationVersion!==stage.destinationVersion||j.representation!==stage.representation||j.sha256!==stage.sha256||j.bytes!==stage.bytes||j.mime!==stage.mime||j.path!==stage.proposedPath)return null;
+  if(!env.authorized()||!io.checkBinding(b)||io.control(stage.sourceId,b)?.privateApproved!==true||!j||j.status!=="PRIVATE_VERIFIED"||j.key!==stage.key||j.sourceId!==stage.sourceId||j.sourceVersion!==stage.sourceVersion||j.objectId!==stage.objectId||j.destinationVersion!==stage.destinationVersion||j.representation!==stage.representation||j.sha256!==stage.sha256||j.bytes!==stage.bytes||j.mime!==stage.mime||j.path!==stage.proposedPath)return null;
   const source=io.meta(stage.sourceId);if(!source||source.version!==stage.sourceVersion||source.trashed!==false)return null;
   const r=io.readPrivate(stage.objectId,b),m=r?.meta;
   if(!m||m.id!==stage.objectId||m.version!==stage.destinationVersion||m.name!==j.name||m.mime!==stage.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||JSON.stringify(m.parents)!==JSON.stringify([b.folderId])||m.appProperties?.novelV6Intent!==stage.key||m.appProperties?.novelV6Writer!==b.writerId||!env.ownerOnly(m.id)||!r.bytes||r.bytes.length!==stage.bytes||env.auditEnv.digestBytes(r.bytes)!==stage.sha256)return null;
