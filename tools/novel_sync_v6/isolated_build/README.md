@@ -1,17 +1,27 @@
 # V6 隔離建置候選｜未部署
 
-源碼固定提交：3a63bae598be951c563d82c02c971bd6af0da5dd。第三十四批第二階段完成固定清冊 header 單次讀取、內容相同分片的候選目錄重用、精簡候選報告與當輪索引共用、收據 head/seal 再核驗。37 個允許模組；生成分檔不是另一份維護源碼。
+源碼固定提交：b3d79eee866c32053d793df38b177a7070f24f3b。第三十五批第一階段完成 BYTE_AUDIT 有界多工作派工、逐筆持久證據及批次健康資訊。37 個允許模組；生成分檔不是另一份維護源碼。
 
 | 分檔 | Git blob |
 |---|---|
-| Code1.gs | ee606cf77dd735bf72f1931654231974c6aeb453 |
-| Code2.gs | e55166f943b1adb7cbb265cfc32dc6953dcef4f9 |
-| Code3.gs | fec80969386a271041f3f381db336847d0a4e51b |
+| Code1.gs | dafb3f73dfd1b46e3920bd384e2609a4fde4a0b5 |
+| Code2.gs | 4b91015491b9d69b03778d5770de77d22a955254 |
+| Code3.gs | 0d9b8010f93cf242757f968cf6b7af910b87f7d6 |
 | appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
 
-固定生成 70e4948a1c1a860d2ef884ebf2851a73f34f11c2；三分檔讀回後以 build.cjs 標準標頭及模組雙換行接合，883045 UTF16 units，標準 Code.gs SHA256 46dc7c93981288d097ed7b8fb1d1d8eb7932a99e24209d17c9c1ed309ffc175d。37 模組順序相符，8 變動模組逐字一致，未變動模組沿用上一批已驗證內容。467/467 本輪相關離線/mock（30 新增、437 回歸；另更新既有 runtime 測試）。另以第三十四批第一階段原始完整 planner 為獨立對照，25 組案例新舊完整結果逐項一致、精簡報告統計與所需資料列一致。不是全部歷史測試重跑、實際 GAS 驗收或正式部署。不可與舊 V3 或歷史 V5 混用。
+固定生成 99aedd1adf945ae157e0c273e6fb671b09f1c935；三分檔讀回後按 build.cjs 標準標頭與模組雙換行接合，895563 UTF16 units，標準 Code.gs SHA256 99dda3a1d4d545c3209666fa14ac4b1fb3241217151a54d9b06f9f482f72c4ec。37 模組順序相符，2 變動模組逐字一致，未變動模組沿用上一批已核對內容。489/489 本輪相關離線/mock（22 新增、467 回歸）。非全部歷史測試重跑、真實 GAS 或部署驗收。不可與舊 V3 或歷史 V5 混用。
 
-## 第三十四批第二階段（現行）
+## 第三十五批第一階段（現行）
+
+- byteAuditBatchSize 預設1，明確設定整數1..8 才允許多筆；未增加現有75秒合作式預算或服務呼叫限額。僅適用 BYTE_AUDIT，FRESH_COVERAGE 仍為獨立固定快照桶統計，DRIVE/MIRROR 實際寫入不套用此唯讀批次。
+- v6PrepareByteAuditSelection 在一次 invocation 驗證、排序同一份現行候選目錄；沿既有公平游標派工，同批次排除已成功提交鍵，review pool 用完則選 all。單筆模式100次派工與舊選擇器逐項對照一致。無新的跨 invocation 快取授權或私有 scope。
+- v6RunByteAuditBatch 每筆先讀回現有 journal head/前筆證據，預留服務呼叫與時間，再依既有 verifier 實際讀回當前來源/Git/stage/mirror；每筆仍具獨立 witness、固定控制、完整清冊 freshness、artifact seals、Git head、實測版本/位置/權限及 guard。原 record/indexRef/cursor 的原子 head 提交與讀回維持，提交成功才增加本輪計數及排除鍵。歷史測量可在後續公平輪轉重測；不保證跨 invocation 永遠不重複觀測，亦不承諾被中斷工作必為下一筆，但持久 cursor 不會因未提交工作而前進。
+- 批次遇輸入變更、權限撤回、預算/配額不足或不確定提交立即停止，不重試不確定寫入；已確認提交前綴保留。首次工作就發生 deferral 仍沿用舊例外；部分已提交則回 BYTE_AUDIT_BATCH_DEFERRED 或 BYTE_AUDIT_BATCH_REVIEW_REQUIRED，保存已確認計數與適用 retryAt，後續由排程讀回持久 head。孤立未發布私人證據物件不具有效權威。
+- runtime health 僅保留有界 limit/candidates/attempted/committed/measured/reviewed/firstSequence/lastSequence/stop；檢查連續序號、計數總和、允許停止原因；無路徑、ID、witness 或內容。正常公平 lane 讓位及 provider cooldown 保留。
+- 合成四筆核驗：同一份準備目錄，4次 reserve、4次獨立提交、12次 record guard、四筆獨立索引及序列歷史 4→3→2→1；不是實際 GAS 耗時或保證8筆都能在預算完成。19個批次核心測試、3個 runtime 測試新增；含首筆/中途 defer、輸入變更、撤權、重開、審查結果、空候選、小候選池、重複鍵、隱私。未部署、未修改正式V3、原稿、Canon、實際Drive/trigger/授權或費用。
+- 下一階段研究 DRIVE/MIRROR 持久 workIndex 有界批次，寫入會改變 receipt/清冊/Git，因此不可直接重用唯讀批次的舊快照；每筆重驗、保留 reservation、逐筆完成與不確定寫入停止，優先安全且可恢復的階段。仍需真實隔離雙向、格式、共享範圍及正式驗收。
+
+## 第三十四批第二階段（歷史）
 
 - checkpoint store 的 loadFromHeader 只接受同一 store instance 已驗證的 header token，內部固定不可變 manifest；前後核對 current pointer，完整16分片仍逐一讀取、驗身及核對 digest；read-only inventory adapter 禁止 transaction/transactionKeys/advanceEmpty。整次清冊載入從18物件讀取減至17（含1 manifest+16 shards）。不使用跨 invocation RAM/CacheService、不省略任何當輪分片權限或內容核驗。
 - readV6ArtifactBindings 持有各 journal head/seal 的固定觀測值，claim freshness 前後重核，變動直接拒絕，不依靠舊 receipt 授權；仍完整讀取各 journal 收據與驗證當輪 private folder。
