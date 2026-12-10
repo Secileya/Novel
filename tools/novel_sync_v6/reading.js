@@ -91,6 +91,10 @@ function createV6GithubReading(){
   let n=0;for(const [i,u] of [[1,1000],[2,100],[3,10]])if(s.includes(u===1000?"千":u===100?"百":"十"))n+=(m[i]?digits.indexOf(m[i]):1)*u;
   return (n+(m[4]?digits.indexOf(m[4]):0))||null;
  }
+ function chapterNumber(name){
+  const m=/^(?:第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*章|([0-9]{1,7})[_ -])/.exec(name);
+  return m?number(m[1]||m[2]):null;
+ }
  function render(raw,p){
   const target=targetPath(p&&p.sourcePath);
   if(!target||target===p.sourcePath||typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(p.kind)||!/^[a-f0-9]{40}$/.test(p.sourceBlob||"")||!/^[a-f0-9]{64}$/.test(p.sourceSha256||""))throw Error("V6_GITHUB_READING_INPUT");
@@ -165,7 +169,7 @@ function createV6GithubReading(){
   if(bytes(markdown)>MAX)throw Error("V6_READING_ENTRY_SIZE");
   return {entry:{path:entry,markdown},parts,outline};
  }
- return {REV,MAX,PAGE,MAX_PAGES,targetPath,render,index,volumePath,folderIndexPath,paginate};
+ return {REV,MAX,PAGE,MAX_PAGES,targetPath,render,index,volumePath,folderIndexPath,paginate,chapterNumber};
 }
 
 function testV6GithubReading(make){
@@ -268,8 +272,8 @@ function createV6GithubReadingPublisher(R){
     const x=rules[i],st=states[i],src=by.get(x.sourcePath),dst=by.get(x.path);
     if(!st||st.kind!=="GITHUB_READING_STATE"||st.phase!=="VERIFIED"||st.sourcePath!==x.sourcePath||!regular(src,st.sourceBlob)||!regular(dst,st.desiredBlob)||dst.size!==st.bytes)continue;
     if(st.volumeRefs&&!st.volumeRefs.every(v=>regular(by.get(v.path),v.blob)&&by.get(v.path).size===v.bytes))continue;
-    const label=x.sourcePath.split("/").pop().replace(/\.txt$/i,""),n=/^(?:第\s*)?([0-9]{1,7})(?:章|[_ -])/.exec(label);
-    entries.push({sourcePath:x.sourcePath,path:x.path,verified:true,chapter:x.kind==="chapter"&&n&&Number(n[1])>0?Number(n[1]):null,kind:x.kind,label});
+    const label=x.sourcePath.split("/").pop().replace(/\.txt$/i,"");
+    entries.push({sourcePath:x.sourcePath,path:x.path,verified:true,chapter:x.kind==="chapter"?R.chapterNumber(label):null,kind:x.kind,label});
    }
    const plan=R.index(entries,{folder}),d=descriptor(env,plan),meta={kind:"GITHUB_READING_INDEX_STATE",sourcePath:folder,sourceBlob:d.blob};
    const current=()=>env.canonical(p)===env.canonical(env.indexProfile(folder))&&w.head()===head;
@@ -332,7 +336,7 @@ function v6ReadingRuleForPath(R,p,sourcePath){
  const explicit=p.rules.find(x=>x.sourcePath===sourcePath);
  if(explicit)return explicit; // an explicit deny overrides a folder approval
  const target=R.targetPath(sourcePath),parent=sourcePath.slice(0,sourcePath.lastIndexOf("/")),name=sourcePath.split("/").pop(),scope=p.chapterFolders.find(x=>x.folder===parent);
- if(!scope||!target||target===sourcePath||v6ReadingSensitivePath(sourcePath)||!/^([0-9]{1,7}[_ -].+|第[0-9一二三四五六七八九十百千零]{1,12}章.+)\.txt$/i.test(name))return null;
+ if(!scope||!target||target===sourcePath||v6ReadingSensitivePath(sourcePath)||!/^([0-9]{1,7}[_ -].+|第[0-9一二三四五六七八九十百千零]{1,12}章.*)\.txt$/i.test(name))return null;
  return {sourcePath,path:target,kind:"chapter",roles:[],publicDerivativeApproved:true,managedUpdateApproved:scope.managedUpdateApproved};
 }
 function v6ReadingDiscoveredRules(R,p,tree,folder=null){
@@ -440,6 +444,7 @@ function testV6ReadingPaging(make){
  ok("oversized single prose line splits without cutting entities or codepoints",giant.parts.length>1&&giant.parts.every(x=>!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(x.markdown)&&!x.markdown.includes("&#38  ")));
  ok("different generation leaves old volume paths untouched",R.volumePath(p.sourcePath,"d".repeat(64),1)!==page.parts[0].path);
  ok("derived files cannot become volume sources",R.volumePath(page.parts[0].path,g,1)===null);
+ ok("catalog recognizes Chinese and Arabic chapter numbers",R.chapterNumber("第十二章")===12&&R.chapterNumber("002_標題")===2&&R.chapterNumber("資料")===null);
  return out;
 }
 
