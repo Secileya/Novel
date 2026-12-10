@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 4c79e9ab084acd276be3b3f7ef20ce87142ec2a7. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 3a63bae598be951c563d82c02c971bd6af0da5dd. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -111,6 +111,7 @@ function novelRuleUpgradePublishInventoryReport(){
 function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
  const verified=Object.create(null),catalogPins=Object.create(null),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  let artifactView=null,placementRows=null;
+ const rechecks=[];
  for(const [lane,b] of [["transfer",cfg.v6TransferBinding],["placement",cfg.v6PlacementBinding],["native",cfg.v6NativeBinding],["evidence",cfg.v6NativeEvidenceBinding],["reading",cfg.v6ReadingBinding]]){
   if(!b)continue;
   if(b.writerId!==cfg.writerId||b.rootId!==cfg.rootId||!id(b.journalFolderId)||b.journalFolderId===b.rootId||!env.privateFolder(b.journalFolderId))throw Error("V6_ARTIFACT_JOURNAL_BINDING");
@@ -126,6 +127,8 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
   if(!/^[a-f0-9]{64}$/.test(digest)||!seal||seal.digest!==digest||!h||h.state.binding!==digest||S.canonical(io.head(scope))!==S.canonical(h.ptr))throw Error("V6_ARTIFACT_SEAL_REQUIRED");
   verified[lane]={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
   catalogPins[lane]={scope,seal:digest,ptr:h.ptr};
+  const expectedPtr=S.canonical(h.ptr),expectedSeal=S.canonical(seal);
+  rechecks.push(()=>{if(S.canonical(io.head(scope))!==expectedPtr||S.canonical(io.head(sealScope))!==expectedSeal)throw Error('V6_ARTIFACT_SNAPSHOT_CHANGED');});
   if(lane==="placement"){
    const ah=v6LibraryAuditHead(S,io,b);
    if(ah)verified.libraryAudit={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};
@@ -194,7 +197,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,readingVerifiedBinding:true,readingRevision:h.state.revision,readingReceipts};
   }
  }
- return {verified,artifactView,catalogPins,...(auditPlacement?{placementRows}:{})};
+ return {verified,artifactView,catalogPins,recheck:()=>{for(const check of rechecks)check();return true;},...(auditPlacement?{placementRows}:{})};
 }
 
 function nsV6InventoryArtifactView_(cfg,withReceipts,auditPlacement=false){
@@ -220,6 +223,10 @@ function testV6ArtifactBindings(read,S){
  const env={privateFolder:()=>true,io:()=>io};
  reads=0;const first=read(S,cfg,env,true);ok("bound actual journal view read",first.artifactView.receipts.stage.sourceId==="source");
  ok("full artifact view uses one manifest plus sixteen shards",reads===17&&S.canonical(first.catalogPins.transfer.ptr)===S.canonical(io.head("v6_transfer_journal")));
+ ok("artifact snapshot recheck reads only current head and seal, not receipt shards",first.recheck()===true&&reads===17);
+ const originalPtr=io.head("v6_transfer_journal");io.setHead("v6_transfer_journal",{id:"other",sha256:"f".repeat(64)});
+ ok("artifact head change after snapshot refuses reuse",fail(()=>first.recheck()));io.setHead("v6_transfer_journal",originalPtr);
+ io.setHead("v6_transfer_binding",{digest:"f".repeat(64)});ok("artifact seal change after snapshot refuses reuse",fail(()=>first.recheck()));io.setHead("v6_transfer_binding",{digest:seal});
  const changingIO={...io,get:k=>{const raw=io.get(k);if(k===first.catalogPins.transfer.ptr.id)heads.set("v6_transfer_journal",{id:"other",sha256:"f".repeat(64)});return raw;}};
  ok("artifact pointer race invalidates catalog identity",fail(()=>read(S,cfg,{...env,io:()=>changingIO},true)));io.setHead("v6_transfer_journal",first.catalogPins.transfer.ptr);
  ok("inventory step only needs header binding",read(S,cfg,env,false).verified.transfer.verifiedBinding===true&&read(S,cfg,env,false).artifactView===null);
@@ -305,9 +312,9 @@ function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=fa
  const provider=c.core.provider(api,cfg),io={...base,lock:fn=>{if(!held())throw Error("V6_CLAIM_LOCK");return fn();},head:k=>base.head("RULE_UPGRADE_"+k),setHead:()=>{throw Error("V6_CLAIM_READ_ONLY");},put:()=>{throw Error("V6_CLAIM_READ_ONLY");}};
  return NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
   const loaded=store.load();if(!loaded)throw Error("V6_CLAIM_LEDGER_MISSING");
-  const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");return verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);};
-  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,catalogIdentity:{inventory:loaded.ptr,artifactPins:artifact.catalogPins,epoch:ledger.epoch},diffInventory:(previous,maxBuckets,maxIds)=>{if(!held())throw Error("V6_CLAIM_LOCK");return store.diffRows(previous,loaded,maxBuckets,maxIds);},...(auditPlacement?{placementRows:artifact.placementRows}:{})};
- });
+  const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");artifact.recheck();const observation=verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);artifact.recheck();return observation;};
+  const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,catalogIdentity:{inventory:loaded.ptr,artifactPins:artifact.catalogPins,epoch:ledger.epoch},inventoryShards:loaded.manifest.shards.map(r=>r.sha256),diffInventory:(previous,maxBuckets,maxIds)=>{if(!held())throw Error("V6_CLAIM_LOCK");return store.diffRows(previous,loaded,maxBuckets,maxIds);},...(auditPlacement?{placementRows:artifact.placementRows}:{})};
+ },true);
 }
 
 function testV6ClaimFreshness(verify,core){
