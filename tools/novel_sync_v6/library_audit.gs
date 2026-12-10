@@ -251,6 +251,13 @@ function testV6LibraryAudit(S,core,format){
  const run=x=>createV6LibraryAudit(core,format).plan(x),find=(p,k)=>p.rows.find(x=>x.kind===k),change=fn=>{const x=fixture();fn(x);return run(x);};
  let p=run(fixture());ok("route receipt metadata match is not fresh byte proof",find(p,"DRIVE_REPRESENTATION").status==="ROUTE_RECEIPT_METADATA_MATCH"&&p.overall==="PARTIAL"&&p.coverage.freshByteReadback===false);
  ok("mirror path receipt independently matched",find(p,"GIT_PATH").status==="MIRROR_RECEIPT_METADATA_MATCH");
+ function repaired(x,strip=false){
+  const key="e".repeat(64),candidateKey="f".repeat(64),originalId="old",j={operation:"G2D_LEGACY_REPAIR",key,objectId:"copy",candidateKey,originalId,path,parentId:"chapter",name:x.snapshot.ledger.rows.copy.name,sha256:sha},r={kind:"VERIFIED_LEGACY_REPAIR",intentKey:key,candidateKey,originalId,originalPreserved:true,canonSelected:false,path,id:"copy",parentId:"chapter",version:"1",blob,sha256:sha,bytes:3,mime:"text/plain",destinationReadbackVerified:true,destinationLocationVerified:true};
+  Object.assign(x.snapshot.artifactView,{mirrorVerifiedBinding:true,mirrorWriterId:"writer",mirrorReceipts:{copy:{intent:j,receipt:r}}});
+  x.snapshot.ledger.rows.copy.originMeta.tags=strip?{}:{novelV6Writer:"writer",novelV6Placement:key};
+ }
+ ok("verified legacy repair matches ordinary mirror path without claiming fresh proof",find(change(x=>repaired(x)),"GIT_PATH").status==="MIRROR_RECEIPT_METADATA_MATCH");
+ ok("stripped repair markers cannot assert mirror metadata match",find(change(x=>repaired(x,true)),"GIT_PATH").status==="MIRROR_RECEIPT_OR_VERSION_REVIEW");
  ok("private stage excluded from source routing",p.rows.filter(r=>r.kind==="DRIVE_REPRESENTATION").length===1&&find(p,"PRIVATE_STAGE").status==="STAGE_RECEIPT_METADATA_MATCH");
  p=change(x=>x.snapshot.ledger.rows.doc.version="8");ok("stale source version",find(p,"DRIVE_REPRESENTATION").status==="BASELINE_SOURCE_VERSION_CHANGED"&&find(p,"PRIVATE_STAGE").currentSourceVersion===false);
  p=change(x=>x.tree.tree=[g(folder+"/移動.txt")]);ok("wrong location distinct from correct route",find(p,"DRIVE_REPRESENTATION").status==="CONTENT_ELSEWHERE_RECEIPT_MATCH");
