@@ -2,7 +2,21 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十四批第二階段：單次清冊讀取、內容等價候選目錄、精簡報告及收據再核驗（現行施工停點）
+## 2026-12-11｜V6 第三十五批第一階段：BYTE_AUDIT 有界多工作派工、逐筆持久證據及續跑（現行施工停點）
+
+承接第三十四批第二階段 e6067236de53771ac82bb1ea5cded5bf5c48fb41。固定開發分支 development/novel-sync-v6，源碼 b3d79eee866c32053d793df38b177a7070f24f3b、隔離生成 99aedd1adf945ae157e0c273e6fb671b09f1c935、含說明 b040c44c6ddaec0c74b824d12b2d55b696e4a092。V3 正式、V6 仍 PARTIAL、額外費用 NT$0。第一階段相關實作及離線驗收完成，實際 DRIVE/MIRROR 寫入批次尚未實作。
+
+- byteAuditBatchSize 預設1、明確設定1..8 整數才允許多筆；不提高75秒合作式預算、既有 fetch/drive/blob 限額，不變更 FRESH_COVERAGE 獨立固定快照桶統計。v6PrepareByteAuditSelection 一次驗證及排序當輪候選，沿原公平游標選取，同批次排除已提交鍵，review池用完可選all。單筆100次派工與舊選擇器逐項一致。
+- v6RunByteAuditBatch 每筆重讀journal head及前筆證據、reserve、實際測量及獨立witness、固定控制/清冊freshness/artifact seal/Git head/位置版本權限guard與原子record/indexRef/cursor提交及讀回。只有成功提交才計數及排除。四筆合成：一次候選準備、4次reserve、4次獨立提交、12次record guard，四筆獨立索引及連續歷史。不是GAS速度或保證8筆完成。跨 invocation 公平輪轉可重新觀測同一工作；中斷工作不保證為下一筆，但未提交不提前推進持久游標。
+- 遇輸入改變、撤權、預算耗盡或不確定提交停止，不盲重試；此前確認提交前綴保留。首筆defer維持原例外，中途defer/review回 BYTE_AUDIT_BATCH_DEFERRED/BYTE_AUDIT_BATCH_REVIEW_REQUIRED、已確認計數及適用retryAt。重開重新讀持久head，不信任記憶體進度。孤立未發布物件不具有效權威。
+- runtime health 增加經驗證的byteBatch數字與允許stop狀態；檢查連續序號、計數總和及上限，無路徑/ID/witness/內容。正常輪轉讓位、配額冷卻不變。
+- 最終固定三分檔讀回重跑489/489本輪相關offline/mock，新增22（batch19、runtime3）、467回歸。batch19、shard27、candidate39、deltaRoute20、deltaGit15、audit27、auditPages15、fresh28、byteJournal17、freshIndex22、catalog28、legacy20、repair14、representation21、auto16、runtime21、artifact28、claimFreshness9、claims11、workIndex34、bootstrap21、syntheticGuards10、nativeScheduling19、nativeSetup8。非全部歷史測試重跑。
+- 37模組順序、2變動模組逐字一致，未變動模組沿用上一批已核對內容；標準完整Code.gs 895563 UTF16 units、SHA256 99dda3a1d4d545c3209666fa14ac4b1fb3241217151a54d9b06f9f482f72c4ec。Code1 dafb3f73dfd1b46e3920bd384e2609a4fde4a0b5、Code2 4b91015491b9d69b03778d5770de77d22a955254、Code3 0d9b8010f93cf242757f968cf6b7af910b87f7d6；manifest f610f8cb83d35d0b07f314d02e3019483925532b 沿用。
+- 限制：本階段僅唯讀資料核驗（私人證據journal有寫入），尚未實作 DRIVE/MIRROR 批量寫入；每筆完整guard保留，真實GAS配額/吞吐及雲端雙向驗收尚未完成。未修改正式V3、原稿、Canon、實際Drive、trigger、授權及費用。
+
+下一步第三十五批第二階段：研究並實作 DRIVE/MIRROR 持久 workIndex 有界批次，逐筆重驗實際固定控制與來源/目的、保留 reservation 和 create-only/原子提交語義。寫入會改變 receipt/清冊/Git，不能直接重用唯讀批次的舊快照；優先選可安全多工的私有保全或鏡像子階段，遇快照變動或不確定寫入停下，待清冊追上後再續。以既有工作索引和實際執行函數驗證多工作、改版、撤權、中斷、重啟及零重複發布。其後處理 shared/native/Office 缺口及真實隔離雙向驗收。不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十四批第二階段：單次清冊讀取、內容等價候選目錄、精簡報告及收據再核驗（歷史施工停點）
 
 承接第三十四批第一階段 681f46105dbaeadb139a260524d04e4fdfb1035c。固定開發分支 development/novel-sync-v6，源碼 3a63bae598be951c563d82c02c971bd6af0da5dd、隔離生成 70e4948a1c1a860d2ef884ebf2851a73f34f11c2、含說明 e6067236de53771ac82bb1ea5cded5bf5c48fb41。V3 正式，V6 仍 PARTIAL，額外費用 NT$0。本階段相關開發及離線驗收完成；第三十四批有界效能改善收束，不宣稱端到端全庫差量或部署。
 
