@@ -105,6 +105,11 @@ function createV6NativeEvidence(inspect,plan){
    }
    if(!bytes||!Number.isSafeInteger(bytes.length)||bytes.length<1||bytes.length>b.maxBytes)return out("EVIDENCE_SIZE_REVIEW");
    const sha256=io.digestBytes(bytes);if(!hex(sha256))throw Error("V6_EVIDENCE_DIGEST");
+   if((job.kind==="IMAGE"||job.kind==="REVISION_DOCX")&&typeof io.auditBinary==="function"){
+    const d=io.auditBinary(bytes,mime);
+    if(!d||d.authority!=="PRIVATE_DIAGNOSTIC_ONLY"||d.complete!==false||d.sha256!==sha256||d.bytes!==bytes.length||d.mime!==mime)throw Error("V6_EVIDENCE_BINARY_DIAGNOSTIC");
+    summary.binaryDiagnostic={status:d.status,sha256,bytes:bytes.length,mime,complete:false,crcVerified:d.crcVerified===true,signatureVerified:d.signatureVerified===true,mediaCount:Array.isArray(d.media)?d.media.length:d.mediaCount||0,externalRelationshipsUnverified:d.externalRelationshipsUnverified||0};
+   }
    const j={key,sourceId:job.sourceId,sourceVersion:job.sourceVersion,kind:job.kind,item,objectId:io.allocateId(),name:"V6_EVIDENCE_"+key,mime,bytes:bytes.length,sha256,summary,phase:"WRITE_INTENT"};
    if(!id(j.objectId))throw Error("V6_EVIDENCE_OBJECT_ID");
    io.reserve();if(!same(first,source())||io.get(key))return out("EVIDENCE_SOURCE_CHANGED");
@@ -184,6 +189,7 @@ function novelV6NativeEvidence_(b,privateIO,journal,budget,job){
   revisions:(k,t)=>json(root+id(k)+"/revisions?pageSize=100&fields=nextPageToken%2Crevisions(id%2CmodifiedTime%2CmimeType)"+(t?"&pageToken="+encodeURIComponent(t):"")),
   revision:(k,v)=>json(root+id(k)+"/revisions/"+id(v)+"?fields=id%2CexportLinks"),
   revisionBytes:u=>{if(!v6NativeRevisionUrl(u,job.sourceId,job.revisionId))throw Error("V6_REVISION_HOST");return get(u,true,b.maxBytes).bytes;},
+  auditBinary:(bytes,mime)=>auditV6BinaryPackage(bytes,mime,novelV6BinaryAuditEnvironment_(budget)),
   reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
  return createV6NativeEvidence(inspectV6NativeDocument,v6NativeEvidencePlan).step(io,b,job);
 }
