@@ -177,7 +177,23 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_GIT_READING_READBACK");return true;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,isHeld:()=>held};
+ function binaryKey(s){
+  if(!s||s.status!=="PRIVATE_VERIFIED"||!["PRIVATE_STAGE_ONLY","PRIVATE_UNCLASSIFIED_ONLY"].includes(s.authority)||!id(s.sourceId)||!version(s.sourceVersion)||!["RAW","NATIVE_DOCX"].includes(s.representation)||!id(s.objectId)||s.objectId===s.sourceId||!version(s.destinationVersion)||!hex(s.key)||!hex(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||typeof s.mime!=="string")throw Error("V6_BINARY_STAGE_IDENTITY");
+  const k=io.digest(S.canonical(["V6_BINARY_AUDIT_V1",s.key,s.objectId,s.destinationVersion,s.sha256]));
+  if(!hex(k))throw Error("V6_BINARY_AUDIT_KEY");return k;
+ }
+ function getBinaryAudit(s){
+  const k=binaryKey(s),v=get(k);if(v&&(v.kind!=="BINARY_PRIVATE_DIAGNOSTIC"||v.key!==k||v.stageKey!==s.key||v.objectId!==s.objectId||v.destinationVersion!==s.destinationVersion||v.sourceId!==s.sourceId||v.sourceVersion!==s.sourceVersion||v.report?.sha256!==s.sha256||v.report?.bytes!==s.bytes||v.report?.mime!==s.mime))throw Error("V6_BINARY_AUDIT_RECORD");return v;
+ }
+ function saveBinaryAudit(s,report){
+  const k=binaryKey(s),h=header(),old=getBinaryAudit(s);
+  if(!report||report.schema!==1||report.authority!=="PRIVATE_DIAGNOSTIC_ONLY"||report.complete!==false||report.sha256!==s.sha256||report.bytes!==s.bytes||report.mime!==s.mime||typeof report.status!=="string"||!/^(OFFICE_PACKAGE_[A-Z_]+|IMAGE_SIGNATURE_[A-Z_]+|BINARY_FORMAT_REVIEW)$/.test(report.status)||S.canonical(report).length>131072)throw Error("V6_BINARY_AUDIT_WITNESS");
+  const v={kind:"BINARY_PRIVATE_DIAGNOSTIC",key:k,stageKey:s.key,objectId:s.objectId,destinationVersion:s.destinationVersion,sourceId:s.sourceId,sourceVersion:s.sourceVersion,report};
+  if(old){if(S.canonical(old)!==S.canonical(v))throw Error("V6_BINARY_AUDIT_IMMUTABLE");return old;}
+  store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
+  if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
+ }
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -231,6 +247,10 @@ function runV6PlacementJournalTests(make,S){
  test("volume cannot redirect or overwrite",()=>{const f=fixture();return f.j.lock(()=>{if(!fail(()=>f.j.saveGitReading({...rw,path:ep},null)))return false;f.j.saveGitReading(rw,null);const verified={...rw,phase:"VERIFIED",commit:"e".repeat(40)};f.j.saveGitReading(verified,rw);return fail(()=>f.j.saveGitReading({...rw,previousBlob:rw.desiredBlob},verified));});});
  test("catalog journal reserved fixed path",()=>{const f=fixture(),v={...rw,kind:"GITHUB_READING_INDEX_STATE",sourcePath:"小說/Test",path:ip};delete v.volume;return f.j.lock(()=>f.j.saveGitReading(v,null)&&f.j.getGitReading(ip).kind===v.kind);});
  test("catalog batch allows 500 sources plus its own entry",()=>{const f=fixture();return f.j.lock(()=>f.j.getGitReadingMany([...Array.from({length:500},(_,i)=>R.targetPath("小說/Test/"+i+".txt")),ip]).length===501);});
+ const bs={...s,status:"PRIVATE_VERIFIED",authority:"PRIVATE_STAGE_ONLY",mime:"image/png"},diag={schema:1,authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:false,sha256:bs.sha256,bytes:bs.bytes,mime:bs.mime,status:"IMAGE_SIGNATURE_VERIFIED"};
+ test("binary diagnostic tied to exact immutable stage",()=>{const f=fixture();return f.j.lock(()=>f.j.saveBinaryAudit(bs,diag).report.status===diag.status&&f.j.getBinaryAudit(bs).objectId===bs.objectId&&f.j.getBinaryAudit({...bs,destinationVersion:"2"})===null);});
+ test("diagnostic cannot assert completion or substitute hash",()=>{const f=fixture();return f.j.lock(()=>fail(()=>f.j.saveBinaryAudit(bs,{...diag,complete:true}))&&fail(()=>f.j.saveBinaryAudit(bs,{...diag,sha256:"f".repeat(64)})));});
+ test("diagnostic result cannot be overwritten",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveBinaryAudit(bs,diag);return fail(()=>f.j.saveBinaryAudit(bs,{...diag,status:"IMAGE_SIGNATURE_REVIEW"}));});});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={buildV6PlacementJournal,runV6PlacementJournalTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementJournalTests(buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
