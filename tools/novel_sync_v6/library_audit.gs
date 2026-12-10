@@ -194,3 +194,34 @@ function buildV6LibraryAuditPages(S,io,b){
  function previous(ref){const p=load(ref);return {ref,page:p};}
  return {step,latest,previous};
 }
+
+function novelV6LibraryAuditLane_(cfg,budget){
+ const props=PropertiesService.getScriptProperties(),S=NovelV5Store,b=cfg.bindings.placement,io=novelV5PrivateIO_(b.journalFolderId,cfg.writerId),read=k=>JSON.parse(props.getProperty(k)||"null"),same=(a,z)=>S.canonical(a)===S.canonical(z),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),pageSize=cfg.auditPageSize===undefined?128:cfg.auditPageSize;
+ if(cfg.auditApproved!==true||!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>256)return {status:"AUDIT_APPROVAL_REQUIRED",overall:"PARTIAL"};
+ if(!inv||inv.writerId!==cfg.writerId||inv.rootId!==b.rootId||!same(inv.v6TransferBinding,cfg.bindings.transfer)||!same(inv.v6PlacementBinding,b)||!same(inv.v6NativeBinding||null,cfg.bindings.native||null)||!same(inv.v6NativeEvidenceBinding||null,cfg.bindings.nativeEvidence||null))throw Error("V6_AUDIT_INVENTORY_BINDING");
+ let held=false;
+ return io.lock(()=>{held=true;try{
+  if(!same(read("NOVEL_V6_RUNTIME_CONFIG"),cfg))throw Error("V6_AUDIT_CONFIG_CHANGED");
+  const route=novelV6ReadRouteTable_(()=>held,false),snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b,true),head=nsGh_("/git/ref/heads/main").object.sha,tree=novelV6ReadingTreeAt_(head);
+  if(nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_AUDIT_GIT_HEAD_CHANGED");
+  budget.check();
+  const plan=createV6LibraryAudit(createRuleCore(),createV6FormatPolicy()).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:cfg.bindings,excluded:v6RuntimeExcludedIds(cfg.bindings,inv,props)}),pin=io.digest(S.canonical([cfg.revision,route.seal,b.writerId,b.rootId,b.journalFolderId]));
+  const guard=()=>{
+   budget.check();
+   if(!held||!same(read("NOVEL_V6_RUNTIME_CONFIG"),cfg)||!same(read("NOVEL_RULE_INVENTORY_CONFIG"),inv)||!same(novelV6ReadRouteTable_(()=>held,false).seal,route.seal))return false;
+   snap.recheck();return nsGh_("/git/ref/heads/main").object.sha===head;
+  };
+  budget.reserve({drive:28,blob:9,fetch:3},10000);
+  return buildV6LibraryAuditPages(S,io,b).step(plan,{inputPin:pin,pageSize,allowInitialize:cfg.auditInitialize===true},guard);
+ }finally{held=false;}});
+}
+// Explicit owner-only read. No execution log, no publication, no mutation.
+// Without an argument returns latest complete historical snapshot page.
+function novelV6LibraryAuditLatest(completeOnly=true){
+ const props=PropertiesService.getScriptProperties(),cfg=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null"),inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),b=cfg?.bindings?.placement;
+ if(!cfg||cfg.writerId!==ScriptApp.getScriptId()||cfg.isolated!==true||cfg.auditApproved!==true||!b||b.writerId!==cfg.writerId||!inv||NovelV5Store.canonical(inv.v6PlacementBinding)!==NovelV5Store.canonical(b)||novelV5ActiveBudget_)throw Error("V6_AUDIT_READ_AUTHORITY");
+ const retry="NOVEL_V6_AUDIT_READ_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:30000,fetch:0,drive:24,blob:12});
+ novelV5ActiveBudget_=budget;
+ try{const io=novelV5PrivateIO_(b.journalFolderId,b.writerId);return io.lock(()=>buildV6LibraryAuditPages(NovelV5Store,io,b).latest(completeOnly!==false));}
+ finally{novelV5ActiveBudget_=null;}
+}
