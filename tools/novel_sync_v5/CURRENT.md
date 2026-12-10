@@ -2,7 +2,21 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-10｜V6 第三十四批第一階段：清冊分片差量、依賴閉包、正候選重用及容量保護（現行施工停點）
+## 2026-12-11｜V6 第三十四批第二階段：單次清冊讀取、內容等價候選目錄、精簡報告及收據再核驗（現行施工停點）
+
+承接第三十四批第一階段 681f46105dbaeadb139a260524d04e4fdfb1035c。固定開發分支 development/novel-sync-v6，源碼 3a63bae598be951c563d82c02c971bd6af0da5dd、隔離生成 70e4948a1c1a860d2ef884ebf2851a73f34f11c2、含說明 e6067236de53771ac82bb1ea5cded5bf5c48fb41。V3 正式，V6 仍 PARTIAL，額外費用 NT$0。本階段相關開發及離線驗收完成；第三十四批有界效能改善收束，不宣稱端到端全庫差量或部署。
+
+- checkpoint_store.js 的 loadFromHeader 以同一 store instance WeakMap 封存已驗證 header，前後核對 current pointer，完整16分片仍逐一驗身與 digest；read-only inventory adapter 禁止 transaction/transactionKeys/advanceEmpty，單次清冊載入18→17物件讀取。未省略當輪任何分片或權限核驗。readV6ArtifactBindings 固定每個 journal head/seal，claim freshness 前後再核驗，失效拒絕；當輪收據仍完整讀取。
+- freshCatalogEnabled:true 且 freshCatalogShardIdentityEnabled:true opt-in 時，cache reuse pin 綁全部16清冊 shard SHA256、epoch、精確 artifact pins、policy、Git head。完整當輪清冊及 provider freshness 已核對後，僅 header/游標變動且分片內容等價才可 HIT；原 manifest exact catalogPin 繼續作 coverage context，TTL 不延長。分片/epoch/收據 pin/policy/Git 變動失效。20 合成 header-only revisions：20 HIT、40 cache object reads、0 次額外候選及樹重建，非整輪無 provider calls。
+- freshCandidateProjectionEnabled:true opt-in 時，BYTE_AUDIT/FRESH_COVERAGE 使用 candidatePlan，只保留 DRIVE_REPRESENTATION/GIT_PATH 派工必要欄位；全庫 claim、碰撞、未解決 route、counts/kinds/metadataRows 完整重算。省去僅完整報告顯示的衝突版本/封存詳細計數、完整 alternate 路徑清單及不必要排序。完整 AUDIT 報告保持原樣，發布器明確拒絕 projection；候選 catalog 驗證 kind/status sums、分母及候選列數。相同 plan/snapshot/tree/core/format/table 的當輪 folders/git/stages 索引共用，不跨輪授權。health 增加 reportRows/metadataRows/reportMode。
+- 以固定第三十四批第一階段原始完整 planner 作獨立對照，25 組案例逐項相符。合成歷史偏多案例1004→2保留列、108821→1068 UTF16 chars。混合1000原稿+1000 stage+1000 mirror+1000歷史+1000 Git路徑：完整5000列、投影2000列，2384344→409709 UTF16 chars（減82.8%），全庫分母5000不變。不是 GAS 耗時、記憶體峰值或實際計費測量。
+- 最終固定建置讀回後重跑467/467相關 offline/mock，新增30（shard7、candidate5、audit4、auditPages1、catalog10、artifact3）、437回歸，另更新既有runtime測試。shard27、candidate39、deltaRoute20、deltaGit15、audit27、auditPages15、fresh28、byteJournal17、freshIndex22、catalog28、legacy20、repair14、representation21、auto16、runtime18、artifact28、claimFreshness9、claims11、workIndex34、bootstrap21、syntheticGuards10、nativeScheduling19、nativeSetup8。非全部歷史測試重跑。
+- 三分檔讀回按 build.cjs 標準標頭及雙換行組合883045 UTF16 units，37模組順序、8變動模組逐字相符；未變動模組沿用前批已驗證內容。標準完整 Code.gs SHA256 46dc7c93981288d097ed7b8fb1d1d8eb7932a99e24209d17c9c1ed309ffc175d。Code1 ee606cf77dd735bf72f1931654231974c6aeb453、Code2 e55166f943b1adb7cbb265cfc32dc6953dcef4f9、Code3 fec80969386a271041f3f381db336847d0a4e51b；manifest f610f8cb83d35d0b07f314d02e3019483925532b 沿用。首次測試編輯的文字 anchor 未命中，未寫入，改正後整套通過。
+- 限制：完整當輪 inventory/receipts、全局 claim/report 判定、候選枚舉仍需執行，未實作全報告持久分片增量；不為理論優化而額外複製大型收據或降低安全。GAS 真實配額/吞吐/隔離雙向及正式驗收未完成。未修改正式V3、原稿、Canon、Drive、trigger、實際授權及費用。
+
+下一步第三十五批：優先研究並實作持久批量候選派工與有界多工作續跑，沿用已存在 workIndex、BYTE_AUDIT/FRESH_COVERAGE journal/公平游標、預算與 reservation，避免每工作重建完整 catalog；每次實際工作及提交前仍核對當前固定快照、權限、收據、Git、結果與重跑安全，不擴大寫入授權。先比對多工作、中斷、改版、撤權、預算耗盡及零重複發布，再處理 shared/native/Office 缺口及真實隔離雙向驗收。沒有真實雲端量測證據前不再以全量差量化為優先，避免重複堆快取。不要求作者安裝中間版本。
+
+## 2026-12-10｜V6 第三十四批第一階段：清冊分片差量、依賴閉包、正候選重用及容量保護（歷史施工停點）
 
 承接第三十三批 33f6cf23c47f8fc55a47f14a8f6588cfa4af88be。固定開發分支 development/novel-sync-v6；源碼 4c79e9ab084acd276be3b3f7ef20ce87142ec2a7、隔離生成 42b479c056c7bf784cb8c8e969bda0da2670f2f0、含說明 681f46105dbaeadb139a260524d04e4fdfb1035c。V3 正式、V6 仍 PARTIAL，額外費用 NT$0。第三十四批第一階段開發與相關離線驗收完成；非完整端到端增量或部署。
 
