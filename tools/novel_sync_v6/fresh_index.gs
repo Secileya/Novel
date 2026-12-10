@@ -15,6 +15,19 @@ function v6FreshJobWitness(S,io,j,snap,report,head,policyPin){
  const descriptor=clean({kind:j.kind,source:j.source||null,rep:j.rep||null,path:j.path||null,mime:j.mime||null,stage:j.stage||null,gitEntry:j.gitEntry||null,sourceLineage:source,stageLineage:stage,mirrorCount:j.kind==="MIRROR"?report?.driveCount??null:null,mirrorLineages:mirrors,head,policyPin});
  return io.digest(S.canonical(descriptor));
 }
+function v6FreshMeasuredIdentityMatches(j,snap,report,r){
+ const rows=snap.ledger.rows,live=x=>x&&x.epoch===snap.ledger.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(x.status);
+ const match=(m,expectedMime,raw)=>{const x=rows[m.objectId];return live(x)&&x.id===m.objectId&&x.version===m.version&&x.mime===expectedMime&&Array.isArray(x.parents)&&x.parents.length===1&&x.parents[0]===m.parentId&&x.originMeta?.ownedByMe===true&&x.originMeta?.shared===false&&x.originMeta?.trashed===false&&!x.driveId&&(!raw||String(x.originMeta.size)===String(m.bytes));};
+ if(r.kind!==j.kind)return false;
+ if(r.kind==="MIRROR"){
+  const m=r.nativeMirror||r.mirror;
+  return !m||report?.driveCount===1&&Array.isArray(report.driveIds)&&report.driveIds.length===1&&report.driveIds[0]===m.objectId&&match(m,r.nativeMirror?"application/vnd.google-apps.document":j.mime,!r.nativeMirror);
+ }
+ if(r.source){
+  const x=rows[j.source.id];if(!live(x)||x.version!==j.source.version||x.name!==j.source.name||x.mime!==j.source.mime||JSON.stringify(x.parents)!==JSON.stringify(j.source.parents))return false;
+ }
+ return !r.stage||j.stage&&r.stage.objectId===j.stage.objectId&&match({...r.stage,parentId:j.stageParentId||snap.artifactView?.folderId},j.stage.mime,true);
+}
 function v6FreshIndexedClass(r){
  if(!r.observed)return "REVIEW";
  if(r.kind==="ROUTE"){
@@ -59,17 +72,17 @@ function buildV6FreshIndex(S,io,binding){
  function lookup(indexRef,sequence,key){if(!hex(key))throw Error("V6_FRESH_INDEX_KEY");return shard(manifest(indexRef,sequence),bucket(key))[key]||null;}
  // All approved jobs are counted, even if there is no index entry.
  // A fixed immutable index snapshot can be examined in bounded bucket pages.
- function page(indexRef,sequence,jobs,pin,start,limit){
+ function page(indexRef,sequence,jobs,pin,start,limit,witnessFor=j=>j.witness){
   if(!hex(pin)||!int(start)||start>256||!int(limit)||limit<1||limit>16||!Array.isArray(jobs)||jobs.length>100000)throw Error("V6_FRESH_INDEX_PAGE");
   const m=manifest(indexRef,sequence),end=Math.min(256,start+limit),groups=Array.from({length:end-start},()=>[]),seen=new Set();
-  for(const j of jobs){if(!hex(j.key)||!hex(j.witness)||seen.has(j.key)||!["ROUTE","MIRROR"].includes(j.kind))throw Error("V6_FRESH_INDEX_JOB");seen.add(j.key);const i=bucket(j.key);if(i>=start&&i<end)groups[i-start].push(j);}
+  for(const j of jobs){if(!hex(j.key)||seen.has(j.key)||!["ROUTE","MIRROR"].includes(j.kind))throw Error("V6_FRESH_INDEX_JOB");seen.add(j.key);const i=bucket(j.key);if(i>=start&&i<end)groups[i-start].push(j);}
   const counts={},stageCounts={};let processed=0;
   const add=(m,k)=>m[k]=(m[k]||0)+1;
   for(let i=start;i<end;i++){
    if(!groups[i-start].length)continue;
    const rows=shard(m,i);
    for(const j of groups[i-start]){
-    const x=rows[j.key],matched=x&&x.witness===j.witness&&x.policyPin===pin&&x.kind===j.kind,c=!x?"NOT_INDEXED":!matched?"STALE":x.classification;
+    const x=rows[j.key],w=x&&witnessFor(j);if(x&&!hex(w))throw Error("V6_FRESH_INDEX_JOB_WITNESS");const matched=x&&x.witness===w&&x.policyPin===pin&&x.kind===j.kind,c=!x?"NOT_INDEXED":!matched?"STALE":x.classification;
     add(counts,j.kind+"_"+c);
     if(j.kind==="ROUTE")add(stageCounts,!x?"NOT_INDEXED":!matched?"STALE":x.stage);
     processed++;
@@ -87,18 +100,19 @@ function buildV6FreshCoverage(S,io,binding,index){
   if(r.schema!==1||r.binding!==binding||!hex(r.catalogPin)||!int(r.indexSequence)||!int(r.next)||r.next>256||!int(r.processed)||!int(r.total)||r.processed>r.total||r.complete!==(r.next===256)||r.complete&&r.processed!==r.total||!r.counts||!r.stageCounts||!r.denominators||Object.values(r.counts).some(x=>!int(x))||Object.values(r.stageCounts).some(x=>!int(x))||Object.values(r.counts).reduce((a,b)=>a+b,0)!==r.processed)throw Error("V6_FRESH_COVERAGE_RECORD");
   return {pointer:p,record:r};
  }
- function step(current,jobs,pin,denominators,guard,limit=8){
+ function step(current,jobs,pin,denominators,guard,limit=8,context=null,witnessFor=j=>j.witness){
   if(!current||!int(current.sequence)||!hex(pin)||!Array.isArray(jobs)||jobs.length>100000||!denominators||Object.values(denominators).some(x=>!int(x)))throw Error("V6_FRESH_COVERAGE_INPUT");
-  const catalogPin=io.digest(S.canonical([pin,denominators,jobs.map(j=>[j.key,j.kind,j.witness]).sort((a,b)=>a[0].localeCompare(b[0]))]));
+  if(context!==null&&(!context||!hex(context.metadataSnapshotDigest)||!/^[a-f0-9]{40}$/.test(context.gitCommit||"")||typeof context.inventoryEpoch!=="string"||!context.inventoryEpoch))throw Error("V6_FRESH_COVERAGE_CONTEXT");
+  const catalogPin=io.digest(S.canonical([pin,denominators,context,jobs.map(j=>context?[j.key,j.kind]:[j.key,j.kind,j.witness]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]));
   const prior=load(),old=prior?.record;
   // Keep a fixed index generation during a bounded pass. A newer index
   // does not erase in-progress counts; mark the completed result historical.
   const restart=!old||old.catalogPin!==catalogPin||old.complete&&old.indexSequence!==current.sequence;
-  const r=restart?{schema:1,binding,catalogPin,indexRef:current.indexRef||null,indexSequence:current.sequence,next:0,processed:0,total:jobs.length,counts:{},stageCounts:{},denominators,complete:false}:old;
-  const output=x=>({authority:"PRIVATE_SNAPSHOT_COVERAGE_ONLY",overall:"PARTIAL",freshReadbackNow:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,catalogPin:x.catalogPin,indexSequence:x.indexSequence,latestSequence:current.sequence,indexAdvanced:x.indexSequence!==current.sequence,next:x.next,totalBuckets:256,processed:x.processed,total:x.total,complete:x.complete,counts:x.counts,stageCounts:x.stageCounts,denominators:x.denominators});
+  const r=restart?{schema:1,binding,catalogPin,indexRef:current.indexRef||null,indexSequence:current.sequence,context,next:0,processed:0,total:jobs.length,counts:{},stageCounts:{},denominators,complete:false}:old;
+  const output=x=>({authority:"PRIVATE_SNAPSHOT_COVERAGE_ONLY",overall:"PARTIAL",freshReadbackNow:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,catalogPin:x.catalogPin,context:x.context||null,indexSequence:x.indexSequence,latestSequence:current.sequence,indexAdvanced:x.indexSequence!==current.sequence,next:x.next,totalBuckets:256,processed:x.processed,total:x.total,complete:x.complete,counts:x.counts,stageCounts:x.stageCounts,denominators:x.denominators});
   if(guard()!==true)return {status:"FRESH_COVERAGE_INPUT_CHANGED",overall:"PARTIAL"};
   if(r.complete)return {status:"FRESH_COVERAGE_SNAPSHOT_COMPLETE",coverage:output(r)};
-  const page=index.page(r.indexRef,r.indexSequence,jobs,pin,r.next,limit),merge=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=(n[k]||0)+v;return n;},next={...r,next:page.next,processed:r.processed+page.processed,counts:merge(r.counts,page.counts),stageCounts:merge(r.stageCounts,page.stageCounts),complete:page.next===256};
+  const page=index.page(r.indexRef,r.indexSequence,jobs,pin,r.next,limit,witnessFor),merge=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=(n[k]||0)+v;return n;},next={...r,next:page.next,processed:r.processed+page.processed,counts:merge(r.counts,page.counts),stageCounts:merge(r.stageCounts,page.stageCounts),complete:page.next===256};
   if(next.processed>next.total||next.complete&&next.processed!==next.total)throw Error("V6_FRESH_COVERAGE_COUNT");
   const ref=index.put(next,65536);
   if(guard()!==true||!same(io.head(scope),prior?.pointer||null))return {status:"FRESH_COVERAGE_INPUT_CHANGED",overall:"PARTIAL"};
@@ -131,11 +145,16 @@ function testV6FreshIndex(S){
  for(let i=1;i<16;i++)c=coverage.step({sequence:3,indexRef:r3},jobs,pin,d,()=>true,16);
  ok("fixed generation finishes despite advancing index",c.coverage.complete&&c.coverage.processed===3&&c.coverage.indexAdvanced&&c.coverage.counts.MIRROR_STALE===1&&!c.coverage.freshReadbackNow);
  c=coverage.step({sequence:3,indexRef:r3},jobs,pin,d,()=>true,16);ok("completed older generation restarts",c.coverage.next===16&&c.coverage.indexSequence===3&&c.coverage.counts.MIRROR_REVIEW===1);
+ const ctx={gitCommit:"a".repeat(40),inventoryEpoch:"e",metadataSnapshotDigest:"f".repeat(64)};let measured=0;const lazy=coverage.step(h,jobs.map(({witness,...j})=>j),pin,d,()=>true,16,ctx,j=>{measured++;return w;});ok("lazy witness only calculated for indexed rows in page",measured===1&&lazy.coverage.context.gitCommit===ctx.gitCommit);
  const before=coverage.load();let calls=0;c=coverage.step({sequence:3,indexRef:r3},jobs,pin,d,()=>++calls===1,16);ok("revocation before coverage publication retains old pointer",c.status==="FRESH_COVERAGE_INPUT_CHANGED"&&coverage.load().pointer.id===before.pointer.id);
  c=coverage.step({sequence:3,indexRef:r3},jobs,"f".repeat(64),d,()=>true,16);ok("policy change restarts counts",c.coverage.next===16&&c.coverage.counts.MIRROR_STALE===1);
  const m=index.manifest(r2,2),old=objects.get(m.shards[0].id);objects.set(m.shards[0].id,"tampered");ok("tampered shard rejected",fails(()=>index.lookup(r2,2,k)));objects.set(m.shards[0].id,old);
  const snap={binding:{rootId:"root"},ledger:{epoch:"e",rows:{doc:{id:"doc",epoch:"e",version:"1",name:"a",mime:"text/plain",parents:["root"],originMeta:{shared:false}}}}},j={kind:"MIRROR",path:"小說/作品/a.txt",mime:"text/plain",gitEntry:{sha:"f".repeat(40)}},report={driveIds:["doc"],driveCount:1},head="a".repeat(40),w1=v6FreshJobWitness(S,io,j,snap,report,head,pin);
  snap.ledger.rows.doc.version="2";ok("mirror version change invalidates witness",w1!==v6FreshJobWitness(S,io,j,snap,report,head,pin));
  ok("head or policy change invalidates witness",v6FreshJobWitness(S,io,j,snap,report,head,pin)!==v6FreshJobWitness(S,io,j,snap,report,"b".repeat(40),pin));
+ Object.assign(snap.ledger.rows.doc.originMeta,{ownedByMe:true,shared:false,trashed:false,size:"2"});
+ const rr={kind:"MIRROR",mirror:{objectId:"doc",version:"2",parentId:"root",bytes:2}};
+ ok("measured mirror identity must agree with current ledger",v6FreshMeasuredIdentityMatches(j,snap,report,rr)&&!v6FreshMeasuredIdentityMatches(j,snap,report,{...rr,mirror:{...rr.mirror,version:"1"}}));
+ ok("collision cannot become indexed proof",!v6FreshMeasuredIdentityMatches(j,snap,{driveCount:2,driveIds:["doc","other"]},rr));
  return out;
 }
