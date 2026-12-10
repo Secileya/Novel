@@ -15,7 +15,7 @@ function v6LegacyRepairApproval(table,path,candidateKey){
  return table.legacyRepairs.some(x=>x.path===path&&x.candidateKey===candidateKey);
 }
 function runV6LegacyRepair(io,candidate){
- const e=candidate.evidence,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),same=(a,b)=>io.canonical(a)===io.canonical(b),out=status=>({status,overall:"PARTIAL",authority:"PRIVATE_LEGACY_REPAIR_ONLY",originalPreserved:true,canonSelected:false});
+ const e=candidate.evidence,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),same=(a,b)=>io.canonical(a)===io.canonical(b),out=status=>({status,overall:"PARTIAL",authority:"PRIVATE_LEGACY_REPAIR_ONLY",originalMutationAttempted:false,canonSelected:false});
  if(candidate.kind!=="LEGACY_REPAIR_CANDIDATE"||!hex(candidate.key)||!e||io.digest(io.canonical(["V6_LEGACY_REPAIR_CANDIDATE",e]))!==candidate.key)throw Error("V6_LEGACY_REPAIR_CANDIDATE");
  if(!io.approved(e.path,candidate.key))return out("LEGACY_REPAIR_APPROVAL_REQUIRED");
  const key=io.digest(io.canonical(["V6_LEGACY_REPAIR_INTENT",e.path]));
@@ -28,10 +28,11 @@ function runV6LegacyRepair(io,candidate){
  if(!allowed()||!proof())return out("LEGACY_REPAIR_INPUT_CHANGED");
  const dispatchKey=io.digest(io.canonical(["V6_LEGACY_REPAIR_DISPATCH",key]));
  if(!hex(dispatchKey)||dispatchKey===key||dispatchKey===candidate.key)throw Error("V6_LEGACY_REPAIR_DISPATCH_KEY");
+ const dispatch={kind:"LEGACY_REPAIR_DISPATCH",key:dispatchKey,intentKey:key,candidateKey:candidate.key};
  const dst=io.locate(e.path);
  if(dst.status==="EXISTS"){
   if(!j||dst.meta.id!==j.objectId)return out("LEGACY_REPAIR_DESTINATION_OCCUPIED_REVIEW");
-  if(!io.get(dispatchKey))return out("LEGACY_REPAIR_DISPATCH_MISSING_REVIEW");
+  if(!same(io.get(dispatchKey),dispatch))return out("LEGACY_REPAIR_DISPATCH_MISSING_REVIEW");
   const m=dst.meta,r=io.read(j.objectId);
   if(!r||!same(m,r.meta)||m.id!==j.objectId||m.mime!==e.mime||m.appProperties?.novelV6Placement!==key||m.appProperties?.novelV6Writer!==io.writerId||dst.parentId!==e.parentId||!io.ownerOnly(m.id)||!r.bytes||r.bytes.length!==e.bytes||io.digestBytes(r.bytes)!==e.sha256||io.gitBlob(r.bytes)!==e.blob||!same(io.locate(e.path),dst)||!allowed()||!proof())return out("LEGACY_REPAIR_READBACK_REVIEW");
   const receipt={kind:"VERIFIED_LEGACY_REPAIR",intentKey:key,candidateKey:candidate.key,path:e.path,id:j.objectId,parentId:e.parentId,version:m.version,originalId:e.originalId,originalPath:e.observedPath,originalVersion:e.originalVersion,blob:e.blob,sha256:e.sha256,bytes:e.bytes,mime:e.mime,gitCommit:e.gitCommit,destinationReadbackVerified:true,destinationLocationVerified:true,originalPreserved:true,canonSelected:false};
@@ -44,12 +45,11 @@ function runV6LegacyRepair(io,candidate){
  if(!j){const oid=io.allocate();if(typeof oid!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(oid)||oid===e.originalId)throw Error("V6_LEGACY_REPAIR_ID");j={...expected,objectId:oid};io.put(key,j);}
  const bytes=io.gitBytes(e);
  if(!bytes||bytes.length!==e.bytes||io.digestBytes(bytes)!==e.sha256||io.gitBlob(bytes)!==e.blob)return out("LEGACY_REPAIR_GIT_READBACK_REVIEW");
- if(!allowed()||!proof()||!same(io.get(key),j)||io.meta(j.objectId)||!same(io.locate(e.path),dst))return out("LEGACY_REPAIR_INPUT_CHANGED");
+ if(!allowed()||!same(io.get(key),j)||io.meta(j.objectId)||!same(io.locate(e.path),dst))return out("LEGACY_REPAIR_INPUT_CHANGED");
  // Persist dispatch before the create. Missing ID after an ambiguous dispatch
  // is held for review rather than attempting to recreate an externally deleted file.
- const dispatch={kind:"LEGACY_REPAIR_DISPATCH",key:dispatchKey,intentKey:key,candidateKey:candidate.key};
  io.putDispatch(dispatchKey,dispatch);
- if(!same(io.get(dispatchKey),dispatch)||!allowed()||!proof()||!same(io.locate(e.path),dst)||io.meta(j.objectId))return out("LEGACY_REPAIR_DISPATCH_UNCERTAIN_REVIEW");
+ if(!same(io.get(dispatchKey),dispatch)||!allowed()||!same(io.locate(e.path),dst)||io.meta(j.objectId))return out("LEGACY_REPAIR_DISPATCH_UNCERTAIN_REVIEW");
  io.create(j,bytes,e.mime,()=>allowed()&&proof()&&same(io.get(key),j)&&same(io.get(dispatchKey),dispatch));
  // Refresh inventory before final verification; do not treat create response as proof.
  return out("LEGACY_REPAIR_CREATED_PENDING_READBACK");
