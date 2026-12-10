@@ -123,7 +123,7 @@ function createV6LibraryAudit(core,format){
    }else if(e.path.split("/").some(x=>/衍生閱讀|歷史版本/.test(x))||/_GitHub版本_[a-f0-9]{40}/.test(e.path))status="DERIVED_OR_HISTORY_PATH_REVIEW";
    else if(m.length>1)status="MIRROR_PATH_COLLISION";
    else if(!m.length)status="MIRROR_PATH_NOT_OBSERVED";
-   else if(mirrorMatch&&!mirrorArtifacts.has(e.path))status="MIRROR_RECEIPT_METADATA_MATCH";
+   else if(mirrorMatch&&(!mirrorArtifacts.has(e.path)||core.managedArtifact(r,v)?.status==="PRIVATE_MIRROR_REPAIR_VERIFIED"))status="MIRROR_RECEIPT_METADATA_MATCH";
    else if(w?.kind==="LEGACY_PATH_HINT")status="LEGACY_HINT_REQUIRES_ADOPTION";
    else status="MIRROR_RECEIPT_OR_VERSION_REVIEW";
    emit("GIT_PATH",status,{path:e.path,blob:regular(e)?e.sha:null,bytes:regular(e)?e.size:null,driveCount:m.length,driveIds:m.slice(0,20).map(x=>x.id),claimedBySource:claimed.has(e.path),archiveMatches:archiveMatches.length,freshByteReadback:false});
