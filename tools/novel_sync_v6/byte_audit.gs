@@ -227,25 +227,40 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
   const configCurrent=()=>held&&same(read("NOVEL_V6_RUNTIME_CONFIG"),cfg)&&same(read("NOVEL_RULE_INVENTORY_CONFIG"),inv);
   if(!configCurrent())return out("BYTE_AUDIT_INPUT_CHANGED");
   if(journal.init(cfg.byteAuditInitialize===true,configCurrent))return out("BYTE_AUDIT_STORE_INITIALIZED");
-  const table=novelV6FixedControl_(name,budget,()=>held),route=novelV6ReadRouteTable_(()=>held,false),snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement,true),git=novelV6PinnedGitFromV3_(maxBytes,budget),head=git.head(),tree=novelV6ReadingTreeAt_(head),excluded=v6RuntimeExcludedIds(b,inv,props);
+  const table=novelV6FixedControl_(name,budget,()=>held),route=novelV6ReadRouteTable_(()=>held,false),snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement,true),git=novelV6PinnedGitFromV3_(maxBytes,budget),head=git.head(),excluded=v6RuntimeExcludedIds(b,inv,props);
   if(git.head()!==head)return out("BYTE_AUDIT_INPUT_CHANGED");
-  const core=createRuleCore(),format=createV6FormatPolicy(),plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded}),pin=store.digest(S.canonical(["V6_FRESH_POLICY_V1",cfg,inv,table.digest,route.seal,maxBytes,[...excluded].sort()])),byPath=new Map(plan.rows.filter(r=>r.kind==="GIT_PATH").map(r=>[r.path,r])),jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
-  const witnessFor=j=>v6FreshJobWitness(S,store,j,snap,byPath.get(j.path),head,pin);
+  const pin=store.digest(S.canonical(["V6_FRESH_POLICY_V1",cfg,inv,table.digest,route.seal,maxBytes,[...excluded].sort()])),catalogPin=v6FreshCatalogPin(S,store,snap.catalogIdentity,pin,head);
   const guard=()=>{
    budget.check();if(!configCurrent())return false;
    const t=novelV6FixedControl_(name,budget,()=>held);if(!t||t.digest!==table.digest||!same(novelV6ReadRouteTable_(()=>held,false).seal,route.seal))return false;
    snap.recheck();return git.head()===head;
   };
+  const buildCatalog=()=>{
+   const tree=novelV6ReadingTreeAt_(head),core=createRuleCore(),format=createV6FormatPolicy();
+   const plan=createV6LibraryAudit(core,format).plan({snapshot:snap,table:route.table,tree,head,placementRows:snap.placementRows,bindings:b,excluded});
+   const jobs=v6ByteAuditCandidates(core,format,snap,route.table,tree,plan,table,b,excluded).map(j=>({...j,key:store.digest(j.key),gitHead:head}));
+   return v6FreshCatalogFromPlan(plan,jobs);
+  };
+  const cache=cfg.freshCatalogEnabled===true?buildV6FreshCatalog(S,store,v6ByteAuditSeal(S,store,b.placement)):null;
+  let catalog,catalogStatus="DISABLED";
+  if(cache){
+   const ttl=cfg.freshCatalogMaxAgeMs===undefined?21600000:cfg.freshCatalogMaxAgeMs,now=Date.now(),prior=cache.load(catalogPin,head,now,ttl);
+   if(prior.status==="HIT"){catalog=prior.catalog;catalogStatus="HIT";}
+   else{
+    catalog=buildCatalog();
+    const published=cache.publish(prior.previous,catalogPin,head,now,catalog,guard);
+    if(published.status==="CATALOG_INPUT_CHANGED")return out("BYTE_AUDIT_INPUT_CHANGED");
+    catalogStatus=published.status;
+   }
+  }else catalog=buildCatalog();
+  const jobs=catalog.rows.map(x=>x.job),byPath=new Map(catalog.rows.filter(x=>x.job.kind==="MIRROR").map(x=>[x.job.path,x.report])),witnessFor=j=>v6FreshJobWitness(S,store,j,snap,byPath.get(j.path),head,pin);
   if(coverageOnly){
-   if(cfg.freshCoverageApproved!==true)return out("FRESH_COVERAGE_APPROVAL_REQUIRED");
-   const approvedRoute=jobs.filter(j=>j.kind==="ROUTE").length,approvedMirror=jobs.length-approvedRoute,routeRows=plan.kinds.DRIVE_REPRESENTATION||0,gitPaths=plan.kinds.GIT_PATH||0;
-   if(approvedRoute>routeRows||approvedMirror>gitPaths)throw Error("V6_FRESH_COVERAGE_DENOMINATOR");
-   const context={gitCommit:head,inventoryEpoch:snap.ledger.epoch,metadataSnapshotDigest:store.digest(S.canonical(JSON.parse(JSON.stringify([snap.ledger.rows,jobs,plan.counts,plan.kinds]))))};
+   const context={gitCommit:head,inventoryEpoch:snap.ledger.epoch,metadataSnapshotDigest:catalogPin};
    const buckets=cfg.freshCoverageBucketsPerStep===undefined?16:cfg.freshCoverageBucketsPerStep;
    if(!Number.isSafeInteger(buckets)||buckets<1||buckets>16)throw Error("V6_FRESH_COVERAGE_BATCH");
-   return journal.coverage(jobs,pin,{routeRows,gitPaths,approvedRoute,approvedMirror,unapprovedRoute:routeRows-approvedRoute,unapprovedGitPaths:gitPaths-approvedMirror,metadataRows:plan.rows.length},guard,buckets,context,witnessFor);
+   return {...journal.coverage(jobs,pin,catalog.denominators,guard,buckets,context,witnessFor),catalogStatus};
   }
-  const selected=journal.select(jobs,pin);if(!selected)return out("NO_APPROVED_BYTE_AUDIT_JOBS");
+  const selected=journal.select(jobs,pin);if(!selected)return {...out("NO_APPROVED_BYTE_AUDIT_JOBS"),catalogStatus};
   const job=selected.job;job.witness=witnessFor(job);
   // Mutation methods exist on reused adapters but the verifier receives only
   // explicitly selected read methods and a journal that rejects writes.
@@ -267,7 +282,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
   try{result=verifyV6FreshBytes(env,job,head);}
   catch(e){if(e?.v5Deferred)throw e;if(!guard())return out("BYTE_AUDIT_INPUT_CHANGED");result={authority:"PRIVATE_BYTE_DIAGNOSTIC_ONLY",overall:"PARTIAL",kind:job.kind,path:job.rep?.path||job.path,gitCommit:head,sourceId:job.source?.id||null,sourceVersion:job.source?.version||null,representation:job.rep?.key||"DIRECT",mime:job.rep?.mime||job.mime,source:null,git:null,stage:null,mirror:null,routeComparison:null,stageComparison:null,mirrorComparison:null,freshByteReadback:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,status:"BYTE_AUDIT_READ_REVIEW",observed:false};}
   if(/CHANGED$/.test(result.status)||!v6FreshMeasuredIdentityMatches(job,snap,byPath.get(job.path),result))return out("BYTE_AUDIT_INPUT_CHANGED");
-  return journal.record(selected,result,Date.now(),guard);
+  return {...journal.record(selected,result,Date.now(),guard),catalogStatus};
  }finally{held=false;}});
 }
 function novelV6FreshEvidenceLatest(jobKey){return novelV6ByteAuditRead_(j=>j.latestFor(jobKey));}
