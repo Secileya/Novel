@@ -16,7 +16,7 @@ function createV6LibraryAudit(core,format){
   for(const [k,r] of Object.entries(l.rows)){if(!r||!id(k)||r.id!==k)throw Error("V6_AUDIT_LEDGER_ID");if(live(r)&&r.mime==="application/vnd.google-apps.folder")folders[k]=r;}
   const claim=buildV6ClaimIndex(core,format,l,table,b,v);
   // Ephemeral same-invocation graph only; never serialized or reused cross-snapshot.
-  if(context)Object.assign(context,{claim,ledger:l,table,binding:b,artifactView:v,core,format});
+  if(context)Object.assign(context,{claim,ledger:l,table,binding:b,artifactView:snapshot.artifactView,core,format});
   for(const e of tree.tree){
    if(!e||typeof e.path!=="string"||!e.path||git.has(e.path))throw Error("V6_AUDIT_TREE_ENTRY");git.set(e.path,e);
    if(e.path.startsWith("小說/")&&regular(e))add(byBlob,key(e.sha,e.size),e.path);
