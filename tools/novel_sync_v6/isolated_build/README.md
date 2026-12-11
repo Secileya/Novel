@@ -1,5 +1,27 @@
 # V6 隔離建置候選｜未部署
 
+固定源碼：8c6df60e033f0366550f72bc80c5be7fc65459c8。第三十九批 C：真實 Google Docs 複雜結構、原生清單／混合段落修正、匯出圖片及瀏覽器驗收。V3 正式、V6 PARTIAL、額外 NT$0。未部署、未執行 Apps Script 或安裝 trigger。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | d20a92225023d7659d0f3264218a9434fd8c0386 |
+| Code2.gs | 4dcbe8e1a9239c90148771d46c6176b5fddfd7c4 |
+| Code3.gs | 0bffc30d8b4caeb7665354990b0bdd9021b3cfa0 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+固定生成 fad4b76db2f6d2782ec714c8a6a31f4baf33ffe7。44 模組、1247878 UTF16 units、標準 Code.gs SHA256 81f4fe2566350f1f4e61729acde2433af59c749038883ba68d0a61c08c765da3。分檔含標頭 101210 / 202527 / 944401 units。重驗39-B完整SHA256及標準向量，完整tree比對僅native_reading.gs變動，其他43沿已核驗生成正文。依build transform精確替換，Git data原子commit、HEAD移動成功，固定commit三檔全讀回、源碼對照、重算SHA256、重跑verifyV6Generated，1249/1249相關offline/mock（1243＋6 nativeReadingRealShape）。非實際Node CLI或GAS驗收。
+
+## 第三十九批 C（現行）
+
+- 先唯讀抽查4份既有Stingray Docs，皆單tab無表格/圖/註腳。於既有V5私人隔離測試區新建一份明示合成、非原稿的Google Docs fixture；父層及新文件owner-only/shared=false核對。實際Docs服務端寫入主頁、第二分頁、子分頁、2×2表格及四格文字、編號1/2、明確角色標籤、bold/italic、emoji、特殊HTML字符、1行內圖片（公開測試圖）、1註腳及註腳文字。首個含圖片batch因先前註腳令index偏移被400拒絕，重新讀回確認未部分寫入，修正index後成功；無其他原稿寫入。合成fixture留在私人驗收區，文件／父層／tab／revision／圖片能力URI等實際識別資訊不寫入公開repo。
+- 39-B引擎處理真實connector讀回（flat tab按parent重建nested API形狀，移除connector重複層）發現paragraph.bullet與舊假設paragraphStyle.bullet不符，2個編號漏失；混合inline註腳也使角色樣式漏失。bd0a58e004661d8592cfd51fc728ec298da69f0a修正，native-reading-html-v4，優先paragraph.bullet、兼容舊style位置、衝突顯式待核；特殊元素前文字前綴含明確冒號才認角色，不跨元素拼接；paragraph element層建議插刪標記兼容。初次局部測試發現僅角色名也會被舊speaker helper判定，收窄混合前綴後37/37局部過，新增6項永久回歸，8c6df60e033f0366550f72bc80c5be7fc65459c8接入完整verify。
+- 同一真實fixture以修正後引擎重驗及固定生成版再讀回：3 tabs（depth 0/0/1）、18 paragraphs、1 table/4 cells、2 headings、2 list items（1./2.）、2角色、1 footnote reference與文字、1圖片manifest/明確待核、20/20 text runs、121 UTF16 units、0 fallback；bold/italic及escaping、無暫時圖片URI洩漏。Drive revision工具實得2筆不同revision、previous可讀（text/plain 1 UTF16 unit，初始空白），不是完整歷史保證，connector未暴露next token，未取回原生修訂DOCX證據收據。
+- 同一fixture經Drive native DOCX export取得12965 bytes實際檔案，本機ZIP CRC全過，OOXML含1表格/2編號/1註腳、word/footnotes.xml，1張word/media PNG 3831 bytes、184×60，Pillow verify成功。這只證明真實匯出包含可讀附件，不代表已透過原生contentUri擷取、比對原始圖片位元組或存入V6 evidence journal；不為匯出DOCX聲稱多tab完整。
+- 固定生成引擎由實際fixture形狀生成HTML，僅將fixture識別碼改為合成標籤供本機檢查；直接傳入Chromium set_content（file://環境拒絕，改in-memory自有HTML）。1280 light、390 light、390 dark 3/3 DOM/渲染核對，20 runs/121 units、3 tabs、2 list labels、4 cells、2 roles、bold700/italic、0 horizontal overflow、0 broken fragment anchors、點子分頁及圖片核對連結成功且details自動展開、0 external requests。人工檢視三張全頁截圖，中文/emoji/表格/明暗色可讀；手機註腳引用可能折行、註腳段標題仍顯示技術ID，圖片仍為待核占位，下一步可改善註腳雙向連結及圖像呈現。這是實際合成fixture的衍生HTML視覺證據，不是全庫/雲端已保存HTML或GAS測試。
+- V3正式、V6仍PARTIAL、額外NT$0。此批僅新合成Docs及其內容、唯讀樣本、匯出、本機渲染、GitHub dev源碼/建置及交接；未改小說原稿、既有正式trigger、OAuth、Canon、V3。Apps Script install/execute仍無可用已驗證介面；不要求中間安裝。下一施工：39-D持久化shared bundle覆蓋聚合及分頁恢復，並推進合法持續OWNER版本授權/閱讀入口更新、真實隔離執行與全庫差分。測試fixture明確排除為小說來源；部署前須在scope/managed artifact審查納入排除。
+
+## 歷史第三十九批 B
+
 固定源碼：c2c37632a0db33563e8553897881b2b436d9f4c1。第三十九批 B：原生閱讀獨立排程、確切版本授權、輪轉及不可覆寫版本保存。V3 正式、V6 PARTIAL、額外 NT$0。未實際部署、執行 Apps Script、初始化雲端 V6 journal 或安裝 trigger。
 
 | 分檔 | Git blob |
@@ -11,7 +33,7 @@
 
 固定生成 7e71a4f75e78bb45b305c6c2e42357ea32e35fcb。44 模組、1245186 UTF16 units、標準 Code.gs SHA256 9df9b483ab5b57b03a034c0c0a5b13fcf81b9cea2c9a46135f3d4ffd35e197af。分檔含標頭 101210 / 202527 / 941709 units。重驗39-A完整SHA256、兩個SHA標準向量；完整新舊tree比對僅runtime.gs、native_reading.gs改變，依build transform精確替換兩模組，其他42沿既有核驗生成正文。首次Git data建置commit 6efa26a9a6f4fec32706ba72eb101fb19be136b1 實際可讀但update_ref失敗兩次、HEAD未移動，改三次contents更新，Code3 9cecadf87550ee8b38b7dec9b0bb1f11aa328105、Code1 169834712f60b6b8f0fab67bc63cf4b413b304fb、Code2固定生成如上。Code1初次branch readback仍返回舊blob，固定commit及最終HEAD三檔再核皆正確，非force push。固定commit完整讀回、兩個修改模組源碼逐字核對及實際重算SHA256、重跑verifyV6Generated，1243/1243相關offline/mock（1212＋18 nativeReadingSchedule＋7 runtime＋6 nativeReadingPersistence）。非實際Node CLI或GAS執行。
 
-## 第三十九批 B（現行）
+## 第三十九批 B（歷史）
 
 - 2da8ecf0b8e269082359681f5adfb1333278d798：新增v6NativeReadingSchedulePick/Step、novelV6NativeReadingLane_。既有固定私人runtime jobs表nativeReadingSources，全部驗證、最多10000確切sourceId/version/kind核准，拒絕重複、公開、路徑越權、無授權版本，不從舊版自動推導新授權。空核准表不執行。私有Script Properties NOVEL_V6_NATIVE_READING_CURSOR 只記schema/revision/digest/next/round/total，拒絕rollback、同revision變digest、異常cursor，合法新revision重開輪轉。選取時持script lock、寫回cursor、釋放後交給既有閱讀引擎鎖，沿用同一budget。每輪一份，失敗或中斷後其餘核准來源仍公平處理，舊來源於後續輪次重試；真正寫入以immutable receipt為準。重新核對選取table digest/revision、配置、inventory、setup、各控制binding及共享批准，沒有額外公開/原稿讀取授權。
 - efcebe7d3cf3196973639b82a6021b7d8f34ed90：既有runtime tick輪轉新增NATIVE_READING。runtime及inventory均需nativeReadingApproved:true及nativeReadingScheduleApproved:true，已完成39-A reading setup，獨立批准lane，正常runtime仍需enabled/isolated/health等條件。schedule install檢查對應批准及已完成setup。每次75秒logical budget、260 fetch/190 drive/100 blob，非實際服務配額。私人結果只回status與attempted/bytesVerified/historyOnly/currentSourceVerified:false，成功需實際worker回傳VERIFIED DERIVED_ONLY native receipt且匹配精確來源及版次；不回私有ID、正文、路徑、收據。單job錯誤不餓死其他來源；provider cooldown仍lane級。沒有新trigger或實際啟用。
