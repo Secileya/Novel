@@ -13,7 +13,7 @@ function createV6NativeReading(){
   const step=()=>{if(++blocks>limit)throw Error("V6_NATIVE_READING_BLOCK_LIMIT");};
   function note(kind,p){step();notes.push({kind,locator:loc(p)});return '<span class="notice">〔'+esc(kind)+'；位置 '+esc(loc(p))+'〕</span>';}
   function run(v,p,style={}){
-   step();if(typeof v!=="string"||v.length>2*1024*1024||/[^\S\s]/.test(v)||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||seen.has(loc(p)))throw Error("V6_NATIVE_READING_TEXT");
+   step();if(typeof v!=="string"||v.length>2*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||seen.has(loc(p)))throw Error("V6_NATIVE_READING_TEXT");
    units+=v.length;if(units>2*1024*1024)throw Error("V6_NATIVE_READING_TEXT_LIMIT");seen.add(loc(p));runs.push({locator:loc(p),text:v});
    const cls=["native-run"];if(style.bold===true)cls.push("bold");if(style.italic===true)cls.push("italic");if(style.underline===true)cls.push("underline");if(style.strikethrough===true)cls.push("strike");if(style.baselineOffset==="SUPERSCRIPT")cls.push("sup");if(style.baselineOffset==="SUBSCRIPT")cls.push("sub");
    return '<span class="'+cls.join(" ")+'" data-run="'+runs.length+'">'+esc(v)+'</span>';
@@ -84,7 +84,7 @@ function createV6NativeReading(){
    }return out;
   }
   function tab(t,p,depth){
-   if(depth>32||tabs.length>=128||!obj(t)||!obj(t.documentTab)||!obj(t.tabProperties)||!id(t.tabProperties.tabId)||tabs.some(x=>x.tabId===t.tabProperties.tabId))throw Error("V6_NATIVE_READING_TAB");
+   if(depth>32||tabs.length>=128||!obj(t)||!obj(t.documentTab)||!obj(t.tabProperties)||!v6NativeDocsTabId(t.tabProperties.tabId)||tabs.some(x=>x.tabId===t.tabProperties.tabId))throw Error("V6_NATIVE_READING_TAB");
    const title=typeof t.tabProperties.title==="string"?t.tabProperties.title:"未命名分頁",anchor="tab-"+(tabs.length+1),d=t.documentTab,dp=p.concat("documentTab");
    tabs.push({tabId:t.tabProperties.tabId,title,anchor,depth});let out='<section class="tab" id="'+anchor+'"><h2>'+esc(title)+'</h2>';
    if(!d.body||!Array.isArray(d.body.content))throw Error("V6_NATIVE_READING_TAB_BODY");
@@ -177,7 +177,7 @@ function v6SharedNativeReadingPreview(S,io,b,table,job){
 }
 
 function testV6NativeReading(){
- const R=createV6NativeReading(),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},p=t=>({paragraph:{elements:[{textRun:{content:t}}]}}),source={sourceId:"src",sourceVersion:"7",objectId:"proof",sha256:"a".repeat(64),sourceName:"<測試>"},image={inlineObjectProperties:{embeddedObject:{title:"圖<script>",imageProperties:{contentUri:"TEMPORARY_URI_OMITTED"}}}},doc={documentId:"src",tabs:[{tabProperties:{tabId:"t1",title:"主頁"},documentTab:{body:{content:[{paragraph:{paragraphStyle:{namedStyleType:"HEADING_2"},elements:[{textRun:{content:"章節\n",textStyle:{bold:true}}}]}},p("原文 & <script> 😀\r\n"),{paragraph:{paragraphStyle:{bullet:{listId:"l",nestingLevel:1}},elements:[{textRun:{content:"清單\n",textStyle:{italic:true}}}]}},{table:{tableRows:[{tableCells:[{tableCellStyle:{columnSpan:2},content:[p("表格內文\n")]}]}]}},{paragraph:{elements:[{inlineObjectElement:{inlineObjectId:"i"}},{footnoteReference:{footnoteId:"f",footnoteNumber:"1"}},{pageBreak:{}},{equation:{}},{textRun:{content:"末句\n"}}]}},{tableOfContents:{content:[p("目錄文字\n")]}},{future:{content:[p("未知結構也有原文\n")]}}]},headers:{h:{content:[p("頁首\n")]}},footers:{f:{content:[p("頁尾\n")]}},footnotes:{f:{content:[p("註腳全文\n")]}},lists:{l:{listProperties:{nestingLevels:[{}, {glyphSymbol:"•"}]}}},inlineObjects:{i:image}},childTabs:[{tabProperties:{tabId:"t2",title:"子頁"},documentTab:{body:{content:[p("子頁內容\n")]}}}]}]};
+ const R=createV6NativeReading(),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},p=t=>({paragraph:{elements:[{textRun:{content:t}}]}}),source={sourceId:"src",sourceVersion:"7",objectId:"proof",sha256:"a".repeat(64),sourceName:"<測試>"},image={inlineObjectProperties:{embeddedObject:{title:"圖<script>",imageProperties:{contentUri:"TEMPORARY_URI_OMITTED"}}}},doc={documentId:"src",tabs:[{tabProperties:{tabId:"t.0",title:"主頁"},documentTab:{body:{content:[{paragraph:{paragraphStyle:{namedStyleType:"HEADING_2"},elements:[{textRun:{content:"章節\n",textStyle:{bold:true}}}]}},p("原文 & <script> 😀\r\n"),{paragraph:{paragraphStyle:{bullet:{listId:"l",nestingLevel:1}},elements:[{textRun:{content:"清單\n",textStyle:{italic:true}}}]}},{table:{tableRows:[{tableCells:[{tableCellStyle:{columnSpan:2},content:[p("表格內文\n")]}]}]}},{paragraph:{elements:[{inlineObjectElement:{inlineObjectId:"i"}},{footnoteReference:{footnoteId:"f",footnoteNumber:"1"}},{pageBreak:{}},{equation:{}},{textRun:{content:"末句\n"}}]}},{tableOfContents:{content:[p("目錄文字\n")]}},{future:{content:[p("未知結構也有原文\n")]}}]},headers:{h:{content:[p("頁首\n")]}},footers:{f:{content:[p("頁尾\n")]}},footnotes:{f:{content:[p("註腳全文\n")]}},lists:{l:{listProperties:{nestingLevels:[{}, {glyphSymbol:"•"}]}}},inlineObjects:{i:image}},childTabs:[{tabProperties:{tabId:"t.abc123",title:"子頁"},documentTab:{body:{content:[p("子頁內容\n")]}}}]}]};
  const locator=v6NativeEvidencePlan(doc,true).images[0].locator,img={[locator]:{status:"PRIVATE_BYTES_RECHECKED",objectId:"img",sha256:"b".repeat(64),mime:"image/png",signatureVerified:true}},x=R.render(doc,source,img);
  ok("all nested tabs plus navigation",x.tabs.length===2&&x.html.includes('href="#tab-2"')&&x.html.includes("子頁內容"));
  ok("headings bold and escaped exact text runs",x.counts.headings===1&&x.html.includes('<h2 class="paragraph heading">')&&x.html.includes("native-run bold")&&x.html.includes("&lt;script&gt;")&&!x.html.includes("<script>"));
@@ -197,5 +197,45 @@ function testV6NativeReading(){
  ok("known unsupported special elements visible",x.html.includes("未支援：equation")&&x.html.includes("〔換頁〕"));
  ok("unsafe target identifier cannot become link",R.render(doc,source,{[locator]:{...img[locator],objectId:'img" onclick="x'}}).counts.verifiedImageLinks===0);
  ok("duplicate tab IDs denied",fail(()=>R.render({...doc,tabs:[doc.tabs[0],doc.tabs[0]]},source)));
+ return out;
+}
+
+function testV6NativeReadingEvidence(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},hash=b=>digest(JSON.stringify(Array.from(b))),encode=s=>{const a=[];for(const c of s){const n=c.codePointAt(0);if(n<128)a.push(n);else if(n<2048)a.push(192|n>>6,128|n&63);else if(n<65536)a.push(224|n>>12,128|n>>6&63,128|n&63);else a.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|n&63);}return a;};
+ const b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:8*1024*1024,allowInitialize:true},job={sourceId:"source",sourceVersion:"7",sourceName:"測試",sourceMime:"application/vnd.google-apps.document",sourceParents:[],sourceDriveId:null,sourceScope:"v6_shared_visible",representation:"DOCS_EVIDENCE_BUNDLE",privateApproved:true,publicPlacementRequested:false,captureImages:true,captureRevisionExports:false},table={schema:1,ownerApproved:true,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",revision:1,digest:"a".repeat(64),jobs:[job]},m=v6SharedPreservationApprovalIdentity(job);
+ const doc={documentId:"source",revisionId:"r1",title:"測試",tabs:[{tabProperties:{tabId:"t.0",title:"主頁"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"完整原文\n"}},{inlineObjectElement:{inlineObjectId:"i"}}]}}]},inlineObjects:{i:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"https://lh3.googleusercontent.com/capability"}}}}}}}]};
+ const plan=v6NativeEvidencePlan(doc,true),locator=plan.images[0].locator;
+ function fixture(kind){
+  const heads=new Map(),objects=new Map(),dest=new Map();let seq=0;const f={dest,current:true,owner:true,reads:0};
+  const storage={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,clone(v)),put:(s,v)=>{const k="j"+(++seq);objects.set(k,clone(v));return k;},get:k=>objects.get(k)};
+  f.io={...storage,digestText:digest,digestBytes:hash,current:()=>f.current,checkBinding:()=>true,meta:k=>dest.has(k)?clone(dest.get(k).meta):null,ownerOnly:()=>f.owner,readPrivate:k=>{f.reads++;return dest.has(k)?clone(dest.get(k)):null;}};
+  const shared=kind==="SHARED",journal=shared?buildV6TransferJournal(S,storage,b,"v6_shared_preservation"):buildV6NativeEvidenceJournal(S,storage,b),proof=shared?v6NativeCopyCandidateStructure(m,doc,digest):inspectV6NativeDocument(doc,digest);
+  f.add=(type,item,bytes,mime,summary,verified=true)=>{
+   const rep="DOCS_"+type,key=shared?v6SharedEvidenceKey(S,digest,b,{...job,representation:rep,item}):v6NativeEvidenceKey(digest,b,job.sourceId,job.sourceVersion,type,item),objectId="obj"+(++seq),ext=v6SharedEvidenceExt(mime),base={key,sourceId:job.sourceId,sourceVersion:job.sourceVersion,item,objectId,mime,bytes:bytes.length,sha256:hash(bytes),summary},row=shared?{...base,sourceIdentity:m,sourceScope:job.sourceScope,representation:rep,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",path:"PRIVATE_SHARED/source/7/EVIDENCE/"+rep+"_"+key+"."+ext,name:"V6_SHARED_EVIDENCE_"+key+"."+ext,status:"WRITE_INTENT"}:{...base,kind:type,name:"V6_EVIDENCE_"+key,phase:"WRITE_INTENT"};
+   journal.lock(()=>{journal.put(key,row);if(verified)journal.put(key,shared?{...row,status:"PRIVATE_VERIFIED",destinationVersion:"1"}:{...row,phase:"VERIFIED",copyVersion:"1"});});
+   dest.set(objectId,{meta:{id:objectId,name:row.name,mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:key}},bytes});return objectId;
+  };
+  f.structure=()=>f.add("STRUCTURE","",encode(S.canonical(plan.sanitized)),"application/json",{structureSha256:proof.sha256,docsRevision:"r1",apiTabs:proof.tabs,imageLocators:[locator],unresolved:plan.unresolved});
+  f.image=(summary={},verified=true)=>f.add("IMAGE",locator,[137,80,78,71,13,10,26,10],"image/png",{structureSha256:proof.sha256,locator,...summary},verified);
+  f.view=(j=job)=>v6NativeReadingEvidenceView(S,f.io,b,j,kind);
+  f.preview=(j=job,t=table)=>v6SharedNativeReadingPreview(S,f.io,b,t,j);
+  return f;
+ }
+ ok("real Google Docs tab identifier accepted by both original and shared evidence paths",v6NativeDocsTabId("t.0")&&v6NativeCopyCandidateStructure(m,doc,digest).tabs===1&&inspectV6NativeDocument(doc,digest).tabs===1);
+ ok("tab identifier remains a separate constrained domain",!v6NativeDocsTabId("bad/identifier")&&!v6SharedFileId("t.0"));
+ let f=fixture("SHARED");ok("missing journal no native reading",f.preview().status==="EVIDENCE_NOT_INITIALIZED");
+ f.structureId=f.structure();let r=f.preview();ok("real sealed structure bytes feed reader; absent image visibly pending",r.status==="NATIVE_READING_PRIVATE_CANDIDATE"&&r.rendered.counts.unresolvedImages===1&&r.rendered.staticAudit.exactApiTextRuns&&r.source.version==="1"&&!r.persisted&&!r.currentSourceVerified);
+ f.imageId=f.image();r=f.preview();ok("same version verified attachment produces private evidence link",r.rendered.counts.verifiedImageLinks===1&&r.evidenceRefs[0].objectId===f.imageId&&r.rendered.html.includes("完整原文"));
+ ok("link comes only from verified child object; no source URL",!r.rendered.html.includes("googleusercontent.com")&&r.rendered.html.includes("id="+f.imageId));
+ ok("unapproved bundle version rejected before reading",fail(()=>f.preview({...job,sourceVersion:"8"})));
+ const old=f.view();f.current=false;ok("approval revocation invalidates captured pin",!old.stable()&&fail(()=>f.preview()));f.current=true;
+ f.dest.get(f.imageId).meta.version="2";r=f.preview();ok("human modification to image removes usable link",r.rendered.counts.verifiedImageLinks===0&&r.rendered.html.includes("LOCATION_OR_PERMISSION_REVIEW"));
+ f.dest.get(f.imageId).meta.version="1";f.dest.get(f.imageId).bytes[0]=0;r=f.preview();ok("child byte mismatch explicit",r.rendered.html.includes("BYTES_OR_VERSION_REVIEW")&&r.evidenceRefs.length===0);
+ f.dest.get(f.structureId).meta.shared=true;const n=f.reads;r=f.preview();ok("shared structure copy not read",r.status==="LOCATION_OR_PERMISSION_REVIEW"&&f.reads===n);
+ f=fixture("SHARED");f.structure();f.image({structureSha256:"0".repeat(64)});ok("same source ID/version insufficient if structure hash differs",f.preview().rendered.html.includes("IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW"));
+ f=fixture("SHARED");f.structure();f.image({},false);ok("pending intent cannot produce image link",f.preview().rendered.html.includes("WRITE_INTENT_ONLY"));
+ f=fixture("SHARED");f.structure();f.image();const deny={...job,captureImages:false};ok("no image authorization means no child object read",f.preview(deny,{...table,jobs:[deny]}).rendered.html.includes("IMAGE_CAPTURE_NOT_APPROVED")&&f.reads===1);
+ f=fixture("OWNER");f.structure();f.image();const v=f.view();ok("owner evidence journal uses independent keys and copyVersion",v.status==="NATIVE_READING_EVIDENCE_RECHECKED"&&v.source.version==="1"&&v.refs.length===1&&createV6NativeReading().render(v.doc,v.source,v.images).counts.verifiedImageLinks===1);
+ ok("sanitized contentUrl and contentUri hash normalize consistently for owner",(()=>{const x=clone(doc);x.tabs[0].documentTab.body.content[0].paragraph.elements.push({future:{contentUrl:"https://example.test/x"}});return inspectV6NativeDocument(x,digest).sha256===inspectV6NativeDocument(v6NativeEvidencePlan(x,true).sanitized,digest).sha256;})());
  return out;
 }

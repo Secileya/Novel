@@ -1,11 +1,13 @@
 /* V6 native Docs private copy and conservative all-tab structural evidence. Not installed; no publication. */
 function v6NativeCanonical(x){return x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(v6NativeCanonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+v6NativeCanonical(x[k])).join(",")+"}";}
 
+// Docs tab identifiers are not Drive file identifiers. Real first tab: t.0.
+function v6NativeDocsTabId(x){return typeof x==="string"&&x.length>0&&x.length<=180&&/^[A-Za-z0-9_.-]+$/.test(x);}
 function inspectV6NativeDocument(doc,digest){
  if(!doc||typeof doc.documentId!=="string"||typeof doc.revisionId!=="string"||!doc.revisionId||!Array.isArray(doc.tabs)||!doc.tabs.length)throw Error("V6_NATIVE_ALL_TABS_REQUIRED");
  let tabs=0,objects=0,linked=0,textUnits=0,nodes=0;const seen=new Set();
  function tab(t,depth){
-  if(depth>32||!t||!t.tabProperties||typeof t.tabProperties.tabId!=="string"||seen.has(t.tabProperties.tabId)||!t.documentTab||!t.documentTab.body||!Array.isArray(t.documentTab.body.content))throw Error("V6_NATIVE_TAB_STRUCTURE");
+  if(depth>32||!t||!t.tabProperties||!v6NativeDocsTabId(t.tabProperties.tabId)||seen.has(t.tabProperties.tabId)||!t.documentTab||!t.documentTab.body||!Array.isArray(t.documentTab.body.content))throw Error("V6_NATIVE_TAB_STRUCTURE");
   seen.add(t.tabProperties.tabId);tabs++;
   if(t.childTabs!==undefined&&!Array.isArray(t.childTabs))throw Error("V6_NATIVE_CHILD_TABS");
   for(const x of t.childTabs||[])tab(x,depth+1);
@@ -17,7 +19,7 @@ function inspectV6NativeDocument(doc,digest){
   const out=Object.create(null);
   for(const k of Object.keys(x).sort()){
    const v=x[k];
-   if(k==="contentUri"&&typeof v==="string"){out[k]="TEMPORARY_URI_OMITTED";objects++;continue;}
+   if((k==="contentUri"||k==="contentUrl")&&typeof v==="string"){out[k]="TEMPORARY_URI_OMITTED";objects++;continue;}
    if(["inlineObjects","positionedObjects"].includes(k)&&v&&typeof v==="object")objects+=Object.keys(v).length;
    if(["link","richLink","person","embeddedObject","inlineObjectElement","equation","drawingProperties","linkedContentReference"].includes(k))linked++;
    if(k==="textRun"&&v&&typeof v.content==="string")textUnits+=v.content.length;

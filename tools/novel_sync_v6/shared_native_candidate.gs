@@ -30,7 +30,7 @@ function v6NativeCopyCandidateStructure(m,doc,digest){
  let tabs=0,objects=0,linked=0,nodes=0,textUnits=0,temporaryUris=0;
  const seen=new Set();
  function tab(t,depth){
-  if(depth>32||!t||!t.tabProperties||!id(t.tabProperties.tabId)||seen.has(t.tabProperties.tabId)||!t.documentTab||!Array.isArray(t.documentTab.body?.content))throw Error("V6_NATIVE_CANDIDATE_TABS");
+  if(depth>32||!t||!t.tabProperties||!v6NativeDocsTabId(t.tabProperties.tabId)||seen.has(t.tabProperties.tabId)||!t.documentTab||!Array.isArray(t.documentTab.body?.content))throw Error("V6_NATIVE_CANDIDATE_TABS");
   seen.add(t.tabProperties.tabId);tabs++;
   if(t.childTabs!==undefined&&!Array.isArray(t.childTabs))throw Error("V6_NATIVE_CANDIDATE_CHILD_TABS");
   for(const q of t.childTabs||[])tab(q,depth+1);
