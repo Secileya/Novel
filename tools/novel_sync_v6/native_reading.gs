@@ -406,6 +406,17 @@ function testV6NativeReadingPersistence(S){
  f.owner=false;ok("target owner permission checked on readback",f.run().status==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW"&&f.writes===1);
  f=fixture();f.fresh=false;ok("changed evidence before write blocked",f.run().status==="NATIVE_READING_LINEAGE_REVIEW"&&f.writes===0);
  f=fixture();f.allowed=false;ok("revoked grant blocks before evidence or write",f.run().status==="NATIVE_READING_GRANT_REVIEW"&&f.writes===0);
+ // End-to-end offline composition: real reading journal/store + scheduled grants.
+ f=fixture();let cursor=null,scheduledTable=table,last=null;
+ const step=()=>v6NativeReadingScheduleStep(S,{current:()=>true,select:fn=>fn(),table:()=>scheduledTable,read:()=>cursor,write:v=>cursor=clone(v),edition:x=>{const p=v6NativeReadingGrant(S,scheduledTable,x.request);if(!p)throw Error("revoked");last=f.run(p);return last;}});
+ let result=step(),original=last.receipt.objectId;
+ ok("scheduled engine persists actual mock journal and bytes",result.nativeReadingProgress.bytesVerified&&f.writes===1);
+ ok("scheduled repeat reuses same immutable edition",step().nativeReadingProgress.bytesVerified&&last.receipt.objectId===original&&f.writes===1);
+ f.image=true;ok("scheduled attachment completion preserves old edition",step().nativeReadingProgress.bytesVerified&&last.receipt.objectId!==original&&f.dest.has(original)&&f.writes===2);
+ f.version="8";ok("unapproved source version never gets synthesized",!step().nativeReadingProgress.bytesVerified&&f.writes===2);
+ scheduledTable={...table,revision:2,digest:"b".repeat(64),nativeReadingSources:[{...grant,sourceVersion:"8"}]};
+ ok("new explicitly approved version scheduled and old data retained",step().nativeReadingProgress.bytesVerified&&last.receipt.sourceVersion==="8"&&f.dest.has(original)&&f.writes===3);
+ scheduledTable={...scheduledTable,revision:3,digest:"c".repeat(64),nativeReadingSources:[]};ok("revoked scheduled grant no more writes",step().status==="NO_REVIEWED_NATIVE_READING_SOURCES"&&f.writes===3);
  return out;
 }
 
@@ -453,7 +464,7 @@ function novelV6NativeReadingLane_(cfg,budget,atomic){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,key="NOVEL_V6_NATIVE_READING_CURSOR";
  const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_RULE_INVENTORY_STORAGE_BINDING","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"],raw=Object.fromEntries(names.map(k=>[k,props.getProperty(k)])),inv=JSON.parse(raw.NOVEL_RULE_INVENTORY_CONFIG||"null"),setup=JSON.parse(raw.NOVEL_V6_READING_SETUP_PROGRESS||"null");
  const current=()=>novelV5ActiveBudget_===budget&&S.canonical(JSON.parse(raw.NOVEL_V6_RUNTIME_CONFIG||"null"))===S.canonical(cfg)&&names.every(k=>props.getProperty(k)===raw[k]);
- if(!v6NativeReadingScheduleEnabled(cfg,inv)||!v6ReadingSetupReady(cfg,inv,setup)||!current())return {status:"NATIVE_READING_SCHEDULE_APPROVAL_REQUIRED",overall:"PARTIAL"};
+ if(!v6NativeReadingScheduleEnabled(cfg,inv)||!cfg.bindings?.reading||!setup||!v6ReadingSetupReady(cfg,inv,setup)||!current())return {status:"NATIVE_READING_SCHEDULE_APPROVAL_REQUIRED",overall:"PARTIAL"};
  let held=false;
  return v6NativeReadingScheduleStep(S,{current,select:fn=>atomic(()=>{held=true;try{return fn();}finally{held=false;}}),table:()=>novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,()=>held),read:()=>JSON.parse(props.getProperty(key)||"null"),write:v=>{if(!held||!current())throw Error("V6_NATIVE_READING_CURSOR_RACE");const s=JSON.stringify(v);props.setProperty(key,s);if(props.getProperty(key)!==s)throw Error("V6_NATIVE_READING_CURSOR_READBACK");},edition:selected=>novelV6NativeReadingEdition_(selected.request,budget,{digest:selected.digest,revision:selected.revision,current})});
 }
