@@ -354,12 +354,13 @@ function novelV6SharedPreservationReview(request){
    if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
    const journal={lock:()=>{throw Error("V6_SHARED_RECEIPT_NESTED");},get:()=>null,put:()=>{throw Error("V6_SHARED_RECEIPT_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},journal,budget);
    if(!io.checkBinding(b))throw Error("V6_SHARED_RECEIPT_TARGET_BINDING");
-   if(request.bundleCoverage===true){
+   if(request.bundleCoverage===true||request.nativeReadingPreview===true){
     if(request.nativeCopy!==undefined||request.auditKey!==undefined||!v6SharedFileId(request.sourceId)||typeof request.sourceVersion!=="string"||!/^[0-9]{1,40}$/.test(request.sourceVersion))throw Error("V6_SHARED_COVERAGE_REQUEST");
     const control="NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",raw=props.getProperty(control),table=novelV6FixedControl_(control,budget,()=>true),matches=v6SharedPreservationJobs(S,table).filter(j=>j.representation==="DOCS_EVIDENCE_BUNDLE"&&j.sourceId===request.sourceId&&j.sourceVersion===request.sourceVersion);
     if(matches.length!==1)throw Error("V6_SHARED_COVERAGE_APPROVAL");
     const fixed=()=>{if(!current()||props.getProperty(control)!==raw)return false;const t=novelV6FixedControl_(control,budget,()=>true);return !!t&&t.digest===table.digest&&t.revision===table.revision;};
     const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+    if(request.nativeReadingPreview===true){if(request.bundleCoverage!==undefined)throw Error("V6_NATIVE_READING_REQUEST");return v6SharedNativeReadingPreview(S,{...storage,...io,current:fixed,ownerOnly},b,table,matches[0]);}
     return v6SharedEvidenceCoveragePage(S,{...storage,...io,current:fixed,ownerOnly},b,table,matches[0],request);
    }
    const page=request.nativeCopy===true?v6NativeCopyCandidateReceiptPage(S,storage,b,request):v6SharedPreservationReceiptPage(S,storage,b,request);
