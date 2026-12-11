@@ -25,6 +25,7 @@ function v6SharedPreservationIdentity(m){
 function v6SharedPreservationApprovalIdentity(j){
  return v6SharedPreservationIdentity({id:j.sourceId,version:j.sourceVersion,name:j.sourceName,mime:j.sourceMime,parents:j.sourceParents,driveId:j.sourceDriveId});
 }
+function v6SharedOwnerNativeOptIn(cfg,inv,j){return j.sourceScope!=="OWNER_ONLY"||cfg.ownerNativePreservationApproved===true&&inv.ownerNativePreservationApproved===true;}
 function v6SharedPreservationScope(m,scope){
  if(scope==="OWNER_ONLY")return !m.driveId&&m.parents.length===1&&["application/vnd.google-apps.spreadsheet","application/vnd.google-apps.presentation","application/vnd.google-apps.drawing"].includes(m.mime);
  return scope==="v6_shared_visible"||!!m.driveId&&scope==="v6_shared_drive_"+m.driveId;
@@ -32,16 +33,17 @@ function v6SharedPreservationScope(m,scope){
 function v6SharedPreservationJobs(S,t){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),keys=["sourceId","sourceVersion","sourceName","sourceMime","sourceParents","sourceDriveId","sourceScope","representation","privateApproved","publicPlacementRequested"];
  if(!t||t.schema!==1||t.ownerApproved!==true||t.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!Number.isSafeInteger(t.revision)||t.revision<1||!hex(t.digest)||!Array.isArray(t.jobs)||t.jobs.length>512||Object.keys(t).some(k=>!["schema","ownerApproved","authority","revision","digest","jobs"].includes(k)))throw Error("V6_SHARED_PRESERVATION_CONTROL");
- const seen=new Set(),identities=new Map();
+ const seen=new Set(),identities=new Map(),bundleModes=new Map();
  return t.jobs.map(j=>{
-  const evidence=v6SharedEvidenceKind(j?.representation),child=evidence&&["DOCS_IMAGE","DOCS_REVISION_DOCX"].includes(j.representation);
-  if(!j||Object.keys(j).length!==keys.length+(child?1:0)||keys.some(k=>!Object.prototype.hasOwnProperty.call(j,k))||child&&!Object.prototype.hasOwnProperty.call(j,"item")||j.privateApproved!==true||j.publicPlacementRequested!==false||j.sourceDriveId!==null&&!v6SharedDriveId(j.sourceDriveId))throw Error("V6_SHARED_PRESERVATION_APPROVAL");
+  const evidence=v6SharedEvidenceKind(j?.representation),bundle=j?.representation==="DOCS_EVIDENCE_BUNDLE",child=evidence&&["DOCS_IMAGE","DOCS_REVISION_DOCX"].includes(j.representation);
+  if(!j||Object.keys(j).length!==keys.length+(child?1:bundle?2:0)||keys.some(k=>!Object.prototype.hasOwnProperty.call(j,k))||child&&!Object.prototype.hasOwnProperty.call(j,"item")||bundle&&(typeof j.captureImages!=="boolean"||typeof j.captureRevisionExports!=="boolean")||j.privateApproved!==true||j.publicPlacementRequested!==false||j.sourceDriveId!==null&&!v6SharedDriveId(j.sourceDriveId))throw Error("V6_SHARED_PRESERVATION_APPROVAL");
   const m=v6SharedPreservationApprovalIdentity(j),scope=j.sourceScope;
   if(!v6SharedPreservationScope(m,scope))throw Error("V6_SHARED_PRESERVATION_SCOPE");
   const r=v6SharedPreservationPlan(m).representations.find(r=>r.key===j.representation);
-  if(evidence?(scope==="OWNER_ONLY"||m.mime!=="application/vnd.google-apps.document"||!v6SharedEvidenceItem(j.representation,j.item)):!r||scope==="OWNER_ONLY"&&r.method==="DOWNLOAD")throw Error("V6_SHARED_PRESERVATION_REPRESENTATION");
+  if(evidence||bundle?(scope==="OWNER_ONLY"||m.mime!=="application/vnd.google-apps.document"||evidence&&!v6SharedEvidenceItem(j.representation,j.item)):!r||scope==="OWNER_ONLY"&&r.method==="DOWNLOAD")throw Error("V6_SHARED_PRESERVATION_REPRESENTATION");
   const source=S.canonical([m.id,m.version]),key=S.canonical([m.id,m.version,j.representation,j.item||""]),identity=S.canonical(m);
   if(seen.has(key)||identities.has(source)&&identities.get(source)!==identity)throw Error("V6_SHARED_PRESERVATION_DUPLICATE_OR_CONFLICT");
+  if(evidence||bundle){const mode=bundle?"BUNDLE":"EXACT";if(bundleModes.has(source)&&bundleModes.get(source)!==mode)throw Error("V6_SHARED_EVIDENCE_BUNDLE_CONFLICT");bundleModes.set(source,mode);}
   seen.add(key);identities.set(source,identity);return {...j,sourceParents:j.sourceParents.slice()};
  });
 }
@@ -49,8 +51,8 @@ function v6SharedPreservationSelect(S,jobs,table,old,digest){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  const map=new Map();for(const j of jobs){const k=digest(S.canonical(v6SharedEvidenceKind(j.representation)?[j.sourceId,j.sourceVersion,j.representation,j.item||""]:[j.sourceId,j.sourceVersion,j.representation]));if(!hex(k)||map.has(k))throw Error("V6_SHARED_PRESERVATION_CURSOR");map.set(k,j);}
  if(!map.size)return null;
- const keys=[...map.keys()].sort(),last=old&&old.digest===table.digest&&old.revision===table.revision&&hex(old.lastKey)?old.lastKey:null,k=keys.find(x=>last===null||x>last)||keys[0];
- return {job:map.get(k),cursor:{digest:table.digest,revision:table.revision,lastKey:k}};
+ const keys=[...map.keys()].sort(),last=old&&old.digest===table.digest&&old.revision===table.revision&&hex(old.lastKey)?old.lastKey:null,next=keys.find(x=>last===null||x>last),k=next||keys[0],prev=last!==null&&Number.isSafeInteger(old.cycle)&&old.cycle>=0?old.cycle:0,cycle=last===null?0:next?prev:prev>=Number.MAX_SAFE_INTEGER-1?0:prev+1;
+ return {job:map.get(k),cursor:{digest:table.digest,revision:table.revision,lastKey:k,cycle}};
 }
 function v6SharedPreservationObservation(S,j,snapshot,meta,ownerOnly=false){
  const exact=v6SharedPreservationApprovalIdentity(j),same=(a,b)=>S.canonical(a)===S.canonical(b);
@@ -173,7 +175,7 @@ function novelV6SharedPreservationLane_(cfg,budget){
    const artifacts=nsV6InventoryArtifactView_(inv,true).artifactView,exclusions=new Set([...v6RuntimeExcludedIds(cfg.bindings,inv,props),fixed.fileId,fixed.folderId,b.rootId]);
    const job=selection.job;
    const managed=m=>!m||exclusions.has(m.id)||(m.parents||[]).some(id=>exclusions.has(id))||!!createRuleCore().managedArtifact({...m,originMeta:{tags:m.appProperties||{}}},artifacts);
-   const authorize=j=>{if(!current()||j.sourceScope==="OWNER_ONLY"&&(cfg.ownerNativePreservationApproved!==true||inv.ownerNativePreservationApproved!==true))return false;const next=novelV6FixedControl_(k,budget,()=>held);return !!next&&next.digest===table.digest&&next.revision===table.revision&&v6SharedPreservationJobs(S,next).some(x=>same(x,j));};
+   const authorize=j=>{if(!current()||!v6SharedOwnerNativeOptIn(cfg,inv,j))return false;const next=novelV6FixedControl_(k,budget,()=>held);return !!next&&next.digest===table.digest&&next.revision===table.revision&&v6SharedPreservationJobs(S,next).some(x=>same(x,j));};
    const io={...base,lock:f=>f(),current,authorize,managed,snapshot:j=>v6SharedPreservationSnapshot(S,inventory,j),ownerOnly,
     readPrivate:(id,b)=>{const m=base.meta(id,true);if(!m)return null;if(m.id!==id||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[b.folderId])||!ownerOnly(id))throw Error("V6_SHARED_PRESERVATION_PRIVATE_READ_GUARD");return base.readPrivate(id,b);},
     readSource:(m,r,max)=>{const url=v6SharedPreservationRequest(m,r,max),res=budget.call("fetch",()=>UrlFetchApp.fetch(url,{method:"get",headers:{Authorization:"Bearer "+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false})),code=res.getResponseCode();budget.http(code,res.getAllHeaders());if(code!==200){const e=Error("V6_SHARED_SOURCE_HTTP_"+code);e.httpStatus=code;throw e;}return res.getContent();}
@@ -185,10 +187,14 @@ function novelV6SharedPreservationLane_(cfg,budget){
    if(job.representation==="NATIVE_COPY"){
     const native=buildV6NativeCopyCandidateJournal(S,{...storage,lock:f=>f()},{...b,allowInitialize:true}),transport=novelV6NativeCopyCandidateTransport_(budget);
     r=v6NativeCopyCandidateStep(S,{...io,...transport,lock:native.lock,get:native.get,put:native.put,reserve:()=>budget.reserve({fetch:55,drive:3,blob:15},8000)},b,job);
+   }else if(job.representation==="DOCS_EVIDENCE_BUNDLE"){
+    if(!authorize(job))return {status:"SHARED_EVIDENCE_BUNDLE_APPROVAL_REVIEW",overall:"PARTIAL"};
+    const pick=v6SharedEvidenceBundleSelect(S,io,b,job,selection.cursor.cycle),child=pick.job;
+    r=v6SharedNativeEvidenceStep(S,{...io,...novelV6SharedEvidenceTransport_(budget),authorize:q=>same(q,child)&&authorize(job)},b,child);
    }else if(v6SharedEvidenceKind(job.representation))r=v6SharedNativeEvidenceStep(S,{...io,...novelV6SharedEvidenceTransport_(budget)},b,job);
    else r=v6SharedPreservationStep(S,io,b,job);
    // Return only bounded, non-identifying status to the ordinary runtime.
-   return {status:r.status,overall:"PARTIAL",sharedPreservationProgress:{representation:job.representation,privateReadbackVerified:r.privateReadbackVerified===true||r.privateStructureReadbackVerified===true&&r.nativeCopyLocationVerified===true,currentSourceVerified:r.currentSourceVerified===true,nativeOriginalVerified:false}};
+   return {status:r.status,overall:"PARTIAL",sharedPreservationProgress:{representation:r.representation||job.representation,privateReadbackVerified:r.privateReadbackVerified===true||r.privateStructureReadbackVerified===true&&r.nativeCopyLocationVerified===true,currentSourceVerified:r.currentSourceVerified===true,nativeOriginalVerified:false}};
   }finally{held=false;}
  });
 }
@@ -262,6 +268,7 @@ function testV6SharedPreservation(S){
  const ownJob=asJob(sheet,"NATIVE_XLSX",{sourceName:"sheet",sourceScope:"OWNER_ONLY",sourceParents:["parent"]});
  f=fixture(ownJob);ok("explicit owner native sheet export independently authorized",v6SharedPreservationJobs(S,{...table,jobs:[ownJob]}).length===1&&f.step().status==="SHARED_EXPORT_PRIVATE_VERIFIED");
  f=fixture(ownJob);f.owner=false;ok("owner native export requires actual owner-only permissions",f.step().status==="SHARED_SOURCE_APPROVAL_OR_ACCESS_REVIEW"&&!f.reads&&!f.writes);
+ ok("owner native extra runtime and inventory opt-ins both required",v6SharedOwnerNativeOptIn({ownerNativePreservationApproved:true},{ownerNativePreservationApproved:true},ownJob)&&!v6SharedOwnerNativeOptIn({ownerNativePreservationApproved:true},{},ownJob)&&!v6SharedOwnerNativeOptIn({},{ownerNativePreservationApproved:true},ownJob)&&v6SharedOwnerNativeOptIn({}, {},job));
  ok("owner-only extension excludes ordinary raw and Docs",fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...job,sourceScope:"OWNER_ONLY",sourceParents:["parent"]}]}))&&fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...d,sourceScope:"OWNER_ONLY",sourceParents:["parent"]}]})));
  ok("provider endpoint fixed by exact format mapping",v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},rq,1024)==="https://www.googleapis.com/drive/v3/files/source/export?mimeType="+encodeURIComponent(docx)&&v6SharedPreservationRequest({id:"source",mime:"text/plain",name:"x.txt"},rawRep,1024).endsWith("?alt=media&supportsAllDrives=true"));
  ok("export MIME injection and oversized bound rejected",fails(()=>v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},{...rq,mime:"text/html"},1024))&&fails(()=>v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},rq,9*1024*1024)));
@@ -314,7 +321,7 @@ function v6SharedPreservationReceiptPage(S,io,b,request){
   const r=h.state.rows[k],m=v6SharedPreservationIdentity(r?.sourceIdentity);
   const rep=v6SharedPreservationPlan(m).representations.find(x=>x.key===r.representation);
   if(v6SharedEvidenceKind(r.representation)){
-   if(r.key!==k||!v6SharedEvidenceRecordValid(S,b,r))throw Error("V6_SHARED_EVIDENCE_RECEIPT_ROW");
+   if(r.key!==k||!v6SharedEvidenceRecordValid(S,b,r)||v6SharedEvidenceKey(S,io.digest,b,{sourceId:r.sourceId,sourceVersion:r.sourceVersion,representation:r.representation,item:r.item})!==k)throw Error("V6_SHARED_EVIDENCE_RECEIPT_ROW");
    page.push({...r,privateReadbackPreviouslyVerified:r.status==="PRIVATE_VERIFIED",currentSourceVerified:false,publicAuthorized:false,nativeOriginalVerified:false,nativeBundleComplete:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false});continue;
   }
   if(!hex(k)||r.key!==k||r.sourceId!==m.id||r.sourceVersion!==m.version||r.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(r.status)||!rep||rep.method==="COPY"||rep.mime!==r.mime||r.name!=="V6_SHARED_RAW_"+k+"."+rep.ext||r.path!=="PRIVATE_SHARED/"+m.id+"/"+m.version+"/"+rep.key+"."+rep.ext||!hex(r.sha256)||!v6SharedFileId(r.objectId)||r.objectId===r.sourceId||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>20*1024*1024||r.status==="PRIVATE_VERIFIED"&&(typeof r.destinationVersion!=="string"||!/^[0-9]{1,40}$/.test(r.destinationVersion)))throw Error("V6_SHARED_RECEIPT_ROW");

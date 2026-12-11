@@ -193,3 +193,62 @@ function testV6SharedNativeEvidence(S){
  ok("oversized evidence transport refused",fail(()=>transport.image(url,1)));
  return out;
 }
+
+/* An approved exact-version bundle expands only from already sealed evidence
+ * manifests. Independent flags authorize rendered images and revision exports.
+ * One child per fair visit, no unbounded scan or implicit next-version grant. */
+function v6SharedEvidenceBundleSelect(S,io,b,parent,cycle){
+ const same=(a,z)=>S.canonical(a)===S.canonical(z),m=v6SharedPreservationApprovalIdentity(parent),baseFields=["sourceId","sourceVersion","sourceName","sourceMime","sourceParents","sourceDriveId","sourceScope","representation","privateApproved","publicPlacementRequested","captureImages","captureRevisionExports"];
+ if(!parent||parent.representation!=="DOCS_EVIDENCE_BUNDLE"||Object.keys(parent).length!==baseFields.length||baseFields.some(k=>!Object.prototype.hasOwnProperty.call(parent,k))||parent.privateApproved!==true||parent.publicPlacementRequested!==false||typeof parent.captureImages!=="boolean"||typeof parent.captureRevisionExports!=="boolean"||m.mime!=="application/vnd.google-apps.document"||!v6SharedPreservationScope(m,parent.sourceScope)||parent.sourceScope==="OWNER_ONLY"||!Number.isSafeInteger(cycle)||cycle<0)throw Error("V6_SHARED_EVIDENCE_BUNDLE");
+ const {captureImages,captureRevisionExports,...base}=parent,make=(representation,item)=>({...base,representation,...(item===undefined?{}:{item})}),structure=make("DOCS_STRUCTURE"),index=make("DOCS_REVISION_INDEX");
+ function manifest(j){
+  const key=v6SharedEvidenceKey(S,io.digestText,b,j),r=io.getJournal(key);
+  if(!r)return null;
+  if(r.key!==key||!v6SharedEvidenceRecordValid(S,b,r)||!same(r.sourceIdentity,m)||r.sourceScope!==parent.sourceScope||r.representation!==j.representation||r.item!=="")throw Error("V6_SHARED_EVIDENCE_BUNDLE_MANIFEST");
+  return r.status==="PRIVATE_VERIFIED"?r.summary:null;
+ }
+ const s=manifest(structure),i=manifest(index),children=[];
+ if(s&&captureImages){
+  const loc=s.imageLocators;
+  if(!Array.isArray(loc)||loc.length>4096||new Set(loc).size!==loc.length||loc.some(x=>!v6SharedEvidenceItem("DOCS_IMAGE",x)))throw Error("V6_SHARED_EVIDENCE_BUNDLE_IMAGE_LIST");
+  for(const item of loc)children.push(make("DOCS_IMAGE",item));
+ }
+ if(i&&captureRevisionExports){
+  const rev=i.revisionIds;
+  if(i.apiPagesComplete!==true||!Array.isArray(rev)||rev.length>4096||new Set(rev).size!==rev.length||rev.some(x=>!v6SharedEvidenceItem("DOCS_REVISION_DOCX",x)))throw Error("V6_SHARED_EVIDENCE_BUNDLE_REVISION_LIST");
+  for(const item of rev)children.push(make("DOCS_REVISION_DOCX",item));
+ }
+ // Rotate the two manifest visits and the child visits independently. Inaccessible
+ // manifests cannot permanently starve the other evidence. Source version is fixed.
+ const phase=cycle%4;
+ const job=phase===0?structure:phase===1?index:children.length?children[(Math.floor(cycle/4)*2+phase-2)%children.length]:phase===2?structure:index;
+ return {job,plannedChildren:children.length,structureManifestObserved:!!s,revisionIndexObserved:!!i,overall:"PARTIAL"};
+}
+function testV6SharedEvidenceBundle(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true;}},digest=s=>{let a=2166136261;for(let i=0;i<s.length;i++)a=Math.imul(a^s.charCodeAt(i),16777619);return(a>>>0).toString(16).padStart(8,"0").repeat(8)};
+ const b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal"},parent={sourceId:"source",sourceVersion:"7",sourceName:"doc",sourceMime:"application/vnd.google-apps.document",sourceParents:[],sourceDriveId:null,sourceScope:"v6_shared_visible",representation:"DOCS_EVIDENCE_BUNDLE",privateApproved:true,publicPlacementRequested:false,captureImages:true,captureRevisionExports:true},rows=new Map(),io={digestText:digest,getJournal:k=>rows.get(k)||null},table={schema:1,revision:1,ownerApproved:true,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",digest:"a".repeat(64),jobs:[parent]};
+ const make=(representation,item)=>{const {captureImages,captureRevisionExports,...base}=parent;return {...base,representation,...(item===undefined?{}:{item})};};
+ const loc=n=>JSON.stringify(["tabs","0","documentTab","inlineObjects",n,"imageProperties","contentUri"]),locs=[loc("a"),loc("b"),loc("c")],revs=["r1","r2","r3"],add=(kind,summary,status="PRIVATE_VERIFIED",version="7")=>{
+  const j={...make(kind),sourceVersion:version},key=v6SharedEvidenceKey(S,digest,b,j);
+  const r={key,sourceId:j.sourceId,sourceVersion:j.sourceVersion,sourceIdentity:v6SharedPreservationApprovalIdentity(j),sourceScope:j.sourceScope,representation:kind,item:"",mime:"application/json",path:"PRIVATE_SHARED/source/"+version+"/EVIDENCE/"+kind+"_"+key+".json",name:"V6_SHARED_EVIDENCE_"+key+".json",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",objectId:"obj"+rows.size,sha256:"b".repeat(64),bytes:10,summary,status,...(status==="PRIVATE_VERIFIED"?{destinationVersion:"1"}:{})};rows.set(key,r);return r;
+ };
+ const pick=(n,p=parent)=>v6SharedEvidenceBundleSelect(S,io,b,p,n);
+ ok("explicit bundle with independent grants accepted",v6SharedPreservationJobs(S,table).length===1&&fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,captureImages:"true"}]})));
+ ok("no implicit bundle child without manifests",pick(0).job.representation==="DOCS_STRUCTURE"&&pick(1).job.representation==="DOCS_REVISION_INDEX"&&pick(2).plannedChildren===0);
+ add("DOCS_STRUCTURE",{imageLocators:locs},"WRITE_INTENT");ok("unverified manifest cannot authorize child",pick(2).plannedChildren===0);
+ add("DOCS_STRUCTURE",{imageLocators:locs});add("DOCS_REVISION_INDEX",{apiPagesComplete:true,revisionIds:revs});
+ const visited=new Set();for(let n=0;n<20;n++){const q=pick(n);if(q.job.item)visited.add(q.job.item);}
+ ok("fair bundle cycles reach every discovered image and revision",visited.size===6&&locs.concat(revs).every(x=>visited.has(x)));
+ ok("image grant independent of revision grant",pick(2,{...parent,captureImages:false}).job.representation==="DOCS_REVISION_DOCX"&&pick(2,{...parent,captureRevisionExports:false}).job.representation==="DOCS_IMAGE");
+ ok("both grants false keep only structure and index",pick(2,{...parent,captureImages:false,captureRevisionExports:false}).plannedChildren===0);
+ ok("new version cannot inherit child approval",pick(2,{...parent,sourceVersion:"8"}).plannedChildren===0);
+ ok("bundle conflicts with manually listed child of same version",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[parent,make("DOCS_IMAGE",locs[0])]})));
+ add("DOCS_REVISION_INDEX",{apiPagesComplete:false,revisionIds:revs});ok("partial revision index cannot expand",fail(()=>pick(2)));
+ add("DOCS_REVISION_INDEX",{apiPagesComplete:true,revisionIds:revs});add("DOCS_STRUCTURE",{imageLocators:[locs[0],locs[0]]});ok("duplicated child locator rejected",fail(()=>pick(2)));
+ add("DOCS_STRUCTURE",{imageLocators:["https://example.invalid/a"]});ok("manifest cannot smuggle arbitrary URL",fail(()=>pick(2)));
+ add("DOCS_STRUCTURE",{imageLocators:locs});const sourceKey=v6SharedEvidenceKey(S,digest,b,make("DOCS_STRUCTURE")),row=rows.get(sourceKey);rows.set(sourceKey,{...row,sourceScope:"OWNER_ONLY"});ok("manifest identity scope cannot be substituted",fail(()=>pick(2)));rows.set(sourceKey,row);
+ let cursor=null;const cycles=[];for(let n=0;n<5;n++){const s=v6SharedPreservationSelect(S,[parent],table,cursor,digest);cycles.push(s.cursor.cycle);cursor=s.cursor;}
+ ok("durable cycle advances single job and resets on control revision",cycles.join(",")==="0,1,2,3,4"&&v6SharedPreservationSelect(S,[parent],{...table,revision:2},cursor,digest).cursor.cycle===0);
+ ok("bundle never authorizes owner Docs or public destination",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,sourceScope:"OWNER_ONLY",sourceParents:["p"]}]}))&&fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,publicPlacementRequested:true}]})));
+ return out;
+}

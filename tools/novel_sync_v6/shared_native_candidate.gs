@@ -374,6 +374,10 @@ function testV6NativeCandidateArtifact(S){
  ok("private receipt shows historical ID without live or complete proof",!!found&&found.page[0].objectId==="copy"&&!found.page[0].currentSourceVerified&&!found.page[0].nativeBundleComplete);
  j.lock(()=>j.put(key,{...row,phase:"COPY_READBACK",objectId:"copy",destinationVersion:"1",copyStructure:{sha256:"b".repeat(64)},sourceCurrentAtReadback:true}));
  ok("private review pin invalidated by readback transition",fail(()=>v6NativeCopyCandidateReceiptPage(S,storage,b,{bucket:found.bucket,limit:200,after:null,pin:found.pin})));
+ const stoppedKey="2".repeat(64),stopped={...row,key:stoppedKey,name:"V6_SHARED_NATIVE_"+stoppedKey,sourceIdentity:{...m,id:"source2"},phase:"DISPATCHED"};
+ j.lock(()=>{j.put(stoppedKey,stopped);j.put(stoppedKey,{...stopped,phase:"NOT_SENT",notSentReason:"PRE_CALL_RECHECK_FAILED"});});
+ const stoppedView=readV6ArtifactBindings(S,cfg,env,true);ok("proven not-sent row does not block claim and has no artifact ID",stoppedView.artifactView.sharedNativePending===0&&Object.keys(stoppedView.artifactView.sharedNativeReceipts).length===1);
+ ok("not-sent row cannot be altered to observed ID",j.lock(()=>fail(()=>j.put(stoppedKey,{...stopped,phase:"ID_OBSERVED",objectId:"madeUp"}))));
  heads.delete("v6_shared_native_copy_binding");ok("missing seal refuses artifact view",fail(()=>readV6ArtifactBindings(S,cfg,env,true)));
  return out;
 }
