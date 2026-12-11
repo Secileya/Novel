@@ -214,6 +214,9 @@ function testV6SharedPreservation(S){
  ok("cross-corpus duplicate representation rejected",fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[job,job]})));
  ok("unreviewed version and nonmember scope cannot be substituted",fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...job,sourceVersion:null}]}))&&fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...job,sourceScope:"v6_shared_drive_A"}]})));
  const d=asJob(doc,"NATIVE_DOCX",{sourceName:"doc"}),d2={...d,representation:"NATIVE_TEXT"};
+ const nc=asJob(doc,"NATIVE_COPY",{sourceName:"doc"}),copyFixture=fixture(nc);
+ ok("native copy has exact approval but cannot enter byte transfer",v6SharedPreservationJobs(S,{...table,jobs:[nc]}).length===1&&copyFixture.step().status==="SHARED_NATIVE_COPY_REQUIRES_NATIVE_STEP"&&copyFixture.writes===0&&copyFixture.reads===0&&copyFixture.alloc===0);
+ ok("native copy cannot become a media or export URL",fails(()=>v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},v6SharedPreservationPlan({mime:doc,name:"x"}).representations.find(r=>r.key==="NATIVE_COPY"),1024)));
  ok("same version representations have one identity",v6SharedPreservationJobs(S,{...table,jobs:[d,d2]}).length===2&&fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[d,{...d2,sourceName:"renamed"}]})));
  const jobs=[job,{...job,sourceId:"second"}],selection=v6SharedPreservationSelect(S,jobs,table,null,digest),next=v6SharedPreservationSelect(S,jobs,table,selection.cursor,digest);
  ok("fair cursor rotates exact jobs and resets on control revision",selection.job.sourceId!==next.job.sourceId&&v6SharedPreservationSelect(S,jobs,table,next.cursor,digest).job.sourceId===selection.job.sourceId&&v6SharedPreservationSelect(S,jobs,{...table,revision:2},next.cursor,digest).job.sourceId===selection.job.sourceId);
@@ -299,7 +302,7 @@ function v6SharedPreservationReceiptPage(S,io,b,request){
  for(const k of selected){
   const r=h.state.rows[k],m=v6SharedPreservationIdentity(r?.sourceIdentity);
   const rep=v6SharedPreservationPlan(m).representations.find(x=>x.key===r.representation);
-  if(!hex(k)||r.key!==k||r.sourceId!==m.id||r.sourceVersion!==m.version||r.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(r.status)||!rep||rep.mime!==r.mime||r.name!=="V6_SHARED_RAW_"+k+"."+rep.ext||r.path!=="PRIVATE_SHARED/"+m.id+"/"+m.version+"/"+rep.key+"."+rep.ext||!hex(r.sha256)||!v6SharedFileId(r.objectId)||r.objectId===r.sourceId||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>20*1024*1024||r.status==="PRIVATE_VERIFIED"&&(typeof r.destinationVersion!=="string"||!/^[0-9]{1,40}$/.test(r.destinationVersion)))throw Error("V6_SHARED_RECEIPT_ROW");
+  if(!hex(k)||r.key!==k||r.sourceId!==m.id||r.sourceVersion!==m.version||r.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(r.status)||!rep||rep.method==="COPY"||rep.mime!==r.mime||r.name!=="V6_SHARED_RAW_"+k+"."+rep.ext||r.path!=="PRIVATE_SHARED/"+m.id+"/"+m.version+"/"+rep.key+"."+rep.ext||!hex(r.sha256)||!v6SharedFileId(r.objectId)||r.objectId===r.sourceId||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>20*1024*1024||r.status==="PRIVATE_VERIFIED"&&(typeof r.destinationVersion!=="string"||!/^[0-9]{1,40}$/.test(r.destinationVersion)))throw Error("V6_SHARED_RECEIPT_ROW");
   page.push({...r,privateReadbackPreviouslyVerified:r.status==="PRIVATE_VERIFIED",currentSourceVerified:false,publicAuthorized:false,nativeOriginalVerified:false,nativeBundleComplete:false});
  }
  if(!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal))throw Error("V6_SHARED_RECEIPT_POINTER_CHANGED");
