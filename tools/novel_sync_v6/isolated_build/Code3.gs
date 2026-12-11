@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source c2c37632a0db33563e8553897881b2b436d9f4c1. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 8c6df60e033f0366550f72bc80c5be7fc65459c8. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -7079,7 +7079,7 @@ function testV6NativeReadingList(){
  * response is used. No live source mutation, executable source markup, remote
  * images, or claim of page-layout/original native fidelity. */
 function createV6NativeReading(){
- const REV="native-reading-html-v3",id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),obj=x=>x&&typeof x==="object"&&!Array.isArray(x),own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k),esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;"),loc=p=>JSON.stringify(p),link=k=>"https://drive.google.com/open?id="+k;
+ const REV="native-reading-html-v4",id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),obj=x=>x&&typeof x==="object"&&!Array.isArray(x),own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k),esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;"),loc=p=>JSON.stringify(p),link=k=>"https://drive.google.com/open?id="+k;
  function render(doc,r,images={},profile={kind:"mixed",roles:[]}){
   if(!doc||!id(doc.documentId)||!r||doc.documentId!==r.sourceId||!id(r.objectId)||!hex(r.sha256)||!/^[0-9]{1,40}$/.test(r.sourceVersion||"")||typeof r.sourceName!=="string"||!Array.isArray(doc.tabs)||!doc.tabs.length||doc.body||!obj(images))throw Error("V6_NATIVE_READING_INPUT");
   if(!profile||!["chapter","conversation","setting","research","character","planning","mixed"].includes(profile.kind)||!Array.isArray(profile.roles)||profile.roles.length>32||profile.roles.some(x=>!x||typeof x.label!=="string"||!x.label.trim()||x.label.length>80||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(profile.roles.map(x=>x.label)).size!==profile.roles.length)throw Error("V6_NATIVE_READING_PROFILE");
@@ -7124,7 +7124,7 @@ function createV6NativeReading(){
     if(x.paragraph){
      counts.paragraphs++;const t=x.paragraph,pp=q.concat("paragraph"),st=t.paragraphStyle||{},named=st.namedStyleType||"NORMAL_TEXT",h=/^HEADING_([1-6])$/.exec(named),classes=["paragraph"];
      if(!Array.isArray(t.elements))throw Error("V6_NATIVE_READING_PARAGRAPH");
-     const plain=t.elements.every(e=>e&&e.textRun&&typeof e.textRun.content==="string")?t.elements.map(e=>e.textRun.content).join("").trim():"",explicit=plain&&!/[\r\n]/.test(plain)&&v6ReadingHeading(plain,profile.kind),literalHeader=plain.length<=300&&plain.length>0&&!/[\r\n]/.test(plain)&&/^(?:#{1,6}\s+|【[^】]{1,80}】$)/.test(plain),heading=h||named==="TITLE"||named==="SUBTITLE"||explicit||literalHeader,tag=h?"h"+h[1]:named==="TITLE"?"h1":heading?"h3":"div",speaker=profile.kind==="conversation"&&plain?v6ReadingSpeaker(plain,roles):null;
+     const plain=t.elements.every(e=>e&&e.textRun&&typeof e.textRun.content==="string")?t.elements.map(e=>e.textRun.content).join("").trim():"",prefix=t.elements.reduce((a,e)=>a.closed?a:e?.textRun&&typeof e.textRun.content==="string"?{text:a.text+e.textRun.content,closed:false}:{text:a.text,closed:true},{text:"",closed:false}).text.trim(),speakerPrefix=plain||(/^[^：:\r\n]{1,80}[：:]/.test(prefix)?prefix:""),explicit=plain&&!/[\r\n]/.test(plain)&&v6ReadingHeading(plain,profile.kind),literalHeader=plain.length<=300&&plain.length>0&&!/[\r\n]/.test(plain)&&/^(?:#{1,6}\s+|【[^】]{1,80}】$)/.test(plain),heading=h||named==="TITLE"||named==="SUBTITLE"||explicit||literalHeader,tag=h?"h"+h[1]:named==="TITLE"?"h1":heading?"h3":"div",speaker=profile.kind==="conversation"&&speakerPrefix?v6ReadingSpeaker(speakerPrefix,roles):null;
      let headingId="";
      if(heading){headingId="heading-"+(headings.length+1);headings.push({id:headingId,label:plain.slice(0,300)||"原生標題",tab:tabs[tabs.length-1].anchor});}
      if(speaker&&!heading)classes.push("speaker","speaker-"+speaker.kind);
@@ -7134,9 +7134,9 @@ function createV6NativeReading(){
      let inner="";
      for(let j=0;j<t.elements.length;j++){
       const e=t.elements[j],ep=pp.concat("elements",String(j));if(!obj(e))throw Error("V6_NATIVE_READING_PARAGRAPH_ELEMENT");
-      const k=Object.keys(e).filter(k=>!["startIndex","endIndex"].includes(k));
+      const k=Object.keys(e).filter(k=>!["startIndex","endIndex","suggestedInsertionIds","suggestedDeletionIds"].includes(k));
       if(k.length!==1){inner+=note("未解析段落元素",ep);continue;}
-      if(e.textRun)inner+=run(e.textRun.content,ep.concat("textRun","content"),e.textRun.textStyle||{},e.textRun);
+      if(e.textRun)inner+=run(e.textRun.content,ep.concat("textRun","content"),e.textRun.textStyle||{},{suggestedInsertionIds:[...(e.textRun.suggestedInsertionIds||[]),...(e.suggestedInsertionIds||[])],suggestedDeletionIds:[...(e.textRun.suggestedDeletionIds||[]),...(e.suggestedDeletionIds||[])]});
       else if(e.inlineObjectElement)inner+=embedded(d,dp,e.inlineObjectElement.inlineObjectId,"inline",ep);
       else if(e.horizontalRule){counts.breaks++;inner+='<span class="rule" role="separator"></span>';}
       else if(e.pageBreak||e.columnBreak){counts.breaks++;inner+='<span class="break">'+(e.pageBreak?"〔換頁〕":"〔換欄〕")+'</span>';}
@@ -7147,7 +7147,7 @@ function createV6NativeReading(){
       }else if(e.autoText)inner+=note("原生自動文字："+String(e.autoText.type||"UNKNOWN"),ep.concat("autoText"));
       else inner+=note("未支援："+k[0],ep.concat(k[0]));
      }
-     const bullet=st.bullet;
+     const bullet=t.bullet||st.bullet;
      if(bullet){
       counts.listItems++;classes.push("list-item");
       const level=Number.isSafeInteger(bullet.nestingLevel)&&bullet.nestingLevel>=0&&bullet.nestingLevel<=8?bullet.nestingLevel:0;
@@ -7155,7 +7155,8 @@ function createV6NativeReading(){
       const label=v6NativeReadingListLabel(d.lists?.[bullet.listId]?.listProperties?.nestingLevels,level,state);
       inner='<span class="list-label">'+esc(label===null?"〔清單項〕":label)+'</span>'+inner;
       classes.push("indent-"+level);
-      if(label===null)inner+=note("清單原生編號／樣式待核",pp.concat("paragraphStyle","bullet"));
+      if(label===null)inner+=note("清單原生編號／樣式待核",pp.concat(t.bullet?["bullet"]:["paragraphStyle","bullet"]));
+      if(t.bullet&&st.bullet&&(t.bullet.listId!==st.bullet.listId||(t.bullet.nestingLevel||0)!==(st.bullet.nestingLevel||0)))inner+=note("清單標記互相矛盾",pp.concat("bullet"));
      }
      out+="<"+tag+' class="'+classes.join(" ")+'"'+(headingId?' id="'+headingId+'"':"")+">"+inner+"</"+tag+">";
      if(t.positionedObjectIds!==undefined){if(!Array.isArray(t.positionedObjectIds))throw Error("V6_NATIVE_READING_POSITIONED");for(const k of t.positionedObjectIds)out+=embedded(d,dp,k,"positioned",pp.concat("positionedObjectIds"));}
@@ -7540,5 +7541,19 @@ function testV6NativeReadingSchedule(S){
  f=fixture();f.env.write=()=>{f.live=false;};ok("control change after selection prevents edition",f.step().status==="NATIVE_READING_SELECTION_CHANGED"&&f.calls.length===0);
  f=fixture();f.table={...table,nativeReadingSources:[]};ok("empty approval list never invokes edition",f.step().status==="NO_REVIEWED_NATIVE_READING_SOURCES"&&f.calls.length===0);
  f=fixture();f.env.edition=()=>({status:"READING_HISTORICAL_ONLY",receipt:{phase:"VERIFIED"}});ok("historical-only not counted as verified current job",!f.step().nativeReadingProgress.bytesVerified);
+ return out;
+}
+
+/* Provider-observed paragraph.bullet regression; no real document data. */
+function testV6NativeReadingRealShape(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},R=createV6NativeReading(),p=(elements,extra={})=>({paragraph:{elements,...extra}}),run=content=>({textRun:{content}}),b={listId:"list"},levels=[{glyphType:"DECIMAL",startNumber:1,glyphFormat:"%0."}],doc={documentId:"synthetic",tabs:[{tabProperties:{tabId:"t.0",title:"主頁"},documentTab:{body:{content:[p([run("甲\n")],{bullet:b}),p([run("乙\n")],{bullet:b}),p([run("使用者：原文"),{footnoteReference:{footnoteId:"note",footnoteNumber:"1"}},run("\n")]),p([{...run("建議文字\n"),suggestedInsertionIds:["s"]}]),p([run("回覆"),{footnoteReference:{footnoteId:"note"}},run("：不能拼接角色\n")])]},lists:{list:{listProperties:{nestingLevels:levels}}},footnotes:{note:{content:[p([run("註腳原文\n")])]}}}}]},r={sourceId:"synthetic",sourceName:"測試",sourceVersion:"1",objectId:"proof",sha256:"a".repeat(64)},profile={kind:"conversation",roles:[{label:"使用者",kind:"user"},{label:"回覆",kind:"assistant"}]};
+ const v=R.render(doc,r,{},profile);
+ ok("provider paragraph bullet recognized",v.counts.listItems===2&&v.html.includes('class="list-label">1.</span>')&&v.html.includes('class="list-label">2.</span>'));
+ ok("speaker prefix before inline footnote recognized",v.html.includes('speaker speaker-user')&&v.counts.footnoteRefs===2);
+ ok("speaker across special element is not guessed",!v.html.includes('speaker speaker-assistant'));
+ ok("element-level suggestion text retained in original location",v.html.includes('native-run suggestedinsertion')&&v.unsupportedTextRuns===0&&v.staticAudit.exactApiTextRuns);
+ ok("footnote content not dropped",v.html.includes("註腳原文"));
+ const other=JSON.parse(JSON.stringify(doc));other.tabs[0].documentTab.body.content[0].paragraph.paragraphStyle={bullet:{listId:"other"}};
+ ok("conflicting list representations explicitly noted",R.render(other,r,{},profile).html.includes("清單標記互相矛盾"));
  return out;
 }
