@@ -2,7 +2,20 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第三十九批 C：真實複雜 Docs 結構、閱讀修正、附件匯出與瀏覽器驗收（現行施工停點）
+## 2026-12-12｜V6 第三十九批 D：私人附件覆蓋持久化、分頁恢復、全批准範圍報表與排程（現行施工停點）
+
+承接39-C 9e7fe9b00e17d344415b2d7172111edd37242050。固定開發分支 development/novel-sync-v6，源碼 7ecf4bc0a071f1c006292bcd6b427942d98db536、隔離生成 5af9e41f51c98cc072e93996073561af3d77ce29、證據說明 ddd32141511f1b432f3032dfe43a0a8ccd7a4622。V3正式、V6 PARTIAL、額外NT$0。44模組、1293317 UTF16 units、標準Code.gs SHA256 0bd9ee731e258605a36749639618b202919d9442d395d78994d385d52a8f1426；三生成blob a19c4b59a52c8731e67baa349c56cf9fb3f25bfe / ac1f3b13274e3a041ff948231b071310d558439f / 26471559e7665f69ad96354a1b30aefb03852290；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對只改runtime.gs、shared_evidence_coverage.gs，其他42沿前批已核驗正文；重驗39-C SHA256及標準向量、依build transform精確替換。三生成檔重新平衡424658/443274/425645 UTF16 units（含標頭），合併正文逐字一致，68必要symbol核驗。Git data原子commit及HEAD確認、固定生成三檔全讀回、兩變動模組精確源碼比對、重算SHA256及重跑verifyV6Generated，1300/1300相關offline/mock（1249＋45 sharedEvidenceCoverage＋6 runtime）。
+
+- 新v6_shared_coverage獨立密封namespace，沿既有私人transfer journal folder，16-shard immutable checkpoint。一筆核准bundle/version對應evidence pointer/revision、control digest/revision、pin、頁進度、明確分母、分類計數、時間窗及hash chain。頁與cursor同transaction，讀回確認；已有sealed shared evidence journal才允許雙重明確初始化批准。中斷不推進未提交page，續頁固定歷史evidence pointer但核對現行授權/seal及每頁目標實際位元組/位置/owner-only/version/hash，其他收據新增不重置長pass，非同時全庫新鮮證明。清冊中途不可讀則分母未知，撤除當前部分active row、歷史immutable checkpoint保留，下一輪重新確認；不把缺清冊算0。
+- SHARED_COVERAGE接入原runtime公平輪轉，不新增trigger。runtime/inventory均需sharedMetadataApproved、sharedVisibilityApproved、sharedPreservationApproved、sharedCoverageApproved:true；首建額外雙sharedCoverageInitializeApproved:true；既有enabled/isolated/setup守門。pageSize 1..8預設2，recheckHours 1..168預設24，75秒logical budget 180 fetch/300 drive/180 blob（非官方quota）。INIT/PAGE/COMMIT reserve分離。個別job review不餓死其餘，provider cooldown仍lane級。health僅bounded歷史計數、無ID/正文/路徑，currentSourceVerified/attachmentsVerified/revisionHistoryVerified固定false。
+- 逐頁圖片structure hash/locator/signature、修訂revisionId/ZIP header/不完整歷史宣告核對，byte-valid但血緣不符不得計驗證。已記錄pass按時限快取、evidence pointer前進明示advanced並一小時後重驗；長pass不因超過七天歸零，授權變更重啟；同頁僅快取驗證immutable manifest而非object/shard bytes。選取shard移除非現行核准active rows、保留歷史immutable物件；全撤銷空表推進control high-water，拒舊批准復活。
+- 新novelV6SharedCoverageReview({offset:0,limit:1..16})固定control/aggregate/live evidence pointers、pin分頁，僅現行核准bundle，區分未掃描/批准變更/部分/advanced/到期/manifest review/已記錄歷史pass。summary:true於offset0聚合全核准bundle（最大512）之已知未知分母、缺件、已處理與驗證、歷史pass、未批准圖片/修訂、unresolved結構；未知總分母保留null、summary不含sourceId、不重下載附件。非公開、非live proof。
+- 實際候選引擎＋mock provider：137修訂＋1圖共138 children，18頁（每頁8）、2可核驗、136缺receipt、跨9天不重置；38次private object read（每頁重驗兩manifest＋2物件），完成快取額外0次。最大8件全部已核頁使用真createV6GasPrivateIO、NovelV5Budget、checkpoint engine與mock transport通過logical budget，0來源請求/0新內容寫入（有診斷checkpoint寫入）。61 coverage、38 runtime；新增51項全套回歸。首次runtime局部測試變數重名未寫入，修正後通過。完整commit、限制、配置與證據見隔離README。
+- 本批只有GitHub dev源碼/建置/證據/main交接，無新增Drive讀寫、真實GAS或V6雲端journal初始化、正式trigger、V3、OAuth、小說原稿/Canon或費用變更。未驗收真實shared bundle全部附件/修訂、全庫coverage或正式雙向。39-C真實合成Docs、附件匯出與Chromium證據保留。
+
+下一施工：39-E合法持續OWNER原生閱讀版本授權與穩定閱讀入口更新（不得擴張私人／公開權限），優先突破真實隔離Apps Script執行、實際日誌初始化/排程及全庫差分。仍無已驗證install/execute介面，不要求作者安裝中間版本。V3正式維持，整體PARTIAL，1300/1300離線與合成測試不等於正式上線。
+
+## 2026-12-12｜V6 第三十九批 C：真實複雜 Docs 結構、閱讀修正、附件匯出與瀏覽器驗收（歷史施工停點）
 
 承接39-B d50de6ecf35287ee0e57d522c29865c2f0f519f0。固定開發分支 development/novel-sync-v6，源碼 8c6df60e033f0366550f72bc80c5be7fc65459c8、隔離生成 fad4b76db2f6d2782ec714c8a6a31f4baf33ffe7、證據說明 9e7fe9b00e17d344415b2d7172111edd37242050。V3正式、V6 PARTIAL、額外NT$0。44模組、1247878 UTF16 units、標準Code.gs SHA256 81f4fe2566350f1f4e61729acde2433af59c749038883ba68d0a61c08c765da3；三生成blob d20a92225023d7659d0f3264218a9434fd8c0386 / 4dcbe8e1a9239c90148771d46c6176b5fddfd7c4 / 0bffc30d8b4caeb7665354990b0bdd9021b3cfa0；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對僅native_reading.gs變動，其餘43沿前批已核驗正文；重驗39-B SHA256及標準向量、依build transform精確替換；Git data原子commit及HEAD確認成功、固定生成三檔全讀回、源碼精確比對、重算SHA256、重跑verifyV6Generated，1249/1249相關offline/mock（1243＋6 nativeReadingRealShape）。
 
