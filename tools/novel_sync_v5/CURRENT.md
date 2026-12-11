@@ -2,7 +2,19 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十七批第二階段 C：共享 Docs 結構、附件與修訂證據自動展開、非 Docs 私人保全（現行施工停點）
+## 2026-12-11｜V6 第三十八批第一階段：閱讀原文靜態保真、章節與發言標籤、共享證據覆蓋實讀（現行施工停點）
+
+承接第三十七批第二階段C 1925cc4e3872e1d015f6007205a5a681827da6c9。固定開發分支 development/novel-sync-v6，源碼 bf937e18926add532a91d01d0b640826feb6d6d3、隔離生成 41add61f1ebd010f32e7d8133d61ccee706c5c5f、歷史來源驗證器 9f40d9e6648d8240e87d4c816a37d55d7333c9dd、含說明 2eef33ab54f5962571fcd8498399f3177c8dcd9c。V3 正式、V6 PARTIAL、額外費用 NT$0。38-1已完成候選開發、離線全回歸及三份真實歷史來源靜態測試，非真實雲端/瀏覽器渲染或全庫閱讀驗收。
+
+- reading.js 私人HTML rev reading-html-v4、GitHub TXT reader github-reading-md-v2。共用中文/阿拉伯章節卷輪標號、同行冒號及獨立行顯式設定說話者（最長精確標籤優先，不猜未核定角色）、重複標號獨立anchor；私人HTML章節/對話/研究設定差異行距、空行/分隔/標題/同行角色邊框。安全escaped source span逐行保存原字元，含BOM、CRLF/CR/LF、縮排、尾空白、emoji與HTML字面符號。v6ReadingExactHTML以受限span語法按序還原原字串、核對行/EOL、唯一anchor及目錄連結；失敗拒絕生成，staticAudit入新版immutable private edition receipt。靜態保真不是實際CSS/瀏覽器畫面驗收。GitHub Markdown仍可視覺調整空白，非逐字還原承諾；同行標籤/中文輪次/導航改善，長同行退回literal防分卷超限。保留原始TXT、CAS、原授權、不可覆蓋舊分卷、版本更新與防反向守門，未改現實公開閱讀版。
+- 新第43模組 shared_evidence_coverage.gs。私人 novelV6SharedPreservationReview({bundleCoverage:true,sourceId,sourceVersion,offset:0,limit:1..8})，必須exact-version已核定DOCS_EVIDENCE_BUNDLE、同writer lock、固定私人控制/transfer binding；read-only sealed v6_shared_preservation、control digest/revision、ptr/seal及固定pin，續頁帶pin+offset。每頁重新讀回兩份manifest bytes，確認實際位置/owner-only/版本/tags/MIME/長度/SHA256、讀後metadata/permissions；重新導出結構hash/tabs、image locators/unresolved及revision IDs，與sealed summary一致才建立核定子項分母。manifest不可讀時分母未知，未核定圖片/修訂旗標不擴權。逐子項實讀，區分 MISSING_RECEIPT、WRITE_INTENT_ONLY、VERIFIED_OBJECT_MISSING、PRIVATE_LOCATION_OR_PERMISSION_REVIEW、PRIVATE_BYTES_OR_VERSION_REVIEW、PRIVATE_ACCESS_REVIEW、PRIVATE_BYTES_RECHECKED。每頁≤8子項+2manifest，不新增收據、不讀來源或跟外部連結、不公開；不宣稱全頁同一時刻、全庫或完整原生保全，wholeBundleVerified/currentSourceVerified/attachmentsVerified/revisionHistoryVerified/renderVerified均false。實際預算不足可defer；全bundle持久聚合、大型清冊、真實雲端readback未驗收。
+- 真實歷史來源靜態驗證器 verify_reading_samples.cjs（非GAS模組，blob 40e7bba9d941baea90eebfa0fcb90c7045364632）固定現有GitHub三份來源blob/全文SHA256/UTF8bytes/行數/明確樣本role profile，不複製原文。實際GitHub main讀回並重算SHA256、比較舊/新render、寫入後讀回verifier再次跑3/3。六輪方九莉雅對話 blob 53d4bfef90fef75cb0a5e197e27fbd70b7244b81，21231 bytes/301行/6 anchors，舊私人renderer同一profile認出0條speaker，新12條（使用者及莉雅／回覆各6同行）；三十六輪 blob 0d1c5898a67075c4ffc8b2b42dcafb533dbd555b，168943 bytes/2655行/36 anchors，72條speaker完整保留；Backrooms Gemini封存第019章 blob 8455ce1bd0beee46365269f07818363b0ec78bd3，6164 bytes/66行/1 anchor。三份196338 bytes、3022行、43 anchors、84 speaker，私人HTML逐字還原true，Git headings相符；非1128 mock計數，非瀏覽器render、Drive或Git正式閱讀版落地。完整hash/路徑與CLI入口見verifier；CLI本身未執行。
+- 43模組標準Code.gs 1154620 UTF16 units / SHA256 75478bfe7e703ab09b1cc4ae22b5be336ac9beef4d85b1705dc1937b83b2e2bf。Code1 75da8a766ae6e71230ee01f610e4676ff5618ae6、Code2 36a2cfca046c44b2d43d9f338264d2f295548b17、Code3 13b1b1fc636f90ca4b3de7486a4ee90743621020；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。前批hash重算相符，11+11+11+10逐字核對43/43源碼與生成（含末端換行）、manifest一致、生成寫後完整讀回/hash一致、重新執行verifyV6Generated 1128/1128相關offline/mock：1014前批全回歸＋30新（16 sharedEvidenceCoverage、14 readingStatic）＋重新納入84既有（10 reading、8 githubReading、7 githubReadingPublisher、14 readingPolicy、10 readingPaging、21 pagedPublisher、9 readingStore、5 readingIndex）。非全部歷史測試、Node CLI、真實GAS或正式上線。
+- 真實共享附件/修訂讀回覆蓋0，正式閱讀衍生版落地/瀏覽器驗收0；未改V3、Drive、小說原稿、Canon、trigger、OAuth、費用。自主設計選擇靜態逐字還原/獨立閱讀版本與有界只讀覆蓋頁，保留實際渲染和原始格式的分層；未提供自動推測說話者或誤公開權限。
+
+下一步第三十八批第二階段：以實際原生結構證據接入閱讀投影（多tabs、段落、標題、表格、清單、圖片及未支援元素的可追溯表示，不丟原文），綁來源版本及私人收據；真實閱讀渲染/樣式、版本更新及防迴圈驗收；bundle全範圍持久差分、大型清冊復原及不可取得項明列。依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE完成真實隔離雙向、正式部署及全庫實際差分。不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十七批第二階段 C：共享 Docs 結構、附件與修訂證據自動展開、非 Docs 私人保全（歷史施工停點）
 
 承接第三十七批第二階段 A/B 54f22cba2da8a358dcad869d7b6ffd430115abc1。固定開發分支 development/novel-sync-v6，源碼 4c00c7fc6abdbe4f833b29518075414e37483e55、隔離生成 8fe701bd6765916e1a3657d5e1575fa92ce9e8a4、含說明 1925cc4e3872e1d015f6007205a5a681827da6c9。V3 正式、V6 PARTIAL、額外費用 NT$0。第三十七批 C 的候選開發/離線驗收已完成，真實來源、格式/閱讀品質、雙向雲端驗收與全庫差分未完成。
 
