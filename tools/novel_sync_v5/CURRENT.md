@@ -2,7 +2,23 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十七批第二階段 A/B：共享原生複製、三種 Workspace 結構核驗、確切收據與公開授權防線（現行施工停點）
+## 2026-12-11｜V6 第三十七批第二階段 C：共享 Docs 結構、附件與修訂證據自動展開、非 Docs 私人保全（現行施工停點）
+
+承接第三十七批第二階段 A/B 54f22cba2da8a358dcad869d7b6ffd430115abc1。固定開發分支 development/novel-sync-v6，源碼 4c00c7fc6abdbe4f833b29518075414e37483e55、隔離生成 8fe701bd6765916e1a3657d5e1575fa92ce9e8a4、含說明 1925cc4e3872e1d015f6007205a5a681827da6c9。V3 正式、V6 PARTIAL、額外費用 NT$0。第三十七批 C 的候選開發/離線驗收已完成，真實來源、格式/閱讀品質、雙向雲端驗收與全庫差分未完成。
+
+- 新第42模組 shared_native_evidence.gs。沿用三重 opt-in、私人固定控制、完整 LIVE inclusive/member snapshot及會員世代、精確 ID/version/name/MIME/parents/driveId、實際 canDownload:true、同writer lock、owner-only目的地及 managed/control排除；canCopy仍獨立。四種明確job DOCS_STRUCTURE、DOCS_IMAGE(item為實際API結構canonical JSON locator)、DOCS_REVISION_INDEX、DOCS_REVISION_DOCX(item為精確revision ID)。不接受任意URL/route/public、同版本跨scope重複；來源/授權讀前讀後寫前重驗，403/404待核不推論刪除，quota deferred。
+- Docs觀測全tabs/巢狀tabs完整API JSON，去除暫時contentUri/contentUrl能力網址、保存定位及未解析項。Google官方確認revisionId只對有編輯權者提供、SUGGESTIONS_INLINE未授權可403；新增受限非quota 403回退PREVIEW_WITHOUT_SUGGESTIONS，必須讀回provider回報實際模式，原生copy對照沿相同preview模式，summary記docsViewMode/suggestionHistoryVerified:false。不宣稱不可見建議/評論已保全。
+- 圖片實際Docs API inline/positioned image URI，googleusercontent.com HTTPS限域、無OAuth、無redirect、外連/sourceUri不追；保存provider-rendered image bytes/MIME/signature/hash而非原始上傳保證。revision index獨立16頁/4096項上限、空非末頁續讀/重複ID/游標循環拒絕；完整API分頁存JSON，非編輯器完整歷史。個別修訂透過revisions.get的精確source/revision DOCX exportLinks，限制已知docs.google.com URL/query形狀，不跟redirect，ZIP頭/Office診斷與實際bytes讀回分開。官方API文件詳見隔離README；超限、不可取、未支援URL待核。
+- 證據沿用獨立 sealed v6_shared_preservation blob journal，獨立key domain V6_SHARED_DOCS_EVIDENCE(sourceId,version,kind,item)、PRIVATE_SHARED/.../EVIDENCE、V6_SHARED_EVIDENCE_，預留blob ID、WRITE_INTENT先寫讀回、PRIVATE_VERIFIED以實際location/version/owner-only/tags/MIME/bytes/SHA256核驗。不確定blob同ID查回，已驗證缺件不盲重建。私人review page嚴格驗證證據row與重算key，既有Office/圖片audit可讀；所有nativeOriginal/attachments/revisionHistory/render/bundle complete維持false。持久ID排除去標記/搬移、跨lane collision防護、seal/ptr/absence及catalog/delta pin保持有效。
+- DOCS_EVIDENCE_BUNDLE exact-version、captureImages/captureRevisionExports兩個獨立明確boolean。STRUCTURE/REVISION_INDEX的PRIVATE_VERIFIED同身分/scope manifest才能展開合法子項，無需作者逐張/逐版登記。一次一子項，cursor cycle綁既有control digest/revision，每4輪2個manifest+2個子項公平輪轉，單類不可讀不餓死另一類。禁止同版本bundle混用明列證據job、拒絕manifest偽造、舊版本不能自動延伸批准。實際sealed journal mock中自動產出4種證據4份、重跑無重複；≤4096 each、summary≤131072、payload≤8MiB。尚無真實全庫子項覆蓋稽核或大型修訂持久分頁復原。
+- owner-only非Docs私人保全接入同lane之獨立sourceScope:OWNER_ONLY，runtime及inventory額外ownerNativePreservationApproved:true加固定精確job，實際owner-only permissions、單一觀察父層、無driveId、完整inclusive snapshot；Sheets XLSX/PDF/native copy、Slides PPTX/PDF/native copy、Drawings PDF/SVG（未支援Drawing native copy）。不取代既有owner Docs/raw lane、不自動公開或變更普通route/claims。
+- 原生copy已持久DISPATCHED後，若同一執行內明確pre-call recheck失敗且未呼叫provider，記不可逆NOT_SENT/PRE_CALL_RECHECK_FAILED；無未知ID公開阻擋、同版本不自動重派。真正/舊DISPATCHED不確定者不得用負搜尋假定未送出，仍封鎖公開至實際ID核驗。沒有以手動取消或造ID掩蓋不確定結果。
+- 42模組標準Code.gs 1132409 UTF16 units / SHA256 223fb8b336b4c7c0354a3a1cc086bf70432164d71fbabe1153d0bba4f59130b4。Code1 a92bc9d0b2f79de54d60d051f92b3358a784fce1、Code2 b2692ddebe3b8d9909980c4ccbcb526c4359724f、Code3 0d96b242cf01f5e9f1805c756b3f3225a44d5e9b；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。前批hash重算相符，10+11+10+11逐字比對42/42固定源碼與生成（含末端換行），manifest一致，寫後讀回完整內容/hash一致、實際再次執行verifyV6Generated 1014/1014相關offline/mock：942前批全部回歸＋72新測試（43 sharedNativeEvidence、14 sharedEvidenceBundle、4 sharedPreservation、2 nativeCopyCandidate、7 nativeCandidateTransport、2 nativeCandidateArtifact）。非全部歷史測試、Node CLI、真實GAS或正式上線。
+- 真實共享/owner-only內容讀取、附件/修訂/原生copy為0，未配置真實工作表，未部署、未改V3、Drive、小說原稿、Canon、trigger、OAuth、費用。選擇既有私人日誌/公平lane而非另增觸發器；受限API可見範圍和原始上傳/完整歷史保持分層。實際API權限/吞吐/非空member drive、真實渲染尚缺驗收。
+
+下一步第38批：實質格式/閱讀層及bundle子項覆蓋可驗證差分。核查現有reading/reading_store/representation/coverage與source evidence血緣接合，優先改善作者可直接閱讀之全文、說話者輪次、章節/分隔、原生有意義元素與版本更新/防迴圈；補bundle實際子項缺漏及超限/不可取得明列，不冒稱完整。依SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE完成真實隔離雙向、正式部署、全庫實際差分。不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十七批第二階段 A/B：共享原生複製、三種 Workspace 結構核驗、確切收據與公開授權防線（歷史施工停點）
 
 承接第三十七批第一階段 9793ecbad236425e6f920df62e3eb0f392734040。固定開發分支 development/novel-sync-v6，源碼 c3fd00a69db2a017eedb9d7d0618a529bd4437e2、隔離生成 72827861cded0d3fa8d92796bfc684253021d9b2、含說明 54f22cba2da8a358dcad869d7b6ffd430115abc1。V3 正式、V6 PARTIAL、額外費用 NT$0。第三十六批兩階段已結束離線開發且全回歸，真實非空 member drive 尚缺樣本；不能冒稱全庫/正式雲端驗收。
 
