@@ -2,7 +2,20 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十八批第一階段：閱讀原文靜態保真、章節與發言標籤、共享證據覆蓋實讀（現行施工停點）
+## 2026-12-11｜V6 第三十八批第二階段 A–E：原生 Docs 結構閱讀、私人版本持久化、真實來源及瀏覽器實測（現行施工停點）
+
+承接38-1 2eef33ab54f5962571fcd8498399f3177c8dcd9c。固定開發分支 development/novel-sync-v6，源碼 3e0dc9795364c6593ea140405601ee3235f7b94f、隔離生成 e0101c4878cb179098c7866f50b4690b7a2dbae8、完整證據說明 f8a39371ab5265fff6b363b4b3d1e3044e722658。V3 正式、V6 PARTIAL、額外 NT$0。44模組、1215353 UTF16 units、標準Code.gs SHA256 c242468ebabf6ba11f42a84320267675540517a7e73c0c6cc4693e6eb867c4e3。生成三檔blob 24ca8fadd0aead83b0f780a054114fa0f1b9618e / 320b41cea539a8708258dc73d8ef4752ef8d7062 / f92f1548b5b24c07a9d72465dd3aa3d303cd4655；manifest f610f8cb83d35d0b07f314d02e3019483925532b 不變。D版44/44固定源碼與生成逐字比對，E版commit compare僅native_reading.gs變動，其他43生成模組逐字相同；E版重建並讀回實際三檔，SHA及1191/1191相關offline/mock再跑全過（1128前批＋63新增：24 nativeReading、16 nativeReadingEvidence、16 nativeReadingPersistence、7 nativeReadingList）。
+
+- 新第44模組 native_reading.gs，native-reading-html-v3：原生all-tabs結構可見textRun逐字保留、子分頁、章節導航、顯式角色、標題/表格合併/註腳/分隔、原生清單glyphFormat及起始值、建議插刪標記。特殊元素不猜、不跟外部連結；已核驗私人圖片僅連結，非inline原圖顯示；缺圖/超限/權限/配額分離。附件實讀8物件/4MiB。未完整呈現總數含缺圖，技術SHA/定位收進折疊區，正文短核對anchor對應完整證據。
+- 真實Docs觀察t.0暴露前版共享原生candidate誤用Drive fileId規則而拒絕tabId。改獨立v6NativeDocsTabId規則，owner/shared皆使用；Drive fileId未放寬，暫時contentUri/contentUrl清除一致，舊不符hash須核對。
+- 私人 novelV6SharedPreservationReview({nativeReadingPreview:true,sourceId,sourceVersion}) 讀exact-version已核定bundle密封收據。novelV6NativeReadingEdition({sourceId,sourceVersion,sourceKind:"OWNER"|"SHARED"}) 顯式核定才可保存至既有v6_reading journal，runtime及inventory均nativeReadingApproved:true，已註冊reading binding且allowInitialize:false，runtime job table nativeReadingSources、owner nativeSources或shared exact bundle；同writer lock、實際收據bytes/hash/location/version/permissions讀回、source pin/fresh、immutable輸出/來源及附件收據/profile/revision hash，失敗不冒稱成功。新版本/補圖生成新衍生，舊版保留；最高journal版本不等於來源現行。未實際執行GAS入口，不新增自動排程或public權限。
+- 實際Stingray Drive唯讀兩份原生Docs：共用寫作總綱閱讀鏡像（修改2026-12-10T09:05:54.356Z，300段/15776 UTF16/48標題）、第37項研究（修改2026-11-25T02:18:55.889Z，32段/2122 UTF16/7標題）；D版逐段原字串核對332/332，兩者t.0、單tab、無圖表，revisionId可用。connector平坦資料重建而非原始API bytes；測試sourceVersion及私人object占位，非正式密封收據或現行版本核定。未將私人原文寫入repo。兩份重建hash詳見isolated_build README。
+- 本地Chromium 144/Playwright合成原生頁，D版實際渲染視讀後E版依實際生成CSS/header/image/footer替換對應區段再測。1280×900桌面及390×844手機亮/深色3/3，18/18 textRuns、123 units、2 tabs、1表3格含合併、1./2./2.1.、兩角色、註腳、建議插刪、導航點擊、缺圖核對展開、無全頁橫溢/遠端請求/page errors。E版深色手機截圖視讀；本地合成頁SHA256 0f28d1140d97909c36f80d5e4771fd7eec909160521ebe5585f021851b6c007f。截圖hash詳README，未另提交截圖及測試腳本。非真實Drive頁面渲染或PDF保真驗收。
+- 本批實際提交順序：A 1c724c99a43c4db8a16520b052042916c8cba884、B 3385bfb122dc1dd0ff73255cdb31eed0a8cdd62a、C f27dd13f72bbc6b4f50f12adf47fc6e5479d589a、D c9bf85e55425695921d32abec7c8b9e1d9bcaccd（生成4f64151663ef0d80ec13a690e66f22d5d9f0db82）、E如上。
+
+下一施工方向：優先真實隔離雲端執行/權限及reading binding安全註冊、版本與排程完整接線、真實多tab/表格/附件/修訂樣本及全bundle持久聚合、大清冊可恢復覆蓋差分。工具受限則先驗證可執行部分，明列阻塞，不將mock重複增加當正式驗收。仍未部署、未寫Drive正式原件、未核全庫、未真實保存原生閱讀版或附件，V3正式/trigger/OAuth/Canon不動。不要求作者安裝中間版本。
+
+## 2026-12-11｜V6 第三十八批第一階段：閱讀原文靜態保真、章節與發言標籤、共享證據覆蓋實讀（歷史施工停點）
 
 承接第三十七批第二階段C 1925cc4e3872e1d015f6007205a5a681827da6c9。固定開發分支 development/novel-sync-v6，源碼 bf937e18926add532a91d01d0b640826feb6d6d3、隔離生成 41add61f1ebd010f32e7d8133d61ccee706c5c5f、歷史來源驗證器 9f40d9e6648d8240e87d4c816a37d55d7333c9dd、含說明 2eef33ab54f5962571fcd8498399f3177c8dcd9c。V3 正式、V6 PARTIAL、額外費用 NT$0。38-1已完成候選開發、離線全回歸及三份真實歷史來源靜態測試，非真實雲端/瀏覽器渲染或全庫閱讀驗收。
 
