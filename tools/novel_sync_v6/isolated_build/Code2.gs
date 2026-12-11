@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source bf937e18926add532a91d01d0b640826feb6d6d3. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source c9bf85e55425695921d32abec7c8b9e1d9bcaccd. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.

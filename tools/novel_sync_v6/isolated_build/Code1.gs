@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source bf937e18926add532a91d01d0b640826feb6d6d3. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source c9bf85e55425695921d32abec7c8b9e1d9bcaccd. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
