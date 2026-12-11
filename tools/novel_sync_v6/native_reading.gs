@@ -304,10 +304,16 @@ function v6NativeReadingGrantValid(p){
  if(!p||Object.keys(p).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(p,k))||![p.sourceId,p.projectId,p.lineId,p.editionId].every(id)||!/^[0-9]{1,40}$/.test(p.sourceVersion||"")||!["OWNER","SHARED"].includes(p.sourceKind)||typeof p.path!=="string"||!p.path.startsWith("小說/")||p.path.length>1600||p.path.split("/").length<3||p.path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x))||!["chapter","conversation","research","setting","character","planning","mixed"].includes(p.category)||p.category==="chapter"&&(!Number.isSafeInteger(p.chapter)||p.chapter<1)||p.category!=="chapter"&&p.chapter!==null||!Array.isArray(p.roles)||p.roles.length>32||p.roles.some(x=>!x||Object.keys(x).length!==2||typeof x.label!=="string"||!x.label.trim()||x.label.length>80||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(p.roles.map(x=>x.label)).size!==p.roles.length||p.privateApproved!==true||p.publicPlacementRequested!==false)return false;
  return true;
 }
+function v6NativeReadingGrants(S,table,optional=false){
+ if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!/^[a-f0-9]{64}$/.test(table.digest||""))throw Error("V6_NATIVE_READING_CONTROL");
+ const grants=optional&&table.nativeReadingSources===undefined?[]:table.nativeReadingSources;
+ if(!Array.isArray(grants)||grants.length>10000)throw Error("V6_NATIVE_READING_CONTROL");
+ const seen=new Set();for(const p of grants){if(!v6NativeReadingGrantValid(p))throw Error("V6_NATIVE_READING_GRANT");const k=S.canonical([p.sourceId,p.sourceVersion,p.sourceKind]);if(seen.has(k))throw Error("V6_NATIVE_READING_DUPLICATE");seen.add(k);}
+ return grants;
+}
 function v6NativeReadingGrant(S,table,request){
- if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!/^[a-f0-9]{64}$/.test(table.digest||"")||!Array.isArray(table.nativeReadingSources)||table.nativeReadingSources.length>10000||!request||Object.keys(request).sort().join(",")!=="sourceId,sourceKind,sourceVersion"||!v6SharedFileId(request.sourceId)||!/^[0-9]{1,40}$/.test(request.sourceVersion||"")||!["OWNER","SHARED"].includes(request.sourceKind))throw Error("V6_NATIVE_READING_CONTROL");
- const seen=new Set();for(const p of table.nativeReadingSources){if(!v6NativeReadingGrantValid(p))throw Error("V6_NATIVE_READING_GRANT");const k=S.canonical([p.sourceId,p.sourceVersion,p.sourceKind]);if(seen.has(k))throw Error("V6_NATIVE_READING_DUPLICATE");seen.add(k);}
- return table.nativeReadingSources.find(p=>p.sourceId===request.sourceId&&p.sourceVersion===request.sourceVersion&&p.sourceKind===request.sourceKind)||null;
+ if(!request||Object.keys(request).sort().join(",")!=="sourceId,sourceKind,sourceVersion"||!v6SharedFileId(request.sourceId)||!/^[0-9]{1,40}$/.test(request.sourceVersion||"")||!["OWNER","SHARED"].includes(request.sourceKind))throw Error("V6_NATIVE_READING_CONTROL");
+ return v6NativeReadingGrants(S,table).find(p=>p.sourceId===request.sourceId&&p.sourceVersion===request.sourceVersion&&p.sourceKind===request.sourceKind)||null;
 }
 function v6NativeReadingBinding(S,cfg,inv,writer,controlIds){
  const b=cfg?.bindings?.reading,eq=(x,y)=>S.canonical(x)===S.canonical(y),t=cfg?.bindings?.transfer,p=cfg?.bindings?.placement;
@@ -320,18 +326,26 @@ function v6NativeReadingBinding(S,cfg,inv,writer,controlIds){
  * sealed v6_reading folder/journal plus exact approved nativeReadingSources
  * entry in the already-fixed runtime job table. Never self-initializes. */
 function novelV6NativeReadingEdition(request){
- const props=PropertiesService.getScriptProperties(),cfgRaw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),invRaw=props.getProperty("NOVEL_RULE_INVENTORY_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),inv=JSON.parse(invRaw||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store;
  if(novelV5ActiveBudget_)throw Error("V6_NATIVE_READING_BUSY");
- if(!v6ReadingSetupReady(cfg,inv,JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")))throw Error("V6_NATIVE_READING_SETUP_REQUIRED");
- const controls=["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"],raw=Object.fromEntries(controls.map(k=>[k,props.getProperty(k)])),controlIds=Object.values(raw).filter(Boolean).map(s=>JSON.parse(s)).filter(Boolean).flatMap(x=>[x.fileId,x.folderId,x.controlFolderId].filter(Boolean)),b=v6NativeReadingBinding(S,cfg,inv,writer,controlIds);
- const retry="NOVEL_V6_RUNTIME_RETRY_NATIVE_READING",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:110000,fetch:260,drive:190,blob:100});
+ const props=PropertiesService.getScriptProperties(),retry="NOVEL_V6_RUNTIME_RETRY_NATIVE_READING",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:110000,fetch:260,drive:190,blob:100});
  novelV5ActiveBudget_=budget;
- try{
-  const storage=novelV5PrivateIO_(b.journalFolderId,writer),same=(x,y)=>S.canonical(x)===S.canonical(y);
+ try{return novelV6NativeReadingEdition_(request,budget,null);}
+ finally{novelV5ActiveBudget_=null;}
+}
+function novelV6NativeReadingEdition_(request,budget,selection){
+ const props=PropertiesService.getScriptProperties(),cfgRaw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),invRaw=props.getProperty("NOVEL_RULE_INVENTORY_CONFIG"),setupRaw=props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS"),cfg=JSON.parse(cfgRaw||"null"),inv=JSON.parse(invRaw||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store;
+ if(!budget||novelV5ActiveBudget_!==budget)throw Error("V6_NATIVE_READING_BUDGET");
+ if(!v6ReadingSetupReady(cfg,inv,JSON.parse(setupRaw||"null")))throw Error("V6_NATIVE_READING_SETUP_REQUIRED");
+ if(selection&&(!v6NativeReadingScheduleEnabled(cfg,inv)||!selection.current()))return {status:"NATIVE_READING_SELECTION_CHANGED",overall:"PARTIAL"};
+ const controls=["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"],raw=Object.fromEntries(controls.map(k=>[k,props.getProperty(k)])),controlIds=Object.values(raw).filter(Boolean).map(s=>JSON.parse(s)).filter(Boolean).flatMap(x=>[x.fileId,x.folderId,x.controlFolderId].filter(Boolean)),b=v6NativeReadingBinding(S,cfg,inv,writer,controlIds);
+ const storage=novelV5PrivateIO_(b.journalFolderId,writer),same=(x,y)=>S.canonical(x)===S.canonical(y);
   return storage.lock(()=>{
-   const name="NOVEL_V6_RUNTIME_JOBS_BINDING",table=novelV6FixedControl_(name,budget,()=>true),grant=v6NativeReadingGrant(S,table,request);
+   if(selection&&!selection.current())return {status:"NATIVE_READING_SELECTION_CHANGED",overall:"PARTIAL"};
+   const name="NOVEL_V6_RUNTIME_JOBS_BINDING",table=novelV6FixedControl_(name,budget,()=>true);
+   if(selection&&(!table||table.digest!==selection.digest||table.revision!==selection.revision))return {status:"NATIVE_READING_SELECTION_CHANGED",overall:"PARTIAL"};
+   const grant=v6NativeReadingGrant(S,table,request);
    if(!grant)throw Error("V6_NATIVE_READING_GRANT_REQUIRED");
-   const bindingsCurrent=()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw&&controls.every(k=>props.getProperty(k)===raw[k]);
+   const bindingsCurrent=()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw&&props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")===setupRaw&&controls.every(k=>props.getProperty(k)===raw[k])&&(!selection||selection.current());
    if(!bindingsCurrent())throw Error("V6_NATIVE_READING_CONTROL_CHANGED");
    // Check the existing sealed artifact binding, not an arbitrary new folder.
    const artifact=nsV6InventoryArtifactView_(inv,false);if(artifact.verified?.reading?.verifiedBinding!==true)throw Error("V6_NATIVE_READING_JOURNAL_REQUIRED");
@@ -360,7 +374,6 @@ function novelV6NativeReadingEdition(request){
    const env={evidenceBinding:sourceBinding,targetIO:io,targetOwnerOnly:ownerOnly,journal,authorize:p=>same(p,grant)&&current(),evidence:p=>v6NativeReadingEvidenceView(S,{...sourceStorage,...io,current,ownerOnly},sourceBinding,job,p.sourceKind),reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
    return createV6ReadingStore(createV6Reading()).nativeEdition(env,b,grant,codec);
   });
- }finally{novelV5ActiveBudget_=null;}
 }
 
 function testV6NativeReadingPersistence(S){
@@ -393,5 +406,85 @@ function testV6NativeReadingPersistence(S){
  f.owner=false;ok("target owner permission checked on readback",f.run().status==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW"&&f.writes===1);
  f=fixture();f.fresh=false;ok("changed evidence before write blocked",f.run().status==="NATIVE_READING_LINEAGE_REVIEW"&&f.writes===0);
  f=fixture();f.allowed=false;ok("revoked grant blocks before evidence or write",f.run().status==="NATIVE_READING_GRANT_REVIEW"&&f.writes===0);
+ return out;
+}
+
+/* 39-B: exact-version, private-only, fair bounded native reading work.
+ * A successful historical edition is not a statement about the live source. */
+function v6NativeReadingScheduleEnabled(cfg,inv){
+ return !!(cfg&&cfg.enabled===true&&cfg.isolated===true&&cfg.bootstrapApproved!==true&&cfg.readingSetupApproved!==true&&cfg.nativeReadingApproved===true&&cfg.nativeReadingScheduleApproved===true&&cfg.lanes?.includes("NATIVE_READING")&&inv?.nativeReadingApproved===true&&inv?.nativeReadingScheduleApproved===true);
+}
+function v6NativeReadingSchedulePick(S,table,cursor){
+ const jobs=v6NativeReadingGrants(S,table,true);
+ if(cursor!==null&&cursor!==undefined){
+  if(cursor.schema!==1||!Number.isSafeInteger(cursor.revision)||cursor.revision<1||!/^[a-f0-9]{64}$/.test(cursor.digest||"")||!Number.isSafeInteger(cursor.next)||cursor.next<0||!Number.isSafeInteger(cursor.round)||cursor.round<0||!Number.isSafeInteger(cursor.total)||cursor.total<0||cursor.total>10000||cursor.total===0&&cursor.next!==0||cursor.total>0&&cursor.next>=cursor.total)throw Error("V6_NATIVE_READING_CURSOR");
+  if(cursor.revision>table.revision||cursor.revision===table.revision&&cursor.digest!==table.digest)throw Error("V6_NATIVE_READING_CONTROL_ROLLBACK_OR_CHANGE");
+  if(cursor.digest===table.digest&&(cursor.revision!==table.revision||cursor.total!==jobs.length))throw Error("V6_NATIVE_READING_CURSOR_MISMATCH");
+ }
+ const same=cursor?.digest===table.digest,next=same?cursor.next:0,round=same?cursor.round:0;
+ if(!jobs.length)return {request:null,cursor:{schema:1,revision:table.revision,digest:table.digest,next:0,round:0,total:0}};
+ if(round>=Number.MAX_SAFE_INTEGER-1)throw Error("V6_NATIVE_READING_ROUND");
+ const p=jobs[next],after=(next+1)%jobs.length;
+ return {request:{sourceId:p.sourceId,sourceVersion:p.sourceVersion,sourceKind:p.sourceKind},cursor:{schema:1,revision:table.revision,digest:table.digest,next:after,round:round+(after===0?1:0),total:jobs.length}};
+}
+function v6NativeReadingScheduleStep(S,env){
+ const out=(status,attempted=false,bytesVerified=false,retryAt=0)=>({status,overall:"PARTIAL",nativeReadingProgress:{attempted,bytesVerified,historyOnly:true,currentSourceVerified:false},...(retryAt>0?{retryAt}:{})});
+ if(!env.current())return out("NATIVE_READING_SELECTION_CHANGED");
+ const selected=env.select(()=>{
+  if(!env.current())return null;
+  const table=env.table(),pick=v6NativeReadingSchedulePick(S,table,env.read());
+  if(!env.current())return null;
+  env.write(pick.cursor);
+  return {request:pick.request,digest:table.digest,revision:table.revision};
+ });
+ if(!selected||!env.current())return out("NATIVE_READING_SELECTION_CHANGED");
+ if(!selected.request)return out("NO_REVIEWED_NATIVE_READING_SOURCES");
+ // Advance before the worker so a failed source cannot starve the next one.
+ // The immutable edition receipt, not the cursor, is the write/retry authority.
+ try{
+  const result=env.edition(selected);
+  const status=typeof result?.status==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(result.status)?result.status:"NATIVE_READING_RESULT_REVIEW";
+  const verified=status==="READING_EDITION_BYTES_VERIFIED"&&result?.receipt?.phase==="VERIFIED"&&result.receipt.authority==="DERIVED_ONLY"&&result.receipt.representation==="NATIVE_STRUCTURE_READING"&&result.receipt.sourceId===selected.request.sourceId&&result.receipt.sourceVersion===selected.request.sourceVersion&&result.receipt.sourceEvidenceKind===selected.request.sourceKind;
+  if(status==="READING_EDITION_BYTES_VERIFIED"&&!verified)return out("NATIVE_READING_RESULT_REVIEW",true);
+  return out(status,true,verified,Number(result?.retryAt)||0);
+ }catch(e){return out(e?.v5Deferred?"PROVIDER_DEFERRED":"NATIVE_READING_JOB_REVIEW",true,false,Number(e?.retryAt)||0);}
+}
+function novelV6NativeReadingLane_(cfg,budget,atomic){
+ const props=PropertiesService.getScriptProperties(),S=NovelV5Store,key="NOVEL_V6_NATIVE_READING_CURSOR";
+ const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_RULE_INVENTORY_STORAGE_BINDING","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"],raw=Object.fromEntries(names.map(k=>[k,props.getProperty(k)])),inv=JSON.parse(raw.NOVEL_RULE_INVENTORY_CONFIG||"null"),setup=JSON.parse(raw.NOVEL_V6_READING_SETUP_PROGRESS||"null");
+ const current=()=>novelV5ActiveBudget_===budget&&S.canonical(JSON.parse(raw.NOVEL_V6_RUNTIME_CONFIG||"null"))===S.canonical(cfg)&&names.every(k=>props.getProperty(k)===raw[k]);
+ if(!v6NativeReadingScheduleEnabled(cfg,inv)||!v6ReadingSetupReady(cfg,inv,setup)||!current())return {status:"NATIVE_READING_SCHEDULE_APPROVAL_REQUIRED",overall:"PARTIAL"};
+ let held=false;
+ return v6NativeReadingScheduleStep(S,{current,select:fn=>atomic(()=>{held=true;try{return fn();}finally{held=false;}}),table:()=>novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,()=>held),read:()=>JSON.parse(props.getProperty(key)||"null"),write:v=>{if(!held||!current())throw Error("V6_NATIVE_READING_CURSOR_RACE");const s=JSON.stringify(v);props.setProperty(key,s);if(props.getProperty(key)!==s)throw Error("V6_NATIVE_READING_CURSOR_READBACK");},edition:selected=>novelV6NativeReadingEdition_(selected.request,budget,{digest:selected.digest,revision:selected.revision,current})});
+}
+function testV6NativeReadingSchedule(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},clone=x=>JSON.parse(JSON.stringify(x)),p={sourceId:"a",sourceVersion:"7",sourceKind:"OWNER",projectId:"project",lineId:"line",editionId:"edition",path:"小說/作品/原稿.txt",chapter:null,category:"conversation",roles:[],privateApproved:true,publicPlacementRequested:false},q={...p,sourceVersion:"8"},z={...p,sourceId:"b",sourceKind:"SHARED"},table={schema:1,ownerApproved:true,revision:1,digest:"a".repeat(64),nativeReadingSources:[p,q,z]},cfg={enabled:true,isolated:true,nativeReadingApproved:true,nativeReadingScheduleApproved:true,lanes:["NATIVE_READING"]},inv={nativeReadingApproved:true,nativeReadingScheduleApproved:true};
+ ok("explicit dual schedule opt in",v6NativeReadingScheduleEnabled(cfg,inv)&&!v6NativeReadingScheduleEnabled({...cfg,nativeReadingScheduleApproved:false},inv)&&!v6NativeReadingScheduleEnabled(cfg,{...inv,nativeReadingScheduleApproved:false}));
+ ok("disabled setup cannot schedule",!v6NativeReadingScheduleEnabled({...cfg,enabled:false},inv)&&!v6NativeReadingScheduleEnabled({...cfg,readingSetupApproved:true},inv));
+ let a=v6NativeReadingSchedulePick(S,table,null),b=v6NativeReadingSchedulePick(S,table,a.cursor),c=v6NativeReadingSchedulePick(S,table,b.cursor),d=v6NativeReadingSchedulePick(S,table,c.cursor);
+ ok("one exact grant per turn in fair repeatable order",a.request.sourceVersion==="7"&&b.request.sourceVersion==="8"&&c.request.sourceKind==="SHARED"&&d.request.sourceVersion==="7"&&c.cursor.round===1);
+ ok("no version synthesis",Object.keys(a.request).sort().join(",")==="sourceId,sourceKind,sourceVersion"&&v6NativeReadingGrant(S,table,{...a.request,sourceVersion:"9"})===null);
+ ok("duplicate and public grants fail before selecting",fails(()=>v6NativeReadingSchedulePick(S,{...table,nativeReadingSources:[p,p]},null))&&fails(()=>v6NativeReadingSchedulePick(S,{...table,nativeReadingSources:[{...p,publicPlacementRequested:true}]},null)));
+ ok("same revision different digest rejected",fails(()=>v6NativeReadingSchedulePick(S,{...table,digest:"b".repeat(64)},a.cursor)));
+ const newer={...table,revision:2,digest:"b".repeat(64),nativeReadingSources:[z,q]};
+ const n=v6NativeReadingSchedulePick(S,newer,a.cursor);
+ ok("new control revision restarts at newly reviewed grants",n.request.sourceId==="b"&&n.cursor.total===2&&n.cursor.round===0);
+ ok("control rollback rejected",fails(()=>v6NativeReadingSchedulePick(S,table,n.cursor)));
+ ok("invalid cursor rejected",fails(()=>v6NativeReadingSchedulePick(S,table,{...a.cursor,next:3})));
+ const empty=v6NativeReadingSchedulePick(S,{...table,nativeReadingSources:[]},null);
+ ok("empty list has explicit zero cursor and no job",empty.request===null&&empty.cursor.total===0);
+ function fixture(){
+  const f={state:null,table,live:true,held:false,calls:[],writes:0};
+  f.env={current:()=>f.live,select:fn=>{f.held=true;try{return fn();}finally{f.held=false;}},table:()=>{if(!f.held)throw Error("not held");return f.table;},read:()=>clone(f.state),write:v=>{if(!f.held)throw Error("not held");f.writes++;f.state=clone(v);},edition:s=>{if(f.held)throw Error("nested lock");f.calls.push(s.request);return {status:"READING_EDITION_BYTES_VERIFIED",receipt:{phase:"VERIFIED",authority:"DERIVED_ONLY",representation:"NATIVE_STRUCTURE_READING",sourceId:s.request.sourceId,sourceVersion:s.request.sourceVersion,sourceEvidenceKind:s.request.sourceKind,objectId:"SECRET",html:"SECRET"}};}};
+  f.step=()=>v6NativeReadingScheduleStep(S,f.env);return f;
+ }
+ let f=fixture(),x=f.step();ok("one private edition outside selection lock and sanitized result",f.calls.length===1&&f.writes===1&&x.nativeReadingProgress.bytesVerified===true&&!JSON.stringify(x).includes("SECRET")&&!x.nativeReadingProgress.currentSourceVerified);
+ f=fixture();f.env.edition=()=>{throw Error("SECRET")};x=f.step();ok("failed job advances cursor for fairness without leaking error",x.status==="NATIVE_READING_JOB_REVIEW"&&f.state.next===1&&!JSON.stringify(x).includes("SECRET"));
+ f=fixture();f.env.edition=()=>{const e=Error("quota");e.v5Deferred=true;e.retryAt=5000;throw e;};x=f.step();ok("provider cooldown retained",x.status==="PROVIDER_DEFERRED"&&x.retryAt===5000);
+ f=fixture();f.env.edition=()=>({status:"READING_EDITION_BYTES_VERIFIED",receipt:{phase:"VERIFIED"}});ok("unsubstantiated success rejected",f.step().status==="NATIVE_READING_RESULT_REVIEW");
+ f=fixture();f.env.edition=()=>({status:"MISSING_RECEIPT",privatePath:"SECRET"});x=f.step();ok("missing evidence not counted as success",!x.nativeReadingProgress.bytesVerified&&!JSON.stringify(x).includes("SECRET"));
+ f=fixture();f.env.write=()=>{f.live=false;};ok("control change after selection prevents edition",f.step().status==="NATIVE_READING_SELECTION_CHANGED"&&f.calls.length===0);
+ f=fixture();f.table={...table,nativeReadingSources:[]};ok("empty approval list never invokes edition",f.step().status==="NO_REVIEWED_NATIVE_READING_SOURCES"&&f.calls.length===0);
+ f=fixture();f.env.edition=()=>({status:"READING_HISTORICAL_ONLY",receipt:{phase:"VERIFIED"}});ok("historical-only not counted as verified current job",!f.step().nativeReadingProgress.bytesVerified);
  return out;
 }
