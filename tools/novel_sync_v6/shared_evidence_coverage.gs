@@ -166,6 +166,27 @@ function testV6SharedEvidenceCoverage(S){
  ok("empty revoked approval advances durable control high-water",run(f,emptyTable).status==="SHARED_COVERAGE_NO_APPROVED_BUNDLES"&&check(f).state.controlRevision===2&&check(f).state.lastKey===null);
  ok("empty approval revocation cannot roll back to old approved jobs",fail(()=>run(f,table))&&fail(()=>report(f,table)));
  const empty=report(f,emptyTable,{offset:0,limit:1,summary:true});ok("revoked scope summary no longer exposes old counts",empty.summary.approvedBundles===0&&empty.summary.verifiedChildReadbacks===0&&empty.summary.historicalApprovedChildrenTotal===null);
+ // Real GAS private transport factory and logical budget, synthetic provider
+ // responses. Exercises the maximal page (all 8 child receipts verified).
+ f=fixture();const rs=Array.from({length:7},(_,i)=>"r"+(i+1));f.manifests(rs);f.add(make("DOCS_IMAGE",f.loc),"image/png",[137,80,78,71,13,10,26,10],{structureSha256:f.structureHash,locator:f.loc});
+ for(const id of rs)f.add(make("DOCS_REVISION_DOCX",id),"application/vnd.openxmlformats-officedocument.wordprocessingml.document",[80,75,3,4],{revisionId:id,providerHistoryMayBeIncomplete:true});
+ const budget=NovelV5Budget.create(()=>0,()=>0,()=>{}, {ms:75000,fetch:180,drive:300,blob:180}),charge=(lane,n)=>{for(let i=0;i<n;i++)budget.call(lane,()=>null);},real=f.io;
+ const folder=(id,parents)=>({id,name:id,mimeType:"application/vnd.google-apps.folder",version:"1",parents,ownedByMe:true,shared:false,trashed:false,capabilities:{canDownload:true}});
+ const response=(code,meta,bytes=[])=>({getResponseCode:()=>code,getAllHeaders:()=>({}),getContentText:()=>JSON.stringify(meta),getContent:()=>bytes});
+ let sourceRequests=0;const svc={scriptId:()=>b.writerId,token:()=>"mock-token",digestText:digest,digestBytes:real.digestBytes,fetch:(url,options)=>{
+  if(options.followRedirects!==false||options.headers.Authorization!=="Bearer mock-token")throw Error("provider auth");
+  const k=decodeURIComponent(url.split("/files/")[1].split(/[/?]/)[0]);if(k===parent.sourceId){sourceRequests++;throw Error("source access forbidden");}
+  if(url.includes("/permissions?"))return response(200,{permissions:[{type:"user",role:"owner"}]});
+  const obj=f.dest.get(k);if(url.includes("alt=media"))return obj?response(200,{},obj.bytes):response(404,{});
+  if(k==="root"||k===b.rootId)return response(200,folder(b.rootId,[]));if(k===b.folderId||k===b.journalFolderId)return response(200,folder(k,[b.rootId]));
+  if(!obj)return response(404,{});const m=obj.meta;return response(200,{...m,mimeType:m.mime,size:String(obj.bytes.length),capabilities:{canDownload:true}});
+ },create:()=>{throw Error("no content writes");},generate:()=>{throw Error("no allocation");},blob:()=>{throw Error("no content blob");}};
+ const deny={lock:()=>{throw Error("nested lock");},get:()=>null,put:()=>{throw Error("no evidence writes");}},gas=createV6GasPrivateIO(svc,{read:()=>null},deny,budget);
+ const measured={...real,...gas,put:(...x)=>budget.call("drive",()=>real.put(...x)),get:id=>{charge("drive",1);return budget.call("blob",()=>real.get(id));},current:()=>{charge("drive",5);charge("blob",1);return true;},ownerOnly:()=>{charge("drive",1);return true;}};
+ charge("drive",8);charge("blob",1);
+ a=v6SharedCoverageStep(S,measured,b,table,{...opts(),limit:8,reserve:(stage,n)=>v6SharedCoverageReserve_(budget,stage,n)});
+ const used=budget.counts();
+ ok("maximum page through real private transport and logical budget",a.sharedCoverageProgress.passRecorded&&a.sharedCoverageProgress.verified===8&&sourceRequests===0&&used.fetch<=180&&used.drive<=300&&used.blob<=180);
  return out;
 }
 
@@ -287,6 +308,7 @@ function v6SharedCoverageScheduleApproved(cfg,inv){
  return !!(cfg&&cfg.enabled===true&&cfg.isolated===true&&cfg.sharedMetadataApproved===true&&cfg.sharedVisibilityApproved===true&&cfg.sharedPreservationApproved===true&&cfg.sharedCoverageApproved===true&&inv?.sharedMetadataApproved===true&&inv?.sharedVisibilityApproved===true&&inv?.sharedPreservationApproved===true&&inv?.sharedCoverageApproved===true&&cfg.lanes?.includes("SHARED_COVERAGE"));
 }
 function v6SharedCoverageJournalLocation(b,meta,ownerOnly){return v6SharedCoverageBinding(b)&&!!meta&&meta.id===b.journalFolderId&&meta.mime==="application/vnd.google-apps.folder"&&meta.ownedByMe===true&&meta.shared===false&&meta.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===b.rootId&&ownerOnly(b.journalFolderId)===true;}
+function v6SharedCoverageReserve_(budget,stage,n){budget.reserve(stage==="INIT"?{fetch:6,drive:45,blob:25}:stage==="COMMIT"?{fetch:6,drive:18,blob:12}:{fetch:32+12*n,drive:35+12*n,blob:18+4*n},stage==="INIT"?15000:stage==="COMMIT"?5000:10000);}
 function novelV6SharedCoverageLane_(cfg,budget){
  const S=NovelV5Store,{c,b:inv,current:visibleCurrent,props}=v6VisibleConfigContext_(cfg),b=cfg.bindings.transfer,k="NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",raw=props.getProperty(k),storage=novelV5PrivateIO_(b.journalFolderId,b.writerId),same=(a,b)=>S.canonical(a)===S.canonical(b);
  if(!v6SharedCoverageScheduleApproved(cfg,inv))return {status:"SHARED_COVERAGE_APPROVAL_REQUIRED",overall:"PARTIAL"};
@@ -299,7 +321,7 @@ function novelV6SharedCoverageLane_(cfg,budget){
   const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
   const fixed=()=>{if(!current()||!table)return false;const t=novelV6FixedControl_(k,budget,()=>true);return !!t&&t.digest===table.digest&&t.revision===table.revision;};
   if(!v6SharedCoverageJournalLocation(b,io.meta(b.journalFolderId),ownerOnly))throw Error("V6_SHARED_COVERAGE_JOURNAL_LOCATION");
-  return v6SharedCoverageStep(S,{...storage,...io,current:fixed,ownerOnly},b,table,{now:Date.now(),limit,recheckMs,initializeApproved:cfg.sharedCoverageInitializeApproved===true&&inv.sharedCoverageInitializeApproved===true,reserve:(stage,n)=>budget.reserve(stage==="INIT"?{fetch:6,drive:45,blob:25}:stage==="COMMIT"?{fetch:6,drive:18,blob:12}:{fetch:32+12*n,drive:35+12*n,blob:18+4*n},stage==="INIT"?15000:stage==="COMMIT"?5000:10000)});
+  return v6SharedCoverageStep(S,{...storage,...io,current:fixed,ownerOnly},b,table,{now:Date.now(),limit,recheckMs,initializeApproved:cfg.sharedCoverageInitializeApproved===true&&inv.sharedCoverageInitializeApproved===true,reserve:(stage,n)=>v6SharedCoverageReserve_(budget,stage,n)});
  });
 }
 
