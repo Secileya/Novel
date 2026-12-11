@@ -1,5 +1,27 @@
 # V6 隔離建置候選｜未部署
 
+固定源碼：55942867f24a1bfcfe094dc06fbb88751d4f9c04。第三十九批 A：私人閱讀日誌安全註冊、啟用及排程守門。V3 正式、V6 PARTIAL、額外 NT$0。**尚未真實執行 Apps Script 或初始化雲端 V6 日誌。**
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | 89eab9df6d283105da99640ec2d241adeee57844 |
+| Code2.gs | 43c9674c1df611dfe2cfce46e606fdf3152d4be1 |
+| Code3.gs | eb37182cab0aec36366738d7261b4bad5e509181 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+固定生成 d5bdb2ac785fc2ed3eb5a811d61e66ce4fa15997。44 模組、1229027 UTF16 units、標準 Code.gs SHA256 dde7bd5b7f6b36ce3ee193117b8c8b9bbd0a09801aa4190833084b6c38cf8eb3。三分檔含標頭長度 101210 / 202527 / 925550。先以真 SHA256 重驗 38-2 固定生成；比較新舊完整 Git tree，44 個模組中只變 runtime.gs、native_reading.gs，其餘42源碼 blob不變，保留前批已核驗的生成正文。兩個變動模組依 build transform 精確替換、固定源碼與生成讀回逐字核對。SHA256實作通過標準向量、前批完整hash；生成以 Git data API建成單一提交，確認分支HEAD，另呼叫完整讀回三檔及重算新hash並執行 verifyV6Generated。1212/1212相關離線測試（1191前批＋20 readingSetup＋1 runtime guard）。不是 Node CLI、全部歷史測試、GAS雲端或全庫驗收。
+
+## 第三十九批 A（現行）
+
+- f1fe9dd3cb4a1c2e40aae9cac03d476a983897e6：novelV6ReadingSetupStep，先要求 base bootstrap 完成8階段及 native setup 完成4階段，使用兩者固定pin和原生binding；新增 readingSetupApproved:true、bindings.reading、inventory.v6ReadingBinding，兩份binding相同。沿用 v6NativeReadingBinding 的身份、scope、maxBytes、獨立folder及控制/原生碰撞檢查，暫時驗證旗標不保存；禁止設定真正nativeReadingApproved。初始化限定未啟用的隔離writer、無trigger及runtime health。
+- 三階段 LAYOUT/JOURNAL/VERIFY，私人進度、同script lock、來源及控制pin反覆核對、owner-only且無shared drive、直接root子資料夾、空白目標與全新空日誌。實際head/seal均缺且日誌資料夾空才可初始化；缺一項、異常或已有內容停待核。只建立閱讀journal checkpoints及進度，不建資料夾、來源副本、觸發器或公開權限。VERIFY讀回空日誌和既有artifact bindings，成功不啟用來源讀取。重跑重新驗證，不重建。
+- e4d2d2357e01297989aea01b015da7b332ff910c、c7059b9309eb12ad0e6a2894550cddaa6987f782：build symbol及verify suite加入reading setup。
+- 9c68da1cdce62c765cc70f5dceb5339ca85a9f18、55942867f24a1bfcfe094dc06fbb88751d4f9c04：runtime tick、schedule install、explicit native reading edition要求已完成三階段setup且matching binding，readingSetupApproved仍true時禁止啟用。未配置reading且無progress的舊流程維持原狀。setup完成後仍須獨立核定source grant；不自動修改Script Properties配置、不啟用。
+- 真實Stingray Drive connector唯讀：既有V5合成雙向驗收資料夾及其父層2/2為owner-only、shared=false、非shared drive，父子關係一致；直接子項14（6原生Docs、3 JSON、2 TXT、3 PNG），完整單頁無next token。僅既有V5隔離區實際權限及清冊觀察，不是V6新folder、實際GAS權限、reading setup或sealed journal讀回。可見名稱含Novel/小說的script MIME搜尋無結果，不能推論不存在專案；目前connector與plugin搜尋未找到可用Apps Script install/execute介面。未建立任何V6資料夾或修改現有Drive。
+- 下一施工：優先真實隔離Apps Script安裝/執行與reading binding實際註冊驗收（完成版一次整合，不要求作者安裝中間版）；可獨立推進版本/排程接線、安全的exact-version授權及真實多tab/表格/附件/修訂樣本、bundle聚合和大清冊差分。仍需真實GAS、雙向隔離、版本防循環、全庫差分；V3、trigger、OAuth、原稿、Canon及費用未改。
+
+## 歷史第三十八批第二階段 A–E
+
 固定源碼：3e0dc9795364c6593ea140405601ee3235f7b94f。第三十八批第二階段 A–E：原生 Docs 來源結構閱讀、私人收據與版本綁定、原生清單及建議標記、真實來源讀回、合成瀏覽器三版面驗收。V3 正式，V6 PARTIAL，額外 NT$0。
 
 | 分檔 | Git blob |
@@ -11,7 +33,7 @@
 
 固定生成 e0101c4878cb179098c7866f50b4690b7a2dbae8；44模組、1215353 UTF16 units；標準 Code.gs SHA256 c242468ebabf6ba11f42a84320267675540517a7e73c0c6cc4693e6eb867c4e3。分檔（含標頭）101210 / 202527 / 911876 units。D版44/44逐字比對後，E版commit compare證明僅native_reading.gs源碼變動；其餘43生成模組逐字相同，E版重新依固定源碼生成及GitHub三檔實際讀回全SHA256與verifyV6Generated均相符。1191/1191相關offline/mock（1128既有＋63新增：24 nativeReading、16 nativeReadingEvidence、16 nativeReadingPersistence、7 nativeReadingList）。不是正式GAS執行。
 
-## 第三十八批第二階段（現行）
+## 第三十八批第二階段（歷史）
 
 - A 1c724c99a43c4db8a16520b052042916c8cba884：新第44模組 native_reading.gs；原生all-tabs結構可見textRun逐字保留，子分頁、導航、標題、角色標籤、table/merge、註腳、分隔、特殊元素與未核影像提示；共有來源先經密封私人結構收據讀回。私人 novelV6SharedPreservationReview({nativeReadingPreview:true,sourceId,sourceVersion}) 僅核定bundle的候選預覽。
 - B 3385bfb122dc1dd0ff73255cdb31eed0a8cdd62a：實際Google Docs tabId為t.0，舊共用原生檢查把tabId錯用Drive fileId規則而拒絕。修正v6NativeDocsTabId為獨立字元規則；未放寬Drive fileId。owner/shared皆使用獨立tab驗證，contentUri/contentUrl一致清除暫時URL；舊不一致hash仍須核對。實際結構/圖片收據mock測試拒絕不符version/hash/權限/位置及缺讀。
