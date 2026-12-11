@@ -1,6 +1,6 @@
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
-function v6NativeEvidencePlan(doc){
- if(!doc||!Array.isArray(doc.tabs)||!doc.tabs.length||typeof doc.documentId!=="string"||typeof doc.revisionId!=="string"||!doc.revisionId)throw Error("V6_EVIDENCE_TABS");
+function v6NativeEvidencePlan(doc,allowMissingRevision=false){
+ if(!doc||!Array.isArray(doc.tabs)||!doc.tabs.length||typeof doc.documentId!=="string"||(!allowMissingRevision&&(typeof doc.revisionId!=="string"||!doc.revisionId)))throw Error("V6_EVIDENCE_TABS");
  const images=[],unresolved=[];let nodes=0;
  function walk(v,path,depth){
   if(++nodes>500000||depth>100)throw Error("V6_EVIDENCE_STRUCTURE_LIMIT");
@@ -14,6 +14,7 @@ function v6NativeEvidencePlan(doc){
     else unresolved.push({locator:JSON.stringify(p),kind:"UNKNOWN_CONTENT_URI"});
     o[k]="TEMPORARY_URI_OMITTED";continue;
    }
+   if(k==="contentUrl"&&typeof x==="string"){unresolved.push({locator:JSON.stringify(p),kind:"UNKNOWN_CONTENT_URL"});o[k]="TEMPORARY_URI_OMITTED";continue;}
    if(k==="imageProperties"&&x&&typeof x==="object"&&typeof x.contentUri!=="string")unresolved.push({locator:JSON.stringify(p),kind:"IMAGE_URI_UNAVAILABLE"});
    if(["linkedContentReference","richLink","person","embeddedDrawingProperties","drawingProperties","equation","link"].includes(k))unresolved.push({locator:JSON.stringify(p),kind:k});
    o[k]=walk(x,p,depth+1);

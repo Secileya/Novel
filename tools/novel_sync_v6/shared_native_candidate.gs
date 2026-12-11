@@ -101,12 +101,12 @@ function buildV6NativeCopyCandidateJournal(S,storage,b){
  function lock(f){if(held)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_NESTED");return storage.lock(()=>store.withPinnedManifest(()=>{held=true;try{if(!store.loadHeader()&&!storage.head(scope+"_binding")&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));storage.setHead(scope+"_binding",{digest:seal});}header();return f();}finally{held=false;}}));}
  function get(key){if(!hex(key))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_KEY");const h=header(),v=store.loadKeys([key]);if(!v||v.state.revision!==h.state.revision)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_RACE");return v.state.rows[key]||null;}
  function put(key,row){
-  const phases=["DISPATCHED","ID_OBSERVED","COPY_READBACK"];
+  const phases=["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"];
   if(!hex(key)||!row||row.key!==key||!phases.includes(row.phase)||!hex(row.sourceStructure?.sha256)||!id(row.sourceIdentity?.id)||!ver(row.sourceIdentity?.version)||row.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||row.name!=="V6_SHARED_NATIVE_"+key)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_ROW");
   const n=phases.indexOf(row.phase);
-  if(n===0&&("objectId" in row||"destinationVersion" in row||"copyStructure" in row)||n>=1&&(!id(row.objectId)||[row.sourceIdentity.id,b.rootId,b.folderId,b.journalFolderId].includes(row.objectId))||n===1&&("destinationVersion" in row||"copyStructure" in row)||n===2&&(!ver(row.destinationVersion)||!hex(row.copyStructure?.sha256)||typeof row.sourceCurrentAtReadback!=="boolean"))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_PHASE");
-  const h=header(),old=get(key),base=r=>{const x={...r};for(const k of ["phase","objectId","destinationVersion","copyStructure","sourceCurrentAtReadback"])delete x[k];return x;};
-  if(!old&&n!==0||old&&(!same(base(old),base(row))||n<phases.indexOf(old.phase)||n>phases.indexOf(old.phase)+1||old.objectId&&old.objectId!==row.objectId||old.phase==="COPY_READBACK"&&!same(old,row)))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_IMMUTABLE");
+  if((n===0||n===3)&&("objectId" in row||"destinationVersion" in row||"copyStructure" in row)||[1,2].includes(n)&&(!id(row.objectId)||[row.sourceIdentity.id,b.rootId,b.folderId,b.journalFolderId].includes(row.objectId))||n===1&&("destinationVersion" in row||"copyStructure" in row)||n===2&&(!ver(row.destinationVersion)||!hex(row.copyStructure?.sha256)||typeof row.sourceCurrentAtReadback!=="boolean")||n===3&&row.notSentReason!=="PRE_CALL_RECHECK_FAILED"||n!==3&&"notSentReason" in row)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_PHASE");
+  const h=header(),old=get(key),base=r=>{const x={...r};for(const k of ["phase","objectId","destinationVersion","copyStructure","sourceCurrentAtReadback","notSentReason"])delete x[k];return x;};
+  if(!old&&n!==0||old&&(!same(base(old),base(row))||!(old.phase===row.phase||old.phase==="DISPATCHED"&&["ID_OBSERVED","NOT_SENT"].includes(row.phase)||old.phase==="ID_OBSERVED"&&row.phase==="COPY_READBACK")||old.objectId&&old.objectId!==row.objectId||["COPY_READBACK","NOT_SENT"].includes(old.phase)&&!same(old,row)))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_IMMUTABLE");
   if(old&&same(old,row))return;
   store.transactionKeys(h.state.revision,[key],s=>{s.rows[key]=row;s.revision++;return s;});
   if(!same(get(key),row))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_READBACK");
@@ -147,7 +147,8 @@ function v6NativeCopyCandidateStep(S,io,b,j){
  return io.lock(()=>{
   if(!allowed())return out("NATIVE_CANDIDATE_APPROVAL_REVIEW");
   let prior=io.get(key);
-  if(prior&&(prior.key!==key||prior.name!==name||prior.authority!==authority||!same(prior.sourceIdentity,m)||prior.sourceScope!==j.sourceScope||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(prior.phase)||!hex(prior.sourceStructure?.sha256)))throw Error("V6_NATIVE_CANDIDATE_INTENT_MISMATCH");
+  if(prior&&(prior.key!==key||prior.name!==name||prior.authority!==authority||!same(prior.sourceIdentity,m)||prior.sourceScope!==j.sourceScope||!["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"].includes(prior.phase)||!hex(prior.sourceStructure?.sha256)))throw Error("V6_NATIVE_CANDIDATE_INTENT_MISMATCH");
+  if(prior?.phase==="NOT_SENT")return out("NATIVE_CANDIDATE_NOT_SENT_REVIEW");
   let initial=observe();
   if(!prior){
    if(!initial)return out("NATIVE_CANDIDATE_SOURCE_REVIEW");
@@ -159,7 +160,11 @@ function v6NativeCopyCandidateStep(S,io,b,j){
    const again=candidates();if(!again||again.length)return out("NATIVE_CANDIDATE_UNBOUND_OR_COLLISION_REVIEW");
    prior={key,name,authority,sourceIdentity:m,sourceScope:j.sourceScope,sourceStructure:proof,sourceObservation:initial,phase:"DISPATCHED"};
    io.put(key,prior);if(!same(io.get(key),prior))throw Error("V6_NATIVE_CANDIDATE_INTENT_READBACK");
-   if(!same(initial,observe()))return out("NATIVE_CANDIDATE_DISPATCH_NOT_RETRIED");
+   if(!same(initial,observe())){
+    const stopped={...prior,phase:"NOT_SENT",notSentReason:"PRE_CALL_RECHECK_FAILED"};
+    io.put(key,stopped);if(!same(io.get(key),stopped))throw Error("V6_NATIVE_CANDIDATE_NOT_SENT_READBACK");
+    return out("NATIVE_CANDIDATE_NOT_SENT_REVIEW");
+   }
    // The provider allocates the copy ID. Never call copy again after DISPATCHED.
    const copied=io.copy(m.id,{name,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6NativeCandidate:key}});
    if(!copied||!id(copied.id)||[m.id,b.rootId,b.folderId,b.journalFolderId].includes(copied.id))return out("NATIVE_CANDIDATE_COPY_RESPONSE_UNCERTAIN");
@@ -227,6 +232,7 @@ function testV6NativeCopyCandidate(S){
  f=fixture();f.hook=()=>{f.meta.version="8";};ok("source race before dispatch rejected",f.step().status==="NATIVE_CANDIDATE_SOURCE_CHANGED"&&!f.copies);
  f=fixture();f.hook=()=>{f.approved=false;};ok("approval race before dispatch rejected",f.step().status==="NATIVE_CANDIDATE_SOURCE_CHANGED"&&!f.copies);
  f=fixture();f.findComplete=false;ok("incomplete search prevents copy",f.step().status==="NATIVE_CANDIDATE_UNBOUND_OR_COLLISION_REVIEW"&&!f.copies);
+ f=fixture();{const original=f.make();const put=original.put;original.put=(k,v)=>{put(k,v);if(v.phase==="DISPATCHED")f.meta.version="8";};r=v6NativeCopyCandidateStep(S,original,b,job);ok("live pre-call rejection durably records known not sent",r.status==="NATIVE_CANDIDATE_NOT_SENT_REVIEW"&&f.copies===0&&Object.values(f.records())[0].phase==="NOT_SENT");f.meta.version="7";ok("known not sent terminal record never auto retries",f.step().status==="NATIVE_CANDIDATE_NOT_SENT_REVIEW"&&f.copies===0);}
  f=fixture();f.failCopy=true;ok("lost response keeps dispatched journal",fail(f.step)&&Object.values(f.records())[0].phase==="DISPATCHED"&&f.copies===1);
  f.failCopy=false;r=f.step();ok("lost response recovered only existing copy",r.currentSourceVerified&&f.copies===1);
  f=fixture();f.failCopy=true;fail(f.step);f.dest.clear();ok("uncertain absent never retries",f.step().status==="NATIVE_CANDIDATE_DISPATCH_UNCERTAIN_NO_RETRY"&&f.copies===1);
@@ -313,7 +319,7 @@ function v6NativeCopyCandidateReceiptPage(S,io,b,request){
  if(!h||!same(h.ptr,ptr)||h.state.binding!==expected)throw Error("V6_NATIVE_CANDIDATE_PAGE_POINTER");
  const keys=Object.keys(h.state.rows).sort().filter(k=>request.after===null||k>request.after),selected=keys.slice(0,request.limit),page=selected.map(k=>{
   const r=h.state.rows[k];
-  if(!hex(k)||r?.key!==k||r.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(r.phase)||!v6SharedFileId(r.sourceIdentity?.id)||!hex(r.sourceStructure?.sha256)||r.phase!=="DISPATCHED"&&!v6SharedFileId(r.objectId))throw Error("V6_NATIVE_CANDIDATE_PAGE_ROW");
+  if(!hex(k)||r?.key!==k||r.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"].includes(r.phase)||!v6SharedFileId(r.sourceIdentity?.id)||!hex(r.sourceStructure?.sha256)||["ID_OBSERVED","COPY_READBACK"].includes(r.phase)&&!v6SharedFileId(r.objectId)||r.phase==="NOT_SENT"&&(r.notSentReason!=="PRE_CALL_RECHECK_FAILED"||r.objectId!==undefined))throw Error("V6_NATIVE_CANDIDATE_PAGE_ROW");
   return {...r,currentSourceVerified:false,privateStructurePreviouslyRead:r.phase==="COPY_READBACK",publicAuthorized:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false,nativeBundleComplete:false};
  });
  if(!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal))throw Error("V6_NATIVE_CANDIDATE_PAGE_POINTER");
