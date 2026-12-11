@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source c3fd00a69db2a017eedb9d7d0618a529bd4437e2. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 4c00c7fc6abdbe4f833b29518075414e37483e55. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -157,8 +157,9 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
     const pn=S.canonical(np),sn=S.canonical(ns);rechecks.push(()=>{if(S.canonical(io.head(nq))!==pn||S.canonical(io.head(nq+"_binding"))!==sn)throw Error("V6_SHARED_NATIVE_ARTIFACT_SNAPSHOT_CHANGED");});
     if(withReceipts){const sharedNativeReceipts=Object.create(null);let sharedNativePending=0;
      for(const [k,j] of Object.entries(nh.state.rows)){
-      if(!j||j.key!==k||j.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(j.phase)||!id(j.sourceIdentity?.id)||!/^[a-f0-9]{64}$/.test(j.sourceStructure?.sha256||""))throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");
+      if(!j||j.key!==k||j.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"].includes(j.phase)||!id(j.sourceIdentity?.id)||!/^[a-f0-9]{64}$/.test(j.sourceStructure?.sha256||""))throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");
       if(j.phase==="DISPATCHED"){if(j.objectId!==undefined)throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");sharedNativePending++;continue;}
+      if(j.phase==="NOT_SENT"){if(j.objectId!==undefined||j.notSentReason!=="PRE_CALL_RECHECK_FAILED")throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");continue;}
       if(!id(j.objectId)||j.objectId===j.sourceIdentity.id||sharedNativeReceipts[j.objectId])throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");sharedNativeReceipts[j.objectId]=j;
      }
      artifactView={...artifactView,sharedNativeReceipts,sharedNativePending,sharedNativeRevision:nh.state.revision};
@@ -235,6 +236,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
   }
  }
  if(artifactView?.sharedNativeReceipts&&Object.keys(artifactView.sharedNativeReceipts).some(k=>["receipts","sharedReceipts","mirrorReceipts","nativeReceipts","evidenceReceipts","readingReceipts"].some(l=>artifactView[l]&&Object.prototype.hasOwnProperty.call(artifactView[l],k))))throw Error("V6_SHARED_NATIVE_ARTIFACT_COLLISION");
+ if(artifactView?.sharedReceipts&&Object.keys(artifactView.sharedReceipts).some(k=>["receipts","mirrorReceipts","nativeReceipts","evidenceReceipts","readingReceipts"].some(l=>artifactView[l]&&Object.prototype.hasOwnProperty.call(artifactView[l],k))))throw Error("V6_SHARED_ARTIFACT_COLLISION");
  return {verified,artifactView,catalogPins,recheck:()=>{for(const check of rechecks)check();return true;},...(auditPlacement?{placementRows}:{})};
 }
 

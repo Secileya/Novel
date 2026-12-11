@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source c3fd00a69db2a017eedb9d7d0618a529bd4437e2. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 4c00c7fc6abdbe4f833b29518075414e37483e55. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -925,8 +925,8 @@ function testV6NativePreservation(inspect,make,build,S){
 
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
-function v6NativeEvidencePlan(doc){
- if(!doc||!Array.isArray(doc.tabs)||!doc.tabs.length||typeof doc.documentId!=="string"||typeof doc.revisionId!=="string"||!doc.revisionId)throw Error("V6_EVIDENCE_TABS");
+function v6NativeEvidencePlan(doc,allowMissingRevision=false){
+ if(!doc||!Array.isArray(doc.tabs)||!doc.tabs.length||typeof doc.documentId!=="string"||(!allowMissingRevision&&(typeof doc.revisionId!=="string"||!doc.revisionId)))throw Error("V6_EVIDENCE_TABS");
  const images=[],unresolved=[];let nodes=0;
  function walk(v,path,depth){
   if(++nodes>500000||depth>100)throw Error("V6_EVIDENCE_STRUCTURE_LIMIT");
@@ -940,6 +940,7 @@ function v6NativeEvidencePlan(doc){
     else unresolved.push({locator:JSON.stringify(p),kind:"UNKNOWN_CONTENT_URI"});
     o[k]="TEMPORARY_URI_OMITTED";continue;
    }
+   if(k==="contentUrl"&&typeof x==="string"){unresolved.push({locator:JSON.stringify(p),kind:"UNKNOWN_CONTENT_URL"});o[k]="TEMPORARY_URI_OMITTED";continue;}
    if(k==="imageProperties"&&x&&typeof x==="object"&&typeof x.contentUri!=="string")unresolved.push({locator:JSON.stringify(p),kind:"IMAGE_URI_UNAVAILABLE"});
    if(["linkedContentReference","richLink","person","embeddedDrawingProperties","drawingProperties","equation","link"].includes(k))unresolved.push({locator:JSON.stringify(p),kind:k});
    o[k]=walk(x,p,depth+1);
@@ -2967,7 +2968,7 @@ function v6SafeVisibleProgress(m){
  return {revision:m.revision,phase:m.phase,snapshotObserved:m.phase==="LIVE"&&m.snapshotObserved===true,freshWholeScope:false};
 }
 function v6SafeSharedPreservationProgress(m){
- if(!m||!["RAW","NATIVE_TEXT","NATIVE_DOCX","NATIVE_PDF","NATIVE_XLSX","NATIVE_PPTX","NATIVE_SVG","NATIVE_COPY"].includes(m.representation)||typeof m.privateReadbackVerified!=="boolean"||typeof m.currentSourceVerified!=="boolean")return null;
+ if(!m||!["RAW","NATIVE_TEXT","NATIVE_DOCX","NATIVE_PDF","NATIVE_XLSX","NATIVE_PPTX","NATIVE_SVG","NATIVE_COPY","DOCS_STRUCTURE","DOCS_IMAGE","DOCS_REVISION_INDEX","DOCS_REVISION_DOCX","DOCS_EVIDENCE_BUNDLE"].includes(m.representation)||typeof m.privateReadbackVerified!=="boolean"||typeof m.currentSourceVerified!=="boolean")return null;
  return {representation:m.representation,privateReadbackVerified:m.privateReadbackVerified===true,currentSourceVerified:m.privateReadbackVerified===true&&m.currentSourceVerified===true,nativeOriginalVerified:false};
 }
 function createV6Runtime(env){
@@ -5688,33 +5689,41 @@ function v6SharedPreservationIdentity(m){
 function v6SharedPreservationApprovalIdentity(j){
  return v6SharedPreservationIdentity({id:j.sourceId,version:j.sourceVersion,name:j.sourceName,mime:j.sourceMime,parents:j.sourceParents,driveId:j.sourceDriveId});
 }
+function v6SharedOwnerNativeOptIn(cfg,inv,j){return j.sourceScope!=="OWNER_ONLY"||cfg.ownerNativePreservationApproved===true&&inv.ownerNativePreservationApproved===true;}
+function v6SharedPreservationScope(m,scope){
+ if(scope==="OWNER_ONLY")return !m.driveId&&m.parents.length===1&&["application/vnd.google-apps.spreadsheet","application/vnd.google-apps.presentation","application/vnd.google-apps.drawing"].includes(m.mime);
+ return scope==="v6_shared_visible"||!!m.driveId&&scope==="v6_shared_drive_"+m.driveId;
+}
 function v6SharedPreservationJobs(S,t){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),keys=["sourceId","sourceVersion","sourceName","sourceMime","sourceParents","sourceDriveId","sourceScope","representation","privateApproved","publicPlacementRequested"];
  if(!t||t.schema!==1||t.ownerApproved!==true||t.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!Number.isSafeInteger(t.revision)||t.revision<1||!hex(t.digest)||!Array.isArray(t.jobs)||t.jobs.length>512||Object.keys(t).some(k=>!["schema","ownerApproved","authority","revision","digest","jobs"].includes(k)))throw Error("V6_SHARED_PRESERVATION_CONTROL");
- const seen=new Set(),identities=new Map();
+ const seen=new Set(),identities=new Map(),bundleModes=new Map();
  return t.jobs.map(j=>{
-  if(!j||Object.keys(j).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(j,k))||j.privateApproved!==true||j.publicPlacementRequested!==false||j.sourceDriveId!==null&&!v6SharedDriveId(j.sourceDriveId))throw Error("V6_SHARED_PRESERVATION_APPROVAL");
+  const evidence=v6SharedEvidenceKind(j?.representation),bundle=j?.representation==="DOCS_EVIDENCE_BUNDLE",child=evidence&&["DOCS_IMAGE","DOCS_REVISION_DOCX"].includes(j.representation);
+  if(!j||Object.keys(j).length!==keys.length+(child?1:bundle?2:0)||keys.some(k=>!Object.prototype.hasOwnProperty.call(j,k))||child&&!Object.prototype.hasOwnProperty.call(j,"item")||bundle&&(typeof j.captureImages!=="boolean"||typeof j.captureRevisionExports!=="boolean")||j.privateApproved!==true||j.publicPlacementRequested!==false||j.sourceDriveId!==null&&!v6SharedDriveId(j.sourceDriveId))throw Error("V6_SHARED_PRESERVATION_APPROVAL");
   const m=v6SharedPreservationApprovalIdentity(j),scope=j.sourceScope;
-  if(scope!=="v6_shared_visible"&&(!m.driveId||scope!=="v6_shared_drive_"+m.driveId))throw Error("V6_SHARED_PRESERVATION_SCOPE");
+  if(!v6SharedPreservationScope(m,scope))throw Error("V6_SHARED_PRESERVATION_SCOPE");
   const r=v6SharedPreservationPlan(m).representations.find(r=>r.key===j.representation);
-  if(!r)throw Error("V6_SHARED_PRESERVATION_REPRESENTATION");
-  const source=S.canonical([m.id,m.version]),key=S.canonical([m.id,m.version,r.key]),identity=S.canonical(m);
+  if(evidence||bundle?(scope==="OWNER_ONLY"||m.mime!=="application/vnd.google-apps.document"||evidence&&!v6SharedEvidenceItem(j.representation,j.item)):!r||scope==="OWNER_ONLY"&&r.method==="DOWNLOAD")throw Error("V6_SHARED_PRESERVATION_REPRESENTATION");
+  const source=S.canonical([m.id,m.version]),key=S.canonical([m.id,m.version,j.representation,j.item||""]),identity=S.canonical(m);
   if(seen.has(key)||identities.has(source)&&identities.get(source)!==identity)throw Error("V6_SHARED_PRESERVATION_DUPLICATE_OR_CONFLICT");
+  if(evidence||bundle){const mode=bundle?"BUNDLE":"EXACT";if(bundleModes.has(source)&&bundleModes.get(source)!==mode)throw Error("V6_SHARED_EVIDENCE_BUNDLE_CONFLICT");bundleModes.set(source,mode);}
   seen.add(key);identities.set(source,identity);return {...j,sourceParents:j.sourceParents.slice()};
  });
 }
 function v6SharedPreservationSelect(S,jobs,table,old,digest){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
- const map=new Map();for(const j of jobs){const k=digest(S.canonical([j.sourceId,j.sourceVersion,j.representation]));if(!hex(k)||map.has(k))throw Error("V6_SHARED_PRESERVATION_CURSOR");map.set(k,j);}
+ const map=new Map();for(const j of jobs){const k=digest(S.canonical(v6SharedEvidenceKind(j.representation)?[j.sourceId,j.sourceVersion,j.representation,j.item||""]:[j.sourceId,j.sourceVersion,j.representation]));if(!hex(k)||map.has(k))throw Error("V6_SHARED_PRESERVATION_CURSOR");map.set(k,j);}
  if(!map.size)return null;
- const keys=[...map.keys()].sort(),last=old&&old.digest===table.digest&&old.revision===table.revision&&hex(old.lastKey)?old.lastKey:null,k=keys.find(x=>last===null||x>last)||keys[0];
- return {job:map.get(k),cursor:{digest:table.digest,revision:table.revision,lastKey:k}};
+ const keys=[...map.keys()].sort(),last=old&&old.digest===table.digest&&old.revision===table.revision&&hex(old.lastKey)?old.lastKey:null,next=keys.find(x=>last===null||x>last),k=next||keys[0],prev=last!==null&&Number.isSafeInteger(old.cycle)&&old.cycle>=0?old.cycle:0,cycle=last===null?0:next?prev:prev>=Number.MAX_SAFE_INTEGER-1?0:prev+1;
+ return {job:map.get(k),cursor:{digest:table.digest,revision:table.revision,lastKey:k,cycle}};
 }
-function v6SharedPreservationObservation(S,j,snapshot,meta){
+function v6SharedPreservationObservation(S,j,snapshot,meta,ownerOnly=false){
  const exact=v6SharedPreservationApprovalIdentity(j),same=(a,b)=>S.canonical(a)===S.canonical(b);
  if(!snapshot||snapshot.scope!==j.sourceScope||snapshot.complete!==true||!snapshot.row||snapshot.row.epoch!==snapshot.epoch||["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(snapshot.row.status))return null;
  const m=meta&&{...meta,parents:meta.parents||[]};
- if(!m||m.trashed!==false||m.canDownload!==true||!(m.driveId||m.ownedByMe===false||m.shared===true))return null;
+ if(!m||m.trashed!==false||m.canDownload!==true||!v6SharedPreservationScope(exact,j.sourceScope))return null;
+ if(j.sourceScope==="OWNER_ONLY"){if(m.ownedByMe!==true||m.shared!==false||m.driveId||ownerOnly!==true)return null;}else if(!(m.driveId||m.ownedByMe===false||m.shared===true))return null;
  if(!same(exact,v6SharedPreservationIdentity(snapshot.row))||!same(exact,v6SharedPreservationIdentity(m)))return null;
  // Actual provider capabilities, not a permission inferred from the census.
  const size=m.size===undefined||m.size===null?null:String(m.size);
@@ -5725,10 +5734,10 @@ function v6SharedPreservationStep(S,io,b,j){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),same=(a,b)=>S.canonical(a)===S.canonical(b),out=(status,extra={})=>({status,overall:"PARTIAL",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",publicAuthorized:false,canonSelected:false,nativeOriginalVerified:false,nativeBundleComplete:false,...extra});
  if(!b||b.approved!==true||b.scope!=="PRIVATE_ISOLATED"||![b.writerId,b.rootId,b.folderId,b.journalFolderId].every(v6SharedFileId)||new Set([b.rootId,b.folderId,b.journalFolderId]).size!==3||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>20*1024*1024||!j||j.privateApproved!==true||j.publicPlacementRequested!==false)throw Error("V6_SHARED_PRESERVATION_BINDING");
  const identity=v6SharedPreservationApprovalIdentity(j);
- if(j.sourceDriveId!==null&&!v6SharedDriveId(j.sourceDriveId)||j.sourceScope!=="v6_shared_visible"&&(!identity.driveId||j.sourceScope!=="v6_shared_drive_"+identity.driveId))throw Error("V6_SHARED_PRESERVATION_SCOPE");
+ if(j.sourceDriveId!==null&&!v6SharedDriveId(j.sourceDriveId)||!v6SharedPreservationScope(identity,j.sourceScope))throw Error("V6_SHARED_PRESERVATION_SCOPE");
  if([b.rootId,b.folderId,b.journalFolderId].includes(j.sourceId))throw Error("V6_SHARED_PRESERVATION_SOURCE_COLLISION");
  const p=v6SharedPreservationPlan(identity),r=p.representations.find(x=>x.key===j.representation);
- if(!r)return out("SHARED_FORMAT_REVIEW");
+ if(!r||j.sourceScope==="OWNER_ONLY"&&r.method==="DOWNLOAD")return out("SHARED_FORMAT_REVIEW");
  if(r.method==="COPY")return out("SHARED_NATIVE_COPY_REQUIRES_NATIVE_STEP");
  const key=io.digestText(S.canonical(["V6_SHARED_PRIVATE",b.writerId,b.rootId,b.folderId,j.sourceId,j.sourceVersion,r.key])),path="PRIVATE_SHARED/"+j.sourceId+"/"+j.sourceVersion+"/"+r.key+"."+r.ext,name="V6_SHARED_RAW_"+key+"."+r.ext,max=r.method==="EXPORT"?Math.min(b.maxBytes,8*1024*1024):b.maxBytes;
  if(!hex(key))throw Error("V6_SHARED_PRESERVATION_KEY");
@@ -5739,11 +5748,11 @@ function v6SharedPreservationStep(S,io,b,j){
   const snap=io.snapshot(j);
   let meta;try{meta=io.meta(j.sourceId);}catch(e){if(accessFailure(e))return null;throw e;}
   if(io.managed(meta)||!io.current())return null;
-  return v6SharedPreservationObservation(S,j,snap,meta);
+  return v6SharedPreservationObservation(S,j,snap,meta,j.sourceScope==="OWNER_ONLY"?io.ownerOnly(j.sourceId):false);
  }
  function assertBinding(){if(!io.current()||!io.checkBinding(b))throw Error("V6_SHARED_PRESERVATION_CONTROL_CHANGED");}
  function validRecord(x){
-  return x&&["WRITE_INTENT","PRIVATE_VERIFIED"].includes(x.status)&&Object.keys(expected).every(k=>same(x[k],expected[k]))&&v6SharedFileId(x.objectId)&&![b.rootId,b.folderId,b.journalFolderId,j.sourceId].includes(x.objectId)&&hex(x.sha256)&&Number.isSafeInteger(x.bytes)&&x.bytes>=0&&x.bytes<=max&&typeof x.sourceScope==="string"&&(x.sourceScope==="v6_shared_visible"||identity.driveId&&x.sourceScope==="v6_shared_drive_"+identity.driveId)&&
+  return x&&["WRITE_INTENT","PRIVATE_VERIFIED"].includes(x.status)&&Object.keys(expected).every(k=>same(x[k],expected[k]))&&v6SharedFileId(x.objectId)&&![b.rootId,b.folderId,b.journalFolderId,j.sourceId].includes(x.objectId)&&hex(x.sha256)&&Number.isSafeInteger(x.bytes)&&x.bytes>=0&&x.bytes<=max&&typeof x.sourceScope==="string"&&v6SharedPreservationScope(identity,x.sourceScope)&&(x.sourceScope==="OWNER_ONLY")===(j.sourceScope==="OWNER_ONLY")&&
    (x.status==="WRITE_INTENT"||typeof x.destinationVersion==="string"&&/^[0-9]{1,40}$/.test(x.destinationVersion));
  }
  function verifiedTarget(x){
@@ -5795,14 +5804,14 @@ function v6SharedPreservationStep(S,io,b,j){
  });
 }
 function v6SharedPreservationSnapshot(S,io,j){
- const scope=j.sourceScope,store=S.build(io,scope),h=store.loadKeys([j.sourceId]);
+ const scope=j.sourceScope==="OWNER_ONLY"?"v6_shared_visible":j.sourceScope,store=S.build(io,scope),h=store.loadKeys([j.sourceId]);
  if(!h)return null;
  const state=h.state,drive=scope.startsWith("v6_shared_drive_")?scope.slice(16):null;
  let roster=null,rosterPtr=null;
  if(drive){const r=S.build(io,"v6_shared_roster").loadKeys([drive]);if(!r)return null;roster=r.state;rosterPtr=r.ptr;}
  const evidence=v6VisibleScopeEvidence(state,scope,roster),same=(a,b)=>S.canonical(a)===S.canonical(b);
  if(!same(io.head(scope),h.ptr)||drive&&!same(io.head("v6_shared_roster"),rosterPtr))throw Error("V6_SHARED_PRESERVATION_SNAPSHOT_CHANGED");
- return {scope,complete:evidence.complete,epoch:state.epoch,row:state.rows[j.sourceId]||null};
+ return {scope:j.sourceScope,complete:evidence.complete,epoch:state.epoch,row:state.rows[j.sourceId]||null};
 }
 function v6SharedPreservationRequest(m,r,max){
  const planned=v6SharedPreservationPlan(m).representations.find(x=>x.key===r.key&&x.mime===r.mime&&x.method===r.method&&x.ext===r.ext);
@@ -5830,7 +5839,7 @@ function novelV6SharedPreservationLane_(cfg,budget){
    const artifacts=nsV6InventoryArtifactView_(inv,true).artifactView,exclusions=new Set([...v6RuntimeExcludedIds(cfg.bindings,inv,props),fixed.fileId,fixed.folderId,b.rootId]);
    const job=selection.job;
    const managed=m=>!m||exclusions.has(m.id)||(m.parents||[]).some(id=>exclusions.has(id))||!!createRuleCore().managedArtifact({...m,originMeta:{tags:m.appProperties||{}}},artifacts);
-   const authorize=j=>{if(!current())return false;const next=novelV6FixedControl_(k,budget,()=>held);return !!next&&next.digest===table.digest&&next.revision===table.revision&&v6SharedPreservationJobs(S,next).some(x=>same(x,j));};
+   const authorize=j=>{if(!current()||!v6SharedOwnerNativeOptIn(cfg,inv,j))return false;const next=novelV6FixedControl_(k,budget,()=>held);return !!next&&next.digest===table.digest&&next.revision===table.revision&&v6SharedPreservationJobs(S,next).some(x=>same(x,j));};
    const io={...base,lock:f=>f(),current,authorize,managed,snapshot:j=>v6SharedPreservationSnapshot(S,inventory,j),ownerOnly,
     readPrivate:(id,b)=>{const m=base.meta(id,true);if(!m)return null;if(m.id!==id||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[b.folderId])||!ownerOnly(id))throw Error("V6_SHARED_PRESERVATION_PRIVATE_READ_GUARD");return base.readPrivate(id,b);},
     readSource:(m,r,max)=>{const url=v6SharedPreservationRequest(m,r,max),res=budget.call("fetch",()=>UrlFetchApp.fetch(url,{method:"get",headers:{Authorization:"Bearer "+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false})),code=res.getResponseCode();budget.http(code,res.getAllHeaders());if(code!==200){const e=Error("V6_SHARED_SOURCE_HTTP_"+code);e.httpStatus=code;throw e;}return res.getContent();}
@@ -5842,9 +5851,14 @@ function novelV6SharedPreservationLane_(cfg,budget){
    if(job.representation==="NATIVE_COPY"){
     const native=buildV6NativeCopyCandidateJournal(S,{...storage,lock:f=>f()},{...b,allowInitialize:true}),transport=novelV6NativeCopyCandidateTransport_(budget);
     r=v6NativeCopyCandidateStep(S,{...io,...transport,lock:native.lock,get:native.get,put:native.put,reserve:()=>budget.reserve({fetch:55,drive:3,blob:15},8000)},b,job);
-   }else r=v6SharedPreservationStep(S,io,b,job);
+   }else if(job.representation==="DOCS_EVIDENCE_BUNDLE"){
+    if(!authorize(job))return {status:"SHARED_EVIDENCE_BUNDLE_APPROVAL_REVIEW",overall:"PARTIAL"};
+    const pick=v6SharedEvidenceBundleSelect(S,io,b,job,selection.cursor.cycle),child=pick.job;
+    r=v6SharedNativeEvidenceStep(S,{...io,...novelV6SharedEvidenceTransport_(budget),authorize:q=>same(q,child)&&authorize(job)},b,child);
+   }else if(v6SharedEvidenceKind(job.representation))r=v6SharedNativeEvidenceStep(S,{...io,...novelV6SharedEvidenceTransport_(budget)},b,job);
+   else r=v6SharedPreservationStep(S,io,b,job);
    // Return only bounded, non-identifying status to the ordinary runtime.
-   return {status:r.status,overall:"PARTIAL",sharedPreservationProgress:{representation:job.representation,privateReadbackVerified:r.privateReadbackVerified===true||r.privateStructureReadbackVerified===true&&r.nativeCopyLocationVerified===true,currentSourceVerified:r.currentSourceVerified===true,nativeOriginalVerified:false}};
+   return {status:r.status,overall:"PARTIAL",sharedPreservationProgress:{representation:r.representation||job.representation,privateReadbackVerified:r.privateReadbackVerified===true||r.privateStructureReadbackVerified===true&&r.nativeCopyLocationVerified===true,currentSourceVerified:r.currentSourceVerified===true,nativeOriginalVerified:false}};
   }finally{held=false;}
  });
 }
@@ -5858,7 +5872,7 @@ function testV6SharedPreservation(S){
  function fixture(j=job){
   const x={heads:new Map(),objects:new Map(),dest:new Map(),seq:0,alloc:0,reads:0,writes:0,targetReads:0,lock:false,approved:true,current:true,bound:true,managed:false,owner:true,complete:true,sourceAccess:true,raw:baseBytes.slice(),hook:null,writeHook:null,failWrite:false};
   x.storage={digest,lock:fn=>{if(x.lock)throw Error("nested");x.lock=true;try{return fn();}finally{x.lock=false;}},head:k=>x.heads.get(k)||null,setHead:(k,v)=>x.heads.set(k,clone(v)),put:(s,v)=>{const id="o"+(++x.seq);x.objects.set(id,v);return id;},get:k=>x.objects.get(k)};
-  x.meta={...v6SharedPreservationApprovalIdentity(j),ownedByMe:false,shared:true,trashed:false,canDownload:true,size:String(x.raw.length),modifiedTime:"2026-01-01T00:00:00Z",appProperties:{}};
+  x.meta={...v6SharedPreservationApprovalIdentity(j),ownedByMe:j.sourceScope==="OWNER_ONLY",shared:j.sourceScope!=="OWNER_ONLY",trashed:false,canDownload:true,size:String(x.raw.length),modifiedTime:"2026-01-01T00:00:00Z",appProperties:{}};
   if(j.sourceMime.startsWith("application/vnd.google-apps."))delete x.meta.size;
   x.row={...v6SharedPreservationApprovalIdentity(j),epoch:"e",status:"DISCOVERED_UNCLASSIFIED"};
   x.make=()=>{const journal=buildV6TransferJournal(S,x.storage,b,"v6_shared_preservation");x.journal=journal;
@@ -5915,6 +5929,11 @@ function testV6SharedPreservation(S){
  f=fixture(d);f.raw=[];ok("empty binary export not counted as preserved",f.step().status==="SHARED_REPRESENTATION_SIZE_REVIEW"&&f.writes===0);
  f=fixture({...job,sourceDriveId:"A",sourceParents:["A"],sourceScope:"v6_shared_drive_A"});delete f.meta.ownedByMe;delete f.meta.shared;ok("member-drive source with omitted owner flags allowed only on exact drive",f.step().status==="SHARED_RAW_PRIVATE_VERIFIED");
  const rq=v6SharedPreservationPlan({mime:doc,name:"x"}).representations[1],rawRep=v6SharedPreservationPlan({mime:"text/plain",name:"x.txt"}).representations[0];
+ const ownJob=asJob(sheet,"NATIVE_XLSX",{sourceName:"sheet",sourceScope:"OWNER_ONLY",sourceParents:["parent"]});
+ f=fixture(ownJob);ok("explicit owner native sheet export independently authorized",v6SharedPreservationJobs(S,{...table,jobs:[ownJob]}).length===1&&f.step().status==="SHARED_EXPORT_PRIVATE_VERIFIED");
+ f=fixture(ownJob);f.owner=false;ok("owner native export requires actual owner-only permissions",f.step().status==="SHARED_SOURCE_APPROVAL_OR_ACCESS_REVIEW"&&!f.reads&&!f.writes);
+ ok("owner native extra runtime and inventory opt-ins both required",v6SharedOwnerNativeOptIn({ownerNativePreservationApproved:true},{ownerNativePreservationApproved:true},ownJob)&&!v6SharedOwnerNativeOptIn({ownerNativePreservationApproved:true},{},ownJob)&&!v6SharedOwnerNativeOptIn({},{ownerNativePreservationApproved:true},ownJob)&&v6SharedOwnerNativeOptIn({}, {},job));
+ ok("owner-only extension excludes ordinary raw and Docs",fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...job,sourceScope:"OWNER_ONLY",sourceParents:["parent"]}]}))&&fails(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...d,sourceScope:"OWNER_ONLY",sourceParents:["parent"]}]})));
  ok("provider endpoint fixed by exact format mapping",v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},rq,1024)==="https://www.googleapis.com/drive/v3/files/source/export?mimeType="+encodeURIComponent(docx)&&v6SharedPreservationRequest({id:"source",mime:"text/plain",name:"x.txt"},rawRep,1024).endsWith("?alt=media&supportsAllDrives=true"));
  ok("export MIME injection and oversized bound rejected",fails(()=>v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},{...rq,mime:"text/html"},1024))&&fails(()=>v6SharedPreservationRequest({id:"source",mime:doc,name:"x"},rq,9*1024*1024)));
  f=fixture();const original=buildV6TransferJournal(S,f.storage,b),oldKey="b".repeat(64);original.lock(()=>original.put(oldKey,{key:oldKey,status:"WRITE_INTENT",objectId:"ordinary",sha256:"c".repeat(64)}));r=f.step();
@@ -5965,6 +5984,10 @@ function v6SharedPreservationReceiptPage(S,io,b,request){
  for(const k of selected){
   const r=h.state.rows[k],m=v6SharedPreservationIdentity(r?.sourceIdentity);
   const rep=v6SharedPreservationPlan(m).representations.find(x=>x.key===r.representation);
+  if(v6SharedEvidenceKind(r.representation)){
+   if(r.key!==k||!v6SharedEvidenceRecordValid(S,b,r)||v6SharedEvidenceKey(S,io.digest,b,{sourceId:r.sourceId,sourceVersion:r.sourceVersion,representation:r.representation,item:r.item})!==k)throw Error("V6_SHARED_EVIDENCE_RECEIPT_ROW");
+   page.push({...r,privateReadbackPreviouslyVerified:r.status==="PRIVATE_VERIFIED",currentSourceVerified:false,publicAuthorized:false,nativeOriginalVerified:false,nativeBundleComplete:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false});continue;
+  }
   if(!hex(k)||r.key!==k||r.sourceId!==m.id||r.sourceVersion!==m.version||r.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(r.status)||!rep||rep.method==="COPY"||rep.mime!==r.mime||r.name!=="V6_SHARED_RAW_"+k+"."+rep.ext||r.path!=="PRIVATE_SHARED/"+m.id+"/"+m.version+"/"+rep.key+"."+rep.ext||!hex(r.sha256)||!v6SharedFileId(r.objectId)||r.objectId===r.sourceId||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>20*1024*1024||r.status==="PRIVATE_VERIFIED"&&(typeof r.destinationVersion!=="string"||!/^[0-9]{1,40}$/.test(r.destinationVersion)))throw Error("V6_SHARED_RECEIPT_ROW");
   page.push({...r,privateReadbackPreviouslyVerified:r.status==="PRIVATE_VERIFIED",currentSourceVerified:false,publicAuthorized:false,nativeOriginalVerified:false,nativeBundleComplete:false});
  }
@@ -6105,7 +6128,7 @@ function v6NativeCopyCandidateStructure(m,doc,digest){
  const normalized=v6NativeCanonical(walk(input,0));
  if(normalized.length>8*1024*1024)throw Error("V6_NATIVE_CANDIDATE_STRUCTURE_BUDGET");
  const sha256=digest(normalized);if(!hex(sha256))throw Error("V6_NATIVE_CANDIDATE_STRUCTURE_DIGEST");
- return {kind,sha256,units,tabs,textUnits,objects,linked,temporaryUris,attachmentReviewRequired:objects>0||linked>0||temporaryUris>0,normalization:"EXACT_API_STRUCTURE_EXCEPT_TOP_LEVEL_FILE_ID_TITLE_REVISION_URL_AND_TEMPORARY_CONTENT_URI",completeAttachmentProof:false,completeRevisionProof:false,renderProof:false};
+ return {kind,sha256,units,tabs,textUnits,objects,linked,temporaryUris,...(kind==="DOCS"&&doc.suggestionsViewMode==="PREVIEW_WITHOUT_SUGGESTIONS"?{docsViewMode:"PREVIEW_WITHOUT_SUGGESTIONS"}:{}),attachmentReviewRequired:objects>0||linked>0||temporaryUris>0,normalization:"EXACT_API_STRUCTURE_EXCEPT_TOP_LEVEL_FILE_ID_TITLE_REVISION_URL_AND_TEMPORARY_CONTENT_URI",completeAttachmentProof:false,completeRevisionProof:false,renderProof:false};
 }
 function v6NativeCopyCandidateRevisionIndex(io,id,maxPages=16){
  if(!v6SharedFileId(id)||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>32)throw Error("V6_NATIVE_CANDIDATE_REVISION_INPUT");
@@ -6134,12 +6157,12 @@ function buildV6NativeCopyCandidateJournal(S,storage,b){
  function lock(f){if(held)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_NESTED");return storage.lock(()=>store.withPinnedManifest(()=>{held=true;try{if(!store.loadHeader()&&!storage.head(scope+"_binding")&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));storage.setHead(scope+"_binding",{digest:seal});}header();return f();}finally{held=false;}}));}
  function get(key){if(!hex(key))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_KEY");const h=header(),v=store.loadKeys([key]);if(!v||v.state.revision!==h.state.revision)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_RACE");return v.state.rows[key]||null;}
  function put(key,row){
-  const phases=["DISPATCHED","ID_OBSERVED","COPY_READBACK"];
+  const phases=["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"];
   if(!hex(key)||!row||row.key!==key||!phases.includes(row.phase)||!hex(row.sourceStructure?.sha256)||!id(row.sourceIdentity?.id)||!ver(row.sourceIdentity?.version)||row.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||row.name!=="V6_SHARED_NATIVE_"+key)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_ROW");
   const n=phases.indexOf(row.phase);
-  if(n===0&&("objectId" in row||"destinationVersion" in row||"copyStructure" in row)||n>=1&&(!id(row.objectId)||[row.sourceIdentity.id,b.rootId,b.folderId,b.journalFolderId].includes(row.objectId))||n===1&&("destinationVersion" in row||"copyStructure" in row)||n===2&&(!ver(row.destinationVersion)||!hex(row.copyStructure?.sha256)||typeof row.sourceCurrentAtReadback!=="boolean"))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_PHASE");
-  const h=header(),old=get(key),base=r=>{const x={...r};for(const k of ["phase","objectId","destinationVersion","copyStructure","sourceCurrentAtReadback"])delete x[k];return x;};
-  if(!old&&n!==0||old&&(!same(base(old),base(row))||n<phases.indexOf(old.phase)||n>phases.indexOf(old.phase)+1||old.objectId&&old.objectId!==row.objectId||old.phase==="COPY_READBACK"&&!same(old,row)))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_IMMUTABLE");
+  if((n===0||n===3)&&("objectId" in row||"destinationVersion" in row||"copyStructure" in row)||[1,2].includes(n)&&(!id(row.objectId)||[row.sourceIdentity.id,b.rootId,b.folderId,b.journalFolderId].includes(row.objectId))||n===1&&("destinationVersion" in row||"copyStructure" in row)||n===2&&(!ver(row.destinationVersion)||!hex(row.copyStructure?.sha256)||typeof row.sourceCurrentAtReadback!=="boolean")||n===3&&row.notSentReason!=="PRE_CALL_RECHECK_FAILED"||n!==3&&"notSentReason" in row)throw Error("V6_NATIVE_CANDIDATE_JOURNAL_PHASE");
+  const h=header(),old=get(key),base=r=>{const x={...r};for(const k of ["phase","objectId","destinationVersion","copyStructure","sourceCurrentAtReadback","notSentReason"])delete x[k];return x;};
+  if(!old&&n!==0||old&&(!same(base(old),base(row))||!(old.phase===row.phase||old.phase==="DISPATCHED"&&["ID_OBSERVED","NOT_SENT"].includes(row.phase)||old.phase==="ID_OBSERVED"&&row.phase==="COPY_READBACK")||old.objectId&&old.objectId!==row.objectId||["COPY_READBACK","NOT_SENT"].includes(old.phase)&&!same(old,row)))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_IMMUTABLE");
   if(old&&same(old,row))return;
   store.transactionKeys(h.state.revision,[key],s=>{s.rows[key]=row;s.revision++;return s;});
   if(!same(get(key),row))throw Error("V6_NATIVE_CANDIDATE_JOURNAL_READBACK");
@@ -6180,7 +6203,8 @@ function v6NativeCopyCandidateStep(S,io,b,j){
  return io.lock(()=>{
   if(!allowed())return out("NATIVE_CANDIDATE_APPROVAL_REVIEW");
   let prior=io.get(key);
-  if(prior&&(prior.key!==key||prior.name!==name||prior.authority!==authority||!same(prior.sourceIdentity,m)||prior.sourceScope!==j.sourceScope||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(prior.phase)||!hex(prior.sourceStructure?.sha256)))throw Error("V6_NATIVE_CANDIDATE_INTENT_MISMATCH");
+  if(prior&&(prior.key!==key||prior.name!==name||prior.authority!==authority||!same(prior.sourceIdentity,m)||prior.sourceScope!==j.sourceScope||!["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"].includes(prior.phase)||!hex(prior.sourceStructure?.sha256)))throw Error("V6_NATIVE_CANDIDATE_INTENT_MISMATCH");
+  if(prior?.phase==="NOT_SENT")return out("NATIVE_CANDIDATE_NOT_SENT_REVIEW");
   let initial=observe();
   if(!prior){
    if(!initial)return out("NATIVE_CANDIDATE_SOURCE_REVIEW");
@@ -6192,7 +6216,11 @@ function v6NativeCopyCandidateStep(S,io,b,j){
    const again=candidates();if(!again||again.length)return out("NATIVE_CANDIDATE_UNBOUND_OR_COLLISION_REVIEW");
    prior={key,name,authority,sourceIdentity:m,sourceScope:j.sourceScope,sourceStructure:proof,sourceObservation:initial,phase:"DISPATCHED"};
    io.put(key,prior);if(!same(io.get(key),prior))throw Error("V6_NATIVE_CANDIDATE_INTENT_READBACK");
-   if(!same(initial,observe()))return out("NATIVE_CANDIDATE_DISPATCH_NOT_RETRIED");
+   if(!same(initial,observe())){
+    const stopped={...prior,phase:"NOT_SENT",notSentReason:"PRE_CALL_RECHECK_FAILED"};
+    io.put(key,stopped);if(!same(io.get(key),stopped))throw Error("V6_NATIVE_CANDIDATE_NOT_SENT_READBACK");
+    return out("NATIVE_CANDIDATE_NOT_SENT_REVIEW");
+   }
    // The provider allocates the copy ID. Never call copy again after DISPATCHED.
    const copied=io.copy(m.id,{name,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6NativeCandidate:key}});
    if(!copied||!id(copied.id)||[m.id,b.rootId,b.folderId,b.journalFolderId].includes(copied.id))return out("NATIVE_CANDIDATE_COPY_RESPONSE_UNCERTAIN");
@@ -6207,7 +6235,7 @@ function v6NativeCopyCandidateStep(S,io,b,j){
   if(!id(prior.objectId)||[m.id,b.rootId,b.folderId,b.journalFolderId].includes(prior.objectId))throw Error("V6_NATIVE_CANDIDATE_INTENT_ID");
   const t=target(prior.objectId);
   if(!t||prior.phase==="COPY_READBACK"&&prior.destinationVersion!==t.version)return out("NATIVE_CANDIDATE_PRIVATE_LOCATION_OR_VERSION_REVIEW",{objectId:prior.objectId});
-  let proof;try{proof=getStructure({id:t.id,mime:t.mime});}catch(e){if(access(e))return out("NATIVE_CANDIDATE_COPY_STRUCTURE_ACCESS_REVIEW",{objectId:t.id});throw e;}
+  let proof;try{proof=getStructure({id:t.id,mime:t.mime,...(prior.sourceStructure.docsViewMode?{docsViewMode:prior.sourceStructure.docsViewMode}:{})});}catch(e){if(access(e))return out("NATIVE_CANDIDATE_COPY_STRUCTURE_ACCESS_REVIEW",{objectId:t.id});throw e;}
   if(!same(t,target(t.id)))return out("NATIVE_CANDIDATE_COPY_CHANGED",{objectId:t.id});
   const now=observe(),current=!!now&&same(prior.sourceObservation,now)&&(!initial||same(initial,now));
   if(prior.phase==="COPY_READBACK"&&!same(prior.copyStructure,proof))return out("NATIVE_CANDIDATE_COPY_STRUCTURE_CHANGED",{objectId:t.id});
@@ -6260,6 +6288,7 @@ function testV6NativeCopyCandidate(S){
  f=fixture();f.hook=()=>{f.meta.version="8";};ok("source race before dispatch rejected",f.step().status==="NATIVE_CANDIDATE_SOURCE_CHANGED"&&!f.copies);
  f=fixture();f.hook=()=>{f.approved=false;};ok("approval race before dispatch rejected",f.step().status==="NATIVE_CANDIDATE_SOURCE_CHANGED"&&!f.copies);
  f=fixture();f.findComplete=false;ok("incomplete search prevents copy",f.step().status==="NATIVE_CANDIDATE_UNBOUND_OR_COLLISION_REVIEW"&&!f.copies);
+ f=fixture();{const original=f.make();const put=original.put;original.put=(k,v)=>{put(k,v);if(v.phase==="DISPATCHED")f.meta.version="8";};r=v6NativeCopyCandidateStep(S,original,b,job);ok("live pre-call rejection durably records known not sent",r.status==="NATIVE_CANDIDATE_NOT_SENT_REVIEW"&&f.copies===0&&Object.values(f.records())[0].phase==="NOT_SENT");f.meta.version="7";ok("known not sent terminal record never auto retries",f.step().status==="NATIVE_CANDIDATE_NOT_SENT_REVIEW"&&f.copies===0);}
  f=fixture();f.failCopy=true;ok("lost response keeps dispatched journal",fail(f.step)&&Object.values(f.records())[0].phase==="DISPATCHED"&&f.copies===1);
  f.failCopy=false;r=f.step();ok("lost response recovered only existing copy",r.currentSourceVerified&&f.copies===1);
  f=fixture();f.failCopy=true;fail(f.step);f.dest.clear();ok("uncertain absent never retries",f.step().status==="NATIVE_CANDIDATE_DISPATCH_UNCERTAIN_NO_RETRY"&&f.copies===1);
@@ -6309,7 +6338,14 @@ function createV6NativeCopyCandidateTransport(s,budget){
  }
  function structure(m){
   const k=id(m.id),kind=v6NativeCopyKind(m.mime);
-  if(kind==="DOCS")return get("https://docs.googleapis.com/v1/documents/"+k+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE");
+  if(kind==="DOCS"){
+   const base="https://docs.googleapis.com/v1/documents/"+k+"?includeTabsContent=true&suggestionsViewMode=",preview="PREVIEW_WITHOUT_SUGGESTIONS";
+   if(m.docsViewMode!==undefined&&m.docsViewMode!==preview)throw Error("V6_NATIVE_TRANSPORT_DOCS_VIEW_MODE");
+   const readPreview=()=>{const d=get(base+preview);if(d?.suggestionsViewMode!==preview)throw Error("V6_NATIVE_TRANSPORT_DOCS_VIEW_MODE_UNVERIFIED");return d;};
+   if(m.docsViewMode===preview)return readPreview();
+   try{return get(base+"SUGGESTIONS_INLINE");}
+   catch(e){if(e?.v5Deferred||e?.httpStatus!==403)throw e;return readPreview();}
+  }
   if(kind==="SHEETS")return get("https://sheets.googleapis.com/v4/spreadsheets/"+k+"?includeGridData=true");
   if(kind==="SLIDES")return get("https://slides.googleapis.com/v1/presentations/"+k);
   throw Error("V6_NATIVE_TRANSPORT_FORMAT");
@@ -6346,7 +6382,7 @@ function v6NativeCopyCandidateReceiptPage(S,io,b,request){
  if(!h||!same(h.ptr,ptr)||h.state.binding!==expected)throw Error("V6_NATIVE_CANDIDATE_PAGE_POINTER");
  const keys=Object.keys(h.state.rows).sort().filter(k=>request.after===null||k>request.after),selected=keys.slice(0,request.limit),page=selected.map(k=>{
   const r=h.state.rows[k];
-  if(!hex(k)||r?.key!==k||r.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(r.phase)||!v6SharedFileId(r.sourceIdentity?.id)||!hex(r.sourceStructure?.sha256)||r.phase!=="DISPATCHED"&&!v6SharedFileId(r.objectId))throw Error("V6_NATIVE_CANDIDATE_PAGE_ROW");
+  if(!hex(k)||r?.key!==k||r.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK","NOT_SENT"].includes(r.phase)||!v6SharedFileId(r.sourceIdentity?.id)||!hex(r.sourceStructure?.sha256)||["ID_OBSERVED","COPY_READBACK"].includes(r.phase)&&!v6SharedFileId(r.objectId)||r.phase==="NOT_SENT"&&(r.notSentReason!=="PRE_CALL_RECHECK_FAILED"||r.objectId!==undefined))throw Error("V6_NATIVE_CANDIDATE_PAGE_ROW");
   return {...r,currentSourceVerified:false,privateStructurePreviouslyRead:r.phase==="COPY_READBACK",publicAuthorized:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false,nativeBundleComplete:false};
  });
  if(!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal))throw Error("V6_NATIVE_CANDIDATE_PAGE_POINTER");
@@ -6369,7 +6405,17 @@ function testV6NativeCandidateTransport(){
  ok("copy key mismatch refused",fail(()=>io.copy("source",{...req,appProperties:{...req.appProperties,novelV6NativeCandidate:"b".repeat(64)}})));
  payload={revisions:[]};io.revisions("source","a+b/");ok("revision cursor encoded",calls.at(-1).u.endsWith("pageToken=a%2Bb%2F"));
  ok("arbitrary endpoint or id refused",fail(()=>io.structure({id:"../../x",mime:"application/vnd.google-apps.document"}))&&fail(()=>io.structure({id:"source",mime:"text/plain"})));
- code=403;let denied=false;try{io.structure({id:"source",mime:"application/vnd.google-apps.document"});}catch(e){denied=e.httpStatus===403;}ok("provider denial stays error",denied);code=200;size=9*1024*1024;
+ code=403;let denied=false;try{io.structure({id:"source",mime:"application/vnd.google-apps.document"});}catch(e){denied=e.httpStatus===403;}ok("provider denial stays error",denied);code=200;
+ const fallbackCalls=[],preview="PREVIEW_WITHOUT_SUGGESTIONS",DOC="application/vnd.google-apps.document";let fallbackCode=403,previewMode=preview,quota=false;
+ const fallback=createV6NativeCopyCandidateTransport({token:()=>"synthetic",fetch:(u,o)=>{fallbackCalls.push(u);if(quota)throw Object.assign(Error("quota"),{v5Deferred:true});return {getResponseCode:()=>u.endsWith(preview)?200:fallbackCode,getAllHeaders:()=>({}),getContent:()=>({length:2}),getContentText:()=>JSON.stringify({documentId:"source",suggestionsViewMode:previewMode,tabs:[{tabProperties:{tabId:"tab"},documentTab:{body:{content:[]}}}]})};}},{call:(k,f)=>f(),http:()=>{}});
+ const doc=fallback.structure({id:"source",mime:DOC});ok("403 inline reader falls back only to verified base preview",doc.suggestionsViewMode===preview&&fallbackCalls.length===2&&fallbackCalls[0].endsWith("SUGGESTIONS_INLINE")&&fallbackCalls[1].endsWith(preview));
+ const proof=v6NativeCopyCandidateStructure({id:"source",mime:DOC},doc,s=>"a".repeat(64));ok("preview proof records actual visibility mode",proof.docsViewMode===preview&&!proof.completeAttachmentProof);
+ fallbackCalls.length=0;fallback.structure({id:"source",mime:DOC,docsViewMode:preview});ok("matching copy read uses exact source preview mode",fallbackCalls.length===1&&fallbackCalls[0].endsWith(preview));
+ fallbackCode=404;fallbackCalls.length=0;ok("404 does not trigger fallback",fail(()=>fallback.structure({id:"source",mime:DOC}))&&fallbackCalls.length===1);
+ quota=true;fallbackCalls.length=0;ok("quota deferral does not trigger fallback",fail(()=>fallback.structure({id:"source",mime:DOC}))&&fallbackCalls.length===1);quota=false;fallbackCode=403;previewMode="UNREPORTED";
+ ok("unverified preview mode not accepted",fail(()=>fallback.structure({id:"source",mime:DOC})));
+ ok("arbitrary suggestions view mode rejected",fail(()=>fallback.structure({id:"source",mime:DOC,docsViewMode:"PREVIEW_SUGGESTIONS_ACCEPTED"})));
+ size=9*1024*1024;
  ok("bounded response before parse",fail(()=>io.structure({id:"source",mime:"application/vnd.google-apps.document"})));
  return out;
 }
@@ -6401,6 +6447,269 @@ function testV6NativeCandidateArtifact(S){
  ok("private receipt shows historical ID without live or complete proof",!!found&&found.page[0].objectId==="copy"&&!found.page[0].currentSourceVerified&&!found.page[0].nativeBundleComplete);
  j.lock(()=>j.put(key,{...row,phase:"COPY_READBACK",objectId:"copy",destinationVersion:"1",copyStructure:{sha256:"b".repeat(64)},sourceCurrentAtReadback:true}));
  ok("private review pin invalidated by readback transition",fail(()=>v6NativeCopyCandidateReceiptPage(S,storage,b,{bucket:found.bucket,limit:200,after:null,pin:found.pin})));
+ const stoppedKey="2".repeat(64),stopped={...row,key:stoppedKey,name:"V6_SHARED_NATIVE_"+stoppedKey,sourceIdentity:{...m,id:"source2"},phase:"DISPATCHED"};
+ j.lock(()=>{j.put(stoppedKey,stopped);j.put(stoppedKey,{...stopped,phase:"NOT_SENT",notSentReason:"PRE_CALL_RECHECK_FAILED"});});
+ const stoppedView=readV6ArtifactBindings(S,cfg,env,true);ok("proven not-sent row does not block claim and has no artifact ID",stoppedView.artifactView.sharedNativePending===0&&Object.keys(stoppedView.artifactView.sharedNativeReceipts).length===1);
+ ok("not-sent row cannot be altered to observed ID",j.lock(()=>fail(()=>j.put(stoppedKey,{...stopped,phase:"ID_OBSERVED",objectId:"madeUp"}))));
  heads.delete("v6_shared_native_copy_binding");ok("missing seal refuses artifact view",fail(()=>readV6ArtifactBindings(S,cfg,env,true)));
+ return out;
+}
+
+
+/* novel_sync_v6/shared_native_evidence.gs */
+/* Explicit shared Docs evidence jobs. Reuses the private shared blob journal,
+ * never a public stage. Provider-rendered image bytes are not original uploads.
+ * Revision index completeness is API pagination only, not full history. */
+function v6SharedEvidenceKind(k){return ["DOCS_STRUCTURE","DOCS_IMAGE","DOCS_REVISION_INDEX","DOCS_REVISION_DOCX"].includes(k);}
+function v6SharedEvidenceItem(kind,item){
+ if(!v6SharedEvidenceKind(kind))return false;
+ if(kind==="DOCS_STRUCTURE"||kind==="DOCS_REVISION_INDEX")return item===undefined||item==="";
+ if(kind==="DOCS_REVISION_DOCX")return v6SharedFileId(item);
+ if(typeof item!=="string"||item.length>4096)return false;
+ try{const p=JSON.parse(item);return Array.isArray(p)&&p.length>3&&p.length<=101&&p.every(x=>typeof x==="string"&&x.length<=1024)&&JSON.stringify(p)===item&&p.at(-1)==="contentUri"&&p.at(-2)==="imageProperties"&&p.some(x=>x==="inlineObjects"||x==="positionedObjects");}catch(e){return false;}
+}
+function v6SharedEvidenceMime(kind,mime){
+ const map={DOCS_STRUCTURE:["application/json"],DOCS_REVISION_INDEX:["application/json"],DOCS_REVISION_DOCX:["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],DOCS_IMAGE:["image/png","image/jpeg","image/gif","image/webp"]};
+ return Object.prototype.hasOwnProperty.call(map,kind)&&map[kind].includes(mime);
+}
+function v6SharedEvidenceExt(mime){return ({"application/json":"json","application/vnd.openxmlformats-officedocument.wordprocessingml.document":"docx","image/png":"png","image/jpeg":"jpg","image/gif":"gif","image/webp":"webp"})[mime];}
+function v6SharedEvidenceKey(S,digest,b,j){
+ return digest(S.canonical(["V6_SHARED_DOCS_EVIDENCE",b.writerId,b.rootId,b.folderId,j.sourceId,j.sourceVersion,j.representation,j.item||""]));
+}
+function v6SharedEvidenceRecordValid(S,b,r){
+ const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),m=v6SharedPreservationIdentity(r?.sourceIdentity),ext=v6SharedEvidenceExt(r.mime);
+ if(!r||!hex(r.key)||r.sourceId!==m.id||r.sourceVersion!==m.version||m.mime!=="application/vnd.google-apps.document"||!v6SharedPreservationScope(m,r.sourceScope)||r.sourceScope==="OWNER_ONLY"||r.authority!=="SHARED_PRIVATE_PRESERVATION_ONLY"||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(r.status)||!v6SharedEvidenceItem(r.representation,r.item)||!v6SharedEvidenceMime(r.representation,r.mime)||r.name!=="V6_SHARED_EVIDENCE_"+r.key+"."+ext||r.path!=="PRIVATE_SHARED/"+m.id+"/"+m.version+"/EVIDENCE/"+r.representation+"_"+r.key+"."+ext||!v6SharedFileId(r.objectId)||[m.id,b.rootId,b.folderId,b.journalFolderId].includes(r.objectId)||!hex(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||r.bytes>8*1024*1024||!r.summary||S.canonical(r.summary).length>131072||r.status==="PRIVATE_VERIFIED"&&!/^[0-9]{1,40}$/.test(r.destinationVersion||""))return false;
+ return true;
+}
+function v6SharedEvidenceRead(S,io,j,m,max){
+ const kind=j.representation,item=j.item||"",DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document",out=(status,more={})=>({status,...more});
+ let bytes,mime,summary;
+ if(kind==="DOCS_STRUCTURE"||kind==="DOCS_IMAGE"){
+  const doc=io.structure(m),proof=v6NativeCopyCandidateStructure(m,doc,io.digestText),plan=v6NativeEvidencePlan(doc,true);
+  // No provider content capability URI in the persisted JSON or summary.
+  summary={structureSha256:proof.sha256,docsRevision:typeof doc.revisionId==="string"&&doc.revisionId?doc.revisionId:null,apiTabs:proof.tabs,docsViewMode:["SUGGESTIONS_INLINE","PREVIEW_WITHOUT_SUGGESTIONS","PREVIEW_SUGGESTIONS_ACCEPTED"].includes(doc.suggestionsViewMode)?doc.suggestionsViewMode:"UNREPORTED",suggestionHistoryVerified:false};
+  if(kind==="DOCS_STRUCTURE"){
+   summary={...summary,imageLocators:plan.images.map(x=>x.locator),unresolved:plan.unresolved,representation:"SANITIZED_ALL_TABS_API_JSON_NOT_RENDER_OR_NATIVE_HISTORY"};
+   mime="application/json";bytes=io.encode(S.canonical(plan.sanitized));
+  }else{
+   const images=plan.images.filter(x=>x.locator===item);
+   if(images.length!==1||!v6NativeEvidenceImageUrl(images[0].uri))return out("SHARED_EVIDENCE_IMAGE_URI_REVIEW");
+   const image=io.image(images[0].uri,max);
+   if(!image||!v6SharedEvidenceMime(kind,image.mime)||!image.bytes||v6ImageSignature(image.bytes,image.mime)!==true)return out("SHARED_EVIDENCE_IMAGE_FORMAT_REVIEW");
+   mime=image.mime;bytes=image.bytes;summary={...summary,locator:item,representation:"DOCS_RENDERED_IMAGE_NOT_ORIGINAL_UPLOAD",signatureVerified:true};
+  }
+ }else if(kind==="DOCS_REVISION_INDEX"){
+  const index=v6NativeCopyCandidateRevisionIndex(io,m.id);
+  if(index.apiPagesComplete!==true)return out("SHARED_EVIDENCE_REVISION_PAGES_REVIEW");
+  summary={revisionIds:index.rows.map(r=>r.id),apiPagesComplete:true,providerHistoryMayBeIncomplete:true,revisionContentVerified:false};
+  mime="application/json";bytes=io.encode(S.canonical({sourceId:m.id,sourceVersion:m.version,...index}));
+ }else if(kind==="DOCS_REVISION_DOCX"){
+  const revision=io.revision(m.id,item),url=revision?.exportLinks?.[DOCX];
+  if(!revision||revision.id!==item||!v6NativeRevisionUrl(url,m.id,item))return out("SHARED_EVIDENCE_REVISION_LINK_REVIEW");
+  bytes=io.revisionBytes(url,m.id,item,max);mime=DOCX;
+  if(!bytes||bytes.length<4||[80,75,3,4].some((v,i)=>(bytes[i]&255)!==v))return out("SHARED_EVIDENCE_REVISION_FORMAT_REVIEW");
+  summary={revisionId:item,representation:"AVAILABLE_REVISION_DOCX_EXPORT_NOT_NATIVE_HISTORY",providerHistoryMayBeIncomplete:true};
+ }else throw Error("V6_SHARED_EVIDENCE_KIND");
+ if(!bytes||!Number.isSafeInteger(bytes.length)||bytes.length<1||bytes.length>max||S.canonical(summary).length>131072)return out("SHARED_EVIDENCE_SIZE_REVIEW");
+ const sha256=io.digestBytes(bytes);if(!/^[a-f0-9]{64}$/.test(sha256))throw Error("V6_SHARED_EVIDENCE_HASH");
+ if(kind==="DOCS_IMAGE"||kind==="DOCS_REVISION_DOCX"){
+  const d=io.auditBinary(bytes,mime);
+  if(!d||d.authority!=="PRIVATE_DIAGNOSTIC_ONLY"||d.complete!==false||d.sha256!==sha256||d.bytes!==bytes.length||d.mime!==mime||typeof d.status!=="string"||!/^[A-Z][A-Z0-9_]{0,79}$/.test(d.status))throw Error("V6_SHARED_EVIDENCE_BINARY_DIAGNOSTIC");
+  summary.binaryDiagnostic={status:d.status,sha256,bytes:bytes.length,mime,complete:false,crcVerified:d.crcVerified===true,signatureVerified:d.signatureVerified===true};
+ }
+ return out("SHARED_EVIDENCE_CAPTURED",{bytes,mime,summary,sha256});
+}
+function v6SharedNativeEvidenceStep(S,io,b,j){
+ const same=(a,z)=>S.canonical(a)===S.canonical(z),m=v6SharedPreservationApprovalIdentity(j),item=j.item||"",kind=j.representation,out=(status,extra={})=>({status,overall:"PARTIAL",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",publicAuthorized:false,canonSelected:false,nativeOriginalVerified:false,nativeBundleComplete:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false,...extra});
+ if(!b||b.approved!==true||b.scope!=="PRIVATE_ISOLATED"||![b.writerId,b.rootId,b.folderId,b.journalFolderId].every(v6SharedFileId)||new Set([b.rootId,b.folderId,b.journalFolderId,m.id]).size!==4||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>20*1024*1024||j.privateApproved!==true||j.publicPlacementRequested!==false||m.mime!=="application/vnd.google-apps.document"||!v6SharedPreservationScope(m,j.sourceScope)||j.sourceScope==="OWNER_ONLY"||!v6SharedEvidenceItem(kind,j.item))throw Error("V6_SHARED_EVIDENCE_APPROVAL");
+ const max=Math.min(b.maxBytes,8*1024*1024),key=v6SharedEvidenceKey(S,io.digestText,b,j);
+ if(!/^[a-f0-9]{64}$/.test(key))throw Error("V6_SHARED_EVIDENCE_KEY");
+ const access=e=>!e?.v5Deferred&&[403,404].includes(Number(e?.httpStatus||e?.statusCode||e?.code));
+ function allowed(){return io.current()===true&&io.checkBinding(b)===true&&io.authorize(j)===true;}
+ function observe(){
+  if(!allowed())return null;const snap=io.snapshot(j);let meta;
+  try{meta=io.meta(m.id);}catch(e){if(access(e))return null;throw e;}
+  if(io.managed(meta)||!allowed())return null;
+  return v6SharedPreservationObservation(S,j,snap,meta);
+ }
+ function target(r){
+  if(!allowed())throw Error("V6_SHARED_EVIDENCE_CONTROL_CHANGED");
+  const o=io.readPrivate(r.objectId,b);
+  if(o===null)return null;const t=o?.meta;
+  if(!t||t.id!==r.objectId||t.name!==r.name||t.mime!==r.mime||!/^[0-9]{1,40}$/.test(t.version||"")||t.ownedByMe!==true||t.shared!==false||t.trashed!==false||t.driveId||!same(t.parents,[b.folderId])||t.appProperties?.novelV6Writer!==b.writerId||t.appProperties?.novelV6Intent!==key||io.ownerOnly(t.id)!==true||!o.bytes||o.bytes.length!==r.bytes||io.digestBytes(o.bytes)!==r.sha256||r.status==="PRIVATE_VERIFIED"&&r.destinationVersion!==t.version)throw Error("V6_SHARED_EVIDENCE_READBACK_MISMATCH");
+  return t;
+ }
+ function finish(r,t,first,recovered){
+  if(!allowed())throw Error("V6_SHARED_EVIDENCE_CONTROL_CHANGED");
+  const next={...r,status:"PRIVATE_VERIFIED",destinationVersion:t.version};io.putJournal(key,next);
+  if(!same(io.getJournal(key),next))throw Error("V6_SHARED_EVIDENCE_RECEIPT_READBACK");
+  const last=observe(),currentSourceVerified=!!last&&same(first,last);
+  return out(currentSourceVerified?"SHARED_EVIDENCE_PRIVATE_VERIFIED":"SHARED_EVIDENCE_HISTORICAL_REVIEW",{key,objectId:next.objectId,representation:kind,privateReadbackVerified:true,currentSourceVerified,recovered,receipt:next});
+ }
+ return io.lock(()=>{
+  const first=observe();if(!first)return out("SHARED_EVIDENCE_SOURCE_REVIEW");
+  let prior=io.getJournal(key);
+  if(prior){
+   if(!v6SharedEvidenceRecordValid(S,b,prior)||prior.key!==key||!same(prior.sourceIdentity,m)||prior.sourceScope!==j.sourceScope||prior.representation!==kind||prior.item!==item||prior.bytes>max)throw Error("V6_SHARED_EVIDENCE_INTENT_MISMATCH");
+   const t=target(prior);if(t)return finish(prior,t,first,true);
+   if(prior.status==="PRIVATE_VERIFIED")throw Error("V6_SHARED_EVIDENCE_VERIFIED_MISSING");
+  }
+  io.reserve("SOURCE_READ");let data;
+  try{data=v6SharedEvidenceRead(S,io,j,m,max);}catch(e){if(access(e))return out("SHARED_EVIDENCE_ACCESS_REVIEW");throw e;}
+  if(data.status!=="SHARED_EVIDENCE_CAPTURED")return out(data.status);
+  if(!same(first,observe()))return out("SHARED_EVIDENCE_SOURCE_CHANGED");
+  const {bytes,mime,summary,sha256}=data,ext=v6SharedEvidenceExt(mime);
+  if(prior&&(prior.mime!==mime||prior.sha256!==sha256||prior.bytes!==bytes.length||!same(prior.summary,summary)))return out("SHARED_EVIDENCE_INTENT_BYTES_CHANGED_REVIEW");
+  if(!prior){
+   const objectId=io.allocateId(b);
+   prior={key,sourceId:m.id,sourceVersion:m.version,sourceIdentity:m,sourceScope:j.sourceScope,representation:kind,item,mime,path:"PRIVATE_SHARED/"+m.id+"/"+m.version+"/EVIDENCE/"+kind+"_"+key+"."+ext,name:"V6_SHARED_EVIDENCE_"+key+"."+ext,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",objectId,sha256,bytes:bytes.length,summary,status:"WRITE_INTENT"};
+   if(!v6SharedEvidenceRecordValid(S,b,prior))throw Error("V6_SHARED_EVIDENCE_INTENT");
+   io.putJournal(key,prior);if(!same(io.getJournal(key),prior))throw Error("V6_SHARED_EVIDENCE_INTENT_READBACK");
+  }
+  if(!same(first,observe()))return out("SHARED_EVIDENCE_WRITE_RECHECK");
+  io.reserve("WRITE_AND_READBACK");io.createPrivate(prior,bytes,b);
+  const t=target(prior);if(!t)return out("SHARED_EVIDENCE_READBACK_PENDING");
+  return finish(prior,t,first,false);
+ });
+}
+function createV6SharedEvidenceTransport(s,budget){
+ const id=x=>{if(!v6SharedFileId(x))throw Error("V6_SHARED_EVIDENCE_TRANSPORT_ID");return encodeURIComponent(x);},root="https://www.googleapis.com/drive/v3/files/";
+ function get(url,auth,cap){
+  let r;try{r=budget.call("fetch",()=>s.fetch(url,{method:"get",headers:auth?{Authorization:"Bearer "+s.token()}:{},followRedirects:false,muteHttpExceptions:true}));}catch(e){if(e?.v5Deferred)throw e;throw Error("V6_SHARED_EVIDENCE_TRANSPORT_FAILED");}
+  const code=r.getResponseCode(),headers=r.getAllHeaders();budget.http(code,headers);
+  if(code!==200){const e=Error("V6_SHARED_EVIDENCE_HTTP_"+code);e.httpStatus=code;throw e;}
+  const bytes=r.getContent();if(!bytes||bytes.length>cap)throw Error("V6_SHARED_EVIDENCE_TRANSPORT_LIMIT");
+  return {bytes,headers,response:r};
+ }
+ return {
+  image:(u,max)=>{if(!v6NativeEvidenceImageUrl(u))throw Error("V6_SHARED_EVIDENCE_IMAGE_HOST");const r=get(u,false,max),k=Object.keys(r.headers).find(x=>x.toLowerCase()==="content-type");return {bytes:r.bytes,mime:String(r.headers[k]||"").split(";")[0].trim().toLowerCase()};},
+  revision:(k,v)=>JSON.parse(get(root+id(k)+"/revisions/"+id(v)+"?fields=id%2CexportLinks",true,8*1024*1024).response.getContentText()),
+  revisionBytes:(u,k,v,max)=>{if(!v6NativeRevisionUrl(u,k,v))throw Error("V6_SHARED_EVIDENCE_REVISION_HOST");return get(u,true,max).bytes;}
+ };
+}
+function novelV6SharedEvidenceTransport_(budget){
+ return {...novelV6NativeCopyCandidateTransport_(budget),...createV6SharedEvidenceTransport({token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o)},budget),encode:s=>Utilities.newBlob(s,"application/json").getBytes(),auditBinary:(bytes,mime)=>auditV6BinaryPackage(bytes,mime,novelV6BinaryAuditEnvironment_(budget))};
+}
+function testV6SharedNativeEvidence(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);};
+ const DOC="application/vnd.google-apps.document",DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document",url="https://lh3.googleusercontent.com/private-capability",rev="https://docs.google.com/document/d/source/export?format=docx&revision=r1",b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024*1024,allowInitialize:true},job={sourceId:"source",sourceVersion:"7",sourceName:"doc",sourceMime:DOC,sourceParents:[],sourceDriveId:null,sourceScope:"v6_shared_visible",representation:"DOCS_STRUCTURE",privateApproved:true,publicPlacementRequested:false};
+ const doc={documentId:"source",title:"doc",tabs:[{tabProperties:{tabId:"tab1"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"第一段\n"}}]}}]},inlineObjects:{a:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:url}}}}}},childTabs:[{tabProperties:{tabId:"tab2"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"第二段\n"}}]}}]}}}]}]};
+ const locator=v6NativeEvidencePlan(doc,true).images[0].locator,imageJob={...job,representation:"DOCS_IMAGE",item:locator},indexJob={...job,representation:"DOCS_REVISION_INDEX"},revJob={...job,representation:"DOCS_REVISION_DOCX",item:"r1"},encode=s=>Array.from(s).map(x=>x.charCodeAt(0)),decode=b=>String.fromCharCode(...b),hash=b=>digest(JSON.stringify(Array.from(b)));
+ function fixture(){
+  const f={heads:new Map(),objects:new Map(),dest:new Map(),seq:0,alloc:0,writes:0,reads:0,images:0,revisionReads:0,approved:true,current:true,complete:true,owner:true,managed:false,failWrite:false,hook:null,writeHook:null,doc:clone(doc)};
+  f.storage={digest,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,clone(v)),put:(s,v)=>{const k="o"+(++f.seq);f.objects.set(k,v);return k;},get:k=>f.objects.get(k)};
+  f.meta={...v6SharedPreservationApprovalIdentity(job),ownedByMe:false,shared:true,trashed:false,canDownload:true,appProperties:{}};
+  f.row={...v6SharedPreservationApprovalIdentity(job),epoch:"e",status:"DISCOVERED_UNCLASSIFIED"};
+  f.make=()=>{const j=buildV6TransferJournal(S,f.storage,b,"v6_shared_preservation");f.j=j;return {lock:j.lock,getJournal:j.get,putJournal:j.put,current:()=>f.current,checkBinding:()=>true,authorize:()=>f.approved,snapshot:j=>({scope:j.sourceScope,complete:f.complete,epoch:"e",row:f.row}),meta:()=>clone(f.meta),managed:()=>f.managed,ownerOnly:()=>f.owner,digestText:digest,digestBytes:hash,encode,reserve:()=>{},structure:()=>{f.reads++;if(f.hook)f.hook();return clone(f.doc);},image:()=>{f.images++;return {mime:"image/png",bytes:[137,80,78,71,13,10,26,10,1]};},revisions:(id,t)=>t===null?{revisions:[],nextPageToken:"p"}:{revisions:[{id:"r1",modifiedTime:"2026-01-01"}]},revision:()=>({id:"r1",exportLinks:{[DOCX]:rev}}),revisionBytes:()=>{f.revisionReads++;return [80,75,3,4,1];},auditBinary:(bytes,mime)=>({authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:false,sha256:hash(bytes),bytes:bytes.length,mime,status:"OFFICE_PACKAGE_REVIEW"}),allocateId:()=> "reserved"+(++f.alloc),readPrivate:id=>f.dest.has(id)?clone(f.dest.get(id)):null,createPrivate:(r,bytes)=>{f.writes++;if(f.dest.has(r.objectId))throw Error("duplicate");f.dest.set(r.objectId,{meta:{id:r.objectId,name:r.name,mime:r.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:r.key}},bytes:bytes.slice()});if(f.writeHook)f.writeHook();if(f.failWrite)throw Error("lost response");}};};
+  f.step=(j=job,override={})=>v6SharedNativeEvidenceStep(S,{...f.make(),...override},b,j);
+  return f;
+ }
+ let f=fixture(),r=f.step(),raw=decode(f.dest.get(r.objectId).bytes);
+ ok("shared viewer all tabs structure without Docs revision ID",r.status==="SHARED_EVIDENCE_PRIVATE_VERIFIED"&&r.receipt.summary.docsRevision===null&&r.receipt.summary.apiTabs===2&&raw.includes("第一段")&&raw.includes("第二段"));
+ ok("capability URL removed from complete structure and manifest",!raw.includes(url)&&!JSON.stringify(r.receipt).includes(url)&&r.receipt.summary.imageLocators[0]===locator);
+ ok("structure receipt is not native original or history or attachment proof",!r.nativeOriginalVerified&&!r.nativeBundleComplete&&!r.attachmentsVerified&&!r.revisionHistoryVerified&&!r.publicAuthorized);
+ ok("rerun revalidates same receipt without re-read/write",f.step().recovered&&f.writes===1&&f.reads===1);
+ r=f.step(imageJob);ok("exact image locator bytes and representation recorded",r.privateReadbackVerified&&r.receipt.summary.representation==="DOCS_RENDERED_IMAGE_NOT_ORIGINAL_UPLOAD"&&f.images===1&&f.writes===2&&!JSON.stringify(r.receipt).includes(url));
+ r=f.step(indexJob);ok("empty nonterminal revision pages followed",r.receipt.summary.apiPagesComplete&&r.receipt.summary.revisionIds[0]==="r1"&&r.receipt.summary.providerHistoryMayBeIncomplete&&!r.receipt.summary.revisionContentVerified);
+ r=f.step(revJob);ok("individual available revision bytes recorded separately",r.privateReadbackVerified&&r.receipt.summary.revisionId==="r1"&&r.receipt.summary.binaryDiagnostic.status==="OFFICE_PACKAGE_REVIEW"&&f.writes===4&&!r.revisionHistoryVerified);
+ const page=[];for(let i=0;i<16;i++)page.push(...v6SharedPreservationReceiptPage(S,f.storage,b,{bucket:i,limit:200,after:null}).page);
+ ok("all four evidence receipts visible privately through existing sealed review",page.length===4&&page.every(x=>x.privateReadbackPreviouslyVerified&&!x.currentSourceVerified&&!x.publicAuthorized));
+ const artifact=(()=>{buildV6TransferJournal(S,f.storage,b).lock(()=>{});return readV6ArtifactBindings(S,{writerId:b.writerId,rootId:b.rootId,v6TransferBinding:b},{privateFolder:()=>true,io:()=>f.storage},true).artifactView;})();
+ ok("evidence ID remains managed after moved and stripped",!!artifact.sharedReceipts[r.objectId]&&!artifact.receipts[r.objectId]&&createRuleCore().managedArtifact({id:r.objectId,name:"renamed",mime:DOCX,parents:["outside"],originMeta:{tags:{}}},artifact)?.status==="MANAGED_ARTIFACT_REVIEW");
+ f=fixture();f.doc.suggestionsViewMode="PREVIEW_WITHOUT_SUGGESTIONS";r=f.step();ok("viewer-only structure explicitly marks hidden suggestions",r.receipt.summary.docsViewMode==="PREVIEW_WITHOUT_SUGGESTIONS"&&!r.receipt.summary.suggestionHistoryVerified);
+ f=fixture();{const parent={...job,representation:"DOCS_EVIDENCE_BUNDLE",captureImages:true,captureRevisionExports:true},tasks=new Set();for(let cycle=0;cycle<12;cycle++){const io=f.make(),child=io.lock(()=>v6SharedEvidenceBundleSelect(S,io,b,parent,cycle)).job;const result=f.step(child,{authorize:q=>S.canonical(q)===S.canonical(child)&&f.approved});if(result.privateReadbackVerified)tasks.add(child.representation);}ok("bundle with actual sealed journals automatically captures four evidence kinds without duplicate writes",tasks.size===4&&f.writes===4&&f.dest.size===4);}
+ f=fixture();f.approved=false;ok("no approval no content read",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads&&!f.writes);
+ f=fixture();f.meta.canDownload=false;ok("canDownload required independently of copy",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads);
+ f=fixture();f.meta.version="8";ok("exact source version required",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads);
+ f=fixture();f.complete=false;ok("complete census required",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads);
+ f=fixture();f.managed=true;ok("managed source rejected",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads);
+ f=fixture();f.hook=()=>{f.meta.version="8";};ok("source changes during read prevent writes",f.step().status==="SHARED_EVIDENCE_SOURCE_CHANGED"&&!f.writes&&!f.alloc);
+ f=fixture();f.hook=()=>{f.approved=false;};ok("approval withdrawal before write prevents bytes persistence",f.step().status==="SHARED_EVIDENCE_SOURCE_CHANGED"&&!f.writes);
+ f=fixture();f.failWrite=true;ok("lost blob write leaves reserved receipt",fail(()=>f.step())&&f.writes===1&&f.alloc===1);f.failWrite=false;ok("lost response uses reserved ID without duplicate",f.step().recovered&&f.writes===1&&f.alloc===1);
+ f=fixture();r=f.step();f.dest.delete(r.objectId);ok("verified missing never recreated",fail(()=>f.step())&&f.writes===1);
+ f=fixture();r=f.step();f.dest.get(r.objectId).bytes[0]=0;ok("corrupt destination blocked",fail(()=>f.step())&&f.writes===1);
+ f=fixture();r=f.step();f.dest.get(r.objectId).meta.shared=true;ok("permission change blocked",fail(()=>f.step())&&f.writes===1);
+ f=fixture();f.writeHook=()=>{f.meta.version="8";};r=f.step();ok("after-write source change only historical",r.status==="SHARED_EVIDENCE_HISTORICAL_REVIEW"&&r.privateReadbackVerified&&!r.currentSourceVerified);
+ f=fixture();f.doc.tabs[0].documentTab.inlineObjects.a.inlineObjectProperties.embeddedObject.imageProperties.contentUri="https://evil.example/x";ok("external attachment URI not fetched",f.step(imageJob).status==="SHARED_EVIDENCE_IMAGE_URI_REVIEW"&&!f.images&&!f.writes);
+ f=fixture();ok("signature mismatch rejected",f.step(imageJob,{image:()=>({mime:"image/png",bytes:[0,1]})}).status==="SHARED_EVIDENCE_IMAGE_FORMAT_REVIEW"&&!f.writes);
+ f=fixture();ok("revision export URL bound to source and ID",f.step(revJob,{revision:()=>({id:"r1",exportLinks:{[DOCX]:rev.replace("source","other")}})}).status==="SHARED_EVIDENCE_REVISION_LINK_REVIEW"&&!f.revisionReads);
+ f=fixture();ok("missing revision export link remains review",f.step(revJob,{revision:()=>({id:"r1"})}).status==="SHARED_EVIDENCE_REVISION_LINK_REVIEW"&&!f.writes);
+ f=fixture();ok("revision export signature checked",f.step(revJob,{revisionBytes:()=>[0,1,2,3]}).status==="SHARED_EVIDENCE_REVISION_FORMAT_REVIEW"&&!f.writes);
+ f=fixture();ok("provider denial distinct from absence",f.step(job,{structure:()=>{throw Object.assign(Error("denied"),{httpStatus:403});}}).status==="SHARED_EVIDENCE_ACCESS_REVIEW"&&!f.writes);
+ f=fixture();ok("quota deferral propagated",fail(()=>f.step(job,{structure:()=>{throw Object.assign(Error("quota"),{httpStatus:403,v5Deferred:true});}}))&&!f.writes);
+ f=fixture();ok("partial or cyclic revision index never written as complete",fail(()=>f.step(indexJob,{revisions:()=>({revisions:[],nextPageToken:"same"})}))&&!f.writes);
+ f=fixture();ok("unapproved external location cannot substitute image locator",fail(()=>f.step({...imageJob,item:"https://evil.example/x"}))&&!f.writes);
+ f=fixture();ok("invalid binary proof cannot declare completeness",fail(()=>f.step(imageJob,{auditBinary:(bytes,mime)=>({authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:true,sha256:hash(bytes),bytes:bytes.length,mime,status:"IMAGE_SIGNATURE_VERIFIED"})}))&&!f.writes);
+ const table={schema:1,ownerApproved:true,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",revision:1,digest:"a".repeat(64),jobs:[job,imageJob,indexJob,revJob]};
+ ok("four independent exact approved evidence jobs accepted",v6SharedPreservationJobs(S,table).length===4);
+ ok("duplicate child rejected across scopes",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[imageJob,imageJob]})));
+ const second={...imageJob,item:locator.replace('"a"','"b"')};ok("distinct exact child jobs independently scheduled",v6SharedPreservationJobs(S,{...table,jobs:[imageJob,second]}).length===2&&v6SharedPreservationSelect(S,[imageJob,second],table,null,digest).job.item!==v6SharedPreservationSelect(S,[imageJob,second],table,v6SharedPreservationSelect(S,[imageJob,second],table,null,digest).cursor,digest).job.item);
+ ok("non Docs evidence and smuggled item denied",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...job,sourceMime:"text/plain"}]}))&&fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...job,representation:"NATIVE_DOCX",item:"r1"}]})));
+ const calls=[];let bytes=[1,2],code=200,payload={};
+ const transport=createV6SharedEvidenceTransport({token:()=>"synthetic",fetch:(u,o)=>{calls.push({u,o});return {getResponseCode:()=>code,getAllHeaders:()=>({"Content-Type":"image/png; x=y"}),getContent:()=>bytes,getContentText:()=>JSON.stringify(payload)};}},{call:(k,f)=>f(),http:()=>{}});
+ ok("capability image transport sends no OAuth or redirect",transport.image(url,10).mime==="image/png"&&!Object.keys(calls.at(-1).o.headers).length&&calls.at(-1).o.followRedirects===false);
+ ok("external lookalike URI refused before fetch",fail(()=>transport.image("https://googleusercontent.com.evil.example/x",10))&&calls.length===1);
+ payload={id:"r1",exportLinks:{[DOCX]:rev}};ok("revision metadata fixed official endpoint",transport.revision("source","r1").id==="r1"&&calls.at(-1).u==="https://www.googleapis.com/drive/v3/files/source/revisions/r1?fields=id%2CexportLinks");
+ ok("exact revision export auth constrained",transport.revisionBytes(rev,"source","r1",10).length===2&&calls.at(-1).o.headers.Authorization==="Bearer synthetic"&&calls.at(-1).o.followRedirects===false);
+ ok("oversized evidence transport refused",fail(()=>transport.image(url,1)));
+ return out;
+}
+
+/* An approved exact-version bundle expands only from already sealed evidence
+ * manifests. Independent flags authorize rendered images and revision exports.
+ * One child per fair visit, no unbounded scan or implicit next-version grant. */
+function v6SharedEvidenceBundleSelect(S,io,b,parent,cycle){
+ const same=(a,z)=>S.canonical(a)===S.canonical(z),m=v6SharedPreservationApprovalIdentity(parent),baseFields=["sourceId","sourceVersion","sourceName","sourceMime","sourceParents","sourceDriveId","sourceScope","representation","privateApproved","publicPlacementRequested","captureImages","captureRevisionExports"];
+ if(!parent||parent.representation!=="DOCS_EVIDENCE_BUNDLE"||Object.keys(parent).length!==baseFields.length||baseFields.some(k=>!Object.prototype.hasOwnProperty.call(parent,k))||parent.privateApproved!==true||parent.publicPlacementRequested!==false||typeof parent.captureImages!=="boolean"||typeof parent.captureRevisionExports!=="boolean"||m.mime!=="application/vnd.google-apps.document"||!v6SharedPreservationScope(m,parent.sourceScope)||parent.sourceScope==="OWNER_ONLY"||!Number.isSafeInteger(cycle)||cycle<0)throw Error("V6_SHARED_EVIDENCE_BUNDLE");
+ const {captureImages,captureRevisionExports,...base}=parent,make=(representation,item)=>({...base,representation,...(item===undefined?{}:{item})}),structure=make("DOCS_STRUCTURE"),index=make("DOCS_REVISION_INDEX");
+ function manifest(j){
+  const key=v6SharedEvidenceKey(S,io.digestText,b,j),r=io.getJournal(key);
+  if(!r)return null;
+  if(r.key!==key||!v6SharedEvidenceRecordValid(S,b,r)||!same(r.sourceIdentity,m)||r.sourceScope!==parent.sourceScope||r.representation!==j.representation||r.item!=="")throw Error("V6_SHARED_EVIDENCE_BUNDLE_MANIFEST");
+  return r.status==="PRIVATE_VERIFIED"?r.summary:null;
+ }
+ const s=manifest(structure),i=manifest(index),children=[];
+ if(s&&captureImages){
+  const loc=s.imageLocators;
+  if(!Array.isArray(loc)||loc.length>4096||new Set(loc).size!==loc.length||loc.some(x=>!v6SharedEvidenceItem("DOCS_IMAGE",x)))throw Error("V6_SHARED_EVIDENCE_BUNDLE_IMAGE_LIST");
+  for(const item of loc)children.push(make("DOCS_IMAGE",item));
+ }
+ if(i&&captureRevisionExports){
+  const rev=i.revisionIds;
+  if(i.apiPagesComplete!==true||!Array.isArray(rev)||rev.length>4096||new Set(rev).size!==rev.length||rev.some(x=>!v6SharedEvidenceItem("DOCS_REVISION_DOCX",x)))throw Error("V6_SHARED_EVIDENCE_BUNDLE_REVISION_LIST");
+  for(const item of rev)children.push(make("DOCS_REVISION_DOCX",item));
+ }
+ // Rotate the two manifest visits and the child visits independently. Inaccessible
+ // manifests cannot permanently starve the other evidence. Source version is fixed.
+ const phase=cycle%4;
+ const job=phase===0?structure:phase===1?index:children.length?children[(Math.floor(cycle/4)*2+phase-2)%children.length]:phase===2?structure:index;
+ return {job,plannedChildren:children.length,structureManifestObserved:!!s,revisionIndexObserved:!!i,overall:"PARTIAL"};
+}
+function testV6SharedEvidenceBundle(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true;}},digest=s=>{let a=2166136261;for(let i=0;i<s.length;i++)a=Math.imul(a^s.charCodeAt(i),16777619);return(a>>>0).toString(16).padStart(8,"0").repeat(8)};
+ const b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal"},parent={sourceId:"source",sourceVersion:"7",sourceName:"doc",sourceMime:"application/vnd.google-apps.document",sourceParents:[],sourceDriveId:null,sourceScope:"v6_shared_visible",representation:"DOCS_EVIDENCE_BUNDLE",privateApproved:true,publicPlacementRequested:false,captureImages:true,captureRevisionExports:true},rows=new Map(),io={digestText:digest,getJournal:k=>rows.get(k)||null},table={schema:1,revision:1,ownerApproved:true,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",digest:"a".repeat(64),jobs:[parent]};
+ const make=(representation,item)=>{const {captureImages,captureRevisionExports,...base}=parent;return {...base,representation,...(item===undefined?{}:{item})};};
+ const loc=n=>JSON.stringify(["tabs","0","documentTab","inlineObjects",n,"imageProperties","contentUri"]),locs=[loc("a"),loc("b"),loc("c")],revs=["r1","r2","r3"],add=(kind,summary,status="PRIVATE_VERIFIED",version="7")=>{
+  const j={...make(kind),sourceVersion:version},key=v6SharedEvidenceKey(S,digest,b,j);
+  const r={key,sourceId:j.sourceId,sourceVersion:j.sourceVersion,sourceIdentity:v6SharedPreservationApprovalIdentity(j),sourceScope:j.sourceScope,representation:kind,item:"",mime:"application/json",path:"PRIVATE_SHARED/source/"+version+"/EVIDENCE/"+kind+"_"+key+".json",name:"V6_SHARED_EVIDENCE_"+key+".json",authority:"SHARED_PRIVATE_PRESERVATION_ONLY",objectId:"obj"+rows.size,sha256:"b".repeat(64),bytes:10,summary,status,...(status==="PRIVATE_VERIFIED"?{destinationVersion:"1"}:{})};rows.set(key,r);return r;
+ };
+ const pick=(n,p=parent)=>v6SharedEvidenceBundleSelect(S,io,b,p,n);
+ ok("explicit bundle with independent grants accepted",v6SharedPreservationJobs(S,table).length===1&&fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,captureImages:"true"}]})));
+ ok("no implicit bundle child without manifests",pick(0).job.representation==="DOCS_STRUCTURE"&&pick(1).job.representation==="DOCS_REVISION_INDEX"&&pick(2).plannedChildren===0);
+ add("DOCS_STRUCTURE",{imageLocators:locs},"WRITE_INTENT");ok("unverified manifest cannot authorize child",pick(2).plannedChildren===0);
+ add("DOCS_STRUCTURE",{imageLocators:locs});add("DOCS_REVISION_INDEX",{apiPagesComplete:true,revisionIds:revs});
+ const visited=new Set();for(let n=0;n<20;n++){const q=pick(n);if(q.job.item)visited.add(q.job.item);}
+ ok("fair bundle cycles reach every discovered image and revision",visited.size===6&&locs.concat(revs).every(x=>visited.has(x)));
+ ok("image grant independent of revision grant",pick(2,{...parent,captureImages:false}).job.representation==="DOCS_REVISION_DOCX"&&pick(2,{...parent,captureRevisionExports:false}).job.representation==="DOCS_IMAGE");
+ ok("both grants false keep only structure and index",pick(2,{...parent,captureImages:false,captureRevisionExports:false}).plannedChildren===0);
+ ok("new version cannot inherit child approval",pick(2,{...parent,sourceVersion:"8"}).plannedChildren===0);
+ ok("bundle conflicts with manually listed child of same version",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[parent,make("DOCS_IMAGE",locs[0])]})));
+ add("DOCS_REVISION_INDEX",{apiPagesComplete:false,revisionIds:revs});ok("partial revision index cannot expand",fail(()=>pick(2)));
+ add("DOCS_REVISION_INDEX",{apiPagesComplete:true,revisionIds:revs});add("DOCS_STRUCTURE",{imageLocators:[locs[0],locs[0]]});ok("duplicated child locator rejected",fail(()=>pick(2)));
+ add("DOCS_STRUCTURE",{imageLocators:["https://example.invalid/a"]});ok("manifest cannot smuggle arbitrary URL",fail(()=>pick(2)));
+ add("DOCS_STRUCTURE",{imageLocators:locs});const sourceKey=v6SharedEvidenceKey(S,digest,b,make("DOCS_STRUCTURE")),row=rows.get(sourceKey);rows.set(sourceKey,{...row,sourceScope:"OWNER_ONLY"});ok("manifest identity scope cannot be substituted",fail(()=>pick(2)));rows.set(sourceKey,row);
+ let cursor=null;const cycles=[];for(let n=0;n<5;n++){const s=v6SharedPreservationSelect(S,[parent],table,cursor,digest);cycles.push(s.cursor.cycle);cursor=s.cursor;}
+ ok("durable cycle advances single job and resets on control revision",cycles.join(",")==="0,1,2,3,4"&&v6SharedPreservationSelect(S,[parent],{...table,revision:2},cursor,digest).cursor.cycle===0);
+ ok("bundle never authorizes owner Docs or public destination",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,sourceScope:"OWNER_ONLY",sourceParents:["p"]}]}))&&fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,publicPlacementRequested:true}]})));
  return out;
 }
