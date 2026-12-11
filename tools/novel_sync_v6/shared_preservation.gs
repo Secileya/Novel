@@ -5,11 +5,11 @@ function v6SharedPreservationPlan(m){
  const doc="application/vnd.google-apps.document",sheet="application/vnd.google-apps.spreadsheet",slide="application/vnd.google-apps.presentation",draw="application/vnd.google-apps.drawing",office="application/vnd.openxmlformats-officedocument.",pdf="application/pdf";
  const hold=reason=>({status:"SHARED_FORMAT_REVIEW",reason,representations:[],nativeOriginalRequired:false,authority:"SHARED_PRIVATE_PRESERVATION_ONLY"});
  if(!m||typeof m.mime!=="string"||typeof m.name!=="string")return hold("SOURCE_METADATA");
- const rep=(key,mime,ext)=>({key,mime,ext,method:"EXPORT"});
+ const rep=(key,mime,ext)=>({key,mime,ext,method:"EXPORT"}),copy=mime=>({key:"NATIVE_COPY",mime,ext:"native",method:"COPY"});
  const maps={
-  [doc]:[rep("NATIVE_TEXT","text/plain","txt"),rep("NATIVE_DOCX",office+"wordprocessingml.document","docx"),rep("NATIVE_PDF",pdf,"pdf")],
-  [sheet]:[rep("NATIVE_XLSX",office+"spreadsheetml.sheet","xlsx"),rep("NATIVE_PDF",pdf,"pdf")],
-  [slide]:[rep("NATIVE_PPTX",office+"presentationml.presentation","pptx"),rep("NATIVE_PDF",pdf,"pdf")],
+  [doc]:[rep("NATIVE_TEXT","text/plain","txt"),rep("NATIVE_DOCX",office+"wordprocessingml.document","docx"),rep("NATIVE_PDF",pdf,"pdf"),copy(doc)],
+  [sheet]:[rep("NATIVE_XLSX",office+"spreadsheetml.sheet","xlsx"),rep("NATIVE_PDF",pdf,"pdf"),copy(sheet)],
+  [slide]:[rep("NATIVE_PPTX",office+"presentationml.presentation","pptx"),rep("NATIVE_PDF",pdf,"pdf"),copy(slide)],
   [draw]:[rep("NATIVE_PDF",pdf,"pdf"),rep("NATIVE_SVG","image/svg+xml","svg")]
  };
  if(Object.prototype.hasOwnProperty.call(maps,m.mime))return {status:"PLANNED",representations:maps[m.mime],nativeOriginalRequired:true,authority:"SHARED_PRIVATE_PRESERVATION_ONLY"};
@@ -66,6 +66,7 @@ function v6SharedPreservationStep(S,io,b,j){
  if([b.rootId,b.folderId,b.journalFolderId].includes(j.sourceId))throw Error("V6_SHARED_PRESERVATION_SOURCE_COLLISION");
  const p=v6SharedPreservationPlan(identity),r=p.representations.find(x=>x.key===j.representation);
  if(!r)return out("SHARED_FORMAT_REVIEW");
+ if(r.method==="COPY")return out("SHARED_NATIVE_COPY_REQUIRES_NATIVE_STEP");
  const key=io.digestText(S.canonical(["V6_SHARED_PRIVATE",b.writerId,b.rootId,b.folderId,j.sourceId,j.sourceVersion,r.key])),path="PRIVATE_SHARED/"+j.sourceId+"/"+j.sourceVersion+"/"+r.key+"."+r.ext,name="V6_SHARED_RAW_"+key+"."+r.ext,max=r.method==="EXPORT"?Math.min(b.maxBytes,8*1024*1024):b.maxBytes;
  if(!hex(key))throw Error("V6_SHARED_PRESERVATION_KEY");
  const expected={key,sourceId:j.sourceId,sourceVersion:j.sourceVersion,sourceIdentity:identity,representation:r.key,mime:r.mime,path,name,authority:"SHARED_PRIVATE_PRESERVATION_ONLY"};
@@ -142,7 +143,7 @@ function v6SharedPreservationSnapshot(S,io,j){
 }
 function v6SharedPreservationRequest(m,r,max){
  const planned=v6SharedPreservationPlan(m).representations.find(x=>x.key===r.key&&x.mime===r.mime&&x.method===r.method&&x.ext===r.ext);
- if(!v6SharedFileId(m.id)||!planned||!Number.isSafeInteger(max)||max<1||max>20*1024*1024)throw Error("V6_SHARED_PRESERVATION_DOWNLOAD_MAPPING");
+ if(!v6SharedFileId(m.id)||!planned||planned.method==="COPY"||!Number.isSafeInteger(max)||max<1||max>20*1024*1024)throw Error("V6_SHARED_PRESERVATION_DOWNLOAD_MAPPING");
  const root="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(m.id);
  if(planned.method==="EXPORT"){if(max>8*1024*1024)throw Error("V6_SHARED_PRESERVATION_EXPORT_LIMIT");return root+"/export?mimeType="+encodeURIComponent(planned.mime);}
  return root+"?alt=media&supportsAllDrives=true";
@@ -174,9 +175,13 @@ function novelV6SharedPreservationLane_(cfg,budget){
    if(!current())throw Error("V6_SHARED_PRESERVATION_CONFIG_CHANGED");
    // Fair rotation even if a single job remains in an uncertain write state.
    const cursor=JSON.stringify(selection.cursor);props.setProperty(cursorKey,cursor);if(props.getProperty(cursorKey)!==cursor)throw Error("V6_SHARED_PRESERVATION_CURSOR_READBACK");
-   const r=v6SharedPreservationStep(S,io,b,job);
+   let r;
+   if(job.representation==="NATIVE_COPY"){
+    const native=buildV6NativeCopyCandidateJournal(S,{...storage,lock:f=>f()},{...b,allowInitialize:true}),transport=novelV6NativeCopyCandidateTransport_(budget);
+    r=v6NativeCopyCandidateStep(S,{...io,...transport,lock:native.lock,get:native.get,put:native.put,reserve:()=>budget.reserve({fetch:55,drive:3,blob:15},8000)},b,job);
+   }else r=v6SharedPreservationStep(S,io,b,job);
    // Return only bounded, non-identifying status to the ordinary runtime.
-   return {status:r.status,overall:"PARTIAL",sharedPreservationProgress:{representation:job.representation,privateReadbackVerified:r.privateReadbackVerified===true,currentSourceVerified:r.currentSourceVerified===true,nativeOriginalVerified:false}};
+   return {status:r.status,overall:"PARTIAL",sharedPreservationProgress:{representation:job.representation,privateReadbackVerified:r.privateReadbackVerified===true||r.privateStructureReadbackVerified===true&&r.nativeCopyLocationVerified===true,currentSourceVerified:r.currentSourceVerified===true,nativeOriginalVerified:false}};
   }finally{held=false;}
  });
 }
@@ -200,7 +205,7 @@ function testV6SharedPreservation(S){
   x.step=(q=j)=>v6SharedPreservationStep(S,x.make(),b,q);
   return x;
  }
- ok("Docs approved exports are distinct from native originals",v6SharedPreservationPlan({mime:doc,name:"chapter"}).representations.map(r=>r.key).join(",")==="NATIVE_TEXT,NATIVE_DOCX,NATIVE_PDF"&&v6SharedPreservationPlan({mime:doc,name:"chapter"}).nativeOriginalRequired);
+ ok("Docs approved exports are distinct from native originals",v6SharedPreservationPlan({mime:doc,name:"chapter"}).representations.map(r=>r.key).join(",")==="NATIVE_TEXT,NATIVE_DOCX,NATIVE_PDF,NATIVE_COPY"&&v6SharedPreservationPlan({mime:doc,name:"chapter"}).nativeOriginalRequired);
  ok("Sheets XLSX and PDF, no first-sheet CSV substitute",v6SharedPreservationPlan({mime:sheet,name:"table"}).representations.some(r=>r.mime===xlsx)&&!v6SharedPreservationPlan({mime:sheet,name:"table"}).representations.some(r=>r.mime==="text/csv"));
  ok("Slides PPTX and drawing SVG supported",v6SharedPreservationPlan({mime:slide,name:"slides"}).representations.some(r=>r.mime===pptx)&&v6SharedPreservationPlan({mime:draw,name:"image"}).representations.some(r=>r.mime==="image/svg+xml"));
  ok("unsupported Google-native and shortcut are held",["application/vnd.google-apps.shortcut","application/vnd.google-apps.script","application/vnd.google-apps.folder","constructor"].every(m=>v6SharedPreservationPlan({mime:m,name:"x"}).status==="SHARED_FORMAT_REVIEW"));
@@ -324,7 +329,7 @@ function novelV6SharedPreservationReview(request){
    if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
    const journal={lock:()=>{throw Error("V6_SHARED_RECEIPT_NESTED");},get:()=>null,put:()=>{throw Error("V6_SHARED_RECEIPT_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},journal,budget);
    if(!io.checkBinding(b))throw Error("V6_SHARED_RECEIPT_TARGET_BINDING");
-   const page=v6SharedPreservationReceiptPage(S,storage,b,request);
+   const page=request.nativeCopy===true?v6NativeCopyCandidateReceiptPage(S,storage,b,request):v6SharedPreservationReceiptPage(S,storage,b,request);
    if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
    if(request.auditKey===undefined)return page;
    const receipt=page.page.find(x=>x.key===request.auditKey);

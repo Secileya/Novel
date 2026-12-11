@@ -147,6 +147,21 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
      artifactView={...artifactView,sharedReceipts,sharedPreservationRevision:sh.state.revision};
     }
    }else rechecks.push(()=>{if(io.head(q)||io.head(q+"_binding"))throw Error("V6_SHARED_ARTIFACT_SNAPSHOT_CHANGED");});
+   const nq="v6_shared_native_copy",np=io.head(nq),ns=io.head(nq+"_binding");
+   if(np||ns){
+    const nh=np&&(withReceipts?S.build(io,nq).load():S.build(io,nq).loadHeader());
+    if(!nh||!ns||ns.digest!==digest||nh.state.binding!==digest||S.canonical(io.head(nq))!==S.canonical(nh.ptr))throw Error("V6_SHARED_NATIVE_ARTIFACT_SEAL");
+    verified.sharedNative={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};catalogPins.sharedNative={scope:nq,seal:digest,ptr:nh.ptr};
+    const pn=S.canonical(np),sn=S.canonical(ns);rechecks.push(()=>{if(S.canonical(io.head(nq))!==pn||S.canonical(io.head(nq+"_binding"))!==sn)throw Error("V6_SHARED_NATIVE_ARTIFACT_SNAPSHOT_CHANGED");});
+    if(withReceipts){const sharedNativeReceipts=Object.create(null);let sharedNativePending=0;
+     for(const [k,j] of Object.entries(nh.state.rows)){
+      if(!j||j.key!==k||j.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(j.phase)||!id(j.sourceIdentity?.id)||!/^[a-f0-9]{64}$/.test(j.sourceStructure?.sha256||""))throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");
+      if(j.phase==="DISPATCHED"){if(j.objectId!==undefined)throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");sharedNativePending++;continue;}
+      if(!id(j.objectId)||j.objectId===j.sourceIdentity.id||sharedNativeReceipts[j.objectId])throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");sharedNativeReceipts[j.objectId]=j;
+     }
+     artifactView={...artifactView,sharedNativeReceipts,sharedNativePending,sharedNativeRevision:nh.state.revision};
+    }
+   }else rechecks.push(()=>{if(io.head(nq)||io.head(nq+"_binding"))throw Error("V6_SHARED_NATIVE_ARTIFACT_SNAPSHOT_CHANGED");});
   }
   if(lane==="placement"){
    const ah=v6LibraryAuditHead(S,io,b);
@@ -217,6 +232,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,readingVerifiedBinding:true,readingRevision:h.state.revision,readingReceipts};
   }
  }
+ if(artifactView?.sharedNativeReceipts&&Object.keys(artifactView.sharedNativeReceipts).some(k=>["receipts","sharedReceipts","mirrorReceipts","nativeReceipts","evidenceReceipts","readingReceipts"].some(l=>artifactView[l]&&Object.prototype.hasOwnProperty.call(artifactView[l],k))))throw Error("V6_SHARED_NATIVE_ARTIFACT_COLLISION");
  return {verified,artifactView,catalogPins,recheck:()=>{for(const check of rechecks)check();return true;},...(auditPlacement?{placementRows}:{})};
 }
 
@@ -290,6 +306,7 @@ function testV6ArtifactBindings(read,S){
 
 /* V6 read-only claim snapshot and bounded provider catch-up check. */
 function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4){
+ if(artifactView?.sharedNativePending>0)throw Error("V6_SHARED_NATIVE_UNKNOWN_COPY_REVIEW");
  if(!ledger||ledger.scope!=="user"||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.rosterRefreshRequired||typeof ledger.changeCursor!=="string"||!ledger.changeCursor||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>16)throw Error("V6_CLAIM_FRESHNESS_INPUT");
  // Current implementation supports the independently checked user corpus only.
  // Do not silently treat newly available shared drives as an empty roster.

@@ -22,7 +22,7 @@ function v6SafeVisibleProgress(m){
  return {revision:m.revision,phase:m.phase,snapshotObserved:m.phase==="LIVE"&&m.snapshotObserved===true,freshWholeScope:false};
 }
 function v6SafeSharedPreservationProgress(m){
- if(!m||!["RAW","NATIVE_TEXT","NATIVE_DOCX","NATIVE_PDF","NATIVE_XLSX","NATIVE_PPTX","NATIVE_SVG"].includes(m.representation)||typeof m.privateReadbackVerified!=="boolean"||typeof m.currentSourceVerified!=="boolean")return null;
+ if(!m||!["RAW","NATIVE_TEXT","NATIVE_DOCX","NATIVE_PDF","NATIVE_XLSX","NATIVE_PPTX","NATIVE_SVG","NATIVE_COPY"].includes(m.representation)||typeof m.privateReadbackVerified!=="boolean"||typeof m.currentSourceVerified!=="boolean")return null;
  return {representation:m.representation,privateReadbackVerified:m.privateReadbackVerified===true,currentSourceVerified:m.privateReadbackVerified===true&&m.currentSourceVerified===true,nativeOriginalVerified:false};
 }
 function createV6Runtime(env){

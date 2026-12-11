@@ -5,7 +5,7 @@
 function v6FreshCatalogPin(S,io,identity,policyPin,head){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ref=x=>x&&typeof x.id==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x.id)&&hex(x.sha256);
  if(!identity||!ref(identity.inventory)||typeof identity.epoch!=="string"||!identity.epoch||!identity.artifactPins||!["transfer","placement"].every(k=>identity.artifactPins[k])||!hex(policyPin)||!/^[a-f0-9]{40}$/.test(head||""))throw Error("V6_CATALOG_IDENTITY");
- for(const [k,x] of Object.entries(identity.artifactPins))if(!["transfer","placement","native","evidence","reading","sharedPreservation"].includes(k)||!x||!ref(x.ptr)||!hex(x.seal)||typeof x.scope!=="string"||!x.scope||k==="sharedPreservation"&&x.scope!=="v6_shared_preservation")throw Error("V6_CATALOG_ARTIFACT_PIN");
+ for(const [k,x] of Object.entries(identity.artifactPins))if(!["transfer","placement","native","evidence","reading","sharedPreservation","sharedNative"].includes(k)||!x||!ref(x.ptr)||!hex(x.seal)||typeof x.scope!=="string"||!x.scope||k==="sharedPreservation"&&x.scope!=="v6_shared_preservation"||k==="sharedNative"&&x.scope!=="v6_shared_native_copy")throw Error("V6_CATALOG_ARTIFACT_PIN");
  return io.digest(S.canonical(["V6_FRESH_CATALOG_V1",identity,policyPin,head]));
 }
 /* Reuse identity only: full current snapshot and original exact catalog pin

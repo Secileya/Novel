@@ -3,7 +3,8 @@
  * API structure evidence is conservative; never claims attachments, revision history or render completeness.
  */
 function v6NativeCopyKind(mime){
- return ({"application/vnd.google-apps.document":"DOCS","application/vnd.google-apps.spreadsheet":"SHEETS","application/vnd.google-apps.presentation":"SLIDES"})[mime]||null;
+ const kinds={"application/vnd.google-apps.document":"DOCS","application/vnd.google-apps.spreadsheet":"SHEETS","application/vnd.google-apps.presentation":"SLIDES"};
+ return Object.prototype.hasOwnProperty.call(kinds,mime)?kinds[mime]:null;
 }
 function v6NativeCopyCandidateApproval(S,j){
  const fields=["sourceId","sourceVersion","sourceName","sourceMime","sourceParents","sourceDriveId","sourceScope","representation","privateApproved","publicPlacementRequested"];
@@ -41,7 +42,7 @@ function v6NativeCopyCandidateStructure(m,doc,digest){
   const out=Object.create(null);
   for(const k of Object.keys(v).sort()){
    const x=v[k];
-   if(k==="contentUri"&&typeof x==="string"){temporaryUris++;out[k]="TEMPORARY_URI_OMITTED";continue;}
+   if((k==="contentUri"||k==="contentUrl")&&typeof x==="string"){temporaryUris++;out[k]="TEMPORARY_URI_OMITTED";continue;}
    if(["inlineObjects","positionedObjects"].includes(k)&&x&&typeof x==="object")objects+=Object.keys(x).length;
    if(["image","embeddedObject","embeddedChart","chart","charts","sheetsChart","video","drawingProperties","embeddedDrawingProperties","dataSource","dataSources","dataSourceTable","linkedContentReference","link","richLink","person","equation"].includes(k))linked++;
    if(k==="textRun"&&x&&typeof x.content==="string")textUnits+=x.content.length;
@@ -115,7 +116,7 @@ function buildV6NativeCopyCandidateJournal(S,storage,b){
 function v6NativeCopyCandidateStep(S,io,b,j){
  const id=v6SharedFileId,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),same=(a,z)=>S.canonical(a)===S.canonical(z),m=v6NativeCopyCandidateApproval(S,j);
  if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||![b.writerId,b.rootId,b.folderId,b.journalFolderId].every(id)||new Set([b.rootId,b.folderId,b.journalFolderId,m.id]).size!==4)throw Error("V6_NATIVE_CANDIDATE_BINDING");
- const key=io.digestText(S.canonical(["V6_NATIVE_CANDIDATE",b.writerId,b.rootId,b.folderId,m,j.sourceScope])),name="V6_SHARED_NATIVE_"+key,authority="PRIVATE_NATIVE_CANDIDATE_ONLY";
+ const key=io.digestText(S.canonical(["V6_NATIVE_CANDIDATE",b.writerId,b.rootId,b.folderId,m.id,m.version])),name="V6_SHARED_NATIVE_"+key,authority="PRIVATE_NATIVE_CANDIDATE_ONLY";
  if(!hex(key))throw Error("V6_NATIVE_CANDIDATE_KEY");
  const out=(status,x={})=>({status,overall:"PARTIAL",authority,publicAuthorized:false,canonSelected:false,nativeBundleComplete:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false,sourceRetained:true,...x});
  function allowed(){return io.current()===true&&io.checkBinding(b)===true&&io.authorize(j)===true;}
@@ -248,7 +249,8 @@ function testV6NativeCopyCandidate(S){
  delete changed.sheets[0].data;ok("metadata-only sheet cannot pass grid evidence",fail(()=>v6NativeCopyCandidateStructure(shm,changed,digest)));
  const sl=structure("source",SLIDE),slm={id:"source",mime:SLIDE},sl2=clone(sl);sl2.slides[0].pageElements[0].shape.text.textElements[0].textRun.content="changed";ok("slide text mutation detected",v6NativeCopyCandidateStructure(slm,sl,digest).sha256!==v6NativeCopyCandidateStructure(slm,sl2,digest).sha256);
  ok("incorrect provider file ID refused",fail(()=>v6NativeCopyCandidateStructure(m,structure("wrong",DOC),digest)));
- ok("invalid native MIME or extra route refused",fail(()=>v6NativeCopyCandidateApproval(S,{...job,sourceMime:"text/plain"}))&&fail(()=>v6NativeCopyCandidateApproval(S,{...job,route:"fiction"})));
+ ok("invalid native MIME or extra route refused",fail(()=>v6NativeCopyCandidateApproval(S,{...job,sourceMime:"text/plain"}))&&fail(()=>v6NativeCopyCandidateApproval(S,{...job,route:"fiction"}))&&v6NativeCopyKind("constructor")===null);
+ f=fixture({...job,sourceDriveId:"A",sourceParents:["A"]});r=f.step();ok("cross-corpus same ID and version cannot dispatch a second copy",fail(()=>v6NativeCopyCandidateStep(S,f.make(),b,{...job,sourceDriveId:"A",sourceParents:["A"],sourceScope:"v6_shared_drive_A"}))&&f.copies===1);
  ok("public placement impossible through private job",fail(()=>v6NativeCopyCandidateApproval(S,{...job,publicPlacementRequested:true})));
  const ri=v6NativeCopyCandidateRevisionIndex({revisions:(id,t)=>t===null?{revisions:[],nextPageToken:"p"}:{revisions:[{id:"r1",modifiedTime:"2026-01-01"}]}},"source");
  ok("empty nonterminal revision page followed",ri.apiPagesComplete&&ri.rows.length===1&&ri.providerHistoryMayBeIncomplete&&!ri.revisionContentVerified);
@@ -259,5 +261,113 @@ function testV6NativeCopyCandidate(S){
  ok("known ID immutable",jr.lock(()=>fail(()=>jr.put(rec.key,{...rec,objectId:"other"}))));
  ok("native journal cannot regress",jr.lock(()=>fail(()=>jr.put(rec.key,{...rec,phase:"DISPATCHED"}))));
  f.heads.delete("v6_shared_native_copy_binding");ok("missing seal cannot bootstrap over journal",fail(f.step));
+ return out;
+}
+
+/* Fixed API transport. No generated IDs, arbitrary endpoints, external links or redirects. */
+function createV6NativeCopyCandidateTransport(s,budget){
+ const id=x=>{if(!v6SharedFileId(x))throw Error("V6_NATIVE_TRANSPORT_ID");return encodeURIComponent(x);},root="https://www.googleapis.com/drive/v3/files";
+ function get(url){
+  const r=budget.call("fetch",()=>s.fetch(url,{method:"get",headers:{Authorization:"Bearer "+s.token()},muteHttpExceptions:true,followRedirects:false})),code=r.getResponseCode();
+  budget.http(code,r.getAllHeaders());
+  if(code!==200){const e=Error("V6_NATIVE_TRANSPORT_HTTP_"+code);e.httpStatus=code;throw e;}
+  if(r.getContent().length>8*1024*1024)throw Error("V6_NATIVE_TRANSPORT_RESPONSE_LIMIT");
+  return JSON.parse(r.getContentText());
+ }
+ function structure(m){
+  const k=id(m.id),kind=v6NativeCopyKind(m.mime);
+  if(kind==="DOCS")return get("https://docs.googleapis.com/v1/documents/"+k+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE");
+  if(kind==="SHEETS")return get("https://sheets.googleapis.com/v4/spreadsheets/"+k+"?includeGridData=true");
+  if(kind==="SLIDES")return get("https://slides.googleapis.com/v1/presentations/"+k);
+  throw Error("V6_NATIVE_TRANSPORT_FORMAT");
+ }
+ function find(key){
+  if(typeof key!=="string"||!/^[a-f0-9]{64}$/.test(key))throw Error("V6_NATIVE_TRANSPORT_KEY");
+  const q="trashed=false and appProperties has { key='novelV6NativeCandidate' and value='"+key+"' }";
+  const x=get(root+"?q="+encodeURIComponent(q)+"&corpora=user&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true&pageSize=2&fields="+encodeURIComponent("nextPageToken,incompleteSearch,files(id)"));
+  return {complete:!!x&&(x.incompleteSearch===undefined||x.incompleteSearch===false)&&!x.nextPageToken&&Array.isArray(x.files),items:x?.files};
+ }
+ function copy(k,p){
+  id(k);
+  if(!p||Object.keys(p).sort().join(",")!=="appProperties,name,parents"||!/^V6_SHARED_NATIVE_[a-f0-9]{64}$/.test(p.name)||!Array.isArray(p.parents)||p.parents.length!==1||!v6SharedFileId(p.parents[0])||p.parents[0]===k||!p.appProperties||Object.keys(p.appProperties).sort().join(",")!=="novelV6NativeCandidate,novelV6Writer"||!v6SharedFileId(p.appProperties.novelV6Writer)||p.appProperties.novelV6NativeCandidate!==p.name.slice(17))throw Error("V6_NATIVE_TRANSPORT_COPY_GUARD");
+  return budget.call("drive",()=>s.copy(p,k,{fields:"id",supportsAllDrives:true}));
+ }
+ function revisions(k,token){
+  if(token!==null&&(typeof token!=="string"||!token||token.length>8192))throw Error("V6_NATIVE_TRANSPORT_REVISION_TOKEN");
+  return get(root+"/"+id(k)+"/revisions?pageSize=100&fields="+encodeURIComponent("nextPageToken,revisions(id,modifiedTime,mimeType)")+(token===null?"":"&pageToken="+encodeURIComponent(token)));
+ }
+ return {structure,find,copy,revisions};
+}
+function novelV6NativeCopyCandidateTransport_(budget){
+ return createV6NativeCopyCandidateTransport({token:()=>ScriptApp.getOAuthToken(),fetch:(url,opts)=>UrlFetchApp.fetch(url,opts),copy:(p,k,o)=>Drive.Files.copy(p,k,o)},budget);
+}
+function v6NativeCopyCandidateReceiptPage(S,io,b,request){
+ const scope="v6_shared_native_copy",hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),same=(a,z)=>S.canonical(a)===S.canonical(z);
+ if(!request||!Number.isSafeInteger(request.bucket)||request.bucket<0||request.bucket>15||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>200||request.after!==null&&!hex(request.after)||request.auditKey!==undefined)throw Error("V6_NATIVE_CANDIDATE_PAGE");
+ const ptr=io.head(scope),seal=io.head(scope+"_binding"),expected=io.digest(S.canonical({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId}));
+ if(!ptr&&!seal)return {status:"NATIVE_CANDIDATE_RECEIPTS_NOT_INITIALIZED",overall:"PARTIAL",page:[],nextAfter:null};
+ if(!ptr||!seal||seal.digest!==expected)throw Error("V6_NATIVE_CANDIDATE_PAGE_SEAL");
+ const pin=io.digest(S.canonical([scope,expected,ptr]));
+ if(request.pin!==undefined&&request.pin!==pin||request.after!==null&&request.pin!==pin)throw Error("V6_NATIVE_CANDIDATE_PAGE_PIN");
+ const h=S.build(io,scope).loadShard(request.bucket);
+ if(!h||!same(h.ptr,ptr)||h.state.binding!==expected)throw Error("V6_NATIVE_CANDIDATE_PAGE_POINTER");
+ const keys=Object.keys(h.state.rows).sort().filter(k=>request.after===null||k>request.after),selected=keys.slice(0,request.limit),page=selected.map(k=>{
+  const r=h.state.rows[k];
+  if(!hex(k)||r?.key!==k||r.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(r.phase)||!v6SharedFileId(r.sourceIdentity?.id)||!hex(r.sourceStructure?.sha256)||r.phase!=="DISPATCHED"&&!v6SharedFileId(r.objectId))throw Error("V6_NATIVE_CANDIDATE_PAGE_ROW");
+  return {...r,currentSourceVerified:false,privateStructurePreviouslyRead:r.phase==="COPY_READBACK",publicAuthorized:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false,nativeBundleComplete:false};
+ });
+ if(!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal))throw Error("V6_NATIVE_CANDIDATE_PAGE_POINTER");
+ return {status:"NATIVE_CANDIDATE_RECEIPT_PAGE",overall:"PARTIAL",pin,revision:h.state.revision,bucket:request.bucket,page,nextAfter:keys.length>selected.length?selected.at(-1):null,freshWholeScope:false};
+}
+function testV6NativeCandidateTransport(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},calls=[],key="a".repeat(64);
+ let payload={},code=200,size=2,copy=null;
+ const io=createV6NativeCopyCandidateTransport({token:()=>"synthetic",fetch:(u,o)=>{calls.push({u,o});return {getResponseCode:()=>code,getAllHeaders:()=>({}),getContent:()=>({length:size}),getContentText:()=>JSON.stringify(payload)};},copy:(p,k,o)=>{copy={p,k,o};return {id:"copy"};}},{call:(k,f)=>f(),http:()=>{}});
+ for(const [mime,expected] of [["document","https://docs.googleapis.com/v1/documents/source?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE"],["spreadsheet","https://sheets.googleapis.com/v4/spreadsheets/source?includeGridData=true"],["presentation","https://slides.googleapis.com/v1/presentations/source"]]){
+  io.structure({id:"source",mime:"application/vnd.google-apps."+mime});
+  ok("fixed "+mime+" API route",calls.at(-1).u===expected&&calls.at(-1).o.followRedirects===false&&calls.at(-1).o.headers.Authorization==="Bearer synthetic");
+ }
+ payload={files:[],incompleteSearch:false};ok("complete user corpus discovery",io.find(key).complete&&calls.at(-1).u.includes("includeItemsFromAllDrives=true")&&decodeURIComponent(calls.at(-1).u).includes("novelV6NativeCandidate"));
+ payload={files:[],nextPageToken:"next"};ok("partial copy search held",!io.find(key).complete);
+ payload={files:[],incompleteSearch:true};ok("incomplete provider search held",!io.find(key).complete);
+ const req={name:"V6_SHARED_NATIVE_"+key,parents:["private"],appProperties:{novelV6NativeCandidate:key,novelV6Writer:"writer"}};
+ ok("provider generates native copy ID",io.copy("source",req).id==="copy"&&copy.o.supportsAllDrives===true&&!Object.prototype.hasOwnProperty.call(copy.p,"id"));
+ ok("preallocated ID injection refused",fail(()=>io.copy("source",{...req,id:"reserved"})));
+ ok("copy key mismatch refused",fail(()=>io.copy("source",{...req,appProperties:{...req.appProperties,novelV6NativeCandidate:"b".repeat(64)}})));
+ payload={revisions:[]};io.revisions("source","a+b/");ok("revision cursor encoded",calls.at(-1).u.endsWith("pageToken=a%2Bb%2F"));
+ ok("arbitrary endpoint or id refused",fail(()=>io.structure({id:"../../x",mime:"application/vnd.google-apps.document"}))&&fail(()=>io.structure({id:"source",mime:"text/plain"})));
+ code=403;let denied=false;try{io.structure({id:"source",mime:"application/vnd.google-apps.document"});}catch(e){denied=e.httpStatus===403;}ok("provider denial stays error",denied);code=200;size=9*1024*1024;
+ ok("bounded response before parse",fail(()=>io.structure({id:"source",mime:"application/vnd.google-apps.document"})));
+ return out;
+}
+
+function testV6NativeCandidateArtifact(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i);}return((a>>>0).toString(16).padStart(8,"0")+(b>>>0).toString(16).padStart(8,"0")).repeat(4);};
+ const heads=new Map(),objects=new Map();let seq=0;
+ const storage={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,clone(v)),put:(s,v)=>{const id="o"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)};
+ const b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",allowInitialize:true},cfg={writerId:b.writerId,rootId:b.rootId,v6TransferBinding:b},env={privateFolder:()=>true,io:()=>storage},key="a".repeat(64),m={id:"source",version:"7",name:"chapter",mime:"application/vnd.google-apps.document",parents:[],driveId:null},row={key,name:"V6_SHARED_NATIVE_"+key,authority:"PRIVATE_NATIVE_CANDIDATE_ONLY",sourceIdentity:m,sourceScope:"v6_shared_visible",sourceStructure:{sha256:"b".repeat(64)},sourceObservation:{identity:m},phase:"DISPATCHED"};
+ buildV6TransferJournal(S,storage,b).lock(()=>{});
+ const before=readV6ArtifactBindings(S,cfg,env,true),j=buildV6NativeCopyCandidateJournal(S,storage,b);
+ j.lock(()=>j.put(key,row));
+ ok("journal appearance invalidates prior absence snapshot",fail(before.recheck));
+ const a=readV6ArtifactBindings(S,cfg,env,true);
+ ok("unknown native copy blocks claim freshness and index",a.artifactView.sharedNativePending===1&&fail(()=>verifyV6ClaimFreshness({},null,null,a.artifactView))&&fail(()=>buildV6ClaimIndex(null,null,null,null,null,a.artifactView)));
+ ok("separate sealed shared native pin",a.catalogPins.sharedNative.scope==="v6_shared_native_copy"&&a.verified.sharedNative.verifiedBinding);
+ const policy="c".repeat(64),head="d".repeat(40),ip={inventory:{id:"inv",sha256:"e".repeat(64)},epoch:"epoch",artifactPins:{transfer:a.catalogPins.transfer,placement:{scope:"v6_placement_intents",seal:"f".repeat(64),ptr:{id:"placement",sha256:"1".repeat(64)}}}},id2={...ip,artifactPins:{...ip.artifactPins,sharedNative:a.catalogPins.sharedNative}};
+ ok("new native journal invalidates exact and reusable catalog pins",v6FreshCatalogPin(S,storage,ip,policy,head)!==v6FreshCatalogPin(S,storage,id2,policy,head)&&v6FreshCatalogReusePin(S,storage,ip,policy,head,Array(16).fill("a".repeat(64)))!==v6FreshCatalogReusePin(S,storage,id2,policy,head,Array(16).fill("a".repeat(64))));
+ ok("new native journal invalidates delta route pin",v6DeltaRoutePolicyPin(S,storage,{ledger:{epoch:"epoch"},catalogIdentity:ip,binding:b},policy)!==v6DeltaRoutePolicyPin(S,storage,{ledger:{epoch:"epoch"},catalogIdentity:id2,binding:b},policy));
+ j.lock(()=>j.put(key,{...row,phase:"ID_OBSERVED",objectId:"copy"}));
+ ok("ID observation invalidates pending snapshot",fail(a.recheck));
+ const v=readV6ArtifactBindings(S,cfg,env,true),core=createRuleCore(),moved={id:"copy",name:"renamed",mime:m.mime,version:"9",parents:["outside"],originMeta:{tags:{}}};
+ ok("known native copy excluded even when moved and tags stripped",v.artifactView.sharedNativePending===0&&core.managedArtifact(moved,v.artifactView)?.status==="MANAGED_ARTIFACT_REVIEW"&&!v.artifactView.receipts.copy);
+ ok("unrecorded tagged native copy is managed",core.managedArtifact({...moved,id:"other",originMeta:{tags:{novelV6NativeCandidate:key}}},null)?.status==="MANAGED_ARTIFACT_REVIEW");
+ const census=createRuleInventory(NovelV5Drive,NovelRuleUpgrade),conf={folderId:"inventory",writerId:b.writerId,rootId:b.rootId,ownerApproved:true,mode:"RULE_METADATA_ONLY",pageSize:100,verifiedArtifactBindings:v.verified},checkpoint={id:"ck",name:"NOVEL_V5_PRIVATE_CHECKPOINT",mimeType:"application/json",ownedByMe:true,shared:false,trashed:false,parents:[b.journalFolderId],appProperties:{novelV5Writer:b.writerId,novelV5Scope:"v6_shared_native_copy"}};
+ ok("checkpoint exclusion requires exact bound private identity",census.checkpoint(checkpoint,conf)&&!census.checkpoint({...checkpoint,shared:true},conf)&&!census.checkpoint({...checkpoint,parents:["outside"]},conf));
+ const page=v6NativeCopyCandidateReceiptPage(S,storage,b,{bucket:10,limit:200,after:null});
+ let found=null;for(let i=0;i<16;i++){const r=v6NativeCopyCandidateReceiptPage(S,storage,b,{bucket:i,limit:200,after:null});if(r.page.length)found=r;}
+ ok("private receipt shows historical ID without live or complete proof",!!found&&found.page[0].objectId==="copy"&&!found.page[0].currentSourceVerified&&!found.page[0].nativeBundleComplete);
+ j.lock(()=>j.put(key,{...row,phase:"COPY_READBACK",objectId:"copy",destinationVersion:"1",copyStructure:{sha256:"b".repeat(64)},sourceCurrentAtReadback:true}));
+ ok("private review pin invalidated by readback transition",fail(()=>v6NativeCopyCandidateReceiptPage(S,storage,b,{bucket:found.bucket,limit:200,after:null,pin:found.pin})));
+ heads.delete("v6_shared_native_copy_binding");ok("missing seal refuses artifact view",fail(()=>readV6ArtifactBindings(S,cfg,env,true)));
  return out;
 }

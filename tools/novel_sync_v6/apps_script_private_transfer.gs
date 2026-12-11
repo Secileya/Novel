@@ -1,7 +1,7 @@
 /* V6 GAS adapter candidate. Actual services bound only by factory. No trigger, no public writes, no standalone execution; requires durable private journal and reviewed control. */
 function createV6GasPrivateIO(s,control,journal,budget){
  // GAS services are injected for testing; actual factory below binds the official services.
- const fields="id,name,mimeType,version,size,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload)";
+ const fields="id,name,mimeType,version,size,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
  const folderMime="application/vnd.google-apps.folder", nativeDoc="application/vnd.google-apps.document", docx="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const asVersion=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v)?v:Number.isSafeInteger(v)&&v>=0?String(v):null;
@@ -20,7 +20,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   const r=get(root+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),missing);
   if(!r)return null;
   const m=JSON.parse(r.getContentText());
-  return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true};
+  return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true,canCopy:m.capabilities&&m.capabilities.canCopy===true};
  }
  function privateFolder(m,b){return m&&m.id===b.folderId&&m.mime===folderMime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===b.rootId;}
  function checkBinding(b){
