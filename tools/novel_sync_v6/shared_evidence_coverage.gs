@@ -54,7 +54,7 @@ function v6SharedEvidenceCoveragePage(S,io,b,table,parent,request){
  const manifests=[s.row,i.row],known=structureManifestVerified&&revisionManifestVerified;
  if(!known){if(request.offset!==0)throw Error("V6_SHARED_COVERAGE_DENOMINATOR");if(!stable())throw Error("V6_SHARED_COVERAGE_CHANGED");return out("SHARED_COVERAGE_MANIFEST_REVIEW",{pin,manifests,denominatorKnown:false,rows:[],nextOffset:null,unresolvedCount});}
  if(request.offset>children.length)throw Error("V6_SHARED_COVERAGE_OFFSET");
- const selected=children.slice(request.offset,request.offset+request.limit),rows=selected.map(j=>{const x=read(j);if(!x.bytes)return x.row;const q=x.receipt.summary;if(j.representation==="DOCS_IMAGE"&&(q.structureSha256!==s.receipt.summary.structureSha256||q.locator!==j.item||v6ImageSignature(x.bytes,x.receipt.mime)!==true))return {...x.row,status:"IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW"};return x.row;}),counts={};
+ const selected=children.slice(request.offset,request.offset+request.limit),rows=selected.map(j=>{const x=read(j);if(!x.bytes)return x.row;const q=x.receipt.summary;if(j.representation==="DOCS_IMAGE"&&(q.structureSha256!==s.receipt.summary.structureSha256||q.locator!==j.item||v6ImageSignature(x.bytes,x.receipt.mime)!==true))return {...x.row,status:"IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW"};if(j.representation==="DOCS_REVISION_DOCX"&&(q.revisionId!==j.item||q.providerHistoryMayBeIncomplete!==true||x.bytes.length<4||[80,75,3,4].some((v,i)=>(x.bytes[i]&255)!==v)))return {...x.row,status:"REVISION_ID_OR_SIGNATURE_REVIEW"};return x.row;}),counts={};
  for(const r of rows)counts[r.status]=(counts[r.status]||0)+1;
  if(!stable())throw Error("V6_SHARED_COVERAGE_CHANGED");
  return out("SHARED_COVERAGE_PAGE_RECHECKED",{pin,manifests,denominatorKnown:true,approvedChildren:children.length,imagesApproved:captureImages,revisionsApproved:captureRevisionExports,unresolvedCount,offset:request.offset,rows,counts,nextOffset:request.offset+rows.length<children.length?request.offset+rows.length:null,wholeBundleVerified:false,providerHistoryMayBeIncomplete:true});
@@ -119,6 +119,22 @@ function testV6SharedEvidenceCoverage(S){
  f=fixture();f.manifests();f.add(make("DOCS_IMAGE",f.loc),"image/png",[137,80,78,71,13,10,26,10],{structureSha256:"0".repeat(64),locator:f.loc});a=run(f);ok("byte-valid image with incorrect structure lineage is not counted",record(f).counts.IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW===1&&a.sharedCoverageProgress.verified===0);
  ok("malformed aggregate counts and phase rejected",!v6SharedCoverageRecordValid({...record(f),next:2})&&!v6SharedCoverageRecordValid({...record(f),phase:"PASS_RECORDED"}));
  ok("unknown status rejected from aggregate",!v6SharedCoverageRecordValid({...record(f),counts:{FAKE:1}}));
+ f=fixture();f.manifests();f.add(make("DOCS_REVISION_DOCX","r1"),"application/vnd.openxmlformats-officedocument.wordprocessingml.document",[80,75,3,4],{revisionId:"r2",providerHistoryMayBeIncomplete:true});
+ a=run(f);a=run(f);ok("revision bytes with wrong revision lineage rejected",record(f).counts.REVISION_ID_OR_SIGNATURE_REVIEW===1);
+ f=fixture();f.manifests();a=run(f);f.dest.delete(f.structure);a=run(f);ok("lost manifest mid-pass discards partial counter, not a fake completion",a.status==="SHARED_COVERAGE_JOB_REVIEW"&&!record(f));a=run(f);ok("next pass records unknown denominator after lost manifest",a.sharedCoverageProgress.total===null&&record(f).phase==="MANIFEST_REVIEW");
+ const report=(f,t=table,request={offset:0,limit:1})=>v6SharedCoverageReport(S,f.io,b,t,request,clock.now,3600000);
+ f=fixture();f.manifests();ok("private report before checkpoint explicit uninitialized",report(f).status==="SHARED_COVERAGE_REPORT_NOT_INITIALIZED");
+ a=run(f);let rep=report(f);ok("private report partial evidence and no current-source claim",rep.rows[0].status==="PARTIAL_PASS_HISTORY"&&rep.rows[0].progress.processed===1&&!rep.currentSourceVerified);
+ const rr=rep.pin;a=run(f);ok("report pagination pin changes with durable progress",fail(()=>report(f,table,{offset:0,limit:1,pin:rr})));
+ a=run(f);rep=report(f);ok("report completed pass distinguishes missing and byte verified",rep.rows[0].status==="PASS_RECORDED_HISTORY"&&rep.rows[0].counts.MISSING_RECEIPT===3&&!rep.attachmentsVerified);
+ clock.now+=3600000;ok("report expiry shown independently of new scan",report(f).rows[0].status==="RECHECK_DUE_HISTORY");
+ f.add(make("DOCS_IMAGE",f.loc),"image/png",[137,80,78,71,13,10,26,10],{structureSha256:f.structureHash,locator:f.loc});ok("report old pass marked evidence advanced",report(f).rows[0].status==="EVIDENCE_ADVANCED_HISTORY");
+ const nextTable={...table,revision:2,digest:"b".repeat(64),jobs:[{...parent,captureImages:false}]};rep=report(f,nextTable);ok("changed approval never exposes old counters",rep.rows[0].status==="APPROVAL_CHANGED_RESCAN_REQUIRED"&&rep.rows[0].progress===null);
+ ok("revoked bundle excluded from private report",report(f,{...nextTable,jobs:[]}).rows.length===0);
+ const p2={...parent,sourceId:"other"},multi={...table,jobs:[parent,p2]};f=fixture();f.manifests();run(f,multi);run(f,multi);const rows=check(f).state.rows;ok("two independent bundles receive slots even if one has missing manifests",Object.keys(rows).length===2&&Object.values(rows).some(r=>r.phase==="MANIFEST_REVIEW")&&Object.values(rows).some(r=>r.phase==="SCANNING"));
+ rep=report(f,multi);const rr2=report(f,multi,{offset:rep.nextOffset,limit:1,pin:rep.pin});ok("report pages approved bundles without duplicates",rep.approvedBundles===2&&rep.rows[0].sourceId!==rr2.rows[0].sourceId&&rr2.nextOffset===null);
+ ok("no unsigned report continuation",fail(()=>report(f,multi,{offset:1,limit:1})));
+ const approvedCfg={enabled:true,isolated:true,sharedMetadataApproved:true,sharedVisibilityApproved:true,sharedPreservationApproved:true,sharedCoverageApproved:true,lanes:["SHARED_COVERAGE"]};ok("both runtime and inventory must approve persistent diagnostics",v6SharedCoverageScheduleApproved(approvedCfg,approvedCfg)&&!v6SharedCoverageScheduleApproved(approvedCfg,{...approvedCfg,sharedCoverageApproved:false}));
  return out;
 }
 
@@ -137,7 +153,7 @@ function v6SharedCoverageHead(S,io,b){
  const h=S.build(io,scope).loadHeader();if(!h||S.canonical(h.ptr)!==S.canonical(p)||h.state.binding!==d||!Number.isSafeInteger(h.state.revision)||h.state.revision<0)throw Error("V6_SHARED_COVERAGE_BASE_HEADER");
  return {pointer:p,revision:h.state.revision,seal:d};
 }
-function v6SharedCoverageStatuses(){return ["PRIVATE_BYTES_RECHECKED","MISSING_RECEIPT","WRITE_INTENT_ONLY","VERIFIED_OBJECT_MISSING","PRIVATE_LOCATION_OR_PERMISSION_REVIEW","PRIVATE_BYTES_OR_VERSION_REVIEW","PRIVATE_ACCESS_REVIEW","IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW"];}
+function v6SharedCoverageStatuses(){return ["PRIVATE_BYTES_RECHECKED","MISSING_RECEIPT","WRITE_INTENT_ONLY","VERIFIED_OBJECT_MISSING","PRIVATE_LOCATION_OR_PERMISSION_REVIEW","PRIVATE_BYTES_OR_VERSION_REVIEW","PRIVATE_ACCESS_REVIEW","IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW","REVISION_ID_OR_SIGNATURE_REVIEW"];}
 function v6SharedCoverageRecordValid(r){
  const hex=x=>/^[a-f0-9]{64}$/.test(x||""),num=(x,n=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=0&&x<=n,keys=["schema","key","approvalDigest","approvalRevision","pin","pointer","evidenceRevision","startedAt","updatedAt","total","next","counts","phase","unresolvedCount","imagesApproved","revisionsApproved","chain","manifests"];
  if(!r||Object.keys(r).sort().join(",")!==keys.sort().join(",")||r.schema!==1||![r.key,r.approvalDigest,r.pin,r.chain].every(hex)||!v6SharedCoverageRef(r.pointer)||!num(r.approvalRevision)||r.approvalRevision<1||!num(r.evidenceRevision)||!num(r.startedAt)||!num(r.updatedAt)||r.updatedAt<r.startedAt||!num(r.next,8192)||!r.counts||typeof r.counts!=="object"||Array.isArray(r.counts)||Object.entries(r.counts).some(([k,v])=>!v6SharedCoverageStatuses().includes(k)||!num(v,8192)||v===0)||Object.values(r.counts).reduce((a,b)=>a+b,0)!==r.next||!Array.isArray(r.manifests)||r.manifests.length!==2||r.manifests.some(x=>!v6SharedCoverageStatuses().includes(x))||typeof r.imagesApproved!=="boolean"||typeof r.revisionsApproved!=="boolean")return false;
@@ -191,7 +207,7 @@ function v6SharedCoverageStep(S,io,b,table,options){
    if(!io.current()||!io.checkBinding(b)||!same(io.head(scope+"_binding"),seal))throw Error("V6_SHARED_COVERAGE_CHANGED");
    const l=v6SharedCoverageHead(S,io,b);if(!l||l.revision<live.revision||l.revision===live.revision&&!same(l.pointer,live.pointer))throw Error("V6_SHARED_COVERAGE_BASE_ROLLBACK");
    if(h.state.lastKey!==key||h.state.controlDigest!==table.digest||h.state.controlRevision!==table.revision||!same(old,row)){
-    store.transactionKeys(h.state.revision,[key],x=>{if(row)x.rows[key]=row;x.controlRevision=table.revision;x.controlDigest=table.digest;x.lastKey=key;x.revision++;return x;});
+    store.transactionKeys(h.state.revision,[key],x=>{if(row)x.rows[key]=row;else delete x.rows[key];x.controlRevision=table.revision;x.controlDigest=table.digest;x.lastKey=key;x.revision++;return x;});
     const checked=store.loadKeys([key]);if(checked.state.lastKey!==key||checked.state.controlDigest!==table.digest||!same(checked.state.rows[key]||null,row))throw Error("V6_SHARED_COVERAGE_CHECKPOINT_READBACK");
    }
    return l.revision;
@@ -211,8 +227,10 @@ function v6SharedCoverageStep(S,io,b,table,options){
    row=v6SharedCoverageFold(S,io.digestText,base,page,now,options.limit);
   }catch(e){
    if(e?.v5Deferred)throw e;
-   // Cursor rotates on individual errors; never fabricate a page or advance its offset.
-   commit(old);return out("SHARED_COVERAGE_JOB_REVIEW",{sharedCoverageProgress:{attempted:true,processed:0,total:null,verified:0,unresolved:null,passRecorded:false,snapshotAdvanced:false,historyOnly:true,currentSourceVerified:false}});
+   // A manifest that disappears mid-pass invalidates the denominator. Restart
+   // from the live snapshot on the next turn, not the stale partial offset.
+   // Preserve the previous checkpoint in the immutable manifest chain.
+   commit(e?.message==="V6_SHARED_COVERAGE_DENOMINATOR"?null:old);return out("SHARED_COVERAGE_JOB_REVIEW",{sharedCoverageProgress:{attempted:true,processed:0,total:null,verified:0,unresolved:null,passRecorded:false,snapshotAdvanced:false,historyOnly:true,currentSourceVerified:false}});
   }
   const rev=commit(row);
   return out(row.phase==="MANIFEST_REVIEW"?"SHARED_COVERAGE_MANIFEST_REVIEW":row.phase==="PASS_RECORDED"?"SHARED_COVERAGE_PASS_RECORDED":"SHARED_COVERAGE_PAGE_RECORDED",{sharedCoverageProgress:v6SharedCoverageSafeProgress(row,rev)});
@@ -231,7 +249,52 @@ function novelV6SharedCoverageLane_(cfg,budget){
   const table=novelV6FixedControl_(k,budget,()=>true);
   const deny={lock:()=>{throw Error("V6_SHARED_COVERAGE_NESTED");},get:()=>null,put:()=>{throw Error("V6_SHARED_COVERAGE_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},deny,budget);
   const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
-  const fixed=()=>{if(!current())return false;const t=novelV6FixedControl_(k,budget,()=>true);return !!t&&t.digest===table.digest&&t.revision===table.revision;};
+  const fixed=()=>{if(!current()||!table)return false;const t=novelV6FixedControl_(k,budget,()=>true);return !!t&&t.digest===table.digest&&t.revision===table.revision;};
   return v6SharedCoverageStep(S,{...storage,...io,current:fixed,ownerOnly},b,table,{now:Date.now(),limit,recheckMs,initializeApproved:cfg.sharedCoverageInitializeApproved===true&&inv.sharedCoverageInitializeApproved===true,reserve:()=>budget.reserve({fetch:40,drive:15,blob:12},8000)});
  });
+}
+
+/* Read-only private report. Pin both the aggregate checkpoint and the live
+ * evidence journal; source identities are available only on this review path.
+ * Never expose identities or counts from revoked grants. */
+function v6SharedCoverageReport(S,io,b,table,request,now,recheckMs){
+ const scope="v6_shared_coverage",same=(a,b)=>S.canonical(a)===S.canonical(b),hex=x=>/^[a-f0-9]{64}$/.test(x||""),out=(status,x={})=>({status,overall:"PARTIAL",authority:"SHARED_PRIVATE_DIAGNOSTIC_ONLY",historyOnly:true,currentSourceVerified:false,publicAuthorized:false,attachmentsVerified:false,revisionHistoryVerified:false,...x});
+ if(!request||!Number.isSafeInteger(request.offset)||request.offset<0||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>16||request.offset>0&&!hex(request.pin)||request.pin!==undefined&&!hex(request.pin)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(recheckMs)||recheckMs<3600000||recheckMs>7*86400000||!io.current()||!io.checkBinding(b))throw Error("V6_SHARED_COVERAGE_REPORT_REQUEST");
+ const jobs=v6SharedPreservationJobs(S,table).filter(j=>j.representation==="DOCS_EVIDENCE_BUNDLE"),key=j=>io.digestText(S.canonical([j.sourceId,j.sourceVersion,j.representation])),items=jobs.map(j=>({job:j,key:key(j)})).sort((a,b)=>a.key.localeCompare(b.key));
+ if(request.offset>items.length||new Set(items.map(x=>x.key)).size!==items.length)throw Error("V6_SHARED_COVERAGE_REPORT_OFFSET");
+ const live=v6SharedCoverageHead(S,io,b),ptr=io.head(scope),seal=io.head(scope+"_binding"),expected={digest:io.digestText(S.canonical(["V6_SHARED_COVERAGE_BINDING",b.writerId,b.rootId,b.folderId,b.journalFolderId]))};
+ if(!ptr&&!seal)return out("SHARED_COVERAGE_REPORT_NOT_INITIALIZED",{approvedBundles:items.length,rows:[],nextOffset:null});
+ if(!live||!v6SharedCoverageRef(ptr)||!same(seal,expected))throw Error("V6_SHARED_COVERAGE_REPORT_SEAL");
+ const store=S.build(io,scope),h=store.loadHeader();if(!h||!same(h.ptr,ptr)||h.state.binding!==expected.digest||h.state.controlRevision>table.revision||h.state.controlRevision===table.revision&&h.state.controlDigest!==table.digest)throw Error("V6_SHARED_COVERAGE_REPORT_HEADER");
+ const pin=io.digestText(S.canonical(["V6_COVERAGE_REPORT",table.digest,table.revision,ptr,live.pointer]));
+ if(!hex(pin)||request.pin!==undefined&&request.pin!==pin)throw Error("V6_SHARED_COVERAGE_REPORT_PIN");
+ const selected=items.slice(request.offset,request.offset+request.limit),load=store.loadKeys(selected.map(x=>x.key));
+ if(!load||!same(load.ptr,ptr)||load.state.revision!==h.state.revision)throw Error("V6_SHARED_COVERAGE_REPORT_CHANGED");
+ const rows=selected.map(({job,key})=>{
+  const row=load.state.rows[key],base={sourceId:job.sourceId,sourceVersion:job.sourceVersion,imagesApproved:job.captureImages,revisionsApproved:job.captureRevisionExports};
+  if(!row)return {...base,status:"NOT_SCANNED",progress:null};
+  if(!v6SharedCoverageRecordValid(row)||row.key!==key||row.updatedAt>now||row.approvalRevision>table.revision||row.evidenceRevision>live.revision||row.evidenceRevision===live.revision&&!same(row.pointer,live.pointer))throw Error("V6_SHARED_COVERAGE_REPORT_ROW");
+  if(row.approvalDigest!==table.digest||row.approvalRevision!==table.revision)return {...base,status:"APPROVAL_CHANGED_RESCAN_REQUIRED",progress:null};
+  if(row.pin!==v6SharedCoveragePin(S,io,b,table,job,row.pointer))throw Error("V6_SHARED_COVERAGE_REPORT_ROW_PIN");
+  const status=row.evidenceRevision!==live.revision?"EVIDENCE_ADVANCED_HISTORY":row.phase==="SCANNING"?"PARTIAL_PASS_HISTORY":now-row.updatedAt>=recheckMs?"RECHECK_DUE_HISTORY":row.phase==="MANIFEST_REVIEW"?"MANIFEST_REVIEW_HISTORY":"PASS_RECORDED_HISTORY";
+  return {...base,status,progress:v6SharedCoverageSafeProgress(row,live.revision,false),counts:row.counts,manifests:row.manifests,observedFrom:row.startedAt,observedThrough:row.updatedAt,chain:row.chain};
+ });
+ if(!io.current()||!io.checkBinding(b)||!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal)||!same(io.head("v6_shared_preservation"),live.pointer)||!same(io.head("v6_shared_preservation_binding"),{digest:live.seal}))throw Error("V6_SHARED_COVERAGE_REPORT_CHANGED");
+ return out("SHARED_COVERAGE_REPORT_PAGE",{pin,approvedBundles:items.length,offset:request.offset,rows,nextOffset:request.offset+rows.length<items.length?request.offset+rows.length:null});
+}
+function novelV6SharedCoverageReview(request){
+ const props=PropertiesService.getScriptProperties(),cfg=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null"),inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null");
+ if(!v6SharedCoverageScheduleApproved(cfg,inv)||cfg.writerId!==ScriptApp.getScriptId()||novelV5ActiveBudget_)throw Error("V6_SHARED_COVERAGE_REPORT_APPROVAL");
+ const retry="NOVEL_V6_RUNTIME_RETRY_SHARED_COVERAGE",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:75000,fetch:100,drive:150,blob:80});
+ novelV5ActiveBudget_=budget;
+ try{
+  const S=NovelV5Store,{c,b:i,current:visibleCurrent}=v6VisibleConfigContext_(cfg),b=cfg.bindings.transfer,k="NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",raw=props.getProperty(k),storage=novelV5PrivateIO_(b.journalFolderId,b.writerId);
+  return storage.lock(()=>{
+   const current=()=>visibleCurrent()&&v6SharedCoverageScheduleApproved(cfg,i)&&props.getProperty(k)===raw&&props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")===c.storageSeal;
+   if(!current())throw Error("V6_SHARED_COVERAGE_REPORT_CHANGED");
+   const table=novelV6FixedControl_(k,budget,()=>true),fixed=()=>{if(!current()||!table)return false;const t=novelV6FixedControl_(k,budget,()=>true);return !!t&&t.digest===table.digest&&t.revision===table.revision;};
+   const deny={lock:()=>{throw Error("V6_SHARED_COVERAGE_NESTED");},get:()=>null,put:()=>{throw Error("V6_SHARED_COVERAGE_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},deny,budget);
+   return v6SharedCoverageReport(S,{...storage,...io,current:fixed},b,table,request,Date.now(),(cfg.sharedCoverageRecheckHours??24)*3600000);
+  });
+ }finally{novelV5ActiveBudget_=null;}
 }
