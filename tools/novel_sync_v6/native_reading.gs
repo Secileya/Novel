@@ -2,9 +2,11 @@
  * response is used. No live source mutation, executable source markup, remote
  * images, or claim of page-layout/original native fidelity. */
 function createV6NativeReading(){
- const REV="native-reading-html-v1",id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),obj=x=>x&&typeof x==="object"&&!Array.isArray(x),own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k),esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;"),loc=p=>JSON.stringify(p),link=k=>"https://drive.google.com/open?id="+k;
- function render(doc,r,images={}){
+ const REV="native-reading-html-v2",id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),obj=x=>x&&typeof x==="object"&&!Array.isArray(x),own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k),esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;"),loc=p=>JSON.stringify(p),link=k=>"https://drive.google.com/open?id="+k;
+ function render(doc,r,images={},profile={kind:"mixed",roles:[]}){
   if(!doc||!id(doc.documentId)||!r||doc.documentId!==r.sourceId||!id(r.objectId)||!hex(r.sha256)||!/^[0-9]{1,40}$/.test(r.sourceVersion||"")||typeof r.sourceName!=="string"||!Array.isArray(doc.tabs)||!doc.tabs.length||doc.body||!obj(images))throw Error("V6_NATIVE_READING_INPUT");
+  if(!profile||!["chapter","conversation","setting","research","character","planning","mixed"].includes(profile.kind)||!Array.isArray(profile.roles)||profile.roles.length>32||profile.roles.some(x=>!x||typeof x.label!=="string"||!x.label.trim()||x.label.length>80||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(profile.roles.map(x=>x.label)).size!==profile.roles.length)throw Error("V6_NATIVE_READING_PROFILE");
+  const roles=new Map(profile.roles.map(x=>[x.label,x.kind])),headings=[];
   const evidence=v6NativeEvidencePlan(doc,true);
   if(evidence.images.some(x=>x.uri!=="TEMPORARY_URI_OMITTED"))throw Error("V6_NATIVE_READING_UNSANITIZED");
   const imageSet=new Set(evidence.images.map(x=>x.locator));
@@ -41,8 +43,13 @@ function createV6NativeReading(){
     const keys=Object.keys(x).filter(k=>!["startIndex","endIndex"].includes(k));
     if(keys.length!==1){out+=note("未解析結構元素",q);continue;}
     if(x.paragraph){
-     counts.paragraphs++;const t=x.paragraph,pp=q.concat("paragraph"),st=t.paragraphStyle||{},named=st.namedStyleType||"NORMAL_TEXT",h=/^HEADING_([1-6])$/.exec(named),tag=h?"h"+h[1]:named==="TITLE"?"h1":"div",classes=["paragraph"];
-     if(h||named==="TITLE"||named==="SUBTITLE"){counts.headings++;classes.push("heading");}
+     counts.paragraphs++;const t=x.paragraph,pp=q.concat("paragraph"),st=t.paragraphStyle||{},named=st.namedStyleType||"NORMAL_TEXT",h=/^HEADING_([1-6])$/.exec(named),classes=["paragraph"];
+     if(!Array.isArray(t.elements))throw Error("V6_NATIVE_READING_PARAGRAPH");
+     const plain=t.elements.every(e=>e&&e.textRun&&typeof e.textRun.content==="string")?t.elements.map(e=>e.textRun.content).join("").trim():"",explicit=plain&&!/[\r\n]/.test(plain)&&v6ReadingHeading(plain,profile.kind),literalHeader=plain.length<=300&&plain.length>0&&!/[\r\n]/.test(plain)&&/^(?:#{1,6}\s+|【[^】]{1,80}】$)/.test(plain),heading=h||named==="TITLE"||named==="SUBTITLE"||explicit||literalHeader,tag=h?"h"+h[1]:named==="TITLE"?"h1":heading?"h3":"div",speaker=profile.kind==="conversation"&&plain?v6ReadingSpeaker(plain,roles):null;
+     let headingId="";
+     if(heading){headingId="heading-"+(headings.length+1);headings.push({id:headingId,label:plain.slice(0,300)||"原生標題",tab:tabs[tabs.length-1].anchor});}
+     if(speaker&&!heading)classes.push("speaker","speaker-"+speaker.kind);
+     if(heading){counts.headings++;classes.push("heading");}
      if(st.alignment==="CENTER")classes.push("center");else if(st.alignment==="END")classes.push("end");
      if(!Array.isArray(t.elements))throw Error("V6_NATIVE_READING_PARAGRAPH");
      let inner="";
@@ -68,7 +75,7 @@ function createV6NativeReading(){
       classes.push("indent-"+level);
       if(!lst||lst.glyphType&&lst.glyphType!=="GLYPH_TYPE_UNSPECIFIED")inner+=note("清單原生編號／樣式待核",pp.concat("paragraphStyle","bullet"));
      }
-     out+="<"+tag+' class="'+classes.join(" ")+'">'+inner+"</"+tag+">";
+     out+="<"+tag+' class="'+classes.join(" ")+'"'+(headingId?' id="'+headingId+'"':"")+">"+inner+"</"+tag+">";
      if(t.positionedObjectIds!==undefined){if(!Array.isArray(t.positionedObjectIds))throw Error("V6_NATIVE_READING_POSITIONED");for(const k of t.positionedObjectIds)out+=embedded(d,dp,k,"positioned",pp.concat("positionedObjectIds"));}
     }else if(x.table){
      counts.tables++;const rows=x.table.tableRows;if(!Array.isArray(rows))throw Error("V6_NATIVE_READING_TABLE");
@@ -109,10 +116,10 @@ function createV6NativeReading(){
   // Any image in the sanitized manifest not mapped to a known object must
   // still be explicitly listed; never fetch a source URI.
   for(const k of imageSet)if(!used.has(k))body+='<section class="segment">'+note("未定位圖片",JSON.parse(k))+'</section>';
-  const allNotes=[...notes,...evidence.unresolved],nav=tabs.map(t=>'<a href="#'+t.anchor+'">'+esc("　".repeat(Math.min(8,t.depth))+t.title)+'</a>').join(""),style=':root{color-scheme:light dark}body{font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei",sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}header,nav,.segment{border-bottom:1px solid #8886;padding:.6rem 0}nav a{display:block}h1,h2,h3,h4,h5,h6{line-height:1.4}.tab{margin:1.5rem 0}.paragraph{white-space:pre-wrap;min-height:1.2em;margin:.35em 0}.native-run{white-space:pre-wrap}.bold{font-weight:700}.italic{font-style:italic}.underline{text-decoration:underline}.strike{text-decoration:line-through}.sup{vertical-align:super;font-size:.8em}.sub{vertical-align:sub;font-size:.8em}.center{text-align:center}.end{text-align:end}.table-wrap{overflow:auto;margin:1em 0}table{border-collapse:collapse;width:100%}td{border:1px solid #8889;padding:.5em;vertical-align:top;min-width:4em}.notice,.image-ref,.break{display:inline-block;font-size:.85em;color:inherit;border:1px dashed #8888;padding:.15em .35em}.rule{display:block;border-top:1px solid #888;margin:.65em 0}.list-label{margin-right:.45em}.segment{margin:1em 0}'+Array.from({length:9},(_,i)=>'.indent-'+i+'{padding-inline-start:'+(i*1.3+1)+'em}').join("");
+  const allNotes=[...notes,...evidence.unresolved],nav=tabs.map(t=>'<a href="#'+t.anchor+'">'+esc("　".repeat(Math.min(8,t.depth))+t.title)+'</a>'+headings.filter(h=>h.tab===t.anchor).map(h=>'<a class="heading-link" href="#'+h.id+'">'+esc(h.label)+'</a>').join("")).join(""),style=':root{color-scheme:light dark}body{font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei",sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}header,nav,.segment{border-bottom:1px solid #8886;padding:.6rem 0}nav a{display:block}h1,h2,h3,h4,h5,h6{line-height:1.4}.tab{margin:1.5rem 0}.paragraph{white-space:pre-wrap;min-height:1.2em;margin:.35em 0}.native-run{white-space:pre-wrap}.heading-link{margin-inline-start:1em;font-size:.92em}.speaker{border-inline-start:3px solid #8792a7;padding-inline-start:.6em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.bold{font-weight:700}.italic{font-style:italic}.underline{text-decoration:underline}.strike{text-decoration:line-through}.sup{vertical-align:super;font-size:.8em}.sub{vertical-align:sub;font-size:.8em}.center{text-align:center}.end{text-align:end}.table-wrap{overflow:auto;margin:1em 0}table{border-collapse:collapse;width:100%}td{border:1px solid #8889;padding:.5em;vertical-align:top;min-width:4em}.notice,.image-ref,.break{display:inline-block;font-size:.85em;color:inherit;border:1px dashed #8888;padding:.15em .35em}.rule{display:block;border-top:1px solid #888;margin:.65em 0}.list-label{margin-right:.45em}.segment{margin:1em 0}'+Array.from({length:9},(_,i)=>'.indent-'+i+'{padding-inline-start:'+(i*1.3+1)+'em}').join("");
   const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;"><title>'+esc(r.sourceName)+'</title><style>'+style+'</style></head><body><header><h1>'+esc(r.sourceName)+'</h1><p>私人衍生閱讀版（保存版本 '+esc(r.sourceVersion)+'）｜<a href="'+link(r.objectId)+'">原生結構證據</a>｜SHA256 '+r.sha256+'。非原生逐頁複製；圖片連結、原生編號、特殊元素與建議模式另核。</p></header><nav>'+nav+'</nav><main>'+body+'</main><section><h2>未完整呈現的結構／原生元素</h2><p>'+allNotes.length+' 項；保留於原生結構證據。</p><ul>'+allNotes.map(x=>'<li>'+esc(x.kind)+'：'+esc(x.locator)+'</li>').join("")+'</ul></section></body></html>';
   if(html.length>8*1024*1024)throw Error("V6_NATIVE_READING_HTML_LIMIT");
-  const audit=verify(html,runs);return {revision:REV,html,tabs:tabs.map(({tabId,anchor,depth})=>({tabId,anchor,depth})),counts,sourceTextRuns:runs.length,sourceUnits:units,unsupportedTextRuns:fallback,unresolvedElements:allNotes.length,manifestImages:imageSet.size,staticAudit:audit,authority:"DERIVED_ONLY",renderVerified:false,nativeLayoutVerified:false,attachmentsVerified:false};
+  const audit=verify(html,runs);return {revision:REV,html,outline:headings.map((x,i)=>({number:i+1,id:x.id})),tabs:tabs.map(({tabId,anchor,depth})=>({tabId,anchor,depth})),counts,sourceTextRuns:runs.length,sourceUnits:units,unsupportedTextRuns:fallback,unresolvedElements:allNotes.length,manifestImages:imageSet.size,staticAudit:audit,authority:"DERIVED_ONLY",renderVerified:false,nativeLayoutVerified:false,attachmentsVerified:false};
  }
  function verify(html,runs){
   const decode=s=>s.replace(/&(amp|lt|gt|quot|#39|#13);/g,(_,k)=>({amp:"&",lt:"<",gt:">",quot:'"', "#39":"'", "#13":"\r"})[k]),matches=[...html.matchAll(/<span class="native-run(?: [a-z]+)*" data-run="([0-9]+)">([^<]*)<\/span>/g)];
@@ -130,7 +137,7 @@ function v6NativeReadingEvidenceView(S,io,b,job,kind){
  const scope=shared?"v6_shared_preservation":"v6_native_evidence",ptr=io.head(scope),seal=io.head(scope+"_binding"),expected=io.digestText(S.canonical({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId}));
  if(!ptr&&!seal)return null;if(!ptr||!seal||seal.digest!==expected)throw Error("V6_NATIVE_READING_EVIDENCE_SEAL");
  const store=S.build(io,scope),h=store.loadHeader();if(!h||!same(h.ptr,ptr)||h.state.binding!==expected)throw Error("V6_NATIVE_READING_EVIDENCE_POINTER");
- const stable=()=>io.current()&&io.checkBinding(b)&&same(io.head(scope),ptr)&&same(io.head(scope+"_binding"),seal),m=shared?v6SharedPreservationApprovalIdentity(job):null;
+ const stable=()=>io.current()&&io.checkBinding(b)&&same(io.head(scope),ptr)&&same(io.head(scope+"_binding"),seal),m=shared?v6SharedPreservationApprovalIdentity(job):null,observed=[];
  function read(type,item=""){
   if(!stable())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
   const rep="DOCS_"+type,k=shared?v6SharedEvidenceKey(S,io.digestText,b,{...job,representation:rep,item}):v6NativeEvidenceKey(io.digestText,b,job.sourceId,job.sourceVersion,type,item),load=store.loadKeys([k]);
@@ -146,6 +153,7 @@ function v6NativeReadingEvidenceView(S,io,b,job,kind){
   const x=io.readPrivate(r.objectId,b);
   if(!x||!exact(x.meta)||!x.bytes||x.bytes.length!==r.bytes||io.digestBytes(x.bytes)!==r.sha256||!exact(io.meta(r.objectId,true))||io.ownerOnly(r.objectId)!==true)return {status:"BYTES_OR_VERSION_REVIEW"};
   if(!stable())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
+  observed.push(()=>exact(io.meta(r.objectId,true))&&io.ownerOnly(r.objectId)===true);
   return {status:"PRIVATE_BYTES_RECHECKED",receipt:r,version,bytes:x.bytes};
  }
  const x=read("STRUCTURE");if(x.status!=="PRIVATE_BYTES_RECHECKED")return {status:x.status};
@@ -162,7 +170,7 @@ function v6NativeReadingEvidenceView(S,io,b,job,kind){
  }
  if(!stable())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
  const receipt=x.receipt,sourceName=shared?m.name:typeof doc.title==="string"?doc.title:job.sourceId;
- return {status:"NATIVE_READING_EVIDENCE_RECHECKED",doc,images,source:{sourceId:job.sourceId,sourceVersion:job.sourceVersion,sourceName,objectId:receipt.objectId,sha256:receipt.sha256,key:receipt.key,version:x.version},refs,stable,kind,sourceCurrentVerified:false};
+ return {status:"NATIVE_READING_EVIDENCE_RECHECKED",doc,images,source:{sourceId:job.sourceId,sourceVersion:job.sourceVersion,sourceName,objectId:receipt.objectId,sha256:receipt.sha256,key:receipt.key,version:x.version},refs,stable,fresh:()=>stable()&&observed.every(fn=>fn())&&stable(),kind,sourceCurrentVerified:false};
 }
 
 /* Explicit historical review, not a publication grant or a live source claim.
@@ -172,7 +180,7 @@ function v6SharedNativeReadingPreview(S,io,b,table,job){
  const v=v6NativeReadingEvidenceView(S,io,b,job,"SHARED");
  if(!v||v.status!=="NATIVE_READING_EVIDENCE_RECHECKED")return {status:v?.status||"EVIDENCE_NOT_INITIALIZED",overall:"PARTIAL",authority:"DERIVED_ONLY",persisted:false,renderVerified:false};
  const r=createV6NativeReading().render(v.doc,v.source,v.images);
- if(!v.stable())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
+ if(!v.fresh())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
  return {status:"NATIVE_READING_PRIVATE_CANDIDATE",overall:"PARTIAL",authority:"DERIVED_ONLY",source:v.source,evidenceRefs:v.refs,rendered:r,persisted:false,publicAuthorized:false,currentSourceVerified:false,renderVerified:false};
 }
 
@@ -180,7 +188,7 @@ function testV6NativeReading(){
  const R=createV6NativeReading(),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},p=t=>({paragraph:{elements:[{textRun:{content:t}}]}}),source={sourceId:"src",sourceVersion:"7",objectId:"proof",sha256:"a".repeat(64),sourceName:"<測試>"},image={inlineObjectProperties:{embeddedObject:{title:"圖<script>",imageProperties:{contentUri:"TEMPORARY_URI_OMITTED"}}}},doc={documentId:"src",tabs:[{tabProperties:{tabId:"t.0",title:"主頁"},documentTab:{body:{content:[{paragraph:{paragraphStyle:{namedStyleType:"HEADING_2"},elements:[{textRun:{content:"章節\n",textStyle:{bold:true}}}]}},p("原文 & <script> 😀\r\n"),{paragraph:{paragraphStyle:{bullet:{listId:"l",nestingLevel:1}},elements:[{textRun:{content:"清單\n",textStyle:{italic:true}}}]}},{table:{tableRows:[{tableCells:[{tableCellStyle:{columnSpan:2},content:[p("表格內文\n")]}]}]}},{paragraph:{elements:[{inlineObjectElement:{inlineObjectId:"i"}},{footnoteReference:{footnoteId:"f",footnoteNumber:"1"}},{pageBreak:{}},{equation:{}},{textRun:{content:"末句\n"}}]}},{tableOfContents:{content:[p("目錄文字\n")]}},{future:{content:[p("未知結構也有原文\n")]}}]},headers:{h:{content:[p("頁首\n")]}},footers:{f:{content:[p("頁尾\n")]}},footnotes:{f:{content:[p("註腳全文\n")]}},lists:{l:{listProperties:{nestingLevels:[{}, {glyphSymbol:"•"}]}}},inlineObjects:{i:image}},childTabs:[{tabProperties:{tabId:"t.abc123",title:"子頁"},documentTab:{body:{content:[p("子頁內容\n")]}}}]}]};
  const locator=v6NativeEvidencePlan(doc,true).images[0].locator,img={[locator]:{status:"PRIVATE_BYTES_RECHECKED",objectId:"img",sha256:"b".repeat(64),mime:"image/png",signatureVerified:true}},x=R.render(doc,source,img);
  ok("all nested tabs plus navigation",x.tabs.length===2&&x.html.includes('href="#tab-2"')&&x.html.includes("子頁內容"));
- ok("headings bold and escaped exact text runs",x.counts.headings===1&&x.html.includes('<h2 class="paragraph heading">')&&x.html.includes("native-run bold")&&x.html.includes("&lt;script&gt;")&&!x.html.includes("<script>"));
+ ok("headings bold and escaped exact text runs",x.counts.headings===1&&x.html.includes('<h2 class="paragraph heading" id="heading-1">')&&x.html.includes("native-run bold")&&x.html.includes("&lt;script&gt;")&&!x.html.includes("<script>"));
  ok("actual table semantic markup and merged cell",x.counts.tables===1&&x.counts.cells===1&&x.html.includes('<td colspan="2">')&&x.html.includes("表格內文"));
  ok("list nesting with real bullet, no guessed numbering",x.counts.listItems===1&&x.html.includes("indent-1")&&x.html.includes("•"));
  ok("headers footers footnotes and original toc preserved",["頁首","頁尾","註腳全文","目錄文字"].every(t=>x.html.includes(t))&&x.counts.footnoteRefs===1);
@@ -197,6 +205,12 @@ function testV6NativeReading(){
  ok("known unsupported special elements visible",x.html.includes("未支援：equation")&&x.html.includes("〔換頁〕"));
  ok("unsafe target identifier cannot become link",R.render(doc,source,{[locator]:{...img[locator],objectId:'img" onclick="x'}}).counts.verifiedImageLinks===0);
  ok("duplicate tab IDs denied",fail(()=>R.render({...doc,tabs:[doc.tabs[0],doc.tabs[0]]},source)));
+ const plain={documentId:"src",tabs:[{tabProperties:{tabId:"t.0",title:"對話"},documentTab:{body:{content:[p("第三十六輪｜續寫\n"),p("使用者：原文\n"),p("莉雅／回覆：回答\n"),p("## 明示標題\n")]}}}]};
+ const y=R.render(plain,source,{}, {kind:"conversation",roles:[{label:"使用者",kind:"user"},{label:"莉雅／回覆",kind:"assistant"}]});
+ ok("normal native paragraphs with explicit turn/Markdown heading get navigable outline",y.outline.length===2&&y.html.includes('href="#heading-1"')&&y.html.includes('href="#heading-2"')&&y.counts.headings===2);
+ ok("configured inline native speaker roles without altering text runs",y.html.includes("speaker speaker-user")&&y.html.includes("speaker speaker-assistant")&&y.staticAudit.exactApiTextRuns);
+ ok("unconfigured native speaker is not guessed",!R.render(plain,source).html.includes('class="paragraph speaker'));
+ ok("duplicate heading anchors are independent",R.render({...plain,tabs:[{...plain.tabs[0],documentTab:{body:{content:[p("## A\n"),p("## A\n")]}}}]},source).outline.map(x=>x.id).join(",")==="heading-1,heading-2");
  return out;
 }
 
@@ -237,5 +251,101 @@ function testV6NativeReadingEvidence(S){
  f=fixture("SHARED");f.structure();f.image();const deny={...job,captureImages:false};ok("no image authorization means no child object read",f.preview(deny,{...table,jobs:[deny]}).rendered.html.includes("IMAGE_CAPTURE_NOT_APPROVED")&&f.reads===1);
  f=fixture("OWNER");f.structure();f.image();const v=f.view();ok("owner evidence journal uses independent keys and copyVersion",v.status==="NATIVE_READING_EVIDENCE_RECHECKED"&&v.source.version==="1"&&v.refs.length===1&&createV6NativeReading().render(v.doc,v.source,v.images).counts.verifiedImageLinks===1);
  ok("sanitized contentUrl and contentUri hash normalize consistently for owner",(()=>{const x=clone(doc);x.tabs[0].documentTab.body.content[0].paragraph.elements.push({future:{contentUrl:"https://example.test/x"}});return inspectV6NativeDocument(x,digest).sha256===inspectV6NativeDocument(v6NativeEvidencePlan(x,true).sanitized,digest).sha256;})());
+ return out;
+}
+
+function v6NativeReadingGrantValid(p){
+ const id=v6SharedFileId,keys=["sourceId","sourceVersion","sourceKind","projectId","lineId","editionId","path","chapter","category","roles","privateApproved","publicPlacementRequested"];
+ if(!p||Object.keys(p).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(p,k))||![p.sourceId,p.projectId,p.lineId,p.editionId].every(id)||!/^[0-9]{1,40}$/.test(p.sourceVersion||"")||!["OWNER","SHARED"].includes(p.sourceKind)||typeof p.path!=="string"||!p.path.startsWith("小說/")||p.path.length>1600||p.path.split("/").length<3||p.path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x))||!["chapter","conversation","research","setting","character","planning","mixed"].includes(p.category)||p.category==="chapter"&&(!Number.isSafeInteger(p.chapter)||p.chapter<1)||p.category!=="chapter"&&p.chapter!==null||!Array.isArray(p.roles)||p.roles.length>32||p.roles.some(x=>!x||Object.keys(x).length!==2||typeof x.label!=="string"||!x.label.trim()||x.label.length>80||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(p.roles.map(x=>x.label)).size!==p.roles.length||p.privateApproved!==true||p.publicPlacementRequested!==false)return false;
+ return true;
+}
+function v6NativeReadingGrant(S,table,request){
+ if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!/^[a-f0-9]{64}$/.test(table.digest||"")||!Array.isArray(table.nativeReadingSources)||table.nativeReadingSources.length>10000||!request||Object.keys(request).sort().join(",")!=="sourceId,sourceKind,sourceVersion"||!v6SharedFileId(request.sourceId)||!/^[0-9]{1,40}$/.test(request.sourceVersion||"")||!["OWNER","SHARED"].includes(request.sourceKind))throw Error("V6_NATIVE_READING_CONTROL");
+ const seen=new Set();for(const p of table.nativeReadingSources){if(!v6NativeReadingGrantValid(p))throw Error("V6_NATIVE_READING_GRANT");const k=S.canonical([p.sourceId,p.sourceVersion,p.sourceKind]);if(seen.has(k))throw Error("V6_NATIVE_READING_DUPLICATE");seen.add(k);}
+ return table.nativeReadingSources.find(p=>p.sourceId===request.sourceId&&p.sourceVersion===request.sourceVersion&&p.sourceKind===request.sourceKind)||null;
+}
+function v6NativeReadingBinding(S,cfg,inv,writer,controlIds){
+ const b=cfg?.bindings?.reading,eq=(x,y)=>S.canonical(x)===S.canonical(y),t=cfg?.bindings?.transfer,p=cfg?.bindings?.placement;
+ if(!b||!t||!p||!inv||cfg.nativeReadingApproved!==true||inv.nativeReadingApproved!==true||cfg.isolated!==true||cfg.writerId!==writer||inv.writerId!==writer||b.writerId!==writer||b.rootId!==t.rootId||inv.rootId!==b.rootId||!eq(inv.v6TransferBinding,t)||!eq(inv.v6PlacementBinding,p)||!eq(inv.v6ReadingBinding,b)||!eq(inv.v6NativeEvidenceBinding||null,cfg.bindings.nativeEvidence||null)||!eq(inv.v6NativeBinding||null,cfg.bindings.native||null)||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||b.allowInitialize!==false||![b.folderId,b.journalFolderId,b.rootId].every(v6SharedFileId)||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024)throw Error("V6_NATIVE_READING_BINDING");
+ const forbidden=[b.rootId,t.folderId,t.journalFolderId,p.mirrorId,p.journalFolderId,inv.folderId,...(p.anchor||[]).map(x=>x.id),...controlIds,...[inv.v6NativeBinding,inv.v6NativeEvidenceBinding].filter(Boolean).flatMap(x=>[x.folderId,x.journalFolderId])];
+ if(b.folderId===b.journalFolderId||forbidden.includes(b.folderId)||forbidden.includes(b.journalFolderId))throw Error("V6_NATIVE_READING_BINDING_COLLISION");
+ return b;
+}
+/* Explicit one-edition isolated GAS operation. Requires existing registered,
+ * sealed v6_reading folder/journal plus exact approved nativeReadingSources
+ * entry in the already-fixed runtime job table. Never self-initializes. */
+function novelV6NativeReadingEdition(request){
+ const props=PropertiesService.getScriptProperties(),cfgRaw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),invRaw=props.getProperty("NOVEL_RULE_INVENTORY_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),inv=JSON.parse(invRaw||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store;
+ if(novelV5ActiveBudget_)throw Error("V6_NATIVE_READING_BUSY");
+ const controls=["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"],raw=Object.fromEntries(controls.map(k=>[k,props.getProperty(k)])),controlIds=Object.values(raw).filter(Boolean).map(s=>JSON.parse(s)).filter(Boolean).flatMap(x=>[x.fileId,x.folderId,x.controlFolderId].filter(Boolean)),b=v6NativeReadingBinding(S,cfg,inv,writer,controlIds);
+ const retry="NOVEL_V6_RUNTIME_RETRY_NATIVE_READING",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:110000,fetch:260,drive:190,blob:100});
+ novelV5ActiveBudget_=budget;
+ try{
+  const storage=novelV5PrivateIO_(b.journalFolderId,writer),same=(x,y)=>S.canonical(x)===S.canonical(y);
+  return storage.lock(()=>{
+   const name="NOVEL_V6_RUNTIME_JOBS_BINDING",table=novelV6FixedControl_(name,budget,()=>true),grant=v6NativeReadingGrant(S,table,request);
+   if(!grant)throw Error("V6_NATIVE_READING_GRANT_REQUIRED");
+   const bindingsCurrent=()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw&&controls.every(k=>props.getProperty(k)===raw[k]);
+   if(!bindingsCurrent())throw Error("V6_NATIVE_READING_CONTROL_CHANGED");
+   // Check the existing sealed artifact binding, not an arbitrary new folder.
+   const artifact=nsV6InventoryArtifactView_(inv,false);if(artifact.verified?.reading?.verifiedBinding!==true)throw Error("V6_NATIVE_READING_JOURNAL_REQUIRED");
+   const shared=grant.sourceKind==="SHARED",sourceBinding=shared?cfg.bindings.transfer:cfg.bindings.nativeEvidence;
+   let job=null,sharedTable=null,visible=null;
+   if(shared){
+    visible=v6VisibleConfigContext_(cfg);
+    if(cfg.sharedPreservationApproved!==true||inv.sharedPreservationApproved!==true||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==visible.c.storageSeal)throw Error("V6_NATIVE_READING_SHARED_APPROVAL");
+    sharedTable=novelV6FixedControl_("NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",budget,()=>true);
+    const list=v6SharedPreservationJobs(S,sharedTable).filter(j=>j.sourceId===grant.sourceId&&j.sourceVersion===grant.sourceVersion&&j.representation==="DOCS_EVIDENCE_BUNDLE");
+    if(list.length!==1)throw Error("V6_NATIVE_READING_SHARED_BUNDLE");job=list[0];
+   }else{
+    if(!sourceBinding||sourceBinding.scope!=="PRIVATE_ISOLATED"||sourceBinding.approved!==true||sourceBinding.writerId!==writer||sourceBinding.rootId!==b.rootId||artifact.verified?.evidence?.verifiedBinding!==true)throw Error("V6_NATIVE_READING_OWNER_BINDING");
+    const rules=v6NativeSourcePolicy({...table,autoNative:[]},null).exact.filter(x=>x.sourceId===grant.sourceId&&x.privateApproved===true);
+    if(rules.length!==1)throw Error("V6_NATIVE_READING_OWNER_APPROVAL");
+    job={sourceId:grant.sourceId,sourceVersion:grant.sourceVersion,captureImages:rules[0].captureImages};
+   }
+   const current=()=>{
+    if(!bindingsCurrent()||visible&&(!visible.current()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==visible.c.storageSeal))return false;
+    const t=novelV6FixedControl_(name,budget,()=>true);if(!t||t.digest!==table.digest||!same(v6NativeReadingGrant(S,t,request),grant))return false;
+    if(shared){const x=novelV6FixedControl_("NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",budget,()=>true);if(!x||x.digest!==sharedTable.digest||!v6SharedPreservationJobs(S,x).some(j=>same(j,job)))return false;}
+    return true;
+   };
+   const noWrites={lock:()=>{throw Error("V6_NATIVE_READING_NESTED");},get:()=>null,put:()=>{throw Error("V6_NATIVE_READING_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},noWrites,budget),sourceStorage=novelV5PrivateIO_(sourceBinding.journalFolderId,writer),ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+   const journal=buildV6ReadingJournal(S,storage,b,()=>true),codec={encode:s=>Utilities.newBlob(s,"text/html").getBytes(),decode:a=>v6StrictUtf8(a)};
+   const env={evidenceBinding:sourceBinding,targetIO:io,targetOwnerOnly:ownerOnly,journal,authorize:p=>same(p,grant)&&current(),evidence:p=>v6NativeReadingEvidenceView(S,{...sourceStorage,...io,current,ownerOnly},sourceBinding,job,p.sourceKind),reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
+   return createV6ReadingStore(createV6Reading()).nativeEdition(env,b,grant,codec);
+  });
+ }finally{novelV5ActiveBudget_=null;}
+}
+
+function testV6NativeReadingPersistence(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},enc=s=>{const a=[];for(const c of s){const n=c.codePointAt(0);if(n<128)a.push(n);else if(n<2048)a.push(192|n>>6,128|n&63);else if(n<65536)a.push(224|n>>12,128|n>>6&63,128|n&63);else a.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|n&63);}return a;},hash=b=>digest(JSON.stringify(Array.from(b)));
+ const grant={sourceId:"src",sourceVersion:"7",sourceKind:"SHARED",projectId:"project",lineId:"line",editionId:"edition",path:"小說/作品/原稿.txt",chapter:null,category:"conversation",roles:[{label:"使用者",kind:"user"}],privateApproved:true,publicPlacementRequested:false},request={sourceId:"src",sourceVersion:"7",sourceKind:"SHARED"},table={schema:1,ownerApproved:true,revision:1,digest:"a".repeat(64),nativeReadingSources:[grant]},b={rootId:"root",writerId:"writer",folderId:"reading",journalFolderId:"rj",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:8*1024*1024,allowInitialize:true},e={...b,folderId:"evidence",journalFolderId:"ej"};
+ ok("exact approved native reading grant, no public rights",v6NativeReadingGrant(S,table,request).publicPlacementRequested===false);
+ ok("unapproved version not automatically promoted",v6NativeReadingGrant(S,table,{...request,sourceVersion:"8"})===null);
+ ok("arbitrary source grant and public or traversal refused",fail(()=>v6NativeReadingGrant(S,{...table,nativeReadingSources:[{...grant,publicPlacementRequested:true}]},request))&&fail(()=>v6NativeReadingGrant(S,{...table,nativeReadingSources:[{...grant,path:"小說/../外部/a.txt"}]},request)));
+ ok("duplicate grant refused",fail(()=>v6NativeReadingGrant(S,{...table,nativeReadingSources:[grant,grant]},request)));
+ const realB={...b,allowInitialize:false},t={writerId:"writer",rootId:"root",folderId:"transfer",journalFolderId:"tj"},p={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"pj",anchor:[]},cfg={writerId:"writer",isolated:true,nativeReadingApproved:true,bindings:{transfer:t,placement:p,reading:realB,nativeEvidence:e}},inv={writerId:"writer",rootId:"root",folderId:"inv",nativeReadingApproved:true,v6TransferBinding:t,v6PlacementBinding:p,v6ReadingBinding:realB,v6NativeEvidenceBinding:e};
+ ok("registered isolated binding only",v6NativeReadingBinding(S,cfg,inv,"writer",[])===realB);
+ ok("no self-initialization or target collision",fail(()=>v6NativeReadingBinding(S,{...cfg,bindings:{...cfg.bindings,reading:b}},{...inv,v6ReadingBinding:b},"writer",[]))&&fail(()=>v6NativeReadingBinding(S,cfg,inv,"writer",["reading"])));
+ const R=createV6ReadingStore(createV6Reading()),doc={documentId:"src",tabs:[{tabProperties:{tabId:"t.0",title:"主頁"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"使用者：原文\n"}},{inlineObjectElement:{inlineObjectId:"i"}}]}}]},inlineObjects:{i:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"TEMPORARY_URI_OMITTED"}}}}}}}]},locator=v6NativeEvidencePlan(doc,true).images[0].locator;
+ function fixture(){
+  const heads=new Map(),objects=new Map(),dest=new Map();let seq=0;const f={dest,allowed:true,fresh:true,owner:true,writes:0,image:false,version:"7",loss:false};
+  const storage={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,clone(v)),put:(s,v)=>{const k="j"+(++seq);objects.set(k,clone(v));return k;},get:k=>objects.get(k)};
+  const targetIO={checkBinding:()=>true,digestText:digest,digestBytes:hash,allocateId:()=>"reading"+(++seq),readPrivate:k=>dest.has(k)?clone(dest.get(k)):null,createPrivate:(j,bytes)=>{f.writes++;dest.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes});if(f.loss){f.loss=false;throw Error("lost response");}}};
+  const source=()=>({sourceId:"src",sourceVersion:f.version,sourceName:"測試",objectId:"proof"+f.version,sha256:digest("source"+f.version),key:digest("key"+f.version),version:"1"});
+  const evidence=()=>({status:"NATIVE_READING_EVIDENCE_RECHECKED",kind:"SHARED",doc,source:source(),refs:f.image?[{key:digest("img"),objectId:"img",version:"1",sha256:digest("image")}]:[],images:f.image?{[locator]:{status:"PRIVATE_BYTES_RECHECKED",objectId:"img",sha256:digest("image"),mime:"image/png",signatureVerified:true}}:{},fresh:()=>f.fresh});
+  f.journal=()=>buildV6ReadingJournal(S,storage,b,()=>true);
+  f.run=(p=grant)=>R.nativeEdition({evidenceBinding:e,targetIO,targetOwnerOnly:()=>f.owner,journal:f.journal(),authorize:()=>f.allowed,evidence,reserve:()=>{}},b,p,{encode:enc});return f;
+ }
+ let f=fixture(),r=f.run(),first=r.receipt;ok("immutable reading file stored and read back with exact evidence identity",r.status==="READING_EDITION_BYTES_VERIFIED"&&first.sourceStageId==="proof7"&&first.sourceEvidenceKind==="SHARED"&&!first.sourceCurrentVerified&&first.staticAudit.exactApiTextRuns&&f.writes===1);
+ ok("repeated same generation returns same actual object",f.run().receipt.objectId===first.objectId&&f.writes===1);
+ f.image=true;r=f.run();ok("new verified image generates new immutable edition, previous preserved",r.receipt.objectId!==first.objectId&&r.receipt.evidenceRefs.length===1&&f.dest.has(first.objectId)&&f.writes===2);
+ let index=v6ReadingIndexPlan(f.journal().snapshot().rows,"project","line","edition");ok("same version distinct derivations explicitly marked",index.entries.length===2&&index.entries.every(x=>x.alternateDerivations));
+ f.version="8";r=f.run({...grant,sourceVersion:"8"});ok("new version distinct key, old editions stay historical",r.receipt.sourceVersion==="8"&&f.writes===3&&v6ReadingIndexPlan(f.journal().snapshot().rows,"project","line","edition").entries.filter(x=>x.latestKnown).every(x=>x.sourceVersion==="8"));
+ ok("new generation cannot be reused by older version grant",f.run().status==="NATIVE_READING_LINEAGE_REVIEW"&&f.writes===3);
+ f=fixture();f.loss=true;ok("lost write recovered by durable reserved ID without duplicate",fail(()=>f.run())&&f.run().status==="READING_EDITION_BYTES_VERIFIED"&&f.writes===1);
+ f.owner=false;ok("target owner permission checked on readback",f.run().status==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW"&&f.writes===1);
+ f=fixture();f.fresh=false;ok("changed evidence before write blocked",f.run().status==="NATIVE_READING_LINEAGE_REVIEW"&&f.writes===0);
+ f=fixture();f.allowed=false;ok("revoked grant blocks before evidence or write",f.run().status==="NATIVE_READING_GRANT_REVIEW"&&f.writes===0);
  return out;
 }

@@ -18,7 +18,7 @@ function createV6ReadingStore(reader){
  function save(env,b,key,template,bytes,current){
   const io=env.targetIO,journal=env.journal,same=(a,b)=>journal.canonical(a)===journal.canonical(b);
   if(!hex(key)||!hex(template.sha256)||!bytes||bytes.length<1||bytes.length>b.maxBytes)return out("READING_SIZE_OR_DIGEST_REVIEW");
-  function read(j){const r=io.readPrivate(j.objectId,b),m=r&&r.meta;if(!r)return null;if(!m||m.id!==j.objectId||m.name!==j.name||m.mime!==j.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[b.folderId])||!m.appProperties||m.appProperties.novelV6Writer!==b.writerId||m.appProperties.novelV6Intent!==key||!r.bytes||r.bytes.length!==j.bytes||io.digestBytes(r.bytes)!==j.sha256||!/^\d+$/.test(m.version||"")||j.phase==="VERIFIED"&&j.destinationVersion!==m.version)return false;return {...j,phase:"VERIFIED",destinationVersion:m.version};}
+  function read(j){const r=io.readPrivate(j.objectId,b),m=r&&r.meta;if(!r)return null;if(env.targetOwnerOnly&&env.targetOwnerOnly(j.objectId)!==true)return false;if(!m||m.id!==j.objectId||m.name!==j.name||m.mime!==j.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[b.folderId])||!m.appProperties||m.appProperties.novelV6Writer!==b.writerId||m.appProperties.novelV6Intent!==key||!r.bytes||r.bytes.length!==j.bytes||io.digestBytes(r.bytes)!==j.sha256||!/^\d+$/.test(m.version||"")||j.phase==="VERIFIED"&&j.destinationVersion!==m.version)return false;return {...j,phase:"VERIFIED",destinationVersion:m.version};}
   const old=journal.get(key);
   if(old){if(Object.keys(template).some(k=>!same(old[k],template[k]))||!id(old.objectId))return out("READING_INTENT_CHANGED_REVIEW");const r=read(old);if(!r)return out(r===null?"READING_MISSING_NO_OVERWRITE":"READING_HUMAN_EDIT_OR_LOCATION_REVIEW",{objectId:old.objectId});if(!current())return out("READING_SOURCE_CHANGED");journal.put(key,r);return out("READING_"+template.kind+"_BYTES_VERIFIED",{receipt:r,renderVerified:false});}
   const j={...template,objectId:io.allocateId(b),phase:"WRITE_INTENT"};if(!id(j.objectId)||[b.rootId,b.folderId,template.sourceStageId,template.sourceId].includes(j.objectId))throw Error("V6_READING_ID");
@@ -47,7 +47,21 @@ function createV6ReadingStore(reader){
    return save(env,b,key,template,bytes,()=>env.indexApproved(scope)&&env.targetIO.checkBinding(b)&&env.targetIO.digestText(j.canonical(v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId)))===signature);
   });
  }
- return {edition,index};
+ function nativeEdition(env,b,grant,codec){
+  if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024||!env.evidenceBinding||b.rootId!==env.evidenceBinding.rootId||b.writerId!==env.evidenceBinding.writerId||new Set([b.rootId,b.folderId,b.journalFolderId,env.evidenceBinding.folderId,env.evidenceBinding.journalFolderId]).size!==5||!env.targetOwnerOnly)return out("NATIVE_READING_TARGET_BINDING_REVIEW");
+  if(!v6NativeReadingGrantValid(grant)||!env.authorize(grant)||!env.targetIO.checkBinding(b))return out("NATIVE_READING_GRANT_REVIEW");
+  const v=env.evidence(grant);
+  if(!v||v.status!=="NATIVE_READING_EVIDENCE_RECHECKED")return out(v?.status||"NATIVE_READING_EVIDENCE_REQUIRED");
+  const s=v.source,p=grant,io=env.targetIO,j=env.journal;
+  if(v.kind!==p.sourceKind||s.sourceId!==p.sourceId||s.sourceVersion!==p.sourceVersion||!id(s.objectId)||!hex(s.sha256)||!hex(s.key)||!/^\d+$/.test(s.version)||!Array.isArray(v.refs)||v.refs.length>8||!v.fresh())return out("NATIVE_READING_LINEAGE_REVIEW");
+  const R=createV6NativeReading(),r=R.render(v.doc,s,v.images,{kind:p.category,roles:p.roles}),bytes=codec.encode(r.html),sha256=io.digestBytes(bytes);
+  const key=io.digestText(j.canonical(["V6_NATIVE_READING",b.writerId,b.folderId,p,s.key,s.objectId,s.version,s.sha256,v.refs,R.REV,sha256]));
+  const template={key,authority:"DERIVED_ONLY",kind:"EDITION",projectId:p.projectId,lineId:p.lineId,editionId:p.editionId,path:p.path,chapter:p.chapter,category:p.category,sourceId:p.sourceId,sourceVersion:p.sourceVersion,sourceStageId:s.objectId,sourceSha256:s.sha256,sourceStageVersion:s.version,representation:"NATIVE_STRUCTURE_READING",sourceEvidenceKind:v.kind,sourceEvidenceKey:s.key,sourceCurrentVerified:false,evidenceRefs:v.refs,renderRevision:R.REV,staticAudit:r.staticAudit,nativeLayoutVerified:false,attachmentsVerified:false,outline:r.outline,name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
+  if(j.canonical(template).length>120000)return out("NATIVE_READING_RECEIPT_SIZE_REVIEW");
+  const current=()=>env.authorize(grant)&&v.fresh()&&io.checkBinding(b);
+  return save(env,b,key,template,bytes,current);
+ }
+ return {edition,index,nativeEdition};
 }
 
 function testV6ReadingStore(make,build,S){
@@ -80,14 +94,15 @@ function v6ReadingIndexPlan(rows,projectId,lineId,editionId){
  const cmp=(a,b)=>a===b?0:a<b?-1:1,versionCmp=(a,b)=>{a=a.replace(/^0+(?=\d)/,"");b=b.replace(/^0+(?=\d)/,"");return a.length-b.length||cmp(a,b);};
  const max=new Map();for(const r of entries){const v=max.get(r.sourceId);if(!v||versionCmp(v,r.sourceVersion)<0)max.set(r.sourceId,r.sourceVersion);}
  const distinct=new Map();for(const r of entries){if(r.chapter===null||versionCmp(r.sourceVersion,max.get(r.sourceId))!==0)continue;const s=distinct.get(r.chapter)||new Set();s.add(r.sourceId);distinct.set(r.chapter,s);}
- const sorted=entries.sort((a,b)=>(a.chapter??Number.MAX_SAFE_INTEGER)-(b.chapter??Number.MAX_SAFE_INTEGER)||cmp(a.path,b.path)||cmp(a.sourceId,b.sourceId)||versionCmp(b.sourceVersion,a.sourceVersion)||cmp(a.key,b.key)).map(r=>({key:r.key,path:r.path,chapter:r.chapter,category:r.category,sourceId:r.sourceId,sourceVersion:r.sourceVersion,sourceStageId:r.sourceStageId,sourceSha256:r.sourceSha256,objectId:r.objectId,phase:r.phase,sha256:r.sha256,destinationVersion:r.destinationVersion||null,latestKnown:versionCmp(r.sourceVersion,max.get(r.sourceId))===0,chapterConflict:r.chapter!==null&&distinct.get(r.chapter)?.size>1}));
+ const generations=new Map();for(const r of entries){const k=JSON.stringify([r.sourceId,r.sourceVersion]);generations.set(k,(generations.get(k)||0)+1);}
+ const sorted=entries.sort((a,b)=>(a.chapter??Number.MAX_SAFE_INTEGER)-(b.chapter??Number.MAX_SAFE_INTEGER)||cmp(a.path,b.path)||cmp(a.sourceId,b.sourceId)||versionCmp(b.sourceVersion,a.sourceVersion)||cmp(a.key,b.key)).map(r=>({key:r.key,path:r.path,chapter:r.chapter,category:r.category,sourceId:r.sourceId,sourceVersion:r.sourceVersion,sourceStageId:r.sourceStageId,sourceSha256:r.sourceSha256,objectId:r.objectId,phase:r.phase,sha256:r.sha256,destinationVersion:r.destinationVersion||null,latestKnown:versionCmp(r.sourceVersion,max.get(r.sourceId))===0,representation:r.representation||null,sourceCurrentVerified:r.sourceCurrentVerified===true,alternateDerivations:generations.get(JSON.stringify([r.sourceId,r.sourceVersion]))>1,chapterConflict:r.chapter!==null&&distinct.get(r.chapter)?.size>1}));
  const chapters=sorted.filter(r=>r.latestKnown&&r.phase==="VERIFIED"&&r.chapter!==null).map(r=>r.chapter);
  return {projectId,lineId,editionId,entries:sorted,highestKnownChapter:chapters.length?Math.max(...chapters):null,authority:"DERIVED_ONLY",coverage:"READING_JOURNAL_ONLY_NOT_FULL_LIBRARY"};
 }
 
 function v6RenderReadingIndex(plan){
  const e=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),link=(id,label)=>'<a href="https://drive.google.com/open?id='+e(id)+'">'+label+'</a>';
- return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;"><title>作品閱讀索引</title><style>body{max-width:52rem;margin:2rem auto;padding:0 1rem;font:16px/1.8 sans-serif;overflow-wrap:anywhere}li{margin:1rem 0}small{opacity:.8}</style></head><body><h1>'+e(plan.projectId)+' / '+e(plan.lineId)+' / '+e(plan.editionId)+'</h1><p>私人衍生索引。最高已保存章號：'+e(plan.highestKnownChapter??"無")+'。此索引只涵蓋閱讀日誌，不代表完整作品或目前來源版本，不具Canon權限。人工修改與當前可讀性需重核。</p><ol>'+plan.entries.map(r=>'<li>'+e(r.path)+'<br><small>版本 '+e(r.sourceVersion)+'｜'+(r.latestKnown?"日誌最新":"歷史")+(r.chapterConflict?"｜同章多來源，待核":"")+'｜'+e(r.phase)+'</small><br>'+link(r.sourceStageId,"保存原件")+(r.phase==="VERIFIED"?" · "+link(r.objectId,"曾核驗閱讀版"):" · 閱讀版尚未驗證")+'</li>').join("")+'</ol></body></html>';
+ return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;"><title>作品閱讀索引</title><style>body{max-width:52rem;margin:2rem auto;padding:0 1rem;font:16px/1.8 sans-serif;overflow-wrap:anywhere}li{margin:1rem 0}small{opacity:.8}</style></head><body><h1>'+e(plan.projectId)+' / '+e(plan.lineId)+' / '+e(plan.editionId)+'</h1><p>私人衍生索引。最高已保存章號：'+e(plan.highestKnownChapter??"無")+'。此索引只涵蓋閱讀日誌，不代表完整作品或目前來源版本，不具Canon權限。人工修改與當前可讀性需重核。</p><ol>'+plan.entries.map(r=>'<li>'+e(r.path)+'<br><small>版本 '+e(r.sourceVersion)+'｜'+(r.latestKnown?"日誌最新":"歷史")+(r.chapterConflict?"｜同章多來源，待核":"")+(r.alternateDerivations?"｜同來源版本多份衍生閱讀":"")+(r.representation==="NATIVE_STRUCTURE_READING"?"｜原生結構歷史投影":"")+'｜'+e(r.phase)+'</small><br>'+link(r.sourceStageId,"保存原件")+(r.phase==="VERIFIED"?" · "+link(r.objectId,"曾核驗閱讀版"):" · 閱讀版尚未驗證")+'</li>').join("")+'</ol></body></html>';
 }
 
 function testV6ReadingIndex(){
