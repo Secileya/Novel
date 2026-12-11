@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 4c00c7fc6abdbe4f833b29518075414e37483e55. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source bf937e18926add532a91d01d0b640826feb6d6d3. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/placement_journal.js */
 /* V6 adapted placement journal: immutable intents, separate scope from private raw transfer, pinned mirror ancestor binding. */
 function buildV6PlacementJournal(S,io,b){
@@ -1373,34 +1373,84 @@ function testV6BinaryStageAudit(){
 
 
 /* novel_sync_v6/reading.js */
+/* Exact text presentation helpers. Only configured speaker labels are recognized.
+ * No inferred speaker, content rewrite, HTML execution or semantic classification. */
+function v6ReadingOrdinal(s){
+ if(/^[0-9]{1,7}$/.test(s))return Number(s)||null;
+ const digit="零一二三四五六七八九",u={千:1000,百:100,十:10};
+ if(typeof s!=="string"||!s||s.length>12||!/^[零一二三四五六七八九十百千]+$/.test(s))return null;
+ if(!/[十百千]/.test(s)){if(s.length>1&&s[0]==="零")return null;return Number([...s].map(x=>digit.indexOf(x)).join(""))||null;}
+ let value=0,last=10000,pending=null,zero=false;
+ for(const c of s){
+  if(c==="零"){if(pending!==null||zero||value===0)return null;zero=true;continue;}
+  if(digit.includes(c)){if(pending!==null)return null;pending=digit.indexOf(c);zero=false;continue;}
+  const n=u[c];if(!n||n>=last||zero||pending===null&&!(value===0&&n===10))return null;
+  value+=(pending===null?1:pending)*n;last=n;pending=null;
+ }
+ return zero?null:(value+(pending||0))||null;
+}
+function v6ReadingHeading(line,kind){
+ const v=line.trim(),m=(kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ｜|].*)?$/:kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v);
+ const n=m&&v6ReadingOrdinal(m[1]);return n&&v.length<=300?{number:n,label:v,base:(kind==="conversation"?"turn-":"chapter-")+n}:null;
+}
+function v6ReadingSpeaker(line,roles){
+ const v=line.trim();
+ if(roles.has(v))return {label:v,kind:roles.get(v),inline:false};
+ // Longest exact prefix wins. The colon is required; ordinary prose is untouched.
+ const labels=[...roles.keys()].sort((a,b)=>b.length-a.length||(a<b?-1:1));
+ for(const label of labels){const rest=v.slice(label.length);if(v.startsWith(label)&&/^[：:]/.test(rest))return {label,kind:roles.get(label),inline:true};}
+ return null;
+}
+function v6ReadingExactHTML(html,raw){
+ if(typeof html!=="string"||typeof raw!=="string"||html.length>16*1024*1024)throw Error("V6_READING_STATIC_INPUT");
+ const start='<main id="original-text">',end='</main>',at=html.indexOf(start),stop=html.indexOf(end,at+start.length);
+ if(at<0||stop<0||html.indexOf(start,at+start.length)>=0||html.indexOf(end,stop+end.length)>=0)throw Error("V6_READING_STATIC_MAIN");
+ const body=html.slice(at+start.length,stop),pattern=/<span class="(source-line(?: [a-z-]+)*|source-eol)"(?: id="((?:turn|chapter)-[0-9]+(?:-[0-9]+)?)")?(?: aria-hidden="true")?>([^<]*)<\/span>/g;
+ let offset=0,expectedLine=true,text="",lines=0,eols=0;const ids=new Set(),counts={};
+ const decode=s=>s.replace(/&(amp|lt|gt|quot|#39|#13);/g,(_,k)=>({amp:"&",lt:"<",gt:">",quot:'"', "#39":"'", "#13":"\r"})[k]);
+ for(const m of body.matchAll(pattern)){
+  if(m.index!==offset||expectedLine!==m[1].startsWith("source-line"))throw Error("V6_READING_STATIC_SPAN");
+  offset=m.index+m[0].length;const value=decode(m[3]);
+  if(expectedLine){
+   if(/[\r\n]/.test(value))throw Error("V6_READING_STATIC_LINE");
+   if(m[2]){if(ids.has(m[2])||!m[1].includes(" line-heading"))throw Error("V6_READING_STATIC_ANCHOR");ids.add(m[2]);}
+   for(const cls of m[1].split(" ").slice(1))counts[cls]=(counts[cls]||0)+1;
+   lines++;
+  }else{if(m[2]||!["\r","\n","\r\n"].includes(value))throw Error("V6_READING_STATIC_EOL");eols++;}
+  text+=value;expectedLine=!expectedLine;
+ }
+ if(offset!==body.length||expectedLine||text!==raw||lines!==eols+1)throw Error("V6_READING_STATIC_TEXT_DIFFERENCE");
+ const nav=html.slice(0,at),links=[...nav.matchAll(/href="#((?:turn|chapter)-[0-9]+(?:-[0-9]+)?)"/g)].map(m=>m[1]);
+ if(links.length!==ids.size||new Set(links).size!==links.length||links.some(x=>!ids.has(x)))throw Error("V6_READING_STATIC_NAV");
+ return {sourceUnits:raw.length,lines,eols,anchors:ids.size,classes:counts,exactSourceText:true,staticStructureVerified:true,renderVerified:false};
+}
 /* V6 exact-source private reading renderer. Visual whitespace only; source and derivative remain distinct. */
 function createV6Reading(){
- const REV="reading-html-v3",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
+ const REV="reading-html-v4",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  function render(raw,r){
   if(typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000\u0001-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)||!r||!id(r.objectId)||typeof r.sourceName!=="string"||typeof r.sourceVersion!=="string"||!hash(r.sha256)||!["chapter","conversation","research","setting","character","planning","mixed"].includes(r.kind))throw Error("V6_READING_INPUT");
   const roles=r.roles||[];
   if(!Array.isArray(roles)||roles.length>32||roles.some(x=>!x||typeof x.label!=="string"||!x.label||x.label.length>40||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(roles.map(x=>x.label)).size!==roles.length)throw Error("V6_READING_ROLES");
-  const roleMap=new Map(roles.map(x=>[x.label,x.kind])),pieces=raw.split(/(\r\n|\r|\n)/),outline=[],seen=new Set();let lines="",role=null;
+  const roleMap=new Map(roles.map(x=>[x.label,x.kind])),pieces=raw.split(/(\r\n|\r|\n)/),outline=[],seen=new Map();let lines="",role=null;
   for(let i=0;i<pieces.length;i+=2){
-   const line=pieces[i],eol=pieces[i+1]||"",v=line.trim(),turn=/^第\s*([0-9]{1,7})\s*輪(?:[：: ].*)?$/.exec(v),chapter=/^第\s*([0-9]{1,7})\s*[章節卷](?:.*)$/.exec(v);
+   const line=pieces[i],eol=pieces[i+1]||"",v=line.trim(),heading=v6ReadingHeading(line,r.kind),speaker=r.kind==="conversation"?v6ReadingSpeaker(line,roleMap):null;
    let cls="source-line",anchor="";
    if(!v)cls+=" empty-line";
-   else if(r.kind==="conversation"&&turn||r.kind==="chapter"&&chapter){
-    const m=turn||chapter,num=Number(m[1]),key=(r.kind==="conversation"?"turn-":"chapter-")+num;
-    cls+=" line-heading";role=null;
-    if(!seen.has(key)){seen.add(key);anchor=' id="'+key+'"';outline.push({number:num,id:key,label:v});}
-    else cls+=" repeated-heading";
-   }else if(r.kind==="conversation"&&roleMap.has(v)){role=roleMap.get(v);cls+=" speaker speaker-"+role;}
+   else if(heading){
+    const n=(seen.get(heading.base)||0)+1;seen.set(heading.base,n);
+    const key=heading.base+(n>1?"-"+n:"");cls+=" line-heading"+(n>1?" repeated-heading":"");role=null;
+    anchor=' id="'+key+'"';outline.push({number:heading.number,id:key,label:heading.label,duplicate:n>1});
+   }else if(speaker){role=speaker.kind;cls+=" speaker speaker-"+role+(speaker.inline?" speaker-inline":"");}
    else if(/^\s*(?:_{3,}|[-—─]{3,}|\*{3,})\s*$/.test(line))cls+=" divider";
    else if(/^\s*#{1,6}\s+/.test(line)||/^\s*【[^】]{1,80}】\s*$/.test(line))cls+=" subsection";
    else if(r.kind==="conversation"&&role)cls+=" voice-"+role;
    lines+='<span class="'+cls+'"'+anchor+'>'+esc(line)+'</span>'+(eol?'<span class="source-eol" aria-hidden="true">'+esc(eol)+'</span>':"");
   }
-  const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
-  const nav=outline.length?'<nav aria-label="章節或輪次">'+outline.map(x=>'<a href="#'+x.id+'">'+esc(x.label)+'</a>').join("")+'</nav>':"";
+  const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.chapter .source-line:not(.empty-line):not(.line-heading){margin-bottom:.25em}.conversation .source-line:not(.empty-line){line-height:1.8}.research .source-line,.setting .source-line{line-height:1.7}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-inline{font-weight:400;padding-block:.15em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
+  const nav=outline.length?'<nav aria-label="章節或輪次">'+outline.map(x=>'<a href="#'+x.id+'">'+esc(x.label)+(x.duplicate?"（重複標號）":"")+'</a>').join("")+'</nav>':"";
   const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;"><title>'+esc(r.sourceName)+'</title><style>'+style+'</style></head><body class="'+r.kind+'"><header><h1>'+esc(r.sourceName)+'</h1><p>私人衍生閱讀版｜<a href="https://drive.google.com/open?id='+r.objectId+'">原件</a><br><small>來源版本：'+esc(r.sourceVersion)+'｜SHA256：'+r.sha256+'。視覺空白已調整；精確複製請使用原件。</small></p></header>'+nav+'<main id="original-text">'+lines+'</main></body></html>';
-  return {revision:REV,html,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",renderVerified:false};
+  return {revision:REV,html,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",staticAudit:v6ReadingExactHTML(html,raw),renderVerified:false};
  }
  function existing(expected,actual){
   if(!expected||!actual||!hash(expected.sha256)||!id(expected.objectId)||typeof expected.destinationVersion!=="string")return "READING_RECEIPT_REVIEW";
@@ -1435,7 +1485,7 @@ function testV6Reading(make){
  ok("numbered turns and exact explicit speaker labels",x.outline.length===2&&x.html.includes('id="turn-2"')&&x.html.includes("speaker-user")&&x.html.includes("speaker-character"));
  ok("untrusted text escaped, CR references preserved",!x.html.includes("<script>")&&x.html.includes("&lt;script&gt;")&&x.html.includes("&#13;")&&x.sourceUnits===raw.length);
  ok("derivative not yet visually verified",x.authority==="DERIVED_ONLY"&&x.renderVerified===false);
- ok("duplicate turn has one anchor only",R.render("第 1 輪\n第 1 輪",r).outline.length===1);
+ ok("duplicate turn gets distinct anchors rather than losing navigation",R.render("第 1 輪\n第 1 輪",r).outline.map(x=>x.id).join(",")==="turn-1,turn-1-2");
  ok("human edit never treated as reusable exact edition",R.existing({objectId:"view",destinationVersion:"1",sha256:r.sha256,folderId:"folder"},{objectId:"view",version:"2",sha256:r.sha256,parentId:"folder",ownerOnly:true})==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW");
  ok("same stored bytes and location reusable",R.existing({objectId:"view",destinationVersion:"1",sha256:r.sha256,folderId:"folder"},{objectId:"view",version:"1",sha256:r.sha256,parentId:"folder",ownerOnly:true})==="READING_BYTES_AT_VERIFIED_OBJECT");
  const b={folderId:"private",writerId:"writer",scope:"PRIVATE_ISOLATED",approved:true},s={status:"PRIVATE_VERIFIED",authority:"PRIVATE_STAGE_ONLY",privateParent:"private",key:"b".repeat(64),sha256:r.sha256,objectId:"view",sourceId:"raw",sourceVersion:"7",destinationVersion:"1",bytes:1,representation:"RAW",mime:"text/plain",proposedPath:"小說/作品/原稿.txt"};
@@ -1451,7 +1501,7 @@ function testV6Reading(make){
 
 /* GitHub repository-native Markdown reading, separate from private HTML. */
 function createV6GithubReading(){
- const REV="github-reading-md-v1",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
+ const REV="github-reading-md-v2",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
  const pathOk=p=>typeof p==="string"&&p.length<=1600&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p);
  function targetPath(p){if(!pathOk(p)||!/\.(txt|md|markdown)$/i.test(p))return null;const i=p.lastIndexOf("/");return /\.(md|markdown)$/i.test(p)?p:p.slice(0,i)+"/衍生閱讀/"+p.slice(i+1)+".md";}
  // ASCII punctuation is escaped by entities, preventing source text from
@@ -1474,13 +1524,13 @@ function createV6GithubReading(){
   if(!target||target===p.sourcePath||typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(p.kind)||!/^[a-f0-9]{40}$/.test(p.sourceBlob||"")||!/^[a-f0-9]{64}$/.test(p.sourceSha256||""))throw Error("V6_GITHUB_READING_INPUT");
   const roles=p.roles||[];
   if(!Array.isArray(roles)||roles.length>32||roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x))||new Set(roles).size!==roles.length)throw Error("V6_GITHUB_READING_ROLES");
-  const role=new Set(roles),lines=raw.replace(/^\ufeff/,"").split(/\r\n|\r|\n/),body=[],outline=[],seen=new Map();let gap=false;
+  const role=new Map(roles.map(x=>[x,"other"])),lines=raw.replace(/^\ufeff/,"").split(/\r\n|\r|\n/),body=[],outline=[],seen=new Map();let gap=false;
   const block=s=>{if(body.length&&body[body.length-1]!=="")body.push("");body.push(s,"");gap=false;};
   for(const l of lines){
    const v=l.trim();if(!v){gap=true;continue;}
-   const m=(p.kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ].*)?$/:p.kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v),n=m&&number(m[1]);
+   const heading=v6ReadingHeading(l,p.kind),n=heading?.number,speaker=p.kind==="conversation"?v6ReadingSpeaker(l,role):null;
    if(n&&v.length<=300){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
-   else if(p.kind==="conversation"&&role.has(v))block("**"+literal(v)+"**");
+   else if(speaker){if(!speaker.inline)block("**"+literal(v)+"**");else{const at=l.indexOf(speaker.label),end=at+speaker.label.length+1;if(l.length>16000)block(literal(l));else block(literal(l.slice(0,at))+"**"+literal(l.slice(at,end))+"**"+literal(l.slice(end)));}}
    else if(/^【[^】]{1,80}】$/.test(v))block("**"+literal(v)+"**");
    else if(/^(?:_{3,}|[-—─]{3,}|\*{3,})$/.test(v))block(literal(v));
    else {if(gap&&body.length&&body[body.length-1]!=="")body.push("");body.push(literal(l.replace(/^[ \t]+/,s=>s.replace(/ /g,"\u00a0").replace(/\t/g,"\u00a0\u00a0\u00a0\u00a0")))+"  ");gap=false;}
@@ -1879,6 +1929,27 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  return out;
 }
 
+function testV6ReadingStaticQuality(){
+ const R=createV6Reading(),G=createV6GithubReading(),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},p={objectId:"raw",sourceName:"對話",sourceVersion:"7",sha256:"a".repeat(64),kind:"conversation",roles:[{label:"你",kind:"user"},{label:"系統／AI 回覆",kind:"assistant"},{label:"莉雅",kind:"character"}]},g={sourcePath:"小說/測試/對話.txt",sourceBlob:"a".repeat(40),sourceSha256:"b".repeat(64),kind:p.kind,roles:p.roles.map(x=>x.label)};
+ const raw="\ufeff第三十六輪｜開始\r\n你：　你好。\r\n\r\n系統／AI 回覆:\t<script> &amp; &#13; 😀\r\n莉雅\r\n【內心】\r\n───\r\n第 三十七 輪\n你不是標籤\n你：第二句\n第37輪\n  結尾  \r";
+ const x=R.render(raw,p),a=x.staticAudit;
+ ok("Chinese and Arabic turn headers retain duplicate anchors",x.outline.map(z=>z.id).join(",")==="turn-36,turn-37,turn-37-2"&&a.anchors===3);
+ ok("inline exact configured speaker recognized, prefix prose not speaker",a.classes["speaker-inline"]===3&&a.classes["speaker-user"]===2&&a.classes["speaker-assistant"]===1&&a.classes["speaker-character"]===1);
+ ok("literal HTML entities, CRLF LF CR BOM whitespace emoji reconstruct exactly",a.exactSourceText&&a.staticStructureVerified&&a.sourceUnits===raw.length&&!a.renderVerified);
+ ok("dividers, subsection, empty rows preserved",a.classes.divider===1&&a.classes.subsection===1&&a.classes["empty-line"]===2);
+ ok("source content edit detected by reconstruction",fail(()=>v6ReadingExactHTML(x.html.replace("第二句","改寫"),raw)));
+ ok("hidden or inserted markup fails exact span grammar",fail(()=>v6ReadingExactHTML(x.html.replace("第二句","<b>第二句</b>"),raw)));
+ ok("line order or CR removal detected",fail(()=>v6ReadingExactHTML(x.html.replace("&#13;\n",""),raw)));
+ ok("outline link corruption detected",fail(()=>v6ReadingExactHTML(x.html.replace('href="#turn-37"','href="#turn-99"'),raw)));
+ ok("no source content executes markup",!x.html.includes("<script>")&&x.html.includes("&lt;script&gt;"));
+ const c=R.render("第一百零七章｜歸途\n正文\n第二百零二章\n末句",{...p,kind:"chapter"});ok("Chinese chapter ordinals and separate chapter profile",c.outline.map(z=>z.number).join(",")==="107,202"&&c.staticAudit.classes["speaker-inline"]===undefined);
+ ok("ordinal malformed forms rejected rather than invented",v6ReadingOrdinal("十十")===null&&v6ReadingOrdinal("百百")===null&&v6ReadingOrdinal("一百零")===null&&v6ReadingOrdinal("一〇二")===null);
+ const y=G.render(raw,g);ok("Git conversation gets same three headings and inline emphasis without source HTML",y.outline.length===3&&y.markdown.includes("**你&#65306;**")===false&&y.markdown.includes("**你：**")&&!y.markdown.includes("<script>"));
+ ok("derivative cannot recursively become source",G.targetPath(y.path)===null);
+ ok("source change retains stable Git target and changes content",G.render(raw+"新句",{...g,sourceBlob:"c".repeat(40)}).path===y.path&&G.render(raw+"新句",{...g,sourceBlob:"c".repeat(40)}).markdown!==y.markdown);
+ return out;
+}
+
 
 /* novel_sync_v6/reading_store.gs */
 /* V6 private immutable reading editions, shared writer lock. */
@@ -1914,7 +1985,7 @@ function createV6ReadingStore(reader){
    if(!p||p.readingApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||![p.projectId,p.lineId,p.editionId].every(id)||p.path!==stage.proposedPath||!["chapter","conversation","research","setting","character","planning","mixed"].includes(p.kind)||p.kind==="chapter"&&(!Number.isSafeInteger(p.chapter)||p.chapter<1)||!Array.isArray(p.roles||[])||!env.targetIO.checkBinding(b))return out("READING_PROFILE_OR_TARGET_REVIEW");
    const candidate=reader.fromStage({...env.stageIO,lock:fn=>fn()},env.stageBinding,stage,p,codec);if(candidate.status!=="READING_CANDIDATE_FROM_VERIFIED_STAGE")return out(candidate.status);
    const io=env.targetIO,bytes=codec.encode(candidate.rendered.html),sha256=io.digestBytes(bytes),key=io.digestText(env.journal.canonical(["V6_READING",b.writerId,b.folderId,stage.sourceId,stage.sourceVersion,stage.objectId,stage.sha256,p.projectId,p.lineId,p.editionId,p.path,p.kind,p.chapter||null,p.roles||[],reader.REV]));
-   const template={key,authority:"DERIVED_ONLY",kind:"EDITION",projectId:p.projectId,lineId:p.lineId,editionId:p.editionId,path:p.path,chapter:p.chapter||null,category:p.kind,sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,sourceStageId:stage.objectId,sourceSha256:stage.sha256,sourceStageVersion:stage.destinationVersion,representation:stage.representation,renderRevision:reader.REV,outline:candidate.rendered.outline.map(x=>({number:x.number,id:x.id})),name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
+   const template={key,authority:"DERIVED_ONLY",kind:"EDITION",projectId:p.projectId,lineId:p.lineId,editionId:p.editionId,path:p.path,chapter:p.chapter||null,category:p.kind,sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,sourceStageId:stage.objectId,sourceSha256:stage.sha256,sourceStageVersion:stage.destinationVersion,representation:stage.representation,renderRevision:reader.REV,staticAudit:candidate.rendered.staticAudit||null,outline:candidate.rendered.outline.map(x=>({number:x.number,id:x.id})),name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
    function current(){const m=env.stageIO.meta(stage.sourceId),g=env.stageIO.control(stage.sourceId,env.stageBinding),raw=env.stageIO.meta(stage.objectId);return raw&&raw.id===stage.objectId&&raw.version===stage.destinationVersion&&same(p,env.profile(stage.sourceId))&&g&&g.privateApproved===true&&m&&m.id===stage.sourceId&&m.version===stage.sourceVersion&&m.trashed===false&&io.checkBinding(b)&&env.stageIO.checkBinding(env.stageBinding);}
    return save(env,b,key,template,bytes,current);
   });
@@ -6018,6 +6089,14 @@ function novelV6SharedPreservationReview(request){
    if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
    const journal={lock:()=>{throw Error("V6_SHARED_RECEIPT_NESTED");},get:()=>null,put:()=>{throw Error("V6_SHARED_RECEIPT_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},journal,budget);
    if(!io.checkBinding(b))throw Error("V6_SHARED_RECEIPT_TARGET_BINDING");
+   if(request.bundleCoverage===true){
+    if(request.nativeCopy!==undefined||request.auditKey!==undefined||!v6SharedFileId(request.sourceId)||typeof request.sourceVersion!=="string"||!/^[0-9]{1,40}$/.test(request.sourceVersion))throw Error("V6_SHARED_COVERAGE_REQUEST");
+    const control="NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",raw=props.getProperty(control),table=novelV6FixedControl_(control,budget,()=>true),matches=v6SharedPreservationJobs(S,table).filter(j=>j.representation==="DOCS_EVIDENCE_BUNDLE"&&j.sourceId===request.sourceId&&j.sourceVersion===request.sourceVersion);
+    if(matches.length!==1)throw Error("V6_SHARED_COVERAGE_APPROVAL");
+    const fixed=()=>{if(!current()||props.getProperty(control)!==raw)return false;const t=novelV6FixedControl_(control,budget,()=>true);return !!t&&t.digest===table.digest&&t.revision===table.revision;};
+    const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+    return v6SharedEvidenceCoveragePage(S,{...storage,...io,current:fixed,ownerOnly},b,table,matches[0],request);
+   }
    const page=request.nativeCopy===true?v6NativeCopyCandidateReceiptPage(S,storage,b,request):v6SharedPreservationReceiptPage(S,storage,b,request);
    if(!current())throw Error("V6_SHARED_RECEIPT_CONTROL_CHANGED");
    if(request.auditKey===undefined)return page;
@@ -6711,5 +6790,111 @@ function testV6SharedEvidenceBundle(S){
  let cursor=null;const cycles=[];for(let n=0;n<5;n++){const s=v6SharedPreservationSelect(S,[parent],table,cursor,digest);cycles.push(s.cursor.cycle);cursor=s.cursor;}
  ok("durable cycle advances single job and resets on control revision",cycles.join(",")==="0,1,2,3,4"&&v6SharedPreservationSelect(S,[parent],{...table,revision:2},cursor,digest).cursor.cycle===0);
  ok("bundle never authorizes owner Docs or public destination",fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,sourceScope:"OWNER_ONLY",sourceParents:["p"]}]}))&&fail(()=>v6SharedPreservationJobs(S,{...table,jobs:[{...parent,publicPlacementRequested:true}]})));
+ return out;
+}
+
+
+/* novel_sync_v6/shared_evidence_coverage.gs */
+/* Private, read-only, fixed-pin bundle coverage. This is a page of actual
+ * preserved object readbacks, not a live source or complete history claim. */
+function v6SharedEvidenceCoveragePage(S,io,b,table,parent,request){
+ const same=(x,y)=>S.canonical(x)===S.canonical(y),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),scope="v6_shared_preservation",out=(status,extra={})=>({status,overall:"PARTIAL",authority:"SHARED_PRIVATE_DIAGNOSTIC_ONLY",currentSourceVerified:false,publicAuthorized:false,nativeBundleComplete:false,attachmentsVerified:false,revisionHistoryVerified:false,renderVerified:false,...extra});
+ if(!request||!Number.isSafeInteger(request.offset)||request.offset<0||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>8||request.offset>8194||request.offset>0&&!hex(request.pin)||request.pin!==undefined&&!hex(request.pin)||!v6SharedPreservationJobs(S,table).some(j=>same(j,parent))||parent.representation!=="DOCS_EVIDENCE_BUNDLE")throw Error("V6_SHARED_COVERAGE_REQUEST");
+ if(!io.current()||!io.checkBinding(b))throw Error("V6_SHARED_COVERAGE_BINDING");
+ const m=v6SharedPreservationApprovalIdentity(parent),ptr=io.head(scope),seal=io.head(scope+"_binding"),expected=io.digestText(S.canonical({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId}));
+ if(!ptr&&!seal)return out("SHARED_COVERAGE_NO_JOURNAL",{rows:[],nextOffset:null});
+ if(!ptr||!seal||seal.digest!==expected)throw Error("V6_SHARED_COVERAGE_SEAL");
+ const store=S.build(io,scope),header=store.loadHeader();
+ if(!header||!same(header.ptr,ptr)||header.state.binding!==expected)throw Error("V6_SHARED_COVERAGE_POINTER");
+ const pin=io.digestText(S.canonical(["V6_SHARED_EVIDENCE_COVERAGE",table.digest,table.revision,parent,ptr,expected]));
+ if(!hex(pin)||request.pin!==undefined&&request.pin!==pin)throw Error("V6_SHARED_COVERAGE_PIN");
+ const stable=()=>io.current()&&io.checkBinding(b)&&same(io.head(scope),ptr)&&same(io.head(scope+"_binding"),seal);
+ const {captureImages,captureRevisionExports,...base}=parent,make=(representation,item)=>({...base,representation,...(item===undefined?{}:{item})}),sj=make("DOCS_STRUCTURE"),ij=make("DOCS_REVISION_INDEX");
+ const key=j=>v6SharedEvidenceKey(S,io.digestText,b,j);
+ function read(j){
+  if(!stable())throw Error("V6_SHARED_COVERAGE_CHANGED");
+  const k=key(j),load=store.loadKeys([k]);
+  if(!load||!same(load.ptr,ptr)||load.state.revision!==header.state.revision)throw Error("V6_SHARED_COVERAGE_POINTER");
+  const r=load.state.rows[k],base={key:k,representation:j.representation,item:j.item||""};
+  if(!r)return {row:{...base,status:"MISSING_RECEIPT"},receipt:null,bytes:null};
+  if(!v6SharedEvidenceRecordValid(S,b,r)||r.key!==k||!same(r.sourceIdentity,m)||r.sourceScope!==j.sourceScope||r.representation!==j.representation||r.item!==(j.item||""))throw Error("V6_SHARED_COVERAGE_ROW");
+  if(r.status!=="PRIVATE_VERIFIED")return {row:{...base,status:"WRITE_INTENT_ONLY"},receipt:r,bytes:null};
+  const exact=t=>t&&t.id===r.objectId&&t.name===r.name&&t.mime===r.mime&&t.version===r.destinationVersion&&t.ownedByMe===true&&t.shared===false&&t.trashed===false&&!t.driveId&&same(t.parents,[b.folderId])&&t.appProperties?.novelV6Writer===b.writerId&&t.appProperties?.novelV6Intent===k;
+  try{
+   const t=io.meta(r.objectId,true);
+   if(!t)return {row:{...base,status:"VERIFIED_OBJECT_MISSING"},receipt:r,bytes:null};
+   if(!exact(t)||io.ownerOnly(r.objectId)!==true)return {row:{...base,status:"PRIVATE_LOCATION_OR_PERMISSION_REVIEW"},receipt:r,bytes:null};
+   const x=io.readPrivate(r.objectId,b);
+   if(!x)return {row:{...base,status:"VERIFIED_OBJECT_MISSING"},receipt:r,bytes:null};
+   if(!exact(x.meta)||!x.bytes||x.bytes.length!==r.bytes||io.digestBytes(x.bytes)!==r.sha256||!exact(io.meta(r.objectId,true))||io.ownerOnly(r.objectId)!==true)return {row:{...base,status:"PRIVATE_BYTES_OR_VERSION_REVIEW"},receipt:r,bytes:null};
+   if(!stable())throw Error("V6_SHARED_COVERAGE_CHANGED");
+   return {row:{...base,status:"PRIVATE_BYTES_RECHECKED",sha256:r.sha256,bytes:r.bytes},receipt:r,bytes:x.bytes};
+  }catch(e){if(!e?.v5Deferred&&[403,404].includes(Number(e?.httpStatus||e?.statusCode||e?.code)))return {row:{...base,status:"PRIVATE_ACCESS_REVIEW"},receipt:r,bytes:null};throw e;}
+ }
+ const s=read(sj),i=read(ij),children=[];
+ let structureManifestVerified=false,revisionManifestVerified=false,unresolvedCount=null;
+ if(s.bytes){
+  const doc=JSON.parse(v6StrictUtf8(s.bytes)),plan=v6NativeEvidencePlan(doc,true),proof=v6NativeCopyCandidateStructure(m,doc,io.digestText),summary=s.receipt.summary,loc=plan.images.map(x=>x.locator);
+  if(proof.sha256!==summary.structureSha256||!same(loc,summary.imageLocators)||!same(plan.unresolved,summary.unresolved)||doc.documentId!==m.id||proof.tabs!==summary.apiTabs||plan.images.some(x=>x.uri!=="TEMPORARY_URI_OMITTED"))throw Error("V6_SHARED_COVERAGE_STRUCTURE_MANIFEST");
+  if(loc.length>4096||new Set(loc).size!==loc.length||loc.some(x=>!v6SharedEvidenceItem("DOCS_IMAGE",x)))throw Error("V6_SHARED_COVERAGE_IMAGE_LIST");
+  structureManifestVerified=true;unresolvedCount=plan.unresolved.length;if(captureImages)for(const x of loc)children.push(make("DOCS_IMAGE",x));
+ }
+ if(i.bytes){
+  const z=JSON.parse(v6StrictUtf8(i.bytes)),summary=i.receipt.summary;
+  if(z.sourceId!==m.id||z.sourceVersion!==m.version||z.apiPagesComplete!==true||z.providerHistoryMayBeIncomplete!==true||z.revisionContentVerified!==false||!Array.isArray(z.rows)||z.rows.length>4096)throw Error("V6_SHARED_COVERAGE_REVISION_MANIFEST");
+  const ids=z.rows.map(r=>r.id);
+  if(new Set(ids).size!==ids.length||ids.some(x=>!v6SharedEvidenceItem("DOCS_REVISION_DOCX",x))||!same(ids,summary.revisionIds)||summary.apiPagesComplete!==true)throw Error("V6_SHARED_COVERAGE_REVISION_LIST");
+  revisionManifestVerified=true;if(captureRevisionExports)for(const x of ids)children.push(make("DOCS_REVISION_DOCX",x));
+ }
+ // An unreadable manifest means the denominator is unknown, so cannot page a
+ // changing partial child list as if it were complete.
+ const manifests=[s.row,i.row],known=structureManifestVerified&&revisionManifestVerified;
+ if(!known){if(request.offset!==0)throw Error("V6_SHARED_COVERAGE_DENOMINATOR");if(!stable())throw Error("V6_SHARED_COVERAGE_CHANGED");return out("SHARED_COVERAGE_MANIFEST_REVIEW",{pin,manifests,denominatorKnown:false,rows:[],nextOffset:null,unresolvedCount});}
+ if(request.offset>children.length)throw Error("V6_SHARED_COVERAGE_OFFSET");
+ const selected=children.slice(request.offset,request.offset+request.limit),rows=selected.map(j=>read(j).row),counts={};
+ for(const r of rows)counts[r.status]=(counts[r.status]||0)+1;
+ if(!stable())throw Error("V6_SHARED_COVERAGE_CHANGED");
+ return out("SHARED_COVERAGE_PAGE_RECHECKED",{pin,manifests,denominatorKnown:true,approvedChildren:children.length,imagesApproved:captureImages,revisionsApproved:captureRevisionExports,unresolvedCount,offset:request.offset,rows,counts,nextOffset:request.offset+rows.length<children.length?request.offset+rows.length:null,wholeBundleVerified:false,providerHistoryMayBeIncomplete:true});
+}
+function testV6SharedEvidenceCoverage(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},encode=s=>{const a=[];for(const c of s){const n=c.codePointAt(0);if(n<128)a.push(n);else if(n<2048)a.push(192|n>>6,128|n&63);else if(n<65536)a.push(224|n>>12,128|n>>6&63,128|n&63);else a.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|n&63);}return a;},hash=b=>digest(JSON.stringify(Array.from(b)));
+ const b={writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",approved:true,scope:"PRIVATE_ISOLATED",maxBytes:1024*1024,allowInitialize:true},parent={sourceId:"source",sourceVersion:"7",sourceName:"doc",sourceMime:"application/vnd.google-apps.document",sourceParents:[],sourceDriveId:null,sourceScope:"v6_shared_visible",representation:"DOCS_EVIDENCE_BUNDLE",privateApproved:true,publicPlacementRequested:false,captureImages:true,captureRevisionExports:true},table={schema:1,ownerApproved:true,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",revision:1,digest:"a".repeat(64),jobs:[parent]},m=v6SharedPreservationApprovalIdentity(parent),{captureImages,captureRevisionExports,...base}=parent,make=(representation,item)=>({...base,representation,...(item===undefined?{}:{item})});
+ function fixture(){
+  const heads=new Map(),objects=new Map(),dest=new Map();let seq=0;const f={dest,reads:0,current:true,owner:true};
+  const storage={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,clone(v)),put:(s,v)=>{const k="o"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)};
+  f.io={...storage,digestText:digest,digestBytes:hash,current:()=>f.current,checkBinding:()=>true,meta:k=>dest.has(k)?clone(dest.get(k).meta):null,ownerOnly:()=>f.owner,readPrivate:k=>{f.reads++;return dest.has(k)?clone(dest.get(k)):null;}};
+  const j=buildV6TransferJournal(S,storage,b,"v6_shared_preservation");
+  f.add=(job,mime,bytes,summary,verified=true)=>{
+   const key=v6SharedEvidenceKey(S,digest,b,job),ext=v6SharedEvidenceExt(mime),objectId="object"+(++seq),row={key,sourceId:m.id,sourceVersion:m.version,sourceIdentity:m,sourceScope:parent.sourceScope,representation:job.representation,item:job.item||"",mime,path:"PRIVATE_SHARED/source/7/EVIDENCE/"+job.representation+"_"+key+"."+ext,name:"V6_SHARED_EVIDENCE_"+key+"."+ext,authority:"SHARED_PRIVATE_PRESERVATION_ONLY",objectId,sha256:hash(bytes),bytes:bytes.length,summary,status:"WRITE_INTENT"};
+   j.lock(()=>{j.put(key,row);if(verified)j.put(key,{...row,status:"PRIVATE_VERIFIED",destinationVersion:"1"});});
+   dest.set(objectId,{meta:{id:objectId,name:row.name,mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:key}},bytes});return objectId;
+  };
+  f.manifests=()=>{
+   const doc={documentId:"source",tabs:[{tabProperties:{tabId:"tab"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"甲\n"}}]}}]},inlineObjects:{a:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"https://lh3.googleusercontent.com/private"}}}}}}}]};
+   const plan=v6NativeEvidencePlan(doc,true),proof=v6NativeCopyCandidateStructure(m,doc,digest);f.loc=plan.images[0].locator;
+   f.structure=f.add(make("DOCS_STRUCTURE"),"application/json",encode(S.canonical(plan.sanitized)),{structureSha256:proof.sha256,apiTabs:proof.tabs,imageLocators:[f.loc],unresolved:plan.unresolved});
+   const index={sourceId:m.id,sourceVersion:m.version,rows:[{id:"r1"},{id:"r2"}],apiPagesComplete:true,providerHistoryMayBeIncomplete:true,revisionContentVerified:false};
+   f.index=f.add(make("DOCS_REVISION_INDEX"),"application/json",encode(S.canonical(index)),{apiPagesComplete:true,revisionIds:["r1","r2"]});
+  };
+  f.page=(request={offset:0,limit:8},p=parent,t=table)=>v6SharedEvidenceCoveragePage(S,f.io,b,t,p,request);return f;
+ }
+ let f=fixture();ok("absent journal explicit no denominator",f.page().status==="SHARED_COVERAGE_NO_JOURNAL");
+ f.manifests();let r=f.page();ok("verified manifests measure three approved children, missing are counted",r.denominatorKnown&&r.approvedChildren===3&&r.counts.MISSING_RECEIPT===3&&!r.wholeBundleVerified);
+ ok("manifest bytes re-read rather than trusting summary",f.reads===2);
+ const pin=r.pin;f.image=f.add(make("DOCS_IMAGE",f.loc),"image/png",[137,80,78,71,13,10,26,10],{});
+ ok("changed journal invalidates previous page pin",fail(()=>f.page({offset:0,limit:1,pin})));
+ f.rev=f.add(make("DOCS_REVISION_DOCX","r1"),"application/vnd.openxmlformats-officedocument.wordprocessingml.document",[80,75,3,4],{},false);
+ r=f.page({offset:0,limit:1});ok("page reports exact bytes and continuation",r.rows[0].status==="PRIVATE_BYTES_RECHECKED"&&r.nextOffset===1);
+ const next=f.page({offset:r.nextOffset,limit:2,pin:r.pin});ok("intent and missing distinguished",next.counts.WRITE_INTENT_ONLY===1&&next.counts.MISSING_RECEIPT===1&&next.nextOffset===null);
+ ok("no global proof even with measured page",!next.currentSourceVerified&&!next.attachmentsVerified&&!next.revisionHistoryVerified&&!next.publicAuthorized);
+ ok("continuation requires pin",fail(()=>f.page({offset:1,limit:2})));
+ f.dest.get(f.image).meta.shared=true;const reads=f.reads;r=f.page();ok("changed permission prevents object byte read",r.rows[0].status==="PRIVATE_LOCATION_OR_PERMISSION_REVIEW"&&f.reads===reads+2);
+ f.dest.get(f.image).meta.shared=false;f.dest.get(f.image).bytes[0]=0;r=f.page();ok("changed bytes detected",r.rows[0].status==="PRIVATE_BYTES_OR_VERSION_REVIEW");
+ f.dest.delete(f.image);r=f.page();ok("verified object missing separate from missing receipt",r.rows[0].status==="VERIFIED_OBJECT_MISSING");
+ f.dest.delete(f.structure);r=f.page();ok("unreadable manifest denominator unknown",r.status==="SHARED_COVERAGE_MANIFEST_REVIEW"&&!r.denominatorKnown&&!r.rows.length);
+ ok("unknown denominator cannot continue",fail(()=>f.page({offset:1,limit:2,pin:r.pin})));
+ f=fixture();f.manifests();const restricted={...parent,captureImages:false,captureRevisionExports:false};r=f.page({offset:0,limit:8},restricted,{...table,jobs:[restricted]});ok("withheld child classes are not implicitly approved",r.approvedChildren===0&&!r.imagesApproved&&!r.revisionsApproved&&!r.wholeBundleVerified);
+ ok("arbitrary unapproved parent denied",fail(()=>f.page({offset:0,limit:8},{...parent,sourceVersion:"8"})));
+ f.current=false;ok("control change blocks reads",fail(()=>f.page()));
  return out;
 }
