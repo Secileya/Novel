@@ -156,6 +156,16 @@ function testV6SharedEvidenceCoverage(S){
  for(let i=0;i<1000&&!staleKey;i++){const k=digest("obsolete"+i);if(k!==key0&&store0.loadKeys([k]).state.rows[key0])staleKey=k;}
  if(!staleKey)throw Error("fixture shard");store0.transactionKeys(beforePrune.state.revision,[key0],x=>{x.rows[staleKey]={...x.rows[key0],key:staleKey};x.revision++;return x;});const prior=f.io.head("v6_shared_coverage");
  run(f);ok("obsolete version rows pruned from selected active shard without deleting immutable history",!check(f).state.rows[staleKey]&&!!f.io.get(prior.id)&&!!f.io.get(oldPointer.id));
+ // Multi-bundle summary reads the durable rows, not the attachment objects.
+ f=fixture();f.manifests();run(f,multi);run(f,multi);const summaryReads=f.reads;
+ const all=report(f,multi,{offset:0,limit:1,summary:true});
+ ok("aggregate summary distinguishes unknown denominators across approved bundles",all.summary.approvedBundles===2&&all.summary.knownDenominators===1&&all.summary.unknownDenominators===1&&all.summary.historicalApprovedChildrenTotal===null&&all.summary.processedChildren===1&&!all.summary.freshWholeScope&&f.reads===summaryReads&&!JSON.stringify(all).includes('"sourceId"'));
+ f=fixture();f.manifests();run(f);run(f);run(f);const completed=report(f,table,{offset:0,limit:1,summary:true});
+ ok("global historical totals retain missing receipts rather than declaring all verified",completed.summary.allDenominatorsKnown&&completed.summary.historicalApprovedChildrenTotal===3&&completed.summary.completedPasses===1&&completed.summary.allChildrenByteRecheckedPasses===0&&completed.summary.counts.MISSING_RECEIPT===3);
+ const emptyTable={...table,revision:2,digest:"c".repeat(64),jobs:[]};
+ ok("empty revoked approval advances durable control high-water",run(f,emptyTable).status==="SHARED_COVERAGE_NO_APPROVED_BUNDLES"&&check(f).state.controlRevision===2&&check(f).state.lastKey===null);
+ ok("empty approval revocation cannot roll back to old approved jobs",fail(()=>run(f,table))&&fail(()=>report(f,table)));
+ const empty=report(f,emptyTable,{offset:0,limit:1,summary:true});ok("revoked scope summary no longer exposes old counts",empty.summary.approvedBundles===0&&empty.summary.verifiedChildReadbacks===0&&empty.summary.historicalApprovedChildrenTotal===null);
  return out;
 }
 
@@ -214,7 +224,7 @@ function v6SharedCoverageStep(S,io,b,table,options){
  const jobs=v6SharedPreservationJobs(S,table).filter(j=>j.representation==="DOCS_EVIDENCE_BUNDLE");
  const active=new Set(jobs.map(j=>io.digestText(S.canonical([j.sourceId,j.sourceVersion,j.representation]))));
  if(active.size!==jobs.length)throw Error("V6_SHARED_COVERAGE_DUPLICATE_KEY");
- if(!jobs.length)return out("SHARED_COVERAGE_NO_APPROVED_BUNDLES");
+ if(!jobs.length&&!io.head(scope)&&!io.head(scope+"_binding"))return out("SHARED_COVERAGE_NO_APPROVED_BUNDLES");
  const live=v6SharedCoverageHead(S,io,b);if(!live)return out("SHARED_COVERAGE_NO_JOURNAL");
  const seal={digest:io.digestText(S.canonical(["V6_SHARED_COVERAGE_BINDING",b.writerId,b.rootId,b.folderId,b.journalFolderId]))},store=S.build({...io,lock:f=>f()},scope);
  return store.withPinnedManifest(()=>{
@@ -222,11 +232,21 @@ function v6SharedCoverageStep(S,io,b,table,options){
   if(!h&&!s){if(options.initializeApproved!==true)return out("SHARED_COVERAGE_SETUP_REQUIRED");if(typeof options.reserve==="function")options.reserve("INIT",0);if(!io.current()||!io.checkBinding(b))throw Error("V6_SHARED_COVERAGE_CHANGED");store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal.digest,controlRevision:table.revision,controlDigest:table.digest,lastKey:null,rows:{},receipts:{}}));io.setHead(scope+"_binding",seal);h=store.loadHeader();s=io.head(scope+"_binding");}
   if(!h||!same(s,seal)||h.state.binding!==seal.digest||!Number.isSafeInteger(h.state.controlRevision)||h.state.controlRevision<1||!/^[a-f0-9]{64}$/.test(h.state.controlDigest||"")||h.state.lastKey!==null&&!/^[a-f0-9]{64}$/.test(h.state.lastKey||""))throw Error("V6_SHARED_COVERAGE_CHECKPOINT_SEAL");
   if(h.state.controlRevision>table.revision||h.state.controlRevision===table.revision&&h.state.controlDigest!==table.digest)throw Error("V6_SHARED_COVERAGE_CONTROL_ROLLBACK");
+  if(!jobs.length){
+   if(h.state.controlRevision!==table.revision||h.state.controlDigest!==table.digest||h.state.lastKey!==null){
+    if(!io.current()||!io.checkBinding(b)||!same(io.head(scope+"_binding"),seal))throw Error("V6_SHARED_COVERAGE_CHANGED");
+    if(typeof options.reserve==="function")options.reserve("COMMIT",0);
+    store.transactionKeys(h.state.revision,[],x=>{x.controlRevision=table.revision;x.controlDigest=table.digest;x.lastKey=null;x.revision++;return x;});
+    const check=store.loadHeader();if(check.state.controlRevision!==table.revision||check.state.controlDigest!==table.digest||check.state.lastKey!==null)throw Error("V6_SHARED_COVERAGE_REVOKE_READBACK");
+   }
+   return out("SHARED_COVERAGE_NO_APPROVED_BUNDLES");
+  }
   const select=v6SharedPreservationSelect(S,jobs,table,{revision:h.state.controlRevision,digest:h.state.controlDigest,lastKey:h.state.lastKey,cycle:0},io.digestText),parent=select.job,key=select.cursor.lastKey;
   const selectedRows=store.loadKeys([key]).state.rows,old=selectedRows[key]||null,obsolete=Object.keys(selectedRows).filter(k=>!active.has(k));
   if(old&&(!v6SharedCoverageRecordValid(old)||old.key!==key||old.approvalRevision>table.revision||old.approvalRevision===table.revision&&old.approvalDigest!==table.digest||old.evidenceRevision>live.revision||old.evidenceRevision===live.revision&&!same(old.pointer,live.pointer)))throw Error("V6_SHARED_COVERAGE_CHECKPOINT_ROW");
   const now=options.now,approved=old&&old.approvalDigest===table.digest&&old.approvalRevision===table.revision;
   if(old&&old.updatedAt>now)throw Error("V6_SHARED_COVERAGE_CLOCK");
+  if(approved&&old.pin!==v6SharedCoveragePin(S,io,b,table,parent,old.pointer))throw Error("V6_SHARED_COVERAGE_CHECKPOINT_PIN");
   function commit(row){
    if(!io.current()||!io.checkBinding(b)||!same(io.head(scope+"_binding"),seal))throw Error("V6_SHARED_COVERAGE_CHANGED");
    const l=v6SharedCoverageHead(S,io,b);if(!l||l.revision<live.revision||l.revision===live.revision&&!same(l.pointer,live.pointer))throw Error("V6_SHARED_COVERAGE_BASE_ROLLBACK");
@@ -288,16 +308,16 @@ function novelV6SharedCoverageLane_(cfg,budget){
  * Never expose identities or counts from revoked grants. */
 function v6SharedCoverageReport(S,io,b,table,request,now,recheckMs){
  const scope="v6_shared_coverage",same=(a,b)=>S.canonical(a)===S.canonical(b),hex=x=>/^[a-f0-9]{64}$/.test(x||""),out=(status,x={})=>({status,overall:"PARTIAL",authority:"SHARED_PRIVATE_DIAGNOSTIC_ONLY",historyOnly:true,currentSourceVerified:false,publicAuthorized:false,attachmentsVerified:false,revisionHistoryVerified:false,...x});
- if(!v6SharedCoverageBinding(b)||!request||!Number.isSafeInteger(request.offset)||request.offset<0||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>16||request.offset>0&&!hex(request.pin)||request.pin!==undefined&&!hex(request.pin)||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(recheckMs)||recheckMs<3600000||recheckMs>7*86400000||!io.current()||!io.checkBinding(b))throw Error("V6_SHARED_COVERAGE_REPORT_REQUEST");
+ if(!v6SharedCoverageBinding(b)||!request||!Number.isSafeInteger(request.offset)||request.offset<0||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>16||request.offset>0&&!hex(request.pin)||request.pin!==undefined&&!hex(request.pin)||request.summary!==undefined&&typeof request.summary!=="boolean"||request.summary===true&&request.offset!==0||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(recheckMs)||recheckMs<3600000||recheckMs>7*86400000||!io.current()||!io.checkBinding(b))throw Error("V6_SHARED_COVERAGE_REPORT_REQUEST");
  const jobs=v6SharedPreservationJobs(S,table).filter(j=>j.representation==="DOCS_EVIDENCE_BUNDLE"),key=j=>io.digestText(S.canonical([j.sourceId,j.sourceVersion,j.representation])),items=jobs.map(j=>({job:j,key:key(j)})).sort((a,b)=>a.key.localeCompare(b.key));
  if(request.offset>items.length||new Set(items.map(x=>x.key)).size!==items.length)throw Error("V6_SHARED_COVERAGE_REPORT_OFFSET");
  const live=v6SharedCoverageHead(S,io,b),ptr=io.head(scope),seal=io.head(scope+"_binding"),expected={digest:io.digestText(S.canonical(["V6_SHARED_COVERAGE_BINDING",b.writerId,b.rootId,b.folderId,b.journalFolderId]))};
  if(!ptr&&!seal)return out("SHARED_COVERAGE_REPORT_NOT_INITIALIZED",{approvedBundles:items.length,rows:[],nextOffset:null});
  if(!live||!v6SharedCoverageRef(ptr)||!same(seal,expected))throw Error("V6_SHARED_COVERAGE_REPORT_SEAL");
- const store=S.build(io,scope),h=store.loadHeader();if(!h||!same(h.ptr,ptr)||h.state.binding!==expected.digest||h.state.controlRevision>table.revision||h.state.controlRevision===table.revision&&h.state.controlDigest!==table.digest)throw Error("V6_SHARED_COVERAGE_REPORT_HEADER");
+ const store=S.build(io,scope),h=store.loadHeader();if(!h||!same(h.ptr,ptr)||h.state.binding!==expected.digest||!Number.isSafeInteger(h.state.controlRevision)||h.state.controlRevision<1||!hex(h.state.controlDigest)||h.state.controlRevision>table.revision||h.state.controlRevision===table.revision&&h.state.controlDigest!==table.digest)throw Error("V6_SHARED_COVERAGE_REPORT_HEADER");
  const pin=io.digestText(S.canonical(["V6_COVERAGE_REPORT",table.digest,table.revision,ptr,live.pointer]));
  if(!hex(pin)||request.pin!==undefined&&request.pin!==pin)throw Error("V6_SHARED_COVERAGE_REPORT_PIN");
- const selected=items.slice(request.offset,request.offset+request.limit),load=store.loadKeys(selected.map(x=>x.key));
+ const selected=request.summary===true?items:items.slice(request.offset,request.offset+request.limit),load=store.loadKeys(selected.map(x=>x.key));
  if(!load||!same(load.ptr,ptr)||load.state.revision!==h.state.revision)throw Error("V6_SHARED_COVERAGE_REPORT_CHANGED");
  const rows=selected.map(({job,key})=>{
   const row=load.state.rows[key],base={sourceId:job.sourceId,sourceVersion:job.sourceVersion,imagesApproved:job.captureImages,revisionsApproved:job.captureRevisionExports};
@@ -309,6 +329,7 @@ function v6SharedCoverageReport(S,io,b,table,request,now,recheckMs){
   return {...base,status,progress:v6SharedCoverageSafeProgress(row,live.revision,false),counts:row.counts,manifests:row.manifests,observedFrom:row.startedAt,observedThrough:row.updatedAt,chain:row.chain};
  });
  if(!io.current()||!io.checkBinding(b)||!same(io.head(scope),ptr)||!same(io.head(scope+"_binding"),seal)||!same(io.head("v6_shared_preservation"),live.pointer)||!same(io.head("v6_shared_preservation_binding"),{digest:live.seal}))throw Error("V6_SHARED_COVERAGE_REPORT_CHANGED");
+ if(request.summary===true)return out("SHARED_COVERAGE_REPORT_SUMMARY",{pin,summary:v6SharedCoverageReportTotals(rows)});
  return out("SHARED_COVERAGE_REPORT_PAGE",{pin,approvedBundles:items.length,offset:request.offset,rows,nextOffset:request.offset+rows.length<items.length?request.offset+rows.length:null});
 }
 function novelV6SharedCoverageReview(request){
@@ -328,4 +349,21 @@ function novelV6SharedCoverageReview(request){
    return v6SharedCoverageReport(S,{...storage,...io,current:fixed},b,table,request,Date.now(),(cfg.sharedCoverageRecheckHours??24)*3600000);
   });
  }finally{novelV5ActiveBudget_=null;}
+}
+
+/* Counts describe recorded observation windows, never concurrent proof of
+ * every live source or an all-history denominator. */
+function v6SharedCoverageReportTotals(rows){
+ const t={approvedBundles:rows.length,notScanned:0,approvalChanged:0,recordedBundles:0,unknownDenominators:0,knownDenominators:0,knownApprovedChildren:0,processedChildren:0,verifiedChildReadbacks:0,completedPasses:0,allChildrenByteRecheckedPasses:0,advancedSnapshots:0,recheckDue:0,imagesNotApproved:0,revisionsNotApproved:0,unresolvedStructureElements:0,counts:{}};
+ for(const r of rows){
+  if(!r.imagesApproved)t.imagesNotApproved++;if(!r.revisionsApproved)t.revisionsNotApproved++;
+  if(r.status==="NOT_SCANNED"){t.notScanned++;t.unknownDenominators++;continue;}
+  if(r.status==="APPROVAL_CHANGED_RESCAN_REQUIRED"){t.approvalChanged++;t.unknownDenominators++;continue;}
+  const p=r.progress;t.recordedBundles++;if(p.total===null)t.unknownDenominators++;else{t.knownDenominators++;t.knownApprovedChildren+=p.total;}
+  t.processedChildren+=p.processed;t.verifiedChildReadbacks+=p.verified;t.unresolvedStructureElements+=p.unresolved||0;
+  if(p.passRecorded){t.completedPasses++;if(p.verified===p.total)t.allChildrenByteRecheckedPasses++;}
+  if(p.snapshotAdvanced)t.advancedSnapshots++;if(r.status==="RECHECK_DUE_HISTORY")t.recheckDue++;
+  for(const [k,v] of Object.entries(r.counts))t.counts[k]=(t.counts[k]||0)+v;
+ }
+ return {...t,allDenominatorsKnown:t.approvedBundles>0&&t.unknownDenominators===0,historicalApprovedChildrenTotal:t.approvedBundles>0&&t.unknownDenominators===0?t.knownApprovedChildren:null,historyOnly:true,currentSourceVerified:false,freshWholeScope:false};
 }
