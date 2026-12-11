@@ -2,7 +2,21 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十七批第一階段：共享來源確切版本私人保全、Workspace 匯出與私人收據核驗（現行施工停點）
+## 2026-12-11｜V6 第三十七批第二階段 A/B：共享原生複製、三種 Workspace 結構核驗、確切收據與公開授權防線（現行施工停點）
+
+承接第三十七批第一階段 9793ecbad236425e6f920df62e3eb0f392734040。固定開發分支 development/novel-sync-v6，源碼 c3fd00a69db2a017eedb9d7d0618a529bd4437e2、隔離生成 72827861cded0d3fa8d92796bfc684253021d9b2、含說明 54f22cba2da8a358dcad869d7b6ffd430115abc1。V3 正式、V6 PARTIAL、額外費用 NT$0。第三十六批兩階段已結束離線開發且全回歸，真實非空 member drive 尚缺樣本；不能冒稱全庫/正式雲端驗收。
+
+- 新 shared_native_candidate.gs 第41模組，Docs/Sheets/Slides 增 NATIVE_COPY 明確 exact-version job；沿用三重 opt-in、私人固定控制、共享清冊 LIVE/會員世代、transfer owner-only 私人資料夾及同一 writer lock。canCopy:true 與 canDownload 分別判斷；精確 source ID/version/name/MIME/parents/driveId 與實際共享/非所有者驗證，排除 managed/control，不授權公開、Canon、route。owner-only 候選核心測試通過但未接入 owner-only 非Docs 排程/私人匯出。
+- 獨立 sealed v6_shared_native_copy journal，DISPATCHED 先寫讀回 → provider 原生 copy ID → ID_OBSERVED 持久 → COPY_READBACK 固定副本版本、兩份 API 結構 SHA、當時來源核驗。相同 source ID/version 跨 corpus 不重複派送，衝突 scope 待核。原生 copy 不使用 blob 預留 ID 或 transfer/共享 blob 收據；後者也拒絕 native copy 混入。失去回應僅以全 user corpus exact app property 查找，缺失/重複/incompleteSearch/next token 均不盲重建。已知 ID 位置、MIME、owner-only、標記、版本與結構反覆重驗，來源變更只保留血緣、不得宣稱精確來源版次。
+- 未知 ID 的 DISPATCHED 暫停公開 claim freshness/index；有實際 ID 後既有 artifact guard 持久排除，即使改名/移動/去標記。若 dispatch 已寫但真正 copy 未執行且無可核驗 ID，仍停待核；安全的解除/人工核定流程未完成。sharedNative seal/pointer/absence pin、checkpoint exact exclusion、跨 lane ID collision 及 fresh exact/reuse、delta pin 失效已回歸測試。
+- REST 固定 Docs all tabs/SUGGESTIONS_INLINE、Sheets includeGridData=true、Slides presentation get。≤8MiB回應、500000節點/100深度、Docs32層；ID/多頁籤/工作表 grid/簡報頁面結構核對，僅規範化頂層 ID/title/revision/URL及暫時 content URI/URL，內部重映射/動態欄位可造成保守待核。附件/連結/嵌入物指標及 bounded revision index helper 已實作，後者尚未接入工作列或持久 blob receipt；原始附件 bytes、修訂內容與完整 JSON 證據仍待下一子階段。官方 API 本身可能無完整修訂清單。所有 nativeOriginalVerified/attachmentsVerified/revisionHistoryVerified/renderVerified/nativeBundleComplete 不因 API 結構相符而升 true。
+- 私人 novelV6SharedPreservationReview({nativeCopy:true,bucket:0..15,limit:1..200,after:null}) 固定 pin 的歷史 native copy 收據頁，續頁帶 pin，不接受 blob auditKey；runtime health 僅有界 representation/布林，不含 ID/路徑/正文。實際 Docs/Sheets/Slides API 啟用、OAuth 及真實吞吐需隔離驗收，未更改授權。
+- 41模組標準 Code.gs 1088784 UTF16 units / SHA256 6e760d2160db696184eed79a3f61fb070893fe37f1c360b778838aa236011b3d。Code1 eed4cca0c4ddb21082d2bed8833658457cb31656、Code2 eda794a581b0fbad911dbd1af26217812e49c9cf、Code3 e1f705d95bc28009dd6bed4f6c3e47940d4b0ed2；manifest f610f8cb83d35d0b07f314d02e3019483925532b 不變。上一批與中間建置 hash 重算相符，10+11+10+10逐字比對41/41固定源碼與生成（含末端換行）。標準 build 與 manifest 一致，固定生成寫後讀回完整相符、重算 hash、實際重跑 verifyV6Generated 942/942相關offline/mock：792前批全部回歸＋50 nativeCopyCandidate＋13 transport＋12 artifact＋2 shared blob/native隔離＋重新納入73既有nativePreservation/nativeEvidence/evidenceJournal/gasPrivateIO/formatPolicy（77新增、865既有）。非全部歷史測試、Node CLI、GAS 正式上線。一次本地字串 patch anchor 不符，未寫入，修正後通過全部回歸。
+- 真實來源內容讀取/原生 copy/附件修訂保全0，未配置真實私人工作表、未部署或修改 V3、Drive、原稿、Canon、trigger、OAuth、費用。設計選擇獨立原生收據與未知 ID 公開閘門，寧可暫停不冒險重複或誤發布。
+
+下一步第三十七批第二階段 C：共享 Docs 完整結構 JSON、核定附件 bytes、revision index 與可取得修訂內容的私人持久保存、原生不確定派送安全解除；owner-only 非Docs 私人匯出/原生 copy 正式接入（保持公開守門、不可把 Sheets/Slides 出口自動升格公開）。再依 SYNC_FULL_GOAL_GATE/SYNC_READING_QUALITY_GATE 完成實質格式/閱讀層、真實隔離雙向、正式部署、全庫實際差分。不要求作者安裝中間候選。
+
+## 2026-12-11｜V6 第三十七批第一階段：共享來源確切版本私人保全、Workspace 匯出與私人收據核驗（歷史施工停點）
 
 承接第三十六批第二階段 ebb9ff7b5d0dd1e3bf583d7ea3bba519cff8ca8a。固定開發分支 development/novel-sync-v6，源碼 cf6ac83494e31e72fec9b102f3c9b4192240b147、隔離生成 cd248bdcdc86bff8746177d66b047c150f8f8c14、含說明 9793ecbad236425e6f920df62e3eb0f392734040。V3 正式、V6 PARTIAL、額外費用 NT$0。共享 RAW/Workspace 匯出私人保全候選接入，尚非共享原生本體/附件/修訂史/全庫同步完成。
 
