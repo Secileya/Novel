@@ -1,3 +1,37 @@
+/* Docs NestingLevel glyphFormat: %0..%8, per-list level counter.
+ * Only explicit, known numbering rules are projected, never guessed values. */
+function v6NativeReadingListLabel(levels,level,state){
+ if(!Array.isArray(levels)||!Array.isArray(state)||!Number.isSafeInteger(level)||level<0||level>8||!levels[level])return null;
+ const l=levels[level],start=x=>Number.isSafeInteger(x?.startNumber)&&x.startNumber>=0&&x.startNumber<=1000000?x.startNumber:null;
+ const letter=n=>{if(n===0)n=1;if(n<1||n>1000000)return null;let s="";for(;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
+ const roman=n=>{if(n===0)n=1;if(n<1||n>3999)return null;let s="";for(const [v,k] of [[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]])while(n>=v){s+=k;n-=v;}return s;};
+ const normalStart=x=>{const n=start(x);return n===0&&["ALPHA","UPPER_ALPHA","ROMAN","UPPER_ROMAN"].includes(x.glyphType)?1:n;};
+ const glyph=(x,n)=>{
+  if(!x)return null;if(typeof x.glyphSymbol==="string"&&x.glyphSymbol.length<=16)return x.glyphSymbol;if(x.glyphType==="NONE")return "";
+  if(!Number.isSafeInteger(n)||n<0||n>1000000)return null;
+  if(x.glyphType==="DECIMAL")return String(n);if(x.glyphType==="ZERO_DECIMAL")return String(n).padStart(2,"0");
+  if(x.glyphType==="UPPER_ALPHA"||x.glyphType==="ALPHA"){const s=letter(n);return s===null?null:x.glyphType==="ALPHA"?s.toLowerCase():s;}
+  if(x.glyphType==="UPPER_ROMAN"||x.glyphType==="ROMAN"){const s=roman(n);return s===null?null:x.glyphType==="ROMAN"?s.toLowerCase():s;}return null;
+ };
+ const unordered=typeof l.glyphSymbol==="string"||l.glyphType==="NONE",first=normalStart(l);
+ if(!unordered&&first===null)return null;
+ state[level]=unordered?0:state[level]===undefined?first:state[level]+1;state.length=level+1;
+ if(typeof l.glyphFormat!=="string")return unordered?glyph(l,state[level]):null;
+ if(l.glyphFormat.length>80||!/%[0-8]/.test(l.glyphFormat)||/%(?:[^0-8]|[0-8][0-9])/.test(l.glyphFormat))return null;
+ let valid=true;const label=l.glyphFormat.replace(/%([0-8])/g,(_,i)=>{i=Number(i);if(i>level||state[i]===undefined){valid=false;return "";}const g=glyph(levels[i],state[i]);if(g===null){valid=false;return "";}return g;});
+ return valid?label:null;
+}
+function testV6NativeReadingList(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n)},L=(glyphType,startNumber,glyphFormat)=>({glyphType,startNumber,glyphFormat}),ls=[L("DECIMAL",1,"%0."),L("DECIMAL",1,"%0.%1.")],s=[];
+ ok("known parent nested format follows source sequence",[[0,"1."],[0,"2."],[1,"2.1."],[1,"2.2."],[0,"3."],[1,"3.1."]].every(([l,w])=>v6NativeReadingListLabel(ls,l,s)===w));
+ ok("missing parent numbering not invented",v6NativeReadingListLabel(ls,1,[])===null);
+ ok("zero-decimal explicit start",v6NativeReadingListLabel([L("ZERO_DECIMAL",3,"(%0)")],0,[])==="(03)");
+ ok("letter starts zero treated one and next advances",(()=>{const s=[],l=[L("ALPHA",0,"%0)")];return v6NativeReadingListLabel(l,0,s)==="a)"&&v6NativeReadingListLabel(l,0,s)==="b)";})());
+ ok("Roman numbering supported",v6NativeReadingListLabel([L("UPPER_ROMAN",9,"%0.")],0,[])==="IX.");
+ ok("unsupported or malformed formats explicit pending",v6NativeReadingListLabel([L("UNSUPPORTED",1,"%0.")],0,[])===null&&v6NativeReadingListLabel([L("DECIMAL",1,"%10")],0,[])===null&&v6NativeReadingListLabel([L("DECIMAL",undefined,"%0.")],0,[])===null);
+ ok("bullet symbol preserves explicit glyph",v6NativeReadingListLabel([{glyphSymbol:"○",glyphFormat:"%0"}],0,[])==="○");
+ return out;
+}
 /* Private native Docs projection. Only the preserved, sanitized all-tabs API
  * response is used. No live source mutation, executable source markup, remote
  * images, or claim of page-layout/original native fidelity. */
@@ -6,7 +40,7 @@ function createV6NativeReading(){
  function render(doc,r,images={},profile={kind:"mixed",roles:[]}){
   if(!doc||!id(doc.documentId)||!r||doc.documentId!==r.sourceId||!id(r.objectId)||!hex(r.sha256)||!/^[0-9]{1,40}$/.test(r.sourceVersion||"")||typeof r.sourceName!=="string"||!Array.isArray(doc.tabs)||!doc.tabs.length||doc.body||!obj(images))throw Error("V6_NATIVE_READING_INPUT");
   if(!profile||!["chapter","conversation","setting","research","character","planning","mixed"].includes(profile.kind)||!Array.isArray(profile.roles)||profile.roles.length>32||profile.roles.some(x=>!x||typeof x.label!=="string"||!x.label.trim()||x.label.length>80||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(profile.roles.map(x=>x.label)).size!==profile.roles.length)throw Error("V6_NATIVE_READING_PROFILE");
-  const roles=new Map(profile.roles.map(x=>[x.label,x.kind])),headings=[];
+  const roles=new Map(profile.roles.map(x=>[x.label,x.kind])),headings=[],listCounters=new Map();
   const evidence=v6NativeEvidencePlan(doc,true);
   if(evidence.images.some(x=>x.uri!=="TEMPORARY_URI_OMITTED"))throw Error("V6_NATIVE_READING_UNSANITIZED");
   const imageSet=new Set(evidence.images.map(x=>x.locator));
@@ -14,10 +48,10 @@ function createV6NativeReading(){
   const runs=[],seen=new Set(),notes=[],used=new Set(),tabs=[],counts={paragraphs:0,tables:0,cells:0,listItems:0,headings:0,breaks:0,images:0,verifiedImageLinks:0,unresolvedImages:0,footnoteRefs:0},limit=15000;let units=0,blocks=0;
   const step=()=>{if(++blocks>limit)throw Error("V6_NATIVE_READING_BLOCK_LIMIT");};
   function note(kind,p){step();notes.push({kind,locator:loc(p)});return '<span class="notice">〔'+esc(kind)+'；位置 '+esc(loc(p))+'〕</span>';}
-  function run(v,p,style={}){
+  function run(v,p,style={},suggestion={}){
    step();if(typeof v!=="string"||v.length>2*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)||seen.has(loc(p)))throw Error("V6_NATIVE_READING_TEXT");
    units+=v.length;if(units>2*1024*1024)throw Error("V6_NATIVE_READING_TEXT_LIMIT");seen.add(loc(p));runs.push({locator:loc(p),text:v});
-   const cls=["native-run"];if(style.bold===true)cls.push("bold");if(style.italic===true)cls.push("italic");if(style.underline===true)cls.push("underline");if(style.strikethrough===true)cls.push("strike");if(style.baselineOffset==="SUPERSCRIPT")cls.push("sup");if(style.baselineOffset==="SUBSCRIPT")cls.push("sub");
+   const cls=["native-run"];if(style.bold===true)cls.push("bold");if(style.italic===true)cls.push("italic");if(style.underline===true)cls.push("underline");if(style.strikethrough===true)cls.push("strike");if(style.baselineOffset==="SUPERSCRIPT")cls.push("sup");if(style.baselineOffset==="SUBSCRIPT")cls.push("sub");if(Array.isArray(suggestion.suggestedInsertionIds)&&suggestion.suggestedInsertionIds.length)cls.push("suggestedinsertion");if(Array.isArray(suggestion.suggestedDeletionIds)&&suggestion.suggestedDeletionIds.length)cls.push("suggesteddeletion");
    return '<span class="'+cls.join(" ")+'" data-run="'+runs.length+'">'+esc(v)+'</span>';
   }
   function image(t,path,kind){
@@ -57,23 +91,26 @@ function createV6NativeReading(){
       const e=t.elements[j],ep=pp.concat("elements",String(j));if(!obj(e))throw Error("V6_NATIVE_READING_PARAGRAPH_ELEMENT");
       const k=Object.keys(e).filter(k=>!["startIndex","endIndex"].includes(k));
       if(k.length!==1){inner+=note("未解析段落元素",ep);continue;}
-      if(e.textRun)inner+=run(e.textRun.content,ep.concat("textRun","content"),e.textRun.textStyle||{});
+      if(e.textRun)inner+=run(e.textRun.content,ep.concat("textRun","content"),e.textRun.textStyle||{},e.textRun);
       else if(e.inlineObjectElement)inner+=embedded(d,dp,e.inlineObjectElement.inlineObjectId,"inline",ep);
       else if(e.horizontalRule){counts.breaks++;inner+='<span class="rule" role="separator"></span>';}
       else if(e.pageBreak||e.columnBreak){counts.breaks++;inner+='<span class="break">'+(e.pageBreak?"〔換頁〕":"〔換欄〕")+'</span>';}
       else if(e.footnoteReference){counts.footnoteRefs++;inner+='<sup>〔註腳 '+esc(e.footnoteReference.footnoteNumber||e.footnoteReference.footnoteId||"未識別")+'〕</sup>';}
+      else if(e.richLink||e.person){
+       const props=e.richLink?e.richLink.richLinkProperties:e.person.personProperties,label=e.richLink?props?.title:props?.name;
+       inner+='<span class="image-ref">〔'+(e.richLink?"連結卡片":"人物標籤")+(typeof label==="string"&&label?"："+esc(label):"")+'〕</span>'+note("原生卡片互動待核",ep.concat(k[0]));
+      }else if(e.autoText)inner+=note("原生自動文字："+String(e.autoText.type||"UNKNOWN"),ep.concat("autoText"));
       else inner+=note("未支援："+k[0],ep.concat(k[0]));
      }
      const bullet=st.bullet;
      if(bullet){
       counts.listItems++;classes.push("list-item");
-      const level=Number.isSafeInteger(bullet.nestingLevel)&&bullet.nestingLevel>=0&&bullet.nestingLevel<=8?bullet.nestingLevel:0,lst=d.lists?.[bullet.listId]?.listProperties?.nestingLevels?.[level],glyph=lst?.glyphSymbol;
-      // Native numbering can depend on preceding lists, startNumber, formats.
-      // Do not invent a numbered sequence when it has not been resolved.
-      const label=typeof glyph==="string"&&glyph.length<=16?glyph:"〔清單項〕";
-      inner='<span class="list-label">'+esc(label)+'</span>'+inner;
+      const level=Number.isSafeInteger(bullet.nestingLevel)&&bullet.nestingLevel>=0&&bullet.nestingLevel<=8?bullet.nestingLevel:0;
+      const counterKey=loc([dp,bullet.listId]),state=listCounters.get(counterKey)||[];listCounters.set(counterKey,state);
+      const label=v6NativeReadingListLabel(d.lists?.[bullet.listId]?.listProperties?.nestingLevels,level,state);
+      inner='<span class="list-label">'+esc(label===null?"〔清單項〕":label)+'</span>'+inner;
       classes.push("indent-"+level);
-      if(!lst||lst.glyphType&&lst.glyphType!=="GLYPH_TYPE_UNSPECIFIED")inner+=note("清單原生編號／樣式待核",pp.concat("paragraphStyle","bullet"));
+      if(label===null)inner+=note("清單原生編號／樣式待核",pp.concat("paragraphStyle","bullet"));
      }
      out+="<"+tag+' class="'+classes.join(" ")+'"'+(headingId?' id="'+headingId+'"':"")+">"+inner+"</"+tag+">";
      if(t.positionedObjectIds!==undefined){if(!Array.isArray(t.positionedObjectIds))throw Error("V6_NATIVE_READING_POSITIONED");for(const k of t.positionedObjectIds)out+=embedded(d,dp,k,"positioned",pp.concat("positionedObjectIds"));}
@@ -116,8 +153,8 @@ function createV6NativeReading(){
   // Any image in the sanitized manifest not mapped to a known object must
   // still be explicitly listed; never fetch a source URI.
   for(const k of imageSet)if(!used.has(k))body+='<section class="segment">'+note("未定位圖片",JSON.parse(k))+'</section>';
-  const allNotes=[...notes,...evidence.unresolved],nav=tabs.map(t=>'<a href="#'+t.anchor+'">'+esc("　".repeat(Math.min(8,t.depth))+t.title)+'</a>'+headings.filter(h=>h.tab===t.anchor).map(h=>'<a class="heading-link" href="#'+h.id+'">'+esc(h.label)+'</a>').join("")).join(""),style=':root{color-scheme:light dark}body{font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei",sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}header,nav,.segment{border-bottom:1px solid #8886;padding:.6rem 0}nav a{display:block}h1,h2,h3,h4,h5,h6{line-height:1.4}.tab{margin:1.5rem 0}.paragraph{white-space:pre-wrap;min-height:1.2em;margin:.35em 0}.native-run{white-space:pre-wrap}.heading-link{margin-inline-start:1em;font-size:.92em}.speaker{border-inline-start:3px solid #8792a7;padding-inline-start:.6em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.bold{font-weight:700}.italic{font-style:italic}.underline{text-decoration:underline}.strike{text-decoration:line-through}.sup{vertical-align:super;font-size:.8em}.sub{vertical-align:sub;font-size:.8em}.center{text-align:center}.end{text-align:end}.table-wrap{overflow:auto;margin:1em 0}table{border-collapse:collapse;width:100%}td{border:1px solid #8889;padding:.5em;vertical-align:top;min-width:4em}.notice,.image-ref,.break{display:inline-block;font-size:.85em;color:inherit;border:1px dashed #8888;padding:.15em .35em}.rule{display:block;border-top:1px solid #888;margin:.65em 0}.list-label{margin-right:.45em}.segment{margin:1em 0}'+Array.from({length:9},(_,i)=>'.indent-'+i+'{padding-inline-start:'+(i*1.3+1)+'em}').join("");
-  const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;"><title>'+esc(r.sourceName)+'</title><style>'+style+'</style></head><body><header><h1>'+esc(r.sourceName)+'</h1><p>私人衍生閱讀版（保存版本 '+esc(r.sourceVersion)+'）｜<a href="'+link(r.objectId)+'">原生結構證據</a>｜SHA256 '+r.sha256+'。非原生逐頁複製；圖片連結、原生編號、特殊元素與建議模式另核。</p></header><nav>'+nav+'</nav><main>'+body+'</main><section><h2>未完整呈現的結構／原生元素</h2><p>'+allNotes.length+' 項；保留於原生結構證據。</p><ul>'+allNotes.map(x=>'<li>'+esc(x.kind)+'：'+esc(x.locator)+'</li>').join("")+'</ul></section></body></html>';
+  const allNotes=[...notes,...evidence.unresolved],nav=tabs.map(t=>'<a href="#'+t.anchor+'">'+esc("　".repeat(Math.min(8,t.depth))+t.title)+'</a>'+headings.filter(h=>h.tab===t.anchor).map(h=>'<a class="heading-link" href="#'+h.id+'">'+esc(h.label)+'</a>').join("")).join(""),style=':root{color-scheme:light dark}body{font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei",sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}header,nav,.segment{border-bottom:1px solid #8886;padding:.6rem 0}nav a{display:block}h1,h2,h3,h4,h5,h6{line-height:1.4}.tab{margin:1.5rem 0}.paragraph{white-space:pre-wrap;min-height:1.2em;margin:.35em 0}.native-run{white-space:pre-wrap}.heading-link{margin-inline-start:1em;font-size:.92em}.speaker{border-inline-start:3px solid #8792a7;padding-inline-start:.6em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.bold{font-weight:700}.italic{font-style:italic}.underline{text-decoration:underline}.strike{text-decoration:line-through}.suggestedinsertion{border-bottom:2px dotted #349967}.suggesteddeletion{text-decoration:line-through;background:#b84b4b24}.sup{vertical-align:super;font-size:.8em}.sub{vertical-align:sub;font-size:.8em}.center{text-align:center}.end{text-align:end}.table-wrap{overflow:auto;margin:1em 0}table{border-collapse:collapse;width:100%}td{border:1px solid #8889;padding:.5em;vertical-align:top;min-width:4em}.notice,.image-ref,.break{display:inline-block;font-size:.85em;color:inherit;border:1px dashed #8888;padding:.15em .35em}.rule{display:block;border-top:1px solid #888;margin:.65em 0}.list-label{margin-right:.45em}.segment{margin:1em 0}'+Array.from({length:9},(_,i)=>'.indent-'+i+'{padding-inline-start:'+(i*1.3+1)+'em}').join("");
+  const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;"><title>'+esc(r.sourceName)+'</title><style>'+style+'</style></head><body><header><h1>'+esc(r.sourceName)+'</h1><p>私人衍生閱讀版（保存版本 '+esc(r.sourceVersion)+'）｜<a href="'+link(r.objectId)+'">原生結構證據</a>｜SHA256 '+r.sha256+'。非原生逐頁複製；圖片連結、原生編號、特殊元素另核。建議模式：'+esc(doc.suggestionsViewMode||"UNREPORTED")+'，可見建議插入／刪除另作標記，不自動接受。</p></header><nav>'+nav+'</nav><main>'+body+'</main><section><h2>未完整呈現的結構／原生元素</h2><p>'+allNotes.length+' 項；保留於原生結構證據。</p><ul>'+allNotes.map(x=>'<li>'+esc(x.kind)+'：'+esc(x.locator)+'</li>').join("")+'</ul></section></body></html>';
   if(html.length>8*1024*1024)throw Error("V6_NATIVE_READING_HTML_LIMIT");
   const audit=verify(html,runs);return {revision:REV,html,outline:headings.map((x,i)=>({number:i+1,id:x.id})),tabs:tabs.map(({tabId,anchor,depth})=>({tabId,anchor,depth})),counts,sourceTextRuns:runs.length,sourceUnits:units,unsupportedTextRuns:fallback,unresolvedElements:allNotes.length,manifestImages:imageSet.size,staticAudit:audit,authority:"DERIVED_ONLY",renderVerified:false,nativeLayoutVerified:false,attachmentsVerified:false};
  }
@@ -138,7 +175,7 @@ function v6NativeReadingEvidenceView(S,io,b,job,kind){
  if(!ptr&&!seal)return null;if(!ptr||!seal||seal.digest!==expected)throw Error("V6_NATIVE_READING_EVIDENCE_SEAL");
  const store=S.build(io,scope),h=store.loadHeader();if(!h||!same(h.ptr,ptr)||h.state.binding!==expected)throw Error("V6_NATIVE_READING_EVIDENCE_POINTER");
  const stable=()=>io.current()&&io.checkBinding(b)&&same(io.head(scope),ptr)&&same(io.head(scope+"_binding"),seal),m=shared?v6SharedPreservationApprovalIdentity(job):null,observed=[];
- function read(type,item=""){
+ function read(type,item="",max=b.maxBytes){
   if(!stable())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
   const rep="DOCS_"+type,k=shared?v6SharedEvidenceKey(S,io.digestText,b,{...job,representation:rep,item}):v6NativeEvidenceKey(io.digestText,b,job.sourceId,job.sourceVersion,type,item),load=store.loadKeys([k]);
   if(!load||!same(load.ptr,ptr)||load.state.revision!==h.state.revision)throw Error("V6_NATIVE_READING_EVIDENCE_POINTER");
@@ -146,15 +183,18 @@ function v6NativeReadingEvidenceView(S,io,b,job,kind){
   if(r.key!==k||r.sourceId!==job.sourceId||r.sourceVersion!==job.sourceVersion||r.item!==item||!v6SharedFileId(r.objectId)||[job.sourceId,b.rootId,b.folderId,b.journalFolderId].includes(r.objectId)||!hex(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<1||r.bytes>8*1024*1024||!r.summary)throw Error("V6_NATIVE_READING_EVIDENCE_ROW");
   if(shared?(!v6SharedEvidenceRecordValid(S,b,r)||!same(r.sourceIdentity,m)||r.sourceScope!==job.sourceScope||r.representation!==rep):(r.kind!==type||r.name!=="V6_EVIDENCE_"+k||!["WRITE_INTENT","VERIFIED"].includes(r.phase)||!v6SharedEvidenceMime(rep,r.mime)))throw Error("V6_NATIVE_READING_EVIDENCE_ROW");
   if(shared?r.status!=="PRIVATE_VERIFIED":r.phase!=="VERIFIED")return {status:"WRITE_INTENT_ONLY"};
+  if(r.bytes>Math.min(b.maxBytes,max))return {status:"EVIDENCE_OBJECT_SIZE_LIMIT"};
   const version=shared?r.destinationVersion:r.copyVersion;
   if(!/^[0-9]{1,40}$/.test(version))throw Error("V6_NATIVE_READING_EVIDENCE_VERSION");
   const exact=t=>t&&t.id===r.objectId&&t.name===r.name&&t.mime===r.mime&&t.version===version&&t.ownedByMe===true&&t.shared===false&&t.trashed===false&&!t.driveId&&same(t.parents,[b.folderId])&&t.appProperties?.novelV6Writer===b.writerId&&t.appProperties?.novelV6Intent===k;
+  try{
   if(!exact(io.meta(r.objectId,true))||io.ownerOnly(r.objectId)!==true)return {status:"LOCATION_OR_PERMISSION_REVIEW"};
   const x=io.readPrivate(r.objectId,b);
   if(!x||!exact(x.meta)||!x.bytes||x.bytes.length!==r.bytes||io.digestBytes(x.bytes)!==r.sha256||!exact(io.meta(r.objectId,true))||io.ownerOnly(r.objectId)!==true)return {status:"BYTES_OR_VERSION_REVIEW"};
   if(!stable())throw Error("V6_NATIVE_READING_EVIDENCE_CHANGED");
   observed.push(()=>exact(io.meta(r.objectId,true))&&io.ownerOnly(r.objectId)===true);
   return {status:"PRIVATE_BYTES_RECHECKED",receipt:r,version,bytes:x.bytes};
+  }catch(e){if(!e?.v5Deferred&&[403,404].includes(Number(e?.httpStatus||e?.statusCode||e?.code)))return {status:"PRIVATE_ACCESS_REVIEW"};throw e;}
  }
  const x=read("STRUCTURE");if(x.status!=="PRIVATE_BYTES_RECHECKED")return {status:x.status};
  const doc=JSON.parse(v6StrictUtf8(x.bytes)),plan=v6NativeEvidencePlan(doc,true),proof=shared?v6NativeCopyCandidateStructure(m,doc,io.digestText):inspectV6NativeDocument(doc,io.digestText),s=x.receipt.summary;
@@ -163,7 +203,7 @@ function v6NativeReadingEvidenceView(S,io,b,job,kind){
  for(const z of plan.images){
   if(job.captureImages!==true){images[z.locator]={status:"IMAGE_CAPTURE_NOT_APPROVED"};continue;}
   if(checked>=8||total>=4*1024*1024){images[z.locator]={status:"IMAGE_READBACK_BUDGET_PENDING"};continue;}
-  checked++;const q=read("IMAGE",z.locator);if(q.status!=="PRIVATE_BYTES_RECHECKED"){images[z.locator]={status:q.status};continue;}
+  checked++;const q=read("IMAGE",z.locator,4*1024*1024-total);if(q.status!=="PRIVATE_BYTES_RECHECKED"){images[z.locator]={status:q.status};continue;}
   total+=q.bytes.length;const r=q.receipt;
   if(r.summary.structureSha256!==s.structureSha256||r.summary.locator!==z.locator||v6ImageSignature(q.bytes,r.mime)!==true){images[z.locator]={status:"IMAGE_STRUCTURE_OR_SIGNATURE_REVIEW"};continue;}
   images[z.locator]={status:q.status,objectId:r.objectId,sha256:r.sha256,mime:r.mime,signatureVerified:true};refs.push({key:r.key,objectId:r.objectId,version:q.version,sha256:r.sha256});
