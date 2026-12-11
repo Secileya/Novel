@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十八批第二階段 A–E：原生 Docs 結構閱讀、私人版本持久化、真實來源及瀏覽器實測（現行施工停點）
+## 2026-12-11｜V6 第三十九批 A：私人閱讀日誌安全註冊與啟用守門（現行施工停點）
+
+承接38-2 A–E f8a39371ab5265fff6b363b4b3d1e3044e722658。固定開發分支 development/novel-sync-v6，源碼 55942867f24a1bfcfe094dc06fbb88751d4f9c04、隔離生成 d5bdb2ac785fc2ed3eb5a811d61e66ce4fa15997、完整證據說明 3f3516d4029ceb77a383c48a780e86c745f6b44a。V3正式、V6 PARTIAL、額外NT$0。44模組、1229027 UTF16 units、標準Code.gs SHA256 dde7bd5b7f6b36ce3ee193117b8c8b9bbd0a09801aa4190833084b6c38cf8eb3。生成三檔blob 89eab9df6d283105da99640ec2d241adeee57844 / 43c9674c1df611dfe2cfce46e606fdf3152d4be1 / eb37182cab0aec36366738d7261b4bad5e509181；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對僅runtime.gs與native_reading.gs兩個模組變更，其餘42沿前批已核驗正文；依build transform精確替換兩模組，驗證前批完整SHA256與標準向量。Git data原子建置提交、分支HEAD確認、獨立完整讀回三檔、重算新SHA256及verifyV6Generated，1212/1212相關offline/mock（1191前批＋20 readingSetup＋1 runtime guard）。
+
+- 新novelV6ReadingSetupStep：base bootstrap 8階段及native setup 4階段皆完成，兩者固定pin、binding驗證；runtime readingSetupApproved:true、bindings.reading與inventory.v6ReadingBinding精確一致。專用LAYOUT/JOURNAL/VERIFY三階段，私人進度、單script lock、控制及前置artifact反覆核對；只允許未啟用的隔離writer、無trigger/runtime health。兩個root直屬私人資料夾，排除與既有control/transfer/native/evidence/placement碰撞，target空白、journal head/seal均缺且空白才初始化。拒絕partial seal、非空、權限或位置異常。初始化不建資料夾、不授權原稿讀取、不自動排程或public。重跑僅核驗已完成階段，不重建。
+- runtime tick、schedule install、explicit native reading edition增加reading setup完成及binding一致守門；readingSetupApproved仍true或日誌註冊進度不足時拒絕啟用。未配置reading且無progress者維持舊流程。nativeReadingApproved與exact-version source grant仍獨立；沒有自動取得來源權限。
+- 真實Stingray Drive唯讀：既有V5合成雙向驗收資料夾與父層2/2 owner-only、shared=false、非shared drive，父子關係吻合；直接子項14（6原生Docs、3 JSON、2 TXT、3 PNG），單頁無next token。這是既有V5隔離區實際權限與清冊核對，不是新V6資料夾、GAS執行或reading journal初始化。連接工具未提供可用Apps Script install/execute介面；可見名稱含Novel/小說的script MIME搜尋無結果不代表沒有專案。未修改Drive、OAuth、trigger、原稿、Canon、V3及費用。
+- 本輪初次局部測試載入缺v6SharedFileId，補上實際依賴後重跑通過；建置工具單次操作上限在提交後觸發，獨立確認分支HEAD及讀回生成重跑，沒有把未確認結果算成功。完整源碼/生成/證據commit詳隔離README。
+
+下一施工方向：優先真正隔離Apps Script執行、權限及reading binding實際註冊、source grant和版本/排程完整接線；可並行完成真實多tab/表格/附件/修訂樣本、持久bundle覆蓋聚合及大型清冊復原。保留V3正式運作；不要求作者安裝中間版本。仍未實際執行GAS、初始化V6雲端日誌、寫Drive正式原件、全庫雙向與排程驗收。整體PARTIAL，不能將1212離線測試當正式驗收。
+
+## 2026-12-11｜V6 第三十八批第二階段 A–E：原生 Docs 結構閱讀、私人版本持久化、真實來源及瀏覽器實測（歷史施工停點）
 
 承接38-1 2eef33ab54f5962571fcd8498399f3177c8dcd9c。固定開發分支 development/novel-sync-v6，源碼 3e0dc9795364c6593ea140405601ee3235f7b94f、隔離生成 e0101c4878cb179098c7866f50b4690b7a2dbae8、完整證據說明 f8a39371ab5265fff6b363b4b3d1e3044e722658。V3 正式、V6 PARTIAL、額外 NT$0。44模組、1215353 UTF16 units、標準Code.gs SHA256 c242468ebabf6ba11f42a84320267675540517a7e73c0c6cc4693e6eb867c4e3。生成三檔blob 24ca8fadd0aead83b0f780a054114fa0f1b9618e / 320b41cea539a8708258dc73d8ef4752ef8d7062 / f92f1548b5b24c07a9d72465dd3aa3d303cd4655；manifest f610f8cb83d35d0b07f314d02e3019483925532b 不變。D版44/44固定源碼與生成逐字比對，E版commit compare僅native_reading.gs變動，其他43生成模組逐字相同；E版重建並讀回實際三檔，SHA及1191/1191相關offline/mock再跑全過（1128前批＋63新增：24 nativeReading、16 nativeReadingEvidence、16 nativeReadingPersistence、7 nativeReadingList）。
 
