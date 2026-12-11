@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十九批 A：私人閱讀日誌安全註冊與啟用守門（現行施工停點）
+## 2026-12-11｜V6 第三十九批 B：原生閱讀版本更新與私人自動排程接線（現行施工停點）
+
+承接39-A 3f3516d4029ceb77a383c48a780e86c745f6b44a。固定開發分支 development/novel-sync-v6，源碼 c2c37632a0db33563e8553897881b2b436d9f4c1、隔離生成 7e71a4f75e78bb45b305c6c2e42357ea32e35fcb、證據說明 d50de6ecf35287ee0e57d522c29865c2f0f519f0。V3正式、V6 PARTIAL、額外NT$0。44模組、1245186 UTF16 units、標準Code.gs SHA256 9df9b483ab5b57b03a034c0c0a5b13fcf81b9cea2c9a46135f3d4ffd35e197af；三生成blob 398417740a21ed858f9b92e88fd10facfc127e0b / 8a5f97e406353c74d7a1c5e18ce91b89694f5188 / ad1ae808bd8c0e3b5a7ac79af7c07f801758f0c4；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對只改runtime.gs、native_reading.gs，其他42沿已核驗正文；重驗前批SHA256、標準向量、兩變動模組依build transform逐字替換。首次Git data建置commit 6efa26a9a6f4fec32706ba72eb101fb19be136b1 可讀，但update_ref兩次失敗、分支未移動，改三次contents更新（9cecadf8、16983471、7e71a4f7），Code1首次branch readback舊blob，固定commit及最終HEAD三檔確認一致。未force push。固定生成全讀回、重算SHA256、兩變動源碼逐字核對、重跑verifyV6Generated，1243/1243相關offline/mock（1212＋18 nativeReadingSchedule＋7 runtime＋6 nativeReadingPersistence）。
+
+- 新NATIVE_READING lane，接入既有runtime tick公平輪轉，不新增trigger。runtime及inventory需nativeReadingApproved:true、nativeReadingScheduleApproved:true、完成39-A reading setup、明確lane及既有正常啟用條件。novelV6NativeReadingLane_沿固定私人jobs nativeReadingSources exact sourceId/version/kind核准，最多10000、全表驗證、拒絕重複/公開/越權路徑，空表無工。私有cursor NOVEL_V6_NATIVE_READING_CURSOR 只記schema/revision/digest/next/round/total，拒rollback/同revision異digest；合法新revision重新輪轉。持鎖選取及cursor讀回，釋放後以同一budget呼叫既有閱讀store鎖，不巢狀鎖。先推進cursor使單job失敗/中斷不餓死其他工作，後續輪次重試；immutable receipt才是寫入權威。重驗選取table digest/revision、配置、setup、inventory及控制binding；私人權限與shared bundle既有核驗不放寬。
+- 每輪最多1份，75秒logical budget、260 fetch/190 drive/100 blob（非實際配額）；只回status及attempted/bytesVerified/historyOnly/currentSourceVerified:false，不回正文/ID/路徑/收據。個別job待核不阻其餘核准工作，provider cooldown仍lane級。成功需worker的VERIFIED DERIVED_ONLY native receipt且精確版本匹配，不能當live source驗收。
+- 6項整合離線測試以真候選store、mock provider及immutable journal驗證：初始7版、重跑、補圖、未批准8版、核准8版、撤銷；只建立3份必要衍生物、舊版保留、未批准版本0寫入。版本更新仍需新exact-version grant，未完成持續OWNER路由型閱讀授權、自動穩定閱讀入口/索引更新及GAS真實adapter驗收。完整提交、測試和建置說明見隔離README。
+- 本輪只有GitHub源碼/建置/證據/交接寫入；無新Drive讀寫、V6實際GAS執行、觸發器安裝或修改正式V3/OAuth/原稿/Canon/費用。可用工具仍無已確認Apps Script install/execute介面，不要求作者安裝中間版本。
+
+下一施工：39-C 真實多tab、表格、附件與修訂樣本、實際隔離GAS/權限/reading binding初始化與排程驗收、合法持續版本授權及閱讀入口自動更新；再推進持久bundle覆蓋聚合、大清冊復原、全庫雙向差分。V3維持正式運行，整體PARTIAL，離線1243項不等於正式驗收。
+
+## 2026-12-11｜V6 第三十九批 A：私人閱讀日誌安全註冊與啟用守門（歷史施工停點）
 
 承接38-2 A–E f8a39371ab5265fff6b363b4b3d1e3044e722658。固定開發分支 development/novel-sync-v6，源碼 55942867f24a1bfcfe094dc06fbb88751d4f9c04、隔離生成 d5bdb2ac785fc2ed3eb5a811d61e66ce4fa15997、完整證據說明 3f3516d4029ceb77a383c48a780e86c745f6b44a。V3正式、V6 PARTIAL、額外NT$0。44模組、1229027 UTF16 units、標準Code.gs SHA256 dde7bd5b7f6b36ce3ee193117b8c8b9bbd0a09801aa4190833084b6c38cf8eb3。生成三檔blob 89eab9df6d283105da99640ec2d241adeee57844 / 43c9674c1df611dfe2cfce46e606fdf3152d4be1 / eb37182cab0aec36366738d7261b4bad5e509181；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對僅runtime.gs與native_reading.gs兩個模組變更，其餘42沿前批已核驗正文；依build transform精確替換兩模組，驗證前批完整SHA256與標準向量。Git data原子建置提交、分支HEAD確認、獨立完整讀回三檔、重算新SHA256及verifyV6Generated，1212/1212相關offline/mock（1191前批＋20 readingSetup＋1 runtime guard）。
 
