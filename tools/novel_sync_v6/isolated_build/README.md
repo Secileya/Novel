@@ -1,5 +1,26 @@
 # V6 隔離建置候選｜未部署
 
+固定源碼：c2c37632a0db33563e8553897881b2b436d9f4c1。第三十九批 B：原生閱讀獨立排程、確切版本授權、輪轉及不可覆寫版本保存。V3 正式、V6 PARTIAL、額外 NT$0。未實際部署、執行 Apps Script、初始化雲端 V6 journal 或安裝 trigger。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | 398417740a21ed858f9b92e88fd10facfc127e0b |
+| Code2.gs | 8a5f97e406353c74d7a1c5e18ce91b89694f5188 |
+| Code3.gs | ad1ae808bd8c0e3b5a7ac79af7c07f801758f0c4 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+固定生成 7e71a4f75e78bb45b305c6c2e42357ea32e35fcb。44 模組、1245186 UTF16 units、標準 Code.gs SHA256 9df9b483ab5b57b03a034c0c0a5b13fcf81b9cea2c9a46135f3d4ffd35e197af。分檔含標頭 101210 / 202527 / 941709 units。重驗39-A完整SHA256、兩個SHA標準向量；完整新舊tree比對僅runtime.gs、native_reading.gs改變，依build transform精確替換兩模組，其他42沿既有核驗生成正文。首次Git data建置commit 6efa26a9a6f4fec32706ba72eb101fb19be136b1 實際可讀但update_ref失敗兩次、HEAD未移動，改三次contents更新，Code3 9cecadf87550ee8b38b7dec9b0bb1f11aa328105、Code1 169834712f60b6b8f0fab67bc63cf4b413b304fb、Code2固定生成如上。Code1初次branch readback仍返回舊blob，固定commit及最終HEAD三檔再核皆正確，非force push。固定commit完整讀回、兩個修改模組源碼逐字核對及實際重算SHA256、重跑verifyV6Generated，1243/1243相關offline/mock（1212＋18 nativeReadingSchedule＋7 runtime＋6 nativeReadingPersistence）。非實際Node CLI或GAS執行。
+
+## 第三十九批 B（現行）
+
+- 2da8ecf0b8e269082359681f5adfb1333278d798：新增v6NativeReadingSchedulePick/Step、novelV6NativeReadingLane_。既有固定私人runtime jobs表nativeReadingSources，全部驗證、最多10000確切sourceId/version/kind核准，拒絕重複、公開、路徑越權、無授權版本，不從舊版自動推導新授權。空核准表不執行。私有Script Properties NOVEL_V6_NATIVE_READING_CURSOR 只記schema/revision/digest/next/round/total，拒絕rollback、同revision變digest、異常cursor，合法新revision重開輪轉。選取時持script lock、寫回cursor、釋放後交給既有閱讀引擎鎖，沿用同一budget。每輪一份，失敗或中斷後其餘核准來源仍公平處理，舊來源於後續輪次重試；真正寫入以immutable receipt為準。重新核對選取table digest/revision、配置、inventory、setup、各控制binding及共享批准，沒有額外公開/原稿讀取授權。
+- efcebe7d3cf3196973639b82a6021b7d8f34ed90：既有runtime tick輪轉新增NATIVE_READING。runtime及inventory均需nativeReadingApproved:true及nativeReadingScheduleApproved:true，已完成39-A reading setup，獨立批准lane，正常runtime仍需enabled/isolated/health等條件。schedule install檢查對應批准及已完成setup。每次75秒logical budget、260 fetch/190 drive/100 blob，非實際服務配額。私人結果只回status與attempted/bytesVerified/historyOnly/currentSourceVerified:false，成功需實際worker回傳VERIFIED DERIVED_ONLY native receipt且匹配精確來源及版次；不回私有ID、正文、路徑、收據。單job錯誤不餓死其他來源；provider cooldown仍lane級。沒有新trigger或實際啟用。
+- 4a196a945e69da5cc3a871bf6250d0ca448c2f66：6項整合離線測試將schedule step接至實際閱讀store、mock provider和immutable journal，初始7版、重跑、附件補齊、未批准8版、核准8版、撤銷；只3份必要衍生檔，舊版不刪，未批准版本0寫入。原有16項nativeReadingPersistence保持、增至22。既有閱讀收據的最高版本仍非live source freshness，來源更新仍需明確新exact-version grant；未完成自動持續OWNER路由型閱讀政策或穩定閱讀索引自動更新。已驗收的是offline worker與schedule composition，不是GAS provider adapter端到端。
+- 87da3cd8bf03dc011656dcb6460d341e9a6ae3c2、c2c37632a0db33563e8553897881b2b436d9f4c1：build symbol及verify加入nativeReadingSchedule。實際固定生成與讀回如上。
+- 下一施工：39-C 真實多tab、表格、附件、修訂樣本與可驗證閱讀品質；優先實際隔離GAS/權限/reading binding初始化、真實排程、持續合法版本授權及閱讀索引自動接線；再處理bundle持久聚合、大清冊及全庫雙向差分。工具仍無可用Apps Script install/execute接口；本輪只有GitHub程式/建置/證據寫入，無新Drive讀寫、GAS執行、正式V3/trigger/OAuth/Canon或費用變更。不要求作者安裝中間版本。
+
+## 歷史第三十九批 A
+
 固定源碼：55942867f24a1bfcfe094dc06fbb88751d4f9c04。第三十九批 A：私人閱讀日誌安全註冊、啟用及排程守門。V3 正式、V6 PARTIAL、額外 NT$0。**尚未真實執行 Apps Script 或初始化雲端 V6 日誌。**
 
 | 分檔 | Git blob |
@@ -11,7 +32,7 @@
 
 固定生成 d5bdb2ac785fc2ed3eb5a811d61e66ce4fa15997。44 模組、1229027 UTF16 units、標準 Code.gs SHA256 dde7bd5b7f6b36ce3ee193117b8c8b9bbd0a09801aa4190833084b6c38cf8eb3。三分檔含標頭長度 101210 / 202527 / 925550。先以真 SHA256 重驗 38-2 固定生成；比較新舊完整 Git tree，44 個模組中只變 runtime.gs、native_reading.gs，其餘42源碼 blob不變，保留前批已核驗的生成正文。兩個變動模組依 build transform 精確替換、固定源碼與生成讀回逐字核對。SHA256實作通過標準向量、前批完整hash；生成以 Git data API建成單一提交，確認分支HEAD，另呼叫完整讀回三檔及重算新hash並執行 verifyV6Generated。1212/1212相關離線測試（1191前批＋20 readingSetup＋1 runtime guard）。不是 Node CLI、全部歷史測試、GAS雲端或全庫驗收。
 
-## 第三十九批 A（現行）
+## 第三十九批 A（歷史）
 
 - f1fe9dd3cb4a1c2e40aae9cac03d476a983897e6：novelV6ReadingSetupStep，先要求 base bootstrap 完成8階段及 native setup 完成4階段，使用兩者固定pin和原生binding；新增 readingSetupApproved:true、bindings.reading、inventory.v6ReadingBinding，兩份binding相同。沿用 v6NativeReadingBinding 的身份、scope、maxBytes、獨立folder及控制/原生碰撞檢查，暫時驗證旗標不保存；禁止設定真正nativeReadingApproved。初始化限定未啟用的隔離writer、無trigger及runtime health。
 - 三階段 LAYOUT/JOURNAL/VERIFY，私人進度、同script lock、來源及控制pin反覆核對、owner-only且無shared drive、直接root子資料夾、空白目標與全新空日誌。實際head/seal均缺且日誌資料夾空才可初始化；缺一項、異常或已有內容停待核。只建立閱讀journal checkpoints及進度，不建資料夾、來源副本、觸發器或公開權限。VERIFY讀回空日誌和既有artifact bindings，成功不啟用來源讀取。重跑重新驗證，不重建。
