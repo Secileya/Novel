@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source cf6ac83494e31e72fec9b102f3c9b4192240b147. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 6e00f0cda88e2f5a4da7c897dac6a9fcc70c2c4d. Part 2 of 3. Do not edit. */
 /* novel_sync_v5/apps_script_rule_inventory.gs */
 /* Read-only source inventory diagnostic candidate. Uses existing V5 private
  * ledger/store/runtime under isolated writer lock; never calls V3 transfers.
@@ -149,6 +149,21 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
      artifactView={...artifactView,sharedReceipts,sharedPreservationRevision:sh.state.revision};
     }
    }else rechecks.push(()=>{if(io.head(q)||io.head(q+"_binding"))throw Error("V6_SHARED_ARTIFACT_SNAPSHOT_CHANGED");});
+   const nq="v6_shared_native_copy",np=io.head(nq),ns=io.head(nq+"_binding");
+   if(np||ns){
+    const nh=np&&(withReceipts?S.build(io,nq).load():S.build(io,nq).loadHeader());
+    if(!nh||!ns||ns.digest!==digest||nh.state.binding!==digest||S.canonical(io.head(nq))!==S.canonical(nh.ptr))throw Error("V6_SHARED_NATIVE_ARTIFACT_SEAL");
+    verified.sharedNative={verifiedBinding:true,writerId:b.writerId,journalFolderId:b.journalFolderId};catalogPins.sharedNative={scope:nq,seal:digest,ptr:nh.ptr};
+    const pn=S.canonical(np),sn=S.canonical(ns);rechecks.push(()=>{if(S.canonical(io.head(nq))!==pn||S.canonical(io.head(nq+"_binding"))!==sn)throw Error("V6_SHARED_NATIVE_ARTIFACT_SNAPSHOT_CHANGED");});
+    if(withReceipts){const sharedNativeReceipts=Object.create(null);let sharedNativePending=0;
+     for(const [k,j] of Object.entries(nh.state.rows)){
+      if(!j||j.key!==k||j.authority!=="PRIVATE_NATIVE_CANDIDATE_ONLY"||!["DISPATCHED","ID_OBSERVED","COPY_READBACK"].includes(j.phase)||!id(j.sourceIdentity?.id)||!/^[a-f0-9]{64}$/.test(j.sourceStructure?.sha256||""))throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");
+      if(j.phase==="DISPATCHED"){if(j.objectId!==undefined)throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");sharedNativePending++;continue;}
+      if(!id(j.objectId)||j.objectId===j.sourceIdentity.id||sharedNativeReceipts[j.objectId])throw Error("V6_SHARED_NATIVE_ARTIFACT_ROW");sharedNativeReceipts[j.objectId]=j;
+     }
+     artifactView={...artifactView,sharedNativeReceipts,sharedNativePending,sharedNativeRevision:nh.state.revision};
+    }
+   }else rechecks.push(()=>{if(io.head(nq)||io.head(nq+"_binding"))throw Error("V6_SHARED_NATIVE_ARTIFACT_SNAPSHOT_CHANGED");});
   }
   if(lane==="placement"){
    const ah=v6LibraryAuditHead(S,io,b);
@@ -219,6 +234,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    artifactView={...artifactView,readingVerifiedBinding:true,readingRevision:h.state.revision,readingReceipts};
   }
  }
+ if(artifactView?.sharedNativeReceipts&&Object.keys(artifactView.sharedNativeReceipts).some(k=>["receipts","sharedReceipts","mirrorReceipts","nativeReceipts","evidenceReceipts","readingReceipts"].some(l=>artifactView[l]&&Object.prototype.hasOwnProperty.call(artifactView[l],k))))throw Error("V6_SHARED_NATIVE_ARTIFACT_COLLISION");
  return {verified,artifactView,catalogPins,recheck:()=>{for(const check of rechecks)check();return true;},...(auditPlacement?{placementRows}:{})};
 }
 
@@ -292,6 +308,7 @@ function testV6ArtifactBindings(read,S){
 
 /* V6 read-only claim snapshot and bounded provider catch-up check. */
 function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4){
+ if(artifactView?.sharedNativePending>0)throw Error("V6_SHARED_NATIVE_UNKNOWN_COPY_REVIEW");
  if(!ledger||ledger.scope!=="user"||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.rosterRefreshRequired||typeof ledger.changeCursor!=="string"||!ledger.changeCursor||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>16)throw Error("V6_CLAIM_FRESHNESS_INPUT");
  // Current implementation supports the independently checked user corpus only.
  // Do not silently treat newly available shared drives as an empty roster.
@@ -1293,7 +1310,7 @@ function testV6TransferReceiptReader(read,make,S){
 /* V6 GAS adapter candidate. Actual services bound only by factory. No trigger, no public writes, no standalone execution; requires durable private journal and reviewed control. */
 function createV6GasPrivateIO(s,control,journal,budget){
  // GAS services are injected for testing; actual factory below binds the official services.
- const fields="id,name,mimeType,version,size,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload)";
+ const fields="id,name,mimeType,version,size,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
  const folderMime="application/vnd.google-apps.folder", nativeDoc="application/vnd.google-apps.document", docx="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const asVersion=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v)?v:Number.isSafeInteger(v)&&v>=0?String(v):null;
@@ -1312,7 +1329,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   const r=get(root+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),missing);
   if(!r)return null;
   const m=JSON.parse(r.getContentText());
-  return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true};
+  return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true,canCopy:m.capabilities&&m.capabilities.canCopy===true};
  }
  function privateFolder(m,b){return m&&m.id===b.folderId&&m.mime===folderMime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===b.rootId;}
  function checkBinding(b){
