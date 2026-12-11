@@ -234,6 +234,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
   }
  }
  if(artifactView?.sharedNativeReceipts&&Object.keys(artifactView.sharedNativeReceipts).some(k=>["receipts","sharedReceipts","mirrorReceipts","nativeReceipts","evidenceReceipts","readingReceipts"].some(l=>artifactView[l]&&Object.prototype.hasOwnProperty.call(artifactView[l],k))))throw Error("V6_SHARED_NATIVE_ARTIFACT_COLLISION");
+ if(artifactView?.sharedReceipts&&Object.keys(artifactView.sharedReceipts).some(k=>["receipts","mirrorReceipts","nativeReceipts","evidenceReceipts","readingReceipts"].some(l=>artifactView[l]&&Object.prototype.hasOwnProperty.call(artifactView[l],k))))throw Error("V6_SHARED_ARTIFACT_COLLISION");
  return {verified,artifactView,catalogPins,recheck:()=>{for(const check of rechecks)check();return true;},...(auditPlacement?{placementRows}:{})};
 }
 

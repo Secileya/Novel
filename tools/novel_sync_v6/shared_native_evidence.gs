@@ -28,7 +28,7 @@ function v6SharedEvidenceRead(S,io,j,m,max){
  if(kind==="DOCS_STRUCTURE"||kind==="DOCS_IMAGE"){
   const doc=io.structure(m),proof=v6NativeCopyCandidateStructure(m,doc,io.digestText),plan=v6NativeEvidencePlan(doc,true);
   // No provider content capability URI in the persisted JSON or summary.
-  summary={structureSha256:proof.sha256,docsRevision:typeof doc.revisionId==="string"&&doc.revisionId?doc.revisionId:null,apiTabs:proof.tabs};
+  summary={structureSha256:proof.sha256,docsRevision:typeof doc.revisionId==="string"&&doc.revisionId?doc.revisionId:null,apiTabs:proof.tabs,docsViewMode:["SUGGESTIONS_INLINE","PREVIEW_WITHOUT_SUGGESTIONS","PREVIEW_SUGGESTIONS_ACCEPTED"].includes(doc.suggestionsViewMode)?doc.suggestionsViewMode:"UNREPORTED",suggestionHistoryVerified:false};
   if(kind==="DOCS_STRUCTURE"){
    summary={...summary,imageLocators:plan.images.map(x=>x.locator),unresolved:plan.unresolved,representation:"SANITIZED_ALL_TABS_API_JSON_NOT_RENDER_OR_NATIVE_HISTORY"};
    mime="application/json";bytes=io.encode(S.canonical(plan.sanitized));
@@ -157,6 +157,8 @@ function testV6SharedNativeEvidence(S){
  ok("all four evidence receipts visible privately through existing sealed review",page.length===4&&page.every(x=>x.privateReadbackPreviouslyVerified&&!x.currentSourceVerified&&!x.publicAuthorized));
  const artifact=(()=>{buildV6TransferJournal(S,f.storage,b).lock(()=>{});return readV6ArtifactBindings(S,{writerId:b.writerId,rootId:b.rootId,v6TransferBinding:b},{privateFolder:()=>true,io:()=>f.storage},true).artifactView;})();
  ok("evidence ID remains managed after moved and stripped",!!artifact.sharedReceipts[r.objectId]&&!artifact.receipts[r.objectId]&&createRuleCore().managedArtifact({id:r.objectId,name:"renamed",mime:DOCX,parents:["outside"],originMeta:{tags:{}}},artifact)?.status==="MANAGED_ARTIFACT_REVIEW");
+ f=fixture();f.doc.suggestionsViewMode="PREVIEW_WITHOUT_SUGGESTIONS";r=f.step();ok("viewer-only structure explicitly marks hidden suggestions",r.receipt.summary.docsViewMode==="PREVIEW_WITHOUT_SUGGESTIONS"&&!r.receipt.summary.suggestionHistoryVerified);
+ f=fixture();{const parent={...job,representation:"DOCS_EVIDENCE_BUNDLE",captureImages:true,captureRevisionExports:true},tasks=new Set();for(let cycle=0;cycle<12;cycle++){const io=f.make(),child=io.lock(()=>v6SharedEvidenceBundleSelect(S,io,b,parent,cycle)).job;const result=f.step(child,{authorize:q=>S.canonical(q)===S.canonical(child)&&f.approved});if(result.privateReadbackVerified)tasks.add(child.representation);}ok("bundle with actual sealed journals automatically captures four evidence kinds without duplicate writes",tasks.size===4&&f.writes===4&&f.dest.size===4);}
  f=fixture();f.approved=false;ok("no approval no content read",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads&&!f.writes);
  f=fixture();f.meta.canDownload=false;ok("canDownload required independently of copy",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads);
  f=fixture();f.meta.version="8";ok("exact source version required",f.step().status==="SHARED_EVIDENCE_SOURCE_REVIEW"&&!f.reads);

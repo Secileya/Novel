@@ -72,7 +72,7 @@ function v6NativeCopyCandidateStructure(m,doc,digest){
  const normalized=v6NativeCanonical(walk(input,0));
  if(normalized.length>8*1024*1024)throw Error("V6_NATIVE_CANDIDATE_STRUCTURE_BUDGET");
  const sha256=digest(normalized);if(!hex(sha256))throw Error("V6_NATIVE_CANDIDATE_STRUCTURE_DIGEST");
- return {kind,sha256,units,tabs,textUnits,objects,linked,temporaryUris,attachmentReviewRequired:objects>0||linked>0||temporaryUris>0,normalization:"EXACT_API_STRUCTURE_EXCEPT_TOP_LEVEL_FILE_ID_TITLE_REVISION_URL_AND_TEMPORARY_CONTENT_URI",completeAttachmentProof:false,completeRevisionProof:false,renderProof:false};
+ return {kind,sha256,units,tabs,textUnits,objects,linked,temporaryUris,...(kind==="DOCS"&&doc.suggestionsViewMode==="PREVIEW_WITHOUT_SUGGESTIONS"?{docsViewMode:"PREVIEW_WITHOUT_SUGGESTIONS"}:{}),attachmentReviewRequired:objects>0||linked>0||temporaryUris>0,normalization:"EXACT_API_STRUCTURE_EXCEPT_TOP_LEVEL_FILE_ID_TITLE_REVISION_URL_AND_TEMPORARY_CONTENT_URI",completeAttachmentProof:false,completeRevisionProof:false,renderProof:false};
 }
 function v6NativeCopyCandidateRevisionIndex(io,id,maxPages=16){
  if(!v6SharedFileId(id)||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>32)throw Error("V6_NATIVE_CANDIDATE_REVISION_INPUT");
@@ -179,7 +179,7 @@ function v6NativeCopyCandidateStep(S,io,b,j){
   if(!id(prior.objectId)||[m.id,b.rootId,b.folderId,b.journalFolderId].includes(prior.objectId))throw Error("V6_NATIVE_CANDIDATE_INTENT_ID");
   const t=target(prior.objectId);
   if(!t||prior.phase==="COPY_READBACK"&&prior.destinationVersion!==t.version)return out("NATIVE_CANDIDATE_PRIVATE_LOCATION_OR_VERSION_REVIEW",{objectId:prior.objectId});
-  let proof;try{proof=getStructure({id:t.id,mime:t.mime});}catch(e){if(access(e))return out("NATIVE_CANDIDATE_COPY_STRUCTURE_ACCESS_REVIEW",{objectId:t.id});throw e;}
+  let proof;try{proof=getStructure({id:t.id,mime:t.mime,...(prior.sourceStructure.docsViewMode?{docsViewMode:prior.sourceStructure.docsViewMode}:{})});}catch(e){if(access(e))return out("NATIVE_CANDIDATE_COPY_STRUCTURE_ACCESS_REVIEW",{objectId:t.id});throw e;}
   if(!same(t,target(t.id)))return out("NATIVE_CANDIDATE_COPY_CHANGED",{objectId:t.id});
   const now=observe(),current=!!now&&same(prior.sourceObservation,now)&&(!initial||same(initial,now));
   if(prior.phase==="COPY_READBACK"&&!same(prior.copyStructure,proof))return out("NATIVE_CANDIDATE_COPY_STRUCTURE_CHANGED",{objectId:t.id});
@@ -282,7 +282,14 @@ function createV6NativeCopyCandidateTransport(s,budget){
  }
  function structure(m){
   const k=id(m.id),kind=v6NativeCopyKind(m.mime);
-  if(kind==="DOCS")return get("https://docs.googleapis.com/v1/documents/"+k+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE");
+  if(kind==="DOCS"){
+   const base="https://docs.googleapis.com/v1/documents/"+k+"?includeTabsContent=true&suggestionsViewMode=",preview="PREVIEW_WITHOUT_SUGGESTIONS";
+   if(m.docsViewMode!==undefined&&m.docsViewMode!==preview)throw Error("V6_NATIVE_TRANSPORT_DOCS_VIEW_MODE");
+   const readPreview=()=>{const d=get(base+preview);if(d?.suggestionsViewMode!==preview)throw Error("V6_NATIVE_TRANSPORT_DOCS_VIEW_MODE_UNVERIFIED");return d;};
+   if(m.docsViewMode===preview)return readPreview();
+   try{return get(base+"SUGGESTIONS_INLINE");}
+   catch(e){if(e?.v5Deferred||e?.httpStatus!==403)throw e;return readPreview();}
+  }
   if(kind==="SHEETS")return get("https://sheets.googleapis.com/v4/spreadsheets/"+k+"?includeGridData=true");
   if(kind==="SLIDES")return get("https://slides.googleapis.com/v1/presentations/"+k);
   throw Error("V6_NATIVE_TRANSPORT_FORMAT");
@@ -342,7 +349,17 @@ function testV6NativeCandidateTransport(){
  ok("copy key mismatch refused",fail(()=>io.copy("source",{...req,appProperties:{...req.appProperties,novelV6NativeCandidate:"b".repeat(64)}})));
  payload={revisions:[]};io.revisions("source","a+b/");ok("revision cursor encoded",calls.at(-1).u.endsWith("pageToken=a%2Bb%2F"));
  ok("arbitrary endpoint or id refused",fail(()=>io.structure({id:"../../x",mime:"application/vnd.google-apps.document"}))&&fail(()=>io.structure({id:"source",mime:"text/plain"})));
- code=403;let denied=false;try{io.structure({id:"source",mime:"application/vnd.google-apps.document"});}catch(e){denied=e.httpStatus===403;}ok("provider denial stays error",denied);code=200;size=9*1024*1024;
+ code=403;let denied=false;try{io.structure({id:"source",mime:"application/vnd.google-apps.document"});}catch(e){denied=e.httpStatus===403;}ok("provider denial stays error",denied);code=200;
+ const fallbackCalls=[],preview="PREVIEW_WITHOUT_SUGGESTIONS",DOC="application/vnd.google-apps.document";let fallbackCode=403,previewMode=preview,quota=false;
+ const fallback=createV6NativeCopyCandidateTransport({token:()=>"synthetic",fetch:(u,o)=>{fallbackCalls.push(u);if(quota)throw Object.assign(Error("quota"),{v5Deferred:true});return {getResponseCode:()=>u.endsWith(preview)?200:fallbackCode,getAllHeaders:()=>({}),getContent:()=>({length:2}),getContentText:()=>JSON.stringify({documentId:"source",suggestionsViewMode:previewMode,tabs:[{tabProperties:{tabId:"tab"},documentTab:{body:{content:[]}}}]})};}},{call:(k,f)=>f(),http:()=>{}});
+ const doc=fallback.structure({id:"source",mime:DOC});ok("403 inline reader falls back only to verified base preview",doc.suggestionsViewMode===preview&&fallbackCalls.length===2&&fallbackCalls[0].endsWith("SUGGESTIONS_INLINE")&&fallbackCalls[1].endsWith(preview));
+ const proof=v6NativeCopyCandidateStructure({id:"source",mime:DOC},doc,s=>"a".repeat(64));ok("preview proof records actual visibility mode",proof.docsViewMode===preview&&!proof.completeAttachmentProof);
+ fallbackCalls.length=0;fallback.structure({id:"source",mime:DOC,docsViewMode:preview});ok("matching copy read uses exact source preview mode",fallbackCalls.length===1&&fallbackCalls[0].endsWith(preview));
+ fallbackCode=404;fallbackCalls.length=0;ok("404 does not trigger fallback",fail(()=>fallback.structure({id:"source",mime:DOC}))&&fallbackCalls.length===1);
+ quota=true;fallbackCalls.length=0;ok("quota deferral does not trigger fallback",fail(()=>fallback.structure({id:"source",mime:DOC}))&&fallbackCalls.length===1);quota=false;fallbackCode=403;previewMode="UNREPORTED";
+ ok("unverified preview mode not accepted",fail(()=>fallback.structure({id:"source",mime:DOC})));
+ ok("arbitrary suggestions view mode rejected",fail(()=>fallback.structure({id:"source",mime:DOC,docsViewMode:"PREVIEW_SUGGESTIONS_ACCEPTED"})));
+ size=9*1024*1024;
  ok("bounded response before parse",fail(()=>io.structure({id:"source",mime:"application/vnd.google-apps.document"})));
  return out;
 }
