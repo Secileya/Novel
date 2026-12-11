@@ -2,7 +2,20 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-11｜V6 第三十九批 B：原生閱讀版本更新與私人自動排程接線（現行施工停點）
+## 2026-12-12｜V6 第三十九批 C：真實複雜 Docs 結構、閱讀修正、附件匯出與瀏覽器驗收（現行施工停點）
+
+承接39-B d50de6ecf35287ee0e57d522c29865c2f0f519f0。固定開發分支 development/novel-sync-v6，源碼 8c6df60e033f0366550f72bc80c5be7fc65459c8、隔離生成 fad4b76db2f6d2782ec714c8a6a31f4baf33ffe7、證據說明 9e7fe9b00e17d344415b2d7172111edd37242050。V3正式、V6 PARTIAL、額外NT$0。44模組、1247878 UTF16 units、標準Code.gs SHA256 81f4fe2566350f1f4e61729acde2433af59c749038883ba68d0a61c08c765da3；三生成blob d20a92225023d7659d0f3264218a9434fd8c0386 / 4dcbe8e1a9239c90148771d46c6176b5fddfd7c4 / 0bffc30d8b4caeb7665354990b0bdd9021b3cfa0；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對僅native_reading.gs變動，其餘43沿前批已核驗正文；重驗39-B SHA256及標準向量、依build transform精確替換；Git data原子commit及HEAD確認成功、固定生成三檔全讀回、源碼精確比對、重算SHA256、重跑verifyV6Generated，1249/1249相關offline/mock（1243＋6 nativeReadingRealShape）。
+
+- 唯讀抽查4份既有Docs，無多tab/表格/圖/註腳。在既有V5私人驗收區新建一份純合成、非原稿Docs fixture，父層與文件owner-only/shared=false。實際服務端寫入3 tabs含子tab、2×2表格、2編號、明確角色、bold/italic、emoji、HTML特殊符號、行內圖片、註腳及正文。首次圖片batch因index偏移400，讀回確認未部分寫入，調整後成功。所有私有ID、revision、圖片能力URI不寫公開repo；fixture保留私人區供重驗，部署前排除為同步來源。
+- 舊引擎在實際API結構漏掉2個編號（paragraph.bullet而非舊假設paragraphStyle.bullet），混合inline註腳段落漏掉角色樣式。bd0a58e004661d8592cfd51fc728ec298da69f0a修正native-reading-html-v4：兼容兩處bullet、衝突待核；混合段落只接受特殊元素之前的明確發言前綴，不跨特殊元素拼接；paragraph element層建議插刪兼容。初次局部測試暴露純角色名誤判，收窄後37/37局部通過，新增6項接入全套回歸。
+- 真實fixture由connector flat tabs按parent重建nested API形狀後，固定生成引擎重驗3 tabs depth0/0/1、18 paragraphs、1 table/4 cells、2 headings、2 numbered items（1./2.）、2角色、1 footnote ref及文字、1圖片manifest/待核；20/20原文runs、121 UTF16 units、0 fallback；bold/italic、escaping、無臨時URI洩漏。Drive revisions實得2筆，前版text/plain可讀1 unit（初始空白），未證明完整歷史或修訂DOCX收據。
+- 真實fixture DOCX export 12965 bytes本機取得；ZIP CRC全過，OOXML 1 table/2 list/1 footnote及footnotes.xml，word/media PNG 3831 bytes、184×60，Pillow verify通過。證實匯出附圖實際可讀，不是原生contentUri擷取、同位元組原圖或V6密封收據驗收；不以DOCX宣稱全tab完整。
+- 實際fixture衍生HTML（僅識別碼換合成標籤）Chromium 1280 light / 390 light / 390 dark 3/3：20 runs、121 units、3 tabs、2 labels、4 cells、2 roles、bold700/italic、0水平overflow、0壞fragment、子tab導覽及圖片核對details開啟、0外部requests。file://被環境拒絕後改自有HTML in-memory set_content；實際檢視3張全頁截圖，中文/emoji/表格/明暗色可讀；手機註腳引用可能折行、註腳段仍技術ID、圖待核占位為後續改善。非雲端V6產出或全庫渲染驗收。
+- 本批完成真實合成複雜結構樣本、程式修正、固定生成回歸、真實附件匯出及本機瀏覽器驗收、證據與交接。未改原稿、V3、既有正式trigger、OAuth、Canon或費用；未實際執行GAS、建V6雲端journal、保存真實reading receipt、全庫雙向或正式排程。現有工具仍無已驗證Apps Script install/execute介面，不要求中間安裝。
+
+下一施工：39-D持久shared bundle覆蓋聚合、分頁與中斷恢復；繼續合法持續OWNER版本授權、穩定閱讀入口更新、真實隔離GAS與全庫清冊差分。優先突破真實執行限制。V3正式維持、V6整體PARTIAL，離線1249/1249及合成樣本不能當作正式上線。
+
+## 2026-12-11｜V6 第三十九批 B：原生閱讀版本更新與私人自動排程接線（歷史施工停點）
 
 承接39-A 3f3516d4029ceb77a383c48a780e86c745f6b44a。固定開發分支 development/novel-sync-v6，源碼 c2c37632a0db33563e8553897881b2b436d9f4c1、隔離生成 7e71a4f75e78bb45b305c6c2e42357ea32e35fcb、證據說明 d50de6ecf35287ee0e57d522c29865c2f0f519f0。V3正式、V6 PARTIAL、額外NT$0。44模組、1245186 UTF16 units、標準Code.gs SHA256 9df9b483ab5b57b03a034c0c0a5b13fcf81b9cea2c9a46135f3d4ffd35e197af；三生成blob 398417740a21ed858f9b92e88fd10facfc127e0b / 8a5f97e406353c74d7a1c5e18ce91b89694f5188 / ad1ae808bd8c0e3b5a7ac79af7c07f801758f0c4；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對只改runtime.gs、native_reading.gs，其他42沿已核驗正文；重驗前批SHA256、標準向量、兩變動模組依build transform逐字替換。首次Git data建置commit 6efa26a9a6f4fec32706ba72eb101fb19be136b1 可讀，但update_ref兩次失敗、分支未移動，改三次contents更新（9cecadf8、16983471、7e71a4f7），Code1首次branch readback舊blob，固定commit及最終HEAD三檔確認一致。未force push。固定生成全讀回、重算SHA256、兩變動源碼逐字核對、重跑verifyV6Generated，1243/1243相關offline/mock（1212＋18 nativeReadingSchedule＋7 runtime＋6 nativeReadingPersistence）。
 
