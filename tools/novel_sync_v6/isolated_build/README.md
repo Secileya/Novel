@@ -1,5 +1,28 @@
 # V6 隔離建置候選｜未部署
 
+固定源碼：7ecf4bc0a071f1c006292bcd6b427942d98db536。第三十九批 D：私人共享原生文件附件/修訂覆蓋持久聚合、長批次恢復、安全報表、排程接線與最大頁預算驗證。V3 正式、V6 PARTIAL、額外 NT$0。未部署或執行真實 Apps Script、未初始化雲端 V6 journal、未安裝 trigger。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | a19c4b59a52c8731e67baa349c56cf9fb3f25bfe |
+| Code2.gs | ac1f3b13274e3a041ff948231b071310d558439f |
+| Code3.gs | 26471559e7665f69ad96354a1b30aefb03852290 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+固定生成 5af9e41f51c98cc072e93996073561af3d77ce29。44 模組、1293317 UTF16 units、標準 Code.gs SHA256 0bd9ee731e258605a36749639618b202919d9442d395d78994d385d52a8f1426。分檔含標頭 424658 / 443274 / 425645 units，切點 native_evidence.gs、legacy_repair.gs，重新平衡三檔以降低單檔工具限制；合併標準正文逐字不變。重驗39-C SHA256及標準向量、完整tree比對只改runtime.gs/shared_evidence_coverage.gs，其餘42沿已核驗生成正文。依build transform精確替換，68必要symbol驗證，Git data原子commit及HEAD確認，固定commit三檔全讀回、兩個變動模組源碼逐字核對、重算SHA256並重跑verifyV6Generated，1300/1300相關offline/mock（1249＋45 sharedEvidenceCoverage＋6 runtime）。非實際Node CLI或GAS驗收。
+
+## 第三十九批 D（現行）
+
+- f036dac3245586d6dc23e1dbb26ad52681fef224：持久化v6SharedCoverageStep，沿既有owner-only transfer journal folder、獨立v6_shared_coverage namespace及binding seal、16-shard immutable checkpoint；一筆active row對應已核准source/version/bundle，儲存approval digest/revision、不可變evidence pointer/revision、pin、頁次、明確分母、分類計數、時間窗、hash chain及phase。讀取真實收據位元組、目標owner-only、位置/版本/雜湊核對，不寫來源或原生evidence journal。無現存雙重密封evidence journal不啟動；runtime/inventory同時批准sharedCoverageInitializeApproved:true才可初次初始化，partial seal拒絕。輪轉cursor和頁結果同一checkpoint transaction，讀回核對。續頁固定歷史evidence pointer、當前授權及seal，避免不相關新增收據使長批次飢餓；每頁實際檢查目標物件，結果只是各頁觀測時間窗而非同時全庫新鮮證明。未核准來源不讀。
+- 3f4cb76fdee0fa876f0f05238e534ef5abaedc35：新增SHARED_COVERAGE lane，既有runtime公平輪轉、75秒logical budget（180 fetch/300 drive/180 blob，非Google官方quota），不新增trigger。runtime/inventory均需sharedMetadataApproved、sharedVisibilityApproved、sharedPreservationApproved、sharedCoverageApproved:true，明確lane，原有enabled/isolated及setup守門。sharedCoveragePageSize預設2，範圍1..8；sharedCoverageRecheckHours預設24，範圍1..168。個別job review不餓死其他來源，provider cooldown仍lane級。health只保留bounded counters、snapshotAdvanced/historyOnly，currentSourceVerified/attachmentsVerified/revisionHistoryVerified固定false，不含ID、正文、路徑或收據。
+- 91c28551b558d44898656d2371d95b90b45a28f7：逐頁補上圖片structureSha256/locator/signature、修訂revisionId/ZIP header/不完整歷史宣告的核對；byte-valid但血緣錯誤不計PRIVATE_BYTES_RECHECKED。中途清冊不可讀使分母未知，丟棄當前部分active row而非冒稱完成，歷史immutable checkpoint仍保留，下一輪重新確認。novelV6SharedCoverageReview({offset:0,limit:1..16})提供私有報表，續頁必須pin，固定control、aggregate pointer及live evidence pointer，明確未掃描/批准改變/部分pass/快照前進/重驗到期/manifest review/已記錄歷史pass；僅現行核准來源，無附件重新下載。不是公開報表或源文讀取授權。
+- b7c1542b27c1dc322e28c1939125a04dc6912c52：同一頁內僅快取已驗證immutable manifest，頁間重新檢查，不快取shard bytes或object bytes。完成或manifest review且未變更的歷史結果按recheck時限快取，evidence pointer前進則最長一小時重新啟動間隔、明示advanced；partial長pass不因超過七天而歸零，授權變更仍重啟。選取shard清理不再核准active rows，舊immutable manifests/objects保留，不刪實體歷史。journal直接root子層及owner-only實際adapter守門。INIT/PAGE/COMMIT預算reserve分離；真正服務超限仍中斷且不推進page。大樣本137 revision IDs+1圖=138 children，18頁（8/頁），2份可核附件、136缺receipt、跨9天resume、2 manifests每頁讀回，共38次私有object read，完成快取額外0次。這是候選真引擎＋synthetic provider，不是真實Google歷史。
+- 9b7a6795f72c8f6ca7f6f5dda38eea023565cf4f：novelV6SharedCoverageReview({offset:0,limit:1,summary:true})一次只讀checkpoint，聚合所有已核准bundles（control最大512），區分已知/未知分母、已處理/已驗證/缺receipt、完成歷史pass、advanced snapshots/重驗、未授權圖片/修訂、unresolved結構；未知分母時全scope historicalApprovedChildrenTotal:null，不把未知當0，summary不含sourceId。全撤銷空批准表也推進control high-water，阻舊revision回滾；歷史內容不刪。
+- 7588e5efde93ac4c74ada2311517ef7e7571c291、7ecf4bc0a071f1c006292bcd6b427942d98db536：build新增4 symbols；最大8件已驗證子項的單頁使用createV6GasPrivateIO真工廠、NovelV5Budget真控制、真checkpoint engine、mock provider實測通過，邏輯budget未超限、0來源請求/0新內容寫入，診斷checkpoint寫入仍存在。測試含授權撤回、同revision異digest、失效seal、失去清冊、錯誤圖片/修訂血緣、quota中斷、長時間續頁、權限變化、重複/不合法計數、私有報表pin、全部撤銷及大規模聚合。首次runtime局部測試變數名稱衝突（尚未寫入），局部block修正後38項通過；最終61 coverage+38 runtime全部整合回歸，完整1300/1300。
+- 本批實際GitHub dev源碼/生成/證據/main交接；無新增Drive讀寫、實際GAS、原稿/Canon、V3、正式trigger、OAuth、費用變動。未對真實共享文件保存全部附件或修訂，未實際產生雲端v6_shared_coverage journal，無全庫coverage結論。下一施工：39-E合法持續OWNER原生閱讀版本授權與穩定閱讀入口更新；優先突破實際隔離GAS執行、權限及排程驗收，繼續全庫差分，不要求作者安裝中間版本。此批不新增普遍授權、不修改現行閱讀grant表或shared preservation控制。
+
+## 歷史第三十九批 C
+
 固定源碼：8c6df60e033f0366550f72bc80c5be7fc65459c8。第三十九批 C：真實 Google Docs 複雜結構、原生清單／混合段落修正、匯出圖片及瀏覽器驗收。V3 正式、V6 PARTIAL、額外 NT$0。未部署、未執行 Apps Script 或安裝 trigger。
 
 | 分檔 | Git blob |
@@ -11,7 +34,7 @@
 
 固定生成 fad4b76db2f6d2782ec714c8a6a31f4baf33ffe7。44 模組、1247878 UTF16 units、標準 Code.gs SHA256 81f4fe2566350f1f4e61729acde2433af59c749038883ba68d0a61c08c765da3。分檔含標頭 101210 / 202527 / 944401 units。重驗39-B完整SHA256及標準向量，完整tree比對僅native_reading.gs變動，其他43沿已核驗生成正文。依build transform精確替換，Git data原子commit、HEAD移動成功，固定commit三檔全讀回、源碼對照、重算SHA256、重跑verifyV6Generated，1249/1249相關offline/mock（1243＋6 nativeReadingRealShape）。非實際Node CLI或GAS驗收。
 
-## 第三十九批 C（現行）
+## 第三十九批 C（歷史）
 
 - 先唯讀抽查4份既有Stingray Docs，皆單tab無表格/圖/註腳。於既有V5私人隔離測試區新建一份明示合成、非原稿的Google Docs fixture；父層及新文件owner-only/shared=false核對。實際Docs服務端寫入主頁、第二分頁、子分頁、2×2表格及四格文字、編號1/2、明確角色標籤、bold/italic、emoji、特殊HTML字符、1行內圖片（公開測試圖）、1註腳及註腳文字。首個含圖片batch因先前註腳令index偏移被400拒絕，重新讀回確認未部分寫入，修正index後成功；無其他原稿寫入。合成fixture留在私人驗收區，文件／父層／tab／revision／圖片能力URI等實際識別資訊不寫入公開repo。
 - 39-B引擎處理真實connector讀回（flat tab按parent重建nested API形狀，移除connector重複層）發現paragraph.bullet與舊假設paragraphStyle.bullet不符，2個編號漏失；混合inline註腳也使角色樣式漏失。bd0a58e004661d8592cfd51fc728ec298da69f0a修正，native-reading-html-v4，優先paragraph.bullet、兼容舊style位置、衝突顯式待核；特殊元素前文字前綴含明確冒號才認角色，不跨元素拼接；paragraph element層建議插刪標記兼容。初次局部測試發現僅角色名也會被舊speaker helper判定，收窄混合前綴後37/37局部過，新增6項永久回歸，8c6df60e033f0366550f72bc80c5be7fc65459c8接入完整verify。
