@@ -1,31 +1,81 @@
+/* Exact text presentation helpers. Only configured speaker labels are recognized.
+ * No inferred speaker, content rewrite, HTML execution or semantic classification. */
+function v6ReadingOrdinal(s){
+ if(/^[0-9]{1,7}$/.test(s))return Number(s)||null;
+ const digit="零一二三四五六七八九",u={千:1000,百:100,十:10};
+ if(typeof s!=="string"||!s||s.length>12||!/^[零一二三四五六七八九十百千]+$/.test(s))return null;
+ if(!/[十百千]/.test(s)){if(s.length>1&&s[0]==="零")return null;return Number([...s].map(x=>digit.indexOf(x)).join(""))||null;}
+ let value=0,last=10000,pending=null,zero=false;
+ for(const c of s){
+  if(c==="零"){if(pending!==null||zero||value===0)return null;zero=true;continue;}
+  if(digit.includes(c)){if(pending!==null)return null;pending=digit.indexOf(c);zero=false;continue;}
+  const n=u[c];if(!n||n>=last||zero||pending===null&&!(value===0&&n===10))return null;
+  value+=(pending===null?1:pending)*n;last=n;pending=null;
+ }
+ return zero?null:(value+(pending||0))||null;
+}
+function v6ReadingHeading(line,kind){
+ const v=line.trim(),m=(kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ｜|].*)?$/:kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v);
+ const n=m&&v6ReadingOrdinal(m[1]);return n&&v.length<=300?{number:n,label:v,base:(kind==="conversation"?"turn-":"chapter-")+n}:null;
+}
+function v6ReadingSpeaker(line,roles){
+ const v=line.trim();
+ if(roles.has(v))return {label:v,kind:roles.get(v),inline:false};
+ // Longest exact prefix wins. The colon is required; ordinary prose is untouched.
+ const labels=[...roles.keys()].sort((a,b)=>b.length-a.length||(a<b?-1:1));
+ for(const label of labels){const rest=v.slice(label.length);if(v.startsWith(label)&&/^[：:]/.test(rest))return {label,kind:roles.get(label),inline:true};}
+ return null;
+}
+function v6ReadingExactHTML(html,raw){
+ if(typeof html!=="string"||typeof raw!=="string"||html.length>16*1024*1024)throw Error("V6_READING_STATIC_INPUT");
+ const start='<main id="original-text">',end='</main>',at=html.indexOf(start),stop=html.indexOf(end,at+start.length);
+ if(at<0||stop<0||html.indexOf(start,at+start.length)>=0||html.indexOf(end,stop+end.length)>=0)throw Error("V6_READING_STATIC_MAIN");
+ const body=html.slice(at+start.length,stop),pattern=/<span class="(source-line(?: [a-z-]+)*|source-eol)"(?: id="((?:turn|chapter)-[0-9]+(?:-[0-9]+)?)")?(?: aria-hidden="true")?>([^<]*)<\/span>/g;
+ let offset=0,expectedLine=true,text="",lines=0,eols=0;const ids=new Set(),counts={};
+ const decode=s=>s.replace(/&(amp|lt|gt|quot|#39|#13);/g,(_,k)=>({amp:"&",lt:"<",gt:">",quot:'"', "#39":"'", "#13":"\r"})[k]);
+ for(const m of body.matchAll(pattern)){
+  if(m.index!==offset||expectedLine!==m[1].startsWith("source-line"))throw Error("V6_READING_STATIC_SPAN");
+  offset=m.index+m[0].length;const value=decode(m[3]);
+  if(expectedLine){
+   if(/[\r\n]/.test(value))throw Error("V6_READING_STATIC_LINE");
+   if(m[2]){if(ids.has(m[2])||!m[1].includes(" line-heading"))throw Error("V6_READING_STATIC_ANCHOR");ids.add(m[2]);}
+   for(const cls of m[1].split(" ").slice(1))counts[cls]=(counts[cls]||0)+1;
+   lines++;
+  }else{if(m[2]||!["\r","\n","\r\n"].includes(value))throw Error("V6_READING_STATIC_EOL");eols++;}
+  text+=value;expectedLine=!expectedLine;
+ }
+ if(offset!==body.length||expectedLine||text!==raw||lines!==eols+1)throw Error("V6_READING_STATIC_TEXT_DIFFERENCE");
+ const nav=html.slice(0,at),links=[...nav.matchAll(/href="#((?:turn|chapter)-[0-9]+(?:-[0-9]+)?)"/g)].map(m=>m[1]);
+ if(links.length!==ids.size||new Set(links).size!==links.length||links.some(x=>!ids.has(x)))throw Error("V6_READING_STATIC_NAV");
+ return {sourceUnits:raw.length,lines,eols,anchors:ids.size,classes:counts,exactSourceText:true,staticStructureVerified:true,renderVerified:false};
+}
 /* V6 exact-source private reading renderer. Visual whitespace only; source and derivative remain distinct. */
 function createV6Reading(){
- const REV="reading-html-v3",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
+ const REV="reading-html-v4",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  function render(raw,r){
   if(typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000\u0001-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)||!r||!id(r.objectId)||typeof r.sourceName!=="string"||typeof r.sourceVersion!=="string"||!hash(r.sha256)||!["chapter","conversation","research","setting","character","planning","mixed"].includes(r.kind))throw Error("V6_READING_INPUT");
   const roles=r.roles||[];
   if(!Array.isArray(roles)||roles.length>32||roles.some(x=>!x||typeof x.label!=="string"||!x.label||x.label.length>40||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(roles.map(x=>x.label)).size!==roles.length)throw Error("V6_READING_ROLES");
-  const roleMap=new Map(roles.map(x=>[x.label,x.kind])),pieces=raw.split(/(\r\n|\r|\n)/),outline=[],seen=new Set();let lines="",role=null;
+  const roleMap=new Map(roles.map(x=>[x.label,x.kind])),pieces=raw.split(/(\r\n|\r|\n)/),outline=[],seen=new Map();let lines="",role=null;
   for(let i=0;i<pieces.length;i+=2){
-   const line=pieces[i],eol=pieces[i+1]||"",v=line.trim(),turn=/^第\s*([0-9]{1,7})\s*輪(?:[：: ].*)?$/.exec(v),chapter=/^第\s*([0-9]{1,7})\s*[章節卷](?:.*)$/.exec(v);
+   const line=pieces[i],eol=pieces[i+1]||"",v=line.trim(),heading=v6ReadingHeading(line,r.kind),speaker=r.kind==="conversation"?v6ReadingSpeaker(line,roleMap):null;
    let cls="source-line",anchor="";
    if(!v)cls+=" empty-line";
-   else if(r.kind==="conversation"&&turn||r.kind==="chapter"&&chapter){
-    const m=turn||chapter,num=Number(m[1]),key=(r.kind==="conversation"?"turn-":"chapter-")+num;
-    cls+=" line-heading";role=null;
-    if(!seen.has(key)){seen.add(key);anchor=' id="'+key+'"';outline.push({number:num,id:key,label:v});}
-    else cls+=" repeated-heading";
-   }else if(r.kind==="conversation"&&roleMap.has(v)){role=roleMap.get(v);cls+=" speaker speaker-"+role;}
+   else if(heading){
+    const n=(seen.get(heading.base)||0)+1;seen.set(heading.base,n);
+    const key=heading.base+(n>1?"-"+n:"");cls+=" line-heading"+(n>1?" repeated-heading":"");role=null;
+    anchor=' id="'+key+'"';outline.push({number:heading.number,id:key,label:heading.label,duplicate:n>1});
+   }else if(speaker){role=speaker.kind;cls+=" speaker speaker-"+role+(speaker.inline?" speaker-inline":"");}
    else if(/^\s*(?:_{3,}|[-—─]{3,}|\*{3,})\s*$/.test(line))cls+=" divider";
    else if(/^\s*#{1,6}\s+/.test(line)||/^\s*【[^】]{1,80}】\s*$/.test(line))cls+=" subsection";
    else if(r.kind==="conversation"&&role)cls+=" voice-"+role;
    lines+='<span class="'+cls+'"'+anchor+'>'+esc(line)+'</span>'+(eol?'<span class="source-eol" aria-hidden="true">'+esc(eol)+'</span>':"");
   }
-  const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
-  const nav=outline.length?'<nav aria-label="章節或輪次">'+outline.map(x=>'<a href="#'+x.id+'">'+esc(x.label)+'</a>').join("")+'</nav>':"";
+  const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.chapter .source-line:not(.empty-line):not(.line-heading){margin-bottom:.25em}.conversation .source-line:not(.empty-line){line-height:1.8}.research .source-line,.setting .source-line{line-height:1.7}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-inline{font-weight:400;padding-block:.15em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
+  const nav=outline.length?'<nav aria-label="章節或輪次">'+outline.map(x=>'<a href="#'+x.id+'">'+esc(x.label)+(x.duplicate?"（重複標號）":"")+'</a>').join("")+'</nav>':"";
   const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;"><title>'+esc(r.sourceName)+'</title><style>'+style+'</style></head><body class="'+r.kind+'"><header><h1>'+esc(r.sourceName)+'</h1><p>私人衍生閱讀版｜<a href="https://drive.google.com/open?id='+r.objectId+'">原件</a><br><small>來源版本：'+esc(r.sourceVersion)+'｜SHA256：'+r.sha256+'。視覺空白已調整；精確複製請使用原件。</small></p></header>'+nav+'<main id="original-text">'+lines+'</main></body></html>';
-  return {revision:REV,html,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",renderVerified:false};
+  return {revision:REV,html,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",staticAudit:v6ReadingExactHTML(html,raw),renderVerified:false};
  }
  function existing(expected,actual){
   if(!expected||!actual||!hash(expected.sha256)||!id(expected.objectId)||typeof expected.destinationVersion!=="string")return "READING_RECEIPT_REVIEW";
@@ -60,7 +110,7 @@ function testV6Reading(make){
  ok("numbered turns and exact explicit speaker labels",x.outline.length===2&&x.html.includes('id="turn-2"')&&x.html.includes("speaker-user")&&x.html.includes("speaker-character"));
  ok("untrusted text escaped, CR references preserved",!x.html.includes("<script>")&&x.html.includes("&lt;script&gt;")&&x.html.includes("&#13;")&&x.sourceUnits===raw.length);
  ok("derivative not yet visually verified",x.authority==="DERIVED_ONLY"&&x.renderVerified===false);
- ok("duplicate turn has one anchor only",R.render("第 1 輪\n第 1 輪",r).outline.length===1);
+ ok("duplicate turn gets distinct anchors rather than losing navigation",R.render("第 1 輪\n第 1 輪",r).outline.map(x=>x.id).join(",")==="turn-1,turn-1-2");
  ok("human edit never treated as reusable exact edition",R.existing({objectId:"view",destinationVersion:"1",sha256:r.sha256,folderId:"folder"},{objectId:"view",version:"2",sha256:r.sha256,parentId:"folder",ownerOnly:true})==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW");
  ok("same stored bytes and location reusable",R.existing({objectId:"view",destinationVersion:"1",sha256:r.sha256,folderId:"folder"},{objectId:"view",version:"1",sha256:r.sha256,parentId:"folder",ownerOnly:true})==="READING_BYTES_AT_VERIFIED_OBJECT");
  const b={folderId:"private",writerId:"writer",scope:"PRIVATE_ISOLATED",approved:true},s={status:"PRIVATE_VERIFIED",authority:"PRIVATE_STAGE_ONLY",privateParent:"private",key:"b".repeat(64),sha256:r.sha256,objectId:"view",sourceId:"raw",sourceVersion:"7",destinationVersion:"1",bytes:1,representation:"RAW",mime:"text/plain",proposedPath:"小說/作品/原稿.txt"};
@@ -77,7 +127,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={createV6Reading,t
 
 /* GitHub repository-native Markdown reading, separate from private HTML. */
 function createV6GithubReading(){
- const REV="github-reading-md-v1",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
+ const REV="github-reading-md-v2",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
  const pathOk=p=>typeof p==="string"&&p.length<=1600&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p);
  function targetPath(p){if(!pathOk(p)||!/\.(txt|md|markdown)$/i.test(p))return null;const i=p.lastIndexOf("/");return /\.(md|markdown)$/i.test(p)?p:p.slice(0,i)+"/衍生閱讀/"+p.slice(i+1)+".md";}
  // ASCII punctuation is escaped by entities, preventing source text from
@@ -100,13 +150,13 @@ function createV6GithubReading(){
   if(!target||target===p.sourcePath||typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw)||!["chapter","conversation","setting","character","research","planning","mixed"].includes(p.kind)||!/^[a-f0-9]{40}$/.test(p.sourceBlob||"")||!/^[a-f0-9]{64}$/.test(p.sourceSha256||""))throw Error("V6_GITHUB_READING_INPUT");
   const roles=p.roles||[];
   if(!Array.isArray(roles)||roles.length>32||roles.some(x=>typeof x!=="string"||!x.trim()||x.length>80||/[\r\n]/.test(x))||new Set(roles).size!==roles.length)throw Error("V6_GITHUB_READING_ROLES");
-  const role=new Set(roles),lines=raw.replace(/^\ufeff/,"").split(/\r\n|\r|\n/),body=[],outline=[],seen=new Map();let gap=false;
+  const role=new Map(roles.map(x=>[x,"other"])),lines=raw.replace(/^\ufeff/,"").split(/\r\n|\r|\n/),body=[],outline=[],seen=new Map();let gap=false;
   const block=s=>{if(body.length&&body[body.length-1]!=="")body.push("");body.push(s,"");gap=false;};
   for(const l of lines){
    const v=l.trim();if(!v){gap=true;continue;}
-   const m=(p.kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ].*)?$/:p.kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v),n=m&&number(m[1]);
+   const heading=v6ReadingHeading(l,p.kind),n=heading?.number,speaker=p.kind==="conversation"?v6ReadingSpeaker(l,role):null;
    if(n&&v.length<=300){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
-   else if(p.kind==="conversation"&&role.has(v))block("**"+literal(v)+"**");
+   else if(speaker){if(!speaker.inline)block("**"+literal(v)+"**");else{const at=l.indexOf(speaker.label),end=at+speaker.label.length+1;if(l.length>16000)block(literal(l));else block(literal(l.slice(0,at))+"**"+literal(l.slice(at,end))+"**"+literal(l.slice(end)));}}
    else if(/^【[^】]{1,80}】$/.test(v))block("**"+literal(v)+"**");
    else if(/^(?:_{3,}|[-—─]{3,}|\*{3,})$/.test(v))block(literal(v));
    else {if(gap&&body.length&&body[body.length-1]!=="")body.push("");body.push(literal(l.replace(/^[ \t]+/,s=>s.replace(/ /g,"\u00a0").replace(/\t/g,"\u00a0\u00a0\u00a0\u00a0")))+"  ");gap=false;}
@@ -504,5 +554,26 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  f=fixture();f.complete();f.edit(f.volumes()[0],"人工修改");ok("catalog excludes damaged volume generation",f.index().entries===0);
  f=fixture();f.indexApproved=false;ok("catalog independent opt-in",f.index().status==="GIT_READING_INDEX_POLICY_REQUIRED"&&f.writes===0);
  f=fixture();f.treeTruncated=true;ok("truncated tree never used as complete catalog",fails(()=>f.index())&&f.writes===0);
+ return out;
+}
+
+function testV6ReadingStaticQuality(){
+ const R=createV6Reading(),G=createV6GithubReading(),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},p={objectId:"raw",sourceName:"對話",sourceVersion:"7",sha256:"a".repeat(64),kind:"conversation",roles:[{label:"你",kind:"user"},{label:"系統／AI 回覆",kind:"assistant"},{label:"莉雅",kind:"character"}]},g={sourcePath:"小說/測試/對話.txt",sourceBlob:"a".repeat(40),sourceSha256:"b".repeat(64),kind:p.kind,roles:p.roles.map(x=>x.label)};
+ const raw="\ufeff第三十六輪｜開始\r\n你：　你好。\r\n\r\n系統／AI 回覆:\t<script> &amp; &#13; 😀\r\n莉雅\r\n【內心】\r\n───\r\n第 三十七 輪\n你不是標籤\n你：第二句\n第37輪\n  結尾  \r";
+ const x=R.render(raw,p),a=x.staticAudit;
+ ok("Chinese and Arabic turn headers retain duplicate anchors",x.outline.map(z=>z.id).join(",")==="turn-36,turn-37,turn-37-2"&&a.anchors===3);
+ ok("inline exact configured speaker recognized, prefix prose not speaker",a.classes["speaker-inline"]===3&&a.classes["speaker-user"]===2&&a.classes["speaker-assistant"]===1&&a.classes["speaker-character"]===1);
+ ok("literal HTML entities, CRLF LF CR BOM whitespace emoji reconstruct exactly",a.exactSourceText&&a.staticStructureVerified&&a.sourceUnits===raw.length&&!a.renderVerified);
+ ok("dividers, subsection, empty rows preserved",a.classes.divider===1&&a.classes.subsection===1&&a.classes["empty-line"]===2);
+ ok("source content edit detected by reconstruction",fail(()=>v6ReadingExactHTML(x.html.replace("第二句","改寫"),raw)));
+ ok("hidden or inserted markup fails exact span grammar",fail(()=>v6ReadingExactHTML(x.html.replace("第二句","<b>第二句</b>"),raw)));
+ ok("line order or CR removal detected",fail(()=>v6ReadingExactHTML(x.html.replace("&#13;\n",""),raw)));
+ ok("outline link corruption detected",fail(()=>v6ReadingExactHTML(x.html.replace('href="#turn-37"','href="#turn-99"'),raw)));
+ ok("no source content executes markup",!x.html.includes("<script>")&&x.html.includes("&lt;script&gt;"));
+ const c=R.render("第一百零七章｜歸途\n正文\n第二百零二章\n末句",{...p,kind:"chapter"});ok("Chinese chapter ordinals and separate chapter profile",c.outline.map(z=>z.number).join(",")==="107,202"&&c.staticAudit.classes["speaker-inline"]===undefined);
+ ok("ordinal malformed forms rejected rather than invented",v6ReadingOrdinal("十十")===null&&v6ReadingOrdinal("百百")===null&&v6ReadingOrdinal("一百零")===null&&v6ReadingOrdinal("一〇二")===null);
+ const y=G.render(raw,g);ok("Git conversation gets same three headings and inline emphasis without source HTML",y.outline.length===3&&y.markdown.includes("**你&#65306;**")===false&&y.markdown.includes("**你：**")&&!y.markdown.includes("<script>"));
+ ok("derivative cannot recursively become source",G.targetPath(y.path)===null);
+ ok("source change retains stable Git target and changes content",G.render(raw+"新句",{...g,sourceBlob:"c".repeat(40)}).path===y.path&&G.render(raw+"新句",{...g,sourceBlob:"c".repeat(40)}).markdown!==y.markdown);
  return out;
 }
