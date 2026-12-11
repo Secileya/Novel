@@ -1,5 +1,29 @@
 # V6 隔離建置候選｜未部署
 
+固定源碼：bf937e18926add532a91d01d0b640826feb6d6d3。第三十八批第一階段：私人 HTML 閱讀全文及結構驗證、GitHub TXT 衍生閱讀導航及同行發言標籤改善、共享 Docs bundle 子項實際私人讀回覆蓋頁、歷史來源樣本驗證。V3 正式、V6 PARTIAL、額外 NT$0；尚非真實雲端／瀏覽器渲染／全庫閱讀品質驗收。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | 75da8a766ae6e71230ee01f610e4676ff5618ae6 |
+| Code2.gs | 36a2cfca046c44b2d43d9f338264d2f295548b17 |
+| Code3.gs | 13b1b1fc636f90ca4b3de7486a4ee90743621020 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+固定生成 41add61f1ebd010f32e7d8133d61ccee706c5c5f；43模組、1154620 UTF16 units；標準 Code.gs SHA256 75478bfe7e703ab09b1cc4ae22b5be336ac9beef4d85b1705dc1937b83b2e2bf。分檔 UTF16 units（含標頭）101210 / 202527 / 851143。前批標準 hash 223fb8b336b4c7c0354a3a1cc086bf70432164d71fbabe1153d0bba4f59130b4 重算相符；manifest 與 build 一致。按 build transform 分組11+11+11+10逐字比對43/43固定源碼與生成（含末端換行）；生成寫入後實際讀回完整字串、重組 SHA256、再跑 verifyV6Generated，1128/1128相關offline/mock（1014前批全回歸＋30新：16 sharedEvidenceCoverage、14 readingStatic；重新納入84既有：10 reading、8 githubReading、7 githubReadingPublisher、14 readingPolicy、10 readingPaging、21 pagedPublisher、9 readingStore、5 readingIndex）。非全部歷史測試、Node CLI、GAS 真實執行或正式部署。
+
+## 第三十八批第一階段（現行）
+
+- reading.js 私人HTML reader rev reading-html-v4、GitHub TXT reader github-reading-md-v2：共用可辨識的中文/阿拉伯章/節/卷/輪標號及顯式設定的說話者，同行「使用者：文字」「莉雅／回覆：文字」等冒號前綴、最長精確標籤優先，禁止猜測未核定角色；重複標號使用獨立anchor，保留對應目錄。私人HTML視覺調整章節/對話/設定研究的行間距、同行說話者邊框、空白行、分隔、標題；文字（含BOM、CRLF/CR/LF、縮排/末尾空白、emoji及原始HTML字面符號）以安全escaped span分開保存。v6ReadingExactHTML 解析受限source span語法、按序還原全部來源字串、核對行/EOL及anchor唯一性/目錄連結，失敗不生成；staticAudit隨新immutable private edition receipt保存。這是靜態結構驗證，未驗證瀏覽器實際畫面或所有CSS效果。GitHub Markdown仍為視覺白空調整衍生（不宣稱字元級還原），標籤/中文輪次/分卷、原件連結與導航改善；長同行退回literal文字防止分卷超限。原始TXT、Canon、既有public derivative權限、CAS/版本生成/不可覆蓋舊分卷、防反向同步守門保留；未改真實公開閱讀版。
+- 新第43模組 shared_evidence_coverage.gs，既有私人 novelV6SharedPreservationReview({bundleCoverage:true,sourceId,sourceVersion,offset:0,limit:1..8})，必須 exact-version 已核定 DOCS_EVIDENCE_BUNDLE；同writer lock、私有固定控制與transfer binding，read-only sealed v6_shared_preservation journal、control digest/revision、ptr/absence與seal，固定pin後續帶pin+offset，任何變動重核。逐頁實際讀回兩份 manifest（完整可見結構JSON、可用revision index JSON），驗證object ID/位置/MIME/version/owner-only/tags、長度與SHA256及讀後metadata/permissions；從真實manifest bytes重新導出image locators、unresolved、structure hash/tabs、revision IDs，與sealed receipt summary逐項相符才建立核定子項分母。未核定圖片/修訂旗標不自動擴權，缺manifest不把未知子項算零。逐項同樣驗證私人子項位置及bytes，分開 MISSING_RECEIPT、WRITE_INTENT_ONLY、VERIFIED_OBJECT_MISSING、PRIVATE_LOCATION_OR_PERMISSION_REVIEW、PRIVATE_BYTES_OR_VERSION_REVIEW、PRIVATE_ACCESS_REVIEW、PRIVATE_BYTES_RECHECKED；限8子項/頁（另2 manifest），不新增收據、不重抓source或跟外部連結、不公開。仍是該次page讀回，不是完整全庫或同一時刻的全頁快照；wholeBundleVerified/currentSourceVerified/attachmentsVerified/revisionHistoryVerified/renderVerified一律false；provider完整歷史與原始上傳證據獨立。大manifest/實際服務預算不足仍可defer，尚無全bundle持久聚合或真實雲端驗收。
+- 另加非GAS模組 verify_reading_samples.cjs（固定提交 9f40d9e6648d8240e87d4c816a37d55d7333c9dd，blob 40e7bba9d941baea90eebfa0fcb90c7045364632）。不複製來源原文；固定已在GitHub的三份真實來源blob、完整UTF8 SHA256、bytes、行數及手動明確設定樣本角色profile。實際以GitHub main來源讀回、重算SHA256/UTF8 bytes、在前後版renderer直接執行，最終讀回此verifier再執行3/3。CLI可用 `node tools/novel_sync_v6/verify_reading_samples.cjs <main-snapshot-root>`，需含相同blob的實際checkout，CLI本身未運行。資料：
+  - 六輪方九與莉雅原始對話 blob 53d4bfef90fef75cb0a5e197e27fbd70b7244b81；21231 bytes、301行、6 anchors。舊私人renderer同一角色設定0條speaker；新12條（兩個同行標籤各6），逐字還原true，Git headings=6。
+  - 三十六輪方九與莉雅原始對話 blob 0d1c5898a67075c4ffc8b2b42dcafb533dbd555b；168943 bytes、2655行、36 anchors，舊72 speaker、新72，逐字還原true，Git headings=36。
+  - Backrooms Gemini封存第019章 blob 8455ce1bd0beee46365269f07818363b0ec78bd3；6164 bytes、66行、1 anchor，逐字還原true，Git heading=1。
+  - 三份合計196338 bytes、3022行、43 anchors、84 speaker，這是獨立真實來源靜態驗收，不併入1128 mock數，也不宣稱已寫入Drive或Git閱讀版；完整SHA256與來源路徑見verifier。未用真實瀏覽器截圖/渲染。
+- 本輪未改V3、Apps Script正式部署、Drive/原稿/Canon/trigger/OAuth/費用。真實共享附件/修訂讀回覆蓋仍0，真實閱讀衍生版生成及瀏覽器render驗收0；真實非空member drive仍缺樣本。下一步38-2：以實際原生結構證據接閱讀投影（多tabs、段落、標題、表格、清單、圖片/未支援元素的可追溯表示；不丟失原文），綁原件版本與收據；閱讀版實際渲染/樣式和防迴圈、bundle全範圍持久差分及大型清冊，依硬閘門接真實隔離雙向、正式部署及全庫實際差分。不要求作者安裝中間候選。
+
+## 歷史第三十七批第二階段 C 固定建置
+
 固定源碼：4c00c7fc6abdbe4f833b29518075414e37483e55。第三十七批第二階段 C：共享 Docs 可見全分頁結構、獨立附件/修訂證據及自動 bundle 工作列、owner-only 非 Docs 私人匯出/原生複本接入、可證明未送出之原生派送終止。V3 正式、V6 PARTIAL、額外 NT$0；尚非真實雲端全庫/閱讀品質/雙向驗收。
 
 | 分檔 | Git blob |
@@ -11,7 +35,7 @@
 
 固定生成 8fe701bd6765916e1a3657d5e1575fa92ce9e8a4；42模組、1132409 UTF16 units；標準 Code.gs SHA256 223fb8b336b4c7c0354a3a1cc086bf70432164d71fbabe1153d0bba4f59130b4。分檔 UTF16 units（含標頭）101210 / 202527 / 828932。前批標準 hash 6e760d2160db696184eed79a3f61fb070893fe37f1c360b778838aa236011b3d 重新計算相符。實際按 build transform 分組10+11+10+11逐字核對42/42固定源碼與生成（含末端換行）；manifest 與 build 一致。生成寫入後實際讀回完整內容、重組 SHA256、再次執行 verifyV6Generated，1014/1014相關 offline/mock（942前批全回歸＋72新測試：43 sharedNativeEvidence、14 sharedEvidenceBundle、4 sharedPreservation、2 nativeCopyCandidate、7 nativeCandidateTransport、2 nativeCandidateArtifact）。非全部歷史測試、Node CLI、GAS 真實執行或正式部署。中間三個源碼提交分別跑988、1005、1014項，最終真 SHA256 與固定生成讀回已驗證。
 
-## 第三十七批第二階段 C（現行）
+## 歷史第三十七批第二階段 C
 
 - 新第42模組 `shared_native_evidence.gs`，沿用既有三重 opt-in、固定私人工作表、同一 writer lock、完整 LIVE inclusive/member 清冊/會員世代、精確 source ID/version/name/MIME/parents/driveId、實際 canDownload:true、排除 managed/control 與 owner-only 目的地；與 native copy 的 canCopy 分開。四類獨立精確 job `DOCS_STRUCTURE`、`DOCS_IMAGE`（item 為實際 API 結構 canonical JSON locator）、`DOCS_REVISION_INDEX`、`DOCS_REVISION_DOCX`（item 為精確 revision ID）。拒絕非 Docs、任意 URL、額外 route、公共授權、同版本同子項跨 scope 重複。來源/授權讀前、讀後、寫前重驗；403/404待核，不推論刪除，quota deferred不吞。
 - 實際 Docs all tabs API 結構 JSON 保留所有觀測欄位與文字/巢狀 tabs，去除暫時 contentUri/contentUrl 能力網址並在清單記錄定位及未解析項；沒有編輯權時 Docs revisionId 可以缺省，Drive精確版本仍必須成立。官方確認 SUGGESTIONS_INLINE 未獲觀看建議權限會403，新增只對非quota 403 回退 PREVIEW_WITHOUT_SUGGESTIONS；必須讀回 provider 回報該模式，copy readback 用同一來源 preview 模式；不將不可見建議/評論冒充已保存。結構摘要明列 docsViewMode、suggestionHistoryVerified:false。官方： https://developers.google.com/workspace/docs/api/reference/rest/v1/documents 及 https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get 。
