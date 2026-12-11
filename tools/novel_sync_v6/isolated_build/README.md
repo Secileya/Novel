@@ -1,5 +1,29 @@
 # V6 隔離建置候選｜未部署
 
+固定源碼：4c00c7fc6abdbe4f833b29518075414e37483e55。第三十七批第二階段 C：共享 Docs 可見全分頁結構、獨立附件/修訂證據及自動 bundle 工作列、owner-only 非 Docs 私人匯出/原生複本接入、可證明未送出之原生派送終止。V3 正式、V6 PARTIAL、額外 NT$0；尚非真實雲端全庫/閱讀品質/雙向驗收。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | a92bc9d0b2f79de54d60d051f92b3358a784fce1 |
+| Code2.gs | b2692ddebe3b8d9909980c4ccbcb526c4359724f |
+| Code3.gs | 0d96b242cf01f5e9f1805c756b3f3225a44d5e9b |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+固定生成 8fe701bd6765916e1a3657d5e1575fa92ce9e8a4；42模組、1132409 UTF16 units；標準 Code.gs SHA256 223fb8b336b4c7c0354a3a1cc086bf70432164d71fbabe1153d0bba4f59130b4。分檔 UTF16 units（含標頭）101210 / 202527 / 828932。前批標準 hash 6e760d2160db696184eed79a3f61fb070893fe37f1c360b778838aa236011b3d 重新計算相符。實際按 build transform 分組10+11+10+11逐字核對42/42固定源碼與生成（含末端換行）；manifest 與 build 一致。生成寫入後實際讀回完整內容、重組 SHA256、再次執行 verifyV6Generated，1014/1014相關 offline/mock（942前批全回歸＋72新測試：43 sharedNativeEvidence、14 sharedEvidenceBundle、4 sharedPreservation、2 nativeCopyCandidate、7 nativeCandidateTransport、2 nativeCandidateArtifact）。非全部歷史測試、Node CLI、GAS 真實執行或正式部署。中間三個源碼提交分別跑988、1005、1014項，最終真 SHA256 與固定生成讀回已驗證。
+
+## 第三十七批第二階段 C（現行）
+
+- 新第42模組 `shared_native_evidence.gs`，沿用既有三重 opt-in、固定私人工作表、同一 writer lock、完整 LIVE inclusive/member 清冊/會員世代、精確 source ID/version/name/MIME/parents/driveId、實際 canDownload:true、排除 managed/control 與 owner-only 目的地；與 native copy 的 canCopy 分開。四類獨立精確 job `DOCS_STRUCTURE`、`DOCS_IMAGE`（item 為實際 API 結構 canonical JSON locator）、`DOCS_REVISION_INDEX`、`DOCS_REVISION_DOCX`（item 為精確 revision ID）。拒絕非 Docs、任意 URL、額外 route、公共授權、同版本同子項跨 scope 重複。來源/授權讀前、讀後、寫前重驗；403/404待核，不推論刪除，quota deferred不吞。
+- 實際 Docs all tabs API 結構 JSON 保留所有觀測欄位與文字/巢狀 tabs，去除暫時 contentUri/contentUrl 能力網址並在清單記錄定位及未解析項；沒有編輯權時 Docs revisionId 可以缺省，Drive精確版本仍必須成立。官方確認 SUGGESTIONS_INLINE 未獲觀看建議權限會403，新增只對非quota 403 回退 PREVIEW_WITHOUT_SUGGESTIONS；必須讀回 provider 回報該模式，copy readback 用同一來源 preview 模式；不將不可見建議/評論冒充已保存。結構摘要明列 docsViewMode、suggestionHistoryVerified:false。官方： https://developers.google.com/workspace/docs/api/reference/rest/v1/documents 及 https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get 。
+- 圖片只允許 Docs API 中 inline/positioned imageProperties 的實際 contentUri，限定 googleusercontent.com HTTPS，無 OAuth、無 redirect、外連/原 sourceUri 不抓取；原始回應 bytes/MIME/圖片 signature 與 SHA256 讀回驗證，但它是 provider-rendered image，不承諾原始上傳檔/所有嵌入物。修訂 index 固定實際 Drive revisions.list（空非末頁繼續、重複 ID/游標循環拒絕、16頁/4096項有界）；完整 API 分頁存 JSON 及清單，不冒充完整編輯器歷史。個別修訂經 revisions.get 精確 source/revision 綁定 exportLinks DOCX，限已知 docs.google.com 精確 URL/query形狀，不跟 redirect；ZIP頭/Office diagnostic 分開，package review仍保留有效讀回的原始匯出 bytes。官方 https://developers.google.com/workspace/drive/api/guides/manage-revisions 、 https://developers.google.com/workspace/drive/api/reference/rest/v3/revisions/list 、 https://developers.google.com/workspace/drive/api/reference/rest/v3/revisions 、 https://developers.google.com/workspace/drive/api/guides/manage-downloads 。provider可能省略舊修訂、限制存取/回應/匯出連結；非預期URL、超限或不可取者待核。
+- 證據用現有 sealed immutable `v6_shared_preservation` blob journal，獨立 key domain V6_SHARED_DOCS_EVIDENCE(sourceId,version,kind,item)、PRIVATE_SHARED/.../EVIDENCE 路徑、V6_SHARED_EVIDENCE_ 名稱，preallocated blob ID、WRITE_INTENT先寫讀回、PRIVATE_VERIFIED實際精確 location/version/owner-only/tags/MIME/bytes/SHA256；lost response同ID查回不重建，缺失已驗證物件不盲重造。共享 native copy仍不走 blob ID。既有私人 review page接受嚴格 evidence row與重算key，Office/圖片可重新私人 audit；所有 nativeOriginal/attachments/history/render/bundle complete維持 false。artifact view持久ID排除去標記/搬移件，跨lane sharedReceipts碰撞 fail closed，現有 shared seal/ptr/absence/catalog/delta pin自動隨證據日誌變化。
+- 新 `DOCS_EVIDENCE_BUNDLE` 精確來源/版本，需 captureImages、captureRevisionExports 兩個獨立明確boolean。無須人工逐一登記已核定版本中的附件/修訂：先輪轉 STRUCTURE、REVISION_INDEX，再只依已 PRIVATE_VERIFIED 的同身分/scope manifest自動展開合法 locator/revision ID，一次一子項；兩個旗標可各自拒絕子項，不阻礙另一類。cursor新增有界 cycle、綁原控制digest/revision，沿用原公平工作列、無額外每檔Property；每4輪兩個manifest＋兩個子項公平輪轉。bundle與同版本明列證據job不能混用；控制變版重置，不能自動延伸批准至未核定的新Drive版本。manifest可讀的事實與實際完整子項保全分開；有界≤4096 each、≤131072 summary、≤8MiB payload，超限停待核。真實 journal mock自動產出四種證據共四份且重跑不複製。未提供全庫實際子項覆蓋/大修訂持久分頁復原。
+- owner-only非Docs私人保全接入同 SHARED_PRESERVATION lane之獨立 `sourceScope:"OWNER_ONLY"`，必須 runtime與inventory額外 ownerNativePreservationApproved:true 及固定精確job；限定 Sheets/Slides/Drawings、單一觀察父層、無driveId、完整inclusive snapshot及實際 owner-only permissions。Sheets XLSX/PDF/native copy、Slides PPTX/PDF/native copy、Drawings PDF/SVG；不支援 Drawing 原生 copy、不取代既有 owner Docs/raw lane，不放寬普通公開 route/claims。歷史 receipt仍隔離且標scope，無公開。
+- 原生 copy DISPATCHED持久後，若同一執行內確知 pre-call recheck失敗且尚未呼叫provider，寫入不可逆 NOT_SENT/PRE_CALL_RECHECK_FAILED，已知未送出不再觸發未知ID公開阻擋，且同版本不自動重派。既有/真正不確定的DISPATCHED不可用負搜尋假定未送出，仍封鎖公開直至實際ID核驗；無自動解除真正不確定派送。無刪除、手動假造ID或撤銷審核。
+- 真實共享/owner-only內容讀取、附件/修訂/原生copy為0；未配置真實表、未上線GAS、未改OAuth/API授權/trigger/V3/Drive/原稿/Canon/費用。下一步38批：先對實質格式及閱讀層與bundle子項覆蓋做可檢驗的差分/核驗，補讀者能實際舒適閱讀的排版、原件/閱讀版分離、版本更新/防迴圈；按硬閘門進入真實隔離雙向、部署與全庫實際差分。仍需真實非空member drive、API權限/吞吐、實際附件/修訂/閱讀render等證據。不得要求作者安裝中間候選。
+
+## 歷史第三十七批第二階段 A/B 固定建置
+
 固定源碼：c3fd00a69db2a017eedb9d7d0618a529bd4437e2。第三十七批第二階段 A/B：共享原生 Docs / Sheets / Slides 複製、保守 API 結構核對、不可確定寫入復原、獨立私人收據及公開授權硬閘門；尚未完成共享附件 bytes、修訂內容或真實雲端驗收。
 
 | 分檔 | Git blob |
@@ -11,7 +35,7 @@
 
 固定生成 72827861cded0d3fa8d92796bfc684253021d9b2；41模組、1088784 UTF16 units；標準 Code.gs SHA256 6e760d2160db696184eed79a3f61fb070893fe37f1c360b778838aa236011b3d。完整分檔 UTF16 units（含標頭）101210 / 202063 / 785771。前批標準 hash 與中間候選 0bab1869901aefc589d8d5c64d1cfcb8e51adb64b8148d60888adb6e44e17ab6 均重新計算相符。實際按 build transform 10+11+10+10 逐字核對41/41固定源碼與生成（含末端換行）；manifest 與 build 一致。寫入後實際讀回完整生成、重組 SHA256 與執行 verifyV6Generated，942/942相關 offline/mock（792前批全回歸、50 nativeCopyCandidate、13 nativeCandidateTransport、12 nativeCandidateArtifact、2新增 shared blob/native隔離、重新納入73既有原生/格式測試）。77新增、865既有；非全部歷史測試、Node CLI、真實 GAS 或正式部署。
 
-## 第三十七批第二階段 A/B（現行）
+## 歷史第三十七批第二階段 A/B
 
 - `shared_native_candidate.gs` 新增第41模組。既有 `SHARED_PRESERVATION` lane、三重 opt-in、私人固定控制及 exact-version job 授權不放寬；Docs/Sheets/Slides 額外接受明確 `representation:"NATIVE_COPY"`，無公開、Canon、路由權。由同一 writer lock 下的獨立 sealed `v6_shared_native_copy` journal 執行；沿用 transfer owner-only folder/journal folder，不另建立權限。Native copy 不走 blob 預留 ID、download/export 路徑、普通 transfer receipt 或普通共享 blob receipt。
 - 真正可複製來源必須有完整 LIVE inclusive/member snapshot、現行會員世代、精確 ID/version/name/MIME/parents/driveId、實際 canCopy:true、共享或非所有者來源及控制未變；排除 managed/control。owner-only 亦有獨立精確權限候選核心與測試，但本輪未接入 owner-only 排程，不冒充已有非Docs private plan。
