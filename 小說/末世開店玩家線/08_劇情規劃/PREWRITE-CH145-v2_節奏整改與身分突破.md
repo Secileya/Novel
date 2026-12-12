@@ -1,5 +1,6 @@
 PREWRITE-CH145-v2｜節奏整改與身分突破（暫定）
 2026-12-12｜現行限定PASS，取代v1施工方向；基準CH144〈茶攤與鷹嘴岩〉12676正文漢字、165段；正式停點與其餘設定不變。v1保留歷史。
+【全書級節奏規範v2.4】本核定包仍為現行CH145-v2，施工方向不變；節奏整改涵蓋全書各卷及原創篇，不是只加快CH145或樂州。必讀雙模型規範v2.4第九、十節：https://docs.google.com/document/d/1-x3ZZdbx9qAj3OtjvquN7HZ-60Npr1tFPRN7w_Teku8/edit 。依整個篇章的收束與下游推進，按實際成果決定切線與篇幅。現行章界以已完成因果為準，舊六卷章號估計不再作期限；不為加速提前寒冬結束、隕石或法月懷。
 一、必讀入口與版本
 唯一入口：https://docs.google.com/document/d/16It0JeWKApMClfyc5PuLeR_CVpExxaDhfCDxGHOvsN0/edit
 CH144：https://docs.google.com/document/d/11dA36qh525k2WKyOvY45cBdh3-K49QTyozAluhK-Zgg/edit
