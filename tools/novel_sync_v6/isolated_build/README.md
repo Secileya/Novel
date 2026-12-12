@@ -1,6 +1,34 @@
 # V6 隔離建置候選｜未部署
 
-## 第四十批｜作者最終部署輔助與39-E完整固定閱讀入口（現行）
+## 第四十一批｜全庫固定索引核對、13份實際位置修復與部署驗收入口（現行）
+
+固定源碼 53419201c778c2d73d637f1d497f52483da080e1；隔離生成及完整回歸證據 e1efc69ad793af63c419c7adece8308b935c1073。45模組、1356473 UTF16 units；標準 Code.gs SHA256 646eddaa9cd169748872d3f595d931baf2cf71778206b02657218e69c99d9171。生成三檔（含標頭）424658/445789/486286 units；manifest不變。1374/1374相關offline/mock（1361+13 installAcceptance），另16/16獨立predeploy audit測試。V3正式、V6 PARTIAL、額外 NT$0。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | eadcdb99e9f797f42bb298d32a22c948a04839b6 |
+| Code2.gs | a7d98bdb124dda4271982e67ee9e467cb768c6dd |
+| Code3.gs | 0119615d70baa1e38b16435b1205bb4cffa2431c |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+### 真實兩端核對及修復（非GAS）
+
+- 直接由Stingray正式全庫根目錄列舉取得當前有效閱讀定位索引，原始JSON下載；固定 source_commit 3622d34c7c2401f19c95ac5de57e14eba4aaa729，2026-12-12 16:20:06.972 台灣。固定Git完整recursive tree 34b9c3c002447731b7399284a8aa15ef1a06d61d 未截斷，5844含tree項、5375 blobs。5375/5375路徑與blob SHA對應（0缺索引、0過時SHA、0額外）；V3索引聲明5153 VERIFIED_DRIVE、9 DRIVE_MAPPING_PENDING、213 EXCLUDED_DERIVED_OR_HISTORY；小說/為5121/8/213。5153中5125 raw hash readback、17 native text export、10 header embedded、1 native Office export。這是V3現有收據而非本輪5153份重新雜湊。
+- reverse 1492記錄，157待核：3 activeRoute、88 recoveryEvidence、66 unclassified。discovery_complete=false，V3最近run CHECKPOINTED，不可說全庫完成。My Drive root直接119項含8資料夾、全庫根31項含18資料夾、維護區34項含3資料夾，均無剩餘頁；不是完整遞迴盤點。
+- 實際13組重複Drive ID（26個Git路徑）均為都市正史章節與Discord恢復原文共用同一Drive檔。13份來源逐一下載計Git SHA1（標準abc向量驗證），13/13相符，179038 bytes。實際唯一共同父為作品下01_正史章節；不能同時計為恢復原文實體目的地。查同作品06_Discord原文恢復_20261126目錄缺少原文子目錄。依固定Git的原文路徑create-only新建原文子資料夾、13份獨立TXT副本。重新列舉及逐份下載：13/13獨立新ID、正確父位置、shared=false、Git blob SHA及容量完全相符，共179038 bytes。未搬移、覆寫或刪除來源正史章節，未寫V3索引或變更正式腳本。現行V3舊索引仍有13組alias，後續需自動採納新副本，不能將手動修復算自動驗收。公開證據 acceptance_41_live_index_and_repairs.json（只有既有Git路徑、SHA、統計，無新私人Drive ID）。
+- My Drive root具體7份原生Docs全文text/plain實際匯出，4份與固定Git整個blob精確相等（方九莉雅1、十日終焉總帳3），3份家庭創作暫存沒有相同完整blob；其中1份已找到同名歷史版本但正文也不只空白/換行差異，必須保留另版，不覆寫或併入01、不擅自公開。另2份尚需確認實際內容歸屬、現行已存版本和公開範圍，私人原件仍存。此次未減去157個待核計數。
+- 新 predeploy_audit.cjs：固定commit/tree/index pin、完整路徑/SHA/重複/狀態count驗證；區分byte-level收據、同ID多位置、不同hash的錯誤alias、實際新副本觀察；重複/錯版本/無位置證明/不私人觀察拒計。只輸出既有Git路徑與統計，無私人來源ID；不產生授權、不更新索引、不宣告自動同步完成。可用 Node 執行 `node tools/novel_sync_v6/predeploy_audit.cjs --self-test`，或提供本地固定commit.json/tree.json/index.json及選擇性的私有readback觀察JSON；本輪實際V8執行16項回歸並以真實兩端固定清冊執行，沒有宣稱Node CLI實跑。
+
+### 最終部署後的安全驗收輔助（候選）
+
+- 修復上一批自動安裝的READY狀態無法使用原有僅限base config的合成私人驗收入口：v6SyntheticSetupContext檢查安裝固定layout、原始base/native/reading各階段完整pin與READY實際配置；舊base手動驗收路徑仍保留。新novelV6PrepareInstallAcceptance()在完全停用、無trigger/health、既有五journal seal實核時才預留固定Drive ID及create-only合成TXT（固定38 bytes，與小說無關）；核對來源root、private control folder、owner-only、實際內容/版本/sha256與writer marker，回應遺失重用ID，已存在外來binding、刪除/修改/移動/共享拒絕。不臨時改配置、不開公共寫入、不讀實際小說。
+- 新novelV6InstallAcceptance()自動準備合成fixture、調用實際V6 RAW transfer pipeline及獨立持久收據讀回，首次通過時自動再跑一次確認同object；若配額延後，重跑同一函式繼續。合成fixture binding也納入runtime排除ID。13項新增回歸涵蓋pin/未授權/foreign binding/回應遺失/拒重建/停用。成功僅代表隔離合成私人保存與重跑，仍缺真實Git→Drive、新入口發現、來源改版、新專案路由、附件、雙向衝突、閱讀更新和全庫驗收。尚未部署或在GAS實跑，作者現在不必操作。證據 acceptance_41_install_acceptance.json。
+- 固定前批SHA256與abc標準向量核驗，精確替換runtime/install源模組，45模組回歸1374/1374，Git data原子commit、lease fast-forward、三生成blob/UTF16長度及兩變動源碼逐字讀回成功。無新收費，V3正式/正式trigger/小說Git Canon/OAuth/公開權限未變。
+- 下一批集中：源路由與例外配置工具（含已發現根目錄原生三份版本差異及13組新副本採納）、持續增量與批量吞吐；完成其餘隔離雲端測試的owner-run編排、停用/回滾工具及最終可一次部署包。正式作者最終部署分工照AGENTS，不要求先安裝中間版。
+
+## 歷史第四十批
+
+## 第四十批｜作者最終部署輔助與39-E完整固定閱讀入口（歷史）
 
 固定源碼 817bb9faea04505a53c9cc2adc9504ca429c0591；隔離生成及完整回歸證據 63f4510eb2d046f405fc723677ec7bccbdde6c66。45模組、1344254 UTF16 units；標準 Code.gs SHA256 a42e27e45c4e6f8e74ab4b32163e9613fa2155e7c9b6e0f41aa119ac56373609。生成三檔（含標頭）424658/445362/474494 units；manifest不變。1361/1361相關offline/mock（1321+23 reading entry+17 installer）。V3正式、V6 PARTIAL、額外 NT$0。
 
