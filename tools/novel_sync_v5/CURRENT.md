@@ -2,7 +2,19 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第四十二批：舊映射安全採納、私人控制草案及停用保護（現行施工停點）
+## 2026-12-12｜V6 第四十三批：固定舊索引、獨立新鏡像遷移模式與全量原子導入（現行施工停點）
+
+固定開發分支 development/novel-sync-v6；源碼 629df5d550b14421d4f34f3130f1856ad1a08929、隔離生成與最終回歸證據 ab62945df86249904a5ed62892900da7b8071a69、證據說明及HEAD af369a9b3ea8e8d1562469f720ff83ab971226b1。45模組、1389528 UTF16 units、標準Code.gs SHA256 4655d7c143fdd0896e1cf5dc0bd65a7768ff7b741a858aa1b9606bca42e07b53。三生成blob 2d2260d472f1eb5a32cf5a5b1b763cb04e45b018 / 21fee92b4c7f5f438e88058a5fc26eb05c22c3c8 / 407dfcc7208376f0266cde6d62f7b1fa7cf5f184；含標頭444265/451699/493824 units；manifest不變。1515/1515 offline/mock（1500+5 placement journal+7 fresh binding+3 live guard），另獨立固定差分16/16本輪重跑。前批私人草案12/12保留，未重跑。V3正式、V6 PARTIAL、額外NT$0。
+
+- 真實V3索引已前進至2026-12-12 18:00:07.509台灣，固定source_commit b2d706e9d40eab6794f994cfedf9a0b4be7b7a85；Git recursive tree f08c66d2a604e4c24219e6d8313d362a6ae68b28 未截斷，5850含tree、5381 blobs，5381/5381路徑及SHA吻合，0缺索引/過時/額外。V3記載5147 verified、21待映射、213排除，小說/5116/19/213；反向1492記錄、157待核（3 activeRoute、88 recoveryEvidence、66 unclassified），discovery_complete=false，最近run CHECKPOINTED。13組alias、26路徑仍在舊索引；第41批手動修復證據保留，本批未重新下載13份原件。不是5147份逐件重驗。並行main核對至8e81b1c6f1ec8eddbf15f843c900cdf9e56c1b3a（18:31:31台灣），相對固定索引領先1 commit、5修改；寫本交接後main還會前進。固定索引不冒稱現行main已同步。
+- 真實固定索引副本1,903,132 bytes，SHA256 42b59578db8b648dd06cb2e3db8e92f507f2961f58c909b23867e1c92ef0b5fa；同步維護區新專用私人子目錄「V6_固定舊索引保全_專用私人區」內唯一檔案 NOVEL_V6_LEGACY_SNAPSHOT_b2d706e_42b59578db8b648d.json。原件、副本實際下載逐byte一致；副本移入專用區後重新核對owner-only、單一父、唯一子項、SHA/容量，再次下載實測SHA。只移動本輪新副本，未動活躍V3索引或小說。私有ID不得公開，最終配置以專用目錄及固定digest唯一定位並重核，勿把整個維護資料夾用作排除根。
+- 選擇安全create-only重建新V6隔離鏡像，不把V3實體ID當新目的地，V3原布局/原件/歷史完全保留。新 novelV6BindFreshLegacySnapshot() 及私有NOVEL_V6_FRESH_LEGACY_INPUT；只允許全新installer READY三階段pin、無trigger/health、空且具安裝writer標記及owner-only祖先的新鏡像、空已密封placement journal、明確批准和固定快照digest/sourceCommit/total。不可變target-bound authorization後讀回binding，異版、已有歷史/鏡像資料、跨root、無批准、改綁均拒絕。舊同鏡像模式及alias保護不變；fresh模式隔離舊指標，並非無條件忽略現役目標遺失。
+- 既有LEGACY lane按fresh模式核對完整索引後一次原子收據，不建立舊ID活躍位置指標；已完整收據的後續檢查不重新下載JSON，仍重核provider checksum、位置、owner-only及穩定version；實際mirror grant也重核快照，缺失/異版/移位/擴權不放行。真實5381筆固定索引+最終候選引擎+真SHA256+mock journal實跑：5116歷史映射保全、265無活躍歷史指標（全原始資料仍保全）、0外部活躍ID、1次原子導入（早期prototype 43批）、重啟讀回、舊模式回退拒絕、重跑0新增journal物件。這是全量歷史索引導入候選測試，不是5381份檔案已實際搬遷。
+- 固定前批hash、SHA256標準向量、全套回歸、三生成blob及長度與三變動源模組逐字讀回；詳見 acceptance_43_fresh_migration.json 與隔離README。未真實GAS執行、未安裝binding、未複製全庫至V6、未改V3/正式trigger/Canon/OAuth/公開權限。作者最後部署，現在不用操作。
+
+下一施工重點：**把固定舊索引自動發現/私有配置安裝/持久控制導入與一鍵初始化整合**，保留前批3份私人來源草案；確認新鏡像實際容量與配額，完成批量create-only重建編排、21待映射/157待核及獨立遞迴差分/缺件修復。再集中完成閱讀批量及真實雲端驗收編排、最終可一次部署包、正式切換/回退。未完成真實全庫及兩GOAL/QUALITY gates，禁止以新模式或測試數量宣告上線。
+
+## 2026-12-12｜V6 第四十二批：舊映射安全採納、私人控制草案及停用保護（歷史施工停點）
 
 固定開發分支 development/novel-sync-v6；源碼 d2c322622b70589c3426a45f1aeb64394e841303、隔離生成與回歸證據 6b80f7636cae9c56a01e90d61459739dc52a5674、證據說明及HEAD f427483c3c3742377a90ef52f8069e1d21ff0496。45模組、1371987 UTF16 units、標準Code.gs SHA256 e0a84ff509e301848eda2fa153bf2547cfd8cb1c03ad4e0b33634a2b46c41bd7。三生成blob 44cc4506000f8b79c14f5e0bc06a3830f88eefba / 53cf9c4d7a64973b381856e52127c6cd794718df / 3b127c0f17dcb809ab7e55822a3f7fe2067c71fe；含標頭434262/451699/486286 units；manifest不變。1500/1500 offline/mock（1374+9 pause+74完整placement+43完整placement journal；後兩者含既有測試及新增alias相關9項），另12/12獨立私人配置草案；第41批16/16差分測試本輪未重跑。V3正式、V6 PARTIAL、額外NT$0。
 
