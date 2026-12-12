@@ -2,7 +2,17 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第四十四批：固定私人快照自動定位、可續跑安裝入口與容量預檢（現行施工停點）
+## 2026-12-12｜V6 第四十五批：私人精確來源控制安裝及雙控制原子切換（現行施工停點）
+
+固定開發分支 development/novel-sync-v6；源碼 2d0d5487bcfecb2fb3b8ad4e8a8f68638177a166、生成與實際讀回回歸證據 8be6da52b0ac4e46e6202a1bbdfa5ab87d209973、說明及HEAD 6eb28188a9597a1a8229825553d74a6f75b63972。45模組、1427643 UTF16 units、標準Code.gs SHA256 ad96c35a8e4f75adfc31685cfaa60314805c88d643839a8615ce8a9805bf4348。三生成blob 14d12dae6b848daf7e286395db964cee2df262fd / 6543147d037452002f096310cd7929c6c342455f / 321fc9e0895cebfba77677ecfec481c9b06ae371；含標頭444506/452059/531338 units；manifest不變。1547/1547 offline/mock（1531+16），提交分檔讀回真SHA256、逐字源碼及完整回歸重驗。第41批差分16、第42批私人草案12保留，本輪未重跑。V3正式、V6 PARTIAL、額外NT$0。
+
+- 新 novelV6InstallReviewedPrivateControls()，僅READY封印、disabled、無runtime health/trigger且固定歷史完整收據候選。私有 NOVEL_V6_PRIVATE_REVIEW_INPUT（42批review schema+ownerApproved=true、空初始routes/jobs、1–20個已審私人My Drive根Docs，仍受Script Properties單值容量限制），重核單一父/owner-only、名稱、mtime、provider metadata/version、重新匯出TXT bytes及Git blob SHA1。精確file路由、非正史unselected、NATIVE_TEXT/NATIVE_DOCX及native evidence自動工作；不公開placement、不改scope、不升格Canon。未執行真實GAS。
+- 三個預留ID建立新私有控制子目錄及route/jobs JSON，持久pending pin/游標，create-only、位置/權限/標記/bytes讀回。中斷後重用ID。所有文件及來源驗證後以單一Script Property NOVEL_V6_PRIVATE_CONTROL_ACTIVE 同時提交route/jobs指標及route seal；原初始化properties、scope、bootstrap/native/reading pins不改。runtime與route reader使用完整收據及雙指標匹配、固定digest與父位置、讀取期間pointer不變。pending無active則阻擋路由/工作讀取/tick/schedule，不默默回到空配置；成功仍disabled。16項新測試涵蓋lost-response、重跑、來源/輸入/檔案變動、混合seal、父位置及中斷fail-closed。
+- 第42批實際私人review input附件本輪在可用conversation/library檔案未找到；保留舊紀錄，不猜ID、不重建或安裝三份實際私人配置。未改V3、正式trigger、Canon、公開權限、OAuth。第44批CAPACITY_UNKNOWN仍未解除；21待映射/157反向待核為第43批固定數字，不冒稱新掃描。詳見 acceptance_45_private_controls.json、隔離README。兩GOAL/QUALITY gates未完成；作者最後部署，目前不需操作。
+
+下一施工重點：**恢復/依原始證據重新查核第42批私人review input，完成不需逐份手填的私人配置供應與部署整合、已審private mirror scope及全庫分批重建配置**；接上容量門檻、已知待核、獨立全庫差分、閱讀品質、真實雙向雲端驗收、切換/回退。未取得真實容量不搬全庫；未完成兩硬閘門不以測試數量宣告上線。
+
+## 2026-12-12｜V6 第四十四批：固定私人快照自動定位、可續跑安裝入口與容量預檢（歷史施工停點）
 
 固定開發分支 development/novel-sync-v6；源碼 a485023ad0f45aa6ced69c197150ead8362a51ad、生成與實際讀回回歸證據 80553bdfd62f467d7ac4be852c0b4091d82f5e4d、說明及HEAD f9c9bbb77dc93365a7afae59de64896a1e65e301。45模組、1405998 UTF16 units、標準Code.gs SHA256 b2e973451e1e438285e5190342056ac9829ada83c94c1027bf6a398cfbc29edc。三生成blob 5f6404e74e6d27372c43e9b91004b5d465d7e708 / 9736c83816f834a5421b093a86da28a3bd91cec8 / 50d1e9c344be4943ead924b388aa96ed63281239；含標頭444265/451699/510294 units；manifest不變。1531/1531 offline/mock（1515+16）；從提交的三分檔讀回後以真SHA256及完整回歸重驗。前批獨立差分16及私人草案12保留、本輪未重跑。V3正式、V6 PARTIAL、額外NT$0。
 
