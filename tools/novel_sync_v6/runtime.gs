@@ -511,18 +511,26 @@ function v6MirrorScopeResolver(policy,maxBytes){
  const safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(s=>s&&s!=="."&&s!==".."&&!s.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(s))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p)&&!/(?:secret|credential|token|password|私密|密碼|金鑰|_GitHub版本_[a-f0-9]{40})/i.test(p);
  const mimes={txt:"text/plain",md:"text/markdown",markdown:"text/markdown",json:"application/json",csv:"text/csv",tsv:"text/tab-separated-values",pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",zip:"application/zip"};
  if(!Array.isArray(policy)||policy.length>1000||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>20*1024*1024)throw Error("V6_AUTO_MIRROR_POLICY");
- const seen=new Set();
+ const seen=new Set(),exactRaw=new Map();
  for(const p of policy){
   if(!p||typeof p.prefix!=="string"||!safe(p.prefix+"/x.txt")||p.prefix.endsWith("/")||seen.has(p.prefix)||p.privateMirrorApproved!==true||typeof p.versionArchiveApproved!=="boolean"||!Array.isArray(p.extensions)||!p.extensions.length||new Set(p.extensions).size!==p.extensions.length||p.extensions.some(e=>!Object.prototype.hasOwnProperty.call(mimes,e)))throw Error("V6_AUTO_MIRROR_SCOPE");
   if(p.preparedReview!==undefined&&p.preparedReview!==true||p.excludePaths!==undefined&&(!Array.isArray(p.excludePaths)||p.excludePaths.length>1000||new Set(p.excludePaths).size!==p.excludePaths.length||p.excludePaths.some(x=>!safe(x)||!x.startsWith(p.prefix+"/"))))throw Error("V6_AUTO_MIRROR_EXCLUSIONS");
+  if(p.exactRaw!==undefined){
+   if(p.preparedReview!==true||!Array.isArray(p.exactRaw)||p.exactRaw.length>1000)throw Error("V6_AUTO_MIRROR_EXACT_RAW");
+   for(const r of p.exactRaw){
+    if(!r||Object.keys(r).sort().join(",")!=="blob,bytes,path"||!safe(r.path)||!r.path.startsWith(p.prefix+"/")||!/[.](?:svg|mjs|js|py|ps1|sha256|jsonl|html)$/i.test(r.path)||!/[a-f0-9]{40}/.test(r.blob||"")||!(/^[a-f0-9]{40}$/).test(r.blob)||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>maxBytes||exactRaw.has(r.path)||p.excludePaths?.includes(r.path))throw Error("V6_AUTO_MIRROR_EXACT_RAW");
+    exactRaw.set(r.path,{scope:p,row:r});
+   }
+  }
   seen.add(p.prefix);
  }
  return function(path,entry){
  if(!safe(path)||!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0||entry.size>maxBytes)return null;
- const ext=path.split(".").pop().toLowerCase(),matches=policy.filter(p=>path.startsWith(p.prefix+"/")&&p.extensions.includes(ext));
+ const ext=path.split(".").pop().toLowerCase(),special=exactRaw.get(path),matches=policy.filter(p=>path.startsWith(p.prefix+"/")&&(p.extensions.includes(ext)||special?.scope===p));
  if(matches.length!==1)return null;
+ if(special&&(special.row.blob!==entry.sha||special.row.bytes!==entry.size))return null;
  const scope=matches[0];if(scope.excludePaths?.includes(path)||scope.preparedReview===true&&/(?:^|\/)05_Gemini_最新版閱讀分卷(?:\/|$)|(?:^|\/)00_完整文字下載分冊\/[^/]+\.zip$|(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$|(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return null;
- return {lane:"MIRROR",path,mime:mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:matches[0].prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
+ return {lane:"MIRROR",path,mime:special?"application/octet-stream":mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:matches[0].prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
  };
 }
 function v6MirrorScopeJob(path,policy,maxBytes,entry){return v6MirrorScopeResolver(policy,maxBytes)(path,entry);}

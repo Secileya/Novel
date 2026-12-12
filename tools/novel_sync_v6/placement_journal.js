@@ -128,6 +128,12 @@ function buildV6PlacementJournal(S,io,b){
   if(known&&(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(known.kind)||known.path!==path))throw Error("V6_MIRROR_PATH_COLLISION");
   return known||null;
  }
+ // Capacity-only historical receipts, never placement or publication authority.
+ function mirrorCapacityReceipts(){
+  const h=header(),all=store.loadFromHeader(h);
+  if(!all||all.state.revision!==h.state.revision)throw Error("V6_CAPACITY_RECEIPT_RACE");
+  return Object.entries(all.state.rows).filter(([k,v])=>v?.kind==="MIRROR_PATH_OBSERVED"&&k===pathKey(v.path)).map(([,v])=>v);
+ }
  function mirrorPathHistory(path){
   const k=pathKey(path),h=header(),known=get(k);
   if(known){if(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(known.kind)||known.path!==path)throw Error("V6_MIRROR_PATH_COLLISION");return known;}
@@ -273,7 +279,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
   if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "status": "SOURCE_TESTED_NOT_BUILT_NOT_DEPLOYED",
+  "sourceBase": "74b23c7393aa154539f9bc8c73d402c7bf5e796b",
+  "fixed": {
+    "head": "885676cce2d880dbe4858975bedebf879fadcbf6",
+    "tree": "a2070feb3f866e46372335f3f1342cf8382a1c26",
+    "eligible": 5126,
+    "held": 222,
+    "eligibleBytes": 489336991,
+    "exactRaw": 72,
+    "exactRawBytes": 1283260,
+    "excludedAdmitted": 0
+  },
+  "current": {
+    "head": "8fa23578b769fc901e6d14a5647973c272b2dd42",
+    "tree": "eed6b77b6ed91af0f917c0f79604f3d5aee25a4f",
+    "eligible": 5131,
+    "held": 222,
+    "eligibleBytes": 489571367
+  },
+  "tests": {
+    "capacity": [
+      "current exact quota witness credited",
+      "historical without live file not credited",
+      "wrong SHA256 not credited",
+      "wrong size not credited",
+      "changed version not credited",
+      "changed parent not credited",
+      "changed MIME not credited",
+      "unknown quota allocation not credited",
+      "insufficient quota allocation not credited",
+      "shared file not credited",
+      "incomplete ACL not credited",
+      "wrong writer not credited",
+      "duplicate tagged sibling not credited",
+      "duplicate file metadata rejected",
+      "duplicate historical path not credited",
+      "same object across two paths not credited",
+      "wrong source blob not credited",
+      "bad ancestor permission not credited",
+      "different root path anchor not credited",
+      "credit reduces raw remainder but not held bytes or reserve",
+      "known quota may recover baseline",
+      "unknown quota stays held",
+      "no credit remains held",
+      "overcredit rejected"
+    ],
+    "exactRaw": [
+      "fixed SVG bytes are inert raw",
+      "future special revision held",
+      "future special path held",
+      "wrong size held",
+      "symlink held",
+      "ordinary approved text unaffected",
+      "unreviewed exact grant rejected",
+      "cross-project grant rejected",
+      "hidden path grant rejected",
+      "history guard remains intact",
+      "exclusion collision rejected",
+      "duplicate exact grant rejected",
+      "unsupported exact type rejected"
+    ]
+  },
+  "limits": [
+    "No live GAS invocation or quota reading",
+    "Capacity credit metadata and receipt only, not full readback",
+    "Unknown extra preservation not included in baseline",
+    "Nine historical/control/root/hidden paths remain held",
+    "Exact special file revision changes require review"
+  ],
+  "fullLibraryVerified": false,
+  "activated": false
+}
