@@ -105,6 +105,24 @@ function createV6Placement(){
   if(loc.status!=="EXISTS"||loc.meta.id!==j.objectId)return out("MIRROR_VERSION_READBACK_PENDING",{archivePath:path});
   return finish(loc);
  }
+ // Explicit owner grant, only for an imported history hint whose original
+ // still exists elsewhere in this same approved mirror. No file mutation.
+ function adoptLegacyAlias(io,b,s,ctrl,known,loc){
+  const g=ctrl.legacyAdoption;
+  if(!g||!v6LegacyAliasGrantValid(g)||g.path!==s.path||g.blob!==s.blob||known.legacyBlob!==s.blob||known.objectId!==g.oldId||loc.meta.id!==g.newId||typeof io.recordLegacyAdoption!=="function"||typeof io.verifyPrivatePath!=="function")return result("LEGACY_IDENTITY_OR_VERSION_REVIEW");
+  const hold=()=>result("LEGACY_ALIAS_ADOPTION_REVIEW");
+  const authority=()=>io.currentGitBlob(s.path)===s.blob&&io.currentGitBlob(g.oldGitPath)===s.blob&&canonical(io.control(s.path))===canonical(ctrl)&&canonical(io.mirrorPathKnown(s.path))===canonical(known);
+  if(!authority()||io.verifyPrivatePath(s.path)!==loc.parentId)return hold();
+  const old=locate(io,b,g.oldObservedPath);
+  if(old.status!=="EXISTS"||old.meta.id!==g.oldId||old.meta.mime.startsWith("application/vnd.google-apps.")||io.verifyPrivatePath(g.oldObservedPath)!==old.parentId)return hold();
+  const read=io.readDestination(g.oldId);
+  if(!read||canonical(read.meta)!==canonical(old.meta)||!read.bytes||read.bytes.length!==s.bytes||io.digestBytes(read.bytes)!==s.sha256||io.gitBlob(read.bytes)!==s.blob)return hold();
+  const proof=verifiedDrive(io,b,s,loc);
+  if(!proof||canonical(locate(io,b,g.oldObservedPath))!==canonical(old)||canonical(locate(io,b,s.path))!==canonical(loc)||io.verifyPrivatePath(g.oldObservedPath)!==old.parentId||io.verifyPrivatePath(s.path)!==loc.parentId||!authority())return hold();
+  const prior={id:g.oldId,path:g.oldObservedPath,gitPath:g.oldGitPath,parentId:old.parentId,version:old.meta.version,blob:s.blob,sha256:s.sha256,bytes:s.bytes,readbackVerified:true,locationVerified:true};
+  if(io.recordLegacyAdoption(s,proof,known,g,prior)!==true)return result("LEGACY_ALIAS_RECEIPT_PENDING");
+  return result(io.currentGitBlob(s.path)===s.blob&&io.currentGitBlob(g.oldGitPath)===s.blob&&canonical(io.control(s.path))===canonical(ctrl)?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt:proof,legacyAliasAdopted:true});
+ }
  function gitToDrive(io,b,request){
   const s=source(request);if(s.provider!=="github")throw Error("V6_DIRECTION");
   return io.lock(()=>{
@@ -116,7 +134,7 @@ function createV6Placement(){
    let loc=locate(io,b,s.path);
    if(loc.status==="EXISTS"){
     const known=typeof io.mirrorPathKnown==="function"?io.mirrorPathKnown(s.path):null;
-    if(known?.kind==="LEGACY_PATH_HINT"&&(known.objectId!==loc.meta.id||known.legacyBlob!==s.blob))return result("LEGACY_IDENTITY_OR_VERSION_REVIEW");
+    if(known?.kind==="LEGACY_PATH_HINT"&&(known.objectId!==loc.meta.id||known.legacyBlob!==s.blob))return adoptLegacyAlias(io,b,s,ctrl,known,loc);
     if(known?.kind==="MIRROR_PATH_OBSERVED"&&known.id!==loc.meta.id)return result("MIRROR_IDENTITY_REVIEW");
     const receipt=loc.meta.mime===s.mime&&!loc.meta.mime.startsWith("application/vnd.google-apps.")?verifiedDrive(io,b,s,loc):null;
     if(known?.kind==="LEGACY_PATH_HINT"){
@@ -291,6 +309,22 @@ function createV6Placement(){
  return {locate,gitToDrive,driveToGit,conflictPath,mirrorVersionPath};
 }
 
+/* Exact grants live only in the owner-only runtime jobs table. A path grant
+ * is separate from content publication, and never adopts a changed blob. */
+function v6LegacyAliasGrantValid(g){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),path=x=>typeof x==="string"&&x.length<=1800&&x.startsWith("小說/")&&x.split("/").length>=3&&x.split("/").every(y=>y&&y!=="."&&y!==".."&&!y.startsWith(".")&&!/[\\\x00-\x1f\x7f]/.test(y))&&!/(?:credential|secret|password|token|私密|密碼|金鑰|衍生閱讀|待審原件|核驗清冊|_GitHub版本_|_Drive異版_)/i.test(x);
+ return !!(g&&Object.keys(g).sort().join(",")==="approved,blob,newId,oldGitPath,oldId,oldObservedPath,path"&&g.approved===true&&id(g.oldId)&&id(g.newId)&&g.oldId!==g.newId&&path(g.path)&&path(g.oldGitPath)&&path(g.oldObservedPath)&&g.oldObservedPath!==g.path&&g.oldGitPath!==g.path&&/^[a-f0-9]{40}$/.test(g.blob||""));
+}
+function v6LegacyAliasGrant(table,path){
+ const rows=table?.legacyAdoptions;
+ if(rows===undefined)return null;
+ if(!Array.isArray(rows)||rows.length>1000)throw Error("V6_LEGACY_ALIAS_TABLE");
+ const paths=new Set(),ids=new Set();for(const g of rows){if(!v6LegacyAliasGrantValid(g)||paths.has(g.path)||ids.has(g.newId))throw Error("V6_LEGACY_ALIAS_TABLE");paths.add(g.path);ids.add(g.newId);}
+ // Do not allow the newly adopted ID to simultaneously be the old ID of
+ // another grant: that would let a chain of aliases masquerade as locations.
+ if(rows.some(g=>ids.has(g.oldId)))throw Error("V6_LEGACY_ALIAS_CHAIN");
+ return rows.find(g=>g.path===path)||null;
+}
 function runV6PlacementTests(make,scopeAuthority){
  const E=make(),tests=[],test=(n,f)=>{if(!f())throw Error(n);tests.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}};
  const H="a".repeat(64),G="b".repeat(40),C="c".repeat(40),path="小說/作品/01_章節/120_測試.txt",raw=[0,255,13,10];
@@ -307,6 +341,20 @@ function runV6PlacementTests(make,scopeAuthority){
  test("exact bytes at wrong parent do not satisfy",()=>{let f=fixture();f.add("old","p");let r=E.gitToDrive(f.io,b,s);return r.status==="CORRECT_LOCATION_VERIFIED"&&r.receipt.parentId==="chap"&&f.items.old&&f.writes===1;});
  test("legacy same ID same blob can adopt without new file",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});let n=0;f.io.rememberMirrorPath=()=>{n++;return true;};return E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&n===1&&f.writes===0;});
  test("legacy different ID cannot adopt or create alternate",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"other",legacyBlob:s.blob});return E.gitToDrive(f.io,b,s).status==="LEGACY_IDENTITY_OR_VERSION_REVIEW"&&f.writes===0;});
+ function aliasFixture(){
+  const f=fixture(),oldPath="小說/作品/120_測試.txt",oldGitPath="小說/作品/原文.md",g={approved:true,path,oldObservedPath:oldPath,oldGitPath,oldId:"old",newId:"new",blob:G},base=f.io.control;
+  f.add("old","p");f.add("new","chap");f.g=g;f.known={kind:"LEGACY_PATH_HINT",authority:"HISTORY_ONLY",objectId:"old",legacyBlob:G,path,legacyCommit:C};f.recorded=0;
+  f.io.control=()=>({...base(),legacyAdoption:f.g});f.io.mirrorPathKnown=()=>f.known;f.io.verifyPrivatePath=p=>p===path?"chap":"p";f.io.recordLegacyAdoption=(s,r,k,g,prior)=>{f.recorded++;f.known={kind:"MIRROR_PATH_OBSERVED",id:r.id};return prior.id==="old"&&prior.path===oldPath;};
+  return f;
+ }
+ test("explicit alias adopts existing independent exact copy without writes",()=>{let f=aliasFixture(),r=E.gitToDrive(f.io,b,s);return r.status==="CORRECT_LOCATION_VERIFIED"&&r.legacyAliasAdopted&&r.receipt.id==="new"&&f.recorded===1&&f.writes===0&&!!f.items.old;});
+ test("alias grant absent or revoked refuses ID rebind",()=>{let f=aliasFixture();f.g=null;return E.gitToDrive(f.io,b,s).status==="LEGACY_IDENTITY_OR_VERSION_REVIEW"&&f.recorded===0;});
+ test("old alias content changed blocks new copy adoption",()=>{let f=aliasFixture();f.data.old=[2];return E.gitToDrive(f.io,b,s).status==="LEGACY_ALIAS_ADOPTION_REVIEW"&&f.recorded===0;});
+ test("new copy wrong bytes blocks adoption",()=>{let f=aliasFixture();f.data.new=[2];return E.gitToDrive(f.io,b,s).status==="LEGACY_ALIAS_ADOPTION_REVIEW"&&f.recorded===0;});
+ test("old alias outside private bound mirror held",()=>{let f=aliasFixture();f.io.verifyPrivatePath=p=>p===path?"chap":null;return E.gitToDrive(f.io,b,s).status==="LEGACY_ALIAS_ADOPTION_REVIEW"&&f.recorded===0;});
+ test("old Git path changed blocks adoption",()=>{let f=aliasFixture();f.io.currentGitBlob=p=>p===path?G:"f".repeat(40);return E.gitToDrive(f.io,b,s).status==="LEGACY_ALIAS_ADOPTION_REVIEW"&&f.recorded===0;});
+ test("late old identity change blocks adoption",()=>{let f=aliasFixture(),read=f.io.readDestination;f.io.readDestination=id=>{const r=read(id);if(id==="new")f.items.old={...f.items.old,version:"2"};return r;};return E.gitToDrive(f.io,b,s).status==="LEGACY_ALIAS_ADOPTION_REVIEW"&&f.recorded===0;});
+ test("duplicate new grant identity and cross-chain rejected",()=>{let f=aliasFixture(),g=f.g,g2={...g,path:"小說/作品/other.txt",newId:"new2",oldId:g.newId};return v6LegacyAliasGrant({legacyAdoptions:[g]},path)===g&&fail(()=>v6LegacyAliasGrant({legacyAdoptions:[g,{...g,path:g2.path}]},path))&&fail(()=>v6LegacyAliasGrant({legacyAdoptions:[g,g2]},path));});
  test("legacy changed blob held before adoption",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:"f".repeat(40)});return E.gitToDrive(f.io,b,s).status==="LEGACY_IDENTITY_OR_VERSION_REVIEW"&&f.writes===0;});
  test("legacy wrapper or different raw bytes held",()=>{let f=fixture();f.add("old","chap",[1]);f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});return E.gitToDrive(f.io,b,s).status==="LEGACY_RAW_OR_FORMAT_REVIEW"&&f.writes===0;});
  test("legacy source change during verification cannot record adoption",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});let read=f.io.readDestination,n=0;f.io.readDestination=id=>{let x=read(id);f.current="e".repeat(40);return x;};f.io.rememberMirrorPath=()=>{n++;return true;};return E.gitToDrive(f.io,b,s).status==="LEGACY_ADOPTION_RECHECK_REQUIRED"&&n===0;});
