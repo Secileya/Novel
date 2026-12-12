@@ -10,7 +10,20 @@ function buildV6ReadingJournal(S,storage,b,held){
  if(!old&&v.phase!=="WRITE_INTENT"||old&&base(old)!==base(v)||old&&old.phase==="VERIFIED"&&S.canonical(old)!==S.canonical(v))throw Error("V6_READING_IMMUTABLE");
  if(old&&S.canonical(old)===S.canonical(v))return;store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});if(S.canonical(get(k))!==S.canonical(v))throw Error("V6_READING_READBACK");}
  function snapshot(){const h=header(),r=store.load();if(!r||r.state.revision!==h.state.revision)throw Error("V6_READING_SNAPSHOT_RACE");return {revision:r.state.revision,rows:Object.values(r.state.rows)};}
- return {get,put,snapshot,canonical:S.canonical};
+ function putEntry(k,v){
+  const version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),scopeFields=["projectId","lineId","editionId"];
+  if(!hex(k)||!v||v.key!==k||v.kind!=="ENTRY"||v.authority!=="DERIVED_ONLY"||v.phase!=="VERIFIED"||!id(v.objectId)||v.mime!=="application/vnd.google-apps.document"||v.name!==v6ReadingEntryName(v,k)||!scopeFields.every(x=>id(v[x]))||!hex(v.sha256)||!version(v.destinationVersion)||v.indexKey!==null&&!hex(v.indexKey)||v.pending!==null&&(!v.pending||!hex(v.pending.sha256)||!hex(v.pending.indexKey)||v.pending.sha256===v.sha256)||S.canonical(v).length>8192)throw Error("V6_READING_ENTRY_ROW");
+  const h=header(),old=get(k),same=(a,b)=>S.canonical(a)===S.canonical(b);
+  if(old&&same(old,v))return;
+  const identity=x=>[x.key,x.kind,x.authority,x.phase,x.objectId,x.name,x.mime,...scopeFields.map(k=>x[k])];
+  if(!old){if(v.pending!==null||v.indexKey!==null)throw Error("V6_READING_ENTRY_INIT");}
+  else if(!same(identity(old),identity(v)))throw Error("V6_READING_ENTRY_IMMUTABLE_IDENTITY");
+  else if(old.pending===null){if(!v.pending||old.sha256!==v.sha256||old.destinationVersion!==v.destinationVersion||old.indexKey!==v.indexKey)throw Error("V6_READING_ENTRY_INTENT");}
+  else if(v.pending!==null||!((v.sha256===old.pending.sha256&&v.indexKey===old.pending.indexKey&&v.destinationVersion!==old.destinationVersion)||(v.sha256===old.sha256&&v.indexKey===old.indexKey&&v.destinationVersion===old.destinationVersion)))throw Error("V6_READING_ENTRY_COMMIT");
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});
+  if(!same(get(k),v))throw Error("V6_READING_ENTRY_READBACK");
+ }
+ return {get,put,putEntry,snapshot,canonical:S.canonical};
 }
 
 function createV6ReadingStore(reader){
@@ -40,11 +53,11 @@ function createV6ReadingStore(reader){
   if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024||!env.indexApproved)return out("READING_INDEX_POLICY_REQUIRED");
   return env.stageIO.lock(()=>{
    if(!env.indexApproved(scope)||!env.targetIO.checkBinding(b))return out("READING_INDEX_POLICY_REQUIRED");
-   const j=env.journal,plan=v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId);
-   if(plan.entries.length>500)return out("READING_INDEX_REQUIRES_PAGING",{entries:plan.entries.length});
+   const j=env.journal,planAt=()=>v6ReadingIndexPlan(env.indexRows?env.indexRows(j.snapshot().rows,scope):j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId),plan=planAt();
+   if(plan.entries.length>(env.indexRows?10000:500))return out("READING_INDEX_REQUIRES_PAGING",{entries:plan.entries.length});
    const signature=env.targetIO.digestText(j.canonical(plan)),key=env.targetIO.digestText(j.canonical(["V6_READING_INDEX",b.writerId,b.folderId,signature])),bytes=codec.encode(v6RenderReadingIndex(plan)),sha256=env.targetIO.digestBytes(bytes);
    const template={key,kind:"INDEX",authority:"DERIVED_ONLY",projectId:scope.projectId,lineId:scope.lineId,editionId:scope.editionId,signature,entryCount:plan.entries.length,highestKnownChapter:plan.highestKnownChapter,name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
-   return save(env,b,key,template,bytes,()=>env.indexApproved(scope)&&env.targetIO.checkBinding(b)&&env.targetIO.digestText(j.canonical(v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId)))===signature);
+   return save(env,b,key,template,bytes,()=>env.indexApproved(scope)&&env.targetIO.checkBinding(b)&&env.targetIO.digestText(j.canonical(planAt()))===signature);
   });
  }
  function nativeEdition(env,b,grant,codec){

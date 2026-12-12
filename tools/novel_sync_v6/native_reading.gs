@@ -337,7 +337,7 @@ function v6NativeReadingResolve(S,table,request,metadata,ownerOnly,excluded){
  if(!p||excluded(request.sourceId))return null;
  const rule=v6NativeSourcePolicy({...table,autoNative:[]},null).exact.find(x=>x.sourceId===p.sourceId);
  const m=metadata(p.sourceId);
- if(!m||m.id!==p.sourceId||m.mime!=="application/vnd.google-apps.document"||m.name!==rule.sourceName||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.canDownload!==true||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==rule.sourceParentId||!/^[0-9]{1,40}$/.test(m.version||"")||ownerOnly(p.sourceId)!==true)return null;
+ if(!m||m.id!==p.sourceId||m.mime!=="application/vnd.google-apps.document"||m.name!==rule.sourceName||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.canDownload!==true||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==rule.sourceParentId||excluded(m.parents[0])||m.appProperties?.novelV6Writer||m.appProperties?.novelV6Derived||m.appProperties?.novelV6Intent||!/^[0-9]{1,40}$/.test(m.version||"")||ownerOnly(p.sourceId)!==true)return null;
  return {...p,sourceVersion:m.version};
 }
 function v6NativeReadingBinding(S,cfg,inv,writer,controlIds){
@@ -568,5 +568,223 @@ function testV6NativeReadingRealShape(){
  ok("footnote content not dropped",v.html.includes("註腳原文"));
  const other=JSON.parse(JSON.stringify(doc));other.tabs[0].documentTab.body.content[0].paragraph.paragraphStyle={bullet:{listId:"other"}};
  ok("conflicting list representations explicitly noted",R.render(other,r,{},profile).html.includes("清單標記互相矛盾"));
+ return out;
+}
+
+/* Private stable Google Docs entry -> verified immutable HTML index.
+ * No public publishing, source edits or old edition overwrites. */
+function v6ReadingEntryName(scope,key){
+ return "閱讀入口_"+[scope.projectId,scope.lineId,scope.editionId].join("_").slice(0,100)+"_"+key.slice(0,12);
+}
+function v6ReadingEntryEnabled(cfg,inv){
+ return !!(cfg?.enabled===true&&cfg.isolated===true&&cfg.nativeReadingApproved===true&&cfg.nativeReadingEntryApproved===true&&cfg.lanes?.includes("READING_ENTRY")&&inv?.nativeReadingApproved===true&&inv.nativeReadingEntryApproved===true);
+}
+function v6ReadingEntryScopes(S,table){
+ v6NativeReadingFollowOwners(S,table);
+ const scopes=table.nativeReadingEntryScopes===undefined?[]:table.nativeReadingEntryScopes,seen=new Set();
+ if(!Array.isArray(scopes)||scopes.length>512)throw Error("V6_READING_ENTRY_SCOPE");
+ for(const s of scopes){
+  if(!s||Object.keys(s).sort().join(",")!=="editionId,lineId,projectId"||![s.projectId,s.lineId,s.editionId].every(v6SharedFileId))throw Error("V6_READING_ENTRY_SCOPE");
+  const k=S.canonical(s);if(seen.has(k))throw Error("V6_READING_ENTRY_DUPLICATE");seen.add(k);
+ }
+ return scopes.slice().sort((a,b)=>{const x=S.canonical(a),y=S.canonical(b);return x<y?-1:x>y?1:0;});
+}
+function v6ReadingEntryRows(S,table,sharedTable,scope,rows){
+ const scopes=v6ReadingEntryScopes(S,table),same=(a,b)=>S.canonical(a)===S.canonical(b);
+ if(!scopes.some(x=>same(x,scope)))throw Error("V6_READING_ENTRY_REVOKED");
+ const own=v6NativeSourcePolicy({...table,autoNative:[]},null).exact.filter(x=>x.privateApproved===true),owned=new Set(own.map(x=>x.sourceId));
+ const shared=sharedTable?v6SharedPreservationJobs(S,sharedTable).filter(x=>x.representation==="DOCS_EVIDENCE_BUNDLE"):[],sharedKeys=new Set(shared.map(x=>S.canonical([x.sourceId,x.sourceVersion])));
+ const grants=[...v6NativeReadingGrants(S,table,true),...v6NativeReadingFollowOwners(S,table)].filter(g=>["projectId","lineId","editionId"].every(k=>g[k]===scope[k]));
+ const by=new Map();
+ for(const g of grants){
+  if(g.sourceKind==="OWNER"&&!owned.has(g.sourceId)||g.sourceKind==="SHARED"&&!sharedKeys.has(S.canonical([g.sourceId,g.sourceVersion])))continue;
+  by.set(S.canonical([g.sourceId,g.sourceKind,g.sourceVersion]),g);
+ }
+ return rows.filter(r=>{
+  if(r.kind!=="EDITION"||r.representation!=="NATIVE_STRUCTURE_READING"||r.authority!=="DERIVED_ONLY"||!["projectId","lineId","editionId"].every(k=>r[k]===scope[k]))return false;
+  const g=by.get(S.canonical([r.sourceId,r.sourceEvidenceKind,r.sourceVersion]))||by.get(S.canonical([r.sourceId,r.sourceEvidenceKind,"CURRENT"]));
+  return !!g&&r.path===g.path&&r.chapter===g.chapter&&r.category===g.category;
+ });
+}
+function v6ReadingEntryDocument(doc){
+ if(!doc||typeof doc.revisionId!=="string"||!doc.revisionId||!Array.isArray(doc.tabs)||doc.tabs.length!==1)throw Error("V6_READING_ENTRY_DOC_SHAPE");
+ const tab=doc.tabs[0],t=tab.documentTab,tabId=tab.tabProperties?.tabId;
+ if(!tabId||tab.childTabs?.length||!t||["headers","footers","footnotes","inlineObjects","positionedObjects","lists","namedRanges"].some(k=>Object.keys(t[k]||{}).length)||!Array.isArray(t.body?.content))throw Error("V6_READING_ENTRY_DOC_SHAPE");
+ let text="",links=[];
+ for(const p of t.body.content){
+  if(p.sectionBreak&&(p.startIndex===undefined||p.startIndex===0)&&p.endIndex===1&&!text)continue;
+  if(!p.paragraph||p.paragraph.bullet||p.paragraph.paragraphStyle?.bullet||!Array.isArray(p.paragraph.elements))throw Error("V6_READING_ENTRY_DOC_SHAPE");
+  for(const el of p.paragraph.elements){
+   const r=el.textRun;
+   if(!r||typeof r.content!=="string"||[el,r].some(x=>Object.keys(x).some(k=>k.startsWith("suggested")&&Object.keys(x[k]||{}).length)))throw Error("V6_READING_ENTRY_DOC_SHAPE");
+   if(el.startIndex!==undefined&&el.startIndex!==text.length+1||el.endIndex!==undefined&&el.endIndex!==text.length+r.content.length+1)throw Error("V6_READING_ENTRY_DOC_OFFSET");
+   const link=r.textStyle?.link;
+   if(link){if(typeof link.url!=="string"||Object.keys(link).some(k=>k!=="url"))throw Error("V6_READING_ENTRY_DOC_LINK");const last=links[links.length-1];if(last&&last.url===link.url&&last.end===text.length)last.end+=r.content.length;else links.push({start:text.length,end:text.length+r.content.length,url:link.url});}
+   text+=r.content;
+  }
+ }
+ if(!text.endsWith("\n")||text.length>12000)throw Error("V6_READING_ENTRY_DOC_LIMIT");
+ return {revisionId:doc.revisionId,tabId,text,links};
+}
+function v6ReadingEntryTarget(scope,index){
+ if(!index||index.phase!=="VERIFIED"||index.kind!=="INDEX"||index.authority!=="DERIVED_ONLY"||!v6SharedFileId(index.objectId)||!/^[a-f0-9]{64}$/.test(index.key||"")||!["projectId","lineId","editionId"].every(k=>index[k]===scope[k])||!Number.isSafeInteger(index.entryCount)||index.entryCount<0)throw Error("V6_READING_ENTRY_INDEX");
+ const label="開啟最新已保存閱讀索引",text="作品閱讀入口\n"+scope.projectId+" / "+scope.lineId+" / "+scope.editionId+"\n\n"+label+"\n\n已保存索引項目："+index.entryCount+"\n此入口指向上次成功核驗的私人衍生索引；來源可能已有更新，不代表完整作品、即時同步或正式Canon。舊閱讀版仍保存。\n",start=text.indexOf(label);
+ return {text,links:[{start,end:start+label.length,url:"https://drive.google.com/open?id="+index.objectId}]};
+}
+function v6ReadingEntryBatch(doc,target){
+ const range=(startIndex,endIndex)=>({startIndex,endIndex,tabId:doc.tabId}),requests=[];
+ if(doc.text.length>1)requests.push({deleteContentRange:{range:range(1,doc.text.length)}});
+ if(target.text.length>1)requests.push({insertText:{location:{index:1,tabId:doc.tabId},text:target.text.slice(0,-1)}});
+ for(const l of target.links)requests.push({updateTextStyle:{range:range(l.start+1,l.end+1),textStyle:{link:{url:l.url}},fields:"link"}});
+ return {writeControl:{requiredRevisionId:doc.revisionId},requests};
+}
+function v6ReadingEntryStep(S,env,scope){
+ const out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),j=env.journal,b=env.binding,
+ key=env.digest(S.canonical(["V6_READING_ENTRY",b.writerId,b.folderId,scope])),name=v6ReadingEntryName(scope,key),hash=d=>env.digest(S.canonical({text:d.text,links:d.links})),identity={key,kind:"ENTRY",authority:"DERIVED_ONLY",phase:"VERIFIED",name,mime:"application/vnd.google-apps.document",...scope};
+ if(!env.current()||!env.targetBinding())return out("READING_ENTRY_SELECTION_CHANGED");
+ let row=j.get(key),observed;
+ if(!row){
+  const found=env.obtain(key,name);if(!found?.objectId)return out(found?.status||"READING_ENTRY_CREATE_REVIEW");
+  observed=env.read(found.objectId,key,name);
+  if(!observed||observed.doc.text!=="\n"||observed.doc.links.length||!env.current())return out("READING_ENTRY_INIT_REVIEW");
+  row={...identity,objectId:found.objectId,destinationVersion:observed.version,sha256:hash(observed.doc),indexKey:null,pending:null};
+  j.putEntry(key,row);env.finishCreation(key);
+ }else{
+  if(Object.keys(identity).some(k=>row[k]!==identity[k])||!v6SharedFileId(row.objectId))throw Error("V6_READING_ENTRY_IDENTITY");
+  env.finishCreation(key);observed=env.read(row.objectId,key,name);
+ }
+ if(!observed)return out("READING_ENTRY_LOCATION_REVIEW");
+ const actual=hash(observed.doc);
+ if(row.pending&&actual===row.pending.sha256&&observed.version!==row.destinationVersion){
+  row={...row,sha256:actual,destinationVersion:observed.version,indexKey:row.pending.indexKey,pending:null};j.putEntry(key,row);
+  return out("READING_ENTRY_RECOVERED_HISTORICAL",{entryVerified:true});
+ }
+ if(actual!==row.sha256||observed.version!==row.destinationVersion)return out("READING_ENTRY_HUMAN_EDIT_REVIEW");
+ // If the old index has become stale before a pending CAS was applied, discard
+ // only the unexecuted intent, after verifying the unchanged anchor again.
+ let index=row.pending?env.indexByKey(row.pending.indexKey):env.index(scope);
+ if(row.pending&&(!index||!env.indexStillAuthorized(index))){
+  if(!env.current()||!env.targetBinding())return out("READING_ENTRY_SELECTION_CHANGED");
+  const before=env.read(row.objectId,key,name);
+  if(!before||before.version!==row.destinationVersion||hash(before.doc)!==row.sha256)return out("READING_ENTRY_PREWRITE_REVIEW");
+  j.putEntry(key,{...row,pending:null});
+  return out("READING_ENTRY_STALE_INTENT_RETIRED");
+ }
+ if(!index||index.phase!=="VERIFIED")return out("READING_ENTRY_INDEX_PENDING");
+ const target=v6ReadingEntryTarget(scope,index),nextHash=hash(target);
+ if(row.pending&&nextHash!==row.pending.sha256)return out("READING_ENTRY_PENDING_TARGET_REVIEW");
+ if(!row.pending&&nextHash===actual&&row.indexKey===index.key)return out("READING_ENTRY_UNCHANGED",{entryVerified:true});
+ if(!env.current()||!env.targetBinding()||!env.indexStillAuthorized(index))return out("READING_ENTRY_SELECTION_CHANGED");
+ if(!row.pending){row={...row,pending:{sha256:nextHash,indexKey:index.key}};j.putEntry(key,row);}
+ const before=env.read(row.objectId,key,name);
+ if(!before||before.version!==row.destinationVersion||hash(before.doc)!==row.sha256||!env.current()||!env.targetBinding()||!env.indexStillAuthorized(index))return out("READING_ENTRY_PREWRITE_REVIEW");
+ env.cas(row.objectId,v6ReadingEntryBatch(before.doc,target));
+ const after=env.read(row.objectId,key,name);
+ if(!after||after.version===row.destinationVersion||hash(after.doc)!==nextHash)return out("READING_ENTRY_READBACK_REVIEW");
+ j.putEntry(key,{...row,sha256:nextHash,indexKey:index.key,destinationVersion:after.version,pending:null});
+ return out(env.current()?"READING_ENTRY_UPDATED":"READING_ENTRY_UPDATED_HISTORICAL",{entryVerified:true});
+}
+function novelV6ReadingEntryLane_(cfg,budget,atomic){
+ const props=PropertiesService.getScriptProperties(),S=NovelV5Store,read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),same=(a,b)=>S.canonical(a)===S.canonical(b),out=status=>({status,overall:"PARTIAL"});
+ const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING","NOVEL_RULE_INVENTORY_STORAGE_BINDING"],pin=names.map(k=>props.getProperty(k)),inv=JSON.parse(pin[1]||"null"),setup=JSON.parse(pin[2]||"null");
+ if(!v6ReadingEntryEnabled(cfg,inv)||!cfg.bindings?.reading||!setup||!v6ReadingSetupReady(cfg,inv,setup))return out("READING_ENTRY_APPROVAL_REQUIRED");
+ const pinned=()=>novelV5ActiveBudget_===budget&&same(JSON.parse(pin[0]||"null"),cfg)&&names.every((k,i)=>props.getProperty(k)===pin[i]);
+ return atomic(()=>{
+  if(!pinned())return out("READING_ENTRY_SELECTION_CHANGED");
+  const table=novelV6FixedControl_(names[3],budget,()=>true),scopes=v6ReadingEntryScopes(S,table),cursorKey="NOVEL_V6_READING_ENTRY_CURSOR",old=read(cursorKey);
+  if(old&&(!Number.isSafeInteger(old.revision)||old.revision>table.revision||old.revision===table.revision&&old.digest!==table.digest||!Number.isSafeInteger(old.next)||old.next<0))throw Error("V6_READING_ENTRY_CURSOR");
+  if(old?.digest===table.digest&&old.next>=Math.max(1,scopes.length))throw Error("V6_READING_ENTRY_CURSOR");
+  const n=old?.digest===table.digest?old.next:0,write=(k,v)=>{const x=JSON.stringify(v);props.setProperty(k,x);if(props.getProperty(k)!==x)throw Error("V6_READING_ENTRY_STATE_READBACK");};
+  write(cursorKey,{revision:table.revision,digest:table.digest,next:scopes.length?(n+1)%scopes.length:0});
+  if(!scopes.length)return out("NO_REVIEWED_READING_ENTRY_SCOPES");
+  const scope=scopes[n],ids=pin.slice(3,10).filter(Boolean).map(JSON.parse).flatMap(x=>[x.fileId,x.folderId,x.controlFolderId].filter(Boolean)),b=v6NativeReadingBinding(S,cfg,inv,writer,ids);
+  if(nsV6InventoryArtifactView_(inv,false).verified?.reading?.verifiedBinding!==true)throw Error("V6_READING_ENTRY_JOURNAL_REQUIRED");
+  const sharedAllowed=cfg.sharedPreservationApproved===true&&inv.sharedPreservationApproved===true&&cfg.sharedVisibilityApproved===true&&inv.sharedVisibilityApproved===true;
+  const visible=sharedAllowed&&pin[4]?v6VisibleConfigContext_(cfg):null;
+  if(visible&&pin[10]!==visible.c.storageSeal)throw Error("V6_READING_ENTRY_SHARED_BINDING");
+  const shared=visible?novelV6FixedControl_(names[4],budget,()=>true):null;
+  const current=()=>{
+   if(!pinned()||visible&&!visible.current())return false;
+   const t=novelV6FixedControl_(names[3],budget,()=>true);
+   if(!t||t.digest!==table.digest||t.revision!==table.revision)return false;
+   if(shared){const x=novelV6FixedControl_(names[4],budget,()=>true);if(!x||x.digest!==shared.digest)return false;}
+   return pinned();
+  };
+  const journal=buildV6ReadingJournal(S,novelV5PrivateIO_(b.journalFolderId,writer),b,()=>true),dummy={lock:f=>f(),get:()=>null,put:()=>{throw Error("V6_READING_ENTRY_READONLY");}},io=novelV6GasPrivateIO_({read:()=>null},dummy,budget),
+  ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");},
+  targetBinding=()=>io.checkBinding(b),indexRows=(rows,s)=>v6ReadingEntryRows(S,table,shared,s,rows),codec={encode:s=>Utilities.newBlob(s,"text/html").getBytes()};
+  const indexEnv={stageIO:dummy,targetIO:io,targetOwnerOnly:ownerOnly,journal,indexRows,indexApproved:s=>same(s,scope)&&current(),reserve:()=>budget.reserve({fetch:24,drive:4,blob:8},10000)};
+  const engine=createV6ReadingStore(createV6Reading()),indexByKey=k=>{
+   const r=journal.get(k);
+   if(!r||r.kind!=="INDEX"||r.phase!=="VERIFIED"||!["projectId","lineId","editionId"].every(x=>r[x]===scope[x]))return null;
+   const x=io.readPrivate(r.objectId,b);
+   if(!x||!x.meta||x.meta.version!==r.destinationVersion||x.meta.name!==r.name||x.meta.mime!==r.mime||x.meta.appProperties?.novelV6Intent!==r.key||x.meta.appProperties?.novelV6Writer!==writer||!x.bytes||x.bytes.length!==r.bytes||io.digestBytes(x.bytes)!==r.sha256||!ownerOnly(r.objectId))return null;
+   return r;
+  };
+  // The writer lock excludes changes to edition rows for this tick.
+  let signature=null;
+  const currentSignature=()=>signature||(signature=io.digestText(S.canonical(v6ReadingIndexPlan(indexRows(journal.snapshot().rows,scope),scope.projectId,scope.lineId,scope.editionId))));
+  const indexStillAuthorized=r=>current()&&r.signature===currentSignature()&&!!indexByKey(r.key);
+  const pendingKey="NOVEL_V6_READING_ENTRY_CREATE";
+  function obtain(k,name){
+   if(!current()||!targetBinding())return {status:"READING_ENTRY_SELECTION_CHANGED"};
+   const pending=read(pendingKey),query="'"+b.folderId+"' in parents and trashed = false and appProperties has { key='novelV6Intent' and value='"+k+"' }";
+   const list=novelV5Call_("drive",()=>Drive.Files.list({q:query,fields:"nextPageToken,incompleteSearch,files(id)",pageSize:3,spaces:"drive"}));
+   if(list.nextPageToken||list.incompleteSearch||!Array.isArray(list.files)||list.files.length>1)return {status:"READING_ENTRY_CREATE_REVIEW"};
+   if(list.files.length)return pending?.key===k&&pending.writerId===writer&&pending.folderId===b.folderId?{objectId:list.files[0].id}:{status:"READING_ENTRY_ORPHAN_REVIEW"};
+   if(pending)return {status:"READING_ENTRY_CREATE_REVIEW"};
+   write(pendingKey,{key:k,writerId:writer,folderId:b.folderId});
+   if(!current()||!targetBinding())return {status:"READING_ENTRY_SELECTION_CHANGED"};
+   budget.reserve({drive:4,fetch:12},10000);
+   const f=novelV5Call_("drive",()=>Drive.Files.create({name,mimeType:"application/vnd.google-apps.document",parents:[b.folderId],appProperties:{novelV6Writer:writer,novelV6Intent:k,novelV6Derived:"READING_ENTRY"}},null,{fields:"id"}));
+   if(!f||!v6SharedFileId(f.id))return {status:"READING_ENTRY_CREATE_REVIEW"};return {objectId:f.id};
+  }
+  function docs(id,payload){
+   if(!v6SharedFileId(id))throw Error("V6_READING_ENTRY_ID");
+   const url="https://docs.googleapis.com/v1/documents/"+encodeURIComponent(id)+(payload?":batchUpdate":"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE");
+   const options={method:payload?"post":"get",headers:{Authorization:"Bearer "+ScriptApp.getOAuthToken()},followRedirects:false,muteHttpExceptions:true,...(payload?{contentType:"application/json",payload:JSON.stringify(payload)}:{})};
+   const r=budget.call("fetch",()=>UrlFetchApp.fetch(url,options));budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200)throw Error("V6_READING_ENTRY_HTTP_"+r.getResponseCode());if(r.getContent().length>2*1024*1024)throw Error("V6_READING_ENTRY_RESPONSE_LIMIT");return JSON.parse(r.getContentText());
+  }
+  function readAnchor(id,k,name){
+   const valid=m=>m&&m.id===id&&m.name===name&&m.mime==="application/vnd.google-apps.document"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&same(m.parents,[b.folderId])&&m.appProperties?.novelV6Writer===writer&&m.appProperties?.novelV6Intent===k&&m.appProperties?.novelV6Derived==="READING_ENTRY"&&/^[0-9]{1,40}$/.test(m.version||"");
+   const m=io.meta(id,true);if(!valid(m)||!ownerOnly(id))return null;
+   const d=docs(id);if(d.documentId!==id)return null;const v=v6ReadingEntryDocument(d),after=io.meta(id,true);
+   return valid(after)&&after.version===m.version&&ownerOnly(id)?{version:m.version,doc:v}:null;
+  }
+  return v6ReadingEntryStep(S,{binding:b,journal,digest:io.digestText,current,targetBinding,obtain,finishCreation:k=>{const p=read(pendingKey);if(p?.key===k&&p.writerId===writer&&p.folderId===b.folderId)props.deleteProperty(pendingKey);},read:readAnchor,cas:(id,payload)=>{if(!current()||!targetBinding()||!ownerOnly(id))throw Error("V6_READING_ENTRY_CHANGED");budget.reserve({fetch:8,drive:2},8000);docs(id,payload);},index:s=>{const r=engine.index(indexEnv,b,s,codec);return r.status==="READING_INDEX_BYTES_VERIFIED"?r.receipt:null;},indexByKey,indexStillAuthorized},scope);
+ });
+}
+function testV6ReadingEntry(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fails=f=>{try{f();return false;}catch(e){return true;}},digest=x=>{let h=2166136261;for(const c of x)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const scope={projectId:"p",lineId:"l",editionId:"e"},grant={...scope,sourceId:"src",sourceVersion:"CURRENT",sourceKind:"OWNER",path:"小說/作品/原稿.txt",chapter:null,category:"conversation",roles:[],privateApproved:true,publicPlacementRequested:false},source={sourceId:"src",privateApproved:true,sourceName:"原稿",sourceParentId:"folder",captureImages:false,captureRevisionExports:false},table={schema:1,ownerApproved:true,revision:1,digest:"a".repeat(64),nativeReadingSources:[],nativeReadingFollowOwners:[grant],nativeSources:[source],nativeReadingEntryScopes:[scope]},row={...scope,kind:"EDITION",authority:"DERIVED_ONLY",representation:"NATIVE_STRUCTURE_READING",sourceEvidenceKind:"OWNER",sourceId:"src",sourceVersion:"2",path:grant.path,chapter:null,category:grant.category};
+ ok("only reviewed scope",v6ReadingEntryScopes(S,table).length===1&&fails(()=>v6ReadingEntryScopes(S,{...table,nativeReadingEntryScopes:[scope,scope]})));
+ ok("approved continuing source versions allowed, other route denied",v6ReadingEntryRows(S,table,null,scope,[row,{...row,sourceVersion:"3"},{...row,path:"小說/其他/原稿.txt"},{...row,sourceId:"other"},{...row,sourceEvidenceKind:"SHARED"}]).length===2);
+ ok("removed grant removes historical index link",v6ReadingEntryRows(S,{...table,nativeReadingFollowOwners:[]},null,scope,[row]).length===0);
+ ok("private exact source revocation stops follow scope",fails(()=>v6ReadingEntryRows(S,{...table,nativeSources:[{...source,privateApproved:false}]},null,scope,[row])));
+ ok("scope revoke prevents index",fails(()=>v6ReadingEntryRows(S,{...table,nativeReadingEntryScopes:[]},null,scope,[row])));
+ const index={...scope,key:"b".repeat(64),objectId:"index",kind:"INDEX",authority:"DERIVED_ONLY",phase:"VERIFIED",entryCount:3},target=v6ReadingEntryTarget(scope,index),p={text:"\n",links:[],tabId:"tab",revisionId:"r1"},batch=v6ReadingEntryBatch(p,target);
+ ok("real Docs CAS and clickable private link",batch.writeControl.requiredRevisionId==="r1"&&batch.requests.length===2&&batch.requests[1].updateTextStyle.range.tabId==="tab"&&batch.requests[1].updateTextStyle.textStyle.link.url==="https://drive.google.com/open?id=index");
+ const doc={revisionId:"r1",tabs:[{tabProperties:{tabId:"tab"},documentTab:{body:{content:[{endIndex:1,sectionBreak:{}},{paragraph:{elements:[{startIndex:1,endIndex:2,textRun:{content:"\n"}}]}}]}}}]};
+ ok("empty native anchor shape",v6ReadingEntryDocument(doc).text==="\n");
+ ok("multiple tabs and inline elements fail closed",fails(()=>v6ReadingEntryDocument({...doc,tabs:[...doc.tabs,...doc.tabs]}))&&fails(()=>v6ReadingEntryDocument({revisionId:"r1",tabs:[{tabProperties:{tabId:"tab"},documentTab:{body:{content:[{paragraph:{elements:[{inlineObjectElement:{}}]}}]}}}]})));
+ function fixture(){
+  const b={writerId:"writer",folderId:"reading",rootId:"root",journalFolderId:"journal"},heads=new Map(),objects=new Map();let seq=0;const storage={digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(s,v)=>{const k="j"+(++seq);objects.set(k,v);return k;},get:k=>objects.get(k)};
+  const journal=buildV6ReadingJournal(S,storage,{...b,allowInitialize:true},()=>true),f={live:true,location:true,version:"1",doc:p,index,created:0,writes:0,loss:false,valid:true};
+  const e={binding:b,journal,digest,current:()=>f.live,targetBinding:()=>true,obtain:()=>{f.created++;return {objectId:"anchor"};},finishCreation:()=>{},read:()=>f.location?{version:f.version,doc:f.doc}:null,index:()=>f.index,indexByKey:k=>f.index.key===k?f.index:indexStill(k),indexStillAuthorized:i=>f.valid&&i.key===f.index.key,cas:(id,v)=>{if(v.writeControl.requiredRevisionId!==f.doc.revisionId)throw Error("revision");f.writes++;f.version=String(Number(f.version)+1);f.doc={...v6ReadingEntryTarget(scope,f.index),tabId:"tab",revisionId:"r"+f.version};if(f.loss)throw Error("response lost");}};
+  function indexStill(k){return k===index.key?index:null;}
+  f.step=()=>v6ReadingEntryStep(S,e,scope);f.e=e;f.journal=journal;return f;
+ }
+ let f=fixture();ok("automatic first entry and verified index link",f.step().status==="READING_ENTRY_UPDATED"&&f.created===1&&f.writes===1);
+ ok("same anchor and index rerun without writes",f.step().status==="READING_ENTRY_UNCHANGED"&&f.created===1&&f.writes===1);
+ f.index={...index,key:"c".repeat(64),objectId:"index2",entryCount:4};ok("new index uses same anchor ID",f.step().status==="READING_ENTRY_UPDATED"&&f.created===1&&f.writes===2&&f.doc.links[0].url.endsWith("index2"));
+ f.version="99";ok("human revision never overwritten",f.step().status==="READING_ENTRY_HUMAN_EDIT_REVIEW"&&f.writes===2);
+ f=fixture();f.loss=true;ok("lost response leaves pending intent",fails(()=>f.step())&&f.writes===1);f.loss=false;ok("recover exact committed new state",f.step().status==="READING_ENTRY_RECOVERED_HISTORICAL"&&f.writes===1);
+ ok("recovered entry idempotent",f.step().status==="READING_ENTRY_UNCHANGED"&&f.created===1);
+ f.location=false;ok("missing or moved entry not recreated",f.step().status==="READING_ENTRY_LOCATION_REVIEW"&&f.created===1);
+ f=fixture();f.valid=false;ok("unauthorized target no write",f.step().status==="READING_ENTRY_SELECTION_CHANGED"&&f.writes===0);
+ f=fixture();f.e.cas=()=>{throw Error("CAS rejected");};ok("CAS conflict leaves receipt pending",fails(()=>f.step())&&f.writes===0);f.version="2";ok("human edit after failed CAS held",f.step().status==="READING_ENTRY_HUMAN_EDIT_REVIEW");
+ f=fixture();const cas=f.e.cas;f.e.cas=()=>{throw Error("CAS rejected");};fails(()=>f.step());f.e.cas=cas;f.index={...index,key:"c".repeat(64),objectId:"index2",entryCount:4};ok("stale unwritten intent retired after original recheck",f.step().status==="READING_ENTRY_STALE_INTENT_RETIRED"&&f.writes===0);ok("new index subsequently committed",f.step().status==="READING_ENTRY_UPDATED"&&f.writes===1);
+ f=fixture();f.live=false;ok("disabled control no creation",f.step().status==="READING_ENTRY_SELECTION_CHANGED"&&f.created===0);
+ ok("dual isolated approval",v6ReadingEntryEnabled({enabled:true,isolated:true,nativeReadingApproved:true,nativeReadingEntryApproved:true,lanes:["READING_ENTRY"]},{nativeReadingApproved:true,nativeReadingEntryApproved:true})&&!v6ReadingEntryEnabled({enabled:true,isolated:true,nativeReadingApproved:true,nativeReadingEntryApproved:true,lanes:["READING_ENTRY"]},{nativeReadingApproved:true}));
  return out;
 }
