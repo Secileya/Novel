@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 607a5f187d817a31b8ae1ed99f1bd3087ca3af09. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source c0c9805beb37b66c8a9fd3700637e6bf311cefa4. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -3134,6 +3134,12 @@ function buildV6PlacementJournal(S,io,b){
   if(known&&(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(known.kind)||known.path!==path))throw Error("V6_MIRROR_PATH_COLLISION");
   return known||null;
  }
+ // Capacity-only historical receipts, never placement or publication authority.
+ function mirrorCapacityReceipts(){
+  const h=header(),all=store.loadFromHeader(h);
+  if(!all||all.state.revision!==h.state.revision)throw Error("V6_CAPACITY_RECEIPT_RACE");
+  return Object.entries(all.state.rows).filter(([k,v])=>v?.kind==="MIRROR_PATH_OBSERVED"&&k===pathKey(v.path)).map(([,v])=>v);
+ }
  function mirrorPathHistory(path){
   const k=pathKey(path),h=header(),known=get(k);
   if(known){if(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(known.kind)||known.path!==path)throw Error("V6_MIRROR_PATH_COLLISION");return known;}
@@ -3279,7 +3285,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
   if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){

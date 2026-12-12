@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 607a5f187d817a31b8ae1ed99f1bd3087ca3af09. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source c0c9805beb37b66c8a9fd3700637e6bf311cefa4. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -4221,15 +4221,387 @@ const V6_REVIEW46_EXCLUDED_PATHS=Object.freeze([
  "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-22/automation-day-6ae077d0126481918551dc56188c8e3b.json",
  "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-23/automation-day-6ae077d0126481918551dc56188c8e3b.json"
 ]);
+/* Exact reviewed historical raw bytes only; no future extension-wide grant.
+ * Active formats are stored as inert octet-stream, never executed or converted.
+ * These entries originate from the public fixed Git tree / 47a review.
+ * No hidden paths or control/history guard bypass. */
+const V6_REVIEW47_RAW_HEAD="885676cce2d880dbe4858975bedebf879fadcbf6";
+const V6_REVIEW47_RAW_TREE="a2070feb3f866e46372335f3f1342cf8382a1c26";
+const V6_REVIEW47_EXACT_RAW=Object.freeze([
+ {
+  "path": "小說/00_總索引與交接/Drive回補與圖像核驗/同步維護原件/test_novel_full_delta.js",
+  "blob": "e4f62d370b1c76fd038e05a458c8b64dee7c6878",
+  "bytes": 7280
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/03_世界觀設定/35A_晴眠蜜庭一樓方位_現行示意.svg",
+  "blob": "58da69e7191ea25a47e009976ef3cb57e95d7293",
+  "bytes": 15633
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/03_世界觀設定/35D_晴眠蜜庭二樓客房方位.svg",
+  "blob": "36eba14a61e74f38ffc489ef27b130bae777c278",
+  "bytes": 6131
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/03_世界觀設定/35E_晴眠蜜庭三樓私人方位.svg",
+  "blob": "d6cd3ebbfae38dcd4a482ee37aefdd59a9bea80c",
+  "bytes": 5252
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/03_世界觀設定/35F_晴眠蜜庭地下室方位.svg",
+  "blob": "145ee172fc121575655048d4e58db70f36e1e5de",
+  "bytes": 3280
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/03_世界觀設定/35G_晴眠蜜庭垂直動線示意.svg",
+  "blob": "9003b7f2f099f27b8c26e9e0e159616c7086f33f",
+  "bytes": 3347
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/03_世界觀設定/35H_歷史_一樓直梯20261204.svg",
+  "blob": "69c1860f0024a5f27288f1494848fb651e53e2fd",
+  "bytes": 14838
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/歷史建築圖/35A_晴眠蜜庭一樓方位_現行示意.svg",
+  "blob": "728aacaf3574c2b2c48f0b39f29f85f29b1c44b4",
+  "bytes": 15079
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/歷史建築圖/35D_晴眠蜜庭二樓客房方位.svg",
+  "blob": "4f3ca4c0e4540a8d97a7467cdc8f0e18bf852d1b",
+  "bytes": 5894
+ },
+ {
+  "path": "小說/劍與魔法酒館（暫名）/04_連續性與索引/26A_Drive原生來源全文/歷史建築圖/35E_晴眠蜜庭三樓私人方位.svg",
+  "blob": "dcea1416d31955bdb3331808131ea97129094b30",
+  "bytes": 4874
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/213份來源自動提綱回收.mjs",
+  "blob": "b1913042b9b58eb68f69d796b9bcfe4e7a8e2f46",
+  "bytes": 7071
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_分片讀取.mjs",
+  "blob": "13c76d00a7912e434ff8d522419839d3e49fbd82",
+  "bytes": 4691
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_排批防重預檢.mjs",
+  "blob": "38cea835d7a526b350255a446222695efa178283",
+  "bytes": 7881
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_整檔語義驗收.mjs",
+  "blob": "319bbc1a9d38319a510668d96ef31e0ffeaf9e6f",
+  "bytes": 6048
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_最新交接產生器.mjs",
+  "blob": "abf192c56f44d891f299043914736a86fdb6d113",
+  "bytes": 6624
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_狀態檢查.mjs",
+  "blob": "e8157abbbd9f0980c30cbcfa284843e81e6cb274",
+  "bytes": 13912
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_經驗回寫驗證.mjs",
+  "blob": "27f7f371ad2129865818fdc045f35791c0c8400a",
+  "bytes": 2789
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_經驗更新日誌.jsonl",
+  "blob": "d019f2fbeb4130d0bc6b2fd60484b090cfc80f3a",
+  "bytes": 286820
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/來源後修_證據覆核.mjs",
+  "blob": "c6178dfc484476ba7e956d1c04ccbdb7d831a860",
+  "bytes": 10400
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/候選版本37組_差異生成.mjs",
+  "blob": "469246e9f41c9455890f39cb3b7533afbd8f89df",
+  "bytes": 4508
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/全庫段落回收.mjs",
+  "blob": "99239291a760525482c28a4e5c9581b725f7f1d3",
+  "bytes": 3779
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/全量來源_動態納管與驗收.mjs",
+  "blob": "c4d390320848f4e34ecd667222c372670f8f4674",
+  "bytes": 17073
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/批次_分片建檔.mjs",
+  "blob": "31c349e212647c01f5ba4a53cd55ce29146cd9aa",
+  "bytes": 8071
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/批量審核_語義缺口與跨批影響.mjs",
+  "blob": "992b6d2c30dccc37c33e8d94d39b6dedaa8abe1c",
+  "bytes": 8076
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/查詢.mjs",
+  "blob": "12c7f5d2cf3c801ad65e212229cb2708cba7e405",
+  "bytes": 90074
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/檢查候選正文語氣庫參考.mjs",
+  "blob": "b2f122e44da4c338addc2439fe8940225d03a26b",
+  "bytes": 2670
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/正文待修_問題證據與補丁驗證.mjs",
+  "blob": "6afb8022c46ea4aeb0dcbdbeac05a23dc115cdb9",
+  "bytes": 7819
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證Gemini語庫執行接線.mjs",
+  "blob": "d3773a24f3bb00df89b02c98566115f8e9c9aac9",
+  "bytes": 2250
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證來源後修覆核.mjs",
+  "blob": "5676cfa8cc3624ca61c244673e3238ec965e2ff8",
+  "bytes": 4488
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證審核至既有關係圖_證據橋.mjs",
+  "blob": "bb6fe02bd856280f80f9238ef4e14ec6a3b8b670",
+  "bytes": 5398
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第七批原文錨點.mjs",
+  "blob": "552524081371ec6442ebdac84218346896f8f2de",
+  "bytes": 2661
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第九批原文實讀錨點.mjs",
+  "blob": "6909aeba2a7f700341367905ff8059388ae3042a",
+  "bytes": 1631
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第九批整檔來源錨點.mjs",
+  "blob": "74c3691d79851f37a789daada2f5644c31269c0e",
+  "bytes": 1971
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第九章封存五檔遷移.mjs",
+  "blob": "0aa2e29d2a5af2e216991e682f0cbafa99319f66",
+  "bytes": 4412
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第五批原文錨點.mjs",
+  "blob": "c15b38b1698483c6003f7ebf60b431ac4eddb35f",
+  "bytes": 3611
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第八批原文錨點.mjs",
+  "blob": "d38849481caad2b1a83fcd4372674b99a905b273",
+  "bytes": 2666
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第六批原文錨點.mjs",
+  "blob": "ae2e300b0fb0e3f7fe868634856c6acbf2de828d",
+  "bytes": 2568
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第十一批原文錨點.mjs",
+  "blob": "f42812a762ceb3629a9d8c6603de997c878c0421",
+  "bytes": 2286
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第十三批來源錨點.mjs",
+  "blob": "b6dc2fb1cb2720d90d00f45b665a31ec45e56148",
+  "bytes": 2032
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第十二批原文與匿名記憶.mjs",
+  "blob": "0dcaadbf8042e6a6a8f547489e744de1c36236fe",
+  "bytes": 2445
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第十批整檔來源錨點.mjs",
+  "blob": "bcec97f7f3169b0ee6ee934dc2075fe6f0250ca8",
+  "bytes": 1947
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證第四批原文錨點.mjs",
+  "blob": "1845bcaac2623889358dba6cd8b09a36a19f0c15",
+  "bytes": 3785
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/06_敘事規劃與工作流/異常大舞台_全書研究交接_20261124/70卷完整研究文庫/00_章節分卷結構/依SHA256無損拆分70卷.py",
+  "blob": "595c8b5754f80bdd735cdf6b8bbb62e910d3bd1c",
+  "bytes": 4689
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/06_敘事規劃與工作流/異常大舞台_全書研究交接_20261124/素材檢索_離線版.html",
+  "blob": "b5bf9cf9841978f5bc49031750b0883318131afb",
+  "bytes": 319279
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/K01折返厚殼帶_局部放大剖面V0.3.svg",
+  "blob": "887ce134cecd93bebb114405d9597375487c628f",
+  "bytes": 4137
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/R04高懸械林_內部構造圖V0.2重建.svg",
+  "blob": "9723ae83606a4c5cb85257db6920c55cd0c460e6",
+  "bytes": 2554
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/T交通可達證據分層_三套候選路線V0.1.svg",
+  "blob": "c11c635c319a046f289e98653d547e35c5cf64c7",
+  "bytes": 6293
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/W01肋海廣域_R01至R09大區圖V0.2重建.svg",
+  "blob": "c462c2335408b64659d7dec61d56ac9b11eecf95",
+  "bytes": 5660
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/巨構世界層與厚重隔界_總圖V0.3.svg",
+  "blob": "23e51bfb4c26d3a2b76e9635de003acd65a43e46",
+  "bytes": 13783
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/巨構主升程地圖V0.5_頂端目標與下方深構_非正史.svg",
+  "blob": "0b5a8eb9c1675923f3428cdfe025eb4566f40ddf",
+  "bytes": 50229
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/巨構主升程骨架修正版V0.5.1_非對稱多代交錯_非正史.svg",
+  "blob": "62a133a3d22d5b72a6a9093a4008cd1f062f0fa2",
+  "bytes": 57459
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/地圖/巨構宏觀立體空域剖視V0.4_候選.svg",
+  "blob": "6d33f7c720b8f4e7a9e14b0a9ad046ce1eafcc02",
+  "bytes": 35723
+ },
+ {
+  "path": "小說/方九×莉雅（改寫線）/維護工具/組裝莉雅_Project完整原文.py",
+  "blob": "e53cfd358a4e8ff612d8c1f72a466dc891512bf2",
+  "bytes": 4046
+ },
+ {
+  "path": "小說/方九×莉雅（改寫線）/維護工具/組裝莉雅_Project完整原文16份.py",
+  "blob": "df82b2beaacd9d9b98f97268fadb17d8d7b2f2c0",
+  "bytes": 4147
+ },
+ {
+  "path": "小說/方九×莉雅（改寫線）/維護工具/逐輪存檔合併器.mjs",
+  "blob": "257f5c8e189d6a21aefe1e0c7a21b6a309fcd442",
+  "bytes": 3014
+ },
+ {
+  "path": "小說/方九×莉雅（改寫線）/維護工具/驗證逐輪存檔.mjs",
+  "blob": "35eb11ba1a2db01862845339c1f927ea110abe01",
+  "bytes": 2200
+ },
+ {
+  "path": "小說/灰幕城/原著精讀/十日終焉/依SHA256無損拆分.py",
+  "blob": "15c9e51da1ad631163425aa7d1857e05a1b95c2e",
+  "bytes": 5174
+ },
+ {
+  "path": "小說/灰幕城/原著精讀/十日終焉/驗證完整性.py",
+  "blob": "b3bd17ac95be7872c1640cdee7b9247df6959c2f",
+  "bytes": 502
+ },
+ {
+  "path": "小說/理惠/來源與校對/檔案校驗碼.sha256",
+  "blob": "5dc49533c6fdae0a4881672a593fa1b0cdc3949a",
+  "bytes": 73328
+ },
+ {
+  "path": "小說/理惠/圖庫/檔案校驗碼.sha256",
+  "blob": "f7f745961c4cb8a1a94f59b34fd30fb3bfdc90fa",
+  "bytes": 18775
+ },
+ {
+  "path": "小說/理惠/維護工具/同步成人圖像細節.mjs",
+  "blob": "bbd6095d560ca7a3ec808d616410a04cfd0ae406",
+  "bytes": 9046
+ },
+ {
+  "path": "小說/理惠/維護工具/更新檔案校驗碼.ps1",
+  "blob": "e101dc64c31677026cc5e535f23d8f9467be0bb1",
+  "bytes": 649
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查中文檔名與連結.py",
+  "blob": "7d030129b7076062431298ba874c4eec4161ed9f",
+  "bytes": 2661
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查原圖可讀取.py",
+  "blob": "a722bff6ee7328453a2f99720a2a78c343024dc1",
+  "bytes": 945
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查圖片與解讀.ps1",
+  "blob": "9a066a996413f35193bd8b9fdb30fc552db2a46b",
+  "bytes": 4781
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查完整正文與狀態.mjs",
+  "blob": "c449bd6b8927cd05498bfd44fe63f61e28dc89cb",
+  "bytes": 6614
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查對話與圖庫.ps1",
+  "blob": "c8039e06996c32c2491ed4436bda8354ea6d2fb0",
+  "bytes": 3003
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查成人圖像細節.mjs",
+  "blob": "fed37e5befe77f94df7b495510dbb10a522595c2",
+  "bytes": 5910
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查正式篇章唯一性.mjs",
+  "blob": "889d7f4a4a1cec3b8332a912c7ea4f1137940234",
+  "bytes": 3228
+ },
+ {
+  "path": "小說/理惠/維護工具/檢查正文嵌圖.py",
+  "blob": "a0afb6f305b4cb3ef04806c6b21754783e765fbc",
+  "bytes": 3493
+ },
+ {
+  "path": "小說/理惠/維護工具/測試正式篇章唯一性.mjs",
+  "blob": "d3740b7e0f5708d5123c88bb31d5e0b0c28ba359",
+  "bytes": 2404
+ },
+ {
+  "path": "小說/理惠/維護工具/重建圖片索引.ps1",
+  "blob": "df65f76a65c82a75a8c246565458fe4ce00c6b9b",
+  "bytes": 15469
+ }
+]);
 function v6PreparedMirrorPolicy(input){
  const r=v6ValidateMirrorReview(input);
- return r.policy.map(p=>({...p,preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/"))}));
+ return r.policy.map(p=>({...p,preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/")),...(r.head===V6_REVIEW47_RAW_HEAD&&r.tree===V6_REVIEW47_RAW_TREE?{exactRaw:V6_REVIEW47_EXACT_RAW.filter(x=>x.path.startsWith(p.prefix+"/"))}:{})}));
 }
 function v6ReviewTreeCheck(input,tree){
  const r=v6ValidateMirrorReview(input);
  if(tree?.sha!==r.tree)throw Error("V6_REVIEW_TREE_PIN");
  const plan=v6AutomaticMirrorJobs(tree,r.policy,20*1024*1024);
  if(plan.jobs.length!==r.eligible||plan.held!==r.held||plan.jobs.reduce((s,j)=>s+j.autoMirrorSize,0)!==r.eligibleBytes)throw Error("V6_REVIEW_TREE_COUNTS");
+ if(r.head===V6_REVIEW47_RAW_HEAD&&r.tree===V6_REVIEW47_RAW_TREE){
+  const rows=new Map(tree.tree.map(e=>[e.path,e])),policy=v6PreparedMirrorPolicy(input),expanded=v6AutomaticMirrorJobs(tree,policy,20*1024*1024),by=new Map(expanded.jobs.map(j=>[j.path,j]));
+  for(const x of V6_REVIEW47_EXACT_RAW){const e=rows.get(x.path),j=by.get(x.path);if(!e||e.sha!==x.blob||e.size!==x.bytes||!j||j.mime!=="application/octet-stream"||j.autoMirrorBlob!==x.blob)throw Error("V6_REVIEW47_RAW_PIN");}
+ }
  return plan;
 }
 function v6ReviewedMirrorCapacity(input,reviewedTree,currentTree,head,quota){
@@ -4292,6 +4664,120 @@ function novelV6InstallPreparedPrivateMigration(){
  }
  console.log(JSON.stringify(r));return r;
 }
+/* Capacity credit is a quota diagnostic, not completion evidence.
+ * Use the already byte-readback-verified immutable receipt plus current
+ * provider checksum, size, quota usage, version, owner and parent chain.
+ * Unknown or stale items get zero credit. The full raw reserve is retained. */
+function v6CapacityCredit(jobs,receipts,live,b){
+ const add=(a,z)=>{if(!Number.isSafeInteger(a)||a<0||!Number.isSafeInteger(z)||z<0||!Number.isSafeInteger(a+z))throw Error("V6_CAPACITY_SUM");return a+z;};
+ const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),num=x=>typeof x==="string"&&/^[0-9]+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):null,F="application/vnd.google-apps.folder";
+ if(!Array.isArray(jobs)||!Array.isArray(receipts)||!Array.isArray(live)||!b||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor.at(-1).id!==b.mirrorId)throw Error("V6_CAPACITY_CREDIT_INPUT");
+ const candidates=new Map(),rows=new Map(),names=new Map(),seenPath=new Set(),seenId=new Set(),badPath=new Set(),badId=new Set();
+ for(const j of jobs){if(candidates.has(j.path))throw Error("V6_CAPACITY_DUPLICATE_JOB");candidates.set(j.path,j);}
+ for(const m of live){if(!m||typeof m.id!=="string"||rows.has(m.id))throw Error("V6_CAPACITY_DUPLICATE_METADATA");rows.set(m.id,m);if(m.parents?.length===1){const k=JSON.stringify([m.parents[0],m.name]);names.set(k,(names.get(k)||0)+1);}}
+ for(const r of receipts){if(seenPath.has(r.path))badPath.add(r.path);if(seenId.has(r.id))badId.add(r.id);seenPath.add(r.path);seenId.add(r.id);}
+ const owner=m=>m&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&Array.isArray(m.permissions)&&m.permissions.length===1&&m.permissions[0].type==="user"&&m.permissions[0].role==="owner";
+ let anchorParent=b.rootId;
+ for(const x of b.anchor){const m=rows.get(x.id);if(!owner(m)||m.mimeType!==F||m.name!==x.name||m.parents[0]!==anchorParent||names.get(JSON.stringify([anchorParent,x.name]))!==1)return {verifiedBytes:0,verifiedPaths:0};anchorParent=x.id;}
+ const belongs=(m,path)=>{
+  const parts=path.split("/"),seen=new Set();if(parts.shift()!=="小說"||parts.length<2)return false;
+  for(let i=parts.length-1;i>=0;i--){
+   if(!owner(m)||seen.has(m.id)||m.name!==parts[i]||m.appProperties?.novelV6Writer!==b.writerId||!hex(m.appProperties?.novelV6Placement)||names.get(JSON.stringify([m.parents[0],m.name]))!==1||i<parts.length-1&&m.mimeType!==F)return false;
+   seen.add(m.id);const parent=m.parents[0];
+   if(i===0)return parent===b.mirrorId;
+   m=rows.get(parent);
+  }return false;
+ };
+ let bytes=0,count=0;
+ for(const r of receipts){
+  const j=candidates.get(r.path),m=rows.get(r.id);
+  if(!j||badPath.has(r.path)||badId.has(r.id)||r.kind!=="MIRROR_PATH_OBSERVED"||r.blob!==j.autoMirrorBlob||r.bytes!==j.autoMirrorSize||!hex(r.sha256)||!owner(m)||m.mimeType!==j.mime||m.version!==r.version||m.parents[0]!==r.parentId||m.sha256Checksum!==r.sha256||num(m.size)!==r.bytes||num(m.quotaBytesUsed)===null||num(m.quotaBytesUsed)<r.bytes||!belongs(m,r.path))continue;
+  bytes=add(bytes,r.bytes);count++;
+ }
+ return {verifiedBytes:bytes,verifiedPaths:count};
+}
+function v6CapacityAfterCredit(cap,credit){
+ if(!Number.isSafeInteger(credit?.verifiedBytes)||credit.verifiedBytes<0||credit.verifiedBytes>cap.eligibleBytes||!Number.isSafeInteger(credit.verifiedPaths)||credit.verifiedPaths<0||credit.verifiedPaths>cap.eligible)throw Error("V6_CAPACITY_CREDIT_RANGE");
+ const remainingBytes=cap.rawBytes-credit.verifiedBytes,plannedBytes=remainingBytes+cap.reserveBytes;
+ return {...cap,...credit,remainingBytes,plannedBytes,status:cap.freeBytes===null?"CAPACITY_UNKNOWN":cap.freeBytes<plannedBytes?"CAPACITY_REVIEW":"CAPACITY_BASELINE_SUFFICIENT",otherPreservationBytes:null,capacityCreditAuthority:"CURRENT_PROVIDER_METADATA_AND_PRIOR_RAW_RECEIPT_ONLY"};
+}
+function novelV6CapacityCredit_(cfg,policy,tree,current){
+ const b=cfg.bindings.placement,writer=ScriptApp.getScriptId(),S=NovelV5Store;
+ if(b.writerId!==writer||b.isolated!==true||b.rootId!==cfg.bindings.transfer.rootId||!current())throw Error("V6_CAPACITY_CREDIT_BINDING");
+ const j=buildV6PlacementJournal(S,novelV5PrivateIO_(b.journalFolderId,writer),b),fields="id,name,mimeType,parents,version,size,sha256Checksum,quotaBytesUsed,ownedByMe,shared,trashed,driveId,permissions(type,role),appProperties";
+ return j.lock(()=>{
+  const receipts=j.mirrorCapacityReceipts(),jobs=v6AutomaticMirrorJobs(tree,policy,cfg.bindings.git.maxBytes).jobs;
+  if(!receipts.length)return {verifiedBytes:0,verifiedPaths:0};
+  const q="'me' in owners and trashed = false and appProperties has { key='novelV6Writer' and value='"+writer+"' }",rows=[],tokens=new Set();
+  if(!/^[A-Za-z0-9_-]{1,180}$/.test(writer))throw Error("V6_CAPACITY_WRITER");
+  let token=null,complete=false;
+  for(let i=0;i<100;i++){
+   const page=novelV5Call_("drive",()=>Drive.Files.list({q,corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,pageSize:1000,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));
+   if(!page||page.incompleteSearch===true||!Array.isArray(page.files))throw Error("V6_CAPACITY_LIST_INCOMPLETE");
+   rows.push(...page.files);if(rows.length>100000)throw Error("V6_CAPACITY_LIST_LIMIT");
+   if(!page.nextPageToken){complete=true;break;}
+   if(typeof page.nextPageToken!=="string"||tokens.has(page.nextPageToken))throw Error("V6_CAPACITY_LIST_CURSOR");
+   token=page.nextPageToken;tokens.add(token);
+  }
+  if(!complete||!current())throw Error("V6_CAPACITY_LIST_INCOMPLETE");
+  // The installation anchor is tagged too; independently read it and require
+  // the exact same metadata as the complete list before issuing any credit.
+  for(const x of b.anchor){
+   const m=novelV5Call_("drive",()=>Drive.Files.get(x.id,{fields,supportsAllDrives:true})),old=rows.find(v=>v.id===x.id);
+   if(!old||S.canonical(old)!==S.canonical(m))return {verifiedBytes:0,verifiedPaths:0};
+  }
+  const result=v6CapacityCredit(jobs,receipts,rows,b);
+  if(!current())throw Error("V6_CAPACITY_CREDIT_CHANGED");
+  return result;
+ });
+}
+function testV6CapacityCredit(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},H="a".repeat(64),G="b".repeat(40),F="application/vnd.google-apps.folder",b={writerId:"writer",rootId:"root",mirrorId:"mirror",anchor:[{id:"isolated",name:"isolated"},{id:"mirror",name:"小說"}]},owner={ownedByMe:true,shared:false,trashed:false,permissions:[{type:"user",role:"owner"}]},folder=(id,name,p)=>({id,name,mimeType:F,parents:[p],...owner,appProperties:{novelV6Writer:"writer",novelV6Placement:H}}),path="小說/P/a.txt",jobs=[{path,mime:"text/plain",autoMirrorBlob:G,autoMirrorSize:100}],r={kind:"MIRROR_PATH_OBSERVED",path,id:"file",parentId:"p",version:"1",blob:G,sha256:H,bytes:100},f={id:"file",name:"a.txt",mimeType:"text/plain",parents:["p"],version:"1",size:"100",quotaBytesUsed:"100",sha256Checksum:H,...owner,appProperties:{novelV6Writer:"writer",novelV6Placement:H}},rows=[folder("isolated","isolated","root"),folder("mirror","小說","isolated"),folder("p","P","mirror"),f],run=(rs=[r],ls=rows,js=jobs)=>v6CapacityCredit(js,rs,ls,b),change=(x)=>[...rows.slice(0,3),{...f,...x}];
+ ok("current exact quota witness credited",run().verifiedBytes===100&&run().verifiedPaths===1);
+ ok("historical without live file not credited",run([r],rows.slice(0,3)).verifiedBytes===0);
+ ok("wrong SHA256 not credited",run([r],change({sha256Checksum:"c".repeat(64)})).verifiedBytes===0);
+ ok("wrong size not credited",run([r],change({size:"99"})).verifiedBytes===0);
+ ok("changed version not credited",run([r],change({version:"2"})).verifiedBytes===0);
+ ok("changed parent not credited",run([r],change({parents:["other"]})).verifiedBytes===0);
+ ok("changed MIME not credited",run([r],change({mimeType:"application/octet-stream"})).verifiedBytes===0);
+ ok("unknown quota allocation not credited",run([r],change({quotaBytesUsed:undefined})).verifiedBytes===0);
+ ok("insufficient quota allocation not credited",run([r],change({quotaBytesUsed:"99"})).verifiedBytes===0);
+ ok("shared file not credited",run([r],change({shared:true})).verifiedBytes===0);
+ ok("incomplete ACL not credited",run([r],change({permissions:undefined})).verifiedBytes===0);
+ ok("wrong writer not credited",run([r],change({appProperties:{novelV6Writer:"other",novelV6Placement:H}})).verifiedBytes===0);
+ ok("duplicate tagged sibling not credited",run([r],[...rows,{...f,id:"duplicate"}]).verifiedBytes===0);
+ ok("duplicate file metadata rejected",fail(()=>run([r],[...rows,f])));
+ ok("duplicate historical path not credited",run([r,{...r,id:"other"}]).verifiedBytes===0);
+ ok("same object across two paths not credited",run([r,{...r,path:"小說/P/b.txt"}]).verifiedBytes===0);
+ ok("wrong source blob not credited",run([{...r,blob:"c".repeat(40)}]).verifiedBytes===0);
+ ok("bad ancestor permission not credited",run([r],[rows[0],rows[1],{...rows[2],shared:true},f]).verifiedBytes===0);
+ ok("different root path anchor not credited",run([r],[{...rows[0],parents:["other"]},...rows.slice(1)]).verifiedBytes===0);
+ const cap={eligible:1,eligibleBytes:100,rawBytes:120,reserveBytes:1000,freeBytes:1050};
+ ok("credit reduces raw remainder but not held bytes or reserve",v6CapacityAfterCredit(cap,run()).remainingBytes===20&&v6CapacityAfterCredit(cap,run()).plannedBytes===1020);
+ ok("known quota may recover baseline",v6CapacityAfterCredit(cap,run()).status==="CAPACITY_BASELINE_SUFFICIENT");
+ ok("unknown quota stays held",v6CapacityAfterCredit({...cap,freeBytes:null},run()).status==="CAPACITY_UNKNOWN");
+ ok("no credit remains held",v6CapacityAfterCredit(cap,{verifiedBytes:0,verifiedPaths:0}).status==="CAPACITY_REVIEW");
+ ok("overcredit rejected",fail(()=>v6CapacityAfterCredit(cap,{verifiedBytes:101,verifiedPaths:1})));
+ return t;
+}
+function testV6ExactRawScope(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},g="a".repeat(40),p="小說/P/a.svg",r={path:p,blob:g,bytes:10},scope={prefix:"小說/P",privateMirrorApproved:true,versionArchiveApproved:true,extensions:["txt"],preparedReview:true,exactRaw:[r]},entry={path:p,type:"blob",mode:"100644",sha:g,size:10},resolve=(e=entry,policy=[scope])=>v6MirrorScopeJob(e.path,policy,1024,e);
+ ok("fixed SVG bytes are inert raw",resolve().mime==="application/octet-stream");
+ ok("future special revision held",resolve({...entry,sha:"b".repeat(40)})===null);
+ ok("future special path held",resolve({...entry,path:"小說/P/new.svg"})===null);
+ ok("wrong size held",resolve({...entry,size:11})===null);
+ ok("symlink held",resolve({...entry,mode:"120000"})===null);
+ ok("ordinary approved text unaffected",resolve({...entry,path:"小說/P/new.txt"}).mime==="text/plain");
+ ok("unreviewed exact grant rejected",fail(()=>resolve(entry,[{...scope,preparedReview:undefined}])));
+ ok("cross-project grant rejected",fail(()=>resolve(entry,[{...scope,exactRaw:[{...r,path:"小說/Q/a.svg"}]}])));
+ ok("hidden path grant rejected",fail(()=>resolve(entry,[{...scope,exactRaw:[{...r,path:"小說/P/.hidden.svg"}]}])));
+ ok("history guard remains intact",fail(()=>resolve(entry,[{...scope,exactRaw:[{...r,path:"小說/P/99_歷史版本/a.svg"}]}])));
+ ok("exclusion collision rejected",fail(()=>resolve(entry,[{...scope,excludePaths:[p]}])));
+ ok("duplicate exact grant rejected",fail(()=>resolve(entry,[{...scope,exactRaw:[r,r]}])));
+ ok("unsupported exact type rejected",fail(()=>resolve(entry,[{...scope,exactRaw:[{...r,path:"小說/P/a.exe"}]}])));
+ return t;
+}
+
 function novelV6ReviewedMirrorPreflight_(props){
  const input=JSON.parse(props.getProperty("NOVEL_V6_PRIVATE_REVIEW_INPUT")||"null"),w=v6EffectivePrivateControl(props,"NOVEL_V6_RUNTIME_JOBS_BINDING",ScriptApp.getScriptId());
  if(!input||input.ownerApproved!==true||!input.carrier||input.carrier.digest!==V6_REVIEW46_PIN.digest||!w.active||!w.current()||!w.active.reviewCarrier||NovelV5Store.canonical(w.active.reviewCarrier)!==NovelV5Store.canonical(input.carrier))throw Error("V6_REVIEW_ACTIVE_REQUIRED");
@@ -4299,12 +4785,24 @@ function novelV6ReviewedMirrorPreflight_(props){
  if(c.sha!==head||rc.sha!==r.head||rc.tree?.sha!==r.tree)throw Error("V6_REVIEW_GIT_PIN");
  const tree=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1"),reviewed=head===r.head?tree:nsGh_("/git/trees/"+r.tree+"?recursive=1"),quota=novelV5Call_("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota;
  if(tree.sha!==c.tree.sha||nsGh_("/git/ref/heads/main").object.sha!==head||!w.current())throw Error("V6_REVIEW_HEAD_CHANGED");
- const cap=v6ReviewedMirrorCapacity(input,reviewed,tree,head,quota);
+ let cap=v6ReviewedMirrorCapacity(input,reviewed,tree,head,quota);
+ const raw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),current=()=>w.current()&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw;
+ // Only pay for the complete credit scan when the old conservative gate
+ // would stop. A failed scan cannot lower the original capacity requirement.
+ let credit={verifiedBytes:0,verifiedPaths:0};
+ if(cap.status==="CAPACITY_REVIEW"&&raw){
+  const cfg=JSON.parse(raw);
+  credit=novelV6CapacityCredit_(cfg,cap.policy,tree,current);
+  const latest=novelV5Call_("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota;
+  cap=v6ReviewedMirrorCapacity(input,reviewed,tree,head,latest);
+ }
+ if(!current()||nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_REVIEW_HEAD_CHANGED");
+ cap=v6CapacityAfterCredit(cap,credit);
  return {...cap,controlDigest:w.binding.digest};
 }
 function novelV6PreviewReviewedMirror(){
  const p=PropertiesService.getScriptProperties(),retry="NOVEL_V6_REVIEW_CAPACITY_RETRY";if(novelV5ActiveBudget_)throw Error("V6_REVIEW_BUSY");
- const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:30,drive:20,blob:5});novelV5ActiveBudget_=budget;
+ const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:30,drive:150,blob:60});novelV5ActiveBudget_=budget;
  try{const {policy,controlDigest,...out}=novelV6ReviewedMirrorPreflight_(p);return out;}
  catch(e){return {status:e?.v5Deferred?"CAPACITY_DEFERRED":"CAPACITY_REVIEW",activated:false,overall:"PARTIAL"};}
  finally{novelV5ActiveBudget_=null;}
