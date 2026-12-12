@@ -504,9 +504,12 @@ function v6ValidatePrivateActive(S,a,baseRoute,baseJobs,writer){
 function v6EffectivePrivateControl(props,name,writer){
  const activeRaw=props.getProperty(V6_PRIVATE_CONTROL_ACTIVE),baseRaw=props.getProperty(name),isRoute=name==="NOVEL_V6_ROUTE_TABLE_BINDING",isJobs=name==="NOVEL_V6_RUNTIME_JOBS_BINDING";
  const base=JSON.parse(baseRaw||"null");
+ const pending=props.getProperty(V6_PRIVATE_CONTROL_PENDING);
+ if(!activeRaw&&pending&&(isRoute||isJobs))throw Error("V6_CONTROL_PENDING_REVIEW");
  if(!activeRaw||!isRoute&&!isJobs)return {binding:base,active:null,current:()=>props.getProperty(name)===baseRaw&&props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===activeRaw};
- const a=v6ValidatePrivateActive(NovelV5Store,JSON.parse(activeRaw),JSON.parse(props.getProperty("NOVEL_V6_ROUTE_TABLE_BINDING")||"null"),JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_JOBS_BINDING")||"null"),writer);
- return {binding:isRoute?a.route:a.jobs,active:a,current:()=>props.getProperty(name)===baseRaw&&props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===activeRaw};
+ const a=v6ValidatePrivateActive(NovelV5Store,JSON.parse(activeRaw),JSON.parse(props.getProperty("NOVEL_V6_ROUTE_TABLE_BINDING")||"null"),JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_JOBS_BINDING")||"null"),writer),state=JSON.parse(pending||"null");
+ if(!state||state.schema!==1||state.next!==3||state.setupPin!==a.setupPin||NovelV5Store.canonical(state.ids)!==NovelV5Store.canonical([a.route.folderId,a.route.fileId,a.jobs.fileId]))throw Error("V6_CONTROL_ACTIVE_RECEIPT");
+ return {binding:isRoute?a.route:a.jobs,active:a,current:()=>props.getProperty(name)===baseRaw&&props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===activeRaw&&props.getProperty(V6_PRIVATE_CONTROL_PENDING)===pending};
 }
 function v6PrivateControlStep(S,env,plan,input){
  const same=(a,b)=>S.canonical(a)===S.canonical(b),current=()=>env.current()===true;
@@ -544,6 +547,8 @@ function novelV6InstallReviewedPrivateControls(){
  const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),retry="NOVEL_V6_PRIVATE_CONTROL_RETRY",inputKey="NOVEL_V6_PRIVATE_REVIEW_INPUT";
  const idle=()=>!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");
  if(!idle()||novelV5ActiveBudget_)throw Error("V6_CONTROL_NOT_IDLE");
+ const history=novelV6ImportInstalledFreshHistory();
+ if(history.status!=="INSTALL_FRESH_HISTORY_READY_DISABLED")return {status:"PRIVATE_CONTROLS_HISTORY_REQUIRED",overall:"PARTIAL",activated:false};
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw Error("V6_CONTROL_BUSY");
  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:100,drive:160,blob:40});novelV5ActiveBudget_=budget;
  try{
@@ -574,6 +579,6 @@ function testV6PrivateControlInstall(S){
  f=fixture();ok("public or canon paths not compiled",fail(()=>f.run({...input,sources:[{...input.sources[0],relativeFolder:["01_章節"]}]}))&&!f.pending);
  f=fixture();f.live=false;ok("active runtime rejects setup",fail(f.run)&&!f.pending);
  f=fixture();f.finish();const baseR={folderId:"control",fileId:"oldr"},baseJ={folderId:"control",fileId:"oldj"};ok("validate active pair and reject mixed seal",v6ValidatePrivateActive(S,f.active,baseR,baseJ,"writer")===f.active&&fail(()=>v6ValidatePrivateActive(S,{...f.active,routeSeal:{...f.active.routeSeal,fileId:"oldr"}},baseR,baseJ,"writer")));
- const m=new Map([["NOVEL_V6_ROUTE_TABLE_BINDING",JSON.stringify(baseR)],["NOVEL_V6_RUNTIME_JOBS_BINDING",JSON.stringify(baseJ)],[V6_PRIVATE_CONTROL_ACTIVE,JSON.stringify(f.active)]]),props={getProperty:k=>m.get(k)||null};const pair=v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer");ok("same pointer provides both bindings and detects race",pair.binding.fileId==="newroute"&&v6EffectivePrivateControl(props,"NOVEL_V6_RUNTIME_JOBS_BINDING","writer").binding.fileId==="newjobs"&&pair.current());m.delete(V6_PRIVATE_CONTROL_ACTIVE);ok("baseline unchanged and pointer race detected",!pair.current()&&v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer").binding.fileId==="oldr");
+ const m=new Map([["NOVEL_V6_ROUTE_TABLE_BINDING",JSON.stringify(baseR)],["NOVEL_V6_RUNTIME_JOBS_BINDING",JSON.stringify(baseJ)],[V6_PRIVATE_CONTROL_ACTIVE,JSON.stringify(f.active)],[V6_PRIVATE_CONTROL_PENDING,JSON.stringify(f.pending)]]),props={getProperty:k=>m.get(k)||null};const pair=v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer");ok("same pointer provides both bindings and detects race",pair.binding.fileId==="newroute"&&v6EffectivePrivateControl(props,"NOVEL_V6_RUNTIME_JOBS_BINDING","writer").binding.fileId==="newjobs"&&pair.current());m.delete(V6_PRIVATE_CONTROL_ACTIVE);ok("missing pointer after reservation fails closed",!pair.current()&&fail(()=>v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer")));m.delete(V6_PRIVATE_CONTROL_PENDING);ok("pristine baseline still works",v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer").binding.fileId==="oldr");
  return out;
 }
