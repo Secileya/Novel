@@ -1,6 +1,31 @@
 # V6 隔離建置候選｜未部署
 
-## 第四十二批｜舊映射雙路徑安全採納、停用與私人控制草案（現行）
+## 第四十三批｜全新私人鏡像獨立重建、固定舊索引及一次原子導入（現行）
+
+固定源碼 `629df5d550b14421d4f34f3130f1856ad1a08929`；隔離生成及最終回歸證據 `ab62945df86249904a5ed62892900da7b8071a69`。45模組、1389528 UTF16 units；標準 Code.gs SHA256 `4655d7c143fdd0896e1cf5dc0bd65a7768ff7b741a858aa1b9606bca42e07b53`。1515/1515 offline/mock（新增5 placement journal、7 fresh binding、3 live guard），獨立固定差分16/16重新執行。三生成檔已逐檔讀回blob、長度、三變動源模組逐字核對；manifest不變。V3正式、V6 PARTIAL、額外NT$0。
+
+| 分檔 | Git blob | UTF16 units（含標頭） |
+|---|---|---:|
+| Code1.gs | 2d2260d472f1eb5a32cf5a5b1b763cb04e45b018 | 444265 |
+| Code2.gs | 21fee92b4c7f5f438e88058a5fc26eb05c22c3c8 | 451699 |
+| Code3.gs | 407dfcc7208376f0266cde6d62f7b1fa7cf5f184 | 493824 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b | 不變 |
+
+### 真實固定資料與可恢復來源
+
+- 實際重新讀取V3當前索引，快照時間2026-12-12 18:00:07.509台灣，source_commit `b2d706e9d40eab6794f994cfedf9a0b4be7b7a85`、完整Git recursive tree `f08c66d2a604e4c24219e6d8313d362a6ae68b28`，5850含tree、5381 blobs，未截斷。實際5381/5381路徑及SHA完全吻合（0缺索引/過時SHA/額外）。V3記載5147 verified、21待映射、213排除；小說/5116/19/213；反向1492 records、157待核，discovery_complete=false，run CHECKPOINTED。這不是本批5147份原件逐件重驗。舊13組alias仍在索引，26路徑；第41批13份手動修復證據保留，本輪沒有重新下載那些原件。
+- 固定舊索引1,903,132 bytes、SHA256 `42b59578db8b648dd06cb2e3db8e92f507f2961f58c909b23867e1c92ef0b5fa`。真實Drive create-only副本於同步維護區專用私人子目錄「V6_固定舊索引保全_專用私人區」；檔名 `NOVEL_V6_LEGACY_SNAPSHOT_b2d706e_42b59578db8b648d.json`。只移動本批新副本進專用子目錄，不動V3原索引；owner-only、單一父、SHA256/容量、原始下載逐byte及唯一子項均核對。專用區避免把整個維護資料夾當排除範圍。真實私人ID不進公開repo；部署配置可依專用資料夾唯一名稱及固定digest尋找，仍須重核，不用改寫活躍V3索引。
+- 實際5381筆原始索引作fixture，最終候選引擎、真SHA256及mock journal/storage運行：5116歷史映射保全、265不建立活躍歷史指標（其完整原始資料仍在固定快照）、0舊ID活躍位置指標；最初prototype 43次128批，最終改為1次原子收據，重開journal驗證、舊模式回退拒絕、重跑0新增journal物件。非實際全庫雲端搬遷。完整證據 acceptance_43_fresh_migration.json。
+
+### 跨根遷移候選
+
+- 選擇保留V3原布局，V6新隔離鏡像以現行授權Git內容create-only重建；原生/歷史/Drive-only仍由各自保全流程處理。不同根的舊Drive ID僅作固定歷史來源證據，永不直接採納為新鏡像目的地。原同鏡像歷史模式及alias採納留存，絕不無條件忽略現役目標的缺失警告。
+- 新 `novelV6BindFreshLegacySnapshot()`，私有script property `NOVEL_V6_FRESH_LEGACY_INPUT`（mode=FRESH_MIRROR_REBUILD、ownerApproved、fileId、folderId、digest、bytes、sourceCommit、total）。僅在全新installer READY、三階段pin、無trigger/health、owner-only標記祖先、空目標、空密封placement journal及精確固定原始快照下建立immutable target-bound authorization及讀回binding。sourceCommit、total及digest精確核對；異版、既有鏡像、跨root、已有其他journal資料、改綁及無批准均拒絕。尚未執行真實GAS或安裝此property。
+- 既有LEGACY lane按模式導入；fresh模式保留全原始快照作detached history，只提交一個全量驗證原子receipt，不生成外部ID活躍位置指標；後續讀取receipt及provider metadata/sha256Checksum、owner-only、父位置、穩定version，免重下載完整JSON。實際鏡像grant每次仍重驗該快照及既有授權，快照缺失/異版/擴權/移位不放行；新鏡像一旦產生的觀察及意圖仍按原缺失/衝突保護。未降低G2D實際內容及目標位置讀回硬閘門。
+- 仍需實作一次部署的私有配置安裝/持久授權整合、明確來源路由與鏡像範圍核定，確認新鏡像空間/配額並編排真實全量create-only重建與保全；不因snapshot或程式完成就宣布已遷移。需處理21待映射、157待核及未掃描來源，完成批量差分、閱讀品質、其餘真實隔離驗收與切換/回退。作者最後部署，現在不需操作。未修改V3程式/正式trigger/Canon/OAuth/公開權限。
+
+
+## 第四十二批｜舊映射雙路徑安全採納、停用與私人控制草案（歷史）
 
 固定源碼 d2c322622b70589c3426a45f1aeb64394e841303；隔離生成及回歸證據 6b80f7636cae9c56a01e90d61459739dc52a5674。45模組、1371987 UTF16 units，標準 Code.gs SHA256 e0a84ff509e301848eda2fa153bf2547cfd8cb1c03ad4e0b33634a2b46c41bd7。三生成檔含標頭 434262/451699/486286 units；manifest不變。1500/1500 offline/mock；其中新增完整 placement 74、placement journal 43（含新增alias相關9項，其餘原有但本次納入完整回歸），pause 9。另獨立私人配置草案12/12；第41批獨立差分16/16未重跑。V3正式、V6 PARTIAL、額外NT$0。
 
