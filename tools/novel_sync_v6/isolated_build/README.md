@@ -1,6 +1,22 @@
 # V6 隔離建置候選｜未部署
 
-## 第四十四批｜固定私人快照自動定位、可續跑安裝入口與容量預檢（現行）
+## 第四十五批｜私人精確來源控制安裝及雙控制原子切換（現行）
+
+固定源碼 `2d0d5487bcfecb2fb3b8ad4e8a8f68638177a166`；生成及讀回回歸證據 `8be6da52b0ac4e46e6202a1bbdfa5ab87d209973`；45模組、1427643 UTF16 units；標準Code.gs SHA256 `ad96c35a8e4f75adfc31685cfaa60314805c88d643839a8615ce8a9805bf4348`；1547/1547 offline/mock（1531+16）。三生成分檔逐字核對變動源模組、SHA256重驗與全回歸；manifest不變。V3正式、V6 PARTIAL、額外NT$0。
+
+| 分檔 | Git blob | UTF16 units（含標頭） |
+|---|---|---:|
+| Code1.gs | 14d12dae6b848daf7e286395db964cee2df262fd | 444506 |
+| Code2.gs | 6543147d037452002f096310cd7929c6c342455f | 452059 |
+| Code3.gs | 321fc9e0895cebfba77677ecfec481c9b06ae371 | 531338 |
+
+- 新 `novelV6InstallReviewedPrivateControls()`，僅允許READY封印、disabled無runtime health/trigger、固定歷史完整收據的全新候選，使用私有 `NOVEL_V6_PRIVATE_REVIEW_INPUT` JSON（第42批review input schema及ownerApproved=true；空初始routes/jobs；1–20份已審私人My Drive根Docs；仍受Script Properties單值容量限制）。不猜來源ID。重新核對單一父、owner-only、來源名稱、未修改mtime、provider metadata/version、重新匯出TXT原始bytes及Git blob SHA1。編譯與第42批草案同規則：精確file路由、unselected非正史保全、NATIVE_TEXT/NATIVE_DOCX與native evidence自動工作；無公開scope、無公開placement、無Canon升格。
+- 分配新私有子目錄及兩份JSON的三個預留ID；持久pending pin/游標、create-only、實際位置/權限/標記/bytes讀回。中斷後重跑固定ID、不覆寫原初控制。兩個控制檔均驗證、來源再次核對後，以單一Script Property `NOVEL_V6_PRIVATE_CONTROL_ACTIVE` 同時提交route/jobs指標與route seal；原初始化properties、scope及bootstrap/native/reading pins保持原狀。runtime及route reader只在完整收據及雙指標相符時使用新控制；固定digest、父位置、讀回期間pointer不變。pending無active時阻擋路由、工作讀取、runtime tick與安裝schedule，不自動回退到空白配置。完成後仍disabled。
+- 新16項offline/mock覆蓋單一指標提交、lost-response重跑、來源變更、輸入改pin、檔案變造、權限選擇、舊初始化不變、混合seal、父目錄與中斷fail-closed。第42批實際私人review input附件本輪在可用conversation/library檔案未找到，保留前批紀錄，不推測ID、不重建三份實際草案、不安裝任何實際控制。新增程式是未部署候選；未真實GAS執行、無V3/正式trigger/Canon/公開權限改變。
+- 下一施工：恢復/重新查核第42批私人review input（或以原始證據安全重建），建立不需逐份手填的私人配置供應/部署整合；加入正式private mirror scope的已審範圍與全庫分批重建配置、容量門檻及驗收。第44批容量仍CAPACITY_UNKNOWN；21待映射、157反向待核為第43批固定值，未重新掃描。全庫及兩GOAL/QUALITY gates仍未完成；作者最終部署，目前不需操作。
+
+
+## 第四十四批｜固定私人快照自動定位、可續跑安裝入口與容量預檢（歷史）
 
 源碼 `a485023ad0f45aa6ced69c197150ead8362a51ad`；隔離分檔及讀回回歸證據 `80553bdfd62f467d7ac4be852c0b4091d82f5e4d`；45模組、1405998 UTF16 units；標準Code.gs SHA256 `b2e973451e1e438285e5190342056ac9829ada83c94c1027bf6a398cfbc29edc`。1531/1531 offline/mock（1515+16），實際Git生成檔讀回後重新執行完整回歸。前批獨立差分16及私人草案12未重跑。manifest不變。V3正式、V6 PARTIAL、額外NT$0。
 
