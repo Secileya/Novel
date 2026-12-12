@@ -1,5 +1,23 @@
 # V6 隔離建置候選｜未部署
 
+## 第三十九批 E｜OWNER 持續閱讀授權（現行，尚未完成39-E全部目標）
+
+固定源碼：07a766af228b66e0912c69c8b4032f99dd16dff9。固定隔離生成：7951033b70324daa75322d2fccb736c0ed3f6c37。44模組、1299689 UTF16 units、標準 Code.gs SHA256 2d17817ed050252dc8701fb290d0db378e81cf5e481aecc607875613a595dcc2。新增兩必要symbol；分檔含標頭 424658/443274/432017 units。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | bf387cc981d8dcae9b85f4a257e236ec85d851be |
+| Code2.gs | 8d6f8d5c5810fb363b8aff84841ff2ba96bac294 |
+| Code3.gs | c0f96c43da74c2e30e8235009f6a186ccc1737a9 |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+- runtime jobs control可選 nativeReadingFollowOwners（每筆沿既有閱讀grant欄位，sourceKind=OWNER、sourceVersion=CURRENT），必須同時具現行明確 nativeSources privateApproved=true 原件授權。OWNER既有精確版本grant不得與同sourceId持續grant混用；SHARED只保留精確版本授權；不自動新增批准、不授予公開權限。新規則只有雙重明確排程批准後可執行，不開放直接單次API以CURRENT繞過。
+- 實際候選排程選擇CURRENT，worker核對原件ID、名稱、唯一父資料夾、Google Docs MIME、版本、可下載、ownedByMe、非shared、非trashed、非shared drive、唯一owner權限與排除ID。只以核定來源當前實際版本形成精確grant；每次既有current/fresh守門重解此grant，來源版本、授權或位置改變停止；既有immutable evidence/readback及新版本不同edition規則不變。無自動來源寫入、原件移動或共享權限變更。排程僅依實際已解析版本與已驗收收據相符計成功，不洩漏原件識別碼。
+- 39-D標準生成SHA256與abc標準向量重核成功，僅替換完全吻合的native_reading.gs生成片段；同步build.cjs、verify_isolated.cjs。完整回歸兩次皆1321/1321（1300+21 owner-follow）。原子source/build commit及dev ref lease更新；固定HEAD三生成檔全讀回，與新源碼逐字對應、三blob/長度/兩新symbol核對。證據：acceptance_39e_owner_follow.json。尚未驗證真實Google服務時間/配額、OWNER變動及閱讀入口雲端更新；未聲稱真實GAS執行或全庫完成。
+- 未修改V3正式部署、Drive原稿、正式trigger、OAuth、正式權限或Canon；額外NT$0。Apps Script專用免費安裝/執行介面仍未發現；本輪沒有使用計費瀏覽器。下一步優先完成穩定閱讀入口隨合法版本更新、真實隔離Apps Script運行及差分驗收；不要把此子批視為完整39-E。
+
+## 第三十九批 D（歷史建置）
+
 固定源碼：7ecf4bc0a071f1c006292bcd6b427942d98db536。第三十九批 D：私人共享原生文件附件/修訂覆蓋持久聚合、長批次恢復、安全報表、排程接線與最大頁預算驗證。V3 正式、V6 PARTIAL、額外 NT$0。未部署或執行真實 Apps Script、未初始化雲端 V6 journal、未安裝 trigger。
 
 | 分檔 | Git blob |
@@ -11,7 +29,7 @@
 
 固定生成 5af9e41f51c98cc072e93996073561af3d77ce29。44 模組、1293317 UTF16 units、標準 Code.gs SHA256 0bd9ee731e258605a36749639618b202919d9442d395d78994d385d52a8f1426。分檔含標頭 424658 / 443274 / 425645 units，切點 native_evidence.gs、legacy_repair.gs，重新平衡三檔以降低單檔工具限制；合併標準正文逐字不變。重驗39-C SHA256及標準向量、完整tree比對只改runtime.gs/shared_evidence_coverage.gs，其餘42沿已核驗生成正文。依build transform精確替換，68必要symbol驗證，Git data原子commit及HEAD確認，固定commit三檔全讀回、兩個變動模組源碼逐字核對、重算SHA256並重跑verifyV6Generated，1300/1300相關offline/mock（1249＋45 sharedEvidenceCoverage＋6 runtime）。非實際Node CLI或GAS驗收。
 
-## 第三十九批 D（現行）
+## 第三十九批 D（歷史）
 
 - f036dac3245586d6dc23e1dbb26ad52681fef224：持久化v6SharedCoverageStep，沿既有owner-only transfer journal folder、獨立v6_shared_coverage namespace及binding seal、16-shard immutable checkpoint；一筆active row對應已核准source/version/bundle，儲存approval digest/revision、不可變evidence pointer/revision、pin、頁次、明確分母、分類計數、時間窗、hash chain及phase。讀取真實收據位元組、目標owner-only、位置/版本/雜湊核對，不寫來源或原生evidence journal。無現存雙重密封evidence journal不啟動；runtime/inventory同時批准sharedCoverageInitializeApproved:true才可初次初始化，partial seal拒絕。輪轉cursor和頁結果同一checkpoint transaction，讀回核對。續頁固定歷史evidence pointer、當前授權及seal，避免不相關新增收據使長批次飢餓；每頁實際檢查目標物件，結果只是各頁觀測時間窗而非同時全庫新鮮證明。未核准來源不讀。
 - 3f4cb76fdee0fa876f0f05238e534ef5abaedc35：新增SHARED_COVERAGE lane，既有runtime公平輪轉、75秒logical budget（180 fetch/300 drive/180 blob，非Google官方quota），不新增trigger。runtime/inventory均需sharedMetadataApproved、sharedVisibilityApproved、sharedPreservationApproved、sharedCoverageApproved:true，明確lane，原有enabled/isolated及setup守門。sharedCoveragePageSize預設2，範圍1..8；sharedCoverageRecheckHours預設24，範圍1..168。個別job review不餓死其他來源，provider cooldown仍lane級。health只保留bounded counters、snapshotAdvanced/historyOnly，currentSourceVerified/attachmentsVerified/revisionHistoryVerified固定false，不含ID、正文、路徑或收據。
