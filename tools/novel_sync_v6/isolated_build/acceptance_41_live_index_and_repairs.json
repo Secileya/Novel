@@ -1,0 +1,280 @@
+{
+  "summary": {
+    "status": "PARTIAL",
+    "sourceCommit": "3622d34c7c2401f19c95ac5de57e14eba4aaa729",
+    "treeSha": "34b9c3c002447731b7399284a8aa15ef1a06d61d",
+    "generatedAt": "2026-12-12T08:20:06.972Z",
+    "treePaths": 5375,
+    "indexPaths": 5375,
+    "indexMatches": true,
+    "missingIndex": 0,
+    "staleIndex": 0,
+    "extraIndex": 0,
+    "counts": {
+      "VERIFIED_DRIVE": 5153,
+      "DRIVE_MAPPING_PENDING": 9,
+      "EXCLUDED_DERIVED_OR_HISTORY": 213
+    },
+    "novelCounts": {
+      "VERIFIED_DRIVE": 5121,
+      "EXCLUDED_DERIVED_OR_HISTORY": 213,
+      "DRIVE_MAPPING_PENDING": 8
+    },
+    "verificationCounts": {
+      "raw_bytes_git_sha1_readback": 5125,
+      "native_office_export_git_sha1_readback": 1,
+      "native_text_export_git_sha1_readback": 17,
+      "exact_source_bytes_embedded_with_sha_header": 10
+    },
+    "aliasGroups": 13,
+    "aliasEntries": 26,
+    "aliasDifferentBlob": 0,
+    "independentObservedPaths": 13,
+    "rejectedObservations": 0,
+    "discoveryComplete": false,
+    "pendingReverse": 157,
+    "fullLibraryVerified": false,
+    "automaticSyncVerified": false
+  },
+  "missing": [],
+  "stale": [],
+  "pending": [
+    {
+      "path": "tools/google_drive_mirror/family-source-index.json",
+      "gitBlob": "8594b32fbe1e3906914e4a70600b046532dfd232",
+      "bytes": 56229
+    },
+    {
+      "path": "小說/00_通用寫作規範/通用頂尖長篇小說寫作與去AI味_整合修訂正式版.md",
+      "gitBlob": "4c6a250427861709c3ab6424ad12858d660776a2",
+      "bytes": 43495
+    },
+    {
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "gitBlob": "b154e68590aed0b9af4559a3301f89e80740bd17",
+      "bytes": 184375
+    },
+    {
+      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
+      "gitBlob": "c67bdcb66a4de2fd181846f5548a2a8bdd56f359",
+      "bytes": 38929
+    },
+    {
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "gitBlob": "b97d6a577c6718724665e292e54bd9ab8aa02fa6",
+      "bytes": 1623596
+    },
+    {
+      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+      "gitBlob": "890e1b4af75e3889ede7bbbc4caf929cd3970b01",
+      "bytes": 72569
+    },
+    {
+      "path": "小說/家庭總檔/31_塞希莉雅復古襯衫魔女神韻與裙袍服裝結構補充.md",
+      "gitBlob": "e2353dd74849ade0fd9be544db2a7f963e9c41b1",
+      "bytes": 11621
+    },
+    {
+      "path": "小說/末世開店玩家線/04_連續性與索引/06_章節續寫索引.md",
+      "gitBlob": "7d4292d491340ab8d7915fffc14325ed7d1de0db",
+      "bytes": 37106
+    },
+    {
+      "path": "小說/末世開店玩家線/04_連續性與索引/15_歷史財務總帳與彈性經濟模型_CH138.md",
+      "gitBlob": "6fabe243f566b262dd5c3c305944cd163eb095fa",
+      "bytes": 27744
+    }
+  ],
+  "aliasGroups": [
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百六十六章_被看見之前.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/166_被看見之前__94fxn02.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百六十四章_回來以後.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/164_回來以後__x1b5r3s.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百六十章_一起走.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/160_一起走__q0t7skj.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十一章_只是一起待著.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/141_只是一起待著__910hjs9.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十七章_從我這裡出去的東西.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/147_從我這裡出去的東西__8hv951d.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十三章_明天醒來，妳還在.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/143_明天醒來，妳還在__z7r11d5.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十九章_答案之後.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/149_答案之後__10nq7sq.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十二章_醒來的時候，她還在.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/142_醒來的時候，她還在__jdwp3p6.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十五章_如果這一步會改變很多事.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/145_如果這一步會改變很多事__nf3h9wt.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十八章_我願意讓它帶著什麼出去.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/148_我願意讓它帶著什麼出去__556wwmm.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十六章_想做給妳.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/146_想做給妳__1fsqzz6.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十四章_想再多待一下.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/144_想再多待一下__xnsh9b4.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    },
+    {
+      "paths": [
+        "小說/都市世界觀（正史與分支）/01_正史章節/第一百四十章_不用一次說完.md",
+        "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/140_不用一次說完__qzffm9j.txt"
+      ],
+      "indexedPaths": 2,
+      "sameBlob": true,
+      "observedDistinctPaths": 1,
+      "unresolvedLocationPaths": 1,
+      "indexRemainsAliased": true
+    }
+  ],
+  "observed": [
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/140_不用一次說完__qzffm9j.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/141_只是一起待著__910hjs9.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/142_醒來的時候，她還在__jdwp3p6.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/143_明天醒來，妳還在__z7r11d5.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/144_想再多待一下__xnsh9b4.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/145_如果這一步會改變很多事__nf3h9wt.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/146_想做給妳__1fsqzz6.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/147_從我這裡出去的東西__8hv951d.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/148_我願意讓它帶著什麼出去__556wwmm.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/149_答案之後__10nq7sq.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/160_一起走__q0t7skj.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/164_回來以後__x1b5r3s.txt",
+    "小說/都市世界觀（正史與分支）/06_Discord原文恢復_20261126/原文/166_被看見之前__94fxn02.txt"
+  ],
+  "rejected": [],
+  "evidenceScope": "Live fixed V3 index + full fixed Git tree. Repaired copies separately downloaded and hashed, correct archive parent and nonshared status observed. Original canonical chapter source files retained. No automatic adoption or full library readback claimed.",
+  "metadataInventory": {
+    "myDriveRootDirect": 119,
+    "myDriveRootFolders": 8,
+    "novelProjectRootDirect": 31,
+    "novelProjectRootFolders": 18,
+    "maintenanceDirect": 34,
+    "maintenanceFolders": 3,
+    "recursiveComplete": false
+  },
+  "actualRepair": {
+    "files": 13,
+    "bytes": 179038,
+    "sourceAndCopyReadbackBothVerified": true,
+    "archiveLocationVerified": true,
+    "sourceMovedOrOverwritten": false,
+    "oldIndexModified": false
+  },
+  "reverseCounts": {
+    "totalRecords": 1492,
+    "sourceReview": 157,
+    "pendingDisposition": {
+      "activeRoute": 3,
+      "archiveOriginal": 0,
+      "recoveryEvidence": 88,
+      "unclassified": 66
+    }
+  },
+  "testCount": 16,
+  "auditSourceBlob": "ad679bbbcdd70a92a5d74bdd6e7c55601c996726",
+  "note": "Actual index/tree audit and copy readback performed before last stricter duplicate-observation regression; same unique observations unaffected."
+}
