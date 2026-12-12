@@ -263,3 +263,55 @@ function testV6InstallAcceptance(S){
  f=fixture();f.b={fileId:"foreign"};ok("foreign fixture binding rejected",fails(()=>f.step())&&f.writes===0);
  return out;
 }
+
+/* Owner-run fresh target only. Fixed snapshot is a private history source,
+ * never the mirror. Keep V3 and all original IDs unchanged. No triggers. */
+function v6FreshLegacyInput(input,b){
+ const id=v6SharedFileId,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
+ if(!input||input.ownerApproved!==true||input.mode!=="FRESH_MIRROR_REBUILD"||!id(input.fileId)||!id(input.folderId)||!hex(input.digest)||!sha(input.sourceCommit)||!Number.isSafeInteger(input.total)||input.total<1||input.total>50000||!Number.isSafeInteger(input.bytes)||input.bytes<2||input.bytes>8*1024*1024||!b||b.isolated!==true||new Set([input.fileId,input.folderId,b.rootId,b.mirrorId,b.journalFolderId]).size!==5)throw Error("V6_FRESH_LEGACY_INPUT");
+ return {mode:input.mode,ownerApproved:true,writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,fileId:input.fileId,folderId:input.folderId,digest:input.digest,bytes:input.bytes,sourceCommit:input.sourceCommit,total:input.total};
+}
+function v6BindFreshLegacyStep(S,env,b,input){
+ const binding=v6FreshLegacyInput(input,b),same=(a,z)=>S.canonical(a)===S.canonical(z);
+ if(!env.current()||!env.emptyTarget())throw Error("V6_FRESH_LEGACY_TARGET");
+ const prior=env.binding();
+ if(prior&&!same(prior,binding))throw Error("V6_FRESH_LEGACY_BINDING_CONFLICT");
+ const snap=env.snapshot(binding),ix=JSON.parse(snap.text);
+ if(snap.digest!==binding.digest||ix.schema!==1||ix.repository!=="Secileya/Novel"||ix.source_commit!==binding.sourceCommit||!Array.isArray(ix.entries)||ix.entries.length!==binding.total)throw Error("V6_FRESH_LEGACY_SNAPSHOT_PIN");
+ if(!env.current()||!env.emptyTarget()||!same(env.binding(),prior))throw Error("V6_FRESH_LEGACY_CHANGED");
+ if(env.authorize(binding)!==true)throw Error("V6_FRESH_LEGACY_AUTH");
+ if(!env.current()||!env.emptyTarget()||!same(env.binding(),prior))throw Error("V6_FRESH_LEGACY_CHANGED");
+ if(!prior)env.bind(binding);
+ if(!same(env.binding(),binding))throw Error("V6_FRESH_LEGACY_BIND_READBACK");
+ return {status:"FRESH_LEGACY_BOUND_DISABLED",overall:"PARTIAL",activated:false,historyOnly:true,activeLocationHints:0,total:binding.total};
+}
+function novelV6BindFreshLegacySnapshot(){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),retry="NOVEL_V6_FRESH_LEGACY_RETRY",inputKey="NOVEL_V6_FRESH_LEGACY_INPUT",bindingKey="NOVEL_V6_LEGACY_INDEX_BINDING";
+ if(novelV5ActiveBudget_)throw Error("V6_FRESH_LEGACY_BUSY");
+ const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:45,drive:100,blob:20});novelV5ActiveBudget_=budget;
+ try{
+  const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_INSTALL_STATE","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_READING_SETUP_PROGRESS",inputKey],raw=names.map(k=>p.getProperty(k)),x=raw.map(v=>JSON.parse(v||"null")),setup={config:x[0],inventory:x[1],controls:{jobs:x[2],route:x[3],scope:x[4]}},root=()=>novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id,digestBytes=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join(""),digest=s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes()),b=setup.config?.bindings?.placement;
+  const current=()=>!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH")&&names.every((k,i)=>p.getProperty(k)===raw[i])&&root()===b.rootId;
+  v6InstallAcceptancePlan(S,setup,x[5],{base:x[6],native:x[7],reading:x[8]},digest,writer,root());
+  const journal=buildV6PlacementJournal(S,novelV5PrivateIO_(b.journalFolderId,writer),b);
+  return journal.lock(()=>{
+   if(!current())throw Error("V6_FRESH_LEGACY_CHANGED");
+   const meta=id=>novelV5Call_("drive",()=>Drive.Files.get(id,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId,appProperties",supportsAllDrives:true})),ownerOnly=id=>{const r=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!r.nextPageToken&&r.permissions?.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner");};
+   const emptyTarget=()=>{let parent=b.rootId;for(const a of b.anchor){const m=meta(a.id);if(m.id!==a.id||m.name!==a.name||m.mimeType!=="application/vnd.google-apps.folder"||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.parents?.length!==1||m.parents[0]!==parent||m.appProperties?.novelV6Writer!==writer||m.appProperties?.novelV6Derived!=="INSTALL_LAYOUT"||!ownerOnly(a.id))return false;parent=a.id;}const r=novelV5Call_("drive",()=>Drive.Files.list({q:"'"+b.mirrorId+"' in parents",pageSize:1,fields:"nextPageToken,incompleteSearch,files(id)",spaces:"drive"}));return !r.nextPageToken&&r.incompleteSearch!==true&&Array.isArray(r.files)&&r.files.length===0;};
+   return v6BindFreshLegacyStep(S,{current,emptyTarget,binding:()=>JSON.parse(p.getProperty(bindingKey)||"null"),snapshot:binding=>readV6LegacySnapshot({held:journal.isHeld,writerId:()=>writer,meta,ownerOnly,read:id=>{const raw=novelV5Call_("blob",()=>DriveApp.getFileById(id).getBlob()),bytes=raw.getBytes();return {text:raw.getDataAsString("UTF-8"),bytes:bytes.length,digest:digestBytes(bytes)};},digestText:digest},binding),authorize:x=>journal.authorizeFreshLegacy(x),bind:x=>p.setProperty(bindingKey,JSON.stringify(x))},b,x[9]);
+  });
+ }catch(e){return {status:e?.v5Deferred?"FRESH_LEGACY_DEFERRED":"FRESH_LEGACY_REVIEW",reason:/^V6_FRESH_LEGACY_[A-Z_]+$/.test(e?.message||"")?e.message:"PRIVATE_MIGRATION_REVIEW",overall:"PARTIAL",activated:false};}
+ finally{novelV5ActiveBudget_=null;}
+}
+function testV6FreshLegacyBinding(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fails=f=>{try{f();return false;}catch(e){return true;}},b={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",isolated:true},input={ownerApproved:true,mode:"FRESH_MIRROR_REBUILD",fileId:"file",folderId:"folder",digest:"a".repeat(64),sourceCommit:"b".repeat(40),total:1,bytes:150},snap={digest:input.digest,text:JSON.stringify({schema:1,repository:"Secileya/Novel",source_commit:input.sourceCommit,entries:[{}]})};
+ function fixture(){const f={live:true,empty:true,bound:null,auth:null,snap,binds:0};const e={current:()=>f.live,emptyTarget:()=>f.empty,binding:()=>f.bound,snapshot:()=>f.snap,authorize:x=>{f.auth=x;return true;},bind:x=>{f.binds++;f.bound=x;}};f.step=(i=input)=>v6BindFreshLegacyStep(S,e,b,i);return f;}
+ let f=fixture();ok("exact private snapshot binding only",f.step().status==="FRESH_LEGACY_BOUND_DISABLED"&&f.bound.mirrorId===b.mirrorId&&f.binds===1);
+ ok("same binding reruns without rewriting property",f.step().status==="FRESH_LEGACY_BOUND_DISABLED"&&f.binds===1);
+ f=fixture();f.empty=false;ok("nonempty target rejected",fails(()=>f.step())&&!f.auth);
+ f=fixture();f.live=false;ok("changed setup rejected",fails(()=>f.step())&&!f.auth);
+ f=fixture();ok("no approval or cross-target snapshot",fails(()=>f.step({...input,ownerApproved:false}))&&fails(()=>f.step({...input,folderId:"mirror"})));
+ f=fixture();f.snap={...snap,digest:"c".repeat(64)};ok("snapshot digest mismatch rejected",fails(()=>f.step())&&!f.auth);
+ f=fixture();f.step();ok("binding cannot be replaced",fails(()=>f.step({...input,fileId:"new"}))&&f.binds===1);
+ return out;
+}
