@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source e86a71bab34a741e8bae3750f5db176d7ac7b12f. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source ec457015699174a5d77d9d359d5e832d99373566. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -1716,6 +1716,10 @@ function verifyV6FreshBytes(env,job,head){
   base.formatEvidence=v6RepresentationEvidence(env,{kind:"NATIVE_ROUTE_TEXT",path,blob:base.git.blob,git:gitBytes,other:raw});
  }
  base.freshByteReadback=!!(base.routeComparison||base.stageComparison||base.mirrorComparison);
+ const readingBytes=job.kind==="MIRROR"&&base.mirrorComparison==="MIRROR_BYTES_EQUAL"?mirrorBytes:job.kind==="ROUTE"&&base.stageComparison==="STAGE_SOURCE_BYTES_EQUAL"&&base.stage?.receiptMatches===true?stageBytes:null;
+ const readingIdentity=job.kind==="MIRROR"?base.mirror:base.stage;
+ if(readingBytes&&v6ReadingMime50(base.mime))base.reading=v6ReadingProbe50(env,readingBytes,base.mime,readingIdentity);
+ if(env.authorized()!==true||env.head()!==head){delete base.reading;delete base.nativeMirror;delete base.formatEvidence;return invalid("BYTE_AUDIT_AUTHORITY_OR_HEAD_CHANGED");}
  return out(base.routeComparison||base.mirrorComparison||(job.kind==="ROUTE"?gitStatus:mirrorStatus)||"BYTE_AUDIT_REVIEW",{gitStatus,stageStatus:job.kind==="ROUTE"?stageStatus:null,mirrorStatus,observed:true});
 }
 
@@ -1734,7 +1738,7 @@ function v6ByteAuditHead(S,io,b){
 }
 function v6ValidateByteAuditResult(r,job=null,head=null){
  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),blob=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),token=x=>typeof x==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(x),keys=(x,allowed)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).every(k=>allowed.includes(k)),measure=(x,extras=[])=>keys(x,["sha256","bytes",...extras])&&hex(x.sha256)&&Number.isSafeInteger(x.bytes)&&x.bytes>=0&&x.bytes<=8*1024*1024;
- if(!keys(r,["authority","overall","kind","path","gitCommit","sourceId","sourceVersion","representation","mime","source","git","stage","mirror","routeComparison","stageComparison","mirrorComparison","freshByteReadback","publicationAuthority","nativeBundleComplete","status","gitStatus","stageStatus","mirrorStatus","observed","nativeMirror","formatEvidence"])||r.authority!=="PRIVATE_BYTE_DIAGNOSTIC_ONLY"||r.overall!=="PARTIAL"||r.publicationAuthority!=="NOT_ASSESSED"||r.nativeBundleComplete!==false||!["ROUTE","MIRROR"].includes(r.kind)||typeof r.path!=="string"||!r.path.startsWith("小說/")||r.path.length>1800||!blob(r.gitCommit)||!token(r.status)||typeof r.mime!=="string"||typeof r.freshByteReadback!=="boolean"||typeof r.observed!=="boolean")throw Error("V6_BYTE_AUDIT_RESULT");
+ if(!keys(r,["authority","overall","kind","path","gitCommit","sourceId","sourceVersion","representation","mime","source","git","stage","mirror","routeComparison","stageComparison","mirrorComparison","freshByteReadback","publicationAuthority","nativeBundleComplete","status","gitStatus","stageStatus","mirrorStatus","observed","nativeMirror","formatEvidence","reading"])||r.authority!=="PRIVATE_BYTE_DIAGNOSTIC_ONLY"||r.overall!=="PARTIAL"||r.publicationAuthority!=="NOT_ASSESSED"||r.nativeBundleComplete!==false||!["ROUTE","MIRROR"].includes(r.kind)||typeof r.path!=="string"||!r.path.startsWith("小說/")||r.path.length>1800||!blob(r.gitCommit)||!token(r.status)||typeof r.mime!=="string"||typeof r.freshByteReadback!=="boolean"||typeof r.observed!=="boolean")throw Error("V6_BYTE_AUDIT_RESULT");
  if(r.kind==="ROUTE"?(!id(r.sourceId)||!ver(r.sourceVersion)||!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(r.representation)||r.mirror!==null||r.mirrorComparison!==null):(r.sourceId!==null||r.sourceVersion!==null||r.representation!=="DIRECT"||r.source!==null||r.stage!==null||r.routeComparison!==null||r.stageComparison!==null))throw Error("V6_BYTE_AUDIT_RESULT_KIND");
  if(r.source!==null&&!measure(r.source)||r.git!==null&&(!measure(r.git,["blob","mode"])||!blob(r.git.blob)||!["100644","100755"].includes(r.git.mode))||r.stage!==null&&(!measure(r.stage,["objectId","version","receiptSha256","receiptMatches"])||!id(r.stage.objectId)||!ver(r.stage.version)||!hex(r.stage.receiptSha256)||typeof r.stage.receiptMatches!=="boolean")||r.mirror!==null&&(!measure(r.mirror,["objectId","version","parentId"])||!id(r.mirror.objectId)||!ver(r.mirror.version)||!id(r.mirror.parentId)))throw Error("V6_BYTE_AUDIT_RESULT_MEASUREMENT");
  function pair(c,a,b,equal,diffs){if(c===null)return true;return !!(a&&b&&[equal,...diffs].includes(c)&&(c!==equal||a.sha256===b.sha256&&a.bytes===b.bytes));}
@@ -1748,6 +1752,7 @@ function v6ValidateByteAuditResult(r,job=null,head=null){
   if(!k||!r.observed||!r.git)throw Error("V6_BYTE_AUDIT_FORMAT_EVIDENCE");
   v6ValidateRepresentationEvidence(r.formatEvidence,r.git,r.nativeMirror||r.mirror||r.source,k);
  }
+ v6ValidateReadingProbe50(r);
  if(job&&(r.kind!==job.kind||r.path!==(job.rep?.path||job.path)||r.sourceId!==(job.source?.id||null)||r.sourceVersion!==(job.source?.version||null)||r.representation!==(job.rep?.key||"DIRECT")||r.mime!==(job.rep?.mime||job.mime)||head&&r.gitCommit!==head||r.git&&r.git.blob!==job.gitEntry?.sha||r.stage&&r.stage.objectId!==job.stage?.objectId))throw Error("V6_BYTE_AUDIT_RESULT_JOB");
  return true;
 }
@@ -1789,7 +1794,7 @@ function buildV6ByteAuditJournal(S,io,b){
  }
  function latest(){const h=head();return h?.ref?{ref:h.ref,record:load(h.ref)}:null;}
  function previous(ref){const r=load(ref);if(!r.previous){if(r.sequence!==1)throw Error("V6_BYTE_AUDIT_CHAIN");return null;}const p=load(r.previous);if(p.sequence!==r.sequence-1)throw Error("V6_BYTE_AUDIT_CHAIN");return {ref:r.previous,record:p};}
- function latestFor(key){const h=head(),entry=h&&index.lookup(h.indexRef||null,h.sequence,key);if(!entry)return null;const r=load(entry.record);if(r.jobKey!==key||r.jobWitness!==entry.witness||r.policyPin!==entry.policyPin||r.sequence!==entry.sequence||r.observedAt!==entry.observedAt||r.result.kind!==entry.kind||r.result.freshByteReadback!==entry.freshByteReadback||v6FreshIndexedClass(r.result)!==entry.classification)throw Error("V6_FRESH_INDEX_EVENT_MISMATCH");return {entry,record:r,authority:"PRIVATE_HISTORICAL_EVIDENCE_ONLY",freshReadbackNow:false};}
+ function latestFor(key){const h=head(),entry=h&&index.lookup(h.indexRef||null,h.sequence,key);if(!entry)return null;const r=load(entry.record);if(r.jobKey!==key||r.jobWitness!==entry.witness||r.policyPin!==entry.policyPin||r.sequence!==entry.sequence||r.observedAt!==entry.observedAt||r.result.kind!==entry.kind||r.result.freshByteReadback!==entry.freshByteReadback||v6FreshIndexedClass(r.result)!==entry.classification||entry.readingClass!==undefined&&entry.readingClass!==v6ReadingClass50(r.result))throw Error("V6_FRESH_INDEX_EVENT_MISMATCH");return {entry,record:r,authority:"PRIVATE_HISTORICAL_EVIDENCE_ONLY",freshReadbackNow:false};}
  function coverage(jobs,pin,denominators,guard,limit,context,witnessFor){const h=head();if(!h)throw Error("V6_BYTE_AUDIT_INITIALIZATION_REQUIRED");return buildV6FreshCoverage(S,io,binding,index).step(h,jobs,pin,denominators,guard,limit,context,witnessFor);}
  function coverageLatest(){const h=head(),r=buildV6FreshCoverage(S,io,binding,index).load()?.record;if(!r)return null;return {authority:"PRIVATE_HISTORICAL_COVERAGE_ONLY",overall:"PARTIAL",freshReadbackNow:false,currentCatalogRechecked:false,indexAdvanced:h?.sequence!==r.indexSequence,record:r};}
  return {init,select,prepare,record,latest,previous,latestFor,coverage,coverageLatest,head};
@@ -1884,7 +1889,7 @@ function novelV6ByteAuditLane_(cfg,budget,coverageOnly=false){
    }};
    return createV6Placement().locate(io,b.placement,path);
   };
-  const env={canonical:S.canonical,maxBytes,writerId:cfg.writerId,privateFolderId:b.transfer.folderId,digestBytes:privateIO.digestBytes,head:git.head,authorized:guard,sourceMeta:id=>privateIO.meta(id,true),ownerOnly,readSource:(m,rep)=>privateIO.readSource(m,rep,{...b.transfer,maxBytes}),privateBindingValid:()=>privateIO.checkBinding(b.transfer),readStage:id=>privateIO.readPrivate(id,{...b.transfer,maxBytes}),locateGit:git.locate,readGit:p=>nsGitBytes_(p.blob),gitBlob:git.gitBlob,locateMirror,readMirror:mirrorIO.readDestination,...(cfg.nativeMirrorTextAuditApproved===true?{readNativeMirror:m=>privateIO.readSource(m,{method:"EXPORT",key:"NATIVE_TEXT",mime:"text/plain"},{...b.transfer,maxBytes})}:{})};
+  const env={canonical:S.canonical,maxBytes,check:()=>budget.check(),writerId:cfg.writerId,privateFolderId:b.transfer.folderId,digestBytes:privateIO.digestBytes,head:git.head,authorized:guard,sourceMeta:id=>privateIO.meta(id,true),ownerOnly,readSource:(m,rep)=>privateIO.readSource(m,rep,{...b.transfer,maxBytes}),privateBindingValid:()=>privateIO.checkBinding(b.transfer),readStage:id=>privateIO.readPrivate(id,{...b.transfer,maxBytes}),locateGit:git.locate,readGit:p=>nsGitBytes_(p.blob),gitBlob:git.gitBlob,locateMirror,readMirror:mirrorIO.readDestination,...(cfg.nativeMirrorTextAuditApproved===true?{readNativeMirror:m=>privateIO.readSource(m,{method:"EXPORT",key:"NATIVE_TEXT",mime:"text/plain"},{...b.transfer,maxBytes})}:{})};
   const measure=job=>{
   let result;
   try{result=verifyV6FreshBytes(env,job,head);}
@@ -2115,6 +2120,76 @@ function testV6ByteAuditCandidates(S,core,format){
  x=fixture();x.table.autoDrive=autoDrive;x.table.autoMirror=autoMirror;for(let i=0;i<1000;i++){const id="history"+i;x.snapshot.ledger.rows[id]={id,status:"UNAVAILABLE_KEEP_HISTORY",epoch:"e"};}
  q=projectionCompare(x);ok("1000 discarded history details preserve complete catalog metadata denominator",q.projection.rows.length===2&&q.catalog.denominators.metadataRows===q.base.plan.rows.length&&q.catalog.denominators.metadataRows>=1002);
  return out;
+}
+
+
+/* 50: independently checked static reading projection, bound to the exact
+ * measured private bytes. Never publish or execute content. No browser claim.
+ * Larger text is paged at line boundaries; overlong lines stay review. */
+function v6ReadingMime50(mime){
+ return ["text/plain","text/markdown","text/csv","text/tab-separated-values","application/json"].includes(mime);
+}
+function v6ReadingProbe50(env,bytes,mime,identity){
+ if(!v6ReadingMime50(mime))return null;
+ if(!bytes||!identity||!Number.isSafeInteger(bytes.length)||bytes.length<0||bytes.length>env.maxBytes||bytes.length!==identity.bytes||env.digestBytes(bytes)!==identity.sha256)throw Error("V6_READING_PROBE_IDENTITY");
+ const base={schema:1,sha256:identity.sha256,bytes:identity.bytes,units:0,pages:0,authority:"PRIVATE_STATIC_PROJECTION_ONLY",renderVerified:false},out=(status,extra={})=>({...base,status,...extra});
+ let raw;
+ try{raw=v6StrictUtf8(bytes);}catch(e){return out("TEXT_ENCODING_REVIEW");}
+ const units=raw.length;
+ if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(raw))return out("TEXT_CONTROL_REVIEW",{units});
+ if(!raw.replace(/^\uFEFF/,"").trim())return out("TEXT_BLANK_REVIEW",{units});
+ const limit=128*1024,renderer=createV6Reading(),parts=[];let pos=0;
+ while(pos<units){
+  let stop=Math.min(units,pos+limit);
+  if(stop<units){
+   // Prefer complete physical lines; never split CRLF or a surrogate pair.
+   let line=Math.max(raw.lastIndexOf("\n",stop-1),raw.lastIndexOf("\r",stop-1));
+   if(line<pos)return out("TEXT_LONG_LINE_REVIEW",{units});
+   stop=line+1;if(raw.charAt(line)==="\r"&&raw.charAt(stop)==="\n")stop++;
+  }
+  parts.push(raw.slice(pos,stop));pos=stop;
+  if(parts.length>128)return out("TEXT_PAGE_LIMIT_REVIEW",{units});
+ }
+ if(parts.join("")!==raw)throw Error("V6_READING_PROBE_PAGES");
+ for(const part of parts){
+  if(env.check)env.check();
+  let rendered;
+  try{rendered=renderer.render(part,{objectId:"static_audit_only",sourceName:"Private static verification",sourceVersion:"1",sha256:identity.sha256,kind:"mixed",roles:[]});}
+  catch(e){if(e?.v5Deferred)throw e;return out("TEXT_STATIC_REVIEW",{units});}
+  if(!rendered.staticAudit?.exactSourceText||!rendered.staticAudit.staticStructureVerified||rendered.staticAudit.sourceUnits!==part.length||rendered.renderVerified!==false)return out("TEXT_STATIC_REVIEW",{units});
+ }
+ return out(parts.length===1?"TEXT_STATIC_EXACT":"TEXT_PAGED_STATIC_EXACT",{units,pages:parts.length});
+}
+function v6ReadingClass50(r){
+ if(!v6ReadingMime50(r.mime))return "NON_TEXT";
+ if(!r.reading)return "TEXT_UNMEASURED";
+ return r.reading.status;
+}
+function v6ValidateReadingProbe50(r){
+ const p=r.reading;if(p===undefined)return true;
+ const m=r.kind==="MIRROR"&&r.mirrorComparison==="MIRROR_BYTES_EQUAL"?r.mirror:r.kind==="ROUTE"&&r.stageComparison==="STAGE_SOURCE_BYTES_EQUAL"&&r.stage?.receiptMatches===true?r.stage:null;
+ const statuses=["TEXT_STATIC_EXACT","TEXT_PAGED_STATIC_EXACT","TEXT_ENCODING_REVIEW","TEXT_CONTROL_REVIEW","TEXT_BLANK_REVIEW","TEXT_LONG_LINE_REVIEW","TEXT_PAGE_LIMIT_REVIEW","TEXT_STATIC_REVIEW"],good=["TEXT_STATIC_EXACT","TEXT_PAGED_STATIC_EXACT"].includes(p?.status);
+ if(!m||!r.observed||!r.freshByteReadback||!v6ReadingMime50(r.mime)||!p||Object.keys(p).sort().join(",")!=="authority,bytes,pages,renderVerified,schema,sha256,status,units"||p.schema!==1||p.authority!=="PRIVATE_STATIC_PROJECTION_ONLY"||p.renderVerified!==false||p.sha256!==m.sha256||p.bytes!==m.bytes||!Number.isSafeInteger(p.units)||p.units<0||p.units>p.bytes||!Number.isSafeInteger(p.pages)||p.pages<0||p.pages>128||!statuses.includes(p.status)||good&&(p.units===0||p.pages===0||p.status==="TEXT_STATIC_EXACT"&&p.pages!==1||p.status==="TEXT_PAGED_STATIC_EXACT"&&p.pages<2)||!good&&p.pages!==0)throw Error("V6_READING_PROBE_RESULT");
+ return true;
+}
+function testV6ReadingProbe50(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},H="a".repeat(64),env={maxBytes:8*1024*1024,digestBytes:()=>H},run=(a,m="text/plain")=>v6ReadingProbe50(env,a,m,{sha256:H,bytes:a.length});
+ ok("traditional Chinese, emoji and CRLF static exact",run([0xef,0xbb,0xbf,0xe7,0xb9,0x81,13,10,0xf0,0x9f,0x98,0x80]).status==="TEXT_STATIC_EXACT");
+ ok("invalid UTF8 never promoted",run([0xc0,0xaf]).status==="TEXT_ENCODING_REVIEW");
+ ok("NUL control held",run([65,0,66]).status==="TEXT_CONTROL_REVIEW");
+ ok("blank text flagged",run([32,13,10]).status==="TEXT_BLANK_REVIEW");
+ ok("HTML-like source escaped in static projection",run([...'<script>&</script>'].map(x=>x.charCodeAt(0))).status==="TEXT_STATIC_EXACT");
+ const long=new Uint8Array(150000);long.fill(65);ok("long single line safely held",run(long).status==="TEXT_LONG_LINE_REVIEW");
+ for(let i=79;i<long.length;i+=80)long[i]=10;
+ ok("large text exact paged projection",run(long).status==="TEXT_PAGED_STATIC_EXACT"&&run(long).pages===2);
+ ok("binary separated from text",run([1,2],"application/octet-stream")===null);
+ ok("wrong source hash rejected",fail(()=>v6ReadingProbe50(env,[65],"text/plain",{sha256:"b".repeat(64),bytes:1})));
+ const p=run([65]),r={kind:"MIRROR",mime:"text/plain",observed:true,freshByteReadback:true,mirrorComparison:"MIRROR_BYTES_EQUAL",mirror:{sha256:H,bytes:1},reading:p};
+ ok("quality proof bound to measured raw bytes",v6ValidateReadingProbe50(r));
+ ok("cannot claim browser rendering",fail(()=>v6ValidateReadingProbe50({...r,reading:{...p,renderVerified:true}})));
+ ok("cannot attach quality proof to unequal mirror",fail(()=>v6ValidateReadingProbe50({...r,mirrorComparison:"MIRROR_BYTES_DIFFER"})));
+ ok("historical missing reading remains unmeasured",v6ReadingClass50({...r,reading:undefined})==="TEXT_UNMEASURED");
+ return t;
 }
 
 

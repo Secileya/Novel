@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source e86a71bab34a741e8bae3750f5db176d7ac7b12f. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source ec457015699174a5d77d9d359d5e832d99373566. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -239,14 +239,14 @@ function buildV6FreshIndex(S,io,binding){
   const r=m.shards[i];if(!r)return {};
   const s=get(r,1024*1024);
   if(s.schema!==1||s.binding!==binding||s.bucket!==i||!s.rows||typeof s.rows!=="object"||Array.isArray(s.rows)||Object.keys(s.rows).length>2048)throw Error("V6_FRESH_INDEX_SHARD");
-  for(const [k,x] of Object.entries(s.rows))if(!hex(k)||bucket(k)!==i||!x||!hex(x.witness)||!hex(x.policyPin)||!int(x.sequence)||x.sequence<1||x.sequence>m.sequence||!int(x.observedAt)||!ref(x.record)||!classes.includes(x.classification)||!["ROUTE","MIRROR"].includes(x.kind)||!["STAGE_EQUAL","STAGE_DIFFERENCE","STAGE_REVIEW","NOT_APPLICABLE"].includes(x.stage)||typeof x.freshByteReadback!=="boolean")throw Error("V6_FRESH_INDEX_ROW");
+  for(const [k,x] of Object.entries(s.rows))if(!hex(k)||bucket(k)!==i||!x||!hex(x.witness)||!hex(x.policyPin)||!int(x.sequence)||x.sequence<1||x.sequence>m.sequence||!int(x.observedAt)||!ref(x.record)||!classes.includes(x.classification)||!["ROUTE","MIRROR"].includes(x.kind)||!["STAGE_EQUAL","STAGE_DIFFERENCE","STAGE_REVIEW","NOT_APPLICABLE"].includes(x.stage)||typeof x.freshByteReadback!=="boolean"||x.readingClass!==undefined&&!v6ValidReadingClass50(x.readingClass))throw Error("V6_FRESH_INDEX_ROW");
   return s.rows;
  }
  function update(oldRef,oldSequence,record,recordRef){
   if(!hex(record.jobKey)||!hex(record.jobWitness)||!hex(record.policyPin)||record.sequence!==oldSequence+1||!ref(recordRef))throw Error("V6_FRESH_INDEX_UPDATE");
   const m=manifest(oldRef,oldSequence),i=bucket(record.jobKey),rows=shard(m,i),r=record.result;
   const stage=r.kind!=="ROUTE"?"NOT_APPLICABLE":r.stageComparison==="STAGE_SOURCE_BYTES_EQUAL"&&r.stage?.receiptMatches?"STAGE_EQUAL":r.stageComparison&&r.stageComparison!=="STAGE_SOURCE_BYTES_EQUAL"?"STAGE_DIFFERENCE":"STAGE_REVIEW";
-  rows[record.jobKey]={witness:record.jobWitness,policyPin:record.policyPin,sequence:record.sequence,observedAt:record.observedAt,record:recordRef,kind:r.kind,classification:v6FreshIndexedClass(r),stage,freshByteReadback:r.freshByteReadback};
+  rows[record.jobKey]={witness:record.jobWitness,policyPin:record.policyPin,sequence:record.sequence,observedAt:record.observedAt,record:recordRef,kind:r.kind,classification:v6FreshIndexedClass(r),stage,freshByteReadback:r.freshByteReadback,...(typeof r.mime==="string"?{readingClass:v6ReadingClass50(r)}:{})};
   if(Object.keys(rows).length>2048)throw Error("V6_FRESH_INDEX_SHARD_CAPACITY");
   const next={...m,sequence:record.sequence,shards:m.shards.slice()};next.shards[i]=put({schema:1,binding,bucket:i,rows},1024*1024);
   return put(next,65536);
@@ -258,7 +258,7 @@ function buildV6FreshIndex(S,io,binding){
   if(!hex(pin)||!int(start)||start>256||!int(limit)||limit<1||limit>16||!Array.isArray(jobs)||jobs.length>100000)throw Error("V6_FRESH_INDEX_PAGE");
   const m=manifest(indexRef,sequence),end=Math.min(256,start+limit),groups=Array.from({length:end-start},()=>[]),seen=new Set();
   for(const j of jobs){if(!hex(j.key)||seen.has(j.key)||!["ROUTE","MIRROR"].includes(j.kind))throw Error("V6_FRESH_INDEX_JOB");seen.add(j.key);const i=bucket(j.key);if(i>=start&&i<end)groups[i-start].push(j);}
-  const counts={},stageCounts={};let processed=0;
+  const counts={},stageCounts={},readingCounts={};let processed=0;
   const add=(m,k)=>m[k]=(m[k]||0)+1;
   for(let i=start;i<end;i++){
    if(!groups[i-start].length)continue;
@@ -267,10 +267,12 @@ function buildV6FreshIndex(S,io,binding){
     const x=rows[j.key],w=x&&witnessFor(j);if(x&&!hex(w))throw Error("V6_FRESH_INDEX_JOB_WITNESS");const matched=x&&x.witness===w&&x.policyPin===pin&&x.kind===j.kind,c=!x?"NOT_INDEXED":!matched?"STALE":x.classification;
     add(counts,j.kind+"_"+c);
     if(j.kind==="ROUTE")add(stageCounts,!x?"NOT_INDEXED":!matched?"STALE":x.stage);
+    const mime=j.kind==="ROUTE"?j.rep?.mime:j.mime,reading=typeof mime!=="string"?"TEXT_SCOPE_UNKNOWN":!v6ReadingMime50(mime)?"NON_TEXT":!matched||!x.readingClass||x.readingClass==="NON_TEXT"?"TEXT_UNMEASURED":x.readingClass;
+    add(readingCounts,j.kind+"_"+reading);
     processed++;
    }
   }
-  return {next:end,processed,counts,stageCounts};
+  return {next:end,processed,counts,stageCounts,readingCounts};
  }
  return {manifest,update,lookup,page,get,put};
 }
@@ -279,7 +281,7 @@ function buildV6FreshCoverage(S,io,binding,index){
  function load(){
   const p=io.head(scope);if(!p)return null;
   const r=index.get(p,65536);
-  if(r.schema!==1||r.binding!==binding||!hex(r.catalogPin)||!int(r.indexSequence)||!int(r.next)||r.next>256||!int(r.processed)||!int(r.total)||r.processed>r.total||r.complete!==(r.next===256)||r.complete&&r.processed!==r.total||!r.counts||!r.stageCounts||!r.denominators||Object.values(r.counts).some(x=>!int(x))||Object.values(r.stageCounts).some(x=>!int(x))||Object.values(r.counts).reduce((a,b)=>a+b,0)!==r.processed)throw Error("V6_FRESH_COVERAGE_RECORD");
+  if(r.schema!==1||r.binding!==binding||!hex(r.catalogPin)||!int(r.indexSequence)||!int(r.next)||r.next>256||!int(r.processed)||!int(r.total)||r.processed>r.total||r.complete!==(r.next===256)||r.complete&&r.processed!==r.total||!r.counts||!r.stageCounts||!r.denominators||Object.values(r.counts).some(x=>!int(x))||Object.values(r.stageCounts).some(x=>!int(x))||Object.values(r.counts).reduce((a,b)=>a+b,0)!==r.processed||r.readingCounts!==undefined&&(Object.entries(r.readingCounts).some(([k,v])=>!int(v)||!["ROUTE_","MIRROR_"].some(prefix=>k.startsWith(prefix)&&v6ValidReadingClass50(k.slice(prefix.length))))||Object.values(r.readingCounts).reduce((a,b)=>a+b,0)!==r.processed))throw Error("V6_FRESH_COVERAGE_RECORD");
   return {pointer:p,record:r};
  }
  function step(current,jobs,pin,denominators,guard,limit=8,context=null,witnessFor=j=>j.witness){
@@ -289,12 +291,12 @@ function buildV6FreshCoverage(S,io,binding,index){
   const prior=load(),old=prior?.record;
   // Keep a fixed index generation during a bounded pass. A newer index
   // does not erase in-progress counts; mark the completed result historical.
-  const restart=!old||old.catalogPin!==catalogPin||old.complete&&old.indexSequence!==current.sequence;
-  const r=restart?{schema:1,binding,catalogPin,indexRef:current.indexRef||null,indexSequence:current.sequence,context,next:0,processed:0,total:jobs.length,counts:{},stageCounts:{},denominators,complete:false}:old;
-  const output=x=>({authority:"PRIVATE_SNAPSHOT_COVERAGE_ONLY",overall:"PARTIAL",freshReadbackNow:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,catalogPin:x.catalogPin,context:x.context||null,indexSequence:x.indexSequence,latestSequence:current.sequence,indexAdvanced:x.indexSequence!==current.sequence,next:x.next,totalBuckets:256,processed:x.processed,total:x.total,complete:x.complete,counts:x.counts,stageCounts:x.stageCounts,denominators:x.denominators});
+  const restart=!old||old.readingCounts===undefined||old.catalogPin!==catalogPin||old.complete&&old.indexSequence!==current.sequence;
+  const r=restart?{schema:1,binding,catalogPin,indexRef:current.indexRef||null,indexSequence:current.sequence,context,next:0,processed:0,total:jobs.length,counts:{},stageCounts:{},readingCounts:{},denominators,complete:false}:old;
+  const output=x=>({authority:"PRIVATE_SNAPSHOT_COVERAGE_ONLY",overall:"PARTIAL",freshReadbackNow:false,publicationAuthority:"NOT_ASSESSED",nativeBundleComplete:false,catalogPin:x.catalogPin,context:x.context||null,indexSequence:x.indexSequence,latestSequence:current.sequence,indexAdvanced:x.indexSequence!==current.sequence,next:x.next,totalBuckets:256,processed:x.processed,total:x.total,complete:x.complete,counts:x.counts,stageCounts:x.stageCounts,readingCounts:x.readingCounts,denominators:x.denominators});
   if(guard()!==true)return {status:"FRESH_COVERAGE_INPUT_CHANGED",overall:"PARTIAL"};
   if(r.complete)return {status:"FRESH_COVERAGE_SNAPSHOT_COMPLETE",coverage:output(r)};
-  const page=index.page(r.indexRef,r.indexSequence,jobs,pin,r.next,limit,witnessFor),merge=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=(n[k]||0)+v;return n;},next={...r,next:page.next,processed:r.processed+page.processed,counts:merge(r.counts,page.counts),stageCounts:merge(r.stageCounts,page.stageCounts),complete:page.next===256};
+  const page=index.page(r.indexRef,r.indexSequence,jobs,pin,r.next,limit,witnessFor),merge=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=(n[k]||0)+v;return n;},next={...r,next:page.next,processed:r.processed+page.processed,counts:merge(r.counts,page.counts),stageCounts:merge(r.stageCounts,page.stageCounts),readingCounts:merge(r.readingCounts,page.readingCounts),complete:page.next===256};
   if(next.processed>next.total||next.complete&&next.processed!==next.total)throw Error("V6_FRESH_COVERAGE_COUNT");
   const ref=index.put(next,65536);
   if(guard()!==true||!same(io.head(scope),prior?.pointer||null))return {status:"FRESH_COVERAGE_INPUT_CHANGED",overall:"PARTIAL"};
@@ -339,6 +341,10 @@ function testV6FreshIndex(S){
  ok("measured mirror identity must agree with current ledger",v6FreshMeasuredIdentityMatches(j,snap,report,rr)&&!v6FreshMeasuredIdentityMatches(j,snap,report,{...rr,mirror:{...rr.mirror,version:"1"}}));
  ok("collision cannot become indexed proof",!v6FreshMeasuredIdentityMatches(j,snap,{driveCount:2,driveIds:["doc","other"]},rr));
  return out;
+}
+
+function v6ValidReadingClass50(x){
+ return ["NON_TEXT","TEXT_SCOPE_UNKNOWN","TEXT_UNMEASURED","TEXT_STATIC_EXACT","TEXT_PAGED_STATIC_EXACT","TEXT_ENCODING_REVIEW","TEXT_CONTROL_REVIEW","TEXT_BLANK_REVIEW","TEXT_LONG_LINE_REVIEW","TEXT_PAGE_LIMIT_REVIEW","TEXT_STATIC_REVIEW"].includes(x);
 }
 
 
@@ -5056,5 +5062,56 @@ function testV6PreservationMargin49(){
  ok("unknown quota remains held",v6ApplyPreservationMargin49({...cap,freeBytes:null},M).status==="CAPACITY_UNKNOWN");
  ok("fixed margin is added once",v6ApplyPreservationMargin49(cap,M).plannedBytes===M+1000);
  let bad=false;try{v6ApplyPreservationMargin49(cap,1);}catch(e){bad=true;}ok("cannot reduce fixed margin",bad);
+ return t;
+}
+
+
+/* 51: distinguish exact private snapshot evidence, static text quality and
+ * the two release hard gates. Neither a counter nor a static render grants
+ * publication, changes V3, or claims full-library coverage. */
+function v6ReleaseAssessment51(c,live){
+ const out={authority:"PRIVATE_RELEASE_DIAGNOSTIC_ONLY",overall:"PARTIAL",status:"RELEASE_BLOCKED",goalGate:"BLOCKED",qualityGate:"BLOCKED",privateMirrorSnapshot:"REVIEW",privateRouteStageSnapshot:"REVIEW",staticTextSnapshot:"REVIEW",fullLibraryVerified:false,renderVerified:false,publicWritesAuthorized:false,v3SwitchAllowed:false,blockers:[]};
+ const n=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),sum=o=>o&&Object.values(o).every(n)?Object.values(o).reduce((a,b)=>a+b,0):null;
+ if(!c||!live||live.currentCatalogRechecked!==true||!hash(live.head)||c.context?.gitCommit!==live.head||c.complete!==true||c.indexAdvanced!==false||c.indexSequence!==c.latestSequence||!n(c.indexSequence)||c.next!==256||c.totalBuckets!==256||!n(c.total)||c.processed!==c.total||sum(c.counts)!==c.total||sum(c.readingCounts)!==c.total){out.blockers.push("CURRENT_COMPLETE_COVERAGE_REQUIRED");return out;}
+ const d=c.denominators;
+ if(!d||!["approvedMirror","approvedRoute","gitPaths","routeRows","unapprovedGitPaths","unapprovedRoute"].every(k=>n(d[k]))||d.approvedMirror+d.approvedRoute!==c.total||d.approvedMirror+d.unapprovedGitPaths!==d.gitPaths||d.approvedRoute+d.unapprovedRoute!==d.routeRows||sum(c.stageCounts)!==d.approvedRoute||Object.entries(c.counts).filter(([k])=>k.startsWith("MIRROR_")).reduce((a,[,v])=>a+v,0)!==d.approvedMirror||Object.entries(c.counts).filter(([k])=>k.startsWith("ROUTE_")).reduce((a,[,v])=>a+v,0)!==d.approvedRoute||Object.entries(c.readingCounts).filter(([k])=>k.startsWith("MIRROR_")).reduce((a,[,v])=>a+v,0)!==d.approvedMirror||Object.entries(c.readingCounts).filter(([k])=>k.startsWith("ROUTE_")).reduce((a,[,v])=>a+v,0)!==d.approvedRoute){out.blockers.push("DENOMINATOR_REVIEW");return out;}
+ const raw=c.counts.MIRROR_RAW_EQUAL||0,stage=c.stageCounts.STAGE_EQUAL||0,qualityGood=Object.entries(c.readingCounts).filter(([k])=>/_(?:TEXT_STATIC_EXACT|TEXT_PAGED_STATIC_EXACT)$/.test(k)).reduce((a,[,v])=>a+v,0),nonText=(c.readingCounts.MIRROR_NON_TEXT||0)+(c.readingCounts.ROUTE_NON_TEXT||0);
+ out.counts={mirrorExpected:d.approvedMirror,mirrorRawEqual:raw,routeStageExpected:d.approvedRoute,routeStageEqual:stage,staticTextExact:qualityGood,nonText,readingReview:c.total-qualityGood-nonText,unapprovedGitPaths:d.unapprovedGitPaths,unapprovedRoute:d.unapprovedRoute};
+ if(d.approvedMirror>0&&raw===d.approvedMirror)out.privateMirrorSnapshot="EXACT_APPROVED_SCOPE_SNAPSHOT";else out.blockers.push("MIRROR_RAW_READBACK_PENDING");
+ if(d.approvedRoute>0&&stage===d.approvedRoute)out.privateRouteStageSnapshot="EXACT_APPROVED_STAGE_SNAPSHOT";else out.blockers.push("ROUTE_STAGE_READBACK_PENDING");
+ if(qualityGood>0&&qualityGood+nonText===c.total)out.staticTextSnapshot="EXACT_APPROVED_TEXT_STATIC_SNAPSHOT";else out.blockers.push("TEXT_STATIC_QUALITY_PENDING");
+ if(d.unapprovedGitPaths||d.unapprovedRoute)out.blockers.push("HELD_SCOPE_DISPOSITION_REQUIRED");
+ if(nonText)out.blockers.push("NON_TEXT_RENDER_OR_FORMAT_ACCEPTANCE_REQUIRED");
+ // The following require independent live evidence not supplied by this
+ // journal. In particular no guessed approval, native bundle or reverse state.
+ out.blockers.push("REVERSE_DISCOVERY_AND_DISPOSITION_REQUIRED","NATIVE_BUNDLE_AND_SHARED_SOURCE_ACCEPTANCE_REQUIRED","BROWSER_AND_READING_ENTRY_ACCEPTANCE_REQUIRED","LIVE_BIDIRECTIONAL_CONFLICT_AND_SWITCH_ACCEPTANCE_REQUIRED");
+ if(out.privateMirrorSnapshot.startsWith("EXACT")&&out.privateRouteStageSnapshot.startsWith("EXACT")&&out.staticTextSnapshot.startsWith("EXACT"))out.status="APPROVED_PRIVATE_SNAPSHOT_READY_RELEASE_BLOCKED";
+ return out;
+}
+function novelV6ReleaseCheckStep51(){
+ const r=novelV6FreshCoverageStep(),c=r.coverage||null;
+ // Only this fresh guarded coverage invocation can supply the current
+ // catalog flag. The result remains snapshot evidence, not a new byte read.
+ const result=v6ReleaseAssessment51(c,{currentCatalogRechecked:!!c&&r.status==="FRESH_COVERAGE_SNAPSHOT_COMPLETE",head:c?.context?.gitCommit||null});
+ return {...result,coverageStatus:r.status,coverageProgress:c?{processed:c.processed,total:c.total,next:c.next,indexAdvanced:c.indexAdvanced}:null};
+}
+function novelV6ReleaseStatus51(){
+ const c=novelV6FreshCoverageLatest();
+ return {authority:"PRIVATE_HISTORICAL_STATUS_ONLY",overall:"PARTIAL",status:"RELEASE_BLOCKED",goalGate:"BLOCKED",qualityGate:"BLOCKED",fullLibraryVerified:false,publicWritesAuthorized:false,v3SwitchAllowed:false,coverage:c?{complete:c.record.complete,processed:c.record.processed,total:c.record.total,indexAdvanced:c.indexAdvanced,counts:c.record.counts,stageCounts:c.record.stageCounts,readingCounts:c.record.readingCounts||null}:null,blockers:["RUN_CURRENT_RELEASE_CHECK","REVERSE_DISCOVERY_AND_DISPOSITION_REQUIRED","LIVE_BIDIRECTIONAL_CONFLICT_AND_SWITCH_ACCEPTANCE_REQUIRED"]};
+}
+function testV6ReleaseAssessment51(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},H="a".repeat(40),live={currentCatalogRechecked:true,head:H},c={context:{gitCommit:H},complete:true,indexAdvanced:false,indexSequence:8,latestSequence:8,next:256,totalBuckets:256,total:3,processed:3,counts:{MIRROR_RAW_EQUAL:2,ROUTE_REVIEW:1},stageCounts:{STAGE_EQUAL:1},readingCounts:{MIRROR_TEXT_STATIC_EXACT:1,MIRROR_NON_TEXT:1,ROUTE_TEXT_PAGED_STATIC_EXACT:1},denominators:{approvedMirror:2,approvedRoute:1,gitPaths:3,routeRows:1,unapprovedGitPaths:1,unapprovedRoute:0}},run=(x=c,y=live)=>v6ReleaseAssessment51(x,y);
+ let r=run();ok("approved exact private snapshots distinguish stage and public route",r.status==="APPROVED_PRIVATE_SNAPSHOT_READY_RELEASE_BLOCKED"&&r.privateRouteStageSnapshot.startsWith("EXACT"));
+ ok("even complete approved scope does not authorize switch",r.goalGate==="BLOCKED"&&r.qualityGate==="BLOCKED"&&!r.publicWritesAuthorized&&!r.v3SwitchAllowed&&!r.fullLibraryVerified);
+ ok("held and binary counts stay visible",r.counts.unapprovedGitPaths===1&&r.counts.nonText===1);
+ ok("stale catalog blocks",run(c,{...live,currentCatalogRechecked:false}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("changed Git head blocks",run(c,{...live,head:"b".repeat(40)}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("advanced index blocks",run({...c,indexAdvanced:true}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("incomplete coverage blocks",run({...c,complete:false}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("wrong reading denominator blocks",run({...c,readingCounts:{MIRROR_TEXT_STATIC_EXACT:1,ROUTE_TEXT_PAGED_STATIC_EXACT:1}}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("missing route stage does not pass",run({...c,stageCounts:{STAGE_REVIEW:1}}).privateRouteStageSnapshot==="REVIEW");
+ ok("wrapper not raw mirror",run({...c,counts:{MIRROR_WRAPPED_PAYLOAD_EQUAL:2,ROUTE_REVIEW:1}}).privateMirrorSnapshot==="REVIEW");
+ ok("historical text unmeasured stays held",run({...c,readingCounts:{MIRROR_TEXT_UNMEASURED:1,MIRROR_NON_TEXT:1,ROUTE_TEXT_PAGED_STATIC_EXACT:1}}).staticTextSnapshot==="REVIEW");
+ ok("misclassified route versus mirror total blocks",run({...c,counts:{MIRROR_RAW_EQUAL:1,ROUTE_REVIEW:2}}).blockers[0]==="DENOMINATOR_REVIEW");
  return t;
 }
