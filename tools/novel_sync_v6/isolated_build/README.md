@@ -1,6 +1,22 @@
 # V6 隔離建置候選｜未部署
 
-## 第四十三批｜全新私人鏡像獨立重建、固定舊索引及一次原子導入（現行）
+## 第四十四批｜固定私人快照自動定位、可續跑安裝入口與容量預檢（現行）
+
+源碼 `a485023ad0f45aa6ced69c197150ead8362a51ad`；隔離分檔及讀回回歸證據 `80553bdfd62f467d7ac4be852c0b4091d82f5e4d`；45模組、1405998 UTF16 units；標準Code.gs SHA256 `b2e973451e1e438285e5190342056ac9829ada83c94c1027bf6a398cfbc29edc`。1531/1531 offline/mock（1515+16），實際Git生成檔讀回後重新執行完整回歸。前批獨立差分16及私人草案12未重跑。manifest不變。V3正式、V6 PARTIAL、額外NT$0。
+
+| 分檔 | Git blob | UTF16 units（含標頭） |
+|---|---|---:|
+| Code1.gs | 5f6404e74e6d27372c43e9b91004b5d465d7e708 | 444265 |
+| Code2.gs | 9736c83816f834a5421b093a86da28a3bd91cec8 | 451699 |
+| Code3.gs | 50d1e9c344be4943ead924b388aa96ed63281239 | 510294 |
+
+- `novelV6InstallFreshMigration()` 是可續跑owner入口，按持久狀態依序分派既有隔離初始化、固定快照定位、綁定、完整歷史導入；每次有限階段，未新增trigger或啟用runtime。快照由My Drive根開始逐層精確匹配已知三層目錄，最末目錄唯一檔案；拒絕重名、分頁不完整、共享/非owner、多父/錯父、錯checksum/bytes、版本變動及已存在不同input。私人ID僅寫私有Script Properties，不輸出。綁定鎖內再次實際定位且必須匹配既存input；歷史導入核對固定pin及已封印的安裝狀態。保留手動舊入口。owner尚未執行新GAS，沒有已安裝binding。
+- 使用實際Drive connector逐層list+metadata重新確認三層私人目錄與JSON，四個位置名稱唯一、專用區僅一檔案、owner-only、checksum及容量一致；connector未提供GAS provider version，因此不能取代未來GAS二次版本檢查。快照仍為第43批固定b2d706e9d40eab6794f994cfedf9a0b4be7b7a85的歷史資料，未宣稱是現在main。
+- 新 `novelV6FreshCapacityPreview()`：讀取GitHub main固定head及完整recursive tree、Drive About storageQuota，再重核head；缺quota、截斷、重複路徑及不合法數值保守處理。容量基線按所有小說/ blobs計算（包括待審/排除，並非授權範圍），另預留25%或至少100MiB，不含未來增長、其他原生保全或版本衍生。實際第43批固定tree：5348小說blobs、499483478 bytes（約476.34MiB）、最大12120030 bytes、0超20MiB，reserve124870870、planned624354348 bytes（約595.43MiB）。本次connector不能取得About storageQuota，實際freeBytes未知，CAPACITY_UNKNOWN；未因估算自動放行/購買空間。GAS容量預覽仍需適當GitHub讀取token，尚未雲端執行。
+- 新入口不修改V3及既有正式資料，不安裝公開寫入、控制scope、來源路由、token、trigger或3份第42批私人草案。尚未完成批量鏡像重建、反向待核、全量差分、兩GOAL/QUALITY gates與正式切換。下一施工：設計與實作已封印READY後的create-only私人控制安裝及原子指標更新（不破壞初始化pin），再接入容量預檢與分批重建授權/執行，保留歷史版本與回退。實際配額未確認前不搬全庫。
+
+
+## 第四十三批｜全新私人鏡像獨立重建、固定舊索引及一次原子導入（歷史）
 
 固定源碼 `629df5d550b14421d4f34f3130f1856ad1a08929`；隔離生成及最終回歸證據 `ab62945df86249904a5ed62892900da7b8071a69`。45模組、1389528 UTF16 units；標準 Code.gs SHA256 `4655d7c143fdd0896e1cf5dc0bd65a7768ff7b741a858aa1b9606bca42e07b53`。1515/1515 offline/mock（新增5 placement journal、7 fresh binding、3 live guard），獨立固定差分16/16重新執行。三生成檔已逐檔讀回blob、長度、三變動源模組逐字核對；manifest不變。V3正式、V6 PARTIAL、額外NT$0。
 
