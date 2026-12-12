@@ -514,12 +514,14 @@ function v6MirrorScopeResolver(policy,maxBytes){
  const seen=new Set();
  for(const p of policy){
   if(!p||typeof p.prefix!=="string"||!safe(p.prefix+"/x.txt")||p.prefix.endsWith("/")||seen.has(p.prefix)||p.privateMirrorApproved!==true||typeof p.versionArchiveApproved!=="boolean"||!Array.isArray(p.extensions)||!p.extensions.length||new Set(p.extensions).size!==p.extensions.length||p.extensions.some(e=>!Object.prototype.hasOwnProperty.call(mimes,e)))throw Error("V6_AUTO_MIRROR_SCOPE");
+  if(p.preparedReview!==undefined&&p.preparedReview!==true||p.excludePaths!==undefined&&(!Array.isArray(p.excludePaths)||p.excludePaths.length>1000||new Set(p.excludePaths).size!==p.excludePaths.length||p.excludePaths.some(x=>!safe(x)||!x.startsWith(p.prefix+"/"))))throw Error("V6_AUTO_MIRROR_EXCLUSIONS");
   seen.add(p.prefix);
  }
  return function(path,entry){
  if(!safe(path)||!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0||entry.size>maxBytes)return null;
  const ext=path.split(".").pop().toLowerCase(),matches=policy.filter(p=>path.startsWith(p.prefix+"/")&&p.extensions.includes(ext));
  if(matches.length!==1)return null;
+ const scope=matches[0];if(scope.excludePaths?.includes(path)||scope.preparedReview===true&&/(?:^|\/)(?:05_Gemini_最新版閱讀分卷|00_完整文字下載分冊)(?:\/|$)|(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$|(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return null;
  return {lane:"MIRROR",path,mime:mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:matches[0].prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
  };
 }
