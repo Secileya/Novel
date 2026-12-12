@@ -1,0 +1,260 @@
+{
+  "schema": 1,
+  "overall": "PARTIAL",
+  "status": "SOURCE_TESTED_NOT_BUILT_NOT_DEPLOYED",
+  "sourceBase": "ca5780a1651b3b36b345decd9af15c2342d011b4",
+  "fixedArchive": {
+    "head": "885676cce2d880dbe4858975bedebf879fadcbf6",
+    "tree": "a2070feb3f866e46372335f3f1342cf8382a1c26",
+    "paths": 9,
+    "bytes": 145859,
+    "actualCopies": 0
+  },
+  "pending": {
+    "head": "8fa23578b769fc901e6d14a5647973c272b2dd42",
+    "tree": "eed6b77b6ed91af0f917c0f79604f3d5aee25a4f",
+    "rows": [
+      {
+        "path": "tools/google_drive_mirror/family-source-index.json",
+        "pinnedBlob": "8594b32fbe1e3906914e4a70600b046532dfd232",
+        "currentBlob": "8594b32fbe1e3906914e4a70600b046532dfd232",
+        "currentBytes": 56229,
+        "mirrorEligible": false,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "tools/novel_sync_v5/CURRENT.md",
+        "pinnedBlob": "1d7e1890cf12e8214ee4f21f27e9379ec6a87d07",
+        "currentBlob": "9c993438f241cbf9bfb715a5e80c56a0a66fd500",
+        "currentBytes": 359758,
+        "mirrorEligible": false,
+        "state": "NEWER_GIT_VERSION",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/00_總索引與交接/Drive回補與圖像核驗/TODO.md",
+        "pinnedBlob": "07dd0c57ab1cdd2497fdbdb09ea4ff5a5d6e2e05",
+        "currentBlob": "07dd0c57ab1cdd2497fdbdb09ea4ff5a5d6e2e05",
+        "currentBytes": 101962,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/00_通用寫作規範/通用頂尖長篇小說寫作與去AI味_整合修訂正式版.md",
+        "pinnedBlob": "4c6a250427861709c3ab6424ad12858d660776a2",
+        "currentBlob": "4c6a250427861709c3ab6424ad12858d660776a2",
+        "currentBytes": 43495,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/家庭總檔/00_總檔交接.md",
+        "pinnedBlob": "b154e68590aed0b9af4559a3301f89e80740bd17",
+        "currentBlob": "b154e68590aed0b9af4559a3301f89e80740bd17",
+        "currentBytes": 184375,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
+        "pinnedBlob": "c67bdcb66a4de2fd181846f5548a2a8bdd56f359",
+        "currentBlob": "c67bdcb66a4de2fd181846f5548a2a8bdd56f359",
+        "currentBytes": 38929,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+        "pinnedBlob": "b97d6a577c6718724665e292e54bd9ab8aa02fa6",
+        "currentBlob": "b97d6a577c6718724665e292e54bd9ab8aa02fa6",
+        "currentBytes": 1623596,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+        "pinnedBlob": "890e1b4af75e3889ede7bbbc4caf929cd3970b01",
+        "currentBlob": "890e1b4af75e3889ede7bbbc4caf929cd3970b01",
+        "currentBytes": 72569,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/家庭總檔/31_塞希莉雅復古襯衫魔女神韻與裙袍服裝結構補充.md",
+        "pinnedBlob": "e2353dd74849ade0fd9be544db2a7f963e9c41b1",
+        "currentBlob": "e2353dd74849ade0fd9be544db2a7f963e9c41b1",
+        "currentBytes": 11621,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/00_專案交接.md",
+        "pinnedBlob": "bd45cb53053cefd77e4d374931c9e0de64f3491f",
+        "currentBlob": "ea00143cbc8333bca5f5072dedd7dac551234a47",
+        "currentBytes": 89442,
+        "mirrorEligible": true,
+        "state": "NEWER_GIT_VERSION",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/01_章節/143_第一百四十三章_乾正街.md",
+        "pinnedBlob": "1632052a516f1d162ef274034709669de834ad8c",
+        "currentBlob": "1632052a516f1d162ef274034709669de834ad8c",
+        "currentBytes": 46239,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/01_章節/144_第一百四十四章_茶攤與鷹嘴岩.md",
+        "pinnedBlob": "f1e5f9b8e54644ccbb691ab884fb75c8f1615f3b",
+        "currentBlob": "e3ca54884d9c31fbea33d4153f4916d96af3b0c6",
+        "currentBytes": 42633,
+        "mirrorEligible": true,
+        "state": "NEWER_GIT_VERSION",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/03_世界觀設定/Drive原生來源全文/晨曦_塞希莉雅版_改編總綱與跨省大世界設定.txt",
+        "pinnedBlob": "953a0e46909da70e7320a69c8fadd37a82c7739b",
+        "currentBlob": "953a0e46909da70e7320a69c8fadd37a82c7739b",
+        "currentBytes": 58821,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/05_交易與資產台帳.md",
+        "pinnedBlob": "7d8d991165cb995c32f6bb1ff6b8f80f80def311",
+        "currentBlob": "9a5449b0e8aabc4271cd422b1401a2084deedec8",
+        "currentBytes": 28069,
+        "mirrorEligible": true,
+        "state": "NEWER_GIT_VERSION",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/06_章節續寫索引.md",
+        "pinnedBlob": "c5a2094274d2e3673f75881e894083548df3f7e5",
+        "currentBlob": "007995a052eb51584cc955f70dca33840d44b7e0",
+        "currentBytes": 42108,
+        "mirrorEligible": true,
+        "state": "NEWER_GIT_VERSION",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/12_現行雙模型續寫狀態_CH144.md",
+        "pinnedBlob": "66fca48f3498ef3c484212257740f12e663d3d10",
+        "currentBlob": "66fca48f3498ef3c484212257740f12e663d3d10",
+        "currentBytes": 81316,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/13_現行原著事件因果差異與待核定帳_CH144.md",
+        "pinnedBlob": "a88a82874f87918b2079749c4c44c7512a1c1b03",
+        "currentBlob": "a88a82874f87918b2079749c4c44c7512a1c1b03",
+        "currentBytes": 61336,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/15_歷史財務總帳與彈性經濟模型_CH138.md",
+        "pinnedBlob": "8957299715d49122495cc5ef7038f5d076887160",
+        "currentBlob": "0d5b0f938abf9cc2e2e6826e43dc74a520375ee4",
+        "currentBytes": 30470,
+        "mirrorEligible": true,
+        "state": "NEWER_GIT_VERSION",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/07_工作流程/04_現行雙模型PREWRITE與POSTWRITE規範.md",
+        "pinnedBlob": "2100ebc7be63c8af6b3737e5bc44b354f5c50adf",
+        "currentBlob": "2100ebc7be63c8af6b3737e5bc44b354f5c50adf",
+        "currentBytes": 22584,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/08_劇情規劃/POSTWRITE-CH144_茶攤與鷹嘴岩.md",
+        "pinnedBlob": "b3c86e4521b05590168ea33a9f2e85ef81938a71",
+        "currentBlob": "b3c86e4521b05590168ea33a9f2e85ef81938a71",
+        "currentBytes": 10974,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/08_劇情規劃/PREWRITE-CH145-v1_回信與身分門路.md",
+        "pinnedBlob": "58dede94039ca471f1553cb680380e9ea2db18ab",
+        "currentBlob": "58dede94039ca471f1553cb680380e9ea2db18ab",
+        "currentBytes": 10692,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      },
+      {
+        "path": "小說/末世開店玩家線/08_劇情規劃/PREWRITE-CH145-v2_節奏整改與身分突破.md",
+        "pinnedBlob": "0a2464a4f04cfa9fa9476298adc8ec3134c30bd6",
+        "currentBlob": "0a2464a4f04cfa9fa9476298adc8ec3134c30bd6",
+        "currentBytes": 13760,
+        "mirrorEligible": true,
+        "state": "UNCHANGED_PIN",
+        "otherFixedSameBlob": 0
+      }
+    ]
+  },
+  "tests": {
+    "archive": [
+      "nine private create only archives",
+      "repeat verifies no duplicate",
+      "final readback failure blocks",
+      "lost create response reserves identity",
+      "resume exact id",
+      "wrong source bytes no create",
+      "foreign collision no write",
+      "failed readback never advances",
+      "changed input no write",
+      "invalid settled receipt blocked",
+      "stale archive pin blocked"
+    ],
+    "start": [
+      "private only config enables bounded lanes",
+      "retry no property rewrite",
+      "existing private trigger reported",
+      "intent persists on failed commit",
+      "resume sealed commit",
+      "pause never auto reenables",
+      "foreign trigger blocked",
+      "preexisting runtime health blocked",
+      "missing prerequisite denied",
+      "changed controls denied",
+      "unsealed active config denied",
+      "changed prerequisite pin denied"
+    ]
+  },
+  "privateStart": {
+    "publicWrites": false,
+    "marginBytes": 134217728,
+    "mirrorBatch": 4,
+    "driveBatch": 4,
+    "intervalMinutes": 5
+  },
+  "limits": [
+    "No actual GAS execution",
+    "157 reverse pending source identities still unavailable",
+    "Fixed archive is historical private only",
+    "No full-library reading claim",
+    "No V3 switch"
+  ]
+}

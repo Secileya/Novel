@@ -1249,6 +1249,12 @@ function novelV6ReviewedMirrorPreflight_(props){
  }
  if(!current()||nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_REVIEW_HEAD_CHANGED");
  cap=v6CapacityAfterCredit(cap,credit);
+ const margin=raw?JSON.parse(raw).privatePreservationMarginBytes:undefined;
+ if(margin!==undefined){
+  if(margin!==V6_PRESERVATION_MARGIN_49)throw Error("V6_CAPACITY_MARGIN");
+  const plannedBytes=cap.plannedBytes+margin;if(!Number.isSafeInteger(plannedBytes))throw Error("V6_CAPACITY_SUM");
+  cap={...cap,plannedBytes,otherPreservationBytes:margin,status:cap.freeBytes===null?"CAPACITY_UNKNOWN":cap.freeBytes<plannedBytes?"CAPACITY_REVIEW":"CAPACITY_BASELINE_SUFFICIENT"};
+ }
  return {...cap,controlDigest:w.binding.digest};
 }
 function novelV6PreviewReviewedMirror(){
@@ -1278,4 +1284,205 @@ function testV6ReviewCarrier(S){
  const original={type:"blob",mode:"100644",path:"小說/P/00_完整文字下載分冊/原典.txt",sha:h,size:30};ok("original text volumes are not excluded as derived archives",v6AutomaticMirrorJobs({...next,tree:[...next.tree,original]},v6PreparedMirrorPolicy(input),1024).jobs.length===3);
  const denied=[{...policy[0],excludePaths:["小說/P/a.txt"]}];ok("exact reviewed exclusion and cross-project rejection",v6AutomaticMirrorJobs(tree,denied,1024).jobs.length===0&&fail(()=>v6AutomaticMirrorJobs(tree,[{...policy[0],excludePaths:["小說/Q/b.txt"]}],1024)));
  return out;
+}
+
+
+/* 48: exact fixed Git history/control preservation, outside live mirror.
+ * These nine reviewed entries are never routed to Canon or executed.
+ * All physical work is owner-run, create-only and independently read back. */
+const V6_FIXED_ARCHIVE_48=Object.freeze([
+ {
+  "path": "小說/00_總索引與交接/Drive回補與圖像核驗/核驗清冊/20261208_自動分類硬閘門與根目錄調查.md",
+  "blob": "648322dccaab087001e9404cf58f349401c3df99",
+  "bytes": 1682
+ },
+ {
+  "path": "小說/README.md",
+  "blob": "e798303441e8238f3f67251dee63fb5027ef892f",
+  "bytes": 4306
+ },
+ {
+  "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/歷史版本_20261202/004_第四章_地下獵場與第一個進化種.txt",
+  "blob": "879689edff0d6d1c240174b53f4e4d70e177c448",
+  "bytes": 25531
+ },
+ {
+  "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/歷史版本_20261202/00_重啟設定總綱與章節規劃_v1.0.txt",
+  "blob": "082ccfec3d4fd1350985e4b8e0324472e30fab9b",
+  "bytes": 30942
+ },
+ {
+  "path": "小說/全球劇變末世（芙蘭妮雅線）/重啟新版_Drive原文封存/歷史版本_20261202/01_暗線與狀態台帳__1qm_nKsxnpr5YhpOErFMqD1MZeowxAFnrEOmZYspD2gU.txt",
+  "blob": "962bff2795f032e5eb67dadef23da980b5b86793",
+  "bytes": 10075
+ },
+ {
+  "path": "小說/巨構世界（法月懷造物）/AGENTS.md",
+  "blob": "ce527cf2b3a34d3593bd686be9671e90ff0ddef5",
+  "bytes": 29702
+ },
+ {
+  "path": "小說/方九×莉雅（改寫線）/AGENTS.md",
+  "blob": "94ea40229ccce02d7bc1ecde8d6ea5be9019431e",
+  "bytes": 16229
+ },
+ {
+  "path": "小說/理惠/.gitattributes",
+  "blob": "5777336ea6c2b4027dcd5c4f567595f1dfa620e3",
+  "bytes": 86
+ },
+ {
+  "path": "小說/理惠/AGENTS.md",
+  "blob": "9a8889d6e114ffb751eeba971394a5c0d95e110f",
+  "bytes": 27306
+ }
+]);
+const V6_FIXED_ARCHIVE_HEAD_48="885676cce2d880dbe4858975bedebf879fadcbf6";
+const V6_FIXED_ARCHIVE_TREE_48="a2070feb3f866e46372335f3f1342cf8382a1c26";
+function v6FixedArchive48Step(S,env,entries){
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),hex=x=>/^[a-f0-9]{64}$/.test(x||""),blob=x=>/^[a-f0-9]{40}$/.test(x||""),id=v6SharedFileId;
+ if(!Array.isArray(entries)||entries.length!==9||new Set(entries.map(x=>x.path)).size!==entries.length||entries.some(x=>!x.path.startsWith("小說/")||!blob(x.blob)||!Number.isSafeInteger(x.bytes)||x.bytes<0||x.bytes>1024*1024)||!env.current())throw Error("V6_FIXED_ARCHIVE_INPUT");
+ const pin=env.digest(S.canonical([env.writer,env.root,env.folder,entries])),name=(i)=>"NOVEL_V6_FIXED_ARCHIVE_48_"+String(i+1).padStart(2,"0")+"_"+entries[i].blob+".bin";
+ let state=env.read();
+ if(!state){state={schema:1,pin,next:0,rows:[]};env.write(state);}
+ const validate=s=>s&&s.schema===1&&s.pin===pin&&Number.isSafeInteger(s.next)&&s.next>=0&&s.next<=entries.length&&Array.isArray(s.rows)&&(s.rows.length===s.next||s.next<entries.length&&s.rows.length===s.next+1)&&new Set(s.rows.map(r=>r.id)).size===s.rows.length&&s.rows.every((r,i)=>id(r.id)&&![env.root,env.folder].includes(r.id)&&r.name===name(i)&&r.blob===entries[i].blob&&r.bytes===entries[i].bytes&&hex(r.sha256)&&typeof r.version==="string"&&(i<s.next?/^[0-9]{1,40}$/.test(r.version):r.version===""));
+ if(!validate(state)||!env.current())throw Error("V6_FIXED_ARCHIVE_STATE");
+ const stable=()=>env.current()&&same(env.read(),state);
+ if(state.next===entries.length){
+  for(let i=0;i<entries.length;i++)if(!stable()||!env.verify(state.rows[i],entries[i]))throw Error("V6_FIXED_ARCHIVE_FINAL_READBACK");
+  if(!stable())throw Error("V6_FIXED_ARCHIVE_CHANGED");
+  return {status:"FIXED_ARCHIVE_PRIVATE_VERIFIED",completed:state.next,total:entries.length,overall:"PARTIAL",activated:false};
+ }
+ const i=state.next,e=entries[i],bytes=env.source(e),sha=env.digestBytes(bytes);
+ if(bytes.length!==e.bytes||env.gitBlob(bytes)!==e.blob||!hex(sha)||!stable())throw Error("V6_FIXED_ARCHIVE_SOURCE");
+ let r=state.rows[i];
+ if(!r){
+  r={id:env.allocate(),name:name(i),blob:e.blob,bytes:e.bytes,sha256:sha,version:""};
+  const next={...state,rows:[...state.rows,r]};if(!validate(next)||!stable())throw Error("V6_FIXED_ARCHIVE_ID");env.write(next);state=next;
+ }
+ if(r.sha256!==sha||!stable())throw Error("V6_FIXED_ARCHIVE_PIN");
+ const found=env.lookup(r.name);
+ if(!Array.isArray(found)||found.length>1||found.length===1&&found[0]!==r.id)throw Error("V6_FIXED_ARCHIVE_COLLISION");
+ if(!found.length){if(env.exists(r.id)||!stable())throw Error("V6_FIXED_ARCHIVE_IDENTITY");env.create(r,bytes);}
+ const version=env.verify(r,e);
+ if(!/^[0-9]{1,40}$/.test(version||"")||!stable())throw Error("V6_FIXED_ARCHIVE_READBACK");
+ const next={...state,next:i+1,rows:state.rows.map((x,k)=>k===i?{...x,version}:x)};
+ if(!validate(next))throw Error("V6_FIXED_ARCHIVE_STATE");env.write(next);
+ return {status:"FIXED_ARCHIVE_PRIVATE_PROGRESS",completed:next.next,total:entries.length,overall:"PARTIAL",activated:false};
+}
+function novelV6PreserveFixedGitArchive48(){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),key="NOVEL_V6_FIXED_ARCHIVE_48",cfgRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),b=cfg?.bindings?.transfer;
+ const idle=()=>!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH")&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw;
+ if(!b||b.writerId!==writer||cfg.enabled!==false||cfg.publicWritesEnabled!==false||!idle()||novelV5ActiveBudget_||!p.getProperty(V6_PRIVATE_CONTROL_ACTIVE))throw Error("V6_FIXED_ARCHIVE_NOT_IDLE");
+ const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_FIXED_ARCHIVE_BUSY");
+ const retry="NOVEL_V6_FIXED_ARCHIVE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:40,drive:125,blob:30});novelV5ActiveBudget_=budget;
+ try{
+  const fields="id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId,appProperties,capabilities(canDownload)",dig=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join(""),digest=s=>dig(Utilities.newBlob(s).getBytes()),same=(a,z)=>S.canonical(a)===S.canonical(z);
+  const meta=id=>{try{return novelV5Call_("drive",()=>Drive.Files.get(id,{fields,supportsAllDrives:true}));}catch(e){if(e?.v5Deferred)throw e;if(/\b404\b|File not found/i.test(String(e?.message)))return null;throw e;}},ownerOnly=id=>{const a=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !a.nextPageToken&&a.permissions?.length===1&&a.permissions[0].type==="user"&&a.permissions[0].role==="owner";},priv=(m,id,parent,mime)=>m&&m.id===id&&m.mimeType===mime&&same(m.parents,[parent])&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&ownerOnly(id);
+  const installation=JSON.parse(p.getProperty("NOVEL_V6_INSTALL_STATE")||"null"),plan=v6InstallPlan(S,installation,digest),rawSpec=v6InstallSpecs(writer,digest).findIndex(x=>x.key==="raw"),obj=v6InstallObject(S,installation,v6InstallSpecs(writer,digest),rawSpec,digest);
+  if(!same(plan.ready.config,cfg)||obj.id!==b.folderId||obj.parentId!==b.rootId||novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id!==b.rootId)throw Error("V6_FIXED_ARCHIVE_BINDING");
+  const folder=()=>{const m=meta(b.folderId);return priv(m,b.folderId,b.rootId,"application/vnd.google-apps.folder")&&m.name===obj.name&&m.appProperties?.novelV6Writer===writer&&m.appProperties?.novelV6Intent===obj.intent;};
+  const cap=novelV5Call_("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota,num=x=>typeof x==="string"&&/^[0-9]+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):null,lim=num(cap?.limit),use=num(cap?.usage);
+  if(lim===null||use===null||lim-use<100*1024*1024+V6_FIXED_ARCHIVE_48.reduce((s,x)=>s+x.bytes,0))return {status:"FIXED_ARCHIVE_CAPACITY_REVIEW",overall:"PARTIAL",activated:false};
+  const c=nsGh_("/git/commits/"+V6_FIXED_ARCHIVE_HEAD_48),tree=nsGh_("/git/trees/"+V6_FIXED_ARCHIVE_TREE_48+"?recursive=1");
+  if(c.sha!==V6_FIXED_ARCHIVE_HEAD_48||c.tree?.sha!==V6_FIXED_ARCHIVE_TREE_48||tree.sha!==V6_FIXED_ARCHIVE_TREE_48||tree.truncated!==false||!Array.isArray(tree.tree))throw Error("V6_FIXED_ARCHIVE_TREE");
+  const by=new Map(tree.tree.map(x=>[x.path,x]));if(by.size!==tree.tree.length||V6_FIXED_ARCHIVE_48.some(x=>{const y=by.get(x.path);return !y||y.type!=="blob"||!["100644","100755"].includes(y.mode)||y.sha!==x.blob||y.size!==x.bytes;}))throw Error("V6_FIXED_ARCHIVE_PIN");
+  const lookup=name=>{const q="'"+b.folderId+"' in parents and trashed = false and name = '"+name+"'",z=novelV5Call_("drive",()=>Drive.Files.list({q,corpora:"user",spaces:"drive",pageSize:100,fields:"nextPageToken,incompleteSearch,files(id,name,parents)"}));if(z.nextPageToken||z.incompleteSearch||!Array.isArray(z.files)||z.files.some(m=>m.name!==name||!same(m.parents,[b.folderId])))throw Error("V6_FIXED_ARCHIVE_LIST");return z.files.map(m=>m.id);};
+  const verify=(r,e)=>{const m=meta(r.id);if(!priv(m,r.id,b.folderId,"application/octet-stream")||m.name!==r.name||m.appProperties?.novelV6Writer!==writer||m.appProperties?.novelV6Derived!=="FIXED_ARCHIVE_48"||m.appProperties?.novelV6GitBlob!==e.blob||m.canDownload===false||m.capabilities?.canDownload!==true||String(m.size)!==String(e.bytes)||m.sha256Checksum&&m.sha256Checksum!==r.sha256||r.version&&m.version!==r.version||lookup(r.name).join(",")!==r.id)return null;const bytes=novelV5Call_("blob",()=>DriveApp.getFileById(r.id).getBlob().getBytes());return bytes.length===e.bytes&&dig(bytes)===r.sha256&&nsSha_(bytes)===e.blob&&same(m,meta(r.id))&&ownerOnly(r.id)&&folder()?m.version:null;};
+  const env={writer,root:b.rootId,folder:b.folderId,current:()=>idle()&&folder(),digest,digestBytes:dig,gitBlob:nsSha_,source:e=>nsGitBytes_(e.blob),read:()=>JSON.parse(p.getProperty(key)||"null"),write:s=>{const t=JSON.stringify(s);if(Utilities.newBlob(t).getBytes().length>8500)throw Error("V6_FIXED_ARCHIVE_PROPERTY_SIZE");p.setProperty(key,t);if(p.getProperty(key)!==t)throw Error("V6_FIXED_ARCHIVE_STATE_READBACK");},lookup,exists:id=>!!meta(id),allocate:()=>novelV5Call_("drive",()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],create:(r,bytes)=>{if(!idle()||!folder())throw Error("V6_FIXED_ARCHIVE_CHANGED");const m=novelV5Call_("drive",()=>Drive.Files.create({id:r.id,name:r.name,mimeType:"application/octet-stream",parents:[b.folderId],appProperties:{novelV6Writer:writer,novelV6Derived:"FIXED_ARCHIVE_48",novelV6GitBlob:r.blob}},Utilities.newBlob(bytes,"application/octet-stream",r.name),{fields:"id"}));if(m.id!==r.id)throw Error("V6_FIXED_ARCHIVE_CREATE");},verify};
+  return v6FixedArchive48Step(S,env,V6_FIXED_ARCHIVE_48);
+ }catch(e){return {status:e?.v5Deferred?"FIXED_ARCHIVE_DEFERRED":"FIXED_ARCHIVE_REVIEW",overall:"PARTIAL",activated:false};}finally{novelV5ActiveBudget_=null;l.releaseLock();}
+}
+function testV6FixedArchive48(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},H="a".repeat(64),G="b".repeat(40),entries=Array.from({length:9},(_,i)=>({path:"小說/P/"+i+".txt",blob:G,bytes:2}));
+ function fixture(){const x={live:true,state:null,files:new Map(),n:0,creates:0,lost:false,valid:true},env={writer:"writer",root:"root",folder:"raw",current:()=>x.live,digest:()=>H,digestBytes:()=>H,gitBlob:()=>G,source:()=>[1,2],read:()=>x.state,write:v=>{x.state=JSON.parse(JSON.stringify(v));},lookup:n=>[...x.files.values()].filter(r=>r.name===n).map(r=>r.id),exists:id=>x.files.has(id),allocate:()=>"obj"+(++x.n),create:r=>{x.creates++;x.files.set(r.id,r);if(x.lost)throw Error("lost");},verify:r=>x.valid&&x.files.has(r.id)?"1":null};x.env=env;x.step=()=>v6FixedArchive48Step(S,env,entries);return x;}
+ let x=fixture();for(let i=0;i<9;i++)x.step();ok("nine private create only archives",x.creates===9&&x.state.next===9&&x.step().status==="FIXED_ARCHIVE_PRIVATE_VERIFIED");
+ ok("repeat verifies no duplicate",x.step().status==="FIXED_ARCHIVE_PRIVATE_VERIFIED"&&x.creates===9);
+ x.valid=false;ok("final readback failure blocks",fail(x.step));
+ x=fixture();x.lost=true;ok("lost create response reserves identity",fail(x.step)&&x.state.next===0&&x.state.rows.length===1&&x.creates===1);x.lost=false;ok("resume exact id",x.step().completed===1&&x.creates===1);
+ x=fixture();x.env.source=()=>[1];ok("wrong source bytes no create",fail(x.step)&&x.creates===0);
+ x=fixture();x.env.lookup=()=>["foreign"];ok("foreign collision no write",fail(x.step)&&x.creates===0);
+ x=fixture();x.valid=false;ok("failed readback never advances",fail(x.step)&&x.state.next===0);
+ x=fixture();x.live=false;ok("changed input no write",fail(x.step)&&x.creates===0);
+ x=fixture();x.step();x.state.rows[0].version="";ok("invalid settled receipt blocked",fail(x.step));
+ x=fixture();x.step();x.state.pin="changed";ok("stale archive pin blocked",fail(x.step));
+ return out;
+}
+
+
+/* 49: explicit owner private start. No V3 edit, public writes, or hidden
+ * configuration edits. The intent and base seals are pinned before enable.
+ * A lost response is resumable; a later pause is never silently undone. */
+const V6_PRIVATE_START_KEY_49="NOVEL_V6_PRIVATE_START_49";
+const V6_PRESERVATION_MARGIN_49=128*1024*1024;
+function v6PrivateStartConfig49(base){
+ if(!base||base.enabled!==false||base.publicWritesEnabled!==false||base.scheduleApproved!==false||base.revision!==1||base.bootstrapApproved||base.nativeSetupApproved||base.readingSetupApproved||base.isolated!==true||!base.bindings?.git||base.bindings.git.enabled!==false||base.bindings.git.ownerApproved!==false)throw Error("V6_PRIVATE_START_BASE");
+ return {...base,revision:2,enabled:true,publicWritesEnabled:false,scheduleApproved:true,intervalMinutes:5,initializeHealth:true,workIndexEnabled:true,initializeWorkIndex:true,mirrorBatchSize:4,driveBatchSize:4,catchUpMirror:true,binaryAuditEnabled:true,auditApproved:true,auditInitialize:true,auditPageSize:256,byteAuditApproved:true,byteAuditInitialize:true,byteAuditMaxBytes:8*1024*1024,byteAuditBatchSize:4,freshCoverageApproved:true,freshCoverageBucketsPerStep:16,freshCatalogEnabled:true,freshCatalogShardIdentityEnabled:true,freshDeltaCatalogEnabled:true,freshDeltaShardEnabled:true,freshDeltaCandidateReuseEnabled:true,freshCandidateProjectionEnabled:true,privatePreservationMarginBytes:V6_PRESERVATION_MARGIN_49,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","AUDIT","BYTE_AUDIT","FRESH_COVERAGE"],bindings:base.bindings};
+}
+function v6PrivateStart49(S,env,base,prerequisites){
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),target=v6PrivateStartConfig49(base);
+ if(!prerequisites||prerequisites.ready!==true||!/^([a-f0-9]{64})$/.test(prerequisites.pin||"")||!env.current())throw Error("V6_PRIVATE_START_PREREQUISITES");
+ const intent={schema:1,pin:prerequisites.pin,baseDigest:env.digest(S.canonical(base)),targetDigest:env.digest(S.canonical(target))};
+ let r=env.intent(),c=env.config(),handlers=env.handlers();
+ if(!Array.isArray(handlers)||handlers.some(x=>x!=="novelV6RuntimeTick")||handlers.length>1)throw Error("V6_PRIVATE_START_TRIGGER_REVIEW");
+ if(r&&!same(r,intent))throw Error("V6_PRIVATE_START_INTENT_CHANGED");
+ if(same(c,target)){
+  if(!r||!env.current())throw Error("V6_PRIVATE_START_UNSEALED");
+  return {status:"PRIVATE_RUNTIME_CONFIG_READY",overall:"PARTIAL",activated:true,schedulePresent:handlers.length===1,publicWrites:false};
+ }
+ if(!same(c,base)||handlers.length||env.health())throw Error("V6_PRIVATE_START_CONFIG_CHANGED");
+ if(!r){if(!env.current())throw Error("V6_PRIVATE_START_CHANGED");env.saveIntent(intent);r=env.intent();}
+ if(!same(r,intent)||!env.current()||!same(env.config(),base)||env.handlers().length||env.health())throw Error("V6_PRIVATE_START_CHANGED");
+ env.saveConfig(target);
+ if(!same(env.config(),target)||!same(env.intent(),intent))throw Error("V6_PRIVATE_START_READBACK");
+ return {status:"PRIVATE_RUNTIME_CONFIG_READY",overall:"PARTIAL",activated:true,schedulePresent:false,publicWrites:false};
+}
+function novelV6EnablePreparedPrivateRuntime49(){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),key="NOVEL_V6_RUNTIME_CONFIG",read=k=>JSON.parse(p.getProperty(k)||"null"),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join("");
+ if(novelV5ActiveBudget_)throw Error("V6_PRIVATE_START_BUSY");
+ const cfg=read(key),installation=read("NOVEL_V6_INSTALL_STATE"),plan=v6InstallPlan(S,installation,digest),base=plan.ready.config,same=(a,b)=>S.canonical(a)===S.canonical(b);
+ if(base.writerId!==writer||!same(cfg,base)&&!same(cfg,v6PrivateStartConfig49(base)))throw Error("V6_PRIVATE_START_CONFIG_CHANGED");
+ const names=["NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_INSTALL_STATE","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_PRIVATE_REVIEW_INPUT",V6_PRIVATE_CONTROL_ACTIVE,V6_PRIVATE_CONTROL_PENDING,"NOVEL_V6_SYNTHETIC_FIXTURE_BINDING","NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE","NOVEL_V6_FIXED_ARCHIVE_48"],raw=names.map(k=>p.getProperty(k)),v=raw.map(x=>JSON.parse(x||"null"));
+ const acceptance=v[13],fixed=v[14],active=v[10],input=v[9],setupPin=digest(S.canonical(plan.ready));
+ if(!same(v[0],plan.ready.inventory)||!same(v[1],plan.ready.controls.jobs)||!same(v[2],plan.ready.controls.route)||!same(v[3],plan.ready.controls.scope)||!same(v[5],plan.bp)||!same(v[6],plan.np)||!same(v[7],plan.rp)||!v6MatchesFreshDiscoveryPin(v[8],V6_FRESH_DISCOVERY_PIN)||!input?.carrier||input.ownerApproved!==true||!active||!same(active.reviewCarrier,input.carrier)||!acceptance||acceptance.pin!==setupPin||acceptance.sourceId!==v[12]?.fileId||acceptance.bytes!==V6_PRIVATE_FIXTURE_TEXT.length||acceptance.sha256!==digest(V6_PRIVATE_FIXTURE_TEXT)||!fixed||fixed.next!==V6_FIXED_ARCHIVE_48.length||fixed.rows?.length!==V6_FIXED_ARCHIVE_48.length)throw Error("V6_PRIVATE_START_PREREQUISITES");
+ const w=v6EffectivePrivateControl(p,"NOVEL_V6_RUNTIME_JOBS_BINDING",writer);
+ if(!w.active||!w.current())throw Error("V6_PRIVATE_START_CONTROL");
+ // Recheck current quota and Git access before first activation only. The
+ // running config may already have committed if trigger creation lost a reply.
+ const first=same(cfg,base),cap=first?novelV6PreviewReviewedMirror():null;
+ if(first&&(cap.status!=="CAPACITY_BASELINE_SUFFICIENT"||cap.freeBytes<cap.plannedBytes+V6_PRESERVATION_MARGIN_49))return {status:"PRIVATE_START_CAPACITY_REVIEW",overall:"PARTIAL",activated:false};
+ const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_PRIVATE_START_BUSY");
+ try{
+  const current=()=>names.every((k,i)=>p.getProperty(k)===raw[i])&&w.current()&&!!p.getProperty("NOVEL_V6_GITHUB_TOKEN");
+  const write=(k,x)=>{const s=JSON.stringify(x);p.setProperty(k,s);if(p.getProperty(k)!==s)throw Error("V6_PRIVATE_START_READBACK");};
+  return v6PrivateStart49(S,{current,digest,intent:()=>read(V6_PRIVATE_START_KEY_49),config:()=>read(key),health:()=>read("NOVEL_V6_RUNTIME_HEALTH"),handlers:()=>ScriptApp.getProjectTriggers().map(t=>t.getHandlerFunction()),saveIntent:x=>write(V6_PRIVATE_START_KEY_49,x),saveConfig:x=>write(key,x)},base,{ready:true,pin:digest(S.canonical(raw))});
+ }finally{l.releaseLock();}
+}
+function novelV6StartPreparedPrivateMigration(){
+ const p=PropertiesService.getScriptProperties(),cfg=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+ // A recorded start or paused configuration must never rerun installation.
+ if(!p.getProperty(V6_PRIVATE_START_KEY_49)){
+  const r=novelV6InstallPreparedPrivateMigration();if(r.status!=="PRIVATE_CONTROLS_READY_DISABLED")return r;
+  const a=novelV6InstallAcceptance();if(a.status!=="INSTALL_PRIVATE_REPEAT_VERIFIED")return a;
+  const h=novelV6PreserveFixedGitArchive48();if(h.status!=="FIXED_ARCHIVE_PRIVATE_VERIFIED")return h;
+ }
+ const r=novelV6EnablePreparedPrivateRuntime49();if(r.status!=="PRIVATE_RUNTIME_CONFIG_READY")return r;
+ const s=novelV6RuntimeInstallSchedule();
+ return {status:["SCHEDULE_ALREADY_PRESENT","SCHEDULE_CREATED"].includes(s.status)?"PRIVATE_MIGRATION_SCHEDULED":s.status,overall:"PARTIAL",activated:true,publicWrites:false,fullLibraryVerified:false,v3Untouched:true};
+}
+function testV6PrivateStart49(S){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},base={revision:1,enabled:false,publicWritesEnabled:false,scheduleApproved:false,isolated:true,bindings:{git:{enabled:false,ownerApproved:false}}},H="a".repeat(64);
+ function fixture(){const x={c:base,i:null,h:null,handlers:[],live:true,saves:0,changes:0};x.env={current:()=>x.live,digest:()=>H,intent:()=>x.i,config:()=>x.c,health:()=>x.h,handlers:()=>x.handlers,saveIntent:v=>{x.i=v;x.saves++;},saveConfig:v=>{x.c=v;x.changes++;}};x.run=(p={ready:true,pin:H})=>v6PrivateStart49(S,x.env,base,p);return x;}
+ let x=fixture();ok("private only config enables bounded lanes",x.run().activated&&x.c.enabled&&x.c.publicWritesEnabled===false&&x.c.mirrorBatchSize===4&&x.c.driveBatchSize===4&&x.c.lanes.includes("FRESH_COVERAGE")&&x.c.bindings.git.enabled===false);
+ ok("retry no property rewrite",x.run().activated&&x.saves===1&&x.changes===1);
+ x.handlers=["novelV6RuntimeTick"];ok("existing private trigger reported",x.run().schedulePresent);
+ x=fixture();x.env.saveConfig=()=>{throw Error("lost");};ok("intent persists on failed commit",fail(x.run)&&x.i&&x.c===base);x.env.saveConfig=v=>x.c=v;ok("resume sealed commit",x.run().activated&&x.saves===1);
+ x=fixture();x.run();x.c={...x.c,revision:3,enabled:false,scheduleApproved:false};ok("pause never auto reenables",fail(x.run));
+ x=fixture();x.handlers=["unrelated"];ok("foreign trigger blocked",fail(x.run)&&x.saves===0);
+ x=fixture();x.h={lease:null};ok("preexisting runtime health blocked",fail(x.run)&&x.saves===0);
+ x=fixture();ok("missing prerequisite denied",fail(()=>x.run({ready:false,pin:H}))&&x.saves===0);
+ x=fixture();x.live=false;ok("changed controls denied",fail(x.run)&&x.saves===0);
+ x=fixture();x.c=v6PrivateStartConfig49(base);ok("unsealed active config denied",fail(x.run));
+ x=fixture();x.run();ok("changed prerequisite pin denied",fail(()=>x.run({ready:true,pin:"b".repeat(64)})));
+ return t;
 }
