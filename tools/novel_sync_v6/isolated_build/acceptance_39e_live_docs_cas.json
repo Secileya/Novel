@@ -1,0 +1,17 @@
+{
+  "status": "REAL_GOOGLE_DOCS_SYNTHETIC_CAS_VERIFIED",
+  "sourceCommit": "a9250f1a24fa970397d77a5ed7cbf28ebc88241b",
+  "scope": "Private synthetic acceptance folder; not a novel source or formal deployment",
+  "tested": [
+    "Blank actual native Docs shape parsed by fixed candidate (connector flattened tabs normalized)",
+    "Candidate V1 batch update accepted; exact text and link ranges read back",
+    "Stale requiredRevisionId rejected by actual Google Docs API with HTTP 400; text/link remained unchanged",
+    "Candidate V2 batch update accepted on the same document ID; exact text and link ranges read back; new revision"
+  ],
+  "limits": [
+    "No GAS runtime/provider adapter execution",
+    "No actual private reading index data or source grant changed",
+    "Synthetic target IDs intentionally do not refer to library content",
+    "Fixture and revision IDs omitted from repository"
+  ]
+}
