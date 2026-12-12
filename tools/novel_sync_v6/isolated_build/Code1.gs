@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 0f131189a32a9fb5f3c3d392783dbcde3b5490c2. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 629df5d550b14421d4f34f3130f1856ad1a08929. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -3205,7 +3205,10 @@ function buildV6PlacementJournal(S,io,b){
   const old=get(progressKey),h=header(),total=entries.length;
   if(old&&(old.kind!=="LEGACY_IMPORT_PROGRESS"||old.digest!==snapshot.digest||old.sourceCommit!==ix.source_commit||old.total!==total||!Number.isSafeInteger(old.next)||old.next<0||old.next>total||!Number.isSafeInteger(old.imported)||!Number.isSafeInteger(old.skipped)||old.imported+old.skipped!==old.next))throw Error("V6_LEGACY_IMPORT_CURSOR");
   if(old&&old.authority!==(detached?"DETACHED_HISTORY_ONLY":"HISTORY_ONLY"))throw Error("V6_LEGACY_IMPORT_MODE");
-  const start=old?old.next:0,end=Math.min(start+limit,total);
+  // Detached history validates every row above but never creates per-path
+  // hints. Commit its single receipt atomically, without redownloading an
+  // entire immutable index for each 128 historical records.
+  const start=old?old.next:0,end=detached?total:Math.min(start+limit,total);
   if(old&&start===total)return old;
   const hints=[],keys=[progressKey];let detachedCount=0;
   for(const e of entries.slice(start,end)){
@@ -3225,12 +3228,13 @@ function buildV6PlacementJournal(S,io,b){
   if(!read||S.canonical(read.state.rows[progressKey])!==S.canonical(next)||hints.some(([k,v])=>!read.state.rows[k]||read.state.rows[k].path!==v.path))throw Error("V6_LEGACY_IMPORT_READBACK");
   return next;
  }
- function legacyImportComplete(binding){
+ function legacyImportReceipt(binding){
   if(!binding||binding.writerId!==b.writerId||binding.ownerApproved!==true||!id(binding.fileId)||!id(binding.folderId)||binding.fileId===binding.folderId||!hex(binding.digest)||!blob(binding.sourceCommit)||!Number.isSafeInteger(binding.total)||binding.total<1||binding.total>50000)return false;
   let mode;try{mode=legacyMode(binding);}catch(e){return false;}
   const detached=mode==="FRESH_MIRROR_REBUILD",k=io.digest(S.canonical(detached?["V6_DETACHED_LEGACY_IMPORT",seal,binding.digest]:["V6_LEGACY_IMPORT",binding.digest])),r=get(k);
-  return !!(r&&r.kind==="LEGACY_IMPORT_PROGRESS"&&r.authority===(detached?"DETACHED_HISTORY_ONLY":"HISTORY_ONLY")&&(!detached||r.historyPreservedInSnapshot===true&&r.activeLocationHints===0)&&r.digest===binding.digest&&r.sourceCommit===binding.sourceCommit&&r.total===binding.total&&r.next===r.total&&r.complete===true&&Number.isSafeInteger(r.imported)&&r.imported>=0&&Number.isSafeInteger(r.skipped)&&r.skipped>=0&&r.imported+r.skipped===r.total);
+  return (r&&r.kind==="LEGACY_IMPORT_PROGRESS"&&r.authority===(detached?"DETACHED_HISTORY_ONLY":"HISTORY_ONLY")&&(!detached||r.historyPreservedInSnapshot===true&&r.activeLocationHints===0)&&r.digest===binding.digest&&r.sourceCommit===binding.sourceCommit&&r.total===binding.total&&r.next===r.total&&r.complete===true&&Number.isSafeInteger(r.imported)&&r.imported>=0&&Number.isSafeInteger(r.skipped)&&r.skipped>=0&&r.imported+r.skipped===r.total)?r:null;
  }
+ function legacyImportComplete(binding){return !!legacyImportReceipt(binding);}
  // Stable GitHub reading paths have a distinct baseline and recoverable intent.
  function readingKey(path){
   if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/(?:[^/]+\.txt(?:\.vol-[a-f0-9]{64}-[0-9]{3})?\.md|00_閱讀目錄\.md)$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
@@ -3274,7 +3278,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
   if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -3330,7 +3334,7 @@ function runV6PlacementJournalTests(make,S){
  const fresh=(snap,total)=>({mode:"FRESH_MIRROR_REBUILD",ownerApproved:true,writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",fileId:"snapshot",folderId:"private",digest:snap.digest,sourceCommit:gs.commit,total,bytes:snap.text.length});
  test("fresh detached history needs sealed explicit approval and exact target",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,2);return f.j.lock(()=>fail(()=>f.j.importLegacyBatch(snap,2,x))&&fail(()=>f.j.authorizeFreshLegacy({...x,mirrorId:"foreign"}))&&f.j.authorizeFreshLegacy(x));});
  test("fresh migration refuses an already used placement journal",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2));return f.j.lock(()=>{f.j.put(key,j);return fail(()=>f.j.authorizeFreshLegacy(fresh(snap,2)));});});
- test("detached import has exact cursor, no foreign active ID, and no old mode fallback",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,2);f.j.lock(()=>{f.j.authorizeFreshLegacy(x);let r=f.j.importLegacyBatch(snap,1,x);if(r.complete||r.activeLocationHints!==0||f.j.legacyImportComplete(x)||f.j.mirrorPathHistory(legacyEntries[0].path)!==null||!fail(()=>f.j.importLegacyBatch(snap,2)))throw Error("detached partial");});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const r=re.importLegacyBatch(snap,1,x);return r.complete&&r.imported===2&&r.historyPreservedInSnapshot===true&&re.legacyImportComplete(x)&&!re.legacyImportComplete({...x,mode:undefined})&&!re.legacyImportComplete({...x,fileId:"different"})&&re.mirrorPathHistory(legacyEntries[1].path)===null&&re.authorizeFreshLegacy(x);});});
+ test("detached import commits whole history receipt once, no foreign active ID or old mode fallback",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,2);let first;f.j.lock(()=>{f.j.authorizeFreshLegacy(x);if(f.j.legacyImportComplete(x))throw Error("premature receipt");first=f.j.importLegacyBatch(snap,1,x);if(!first.complete||first.activeLocationHints!==0||!f.j.legacyImportComplete(x)||f.j.mirrorPathHistory(legacyEntries[0].path)!==null||!fail(()=>f.j.importLegacyBatch(snap,2)))throw Error("detached atomic");});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const r=re.importLegacyBatch(snap,1,x);return S.canonical(first)===S.canonical(r)&&S.canonical(re.legacyImportReceipt(x))===S.canonical(r)&&r.complete&&r.imported===2&&r.historyPreservedInSnapshot===true&&re.legacyImportComplete(x)&&!re.legacyImportComplete({...x,mode:undefined})&&!re.legacyImportComplete({...x,fileId:"different"})&&re.mirrorPathHistory(legacyEntries[1].path)===null&&re.authorizeFreshLegacy(x);});});
  test("fresh migration still protects newly observed target after deletion",()=>{const f=fixture(),entry={path:gs.path,git_blob_sha:gs.blob,drive_id:"oldV3",status:"VERIFIED_DRIVE"},snap=snapshot([entry]),x=fresh(snap,1);return f.j.lock(()=>{f.j.authorizeFreshLegacy(x);f.j.importLegacyBatch(snap,1,x);if(f.j.mirrorPathHistory(gs.path)!==null)return false;return f.j.rememberMirrorPath(gs,observed)&&f.j.mirrorPathHistory(gs.path).id==="old"&&!f.j.rememberMirrorPath(gs,{...observed,id:"different"});});});
  test("fresh import rejects repin and mismatched total",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,3);return f.j.lock(()=>f.j.authorizeFreshLegacy(x)&&fail(()=>f.j.importLegacyBatch(snap,2,x))&&fail(()=>f.j.authorizeFreshLegacy({...x,total:2})));});
  const rp="小說/作品/對話.txt",rs={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:rp,path:"小說/作品/衍生閱讀/對話.txt.md",sourceBlob:gs.blob,desiredBlob:"d".repeat(40),sha256:gs.sha256,expectedHead:gs.commit,previousBlob:null,bytes:12};
@@ -3534,7 +3538,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
 
 function novelV6DrivePlacementIO_(b,control,journal,budget,git){
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
- return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,guardV6LegacyMirrorControl(control,journal,()=>JSON.parse(PropertiesService.getScriptProperties().getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null")),journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
+ return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,guardV6LegacyMirrorControl(control,journal,()=>JSON.parse(PropertiesService.getScriptProperties().getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null"),binding=>verifyV6FreshLegacyLive({meta:id=>novelV5Call_("drive",()=>Drive.Files.get(id,{fields:"id,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),ownerOnly:id=>{const r=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!r.nextPageToken&&r.permissions?.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner");}},binding)),journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
 }
 
 function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
@@ -3610,6 +3614,10 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
  }
  test("actual mirror control gated by complete legacy import",()=>{let done=false,held=true,calls=0,binding={digest:H},j={isHeld:()=>held,legacyImportComplete:b=>!!b&&b.digest===H&&done},g=guardV6LegacyMirrorControl({read:()=>{calls++;return ctrl;}},j,()=>binding);if(g.read(path)!==null||calls!==0)return false;done=true;if(g.read(path)!==ctrl||calls!==1)return false;held=false;return g.read(path)===null;});
  test("changed legacy snapshot during control read blocks grant",()=>{let binding={digest:H};const g=guardV6LegacyMirrorControl({read:()=>{binding={digest:"f".repeat(64)};return ctrl;}},{isHeld:()=>true,legacyImportComplete:()=>true},()=>binding);return g.read(path)===null;});
+ test("fresh grant needs current detached snapshot witness",()=>{const binding={mode:"FRESH_MIRROR_REBUILD",digest:H},j={isHeld:()=>true,legacyImportComplete:()=>true},c={read:()=>ctrl};return guardV6LegacyMirrorControl(c,j,()=>binding).read(path)===null&&guardV6LegacyMirrorControl(c,j,()=>binding,()=>false).read(path)===null&&guardV6LegacyMirrorControl(c,j,()=>binding,()=>true).read(path)===ctrl;});
+ test("fresh snapshot digest, exact parent, private permissions and unchanged provider version",()=>{const binding={mode:"FRESH_MIRROR_REBUILD",ownerApproved:true,fileId:"file",folderId:"folder",bytes:2,digest:H},folder={id:"folder",version:"1",mimeType:F,ownedByMe:true,shared:false,trashed:false},file={id:"file",version:"1",mimeType:"application/json",ownedByMe:true,shared:false,trashed:false,parents:["folder"],size:"2",sha256Checksum:H},io={meta:k=>k==="folder"?folder:file,ownerOnly:()=>true};return verifyV6FreshLegacyLive(io,binding)&&!verifyV6FreshLegacyLive({...io,ownerOnly:()=>false},binding)&&!verifyV6FreshLegacyLive({...io,meta:k=>k==="folder"?folder:{...file,parents:["outside"]}},binding)&&!verifyV6FreshLegacyLive({...io,meta:k=>k==="folder"?folder:{...file,sha256Checksum:"f".repeat(64)}},binding);});
+ test("fresh snapshot changes during owner permission checks block grant",()=>{let rev=0;const binding={mode:"FRESH_MIRROR_REBUILD",ownerApproved:true,fileId:"file",folderId:"folder",bytes:2,digest:H},base={ownedByMe:true,shared:false,trashed:false,version:"1"},io={meta:k=>k==="folder"?{...base,id:k,mimeType:F}:{...base,id:k,mimeType:"application/json",version:String(++rev),parents:["folder"],size:"2",sha256Checksum:H},ownerOnly:()=>true};return !verifyV6FreshLegacyLive(io,binding);});
+
  return tests;
 }
 
@@ -3635,13 +3643,18 @@ function novelV6ImportLegacyBatch_(journal,limit){
   const held=journal.isHeld,props=PropertiesService.getScriptProperties(),name="NOVEL_V6_LEGACY_INDEX_BINDING",bindingText=props.getProperty(name),b=JSON.parse(bindingText||"null");
   if(!b||b.writerId!==ScriptApp.getScriptId())throw Error("V6_LEGACY_WRITER");
   const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
-  const snap=readV6LegacySnapshot({
+  const snapshotIO={
    held,writerId:()=>ScriptApp.getScriptId(),
-   meta:k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),
+   meta:k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),
    ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
    read:k=>{const raw=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=raw.getBytes();if(bytes.length>8*1024*1024)throw Error("V6_LEGACY_SIZE");return {text:raw.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},
    digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes())
-  },b);
+  };
+  // The sealed full detached receipt makes repeat full raw downloads needless.
+  // Current provider checksum and privacy are still verified on every revisit.
+  const prior=b.mode==="FRESH_MIRROR_REBUILD"?journal.legacyImportReceipt(b):null;
+  if(prior){if(!verifyV6FreshLegacyLive(snapshotIO,b)||props.getProperty(name)!==bindingText||!held())throw Error("V6_LEGACY_BINDING_CHANGED");return prior;}
+  const snap=readV6LegacySnapshot(snapshotIO,b);
   if(props.getProperty(name)!==bindingText||!held())throw Error("V6_LEGACY_BINDING_CHANGED");
   return journal.importLegacyBatch(snap,limit,b);
  });
@@ -3658,11 +3671,23 @@ function testV6LegacySnapshot(read){
  return out;
 }
 
-function guardV6LegacyMirrorControl(control,journal,readBinding){
+// Fresh rebuilds retain a separately pinned history file. Recheck its
+// current provider checksum and privacy before accepting a mirror grant.
+// No read or placement uses an old Drive ID as a target.
+function verifyV6FreshLegacyLive(io,b){
+ const folder="application/vnd.google-apps.folder",owner=(m,id)=>m&&m.id===id&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version);
+ if(!b||b.mode!=="FRESH_MIRROR_REBUILD"||b.ownerApproved!==true||b.fileId===b.folderId||!/^[a-f0-9]{64}$/.test(b.digest||"")||!Number.isSafeInteger(b.bytes)||b.bytes<2)return false;
+ const f=io.meta(b.folderId),m=io.meta(b.fileId);
+ if(!owner(f,b.folderId)||f.mimeType!==folder||!owner(m,b.fileId)||m.mimeType!=="application/json"||m.parents?.length!==1||m.parents[0]!==b.folderId||String(m.size)!==String(b.bytes)||m.sha256Checksum!==b.digest||!io.ownerOnly(b.folderId)||!io.ownerOnly(b.fileId))return false;
+ const f2=io.meta(b.folderId),m2=io.meta(b.fileId);
+ return JSON.stringify(f)===JSON.stringify(f2)&&JSON.stringify(m)===JSON.stringify(m2);
+}
+function guardV6LegacyMirrorControl(control,journal,readBinding,verifyFresh){
  return {read(path){
   const b=readBinding();
   if(!journal.isHeld()||!journal.legacyImportComplete(b))return null;
   const grant=control.read(path);
+  if(grant&&b.mode==="FRESH_MIRROR_REBUILD"&&(typeof verifyFresh!=="function"||verifyFresh(b)!==true))return null;
   if(JSON.stringify(b)!==JSON.stringify(readBinding())||!journal.legacyImportComplete(b))return null;
   return grant;
  }};
