@@ -1,7 +1,7 @@
 {
-  "source": "0f131189a32a9fb5f3c3d392783dbcde3b5490c2",
-  "sha256": "f4595745cc09fc58f04dcaa5a9f0bf6c7d9f684c48dda42c064d41b69485c086",
-  "utf16Units": 1385128,
+  "source": "629df5d550b14421d4f34f3130f1856ad1a08929",
+  "sha256": "4655d7c143fdd0896e1cf5dc0bd65a7768ff7b741a858aa1b9606bca42e07b53",
+  "utf16Units": 1389528,
   "modules": 45,
   "counts": {
     "workBatch": 23,
@@ -33,7 +33,7 @@
     "readingSetup": 20,
     "transferJournal": 11,
     "privateTransfer": 25,
-    "mirrorAdapter": 19,
+    "mirrorAdapter": 22,
     "shared": 28,
     "sharedRuntime": 4,
     "ruleInventory": 33,
@@ -79,29 +79,69 @@
     "placementJournalFull": 48,
     "freshLegacyBinding": 7
   },
-  "total": 1512,
+  "total": 1515,
   "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
-  "previousSha256": "e0a84ff509e301848eda2fa153bf2547cfd8cb1c03ad4e0b33634a2b46c41bd7",
+  "previousSha256": "f4595745cc09fc58f04dcaa5a9f0bf6c7d9f684c48dda42c064d41b69485c086",
   "parts": [
     {
       "path": "tools/novel_sync_v6/isolated_build/Code1.gs",
-      "sha": "6b6cf399952d6ce02cd6c239f6def8990246f9e5",
-      "utf16Units": 439865
+      "sha": "2d2260d472f1eb5a32cf5a5b1b763cb04e45b018",
+      "utf16Units": 444265
     },
     {
       "path": "tools/novel_sync_v6/isolated_build/Code2.gs",
-      "sha": "b72cf5e4d8d7cd066d37c3b00ae3d83377780a90",
+      "sha": "21fee92b4c7f5f438e88058a5fc26eb05c22c3c8",
       "utf16Units": 451699
     },
     {
       "path": "tools/novel_sync_v6/isolated_build/Code3.gs",
-      "sha": "c3fcebd1855a88a6f72dd340d1eac6cd45df6054",
+      "sha": "407dfcc7208376f0266cde6d62f7b1fa7cf5f184",
       "utf16Units": 493824
     }
   ],
+  "live": {
+    "sourceCommit": "b2d706e9d40eab6794f994cfedf9a0b4be7b7a85",
+    "treeSha": "f08c66d2a604e4c24219e6d8313d362a6ae68b28",
+    "generatedAt": "2026-12-12T10:00:07.509Z",
+    "bytes": 1903132,
+    "sha256": "42b59578db8b648dd06cb2e3db8e92f507f2961f58c909b23867e1c92ef0b5fa",
+    "total": 5381,
+    "verifiedV3IndexClaims": 5147,
+    "pendingMapping": 21,
+    "excluded": 213,
+    "reversePending": 157,
+    "discoveryComplete": false,
+    "pinnedTreePaths": 5381,
+    "missingIndex": 0,
+    "staleIndex": 0,
+    "extraIndex": 0,
+    "aliasGroups": 13,
+    "aliasEntries": 26,
+    "independentAuditTests": 16,
+    "privateSnapshotCopiedAndDedicatedFolderVerified": true,
+    "fullScaleMock": {
+      "historyRecords": 5116,
+      "skipped": 265,
+      "activeHints": 0,
+      "atomicImportPasses": 1,
+      "priorPrototypePasses": 43,
+      "checks": {
+        "complete": true,
+        "historyAbsent": true,
+        "oldModeBlocked": true,
+        "repeatReceipt": true,
+        "repeatStable": true
+      },
+      "storeObjects": 21,
+      "repeatNewWrites": 0,
+      "actualPinnedSourceBytes": true,
+      "realSha256": true,
+      "actualCloudExecution": false
+    }
+  },
   "limits": [
     "V8 offline/mock; not Node CLI or real GAS",
-    "Fresh target authorization does not imply existing V3 data migrated",
-    "No runtime activation, permission expansion, V3 mutation or Canon write"
+    "The old V3 layout remains; fresh mirror rebuild does not reuse old target IDs",
+    "No installed binding, no actual 5381-path migration or runtime activation, no public permission expansion or Canon write"
   ]
 }
