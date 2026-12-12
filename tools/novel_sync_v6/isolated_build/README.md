@@ -12,7 +12,7 @@
 
 - 81份V3已驗證held中，72份SVG／MJS／JS／PY／PS1／SHA256／JSONL／HTML採固定path+blob+size私有原始位元組規則，全部application/octet-stream，不執行／轉換，不向同副檔名或新版本自動擴大授權。仍遵守hidden、歷史、控制、排除等原護欄；1隱藏+4控制+3歷史+1根文件留待另行保全。固定tree候選5126、held222、489336991 bytes；0既有排除項獲授權；最新當輪main `8fa23578b769fc901e6d14a5647973c272b2dd42` 候選5131、held222、489571367 bytes。尚無實際V6副本。
 - 容量預檢保留全庫25%/100MiB安全預留及held原始容量。僅當舊門檻CAPACITY_REVIEW時，讀取既有私有原始讀回journal、實際Drive完整分頁tagged檔案metadata；以相同version、SHA256、size、quotaBytesUsed、owner-only、父鏈及唯一物件計算已用容量抵扣；任何缺漏或過期不抵扣。取得最新quota並重核head及config。只計容量，不宣告路徑唯一性（tagged查詢可能看不到未標記的撞名檔）、全庫讀回或授權；實際quota及其他保全容量未知、未實跑GAS，仍須保留實際雲端驗收。新增24個容量證據測試、13個exact raw測試皆通過。
-- 第47A的22待映射在固定20:20索引中逐路徑保留。本輪用實際Drive同名查詢22/22：15有同名、7沒有同名；已返回174筆同名結果，0個非native同名且大小等於固定Git blob的候選。僅為同名metadata檢查，非遞迴全文掃描、非缺件或刪除判定，索引及V3原件不變。157反向待核尚未取得逐項來源；discovery_complete=false。後續優先真實私人反向台帳、精確目的地、回補和保全，而非再新增無關功能。
+- 第47A的22待映射在固定20:20索引中逐路徑保留。本輪用實際Drive同名查詢22/22：15有同名、7沒有同名；已返回174筆同名結果，0個非native同名且大小等於固定Git blob的候選。僅為同名metadata檢查，非遞迴全文掃描、非缺件或刪除判定，索引及V3原件不變。157反向待核尚未取得逐項來源；依部署候選V3原碼實際定位既有delta/NOVEL_BIDIRECTIONAL_V1目錄（唯一、未共享），子項查詢只返回兩個資料夾，指定state.json及全Drive同名查詢均0結果；現有connector無法由Apps Script property讀取正式state ID。不可把舊部署候選原碼當成現行線上版本、亦不可推論state不存在或157已結案；discovery_complete=false。後續優先真實私人反向台帳、精確目的地、回補和保全，而非再新增無關功能。
 - 下一施工：實際owner-only V6批次配置／啟動驗收入口、額外保全容量及9個特殊位置；22/157真實差分與驗收、全庫閱讀硬閘門、切換回退。不把離線測試算正式部署。作者最後部署，目前不需操作。
 
 
