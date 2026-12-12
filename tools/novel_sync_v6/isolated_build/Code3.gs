@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 7ecf4bc0a071f1c006292bcd6b427942d98db536. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 07a766af228b66e0912c69c8b4032f99dd16dff9. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -3072,6 +3072,30 @@ function v6NativeReadingGrant(S,table,request){
  if(!request||Object.keys(request).sort().join(",")!=="sourceId,sourceKind,sourceVersion"||!v6SharedFileId(request.sourceId)||!/^[0-9]{1,40}$/.test(request.sourceVersion||"")||!["OWNER","SHARED"].includes(request.sourceKind))throw Error("V6_NATIVE_READING_CONTROL");
  return v6NativeReadingGrants(S,table).find(p=>p.sourceId===request.sourceId&&p.sourceVersion===request.sourceVersion&&p.sourceKind===request.sourceKind)||null;
 }
+/* A continuing OWNER grant is separate from an exact historical grant.
+ * The explicit native-source policy still fixes source identity and parent.
+ * No SHARED follow grant, route-wide discovery, publication or source write. */
+function v6NativeReadingFollowOwners(S,table){
+ const exact=v6NativeReadingGrants(S,table,true),rules=table.nativeReadingFollowOwners===undefined?[]:table.nativeReadingFollowOwners;
+ if(!Array.isArray(rules)||exact.length+rules.length>10000)throw Error("V6_NATIVE_READING_FOLLOW_CONTROL");
+ if(!rules.length)return [];
+ const native=v6NativeSourcePolicy({...table,autoNative:[]},null).exact,seen=new Set(exact.filter(x=>x.sourceKind==="OWNER").map(x=>x.sourceId));
+ for(const p of rules){
+  if(!p||p.sourceVersion!=="CURRENT"||p.sourceKind!=="OWNER"||!v6NativeReadingGrantValid({...p,sourceVersion:"1"})||seen.has(p.sourceId)||!native.some(x=>x.sourceId===p.sourceId&&x.privateApproved===true))throw Error("V6_NATIVE_READING_FOLLOW_RULE");
+  seen.add(p.sourceId);
+ }
+ return rules;
+}
+function v6NativeReadingResolve(S,table,request,metadata,ownerOnly,excluded){
+ if(request?.sourceVersion!=="CURRENT")return v6NativeReadingGrant(S,table,request);
+ if(Object.keys(request).sort().join(",")!=="sourceId,sourceKind,sourceVersion"||request.sourceKind!=="OWNER"||!v6SharedFileId(request.sourceId))throw Error("V6_NATIVE_READING_FOLLOW_REQUEST");
+ const p=v6NativeReadingFollowOwners(S,table).find(x=>x.sourceId===request.sourceId);
+ if(!p||excluded(request.sourceId))return null;
+ const rule=v6NativeSourcePolicy({...table,autoNative:[]},null).exact.find(x=>x.sourceId===p.sourceId);
+ const m=metadata(p.sourceId);
+ if(!m||m.id!==p.sourceId||m.mime!=="application/vnd.google-apps.document"||m.name!==rule.sourceName||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.canDownload!==true||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==rule.sourceParentId||!/^[0-9]{1,40}$/.test(m.version||"")||ownerOnly(p.sourceId)!==true)return null;
+ return {...p,sourceVersion:m.version};
+}
 function v6NativeReadingBinding(S,cfg,inv,writer,controlIds){
  const b=cfg?.bindings?.reading,eq=(x,y)=>S.canonical(x)===S.canonical(y),t=cfg?.bindings?.transfer,p=cfg?.bindings?.placement;
  if(!b||!t||!p||!inv||cfg.nativeReadingApproved!==true||inv.nativeReadingApproved!==true||cfg.isolated!==true||cfg.writerId!==writer||inv.writerId!==writer||b.writerId!==writer||b.rootId!==t.rootId||inv.rootId!==b.rootId||!eq(inv.v6TransferBinding,t)||!eq(inv.v6PlacementBinding,p)||!eq(inv.v6ReadingBinding,b)||!eq(inv.v6NativeEvidenceBinding||null,cfg.bindings.nativeEvidence||null)||!eq(inv.v6NativeBinding||null,cfg.bindings.native||null)||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||b.allowInitialize!==false||![b.folderId,b.journalFolderId,b.rootId].every(v6SharedFileId)||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024)throw Error("V6_NATIVE_READING_BINDING");
@@ -3100,7 +3124,13 @@ function novelV6NativeReadingEdition_(request,budget,selection){
    if(selection&&!selection.current())return {status:"NATIVE_READING_SELECTION_CHANGED",overall:"PARTIAL"};
    const name="NOVEL_V6_RUNTIME_JOBS_BINDING",table=novelV6FixedControl_(name,budget,()=>true);
    if(selection&&(!table||table.digest!==selection.digest||table.revision!==selection.revision))return {status:"NATIVE_READING_SELECTION_CHANGED",overall:"PARTIAL"};
-   const grant=v6NativeReadingGrant(S,table,request);
+   const follow=request?.sourceVersion==="CURRENT";
+   // Follow rules are only used by the separately approved scheduler.
+   if(follow&&(!selection||!v6NativeReadingScheduleEnabled(cfg,inv)))throw Error("V6_NATIVE_READING_FOLLOW_SCHEDULE_REQUIRED");
+   const noWrites={lock:()=>{throw Error("V6_NATIVE_READING_NESTED");},get:()=>null,put:()=>{throw Error("V6_NATIVE_READING_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},noWrites,budget),ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+   const denied=follow?new Set([...v6RuntimeExcludedIds(cfg.bindings,inv,props),...controlIds,b.rootId,b.folderId,b.journalFolderId]):null;
+   const resolve=t=>v6NativeReadingResolve(S,t,request,id=>io.meta(id,true),ownerOnly,id=>denied?.has(id)===true);
+   const grant=resolve(table);
    if(!grant)throw Error("V6_NATIVE_READING_GRANT_REQUIRED");
    const bindingsCurrent=()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw&&props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")===setupRaw&&controls.every(k=>props.getProperty(k)===raw[k])&&(!selection||selection.current());
    if(!bindingsCurrent())throw Error("V6_NATIVE_READING_CONTROL_CHANGED");
@@ -3122,14 +3152,15 @@ function novelV6NativeReadingEdition_(request,budget,selection){
    }
    const current=()=>{
     if(!bindingsCurrent()||visible&&(!visible.current()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==visible.c.storageSeal))return false;
-    const t=novelV6FixedControl_(name,budget,()=>true);if(!t||t.digest!==table.digest||!same(v6NativeReadingGrant(S,t,request),grant))return false;
+    const t=novelV6FixedControl_(name,budget,()=>true);if(!t||t.digest!==table.digest||!same(resolve(t),grant))return false;
     if(shared){const x=novelV6FixedControl_("NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING",budget,()=>true);if(!x||x.digest!==sharedTable.digest||!v6SharedPreservationJobs(S,x).some(j=>same(j,job)))return false;}
     return true;
    };
-   const noWrites={lock:()=>{throw Error("V6_NATIVE_READING_NESTED");},get:()=>null,put:()=>{throw Error("V6_NATIVE_READING_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},noWrites,budget),sourceStorage=novelV5PrivateIO_(sourceBinding.journalFolderId,writer),ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+   const sourceStorage=novelV5PrivateIO_(sourceBinding.journalFolderId,writer);
    const journal=buildV6ReadingJournal(S,storage,b,()=>true),codec={encode:s=>Utilities.newBlob(s,"text/html").getBytes(),decode:a=>v6StrictUtf8(a)};
    const env={evidenceBinding:sourceBinding,targetIO:io,targetOwnerOnly:ownerOnly,journal,authorize:p=>same(p,grant)&&current(),evidence:p=>v6NativeReadingEvidenceView(S,{...sourceStorage,...io,current,ownerOnly},sourceBinding,job,p.sourceKind),reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
-   return createV6ReadingStore(createV6Reading()).nativeEdition(env,b,grant,codec);
+   const result=createV6ReadingStore(createV6Reading()).nativeEdition(env,b,grant,codec);
+   return follow?{...result,resolvedVersion:grant.sourceVersion}:result;
   });
 }
 
@@ -3183,7 +3214,7 @@ function v6NativeReadingScheduleEnabled(cfg,inv){
  return !!(cfg&&cfg.enabled===true&&cfg.isolated===true&&cfg.bootstrapApproved!==true&&cfg.readingSetupApproved!==true&&cfg.nativeReadingApproved===true&&cfg.nativeReadingScheduleApproved===true&&cfg.lanes?.includes("NATIVE_READING")&&inv?.nativeReadingApproved===true&&inv?.nativeReadingScheduleApproved===true);
 }
 function v6NativeReadingSchedulePick(S,table,cursor){
- const jobs=v6NativeReadingGrants(S,table,true);
+ const jobs=[...v6NativeReadingGrants(S,table,true),...v6NativeReadingFollowOwners(S,table)];
  if(cursor!==null&&cursor!==undefined){
   if(cursor.schema!==1||!Number.isSafeInteger(cursor.revision)||cursor.revision<1||!/^[a-f0-9]{64}$/.test(cursor.digest||"")||!Number.isSafeInteger(cursor.next)||cursor.next<0||!Number.isSafeInteger(cursor.round)||cursor.round<0||!Number.isSafeInteger(cursor.total)||cursor.total<0||cursor.total>10000||cursor.total===0&&cursor.next!==0||cursor.total>0&&cursor.next>=cursor.total)throw Error("V6_NATIVE_READING_CURSOR");
   if(cursor.revision>table.revision||cursor.revision===table.revision&&cursor.digest!==table.digest)throw Error("V6_NATIVE_READING_CONTROL_ROLLBACK_OR_CHANGE");
@@ -3212,7 +3243,7 @@ function v6NativeReadingScheduleStep(S,env){
  try{
   const result=env.edition(selected);
   const status=typeof result?.status==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(result.status)?result.status:"NATIVE_READING_RESULT_REVIEW";
-  const verified=status==="READING_EDITION_BYTES_VERIFIED"&&result?.receipt?.phase==="VERIFIED"&&result.receipt.authority==="DERIVED_ONLY"&&result.receipt.representation==="NATIVE_STRUCTURE_READING"&&result.receipt.sourceId===selected.request.sourceId&&result.receipt.sourceVersion===selected.request.sourceVersion&&result.receipt.sourceEvidenceKind===selected.request.sourceKind;
+  const verified=status==="READING_EDITION_BYTES_VERIFIED"&&result?.receipt?.phase==="VERIFIED"&&result.receipt.authority==="DERIVED_ONLY"&&result.receipt.representation==="NATIVE_STRUCTURE_READING"&&result.receipt.sourceId===selected.request.sourceId&&(selected.request.sourceVersion==="CURRENT"?/^[0-9]{1,40}$/.test(result.resolvedVersion||"")&&result.receipt.sourceVersion===result.resolvedVersion:result.receipt.sourceVersion===selected.request.sourceVersion)&&result.receipt.sourceEvidenceKind===selected.request.sourceKind;
   if(status==="READING_EDITION_BYTES_VERIFIED"&&!verified)return out("NATIVE_READING_RESULT_REVIEW",true);
   return out(status,true,verified,Number(result?.retryAt)||0);
  }catch(e){return out(e?.v5Deferred?"PROVIDER_DEFERRED":"NATIVE_READING_JOB_REVIEW",true,false,Number(e?.retryAt)||0);}
@@ -3254,6 +3285,31 @@ function testV6NativeReadingSchedule(S){
  f=fixture();f.env.write=()=>{f.live=false;};ok("control change after selection prevents edition",f.step().status==="NATIVE_READING_SELECTION_CHANGED"&&f.calls.length===0);
  f=fixture();f.table={...table,nativeReadingSources:[]};ok("empty approval list never invokes edition",f.step().status==="NO_REVIEWED_NATIVE_READING_SOURCES"&&f.calls.length===0);
  f=fixture();f.env.edition=()=>({status:"READING_HISTORICAL_ONLY",receipt:{phase:"VERIFIED"}});ok("historical-only not counted as verified current job",!f.step().nativeReadingProgress.bytesVerified);
+ return out;
+}
+
+function testV6NativeReadingFollowOwners(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fails=f=>{try{f();return false;}catch(e){return true;}};
+ const p={sourceId:"doc",sourceVersion:"CURRENT",sourceKind:"OWNER",projectId:"project",lineId:"line",editionId:"edition",path:"小說/作品/原稿.txt",chapter:null,category:"conversation",roles:[],privateApproved:true,publicPlacementRequested:false},
+ n={sourceId:"doc",sourceParentId:"parent",sourceName:"原稿",privateApproved:true,captureImages:false,captureRevisionExports:false},
+ t={schema:1,ownerApproved:true,revision:1,digest:"a".repeat(64),nativeReadingSources:[],nativeReadingFollowOwners:[p],nativeSources:[n]},
+ req={sourceId:"doc",sourceVersion:"CURRENT",sourceKind:"OWNER"},m={id:"doc",mime:"application/vnd.google-apps.document",name:"原稿",version:"7",ownedByMe:true,shared:false,trashed:false,parents:["parent"],canDownload:true};
+ let meta=m,allowed=true,denied=false,reads=0;
+ const resolve=(table=t,request=req)=>v6NativeReadingResolve(S,table,request,()=>{reads++;return meta;},()=>allowed,()=>denied);
+ ok("explicit continuing owner yields exact current grant",resolve().sourceVersion==="7");
+ meta={...m,version:"8"};ok("new version resolves without modifying grant",resolve().sourceVersion==="8"&&p.sourceVersion==="CURRENT");
+ for(const [k,v] of Object.entries({shared:true,ownedByMe:false,trashed:true,driveId:"shared-drive",name:"renamed",mime:"text/plain",parents:["other"],canDownload:false,version:"CURRENT",id:"other"})){meta={...m,[k]:v};ok("reject changed "+k,resolve()===null);}
+ meta=m;allowed=false;ok("permission list must remain owner only",resolve()===null);allowed=true;denied=true;const count=reads;ok("excluded ID never read",resolve()===null&&reads===count);denied=false;
+ ok("removed grant does not read source",resolve({...t,nativeReadingFollowOwners:[]})===null&&reads===count);
+ ok("private source authorization required",fails(()=>resolve({...t,nativeSources:[{...n,privateApproved:false}]})));
+ ok("no shared automatic authorization",fails(()=>resolve({...t,nativeReadingFollowOwners:[{...p,sourceKind:"SHARED"}]})));
+ ok("no publication or duplicate ambiguity",fails(()=>resolve({...t,nativeReadingFollowOwners:[{...p,publicPlacementRequested:true}]}))&&fails(()=>resolve({...t,nativeReadingSources:[{...p,sourceVersion:"7"}]})));
+ ok("exact shared grant remains exact",v6NativeReadingResolve(S,{...t,nativeReadingSources:[{...p,sourceId:"shared",sourceKind:"SHARED",sourceVersion:"9"}]},{sourceId:"shared",sourceKind:"SHARED",sourceVersion:"9"},()=>{throw Error("unexpected source read");},()=>false,()=>true).sourceVersion==="9");
+ let state=null, calls=0;
+ const env={current:()=>true,select:f=>f(),table:()=>t,read:()=>state,write:v=>{state=v;},edition:selected=>{calls++;const g=resolve(t,selected.request);return {status:"READING_EDITION_BYTES_VERIFIED",resolvedVersion:g.sourceVersion,receipt:{phase:"VERIFIED",authority:"DERIVED_ONLY",representation:"NATIVE_STRUCTURE_READING",sourceId:g.sourceId,sourceVersion:g.sourceVersion,sourceEvidenceKind:"OWNER"}};}};
+ ok("scheduler selects follow marker and verifies resolved version",v6NativeReadingScheduleStep(S,env).nativeReadingProgress.bytesVerified&&calls===1);
+ env.edition=()=>({status:"READING_EDITION_BYTES_VERIFIED",resolvedVersion:"8",receipt:{phase:"VERIFIED",authority:"DERIVED_ONLY",representation:"NATIVE_STRUCTURE_READING",sourceId:"doc",sourceVersion:"7",sourceEvidenceKind:"OWNER"}});
+ ok("unmatched resolved receipt rejected",v6NativeReadingScheduleStep(S,env).status==="NATIVE_READING_RESULT_REVIEW");
  return out;
 }
 
