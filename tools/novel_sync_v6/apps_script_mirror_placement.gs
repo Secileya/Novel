@@ -199,7 +199,7 @@ function novelV6ImportLegacyBatch_(journal,limit){
    digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes())
   },b);
   if(props.getProperty(name)!==bindingText||!held())throw Error("V6_LEGACY_BINDING_CHANGED");
-  return journal.importLegacyBatch(snap,limit);
+  return journal.importLegacyBatch(snap,limit,b);
  });
 }
 
