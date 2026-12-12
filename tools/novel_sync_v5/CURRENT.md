@@ -2,7 +2,20 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第四十批：固定閱讀入口、真實Docs CAS及作者最終部署輔助（現行施工停點）
+## 2026-12-12｜V6 第四十一批：固定全庫索引差分、13份實體位置修復及部署驗收入口（現行施工停點）
+
+固定開發分支 development/novel-sync-v6；源碼 53419201c778c2d73d637f1d497f52483da080e1、隔離生成及回歸證據 e1efc69ad793af63c419c7adece8308b935c1073、證據說明及HEAD 4f393cad75426cdf69946a7f7bf20e4f97541ba5。45模組、1356473 UTF16 units、標準Code.gs SHA256 646eddaa9cd169748872d3f595d931baf2cf71778206b02657218e69c99d9171。三生成blob eadcdb99e9f797f42bb298d32a22c948a04839b6 / a7d98bdb124dda4271982e67ee9e467cb768c6dd / 0119615d70baa1e38b16435b1205bb4cffa2431c；含標頭424658/445789/486286 units；manifest不變。完整相關offline/mock 1374/1374（1361+13），另獨立predeploy audit 16/16。固定三檔讀回及兩變動源模組精確核對。V3正式、V6 PARTIAL、額外NT$0。
+
+- 直接根目錄列舉取得V3當前有效閱讀定位索引原始JSON，固定source_commit 3622d34c7c2401f19c95ac5de57e14eba4aaa729，2026-12-12 16:20:06.972台灣。Git recursive tree 34b9c3c002447731b7399284a8aa15ef1a06d61d未截斷，5375 blobs，與索引5375路徑及SHA精確吻合（0缺索引/過時SHA/額外）。V3聲明5153 VERIFIED_DRIVE、9待映射、213排除，小說/5121/8/213；原有收據分5125 raw hash、17 native text、10 header embedded、1 native Office，不把它當本輪逐件重驗。反向1492記錄，157待核（3 activeRoute、88 recoveryEvidence、66 unclassified），discovery_complete=false，最近run CHECKPOINTED。My Drive root直接119含8資料夾、全庫根31含18、維護34含3，直接分頁完成，非遞迴全庫。
+- 13組alias（26Git路徑）逐一下載原件13/13與固定Git SHA1相符，179038 bytes，全部實際父位置為都市01_正史章節，不能同時代表06_Discord原文恢復_20261126/原文。依既有Git原文路徑建立獨立私人原文子目錄及13份create-only副本；重新列舉、下載讀回13/13同SHA/容量、正確父位置、shared=false、獨立新ID。未動原正史原件或V3索引；13組舊索引alias待採納新副本，手動修復不計自動化。真實結果 acceptance_41_live_index_and_repairs.json，不公開新私人Drive ID。
+- My Drive root 7份具體原生Docs重新匯出完整text/plain，4份整blob精確匹配（方九莉雅1、十日終焉3），3份家庭創作暫存無相同完整blob，其中1份與同名Git歷史版非純空白/換行差異，不能覆寫；另2份待確切歸屬/版本/公開性核對。原件保留私人，不擅自合併01或公開。157待核不因抽查而任意扣減。
+- 新predeploy_audit.cjs固定commit/tree/index及counts檢查、alias/路徑/byte證據分層、拒絕重複/錯版本/無位置證明的觀察，僅輸出既有Git路徑與統計；獨立16項回歸，真實固定兩端清冊已實際執行，不授權/改索引。
+- 修正第40批READY配置不能使用舊base限定私人合成驗收入口。新增novelV6PrepareInstallAcceptance及novelV6InstallAcceptance：READY須符合三setup pin、停用/無trigger/health、五journal seal；自動固定ID建立38-byte合成TXT、owner-only/sourceRoot/內容/版本/marker核驗，無臨時變更配置、不開公共寫入；第一次實際私人pipeline收據驗證後自動重跑確認同object，失敗/延後可重跑。13項新增回歸。尚無GAS執行、完整雲端測試或V6正式部署。真實Git→Drive、入口外發現、新作路由、版本變動、附件、衝突、閱讀更新及全庫仍待驗收。見隔離README與acceptance_41_install_acceptance.json。
+- 正式V3、trigger、小說Git Canon、OAuth、公開權限及費用未改；Drive本輪實際新增1資料夾及13份已核驗原文副本。作者最後部署，現在不用操作。不得以AI無GAS操作權為停工理由，依AGENTS 2026-12-12規則集中剩餘工程。
+
+下一施工：源路由/例外配置及已修復新副本採納，根目錄3份版本差異及現行待核來源進一步安全處理；補足全庫差分/增量/閱讀批量效能、其餘隔離owner-run驗收編排、停用回滾工具及最終發佈包。分離實際手動修復、部署前程式完成、正式部署與全庫自動化驗收，不降低兩個GOAL/QUALITY gates。
+
+## 2026-12-12｜V6 第四十批：固定閱讀入口、真實Docs CAS及作者最終部署輔助（歷史施工停點）
 
 固定開發分支 development/novel-sync-v6；源碼 817bb9faea04505a53c9cc2adc9504ca429c0591、隔離生成及回歸證據 63f4510eb2d046f405fc723677ec7bccbdde6c66、證據說明及HEAD b12d5c9380399c68e7d2fb3c56ff9213c7a97412。45模組、1344254 UTF16 units、標準Code.gs SHA256 a42e27e45c4e6f8e74ab4b32163e9613fa2155e7c9b6e0f41aa119ac56373609。三生成blob ff83ea27f06458fac174b382796a5064375919ce / 2efa7fcf240b60d78c761e0190e6dcafb1207773 / 98fd3a3dc43c74b886c4bf98401c6fa99e78b06a；含標頭424658/445362/474494 units；manifest f610f8cb83d35d0b07f314d02e3019483925532b 不變。完整相關offline/mock 1361/1361（1321+23+17），源碼及三生成檔讀回精確核對。V3正式，V6 PARTIAL，額外NT$0。
 
