@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "overall": "PARTIAL",
+  "sourceBase": "40573be1f1bfad108564a7069db21a1f21c2cb75",
+  "status": "SOURCE_TESTED_NOT_BUILT_NOT_DEPLOYED",
+  "tests": {
+    "reading": [
+      "traditional Chinese, emoji and CRLF static exact",
+      "invalid UTF8 never promoted",
+      "NUL control held",
+      "blank text flagged",
+      "HTML-like source escaped in static projection",
+      "long single line safely held",
+      "large text exact paged projection",
+      "binary separated from text",
+      "wrong source hash rejected",
+      "quality proof bound to measured raw bytes",
+      "cannot claim browser rendering",
+      "cannot attach quality proof to unequal mirror",
+      "historical missing reading remains unmeasured"
+    ],
+    "release": [
+      "approved exact private snapshots distinguish stage and public route",
+      "even complete approved scope does not authorize switch",
+      "held and binary counts stay visible",
+      "stale catalog blocks",
+      "changed Git head blocks",
+      "advanced index blocks",
+      "incomplete coverage blocks",
+      "wrong reading denominator blocks",
+      "missing route stage does not pass",
+      "wrapper not raw mirror",
+      "historical text unmeasured stays held",
+      "misclassified route versus mirror total blocks"
+    ]
+  },
+  "limits": [
+    "Static reading projection measured only on verified mirror or private stage bytes; no browser render",
+    "Binary and native format acceptance separate",
+    "No V3 switch or public grant",
+    "157 legacy reverse identities unavailable; no full-library claim"
+  ]
+}

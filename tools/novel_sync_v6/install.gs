@@ -1509,3 +1509,54 @@ function testV6PreservationMargin49(){
  let bad=false;try{v6ApplyPreservationMargin49(cap,1);}catch(e){bad=true;}ok("cannot reduce fixed margin",bad);
  return t;
 }
+
+
+/* 51: distinguish exact private snapshot evidence, static text quality and
+ * the two release hard gates. Neither a counter nor a static render grants
+ * publication, changes V3, or claims full-library coverage. */
+function v6ReleaseAssessment51(c,live){
+ const out={authority:"PRIVATE_RELEASE_DIAGNOSTIC_ONLY",overall:"PARTIAL",status:"RELEASE_BLOCKED",goalGate:"BLOCKED",qualityGate:"BLOCKED",privateMirrorSnapshot:"REVIEW",privateRouteStageSnapshot:"REVIEW",staticTextSnapshot:"REVIEW",fullLibraryVerified:false,renderVerified:false,publicWritesAuthorized:false,v3SwitchAllowed:false,blockers:[]};
+ const n=x=>Number.isSafeInteger(x)&&x>=0,hash=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),sum=o=>o&&Object.values(o).every(n)?Object.values(o).reduce((a,b)=>a+b,0):null;
+ if(!c||!live||live.currentCatalogRechecked!==true||!hash(live.head)||c.context?.gitCommit!==live.head||c.complete!==true||c.indexAdvanced!==false||c.indexSequence!==c.latestSequence||!n(c.indexSequence)||c.next!==256||c.totalBuckets!==256||!n(c.total)||c.processed!==c.total||sum(c.counts)!==c.total||sum(c.readingCounts)!==c.total){out.blockers.push("CURRENT_COMPLETE_COVERAGE_REQUIRED");return out;}
+ const d=c.denominators;
+ if(!d||!["approvedMirror","approvedRoute","gitPaths","routeRows","unapprovedGitPaths","unapprovedRoute"].every(k=>n(d[k]))||d.approvedMirror+d.approvedRoute!==c.total||d.approvedMirror+d.unapprovedGitPaths!==d.gitPaths||d.approvedRoute+d.unapprovedRoute!==d.routeRows||sum(c.stageCounts)!==d.approvedRoute||Object.entries(c.counts).filter(([k])=>k.startsWith("MIRROR_")).reduce((a,[,v])=>a+v,0)!==d.approvedMirror||Object.entries(c.counts).filter(([k])=>k.startsWith("ROUTE_")).reduce((a,[,v])=>a+v,0)!==d.approvedRoute||Object.entries(c.readingCounts).filter(([k])=>k.startsWith("MIRROR_")).reduce((a,[,v])=>a+v,0)!==d.approvedMirror||Object.entries(c.readingCounts).filter(([k])=>k.startsWith("ROUTE_")).reduce((a,[,v])=>a+v,0)!==d.approvedRoute){out.blockers.push("DENOMINATOR_REVIEW");return out;}
+ const raw=c.counts.MIRROR_RAW_EQUAL||0,stage=c.stageCounts.STAGE_EQUAL||0,qualityGood=Object.entries(c.readingCounts).filter(([k])=>/_(?:TEXT_STATIC_EXACT|TEXT_PAGED_STATIC_EXACT)$/.test(k)).reduce((a,[,v])=>a+v,0),nonText=(c.readingCounts.MIRROR_NON_TEXT||0)+(c.readingCounts.ROUTE_NON_TEXT||0);
+ out.counts={mirrorExpected:d.approvedMirror,mirrorRawEqual:raw,routeStageExpected:d.approvedRoute,routeStageEqual:stage,staticTextExact:qualityGood,nonText,readingReview:c.total-qualityGood-nonText,unapprovedGitPaths:d.unapprovedGitPaths,unapprovedRoute:d.unapprovedRoute};
+ if(d.approvedMirror>0&&raw===d.approvedMirror)out.privateMirrorSnapshot="EXACT_APPROVED_SCOPE_SNAPSHOT";else out.blockers.push("MIRROR_RAW_READBACK_PENDING");
+ if(d.approvedRoute>0&&stage===d.approvedRoute)out.privateRouteStageSnapshot="EXACT_APPROVED_STAGE_SNAPSHOT";else out.blockers.push("ROUTE_STAGE_READBACK_PENDING");
+ if(qualityGood>0&&qualityGood+nonText===c.total)out.staticTextSnapshot="EXACT_APPROVED_TEXT_STATIC_SNAPSHOT";else out.blockers.push("TEXT_STATIC_QUALITY_PENDING");
+ if(d.unapprovedGitPaths||d.unapprovedRoute)out.blockers.push("HELD_SCOPE_DISPOSITION_REQUIRED");
+ if(nonText)out.blockers.push("NON_TEXT_RENDER_OR_FORMAT_ACCEPTANCE_REQUIRED");
+ // The following require independent live evidence not supplied by this
+ // journal. In particular no guessed approval, native bundle or reverse state.
+ out.blockers.push("REVERSE_DISCOVERY_AND_DISPOSITION_REQUIRED","NATIVE_BUNDLE_AND_SHARED_SOURCE_ACCEPTANCE_REQUIRED","BROWSER_AND_READING_ENTRY_ACCEPTANCE_REQUIRED","LIVE_BIDIRECTIONAL_CONFLICT_AND_SWITCH_ACCEPTANCE_REQUIRED");
+ if(out.privateMirrorSnapshot.startsWith("EXACT")&&out.privateRouteStageSnapshot.startsWith("EXACT")&&out.staticTextSnapshot.startsWith("EXACT"))out.status="APPROVED_PRIVATE_SNAPSHOT_READY_RELEASE_BLOCKED";
+ return out;
+}
+function novelV6ReleaseCheckStep51(){
+ const r=novelV6FreshCoverageStep(),c=r.coverage||null;
+ // Only this fresh guarded coverage invocation can supply the current
+ // catalog flag. The result remains snapshot evidence, not a new byte read.
+ const result=v6ReleaseAssessment51(c,{currentCatalogRechecked:!!c&&r.status==="FRESH_COVERAGE_SNAPSHOT_COMPLETE",head:c?.context?.gitCommit||null});
+ return {...result,coverageStatus:r.status,coverageProgress:c?{processed:c.processed,total:c.total,next:c.next,indexAdvanced:c.indexAdvanced}:null};
+}
+function novelV6ReleaseStatus51(){
+ const c=novelV6FreshCoverageLatest();
+ return {authority:"PRIVATE_HISTORICAL_STATUS_ONLY",overall:"PARTIAL",status:"RELEASE_BLOCKED",goalGate:"BLOCKED",qualityGate:"BLOCKED",fullLibraryVerified:false,publicWritesAuthorized:false,v3SwitchAllowed:false,coverage:c?{complete:c.record.complete,processed:c.record.processed,total:c.record.total,indexAdvanced:c.indexAdvanced,counts:c.record.counts,stageCounts:c.record.stageCounts,readingCounts:c.record.readingCounts||null}:null,blockers:["RUN_CURRENT_RELEASE_CHECK","REVERSE_DISCOVERY_AND_DISPOSITION_REQUIRED","LIVE_BIDIRECTIONAL_CONFLICT_AND_SWITCH_ACCEPTANCE_REQUIRED"]};
+}
+function testV6ReleaseAssessment51(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},H="a".repeat(40),live={currentCatalogRechecked:true,head:H},c={context:{gitCommit:H},complete:true,indexAdvanced:false,indexSequence:8,latestSequence:8,next:256,totalBuckets:256,total:3,processed:3,counts:{MIRROR_RAW_EQUAL:2,ROUTE_REVIEW:1},stageCounts:{STAGE_EQUAL:1},readingCounts:{MIRROR_TEXT_STATIC_EXACT:1,MIRROR_NON_TEXT:1,ROUTE_TEXT_PAGED_STATIC_EXACT:1},denominators:{approvedMirror:2,approvedRoute:1,gitPaths:3,routeRows:1,unapprovedGitPaths:1,unapprovedRoute:0}},run=(x=c,y=live)=>v6ReleaseAssessment51(x,y);
+ let r=run();ok("approved exact private snapshots distinguish stage and public route",r.status==="APPROVED_PRIVATE_SNAPSHOT_READY_RELEASE_BLOCKED"&&r.privateRouteStageSnapshot.startsWith("EXACT"));
+ ok("even complete approved scope does not authorize switch",r.goalGate==="BLOCKED"&&r.qualityGate==="BLOCKED"&&!r.publicWritesAuthorized&&!r.v3SwitchAllowed&&!r.fullLibraryVerified);
+ ok("held and binary counts stay visible",r.counts.unapprovedGitPaths===1&&r.counts.nonText===1);
+ ok("stale catalog blocks",run(c,{...live,currentCatalogRechecked:false}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("changed Git head blocks",run(c,{...live,head:"b".repeat(40)}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("advanced index blocks",run({...c,indexAdvanced:true}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("incomplete coverage blocks",run({...c,complete:false}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("wrong reading denominator blocks",run({...c,readingCounts:{MIRROR_TEXT_STATIC_EXACT:1,ROUTE_TEXT_PAGED_STATIC_EXACT:1}}).blockers[0]==="CURRENT_COMPLETE_COVERAGE_REQUIRED");
+ ok("missing route stage does not pass",run({...c,stageCounts:{STAGE_REVIEW:1}}).privateRouteStageSnapshot==="REVIEW");
+ ok("wrapper not raw mirror",run({...c,counts:{MIRROR_WRAPPED_PAYLOAD_EQUAL:2,ROUTE_REVIEW:1}}).privateMirrorSnapshot==="REVIEW");
+ ok("historical text unmeasured stays held",run({...c,readingCounts:{MIRROR_TEXT_UNMEASURED:1,MIRROR_NON_TEXT:1,ROUTE_TEXT_PAGED_STATIC_EXACT:1}}).staticTextSnapshot==="REVIEW");
+ ok("misclassified route versus mirror total blocks",run({...c,counts:{MIRROR_RAW_EQUAL:1,ROUTE_REVIEW:2}}).blockers[0]==="DENOMINATOR_REVIEW");
+ return t;
+}
