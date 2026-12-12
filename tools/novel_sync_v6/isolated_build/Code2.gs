@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 2d0d5487bcfecb2fb3b8ad4e8a8f68638177a166. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 607a5f187d817a31b8ae1ed99f1bd3087ca3af09. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -2360,17 +2360,18 @@ function v6RunWorkBatch(lane,limit,env){
  return summary("WORK_BATCH_RECORDED","BATCH_LIMIT",0,true);
 }
 function novelV6RunLane_(cfg,lane,budget,atomic){
- const limit=v6WorkBatchLimit(cfg,lane);
- if(limit===1)return novelV6RunLaneOnce_(cfg,lane,budget,atomic);
+ const limit=v6WorkBatchLimit(cfg,lane),p=PropertiesService.getScriptProperties(),legacy=lane==="MIRROR"?JSON.parse(p.getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null"):null,capacity=legacy?.mode==="FRESH_MIRROR_REBUILD"?novelV6ReviewedMirrorPreflight_(p):null;
+ if(capacity&&capacity.status!=="CAPACITY_BASELINE_SUFFICIENT")return {status:capacity.status,overall:"PARTIAL",activated:false};
+ if(limit===1)return novelV6RunLaneOnce_(cfg,lane,budget,atomic,null,capacity);
  const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b);
  const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING",V6_PRIVATE_CONTROL_ACTIVE];
  const pinned=keys.map(k=>props.getProperty(k)),current=()=>same(JSON.parse(pinned[0]||"null"),cfg)&&keys.every((k,i)=>props.getProperty(k)===pinned[i]);
  let tablePin=null,gitPin=null;
  const pin=(value,old,valid,set)=>{if(!valid(value)||old!==null&&value!==old){const e=Error("V6_WORK_BATCH_INPUT_CHANGED");e.v6WorkBatchChanged=true;throw e;}set(value);return value;};
  const context={current,table:d=>pin(d,tablePin,x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),x=>tablePin=x),head:h=>pin(h,gitPin,x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),x=>gitPin=x)};
- return v6RunWorkBatch(lane,limit,{context,current,reserve:()=>budget.reserve({fetch:12,drive:10,blob:6},8000),step:c=>novelV6RunLaneOnce_(cfg,lane,budget,atomic,c)});
+ return v6RunWorkBatch(lane,limit,{context,current,reserve:()=>budget.reserve({fetch:12,drive:10,blob:6},8000),step:c=>novelV6RunLaneOnce_(cfg,lane,budget,atomic,c,capacity)});
 }
-function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
+function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
  const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b),out=status=>({status,overall:"PARTIAL"});
  if(!cfg.bindings||!cfg.bindings.placement||!cfg.bindings.transfer)throw Error("V6_RUNTIME_BINDINGS");
  const b=cfg.bindings,writer=ScriptApp.getScriptId();
@@ -2408,7 +2409,8 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
   const table=novelV6FixedControl_(name,budget,()=>held);
   if(!table||table.schema!==1||table.ownerApproved!==true||!Number.isSafeInteger(table.revision)||table.revision<1||!Array.isArray(table.jobs)||table.jobs.length>10000)throw Error("V6_RUNTIME_JOBS");
   if(batch)batch.table(table.digest);
-  const batchHead=batch&&lane==="MIRROR"?batch.head(nsGh_("/git/ref/heads/main").object.sha):null;
+  if(capacity&&(table.digest!==capacity.controlDigest||!same(table.autoMirror,capacity.policy)||table.jobs.some(j=>j?.lane==="MIRROR")||nsGh_("/git/ref/heads/main").object.sha!==capacity.head))throw Error("V6_REVIEW_CAPACITY_CHANGED");
+  const batchHead=batch&&lane==="MIRROR"?batch.head(nsGh_("/git/ref/heads/main").object.sha):capacity?.head||null;
   const jobs=table.jobs.filter(j=>j&&j.lane===lane);
   if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
@@ -2528,13 +2530,14 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
   const git=novelV6PinnedGitFromV3_(b.git.maxBytes,budget);
   const s=j.lock(()=>{
    if(!current())return null;
-   const c=git.head();if(batch)batch.head(c);const e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
+   const c=git.head();if(capacity&&c!==capacity.head)return null;if(batch)batch.head(c);const e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
    const bytes=nsGitBytes_(e.blob);if(bytes.length!==e.bytes||git.gitBlob(bytes)!==e.blob||git.head()!==c)return null;
    return {provider:"github",repository:"Secileya/Novel",branch:"main",commit:c,blob:e.blob,mode:e.mode,path:e.path,sha256:io.digestBytes(bytes),bytes:e.bytes,mime:job.mime};
   });
   if(!s)return finishWork(out("MIRROR_SOURCE_REVIEW"));
   const control={read:path=>{
    if(!current())return null;
+   if(capacity&&git.head()!==capacity.head)return null;
    if(batch)batch.head(git.head());
    const t=novelV6FixedControl_(name,budget,j.isHeld);
    if(!t||t.digest!==selection.digest||git.currentGitBlob(s.path)!==s.blob)return null;
@@ -2548,7 +2551,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
   const placed=pipe.githubStep({placementIO:mirrorIO,mirrorBinding:b.placement},s);
   if(placed.status==="PARENT_MISSING"){
    const grant=j.lock(()=>control.read(s.path));
-   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>current()&&(!batch||batch.head(git.head())===s.commit)&&git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
+   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>current()&&(!capacity||git.head()===capacity.head)&&(!batch||batch.head(git.head())===s.commit)&&git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
   }
   return finishWork({...placed,discovery:selection.discovery});
  }
@@ -2620,6 +2623,7 @@ function v6RuntimeSelectJob(jobs,old,digest){
 function v6RuntimeExcludedIds(b,inv,props){
  const e=new Set([b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId]);
  for(const prop of ["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"]){const v=JSON.parse(props.getProperty(prop)||"null");if(v)for(const k of [v.fileId,v.folderId,v.controlFolderId])if(k)e.add(k);}
+ const carrier=JSON.parse(props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)||"null")?.reviewCarrier;if(carrier){if(carrier.digest!==V6_REVIEW46_PIN.digest||carrier.bytes!==V6_REVIEW46_PIN.bytes||!v6SharedFileId(carrier.folderId)||!v6SharedFileId(carrier.fileId))throw Error("V6_REVIEW_CARRIER_EXCLUSION");e.add(carrier.folderId);e.add(carrier.fileId);}
  for(const v of [inv.v6NativeBinding,inv.v6NativeEvidenceBinding,inv.v6ReadingBinding])if(v)for(const k of [v.folderId,v.journalFolderId])if(k)e.add(k);
  return [...e];
 }
@@ -2631,12 +2635,14 @@ function v6MirrorScopeResolver(policy,maxBytes){
  const seen=new Set();
  for(const p of policy){
   if(!p||typeof p.prefix!=="string"||!safe(p.prefix+"/x.txt")||p.prefix.endsWith("/")||seen.has(p.prefix)||p.privateMirrorApproved!==true||typeof p.versionArchiveApproved!=="boolean"||!Array.isArray(p.extensions)||!p.extensions.length||new Set(p.extensions).size!==p.extensions.length||p.extensions.some(e=>!Object.prototype.hasOwnProperty.call(mimes,e)))throw Error("V6_AUTO_MIRROR_SCOPE");
+  if(p.preparedReview!==undefined&&p.preparedReview!==true||p.excludePaths!==undefined&&(!Array.isArray(p.excludePaths)||p.excludePaths.length>1000||new Set(p.excludePaths).size!==p.excludePaths.length||p.excludePaths.some(x=>!safe(x)||!x.startsWith(p.prefix+"/"))))throw Error("V6_AUTO_MIRROR_EXCLUSIONS");
   seen.add(p.prefix);
  }
  return function(path,entry){
  if(!safe(path)||!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0||entry.size>maxBytes)return null;
  const ext=path.split(".").pop().toLowerCase(),matches=policy.filter(p=>path.startsWith(p.prefix+"/")&&p.extensions.includes(ext));
  if(matches.length!==1)return null;
+ const scope=matches[0];if(scope.excludePaths?.includes(path)||scope.preparedReview===true&&/(?:^|\/)05_Gemini_最新版閱讀分卷(?:\/|$)|(?:^|\/)00_完整文字下載分冊\/[^/]+\.zip$|(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$|(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return null;
  return {lane:"MIRROR",path,mime:mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:matches[0].prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
  };
 }
