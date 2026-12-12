@@ -1,6 +1,24 @@
 # V6 隔離建置候選｜未部署
 
-## 第四十七批 B｜固定特殊格式、容量門檻接線及重新建置（現行候選）
+## 第五十二批｜整合建置、實際文字樣本及隔離部署交付（現行候選；正式切換未通過）
+
+固定源碼 `ec457015699174a5d77d9d359d5e832d99373566`，建置 `67b5868393d052d840777023aff800c748dbcd5c`。45模組、1,515,620 UTF16 units；標準 Code.gs SHA256 `8850f70cd8b659998a1f917124ed4835d14ed8dbcf0b33616c9c98af471f5e5f`；1655/1655完整離線／mock（第49批1630+25）。全45模組Git blob差分、三個變動源碼逐字比對、三分檔生成及提交後實際讀回、雜湊和完整回歸均通過。未執行GAS或實際搬遷，未改main、V3、正式trigger、Canon、OAuth、公開權限；V6仍PARTIAL，NT$0。
+
+| 分檔 | Git blob | UTF16 units（含標頭） |
+|---|---|---:|
+| Code1.gs | dc1f89b4605b6236737096caf1a6fdd870a00be1 | 444914 |
+| Code2.gs | f1d9c8175c9fff20bee3a0eae33fe6d5e982bc91 | 461357 |
+| Code3.gs | e529cdcd0a1c0adbaa9fd0238531e141161bf62a | 609609 |
+
+- 第48批：固定歷史快照剩餘9份（145859 bytes）以私人raw區create-only獨立封存。固定Git path/blob/size、預留ID、碰撞拒絕、原始讀回、最終seal及版本核對；尚未實際建立任何副本。22待映射的新舊Git版本差分16不變／6更新／0移除，仍非Drive映射解決。
+- 第49批：`novelV6StartPreparedPrivateMigration()` 串接私人安裝、固定歷史、原始封存、合成驗收重跑及私有排程；5分鐘、DRIVE/MIRROR各最多4件，保全安全餘量另加128MiB，實際quota未知。啟用不允許Git寫入，保留V3；中斷後可續跑，pause不會自動重新啟用。每次只處理有界階段，可能需多次執行owner入口。
+- 第50批：精確原始UTF8→靜態閱讀投影→原文逐字回復；保留CR/LF、Unicode、標記文字，長篇依實體行分頁，超長單行／無效編碼／空白及控制字元明確待核。品質證據跟隨獨立byte audit與fresh index snapshot；非瀏覽器渲染、非持久閱讀版生成或全部非文字格式驗收。
+- 第51批：`novelV6ReleaseCheckStep51()` 報告已授權範圍的mirror raw、route private stage及static text snapshot。GOAL/QUALITY release gates維持fail-closed。這是診斷入口，並未實作或授權正式V3→V6切換；`novelV6RuntimePause()` 僅停V6、保留資料及lease記錄。
+- 實際Git文字樣本固定main `6350304975c047ce646db35215a3ec5d94eaf55d`，完整tree `a487be950f5635dcf672d5ab8df36efeeec54697`，TXT（2）、MD、JSON、CSV、TSV共6/6。每份重新計算Git blob SHA1、byte length、SHA256，再執行現行renderer與逐字驗證，最長254704 bytes、221988 units、2頁；合計387932 bytes。不輸出原文。見 acceptance_52_real_text_samples.json。真實Drive讀回、瀏覽器與全庫覆蓋未執行。
+- 安裝及安全回退說明見 DEPLOY_PRIVATE_52.md。本版本定位為owner隔離試運行候選，而非正式替換V3的完成版。157歷史反向候選仍缺逐項來源（連線工具無正式state property）；22待映射未在真實Drive解決、完整native/共享保全及閱讀品質、真實雙向衝突、正式切換與回退驗收仍待完成。不能把1655項mock及6份Git樣本算作全庫成功。
+
+
+## 第四十七批 B｜固定特殊格式、容量門檻接線及重新建置（歷史候選）
 
 固定源碼 `c0c9805beb37b66c8a9fd3700637e6bf311cefa4`；生成建置 `d3b4bad9d0c805e364bf64620634f3c3fa18d2d2`。45模組、1474746 UTF16 units；標準Code.gs SHA256 `f4ac10949383be8cef065111de44caaa7fa2c7763d1eed1ccdc2ecfc9a66f909`；1600/1600完整離線／mock，另獨立V3差分16/16、容量診斷14/14（合計1630項執行成功，不與1600重複計）。本批三分檔提交後實際讀回、SHA256、三變動源碼逐字核對及全套回歸。42未變動模組前輪已按原固定source與本source之Git blob逐一相符驗證；以已驗證第46批建置重組，不重複拉取未變更原文。未改manifest、V3、正式trigger、Canon、OAuth、公開權限；V6仍PARTIAL/未部署/NT$0。
 
