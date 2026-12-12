@@ -777,6 +777,7 @@ function testV6ReviewCarrier(S){
  ok("approved project additions included unknown project held",cap.eligible===2&&cap.held===2&&cap.eligibleBytes===40&&cap.status==="CAPACITY_BASELINE_SUFFICIENT");
  ok("unknown capacity not authorized",v6ReviewedMirrorCapacity(input,tree,next,h,{}).status==="CAPACITY_UNKNOWN");
  const derived={type:"blob",mode:"100644",path:"小說/P/05_Gemini_最新版閱讀分卷/new.txt",sha:h,size:30};ok("new derived reading is held in prepared policy",v6AutomaticMirrorJobs({...next,tree:[...next.tree,derived]},v6PreparedMirrorPolicy(input),1024).held===3);
+ const original={type:"blob",mode:"100644",path:"小說/P/00_完整文字下載分冊/原典.txt",sha:h,size:30};ok("original text volumes are not excluded as derived archives",v6AutomaticMirrorJobs({...next,tree:[...next.tree,original]},v6PreparedMirrorPolicy(input),1024).jobs.length===3);
  const denied=[{...policy[0],excludePaths:["小說/P/a.txt"]}];ok("exact reviewed exclusion and cross-project rejection",v6AutomaticMirrorJobs(tree,denied,1024).jobs.length===0&&fail(()=>v6AutomaticMirrorJobs(tree,[{...policy[0],excludePaths:["小說/Q/b.txt"]}],1024)));
  return out;
 }
