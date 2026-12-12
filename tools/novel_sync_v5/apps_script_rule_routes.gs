@@ -76,7 +76,7 @@ function novelV6ReadRouteTable_(held,initialize){
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
  const current=readV6SealedRouteTable(readReviewedRouteTable,createRuleCore(),{
   held,writerId:()=>ScriptApp.getScriptId(),
-  meta:k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),
+  meta:k=>v6CheckPrivateControlFolder(w,novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true}))),
   ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
   read:k=>{const b=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=b.getBytes();if(bytes.length>1048576)throw Error("V6_ROUTE_SIZE");return {text:b.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},
   digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes()),
