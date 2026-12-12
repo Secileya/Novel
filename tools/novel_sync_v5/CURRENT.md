@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第三十九批 E：OWNER原生閱讀版本持續授權（現行施工停點，39-E部分完成）
+## 2026-12-12｜V6 第四十批：固定閱讀入口、真實Docs CAS及作者最終部署輔助（現行施工停點）
+
+固定開發分支 development/novel-sync-v6；源碼 817bb9faea04505a53c9cc2adc9504ca429c0591、隔離生成及回歸證據 63f4510eb2d046f405fc723677ec7bccbdde6c66、證據說明及HEAD b12d5c9380399c68e7d2fb3c56ff9213c7a97412。45模組、1344254 UTF16 units、標準Code.gs SHA256 a42e27e45c4e6f8e74ab4b32163e9613fa2155e7c9b6e0f41aa119ac56373609。三生成blob ff83ea27f06458fac174b382796a5064375919ce / 2efa7fcf240b60d78c761e0190e6dcafb1207773 / 98fd3a3dc43c74b886c4bf98401c6fa99e78b06a；含標頭424658/445362/474494 units；manifest f610f8cb83d35d0b07f314d02e3019483925532b 不變。完整相關offline/mock 1361/1361（1321+23+17），源碼及三生成檔讀回精確核對。V3正式，V6 PARTIAL，額外NT$0。
+
+- 39-E固定閱讀入口已完成候選實作：源碼4631a95da796431a6d1072882ad7b16facbfd63e、生成a9250f1a24fa970397d77a5ed7cbf28ebc88241b。雙批准READING_ENTRY lane、明確作品/線/edition scope、OWNER或SHARED既有精確核准、不可變私人HTML索引（10000項/8MiB cap）、固定owner-only Docs入口、持久create/CAS intent及讀回復原。過時revision或人工改動停止覆寫，保留歷史索引；撤銷scope後停止更新，舊入口非即時；衍生標記及父位置排除防反向回流。23項新增回歸。
+- 真實私人合成Docs：實際Docs服務接受V1、文字及連結range精確讀回；過時requiredRevisionId回400且內容不變；同ID V2更新成功、文字及連結精確讀回。只新增一份既有私人驗收區的非原稿測試文件。真實API CAS證據不等於GAS完整執行。見隔離README、acceptance_39e_live_docs_cas.json。
+- 新install.gs提供novelV6InstallPrivate()及Step，僅全新project。持久預配16個Drive ID（13私人資料夾、3空JSON控制），create-only及精確讀回，失去回應可重用固定ID，拒覆寫異版；自動產生base/native/reading配置並依既有8+4+3階段setup核對pin，最終READY_DISABLED；每次最多12步、90秒新步預算，可重跑同函式。不自動授予來源權限、不啟用正式trigger或Git寫入。17項新增回歸，acceptance_40_install_private.json。非實際Node CLI/GAS測試。Git data API 422以隔離validation分支逐檔contents API更新、核對差分及lease fast-forward dev解決。
+- 作者明確確認由本人最後部署及必要互動授權；AI負責其餘開發、修復、可完成的真實驗證、初始化/配置工具、最終發佈包與部署驗收及回滾文件。main AGENTS.md 5992f5a137f8d9650064dc742d0bcc3921180e2d 已將此與大批施工、不降低品質列為現行規則。作者現在不用安裝任何中間版；不得因AI無Apps Script執行介面停止其餘工程。正式V3、trigger、原稿、Canon、OAuth、公開權限及費用均未修改。未正式部署V6或驗收全庫。
+
+下一施工：集中完成安裝後隔離真實驗收編排及可核對的來源路由/授權配置輔助、現有連接器可完成的Drive/Git差分盤點和例外處理；繼續完成原生閱讀全範圍、批量吞吐、切換/回滾工具與最終發佈包。正式部署及必要本人操作保留至最後，實際雲端及全庫驗收仍獨立遵守兩個GOAL/QUALITY gates，不以回歸數代替整體完成。
+
+## 2026-12-12｜V6 第三十九批 E：OWNER原生閱讀版本持續授權（歷史施工停點）
 
 承接39-D ddd32141511f1b432f3032dfe43a0a8ccd7a4622。固定開發分支 development/novel-sync-v6；源碼 07a766af228b66e0912c69c8b4032f99dd16dff9、隔離生成 7951033b70324daa75322d2fccb736c0ed3f6c37、證據及HEAD 1ea8e50c50759b2182485dad64993631f538655e。V3正式、V6 PARTIAL、額外NT$0。44模組、1299689 UTF16 units、標準Code.gs SHA256 2d17817ed050252dc8701fb290d0db378e81cf5e481aecc607875613a595dcc2。三生成blob bf387cc981d8dcae9b85f4a257e236ec85d851be / 8d6f8d5c5810fb363b8aff84841ff2ba96bac294 / c0f96c43da74c2e30e8235009f6a186ccc1737a9；manifest不變。固定三檔全讀回，核對blob、長度、native_reading.gs逐字對應及兩新symbol。39-D完整SHA及abc標準向量重核，精確替換已核實源碼片段；完整回歸兩次均1321/1321（新增21）。固定證據 isolated_build/acceptance_39e_owner_follow.json；本輪非Node CLI或真實GAS測試。
 
