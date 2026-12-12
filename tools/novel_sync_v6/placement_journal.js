@@ -200,7 +200,10 @@ function buildV6PlacementJournal(S,io,b){
   const old=get(progressKey),h=header(),total=entries.length;
   if(old&&(old.kind!=="LEGACY_IMPORT_PROGRESS"||old.digest!==snapshot.digest||old.sourceCommit!==ix.source_commit||old.total!==total||!Number.isSafeInteger(old.next)||old.next<0||old.next>total||!Number.isSafeInteger(old.imported)||!Number.isSafeInteger(old.skipped)||old.imported+old.skipped!==old.next))throw Error("V6_LEGACY_IMPORT_CURSOR");
   if(old&&old.authority!==(detached?"DETACHED_HISTORY_ONLY":"HISTORY_ONLY"))throw Error("V6_LEGACY_IMPORT_MODE");
-  const start=old?old.next:0,end=Math.min(start+limit,total);
+  // Detached history validates every row above but never creates per-path
+  // hints. Commit its single receipt atomically, without redownloading an
+  // entire immutable index for each 128 historical records.
+  const start=old?old.next:0,end=detached?total:Math.min(start+limit,total);
   if(old&&start===total)return old;
   const hints=[],keys=[progressKey];let detachedCount=0;
   for(const e of entries.slice(start,end)){
@@ -220,12 +223,13 @@ function buildV6PlacementJournal(S,io,b){
   if(!read||S.canonical(read.state.rows[progressKey])!==S.canonical(next)||hints.some(([k,v])=>!read.state.rows[k]||read.state.rows[k].path!==v.path))throw Error("V6_LEGACY_IMPORT_READBACK");
   return next;
  }
- function legacyImportComplete(binding){
+ function legacyImportReceipt(binding){
   if(!binding||binding.writerId!==b.writerId||binding.ownerApproved!==true||!id(binding.fileId)||!id(binding.folderId)||binding.fileId===binding.folderId||!hex(binding.digest)||!blob(binding.sourceCommit)||!Number.isSafeInteger(binding.total)||binding.total<1||binding.total>50000)return false;
   let mode;try{mode=legacyMode(binding);}catch(e){return false;}
   const detached=mode==="FRESH_MIRROR_REBUILD",k=io.digest(S.canonical(detached?["V6_DETACHED_LEGACY_IMPORT",seal,binding.digest]:["V6_LEGACY_IMPORT",binding.digest])),r=get(k);
-  return !!(r&&r.kind==="LEGACY_IMPORT_PROGRESS"&&r.authority===(detached?"DETACHED_HISTORY_ONLY":"HISTORY_ONLY")&&(!detached||r.historyPreservedInSnapshot===true&&r.activeLocationHints===0)&&r.digest===binding.digest&&r.sourceCommit===binding.sourceCommit&&r.total===binding.total&&r.next===r.total&&r.complete===true&&Number.isSafeInteger(r.imported)&&r.imported>=0&&Number.isSafeInteger(r.skipped)&&r.skipped>=0&&r.imported+r.skipped===r.total);
+  return (r&&r.kind==="LEGACY_IMPORT_PROGRESS"&&r.authority===(detached?"DETACHED_HISTORY_ONLY":"HISTORY_ONLY")&&(!detached||r.historyPreservedInSnapshot===true&&r.activeLocationHints===0)&&r.digest===binding.digest&&r.sourceCommit===binding.sourceCommit&&r.total===binding.total&&r.next===r.total&&r.complete===true&&Number.isSafeInteger(r.imported)&&r.imported>=0&&Number.isSafeInteger(r.skipped)&&r.skipped>=0&&r.imported+r.skipped===r.total)?r:null;
  }
+ function legacyImportComplete(binding){return !!legacyImportReceipt(binding);}
  // Stable GitHub reading paths have a distinct baseline and recoverable intent.
  function readingKey(path){
   if(typeof path!=="string"||!/^小說\/(?:[^/]+\/)+衍生閱讀\/(?:[^/]+\.txt(?:\.vol-[a-f0-9]{64}-[0-9]{3})?\.md|00_閱讀目錄\.md)$/i.test(path)||path.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||/[\\\u0000-\u001f\u007f]/.test(x)))throw Error("V6_GIT_READING_PATH");
@@ -269,7 +273,7 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
   if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -325,7 +329,7 @@ function runV6PlacementJournalTests(make,S){
  const fresh=(snap,total)=>({mode:"FRESH_MIRROR_REBUILD",ownerApproved:true,writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",fileId:"snapshot",folderId:"private",digest:snap.digest,sourceCommit:gs.commit,total,bytes:snap.text.length});
  test("fresh detached history needs sealed explicit approval and exact target",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,2);return f.j.lock(()=>fail(()=>f.j.importLegacyBatch(snap,2,x))&&fail(()=>f.j.authorizeFreshLegacy({...x,mirrorId:"foreign"}))&&f.j.authorizeFreshLegacy(x));});
  test("fresh migration refuses an already used placement journal",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2));return f.j.lock(()=>{f.j.put(key,j);return fail(()=>f.j.authorizeFreshLegacy(fresh(snap,2)));});});
- test("detached import has exact cursor, no foreign active ID, and no old mode fallback",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,2);f.j.lock(()=>{f.j.authorizeFreshLegacy(x);let r=f.j.importLegacyBatch(snap,1,x);if(r.complete||r.activeLocationHints!==0||f.j.legacyImportComplete(x)||f.j.mirrorPathHistory(legacyEntries[0].path)!==null||!fail(()=>f.j.importLegacyBatch(snap,2)))throw Error("detached partial");});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const r=re.importLegacyBatch(snap,1,x);return r.complete&&r.imported===2&&r.historyPreservedInSnapshot===true&&re.legacyImportComplete(x)&&!re.legacyImportComplete({...x,mode:undefined})&&!re.legacyImportComplete({...x,fileId:"different"})&&re.mirrorPathHistory(legacyEntries[1].path)===null&&re.authorizeFreshLegacy(x);});});
+ test("detached import commits whole history receipt once, no foreign active ID or old mode fallback",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,2);let first;f.j.lock(()=>{f.j.authorizeFreshLegacy(x);if(f.j.legacyImportComplete(x))throw Error("premature receipt");first=f.j.importLegacyBatch(snap,1,x);if(!first.complete||first.activeLocationHints!==0||!f.j.legacyImportComplete(x)||f.j.mirrorPathHistory(legacyEntries[0].path)!==null||!fail(()=>f.j.importLegacyBatch(snap,2)))throw Error("detached atomic");});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const r=re.importLegacyBatch(snap,1,x);return S.canonical(first)===S.canonical(r)&&S.canonical(re.legacyImportReceipt(x))===S.canonical(r)&&r.complete&&r.imported===2&&r.historyPreservedInSnapshot===true&&re.legacyImportComplete(x)&&!re.legacyImportComplete({...x,mode:undefined})&&!re.legacyImportComplete({...x,fileId:"different"})&&re.mirrorPathHistory(legacyEntries[1].path)===null&&re.authorizeFreshLegacy(x);});});
  test("fresh migration still protects newly observed target after deletion",()=>{const f=fixture(),entry={path:gs.path,git_blob_sha:gs.blob,drive_id:"oldV3",status:"VERIFIED_DRIVE"},snap=snapshot([entry]),x=fresh(snap,1);return f.j.lock(()=>{f.j.authorizeFreshLegacy(x);f.j.importLegacyBatch(snap,1,x);if(f.j.mirrorPathHistory(gs.path)!==null)return false;return f.j.rememberMirrorPath(gs,observed)&&f.j.mirrorPathHistory(gs.path).id==="old"&&!f.j.rememberMirrorPath(gs,{...observed,id:"different"});});});
  test("fresh import rejects repin and mismatched total",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,3);return f.j.lock(()=>f.j.authorizeFreshLegacy(x)&&fail(()=>f.j.importLegacyBatch(snap,2,x))&&fail(()=>f.j.authorizeFreshLegacy({...x,total:2})));});
  const rp="小說/作品/對話.txt",rs={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:rp,path:"小說/作品/衍生閱讀/對話.txt.md",sourceBlob:gs.blob,desiredBlob:"d".repeat(40),sha256:gs.sha256,expectedHead:gs.commit,previousBlob:null,bytes:12};
