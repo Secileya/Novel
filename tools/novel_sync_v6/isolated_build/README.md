@@ -1,6 +1,26 @@
 # V6 隔離建置候選｜未部署
 
-## 第四十一批｜全庫固定索引核對、13份實際位置修復與部署驗收入口（現行）
+## 第四十二批｜舊映射雙路徑安全採納、停用與私人控制草案（現行）
+
+固定源碼 d2c322622b70589c3426a45f1aeb64394e841303；隔離生成及回歸證據 6b80f7636cae9c56a01e90d61459739dc52a5674。45模組、1371987 UTF16 units，標準 Code.gs SHA256 e0a84ff509e301848eda2fa153bf2547cfd8cb1c03ad4e0b33634a2b46c41bd7。三生成檔含標頭 434262/451699/486286 units；manifest不變。1500/1500 offline/mock；其中新增完整 placement 74、placement journal 43（含新增alias相關9項，其餘原有但本次納入完整回歸），pause 9。另獨立私人配置草案12/12；第41批獨立差分16/16未重跑。V3正式、V6 PARTIAL、額外NT$0。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | 44cc4506000f8b79c14f5e0bc06a3830f88eefba |
+| Code2.gs | 53cf9c4d7a64973b381856e52127c6cd794718df |
+| Code3.gs | 3b127c0f17dcb809ab7e55822a3f7fe2067c71fe |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+- 新 `legacyAdoptions` 私人jobs table精確grant（approved/path/blob/oldId/newId/oldObservedPath/oldGitPath）。已知歷史提示與目標實體ID不同時，只有同一已核定私人鏡像內的old/new路徑、兩端現行Git blob、實際raw bytes/SHA256/Git SHA1/容量、唯一父位置、owner-only及grant/歷史提示持續一致才採納；old仍存在，新ID不得重複或串接alias。留存獨立不可變收據及舊ID，與現行路徑映射原子同批讀回；不寫入、移動、刪除、覆寫原檔，不擴公開權限。不是跨任意根目錄ID採納。第41批已修復13份在V3舊布局；現行V6新隔離鏡像若不包含該祖先，仍需明確遷移/綁定，不能宣告已自動採納。現行舊ID映射未改。
+- 新 `novelV6RuntimePause()`：單一script lock、驗證本script writer及isolated config，記私人config fingerprint與revision、先disabled/publicWritesEnabled=false/scheduleApproved=false再核驗；活躍lease保留且回PAUSED_DRAINING，重跑待正常結束才刪本project的novelV6RuntimeTick trigger；過期lease保留作中斷審查，不清journal/錯誤或其他handler，不改V3。runtime選擇lease時再次檢查當前cfg、排程安裝鎖內再核配置，避免舊cfg在pause後開新工作。這是停寫和退回仍運行的V3的準備，不是資料回滾；已開始外部I/O不能強行取消，必須等待/核對未完成收據，正式rollback還需部署前原始碼備份與實際操作核對。
+- 新 `predeploy_controls.cjs`：讀取已核對私人原生Docs的exact source metadata、root/owner-only、來源匯出blob與明確非正史歸屬，生成穩定file routes、NATIVE_TEXT/NATIVE_DOCX私人transfer及native保存/圖片/可取得修訂版策略；拒共享、非root、歸屬未核、重複路徑與既有規則、舊grant未repin。僅PRIVATE_DRAFT_NOT_INSTALLED，publicPlacementRequested=false，不改scope或Canon。可用 `node tools/novel_sync_v6/predeploy_controls.cjs --self-test` 或傳入私人review input及新輸出檔；不得把含私人IDs的控制草案放GitHub。實際3份來源metadata與41批全文匯出時時間一致、單一My Drive root、owner-only，歷史/獨立非Canon，合計72928已匯出bytes；實際V8編譯3條route/3 native/3 transfer候選，12項離線測試。原生version須正式GAS重新讀，尚未安裝/寫入控制/複製原生文件。私人review input存本次對話附件，不寫公開repo。
+- 真實核查：V3索引mtime仍2026-12-12 16:20:07.694台灣，無新索引；先前13份修復副本仍13/13非共享、完整直接清冊（本輪未重下載原文）。固定 main 0f68d3c35e2dc07a4f6292b63737b7047f373d77，比V3索引commit 3622d34c7c2401f19c95ac5de57e14eba4aaa729領先3 commits、5新增7修改，含並行小說工作與同步交接，前輪5375路徑不能冒稱此刻main全庫已同步。
+- 源碼與生成檔逐字比對、前批hash固定比對、SHA256標準向量，完整回歸及分檔讀回已通過；沒有執行真實GAS、改V3、寫Canon、擴權、增加費用。證據 acceptance_42_alias_pause_controls.json。
+- 下一批須解決**實際舊V3布局與V6隔離/正式鏡像切換及固定legacy索引綁定**，不能把同鏡像alias採納誤當跨根部署完成；集中完成可重現的私人配置安裝、批量差分/閱讀驗收、其餘真實雲端驗收編排及最終可一次部署包。不要再以小幅測試數量為完成尺度。
+
+## 歷史第四十一批
+
+## 第四十一批｜全庫固定索引核對、13份實際位置修復與部署驗收入口（歷史）
 
 固定源碼 53419201c778c2d73d637f1d497f52483da080e1；隔離生成及完整回歸證據 e1efc69ad793af63c419c7adece8308b935c1073。45模組、1356473 UTF16 units；標準 Code.gs SHA256 646eddaa9cd169748872d3f595d931baf2cf71778206b02657218e69c99d9171。生成三檔（含標頭）424658/445789/486286 units；manifest不變。1374/1374相關offline/mock（1361+13 installAcceptance），另16/16獨立predeploy audit測試。V3正式、V6 PARTIAL、額外 NT$0。
 
