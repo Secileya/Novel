@@ -195,13 +195,18 @@ function novelV6ImportLegacyBatch_(journal,limit){
   const held=journal.isHeld,props=PropertiesService.getScriptProperties(),name="NOVEL_V6_LEGACY_INDEX_BINDING",bindingText=props.getProperty(name),b=JSON.parse(bindingText||"null");
   if(!b||b.writerId!==ScriptApp.getScriptId())throw Error("V6_LEGACY_WRITER");
   const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
-  const snap=readV6LegacySnapshot({
+  const snapshotIO={
    held,writerId:()=>ScriptApp.getScriptId(),
-   meta:k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),
+   meta:k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),
    ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
    read:k=>{const raw=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=raw.getBytes();if(bytes.length>8*1024*1024)throw Error("V6_LEGACY_SIZE");return {text:raw.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},
    digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes())
-  },b);
+  };
+  // The sealed full detached receipt makes repeat full raw downloads needless.
+  // Current provider checksum and privacy are still verified on every revisit.
+  const prior=b.mode==="FRESH_MIRROR_REBUILD"?journal.legacyImportReceipt(b):null;
+  if(prior){if(!verifyV6FreshLegacyLive(snapshotIO,b)||props.getProperty(name)!==bindingText||!held())throw Error("V6_LEGACY_BINDING_CHANGED");return prior;}
+  const snap=readV6LegacySnapshot(snapshotIO,b);
   if(props.getProperty(name)!==bindingText||!held())throw Error("V6_LEGACY_BINDING_CHANGED");
   return journal.importLegacyBatch(snap,limit,b);
  });
