@@ -1,6 +1,25 @@
 # V6 隔離建置候選｜未部署
 
-## 第三十九批 E｜OWNER 持續閱讀授權（現行，尚未完成39-E全部目標）
+## 第四十批｜作者最終部署輔助與39-E完整固定閱讀入口（現行）
+
+固定源碼 817bb9faea04505a53c9cc2adc9504ca429c0591；隔離生成及完整回歸證據 63f4510eb2d046f405fc723677ec7bccbdde6c66。45模組、1344254 UTF16 units；標準 Code.gs SHA256 a42e27e45c4e6f8e74ab4b32163e9613fa2155e7c9b6e0f41aa119ac56373609。生成三檔（含標頭）424658/445362/474494 units；manifest不變。1361/1361相關offline/mock（1321+23 reading entry+17 installer）。V3正式、V6 PARTIAL、額外 NT$0。
+
+| 分檔 | Git blob |
+|---|---|
+| Code1.gs | ff83ea27f06458fac174b382796a5064375919ce |
+| Code2.gs | 2efa7fcf240b60d78c761e0190e6dcafb1207773 |
+| Code3.gs | 98fd3a3dc43c74b886c4bf98401c6fa99e78b06a |
+| appsscript.json | f610f8cb83d35d0b07f314d02e3019483925532b |
+
+- 39-E固定閱讀入口源碼4631a95da796431a6d1072882ad7b16facbfd63e，生成a9250f1a24fa970397d77a5ed7cbf28ebc88241b。新增READING_ENTRY lane（雙runtime/inventory明確nativeReadingEntryApproved及既有reading setup）、nativeReadingEntryScopes顯式作品/線/edition核准。先核對OWNER私人來源或SHARED精確版本與既有獨立保存授權，再依reading journal構建不可變私人HTML索引（此路徑上限10000項且仍受8MiB cap；舊單次index上限500不變）；不聲稱源文當前驗證或全庫完成。每個scope建立固定owner-only Google Docs入口，持久creation intent、tag/父位置/權限核驗、journal可恢復入口識別與內容版本/CAS intent。requiredRevisionId防止覆寫並發修改，已成功但回應遺失從精確內容/版本讀回復原，過時未執行intent只在舊內容版本重驗後退休。新舊索引均保留，不擴張公開權限；讀取原件與轉存入口權限分離。撤銷scope後不繼續更新私人舊入口，舊入口明示歷史非即時。owner follow新增衍生標記及排除父位置守門。23項測試，1344/1344。
+- 真實合成Google Docs：在既有owner-only驗收資料夾另建非原稿測試文件，固定候選的真實結構解析、目標及batch生成器，實際Google Docs服務接受V1且文字、連結range逐字讀回一致；過時revision回400，內容及連結不變；同ID更新V2且文字/連結精確一致、revision改變。connector平面tab重建API形狀。實際fixture及revision ID不公開，合成索引ID不指向原稿；見 acceptance_39e_live_docs_cas.json。此為真實Docs API驗證，不是GAS雲端runner或完整私人入口管線驗收。
+- 第40批新增install.gs：novelV6InstallPrivate()及Step。僅全新、無trigger、無runtime health與舊properties的project。預配16個固定Drive ID（13個私人資料夾、3份空JSON控制），先持久意圖再create-only、核對writer/root/父/權限/標記/控制bytes，回應遺失重用同ID，異版不覆寫。完整layout重驗後由同一helper生成並逐階段切換base/native/reading exact配置、調用既有8+4+3階段setup、核對pin及已完成狀態，最後READY_DISABLED。不讀小說正文、不開Git寫入、不啟用正式trigger、不啟用來源授權。主helper每次最多12步且90秒發起新步預算，不要求作者逐欄填ID；需要在最後部署時於全新project執行，若回傳進度可再執行同一函式。17項新增測試（完整layout、exact三階配置pin、權限/錯位/既有project/遺失回應/重跑/禁啟動）。
+- 實際GitHub固定來源建置、前批完整SHA256及abc標準向量重核，45模組相關回歸1361/1361。Git data tree/commit間接接口回422，採隔離validation/v6-40-install-20261212分支從固定source以contents API逐檔更新，讀回三blob/長度與install.gs完整一致、差分只8個指定檔，lease fast-forward dev成功。驗收 evidence acceptance_40_install_private.json。非真實Node CLI或GAS測試。
+- 作者2026-12-12明確修訂：最終部署及必要本人授權由作者操作，AI先完成剩餘工程、完整安裝候選、部署與驗收工具文件；不得把AI無GAS介面當成停滯或要求作者中途部署的理由。參見main AGENTS新節。正式V3及trigger、原稿、Canon、OAuth、公開權限、費用均未修改；唯一新增Drive寫入為私人合成驗收文件。仍需持續完成全庫實際盤點/例外規則、原生閱讀全範圍與批量吞吐、安裝後真實隔離驗收/切換回滾工具與最終發佈包。作者現在不用操作。
+
+## 歷史第三十九批 E（OWNER版本follow）
+
+## 第三十九批 E｜OWNER 持續閱讀授權（歷史）
 
 固定源碼：07a766af228b66e0912c69c8b4032f99dd16dff9。固定隔離生成：7951033b70324daa75322d2fccb736c0ed3f6c37。44模組、1299689 UTF16 units、標準 Code.gs SHA256 2d17817ed050252dc8701fb290d0db378e81cf5e481aecc607875613a595dcc2。新增兩必要symbol；分檔含標頭 424658/443274/432017 units。
 
