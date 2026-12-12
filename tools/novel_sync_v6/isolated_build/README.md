@@ -1,5 +1,14 @@
 # V6 隔離建置候選｜未部署
 
+## 第四十七批 A｜全量差異分類及剩餘容量診斷（開發支線；第46批建置仍有效）
+
+- 固定開發提交 `62213b2ab721d1fbf9a9611fa870905d677989a1`，新增 `predeploy_scope_capacity.cjs` 及 `isolated_build/acceptance_47_scope_capacity.json`。直接重新下載實際V3索引及私人第46批配置，使用第46批原解析器重算固定Git tree；不輸出私人來源ID、私人配置內容、反向候選路徑。固定 index 仍為2026-12-12 20:20:05.446台灣、885676cce2d880dbe4858975bedebf879fadcbf6、5381筆、5146 verified/22 pending/213 excluded。當輪實際main為26163c3d372bf4e836c93cab3dd10657686b0730，比固定index只有一筆Git blob變動，非全庫原件新鮮讀回。
+- 逐路徑列出294份held（213既有排除、81 V3已驗證），合計11439673 bytes。81份中73份格式待核（38 mjs、17 svg、8 py、4 ps1、2 sha256、各1 js/jsonl/html/gitattributes），其餘4控制／衍生路徑、3歷史版本、1根文件。22份待映射逐條列出path/blob/bytes/是否在鏡像候選範圍；反向157仍未處理，索引計數3 active route、88 recovery evidence、66 unclassified；discovery_complete=false。分類是待核保全，尚未授權鏡像、改變排除或證明檔案遺失。
+- 新剩餘容量診斷要求目前blob/bytes/位置/私人權限/原始讀回以及獨立fresh verifier，重複路徑或同一物件ID不可抵扣，保留25%或100MiB安全底線並單列額外保全預算。實際5054候選、488053731 bytes，V6 verified/copy仍為0，剩餘488053731 bytes、reserve122013433，額外保全與實際quota未知。僅診斷，不接入或降低正式runtime gate。
+- 新14/14測試及既有獨立V3差分16/16通過（V8執行；新增程式從Git讀回再跑14/14相符，未實跑Node CLI）。完整候選建置及1563/1563離線測試仍沿用第46批，不混計。未改main、V3、正式trigger、Canon、OAuth或權限；V6仍PARTIAL、未部署、NT$0。
+- 接續施工：安全納入已分類73份特殊格式及其歷史／控制保全策略，將真實新鮮鏡像證據接入剩餘容量門檻與額外保全預算，然後生成新建置、全回歸；處理22/157待核及兩硬閘門。作者最後部署，本階段不需操作。
+
+
 ## 第四十六批｜實際私人配置恢復、部署入口整合及容量門檻鏡像範圍（現行）
 
 固定源碼 `607a5f187d817a31b8ae1ed99f1bd3087ca3af09`；生成及讀回回歸證據 `d23cee79752fd34c7198d0f7319d436f3ff2ee57`；45模組、1450642 UTF16 units；標準Code.gs SHA256 `c23d4d1986dfb88c865aed280af35a7bf6eaa28fa3f810946e493ff780c10a08`；1563/1563 offline/mock（1547+16），另獨立差分16/16本輪重新執行。提交三分檔實際讀回、變動源模組逐字對照及SHA256/全套回歸；manifest不變。V3正式、V6 PARTIAL、額外NT$0。
