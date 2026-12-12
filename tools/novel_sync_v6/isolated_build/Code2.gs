@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 07a766af228b66e0912c69c8b4032f99dd16dff9. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 4631a95da796431a6d1072882ad7b16facbfd63e. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -1040,7 +1040,20 @@ function buildV6ReadingJournal(S,storage,b,held){
  if(!old&&v.phase!=="WRITE_INTENT"||old&&base(old)!==base(v)||old&&old.phase==="VERIFIED"&&S.canonical(old)!==S.canonical(v))throw Error("V6_READING_IMMUTABLE");
  if(old&&S.canonical(old)===S.canonical(v))return;store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});if(S.canonical(get(k))!==S.canonical(v))throw Error("V6_READING_READBACK");}
  function snapshot(){const h=header(),r=store.load();if(!r||r.state.revision!==h.state.revision)throw Error("V6_READING_SNAPSHOT_RACE");return {revision:r.state.revision,rows:Object.values(r.state.rows)};}
- return {get,put,snapshot,canonical:S.canonical};
+ function putEntry(k,v){
+  const version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),scopeFields=["projectId","lineId","editionId"];
+  if(!hex(k)||!v||v.key!==k||v.kind!=="ENTRY"||v.authority!=="DERIVED_ONLY"||v.phase!=="VERIFIED"||!id(v.objectId)||v.mime!=="application/vnd.google-apps.document"||v.name!==v6ReadingEntryName(v,k)||!scopeFields.every(x=>id(v[x]))||!hex(v.sha256)||!version(v.destinationVersion)||v.indexKey!==null&&!hex(v.indexKey)||v.pending!==null&&(!v.pending||!hex(v.pending.sha256)||!hex(v.pending.indexKey)||v.pending.sha256===v.sha256)||S.canonical(v).length>8192)throw Error("V6_READING_ENTRY_ROW");
+  const h=header(),old=get(k),same=(a,b)=>S.canonical(a)===S.canonical(b);
+  if(old&&same(old,v))return;
+  const identity=x=>[x.key,x.kind,x.authority,x.phase,x.objectId,x.name,x.mime,...scopeFields.map(k=>x[k])];
+  if(!old){if(v.pending!==null||v.indexKey!==null)throw Error("V6_READING_ENTRY_INIT");}
+  else if(!same(identity(old),identity(v)))throw Error("V6_READING_ENTRY_IMMUTABLE_IDENTITY");
+  else if(old.pending===null){if(!v.pending||old.sha256!==v.sha256||old.destinationVersion!==v.destinationVersion||old.indexKey!==v.indexKey)throw Error("V6_READING_ENTRY_INTENT");}
+  else if(v.pending!==null||!((v.sha256===old.pending.sha256&&v.indexKey===old.pending.indexKey&&v.destinationVersion!==old.destinationVersion)||(v.sha256===old.sha256&&v.indexKey===old.indexKey&&v.destinationVersion===old.destinationVersion)))throw Error("V6_READING_ENTRY_COMMIT");
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});
+  if(!same(get(k),v))throw Error("V6_READING_ENTRY_READBACK");
+ }
+ return {get,put,putEntry,snapshot,canonical:S.canonical};
 }
 
 function createV6ReadingStore(reader){
@@ -1070,11 +1083,11 @@ function createV6ReadingStore(reader){
   if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>8*1024*1024||!env.indexApproved)return out("READING_INDEX_POLICY_REQUIRED");
   return env.stageIO.lock(()=>{
    if(!env.indexApproved(scope)||!env.targetIO.checkBinding(b))return out("READING_INDEX_POLICY_REQUIRED");
-   const j=env.journal,plan=v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId);
-   if(plan.entries.length>500)return out("READING_INDEX_REQUIRES_PAGING",{entries:plan.entries.length});
+   const j=env.journal,planAt=()=>v6ReadingIndexPlan(env.indexRows?env.indexRows(j.snapshot().rows,scope):j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId),plan=planAt();
+   if(plan.entries.length>(env.indexRows?10000:500))return out("READING_INDEX_REQUIRES_PAGING",{entries:plan.entries.length});
    const signature=env.targetIO.digestText(j.canonical(plan)),key=env.targetIO.digestText(j.canonical(["V6_READING_INDEX",b.writerId,b.folderId,signature])),bytes=codec.encode(v6RenderReadingIndex(plan)),sha256=env.targetIO.digestBytes(bytes);
    const template={key,kind:"INDEX",authority:"DERIVED_ONLY",projectId:scope.projectId,lineId:scope.lineId,editionId:scope.editionId,signature,entryCount:plan.entries.length,highestKnownChapter:plan.highestKnownChapter,name:"V6_READING_"+key+".html",mime:"text/html",sha256,bytes:bytes.length};
-   return save(env,b,key,template,bytes,()=>env.indexApproved(scope)&&env.targetIO.checkBinding(b)&&env.targetIO.digestText(j.canonical(v6ReadingIndexPlan(j.snapshot().rows,scope.projectId,scope.lineId,scope.editionId)))===signature);
+   return save(env,b,key,template,bytes,()=>env.indexApproved(scope)&&env.targetIO.checkBinding(b)&&env.targetIO.digestText(j.canonical(planAt()))===signature);
   });
  }
  function nativeEdition(env,b,grant,codec){
@@ -2142,9 +2155,9 @@ function v6SafeSharedCoverageProgress(m){
  return {attempted:m.attempted,processed:m.processed,total:m.total,verified:m.verified,unresolved:m.unresolved,passRecorded:m.passRecorded,snapshotAdvanced:m.snapshotAdvanced,historyOnly:true,currentSourceVerified:false,attachmentsVerified:false,revisionHistoryVerified:false};
 }
 function createV6Runtime(env){
- const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
+ const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","READING_ENTRY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
  function tick(cfg){
-  if(!cfg||cfg.bootstrapApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true))return out("RUNTIME_CONFIG_REQUIRED");
+  if(!cfg||cfg.bootstrapApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.lanes.includes("READING_ENTRY")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingEntryApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true))return out("RUNTIME_CONFIG_REQUIRED");
   const now=env.now(),day=env.day(now),lease=env.uuid();
   const selected=env.atomic(()=>{
    let s=env.read();
@@ -2213,7 +2226,7 @@ function novelV6RuntimeTick(){
  if(!v6ReadingSetupReady(cfg,JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")))return {status:"READING_SETUP_REQUIRED",overall:"PARTIAL"};
  const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
-  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:lane==="NATIVE_READING"?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80});
+  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","READING_ENTRY"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80});
   if(novelV5ActiveBudget_)throw Error("V6_RUNTIME_NESTED_BUDGET");
   novelV5ActiveBudget_=budget;
   try{return novelV6RunLane_(cfg,lane,budget,atomic);}finally{novelV5ActiveBudget_=null;}
@@ -2237,6 +2250,7 @@ function novelV6RuntimeInstallSchedule(){
  const readingInv=JSON.parse(p.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),readingProgress=JSON.parse(p.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null");
  if(!v6ReadingSetupReady(c,readingInv,readingProgress))throw Error("V6_READING_SETUP_INCOMPLETE");
  if(c.lanes?.includes("NATIVE_READING")&&(!v6NativeReadingScheduleEnabled(c,readingInv)||!c.bindings?.reading||!readingProgress))throw Error("V6_NATIVE_READING_SCHEDULE_APPROVAL_REQUIRED");
+ if(c.lanes?.includes("READING_ENTRY")&&(!v6ReadingEntryEnabled(c,readingInv)||!c.bindings?.reading||!readingProgress))throw Error("V6_READING_ENTRY_SCHEDULE_APPROVAL_REQUIRED");
  if(c.lanes?.includes("SHARED_COVERAGE")&&!v6SharedCoverageScheduleApproved(c,readingInv))throw Error("V6_SHARED_COVERAGE_SCHEDULE_APPROVAL_REQUIRED");
  const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");
  try{
@@ -2372,6 +2386,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null){
  if(lane==="LEGACY"){const limit=cfg.legacyBatchSize===undefined?(cfg.catchUpLegacy===true?128:64):cfg.legacyBatchSize;if(!Number.isSafeInteger(limit)||limit<1||limit>128)throw Error("V6_LEGACY_BATCH_CONFIG");const r=novelV6ImportLegacyBatch_(pj(),limit);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS",progress:{next:r.next,total:r.total,imported:r.imported,skipped:r.skipped}};}
  if(lane==="NATIVE")return novelV6NativeLane_(cfg,budget,atomic);
  if(lane==="NATIVE_READING")return novelV6NativeReadingLane_(cfg,budget,atomic);
+ if(lane==="READING_ENTRY")return novelV6ReadingEntryLane_(cfg,budget,atomic);
  if(lane==="AUDIT")return novelV6LibraryAuditLane_(cfg,budget);
  if(lane==="BYTE_AUDIT")return novelV6ByteAuditLane_(cfg,budget);
  if(lane==="FRESH_COVERAGE")return novelV6ByteAuditLane_(cfg,budget,true);
