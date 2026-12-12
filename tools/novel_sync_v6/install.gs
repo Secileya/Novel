@@ -517,7 +517,7 @@ function v6PrivateControlStep(S,env,plan,input){
  const same=(a,b)=>S.canonical(a)===S.canonical(b),current=()=>env.current()===true;
  if(!current()||!input||input.ownerApproved!==true||input.rootId!==plan.root||input.sources?.length<1||input.sources?.length>20||!same(input.routes,{schema:1,revision:1,rules:[]})||!same(input.jobs,{schema:1,ownerApproved:true,revision:1,jobs:[]}))throw Error("V6_CONTROL_REVIEW_INPUT");
  const draft=v6CompileInstalledPrivateDraft(createRuleCore(),createV6FormatPolicy(),input),pin=env.digest(S.canonical(input));
- if(input.mirrorReview!==undefined){draft.jobsTableCandidate.autoMirror=v6ValidateMirrorReview(input).policy;}
+ if(input.mirrorReview!==undefined){draft.jobsTableCandidate.autoMirror=v6PreparedMirrorPolicy(input);}
  if(input.carrier!==undefined){if(!v6SharedFileId(input.carrier.fileId)||!v6SharedFileId(input.carrier.folderId)||input.carrier.fileId===input.carrier.folderId||input.carrier.digest!==V6_REVIEW46_PIN.digest||input.carrier.bytes!==V6_REVIEW46_PIN.bytes)throw Error("V6_CONTROL_CARRIER_PIN");draft.reviewCarrier=input.carrier;}
  let state=env.pending();
  if(!state){
@@ -600,6 +600,82 @@ function v6ValidateMirrorReview(input){
  v6MirrorScopeResolver(r.policy,20*1024*1024);
  return r;
 }
+// Exact public Git paths from the fixed 20:20 V3 index that the base
+// format/prefix resolver would otherwise admit. These remain held, not deleted.
+// This list contains no Drive IDs or private review-source data.
+const V6_REVIEW46_EXCLUDED_PATHS=Object.freeze([
+ "小說/00_總索引與交接/Drive回補與圖像核驗/圖像/圖鑑V3機器索引.json",
+ "小說/Backrooms：無盡層級（沈耀重寫版）/09_新版正文試寫/Gemini重修線_原文封存/第024章_拆掉吊帶、跨過酷熱與問號的長路，與夕陽棧橋上的魚類圖鑑.txt",
+ "小說/Backrooms：無盡層級（沈耀重寫版）/10_獨立設定總包_2026-11-03/00_完整文字下載分冊/Backrooms_沈耀_完整設定五冊_2026-11-03.zip",
+ "小說/Grave-Digger（地下戰爭同人世界線）/006_全武器及Mod改裝圖鑑.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/00_最新版閱讀導航.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_001.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_002.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_003.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_004.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_005.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_006.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_007.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_008.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_009.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_010.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_011.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_012.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_013.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_014.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_015.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_016.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_017.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_018.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_019.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_020.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_021.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_022.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_023.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_024.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_025.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_026.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_027.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_028.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_029.md",
+ "小說/家庭總檔/05_Gemini_最新版閱讀分卷/README.md",
+ "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/20261110_第三十五批12份_交接勘誤與版本QA_候選暫存_未登記.json",
+ "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/20261111_第三十五批12份_交接勘誤與版本QA_暫存續接複核_全文語義v2.json",
+ "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/全庫待原子化缺口清冊.json",
+ "小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/全庫物理清冊.json",
+ "小說/巨構世界（法月懷造物）/06_敘事規劃與工作流/異常大舞台_全書研究交接_20261124/70卷完整研究文庫/00_來源與版本清冊.json",
+ "小說/巨構世界（法月懷造物）/07_候選故事與場景/20261113_懸索渡口的夜半音叉_千絲懸庭外圍中轉港獨立試演_非正史.md",
+ "小說/巨構世界（法月懷造物）/08_交接勘誤與決議/20261113_Gemini第九輪中轉港試演_獨立QA與第八輪P0P1修正核驗_非正史.md",
+ "小說/巨構世界（法月懷造物）/09_跨AI原始來源/20261113_Gemini第九輪千絲懸庭外圍中轉港篇_因果修正與小說試演全錄_非正史.md",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-10-28/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-10-29/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-10-29/automation-manual-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-10-30/automation-6ae068b025108191b1816798fe06559d.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-10-30/automation-bedtime-6ae077ef7de48191adb87a13fe6d6614.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-10-30/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-02/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-05/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-07/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-08/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-09/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-10/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-11/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-12/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-13/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-14/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-15/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-16/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-17/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-18/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-20/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-21/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-22/automation-day-6ae077d0126481918551dc56188c8e3b.json",
+ "小說/方九×莉雅（改寫線）/原始對話/逐輪原文/2026-11-23/automation-day-6ae077d0126481918551dc56188c8e3b.json"
+]);
+function v6PreparedMirrorPolicy(input){
+ const r=v6ValidateMirrorReview(input);
+ return r.policy.map(p=>({...p,preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/"))}));
+}
 function v6ReviewTreeCheck(input,tree){
  const r=v6ValidateMirrorReview(input);
  if(tree?.sha!==r.tree)throw Error("V6_REVIEW_TREE_PIN");
@@ -609,8 +685,8 @@ function v6ReviewTreeCheck(input,tree){
 }
 function v6ReviewedMirrorCapacity(input,reviewedTree,currentTree,head,quota){
  v6ReviewTreeCheck(input,reviewedTree);
- const review=v6ValidateMirrorReview(input),p=v6AutomaticMirrorJobs(currentTree,review.policy,20*1024*1024),cap=v6FreshCapacityPlan(currentTree,head,quota);
- return {...cap,eligible:p.jobs.length,held:p.held,eligibleBytes:p.jobs.reduce((s,j)=>s+j.autoMirrorSize,0),policy:review.policy,reviewedHead:review.head,reviewedTree:review.tree};
+ const review=v6ValidateMirrorReview(input),policy=v6PreparedMirrorPolicy(input),p=v6AutomaticMirrorJobs(currentTree,policy,20*1024*1024),cap=v6FreshCapacityPlan(currentTree,head,quota);
+ return {...cap,eligible:p.jobs.length,held:p.held,eligibleBytes:p.jobs.reduce((s,j)=>s+j.autoMirrorSize,0),policy,reviewedHead:review.head,reviewedTree:review.tree};
 }
 function v6ReadReviewCarrier(S,io,root,pin,approved){
  const same=(a,b)=>S.canonical(a)===S.canonical(b),F="application/vnd.google-apps.folder";
@@ -700,5 +776,7 @@ function testV6ReviewCarrier(S){
  const next={...tree,sha:"d".repeat(40),tree:[...tree.tree,{type:"blob",mode:"100644",path:"小說/P/new.txt",sha:h,size:30},{type:"blob",mode:"100644",path:"小說/New/new.txt",sha:h,size:10}]};let cap=v6ReviewedMirrorCapacity(input,tree,next,"e".repeat(40),{limit:"500000000",usage:"1"});
  ok("approved project additions included unknown project held",cap.eligible===2&&cap.held===2&&cap.eligibleBytes===40&&cap.status==="CAPACITY_BASELINE_SUFFICIENT");
  ok("unknown capacity not authorized",v6ReviewedMirrorCapacity(input,tree,next,h,{}).status==="CAPACITY_UNKNOWN");
+ const derived={type:"blob",mode:"100644",path:"小說/P/05_Gemini_最新版閱讀分卷/new.txt",sha:h,size:30};ok("new derived reading is held in prepared policy",v6AutomaticMirrorJobs({...next,tree:[...next.tree,derived]},v6PreparedMirrorPolicy(input),1024).held===3);
+ const denied=[{...policy[0],excludePaths:["小說/P/a.txt"]}];ok("exact reviewed exclusion and cross-project rejection",v6AutomaticMirrorJobs(tree,denied,1024).jobs.length===0&&fail(()=>v6AutomaticMirrorJobs(tree,[{...policy[0],excludePaths:["小說/Q/b.txt"]}],1024)));
  return out;
 }
