@@ -430,7 +430,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   const placed=pipe.githubStep({placementIO:mirrorIO,mirrorBinding:b.placement},s);
   if(placed.status==="PARENT_MISSING"){
    const grant=j.lock(()=>control.read(s.path));
-   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>current()&&(!batch||batch.head(git.head())===s.commit)&&git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
+   if(grant){const folder=mirrorIO.ensureOneFolder(s.path,grant,()=>current()&&(!capacity||git.head()===capacity.head)&&(!batch||batch.head(git.head())===s.commit)&&git.currentGitBlob(s.path)===s.blob);return finishWork({...folder,overall:"PARTIAL",discovery:selection.discovery});}
   }
   return finishWork({...placed,discovery:selection.discovery});
  }
@@ -521,7 +521,7 @@ function v6MirrorScopeResolver(policy,maxBytes){
  if(!safe(path)||!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0||entry.size>maxBytes)return null;
  const ext=path.split(".").pop().toLowerCase(),matches=policy.filter(p=>path.startsWith(p.prefix+"/")&&p.extensions.includes(ext));
  if(matches.length!==1)return null;
- const scope=matches[0];if(scope.excludePaths?.includes(path)||scope.preparedReview===true&&/(?:^|\/)(?:05_Gemini_最新版閱讀分卷|00_完整文字下載分冊)(?:\/|$)|(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$|(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return null;
+ const scope=matches[0];if(scope.excludePaths?.includes(path)||scope.preparedReview===true&&/(?:^|\/)05_Gemini_最新版閱讀分卷(?:\/|$)|(?:^|\/)00_完整文字下載分冊\/[^/]+\.zip$|(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$|(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return null;
  return {lane:"MIRROR",path,mime:mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:matches[0].prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
  };
 }
