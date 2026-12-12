@@ -70,7 +70,8 @@ function readV6SealedRouteTable(read,core,io,binding,initialize=false){
 
 function novelV6ReadRouteTable_(held,initialize){
  if(typeof held!=="function"||held()!==true)throw Error("V6_ROUTE_WRITER_LOCK");
- const props=PropertiesService.getScriptProperties(),name="NOVEL_V6_ROUTE_TABLE_BINDING",raw=props.getProperty(name),b=JSON.parse(raw||"null"),key="NOVEL_V6_ROUTE_TABLE_SEAL";
+ const props=PropertiesService.getScriptProperties(),name="NOVEL_V6_ROUTE_TABLE_BINDING",w=v6EffectivePrivateControl(props,name,ScriptApp.getScriptId()),b=w.binding,key="NOVEL_V6_ROUTE_TABLE_SEAL";
+ if(w.active&&initialize===true)throw Error("V6_CONTROL_ALREADY_ACTIVE");
  if(!b||b.writerId!==ScriptApp.getScriptId())throw Error("V6_ROUTE_WRITER");
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
  const current=readV6SealedRouteTable(readReviewedRouteTable,createRuleCore(),{
@@ -79,9 +80,9 @@ function novelV6ReadRouteTable_(held,initialize){
   ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},
   read:k=>{const b=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=b.getBytes();if(bytes.length>1048576)throw Error("V6_ROUTE_SIZE");return {text:b.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},
   digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes()),
-  getSeal:()=>JSON.parse(props.getProperty(key)||"null"),setSeal:v=>{if(!held())throw Error("V6_ROUTE_WRITER_LOCK");props.setProperty(key,JSON.stringify(v));}
+  getSeal:()=>w.active?w.active.routeSeal:JSON.parse(props.getProperty(key)||"null"),setSeal:v=>{if(!held()||w.active)throw Error("V6_ROUTE_WRITER_LOCK");props.setProperty(key,JSON.stringify(v));}
  },b,initialize===true);
- if(props.getProperty(name)!==raw||held()!==true)throw Error("V6_ROUTE_BINDING_CHANGED");
+ if(!w.current()||held()!==true||w.active&&NovelV5Store.canonical(current.seal)!==NovelV5Store.canonical(w.active.routeSeal))throw Error("V6_ROUTE_BINDING_CHANGED");
  return current;
 }
 
