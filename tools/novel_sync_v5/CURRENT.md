@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第四十三批：固定舊索引、獨立新鏡像遷移模式與全量原子導入（現行施工停點）
+## 2026-12-12｜V6 第四十四批：固定私人快照自動定位、可續跑安裝入口與容量預檢（現行施工停點）
+
+固定開發分支 development/novel-sync-v6；源碼 a485023ad0f45aa6ced69c197150ead8362a51ad、生成與實際讀回回歸證據 80553bdfd62f467d7ac4be852c0b4091d82f5e4d、說明及HEAD f9c9bbb77dc93365a7afae59de64896a1e65e301。45模組、1405998 UTF16 units、標準Code.gs SHA256 b2e973451e1e438285e5190342056ac9829ada83c94c1027bf6a398cfbc29edc。三生成blob 5f6404e74e6d27372c43e9b91004b5d465d7e708 / 9736c83816f834a5421b093a86da28a3bd91cec8 / 50d1e9c344be4943ead924b388aa96ed63281239；含標頭444265/451699/510294 units；manifest不變。1531/1531 offline/mock（1515+16）；從提交的三分檔讀回後以真SHA256及完整回歸重驗。前批獨立差分16及私人草案12保留、本輪未重跑。V3正式、V6 PARTIAL、額外NT$0。
+
+- 新 novelV6InstallFreshMigration() 可續跑owner入口，依持久安裝狀態分派既有隔離初始化、固定快照定位、綁定、完整歷史導入；每次有限階段，不新增trigger或啟用runtime。快照從My Drive根逐層精確匹配三層已知目錄及末層唯一檔案，拒絕重名、分頁不完整、非owner/共享、錯父、多父、異版、錯checksum/bytes、已有不同input。私有ID只寫Script Properties。綁定鎖內再次定位且須等於既存input，導入須匹配固定pin與READY安裝封印。保留手動舊入口。
+- 實際Drive connector已重新逐層list+metadata核對三層私人目錄和JSON，四個位置名稱唯一、專用區僅一檔案、owner-only、checksum和容量相符。connector未提供GAS provider version，不能取代新GAS二次版本檢查；未執行owner入口或安裝binding。固定快照仍為第43批b2d706e9d40eab6794f994cfedf9a0b4be7b7a85，不代表目前main。
+- 新 novelV6FreshCapacityPreview() 讀GitHub main固定head與完整recursive tree、Drive About storageQuota後重核head，對缺quota、截斷/重複路徑及不合法數值保守處理。基線按所有小說/ blobs（包含待審及排除，非授權範圍）計算，另預留25%或至少100MiB。真實固定tree 5348小說blobs、499483478 bytes、最大12120030 bytes、0超20MiB、reserve124870870、planned624354348 bytes。未取得實際Drive quota（connector無About），CAPACITY_UNKNOWN；未購買空間/放行搬遷。GAS容量預檢需GitHub讀token；尚未執行。基線不含未來增長、其他原生保全、額外版本或衍生。
+- V3正式程式/trigger/原件、Canon、OAuth、公開權限與控制未改；第42批3份私人來源草案仍保留未安裝。尚無全庫搬遷、雲端雙向驗收及兩GOAL/QUALITY gate完成。詳見 acceptance_44_discovery_capacity.json、隔離README。作者最後部署，目前不需操作。
+
+下一施工重點：**已封印READY後的create-only私人控制安裝、可恢復原子指標更新**，保留初始化pin且不自動擴張公開scope；接上固定歷史遷移、容量預檢、路由/批次重建授權及執行。其後完成21待映射、157待核（第43批固定數字，需依最新V3重讀）、全庫獨立差分、閱讀品質、真實雲端驗收及切換/回退。未確認真實容量前不搬全庫，不以測試數量宣布上線。
+
+## 2026-12-12｜V6 第四十三批：固定舊索引、獨立新鏡像遷移模式與全量原子導入（歷史施工停點）
 
 固定開發分支 development/novel-sync-v6；源碼 629df5d550b14421d4f34f3130f1856ad1a08929、隔離生成與最終回歸證據 ab62945df86249904a5ed62892900da7b8071a69、證據說明及HEAD af369a9b3ea8e8d1562469f720ff83ab971226b1。45模組、1389528 UTF16 units、標準Code.gs SHA256 4655d7c143fdd0896e1cf5dc0bd65a7768ff7b741a858aa1b9606bca42e07b53。三生成blob 2d2260d472f1eb5a32cf5a5b1b763cb04e45b018 / 21fee92b4c7f5f438e88058a5fc26eb05c22c3c8 / 407dfcc7208376f0266cde6d62f7b1fa7cf5f184；含標頭444265/451699/493824 units；manifest不變。1515/1515 offline/mock（1500+5 placement journal+7 fresh binding+3 live guard），另獨立固定差分16/16本輪重跑。前批私人草案12/12保留，未重跑。V3正式、V6 PARTIAL、額外NT$0。
 
