@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 817bb9faea04505a53c9cc2adc9504ca429c0591. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 53419201c778c2d73d637f1d497f52483da080e1. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -3711,5 +3711,104 @@ function testV6InstallPrivate(S){
  f=fixture();f.step();f.files.get(f.state.ids[0]).name="changed";ok("changed parent prevents child creation",fails(()=>f.step())&&f.writes===1);
  f=fixture();f.valid=false;ok("failed object readback never advances",fails(()=>f.step())&&f.state.next===0&&f.writes===1);
  f=fixture();f.step();f.state.ids[1]=f.state.ids[0];ok("duplicate reserved ID rejected",fails(()=>f.step())&&f.writes===1);
+ return out;
+}
+
+/* Final owner deployment: verify the sealed initialized candidate without
+ * temporarily restoring bootstrap configuration or enabling any writer. */
+function v6SyntheticSetupContext(S,input,baseProgress,install,progress,digest,writer){
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),pin=x=>digest(S.canonical(x));
+ if(!install){
+  const v=validateV6BootstrapConfig(input.config,input.inventory,input.controls,writer);
+  if(!baseProgress||baseProgress.schema!==1||baseProgress.next!==8||baseProgress.pin!==pin(input))throw Error("V6_SYNTHETIC_BASE_PIN");
+  return v;
+ }
+ if(install.phase!=="READY"||install.writer!==writer)throw Error("V6_SYNTHETIC_INSTALL_NOT_READY");
+ const plan=v6InstallPlan(S,install,digest);
+ if(!same(input,plan.ready)||!same(baseProgress,plan.bp)||!same(progress.native,plan.np)||!same(progress.reading,plan.rp))throw Error("V6_SYNTHETIC_READY_PIN");
+ return validateV6BootstrapConfig(plan.base.config,plan.base.inventory,plan.base.controls,writer);
+}
+function v6InstallAcceptancePlan(S,input,state,progress,digest,writer,root){
+ const same=(a,b)=>S.canonical(a)===S.canonical(b);
+ if(!state||state.phase!=="READY"||state.writer!==writer||state.root!==root)throw Error("V6_ACCEPTANCE_INSTALL_READY");
+ const pin=x=>digest(S.canonical(x));
+ const v=v6SyntheticSetupContext(S,input,progress.base,state,progress,digest,writer);
+ return {writer,root,folderId:v.controlFolder,pin:pin(input),controlIds:v.controlFiles};
+}
+function v6InstallAcceptanceFixtureStep(S,env,plan){
+ const name="NOVEL_V6_SYNTHETIC_PRIVATE_FIXTURE.txt",text=V6_PRIVATE_FIXTURE_TEXT,expected={bytes:text.length,sha256:env.digest(text)},same=(a,b)=>S.canonical(a)===S.canonical(b);
+ let state=env.read();
+ const current=()=>env.idle()&&env.current()===true;
+ if(!current())throw Error("V6_ACCEPTANCE_NOT_IDLE");
+ if(!state){
+  if(env.binding()||env.evidence())throw Error("V6_ACCEPTANCE_EXISTING_FIXTURE");
+  const fileId=env.allocate();
+  if(!v6SharedFileId(fileId)||[plan.root,plan.folderId,...plan.controlIds].includes(fileId))throw Error("V6_ACCEPTANCE_ID");
+  state={schema:1,writer:plan.writer,pin:plan.pin,folderId:plan.folderId,fileId,phase:"RESERVED"};
+  env.write(state);
+ }
+ if(state.schema!==1||state.writer!==plan.writer||state.pin!==plan.pin||state.folderId!==plan.folderId||!v6SharedFileId(state.fileId)||[plan.root,plan.folderId,...plan.controlIds].includes(state.fileId)||!["RESERVED","BOUND"].includes(state.phase))throw Error("V6_ACCEPTANCE_STATE");
+ const b={writerId:plan.writer,folderId:plan.folderId,fileId:state.fileId,ownerApproved:true},stable=()=>current()&&same(env.read(),state);
+ const prior=env.binding();if(prior&&!same(prior,b))throw Error("V6_ACCEPTANCE_BINDING_CONFLICT");
+ if(!stable()||!env.folder(plan.folderId,plan.root))throw Error("V6_ACCEPTANCE_FOLDER");
+ const m=env.meta(state.fileId);
+ if(!m){
+  if(state.phase!=="RESERVED"||prior||env.evidence()||!stable())throw Error("V6_ACCEPTANCE_FIXTURE_MISSING");
+  env.create({id:state.fileId,name,mimeType:"text/plain",parents:[plan.folderId],appProperties:{novelV6Writer:plan.writer,novelV6Derived:"SYNTHETIC_ACCEPTANCE"}},text);
+ }
+ const observed=env.meta(state.fileId),version=verifyV6SyntheticFixture(observed,b,expected,env.ownerOnly(state.fileId)),body=env.readText(state.fileId);
+ if(observed.appProperties?.novelV6Writer!==plan.writer||observed.appProperties?.novelV6Derived!=="SYNTHETIC_ACCEPTANCE"||body!==text||!stable()||env.meta(state.fileId)?.version!==version)throw Error("V6_ACCEPTANCE_FIXTURE_READBACK");
+ if(!prior){env.bind(b);if(!same(env.binding(),b))throw Error("V6_ACCEPTANCE_BIND_READBACK");}
+ if(state.phase==="RESERVED"){state={...state,phase:"BOUND"};env.write(state);}
+ return {status:"INSTALL_FIXTURE_READY",overall:"PARTIAL",activated:false,privateFixtureVerified:true};
+}
+function novelV6PrepareInstallAcceptance(){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,read=k=>JSON.parse(p.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),key="NOVEL_V6_INSTALL_ACCEPTANCE_STATE",bindingKey="NOVEL_V6_SYNTHETIC_FIXTURE_BINDING",evidenceKey="NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE",retry="NOVEL_V6_INSTALL_ACCEPTANCE_RETRY";
+ const idle=()=>!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+ if(!idle()||novelV5ActiveBudget_)throw Error("V6_ACCEPTANCE_NOT_IDLE");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw Error("V6_ACCEPTANCE_BUSY");
+ const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:30,drive:80,blob:30});novelV5ActiveBudget_=budget;
+ try{
+  const digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join("");
+  const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_INSTALL_STATE","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_READING_SETUP_PROGRESS"],raw=names.map(k=>p.getProperty(k)),x=raw.map(v=>JSON.parse(v||"null")),input={config:x[0],inventory:x[1],controls:{jobs:x[2],route:x[3],scope:x[4]}},root=()=>novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id;
+  const plan=v6InstallAcceptancePlan(S,input,x[5],{base:x[6],native:x[7],reading:x[8]},digest,writer,root());
+  const same=(a,b)=>S.canonical(a)===S.canonical(b),current=()=>idle()&&names.every((k,i)=>p.getProperty(k)===raw[i]),write=(k,v)=>{const t=JSON.stringify(v);p.setProperty(k,t);if(p.getProperty(k)!==t)throw Error("V6_ACCEPTANCE_STATE_READBACK");};
+  const verified=nsV6InventoryArtifactView_(input.inventory,false);if(!["transfer","placement","native","evidence","reading"].every(k=>verified.verified?.[k]?.verifiedBinding===true))throw Error("V6_ACCEPTANCE_JOURNAL_SEALS");verified.recheck();
+  const meta=id=>{try{return novelV5Call_("drive",()=>Drive.Files.get(id,{fields:"id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId,appProperties,capabilities(canDownload)",supportsAllDrives:true}));}catch(e){if(e?.v5Deferred)throw e;if(/\b404\b|File not found/i.test(String(e?.message)))return null;throw e;}};
+  const ownerOnly=id=>{const z=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!z.nextPageToken&&z.permissions?.length===1&&z.permissions[0].type==="user"&&z.permissions[0].role==="owner");};
+  const env={digest,idle,current,read:()=>read(key),write:v=>write(key,v),binding:()=>read(bindingKey),evidence:()=>read(evidenceKey),bind:v=>write(bindingKey,v),allocate:()=>novelV5Call_("drive",()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],meta,ownerOnly,folder:(id,parent)=>{const m=meta(id);return !!(m&&m.id===id&&m.mimeType==="application/vnd.google-apps.folder"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&same(m.parents,[parent])&&ownerOnly(id));},create:(m,t)=>{const r=novelV5Call_("drive",()=>Drive.Files.create(m,Utilities.newBlob(t,"text/plain"),{fields:"id"}));if(r.id!==m.id)throw Error("V6_ACCEPTANCE_CREATE_ID");},readText:id=>novelV5Call_("blob",()=>DriveApp.getFileById(id).getBlob()).getDataAsString("UTF-8")};
+  return v6InstallAcceptanceFixtureStep(S,env,plan);
+ }catch(e){return {status:e?.v5Deferred?"INSTALL_ACCEPTANCE_DEFERRED":"INSTALL_ACCEPTANCE_REVIEW",reason:/^V6_(ACCEPTANCE|SYNTHETIC)_[A-Z_]+$/.test(e?.message||"")?e.message:"PRIVATE_ACCEPTANCE_REVIEW",overall:"PARTIAL",activated:false,retryAt:Number(e?.retryAt)||null};}
+ finally{novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+function novelV6InstallAcceptance(){
+ const ready=novelV6PrepareInstallAcceptance();if(ready.status!=="INSTALL_FIXTURE_READY"){console.log(JSON.stringify(ready));return ready;}
+ const first=novelV6SyntheticPrivateAcceptance(),ok=["SYNTHETIC_PRIVATE_FIRST_VERIFIED","SYNTHETIC_PRIVATE_REPEAT_VERIFIED"].includes(first.status)&&first.privateReadbackVerified===true;
+ // Independent second pass checks the persisted receipt/object. If provider
+ // defers, rerunning this same owner function resumes from durable evidence.
+ const second=ok&&!first.sameRecordedObject?novelV6SyntheticPrivateAcceptance():first,repeat=ok&&second.status==="SYNTHETIC_PRIVATE_REPEAT_VERIFIED"&&second.privateReadbackVerified===true&&second.sameRecordedObject===true;
+ const out={status:repeat?"INSTALL_PRIVATE_REPEAT_VERIFIED":ok?"INSTALL_PRIVATE_FIRST_VERIFIED_REPEAT_PENDING":first.status,overall:"PARTIAL",activated:false,privateReadbackVerified:ok,sameRecordedObject:repeat,repeatStatus:second.status,remainingCloudChecks:["GIT_TO_DRIVE","EXTERNAL_SOURCE_DISCOVERY","SOURCE_VERSION_CHANGE","NEW_PROJECT_ROUTING","NATIVE_ATTACHMENTS","BOTH_SIDE_CONFLICT","READING_INDEX","FULL_LIBRARY"]};
+ console.log(JSON.stringify(out));return out;
+}
+function testV6InstallAcceptance(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fails=f=>{try{f();return false;}catch(e){return true;}},dg=x=>{let h=2166136261;for(const c of x)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const writer="writer",root="root",specs=v6InstallSpecs(writer,dg),state={schema:1,writer,root,phase:"READY",next:specs.length,ids:specs.map((x,i)=>"object"+i),pin:dg(S.canonical(specs))},p=v6InstallPlan(S,state,dg),progress={base:p.bp,native:p.np,reading:p.rp},plan=v6InstallAcceptancePlan(S,p.ready,state,progress,dg,writer,root);
+ ok("ready config validated against exact three sealed phase pins",plan.writer===writer&&plan.controlIds.length===3);
+ ok("wrong root rejected",fails(()=>v6InstallAcceptancePlan(S,p.ready,state,progress,dg,writer,"other")));
+ ok("runtime approval cannot use fixture path",fails(()=>v6InstallAcceptancePlan(S,{...p.ready,config:{...p.ready.config,enabled:true}},state,progress,dg,writer,root)));
+ ok("missing native or reading setup rejected",fails(()=>v6InstallAcceptancePlan(S,p.ready,state,{...progress,reading:null},dg,writer,root)));
+ function fixture(){
+  let f={state:null,b:null,body:null,m:null,live:true,writes:0,lost:false,owner:true,alloc:0};
+  const env={digest:dg,idle:()=>f.live,current:()=>f.live,read:()=>f.state,write:v=>{f.state=JSON.parse(JSON.stringify(v));},binding:()=>f.b,evidence:()=>null,bind:v=>{f.b=v;},allocate:()=>{f.alloc++;return "fixture";},meta:()=>f.m,ownerOnly:()=>f.owner,folder:()=>true,create:(m,t)=>{f.writes++;f.body=t;f.m={...m,version:"1",size:String(t.length),sha256Checksum:dg(t),ownedByMe:true,shared:false,trashed:false,capabilities:{canDownload:true}};if(f.lost)throw Error("lost response");},readText:()=>f.body};
+  f.step=()=>v6InstallAcceptanceFixtureStep(S,env,plan);return f;
+ }
+ let f=fixture();ok("fixed private fixture created and bound",f.step().status==="INSTALL_FIXTURE_READY"&&f.writes===1&&f.b.fileId==="fixture");
+ ok("repeat verifies same fixture no duplicates",f.step().status==="INSTALL_FIXTURE_READY"&&f.writes===1&&f.alloc===1);
+ f=fixture();f.lost=true;ok("lost creation response reserves durable ID",fails(()=>f.step())&&f.state.phase==="RESERVED"&&f.writes===1);f.lost=false;ok("lost response recovers without recreation",f.step().status==="INSTALL_FIXTURE_READY"&&f.writes===1);
+ f.body="human edit";ok("changed fixture bytes held",fails(()=>f.step())&&f.writes===1);
+ f=fixture();f.step();f.m=null;ok("deleted fixture not silently recreated",fails(()=>f.step())&&f.writes===1);
+ f=fixture();f.step();f.owner=false;ok("shared fixture denied",fails(()=>f.step())&&f.writes===1);
+ f=fixture();f.live=false;ok("no fixture writes while active",fails(()=>f.step())&&f.writes===0);
+ f=fixture();f.b={fileId:"foreign"};ok("foreign fixture binding rejected",fails(()=>f.step())&&f.writes===0);
  return out;
 }
