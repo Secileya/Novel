@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source a485023ad0f45aa6ced69c197150ead8362a51ad. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 2d0d5487bcfecb2fb3b8ad4e8a8f68638177a166. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -3988,5 +3988,148 @@ function testV6FreshDiscovery(S){
  ok("capacity counts novel paths only",v6FreshCapacityPlan(tree,head,{limit:"200000000",usage:"0"}).status==="CAPACITY_BASELINE_SUFFICIENT"&&v6FreshCapacityPlan(tree,head,{}).rawBytes===100);
  ok("missing quota or insufficient headroom never green",v6FreshCapacityPlan(tree,head,{}).status==="CAPACITY_UNKNOWN"&&v6FreshCapacityPlan(tree,head,{limit:"1000",usage:"900"}).status==="CAPACITY_REVIEW");
  ok("truncated tree or duplicate path rejected",fails(()=>v6FreshCapacityPlan({...tree,truncated:true},head,{}))&&fails(()=>v6FreshCapacityPlan({...tree,tree:[...tree.tree,tree.tree[0]]},head,{})));
+ return out;
+}
+
+/* One-time, pre-runtime private controls. Original READY bindings and seals
+ * remain untouched. The active pair is one script property, committed only
+ * after both immutable files and all live source witnesses verify. */
+const V6_PRIVATE_CONTROL_ACTIVE="NOVEL_V6_PRIVATE_CONTROL_ACTIVE";
+const V6_PRIVATE_CONTROL_PENDING="NOVEL_V6_PRIVATE_CONTROL_PENDING";
+function v6CompileInstalledPrivateDraft(core,format,input){
+ const safeId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),seg=x=>typeof x==="string"&&x&&x.length<=255&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&x!=="."&&x!==".."&&!x.startsWith("."),DOC="application/vnd.google-apps.document";
+ if(!input||input.schema!==1||input.authority!=="PRIVATE_REVIEW_DRAFT"||!safeId(input.rootId)||!hash(input.gitCommit)||!Array.isArray(input.sources)||input.sources.length>500||!input.routes||!input.jobs||input.jobs.schema!==1||input.jobs.ownerApproved!==true||!Number.isSafeInteger(input.jobs.revision)||input.jobs.revision<1||!Array.isArray(input.jobs.jobs))throw Error("CONTROL_DRAFT_INPUT");
+ core.validate(input.routes);
+ const routes=JSON.parse(JSON.stringify(input.routes)),jobs=JSON.parse(JSON.stringify(input.jobs));
+ const existing=[...(jobs.autoDrive||[]),...(jobs.autoNative||[])];
+ if(existing.some(x=>x.routeRevision!==routes.revision||!routes.rules.some(r=>r.key===x.routeKey)))throw Error("CONTROL_DRAFT_STALE_ROUTE_POLICY");
+ const ids=new Set(),keys=new Set(),dest=new Set(),resolved=[];
+ for(const s of input.sources){
+  if(!s||s.reviewed!==true||s.privateOwnerVerified!==true||s.shared!==false||s.mime!==DOC||!safeId(s.id)||s.parentId!==input.rootId||!seg(s.name)||!safeId(s.key)||!seg(s.project)||!safeId(s.projectId)||!safeId(s.lineId)||!hash(s.exportGitBlob)||!Number.isSafeInteger(s.exportBytes)||s.exportBytes<1||!Number.isFinite(Date.parse(s.modifiedAt))||!Array.isArray(s.relativeFolder)||s.relativeFolder.length<1||s.relativeFolder.length>3||s.relativeFolder.some(x=>!seg(x))||s.relativeFolder.at(-1)!=="Drive來源保全_非正史"||!seg(s.leaf)||!s.leaf.endsWith(".txt")||ids.has(s.id)||keys.has(s.key))throw Error("CONTROL_DRAFT_SOURCE");
+  const path=["小說",s.project,...s.relativeFolder,s.leaf].join("/");
+  if(dest.has(path)||routes.rules.some(r=>r.key===s.key||r.sourceId===s.id||r.kind==="file"&&r.destination===path)||jobs.jobs.some(j=>j.sourceId===s.id)||jobs.nativeSources?.some(j=>j.sourceId===s.id))throw Error("CONTROL_DRAFT_EXISTING_ROUTE_REVIEW");
+  ids.add(s.id);keys.add(s.key);dest.add(path);
+  const rule={key:s.key,kind:"file",sourceId:s.id,parentId:s.parentId,sourceName:s.name,destination:path,layout:"plain",format:"native_text",reviewed:true,projectId:s.projectId,lineId:s.lineId,edition:"unselected"};
+  routes.rules.push(rule);
+  resolved.push({rule,source:s});
+ }
+ if(resolved.length){
+  if(routes.revision>=Number.MAX_SAFE_INTEGER||jobs.revision>=Number.MAX_SAFE_INTEGER)throw Error("CONTROL_DRAFT_REVISION");
+  // Revision-dependent grants are deliberately not silently widened. If a
+  // previous route is present, the owner must explicitly repin them together.
+  if(existing.length)throw Error("CONTROL_DRAFT_EXISTING_GRANTS_REPIN_REQUIRED");
+  routes.revision++;jobs.revision++;
+ }
+ core.validate(routes);
+ const routeProofs=[];
+ for(const {rule,source:s} of resolved){
+  // The connector's normalized metadata may omit Drive version. A synthetic
+  // version here tests format planning only; live GAS must resolve actual
+  // current version independently before reading or writing anything.
+  const m={id:s.id,name:s.name,mime:s.mime,parents:[s.parentId],version:"1",trashed:false},route=core.resolve(routes,m,{}),plan=format.plan(m,route);
+  if(route.status!=="ROUTED"||route.path!==rule.destination||plan.status!=="PLANNED"||plan.representations.length!==2)throw Error("CONTROL_DRAFT_ROUTE_CONFLICT");
+  routeProofs.push({key:s.key,projectId:s.projectId,lineId:s.lineId,proposedPath:route.path,exportGitBlob:s.exportGitBlob,exportBytes:s.exportBytes,sourceVersionRequiresLiveCheck:true,representationCount:plan.representations.length});
+ }
+ jobs.autoDrive=[...(jobs.autoDrive||[]),...resolved.map(({rule})=>({routeKey:rule.key,routeRevision:routes.revision,privateApproved:true,publicPlacementRequested:false,representations:["NATIVE_TEXT","NATIVE_DOCX"]}))];
+ jobs.autoNative=[...(jobs.autoNative||[]),...resolved.map(({rule})=>({routeKey:rule.key,routeRevision:routes.revision,privateApproved:true,captureImages:true,captureRevisionExports:true}))];
+ // These JSON values are draft replacement candidates only. The actual
+ // owner-controlled binding, seals, route revision and source must be checked.
+ return {schema:1,authority:"PRIVATE_DRAFT_NOT_INSTALLED",requiresOwnerReview:true,gitCommit:input.gitCommit,routeTableCandidate:routes,jobsTableCandidate:jobs,routeProofs,publicWritesAuthorized:false,canonSelected:false,physicalPlacementVerified:false,sourceVersionVerified:false};
+}
+
+function v6PrivateControlObjects(S,plan,draft,ids,digest,byteLength){
+ const route=JSON.stringify(draft.routeTableCandidate),jobs=JSON.stringify(draft.jobsTableCandidate),F="application/vnd.google-apps.folder";
+ if(!Array.isArray(ids)||ids.length!==3||!ids.every(v6SharedFileId)||new Set([plan.root,plan.folderId,...plan.controlIds,...ids]).size!==5+plan.controlIds.length)throw Error("V6_CONTROL_IDS");
+ const specs=[{id:ids[0],parent:plan.folderId,name:"NOVEL_V6_PRIVATE_CONTROLS_R2",mime:F,body:null},{id:ids[1],parent:ids[0],name:"NOVEL_RULE_ROUTES.json",mime:"application/json",body:route},{id:ids[2],parent:ids[0],name:"NOVEL_V6_RUNTIME_JOBS.json",mime:"application/json",body:jobs}].map(o=>({...o,intent:digest(S.canonical(["V6_PRIVATE_CONTROL",plan.pin,o.id,o.parent,o.name,o.body===null?null:digest(o.body)]))}));
+ const bind=o=>({writerId:plan.writer,folderId:ids[0],fileId:o.id,bytes:byteLength(o.body),digest:digest(o.body),ownerApproved:true});
+ const rb={...bind(specs[1]),controlFolderId:ids[0]},jb=bind(specs[2]);
+ if([rb,jb].some(b=>b.bytes<2||b.bytes>1048576))throw Error("V6_CONTROL_SIZE");
+ return {specs,active:{schema:1,writerId:plan.writer,rootId:plan.root,setupPin:plan.pin,parentFolderId:plan.folderId,route:rb,jobs:jb,routeSeal:{writerId:plan.writer,fileId:rb.fileId,controlFolderId:rb.folderId,revision:draft.routeTableCandidate.revision,digest:rb.digest},publicWritesAuthorized:false}};
+}
+function v6ValidatePrivateActive(S,a,baseRoute,baseJobs,writer){
+ const id=v6SharedFileId,h=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),r=a?.route,j=a?.jobs,s=a?.routeSeal;
+ if(!a||a.schema!==1||a.writerId!==writer||!id(a.rootId)||!h(a.setupPin)||a.publicWritesAuthorized!==false||!baseRoute||!baseJobs||a.parentFolderId!==baseRoute.folderId||a.parentFolderId!==baseJobs.folderId||!r||!j||r.folderId!==j.folderId||r.controlFolderId!==r.folderId||new Set([a.rootId,a.parentFolderId,baseRoute.fileId,baseJobs.fileId,r.folderId,r.fileId,j.fileId]).size!==7||[r,j].some(b=>b.writerId!==writer||b.ownerApproved!==true||!id(b.folderId)||!id(b.fileId)||!h(b.digest)||!Number.isSafeInteger(b.bytes)||b.bytes<2||b.bytes>1048576)||!s||s.writerId!==writer||s.fileId!==r.fileId||s.controlFolderId!==r.folderId||s.digest!==r.digest||s.revision!==2)throw Error("V6_CONTROL_ACTIVE_INVALID");
+ return a;
+}
+function v6CheckPrivateControlFolder(w,m){if(w.active&&m?.id===w.binding.folderId&&(!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==w.active.parentFolderId))throw Error("V6_CONTROL_PARENT_CHANGED");return m;}
+function v6EffectivePrivateControl(props,name,writer){
+ const activeRaw=props.getProperty(V6_PRIVATE_CONTROL_ACTIVE),baseRaw=props.getProperty(name),isRoute=name==="NOVEL_V6_ROUTE_TABLE_BINDING",isJobs=name==="NOVEL_V6_RUNTIME_JOBS_BINDING";
+ const base=JSON.parse(baseRaw||"null");
+ const pending=props.getProperty(V6_PRIVATE_CONTROL_PENDING);
+ if(!activeRaw&&pending&&(isRoute||isJobs))throw Error("V6_CONTROL_PENDING_REVIEW");
+ if(!activeRaw||!isRoute&&!isJobs)return {binding:base,active:null,current:()=>props.getProperty(name)===baseRaw&&props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===activeRaw};
+ const routeRaw=props.getProperty("NOVEL_V6_ROUTE_TABLE_BINDING"),jobsRaw=props.getProperty("NOVEL_V6_RUNTIME_JOBS_BINDING"),a=v6ValidatePrivateActive(NovelV5Store,JSON.parse(activeRaw),JSON.parse(routeRaw||"null"),JSON.parse(jobsRaw||"null"),writer),state=JSON.parse(pending||"null");
+ if(!state||state.schema!==1||state.next!==3||state.setupPin!==a.setupPin||NovelV5Store.canonical(state.ids)!==NovelV5Store.canonical([a.route.folderId,a.route.fileId,a.jobs.fileId]))throw Error("V6_CONTROL_ACTIVE_RECEIPT");
+ return {binding:isRoute?a.route:a.jobs,active:a,current:()=>props.getProperty(name)===baseRaw&&props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===activeRaw&&props.getProperty(V6_PRIVATE_CONTROL_PENDING)===pending&&props.getProperty("NOVEL_V6_ROUTE_TABLE_BINDING")===routeRaw&&props.getProperty("NOVEL_V6_RUNTIME_JOBS_BINDING")===jobsRaw};
+}
+function v6PrivateControlStep(S,env,plan,input){
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),current=()=>env.current()===true;
+ if(!current()||!input||input.ownerApproved!==true||input.rootId!==plan.root||input.sources?.length<1||input.sources?.length>20||!same(input.routes,{schema:1,revision:1,rules:[]})||!same(input.jobs,{schema:1,ownerApproved:true,revision:1,jobs:[]}))throw Error("V6_CONTROL_REVIEW_INPUT");
+ const draft=v6CompileInstalledPrivateDraft(createRuleCore(),createV6FormatPolicy(),input),pin=env.digest(S.canonical(input));
+ let state=env.pending();
+ if(!state){
+  if(env.active())throw Error("V6_CONTROL_ALREADY_ACTIVE");
+  if(!env.sources(input.sources))throw Error("V6_CONTROL_SOURCE_CHANGED");
+  state={schema:1,setupPin:plan.pin,inputPin:pin,ids:env.allocate(),next:0};
+  v6PrivateControlObjects(S,plan,draft,state.ids,env.digest,env.byteLength);env.save(state);
+ }
+ if(state.schema!==1||state.setupPin!==plan.pin||state.inputPin!==pin||!Number.isSafeInteger(state.next)||state.next<0||state.next>3)throw Error("V6_CONTROL_PENDING_CHANGED");
+ const objects=v6PrivateControlObjects(S,plan,draft,state.ids,env.digest,env.byteLength),stable=()=>current()&&same(env.pending(),state);
+ const active=env.active();
+ if(active){
+  if(state.next!==3||!same(active,objects.active)||!objects.specs.every(env.verify)||!stable())throw Error("V6_CONTROL_ACTIVE_CONFLICT");
+  return {status:"PRIVATE_CONTROLS_READY_DISABLED",overall:"PARTIAL",activated:false,routeCount:draft.routeProofs.length};
+ }
+ if(!stable()||!env.sources(input.sources)||!stable())throw Error("V6_CONTROL_SOURCE_CHANGED");
+ if(state.next<3){
+  const o=objects.specs[state.next];
+  if(state.next>0&&!env.verify(objects.specs[0]))throw Error("V6_CONTROL_PARENT_CHANGED");
+  if(!env.exists(o.id)){if(!stable()||env.active())throw Error("V6_CONTROL_STATE_CHANGED");env.create(o);}
+  if(!env.verify(o)||!stable()||env.active())throw Error("V6_CONTROL_OBJECT_READBACK");
+  env.save({...state,next:state.next+1});
+  return {status:"PRIVATE_CONTROLS_PROGRESS",completed:state.next+1,total:3,overall:"PARTIAL",activated:false};
+ }
+ if(!objects.specs.every(env.verify)||!stable()||env.active())throw Error("V6_CONTROL_FINAL_REVIEW");
+ env.commit(objects.active);
+ if(!same(env.active(),objects.active)||!stable())throw Error("V6_CONTROL_COMMIT_READBACK");
+ return {status:"PRIVATE_CONTROLS_READY_DISABLED",overall:"PARTIAL",activated:false,routeCount:draft.routeProofs.length};
+}
+function novelV6InstallReviewedPrivateControls(){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),retry="NOVEL_V6_PRIVATE_CONTROL_RETRY",inputKey="NOVEL_V6_PRIVATE_REVIEW_INPUT";
+ const idle=()=>!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+ if(!idle()||novelV5ActiveBudget_)throw Error("V6_CONTROL_NOT_IDLE");
+ const history=novelV6ImportInstalledFreshHistory();
+ if(history.status!=="INSTALL_FRESH_HISTORY_READY_DISABLED")return {status:"PRIVATE_CONTROLS_HISTORY_REQUIRED",overall:"PARTIAL",activated:false};
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw Error("V6_CONTROL_BUSY");
+ const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:100,drive:160,blob:40});novelV5ActiveBudget_=budget;
+ try{
+  const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_INSTALL_STATE","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_LEGACY_INDEX_BINDING",inputKey],raw=names.map(k=>p.getProperty(k)),x=raw.map(v=>JSON.parse(v||"null")),setup={config:x[0],inventory:x[1],controls:{jobs:x[2],route:x[3],scope:x[4]}},root=()=>novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join(""),byteLength=s=>Utilities.newBlob(s,"application/json").getBytes().length;
+  const plan=v6InstallAcceptancePlan(S,setup,x[5],{base:x[6],native:x[7],reading:x[8]},digest,writer,root()),same=(a,b)=>S.canonical(a)===S.canonical(b);
+  if(!x[9]||x[9].mode!=="FRESH_MIRROR_REBUILD"||x[9].writerId!==writer||x[9].rootId!==plan.root||!v6MatchesFreshDiscoveryPin(x[9],V6_FRESH_DISCOVERY_PIN))throw Error("V6_CONTROL_HISTORY_BINDING");
+  const current=()=>idle()&&names.every((k,i)=>p.getProperty(k)===raw[i])&&root()===plan.root;
+  const dummy={lock:f=>f(),get:()=>null,put:()=>{throw Error("V6_CONTROL_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},dummy,budget),meta=id=>io.meta(id,true),ownerOnly=id=>{const r=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !r.nextPageToken&&r.permissions?.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner";};
+  const priv=(m,id,parent,mime)=>m&&m.id===id&&m.mime===mime&&same(m.parents,[parent])&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&ownerOnly(id);
+  const control=meta(plan.folderId);
+  if(!priv(control,plan.folderId,plan.root,"application/vnd.google-apps.folder")||control.appProperties?.novelV6Writer!==writer||control.appProperties?.novelV6Derived!=="INSTALL_LAYOUT")throw Error("V6_CONTROL_PARENT");
+  const verify=o=>{const m=meta(o.id);if(!priv(m,o.id,o.parent,o.mime)||m.name!==o.name||m.appProperties?.novelV6Writer!==writer||m.appProperties?.novelV6Intent!==o.intent||m.appProperties?.novelV6Derived!=="PRIVATE_CONTROL_INSTALL")return false;if(o.body===null)return true;const b=novelV5Call_("blob",()=>DriveApp.getFileById(o.id).getBlob());return b.getBytes().length===byteLength(o.body)&&b.getDataAsString("UTF-8")===o.body&&same(m,meta(o.id));};
+  const sources=rows=>rows.every(s=>{const m=meta(s.id);if(!priv(m,s.id,plan.root,"application/vnd.google-apps.document")||m.name!==s.name||m.canDownload!==true||Date.parse(m.modifiedTime)!==Date.parse(s.modifiedAt)||!m.version||m.appProperties?.novelV6Writer)return false;const bytes=io.readSource(m,{key:"NATIVE_TEXT",method:"EXPORT",mime:"text/plain"},{maxBytes:8*1024*1024});return bytes.length===s.exportBytes&&nsSha_(bytes)===s.exportGitBlob&&same(m,meta(s.id))&&ownerOnly(s.id);});
+  const read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,v)=>{const t=JSON.stringify(v);p.setProperty(k,t);if(p.getProperty(k)!==t)throw Error("V6_CONTROL_PROPERTY_READBACK");};
+  return v6PrivateControlStep(S,{current,pending:()=>read(V6_PRIVATE_CONTROL_PENDING),save:v=>write(V6_PRIVATE_CONTROL_PENDING,v),active:()=>read(V6_PRIVATE_CONTROL_ACTIVE),commit:v=>write(V6_PRIVATE_CONTROL_ACTIVE,v),digest,byteLength,sources,allocate:()=>novelV5Call_("drive",()=>Drive.Files.generateIds({count:3,space:"drive",type:"files"})).ids,exists:id=>!!meta(id),verify,create:o=>{const r=novelV5Call_("drive",()=>Drive.Files.create({id:o.id,name:o.name,mimeType:o.mime,parents:[o.parent],appProperties:{novelV6Writer:writer,novelV6Intent:o.intent,novelV6Derived:"PRIVATE_CONTROL_INSTALL"}},o.body===null?null:Utilities.newBlob(o.body,o.mime),{fields:"id"}));if(r?.id!==o.id)throw Error("V6_CONTROL_CREATE_ID");}},plan,x[10]);
+ }catch(e){return {status:e?.v5Deferred?"PRIVATE_CONTROLS_DEFERRED":"PRIVATE_CONTROLS_REVIEW",reason:/^V6_CONTROL_[A-Z_]+$/.test(e?.message||"")?e.message:"PRIVATE_CONTROL_REVIEW",overall:"PARTIAL",activated:false};}
+ finally{novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+function testV6PrivateControlInstall(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},h="a".repeat(40),plan={writer:"writer",root:"root",folderId:"control",controlIds:["oldj","oldr","olds"],pin:"a".repeat(64)},digest=x=>{let h=2166136261;for(const c of x)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},input={schema:1,authority:"PRIVATE_REVIEW_DRAFT",ownerApproved:true,rootId:"root",gitCommit:h,routes:{schema:1,revision:1,rules:[]},jobs:{schema:1,ownerApproved:true,revision:1,jobs:[]},sources:[{id:"doc1",key:"r1",parentId:"root",name:"未定稿",mime:"application/vnd.google-apps.document",privateOwnerVerified:true,shared:false,reviewed:true,project:"作品",projectId:"p1",lineId:"noncanon",relativeFolder:["03_互動文案","Drive來源保全_非正史"],leaf:"未定稿.txt",exportGitBlob:h,exportBytes:25,modifiedAt:"2026-12-12T00:00:00Z"}]};
+ function fixture(){const f={pending:null,active:null,live:true,source:true,files:new Map(),creates:0,alloc:0,commits:0,lost:false};const e={current:()=>f.live,pending:()=>f.pending,save:v=>f.pending=JSON.parse(JSON.stringify(v)),active:()=>f.active,commit:v=>{f.commits++;f.active=v;},digest,byteLength:s=>unescape(encodeURIComponent(s)).length,sources:()=>f.source,allocate:()=>{f.alloc++;return ["newfolder","newroute","newjobs"];},exists:id=>f.files.has(id),verify:o=>S.canonical(f.files.get(o.id)||null)===S.canonical(o),create:o=>{f.creates++;f.files.set(o.id,o);if(f.lost)throw Error("lost");}};f.run=(x=input)=>v6PrivateControlStep(S,e,plan,x);f.finish=()=>{for(let i=0;i<4;i++)f.run();};return f;}
+ let f=fixture();f.run();f.run();f.run();ok("no effective control before both files verified",!f.active&&f.creates===3);f.run();ok("single pointer pair commit",f.active?.route.fileId==="newroute"&&f.active?.jobs.fileId==="newjobs"&&f.commits===1&&f.active.publicWritesAuthorized===false);ok("repeat uses existing immutable pair",f.run().status==="PRIVATE_CONTROLS_READY_DISABLED"&&f.creates===3&&f.commits===1);
+ f=fixture();f.lost=true;ok("lost create retains reserved IDs",fail(f.run)&&f.pending.next===0&&f.creates===1);f.lost=false;f.finish();ok("resume avoids duplicate create",f.creates===3&&f.alloc===1);
+ f=fixture();f.run();f.source=false;ok("changed live source blocks installation",fail(f.run)&&!f.active);
+ f=fixture();f.run();ok("changed reviewed input blocked",fail(()=>f.run({...input,gitCommit:"b".repeat(40)}))&&!f.active);
+ f=fixture();f.run();f.run();f.run();f.files.get("newroute").body="changed";ok("tampered file blocks commit",fail(f.run)&&!f.active);
+ f=fixture();ok("owner and empty baseline required",fail(()=>f.run({...input,ownerApproved:false}))&&fail(()=>f.run({...input,jobs:{...input.jobs,autoReading:true}}))&&!f.pending);
+ f=fixture();ok("public or canon paths not compiled",fail(()=>f.run({...input,sources:[{...input.sources[0],relativeFolder:["01_章節"]}]}))&&!f.pending);
+ f=fixture();f.live=false;ok("active runtime rejects setup",fail(f.run)&&!f.pending);
+ f=fixture();f.finish();const baseR={folderId:"control",fileId:"oldr"},baseJ={folderId:"control",fileId:"oldj"};ok("validate active pair and reject mixed seal",v6ValidatePrivateActive(S,f.active,baseR,baseJ,"writer")===f.active&&fail(()=>v6ValidatePrivateActive(S,{...f.active,routeSeal:{...f.active.routeSeal,fileId:"oldr"}},baseR,baseJ,"writer")));
+ const m=new Map([["NOVEL_V6_ROUTE_TABLE_BINDING",JSON.stringify(baseR)],["NOVEL_V6_RUNTIME_JOBS_BINDING",JSON.stringify(baseJ)],[V6_PRIVATE_CONTROL_ACTIVE,JSON.stringify(f.active)],[V6_PRIVATE_CONTROL_PENDING,JSON.stringify(f.pending)]]),props={getProperty:k=>m.get(k)||null};const pair=v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer");ok("same pointer provides both bindings and detects race",pair.binding.fileId==="newroute"&&v6EffectivePrivateControl(props,"NOVEL_V6_RUNTIME_JOBS_BINDING","writer").binding.fileId==="newjobs"&&pair.current());ok("active folder must stay inside sealed parent",v6CheckPrivateControlFolder(pair,{id:"newfolder",parents:["control"]}).id==="newfolder"&&fail(()=>v6CheckPrivateControlFolder(pair,{id:"newfolder",parents:["foreign"]})));m.delete(V6_PRIVATE_CONTROL_ACTIVE);ok("missing pointer after reservation fails closed",!pair.current()&&fail(()=>v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer")));m.delete(V6_PRIVATE_CONTROL_PENDING);ok("pristine baseline still works",v6EffectivePrivateControl(props,"NOVEL_V6_ROUTE_TABLE_BINDING","writer").binding.fileId==="oldr");
  return out;
 }
