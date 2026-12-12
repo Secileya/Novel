@@ -238,6 +238,18 @@ function novelV6InstallAcceptance(){
  // Independent second pass checks the persisted receipt/object. If provider
  // defers, rerunning this same owner function resumes from durable evidence.
  const second=ok&&!first.sameRecordedObject?novelV6SyntheticPrivateAcceptance():first,repeat=ok&&second.status==="SYNTHETIC_PRIVATE_REPEAT_VERIFIED"&&second.privateReadbackVerified===true&&second.sameRecordedObject===true;
+ if(repeat){
+  const p=PropertiesService.getScriptProperties(),l=LockService.getScriptLock(),key="NOVEL_V6_SYNTHETIC_REPEAT_49";
+  if(!l.tryLock(5000))throw Error("V6_ACCEPTANCE_BUSY");
+  try{
+   const raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),e=p.getProperty("NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE"),cfg=JSON.parse(raw||"null"),dg=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join("");
+   if(!e||cfg?.enabled!==false||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||p.getProperty("NOVEL_V6_RUNTIME_HEALTH"))throw Error("V6_ACCEPTANCE_CHANGED");
+   const next=JSON.stringify({schema:1,evidenceDigest:dg(e),configDigest:dg(NovelV5Store.canonical(cfg))}),old=p.getProperty(key);
+   if(old&&old!==next)throw Error("V6_ACCEPTANCE_REPEAT_CHANGED");
+   if(!old)p.setProperty(key,next);
+   if(p.getProperty(key)!==next||p.getProperty("NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE")!==e||p.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_ACCEPTANCE_REPEAT_READBACK");
+  }finally{l.releaseLock();}
+ }
  const out={status:repeat?"INSTALL_PRIVATE_REPEAT_VERIFIED":ok?"INSTALL_PRIVATE_FIRST_VERIFIED_REPEAT_PENDING":first.status,overall:"PARTIAL",activated:false,privateReadbackVerified:ok,sameRecordedObject:repeat,repeatStatus:second.status,remainingCloudChecks:["GIT_TO_DRIVE","EXTERNAL_SOURCE_DISCOVERY","SOURCE_VERSION_CHANGE","NEW_PROJECT_ROUTING","NATIVE_ATTACHMENTS","BOTH_SIDE_CONFLICT","READING_INDEX","FULL_LIBRARY"]};
  console.log(JSON.stringify(out));return out;
 }
@@ -1237,11 +1249,11 @@ function novelV6ReviewedMirrorPreflight_(props){
  const tree=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1"),reviewed=head===r.head?tree:nsGh_("/git/trees/"+r.tree+"?recursive=1"),quota=novelV5Call_("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota;
  if(tree.sha!==c.tree.sha||nsGh_("/git/ref/heads/main").object.sha!==head||!w.current())throw Error("V6_REVIEW_HEAD_CHANGED");
  let cap=v6ReviewedMirrorCapacity(input,reviewed,tree,head,quota);
- const raw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),current=()=>w.current()&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw;
+ const raw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),current=()=>w.current()&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,margin=raw?JSON.parse(raw).privatePreservationMarginBytes:undefined;
  // Only pay for the complete credit scan when the old conservative gate
  // would stop. A failed scan cannot lower the original capacity requirement.
  let credit={verifiedBytes:0,verifiedPaths:0};
- if(cap.status==="CAPACITY_REVIEW"&&raw){
+ if(v6ApplyPreservationMargin49(cap,margin).status==="CAPACITY_REVIEW"&&raw){
   const cfg=JSON.parse(raw);
   credit=novelV6CapacityCredit_(cfg,cap.policy,tree,current);
   const latest=novelV5Call_("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota;
@@ -1249,13 +1261,7 @@ function novelV6ReviewedMirrorPreflight_(props){
  }
  if(!current()||nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_REVIEW_HEAD_CHANGED");
  cap=v6CapacityAfterCredit(cap,credit);
- const margin=raw?JSON.parse(raw).privatePreservationMarginBytes:undefined;
- if(margin!==undefined){
-  if(margin!==V6_PRESERVATION_MARGIN_49)throw Error("V6_CAPACITY_MARGIN");
-  const plannedBytes=cap.plannedBytes+margin;if(!Number.isSafeInteger(plannedBytes))throw Error("V6_CAPACITY_SUM");
-  cap={...cap,plannedBytes,otherPreservationBytes:margin,status:cap.freeBytes===null?"CAPACITY_UNKNOWN":cap.freeBytes<plannedBytes?"CAPACITY_REVIEW":"CAPACITY_BASELINE_SUFFICIENT"};
- }
- return {...cap,controlDigest:w.binding.digest};
+ return {...v6ApplyPreservationMargin49(cap,margin),controlDigest:w.binding.digest};
 }
 function novelV6PreviewReviewedMirror(){
  const p=PropertiesService.getScriptProperties(),retry="NOVEL_V6_REVIEW_CAPACITY_RETRY";if(novelV5ActiveBudget_)throw Error("V6_REVIEW_BUSY");
@@ -1346,11 +1352,12 @@ function v6FixedArchive48Step(S,env,entries){
  let state=env.read();
  if(!state){state={schema:1,pin,next:0,rows:[]};env.write(state);}
  const validate=s=>s&&s.schema===1&&s.pin===pin&&Number.isSafeInteger(s.next)&&s.next>=0&&s.next<=entries.length&&Array.isArray(s.rows)&&(s.rows.length===s.next||s.next<entries.length&&s.rows.length===s.next+1)&&new Set(s.rows.map(r=>r.id)).size===s.rows.length&&s.rows.every((r,i)=>id(r.id)&&![env.root,env.folder].includes(r.id)&&r.name===name(i)&&r.blob===entries[i].blob&&r.bytes===entries[i].bytes&&hex(r.sha256)&&typeof r.version==="string"&&(i<s.next?/^[0-9]{1,40}$/.test(r.version):r.version===""));
- if(!validate(state)||!env.current())throw Error("V6_FIXED_ARCHIVE_STATE");
+ if(!validate(state)||state.finalSeal!==undefined&&(state.next!==entries.length||state.finalSeal!==env.digest(S.canonical([state.pin,state.rows])))||!env.current())throw Error("V6_FIXED_ARCHIVE_STATE");
  const stable=()=>env.current()&&same(env.read(),state);
  if(state.next===entries.length){
-  for(let i=0;i<entries.length;i++)if(!stable()||!env.verify(state.rows[i],entries[i]))throw Error("V6_FIXED_ARCHIVE_FINAL_READBACK");
+  for(let i=0;i<entries.length;i++)if(!stable()||env.verify(state.rows[i],entries[i])!==state.rows[i].version)throw Error("V6_FIXED_ARCHIVE_FINAL_READBACK");
   if(!stable())throw Error("V6_FIXED_ARCHIVE_CHANGED");
+  if(state.finalSeal===undefined){const next={...state,finalSeal:env.digest(S.canonical([state.pin,state.rows]))};env.write(next);if(!same(env.read(),next))throw Error("V6_FIXED_ARCHIVE_FINAL_SEAL");}
   return {status:"FIXED_ARCHIVE_PRIVATE_VERIFIED",completed:state.next,total:entries.length,overall:"PARTIAL",activated:false};
  }
  const i=state.next,e=entries[i],bytes=env.source(e),sha=env.digestBytes(bytes);
@@ -1397,7 +1404,7 @@ function testV6FixedArchive48(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},H="a".repeat(64),G="b".repeat(40),entries=Array.from({length:9},(_,i)=>({path:"小說/P/"+i+".txt",blob:G,bytes:2}));
  function fixture(){const x={live:true,state:null,files:new Map(),n:0,creates:0,lost:false,valid:true},env={writer:"writer",root:"root",folder:"raw",current:()=>x.live,digest:()=>H,digestBytes:()=>H,gitBlob:()=>G,source:()=>[1,2],read:()=>x.state,write:v=>{x.state=JSON.parse(JSON.stringify(v));},lookup:n=>[...x.files.values()].filter(r=>r.name===n).map(r=>r.id),exists:id=>x.files.has(id),allocate:()=>"obj"+(++x.n),create:r=>{x.creates++;x.files.set(r.id,r);if(x.lost)throw Error("lost");},verify:r=>x.valid&&x.files.has(r.id)?"1":null};x.env=env;x.step=()=>v6FixedArchive48Step(S,env,entries);return x;}
  let x=fixture();for(let i=0;i<9;i++)x.step();ok("nine private create only archives",x.creates===9&&x.state.next===9&&x.step().status==="FIXED_ARCHIVE_PRIVATE_VERIFIED");
- ok("repeat verifies no duplicate",x.step().status==="FIXED_ARCHIVE_PRIVATE_VERIFIED"&&x.creates===9);
+ ok("repeat verifies no duplicate",x.step().status==="FIXED_ARCHIVE_PRIVATE_VERIFIED"&&x.creates===9);ok("all nine readback seals state",x.state.finalSeal===H);x.env.verify=()=>"2";ok("changed archive version blocks final seal",fail(x.step));x.env.verify=r=>x.valid&&x.files.has(r.id)?"1":null;
  x.valid=false;ok("final readback failure blocks",fail(x.step));
  x=fixture();x.lost=true;ok("lost create response reserves identity",fail(x.step)&&x.state.next===0&&x.state.rows.length===1&&x.creates===1);x.lost=false;ok("resume exact id",x.step().completed===1&&x.creates===1);
  x=fixture();x.env.source=()=>[1];ok("wrong source bytes no create",fail(x.step)&&x.creates===0);
@@ -1415,6 +1422,12 @@ function testV6FixedArchive48(S){
  * A lost response is resumable; a later pause is never silently undone. */
 const V6_PRIVATE_START_KEY_49="NOVEL_V6_PRIVATE_START_49";
 const V6_PRESERVATION_MARGIN_49=128*1024*1024;
+function v6ApplyPreservationMargin49(cap,margin){
+ if(margin===undefined)return cap;
+ if(margin!==V6_PRESERVATION_MARGIN_49)throw Error("V6_CAPACITY_MARGIN");
+ const plannedBytes=cap.plannedBytes+margin;if(!Number.isSafeInteger(plannedBytes))throw Error("V6_CAPACITY_SUM");
+ return {...cap,plannedBytes,otherPreservationBytes:margin,status:cap.freeBytes===null?"CAPACITY_UNKNOWN":cap.freeBytes<plannedBytes?"CAPACITY_REVIEW":"CAPACITY_BASELINE_SUFFICIENT"};
+}
 function v6PrivateStartConfig49(base){
  if(!base||base.enabled!==false||base.publicWritesEnabled!==false||base.scheduleApproved!==false||base.revision!==1||base.bootstrapApproved||base.nativeSetupApproved||base.readingSetupApproved||base.isolated!==true||!base.bindings?.git||base.bindings.git.enabled!==false||base.bindings.git.ownerApproved!==false)throw Error("V6_PRIVATE_START_BASE");
  return {...base,revision:2,enabled:true,publicWritesEnabled:false,scheduleApproved:true,intervalMinutes:5,initializeHealth:true,workIndexEnabled:true,initializeWorkIndex:true,mirrorBatchSize:4,driveBatchSize:4,catchUpMirror:true,binaryAuditEnabled:true,auditApproved:true,auditInitialize:true,auditPageSize:256,byteAuditApproved:true,byteAuditInitialize:true,byteAuditMaxBytes:8*1024*1024,byteAuditBatchSize:4,freshCoverageApproved:true,freshCoverageBucketsPerStep:16,freshCatalogEnabled:true,freshCatalogShardIdentityEnabled:true,freshDeltaCatalogEnabled:true,freshDeltaShardEnabled:true,freshDeltaCandidateReuseEnabled:true,freshCandidateProjectionEnabled:true,privatePreservationMarginBytes:V6_PRESERVATION_MARGIN_49,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","AUDIT","BYTE_AUDIT","FRESH_COVERAGE"],bindings:base.bindings};
@@ -1434,17 +1447,17 @@ function v6PrivateStart49(S,env,base,prerequisites){
  if(!r){if(!env.current())throw Error("V6_PRIVATE_START_CHANGED");env.saveIntent(intent);r=env.intent();}
  if(!same(r,intent)||!env.current()||!same(env.config(),base)||env.handlers().length||env.health())throw Error("V6_PRIVATE_START_CHANGED");
  env.saveConfig(target);
- if(!same(env.config(),target)||!same(env.intent(),intent))throw Error("V6_PRIVATE_START_READBACK");
+ if(!same(env.config(),target)||!same(env.intent(),intent)||!env.current())throw Error("V6_PRIVATE_START_READBACK");
  return {status:"PRIVATE_RUNTIME_CONFIG_READY",overall:"PARTIAL",activated:true,schedulePresent:false,publicWrites:false};
 }
 function novelV6EnablePreparedPrivateRuntime49(){
  const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),key="NOVEL_V6_RUNTIME_CONFIG",read=k=>JSON.parse(p.getProperty(k)||"null"),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join("");
  if(novelV5ActiveBudget_)throw Error("V6_PRIVATE_START_BUSY");
  const cfg=read(key),installation=read("NOVEL_V6_INSTALL_STATE"),plan=v6InstallPlan(S,installation,digest),base=plan.ready.config,same=(a,b)=>S.canonical(a)===S.canonical(b);
- if(base.writerId!==writer||!same(cfg,base)&&!same(cfg,v6PrivateStartConfig49(base)))throw Error("V6_PRIVATE_START_CONFIG_CHANGED");
- const names=["NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_INSTALL_STATE","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_PRIVATE_REVIEW_INPUT",V6_PRIVATE_CONTROL_ACTIVE,V6_PRIVATE_CONTROL_PENDING,"NOVEL_V6_SYNTHETIC_FIXTURE_BINDING","NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE","NOVEL_V6_FIXED_ARCHIVE_48"],raw=names.map(k=>p.getProperty(k)),v=raw.map(x=>JSON.parse(x||"null"));
- const acceptance=v[13],fixed=v[14],active=v[10],input=v[9],setupPin=digest(S.canonical(plan.ready));
- if(!same(v[0],plan.ready.inventory)||!same(v[1],plan.ready.controls.jobs)||!same(v[2],plan.ready.controls.route)||!same(v[3],plan.ready.controls.scope)||!same(v[5],plan.bp)||!same(v[6],plan.np)||!same(v[7],plan.rp)||!v6MatchesFreshDiscoveryPin(v[8],V6_FRESH_DISCOVERY_PIN)||!input?.carrier||input.ownerApproved!==true||!active||!same(active.reviewCarrier,input.carrier)||!acceptance||acceptance.pin!==setupPin||acceptance.sourceId!==v[12]?.fileId||acceptance.bytes!==V6_PRIVATE_FIXTURE_TEXT.length||acceptance.sha256!==digest(V6_PRIVATE_FIXTURE_TEXT)||!fixed||fixed.next!==V6_FIXED_ARCHIVE_48.length||fixed.rows?.length!==V6_FIXED_ARCHIVE_48.length)throw Error("V6_PRIVATE_START_PREREQUISITES");
+ if(installation.phase!=="READY"||base.writerId!==writer||!same(cfg,base)&&!same(cfg,v6PrivateStartConfig49(base)))throw Error("V6_PRIVATE_START_CONFIG_CHANGED");
+ const names=["NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_INSTALL_STATE","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_PRIVATE_REVIEW_INPUT",V6_PRIVATE_CONTROL_ACTIVE,V6_PRIVATE_CONTROL_PENDING,"NOVEL_V6_SYNTHETIC_FIXTURE_BINDING","NOVEL_V6_SYNTHETIC_PRIVATE_EVIDENCE","NOVEL_V6_FIXED_ARCHIVE_48","NOVEL_V6_SYNTHETIC_REPEAT_49"],raw=names.map(k=>p.getProperty(k)),v=raw.map(x=>JSON.parse(x||"null"));
+ const acceptance=v[13],fixed=v[14],repeat=v[15],active=v[10],input=v[9],setupPin=digest(S.canonical(plan.ready)),archivePin=digest(S.canonical([writer,base.bindings.transfer.rootId,base.bindings.transfer.folderId,V6_FIXED_ARCHIVE_48]));
+ if(!same(v[0],plan.ready.inventory)||!same(v[1],plan.ready.controls.jobs)||!same(v[2],plan.ready.controls.route)||!same(v[3],plan.ready.controls.scope)||!same(v[5],plan.bp)||!same(v[6],plan.np)||!same(v[7],plan.rp)||!v6MatchesFreshDiscoveryPin(v[8],V6_FRESH_DISCOVERY_PIN)||!input?.carrier||input.ownerApproved!==true||!active||!same(active.reviewCarrier,input.carrier)||!acceptance||acceptance.pin!==setupPin||acceptance.sourceId!==v[12]?.fileId||acceptance.bytes!==V6_PRIVATE_FIXTURE_TEXT.length||acceptance.sha256!==digest(V6_PRIVATE_FIXTURE_TEXT)||!fixed||fixed.pin!==archivePin||fixed.next!==V6_FIXED_ARCHIVE_48.length||fixed.rows?.length!==V6_FIXED_ARCHIVE_48.length||fixed.finalSeal!==digest(S.canonical([fixed.pin,fixed.rows]))||repeat?.schema!==1||repeat.evidenceDigest!==digest(raw[13])||repeat.configDigest!==digest(S.canonical(base)))throw Error("V6_PRIVATE_START_PREREQUISITES");
  const w=v6EffectivePrivateControl(p,"NOVEL_V6_RUNTIME_JOBS_BINDING",writer);
  if(!w.active||!w.current())throw Error("V6_PRIVATE_START_CONTROL");
  // Recheck current quota and Git access before first activation only. The
@@ -1463,8 +1476,8 @@ function novelV6StartPreparedPrivateMigration(){
  // A recorded start or paused configuration must never rerun installation.
  if(!p.getProperty(V6_PRIVATE_START_KEY_49)){
   const r=novelV6InstallPreparedPrivateMigration();if(r.status!=="PRIVATE_CONTROLS_READY_DISABLED")return r;
-  const a=novelV6InstallAcceptance();if(a.status!=="INSTALL_PRIVATE_REPEAT_VERIFIED")return a;
   const h=novelV6PreserveFixedGitArchive48();if(h.status!=="FIXED_ARCHIVE_PRIVATE_VERIFIED")return h;
+  const a=novelV6InstallAcceptance();if(a.status!=="INSTALL_PRIVATE_REPEAT_VERIFIED")return a;
  }
  const r=novelV6EnablePreparedPrivateRuntime49();if(r.status!=="PRIVATE_RUNTIME_CONFIG_READY")return r;
  const s=novelV6RuntimeInstallSchedule();
@@ -1484,5 +1497,15 @@ function testV6PrivateStart49(S){
  x=fixture();x.live=false;ok("changed controls denied",fail(x.run)&&x.saves===0);
  x=fixture();x.c=v6PrivateStartConfig49(base);ok("unsealed active config denied",fail(x.run));
  x=fixture();x.run();ok("changed prerequisite pin denied",fail(()=>x.run({ready:true,pin:"b".repeat(64)})));
+ return t;
+}
+
+function testV6PreservationMargin49(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},M=V6_PRESERVATION_MARGIN_49,cap={plannedBytes:1000,freeBytes:M+999,status:"CAPACITY_BASELINE_SUFFICIENT"};
+ ok("extra margin may block otherwise sufficient quota",v6ApplyPreservationMargin49(cap,M).status==="CAPACITY_REVIEW");
+ ok("known allocated credit can recover margin gate",v6ApplyPreservationMargin49({...cap,plannedBytes:999},M).status==="CAPACITY_BASELINE_SUFFICIENT");
+ ok("unknown quota remains held",v6ApplyPreservationMargin49({...cap,freeBytes:null},M).status==="CAPACITY_UNKNOWN");
+ ok("fixed margin is added once",v6ApplyPreservationMargin49(cap,M).plannedBytes===M+1000);
+ let bad=false;try{v6ApplyPreservationMargin49(cap,1);}catch(e){bad=true;}ok("cannot reduce fixed margin",bad);
  return t;
 }
