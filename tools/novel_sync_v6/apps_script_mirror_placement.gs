@@ -89,7 +89,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
 
 function novelV6DrivePlacementIO_(b,control,journal,budget,git){
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
- return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,guardV6LegacyMirrorControl(control,journal,()=>JSON.parse(PropertiesService.getScriptProperties().getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null")),journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
+ return createV6DrivePlacementIO({scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:digest,digestText:s=>digest(Utilities.newBlob(s,"text/plain").getBytes())},b,guardV6LegacyMirrorControl(control,journal,()=>JSON.parse(PropertiesService.getScriptProperties().getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null"),binding=>verifyV6FreshLegacyLive({meta:id=>novelV5Call_("drive",()=>Drive.Files.get(id,{fields:"id,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),ownerOnly:id=>{const r=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!r.nextPageToken&&r.permissions?.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner");}},binding)),journal,budget,{...git,mirrorVersionPath:createV6Placement().mirrorVersionPath});
 }
 
 function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
@@ -165,6 +165,10 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
  }
  test("actual mirror control gated by complete legacy import",()=>{let done=false,held=true,calls=0,binding={digest:H},j={isHeld:()=>held,legacyImportComplete:b=>!!b&&b.digest===H&&done},g=guardV6LegacyMirrorControl({read:()=>{calls++;return ctrl;}},j,()=>binding);if(g.read(path)!==null||calls!==0)return false;done=true;if(g.read(path)!==ctrl||calls!==1)return false;held=false;return g.read(path)===null;});
  test("changed legacy snapshot during control read blocks grant",()=>{let binding={digest:H};const g=guardV6LegacyMirrorControl({read:()=>{binding={digest:"f".repeat(64)};return ctrl;}},{isHeld:()=>true,legacyImportComplete:()=>true},()=>binding);return g.read(path)===null;});
+ test("fresh grant needs current detached snapshot witness",()=>{const binding={mode:"FRESH_MIRROR_REBUILD",digest:H},j={isHeld:()=>true,legacyImportComplete:()=>true},c={read:()=>ctrl};return guardV6LegacyMirrorControl(c,j,()=>binding).read(path)===null&&guardV6LegacyMirrorControl(c,j,()=>binding,()=>false).read(path)===null&&guardV6LegacyMirrorControl(c,j,()=>binding,()=>true).read(path)===ctrl;});
+ test("fresh snapshot digest, exact parent, private permissions and unchanged provider version",()=>{const binding={mode:"FRESH_MIRROR_REBUILD",ownerApproved:true,fileId:"file",folderId:"folder",bytes:2,digest:H},folder={id:"folder",version:"1",mimeType:F,ownedByMe:true,shared:false,trashed:false},file={id:"file",version:"1",mimeType:"application/json",ownedByMe:true,shared:false,trashed:false,parents:["folder"],size:"2",sha256Checksum:H},io={meta:k=>k==="folder"?folder:file,ownerOnly:()=>true};return verifyV6FreshLegacyLive(io,binding)&&!verifyV6FreshLegacyLive({...io,ownerOnly:()=>false},binding)&&!verifyV6FreshLegacyLive({...io,meta:k=>k==="folder"?folder:{...file,parents:["outside"]}},binding)&&!verifyV6FreshLegacyLive({...io,meta:k=>k==="folder"?folder:{...file,sha256Checksum:"f".repeat(64)}},binding);});
+ test("fresh snapshot changes during owner permission checks block grant",()=>{let rev=0;const binding={mode:"FRESH_MIRROR_REBUILD",ownerApproved:true,fileId:"file",folderId:"folder",bytes:2,digest:H},base={ownedByMe:true,shared:false,trashed:false,version:"1"},io={meta:k=>k==="folder"?{...base,id:k,mimeType:F}:{...base,id:k,mimeType:"application/json",version:String(++rev),parents:["folder"],size:"2",sha256Checksum:H},ownerOnly:()=>true};return !verifyV6FreshLegacyLive(io,binding);});
+
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6DrivePlacementIO,runV6DrivePlacementIOTests};if(require.main===module)console.log(JSON.stringify(runV6DrivePlacementIOTests(createV6DrivePlacementIO,require('./placement.js').createV6Placement(),require('./placement_journal.js').buildV6PlacementJournal,require('../novel_sync_v5/checkpoint_store.js'))));}
@@ -214,11 +218,23 @@ function testV6LegacySnapshot(read){
  return out;
 }
 
-function guardV6LegacyMirrorControl(control,journal,readBinding){
+// Fresh rebuilds retain a separately pinned history file. Recheck its
+// current provider checksum and privacy before accepting a mirror grant.
+// No read or placement uses an old Drive ID as a target.
+function verifyV6FreshLegacyLive(io,b){
+ const folder="application/vnd.google-apps.folder",owner=(m,id)=>m&&m.id===id&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version);
+ if(!b||b.mode!=="FRESH_MIRROR_REBUILD"||b.ownerApproved!==true||b.fileId===b.folderId||!/^[a-f0-9]{64}$/.test(b.digest||"")||!Number.isSafeInteger(b.bytes)||b.bytes<2)return false;
+ const f=io.meta(b.folderId),m=io.meta(b.fileId);
+ if(!owner(f,b.folderId)||f.mimeType!==folder||!owner(m,b.fileId)||m.mimeType!=="application/json"||m.parents?.length!==1||m.parents[0]!==b.folderId||String(m.size)!==String(b.bytes)||m.sha256Checksum!==b.digest||!io.ownerOnly(b.folderId)||!io.ownerOnly(b.fileId))return false;
+ const f2=io.meta(b.folderId),m2=io.meta(b.fileId);
+ return JSON.stringify(f)===JSON.stringify(f2)&&JSON.stringify(m)===JSON.stringify(m2);
+}
+function guardV6LegacyMirrorControl(control,journal,readBinding,verifyFresh){
  return {read(path){
   const b=readBinding();
   if(!journal.isHeld()||!journal.legacyImportComplete(b))return null;
   const grant=control.read(path);
+  if(grant&&b.mode==="FRESH_MIRROR_REBUILD"&&(typeof verifyFresh!=="function"||verifyFresh(b)!==true))return null;
   if(JSON.stringify(b)!==JSON.stringify(readBinding())||!journal.legacyImportComplete(b))return null;
   return grant;
  }};
