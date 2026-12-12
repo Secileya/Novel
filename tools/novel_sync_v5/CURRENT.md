@@ -2,7 +2,19 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第四十五批：私人精確來源控制安裝及雙控制原子切換（現行施工停點）
+## 2026-12-12｜V6 第四十六批：實際私人配置恢復、部署入口整合及容量門檻鏡像範圍（現行施工停點）
+
+固定開發分支 development/novel-sync-v6；源碼 607a5f187d817a31b8ae1ed99f1bd3087ca3af09、生成與實際讀回回歸證據 d23cee79752fd34c7198d0f7319d436f3ff2ee57、說明及HEAD 56983f8565526812d480312b95d6495ded2646ec。45模組、1450642 UTF16 units、標準Code.gs SHA256 c23d4d1986dfb88c865aed280af35a7bf6eaa28fa3f810946e493ff780c10a08。三生成blob 98b374753098e502abdc595dbf9aa30561f32ea2 / a0c24f8b9afe644ee071d4e57fd483ce912fbd72 / 5265fdee1ee67d9d0de0698690eada0d77ce937b；含標頭444506/453749/552647 units；manifest不變。1563/1563 offline/mock（1547+16），提交分檔讀回真SHA256、逐字源碼及完整回歸重驗；獨立差分16/16本輪重新執行。V3正式、V6 PARTIAL、額外NT$0。
+
+- 第42批私人草案已依實際三份My Drive根家庭暫存原生Docs重新查核、重建：owner-only、單一父、精確名稱、mtime與原生TXT匯出前後meta一致，共72928 bytes，Git blob SHA1實算；固定main 885676cce2d880dbe4858975bedebf879fadcbf6 內0整blob吻合，1份有同名不同blob歷史版，保留獨立版本。3 exact routes、3 autoDrive、3 autoNative，家庭總檔/03_互動文案/Drive來源保全_非正史。實際建立維護區私人子目錄「V6_私人配置供應_專用區」並上傳純文字JSON carrier NOVEL_V6_PRIVATE_REVIEW_46.txt（5781 bytes，SHA256 fa9d861e5c252cb1461226ba8256f01230949642791937f1ae78268a994c6c5c）；owner-only、單一父、singleton、實際raw讀回SHA相符。carrier內ownerApproved=false，私人ID/來源名/內容不進repo，未執行真實GAS或實際native保全。
+- 新 novelV6InstallPreparedPrivateMigration() 把初始化、固定歷史導入、novelV6LoadReviewedPrivateInput() 私有carrier自動定位/讀回、原子雙控制安裝串接至同一可續跑owner入口。三層私有祖先、singleton、raw SHA/bytes、位置/權限/provider version二次核對；owner明確呼叫後才轉ownerApproved=true寫私有property，安裝前重驗carrier及Docs；有效控制只排除專用子目錄及carrier，不排除整個維護區。私有property上限8500 bytes。仍disabled，未正式執行。
+- 真實完整Git tree 5348小說blobs；23既有頂層目錄明確格式scope初步5121候選/227待核，和V3 index交叉檢查發現67原排除項誤入，已加精確排除/衍生模式，修正過寬規則保留5原典TXT。最終5054候選（5034 V3 verified+20 V3 pending），488053731 bytes；294待核（213既有衍生/歷史排除+81 V3 verified特殊格式/歷史/工具/根README等），0既有排除進候選。81項非已遺失、非永久排除，另需核定保全分類；未知新專案/格式待核。實際carrier及固定tree用最終候選mock控制安裝，3 routes/3 autoDrive/3 autoNative/23 autoMirror，jobs JSON12532 bytes，3物件create-only，無公開授權；非實際資料搬遷。
+- novelV6PreviewReviewedMirror() 及fresh MIRROR preflight核固定review tree和原始統計、當前main完整tree、Drive.About storageQuota；只有CAPACITY_BASELINE_SUFFICIENT才進工作，鎖內精確jobs digest/policy、不允額外explicit MIRROR job，head在來源、grant及建資料夾重核。固定全部小說raw499493404 bytes、reserve124873351、planned624366755、0超20MiB；connector沒有quota，CAPACITY_UNKNOWN、0真實V6 mirror copy。現階段每批按全原始容量保守檢查，尚須以已驗證剩餘bytes及額外保全空間改善，避免接近完成不必要停住。
+- 20:20:05.446台灣最新V3索引固定source 885676cce2d880dbe4858975bedebf879fadcbf6、tree a2070feb3f866e46372335f3f1342cf8382a1c26；5381/5381路徑及SHA吻合，0缺/舊/額外；V3記載5146 verified、22 pending、213 excluded，小說5115/20/213，反向157待核、discovery_complete=false、13 alias組。不是5146份原件逐件重驗，未全庫遞迴Drive重掃。本交接寫入後main再前進。詳見 acceptance_46_review_carrier_mirror_scope.json、隔離README。未改V3、正式trigger、Canon、OAuth、公開權限；兩GOAL/QUALITY gates仍未完成，作者最後部署，目前不需操作。
+
+下一施工重點：**81已驗證但未進新鏡像候選的特殊格式/歷史/工具/根README保全分類，以及22待映射、157反向待核的可追溯處理**；加入已驗證剩餘容量核算與批量重建初始化/配置，完整獨立遞迴差分、閱讀品質、真實雲端驗收及切換/回退。不將已排除衍生資料誤作原件，不丟棄任何未核來源，不以測試數量宣告上線。
+
+## 2026-12-12｜V6 第四十五批：私人精確來源控制安裝及雙控制原子切換（歷史施工停點）
 
 固定開發分支 development/novel-sync-v6；源碼 2d0d5487bcfecb2fb3b8ad4e8a8f68638177a166、生成與實際讀回回歸證據 8be6da52b0ac4e46e6202a1bbdfa5ab87d209973、說明及HEAD 6eb28188a9597a1a8229825553d74a6f75b63972。45模組、1427643 UTF16 units、標準Code.gs SHA256 ad96c35a8e4f75adfc31685cfaa60314805c88d643839a8615ce8a9805bf4348。三生成blob 14d12dae6b848daf7e286395db964cee2df262fd / 6543147d037452002f096310cd7929c6c342455f / 321fc9e0895cebfba77677ecfec481c9b06ae371；含標頭444506/452059/531338 units；manifest不變。1547/1547 offline/mock（1531+16），提交分檔讀回真SHA256、逐字源碼及完整回歸重驗。第41批差分16、第42批私人草案12保留，本輪未重跑。V3正式、V6 PARTIAL、額外NT$0。
 
