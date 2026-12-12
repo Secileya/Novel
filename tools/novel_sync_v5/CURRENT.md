@@ -2,7 +2,17 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第三十九批 D：私人附件覆蓋持久化、分頁恢復、全批准範圍報表與排程（現行施工停點）
+## 2026-12-12｜V6 第三十九批 E：OWNER原生閱讀版本持續授權（現行施工停點，39-E部分完成）
+
+承接39-D ddd32141511f1b432f3032dfe43a0a8ccd7a4622。固定開發分支 development/novel-sync-v6；源碼 07a766af228b66e0912c69c8b4032f99dd16dff9、隔離生成 7951033b70324daa75322d2fccb736c0ed3f6c37、證據及HEAD 1ea8e50c50759b2182485dad64993631f538655e。V3正式、V6 PARTIAL、額外NT$0。44模組、1299689 UTF16 units、標準Code.gs SHA256 2d17817ed050252dc8701fb290d0db378e81cf5e481aecc607875613a595dcc2。三生成blob bf387cc981d8dcae9b85f4a257e236ec85d851be / 8d6f8d5c5810fb363b8aff84841ff2ba96bac294 / c0f96c43da74c2e30e8235009f6a186ccc1737a9；manifest不變。固定三檔全讀回，核對blob、長度、native_reading.gs逐字對應及兩新symbol。39-D完整SHA及abc標準向量重核，精確替換已核實源碼片段；完整回歸兩次均1321/1321（新增21）。固定證據 isolated_build/acceptance_39e_owner_follow.json；本輪非Node CLI或真實GAS測試。
+
+- 增加nativeReadingFollowOwners可選明確授權，sourceKind OWNER、sourceVersion CURRENT，必須同時具現行明確nativeSources私人原件授權；不接受SHARED持續授權、不混合同一OWNER來源的精確grant及持續grant、不自動新增授權。僅雙重批准排程可執行，直接單次入口不可使用CURRENT。
+- 排程解析原件當前實際版本為精確grant，核對來源ID、名稱、唯一父、Docs MIME、ownedByMe、shared=false、非trashed/共享磁碟、可下載及唯一owner權限、排除ID；既有current/fresh守門重解並比對，版本或授權改變停止；新版另存immutable edition，舊版保留，無公開權限及來源寫入。排程僅在已解析實際版本與收據相符時記錄成功。
+- 本輪未取得免費可驗證Apps Script安裝及執行介面，未使用計費瀏覽器，未執行真實GAS、初始化V6雲端日誌、改V3、原稿、Canon、OAuth、正式trigger或權限。未重新盤點全庫。所有驗收仍受AGENTS的SYNC_FULL_GOAL_GATE和SYNC_READING_QUALITY_GATE約束。
+
+下一施工：先完成39-E穩定閱讀入口隨合法版本更新與實際隔離Apps Script執行路徑；集中真實雲端運行、全庫差分、實際缺件修復，不以增加離線測試數作完工指標。V3正式保持不變。不要求作者逐批安裝中間候選。
+
+## 2026-12-12｜V6 第三十九批 D：私人附件覆蓋持久化、分頁恢復、全批准範圍報表與排程（歷史施工停點）
 
 承接39-C 9e7fe9b00e17d344415b2d7172111edd37242050。固定開發分支 development/novel-sync-v6，源碼 7ecf4bc0a071f1c006292bcd6b427942d98db536、隔離生成 5af9e41f51c98cc072e93996073561af3d77ce29、證據說明 ddd32141511f1b432f3032dfe43a0a8ccd7a4622。V3正式、V6 PARTIAL、額外NT$0。44模組、1293317 UTF16 units、標準Code.gs SHA256 0bd9ee731e258605a36749639618b202919d9442d395d78994d385d52a8f1426；三生成blob a19c4b59a52c8731e67baa349c56cf9fb3f25bfe / ac1f3b13274e3a041ff948231b071310d558439f / 26471559e7665f69ad96354a1b30aefb03852290；manifest f610f8cb83d35d0b07f314d02e3019483925532b不變。完整tree比對只改runtime.gs、shared_evidence_coverage.gs，其他42沿前批已核驗正文；重驗39-C SHA256及標準向量、依build transform精確替換。三生成檔重新平衡424658/443274/425645 UTF16 units（含標頭），合併正文逐字一致，68必要symbol核驗。Git data原子commit及HEAD確認、固定生成三檔全讀回、兩變動模組精確源碼比對、重算SHA256及重跑verifyV6Generated，1300/1300相關offline/mock（1249＋45 sharedEvidenceCoverage＋6 runtime）。
 
