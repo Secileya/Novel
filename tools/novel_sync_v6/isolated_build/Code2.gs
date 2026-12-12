@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source c0c9805beb37b66c8a9fd3700637e6bf311cefa4. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source e86a71bab34a741e8bae3750f5db176d7ac7b12f. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -2171,7 +2171,7 @@ function createV6Runtime(env){
    if(s.chargedMs+120000>3600000){env.write(s);return out("RUNTIME_DAILY_ALLOWANCE");}
    // Catch-up adds slots, never removes the ordinary lanes. Completion is only
    // a scheduling hint; the actual legacy lane revalidates the bound snapshot.
-   const wheel=cfg.lanes.flatMap(k=>k==="LEGACY"&&cfg.catchUpLegacy===true&&s.lanes.LEGACY?.lastStatus!=="LEGACY_IMPORT_COMPLETE"?[k,k,k]:[k]);
+   const wheel=cfg.lanes.flatMap(k=>k==="LEGACY"&&cfg.catchUpLegacy===true&&s.lanes.LEGACY?.lastStatus!=="LEGACY_IMPORT_COMPLETE"||k==="MIRROR"&&cfg.catchUpMirror===true&&!["NO_DUE_WORK","NO_REVIEWED_JOBS"].includes(s.lanes.MIRROR?.lastStatus)?[k,k,k]:[k]);
    let lane=null;
    for(let n=0;n<wheel.length;n++){
     const i=(s.next+n)%wheel.length,k=wheel[i],x=s.lanes[k]||{};
@@ -2362,6 +2362,7 @@ function v6RunWorkBatch(lane,limit,env){
 function novelV6RunLane_(cfg,lane,budget,atomic){
  const limit=v6WorkBatchLimit(cfg,lane),p=PropertiesService.getScriptProperties(),legacy=lane==="MIRROR"?JSON.parse(p.getProperty("NOVEL_V6_LEGACY_INDEX_BINDING")||"null"):null,capacity=legacy?.mode==="FRESH_MIRROR_REBUILD"?novelV6ReviewedMirrorPreflight_(p):null;
  if(capacity&&capacity.status!=="CAPACITY_BASELINE_SUFFICIENT")return {status:capacity.status,overall:"PARTIAL",activated:false};
+ if(["DRIVE","NATIVE"].includes(lane)&&cfg.privatePreservationMarginBytes!==undefined){const c=novelV6ReviewedMirrorPreflight_(p);if(c.status!=="CAPACITY_BASELINE_SUFFICIENT")return {status:c.status,overall:"PARTIAL",activated:false};}
  if(limit===1)return novelV6RunLaneOnce_(cfg,lane,budget,atomic,null,capacity);
  const props=PropertiesService.getScriptProperties(),same=(a,b)=>NovelV5Store.canonical(a)===NovelV5Store.canonical(b);
  const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING",V6_PRIVATE_CONTROL_ACTIVE];
