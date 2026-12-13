@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "stage": "LIVE_PREFLIGHT_09",
+  "status": "PINNED_INPUT_SINGLETON_REPAIRED_AND_PRIVATE_INSTALL_BUNDLE_READY",
+  "developmentBase": "c74c7cd3f07138218ec8b5003cf205b73f369fac",
+  "observedMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "source": "053509639d169c73dc79eef42a4b02a30106d2cc",
+  "criticalFinding": "v6DiscoverFreshInput uses unique(parent,pin.name,true), which rejects any extra child in the pinned snapshot directory. Batch 08 preservation files and this batch's transfer files had been placed in that directory, causing a deterministic V6_DISCOVERY_AMBIGUOUS risk. Moved only the 11 newly-created auxiliary files to a separate owner-only sibling directory; original pinned file and review carrier retained unchanged.",
+  "folderCheck": {
+    "snapshotDirectChildren": 1,
+    "reviewDirectChildren": 1,
+    "snapshotSha256AndBytesMatch": true,
+    "reviewSha256AndBytesMatch": true,
+    "ownerOnlyBoth": true,
+    "auxiliaryFilesMoved": 11,
+    "allPrivateAfterMove": true,
+    "bothPriorZipChecksumsAndIdsPreserved": true,
+    "noContentDeletion": true
+  },
+  "package": {
+    "runtimeFiles": 4,
+    "originalBytes": 1701793,
+    "allPinnedSha256Match": true,
+    "threeCodeBlobSha1Match": true,
+    "manifestMatches": true,
+    "localNodeSyntaxCheck": true,
+    "helperMockTests": 12,
+    "optionalLogAdapterChecks": 2,
+    "zipEntries": 9,
+    "zipBytes": 462451,
+    "zipSha256": "b169ff24b01e174ce9b12b66cb816c6df0fbbe7e7f03684715d139a1af03ea56",
+    "privateDriveUpload": true,
+    "driveMetadataSha256Match": true,
+    "downloadReadbackZipCrcAndEntryDigests": true,
+    "containsCredentials": false,
+    "coreSourceUnmodified": true
+  },
+  "install": {
+    "strategy": "Owner-authorized clasp create-only helper plus manual web fallback",
+    "ownerAccountPin": true,
+    "localVerificationDefault": true,
+    "existingWorkspaceReject": true,
+    "noExternalScriptId": true,
+    "remoteReadbackRequired": true,
+    "noAutomaticRuntimeStart": true,
+    "noPublicDeployment": true,
+    "actualOAuthOrAppsScriptAPIRun": false,
+    "connectorCapabilitySearchNoDirectAppsScriptAction": true
+  },
+  "guards": {
+    "mainUnchanged": true,
+    "v3NotEdited": true,
+    "sourceFilesNotEdited": true,
+    "publicWrites": false,
+    "cutoverAuthorized": false
+  },
+  "liveAcceptance": "PENDING",
+  "next": "Owner creates independent project, sets private token, runs prepared migration, reads runtime status. Do not place evidence or install files in the two pinned singleton directories."
+}
