@@ -3,19 +3,20 @@
  * Produce compatible sealed-refresh proposals; no provider writes or publication.
  */
 function v6DiscoverPrivateRouteAdditions02(S,core,snapshot,routes,policy,excluded){
- const F="application/vnd.google-apps.folder",L=snapshot?.ledger,B=snapshot?.binding,O=snapshot?.observed,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x),safe=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x),same=(a,b)=>S.canonical(a)===S.canonical(b),overlap=(a,b)=>a===b||a.startsWith(b+"/")||b.startsWith(a+"/");
+ const F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",L=snapshot?.ledger,B=snapshot?.binding,O=snapshot?.observed,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x),safe=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x),same=(a,b)=>S.canonical(a)===S.canonical(b),overlap=(a,b)=>a===b||a.startsWith(b+"/")||b.startsWith(a+"/");
  const reserved=x=>!safe(x)||/^(?:\d{2}[_ .-]|(?:archive|backup|drafts?|history|maintenance|control|system|tools|temp|tmp|備份|歷史|封存|維護|控制|暫存|待審|回收|測試)(?:$|[_ .-]))/i.test(x)||/閱讀分卷|衍生閱讀|核驗清冊|同步維護/.test(x);
  if(!L||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||L.scope!=="user"||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!(O.sharedRosterEmpty===true||v6PrivateUserObservation63(O))||!id(B?.rootId)||!id(B?.mirrorId)||!policy||policy.schema!==1||policy.authority!=="PRIVATE_SOURCE_DISCOVERY"||policy.ownerApproved!==true||policy.rootId!==B.rootId||!Array.isArray(policy.workspaces)||policy.workspaces.length>100||!Array.isArray(excluded))throw Error("V6_B02_POLICY_OR_INVENTORY");
+ v6ValidateDiscoveryPolicy02(policy,B.rootId,true);
  core.validate(routes);
  const rows=L.rows,denied=new Set([...excluded,B.mirrorId]),keys=new Set(),reviews=Object.create(null),candidates=[],hold=k=>{reviews[k]=(reviews[k]||0)+1;},good=r=>r&&r.epoch===L.epoch&&!['UNAVAILABLE_KEEP_HISTORY','NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY'].includes(r.status)&&r.originMeta?.ownedByMe===true&&r.originMeta?.shared===false&&r.originMeta?.trashed===false&&!r.driveId&&!core.managedArtifact(r,snapshot.artifactView)&&!Object.keys(r.originMeta?.tags||{}).some(k=>/^novelV[56]/.test(k));
  for(const [k,r] of Object.entries(rows))if(!r||r.id!==k)throw Error("V6_B02_LEDGER_ID");
  function ancestry(k){const seen=new Set();while(k!==B.rootId){const r=rows[k];if(!id(k)||seen.has(k)||seen.size>=32||denied.has(k)||!good(r)||r.mime!==F||!safe(r.name)||r.parents?.length!==1)return null;seen.add(k);k=r.parents[0];}return seen;}
  const meta=k=>{const r=rows[k];return r&&good(r)?{id:k,parents:r.parents,mimeType:r.mime,trashed:false}:null;};
  const children=new Map();for(const r of Object.values(rows))if(r.mime===F&&r.parents?.length===1){const a=children.get(r.parents[0])||[];a.push(r);children.set(r.parents[0],a);}
- function add(r,project,projectId,lineId,namespace){
-  const chain=ancestry(r.id);
+ function add(r,project,projectId,lineId,namespace,exactNative=false){
+  const chain=ancestry(exactNative?r.parents[0]:r.id);
   if(!chain||reserved(project)||!safe(namespace)||!id(projectId)||!id(lineId)){hold("SOURCE_OR_PROJECT_REVIEW");return;}
-  const rule={key:"auto02_"+r.id,kind:"folder",sourceId:r.id,parentId:r.parents[0],sourceName:r.name,destination:["小說",project,"Drive來源保全_非正史",namespace].join("/"),layout:"plain",format:"auto",reviewed:true,projectId,lineId,edition:"unselected",descendants:"preserve",discoveryAnchor:[...chain].map(id=>({id,name:rows[id].name,parentId:rows[id].parents[0]}))};
+  const rule={key:"auto02_"+r.id,kind:exactNative?"file":"folder",sourceId:r.id,parentId:r.parents[0],sourceName:r.name,destination:["小說",project,"Drive來源保全_非正史",namespace,...(exactNative?[r.name+".txt"]:[])].join("/"),layout:"plain",format:exactNative?"native_text":"auto",reviewed:true,projectId,lineId,edition:"unselected",...(exactNative?{}:{descendants:"preserve"}),discoveryAnchor:[...chain].map(id=>({id,name:rows[id].name,parentId:rows[id].parents[0]}))};
   core.validate({schema:1,revision:routes.revision,rules:[rule]});
   const prior=routes.rules.find(x=>x.sourceId===r.id||x.key===rule.key);
   if(prior){if(!same(prior,rule))hold("EXISTING_ROUTE_CHANGED");return;}
@@ -23,9 +24,10 @@ function v6DiscoverPrivateRouteAdditions02(S,core,snapshot,routes,policy,exclude
   candidates.push(rule);
  }
  for(const w of policy.workspaces){
-  if(!w||!id(w.id)||keys.has(w.id)||!id(w.parentId)||!safe(w.name)||!['workspace','project_container'].includes(w.kind)||!id(w.lineId))throw Error("V6_B02_WORKSPACE_POLICY");keys.add(w.id);
-  if(w.kind==='workspace'&&(!safe(w.project)||!id(w.projectId)||!safe(w.namespace)))throw Error("V6_B02_WORKSPACE_MAPPING");
-  const r=rows[w.id];if(!r||r.name!==w.name||r.parents?.length!==1||r.parents[0]!==w.parentId||!ancestry(w.id)){hold("WORKSPACE_ANCHOR_REVIEW");continue;}
+  if(!w||!id(w.id)||keys.has(w.id)||!id(w.parentId)||!safe(w.name)||!['workspace','project_container','native_file'].includes(w.kind)||!id(w.lineId))throw Error("V6_B02_WORKSPACE_POLICY");keys.add(w.id);
+  if(w.kind!=='project_container'&&(!safe(w.project)||!id(w.projectId)||!safe(w.namespace)))throw Error("V6_B02_WORKSPACE_MAPPING");
+  const r=rows[w.id],exact=w.kind==='native_file';if(!r||r.name!==w.name||r.parents?.length!==1||r.parents[0]!==w.parentId||!(exact?r.mime===DOC&&good(r)&&!denied.has(r.id)&&!v6DiscoveryDerivedName02(r.name)&&ancestry(r.parents[0]):ancestry(w.id))){hold("WORKSPACE_ANCHOR_REVIEW");continue;}
+  if(exact){add(r,w.project,w.projectId,w.lineId,w.namespace,true);continue;}
   if(w.kind==='workspace'){add(r,w.project,w.projectId,w.lineId,w.namespace);continue;}
   const kids=children.get(w.id)||[],counts=new Map();for(const c of kids)counts.set(c.name,(counts.get(c.name)||0)+1);
   for(const c of kids){if(counts.get(c.name)!==1){hold("DUPLICATE_PROJECT_NAME");continue;}add(c,c.name,"p_"+c.id,w.lineId,"原件");}
@@ -66,6 +68,16 @@ function testV6DriveRouteDiscovery02(S){
  ok('B02 discovered route may not request public placement',!has(current(snapshot,d.plan.routes,d.plan.jobs.autoDrive.map(x=>({...x,publicPlacementRequested:true}))),'doc'));
  ok('B02 native discovery uses the same installed lineage guard',!v6NativeDiscover(core,format,d.plan.jobs,change('lib',{name:'renamed'}),d.plan.routes,[]).some(x=>x.sourceId==='doc'));
  ok('B02 invalid discovered anchor rejected by sealed refresh planner',fail(()=>v6PrivateRefreshPlan57(S,core,routes,jobs,{...d.request,additions:d.request.additions.map(x=>({...x,discoveryAnchor:undefined}))},active)));
+ const docRow=row('separateDoc','原著精讀總帳','outside',DOC),separateRows={...rows,outside:row('outside','原著工作區','lib'),separateDoc:docRow,sibling:row('sibling','其他不相干資料','outside',DOC),rootDoc:row('rootDoc','根目錄設定','root',DOC)},separateSnapshot={...snapshot,ledger:{...snapshot.ledger,rows:separateRows}},exactPolicy={...policy,workspaces:[...policy.workspaces,{id:'separateDoc',parentId:'outside',name:docRow.name,kind:'native_file',project:'作品甲',projectId:'p1',lineId:'private_line',namespace:'原著參考'},{id:'rootDoc',parentId:'root',name:'根目錄設定',kind:'native_file',project:'作品甲',projectId:'p1',lineId:'private_line',namespace:'設定'}]},exactPlan=v6DiscoverPrivateRouteUpdate02(S,core,separateSnapshot,routes,jobs,active,exactPolicy,[]),exactJobs=s=>v6AutomaticDriveJobs(core,format,s,exactPlan.plan.routes,exactPlan.plan.jobs.autoDrive,[]).jobs,exactRule=exactPlan.additions.find(x=>x.sourceId==='separateDoc');
+ ok('B02 exact native file can be migrated without granting all siblings',exactPlan.additions.length===4&&exactRule.kind==='file'&&exactRule.format==='native_text'&&exactRule.discoveryAnchor.length===2&&exactJobs(separateSnapshot).filter(x=>x.sourceId==='separateDoc').length===2&&!exactJobs(separateSnapshot).some(x=>x.sourceId==='sibling'));
+ ok('B02 root-level exact native source accepted with empty ancestor chain',exactPlan.additions.find(x=>x.sourceId==='rootDoc').discoveryAnchor.length===0&&exactJobs(separateSnapshot).filter(x=>x.sourceId==='rootDoc').length===2);
+ const changeExact=(k,x)=>({...separateSnapshot,ledger:{...separateSnapshot.ledger,rows:{...separateRows,[k]:{...separateRows[k],...x}}}}),absent=x=>!exactJobs(x).some(j=>j.sourceId==='separateDoc');
+ ok('B02 exact source moves, name changes, sharing, type changes and ancestor changes denied',[changeExact('separateDoc',{parents:['root']}),changeExact('separateDoc',{name:'other'}),changeExact('separateDoc',{originMeta:{...docRow.originMeta,shared:true}}),changeExact('separateDoc',{mime:'text/plain'}),changeExact('outside',{name:'other'}),changeExact('outside',{originMeta:{...separateRows.outside.originMeta,shared:true}})].every(absent));
+ ok('B02 exact source must have exact identity, native type and its complete ancestor chain',!v6DiscoveryAnchorValid02({...exactRule,discoveryAnchor:[]},'root')&&!v6DiscoveryAnchorValid02({...exactRule,destination:exactRule.destination.replace('原著精讀總帳','other')},'root')&&!v6DiscoveryAnchorValid02({...exactRule,format:'raw'},'root'));
+ ok('B02 exact native evidence job and no public grants',v6NativeDiscover(core,format,exactPlan.plan.jobs,separateSnapshot,exactPlan.plan.routes,[]).some(x=>x.sourceId==='separateDoc')&&exactPlan.plan.jobs.autoDrive.every(x=>x.publicPlacementRequested===false));
+ ok('B02 existing exact route not duplicated',v6DiscoverPrivateRouteAdditions02(S,core,separateSnapshot,exactPlan.plan.routes,exactPolicy,[]).additions.length===0);
+ ok('B02 shared or wrong-type exact file never creates a new route',v6DiscoverPrivateRouteAdditions02(S,core,changeExact('separateDoc',{originMeta:{...docRow.originMeta,shared:true}}),routes,exactPolicy,[]).additions.length===3&&v6DiscoverPrivateRouteAdditions02(S,core,changeExact('separateDoc',{mime:'text/plain'}),routes,exactPolicy,[]).additions.length===3);
+
  return out;
 }
 
@@ -126,5 +138,95 @@ function testV6ScheduledDiscovery02(S){
  f=fixture();f.q={targetRevision:3,carrierDigest:D};ok('B02 never overwrite unfinished manual refresh',f.tick()==='PRIVATE_DISCOVERY_CHANNEL_REVIEW'&&f.p===null&&f.created===0);
  f=fixture();f.a={...active,refresh:{carrierId:'manual'}};ok('B02 never silently replace manual channel',f.tick()==='PRIVATE_DISCOVERY_CHANNEL_REVIEW'&&f.created===0);
  f=fixture();f.live=false;ok('B02 changed live configuration denied without writes',fail(()=>f.tick())&&f.created===0&&f.p===null);
+ return out;
+}
+/* Install the reviewed discovery policy after the unchanged 16-object layout
+ * and sealed private controls are ready. Never regenerate those objects, trust
+ * an arbitrary file named like a policy, or silently activate a draft. */
+const V6_DISCOVERY_INSTALL_KEY_02="NOVEL_V6_DISCOVERY_INSTALL_02",V6_DISCOVERY_INPUT_NAME_02="NOVEL_V6_PRIVATE_DISCOVERY_INPUT.json";
+function v6ValidateDiscoveryPolicy02(policy,root,approved){
+ const id=v6SharedFileId,safe=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x);
+ if(!policy||Object.keys(policy).sort().join(",")!=="authority,ownerApproved,rootId,schema,workspaces"||policy.schema!==1||policy.authority!=="PRIVATE_SOURCE_DISCOVERY"||policy.ownerApproved!==approved||!id(root)||policy.rootId!==root||!Array.isArray(policy.workspaces)||!policy.workspaces.length||policy.workspaces.length>100)throw Error("V6_B02_INSTALL_POLICY");
+ const seen=new Set();for(const w of policy.workspaces){
+  const container=w?.kind==="project_container",keys=container?"id,kind,lineId,name,parentId":"id,kind,lineId,name,namespace,parentId,project,projectId";
+  if(!w||Object.keys(w).sort().join(",")!==keys||!["workspace","project_container","native_file"].includes(w.kind)||!id(w.id)||!id(w.parentId)||w.id===root||w.id===w.parentId||seen.has(w.id)||!id(w.lineId)||!safe(w.name)||!container&&(!safe(w.project)||!safe(w.namespace)||!id(w.projectId)))throw Error("V6_B02_INSTALL_WORKSPACE");seen.add(w.id);
+ }
+ return policy;
+}
+function v6DiscoveryInstallSeal02(S,active,input,body,digest,byteLength){
+ if(!v6DiscoveryBindingValid02(input)||!active||active.routeSeal?.revision!==2||active.refresh!==undefined||active.publicWritesAuthorized!==false||!v6SharedFileId(active.writerId)||!v6SharedFileId(active.rootId)||!v6SharedFileId(active.route?.folderId)||!v6SharedFileId(active.jobs?.folderId)||active.route.folderId!==active.jobs.folderId||!v6SharedFileId(active.route.fileId)||!v6SharedFileId(active.jobs.fileId)||!v6SharedFileId(active.parentFolderId)||!/^[a-f0-9]{64}$/.test(active.setupPin||"")||new Set([active.rootId,active.parentFolderId,active.route.folderId,active.route.fileId,active.jobs.fileId,input.fileId,input.folderId]).size!==7||typeof body!=="string"||byteLength(body)!==input.bytes||digest(body)!==input.digest)throw Error("V6_B02_INSTALL_INPUT");
+ const draft=v6ValidateDiscoveryPolicy02(JSON.parse(body),active.rootId,false),text=JSON.stringify({...draft,ownerApproved:true});
+ const target={folderId:active.route.folderId,bytes:byteLength(text),digest:digest(text),schema:1,ownerApproved:true};
+ if(target.bytes>65536)throw Error("V6_B02_INSTALL_SIZE");
+ const pin=digest(S.canonical([active.writerId,active.rootId,active.setupPin,active.route.digest,active.jobs.digest,input,target]));
+ return {pin,target,text};
+}
+function v6DiscoveryProvisionStep02(S,env,active,input){
+ const same=(a,b)=>S.canonical(a)===S.canonical(b),out=(status,binding=null)=>({status,binding,overall:"PARTIAL",activated:false,publicWrites:false});
+ if(!env.current()||!v6DiscoveryBindingValid02(input))throw Error("V6_B02_INSTALL_CHANGED");
+ const body=env.source(input),seal=v6DiscoveryInstallSeal02(S,active,input,body,env.digest,env.byteLength);
+ let state=env.state();const old=state;
+ if(state===null){
+  if(env.named().length)throw Error("V6_B02_INSTALL_DUPLICATE");
+  const id=env.allocate();if(!v6SharedFileId(id)||[active.rootId,active.parentFolderId,active.route.folderId,active.route.fileId,active.jobs.fileId,input.fileId,input.folderId].includes(id))throw Error("V6_B02_INSTALL_ID");
+  const binding={...seal.target,fileId:id};if(!v6DiscoveryBindingValid02(binding))throw Error("V6_B02_INSTALL_BINDING");
+  state={schema:1,pin:seal.pin,input,binding,phase:"RESERVED"};
+  if(!env.current()||!same(env.state(),old))throw Error("V6_B02_INSTALL_CHANGED");env.save(state);
+ }
+ if(!state||Object.keys(state).sort().join(",")!=="binding,input,phase,pin,schema"||state.schema!==1||state.pin!==seal.pin||!same(state.input,input)||!["RESERVED","VERIFIED"].includes(state.phase)||!v6DiscoveryBindingValid02(state.binding)||!same(state.binding,{...seal.target,fileId:state.binding.fileId})||[active.rootId,active.parentFolderId,active.route.folderId,active.route.fileId,active.jobs.fileId,input.fileId,input.folderId].includes(state.binding.fileId))throw Error("V6_B02_INSTALL_STATE");
+ const spec={id:state.binding.fileId,parent:state.binding.folderId,name:V6_DISCOVERY_POLICY_NAME_02,mime:"application/json",body:seal.text,digest:state.binding.digest,bytes:state.binding.bytes,intent:env.digest(S.canonical([seal.pin,state.binding.fileId]))};
+ const stable=()=>env.current()&&same(env.state(),state)&&env.source(input)===body;
+ const named=env.named();if(!Array.isArray(named)||named.some(x=>x!==spec.id)||named.length>1||!stable())throw Error("V6_B02_INSTALL_CHANGED");
+ if(!env.exists(spec.id)){
+  if(state.phase!=="RESERVED"||named.length||!stable())throw Error("V6_B02_INSTALL_MISSING");
+  env.create(spec);
+ }
+ if(!env.verify(spec)||!same(env.named(),[spec.id])||!stable())throw Error("V6_B02_INSTALL_READBACK");
+ if(state.phase!=="VERIFIED"){const next={...state,phase:"VERIFIED"};env.save(next);if(!same(env.state(),next))throw Error("V6_B02_INSTALL_READBACK");}
+ return out("PRIVATE_DISCOVERY_POLICY_READY_DISABLED",state.binding);
+}
+/* Provider adapter: no policy is written until reviewed private controls exist,
+ * live ACL/ancestry and source bytes match, and the owner invokes the pinned
+ * installer. No source edit, trigger or GitHub operation here. */
+function novelV6ProvisionDiscovery02(input){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),key=V6_DISCOVERY_INSTALL_KEY_02,retry="NOVEL_V6_DISCOVERY_INSTALL_RETRY_02",read=k=>JSON.parse(p.getProperty(k)||"null"),out=(status,reason)=>({status,reason,overall:"PARTIAL",activated:false,publicWrites:false});
+ if(!v6DiscoveryBindingValid02(input))return out("PRIVATE_DISCOVERY_POLICY_REQUIRED","V6_B02_INSTALL_INPUT");
+ if(novelV5ActiveBudget_)return out("PRIVATE_DISCOVERY_POLICY_REVIEW","V6_B02_INSTALL_BUSY");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("PRIVATE_DISCOVERY_POLICY_REVIEW","V6_B02_INSTALL_BUSY");
+ const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:30,drive:160,blob:30});novelV5ActiveBudget_=budget;
+ try{
+  const same=(a,b)=>S.canonical(a)===S.canonical(b),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join(""),byteLength=s=>Utilities.newBlob(s,"application/json").getBytes().length;
+  const raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(raw||"null"),install=read("NOVEL_V6_INSTALL_STATE"),w=v6EffectivePrivateControl(p,"NOVEL_V6_RUNTIME_JOBS_BINDING",writer),a=w.active,F="application/vnd.google-apps.folder";
+  if(!install||install.phase!=="READY"||cfg?.enabled!==false||cfg?.publicWritesEnabled!==false||cfg?.scheduleApproved!==false||cfg.writerId!==writer||cfg.isolated!==true||cfg.bindings?.placement?.rootId!==a?.rootId||!a||a.routeSeal.revision!==2||a.refresh||!w.current()||ScriptApp.getProjectTriggers().length||p.getProperty("NOVEL_V6_RUNTIME_HEALTH"))throw Error("V6_B02_INSTALL_NOT_IDLE");
+  if(!same(cfg,v6InstallPlan(S,install,digest).ready.config)||novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id!==a.rootId)throw Error("V6_B02_INSTALL_NOT_IDLE");
+  const initial=JSON.stringify(install),fields="id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId,appProperties";
+  const meta=id=>{try{return novelV5Call_("drive",()=>Drive.Files.get(id,{fields,supportsAllDrives:true}));}catch(e){if(e?.v5Deferred)throw e;if(/\b404\b|File not found/i.test(String(e?.message)))return null;throw e;}};
+  const ownerOnly=id=>{const r=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!r.nextPageToken&&r.permissions?.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner");};
+  const priv=(m,id,mime,parent)=>!!(m&&m.id===id&&m.mimeType===mime&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.parents?.length===1&&(parent===undefined||m.parents[0]===parent)&&ownerOnly(id));
+  const readBody=id=>{const b=novelV5Call_("blob",()=>DriveApp.getFileById(id).getBlob()),text=b.getDataAsString("UTF-8");if(b.getBytes().length!==byteLength(text))throw Error("V6_B02_INSTALL_UTF8");return text;};
+  const liveFolder=()=>{const m=meta(a.route.folderId),parent=meta(a.parentFolderId);return priv(m,a.route.folderId,F,a.parentFolderId)&&m.appProperties?.novelV6Writer===writer&&m.appProperties?.novelV6Derived==="PRIVATE_CONTROL_INSTALL"&&priv(parent,a.parentFolderId,F,a.rootId)&&parent.appProperties?.novelV6Writer===writer&&parent.appProperties?.novelV6Derived==="INSTALL_LAYOUT";};
+  const current=()=>p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw&&JSON.stringify(read("NOVEL_V6_INSTALL_STATE"))===initial&&w.current()&&!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH")&&liveFolder();
+  const source=pin=>{const m=meta(pin.fileId);if(!priv(m,pin.fileId,"application/json",pin.folderId)||m.name!==V6_DISCOVERY_INPUT_NAME_02||m.sha256Checksum!==pin.digest||Number(m.size)!==pin.bytes||!/^\d{1,40}$/.test(m.version||"")||Object.keys(m.appProperties||{}).some(k=>/^novelV[56]/.test(k)))throw Error("V6_B02_INSTALL_INPUT_META");let id=pin.folderId,seen=new Set([pin.fileId]);const chain=[];while(id!==a.rootId){if(seen.size>32||seen.has(id)||[a.parentFolderId,a.route.folderId].includes(id))throw Error("V6_B02_INSTALL_INPUT_PARENT");seen.add(id);const q=meta(id);if(!priv(q,id,F)||Object.keys(q.appProperties||{}).some(k=>/^novelV[56]/.test(k)))throw Error("V6_B02_INSTALL_INPUT_PARENT");chain.push(q);id=q.parents[0];}const text=readBody(pin.fileId);if(byteLength(text)!==pin.bytes||digest(text)!==pin.digest||!same(meta(pin.fileId),m)||!ownerOnly(pin.fileId)||!chain.every(q=>same(meta(q.id),q)&&ownerOnly(q.id)))throw Error("V6_B02_INSTALL_INPUT_CHANGED");return text;};
+  const named=()=>{const q=novelV5Call_("drive",()=>Drive.Files.list({q:"'"+a.route.folderId+"' in parents and trashed=false and name='"+V6_DISCOVERY_POLICY_NAME_02+"'",fields:"nextPageToken,incompleteSearch,files(id)",pageSize:2,spaces:"drive"}));if(q.nextPageToken||q.incompleteSearch||!Array.isArray(q.files))throw Error("V6_B02_INSTALL_DUPLICATE");return q.files.map(x=>x.id);};
+  const verify=o=>{const m=meta(o.id);return priv(m,o.id,o.mime,o.parent)&&m.name===o.name&&m.sha256Checksum===o.digest&&Number(m.size)===o.bytes&&m.appProperties?.novelV6Writer===writer&&m.appProperties?.novelV6Derived==="PRIVATE_DISCOVERY_INSTALL"&&m.appProperties?.novelV6Intent===o.intent&&readBody(o.id)===o.body&&same(meta(o.id),m)&&ownerOnly(o.id);};
+  const save=x=>{const t=JSON.stringify(x);p.setProperty(key,t);if(p.getProperty(key)!==t)throw Error("V6_B02_INSTALL_READBACK");};
+  return v6DiscoveryProvisionStep02(S,{current,source,digest,byteLength,state:()=>read(key),save,named,allocate:()=>novelV5Call_("drive",()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],exists:id=>!!meta(id),verify,create:o=>{const m=novelV5Call_("drive",()=>Drive.Files.create({id:o.id,name:o.name,mimeType:o.mime,parents:[o.parent],appProperties:{novelV6Writer:writer,novelV6Derived:"PRIVATE_DISCOVERY_INSTALL",novelV6Intent:o.intent}},Utilities.newBlob(o.body,o.mime),{fields:"id"}));if(m?.id!==o.id)throw Error("V6_B02_INSTALL_CREATE");}},a,input);
+ }catch(e){return out(e?.v5Deferred?"PRIVATE_DISCOVERY_POLICY_DEFERRED":"PRIVATE_DISCOVERY_POLICY_REVIEW",/^V6_B02_INSTALL_[A-Z0-9_]+$/.test(e?.message||"")?e.message:"PRIVATE_DISCOVERY_PROVIDER_REVIEW");}
+ finally{novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+function testV6DiscoveryProvision02(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},same=(a,b)=>S.canonical(a)===S.canonical(b),D="a".repeat(64),J="b".repeat(64),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},byteLength=s=>unescape(encodeURIComponent(s)).length;
+ const active={schema:1,writerId:"writer",rootId:"root",setupPin:D,parentFolderId:"base",route:{folderId:"controls",fileId:"r2",digest:D},jobs:{folderId:"controls",fileId:"j2",digest:J},routeSeal:{revision:2},publicWritesAuthorized:false},policy={schema:1,authority:"PRIVATE_SOURCE_DISCOVERY",ownerApproved:false,rootId:"root",workspaces:[{id:"work",parentId:"root",name:"作品甲",kind:"workspace",project:"作品甲",projectId:"p1",lineId:"private_line",namespace:"原件"}]},body=JSON.stringify(policy),input={schema:1,ownerApproved:true,fileId:"input",folderId:"inputFolder",digest:digest(body),bytes:byteLength(body)};
+ function fixture(){const f={state:null,files:new Map(),live:true,source:body,created:0,alloc:0,lost:false};const env={current:()=>f.live,source:()=>f.source,digest,byteLength,state:()=>f.state,save:v=>{f.state=JSON.parse(JSON.stringify(v));},named:()=>[...f.files.keys()],allocate:()=>{f.alloc++;return "newPolicy";},exists:id=>f.files.has(id),verify:o=>same(o,f.files.get(o.id)),create:o=>{f.files.set(o.id,o);f.created++;if(f.lost)throw Error("lost response");}};f.run=(i=input,a=active)=>v6DiscoveryProvisionStep02(S,env,a,i);return f;}
+ let f=fixture(),r=f.run();ok("B02 provision approved pinned draft with complete readback",r.status==="PRIVATE_DISCOVERY_POLICY_READY_DISABLED"&&!r.activated&&!r.publicWrites&&f.state.phase==="VERIFIED"&&JSON.parse(f.files.get("newPolicy").body).ownerApproved===true&&same(r.binding,f.state.binding)&&f.source===body);
+ ok("B02 verified provisioning repeat never recreates",same(f.run().binding,r.binding)&&f.created===1&&f.alloc===1);
+ f=fixture();f.lost=true;ok("B02 lost policy create response retains reserved ID",fail(()=>f.run())&&f.state.phase==="RESERVED"&&f.created===1);f.lost=false;ok("B02 retry recovers the exact policy without duplication",f.run().status==="PRIVATE_DISCOVERY_POLICY_READY_DISABLED"&&f.created===1&&f.alloc===1);
+ f=fixture();f.run();f.files.delete("newPolicy");ok("B02 deleted verified policy never silently recreated",fail(()=>f.run())&&f.created===1);
+ f=fixture();f.run();f.files.get("newPolicy").body="edited";ok("B02 changed policy is not accepted",fail(()=>f.run())&&f.created===1);
+ f=fixture();f.source+=" ";ok("B02 changed draft held before allocation",fail(()=>f.run())&&f.alloc===0);
+ f=fixture();ok("B02 unauthorized invocation and wrong root denied",fail(()=>f.run({...input,ownerApproved:false}))&&fail(()=>f.run(input,{...active,rootId:"other"}))&&f.alloc===0);
+ f=fixture();f.files.set("foreign",{});ok("B02 existing unrelated policy never adopted",fail(()=>f.run())&&f.alloc===0);
+ f=fixture();f.live=false;ok("B02 concurrent or active config denied",fail(()=>f.run())&&f.created===0);
+ ok("B02 draft schema rejects hidden publication grants and repeated sources",fail(()=>v6ValidateDiscoveryPolicy02({...policy,publicWrites:true},"root",false))&&fail(()=>v6ValidateDiscoveryPolicy02({...policy,workspaces:[...policy.workspaces,...policy.workspaces]},"root",false))&&fail(()=>v6ValidateDiscoveryPolicy02({...policy,workspaces:[{...policy.workspaces[0],publicPlacement:true}]},"root",false)));
  return out;
 }
