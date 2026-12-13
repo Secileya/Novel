@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 1a08ee07a5de81f5a0cc19d9d306edc03af77ed4. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 16b80a0556ea025c60519a677eec8daecb5d578f. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -5160,6 +5160,13 @@ function novelV6EnablePreparedPrivateRuntime49(){
   return v6PrivateStart49(S,{current,digest,intent:()=>read(V6_PRIVATE_START_KEY_49),config:()=>read(key),health:()=>read("NOVEL_V6_RUNTIME_HEALTH"),handlers:()=>ScriptApp.getProjectTriggers().map(t=>t.getHandlerFunction()),saveIntent:x=>write(V6_PRIVATE_START_KEY_49,x),saveConfig:x=>write(key,x)},base,{ready:true,pin:digest(S.canonical(raw))});
  }finally{l.releaseLock();}
 }
+/* Keep initial install activation and trigger readback separate. A caller
+ * can retry the sealed prepared start; it never calls the explicit resume. */
+function v6PrivateScheduleHandoff66(configResult,scheduleResult){
+ if(configResult?.status!=="PRIVATE_RUNTIME_CONFIG_READY"||configResult.activated!==true||configResult.publicWrites!==false)return configResult;
+ const status=typeof scheduleResult?.status==="string"&&/^SCHEDULE_[A-Z_]+$/.test(scheduleResult.status)?scheduleResult.status:"SCHEDULE_REVIEW",scheduled=["SCHEDULE_ALREADY_PRESENT","SCHEDULE_CREATED","SCHEDULE_RECOVERED"].includes(status)&&scheduleResult?.schedulePresent===true;
+ return {status:scheduled?"PRIVATE_MIGRATION_SCHEDULED":status,overall:"PARTIAL",activated:scheduled,configEnabled:scheduled?true:null,schedulePresent:scheduled?true:null,publicWrites:false,fullLibraryVerified:false,v3Untouched:true,cutoverAuthorized:false};
+}
 function novelV6StartPreparedPrivateMigration(){
  const p=PropertiesService.getScriptProperties(),cfg=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
  // A recorded start or paused configuration must never rerun installation.
@@ -5169,8 +5176,8 @@ function novelV6StartPreparedPrivateMigration(){
   const a=novelV6InstallAcceptance();if(a.status!=="INSTALL_PRIVATE_REPEAT_VERIFIED")return a;
  }
  const r=novelV6EnablePreparedPrivateRuntime49();if(r.status!=="PRIVATE_RUNTIME_CONFIG_READY")return r;
- const s=novelV6RuntimeInstallSchedule();
- return {status:["SCHEDULE_ALREADY_PRESENT","SCHEDULE_CREATED"].includes(s.status)?"PRIVATE_MIGRATION_SCHEDULED":s.status,overall:"PARTIAL",activated:true,publicWrites:false,fullLibraryVerified:false,v3Untouched:true};
+ let s;try{s=novelV6RuntimeInstallSchedule();}catch(e){s={status:"SCHEDULE_REVIEW"};}
+ return v6PrivateScheduleHandoff66(r,s);
 }
 function testV6PrivateStart49(S){
  const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},base={revision:1,enabled:false,publicWritesEnabled:false,scheduleApproved:false,isolated:true,bindings:{git:{enabled:false,ownerApproved:false}}},H="a".repeat(64);
@@ -5186,6 +5193,11 @@ function testV6PrivateStart49(S){
  x=fixture();x.live=false;ok("changed controls denied",fail(x.run)&&x.saves===0);
  x=fixture();x.c=v6PrivateStartConfig49(base);ok("unsealed active config denied",fail(x.run));
  x=fixture();x.run();ok("changed prerequisite pin denied",fail(()=>x.run({ready:true,pin:"b".repeat(64)})));
+ const ready={status:"PRIVATE_RUNTIME_CONFIG_READY",activated:true,publicWrites:false},handoff=s=>v6PrivateScheduleHandoff66(ready,s);
+ for(const status of ["SCHEDULE_CREATED","SCHEDULE_ALREADY_PRESENT","SCHEDULE_RECOVERED"]){const r=handoff({status,schedulePresent:true});ok("prepared start accepts verified "+status,r.status==="PRIVATE_MIGRATION_SCHEDULED"&&r.activated&&r.configEnabled&&r.schedulePresent&&!r.cutoverAuthorized&&!r.fullLibraryVerified);}
+ for(const status of ["SCHEDULE_CREATE_UNCERTAIN","SCHEDULE_CONFIG_CHANGED","SCHEDULE_TRIGGER_REVIEW","SCHEDULE_REVIEW"]){const r=handoff({status,schedulePresent:false});ok("prepared start holds "+status,r.status===status&&!r.activated&&r.configEnabled===null&&r.schedulePresent===null);}
+ ok("schedule success label without readback not activation",!handoff({status:"SCHEDULE_CREATED"}).activated);
+ ok("unready config never upgraded by trigger",v6PrivateScheduleHandoff66({status:"PRIVATE_START_CAPACITY_REVIEW",activated:false},{status:"SCHEDULE_CREATED",schedulePresent:true}).status==="PRIVATE_START_CAPACITY_REVIEW");
  return t;
 }
 
