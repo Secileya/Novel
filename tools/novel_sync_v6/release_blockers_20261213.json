@@ -947,6 +947,28 @@
             "Verify shared-with-me sources outside My Drive root, resolve classification and compare destinations",
             "Separate complete metadata traversal from content/placement verification"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "PRIVATE_CHECKPOINT_RECOVERY_AND_RECURSIVE_INVENTORY_PARTIAL",
+          "supersedesCheckpoint01": true,
+          "privateCheckpoint": "Owner-only V6 delivery folder: V6_B11_20261214_inventory_checkpoint_06_delta.json (schema 2, references exact readback verified full checkpoint 05). Both full and delta verified via Drive fetch text with BOM/outer whitespace normalized; checkpoint 01 brace displacement recovered in memory and superseded by verified checkpoint 02, no need to modify older checkpoint.",
+          "counts": {
+            "foldersScannedIncludingRoot": 65,
+            "uniqueItems": 1985,
+            "files": 1843,
+            "foldersExcludingRoot": 142,
+            "pendingFoldersOrPages": 78,
+            "listingErrors": 0,
+            "nativeDocs": 162,
+            "binaryAbove20MiB": 27,
+            "maxBinaryBytes": 93608335
+          },
+          "source": "Unfiltered list_folder_page BFS, no source content, no publication, no atomic snapshot. Pending includes newly discovered descendants and any continuation pages. Shared drives list returned zero, shared-with-me scope still not inventoried.",
+          "remaining": [
+            "Resume checkpoint 06 pending with seenFolders; retain checkpoint 05 and delta chain. New delta shards should reference previous checkpoint instead of recopying complete metadata.",
+            "Finish all pages and descendants, reconcile shared-with-me inventory, classify actual creative sources vs backup/derived/private items, compare target coverage. No final B11 closure."
+          ]
         }
       ]
     },
@@ -1092,6 +1114,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Resume private checkpoint, finish discovery and scope classification; maintain existing B01-B12 closure gates. Latest B05 CI recorded without reopening implementation."
+    "next": "Resume verified private checkpoint 06 delta (78 pending), preserve prior evidence and continue B11 only; do not restart root or repair superseded checkpoint 01. Classification and destination difference remain distinct gates."
   }
 }
