@@ -203,3 +203,33 @@ function novelV6ReadingStore_(stageBinding,b,stageControl,profileControl,indexCo
  if(job.kind==="INDEX")return engine.index(env,b,job.scope,codec);
  throw Error("V6_READING_JOB");
 }
+
+function testV6PrivatePagedReading10(S){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n)},fails=f=>{try{f();return false}catch(_){return true}};
+ const hash=bytes=>{let h=2166136261;for(const x of bytes)h=Math.imul(h^(x&255),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},encode=s=>Array.from(unescape(encodeURIComponent(s)),c=>c.charCodeAt(0)),decode=a=>{let s="";for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.slice(i,i+8192));return decodeURIComponent(escape(s));},digest=s=>hash(encode(typeof s==="string"?s:S.canonical(s))),codec={encode,decode};
+ function fixture(){
+  const raw="第一章\r\n"+"字😀".repeat(40000)+"\r\n第二章\n末尾",bytes=encode(raw),H=hash(bytes),k=digest("stage"),b={writerId:"writer",rootId:"root",folderId:"reading",journalFolderId:"journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:8*1024*1024,allowInitialize:true},sb={...b,folderId:"rawfolder",journalFolderId:"stagejournal",maxBytes:20*1024*1024};
+  const stage={status:"PRIVATE_VERIFIED",authority:"PRIVATE_STAGE_ONLY",privateParent:sb.folderId,key:k,sourceId:"source",sourceVersion:"1",objectId:"raw",destinationVersion:"1",sha256:H,bytes:bytes.length,representation:"RAW",mime:"text/plain",proposedPath:"小說/P/原稿.txt"},row={...stage,path:stage.proposedPath,name:"source.txt"},profile={readingApproved:true,revision:1,projectId:"p",lineId:"l",editionId:"e",path:stage.proposedPath,kind:"chapter",chapter:1,roles:[]};
+  const f={raw,bytes,stage,b,sb,profile,held:false,version:"1",allowed:true,writes:0,seq:0,objects:new Map(),heads:new Map(),files:new Map()};
+  const storage={digest,head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(s,v)=>{const k="j"+(++f.seq);f.objects.set(k,v);return k;},get:k=>f.objects.get(k)};
+  const journal=()=>buildV6ReadingJournal(S,storage,b,()=>f.held);
+  const stageMeta={id:"raw",name:row.name,mime:stage.mime,version:"1",trashed:false,ownedByMe:true,shared:false,parents:[sb.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:k}};
+  const stageIO={lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},checkBinding:()=>true,control:()=>({privateApproved:f.allowed,revision:1}),meta:id=>id==="raw"?stageMeta:{id:"source",name:"原稿",version:f.version,trashed:false},getJournal:()=>row,readPrivate:()=>({meta:stageMeta,bytes}),digestBytes:hash};
+  const io={checkBinding:()=>true,digestText:digest,digestBytes:hash,allocateId:()=>"file"+(++f.seq),readPrivate:id=>f.files.get(id)||null,createPrivate:(j,x)=>{f.writes++;f.files.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:x.slice()});}};
+  f.io=io;f.snapshot=()=>stageIO.lock(()=>journal().snapshot().rows);
+  f.run=()=>createV6ReadingStore(createV6Reading()).edition({stageIO,stageBinding:sb,targetIO:io,journal:journal(),profile:()=>f.profile,targetOwnerOnly:()=>true,reserve:()=>{}},b,stage,codec);
+  return f;
+ }
+ let f=fixture(),r=f.run();ok("actual verified large source enters durable private paging",r.status==="READING_PAGED_PROGRESS"&&r.completed===1&&f.writes===1&&f.snapshot().every(x=>x.kind==="PAGE"));
+ const total=r.total;ok("partial pages not exposed as complete edition",v6ReadingIndexPlan(f.snapshot(),"p","l","e").entries.length===0);
+ for(let i=1;i<total;i++){r=f.run();if(r.status!=="READING_PAGED_PROGRESS")throw Error(r.status);}
+ r=f.run();ok("edition entry written only after every page receipt",r.status==="READING_EDITION_BYTES_VERIFIED"&&r.receipt.paged&&r.receipt.allPagesInitiallyReadback&&!r.receipt.allPagesFreshReadback&&f.writes===total+1);
+ const rows=f.snapshot().filter(x=>x.kind==="PAGE").sort((a,b)=>a.pageIndex-b.pageIndex);
+ ok("persisted pages reproduce every original unit",rows.every(x=>v6ReadingExactHTML(decode(f.files.get(x.objectId).bytes),f.raw.slice(x.sourceStart,x.sourceEnd)).exactSourceText)&&rows.map(x=>f.raw.slice(x.sourceStart,x.sourceEnd)).join("")===f.raw);
+ ok("index links a single paged entry not individual pages",v6ReadingIndexPlan(f.snapshot(),"p","l","e").entries.length===1&&v6RenderReadingIndex(v6ReadingIndexPlan(f.snapshot(),"p","l","e")).includes("曾核驗分頁入口"));
+ ok("rerun reuses existing entry after canonical reload",f.run().receipt.objectId===r.receipt.objectId&&f.writes===total+1);
+ f=fixture();const write=f.io.createPrivate;f.io.createPrivate=(...a)=>{write(...a);throw Error("lost response")};ok("lost page create response retained",fails(f.run)&&f.writes===1);f.io.createPrivate=write;ok("restart recovers reserved page without duplication",f.run().status==="READING_PAGED_PROGRESS"&&f.writes===1);
+ f=fixture();f.run();f.version="2";ok("source edit stops old generation before new page",f.run().status==="READING_CURRENT_SOURCE_OR_RECEIPT_REVIEW"&&f.writes===1);
+ f=fixture();f.run();f.allowed=false;ok("revoked source stops old generation",f.run().status==="READING_CURRENT_SOURCE_OR_RECEIPT_REVIEW"&&f.writes===1);
+ return t;
+}
