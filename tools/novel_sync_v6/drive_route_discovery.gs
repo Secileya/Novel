@@ -68,3 +68,63 @@ function testV6DriveRouteDiscovery02(S){
  ok('B02 invalid discovered anchor rejected by sealed refresh planner',fail(()=>v6PrivateRefreshPlan57(S,core,routes,jobs,{...d.request,additions:d.request.additions.map(x=>({...x,discoveryAnchor:undefined}))},active)));
  return out;
 }
+
+/* B02 scheduled channel: explicit immutable policy binding, one durable request
+ * at a time. Never create a route from names alone or replace a pending request
+ * when the inventory changes. The existing sealed-control transaction owns all
+ * control file allocation, byte readback and the active pointer commit. */
+const V6_DISCOVERY_POLICY_NAME_02="NOVEL_V6_PRIVATE_DISCOVERY_POLICY.json",V6_DISCOVERY_PROPOSAL_KEY_02="NOVEL_V6_DISCOVERY_PROPOSAL_02";
+function v6DiscoveryBindingValid02(b){
+ return !!(b&&Object.keys(b).sort().join(",")==="bytes,digest,fileId,folderId,ownerApproved,schema"&&b.schema===1&&b.ownerApproved===true&&v6SharedFileId(b.fileId)&&v6SharedFileId(b.folderId)&&b.fileId!==b.folderId&&/^[a-f0-9]{64}$/.test(b.digest||"")&&Number.isSafeInteger(b.bytes)&&b.bytes>=2&&b.bytes<=65536);
+}
+function v6AutoRouteCarrier02(S,env,active,routes,jobs,binding,policy,version){
+ const out=(status,carrier=null)=>({status,carrier}),same=(a,b)=>S.canonical(a)===S.canonical(b),requestFor=addition=>({schema:1,ownerApproved:true,expectedRouteRevision:routes.revision,expectedRouteDigest:active.route.digest,expectedJobsDigest:active.jobs.digest,additions:[addition]});
+ if(!v6DiscoveryBindingValid02(binding)||binding.folderId!==active.route.folderId||!/^\d{1,40}$/.test(version||"")||!policy||policy.ownerApproved!==true||policy.schema!==1||policy.authority!=="PRIVATE_SOURCE_DISCOVERY"||policy.rootId!==active.rootId||!env.current())throw Error("V6_B02_POLICY_BINDING");
+ // A previous manually approved channel must not be silently displaced. The
+ // operator may migrate it explicitly in a subsequent reviewed release.
+ if(active.refresh&&active.refresh.carrierId!==binding.fileId)return out("PRIVATE_DISCOVERY_CHANNEL_REVIEW");
+ const pending=env.proposal(),refresh=env.refreshPending(),committed=refresh&&refresh.targetRevision===active.routeSeal.revision&&refresh.carrierDigest===active.refresh?.carrierDigest;
+ if(pending!==null){
+  if(!pending||pending.schema!==1||pending.policyDigest!==binding.digest||pending.policyId!==binding.fileId||pending.version!==version||!pending.request||pending.request.additions?.length!==1||pending.digest!==env.digest(S.canonical([binding.digest,version,pending.request]))||env.byteLength(JSON.stringify(pending))>8000)throw Error("V6_B02_PROPOSAL_PIN");
+  if(active.refresh?.carrierId===binding.fileId&&active.refresh.carrierDigest===pending.digest){
+   if(!committed||!env.current())throw Error("V6_B02_PROPOSAL_RECEIPT");
+   env.save(null);if(env.proposal()!==null)throw Error("V6_B02_PROPOSAL_READBACK");return out("PRIVATE_DISCOVERY_PREVIOUS_APPLIED");
+  }
+  if(refresh&&!committed&&refresh.carrierDigest!==pending.digest)throw Error("V6_B02_REFRESH_CHANNEL_BUSY");
+  v6PrivateRefreshPlan57(S,createRuleCore(),routes,jobs,pending.request,active);
+  return out("PRIVATE_DISCOVERY_PROPOSAL_RESUMED",{id:binding.fileId,version,digest:pending.digest,request:pending.request});
+ }
+ if(refresh&&!committed)return out("PRIVATE_DISCOVERY_CHANNEL_REVIEW");
+ const d=v6DiscoverPrivateRouteAdditions02(S,createRuleCore(),env.snapshot(),routes,policy,env.excluded());
+ if(!d.additions.length)return out(Object.keys(d.reviews).length?"PRIVATE_DISCOVERY_SOURCE_REVIEW":"NO_NEW_PRIVATE_ROUTES");
+ const request=requestFor(d.additions[0]);v6PrivateRefreshPlan57(S,createRuleCore(),routes,jobs,request,active);
+ const p={schema:1,policyId:binding.fileId,policyDigest:binding.digest,version,request,digest:env.digest(S.canonical([binding.digest,version,request]))};
+ if(env.byteLength(JSON.stringify(p))>8000)return out("PRIVATE_DISCOVERY_PROPOSAL_SIZE_REVIEW");
+ if(!env.current()||env.proposal()!==null||!same(env.refreshPending(),refresh))throw Error("V6_B02_PROPOSAL_CHANGED");
+ env.save(p);if(!same(env.proposal(),p))throw Error("V6_B02_PROPOSAL_READBACK");
+ return out("PRIVATE_DISCOVERY_PROPOSAL_PINNED",{id:binding.fileId,version,digest:p.digest,request});
+}
+function testV6ScheduledDiscovery02(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},same=(a,b)=>S.canonical(a)===S.canonical(b),D='a'.repeat(64),J='b'.repeat(64),F='application/vnd.google-apps.folder',row=(id,name,parent)=>({id,name,mime:F,version:'1',parents:[parent],epoch:'e',originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}}),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,'0').repeat(8);},byteLength=s=>unescape(encodeURIComponent(s)).length;
+ const rows={container:row('container','創作專案','root'),p1:row('p1','作品甲','container'),p2:row('p2','作品乙','container'),mirror:row('mirror','mirror','root')},snapshot={ledger:{scope:'user',phase:'LIVE',complete:true,epoch:'e',revision:1,rows},binding:{rootId:'root',mirrorId:'mirror'},observed:{inventoryRevision:1,epoch:'e',sharedRosterEmpty:true},artifactView:null};
+ const binding={schema:1,fileId:'policyfile',folderId:'controls',digest:'c'.repeat(64),bytes:200,ownerApproved:true},policy={schema:1,authority:'PRIVATE_SOURCE_DISCOVERY',ownerApproved:true,rootId:'root',workspaces:[{id:'container',parentId:'root',name:'創作專案',kind:'project_container',lineId:'private_line'}]},active={schema:1,writerId:'writer',rootId:'root',setupPin:D,parentFolderId:'base',route:{folderId:'controls',fileId:'r2',digest:D},jobs:{folderId:'controls',fileId:'j2',digest:J},routeSeal:{revision:2},publicWritesAuthorized:false},routes={schema:1,revision:2,rules:[]},jobs={schema:1,ownerApproved:true,revision:2,digest:J,jobs:[],autoDrive:[],autoNative:[]};
+ function fixture(){const f={a:active,r:routes,j:jobs,p:null,q:null,s:snapshot,live:true,files:new Map(),alloc:0,created:0,commits:0,reads:0,source:true,lost:false};
+ const env={current:()=>f.live,proposal:()=>f.p,refreshPending:()=>f.q,save:v=>{f.p=JSON.parse(JSON.stringify(v));},digest,byteLength,snapshot:()=>{f.reads++;return f.s;},excluded:()=>[]};
+ const stepEnv={current:env.current,active:()=>f.a,pending:()=>f.q,save:v=>{f.q=JSON.parse(JSON.stringify(v));},commit:v=>{f.a=JSON.parse(JSON.stringify(v));f.commits++;},digest,byteLength,sources:()=>f.source,allocate:()=>{f.alloc++;return ['r'+(f.alloc+2),'j'+(f.alloc+2)];},exists:id=>f.files.has(id),verify:o=>same(o,f.files.get(o.id)),create:o=>{f.files.set(o.id,o);f.created++;if(f.lost)throw Error('lost response');}};
+ f.propose=(b=binding,p=policy,v='1')=>v6AutoRouteCarrier02(S,env,f.a,f.r,f.j,b,p,v);
+ f.tick=()=>{const d=f.propose();if(!d.carrier)return d.status;const r=v6PrivateRefreshStep57(S,stepEnv,f.a,d.carrier,f.r,f.j);if(r.status==='PRIVATE_ROUTE_UPDATE_APPLIED'){f.r=JSON.parse(f.files.get(f.a.route.fileId).body);f.j={...JSON.parse(f.files.get(f.a.jobs.fileId).body),digest:f.a.jobs.digest};}return r.status;};return f;}
+ let f=fixture(),p=f.propose();ok('B02 scheduled immutable binding rejects unsigned and unknown grants',!v6DiscoveryBindingValid02({...binding,ownerApproved:false})&&!v6DiscoveryBindingValid02({...binding,publicPlacement:true})&&fail(()=>fixture().propose(binding,{...policy,ownerApproved:false})));
+ ok('B02 one request pinned to current route and jobs before any writes',p.status==='PRIVATE_DISCOVERY_PROPOSAL_PINNED'&&p.carrier.request.additions.length===1&&f.created===0&&f.p.digest===p.carrier.digest);
+ f.s={...snapshot,ledger:{...snapshot.ledger,complete:false}};ok('B02 resume pinned request without recomputing a changed inventory',same(f.propose().carrier,p.carrier)&&f.reads===1);
+ ok('B02 changed policy version or digest blocks pending replay',fail(()=>f.propose(binding,policy,'2'))&&fail(()=>f.propose({...binding,digest:D})));
+ ok('B02 actual sealed step durably creates two controls then commits',f.tick()==='PRIVATE_ROUTE_UPDATE_PROGRESS'&&f.tick()==='PRIVATE_ROUTE_UPDATE_PROGRESS'&&f.tick()==='PRIVATE_ROUTE_UPDATE_APPLIED'&&f.a.routeSeal.revision===3&&f.created===2&&f.commits===1&&f.r.rules.length===1);
+ ok('B02 committed request clears only after matching receipt',f.tick()==='PRIVATE_DISCOVERY_PREVIOUS_APPLIED'&&f.p===null&&f.q.targetRevision===3);
+ f.s=snapshot;ok('B02 next scheduled tick discovers second project without owner request',f.tick()==='PRIVATE_ROUTE_UPDATE_PROGRESS'&&f.tick()==='PRIVATE_ROUTE_UPDATE_PROGRESS'&&f.tick()==='PRIVATE_ROUTE_UPDATE_APPLIED'&&f.a.routeSeal.revision===4&&f.created===4&&f.r.rules.length===2&&f.j.autoDrive.every(x=>!x.publicPlacementRequested));
+ ok('B02 after all projects applied does not repeat writes',f.tick()==='PRIVATE_DISCOVERY_PREVIOUS_APPLIED'&&f.tick()==='NO_NEW_PRIVATE_ROUTES'&&f.alloc===2&&f.created===4);
+ f=fixture();f.lost=true;ok('B02 lost create response preserves both intent and allocated IDs',fail(()=>f.tick())&&f.created===1&&f.q.next===0&&f.p!==null);f.lost=false;ok('B02 recovered response does not duplicate first control',f.tick()==='PRIVATE_ROUTE_UPDATE_PROGRESS'&&f.tick()==='PRIVATE_ROUTE_UPDATE_PROGRESS'&&f.tick()==='PRIVATE_ROUTE_UPDATE_APPLIED'&&f.created===2&&f.alloc===1);
+ f=fixture();f.tick();f.source=false;ok('B02 moved or shared source blocks unfinished transaction',fail(()=>f.tick())&&f.created===1&&f.commits===0&&f.p!==null);
+ f=fixture();f.q={targetRevision:3,carrierDigest:D};ok('B02 never overwrite unfinished manual refresh',f.tick()==='PRIVATE_DISCOVERY_CHANNEL_REVIEW'&&f.p===null&&f.created===0);
+ f=fixture();f.a={...active,refresh:{carrierId:'manual'}};ok('B02 never silently replace manual channel',f.tick()==='PRIVATE_DISCOVERY_CHANNEL_REVIEW'&&f.created===0);
+ f=fixture();f.live=false;ok('B02 changed live configuration denied without writes',fail(()=>f.tick())&&f.created===0&&f.p===null);
+ return out;
+}
