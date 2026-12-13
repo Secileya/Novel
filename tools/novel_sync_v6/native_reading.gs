@@ -768,6 +768,27 @@ function v6ReadingEntryStep(S,env,scope){
  j.putEntry(key,{...row,sha256:nextHash,indexKey:index.key,destinationVersion:after.version,pending:null});
  return out(env.current()?"READING_ENTRY_UPDATED":"READING_ENTRY_UPDATED_HISTORICAL",{entryVerified:true});
 }
+
+/* An ambiguous non-idempotent Docs create is held per anchor, not globally. */
+function v6ReadingEntryPending62(props,S,writer,folder){
+ const legacy="NOVEL_V6_READING_ENTRY_CREATE",prefix=legacy+"_";
+ const key=k=>{if(!/^[a-f0-9]{64}$/.test(k||""))throw Error("V6_READING_ENTRY_PENDING_KEY");return prefix+k;};
+ const parse=(raw,k=null)=>{if(raw===null||raw===undefined)return null;const v=JSON.parse(raw);if(!v||Object.keys(v).sort().join(",")!=="folderId,key,writerId"||!/^[a-f0-9]{64}$/.test(v.key||"")||v.writerId!==writer||v.folderId!==folder||k&&v.key!==k)throw Error("V6_READING_ENTRY_PENDING_INVALID");return v;};
+ function read(k){const a=parse(props.getProperty(key(k)),k),b=parse(props.getProperty(legacy));if(a&&b?.key===k&&S.canonical(a)!==S.canonical(b))throw Error("V6_READING_ENTRY_PENDING_CONFLICT");return a||(b?.key===k?b:null);}
+ return {read,begin:k=>{if(read(k))return false;if(Object.keys(props.getProperties()).filter(x=>x.startsWith(prefix)).length>=128)throw Error("V6_READING_ENTRY_PENDING_CAPACITY");const p=key(k),s=JSON.stringify({key:k,writerId:writer,folderId:folder});props.setProperty(p,s);if(props.getProperty(p)!==s)throw Error("V6_READING_ENTRY_PENDING_READBACK");return true;},
+ finish:k=>{if(!read(k))return;const p=key(k),b=parse(props.getProperty(legacy));if(props.getProperty(p)!==null)props.deleteProperty(p);if(b?.key===k)props.deleteProperty(legacy);if(read(k))throw Error("V6_READING_ENTRY_PENDING_CLEAR");}};
+}
+function testV6ReadingEntryPending62(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},A="a".repeat(64),B="b".repeat(64),C="c".repeat(64),k="NOVEL_V6_READING_ENTRY_CREATE",raw=key=>JSON.stringify({key,writerId:"w",folderId:"f"}),m=new Map([[k,raw(A)]]),p={getProperty:key=>m.get(key)??null,getProperties:()=>Object.fromEntries(m),setProperty:(key,v)=>m.set(key,v),deleteProperty:key=>m.delete(key)},q=v6ReadingEntryPending62(p,S,"w","f");
+ ok("legacy uncertain scope held, another can start",q.read(A)?.key===A&&!q.begin(A)&&q.begin(B)&&q.read(B)?.key===B);
+ q.finish(B);ok("finish independent marker leaves legacy",q.read(B)===null&&q.read(A)?.key===A);
+ ok("reopen retains pending",v6ReadingEntryPending62(p,S,"w","f").read(A)?.key===A);
+ q.finish(A);ok("matching recovery clears only own marker",!m.has(k)&&q.read(A)===null&&q.begin(C));
+ m.set(k+"_"+B,raw(A));ok("wrong marker rejected",fail(()=>q.read(B)));
+ m.delete(k+"_"+B);m.set(k,JSON.stringify({key:A,writerId:"foreign",folderId:"f"}));ok("foreign marker blocked",fail(()=>q.begin(B)));
+ return out;
+}
+
 function novelV6ReadingEntryLane_(cfg,budget,atomic){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),same=(a,b)=>S.canonical(a)===S.canonical(b),out=status=>({status,overall:"PARTIAL"});
  const names=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS","NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING","NOVEL_RULE_INVENTORY_STORAGE_BINDING"],pin=names.map(k=>props.getProperty(k)),inv=JSON.parse(pin[1]||"null"),setup=JSON.parse(pin[2]||"null");
@@ -820,17 +841,17 @@ function novelV6ReadingEntryLane_(cfg,budget,atomic){
   let signature=null;
   const currentSignature=()=>signature||(signature=io.digestText(S.canonical(v6ReadingIndexPlan(indexRows(journal.snapshot().rows,scope),scope.projectId,scope.lineId,scope.editionId))));
   const indexStillAuthorized=r=>current()&&r.signature===currentSignature()&&!!indexByKey(r.key);
-  const pendingKey="NOVEL_V6_READING_ENTRY_CREATE";
+  const pending=v6ReadingEntryPending62(props,S,writer,b.folderId);
   function obtain(k,name){
    if(!current()||!targetBinding())return {status:"READING_ENTRY_SELECTION_CHANGED"};
-   const pending=read(pendingKey),query="'"+b.folderId+"' in parents and trashed = false and appProperties has { key='novelV6Intent' and value='"+k+"' }";
+   const prior=pending.read(k),query="'"+b.folderId+"' in parents and trashed = false and appProperties has { key='novelV6Intent' and value='"+k+"' }";
    const list=novelV5Call_("drive",()=>Drive.Files.list({q:query,fields:"nextPageToken,incompleteSearch,files(id)",pageSize:3,spaces:"drive"}));
    if(list.nextPageToken||list.incompleteSearch||!Array.isArray(list.files)||list.files.length>1)return {status:"READING_ENTRY_CREATE_REVIEW"};
-   if(list.files.length)return pending?.key===k&&pending.writerId===writer&&pending.folderId===b.folderId?{objectId:list.files[0].id}:{status:"READING_ENTRY_ORPHAN_REVIEW"};
-   if(pending)return {status:"READING_ENTRY_CREATE_REVIEW"};
-   write(pendingKey,{key:k,writerId:writer,folderId:b.folderId});
-   if(!current()||!targetBinding())return {status:"READING_ENTRY_SELECTION_CHANGED"};
+   if(list.files.length)return prior?.key===k?{objectId:list.files[0].id}:{status:"READING_ENTRY_ORPHAN_REVIEW"};
+   if(prior)return {status:"READING_ENTRY_CREATE_REVIEW"};
    budget.reserve({drive:4,fetch:12},10000);
+   if(!current()||!targetBinding()||!pending.begin(k))return {status:"READING_ENTRY_SELECTION_CHANGED"};
+   if(!current()||!targetBinding())return {status:"READING_ENTRY_SELECTION_CHANGED"};
    const f=novelV5Call_("drive",()=>Drive.Files.create({name,mimeType:"application/vnd.google-apps.document",parents:[b.folderId],appProperties:{novelV6Writer:writer,novelV6Intent:k,novelV6Derived:"READING_ENTRY"}},null,{fields:"id"}));
    if(!f||!v6SharedFileId(f.id))return {status:"READING_ENTRY_CREATE_REVIEW"};return {objectId:f.id};
   }
@@ -846,7 +867,7 @@ function novelV6ReadingEntryLane_(cfg,budget,atomic){
    const d=docs(id);if(d.documentId!==id)return null;const v=v6ReadingEntryDocument(d),after=io.meta(id,true);
    return valid(after)&&after.version===m.version&&ownerOnly(id)?{version:m.version,doc:v}:null;
   }
-  return v6ReadingEntryStep(S,{binding:b,journal,digest:io.digestText,current,targetBinding,obtain,finishCreation:k=>{const p=read(pendingKey);if(p?.key===k&&p.writerId===writer&&p.folderId===b.folderId)props.deleteProperty(pendingKey);},read:readAnchor,cas:(id,payload)=>{if(!current()||!targetBinding()||!ownerOnly(id))throw Error("V6_READING_ENTRY_CHANGED");budget.reserve({fetch:8,drive:2},8000);docs(id,payload);},index:s=>{const r=engine.index(indexEnv,b,s,codec);return r.status==="READING_INDEX_BYTES_VERIFIED"?r.receipt:null;},indexByKey,indexStillAuthorized},scope);
+  return v6ReadingEntryStep(S,{binding:b,journal,digest:io.digestText,current,targetBinding,obtain,finishCreation:k=>pending.finish(k),read:readAnchor,cas:(id,payload)=>{if(!current()||!targetBinding()||!ownerOnly(id))throw Error("V6_READING_ENTRY_CHANGED");budget.reserve({fetch:8,drive:2},8000);docs(id,payload);},index:s=>{const r=engine.index(indexEnv,b,s,codec);return r.status==="READING_INDEX_BYTES_VERIFIED"?r.receipt:null;},indexByKey,indexStillAuthorized},scope);
  });
 }
 function testV6ReadingEntry(S){

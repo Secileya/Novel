@@ -1738,6 +1738,7 @@ function testV6PrivateRefresh57(S){
 /* Explicit owner operation for a scoped publication pilot. It is not
  * production cutover, does not edit scope policy or touch V3 triggers. */
 function v6ScopedPublicationConfig58(base,writer,enable){
+ if(base?.githubReading62)throw Error("V6_SCOPED_PUBLIC_READING_PILOT_ACTIVE");
  const git=base?.bindings?.git;
  if(!base||base.writerId!==writer||base.isolated!==true||base.enabled!==true||base.scheduleApproved!==true||base.bootstrapApproved===true||base.nativeSetupApproved===true||base.readingSetupApproved===true||!Number.isSafeInteger(base.revision)||base.revision<1||base.revision>=Number.MAX_SAFE_INTEGER||!Array.isArray(base.lanes)||!base.lanes.includes("DRIVE")||!git||git.repository!=="Secileya/Novel"||git.branch!=="main"||!Number.isSafeInteger(git.maxBytes)||git.maxBytes<1||git.maxBytes>20*1024*1024)throw Error("V6_SCOPED_PUBLIC_CONFIG");
  if(enable){
@@ -1810,3 +1811,50 @@ function testV6ScopedPublication58(S){
  ok("existing scheduler accepts pilot configuration and still dispatches ordinary lanes",(()=>{let s=null,ran=[];const e={writerId:()=>"writer",now:()=>1,day:()=>"day",uuid:()=>"x",atomic:f=>f(),read:()=>s,write:v=>s=v,run:k=>{ran.push(k);return {status:"DONE"};}};const R=createV6Runtime(e);return R.tick({...config,initializeHealth:true}).lane==="INVENTORY"&&R.tick({...config,initializeHealth:true}).lane==="MIRROR"&&ran.length===2;})());
  return out;
 }
+
+/* Owner places the single reviewed JSON in the installed private control
+ * folder. Discover and seal it without manual file IDs. No source write
+ * authority, and never activated by default private startup. */
+function novelV6GithubReadingPilot62_(enable){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,key="NOVEL_V6_RUNTIME_CONFIG",bk="NOVEL_V6_GITHUB_READING_BINDING",writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",providerWriteVerified:false,cutoverAuthorized:false,v3Changed:false});
+ if(novelV5ActiveBudget_)throw Error("V6_GIT_READING_PILOT_BUSY");
+ const l=LockService.getScriptLock();if(!l.tryLock(5000))return out("GIT_READING_PILOT_BUSY");
+ const retry="NOVEL_V6_GIT_READING_PILOT_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:100,drive:100,blob:60});novelV5ActiveBudget_=budget;
+ try{
+  const raw=p.getProperty(key),base=JSON.parse(raw||"null"),oldBinding=p.getProperty(bk);let pin=null,binding=oldBinding;
+  if(enable){
+   if(JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_HEALTH")||"null")?.lease)return out("GIT_READING_PILOT_LEASE_REVIEW");
+   const ts=ScriptApp.getProjectTriggers();if(ts.length!==1||ts[0].getHandlerFunction()!=="novelV6RuntimeTick")return out("GIT_READING_PILOT_TRIGGER_REVIEW");
+   if(!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return out("GIT_READING_PILOT_TOKEN_REQUIRED");
+   const control=JSON.parse(p.getProperty("NOVEL_V6_SCOPE_POLICY_BINDING")||"null"),folder=control?.folderId;
+   if(!v6SharedFileId(folder)||control.writerId!==writer)return out("GIT_READING_PILOT_CONTROL_REVIEW");
+   const list=novelV5Call_("drive",()=>Drive.Files.list({q:"'"+folder+"' in parents and trashed=false and name='NOVEL_V6_GITHUB_READING.json'",fields:"nextPageToken,incompleteSearch,files(id)",pageSize:3,spaces:"drive"}));
+   if(list.nextPageToken||list.incompleteSearch||list.files?.length!==1||!v6SharedFileId(list.files[0].id))return out("GIT_READING_PILOT_POLICY_REQUIRED");
+   const id=list.files[0].id,digest=a=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,a).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"application/json").getBytes(),read=k=>{const x=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=x.getBytes();if(bytes.length>1024*1024)throw Error("V6_GIT_READING_POLICY_SIZE");return {text:x.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},m=k=>novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true})),ownerOnly=k=>{const x=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !x.nextPageToken&&x.permissions?.length===1&&x.permissions[0].type==="user"&&x.permissions[0].role==="owner";};
+   // Verify ownership before downloading candidate policy bytes.
+   if(!ownerOnly(folder)||!ownerOnly(id)||m(id)?.name!=="NOVEL_V6_GITHUB_READING.json")return out("GIT_READING_PILOT_CONTROL_REVIEW");
+   const a=read(id),b={writerId:writer,fileId:id,folderId:folder,bytes:a.bytes,digest:a.digest,ownerApproved:true},snap=()=>readV6LegacySnapshot({held:()=>true,writerId:()=>writer,meta:k=>{const x=m(k);if(k===id&&x.name!=="NOVEL_V6_GITHUB_READING.json")throw Error("V6_GIT_READING_POLICY_NAME");return x;},ownerOnly,read,digestText:s=>digest(encode(s))},b);
+   const R=createV6GithubReading(),s=snap(),policy=v6GithubReadingPilotPolicy62(R,s);pin={digest:policy.digest,revision:policy.revision};binding=JSON.stringify(b);
+   if(!v6GithubReadingRepoPublic62())return out("GIT_READING_PILOT_REPO_REVIEW");
+   const head=nsGh_("/git/ref/heads/main").object.sha,tree=novelV6ReadingTreeAt_(head);
+   if(!v6GithubReadingPilotJobs62(R,s,pin,tree,base.bindings.git.maxBytes).some(j=>j.sourcePath))return out("GIT_READING_PILOT_NO_ELIGIBLE_SOURCE");
+   v6GithubReadingPilotPolicy62(R,snap(),pin);
+   if(nsGh_("/git/ref/heads/main").object.sha!==head||p.getProperty(bk)!==oldBinding)return out("GIT_READING_PILOT_INPUT_CHANGED");
+  }
+  const target=v6GithubReadingConfig62(base,writer,pin);
+  if(p.getProperty(key)!==raw)return out("GIT_READING_PILOT_INPUT_CHANGED");
+  // Pin high water mark across disable/re-enable; a half completed binding
+  // update stops old runtime through digest mismatch, never widens scope.
+  const hk="NOVEL_V6_GITHUB_READING_HIGH_WATER62",water=JSON.parse(p.getProperty(hk)||"null");
+  if(enable){
+   if(water&&(!v6GithubReadingPin62(water)||water.revision>pin.revision||water.revision===pin.revision&&water.digest!==pin.digest))return out("GIT_READING_PILOT_POLICY_ROLLBACK");
+   p.setProperty(hk,JSON.stringify(pin));if(p.getProperty(hk)!==JSON.stringify(pin))throw Error("V6_GIT_READING_PILOT_READBACK");
+   if(binding!==oldBinding){p.setProperty(bk,binding);if(p.getProperty(bk)!==binding)throw Error("V6_GIT_READING_PILOT_READBACK");}
+  }
+  if(target!==base){const s=JSON.stringify(target);p.setProperty(key,s);if(p.getProperty(key)!==s)throw Error("V6_GIT_READING_PILOT_READBACK");}
+  return {...out(enable?"GIT_READING_PILOT_ENABLED":"GIT_READING_PILOT_DISABLED"),publicSourceWritesEnabled:false,derivativePilotEnabled:v6GithubReadingEnabled62(target)};
+ }catch(e){return out(e?.v5Deferred?"GIT_READING_PILOT_DEFERRED":"GIT_READING_PILOT_REVIEW");}
+ finally{novelV5ActiveBudget_=null;l.releaseLock();}
+}
+function novelV6EnableGithubReading62(){return novelV6GithubReadingPilot62_(true);}
+function novelV6DisableGithubReading62(){return novelV6GithubReadingPilot62_(false);}
