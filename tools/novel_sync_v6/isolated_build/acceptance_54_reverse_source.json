@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "overall": "PARTIAL",
+  "authority": "PRIVATE_REVERSE_MATCH_CANDIDATE_ONLY",
+  "base": "c2a48697d9ee96a9c87c380e68ab9366c616f2b3",
+  "tests": [
+    "unique exact archive candidate",
+    "same name distinct sources preserved",
+    "complete rerun no repeated export",
+    "source version restarts evidence",
+    "duplicate Git blob ambiguous",
+    "other project never becomes route",
+    "unmatched is explicit",
+    "hash collision or unequal bytes refused",
+    "unapproved source never exported",
+    "concurrent source change blocks evidence",
+    "Git head race blocks evidence",
+    "export size cap",
+    "checkpoint readback required",
+    "duplicate tree path rejected"
+  ],
+  "actualHistoricalSample": {
+    "head": "3e527f0006d5cd2ac8a0fad18079d5320835d118",
+    "nativeDocs": 9,
+    "exactGitMatches": 9,
+    "exportBytes": 188289,
+    "metadataStable": true
+  },
+  "scope": "ONE_REVIEWED_PROJECT",
+  "liveRuntimeExecuted": false,
+  "publicWrites": false,
+  "routeApproved": false,
+  "legacy157Resolved": 0
+}
