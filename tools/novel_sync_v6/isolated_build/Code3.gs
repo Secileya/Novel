@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 6439a04b9538278c3fe5c0becae607575e5b5e5a. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source d9894a58443b93dac7efdf0b52f1bfe810b9aea4. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -5226,7 +5226,7 @@ function v6PrivateRefreshStep57(S,env,active,carrier,routes,jobs){
 }
 function novelV6PrivateControlRefresh57_(cfg,budget,atomic){
  const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",publicWritesAuthorized:false});
- if(cfg.enabled!==true||cfg.isolated!==true||cfg.publicWritesEnabled!==false||cfg.writerId!==writer||!p.getProperty(V6_PRIVATE_CONTROL_ACTIVE))return out("PRIVATE_ROUTE_UPDATE_NOT_ENABLED");
+ if(cfg.enabled!==true||cfg.isolated!==true||(cfg.publicWritesEnabled!==false&&cfg.scopedPublication58!==true)||cfg.writerId!==writer||!p.getProperty(V6_PRIVATE_CONTROL_ACTIVE))return out("PRIVATE_ROUTE_UPDATE_NOT_ENABLED");
  return atomic(()=>{
   const w=v6EffectivePrivateControl(p,"NOVEL_V6_RUNTIME_JOBS_BINDING",writer),active=w.active,b=cfg.bindings,inv=JSON.parse(p.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),configRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG");
   if(!active||active.rootId!==b.transfer.rootId||S.canonical(JSON.parse(configRaw||"null"))!==S.canonical(cfg))throw Error("V6_REFRESH_CONFIG");
@@ -5294,5 +5294,82 @@ function testV6PrivateRefresh57(S){
  f=fixture();f.step();f.step();f.files.get("r3").body="tampered";ok("tampered control never becomes active",fail(f.step)&&f.commits===0);
  f=fixture();f.step();ok("changed pending request stops without dropping previous controls",fail(()=>f.step({...carrier,digest:"e".repeat(64)}))&&f.active===initial&&f.commits===0);
  f=fixture();f.live=false;ok("runtime change blocks all writes",fail(f.step)&&f.creates===0);
+ return out;
+}
+
+
+/* Explicit owner operation for a scoped publication pilot. It is not
+ * production cutover, does not edit scope policy or touch V3 triggers. */
+function v6ScopedPublicationConfig58(base,writer,enable){
+ const git=base?.bindings?.git;
+ if(!base||base.writerId!==writer||base.isolated!==true||base.enabled!==true||base.scheduleApproved!==true||base.bootstrapApproved===true||base.nativeSetupApproved===true||base.readingSetupApproved===true||!Number.isSafeInteger(base.revision)||base.revision<1||base.revision>=Number.MAX_SAFE_INTEGER||!Array.isArray(base.lanes)||!base.lanes.includes("DRIVE")||!git||git.repository!=="Secileya/Novel"||git.branch!=="main"||!Number.isSafeInteger(git.maxBytes)||git.maxBytes<1||git.maxBytes>20*1024*1024)throw Error("V6_SCOPED_PUBLIC_CONFIG");
+ if(enable){
+  if(base.scopedPublication58===true&&base.publicWritesEnabled===true&&git.enabled===true&&git.ownerApproved===true&&!base.lanes.includes("REVERSE_MATCH"))return base;
+  if(base.publicWritesEnabled!==false||git.enabled!==false||git.ownerApproved!==false)throw Error("V6_SCOPED_PUBLIC_BASE");
+  return {...base,revision:base.revision+1,scopedPublication58:true,publicWritesEnabled:true,scopedPublication58RestoreReverse:base.lanes.includes("REVERSE_MATCH"),lanes:base.lanes.filter(x=>x!=="REVERSE_MATCH"),bindings:{...base.bindings,git:{...git,enabled:true,ownerApproved:true}}};
+ }
+ if(base.scopedPublication58!==true)throw Error("V6_SCOPED_PUBLIC_NOT_OURS");
+ if(base.publicWritesEnabled===false&&git.enabled===false&&git.ownerApproved===false)return base;
+ const lanes=base.scopedPublication58RestoreReverse===true&&!base.lanes.includes("REVERSE_MATCH")?[...base.lanes,"REVERSE_MATCH"]:base.lanes;
+ return {...base,revision:base.revision+1,publicWritesEnabled:false,lanes,bindings:{...base.bindings,git:{...git,enabled:false,ownerApproved:false}}};
+}
+function novelV6ScopedPublication58_(enable){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),key="NOVEL_V6_RUNTIME_CONFIG",retry="NOVEL_V6_SCOPED_PUBLIC_RETRY",out=status=>({status,overall:"PARTIAL",cutoverAuthorized:false});
+ if(novelV5ActiveBudget_)throw Error("V6_SCOPED_PUBLIC_BUSY");
+ const l=LockService.getScriptLock();if(!l.tryLock(5000))return out("SCOPED_PUBLIC_BUSY");
+ const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),t=>p.setProperty(retry,String(t)),{ms:75000,fetch:120,drive:180,blob:90});novelV5ActiveBudget_=budget;
+ try{
+  const raw=p.getProperty(key),base=JSON.parse(raw||"null"),target=v6ScopedPublicationConfig58(base,writer,enable);
+  if(enable){
+   // An owner must explicitly run this operation after separate approval.
+   // Existing V3 is untouched; this is only an opt-in scoped writer pilot.
+   if(JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_HEALTH")||"null")?.lease)return out("SCOPED_PUBLIC_LEASE_REVIEW");
+   const triggers=ScriptApp.getProjectTriggers();if(triggers.length!==1||triggers[0].getHandlerFunction()!=="novelV6RuntimeTick")return out("SCOPED_PUBLIC_TRIGGER_REVIEW");
+   if(!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return out("SCOPED_PUBLIC_TOKEN_REQUIRED");
+   const b=base.bindings,w=v6EffectivePrivateControl(p,"NOVEL_V6_RUNTIME_JOBS_BINDING",writer),table=novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,()=>true),route=novelV6ReadRouteTable_(()=>true,false),scope=novelV6ReadScopePolicy_(()=>true,false),inv=nsRuleInventoryConfig_().cfg;
+   if(!w.active||!w.current()||scope.policy.scopedRuntimeApproved!==true||!Array.isArray(table.autoDrive)||table.autoDrive.some(x=>x.publicPlacementRequested!==false)||!Array.isArray(table.jobs)||table.jobs.some(x=>x.publicPlacementRequested===true))return out("SCOPED_PUBLIC_POLICY_REVIEW");
+   const snapshot=novelV6ReadClaimSnapshotUnderLock_(()=>true,b.placement),plan=v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),snapshot,route.table,table.autoDrive,v6RuntimeExcludedIds(b,inv,p));
+   const candidates=v6ScopedPublicationJobs58(route.table,scope,snapshot,plan.jobs).filter(x=>x.publicPlacementRequested);
+   if(!candidates.length)return out("SCOPED_PUBLIC_NO_ELIGIBLE_SOURCE");
+   const again=novelV6ReadScopePolicy_(()=>true,false);if(again.seal.digest!==scope.seal.digest||!w.current()||p.getProperty(key)!==raw)return out("SCOPED_PUBLIC_INPUT_CHANGED");
+   // Read access verified; a write-capable owner token must be provided for
+   // actual provider commit. No mutation probe, no claim about write rights.
+   const head=nsGh_("/git/ref/heads/main").object.sha;if(!/^[a-f0-9]{40}$/.test(head||""))return out("SCOPED_PUBLIC_GIT_REVIEW");
+  }
+  if(p.getProperty(key)!==raw)return out("SCOPED_PUBLIC_INPUT_CHANGED");
+  const next=JSON.stringify(target);if(next!==raw){p.setProperty(key,next);if(p.getProperty(key)!==next)throw Error("V6_SCOPED_PUBLIC_READBACK");}
+  return {...out(enable?"SCOPED_PUBLIC_PILOT_ENABLED":"SCOPED_PUBLIC_DISABLED"),publicWritesEnabled:target.publicWritesEnabled,providerWriteVerified:false,v3Changed:false};
+ }catch(e){return {...out(e?.v5Deferred?"SCOPED_PUBLIC_DEFERRED":"SCOPED_PUBLIC_REVIEW"),reason:/^V6_SCOPED_PUBLIC_[A-Z_]+$/.test(e?.message||"")?e.message:"SCOPED_PUBLIC_REVIEW"};}
+ finally{novelV5ActiveBudget_=null;l.releaseLock();}
+}
+function novelV6EnableScopedPublication58(){return novelV6ScopedPublication58_(true);}
+function novelV6DisableScopedPublication58(){return novelV6ScopedPublication58_(false);}
+function testV6ScopedPublication58(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}},H="a".repeat(64),prefix="小說/P/01_章節/GEMINI_120章起";
+ const rule={key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:prefix,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120},routes={schema:1,revision:2,rules:[rule]};
+ const grant={id:"g",effect:"allow",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,automaticTextScreeningApproved:true,privateDataScopeApproved:true,projectId:"p",lineId:"l",routeKey:"r",destinationPrefix:prefix,representations:["RAW","NATIVE_TEXT","NATIVE_DOCX"],mimes:["text/plain","application/vnd.openxmlformats-officedocument.wordprocessingml.document"],maxBytes:1024};
+ const scope={policy:{schema:1,repository:"Secileya/Novel",branch:"main",revision:2,scopedRuntimeApproved:true,rules:[grant]},seal:{revision:2,digest:H}};
+ const folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e"}),doc=(id,name,mime,parent="src")=>({id,name,mime,version:"1",parents:[parent],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{},size:"5"}});
+ const rows={mirror:folder("mirror","小說","root"),src:folder("src","Gemini","root"),a:doc("a","121_章.txt","text/plain"),b:doc("b","122_章","application/vnd.google-apps.document"),c:doc("c","123_章.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")};
+ const snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},binding:{rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null},policy=[{routeKey:"r",routeRevision:2,privateApproved:true,publicPlacementRequested:false,representations:["RAW","NATIVE_TEXT","NATIVE_DOCX"]}];
+ const plan=v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),snapshot,routes,policy,[]).jobs,project=(s=scope)=>v6ScopedPublicationJobs58(routes,s,snapshot,plan),publicJobs=x=>x.filter(j=>j.publicPlacementRequested);
+ ok("existing dispatcher schedules only approved text; native companion remains private",plan.length===4&&publicJobs(project()).length===2&&publicJobs(project()).every(x=>x.publicScopeDigest===H&&x.publicScopeRevision===2)&&project().find(x=>x.representation==="NATIVE_DOCX").publicPlacementRequested===false);
+ ok("route alone or missing scope opt-in never requests publication",publicJobs(project(null)).length===0&&publicJobs(project({...scope,policy:{...scope.policy,scopedRuntimeApproved:false}})).length===0);
+ const change=(rules,extra={})=>({...scope,policy:{...scope.policy,rules,...extra}});
+ ok("revoked scope reverts to private without losing jobs",project(change([])).length===plan.length&&publicJobs(project(change([]))).length===0);
+ ok("explicit deny blocks child and entire folder",publicJobs(project(change([grant,{id:"deny",effect:"deny",kind:"file",sourceId:"a",descendants:false}]))).length===1&&publicJobs(project(change([grant,{id:"deny",effect:"deny",kind:"folder",sourceId:"src",descendants:true}]))).length===0);
+ ok("broader, moved or ambiguous rule not selected",publicJobs(project(change([{...grant,destinationPrefix:"小說/P"}]))).length===0&&publicJobs(project(change([{...grant,sourceName:"other"}]))).length===0&&publicJobs(project(change([grant,{...grant,id:"second"}]))).length===0);
+ ok("separate screening/rights opt-in is required",publicJobs(project(change([{...grant,automaticTextScreeningApproved:false}]))).length===0&&publicJobs(project(change([{...grant,privateDataScopeApproved:false}]))).length===0);
+ const changed={...scope,policy:{...scope.policy,revision:3},seal:{revision:3,digest:"b".repeat(64)}};
+ ok("new policy revision changes queue job identity even with same path",publicJobs(project(changed))[0].publicScopeDigest!==publicJobs(project())[0].publicScopeDigest&&S.canonical(publicJobs(project(changed))[0])!==S.canonical(publicJobs(project())[0]));
+ const rootRule={...rule,kind:"file",sourceId:"rootdoc",sourceName:"稿.txt",destination:"小說/P/稿.txt",layout:"plain",format:"raw"};delete rootRule.firstChapter;
+ const rootRoutes={schema:1,revision:2,rules:[rootRule]},rootRows={...rows,rootdoc:doc("rootdoc","稿.txt","text/plain","root")},rootSnapshot={...snapshot,ledger:{...snapshot.ledger,rows:rootRows}},rootPlan=v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),rootSnapshot,rootRoutes,policy,[]).jobs,rootGrant={...grant,kind:"file",sourceId:"rootdoc",sourceName:"稿.txt",destinationPrefix:"小說/P"};
+ ok("root exact file may schedule without broad folder authorization",publicJobs(v6ScopedPublicationJobs58(rootRoutes,change([rootGrant]),rootSnapshot,rootPlan)).length===1&&publicJobs(v6ScopedPublicationJobs58(rootRoutes,scope,rootSnapshot,rootPlan)).length===0);
+ const base={writerId:"writer",isolated:true,revision:2,enabled:true,scheduleApproved:true,publicWritesEnabled:false,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","REVERSE_MATCH"],bindings:{git:{repository:"Secileya/Novel",branch:"main",maxBytes:1024,enabled:false,ownerApproved:false}}},config=v6ScopedPublicationConfig58(base,"writer",true);
+ ok("owner pilot transition changes only public binding and incompatible private diagnostic",config.publicWritesEnabled===true&&config.bindings.git.enabled===true&&config.revision===3&&config.lanes.join(",")==="INVENTORY,MIRROR,DRIVE,NATIVE"&&base.lanes.includes("REVERSE_MATCH"));
+ ok("idempotent enable and foreign/disabled config rejected",v6ScopedPublicationConfig58(config,"writer",true)===config&&fail(()=>v6ScopedPublicationConfig58(base,"foreign",true))&&fail(()=>v6ScopedPublicationConfig58({...base,enabled:false},"writer",true)));
+ const stopped=v6ScopedPublicationConfig58(config,"writer",false);
+ ok("disable restores private sync and reverse diagnostic without stopping triggers",stopped.enabled&&stopped.scheduleApproved&&!stopped.publicWritesEnabled&&!stopped.bindings.git.enabled&&stopped.lanes.join(",")===base.lanes.join(",")&&stopped.revision===4&&v6ScopedPublicationConfig58(stopped,"writer",false)===stopped);
+ ok("existing scheduler accepts pilot configuration and still dispatches ordinary lanes",(()=>{let s=null,ran=[];const e={writerId:()=>"writer",now:()=>1,day:()=>"day",uuid:()=>"x",atomic:f=>f(),read:()=>s,write:v=>s=v,run:k=>{ran.push(k);return {status:"DONE"};}};const R=createV6Runtime(e);return R.tick({...config,initializeHealth:true}).lane==="INVENTORY"&&R.tick({...config,initializeHealth:true}).lane==="MIRROR"&&ran.length===2;})());
  return out;
 }

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "batch": 58,
+  "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+  "source": "d9894a58443b93dac7efdf0b52f1bfe810b9aea4",
+  "previousCandidate": "be5790e2fe68fe39da3d2cc641146d3fcc2cc90f",
+  "previousCodeSha256": "ad0035b68721212bb1b9bf8956cce997a3a69e9dba9f2ba8f3a2b307a4f560d1",
+  "codeSha256": "7af31a42bb7effaad5ac761bb4ee2c83e4de4ac006de438e583f09ef629b4e7e",
+  "modules": 45,
+  "utf16Units": 1578258,
+  "previousTests": 1794,
+  "tests": 1809,
+  "changedSuites": {
+    "scopedPublication58": 12,
+    "scopeAuthority": 28,
+    "publicationControl": 11
+  },
+  "generatedParts": [
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code1.gs",
+      "sha": "bb87ac63f4c44c14e1afafc63636e0f361817050",
+      "units": 446418
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code2.gs",
+      "sha": "7bedc4b9fb6727668675a7ba4717d65ab69b12a5",
+      "units": 484422
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code3.gs",
+      "sha": "9bafc8790aea982ef88bf69ee1bab586da21b4ad",
+      "units": 647678
+    }
+  ],
+  "features": [
+    "Connect existing independently sealed owner publication policy to automatic routed text jobs, preserve unapproved, binary and native companion work privately.",
+    "Owner-run isolated scoped publication enable/disable, keeps ordinary schedule and V3 unchanged; incompatible private reverse diagnostic temporarily removed from active wheel and restored on disable.",
+    "Root-level exact file grants use verified root evidence rather than requiring a fictitious folder ancestor.",
+    "Scope revisions change job fingerprints; runtime rechecks selected scope digest and original final grant checks are retained. Private route additions remain available in scoped mode."
+  ],
+  "notLive": [
+    "Apps Script",
+    "actual scope approval, provider write-capable token or GitHub publication",
+    "binary public placement and full native/read-quality coverage",
+    "full library audit",
+    "V3 cutover"
+  ],
+  "deletedRuntimeModules": 0,
+  "method": "Exact replacement of four modified modules in pinned generated candidate, full prior and new verifier with existing offline audit dependencies."
+}

@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 6439a04b9538278c3fe5c0becae607575e5b5e5a. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source d9894a58443b93dac7efdf0b52f1bfe810b9aea4. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -2605,8 +2605,8 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   if(batch)batch.table(table.digest);
   if(capacity&&(table.digest!==capacity.controlDigest||!same(table.autoMirror,capacity.policy)||table.jobs.some(j=>j?.lane==="MIRROR")||nsGh_("/git/ref/heads/main").object.sha!==capacity.head))throw Error("V6_REVIEW_CAPACITY_CHANGED");
   const batchHead=batch&&lane==="MIRROR"?batch.head(nsGh_("/git/ref/heads/main").object.sha):capacity?.head||null;
-  const jobs=table.jobs.filter(j=>j&&j.lane===lane);
-  if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
+  const jobs=table.jobs.filter(j=>j&&j.lane===lane).map(j=>lane==="DRIVE"&&cfg.scopedPublication58===true?{...j,publicPlacementRequested:false}:j);
+  if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined||j.publicScopeDigest!==undefined||j.publicScopeRevision!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
   if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled===true&&table.autoReading===true){
    const R=createV6GithubReading(),snap=novelV6ReadingSnapshot_(()=>held),p=readV6GithubReadingPolicy(R,snap);if(!p)throw Error("V6_READING_POLICY_REQUIRED");
@@ -2619,6 +2619,11 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
    const routes=novelV6ReadRouteTable_(()=>held,false).table,inv=nsRuleInventoryConfig_().cfg;
    const snapshot=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement);
    discovery=v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),snapshot,routes,table.autoDrive,v6RuntimeExcludedIds(b,inv,props));
+   if(cfg.scopedPublication58===true){
+    let scope=null;
+    if(cfg.publicWritesEnabled===true){try{scope=novelV6ReadScopePolicy_(()=>held,false);}catch(e){if(e?.v5Deferred)throw e;}}
+    discovery.jobs=v6ScopedPublicationJobs58(routes,scope,snapshot,discovery.jobs);
+   }
    const explicit=new Set(jobs.map(j=>JSON.stringify([j.sourceId,j.representation])));
    jobs.push(...discovery.jobs.filter(j=>!explicit.has(JSON.stringify([j.sourceId,j.representation]))));
   }
@@ -2702,7 +2707,12 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   if(g.privateOnly===true)return {privateApproved:true,unclassifiedPrivateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId};
   const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
   if(route.status!=="ROUTED")return null;
-  if(g.autoRouteKey!==undefined){const p=Array.isArray(t.autoDrive)&&t.autoDrive.find(x=>x.routeKey===g.autoRouteKey);const plan=createV6FormatPolicy().plan(meta,route);if(!p||p.privateApproved!==true||p.routeRevision!==route.revision||route.routeKey!==g.autoRouteKey||route.revision!==g.autoRouteRevision||m.version!==g.sourceVersion||p.publicPlacementRequested!==g.publicPlacementRequested||!p.representations.includes(g.representation)||plan.status!=="PLANNED"||!plan.representations.some(x=>x.key===g.representation&&x.path===g.autoPath))return null;}
+  if(g.autoRouteKey!==undefined){const p=Array.isArray(t.autoDrive)&&t.autoDrive.find(x=>x.routeKey===g.autoRouteKey);const plan=createV6FormatPolicy().plan(meta,route);if(!p||p.privateApproved!==true||p.routeRevision!==route.revision||route.routeKey!==g.autoRouteKey||route.revision!==g.autoRouteRevision||m.version!==g.sourceVersion||(cfg.scopedPublication58===true?p.publicPlacementRequested!==false:p.publicPlacementRequested!==g.publicPlacementRequested)||!p.representations.includes(g.representation)||plan.status!=="PLANNED"||!plan.representations.some(x=>x.key===g.representation&&x.path===g.autoPath))return null;}
+  if(cfg.scopedPublication58===true&&g.publicPlacementRequested===true){
+   if(cfg.publicWritesEnabled!==true||g.autoRouteKey===undefined)return null;
+   const scope=novelV6ReadScopePolicy_(isHeld,false);
+   if(scope.policy.scopedRuntimeApproved!==true||scope.seal.digest!==g.publicScopeDigest||scope.seal.revision!==g.publicScopeRevision)return null;
+  }
   return {privateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId,route};
  }
  io=novelV6GasPrivateIO_({read:privateRead},transferJournal,budget);
@@ -2803,6 +2813,38 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded,contex
  }
  if(jobs.length>100000)throw Error("V6_AUTO_JOB_LIMIT");
  return {jobs,reviews,inventoryRevision:ledger.revision,coverage:"USER_INVENTORY_ONLY"};
+}
+
+
+/* 58: independent sealed publication scope selects already-routed text work.
+ * This produces scheduling intent only. Existing live stage/claim/screening
+ * and atomic Git writer remain the only publication authority. */
+function v6ScopedPublicationJobs58(routes,scope,snapshot,jobs){
+ const S=NovelV5Store,core=createRuleCore(),policy=scope?.policy,seal=scope?.seal;
+ core.validate(routes);
+ const privateJob=j=>{const x={...j,publicPlacementRequested:false};delete x.publicScopeDigest;delete x.publicScopeRevision;return x;};
+ if(!policy||policy.scopedRuntimeApproved!==true||!seal||seal.revision!==policy.revision||!/^[a-f0-9]{64}$/.test(seal.digest||""))return jobs.map(privateJob);
+ createV6ScopeAuthority().validate(policy);
+ const ledger=snapshot?.ledger,root=snapshot?.binding?.rootId,rows=ledger?.rows;
+ if(!ledger||ledger.phase!=="LIVE"||ledger.complete!==true||!rows||!root)throw Error("V6_SCOPED_PUBLIC_SNAPSHOT");
+ const byRoute=new Map(routes.rules.map(r=>[r.key,r])),textMimes=new Set(["text/plain","text/markdown","text/csv","text/tab-separated-values","application/json"]),byScope=new Map(),denies=policy.rules.filter(x=>x.effect==="deny");
+ for(const x of policy.rules){if(x.effect!=="allow")continue;const r=byRoute.get(x.routeKey);if(!r||x.kind!==r.kind||x.sourceId!==r.sourceId||x.parentId!==r.parentId||x.sourceName!==r.sourceName||x.projectId!==r.projectId||x.lineId!==r.lineId||x.descendants!==(r.kind==="folder"&&r.descendants==="preserve")||x.destinationPrefix!==(r.kind==="file"?r.destination.slice(0,r.destination.lastIndexOf("/")):r.destination)||x.automaticTextScreeningApproved!==true||x.privateDataScopeApproved!==true)continue;
+  if(!byScope.has(r.key))byScope.set(r.key,[]);byScope.get(r.key).push(x);
+ }
+ return jobs.map(j=>{
+  const out=privateJob(j),r=byRoute.get(j.autoRouteKey),m=rows[j.sourceId],mime=j.representation==="NATIVE_TEXT"?"text/plain":m?.mime;
+  if(!r||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!["RAW","NATIVE_TEXT"].includes(j.representation)||!textMimes.has(mime)||typeof j.autoPath!=="string")return out;
+  const ancestors=[],seen=new Set([m.id]);let id=m.parents?.[0];while(id!==root){if(!id||seen.has(id)||seen.size>32)return out;seen.add(id);const a=rows[id];if(!a||a.mime!=="application/vnd.google-apps.folder"||a.parents?.length!==1)return out;ancestors.push(a);id=a.parents[0];}
+  const matchesSource=x=>x.kind==="file"?x.sourceId===m.id:ancestors.some((a,n)=>a.id===x.sourceId&&(x.descendants||n===0));
+  if(denies.some(matchesSource))return out;
+  const matches=(byScope.get(r.key)||[]).filter(x=>matchesSource(x)&&x.representations.includes(j.representation)&&x.mimes.includes(mime)&&j.autoPath.startsWith(x.destinationPrefix+"/")&&(j.representation!=="RAW"||m.originMeta?.size===undefined||Number(m.originMeta.size)<=x.maxBytes));
+  if(matches.length!==1)return out;
+  // More broadly overlapping legacy scope grants must not accidentally
+  // select a competing authority; final grant also independently rejects it.
+  const possible=policy.rules.filter(x=>x.effect==="allow"&&matchesSource(x)&&x.projectId===r.projectId&&x.lineId===r.lineId&&x.routeKey===r.key&&x.representations.includes(j.representation)&&x.mimes.includes(mime)&&j.autoPath.startsWith(x.destinationPrefix+"/"));
+  if(possible.length!==1)return out;
+  return {...out,publicPlacementRequested:true,publicScopeRevision:seal.revision,publicScopeDigest:seal.digest};
+ });
 }
 
 function v6RuntimeSelectJob(jobs,old,digest){
