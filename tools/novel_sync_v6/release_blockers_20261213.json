@@ -969,6 +969,22 @@
             "Resume checkpoint 06 pending with seenFolders; retain checkpoint 05 and delta chain. New delta shards should reference previous checkpoint instead of recopying complete metadata.",
             "Finish all pages and descendants, reconcile shared-with-me inventory, classify actual creative sources vs backup/derived/private items, compare target coverage. No final B11 closure."
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "PRIVATE_RECURSIVE_INVENTORY_DELTA_PROGRESS",
+          "privateCheckpoint": "V6_B11_20261214_inventory_checkpoint_47_delta.json, owner-only delivery folder; linked immutable deltas 06–47; each exact normalized text readback verified.",
+          "counts": {
+            "foldersScannedIncludingRoot": 614,
+            "metadataRows": 13351,
+            "discoveredFoldersExcludingRoot": 703,
+            "pendingFoldersOrPages": 90,
+            "listingErrors": 0
+          },
+          "remaining": [
+            "Resume latest verified delta 47; finish pending pages/folders",
+            "Aggregate and deduplicate the full checkpoint chain, classify sources, reconcile shared-with-me and destination differences"
+          ]
         }
       ]
     },
@@ -1114,6 +1130,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Resume verified private checkpoint 06 delta (78 pending), preserve prior evidence and continue B11 only; do not restart root or repair superseded checkpoint 01. Classification and destination difference remain distinct gates."
+    "next": "Resume B11 from verified private delta 47 (90 pending), not root; no other feature workstreams reopened."
   }
 }
