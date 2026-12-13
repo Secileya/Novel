@@ -230,7 +230,7 @@ function novelV6PublicationControlFromGas_(cfg,journal,privateIO){
  // Only known private control bindings are excluded. No folder-name inference.
  const route=JSON.parse(props.getProperty("NOVEL_V6_ROUTE_TABLE_BINDING")||"null"),scope=JSON.parse(props.getProperty("NOVEL_V6_SCOPE_POLICY_BINDING")||"null"),inventory=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null");
  if(!route||!scope||!inventory||[route.writerId,scope.writerId,inventory.writerId].some(x=>x!==t.writerId))throw Error("V6_PUBLIC_CONTROL_PRIVATE_BINDINGS");
- const excludedIds=[t.folderId,t.journalFolderId,p.journalFolderId,p.mirrorId,route.fileId,route.controlFolderId,scope.fileId,scope.folderId,inventory.folderId];
+ const excludedIds=v6RuntimeExcludedIds(cfg,inventory,props);
  const sameBytes=(a,z)=>a.length===z.length&&a.every((v,i)=>(v&255)===(z[i]&255));
  const decodeUtf8Exact=bytes=>{const s=Utilities.newBlob(bytes,"application/octet-stream").getDataAsString("UTF-8"),round=Utilities.newBlob(s,"text/plain").getBytes();return sameBytes(bytes,round)?s:null;};
  return createV6PublicationControl(createRuleCore(),createV6FormatPolicy(),createV6ScopeAuthority(),createV6Placement(),{

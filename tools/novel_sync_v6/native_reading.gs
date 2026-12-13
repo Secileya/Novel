@@ -330,14 +330,14 @@ function v6NativeReadingFollowOwners(S,table){
  }
  return rules;
 }
-function v6NativeReadingResolve(S,table,request,metadata,ownerOnly,excluded){
+function v6NativeReadingResolve(S,table,request,metadata,ownerOnly,excluded,excludedParent=excluded){
  if(request?.sourceVersion!=="CURRENT")return v6NativeReadingGrant(S,table,request);
  if(Object.keys(request).sort().join(",")!=="sourceId,sourceKind,sourceVersion"||request.sourceKind!=="OWNER"||!v6SharedFileId(request.sourceId))throw Error("V6_NATIVE_READING_FOLLOW_REQUEST");
  const p=v6NativeReadingFollowOwners(S,table).find(x=>x.sourceId===request.sourceId);
  if(!p||excluded(request.sourceId))return null;
  const rule=v6NativeSourcePolicy({...table,autoNative:[]},null).exact.find(x=>x.sourceId===p.sourceId);
  const m=metadata(p.sourceId);
- if(!m||m.id!==p.sourceId||m.mime!=="application/vnd.google-apps.document"||m.name!==rule.sourceName||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.canDownload!==true||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==rule.sourceParentId||excluded(m.parents[0])||m.appProperties?.novelV6Writer||m.appProperties?.novelV6Derived||m.appProperties?.novelV6Intent||!/^[0-9]{1,40}$/.test(m.version||"")||ownerOnly(p.sourceId)!==true)return null;
+ if(!m||m.id!==p.sourceId||m.mime!=="application/vnd.google-apps.document"||m.name!==rule.sourceName||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.canDownload!==true||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==rule.sourceParentId||excludedParent(m.parents[0])||m.appProperties?.novelV6Writer||m.appProperties?.novelV6Derived||m.appProperties?.novelV6Intent||!/^[0-9]{1,40}$/.test(m.version||"")||ownerOnly(p.sourceId)!==true)return null;
  return {...p,sourceVersion:m.version};
 }
 function v6NativeReadingBinding(S,cfg,inv,writer,controlIds){
@@ -373,7 +373,9 @@ function novelV6NativeReadingEdition_(request,budget,selection){
    if(follow&&(!selection||!v6NativeReadingScheduleEnabled(cfg,inv)))throw Error("V6_NATIVE_READING_FOLLOW_SCHEDULE_REQUIRED");
    const noWrites={lock:()=>{throw Error("V6_NATIVE_READING_NESTED");},get:()=>null,put:()=>{throw Error("V6_NATIVE_READING_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},noWrites,budget),ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
    const denied=follow?new Set([...v6RuntimeExcludedIds(cfg.bindings,inv,props),...controlIds,b.rootId,b.folderId,b.journalFolderId]):null;
-   const resolve=t=>v6NativeReadingResolve(S,t,request,id=>io.meta(id,true),ownerOnly,id=>denied?.has(id)===true);
+   // The root is forbidden as a source object, but is a legitimate
+   // parent of an explicitly approved native document.
+   const resolve=t=>v6NativeReadingResolve(S,t,request,id=>io.meta(id,true),ownerOnly,id=>denied?.has(id)===true,id=>id!==b.rootId&&denied?.has(id)===true);
    const grant=resolve(table);
    if(!grant)throw Error("V6_NATIVE_READING_GRANT_REQUIRED");
    const bindingsCurrent=()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw&&props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")===setupRaw&&controls.every(k=>props.getProperty(k)===raw[k])&&(!selection||selection.current());
@@ -541,6 +543,12 @@ function testV6NativeReadingFollowOwners(S){
  let meta=m,allowed=true,denied=false,reads=0;
  const resolve=(table=t,request=req)=>v6NativeReadingResolve(S,table,request,()=>{reads++;return meta;},()=>allowed,()=>denied);
  ok("explicit continuing owner yields exact current grant",resolve().sourceVersion==="7");
+ const rootTable={...t,nativeSources:[{...n,sourceParentId:"root"}]},rootDoc={...m,parents:["root"]},rootDeny=id=>["root","managed"].includes(id),rootParentDeny=id=>id!=="root"&&rootDeny(id);
+ ok("approved My Drive root document can follow current version",v6NativeReadingResolve(S,rootTable,req,()=>rootDoc,()=>true,rootDeny,rootParentDeny)?.sourceVersion==="7");
+ ok("root exception does not authorize the root object itself",v6NativeReadingResolve(S,{...rootTable,nativeReadingFollowOwners:[{...p,sourceId:"root"}],nativeSources:[{...n,sourceId:"root",sourceParentId:"root"}]},{...req,sourceId:"root"},()=>{throw Error("root must not be read");},()=>true,rootDeny,rootParentDeny)===null);
+ ok("root exception does not admit a moved source",v6NativeReadingResolve(S,rootTable,req,()=>({...rootDoc,parents:["other"]}),()=>true,rootDeny,rootParentDeny)===null);
+ ok("root exception does not admit managed folder children",v6NativeReadingResolve(S,{...rootTable,nativeSources:[{...n,sourceParentId:"managed"}]},req,()=>({...rootDoc,parents:["managed"]}),()=>true,rootDeny,rootParentDeny)===null);
+ ok("root exception still requires private permission",v6NativeReadingResolve(S,rootTable,req,()=>rootDoc,()=>false,rootDeny,rootParentDeny)===null);
  meta={...m,version:"8"};ok("new version resolves without modifying grant",resolve().sourceVersion==="8"&&p.sourceVersion==="CURRENT");
  for(const [k,v] of Object.entries({shared:true,ownedByMe:false,trashed:true,driveId:"shared-drive",name:"renamed",mime:"text/plain",parents:["other"],canDownload:false,version:"CURRENT",id:"other"})){meta={...m,[k]:v};ok("reject changed "+k,resolve()===null);}
  meta=m;allowed=false;ok("permission list must remain owner only",resolve()===null);allowed=true;denied=true;const count=reads;ok("excluded ID never read",resolve()===null&&reads===count);denied=false;
