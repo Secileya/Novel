@@ -49,9 +49,9 @@
     {
       "id": "B02",
       "title": "Drive source routing",
-      "status": "IN_PROGRESS_SCHEDULED_REFRESH_MOCK_VERIFIED",
+      "status": "IN_PROGRESS_INSTALL_PROVISION_AND_EXACT_SOURCE_MOCK_VERIFIED",
       "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
-      "fixCommit": "3a8ce26212c9b4fe74f9ad7cc382112c108f304a",
+      "fixCommit": "79628955439ad3322c14eafc5b43d4a932b2d999",
       "evidence": [
         {
           "date": "2026-12-13",
@@ -138,6 +138,49 @@
             "Evaluate compatibility with scoped publication pilot; this automatic discovery binding currently requires private-only runtime",
             "Verify full ancestry, real GAS readback, correct project destinations and dual sync authorization; no actual cloud sync or cutover"
           ]
+        },
+        {
+          "date": "2026-12-13",
+          "runtimeBlob": "28aedd8ed47f297c272f053c22df9a50ac4f2c55",
+          "installBlob": "269a4826fc732f5ec7c8bf5dd97202e54ba1d382",
+          "plannerBlob": "d5e9b92ee784856cbe578245a6ec0074fd177381",
+          "runnerBlob": "306b65e297a07f22febf8d538d2f7c47c8240de0",
+          "provisionMockBlob": "d34da87844c03f213e4d5e72e6f14e83de2c6fc4",
+          "environment": "Node VM with pinned generated baseline, patched modules, actual scheduled and pre-start provisioning provider adapters mocked",
+          "groups": 13,
+          "checksPassed": 217,
+          "newChecks": 28,
+          "checks": [
+            "exact native sources use source ID and full parent chain, do not grant siblings",
+            "exact roots and changes, type and ownership checks, private-only",
+            "pinned unapproved draft -> explicit reviewed provisioning -> create-only verified immutable carrier -> sealed activation binding",
+            "lost response recovers reserved ID, verified deletion/change held, shared ancestors denied",
+            "legacy 16-object layout and ready config pins unchanged; mock checks state unchanged",
+            "existing three explicit family routes retained in real metadata sample"
+          ],
+          "realMetadataSample": {
+            "rows": 29,
+            "newRouteProposals": 7,
+            "folderWorkspaces": 3,
+            "exactV3NativeSources": 4,
+            "priorFamilyRoutes": 3,
+            "plannedDriveJobs": 34,
+            "nativeExports": 32,
+            "rawJobs": 2,
+            "nativeEvidenceJobs": 16,
+            "publicJobs": 0,
+            "duplicateNativeSourcesHeld": 2,
+            "duplicateRepresentationClaimsHeld": 4,
+            "live": false
+          },
+          "privateEvidence": "Owner-only delivery folder: V6_B02d_* and V6_B02d_DISCOVERY_INPUT_DRAFT.json; verified hashes; draft ownerApproved=false, not installed.",
+          "remaining": [
+            "Resolve duplicate native-file names with deterministic ID-distinct private preservation, without selecting canon; real sample reproduced missing export and native evidence jobs (B09).",
+            "Complete scope: review other independent root sources, package-like roots and managed-mirror new original discovery; generic Drive new-project container not confirmed; seven reviewed draft rules are not full scope.",
+            "Final package generator and OwnerConsole must pass the pinned reviewed input once; old no-argument start now safely holds. Do not tell owner to run or manually configure yet.",
+            "Test actual enable/activation end-to-end, update/resume compatibility, real GAS and provider quota; existing layout untouched in mock, no real deployment.",
+            "Review stale proposal recovery, scheduling cost, scoped publication and correct project placement/bidirectional grants; auto-discovery remains private-only."
+          ]
         }
       ]
     },
@@ -215,7 +258,15 @@
       "status": "OPEN",
       "closeWhen": "Test edit, conflict, move, delete, restore, same-name variant, lost write response, and resumed checkpoint; preserve originals, correct latest pointers and separate public authorization.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "date": "2026-12-13",
+          "status": "REPRODUCED_OPEN",
+          "source": "B02d real Drive metadata simulation (private evidence retained separately)",
+          "finding": "Two distinct owner-only native documents in one independently identified creative workspace have identical filenames. Current claim index holds both TEXT and DOCX representations (4 holds); native evidence discovery also misses both. No overwrite occurred, but preservation is incomplete.",
+          "required": "Auto-preserve both with stable source-identity-distinct destinations and evidence, retain versions and original names; don't ask author to resolve purely mechanical filename collision or select canon. Regression across repeat, rename, duplicate removal, moves, source revisions and live claims."
+        }
+      ]
     },
     {
       "id": "B10",
