@@ -405,7 +405,7 @@
       "title": "Large file coverage",
       "status": "IN_PROGRESS_RANGE_MANIFEST_AND_REAL_GIT_RESTORE_OFFLINE_VERIFIED",
       "closeWhen": "Inventory actual lane-specific limits and rejected files; test exact thresholds and beyond; durable raw preservation or verified reference; bounded lossless reading pages, explicit pending status, no manual splitting.",
-      "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
+      "fixCommit": "ac0c324bd353127b18837e600efc56db687a00fd",
       "evidence": [
         {
           "baseCommit": "8e061fe634f1e3e385bc8edf0128271f5b7384db",
@@ -525,6 +525,34 @@
           },
           "remaining": [
             "Actual provider range 206 and full destination reassembly; native/shared large file support"
+          ]
+        },
+        {
+          "sourceCommit": "ac0c324bd353127b18837e600efc56db687a00fd",
+          "runId": 49137752967,
+          "jobs": [
+            151155346485,
+            151155346677
+          ],
+          "status": "INTEGRATED_OFFLINE_PASS_NOT_DEPLOYED",
+          "coreChecks": 2271,
+          "adapterChecks": 17,
+          "totalChecks": 2288,
+          "modules": 48,
+          "candidateSha256": "9158c00f38fee914ab968f569797d9b4ed6eb8822c5277ebafaa55a9e27492fb",
+          "realGit": {
+            "head": "c9419fae2e20d11466d29091aabc8a258c534b37",
+            "files": 5383,
+            "largestBytes": 12120030,
+            "parts": 3,
+            "restoreChecks": 6
+          },
+          "rangeChecks": 23,
+          "transportChecks": 6,
+          "remaining": [
+            "Actual Drive provider 206, independent recheck and full destination reconstruction",
+            "Native/shared oversized source handling",
+            "No live deployment"
           ]
         }
       ]
@@ -841,7 +869,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_RANGE_DENOMINATORS_AND_PARTIAL_REAL_SCOPE",
+      "status": "IN_PROGRESS_RECURSIVE_INVENTORY_CHECKPOINT_PARTIAL",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -890,6 +918,34 @@
           },
           "remaining": [
             "24 deeper folders plus all descendants, shared inventory, target comparison, unresolved classifications"
+          ]
+        },
+        {
+          "date": "2026-12-14",
+          "baseCommit": "ac0c324bd353127b18837e600efc56db687a00fd",
+          "status": "PARTIAL_DRIVE_RECURSIVE_METADATA_CHECKPOINT",
+          "source": "Stingray My Drive root, unfiltered list_folder_page, no source content",
+          "rootAndFirstLevel": {
+            "foldersScannedIncludingRoot": 9,
+            "rows": 207,
+            "pending": 24,
+            "errors": 0,
+            "checkpointReadbackExact": true
+          },
+          "progress": {
+            "foldersScannedIncludingRoot": 19,
+            "rows": 305,
+            "pending": 15,
+            "additionalFolders": 10,
+            "additionalRows": 98,
+            "errors": 0
+          },
+          "privateCheckpoint": "V6_B11_20261214_inventory_checkpoint_01.json in owner-only V6 delivery folder. First batch exact readback; second batch observed persisted, but paragraph insertion displaced one closing brace. Readback reconstruction requires verifying two separate JSON paragraphs; if first is missing its final brace and second has an extra final brace, move that brace back before parse. Do not blindly repeat writes: subsequent repair attempt met Docs API 429, write outcome unknown. Re-read and verify before resuming. No private IDs or source names published.",
+          "sharedDrivesListed": 0,
+          "remaining": [
+            "Verify and if necessary repair private checkpoint, resume 15 pending folders plus newly found descendants; do not restart root",
+            "Verify shared-with-me sources outside My Drive root, resolve classification and compare destinations",
+            "Separate complete metadata traversal from content/placement verification"
           ]
         }
       ]
@@ -1031,5 +1087,11 @@
         "Full actual two-way event acceptance, B01-B12 release gates remain open"
       ]
     }
+  },
+  "executionMode": {
+    "date": "2026-12-14",
+    "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
+    "focus": "B11",
+    "next": "Resume private checkpoint, finish discovery and scope classification; maintain existing B01-B12 closure gates. Latest B05 CI recorded without reopening implementation."
   }
 }
