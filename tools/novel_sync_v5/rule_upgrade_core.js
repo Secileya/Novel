@@ -14,7 +14,7 @@ function createRuleCore(){
  const DOC="application/vnd.google-apps.document";
  const rawExt=/\.(md|txt|json|csv|tsv|pdf|png|webp|jpe?g|gif|svg|docx|xlsx|pptx|markdown|zip)$/i;
  const secret=/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i;
- const blocked=/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i;
+ const blocked=/(?:^|\/)(?:AGENTS\.md|tools|_V6_PRIVATE_SOURCE|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i;
  const outputPath=x=>path(x)&&!blocked.test(x)&&!secret.test(x);
  function validate(c){
   if(!c||c.schema!==1||!Number.isSafeInteger(c.revision)||c.revision<1||!Array.isArray(c.rules)||c.rules.length>2000)throw Error("INVALID_ROUTE_TABLE");
@@ -39,6 +39,7 @@ function createRuleCore(){
   const mirror=view&&view.mirrorReceipts&&Object.prototype.hasOwnProperty.call(view.mirrorReceipts,meta.id)?view.mirrorReceipts[meta.id]:null;
   if(mirror){
    const r=mirror.receipt,j=mirror.intent;
+   if(["PRIVATE_PROJECT_CREATE_09","FAMILY_GENERATION_CREATE"].includes(j?.operation))return {status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
    const repair=j?.operation==="G2D_LEGACY_REPAIR",good=view.mirrorVerifiedBinding===true&&r&&j&&r.kind===(repair?"VERIFIED_LEGACY_REPAIR":"VERIFIED_MIRROR_VERSION")&&(!repair||r.candidateKey===j.candidateKey&&r.originalId===j.originalId&&r.originalPreserved===true&&r.canonSelected===false&&r.destinationReadbackVerified===true&&r.destinationLocationVerified===true)&&r.id===meta.id&&j.objectId===meta.id&&r.intentKey===j.key&&r.path===j.path&&r.parentId===j.parentId&&r.version===meta.version&&j.name===meta.name&&r.mime===meta.mime&&r.sha256===j.sha256&&Number.isSafeInteger(r.bytes)&&r.bytes>=0&&o.size===String(r.bytes)&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!meta.driveId&&Array.isArray(meta.parents)&&meta.parents.length===1&&meta.parents[0]===r.parentId&&t.novelV6Writer===view.mirrorWriterId&&t.novelV6Placement===j.key;
    return good?{status:repair?"PRIVATE_MIRROR_REPAIR_VERIFIED":"PRIVATE_MIRROR_VERSION_VERIFIED",path:r.path,originalPath:r.originalPath,blob:r.blob,authority:"NO_NEW_SOURCE"}:{status:"MANAGED_ARTIFACT_REVIEW",authority:"NO_NEW_SOURCE_UNTIL_REVIEW"};
   }

@@ -621,6 +621,10 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   const env={privateIO:io,privateBinding:b.transfer};
   if(job.privateCollisionPreservation!==true&&job.publicPlacementRequested===true&&cfg.publicWritesEnabled===true)env.placementIO=novelV6BuildGitPlacementIO_(b,j,io,budget,token);
   let result=pipe.driveStep(env,transferJob);
+  if(result.status==="PRIVATE_VERIFIED_PLACEMENT_PENDING"&&cfg.privateProjectPlacement09===true&&job.autoRouteKey!==undefined&&job.publicPlacementRequested===false){
+   try{const q=novelV6PrivateProjectPlace09_(cfg,job,result.stage,io,b,j,budget,current);result={...result,privateProject:q};}
+   catch(e){result={...result,privateProject:{status:e?.v5Deferred?"PRIVATE_PROJECT_DEFERRED":"PRIVATE_PROJECT_REVIEW",overall:"PARTIAL"},retryAt:Math.max(Number(result.retryAt)||0,Number(e?.retryAt)||0)};}
+  }
   result=v6PrivateRouteReadingResult60(cfg,job,result,stage=>{
    const inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),setup=JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null");
    if(!current()||!b.reading||!v6ReadingSetupReady(cfg,inv,setup)||nsV6InventoryArtifactView_(inv,false).verified?.reading?.verifiedBinding!==true)return out("READING_ROUTE_SETUP_REVIEW");
@@ -1032,9 +1036,11 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   const attempts=row.attempts+(reservation?1:0),evidence=outcome(selection.job,result,pub),explicit=selection.job.autoRouteKey===undefined&&selection.job.autoMirrorBlob===undefined;
   const readingRetry=lane==="DRIVE"&&result?.routeReading?.attempted===true&&result.routeReading.bytesVerified!==true;
   const readingProgress=readingRetry&&result.routeReading.status==="READING_PAGED_PROGRESS";
+  const projectRetry=lane==="DRIVE"&&result?.privateProject&&result.privateProject.status!=="PRIVATE_PROJECT_VERSION_VERIFIED";
+  const projectProgress=projectRetry&&["FOLDER_CREATED_VERIFIED","FOLDER_READBACK_PENDING"].includes(result.privateProject.status);
   const rangeProgress=lane==="DRIVE"&&result?.status==="RAW_RANGE_PROGRESS"&&Number.isSafeInteger(result.stage?.rangeProgress?.completed)&&result.stage.rangeProgress.completed>0&&result.stage.rangeProgress.completed<result.stage.rangeProgress.total;
   const clock=v6WorkLatency08(row,evidence,result,lane,now);
-  const next={...row,...clock.persist,status:evidence?"LAST_VERIFIED":explicit?"EXPLICIT_RECHECK":"REVIEW",priority:evidence?3:2,due:now+(evidence?(readingProgress?5*60*1000:readingRetry?60*60*1000:24*60*60*1000):rangeProgress?5*60*1000:explicit?15*60*1000:Math.min(60*60*1000,5*60*1000*2**Math.min(attempts,4))),attempt:null,attempts:evidence||rangeProgress?0:attempts,evidence:evidence||null};
+  const next={...row,...clock.persist,status:evidence?"LAST_VERIFIED":explicit?"EXPLICIT_RECHECK":"REVIEW",priority:evidence?3:2,due:now+(evidence?(readingProgress||projectProgress?5*60*1000:readingRetry||projectRetry?60*60*1000:24*60*60*1000):rangeProgress?5*60*1000:explicit?15*60*1000:Math.min(60*60*1000,5*60*1000*2**Math.min(attempts,4))),attempt:null,attempts:evidence||rangeProgress?0:attempts,evidence:evidence||null};
   // A provider cooldown remains a lane-wide concern; never bypass a supplied deadline.
   if(Number.isSafeInteger(result?.retryAt)&&result.retryAt>next.due)next.due=result.retryAt;
   store.transactionKeys(h.state.revision,[selection.key],state=>{state.rows[selection.key]=next;if(reservation)state.dispatches++;state.revision++;return state;});
@@ -2098,4 +2104,21 @@ function testV6PrivateNativeCollision02(){
  ok("repeat recovers each original without new writes",jobs.map(run).every((r,i)=>r.stage.recovered===true&&r.stage.objectId===receipts[i].stage.objectId)&&writes===4);
  ok("inventory order preserves identity",JSON.stringify(plan(snap({mirror:rows.mirror,src:rows.src,b:rows.b,a:rows.a})).jobs.map(j=>j.sourceId+":"+j.representation+":"+j.autoPath).sort())===JSON.stringify(jobs.map(j=>j.sourceId+":"+j.representation+":"+j.autoPath).sort()));
  return checks;
+}
+
+function novelV6PrivateProjectPlace09_(cfg,job,stage,source,b,journal,budget,current){
+ const out=status=>({status,overall:"PARTIAL"}),same=(x,y)=>NovelV5Store.canonical(x)===NovelV5Store.canonical(y);
+ const liveGrant=()=>{
+  if(!journal.isHeld()||!current()||!source.checkBinding(b.transfer))return null;
+  const ctl=source.control(stage.sourceId,b.transfer),m=source.meta(stage.sourceId),raw=source.meta(stage.objectId);
+  if(!m||m.id!==stage.sourceId||m.version!==stage.sourceVersion||m.trashed!==false||!raw||raw.id!==stage.objectId||raw.version!==stage.destinationVersion||raw.trashed!==false||raw.ownedByMe!==true||raw.shared!==false||raw.driveId||!same(raw.parents,[b.transfer.folderId])||raw.appProperties?.novelV6Writer!==b.transfer.writerId||raw.appProperties?.novelV6Intent!==stage.key||!source.privateOwnerOnly(stage.objectId)||!source.privateOwnerOnly(stage.sourceId))return null;
+  const format=createV6FormatPolicy().plan(m,ctl?.route);
+  if(format.status!=="PLANNED"||!format.representations.some(x=>x.key===stage.representation&&x.path===stage.proposedPath&&x.mime===stage.mime))return null;
+  return v6PrivateProjectGrant09(cfg,job,stage,ctl);
+ };
+ const first=journal.lock(()=>{const g=liveGrant();if(!g)return null;const raw=source.readPrivate(stage.objectId,b.transfer);if(!raw||raw.meta.version!==stage.destinationVersion||raw.bytes.length!==g.bytes||source.digestBytes(raw.bytes)!==g.sha256||!same(g,liveGrant()))return null;return {g,bytes:raw.bytes};});
+ if(!first)return out("PRIVATE_PROJECT_SOURCE_REVIEW");
+ const {g,bytes}=first,guard=()=>same(g,liveGrant()),control={read:path=>path===g.path&&guard()?g:null};
+ const target=novelV6DrivePlacementIO_(b.placement,control,journal,budget,novelV6PinnedGitFromV3_(b.git.maxBytes,budget));
+ return target.placePrivateProject09(g,bytes,guard);
 }

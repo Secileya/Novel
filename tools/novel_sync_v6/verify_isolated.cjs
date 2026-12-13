@@ -58,7 +58,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  if(modules.includes("novel_sync_v6/notice.gs"))tests.notice06="testV6Notices06()";
  if(modules.includes("novel_sync_v6/family_generation.gs")){tests.familyGeneration04="testV6FamilyPlan04()";tests.familyPlacement04="testV6FamilyPlacementPlan04()";}
  if(modules.includes("novel_sync_v6/family_generation.gs")){tests.rawRange05="testV6RawRange05()";tests.rangeTransport05="testV6RangeTransport05()";}
- tests.readingPagePlan10="testV6ReadingPagePlan10()";tests.privatePagedReading10="testV6PrivatePagedReading10("+S+")";tests.realHeading10="testV6RealHeading10()";tests.familyCapacity04="testV6FamilyCapacity04()";tests.workLatency08="testV6WorkLatency08()";
+ tests.readingPagePlan10="testV6ReadingPagePlan10()";tests.privatePagedReading10="testV6PrivatePagedReading10("+S+")";tests.realHeading10="testV6RealHeading10()";tests.familyCapacity04="testV6FamilyCapacity04()";tests.workLatency08="testV6WorkLatency08()";tests.privateProjectPath09="testV6PrivateProjectPath09()";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}

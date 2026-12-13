@@ -460,3 +460,31 @@ function runV6PlacementTests(make,scopeAuthority){
  return tests;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6Placement,runV6PlacementTests};if(require.main===module)console.log(JSON.stringify(runV6PlacementTests(createV6Placement,require('../novel_sync_v5/scope_authority.js').createV6ScopeAuthority())));}
+
+/* B09: immutable, project-local private editions, never the authoritative
+ * Git path. Encode source identity injectively; version and representation
+ * keep edits, restores and equal-name files independent. */
+function v6PrivateProjectPath09(stage){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),seg=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\/\u0000-\u001f\u007f]/.test(x),s=stage;
+ if(!s||!id(s.sourceId)||!/^[0-9]{1,40}$/.test(s.sourceVersion||"")||!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(s.representation)||typeof s.proposedPath!=="string"||!s.proposedPath.startsWith("小說/")||s.proposedPath.split("/").length<3||!s.proposedPath.split("/").every(seg)||/(?:^|\/)_V6_PRIVATE_SOURCE(?:\/|$)/.test(s.proposedPath))return null;
+ const at=s.proposedPath.lastIndexOf("/"),encoded=Array.from(s.sourceId,x=>x.charCodeAt(0).toString(16).padStart(2,"0")).join("").match(/.{1,120}/g).map(x=>"id_"+x),path=s.proposedPath.slice(0,at)+"/_V6_PRIVATE_SOURCE/"+encoded.join("/")+"/v_"+s.sourceVersion+"/"+s.representation+"/"+s.proposedPath.slice(at+1);
+ return path.length<=1800?path:null;
+}
+function v6PrivateProjectGrant09(cfg,job,stage,ctl){
+ const p=v6PrivateProjectPath09(stage);
+ if(!p||cfg?.isolated!==true||cfg.privateProjectPlacement09!==true||cfg.publicWritesEnabled!==false||job?.privateApproved!==true||job.privateOnly===true||job.publicPlacementRequested!==false||typeof job.autoRouteKey!=="string"||stage.status!=="PRIVATE_VERIFIED"||stage.authority!=="PRIVATE_STAGE_ONLY"||stage.currentSourceVerified!==true||stage.destinationLocationVerified!==false||job.sourceId!==stage.sourceId||job.sourceVersion!==stage.sourceVersion||job.representation!==stage.representation||job.autoPath!==stage.proposedPath||!ctl||ctl.privateApproved!==true||ctl.route?.status!=="ROUTED"||ctl.route.routeKey!==job.autoRouteKey||ctl.route.revision!==job.autoRouteRevision||!ctl.route.projectId||!ctl.route.lineId||!/^[a-f0-9]{64}$/.test(stage.sha256||"")||!/^[a-f0-9]{64}$/.test(stage.key||"")||!/^[A-Za-z0-9_-]{1,180}$/.test(stage.objectId||"")||!/^[0-9]{1,40}$/.test(stage.destinationVersion||"")||!Number.isSafeInteger(stage.bytes)||stage.bytes<0||typeof stage.mime!=="string"||stage.mime.startsWith("application/vnd.google-apps."))return null;
+ return {privateMirrorApproved:true,privateProjectApproved:true,path:p,originalPath:stage.proposedPath,projectId:ctl.route.projectId,lineId:ctl.route.lineId,sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,representation:stage.representation,sourceStageId:stage.objectId,sourceStageKey:stage.key,sourceStageVersion:stage.destinationVersion,sha256:stage.sha256,bytes:stage.bytes,mime:stage.mime};
+}
+function v6PrivateProjectReceipt09(g,r){
+ return !!(g&&r&&r.kind==="PRIVATE_PROJECT_FILE"&&r.authority==="PRIVATE_PROJECT_VERSION_ONLY"&&r.canonSelected===false&&r.publicationAuthorized===false&&r.destinationReadbackVerified===true&&r.destinationLocationVerified===true&&/^[A-Za-z0-9_-]{1,180}$/.test(r.id||"")&&r.id!==g.sourceId&&r.id!==g.sourceStageId&&/^[A-Za-z0-9_-]{1,180}$/.test(r.parentId||"")&&/^[0-9]{1,40}$/.test(r.version||"")&&/^[a-f0-9]{64}$/.test(r.intentKey||"")&&["path","originalPath","projectId","lineId","sourceId","sourceVersion","representation","sourceStageId","sourceStageKey","sourceStageVersion","sha256","bytes","mime"].every(k=>r[k]===g[k]));
+}
+function testV6PrivateProjectPath09(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n)},path="小說/P/01_章節/001.txt",s={sourceId:"s",sourceVersion:"1",representation:"RAW",proposedPath:path,status:"PRIVATE_VERIFIED",authority:"PRIVATE_STAGE_ONLY",currentSourceVerified:true,destinationLocationVerified:false,sha256:"a".repeat(64),key:"b".repeat(64),objectId:"stage",destinationVersion:"1",mime:"text/plain",bytes:3},j={sourceId:"s",sourceVersion:"1",representation:"RAW",autoPath:path,privateApproved:true,publicPlacementRequested:false,autoRouteKey:"r",autoRouteRevision:2},c={privateApproved:true,route:{status:"ROUTED",routeKey:"r",revision:2,projectId:"p",lineId:"l"}},cfg={isolated:true,publicWritesEnabled:false,privateProjectPlacement09:true};
+ const g=v6PrivateProjectGrant09(cfg,j,s,c);
+ ok("private project placement has a distinct versioned path",g.path.startsWith("小說/P/01_章節/_V6_PRIVATE_SOURCE/")&&g.path!==path);
+ ok("same-name files and new versions never overwrite",new Set([g.path,v6PrivateProjectPath09({...s,sourceId:"other"}),v6PrivateProjectPath09({...s,sourceVersion:"2"}),v6PrivateProjectPath09({...s,representation:"NATIVE_TEXT"})]).size===4);
+ ok("source moves create a separate path without altering old identity",v6PrivateProjectPath09({...s,proposedPath:"小說/Q/001.txt"})!==g.path);
+ ok("public, missing route, stale source and unclassified denied",!v6PrivateProjectGrant09({...cfg,publicWritesEnabled:true},j,s,c)&&!v6PrivateProjectGrant09(cfg,j,s,null)&&!v6PrivateProjectGrant09(cfg,j,{...s,sourceVersion:"2"},c)&&!v6PrivateProjectGrant09(cfg,{...j,privateOnly:true},s,c));
+ ok("unsafe or reserved recursive paths denied",!v6PrivateProjectPath09({...s,proposedPath:"小說/P/../x.txt"})&&!v6PrivateProjectPath09({...s,proposedPath:g.path}));
+ return t;
+}

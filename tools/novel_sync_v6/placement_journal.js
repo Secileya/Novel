@@ -303,7 +303,15 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=r;s.revision++;return s;});
   if(S.canonical(get(k))!==S.canonical(r))throw Error("V6_FAMILY_RECEIPT_READBACK");
  }
- return {getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ function privateProjectReceiptKey09(k){return legacyKey("V6_PRIVATE_PROJECT_RECEIPT_09",[k]);}
+ function getPrivateProjectReceipt09(k){return get(privateProjectReceiptKey09(k));}
+ function recordPrivateProjectReceipt09(g,r){
+  if(!v6PrivateProjectReceipt09(g,r))throw Error("V6_PRIVATE_PROJECT_RECEIPT");
+  const intent=get(r.intentKey);if(!intent||intent.operation!=="PRIVATE_PROJECT_CREATE_09"||intent.objectId!==r.id||intent.parentId!==r.parentId||Object.keys(g).some(k=>intent[k]!==g[k]))throw Error("V6_PRIVATE_PROJECT_INTENT");
+  const k=privateProjectReceiptKey09(r.intentKey),h=header(),old=get(k);if(old){if(S.canonical(old)!==S.canonical(r))throw Error("V6_PRIVATE_PROJECT_IMMUTABLE");return;}
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=r;s.revision++;return s;});if(S.canonical(get(k))!==S.canonical(r))throw Error("V6_PRIVATE_PROJECT_READBACK");
+ }
+ return {getPrivateProjectReceipt09,recordPrivateProjectReceipt09,getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
