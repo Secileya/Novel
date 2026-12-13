@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "stage": "LIVE_PREFLIGHT_08",
+  "status": "PRIVATE_RAW_PRESERVATION_COMPLETE_FOR_FIXED_AUDIT_SCOPE_RUNTIME_ADOPTION_PENDING",
+  "developmentBase": "204755455e4aa3010b4053346b2fc05379534994",
+  "observedMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "snapshotUpdatedAt": "2026-12-13T09:55:00.252Z",
+  "fixedSourceArchive": {
+    "entries": 164,
+    "rawBytes": 15079079,
+    "zipBytes": 4993589,
+    "zipSha256": "40149cd4615c4b7c5893bd11591a6fffe52ec7bce8211bb03c54c86817db7060",
+    "privateDriveUpload": true,
+    "driveMetadataSha256Match": true,
+    "downloadedReadback": true,
+    "zipCRCAndAllEntrySha1Sha256Verified": true,
+    "previousFilenameCollisionRecovered": 8,
+    "nativeTextExports": 106
+  },
+  "historicalArchive": {
+    "entries": 8,
+    "rawBytes": 599112,
+    "zipBytes": 270871,
+    "zipSha256": "c88016ad827b2c560467a00c300a6b1d063ccc42f8c3e2c1864012b59e4c4410",
+    "privateDriveUpload": true,
+    "driveMetadataSha256Match": true,
+    "downloadedReadback": true,
+    "zipCRCAndAllEntrySha1Sha256Verified": true,
+    "originalPathsAndBlobIdsPreserved": true,
+    "scope": "Exact historical Git payloads archived privately; final V6 per-path historical catalog placement remains a runtime gate."
+  },
+  "disposition": {
+    "total": 164,
+    "recoveryEvidencePreservedNoCanonRoute": 88,
+    "exactEquivalenceCandidates": 24,
+    "diagnosticEquivalenceOnly": 24,
+    "distinctOrUnresolvedVersion": 11,
+    "noVerifiedTarget": 17,
+    "exactDocumentedMirrorWrapperMatches": 3,
+    "formalAdopted": 0,
+    "privateLedgerSha256": "f10273a5388e7da7105a956579f82e86afc43507fe2ad852f5d4f5e322c7d789",
+    "privateLedgerBytes": 198647,
+    "privateLedgerUploaded": true
+  },
+  "latestV3Observation": {
+    "stateUpdatedAt": "2026-12-13T11:30:13.146Z",
+    "candidateRecords": 1499,
+    "pending": 164,
+    "fixedSourceUnchanged": 163,
+    "metadataOnlyChanged": 1,
+    "sourceHashOrVersionChanged": 0,
+    "addedCandidateIds": 0,
+    "removedCandidateIds": 0,
+    "stateAdvancedIndependently": true,
+    "stateDeltaPrivateReceipt": true
+  },
+  "guards": {
+    "mainUnchanged": true,
+    "cacheMetadataUnchanged": true,
+    "v3NotEdited": true,
+    "driveOriginalsNotEdited": true,
+    "productionWrites": false,
+    "publicWriteEnabled": false,
+    "runtimeDeployed": false
+  },
+  "limitations": [
+    "Archives preserve exact retrieved bytes and original logical identity; native Docs text exports do not preserve native structure, comments, attachments, permission history or complete revisions.",
+    "The fixed scope contains one source observed newer than the old snapshot; that newer retrieved version is archived and no source authority is assumed.",
+    "Disposition is a proposed evidence ledger, not a formal migration or activation; runtime must freshly verify versions and authorization.",
+    "Private archive storage and historical payload preservation are complete for this fixed scope; placement in V6 runtime historical catalogs, native structure, full live bidirectional reconciliation, browser access and cutover remain unaccepted.",
+    "The existing connected tools do not expose an Apps Script project create/update/execute action; owner-side independent installation and private token setup remain required."
+  ],
+  "writes": {
+    "privatePreservationOnly": true,
+    "productionV3": false,
+    "driveOriginals": false,
+    "main": false,
+    "runtime": false
+  },
+  "liveAcceptance": "PENDING"
+}
