@@ -2,7 +2,17 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第五十八批：核定文字雙向寫入接線及隔離啟停（現行施工停點）
+## 2026-12-13｜V6 第五十九批：圖片及非文字精確核定入庫接線（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `cf51fc884f834cd97dee31b92cbf76a2215f8cb7`；固定源碼 `ec7598296c14b1d27cdd64614cefd6d77a3fdd61`、建置 `c2382d8f3f57a3e9f8f4aab02b916dc764229de5`。45模組、1588550 UTF16 units、標準 Code.gs SHA256 `13422b102508e8a0331c30ae7725c2a83fbd09c1aa08e19a1d6886e685bae80a`。三分檔blob 13baabfffcf2ecc35d4b82eba8f6eebe0abf2020 / 8b4f68d6ef70d1570062bc09ac1a3c407923e1dc / 6d23386899ed83f26d15f93e52cd147b51ec2a59。V3正式、V6 PARTIAL、未部署、NT$0。
+
+- 重用58獨立scope、既有路由dispatcher、私人stage、claim、EXACT_REVIEW placement及CAS writer。allow rule新增可選exactBinaryReviews，精確鎖定source ID/version、目的path、representation、MIME、bytes、SHA256及內容/隱私/權利/metadata核定。支援原route/format允許的RAW圖像、PDF、Office、ZIP、octet-stream及native DOCX companion；不擴大原路由、副檔名或ZIP opt-in限制。排程選出已核定版本，最終live grant重新讀回stage bytes且SHA256一致才使用原EXACT_REVIEW授權；原文字、衝突、權限及CAS安全不變。
+- 選擇精確非文字版本審查，而非整個資料夾內未來任意二進位自動公開。未核定或改版非文字仍依私人規則保全；對話AI於確認真實內容/權利及作者授權後維護同一私有scope較高revision，不要求重新部署。DOCX重新匯出若不同hash則拒絕舊核定。deny、撤銷、來源改版、重複核定、不同bytes/路徑及未批准衝突均保留原安全行為。格式診斷不是權利或隱私審查，無法讀取附件時維持私人。
+- 原58批1809/1809重跑，新增14項含合成PNG位元組與native DOCX測試資料經既有dispatcher及live grant、原claim、改版/撤銷/錯hash/隱私/衝突檢查，1823/1823通過。提交後三分檔讀回、兩變動模組逐字對照、真SHA256及1823/1823重驗。僅scope_authority.js、runtime.gs及verifier變更，43個其他runtime模組不變、45全保留、manifest相同，0模組刪除。V8直接跑verifier及原離線依賴，未跑Node CLI或真實GAS；未全量重建45源檔。合成位元組非真實可渲染圖片/DOCX，未驗證真實二進位提交或匯出穩定性。
+- 部署指引 DEPLOY_PRIVATE_59.md、證據 acceptance_59_exact_binary_publication.json 位於開發分支 tools/novel_sync_v6/isolated_build。未設定真實scope、token、公開授權，未部署、未改Drive原件、V3、正式trigger、小說Canon、OAuth。作者無需安裝中間版本。
+- 剩餘收尾：全核定範圍閱讀更新正式接線、正式切換/安全回退及真實雲端端到端驗收；真實binary內容與權利審查、匯出/讀回、22/157待核、全庫差分仍待實際資料處理。精確核定非文字入庫已有候選接線，不重做既有writer；不將此視為任意未來圖片自動公開或全部雲端驗收。原release gate仍不授權正式切換。不得刪既有依賴或提前公開。
+
+## 2026-12-13｜V6 第五十八批：核定文字雙向寫入接線及隔離啟停（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `962b6c34e718e155384bd19a59d9a0970a87ce8b`；固定源碼 `d9894a58443b93dac7efdf0b52f1bfe810b9aea4`、建置 `aa2a87de73c392e8af6d0440b176bf9aa1fb20a9`。45模組、1578258 UTF16 units、標準 Code.gs SHA256 `7af31a42bb7effaad5ac761bb4ee2c83e4de4ac006de438e583f09ef629b4e7e`。三分檔blob bb87ac63f4c44c14e1afafc63636e0f361817050 / 7bedc4b9fb6727668675a7ba4717d65ab69b12a5 / 9bafc8790aea982ef88bf69ee1bab586da21b4ad。V3正式、V6 PARTIAL、未部署、NT$0。
 
