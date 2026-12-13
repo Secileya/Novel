@@ -1,6 +1,22 @@
 # V6 隔離建置候選｜未部署
 
-## 第五十六批｜根目錄原生閱讀與現行私人控制防回流（現行隔離候選；未正式切換）
+## 第五十七批｜新增核定作品的私人路由熱更新（現行隔離候選；未正式切換）
+
+固定源碼 `6439a04b9538278c3fe5c0becae607575e5b5e5a`、建置 `834dcbc4043746943f114eb7d1c7a22f8394bb7e`、45模組、1560125 UTF16 units、標準 Code.gs SHA256 `ad0035b68721212bb1b9bf8956cce997a3a69e9dba9f2ba8f3a2b307a4f560d1`。
+
+| 分檔 | Git blob | UTF16 units |
+|---|---|---:|
+| Code1.gs | 88197821b95407aefc7f654254b064a5c304b060 | 444814 |
+| Code2.gs | 1b6fe4206a5ccf61af9807d6cdafdf2a07a067a1 | 480099 |
+| Code3.gs | 5877d0829a0398d8942c93e0ce7535180e7a4f91 | 635472 |
+
+- 原57批施工前，active控制器只接受固定revision 2，原安装入口只接受空baseline、READY且無觸發器；因此既有私有路由無法按作者要求在後續新作品出現時持續擴充。現在重用現有INVENTORY lane、規則核心、自動Drive/native工作發現、原子active pointer和私人文件讀回。新增精確文件或資料夾路由採append-only，原路由/鏡像/其他政策保留，既有私人自動規則僅重新綁定路由revision。兩份新控制文件完整讀回才切換同一active pointer，原安裝receipt及舊版本保留。錯誤請求不清空舊路由或停止正常inventory。
+- 對話AI經核定可在已安裝的owner-only active控制資料夾提供唯一 `NOVEL_V6_PRIVATE_ROUTE_UPDATE.json`；自動排程自行讀取、驗證、建立、續跑及套用。精確基準revision與兩digest、實際來源身分/父層/名稱/權限/祖先、目的路徑重疊及新舊來源祖先重疊均檢查。首次接受後固定同一carrier ID，後續改其內容；重複請求不建立副本，已承諾的新舊控制不刪除。每請求最多20條新增規則，64KiB carrier；若實際provider預算/祖先核驗不足，保留現行設定、正常清冊可繼續，不能視為新增成功。
+- 僅供私人試運行及新作品歸屬準備；既有或新公開placement權限不由此授予，publicWritesEnabled=true不執行此更新。不提供撤銷/更名/搬移既有規則或公開範圍變更，尚需正式可維護授權接線。沒有真實GAS/Drive更新carrier執行，AI無法從connector直接讀Script Properties，套用狀態須於部署後透過health/實際新舊私有控制及同步成果核驗；不能僅憑兩份高revision文件存在判斷active已切換。
+- 23項新增整合回歸包含真實既有dispatcher對新資料夾未來章節生成路徑、兩次連續更新、中斷恢復、舊設定保留、權限/祖先/碰撞/資料竄改及不授予公開。原56批1771/1771重跑；新1794/1794；提交後三分檔再次讀回、兩變動模組逐字比對、真SHA256和1794/1794重新通過。源碼只有install.gs、runtime.gs及verifier變動，43個其他runtime模組不變，0模組刪除、manifest相同。V8直接執行verifier，未跑Node CLI或真實GAS，重用原固定未變動生成模組。
+- 證據 acceptance_57_private_route_refresh.json；私人隔離指引 DEPLOY_PRIVATE_57.md。V3仍正式、V6 PARTIAL、未部署；未修改Drive原件、正式trigger、小說Canon、OAuth或公開授權，額外NT$0。剩餘正式雙向授權/運行接線、全核定範圍閱讀更新、真實雲端驗收及切換。
+
+## 第五十六批｜根目錄原生閱讀與現行私人控制防回流（歷史隔離候選；未正式切換）
 
 固定源碼 `74329820b757990a24a8d24672fe5393629c97fd`、建置 `cb3c1e9aa3936be2e053c26827caa5fb6f37ac5f`、45模組、1536091 UTF16 units、標準 Code.gs SHA256 `fc242310e7fef1b8ff5a49e10b4cfa1817aba615e6a8ec20cdb58a403df2dae1`。
 
