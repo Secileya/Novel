@@ -373,6 +373,14 @@
             "Drive-visible current navigation and exact final user-visible mirror chain",
             "Actual independent V3 cutover"
           ]
+        },
+        {
+          "baseCommit": "ca333627ec5661ba7d1483e5ef743007e15e8444",
+          "status": "OFFLINE_FRESH_GENERATION_CAPACITY_GATE",
+          "checks": 5,
+          "remaining": [
+            "Actual account quota and GAS generation throughput"
+          ]
         }
       ]
     },
@@ -543,10 +551,25 @@
     {
       "id": "B08",
       "title": "Latency",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_QUEUE_OBSERVATION_TELEMETRY_OFFLINE",
       "closeWhen": "Measure new/edit both directions through raw and index/volumes, including backlog and quota; set acceptable latency target before test, no five-minute trigger equivalence.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "baseCommit": "ca333627ec5661ba7d1483e5ef743007e15e8444",
+          "status": "QUEUE_LATENCY_INSTRUMENTED_NOT_LIVE_MEASURED",
+          "checks": 7,
+          "basis": "Queue observed job fingerprint, not original provider event time",
+          "proposedTargets": {
+            "idleNewOrEditRawMinutes": 30,
+            "idleReadingIndexMinutes": 60,
+            "backlogNewOrEditRawMinutes": 60
+          },
+          "remaining": [
+            "Actual source event to current destination and index end-to-end timing with provider quotas; targets provisional, not measured"
+          ]
+        }
+      ]
     },
     {
       "id": "B09",

@@ -79,3 +79,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## B10 私人長文分頁
 超過256KiB、20MiB以內已驗證原件，沿既有private route reading lane自動進入精確分頁。分段最多128Ki UTF-16 units及2000實體換行，保留CRLF及surrogate pair，極長行可跨頁；每頁以既有reserved ID intent/receipt存放，所有頁有歷史讀回收據才產生EDITION入口，PAGE不單獨列入作品索引。入口明示非同時fresh readback；暫無實際GAS/視覺/AI驗收。焦點8項，整合CI及耐久page regression待核。
+
+## B04/B08 容量與時間
+每次家庭代際尚有檔案待寫時，讀取新鮮 Drive quota，依剩餘未收據的檔案、128MiB私人保全保留與最少8MiB額外日誌餘裕檢查；不足/未知不進行新寫入，不刪舊版。B08 在實際耐久DRIVE/MIRROR隊列記錄首次觀察job fingerprint與首次byte/reading收據時間，保留第一次不被日常重驗覆寫；健康輸出無來源ID或路徑，明示QUEUE_OBSERVED_NOT_SOURCE_EVENT及endToEndVerified:false。7項時間/5項容量焦點通過。暫定驗收目標空閒新檔或修改原件30分鐘、閱讀索引60分鐘、積壓中新檔原件60分鐘，尚未在真實GAS量測，也非承諾。

@@ -135,6 +135,24 @@ function v6FamilyNext04(plan,head,receipts){
  for(let i=0;i<grants.length;i++){const r=receipts[i];if(!r){if(missing<0)missing=i;continue;}if(missing>=0||!v6FamilyReceiptMatches04(grants[i],r)||seen.has(r.id))throw Error("V6_FAMILY_RECEIPT_SEQUENCE");seen.add(r.id);}
  return {grants,next:missing<0?grants.length:missing,verifyBeforeNavigation:missing===grants.length-1,allPlaced:missing<0};
 }
+function v6FamilyCapacity04(plan,next,quota,margin=128*1024*1024){
+ const num=x=>typeof x==="string"&&/^[0-9]+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):null;
+ if(!plan||!Array.isArray(plan.files)||!Number.isSafeInteger(next)||next<0||next>plan.files.length||margin!==128*1024*1024||plan.files.some(x=>!Number.isSafeInteger(x.bytes)||x.bytes<1))throw Error("V6_FAMILY_CAPACITY_INPUT");
+ const remainingBytes=plan.files.slice(next).reduce((a,x)=>a+x.bytes,0),overhead=Math.max(8*1024*1024,Math.ceil(remainingBytes*.25)),plannedBytes=remainingBytes+margin+overhead;
+ if(!Number.isSafeInteger(plannedBytes))throw Error("V6_FAMILY_CAPACITY_SIZE");
+ const limit=num(quota?.limit),usage=num(quota?.usage),freeBytes=limit!==null&&usage!==null&&limit>=usage?limit-usage:null;
+ return {status:freeBytes===null?"FAMILY_CAPACITY_UNKNOWN_REVIEW":freeBytes<plannedBytes?"FAMILY_CAPACITY_REVIEW":"FAMILY_CAPACITY_SUFFICIENT",remainingBytes,remainingFiles:plan.files.length-next,reserveBytes:margin+overhead,plannedBytes,freeBytes,overall:"PARTIAL",releaseAuthorized:false};
+}
+function testV6FamilyCapacity04(){
+ const t=[],ok=(n,v)=>{if(!v)throw Error(n);t.push(n)},p={files:[{bytes:1000},{bytes:2000},{bytes:3000}]},margin=128*1024*1024,base=margin+8*1024*1024;
+ const run=(n,q)=>v6FamilyCapacity04(p,n,q);
+ ok("first generation capacity includes all remaining files and reserve",run(0,{limit:String(base+6000),usage:"0"}).status==="FAMILY_CAPACITY_SUFFICIENT");
+ ok("one byte insufficient blocks generation",run(0,{limit:String(base+5999),usage:"0"}).status==="FAMILY_CAPACITY_REVIEW");
+ ok("restart counts only not-yet-receipted files and never refunds previous storage",run(1,{limit:String(base+7000),usage:"2000"}).status==="FAMILY_CAPACITY_SUFFICIENT"&&run(1,{limit:String(base+7000),usage:"2001"}).status==="FAMILY_CAPACITY_REVIEW");
+ ok("unknown and invalid storage quota fail closed",run(0,{}).status==="FAMILY_CAPACITY_UNKNOWN_REVIEW"&&run(0,{limit:"1",usage:"2"}).status==="FAMILY_CAPACITY_UNKNOWN_REVIEW");
+ ok("completed generation does not claim release",!run(3,{limit:String(base),usage:"0"}).releaseAuthorized);
+ return t;
+}
 function novelV6FamilyGenerationLane04_(cfg,budget,atomic,journal){
  const p=PropertiesService.getScriptProperties(),b=cfg.bindings,raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),active=p.getProperty(V6_PRIVATE_CONTROL_ACTIVE),codec=v6FamilyGasCodec04(),same=(x,y)=>NovelV5Store.canonical(x)===NovelV5Store.canonical(y);
  const out=(status,extra={})=>({status,overall:"PARTIAL",releaseAuthorized:false,...extra});
@@ -166,6 +184,9 @@ function novelV6FamilyGenerationLane04_(cfg,budget,atomic,journal){
   journal.lock(()=>{const t=readControl();if(!t||t.digest!==table.digest||!sourceCurrent())throw Error("V6_FAMILY_INPUT_CHANGED");const key="NOVEL_V6_FAMILY_LATEST_04",text=JSON.stringify(witness);p.setProperty(key,text);if(p.getProperty(key)!==text)throw Error("V6_FAMILY_LATEST_READBACK");});
   return out("FAMILY_GENERATION_READBACK_VERIFIED",{volumeCount:plan.volumeCount,verifiedFiles:receipts.length,destinationVerified:true});
  }
+ const quota=novelV5Call_("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota,capacity=v6FamilyCapacity04(plan,next.next,quota,cfg.privatePreservationMarginBytes);
+ if(!sourceCurrent())return out("FAMILY_SOURCE_ADVANCED");
+ if(capacity.status!=="FAMILY_CAPACITY_SUFFICIENT")return out(capacity.status,{remainingBytes:capacity.remainingBytes,remainingFiles:capacity.remainingFiles,destinationVerified:false});
  if(next.verifyBeforeNavigation&&!io.verifyFamilySet04(next.grants.slice(0,-1),receipts.slice(0,-1),sourceCurrent,next.grants.at(-1)))return out("FAMILY_PRE_NAVIGATION_REVIEW",{destinationVerified:false});
  const g=next.grants[next.next],bytes=nsGitBytes_(g.blob);
  if(bytes.length!==g.bytes||codec.sha256(bytes)!==g.sha256||!sourceCurrent())return out("FAMILY_SOURCE_ADVANCED");
