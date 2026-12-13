@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "batch": 67,
+  "status": "OFFLINE_PACKAGE_ASSEMBLED_AND_VERIFIED_NOT_DEPLOYED",
+  "source": "053509639d169c73dc79eef42a4b02a30106d2cc",
+  "runtimeTests": 2024,
+  "packageTests": 22,
+  "totalOfflineChecks": 2046,
+  "modules": 45,
+  "codeSha256": "952d1480c2921acf1c8484149f4d1fc867d768656f6dfecc6b22309307832336",
+  "output": {
+    "status": "OFFLINE_PACKAGE_WRITTEN",
+    "files": 8,
+    "tests": 2024,
+    "source": "053509639d169c73dc79eef42a4b02a30106d2cc",
+    "sha256": "952d1480c2921acf1c8484149f4d1fc867d768656f6dfecc6b22309307832336",
+    "deployed": false
+  },
+  "files": [
+    {
+      "name": "Code1.gs",
+      "sha256": "fbd69866bf65efe89ae54ea01b3a3edf59b47630de77c3af2b5c625d2b321367",
+      "utf8Bytes": 462390
+    },
+    {
+      "name": "Code2.gs",
+      "sha256": "5318769eaf12448cfcd52d24a6c6fa2523f4897bf6daf183b90e7ee1b478da34",
+      "utf8Bytes": 558209
+    },
+    {
+      "name": "Code3.gs",
+      "sha256": "25751ce6b87b7995f2df95793949804988974096bdd2f4641b75fdc61ad6ccce",
+      "utf8Bytes": 680747
+    },
+    {
+      "name": "appsscript.json",
+      "sha256": "7b608a94d4f756d705a6a1dd31c05a6fa7c719091f88aef79341f8d40f8416c2",
+      "utf8Bytes": 447
+    },
+    {
+      "name": "import.json",
+      "sha256": "6561e0bb7f115d7a2c1a3a8dd180ba9b8c29c739018016c8aaef9b70f8630f18",
+      "utf8Bytes": 1755368
+    },
+    {
+      "name": "INSTALL.md",
+      "sha256": "f27393625eccfcf8573d2656048288a1fd348b73b37c0ffb7a68a3be63896c36",
+      "utf8Bytes": 3706
+    },
+    {
+      "name": "acceptance.json",
+      "sha256": "3046cd65c92c5ee8e512a7f43ce263d9e147837aed1516bde9f994ed74694373",
+      "utf8Bytes": 4418
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "sha256": "66db97d201018b03bf038dd34f407e8abacf07225d66dc380eeec05076854b11",
+      "utf8Bytes": 544
+    }
+  ],
+  "method": "Pinned candidate read back; generated source reassembled and all 45 baseline modules individually compared, changed runtime exact; full runtime regression and package assembly/write/readback in V8 with mock filesystem; Node CLI wrapper not executed because local network unavailable. Import payload generated in memory; not uploaded as a duplicate multi-MB artifact.",
+  "liveAcceptance": "PENDING"
+}
