@@ -3,7 +3,7 @@
  * Run: node tools/novel_sync_v6/verify_isolated.cjs [expected Code.gs SHA256]
  * Rebuild from current repository sources, compare exact generated text,
  * then run the current related regression suite. Never deploys or writes Drive. */
-function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource){
+function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,auditDeps){
  if(!Array.isArray(parts)||parts.length!==3||!Array.isArray(modules)||typeof digest!=="function")throw Error("V6_VERIFY_INPUT");
  let source=null;
  const bodies=parts.map((s,i)=>{
@@ -27,7 +27,19 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource){
   shared:"testV6SharedInventory("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",sharedRuntime:"testV6SharedRuntime(createV6Runtime)",ruleInventory:"runRuleInventoryTests(createRuleInventory,NovelV5Drive,NovelV5Ledger,NovelRuleUpgrade)",
   visible:"testV6SharedVisibility("+S+",NovelV5Ledger,NovelV5Drive,createRuleInventory(NovelV5Drive,"+C+"))",visibleRuntime:"testV6VisibleRuntime(createV6Runtime)",sharedPreservation:"testV6SharedPreservation("+S+")",sharedPreservationRuntime:"testV6SharedPreservationRuntime(createV6Runtime)",sharedReceiptReview:"testV6SharedReceiptReview("+S+")",officePackage:"testV6OfficePackage()",binaryStage:"testV6BinaryStageAudit()",nativeCopyCandidate:"testV6NativeCopyCandidate("+S+")",nativeCandidateTransport:"testV6NativeCandidateTransport()",nativeCandidateArtifact:"testV6NativeCandidateArtifact("+S+")",nativePreservation:"testV6NativePreservation(inspectV6NativeDocument,createV6NativePreservation,buildV6NativeJournal,"+S+")",nativeEvidence:"testV6NativeEvidence(createV6NativeEvidence,inspectV6NativeDocument,v6NativeEvidencePlan)",evidenceJournal:"testV6EvidenceJournal(buildV6NativeEvidenceJournal,"+S+")",gasPrivateIO:"runV6GasPrivateIOTests(createV6GasPrivateIO)",formatPolicy:"runV6FormatTests(createV6FormatPolicy)",sharedNativeEvidence:"testV6SharedNativeEvidence("+S+")",sharedEvidenceBundle:"testV6SharedEvidenceBundle("+S+")",sharedEvidenceCoverage:"testV6SharedEvidenceCoverage("+S+")",readingStatic:"testV6ReadingStaticQuality()",reading:"testV6Reading(createV6Reading)",githubReading:"testV6GithubReading(createV6GithubReading)",githubReadingPublisher:"testV6GithubReadingPublisher(createV6GithubReadingPublisher,createV6GithubReading)",readingPolicy:"testV6GithubReadingPolicy(readV6GithubReadingProfile,createV6GithubReading())",readingPaging:"testV6ReadingPaging(createV6GithubReading)",pagedPublisher:"testV6PagedReadingPublisher(createV6GithubReadingPublisher,createV6GithubReading,buildV6PlacementJournal,"+S+")",readingStore:"testV6ReadingStore(createV6ReadingStore,buildV6ReadingJournal,"+S+")",readingIndex:"testV6ReadingIndex()",nativeReading:"testV6NativeReading()",nativeReadingEvidence:"testV6NativeReadingEvidence("+S+")",nativeReadingPersistence:"testV6NativeReadingPersistence("+S+")",nativeReadingList:"testV6NativeReadingList()",nativeReadingSchedule:"testV6NativeReadingSchedule("+S+")",nativeReadingRealShape:"testV6NativeReadingRealShape()",nativeReadingFollowOwners:"testV6NativeReadingFollowOwners("+S+")",readingEntry:"testV6ReadingEntry("+S+")",installPrivate:"testV6InstallPrivate("+S+")",installAcceptance:"testV6InstallAcceptance("+S+")",pauseRuntime:"testV6PauseRuntime()",placementFull:"runV6PlacementTests(createV6Placement,createV6ScopeAuthority())",placementJournalFull:"runV6PlacementJournalTests(buildV6PlacementJournal,"+S+")",freshLegacyBinding:"testV6FreshLegacyBinding("+S+")",freshDiscovery:"testV6FreshDiscovery("+S+")",privateControlInstall:"testV6PrivateControlInstall("+S+")",reviewCarrier:"testV6ReviewCarrier("+S+")",capacityCredit:"testV6CapacityCredit()",exactRawScope:"testV6ExactRawScope()",fixedArchive48:"testV6FixedArchive48("+S+")",privateStart49:"testV6PrivateStart49("+S+")",preservationMargin49:"testV6PreservationMargin49()",readingProbe50:"testV6ReadingProbe50()",releaseAssessment51:"testV6ReleaseAssessment51()",reverseMatch54:"testV6ReverseMatch54("+S+")"
  };
- const run=new Function(code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(),counts={};
+ Object.assign(tests,{
+  gitWriter:"testV6GitWriter(createV6GitWriter)",
+  gitPlacement:"testV6GitPlacementIO(createV6GitPlacementIO,createV6GitWriter,createV6Placement(),buildV6PlacementJournal,"+S+")",
+  conflictGit:"testV6ConflictGitPlacement(createV6GitPlacementIO,createV6GitWriter,createV6Placement(),buildV6PlacementJournal,"+S+",createV6ScopeAuthority())",
+  scopeAuthority:"testV6ScopeAuthority(createV6ScopeAuthority)",
+  publicationControl:"testV6PublicationControl(createV6PublicationControl,createRuleCore(),createV6FormatPolicy(),createV6ScopeAuthority(),createV6Placement(),buildV6ClaimIndex)"
+ });
+ // The existing pipeline regression uses two intentionally offline-only audit helpers.
+ if(auditDeps!==undefined){
+  if(typeof auditDeps?.audit!=="function"||typeof auditDeps?.mirror!=="function")throw Error("V6_VERIFY_AUDIT_DEPENDENCIES");
+  tests.pipeline="runV6PipelineTests(createV6Pipeline,createV6FormatPolicy(),createV6PrivateTransfer(),createV6Placement(),"+S+",buildV6TransferJournal,createRuleCore(),audit,mirror)";
+ }
+ const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}
   const n=Array.isArray(result)?result.length:result?.passed;
@@ -44,7 +56,7 @@ if(require.main===module){
  const data=Object.fromEntries(MODULES.map(p=>[p,fs.readFileSync(path.join(root,p),"utf8")]));
  const built=buildV6(data,digest);
  if(process.argv[2]!==undefined&&process.argv[2]!==built.sha256)throw Error("V6_VERIFY_EXPECTED_SOURCE_HASH");
- const report=verifyV6Generated(parts,MODULES,digest,built.sha256);
+ const report=verifyV6Generated(parts,MODULES,digest,built.sha256,undefined,{audit:require("../novel_sync_v5/rule_bidirectional_audit.js").auditRuleBothWays,mirror:require("../novel_sync_v5/mirror_inventory_diff.cjs").auditInventory});
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,"isolated_build","appsscript.json"),"utf8"));
  if(JSON.stringify(manifest)!==JSON.stringify(built.manifest))throw Error("V6_VERIFY_MANIFEST");
  console.log(JSON.stringify(report,null,2));
