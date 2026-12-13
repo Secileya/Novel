@@ -1,6 +1,21 @@
 # V6 隔離建置候選｜未部署
 
-## 第五十五批｜修復首次安裝阻塞、核心功能回歸（現行隔離候選；未正式切換）
+## 第五十六批｜根目錄原生閱讀與現行私人控制防回流（現行隔離候選；未正式切換）
+
+固定源碼 `74329820b757990a24a8d24672fe5393629c97fd`、建置 `cb3c1e9aa3936be2e053c26827caa5fb6f37ac5f`、45模組、1536091 UTF16 units、標準 Code.gs SHA256 `fc242310e7fef1b8ff5a49e10b4cfa1817aba615e6a8ec20cdb58a403df2dae1`。
+
+| 分檔 | Git blob | UTF16 units |
+|---|---|---:|
+| Code1.gs | 190252adc39d20bd5d9cf9f4d9dafbeadf93ae04 | 444814 |
+| Code2.gs | 1055921a8d8c39b0859806f48b3f26c8a2e30d2c | 479536 |
+| Code3.gs | a8f9c3c3bd8b05b852d5b25a8579c8ed06cecf76 | 612001 |
+
+- 實際源碼確認原生閱讀的 continuing-owner adapter 把 My Drive 根 ID 同時用於來源物件及父目錄禁止清單，會拒絕即使已精確批准、位於根層的 Google Docs。修正分開來源及父層驗證，只允許已批准的根層文件；根本身、錯父、受管理資料夾及權限變更仍拒絕。未自動批准來源或啟用閱讀排程。
+- 安裝完成後的有效 route/jobs 為新 ID，舊安裝 binding 保留。原共用排除函式只明列舊 binding 及 carrier；現追加經完整 active/pending receipt 驗證的新 route/jobs 與控制目錄 ID，避免控制物件被移動後進入同步清單；缺失或不一致收據 fail-closed。公開 placement adapter 重用相同排除函式，不變更公開授權。
+- 修改3個既有 runtime 模組、42個不變、0模組刪除、manifest 完全一致。原固定55批1762/1762重新執行，新增9項針對缺陷的回歸，建置1771/1771；提交後三分檔讀回、變動模組與固定源碼逐字核對、SHA256及全部1771/1771再次通過。使用 V8 直接執行 verifier，未跑 Node CLI 或 GAS。證據 acceptance_56_root_reading_and_active_controls.json。
+- 私人隔離部署指引 DEPLOY_PRIVATE_56.md。此版仍未部署、未啟用新閱讀/公開範圍或正式切換；未改 V3、正式 trigger、Drive、小說 Canon、OAuth，額外 NT$0。剩餘核心：正式雙向授權/控制更新、核定作品自動歸檔及閱讀啟用接線、實際雲端驗收與切換。不得把修正或測試數量當全庫完成。
+
+## 第五十五批｜修復首次安裝阻塞、核心功能回歸（歷史隔離候選；未正式切換）
 
 固定源碼 `8ea5e5959a85d153f5fd40869b09952bfcd8d3ce`，固定建置 `43f3a51a72bea6c0c358320e701607324832f369`；45模組、1532013 UTF16 units，標準 Code.gs SHA256 `803949b35d58277661f5e430f4e1a460f5094e3858ab60e5c0e653ab4e587448`。只修改 install.gs 首次安裝 property 白名單及8個測試，verify_isolated.cjs 納入既有核心寫入、衝突、公開範圍及管線測試。實際比對54→55源碼提交僅這兩檔變動，44其他 runtime 模組及manifest不變，0模組刪除。
 
