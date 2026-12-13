@@ -600,7 +600,8 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   }
   if(g.privateOnly===true)return {privateApproved:true,unclassifiedPrivateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId};
   const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
-  if(route.status!=="ROUTED")return null;
+  if(route.status!=="ROUTED"||!v6DiscoveredRouteCurrent02(createRuleCore(),table.rules.find(x=>x.key===route.routeKey),bind.rootId,folders,m,av))return null;
+  if(route.routeKey.startsWith("auto02_")&&g.publicPlacementRequested===true)return null;
   if(g.autoRouteKey!==undefined){const p=Array.isArray(t.autoDrive)&&t.autoDrive.find(x=>x.routeKey===g.autoRouteKey);const plan=createV6FormatPolicy().plan(meta,route);if(!p||p.privateApproved!==true||p.routeRevision!==route.revision||route.routeKey!==g.autoRouteKey||route.revision!==g.autoRouteRevision||m.version!==g.sourceVersion||(cfg.scopedPublication58===true?p.publicPlacementRequested!==false:cfg.publicWritesEnabled===true?p.publicPlacementRequested!==g.publicPlacementRequested:typeof p.publicPlacementRequested!=="boolean")||!p.representations.includes(g.representation)||plan.status!=="PLANNED"||!plan.representations.some(x=>x.key===g.representation&&x.path===g.autoPath))return null;}
   if(cfg.scopedPublication58===true&&g.publicPlacementRequested===true){
    if(cfg.publicWritesEnabled!==true||g.autoRouteKey===undefined)return null;
@@ -694,6 +695,26 @@ function v6PrivateUserClaimLedger63(ledger){
 function v6PrivateUserObservation63(o){
  return o?.privateUserScopeOnly===true&&o.sharedRosterEmpty===false&&Number.isSafeInteger(o.sharedRosterCount)&&o.sharedRosterCount>0&&o.sharedRosterCount<=2000;
 }
+/* B02: a discovered route is tied to the full reviewed folder lineage, not
+ * just the leaf folder's immediate parent. Used for scheduling and live grants. */
+function v6DiscoveryAnchorValid02(rule,root){
+ const marked=typeof rule?.key==="string"&&rule.key.startsWith("auto02_");
+ if(!marked)return rule?.discoveryAnchor===undefined;
+ const a=rule.discoveryAnchor,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),name=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".");
+ return rule.kind==="folder"&&rule.key==="auto02_"+rule.sourceId&&Array.isArray(a)&&a.length>=1&&a.length<=32&&new Set(a.map(x=>x?.id)).size===a.length&&a.every((x,n)=>x&&Object.keys(x).sort().join(",")==="id,name,parentId"&&id(x.id)&&x.id!==root&&name(x.name)&&id(x.parentId)&&x.parentId===(a[n+1]?.id||root))&&a[0].id===rule.sourceId&&a[0].name===rule.sourceName&&a[0].parentId===rule.parentId&&rule.destination.startsWith("小說/")&&rule.destination.includes("/Drive來源保全_非正史/")&&rule.edition==="unselected"&&rule.descendants==="preserve";
+}
+function v6DiscoveryDerivedName02(name){return typeof name!=="string"||/閱讀分卷|衍生閱讀|核驗清冊|同步維護|^NOVEL_V[56](?:_|$)/i.test(name);}
+function v6DiscoveredRouteCurrent02(core,rule,root,folders,source=null,artifactView=null){
+ if(!v6DiscoveryAnchorValid02(rule,root))return false;
+ if(!rule.key.startsWith("auto02_"))return true;
+ const good=(m,folder)=>{const o=m?.originMeta||m,t=o?.tags||m?.appProperties||{};return m&&(!folder||m.mime==="application/vnd.google-apps.folder")&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!m.driveId&&m.parents?.length===1&&!Object.keys(t).some(k=>/^novelV[56]/.test(k))&&!core.managedArtifact({...m,originMeta:{...o,tags:t}},artifactView)&&!v6DiscoveryDerivedName02(m.name);};
+ if(!rule.discoveryAnchor.every(a=>{const f=folders[a.id];return good(f,true)&&f.id===a.id&&f.name===a.name&&f.parents[0]===a.parentId;}))return false;
+ if(!source)return true;
+ if(!good(source,false))return false;
+ let k=source.parents[0];const seen=new Set([source.id]);while(k!==rule.sourceId){if(k===root||seen.has(k)||seen.size>=32||!good(folders[k],true)||folders[k].id!==k)return false;seen.add(k);k=folders[k].parents[0];}
+ return true;
+}
+
 function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded,context=null){
  const original=snapshot&&snapshot.ledger,root=snapshot?.binding?.rootId,mirror=snapshot?.binding?.mirrorId,privateScope=v6PrivateUserObservation63(snapshot?.observed);
  if(!original||original.phase!=="LIVE"||original.complete!==true||original.rosterRefreshRequired||original.scope!=="user"||!snapshot.observed||snapshot.observed.inventoryRevision!==original.revision||snapshot.observed.epoch!==original.epoch||snapshot.observed.sharedRosterEmpty!==true&&!privateScope||!root||!mirror||!Array.isArray(policy)||policy.length>1000)throw Error("V6_AUTO_DRIVE_SNAPSHOT");
@@ -721,6 +742,8 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded,contex
   const route=core.resolve(routes,r,folders),p=active.get(route.routeKey);
   if(route.status!=="ROUTED"){hold(route.status);continue;}
   if(!p){hold("ROUTE_NOT_PRIVATE_APPROVED");continue;}
+  if(!v6DiscoveredRouteCurrent02(core,routes.rules.find(x=>x.key===route.routeKey),root,folders,r,snapshot.artifactView)){hold("DISCOVERED_ROUTE_LINEAGE_REVIEW");continue;}
+  if(route.routeKey.startsWith("auto02_")&&p.publicPlacementRequested!==false){hold("DISCOVERED_ROUTE_PUBLIC_REVIEW");continue;}
   const plan=format.plan(r,route);
   if(plan.status!=="PLANNED"){hold("FORMAT_REVIEW");continue;}
   for(const rep of plan.representations){
@@ -753,7 +776,7 @@ function v6ScopedPublicationJobs58(routes,scope,snapshot,jobs){
  }
  return jobs.map(j=>{
   const out=privateJob(j),r=byRoute.get(j.autoRouteKey),m=rows[j.sourceId],mime=j.representation==="NATIVE_TEXT"?"text/plain":j.representation==="NATIVE_DOCX"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":m?.mime,binary=v6ExactBinaryType59(j.representation,mime);
-  if(!r||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!(binary||["RAW","NATIVE_TEXT"].includes(j.representation)&&textMimes.has(mime))||typeof j.autoPath!=="string")return out;
+  if(!r||r.key.startsWith("auto02_")||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!(binary||["RAW","NATIVE_TEXT"].includes(j.representation)&&textMimes.has(mime))||typeof j.autoPath!=="string")return out;
   const ancestors=[],seen=new Set([m.id]);let id=m.parents?.[0];while(id!==root){if(!id||seen.has(id)||seen.size>32)return out;seen.add(id);const a=rows[id];if(!a||a.mime!=="application/vnd.google-apps.folder"||a.parents?.length!==1)return out;ancestors.push(a);id=a.parents[0];}
   const matchesSource=x=>x.kind==="file"?x.sourceId===m.id:ancestors.some((a,n)=>a.id===x.sourceId&&(x.descendants||n===0));
   if(denies.some(matchesSource))return out;
@@ -1475,7 +1498,7 @@ function novelV6NativeLane_(cfg,budget,atomic,readingOnly=false){
   let route=null;
   if(job.autoRouteKey!==undefined){
    const g=p.auto.find(x=>x.routeKey===job.autoRouteKey);route=core.resolve(routes,m,folders);
-   if(!g||g.routeRevision!==job.autoRouteRevision||route.status!=="ROUTED"||route.routeKey!==g.routeKey||route.revision!==g.routeRevision||g.captureImages!==job.captureImages||g.captureRevisionExports!==job.captureRevisionExports)return null;
+   if(!g||g.routeRevision!==job.autoRouteRevision||route.status!=="ROUTED"||!v6DiscoveredRouteCurrent02(core,routes.rules.find(x=>x.key===route.routeKey),target.rootId,folders,m,view)||route.routeKey!==g.routeKey||route.revision!==g.routeRevision||g.captureImages!==job.captureImages||g.captureRevisionExports!==job.captureRevisionExports)return null;
   }
   return {privateApproved:true,revision:table.revision,sourceParentId:job.sourceParentId,...(readingOnly&&route?{route,routes}: {})};
  }
