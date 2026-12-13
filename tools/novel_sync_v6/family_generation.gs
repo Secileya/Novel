@@ -46,7 +46,7 @@ function v6FamilyPlan04(head,tree,readBytes,codec){
  const readme=entry(V6_FAMILY_VOLUMES_04+"README.md",80000),readmeBytes=read(readme);
  const files=[{sourcePath:master.path,blob:master.sha,bytes:master.size,sha256:codec.sha256(raw)},...pieces,{sourcePath:readme.path,blob:readme.sha,bytes:readme.size,sha256:codec.sha256(readmeBytes)},{sourcePath:nav.path,blob:nav.sha,bytes:nav.size,sha256:codec.sha256(navBytes)}];
  check(files.every(f=>hex(f.sha256)),"DIGEST");
- const generation=codec.sha256(codec.encode(JSON.stringify(files)));check(hex(generation),"GENERATION");
+ const generation=v6FamilyGenerationDigest04(files,codec);check(hex(generation),"GENERATION");
  return {status:"FAMILY_GIT_GENERATION_VERIFIED",head,tree:tree.sha,familyTree:familyTree.sha,masterBlob:master.sha,masterBytes:raw.length,volumeCount:count,indexBlob:idx.sha,indexedFiles:indexed.size,historicalVolumes:old.length,generation,files,coverage:summary,destinationVerified:false,releaseAuthorized:false};
 }
 function v6FamilyGasCodec04(){
@@ -89,6 +89,8 @@ function testV6FamilyPlan04(){
  let f=fixture(),p=f.run();
  ok("exact full source and generation validated",p.volumeCount===2&&p.masterBytes===6&&p.files.length===5&&p.historicalVolumes===5&&!p.destinationVerified&&!p.releaseAuthorized&&p.files.at(-1).sourcePath===V6_FAMILY_NAV_04);
  ok("generation deterministic",f.run().generation===p.generation);
+ const sorted=x=>Array.isArray(x)?x.map(sorted):x&&typeof x==="object"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sorted(x[k])])):x;
+ ok("persisted canonical key order preserves generation",v6FamilyPlanStored04(JSON.parse(JSON.stringify(sorted(p))),{truncated:false,tree:f.entries},codec));
  f=fixture();f.entries.push(f.entries[0]);ok("duplicate tree path refused",fail(f.run));
  f=fixture();f.entries.splice(f.entries.findIndex(e=>e.path.endsWith("_002.md")),1);f.index();ok("missing volume refused",fail(f.run));
  f=fixture();let e=f.entries.find(e=>e.path.endsWith("_002.md"));f.replace(e.path,decode(f.read(e.sha)).replace(/def$/,"XYZ"));ok("changed payload with matching index still refused",fail(f.run));
@@ -109,11 +111,12 @@ function v6FamilyFileTarget04(generation,sourcePath){
  if(sourcePath!==V6_FAMILY_MASTER_04&&!(sourcePath===V6_FAMILY_VOLUMES_04+name&&/^(?:01_最新版閱讀分卷_\d{3}\.md|00_最新版閱讀導航\.md|README\.md)$/.test(name)))return null;
  return V6_FAMILY_VOLUMES_04+"V6_代際_"+generation+"/"+name;
 }
+function v6FamilyGenerationDigest04(files,codec){return codec.sha256(codec.encode(JSON.stringify(files.map(f=>[f.sourcePath,f.blob,f.bytes,f.sha256]))));}
 function v6FamilyPlanStored04(p,tree,codec){
  if(!p||p.status!=="FAMILY_GIT_GENERATION_VERIFIED"||!Array.isArray(p.files)||!Number.isSafeInteger(p.volumeCount)||p.volumeCount<1||p.volumeCount>999||p.files.length!==p.volumeCount+3||tree?.truncated!==false||!Array.isArray(tree.tree))return false;
  const m=new Map(tree.tree.map(e=>[e.path,e]));if(m.size!==tree.tree.length||m.get(V6_FAMILY_ROOT_04)?.sha!==p.familyTree||m.get(V6_FAMILY_INDEX_04)?.sha!==p.indexBlob)return false;
  const expected=[V6_FAMILY_MASTER_04,...Array.from({length:p.volumeCount},(_,i)=>V6_FAMILY_VOLUMES_04+"01_最新版閱讀分卷_"+String(i+1).padStart(3,"0")+".md"),V6_FAMILY_VOLUMES_04+"README.md",V6_FAMILY_NAV_04];
- return p.files.every((f,i)=>{const e=m.get(f.sourcePath);return f.sourcePath===expected[i]&&e?.type==="blob"&&e.mode==="100644"&&e.sha===f.blob&&e.size===f.bytes&&/^[a-f0-9]{64}$/.test(f.sha256)&&!!v6FamilyFileTarget04(p.generation,f.sourcePath);})&&p.files[0].blob===p.masterBlob&&p.files[0].bytes===p.masterBytes&&codec.sha256(codec.encode(JSON.stringify(p.files)))===p.generation;
+ return p.files.every((f,i)=>{const e=m.get(f.sourcePath);return f.sourcePath===expected[i]&&e?.type==="blob"&&e.mode==="100644"&&e.sha===f.blob&&e.size===f.bytes&&/^[a-f0-9]{64}$/.test(f.sha256)&&!!v6FamilyFileTarget04(p.generation,f.sourcePath);})&&p.files[0].blob===p.masterBlob&&p.files[0].bytes===p.masterBytes&&v6FamilyGenerationDigest04(p.files,codec)===p.generation;
 }
 function v6FamilyGrant04(plan,row,head){
  const path=v6FamilyFileTarget04(plan.generation,row.sourcePath);if(!path)throw Error("V6_FAMILY_TARGET");
@@ -160,10 +163,10 @@ function novelV6FamilyGenerationLane04_(cfg,budget,atomic,journal){
   const proof=io.verifyFamilySet04(next.grants,receipts,sourceCurrent);
   if(!proof)return out("FAMILY_DESTINATION_REVIEW",{volumeCount:plan.volumeCount,verifiedFiles:receipts.length,destinationVerified:false});
   const witness={schema:1,generation:plan.generation,head,masterBlob:plan.masterBlob,masterBytes:plan.masterBytes,volumeCount:plan.volumeCount,files:receipts.length,folderId:proof.parentId,navigationId:receipts.at(-1).id,observedAt:Date.now(),historicalOnly:true};
-  atomic(()=>{if(!sourceCurrent())throw Error("V6_FAMILY_INPUT_CHANGED");const key="NOVEL_V6_FAMILY_LATEST_04",text=JSON.stringify(witness);p.setProperty(key,text);if(p.getProperty(key)!==text)throw Error("V6_FAMILY_LATEST_READBACK");});
+  journal.lock(()=>{const t=readControl();if(!t||t.digest!==table.digest||!sourceCurrent())throw Error("V6_FAMILY_INPUT_CHANGED");const key="NOVEL_V6_FAMILY_LATEST_04",text=JSON.stringify(witness);p.setProperty(key,text);if(p.getProperty(key)!==text)throw Error("V6_FAMILY_LATEST_READBACK");});
   return out("FAMILY_GENERATION_READBACK_VERIFIED",{volumeCount:plan.volumeCount,verifiedFiles:receipts.length,destinationVerified:true});
  }
- if(next.verifyBeforeNavigation&&!io.verifyFamilySet04(next.grants.slice(0,-1),receipts.slice(0,-1),sourceCurrent))return out("FAMILY_PRE_NAVIGATION_REVIEW",{destinationVerified:false});
+ if(next.verifyBeforeNavigation&&!io.verifyFamilySet04(next.grants.slice(0,-1),receipts.slice(0,-1),sourceCurrent,next.grants.at(-1)))return out("FAMILY_PRE_NAVIGATION_REVIEW",{destinationVerified:false});
  const g=next.grants[next.next],bytes=nsGitBytes_(g.blob);
  if(bytes.length!==g.bytes||codec.sha256(bytes)!==g.sha256||!sourceCurrent())return out("FAMILY_SOURCE_ADVANCED");
  const r=io.placeFamily04(g,bytes,sourceCurrent);

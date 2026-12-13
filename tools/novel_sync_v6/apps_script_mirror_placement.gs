@@ -112,12 +112,28 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    return {status:"FAMILY_FILE_VERIFIED",receipt:{kind:"FAMILY_GENERATION_FILE",intentKey:key,generation:g.generation,path:g.path,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime,id:m.id,parentId:parent,version:m.version,destinationReadbackVerified:true,destinationLocationVerified:true}};
   });
  }
- function verifyFamilySet04(grants,receipts,guard){
+ function verifyFamilySet04(grants,receipts,guard,pending=null){
   if(!Array.isArray(grants)||!grants.length||grants.length!==receipts?.length||typeof guard!=="function"||!grants.every((g,i)=>v6FamilyReceiptMatches04(g,receipts[i])&&g.path===v6FamilyFileTarget04(g.generation,g.sourcePath)))return null;
   return journal.lock(()=>{
    if(!guard()||!grants.every(g=>g.generation===grants[0].generation)||canonical(control.read(grants[0].path))!==canonical(grants[0]))return null;
    const parent=parentFor(grants[0].path),byId=new Map(receipts.map((r,i)=>[r.id,{r,g:grants[i]}]));
    if(byId.size!==receipts.length||receipts.some(r=>r.parentId!==parent))return null;
+   // Recover the last navigation only through its exact durable create intent.
+   // A lost provider response must not make a valid navigation an unknown extra.
+   if(pending){
+    const g=pending,name=g.path?.split("/").pop();
+    if(g.sourcePath!==V6_FAMILY_NAV_04||g.generation!==grants[0].generation||g.path!==v6FamilyFileTarget04(g.generation,g.sourcePath)||grants.some(x=>x.path===g.path)||canonical(control.read(g.path))!==canonical(g))return null;
+    const key=s.digestText(JSON.stringify(["FAMILY_GENERATION_CREATE",b.writerId,b.mirrorId,g.generation,g.path,g.blob])),j=journal.get(key);
+    if(j){
+     const expected={operation:"FAMILY_GENERATION_CREATE",key,parentId:parent,name,path:g.path,generation:g.generation,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime,objectId:j.objectId};
+     if(canonical(j)!==canonical(expected)||byId.has(j.objectId))return null;
+     if(meta(j.objectId)){
+      const z=readDestination(j.objectId),m=z.meta;
+      if(m.name!==name||m.parents?.length!==1||m.parents[0]!==parent||z.bytes.length!==g.bytes||s.digestBytes(z.bytes)!==g.sha256||git.gitBlob(z.bytes)!==g.blob)return null;
+      byId.set(j.objectId,{g,r:{id:j.objectId,version:m.version,intentKey:key}});
+     }
+    }
+   }
    function listing(){
     let token=null,seen=new Set(),ids=new Set(),items=[];
     for(let i=0;i<32;i++){
@@ -128,7 +144,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
      if(seen.has(p.nextPageToken))return null;token=p.nextPageToken;seen.add(token);
     }return null;
    }
-   const first=listing();if(!first||first.length!==receipts.length)return null;
+   const first=listing();if(!first||first.length!==byId.size)return null;
    for(const m of first){const {r,g}=byId.get(m.id);
     if(!owner(m)||m.version!==r.version||m.name!==g.path.split("/").pop()||m.parents?.length!==1||m.parents[0]!==parent||m.mime!==g.mime||String(m.size)!==String(g.bytes)||m.appProperties?.novelV6Placement!==r.intentKey||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Derived!=="FAMILY_GENERATION"||!ownerPermission(m.id))return null;
    }
@@ -152,13 +168,37 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
   const response=(c,m,bytes)=>({getResponseCode:()=>c,getAllHeaders:()=>({}),getContentText:()=>JSON.stringify(m),getContent:()=>bytes});
   const service={scriptId:()=>"writer",token:()=>"mock",fetch:(u,o)=>{
    f.urls.push(u);if(o.followRedirects!==false)throw Error("redirect");let tail=u.split("/files")[1],k=decodeURIComponent(tail.split("?")[0].slice(1));
-   if(tail.startsWith("?")){if(f.pages){let p=tail.includes("pageToken=")?1:0;return response(200,f.pages[p]);}let q=decodeURIComponent(tail.split("&q=")[1].split("&")[0]);let m=q.match(/^'([^']+)' in parents and trashed = false and name = '(.+)'$/);if(!m)throw Error("query");return response(200,{files:Object.values(f.m).filter(x=>x.parents[0]===m[1]&&x.name===m[2]),incompleteSearch:false});}
+   if(tail.startsWith("?")){if(f.pages){let p=tail.includes("pageToken=")?1:0;return response(200,f.pages[p]);}let q=decodeURIComponent(tail.split("&q=")[1].split("&")[0]);let m=q.match(/^'([^']+)' in parents and trashed = false(?: and name = '(.+)')?$/);if(!m)throw Error("query");return response(200,{files:Object.values(f.m).filter(x=>x.parents[0]===m[1]&&(!m[2]||x.name===m[2])),incompleteSearch:false});}
    if(k.endsWith("/permissions"))return response(200,f.permissions||{permissions:[{type:"user",role:"owner"}]});
    if(k==="root")k="rootid";if(!f.m[k])return response(404,{});
    return response(200,f.m[k],f.bytes[k]);
   },generate:()=>({ids:["reserved"+(++f.seq)]}),create:(m,bytes)=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m,size:String(bytes.length)};f.bytes[m.id]=bytes;return {id:m.id};},createFolder:m=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m};return {id:m.id};},blob:b=>b,digestBytes:()=>H,digestText:()=>H};
   f.service=service;const j={lock:fn=>fn(),get:k=>f.j.get(k),put:(k,v)=>f.j.set(k,v)},budget={call:(l,f)=>f(),http:()=>{},reserve:()=>{}};
   f.io=make(service,b,{read:()=>f.ctrl},j,budget,{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>"b".repeat(40)});return f;
+ }
+ if(journalFactory&&S){
+  function familyFixture(){
+   const f=fixture(),objects=new Map(),heads=new Map();let seq=0;
+   const digest=t=>{let n=2166136261;for(const c of t)n=Math.imul(n^c.charCodeAt(0),16777619);return(n>>>0).toString(16).padStart(8,"0").repeat(8);};
+   const io={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{let id="o"+(++seq);objects.set(id,v);return id;},get:id=>objects.get(id)};
+   const jc={...b,journalFolderId:"journal",allowInitialize:true};
+   const plan={status:"FAMILY_GIT_GENERATION_VERIFIED",familyTree:"c".repeat(40),indexBlob:"d".repeat(40),generation:H,head:"e".repeat(40),destinationVerified:false,releaseAuthorized:false,files:[V6_FAMILY_MASTER_04,V6_FAMILY_NAV_04].map(sourcePath=>({sourcePath,blob:"b".repeat(40),sha256:H,bytes:2}))};
+   const grants=plan.files.map(row=>v6FamilyGrant04(plan,row,plan.head));
+   f.m.family=folder("family","家庭總檔","mirror");f.m.volumes=folder("volumes","05_Gemini_最新版閱讀分卷","family");f.m.gen=folder("gen","V6_代際_"+H,"volumes");
+   f.service.digestText=digest;f.service.digestBytes=bytes=>bytes[0]===1?H:"f".repeat(64);
+   let approved=true;
+   const build=()=>{const j=journalFactory(S,io,jc),adapter=make(f.service,b,{read:p=>approved?grants.find(g=>g.path===p)||null:null},j,{call:(l,f)=>f(),http:()=>{},reserve:()=>{}},{gitBlob:bytes=>bytes[0]===1?"b".repeat(40):"f".repeat(40),currentGitBlob:p=>grants.some(g=>g.sourcePath===p)?"b".repeat(40):null});return {j,adapter};};
+   let {j,adapter}=build();
+   j.lock(()=>j.recordFamilyPlan04(plan));
+   const place=(g=grants[0])=>adapter.placeFamily04(g,[1,2],()=>true);
+   const record=(g,r)=>j.lock(()=>j.recordFamilyReceipt04(g,r));
+   const restart=()=>{({j,adapter}=build());};
+   return {f,plan,grants,place,record,restart,revoke:()=>{approved=false;},get j(){return j;},get adapter(){return adapter;}};
+  }
+  test("family actual adapter and journal restart preserve exact source and reserved identity",()=>{const x=familyFixture(),a=x.place();if(a.status!=="FAMILY_FILE_VERIFIED")throw Error(a.status);x.record(x.grants[0],a.receipt);x.restart();const b=x.place();return b.receipt.id===a.receipt.id&&x.f.writes===1&&x.j.lock(()=>x.j.getFamilyPlan04(x.plan.familyTree,x.plan.indexBlob).generation===x.plan.generation&&x.j.getFamilyReceipts04(x.plan)[0].id===a.receipt.id);});
+  test("family navigation lost response resumes only durable exact bytes",()=>{const x=familyFixture(),a=x.place();x.record(x.grants[0],a.receipt);const create=x.f.service.create;x.f.service.create=(m,b)=>{create(m,b);throw Error("lost response");};if(!fail(()=>x.place(x.grants[1])))return false;x.f.service.create=create;x.restart();const pre=x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]);if(!pre)return false;const n=x.place(x.grants[1]);x.record(x.grants[1],n.receipt);return x.f.writes===2&&!!x.adapter.verifyFamilySet04(x.grants,[a.receipt,n.receipt],()=>true);});
+  test("family unrelated extra file or changed version blocks generation",()=>{const x=familyFixture(),a=x.place();x.f.m.extra={...folder("extra","unknown.md","gen"),mimeType:"text/markdown"};if(x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]))return false;delete x.f.m.extra;x.f.m[a.receipt.id].version="2";return !x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]);});
+  test("family revoked grant or bad source bytes never writes",()=>{const x=familyFixture();if(x.adapter.placeFamily04(x.grants[0],[9,2],()=>true).status!=="FAMILY_INPUT_REVIEW")return false;x.revoke();return x.place().status==="FOLDER_APPROVAL_REQUIRED"&&x.f.writes===0;});
  }
  test("actual query escaped and complete listing",()=>{let f=fixture(),r=f.io.children("mirror","作品");return r.complete&&r.items.length===1&&f.urls.some(x=>x.includes("corpora=user"));});
  test("pagination including empty first page",()=>{let f=fixture();f.pages=[{files:[],nextPageToken:"next"},{files:[f.m.p]}];return f.io.children("mirror","作品").items.length===1;});
