@@ -35,6 +35,11 @@ function buildV6TransferJournal(S,io,binding,scope="v6_transfer_journal"){
   if(x.state.revision!==h.state.revision)throw Error("V6_JOURNAL_CAS");
   return x.state.rows[k]||null;
  }
+ function getMany(keys){
+  guard();if(!Array.isArray(keys)||keys.length<1||keys.length>4096||keys.some(k=>!hex(k))||new Set(keys).size!==keys.length)throw Error("V6_JOURNAL_KEYS");
+  const h=header(),x=store.loadKeys(keys);if(x.state.revision!==h.state.revision)throw Error("V6_JOURNAL_CAS");
+  return keys.map(k=>x.state.rows[k]||null);
+ }
  function put(k,row){
   guard();if(!hex(k)||!row||row.key!==k||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(row.status)||!id(row.objectId)||!hex(row.sha256))throw Error("V6_JOURNAL_ROW");
   const h=header(),x=store.loadKeys([k]);
@@ -48,7 +53,7 @@ function buildV6TransferJournal(S,io,binding,scope="v6_transfer_journal"){
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=row;s.revision++;return s;});
   const checked=get(k);if(S.canonical(checked)!==S.canonical(row))throw Error("V6_JOURNAL_READBACK");
  }
- return {lock,get,put};
+ return {lock,get,getMany,put};
 }
 
 function runV6JournalTests(make,S){

@@ -434,6 +434,20 @@
             "Actual GAS memory and provider download behavior",
             "Complete range archive manifest/verification and reading pages; native export above 10MB"
           ]
+        },
+        {
+          "baseCommit": "75d0e13d083d3ecf864713087c1cd20864cd2275",
+          "status": "OFFLINE_PRIVATE_RANGE_MANIFEST_VERIFIED",
+          "checks": {
+            "range": 16,
+            "transport": 6,
+            "journal": 11,
+            "private": 16
+          },
+          "remaining": [
+            "Independent reconstruction and full destination readback",
+            "Real GAS journal/provider execution"
+          ]
         }
       ]
     },

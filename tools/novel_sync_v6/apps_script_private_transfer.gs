@@ -1,7 +1,7 @@
 /* V6 GAS adapter candidate. Actual services bound only by factory. No trigger, no public writes, no standalone execution; requires durable private journal and reviewed control. */
 function createV6GasPrivateIO(s,control,journal,budget){
  // GAS services are injected for testing; actual factory below binds the official services.
- const fields="id,name,mimeType,version,size,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
+ const fields="id,name,mimeType,version,size,sha256Checksum,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
  const folderMime="application/vnd.google-apps.folder", nativeDoc="application/vnd.google-apps.document", docx="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const asVersion=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v)?v:Number.isSafeInteger(v)&&v>=0?String(v):null;
@@ -22,9 +22,10 @@ function createV6GasPrivateIO(s,control,journal,budget){
   const r=get(root+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),missing,k==="root"?"ROOT_METADATA":"FILE_METADATA");
   if(!r)return null;
   const m=JSON.parse(r.getContentText());
-  return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true,canCopy:m.capabilities&&m.capabilities.canCopy===true};
+  return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,sha256Checksum:m.sha256Checksum,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true,canCopy:m.capabilities&&m.capabilities.canCopy===true};
  }
  function privateFolder(m,b){return m&&m.id===b.folderId&&m.mime===folderMime&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&m.parents.length===1&&m.parents[0]===b.rootId;}
+ function privateOwnerOnly(k){const p=JSON.parse(get(root+encodeURIComponent(k)+"/permissions?fields=nextPageToken%2Cpermissions(type%2Crole)&supportsAllDrives=true",false,"FILE_PERMISSIONS").getContentText());return !p.nextPageToken&&Array.isArray(p.permissions)&&p.permissions.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";}
  function checkBinding(b){
   if(s.scriptId()!==b.writerId)return false;
   const r=metadata("root");if(!r||r.id!==b.rootId||r.trashed!==false)return false;
@@ -77,7 +78,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   const m=metadata(sourceId);
   if(m.id!==sourceId||m.ownedByMe!==true||m.shared!==false||m.driveId||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==c.sourceParentId||m.parents[0]===b.folderId||m.mime===folderMime)return null;
   return c;
- },digestBytes:s.digestBytes,digestText:s.digestText,getJournal:k=>journal.get(k),putJournal:(k,v)=>journal.put(k,v),reserve:lane=>{
+ },digestBytes:s.digestBytes,digestText:s.digestText,encodeText:s.encodeText,privateOwnerOnly,getJournal:k=>journal.get(k),getJournalMany:typeof journal.getMany==="function"?ks=>journal.getMany(ks):undefined,putJournal:(k,v)=>journal.put(k,v),reserve:lane=>{
   if(lane==="SOURCE_READ")budget.reserve({fetch:2},1000);
   else if(lane==="WRITE_AND_READBACK")budget.reserve({fetch:10,drive:1},3000);
   else throw Error("V6_RESERVE_LANE");
@@ -90,7 +91,7 @@ function novelV6GasPrivateIO_(control,journal,budget){
  return createV6GasPrivateIO({
   scriptId:()=>ScriptApp.getScriptId(),token:()=>ScriptApp.getOAuthToken(),fetch:(url,opts)=>UrlFetchApp.fetch(url,opts),
   create:(meta,blob,opts)=>Drive.Files.create(meta,blob,opts),generate:opts=>Drive.Files.generateIds(opts),
-  blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes,digestText:s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes())
+  blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),encodeText:s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes,digestText:s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes())
  },control,journal,budget);
 }
 

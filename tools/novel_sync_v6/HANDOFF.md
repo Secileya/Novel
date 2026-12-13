@@ -67,3 +67,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## B05 大檔原始位元組核驗
 根目錄唯讀樣本61個項目、8資料夾、37原生Docs，最大9,677,647 bytes；不是全Drive盤點。上一提交CI run 49130691485兩組均成功，2205項；新修補將原始核驗上限與既有20MiB transfer/mirror 一致，新 prepared config 20MiB、舊線上設定不動。大檔逐一讀取實際bytes與SHA256、釋放大陣列，不把 raw equality 升格閱讀或格式採用。8MiB以內仍保留直接逐byte比較與原有衍生診斷；大型診斷另待分頁。真實最大檔案大小12,120,030 byte synthetic fixture，三個大檔比對與超20MiB拒讀測試通過，完整CI待核。見 v6_large_file_evidence.json。
+
+## B05 耐久大檔保全清冊
+所有原始byte ranges逐一讀回後，從同一sealed journal snapshot取得完整順序、精確offset、實際ID/版本與SHA256，檢查gap、重複ID、鏈式摘要、可取得的provider全檔SHA256。自動產生owner-only JSON manifest並以reserved ID寫入讀回；清冊丟失回應安全續接。原始全檔與專案目的位置仍不算完成，狀態 RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING，需獨立還原全檔與真實GAS。焦點 16 range/manifest、6 transport、11 journal、16 private adapter檢查通過。

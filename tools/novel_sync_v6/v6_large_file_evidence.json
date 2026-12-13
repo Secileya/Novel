@@ -64,5 +64,21 @@
     "modules": 48,
     "totalWithAdapters": 2205,
     "candidateSha256": "96eadd053a19def4ae72da3e02538b19f55d8958cf70e4050dddbe1f1d771eb6"
+  },
+  "manifest": {
+    "status": "FOCUSED_OFFLINE_PASS",
+    "checks": {
+      "range": 16,
+      "transport": 6,
+      "journal": 11,
+      "private": 16
+    },
+    "authority": "PRIVATE_RANGE_ARCHIVE_ONLY",
+    "allRangesInitiallyReadback": true,
+    "fullFileReadbackVerified": false,
+    "remaining": [
+      "Independent reconstruction and full destination readback",
+      "Real GAS journal/provider execution"
+    ]
   }
 }

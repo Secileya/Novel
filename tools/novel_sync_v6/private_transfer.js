@@ -4,7 +4,7 @@ function createV6PrivateTransfer(){
  const statuses=["WRITE_INTENT","PRIVATE_VERIFIED"];
  function fail(s){throw Error(s);}
  function binding(b){if(!b||!id(b.writerId)||!id(b.folderId)||!id(b.rootId)||b.folderId===b.rootId||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>20*1024*1024)fail("V6_PRIVATE_BINDING");return b;}
- function stable(m){if(!m||!id(m.id)||!version(m.version)||m.trashed!==false||m.canDownload!==true||typeof m.name!=="string"||!m.name||typeof m.mime!=="string"||!Array.isArray(m.parents)||m.parents.length!==1||!id(m.parents[0]))fail("V6_SOURCE_METADATA");return [m.id,m.version,m.name,m.mime,m.parents[0],m.modifiedTime||null,m.size===undefined?null:String(m.size)];}
+ function stable(m){if(!m||!id(m.id)||!version(m.version)||m.trashed!==false||m.canDownload!==true||typeof m.name!=="string"||!m.name||typeof m.mime!=="string"||!Array.isArray(m.parents)||m.parents.length!==1||!id(m.parents[0]))fail("V6_SOURCE_METADATA");return [m.id,m.version,m.name,m.mime,m.parents[0],m.modifiedTime||null,m.size===undefined?null:String(m.size),m.sha256Checksum||null];}
  function same(a,b){return JSON.stringify(stable(a))===JSON.stringify(stable(b));}
  function assertScope(io,b){if(!io.checkBinding(b))fail("V6_PRIVATE_SCOPE_CHANGED");}
  function readReceipt(io,b,j){
@@ -133,13 +133,48 @@ function v6RawRangeStep05(io,b,job,ctl,before,rep,baseKey,same){
  const i=lo,prior=i?get(i-1):null;
  if(i&&prior?.status!=="PRIVATE_VERIFIED")throw Error("V6_RANGE_PREFIX");
  const current=()=>{const c=io.control(job.sourceId,b);return c?.privateApproved===true&&c.revision===ctl.revision&&c.unclassifiedPrivateApproved===ctl.unclassifiedPrivateApproved&&JSON.stringify(c.route)===JSON.stringify(ctl.route)&&io.checkBinding(b)&&same(before,io.meta(job.sourceId));};
- const readback=j=>{const o=io.readPrivate(j.objectId,b);if(!o)return null;const m=o.meta;
+ const readback=j=>{const o=io.readPrivate(j.objectId,b);if(!o)return null;if(typeof io.privateOwnerOnly==="function"&&!io.privateOwnerOnly(j.objectId))throw Error("V6_RANGE_ACL");const m=o.meta;
   if(m.id!==j.objectId||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.name!==j.name||m.mime!==j.mime||JSON.stringify(m.parents)!==JSON.stringify([b.folderId])||m.appProperties?.novelV6Intent!==j.key||m.appProperties?.novelV6Writer!==b.writerId||!ver(m.version)||j.destinationVersion&&j.destinationVersion!==m.version||o.bytes.length!==j.bytes||io.digestBytes(o.bytes)!==j.sha256)throw Error("V6_RANGE_READBACK");return m.version;};
  const progress=(done,chain)=>out(done===count?"RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING":"RAW_RANGE_PROGRESS",{rangeProgress:{completed:done,total:count,sourceBytes:n,rangeBytes:step,chainSha256:chain,firstReceiptKey:key(0),allRangesInitiallyReadback:done===count},currentSourceVerified:current()});
  if(!current())return out("RAW_RANGE_SOURCE_CHANGED");
  if(i===count){
   if(!readback(prior))return out("RAW_RANGE_OBJECT_MISSING_REVIEW");
-  return progress(i,prior.prefixSha256);
+  if(typeof io.getJournalMany!=="function"||typeof io.encodeText!=="function")return progress(i,prior.prefixSha256);
+  const manifestKey=io.digestText(JSON.stringify(["V6_RANGE_MANIFEST_05",baseKey,n,step])),name="V6_RANGE_MANIFEST_"+manifestKey+".json";
+  if(!hex(manifestKey))throw Error("V6_RANGE_MANIFEST_KEY");
+  let manifest=io.getJournal(manifestKey);
+  const expected={key:manifestKey,sourceId:job.sourceId,sourceVersion:job.sourceVersion,representation:"RAW_RANGE_MANIFEST",originalMime:rep.mime,mime:"application/json",path:rep.path,name,rangeBaseKey:baseKey,rangeTotal:n,rangeStep:step,rangeCount:count,prefixSha256:prior.prefixSha256,sourceSha256:hex(before.sha256Checksum)?before.sha256Checksum:null};
+  if(manifest){
+   if(!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(manifest.status)||Object.keys(expected).some(k=>manifest[k]!==expected[k])||!hex(manifest.sha256)||!id(manifest.objectId)||!Number.isSafeInteger(manifest.bytes)||manifest.bytes<1||manifest.bytes>b.maxBytes||[before.id,b.folderId,b.rootId].includes(manifest.objectId))throw Error("V6_RANGE_MANIFEST_INTENT");
+   const version=readback(manifest);
+   if(version){io.putJournal(manifestKey,{...manifest,status:"PRIVATE_VERIFIED",destinationVersion:version});return {...progress(i,prior.prefixSha256),status:"RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING",rangeManifest:{key:manifestKey,objectId:manifest.objectId,sha256:manifest.sha256,bytes:manifest.bytes,destinationVersion:version,allRangesInitiallyReadback:true,fullFileReadbackVerified:false}};}
+   if(manifest.status==="PRIVATE_VERIFIED")return out("RAW_RANGE_MANIFEST_MISSING_REVIEW");
+  }
+  // One sealed journal snapshot; compact receipt index contains no source bytes.
+  // Reject gaps, swapped parts, inconsistent chain or duplicate physical IDs.
+  const rows=io.getJournalMany(Array.from({length:count},(_,k)=>key(k))),parts=[],seen=new Set();let chain=baseKey;
+  if(!Array.isArray(rows)||rows.length!==count)throw Error("V6_RANGE_MANIFEST_ROWS");
+  for(let k=0;k<count;k++){
+   const row=check(rows[k],k);
+   if(row.status!=="PRIVATE_VERIFIED"||seen.has(row.objectId))throw Error("V6_RANGE_MANIFEST_GAP");
+   seen.add(row.objectId);chain=io.digestText(JSON.stringify([chain,row.rangeStart,row.rangeEnd,row.sha256]));
+   if(chain!==row.prefixSha256)throw Error("V6_RANGE_MANIFEST_CHAIN");
+   parts.push({index:k,start:row.rangeStart,end:row.rangeEnd,key:row.key,id:row.objectId,version:row.destinationVersion,name:row.name,sha256:row.sha256,bytes:row.bytes});
+  }
+  if(chain!==prior.prefixSha256)throw Error("V6_RANGE_MANIFEST_CHAIN");
+  const doc={schema:1,authority:"PRIVATE_RANGE_ARCHIVE_ONLY",baseKey,sourceId:job.sourceId,sourceVersion:job.sourceVersion,sourceName:before.name,sourcePath:rep.path,sourceMime:rep.mime,sourceBytes:n,sourceSha256:expected.sourceSha256,rangeBytes:step,chainSha256:chain,allRangesInitiallyReadback:true,fullFileReadbackVerified:false,parts};
+  const bytes=io.encodeText(JSON.stringify(doc)),sha256=io.digestBytes(bytes);
+  if(!bytes||bytes.length<1||bytes.length>b.maxBytes||!hex(sha256)||!current())return out("RAW_RANGE_MANIFEST_SIZE_OR_SOURCE_REVIEW");
+  if(manifest&&(manifest.sha256!==sha256||manifest.bytes!==bytes.length))return out("RAW_RANGE_MANIFEST_BYTES_CHANGED_REVIEW");
+  if(!manifest){
+   const objectId=io.allocateId(b);if(!id(objectId)||seen.has(objectId)||[before.id,b.folderId,b.rootId].includes(objectId))throw Error("V6_RANGE_MANIFEST_ID");
+   manifest={...expected,status:"WRITE_INTENT",objectId,sha256,bytes:bytes.length};io.putJournal(manifestKey,manifest);
+  }
+  if(!current())return out("RAW_RANGE_SOURCE_CHANGED");
+  io.reserve("WRITE_AND_READBACK");io.createPrivate(manifest,bytes,b);
+  const version=readback(manifest);if(!version)return out("RAW_RANGE_MANIFEST_READBACK_PENDING");
+  io.putJournal(manifestKey,{...manifest,status:"PRIVATE_VERIFIED",destinationVersion:version});
+  return {...progress(i,chain),status:"RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING",rangeManifest:{key:manifestKey,objectId:manifest.objectId,sha256,bytes:bytes.length,destinationVersion:version,allRangesInitiallyReadback:true,fullFileReadbackVerified:false}};
  }
  const q=spec(i);if(!hex(q.key))throw Error("V6_RANGE_KEY");
  let j=get(i);const previous=prior?.prefixSha256||baseKey;
@@ -175,5 +210,16 @@ function testV6RawRange05(){
  f=fixture();f.io.readRange=()=>[1,2];ok("partial range never recorded",f.run().status==="RAW_RANGE_SOURCE_CHANGED"&&f.rows.size===0);
  f=fixture();f.run();f.run();f.run();f.objects.get("chunk3").bytes[0]=99;ok("last destination changed rejected",fail(f.run));
  f=fixture();f.m.size="99999999";ok("unbounded range count remains explicit review",f.run().status==="RAW_RANGE_SIZE_REVIEW"&&f.reads===0);
+ function mf(){
+  const f=fixture();f.b.maxBytes=4096;f.m.size="4101";f.raw=Array.from({length:4101},(_,i)=>i&255);
+  f.io.getJournalMany=ks=>ks.map(k=>f.rows.get(k)||null);f.io.encodeText=s=>Array.from(unescape(encodeURIComponent(s)),c=>c.charCodeAt(0));f.io.privateOwnerOnly=()=>true;return f;
+ }
+ f=mf();f.run();f.run();x=f.run();
+ const readManifest=()=>JSON.parse(decodeURIComponent(escape(String.fromCharCode(...f.objects.get(x.rangeManifest.objectId).bytes))));
+ ok("durable manifest includes all exact range identities and source metadata",x.status==="RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING"&&f.writes===3&&readManifest().parts.length===2&&readManifest().sourceBytes===4101&&readManifest().parts[1].end===4101&&!x.fullFileReadbackVerified);
+ const id=x.rangeManifest.objectId;x=f.run();ok("manifest recovery does not recreate any object",x.rangeManifest.objectId===id&&f.writes===3);
+ f=mf();f.run();f.run();c=f.io.createPrivate;f.io.createPrivate=(...a)=>{c(...a);throw Error("lost manifest response")};ok("lost manifest response remains recoverable",fail(f.run)&&f.writes===3);f.io.createPrivate=c;ok("lost manifest response recovers exact identity",f.run().status==="RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING"&&f.writes===3);
+ f=mf();f.run();f.run();const many=f.io.getJournalMany;f.io.getJournalMany=ks=>{const x=many(ks);x[0]={...x[0],prefixSha256:"f".repeat(64)};return x};ok("invalid earlier receipt chain prevents manifest",fail(f.run)&&f.writes===2);
+ f=mf();f.run();f.io.privateOwnerOnly=()=>false;ok("non-owner-only range cannot be certified",fail(f.run)&&f.writes===2);
  return tests;
 }
