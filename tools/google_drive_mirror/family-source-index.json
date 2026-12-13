@@ -3,36 +3,10 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "b900bc9808c17cb3ae9ab52d764f6374c56f5079",
-  "sourceTreeSha": "cabf9bd5b52ace60d7006a0a9a1cdde5f69a364c",
-  "previousSourceCommit": "40d5928ecc5859a96a180b533110a6cc3291e829",
-  "changedFiles": [
-    {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "a4d6f706b80f10c0a1800a299b6c64dc37709753",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "b40d233a49464b7ea0a28c7285655bb078209e95",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "9c0c1a4fdc4061d95e7bf28d30b2ba2c2ccc9869",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "3c2600e73bf296fb13c0a3de24cae3e41d947405",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/33_絲蒂莉雅與薇絲莉雅PixAI三張生成圖像參考.md",
-      "sha": "2dd6c257be50fa16b18806cab7730ad6aebd563c",
-      "change": "added"
-    }
-  ],
+  "sourceCommit": "1cd387dcebd56d4c591c7e5cf0a757fea3f9d424",
+  "sourceTreeSha": "1717849dff561bccfd4f204f6e5057ceaf7f01c8",
+  "previousSourceCommit": "b900bc9808c17cb3ae9ab52d764f6374c56f5079",
+  "changedFiles": [],
   "removedFiles": [],
   "files": [
     {
