@@ -1707,13 +1707,27 @@ function novelV6PrivateControlRefresh57_(cfg,budget,atomic){
   const folder=active.route.folderId,F="application/vnd.google-apps.folder";
   if(!priv(meta(folder),folder,active.parentFolderId,F))throw Error("V6_REFRESH_FOLDER");
   const list=()=>{const x=novelV5Call_("drive",()=>Drive.Files.list({q:"'"+folder+"' in parents and trashed=false and name='"+V6_PRIVATE_REFRESH_NAME_57+"'",fields:"nextPageToken,incompleteSearch,files(id,name)",pageSize:2,spaces:"drive"}));if(x.nextPageToken||x.incompleteSearch||!Array.isArray(x.files)||x.files.length>1)throw Error("V6_REFRESH_CARRIER_AMBIGUOUS");return x.files[0]||null;};
-  const hit=list();if(!hit)return out("NO_PRIVATE_ROUTE_UPDATE");
-  const m=meta(hit.id);if(!priv(m,hit.id,folder,"application/json")||m.name!==V6_PRIVATE_REFRESH_NAME_57||!/^[0-9]{1,40}$/.test(m.version||"")||!Number.isSafeInteger(Number(m.size))||Number(m.size)<2||Number(m.size)>65536)throw Error("V6_REFRESH_CARRIER");
-  const readBody=id=>{const q=novelV5Call_("blob",()=>DriveApp.getFileById(id).getBlob());return {text:q.getDataAsString("UTF-8"),bytes:q.getBytes().length};},body=readBody(hit.id),hash=digest(body.text);
-  if(body.bytes!==Number(m.size)||byteLength(body.text)!==body.bytes||m.sha256Checksum!==hash||!same(meta(hit.id),m))throw Error("V6_REFRESH_CARRIER_BYTES");
-  if(active.refresh?.carrierId===hit.id&&active.refresh.carrierDigest===hash)return out("PRIVATE_ROUTE_UPDATE_ALREADY_APPLIED");
-  const carrier={id:hit.id,version:m.version,digest:hash,request:JSON.parse(body.text)},routes=novelV6ReadRouteTable_(()=>true,false).table,jobs=novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,()=>true),denied=new Set([...v6RuntimeExcludedIds(b,inv,p),hit.id]);
-  const current=()=>w.current()&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===configRaw&&same(meta(hit.id),m)&&ownerOnly(hit.id)&&priv(meta(folder),folder,active.parentFolderId,F)&&list()?.id===hit.id;
+  const hit=list(),readBody=id=>{const q=novelV5Call_("blob",()=>DriveApp.getFileById(id).getBlob());return {text:q.getDataAsString("UTF-8"),bytes:q.getBytes().length};};
+  // Never interleave the manual carrier with a pending automatic transaction.
+  const proposalRaw=p.getProperty(V6_DISCOVERY_PROPOSAL_KEY_02);
+  if(hit&&JSON.parse(proposalRaw||"null"))return out("PRIVATE_DISCOVERY_CHANNEL_REVIEW");
+  const auto=hit?null:cfg.privateDiscovery02;
+  if(!hit&&!auto)return out("NO_PRIVATE_ROUTE_UPDATE");
+  if(auto&&(!v6DiscoveryBindingValid02(auto)||cfg.publicWritesEnabled!==false||auto.folderId!==folder))throw Error("V6_B02_POLICY_BINDING");
+  const id=hit?.id||auto.fileId,m=meta(id),name=hit?V6_PRIVATE_REFRESH_NAME_57:V6_DISCOVERY_POLICY_NAME_02;
+  if(!priv(m,id,folder,"application/json")||m.name!==name||!/^[0-9]{1,40}$/.test(m.version||"")||!Number.isSafeInteger(Number(m.size))||Number(m.size)<2||Number(m.size)>65536)throw Error("V6_REFRESH_CARRIER");
+  const body=readBody(id),hash=digest(body.text);
+  if(body.bytes!==Number(m.size)||byteLength(body.text)!==body.bytes||m.sha256Checksum!==hash||!same(meta(id),m)||auto&&(auto.digest!==hash||auto.bytes!==body.bytes))throw Error("V6_REFRESH_CARRIER_BYTES");
+  if(hit&&active.refresh?.carrierId===id&&active.refresh.carrierDigest===hash)return out("PRIVATE_ROUTE_UPDATE_ALREADY_APPLIED");
+  const current=()=>w.current()&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===configRaw&&same(meta(id),m)&&ownerOnly(id)&&priv(meta(folder),folder,active.parentFolderId,F)&&(list()?.id||null)===(hit?.id||null);
+  const routes=novelV6ReadRouteTable_(()=>true,false).table,jobs=novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,()=>true),denied=new Set([...v6RuntimeExcludedIds(b,inv,p),id]);
+  const read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,v)=>{const raw=JSON.stringify(v);p.setProperty(k,raw);if(p.getProperty(k)!==raw)throw Error("V6_REFRESH_PROPERTY_READBACK");};
+  let carrier;
+  if(hit)carrier={id,version:m.version,digest:hash,request:JSON.parse(body.text)};
+  else {
+   const d=v6AutoRouteCarrier02(S,{current,proposal:()=>read(V6_DISCOVERY_PROPOSAL_KEY_02),refreshPending:()=>read(V6_PRIVATE_REFRESH_57),save:v=>write(V6_DISCOVERY_PROPOSAL_KEY_02,v),digest,byteLength,snapshot:()=>novelV6ReadClaimSnapshotUnderLock_(()=>true,b.placement,false,"PRIVATE_USER"),excluded:()=>[...denied]},active,routes,jobs,auto,JSON.parse(body.text),m.version);
+   if(!d.carrier)return out(d.status);carrier=d.carrier;
+  }
   const sources=rs=>v6PrivateRefreshDisjoint57(routes.rules,rs,active.rootId,meta)&&rs.every(r=>{
    if(denied.has(r.sourceId)||r.sourceId===active.rootId)return false;
    const x=meta(r.sourceId),mime=r.kind==="folder"?F:x?.mimeType;
@@ -1723,7 +1737,6 @@ function novelV6PrivateControlRefresh57_(cfg,budget,atomic){
    let id=r.parentId,seen=new Set([r.sourceId]);while(id!==active.rootId){if(denied.has(id)||seen.has(id)||seen.size>32)return false;seen.add(id);const q=meta(id);if(!q||q.mimeType!==F||q.ownedByMe!==true||q.shared!==false||q.trashed!==false||q.driveId||q.parents?.length!==1||Object.keys(q.appProperties||{}).some(k=>/^novelV[56]/.test(k))||!ownerOnly(id))return false;folders[id]={...q,mime:q.mimeType};id=q.parents[0];}
    return v6DiscoveredRouteCurrent02(createRuleCore(),r,active.rootId,folders)&&same(meta(r.sourceId),x);
   });
-  const read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,v)=>{const raw=JSON.stringify(v);p.setProperty(k,raw);if(p.getProperty(k)!==raw)throw Error("V6_REFRESH_PROPERTY_READBACK");};
   const verify=o=>{const x=meta(o.id);if(!priv(x,o.id,o.parent,o.mime)||x.name!==o.name||x.appProperties?.novelV6Writer!==writer||x.appProperties?.novelV6Derived!=="PRIVATE_CONTROL_REFRESH"||x.appProperties?.novelV6Intent!==o.intent||Number(x.size)!==byteLength(o.body))return false;const q=readBody(o.id);return q.text===o.body&&q.bytes===byteLength(o.body)&&same(meta(o.id),x);};
   return v6PrivateRefreshStep57(S,{current,active:()=>read(V6_PRIVATE_CONTROL_ACTIVE),pending:()=>read(V6_PRIVATE_REFRESH_57),save:v=>write(V6_PRIVATE_REFRESH_57,v),commit:v=>write(V6_PRIVATE_CONTROL_ACTIVE,v),digest,byteLength,sources,allocate:()=>novelV5Call_("drive",()=>Drive.Files.generateIds({count:2,space:"drive",type:"files"})).ids,exists:id=>!!meta(id),verify,create:o=>{const x=novelV5Call_("drive",()=>Drive.Files.create({id:o.id,name:o.name,mimeType:o.mime,parents:[o.parent],appProperties:{novelV6Writer:writer,novelV6Derived:"PRIVATE_CONTROL_REFRESH",novelV6Intent:o.intent}},Utilities.newBlob(o.body,o.mime),{fields:"id"}));if(x.id!==o.id)throw Error("V6_REFRESH_CREATE_ID");}},active,carrier,routes,jobs);
  });
