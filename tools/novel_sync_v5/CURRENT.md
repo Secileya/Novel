@@ -2,7 +2,17 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第五十五批：首次安裝阻塞修復及核心功能不倒退重驗（現行施工停點）
+## 2026-12-13｜V6 第五十六批：核定根層原生閱讀及有效私人控制防回流修復（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `65933066edc8ae72fa6ba642ebacd8df3f180086`；固定源碼 `74329820b757990a24a8d24672fe5393629c97fd`、建置 `cb3c1e9aa3936be2e053c26827caa5fb6f37ac5f`。45模組、1536091 UTF16 units、標準 Code.gs SHA256 `fc242310e7fef1b8ff5a49e10b4cfa1817aba615e6a8ec20cdb58a403df2dae1`。三分檔blob 190252adc39d20bd5d9cf9f4d9dafbeadf93ae04 / 1055921a8d8c39b0859806f48b3f26c8a2e30d2c / a8f9c3c3bd8b05b852d5b25a8579c8ed06cecf76。V3正式、V6 PARTIAL、未部署、NT$0。
+
+- 既有原生閱讀的 continuing-owner 接線把 My Drive 根 ID 同時作來源物件及父層排除，會拒絕已精確批准的根層 Google Docs。現分開來源與父層排除，核定根層文件可以追蹤新版本，仍須確切身份、名稱、父層、版本、owner-only 權限等；根本身、錯父、受管理目錄及權限變更仍拒絕。未新增來源授權或啟動閱讀排程。
+- 有效私人 route/jobs 控制文件安裝後使用新 ID，舊安裝 binding 仍保留。共用排除函式原僅明列舊 binding 及 carrier；修復為驗證現行 active/pending receipt 後，追加新 route/jobs、控制目錄 ID。即使控制物件被移動亦不成為創作來源；收據不完整則停止。GitHub 公開 placement adapter 改共用這個排除函式，保留原有權限與安全控制，未啟用公開寫入。
+- 源碼差分只有 forward_git.js、native_reading.gs、runtime.gs，42個其他模組不變，45模組全保留、manifest完全一致。原55批1762/1762本輪重跑通過，新增9項根層閱讀/控制排除回歸後1771/1771；Git提交後再讀回三分檔、三個變動模組逐字對照固定源碼、SHA256及完整1771/1771再驗。使用V8直接跑原verifier及離線依賴，未執行Node CLI或GAS。重用固定不變生成模組，非重新讀取45份原始檔全量建置。
+- 部署說明 DEPLOY_PRIVATE_56.md、證據 acceptance_56_root_reading_and_active_controls.json 位於開發分支 tools/novel_sync_v6/isolated_build；前版保留。未改正式V3、Drive、小說Canon、OAuth、正式觸發器或公開授權。
+- 收尾重點不變：正式雙向授權與可維護控制更新、已核定作品的自動歸檔/閱讀啟用接線、實際雲端驗收及安全切換。不能將現行兩處修正等同這些核心缺口已完工；22/157歷史待核、全庫差分及閱讀等仍以真實驗收為準。只修確認缺陷、補不可少接線，不刪現有依賴或任意擴張架構。作者無需部署中間版。
+
+## 2026-12-13｜V6 第五十五批：首次安裝阻塞修復及核心功能不倒退重驗（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `8ddce7d473c92d0f9aa2b67117a29bec7d7ac863`；固定源碼 `8ea5e5959a85d153f5fd40869b09952bfcd8d3ce`、建置 `43f3a51a72bea6c0c358320e701607324832f369`。45模組、1532013 UTF16 units、標準 Code.gs SHA256 `803949b35d58277661f5e430f4e1a460f5094e3858ab60e5c0e653ab4e587448`。三分檔blob 1e7fc84e7765b3509f679d5b3850e42a941bdd01 / 7a83c5661275e0b6c08e29e9289a90bf700331d8 / e6f52ddc73cfdd47c5ec39be3f286a060382364f。V3正式、V6 PARTIAL、未部署、NT$0。
 
