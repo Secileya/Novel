@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "status": "RELEASE_BLOCKED",
+  "baselineRuntime": "053509639d169c73dc79eef42a4b02a30106d2cc",
+  "productionMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "policy": "Persist issue evidence by stable ID; never mark CLOSED without actual passing regression and applicable live evidence. Preserve verified previous evidence. No automatic public writes or V3 changes. No new owner installation until offline blockers resolved; actual GAS authorization remains distinct. Private source-specific evidence is maintained in the owner-only delivery area, not this repository.",
+  "issues": [
+    {
+      "id": "B01",
+      "title": "Novel root discovery",
+      "status": "OPEN",
+      "closeWhen": "Approved root discovers new projects and chapters without per-project manual grants; exclude secrets/tools/history/derived artifacts; reject collisions.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B02",
+      "title": "Drive source routing",
+      "status": "OPEN",
+      "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B03",
+      "title": "Consistent formats",
+      "status": "OPEN",
+      "closeWhen": "Same safe original formats across approved projects, including PNG/JPEG/WebP and supported office/text formats; separate raw preservation from reading/publication; test unknown formats and deny rules.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B04",
+      "title": "Authoritative master and generated volumes",
+      "status": "OPEN",
+      "closeWhen": "Preserve master bytes and new blob; verify existing family generator and source index pipeline or equivalent replacement; complete same-generation volume readback and latest navigation on Drive; historical volumes unchanged; never depend on V3 after cutover.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B05",
+      "title": "Large file coverage",
+      "status": "OPEN",
+      "closeWhen": "Inventory actual lane-specific limits and rejected files; test exact thresholds and beyond; durable raw preservation or verified reference; bounded lossless reading pages, explicit pending status, no manual splitting.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B06",
+      "title": "Notification and review",
+      "status": "OPEN",
+      "closeWhen": "Chinese actionable health summary, deduplicated persistent failure/decision notifications and recovery; objective evidence auto-resolves, genuine canon choices isolated; no private text in notifications.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B07",
+      "title": "Install and quota",
+      "status": "OPEN",
+      "closeWhen": "Capture safe provider/service diagnostic, distinguish permission/config/quota, validate shared account scheduling and backoff; resume existing checkpoint where compatible; actual GAS confirmation.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B08",
+      "title": "Latency",
+      "status": "OPEN",
+      "closeWhen": "Measure new/edit both directions through raw and index/volumes, including backlog and quota; set acceptable latency target before test, no five-minute trigger equivalence.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B09",
+      "title": "Version safety",
+      "status": "OPEN",
+      "closeWhen": "Test edit, conflict, move, delete, restore, same-name variant, lost write response, and resumed checkpoint; preserve originals, correct latest pointers and separate public authorization.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B10",
+      "title": "AI reading",
+      "status": "OPEN",
+      "closeWhen": "Real long settings/chapter/conversation: exact reconstruction, heading navigation, latest source selection and independent AI end-to-end retrieval; distinguish text transform from render verification.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B11",
+      "title": "Full-library coverage",
+      "status": "OPEN",
+      "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
+      "fixCommit": null,
+      "evidence": []
+    },
+    {
+      "id": "B12",
+      "title": "Release and cutover",
+      "status": "OPEN",
+      "closeWhen": "No owner reinstall until offline blockers fixed; keep existing runtime and production data unchanged until private GAS acceptance, coverage, latency, alerts, two-way sync and AI reading pass; versioned upgrade, rollback and minimal handoff.",
+      "fixCommit": null,
+      "evidence": []
+    }
+  ]
+}
