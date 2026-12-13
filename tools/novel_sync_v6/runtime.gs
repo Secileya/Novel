@@ -26,6 +26,7 @@ function v6SafeSharedPreservationProgress(m){
  return {representation:m.representation,privateReadbackVerified:m.privateReadbackVerified===true,currentSourceVerified:m.privateReadbackVerified===true&&m.currentSourceVerified===true,nativeOriginalVerified:false};
 }
 function v6SafeRouteReading60(m,safe){
+ if(m?.attempted===false&&m.bytesVerified===false&&["READING_CONFLICT_ROUTE_REVIEW","READING_STAGE_IDENTITY_REVIEW"].includes(m.status))return {attempted:0,bytesVerified:0,renderVerified:false,status:m.status};
  if(m?.attempted===true&&typeof m.bytesVerified==="boolean")return {attempted:1,bytesVerified:m.bytesVerified?1:0,renderVerified:false,status:safe(m.status)};
  if(Number.isSafeInteger(m?.attempted)&&m.attempted>=1&&m.attempted<=4&&Number.isSafeInteger(m.bytesVerified)&&m.bytesVerified>=0&&m.bytesVerified<=m.attempted)return {attempted:m.attempted,bytesVerified:m.bytesVerified,renderVerified:false};
  return null;
@@ -139,10 +140,15 @@ function testV6RuntimeEfficiency64(){
  return out;
 }
 
+/* 67: scheduling, explicit private resume, and actual tick share the same lane guard. */
+function v6RuntimeConfigValid67(cfg,writer){
+ const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE"];
+ return !(!cfg||cfg.bootstrapApproved===true||cfg.nativeSetupApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==writer||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("REVERSE_MATCH")&&(cfg.reverseMatchApproved!==true||cfg.publicWritesEnabled!==false)||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.githubReading62&&!v6GithubReadingEnabled62(cfg)||cfg.lanes.includes("ROUTE_NATIVE_READING")&&cfg.privateRouteReadingApproved!==true||cfg.lanes.includes("READING_ENTRY")&&cfg.privateRouteReadingApproved!==true&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingEntryApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true));
+}
 function createV6Runtime(env){
- const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
+ const out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
  function tick(cfg){
-  if(!cfg||cfg.bootstrapApproved===true||cfg.nativeSetupApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("REVERSE_MATCH")&&(cfg.reverseMatchApproved!==true||cfg.publicWritesEnabled!==false)||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.githubReading62&&!v6GithubReadingEnabled62(cfg)||cfg.lanes.includes("ROUTE_NATIVE_READING")&&cfg.privateRouteReadingApproved!==true||cfg.lanes.includes("READING_ENTRY")&&cfg.privateRouteReadingApproved!==true&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingEntryApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true))return out("RUNTIME_CONFIG_REQUIRED");
+  if(!v6RuntimeConfigValid67(cfg,env.writerId()))return out("RUNTIME_CONFIG_REQUIRED");
   const now=env.now(),day=env.day(now),lease=env.uuid();
   const selected=env.atomic(()=>{
    if(typeof env.current==="function"&&!env.current())return out("RUNTIME_CONFIG_CHANGED");
@@ -233,7 +239,7 @@ function novelV6RuntimeHealth(){
 /* Shared validation for first scheduling and explicit private resume.
  * Neither grants publication nor touches any other Apps Script project. */
 function v6RuntimeSchedulePrerequisites66(c,writer,setup,nativeSetup,readingInv,readingProgress){
- if(!c||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true||c.writerId!==writer||c.isolated!==true||c.enabled!==true||c.scheduleApproved!==true||![5,10,15,30].includes(c.intervalMinutes))throw Error("V6_SCHEDULE_EXPLICIT_APPROVAL_REQUIRED");
+ if(!v6RuntimeConfigValid67(c,writer)||c.scheduleApproved!==true||![5,10,15,30].includes(c.intervalMinutes))throw Error("V6_SCHEDULE_EXPLICIT_APPROVAL_REQUIRED");
  if(setup&&(setup.schema!==1||setup.next!==8))throw Error("V6_BOOTSTRAP_INCOMPLETE");
  if(nativeSetup&&(nativeSetup.schema!==1||nativeSetup.next!==4)||c.lanes?.includes("NATIVE")&&!nativeSetup)throw Error("V6_NATIVE_SETUP_INCOMPLETE");
  if(!v6ReadingSetupReady(c,readingInv,readingProgress))throw Error("V6_READING_SETUP_INCOMPLETE");
@@ -284,6 +290,15 @@ function testV6Runtime(make){
  f=fixture();f.cfg.initializeHealth=false;ok("missing health requires explicit init",f.tick().status==="RUNTIME_HEALTH_INITIALIZATION_REQUIRED");
  f=fixture();f.cfg.bootstrapApproved=true;ok("bootstrap configuration cannot activate ordinary runtime",f.tick().status==="RUNTIME_CONFIG_REQUIRED"&&f.ran.length===0);
  f=fixture();f.cfg.readingSetupApproved=true;ok("reading setup configuration cannot activate ordinary runtime",f.tick().status==="RUNTIME_CONFIG_REQUIRED"&&f.ran.length===0);
+ f=fixture();f.cfg.nativeSetupApproved=true;ok("native setup config cannot activate ordinary runtime",f.tick().status==="RUNTIME_CONFIG_REQUIRED"&&!f.ran.length);
+ const base={enabled:true,isolated:true,writerId:"writer",revision:1,scheduleApproved:true,intervalMinutes:5,lanes:["INVENTORY"]};
+ const allowed=c=>v6RuntimeConfigValid67(c,"writer"),schedule=c=>{try{return v6RuntimeSchedulePrerequisites66(c,"writer",null,null,null,null)===true}catch(e){return false}};
+ ok("same config accepted for tick and scheduling",allowed(base)&&schedule(base));
+ for(const patch of [{lanes:[]},{lanes:["INVENTORY","INVENTORY"]},{lanes:["UNKNOWN"]},{lanes:["REVERSE_MATCH"],reverseMatchApproved:true,publicWritesEnabled:true},{lanes:["NATIVE_READING"]},{lanes:["ROUTE_NATIVE_READING"]},{lanes:["READING_ENTRY"]},{lanes:["SHARED_INVENTORY"]},{lanes:["SHARED_VISIBILITY"],sharedMetadataApproved:true},{lanes:["SHARED_PRESERVATION"],sharedMetadataApproved:true,sharedVisibilityApproved:true},{lanes:["SHARED_COVERAGE"],sharedMetadataApproved:true,sharedVisibilityApproved:true,sharedPreservationApproved:true},{nativeSetupApproved:true},{writerId:"foreign"}]){
+  const c={...base,...patch};ok("schedule and tick reject same invalid lane or setup "+JSON.stringify(patch),!allowed(c)&&!schedule(c));
+ }
+ const safe=x=>x;for(const status of ["READING_CONFLICT_ROUTE_REVIEW","READING_STAGE_IDENTITY_REVIEW"]){const r=v6SafeRouteReading60({attempted:false,bytesVerified:false,status},safe);ok("health retains no-write reading hold "+status,r?.status===status&&r.attempted===0&&r.bytesVerified===0&&!r.renderVerified);}
+ ok("health rejects arbitrary unattempted reading status",v6SafeRouteReading60({attempted:false,bytesVerified:false,status:"UNKNOWN"},safe)===null);
  f=fixture();f.env.run=()=>{f.now+=2000;return {status:"STEP_OK"}};ok("successful execution settles reserve conservatively",f.tick().chargedMs===10000);
  f=fixture();f.cfg.lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING"];f.cfg.catchUpLegacy=true;for(let i=0;i<7;i++)f.tick();ok("catch-up grants extra legacy slots without starving other lanes",f.ran.join(",")==="INVENTORY,LEGACY,LEGACY,LEGACY,DRIVE,MIRROR,GITHUB_READING");
  f=fixture();f.cfg.lanes=["LEGACY","DRIVE"];f.cfg.catchUpLegacy=true;f.env.run=k=>({status:k==="LEGACY"?"LEGACY_IMPORT_COMPLETE":"STEP_OK",progress:{next:10,total:10,imported:9,skipped:1}});f.tick();ok("completed import records progress and ordinary wheel resumes",f.s.lanes.LEGACY.progress.next===10&&f.tick().lane==="DRIVE");
@@ -1773,6 +1788,7 @@ function v6ResumePrivateRuntime66(env){
   if(!disabled&&!active)return out("PRIVATE_RESUME_CONFIG_REVIEW");
   const base=disabled?c:{...c,revision:c.revision-1,enabled:false,scheduleApproved:false},target={...base,revision:base.revision+1,enabled:true,scheduleApproved:true};
   if(base.revision!==p.disabledRevision||hash(base)!==p.disabledDigest||!hex(hash(target)))return out("PRIVATE_RESUME_PAUSE_CHANGED");
+  if(!v6RuntimeConfigValid67(target,writer))return out("PRIVATE_RESUME_CONFIG_REVIEW");
   const intent={schema:1,writer,pauseDigest:hash(p),baseDigest:p.disabledDigest,targetDigest:hash(target),disabledRevision:base.revision,targetRevision:target.revision};
   let prior=env.intent();
   const older=prior&&prior.schema===1&&prior.writer===writer&&Number.isSafeInteger(prior.targetRevision)&&prior.targetRevision<base.revision;
@@ -1905,6 +1921,7 @@ function testV6ResumePrivateRuntime66(){
  for(const patch of [{publicWritesEnabled:true},{githubReading62:{}},{scopedPublication58:true},{bindings:{git:{enabled:true,ownerApproved:true}}},{lanes:["GITHUB_READING"]},{writerId:"foreign"}]){f=fixture();Object.assign(f.c,patch);f.seal();ok("public or foreign state held "+Object.keys(patch)[0],f.run().status==="PRIVATE_RESUME_CONFIG_REVIEW"&&!f.creates);}
  f=fixture();f.h.lease={id:"retained",until:1};ok("interrupted lease never cleared",f.run().status==="PRIVATE_RESUME_LEASE_REVIEW"&&f.h.lease.id==="retained"&&!f.intents);
  f=fixture();f.ready=false;ok("failed setup or capacity cannot create",f.run().status==="PRIVATE_RESUME_PREREQUISITES_REVIEW"&&!f.intents);
+ f=fixture();f.c.lanes=["UNKNOWN"];f.seal();ok("sealed but invalid paused lane cannot resume",f.run().status==="PRIVATE_RESUME_CONFIG_REVIEW"&&!f.intents&&!f.creates);
  f=fixture();f.live=false;ok("changed controls cannot create",f.run().status==="PRIVATE_RESUME_PREREQUISITES_REVIEW"&&!f.intents);
  f=fixture();f.triggers=[{handler:"other",id:"1",clock:true}];ok("foreign trigger untouched",f.run().status==="PRIVATE_RESUME_TRIGGER_REVIEW"&&f.triggers.length===1);
  f=fixture();f.triggers=[{handler:"novelV6RuntimeTick",id:"1",clock:true}];ok("unsealed clock not adopted",f.run().status==="PRIVATE_RESUME_TRIGGER_REVIEW"&&!f.intents);
