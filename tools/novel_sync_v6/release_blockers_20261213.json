@@ -306,6 +306,31 @@
           "driveNavigationMime": "application/vnd.google-apps.document",
           "status": "MIRROR_PENDING",
           "cause": "Prepared V6 mirror scope excludes 05_Gemini generation and review46 lists all current volumes; current production Drive navigation references an older master; actual read-only observation, no V3 modification."
+        },
+        {
+          "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+          "runId": 49128721831,
+          "jobId": 151126508118,
+          "mainCommit": "33dc0bd564498acd30cd0dee284647352b624c97",
+          "masterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+          "masterSha256": "f8bb37e0d0e06bbaa4bf2c97793067c55349ff8620a89f1905ba251507f3360d",
+          "masterBytes": 1642466,
+          "volumes": 29,
+          "generatedFiles": 30,
+          "indexFiles": 252,
+          "historicalVolumesUnchanged": 5,
+          "maxVolumeBytes": 69666,
+          "pythonChecks": 5
+        },
+        {
+          "baseCommit": "82951e406a726c65cfb335bc609d01c6be502971",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "checks": 11,
+          "remaining": [
+            "Real public source replay in CI via actual GAS-compatible verifier",
+            "Scheduled private immutable generation placement and complete target readback/latest pointer",
+            "V3 independence actual live gate"
+          ]
         }
       ]
     },
@@ -334,6 +359,12 @@
             "Integrate same-scope evidence recovery and genuine author decision evidence; not inferred from generic conflicts",
             "Owner-facing console/persistent notification delivery beyond inbox; no external mail authorization"
           ]
+        },
+        {
+          "baseCommit": "82951e406a726c65cfb335bc609d01c6be502971",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "checks": 23,
+          "notes": "Compact state verifies worst-case 18 lane x 6 incident type fits 8 KB bound; full CI pending."
         }
       ]
     },

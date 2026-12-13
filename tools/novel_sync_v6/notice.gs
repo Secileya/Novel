@@ -57,14 +57,29 @@ function v6NoticePersist06(env,observation){
  return env.atomic(()=>{
   if(!env.current())return {status:"NOTICE_CONFIG_CHANGED",events:[]};
   const r=v6NoticeUpdate06(env.read(),observation,env.now());
-  if(r.changed){env.write(r.state);if(JSON.stringify(env.read())!==JSON.stringify(r.state))throw Error("V6_NOTICE_READBACK");}
+  if(r.changed){env.write(r.state);if(v6NoticeEncode06(env.read())!==v6NoticeEncode06(r.state))throw Error("V6_NOTICE_READBACK");}
   return {status:"NOTICE_RECORDED",events:r.events.map(x=>({sequence:x.seq,event:x.event==="OPEN"?"新增待處理":"執行障礙解除",lane:V6_NOTICE_LANES_06[x.lane],category:V6_NOTICE_KINDS_06[x.kind][0],action:V6_NOTICE_KINDS_06[x.kind][1]}))};
  });
+}
+function v6NoticeEncode06(state){
+ const lanes=Object.keys(V6_NOTICE_LANES_06),kinds=Object.keys(V6_NOTICE_KINDS_06);
+ const raw=JSON.stringify({schema:1,seq:state.seq,a:Object.values(state.active).map(x=>[lanes.indexOf(x.lane),kinds.indexOf(x.kind),x.since,x.last,x.count]),e:state.events.map(x=>[x.seq,lanes.indexOf(x.lane),kinds.indexOf(x.kind),x.event==="OPEN"?0:1,x.at]),l:lanes.map(k=>state.last[k]??null)});
+ if(raw.length>8000)throw Error("V6_NOTICE_PROPERTY_LIMIT");return raw;
+}
+function v6NoticeDecode06(raw){
+ if(!raw)return null;
+ const x=JSON.parse(raw),lanes=Object.keys(V6_NOTICE_LANES_06),kinds=Object.keys(V6_NOTICE_KINDS_06),inRange=(n,a)=>Number.isInteger(n)&&n>=0&&n<a.length;
+ if(x.schema!==1||!Array.isArray(x.a)||!Array.isArray(x.e)||!Array.isArray(x.l)||x.l.length!==lanes.length||x.a.length>lanes.length*kinds.length||x.e.length>16)throw Error("V6_NOTICE_ENCODING");
+ const active={},events=[],last={};
+ for(const a of x.a){if(!Array.isArray(a)||a.length!==5||!inRange(a[0],lanes)||!inRange(a[1],kinds))throw Error("V6_NOTICE_ENCODING");const lane=lanes[a[0]],kind=kinds[a[1]],key=lane+":"+kind;if(active[key])throw Error("V6_NOTICE_ENCODING");active[key]={lane,kind,since:a[2],last:a[3],count:a[4]};}
+ for(const e of x.e){if(!Array.isArray(e)||e.length!==5||!inRange(e[1],lanes)||!inRange(e[2],kinds)||![0,1].includes(e[3]))throw Error("V6_NOTICE_ENCODING");events.push({seq:e[0],lane:lanes[e[1]],kind:kinds[e[2]],event:e[3]===0?"OPEN":"RECOVERED",at:e[4]});}
+ x.l.forEach((v,i)=>{if(v!==null)last[lanes[i]]=v;});
+ return {schema:1,seq:x.seq,active,events,last};
 }
 function novelV6NoticeAfterTick06(props,raw,cfg,atomic,result){
  if(!cfg||cfg.writerId!==ScriptApp.getScriptId()||cfg.isolated!==true||cfg.enabled!==true)return result;
  try{
-  const lane=result.lane||"SYSTEM",key="NOVEL_V6_NOTICE_06",env={atomic,current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,now:()=>Date.now(),read:()=>JSON.parse(props.getProperty(key)||"null"),write:x=>props.setProperty(key,JSON.stringify(x))};
+  const lane=result.lane||"SYSTEM",key="NOVEL_V6_NOTICE_06",env={atomic,current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,now:()=>Date.now(),read:()=>v6NoticeDecode06(props.getProperty(key)),write:x=>props.setProperty(key,v6NoticeEncode06(x))};
   // Read committed current health under the same script lock. System events
   // use an increasing time key and are not generated for an ordinary busy tick.
   if(!result.lane&&["RUNTIME_BUSY","RUNTIME_CONFIG_CHANGED"].includes(result.status))return result;
@@ -79,7 +94,7 @@ function novelV6NoticeAfterTick06(props,raw,cfg,atomic,result){
 function novelV6RuntimeNotices06(){
  const p=PropertiesService.getScriptProperties(),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
  if(!c||c.writerId!==ScriptApp.getScriptId()||c.isolated!==true)return {status:"NOTICE_CONFIG_REQUIRED",overall:"PARTIAL"};
- const raw=JSON.parse(p.getProperty("NOVEL_V6_NOTICE_06")||"null");
+ const raw=v6NoticeDecode06(p.getProperty("NOVEL_V6_NOTICE_06"));
  // Reuse the validator without changing persistent state.
  const state=v6NoticeUpdate06(raw,{lane:"SYSTEM",status:"NO_DUE_WORK",attempt:0},Date.now()).state;
  return v6NoticeView06(state);
@@ -116,5 +131,11 @@ function testV6Notices06(){
  ok("lost response retry dedup",v6NoticePersist06(env,obs).events.length===0&&writes===1);
  ok("revoked configuration prevents write",v6NoticePersist06({...env,current:()=>false},{...obs,attempt:2}).status==="NOTICE_CONFIG_CHANGED"&&writes===1);
  ok("failed readback never reports success",fail(()=>v6NoticePersist06({...env,write:()=>{}},{...obs,attempt:2})));
+ const extreme={schema:1,seq:Number.MAX_SAFE_INTEGER,active:{},events:[],last:{}};
+ for(const lane of Object.keys(V6_NOTICE_LANES_06)){extreme.last[lane]=Number.MAX_SAFE_INTEGER;for(const kind of Object.keys(V6_NOTICE_KINDS_06))extreme.active[lane+":"+kind]={lane,kind,since:Number.MAX_SAFE_INTEGER,last:Number.MAX_SAFE_INTEGER,count:Number.MAX_SAFE_INTEGER};}
+ for(let i=0;i<16;i++)extreme.events.push({seq:Number.MAX_SAFE_INTEGER-i,lane:"SYSTEM",kind:"TECHNICAL",event:"OPEN",at:Number.MAX_SAFE_INTEGER});
+ const compact=v6NoticeEncode06(extreme);
+ ok("maximum incident set fits provider property size",compact.length<=8000&&JSON.stringify(v6NoticeDecode06(compact))===JSON.stringify(extreme));
+ ok("invalid encoded lane fails closed",fail(()=>v6NoticeDecode06(compact.replace('"a":[[0,','"a":[[99,'))));
  return out;
 }

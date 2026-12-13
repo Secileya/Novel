@@ -47,7 +47,8 @@ const MODULES=[
   "novel_sync_v6/native_reading.gs",
   "novel_sync_v6/install.gs",
   "novel_sync_v6/drive_route_discovery.gs",
-  "novel_sync_v6/notice.gs"
+  "novel_sync_v6/notice.gs",
+  "novel_sync_v6/family_generation.gs"
 ];
 function buildV6(modules,digest){
  const parts=[],hashes={};
