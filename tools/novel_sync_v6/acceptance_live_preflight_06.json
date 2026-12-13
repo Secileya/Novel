@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "stage": "LIVE_PREFLIGHT_06",
+  "status": "TWENTY_FIVE_SOURCE_TEXT_CANDIDATES_VERIFIED_NOT_ADOPTED",
+  "developmentBase": "c702fb1eb8eeea64518158326ca90e24c6049ff9",
+  "observedMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "snapshotUpdatedAt": "2026-12-13T09:55:00.252Z",
+  "results": {
+    "observed": 25,
+    "chapterSources": 21,
+    "planningSources": 4,
+    "exportBytes": 515965,
+    "metadataBeforeAfterMatch": 25,
+    "privateAtRead": 25,
+    "rawExportHasBOM": 25,
+    "snapshotGitBlobMatchedAfterRemovingTransportBOM": 25,
+    "pinnedGitBlobReadbackVerified": 25,
+    "exactGitReconstruction": 11,
+    "narrowTextNormalizationMatchOnly": 14,
+    "formalAdoption": 0
+  },
+  "exactRules": {
+    "chapterMarkdownRenderWithObservedGitFooter": 8,
+    "BOM_CRLF_FINAL_LF": 3
+  },
+  "diagnosticRules": "BOM, CRLF, blank lines, trailing ASCII whitespace, single initial heading marker, final next-chapter Markdown link label only.",
+  "limitations": [
+    "Drive version unavailable through connector; no CAS grant.",
+    "Native structure, full revision history, source ancestry and formal mapping acceptance not established.",
+    "Diagnostic equivalence is not a byte-equivalence proof.",
+    "Source IDs, raw exports and private file names omitted."
+  ],
+  "cumulative": {
+    "fixedPending": 164,
+    "reviewedContent": 35,
+    "unclassifiedNotYetRead": 38,
+    "allPendingNotYetRead": 129,
+    "formalPendingUnchanged": 164
+  },
+  "writes": {
+    "productionV3": false,
+    "driveOriginals": false,
+    "main": false,
+    "runtime": false,
+    "publicWriteEnabled": false
+  },
+  "liveAcceptance": "PENDING"
+}
