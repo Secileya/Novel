@@ -888,7 +888,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_FRESH_GAP_READBACK_41_RECOVERABLE_PLACEMENT_OPEN",
+      "status": "IN_PROGRESS_68_PINNED_GAPS_39_CONTENT_WITNESSES_29_UNWITNESSED",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1172,6 +1172,57 @@
             "All 102 pinned mapping gaps require actual destination reconciliation, including 41 recoverable contents",
             "Classify private/shared sources and run actual authorized V6 target/readback gates"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "CURRENT_V3_DELTA_AND_FRESH_CONTENT_READBACK_NOT_V6_REPAIR",
+          "cacheHead": "6d2c25535904b93867fe18ea56be87bb0082038b",
+          "cacheTree": "8b3471c0f38e39fe2f7a3ee8a945ddb30a8d2440",
+          "stateUpdatedAt": "2026-12-13T19:43:13.371Z",
+          "priorPinned": {
+            "files": 5431,
+            "gaps": 102,
+            "unwitnessed": 61
+          },
+          "currentPinned": {
+            "files": 5434,
+            "sameShaMappings": 5366,
+            "unmapped": 47,
+            "stale": 21,
+            "gaps": 68,
+            "errors": 379,
+            "candidates": 1613,
+            "legacyDiscoveryComplete": true,
+            "forwardPassHeadMatchesCache": true
+          },
+          "freshReadbacks": {
+            "exactRaw": 28,
+            "previouslyUnwitnessedNowMappedExactRaw": 24,
+            "rawBytes": 638228,
+            "exactRawWrappedPayload": 7,
+            "nativeReconstructedExactBlob": 1,
+            "alternativePayloadBytes": 2229202,
+            "priorFamilySameBlobWitnesses": 31,
+            "currentGapsWithContentWitness": 39,
+            "currentGapsWithoutContentWitness": 29,
+            "unwitnessedAutomationRecords": 24,
+            "unwitnessedOther": 5,
+            "mappingWrites": 0
+          },
+          "privateEvidence": {
+            "name": "V6_B11_20261214_delta68_private.json",
+            "bytes": 44513,
+            "sha256": "38584611ea7e372126e57c8c2a2d05fe344a1bf3391a1f1a75ca692b3bc23769",
+            "ownerOnly": true,
+            "uploadedChecksumVerified": true
+          },
+          "qualification": "Real V3 state and snapshot cache agree with independently observed main at acquisition; not an atomic or independently fetched full tree. 28 raw downloads match pinned size/blob; actual folder ancestor chains for these files checked under V3 original root. Seven alternative wrapper payloads strictly verified, one native text export reconstructed exactly by stripping BOM/header formatting and restoring final LF, not raw/native history equivalence. 31 family witnesses reused only for unchanged blobs, actual legacy special mirror ancestry independently confirmed. Reduction in mapping gaps observed from existing runtime, not a V6 repair. V3 discovery complete flag is not global scope proof. No V3 or main changes, no release authorization.",
+          "remaining": [
+            "29 current gaps without content witness: 24 automation records and 5 other paths; investigate policy vs actual omission",
+            "39 recoverable content gaps still require proper placement and V6 mapping/readback",
+            "379 legacy error records; distinguish current from historical and classify remaining source candidates/shared scope",
+            "Actual isolated V6 GAS deployment and acceptance"
+          ]
         }
       ]
     },
@@ -1317,6 +1368,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Reuse owner-only fresh gap evidence; do not re-read unchanged 41 content witnesses or restart root. Reconcile 61 pinned gap paths without current-content witness, resolve duplicate/wrong-parent placement without adopting on hash alone, refresh moving head independently, classify private/shared scope; B04 actual V6 placement remains open."
+    "next": "Reuse verified 28 raw receipts and 8 alternative mirror receipts plus 31 unchanged family witnesses; focus on 29 unwitnessed pinned paths, policy/exclusion vs omission, V3 error classification and actual V6 placement. Do not restart root inventory or publish private source paths. Keep B04 and B11 open."
   }
 }
