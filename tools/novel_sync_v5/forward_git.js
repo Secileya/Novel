@@ -234,7 +234,9 @@ function novelV6PublicationControlFromGas_(cfg,journal,privateIO){
  const sameBytes=(a,z)=>a.length===z.length&&a.every((v,i)=>(v&255)===(z[i]&255));
  const decodeUtf8Exact=bytes=>{const s=Utilities.newBlob(bytes,"application/octet-stream").getDataAsString("UTF-8"),round=Utilities.newBlob(s,"text/plain").getBytes();return sameBytes(bytes,round)?s:null;};
  return createV6PublicationControl(createRuleCore(),createV6FormatPolicy(),createV6ScopeAuthority(),createV6Placement(),{
-  held,readRoute:()=>novelV6ReadRouteTable_(held,false),readScope:()=>novelV6ReadScopePolicy_(held,false),readSnapshot:()=>novelV6ReadClaimSnapshotUnderLock_(held,p),buildIndex:buildV6ClaimIndex,
+  held,readRoute:()=>novelV6ReadRouteTable_(held,false),readScope:()=>{const x=novelV6ReadScopePolicy_(held,false),live=JSON.parse(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+   if(live?.scopedPublication58===true&&(!live.publicWritesEnabled||x.policy.scopedRuntimeApproved!==true))return null;
+   return x;},readSnapshot:()=>novelV6ReadClaimSnapshotUnderLock_(held,p),buildIndex:buildV6ClaimIndex,
   meta:k=>privateIO.meta(k),privateControl:k=>privateIO.control(k,t),readReceipt:k=>novelV6ReadTransferReceiptUnderLock_(t,k,held),checkPrivateBinding:()=>privateIO.checkBinding(t),readPrivate:k=>privateIO.readPrivate(k,t),digestBytes:privateIO.digestBytes,digestText:privateIO.digestText,decodeUtf8Exact
  },{rootId:t.rootId,folderId:t.folderId,writerId:t.writerId,excludedIds:[...new Set(excludedIds)]});
 }
