@@ -1,6 +1,18 @@
 # V6 隔離建置候選｜未部署
 
-## 第五十四批｜真實反向內容辨識接線（現行隔離候選；未正式切換）
+## 第五十五批｜修復首次安裝阻塞、核心功能回歸（現行隔離候選；未正式切換）
+
+固定源碼 `8ea5e5959a85d153f5fd40869b09952bfcd8d3ce`，固定建置 `43f3a51a72bea6c0c358320e701607324832f369`；45模組、1532013 UTF16 units，標準 Code.gs SHA256 `803949b35d58277661f5e430f4e1a460f5094e3858ab60e5c0e653ab4e587448`。只修改 install.gs 首次安裝 property 白名單及8個測試，verify_isolated.cjs 納入既有核心寫入、衝突、公開範圍及管線測試。實際比對54→55源碼提交僅這兩檔變動，44其他 runtime 模組及manifest不變，0模組刪除。
+
+| 分檔 | Git blob | UTF16 units |
+|---|---|---:|
+| Code1.gs | 1e7fc84e7765b3509f679d5b3850e42a941bdd01 | 444914 |
+| Code2.gs | 7a83c5661275e0b6c08e29e9289a90bf700331d8 | 476800 |
+| Code3.gs | e6f52ddc73cfdd47c5ec39be3f286a060382364f | 610559 |
+
+實際確認第54批部署說明要求先設定 NOVEL_V6_GITHUB_TOKEN，首次安裝 fresh() 卻只允許 retry property，因而拒絕合法的新專案。修正僅允許 token 與 retry key；仍拒絕已有 runtime/config/journal 或未知 property 的專案，未移除任何既有狀態保護。擴充回歸舊候選1754/1754，修復後1762/1762，提交後三分檔重新讀回、真SHA256及完整擴充回歸1762/1762。新納入83項既有測試（Git writer 15、placement 5、衝突5、scope 27、publication 9、pipeline 22）；真正新增安裝測試8項。重用原固定建置未變動模組，精確替換已提交install源碼；V8執行同一 verifier及離線依賴，未執行Node CLI或真實GAS。未改正式V3、觸發器、Drive、Canon、OAuth、公開權限；無額外費用。私人隔離試運行請使用 DEPLOY_PRIVATE_55.md，現行仍PARTIAL，公開雙向及正式切換未完成。
+
+## 第五十四批｜真實反向內容辨識接線（歷史隔離候選；未正式切換）
 
 固定源碼 `bca7ec415ad8a4439f249353c687b6d1bdf9db30`；三分檔建置 `19a7663ecb9a4448e290729da262732860384c17`；45模組、1,531,105 UTF16 units；標準合併 Code.gs SHA256 `950d01b09d6415133b424928c03c46d8117cf5a7b1c6c184c4fd5bc091fd9f58`。1671/1671 離線／mock，含新增16項。42未變動模組 Git blob ID 核對、3變動模組逐字核對、提交後三分檔讀回與SHA256及完整回歸均通過。
 
