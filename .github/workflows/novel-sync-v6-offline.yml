@@ -49,3 +49,5 @@ jobs:
           node tools/novel_sync_v6/audit_family_runtime04.cjs production-source
       - name: Reconstruct real large original from exact verified ranges
         run: node tools/novel_sync_v6/restore_range_archive.cjs --self-test production-source
+      - name: Verify exact private reading pages from four real source categories
+        run: node tools/novel_sync_v6/audit_real_reading10.cjs production-source

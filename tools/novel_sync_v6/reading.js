@@ -15,8 +15,18 @@ function v6ReadingOrdinal(s){
  return zero?null:(value+(pending||0))||null;
 }
 function v6ReadingHeading(line,kind){
- const v=line.trim(),m=(kind==="conversation"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ｜|].*)?$/:kind==="chapter"?/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/:/$^/).exec(v);
- const n=m&&v6ReadingOrdinal(m[1]);return n&&v.length<=300?{number:n,label:v,base:(kind==="conversation"?"turn-":"chapter-")+n}:null;
+ const v=line.trim(),plain=v.replace(/^#{1,6}[ \t]+/,"");
+ // A stored ChatGPT transcript has explicit message IDs and role labels.
+ // Recognize only that exact structure; never infer a speaker from prose.
+ const g=(kind==="conversation"||kind==="mixed")&&/^GPT-([0-9]{1,7})-([UA])([0-9]{1,3})[｜|](使用者|ChatGPT(?:（[^）\r\n]{1,150}）)?)$/.exec(plain);
+ if(g&&v.length<=300&&(g[2]==="U"?g[4]==="使用者":g[4].startsWith("ChatGPT"))){
+  const n=Number(g[1])+1,unique=n*10000+Number(g[3])*2+(g[2]==="U"?1:2);
+  return {number:n,label:v,base:"turn-"+unique,explicitRole:g[2]==="U"?"user":"assistant"};
+ }
+ const turn=(kind==="conversation"||kind==="mixed")&&/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*輪(?:[：: ｜|].*)?$/.exec(plain);
+ const chapter=(kind==="chapter"||kind==="mixed")&&/^第\s*([0-9]{1,7}|[零一二三四五六七八九十百千]{1,12})\s*[章節卷].*$/.exec(plain);
+ const m=turn||chapter,n=m&&v6ReadingOrdinal(m[1]);
+ return n&&v.length<=300?{number:n,label:v,base:(turn?"turn-":"chapter-")+n}:null;
 }
 function v6ReadingSpeaker(line,roles){
  const v=line.trim();
@@ -51,7 +61,7 @@ function v6ReadingExactHTML(html,raw){
 }
 /* V6 exact-source private reading renderer. Visual whitespace only; source and derivative remain distinct. */
 function createV6Reading(){
- const REV="reading-html-v4",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
+ const REV="reading-html-v5",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  function render(raw,r){
   if(typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000\u0001-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)||!r||!id(r.objectId)||typeof r.sourceName!=="string"||typeof r.sourceVersion!=="string"||!hash(r.sha256)||!["chapter","conversation","research","setting","character","planning","mixed"].includes(r.kind))throw Error("V6_READING_INPUT");
@@ -64,12 +74,12 @@ function createV6Reading(){
    if(!v)cls+=" empty-line";
    else if(heading){
     const n=(seen.get(heading.base)||0)+1;seen.set(heading.base,n);
-    const key=heading.base+(n>1?"-"+n:"");cls+=" line-heading"+(n>1?" repeated-heading":"");role=null;
+    const key=heading.base+(n>1?"-"+n:"");cls+=" line-heading"+(n>1?" repeated-heading":"")+(heading.explicitRole?" speaker speaker-"+heading.explicitRole:"");role=heading.explicitRole||null;
     anchor=' id="'+key+'"';outline.push({number:heading.number,id:key,label:heading.label,duplicate:n>1});
    }else if(speaker){role=speaker.kind;cls+=" speaker speaker-"+role+(speaker.inline?" speaker-inline":"");}
    else if(/^\s*(?:_{3,}|[-—─]{3,}|\*{3,})\s*$/.test(line))cls+=" divider";
    else if(/^\s*#{1,6}\s+/.test(line)||/^\s*【[^】]{1,80}】\s*$/.test(line))cls+=" subsection";
-   else if(r.kind==="conversation"&&role)cls+=" voice-"+role;
+   else if((r.kind==="conversation"||r.kind==="mixed")&&role)cls+=" voice-"+role;
    lines+='<span class="'+cls+'"'+anchor+'>'+esc(line)+'</span>'+(eol?'<span class="source-eol" aria-hidden="true">'+esc(eol)+'</span>':"");
   }
   const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.chapter .source-line:not(.empty-line):not(.line-heading){margin-bottom:.25em}.conversation .source-line:not(.empty-line){line-height:1.8}.research .source-line,.setting .source-line{line-height:1.7}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-inline{font-weight:400;padding-block:.15em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
@@ -129,7 +139,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={createV6Reading,t
 
 /* GitHub repository-native Markdown reading, separate from private HTML. */
 function createV6GithubReading(){
- const REV="github-reading-md-v2",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
+ const REV="github-reading-md-v3",MAX=400*1024,PAGE=300*1024,MAX_PAGES=48;
  const pathOk=p=>typeof p==="string"&&p.length<=1600&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(x))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p);
  function targetPath(p){if(!pathOk(p)||!/\.(txt|md|markdown)$/i.test(p))return null;const i=p.lastIndexOf("/");return /\.(md|markdown)$/i.test(p)?p:p.slice(0,i)+"/衍生閱讀/"+p.slice(i+1)+".md";}
  // ASCII punctuation is escaped by entities, preventing source text from
@@ -157,7 +167,7 @@ function createV6GithubReading(){
   for(const l of lines){
    const v=l.trim();if(!v){gap=true;continue;}
    const heading=v6ReadingHeading(l,p.kind),n=heading?.number,speaker=p.kind==="conversation"?v6ReadingSpeaker(l,role):null;
-   if(n&&v.length<=300){const base=(p.kind==="conversation"?"turn-":"chapter-")+n,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
+   if(n&&v.length<=300){const base=heading.base,count=(seen.get(base)||0)+1;seen.set(base,count);const id="v6-"+base+(count>1?"-"+count:"");outline.push({number:n,id,label:v,duplicate:count>1});block('<a name="'+id+'"></a>\n\n## '+literal(v));}
    else if(speaker){if(!speaker.inline)block("**"+literal(v)+"**");else{const at=l.indexOf(speaker.label),end=at+speaker.label.length+1;if(l.length>16000)block(literal(l));else block(literal(l.slice(0,at))+"**"+literal(l.slice(at,end))+"**"+literal(l.slice(end)));}}
    else if(/^【[^】]{1,80}】$/.test(v))block("**"+literal(v)+"**");
    else if(/^(?:_{3,}|[-—─]{3,}|\*{3,})$/.test(v))block(literal(v));
@@ -698,4 +708,10 @@ function testV6ReadingPagePlan10(){
   ok("each page independently preserves its source spans "+t.length,parts.every(x=>R.render(x,d).staticAudit.exactSourceText));
  }
  return t;
+}
+
+function testV6RealHeading10(){
+ const R=createV6Reading(),p={objectId:"raw",sourceName:"fixture",sourceVersion:"1",sha256:"a".repeat(64),kind:"mixed",roles:[]},raw="### GPT-0000-U0｜使用者\n測試\n### GPT-0000-A2｜ChatGPT（角色、作者說明或技術回應，須甄別）\n測試\n# 第01章｜標題\n### GPT-0000-A2｜使用者\n";
+ const x=R.render(raw,p);if(x.outline.length!==3||new Set(x.outline.map(x=>x.id)).size!==3||!x.html.includes("speaker-user")||!x.html.includes("speaker-assistant")||!x.html.includes("voice-user")||!x.staticAudit.exactSourceText||!x.outline.some(x=>x.id==="chapter-1"))throw Error("V6_REAL_HEADING");
+ return ["explicit stored transcript message IDs","role mismatch not inferred","markdown chapter header recognized","exact source spans unchanged"];
 }
