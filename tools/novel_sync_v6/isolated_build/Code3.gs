@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 43aa12f1bd93e8a5893d6c4f7bb9fea0e7d0966b. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source c934463b8d9162cbfe9ec77431aa5a816c9fe0f1. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -3367,7 +3367,8 @@ function v6RunRouteNativeReading61(worker,job,version){
 function v6RouteReadingIndexPlan61(S,core,format,table,routes,snapshot,excluded){
  const routeBy=new Map(routes.rules.map(r=>[r.key,r])),raw=table.autoDrive||[],native=v6NativeSourcePolicy(table,routes),scopeMap=new Map(),profiles=new Map();
  const addScope=p=>{const r=routeBy.get(p.routeKey),s={projectId:r.projectId,lineId:r.lineId,editionId:r.edition};scopeMap.set(S.canonical(s),s);};
- const d=v6AutomaticDriveJobs(core,format,snapshot,routes,raw,excluded).jobs,n=v6NativeDiscover(core,format,table,snapshot,routes,excluded).filter(j=>typeof j.autoRouteKey==="string");
+ const exactDrive=new Set((table.jobs||[]).filter(j=>j?.lane==="DRIVE").map(j=>S.canonical([j.sourceId,j.representation])));
+ const d=v6AutomaticDriveJobs(core,format,snapshot,routes,raw,excluded).jobs.filter(j=>!exactDrive.has(S.canonical([j.sourceId,j.representation]))),n=v6NativeDiscover(core,format,table,snapshot,routes,excluded).filter(j=>typeof j.autoRouteKey==="string");
  for(const p of raw)if(p.representations.includes("RAW"))addScope(p);
  for(const p of native.auto)addScope(p);
  const rows=snapshot.ledger.rows,folders=Object.create(null);for(const [k,r] of Object.entries(rows))if(r.mime==="application/vnd.google-apps.folder")folders[k]=r;
@@ -5116,7 +5117,7 @@ function v6ApplyPreservationMargin49(cap,margin){
 }
 function v6PrivateStartConfig49(base){
  if(!base||base.enabled!==false||base.publicWritesEnabled!==false||base.scheduleApproved!==false||base.revision!==1||base.bootstrapApproved||base.nativeSetupApproved||base.readingSetupApproved||base.isolated!==true||!base.bindings?.git||base.bindings.git.enabled!==false||base.bindings.git.ownerApproved!==false)throw Error("V6_PRIVATE_START_BASE");
- return {...base,revision:2,enabled:true,publicWritesEnabled:false,scheduleApproved:true,intervalMinutes:5,initializeHealth:true,workIndexEnabled:true,initializeWorkIndex:true,mirrorBatchSize:4,driveBatchSize:4,catchUpMirror:true,binaryAuditEnabled:true,auditApproved:true,auditInitialize:true,auditPageSize:256,byteAuditApproved:true,byteAuditInitialize:true,byteAuditMaxBytes:8*1024*1024,byteAuditBatchSize:4,freshCoverageApproved:true,freshCoverageBucketsPerStep:16,freshCatalogEnabled:true,freshCatalogShardIdentityEnabled:true,freshDeltaCatalogEnabled:true,freshDeltaShardEnabled:true,freshDeltaCandidateReuseEnabled:true,freshCandidateProjectionEnabled:true,privatePreservationMarginBytes:V6_PRESERVATION_MARGIN_49,reverseMatchApproved:true,privateRouteReadingApproved:!!base.bindings.reading,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE",...(base.bindings.reading&&base.bindings.native&&base.bindings.nativeEvidence?["ROUTE_NATIVE_READING","READING_ENTRY"]:[]),...(base.sharedMetadataApproved===true?["SHARED_INVENTORY"]:[]),...(base.sharedMetadataApproved===true&&base.sharedVisibilityApproved===true?["SHARED_VISIBILITY"]:[]),"AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH"],bindings:base.bindings};
+ return {...base,revision:2,enabled:true,publicWritesEnabled:false,scheduleApproved:true,intervalMinutes:5,initializeHealth:true,workIndexEnabled:true,initializeWorkIndex:true,inventoryBatchSize:4,mirrorBatchSize:4,driveBatchSize:4,catchUpMirror:true,binaryAuditEnabled:true,auditApproved:true,auditInitialize:true,auditPageSize:256,byteAuditApproved:true,byteAuditInitialize:true,byteAuditMaxBytes:8*1024*1024,byteAuditBatchSize:4,freshCoverageApproved:true,freshCoverageBucketsPerStep:16,freshCatalogEnabled:true,freshCatalogShardIdentityEnabled:true,freshDeltaCatalogEnabled:true,freshDeltaShardEnabled:true,freshDeltaCandidateReuseEnabled:true,freshCandidateProjectionEnabled:true,privatePreservationMarginBytes:V6_PRESERVATION_MARGIN_49,reverseMatchApproved:true,privateRouteReadingApproved:!!base.bindings.reading,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE",...(base.bindings.reading&&base.bindings.native&&base.bindings.nativeEvidence?["ROUTE_NATIVE_READING","READING_ENTRY"]:[]),...(base.sharedMetadataApproved===true?["SHARED_INVENTORY"]:[]),...(base.sharedMetadataApproved===true&&base.sharedVisibilityApproved===true?["SHARED_VISIBILITY"]:[]),"AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH"],bindings:base.bindings};
 }
 function v6PrivateStart49(S,env,base,prerequisites){
  const same=(a,b)=>S.canonical(a)===S.canonical(b),target=v6PrivateStartConfig49(base);
