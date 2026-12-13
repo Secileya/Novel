@@ -13,8 +13,9 @@ function v6DiscoverPrivateRouteAdditions02(S,core,snapshot,routes,policy,exclude
  const meta=k=>{const r=rows[k];return r&&good(r)?{id:k,parents:r.parents,mimeType:r.mime,trashed:false}:null;};
  const children=new Map();for(const r of Object.values(rows))if(r.mime===F&&r.parents?.length===1){const a=children.get(r.parents[0])||[];a.push(r);children.set(r.parents[0],a);}
  function add(r,project,projectId,lineId,namespace){
-  if(!ancestry(r.id)||reserved(project)||!safe(namespace)||!id(projectId)||!id(lineId)){hold("SOURCE_OR_PROJECT_REVIEW");return;}
-  const rule={key:"auto02_"+r.id,kind:"folder",sourceId:r.id,parentId:r.parents[0],sourceName:r.name,destination:["小說",project,"Drive來源保全_非正史",namespace].join("/"),layout:"plain",format:"auto",reviewed:true,projectId,lineId,edition:"unselected",descendants:"preserve"};
+  const chain=ancestry(r.id);
+  if(!chain||reserved(project)||!safe(namespace)||!id(projectId)||!id(lineId)){hold("SOURCE_OR_PROJECT_REVIEW");return;}
+  const rule={key:"auto02_"+r.id,kind:"folder",sourceId:r.id,parentId:r.parents[0],sourceName:r.name,destination:["小說",project,"Drive來源保全_非正史",namespace].join("/"),layout:"plain",format:"auto",reviewed:true,projectId,lineId,edition:"unselected",descendants:"preserve",discoveryAnchor:[...chain].map(id=>({id,name:rows[id].name,parentId:rows[id].parents[0]}))};
   core.validate({schema:1,revision:routes.revision,rules:[rule]});
   const prior=routes.rules.find(x=>x.sourceId===r.id||x.key===rule.key);
   if(prior){if(!same(prior,rule))hold("EXISTING_ROUTE_CHANGED");return;}
@@ -55,5 +56,15 @@ function testV6DriveRouteDiscovery02(S){
  ok('B02 duplicate project names never arbitrarily selected',run(dup).additions.length===1&&run(dup).reviews.DUPLICATE_PROJECT_NAME===2);
  const renamed=change('newp',{name:'改名'});ok('B02 existing folder rename not silently redirected',run(renamed,policy,d.plan.routes).reviews.EXISTING_ROUTE_CHANGED===1);
  ok('B02 explicit existing routes cannot be swallowed',run(snapshot,policy,{...routes,rules:[{key:'prior',kind:'file',sourceId:'doc',parentId:'sub',sourceName:'第一章',destination:'小說/P/a.txt',layout:'plain',format:'native_text',reviewed:true,projectId:'p',lineId:'l',edition:'unselected'}]}).additions.length===1);
+ const current=(snap=snapshot,rt=d.plan.routes,pol=d.plan.jobs.autoDrive)=>v6AutomaticDriveJobs(core,format,snap,rt,pol,[]),has=(x,id)=>x.jobs.some(j=>j.sourceId===id);
+ ok('B02 post-install ancestor rename, move and share halt scheduling', [change('lib',{name:'renamed'}),change('lib',{parents:['other']}),change('lib',{originMeta:{...rows.lib.originMeta,shared:true}})].every(s=>!has(current(s),'doc')));
+ ok('B02 post-install container rename cannot redirect new project',!has(current(change('container',{name:'other'})),'text'));
+ ok('B02 derived child, managed child and shared descendant held', [change('sub',{name:'05_Gemini_最新版閱讀分卷'}),change('sub',{originMeta:{...rows.sub.originMeta,tags:{novelV6Derived:'COPY'}}}),change('sub',{originMeta:{...rows.sub.originMeta,shared:true}})].every(s=>!has(current(s),'doc')&&!has(current(s),'pic')));
+ const rule=d.plan.routes.rules.find(r=>r.sourceId==='work');
+ ok('B02 live metadata representation accepts only exact verified lineage',v6DiscoveredRouteCurrent02(core,rule,'root',Object.fromEntries(Object.entries(rows).filter(([k,v])=>v.mime===F).map(([k,v])=>[k,{...v,...v.originMeta,originMeta:undefined,appProperties:{}}])),{...rows.doc,...rows.doc.originMeta,originMeta:undefined,appProperties:{}}));
+ ok('B02 missing or forged anchor denied',!v6DiscoveryAnchorValid02({...rule,discoveryAnchor:undefined},'root')&&!v6DiscoveryAnchorValid02({...rule,discoveryAnchor:rule.discoveryAnchor.slice(0,1)},'root')&&!v6DiscoveryAnchorValid02({...rule,key:'ordinary'},'root'));
+ ok('B02 discovered route may not request public placement',!has(current(snapshot,d.plan.routes,d.plan.jobs.autoDrive.map(x=>({...x,publicPlacementRequested:true}))),'doc'));
+ ok('B02 native discovery uses the same installed lineage guard',!v6NativeDiscover(core,format,d.plan.jobs,change('lib',{name:'renamed'}),d.plan.routes,[]).some(x=>x.sourceId==='doc'));
+ ok('B02 invalid discovered anchor rejected by sealed refresh planner',fail(()=>v6PrivateRefreshPlan57(S,core,routes,jobs,{...d.request,additions:d.request.additions.map(x=>({...x,discoveryAnchor:undefined}))},active)));
  return out;
 }
