@@ -76,7 +76,7 @@ function v6NoticeDecode06(raw){
  x.l.forEach((v,i)=>{if(v!==null)last[lanes[i]]=v;});
  return {schema:1,seq:x.seq,active,events,last};
 }
-function novelV6NoticeAfterTick06(props,raw,cfg,atomic,result){
+function novelV6NoticeAfterTick06(props,raw,cfg,atomic,result,prerequisitesPassed=false){
  if(!cfg||cfg.writerId!==ScriptApp.getScriptId()||cfg.isolated!==true||cfg.enabled!==true)return result;
  try{
   const lane=result.lane||"SYSTEM",key="NOVEL_V6_NOTICE_06",env={atomic,current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,now:()=>Date.now(),read:()=>v6NoticeDecode06(props.getProperty(key)),write:x=>props.setProperty(key,v6NoticeEncode06(x))};
@@ -85,10 +85,11 @@ function novelV6NoticeAfterTick06(props,raw,cfg,atomic,result){
   if(!result.lane&&["RUNTIME_BUSY","RUNTIME_CONFIG_CHANGED"].includes(result.status))return result;
   const health=result.health,attempt=lane==="SYSTEM"?Date.now():health?.attempts;
   if(!Number.isSafeInteger(attempt)||attempt<0)return result;
+  const system=prerequisitesPassed&&result.lane?env.atomic(()=>{if(!env.current())return null;const s=env.read();if(!s?.active?.["SYSTEM:CONFIG"])return null;const r=v6NoticeUpdate06(s,{lane:"SYSTEM",status:"SYSTEM_PREREQUISITES_READY",attempt:Math.max(Date.now(),(s.last.SYSTEM||0)+1),configVerified:true},Date.now());if(r.changed){env.write(r.state);if(v6NoticeEncode06(env.read())!==v6NoticeEncode06(r.state))throw Error("V6_NOTICE_READBACK");}return r.events.length;}):null;
   const status=result.status,executionVerified=!!health&&health.lastEnd!==undefined&&health.lastStatus===status&&health.failures===0&&!["NO_DUE_WORK","NO_REVIEWED_JOBS","WORK_INDEX_REFRESHED"].includes(status);
   const notice=v6NoticePersist06(env,{lane,status,attempt,executionVerified});
   if(notice.events.length)console.log(JSON.stringify({notice:notice.events}));
-  return {...result,noticeStatus:notice.status,noticeEvents:notice.events.length};
+  return {...result,noticeStatus:notice.status,noticeEvents:notice.events.length+(system||0)};
  }catch(e){return {...result,noticeStatus:"NOTICE_PERSIST_REVIEW"};}
 }
 function novelV6RuntimeNotices06(){
@@ -138,4 +139,19 @@ function testV6Notices06(){
  ok("maximum incident set fits provider property size",compact.length<=8000&&JSON.stringify(v6NoticeDecode06(compact))===JSON.stringify(extreme));
  ok("invalid encoded lane fails closed",fail(()=>v6NoticeDecode06(compact.replace('"a":[[0,','"a":[[99,'))));
  return out;
+}
+
+function testV6SystemNoticePrerequisites06(){
+ const t=[],ok=(name,v)=>{if(!v)throw Error(name);t.push(name)},status=v6RuntimePrerequisiteStatus06;
+ ok("early runtime control install is a system notice",status(true,false,null,null,true)==="PRIVATE_CONTROL_INSTALL_PENDING");
+ ok("early bootstrap and native and reading setup classified",status(false,false,{schema:1,next:1},null,true)==="BOOTSTRAP_REVIEW_REQUIRED"&&status(false,false,null,{schema:1,next:2},true)==="NATIVE_SETUP_REQUIRED"&&status(false,false,null,null,false)==="READING_SETUP_REQUIRED");
+ let s=v6NoticeUpdate06(null,{lane:"SYSTEM",status:"READING_SETUP_REQUIRED",attempt:1},1).state;
+ s=v6NoticeUpdate06(s,{lane:"SYSTEM",status:"RUNTIME_BUSY",attempt:2},2).state;
+ ok("busy is not evidence of configuration recovery",!!s.active["SYSTEM:CONFIG"]);
+ const ready=status(false,false,{schema:1,next:8},{schema:1,next:4},true);
+ const z=v6NoticeUpdate06(s,{lane:"SYSTEM",status:"SYSTEM_PREREQUISITES_READY",attempt:3,configVerified:ready===null},3);
+ ok("explicit setup readiness resolves system configuration episode only",ready===null&&!z.state.active["SYSTEM:CONFIG"]&&z.events.length===1&&z.events[0].event==="RECOVERED");
+ const q=v6SafePrivateProjectProgress09({privateProjectProgress:{attempted:2,verified:1,lastStatus:"PRIVATE_PROJECT_REVIEW",secret:"private"}},s=>s);
+ ok("project health separates staged raw and target proof",q.attempted===2&&q.verified===1&&q.freshFullScopeVerified===false&&!JSON.stringify(q).includes("private"));
+ return t;
 }
