@@ -15,6 +15,7 @@ function v6ByteAuditCandidates(core,format,snap,routes,tree,plan,table,bindings,
   m.set(k,j);
  }
  if(!shared)for(const j of Object.values(snap.artifactView?.receipts||{})){
+  if(["RAW_RANGE","RAW_RANGE_MANIFEST"].includes(j.representation))continue;
   const k=key(j.sourceId,j.sourceVersion,j.representation,j.path);
   if(!stageMap.has(k))stageMap.set(k,[]);stageMap.get(k).push(j);
  }

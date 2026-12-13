@@ -24,7 +24,12 @@ function createV6LibraryAudit(core,format){
    if(e.path.startsWith("小說/")&&regular(e))add(byBlob,key(e.sha,e.size),e.path);
   }
   for(const [oid,j] of Object.entries(v.receipts||{})){
-   if(!j||j.objectId!==oid||!id(j.sourceId)||!ver(j.sourceVersion)||!hex(j.key)||!hex(j.sha256)||!int(j.bytes)||typeof j.path!=="string"||typeof j.mime!=="string"||!["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(j.representation))throw Error("V6_AUDIT_STAGE_RECEIPT");
+   if(!j||j.objectId!==oid||!id(j.sourceId)||!ver(j.sourceVersion)||!hex(j.key)||!hex(j.sha256)||!int(j.bytes)||typeof j.path!=="string"||typeof j.mime!=="string"||!["RAW","NATIVE_TEXT","NATIVE_DOCX","RAW_RANGE","RAW_RANGE_MANIFEST"].includes(j.representation))throw Error("V6_AUDIT_STAGE_RECEIPT");
+   if(j.representation==="RAW_RANGE"||j.representation==="RAW_RANGE_MANIFEST"){
+    if(!hex(j.rangeBaseKey)||!hex(j.prefixSha256)||typeof j.originalMime!=="string"||!int(j.rangeTotal)||!int(j.rangeStep)||j.rangeStep<1||j.rangeStep>4*1024*1024||j.rangeTotal<=j.rangeStep||Math.ceil(j.rangeTotal/j.rangeStep)>4096||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(j.status)||j.status==="PRIVATE_VERIFIED"&&!ver(j.destinationVersion))throw Error("V6_AUDIT_RANGE_RECEIPT");
+    if(j.representation==="RAW_RANGE"?(j.mime!=="application/octet-stream"||j.name!=="V6_RANGE_"+j.key+".bin"||!int(j.rangeIndex)||j.rangeStart!==j.rangeIndex*j.rangeStep||j.rangeEnd!==Math.min(j.rangeTotal,j.rangeStart+j.rangeStep)||j.rangeEnd<=j.rangeStart||j.bytes!==j.rangeEnd-j.rangeStart):(j.mime!=="application/json"||j.name!=="V6_RANGE_MANIFEST_"+j.key+".json"||j.rangeCount!==Math.ceil(j.rangeTotal/j.rangeStep)||j.bytes<1||j.sourceSha256!==null&&!hex(j.sourceSha256)))throw Error("V6_AUDIT_RANGE_RECEIPT");
+    continue; // A chunk/manifest is never a whole-source placement witness.
+   }
    add(stages,key(j.sourceId,j.sourceVersion,j.representation,j.path),j);
   }
   for(const j of Object.values(placementRows)){
@@ -110,7 +115,8 @@ function createV6LibraryAudit(core,format){
   }
   for(const j of Object.values(v.receipts||{})){
    const source=l.rows[j.sourceId],current=live(source)&&source.version===j.sourceVersion;
-   emit("PRIVATE_STAGE",stageStatus(j),{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,representation:j.representation,path:j.path,sha256:j.sha256,bytes:j.bytes,currentSourceVersion:!!current,freshByteReadback:false});
+   const range=["RAW_RANGE","RAW_RANGE_MANIFEST"].includes(j.representation),status=stageStatus(j);
+   emit(range?"PRIVATE_RANGE_ARTIFACT":"PRIVATE_STAGE",range?(status==="STAGE_RECEIPT_METADATA_MATCH"?"RANGE_ARTIFACT_METADATA_MATCH":status==="STAGE_INTENT_PENDING"?"RANGE_INTENT_PENDING":"RANGE_ARTIFACT_METADATA_REVIEW"):status,{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,representation:j.representation,path:j.path,sha256:j.sha256,bytes:j.bytes,currentSourceVersion:!!current,freshByteReadback:false,...(range?{rangeBaseKey:j.rangeBaseKey,rangeTotal:j.rangeTotal,fullFileReadbackVerified:false,publicationAuthority:"NOT_ASSESSED"}:{})});
   }
   for(const [group,bind,tag] of [[v.nativeReceipts||{},bindings.native,"novelV6Native"],[v.evidenceReceipts||{},bindings.nativeEvidence,"novelV6Intent"]])for(const j of Object.values(group)){
    const current=live(l.rows[j.sourceId])&&l.rows[j.sourceId].version===j.sourceVersion;
@@ -301,6 +307,12 @@ function testV6LibraryAudit(S,core,format){
  pair=verifyProjection(bulk);ok("1000 history rows counted but not retained or sorted by candidate projection",pair.projection.rows.length===2&&pair.projection.metadataRows===pair.full.rows.length&&pair.projection.kinds.DRIVE_HISTORY===1000);
  const repeated=fixture();repeated.tree.tree=[];for(let i=0;i<1000;i++)repeated.tree.tree.push(g("小說/Test/other/"+i+".txt"));
  pair=verifyProjection(repeated);ok("many equal-content alternate paths preserve exact route status and denominator",pair.projection.rows.find(r=>r.kind==="DRIVE_REPRESENTATION").status==="CONTENT_ELSEWHERE_RECEIPT_MATCH"&&pair.full.rows.find(r=>r.kind==="DRIVE_REPRESENTATION").alternateCount===1000);
+ const range=fixture(),k="d".repeat(64),m="e".repeat(64),row={key:k,status:"PRIVATE_VERIFIED",sourceId:"doc",sourceVersion:"7",representation:"RAW_RANGE",originalMime:"text/plain",mime:"application/octet-stream",path,objectId:"range",destinationVersion:"1",sha256:sha,bytes:4,name:"V6_RANGE_"+k+".bin",rangeBaseKey:sha,prefixSha256:sha,rangeTotal:8,rangeStep:4,rangeIndex:0,rangeStart:0,rangeEnd:4},manifest={...row,key:m,objectId:"manifest",representation:"RAW_RANGE_MANIFEST",mime:"application/json",name:"V6_RANGE_MANIFEST_"+m+".json",bytes:100,rangeCount:2,sourceSha256:null};
+ range.snapshot.artifactView.receipts={range:row,manifest};delete range.snapshot.ledger.rows.stage;range.snapshot.ledger.rows.range=source("range",row.name,"raw",row.mime,"1",4,{novelV6Writer:"writer",novelV6Intent:k});range.snapshot.ledger.rows.manifest=source("manifest",manifest.name,"raw",manifest.mime,"1",100,{novelV6Writer:"writer",novelV6Intent:m});
+ pair=verifyProjection(range);ok("range and manifest independently counted, not whole stage",pair.full.rows.filter(r=>r.kind==="PRIVATE_RANGE_ARTIFACT").length===2&&pair.projection.kinds.PRIVATE_RANGE_ARTIFACT===2&&pair.full.rows.every(r=>r.kind!=="PRIVATE_RANGE_ARTIFACT"||!r.fullFileReadbackVerified)&&pair.full.rows.find(r=>r.kind==="DRIVE_REPRESENTATION").stageStatus==="STAGE_RECEIPT_REQUIRED");
+ ok("range artifact cannot appear as original or full replica",core.managedArtifact(range.snapshot.ledger.rows.range,range.snapshot.artifactView).status==="PRIVATE_RANGE_ARTIFACT_METADATA_MATCH");
+ range.snapshot.ledger.rows.range.version="2";ok("range destination version mismatch remains review",run(range).rows.some(r=>r.kind==="PRIVATE_RANGE_ARTIFACT"&&r.status==="RANGE_ARTIFACT_METADATA_REVIEW"));
+ range.snapshot.artifactView.receipts.range.rangeEnd=5;ok("malformed range receipt rejected",fails(()=>run(range)));
  const native=fixture();native.snapshot.ledger.rows.doc.mime="application/vnd.google-apps.document";native.snapshot.ledger.rows.doc.name="121_章";pair=verifyProjection(native);ok("native coverage remains counted without retaining its diagnostic detail",pair.projection.kinds.NATIVE_COVERAGE===1&&pair.projection.rows.every(r=>r.kind!=="NATIVE_COVERAGE"));
  return out;
 }
