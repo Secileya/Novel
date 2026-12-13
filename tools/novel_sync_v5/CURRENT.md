@@ -2,7 +2,16 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第五十四批：反向內容辨識接線及接手重驗（現行施工停點）
+## 2026-12-13｜V6 第五十五批：首次安裝阻塞修復及核心功能不倒退重驗（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `8ddce7d473c92d0f9aa2b67117a29bec7d7ac863`；固定源碼 `8ea5e5959a85d153f5fd40869b09952bfcd8d3ce`、建置 `43f3a51a72bea6c0c358320e701607324832f369`。45模組、1532013 UTF16 units、標準 Code.gs SHA256 `803949b35d58277661f5e430f4e1a460f5094e3858ab60e5c0e653ab4e587448`。三分檔blob 1e7fc84e7765b3509f679d5b3850e42a941bdd01 / 7a83c5661275e0b6c08e29e9289a90bf700331d8 / e6f52ddc73cfdd47c5ec39be3f286a060382364f。V3正式、V6 PARTIAL、未部署、NT$0。
+
+- 作者要求收尾、真實確認功能、不因精簡刪除依賴或破壞原程式。從實際部署入口與源碼發現阻塞：舊說明要求安裝前設 NOVEL_V6_GITHUB_TOKEN，但安裝 fresh() 原只允許 retry key，合法新專案被拒。install.gs 修正為僅接受 token/retry keys，仍拒絕已有runtime/config/journal或任何未知property。不清除舊狀態、不降低安全條件、不改V3。
+- 以固定第54批建置先重驗完整既有測試及原本未納入標準verifier的83項核心測試：Git writer15、placement5、conflict5、scope27、publication9、pipeline22，合計1754/1754。新增8項安裝白名單測試後1762/1762；install原17項全保留。verify_isolated.cjs 已納入上述既有核心測試，Node CLI帶原有兩個離線稽核依賴。提交後從Git讀回三分檔再次重算真SHA256，1762/1762通過；源碼差分只有install.gs及verifier兩檔，44其他runtime模組不變、45模組全保留、manifest完全一致。未跑Node CLI或真實Apps Script，重用固定未變動生成模組、精確替換install源碼；不是從45原始檔重新全量建置。
+- 私人隔離說明固定 DEPLOY_PRIVATE_55.md，證據 acceptance_55_install_and_core_regression.json，兩者位於開發分支 tools/novel_sync_v6/isolated_build。前版保留。尚未完成正式公開寫入的可運行配置、已核定作品全範圍反向歸檔/閱讀更新接線及實際正式切換；不能僅翻轉publicWritesEnabled或繞過scope gate。私人配置仍僅隔離運行。
+- 施工收斂：優先核實既有自動路由、傳輸、公開grant、版本衝突、閱讀入口及啟動的實際端到端接線；僅修補經證據確認的缺陷及不可少的正式交付缺口。22/157歷史待核、全庫清冊、容量及實際閱讀主要屬資料處理/實際驗收，不因此無限增加子系統；仍須完成原有GOAL/QUALITY要求。不得移除既有安全功能或依賴來縮減規模。未修改任何Drive原件、正式V3、觸發器、小說Canon、OAuth或公開授權。作者不需安裝中間版。
+
+## 2026-12-13｜V6 第五十四批：反向內容辨識接線及接手重驗（歷史施工停點）
 
 開發分支 development/novel-sync-v6，10:14:57 台灣 HEAD `8c56851a423895d6375ff94bdaab83422986763c`；固定源碼 `bca7ec415ad8a4439f249353c687b6d1bdf9db30`、生成建置 `19a7663ecb9a4448e290729da262732860384c17`。V3仍正式，V6 PARTIAL，未部署。本輪發現 main 的唯一CURRENT仍停46批，故依實際分支提交與固定建置恢復交接，不重做47–54批或把歷史進度當現況。原46批及更早全文保留。
 
