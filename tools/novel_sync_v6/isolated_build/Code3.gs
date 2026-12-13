@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source ec7598296c14b1d27cdd64614cefd6d77a3fdd61. Part 3 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source ee1a5a8063cd456ff24e0b53ea4deeb9fe6c4a2a. Part 3 of 3. Do not edit. */
 /* novel_sync_v6/legacy_repair.gs */
 /* V6 legacy repair: private create-only copy, original kept. Immutable candidate,
  * one reserved intent per path, separate dispatch and verified receipt.
@@ -5008,7 +5008,7 @@ function v6ApplyPreservationMargin49(cap,margin){
 }
 function v6PrivateStartConfig49(base){
  if(!base||base.enabled!==false||base.publicWritesEnabled!==false||base.scheduleApproved!==false||base.revision!==1||base.bootstrapApproved||base.nativeSetupApproved||base.readingSetupApproved||base.isolated!==true||!base.bindings?.git||base.bindings.git.enabled!==false||base.bindings.git.ownerApproved!==false)throw Error("V6_PRIVATE_START_BASE");
- return {...base,revision:2,enabled:true,publicWritesEnabled:false,scheduleApproved:true,intervalMinutes:5,initializeHealth:true,workIndexEnabled:true,initializeWorkIndex:true,mirrorBatchSize:4,driveBatchSize:4,catchUpMirror:true,binaryAuditEnabled:true,auditApproved:true,auditInitialize:true,auditPageSize:256,byteAuditApproved:true,byteAuditInitialize:true,byteAuditMaxBytes:8*1024*1024,byteAuditBatchSize:4,freshCoverageApproved:true,freshCoverageBucketsPerStep:16,freshCatalogEnabled:true,freshCatalogShardIdentityEnabled:true,freshDeltaCatalogEnabled:true,freshDeltaShardEnabled:true,freshDeltaCandidateReuseEnabled:true,freshCandidateProjectionEnabled:true,privatePreservationMarginBytes:V6_PRESERVATION_MARGIN_49,reverseMatchApproved:true,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH"],bindings:base.bindings};
+ return {...base,revision:2,enabled:true,publicWritesEnabled:false,scheduleApproved:true,intervalMinutes:5,initializeHealth:true,workIndexEnabled:true,initializeWorkIndex:true,mirrorBatchSize:4,driveBatchSize:4,catchUpMirror:true,binaryAuditEnabled:true,auditApproved:true,auditInitialize:true,auditPageSize:256,byteAuditApproved:true,byteAuditInitialize:true,byteAuditMaxBytes:8*1024*1024,byteAuditBatchSize:4,freshCoverageApproved:true,freshCoverageBucketsPerStep:16,freshCatalogEnabled:true,freshCatalogShardIdentityEnabled:true,freshDeltaCatalogEnabled:true,freshDeltaShardEnabled:true,freshDeltaCandidateReuseEnabled:true,freshCandidateProjectionEnabled:true,privatePreservationMarginBytes:V6_PRESERVATION_MARGIN_49,reverseMatchApproved:true,privateRouteReadingApproved:!!base.bindings.reading,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH"],bindings:base.bindings};
 }
 function v6PrivateStart49(S,env,base,prerequisites){
  const same=(a,b)=>S.canonical(a)===S.canonical(b),target=v6PrivateStartConfig49(base);
