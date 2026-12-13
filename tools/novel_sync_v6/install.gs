@@ -1067,9 +1067,13 @@ const V6_REVIEW47_EXACT_RAW=Object.freeze([
   "bytes": 15469
  }
 ]);
+// B03: broaden common inert original formats inside existing approved project
+// boundaries only. Keep the pinned review policy and its historical counts intact.
+// This is a private mirror grant, never a public-placement or reading grant.
+const V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS=Object.freeze(["txt","md","markdown","json","csv","tsv","pdf","png","jpg","jpeg","webp","gif","docx","xlsx","pptx"]);
 function v6PreparedMirrorPolicy(input){
  const r=v6ValidateMirrorReview(input);
- return r.policy.map(p=>({...p,preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/")),...(r.head===V6_REVIEW47_RAW_HEAD&&r.tree===V6_REVIEW47_RAW_TREE?{exactRaw:V6_REVIEW47_EXACT_RAW.filter(x=>x.path.startsWith(p.prefix+"/"))}:{})}));
+ return r.policy.map(p=>({...p,extensions:[...new Set([...p.extensions,...V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS])],preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/")),...(r.head===V6_REVIEW47_RAW_HEAD&&r.tree===V6_REVIEW47_RAW_TREE?{exactRaw:V6_REVIEW47_EXACT_RAW.filter(x=>x.path.startsWith(p.prefix+"/"))}:{})}));
 }
 function v6ReviewTreeCheck(input,tree){
  const r=v6ValidateMirrorReview(input);
@@ -1296,6 +1300,15 @@ function testV6ReviewCarrier(S){
  f=fixture();f.raw={...f.raw,text:JSON.stringify({...input,ownerApproved:true})};ok("carrier cannot preapprove itself",fail(f.run));
  f=fixture();f.run();f.input={...f.input,gitCommit:"d".repeat(40)};ok("different installed input held",fail(f.run)&&f.saves===1);
  ok("fixed reviewed tree reproduces exact plan",v6ReviewTreeCheck(input,tree).jobs.length===1);
+ // B03 regression: identical formats in different approved projects; original
+ // review remains immutable and unapproved roots/derived/active files stay held.
+ const formatInput={...input,mirrorReview:{...r,policy:[{...policy[0],extensions:["txt"]},{...policy[0],prefix:"小說/Q",extensions:["md","zip"]}]}},before=JSON.stringify(formatInput),expanded=v6PreparedMirrorPolicy(formatInput),resolver=v6MirrorScopeResolver(expanded,20*1024*1024);
+ const formatEntry=(path,size=10,mode="100644")=>({path,size,mode,type:"blob",sha:h}),grant=(path,size=10,mode="100644")=>resolver(path,formatEntry(path,size,mode));
+ ok("B03 all common original formats identical across approved projects",V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS.every(ext=>{const a=grant("小說/P/new."+ext),b=grant("小說/Q/new."+ext);return a&&b&&a.mime===b.mime&&a.privateMirrorApproved===true&&b.privateMirrorApproved===true&&!a.publicPlacementRequested&&!b.publicPlacementRequested;}));
+ ok("B03 immutable baseline and existing archive permission retained",JSON.stringify(formatInput)===before&&grant("小說/Q/a.zip")!==null&&grant("小說/P/a.zip")===null);
+ ok("B03 unapproved root, sensitive and executable paths remain held",["小說/New/a.png","小說/P/token.png","小說/P/.hidden.png","小說/P/99_歷史版本/a.png","小說/P/a.exe","小說/P/a.js","小說/P/05_Gemini_最新版閱讀分卷/a.md","小說/P/衍生閱讀/a.txt"].every(p=>grant(p)===null));
+ ok("B03 size and mode checks retained",grant("小說/P/a.png",20*1024*1024)!==null&&grant("小說/P/a.png",20*1024*1024+1)===null&&grant("小說/P/a.png",10,"120000")===null);
+
  ok("mismatched tree counts or wrong commit refused",fail(()=>v6ReviewTreeCheck({...input,mirrorReview:{...r,eligible:2}},tree))&&fail(()=>v6ValidateMirrorReview({...input,gitCommit:"f".repeat(40)})));
  ok("non-project or ambiguous scope refused",fail(()=>v6ValidateMirrorReview({...input,mirrorReview:{...r,policy:[{...policy[0],prefix:"小說/P/child"}]}}))&&fail(()=>v6ValidateMirrorReview({...input,mirrorReview:{...r,policy:[...policy,...policy]}})));
  const next={...tree,sha:"d".repeat(40),tree:[...tree.tree,{type:"blob",mode:"100644",path:"小說/P/new.txt",sha:h,size:30},{type:"blob",mode:"100644",path:"小說/New/new.txt",sha:h,size:10}]};let cap=v6ReviewedMirrorCapacity(input,tree,next,"e".repeat(40),{limit:"500000000",usage:"1"});
