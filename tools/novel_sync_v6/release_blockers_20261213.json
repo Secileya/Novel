@@ -320,10 +320,22 @@
     {
       "id": "B06",
       "title": "Notification and review",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_OFFLINE_PATCH_VERIFIED",
       "closeWhen": "Chinese actionable health summary, deduplicated persistent failure/decision notifications and recovery; objective evidence auto-resolves, genuine canon choices isolated; no private text in notifications.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "baseCommit": "a28522535b5b23753d97b726f0132a634596e533",
+          "checks": 21,
+          "environment": "V8 actual new module functions, synthetic observations and persistence adapter",
+          "status": "OFFLINE_INBOX_NOT_DEPLOYED",
+          "remaining": [
+            "Run full CI and actual GAS property/lock/readback",
+            "Integrate same-scope evidence recovery and genuine author decision evidence; not inferred from generic conflicts",
+            "Owner-facing console/persistent notification delivery beyond inbox; no external mail authorization"
+          ]
+        }
+      ]
     },
     {
       "id": "B07",

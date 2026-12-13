@@ -55,6 +55,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
   tests.privateNativeCollision02="testV6PrivateNativeCollision02()";
   tests.installDiagnostic07="testV6InstallDiagnostic07()";
  }
+ if(modules.includes("novel_sync_v6/notice.gs"))tests.notice06="testV6Notices06()";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}

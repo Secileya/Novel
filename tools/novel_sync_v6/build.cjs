@@ -46,7 +46,8 @@ const MODULES=[
   "novel_sync_v6/shared_evidence_coverage.gs",
   "novel_sync_v6/native_reading.gs",
   "novel_sync_v6/install.gs",
-  "novel_sync_v6/drive_route_discovery.gs"
+  "novel_sync_v6/drive_route_discovery.gs",
+  "novel_sync_v6/notice.gs"
 ];
 function buildV6(modules,digest){
  const parts=[],hashes={};

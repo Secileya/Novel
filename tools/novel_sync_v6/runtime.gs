@@ -227,7 +227,7 @@ function novelV6RuntimeTick(){
   novelV5ActiveBudget_=budget;
   try{return novelV6RunLane_(cfg,lane,budget,atomic);}finally{novelV5ActiveBudget_=null;}
  }};
- return createV6Runtime(env).tick(cfg);
+ return novelV6NoticeAfterTick06(props,raw,cfg,atomic,createV6Runtime(env).tick(cfg));
 }
 
 function novelV6RuntimeHealth(){
