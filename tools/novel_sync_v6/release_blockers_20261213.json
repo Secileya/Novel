@@ -869,7 +869,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_ROOT_INVENTORY_VERIFIED_TARGET_DIFF_PENDING",
+      "status": "IN_PROGRESS_ROOT_AND_PINNED_RECONCILIATION_VERIFIED_TARGET_GAPS_OPEN",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1011,6 +1011,97 @@
           "remaining": [
             "Shared-with-me source authority and independent creative classification",
             "Current target path/version/byte and reading verification"
+          ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "PINNED_FULL_TREE_RECONCILIATION_AND_63_ARCHIVE_SOURCE_READBACKS_VERIFIED",
+          "recoveredPrivateEvidence": [
+            {
+              "name": "V6_B11_20261214_reconcile_private.zip",
+              "bytes": 1891253,
+              "sha256": "0b67d618cdaa4ce6e3f294c339e9266fd561f57feb4eef30f8bdc19fd154bb26",
+              "crcAllPassed": true
+            },
+            {
+              "name": "V6_B11_20261214_alias_readback_private.json",
+              "bytes": 9096,
+              "sha256": "3eb3b885514fa355713ca324fe6581a8046e0180c4fe243eb8a7ef5463a76893",
+              "verifiedAliasBlobBytes": 13,
+              "exactTargetPath": 0
+            },
+            {
+              "name": "V6_B11_20261214_archive_readbacks_private.json",
+              "bytes": 70950,
+              "sha256": "64750b7e0dc314f322edd32f12fc5f5b73d4700091c32e7175cfe20ebc89c56f",
+              "ownerOnly": true,
+              "downloadReadbackVerified": true
+            }
+          ],
+          "priorPinnedHead": "a54cb33ec66f447bfcc9986e542bbaa781e314aa",
+          "priorTreeReconciliation": {
+            "gitBlobs": 5426,
+            "directPathSizeCurrentHistoricalReceipt": 4064,
+            "otherPathSizeCurrentHistoricalReceipt": 1218,
+            "otherPathRepresentationCurrentHistoricalReceipt": 30,
+            "unmapped": 74,
+            "staleSha": 27,
+            "otherPathNoCurrentHistoricalReceipt": 13,
+            "sourceMetadataTriaged": 14861,
+            "manifestIncludedPathSizeCandidates": 129,
+            "manifestExcludedByAuthor": 45
+          },
+          "currentPinnedHead": "e758a5bd49389d71d3ff232e6264050e825f0ccc",
+          "currentPinnedTree": "00b14bc59237c1d501b2862729942f824765146d",
+          "currentGit": {
+            "blobs": 5428,
+            "novelBlobs": 5395,
+            "totalBytes": 501604229,
+            "treeTruncated": false,
+            "modifiedSincePrior": 10,
+            "addedSincePrior": 2,
+            "removedSincePrior": 0
+          },
+          "currentV3State": {
+            "observedHeadMatchesPinned": true,
+            "forwardPassHead": "c088f26af7b72efff9f8492a8ef09905f7ecb4c0",
+            "sameShaMappings": 5325,
+            "unmapped": 76,
+            "staleSha": 27,
+            "candidates": 1500,
+            "errors": 424,
+            "discoveryComplete": false,
+            "discoveryQueue": 7
+          },
+          "newSourceReadback": {
+            "actualFiles": 63,
+            "rawBinaryExact": 16,
+            "nativeTextExactAfterRemovingExportUtf8Bom": 47,
+            "comparisonBytes": 2984485,
+            "rawBytes": 2984626,
+            "allPinnedGitArchiveBlobShaAndSizeMatch": true,
+            "matchingHistoricalCandidateHashes": 177
+          },
+          "sharedMetadata": {
+            "visibleSharedWithMeDirectItems": 24,
+            "folders": 3,
+            "documents": 21,
+            "images": 0,
+            "firstFolderPagesRead": 3,
+            "firstLevelEntries": [
+              13,
+              6,
+              1
+            ],
+            "additionalNestedFolders": 2,
+            "allHeldFromPublication": true,
+            "fullSharedScopeVerified": false
+          },
+          "qualification": "Reused completed My Drive metadata and old pinned evidence; no source content, private source IDs, paths or hashes are included in Git. Current tree checked against real non-truncated Git response and Drive state cache. Native text matches do not establish native layout/history, no version lock across downloads. Matching source/archive content is not current target placement. Shared items remain non-authorized; unrelated shared trees not recursively ingested. No V3 changes, no deployment, no release authorization.",
+          "remaining": [
+            "103 current state mapping gaps (76 unmapped + 27 stale) and exact destination paths including 13 freshly verified aliases",
+            "Classify remaining private source candidates and shared authority; do not publish by metadata/hash alone",
+            "Actual V6 GAS transfer, full exact destination and AI readback"
           ]
         }
       ]
@@ -1157,6 +1248,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "My Drive recursive metadata traversal verified; do not restart it. Focus B11 on scope classification, actual state vs pinned Git and Drive target differences; hold shared and unrelated materials privately."
+    "next": "Reuse verified root and reconciliation archive/readback receipts, do not rescan or repeat 63 source readbacks. Focus B11 on 103 current state mapping gaps, exact destination path aliases, remaining source routes and actual V6 runtime. Keep pinned snapshots independent of moving main."
   }
 }
