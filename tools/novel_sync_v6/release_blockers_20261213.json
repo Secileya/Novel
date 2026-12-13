@@ -49,10 +49,46 @@
     {
       "id": "B02",
       "title": "Drive source routing",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_DISCOVERY_PLANNER_VERIFIED",
       "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
-      "fixCommit": null,
-      "evidence": []
+      "fixCommit": "7883547af732a177cd91da716cd3af535b2b0ad0",
+      "evidence": [
+        {
+          "date": "2026-12-13",
+          "module": "drive_route_discovery.gs",
+          "blob": "8529599c36e6539f737014c6699566f2d65fea9e",
+          "regressionCommit": "f83e21b43494657d45bd8c4817d2589fa61566bf",
+          "groups": 9,
+          "checksPassed": 157,
+          "newB02Checks": 9,
+          "verified": [
+            "private workspace and project-container discovery from complete inventory",
+            "identity and ancestry validation",
+            "existing route and duplicate project conflicts held",
+            "actual sealed-refresh planner compatibility",
+            "nested document, raw image and new child scheduling after route installation",
+            "unsigned policy refused; no public jobs"
+          ],
+          "realMetadataSample": {
+            "existingV3WorkspaceAnchors": 2,
+            "observedMetadataRows": 9,
+            "simulatedSources": 4,
+            "simulatedJobs": 6,
+            "nativeExportJobs": 4,
+            "rawJobs": 2,
+            "publicJobs": 0,
+            "liveAcceptance": false
+          },
+          "remaining": [
+            "Wire the module into generated runtime and authorized persistent control refresh; currently a pure planner, not a scheduled lane",
+            "Live owner-only and ancestry revalidation of every discovered route including shared/moved ancestors after installation",
+            "Reconcile all existing V3 routes and exact native sources, full Drive roots including outside existing workspaces; no generic Drive creation root verified",
+            "Resolve actual destination rules beyond private noncanon preservation; maintain existing publication guards",
+            "Handle managed/derived descendants, overlapping routes, and unknown formats in integrated scheduler",
+            "Real GAS tests, actual destination readback, no cutover"
+          ]
+        }
+      ]
     },
     {
       "id": "B03",
