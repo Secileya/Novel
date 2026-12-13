@@ -331,6 +331,17 @@
             "Scheduled private immutable generation placement and complete target readback/latest pointer",
             "V3 independence actual live gate"
           ]
+        },
+        {
+          "baseCommit": "290e29bb4ffc09045bc78969828322afef9e6740",
+          "status": "OFFLINE_IMPLEMENTATION_PENDING_CI",
+          "checks": 8,
+          "implementation": "Dedicated scheduled family generation lane, immutable source plan and file receipts, private create-only Drive placement, navigation last and complete destination witness. No production changes.",
+          "remaining": [
+            "Full CI and provider adapter tests",
+            "Real GAS and actual Drive folder readback; latest helper is historical",
+            "Generation capacity and scheduling efficiency"
+          ]
         }
       ]
     },

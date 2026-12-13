@@ -84,7 +84,59 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    return {status:"PARENTS_READY"};
   });
  }
- return {lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,createVersionOnly,mirrorPathKnown:p=>journal.mirrorPathKnown(p),mirrorPathHistory:p=>journal.mirrorPathHistory(p),rememberMirrorPath:(s,r)=>journal.rememberMirrorPath(s,r),verifyPrivatePath:parentFor,recordLegacyAdoption:(s,r,k,g,p)=>journal.recordLegacyAdoption(s,r,k,g,p),getMirrorVersion:k=>journal.getMirrorVersion(k),recordMirrorVersion:(s,r,j)=>journal.recordMirrorVersion(s,r,j),ensureOneFolder};
+
+ function placeFamily04(g,bytes,guard){
+  const out=status=>({status,overall:"PARTIAL"});
+  if(!g||g.familyGenerationApproved!==true||g.privateMirrorApproved!==true||g.path!==v6FamilyFileTarget04(g.generation,g.sourcePath)||!hash(g.sha256)||!Number.isSafeInteger(g.bytes)||g.bytes!==bytes.length||bytes.length>b.maxBytes||s.digestBytes(bytes)!==g.sha256||git.gitBlob(bytes)!==g.blob||g.mime!=="text/markdown"||typeof guard!=="function")return out("FAMILY_INPUT_REVIEW");
+  const folders=ensureOneFolder(g.path,g,guard);if(folders.status!=="PARENTS_READY")return out(folders.status);
+  return journal.lock(()=>{
+   const authorized=()=>canonical(control.read(g.path))===canonical(g)&&guard()&&git.currentGitBlob(g.sourcePath)===g.blob;
+   if(!authorized())return out("FAMILY_APPROVAL_REQUIRED");
+   const parent=parentFor(g.path),name=g.path.split("/").pop(),key=s.digestText(JSON.stringify(["FAMILY_GENERATION_CREATE",b.writerId,b.mirrorId,g.generation,g.path,g.blob])),q=children(parent,name);
+   if(!hash(key)||!q.complete||q.items.length>1)return out("FAMILY_DESTINATION_REVIEW");
+   let j=journal.get(key);
+   const expected={operation:"FAMILY_GENERATION_CREATE",key,parentId:parent,name,path:g.path,generation:g.generation,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime};
+   if(j&&canonical(j)!==canonical({...expected,objectId:j.objectId}))return out("FAMILY_INTENT_REVIEW");
+   if(q.items.length){if(!j||q.items[0].id!==j.objectId)return out("FAMILY_DESTINATION_OCCUPIED");}
+   else{
+    if(j&&meta(j.objectId))return out("FAMILY_INTENT_LOCATION_REVIEW");
+    if(!j){j={...expected,objectId:allocateId()};journal.put(key,j);}
+    budget.reserve({fetch:12,drive:1},5000);
+    if(!authorized()||parentFor(g.path)!==parent||canonical(journal.get(key))!==canonical(j))return out("FAMILY_WRITE_RECHECK");
+    const again=children(parent,name);if(!again.complete||again.items.length||meta(j.objectId))return out("FAMILY_DESTINATION_REVIEW");
+    const m={id:j.objectId,name,mimeType:g.mime,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId,novelV6Derived:"FAMILY_GENERATION"}};
+    const created=budget.call("drive",()=>s.create(m,s.blob(bytes,g.mime,name)));if(created?.id!==j.objectId)throw Error("V6_FAMILY_CREATED_ID");
+   }
+   const r=readDestination(j.objectId),m=r.meta,again=children(parent,name);
+   if(!again.complete||again.items.length!==1||again.items[0].id!==j.objectId||m.name!==name||m.parents?.length!==1||m.parents[0]!==parent||m.mime!==g.mime||m.appProperties?.novelV6Placement!==key||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Derived!=="FAMILY_GENERATION"||r.bytes.length!==g.bytes||s.digestBytes(r.bytes)!==g.sha256||git.gitBlob(r.bytes)!==g.blob||!authorized())return out("FAMILY_READBACK_REVIEW");
+   return {status:"FAMILY_FILE_VERIFIED",receipt:{kind:"FAMILY_GENERATION_FILE",intentKey:key,generation:g.generation,path:g.path,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime,id:m.id,parentId:parent,version:m.version,destinationReadbackVerified:true,destinationLocationVerified:true}};
+  });
+ }
+ function verifyFamilySet04(grants,receipts,guard){
+  if(!Array.isArray(grants)||!grants.length||grants.length!==receipts?.length||typeof guard!=="function"||!grants.every((g,i)=>v6FamilyReceiptMatches04(g,receipts[i])&&g.path===v6FamilyFileTarget04(g.generation,g.sourcePath)))return null;
+  return journal.lock(()=>{
+   if(!guard()||!grants.every(g=>g.generation===grants[0].generation)||canonical(control.read(grants[0].path))!==canonical(grants[0]))return null;
+   const parent=parentFor(grants[0].path),byId=new Map(receipts.map((r,i)=>[r.id,{r,g:grants[i]}]));
+   if(byId.size!==receipts.length||receipts.some(r=>r.parentId!==parent))return null;
+   function listing(){
+    let token=null,seen=new Set(),ids=new Set(),items=[];
+    for(let i=0;i<32;i++){
+     const q=quote(parent)+" in parents and trashed = false",p=json(api+"?corpora=user&spaces=drive&includeItemsFromAllDrives=false&supportsAllDrives=true&pageSize=100&fields="+encodeURIComponent("nextPageToken,incompleteSearch,files("+fields+")")+"&q="+encodeURIComponent(q)+(token?"&pageToken="+encodeURIComponent(token):""));
+     if(!Array.isArray(p.files)||p.incompleteSearch===true)return null;
+     for(const raw of p.files){const m=norm(raw);if(ids.has(m.id)||!byId.has(m.id))return null;ids.add(m.id);items.push(m);}
+     if(!p.nextPageToken)return items.sort((a,b)=>a.id<b.id?-1:1);
+     if(seen.has(p.nextPageToken))return null;token=p.nextPageToken;seen.add(token);
+    }return null;
+   }
+   const first=listing();if(!first||first.length!==receipts.length)return null;
+   for(const m of first){const {r,g}=byId.get(m.id);
+    if(!owner(m)||m.version!==r.version||m.name!==g.path.split("/").pop()||m.parents?.length!==1||m.parents[0]!==parent||m.mime!==g.mime||String(m.size)!==String(g.bytes)||m.appProperties?.novelV6Placement!==r.intentKey||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Derived!=="FAMILY_GENERATION"||!ownerPermission(m.id))return null;
+   }
+   if(canonical(listing())!==canonical(first)||parentFor(grants[0].path)!==parent||!guard()||canonical(control.read(grants[0].path))!==canonical(grants[0]))return null;
+   return {parentId:parent,files:receipts.length};
+  });
+ }
+ return {placeFamily04,verifyFamilySet04,lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,createVersionOnly,mirrorPathKnown:p=>journal.mirrorPathKnown(p),mirrorPathHistory:p=>journal.mirrorPathHistory(p),rememberMirrorPath:(s,r)=>journal.rememberMirrorPath(s,r),verifyPrivatePath:parentFor,recordLegacyAdoption:(s,r,k,g,p)=>journal.recordLegacyAdoption(s,r,k,g,p),getMirrorVersion:k=>journal.getMirrorVersion(k),recordMirrorVersion:(s,r,j)=>journal.recordMirrorVersion(s,r,j),ensureOneFolder};
 }
 
 function novelV6DrivePlacementIO_(b,control,journal,budget,git){

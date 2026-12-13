@@ -279,7 +279,31 @@ function buildV6PlacementJournal(S,io,b){
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=v;state.revision++;return state;});
   if(S.canonical(getBinaryAudit(s))!==S.canonical(v))throw Error("V6_BINARY_AUDIT_READBACK");return v;
  }
- return {lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+
+ function familyPlanKey04(tree,index){if(!blob(tree)||!blob(index))throw Error("V6_FAMILY_PLAN_PIN");return legacyKey("V6_FAMILY_PLAN_04",[tree,index]);}
+ function getFamilyPlan04(tree,index){const r=get(familyPlanKey04(tree,index));if(!r)return null;if(r.kind!=="FAMILY_GENERATION_PLAN"||r.plan.familyTree!==tree||r.plan.indexBlob!==index)throw Error("V6_FAMILY_PLAN_COLLISION");return r.plan;}
+ function recordFamilyPlan04(plan){
+  const k=familyPlanKey04(plan.familyTree,plan.indexBlob),h=header(),old=get(k),v={kind:"FAMILY_GENERATION_PLAN",plan};
+  if(plan.status!=="FAMILY_GIT_GENERATION_VERIFIED"||plan.destinationVerified!==false||plan.releaseAuthorized!==false||!hex(plan.generation)||!Array.isArray(plan.files))throw Error("V6_FAMILY_PLAN_WITNESS");
+  if(old){if(S.canonical(old)!==S.canonical(v))throw Error("V6_FAMILY_PLAN_IMMUTABLE");return;}
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=v;s.revision++;return s;});
+  if(S.canonical(get(k))!==S.canonical(v))throw Error("V6_FAMILY_PLAN_READBACK");
+ }
+ function familyReceiptKey04(g){return legacyKey("V6_FAMILY_RECEIPT_04",[g.generation,g.path]);}
+ function getFamilyReceipts04(plan){
+  const gs=plan.files.map(f=>v6FamilyGrant04(plan,f,plan.head)),keys=gs.map(familyReceiptKey04),h=header(),r=store.loadKeys(keys);
+  if(!r||r.state.revision!==h.state.revision)throw Error("V6_FAMILY_RECEIPT_CAS");
+  return keys.map(k=>r.state.rows[k]||null);
+ }
+ function recordFamilyReceipt04(g,r){
+  if(!v6FamilyReceiptMatches04(g,r))throw Error("V6_FAMILY_RECEIPT_WITNESS");
+  const j=get(r.intentKey);if(!j||j.operation!=="FAMILY_GENERATION_CREATE"||j.objectId!==r.id||j.parentId!==r.parentId||j.path!==r.path||j.generation!==r.generation||j.sourcePath!==r.sourcePath||j.sha256!==r.sha256||j.blob!==r.blob||j.bytes!==r.bytes)throw Error("V6_FAMILY_RECEIPT_INTENT");
+  const k=familyReceiptKey04(g),h=header(),old=get(k);
+  if(old){if(S.canonical(old)!==S.canonical(r))throw Error("V6_FAMILY_RECEIPT_IMMUTABLE");return;}
+  store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=r;s.revision++;return s;});
+  if(S.canonical(get(k))!==S.canonical(r))throw Error("V6_FAMILY_RECEIPT_READBACK");
+ }
+ return {getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){

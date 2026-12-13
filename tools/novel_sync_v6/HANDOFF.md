@@ -55,3 +55,6 @@ All newly discovered private native sources use a deterministic, injective sourc
 ## B04 真實生成驗收及 V6 生成證據
 CI run 49128721831 / job 151126508118 實際讀回成功：main 33dc0bd564498acd30cd0dee284647352b624c97，29卷逐位元重建1,642,466 bytes，30個自動生成檔、252個索引檔完全吻合，歷史五冊pin未變，既有 Python 5項測試通過。Drive仍MIRROR_PENDING。新增 GAS-compatible generation verifier：核對 pinned tree/index、完整範圍/主檔SHA、各卷實際 payload digest、歷史pin及原始 Markdown，焦點 11 項；下一個真實CI亦從主庫 checkout直接跑相同 verifier。此階段讀取入口不寫目標，尚未修完代際實體放置與最新入口。
 B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB上限內。
+
+## B04 代際同步實作
+新增 FAMILY_GENERATION lane，首次核准私人 activation 加入；已審 family scope 和 sealed controls 驗證後，保存 pinned main 的不可變代際計畫，依序於 V6 隔離家庭05目錄建立 V6_代際_<generation>，主檔、各卷、README、導航最後。獨立 intent/receipt；導航前及全套後重核目標集合、version、ACL。僅保存私人 last-verified witness；不改 V3、作者原件或歷史五冊。焦點 8 項通過，完整 CI 及 adapter regression 待核，未部署。

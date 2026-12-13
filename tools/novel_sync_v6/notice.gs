@@ -1,7 +1,7 @@
 /* B06: bounded persistent owner-only notification inbox.
  * No new OAuth scope, no email/webhook, no private names/content/IDs.
  * An incident reports a lane episode, never completeness of its files. */
-const V6_NOTICE_LANES_06=Object.freeze({SYSTEM:"排程與設定",INVENTORY:"來源盤點",LEGACY:"歷史移植",DRIVE:"私人原件",MIRROR:"GitHub 鏡像",GITHUB_READING:"GitHub 閱讀版",NATIVE:"原生證據",NATIVE_READING:"原生閱讀",ROUTE_NATIVE_READING:"專案閱讀",READING_ENTRY:"閱讀入口",AUDIT:"完整性盤點",BYTE_AUDIT:"位元組核對",FRESH_COVERAGE:"新鮮度核對",REVERSE_MATCH:"反向比對",SHARED_INVENTORY:"共享盤點",SHARED_VISIBILITY:"共享可見性",SHARED_PRESERVATION:"共享原件",SHARED_COVERAGE:"共享核對"});
+const V6_NOTICE_LANES_06=Object.freeze({SYSTEM:"排程與設定",INVENTORY:"來源盤點",LEGACY:"歷史移植",DRIVE:"私人原件",MIRROR:"GitHub 鏡像",GITHUB_READING:"GitHub 閱讀版",NATIVE:"原生證據",NATIVE_READING:"原生閱讀",ROUTE_NATIVE_READING:"專案閱讀",READING_ENTRY:"閱讀入口",AUDIT:"完整性盤點",BYTE_AUDIT:"位元組核對",FRESH_COVERAGE:"新鮮度核對",REVERSE_MATCH:"反向比對",SHARED_INVENTORY:"共享盤點",SHARED_VISIBILITY:"共享可見性",SHARED_PRESERVATION:"共享原件",SHARED_COVERAGE:"共享核對",FAMILY_GENERATION:"家庭代際"});
 const V6_NOTICE_KINDS_06=Object.freeze({
  PROVIDER:["服務暫停或冷卻","依現有退避排程繼續，勿反覆手動重跑；尚未證明配額耗盡。"],
  CONFIG:["設定或授權尚未就緒","檢查已核准設定與安裝狀態；保留 checkpoint，不重新安裝。"],

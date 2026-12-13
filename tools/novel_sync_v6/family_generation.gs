@@ -47,7 +47,7 @@ function v6FamilyPlan04(head,tree,readBytes,codec){
  const files=[{sourcePath:master.path,blob:master.sha,bytes:master.size,sha256:codec.sha256(raw)},...pieces,{sourcePath:readme.path,blob:readme.sha,bytes:readme.size,sha256:codec.sha256(readmeBytes)},{sourcePath:nav.path,blob:nav.sha,bytes:nav.size,sha256:codec.sha256(navBytes)}];
  check(files.every(f=>hex(f.sha256)),"DIGEST");
  const generation=codec.sha256(codec.encode(JSON.stringify(files)));check(hex(generation),"GENERATION");
- return {status:"FAMILY_GIT_GENERATION_VERIFIED",head,tree:tree.sha,masterBlob:master.sha,masterBytes:raw.length,volumeCount:count,indexBlob:idx.sha,indexedFiles:indexed.size,historicalVolumes:old.length,generation,files,coverage:summary,destinationVerified:false,releaseAuthorized:false};
+ return {status:"FAMILY_GIT_GENERATION_VERIFIED",head,tree:tree.sha,familyTree:familyTree.sha,masterBlob:master.sha,masterBytes:raw.length,volumeCount:count,indexBlob:idx.sha,indexedFiles:indexed.size,historicalVolumes:old.length,generation,files,coverage:summary,destinationVerified:false,releaseAuthorized:false};
 }
 function v6FamilyGasCodec04(){
  const hash=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
@@ -98,5 +98,99 @@ function testV6FamilyPlan04(){
  f=fixture();f.entries.find(e=>e.path===V6_FAMILY_ROOT_04).sha="d".repeat(40);ok("stale source index refused",fail(f.run));
  f=fixture();e=f.entries.find(e=>e.path.endsWith("_001.md"));e.mode="120000";ok("symlink refused",fail(f.run));
  f=fixture();e=f.entries.find(e=>e.path===V6_FAMILY_NAV_04);f.bytes.set(e.sha,encode("wrong"));ok("provider wrong bytes refused",fail(f.run));
+ return out;
+}
+
+/* B04 private immutable generation. Copy source bytes, navigation last.
+ * Ordinary original mirror jobs never claim these alternate paths. */
+function v6FamilyFileTarget04(generation,sourcePath){
+ if(!/^[a-f0-9]{64}$/.test(generation||"")||typeof sourcePath!=="string")return null;
+ const name=sourcePath.split("/").pop();
+ if(sourcePath!==V6_FAMILY_MASTER_04&&!(sourcePath===V6_FAMILY_VOLUMES_04+name&&/^(?:01_最新版閱讀分卷_\d{3}\.md|00_最新版閱讀導航\.md|README\.md)$/.test(name)))return null;
+ return V6_FAMILY_VOLUMES_04+"V6_代際_"+generation+"/"+name;
+}
+function v6FamilyPlanStored04(p,tree,codec){
+ if(!p||p.status!=="FAMILY_GIT_GENERATION_VERIFIED"||!Array.isArray(p.files)||!Number.isSafeInteger(p.volumeCount)||p.volumeCount<1||p.volumeCount>999||p.files.length!==p.volumeCount+3||tree?.truncated!==false||!Array.isArray(tree.tree))return false;
+ const m=new Map(tree.tree.map(e=>[e.path,e]));if(m.size!==tree.tree.length||m.get(V6_FAMILY_ROOT_04)?.sha!==p.familyTree||m.get(V6_FAMILY_INDEX_04)?.sha!==p.indexBlob)return false;
+ const expected=[V6_FAMILY_MASTER_04,...Array.from({length:p.volumeCount},(_,i)=>V6_FAMILY_VOLUMES_04+"01_最新版閱讀分卷_"+String(i+1).padStart(3,"0")+".md"),V6_FAMILY_VOLUMES_04+"README.md",V6_FAMILY_NAV_04];
+ return p.files.every((f,i)=>{const e=m.get(f.sourcePath);return f.sourcePath===expected[i]&&e?.type==="blob"&&e.mode==="100644"&&e.sha===f.blob&&e.size===f.bytes&&/^[a-f0-9]{64}$/.test(f.sha256)&&!!v6FamilyFileTarget04(p.generation,f.sourcePath);})&&p.files[0].blob===p.masterBlob&&p.files[0].bytes===p.masterBytes&&codec.sha256(codec.encode(JSON.stringify(p.files)))===p.generation;
+}
+function v6FamilyGrant04(plan,row,head){
+ const path=v6FamilyFileTarget04(plan.generation,row.sourcePath);if(!path)throw Error("V6_FAMILY_TARGET");
+ return {privateMirrorApproved:true,familyGenerationApproved:true,generation:plan.generation,path,sourcePath:row.sourcePath,blob:row.blob,sha256:row.sha256,bytes:row.bytes,mime:"text/markdown",commit:head};
+}
+function v6FamilyScopeApproved04(cfg,table){
+ return !!(cfg?.isolated===true&&cfg.familyGenerationApproved04===true&&Array.isArray(table?.autoMirror)&&table.autoMirror.filter(x=>x?.prefix===V6_FAMILY_ROOT_04&&x.privateMirrorApproved===true&&Array.isArray(x.extensions)&&x.extensions.includes("md")).length===1);
+}
+function v6FamilyReceiptMatches04(g,r){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ return !!(r&&r.kind==="FAMILY_GENERATION_FILE"&&r.generation===g.generation&&r.path===g.path&&r.sourcePath===g.sourcePath&&r.blob===g.blob&&r.sha256===g.sha256&&r.bytes===g.bytes&&r.mime===g.mime&&id(r.id)&&id(r.parentId)&&/^[0-9]{1,40}$/.test(r.version||"")&&/^[a-f0-9]{64}$/.test(r.intentKey||"")&&r.destinationReadbackVerified===true&&r.destinationLocationVerified===true);
+}
+function v6FamilyNext04(plan,head,receipts){
+ if(!Array.isArray(receipts)||receipts.length!==plan.files.length)throw Error("V6_FAMILY_RECEIPTS");
+ const grants=plan.files.map(f=>v6FamilyGrant04(plan,f,head)),seen=new Set();let missing=-1;
+ for(let i=0;i<grants.length;i++){const r=receipts[i];if(!r){if(missing<0)missing=i;continue;}if(missing>=0||!v6FamilyReceiptMatches04(grants[i],r)||seen.has(r.id))throw Error("V6_FAMILY_RECEIPT_SEQUENCE");seen.add(r.id);}
+ return {grants,next:missing<0?grants.length:missing,verifyBeforeNavigation:missing===grants.length-1,allPlaced:missing<0};
+}
+function novelV6FamilyGenerationLane04_(cfg,budget,atomic,journal){
+ const p=PropertiesService.getScriptProperties(),b=cfg.bindings,raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),active=p.getProperty(V6_PRIVATE_CONTROL_ACTIVE),codec=v6FamilyGasCodec04(),same=(x,y)=>NovelV5Store.canonical(x)===NovelV5Store.canonical(y);
+ const out=(status,extra={})=>({status,overall:"PARTIAL",releaseAuthorized:false,...extra});
+ if(!same(JSON.parse(raw||"null"),cfg)||!active||!cfg.familyGenerationApproved04)return out("FAMILY_APPROVAL_REQUIRED");
+ const current=()=>p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw&&p.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===active;
+ const readControl=()=>{if(!current()||!journal.isHeld())return null;const t=novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,journal.isHeld);return v6FamilyScopeApproved04(cfg,t)?t:null;};
+ const table=journal.lock(readControl);if(!table)return out("FAMILY_APPROVAL_REQUIRED");
+ const head=nsGh_("/git/ref/heads/main").object.sha,c=nsGh_("/git/commits/"+head);if(c.sha!==head)throw Error("V6_FAMILY_COMMIT");
+ const tree=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1");if(tree.sha!==c.tree.sha||tree.truncated!==false)throw Error("V6_FAMILY_TREE");
+ const treeRow=tree.tree.find(e=>e.path===V6_FAMILY_ROOT_04),indexRow=tree.tree.find(e=>e.path===V6_FAMILY_INDEX_04);
+ if(!treeRow||!indexRow)return out("FAMILY_SOURCE_REVIEW");
+ const sourceCurrent=()=>current()&&nsGh_("/git/ref/heads/main").object.sha===head;
+ let plan=journal.lock(()=>journal.getFamilyPlan04(treeRow.sha,indexRow.sha));
+ if(!plan){
+  plan=v6FamilyPlan04(head,tree,nsGitBytes_,codec);
+  if(!sourceCurrent())return out("FAMILY_SOURCE_ADVANCED");
+  journal.lock(()=>{const t=readControl();if(!t||t.digest!==table.digest||!sourceCurrent())throw Error("V6_FAMILY_INPUT_CHANGED");journal.recordFamilyPlan04(plan);});
+  return out("FAMILY_PLAN_RECORDED",{volumeCount:plan.volumeCount,plannedFiles:plan.files.length,destinationVerified:false});
+ }
+ if(!v6FamilyPlanStored04(plan,tree,codec))return out("FAMILY_PLAN_REVIEW");
+ const receipts=journal.lock(()=>journal.getFamilyReceipts04(plan)),next=v6FamilyNext04(plan,head,receipts);
+ const git=novelV6PinnedGitFromV3_(b.git.maxBytes,budget),grants=new Map(next.grants.map(g=>[g.path,g]));
+ const control={read:path=>{const t=readControl();return t&&t.digest===table.digest&&sourceCurrent()?grants.get(path)||null:null;}};
+ const io=novelV6DrivePlacementIO_(b.placement,control,journal,budget,git);
+ if(next.allPlaced){
+  const proof=io.verifyFamilySet04(next.grants,receipts,sourceCurrent);
+  if(!proof)return out("FAMILY_DESTINATION_REVIEW",{volumeCount:plan.volumeCount,verifiedFiles:receipts.length,destinationVerified:false});
+  const witness={schema:1,generation:plan.generation,head,masterBlob:plan.masterBlob,masterBytes:plan.masterBytes,volumeCount:plan.volumeCount,files:receipts.length,folderId:proof.parentId,navigationId:receipts.at(-1).id,observedAt:Date.now(),historicalOnly:true};
+  atomic(()=>{if(!sourceCurrent())throw Error("V6_FAMILY_INPUT_CHANGED");const key="NOVEL_V6_FAMILY_LATEST_04",text=JSON.stringify(witness);p.setProperty(key,text);if(p.getProperty(key)!==text)throw Error("V6_FAMILY_LATEST_READBACK");});
+  return out("FAMILY_GENERATION_READBACK_VERIFIED",{volumeCount:plan.volumeCount,verifiedFiles:receipts.length,destinationVerified:true});
+ }
+ if(next.verifyBeforeNavigation&&!io.verifyFamilySet04(next.grants.slice(0,-1),receipts.slice(0,-1),sourceCurrent))return out("FAMILY_PRE_NAVIGATION_REVIEW",{destinationVerified:false});
+ const g=next.grants[next.next],bytes=nsGitBytes_(g.blob);
+ if(bytes.length!==g.bytes||codec.sha256(bytes)!==g.sha256||!sourceCurrent())return out("FAMILY_SOURCE_ADVANCED");
+ const r=io.placeFamily04(g,bytes,sourceCurrent);
+ if(r.status==="FAMILY_FILE_VERIFIED"){
+  journal.lock(()=>{const t=readControl();if(!t||t.digest!==table.digest||!sourceCurrent())throw Error("V6_FAMILY_INPUT_CHANGED");journal.recordFamilyReceipt04(g,r.receipt);});
+  return out("FAMILY_FILE_RECORDED",{volumeCount:plan.volumeCount,verifiedFiles:next.next+1,plannedFiles:plan.files.length,destinationVerified:false});
+ }
+ return out(r.status,{volumeCount:plan.volumeCount,verifiedFiles:next.next,plannedFiles:plan.files.length,destinationVerified:false});
+}
+function novelV6FamilyGenerationLatest04(){
+ const p=PropertiesService.getScriptProperties(),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
+ if(!c||c.writerId!==ScriptApp.getScriptId()||c.isolated!==true)return {status:"FAMILY_CONFIG_REQUIRED",overall:"PARTIAL"};
+ const r=JSON.parse(p.getProperty("NOVEL_V6_FAMILY_LATEST_04")||"null");
+ return {status:r?"FAMILY_LAST_VERIFIED_GENERATION":"FAMILY_MIRROR_PENDING",overall:"PARTIAL",freshCurrentVerified:false,releaseAuthorized:false,witness:r};
+}
+function testV6FamilyPlacementPlan04(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false;}catch(e){return true;}},H="a".repeat(64),B="b".repeat(40),head="c".repeat(40);
+ const plan={generation:H,files:[V6_FAMILY_MASTER_04,V6_FAMILY_VOLUMES_04+"01_最新版閱讀分卷_001.md",V6_FAMILY_VOLUMES_04+"README.md",V6_FAMILY_NAV_04].map(sourcePath=>({sourcePath,blob:B,sha256:H,bytes:2}))};
+ const gs=plan.files.map(f=>v6FamilyGrant04(plan,f,head)),rs=gs.map((g,i)=>({kind:"FAMILY_GENERATION_FILE",intentKey:H,generation:g.generation,path:g.path,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime,id:"file"+i,parentId:"folder",version:"1",destinationReadbackVerified:true,destinationLocationVerified:true}));
+ ok("distinct exact source and generation paths",gs.every(g=>g.path!==g.sourcePath&&g.path.includes("/V6_代際_"+H+"/")));
+ ok("deny unrelated and historical files",!v6FamilyFileTarget04(H,V6_FAMILY_ROOT_04+"/04_歷史.md")&&!v6FamilyFileTarget04(H,"小說/P/README.md")&&!v6FamilyFileTarget04("../bad",V6_FAMILY_MASTER_04));
+ ok("first missing source drives ordered work",v6FamilyNext04(plan,head,[rs[0],null,null,null]).next===1);
+ ok("navigation requires complete predecessor witness",v6FamilyNext04(plan,head,[...rs.slice(0,-1),null]).verifyBeforeNavigation);
+ ok("complete never inferred from count alone",v6FamilyNext04(plan,head,rs).allPlaced&&fail(()=>v6FamilyNext04(plan,head,[rs[0],null,rs[2],rs[3]])));
+ ok("wrong target or byte witness denied",fail(()=>v6FamilyNext04(plan,head,[{...rs[0],sha256:"f".repeat(64)},null,null,null]))&&fail(()=>v6FamilyNext04(plan,head,[{...rs[0],destinationLocationVerified:false},null,null,null])));
+ ok("duplicate physical target id denied",fail(()=>v6FamilyNext04(plan,head,[rs[0],{...rs[1],id:rs[0].id},null,null])));
+ const cfg={isolated:true,familyGenerationApproved04:true},table={autoMirror:[{prefix:V6_FAMILY_ROOT_04,privateMirrorApproved:true,extensions:["md"]}]};
+ ok("explicit family scope only",v6FamilyScopeApproved04(cfg,table)&&!v6FamilyScopeApproved04(cfg,{autoMirror:[{prefix:"小說",privateMirrorApproved:true,extensions:["md"]}]})&&!v6FamilyScopeApproved04({...cfg,familyGenerationApproved04:false},table));
  return out;
 }
