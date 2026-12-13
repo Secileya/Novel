@@ -73,3 +73,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## B05 全檔還原工具
 新增 `restore_range_archive.cjs`：獨立manifest SHA256 pin，逐塊檔名/offset/ID/順序/byte/hash及鏈核驗，串流組合，核對可用的來源全檔SHA256，實際讀回完整輸出；目的已存在、缺塊、篡改、順序錯誤均拒絕，不覆蓋。CI 將從 real main checkout 最大原著原件驗證原始Git blob及全檔還原，暫存於runner，不改主庫。此為本機還原工具和驗證路線，尚非真實Drive目標驗收。
+
+## 最新 B05 真實 CI 核驗
+候選 cacbbfc757c6070818eaabef062fc48809a0c4d2，run 49131303717，jobs 151134783912/151134784225 實際成功並讀回log：48模組、2198核心+17額外adapter=2215項；候選 SHA256 4722fdf29a93a776bd38c37238005bcc195041dd4e85f16c7a1e4d391dede080。真實 main 01e30ea0144e96b5ca4e11518617753092c6c004 最大原著 blob a35ea27850fe833c8d86b76c8bba44f4228f1f19，12,120,030 bytes實際拆3塊，獨立 SHA256/完整輸出讀回及逐byte等同原件，6項還原/拒絕測試通過。家庭原有29卷、252索引仍通過。未部署，未執行真實GAS range或目標Drive還原，未更改main或V3；B05仍開啟。下一施工點：實際全庫大小分母、native/shared oversized、分頁閱讀與跨系統新鮮度；B04代際capacity gate仍待補。B01–B12 均不得關閉。

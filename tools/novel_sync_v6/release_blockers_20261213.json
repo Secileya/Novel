@@ -379,9 +379,9 @@
     {
       "id": "B05",
       "title": "Large file coverage",
-      "status": "IN_PROGRESS_RANGE_ARCHIVE_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_RANGE_MANIFEST_AND_REAL_GIT_RESTORE_OFFLINE_VERIFIED",
       "closeWhen": "Inventory actual lane-specific limits and rejected files; test exact thresholds and beyond; durable raw preservation or verified reference; bounded lossless reading pages, explicit pending status, no manual splitting.",
-      "fixCommit": null,
+      "fixCommit": "cacbbfc757c6070818eaabef062fc48809a0c4d2",
       "evidence": [
         {
           "baseCommit": "8e061fe634f1e3e385bc8edf0128271f5b7384db",
@@ -447,6 +447,30 @@
           "remaining": [
             "Independent reconstruction and full destination readback",
             "Real GAS journal/provider execution"
+          ]
+        },
+        {
+          "sourceCommit": "cacbbfc757c6070818eaabef062fc48809a0c4d2",
+          "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+          "runId": 49131303717,
+          "realGitRestore": {
+            "head": "01e30ea0144e96b5ca4e11518617753092c6c004",
+            "sourceBlob": "a35ea27850fe833c8d86b76c8bba44f4228f1f19",
+            "sourceBytes": 12120030,
+            "sourceSha256": "28489d8f2777f8f8a0a5a83421f22659d6d092bb5aba01506db1d7327edd14e2",
+            "parts": 3,
+            "checks": 6,
+            "gitFiles": 5376,
+            "above4MiB": 4,
+            "above8MiB": 3,
+            "above20MiB": 0,
+            "destinationCloudVerified": false
+          },
+          "remaining": [
+            "Actual full Drive inventory and provider range 206/manifest readback",
+            "Shared source oversized files, native provider export above 10 MB",
+            "Large reading pages and live GAS memory/latency",
+            "Restore cloud project placement and complete current target audit; no global completion"
           ]
         }
       ]
@@ -737,15 +761,42 @@
     "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
     "releaseAuthorized": false,
     "latest": {
-      "sourceCommit": "0d6a03e91daa4956be2c5f16e7be11e3150c46c2",
-      "runId": 49130691485,
-      "offlineJob": 151132819663,
-      "familyJob": 151132819995,
-      "conclusion": "success",
+      "sourceCommit": "cacbbfc757c6070818eaabef062fc48809a0c4d2",
+      "runId": 49131303717,
+      "offlineJobId": 151134783912,
+      "familyJobId": 151134784225,
+      "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
       "modules": 48,
-      "totalWithAdapters": 2205,
-      "candidateSha256": "96eadd053a19def4ae72da3e02538b19f55d8958cf70e4050dddbe1f1d771eb6",
-      "status": "OFFLINE_VERIFIED_NOT_DEPLOYED"
+      "coreChecks": 2198,
+      "additionalProviderAdapterChecks": 17,
+      "totalWithAdapters": 2215,
+      "candidateSha256": "4722fdf29a93a776bd38c37238005bcc195041dd4e85f16c7a1e4d391dede080",
+      "realGitRestore": {
+        "head": "01e30ea0144e96b5ca4e11518617753092c6c004",
+        "sourceBlob": "a35ea27850fe833c8d86b76c8bba44f4228f1f19",
+        "sourceBytes": 12120030,
+        "sourceSha256": "28489d8f2777f8f8a0a5a83421f22659d6d092bb5aba01506db1d7327edd14e2",
+        "parts": 3,
+        "checks": 6,
+        "gitFiles": 5376,
+        "above4MiB": 4,
+        "above8MiB": 3,
+        "above20MiB": 0,
+        "destinationCloudVerified": false
+      },
+      "family": {
+        "masterBytes": 1642466,
+        "volumes": 29,
+        "indexedFiles": 252,
+        "files": 32,
+        "destinationVerified": false
+      },
+      "remaining": [
+        "Actual full Drive inventory and provider range 206/manifest readback",
+        "Shared source oversized files, native provider export above 10 MB",
+        "Large reading pages and live GAS memory/latency",
+        "Restore cloud project placement and complete current target audit; no global completion"
+      ]
     }
   }
 }

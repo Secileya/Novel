@@ -80,5 +80,43 @@
       "Independent reconstruction and full destination readback",
       "Real GAS journal/provider execution"
     ]
+  },
+  "latestCI": {
+    "sourceCommit": "cacbbfc757c6070818eaabef062fc48809a0c4d2",
+    "runId": 49131303717,
+    "offlineJobId": 151134783912,
+    "familyJobId": 151134784225,
+    "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+    "modules": 48,
+    "coreChecks": 2198,
+    "additionalProviderAdapterChecks": 17,
+    "totalWithAdapters": 2215,
+    "candidateSha256": "4722fdf29a93a776bd38c37238005bcc195041dd4e85f16c7a1e4d391dede080",
+    "realGitRestore": {
+      "head": "01e30ea0144e96b5ca4e11518617753092c6c004",
+      "sourceBlob": "a35ea27850fe833c8d86b76c8bba44f4228f1f19",
+      "sourceBytes": 12120030,
+      "sourceSha256": "28489d8f2777f8f8a0a5a83421f22659d6d092bb5aba01506db1d7327edd14e2",
+      "parts": 3,
+      "checks": 6,
+      "gitFiles": 5376,
+      "above4MiB": 4,
+      "above8MiB": 3,
+      "above20MiB": 0,
+      "destinationCloudVerified": false
+    },
+    "family": {
+      "masterBytes": 1642466,
+      "volumes": 29,
+      "indexedFiles": 252,
+      "files": 32,
+      "destinationVerified": false
+    },
+    "remaining": [
+      "Actual full Drive inventory and provider range 206/manifest readback",
+      "Shared source oversized files, native provider export above 10 MB",
+      "Large reading pages and live GAS memory/latency",
+      "Restore cloud project placement and complete current target audit; no global completion"
+    ]
   }
 }
