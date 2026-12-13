@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source e19d1fd00b25fa3abbc717f273cc2ee372f03a4c. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 1a08ee07a5de81f5a0cc19d9d306edc03af77ed4. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -3786,7 +3786,7 @@ function guardV6LegacyMirrorControl(control,journal,readBinding,verifyFresh){
 /* novel_sync_v6/pipeline.js */
 /* V6 integration: actual format, private transfer, placement and audit contracts. One representation per step, no global completion claim. */
 function createV6Pipeline(format,transfer,placement){
- const h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
+ const h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x),h40=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x),id=x=>typeof x==="string"&&x.length>0,version=x=>typeof x==="string"&&/^\d+$/.test(x),size=x=>Number.isSafeInteger(x)&&x>=0;
  const out=(status,extra)=>Object.assign({status,overall:"PARTIAL",reading:"NOT_VERIFIED"},extra||{});
  function driveStep(env,job){
   // Transfer and placement each own their lock. The placement adapter must
@@ -3810,7 +3810,7 @@ function createV6Pipeline(format,transfer,placement){
   }
   if(placed.status!=="CORRECT_LOCATION_VERIFIED")return out(placed.status,{stage,placement:placed});
   const p=placed.receipt;
-  if(!p||p.path!==s.path||p.sha256!==s.sha256||p.bytes!==s.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_PLACEMENT_RECEIPT");
+  if(!p||p.path!==s.path||p.sha256!==s.sha256||p.bytes!==s.bytes||!h40(p.commit)||!h40(p.blob)||!size(p.bytes)||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_PLACEMENT_RECEIPT");
   // Only evidence for the one transferred representation. Native completeness
   // and current end-to-end status need fresh multi-representation audit.
   return out("REPRESENTATION_AT_ROUTE",{stage,placement:placed,observation:{key:s.representation,sourceId:s.sourceId,sourceVersionBefore:s.sourceVersion,sourceVersionAfter:s.sourceVersion,mime:s.mime,path:s.path,sourceSha256:s.sha256,destinationSha256:p.sha256,sourceBytes:s.bytes,destinationBytes:p.bytes,destinationReadbackVerified:true,destinationLocationVerified:true},auditProof:{sourceId:s.sourceId,version:s.sourceVersion,representation:s.representation,blob:p.blob,bytes:p.bytes,readbackVerified:true,gitCommit:p.commit,path:p.path,mime:s.mime,sha256:s.sha256}});
@@ -3824,8 +3824,8 @@ function createV6Pipeline(format,transfer,placement){
   }
   if(placed.status!=="CORRECT_LOCATION_VERIFIED")return out(placed.status,{placement:placed});
   const p=placed.receipt;
-  if(!p||p.path!==job.path||p.blob!==job.blob||p.sha256!==job.sha256||p.bytes!==job.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_MIRROR_RECEIPT");
-  return out("REPRESENTATION_AT_ROUTE",{placement:placed,auditProof:{sourceId:p.id,version:p.version,representation:"DIRECT",blob:p.blob,bytes:p.bytes,readbackVerified:true,path:p.path}});
+  if(!p||p.provider!=="drive"||!id(p.id)||!id(p.parentId)||!version(p.version)||!h40(job.commit)||!h40(p.blob)||!h64(p.sha256)||!size(p.bytes)||p.path!==job.path||p.blob!==job.blob||p.sha256!==job.sha256||p.bytes!==job.bytes||p.destinationLocationVerified!==true||p.destinationReadbackVerified!==true)throw Error("V6_MIRROR_RECEIPT");
+  return out("REPRESENTATION_AT_ROUTE",{placement:placed,auditProof:{sourceId:p.id,version:p.version,representation:"DIRECT",blob:p.blob,bytes:p.bytes,readbackVerified:true,path:p.path,sha256:p.sha256,gitCommit:job.commit,mime:job.mime}});
  }
  function nativeStep(env,job){
   if(!env.nativePreserve)return out("NATIVE_COPY_RUNNER_REQUIRED");
@@ -3852,7 +3852,7 @@ function createV6Pipeline(format,transfer,placement){
   if(!r||r.authority!=="DERIVED_ONLY"||r.overall!=="PARTIAL")throw Error("V6_READING_STORE_RECEIPT");
   if(r.receipt){
    const x=r.receipt;
-   if(x.kind!==job.kind||x.authority!=="DERIVED_ONLY"||x.phase!=="VERIFIED"||!x.objectId||r.renderVerified!==false||job.kind==="EDITION"&&(!job.stage||x.sourceId!==job.stage.sourceId||x.sourceVersion!==job.stage.sourceVersion||x.sourceSha256!==job.stage.sha256||x.sourceStageId!==job.stage.objectId)||job.kind==="INDEX"&&(!job.scope||x.projectId!==job.scope.projectId||x.lineId!==job.scope.lineId||x.editionId!==job.scope.editionId))throw Error("V6_READING_STORE_IDENTITY");
+   if(x.kind!==job.kind||x.authority!=="DERIVED_ONLY"||x.phase!=="VERIFIED"||!x.objectId||r.renderVerified!==false||job.kind==="EDITION"&&(!job.stage||x.sourceId!==job.stage.sourceId||x.sourceVersion!==job.stage.sourceVersion||x.sourceSha256!==job.stage.sha256||x.sourceStageId!==job.stage.objectId||!version(job.stage.destinationVersion)||x.sourceStageVersion!==job.stage.destinationVersion||x.representation!==job.stage.representation)||job.kind==="INDEX"&&(!job.scope||x.projectId!==job.scope.projectId||x.lineId!==job.scope.lineId||x.editionId!==job.scope.editionId))throw Error("V6_READING_STORE_IDENTITY");
   }
   return out(r.status,{readingSaved:r});
  }
@@ -3910,6 +3910,13 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  const reverseStub={...placement,gitToDrive:()=>({status:"MIRROR_VERSION_PRESERVED",archivePath:gp,versionReceipt:{originalPath:path,path:gp,blob:B,sha256:H,bytes:bytes.length,mime,sourceCommit:C,destinationLocationVerified:true,destinationReadbackVerified:true,authority:"PRIVATE_MIRROR_VERSION",canonSelected:false}})};
  r=make(format,transfer,reverseStub).githubStep({},gj);
  check("adjacent Drive version has independent receipt not exact route proof",r.status==="GIT_VERSION_AT_ADJACENT_DRIVE_PATH"&&r.mirrorVersionProof.path===gp&&!r.auditProof&&r.overall==="PARTIAL");
+ const rejects=(fn,msg)=>{try{fn();return false;}catch(e){return e.message===msg;}};
+ const mirrorReceipt={provider:"drive",id:"mirrorfile",parentId:"folder",version:"2",path,blob:B,sha256:H,bytes:bytes.length,destinationLocationVerified:true,destinationReadbackVerified:true};
+ const mirrorRun=p=>make(format,transfer,{...placement,gitToDrive:()=>({status:"CORRECT_LOCATION_VERIFIED",receipt:p})}).githubStep({},gj);
+ const exactMirror=mirrorRun(mirrorReceipt);check("reverse proof binds pinned commit and hash without promoting reading",exactMirror.auditProof.gitCommit===C&&exactMirror.auditProof.sha256===H&&exactMirror.auditProof.mime===mime&&exactMirror.reading==="NOT_VERIFIED");
+ for(const [k,v] of [["provider","github"],["id",""],["parentId",""],["version","bad"],["blob","e".repeat(40)],["sha256","e".repeat(64)],["path",path+"x"],["bytes",0],["destinationLocationVerified",false],["destinationReadbackVerified",false]])check("mirror pipeline rejects "+k,rejects(()=>mirrorRun({...mirrorReceipt,[k]:v}),"V6_MIRROR_RECEIPT"));
+ const driveReceipt={path,commit:C,blob:B,sha256:H,bytes:bytes.length,destinationLocationVerified:true,destinationReadbackVerified:true};
+ for(const [k,v] of [["commit","bad"],["blob","bad"],["path",path+"x"],["sha256","e".repeat(64)],["bytes",0]]){const ff=fixture();ff.approved=true;const pp=make(format,transfer,{...placement,driveToGit:()=>({status:"CORRECT_LOCATION_VERIFIED",receipt:{...driveReceipt,[k]:v}})});check("forward pipeline rejects "+k,rejects(()=>pp.driveStep(ff.env,job),"V6_PLACEMENT_RECEIPT"));}
  const nativeJob={sourceId:"src",sourceVersion:"7",kind:"STRUCTURE"},nativePipe=make(format,transfer,placement),nativeCopy={sourceId:"src",sourceVersion:"7",status:"NATIVE_COPY_STRUCTURE_VERIFIED",authority:"PRIVATE_ONLY",overall:"PARTIAL",nativeOriginal:{verified:true,status:"VERIFIED",evidenceSha256:H},textStructure:{verified:true,status:"VERIFIED",evidenceSha256:H},sourceStructure:{sha256:H}};
  const ev=(kind,item,summary)=>({sourceId:"src",sourceVersion:"7",kind,status:"EVIDENCE_VERIFIED",authority:"PRIVATE_EVIDENCE_ONLY",overall:"PARTIAL",receipt:{sourceId:"src",sourceVersion:"7",kind,item,summary,sha256:H,objectId:"artifact"+kind,copyVersion:"1",phase:"VERIFIED",bytes:10}});
  const struct=ev("STRUCTURE","",{structureSha256:H,docsRevision:"rev",imageLocators:["a"],unresolved:[]}),image=ev("IMAGE","a",{locator:"a",structureSha256:H,docsRevision:"rev"}),index=ev("REVISION_INDEX","",{apiPagesComplete:true,providerHistoryMayBeIncomplete:true,revisionIds:["r1","r2"]}),revision=ev("REVISION_DOCX","r1",{revisionId:"r1"});
@@ -3919,14 +3926,15 @@ function runV6PipelineTests(make,format,transfer,placement,S,journalFactory,R,au
  check("same source version and Docs revision required",evaluateV6NativeEvidence(nativeCopy,[struct,{...image,sourceVersion:"8"},index],"src","7").attachments.status==="IMAGE_BYTES_PENDING");
  check("all listed exports never claim all history",evaluateV6NativeEvidence(nativeCopy,[struct,image,index,revision,ev("REVISION_DOCX","r2",{revisionId:"r2"})],"src","7").revisionCoverage.status==="EXPOSED_EXPORTS_CAPTURED_PACKAGE_REVIEW"&&!e.revisionCoverage.verified);
  check("duplicate structure evidence blocks aggregate",!evaluateV6NativeEvidence(nativeCopy,[struct,struct,image,index],"src","7").textStructure.verified);
- const st={sourceId:"src",sourceVersion:"7",objectId:"stage",sha256:H},candidate={status:"READING_CANDIDATE_FROM_VERIFIED_STAGE",authority:"DERIVED_ONLY",overall:"PARTIAL",sourceId:"src",sourceVersion:"7",sourceStageId:"stage",sourceSha256:H,persisted:false,rendered:{authority:"DERIVED_ONLY",renderVerified:false}};
+ const st={sourceId:"src",sourceVersion:"7",objectId:"stage",destinationVersion:"2",representation:"RAW",sha256:H},candidate={status:"READING_CANDIDATE_FROM_VERIFIED_STAGE",authority:"DERIVED_ONLY",overall:"PARTIAL",sourceId:"src",sourceVersion:"7",sourceStageId:"stage",sourceSha256:H,persisted:false,rendered:{authority:"DERIVED_ONLY",renderVerified:false}};
  const renv={reader:{fromStage:()=>candidate},privateIO:{},privateBinding:{},readingCodec:{}};
  const rd=make(format,transfer,placement).readingStep(renv,st,{kind:"conversation"});
  check("reading candidate pipeline never claims publication or persistence",rd.readingCandidate===candidate&&!rd.auditProof&&rd.reading==="NOT_VERIFIED"&&rd.overall==="PARTIAL");
  check("no reading engine holds",make(format,transfer,placement).readingStep({},st,{}).status==="READING_RUNNER_REQUIRED");
- const saved={status:"READING_EDITION_BYTES_VERIFIED",authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,receipt:{kind:"EDITION",phase:"VERIFIED",authority:"DERIVED_ONLY",objectId:"edition",sourceId:st.sourceId,sourceVersion:st.sourceVersion,sourceSha256:st.sha256,sourceStageId:st.objectId}};
+ const saved={status:"READING_EDITION_BYTES_VERIFIED",authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,receipt:{kind:"EDITION",phase:"VERIFIED",authority:"DERIVED_ONLY",objectId:"edition",sourceId:st.sourceId,sourceVersion:st.sourceVersion,sourceSha256:st.sha256,sourceStageId:st.objectId,sourceStageVersion:st.destinationVersion,representation:st.representation}};
  const sv=make(format,transfer,placement).readingSaveStep({readingSave:()=>saved},{kind:"EDITION",stage:st});
  check("reading durable bytes never imply full reading verification",sv.readingSaved===saved&&sv.reading==="NOT_VERIFIED"&&!sv.auditProof);
+ for(const [k,v] of [["sourceStageVersion","3"],["sourceStageId","another"],["representation","NATIVE_TEXT"]])check("saved reading rejects "+k,rejects(()=>make(format,transfer,placement).readingSaveStep({readingSave:()=>({...saved,receipt:{...saved.receipt,[k]:v}})},{kind:"EDITION",stage:st}),"V6_READING_STORE_IDENTITY"));
  check("reading store absent holds",make(format,transfer,placement).readingSaveStep({},{kind:"EDITION",stage:st}).status==="READING_STORE_RUNNER_REQUIRED");
  const gpath="小說/作品/原稿.txt",gview={status:"GIT_READING_BYTES_VERIFIED",authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,path:"小說/作品/衍生閱讀/原稿.txt.md",blob:B,outline:[{number:37,id:"v6-turn-37"}]};
  const gr=make(format,transfer,placement).githubReadingStep({githubReading:()=>gview},{sourcePath:gpath});
