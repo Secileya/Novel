@@ -49,9 +49,9 @@
     {
       "id": "B02",
       "title": "Drive source routing",
-      "status": "IN_PROGRESS_DISCOVERY_PLANNER_VERIFIED",
+      "status": "IN_PROGRESS_DISCOVERY_AND_EXECUTION_GUARDS_VERIFIED",
       "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
-      "fixCommit": "7883547af732a177cd91da716cd3af535b2b0ad0",
+      "fixCommit": "b51eaf150bfa521398f74f9a239293aa9b312c2e",
       "evidence": [
         {
           "date": "2026-12-13",
@@ -81,12 +81,33 @@
           },
           "remaining": [
             "Wire the module into generated runtime and authorized persistent control refresh; currently a pure planner, not a scheduled lane",
-            "Live owner-only and ancestry revalidation of every discovered route including shared/moved ancestors after installation",
             "Reconcile all existing V3 routes and exact native sources, full Drive roots including outside existing workspaces; no generic Drive creation root verified",
             "Resolve actual destination rules beyond private noncanon preservation; maintain existing publication guards",
             "Handle managed/derived descendants, overlapping routes, and unknown formats in integrated scheduler",
-            "Real GAS tests, actual destination readback, no cutover"
+            "Real GAS tests, actual destination readback, no cutover",
+            "Actual live revalidation and owner-only permissions verification during execution; new code guards tested offline only",
+            "Wire new module into generated runtime and durable authorized policy/route refresh; never bypass sealed controls"
           ]
+        },
+        {
+          "date": "2026-12-13",
+          "runtimeBlob": "d4624539ef8c5275b36c596297dd071927f3b68c",
+          "installBlob": "b10d589efb873f55231f4742e6d7eb4dfbcae003",
+          "plannerBlob": "2d8ca84f8262ae55aa25eb97d96e7b061789bd7d",
+          "runnerBlob": "b3ed55549c98c38743207744b21501f1e4878ce8",
+          "groups": 9,
+          "checksPassed": 165,
+          "newChecks": 8,
+          "checks": [
+            "full reviewed ancestor chain persisted in discovered route",
+            "existing DRIVE and native scheduling paths check anchor and descendant metadata",
+            "live transfer and native grant code rechecks lineage, manual refresh checks actual metadata",
+            "derived/managed/shared descendants excluded",
+            "discovery routes private-only even in scoped publication planner",
+            "missing or forged anchor rejected by refresh plan",
+            "real metadata sample rerun with new modules exactly matches prior six private jobs"
+          ],
+          "qualification": "Node VM tests exercise pure guards and actual job planners; live grant calls not executed against GAS. No automatic discovery policy carrier or scheduler integration yet. No live deployment."
         }
       ]
     },
