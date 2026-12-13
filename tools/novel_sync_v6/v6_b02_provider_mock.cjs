@@ -1,0 +1,39 @@
+// Provider mock for the actual scheduled GAS adapter, not just the planner.
+// Run after loading the verified candidate scripts in a fresh Node vm context.
+module.exports = function testAdapter(ctx,vm,crypto,assert){
+ const out=[];const sha=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
+ function fixture(){
+  const files=new Map(),props=new Map(),F='application/vnd.google-apps.folder',D='a'.repeat(64),J='b'.repeat(64),put=(id,name,parent,mime,body='')=>{const m={id,name,parents:[parent],mimeType:mime,ownedByMe:true,shared:false,trashed:false,version:'1',size:String(Buffer.byteLength(body)),sha256Checksum:sha(body),appProperties:{}};files.set(id,{m,body});return m;};
+  put('controls','controls','base',F);put('container','創作區','root',F);put('p1','作品甲','container',F);put('p2','作品乙','container',F);
+  const policy={schema:1,authority:'PRIVATE_SOURCE_DISCOVERY',ownerApproved:true,rootId:'root',workspaces:[{id:'container',parentId:'root',name:'創作區',kind:'project_container',lineId:'private_line'}]},body=JSON.stringify(policy);put('policy','NOVEL_V6_PRIVATE_DISCOVERY_POLICY.json','controls','application/json',body);
+  const routes={schema:1,revision:2,rules:[]},jobs={schema:1,ownerApproved:true,revision:2,digest:J,jobs:[],autoDrive:[],autoNative:[]},active={schema:1,writerId:'writer',rootId:'root',setupPin:D,parentFolderId:'base',route:{folderId:'controls',fileId:'r2',digest:D},jobs:{folderId:'controls',fileId:'j2',digest:J},routeSeal:{revision:2},publicWritesAuthorized:false};
+  const cfg={enabled:true,isolated:true,publicWritesEnabled:false,writerId:'writer',revision:1,lanes:['INVENTORY'],bindings:{transfer:{writerId:'writer',rootId:'root',journalFolderId:'tj',folderId:'stage'},placement:{writerId:'writer',rootId:'root',journalFolderId:'pj',mirrorId:'mirror'}},privateDiscovery02:{schema:1,fileId:'policy',folderId:'controls',digest:sha(body),bytes:Buffer.byteLength(body),ownerApproved:true}};
+  const row=id=>{const m=files.get(id).m;return {id,name:m.name,mime:m.mimeType,parents:m.parents,epoch:'e',version:m.version,originMeta:{ownedByMe:true,shared:m.shared,trashed:false,tags:{}}};};
+  const f={cfg,routes,jobs,active,files,props,alloc:0,creates:0,snapshots:0,lose:false,put};
+  props.set('NOVEL_V6_PRIVATE_CONTROL_ACTIVE',JSON.stringify(active));props.set('NOVEL_V6_RUNTIME_CONFIG',JSON.stringify(cfg));props.set('NOVEL_RULE_INVENTORY_CONFIG',JSON.stringify({folderId:'inventory'}));
+  const property={getProperty:k=>props.get(k)??null,setProperty:(k,v)=>{props.set(k,v);}};
+  const blob=s=>({getBytes:()=>Array.from(Buffer.from(s,'utf8')),getDataAsString:()=>s});
+  Object.assign(ctx,{
+   PropertiesService:{getScriptProperties:()=>property},ScriptApp:{getScriptId:()=> 'writer'},Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'utf8'},computeDigest:(a,s)=>Array.from(crypto.createHash('sha256').update(s,'utf8').digest()),newBlob:s=>blob(s)},
+   Drive:{Files:{get:id=>{if(!files.has(id))throw Error('File not found');return JSON.parse(JSON.stringify(files.get(id).m));},list:()=>({files:files.has('manual')?[{id:'manual',name:'NOVEL_V6_PRIVATE_ROUTE_UPDATE.json'}]:[]}),generateIds:()=>({ids:['newr'+(++f.alloc),'newj'+f.alloc]}),create:(o,b)=>{put(o.id,o.name,o.parents[0],o.mimeType,b.getDataAsString());files.get(o.id).m.appProperties=o.appProperties;f.creates++;if(f.lose)throw Error('lost response');return{id:o.id};}},Permissions:{list:id=>({permissions:files.get(id)?.m.shared?[{role:'owner',type:'user'},{role:'reader',type:'user'}]:[{role:'owner',type:'user'}]})}},
+   DriveApp:{getFileById:id=>({getBlob:()=>blob(files.get(id).body)})},
+   novelV5Call_:(lane,fn)=>fn(),v6EffectivePrivateControl:()=>{const raw=props.get('NOVEL_V6_PRIVATE_CONTROL_ACTIVE');return {active:JSON.parse(raw),current:()=>props.get('NOVEL_V6_PRIVATE_CONTROL_ACTIVE')===raw};},
+   v6RuntimeExcludedIds:()=>[],novelV6ReadRouteTable_:()=>({table:f.routes}),novelV6FixedControl_:()=>f.jobs,
+   novelV6ReadClaimSnapshotUnderLock_:()=>{f.snapshots++;const rows=Object.fromEntries(['container','p1','p2'].map(id=>[id,row(id)]));return {ledger:{scope:'user',phase:'LIVE',complete:true,epoch:'e',revision:1,rows},binding:{rootId:'root',mirrorId:'mirror'},observed:{inventoryRevision:1,epoch:'e',sharedRosterEmpty:true},artifactView:null};},
+   adapterCfg:cfg,adapterAtomic:fn=>fn()
+  });
+  f.step=(lane=false)=>{const r=vm.runInContext(lane?'novelV6RunLaneOnce_(adapterCfg,"INVENTORY",{},adapterAtomic)':'novelV6PrivateControlRefresh57_(adapterCfg,{},adapterAtomic)',ctx);if(r.status==='PRIVATE_ROUTE_UPDATE_APPLIED'){f.active=JSON.parse(props.get('NOVEL_V6_PRIVATE_CONTROL_ACTIVE'));f.routes=JSON.parse(files.get(f.active.route.fileId).body);f.jobs={...JSON.parse(files.get(f.active.jobs.fileId).body),digest:f.active.jobs.digest};}return r.status;};return f;
+ }
+ function check(n,fn){fn();out.push(n);}
+ let f=fixture();check('scheduled INVENTORY invokes actual adapter',()=>assert.equal(f.step(true),'PRIVATE_ROUTE_UPDATE_PROGRESS'));
+ check('actual adapter commits only verified private controls',()=>{assert.equal(f.step(true),'PRIVATE_ROUTE_UPDATE_PROGRESS');assert.equal(f.step(true),'PRIVATE_ROUTE_UPDATE_APPLIED');assert.equal(f.creates,2);assert.equal(f.routes.rules.length,1);assert.ok(f.jobs.autoDrive.every(x=>x.publicPlacementRequested===false));});
+ check('actual adapter discovers second project on later ticks',()=>{assert.equal(f.step(),'PRIVATE_DISCOVERY_PREVIOUS_APPLIED');assert.equal(f.step(),'PRIVATE_ROUTE_UPDATE_PROGRESS');assert.equal(f.step(),'PRIVATE_ROUTE_UPDATE_PROGRESS');assert.equal(f.step(),'PRIVATE_ROUTE_UPDATE_APPLIED');assert.equal(f.routes.rules.length,2);assert.equal(f.creates,4);assert.equal(f.step(),'PRIVATE_DISCOVERY_PREVIOUS_APPLIED');assert.equal(f.step(),'NO_NEW_PRIVATE_ROUTES');});
+ f=fixture();check('actual adapter refuses changed policy bytes',()=>{const p=f.files.get('policy');p.body+=' ';p.m.size=String(Buffer.byteLength(p.body));p.m.sha256Checksum=sha(p.body);assert.throws(()=>f.step(),/V6_REFRESH_CARRIER_BYTES/);assert.equal(f.creates,0);});
+ f=fixture();check('actual adapter refuses shared policy',()=>{f.files.get('policy').m.shared=true;assert.throws(()=>f.step(),/V6_REFRESH_CARRIER/);assert.equal(f.creates,0);});
+ f=fixture();check('actual adapter refuses changed ancestor during pending refresh',()=>{f.step();f.files.get('container').m.shared=true;assert.throws(()=>f.step(),/V6_REFRESH_SOURCE_CHANGED/);assert.equal(f.creates,1);});
+ f=fixture();check('actual adapter recovers a lost create response',()=>{f.lose=true;assert.throws(()=>f.step(),/lost response/);f.lose=false;assert.equal(f.step(),'PRIVATE_ROUTE_UPDATE_PROGRESS');assert.equal(f.step(),'PRIVATE_ROUTE_UPDATE_PROGRESS');assert.equal(f.step(),'PRIVATE_ROUTE_UPDATE_APPLIED');assert.equal(f.alloc,1);assert.equal(f.creates,2);});
+ f=fixture();check('actual adapter holds competing manual update',()=>{f.step();f.put('manual','NOVEL_V6_PRIVATE_ROUTE_UPDATE.json','controls','application/json','{}');assert.equal(f.step(),'PRIVATE_DISCOVERY_CHANNEL_REVIEW');assert.equal(f.creates,1);});
+ f=fixture();check('disabled automatic configuration performs no discovery',()=>{delete f.cfg.privateDiscovery02;f.props.set('NOVEL_V6_RUNTIME_CONFIG',JSON.stringify(f.cfg));assert.equal(f.step(),'NO_PRIVATE_ROUTE_UPDATE');assert.equal(f.snapshots,0);assert.equal(f.creates,0);});
+ f=fixture();check('publication and unknown binding fields fail runtime config guard',()=>{assert.equal(vm.runInContext('v6RuntimeConfigValid67(adapterCfg,"writer")',ctx),true);assert.equal(vm.runInContext('v6RuntimeConfigValid67({...adapterCfg,publicWritesEnabled:true},"writer")',ctx),false);assert.equal(vm.runInContext('v6RuntimeConfigValid67({...adapterCfg,privateDiscovery02:{...adapterCfg.privateDiscovery02,publicWrites:true}},"writer")',ctx),false);});
+ return out;
+};
