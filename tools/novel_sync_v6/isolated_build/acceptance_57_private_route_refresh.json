@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "batch": 57,
+  "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+  "source": "6439a04b9538278c3fe5c0becae607575e5b5e5a",
+  "previousCandidate": "65933066edc8ae72fa6ba642ebacd8df3f180086",
+  "previousCodeSha256": "fc242310e7fef1b8ff5a49e10b4cfa1817aba615e6a8ec20cdb58a403df2dae1",
+  "codeSha256": "ad0035b68721212bb1b9bf8956cce997a3a69e9dba9f2ba8f3a2b307a4f560d1",
+  "modules": 45,
+  "utf16Units": 1560125,
+  "previousTests": 1771,
+  "tests": 1794,
+  "newSuite": {
+    "privateRefresh57": 23
+  },
+  "generatedParts": [
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code1.gs",
+      "sha": "88197821b95407aefc7f654254b064a5c304b060",
+      "units": 444814
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code2.gs",
+      "sha": "1b6fe4206a5ccf61af9807d6cdafdf2a07a067a1",
+      "units": 480099
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code3.gs",
+      "sha": "5877d0829a0398d8942c93e0ce7535180e7a4f91",
+      "units": 635472
+    }
+  ],
+  "features": [
+    "Private reviewed exact-file and folder routes can be appended without reinstall. The existing INVENTORY lane processes the private carrier, creates and verifies a new immutable route/jobs pair, then swaps one active pointer. Prior controls, original receipt, mirror policy, and existing unrelated settings retained.",
+    "Repin existing private automatic work and add raw/native jobs; reject overlapping live source ancestry, target path collisions, stale digests, public placement, missing approval, changed source, tampered files. No publication grant.",
+    "Existing automatic dispatcher discovers new chapter from refreshed folder rule in offline integration; repeated update, interruption and retry tested."
+  ],
+  "notLive": [
+    "Apps Script",
+    "real owner-only update carrier or cloud control creation",
+    "public Drive-to-GitHub writes",
+    "full library audit",
+    "V3 cutover"
+  ],
+  "deletedRuntimeModules": 0,
+  "method": "Exact replacement of two modified modules in pinned generated candidate. Prior verifier rerun, new verifier rerun with previous suite counts preserved."
+}
