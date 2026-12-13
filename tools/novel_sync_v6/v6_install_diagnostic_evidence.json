@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "baseCommit": "54b17a06ee3f0aca30f640a5a9bba62aef1e036c",
+  "status": "FOCUSED_OFFLINE_PASS",
+  "checks": {
+    "installDiagnostic": 22,
+    "gasPrivateIO": 16
+  },
+  "tests": {
+    "installDiagnostic": [
+      "structured RATE",
+      "structured DAILY_RATE",
+      "structured CAPACITY",
+      "structured PERMISSION",
+      "structured CONFIG",
+      "structured EXPORT_LIMIT",
+      "structured AUTH",
+      "structured NOT_FOUND",
+      "structured TRANSIENT",
+      "structured RATE",
+      "capacity not retried as rate limit",
+      "Google HTTP 403 reason creates cooldown",
+      "persistent cooldown is not fresh provider evidence",
+      "daily Apps Script response recognized",
+      "checkpoint progress without IDs or raw message",
+      "unknown error and malformed state",
+      "local budget never counted as provider quota",
+      "actual HTTP adapter permission classification",
+      "actual HTTP adapter Google rate reason",
+      "missing reserved object normal",
+      "malformed body not quota",
+      "diagnostics sanitized"
+    ],
+    "gasPrivateIO": [
+      "private direct root child verified",
+      "shared target refused",
+      "extra permission refused",
+      "partial permission roster refused",
+      "wrong parent refused",
+      "source parent approval",
+      "source moved refused",
+      "shared source private isolation refused",
+      "native TXT endpoint",
+      "native DOCX endpoint",
+      "native arbitrary export refused",
+      "raw download no conversion",
+      "HTTP failure not empty bytes",
+      "missing object distinguished from error",
+      "reserved upload and actual readback",
+      "unsafe version not rounded"
+    ]
+  },
+  "environment": "Actual budget and GAS HTTP adapter functions in V8 with simulated provider errors. No live GAS request.",
+  "remaining": [
+    "Actual existing LAYOUT 0/16 failure cause still unknown",
+    "Full candidate regression and provider installer checkpoint mock",
+    "Owner-side source readback and safe resume",
+    "No evidence V3 caused quota exhaustion"
+  ]
+}

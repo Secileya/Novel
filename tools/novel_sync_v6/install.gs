@@ -81,6 +81,12 @@ function v6InstallPhasePlan(S,plan,state,progress){
 function v6InstallFreshPropertyNames(keys,retry){
  return Array.isArray(keys)&&typeof retry==="string"&&keys.every(k=>k===retry||k==="NOVEL_V6_GITHUB_TOKEN");
 }
+// Existing checkpoint is not reset. Only allowlisted diagnostics leave GAS.
+function v6InstallDiagnostic07(e,state,counts){
+ const phases=["LAYOUT","BASE","NATIVE","READING","READY"],d=NovelV5Budget.diagnostic(e),valid=state&&phases.includes(state.phase)&&Array.isArray(state.ids)&&state.ids.length===16&&Number.isSafeInteger(state.next)&&state.next>=0&&state.next<=16;
+ const n=x=>Number.isSafeInteger(x)&&x>=0?x:null;
+ return {category:d.kind,httpStatus:d.httpStatus,service:d.lane,operation:d.operation,quotaObserved:["DAILY_RATE","RATE","DOWNLOAD_LIMIT","HTTP_RATE"].includes(d.kind),quotaExhaustionConfirmed:false,checkpoint:valid?{phase:state.phase,completed:state.next,total:16}:null,logicalCalls:{drive:n(counts?.drive),fetch:n(counts?.fetch),blob:n(counts?.blob)},retryAt:n(e?.retryAt)||null,activated:false};
+}
 function novelV6InstallPrivateStep(){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,key="NOVEL_V6_INSTALL_STATE",retry="NOVEL_V6_INSTALL_RETRY",writer=ScriptApp.getScriptId(),read=k=>JSON.parse(props.getProperty(k)||"null"),idle=()=>!ScriptApp.getProjectTriggers().length&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
  if(!idle()||novelV5ActiveBudget_)throw Error("V6_INSTALL_NOT_IDLE");
@@ -89,26 +95,26 @@ function novelV6InstallPrivateStep(){
  const budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:75000,fetch:100,drive:160,blob:40});
  novelV5ActiveBudget_=budget;
  try{
-  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join(""),root=()=>novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"})).id,write=x=>{const raw=JSON.stringify(x);props.setProperty(key,raw);if(props.getProperty(key)!==raw)throw Error("V6_INSTALL_STATE_READBACK");},state=read(key);
+  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join(""),root=()=>novelV5Call_("drive",()=>Drive.Files.get("root",{fields:"id"}),"ROOT_METADATA").id,write=x=>{const raw=JSON.stringify(x);props.setProperty(key,raw);if(props.getProperty(key)!==raw)throw Error("V6_INSTALL_STATE_READBACK");},state=read(key);
   if(state?.phase==="READY"){v6InstallValidateState(S,state,writer,root(),digest);return {status:"INSTALL_PRIVATE_READY_DISABLED",overall:"PARTIAL",activated:false};}
   const dummy={lock:f=>f(),get:()=>null,put:()=>{throw Error("V6_INSTALL_READ_ONLY");}},io=novelV6GasPrivateIO_({read:()=>null},dummy,budget),same=(a,b)=>S.canonical(a)===S.canonical(b),
-  ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";};
+  ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}),"LAYOUT_ACL");return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";};
   function verify(obj){
    const m=io.meta(obj.id,true);
    if(!m||m.id!==obj.id||m.name!==obj.name||m.mime!==obj.mime||!same(m.parents,[obj.parentId])||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.appProperties?.novelV6Writer!==writer||m.appProperties?.novelV6Intent!==obj.intent||m.appProperties?.novelV6Derived!=="INSTALL_LAYOUT"||!ownerOnly(obj.id))return false;
    if(obj.body!==null){
     if(String(m.size)!==String(obj.body.length))return false;
-    const raw=novelV5Call_("blob",()=>DriveApp.getFileById(obj.id).getBlob()),after=io.meta(obj.id,true);
+    const raw=novelV5Call_("blob",()=>DriveApp.getFileById(obj.id).getBlob(),"LAYOUT_BLOB_READ"),after=io.meta(obj.id,true);
     if(!after||!same(m,after)||raw.getBytes().length!==obj.body.length||raw.getDataAsString("UTF-8")!==obj.body)return false;
    }
    return true;
   }
   function create(obj){
    const m={id:obj.id,name:obj.name,mimeType:obj.mime,parents:[obj.parentId],appProperties:{novelV6Writer:writer,novelV6Intent:obj.intent,novelV6Derived:"INSTALL_LAYOUT"}};
-   const v=novelV5Call_("drive",()=>Drive.Files.create(m,obj.body===null?null:Utilities.newBlob(obj.body,obj.mime),{fields:"id"}));
+   const v=novelV5Call_("drive",()=>Drive.Files.create(m,obj.body===null?null:Utilities.newBlob(obj.body,obj.mime),{fields:"id"}),"LAYOUT_CREATE");
    if(!v||v.id!==obj.id)throw Error("V6_INSTALL_CREATE_ID");
   }
-  const env={writer:()=>writer,root,digest,idle,read:()=>read(key),write,fresh:()=>v6InstallFreshPropertyNames(Object.keys(props.getProperties()),retry),allocate:count=>novelV5Call_("drive",()=>Drive.Files.generateIds({count,space:"drive",type:"files"})).ids,meta:id=>io.meta(id,true),create,verify};
+  const env={writer:()=>writer,root,digest,idle,read:()=>read(key),write,fresh:()=>v6InstallFreshPropertyNames(Object.keys(props.getProperties()),retry),allocate:count=>novelV5Call_("drive",()=>Drive.Files.generateIds({count,space:"drive",type:"files"}),"GENERATE_IDS").ids,meta:id=>io.meta(id,true),create,verify};
   if(!state||state.phase==="LAYOUT"&&state.next<state.ids.length)return v6InstallLayoutStep(S,env);
   const specs=v6InstallValidateState(S,state,writer,root(),digest),plan=v6InstallPlan(S,state,digest),progress={base:read("NOVEL_V6_BOOTSTRAP_PROGRESS"),native:read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),reading:read("NOVEL_V6_READING_SETUP_PROGRESS")},step=v6InstallPhasePlan(S,plan,state,progress),controlNames={jobs:"NOVEL_V6_RUNTIME_JOBS_BINDING",route:"NOVEL_V6_ROUTE_TABLE_BINDING",scope:"NOVEL_V6_SCOPE_POLICY_BINDING"},
   propsFor=x=>({NOVEL_V6_RUNTIME_CONFIG:JSON.stringify(x.config),NOVEL_RULE_INVENTORY_CONFIG:JSON.stringify(x.inventory),...Object.fromEntries(Object.keys(controlNames).map(k=>[controlNames[k],JSON.stringify(x.controls[k])]))});
@@ -124,7 +130,7 @@ function novelV6InstallPrivateStep(){
    const expected=propsFor(step.expected);
    if(Object.entries(expected).some(([k,v])=>props.getProperty(k)!==v))throw Error("V6_INSTALL_CONFIG_CONFLICT");action=step.run;
   }else throw Error("V6_INSTALL_STEP");
- }catch(e){return {status:e?.v5Deferred?"INSTALL_PROVIDER_DEFERRED":"INSTALL_REVIEW_REQUIRED",reason:/^V6_INSTALL_[A-Z_]+$/.test(e?.message||"")?e.message:"PRIVATE_SETUP_REVIEW",overall:"PARTIAL",activated:false,retryAt:Number(e?.retryAt)||null};}
+ }catch(e){let checkpoint=null;try{checkpoint=read(key);}catch(_){}const diagnostic=v6InstallDiagnostic07(e,checkpoint,budget.counts());return {status:e?.v5Deferred?"INSTALL_PROVIDER_DEFERRED":"INSTALL_REVIEW_REQUIRED",reason:/^(?:V6_INSTALL|ISOLATION)_[A-Z_]+$/.test(e?.message||"")?e.message:"PRIVATE_SETUP_REVIEW",diagnostic,overall:"PARTIAL",activated:false,retryAt:Number(e?.retryAt)||null};}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
  if(result)return result;
  // The pre-existing setup functions acquire their own script lock.
@@ -1920,3 +1926,23 @@ function novelV6GithubReadingPilot62_(enable){
 }
 function novelV6EnableGithubReading62(){return novelV6GithubReadingPilot62_(true);}
 function novelV6DisableGithubReading62(){return novelV6GithubReadingPilot62_(false);}
+
+function testV6InstallDiagnostic07(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},B=NovelV5Budget,err=(httpStatus,providerReason,message="private account credential example")=>Object.assign(Error(message),{httpStatus,providerReason}),capture=f=>{try{f();}catch(e){return e;}throw Error("expected failure");};
+ for(const [status,reason,kind,delay] of [[403,"userRateLimitExceeded","RATE",60000],[403,"dailyLimitExceeded","DAILY_RATE",3600000],[403,"storageQuotaExceeded","CAPACITY",0],[403,"insufficientFilePermissions","PERMISSION",0],[403,"accessNotConfigured","CONFIG",0],[403,"exportSizeLimitExceeded","EXPORT_LIMIT",0],[401,"authError","AUTH",0],[404,"notFound","NOT_FOUND",0],[503,"backendError","TRANSIENT",0],[429,null,"RATE",60000]]){const x=B.classify(err(status,reason));ok("structured "+kind,x.kind===kind&&x.delay===delay);}
+ let now=1000,until=0,writes=0;const make=()=>B.create(()=>now,()=>until,t=>{until=t;writes++;},{ms:10000,fetch:10,drive:10,blob:10});
+ let e=capture(()=>make().call("drive",()=>{throw err(403,"storageQuotaExceeded");},"LAYOUT_CREATE"));ok("capacity not retried as rate limit",!e.v5Deferred&&writes===0&&B.diagnostic(e).kind==="CAPACITY");
+ e=capture(()=>make().http(403,{},"userRateLimitExceeded","FILE_METADATA"));ok("Google HTTP 403 reason creates cooldown",e.v5Deferred&&until===61000&&B.diagnostic(e).operation==="FILE_METADATA");
+ e=capture(()=>make().call("drive",()=>{throw Error("must not run");},"GENERATE_IDS"));ok("persistent cooldown is not fresh provider evidence",B.diagnostic(e).kind==="LOCAL_COOLDOWN"&&B.diagnostic(e).operation==="GENERATE_IDS");
+ now=61001;until=0;e=capture(()=>make().call("drive",()=>{throw Error("Service invoked too many times for one day: private id");},"LAYOUT_CREATE"));ok("daily Apps Script response recognized",e.v5Deferred&&B.diagnostic(e).kind==="DAILY_RATE"&&e.retryAt===now+3600000);
+ const d=v6InstallDiagnostic07(e,{phase:"LAYOUT",ids:Array.from({length:16},(_,i)=>"SECRET_"+i),next:0},{drive:2,fetch:1,blob:0});ok("checkpoint progress without IDs or raw message",d.checkpoint.completed===0&&d.checkpoint.total===16&&d.service==="drive"&&d.quotaObserved&&!d.quotaExhaustionConfirmed&&!/SECRET_|private id/.test(JSON.stringify(d)));
+ ok("unknown error and malformed state",v6InstallDiagnostic07(Error("token ABC"),{phase:"READY",ids:["x"],next:1},{}).category==="UNKNOWN"&&v6InstallDiagnostic07(Error("token ABC"),{phase:"READY",ids:["x"],next:1},{}).checkpoint===null);
+ now=10000000;until=0;const local=B.create(()=>now,()=>0,()=>{throw Error("must not persist");},{ms:10000,fetch:0,drive:0,blob:0});e=capture(()=>local.call("drive",()=>true,"ROOT_METADATA"));ok("local budget never counted as provider quota",B.diagnostic(e).kind==="LOCAL_BUDGET"&&!v6InstallDiagnostic07(e,null,local.counts()).quotaObserved);
+ function ioFor(status,reason,body){const res={getResponseCode:()=>status,getAllHeaders:()=>({}),getContentText:()=>body??JSON.stringify({error:{errors:[{reason}],message:"secret raw"}})};return createV6GasPrivateIO({fetch:()=>res,token:()=>"mock",scriptId:()=>"writer"},{read:()=>null},{lock:f=>f()},make());}
+ until=0;e=capture(()=>ioFor(403,"insufficientPermissions").meta("root"));ok("actual HTTP adapter permission classification",B.diagnostic(e).kind==="PERMISSION"&&B.diagnostic(e).operation==="ROOT_METADATA"&&!e.v5Deferred);
+ e=capture(()=>ioFor(403,"rateLimitExceeded").meta("file"));ok("actual HTTP adapter Google rate reason",e.v5Deferred&&B.diagnostic(e).kind==="RATE"&&B.diagnostic(e).operation==="FILE_METADATA");
+ until=0;ok("missing reserved object normal",ioFor(404,"notFound").meta("reserved",true)===null);
+ e=capture(()=>ioFor(403,null,"not JSON").meta("file"));ok("malformed body not quota",!e.v5Deferred&&B.diagnostic(e).kind==="PERMISSION");
+ ok("diagnostics sanitized",JSON.stringify(B.diagnostic({v6ProviderDiagnostic:{kind:"RATE",httpStatus:403,lane:"private",operation:"secret"}}))==='{"kind":"RATE","httpStatus":403,"lane":null,"operation":null}');
+ return out;
+}

@@ -38,3 +38,6 @@ All newly discovered private native sources use a deterministic, injective sourc
 
 ## 最新整合候選建置入口（46 模組）
 修正 build.cjs 未納入 drive_route_discovery.gs 的漏接；整合 verifier 新增 B02 provision/scheduled/discovery 與同名原生文件回歸。對來源 cf5b2a61b9d631912a6d10ca365fd5e3a55c38c7 使用已精確驗證的三份歷史生成碼與全部變更模組重建，104 組／2102 項通過，候選 SHA256 7dfa56b8fb4f75fddf6877ed8955acde8af12174b33429bf6a5eb82b7f89ece6。新版 `node tools/novel_sync_v6/verify_candidate.cjs` 從乾淨 checkout 實際重建，另執行兩個 Node provider adapter mock。這兩個 adapter 在本輪 V8 環境未重跑；歷史第67批生成檔、package pin 原樣保留，不能用舊 pin 發布新版本。詳見 v6_integrated_candidate_evidence.json。未部署、未授權切換。
+
+## B07 安裝診斷
+區分 provider 限流、容量、權限、API 設定、原生匯出限制、暫時服務錯誤及本地 budget/cooldown。Google REST 403 reason 正確判斷；保留原 16-object checkpoint 與冷卻，不重置、不重試不明寫入。錯誤輸出僅白名單類別/服務/操作/狀態碼/數量，不洩露原訊息或 ID。焦點測試 38 項；現有線上 0/16 真因仍未確認。見 v6_install_diagnostic_evidence.json。

@@ -6,18 +6,20 @@ function createV6GasPrivateIO(s,control,journal,budget){
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const asVersion=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v)?v:Number.isSafeInteger(v)&&v>=0?String(v):null;
  if(!s||!control||!journal||!budget)throw Error("V6_GAS_DEPENDENCIES");
- function call(lane,fn){return budget.call(lane,fn);}
- function get(url,missing){
-  const r=call("fetch",()=>s.fetch(url,{method:"get",headers:{Authorization:"Bearer "+s.token()},muteHttpExceptions:true,followRedirects:false}));
-  const code=r.getResponseCode();budget.http(code,r.getAllHeaders());
+ function call(lane,fn,operation){return budget.call(lane,fn,operation);}
+ function get(url,missing,operation){
+  const r=call("fetch",()=>s.fetch(url,{method:"get",headers:{Authorization:"Bearer "+s.token()},muteHttpExceptions:true,followRedirects:false}),operation);
+  const code=r.getResponseCode();let reason=null;
+  if(code!==200){try{const raw=r.getContentText();if(typeof raw==="string"&&raw.length<=16384){const e=JSON.parse(raw)?.error;reason=(e?.errors||[]).map(x=>x?.reason).find(x=>NovelV5Budget.reasonKind(x))||null;}}catch(_){}}
+  budget.http(code,r.getAllHeaders(),reason,operation);
   if(code===404&&missing)return null;
-  if(code!==200){const e=Error("V6_DRIVE_HTTP_"+code);e.httpStatus=code;throw e;}
+  if(code!==200){const e=Error("V6_DRIVE_HTTP_"+code);e.httpStatus=code;e.providerReason=reason;e.v6ProviderDiagnostic=NovelV5Budget.diagnostic(e,operation,"fetch");throw e;}
   return r;
  }
  const root="https://www.googleapis.com/drive/v3/files/";
  function metadata(k,missing=false){
   if(!id(k))throw Error("V6_DRIVE_ID");
-  const r=get(root+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),missing);
+  const r=get(root+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),missing,k==="root"?"ROOT_METADATA":"FILE_METADATA");
   if(!r)return null;
   const m=JSON.parse(r.getContentText());
   return {id:m.id,name:m.name,mime:m.mimeType,version:asVersion(m.version),size:m.size,modifiedTime:m.modifiedTime,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities&&m.capabilities.canDownload===true,canCopy:m.capabilities&&m.capabilities.canCopy===true};
@@ -27,7 +29,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   if(s.scriptId()!==b.writerId)return false;
   const r=metadata("root");if(!r||r.id!==b.rootId||r.trashed!==false)return false;
   if(!privateFolder(metadata(b.folderId),b))return false;
-  const perms=JSON.parse(get(root+encodeURIComponent(b.folderId)+"/permissions?fields=nextPageToken%2Cpermissions(type%2Crole)&supportsAllDrives=true",false).getContentText());
+  const perms=JSON.parse(get(root+encodeURIComponent(b.folderId)+"/permissions?fields=nextPageToken%2Cpermissions(type%2Crole)&supportsAllDrives=true",false,"FILE_PERMISSIONS").getContentText());
   return !perms.nextPageToken&&Array.isArray(perms.permissions)&&perms.permissions.length===1&&perms.permissions[0].type==="user"&&perms.permissions[0].role==="owner";
  }
  function readSource(m,r,b){
@@ -41,12 +43,12 @@ function createV6GasPrivateIO(s,control,journal,budget){
    if(!/^[0-9]+$/.test(String(m.size))||Number(m.size)>b.maxBytes)throw Error("V6_RAW_BUDGET");
    url+="?alt=media&supportsAllDrives=true";
   }
-  return get(url,false).getContent();
+  return get(url,false,r.method==="EXPORT"?"SOURCE_EXPORT":"SOURCE_DOWNLOAD").getContent();
  }
  function readPrivate(k,b){
   let before=metadata(k,true);if(!before)return null;
   if(before.id!==k||before.ownedByMe!==true||before.shared!==false||before.trashed!==false||before.driveId||!Array.isArray(before.parents)||before.parents.length!==1||before.parents[0]!==b.folderId||before.canDownload!==true||!/^[0-9]+$/.test(String(before.size))||Number(before.size)>b.maxBytes||before.mime.startsWith("application/vnd.google-apps."))throw Error("V6_PRIVATE_READ_GUARD");
-  const bytes=get(root+encodeURIComponent(k)+"?alt=media&supportsAllDrives=true",false).getContent(),after=metadata(k);
+  const bytes=get(root+encodeURIComponent(k)+"?alt=media&supportsAllDrives=true",false,"PRIVATE_DOWNLOAD").getContent(),after=metadata(k);
   if(JSON.stringify(before)!==JSON.stringify(after)||bytes.length!==Number(before.size))throw Error("V6_PRIVATE_READ_RACE");
   return {meta:after,bytes};
  }
@@ -54,11 +56,11 @@ function createV6GasPrivateIO(s,control,journal,budget){
   // No conversion. Pre-generated IDs apply to blob files, not native Google Docs.
   if(!id(j.objectId)||j.mime.startsWith("application/vnd.google-apps.")||bytes.length>b.maxBytes||s.digestBytes(bytes)!==j.sha256||!checkBinding(b))throw Error("V6_PRIVATE_CREATE_GUARD");
   const m={id:j.objectId,name:j.name,mimeType:j.mime,parents:[b.folderId],appProperties:{novelV6Intent:j.key,novelV6Writer:b.writerId}};
-  const r=call("drive",()=>s.create(m,s.blob(bytes,j.mime,j.name),{fields:"id"}));
+  const r=call("drive",()=>s.create(m,s.blob(bytes,j.mime,j.name),{fields:"id"}),"PRIVATE_CREATE");
   if(!r||r.id!==j.objectId)throw Error("V6_CREATE_ID_MISMATCH");
  }
  function allocateId(){
-  const r=call("drive",()=>s.generate({count:1,space:"drive",type:"files"}));
+  const r=call("drive",()=>s.generate({count:1,space:"drive",type:"files"}),"PRIVATE_ALLOCATE");
   if(!r||!Array.isArray(r.ids)||r.ids.length!==1||!id(r.ids[0]))throw Error("V6_GENERATED_ID");
   return r.ids[0];
  }

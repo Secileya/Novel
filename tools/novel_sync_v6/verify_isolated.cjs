@@ -53,6 +53,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
   tests.scheduledDiscovery02="testV6ScheduledDiscovery02("+S+")";
   tests.routeDiscovery02="testV6DriveRouteDiscovery02("+S+")";
   tests.privateNativeCollision02="testV6PrivateNativeCollision02()";
+  tests.installDiagnostic07="testV6InstallDiagnostic07()";
  }
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
