@@ -1,0 +1,28 @@
+name: V6 isolated offline regression
+on:
+  push:
+    branches:
+      - development/novel-sync-v6
+    paths:
+      - 'tools/novel_sync_v5/**'
+      - 'tools/novel_sync_v6/**'
+      - '.github/workflows/novel-sync-v6-offline.yml'
+permissions:
+  contents: read
+concurrency:
+  group: novel-sync-v6-offline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    if: github.ref == 'refs/heads/development/novel-sync-v6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read-only checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify actual committed source and mocked provider adapters
+        run: |
+          node --version
+          node tools/novel_sync_v6/verify_candidate.cjs
