@@ -32,6 +32,19 @@ return {issue};
 if(typeof module!=='undefined'&&module.exports)module.exports=NovelV5Authority;
 
 /* V6 adaptation: continuing owner scope -> exact fresh grant. Historical V5 authority remains available. */
+// Non-text publication requires an explicit review of the exact immutable
+// source version and exported/downloaded bytes. A folder grant alone is never
+// sufficient, and a changed image or regenerated DOCX must be reviewed again.
+function v6ExactBinaryType59(representation,mime){
+ const docx="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+ return representation==="NATIVE_DOCX"?mime===docx:representation==="RAW"&&["image/png","image/jpeg","image/gif","image/webp","image/svg+xml","application/pdf",docx,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/zip","application/x-zip-compressed","application/octet-stream"].includes(mime);
+}
+function v6ExactBinaryReview59(rule,stage,metadataOnly=false){
+ if(!rule||rule.effect!=="allow"||rule.privateDataScopeApproved!==true||!stage||!v6ExactBinaryType59(stage.representation,stage.mime)||!Array.isArray(rule.exactBinaryReviews))return null;
+ const matches=rule.exactBinaryReviews.filter(r=>r.sourceId===stage.sourceId&&r.sourceVersion===stage.sourceVersion&&r.path===stage.path&&r.representation===stage.representation&&r.mime===stage.mime&&r.contentReviewed===true&&r.privateDataReviewed===true&&r.thirdPartyRightsReviewed===true&&r.metadataReviewed===true&&r.bytes<=rule.maxBytes&&(!metadataOnly?r.bytes===stage.bytes&&r.sha256===stage.sha256:stage.bytes===undefined||r.bytes===stage.bytes));
+ return matches.length===1?matches[0]:null;
+}
+
 function createV6ScopeAuthority(){
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
  const path=x=>typeof x==="string"&&x.startsWith("小說/")&&x.length<=1800&&x.split("/").every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(p));
@@ -45,6 +58,14 @@ function createV6ScopeAuthority(){
    seen.add(r.id);
    if(r.effect==="deny")continue;
    if(r.conflictArchiveApproved!==undefined&&typeof r.conflictArchiveApproved!=="boolean")throw Error("V6_SCOPE_CONFLICT_POLICY");
+   if(r.exactBinaryReviews!==undefined){
+    if(!Array.isArray(r.exactBinaryReviews)||r.exactBinaryReviews.length>1000)throw Error("V6_BINARY_REVIEW_LIST");
+    const keys=new Set();
+    for(const x of r.exactBinaryReviews){
+     if(!x||Object.keys(x).sort().join(",")!==["sourceId","sourceVersion","path","representation","mime","bytes","sha256","contentReviewed","privateDataReviewed","thirdPartyRightsReviewed","metadataReviewed"].sort().join(",")||!id(x.sourceId)||!ver(x.sourceVersion)||!safeDestination(x.path)||!x.path.startsWith(r.destinationPrefix+"/")||!v6ExactBinaryType59(x.representation,x.mime)||!r.representations?.includes(x.representation)||!r.mimes?.includes(x.mime)||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>r.maxBytes||!hash(x.sha256)||x.contentReviewed!==true||x.privateDataReviewed!==true||x.thirdPartyRightsReviewed!==true||x.metadataReviewed!==true||r.kind==="file"&&x.sourceId!==r.sourceId)throw Error("V6_BINARY_REVIEW_INVALID");
+     const key=JSON.stringify([x.sourceId,x.sourceVersion,x.representation,x.path]);if(keys.has(key))throw Error("V6_BINARY_REVIEW_DUPLICATE");keys.add(key);
+    }
+   }
    if(r.ownerApproved!==true||r.futureAuthorContentApproved!==true||r.publicMetadataApproved!==true||r.authorRightsScopeApproved!==true||!id(r.projectId)||!id(r.lineId)||!id(r.routeKey)||!id(r.parentId)||typeof r.sourceName!=="string"||!r.sourceName||!safeDestination(r.destinationPrefix)||!Array.isArray(r.representations)||!r.representations.length||r.representations.some(x=>!nativeKeys.includes(x))||!Array.isArray(r.mimes)||!r.mimes.length||r.mimes.some(x=>typeof x!=="string"||!x||x.startsWith("application/vnd.google-apps."))||!Number.isSafeInteger(r.maxBytes)||r.maxBytes<1||r.maxBytes>20*1024*1024)throw Error("V6_SCOPE_OWNER_APPROVAL");
   }
   return p;
@@ -66,8 +87,10 @@ function createV6ScopeAuthority(){
    return a.name===x.sourceName&&a.parentId===x.parentId;
   });
   if(matches.length!==1)return deny(matches.length?"AMBIGUOUS_SCOPE":"NO_APPROVED_SCOPE");
-  const chosen=matches[0];
-  return {status:"GRANT_ISSUED",grant:{grantKind:"CONTINUING_SCOPE",explicitOwnerApproval:true,futureAuthorContentApproved:true,automaticScreeningPassed:true,metadataReviewed:true,thirdPartyRightsReviewed:true,sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,representation:stage.representation,path:stage.path,sha256:stage.sha256,mime:stage.mime,bytes:stage.bytes,repository:policy.repository,branch:policy.branch,layer:"PARALLEL_SOURCE_ONLY",canonWrite:false,revision:policy.revision,policyDigest:seal.digest,scopeRuleId:chosen.id,routeRevision:r.revision,routeKey:r.routeKey}};
+  const chosen=matches[0],binary=v6ExactBinaryType59(stage.representation,stage.mime);
+  if(binary&&(s.kind!=="EXACT_BINARY_REVIEW"||!v6ExactBinaryReview59(chosen,stage)))return deny("EXACT_BINARY_REVIEW_REQUIRED");
+  if(!binary&&s.kind==="EXACT_BINARY_REVIEW")return deny("SCREENING_REQUIRED");
+  return {status:"GRANT_ISSUED",grant:{...(binary?{grantKind:"EXACT_REVIEW",contentReviewed:true}:{grantKind:"CONTINUING_SCOPE",futureAuthorContentApproved:true,automaticScreeningPassed:true}),explicitOwnerApproval:true,metadataReviewed:true,thirdPartyRightsReviewed:true,sourceId:stage.sourceId,sourceVersion:stage.sourceVersion,representation:stage.representation,path:stage.path,sha256:stage.sha256,mime:stage.mime,bytes:stage.bytes,repository:policy.repository,branch:policy.branch,layer:"PARALLEL_SOURCE_ONLY",canonWrite:false,revision:policy.revision,policyDigest:seal.digest,scopeRuleId:chosen.id,routeRevision:r.revision,routeKey:r.routeKey}};
  }
  // A conflict edition is a different exact public destination, so a normal
  // continuing grant is insufficient. The owner must opt in within that scope.
@@ -217,13 +240,15 @@ function createV6PublicationControl(core,format,authority,placement,env,b){
  function evidence(s){
   const o=observe(s);if(!o)return null;
   const scope=env.readScope(),bytes=stageBytes(s);
-  if(!scope||!scope.policy||!scope.seal||!textScreen(s,bytes))return null;
+  if(!scope||!scope.policy||!scope.seal||!bytes)return null;
+  const binary=v6ExactBinaryType59(s.representation,s.mime);
+  if(binary?!scope.policy.rules.some(r=>v6ExactBinaryReview59(r,s)):!textScreen(s,bytes))return null;
   // These declarations derive from explicitly approved author-content scope;
   // they are not a claim that automatic screening can establish authorship.
-  const e={liveVerified:true,ancestryVerified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,sha256:s.sha256,bytes:s.bytes,mime:s.mime,representation:s.representation,path:s.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:o.m.id,version:o.m.version,name:o.m.name,parentId:o.m.parents[0]},rootId:b.rootId,ancestors:o.ancestors,screening:{passed:true,sha256:s.sha256,mime:s.mime,representation:s.representation,bytes:s.bytes},route:o.entry.route};
+  const e={liveVerified:true,ancestryVerified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,sha256:s.sha256,bytes:s.bytes,mime:s.mime,representation:s.representation,path:s.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:o.m.id,version:o.m.version,name:o.m.name,parentId:o.m.parents[0]},rootId:b.rootId,ancestors:o.ancestors,screening:{passed:true,...(binary?{kind:"EXACT_BINARY_REVIEW"}:{}),sha256:s.sha256,mime:s.mime,representation:s.representation,bytes:s.bytes},route:o.entry.route};
   const g=authority.issue(scope.policy,scope.seal,s,e).grant;
   const rule=g&&scope.policy.rules.find(r=>r.id===g.scopeRuleId);
-  if(!rule||rule.automaticTextScreeningApproved!==true||rule.privateDataScopeApproved!==true)return null;
+  if(!rule||rule.privateDataScopeApproved!==true||(binary?!v6ExactBinaryReview59(rule,s):rule.automaticTextScreeningApproved!==true))return null;
   const latest=env.meta(s.sourceId);
   if(!metadataMatch(latest,o.entry.meta)||latest.canDownload!==true||!same(latest.appProperties||{},o.m.appProperties||{}))return null;
   return {scope,e,g,rule,o};
@@ -272,3 +297,36 @@ function testV6PublicationControl(make,R,F,A,P,build){
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6PublicationControl=createV6PublicationControl;module.exports.testV6PublicationControl=testV6PublicationControl;}
+
+
+function testV6ExactBinaryPublication59(){
+ const out=[],ok=(n,x)=>{if(!x)throw Error(n);out.push(n);},fail=f=>{try{f();return false;}catch(e){return true;}};
+ const H="a".repeat(64),Z="b".repeat(64),prefix="小說/P/02_設定",docx="application/vnd.openxmlformats-officedocument.wordprocessingml.document",R=createRuleCore(),F=createV6FormatPolicy(),A=createV6ScopeAuthority(),P=createV6Placement();
+ const folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e",ownedByMe:true,shared:false,trashed:false});
+ function fixture(native=false){
+  const name=native?"原始設定":"原圖.png",mime=native?"application/vnd.google-apps.document":"image/png",rep=native?"NATIVE_DOCX":"RAW",path=prefix+"/"+(native?name+".docx":name),raw=native?[80,75,3,4]:[137,80,78,71,13,10,26,10],stage={authority:"PRIVATE_STAGE_ONLY",sourceId:"doc",sourceVersion:"7",representation:rep,path,mime:native?docx:mime,sha256:H,bytes:raw.length,objectId:"stage",destinationVersion:"1",key:Z};
+  const source={id:"doc",name,mime,version:"7",parents:["root"],epoch:"e",ownedByMe:true,shared:false,trashed:false,canDownload:true,originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{},...(native?{}:{size:String(raw.length)})}};
+  const rule={key:"r",kind:"file",sourceId:"doc",parentId:"root",sourceName:name,destination:native?prefix+"/"+name+".txt":path,layout:"plain",format:native?"native_text":"raw",reviewed:true,projectId:"p",lineId:"l",edition:"parallel"},table={schema:1,revision:2,rules:[rule]},review={sourceId:"doc",sourceVersion:"7",path,representation:rep,mime:stage.mime,bytes:raw.length,sha256:H,contentReviewed:true,privateDataReviewed:true,thirdPartyRightsReviewed:true,metadataReviewed:true},grant={id:"g",effect:"allow",kind:"file",sourceId:"doc",parentId:"root",sourceName:name,descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,privateDataScopeApproved:true,automaticTextScreeningApproved:false,managedUpdateApproved:true,conflictArchiveApproved:false,projectId:"p",lineId:"l",routeKey:"r",destinationPrefix:prefix,representations:[rep],mimes:[stage.mime],maxBytes:1024,exactBinaryReviews:[review]};
+  const f={source:{...source},policy:{schema:1,repository:"Secileya/Novel",branch:"main",revision:2,scopedRuntimeApproved:true,rules:[grant]},stage,raw,review,grant,table,receipt:{...stage,status:"PRIVATE_VERIFIED",name:"original"},bytes:raw,privateMeta:{id:"stage",version:"1",name:"original",mime:stage.mime,ownedByMe:true,shared:false,trashed:false,parents:["raw"],appProperties:{novelV6Writer:"writer",novelV6Intent:Z}}};
+  const rows={doc:source,mirror:folder("mirror","小說","root")},ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},binding={rootId:"root",writerId:"writer",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},snapshot={ledger,binding,artifactView:null,observed:{sharedRosterEmpty:true,inventoryRevision:1,epoch:"e"},recheck:()=>({sharedRosterEmpty:true,inventoryRevision:1,epoch:"e"})};
+  const route=R.resolve(table,source,rows),scope=()=>({policy:f.policy,seal:{revision:f.policy.revision,digest:H}}),env={held:()=>true,readRoute:()=>({table,seal:{revision:2,digest:H}}),readScope:scope,readSnapshot:()=>snapshot,buildIndex:buildV6ClaimIndex,meta:id=>id==="doc"?f.source:id==="root"?{id:"root",trashed:false}:rows[id],privateControl:()=>({privateApproved:true,route}),readReceipt:()=>f.receipt,checkPrivateBinding:()=>true,readPrivate:()=>({meta:f.privateMeta,bytes:f.bytes}),digestBytes:b=>b===raw?H:Z,digestText:()=>H,decodeUtf8Exact:()=>{throw Error("binary must not enter text decoder");}};
+  f.control=createV6PublicationControl(R,F,A,P,env,{writerId:"writer",rootId:"root",folderId:"raw",excludedIds:["raw","mirror"]});
+  f.jobs=()=>v6ScopedPublicationJobs58(table,scope(),snapshot,v6AutomaticDriveJobs(R,F,snapshot,table,[{routeKey:"r",routeRevision:2,privateApproved:true,publicPlacementRequested:false,representations:native?["NATIVE_TEXT","NATIVE_DOCX"]:["RAW"]}],[]).jobs);
+  f.publish=()=>f.control.publicationGrant(stage);return f;
+ }
+ let f=fixture();ok("real dispatcher and live grant accept precisely reviewed PNG bytes",f.jobs().length===1&&f.jobs()[0].publicPlacementRequested&&f.publish()?.grantKind==="EXACT_REVIEW"&&f.publish()?.contentReviewed===true&&!f.publish()?.automaticScreeningPassed);
+ ok("exact binary grant uses existing claim and update authority",f.control.claim(f.stage.path,f.stage)?.managedUpdateApproved===true);
+ f=fixture(true);ok("native DOCX companion is independently reviewed and scheduled without widening text authority",f.jobs().length===2&&f.jobs().find(j=>j.representation==="NATIVE_DOCX").publicPlacementRequested&&!f.jobs().find(j=>j.representation==="NATIVE_TEXT").publicPlacementRequested&&f.publish()?.representation==="NATIVE_DOCX");
+ f=fixture();f.grant.exactBinaryReviews=[];ok("folder or file rights alone cannot publish binary",!f.jobs()[0].publicPlacementRequested&&!f.publish());
+ f=fixture();f.review.sourceVersion="8";ok("new binary source version stays private until reviewed",!f.jobs()[0].publicPlacementRequested&&!f.publish());
+ f=fixture();f.review.sha256=Z;ok("metadata may schedule but different reviewed hash blocks final write",f.jobs()[0].publicPlacementRequested&&!f.publish());
+ f=fixture();f.bytes=f.raw.slice();ok("stage bytes independently reread and checked against exact hash",!f.publish());
+ f=fixture();f.policy.rules.push({id:"deny",effect:"deny",kind:"file",sourceId:"doc",descendants:false});ok("deny overrides exact review in both stages",!f.jobs()[0].publicPlacementRequested&&!f.publish());
+ f=fixture();f.review.privateDataReviewed=false;ok("incomplete review fails closed",fail(f.jobs)&&!f.publish());
+ f=fixture();f.grant.exactBinaryReviews.push({...f.review});ok("duplicate exact review rejected",fail(f.jobs));
+ f=fixture();f.review.path=prefix+"/different.png";ok("different destination cannot borrow review",!f.jobs()[0].publicPlacementRequested&&!f.publish());
+ f=fixture();f.source.version="8";ok("source change after candidate blocks live grant",!f.publish());
+ f=fixture();f.policy.rules=[];ok("revocation prevents queued binary from obtaining grant",!f.jobs()[0].publicPlacementRequested&&!f.publish());
+ f=fixture();ok("conflicting binary version cannot publish without separate conflict approval",!f.control.conflictGrant(f.stage,{originalPath:f.stage.path,archivePath:P.conflictPath(f.stage,()=>H),sourceId:"doc",sourceVersion:"7",representation:f.stage.representation,sha256:H,bytes:f.stage.bytes,mime:f.stage.mime,originalBlob:null}));
+ return out;
+}
