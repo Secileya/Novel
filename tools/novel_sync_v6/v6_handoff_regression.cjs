@@ -1,4 +1,4 @@
-// Developer-only offline regression runner for B01/B03 as of 86a429e.
+// Developer-only offline regression runner for B01/B03 plus B02 discovery planner as of 7883547.
 // No OAuth, cloud services, credentials, writes to source, or deployment.
 // Usage: node v6_handoff_regression.cjs <baseline-package/source> <checkout/tools/novel_sync_v6>
 const fs = require('node:fs');
@@ -14,15 +14,15 @@ const digests = [
  '25751ce6b87b7995f2df95793949804988974096bdd2f4641b75fdc61ad6ccce'
 ];
 const code = digests.map((sha,i) => {
- const bytes=fs.readFileSync(path.join(base,'Code'+(i+1)+'.gs'));
+ const bytes=fs.readFileSync(path.join(base,`Code${i+1}.gs`));
  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),sha,'Wrong baseline package');
  return bytes.toString('utf8');
 });
-const blob = bytes => crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+const blob = bytes => crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 const patch = (part,name,expected) => {
  const bytes=fs.readFileSync(path.join(modules,name+'.gs'));
  assert.equal(blob(bytes),expected,'This focused runner requires the recorded B01/B03 module versions; for later changes regenerate the full runtime and rerun relevant suites.');
- const marker='/* novel_sync_v6/'+name+'.gs */\n';
+ const marker=`/* novel_sync_v6/${name}.gs */\n`;
  const s=code[part], start=s.indexOf(marker)+marker.length;
  assert.ok(s.includes(marker) && s.indexOf(marker)===s.lastIndexOf(marker));
  const next=s.indexOf('\n/* novel_sync_',start);
@@ -31,9 +31,12 @@ const patch = (part,name,expected) => {
 patch(1,'runtime','6fe0971e443e07e5f0cf04b1cd9cfdc03e425138');
 patch(2,'install','785bb502e742d411f42198dee3d28be3d05cf457');
 const ctx=vm.createContext({console});
-code.forEach((s,i)=>vm.runInContext(s,ctx,{filename:'Code'+(i+1)+'.gs'}));
-const suites=['testV6ReviewCarrier(NovelV5Store)','testV6ExactRawScope()','testV6AutomaticJobs()','testV6PrivateControlInstall(NovelV5Store)','testV6PrivateRefresh57(NovelV5Store)','testV6CapacityCredit()','testV6PreservationMargin49()','testV6PrivateStart49(NovelV5Store)'];
+code.forEach((s,i)=>vm.runInContext(s,ctx,{filename:`Code${i+1}.gs`}));
+const discovery=fs.readFileSync(path.join(modules,'drive_route_discovery.gs'));
+assert.equal(blob(discovery),'8529599c36e6539f737014c6699566f2d65fea9e','Wrong B02 discovery module');
+vm.runInContext(discovery.toString('utf8'),ctx,{filename:'drive_route_discovery.gs'});
+const suites=['testV6DriveRouteDiscovery02(NovelV5Store)','testV6ReviewCarrier(NovelV5Store)','testV6ExactRawScope()','testV6AutomaticJobs()','testV6PrivateControlInstall(NovelV5Store)','testV6PrivateRefresh57(NovelV5Store)','testV6CapacityCredit()','testV6PreservationMargin49()','testV6PrivateStart49(NovelV5Store)'];
 let total=0;
 for(const expr of suites){const r=vm.runInContext(expr,ctx);assert.ok(Array.isArray(r));total+=r.length;console.log(expr,r.length);}
-assert.equal(total,148);
+assert.equal(total,157);
 console.log(JSON.stringify({status:'OFFLINE_REGRESSION_PASS',groups:suites.length,checks:total,liveAcceptance:false}));
