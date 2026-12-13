@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "stage": "LIVE_PREFLIGHT_05",
+  "status": "TEN_SOURCE_TEXT_CANDIDATES_VERIFIED_NOT_ADOPTED",
+  "developmentBase": "f846597e27cbd601e482deb2f58bc4cc8778a425",
+  "observedMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "snapshotUpdatedAt": "2026-12-13T09:55:00.252Z",
+  "scope": "One project; native Google Docs located in an original-novel volume folder, not original-novel generated volumes merely by location.",
+  "results": {
+    "observed": 10,
+    "distinctGitTargets": 9,
+    "exportBytes": 404072,
+    "metadataBeforeAfterMatch": 10,
+    "privateAtRead": 10,
+    "rawExportHasBOM": 10,
+    "snapshotGitBlobMatchedAfterSeparatelyRemovingTransportBOM": 10,
+    "exactGitReconstruction": 7,
+    "narrowTextNormalizationMatchOnly": 3,
+    "exactSameExportPair": 1,
+    "formalAdoption": 0
+  },
+  "exactRules": {
+    "chapterMarkdownRender": 4,
+    "observedSourceFooterAndLineEndings": 2,
+    "lineEndingsAndFinalLF": 1
+  },
+  "diagnosticRules": "BOM, CRLF, blank lines, trailing ASCII whitespace, initial heading marker, final next-chapter Markdown link label only.",
+  "limitations": [
+    "Connector did not expose Drive version even when requested; stable metadata and content digest are evidence, not a CAS grant.",
+    "No native structural or revision-completeness acceptance; no full source ancestry proof.",
+    "Text-equivalent candidate is not automatic adoption or Canon selection.",
+    "Source IDs, native document titles and raw exports are private and omitted."
+  ],
+  "pending": {
+    "snapshotTotal": 164,
+    "unclassified": 73,
+    "unclassifiedObservedInThisBatch": 10,
+    "unclassifiedNotYetRead": 63,
+    "otherCategoriesNotYetRead": 91,
+    "formalPendingUnchanged": 164
+  },
+  "writes": {
+    "productionV3": false,
+    "driveOriginals": false,
+    "main": false,
+    "runtime": false,
+    "publicWriteEnabled": false
+  },
+  "liveAcceptance": "PENDING"
+}
