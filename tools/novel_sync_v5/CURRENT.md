@@ -2,7 +2,20 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-12｜V6 第四十六批：實際私人配置恢復、部署入口整合及容量門檻鏡像範圍（現行施工停點）
+## 2026-12-13｜V6 第五十四批：反向內容辨識接線及接手重驗（現行施工停點）
+
+開發分支 development/novel-sync-v6，10:14:57 台灣 HEAD `8c56851a423895d6375ff94bdaab83422986763c`；固定源碼 `bca7ec415ad8a4439f249353c687b6d1bdf9db30`、生成建置 `19a7663ecb9a4448e290729da262732860384c17`。V3仍正式，V6 PARTIAL，未部署。本輪發現 main 的唯一CURRENT仍停46批，故依實際分支提交與固定建置恢復交接，不重做47–54批或把歷史進度當現況。原46批及更早全文保留。
+
+- 本輪重新取回固定三分檔（blob 66beec966639b116a2dbef39fead5d1d017daca1 / 0949cffa4a507ca4b8c62e4d8fcd9845d3b229e5 / cca93d6ceb1de670be2faff18edb301668a792c7；444914/476800/609651 UTF16 units），讀回固定 build.cjs 與 verify_isolated.cjs，以V8執行 verifier、SHA256標準向量abc及實際合併雜湊；45模組、1531105 units、SHA256 950d01b09d6415133b424928c03c46d8117cf5a7b1c6c184c4fd5bc091fd9f58，1671/1671離線/mock重新通過（含reverseMatch54 16項）。本輪只重驗生成候選，未逐模組重新建置、未跑Node CLI、未驗manifest或GAS。
+- 47B–52批已完成的候選功能：固定特殊格式72份原始位元組範圍、剩餘容量安全抵扣、9份固定歷史raw封存、可續跑私人啟動與停用、靜態閱讀逐字復原、保守release診斷；52批固定Git文字樣本6/6（387932 bytes）。以上歷史證據見開發分支 isolated_build/README.md，本輪未重跑樣本或實際Drive封存。
+- 53批實際9份native Docs匯出合計188289 bytes，與固定main 3e527f0006d5cd2ac8a0fad18079d5320835d118 的Git內容SHA1逐一相符；54批加入有界私人REVERSE_MATCH lane，只掃已核定專案根與01正文層，版本/ACL/原始bytes核驗、重複及變更待核、可續跑私人checkpoint；不自動公開、安裝路由或判定舊157已解決。本輪未重讀9份實體Docs。
+- 現行私人隔離試運行文件：development/novel-sync-v6 的 tools/novel_sync_v6/isolated_build/DEPLOY_PRIVATE_54.md。只使用固定19a7663建置，owner最後在新獨立Apps Script專案安裝授權；不需要公開Git寫入權限。此為隔離候選而非正式交付，不要求作者現在安裝中間版。
+- 仍缺真實quota、22待映射的Drive實際目的地、157舊反向逐項正式state（9份樣本不得抵扣）、全Drive遞迴及原件差分、完整native/共享保全、非文字與瀏覽器閱讀驗收、真實雙向衝突與中斷復原、正式切換/回退實作與驗收。release gate目前仍有意拒絕正式切換。尚未取得Apps Script正式state或運行回傳；不得把離線測試當全庫證據。
+- 本輪實際操作僅GitHub讀取/離線重驗及此main交接文件修復，未改V3、開發源碼、正式觸發器、小說原件、OAuth、公開權限或Drive，無新增費用。交接前觀測main HEAD 3e527f0006d5cd2ac8a0fad18079d5320835d118；交接提交後main再前進。
+
+下一施工重點：擴展已核定範圍的反向差分與實際目的地證據，完善全庫可追溯檢查及正式切換缺口；保留未確定原件及V3，能由連接器驗收的先做，作者最後部署，兩硬閘門維持。不得用測試數量估算完成百分比。
+
+## 2026-12-12｜V6 第四十六批：實際私人配置恢復、部署入口整合及容量門檻鏡像範圍（歷史施工停點）
 
 固定開發分支 development/novel-sync-v6；源碼 607a5f187d817a31b8ae1ed99f1bd3087ca3af09、生成與實際讀回回歸證據 d23cee79752fd34c7198d0f7319d436f3ff2ee57、說明及HEAD 56983f8565526812d480312b95d6495ded2646ec。45模組、1450642 UTF16 units、標準Code.gs SHA256 c23d4d1986dfb88c865aed280af35a7bf6eaa28fa3f810946e493ff780c10a08。三生成blob 98b374753098e502abdc595dbf9aa30561f32ea2 / a0c24f8b9afe644ee071d4e57fd483ce912fbd72 / 5265fdee1ee67d9d0de0698690eada0d77ce937b；含標頭444506/453749/552647 units；manifest不變。1563/1563 offline/mock（1547+16），提交分檔讀回真SHA256、逐字源碼及完整回歸重驗；獨立差分16/16本輪重新執行。V3正式、V6 PARTIAL、額外NT$0。
 
