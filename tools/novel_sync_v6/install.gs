@@ -1606,6 +1606,24 @@ function v6PrivateRefreshPlan57(S,core,routes,jobs,request,active){
  if(nextJobs.autoDrive.length>1000||!same(nextJobs.autoMirror??null,jobs.autoMirror??null))throw Error("V6_REFRESH_POLICY");
  return {routes:nextRoutes,jobs:nextJobs};
 }
+// A new folder must not swallow an existing source, and a new source
+// must not enter an existing folder scope. Check actual ancestry, not names.
+function v6PrivateRefreshDisjoint57(prior,additions,root,meta){
+ const cache=new Map(),get=id=>{if(!cache.has(id))cache.set(id,meta(id));return cache.get(id);};
+ const ancestors=id=>{const seen=new Set([id]);let m=get(id);if(!m||m.id!==id||m.trashed!==false)return null;
+  while(id!==root){if(!m||m.id!==id||m.trashed!==false||m.parents?.length!==1||seen.size>32)return null;id=m.parents[0];if(seen.has(id))return null;seen.add(id);if(id!==root){m=get(id);if(m?.mimeType!=="application/vnd.google-apps.folder")return null;}}
+  return seen;};
+ const seen=prior.slice();
+ for(const x of additions){
+  const a=ancestors(x.sourceId);if(!a)return false;
+  for(const y of seen){
+   if(x.sourceId===y.sourceId||y.kind==="folder"&&a.has(y.sourceId))return false;
+   if(x.kind==="folder"){const b=ancestors(y.sourceId);if(!b||b.has(x.sourceId))return false;}
+  }
+  seen.push(x);
+ }
+ return true;
+}
 function v6PrivateRefreshObjects57(S,env,active,carrier,plan,state){
  const names=["NOVEL_RULE_ROUTES.json","NOVEL_V6_RUNTIME_JOBS.json"],initialIds=active.refresh?.initialIds||[active.route.folderId,active.route.fileId,active.jobs.fileId],folder=active.route.folderId;
  if(!Array.isArray(state.ids)||state.ids.length!==2||!state.ids.every(v6SharedFileId)||new Set([active.rootId,active.parentFolderId,...initialIds,active.route.fileId,active.jobs.fileId,carrier.id,...state.ids]).size!==(active.refresh?10:8))throw Error("V6_REFRESH_IDS");
@@ -1661,7 +1679,7 @@ function novelV6PrivateControlRefresh57_(cfg,budget,atomic){
   if(active.refresh?.carrierId===hit.id&&active.refresh.carrierDigest===hash)return out("PRIVATE_ROUTE_UPDATE_ALREADY_APPLIED");
   const carrier={id:hit.id,version:m.version,digest:hash,request:JSON.parse(body.text)},routes=novelV6ReadRouteTable_(()=>true,false).table,jobs=novelV6FixedControl_("NOVEL_V6_RUNTIME_JOBS_BINDING",budget,()=>true),denied=new Set([...v6RuntimeExcludedIds(b,inv,p),hit.id]);
   const current=()=>w.current()&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===configRaw&&same(meta(hit.id),m)&&ownerOnly(hit.id)&&priv(meta(folder),folder,active.parentFolderId,F)&&list()?.id===hit.id;
-  const sources=rs=>rs.every(r=>{
+  const sources=rs=>v6PrivateRefreshDisjoint57(routes.rules,rs,active.rootId,meta)&&rs.every(r=>{
    if(denied.has(r.sourceId)||r.sourceId===active.rootId)return false;
    const x=meta(r.sourceId),mime=r.kind==="folder"?F:x?.mimeType;
    if(!mime||r.kind==="file"&&mime===F||!priv(x,r.sourceId,r.parentId,mime)||x.name!==r.sourceName||Object.keys(x.appProperties||{}).some(k=>/^novelV[56]/.test(k)))return false;
@@ -1686,6 +1704,12 @@ function testV6PrivateRefresh57(S){
  ok("stale digest, unapproved input, unknown fields rejected",fail(()=>plan({...request,expectedJobsDigest:D}))&&fail(()=>plan({...request,ownerApproved:false}))&&fail(()=>plan({...request,publicWritesEnabled:true})));
  ok("existing public rule cannot be repinned by private update",fail(()=>plan(request,{...jobs,autoDrive:[{...jobs.autoDrive[0],publicPlacementRequested:true}]})));
  ok("duplicate identity and overlapping destination rejected",fail(()=>plan({...request,additions:[{...rule,sourceId:old.sourceId}]}))&&fail(()=>plan({...request,additions:[{...rule,destination:old.destination}]})));
+ const meta=(id,parent,mime="application/vnd.google-apps.folder")=>({id,parents:[parent],mimeType:mime,trashed:false}),m={oldsrc:meta("oldsrc","root","text/plain"),newfolder:meta("newfolder","root"),sub:meta("sub","newfolder"),nested:meta("nested","sub","text/plain")},lookup=id=>m[id];
+ ok("independent source trees allowed",v6PrivateRefreshDisjoint57([old],[rule],"root",lookup));
+ ok("new folder cannot absorb old file under a deep descendant",!v6PrivateRefreshDisjoint57([{...old,sourceId:"nested"}],[rule],"root",lookup));
+ ok("new exact file cannot enter existing folder scope",!v6PrivateRefreshDisjoint57([rule],[{...old,sourceId:"nested"}],"root",lookup));
+ ok("overlap between new additions rejected",!v6PrivateRefreshDisjoint57([],[rule,{...old,sourceId:"nested"}],"root",lookup));
+ ok("unknown old ancestry holds a new folder instead of blocking prior routes",!v6PrivateRefreshDisjoint57([{...old,sourceId:"unknown"}],[rule],"root",lookup));
  const src={id:"chapter",name:"121_章.txt",mime:"text/plain",version:"1",parents:["newfolder"],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}},folder={id:"newfolder",name:"Gemini",mime:"application/vnd.google-apps.folder",version:"1",parents:["root"],epoch:"e"},mirror={id:"mirror",name:"小說",mime:"application/vnd.google-apps.folder",version:"1",parents:["root"],epoch:"e"},snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows:{chapter:src,newfolder:folder,mirror}},binding:{rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null};
  const auto=v6AutomaticDriveJobs(createRuleCore(),createV6FormatPolicy(),snapshot,n.routes,n.jobs.autoDrive,[]);
  ok("existing automatic dispatcher discovers a new chapter without reinstall",auto.jobs.length===1&&auto.jobs[0].autoPath==="小說/New/01_章節/GEMINI_120章起/121_章_Gemini版.txt"&&!auto.jobs[0].publicPlacementRequested);
