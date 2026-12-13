@@ -234,6 +234,25 @@
             "Generated candidate verified in memory; no updated installable release published. Historical 67 files retained.",
             "No live GAS or cloud source placement/readback; B01–B12 remain open."
           ]
+        },
+        {
+          "sourceCommit": "65ccbff98f1032bf354e19124787e6541324139a",
+          "status": "REAL_SOURCE_METADATA_REPLAY_AND_EXPORT_VERIFIED_NOT_DEPLOYED",
+          "artifact": "v6_real_native_replay_evidence.json",
+          "checks": {
+            "sources": 2,
+            "exports": 4,
+            "uniquePaths": 4,
+            "nativeEvidenceJobs": 2,
+            "readingProfiles": 2,
+            "publicJobs": 0
+          },
+          "remaining": [
+            "Full original 29-row prior fixture could not be located in Drive search; this fresh two-source witness is narrower.",
+            "Physical private placement and automatic live transfer",
+            "Full Drive root scope, native evidence and public grants",
+            "Source IDs, content and private hashes excluded from public GitHub"
+          ]
         }
       ]
     },
@@ -310,6 +329,12 @@
             "Owner-side source readback and safe resume",
             "No evidence V3 caused quota exhaustion"
           ]
+        },
+        {
+          "baseCommit": "65ccbff98f1032bf354e19124787e6541324139a",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "checks": 23,
+          "notes": "503 Retry-After separated from actual quota/rate witness. No live cause asserted."
         }
       ]
     },
@@ -387,6 +412,25 @@
             "Generated candidate verified in memory; no updated installable release published. Historical 67 files retained.",
             "No live GAS or cloud source placement/readback; B01–B12 remain open."
           ]
+        },
+        {
+          "sourceCommit": "65ccbff98f1032bf354e19124787e6541324139a",
+          "status": "REAL_SOURCE_METADATA_REPLAY_AND_EXPORT_VERIFIED_NOT_DEPLOYED",
+          "artifact": "v6_real_native_replay_evidence.json",
+          "checks": {
+            "sources": 2,
+            "exports": 4,
+            "uniquePaths": 4,
+            "nativeEvidenceJobs": 2,
+            "readingProfiles": 2,
+            "publicJobs": 0
+          },
+          "remaining": [
+            "Full original 29-row prior fixture could not be located in Drive search; this fresh two-source witness is narrower.",
+            "Physical private placement and automatic live transfer",
+            "Full Drive root scope, native evidence and public grants",
+            "Source IDs, content and private hashes excluded from public GitHub"
+          ]
         }
       ]
     },
@@ -428,6 +472,25 @@
             "Generated candidate verified in memory; no updated installable release published. Historical 67 files retained.",
             "No live GAS or cloud source placement/readback; B01–B12 remain open."
           ]
+        },
+        {
+          "sourceCommit": "65ccbff98f1032bf354e19124787e6541324139a",
+          "status": "REAL_SOURCE_METADATA_REPLAY_AND_EXPORT_VERIFIED_NOT_DEPLOYED",
+          "artifact": "v6_real_native_replay_evidence.json",
+          "checks": {
+            "sources": 2,
+            "exports": 4,
+            "uniquePaths": 4,
+            "nativeEvidenceJobs": 2,
+            "readingProfiles": 2,
+            "publicJobs": 0
+          },
+          "remaining": [
+            "Full original 29-row prior fixture could not be located in Drive search; this fresh two-source witness is narrower.",
+            "Physical private placement and automatic live transfer",
+            "Full Drive root scope, native evidence and public grants",
+            "Source IDs, content and private hashes excluded from public GitHub"
+          ]
         }
       ]
     },
@@ -437,7 +500,27 @@
       "status": "OPEN",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "sourceCommit": "65ccbff98f1032bf354e19124787e6541324139a",
+          "status": "REAL_SOURCE_METADATA_REPLAY_AND_EXPORT_VERIFIED_NOT_DEPLOYED",
+          "artifact": "v6_real_native_replay_evidence.json",
+          "checks": {
+            "sources": 2,
+            "exports": 4,
+            "uniquePaths": 4,
+            "nativeEvidenceJobs": 2,
+            "readingProfiles": 2,
+            "publicJobs": 0
+          },
+          "remaining": [
+            "Full original 29-row prior fixture could not be located in Drive search; this fresh two-source witness is narrower.",
+            "Physical private placement and automatic live transfer",
+            "Full Drive root scope, native evidence and public grants",
+            "Source IDs, content and private hashes excluded from public GitHub"
+          ]
+        }
+      ]
     },
     {
       "id": "B12",

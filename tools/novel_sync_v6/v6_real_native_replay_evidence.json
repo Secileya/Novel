@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "sourceCommit": "65ccbff98f1032bf354e19124787e6541324139a",
+  "status": "REAL_SOURCE_METADATA_REPLAY_AND_EXPORT_VERIFIED_NOT_DEPLOYED",
+  "scope": "Two distinct owner-only Google Docs of one previously reviewed independent creative workspace; private source identifiers and paths omitted",
+  "metadata": {
+    "sameFilename": true,
+    "distinctIDs": 2,
+    "sameParent": true,
+    "verifiedOwnerOnly": true,
+    "fullAncestorChainToRoot": true,
+    "modifiedTimeUnchangedDuringExport": true,
+    "providerVersionExposed": false
+  },
+  "plannerReplay": {
+    "authority": "IN_MEMORY_SIMULATION_ONLY",
+    "partialInventory": true,
+    "sourceVersionsSynthetic": true,
+    "unsignedDraftRefused": true,
+    "routeProposals": 1,
+    "sourceCount": 2,
+    "representationJobs": 4,
+    "uniquePaths": 4,
+    "nativeEvidenceJobs": 2,
+    "readingProfiles": 2,
+    "publicJobs": 0,
+    "stableWithoutPeer": true,
+    "routeReviews": 0
+  },
+  "exports": {
+    "sourceProviderReturnedAllFour": true,
+    "localBytesMatchedProviderSizes": true,
+    "txtUtf8Valid": 2,
+    "docxZipCRCValid": 2,
+    "docxDocumentXMLValid": 2,
+    "distinctTxtDigests": 2,
+    "distinctDocxDigests": 2,
+    "source1": {
+      "txtBytes": 11452,
+      "docxBytes": 760128,
+      "docxParagraphs": 82
+    },
+    "source2": {
+      "txtBytes": 11233,
+      "docxBytes": 225118,
+      "docxParagraphs": 96
+    },
+    "qualification": "Read-only Drive connector exports, byte/ZIP/XML validation in local container. No uploads, automatic GAS execution, native revision/attachment preservation or destination readback. Local mount reused same names; verified each source in distinct private local folders."
+  },
+  "remaining": [
+    "Full original 29-row prior fixture could not be located in Drive search; this fresh two-source witness is narrower.",
+    "Physical private placement and automatic live transfer",
+    "Full Drive root scope, native evidence and public grants",
+    "Source IDs, content and private hashes excluded from public GitHub"
+  ]
+}

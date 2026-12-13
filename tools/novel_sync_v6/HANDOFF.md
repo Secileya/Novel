@@ -41,3 +41,6 @@ All newly discovered private native sources use a deterministic, injective sourc
 
 ## B07 安裝診斷
 區分 provider 限流、容量、權限、API 設定、原生匯出限制、暫時服務錯誤及本地 budget/cooldown。Google REST 403 reason 正確判斷；保留原 16-object checkpoint 與冷卻，不重置、不重試不明寫入。錯誤輸出僅白名單類別/服務/操作/狀態碼/數量，不洩露原訊息或 ID。焦點測試 38 項；現有線上 0/16 真因仍未確認。見 v6_install_diagnostic_evidence.json。
+
+## 真實同名來源重播
+重新從 Stingray Drive 讀取兩份同名原生 Docs，核對私人 owner-only ACL 與完整祖先鏈，兩份仍存在。實際現行規劃器重播得到4個獨立目的路徑、2個 native evidence 工作、2個閱讀 profile、0公開工作；另實際向 Drive 匯出4份 TXT/DOCX，逐份驗證大小、不同 SHA256、UTF-8、DOCX CRC/XML。為避免本機同名掛載互相覆寫，兩來源分開保全再驗證。先前29列資料原檔在 Drive 搜尋未找到，本次是新鮮但較小的獨立樣本；實際 version 欄位未由 connector 暴露，規劃重播使用模擬版本號。沒有寫入正式目標、沒有 GAS 或公開發布。v6_real_native_replay_evidence.json 僅含去識別統計。

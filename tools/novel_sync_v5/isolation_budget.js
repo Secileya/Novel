@@ -28,7 +28,7 @@ function rate(e){return classify(e).delay;}
 function safeOperation(x){return typeof x==="string"&&/^(ROOT_METADATA|GENERATE_IDS|LAYOUT_CREATE|LAYOUT_ACL|LAYOUT_BLOB_READ|FILE_METADATA|FILE_PERMISSIONS|SOURCE_EXPORT|SOURCE_DOWNLOAD|PRIVATE_DOWNLOAD|PRIVATE_CREATE|PRIVATE_ALLOCATE)$/.test(x)?x:null;}
 function safeLane(x){return ["fetch","drive","blob"].indexOf(x)>=0?x:null;}
 function diagnostic(e,operation,lane){
- var c=classify(e),known=e&&e.v6ProviderDiagnostic,kinds=["DAILY_RATE","RATE","CAPACITY","DOWNLOAD_LIMIT","EXPORT_LIMIT","PERMISSION","AUTH","CONFIG","NOT_FOUND","TRANSIENT","BAD_REQUEST","UNKNOWN","LOCAL_BUDGET","LOCAL_COOLDOWN","SHARED_COOLDOWN","HTTP_RATE"];
+ var c=classify(e),known=e&&e.v6ProviderDiagnostic,kinds=["DAILY_RATE","RATE","CAPACITY","DOWNLOAD_LIMIT","EXPORT_LIMIT","PERMISSION","AUTH","CONFIG","NOT_FOUND","TRANSIENT","BAD_REQUEST","UNKNOWN","LOCAL_BUDGET","LOCAL_COOLDOWN","SHARED_COOLDOWN","HTTP_RATE","HTTP_RETRY_AFTER"];
  if(known&&kinds.indexOf(known.kind)>=0)c={kind:known.kind,httpStatus:Number.isInteger(known.httpStatus)&&known.httpStatus>=400&&known.httpStatus<=599?known.httpStatus:null};
  return {kind:c.kind,httpStatus:c.httpStatus,lane:safeLane(known&&known.lane)||safeLane(lane),operation:safeOperation(known&&known.operation)||safeOperation(operation)};
 }
@@ -55,7 +55,7 @@ function create(now,readCooldown,writeCooldown,limits,shared){
   var delay=Math.max(60000,c.delay),retry=h['retry-after'];
   if(retry){var sec=Number(retry),when=Date.parse(retry);if(Number.isFinite(sec)&&sec>=0)delay=Math.max(delay,sec*1000);else if(Number.isFinite(when))delay=Math.max(delay,when-now());}
   var reset=Number(h['x-ratelimit-reset']);if(Number.isFinite(reset)&&reset>0)delay=Math.max(delay,reset*1000-now());
-  defer('ISOLATION_HTTP_RATE_LIMIT',delay,'fetch',{kind:c.delay?c.kind:"HTTP_RATE",httpStatus:code,lane:"fetch",operation:safeOperation(operation)});
+  defer('ISOLATION_HTTP_RATE_LIMIT',delay,'fetch',{kind:c.delay?c.kind:code===503?"HTTP_RETRY_AFTER":"HTTP_RATE",httpStatus:code,lane:"fetch",operation:safeOperation(operation)});
  }
  function reserve(need,ms){
   check();if(!need||!Number.isSafeInteger(ms)||ms<0||Object.keys(need).some(k=>!Object.prototype.hasOwnProperty.call(used,k)||!Number.isSafeInteger(need[k])||need[k]<0))throw Error('invalid budget reserve');

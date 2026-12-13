@@ -85,7 +85,7 @@ function v6InstallFreshPropertyNames(keys,retry){
 function v6InstallDiagnostic07(e,state,counts){
  const phases=["LAYOUT","BASE","NATIVE","READING","READY"],d=NovelV5Budget.diagnostic(e),valid=state&&phases.includes(state.phase)&&Array.isArray(state.ids)&&state.ids.length===16&&Number.isSafeInteger(state.next)&&state.next>=0&&state.next<=16;
  const n=x=>Number.isSafeInteger(x)&&x>=0?x:null;
- return {category:d.kind,httpStatus:d.httpStatus,service:d.lane,operation:d.operation,quotaObserved:["DAILY_RATE","RATE","DOWNLOAD_LIMIT","HTTP_RATE"].includes(d.kind),quotaExhaustionConfirmed:false,checkpoint:valid?{phase:state.phase,completed:state.next,total:16}:null,logicalCalls:{drive:n(counts?.drive),fetch:n(counts?.fetch),blob:n(counts?.blob)},retryAt:n(e?.retryAt)||null,activated:false};
+ return {category:d.kind,httpStatus:d.httpStatus,service:d.lane,operation:d.operation,quotaObserved:["DAILY_RATE","RATE","DOWNLOAD_LIMIT","HTTP_RATE"].includes(d.kind),retryAfterObserved:d.kind==="HTTP_RETRY_AFTER",quotaExhaustionConfirmed:false,checkpoint:valid?{phase:state.phase,completed:state.next,total:16}:null,logicalCalls:{drive:n(counts?.drive),fetch:n(counts?.fetch),blob:n(counts?.blob)},retryAt:n(e?.retryAt)||null,activated:false};
 }
 function novelV6InstallPrivateStep(){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,key="NOVEL_V6_INSTALL_STATE",retry="NOVEL_V6_INSTALL_RETRY",writer=ScriptApp.getScriptId(),read=k=>JSON.parse(props.getProperty(k)||"null"),idle=()=>!ScriptApp.getProjectTriggers().length&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
@@ -1944,5 +1944,6 @@ function testV6InstallDiagnostic07(){
  until=0;ok("missing reserved object normal",ioFor(404,"notFound").meta("reserved",true)===null);
  e=capture(()=>ioFor(403,null,"not JSON").meta("file"));ok("malformed body not quota",!e.v5Deferred&&B.diagnostic(e).kind==="PERMISSION");
  ok("diagnostics sanitized",JSON.stringify(B.diagnostic({v6ProviderDiagnostic:{kind:"RATE",httpStatus:403,lane:"private",operation:"secret"}}))==='{"kind":"RATE","httpStatus":403,"lane":null,"operation":null}');
+ e=capture(()=>make().http(503,{"Retry-After":"60"},null,"FILE_METADATA"));ok("503 retry-after not called quota evidence",e.v5Deferred&&v6InstallDiagnostic07(e,null,{}).retryAfterObserved&&!v6InstallDiagnostic07(e,null,{}).quotaObserved);
  return out;
 }
