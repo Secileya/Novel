@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source b45efc6422466fea731577acfe2c11144f02b5e6. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 4d4f81129079c8bbcecfa6473b3df430975c4358. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -891,12 +891,102 @@ function novelV6ReadingTreeAt_(head){
  const tree=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1");if(tree.sha!==c.tree.sha||tree.truncated!==false||!Array.isArray(tree.tree))throw Error("V6_READING_INDEX_TREE");
  return tree;
 }
-function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized){
+
+/* V6 62: independent opt-in, limited to already public Git sources. */
+function v6GithubReadingPin62(p){return !!(p&&Object.keys(p).sort().join(",")==="digest,revision"&&/^[a-f0-9]{64}$/.test(p.digest||"")&&Number.isSafeInteger(p.revision)&&p.revision>=1);}
+function v6GithubReadingEnabled62(c){
+ const g=c?.bindings?.git;
+ return !!(c?.enabled===true&&c.isolated===true&&c.scheduleApproved===true&&c.publicWritesEnabled===false&&g?.enabled===false&&g.ownerApproved===false&&g.repository==="Secileya/Novel"&&g.branch==="main"&&Number.isSafeInteger(g.maxBytes)&&g.maxBytes>=1&&g.maxBytes<=20*1024*1024&&c.lanes?.includes("GITHUB_READING")&&v6GithubReadingPin62(c.githubReading62));
+}
+function v6GithubReadingConfig62(c,writer,pin){
+ const g=c?.bindings?.git;
+ if(!c||c.writerId!==writer||c.enabled!==true||c.isolated!==true||c.scheduleApproved!==true||c.publicWritesEnabled!==false||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true||!Number.isSafeInteger(c.revision)||c.revision<1||c.revision>=Number.MAX_SAFE_INTEGER||!Array.isArray(c.lanes)||new Set(c.lanes).size!==c.lanes.length||!c.lanes.includes("DRIVE")||g?.enabled!==false||g.ownerApproved!==false||g.repository!=="Secileya/Novel"||g.branch!=="main"||!Number.isSafeInteger(g.maxBytes)||g.maxBytes<1||g.maxBytes>20*1024*1024)throw Error("V6_GIT_READING_PILOT_CONFIG");
+ if((c.lanes.includes("GITHUB_READING")||c.githubReading62)&&!v6GithubReadingEnabled62(c))throw Error("V6_GIT_READING_PILOT_FOREIGN");
+ if(pin===null){if(!c.githubReading62)return c;const n={...c,revision:c.revision+1,lanes:c.lanes.filter(x=>x!=="GITHUB_READING")};delete n.githubReading62;return n;}
+ if(!v6GithubReadingPin62(pin))throw Error("V6_GIT_READING_PILOT_PIN");
+ const old=c.githubReading62;
+ if(old&&(old.revision>pin.revision||old.revision===pin.revision&&old.digest!==pin.digest))throw Error("V6_GIT_READING_PILOT_ROLLBACK");
+ if(old?.digest===pin.digest&&old.revision===pin.revision)return c;
+ return {...c,revision:c.revision+1,githubReading62:{...pin},lanes:old?c.lanes:[...c.lanes,"GITHUB_READING"]};
+}
+function v6GithubReadingPilotPolicy62(R,snap,pin=null){
+ const p=readV6GithubReadingPolicy(R,snap);
+ if(!p||p.rules.some(r=>r.publicDerivativeApproved&&v6ReadingSensitivePath(r.sourcePath))||p.indexes.some(r=>r.publicDerivativeApproved&&v6ReadingSensitivePath(r.folder)))throw Error("V6_GIT_READING_PILOT_POLICY");
+ if(pin&&(!v6GithubReadingPin62(pin)||p.revision!==pin.revision||p.digest!==pin.digest))throw Error("V6_GIT_READING_PILOT_POLICY_CHANGED");
+ return p;
+}
+function v6GithubReadingPilotJobs62(R,snap,pin,tree,maxBytes){
+ v6GithubReadingPilotPolicy62(R,snap,pin);
+ if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>20*1024*1024)throw Error("V6_GIT_READING_PILOT_TREE");
+ const by=new Map();for(const e of tree.tree){if(!e||typeof e.path!=="string"||by.has(e.path))throw Error("V6_GIT_READING_PILOT_TREE");by.set(e.path,e);}
+ return v6AutomaticReadingJobs(R,snap,tree).filter(j=>{
+  if(j.indexFolder!==undefined)return by.get(j.indexFolder)?.type==="tree";
+  const e=by.get(j.sourcePath);return e?.type==="blob"&&e.mode==="100644"&&/^[a-f0-9]{40}$/.test(e.sha||"")&&Number.isSafeInteger(e.size)&&e.size>=0&&e.size<=maxBytes;
+ });
+}
+function v6GithubReadingScopedWriter62(R,w,job){
+ const target=job.sourcePath?R.targetPath(job.sourcePath):R.folderIndexPath(job.indexFolder);
+ if(!target||target===job.sourcePath)throw Error("V6_GIT_READING_PILOT_TARGET");
+ const allowed=(p,method)=>{
+  if(p===target)return true;
+  if(!job.sourcePath||typeof p!=="string"||method!=="createOnly")return false;
+  const m=/\.vol-([a-f0-9]{64})-([0-9]{3})\.md$/.exec(p);
+  return !!m&&R.volumePath(job.sourcePath,m[1],Number(m[2]))===p;
+ };
+ const wrap=(method,x,g)=>{if(!x||x.mime!=="text/markdown"||!allowed(x.path,method))throw Error("V6_GIT_READING_PILOT_WRITE_PATH");return w[method](x,g);};
+ return {...w,createOnly:(x,g)=>wrap("createOnly",x,g),updateOnly:(x,g)=>wrap("updateOnly",x,g)};
+}
+function v6GithubReadingRepoPublic62(){const r=nsGh_("");return r?.full_name==="Secileya/Novel"&&r.private===false&&r.visibility==="public";}
+function novelV6GithubReadingLane62_(cfg,budget,atomic,journal){
+ const props=PropertiesService.getScriptProperties(),S=NovelV5Store,R=createV6GithubReading(),key="NOVEL_V6_RUNTIME_CONFIG",bk="NOVEL_V6_GITHUB_READING_BINDING",pin=cfg.githubReading62,raw=props.getProperty(key),binding=props.getProperty(bk);
+ const current=()=>v6GithubReadingEnabled62(cfg)&&props.getProperty(key)===raw&&S.canonical(JSON.parse(raw||"null"))===S.canonical(cfg)&&props.getProperty(bk)===binding;
+ const job=atomic(()=>{
+  if(!current()||!v6GithubReadingRepoPublic62())return null;
+  const snap=novelV6ReadingSnapshot_(()=>true),h=nsGh_("/git/ref/heads/main").object.sha,t=novelV6ReadingTreeAt_(h),jobs=v6GithubReadingPilotJobs62(R,snap,pin,t,cfg.bindings.git.maxBytes);
+  if(nsGh_("/git/ref/heads/main").object.sha!==h||!current())return null;
+  const ck="NOVEL_V6_GITHUB_READING_CURSOR62",p=v6RuntimeSelectJob(jobs,JSON.parse(props.getProperty(ck)||"null"),pin.digest);
+  if(!p)return null;
+  const s=JSON.stringify({digest:pin.digest,lastKey:p.lastKey});props.setProperty(ck,s);if(props.getProperty(ck)!==s)throw Error("V6_GIT_READING_CURSOR");return p.job;
+ });
+ if(!job)return {status:"NO_REVIEWED_GIT_READING_JOBS",overall:"PARTIAL"};
+ const b=cfg.bindings,git={...b.git,enabled:true,ownerApproved:true};
+ const r=novelV6GithubReadingFromGas_({...b,git},journal,budget,()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN"),job,held=>held()&&current(),pin);
+ return {status:r.status,overall:"PARTIAL",renderVerified:false};
+}
+function testV6GithubReadingPilot62(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(e){return true}},R=createV6GithubReading(),H="a".repeat(64),pin={revision:1,digest:H},base={writerId:"writer",revision:2,enabled:true,isolated:true,scheduleApproved:true,publicWritesEnabled:false,lanes:["INVENTORY","DRIVE","REVERSE_MATCH"],reverseMatchApproved:true,bindings:{git:{repository:"Secileya/Novel",branch:"main",enabled:false,ownerApproved:false,maxBytes:1024}}},cfg=v6GithubReadingConfig62(base,"writer",pin);
+ ok("derivative pilot keeps source writer disabled and reverse diagnostic",v6GithubReadingEnabled62(cfg)&&cfg.bindings===base.bindings&&!cfg.publicWritesEnabled&&cfg.lanes.includes("REVERSE_MATCH"));
+ ok("repeat exact pin idempotent",v6GithubReadingConfig62(cfg,"writer",pin)===cfg);
+ ok("disable only own lane",S.canonical(v6GithubReadingConfig62(cfg,"writer",null).lanes)===S.canonical(base.lanes));
+ ok("foreign lane, mixed writer, wrong account and invalid pin rejected",fail(()=>v6GithubReadingConfig62({...base,publicWritesEnabled:true},"writer",pin))&&fail(()=>v6GithubReadingConfig62({...base,lanes:[...base.lanes,"GITHUB_READING"]},"writer",pin))&&fail(()=>v6GithubReadingConfig62(base,"other",pin))&&fail(()=>v6GithubReadingConfig62(base,"writer",{})));
+ ok("policy rollback and same revision mutation blocked",fail(()=>v6GithubReadingConfig62(cfg,"writer",{revision:1,digest:"b".repeat(64)}))&&fail(()=>v6GithubReadingConfig62(v6GithubReadingConfig62(cfg,"writer",{revision:2,digest:"b".repeat(64)}),"writer",pin)));
+ ok("source pilot cannot turn on concurrently",fail(()=>v6ScopedPublicationConfig58(cfg,"writer",true)));
+ const folder="小說/作品",a=folder+"/121_章.txt",b=folder+"/122_章.txt",fresh=folder+"/123_章.txt",secret=folder+"/私密.txt",rule=(sourcePath,approved=true)=>({sourcePath,path:R.targetPath(sourcePath),kind:"chapter",roles:[],publicDerivativeApproved:approved,managedUpdateApproved:true}),policy={schema:1,repository:"Secileya/Novel",branch:"main",ownerApproved:true,revision:1,rules:[rule(a),rule(folder+"/缺.txt"),rule(b,false)],chapterFolders:[{folder,futureChapterApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true}],indexes:[{folder,path:R.folderIndexPath(folder),publicDerivativeApproved:true,managedUpdateApproved:true}]},snap=(p=policy)=>({text:JSON.stringify(p),digest:H}),entry=(path,mode="100644")=>({path,type:"blob",mode,sha:"a".repeat(40),size:10}),tree={truncated:false,tree:[{path:folder,type:"tree"},entry(a),entry(b),entry(fresh),entry(folder+"/124_連結.txt","120000"),entry(secret)]};
+ const jobs=v6GithubReadingPilotJobs62(R,snap(),pin,tree,1024);
+ ok("approved existing and future public files only, index independent",jobs.length===3&&jobs.some(j=>j.sourcePath===a)&&jobs.some(j=>j.sourcePath===fresh)&&jobs.some(j=>j.indexFolder===folder));
+ ok("size bound",v6GithubReadingPilotJobs62(R,snap(),pin,tree,9).length===1);
+ ok("changed sealed policy rejected",fail(()=>v6GithubReadingPilotJobs62(R,snap(),{...pin,digest:"b".repeat(64)},tree,1024)));
+ ok("sensitive explicit allow denied",fail(()=>v6GithubReadingPilotPolicy62(R,snap({...policy,rules:[rule(secret)]}))));
+ ok("truncated and duplicate tree denied",fail(()=>v6GithubReadingPilotJobs62(R,snap(),pin,{...tree,truncated:true},1024))&&fail(()=>v6GithubReadingPilotJobs62(R,snap(),pin,{...tree,tree:[...tree.tree,tree.tree[0]]},1024)));
+ let writes=0;const w={createOnly:()=>++writes,updateOnly:()=>++writes},sw=v6GithubReadingScopedWriter62(R,w,{sourcePath:a}),v=R.volumePath(a,H,1),req=path=>({path,mime:"text/markdown"});
+ ok("stable derivative and own volume accepted",sw.createOnly(req(R.targetPath(a)))===1&&sw.createOnly(req(v))===2);
+ ok("original, other derivative, index, wrong MIME, volume update denied",[a,R.targetPath(b),R.folderIndexPath(folder)].every(path=>fail(()=>sw.createOnly(req(path))))&&fail(()=>sw.updateOnly(req(v)))&&fail(()=>sw.updateOnly({path:R.targetPath(a),mime:"text/plain"}))&&writes===2);
+ ok("index writer exact destination only",v6GithubReadingScopedWriter62(R,w,{indexFolder:folder}).updateOnly(req(R.folderIndexPath(folder)))===3&&fail(()=>v6GithubReadingScopedWriter62(R,w,{indexFolder:folder}).createOnly(req(v))));
+ ok("existing runtime scheduler rotates derivative lane without disabling reverse",(()=>{let h=null,seen=[];const c=createV6Runtime({writerId:()=>"writer",now:()=>1,day:()=>"d",uuid:()=>"l",atomic:f=>f(),read:()=>h,write:v=>h=v,run:k=>{seen.push(k);return {status:"DONE"};}});for(let i=0;i<4;i++)c.tick({...cfg,initializeHealth:true});return seen.join(",")==="INVENTORY,DRIVE,REVERSE_MATCH,GITHUB_READING";})());
+ return out;
+}
+
+function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized,pilotPin=null){
  if(!cfg||!cfg.git||!journal||!job||((typeof job.sourcePath==="string")===(typeof job.indexFolder==="string")))throw Error("V6_GIT_READING_CONFIG");
  const held=journal.isHeld,R=createV6GithubReading(),digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
- const snapshot=()=>typeof authorized==="function"&&authorized(held)!==true?null:novelV6ReadingSnapshot_(held);
+ const snapshot=()=>{
+  if(typeof authorized==="function"&&authorized(held)!==true)return null;
+  const s=novelV6ReadingSnapshot_(held);
+  if(pilotPin){v6GithubReadingPilotPolicy62(R,s,pilotPin);if(!v6GithubReadingRepoPublic62())return null;}
+  return s;
+ };
  const profile=sourcePath=>readV6GithubReadingProfile(R,snapshot(),sourcePath);
- const writer=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget));
+ const baseWriter=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget)),writer=pilotPin?v6GithubReadingScopedWriter62(R,baseWriter,job):baseWriter;
  const trees=new Map(),treeAt=head=>{if(trees.has(head))return trees.get(head);const t=novelV6ReadingTreeAt_(head);if(trees.size<4)trees.set(head,t);return t;};
  const indexProfile=folder=>{
   const snap=snapshot(),p=readV6GithubReadingPolicy(R,snap);if(!p)return null;
@@ -2365,7 +2455,7 @@ function v6SafeSharedCoverageProgress(m){
 function createV6Runtime(env){
  const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
  function tick(cfg){
-  if(!cfg||cfg.bootstrapApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("REVERSE_MATCH")&&(cfg.reverseMatchApproved!==true||cfg.publicWritesEnabled!==false)||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.lanes.includes("ROUTE_NATIVE_READING")&&cfg.privateRouteReadingApproved!==true||cfg.lanes.includes("READING_ENTRY")&&cfg.privateRouteReadingApproved!==true&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingEntryApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true))return out("RUNTIME_CONFIG_REQUIRED");
+  if(!cfg||cfg.bootstrapApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==env.writerId()||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("REVERSE_MATCH")&&(cfg.reverseMatchApproved!==true||cfg.publicWritesEnabled!==false)||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.githubReading62&&!v6GithubReadingEnabled62(cfg)||cfg.lanes.includes("ROUTE_NATIVE_READING")&&cfg.privateRouteReadingApproved!==true||cfg.lanes.includes("READING_ENTRY")&&cfg.privateRouteReadingApproved!==true&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingEntryApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true))return out("RUNTIME_CONFIG_REQUIRED");
   const now=env.now(),day=env.day(now),lease=env.uuid();
   const selected=env.atomic(()=>{
    if(typeof env.current==="function"&&!env.current())return out("RUNTIME_CONFIG_CHANGED");
@@ -2436,7 +2526,7 @@ function novelV6RuntimeTick(){
  if(!v6ReadingSetupReady(cfg,JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")))return {status:"READING_SETUP_REQUIRED",overall:"PARTIAL"};
  const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
-  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80});
+  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80});
   if(novelV5ActiveBudget_)throw Error("V6_RUNTIME_NESTED_BUDGET");
   novelV5ActiveBudget_=budget;
   try{return novelV6RunLane_(cfg,lane,budget,atomic);}finally{novelV5ActiveBudget_=null;}
@@ -2645,6 +2735,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
  if(lane==="SHARED_PRESERVATION")return novelV6SharedPreservationLane_(cfg,budget);
  if(lane==="SHARED_COVERAGE")return novelV6SharedCoverageLane_(cfg,budget);
  if(lane==="LEGACY"){const limit=cfg.legacyBatchSize===undefined?(cfg.catchUpLegacy===true?128:64):cfg.legacyBatchSize;if(!Number.isSafeInteger(limit)||limit<1||limit>128)throw Error("V6_LEGACY_BATCH_CONFIG");const r=novelV6ImportLegacyBatch_(pj(),limit);return {...r,status:r.complete?"LEGACY_IMPORT_COMPLETE":"LEGACY_IMPORT_PROGRESS",progress:{next:r.next,total:r.total,imported:r.imported,skipped:r.skipped}};}
+ if(lane==="GITHUB_READING"&&cfg.githubReading62)return novelV6GithubReadingLane62_(cfg,budget,atomic,pj());
  if(lane==="NATIVE")return novelV6NativeLane_(cfg,budget,atomic);
  if(lane==="ROUTE_NATIVE_READING")return novelV6NativeLane_(cfg,budget,atomic,true);
  if(lane==="NATIVE_READING")return novelV6NativeReadingLane_(cfg,budget,atomic);
@@ -2837,7 +2928,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
 }
 var NS={repo:"Secileya/Novel"};
 function nsGh_(path){
- if(typeof path!=="string"||!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}(?:\?recursive=1)?|blobs\/[a-f0-9]{40})$/.test(path))throw Error("V6_GIT_READ_PATH");
+ if(typeof path!=="string"||path!==""&&!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}(?:\?recursive=1)?|blobs\/[a-f0-9]{40})$/.test(path))throw Error("V6_GIT_READ_PATH");
  const token=PropertiesService.getScriptProperties().getProperty("NOVEL_V6_GITHUB_TOKEN");
  if(!token||!novelV5ActiveBudget_)throw Error("V6_GIT_READ_AUTH");
  const r=novelV5Call_("fetch",()=>UrlFetchApp.fetch("https://api.github.com/repos/Secileya/Novel"+path,{method:"get",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},muteHttpExceptions:true,followRedirects:false}));
