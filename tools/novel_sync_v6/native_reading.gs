@@ -584,8 +584,84 @@ function testV6NativeReadingRealShape(){
 function v6ReadingEntryName(scope,key){
  return "閱讀入口_"+[scope.projectId,scope.lineId,scope.editionId].join("_").slice(0,100)+"_"+key.slice(0,12);
 }
-function v6ReadingEntryEnabled(cfg,inv){
+
+/* Route-derived metadata is private, independent of publication and Canon. */
+function v6RouteNativeGrant61(cfg,job,version,g,routes){
+ const q=g?.route;
+ if(cfg?.privateRouteReadingApproved!==true||cfg.isolated!==true||job?.privateApproved!==true||typeof job.autoRouteKey!=="string"||job.sourceVersion!==version||g?.privateApproved!==true||q?.status!=="ROUTED"||q.routeKey!==job.autoRouteKey||q.revision!==job.autoRouteRevision||routes?.revision!==q.revision||!Array.isArray(routes.rules))return null;
+ const found=routes.rules.filter(r=>r.key===q.routeKey);if(found.length!==1)return null;const r=found[0];
+ if(r.reviewed!==true||r.projectId!==q.projectId||r.lineId!==q.lineId||!["parallel","unselected"].includes(r.edition)||!["chapter","plain"].includes(r.layout))return null;
+ const p={sourceId:job.sourceId,sourceVersion:version,sourceKind:"OWNER",projectId:r.projectId,lineId:r.lineId,editionId:r.edition,path:q.path,chapter:r.layout==="chapter"?q.chapter:null,category:r.layout==="chapter"?"chapter":"mixed",roles:[],privateApproved:true,publicPlacementRequested:false};
+ return v6NativeReadingGrantValid(p)?p:null;
+}
+function v6RunRouteNativeReading61(worker,job,version){
+ const out=(status,verified=false,retryAt=0)=>({status,overall:"PARTIAL",nativeReadingProgress:{attempted:true,bytesVerified:verified,historyOnly:true,currentSourceVerified:false},...(retryAt>0?{retryAt}:{})});
+ try{const r=worker(),p=r?.grant,q=r?.receipt,verified=r?.status==="READING_EDITION_BYTES_VERIFIED"&&p&&q?.phase==="VERIFIED"&&q.authority==="DERIVED_ONLY"&&q.representation==="NATIVE_STRUCTURE_READING"&&q.sourceEvidenceKind==="OWNER"&&q.sourceId===job.sourceId&&q.sourceVersion===version&&["projectId","lineId","editionId","path","chapter","category"].every(k=>q[k]===p[k]);
+ return out(verified?"READING_EDITION_BYTES_VERIFIED":r?.status==="READING_EDITION_BYTES_VERIFIED"?"NATIVE_ROUTE_READING_RECEIPT_REVIEW":typeof r?.status==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(r.status)?r.status:"NATIVE_ROUTE_READING_REVIEW",!!verified,Number(r?.retryAt)||0);
+ }catch(e){return out(e?.v5Deferred?"PROVIDER_DEFERRED":"NATIVE_ROUTE_READING_REVIEW",false,Number(e?.retryAt)||0);}
+}
+/* Project the currently observed approved route claims; never invent a
+ * transfer receipt. Historical reading versions remain separate. */
+function v6RouteReadingIndexPlan61(S,core,format,table,routes,snapshot,excluded){
+ const routeBy=new Map(routes.rules.map(r=>[r.key,r])),raw=table.autoDrive||[],native=v6NativeSourcePolicy(table,routes),scopeMap=new Map(),profiles=new Map();
+ const addScope=p=>{const r=routeBy.get(p.routeKey),s={projectId:r.projectId,lineId:r.lineId,editionId:r.edition};scopeMap.set(S.canonical(s),s);};
+ const d=v6AutomaticDriveJobs(core,format,snapshot,routes,raw,excluded).jobs,n=v6NativeDiscover(core,format,table,snapshot,routes,excluded).filter(j=>typeof j.autoRouteKey==="string");
+ for(const p of raw)if(p.representations.includes("RAW"))addScope(p);
+ for(const p of native.auto)addScope(p);
+ const rows=snapshot.ledger.rows,folders=Object.create(null);for(const [k,r] of Object.entries(rows))if(r.mime==="application/vnd.google-apps.folder")folders[k]=r;
+ const cfg={isolated:true,privateRouteReadingApproved:true};
+ function add(j,rep){
+  const q=core.resolve(routes,rows[j.sourceId],folders),r=routeBy.get(j.autoRouteKey),p=rep==="RAW"?(q.status==="ROUTED"&&q.routeKey===j.autoRouteKey&&q.revision===j.autoRouteRevision&&q.path===j.autoPath&&r?.reviewed===true?{projectId:r.projectId,lineId:r.lineId,editionId:r.edition,path:q.path,chapter:r.layout==="chapter"?q.chapter:null,category:r.layout==="chapter"?"chapter":"mixed"}:null):v6RouteNativeGrant61(cfg,j,j.sourceVersion,{privateApproved:true,route:q},routes);
+  if(!p)return;
+  const k=S.canonical([j.sourceId,rep]);if(profiles.has(k))throw Error("V6_ROUTE_READING_INDEX_AMBIGUOUS");
+  profiles.set(k,{projectId:p.projectId,lineId:p.lineId,editionId:p.editionId,path:p.path,chapter:p.chapter,category:p.category,representation:rep,version:j.sourceVersion});
+ }
+ for(const j of d)if(j.representation==="RAW"&&["text/plain","text/markdown","application/json"].includes(rows[j.sourceId]?.mime))add(j,"RAW");
+ for(const j of n)add(j,"NATIVE_STRUCTURE_READING");
+ return {scopes:[...scopeMap.values()],profiles};
+}
+function v6RouteReadingIndexRows61(S,plan,scope,rows){
+ const keys=["projectId","lineId","editionId"],cmp=(a,b)=>{a=a.replace(/^0+(?=\d)/,"");b=b.replace(/^0+(?=\d)/,"");return a.length-b.length||(a<b?-1:a>b?1:0);};
+ if(!plan.scopes.some(s=>S.canonical(s)===S.canonical(scope)))return [];
+ return rows.filter(r=>{
+  if(r.kind!=="EDITION"||r.authority!=="DERIVED_ONLY"||!["RAW","NATIVE_STRUCTURE_READING"].includes(r.representation)||r.representation==="NATIVE_STRUCTURE_READING"&&r.sourceEvidenceKind!=="OWNER"||!keys.every(k=>r[k]===scope[k])||!/^[0-9]{1,40}$/.test(r.sourceVersion||""))return false;
+  const p=plan.profiles.get(S.canonical([r.sourceId,r.representation]));
+  return !!p&&/^[0-9]{1,40}$/.test(p.version||"")&&cmp(r.sourceVersion,p.version)<=0&&[...keys,"path","chapter","category"].every(k=>r[k]===p[k]);
+ });
+}
+function testV6RouteReading61(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},cfg={isolated:true,privateRouteReadingApproved:true},prefix="小說/P/01_章節/GEMINI_120章起",rule={key:"r",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:prefix,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120},routes={schema:1,revision:2,rules:[rule]},policy={routeKey:"r",routeRevision:2,privateApproved:true,captureImages:true,captureRevisionExports:true},table={autoNative:[policy],autoDrive:[{routeKey:"r",routeRevision:2,privateApproved:true,publicPlacementRequested:false,representations:["RAW","NATIVE_TEXT","NATIVE_DOCX"]}]},folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e"}),file=(id,name,mime,parent="src")=>({id,name,mime,version:"7",parents:[parent],epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{}}}),rows={src:folder("src","Gemini","root"),mirror:folder("mirror","小說","root"),doc:file("doc","121_章","application/vnd.google-apps.document"),raw:file("raw","122_章.txt","text/plain"),img:file("img","picture.png","image/png","root")},snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,rows,epoch:"e",revision:1},binding:{rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null};
+ const discover=(t=table,r=routes,s=snapshot,e=[])=>v6RouteReadingIndexPlan61(S,createRuleCore(),createV6FormatPolicy(),t,r,s,e),p=discover(),scope={projectId:"p",lineId:"l",editionId:"parallel"},native=p.profiles.get(S.canonical(["doc","NATIVE_STRUCTURE_READING"])),raw=p.profiles.get(S.canonical(["raw","RAW"]));
+ ok("real route planner projects RAW and native structure, not image",p.scopes.length===1&&p.profiles.size===2&&native?.chapter===121&&raw?.chapter===122);
+ const j=v6NativeDiscover(createRuleCore(),createV6FormatPolicy(),table,snapshot,routes,[])[0],q=createRuleCore().resolve(routes,rows.doc,rows),g={privateApproved:true,route:q},grant=(c=cfg,job=j,v="7",x=g,r=routes)=>v6RouteNativeGrant61(c,job,v,x,r),a=grant();
+ ok("current native grant has private route identity and no publication",a.sourceId==="doc"&&a.sourceVersion==="7"&&a.path===native.path&&a.publicPlacementRequested===false);
+ ok("unapproved or explicit nonroute native source denied",!grant({...cfg,privateRouteReadingApproved:false})&&!grant(cfg,{...j,autoRouteKey:undefined}));
+ ok("version, route revision and project mismatch blocked",!grant(cfg,j,"8")&&!grant(cfg,j,"7",g,{...routes,revision:3})&&!grant(cfg,j,"7",{...g,route:{...q,projectId:"other"}}));
+ const result={status:"READING_EDITION_BYTES_VERIFIED",grant:a,receipt:{...a,phase:"VERIFIED",authority:"DERIVED_ONLY",representation:"NATIVE_STRUCTURE_READING",sourceEvidenceKind:"OWNER"}};
+ ok("native receipt checked and health redacted",v6RunRouteNativeReading61(()=>result,j,"7").nativeReadingProgress.bytesVerified&&!JSON.stringify(v6RunRouteNativeReading61(()=>result,j,"7")).includes(native.path));
+ ok("wrong receipt rejected",!v6RunRouteNativeReading61(()=>({...result,receipt:{...result.receipt,sourceVersion:"6"}}),j,"7").nativeReadingProgress.bytesVerified);
+ ok("missing evidence not success",!v6RunRouteNativeReading61(()=>({status:"MISSING_RECEIPT"}),j,"7").nativeReadingProgress.bytesVerified);
+ ok("provider cooldown survives",v6RunRouteNativeReading61(()=>{const e=Error("wait");e.v5Deferred=true;e.retryAt=22;throw e},j,"7").retryAt===22);
+ const edition=(id,v,profile,extra={})=>({kind:"EDITION",authority:"DERIVED_ONLY",sourceId:id,sourceVersion:v,...scope,path:profile.path,chapter:profile.chapter,category:profile.category,representation:profile.representation,sourceEvidenceKind:id==="doc"?"OWNER":null,...extra}),history=[edition("doc","6",native),edition("doc","7",native),edition("raw","7",raw),edition("doc","8",native),edition("raw","7",raw,{path:"小說/Other/x.txt"}),edition("doc","7",native,{sourceEvidenceKind:"SHARED"}),edition("raw","7",raw,{editionId:"other"})];
+ const filter=(plan=p,s=scope,items=history)=>v6RouteReadingIndexRows61(S,plan,s,items);
+ ok("index retains history and excludes future/moved/shared/other branch",filter().length===3);
+ ok("explicit native deny wins",filter(discover({...table,nativeSources:[{sourceId:"doc",privateApproved:false}]})).length===1);
+ ok("revoked RAW rule removes index link",filter(discover({...table,autoDrive:[]})).length===2);
+ ok("excluded sources not indexed",filter(discover(table,routes,snapshot,["raw","doc"])).length===0);
+ ok("revoked policy removes scope",discover({autoDrive:[],autoNative:[]}).scopes.length===0&&filter(discover({autoDrive:[],autoNative:[]})).length===0);
+ ok("unresolved in same route still blocks claims",discover(table,routes,{...snapshot,ledger:{...snapshot.ledger,rows:{...rows,img:file("img","picture.png","image/png")}}}).profiles.size===0);
+ ok("stale rule, incomplete inventory, shared roster fail closed",fails(()=>discover({...table,autoNative:[{...policy,routeRevision:1}]}))&&fails(()=>discover(table,routes,{...snapshot,ledger:{...snapshot.ledger,complete:false}}))&&fails(()=>discover(table,routes,{...snapshot,observed:{...snapshot.observed,sharedRosterEmpty:false}})));
+ const start=v6PrivateStartConfig49({revision:1,enabled:false,publicWritesEnabled:false,scheduleApproved:false,isolated:true,bindings:{git:{enabled:false,ownerApproved:false},reading:{},native:{},nativeEvidence:{}}});
+ ok("prepared startup rotates private native and entry without public writes",start.lanes.includes("ROUTE_NATIVE_READING")&&start.lanes.includes("READING_ENTRY")&&start.publicWritesEnabled===false);
+ ok("legacy approval path remains separate",v6ReadingEntryEnabled(start,{v6ReadingBinding:{}})&&!v6ReadingEntryEnabled({...start,privateRouteReadingApproved:false},{v6ReadingBinding:{}}));
+ return out;
+}
+
+function v6ReadingEntryExplicitEnabled61(cfg,inv){
  return !!(cfg?.enabled===true&&cfg.isolated===true&&cfg.nativeReadingApproved===true&&cfg.nativeReadingEntryApproved===true&&cfg.lanes?.includes("READING_ENTRY")&&inv?.nativeReadingApproved===true&&inv.nativeReadingEntryApproved===true);
+}
+function v6ReadingEntryEnabled(cfg,inv){
+ return v6ReadingEntryExplicitEnabled61(cfg,inv)||!!(cfg?.enabled===true&&cfg.isolated===true&&cfg.privateRouteReadingApproved===true&&cfg.lanes?.includes("READING_ENTRY")&&cfg.bindings?.reading&&inv?.v6ReadingBinding);
 }
 function v6ReadingEntryScopes(S,table){
  v6NativeReadingFollowOwners(S,table);
@@ -699,13 +775,20 @@ function novelV6ReadingEntryLane_(cfg,budget,atomic){
  const pinned=()=>novelV5ActiveBudget_===budget&&same(JSON.parse(pin[0]||"null"),cfg)&&names.every((k,i)=>props.getProperty(k)===pin[i]);
  return atomic(()=>{
   if(!pinned())return out("READING_ENTRY_SELECTION_CHANGED");
-  const table=novelV6FixedControl_(names[3],budget,()=>true),scopes=v6ReadingEntryScopes(S,table),cursorKey="NOVEL_V6_READING_ENTRY_CURSOR",old=read(cursorKey);
+  const table=novelV6FixedControl_(names[3],budget,()=>true),explicit=v6ReadingEntryExplicitEnabled61(cfg,inv),explicitScopes=explicit?v6ReadingEntryScopes(S,table):[],routeOn=cfg.privateRouteReadingApproved===true;
+  let routePlan=null,routeSeal=null;
+  if(routeOn){
+   const r=novelV6ReadRouteTable_(()=>true,false);routeSeal=r.seal;
+   routePlan=v6RouteReadingIndexPlan61(S,createRuleCore(),createV6FormatPolicy(),table,r.table,novelV6ReadClaimSnapshotUnderLock_(()=>true,cfg.bindings.placement),v6RuntimeExcludedIds(cfg.bindings,inv,props));
+  }
+  const scopeMap=new Map([...explicitScopes,...(routePlan?.scopes||[])].map(s=>[S.canonical(s),s])),scopes=[...scopeMap.values()].sort((a,b)=>S.canonical(a)<S.canonical(b)?-1:S.canonical(a)>S.canonical(b)?1:0),cursorKey=routeOn?"NOVEL_V6_ROUTE_READING_ENTRY_CURSOR":"NOVEL_V6_READING_ENTRY_CURSOR",old=read(cursorKey);
+  if(scopes.length>1512)throw Error("V6_ROUTE_READING_ENTRY_SCOPE_LIMIT");
   if(old&&(!Number.isSafeInteger(old.revision)||old.revision>table.revision||old.revision===table.revision&&old.digest!==table.digest||!Number.isSafeInteger(old.next)||old.next<0))throw Error("V6_READING_ENTRY_CURSOR");
   if(old?.digest===table.digest&&old.next>=Math.max(1,scopes.length))throw Error("V6_READING_ENTRY_CURSOR");
   const n=old?.digest===table.digest?old.next:0,write=(k,v)=>{const x=JSON.stringify(v);props.setProperty(k,x);if(props.getProperty(k)!==x)throw Error("V6_READING_ENTRY_STATE_READBACK");};
   write(cursorKey,{revision:table.revision,digest:table.digest,next:scopes.length?(n+1)%scopes.length:0});
   if(!scopes.length)return out("NO_REVIEWED_READING_ENTRY_SCOPES");
-  const scope=scopes[n],ids=pin.slice(3,10).filter(Boolean).map(JSON.parse).flatMap(x=>[x.fileId,x.folderId,x.controlFolderId].filter(Boolean)),b=v6NativeReadingBinding(S,cfg,inv,writer,ids);
+  const scope=scopes[n],ids=pin.slice(3,10).filter(Boolean).map(JSON.parse).flatMap(x=>[x.fileId,x.folderId,x.controlFolderId].filter(Boolean)),b=v6NativeReadingBinding(S,routeOn?{...cfg,nativeReadingApproved:true}:cfg,routeOn?{...inv,nativeReadingApproved:true}:inv,writer,ids);
   if(nsV6InventoryArtifactView_(inv,false).verified?.reading?.verifiedBinding!==true)throw Error("V6_READING_ENTRY_JOURNAL_REQUIRED");
   const sharedAllowed=cfg.sharedPreservationApproved===true&&inv.sharedPreservationApproved===true&&cfg.sharedVisibilityApproved===true&&inv.sharedVisibilityApproved===true;
   const visible=sharedAllowed&&pin[4]?v6VisibleConfigContext_(cfg):null;
@@ -715,12 +798,16 @@ function novelV6ReadingEntryLane_(cfg,budget,atomic){
    if(!pinned()||visible&&!visible.current())return false;
    const t=novelV6FixedControl_(names[3],budget,()=>true);
    if(!t||t.digest!==table.digest||t.revision!==table.revision)return false;
+   if(routeOn&&!same(novelV6ReadRouteTable_(()=>true,false).seal,routeSeal))return false;
    if(shared){const x=novelV6FixedControl_(names[4],budget,()=>true);if(!x||x.digest!==shared.digest)return false;}
    return pinned();
   };
   const journal=buildV6ReadingJournal(S,novelV5PrivateIO_(b.journalFolderId,writer),b,()=>true),dummy={lock:f=>f(),get:()=>null,put:()=>{throw Error("V6_READING_ENTRY_READONLY");}},io=novelV6GasPrivateIO_({read:()=>null},dummy,budget),
   ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");},
-  targetBinding=()=>io.checkBinding(b),indexRows=(rows,s)=>v6ReadingEntryRows(S,table,shared,s,rows),codec={encode:s=>Utilities.newBlob(s,"text/html").getBytes()};
+  targetBinding=()=>io.checkBinding(b),indexRows=(rows,s)=>{
+   const a=explicitScopes.some(x=>same(x,s))?v6ReadingEntryRows(S,table,shared,s,rows):[],r=routePlan?v6RouteReadingIndexRows61(S,routePlan,s,rows):[];
+   return [...new Map([...a,...r].map(x=>[x.key,x])).values()];
+  },codec={encode:s=>Utilities.newBlob(s,"text/html").getBytes()};
   const indexEnv={stageIO:dummy,targetIO:io,targetOwnerOnly:ownerOnly,journal,indexRows,indexApproved:s=>same(s,scope)&&current(),reserve:()=>budget.reserve({fetch:24,drive:4,blob:8},10000)};
   const engine=createV6ReadingStore(createV6Reading()),indexByKey=k=>{
    const r=journal.get(k);

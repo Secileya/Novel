@@ -43,6 +43,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  tests.scopedPublication58="testV6ScopedPublication58("+S+")";
  tests.exactBinaryPublication59="testV6ExactBinaryPublication59()";
  tests.privateRouteReading60="testV6PrivateRouteReading60("+S+")";
+ tests.routeReading61="testV6RouteReading61("+S+")";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}
