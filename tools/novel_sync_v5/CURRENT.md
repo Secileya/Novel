@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第六十一批：核定原生Docs結構閱讀與固定閱讀入口候選接線（現行施工停點）
+## 2026-12-13｜V6 第六十二批：GitHub獨立公開閱讀pilot及固定入口中斷隔離候選（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `138aa40e3f8ef06ca953ec3f9a4ac63e74b53f22`；固定源碼 `4d4f81129079c8bbcecfa6473b3df430975c4358`、建置 `21f948d9121f46c2c14447522ccf70c7e0955b01`。45模組、1633857 UTF16 units、標準 Code.gs SHA256 `ffd533ab72898d31afb5c32d892c74ac08ecdbd2731b9b1fb3e563bab64fdfd5`；三分檔blob 1cdb65b0df9a4af6fd588db19224bf57b8f0e739 / 70d1ef365cde0c9f2ead47bd63267f807bf28e1d / a80d50189c6afa1b0f2f0fccf4b54e63d33af015。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
+
+- 獨立 GITHUB_READING pilot：既有公開repo/main已核定TXT、未來章節及獨立目錄授權，從固定完整Git tree發現，排除敏感路徑、symlink、缺件及超大小。每次授權檢查封存revision/digest及repo public，專屬窄writer只准寫該作品衍生入口、immutable分卷或獨立目錄；保留CAS、內容讀回、未管理/人工修改拒覆蓋、歷史及分卷檢查。原稿Git writer/publicWritesEnabled仍false，REVERSE_MATCH保留。
+- 最終階段明示 novelV6EnableGithubReading62() 從已安裝私人CONTROL資料夾自動發現唯一 NOVEL_V6_GITHUB_READING.json，owner-only/位置/位元組驗證及封存綁定，無須人工填ID；high-water阻止revision回退/同版篡改，配置或政策改動時停止舊授權。novelV6DisableGithubReading62() 只停自有lane。未建立真實授權檔、未啟用；目前與58批原稿公開pilot互斥，正式共同運行與切換仍需整合。
+- 原生固定入口不確定create改以anchor key獨立pending（最多128未解決）；保留舊全域marker的原anchor恢復，其他作品可繼續。查無或不唯一、未核定孤兒仍待核，不盲重建、不刪原件。新增預算後及create前重檢。
+- 前次中斷未留下分支/提交，已確認61批HEAD後繼續；重跑1857/1857，新增15項Git獨立授權/發現/窄writer及6項pending隔離回歸，提交後1878/1878。四變動模組 runtime.gs、native_reading.gs、install.gs、reading.js 逐字讀回對照三分檔；其餘41模組不變，0刪除，manifest不變。V8離線，非Node CLI/GAS。完整45源碼重建仍沿第60批證據，未本輪重複全量。
+- 驗收 acceptance_62_public_reading_pilot.json、DEPLOY_PRIVATE_62.md 在開發分支 tools/novel_sync_v6/isolated_build。尚未真實Git寫入/GAS、Docs create/CAS、渲染、配額、共享/全庫差分。22/157待核不變。V3、作者Drive原件、正式trigger、Canon、OAuth、公權限未變，無須部署中間版。
+- 下一步優先共享roster與私人路由隔離、配額/吞吐瓶頸、兩公開pilot安全共同運行與正式切換/回退及最終部署包。完整同步/閱讀硬閘門未通過，不以1878測試代替雲端驗收。
+
+## 2026-12-13｜V6 第六十一批：核定原生Docs結構閱讀與固定閱讀入口候選接線（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `96ca818295f8cb4791517b6b9f5678c91b1423f0`；固定源碼 `b45efc6422466fea731577acfe2c11144f02b5e6`、建置 `13548db4aa5caa3937eec6505de118aa6224b2cd`。45模組、1614887 UTF16 units、標準 Code.gs SHA256 `e5adecc10242afcba75d582fa6c0d2e2a4581349d82e396f75a36903025ff85f`；三分檔blob 141b65fbb2e95e88dcab66cdf6fceb3f9b1cc9ea / 5594b7f96496b7b2b81ef057a6570db3c863ce81 / 8c4123cf584b7715d256cb2f1bbd57b8e49f21e7。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
 
