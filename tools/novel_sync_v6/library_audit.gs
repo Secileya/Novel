@@ -122,6 +122,12 @@ function createV6LibraryAudit(core,format){
    const current=live(l.rows[j.sourceId])&&l.rows[j.sourceId].version===j.sourceVersion;
    emit("NATIVE_ARTIFACT",j.phase==="WRITE_INTENT"?"ARTIFACT_INTENT_PENDING":receiptObject(j,bind,tag),{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,artifactKind:j.kind||"COPY",currentSourceVersion:!!current,binaryDiagnostic:j.summary?.binaryDiagnostic?.status||null,freshByteReadback:false});
   }
+  for(const j of Object.values(placementRows))if(j.kind==="PRIVATE_PROJECT_FILE"){
+   const r=l.rows[j.id],source=l.rows[j.sourceId],current=live(source)&&source.version===j.sourceVersion,stage=(v.receipts||{})[j.sourceStageId],artifact=live(r)?core.managedArtifact(r,v):null,route=current?core.resolve(table,source,folders):null,fmt=route?.status==="ROUTED"?format.plan(source,route):null,routeMatches=!!(fmt?.status==="PLANNED"&&fmt.representations.some(x=>x.key===j.representation&&x.path===j.originalPath&&x.mime===j.mime));
+   const exactStage=stage?.status==="PRIVATE_VERIFIED"&&stage.key===j.sourceStageKey&&stage.destinationVersion===j.sourceStageVersion&&stage.sha256===j.sha256&&stage.bytes===j.bytes&&stage.sourceId===j.sourceId&&stage.sourceVersion===j.sourceVersion&&stageStatus(stage)==="STAGE_RECEIPT_METADATA_MATCH";
+   const status=!current?"PRIVATE_PROJECT_SOURCE_HISTORY":!routeMatches?"PRIVATE_PROJECT_ROUTE_CHANGED_REVIEW":artifact?.status!=="PRIVATE_PROJECT_ARTIFACT_METADATA_MATCH"||!exactStage?"PRIVATE_PROJECT_ARTIFACT_REVIEW":"PRIVATE_PROJECT_RECEIPT_METADATA_MATCH";
+   emit("PRIVATE_PROJECT",status,{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.id,path:j.path,originalPath:j.originalPath,representation:j.representation,currentSourceVersion:!!current,routeMatches,freshByteReadback:false,publicationAuthority:"NOT_ASSESSED"});
+  }
   for(const j of Object.values(placementRows))if(j.kind==="BINARY_PRIVATE_DIAGNOSTIC")emit("BINARY_DIAGNOSTIC","HISTORICAL_BINARY_DIAGNOSTIC",{sourceId:j.sourceId,version:j.sourceVersion,objectId:j.objectId,diagnosticStatus:j.report?.status||null,sha256:j.report?.sha256||null,freshByteReadback:false});
   for(const e of git.values()){
    if(!e.path.startsWith("小說/")||e.type==="tree")continue;

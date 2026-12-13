@@ -1019,7 +1019,7 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   const status=result?.status,s=result?.stage,p=result?.auditProof;
   if(lane==="DRIVE"&&job.autoRouteKey!==undefined&&s?.status==="PRIVATE_VERIFIED"&&s.currentSourceVerified===true&&s.authority==="PRIVATE_STAGE_ONLY"&&s.sourceId===job.sourceId&&s.sourceVersion===job.sourceVersion&&s.representation===job.representation&&s.proposedPath===job.autoPath&&hex(s.sha256)&&version(s.destinationVersion)&&typeof s.objectId==="string"&&s.objectId&&Number.isSafeInteger(s.bytes)&&s.bytes>=0){
    const base={sourceVersion:s.sourceVersion,sha256:s.sha256,bytes:s.bytes,objectId:s.objectId,destinationVersion:s.destinationVersion};
-   if(job.publicPlacementRequested===false&&status==="PRIVATE_VERIFIED_PLACEMENT_PENDING")return {kind:"PRIVATE_STAGE_LAST_VERIFIED",...base};
+   if(job.publicPlacementRequested===false&&status==="PRIVATE_VERIFIED_PLACEMENT_PENDING"){const q=result.privateProject?.receipt;return {kind:"PRIVATE_STAGE_LAST_VERIFIED",...base,...(result.privateProject?.status==="PRIVATE_PROJECT_VERSION_VERIFIED"&&q?.sourceId===s.sourceId&&q.sourceVersion===s.sourceVersion&&q.originalPath===s.proposedPath&&q.sourceStageId===s.objectId&&q.sourceStageVersion===s.destinationVersion&&q.sourceStageKey===s.key&&q.sha256===s.sha256&&q.bytes===s.bytes&&q.representation===s.representation&&q.path===v6PrivateProjectPath09(s)&&q.destinationReadbackVerified===true&&q.destinationLocationVerified===true&&q.publicationAuthorized===false&&q.canonSelected===false?{privateProjectVerified:true,privateProjectId:q.id,privateProjectVersion:q.version}: {})};}
    if(pub&&job.publicPlacementRequested===true&&status==="REPRESENTATION_AT_ROUTE"&&p?.readbackVerified===true&&p.sourceId===job.sourceId&&p.version===job.sourceVersion&&p.representation===job.representation&&p.path===job.autoPath&&p.sha256===s.sha256&&p.bytes===s.bytes&&blob(p.blob)&&blob(p.gitCommit))return {kind:"PUBLIC_ROUTE_LAST_VERIFIED",...base,blob:p.blob,commit:p.gitCommit};
   }
   if(lane==="MIRROR"&&job.autoMirrorBlob!==undefined&&status==="REPRESENTATION_AT_ROUTE"&&p?.readbackVerified===true&&p.representation==="DIRECT"&&p.path===job.path&&p.blob===job.autoMirrorBlob&&p.bytes===job.autoMirrorSize&&version(p.version)&&typeof p.sourceId==="string"&&p.sourceId){
@@ -2112,7 +2112,8 @@ function novelV6PrivateProjectPlace09_(cfg,job,stage,source,b,journal,budget,cur
   if(!journal.isHeld()||!current()||!source.checkBinding(b.transfer))return null;
   const ctl=source.control(stage.sourceId,b.transfer),m=source.meta(stage.sourceId),raw=source.meta(stage.objectId);
   if(!m||m.id!==stage.sourceId||m.version!==stage.sourceVersion||m.trashed!==false||!raw||raw.id!==stage.objectId||raw.version!==stage.destinationVersion||raw.trashed!==false||raw.ownedByMe!==true||raw.shared!==false||raw.driveId||!same(raw.parents,[b.transfer.folderId])||raw.appProperties?.novelV6Writer!==b.transfer.writerId||raw.appProperties?.novelV6Intent!==stage.key||!source.privateOwnerOnly(stage.objectId)||!source.privateOwnerOnly(stage.sourceId))return null;
-  const format=createV6FormatPolicy().plan(m,ctl?.route);
+  if(!ctl?.route)return null;
+  const format=createV6FormatPolicy().plan(m,ctl.route);
   if(format.status!=="PLANNED"||!format.representations.some(x=>x.key===stage.representation&&x.path===stage.proposedPath&&x.mime===stage.mime))return null;
   return v6PrivateProjectGrant09(cfg,job,stage,ctl);
  };

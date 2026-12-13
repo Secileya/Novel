@@ -196,7 +196,7 @@ function readV6ArtifactBindings(S,cfg,env,withReceipts,auditPlacement=false){
    for(const [k,j] of Object.entries(state.state.rows)){
     if(!j||!["G2D_VERSION_CREATE","G2D_LEGACY_REPAIR","PRIVATE_PROJECT_CREATE_09","FAMILY_GENERATION_CREATE"].includes(j.operation))continue;
     if(j.key!==k||!id(j.objectId)||Object.prototype.hasOwnProperty.call(mirrorReceipts,j.objectId))throw Error("V6_MIRROR_ARTIFACT_COLLISION");
-    const repair=j.operation==="G2D_LEGACY_REPAIR",project=j.operation==="PRIVATE_PROJECT_CREATE_09",family=j.operation==="FAMILY_GENERATION_CREATE",rk=io.digest(S.canonical(project?["V6_PRIVATE_PROJECT_RECEIPT_09",k]:family?["V6_FAMILY_RECEIPT_04",j.generation,j.path]:[repair?"V6_LEGACY_REPAIR_RECEIPT":"V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
+    const repair=j.operation==="G2D_LEGACY_REPAIR",project=j.operation==="PRIVATE_PROJECT_CREATE_09",family=j.operation==="FAMILY_GENERATION_CREATE",rk=io.digest(S.canonical(project?["V6_PRIVATE_PROJECT_RECEIPT_09",[k]]:family?["V6_FAMILY_RECEIPT_04",[j.generation,j.path]]:[repair?"V6_LEGACY_REPAIR_RECEIPT":"V6_MIRROR_VERSION_RECEIPT",k])),r=state.state.rows[rk]||null;
     if(r&&(r.kind!==(project?"PRIVATE_PROJECT_FILE":family?"FAMILY_GENERATION_FILE":repair?"VERIFIED_LEGACY_REPAIR":"VERIFIED_MIRROR_VERSION")||r.id!==j.objectId||r.intentKey!==k||r.path!==j.path||repair&&(r.candidateKey!==j.candidateKey||r.originalId!==j.originalId||r.originalPreserved!==true||r.canonSelected!==false)))throw Error("V6_MIRROR_ARTIFACT_RECEIPT");
     if(artifactView&&artifactView.receipts&&Object.prototype.hasOwnProperty.call(artifactView.receipts,j.objectId))throw Error("V6_ARTIFACT_LANE_COLLISION");
     mirrorReceipts[j.objectId]={intent:j,receipt:r};
