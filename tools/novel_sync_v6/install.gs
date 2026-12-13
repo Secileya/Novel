@@ -1621,10 +1621,10 @@ function v6PrivateRefreshPlan57(S,core,routes,jobs,request,active){
  core.validate(routes);
  if(!request||Object.keys(request).sort().join(",")!==keys.sort().join(",")||request.schema!==1||request.ownerApproved!==true||request.expectedRouteRevision!==routes.revision||request.expectedRouteDigest!==active.route.digest||request.expectedJobsDigest!==active.jobs.digest||!h(jobs.digest)||jobs.digest!==active.jobs.digest||active.routeSeal.revision!==routes.revision||!Array.isArray(request.additions)||!request.additions.length||request.additions.length>20||jobs.schema!==1||jobs.ownerApproved!==true||!Number.isSafeInteger(jobs.revision)||jobs.revision<1||!Array.isArray(jobs.jobs)||jobs.jobs.some(j=>j.publicPlacementRequested===true)||routes.revision>=Number.MAX_SAFE_INTEGER||jobs.revision>=Number.MAX_SAFE_INTEGER)throw Error("V6_REFRESH_REQUEST");
  const nextRoutes=JSON.parse(JSON.stringify(routes)),nextJobs=JSON.parse(JSON.stringify(jobs));delete nextJobs.digest;
- const allowed=new Set(["key","kind","sourceId","parentId","sourceName","destination","layout","format","reviewed","projectId","lineId","edition","descendants","firstChapter","allowZip"]),priorKeys=new Set(routes.rules.map(x=>x.key)),priorIds=new Set(routes.rules.map(x=>x.sourceId));
+ const allowed=new Set(["key","kind","sourceId","parentId","sourceName","destination","layout","format","reviewed","projectId","lineId","edition","descendants","firstChapter","allowZip","discoveryAnchor"]),priorKeys=new Set(routes.rules.map(x=>x.key)),priorIds=new Set(routes.rules.map(x=>x.sourceId));
  const overlap=(x,y)=>x===y||x.startsWith(y+"/")||y.startsWith(x+"/");
  for(const x of request.additions){
-  if(!x||Object.keys(x).some(k=>!allowed.has(k))||priorKeys.has(x.key)||priorIds.has(x.sourceId)||x.sourceId===active.rootId||nextRoutes.rules.some(y=>overlap(x.destination,y.destination)))throw Error("V6_REFRESH_OVERLAP");
+  if(!x||Object.keys(x).some(k=>!allowed.has(k))||!v6DiscoveryAnchorValid02(x,active.rootId)||priorKeys.has(x.key)||priorIds.has(x.sourceId)||x.sourceId===active.rootId||nextRoutes.rules.some(y=>overlap(x.destination,y.destination)))throw Error("V6_REFRESH_OVERLAP");
   priorKeys.add(x.key);priorIds.add(x.sourceId);nextRoutes.rules.push(x);
  }
  nextRoutes.revision++;nextJobs.revision++;core.validate(nextRoutes);
@@ -1719,8 +1719,9 @@ function novelV6PrivateControlRefresh57_(cfg,budget,atomic){
    const x=meta(r.sourceId),mime=r.kind==="folder"?F:x?.mimeType;
    if(!mime||r.kind==="file"&&mime===F||!priv(x,r.sourceId,r.parentId,mime)||x.name!==r.sourceName||Object.keys(x.appProperties||{}).some(k=>/^novelV[56]/.test(k)))return false;
    if(r.kind==="file"&&(r.format==="native_text"?mime!=="application/vnd.google-apps.document":mime.startsWith("application/vnd.google-apps.")))return false;
-   let id=r.parentId,seen=new Set([r.sourceId]);while(id!==active.rootId){if(denied.has(id)||seen.has(id)||seen.size>32)return false;seen.add(id);const q=meta(id);if(!q||q.mimeType!==F||q.ownedByMe!==true||q.shared!==false||q.trashed!==false||q.driveId||q.parents?.length!==1||Object.keys(q.appProperties||{}).some(k=>/^novelV[56]/.test(k))||!ownerOnly(id))return false;id=q.parents[0];}
-   return same(meta(r.sourceId),x);
+   const folders=Object.create(null);if(r.kind==="folder")folders[r.sourceId]={...x,mime:x.mimeType};
+   let id=r.parentId,seen=new Set([r.sourceId]);while(id!==active.rootId){if(denied.has(id)||seen.has(id)||seen.size>32)return false;seen.add(id);const q=meta(id);if(!q||q.mimeType!==F||q.ownedByMe!==true||q.shared!==false||q.trashed!==false||q.driveId||q.parents?.length!==1||Object.keys(q.appProperties||{}).some(k=>/^novelV[56]/.test(k))||!ownerOnly(id))return false;folders[id]={...q,mime:q.mimeType};id=q.parents[0];}
+   return v6DiscoveredRouteCurrent02(createRuleCore(),r,active.rootId,folders)&&same(meta(r.sourceId),x);
   });
   const read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,v)=>{const raw=JSON.stringify(v);p.setProperty(k,raw);if(p.getProperty(k)!==raw)throw Error("V6_REFRESH_PROPERTY_READBACK");};
   const verify=o=>{const x=meta(o.id);if(!priv(x,o.id,o.parent,o.mime)||x.name!==o.name||x.appProperties?.novelV6Writer!==writer||x.appProperties?.novelV6Derived!=="PRIVATE_CONTROL_REFRESH"||x.appProperties?.novelV6Intent!==o.intent||Number(x.size)!==byteLength(o.body))return false;const q=readBody(o.id);return q.text===o.body&&q.bytes===byteLength(o.body)&&same(meta(o.id),x);};
