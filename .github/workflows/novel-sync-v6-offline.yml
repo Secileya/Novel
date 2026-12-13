@@ -47,3 +47,5 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 production-source/tools/google_drive_mirror/test_family_reading_volumes.py
           PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/audit_family_generation.py production-source
           node tools/novel_sync_v6/audit_family_runtime04.cjs production-source
+      - name: Reconstruct real large original from exact verified ranges
+        run: node tools/novel_sync_v6/restore_range_archive.cjs --self-test production-source

@@ -70,3 +70,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## B05 耐久大檔保全清冊
 所有原始byte ranges逐一讀回後，從同一sealed journal snapshot取得完整順序、精確offset、實際ID/版本與SHA256，檢查gap、重複ID、鏈式摘要、可取得的provider全檔SHA256。自動產生owner-only JSON manifest並以reserved ID寫入讀回；清冊丟失回應安全續接。原始全檔與專案目的位置仍不算完成，狀態 RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING，需獨立還原全檔與真實GAS。焦點 16 range/manifest、6 transport、11 journal、16 private adapter檢查通過。
+
+## B05 全檔還原工具
+新增 `restore_range_archive.cjs`：獨立manifest SHA256 pin，逐塊檔名/offset/ID/順序/byte/hash及鏈核驗，串流組合，核對可用的來源全檔SHA256，實際讀回完整輸出；目的已存在、缺塊、篡改、順序錯誤均拒絕，不覆蓋。CI 將從 real main checkout 最大原著原件驗證原始Git blob及全檔還原，暫存於runner，不改主庫。此為本機還原工具和驗證路線，尚非真實Drive目標驗收。
