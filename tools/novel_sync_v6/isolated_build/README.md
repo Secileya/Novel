@@ -1,6 +1,21 @@
 # V6 隔離建置候選｜未部署
 
-## 第五十二批｜整合建置、實際文字樣本及隔離部署交付（現行候選；正式切換未通過）
+## 第五十四批｜真實反向內容辨識接線（現行隔離候選；未正式切換）
+
+固定源碼 `bca7ec415ad8a4439f249353c687b6d1bdf9db30`；三分檔建置 `19a7663ecb9a4448e290729da262732860384c17`；45模組、1,531,105 UTF16 units；標準合併 Code.gs SHA256 `950d01b09d6415133b424928c03c46d8117cf5a7b1c6c184c4fd5bc091fd9f58`。1671/1671 離線／mock，含新增16項。42未變動模組 Git blob ID 核對、3變動模組逐字核對、提交後三分檔讀回與SHA256及完整回歸均通過。
+
+| 分檔 | Git blob | UTF16 units |
+|---|---|---:|
+| Code1.gs | 66beec966639b116a2dbef39fead5d1d017daca1 | 444914 |
+| Code2.gs | 0949cffa4a507ca4b8c62e4d8fcd9845d3b229e5 | 476800 |
+| Code3.gs | cca93d6ceb1de670be2faff18edb301668a792c7 | 609651 |
+
+第53批實際來源基線：main `3e527f0006d5cd2ac8a0fad18079d5320835d118`、一個重啟專案根目錄及正文子目錄，9份native Docs文字導出188289 bytes，9/9內容SHA1與固定Git tree相符，連接器前後metadata一致；未將這9份扣除157份舊反向待核。第54批新增 REVERSE_MATCH 自動排程lane，在現行私人啟動配置啟用：只掃已核驗專案的根層和01正文層native Docs；唯一owner-only目錄、實時版本與ACL核對、完整導出原文、Git blob與SHA256及逐byte比對；重名原件分開、跨專案／重複目標／新內容列review，來源或main變動重置證據，單件續跑，私人不可變checkpoint。由 `novelV6ReverseMatchStatus54()` 取得不含來源ID和原文的歷史進度。這是候選辨識，不是已安裝來源路由、自動Git回補或全部原生保全。
+
+部署使用 DEPLOY_PRIVATE_54.md。舊52批文件與建置只作歷史回查。未實跑Apps Script、未改main、V3、正式觸發器、Canon、OAuth或公開權限。157舊反向來源台帳、22待映射實際目的地、全庫與瀏覽器驗收、正式雙向及切換仍未通過，總體 PARTIAL。第54批不假裝解除任何上述閘門。
+
+
+## 第五十二批｜整合建置、實際文字樣本及隔離部署交付（歷史候選；正式切換未通過）
 
 固定源碼 `ec457015699174a5d77d9d359d5e832d99373566`，建置 `67b5868393d052d840777023aff800c748dbcd5c`。45模組、1,515,620 UTF16 units；標準 Code.gs SHA256 `8850f70cd8b659998a1f917124ed4835d14ed8dbcf0b33616c9c98af471f5e5f`；1655/1655完整離線／mock（第49批1630+25）。全45模組Git blob差分、三個變動源碼逐字比對、三分檔生成及提交後實際讀回、雜湊和完整回歸均通過。未執行GAS或實際搬遷，未改main、V3、正式trigger、Canon、OAuth、公開權限；V6仍PARTIAL，NT$0。
 
