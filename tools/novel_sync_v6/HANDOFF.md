@@ -12,17 +12,17 @@
 - 已交付給所有者的 GAS 候選包基準：053509639d169c73dc79eef42a4b02a30106d2cc，ZIP SHA256 b169ff24b01e174ce9b12b66cb816c6df0fbbe7e7f03684715d139a1af03ea56。原件是 3 個生成 .gs + manifest。此版本不是開發分支最新版本。
 - 所有者已建立獨立 Novel_Sync_V6_PRIVATE 專案，已設定 token 與 Drive v3、手動 OAuth；實際線上原始碼逐位元 readback 尚未完成。已觀察 LAYOUT 0/16、INSTALL_PROVIDER_DEFERRED、activated:false，服務錯誤原因未定。已通知先停止重試，不要求重建。OwnerConsole 是額外診斷助手。
 - B03：2b974bbd1340f977acb763334dcf87827daf9e18，統一核准專案的私人原件格式；B01：3be7fc9342e02837de6d9a45c5849f887d944fbb、86a429e9ea7a495f53146a64e3950274a8ecc94a，新 GitHub 作品的私人根目錄發現。兩者只有離線部分修復，尚未部署、尚未關閉。
-- B02 已完成離線來源規劃、完整祖先鏈、排程接入與持久化路由更新交易，最新程式/測試提交 3a8ce26212c9b4fe74f9ad7cc382112c108f304a，11組189項（含實際 INVENTORY adapter mock）。尚無實際授權政策綁定、未部署、未結案。B04–B12 仍 OPEN。不得以新增交接文件或測試總數標記完成。
+- B02 已完成離線來源規劃、完整祖先鏈、排程接入、持久化路由交易、V3 指定原生文件移植、安裝前政策 provision 與 sealed activation binding。最新程式/測試提交 79628955439ad3322c14eafc5b43d4a932b2d999；13組217項離線回歸（含兩個實際 provider adapter mock），另以29筆真實 Drive metadata 模擬7條新路由、34項工作，保留3條家庭既有路由。私人政策仍是 ownerApproved=false 草稿，未啟用；所有 B02 live / scope / publication 閘門仍 OPEN。B04–B12 尚未關閉。
 
 ## 可重現離線回歸
 在 Node.js 下使用已核驗的第67批候選包 source 目錄與 GitHub checkout 的 tools/novel_sync_v6 目錄：
 ```sh
 node tools/novel_sync_v6/v6_handoff_regression.cjs /path/to/baseline/source tools/novel_sync_v6
 ```
-[定版回歸工具](v6_handoff_regression.cjs) 只在記憶體載入原始三份生成碼及修復後 runtime/install、新 discovery 模組（併入 Code3），核對原件、模組與 adapter mock 雜湊，執行11組189項。最新本機實際執行通過；不呼叫 GAS，不部署，不是全量回歸工具。未來模組變更會觸發雜湊守衛；需要重新生成對應版本 runtime 並驗證變更影響與必要全量回歸，而非繞過守衛。
+[定版回歸工具](v6_handoff_regression.cjs) 只在記憶體載入原始三份生成碼及修復後 runtime/install、新 discovery 模組（併入 Code3），核對原件、模組與 adapter mock 雜湊，執行13組217項。最新本機實際執行通過；不呼叫 GAS，不部署，不是全量回歸工具。未來模組變更會觸發雜湊守衛；需要重新生成對應版本 runtime 並驗證變更影響與必要全量回歸，而非繞過守衛。
 
 ## 下個有效施工點
-B02 下一步是完成真實來源盤點、V3 路由與3份既有 exact sources 的重疊協調、一次性可驗證的私人 discovery policy 生成及安裝器 provisioning/binding。現有排程已能從 cfg.privateDiscovery02 的固定 SHA/大小/ID 政策，在沒有手動 carrier 的情況下逐一生成並持久化更新；缺綁定時預設不啟動。實際泛用新專案容器尚未確認；不得捏造來源或讓整個私人 Drive 成為公開來源。真實政策、正式 package generator 納入新模組、舊安裝檢查點相容性、政策撤回或失效的安全恢復、與手動更新及後續 scoped publication 的相容性均仍有缺口。已驗證兩個 V3 工作區的私有 metadata sample 可重用（保存在 owner-only 交付區），不需重做。再依 B04–B12 持續實作；完整即時歸檔及發布驗收不可用私人 proposal 或 mock 代替。
+B02 下一步：先修復 B02/B09 已重現的同名原生文件遺漏。兩個真實 Drive 同名而不同 ID 的文件造成4個 DESTINATION_CLAIM_REVIEW、兩者 native evidence 也未排程；必須以來源身分穩定保全兩份，不要求作者做機械性選擇、不決定 Canon。真實樣本、回歸腳本、輸出及未授權政策草稿存於 owner-only 交付區 V6_B02d_*；勿公開私人 ID/名稱。其後補完其他獨立創作根與 managed mirror 新原件判別、來源盤點及全庫自動路由。新 provision 程式在原16個 layout 與控制表完成後，接受已審核私人輸入 pin，建立獨立 policy carrier 並封存啟動設定；未給 pin 的新版 start 安全 HOLD。正式 package generator/OwnerConsole 尚未產出，最終升級須自動傳入 pin，不要要求作者自行配置。仍須實測 GAS、實際啟動 adapter、舊 checkpoint 續接、政策撤回與 stale proposal、共享/公開範圍和雙向發布，不可將私人模擬視為正式入庫。
 
 B04 不得破壞家庭現有主檔→Python/GitHub 工作流→Gemini 分卷→索引→Drive 鏡像鏈。已有29卷及導航，舊五冊是歷史快照。必須確認全部同源且可還原、持續更新與 V3 切換後不失效。不能把 V6 HTML 閱讀轉換等同既有 Markdown 分卷。
 B07：目前 provider defer 不代表已證明配額耗盡，也不能歸因 V3；保留 checkpoint 和冷卻防護，先檢查錯誤分類及服務呼叫，真實環境驗證列獨立門檻。
