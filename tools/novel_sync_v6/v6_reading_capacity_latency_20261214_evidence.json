@@ -1,0 +1,101 @@
+{
+  "sourceCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
+  "runId": 49133944620,
+  "offlineJob": 151143270987,
+  "familyJob": 151143271209,
+  "status": "OFFLINE_AND_LOCAL_BROWSER_VERIFIED_NOT_DEPLOYED",
+  "modules": 48,
+  "coreChecks": 2239,
+  "providerAdapterChecks": 17,
+  "totalWithAdapters": 2256,
+  "candidateSha256": "649afbdcb78e2c0db458f67f6abcc5a61d901a225fe81e1386620c7e8fce1af1",
+  "mainAtCI": "ec2f327a741428bd5377facb497670b4a57854cb",
+  "gitFiles": 5380,
+  "realReading": [
+    {
+      "tag": "largest-novel",
+      "bytes": 12120030,
+      "pages": 162,
+      "anchors": 1822
+    },
+    {
+      "tag": "family-master",
+      "bytes": 1642466,
+      "pages": 8,
+      "anchors": 0
+    },
+    {
+      "tag": "stored-conversation",
+      "bytes": 1684084,
+      "pages": 37,
+      "anchors": 1000,
+      "explicitRoleHeadings": 1000
+    },
+    {
+      "tag": "chapter-compilation",
+      "bytes": 367219,
+      "pages": 2,
+      "anchors": 14
+    }
+  ],
+  "realReadingExactBytes": true,
+  "browser": {
+    "checks": 6,
+    "viewports": [
+      1200,
+      390
+    ],
+    "categories": 3,
+    "domExact": true,
+    "overflow": false,
+    "screenshotsProduced": true,
+    "humanVisualInspection": false,
+    "cloudDestinationVerified": false
+  },
+  "family": {
+    "masterBytes": 1642466,
+    "volumes": 29,
+    "indexedFiles": 252,
+    "files": 32,
+    "destinationVerified": false
+  },
+  "driveTwoLevel": {
+    "rootItems": 120,
+    "rootFolders": 8,
+    "rootAbove20MiB": 2,
+    "rootMaxBinaryBytes": 56811757,
+    "rootComplete": true,
+    "childFoldersScanned": 8,
+    "completeChildFolders": 8,
+    "partialChildFolders": 0,
+    "errors": 0,
+    "uniqueItems": 207,
+    "folders": 32,
+    "nativeDocs": 44,
+    "knownBinarySizes": 123,
+    "above20MiB": 8,
+    "maxBinaryBytes": 66517777,
+    "deeperFoldersNotEnumerated": 24,
+    "fullLibrary": false,
+    "source": "Stingray read-only list_folder_page metadata; previous keyword/search sample was incomplete"
+  },
+  "rangeAudit": {
+    "additionalChecks": 4,
+    "rangeAndManifestNeverFullStage": true
+  },
+  "latency": {
+    "basis": "QUEUE_OBSERVED_NOT_SOURCE_EVENT",
+    "notMeasuredLive": true,
+    "provisionalTargetsMinutes": {
+      "idleRaw": 30,
+      "idleReadingIndex": 60,
+      "backlogRaw": 60
+    }
+  },
+  "remaining": [
+    "Real GAS deployment, trigger and quota/memory/latency measurement",
+    "Owner-only real Drive range archive and full target readback for oversize files; deeper folders and shared roster",
+    "Cloud page freshness, native large structured reading and independent AI retrieval",
+    "Full actual two-way event acceptance, B01-B12 release gates remain open"
+  ]
+}
