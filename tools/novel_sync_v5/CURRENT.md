@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第五十七批：新作品私人路由自動熱更新（現行施工停點）
+## 2026-12-13｜V6 第五十八批：核定文字雙向寫入接線及隔離啟停（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `962b6c34e718e155384bd19a59d9a0970a87ce8b`；固定源碼 `d9894a58443b93dac7efdf0b52f1bfe810b9aea4`、建置 `aa2a87de73c392e8af6d0440b176bf9aa1fb20a9`。45模組、1578258 UTF16 units、標準 Code.gs SHA256 `7af31a42bb7effaad5ac761bb4ee2c83e4de4ac006de438e583f09ef629b4e7e`。三分檔blob bb87ac63f4c44c14e1afafc63636e0f361817050 / 7bedc4b9fb6727668675a7ba4717d65ab69b12a5 / 9bafc8790aea982ef88bf69ee1bab586da21b4ad。V3正式、V6 PARTIAL、未部署、NT$0。
+
+- 原private migration所有autoDrive publicPlacementRequested=false，既有Git CAS writer、scope/claim/stage/screening尚未接上自動核定發布工作。現重用原獨立owner-only sealed NOVEL_V6_PUBLIC_SCOPE.json，僅在作者另行明確核定的scoped pilot內，精確比對route、source ID/父層/名稱、範圍、目的地、representation/MIME、deny、權利與screening批准，選出文字公開工作。此僅派工意圖，仍須原最終live證據、staged bytes、claim、衝突、expectedHeadOid及提交讀回。scope digest/revision納入工作fingerprint；撤銷或不匹配退回私人保全；待寫工作privateRead重新檢查該scope digest。圖片、二進位及NATIVE_DOCX companion仍私人，未當成文字公開。
+- 修正直接位於My Drive根層的核定exact file公開authority/live adapter被誤拒：claim index本來支援root child，現須驗證root ID、直接父層及明確file scope，不虛構資料夾祖先；根物件本身、移動或缺證據拒絕。
+- 作者明確執行的 novelV6EnableScopedPublication58()/novelV6DisableScopedPublication58() 接通隔離V6文字writer配置。啟用要求既有私人運行、單一自身trigger、無未處理lease、sealed scope頂層scopedRuntimeApproved=true、既有private autoDrive且非任意explicit public jobs、至少一個新鮮claim snapshot中合格文字工作、Git讀取成功。未驗證token真正寫入權限，啟用函式不提交Git。啟用暫停與public mode不相容的私人REVERSE_MATCH診斷lane；停用恢復私人配置及原lane，保留資料、trigger、V3。57私人route熱更新可在58 scoped mode繼續，不自行授予公開範圍。未正式切換、不得把隔離啟停當V3回退。
+- 原57批1794/1794重跑；新增12項scope/工作/啟停及3項根層authority/live adapter回歸；1809/1809通過。Git提交後再次讀回三分檔、四個變動模組與固定源碼逐字比對、真SHA256及1809/1809重驗。僅scope_authority.js、forward_git.js、install.gs、runtime.gs及verifier變更，41個其他runtime模組不變、45全保留、manifest相同。重用固定未變動生成模組，V8直接跑verifier及離線依賴，未執行Node CLI/真實GAS。
+- 部署指引 DEPLOY_PRIVATE_58.md（僅待最後授權的隔離啟停；不可現在要求作者安裝中間版）、證據 acceptance_58_scoped_publication.json 位於開發分支 tools/novel_sync_v6/isolated_build。未啟用任何真實scope、未設定token、未部署、未改Drive原件、正式V3、trigger、小說Canon、OAuth、公開授權。
+- 剩餘收尾：核定圖片/二進位公開入庫接線、全核定範圍閱讀更新接線、實際雲端端到端驗收（含同一作品雙向/衝突、容量、全庫差分）及正式切換/回退。原release gate仍不授權正式切換。文字公開工作已接上既有writer候選，不必再從頭開發；不將離線測試或隔離設定視為已正式雙向同步。原22/157待核仍需實際資料處理。不得任意刪依賴、擴張無關功能或提前啟用公開寫入。
+
+## 2026-12-13｜V6 第五十七批：新作品私人路由自動熱更新（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `be5790e2fe68fe39da3d2cc641146d3fcc2cc90f`；固定源碼 `6439a04b9538278c3fe5c0becae607575e5b5e5a`、建置 `834dcbc4043746943f114eb7d1c7a22f8394bb7e`。45模組、1560125 UTF16 units、標準 Code.gs SHA256 `ad0035b68721212bb1b9bf8956cce997a3a69e9dba9f2ba8f3a2b307a4f560d1`。三分檔blob 88197821b95407aefc7f654254b064a5c304b060 / 1b6fe4206a5ccf61af9807d6cdafdf2a07a067a1 / 5877d0829a0398d8942c93e0ce7535180e7a4f91。V3正式、V6 PARTIAL、未部署、NT$0。
 
