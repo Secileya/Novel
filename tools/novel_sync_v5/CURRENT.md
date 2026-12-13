@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第六十三批：共享清冊與私人路由隔離、membership變更復原（現行施工停點）
+## 2026-12-13｜V6 第六十四批：同步效率、跨lane限流與清冊續跑（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `1eda7307ab0f1bd1a2291ccbfab3dd42b5f1978d`；固定源碼 `d5e45ad1209ca1284ae7385dbc53a4c0a6a3617f`、建置 `6353a0cad6318f03097167177a7e892d92e0867a`。45模組、1657541 UTF16 units、標準 Code.gs SHA256 `50176616fd6646759e4c58405f885e4f313d0f0956173f252495e730dd64ecdc`；三分檔blob 323af1a658b6f55f876dd74f8d1b9b204b694c47 / bdd2829bffecb14d5c30965af6a8b624a244b72e / 25d57537f69ce2e4a66d3b422e3bda238621e13c。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
+
+- 最終私人啟動config自動配置inventoryBatchSize=4；同一已核驗store session內最多四個user清冊步驟，逐步commit/readback。達LIVE完整、無變更、RESCAN_REQUIRED、配置變動或budget停止即結束，下輪從已提交cursor續跑。初始化/idle觀察也算step，不保證四頁或四倍效能。
+- 跨lane持久logical cooldown：Drive/Blob共GOOGLE、HTTP Fetch共FETCH；僅觀測到rate/quota response才寫入，deadline單調不縮短，已知冷卻時避免重複呼叫。429、原403條件及帶Retry-After的503；reserve前檢查需求服務。Fetch冷卻可繼續metadata-only工作。保留原逐lane budget/readback reserve；非官方quota數據，Fetch保守合併Google/GitHub，manual隔離入口仍獨立budget。
+- 同invocation內重用已驗證固定控制檔bytes，僅相同sealed binding、live SHA256/version/name相符才用；仍重查owner-only ACL、位置與前後checksum。缺SHA完整讀取、無跨invocation信任。精確DRIVE override阻止對應自動RAW閱讀索引，與dispatch優先序一致。
+- 基線1895/1895，初版1913/1913，最終1917/1917（新增21項效率及1項閱讀優先序）；實際inventory store/ledger mock在中途defer後從已持久化cursor續跑，覆蓋root/deep及replay新增檔；checksum race、ACL撤銷、缺checksum均測試。提交後再跑完整驗證並比對四變動模組（isolation_budget.js、runtime.gs、native_reading.gs、install.gs），其他41未改、0刪除、manifest一致。V8離線/mock，非Node CLI/GAS；不聲稱真實provider吞吐。
+- 驗收 acceptance_64_runtime_efficiency.json、DEPLOY_PRIVATE_64.md 位於開發分支 tools/novel_sync_v6/isolated_build。實際配額、capacity、共享內容保全、GLOBAL gate及全庫差分仍未驗收，22/157未結案。V3、作者原件、正式trigger、Canon、OAuth/public權限未變。
+- 下一步集中65批：雙向／閱讀共同運行、衝突與剩餘共享保全，核對private/public試行互斥狀態及具體待核；66批正式切換/回退、自動配置，67批統一安裝包及全系統查漏，必要時才追加修復。真實部署仍最後一次，不要求作者安裝中間版。完整同步及閱讀品質硬閘門未通過。
+
+## 2026-12-13｜V6 第六十三批：共享清冊與私人路由隔離、membership變更復原（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `d6204bf48745f56c688d24ac432b82162fb0d6ca`；固定源碼 `43aa12f1bd93e8a5893d6c4f7bb9fea0e7d0966b`、建置 `dbf4dbdf0d087a34651f7cff279d4982d9f48113`。45模組、1643318 UTF16 units、標準 Code.gs SHA256 `1c15b9d6aba81df6525f14c7e968608e62fdc4077aedd081b7abe8741164ed91`；三分檔blob bb4b782bc749cd626bf536016e4d3fe0efed8144 / 89a7e42f1489b1f784ac2b094b31d302d978eaba / cb01673521e83e101f6c80eecaaff74043c9bcc2。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
 
