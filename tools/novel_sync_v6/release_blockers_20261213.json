@@ -397,6 +397,25 @@
           "remaining": [
             "Real account capacity, live generation and navigation"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "REAL_LEGACY_SOURCE_CONTENT_RESTORE_VERIFIED_WRONG_DESTINATION",
+          "cacheHead": "698d7c71f3ee76158ea2b400a497e2596ee2af35",
+          "masterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+          "masterBytes": 1642466,
+          "volumes": 29,
+          "volumePayloadsExact": true,
+          "allByteRangesContiguous": true,
+          "reconstructedMasterByteExact": true,
+          "readmeExactWrappedPayload": true,
+          "navigationNativeTextReconstructedToPinnedBlob": true,
+          "correctFamilyDestinationVerified": false,
+          "v6GeneratedDestinationVerified": false,
+          "remaining": [
+            "Correct private family generation placement and atomic navigation",
+            "Actual V6 GAS generation and current readback, capacity, V3 independence"
+          ]
         }
       ]
     },
@@ -869,7 +888,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_ROOT_AND_PINNED_RECONCILIATION_VERIFIED_TARGET_GAPS_OPEN",
+      "status": "IN_PROGRESS_FRESH_GAP_READBACK_41_RECOVERABLE_PLACEMENT_OPEN",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1103,6 +1122,56 @@
             "Classify remaining private source candidates and shared authority; do not publish by metadata/hash alone",
             "Actual V6 GAS transfer, full exact destination and AI readback"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "FRESH_PINNED_GAP_READBACK_VERIFIED_NOT_REPAIRED",
+          "cacheHead": "698d7c71f3ee76158ea2b400a497e2596ee2af35",
+          "cacheTree": "c657a14c6c2f3ca23c7d8cbcbe5e634a276e5fa1",
+          "stateUpdatedAt": "2026-12-13T18:59:27.432Z",
+          "pinned": {
+            "files": 5431,
+            "mappedSameSha": 5329,
+            "unmapped": 79,
+            "stale": 23,
+            "gaps": 102,
+            "errors": 378,
+            "candidates": 1612
+          },
+          "laterObservedMain": "af1bb8d3a15fb78ed7ec3e239feac37d7083df89",
+          "incrementalComparison": {
+            "ahead": 2,
+            "modified": 1,
+            "added": 1,
+            "removed": 0,
+            "additionalGapAgainstSameState": 1,
+            "notFullLatestTreeScan": true
+          },
+          "readback": {
+            "staleMappedFilesDownloaded": 23,
+            "wrappedCurrentDespiteStaleMapping": 20,
+            "rawActuallyHistorical": 3,
+            "allFamilyGeneratedFilesRecoverable": 31,
+            "exactWrappedPayloads": 30,
+            "nativeTextReconstructedToExactBlob": 1,
+            "otherExactRawCandidates": 10,
+            "distinctGapsWithCurrentContent": 41,
+            "remainingWithoutCurrentContentWitness": 61,
+            "mappingsChanged": 0
+          },
+          "privateEvidence": {
+            "name": "V6_B11_20261214_fresh_gap_evidence_private.json",
+            "bytes": 33875,
+            "sha256": "02a303f2a70c7f1caa6665d5b2615511e397967ffc5b34c46ce272c63821f268",
+            "ownerOnly": true,
+            "uploadedChecksumVerified": true
+          },
+          "qualification": "Real read-only downloads; non-atomic snapshot; 30 strict wrapper header/payload SHA and size matches; native navigation recovered only after BOM/line ending/blank-line/terminal LF reconstruction, not raw exact. Family generation exists under an incorrect project mirror, not the required destination. Other exact raw candidates include duplicate-name ambiguity; do not adopt or overwrite automatically. Existing representation audit already distinguishes wrapped and native evidence. No V3 or main writes; no runtime deployment or new CI claim.",
+          "remaining": [
+            "61 pinned gap paths without current-content witness; newer delta adds one gap against same state",
+            "All 102 pinned mapping gaps require actual destination reconciliation, including 41 recoverable contents",
+            "Classify private/shared sources and run actual authorized V6 target/readback gates"
+          ]
         }
       ]
     },
@@ -1248,6 +1317,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Reuse verified root and reconciliation archive/readback receipts, do not rescan or repeat 63 source readbacks. Focus B11 on 103 current state mapping gaps, exact destination path aliases, remaining source routes and actual V6 runtime. Keep pinned snapshots independent of moving main."
+    "next": "Reuse owner-only fresh gap evidence; do not re-read unchanged 41 content witnesses or restart root. Reconcile 61 pinned gap paths without current-content witness, resolve duplicate/wrong-parent placement without adopting on hash alone, refresh moving head independently, classify private/shared scope; B04 actual V6 placement remains open."
   }
 }
