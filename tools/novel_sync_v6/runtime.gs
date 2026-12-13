@@ -701,7 +701,9 @@ function v6DiscoveryAnchorValid02(rule,root){
  const marked=typeof rule?.key==="string"&&rule.key.startsWith("auto02_");
  if(!marked)return rule?.discoveryAnchor===undefined;
  const a=rule.discoveryAnchor,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),name=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".");
- return rule.kind==="folder"&&rule.key==="auto02_"+rule.sourceId&&Array.isArray(a)&&a.length>=1&&a.length<=32&&new Set(a.map(x=>x?.id)).size===a.length&&a.every((x,n)=>x&&Object.keys(x).sort().join(",")==="id,name,parentId"&&id(x.id)&&x.id!==root&&name(x.name)&&id(x.parentId)&&x.parentId===(a[n+1]?.id||root))&&a[0].id===rule.sourceId&&a[0].name===rule.sourceName&&a[0].parentId===rule.parentId&&rule.destination.startsWith("小說/")&&rule.destination.includes("/Drive來源保全_非正史/")&&rule.edition==="unselected"&&rule.descendants==="preserve";
+ const file=rule.kind==="file"&&rule.format==="native_text"&&rule.descendants===undefined;
+ const folder=rule.kind==="folder"&&rule.format==="auto"&&rule.descendants==="preserve";
+ return (file||folder)&&rule.key==="auto02_"+rule.sourceId&&id(rule.sourceId)&&name(rule.sourceName)&&Array.isArray(a)&&a.length<=32&&new Set(a.map(x=>x?.id)).size===a.length&&a.every((x,n)=>x&&Object.keys(x).sort().join(",")==="id,name,parentId"&&id(x.id)&&x.id!==root&&name(x.name)&&id(x.parentId)&&x.parentId===(a[n+1]?.id||root))&&(file?(a[0]?.id||root)===rule.parentId&&!a.some(x=>x.id===rule.sourceId)&&rule.destination.endsWith("/"+rule.sourceName+".txt"):a.length>=1&&a[0].id===rule.sourceId&&a[0].name===rule.sourceName&&a[0].parentId===rule.parentId)&&rule.destination.startsWith("小說/")&&rule.destination.includes("/Drive來源保全_非正史/")&&rule.edition==="unselected";
 }
 function v6DiscoveryDerivedName02(name){return typeof name!=="string"||/閱讀分卷|衍生閱讀|核驗清冊|同步維護|^NOVEL_V[56](?:_|$)/i.test(name);}
 function v6DiscoveredRouteCurrent02(core,rule,root,folders,source=null,artifactView=null){
@@ -709,6 +711,7 @@ function v6DiscoveredRouteCurrent02(core,rule,root,folders,source=null,artifactV
  if(!rule.key.startsWith("auto02_"))return true;
  const good=(m,folder)=>{const o=m?.originMeta||m,t=o?.tags||m?.appProperties||{};return m&&(!folder||m.mime==="application/vnd.google-apps.folder")&&o.ownedByMe===true&&o.shared===false&&o.trashed===false&&!m.driveId&&m.parents?.length===1&&!Object.keys(t).some(k=>/^novelV[56]/.test(k))&&!core.managedArtifact({...m,originMeta:{...o,tags:t}},artifactView)&&!v6DiscoveryDerivedName02(m.name);};
  if(!rule.discoveryAnchor.every(a=>{const f=folders[a.id];return good(f,true)&&f.id===a.id&&f.name===a.name&&f.parents[0]===a.parentId;}))return false;
+ if(rule.kind==="file")return !!(good(source,false)&&source.id===rule.sourceId&&source.name===rule.sourceName&&source.mime==="application/vnd.google-apps.document"&&source.parents[0]===rule.parentId);
  if(!source)return true;
  if(!good(source,false))return false;
  let k=source.parents[0];const seen=new Set([source.id]);while(k!==rule.sourceId){if(k===root||seen.has(k)||seen.size>=32||!good(folders[k],true)||folders[k].id!==k)return false;seen.add(k);k=folders[k].parents[0];}
