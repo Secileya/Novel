@@ -416,6 +416,18 @@
             "Correct private family generation placement and atomic navigation",
             "Actual V6 GAS generation and current readback, capacity, V3 independence"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "REAL_CI_GENERATION_MISMATCH_NEW_MAIN",
+          "candidateCommit": "3a428761a9dcb194c594ca9176a1e54f94df05fa",
+          "run": 49157507812,
+          "job": 151218370459,
+          "productionHead": "b33df3de4f5ab1a4a84d4ae51f5ffb7424d713ee",
+          "masterBlob": "67acdfa112d18df5eb702189d785f1b4e7cad613",
+          "navigationMasterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+          "error": "GENERATION_BYTES_MISMATCH",
+          "qualification": "Actual CI log and pinned main master/navigation/volume001 readback disagree. The prior verified 29 volumes remain valid for historical master only, not latest. No source changes or rerun claim; downstream family job checks skipped."
         }
       ]
     },
@@ -888,7 +900,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_68_PINNED_GAPS_39_CONTENT_WITNESSES_29_UNWITNESSED",
+      "status": "IN_PROGRESS_84_PINNED_GAPS_63_CONTENT_WITNESSES_21_UNWITNESSED",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1223,6 +1235,89 @@
             "379 legacy error records; distinguish current from historical and classify remaining source candidates/shared scope",
             "Actual isolated V6 GAS deployment and acceptance"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "LEGACY_READING_VOLUME_24_EXACT_RECOVERY_AND_SCOPE_DIAGNOSTICS",
+          "cacheHead": "08d8372b66a82cc289355bdd7f5f1ce54f7ce409",
+          "cacheTree": "18c1de9fb045382f098dd19f0eae014048593abf",
+          "stateUpdatedAt": "2026-12-13T20:04:25.822Z",
+          "forwardPassHead": "6d2c25535904b93867fe18ea56be87bb0082038b",
+          "pinned": {
+            "files": 5438,
+            "mappedSameSha": 5354,
+            "unmapped": 51,
+            "stale": 33,
+            "gaps": 84,
+            "errors": 379,
+            "candidates": 1614
+          },
+          "laterObservedMain": "687253879a781ec92a71b6eb3b3731593a7c0137",
+          "incrementalComparison": {
+            "ahead": 20,
+            "modified": 15,
+            "added": 5,
+            "removed": 0,
+            "notFullLatestTreeScan": true
+          },
+          "readback": {
+            "priorUnchangedGapContentWitnesses": 39,
+            "exactRecoveredAutomationSlices": 24,
+            "exactRecoveredBytes": 29519,
+            "legacyVolumeBytes": 117104,
+            "legacyVolumeRecords": 32,
+            "pinnedGapsWithContentWitness": 63,
+            "pinnedGapsWithoutContentWitness": 21,
+            "oldUnwitnessed": 5,
+            "newUnwitnessed": 16,
+            "mappingWrites": 0
+          },
+          "errorClassification": {
+            "sameShaMappingNotFreshByteReadback": 377,
+            "currentMappingGap": 1,
+            "pathNotInPinnedTree": 1,
+            "cleared": 0
+          },
+          "code": {
+            "commit": "3a428761a9dcb194c594ca9176a1e54f94df05fa",
+            "runtimeBlob": "c52a3c2e593e916a9a39c0ca4afc8cce56106f0c",
+            "focusedChecks": 14,
+            "ciRun": 49157507812,
+            "offlineJob": 151218370094,
+            "modules": 48,
+            "coreChecks": 2274,
+            "adapterChecks": 17,
+            "total": 2291,
+            "candidateSHA256": "ac794b3b0d6ad5098eefde729edc843ec28385920c3318bf377273b477560a7d",
+            "familyJob": 151218370459,
+            "familyJobConclusion": "failure",
+            "familyFailure": "GENERATION_BYTES_MISMATCH",
+            "familyProductionHead": "b33df3de4f5ab1a4a84d4ae51f5ffb7424d713ee"
+          },
+          "privateEvidence": [
+            {
+              "name": "V6_B11_20261214_legacy24_recovery_private.zip",
+              "bytes": 28556,
+              "sha256": "ff1552ca914ac4b9a99318c8333efb47be455ee58a4de09d2d8ce1481a9ef16b",
+              "ownerOnly": true,
+              "uploadedChecksumVerified": true,
+              "crcAndContentReadback": true
+            },
+            {
+              "name": "V6_B11_20261214_delta84_private.json",
+              "bytes": 186278,
+              "sha256": "691ff545bcb878386fa37596be936b8a2b56c3705e47d23a259df9ec30dca80c",
+              "ownerOnly": true,
+              "uploadedChecksumVerified": true
+            }
+          ],
+          "qualification": "All 24 previously unwitnessed automation records have exact path/index/size/Git blob matches from a historical owner-only reading volume, and independent ZIP reassembly readback. They were explicitly held by prepared mirror policy; no lifting of exclusions or automatic destination adoption. The policy diagnostic change preserves eligibility and sealed approvals; persistent discovery cache V2 distinguishes hold categories. Pinned state has an older forward pass than cache, and newer main keeps moving. 377 old errors align with current mapping SHA but do not establish successful physical readback. Core CI passes, family-chain CI independently fails on a real mismatched master/navigation source generation; following real large file and browser tests skipped. No main/V3 changes or public writes; no V6 live placement.",
+          "remaining": [
+            "21 pinned gaps still lack current content witness (5 older +16 newer).",
+            "All 84 mapping gaps require authorized destination verification, including 63 recoverable content witnesses.",
+            "377 same-SHA error records still require fresh byte/metadata verification, 1 current gap error and 1 candidate/path-not-in-tree error remain for review; 1614 source candidates.",
+            "Private review of excluded original records and derived backups; actual V6 GAS install/activation/cutover remains blocked."
+          ]
         }
       ]
     },
@@ -1368,6 +1463,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Reuse verified 28 raw receipts and 8 alternative mirror receipts plus 31 unchanged family witnesses; focus on 29 unwitnessed pinned paths, policy/exclusion vs omission, V3 error classification and actual V6 placement. Do not restart root inventory or publish private source paths. Keep B04 and B11 open."
+    "next": "Reuse 63 pinned content witnesses and private 24-record recovery ZIP; prioritize 5 persistent missing paths, distinguish the 16 moving-head additions/modifications, classify 379 errors without clearing them, and verify latest family generation after the independently running main generator completes. Inspect CI family-chain isolation so unrelated tests can run while retaining the failing family gate. Do not widen prepared mirror authority or restart root inventory. B04/B11 remain open."
   }
 }
