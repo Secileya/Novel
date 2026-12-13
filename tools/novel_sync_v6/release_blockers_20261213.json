@@ -287,10 +287,27 @@
     {
       "id": "B04",
       "title": "Authoritative master and generated volumes",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_REAL_MISMATCH_CONFIRMED",
       "closeWhen": "Preserve master bytes and new blob; verify existing family generator and source index pipeline or equivalent replacement; complete same-generation volume readback and latest navigation on Drive; historical volumes unchanged; never depend on V3 after cutover.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "mainCommit": "ffd4e38f0d040abd969ed054e4d22d31e4cb4cac",
+          "masterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+          "masterBytes": 1642466,
+          "volumeCount": 29,
+          "navigationBlob": "598d1ca34c3452fc9c4f36553559869b1f9fe80a",
+          "indexBlob": "c1908fe3ba28cfc902e8958eee988ec39190ed04",
+          "indexedFiles": 252,
+          "driveMasterObservedBytes": 1624293,
+          "driveNavigationSourceMasterBlob": "b97d6a577c6718724665e292e54bd9ab8aa02fa6",
+          "driveNavigationSourceBytes": 1623596,
+          "driveVolumeCount": 29,
+          "driveNavigationMime": "application/vnd.google-apps.document",
+          "status": "MIRROR_PENDING",
+          "cause": "Prepared V6 mirror scope excludes 05_Gemini generation and review46 lists all current volumes; current production Drive navigation references an older master; actual read-only observation, no V3 modification."
+        }
+      ]
     },
     {
       "id": "B05",
@@ -545,5 +562,18 @@
         }
       ]
     }
-  ]
+  ],
+  "integration": {
+    "sourceCommit": "b7ce5ad480861517ddfa5b057ba47e7b201d84ce",
+    "runId": 49128278383,
+    "jobId": 151125074352,
+    "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+    "modules": 46,
+    "groups": 105,
+    "coreChecks": 2125,
+    "providerAdapterMockChecks": 17,
+    "totalChecks": 2142,
+    "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
+    "releaseAuthorized": false
+  }
 }

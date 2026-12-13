@@ -1,0 +1,13 @@
+{
+  "sourceCommit": "b7ce5ad480861517ddfa5b057ba47e7b201d84ce",
+  "runId": 49128278383,
+  "jobId": 151125074352,
+  "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+  "modules": 46,
+  "groups": 105,
+  "coreChecks": 2125,
+  "providerAdapterMockChecks": 17,
+  "totalChecks": 2142,
+  "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
+  "releaseAuthorized": false
+}

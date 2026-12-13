@@ -26,3 +26,23 @@ jobs:
         run: |
           node --version
           node tools/novel_sync_v6/verify_candidate.cjs
+  family-chain:
+    if: github.ref == 'refs/heads/development/novel-sync-v6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read-only candidate checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read-only production source checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          path: production-source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify existing generator and exact committed family generation
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 production-source/tools/google_drive_mirror/test_family_reading_volumes.py
+          PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/audit_family_generation.py production-source

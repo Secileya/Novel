@@ -44,3 +44,7 @@ All newly discovered private native sources use a deterministic, injective sourc
 
 ## 真實同名來源重播
 重新從 Stingray Drive 讀取兩份同名原生 Docs，核對私人 owner-only ACL 與完整祖先鏈，兩份仍存在。實際現行規劃器重播得到4個獨立目的路徑、2個 native evidence 工作、2個閱讀 profile、0公開工作；另實際向 Drive 匯出4份 TXT/DOCX，逐份驗證大小、不同 SHA256、UTF-8、DOCX CRC/XML。為避免本機同名掛載互相覆寫，兩來源分開保全再驗證。先前29列資料原檔在 Drive 搜尋未找到，本次是新鮮但較小的獨立樣本；實際 version 欄位未由 connector 暴露，規劃重播使用模擬版本號。沒有寫入正式目標、沒有 GAS 或公開發布。v6_real_native_replay_evidence.json 僅含去識別統計。
+
+## 真實 CI 與 B04 定位
+獨立開發分支 CI run 49128278383、job 151125074352 已讀回成功：46模組、105組2125項核心回歸及17項 provider adapter mock，合計2142項。候選 SHA256 77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22。CI 不含任何部署或寫入主庫步驟。
+實際讀取 production main ffd4e38f0d040abd969ed054e4d22d31e4cb4cac 及 Drive：Git 主檔 1642466 bytes，29卷；Drive 主檔 1624293 bytes，導航仍指向舊 master blob b97d6a577c6718724665e292e54bd9ab8aa02fa6，判定 MIRROR_PENDING。另確認 prepared V6 排除整個 05_Gemini 目錄，review46 亦列舊29卷明細。這是 B04 必須修復的真實阻塞，不能單靠現存V3。新增唯讀 CI 核對現有 Python 生成器、全部分卷還原、完整 family index 與五冊歷史 pin；尚須讀回該 job 實際結果及完成 V6 代際同步。未更改 V3 或 main。
