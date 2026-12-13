@@ -1,6 +1,22 @@
 # V6 隔離建置候選｜未部署
 
-## 第五十七批｜新增核定作品的私人路由熱更新（現行隔離候選；未正式切換）
+## 第五十八批｜核定文字雙向寫入接線及獨立啟停（現行隔離候選；未正式切換）
+
+固定源碼 `d9894a58443b93dac7efdf0b52f1bfe810b9aea4`、建置 `aa2a87de73c392e8af6d0440b176bf9aa1fb20a9`、45模組、1578258 UTF16 units、標準 Code.gs SHA256 `7af31a42bb7effaad5ac761bb4ee2c83e4de4ac006de438e583f09ef629b4e7e`。
+
+| 分檔 | Git blob | UTF16 units |
+|---|---|---:|
+| Code1.gs | bb87ac63f4c44c14e1afafc63636e0f361817050 | 446418 |
+| Code2.gs | 7bedc4b9fb6727668675a7ba4717d65ab69b12a5 | 484422 |
+| Code3.gs | 9bafc8790aea982ef88bf69ee1bab586da21b4ad | 647678 |
+
+- 實查原private migration所有autoDrive規則固定publicPlacementRequested=false；既有Git CAS writer、scope/claim/stage/screening已存在，但核定公開scope與自動工作未接通。現重用原有獨立owner-only sealed `NOVEL_V6_PUBLIC_SCOPE.json`，只在隔離試運行經作者明確另行批准之後，依精確route、source ID/父層/名稱、範圍、目的地、MIME/representation、deny、權利與screening批准選出文字發布工作。這是排程意圖而非grant，寫入仍須既有最終live證據、原始位元組、衝突、expectedHeadOid與提交後讀回。scope revision/digest納入工作的fingerprint，撤銷/不匹配後退回私人保全；待寫工作在privateRead再查所選scope digest。圖片/二進位及NATIVE_DOCX companion仍私人保全，未假設文字regex可核定圖像權利。
+- 修正根層直接文件在公開control/authority被誤拒的情況。獨立claim index已接受root child；現在只有明確file scope及經驗證root ID/直接父層才能通過，不偽造資料夾祖先。root物件本身、搬移或缺root證據拒絕。
+- 新增作者明確執行的 `novelV6EnableScopedPublication58()`、`novelV6DisableScopedPublication58()`。啟用前要求原私人運行、單一自身trigger、無未處理lease、sealed scope頂層scopedRuntimeApproved=true、既有核定private autoDrive、不使用任意explicit public jobs、至少一個新鮮claim snapshot中合格文字工作及Git讀取成功。未檢驗token真正寫入權限，啟用函式不提交Git。啟用只切換該隔離V6的寫入配置，暫停與public mode不相容的私人REVERSE_MATCH診斷lane；停用恢復私人運行及該lane，保留原資料、trigger及V3。這不是正式切換或V3資料回退。58模式仍允許57私人新增route，控制本身不授予公開權限。
+- 原57批1794/1794重跑；新增12項scope/工作/啟停整合、3項根層authority/live adapter測試；1809/1809全部通過。Git提交後三分檔重新讀回，四個變動runtime模組逐字對照，SHA256與1809/1809重驗。四個runtime模組及verifier變更，其他41個不變，45模組全保留，manifest相同，0模組刪除。V8直接執行verifier，未跑Node CLI或真實Apps Script。
+- 證據 acceptance_58_scoped_publication.json；指引 DEPLOY_PRIVATE_58.md。未啟用任何真實scope、未設定token、未部署/執行GAS、未改正式V3/觸發器/Drive/Canon/OAuth/公開授權，額外NT$0。剩餘：核定圖片/二進位公開入庫、全核定範圍閱讀更新、實際雲端端到端驗收及正式切換/回退，現release gate仍不授權正式切換。
+
+## 第五十七批｜新增核定作品的私人路由熱更新（歷史隔離候選；未正式切換）
 
 固定源碼 `6439a04b9538278c3fe5c0becae607575e5b5e5a`、建置 `834dcbc4043746943f114eb7d1c7a22f8394bb7e`、45模組、1560125 UTF16 units、標準 Code.gs SHA256 `ad0035b68721212bb1b9bf8956cce997a3a69e9dba9f2ba8f3a2b307a4f560d1`。
 
