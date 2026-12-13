@@ -2,7 +2,17 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第五十六批：核定根層原生閱讀及有效私人控制防回流修復（現行施工停點）
+## 2026-12-13｜V6 第五十七批：新作品私人路由自動熱更新（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `be5790e2fe68fe39da3d2cc641146d3fcc2cc90f`；固定源碼 `6439a04b9538278c3fe5c0becae607575e5b5e5a`、建置 `834dcbc4043746943f114eb7d1c7a22f8394bb7e`。45模組、1560125 UTF16 units、標準 Code.gs SHA256 `ad0035b68721212bb1b9bf8956cce997a3a69e9dba9f2ba8f3a2b307a4f560d1`。三分檔blob 88197821b95407aefc7f654254b064a5c304b060 / 1b6fe4206a5ccf61af9807d6cdafdf2a07a067a1 / 5877d0829a0398d8942c93e0ce7535180e7a4f91。V3正式、V6 PARTIAL、未部署、NT$0。
+
+- 實查舊active reader只接受revision 2、原控制安裝要求空baseline及無觸發器；即使同步器已有規則式新章發現，也無法在安裝後增加核定新作品。現於既有install.gs及runtime.gs實作append-only私人熱更新，重用現有INVENTORY輪轉、規則核心、自動DRIVE/NATIVE dispatcher、原子active pointer及私人讀回。AI於現行owner-only active控制資料夾提供唯一 `NOVEL_V6_PRIVATE_ROUTE_UPDATE.json`，核對現行revision及兩digest後新增精確文件或資料夾路由。新兩份控制全文驗證才一起切換，舊控制及初始receipt保留；既有私人autoDrive/autoNative僅repin路由revision，鏡像政策和其他配置不變。後續新增章節依同一核定資料夾規則自動產生工作，不需要再次部署或新增trigger。
+- 僅限已核定私有來源；檢查實際source ID、名稱、父層、owner-only權限、祖先及來源/目的重疊。每request最多20條及64KiB；失敗/不明祖先/修改中request留review、原配置保留，正常inventory繼續；同一carrier ID後續更新、同內容重跑不重複。已接受carrier與初始控制ID加入共用排除。暫不支持修改/撤銷既有規則、公開授權或publicWritesEnabled=true時的熱更新，不能稱正式雙向控制已完成。未部署，未實際建立私有carrier或控制文件，connector無法直接讀Script Properties，須由未來真實health及同步結果驗證active。
+- 原56批1771/1771重新執行，新增23項包含原dispatcher依新folder規則辨識121章、連續兩次更新、單pointer切換、舊政策保留、重跑/中斷無重複、權限/重疊/來源及竄改拒絕。新1794/1794，提交後三分檔再次讀回、兩變動模組與源碼逐字核對、真SHA256及1794/1794再驗。源碼只變install.gs、runtime.gs及verifier；43個其他runtime模組不變、45模組全保留、manifest相同。重用固定未變動生成模組，V8直接執行verifier及既有離線依賴，未跑Node CLI或真實GAS。
+- 部署說明 DEPLOY_PRIVATE_57.md（含AI維護private carrier格式、狀態與限制）、證據 acceptance_57_private_route_refresh.json 位於開發分支 tools/novel_sync_v6/isolated_build，前版保留。未修改Drive原件、正式V3、正式觸發器、小說Canon、OAuth、公開授權。作者無需部署中間版。
+- 剩餘收尾：正式公開雙向授權及其可維護控制/切換接線、全核定範圍閱讀更新接線、真實雲端驗收及安全回退。新作品私人路由熱更新候選已實作，不重做同一功能；仍不等同GitHub正式入庫。22/157歷史待核、全庫差分及實際閱讀主要為實際資料/驗收工作，不以測試數量當完成比例，不刪既有依賴或擴張無關架構。
+
+## 2026-12-13｜V6 第五十六批：核定根層原生閱讀及有效私人控制防回流修復（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `65933066edc8ae72fa6ba642ebacd8df3f180086`；固定源碼 `74329820b757990a24a8d24672fe5393629c97fd`、建置 `cb3c1e9aa3936be2e053c26827caa5fb6f37ac5f`。45模組、1536091 UTF16 units、標準 Code.gs SHA256 `fc242310e7fef1b8ff5a49e10b4cfa1817aba615e6a8ec20cdb58a403df2dae1`。三分檔blob 190252adc39d20bd5d9cf9f4d9dafbeadf93ae04 / 1055921a8d8c39b0859806f48b3f26c8a2e30d2c / a8f9c3c3bd8b05b852d5b25a8579c8ed06cecf76。V3正式、V6 PARTIAL、未部署、NT$0。
 
