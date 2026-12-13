@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source c934463b8d9162cbfe9ec77431aa5a816c9fe0f1. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source d5e45ad1209ca1284ae7385dbc53a4c0a6a3617f. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -2461,9 +2461,9 @@ function v6SharedBudget64(props){
  const read=lane=>{const n=Number(props.getProperty(key(lane))||0);if(!Number.isSafeInteger(n)||n<0)throw Error("V6_BUDGET_RETRY_STATE");return n;};
  return {read,write:(lane,until)=>{if(!Number.isSafeInteger(until)||until<0)throw Error("V6_BUDGET_RETRY_DEADLINE");const k=key(lane),v=String(Math.max(read(lane),until));props.setProperty(k,v);if(props.getProperty(k)!==v)throw Error("V6_BUDGET_RETRY_READBACK");}};
 }
-function v6RuntimeProviderWait64(shared,lane){
+function v6RuntimeProviderWait64(shared,lane,cfg=null){
  const google=shared.read("drive");
- return ["MIRROR","GITHUB_READING","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","ROUTE_NATIVE_READING","NATIVE_READING","READING_ENTRY","SHARED_COVERAGE","SHARED_PRESERVATION"].includes(lane)?Math.max(google,shared.read("fetch")):google;
+ return (cfg?.privatePreservationMarginBytes!==undefined&&["DRIVE","NATIVE"].includes(lane)||["MIRROR","GITHUB_READING","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","ROUTE_NATIVE_READING","NATIVE_READING","READING_ENTRY","SHARED_COVERAGE","SHARED_PRESERVATION"].includes(lane))?Math.max(google,shared.read("fetch")):google;
 }
 function v6InventoryBatchLimit64(cfg){
  const n=cfg.inventoryBatchSize===undefined?1:cfg.inventoryBatchSize;
@@ -2518,7 +2518,7 @@ function testV6RuntimeEfficiency64(){
  const mk=()=>NovelV5Budget.create(()=>now,()=>local,t=>local=t,limits,shared),a=mk();
  try{a.call("fetch",()=>++fetches);a.http(429,{"Retry-After":"120"});}catch(e){ok("observed HTTP cooldown propagated",e.v5Deferred&&e.retryAt===121000&&shared.read("fetch")===121000);}
  local=0;const b=mk();ok("another lane cannot hit blocked fetch but metadata can proceed",fails(()=>b.call("fetch",()=>++fetches))&&b.call("drive",()=>true)&&fetches===1);
- ok("scheduler skips only fetch-dependent work during fetch cooldown",v6RuntimeProviderWait64(shared,"MIRROR")===121000&&v6RuntimeProviderWait64(shared,"INVENTORY")===0);
+ ok("scheduler skips only fetch-dependent work during fetch cooldown",v6RuntimeProviderWait64(shared,"MIRROR")===121000&&v6RuntimeProviderWait64(shared,"INVENTORY")===0&&v6RuntimeProviderWait64(shared,"DRIVE",{privatePreservationMarginBytes:1})===121000);
  ok("reserve blocks before mutation when required fetch unavailable",fails(()=>b.reserve({fetch:1,drive:2},1000)));
  now=121001;local=0;ok("cooldown expiry permits fetch again",mk().call("fetch",()=>++fetches)===2);
  const d=mk();try{d.call("drive",()=>{throw Error("daily quota exceeded")});}catch(e){ok("Drive quota protects all Google lanes",e.v5Deferred&&shared.read("blob")===now+3600000&&v6RuntimeProviderWait64(shared,"INVENTORY")===now+3600000);}
@@ -2531,12 +2531,25 @@ function testV6RuntimeEfficiency64(){
  f=inv();f.changeAt=2;r=v6InventoryBatch64(f.env,4);ok("revocation stops remaining pages",r.status==="INVENTORY_BATCH_INPUT_CHANGED"&&r.inventoryBatch.committedSteps===2&&f.i===2);
  f=inv();f.env.step=()=>({status:"NO_CHANGE",phase:"LIVE",revision:8,metadataCoverage:"USER_SCOPE_LIST_AND_REPLAY_COMPLETE"});r=v6InventoryBatch64(f.env,4);ok("idle inventory never polls four times",r.inventoryBatch.committedSteps===1&&f.res===1);
  ok("batch limit bounded, health metrics redacted",fails(()=>v6InventoryBatchLimit64({inventoryBatchSize:5}))&&v6SafeInventoryBatch64({limit:4,committedSteps:5})===null&&v6SafeInventoryBatch64({limit:4,committedSteps:3,secret:"x"}).secret===undefined);
- const H="a".repeat(64),binding={writerId:"w",folderId:"folder",fileId:"file",ownerApproved:true,digest:H,bytes:2},folder={id:"folder",mimeType:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false,version:"1"},file={id:"file",name:"policy",mimeType:"application/json",parents:["folder"],ownedByMe:true,shared:false,trashed:false,version:"2",size:"2",sha256Checksum:H},cache=new Map();let reads=0,acl=0,allowed=true,after=false;
- const io={held:()=>true,writerId:()=>"w",meta:k=>k==="file"?{...file,...(after&&acl%4===2?{sha256Checksum:"b".repeat(64)}:{})}:{...folder},ownerOnly:()=>{acl++;return allowed;},read:()=>{reads++;return {text:"{}",bytes:2,digest:H};},digestText:()=>H};
+ const H="a".repeat(64),binding={writerId:"w",folderId:"folder",fileId:"file",ownerApproved:true,digest:H,bytes:2},folder={id:"folder",mimeType:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false,version:"1"},file={id:"file",name:"policy",mimeType:"application/json",parents:["folder"],ownedByMe:true,shared:false,trashed:false,version:"2",size:"2",sha256Checksum:H},cache=new Map();let reads=0,acl=0,allowed=true,after=false,metas=0;
+ const io={held:()=>true,writerId:()=>"w",meta:k=>k==="file"?{...file,...(after&&++metas===2?{sha256Checksum:"b".repeat(64)}:{})}:{...folder},ownerOnly:()=>{acl++;return allowed;},read:()=>{reads++;return {text:"{}",bytes:2,digest:H};},digestText:()=>H};
  v6FixedControlCachedRead64(io,binding,cache);v6FixedControlCachedRead64(io,binding,cache);ok("same sealed control uses one byte read and checks ACL every observation",reads===1&&acl===8);
  file.version="3";v6FixedControlCachedRead64(io,binding,cache);ok("new version requires fresh bytes even when hash unchanged",reads===2);
  delete file.sha256Checksum;v6FixedControlCachedRead64(io,binding,cache);v6FixedControlCachedRead64(io,binding,cache);ok("missing provider checksum always reads bytes",reads===4);
  allowed=false;ok("revoked ACL cannot use cache",fails(()=>v6FixedControlCachedRead64(io,binding,cache))&&reads===4);
+ allowed=true;file.sha256Checksum=H;v6FixedControlCachedRead64(io,binding,cache);const oldReads=reads;after=true;metas=0;
+ ok("checksum changing during cached observation is rejected",fails(()=>v6FixedControlCachedRead64(io,binding,cache))&&reads===oldReads);
+ // Exercise the real inventory store, adapter and ledger across a deferred
+ // multi-page pass; the next invocation must recover the persisted cursor.
+ const S=NovelV5Store,L=NovelV5Ledger,R=createRuleInventory(NovelV5Drive,createRuleCore()),heads=new Map(),objects=new Map();let seq=0,locked=false;
+ const digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const storage={digest,lock:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,JSON.parse(JSON.stringify(v))),put:(scope,v)=>{const id="o"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)};
+ const item=(id,parent)=>({id,version:"1",name:id+".txt",mime:"text/plain",parents:[parent]}),seen=[];
+ const provider={start:()=>"c0",list:(scope,c)=>{seen.push(c);return c===null?{items:[item("rootFile","root")],next:"p2"}:{items:[item("deepFile","deep")],next:null};},changes:(scope,c)=>({items:[item("newFile","root")],next:null,final:"c1"})};
+ const run=stop=>NovelV5InventoryRuntime.withStore(S,storage,store=>{let calls=0;return v6InventoryBatch64({current:()=>true,reserve:()=>{if(++calls===stop){const e=Error("budget");e.v5Deferred=true;throw e;}},step:()=>{const x=R.tick(L,store,provider,"user","epoch"),h=store.loadHeader().state;return {status:x.status||"INVENTORY_PAGE_COMMITTED",phase:h.phase,revision:h.revision,metadataCoverage:h.phase==="LIVE"&&h.complete?"USER_SCOPE_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE"};}},4);});
+ const first=run(3);ok("real store persists first list page before interruption",first.status==="INVENTORY_BATCH_DEFERRED"&&first.inventoryBatch.committedSteps===2&&first.phase==="LIST"&&seen.length===1);
+ const second=run(0),state=NovelV5InventoryRuntime.withStore(S,storage,store=>store.load().state,true);
+ ok("real store resumes second list page and replay without missing root/deep/new files",second.phase==="LIVE"&&second.inventoryBatch.committedSteps===2&&state.complete===true&&["rootFile","deepFile","newFile"].every(k=>state.rows[k]?.id===k)&&seen.length===2&&seen[1]==="p2");
  return out;
 }
 
@@ -2615,7 +2628,7 @@ function novelV6RuntimeTick(){
  if(nativeSetup&&(nativeSetup.schema!==1||nativeSetup.next!==4))return {status:"NATIVE_SETUP_REQUIRED",overall:"PARTIAL"};
  if(!v6ReadingSetupReady(cfg,JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")))return {status:"READING_SETUP_REQUIRED",overall:"PARTIAL"};
  const shared=v6SharedBudget64(props);
- const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,providerWait:k=>v6RuntimeProviderWait64(shared,k),current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
+ const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,providerWait:k=>v6RuntimeProviderWait64(shared,k,cfg),current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
   const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80},shared);
   if(novelV5ActiveBudget_)throw Error("V6_RUNTIME_NESTED_BUDGET");
