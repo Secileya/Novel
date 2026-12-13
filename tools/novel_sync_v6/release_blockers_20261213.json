@@ -25,10 +25,30 @@
     {
       "id": "B03",
       "title": "Consistent formats",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_OFFLINE_PATCH_VERIFIED",
       "closeWhen": "Same safe original formats across approved projects, including PNG/JPEG/WebP and supported office/text formats; separate raw preservation from reading/publication; test unknown formats and deny rules.",
-      "fixCommit": null,
-      "evidence": []
+      "fixCommit": "2b974bbd1340f977acb763334dcf87827daf9e18",
+      "evidence": [
+        {
+          "environment": "Node VM; actual three generated runtime parts with targeted install.gs patch",
+          "groups": 9,
+          "testsPassed": 155,
+          "newTests": 4,
+          "checks": [
+            "15 common original extensions identical across two approved projects",
+            "existing zip grants retained, pinned review unchanged",
+            "unknown projects, sensitive paths, derived volumes, executable files still held",
+            "20 MiB and symlink guards retained",
+            "installation, capacity, review and route refresh regression"
+          ],
+          "remaining": [
+            "Drive input format coverage and unknown-format preservation",
+            "new-project root discovery B01",
+            "real deployment and readback",
+            "existing runtime control upgrade compatibility"
+          ]
+        }
+      ]
     },
     {
       "id": "B04",
