@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "batch": 56,
+  "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+  "source": "74329820b757990a24a8d24672fe5393629c97fd",
+  "previousCandidate": "8ddce7d473c92d0f9aa2b67117a29bec7d7ac863",
+  "previousCodeSha256": "803949b35d58277661f5e430f4e1a460f5094e3858ab60e5c0e653ab4e587448",
+  "codeSha256": "fc242310e7fef1b8ff5a49e10b4cfa1817aba615e6a8ec20cdb58a403df2dae1",
+  "modules": 45,
+  "utf16Units": 1536091,
+  "previousTests": 1762,
+  "tests": 1771,
+  "changedSuites": {
+    "auto": 20,
+    "nativeReadingFollowOwners": 26
+  },
+  "generatedParts": [
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code1.gs",
+      "sha": "190252adc39d20bd5d9cf9f4d9dafbeadf93ae04",
+      "units": 444814
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code2.gs",
+      "sha": "1055921a8d8c39b0859806f48b3f26c8a2e30d2c",
+      "units": 479536
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code3.gs",
+      "sha": "a8f9c3c3bd8b05b852d5b25a8579c8ed06cecf76",
+      "units": 612001
+    }
+  ],
+  "fixes": [
+    "Explicitly approved native Docs at My Drive root can follow current versions; root itself and managed folder children stay blocked.",
+    "Active immutable private route and job control IDs are excluded alongside original installer bindings, including when moved; invalid active receipt fails closed. Publication adapter uses same exclusions."
+  ],
+  "notLive": [
+    "Apps Script",
+    "real Drive/GitHub publication",
+    "full library audit",
+    "V3 cutover"
+  ],
+  "deletedRuntimeModules": 0,
+  "method": "Reused unchanged pinned generated modules, replaced three modules from committed source; V8 executed full verifier with existing audit dependencies."
+}

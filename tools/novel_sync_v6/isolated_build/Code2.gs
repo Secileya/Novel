@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 8ea5e5959a85d153f5fd40869b09952bfcd8d3ce. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 74329820b757990a24a8d24672fe5393629c97fd. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -2813,7 +2813,18 @@ function v6RuntimeSelectJob(jobs,old,digest){
 function v6RuntimeExcludedIds(b,inv,props){
  const e=new Set([b.transfer.folderId,b.transfer.journalFolderId,b.placement.mirrorId,b.placement.journalFolderId,inv.folderId]);
  for(const prop of ["NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_LEGACY_INDEX_BINDING","NOVEL_V6_SHARED_PRESERVATION_CONTROL_BINDING","NOVEL_V6_SYNTHETIC_FIXTURE_BINDING"]){const v=JSON.parse(props.getProperty(prop)||"null");if(v)for(const k of [v.fileId,v.folderId,v.controlFolderId])if(k)e.add(k);}
- const carrier=JSON.parse(props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)||"null")?.reviewCarrier;if(carrier){if(carrier.digest!==V6_REVIEW46_PIN.digest||carrier.bytes!==V6_REVIEW46_PIN.bytes||!v6SharedFileId(carrier.folderId)||!v6SharedFileId(carrier.fileId))throw Error("V6_REVIEW_CARRIER_EXCLUSION");e.add(carrier.folderId);e.add(carrier.fileId);}
+ // The base control properties stay pinned to the installer. Active controls
+ // live at different immutable IDs, which must also be excluded by identity
+ // even if a control is moved outside its original managed folder.
+ const active=props.getProperty(V6_PRIVATE_CONTROL_ACTIVE);
+ if(active){
+  for(const name of ["NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_RUNTIME_JOBS_BINDING"]){
+   const w=v6EffectivePrivateControl(props,name,b.placement.writerId);
+   if(!w.active||!w.current())throw Error("V6_RUNTIME_ACTIVE_CONTROL_CHANGED");
+   for(const k of [w.binding.fileId,w.binding.folderId,w.binding.controlFolderId])if(k)e.add(k);
+  }
+ }
+ const carrier=JSON.parse(active||"null")?.reviewCarrier;if(carrier){if(carrier.digest!==V6_REVIEW46_PIN.digest||carrier.bytes!==V6_REVIEW46_PIN.bytes||!v6SharedFileId(carrier.folderId)||!v6SharedFileId(carrier.fileId))throw Error("V6_REVIEW_CARRIER_EXCLUSION");e.add(carrier.folderId);e.add(carrier.fileId);}
  for(const v of [inv.v6NativeBinding,inv.v6NativeEvidenceBinding,inv.v6ReadingBinding])if(v)for(const k of [v.folderId,v.journalFolderId])if(k)e.add(k);
  return [...e];
 }
@@ -2871,6 +2882,20 @@ function testV6AutomaticJobs(){
  ok("incomplete inventory not treated as full",fail(()=>plan({...snapshot,ledger:{...ledger,complete:false}})));
  ok("new shared drive holds automatic source authority",fail(()=>plan({...snapshot,observed:{...snapshot.observed,sharedRosterEmpty:false}})));
  ok("private control ancestor excluded",plan(snapshot,policy,["src"]).jobs.length===0);
+ const bind={transfer:{folderId:"raw",journalFolderId:"tj"},placement:{writerId:"writer",mirrorId:"mirror",journalFolderId:"pj"}},inv={folderId:"inventory"};
+ const baseR={folderId:"control",fileId:"oldroute"},baseJ={folderId:"control",fileId:"oldjobs"};
+ const activeRoute={writerId:"writer",folderId:"newfolder",controlFolderId:"newfolder",fileId:"newroute",bytes:20,digest:"a".repeat(64),ownerApproved:true};
+ const activeJobs={...activeRoute,fileId:"newjobs"};delete activeJobs.controlFolderId;
+ const active={schema:1,writerId:"writer",rootId:"root",setupPin:"b".repeat(64),parentFolderId:"control",route:activeRoute,jobs:activeJobs,routeSeal:{writerId:"writer",fileId:"newroute",controlFolderId:"newfolder",revision:2,digest:activeRoute.digest},publicWritesAuthorized:false};
+ const pending={schema:1,next:3,setupPin:active.setupPin,ids:["newfolder","newroute","newjobs"]},propsMap=new Map([["NOVEL_V6_ROUTE_TABLE_BINDING",JSON.stringify(baseR)],["NOVEL_V6_RUNTIME_JOBS_BINDING",JSON.stringify(baseJ)],[V6_PRIVATE_CONTROL_ACTIVE,JSON.stringify(active)],[V6_PRIVATE_CONTROL_PENDING,JSON.stringify(pending)]]),props={getProperty:k=>propsMap.get(k)||null};
+ const denied=v6RuntimeExcludedIds(bind,inv,props);
+ ok("both base and current immutable control IDs are excluded",["control","oldroute","oldjobs","newfolder","newroute","newjobs"].every(k=>denied.includes(k))&&!denied.includes("root"));
+ const moved={...snapshot,ledger:{...ledger,rows:{...rows,doc:source("newroute","121_章.txt")}}};delete moved.ledger.rows.doc;moved.ledger.rows.newroute=source("newroute","121_章.txt");
+ ok("even a moved active control cannot enter automatic transfer",plan(moved,policy,denied).jobs.length===0);
+ propsMap.set(V6_PRIVATE_CONTROL_PENDING,JSON.stringify({...pending,next:2}));
+ ok("unverified active control receipt fails closed",fail(()=>v6RuntimeExcludedIds(bind,inv,props)));
+ propsMap.delete(V6_PRIVATE_CONTROL_ACTIVE);propsMap.delete(V6_PRIVATE_CONTROL_PENDING);
+ ok("baseline-only control exclusion still supported",v6RuntimeExcludedIds(bind,inv,props).includes("oldroute")&&!v6RuntimeExcludedIds(bind,inv,props).includes("newroute"));
  ok("managed artifact cannot enter work",plan({...snapshot,ledger:{...ledger,rows:{...rows,doc:{...rows.doc,originMeta:{...rows.doc.originMeta,tags:{novelV6Writer:"writer"}}}}}}).jobs.length===0);
  ok("same chapter collision held",plan({...snapshot,ledger:{...ledger,rows:{...rows,other:source("other","121_另一章.txt")}}}).jobs.length===0);
  const d="a".repeat(64),first=v6RuntimeSelectJob(p.jobs,null,d),second=v6RuntimeSelectJob([...p.jobs,sourceJob("aaa")],{digest:d,lastKey:first.lastKey},d);
