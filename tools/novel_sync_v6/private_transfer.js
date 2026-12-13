@@ -43,7 +43,10 @@ function createV6PrivateTransfer(){
     }
     if(existing.status==="PRIVATE_VERIFIED")fail("V6_VERIFIED_OBJECT_MISSING");
    }
-   if(r.method==="DOWNLOAD"&&(!/^[0-9]+$/.test(String(before.size))||Number(before.size)>b.maxBytes))return {status:"RAW_SIZE_REVIEW",overall:"PARTIAL"};
+   if(r.method==="DOWNLOAD"&&(!/^[0-9]+$/.test(String(before.size))||Number(before.size)>b.maxBytes)){
+    if(!existing&&typeof io.readRange==="function"&&Number.isSafeInteger(Number(before.size))&&Number(before.size)>b.maxBytes)return v6RawRangeStep05(io,b,job,ctl,before,r,key,same);
+    return {status:"RAW_SIZE_REVIEW",overall:"PARTIAL"};
+   }
    io.reserve("SOURCE_READ");
    const bytes=io.readSource(before,r,b);
    if(!bytes||!Number.isSafeInteger(bytes.length)||bytes.length>b.maxBytes)return {status:"REPRESENTATION_SIZE_REVIEW",overall:"PARTIAL"};
@@ -113,3 +116,64 @@ function runV6PrivateTransferTests(make,policy){
  return results;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6PrivateTransfer,runV6PrivateTransferTests};if(require.main===module)console.log(JSON.stringify(runV6PrivateTransferTests(createV6PrivateTransfer,require('./format_policy.js').createV6FormatPolicy())));}
+
+/* B05: lossless binary range preservation, separate from ordinary full-file
+ * receipts. Each range has a durable reserved ID and immediate byte readback.
+ * Immutable contiguous prefix; no full-file placement or publication claim.
+ * Fixed 4 MiB maximum per range, bounded 4096 ranges per source version. */
+function v6RawRangeStep05(io,b,job,ctl,before,rep,baseKey,same){
+ const n=Number(before.size),step=Math.min(b.maxBytes,4*1024*1024),count=Math.ceil(n/step),hex=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
+ const out=(status,x={})=>({status,overall:"PARTIAL",authority:"PRIVATE_RANGE_ARCHIVE_ONLY",destinationLocationVerified:false,fullFileReadbackVerified:false,...x});
+ if(!Number.isSafeInteger(n)||n<=b.maxBytes||!Number.isSafeInteger(step)||step<1||count>4096||rep.key!=="RAW"||rep.method!=="DOWNLOAD"||before.mime.startsWith("application/vnd.google-apps."))return out("RAW_RANGE_SIZE_REVIEW");
+ const key=i=>io.digestText(JSON.stringify(["V6_RAW_RANGE_05",baseKey,n,step,i])),spec=i=>({index:i,start:i*step,end:Math.min(n,(i+1)*step),key:key(i)});
+ const check=(j,i)=>{const q=spec(i);if(!j||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(j.status)||j.key!==q.key||j.rangeBaseKey!==baseKey||j.sourceId!==job.sourceId||j.sourceVersion!==job.sourceVersion||j.representation!=="RAW_RANGE"||j.originalMime!==rep.mime||j.path!==rep.path||j.mime!=="application/octet-stream"||j.name!=="V6_RANGE_"+q.key+".bin"||j.rangeIndex!==i||j.rangeStart!==q.start||j.rangeEnd!==q.end||j.rangeTotal!==n||j.rangeStep!==step||j.bytes!==q.end-q.start||!hex(j.sha256)||!hex(j.prefixSha256)||!id(j.objectId)||[before.id,b.folderId,b.rootId].includes(j.objectId)||j.status==="PRIVATE_VERIFIED"&&!ver(j.destinationVersion))throw Error("V6_RANGE_JOURNAL");return j;};
+ const get=i=>{const j=io.getJournal(key(i));return j?check(j,i):null;};
+ // Only a verified prefix can advance. Binary search keeps large jobs bounded.
+ let lo=0,hi=count;while(lo<hi){const m=Math.floor((lo+hi)/2),j=get(m);if(j?.status==="PRIVATE_VERIFIED")lo=m+1;else hi=m;}
+ const i=lo,prior=i?get(i-1):null;
+ if(i&&prior?.status!=="PRIVATE_VERIFIED")throw Error("V6_RANGE_PREFIX");
+ const current=()=>{const c=io.control(job.sourceId,b);return c?.privateApproved===true&&c.revision===ctl.revision&&c.unclassifiedPrivateApproved===ctl.unclassifiedPrivateApproved&&JSON.stringify(c.route)===JSON.stringify(ctl.route)&&io.checkBinding(b)&&same(before,io.meta(job.sourceId));};
+ const readback=j=>{const o=io.readPrivate(j.objectId,b);if(!o)return null;const m=o.meta;
+  if(m.id!==j.objectId||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.name!==j.name||m.mime!==j.mime||JSON.stringify(m.parents)!==JSON.stringify([b.folderId])||m.appProperties?.novelV6Intent!==j.key||m.appProperties?.novelV6Writer!==b.writerId||!ver(m.version)||j.destinationVersion&&j.destinationVersion!==m.version||o.bytes.length!==j.bytes||io.digestBytes(o.bytes)!==j.sha256)throw Error("V6_RANGE_READBACK");return m.version;};
+ const progress=(done,chain)=>out(done===count?"RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING":"RAW_RANGE_PROGRESS",{rangeProgress:{completed:done,total:count,sourceBytes:n,rangeBytes:step,chainSha256:chain,allRangesInitiallyReadback:done===count},currentSourceVerified:current()});
+ if(!current())return out("RAW_RANGE_SOURCE_CHANGED");
+ if(i===count){
+  if(!readback(prior))return out("RAW_RANGE_OBJECT_MISSING_REVIEW");
+  return progress(i,prior.prefixSha256);
+ }
+ const q=spec(i);if(!hex(q.key))throw Error("V6_RANGE_KEY");
+ let j=get(i);const previous=prior?.prefixSha256||baseKey;
+ const prefix=sha=>io.digestText(JSON.stringify([previous,q.start,q.end,sha]));
+ if(j){if(j.prefixSha256!==prefix(j.sha256))throw Error("V6_RANGE_CHAIN");const rev=readback(j);if(rev){io.putJournal(q.key,{...j,status:"PRIVATE_VERIFIED",destinationVersion:rev});return progress(i+1,j.prefixSha256);}}
+ io.reserve("SOURCE_READ");const bytes=io.readRange(before,q.start,q.end,n);
+ if(!bytes||bytes.length!==q.end-q.start||!current())return out("RAW_RANGE_SOURCE_CHANGED");
+ const sha=io.digestBytes(bytes);if(!hex(sha))throw Error("V6_RANGE_HASH");
+ if(j&&j.sha256!==sha)return out("RAW_RANGE_INTENT_BYTES_CHANGED_REVIEW");
+ if(!j){
+  const objectId=io.allocateId(b);if(!id(objectId)||[before.id,b.folderId,b.rootId].includes(objectId))throw Error("V6_RANGE_RESERVED_ID");
+  j={status:"WRITE_INTENT",key:q.key,sourceId:job.sourceId,sourceVersion:job.sourceVersion,representation:"RAW_RANGE",originalMime:rep.mime,mime:"application/octet-stream",path:rep.path,name:"V6_RANGE_"+q.key+".bin",objectId,sha256:sha,bytes:bytes.length,rangeBaseKey:baseKey,rangeIndex:i,rangeStart:q.start,rangeEnd:q.end,rangeTotal:n,rangeStep:step,prefixSha256:prefix(sha)};
+  io.putJournal(q.key,j);
+ }
+ if(!current())return out("RAW_RANGE_SOURCE_CHANGED");
+ io.reserve("WRITE_AND_READBACK");io.createPrivate(j,bytes,b);const rev=readback(j);
+ if(!rev)return out("RAW_RANGE_READBACK_PENDING");
+ io.putJournal(q.key,{...j,status:"PRIVATE_VERIFIED",destinationVersion:rev});return progress(i+1,j.prefixSha256);
+}
+function testV6RawRange05(){
+ const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n)},fail=f=>{try{f();return false}catch(_){return true}},digest=b=>{let h=2166136261;for(const x of b)h=Math.imul(h^x,16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},H=s=>digest(Array.from(s,c=>c.charCodeAt(0)));
+ function fixture(){
+  const b={writerId:"writer",rootId:"root",folderId:"private",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:4},job={sourceId:"source",sourceVersion:"1",representation:"RAW"},m={id:"source",name:"large.txt",version:"1",mime:"text/plain",size:"11",parents:["parent"],trashed:false,canDownload:true},route={status:"ROUTED",authority:"ROUTING_ONLY",path:"小說/作品/large.txt",representation:"RAW"},f={m,b,job,approved:true,raw:[0,1,2,3,4,5,6,7,8,9,255],rows:new Map(),objects:new Map(),writes:0,alloc:0,reads:0};
+  f.io={lock:fn=>fn(),checkBinding:()=>true,control:()=>({privateApproved:f.approved,revision:1,route}),meta:()=>({...m}),digestText:H,digestBytes:digest,getJournal:k=>f.rows.get(k),putJournal:(k,j)=>f.rows.set(k,JSON.parse(JSON.stringify(j))),allocateId:()=>"chunk"+(++f.alloc),reserve:()=>{},readRange:(m,a,z)=>{f.reads++;return f.raw.slice(a,z)},readSource:()=>{throw Error("unbounded read");},readPrivate:id=>f.objects.get(id)||null,createPrivate:(j,bytes)=>{f.writes++;f.objects.set(j.objectId,{meta:{id:j.objectId,version:"1",name:j.name,mime:j.mime,parents:["private"],ownedByMe:true,shared:false,trashed:false,appProperties:{novelV6Intent:j.key,novelV6Writer:"writer"}},bytes:bytes.slice()})}};
+  f.run=()=>createV6PrivateTransfer().step(createV6FormatPolicy(),f.io,b,job);return f;
+ }
+ let f=fixture(),x=f.run();ok("large source reaches bounded range preservation",x.status==="RAW_RANGE_PROGRESS"&&x.rangeProgress.completed===1&&f.writes===1&&f.reads===1);
+ f.run();x=f.run();ok("all exact ranges reconstruct original bytes",x.status==="RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING"&&x.rangeProgress.completed===3&&JSON.stringify([...f.objects.values()].flatMap(o=>o.bytes))===JSON.stringify(f.raw)&&!x.fullFileReadbackVerified&&!x.destinationLocationVerified);
+ x=f.run();ok("restart no duplicate ranges",x.rangeProgress.completed===3&&f.alloc===3&&f.writes===3);
+ f=fixture();let c=f.io.createPrivate;f.io.createPrivate=(...a)=>{c(...a);throw Error("lost");};ok("lost response leaves reserved chunk",fail(f.run)&&f.writes===1);f.io.createPrivate=c;x=f.run();ok("recover reserved bytes without another write",x.rangeProgress.completed===1&&f.writes===1&&f.alloc===1);
+ f=fixture();f.io.readRange=(...a)=>{f.m.version="2";return f.raw.slice(0,4)};ok("source version race blocks write",f.run().status==="RAW_RANGE_SOURCE_CHANGED"&&f.writes===0);
+ f=fixture();f.io.readRange=()=>{f.approved=false;return [0,1,2,3]};ok("revoked control blocks write",f.run().status==="RAW_RANGE_SOURCE_CHANGED"&&f.writes===0);
+ f=fixture();f.io.readRange=()=>[1,2];ok("partial range never recorded",f.run().status==="RAW_RANGE_SOURCE_CHANGED"&&f.rows.size===0);
+ f=fixture();f.run();f.run();f.run();f.objects.get("chunk3").bytes[0]=99;ok("last destination changed rejected",fail(f.run));
+ f=fixture();f.m.size="99999999";ok("unbounded range count remains explicit review",f.run().status==="RAW_RANGE_SIZE_REVIEW"&&f.reads===0);
+ return tests;
+}

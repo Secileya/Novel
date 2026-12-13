@@ -379,10 +379,52 @@
     {
       "id": "B05",
       "title": "Large file coverage",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_RANGE_ARCHIVE_OFFLINE_VERIFIED",
       "closeWhen": "Inventory actual lane-specific limits and rejected files; test exact thresholds and beyond; durable raw preservation or verified reference; bounded lossless reading pages, explicit pending status, no manual splitting.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "baseCommit": "8e061fe634f1e3e385bc8edf0128271f5b7384db",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "actualGit": {
+            "head": "b0480f45d7a7dbb788c4b99b776f5fea2bc13f45",
+            "tree": "d1aa9ff3db6854406c4170fb9778f53ea15a4817",
+            "completeRecursiveTree": true,
+            "novelBlobs": 5376,
+            "bytes": 500228411,
+            "above4MiB": 4,
+            "above8MiB": 3,
+            "above10MiB": 1,
+            "above20MiB": 0,
+            "largestBytes": 12120030
+          },
+          "tests": {
+            "ranges": 10,
+            "transport": 6,
+            "existing": 25
+          },
+          "limits": {
+            "privateRawMiB": 20,
+            "gitMirrorMiB": 20,
+            "byteAuditDefaultMiB": 4,
+            "byteAuditMaximumMiB": 8,
+            "nativeExportProviderMB": 10,
+            "urlFetchResponseProviderMB": 50,
+            "rangeMiB": 4,
+            "rangeCountMax": 4096
+          },
+          "remaining": [
+            "Range destination full re-verification and reconstructable owner-facing manifest; not a complete file or project placement",
+            "Native export above provider limit and shared/Git large originals",
+            "Actual Drive inventory and live HTTP 206 verification",
+            "4 real Git sources exceed default byte audit; 3 exceed maximum"
+          ],
+          "sources": [
+            "https://developers.google.com/workspace/drive/api/guides/manage-downloads",
+            "https://developers.google.com/apps-script/guides/services/quotas"
+          ]
+        }
+      ]
     },
     {
       "id": "B06",

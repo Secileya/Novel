@@ -57,6 +57,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  }
  if(modules.includes("novel_sync_v6/notice.gs"))tests.notice06="testV6Notices06()";
  if(modules.includes("novel_sync_v6/family_generation.gs")){tests.familyGeneration04="testV6FamilyPlan04()";tests.familyPlacement04="testV6FamilyPlacementPlan04()";}
+ if(modules.includes("novel_sync_v6/family_generation.gs")){tests.rawRange05="testV6RawRange05()";tests.rangeTransport05="testV6RangeTransport05()";}
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}

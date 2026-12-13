@@ -61,3 +61,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## 最新實際整合核驗（48 模組）
 候選 42ee0f500b288e106ab21f28a5e6228418bc6e20：CI run 49130068490 兩個 job 151130842426/151130842651 都成功並讀回原始 log。核心 2172 項、額外 provider adapter mock 17 項，共 2189；候選 SHA256 5314685df981b46beebea1bf0206ded55c1224a53781051fad54b4298814d5b5。另既有 Python splitter 五項通過。真實 main 3a5b3e0191fa59cc826798c26e563d6b0924181e：1,642,466 bytes 主檔、29 卷、252 索引、歷史五冊原 pin；32 個代際檔案 exact source plan。新代際摘要使用固定 tuple，避免 checkpoint canonical key 重排；實際 placement adapter 加 durable journal mock，測試 restart、導航寫入後回應遺失、不明額外物件／版本變更拒絕、撤權與錯 bytes 禁寫。所有測試仍屬未部署候選，不是目的 Drive 驗收。B04 剩餘 fresh capacity／效率、真實 GAS 排程與完整 Drive 目標、可見最新導航；B06、B07 等仍需實際環境，B01–B12 均未關閉。請沿現有台帳繼續，不使用舊 67 批包作新版，不要求重裝，不碰 V3 或 main。
+
+## B05 大檔案第一階段
+真實 main b0480f45d7a7dbb788c4b99b776f5fea2bc13f45 完整 Git tree 5,376個小說 blob / 500,228,411 bytes，4個超4MiB、3個超8MiB、1個超10MiB、0個超20MiB。既有 audit 4/8MiB 低於 raw/mirror 20MiB。新增實際私有 RAW transfer 大檔 range 分支：4MiB 以內單次、206及精確 Content-Range、耐久保留ID、分塊讀回、丟失回應續接、來源版本與核准變更阻斷，普通完整原件證據與公開權限不升格。range 進度續排，終點仍為 RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING。焦點 10+6項及既有 25項回歸通過。尚欠完整 manifest/全量重驗、native/shared/Git 大檔路線、實際 GAS 與目標驗收。見 v6_large_file_evidence.json。

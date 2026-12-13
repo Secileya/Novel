@@ -45,6 +45,14 @@ function createV6GasPrivateIO(s,control,journal,budget){
   }
   return get(url,false,r.method==="EXPORT"?"SOURCE_EXPORT":"SOURCE_DOWNLOAD").getContent();
  }
+ function readRange(m,start,end,total){
+  if(!m||!id(m.id)||m.canDownload!==true||m.trashed!==false||m.mime.startsWith("application/vnd.google-apps.")||Number(m.size)!==total||![start,end,total].every(Number.isSafeInteger)||start<0||end<=start||end>total||end-start>4*1024*1024)throw Error("V6_RANGE_INPUT");
+  const response=call("fetch",()=>s.fetch(root+encodeURIComponent(m.id)+"?alt=media&supportsAllDrives=true",{method:"get",headers:{Authorization:"Bearer "+s.token(),Range:"bytes="+start+"-"+(end-1),"Accept-Encoding":"identity"},muteHttpExceptions:true,followRedirects:false}),"SOURCE_DOWNLOAD");
+  const status=response.getResponseCode(),headers=response.getAllHeaders();budget.http(status,headers,null,"SOURCE_DOWNLOAD");
+  const normalized={};for(const k of Object.keys(headers||{})){const name=k.toLowerCase();if(Object.prototype.hasOwnProperty.call(normalized,name))throw Error("V6_RANGE_HEADER");normalized[name]=headers[k];}
+  if(status!==206||normalized["content-range"]!=="bytes "+start+"-"+(end-1)+"/"+total||normalized["content-encoding"]!==undefined&&normalized["content-encoding"]!=="identity")throw Error("V6_RANGE_RESPONSE");
+  const bytes=response.getContent();if(bytes.length!==end-start)throw Error("V6_RANGE_RESPONSE_LENGTH");return bytes;
+ }
  function readPrivate(k,b){
   let before=metadata(k,true);if(!before)return null;
   if(before.id!==k||before.ownedByMe!==true||before.shared!==false||before.trashed!==false||before.driveId||!Array.isArray(before.parents)||before.parents.length!==1||before.parents[0]!==b.folderId||before.canDownload!==true||!/^[0-9]+$/.test(String(before.size))||Number(before.size)>b.maxBytes||before.mime.startsWith("application/vnd.google-apps."))throw Error("V6_PRIVATE_READ_GUARD");
@@ -73,7 +81,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   if(lane==="SOURCE_READ")budget.reserve({fetch:2},1000);
   else if(lane==="WRITE_AND_READBACK")budget.reserve({fetch:10,drive:1},3000);
   else throw Error("V6_RESERVE_LANE");
- },readSource,readPrivate,createPrivate,allocateId};
+ },readSource,readRange,readPrivate,createPrivate,allocateId};
 }
 
 function novelV6GasPrivateIO_(control,journal,budget){
@@ -126,3 +134,17 @@ function runV6GasPrivateIOTests(make){
  return result;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports={createV6GasPrivateIO,runV6GasPrivateIOTests};if(require.main===module)console.log(JSON.stringify(runV6GasPrivateIOTests(createV6GasPrivateIO)));}
+
+function testV6RangeTransport05(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=f=>{try{f();return false}catch(_){return true}};
+ const m={id:"file",mime:"image/png",size:"8",trashed:false,canDownload:true};
+ let code=206,headers={"Content-Range":"bytes 2-5/8"},bytes=[2,3,4,5],calls=0,request=null;
+ const io=createV6GasPrivateIO({scriptId:()=>"writer",token:()=>"synthetic",fetch:(u,o)=>{calls++;request=o;return {getResponseCode:()=>code,getAllHeaders:()=>headers,getContent:()=>bytes};}},{},{},{call:(l,f)=>f(),http:()=>{}});
+ ok("exact 206 content range and no redirect",io.readRange(m,2,6,8).length===4&&request.headers.Range==="bytes=2-5"&&request.followRedirects===false);
+ code=200;ok("server ignoring range fails closed",fail(()=>io.readRange(m,2,6,8)));
+ code=206;headers={"Content-Range":"bytes 2-5/9"};ok("wrong total refused",fail(()=>io.readRange(m,2,6,8)));
+ headers={"Content-Range":"bytes 2-5/8","Content-Encoding":"gzip"};ok("encoded range refused",fail(()=>io.readRange(m,2,6,8)));
+ headers={"Content-Range":"bytes 2-5/8"};bytes=[2,3];ok("short body refused",fail(()=>io.readRange(m,2,6,8)));
+ const before=calls;ok("native export never range downloaded",fail(()=>io.readRange({...m,mime:"application/vnd.google-apps.document"},2,6,8))&&calls===before);
+ return out;
+}
