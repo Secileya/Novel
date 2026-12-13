@@ -2,7 +2,18 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第六十二批：GitHub獨立公開閱讀pilot及固定入口中斷隔離候選（現行施工停點）
+## 2026-12-13｜V6 第六十三批：共享清冊與私人路由隔離、membership變更復原（現行施工停點）
+
+開發分支 development/novel-sync-v6 HEAD `d6204bf48745f56c688d24ac432b82162fb0d6ca`；固定源碼 `43aa12f1bd93e8a5893d6c4f7bb9fea0e7d0966b`、建置 `dbf4dbdf0d087a34651f7cff279d4982d9f48113`。45模組、1643318 UTF16 units、標準 Code.gs SHA256 `1c15b9d6aba81df6525f14c7e968608e62fdc4077aedd081b7abe8741164ed91`；三分檔blob bb4b782bc749cd626bf536016e4d3fe0efed8144 / 89a7e42f1489b1f784ac2b094b31d302d978eaba / cb01673521e83e101f6c80eecaaff74043c9bcc2。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
+
+- 將非空共享roster與私人自有來源分離：完整user清冊/有界完整roster/terminal replay之後，明示PRIVATE_USER observation；私人投影不改原清冊、排除共享/非owner/trashed及不明父鏈，保留碰撞、來源版本、unknown managed copy、權限閘門。非空roster絕不轉為GLOBAL claim，公開請求降private；嚴格公開writer及完整稽核仍要求GLOBAL，未聲稱共享已完整。
+- DRIVE/NATIVE/ROUTE_NATIVE_READING/READING_ENTRY已接線；raw live父鏈再核對owner/private。安裝plan預置sharedMetadataApproved/sharedVisibilityApproved兩旗標，最終私人啟動自動加入SHARED_INVENTORY及SHARED_VISIBILITY既有分開scope清冊，不需人工填共享drive ID；僅metadata，不自動授權共享內容保全、公開或來源採用。
+- user rosterRefreshRequired latch不再永久卡住：保留舊rows、標RESCAN_REQUIRED，下一輪新epoch完整list/replay，不以poll清除完整性閘門。共享unknown copy、非完整清冊、截斷roster、變更及不確定父鏈仍保守hold。
+- 重跑1878/1878，新增17項共享非空私人隔離/公開拒絕/完整性/碰撞/原清冊不變/復原/安裝排程測試，提交後1895/1895。初次新fixture列數誤計已修正為10並補原清冊canonical比較。五變動模組（V6開發樹內的兩個歷史路徑adapter及runtime.gs、native_reading.gs、install.gs）逐字讀回；其餘40不變、manifest不變，0刪除。V8離線，非Node CLI/GAS；60批完整源碼重建證據保留。
+- 驗收 acceptance_63_private_shared_isolation.json、DEPLOY_PRIVATE_63.md 在開發分支 tools/novel_sync_v6/isolated_build。實際共享metadata/content、配額、雲端寫入未驗證；共享內容仍需獨立核定及保全控制，非空roster GLOBAL gate/全庫差分尚未結案。22/157未減少。V3、作者原件、正式trigger、Canon、OAuth/public權限未變。
+- 下一步集中配額/吞吐、批次與中斷恢復（64），之後共同運行/雙向衝突與剩餘共享保全（65）、正式切換回退與自動配置（66）、統一安裝包/全系統查漏（67，必要時再修復）。不以批次或測試數量代替最終硬閘門；作者無須部署中間版。
+
+## 2026-12-13｜V6 第六十二批：GitHub獨立公開閱讀pilot及固定入口中斷隔離候選（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `138aa40e3f8ef06ca953ec3f9a4ac63e74b53f22`；固定源碼 `4d4f81129079c8bbcecfa6473b3df430975c4358`、建置 `21f948d9121f46c2c14447522ccf70c7e0955b01`。45模組、1633857 UTF16 units、標準 Code.gs SHA256 `ffd533ab72898d31afb5c32d892c74ac08ecdbd2731b9b1fb3e563bab64fdfd5`；三分檔blob 1cdb65b0df9a4af6fd588db19224bf57b8f0e739 / 70d1ef365cde0c9f2ead47bd63267f807bf28e1d / a80d50189c6afa1b0f2f0fccf4b54e63d33af015。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
 
