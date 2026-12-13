@@ -1,6 +1,21 @@
 # V6 隔離建置候選｜未部署
 
-## 第五十八批｜核定文字雙向寫入接線及獨立啟停（現行隔離候選；未正式切換）
+## 第五十九批｜圖片及非文字精確核定入庫接線（現行隔離候選；未正式切換）
+
+固定源碼 `ec7598296c14b1d27cdd64614cefd6d77a3fdd61`、建置 `c2382d8f3f57a3e9f8f4aab02b916dc764229de5`、45模組、1588550 UTF16 units、標準 Code.gs SHA256 `13422b102508e8a0331c30ae7725c2a83fbd09c1aa08e19a1d6886e685bae80a`。
+
+| 分檔 | Git blob | UTF16 units |
+|---|---|---:|
+| Code1.gs | 13baabfffcf2ecc35d4b82eba8f6eebe0abf2020 | 456270 |
+| Code2.gs | 8b4f68d6ef70d1570062bc09ac1a3c407923e1dc | 484862 |
+| Code3.gs | 6d23386899ed83f26d15f93e52cd147b51ec2a59 | 647678 |
+
+- 重用第58批獨立scope、原自動路由dispatcher、私人stage、claim、EXACT_REVIEW placement及CAS writer。在scope allow rule加入可選exactBinaryReviews清單，逐項精確鎖定source ID/version、目的path、representation、MIME、bytes、SHA256及四項內容/隱私/第三方權利/metadata已核定。支援既有路由/格式規則允許的RAW圖像、PDF、Office、ZIP與octet-stream，以及native DOCX companion；不拓寬路由原本允許的副檔名、ZIP opt-in或章節格式。已核定非文字工作由既有排程選取；實際stage bytes再次讀回與SHA256一致才給原有EXACT_REVIEW grant。不把圖片交給文字regex，也不把格式診斷視為內容、隱私、權利審查。
+- 此次選擇非文字精確版本核定，而非整個資料夾內未來任意二進位內容自動公開。對話AI可依真實來源及作者授權維護同一私有scope檔新revision；新增或改版的非文字原件仍可按私人規則自動保全，公開入庫須先核定該版本/bytes。Google Docs原生匯出若重新匯出位元組改變，原核定即不適用；需核對實際stage，不猜測hash。明確deny、撤銷、來源改版、重複核定、錯路徑、不同bytes及原衝突安全規則均保留。未核定二進位不自行發grant；原文字政策不受影響。
+- 原58批1809/1809重跑，新增14項包括合成PNG位元組與native DOCX測試資料經實際路由/dispatcher/live grant接線、原claim、撤銷、改版、錯hash、隱私及衝突批准；1823/1823。提交後三分檔讀回，兩修改模組逐字比對，SHA256及1823/1823重驗。兩個runtime模組及verifier變更，43個其他模組不變、45全保留、manifest相同、0模組刪除。V8直接執行verifier及離線依賴，未跑Node CLI或真實GAS。合成測試不是可渲染真實PNG/DOCX，未實際寫入GitHub小說資料或核定私人原件。
+- 證據 acceptance_59_exact_binary_publication.json；指引 DEPLOY_PRIVATE_59.md。V3仍正式、V6 PARTIAL、未部署；無真實scope/trigger/Drive原件/Canon/OAuth變更，NT$0。剩餘：全核定範圍閱讀更新接線、實際資料及雲端端到端驗收、正式切換與回退；真實binary核定與輸出穩定性仍待驗。
+
+## 第五十八批｜核定文字雙向寫入接線及獨立啟停（歷史隔離候選；未正式切換）
 
 固定源碼 `d9894a58443b93dac7efdf0b52f1bfe810b9aea4`、建置 `aa2a87de73c392e8af6d0440b176bf9aa1fb20a9`、45模組、1578258 UTF16 units、標準 Code.gs SHA256 `7af31a42bb7effaad5ac761bb4ee2c83e4de4ac006de438e583f09ef629b4e7e`。
 
