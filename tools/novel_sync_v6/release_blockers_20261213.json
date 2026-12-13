@@ -9,10 +9,42 @@
     {
       "id": "B01",
       "title": "Novel root discovery",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_OFFLINE_PATCH_VERIFIED",
       "closeWhen": "Approved root discovers new projects and chapters without per-project manual grants; exclude secrets/tools/history/derived artifacts; reject collisions.",
-      "fixCommit": null,
-      "evidence": []
+      "fixCommit": "86a429e9ea7a495f53146a64e3950274a8ecc94a",
+      "evidence": [
+        {
+          "environment": "Node VM with pinned three runtime parts and B03+B01 patches",
+          "runtimeCommit": "3be7fc9342e02837de6d9a45c5849f887d944fbb",
+          "runtimeBlob": "6fe0971e443e07e5f0cf04b1cd9cfdc03e425138",
+          "installBlob": "785bb502e742d411f42198dee3d28be3d05cf457",
+          "groups": 8,
+          "testsPassed": 148,
+          "newOrUpdatedB01Checks": 7,
+          "realTree": {
+            "commit": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+            "entries": 5399,
+            "existingJobsUnchanged": 5144,
+            "held": 222,
+            "simulatedNewProjectSafeFilesAccepted": 3,
+            "simulatedUnsafeOrOutsideFilesAccepted": 0
+          },
+          "checks": [
+            "root discovery for new projects only, explicit policies prevail",
+            "no widening of publication authority",
+            "pinned historical input cannot supply root grants",
+            "incomplete/duplicate tree rejected",
+            "capacity preflight and runtime revalidation use the same resolver",
+            "common format support for new projects"
+          ],
+          "remaining": [
+            "Drive-origin new project discovery and routing B02",
+            "review and release broader reserved-root classification",
+            "control upgrade compatibility",
+            "live GAS execution and private readback; no full cutover"
+          ]
+        }
+      ]
     },
     {
       "id": "B02",
