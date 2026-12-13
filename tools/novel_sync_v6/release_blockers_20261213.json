@@ -49,9 +49,9 @@
     {
       "id": "B02",
       "title": "Drive source routing",
-      "status": "IN_PROGRESS_DISCOVERY_AND_EXECUTION_GUARDS_VERIFIED",
+      "status": "IN_PROGRESS_SCHEDULED_REFRESH_MOCK_VERIFIED",
       "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
-      "fixCommit": "b51eaf150bfa521398f74f9a239293aa9b312c2e",
+      "fixCommit": "3a8ce26212c9b4fe74f9ad7cc382112c108f304a",
       "evidence": [
         {
           "date": "2026-12-13",
@@ -108,6 +108,36 @@
             "real metadata sample rerun with new modules exactly matches prior six private jobs"
           ],
           "qualification": "Node VM tests exercise pure guards and actual job planners; live grant calls not executed against GAS. No automatic discovery policy carrier or scheduler integration yet. No live deployment."
+        },
+        {
+          "date": "2026-12-13",
+          "runtimeBlob": "40bf3df8d2e1de3e386e2be08f9b3644ae02c6b2",
+          "installBlob": "d3ca2c61d4c7aa57116e4d596ee1dc50f889c0e7",
+          "plannerBlob": "08ece8666837c4073e00a24767ff52126cd06c90",
+          "runnerBlob": "aae4a39e6ec835effd112c75ca13d16900b21d54",
+          "adapterMockBlob": "58d200115d37ebe8ea9aa597cb17608c20d5504a",
+          "environment": "Node vm, original pinned 3 generated source files, patched runtime/install, new planner appended inside Code3; actual INVENTORY dispatch and refresh adapter executed with mocked Drive/Properties/ACL and verified-snapshot reader",
+          "groups": 11,
+          "checksPassed": 189,
+          "newChecks": 24,
+          "checks": [
+            "explicit immutable owner-only discovery policy binding required; not enabled by default",
+            "actual inventory lane invokes auto discovery when no manual carrier exists",
+            "one request pinned before allocation; existing sealed route/jobs transaction reused",
+            "second project discovered without manual refresh carrier",
+            "lost create response and restart resume same reserved IDs, no duplicate objects",
+            "modified or shared policy and changed source ancestor denied",
+            "no publication grants; competing manual channel held",
+            "real two-workspace metadata simulation still 2 routes, 6 jobs, no public jobs"
+          ],
+          "remaining": [
+            "Create and verify actual full-scope policy and installer provisioning/binding without asking owner to configure each route; no real policy active now",
+            "Inventory remaining source roots and reconcile all V3 rules/exact source collisions; generic Drive new-project container still unverified",
+            "Integrate new module in final official package generator (focused runner now loads within Code3) and verify existing install checkpoint compatibility",
+            "Review scheduling cost and recovery of stale/withdrawn proposal, including explicit manual/automatic channel migration; current guard holds conflicting channels instead of replacing them",
+            "Evaluate compatibility with scoped publication pilot; this automatic discovery binding currently requires private-only runtime",
+            "Verify full ancestry, real GAS readback, correct project destinations and dual sync authorization; no actual cloud sync or cutover"
+          ]
         }
       ]
     },
