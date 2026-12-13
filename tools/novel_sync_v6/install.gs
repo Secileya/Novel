@@ -77,6 +77,10 @@ function v6InstallPhasePlan(S,plan,state,progress){
  if(phase==="READY")return {ready:true};
  throw Error("V6_INSTALL_PHASE");
 }
+// A read-only GitHub token is documented pre-install input, not runtime state.
+function v6InstallFreshPropertyNames(keys,retry){
+ return Array.isArray(keys)&&typeof retry==="string"&&keys.every(k=>k===retry||k==="NOVEL_V6_GITHUB_TOKEN");
+}
 function novelV6InstallPrivateStep(){
  const props=PropertiesService.getScriptProperties(),S=NovelV5Store,key="NOVEL_V6_INSTALL_STATE",retry="NOVEL_V6_INSTALL_RETRY",writer=ScriptApp.getScriptId(),read=k=>JSON.parse(props.getProperty(k)||"null"),idle=()=>!ScriptApp.getProjectTriggers().length&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
  if(!idle()||novelV5ActiveBudget_)throw Error("V6_INSTALL_NOT_IDLE");
@@ -104,7 +108,7 @@ function novelV6InstallPrivateStep(){
    const v=novelV5Call_("drive",()=>Drive.Files.create(m,obj.body===null?null:Utilities.newBlob(obj.body,obj.mime),{fields:"id"}));
    if(!v||v.id!==obj.id)throw Error("V6_INSTALL_CREATE_ID");
   }
-  const env={writer:()=>writer,root,digest,idle,read:()=>read(key),write,fresh:()=>Object.keys(props.getProperties()).every(k=>k===retry),allocate:count=>novelV5Call_("drive",()=>Drive.Files.generateIds({count,space:"drive",type:"files"})).ids,meta:id=>io.meta(id,true),create,verify};
+  const env={writer:()=>writer,root,digest,idle,read:()=>read(key),write,fresh:()=>v6InstallFreshPropertyNames(Object.keys(props.getProperties()),retry),allocate:count=>novelV5Call_("drive",()=>Drive.Files.generateIds({count,space:"drive",type:"files"})).ids,meta:id=>io.meta(id,true),create,verify};
   if(!state||state.phase==="LAYOUT"&&state.next<state.ids.length)return v6InstallLayoutStep(S,env);
   const specs=v6InstallValidateState(S,state,writer,root(),digest),plan=v6InstallPlan(S,state,digest),progress={base:read("NOVEL_V6_BOOTSTRAP_PROGRESS"),native:read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),reading:read("NOVEL_V6_READING_SETUP_PROGRESS")},step=v6InstallPhasePlan(S,plan,state,progress),controlNames={jobs:"NOVEL_V6_RUNTIME_JOBS_BINDING",route:"NOVEL_V6_ROUTE_TABLE_BINDING",scope:"NOVEL_V6_SCOPE_POLICY_BINDING"},
   propsFor=x=>({NOVEL_V6_RUNTIME_CONFIG:JSON.stringify(x.config),NOVEL_RULE_INVENTORY_CONFIG:JSON.stringify(x.inventory),...Object.fromEntries(Object.keys(controlNames).map(k=>[controlNames[k],JSON.stringify(x.controls[k])]))});
@@ -158,6 +162,15 @@ function testV6InstallPrivate(S){
  f=fixture();f.lost=true;ok("lost create response persists reserved ID",fails(()=>f.step())&&f.state.next===0&&f.writes===1);f.lost=false;ok("recovery uses same file ID without duplicate",f.step().status==="INSTALL_LAYOUT_PROGRESS"&&f.writes===1);
  f=fixture();f.step();f.root="other";ok("changed account root stops",fails(()=>f.step())&&f.writes===1);
  f=fixture();f.fresh=false;ok("existing project refuses creation",fails(()=>f.step())&&f.writes===0);
+ const retry="NOVEL_V6_INSTALL_RETRY",token="NOVEL_V6_GITHUB_TOKEN";
+ for(const keys of [[],[retry],[token],[token,retry]]){
+  f=fixture();f.fresh=v6InstallFreshPropertyNames(keys,retry);
+  ok("fresh installer accepts documented preconfigured keys "+keys.join(","),f.step().status==="INSTALL_LAYOUT_PROGRESS"&&f.writes===1&&f.allocations===1);
+ }
+ for(const key of ["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_INSTALL_STATE","NOVEL_V5_HEAD_v6_reading","UNRELATED_STATE"]){
+  f=fixture();f.fresh=v6InstallFreshPropertyNames([token,key],retry);
+  ok("token never permits adoption of existing state "+key,fails(()=>f.step())&&f.writes===0&&f.allocations===0);
+ }
  f=fixture();f.live=false;ok("active trigger/health refuses creation",fails(()=>f.step())&&f.writes===0);
  f=fixture();f.step();f.files.get(f.state.ids[0]).name="changed";ok("changed parent prevents child creation",fails(()=>f.step())&&f.writes===1);
  f=fixture();f.valid=false;ok("failed object readback never advances",fails(()=>f.step())&&f.state.next===0&&f.writes===1);
