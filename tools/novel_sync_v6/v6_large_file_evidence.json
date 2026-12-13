@@ -37,5 +37,32 @@
   "sources": [
     "https://developers.google.com/workspace/drive/api/guides/manage-downloads",
     "https://developers.google.com/apps-script/guides/services/quotas"
-  ]
+  ],
+  "actualDriveSample": {
+    "rootDirectChildren": 61,
+    "rootFolders": 8,
+    "rootNativeDocs": 37,
+    "largestObservedBytes": 9677647,
+    "above20MiB": 0,
+    "scope": "root direct children only; ZIP query returned no results and is not a whole Drive inventory; do not infer no oversize archives"
+  },
+  "additionalAudit": {
+    "status": "FOCUSED_OFFLINE_PASS",
+    "checks": 32,
+    "rawAuditCapMiB": 20,
+    "formatReadingDiagnosticsCapMiB": 8,
+    "actualLargestGitSizeFixture": 12120030,
+    "existingRuntimeConfigNotModified": true,
+    "method": "Independently hash actual returned bytes then release large arrays; equal SHA256 and byte counts, no rendering or format adoption claim"
+  },
+  "firstRangeCI": {
+    "sourceCommit": "0d6a03e91daa4956be2c5f16e7be11e3150c46c2",
+    "runId": 49130691485,
+    "offlineJob": 151132819663,
+    "familyJob": 151132819995,
+    "conclusion": "success",
+    "modules": 48,
+    "totalWithAdapters": 2205,
+    "candidateSha256": "96eadd053a19def4ae72da3e02538b19f55d8958cf70e4050dddbe1f1d771eb6"
+  }
 }

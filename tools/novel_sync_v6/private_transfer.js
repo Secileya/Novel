@@ -44,7 +44,7 @@ function createV6PrivateTransfer(){
     if(existing.status==="PRIVATE_VERIFIED")fail("V6_VERIFIED_OBJECT_MISSING");
    }
    if(r.method==="DOWNLOAD"&&(!/^[0-9]+$/.test(String(before.size))||Number(before.size)>b.maxBytes)){
-    if(!existing&&typeof io.readRange==="function"&&Number.isSafeInteger(Number(before.size))&&Number(before.size)>b.maxBytes)return v6RawRangeStep05(io,b,job,ctl,before,r,key,same);
+    if(!existing&&typeof io.readRange==="function"&&/^[0-9]+$/.test(String(before.size))&&Number.isSafeInteger(Number(before.size))&&Number(before.size)>b.maxBytes)return v6RawRangeStep05(io,b,job,ctl,before,r,key,same);
     return {status:"RAW_SIZE_REVIEW",overall:"PARTIAL"};
    }
    io.reserve("SOURCE_READ");
@@ -135,7 +135,7 @@ function v6RawRangeStep05(io,b,job,ctl,before,rep,baseKey,same){
  const current=()=>{const c=io.control(job.sourceId,b);return c?.privateApproved===true&&c.revision===ctl.revision&&c.unclassifiedPrivateApproved===ctl.unclassifiedPrivateApproved&&JSON.stringify(c.route)===JSON.stringify(ctl.route)&&io.checkBinding(b)&&same(before,io.meta(job.sourceId));};
  const readback=j=>{const o=io.readPrivate(j.objectId,b);if(!o)return null;const m=o.meta;
   if(m.id!==j.objectId||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||m.name!==j.name||m.mime!==j.mime||JSON.stringify(m.parents)!==JSON.stringify([b.folderId])||m.appProperties?.novelV6Intent!==j.key||m.appProperties?.novelV6Writer!==b.writerId||!ver(m.version)||j.destinationVersion&&j.destinationVersion!==m.version||o.bytes.length!==j.bytes||io.digestBytes(o.bytes)!==j.sha256)throw Error("V6_RANGE_READBACK");return m.version;};
- const progress=(done,chain)=>out(done===count?"RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING":"RAW_RANGE_PROGRESS",{rangeProgress:{completed:done,total:count,sourceBytes:n,rangeBytes:step,chainSha256:chain,allRangesInitiallyReadback:done===count},currentSourceVerified:current()});
+ const progress=(done,chain)=>out(done===count?"RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING":"RAW_RANGE_PROGRESS",{rangeProgress:{completed:done,total:count,sourceBytes:n,rangeBytes:step,chainSha256:chain,firstReceiptKey:key(0),allRangesInitiallyReadback:done===count},currentSourceVerified:current()});
  if(!current())return out("RAW_RANGE_SOURCE_CHANGED");
  if(i===count){
   if(!readback(prior))return out("RAW_RANGE_OBJECT_MISSING_REVIEW");

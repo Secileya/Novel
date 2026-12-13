@@ -64,3 +64,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## B05 大檔案第一階段
 真實 main b0480f45d7a7dbb788c4b99b776f5fea2bc13f45 完整 Git tree 5,376個小說 blob / 500,228,411 bytes，4個超4MiB、3個超8MiB、1個超10MiB、0個超20MiB。既有 audit 4/8MiB 低於 raw/mirror 20MiB。新增實際私有 RAW transfer 大檔 range 分支：4MiB 以內單次、206及精確 Content-Range、耐久保留ID、分塊讀回、丟失回應續接、來源版本與核准變更阻斷，普通完整原件證據與公開權限不升格。range 進度續排，終點仍為 RAW_RANGE_ARCHIVE_RECORDED_RECHECK_PENDING。焦點 10+6項及既有 25項回歸通過。尚欠完整 manifest/全量重驗、native/shared/Git 大檔路線、實際 GAS 與目標驗收。見 v6_large_file_evidence.json。
+
+## B05 大檔原始位元組核驗
+根目錄唯讀樣本61個項目、8資料夾、37原生Docs，最大9,677,647 bytes；不是全Drive盤點。上一提交CI run 49130691485兩組均成功，2205項；新修補將原始核驗上限與既有20MiB transfer/mirror 一致，新 prepared config 20MiB、舊線上設定不動。大檔逐一讀取實際bytes與SHA256、釋放大陣列，不把 raw equality 升格閱讀或格式採用。8MiB以內仍保留直接逐byte比較與原有衍生診斷；大型診斷另待分頁。真實最大檔案大小12,120,030 byte synthetic fixture，三個大檔比對與超20MiB拒讀測試通過，完整CI待核。見 v6_large_file_evidence.json。
