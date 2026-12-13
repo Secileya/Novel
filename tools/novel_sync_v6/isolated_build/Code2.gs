@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source d9894a58443b93dac7efdf0b52f1bfe810b9aea4. Part 2 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source ec7598296c14b1d27cdd64614cefd6d77a3fdd61. Part 2 of 3. Do not edit. */
 /* novel_sync_v6/native_evidence.gs */
 /* V6 bounded native evidence capture. Private only. One artifact per step. No full history claim. */
 function v6NativeEvidencePlan(doc,allowMissingRevision=false){
@@ -2828,16 +2828,17 @@ function v6ScopedPublicationJobs58(routes,scope,snapshot,jobs){
  const ledger=snapshot?.ledger,root=snapshot?.binding?.rootId,rows=ledger?.rows;
  if(!ledger||ledger.phase!=="LIVE"||ledger.complete!==true||!rows||!root)throw Error("V6_SCOPED_PUBLIC_SNAPSHOT");
  const byRoute=new Map(routes.rules.map(r=>[r.key,r])),textMimes=new Set(["text/plain","text/markdown","text/csv","text/tab-separated-values","application/json"]),byScope=new Map(),denies=policy.rules.filter(x=>x.effect==="deny");
- for(const x of policy.rules){if(x.effect!=="allow")continue;const r=byRoute.get(x.routeKey);if(!r||x.kind!==r.kind||x.sourceId!==r.sourceId||x.parentId!==r.parentId||x.sourceName!==r.sourceName||x.projectId!==r.projectId||x.lineId!==r.lineId||x.descendants!==(r.kind==="folder"&&r.descendants==="preserve")||x.destinationPrefix!==(r.kind==="file"?r.destination.slice(0,r.destination.lastIndexOf("/")):r.destination)||x.automaticTextScreeningApproved!==true||x.privateDataScopeApproved!==true)continue;
+ for(const x of policy.rules){if(x.effect!=="allow")continue;const r=byRoute.get(x.routeKey);if(!r||x.kind!==r.kind||x.sourceId!==r.sourceId||x.parentId!==r.parentId||x.sourceName!==r.sourceName||x.projectId!==r.projectId||x.lineId!==r.lineId||x.descendants!==(r.kind==="folder"&&r.descendants==="preserve")||x.destinationPrefix!==(r.kind==="file"?r.destination.slice(0,r.destination.lastIndexOf("/")):r.destination)||x.privateDataScopeApproved!==true)continue;
   if(!byScope.has(r.key))byScope.set(r.key,[]);byScope.get(r.key).push(x);
  }
  return jobs.map(j=>{
-  const out=privateJob(j),r=byRoute.get(j.autoRouteKey),m=rows[j.sourceId],mime=j.representation==="NATIVE_TEXT"?"text/plain":m?.mime;
-  if(!r||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!["RAW","NATIVE_TEXT"].includes(j.representation)||!textMimes.has(mime)||typeof j.autoPath!=="string")return out;
+  const out=privateJob(j),r=byRoute.get(j.autoRouteKey),m=rows[j.sourceId],mime=j.representation==="NATIVE_TEXT"?"text/plain":j.representation==="NATIVE_DOCX"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":m?.mime,binary=v6ExactBinaryType59(j.representation,mime);
+  if(!r||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!(binary||["RAW","NATIVE_TEXT"].includes(j.representation)&&textMimes.has(mime))||typeof j.autoPath!=="string")return out;
   const ancestors=[],seen=new Set([m.id]);let id=m.parents?.[0];while(id!==root){if(!id||seen.has(id)||seen.size>32)return out;seen.add(id);const a=rows[id];if(!a||a.mime!=="application/vnd.google-apps.folder"||a.parents?.length!==1)return out;ancestors.push(a);id=a.parents[0];}
   const matchesSource=x=>x.kind==="file"?x.sourceId===m.id:ancestors.some((a,n)=>a.id===x.sourceId&&(x.descendants||n===0));
   if(denies.some(matchesSource))return out;
-  const matches=(byScope.get(r.key)||[]).filter(x=>matchesSource(x)&&x.representations.includes(j.representation)&&x.mimes.includes(mime)&&j.autoPath.startsWith(x.destinationPrefix+"/")&&(j.representation!=="RAW"||m.originMeta?.size===undefined||Number(m.originMeta.size)<=x.maxBytes));
+  const candidate={sourceId:j.sourceId,sourceVersion:j.sourceVersion,path:j.autoPath,representation:j.representation,mime,...(j.representation==="RAW"&&m.originMeta?.size!==undefined?{bytes:Number(m.originMeta.size)}:{})};
+  const matches=(byScope.get(r.key)||[]).filter(x=>matchesSource(x)&&x.representations.includes(j.representation)&&x.mimes.includes(mime)&&j.autoPath.startsWith(x.destinationPrefix+"/")&&(j.representation!=="RAW"||m.originMeta?.size===undefined||Number(m.originMeta.size)<=x.maxBytes)&&(binary?!!v6ExactBinaryReview59(x,candidate,true):x.automaticTextScreeningApproved===true));
   if(matches.length!==1)return out;
   // More broadly overlapping legacy scope grants must not accidentally
   // select a competing authority; final grant also independently rejects it.

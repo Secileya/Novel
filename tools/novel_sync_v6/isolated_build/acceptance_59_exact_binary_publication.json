@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "batch": 59,
+  "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+  "source": "ec7598296c14b1d27cdd64614cefd6d77a3fdd61",
+  "previousCandidate": "962b6c34e718e155384bd19a59d9a0970a87ce8b",
+  "previousCodeSha256": "7af31a42bb7effaad5ac761bb4ee2c83e4de4ac006de438e583f09ef629b4e7e",
+  "codeSha256": "13422b102508e8a0331c30ae7725c2a83fbd09c1aa08e19a1d6886e685bae80a",
+  "modules": 45,
+  "utf16Units": 1588550,
+  "previousTests": 1809,
+  "tests": 1823,
+  "newSuite": {
+    "exactBinaryPublication59": 14
+  },
+  "generatedParts": [
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code1.gs",
+      "sha": "13baabfffcf2ecc35d4b82eba8f6eebe0abf2020",
+      "units": 456270
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code2.gs",
+      "sha": "8b4f68d6ef70d1570062bc09ac1a3c407923e1dc",
+      "units": 484862
+    },
+    {
+      "path": "tools/novel_sync_v6/isolated_build/Code3.gs",
+      "sha": "6d23386899ed83f26d15f93e52cd147b51ec2a59",
+      "units": 647678
+    }
+  ],
+  "features": [
+    "An exactBinaryReviews list in each independently approved scope allow rule pins source ID, source version, representation, destination path, MIME, size and SHA256, with affirmative content, privacy, rights and metadata review. Existing automatic discovery selects only pinned versions; final authority verifies actual staged bytes.",
+    "Supported routed image, PDF, office and archive types and native DOCX companion can use existing exact-review placement authority; no automatic publication of changed binary versions, folder-only authorization, or unreviewed attachments.",
+    "Existing text rules, conflict controls, live source revalidation and CAS writer retained."
+  ],
+  "notLive": [
+    "Apps Script",
+    "actual binary review approvals or GitHub publication",
+    "provider export stability",
+    "reading layer activation",
+    "full library audit",
+    "V3 cutover"
+  ],
+  "deletedRuntimeModules": 0,
+  "method": "Exact replacement of two modified modules in pinned generated candidate; old and new verifiers executed with existing offline audit dependencies. Binary tests use synthetic byte fixtures, not real PNG or DOCX content rendering."
+}
