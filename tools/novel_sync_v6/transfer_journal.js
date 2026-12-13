@@ -53,7 +53,15 @@ function buildV6TransferJournal(S,io,binding,scope="v6_transfer_journal"){
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=row;s.revision++;return s;});
   const checked=get(k);if(S.canonical(checked)!==S.canonical(row))throw Error("V6_JOURNAL_READBACK");
  }
- return {lock,get,getMany,put};
+ function getRangeRecheck(k){
+  if(!hex(k))throw Error("V6_RANGE_RECHECK_KEY");const h=header(),x=store.loadKeys([k]);if(x.state.revision!==h.state.revision)throw Error("V6_JOURNAL_CAS");return x.state.receipts[k]||null;
+ }
+ function putRangeRecheck(k,row){
+  const h=header(),old=getRangeRecheck(k),m=get(k);
+  if(!m||m.representation!=="RAW_RANGE_MANIFEST"||m.status!=="PRIVATE_VERIFIED"||!row||row.manifestKey!==k||row.manifestSha256!==m.sha256||row.manifestVersion!==m.destinationVersion||row.sourceVersion!==m.sourceVersion||row.total!==m.rangeCount||!Number.isSafeInteger(row.completed)||row.completed<1||row.completed>row.total||!hex(row.chainSha256)||row.complete!==(row.completed===row.total)||!Number.isSafeInteger(row.startedAt)||!Number.isSafeInteger(row.checkedAt)||row.startedAt<0||row.checkedAt<row.startedAt||(!old?row.completed!==1:row.startedAt===old.startedAt?(row.completed!==old.completed+1||row.checkedAt<old.checkedAt):row.completed!==1||row.startedAt<=old.checkedAt))throw Error("V6_RANGE_RECHECK_TRANSITION");
+  store.transactionKeys(h.state.revision,[k],s=>{s.receipts[k]=row;s.revision++;return s;});if(S.canonical(getRangeRecheck(k))!==S.canonical(row))throw Error("V6_RANGE_RECHECK_READBACK");
+ }
+ return {lock,get,getMany,put,getRangeRecheck,putRangeRecheck};
 }
 
 function runV6JournalTests(make,S){

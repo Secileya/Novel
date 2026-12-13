@@ -49,7 +49,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
  function readRange(m,start,end,total){
   if(!m||!id(m.id)||m.canDownload!==true||m.trashed!==false||m.mime.startsWith("application/vnd.google-apps.")||Number(m.size)!==total||![start,end,total].every(Number.isSafeInteger)||start<0||end<=start||end>total||end-start>4*1024*1024)throw Error("V6_RANGE_INPUT");
   const response=call("fetch",()=>s.fetch(root+encodeURIComponent(m.id)+"?alt=media&supportsAllDrives=true",{method:"get",headers:{Authorization:"Bearer "+s.token(),Range:"bytes="+start+"-"+(end-1),"Accept-Encoding":"identity"},muteHttpExceptions:true,followRedirects:false}),"SOURCE_DOWNLOAD");
-  const status=response.getResponseCode(),headers=response.getAllHeaders();budget.http(status,headers,null,"SOURCE_DOWNLOAD");
+  const status=response.getResponseCode(),headers=response.getAllHeaders();let reason=null;if(status!==206){try{const raw=response.getContentText();if(typeof raw==="string"&&raw.length<=16384)reason=(JSON.parse(raw)?.error?.errors||[]).map(x=>x?.reason).find(x=>NovelV5Budget.reasonKind(x))||null;}catch(_){}}budget.http(status,headers,reason,"SOURCE_DOWNLOAD");
   const normalized={};for(const k of Object.keys(headers||{})){const name=k.toLowerCase();if(Object.prototype.hasOwnProperty.call(normalized,name))throw Error("V6_RANGE_HEADER");normalized[name]=headers[k];}
   if(status!==206||normalized["content-range"]!=="bytes "+start+"-"+(end-1)+"/"+total||normalized["content-encoding"]!==undefined&&normalized["content-encoding"]!=="identity")throw Error("V6_RANGE_RESPONSE");
   const bytes=response.getContent();if(bytes.length!==end-start)throw Error("V6_RANGE_RESPONSE_LENGTH");return bytes;
@@ -78,7 +78,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   const m=metadata(sourceId);
   if(m.id!==sourceId||m.ownedByMe!==true||m.shared!==false||m.driveId||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==c.sourceParentId||m.parents[0]===b.folderId||m.mime===folderMime)return null;
   return c;
- },digestBytes:s.digestBytes,digestText:s.digestText,encodeText:s.encodeText,privateOwnerOnly,getJournal:k=>journal.get(k),getJournalMany:typeof journal.getMany==="function"?ks=>journal.getMany(ks):undefined,putJournal:(k,v)=>journal.put(k,v),reserve:lane=>{
+ },digestBytes:s.digestBytes,digestText:s.digestText,encodeText:s.encodeText,privateOwnerOnly,getRangeRecheck:typeof journal.getRangeRecheck==="function"?k=>journal.getRangeRecheck(k):undefined,putRangeRecheck:typeof journal.putRangeRecheck==="function"?(k,v)=>journal.putRangeRecheck(k,v):undefined,now:()=>Date.now(),getJournal:k=>journal.get(k),getJournalMany:typeof journal.getMany==="function"?ks=>journal.getMany(ks):undefined,putJournal:(k,v)=>journal.put(k,v),reserve:lane=>{
   if(lane==="SOURCE_READ")budget.reserve({fetch:2},1000);
   else if(lane==="WRITE_AND_READBACK")budget.reserve({fetch:10,drive:1},3000);
   else throw Error("V6_RESERVE_LANE");

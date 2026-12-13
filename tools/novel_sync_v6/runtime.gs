@@ -1053,9 +1053,10 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   const readingProgress=readingRetry&&result.routeReading.status==="READING_PAGED_PROGRESS";
   const projectRetry=lane==="DRIVE"&&result?.privateProject&&result.privateProject.status!=="PRIVATE_PROJECT_VERSION_VERIFIED";
   const projectProgress=projectRetry&&["FOLDER_CREATED_VERIFIED","FOLDER_READBACK_PENDING"].includes(result.privateProject.status);
+  const rangeRecheckProgress=lane==="DRIVE"&&["RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING","RAW_RANGE_RECHECK_PROGRESS"].includes(result?.status);
   const rangeProgress=lane==="DRIVE"&&result?.status==="RAW_RANGE_PROGRESS"&&Number.isSafeInteger(result.stage?.rangeProgress?.completed)&&result.stage.rangeProgress.completed>0&&result.stage.rangeProgress.completed<result.stage.rangeProgress.total;
   const clock=v6WorkLatency08(row,evidence,result,lane,now);
-  const next={...row,...clock.persist,status:evidence?"LAST_VERIFIED":explicit?"EXPLICIT_RECHECK":"REVIEW",priority:evidence?3:2,due:now+(evidence?(readingProgress||projectProgress?5*60*1000:readingRetry||projectRetry?60*60*1000:24*60*60*1000):rangeProgress?5*60*1000:explicit?15*60*1000:Math.min(60*60*1000,5*60*1000*2**Math.min(attempts,4))),attempt:null,attempts:evidence||rangeProgress?0:attempts,evidence:evidence||null};
+  const next={...row,...clock.persist,status:evidence?"LAST_VERIFIED":explicit?"EXPLICIT_RECHECK":"REVIEW",priority:evidence?3:2,due:now+(evidence?(readingProgress||projectProgress?5*60*1000:readingRetry||projectRetry?60*60*1000:24*60*60*1000):rangeProgress||rangeRecheckProgress?5*60*1000:explicit?15*60*1000:Math.min(60*60*1000,5*60*1000*2**Math.min(attempts,4))),attempt:null,attempts:evidence||rangeProgress||rangeRecheckProgress?0:attempts,evidence:evidence||null};
   // A provider cooldown remains a lane-wide concern; never bypass a supplied deadline.
   if(Number.isSafeInteger(result?.retryAt)&&result.retryAt>next.due)next.due=result.retryAt;
   store.transactionKeys(h.state.revision,[selection.key],state=>{state.rows[selection.key]=next;if(reservation)state.dispatches++;state.revision++;return state;});

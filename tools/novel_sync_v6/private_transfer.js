@@ -147,7 +147,29 @@ function v6RawRangeStep05(io,b,job,ctl,before,rep,baseKey,same){
   if(manifest){
    if(!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(manifest.status)||Object.keys(expected).some(k=>manifest[k]!==expected[k])||!hex(manifest.sha256)||!id(manifest.objectId)||!Number.isSafeInteger(manifest.bytes)||manifest.bytes<1||manifest.bytes>b.maxBytes||[before.id,b.folderId,b.rootId].includes(manifest.objectId))throw Error("V6_RANGE_MANIFEST_INTENT");
    const version=readback(manifest);
-   if(version){io.putJournal(manifestKey,{...manifest,status:"PRIVATE_VERIFIED",destinationVersion:version});return {...progress(i,prior.prefixSha256),status:"RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING",rangeManifest:{key:manifestKey,objectId:manifest.objectId,sha256:manifest.sha256,bytes:manifest.bytes,destinationVersion:version,allRangesInitiallyReadback:true,fullFileReadbackVerified:false}};}
+   if(version){
+    const verified={...manifest,status:"PRIVATE_VERIFIED",destinationVersion:version};io.putJournal(manifestKey,verified);
+    const result={...progress(i,prior.prefixSha256),status:"RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING",rangeManifest:{key:manifestKey,objectId:manifest.objectId,sha256:manifest.sha256,bytes:manifest.bytes,destinationVersion:version,allRangesInitiallyReadback:true,fullFileReadbackVerified:false}};
+    if(typeof io.getRangeRecheck!=="function"||typeof io.putRangeRecheck!=="function"||typeof io.now!=="function")return result;
+    // Independent sequential byte-for-byte recheck of source ranges and
+    // stored ranges; never assemble the entire file in GAS memory.
+    const now=io.now(),old=io.getRangeRecheck(manifestKey);
+    if(!Number.isSafeInteger(now)||now<0||old&&(old.manifestKey!==manifestKey||old.manifestSha256!==verified.sha256||old.manifestVersion!==version||old.sourceVersion!==job.sourceVersion||old.total!==count||!Number.isSafeInteger(old.completed)||old.completed<1||old.completed>count||old.complete!==(old.completed===count)||!hex(old.chainSha256)||!Number.isSafeInteger(old.startedAt)||!Number.isSafeInteger(old.checkedAt)||old.startedAt<0||old.checkedAt<old.startedAt||old.checkedAt>now))return out("RAW_RANGE_RECHECK_STATE_REVIEW");
+    const expired=old&&now-old.startedAt>=24*60*60*1000;
+    if(old?.complete&&!expired)return {...result,status:"RAW_RANGE_RECHECK_PASS_RECORDED",rangeRecheck:{completed:count,total:count,startedAt:old.startedAt,checkedAt:old.checkedAt,allRangesCompared:true,fullFileReadbackVerified:false}};
+    const k=old&&!expired?old.completed:0,row=get(k),previous=k?old.chainSha256:baseKey;
+    if(!row||row.status!=="PRIVATE_VERIFIED"||row.prefixSha256!==io.digestText(JSON.stringify([previous,row.rangeStart,row.rangeEnd,row.sha256]))||!current())return out("RAW_RANGE_RECHECK_CHAIN_REVIEW");
+    io.reserve("SOURCE_READ");const source=io.readRange(before,row.rangeStart,row.rangeEnd,n),destination=io.readPrivate(row.objectId,b);
+    if(!source||!destination||!destination.bytes||source.length!==row.bytes||destination.bytes.length!==row.bytes||typeof io.privateOwnerOnly!=="function"||!io.privateOwnerOnly(row.objectId))return out("RAW_RANGE_RECHECK_OBJECT_REVIEW");
+    const m=destination.meta;
+    if(!m||m.id!==row.objectId||m.version!==row.destinationVersion||m.name!==row.name||m.mime!==row.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||JSON.stringify(m.parents)!==JSON.stringify([b.folderId])||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Intent!==row.key||io.digestBytes(source)!==row.sha256||io.digestBytes(destination.bytes)!==row.sha256)return out("RAW_RANGE_RECHECK_BYTES_REVIEW");
+    for(let z=0;z<source.length;z++)if((source[z]&255)!==(destination.bytes[z]&255))return out("RAW_RANGE_RECHECK_BYTES_REVIEW");
+    if(!current()||k+1===count&&row.prefixSha256!==verified.prefixSha256)return out("RAW_RANGE_RECHECK_SOURCE_REVIEW");
+    const end=io.now();if(!Number.isSafeInteger(end)||end<now)return out("RAW_RANGE_RECHECK_CLOCK_REVIEW");
+    const next={manifestKey,manifestSha256:verified.sha256,manifestVersion:version,sourceVersion:job.sourceVersion,total:count,completed:k+1,chainSha256:row.prefixSha256,startedAt:k?old.startedAt:now,checkedAt:end,complete:k+1===count};
+    io.putRangeRecheck(manifestKey,next);
+    return {...result,status:next.complete?"RAW_RANGE_RECHECK_PASS_RECORDED":"RAW_RANGE_RECHECK_PROGRESS",rangeRecheck:{completed:next.completed,total:count,startedAt:next.startedAt,checkedAt:end,allRangesCompared:next.complete,fullFileReadbackVerified:false}};
+   }
    if(manifest.status==="PRIVATE_VERIFIED")return out("RAW_RANGE_MANIFEST_MISSING_REVIEW");
   }
   // One sealed journal snapshot; compact receipt index contains no source bytes.
@@ -221,5 +243,13 @@ function testV6RawRange05(){
  f=mf();f.run();f.run();c=f.io.createPrivate;f.io.createPrivate=(...a)=>{c(...a);throw Error("lost manifest response")};ok("lost manifest response remains recoverable",fail(f.run)&&f.writes===3);f.io.createPrivate=c;ok("lost manifest response recovers exact identity",f.run().status==="RAW_RANGE_MANIFEST_VERIFIED_RECHECK_PENDING"&&f.writes===3);
  f=mf();f.run();f.run();const many=f.io.getJournalMany;f.io.getJournalMany=ks=>{const x=many(ks);x[0]={...x[0],prefixSha256:"f".repeat(64)};return x};ok("invalid earlier receipt chain prevents manifest",fail(f.run)&&f.writes===2);
  f=mf();f.run();f.io.privateOwnerOnly=()=>false;ok("non-owner-only range cannot be certified",fail(f.run)&&f.writes===2);
+ function rf(){const f=mf();let tick=100;const state=new Map();f.io.now=()=>tick;f.advance=n=>{tick+=n};f.io.getRangeRecheck=k=>state.get(k)||null;f.io.putRangeRecheck=(k,v)=>state.set(k,JSON.parse(JSON.stringify(v)));f.run();f.run();f.run();return f;}
+ f=rf();x=f.run();ok("fresh recheck compares first actual source and destination range",x.status==="RAW_RANGE_RECHECK_PROGRESS"&&x.rangeRecheck.completed===1&&f.reads===3&&f.writes===3);
+ x=f.run();ok("complete range pass is historical not whole destination placement",x.status==="RAW_RANGE_RECHECK_PASS_RECORDED"&&x.rangeRecheck.allRangesCompared&&!x.fullFileReadbackVerified&&!x.destinationLocationVerified&&f.reads===4);
+ ok("settled pass does not re-read ranges on every tick",f.run().status==="RAW_RANGE_RECHECK_PASS_RECORDED"&&f.reads===4);
+ f.advance(24*60*60*1000);ok("new day restarts comparison from first range",f.run().status==="RAW_RANGE_RECHECK_PROGRESS"&&f.reads===5);
+ f=rf();f.objects.get("chunk1").bytes[0]=77;ok("earlier changed destination caught by fresh pass",f.run().status==="RAW_RANGE_RECHECK_BYTES_REVIEW");
+ f=rf();f.raw[0]=77;ok("source changed without version increment cannot pass bytes",f.run().status==="RAW_RANGE_RECHECK_BYTES_REVIEW");
+ f=rf();f.io.privateOwnerOnly=k=>k!=="chunk1";ok("earlier range permission change blocks fresh pass",f.run().status==="RAW_RANGE_RECHECK_OBJECT_REVIEW");
  return tests;
 }
