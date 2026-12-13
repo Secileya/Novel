@@ -33,7 +33,16 @@ function createV6ReadingStore(reader){
   if(!hex(key)||!hex(template.sha256)||!bytes||bytes.length<1||bytes.length>b.maxBytes)return out("READING_SIZE_OR_DIGEST_REVIEW");
   function read(j){const r=io.readPrivate(j.objectId,b),m=r&&r.meta;if(!r)return null;if(env.targetOwnerOnly&&env.targetOwnerOnly(j.objectId)!==true)return false;if(!m||m.id!==j.objectId||m.name!==j.name||m.mime!==j.mime||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[b.folderId])||!m.appProperties||m.appProperties.novelV6Writer!==b.writerId||m.appProperties.novelV6Intent!==key||!r.bytes||r.bytes.length!==j.bytes||io.digestBytes(r.bytes)!==j.sha256||!/^\d+$/.test(m.version||"")||j.phase==="VERIFIED"&&j.destinationVersion!==m.version)return false;return {...j,phase:"VERIFIED",destinationVersion:m.version};}
   const old=journal.get(key);
-  if(old){if(Object.keys(template).some(k=>!same(old[k],template[k]))||!id(old.objectId))return out("READING_INTENT_CHANGED_REVIEW");const r=read(old);if(!r)return out(r===null?"READING_MISSING_NO_OVERWRITE":"READING_HUMAN_EDIT_OR_LOCATION_REVIEW",{objectId:old.objectId});if(!current())return out("READING_SOURCE_CHANGED");journal.put(key,r);return out("READING_"+template.kind+"_BYTES_VERIFIED",{receipt:r,renderVerified:false});}
+  if(old){if(Object.keys(template).some(k=>!same(old[k],template[k]))||!id(old.objectId))return out("READING_INTENT_CHANGED_REVIEW");let r=read(old);
+   // Recover a durable create intent that lost the response BEFORE creation.
+   // Only a pending intent may retry its preallocated ID; a verified missing
+   // file or a conflicting object is never recreated or overwritten.
+   if(r===null&&old.phase==="WRITE_INTENT"){
+    if(!current())return out("READING_SOURCE_CHANGED");
+    env.reserve();if(!current())return out("READING_SOURCE_CHANGED");
+    io.createPrivate(old,bytes,b);r=read(old);
+   }
+   if(!r)return out(r===null?"READING_MISSING_NO_OVERWRITE":"READING_HUMAN_EDIT_OR_LOCATION_REVIEW",{objectId:old.objectId});if(!current())return out("READING_SOURCE_CHANGED");journal.put(key,r);return out("READING_"+template.kind+"_BYTES_VERIFIED",{receipt:r,renderVerified:false});}
   const j={...template,objectId:io.allocateId(b),phase:"WRITE_INTENT"};if(!id(j.objectId)||[b.rootId,b.folderId,template.sourceStageId,template.sourceId].includes(j.objectId))throw Error("V6_READING_ID");
   if(!current())return out("READING_SOURCE_CHANGED");journal.put(key,j);if(!current())return out("READING_SOURCE_CHANGED");env.reserve();io.createPrivate(j,bytes,b);const r=read(j);if(!r)return out("READING_READBACK_REVIEW");journal.put(key,r);return out(current()?"READING_"+template.kind+"_BYTES_VERIFIED":"READING_HISTORICAL_ONLY",{receipt:r,renderVerified:false});
  }
@@ -93,6 +102,11 @@ function testV6ReadingStore(make,build,S){
  f.files.get(r.receipt.objectId).meta.version="2";ok("human edit never overwritten",f.step().status==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW"&&f.writes===1);
  f=fixture();r=f.step();f.files.delete(r.receipt.objectId);ok("deleted edition not recreated silently",f.step().status==="READING_MISSING_NO_OVERWRITE"&&f.writes===1);
  f=fixture();const write=f.env.targetIO.createPrivate;f.env.targetIO.createPrivate=(...a)=>{write(...a);throw Error("lost response")};ok("lost write recovered from reserved ID",fail(()=>f.step())&&f.step().status==="READING_EDITION_BYTES_VERIFIED"&&f.writes===1);
+ f=fixture();const create=f.env.targetIO.createPrivate;let reserved=null;f.env.targetIO.createPrivate=(j,a)=>{reserved=j.objectId;throw Error("interrupted before upload");};ok("pending intent recorded before upload",fail(()=>f.step())&&f.writes===0&&!!reserved);
+ f.env.targetIO.createPrivate=create;ok("pending absent object resumes same reserved ID",f.step().receipt?.objectId===reserved&&f.writes===1);
+ f=fixture();const writeAgain=f.env.targetIO.createPrivate;f.env.targetIO.createPrivate=()=>{throw Error("before upload");};ok("interruption retained for authority recheck",fail(()=>f.step()));
+ f.env.targetIO.createPrivate=writeAgain;f.version="2";ok("pending absent object with changed source never created",f.step().status==="READING_SOURCE_CHANGED"&&f.writes===0);
+ f=fixture();r=f.step();f.env.targetOwnerOnly=()=>false;ok("derived object with changed ACL not accepted",f.step().status==="READING_HUMAN_EDIT_OR_LOCATION_REVIEW"&&f.writes===1);
  f=fixture();f.p={...f.p,readingApproved:false};ok("unapproved profile no writes",f.step().status==="READING_PROFILE_OR_TARGET_REVIEW"&&f.writes===0);
  f=fixture();f.version="2";ok("changed source held",f.step().status==="READING_SOURCE_CHANGED"&&f.writes===0);
  f=fixture();f.step();f.env.indexApproved=()=>true;const engine=make({REV:"v3"}),codec={encode:s=>Array.from(s).map(c=>c.charCodeAt(0))},scope={projectId:"project",lineId:"line",editionId:"parallel"};const ix=engine.index(f.env,f.b,scope,codec);ok("index saved from fixed edition receipts",ix.status==="READING_INDEX_BYTES_VERIFIED"&&ix.receipt.entryCount===1&&f.writes===2);ok("index rerun stable despite its own journal row",engine.index(f.env,f.b,scope,codec).receipt?.objectId===ix.receipt.objectId&&f.writes===2);
@@ -130,10 +144,10 @@ function testV6ReadingIndex(){
  return out;
 }
 
-function novelV6ReadingStore_(stageBinding,b,stageControl,profileControl,indexControl,budget,job){
+function novelV6ReadingStore_(stageBinding,b,stageControl,profileControl,indexControl,budget,job,existingStageIO=null){
  if(!b||!stageBinding||b.writerId!==ScriptApp.getScriptId()||b.writerId!==stageBinding.writerId||b.rootId!==stageBinding.rootId||new Set([b.rootId,b.folderId,b.journalFolderId,stageBinding.folderId,stageBinding.journalFolderId]).size!==5)throw Error("V6_READING_FACTORY_BINDING");
  const sourceJournal=buildV6TransferJournal(NovelV5Store,novelV5PrivateIO_(stageBinding.journalFolderId,b.writerId),stageBinding);
- const sourceIO=novelV6GasPrivateIO_(stageControl,sourceJournal,budget),targetIO=novelV6GasPrivateIO_({read:()=>null},{lock:()=>{throw Error("V6_READING_TARGET_LOCK");}},budget);
+ const sourceIO=existingStageIO||novelV6GasPrivateIO_(stageControl,sourceJournal,budget),targetIO=novelV6GasPrivateIO_({read:()=>null},{lock:()=>{throw Error("V6_READING_TARGET_LOCK");}},budget);
  let held=false;
  const stageIO={...sourceIO,lock:fn=>sourceIO.lock(()=>{
   // The stage writer holds the actual ScriptLock. Explicitly verify the other
@@ -144,8 +158,9 @@ function novelV6ReadingStore_(stageBinding,b,stageControl,profileControl,indexCo
   held=true;try{return fn();}finally{held=false;}
  })};
  const journal=buildV6ReadingJournal(NovelV5Store,novelV5PrivateIO_(b.journalFolderId,b.writerId),b,()=>held),codec={encode:s=>Utilities.newBlob(s,"text/plain").getBytes(),decode:bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8")};
- const env={stageIO,stageBinding,targetIO,journal,profile:sourceId=>{
-  const p=profileControl.read(sourceId),g=sourceIO.control(sourceId,stageBinding),r=g&&g.route;
+ const ownerOnly=id=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(id,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !!(p&&!p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner");};
+ const env={stageIO:{...stageIO,readPrivate:(id,b)=>ownerOnly(id)?sourceIO.readPrivate(id,b):null},stageBinding,targetIO,targetOwnerOnly:ownerOnly,journal,profile:sourceId=>{
+  const g=sourceIO.control(sourceId,stageBinding),p=profileControl.read(sourceId,g),r=g&&g.route;
   if(!p||!g||g.privateApproved!==true||!r||r.status!=="ROUTED"||r.path!==p.path||r.projectId!==p.projectId||r.lineId!==p.lineId||r.chapter!==p.chapter&&p.kind==="chapter")return null;
   return p;
  },indexApproved:scope=>indexControl.read(scope)===true,reserve:()=>budget.reserve({fetch:24,drive:1},5000)};
