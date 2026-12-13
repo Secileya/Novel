@@ -26,9 +26,10 @@ function v6SafeSharedPreservationProgress(m){
  return {representation:m.representation,privateReadbackVerified:m.privateReadbackVerified===true,currentSourceVerified:m.privateReadbackVerified===true&&m.currentSourceVerified===true,nativeOriginalVerified:false};
 }
 function v6SafeRouteReading60(m,safe){
+ const p=m?.pageProgress,extra=p&&Number.isSafeInteger(p.completed)&&Number.isSafeInteger(p.total)&&p.completed>=1&&p.completed<=p.total&&p.total<=512?{pageProgress:{completed:p.completed,total:p.total}}:{};
  if(m?.attempted===false&&m.bytesVerified===false&&["READING_CONFLICT_ROUTE_REVIEW","READING_STAGE_IDENTITY_REVIEW"].includes(m.status))return {attempted:0,bytesVerified:0,renderVerified:false,status:m.status};
- if(m?.attempted===true&&typeof m.bytesVerified==="boolean")return {attempted:1,bytesVerified:m.bytesVerified?1:0,renderVerified:false,status:safe(m.status)};
- if(Number.isSafeInteger(m?.attempted)&&m.attempted>=1&&m.attempted<=4&&Number.isSafeInteger(m.bytesVerified)&&m.bytesVerified>=0&&m.bytesVerified<=m.attempted)return {attempted:m.attempted,bytesVerified:m.bytesVerified,renderVerified:false};
+ if(m?.attempted===true&&typeof m.bytesVerified==="boolean")return {attempted:1,bytesVerified:m.bytesVerified?1:0,renderVerified:false,status:safe(m.status),...extra};
+ if(Number.isSafeInteger(m?.attempted)&&m.attempted>=1&&m.attempted<=4&&Number.isSafeInteger(m.bytesVerified)&&m.bytesVerified>=0&&m.bytesVerified<=m.attempted)return {attempted:m.attempted,bytesVerified:m.bytesVerified,renderVerified:false,...extra};
  return null;
 }
 function v6SafeNativeReadingProgress(m){
@@ -353,16 +354,16 @@ function v6WorkBatchVerified(lane,r){
  * reservation, live authority checks, and queue completion. */
 function v6RunWorkBatch(lane,limit,env){
  if(!["DRIVE","MIRROR"].includes(lane)||!Number.isSafeInteger(limit)||limit<2||limit>4||["step","reserve","current"].some(k=>typeof env[k]!=="function"))throw Error("V6_WORK_BATCH_INPUT");
- const seen=new Set();let attempted=0,settled=0,verified=0,readingAttempted=0,readingVerified=0,last=null,lastStatus=null,picked=null;
+ const seen=new Set();let attempted=0,settled=0,verified=0,readingAttempted=0,readingVerified=0,pageProgress=null,last=null,lastStatus=null,picked=null;
  const context={...env.context,seen,selected:key=>{if(picked!==null||typeof key!=="string"||!/^[a-f0-9]{64}$/.test(key)||seen.has(key))throw Error("V6_WORK_BATCH_DUPLICATE");picked=key;seen.add(key);attempted++;}};
- const summary=(status,stop,retryAt=0,individual=false)=>({status,overall:"PARTIAL",...(last?.discovery?{discovery:last.discovery}:{}),...(individual&&last?.workIndex?{workIndex:last.workIndex}:{}),...(last?.workIndex?.latency?{workLatency:last.workIndex.latency}:{}),...(retryAt>0?{retryAt}:{}),workBatch:{limit,attempted,settled,verified,lastStatus,stop},...(readingAttempted?{routeReading:{attempted:readingAttempted,bytesVerified:readingVerified,renderVerified:false}}:{})});
+ const summary=(status,stop,retryAt=0,individual=false)=>({status,overall:"PARTIAL",...(last?.discovery?{discovery:last.discovery}:{}),...(individual&&last?.workIndex?{workIndex:last.workIndex}:{}),...(last?.workIndex?.latency?{workLatency:last.workIndex.latency}:{}),...(retryAt>0?{retryAt}:{}),workBatch:{limit,attempted,settled,verified,lastStatus,stop},...(readingAttempted?{routeReading:{attempted:readingAttempted,bytesVerified:readingVerified,renderVerified:false,...(pageProgress?{pageProgress}:{})}}:{})});
  while(attempted<limit){
   picked=null;
   try{
    if(env.current()!==true)return summary("WORK_BATCH_INPUT_CHANGED","INPUT_CHANGED");
    env.reserve();
    const result=env.step(context);if(!result||typeof result.status!=="string")throw Error("V6_WORK_BATCH_RESULT");
-   lastStatus=result.status;last=result;if(result.routeReading?.attempted===true){readingAttempted++;if(result.routeReading.bytesVerified===true)readingVerified++;}
+   lastStatus=result.status;last=result;if(result.routeReading?.attempted===true){readingAttempted++;if(result.routeReading.bytesVerified===true)readingVerified++;if(result.routeReading.pageProgress)pageProgress=result.routeReading.pageProgress;}
    if(picked!==null&&result.workIndex&&["LAST_VERIFIED","EXPLICIT_RECHECK","REVIEW"].includes(result.workIndex.status)){
     settled++;
     if(v6WorkBatchVerified(lane,result))verified++;
@@ -420,7 +421,7 @@ function v6PrivateRouteReadingResult60(cfg,job,result,worker){
  if(stage.sourceId!==job.sourceId||stage.sourceVersion!==job.sourceVersion||stage.proposedPath!==job.autoPath||typeof stage.objectId!=="string"||!stage.objectId||!/^\d+$/.test(stage.destinationVersion||"")||!/^[a-f0-9]{64}$/.test(stage.sha256||""))return {...result,routeReading:{attempted:false,bytesVerified:false,renderVerified:false,status:"READING_STAGE_IDENTITY_REVIEW"}};
  try{
   const r=worker(result.stage),verified=r?.status==="READING_EDITION_BYTES_VERIFIED"&&r.receipt?.phase==="VERIFIED"&&r.receipt.authority==="DERIVED_ONLY"&&r.receipt.sourceId===result.stage.sourceId&&r.receipt.sourceVersion===result.stage.sourceVersion&&r.receipt.sourceSha256===stage.sha256&&r.receipt.sourceStageId===stage.objectId&&r.receipt.sourceStageVersion===stage.destinationVersion&&r.receipt.path===stage.proposedPath&&r.receipt.representation==="RAW";
-  return {...result,routeReading:{attempted:true,bytesVerified:verified,renderVerified:false,status:verified?"READING_EDITION_BYTES_VERIFIED":r?.status==="READING_EDITION_BYTES_VERIFIED"?"READING_RECEIPT_REVIEW":typeof r?.status==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(r.status)?r.status:"READING_ROUTE_REVIEW"},retryAt:Math.max(Number(result.retryAt)||0,Number(r?.retryAt)||0)};
+  return {...result,routeReading:{attempted:true,bytesVerified:verified,renderVerified:false,...(r?.status==="READING_PAGED_PROGRESS"&&Number.isSafeInteger(r.completed)&&Number.isSafeInteger(r.total)&&r.completed>=1&&r.completed<=r.total&&r.total<=512?{pageProgress:{completed:r.completed,total:r.total}}:{}),status:verified?"READING_EDITION_BYTES_VERIFIED":r?.status==="READING_EDITION_BYTES_VERIFIED"?"READING_RECEIPT_REVIEW":typeof r?.status==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(r.status)?r.status:"READING_ROUTE_REVIEW"},retryAt:Math.max(Number(result.retryAt)||0,Number(r?.retryAt)||0)};
  }catch(e){return {...result,routeReading:{attempted:true,bytesVerified:false,renderVerified:false,status:e?.v5Deferred?"READING_ROUTE_DEFERRED":"READING_ROUTE_REVIEW"},retryAt:Math.max(Number(result.retryAt)||0,Number(e?.retryAt)||0)};}
 }
 function testV6PrivateRouteReading60(S){
