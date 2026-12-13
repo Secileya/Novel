@@ -1,4 +1,4 @@
-/* GENERATED V6 isolated build, source 4d4f81129079c8bbcecfa6473b3df430975c4358. Part 1 of 3. Do not edit. */
+/* GENERATED V6 isolated build, source 43aa12f1bd93e8a5893d6c4f7bb9fea0e7d0966b. Part 1 of 3. Do not edit. */
 /* novel_sync_v5/isolation_budget.js */
 /* Isolation request budget. Logical service calls, NOT official quota counters.
  * Each entrypoint execution has its own limits. Persistent cooldown only on
@@ -729,6 +729,15 @@ function createRuleInventory(D,routeCore){
   try{return fn();}catch(e){if(!cursorFailure(e,hasCursor))throw e;const x=Error("RULE_PROVIDER_CURSOR_EXPIRED");x.ruleInventoryCursorExpired=true;throw x;}
  }
  function tick(L,store,provider,scope,epoch){
+  // Membership changes invalidate the old user baseline. A fresh full
+  // list/replay clears the latch, not merely another successful poll.
+  if(scope==="user"){
+   const h=typeof store.loadHeader==="function"?store.loadHeader():store.load();
+   if(h?.state.rosterRefreshRequired===true){
+    const rev=h.state.revision,fn=s=>{const n=L.invalidate(s,rev,"shared membership changed; retain history and rescan user corpus");delete n.rosterRefreshRequired;return n;};
+    return typeof store.transactionKeys==="function"?store.transactionKeys(rev,[],fn):store.transaction(rev,fn);
+   }
+  }
   try{return D.tick(L,store,provider,scope,epoch);}catch(e){
    if(!e||!e.ruleInventoryCursorExpired)throw e;
    const h=typeof store.loadHeader==="function"?store.loadHeader():store.load();
@@ -1411,16 +1420,19 @@ function testV6ArtifactBindings(read,S){
 }
 
 /* V6 read-only claim snapshot and bounded provider catch-up check. */
-function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4){
+function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4,mode="GLOBAL"){
+ if(!["GLOBAL","PRIVATE_USER"].includes(mode))throw Error("V6_CLAIM_SCOPE_MODE");
  if(artifactView?.sharedNativePending>0)throw Error("V6_SHARED_NATIVE_UNKNOWN_COPY_REVIEW");
  if(!ledger||ledger.scope!=="user"||ledger.phase!=="LIVE"||ledger.complete!==true||ledger.rosterRefreshRequired||typeof ledger.changeCursor!=="string"||!ledger.changeCursor||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>16)throw Error("V6_CLAIM_FRESHNESS_INPUT");
- // Current implementation supports the independently checked user corpus only.
- // Do not silently treat newly available shared drives as an empty roster.
- let cursor=null,seen=new Set(),pages=0;
+ // Full publication still requires an empty shared roster. A separately
+ // marked private user-corpus observation never provides public authority.
+ let cursor=null,seen=new Set(),pages=0,rosterIds=new Set();
  do{
   if(++pages>maxPages)throw Error("V6_CLAIM_ROSTER_DEFERRED");
   const r=provider.roster(cursor);
-  if(!r||!Array.isArray(r.drives)||r.drives.length)throw Error("V6_CLAIM_SHARED_SCOPE_REQUIRED");
+  if(!r||!Array.isArray(r.drives))throw Error("V6_CLAIM_ROSTER_UNVERIFIED");
+  if(mode==="GLOBAL"&&r.drives.length)throw Error("V6_CLAIM_SHARED_SCOPE_REQUIRED");
+  for(const d of r.drives){if(!d||typeof d.id!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(d.id)||rosterIds.has(d.id)||rosterIds.size>=2000)throw Error("V6_CLAIM_ROSTER_UNVERIFIED");rosterIds.add(d.id);}
   if(r.next!==null&&(typeof r.next!=="string"||!r.next||seen.has(r.next)))throw Error("V6_CLAIM_ROSTER_CURSOR");
   cursor=r.next;if(cursor)seen.add(cursor);
  }while(cursor);
@@ -1440,11 +1452,12 @@ function verifyV6ClaimFreshness(ledger,provider,core,artifactView,maxPages=4){
    throw Error("V6_CLAIM_INVENTORY_ADVANCED");
   }
   if(p.next){if(p.final||typeof p.next!=="string"||seen.has(p.next))throw Error("V6_CLAIM_CHANGE_CURSOR");cursor=p.next;seen.add(cursor);}
-  else {if(typeof p.final!=="string"||!p.final)throw Error("V6_CLAIM_CHANGE_TERMINAL");return {inventoryRevision:ledger.revision,epoch:ledger.epoch,observedTerminal:p.final,sharedRosterEmpty:true};}
+  else {if(typeof p.final!=="string"||!p.final)throw Error("V6_CLAIM_CHANGE_TERMINAL");return {inventoryRevision:ledger.revision,epoch:ledger.epoch,observedTerminal:p.final,sharedRosterEmpty:rosterIds.size===0,...(rosterIds.size?{privateUserScopeOnly:true,sharedRosterCount:rosterIds.size}: {})};}
  }while(true);
 }
 
-function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=false){
+function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=false,mode="GLOBAL"){
+ if(auditPlacement&&mode!=="GLOBAL")throw Error("V6_CLAIM_AUDIT_SCOPE");
  if(typeof held!=="function"||held()!==true)throw Error("V6_CLAIM_LOCK");
  const c=nsRuleInventoryConfig_(),cfg=c.cfg,props=PropertiesService.getScriptProperties(),base=novelV5PrivateIO_(cfg.folderId,cfg.writerId);
  if(props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||!mirrorBinding||mirrorBinding.rootId!==cfg.rootId||mirrorBinding.writerId!==cfg.writerId)throw Error("V6_CLAIM_STORAGE_BINDING");
@@ -1455,7 +1468,7 @@ function novelV6ReadClaimSnapshotUnderLock_(held,mirrorBinding,auditPlacement=fa
  const provider=c.core.provider(api,cfg),io={...base,lock:fn=>{if(!held())throw Error("V6_CLAIM_LOCK");return fn();},head:k=>base.head("RULE_UPGRADE_"+k),setHead:()=>{throw Error("V6_CLAIM_READ_ONLY");},put:()=>{throw Error("V6_CLAIM_READ_ONLY");}};
  return NovelV5InventoryRuntime.withStore(NovelV5Store,io,store=>{
   const loaded=store.load();if(!loaded)throw Error("V6_CLAIM_LEDGER_MISSING");
-  const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");artifact.recheck();const observation=verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView);artifact.recheck();return observation;};
+  const ledger=loaded.state,check=()=>{if(!held()||props.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")!==c.storageSeal||JSON.stringify(io.head("inventory_user"))!==JSON.stringify(loaded.ptr))throw Error("V6_CLAIM_SNAPSHOT_CHANGED");artifact.recheck();const observation=verifyV6ClaimFreshness(ledger,provider,core,artifact.artifactView,4,mode);artifact.recheck();return observation;};
   const observed=check();return {ledger,artifactView:artifact.artifactView,binding:mirrorBinding,observed,recheck:check,catalogIdentity:{inventory:loaded.ptr,artifactPins:artifact.catalogPins,epoch:ledger.epoch},inventoryShards:loaded.manifest.shards.map(r=>r.sha256),diffInventory:(previous,maxBuckets,maxIds)=>{if(!held())throw Error("V6_CLAIM_LOCK");return store.diffRows(previous,loaded,maxBuckets,maxIds);},...(auditPlacement?{placementRows:artifact.placementRows}:{})};
  },true);
 }
