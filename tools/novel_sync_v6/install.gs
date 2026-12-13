@@ -1073,7 +1073,10 @@ const V6_REVIEW47_EXACT_RAW=Object.freeze([
 const V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS=Object.freeze(["txt","md","markdown","json","csv","tsv","pdf","png","jpg","jpeg","webp","gif","docx","xlsx","pptx"]);
 function v6PreparedMirrorPolicy(input){
  const r=v6ValidateMirrorReview(input);
- return r.policy.map(p=>({...p,extensions:[...new Set([...p.extensions,...V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS])],preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/")),...(r.head===V6_REVIEW47_RAW_HEAD&&r.tree===V6_REVIEW47_RAW_TREE?{exactRaw:V6_REVIEW47_EXACT_RAW.filter(x=>x.path.startsWith(p.prefix+"/"))}:{})}));
+ const explicit=r.policy.map(p=>({...p,extensions:[...new Set([...p.extensions,...V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS])],preparedReview:true,excludePaths:V6_REVIEW46_EXCLUDED_PATHS.filter(x=>x.startsWith(p.prefix+"/")),...(r.head===V6_REVIEW47_RAW_HEAD&&r.tree===V6_REVIEW47_RAW_TREE?{exactRaw:V6_REVIEW47_EXACT_RAW.filter(x=>x.path.startsWith(p.prefix+"/"))}:{})}));
+ // B01: private-only project discovery within the approved novel root. The
+ // reviewed input remains immutable; existing per-project policies win.
+ return [...explicit,{prefix:"小說",discoverProjects:true,preparedReview:true,privateMirrorApproved:true,versionArchiveApproved:true,extensions:[...V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS]}];
 }
 function v6ReviewTreeCheck(input,tree){
  const r=v6ValidateMirrorReview(input);
@@ -1306,16 +1309,23 @@ function testV6ReviewCarrier(S){
  const formatEntry=(path,size=10,mode="100644")=>({path,size,mode,type:"blob",sha:h}),grant=(path,size=10,mode="100644")=>resolver(path,formatEntry(path,size,mode));
  ok("B03 all common original formats identical across approved projects",V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS.every(ext=>{const a=grant("小說/P/new."+ext),b=grant("小說/Q/new."+ext);return a&&b&&a.mime===b.mime&&a.privateMirrorApproved===true&&b.privateMirrorApproved===true&&!a.publicPlacementRequested&&!b.publicPlacementRequested;}));
  ok("B03 immutable baseline and existing archive permission retained",JSON.stringify(formatInput)===before&&grant("小說/Q/a.zip")!==null&&grant("小說/P/a.zip")===null);
- ok("B03 unapproved root, sensitive and executable paths remain held",["小說/New/a.png","小說/P/token.png","小說/P/.hidden.png","小說/P/99_歷史版本/a.png","小說/P/a.exe","小說/P/a.js","小說/P/05_Gemini_最新版閱讀分卷/a.md","小說/P/衍生閱讀/a.txt"].every(p=>grant(p)===null));
+ ok("B03 outside novel root, sensitive and executable paths remain held",["其他/New/a.png","小說/P/token.png","小說/P/.hidden.png","小說/P/99_歷史版本/a.png","小說/P/a.exe","小說/P/a.js","小說/P/05_Gemini_最新版閱讀分卷/a.md","小說/P/衍生閱讀/a.txt"].every(p=>grant(p)===null));
  ok("B03 size and mode checks retained",grant("小說/P/a.png",20*1024*1024)!==null&&grant("小說/P/a.png",20*1024*1024+1)===null&&grant("小說/P/a.png",10,"120000")===null);
 
  ok("mismatched tree counts or wrong commit refused",fail(()=>v6ReviewTreeCheck({...input,mirrorReview:{...r,eligible:2}},tree))&&fail(()=>v6ValidateMirrorReview({...input,gitCommit:"f".repeat(40)})));
  ok("non-project or ambiguous scope refused",fail(()=>v6ValidateMirrorReview({...input,mirrorReview:{...r,policy:[{...policy[0],prefix:"小說/P/child"}]}}))&&fail(()=>v6ValidateMirrorReview({...input,mirrorReview:{...r,policy:[...policy,...policy]}})));
  const next={...tree,sha:"d".repeat(40),tree:[...tree.tree,{type:"blob",mode:"100644",path:"小說/P/new.txt",sha:h,size:30},{type:"blob",mode:"100644",path:"小說/New/new.txt",sha:h,size:10}]};let cap=v6ReviewedMirrorCapacity(input,tree,next,"e".repeat(40),{limit:"500000000",usage:"1"});
- ok("approved project additions included unknown project held",cap.eligible===2&&cap.held===2&&cap.eligibleBytes===40&&cap.status==="CAPACITY_BASELINE_SUFFICIENT");
+ ok("B01 new projects automatically included in private capacity plan",cap.eligible===4&&cap.held===0&&cap.eligibleBytes===70&&cap.status==="CAPACITY_BASELINE_SUFFICIENT");
+ const newPath="小說/新小說/01_正文/第一章.txt",fresh=grant(newPath);
+ ok("B01 new project identity stable and private only",fresh?.autoMirrorPrefix==="小說/新小說"&&fresh.privateMirrorApproved===true&&!fresh.publicPlacementRequested&&JSON.stringify(fresh)===JSON.stringify(grant(newPath)));
+ ok("B01 all common formats admitted for new project",V6_COMMON_PRIVATE_ORIGINAL_EXTENSIONS.every(ext=>grant("小說/新小說/a."+ext)?.autoMirrorPrefix==="小說/新小說"));
+ ok("B01 no root fallback for explicit project exclusions or unsupported extension",grant("小說/P/a.zip")===null&&v6MirrorScopeJob("小說/P/a.txt",[...expanded.map(p=>p.prefix==="小說/P"?{...p,excludePaths:["小說/P/a.txt"]}:p)],1024,formatEntry("小說/P/a.txt"))===null);
+ ok("B01 administrative roots and unsafe files held",["小說/00_新維護區/a.txt","小說/備份/a.txt","小說/control/a.txt","小說/新小說/05_Gemini_最新版閱讀分卷/a.md","小說/新小說/token.png","小說/新小說/a.zip","小說/新小說/a.exe","小說/README.md","其他/新小說/a.txt"].every(p=>grant(p)===null)&&grant("小說/新小說/a.txt",10,"100755")===null);
+ ok("B01 root grant must be explicit and private, cannot be supplied by historical input",fail(()=>v6MirrorScopeResolver([{...expanded.at(-1),discoverProjects:undefined}],1024))&&fail(()=>v6MirrorScopeResolver([{...expanded.at(-1),publicPlacementRequested:true}],1024))&&fail(()=>v6ValidateMirrorReview({...input,mirrorReview:{...r,policy:[...policy,expanded.at(-1)]}})));
+ ok("B01 incomplete or duplicate tree never accepted",fail(()=>v6AutomaticMirrorJobs({...next,truncated:true},expanded,1024))&&fail(()=>v6AutomaticMirrorJobs({...next,tree:[...next.tree,next.tree[0]]},expanded,1024)));
  ok("unknown capacity not authorized",v6ReviewedMirrorCapacity(input,tree,next,h,{}).status==="CAPACITY_UNKNOWN");
- const derived={type:"blob",mode:"100644",path:"小說/P/05_Gemini_最新版閱讀分卷/new.txt",sha:h,size:30};ok("new derived reading is held in prepared policy",v6AutomaticMirrorJobs({...next,tree:[...next.tree,derived]},v6PreparedMirrorPolicy(input),1024).held===3);
- const original={type:"blob",mode:"100644",path:"小說/P/00_完整文字下載分冊/原典.txt",sha:h,size:30};ok("original text volumes are not excluded as derived archives",v6AutomaticMirrorJobs({...next,tree:[...next.tree,original]},v6PreparedMirrorPolicy(input),1024).jobs.length===3);
+ const derived={type:"blob",mode:"100644",path:"小說/P/05_Gemini_最新版閱讀分卷/new.txt",sha:h,size:30};ok("new derived reading is held in prepared policy",v6AutomaticMirrorJobs({...next,tree:[...next.tree,derived]},v6PreparedMirrorPolicy(input),1024).held===1);
+ const original={type:"blob",mode:"100644",path:"小說/P/00_完整文字下載分冊/原典.txt",sha:h,size:30};ok("original text volumes are not excluded as derived archives",v6AutomaticMirrorJobs({...next,tree:[...next.tree,original]},v6PreparedMirrorPolicy(input),1024).jobs.length===5);
  const denied=[{...policy[0],excludePaths:["小說/P/a.txt"]}];ok("exact reviewed exclusion and cross-project rejection",v6AutomaticMirrorJobs(tree,denied,1024).jobs.length===0&&fail(()=>v6AutomaticMirrorJobs(tree,[{...policy[0],excludePaths:["小說/Q/b.txt"]}],1024)));
  return out;
 }
