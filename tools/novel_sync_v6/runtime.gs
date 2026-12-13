@@ -548,7 +548,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
     const tree=nsGh_("/git/trees/"+commit.tree.sha+"?recursive=1");
     if(tree.sha!==commit.tree.sha||nsGh_("/git/ref/heads/main").object.sha!==head)throw Error("V6_AUTO_MIRROR_HEAD_CHANGED");
     const plan=v6AutomaticMirrorJobs(tree,table.autoMirror,b.git.maxBytes),explicit=new Set(jobs.map(j=>j.path));
-    return {jobs:[...jobs,...plan.jobs.filter(j=>!explicit.has(j.path))],reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:plan.held}};
+    return {jobs:[...jobs,...plan.jobs.filter(j=>!explicit.has(j.path))],reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:plan.held,...Object.fromEntries(Object.entries(plan.heldReasons).map(([k,v])=>["MIRROR_HELD_"+k,v]))}};
    };
    if(indexed)cachedDiscovery={head,maxBytes:b.git.maxBytes,discover};
    else{const d=discover();jobs.splice(0,jobs.length,...d.jobs);discovery={reviews:d.reviews,inventoryRevision:null};}
@@ -849,7 +849,9 @@ function v6RuntimeExcludedIds(b,inv,props){
  return [...e];
 }
 
-function v6MirrorScopeResolver(policy,maxBytes){
+function v6MirrorScopeResolver(policy,maxBytes,report=null){
+ if(report!==null&&typeof report!=="function")throw Error("V6_MIRROR_REVIEW_REPORTER");
+ const hold=reason=>{if(report)report(reason);return null;};
  const safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(s=>s&&s!=="."&&s!==".."&&!s.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(s))&&!/(?:^|\/)(?:AGENTS\.md|tools|99_歷史版本|歷史版本[^/]*|待審原件|核驗清冊|[^/]*衍生閱讀[^/]*)(?:\/|$)/i.test(p)&&!/(?:secret|credential|token|password|私密|密碼|金鑰|_GitHub版本_[a-f0-9]{40})/i.test(p);
  const mimes={txt:"text/plain",md:"text/markdown",markdown:"text/markdown",json:"application/json",csv:"text/csv",tsv:"text/tab-separated-values",pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",zip:"application/zip"};
  if(!Array.isArray(policy)||policy.length>1000||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>20*1024*1024)throw Error("V6_AUTO_MIRROR_POLICY");
@@ -870,7 +872,9 @@ function v6MirrorScopeResolver(policy,maxBytes){
   seen.add(p.prefix);
  }
  return function(path,entry){
- if(!safe(path)||!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0||entry.size>maxBytes)return null;
+ if(!safe(path))return hold("PATH_POLICY");
+ if(!entry||entry.path!==path||entry.type!=="blob"||!["100644","100755"].includes(entry.mode)||!/^[a-f0-9]{40}$/.test(entry.sha||"")||!Number.isSafeInteger(entry.size)||entry.size<0)return hold("INVALID_OR_UNSUPPORTED_ENTRY");
+ if(entry.size>maxBytes)return hold("SIZE_LIMIT");
  const ext=path.split(".").pop().toLowerCase(),special=exactRaw.get(path),explicit=policy.filter(p=>p!==discovery&&path.startsWith(p.prefix+"/"));
  let matches=explicit.filter(p=>p.extensions.includes(ext)||special?.scope===p);
  // A root grant is only a fallback for a genuinely new project. It cannot
@@ -878,17 +882,41 @@ function v6MirrorScopeResolver(policy,maxBytes){
  // roots are not automatically admitted, even when nested under the novel root.
  const project=path.split("/")[1],projectPrefix="小說/"+project;
  if(!explicit.length&&discovery&&discovery.extensions.includes(ext)&&entry.mode==="100644"&&!/^(?:\d{2}[_ .-]|(?:archive|backup|drafts?|history|maintenance|control|system|tools|temp|tmp|備份|歷史|封存|維護|控制|暫存|待審|回收|測試)(?:$|[_ .-]))/i.test(project))matches=[discovery];
- if(matches.length!==1)return null;
- if(special&&(special.row.blob!==entry.sha||special.row.bytes!==entry.size))return null;
- const scope=matches[0];if(scope.excludePaths?.includes(path)||scope.preparedReview===true&&/(?:^|\/)05_Gemini_最新版閱讀分卷(?:\/|$)|(?:^|\/)00_完整文字下載分冊\/[^/]+\.zip$|(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$|(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return null;
+ if(matches.length!==1)return hold(matches.length>1?"AMBIGUOUS_SCOPE":explicit.length?"FORMAT_NOT_APPROVED":"SCOPE_NOT_APPROVED");
+ if(special&&(special.row.blob!==entry.sha||special.row.bytes!==entry.size))return hold("EXACT_RAW_PIN_CHANGED");
+ const scope=matches[0];
+ // Report a prepared exclusion by its specific category, including paths
+ // also present in the immutable explicit exclusion roster. Never grant authority.
+ if(scope.preparedReview===true){
+  if(/(?:^|\/)05_Gemini_最新版閱讀分卷(?:\/|$)/i.test(path))return hold("FAMILY_GENERATION");
+  if(/(?:^|\/)00_完整文字下載分冊\/[^/]+\.zip$/i.test(path))return hold("DERIVED_ARCHIVE");
+  if(/(?:^|\/)逐輪原文\/.*\/automation[^/]*\.json$/i.test(path))return hold("AUTOMATION_RECORD");
+  if(/(?:^|\/)圖鑑V3機器索引\.json$/i.test(path))return hold("DERIVED_IMAGE_INDEX");
+ }
+ if(scope.excludePaths?.includes(path))return hold("EXPLICIT_EXCLUSION");
  return {lane:"MIRROR",path,mime:special?"application/octet-stream":mimes[ext],privateMirrorApproved:true,versionArchiveApproved:matches[0].versionArchiveApproved,autoMirrorPrefix:scope===discovery?projectPrefix:scope.prefix,autoMirrorBlob:entry.sha,autoMirrorSize:entry.size};
  };
+}
+function v6MirrorReviewSummary(input){
+ const total=input?.MIRROR_SCOPE_OR_FORMAT_REVIEW;
+ if(!Number.isSafeInteger(total)||total<0||total>100000)throw Error("V6_MIRROR_REVIEW_SUMMARY");
+ const valid=new Set(["PATH_POLICY","INVALID_OR_UNSUPPORTED_ENTRY","SIZE_LIMIT","AMBIGUOUS_SCOPE","FORMAT_NOT_APPROVED","SCOPE_NOT_APPROVED","EXACT_RAW_PIN_CHANGED","FAMILY_GENERATION","DERIVED_ARCHIVE","AUTOMATION_RECORD","DERIVED_IMAGE_INDEX","EXPLICIT_EXCLUSION"].map(k=>"MIRROR_HELD_"+k));
+ const out={MIRROR_SCOPE_OR_FORMAT_REVIEW:total};let sum=0,n=0;
+ for(const [k,v] of Object.entries(input)){
+  if(k==="MIRROR_SCOPE_OR_FORMAT_REVIEW")continue;
+  if(!valid.has(k)||!Number.isSafeInteger(v)||v<1||v>total)throw Error("V6_MIRROR_REVIEW_SUMMARY");
+  out[k]=v;sum+=v;n++;
+ }
+ // Aggregate-only legacy callers remain accepted; a supplied breakdown
+ // must be complete. V2 cache pins force old plans to be rediscovered.
+ if(n&&sum!==total)throw Error("V6_MIRROR_REVIEW_SUMMARY");
+ return out;
 }
 function v6MirrorScopeJob(path,policy,maxBytes,entry){return v6MirrorScopeResolver(policy,maxBytes)(path,entry);}
 
 function v6AutomaticMirrorJobs(tree,policy,maxBytes){
  if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000)throw Error("V6_AUTO_MIRROR_TREE_INCOMPLETE");
- const jobs=[],paths=new Set(),resolve=v6MirrorScopeResolver(policy,maxBytes);let held=0;
+ const jobs=[],paths=new Set(),heldReasons=Object.create(null),resolve=v6MirrorScopeResolver(policy,maxBytes,k=>{heldReasons[k]=(heldReasons[k]||0)+1;});let held=0;
  for(const e of tree.tree){
   if(!e||typeof e.path!=="string"||paths.has(e.path))throw Error("V6_AUTO_MIRROR_TREE_ENTRY");
   paths.add(e.path);if(e.type==="tree")continue;
@@ -896,7 +924,8 @@ function v6AutomaticMirrorJobs(tree,policy,maxBytes){
   const j=resolve(e.path,e);
   if(j)jobs.push(j);else held++;
  }
- return {jobs,held,coverage:"PINNED_GIT_TREE"};
+ if(Object.values(heldReasons).reduce((a,b)=>a+b,0)!==held)throw Error("V6_MIRROR_REVIEW_COUNT");
+ return {jobs,held,heldReasons,coverage:"PINNED_GIT_TREE"};
 }
 
 function testV6AutomaticJobs(){
@@ -937,6 +966,11 @@ function testV6AutomaticJobs(){
  const mp=v6AutomaticMirrorJobs(tree,m,1024);
  ok("independent Git tree includes only approved ordinary source types",mp.jobs.length===2&&mp.held===4&&mp.jobs.find(x=>x.path.endsWith(".png")).mime==="image/png");
  ok("truncated tree never treated as complete",fail(()=>v6AutomaticMirrorJobs({...tree,truncated:true},m,1024)));
+ ok("mirror reason counts partition every held path",mp.heldReasons.PATH_POLICY===3&&mp.heldReasons.SCOPE_NOT_APPROVED===1&&Object.values(mp.heldReasons).reduce((a,b)=>a+b,0)===mp.held);
+ const auto="小說/Test/逐輪原文/2026-01-01/automation-day-example.json",manual="小說/Test/逐輪原文/2026-01-01/chat.json",family="小說/Test/05_Gemini_最新版閱讀分卷/a.md",zip="小說/Test/00_完整文字下載分冊/a.zip",index="小說/Test/圖鑑V3機器索引.json",excluded="小說/Test/explicit.json";
+ const prepared=[{...m[0],extensions:["txt","png","json","md","zip"],preparedReview:true,excludePaths:[auto,excluded]}],heldPlan=v6AutomaticMirrorJobs({truncated:false,tree:[auto,manual,family,zip,index,excluded].map(blob)},prepared,1024);
+ ok("prepared holds retain authority and identify automation/family/archive/index",heldPlan.jobs.length===1&&heldPlan.jobs[0].path===manual&&heldPlan.held===5&&["AUTOMATION_RECORD","FAMILY_GENERATION","DERIVED_ARCHIVE","DERIVED_IMAGE_INDEX","EXPLICIT_EXCLUSION"].every(k=>heldPlan.heldReasons[k]===1));
+ ok("review summary validates complete counts and refuses unknown keys",v6MirrorReviewSummary({MIRROR_SCOPE_OR_FORMAT_REVIEW:2,MIRROR_HELD_AUTOMATION_RECORD:2}).MIRROR_HELD_AUTOMATION_RECORD===2&&fail(()=>v6MirrorReviewSummary({MIRROR_SCOPE_OR_FORMAT_REVIEW:2,MIRROR_HELD_AUTOMATION_RECORD:1}))&&fail(()=>v6MirrorReviewSummary({MIRROR_SCOPE_OR_FORMAT_REVIEW:1,MIRROR_HELD_unknown:1})));
  ok("overlapping scope held",v6MirrorScopeJob("小說/Test/子/原稿.txt",[...m,{...m[0],prefix:"小說/Test/子"}],1024,blob("小說/Test/子/原稿.txt"))===null);
  ok("symlinks and oversized blobs held",v6MirrorScopeJob("小說/Test/原稿.txt",m,2,tree.tree[0])===null&&v6MirrorScopeJob("小說/Test/原稿.txt",m,1024,{...tree.tree[0],mode:"120000"})===null);
  return out;
@@ -977,16 +1011,16 @@ function buildV6WorkIndex(S,io,b,lane,reservation=null){
   let cache=null,cacheHit=false;
   if(cacheRequest){
    if(lane!=="MIRROR"||!blob(cacheRequest.head)||!Number.isSafeInteger(cacheRequest.maxBytes)||cacheRequest.maxBytes<1||typeof cacheRequest.discover!=="function")throw Error("V6_WORK_INDEX_CACHE_INPUT");
-   const pin=hash(["MIRROR_DISCOVERY_V1",cacheRequest.head,cacheRequest.maxBytes,digest,revision,pub]);
+   const pin=hash(["MIRROR_DISCOVERY_V2",cacheRequest.head,cacheRequest.maxBytes,digest,revision,pub]);
    const previous=h?.state.cache;
    if(previous?.pin===pin&&Number.isSafeInteger(previous.checkedAt)&&now>=previous.checkedAt&&now-previous.checkedAt<6*60*60*1000){
     const saved=Object.values(h.state.rows);
     if(saved.length!==previous.count||saved.some(r=>!r.job||key(r.job)!==r.key||fp(r.job,digest,revision,pub)!==r.fingerprint))throw Error("V6_WORK_INDEX_CACHE_INTEGRITY");
-    jobs=saved.map(r=>r.job);cache=previous;cacheHit=true;
+    jobs=saved.map(r=>r.job);cache={...previous,reviews:v6MirrorReviewSummary(previous.reviews)};cacheHit=true;
    }else{
     const plan=cacheRequest.discover();
     if(!plan||!Array.isArray(plan.jobs)||!plan.reviews||!Number.isSafeInteger(plan.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW)||plan.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW<0)throw Error("V6_WORK_INDEX_DISCOVERY");
-    jobs=plan.jobs;cache={pin,checkedAt:now,count:jobs.length,reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:plan.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW}};
+    jobs=plan.jobs;cache={pin,checkedAt:now,count:jobs.length,reviews:v6MirrorReviewSummary(plan.reviews)};
    }
   }
   if(jobs.length>100000)throw Error("V6_AUTO_JOB_LIMIT");
@@ -1139,9 +1173,9 @@ function testV6WorkIndex(S){
  ok("new Git blob invalidates previous version",f.select([{...m,autoMirrorBlob:"c".repeat(40)}],1002).job.autoMirrorBlob!==B);
  f=fixture("MIRROR");p=f.select([m]);ok("adjacent version not route success",f.finish(p,{status:"GIT_VERSION_AT_ADJACENT_DRIVE_PATH"}).status==="REVIEW");
  f=fixture();const explicit={lane:"DRIVE",sourceId:"a",representation:"RAW"};p=f.select([explicit]);ok("unversioned explicit job not marked verified",f.finish(p,receipt(job("a"))).status==="EXPLICIT_RECHECK");
- f=fixture("MIRROR");let scans=0;const request={head:B,maxBytes:1024,discover:()=>{scans++;return {jobs:[m],reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:2}};}};
+ f=fixture("MIRROR");let scans=0;const request={head:B,maxBytes:1024,discover:()=>{scans++;return {jobs:[m],reviews:{MIRROR_SCOPE_OR_FORMAT_REVIEW:2,MIRROR_HELD_AUTOMATION_RECORD:2}};}};
  p=f.select([],1000,D,1,false,true,request);f.finish(p,mr);
- let cached=f.select([],1002,D,1,false,true,request);ok("unchanged pinned head and policy reuse persistent plan",scans===1&&cached.stats.cacheHit&&cached.job===null&&cached.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW===2);
+ let cached=f.select([],1002,D,1,false,true,request);ok("unchanged pinned head and policy reuse persistent plan",scans===1&&cached.stats.cacheHit&&cached.job===null&&cached.reviews.MIRROR_SCOPE_OR_FORMAT_REVIEW===2&&cached.reviews.MIRROR_HELD_AUTOMATION_RECORD===2);
  cached=f.select([],1003,D,1,false,true,{...request,head:"c".repeat(40)});ok("head change requires new complete discovery",scans===2&&!cached.stats.cacheHit);
  cached=f.select([],1004,"d".repeat(64),2,false,true,{...request,head:"c".repeat(40)});ok("policy change invalidates pinned plan",scans===3&&!cached.stats.cacheHit&&cached.job!==null);
  cached=f.select([],21601005,"d".repeat(64),2,false,true,{...request,head:"c".repeat(40)});ok("periodic discovery refresh even with unchanged head",scans===4&&!cached.stats.cacheHit);
