@@ -869,7 +869,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_RECURSIVE_INVENTORY_CHECKPOINT_PARTIAL",
+      "status": "IN_PROGRESS_ROOT_INVENTORY_VERIFIED_TARGET_DIFF_PENDING",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -984,6 +984,33 @@
           "remaining": [
             "Resume latest verified delta 47; finish pending pages/folders",
             "Aggregate and deduplicate the full checkpoint chain, classify sources, reconcile shared-with-me and destination differences"
+          ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "MY_DRIVE_RECURSIVE_METADATA_SCOPE_VERIFIED",
+          "privateCheckpoint": "V6_B11_20261214_ROOT_INVENTORY_CLOSURE.json; 64 linked verified private shards 05–68, five compact aggregates, all exact normalized text readback.",
+          "counts": {
+            "foldersScannedIncludingRoot": 916,
+            "metadataRows": 15776,
+            "uniqueItems": 15776,
+            "files": 14861,
+            "foldersExcludingRoot": 915,
+            "pending": 0,
+            "listingErrors": 0,
+            "duplicateRows": 0,
+            "missingFolderLists": 0,
+            "danglingParents": 0,
+            "nativeDocs": 938,
+            "binaryKnownSize": 13912,
+            "binaryAbove20MiB": 48,
+            "maxBinaryBytes": 93608335,
+            "knownBinaryBytes": 4339037122
+          },
+          "qualification": "Complete recursive My Drive metadata traversal, not atomic and not content completeness. Contains backups, derived copies, unrelated workspace candidates and maintenance; newly created evidence is excluded from input scope. No source content changed.",
+          "remaining": [
+            "Shared-with-me source authority and independent creative classification",
+            "Current target path/version/byte and reading verification"
           ]
         }
       ]
@@ -1130,6 +1157,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Resume B11 from verified private delta 47 (90 pending), not root; no other feature workstreams reopened."
+    "next": "My Drive recursive metadata traversal verified; do not restart it. Focus B11 on scope classification, actual state vs pinned Git and Drive target differences; hold shared and unrelated materials privately."
   }
 }
