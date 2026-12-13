@@ -800,7 +800,7 @@ function novelV6ReadingEntryLane_(cfg,budget,atomic){
   let routePlan=null,routeSeal=null;
   if(routeOn){
    const r=novelV6ReadRouteTable_(()=>true,false);routeSeal=r.seal;
-   routePlan=v6RouteReadingIndexPlan61(S,createRuleCore(),createV6FormatPolicy(),table,r.table,novelV6ReadClaimSnapshotUnderLock_(()=>true,cfg.bindings.placement),v6RuntimeExcludedIds(cfg.bindings,inv,props));
+   routePlan=v6RouteReadingIndexPlan61(S,createRuleCore(),createV6FormatPolicy(),table,r.table,novelV6ReadClaimSnapshotUnderLock_(()=>true,cfg.bindings.placement,false,"PRIVATE_USER"),v6RuntimeExcludedIds(cfg.bindings,inv,props));
   }
   const scopeMap=new Map([...explicitScopes,...(routePlan?.scopes||[])].map(s=>[S.canonical(s),s])),scopes=[...scopeMap.values()].sort((a,b)=>S.canonical(a)<S.canonical(b)?-1:S.canonical(a)>S.canonical(b)?1:0),cursorKey=routeOn?"NOVEL_V6_ROUTE_READING_ENTRY_CURSOR":"NOVEL_V6_READING_ENTRY_CURSOR",old=read(cursorKey);
   if(scopes.length>1512)throw Error("V6_ROUTE_READING_ENTRY_SCOPE_LIMIT");

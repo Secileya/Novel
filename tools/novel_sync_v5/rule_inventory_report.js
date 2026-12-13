@@ -19,6 +19,15 @@ function createRuleInventory(D,routeCore){
   try{return fn();}catch(e){if(!cursorFailure(e,hasCursor))throw e;const x=Error("RULE_PROVIDER_CURSOR_EXPIRED");x.ruleInventoryCursorExpired=true;throw x;}
  }
  function tick(L,store,provider,scope,epoch){
+  // Membership changes invalidate the old user baseline. A fresh full
+  // list/replay clears the latch, not merely another successful poll.
+  if(scope==="user"){
+   const h=typeof store.loadHeader==="function"?store.loadHeader():store.load();
+   if(h?.state.rosterRefreshRequired===true){
+    const rev=h.state.revision,fn=s=>{const n=L.invalidate(s,rev,"shared membership changed; retain history and rescan user corpus");delete n.rosterRefreshRequired;return n;};
+    return typeof store.transactionKeys==="function"?store.transactionKeys(rev,[],fn):store.transaction(rev,fn);
+   }
+  }
   try{return D.tick(L,store,provider,scope,epoch);}catch(e){
    if(!e||!e.ruleInventoryCursorExpired)throw e;
    const h=typeof store.loadHeader==="function"?store.loadHeader():store.load();
