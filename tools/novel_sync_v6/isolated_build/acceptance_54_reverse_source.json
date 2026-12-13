@@ -6,6 +6,7 @@
   "tests": [
     "unique exact archive candidate",
     "same name distinct sources preserved",
+    "two sources claiming same path stay review",
     "complete rerun no repeated export",
     "source version restarts evidence",
     "duplicate Git blob ambiguous",
@@ -17,7 +18,8 @@
     "Git head race blocks evidence",
     "export size cap",
     "checkpoint readback required",
-    "duplicate tree path rejected"
+    "duplicate tree path rejected",
+    "invalid stored candidate rejected"
   ],
   "actualHistoricalSample": {
     "head": "3e527f0006d5cd2ac8a0fad18079d5320835d118",
