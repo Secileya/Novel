@@ -29,3 +29,6 @@ B07：目前 provider defer 不代表已證明配額耗盡，也不能歸因 V3�
 
 ## 交接與完成紀律
 使用者說「繼續」即執行可做的實作、研究、測試、修復、提交；不要求他逐次審核、不重新問已知資訊、不把下一步規劃當交付。每輪先核對最新台帳、最後提交與有關證據，結束時將修復 commit、測試輸出、實際環境、剩餘限制寫回同一台帳。已驗證且未受影響的證據沿用。新缺口追加穩定 ID，不能遺失。所有可離線修的阻塞完成前不要求重新安裝；必須本人授權的真實操作整合最少交接，所有正式閘門通過才允許 cutover。不能承諾背景執行。
+
+## 接手更新：B02/B09 私人同名原生文件保全
+以 bd84fcb56e260e795d61a7ebf9a79301c239c317 為基準修復 runtime/native_reading：已核准 auto02 私人路由的確定 native 目的路徑衝突，允許兩個 source ID 各自進入既有 private stage（TXT/DOCX）及 native evidence 排程，目的地 claim 仍為 conflict；不進普通閱讀版，不選 Canon，不授權發布。焦點測試 75 項通過，重跑四份 stage 不重建。重現入口 `node tools/novel_sync_v6/v6_native_collision_regression.cjs`；舊 217 項 pin runner 仍屬上一固定提交，不能在已改模組上直接宣稱通過。下一步完成確定的獨立版本目的路徑及導航、實際樣本重播、剩餘來源與全量 build/regression；B02、B09 皆 OPEN，未部署。

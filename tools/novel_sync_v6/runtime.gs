@@ -500,7 +500,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   if(capacity&&(table.digest!==capacity.controlDigest||!same(table.autoMirror,capacity.policy)||table.jobs.some(j=>j?.lane==="MIRROR")||nsGh_("/git/ref/heads/main").object.sha!==capacity.head))throw Error("V6_REVIEW_CAPACITY_CHANGED");
   const batchHead=batch&&lane==="MIRROR"?batch.head(nsGh_("/git/ref/heads/main").object.sha):capacity?.head||null;
   const jobs=table.jobs.filter(j=>j&&j.lane===lane).map(j=>lane==="DRIVE"&&cfg.scopedPublication58===true?{...j,publicPlacementRequested:false}:j);
-  if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined||j.publicScopeDigest!==undefined||j.publicScopeRevision!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
+  if(jobs.some(j=>j.autoRouteKey!==undefined||j.autoMirrorPrefix!==undefined||j.autoMirrorBlob!==undefined||j.publicScopeDigest!==undefined||j.publicScopeRevision!==undefined||j.privateCollisionPreservation!==undefined))throw Error("V6_RUNTIME_RESERVED_JOB_FIELDS");
   let discovery=null;
   if(lane==="GITHUB_READING"&&cfg.publicWritesEnabled===true&&table.autoReading===true){
    const R=createV6GithubReading(),snap=novelV6ReadingSnapshot_(()=>held),p=readV6GithubReadingPolicy(R,snap);if(!p)throw Error("V6_READING_POLICY_REQUIRED");
@@ -602,6 +602,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
   if(route.status!=="ROUTED"||!v6DiscoveredRouteCurrent02(createRuleCore(),table.rules.find(x=>x.key===route.routeKey),bind.rootId,folders,m,av))return null;
   if(route.routeKey.startsWith("auto02_")&&g.publicPlacementRequested===true)return null;
+  if(g.privateCollisionPreservation===true&&(!route.routeKey.startsWith("auto02_")||g.privateOnly!==false||g.publicPlacementRequested!==false||m.mime!=="application/vnd.google-apps.document"||!["NATIVE_TEXT","NATIVE_DOCX"].includes(g.representation)))return null;
   if(g.autoRouteKey!==undefined){const p=Array.isArray(t.autoDrive)&&t.autoDrive.find(x=>x.routeKey===g.autoRouteKey);const plan=createV6FormatPolicy().plan(meta,route);if(!p||p.privateApproved!==true||p.routeRevision!==route.revision||route.routeKey!==g.autoRouteKey||route.revision!==g.autoRouteRevision||m.version!==g.sourceVersion||(cfg.scopedPublication58===true?p.publicPlacementRequested!==false:cfg.publicWritesEnabled===true?p.publicPlacementRequested!==g.publicPlacementRequested:typeof p.publicPlacementRequested!=="boolean")||!p.representations.includes(g.representation)||plan.status!=="PLANNED"||!plan.representations.some(x=>x.key===g.representation&&x.path===g.autoPath))return null;}
   if(cfg.scopedPublication58===true&&g.publicPlacementRequested===true){
    if(cfg.publicWritesEnabled!==true||g.autoRouteKey===undefined)return null;
@@ -616,7 +617,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   const m=io.meta(job.sourceId);if(!m||m.trashed!==false)return finishWork(out("SOURCE_REVIEW_REQUIRED"));
   const transferJob={sourceId:job.sourceId,sourceVersion:m.version,representation:job.representation,privateOnly:job.privateOnly===true};
   const env={privateIO:io,privateBinding:b.transfer};
-  if(job.publicPlacementRequested===true&&cfg.publicWritesEnabled===true)env.placementIO=novelV6BuildGitPlacementIO_(b,j,io,budget,token);
+  if(job.privateCollisionPreservation!==true&&job.publicPlacementRequested===true&&cfg.publicWritesEnabled===true)env.placementIO=novelV6BuildGitPlacementIO_(b,j,io,budget,token);
   let result=pipe.driveStep(env,transferJob);
   result=v6PrivateRouteReadingResult60(cfg,job,result,stage=>{
    const inv=JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),setup=JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null");
@@ -752,8 +753,12 @@ function v6AutomaticDriveJobs(core,format,snapshot,routes,policy,excluded,contex
   for(const rep of plan.representations){
    if(!p.representations.includes(rep.key)){hold("REPRESENTATION_NOT_APPROVED");continue;}
    const claim=claims.claim(rep.path,{path:rep.path,sourceId:r.id,sourceVersion:r.version,representation:rep.key,mime:rep.mime});
-   if(!claim||claim.conflict){hold("DESTINATION_CLAIM_REVIEW");continue;}
-   jobs.push({lane:"DRIVE",sourceId:r.id,sourceName:r.name,sourceParentId:r.parents[0],sourceVersion:r.version,privateApproved:true,privateOnly:false,representation:rep.key,publicPlacementRequested:privateScope?false:p.publicPlacementRequested,autoRouteKey:route.routeKey,autoRouteRevision:route.revision,autoPath:rep.path});
+   if(!claim){hold("DESTINATION_CLAIM_REVIEW");continue;}
+   // Verified private discovery routes can stage colliding native sources by ID/version. The destination claim remains contested.
+   const privateCollision=claim.conflict===true&&route.routeKey.startsWith("auto02_")&&r.mime==="application/vnd.google-apps.document"&&p.publicPlacementRequested===false&&["NATIVE_TEXT","NATIVE_DOCX"].includes(rep.key);
+   if(claim.conflict&&!privateCollision){hold("DESTINATION_CLAIM_REVIEW");continue;}
+   if(privateCollision)hold("PRIVATE_COLLISION_PLACEMENT_PENDING");
+   jobs.push({lane:"DRIVE",sourceId:r.id,sourceName:r.name,sourceParentId:r.parents[0],sourceVersion:r.version,privateApproved:true,privateOnly:false,representation:rep.key,publicPlacementRequested:privateScope?false:p.publicPlacementRequested,autoRouteKey:route.routeKey,autoRouteRevision:route.revision,autoPath:rep.path,...(privateCollision?{privateCollisionPreservation:true}:{})});
   }
  }
  if(jobs.length>100000)throw Error("V6_AUTO_JOB_LIMIT");
@@ -1419,7 +1424,7 @@ function v6NativeDiscover(core,format,table,snapshot,routes,excluded){
  if(p.auto.length){
   const policies=p.auto.map(x=>({routeKey:x.routeKey,routeRevision:x.routeRevision,privateApproved:true,publicPlacementRequested:false,representations:["NATIVE_TEXT"]}));
   const d=v6AutomaticDriveJobs(core,format,snapshot,routes,policies,excluded);
-  for(const x of d.jobs){if(explicit.has(x.sourceId))continue;const grant=p.auto.find(g=>g.routeKey===x.autoRouteKey);jobs.push({lane:"NATIVE",sourceId:x.sourceId,sourceVersion:x.sourceVersion,sourceName:x.sourceName,sourceParentId:x.sourceParentId,privateApproved:true,autoRouteKey:x.autoRouteKey,autoRouteRevision:x.autoRouteRevision,captureImages:grant.captureImages,captureRevisionExports:grant.captureRevisionExports});}
+  for(const x of d.jobs){if(explicit.has(x.sourceId))continue;const grant=p.auto.find(g=>g.routeKey===x.autoRouteKey);jobs.push({lane:"NATIVE",sourceId:x.sourceId,sourceVersion:x.sourceVersion,sourceName:x.sourceName,sourceParentId:x.sourceParentId,privateApproved:true,autoRouteKey:x.autoRouteKey,autoRouteRevision:x.autoRouteRevision,captureImages:grant.captureImages,captureRevisionExports:grant.captureRevisionExports,...(x.privateCollisionPreservation===true?{privateCollisionPreservation:true}:{})});}
  }
  if(jobs.length>100000)throw Error("V6_NATIVE_JOB_LIMIT");
  return jobs;
@@ -1472,7 +1477,7 @@ function novelV6NativeLane_(cfg,budget,atomic,readingOnly=false){
   if(Array.isArray(table.autoNative)&&table.autoNative.length){
    routes=novelV6ReadRouteTable_(()=>held,false).table;snapshot=novelV6ReadClaimSnapshotUnderLock_(()=>held,b.placement,false,"PRIVATE_USER");view=snapshot.artifactView;
   }else view=nsV6InventoryArtifactView_(inv,true).artifactView;
-  const jobs=v6NativeDiscover(createRuleCore(),createV6FormatPolicy(),table,snapshot,routes,excluded).filter(j=>!readingOnly||typeof j.autoRouteKey==="string"),p=v6NativeSourceCursor(jobs,read(cursorKey),table.digest);
+  const jobs=v6NativeDiscover(createRuleCore(),createV6FormatPolicy(),table,snapshot,routes,excluded).filter(j=>!readingOnly||typeof j.autoRouteKey==="string"&&j.privateCollisionPreservation!==true),p=v6NativeSourceCursor(jobs,read(cursorKey),table.digest);
   if(!p)return null;
   const raw=JSON.stringify(p.cursor);props.setProperty(cursorKey,raw);if(props.getProperty(cursorKey)!==raw)throw Error("V6_NATIVE_CURSOR_READBACK");
   return {job:p.job,round:p.cursor.round,digest:table.digest};
@@ -2011,4 +2016,40 @@ function testV6PrivateSharedIsolation63(S){
  ok("prepared metadata lanes scheduled automatically but no shared content/public writes",cfg.lanes.includes("SHARED_INVENTORY")&&cfg.lanes.includes("SHARED_VISIBILITY")&&!cfg.lanes.includes("SHARED_PRESERVATION")&&!cfg.publicWritesEnabled);
  ok("metadata scan requires both existing flags for visibility",!v6PrivateStartConfig49({...base,sharedVisibilityApproved:false}).lanes.includes("SHARED_VISIBILITY")&&!v6PrivateStartConfig49({...base,sharedMetadataApproved:false}).lanes.includes("SHARED_INVENTORY"));
  return out;
+}
+
+/* B02/B09 focused regression; synthetic IDs, no provider calls or publication. */
+function testV6PrivateNativeCollision02(){
+ const checks=[],ok=(n,v)=>{if(!v)throw Error(n);checks.push(n);};
+ const F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",o={ownedByMe:true,shared:false,trashed:false,tags:{}},row=(id,name,mime,parent)=>({id,name,mime,parents:[parent],version:"1",epoch:"e",originMeta:{...o}});
+ const rows={mirror:row("mirror","小說",F,"root"),src:row("src","創作",F,"root"),a:row("a","同名設定",D,"src"),b:row("b","同名設定",D,"src")};
+ const rule={key:"auto02_src",kind:"folder",sourceId:"src",parentId:"root",sourceName:"創作",destination:"小說/作品/Drive來源保全_非正史/原件",layout:"plain",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"unselected",descendants:"preserve",discoveryAnchor:[{id:"src",name:"創作",parentId:"root"}]};
+ const routes={schema:1,revision:2,rules:[rule]},snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,rows,epoch:"e",revision:1},binding:{rootId:"root",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]},observed:{inventoryRevision:1,epoch:"e",sharedRosterEmpty:true},artifactView:null};
+ const p={routeKey:rule.key,routeRevision:2,privateApproved:true,publicPlacementRequested:false,representations:["NATIVE_TEXT","NATIVE_DOCX"]};
+ const core=createRuleCore(),format=createV6FormatPolicy(),table={autoDrive:[p],autoNative:[{routeKey:rule.key,routeRevision:2,privateApproved:true,captureImages:true,captureRevisionExports:true}]};
+ const plan=(s=snapshot,pol=p,rt=routes)=>v6AutomaticDriveJobs(core,format,s,rt,[pol],[]);
+ const jobs=plan().jobs;
+ ok("both source IDs get both exports",jobs.length===4&&new Set(jobs.map(j=>j.sourceId+":"+j.representation)).size===4);
+ ok("private collision not placement success",jobs.every(j=>j.privateCollisionPreservation===true&&!j.publicPlacementRequested&&j.privateOnly===false)&&plan().reviews.PRIVATE_COLLISION_PLACEMENT_PENDING===4);
+ const claim=buildV6ClaimIndex(core,format,snapshot.ledger,routes,snapshot.binding,null);
+ ok("destination remains contested",jobs.every(j=>claim.claim(j.autoPath,{path:j.autoPath,sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation,mime:format.plan(rows[j.sourceId],core.resolve(routes,rows[j.sourceId],rows)).representations.find(r=>r.key===j.representation).mime}).conflict===true));
+ const native=v6NativeDiscover(core,format,table,snapshot,routes,[]);
+ ok("both native evidence jobs scheduled",native.length===2&&native.every(j=>j.privateCollisionPreservation===true&&j.captureImages&&j.captureRevisionExports));
+ ok("collided reading not selected as ordinary edition",native.every(j=>!v6RouteNativeGrant61({isolated:true,privateRouteReadingApproved:true},j,"1",{privateApproved:true,route:core.resolve(routes,rows[j.sourceId],rows)},routes)));
+ const snap=rs=>({...snapshot,ledger:{...snapshot.ledger,rows:rs}}),one={...rows};delete one.b;
+ ok("normal uncollided source unchanged",plan(snap(one)).jobs.length===2&&plan(snap(one)).jobs.every(j=>j.privateCollisionPreservation===undefined));
+ ok("public grant and legacy route get no exception",plan(snapshot,{...p,publicPlacementRequested:true}).jobs.length===0&&plan(snapshot,{...p,routeKey:"legacy"},{...routes,rules:[{...rule,key:"legacy",discoveryAnchor:undefined}]}).jobs.length===0);
+ ok("excluded, shared and moved sources denied",v6AutomaticDriveJobs(core,format,snapshot,routes,[p],["src"]).jobs.length===0&&plan(snap({...rows,src:{...rows.src,name:"moved"}})).jobs.length===0&&plan(snap({...rows,a:{...rows.a,originMeta:{...o,shared:true}}})).jobs.every(j=>j.sourceId!=="a"));
+ const digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},binding={writerId:"writer",folderId:"private",rootId:"root",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024},journal=new Map(),objects=new Map();
+ let writes=0,seq=0,publicWrites=0;
+ const run=j=>{
+  const m={...rows[j.sourceId],trashed:false,canDownload:true},route=core.resolve(routes,m,rows);
+  const io={lock:f=>f(),checkBinding:()=>true,control:()=>({privateApproved:true,revision:2,route}),meta:()=>m,digestText:digest,digestBytes:b=>digest(JSON.stringify(b)),getJournal:k=>journal.get(k)||null,putJournal:(k,v)=>journal.set(k,v),reserve:()=>{},readSource:()=>[j.sourceId.charCodeAt(0),j.representation==="NATIVE_TEXT"?1:2],allocateId:()=>"object"+(++seq),readPrivate:id=>objects.get(id)||null,createPrivate:(r,b)=>{writes++;objects.set(r.objectId,{meta:{id:r.objectId,name:r.name,mime:r.mime,version:"1",trashed:false,ownedByMe:true,shared:false,parents:[binding.folderId],appProperties:{novelV6Intent:r.key,novelV6Writer:binding.writerId}},bytes:b});}};
+  return createV6Pipeline(format,createV6PrivateTransfer(),{driveToGit:()=>{publicWrites++;throw Error("public write");}}).driveStep({privateIO:io,privateBinding:binding},{sourceId:j.sourceId,sourceVersion:j.sourceVersion,representation:j.representation,privateOnly:false});
+ };
+ const receipts=jobs.map(run);
+ ok("actual transfer pipeline produces four distinct private objects",receipts.every(r=>r.status==="PRIVATE_VERIFIED_PLACEMENT_PENDING"&&r.stage.destinationLocationVerified===false&&r.stage.currentSourceVerified===true&&!r.auditProof)&&new Set(receipts.map(r=>r.stage.objectId)).size===4&&writes===4&&publicWrites===0);
+ ok("repeat recovers each original without new writes",jobs.map(run).every((r,i)=>r.stage.recovered===true&&r.stage.objectId===receipts[i].stage.objectId)&&writes===4);
+ ok("inventory order preserves identity",JSON.stringify(plan(snap({mirror:rows.mirror,src:rows.src,b:rows.b,a:rows.a})).jobs.map(j=>j.sourceId+":"+j.representation+":"+j.autoPath).sort())===JSON.stringify(jobs.map(j=>j.sourceId+":"+j.representation+":"+j.autoPath).sort()));
+ return checks;
 }

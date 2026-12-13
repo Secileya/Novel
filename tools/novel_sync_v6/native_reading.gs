@@ -588,7 +588,7 @@ function v6ReadingEntryName(scope,key){
 /* Route-derived metadata is private, independent of publication and Canon. */
 function v6RouteNativeGrant61(cfg,job,version,g,routes){
  const q=g?.route;
- if(cfg?.privateRouteReadingApproved!==true||cfg.isolated!==true||job?.privateApproved!==true||typeof job.autoRouteKey!=="string"||job.sourceVersion!==version||g?.privateApproved!==true||q?.status!=="ROUTED"||q.routeKey!==job.autoRouteKey||q.revision!==job.autoRouteRevision||routes?.revision!==q.revision||!Array.isArray(routes.rules))return null;
+ if(cfg?.privateRouteReadingApproved!==true||cfg.isolated!==true||job?.privateApproved!==true||job.privateCollisionPreservation===true||typeof job.autoRouteKey!=="string"||job.sourceVersion!==version||g?.privateApproved!==true||q?.status!=="ROUTED"||q.routeKey!==job.autoRouteKey||q.revision!==job.autoRouteRevision||routes?.revision!==q.revision||!Array.isArray(routes.rules))return null;
  const found=routes.rules.filter(r=>r.key===q.routeKey);if(found.length!==1)return null;const r=found[0];
  if(r.reviewed!==true||r.projectId!==q.projectId||r.lineId!==q.lineId||!["parallel","unselected"].includes(r.edition)||!["chapter","plain"].includes(r.layout))return null;
  const p={sourceId:job.sourceId,sourceVersion:version,sourceKind:"OWNER",projectId:r.projectId,lineId:r.lineId,editionId:r.edition,path:q.path,chapter:r.layout==="chapter"?q.chapter:null,category:r.layout==="chapter"?"chapter":"mixed",roles:[],privateApproved:true,publicPlacementRequested:false};

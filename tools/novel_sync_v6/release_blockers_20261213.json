@@ -181,6 +181,27 @@
             "Test actual enable/activation end-to-end, update/resume compatibility, real GAS and provider quota; existing layout untouched in mock, no real deployment.",
             "Review stale proposal recovery, scheduling cost, scoped publication and correct project placement/bidirectional grants; auto-discovery remains private-only."
           ]
+        },
+        {
+          "date": "2026-12-13",
+          "baseCommit": "bd84fcb56e260e795d61a7ebf9a79301c239c317",
+          "environment": "JavaScript V8 isolate, actual checked-out rule core, format policy, runtime, native reading, private transfer and pipeline functions; synthetic provider and hashes; no GAS calls",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "checks": {
+            "collision": 11,
+            "claims": 11,
+            "format": 28,
+            "transfer": 25
+          },
+          "remaining": [
+            "Final stable disambiguated project placement and conflict navigation (private staging is not correct-location verification)",
+            "Real two-source metadata replay and actual GAS readback",
+            "Native evidence provider execution",
+            "Full generated runtime/package and full regressions after source modifications",
+            "Remaining Drive sources, scope and public publication gates"
+          ],
+          "artifact": "v6_native_collision_evidence.json",
+          "runner": "v6_native_collision_regression.cjs"
         }
       ]
     },
@@ -265,6 +286,27 @@
           "source": "B02d real Drive metadata simulation (private evidence retained separately)",
           "finding": "Two distinct owner-only native documents in one independently identified creative workspace have identical filenames. Current claim index holds both TEXT and DOCX representations (4 holds); native evidence discovery also misses both. No overwrite occurred, but preservation is incomplete.",
           "required": "Auto-preserve both with stable source-identity-distinct destinations and evidence, retain versions and original names; don't ask author to resolve purely mechanical filename collision or select canon. Regression across repeat, rename, duplicate removal, moves, source revisions and live claims."
+        },
+        {
+          "date": "2026-12-13",
+          "baseCommit": "bd84fcb56e260e795d61a7ebf9a79301c239c317",
+          "environment": "JavaScript V8 isolate, actual checked-out rule core, format policy, runtime, native reading, private transfer and pipeline functions; synthetic provider and hashes; no GAS calls",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "checks": {
+            "collision": 11,
+            "claims": 11,
+            "format": 28,
+            "transfer": 25
+          },
+          "remaining": [
+            "Final stable disambiguated project placement and conflict navigation (private staging is not correct-location verification)",
+            "Real two-source metadata replay and actual GAS readback",
+            "Native evidence provider execution",
+            "Full generated runtime/package and full regressions after source modifications",
+            "Remaining Drive sources, scope and public publication gates"
+          ],
+          "artifact": "v6_native_collision_evidence.json",
+          "runner": "v6_native_collision_regression.cjs"
         }
       ]
     },
