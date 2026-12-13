@@ -3,10 +3,26 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "1cd387dcebd56d4c591c7e5cf0a757fea3f9d424",
-  "sourceTreeSha": "1717849dff561bccfd4f204f6e5057ceaf7f01c8",
-  "previousSourceCommit": "b900bc9808c17cb3ae9ab52d764f6374c56f5079",
-  "changedFiles": [],
+  "sourceCommit": "2130012b7b24fd2b9b791d5ec495be57f7e12de9",
+  "sourceTreeSha": "f5302f40ab27d2e5d9528b8ef90318d8a3767585",
+  "previousSourceCommit": "1cd387dcebd56d4c591c7e5cf0a757fea3f9d424",
+  "changedFiles": [
+    {
+      "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
+      "sha": "67acdfa112d18df5eb702189d785f1b4e7cad613",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
+      "sha": "1d7d654f660efdb01479f42d848df0f01016a69b",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/33_絲蒂莉雅與薇絲莉雅PixAI三張生成圖像參考.md",
+      "sha": "3ec15c2cf51cbd954e72ea1d6ec615def8a6e1d7",
+      "change": "modified"
+    }
+  ],
   "removedFiles": [],
   "files": [
     {
@@ -36,13 +52,13 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "9c0c1a4fdc4061d95e7bf28d30b2ba2c2ccc9869",
-      "size": 1647071
+      "sha": "67acdfa112d18df5eb702189d785f1b4e7cad613",
+      "size": 1647194
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
-      "sha": "3c2600e73bf296fb13c0a3de24cae3e41d947405",
-      "size": 73585
+      "sha": "1d7d654f660efdb01479f42d848df0f01016a69b",
+      "size": 73888
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/01_Versiliya與雙人圖像參考_2026-10-10.md",
@@ -1196,8 +1212,8 @@
     },
     {
       "path": "小說/家庭總檔/33_絲蒂莉雅與薇絲莉雅PixAI三張生成圖像參考.md",
-      "sha": "2dd6c257be50fa16b18806cab7730ad6aebd563c",
-      "size": 3758
+      "sha": "3ec15c2cf51cbd954e72ea1d6ec615def8a6e1d7",
+      "size": 3881
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
