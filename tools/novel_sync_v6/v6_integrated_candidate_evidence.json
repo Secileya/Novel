@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "status": "INTEGRATED_OFFLINE_PASS_NOT_DEPLOYED",
+  "sourceCommit": "cf5b2a61b9d631912a6d10ca365fd5e3a55c38c7",
+  "baseBuild": "053509639d169c73dc79eef42a4b02a30106d2cc",
+  "baselineValidation": {
+    "sha256": "952d1480c2921acf1c8484149f4d1fc867d768656f6dfecc6b22309307832336",
+    "allThreePartsSHA256Verified": true,
+    "exactReconstruction": true
+  },
+  "candidate": {
+    "modules": 46,
+    "sha256": "7dfa56b8fb4f75fddf6877ed8955acde8af12174b33429bf6a5eb82b7f89ece6",
+    "testGroups": 104,
+    "testsPassed": 2102,
+    "newSuites": {
+      "discoveryProvision02": 11,
+      "scheduledDiscovery02": 14,
+      "routeDiscovery02": 24,
+      "privateNativeCollision02": 16
+    }
+  },
+  "environment": "V8 isolate; baseline module bodies reconstructed from pinned generated parts; all modules changed since baseline fetched from exact source commit; real verifier plus both offline audit helpers; actual SHA256 checked against known vector and baseline; no live provider calls",
+  "limitations": [
+    "New candidate runner syntax verified here; its two Node VM provider-adapter suites not rerun in this environment.",
+    "Generated candidate verified in memory; no updated installable release published. Historical 67 files retained.",
+    "No live GAS or cloud source placement/readback; B01–B12 remain open."
+  ]
+}

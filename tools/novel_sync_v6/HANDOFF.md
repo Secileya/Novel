@@ -35,3 +35,6 @@ B07：目前 provider defer 不代表已證明配額耗盡，也不能歸因 V3�
 
 ## B02/B09 identity paths and reading navigation
 All newly discovered private native sources use a deterministic, injective source identity directory beneath their reviewed project path. Exact-source routes also use the identity path. Same names no longer share a claim, and adding/removing another source does not rename an existing path. Real transfer and navigation planners exercised with synthetic providers; residual collisions still staged privately. See v6_native_identity_evidence.json and v6_native_collision_regression.cjs. No Canon or public grant, no deployed changes. Physical project placement/readback, actual source replay, full build and B02/B09/B10 gates remain open.
+
+## 最新整合候選建置入口（46 模組）
+修正 build.cjs 未納入 drive_route_discovery.gs 的漏接；整合 verifier 新增 B02 provision/scheduled/discovery 與同名原生文件回歸。對來源 cf5b2a61b9d631912a6d10ca365fd5e3a55c38c7 使用已精確驗證的三份歷史生成碼與全部變更模組重建，104 組／2102 項通過，候選 SHA256 7dfa56b8fb4f75fddf6877ed8955acde8af12174b33429bf6a5eb82b7f89ece6。新版 `node tools/novel_sync_v6/verify_candidate.cjs` 從乾淨 checkout 實際重建，另執行兩個 Node provider adapter mock。這兩個 adapter 在本輪 V8 環境未重跑；歷史第67批生成檔、package pin 原樣保留，不能用舊 pin 發布新版本。詳見 v6_integrated_candidate_evidence.json。未部署、未授權切換。
