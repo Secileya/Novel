@@ -1,4 +1,4 @@
-// Developer-only offline regression runner for B01/B03 plus B02 discovery planner as of 7883547.
+// Developer-only offline regression runner for B01/B03 and B02 scheduled route refresh.
 // No OAuth, cloud services, credentials, writes to source, or deployment.
 // Usage: node v6_handoff_regression.cjs <baseline-package/source> <checkout/tools/novel_sync_v6>
 const fs = require('node:fs');
@@ -28,15 +28,21 @@ const patch = (part,name,expected) => {
  const next=s.indexOf('\n/* novel_sync_',start);
  code[part]=s.slice(0,start)+bytes.toString('utf8')+(next<0?'':'\n'+s.slice(next));
 };
-patch(1,'runtime','d4624539ef8c5275b36c596297dd071927f3b68c');
-patch(2,'install','b10d589efb873f55231f4742e6d7eb4dfbcae003');
+patch(1,'runtime','40bf3df8d2e1de3e386e2be08f9b3644ae02c6b2');
+patch(2,'install','d3ca2c61d4c7aa57116e4d596ee1dc50f889c0e7');
+const discovery=fs.readFileSync(path.join(modules,'drive_route_discovery.gs'));
+assert.equal(blob(discovery),'08ece8666837c4073e00a24767ff52126cd06c90','Wrong B02 discovery module');
+// Keep the new module inside Code3 in the generated three-file candidate.
+code[2]+='\n/* novel_sync_v6/drive_route_discovery.gs */\n'+discovery.toString('utf8');
 const ctx=vm.createContext({console});
 code.forEach((s,i)=>vm.runInContext(s,ctx,{filename:`Code${i+1}.gs`}));
-const discovery=fs.readFileSync(path.join(modules,'drive_route_discovery.gs'));
-assert.equal(blob(discovery),'2d8ca84f8262ae55aa25eb97d96e7b061789bd7d','Wrong B02 discovery module');
-vm.runInContext(discovery.toString('utf8'),ctx,{filename:'drive_route_discovery.gs'});
-const suites=['testV6DriveRouteDiscovery02(NovelV5Store)','testV6ReviewCarrier(NovelV5Store)','testV6ExactRawScope()','testV6AutomaticJobs()','testV6PrivateControlInstall(NovelV5Store)','testV6PrivateRefresh57(NovelV5Store)','testV6CapacityCredit()','testV6PreservationMargin49()','testV6PrivateStart49(NovelV5Store)'];
+const suites=['testV6ScheduledDiscovery02(NovelV5Store)','testV6DriveRouteDiscovery02(NovelV5Store)','testV6ReviewCarrier(NovelV5Store)','testV6ExactRawScope()','testV6AutomaticJobs()','testV6PrivateControlInstall(NovelV5Store)','testV6PrivateRefresh57(NovelV5Store)','testV6CapacityCredit()','testV6PreservationMargin49()','testV6PrivateStart49(NovelV5Store)'];
 let total=0;
 for(const expr of suites){const r=vm.runInContext(expr,ctx);assert.ok(Array.isArray(r));total+=r.length;console.log(expr,r.length);}
-assert.equal(total,165);
-console.log(JSON.stringify({status:'OFFLINE_REGRESSION_PASS',groups:suites.length,checks:total,liveAcceptance:false}));
+assert.equal(total,179);
+const adapterFile=path.resolve(modules,"v6_b02_provider_mock.cjs");
+assert.equal(blob(fs.readFileSync(adapterFile)),"58d200115d37ebe8ea9aa597cb17608c20d5504a");
+const adapterChecks=require(adapterFile)(ctx,vm,crypto,assert);
+assert.equal(adapterChecks.length,10);
+console.log("actual scheduled provider adapter mock",adapterChecks.length);total+=adapterChecks.length;
+console.log(JSON.stringify({status:'OFFLINE_REGRESSION_PASS',groups:suites.length+1,checks:total,liveAcceptance:false}));
