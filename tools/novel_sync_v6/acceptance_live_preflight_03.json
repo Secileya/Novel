@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "stage": "LIVE_PREFLIGHT_03",
+  "status": "OLD_GIT_VERSIONS_READBACK_VERIFIED_DRIVE_HISTORICAL_COPY_PENDING",
+  "developmentBase": "74ec9bb01cfa6a2bc6e637f1e4e430a909d81b1b",
+  "legacyCommit": "b2d706e9d40eab6794f994cfedf9a0b4be7b7a85",
+  "observedMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "legacySnapshot": {
+    "bytes": 1903132,
+    "sha256": "42b59578db8b648dd06cb2e3db8e92f507f2961f58c909b23867e1c92ef0b5fa",
+    "entries": 5381,
+    "verifiedLegacy": 5147,
+    "pendingMapping": 21,
+    "excluded": 213,
+    "discoveryComplete": false,
+    "pendingReverse": 157
+  },
+  "mappingComparison": {
+    "unchanged": 13,
+    "changed": 8
+  },
+  "oldGit": {
+    "verified": 8,
+    "totalBytes": 599112,
+    "ancestorOfObservedMain": true,
+    "method": "Read fixed tree and fetch each complete historical Git blob, encode UTF-8, independently recompute SHA-1 over Git blob header and bytes; compare expected hash and byte length.",
+    "rows": [
+      {
+        "path": "tools/novel_sync_v5/CURRENT.md",
+        "oldBlob": "dbad47988ec7a18d03032725660d8f10887bb2d1",
+        "bytes": 344233,
+        "currentBlob": "b099f9203b40bb289ce11b3708f137b6672955e4",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/00_專案交接.md",
+        "oldBlob": "889be54906ee0626f3ef4080af4e0f3437fc1145",
+        "bytes": 87530,
+        "currentBlob": "7ecc9b8a1d437bb39c144aed11fd875282be7a22",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/01_章節/144_第一百四十四章_茶攤與鷹嘴岩.md",
+        "oldBlob": "f1e5f9b8e54644ccbb691ab884fb75c8f1615f3b",
+        "bytes": 42552,
+        "currentBlob": "e3ca54884d9c31fbea33d4153f4916d96af3b0c6",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/05_交易與資產台帳.md",
+        "oldBlob": "7d8d991165cb995c32f6bb1ff6b8f80f80def311",
+        "bytes": 26465,
+        "currentBlob": "dcbd02eae41b4b12eb5ccdb592893da74ab40069",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/06_章節續寫索引.md",
+        "oldBlob": "739e7b8987d1f7587850aeb914a67c55eeb6300e",
+        "bytes": 40196,
+        "currentBlob": "394192444027c27765a4b577a38f6350bc71ae2a",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/04_連續性與索引/15_歷史財務總帳與彈性經濟模型_CH138.md",
+        "oldBlob": "8957299715d49122495cc5ef7038f5d076887160",
+        "bytes": 28903,
+        "currentBlob": "552f95068a0265e5efc956f879d37f95e099ea65",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/07_工作流程/04_現行雙模型PREWRITE與POSTWRITE規範.md",
+        "oldBlob": "7bcf441ff2913f52fe139348f747aebe1053302b",
+        "bytes": 17075,
+        "currentBlob": "96e4b4e51b8e273bd1812a95fa0ed8e47573befc",
+        "hashMatch": true,
+        "byteCountMatch": true
+      },
+      {
+        "path": "小說/末世開店玩家線/08_劇情規劃/PREWRITE-CH145-v2_節奏整改與身分突破.md",
+        "oldBlob": "b94b0d64501b769c9a1fad9d26dfefb04f53c423",
+        "bytes": 12158,
+        "currentBlob": "0a2464a4f04cfa9fa9476298adc8ec3134c30bd6",
+        "hashMatch": true,
+        "byteCountMatch": true
+      }
+    ]
+  },
+  "driveHistorical": {
+    "sameNameExactSizeCandidates": 0,
+    "matchingOldRevisionSizes": 0,
+    "currentFilesRevisionListsRead": 8,
+    "independentOldCopyVerified": 0,
+    "remaining": 8,
+    "scope": "Exact filename metadata and revision lists of uniquely size-matching current files; renamed archives and other storage not exhaustively searched."
+  },
+  "reverse": {
+    "pending": 157,
+    "activeRoute": 3,
+    "recoveryEvidence": 88,
+    "unclassified": 66,
+    "individualLedgerAvailable": false,
+    "resolvedThisRun": 0
+  },
+  "changes": {
+    "productionV3": false,
+    "sourceFiles": false,
+    "runtime": false,
+    "driveWrites": 0,
+    "publicWriteEnabled": false
+  },
+  "release": {
+    "deployed": false,
+    "liveAcceptance": "PENDING",
+    "priorOfflineChecks": 2046
+  },
+  "privacy": "No Drive file IDs, original file contents, account identifiers or credentials in this receipt."
+}
