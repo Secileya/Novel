@@ -1,0 +1,26 @@
+{
+  "sourceCommit": "42ee0f500b288e106ab21f28a5e6228418bc6e20",
+  "runId": 49130068490,
+  "offlineJobId": 151130842426,
+  "familyJobId": 151130842651,
+  "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+  "modules": 48,
+  "coreChecks": 2172,
+  "additionalProviderAdapterChecks": 17,
+  "totalWithAdapters": 2189,
+  "sha256": "5314685df981b46beebea1bf0206ded55c1224a53781051fad54b4298814d5b5",
+  "family": {
+    "mainCommit": "3a5b3e0191fa59cc826798c26e563d6b0924181e",
+    "masterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+    "masterBytes": 1642466,
+    "volumeCount": 29,
+    "indexedFiles": 252,
+    "historicalVolumesUnchanged": 5,
+    "files": 32,
+    "generation": "70d4a23c133227fb41521f43b29d9a3a421b7c53b58b2c7a1aa1ee70cfea3b2c",
+    "destinationVerified": false,
+    "releaseAuthorized": false,
+    "pythonChecks": 5
+  },
+  "scope": "Real GitHub Actions, pinned committed sources and provider mocks; actual main family raw source read and verification. No live GAS execution or Drive placement."
+}

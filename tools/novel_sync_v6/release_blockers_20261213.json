@@ -287,9 +287,9 @@
     {
       "id": "B04",
       "title": "Authoritative master and generated volumes",
-      "status": "IN_PROGRESS_REAL_MISMATCH_CONFIRMED",
+      "status": "IN_PROGRESS_GENERATION_RUNTIME_AND_RESTART_OFFLINE_VERIFIED",
       "closeWhen": "Preserve master bytes and new blob; verify existing family generator and source index pipeline or equivalent replacement; complete same-generation volume readback and latest navigation on Drive; historical volumes unchanged; never depend on V3 after cutover.",
-      "fixCommit": null,
+      "fixCommit": "42ee0f500b288e106ab21f28a5e6228418bc6e20",
       "evidence": [
         {
           "mainCommit": "ffd4e38f0d040abd969ed054e4d22d31e4cb4cac",
@@ -342,6 +342,37 @@
             "Real GAS and actual Drive folder readback; latest helper is historical",
             "Generation capacity and scheduling efficiency"
           ]
+        },
+        {
+          "sourceCommit": "42ee0f500b288e106ab21f28a5e6228418bc6e20",
+          "status": "CI_VERIFIED_PRIVATE_GENERATION_RUNTIME_NOT_DEPLOYED",
+          "runId": 49130068490,
+          "realSource": {
+            "mainCommit": "3a5b3e0191fa59cc826798c26e563d6b0924181e",
+            "masterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+            "masterBytes": 1642466,
+            "volumeCount": 29,
+            "indexedFiles": 252,
+            "historicalVolumesUnchanged": 5,
+            "files": 32,
+            "generation": "70d4a23c133227fb41521f43b29d9a3a421b7c53b58b2c7a1aa1ee70cfea3b2c",
+            "destinationVerified": false,
+            "releaseAuthorized": false,
+            "pythonChecks": 5
+          },
+          "restartTests": [
+            "canonical journal roundtrip stable generation",
+            "exact durable adapter and journal restart",
+            "navigation lost response resumes only exact reserved bytes",
+            "unknown extra and version change block",
+            "revoked grant and wrong bytes refuse writes"
+          ],
+          "remaining": [
+            "Actual GAS schedule and full Drive destination readback",
+            "Fresh capacity and throughput validation for repeated generations",
+            "Drive-visible current navigation and exact final user-visible mirror chain",
+            "Actual independent V3 cutover"
+          ]
         }
       ]
     },
@@ -376,6 +407,15 @@
           "status": "FOCUSED_OFFLINE_PASS",
           "checks": 23,
           "notes": "Compact state verifies worst-case 18 lane x 6 incident type fits 8 KB bound; full CI pending."
+        },
+        {
+          "sourceCommit": "42ee0f500b288e106ab21f28a5e6228418bc6e20",
+          "status": "CI_VERIFIED_PRIVATE_INBOX_NOT_DEPLOYED",
+          "runId": 49130068490,
+          "remaining": [
+            "Live tick and owner notice visibility",
+            "Actual same-scope author decision and notification delivery"
+          ]
         }
       ]
     },
@@ -628,6 +668,32 @@
     "providerAdapterMockChecks": 17,
     "totalChecks": 2142,
     "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
-    "releaseAuthorized": false
+    "releaseAuthorized": false,
+    "latest": {
+      "sourceCommit": "42ee0f500b288e106ab21f28a5e6228418bc6e20",
+      "runId": 49130068490,
+      "offlineJobId": 151130842426,
+      "familyJobId": 151130842651,
+      "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
+      "modules": 48,
+      "coreChecks": 2172,
+      "additionalProviderAdapterChecks": 17,
+      "totalWithAdapters": 2189,
+      "sha256": "5314685df981b46beebea1bf0206ded55c1224a53781051fad54b4298814d5b5",
+      "family": {
+        "mainCommit": "3a5b3e0191fa59cc826798c26e563d6b0924181e",
+        "masterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
+        "masterBytes": 1642466,
+        "volumeCount": 29,
+        "indexedFiles": 252,
+        "historicalVolumesUnchanged": 5,
+        "files": 32,
+        "generation": "70d4a23c133227fb41521f43b29d9a3a421b7c53b58b2c7a1aa1ee70cfea3b2c",
+        "destinationVerified": false,
+        "releaseAuthorized": false,
+        "pythonChecks": 5
+      },
+      "scope": "Real GitHub Actions, pinned committed sources and provider mocks; actual main family raw source read and verification. No live GAS execution or Drive placement."
+    }
   }
 }

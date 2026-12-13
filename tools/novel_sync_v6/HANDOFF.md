@@ -58,3 +58,6 @@ B06 compact codec 焦點 23 項，極端所有 lane/category 與歷史都在8KB�
 
 ## B04 代際同步實作
 新增 FAMILY_GENERATION lane，首次核准私人 activation 加入；已審 family scope 和 sealed controls 驗證後，保存 pinned main 的不可變代際計畫，依序於 V6 隔離家庭05目錄建立 V6_代際_<generation>，主檔、各卷、README、導航最後。獨立 intent/receipt；導航前及全套後重核目標集合、version、ACL。僅保存私人 last-verified witness；不改 V3、作者原件或歷史五冊。焦點 8 項通過，完整 CI 及 adapter regression 待核，未部署。
+
+## 最新實際整合核驗（48 模組）
+候選 42ee0f500b288e106ab21f28a5e6228418bc6e20：CI run 49130068490 兩個 job 151130842426/151130842651 都成功並讀回原始 log。核心 2172 項、額外 provider adapter mock 17 項，共 2189；候選 SHA256 5314685df981b46beebea1bf0206ded55c1224a53781051fad54b4298814d5b5。另既有 Python splitter 五項通過。真實 main 3a5b3e0191fa59cc826798c26e563d6b0924181e：1,642,466 bytes 主檔、29 卷、252 索引、歷史五冊原 pin；32 個代際檔案 exact source plan。新代際摘要使用固定 tuple，避免 checkpoint canonical key 重排；實際 placement adapter 加 durable journal mock，測試 restart、導航寫入後回應遺失、不明額外物件／版本變更拒絕、撤權與錯 bytes 禁寫。所有測試仍屬未部署候選，不是目的 Drive 驗收。B04 剩餘 fresh capacity／效率、真實 GAS 排程與完整 Drive 目標、可見最新導航；B06、B07 等仍需實際環境，B01–B12 均未關閉。請沿現有台帳繼續，不使用舊 67 批包作新版，不要求重裝，不碰 V3 或 main。
