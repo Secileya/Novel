@@ -605,7 +605,8 @@ function v6RunRouteNativeReading61(worker,job,version){
 function v6RouteReadingIndexPlan61(S,core,format,table,routes,snapshot,excluded){
  const routeBy=new Map(routes.rules.map(r=>[r.key,r])),raw=table.autoDrive||[],native=v6NativeSourcePolicy(table,routes),scopeMap=new Map(),profiles=new Map();
  const addScope=p=>{const r=routeBy.get(p.routeKey),s={projectId:r.projectId,lineId:r.lineId,editionId:r.edition};scopeMap.set(S.canonical(s),s);};
- const d=v6AutomaticDriveJobs(core,format,snapshot,routes,raw,excluded).jobs,n=v6NativeDiscover(core,format,table,snapshot,routes,excluded).filter(j=>typeof j.autoRouteKey==="string");
+ const exactDrive=new Set((table.jobs||[]).filter(j=>j?.lane==="DRIVE").map(j=>S.canonical([j.sourceId,j.representation])));
+ const d=v6AutomaticDriveJobs(core,format,snapshot,routes,raw,excluded).jobs.filter(j=>!exactDrive.has(S.canonical([j.sourceId,j.representation]))),n=v6NativeDiscover(core,format,table,snapshot,routes,excluded).filter(j=>typeof j.autoRouteKey==="string");
  for(const p of raw)if(p.representations.includes("RAW"))addScope(p);
  for(const p of native.auto)addScope(p);
  const rows=snapshot.ledger.rows,folders=Object.create(null);for(const [k,r] of Object.entries(rows))if(r.mime==="application/vnd.google-apps.folder")folders[k]=r;

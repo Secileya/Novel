@@ -38,6 +38,94 @@ function v6SafeSharedCoverageProgress(m){
  if(!m||typeof m.attempted!=="boolean"||typeof m.passRecorded!=="boolean"||typeof m.snapshotAdvanced!=="boolean"||![m.processed,m.verified].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=8192)||m.verified>m.processed||m.total!==null&&(!Number.isSafeInteger(m.total)||m.total<0||m.total>8192||m.processed>m.total)||m.total===null&&m.processed!==0||m.passRecorded&&(m.total===null||m.processed!==m.total)||m.unresolved!==null&&(!Number.isSafeInteger(m.unresolved)||m.unresolved<0||m.unresolved>500000))return null;
  return {attempted:m.attempted,processed:m.processed,total:m.total,verified:m.verified,unresolved:m.unresolved,passRecorded:m.passRecorded,snapshotAdvanced:m.snapshotAdvanced,historyOnly:true,currentSourceVerified:false,attachmentsVerified:false,revisionHistoryVerified:false};
 }
+
+/* Cross-lane cooldown: logical request groups, NOT provider quota counters.
+ * A fetch limit may be GitHub or Google; conservatively defer fetch work,
+ * while metadata-only lanes can still progress. Drive/Blob share a group. */
+function v6SharedBudget64(props){
+ const key=lane=>{if(!["drive","blob","fetch"].includes(lane))throw Error("V6_BUDGET_SERVICE");return "NOVEL_V6_RUNTIME_PROVIDER_RETRY_"+(lane==="fetch"?"FETCH":"GOOGLE");};
+ const read=lane=>{const n=Number(props.getProperty(key(lane))||0);if(!Number.isSafeInteger(n)||n<0)throw Error("V6_BUDGET_RETRY_STATE");return n;};
+ return {read,write:(lane,until)=>{if(!Number.isSafeInteger(until)||until<0)throw Error("V6_BUDGET_RETRY_DEADLINE");const k=key(lane),v=String(Math.max(read(lane),until));props.setProperty(k,v);if(props.getProperty(k)!==v)throw Error("V6_BUDGET_RETRY_READBACK");}};
+}
+function v6RuntimeProviderWait64(shared,lane){
+ const google=shared.read("drive");
+ return ["MIRROR","GITHUB_READING","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","ROUTE_NATIVE_READING","NATIVE_READING","READING_ENTRY","SHARED_COVERAGE","SHARED_PRESERVATION"].includes(lane)?Math.max(google,shared.read("fetch")):google;
+}
+function v6InventoryBatchLimit64(cfg){
+ const n=cfg.inventoryBatchSize===undefined?1:cfg.inventoryBatchSize;
+ if(!Number.isSafeInteger(n)||n<1||n>4)throw Error("V6_INVENTORY_BATCH_CONFIG");return n;
+}
+/* Per-page durable transaction, bounded by same invocation budget. No
+ * accumulated in-memory page is reported committed before readback. */
+function v6InventoryBatch64(env,limit){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("V6_INVENTORY_BATCH_CONFIG");
+ let last=null,steps=0;
+ const result=(status,retryAt=0)=>({...last,status,overall:"PARTIAL",...(retryAt?{retryAt}:{}),inventoryBatch:{limit,committedSteps:steps,historyOnly:true}});
+ for(let i=0;i<limit;i++){
+  try{
+   if(!env.current())return result("INVENTORY_BATCH_INPUT_CHANGED");
+   env.reserve();
+   const r=env.step();
+   if(!r||typeof r.status!=="string"||!Number.isSafeInteger(r.revision)||r.revision<0||!["LIST","REPLAY","LIVE","RESCAN_REQUIRED"].includes(r.phase))throw Error("V6_INVENTORY_BATCH_RESULT");
+   if(last&&r.revision<last.revision)throw Error("V6_INVENTORY_BATCH_ROLLBACK");
+   last=r;steps++;
+   if(!env.current())return result("INVENTORY_BATCH_INPUT_CHANGED");
+   if(["NO_CHANGE","EMPTY_CURSOR_ADVANCED"].includes(r.status)||r.metadataCoverage==="USER_SCOPE_LIST_AND_REPLAY_COMPLETE"||r.phase==="RESCAN_REQUIRED")return result(r.status);
+  }catch(e){if(e?.v5Deferred)return result("INVENTORY_BATCH_DEFERRED",Number(e.retryAt)||0);if(steps)return result("INVENTORY_BATCH_REVIEW_REQUIRED");throw e;}
+ }
+ return result(last.status);
+}
+function v6SafeInventoryBatch64(m){
+ return m&&Number.isSafeInteger(m.limit)&&m.limit>=1&&m.limit<=4&&Number.isSafeInteger(m.committedSteps)&&m.committedSteps>=0&&m.committedSteps<=m.limit?{limit:m.limit,committedSteps:m.committedSteps,historyOnly:true}:null;
+}
+/* Cache verified control bytes only within this budget invocation. Live
+ * location, version, checksum, owner-only ACL, and binding checks remain
+ * mandatory. Missing provider SHA-256 falls back to full byte read. */
+const v6ControlCaches64=new WeakMap();
+function v6FixedControlCachedRead64(io,b,cache){
+ const key=JSON.stringify([b.writerId,b.folderId,b.fileId,b.bytes,b.digest]),old=cache.get(key);let observed=null,used=false,loaded=null;
+ const meta=k=>{const m=io.meta(k);if(k===b.fileId){
+  if(used&&(!m||m.sha256Checksum!==b.digest||m.version!==observed?.version||m.name!==observed?.name))throw Error("V6_RUNTIME_CONTROL_CACHE_CHANGED");
+  observed=m;
+ }return m;};
+ const read=k=>{
+  if(k===b.fileId&&old&&observed?.sha256Checksum===b.digest&&observed.version===old.version&&observed.name===old.name){used=true;return {...old.raw};}
+  const r=io.read(k);loaded={raw:r,version:observed?.version,name:observed?.name};return r;
+ };
+ const r=readV6LegacySnapshot({...io,meta,read},b);
+ if(!used&&loaded&&observed?.sha256Checksum===b.digest&&loaded.version===observed.version&&loaded.name===observed.name){
+  if(cache.size>=8&&!cache.has(key))cache.delete(cache.keys().next().value);
+  cache.set(key,{...loaded,raw:{...loaded.raw}});
+ }
+ return r;
+}
+function testV6RuntimeEfficiency64(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(e){return true}},p=new Map(),props={getProperty:k=>p.get(k)??null,setProperty:(k,v)=>p.set(k,v)},shared=v6SharedBudget64(props),limits={ms:75000,fetch:10,drive:10,blob:10};let now=1000,local=0,fetches=0;
+ const mk=()=>NovelV5Budget.create(()=>now,()=>local,t=>local=t,limits,shared),a=mk();
+ try{a.call("fetch",()=>++fetches);a.http(429,{"Retry-After":"120"});}catch(e){ok("observed HTTP cooldown propagated",e.v5Deferred&&e.retryAt===121000&&shared.read("fetch")===121000);}
+ local=0;const b=mk();ok("another lane cannot hit blocked fetch but metadata can proceed",fails(()=>b.call("fetch",()=>++fetches))&&b.call("drive",()=>true)&&fetches===1);
+ ok("scheduler skips only fetch-dependent work during fetch cooldown",v6RuntimeProviderWait64(shared,"MIRROR")===121000&&v6RuntimeProviderWait64(shared,"INVENTORY")===0);
+ ok("reserve blocks before mutation when required fetch unavailable",fails(()=>b.reserve({fetch:1,drive:2},1000)));
+ now=121001;local=0;ok("cooldown expiry permits fetch again",mk().call("fetch",()=>++fetches)===2);
+ const d=mk();try{d.call("drive",()=>{throw Error("daily quota exceeded")});}catch(e){ok("Drive quota protects all Google lanes",e.v5Deferred&&shared.read("blob")===now+3600000&&v6RuntimeProviderWait64(shared,"INVENTORY")===now+3600000);}
+ shared.write("drive",now+1);ok("shorter cooldown cannot erase existing provider deadline",shared.read("drive")===now+3600000);
+ local=0;ok("local invocation exhaustion never fabricates global cooldown",(()=>{const x=NovelV5Budget.create(()=>now,()=>0,()=>{}, {...limits,fetch:0},shared);const before=shared.read("fetch");return fails(()=>x.call("fetch",()=>true))&&shared.read("fetch")===before;})());
+ ok("invalid reserve cannot bypass accounting",fails(()=>mk().reserve({unknown:1},10))&&fails(()=>mk().reserve({fetch:-1},10)));
+ function inv(){const f={i:0,live:true,res:0,failAt:0,changeAt:0};f.env={current:()=>f.live,reserve:()=>{if(++f.res===f.failAt){const e=Error("limit");e.v5Deferred=true;e.retryAt=123;throw e;}},step:()=>{const i=++f.i;if(i===f.changeAt)f.live=false;return {status:"INVENTORY_PAGE_COMMITTED",revision:i,phase:i===4?"LIVE":i===3?"REPLAY":"LIST",metadataCoverage:i===4?"USER_SCOPE_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE"};}};return f;}
+ let f=inv(),r=v6InventoryBatch64(f.env,4);ok("four durable pages per tick until complete",r.inventoryBatch.committedSteps===4&&r.phase==="LIVE"&&f.i===4);
+ f=inv();f.failAt=3;r=v6InventoryBatch64(f.env,4);ok("budget interruption preserves last two page outcomes",r.status==="INVENTORY_BATCH_DEFERRED"&&r.inventoryBatch.committedSteps===2&&r.revision===2&&r.retryAt===123);
+ f=inv();f.changeAt=2;r=v6InventoryBatch64(f.env,4);ok("revocation stops remaining pages",r.status==="INVENTORY_BATCH_INPUT_CHANGED"&&r.inventoryBatch.committedSteps===2&&f.i===2);
+ f=inv();f.env.step=()=>({status:"NO_CHANGE",phase:"LIVE",revision:8,metadataCoverage:"USER_SCOPE_LIST_AND_REPLAY_COMPLETE"});r=v6InventoryBatch64(f.env,4);ok("idle inventory never polls four times",r.inventoryBatch.committedSteps===1&&f.res===1);
+ ok("batch limit bounded, health metrics redacted",fails(()=>v6InventoryBatchLimit64({inventoryBatchSize:5}))&&v6SafeInventoryBatch64({limit:4,committedSteps:5})===null&&v6SafeInventoryBatch64({limit:4,committedSteps:3,secret:"x"}).secret===undefined);
+ const H="a".repeat(64),binding={writerId:"w",folderId:"folder",fileId:"file",ownerApproved:true,digest:H,bytes:2},folder={id:"folder",mimeType:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false,version:"1"},file={id:"file",name:"policy",mimeType:"application/json",parents:["folder"],ownedByMe:true,shared:false,trashed:false,version:"2",size:"2",sha256Checksum:H},cache=new Map();let reads=0,acl=0,allowed=true,after=false;
+ const io={held:()=>true,writerId:()=>"w",meta:k=>k==="file"?{...file,...(after&&acl%4===2?{sha256Checksum:"b".repeat(64)}:{})}:{...folder},ownerOnly:()=>{acl++;return allowed;},read:()=>{reads++;return {text:"{}",bytes:2,digest:H};},digestText:()=>H};
+ v6FixedControlCachedRead64(io,binding,cache);v6FixedControlCachedRead64(io,binding,cache);ok("same sealed control uses one byte read and checks ACL every observation",reads===1&&acl===8);
+ file.version="3";v6FixedControlCachedRead64(io,binding,cache);ok("new version requires fresh bytes even when hash unchanged",reads===2);
+ delete file.sha256Checksum;v6FixedControlCachedRead64(io,binding,cache);v6FixedControlCachedRead64(io,binding,cache);ok("missing provider checksum always reads bytes",reads===4);
+ allowed=false;ok("revoked ACL cannot use cache",fails(()=>v6FixedControlCachedRead64(io,binding,cache))&&reads===4);
+ return out;
+}
+
 function createV6Runtime(env){
  const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE"],out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
  function tick(cfg){
@@ -59,7 +147,7 @@ function createV6Runtime(env){
    let lane=null;
    for(let n=0;n<wheel.length;n++){
     const i=(s.next+n)%wheel.length,k=wheel[i],x=s.lanes[k]||{};
-    if((x.retryAt||0)<=now){lane=k;s.next=(i+1)%wheel.length;break;}
+    if(Math.max(x.retryAt||0,typeof env.providerWait==="function"?env.providerWait(k):0)<=now){lane=k;s.next=(i+1)%wheel.length;break;}
    }
    if(!lane){env.write(s);return out("RUNTIME_ALL_LANES_COOLDOWN");}
    s.revision=cfg.revision;s.chargedMs+=120000;s.lease={id:lease,lane,until:now+10*60*1000};
@@ -80,7 +168,7 @@ function createV6Runtime(env){
    const byteBatch=lane==="BYTE_AUDIT"?v6SafeByteBatch(result?.byteBatch,safe):null;
    const workBatch=["DRIVE","MIRROR"].includes(lane)?v6SafeWorkBatch(result?.workBatch,safe):null;
    const count=review?(x.failures||0)+1:0;
-   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review&&!individual?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="INVENTORY"?{privateControlRefreshStatus:safe(result?.privateControlRefreshStatus||(/PRIVATE_ROUTE_UPDATE/.test(status)?status:"NO_PRIVATE_ROUTE_UPDATE"))}:{}),...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{}),...(lane==="NATIVE"&&result?.nativeProgress?{nativeProgress:{task:safe(result.nativeProgress.task),plannedItems:Number(result.nativeProgress.plannedItems)||0,historyOnly:true}}:{}),...(["NATIVE_READING","ROUTE_NATIVE_READING"].includes(lane)?{nativeReadingProgress}:{}),...(lane==="DRIVE"&&result?.binaryAudit?{binaryDiagnosticStatus:safe(result.binaryAudit.status)}:{}),...(lane==="DRIVE"&&result?.routeReading?{routeReadingProgress:v6SafeRouteReading60(result.routeReading,safe)}:{}),...(lane==="AUDIT"&&result?.progress&&["next","total"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)&&result.progress.next<=result.progress.total?{auditProgress:{next:result.progress.next,total:result.progress.total,snapshotComplete:result.progress.snapshotComplete===true&&result.progress.next===result.progress.total,freshByteReadback:false}}:{}),...(["DRIVE","MIRROR"].includes(lane)?{workBatch}:{}),...(lane==="BYTE_AUDIT"?{byteBatch}:{}),...(lane==="REVERSE_MATCH"&&result&&["processed","total","exactArchiveCandidates","review"].every(k=>Number.isSafeInteger(result[k])&&result[k]>=0)&&result.processed<=result.total&&result.total<=128&&result.exactArchiveCandidates+result.review===result.processed?{reverseMatchProgress:{processed:result.processed,total:result.total,exactArchiveCandidates:result.exactArchiveCandidates,review:result.review,historyOnly:true}}:{}),...(lane==="SHARED_INVENTORY"?{sharedProgress:v6SafeSharedProgress(result?.sharedProgress)}:{}),...(lane==="SHARED_VISIBILITY"?{visibleProgress:v6SafeVisibleProgress(result?.visibleProgress)}:{}),...(lane==="SHARED_PRESERVATION"?{sharedPreservationProgress:v6SafeSharedPreservationProgress(result?.sharedPreservationProgress)}:{}),...(lane==="SHARED_COVERAGE"?{sharedCoverageProgress}:{}),...(lane==="BYTE_AUDIT"&&result?.byteAudit&&Number.isSafeInteger(result.byteAudit.sequence)&&result.byteAudit.sequence>0?{byteAudit:{sequence:result.byteAudit.sequence,kind:safe(result.byteAudit.kind),resultStatus:safe(result.byteAudit.resultStatus),freshByteReadback:result.byteAudit.freshByteReadback===true,routeComparison:result.byteAudit.routeComparison?safe(result.byteAudit.routeComparison):null,stageComparison:result.byteAudit.stageComparison?safe(result.byteAudit.stageComparison):null,mirrorComparison:result.byteAudit.mirrorComparison?safe(result.byteAudit.mirrorComparison):null,formatStatus:result.byteAudit.formatStatus?safe(result.byteAudit.formatStatus):null,nativeExportMeasured:result.byteAudit.nativeExportMeasured===true}}:{}),...(lane==="FRESH_COVERAGE"&&result?.coverage&&["next","totalBuckets","processed","total","indexSequence","latestSequence"].every(k=>Number.isSafeInteger(result.coverage[k])&&result.coverage[k]>=0)&&result.coverage.next<=result.coverage.totalBuckets&&result.coverage.processed<=result.coverage.total?{freshCoverage:{next:result.coverage.next,totalBuckets:result.coverage.totalBuckets,processed:result.coverage.processed,total:result.coverage.total,indexSequence:result.coverage.indexSequence,latestSequence:result.coverage.latestSequence,snapshotComplete:result.coverage.complete===true&&result.coverage.next===result.coverage.totalBuckets&&result.coverage.processed===result.coverage.total,indexAdvanced:result.coverage.indexAdvanced===true,freshReadbackNow:false}}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&typeof result?.catalogStatus==="string"?{catalogStatus:safe(result.catalogStatus)}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&result?.deltaMetrics?{deltaMetrics:v6SafeDeltaMetrics(result.deltaMetrics,safe)}:{})};
+   s.lanes[lane]={...x,lastEnd:ended,lastStatus:status,lastDurationMs:Math.max(0,ended-now),failures:count,retryAt:Math.max(retryAt,review&&!individual?ended+Math.min(3600000,60000*2**Math.min(count,5)):0),lastNonReview:review?x.lastNonReview||null:ended,...(lane==="INVENTORY"?{privateControlRefreshStatus:safe(result?.privateControlRefreshStatus||(/PRIVATE_ROUTE_UPDATE/.test(status)?status:"NO_PRIVATE_ROUTE_UPDATE")),inventoryBatch:v6SafeInventoryBatch64(result?.inventoryBatch)}:{}),...(lane==="LEGACY"&&result?.progress&&["next","total","imported","skipped"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)?{progress:result.progress}:{}),...(["DRIVE","MIRROR"].includes(lane)&&result?.discovery?{discovery:result.discovery}:{}),...(lane==="NATIVE"&&result?.nativeProgress?{nativeProgress:{task:safe(result.nativeProgress.task),plannedItems:Number(result.nativeProgress.plannedItems)||0,historyOnly:true}}:{}),...(["NATIVE_READING","ROUTE_NATIVE_READING"].includes(lane)?{nativeReadingProgress}:{}),...(lane==="DRIVE"&&result?.binaryAudit?{binaryDiagnosticStatus:safe(result.binaryAudit.status)}:{}),...(lane==="DRIVE"&&result?.routeReading?{routeReadingProgress:v6SafeRouteReading60(result.routeReading,safe)}:{}),...(lane==="AUDIT"&&result?.progress&&["next","total"].every(k=>Number.isSafeInteger(result.progress[k])&&result.progress[k]>=0)&&result.progress.next<=result.progress.total?{auditProgress:{next:result.progress.next,total:result.progress.total,snapshotComplete:result.progress.snapshotComplete===true&&result.progress.next===result.progress.total,freshByteReadback:false}}:{}),...(["DRIVE","MIRROR"].includes(lane)?{workBatch}:{}),...(lane==="BYTE_AUDIT"?{byteBatch}:{}),...(lane==="REVERSE_MATCH"&&result&&["processed","total","exactArchiveCandidates","review"].every(k=>Number.isSafeInteger(result[k])&&result[k]>=0)&&result.processed<=result.total&&result.total<=128&&result.exactArchiveCandidates+result.review===result.processed?{reverseMatchProgress:{processed:result.processed,total:result.total,exactArchiveCandidates:result.exactArchiveCandidates,review:result.review,historyOnly:true}}:{}),...(lane==="SHARED_INVENTORY"?{sharedProgress:v6SafeSharedProgress(result?.sharedProgress)}:{}),...(lane==="SHARED_VISIBILITY"?{visibleProgress:v6SafeVisibleProgress(result?.visibleProgress)}:{}),...(lane==="SHARED_PRESERVATION"?{sharedPreservationProgress:v6SafeSharedPreservationProgress(result?.sharedPreservationProgress)}:{}),...(lane==="SHARED_COVERAGE"?{sharedCoverageProgress}:{}),...(lane==="BYTE_AUDIT"&&result?.byteAudit&&Number.isSafeInteger(result.byteAudit.sequence)&&result.byteAudit.sequence>0?{byteAudit:{sequence:result.byteAudit.sequence,kind:safe(result.byteAudit.kind),resultStatus:safe(result.byteAudit.resultStatus),freshByteReadback:result.byteAudit.freshByteReadback===true,routeComparison:result.byteAudit.routeComparison?safe(result.byteAudit.routeComparison):null,stageComparison:result.byteAudit.stageComparison?safe(result.byteAudit.stageComparison):null,mirrorComparison:result.byteAudit.mirrorComparison?safe(result.byteAudit.mirrorComparison):null,formatStatus:result.byteAudit.formatStatus?safe(result.byteAudit.formatStatus):null,nativeExportMeasured:result.byteAudit.nativeExportMeasured===true}}:{}),...(lane==="FRESH_COVERAGE"&&result?.coverage&&["next","totalBuckets","processed","total","indexSequence","latestSequence"].every(k=>Number.isSafeInteger(result.coverage[k])&&result.coverage[k]>=0)&&result.coverage.next<=result.coverage.totalBuckets&&result.coverage.processed<=result.coverage.total?{freshCoverage:{next:result.coverage.next,totalBuckets:result.coverage.totalBuckets,processed:result.coverage.processed,total:result.coverage.total,indexSequence:result.coverage.indexSequence,latestSequence:result.coverage.latestSequence,snapshotComplete:result.coverage.complete===true&&result.coverage.next===result.coverage.totalBuckets&&result.coverage.processed===result.coverage.total,indexAdvanced:result.coverage.indexAdvanced===true,freshReadbackNow:false}}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&typeof result?.catalogStatus==="string"?{catalogStatus:safe(result.catalogStatus)}:{}),...(["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)&&result?.deltaMetrics?{deltaMetrics:v6SafeDeltaMetrics(result.deltaMetrics,safe)}:{})};
    // On a completed invocation replace reservation with measured elapsed time
    // plus conservative overhead. Interrupted runs retain their full reserve.
    const elapsed=Math.max(0,ended-now),charged=Math.max(10000,elapsed+5000);
@@ -96,7 +184,9 @@ function novelV6FixedControl_(name,budget,held){
  const props=PropertiesService.getScriptProperties(),w=v6EffectivePrivateControl(props,name,ScriptApp.getScriptId()),b=w.binding;
  if(!b||b.writerId!==ScriptApp.getScriptId()||!held()||b.bytes>1024*1024)return null;
  const digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
- const r=readV6LegacySnapshot({held,writerId:()=>ScriptApp.getScriptId(),meta:k=>v6CheckPrivateControlFolder(w,novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,ownedByMe,shared,trashed,driveId",supportsAllDrives:true}))),ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},read:k=>{const x=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=x.getBytes();return {text:x.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes())},b);
+ const io={held,writerId:()=>ScriptApp.getScriptId(),meta:k=>v6CheckPrivateControlFolder(w,novelV5Call_("drive",()=>Drive.Files.get(k,{fields:"id,name,mimeType,parents,version,size,sha256Checksum,ownedByMe,shared,trashed,driveId",supportsAllDrives:true}))),ownerOnly:k=>{const p=novelV5Call_("drive",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";},read:k=>{const x=novelV5Call_("blob",()=>DriveApp.getFileById(k).getBlob()),bytes=x.getBytes();return {text:x.getDataAsString("UTF-8"),bytes:bytes.length,digest:digest(bytes)};},digestText:s=>digest(Utilities.newBlob(s,"application/json").getBytes())};
+ let cache=v6ControlCaches64.get(budget);if(!cache){cache=new Map();v6ControlCaches64.set(budget,cache);}
+ const r=v6FixedControlCachedRead64(io,b,cache);
  if(!w.current()||!held())throw Error("V6_RUNTIME_CONTROL_CHANGED");
  return {...JSON.parse(r.text),digest:r.digest};
 }
@@ -110,9 +200,10 @@ function novelV6RuntimeTick(){
  const nativeSetup=JSON.parse(props.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS")||"null");
  if(nativeSetup&&(nativeSetup.schema!==1||nativeSetup.next!==4))return {status:"NATIVE_SETUP_REQUIRED",overall:"PARTIAL"};
  if(!v6ReadingSetupReady(cfg,JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")))return {status:"READING_SETUP_REQUIRED",overall:"PARTIAL"};
- const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
+ const shared=v6SharedBudget64(props);
+ const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,providerWait:k=>v6RuntimeProviderWait64(shared,k),current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
-  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80});
+  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80},shared);
   if(novelV5ActiveBudget_)throw Error("V6_RUNTIME_NESTED_BUDGET");
   novelV5ActiveBudget_=budget;
   try{return novelV6RunLane_(cfg,lane,budget,atomic);}finally{novelV5ActiveBudget_=null;}
@@ -314,7 +405,11 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   const c=nsRuleInventoryConfig_(),config=c.cfg;
   if(config.rootId!==b.transfer.rootId||!same(config.v6TransferBinding,b.transfer)||!same(config.v6PlacementBinding,b.placement))throw Error("V6_RUNTIME_INVENTORY_BINDING");
   const api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(t,o)=>novelV5Call_("drive",()=>Drive.Changes.list(t,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
-  return {...NovelV5InventoryRuntime.step(NovelV5Ledger,NovelV5Store,{tick:c.core.tick},nsRuleInventoryIO_(c),c.core.provider(api,config),Utilities.getUuid()),privateControlRefreshStatus:refresh.status};
+  const invRaw=props.getProperty("NOVEL_RULE_INVENTORY_CONFIG"),active=props.getProperty(V6_PRIVATE_CONTROL_ACTIVE),live=()=>current()&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw&&props.getProperty(V6_PRIVATE_CONTROL_ACTIVE)===active,base=nsRuleInventoryIO_(c),guarded={...base,setHead:(k,v)=>{if(!live())throw Error("V6_INVENTORY_BATCH_CHANGED");return base.setHead(k,v);}},provider=c.core.provider(api,config);
+  return NovelV5InventoryRuntime.withStore(NovelV5Store,guarded,store=>{
+   const r=v6InventoryBatch64({current:live,reserve:()=>budget.reserve({drive:12,blob:8},8000),step:()=>{const x=c.core.tick(NovelV5Ledger,store,provider,"user",Utilities.getUuid()),h=store.loadHeader().state;return {status:x.status||"INVENTORY_PAGE_COMMITTED",phase:h.phase,revision:h.revision,metadataCoverage:h.phase==="LIVE"&&h.complete===true&&!h.rosterRefreshRequired?"USER_SCOPE_LIST_AND_REPLAY_COMPLETE":"INCOMPLETE"};}},v6InventoryBatchLimit64(cfg));
+   return {...r,privateControlRefreshStatus:refresh.status};
+  });
  }
  if(lane==="SHARED_INVENTORY")return novelV6SharedInventoryLane_(cfg);
  if(lane==="SHARED_VISIBILITY")return novelV6SharedVisibilityLane_(cfg);

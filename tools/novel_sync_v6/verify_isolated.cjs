@@ -47,6 +47,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  tests.githubReadingPilot62="testV6GithubReadingPilot62("+S+")";
  tests.readingEntryPending62="testV6ReadingEntryPending62("+S+")";
  tests.privateSharedIsolation63="testV6PrivateSharedIsolation63("+S+")";
+ tests.runtimeEfficiency64="testV6RuntimeEfficiency64()";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}
