@@ -84,7 +84,7 @@ function createV6Reading(){
  }
  function fromStage(io,b,s,profile,codec){
   const out=(status,extra={})=>({status,overall:"PARTIAL",authority:"DERIVED_ONLY",...extra});
-  if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!id(b.folderId)||!id(b.writerId)||!s||s.status!=="PRIVATE_VERIFIED"||s.authority!=="PRIVATE_STAGE_ONLY"||s.privateParent!==b.folderId||!hash(s.key)||!hash(s.sha256)||!id(s.objectId)||!id(s.sourceId)||!/^\d+$/.test(s.sourceVersion||"")||!/^\d+$/.test(s.destinationVersion||"")||!Number.isSafeInteger(s.bytes)||s.bytes<0||s.bytes>2*1024*1024||!["RAW","NATIVE_TEXT"].includes(s.representation)||!["text/plain","text/markdown","application/json"].includes(s.mime))return out("READING_STAGE_REVIEW");
+  if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!id(b.folderId)||!id(b.writerId)||!s||s.status!=="PRIVATE_VERIFIED"||s.authority!=="PRIVATE_STAGE_ONLY"||s.privateParent!==b.folderId||!hash(s.key)||!hash(s.sha256)||!id(s.objectId)||!id(s.sourceId)||!/^\d+$/.test(s.sourceVersion||"")||!/^\d+$/.test(s.destinationVersion||"")||!Number.isSafeInteger(s.bytes)||s.bytes<0||s.bytes>Math.min(b.maxBytes,20*1024*1024)||!["RAW","NATIVE_TEXT"].includes(s.representation)||!["text/plain","text/markdown","application/json"].includes(s.mime))return out("READING_STAGE_REVIEW");
   if(!profile||typeof profile.kind!=="string"||!codec||typeof codec.decode!=="function"||typeof codec.encode!=="function")return out("READING_PROFILE_REQUIRED");
   return io.lock(()=>{
    if(!io.checkBinding(b))return out("READING_PRIVATE_BINDING_REVIEW");
@@ -96,7 +96,9 @@ function createV6Reading(){
    if(typeof text!=="string"||io.digestBytes(codec.encode(text))!==s.sha256)return out("READING_ENCODING_REVIEW");
    const latest=io.meta(s.sourceId),fresh=io.control(s.sourceId,b);
    if(!latest||latest.id!==m.id||latest.version!==m.version||latest.name!==m.name||latest.trashed!==false||!fresh||fresh.privateApproved!==true||fresh.revision!==ctl.revision||!io.checkBinding(b))return out("READING_SOURCE_CHANGED");
-   const rendered=render(text,{objectId:s.objectId,sourceName:m.name,sourceVersion:s.sourceVersion,sha256:s.sha256,kind:profile.kind,roles:profile.roles||[]});
+   const descriptor={objectId:s.objectId,sourceName:m.name,sourceVersion:s.sourceVersion,sha256:s.sha256,kind:profile.kind,roles:profile.roles||[]};
+   if(s.bytes>256*1024)return out("READING_PAGED_CANDIDATE",{text,descriptor,sourceSha256:s.sha256});
+   const rendered=render(text,descriptor);
    return out("READING_CANDIDATE_FROM_VERIFIED_STAGE",{sourceId:s.sourceId,sourceVersion:s.sourceVersion,sourceStageId:s.objectId,sourceStageVersion:s.destinationVersion,sourceSha256:s.sha256,representation:s.representation,rendered,persisted:false});
   });
  }
@@ -666,4 +668,34 @@ function testV6ReadingStaticQuality(){
  ok("derivative cannot recursively become source",G.targetPath(y.path)===null);
  ok("source change retains stable Git target and changes content",G.render(raw+"新句",{...g,sourceBlob:"c".repeat(40)}).path===y.path&&G.render(raw+"新句",{...g,sourceBlob:"c".repeat(40)}).markdown!==y.markdown);
  return out;
+}
+
+/* B10: exact source partitions, bounded by code units AND physical line count.
+ * Prefer line breaks. A single very long line may cross page boundaries;
+ * no added/removed original characters, CRLF or surrogate halves. */
+function v6ReadingPagePlan10(raw){
+ if(typeof raw!=="string"||raw.length<1||raw.length>20*1024*1024||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw))throw Error("V6_READING_PAGE_SOURCE");
+ const pages=[];let start=0;
+ while(start<raw.length){
+  let end=Math.min(raw.length,start+128*1024),last=-1,lines=0;
+  for(let i=start;i<end;i++){
+   const c=raw.charAt(i);
+   if(c==="\r"||c==="\n"){if(c==="\r"&&raw.charAt(i+1)==="\n")i++;last=i+1;if(++lines>=2000){end=last;break;}}
+  }
+  if(end<raw.length&&last>start)end=last;
+  if(end<raw.length&&raw.charAt(end-1)==="\r"&&raw.charAt(end)==="\n")end++;
+  if(end<raw.length&&/[\uD800-\uDBFF]/.test(raw.charAt(end-1))&&/[\uDC00-\uDFFF]/.test(raw.charAt(end)))end--;
+  if(end<=start||end-start>128*1024+1)throw Error("V6_READING_PAGE_BOUNDARY");
+  pages.push({index:pages.length,start,end});if(pages.length>512)throw Error("V6_READING_PAGE_COUNT");start=end;
+ }
+ return pages;
+}
+function testV6ReadingPagePlan10(){
+ const t=[],ok=(n,x)=>{if(!x)throw Error(n);t.push(n)},R=createV6Reading(),d={objectId:"raw",sourceName:"test",sourceVersion:"1",sha256:"a".repeat(64),kind:"chapter",roles:[]};
+ for(const raw of ["第一章\r\n"+"字😀".repeat(100000)+"\r\n第二章\n末尾","第一章\n"+"短\n".repeat(7000),"a".repeat(131071)+"😀\r\nz","x".repeat(131071)+"\r\n末"]){
+  const pages=v6ReadingPagePlan10(raw),parts=pages.map(p=>raw.slice(p.start,p.end));
+  ok("exact source pagination "+t.length,parts.join("")===raw&&parts.length>1&&parts.every(x=>!(/[\uD800-\uDBFF]$/.test(x)))&&pages.every((p,i)=>p.index===i&&p.start===(i?pages[i-1].end:0)));
+  ok("each page independently preserves its source spans "+t.length,parts.every(x=>R.render(x,d).staticAudit.exactSourceText));
+ }
+ return t;
 }

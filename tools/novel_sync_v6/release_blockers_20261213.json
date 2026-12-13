@@ -639,7 +639,7 @@
     {
       "id": "B10",
       "title": "AI reading",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_PRIVATE_PAGED_READING_OFFLINE",
       "closeWhen": "Real long settings/chapter/conversation: exact reconstruction, heading navigation, latest source selection and independent AI end-to-end retrieval; distinguish text transform from render verification.",
       "fixCommit": null,
       "evidence": [
@@ -692,6 +692,16 @@
             "Physical private placement and automatic live transfer",
             "Full Drive root scope, native evidence and public grants",
             "Source IDs, content and private hashes excluded from public GitHub"
+          ]
+        },
+        {
+          "baseCommit": "a3d29250d24a6287edd18770d4a25a905a0fbd0f",
+          "status": "PRIVATE_PAGED_READING_IMPLEMENTED_FOCUSED_STATIC_PASS",
+          "checks": 8,
+          "remaining": [
+            "Actual durable page/entry regression and full CI",
+            "Fresh cloud page readback, real visual and independent AI retrieval",
+            "Native structure and raw archives above 20MiB"
           ]
         }
       ]
