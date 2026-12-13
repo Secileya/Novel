@@ -28,15 +28,15 @@ const patch = (part,name,expected) => {
  const next=s.indexOf('\n/* novel_sync_',start);
  code[part]=s.slice(0,start)+bytes.toString('utf8')+(next<0?'':'\n'+s.slice(next));
 };
-patch(1,'runtime','6fe0971e443e07e5f0cf04b1cd9cfdc03e425138');
-patch(2,'install','785bb502e742d411f42198dee3d28be3d05cf457');
+patch(1,'runtime','d4624539ef8c5275b36c596297dd071927f3b68c');
+patch(2,'install','b10d589efb873f55231f4742e6d7eb4dfbcae003');
 const ctx=vm.createContext({console});
 code.forEach((s,i)=>vm.runInContext(s,ctx,{filename:`Code${i+1}.gs`}));
 const discovery=fs.readFileSync(path.join(modules,'drive_route_discovery.gs'));
-assert.equal(blob(discovery),'8529599c36e6539f737014c6699566f2d65fea9e','Wrong B02 discovery module');
+assert.equal(blob(discovery),'2d8ca84f8262ae55aa25eb97d96e7b061789bd7d','Wrong B02 discovery module');
 vm.runInContext(discovery.toString('utf8'),ctx,{filename:'drive_route_discovery.gs'});
 const suites=['testV6DriveRouteDiscovery02(NovelV5Store)','testV6ReviewCarrier(NovelV5Store)','testV6ExactRawScope()','testV6AutomaticJobs()','testV6PrivateControlInstall(NovelV5Store)','testV6PrivateRefresh57(NovelV5Store)','testV6CapacityCredit()','testV6PreservationMargin49()','testV6PrivateStart49(NovelV5Store)'];
 let total=0;
 for(const expr of suites){const r=vm.runInContext(expr,ctx);assert.ok(Array.isArray(r));total+=r.length;console.log(expr,r.length);}
-assert.equal(total,157);
+assert.equal(total,165);
 console.log(JSON.stringify({status:'OFFLINE_REGRESSION_PASS',groups:suites.length,checks:total,liveAcceptance:false}));
