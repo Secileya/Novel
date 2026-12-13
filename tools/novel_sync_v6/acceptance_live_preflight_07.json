@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "stage": "LIVE_PREFLIGHT_07",
+  "status": "FIXED_164_SOURCE_READBACK_COMPLETE_MAPPING_AND_DEPLOYMENT_PENDING",
+  "developmentBase": "e680cbc54a222617cca2ce17ffe4769d33ac49a9",
+  "observedMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
+  "snapshotUpdatedAt": "2026-12-13T09:55:00.252Z",
+  "results": {
+    "fixedCandidates": 164,
+    "priorReadbacks": 35,
+    "newReadbacks": 129,
+    "totalReadbacks": 164,
+    "snapshotHashMatches": 163,
+    "changedSinceSnapshot": 1,
+    "changedSourceExactCurrentGit": 1,
+    "unavailable": 0,
+    "cumulativeReadBytes": 15079079,
+    "newReadBytes": 14159042,
+    "localIndependentByteProofs": 158,
+    "sourceIdentifiedConnectorDigestProofs": 6,
+    "unclassifiedRead": 73,
+    "recoveryEvidenceRead": 88,
+    "activeRouteRead": 3,
+    "newTargetComparedRows": 24,
+    "newTargetEquivalentRows": 10
+  },
+  "recovery": {
+    "carrierFiles": 34,
+    "verifiedPayloads": 125,
+    "uniqueVerifiedBlobs": 125,
+    "decodedBytes": 5848042,
+    "currentTreeBlobAndSizeMatches": 115,
+    "noncurrentHistoricalBlobIndependentReadback": 10,
+    "decodeErrors": 0,
+    "historicalReceiptFiles": 13,
+    "historicalReceiptEntries": 249,
+    "historicalReceiptShaAndSizeCurrentTreeMatches": 249,
+    "receiptScope": "Compared recorded claims against current tree, not new binary reads."
+  },
+  "guards": {
+    "v3StateMetadataUnchanged": true,
+    "gitCacheMetadataUnchanged": true,
+    "mainUnchanged": true,
+    "formalAdoption": 0,
+    "sourceVersionCAS": false,
+    "nativeStructureAcceptance": false
+  },
+  "privateEvidence": {
+    "sha256": "835af1782053905c46afdfcceefeb7cbc276d35c098aac3e088162e647666d60",
+    "bytes": 265234,
+    "location": "Private local artifact; no private IDs, paths, data or credentials in this public report."
+  },
+  "limitations": [
+    "All 164 sources were read against the fixed snapshot; this is not a new whole-library inventory.",
+    "Six colliding filenames were checked via source-identified connector digests, not independently retained local bytes.",
+    "Later source reads use snapshot digest comparison rather than per-file before/after metadata or version CAS.",
+    "A changed active-route source now matches its current Git target exactly; no state adoption performed.",
+    "Candidate target comparisons include both exact and narrow diagnostic text matches; remaining distinct or unmatched sources must be preserved and resolved separately.",
+    "Carrier byte reconstruction and historical Git blob readback do not authorize overwriting or deleting original sources.",
+    "Prior eight historical Drive preservation obligations and V6 installation/production cutover remain separate gates."
+  ],
+  "writes": {
+    "productionV3": false,
+    "driveOriginals": false,
+    "main": false,
+    "runtime": false,
+    "publicWriteEnabled": false
+  },
+  "liveAcceptance": "PENDING"
+}
