@@ -17,6 +17,7 @@ function v6DiscoverPrivateRouteAdditions02(S,core,snapshot,routes,policy,exclude
   const chain=ancestry(exactNative?r.parents[0]:r.id);
   if(!chain||reserved(project)||!safe(namespace)||!id(projectId)||!id(lineId)){hold("SOURCE_OR_PROJECT_REVIEW");return;}
   const rule={key:"auto02_"+r.id,kind:exactNative?"file":"folder",sourceId:r.id,parentId:r.parents[0],sourceName:r.name,destination:["小說",project,"Drive來源保全_非正史",namespace,...(exactNative?[r.name+".txt"]:[])].join("/"),layout:"plain",format:exactNative?"native_text":"auto",reviewed:true,projectId,lineId,edition:"unselected",...(exactNative?{}:{descendants:"preserve"}),discoveryAnchor:[...chain].map(id=>({id,name:rows[id].name,parentId:rows[id].parents[0]}))};
+  if(exactNative)rule.destination=v6PrivateNativeSourcePath02(rule.destination,r.id);
   core.validate({schema:1,revision:routes.revision,rules:[rule]});
   const prior=routes.rules.find(x=>x.sourceId===r.id||x.key===rule.key);
   if(prior){if(!same(prior,rule))hold("EXISTING_ROUTE_CHANGED");return;}

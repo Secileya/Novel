@@ -202,6 +202,24 @@
           ],
           "artifact": "v6_native_collision_evidence.json",
           "runner": "v6_native_collision_regression.cjs"
+        },
+        {
+          "baseCommit": "c8cacd62de2b5b84fc374e9e9dba5312eb5f6fd6",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "counts": {
+            "collision": 16,
+            "claims": 11,
+            "format": 28,
+            "transfer": 25,
+            "readingIndex": 5
+          },
+          "artifact": "v6_native_identity_evidence.json",
+          "remaining": [
+            "Actual provider sample replay",
+            "Private project physical placement/readback and publication gate",
+            "Complete generated build and integrated regression",
+            "Existing exact private route migration if any deployed"
+          ]
         }
       ]
     },
@@ -307,6 +325,24 @@
           ],
           "artifact": "v6_native_collision_evidence.json",
           "runner": "v6_native_collision_regression.cjs"
+        },
+        {
+          "baseCommit": "c8cacd62de2b5b84fc374e9e9dba5312eb5f6fd6",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "counts": {
+            "collision": 16,
+            "claims": 11,
+            "format": 28,
+            "transfer": 25,
+            "readingIndex": 5
+          },
+          "artifact": "v6_native_identity_evidence.json",
+          "remaining": [
+            "Actual provider sample replay",
+            "Private project physical placement/readback and publication gate",
+            "Complete generated build and integrated regression",
+            "Existing exact private route migration if any deployed"
+          ]
         }
       ]
     },
@@ -316,7 +352,26 @@
       "status": "OPEN",
       "closeWhen": "Real long settings/chapter/conversation: exact reconstruction, heading navigation, latest source selection and independent AI end-to-end retrieval; distinguish text transform from render verification.",
       "fixCommit": null,
-      "evidence": []
+      "evidence": [
+        {
+          "baseCommit": "c8cacd62de2b5b84fc374e9e9dba5312eb5f6fd6",
+          "status": "FOCUSED_OFFLINE_PASS",
+          "counts": {
+            "collision": 16,
+            "claims": 11,
+            "format": 28,
+            "transfer": 25,
+            "readingIndex": 5
+          },
+          "artifact": "v6_native_identity_evidence.json",
+          "remaining": [
+            "Actual provider sample replay",
+            "Private project physical placement/readback and publication gate",
+            "Complete generated build and integrated regression",
+            "Existing exact private route migration if any deployed"
+          ]
+        }
+      ]
     },
     {
       "id": "B11",

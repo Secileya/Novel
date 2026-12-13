@@ -1,4 +1,10 @@
 /* V6 adapted rule upgrade (V5 historical branch unchanged): pure, read-only routing and source-to-destination audit. No publication authority, no I/O, no Canon selection. */
+// Stable private project path: injectively encode the full source identity.
+function v6PrivateNativeSourcePath02(path,id){
+ if(typeof path!=="string"||!path.startsWith("小說/")||!path.includes("/Drive來源保全_非正史/")||!path.endsWith(".txt")||typeof id!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(id))return null;
+ const n=path.lastIndexOf("/"),parent=path.slice(0,n),leaf=path.slice(n+1),encoded=Array.from(id,c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join(""),marker=["_V6_NATIVE_SOURCE",...encoded.match(/.{1,120}/g).map(x=>"id_"+x)].join("/");
+ return parent.endsWith("/"+marker)?path:parent+"/"+marker+"/"+leaf;
+}
 function createRuleCore(){
  const safeId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const seg=x=>typeof x==="string"&&x.length>0&&x.length<=255&&!/[\/\\\u0000-\u001f\u007f]/.test(x)&&x!=="."&&x!==".."&&!x.startsWith(".");
@@ -83,7 +89,8 @@ function createRuleCore(){
     if(fmt==="raw"&&!/\.(md|markdown|txt|docx)$/i.test(meta.name)){rejected.push("CHAPTER_FORMAT_REVIEW");continue;}
     name=String(chapter).padStart(3,"0")+"_"+title+"_Gemini版"+(fmt==="native_text"?".txt":meta.name.match(/\.[^.]+$/)[0]);
    }else if(fmt==="native_text"&&!name.endsWith(".txt"))name+=".txt";
-   const dest=r.kind==="file"?r.destination:r.destination+"/"+[...relative,name].join("/");
+   let dest=r.kind==="file"?r.destination:r.destination+"/"+[...relative,name].join("/");
+   if(fmt==="native_text"&&r.key==="auto02_"+r.sourceId&&r.layout==="plain"&&r.edition==="unselected"&&Array.isArray(r.discoveryAnchor)&&r.destination.includes("/Drive來源保全_非正史/"))dest=v6PrivateNativeSourcePath02(dest,meta.id);
    if(!outputPath(dest)){rejected.push("DESTINATION_REVIEW");continue;}
    candidates.push({status:"ROUTED",path:dest,routeKey:r.key,revision:c.revision,projectId:r.projectId,lineId:r.lineId,chapter,representation:fmt==="native_text"?"NATIVE_TEXT":"RAW",authority:"ROUTING_ONLY"});
   }

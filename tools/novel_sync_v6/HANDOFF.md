@@ -32,3 +32,6 @@ B07：目前 provider defer 不代表已證明配額耗盡，也不能歸因 V3�
 
 ## 接手更新：B02/B09 私人同名原生文件保全
 以 bd84fcb56e260e795d61a7ebf9a79301c239c317 為基準修復 runtime/native_reading：已核准 auto02 私人路由的確定 native 目的路徑衝突，允許兩個 source ID 各自進入既有 private stage（TXT/DOCX）及 native evidence 排程，目的地 claim 仍為 conflict；不進普通閱讀版，不選 Canon，不授權發布。焦點測試 75 項通過，重跑四份 stage 不重建。重現入口 `node tools/novel_sync_v6/v6_native_collision_regression.cjs`；舊 217 項 pin runner 仍屬上一固定提交，不能在已改模組上直接宣稱通過。下一步完成確定的獨立版本目的路徑及導航、實際樣本重播、剩餘來源與全量 build/regression；B02、B09 皆 OPEN，未部署。
+
+## B02/B09 identity paths and reading navigation
+All newly discovered private native sources use a deterministic, injective source identity directory beneath their reviewed project path. Exact-source routes also use the identity path. Same names no longer share a claim, and adding/removing another source does not rename an existing path. Real transfer and navigation planners exercised with synthetic providers; residual collisions still staged privately. See v6_native_identity_evidence.json and v6_native_collision_regression.cjs. No Canon or public grant, no deployed changes. Physical project placement/readback, actual source replay, full build and B02/B09/B10 gates remain open.
