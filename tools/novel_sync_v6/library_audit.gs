@@ -319,6 +319,18 @@ function testV6LibraryAudit(S,core,format){
  ok("range artifact cannot appear as original or full replica",core.managedArtifact(range.snapshot.ledger.rows.range,range.snapshot.artifactView).status==="PRIVATE_RANGE_ARTIFACT_METADATA_MATCH");
  range.snapshot.ledger.rows.range.version="2";ok("range destination version mismatch remains review",run(range).rows.some(r=>r.kind==="PRIVATE_RANGE_ARTIFACT"&&r.status==="RANGE_ARTIFACT_METADATA_REVIEW"));
  range.snapshot.artifactView.receipts.range.rangeEnd=5;ok("malformed range receipt rejected",fails(()=>run(range)));
+ const pp=fixture(),ps=pp.snapshot.artifactView.receipts.stage,pk="f".repeat(64),ppath="小說/Test/01_章節/GEMINI_120章起/_V6_PRIVATE_SOURCE/id_646f63/v_7/RAW/121_章_Gemini版.txt";
+ const intent={operation:"PRIVATE_PROJECT_CREATE_09",key:pk,objectId:"projectfile",parentId:"privateproject",name:path.split("/").pop(),path:ppath,originalPath:path,sourceId:"doc",sourceVersion:"7",representation:"RAW",sourceStageId:"stage",sourceStageKey:ps.key,sourceStageVersion:ps.destinationVersion,sha256:ps.sha256,bytes:ps.bytes,mime:ps.mime};
+ const pr={...intent,kind:"PRIVATE_PROJECT_FILE",intentKey:pk,id:intent.objectId,version:"1",authority:"PRIVATE_PROJECT_VERSION_ONLY",canonSelected:false,publicationAuthorized:false,destinationReadbackVerified:true,destinationLocationVerified:true};
+ pp.snapshot.ledger.rows.privateproject=f("privateproject","_V6_PRIVATE_SOURCE","chapter");pp.snapshot.ledger.rows.projectfile=source("projectfile",intent.name,"privateproject",ps.mime,"1",3,{novelV6Placement:pk,novelV6Writer:"writer",novelV6Derived:"PRIVATE_PROJECT_VERSION"});
+ Object.assign(pp.snapshot.artifactView,{mirrorVerifiedBinding:true,mirrorWriterId:"writer",mirrorReceipts:{projectfile:{intent,receipt:pr}}});pp.placementRows.project=pr;
+ const pst=()=>find(run(pp),"PRIVATE_PROJECT")?.status;
+ ok("private project exact stage and destination metadata counted separately",pst()==="PRIVATE_PROJECT_RECEIPT_METADATA_MATCH"&&run(pp).rows.filter(r=>r.kind==="DRIVE_REPRESENTATION").length===1);
+ pp.snapshot.ledger.rows.doc.version="8";ok("source edit keeps prior private project history",pst()==="PRIVATE_PROJECT_SOURCE_HISTORY");pp.snapshot.ledger.rows.doc.version="7";
+ pp.snapshot.ledger.rows.doc.parents=["root"];ok("same source moved out of approved route never current",pst()==="PRIVATE_PROJECT_ROUTE_CHANGED_REVIEW");pp.snapshot.ledger.rows.doc.parents=["src"];
+ pp.snapshot.ledger.rows.doc.status="UNAVAILABLE_KEEP_HISTORY";ok("unavailable source keeps prior project receipt as history",pst()==="PRIVATE_PROJECT_SOURCE_HISTORY");delete pp.snapshot.ledger.rows.doc.status;
+ ok("restored source is observed again without rewriting history",pst()==="PRIVATE_PROJECT_RECEIPT_METADATA_MATCH");
+ pp.snapshot.ledger.rows.projectfile.originMeta.tags={};ok("stripped target markers retain managed identity but deny metadata match",pst()==="PRIVATE_PROJECT_ARTIFACT_REVIEW"&&core.managedArtifact(pp.snapshot.ledger.rows.projectfile,pp.snapshot.artifactView).authority==="NO_NEW_SOURCE_UNTIL_REVIEW");
  const native=fixture();native.snapshot.ledger.rows.doc.mime="application/vnd.google-apps.document";native.snapshot.ledger.rows.doc.name="121_章";pair=verifyProjection(native);ok("native coverage remains counted without retaining its diagnostic detail",pair.projection.kinds.NATIVE_COVERAGE===1&&pair.projection.rows.every(r=>r.kind!=="NATIVE_COVERAGE"));
  return out;
 }
