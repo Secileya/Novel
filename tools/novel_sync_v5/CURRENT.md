@@ -4,7 +4,7 @@
 
 ## 2026-12-14｜V6 S3 全12項交付前總檢（唯一現行施工停點）
 
-**狀態：PARTIAL / RELEASE_BLOCKED。V3 正式運行；V6 候選原始碼已在 GitHub 開發分支，未合併 main、未部署 Apps Script。** 原有硬閘門全數保留。先讀 [V6 現行交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md)、[完整 B01–B12 台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json)、[48模組結構盤點](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/MODULE_MAP_CURRENT.md)，再依台帳 activeStep / executionMode.next 推進。開發交接固定提交 `0d70fa1c31335109e4c73b2d6b46d321430f0155`；實際最新原始碼須以開發分支 HEAD 核對。此處與開發台帳須同步維護，不得只更新開發分支而遺漏 main 的唯一入口。
+**狀態：PARTIAL / RELEASE_BLOCKED。V3 正式運行；V6 候選原始碼已在 GitHub 開發分支，未合併 main、未部署 Apps Script。** 原有硬閘門全數保留。先讀 [V6 現行交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md)、[完整 B01–B12 台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json)、[48模組結構盤點](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/MODULE_MAP_CURRENT.md)，再依台帳 activeStep / executionMode.next 推進。開發交接固定提交 `d5fe925f144a9d7e971805d40a9307507e63490a`；實際最新原始碼須以開發分支 HEAD 核對。此處與開發台帳須同步維護，不得只更新開發分支而遺漏 main 的唯一入口。
 
 - 最近完整 CI：源碼 `db7c43d952dc63686aaf26bdcf986bc6a367cadd`，run 49260910418，兩 job 成功，48模組、2340檢查，候選 Code.gs SHA256 `fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde`。這是離線與隔離測試，非正式部署或最終安裝包。
 - B04：實際主檔/生成器/索引器在本地 Git remote 的並行更新測試成功（第2次重生成），固定 main `3869fad4f21cd5ed9c8e06a1723a6d7e13ce121c` 的29卷、導航、253索引及5歷史卷精確驗證成功。候選重試發布器及兩 workflow 尚未合併 main；Drive 同代讀回待核。
@@ -17,6 +17,15 @@
 - 最新 CI 49266918346 兩 job 成功，2340項原回歸通過，候選 Code.gs SHA256 不變。固定 main 88e78909 的新主檔1,650,883 bytes、29卷、253索引、舊五冊也通過。
 - 新增實際 scheduler 容量診斷：13 lane、5分鐘配置；0ms模擬 raw/reading gap 65分鐘、backlog 2秒模擬75分鐘；每lane 30秒模擬完成100 tick、188 tick受邏輯 allowance 阻擋。五情境均未達暫定延遲目標。修正前述每日30次tick的解讀：120秒是預留，正常完成結算 max(10秒,耗時+5秒)，不是固定每tick收費。此為實際程式的假時鐘診斷，非 Google 配額或真實延遲。
 - 優先修復排程與每日預算分配，保留全部lane和背景追趕；不採單純降低背景核驗頻率的原型。繼續 S3 其餘接線/狀態/安裝包；全部正式硬閘門仍未結案。每輪核驗 main 交接，報告發布和部署各自狀態。
+
+### 2026-12-14｜最新實證：排程、雙向／閱讀共同運行、現行安裝包與 main 發布閘門
+
+- **現行工程停點仍 S3，未授權安裝或正式上線。** 最新完整 CI 49271799650，兩 job 成功，固定 source `9d1e68f74ded73f4b72df3bb72926c222626e364`、48模組、2350回歸、22包測試、13升級mock；Code.gs SHA256 `95b0e0b46dc3774d6d41b1e03e06083b71f0e780175732014807efdd5d174a13`。現行8檔候選包已實際建置讀回、上傳 artifact 16742093486（1055101 bytes，archive SHA256 006ecfde5d854b16c96392aac3d46773dc44a0c322342901f3948be39c212c62，7天保留）。歷史45模組包不覆寫；目前不要求作者安裝。
+- B07/B08：修正每日1小時內部預算前半日耗盡，保留原安全上限及所有13 lane；0/2s 模擬 raw30、reading60分鐘達標；10/30/75s仍不達標。30s raw990→90、reading965→175分鐘；低耗時背景核驗22→8次/日的取捨需真實追趕驗收。非 Google 配額、非真實延遲。完整回歸通過。
+- B01/B02/B10：修正 prepared private discovery 與另行核准 scoped source writer 的設定衝突，獨立原稿及衍生閱讀 pilot 兩啟用順序與分別停用通過。auto02_ discovery 仍私人、既有公開授權未擴張；待核對後續明確核准新路由的安全 Git 入庫方法。
+- B12：現行 `verify_candidate.cjs --package` 真實建置已通過；`upgrade_isolated.cjs` 同一隔離專案的原地備份、更新、精確讀回及回退已實作，13 mock 和真實包讀回通過。真實 OAuth、GAS 與 trigger 未核准驗證。API 非原子CAS，須由作者獨佔暫停窗口；保留 Script Properties、checkpoint、V3。不要反覆 fresh install。
+- **正式 main 發布是必須完成的最後交付，不得只留分支。** 永久入口 SYNC_CURRENT.md 已實際新增規則並讀回（main commit `6857fb8b9a0b723b0103292231227e43d00f80e2`）。新增可執行 `audit_main_publication.cjs <pinned-main-checkout> --require-main`；最新 CI 實測74個必需工程檔中0 exact、72缺、2內容不同，另243工程檔需明確分類發布或保留（非刪除）。[B04 PR #29](https://github.com/Secileya/Novel/pull/29) 尚未合併。正式合併應以最新 main 為基準僅發布核准工程檔，不盲合併舊小說樹，實際核對全部必要檔案；不得把這份交接、PR、候選包或CI冒稱 main 程式發布。
+- 下一個實際動作：延續開發台帳 S3；核對後續明確批准 auto02_ 路由的 Git 入庫方式、其餘格式／狀態／通知接線，重負載追趕及全部12項矩陣。重用現行包與升級工具，不重新掃已完成資料或重裝。完成必要離線條件、正式 main 精確發布後才進 S4 同一隔離專案授權更新及真實驗收；全部硬閘門通過才正式切換。既有 V3、作者原件、正式排程及授權無改動。
 
 ## 2026-12-13｜V6 第六十四批：同步效率、跨lane限流與清冊續跑（歷史施工停點）
 
