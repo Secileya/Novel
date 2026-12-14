@@ -62,7 +62,7 @@ function workspacePath(rootId,file,folders,options={}){
  return {status:"LOCATED_NOT_AUTHORIZED",path,sourceId:file.id,publicationAuthorized:false};
 }
 function normalize(parts){const out=[];for(const p of parts){if(!p||p===".")continue;if(p===".."){if(!out.length)return null;out.pop();}else out.push(p);}return out.join("/");}
-function relative(from,to){const a=segments(from).slice(0,-1),b=segments(to);while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift();}return "../".repeat(a.length)+b.map(p=>encodeURIComponent(p).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");}
+function relative(from,to){const a=segments(from).slice(0,-1),b=segments(to);while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift();}return ("../".repeat(a.length)+b.map(p=>encodeURIComponent(p).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/"))||".";}
 function targetOf(source,raw){
  let dest=raw.trim();if(dest.startsWith("<")&&dest.endsWith(">"))dest=dest.slice(1,-1);
  if(!dest||dest.startsWith("//"))return {status:"EXTERNAL_OR_UNSUPPORTED"};
@@ -98,18 +98,23 @@ function extractLinks(text){
  }
  return {links,unsupported};
 }
-function auditDocument(path,text,tree,plan){
- const map=new Map(plan.moves.map(x=>[x.from,x.to])),src=map.get(path)||path,after=new Set([...tree.keys()].map(p=>map.get(p)||p)),beforeDirs=new Set,afterDirs=new Set;
+function auditContext(tree,plan){
+ const map=new Map(plan.moves.map(x=>[x.from,x.to])),after=new Set([...tree.keys()].map(p=>map.get(p)||p)),beforeDirs=new Set,afterDirs=new Set,dirMoves=new Map;
  for(const p of tree.keys())for(let i=1;i<segments(p).length;i++)beforeDirs.add(segments(p).slice(0,i).join("/"));
  for(const p of after)for(let i=1;i<segments(p).length;i++)afterDirs.add(segments(p).slice(0,i).join("/"));
+ for(const m of plan.moves)for(let i=1;i<segments(m.from).length;i++){const p=segments(m.from).slice(0,i).join("/"),a=dirMoves.get(p)||[];a.push(m);dirMoves.set(p,a);}
+ return {map,after,beforeDirs,afterDirs,dirMoves};
+}
+function auditDocument(path,text,tree,plan,context=auditContext(tree,plan)){
+ const {map,after,beforeDirs,afterDirs,dirMoves}=context,src=map.get(path)||path;
  const ex=extractLinks(text),rows=[];
  for(const l of ex.links){const t=targetOf(path,l.raw);if(t.status!=="LOCAL"){rows.push({...l,status:t.status});continue;}
   const isFile=tree.has(t.target),isDir=beforeDirs.has(t.target);
   if(!isFile&&!isDir){rows.push({...l,status:"PREEXISTING_MISSING",target:t.target,fragment:t.fragment});continue;}
   // A directory may contain both moved and retained files; never guess its successor.
   let dest=map.get(t.target)||t.target;
-  if(isDir&&!afterDirs.has(dest)){const children=plan.moves.filter(m=>m.from.startsWith(t.target+"/"));const candidates=new Set(children.map(m=>m.to.slice(0,-(m.from.length-t.target.length))));if(candidates.size===1&&afterDirs.has([...candidates][0]))dest=[...candidates][0];else{rows.push({...l,status:"DIRECTORY_REVIEW",target:t.target});continue;}}
-  if(isDir&&afterDirs.has(dest)&&plan.moves.some(m=>m.from.startsWith(t.target+"/"))){rows.push({...l,status:"DIRECTORY_REVIEW",target:t.target});continue;}
+  if(isDir&&!afterDirs.has(dest)){const children=dirMoves.get(t.target)||[];const candidates=new Set(children.map(m=>m.to.slice(0,-(m.from.length-t.target.length))));if(candidates.size===1&&afterDirs.has([...candidates][0]))dest=[...candidates][0];else{rows.push({...l,status:"DIRECTORY_REVIEW",target:t.target});continue;}}
+  if(isDir&&afterDirs.has(dest)&&dirMoves.has(t.target)){rows.push({...l,status:"DIRECTORY_REVIEW",target:t.target});continue;}
   if(!(after.has(dest)||afterDirs.has(dest))){rows.push({...l,status:"MIGRATION_BREAK",target:t.target});continue;}
   const unchanged=t.target===dest&&(path===src||t.style!=="relative");
   let replacement;
@@ -129,12 +134,12 @@ function main(){
  const pin=x=>{if(!/^[a-f0-9]{40,64}$/.test(x))throw Error("PIN_REQUIRED");if(git(["rev-parse",x+"^{commit}"]).toString().trim()!==x)throw Error("PIN_MISMATCH");return x;};
  const readTree=x=>git(["ls-tree","-r","-l","-z",pin(x)]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) blob ([a-f0-9]+)\s+(\d+)\t([\s\S]+)$/);if(!m)throw Error("NON_BLOB_OR_UNSUPPORTED_TREE_ENTRY");return {mode:m[1],sha:m[2],size:Number(m[3]),path:m[4]};});
  const rows=readTree(ref),plan=planTree(rows,oldRef&&oldRef!=="-"?readTree(oldRef):[]),tree=indexTree(rows);
- const docs=rows.filter(r=>/\.(md|markdown|html?|txt)$/i.test(r.path)),skipped=[],audits=[],counts={};
+ const context=auditContext(tree,plan),docs=rows.filter(r=>/\.(md|markdown|html?|txt)$/i.test(r.path)),skipped=[],audits=[],counts={};
  for(let i=0;i<docs.length;i+=32){const batch=docs.slice(i,i+32).filter(r=>{if(r.size>16*1024*1024){skipped.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)continue;
   const buf=git(["cat-file","--batch"],batch.map(x=>x.sha).join("\n")+"\n",Math.max(1024*1024,batch.reduce((n,x)=>n+x.size+256,0)+4096));let pos=0;
   for(const r of batch){const end=buf.indexOf(10,pos);if(end<0||buf.subarray(pos,end).toString()!==r.sha+" blob "+r.size)throw Error("BLOB_READBACK_MISMATCH");const bytes=buf.subarray(end+1,end+1+r.size);pos=end+2+r.size;if(bytes.length!==r.size||buf[pos-1]!==10)throw Error("BLOB_TRUNCATED");
    const s=bytes.toString("utf8");if(!Buffer.from(s,"utf8").equals(bytes)){skipped.push({path:r.path,reason:"NON_UTF8"});continue;}
-   const q=auditDocument(r.path,s,tree,plan);for(const l of q.links)counts[l.status]=(counts[l.status]||0)+1;
+   const q=auditDocument(r.path,s,tree,plan,context);for(const l of q.links)counts[l.status]=(counts[l.status]||0)+1;
    audits.push({path:r.path,sha:r.sha,unsupported:q.unsupported,anchorChecksPending:q.anchorChecksPending,links:q.links.filter(x=>!["RESOLVED","EXTERNAL_OR_UNSUPPORTED"].includes(x.status))});
   }
  }
@@ -144,4 +149,4 @@ function main(){
  fs.writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
  console.log(JSON.stringify({status:"DRY_RUN_ONLY",files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,duplicates:plan.duplicateGroups.length,scan:{documentsAudited:audits.length,skipped:skipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending}}));
 }
-if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument};if(require.main===module)main();}
+if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext};if(require.main===module)main();}

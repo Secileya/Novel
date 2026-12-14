@@ -1,0 +1,32 @@
+name: V6 unified workspace migration dry-run
+on:
+  push:
+    branches:
+      - development/novel-sync-v6
+    paths:
+      - 'tools/novel_sync_v6/workspace_migration_u1.cjs'
+      - 'tools/novel_sync_v6/test_workspace_migration_u1.cjs'
+      - '.github/workflows/novel-sync-v6-workspace-u1.yml'
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: '180b62d672d43b0fcbc5acef1e7fec3cb5b1c241'
+          path: pinned-main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test migration contract and pinned actual repository
+        run: |
+          node tools/novel_sync_v6/test_workspace_migration_u1.cjs
+          node tools/novel_sync_v6/workspace_migration_u1.cjs pinned-main 180b62d672d43b0fcbc5acef1e7fec3cb5b1c241 4055ef66812771a0905d05137fc2ba1b62c3de10 "$RUNNER_TEMP/workspace-migration-private.json"
+      - name: Remove local detailed report (only aggregate logs retained)
+        if: always()
+        run: rm -f "$RUNNER_TEMP/workspace-migration-private.json"
