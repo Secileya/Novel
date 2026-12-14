@@ -62,5 +62,9 @@ const patch=t.auditPatch(C,src,pq,tree,x=>x);
 check(patch.edits.length===1&&patch.beforeDigest!==patch.afterDigest&&!patch.applyAllowed,"reversible active link patch");
 const mf=t.reversibleManifest(tree,p);
 check(mf.moves.length===2&&mf.moves[0].rollback.expectedOriginalBlob===tree.get(A).sha&&mf.duplicates.length===1&&!mf.applyAllowed,"reversible manifest");
+const changed=t.migrationDeltaTextRows(rows,[row(A),row(B,"f"),row(C,"b"),row(D,"c"),row(E,"d"),{...row(F,"e"),mode:"100755"},row("removed.md","e")],true);
+check(changed.map(x=>x.path).join("|")===[B,F,G].join("|"),"delta scan changed bytes, mode and added text only");
+check(t.migrationDeltaTextRows(rows,[],false).length===6,"full mode retains original text scan");
+check(t.migrationAnchorTargets([{target:A},{target:A},{target:B},{target:D},{target:"absent"}],tree,new Map([[B,ai]])).map(x=>x.path).join("|")===A,"delta hydrates only referenced unscanned text targets");
 console.log(JSON.stringify({status:"U1_MIGRATION_SELF_TEST_PASS",checks:n}));
 

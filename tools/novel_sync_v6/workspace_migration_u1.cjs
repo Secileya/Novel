@@ -212,18 +212,30 @@ function reversibleManifest(tree,plan){
  return {moves:review,duplicates,applyAllowed:false};
 }
 
+function migrationDeltaTextRows(rows,previous,deltaOnly){
+ const prior=indexTree(previous),changed=r=>!prior.has(r.path)||prior.get(r.path).sha!==r.sha||prior.get(r.path).mode!==r.mode;
+ const text=r=>/\.(md|markdown|html?|txt|json|jsonl|js|cjs|mjs|gs|py|ya?ml|toml|csv|tsv|sh|ps1|xml|svg)$/i.test(r.path)||/(?:^|\/)(?:\.gitignore|\.gitattributes|Dockerfile)$/.test(r.path);
+ return rows.filter(r=>text(r)&&(!deltaOnly||changed(r)));
+}
+function migrationAnchorTargets(queue,tree,anchors){
+ return [...new Set(queue.map(x=>x.target).filter(p=>tree.has(p)&&!anchors.has(p)&&/\.(md|markdown|html?|txt)$/i.test(p)))].sort().map(p=>tree.get(p));
+}
 function main(){
  const {spawnSync}=require("node:child_process"),fs=require("node:fs"),crypto=require("node:crypto"),digest=x=>crypto.createHash("sha256").update(x,"utf8").digest("hex");
- const [repo,ref,oldRef,out]=process.argv.slice(2);if(!repo||!ref||!out)throw Error("usage: node workspace_migration_u1.cjs REPO PINNED_SHA OLD_PINNED_SHA_OR_- OUTPUT_JSON");
+ const [repo,ref,oldRef,out,mode]=process.argv.slice(2),deltaOnly=mode==="--delta-only";if(!repo||!ref||!out||mode&&!deltaOnly||deltaOnly&&(!oldRef||oldRef==="-"))throw Error("usage: node workspace_migration_u1.cjs REPO PINNED_SHA OLD_PINNED_SHA_OR_- OUTPUT_JSON [--delta-only]");
  const git=(args,input,maxBuffer=128*1024*1024)=>{const r=spawnSync("git",["-C",repo,...args],{input,maxBuffer});if(r.status!==0||r.error)throw Error("git read failed: "+args[0]);return r.stdout;};
  const pin=x=>{if(!/^[a-f0-9]{40,64}$/.test(x))throw Error("PIN_REQUIRED");if(git(["rev-parse",x+"^{commit}"]).toString().trim()!==x)throw Error("PIN_MISMATCH");return x;};
  const readTree=x=>git(["ls-tree","-r","-l","-z",pin(x)]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) blob ([a-f0-9]+)\s+(\d+)\t([\s\S]+)$/);if(!m)throw Error("NON_BLOB_OR_UNSUPPORTED_TREE_ENTRY");return {mode:m[1],sha:m[2],size:Number(m[3]),path:m[4]};});
- const rows=readTree(ref),plan=planTree(rows,oldRef&&oldRef!=="-"?readTree(oldRef):[]),tree=indexTree(rows);
- const context=auditContext(tree,plan),idx=referenceIndex(tree,context),docs=rows.filter(r=>/\.(md|markdown|html?|txt|json|jsonl|js|cjs|mjs|gs|py|ya?ml|toml|csv|tsv|sh|ps1|xml|svg)$/i.test(r.path)||/(?:^|\/)(?:\.gitignore|\.gitattributes|Dockerfile)$/.test(r.path)),skipped=[],audits=[],counts={},anchors=new Map,anchorQueue=[],missingCounts={},literalCounts={},patches=[],patchCounts={edits:0,held:0},literalAudit=[];
- for(let i=0;i<docs.length;i+=32){const batch=docs.slice(i,i+32).filter(r=>{if(r.size>16*1024*1024){skipped.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)continue;
+ const rows=readTree(ref),previous=oldRef&&oldRef!=="-"?readTree(oldRef):[],plan=planTree(rows,previous),tree=indexTree(rows);
+ const context=auditContext(tree,plan),idx=referenceIndex(tree,context),docs=migrationDeltaTextRows(rows,previous,deltaOnly),skipped=[],audits=[],counts={},anchors=new Map,anchorQueue=[],missingCounts={},literalCounts={},patches=[],patchCounts={edits:0,held:0},literalAudit=[];
+ function readTextBatch(batch,fn,skips){batch=batch.filter(r=>{if(r.size>16*1024*1024){skips.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)return;
   const buf=git(["cat-file","--batch"],batch.map(x=>x.sha).join("\n")+"\n",Math.max(1024*1024,batch.reduce((n,x)=>n+x.size+256,0)+4096));let pos=0;
   for(const r of batch){const end=buf.indexOf(10,pos);if(end<0||buf.subarray(pos,end).toString()!==r.sha+" blob "+r.size)throw Error("BLOB_READBACK_MISMATCH");const bytes=buf.subarray(end+1,end+1+r.size);pos=end+2+r.size;if(bytes.length!==r.size||buf[pos-1]!==10)throw Error("BLOB_TRUNCATED");
-   const s=bytes.toString("utf8");if(!Buffer.from(s,"utf8").equals(bytes)){skipped.push({path:r.path,reason:"NON_UTF8"});continue;}
+   const s=bytes.toString("utf8");if(!Buffer.from(s,"utf8").equals(bytes)){skips.push({path:r.path,reason:"NON_UTF8"});continue;}fn(r,s);
+  }
+  if(pos!==buf.length)throw Error("BLOB_BATCH_TRAILING_BYTES");
+ }
+ for(let i=0;i<docs.length;i+=32)readTextBatch(docs.slice(i,i+32),(r,s)=>{
    const isDoc=/\.(md|markdown|html?|txt)$/i.test(r.path);let q={path:r.path,sourceAfter:context.map.get(r.path)||r.path,links:[],unsupported:0,anchorChecksPending:0};
    if(isDoc){q=auditDocument(r.path,s,tree,plan,context);anchors.set(r.path,anchorIndex(s));for(const l of q.links){counts[l.status]=(counts[l.status]||0)+1;
     if(l.status==="PREEXISTING_MISSING"){l.missingReview=missingReference(r.path,l,tree,context,idx);const k=l.missingReview.kind;missingCounts[k]=(missingCounts[k]||0)+1;}
@@ -232,13 +244,15 @@ function main(){
    const patch=auditPatch(r.path,s,q,tree,digest);if(patch.edits.length||patch.held.length){patches.push(patch);patchCounts.edits+=patch.edits.length;patchCounts.held+=patch.held.length;}}
    const literals=literalReferences(r.path,s,idx,context,q.links);for(const l of literals)literalCounts[l.kind]=(literalCounts[l.kind]||0)+1;if(literals.length)literalAudit.push({path:r.path,sha:r.sha,refs:literals});
    audits.push({path:r.path,sha:r.sha,isDoc,unsupported:q.unsupported,anchorChecksPending:q.anchorChecksPending,links:q.links.filter(x=>!["RESOLVED","EXTERNAL_OR_UNSUPPORTED"].includes(x.status))});
-  }
- }
+ },skipped);
+ // Only referenced unchanged targets are hydrated; their links/literals are not rescanned.
+ const hydrationSkipped=[],hydrate=deltaOnly?migrationAnchorTargets(anchorQueue,tree,anchors):[];let hydrated=0;
+ for(let i=0;i<hydrate.length;i+=32)readTextBatch(hydrate.slice(i,i+32),(r,s)=>{anchors.set(r.path,anchorIndex(s));hydrated++;},hydrationSkipped);
  // Path mentions inside code, JSON, bare URLs and arbitrary prose require a separate audit.
  // No publication or source edit. Output may contain existing private-linked references: keep local/private.
  const anchorCounts={};for(const l of anchorQueue){l.result=checkAnchor(l,l.target,anchors,tree);anchorCounts[l.result]=(anchorCounts[l.result]||0)+1;}
- const report={schema:2,ref,oldRef,files:rows.length,plan,manifest:reversibleManifest(tree,plan),review:{anchorCounts,missingCounts,literalCounts,patchCounts,anchors:anchorQueue,literals:literalAudit,patches},scan:{textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["Heading anchors are approximate candidates, explicit IDs exact in scanned text","Literal scanner covers known affected root paths; dynamic code, escaped strings, relative references and arbitrary text still require review","No Drive mutation or verification","No authorization"]}};
+ const report={schema:2,ref,oldRef,files:rows.length,plan,manifest:reversibleManifest(tree,plan),review:{anchorCounts,missingCounts,literalCounts,patchCounts,anchors:anchorQueue,literals:literalAudit,patches},scan:{mode:deltaOnly?"CHANGED_TEXT_ONLY":"FULL",anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped,textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["Heading anchors are approximate candidates, explicit IDs exact in scanned text","Literal scanner covers known affected root paths; dynamic code, escaped strings, relative references and arbitrary text still require review","No Drive mutation or verification","No authorization"]}};
  fs.writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
- console.log(JSON.stringify({status:"DRY_RUN_ONLY",files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,duplicates:plan.duplicateGroups.length,scan:{documentsAudited:audits.length,skipped:skipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending},review:{anchorCounts,missingCounts,literalCounts,patchCounts}}));
+ console.log(JSON.stringify({status:"DRY_RUN_ONLY",ref,oldRef,delta:plan.delta,files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,collisions:plan.collisions.length,duplicates:plan.duplicateGroups.length,scan:{mode:report.scan.mode,textCandidates:docs.length,documentsAudited:audits.length,skipped:skipped.length,anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending},review:{anchorCounts,missingCounts,literalCounts,patchCounts}}));
 }
-if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest};if(require.main===module)main();}
+if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest,migrationDeltaTextRows,migrationAnchorTargets};if(require.main===module)main();}
