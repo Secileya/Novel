@@ -3,33 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "3d49249ffccd7284b1a627765daf0e09be860e6a",
-  "sourceTreeSha": "8791aaf213b35e17eab88f56886cb2e73f3c5899",
-  "previousSourceCommit": "575edfdb4cb1048c430ce19b6101036bc42ebad2",
+  "sourceCommit": "9ac72492541e648a9fbf05ada83af905d98fbf3b",
+  "sourceTreeSha": "c2f4dc476c97e99f6f97cd33b341ea0e766880f2",
+  "previousSourceCommit": "3d49249ffccd7284b1a627765daf0e09be860e6a",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "71881459e494e9058c155ef9f200251a1fb7f0bd",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
-      "sha": "e6648a2578f8809deffd7f04be5684f63dff048f",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/00_三人組索引.md",
-      "sha": "a4a215eaa700eb2ee695df2b1d7678253bbd8cfc",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/03_四人組/00_四人組索引.md",
-      "sha": "b6937c255c66bdecd1909757cf4eaf8b5ebbe9a2",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/06_七人組/00_七人組索引.md",
-      "sha": "bfcd37881c45d5776567417163b7b3903a09fa1f",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "208fd6bde9ff779a2a777013c13a7d262fcb0f59",
       "change": "modified"
     }
   ],
@@ -52,8 +32,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "8441e9ebd5271b0aaac02c8b15e7b875aefd8247",
-      "size": 187468
+      "sha": "208fd6bde9ff779a2a777013c13a7d262fcb0f59",
+      "size": 188586
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
