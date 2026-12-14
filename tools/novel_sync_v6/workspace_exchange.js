@@ -49,13 +49,14 @@ function buildV6WorkspaceExchangeJournal(S,io,binding){
   store.transactionKeys(h.state.revision,[k,rk],s=>{if(receipt){const old=s.receipts[rk];if(old&&C(old)!==C(receipt))throw Error("WORKSPACE_RECEIPT_IMMUTABLE");s.receipts[rk]=receipt;}s.rows[k]=next;s.revision++;return s;});
   if(C(get(k))!==C(next))throw Error("WORKSPACE_JOURNAL_READBACK");
  }
+ function readReceipt(r){const h=header(),k=io.digest(C(["RECEIPT",r])),x=store.loadKeys([k]);if(!hex(k)||x.state.revision!==h.state.revision)throw Error("WORKSPACE_RECEIPT_READBACK");return C(x.state.receipts[k])===C(r);}
  function dispatchKey(k){if(!hex(k))throw Error("WORKSPACE_DISPATCH_KEY");const q=io.digest(C(["DISPATCH",k]));if(!hex(q)||q===k)throw Error("WORKSPACE_DISPATCH_KEY");return q;}
  function readDispatch(k){return get(dispatchKey(k));}
  function recordDispatch(r){if(!r||!hex(r.key)||!hex(r.sha256)||!hex(r.patchSha256)||typeof r.documentId!=="string"||typeof r.revisionId!=="string"||!/^[0-9]{1,40}$/.test(r.version||""))throw Error("WORKSPACE_DISPATCH_RECEIPT");const k=dispatchKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_DISPATCH_IMMUTABLE");if(!old)put(k,null,r);}
  function responseKey(k){if(!hex(k))throw Error("WORKSPACE_RESPONSE_KEY");const q=io.digest(C(["DOCS_RESPONSE",k]));if(!hex(q)||q===k)throw Error("WORKSPACE_RESPONSE_KEY");return q;}
  function readResponse(k){return get(responseKey(k));}
  function recordResponse(r){if(!r||!hex(r.key)||!hex(r.sha256)||!hex(r.patchSha256)||typeof r.documentId!=="string"||!r.documentId||typeof r.revisionId!=="string"||!r.revisionId||typeof r.previousRevisionId!=="string"||!r.previousRevisionId||r.revisionId===r.previousRevisionId)throw Error("WORKSPACE_RESPONSE_RECEIPT");const k=responseKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_RESPONSE_IMMUTABLE");if(!old)put(k,null,r);}
- return {lock,get,put,readDispatch,recordDispatch,readResponse,recordResponse};
+ return {lock,get,put,readReceipt,readDispatch,recordDispatch,readResponse,recordResponse};
 }
 // An isolated provider implementation must supply atomic compare-and-swap on the
 // destination and independently verified operation identity on recovery.
@@ -90,8 +91,8 @@ function createV6WorkspaceExchange(core,io){
     const proof=io.verifyDispatch(intent,clean(to),spec,binding);
     if(!proof||proof.verified!==true||proof.operationKey!==intent.key||to.state!=="PRESENT"||to.contentSha256!==intent.source.contentSha256)return hold("DISPATCH_UNCERTAIN_NO_RETRY");
     if(!same(from,intent.source)||!equal(now.d,now.g))return hold("SOURCE_CHANGED_AFTER_DISPATCH_PRESERVE");
-    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,source:clean(from),destination:clean(to),baseline:b};
-    persist({bindingKey:k,baseline:b,pending:null,lastConflict:null},receipt);
+    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,direction:intent.direction,action:intent.action,source:clean(from),previousDestination:intent.destination,destination:clean(to),baseline:b};
+    persist({bindingKey:k,baseline:b,pending:null,lastConflict:null,lastExchange:receipt},receipt);
     return result("ISOLATED_EXCHANGE_VERIFIED",{direction:intent.direction});
    }
    if(row?.pending)return finish(row.pending);
@@ -121,15 +122,18 @@ function createV6WorkspaceExchange(core,io){
    }
    if(p.action==="CONFLICT_KEEP_BOTH"){
     const conflictKey=io.digestText(C(["CONFLICT",k,clean(obs.d),clean(obs.g)]));
-    if(row?.lastConflict===conflictKey)return result("CONFLICT_ALREADY_PRESERVED");
+    if(row?.lastConflict===conflictKey){if(io.staged===true){const r=io.verifyPreserved?.(conflictKey,obs.d,obs.g);if(!r?.verified||r.key!==conflictKey||r.driveSha256!==obs.d.contentSha256||r.gitSha256!==obs.g.contentSha256)return hold("CONFLICT_PRESERVATION_UNVERIFIED");}return result("CONFLICT_ALREADY_PRESERVED");}
+    let nativeEvidenceSha256=null;
     if(spec.profile!=="RAW_BYTES"&&io.staged===true&&obs.d.state==="PRESENT"){
      const w=io.nativePreservationWitness?.(spec,clean(obs.d));
      if(!w||w.verified!==true||w.sourceId!==obs.d.id||w.sourceVersion!==obs.d.version||w.exportSha256!==obs.d.contentSha256||!H(w.evidenceSha256)||w.nativeOriginalVerified!==true||w.structureVerified!==true||w.attachmentsVerified!==true||w.revisionCoverageDocumented!==true)return hold("NATIVE_CONFLICT_WITNESS_REQUIRED");
+     nativeEvidenceSha256=w.evidenceSha256;
     }
     const receipt=io.preserveBoth(conflictKey,obs.d,obs.g);
     if(!receipt||receipt.verified!==true||receipt.key!==conflictKey||receipt.driveSha256!==obs.d.contentSha256||receipt.gitSha256!==obs.g.contentSha256)return hold("CONFLICT_PRESERVATION_UNVERIFIED");
     const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("CONFLICT_CHANGED_AFTER_PRESERVATION");
-    persist({bindingKey:k,baseline:row?.baseline||null,pending:null,lastConflict:conflictKey},{kind:"CONFLICT_PRESERVED",key:conflictKey,driveSha256:receipt.driveSha256,gitSha256:receipt.gitSha256});
+    const r={kind:"CONFLICT_PRESERVED",key:conflictKey,drive:clean(obs.d),git:clean(obs.g),driveSha256:receipt.driveSha256,gitSha256:receipt.gitSha256,nativeEvidenceSha256};
+    persist({bindingKey:k,baseline:row?.baseline||null,pending:null,lastConflict:conflictKey,lastConflictReceipt:r},r);
     return result("CONFLICT_PRESERVED");
    }
    if(!/^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(p.action))return hold(p.reason);

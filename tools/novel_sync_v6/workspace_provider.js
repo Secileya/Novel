@@ -1,3 +1,21 @@
+function v6WorkspaceExactTreeDelta(get,before,after,path,blob,mode){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),C=v6NativeCanonical;
+ if(!H(before)||!H(after)||!H(blob)||!["100644","100755"].includes(mode)||typeof path!=="string"||!path.startsWith("小說/測試/"))return false;
+ const parts=path.split("/");if(parts.length!==3||parts.some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f\x7f]/.test(x)))return false;
+ function rows(sha){
+  if(sha===null)return new Map();
+  const r=get("/git/trees/"+sha);if(!r||r.sha!==sha||r.truncated!==false||!Array.isArray(r.tree))throw Error("WORKSPACE_GIT_DELTA_TREE");
+  const m=new Map();for(const x of r.tree){if(typeof x.path!=="string"||!x.path||x.path.includes("/")||!H(x.sha)||typeof x.type!=="string"||typeof x.mode!=="string"||m.has(x.path))throw Error("WORKSPACE_GIT_DELTA_ENTRY");m.set(x.path,{path:x.path,sha:x.sha,type:x.type,mode:x.mode});}return m;
+ }
+ function walk(a,z,i){
+  if(a===z)return false;const x=rows(a),y=rows(z),n=parts[i],old=x.get(n),now=y.get(n);x.delete(n);y.delete(n);
+  if(x.size!==y.size||[...x].some(([k,v])=>C(v)!==C(y.get(k)))||!now)return false;
+  if(i===parts.length-1)return now.type==="blob"&&now.mode===mode&&now.sha===blob&&(!old||old.type==="blob"&&old.mode===mode&&old.sha!==blob);
+  if(now.type!=="tree"||now.mode!=="040000"||old&&(old.type!=="tree"||old.mode!=="040000"))return false;
+  return walk(old?.sha||null,now.sha,i+1);
+ }
+ return walk(before,after,0);
+}
 /* Unified workspace isolated provider adapters. No owner grant, deployment or
  * scheduled entrypoint. Use only inside the existing exclusive writer lock.
  * A non-force Git ref update is a fast-forward guard, not a general CAS against
@@ -18,6 +36,7 @@ function createV6WorkspaceGitWriter(io,b){
   if(!allowed(i)||!to||to.path!==i.path||to.state!=="PRESENT"||to.contentSha256!==i.source.contentSha256||!H(to.commit)||io.git.head()!==to.commit)return null;
   const c=io.get("/git/commits/"+to.commit),e=io.git.locate(to.commit,i.path);
   if(c?.sha!==to.commit||typeof c.message!=="string"||c.message.trim()!==message(i)||c.parents?.length!==1||c.parents[0].sha!==i.destination.commit||e?.blob!==to.blob||e.mode!==(i.destination.mode||"100644"))return null;
+  const parent=io.get("/git/commits/"+i.destination.commit);if(parent?.sha!==i.destination.commit||!v6WorkspaceExactTreeDelta(io.get,parent.tree?.sha,c.tree?.sha,i.path,to.blob,e.mode))return null;
   return {verified:true,operationKey:i.key,commit:to.commit};
  }
  function dispatch(i,bytes){
@@ -31,7 +50,7 @@ function createV6WorkspaceGitWriter(io,b){
   const c=io.post("/git/commits",{message:message(i),tree:tree.sha,parents:[i.destination.commit]});
   if(!H(c?.sha)||c.parents?.length!==1||c.parents[0].sha!==i.destination.commit||c.tree?.sha!==tree.sha)throw Error("WORKSPACE_GIT_COMMIT");
   const e=io.git.locate(c.sha,i.path);
-  if(e?.blob!==blob.sha||e.mode!==(i.destination.mode||"100644")||e.bytes!==bytes.length||!current(i))throw Error("WORKSPACE_GIT_PRE_DISPATCH_CHANGED");
+  if(e?.blob!==blob.sha||e.mode!==(i.destination.mode||"100644")||e.bytes!==bytes.length||!v6WorkspaceExactTreeDelta(io.get,parent.tree.sha,c.tree.sha,i.path,blob.sha,e.mode)||!current(i))throw Error("WORKSPACE_GIT_PRE_DISPATCH_CHANGED");
   // The only ref write; never force, never write main, never retry on uncertainty.
   const r=io.patch(endpoint,{sha:c.sha,force:false});
   if(r?.ref!==ref||r.object?.sha!==c.sha||io.git.head()!==c.sha)throw Error("WORKSPACE_GIT_REF_READBACK");
@@ -245,8 +264,9 @@ function novelV6WorkspaceProviderTransport_(binding,budget){
   const sp=fixtureScope.byId(id),doc=document(id),allowed=fixtureScope.texts.some(a=>fixtureScope.texts.some(z=>{const plan=v6WorkspacePlainDocPlan(doc,fixtureDrive.encode(a),fixtureDrive.encode(z),sp.profile);return plan.status==="DOC_LITERAL_PATCH"&&C(plan.body)===C(p);}));
   if(!allowed||!fixtureDrive.current())throw Error("WORKSPACE_FIXTURE_DOC_SYNTHETIC_PATCH");return call(docsHost,docId(id)+":batchUpdate","post",p,ScriptApp.getOAuthToken());
  }
- const git=createV6PinnedGit({repository:binding.repository,branch:binding.ref,maxBytes:1024*1024,get:v6ImmutableGitReadCache(ghGet),gitBytes:sha=>{const r=ghGet("/git/blobs/"+sha);if(r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_GIT_BLOB_RESPONSE");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
- return {valid:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers(),git,gitWriter:{git,get:ghGet,post:ghPost,patch:ghPatch,base64:bs=>Utilities.base64Encode(bs),digestBytes,maxBytes:1024*1024,checkIsolation:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers()},document,privateDocument,batchUpdate,digestBytes,digestText,fixtureScope,fixtureDrive};
+ const cachedGet=v6ImmutableGitReadCache(ghGet);
+ const git=createV6PinnedGit({repository:binding.repository,branch:binding.ref,maxBytes:1024*1024,get:cachedGet,gitBytes:sha=>{const r=ghGet("/git/blobs/"+sha);if(r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_GIT_BLOB_RESPONSE");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
+ return {valid:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers(),git,gitWriter:{git,get:cachedGet,post:ghPost,patch:ghPatch,base64:bs=>Utilities.base64Encode(bs),digestBytes,maxBytes:1024*1024,checkIsolation:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers()},document,privateDocument,batchUpdate,digestBytes,digestText,fixtureScope,fixtureDrive};
 }
 
 function testV6WorkspaceProvider(){
@@ -268,12 +288,14 @@ function testV6WorkspaceProvider(){
  const b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,ref:"validation/novel-v6-workspace-test"},path="小說/測試/正文.txt",old="a".repeat(40),tree="b".repeat(40),blob="c".repeat(40),commit="d".repeat(40),newTree="e".repeat(40),payload=[1,2],key="f".repeat(64);
  const i={key,path,direction:"D2G",action:"D2G_CREATE_CANDIDATE",source:{path,state:"PRESENT",contentSha256:digest(payload)},destination:{path,state:"ABSENT",commit:old}};
  function fixture(){
-  const f={head:old,writes:0,posts:[],allowed:true,race:false};const env={maxBytes:100,digestBytes:digest,base64:()=>"AQI=",checkIsolation:()=>f.allowed,git:{head:()=>f.head,locate:(c,p)=>c===commit?{blob,mode:"100644",bytes:2}:null,gitBlob:()=>blob},get:p=>p.endsWith(old)?{sha:old,tree:{sha:tree}}:{sha:commit,tree:{sha:newTree},message:"V6 isolated exchange "+key,parents:[{sha:old}]},post:(p,x)=>{f.posts.push({p,x});if(p.endsWith("blobs"))return {sha:blob};if(p.endsWith("trees"))return {sha:newTree};if(f.race)f.head="9".repeat(40);return {sha:commit,tree:{sha:newTree},parents:[{sha:old}]};},patch:(p,x)=>{if(p!=="/git/refs/heads/"+b.ref||x.force!==false)throw Error("ref");f.writes++;f.head=x.sha;return {ref:"refs/heads/"+b.ref,object:{sha:x.sha}};}};
+  const f={head:old,writes:0,posts:[],allowed:true,race:false,extra:false};const nt="1".repeat(40),tt="2".repeat(40),other="3".repeat(40),trees={[tree]:[],[newTree]:[{path:"小說",mode:"040000",type:"tree",sha:nt}],[nt]:[{path:"測試",mode:"040000",type:"tree",sha:tt}],[tt]:[{path:"正文.txt",mode:"100644",type:"blob",sha:blob}]};const env={maxBytes:100,digestBytes:digest,base64:()=>"AQI=",checkIsolation:()=>f.allowed,git:{head:()=>f.head,locate:(c,p)=>c===commit?{blob,mode:"100644",bytes:2}:null,gitBlob:()=>blob},get:p=>{const k=p.split("/").pop();if(p.startsWith("/git/trees/"))return {sha:k,truncated:false,tree:[...trees[k],...(f.extra&&k===newTree?[{path:"unrelated.txt",mode:"100644",type:"blob",sha:other}]:[])]};return p.endsWith(old)?{sha:old,tree:{sha:tree}}:{sha:commit,tree:{sha:newTree},message:"V6 isolated exchange "+key,parents:[{sha:old}]};},post:(p,x)=>{f.posts.push({p,x});if(p.endsWith("blobs"))return {sha:blob};if(p.endsWith("trees"))return {sha:newTree};if(f.race)f.head="9".repeat(40);return {sha:commit,tree:{sha:newTree},parents:[{sha:old}]};},patch:(p,x)=>{if(p!=="/git/refs/heads/"+b.ref||x.force!==false)throw Error("ref");f.writes++;f.head=x.sha;return {ref:"refs/heads/"+b.ref,object:{sha:x.sha}};}};
   f.w=createV6WorkspaceGitWriter(env,b);f.env=env;return f;
  }
  let f=fixture();ok("fixed parent tree and non-force isolated ref",f.w.dispatch(i,payload).commit===commit&&f.writes===1&&f.posts[1].x.base_tree===tree&&f.posts[2].x.parents[0]===old);
  ok("independent Git commit identity readback",f.w.verifyDispatch(i,{path,state:"PRESENT",commit,blob,contentSha256:digest(payload)})?.verified===true);
  f=fixture();f.race=true;ok("head race before ref write",fails(()=>f.w.dispatch(i,payload))&&f.writes===0);
+ f=fixture();f.extra=true;ok("extra tree path cannot be published",fails(()=>f.w.dispatch(i,payload))&&f.writes===0);
+ f=fixture();f.w.dispatch(i,payload);f.extra=true;ok("forged extra tree change cannot be recovered",f.w.verifyDispatch(i,{path,state:"PRESENT",commit,blob,contentSha256:digest(payload)})===null);
  f=fixture();ok("main blocked",fails(()=>createV6WorkspaceGitWriter(f.env,{...b,ref:"main"})));
  ok("nonfixture path blocked",fails(()=>f.w.dispatch({...i,path:"小說/正式/正文.txt"},payload))&&f.writes===0);
  const spec={path,profile:"DOC_TEXT_V1",mime:"text/plain"};

@@ -109,7 +109,8 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding){
 }
 // Select preparation by current version and verified receipts. No nested
 // ScriptLocks: all journals run under the one actual outer lock. No scheduling.
-function novelV6WorkspaceFixtureStep(path){
+function novelV6WorkspaceFixtureStep(path){return novelV6WorkspaceFixtureRun_(path,false);}
+function novelV6WorkspaceFixtureRun_(path,acceptance){
  const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),raw=props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER"),g=JSON.parse(raw||"null"),cfg=read("NOVEL_V6_RUNTIME_CONFIG"),writer=ScriptApp.getScriptId(),S=NovelV5Store,C=S.canonical;
  const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
  if(!g||g.schema!==2||g.ownerApproved!==true||!g.binding||!props.getProperty("NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE")||!cfg||cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FIXTURE_OWNER_SETUP_REQUIRED");
@@ -118,6 +119,8 @@ function novelV6WorkspaceFixtureStep(path){
  const retry="NOVEL_V6_WORKSPACE_FIXTURE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:75000,fetch:260,drive:260,blob:120});
  novelV5ActiveBudget_=budget;
  try{
+  const acceptanceKey="NOVEL_V6_WORKSPACE_ACCEPTANCE_STATE";
+  if(acceptance!==true&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
   const transport=novelV6WorkspaceProviderTransport_(b,budget),scope=transport.fixtureScope,live=transport.fixtureDrive;
   const sp=scope.spec(path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path);
   if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
@@ -137,8 +140,10 @@ function novelV6WorkspaceFixtureStep(path){
   const witness=createV6WorkspaceNativeWitness(S,{...privateIO,held:()=>held,ownerOnly:privateIO.privateOwnerOnly,document:transport.document,privateDocument:transport.privateDocument,current:currentDrive,readDrive,nativeStorage:ns,evidenceStorage:es,transferStorage:ts}, {native:n,evidence:e,transfer:t});
   const preserve=createV6WorkspacePrivateVersions(S,{...privateIO,held:()=>held},t,j);
   const engine=createV6WorkspaceProviderExchange(S,{staged:true,reserveDispatch:i=>budget.reserve({fetch:i.direction==="G2D"?30:20,drive:35,blob:12},6000),verifyPreserved:preserve.verify,gitWriter:transport.gitWriter,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,digestText:transport.digestText,digestBytes:transport.digestBytes,currentDrive,checkIsolation:isolation},journal:j,readDrive,readGit,nativePreservationWitness:witness.verify,checkIsolation:isolation,digestBytes:transport.digestBytes,digestText:transport.digestText,preserveBoth:preserve.preserve},b);
-  const d=readDrive(sp),git=readGit(sp),key=transport.digestText(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
-  const row=j.lock(()=>j.get(key));
+  const key=transport.digestText(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
+  function observe(){return {d:readDrive(sp),g:readGit(sp),row:j.lock(()=>j.get(key))};}
+  function runOne(observed){
+  const {d,g:git,row}=observed||observe();
   const route=v6WorkspaceFixtureRunStage(createV6WorkspaceCore(),d,git,row);
   if(route==="EXCHANGE")return {...engine.run(sp,b),logicalCalls:budget.counts()};
   // Before copying any source/history, demand an actual literal native structure
@@ -157,6 +162,12 @@ function novelV6WorkspaceFixtureStep(path){
   else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
   else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{})});
   return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW",logicalCalls:budget.counts()});
+  }
+  if(acceptance!==true)return runOne();
+  const initial=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"),boot=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE");
+  const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,observe,valid:()=>held&&transport.valid(),reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
+  const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe,valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
+  return {...result,logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_FIXTURE_DEFERRED":"WORKSPACE_FIXTURE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -165,7 +176,7 @@ function novelV6WorkspaceFixtureStep(path){
 // Decisions with no provider mutation need no new native copy. Pending
 // dispatch reconciliation must happen before any preparation or second write.
 function v6WorkspaceFixtureRunStage(core,d,g,row){
- if(row?.pending||row?.prepared)return "EXCHANGE";
+ if(row?.pending||row?.prepared||row?.lastConflictReceipt&&v6NativeCanonical(row.lastConflictReceipt.drive)===v6NativeCanonical(v6WorkspaceCleanObservation(d))&&v6NativeCanonical(row.lastConflictReceipt.git)===v6NativeCanonical(v6WorkspaceCleanObservation(g)))return "EXCHANGE";
  const action=core.decide({drive:d,git:g,baseline:row?.baseline||null}).action;
  return /^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(action)||action==="CONFLICT_KEEP_BOTH"?"PREPARE":"EXCHANGE";
 }
