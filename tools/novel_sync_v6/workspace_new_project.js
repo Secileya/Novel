@@ -17,9 +17,9 @@ function v6WorkspaceNewProjectContract(request,cfg,grant,boot,digest,encode,db){
  // use a fixed independent raw payload with exact image MIME bytes. This
  // second PNG has distinct content and a CRC-valid IDAT stream.
  const rawAlternate=[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,13,73,68,65,84,120,156,99,96,96,96,248,15,0,1,4,1,0,95,229,195,75,0,0,0,0,73,69,78,68,174,66,96,130].map(x=>x>127?x-256:x);
- const alternate={bytes:rawAlternate,sha256:db(rawAlternate)};
+ const alternate={bytes:rawAlternate,sha256:db(rawAlternate)},richTexts=v6WorkspaceRichAcceptanceTexts().map(text=>({text,sha256:db(encode(text))}));
  const pin=digest(C({kind:"V6_NEW_PROJECT_V1",grant:grant.binding,base:boot.base,root,writer:cfg.writerId,rootName,project,ref,slots:slots.map(x=>({spec:x.spec,sha256:x.sha256})),alternate:alternate.sha256}));
- return {pin,root,rootName,project,ref,base:boot.base,writerId:cfg.writerId,slots,alternate};
+ return {pin,root,rootName,project,ref,base:boot.base,writerId:cfg.writerId,slots,alternate,richTexts};
 }
 function createV6WorkspaceNewProject(io,c){
  const C=v6NativeCanonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),same=(a,b)=>C(a)===C(b),clean=v6WorkspaceCleanObservation,F="application/vnd.google-apps.folder";
@@ -84,12 +84,22 @@ function createV6WorkspaceNewProject(io,c){
    if(!refIs(io.gitRef(),s.head))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_REF_CHANGED"});
    for(let i=0;i<c.slots.length;i++){
     const slot=c.slots[i],r=s.results[i],o=snapshot(slot.spec),x=o.row?.lastExchange;
+    if(i===1&&s.rich?.status==="VERIFIED"){if(io.verifyRich?.(b,slot.spec,s.ids[2],s.rich,o)!==true)return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"RICH_COMPLETED_EVIDENCE_CHANGED"});continue;}
     if(r.status==="VERIFIED"&&(o.d.id!==r.objectId||o.d.version!==r.version||o.d.contentSha256!==r.sourceSha256||o.g.contentSha256!==(i===2&&s.rawHold?c.alternate.sha256:r.sourceSha256)||x?.key!==r.createKey||x.creationProof?.createdObjectId!==r.objectId||!io.readReceipt(b,x)))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_FILE_CHANGED"});
     if(i===2&&s.rawHold?.verified===true){const h=o.row?.rawReverseHold;if(!h||!same(h.drive,clean(o.d))||!same(h.git,clean(o.g))||!io.readReceipt(b,h)||io.verifyPreserved(b,h.key,o.d,o.g)?.verified!==true)return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"RAW_HOLD_EVIDENCE_CHANGED"});}
    }
-   return out(s.results.every(r=>r.status==="VERIFIED")&&s.rawHold?.verified===true?"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED":"WORKSPACE_NEW_PROJECT_SCENARIO_PARTIAL",{results:summary(),rawReverse:s.rawHold?.status||null,liveW4Passed:false});
+   return out(s.results.every(r=>r.status==="VERIFIED")&&s.rawHold?.verified===true&&(!io.richStep||s.rich?.status==="VERIFIED")?"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED":"WORKSPACE_NEW_PROJECT_SCENARIO_PARTIAL",{results:summary(),richSameId:s.rich?.status||"NOT_EXECUTED",rawReverse:s.rawHold?.status||null,liveW4Passed:false});
   }
   if(s.slot===3){
+   if(io.richStep&&!s.rich&&!s.rawHold){
+    if(s.results[1].status!=="VERIFIED"||s.results[1].structure?.kind!=="RICH_MARKDOWN"){save({...s,rich:{status:"IMPORT_REVIEW"}});return out("WORKSPACE_NEW_PROJECT_RICH_IMPORT_HELD");}
+    const r=io.richStep(b,c.slots[1].spec,s.ids[2],s.results[1],s.head);
+    if(r.status==="WORKSPACE_ACCEPTANCE_RICH_SCENARIO_VERIFIED"){
+     if(!r.final||r.final.id!==s.results[1].objectId||r.final.contentSha256!==c.richTexts[2].sha256||!sha(r.final.commit)||!H(r.final.stateSha256)||!refIs(io.gitRef(),r.final.commit))throw Error("WORKSPACE_NEW_PROJECT_RICH_RESULT");
+     save({...s,head:r.final.commit,rich:{status:"VERIFIED",...r.final}});return out("WORKSPACE_NEW_PROJECT_RICH_VERIFIED");
+    }
+    return out(r.status.includes("REVIEW")||r.status.includes("REQUIRED")?"WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED":"WORKSPACE_NEW_PROJECT_RICH_STEP",{step:r.step||r.status,reason:r.reason||null,task:r.task||null,providerStatus:r.providerStatus||null,stage:r.stage??null});
+   }
    if(s.results[2].status!=="VERIFIED"){save({...s,complete:true});return out("WORKSPACE_NEW_PROJECT_RAW_NOT_VERIFIED");}
    const slot=c.slots[2],o=snapshot(slot.spec);
    if(!s.rawHold){

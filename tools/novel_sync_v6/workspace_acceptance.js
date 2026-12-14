@@ -47,11 +47,11 @@ function createV6WorkspaceAcceptance(io){
  function save(next){if(!io.valid()||!same(io.readState(),s))throw Error("WORKSPACE_ACCEPTANCE_STATE_CHANGED");io.writeState(next);if(!same(io.readState(),next))throw Error("WORKSPACE_ACCEPTANCE_STATE_READBACK");s=next;}
  function snapshot(o){return {d:clean(o.d),g:clean(o.g),rowHash:hash(o.row||null)};}
  function observe(){
-  const o=io.observe();if(!io.valid()||o.d?.id!==io.documentId||o.d.state!=="PRESENT"||o.d.verified!==true||o.g?.verified!==true||!["PRESENT","ABSENT"].includes(o.g.state)||[o.d,o.g].some(x=>x.path!==sp.path||x.profile!==sp.profile||x.state==="PRESENT"&&(!x.bytes||io.digestBytes(x.bytes)!==x.contentSha256||!texts.some(t=>io.digestText(t)===x.contentSha256))))throw Error("WORKSPACE_ACCEPTANCE_OBSERVATION");
+  const o=io.observe();if(!io.valid()||o.d?.id!==io.documentId||o.d.state!=="PRESENT"||o.d.verified!==true||o.g?.verified!==true||!["PRESENT","ABSENT"].includes(o.g.state)||[o.d,o.g].some(x=>x.path!==sp.path||x.profile!==sp.profile||x.state==="PRESENT"&&(!x.bytes||io.digestBytes(x.bytes)!==x.contentSha256||!texts.some(t=>io.digestBytes(io.encode(t))===x.contentSha256))))throw Error("WORKSPACE_ACCEPTANCE_OBSERVATION");
   return o;
  }
  const progress=(status,extra={})=>out(status,{stage:s.stage,total:phases.length,...extra});
- function advance(o,kind){const phase=s.stage;save({...s,stage:phase+1,expect:snapshot(o),pending:null,completed:[...s.completed,{stage:phase,kind,proof:hash(snapshot(o))}]});return progress("WORKSPACE_ACCEPTANCE_PROGRESS",{completed:kind});}
+ function advance(o,kind){const phase=s.stage,evidence=rich&&kind.startsWith("SYNC_")?{receipt:o.row.lastExchange}:rich&&kind==="EDIT_DRIVE"?{nativeEvidenceSha256:s.pending.plan.nativeEvidenceSha256,targetStructureSha256:s.pending.plan.targetStructureSha256}:{};save({...s,stage:phase+1,expect:snapshot(o),pending:null,completed:[...s.completed,{stage:phase,kind,proof:hash(snapshot(o)),...evidence}]});return progress("WORKSPACE_ACCEPTANCE_PROGRESS",{completed:kind});}
  function hold(reason){return progress("WORKSPACE_ACCEPTANCE_REVIEW_REQUIRED",{reason});}
  function step(){
   if(!io.valid()||b?.productionTarget!==false||b.mode!=="ISOLATED_VALIDATION_ONLY"||(!rich&&sp.profile!=="DOC_TEXT_V1")||!H(pin))return out("WORKSPACE_ACCEPTANCE_SCOPE_REQUIRED");
@@ -69,21 +69,23 @@ function createV6WorkspaceAcceptance(io){
   }
   if(s.schema!==1||s.pin!==pin||!Number.isSafeInteger(s.stage)||s.stage<0||s.stage>phases.length||!Array.isArray(s.completed)||s.completed.length!==s.stage||s.completed.some((x,i)=>x.stage!==i||!H(x.proof))||typeof s.terminal!=="boolean"||!s.expect||s.expect.d?.id!==io.documentId||!H(s.expect.rowHash))throw Error("WORKSPACE_ACCEPTANCE_STATE");
   if(rich&&(!s.creationReceipt||s.creationReceipt.key!==io.initial.createKey||!io.receipt(s.creationReceipt)))return hold("RICH_CREATE_RECEIPT_CHANGED");
+  if(rich&&s.stage===phases.length&&(!s.completed[1]?.receipt||!io.receipt(s.completed[1].receipt)||!s.completed[4]?.receipt||!io.receipt(s.completed[4].receipt)||!H(s.completed[3]?.nativeEvidenceSha256)||!H(s.completed[3]?.targetStructureSha256)))return hold("RICH_COMPLETED_EVIDENCE_CHANGED");
   if(s.stage===phases.length)return !s.pending&&same(now,s.expect)?progress(rich?"WORKSPACE_ACCEPTANCE_RICH_SCENARIO_VERIFIED":"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",{sameDocument:true,conflictPreserved:!rich,liveW4Passed:false}):hold("COMPLETED_SCENARIO_CHANGED");
   const [kind,side,n]=phases[s.stage],expected=s.expect,pairSame=same(now.d,expected.d)&&same(now.g,expected.g);
   if(kind==="EDIT"){
-   const text=rich?texts[n]:texts[n*2]+(s.terminal?"\n":""),target=io.digestText(text),k=hash(["SYNTHETIC_ACTOR",pin,s.stage,expected,target]);
+   const text=rich?texts[n]:texts[n*2]+(s.terminal?"\n":""),target=io.digestBytes(io.encode(text)),k=hash(["SYNTHETIC_ACTOR",pin,s.stage,expected,target]);
    if(now.rowHash!==expected.rowHash)return hold("ACTOR_JOURNAL_CHANGED");
    if(!s.pending){
     if(!pairSame||o.row?.pending||o.row?.prepared)return hold("ACTOR_PRECONDITION");
-    if(rich&&side==="DRIVE"){const prep=io.beforeDriveEdit?.(o);if(prep?.status!=="WORKSPACE_FIXTURE_READY_TO_EXCHANGE")return progress("WORKSPACE_ACCEPTANCE_ACTOR_PREPARATION",{step:prep?.status||"HOLD",task:prep?.task||null,reason:prep?.reason||null,providerStatus:prep?.providerStatus||null});}
-    const p=io.actor.plan(side,o,text,k);if(p.key!==k||p.sha256!==target||p.side!==side)return hold("ACTOR_PLAN");
+    let evidence=null;
+    if(rich&&side==="DRIVE"){const prep=io.beforeDriveEdit?.(o);if(prep?.status!=="WORKSPACE_FIXTURE_READY_TO_EXCHANGE"||!H(prep.evidenceSha256))return progress("WORKSPACE_ACCEPTANCE_ACTOR_PREPARATION",{step:prep?.status||"HOLD",task:prep?.task||null,reason:prep?.reason||null,providerStatus:prep?.providerStatus||null});evidence=prep.evidenceSha256;}
+    const p=io.actor.plan(side,o,text,k);if(evidence)p.nativeEvidenceSha256=evidence;if(p.key!==k||p.sha256!==target||p.side!==side)return hold("ACTOR_PLAN");
     const dispatch=io.actor.prepareDispatch(p,expected,text);io.actor.reserve(side);save({...s,pending:{plan:p,response:null}});
     // The response may be lost. Do not repeat a mutation on the next run.
     const response=dispatch();save({...s,pending:{plan:p,response}});return progress("WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED",{side});
    }
    const p=s.pending.plan;
-   if(p?.key!==k||p.side!==side||p.sha256!==target)return hold("ACTOR_INTENT_CHANGED");
+   if(p?.key!==k||p.side!==side||p.sha256!==target||rich&&side==="DRIVE"&&!H(p.nativeEvidenceSha256))return hold("ACTOR_INTENT_CHANGED");
    const changed=side==="DRIVE"?now.d:now.g,prior=side==="DRIVE"?expected.d:expected.g,unchanged=side==="DRIVE"?same(now.g,expected.g):same(now.d,expected.d);
    if(!unchanged||changed.contentSha256!==target||side==="DRIVE"&&(changed.id!==prior.id||changed.version===prior.version)||side==="GIT"&&changed.commit===prior.commit||!io.actor.verify(p,o,s.pending.response))return hold("ACTOR_DISPATCH_UNCERTAIN_NO_RETRY");
    return advance(o,"EDIT_"+side);
