@@ -428,6 +428,36 @@
           "navigationMasterBlob": "3d1a2afeb02f0cfa958a6960df64ff4b2ec3de51",
           "error": "GENERATION_BYTES_MISMATCH",
           "qualification": "Actual CI log and pinned main master/navigation/volume001 readback disagree. The prior verified 29 volumes remain valid for historical master only, not latest. No source changes or rerun claim; downstream family job checks skipped."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "INDEPENDENT_REAL_SOURCE_CI_CHECKS_RUN_DESPITE_FAMILY_FAILURE",
+          "commit": "778765b8d7c093b4a7b1cf6e3685cd117a200a38",
+          "workflowBlob": "c451abdf259e323c53da1f564a26c712699fca5e",
+          "run": 49194666433,
+          "offlineJob": 151337697680,
+          "offlineTotal": 2291,
+          "modules": 48,
+          "familyJob": 151337697020,
+          "productionHead": "c7fc0e0f0e47588485c0d0c78ec7b19cd571e86b",
+          "familyGate": "GENERATION_BYTES_MISMATCH",
+          "range": {
+            "sourceBytes": 12120030,
+            "parts": 3,
+            "checks": 6,
+            "sourceBlob": "a35ea27850fe833c8d86b76c8bba44f4228f1f19",
+            "status": "REAL_GIT_RESTORE_VERIFIED"
+          },
+          "reading": {
+            "sources": 4,
+            "pages": 209,
+            "exactStatic": true,
+            "browserChecks": 6,
+            "desktopMobile": true,
+            "settingNavigationLinks": 0,
+            "cloudDestinationVerified": false
+          },
+          "qualification": "Guarded independent steps execute only after both read-only checkouts succeed and not cancelled. No continue-on-error, no bypass of family gate; workflow remains failed until real family generation agrees. B05/B10 independently passed real source tests on the same checkout. Family master setting navigation was absent despite successful exact DOM and no-overflow tests; improve explicit heading navigation separately."
         }
       ]
     },
@@ -585,6 +615,36 @@
             "Native/shared oversized source handling",
             "No live deployment"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "INDEPENDENT_REAL_SOURCE_CI_CHECKS_RUN_DESPITE_FAMILY_FAILURE",
+          "commit": "778765b8d7c093b4a7b1cf6e3685cd117a200a38",
+          "workflowBlob": "c451abdf259e323c53da1f564a26c712699fca5e",
+          "run": 49194666433,
+          "offlineJob": 151337697680,
+          "offlineTotal": 2291,
+          "modules": 48,
+          "familyJob": 151337697020,
+          "productionHead": "c7fc0e0f0e47588485c0d0c78ec7b19cd571e86b",
+          "familyGate": "GENERATION_BYTES_MISMATCH",
+          "range": {
+            "sourceBytes": 12120030,
+            "parts": 3,
+            "checks": 6,
+            "sourceBlob": "a35ea27850fe833c8d86b76c8bba44f4228f1f19",
+            "status": "REAL_GIT_RESTORE_VERIFIED"
+          },
+          "reading": {
+            "sources": 4,
+            "pages": 209,
+            "exactStatic": true,
+            "browserChecks": 6,
+            "desktopMobile": true,
+            "settingNavigationLinks": 0,
+            "cloudDestinationVerified": false
+          },
+          "qualification": "Guarded independent steps execute only after both read-only checkouts succeed and not cancelled. No continue-on-error, no bypass of family gate; workflow remains failed until real family generation agrees. B05/B10 independently passed real source tests on the same checkout. Family master setting navigation was absent despite successful exact DOM and no-overflow tests; improve explicit heading navigation separately."
         }
       ]
     },
@@ -894,13 +954,43 @@
           "remaining": [
             "Actual current source and Drive page/entry readback, independent AI retrieval; human visual inspection not performed; native structure oversize"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "INDEPENDENT_REAL_SOURCE_CI_CHECKS_RUN_DESPITE_FAMILY_FAILURE",
+          "commit": "778765b8d7c093b4a7b1cf6e3685cd117a200a38",
+          "workflowBlob": "c451abdf259e323c53da1f564a26c712699fca5e",
+          "run": 49194666433,
+          "offlineJob": 151337697680,
+          "offlineTotal": 2291,
+          "modules": 48,
+          "familyJob": 151337697020,
+          "productionHead": "c7fc0e0f0e47588485c0d0c78ec7b19cd571e86b",
+          "familyGate": "GENERATION_BYTES_MISMATCH",
+          "range": {
+            "sourceBytes": 12120030,
+            "parts": 3,
+            "checks": 6,
+            "sourceBlob": "a35ea27850fe833c8d86b76c8bba44f4228f1f19",
+            "status": "REAL_GIT_RESTORE_VERIFIED"
+          },
+          "reading": {
+            "sources": 4,
+            "pages": 209,
+            "exactStatic": true,
+            "browserChecks": 6,
+            "desktopMobile": true,
+            "settingNavigationLinks": 0,
+            "cloudDestinationVerified": false
+          },
+          "qualification": "Guarded independent steps execute only after both read-only checkouts succeed and not cancelled. No continue-on-error, no bypass of family gate; workflow remains failed until real family generation agrees. B05/B10 independently passed real source tests on the same checkout. Family master setting navigation was absent despite successful exact DOM and no-overflow tests; improve explicit heading navigation separately."
         }
       ]
     },
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_84_PINNED_GAPS_63_CONTENT_WITNESSES_21_UNWITNESSED",
+      "status": "IN_PROGRESS_68_PINNED_GAPS_ALL_EXACT_BYTES_RECOVERED_PLACEMENT_PENDING",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1318,6 +1408,70 @@
             "377 same-SHA error records still require fresh byte/metadata verification, 1 current gap error and 1 candidate/path-not-in-tree error remain for review; 1614 source candidates.",
             "Private review of excluded original records and derived backups; actual V6 GAS install/activation/cutover remains blocked."
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "ALL_PINNED_GAPS_EXACT_RECOVERY_PACKAGE_CLOUD_READBACK",
+          "cacheHead": "687253879a781ec92a71b6eb3b3731593a7c0137",
+          "cacheTree": "ad1afc641035157f7c311b949996a26526e2981b",
+          "stateUpdatedAt": "2026-12-14T01:51:57.710Z",
+          "forwardPassHead": "687253879a781ec92a71b6eb3b3731593a7c0137",
+          "pinned": {
+            "files": 5443,
+            "sameShaMappings": 5375,
+            "unmapped": 47,
+            "stale": 21,
+            "gaps": 68,
+            "errors": 380,
+            "candidates": 1614,
+            "legacyLastRun": "RUNNING",
+            "stateSHA256": "be81dcd46f2e9400b211e041512deedc5477552a687ed9f5771fc91e37e522b5",
+            "cacheSHA256": "0a892a3e2587c62fcfd26274a1e7d69f9932ce556a23a8792b85ad71bc3e64c8"
+          },
+          "recovery": {
+            "prior39ExactLocalRechecks": 39,
+            "prior24ZipRechecks": 24,
+            "newExactOriginals": 5,
+            "newExactBytes": 634035,
+            "fromExistingDriveLegacyVolume": 1,
+            "fromPinnedGitHubViaOwnerOnlyCarrier": 4,
+            "originals": 68,
+            "originalBytes": 4566943,
+            "unwitnessed": 0,
+            "mappingWrites": 0,
+            "officialDestinationVerified": 0,
+            "sourceMetadataRaceDetected": true
+          },
+          "privateEvidence": [
+            {
+              "name": "V6_B11_20261214_all68_exact_recovery_private.zip",
+              "bytes": 1700601,
+              "sha256": "d138aeaa02a1f13428ea900ffcf1d3345b845d69173be6c4d48966d9463ffd5d",
+              "ownerOnly": true,
+              "uploadedChecksumVerified": true,
+              "downloadedZipCRCAndAll68BlobSHA1SizeSHA256Verified": true
+            },
+            {
+              "name": "V6_B11_20261214_all68_evidence_private.json",
+              "bytes": 207975,
+              "sha256": "0c8e68b39c4fab99832fdb47b673f2a2f720b05f604e6a3ebd809d9e2603b1be",
+              "ownerOnly": true,
+              "uploadedChecksumVerified": true
+            }
+          ],
+          "errors": {
+            "sameShaMappingNotFreshReadback": 379,
+            "pathNotInPinnedTree": 1,
+            "currentMappingGap": 0,
+            "cleared": 0
+          },
+          "latestObservedMain": "0637505fd4e7bb8a22a6d3207d671a528cb2ae0b",
+          "qualification": "All 68 pinned gaps are physically recoverable from a single private ZIP with independent full cloud download, CRC and exact Git blob/size/SHA256 checks. 64 are recovered from existing Drive representations and 4 from pinned GitHub via owner-only reversible transport carrier; the native carrier is not the original file. Five formerly unwitnessed files are exact, including the original ZIP verified as five members, 793178 uncompressed bytes. 37 wrapper payloads, 2 native reconstructed payloads, 25 legacy volume slices and 4 pinned Git byte transfers. Live writer changed state between metadata and download, so downloaded state SHA pinned independently. Current state and cache heads agree but RUNNING means no atomic library snapshot. Moving main not included in this pinned set. No mapping writes, production repair, source mutation, public writes, native history equivalence or live V6 acceptance.",
+          "remaining": [
+            "68 verified byte originals still require authorized actual project destination/readback and mapping. Reuse one verified recovery ZIP instead of searching again.",
+            "379 same-SHA errors require current physical verification; one path absent from pinned tree requires classification. 1614 legacy candidates and shared scope not closed.",
+            "V6 actual GAS source and trigger acceptance remains blocked; family-generation gate failing on new main."
+          ]
         }
       ]
     },
@@ -1463,6 +1617,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11",
-    "next": "Reuse 63 pinned content witnesses and private 24-record recovery ZIP; prioritize 5 persistent missing paths, distinguish the 16 moving-head additions/modifications, classify 379 errors without clearing them, and verify latest family generation after the independently running main generator completes. Inspect CI family-chain isolation so unrelated tests can run while retaining the failing family gate. Do not widen prepared mirror authority or restart root inventory. B04/B11 remain open."
+    "next": "Do not restart recovery of the 68 pinned files; one private ZIP is fully downloaded and verified. Focus on actual authorized destination placement, 379 physical rechecks and remaining candidate classification, and real V6 GAS acceptance. Keep B04 failing until latest master/generation/source index agree. Improve B10 explicit setting heading navigation observed missing in actual browser results without changing originals. Do not widen prepared mirror authority."
   }
 }
