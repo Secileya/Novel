@@ -202,8 +202,10 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
     const key=s.digestText(JSON.stringify(["FAMILY_GENERATION_CREATE",b.writerId,b.mirrorId,g.generation,g.path,g.blob])),j=journal.get(key);
     if(j){
      const expected={operation:"FAMILY_GENERATION_CREATE",key,parentId:parent,name,path:g.path,generation:g.generation,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime,objectId:j.objectId};
-     if(canonical(j)!==canonical(expected)||byId.has(j.objectId))return null;
+     const dispatch=fileDispatchCheck(j);
+     if(canonical(j)!==canonical({...expected,...(j.dispatchProtocol===2?{dispatchProtocol:2}:{})})||!dispatch.valid||byId.has(j.objectId))return null;
      if(meta(j.objectId)){
+      if(j.dispatchProtocol===2&&!dispatch.sent)return null;
       const z=readDestination(j.objectId),m=z.meta;
       if(m.name!==name||m.parents?.length!==1||m.parents[0]!==parent||z.bytes.length!==g.bytes||s.digestBytes(z.bytes)!==g.sha256||git.gitBlob(z.bytes)!==g.blob)return null;
       byId.set(j.objectId,{g,r:{id:j.objectId,version:m.version,intentKey:key}});
