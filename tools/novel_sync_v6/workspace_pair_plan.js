@@ -1,0 +1,194 @@
+/* Unified workspace metadata pairing. This is a private planning catalog,
+ * not an execution authorization, deletion plan, or byte equality claim.
+ * Normal direct paths use the verified write root; legacy/outside sources
+ * remain in the global inventory, not auto02 archives or public writes.
+ */
+function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
+ const L=snapshot?.ledger,O=snapshot?.observed,B=snapshot?.binding,rows=L?.rows,F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),norm=x=>x.normalize("NFC").toLowerCase();
+ const held=reason=>({status:"HOLD",reason,publicationAuthorized:false,writes:[]});
+ if(!rows||L.scope!=="user"||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!id(B?.rootId)||!sha(head)||!sha(tree?.sha))return held("FRESH_INVENTORY_AND_GIT_PIN_REQUIRED");
+ const live=r=>r?.epoch===L.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),owner=r=>r&&r.originMeta?.ownedByMe===true&&r.originMeta?.shared===false&&r.originMeta?.trashed===false&&!r.driveId,one=r=>Array.isArray(r?.parents)&&r.parents.length===1&&id(r.parents[0]);
+ const safeName=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x);
+ const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出"].map(norm));
+ const goodPath=p=>p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").slice(1).every(x=>safeName(x)&&!reserved.has(norm(x)));
+ const kids=new Map(),derived=new Set(options.derivedIds||[]),visited=new Set();
+ for(const [k,r] of Object.entries(rows)){
+  if(!id(k)||r?.id!==k||!Array.isArray(r.parents))return held("INVENTORY_ROW_REVIEW");
+  for(const parent of r.parents){if(!id(parent))return held("INVENTORY_PARENT_REVIEW");if(!kids.has(parent))kids.set(parent,[]);kids.get(parent).push(r);}
+ }
+ function unique(parent,name){
+  const a=(kids.get(parent)||[]).filter(r=>typeof r.name==="string"&&norm(r.name)===norm(name)&&live(r));
+  return a.length===1&&a[0].name===name&&one(a[0])&&owner(a[0])&&a[0].mime===F&&!derived.has(a[0].id)?a[0]:null;
+ }
+ const workspace=unique(B.rootId,"Novel_小說工作區"),root=workspace&&unique(workspace.id,"小說");
+ if(!root||root.id===B.mirrorId||root.id===B.rootId||options.workspaceId&&workspace.id!==options.workspaceId||options.writeRootId&&root.id!==options.writeRootId)return held("WORKSPACE_ROOT_UNPROVEN");
+ const gt=v6DeltaTreeEntries(tree,tree.sha,true),gitMap=new Map(gt.map(x=>[x.path,x])),gitByNorm=new Map();
+ if(gitMap.get("小說")?.type!=="tree")return held("GIT_NOVEL_ROOT_UNPROVEN");
+ for(const x of gt.filter(x=>x.path.startsWith("小說/"))){const k=norm(x.path),a=gitByNorm.get(k)||[];a.push(x);gitByNorm.set(k,a);}
+ const folders=new Map([["小說",{id:root.id,path:"小說"}]]),physical=new Map(),blocked=new Set(),blockedParents=new Set(),routes=[],reviews=[],nativeBindings=Object.create(null);
+ const review=(reason,path=null,sourceId=null)=>reviews.push({kind:"REVIEW",reason,path,sourceId});
+ const isArtifact=r=>derived.has(r.id)||Object.keys(r.originMeta?.tags||{}).some(k=>/^novelV[56]/.test(k));
+ function block(p,reason,r){if(p)blocked.add(norm(p));review(reason,p,r?.id||null);}
+ function blockedPath(p){const seg=p.split("/");for(let i=2;i<=seg.length;i++)if(blocked.has(norm(seg.slice(0,i).join("/"))))return true;return false;}
+ function traverse(parent,p,depth){
+  if(depth>64){block(p,"ANCESTRY_LIMIT",parent);return;}
+  const siblings=kids.get(parent.id)||[],groups=new Map();
+  for(const r of siblings){if(typeof r.name!=="string"||!safeName(r.name)){blockedParents.add(norm(p));review("UNSAFE_NAME",null,r.id);continue;}const k=norm(r.name),a=groups.get(k)||[];a.push(r);groups.set(k,a);}
+  for(const group of groups.values()){
+   for(const r of group){
+    const q=p+"/"+r.name,k=norm(q),a=physical.get(k)||[];a.push({id:r.id,path:q,mime:r.mime});physical.set(k,a);
+    if(group.length!==1||visited.has(r.id)||!one(r)){block(q,"DRIVE_NAME_OR_PARENT_COLLISION",r);continue;}
+    visited.add(r.id);
+    if(!live(r)||!owner(r)||reserved.has(norm(r.name))||isArtifact(r)){block(q,"SOURCE_SCOPE_OR_ARTIFACT_REVIEW",r);continue;}
+    if(r.mime===F){folders.set(q,{id:r.id,path:q});traverse(r,q,depth+1);continue;}
+    if(p==="小說"||!goodPath(q)||!ver(r.version)||typeof r.mime!=="string"){block(q,"DIRECT_FILE_ROUTE_REVIEW",r);continue;}
+    let path=q,profile="RAW_BYTES",mime=r.mime;
+    if(r.mime===DOC){
+     const explicit=options.nativeBindings?.[r.id]?.extension;
+     let ext=/\.(md|txt)$/.exec(r.name)?.[1]||explicit;
+     if(!ext){
+      const matches=["md","txt"].filter(x=>gitByNorm.has(norm(q+"."+x)));
+      if(matches.length>1||gitByNorm.has(k)){block(q,"NATIVE_PROFILE_COLLISION",r);continue;}
+      ext=matches[0]||options.defaultNativeExtension||"md";
+     }
+     if(!["md","txt"].includes(ext)||explicit&&explicit!==ext||/\.(md|txt)$/i.test(r.name)&&!r.name.endsWith("."+ext)){block(q,"NATIVE_PROFILE_REVIEW",r);continue;}
+     path=q.endsWith("."+ext)?q:q+"."+ext;profile=ext==="md"?"DOC_MARKDOWN_V1":"DOC_TEXT_V1";mime=ext==="md"?"text/markdown":"text/plain";nativeBindings[r.id]={extension:ext};
+    }else if(r.mime.startsWith("application/vnd.google-apps.")||!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(r.mime)){block(q,"SOURCE_FORMAT_REVIEW",r);continue;}
+    routes.push({path,profile,mime,drive:{id:r.id,version:r.version,parentId:parent.id,name:r.name}});
+   }
+  }
+ }
+ visited.add(root.id);traverse(root,"小說",0);
+ // Cross-check the established direct-workspace resolver; never promote an
+ // internally invented route the earlier core cannot derive from the same pin.
+ const core=createV6WorkspaceCore().locateSnapshot(snapshot,{routingOnly:true,workspaceId:workspace.id,writeRootId:root.id,nativeBindings,verifiedDerivedIds:[...derived]});
+ if(core.status!=="PLANNED_NOT_AUTHORIZED")return held(core.reason||"DIRECT_WORKSPACE_CORE_REVIEW");
+ const coreRoutes=new Map(core.routes.map(r=>[r.sourceId,r])),byPath=new Map(),routeGroups=new Map();
+ for(const r of routes){const k=norm(r.path),a=routeGroups.get(k)||[];a.push(r);routeGroups.set(k,a);}
+ for(const r of routes){
+  const x=coreRoutes.get(r.drive.id);
+  if(!x||x.path!==r.path||x.profile!==r.profile||routeGroups.get(norm(r.path)).length!==1||blockedPath(r.path)){block(r.path,"DIRECT_ROUTE_COLLISION_OR_CORE_REVIEW",{id:r.drive.id});continue;}
+  byPath.set(r.path,r);
+ }
+ const mimeMap={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",gif:"image/gif",svg:"image/svg+xml",pdf:"application/pdf",json:"application/json",csv:"text/csv",tsv:"text/tab-separated-values",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",zip:"application/zip"};
+ function gitProfile(path){const ext=path.match(/\.([a-z0-9]+)$/i)?.[1];if(ext==="md"||ext==="txt")return {profile:ext==="md"?"DOC_MARKDOWN_V1":"DOC_TEXT_V1",mime:ext==="md"?"text/markdown":"text/plain"};const mime=mimeMap[ext?.toLowerCase()];return mime?{profile:"RAW_BYTES",mime}:null;}
+ const output=new Map(),claimed=new Map(),pending=[];
+ function put(r){const key=io.digest(C([r.kind==="REVIEW"?"REVIEW":"PATH",r.path,r.kind==="REVIEW"?r.reason:null,r.kind==="REVIEW"?r.sourceId:null]));if(!H(key)||output.has(key)&&C(output.get(key))!==C(r))throw Error("WORKSPACE_PAIR_KEY");output.set(key,r);}
+ function gitMeta(x){return {blob:x.sha,mode:x.mode,bytes:x.size};}
+ function regular(x){return x.type==="blob"&&["100644","100755"].includes(x.mode);}
+ function gitCollision(p){const a=p.split("/");for(let i=2;i<=a.length;i++)if((gitByNorm.get(norm(a.slice(0,i).join("/")))||[]).length!==1)return true;return false;}
+ for(const r of byPath.values()){
+  const k=norm(r.path),g=gitMap.get(r.path),alts=gitByNorm.get(k)||[];
+  if(alts.length&&!g||g&&(!regular(g)||gitCollision(r.path))){review("GIT_PATH_COLLISION_OR_TYPE",r.path,r.drive.id);continue;}
+  if(!g){const a=r.path.split("/");if(a.slice(1,-1).some((_,i)=>{const p=a.slice(0,i+2).join("/"),q=gitByNorm.get(norm(p));return q&&(!gitMap.has(p)||q.length!==1||q[0].type!=="tree");})){review("GIT_ANCESTOR_COLLISION",r.path,r.drive.id);continue;}}
+  put({kind:g?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE",...r,git:g?gitMeta(g):null});
+ }
+ for(const g of gt){
+  if(!g.path.startsWith("小說/")||g.type==="tree")continue;
+  if(byPath.has(g.path))continue;
+  if(!regular(g)||!goodPath(g.path)||gitCollision(g.path)||blockedPath(g.path)||routeGroups.has(norm(g.path))){review("GIT_PATH_OR_SOURCE_REVIEW",g.path);continue;}
+  const rep=gitProfile(g.path);if(!rep){review("GIT_FORMAT_REVIEW",g.path);continue;}
+  const n=v6WorkspaceNewFileName({path:g.path,...rep});if(!n){review("GIT_FORMAT_REVIEW",g.path);continue;}
+  const parts=g.path.split("/"),parentPath=parts.slice(0,-1).join("/"),names=[...new Set([n.name,n.sourceName])].map(x=>parentPath+"/"+x);
+  if(names.some(q=>physical.has(norm(q))||blockedPath(q))){review("DRIVE_DESTINATION_NAME_OCCUPIED",g.path);continue;}
+  const missing=[];let ancestor="小說",blockedParent=false;
+  for(let i=1;i<parts.length-1;i++){
+   const q=ancestor+"/"+parts[i],k=norm(q);
+   if(blockedPath(q)||blockedParents.has(norm(ancestor))||!folders.has(q)&&physical.has(k)){blockedParent=true;break;}
+   if(!folders.has(q))missing.push(q);
+   ancestor=q;
+  }
+  if(blockedParent||blockedParents.has(norm(parentPath))){review("DRIVE_ANCESTRY_OR_ABSENCE_REVIEW",g.path);continue;}
+  const c={kind:"GIT_NEW_CANDIDATE",path:g.path,...rep,drive:null,git:gitMeta(g),parentPath,existingParentId:folders.get(parentPath)?.id||null,missingFolders:missing};
+  pending.push({c,names});
+  for(const n of names){const k=norm(n),a=claimed.get(k)||[];a.push(g.path);claimed.set(k,a);}
+ }
+ for(const {c,names} of pending){
+  if(names.some(n=>claimed.get(norm(n)).length!==1)){review("NEW_DRIVE_PHYSICAL_NAME_COLLISION",c.path);continue;}
+  for(const p of c.missingFolders){const parentPath=p.slice(0,p.lastIndexOf("/"));put({kind:"FOLDER_CREATE_CANDIDATE",path:p,parentPath,existingParentId:folders.get(parentPath)?.id||null});}
+  put(c);
+ }
+ for(const r of reviews)put(r);
+ const binding=io.digest(C(["WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...derived].sort()]));
+ const planRows=Object.fromEntries(output),summary={};for(const r of output.values())summary[r.kind]=(summary[r.kind]||0)+1;
+ const outside=Object.values(rows).filter(r=>live(r)&&r.mime!==F&&!visited.has(r.id)).length;
+ return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,rows:planRows,summary,outsideInventoryFiles:outside,publicationAuthorized:false,writes:[]};
+}
+function v6WorkspacePairDelta(S,prior,plan){
+ const C=S.canonical,old=prior?.binding===plan.binding&&prior.policyPin===plan.policyPin?prior.rows||{}:{},next=plan.rows,ids=new Map(),newIds=new Map();
+ let changed=0,unchanged=0,withdrawn=0,movedDriveIds=0;
+ for(const [k,r] of Object.entries(next)){if(old[k]&&C(old[k])===C(r))unchanged++;else changed++;if(r.drive?.id)newIds.set(r.drive.id,r.path);}
+ for(const [k,r] of Object.entries(old)){if(!next[k])withdrawn++;if(r.drive?.id)ids.set(r.drive.id,r.path);}
+ for(const [id,p] of newIds)if(ids.has(id)&&ids.get(id)!==p)movedDriveIds++;
+ return {changed,unchanged,withdrawn,movedDriveIds,metadataOnly:true,deletionAuthorized:false};
+}
+function publishV6WorkspacePairPlan(S,io,plan,guard){
+ if(plan.status!=="WORKSPACE_PAIR_PLAN_PRIVATE_ONLY"||plan.publicationAuthorized!==false||plan.writes?.length!==0||!/^[a-f0-9]{64}$/.test(plan.binding||""))throw Error("WORKSPACE_PAIR_PLAN");
+ const scope="v6_workspace_pair_plan",store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_PAIR_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
+ if(prior&&prior.state.binding!==plan.binding)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
+ const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideInventoryFiles:plan.outsideInventoryFiles};
+ if(!guard())return {status:"WORKSPACE_PAIR_INPUT_CHANGED",publicationAuthorized:false};
+ const same=prior&&Object.keys(header).every(k=>S.canonical(header[k])===S.canonical(prior.state[k]))&&!delta.changed&&!delta.withdrawn;
+ if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows:plan.rows,receipts:{}}));
+ return {status:same?"WORKSPACE_PAIR_PLAN_CURRENT":"WORKSPACE_PAIR_PLAN_SAVED",summary:plan.summary,delta,outsideInventoryFiles:plan.outsideInventoryFiles,publicationAuthorized:false,executionAuthorized:false,sourceWrites:0};
+}
+
+// Uses the already complete private user inventory. Shared/other accessible
+// scopes remain in the independent shared census; no public source bytes are
+// read or dispatched. No manually supplied workspace/file IDs.
+function novelV6WorkspacePairDiscoveryStep(){
+ const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",raw=p.getProperty(C),invRaw=p.getProperty(I),gRaw=p.getProperty(G),token=p.getProperty(T),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
+ if(!raw||!invRaw||!gRaw||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_PAIR_BUSY");
+ const retry="NOVEL_V6_WORKSPACE_PAIR_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:100,drive:260,blob:160});
+ let held=true;novelV5ActiveBudget_=budget;
+ try{
+  const S=NovelV5Store,cfg=JSON.parse(raw),inv=JSON.parse(invRaw),g=JSON.parse(gRaw),t=cfg.bindings?.transfer,b=cfg.bindings?.placement;
+  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||!t||!b)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
+  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,gRaw,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg);
+  const valid=()=>held&&f.current()&&f.noTriggers()&&p.getProperty(C)===raw&&p.getProperty(I)===invRaw&&p.getProperty(T)===token;
+  if(!valid()||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_PAIR_PRIVATE_SETUP_REQUIRED");
+  const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>{if(!valid()||!scope.privateFolder(t.journalFolderId))throw Error("WORKSPACE_PAIR_STORAGE");return fn();}};
+  const get=path=>{if(!valid()||path!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}(?:\?recursive=1)?$/.test(path))throw Error("WORKSPACE_PAIR_GIT_SCOPE");const r=budget.call("fetch",()=>UrlFetchApp.fetch("https://api.github.com/repos/Secileya/Novel"+path,{method:"get",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},muteHttpExceptions:true,followRedirects:false}));budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200||r.getContent().length>32*1024*1024)throw Error("WORKSPACE_PAIR_GIT_RESPONSE");return JSON.parse(r.getContentText());};
+  function head(){const r=get("/git/ref/heads/main");if(r?.ref!=="refs/heads/main"||r.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(r.object.sha||""))throw Error("WORKSPACE_PAIR_GIT_REF");return r.object.sha;}
+  const snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b,false,"PRIVATE_USER"),commit=head(),treeBinding=storage.digest(S.canonical(["WORKSPACE_PAIR_GIT_V1",writer,b.rootId])),treeStore=buildV6DeltaGitTreeStore(S,storage,treeBinding,"v6_workspace_pair_git"),now=Date.now(),prior=treeStore.load(treeBinding,now,21600000),delta=v6ResolveDeltaGitTree(get,commit,prior.tree,24);
+  const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),core=createRuleCore();for(const r of Object.values(snap.ledger.rows))if(core.managedArtifact(r,snap.artifactView))excluded.add(r.id);
+  const policyRaw=p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY"),policy=JSON.parse(policyRaw||"null");
+  if(policy&&(policy.writerId!==writer||policy.routingOnly!==true))return out("WORKSPACE_PAIR_POLICY_REVIEW");
+  const plan=v6WorkspacePairPlan(S,storage,snap,delta.tree,commit,{derivedIds:[...excluded],...(policy?{workspaceId:policy.workspaceId,writeRootId:policy.writeRootId,nativeBindings:policy.nativeBindings||{},defaultNativeExtension:policy.defaultNativeExtension||"md"}:{})});
+  if(plan.status==="HOLD")return out(plan.status,{reason:plan.reason});
+  const guard=()=>{budget.check();if(!valid()||p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")!==policyRaw||!scope.privateFolder(t.journalFolderId))return false;snap.recheck();return head()===commit;};
+  if(!guard())return out("WORKSPACE_PAIR_INPUT_CHANGED");
+  const cache=treeStore.publish(prior,treeBinding,delta.tree,guard);if(cache.status==="INPUT_CHANGED")return out("WORKSPACE_PAIR_INPUT_CHANGED");
+  return {...publishV6WorkspacePairPlan(S,storage,plan,guard),overall:"PARTIAL",sharedScope:"INDEPENDENT_CENSUS_NOT_PAIRED",gitDelta:{status:delta.status,changedPaths:delta.changedPaths,reusedSubtrees:delta.reusedSubtrees,cache:cache.status},logicalCalls:budget.counts()};
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_PAIR_DEFERRED":"WORKSPACE_PAIR_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
+ finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+function testV6WorkspacePairPlan(S){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},fails=f=>{try{f();return false}catch(_){return true}},C=S.canonical,hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},sha=x=>x.repeat(40),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",own={ownedByMe:true,shared:false,trashed:false},r=(id,name,parent,mime=F)=>({id,name,parents:[parent],mime,version:"1",epoch:"epoch",originMeta:{...own}}),folder=(path,h="a")=>({path,type:"tree",mode:"040000",sha:sha(h)}),file=(path,h="b")=>({path,type:"blob",mode:"100644",sha:sha(h),size:10});
+ const f=()=>{const rows={ws:r("ws","Novel_小說工作區","root"),novels:r("novels","小說","ws"),old:r("old","Existing","novels"),doc:r("doc","chapter","old",D),local:r("local","new","old",D),outside:r("outside","outside","root",D),raw:r("raw","data.png","old","image/png")},tree={sha:sha("c"),truncated:false,tree:[folder("小說"),folder("小說/Existing"),file("小說/Existing/chapter.txt"),file("小說/Existing/data.png"),folder("小說/New"),folder("小說/New/正文"),file("小說/New/正文/a.md"),file("小說/New/正文/b.png")]},snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,epoch:"epoch",revision:1,rows},observed:{inventoryRevision:1,epoch:"epoch"},binding:{rootId:"root",mirrorId:"mirror"}};
+  return {rows,tree,snapshot,run:opts=>v6WorkspacePairPlan(S,{digest:hash},snapshot,tree,sha("d"),opts),rowsOf:p=>Object.values(p.rows)};};
+ let x=f(),p=x.run(),vals=x.rowsOf(p),by=path=>vals.find(v=>v.path===path&&v.kind!=="REVIEW");
+ ok("auto root and existing native extension resolved from Git",by("小說/Existing/chapter.txt")?.kind==="COMPARE_PINNED_BYTES"&&by("小說/Existing/chapter.txt").profile==="DOC_TEXT_V1");
+ ok("unpaired native file proposes direct Markdown path",by("小說/Existing/new.md")?.kind==="DRIVE_NEW_CANDIDATE"&&by("小說/Existing/new.md").drive.id==="local");
+ ok("same raw path compared, not declared equal",by("小說/Existing/data.png")?.kind==="COMPARE_PINNED_BYTES"&&by("小說/Existing/data.png").profile==="RAW_BYTES");
+ ok("new project and nested folder candidates automatically deduplicated",vals.filter(r=>r.kind==="FOLDER_CREATE_CANDIDATE").length===2&&by("小說/New/正文/a.md")?.missingFolders.length===2&&by("小說/New/正文/b.png")?.profile==="RAW_BYTES");
+ ok("outside root source remains in inventory, not routed",p.outsideInventoryFiles===1&&!vals.some(r=>r.drive?.id==="outside"));
+ ok("plan never authorizes publication or execution",p.publicationAuthorized===false&&p.writes.length===0);
+ x=f();x.rows.other=r("other","Chapter","old",D);p=x.run();ok("case-folded Drive duplicate not adopted or overwritten",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path==="小說/Existing/chapter.txt"));
+ x=f();x.tree.tree.push(file("小說/Existing/chapter.md"));p=x.run();ok("two native extension claims held",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.includes("/chapter.")));
+ x=f();x.tree.tree.push(file("小說/New/正文/a.txt"));p=x.run();ok("two Git imports with same physical basename held",!x.rowsOf(p).some(r=>r.kind==="GIT_NEW_CANDIDATE"&&r.path.includes("/a.")));
+ x=f();x.rows.block=r("block","New","novels",D);p=x.run();ok("file occupying missing directory blocks descendant creates",!x.rowsOf(p).some(r=>r.kind==="FOLDER_CREATE_CANDIDATE"&&r.path.startsWith("小說/New")));
+ x=f();x.rows.old.originMeta.shared=true;p=x.run();ok("shared ancestor blocks direct publication candidates",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));
+ x=f();x.rows.old.originMeta.tags={novelV6Technical:"x"};p=x.run();ok("technical ancestor excluded",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));
+ x=f();x.rows.dup=r("dup","Novel_小說工作區","root");ok("ambiguous workspace root held",x.run().status==="HOLD");
+ x=f();x.snapshot.ledger.complete=false;ok("partial inventory not used for absence",x.run().status==="HOLD");
+ x=f();x.tree.truncated=true;ok("truncated Git tree rejected",fails(x.run));
+ x=f();let old=x.run();x.rows.doc.version="2";let next=x.run(),d=v6WorkspacePairDelta(S,old,next);ok("only changed metadata candidate requeued",d.changed===1&&d.unchanged===Object.keys(old.rows).length-1);
+ x.rows.doc.name="renamed";next=x.run();d=v6WorkspacePairDelta(S,old,next);ok("move discovered by stable Drive ID; no deletion",d.movedDriveIds===1&&d.deletionAuthorized===false);
+ const objects=new Map(),heads=new Map();let seq=0,writes=0,guard=true;const storage={digest:hash,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>{heads.set(k,v);writes++;},put:(scope,raw)=>{const k="j"+(++seq);objects.set(k,raw);return k;},get:k=>objects.get(k)};
+ x=f();p=x.run();ok("private catalog persist and reentry",publishV6WorkspacePairPlan(S,storage,p,()=>guard).status==="WORKSPACE_PAIR_PLAN_SAVED"&&publishV6WorkspacePairPlan(S,storage,p,()=>guard).status==="WORKSPACE_PAIR_PLAN_CURRENT"&&writes===1);
+ x.rows.doc.version="2";next=x.run();guard=false;ok("changed pin prevents catalog pointer update",publishV6WorkspacePairPlan(S,storage,next,()=>guard).status==="WORKSPACE_PAIR_INPUT_CHANGED"&&writes===1);
+ guard=true;ok("incremental private catalog uses prior metadata",publishV6WorkspacePairPlan(S,storage,next,()=>guard).delta.changed===1&&writes===2);
+ return a;
+}

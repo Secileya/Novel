@@ -44,8 +44,9 @@ function v6ResolveDeltaGitTree(get,head,prior=null,maxChanged=24){
  for(const p of byPath.keys())if(!next.has(p))changedPaths++;
  return {tree:{sha:root,truncated:false,tree:rows},status,changedPaths,changedTreeReads:Math.min(reads,maxChanged),reusedSubtrees:reused};
 }
-function buildV6DeltaGitTreeStore(S,io,binding){
- const scope="v6_byte_audit_delta_git",storage="v6_byte_audit",N=16,MAX=768*1024,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,ref=x=>x&&id(x.id)&&hex(x.sha256),same=(x,y)=>S.canonical(x)===S.canonical(y);
+function buildV6DeltaGitTreeStore(S,io,binding,scope="v6_byte_audit_delta_git"){
+ if(!["v6_byte_audit_delta_git","v6_workspace_pair_git"].includes(scope))throw Error("V6_DELTA_GIT_NAMESPACE");
+ const storage=scope==="v6_workspace_pair_git"?"v6_workspace_pair":"v6_byte_audit",N=16,MAX=768*1024,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),int=x=>Number.isSafeInteger(x)&&x>=0,ref=x=>x&&id(x.id)&&hex(x.sha256),same=(x,y)=>S.canonical(x)===S.canonical(y);
  const bucket=k=>{let h=2166136261;for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)%N;};
  function read(r,max){if(!ref(r))throw Error("V6_DELTA_GIT_REF");const raw=io.get(r.id);if(typeof raw!=="string"||raw.length>max||io.digest(raw)!==r.sha256)throw Error("V6_DELTA_GIT_DIGEST");return JSON.parse(raw);}
  function put(v,max,old=null){const raw=S.canonical(v),digest=io.digest(raw);if(raw.length>max)throw Error("V6_DELTA_GIT_SIZE");if(old?.sha256===digest)return old;const r={id:io.put(storage,raw),sha256:digest};if(!same(read(r,max),v))throw Error("V6_DELTA_GIT_READBACK");return r;}
