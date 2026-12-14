@@ -9,7 +9,7 @@
     {
       "id": "B01",
       "title": "Novel root discovery",
-      "status": "IN_PROGRESS_OFFLINE_PATCH_VERIFIED",
+      "status": "IN_PROGRESS_COMBINED_CONFIG_OFFLINE_VERIFIED",
       "closeWhen": "Approved root discovers new projects and chapters without per-project manual grants; exclude secrets/tools/history/derived artifacts; reject collisions.",
       "fixCommit": "86a429e9ea7a495f53146a64e3950274a8ecc94a",
       "evidence": [
@@ -43,13 +43,38 @@
             "control upgrade compatibility",
             "live GAS execution and private readback; no full cutover"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "prepared_discovery_scoped_source_and_derivative_coexistence",
+          "commit": "06f311f6af9299c13bb31fc4f1e415ed82c9e7cf",
+          "runId": 49271402549,
+          "latestRun": 49271799650,
+          "changedModules": [
+            "runtime.gs",
+            "install.gs",
+            "reading.js"
+          ],
+          "defects": [
+            "privateDiscovery02 rejected valid owner-scoped source runtime",
+            "automatic private discovery refresh was blocked in scoped mode",
+            "source and derivative pilots were mutually exclusive"
+          ],
+          "verified": [
+            "valid prepared discovery binding remains private in separately approved scoped mode",
+            "independent source and derivative pilots can coexist in either activation order",
+            "disabling either preserves the other, private reverse diagnostics restored when source writer disabled",
+            "arbitrary public mode/invalid binding/missing derivative pin denied",
+            "auto02_ discovery routes remain private even if scope matches; raw and derivative writers remain separate"
+          ],
+          "limits": "No publication grant or live activation. Existing auto-discovered route remains private by design; review how later explicitly approved new project becomes eligible for Git publication without overlap or reinstall. Do not relax private-only guard implicitly. Shared/global scope and exact per-write proof remain mandatory."
         }
       ]
     },
     {
       "id": "B02",
       "title": "Drive source routing",
-      "status": "IN_PROGRESS_INSTALL_PROVISION_AND_EXACT_SOURCE_MOCK_VERIFIED",
+      "status": "IN_PROGRESS_COMBINED_CONFIG_OFFLINE_VERIFIED",
       "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
       "fixCommit": "79628955439ad3322c14eafc5b43d4a932b2d999",
       "evidence": [
@@ -253,6 +278,31 @@
             "Full Drive root scope, native evidence and public grants",
             "Source IDs, content and private hashes excluded from public GitHub"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "prepared_discovery_scoped_source_and_derivative_coexistence",
+          "commit": "06f311f6af9299c13bb31fc4f1e415ed82c9e7cf",
+          "runId": 49271402549,
+          "latestRun": 49271799650,
+          "changedModules": [
+            "runtime.gs",
+            "install.gs",
+            "reading.js"
+          ],
+          "defects": [
+            "privateDiscovery02 rejected valid owner-scoped source runtime",
+            "automatic private discovery refresh was blocked in scoped mode",
+            "source and derivative pilots were mutually exclusive"
+          ],
+          "verified": [
+            "valid prepared discovery binding remains private in separately approved scoped mode",
+            "independent source and derivative pilots can coexist in either activation order",
+            "disabling either preserves the other, private reverse diagnostics restored when source writer disabled",
+            "arbitrary public mode/invalid binding/missing derivative pin denied",
+            "auto02_ discovery routes remain private even if scope matches; raw and derivative writers remain separate"
+          ],
+          "limits": "No publication grant or live activation. Existing auto-discovered route remains private by design; review how later explicitly approved new project becomes eligible for Git publication without overlap or reinstall. Do not relax private-only guard implicitly. Shared/global scope and exact per-write proof remain mandatory."
         }
       ]
     },
@@ -886,7 +936,7 @@
     {
       "id": "B07",
       "title": "Install and quota",
-      "status": "IN_PROGRESS_OFFLINE_PATCH_VERIFIED",
+      "status": "IN_PROGRESS_PACED_DAILY_ALLOWANCE_OFFLINE_VERIFIED",
       "closeWhen": "Capture safe provider/service diagnostic, distinguish permission/config/quota, validate shared account scheduling and backoff; resume existing checkpoint where compatible; actual GAS confirmation.",
       "fixCommit": null,
       "evidence": [
@@ -972,13 +1022,115 @@
           "status": "SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOSTIC",
           "targetMissScenarios": 5,
           "limits": "Not Google quota; 30 is the full-reservation crash bound, not completed ticks/day. All five scenarios retain lease/allowance safety; longer jobs exhaust daily allowance too early. Actual provider and shared-account measurement remains required."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "paced_daily_allowance_and_weighted_full_profile",
+          "sourceCommit": "bbeabb785d8ecd7fdfa94becbd079a4403eb0123",
+          "runId": 49269968021,
+          "offlineJob": 151585389596,
+          "latestRun": 49271799650,
+          "targets": {
+            "idleRaw": 30,
+            "idleReading": 60,
+            "backlogRaw": 60
+          },
+          "oldRawReadingGaps": [
+            [
+              65,
+              65
+            ],
+            [
+              75,
+              75
+            ],
+            [
+              335,
+              320
+            ],
+            [
+              990,
+              965
+            ],
+            [
+              1290,
+              1265
+            ]
+          ],
+          "newRawReadingGaps": [
+            [
+              30,
+              60
+            ],
+            [
+              30,
+              60
+            ],
+            [
+              40,
+              75
+            ],
+            [
+              90,
+              175
+            ],
+            [
+              200,
+              400
+            ]
+          ],
+          "durationsMs": [
+            0,
+            2000,
+            10000,
+            30000,
+            75000
+          ],
+          "executed": [
+            288,
+            288,
+            232,
+            100,
+            44
+          ],
+          "paced": [
+            0,
+            0,
+            56,
+            188,
+            242
+          ],
+          "hardBlocked": [
+            0,
+            0,
+            0,
+            0,
+            2
+          ],
+          "lastActiveMinutes": [
+            1435,
+            1435,
+            1435,
+            1435,
+            1425
+          ],
+          "targetMissScenarios": 3,
+          "all13LanesVisited": true,
+          "backgroundByteAuditVisits": [
+            8,
+            8,
+            6,
+            3,
+            1
+          ],
+          "limits": "Fixed 1h logical allowance and existing per-lane provider budgets. Pacing replaces early exhaustion; no quota raised. Full prepared profile prioritizes raw/reading; cheap-run background visits 22->8 per lane/day is an explicit tradeoff; no lanes disabled; oldest-ready bounded rotation. Heavy targets fail; actual end-to-end/quotas and initial catch-up still require measurement. Mock clock only; no runtime deployed. Initial failed test was a fixture missing explicit private publicWritesEnabled:false, fixed without weakening authority."
         }
       ]
     },
     {
       "id": "B08",
       "title": "Latency",
-      "status": "IN_PROGRESS_ACTUAL_SCHEDULER_TARGET_MISS_REPRODUCED",
+      "status": "IN_PROGRESS_LOW_COST_CADENCE_PASS_HEAVY_TARGETS_OPEN",
       "closeWhen": "Measure new/edit both directions through raw and index/volumes, including backlog and quota; set acceptable latency target before test, no five-minute trigger equivalence.",
       "fixCommit": "115ed22e7e0e88e2917f96cb7516f05973774e00",
       "evidence": [
@@ -1120,6 +1272,108 @@
           "status": "SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOSTIC",
           "targetMissScenarios": 5,
           "limits": "Actual runtime/installation code with deterministic fake clock and always-ready mock providers; no live quota/latency assertion. Daily logical allowance is 3600000ms; 120000ms reserve, completed charge max(10000,elapsed+5000)ms. No runtime code or cadence changed in this diagnostic. A prototype with 30-minute raw/60-minute idle reading gaps would reduce background visits 22 to 8/day and still fails under sustained longer executions; not committed because it would sacrifice catch-up coverage without resolving allowance. Need improve scheduling/allowance distribution and preserve bounded all-lane service; actual cloud throughput remains mandatory."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "paced_daily_allowance_and_weighted_full_profile",
+          "sourceCommit": "bbeabb785d8ecd7fdfa94becbd079a4403eb0123",
+          "runId": 49269968021,
+          "offlineJob": 151585389596,
+          "latestRun": 49271799650,
+          "targets": {
+            "idleRaw": 30,
+            "idleReading": 60,
+            "backlogRaw": 60
+          },
+          "oldRawReadingGaps": [
+            [
+              65,
+              65
+            ],
+            [
+              75,
+              75
+            ],
+            [
+              335,
+              320
+            ],
+            [
+              990,
+              965
+            ],
+            [
+              1290,
+              1265
+            ]
+          ],
+          "newRawReadingGaps": [
+            [
+              30,
+              60
+            ],
+            [
+              30,
+              60
+            ],
+            [
+              40,
+              75
+            ],
+            [
+              90,
+              175
+            ],
+            [
+              200,
+              400
+            ]
+          ],
+          "durationsMs": [
+            0,
+            2000,
+            10000,
+            30000,
+            75000
+          ],
+          "executed": [
+            288,
+            288,
+            232,
+            100,
+            44
+          ],
+          "paced": [
+            0,
+            0,
+            56,
+            188,
+            242
+          ],
+          "hardBlocked": [
+            0,
+            0,
+            0,
+            0,
+            2
+          ],
+          "lastActiveMinutes": [
+            1435,
+            1435,
+            1435,
+            1435,
+            1425
+          ],
+          "targetMissScenarios": 3,
+          "all13LanesVisited": true,
+          "backgroundByteAuditVisits": [
+            8,
+            8,
+            6,
+            3,
+            1
+          ],
+          "limits": "Fixed 1h logical allowance and existing per-lane provider budgets. Pacing replaces early exhaustion; no quota raised. Full prepared profile prioritizes raw/reading; cheap-run background visits 22->8 per lane/day is an explicit tradeoff; no lanes disabled; oldest-ready bounded rotation. Heavy targets fail; actual end-to-end/quotas and initial catch-up still require measurement. Mock clock only; no runtime deployed. Initial failed test was a fixture missing explicit private publicWritesEnabled:false, fixed without weakening authority."
         }
       ]
     },
@@ -1349,7 +1603,7 @@
     {
       "id": "B10",
       "title": "AI reading",
-      "status": "IN_PROGRESS_REAL_SETTING_NAVIGATION_AND_BROWSER_VERIFIED",
+      "status": "IN_PROGRESS_COMBINED_CONFIG_OFFLINE_VERIFIED",
       "closeWhen": "Real long settings/chapter/conversation: exact reconstruction, heading navigation, latest source selection and independent AI end-to-end retrieval; distinguish text transform from render verification.",
       "fixCommit": "fa443cf753594cbf31f19d5f1b8a54e35a47ed39",
       "evidence": [
@@ -1534,6 +1788,31 @@
             "browserPassed": true
           },
           "qualification": "Explicit Markdown headings only, page-local distinct occurrence IDs, collapsed hierarchical navigation, source text unchanged. Actual static audit independently verifies exact heading coverage and every link; real browser expands and clicks on desktop/mobile. GitHub Markdown public renderer unchanged. Cloud publication, visual human inspection and independent AI retrieval not yet verified."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "prepared_discovery_scoped_source_and_derivative_coexistence",
+          "commit": "06f311f6af9299c13bb31fc4f1e415ed82c9e7cf",
+          "runId": 49271402549,
+          "latestRun": 49271799650,
+          "changedModules": [
+            "runtime.gs",
+            "install.gs",
+            "reading.js"
+          ],
+          "defects": [
+            "privateDiscovery02 rejected valid owner-scoped source runtime",
+            "automatic private discovery refresh was blocked in scoped mode",
+            "source and derivative pilots were mutually exclusive"
+          ],
+          "verified": [
+            "valid prepared discovery binding remains private in separately approved scoped mode",
+            "independent source and derivative pilots can coexist in either activation order",
+            "disabling either preserves the other, private reverse diagnostics restored when source writer disabled",
+            "arbitrary public mode/invalid binding/missing derivative pin denied",
+            "auto02_ discovery routes remain private even if scope matches; raw and derivative writers remain separate"
+          ],
+          "limits": "No publication grant or live activation. Existing auto-discovered route remains private by design; review how later explicitly approved new project becomes eligible for Git publication without overlap or reinstall. Do not relax private-only guard implicitly. Shared/global scope and exact per-write proof remain mandatory."
         }
       ]
     },
@@ -2370,7 +2649,7 @@
     {
       "id": "B12",
       "title": "Release and cutover",
-      "status": "OPEN",
+      "status": "IN_PROGRESS_CURRENT_PACKAGE_UPGRADE_MAIN_GATE_OFFLINE_VERIFIED",
       "closeWhen": "No owner reinstall until offline blockers fixed; keep existing runtime and production data unchanged until private GAS acceptance, coverage, latency, alerts, two-way sync and AI reading pass; versioned upgrade, rollback and minimal handoff.",
       "fixCommit": null,
       "evidence": [
@@ -2414,6 +2693,101 @@
           "modules": 48,
           "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
           "limits": "Structural first pass, not complete semantic review, package or verified cloud upgrade."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "current_48_module_package_and_guarded_same_project_update",
+          "sourceCommit": "9d1e68f74ded73f4b72df3bb72926c222626e364",
+          "runId": 49271799650,
+          "offlineJob": 151591709281,
+          "familyJob": 151591708851,
+          "status": "BOTH_JOBS_SUCCESS_CURRENT_PACKAGE_NOT_DEPLOYED",
+          "modules": 48,
+          "coreChecks": 2333,
+          "providerAdapterChecks": 17,
+          "totalWithAdapters": 2350,
+          "candidateSha256": "95b0e0b46dc3774d6d41b1e03e06083b71f0e780175732014807efdd5d174a13",
+          "mainAtCI": "d53b5f952d23e61662db22e7f840604939307f5d",
+          "package": {
+            "files": 8,
+            "writerSelfTests": 22,
+            "upgradeMockTests": 13,
+            "upgradePackageFiles": 4,
+            "artifactId": 16742093486,
+            "bytes": 1055101,
+            "archiveSha256": "006ecfde5d854b16c96392aac3d46773dc44a0c322342901f3948be39c212c62",
+            "expiresAt": "2026-12-21T11:06:12Z",
+            "releaseAuthorized": false,
+            "providerArtifactMetadataReadback": true
+          },
+          "family": {
+            "masterBlob": "723462d98b7b9f4d5f5e8de4407a252a47c2eeb7",
+            "masterBytes": 1650883,
+            "masterSha256": "ff5cbb28c08071655bad27291a366f3f7a42258b19958c72fd681cf22fd2f3c8",
+            "volumes": 29,
+            "files": 30,
+            "indexedFiles": 253,
+            "unchangedHistoricalVolumes": 5,
+            "indexBlob": "5352a914744d05743e72f6bca7639d8c67777692",
+            "maxVolumeBytes": 68510,
+            "status": "CURRENT_PINNED_GIT_GENERATION_EXACT",
+            "destinationVerified": false
+          },
+          "rangeAudit": {
+            "status": "PASS",
+            "destinationCloudVerified": false
+          },
+          "realReadingExactBytes": true,
+          "browser": {
+            "status": "PASS",
+            "cloudDestinationVerified": false,
+            "independentAiRetrievalVerified": false
+          },
+          "mainPublication": {
+            "required": 74,
+            "exact": 0,
+            "missing": 72,
+            "different": 2,
+            "otherEngineeringFiles": 243,
+            "otherOnlyCandidate": 243,
+            "mainOnlyEngineeringFiles": 1,
+            "gate": "MAIN_REQUIRED_SOURCE_PENDING",
+            "sourceAudit": "tools/novel_sync_v6/audit_main_publication.cjs"
+          },
+          "deployed": false,
+          "releaseAuthorized": false,
+          "remaining": [
+            "Heavy-load B07/B08 latency/catch-up and actual quotas; pacing preserves allowance, not full SLA",
+            "Complete S3 route adoption, native/format, notice delivery, state compatibility and remaining acceptance matrix",
+            "Main exact source publication, archival disposition, independent B04 PR29 remains unmerged",
+            "Owner-authorized actual isolated Apps Script update and checkpoint readback",
+            "B11 live bulk classification, physical placement/byte readback; all S4 gates"
+          ],
+          "upgrade": {
+            "script": "tools/novel_sync_v6/upgrade_isolated.cjs",
+            "guide": "tools/novel_sync_v6/UPGRADE_ISOLATED.md",
+            "mockChecks": 13,
+            "localBackupAndExactReadback": true,
+            "unexpectedFilesAndV3Rejected": true,
+            "manifestChangeRejected": true,
+            "actualApiCalls": 0,
+            "actualOwnerAuthorization": false,
+            "exclusiveWindowRequired": true
+          },
+          "mainGate": {
+            "permanentEntryCommit": "6857fb8b9a0b723b0103292231227e43d00f80e2",
+            "strictCommand": "node tools/novel_sync_v6/audit_main_publication.cjs <pinned-main-checkout> --require-main",
+            "required": 74,
+            "exact": 0,
+            "missing": 72,
+            "different": 2,
+            "otherEngineeringFiles": 243,
+            "otherOnlyCandidate": 243,
+            "mainOnlyEngineeringFiles": 1,
+            "gate": "MAIN_REQUIRED_SOURCE_PENDING",
+            "sourceAudit": "tools/novel_sync_v6/audit_main_publication.cjs"
+          },
+          "limits": "Current package artifact uploaded and metadata readback, not downloaded and independently zip-read locally. No Apps Script API token/action, no real upgrade or trigger proof. Official API GET/PUT is not atomic, exclusive paused/no-inflight owner window mandatory; no automatic retries/rollback on third source. Main publication pending, PR29 open. No V3/author data/permissions changes."
         }
       ]
     }
@@ -2431,6 +2805,74 @@
     "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
     "releaseAuthorized": false,
     "latest": {
+      "sourceCommit": "9d1e68f74ded73f4b72df3bb72926c222626e364",
+      "runId": 49271799650,
+      "offlineJob": 151591709281,
+      "familyJob": 151591708851,
+      "status": "BOTH_JOBS_SUCCESS_CURRENT_PACKAGE_NOT_DEPLOYED",
+      "modules": 48,
+      "coreChecks": 2333,
+      "providerAdapterChecks": 17,
+      "totalWithAdapters": 2350,
+      "candidateSha256": "95b0e0b46dc3774d6d41b1e03e06083b71f0e780175732014807efdd5d174a13",
+      "mainAtCI": "d53b5f952d23e61662db22e7f840604939307f5d",
+      "package": {
+        "files": 8,
+        "writerSelfTests": 22,
+        "upgradeMockTests": 13,
+        "upgradePackageFiles": 4,
+        "artifactId": 16742093486,
+        "bytes": 1055101,
+        "archiveSha256": "006ecfde5d854b16c96392aac3d46773dc44a0c322342901f3948be39c212c62",
+        "expiresAt": "2026-12-21T11:06:12Z",
+        "releaseAuthorized": false,
+        "providerArtifactMetadataReadback": true
+      },
+      "family": {
+        "masterBlob": "723462d98b7b9f4d5f5e8de4407a252a47c2eeb7",
+        "masterBytes": 1650883,
+        "masterSha256": "ff5cbb28c08071655bad27291a366f3f7a42258b19958c72fd681cf22fd2f3c8",
+        "volumes": 29,
+        "files": 30,
+        "indexedFiles": 253,
+        "unchangedHistoricalVolumes": 5,
+        "indexBlob": "5352a914744d05743e72f6bca7639d8c67777692",
+        "maxVolumeBytes": 68510,
+        "status": "CURRENT_PINNED_GIT_GENERATION_EXACT",
+        "destinationVerified": false
+      },
+      "rangeAudit": {
+        "status": "PASS",
+        "destinationCloudVerified": false
+      },
+      "realReadingExactBytes": true,
+      "browser": {
+        "status": "PASS",
+        "cloudDestinationVerified": false,
+        "independentAiRetrievalVerified": false
+      },
+      "mainPublication": {
+        "required": 74,
+        "exact": 0,
+        "missing": 72,
+        "different": 2,
+        "otherEngineeringFiles": 243,
+        "otherOnlyCandidate": 243,
+        "mainOnlyEngineeringFiles": 1,
+        "gate": "MAIN_REQUIRED_SOURCE_PENDING",
+        "sourceAudit": "tools/novel_sync_v6/audit_main_publication.cjs"
+      },
+      "deployed": false,
+      "releaseAuthorized": false,
+      "remaining": [
+        "Heavy-load B07/B08 latency/catch-up and actual quotas; pacing preserves allowance, not full SLA",
+        "Complete S3 route adoption, native/format, notice delivery, state compatibility and remaining acceptance matrix",
+        "Main exact source publication, archival disposition, independent B04 PR29 remains unmerged",
+        "Owner-authorized actual isolated Apps Script update and checkpoint readback",
+        "B11 live bulk classification, physical placement/byte readback; all S4 gates"
+      ]
+    },
+    "previousLatest": {
       "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
       "runId": 49260910418,
       "offlineJob": 151554358371,
@@ -2513,85 +2955,6 @@
         "liveLatencyVerified": false,
         "mainFamilyHead": "88e789092ab9bd86f2120ffdfffe3c6adc21db27"
       }
-    },
-    "previousLatest": {
-      "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
-      "runId": 49227934827,
-      "offlineJob": 151444697040,
-      "familyJob": 151444696740,
-      "status": "OFFLINE_AND_BROWSER_VERIFIED_FAMILY_GATE_FAILED_NOT_DEPLOYED",
-      "modules": 48,
-      "coreChecks": 2322,
-      "providerAdapterChecks": 17,
-      "totalWithAdapters": 2339,
-      "candidateSha256": "5cf4c5a27d77f097c06d59ece1f7ed2a8bde140a0be4c512eb6863db35222511",
-      "mainAtCI": "0cb09a3ba6312ae983420b9f9c2eeca338fa5de7",
-      "gitFiles": 5460,
-      "realReading": [
-        {
-          "tag": "largest-novel",
-          "bytes": 12120030,
-          "pages": 162,
-          "anchors": 1822
-        },
-        {
-          "tag": "family-master",
-          "bytes": 1647194,
-          "pages": 8,
-          "anchors": 1061
-        },
-        {
-          "tag": "stored-conversation",
-          "bytes": 1684084,
-          "pages": 37,
-          "anchors": 1000,
-          "explicitRoleHeadings": 1000
-        },
-        {
-          "tag": "chapter-compilation",
-          "bytes": 367219,
-          "pages": 2,
-          "anchors": 14
-        }
-      ],
-      "realReadingExactBytes": true,
-      "browser": {
-        "checks": 6,
-        "viewports": [
-          1200,
-          390
-        ],
-        "categories": 3,
-        "domExact": true,
-        "overflow": false,
-        "settingNavigationClickedAndVisible": true,
-        "screenshotsProduced": true,
-        "humanVisualInspection": false,
-        "cloudDestinationVerified": false,
-        "independentAiRetrievalVerified": false
-      },
-      "family": {
-        "status": "GENERATION_BYTES_MISMATCH",
-        "masterBytes": 1647194,
-        "destinationVerified": false
-      },
-      "rangeAudit": {
-        "sourceBytes": 12120030,
-        "parts": 3,
-        "checks": 6,
-        "above4MiB": 4,
-        "above8MiB": 3,
-        "above20MiB": 0,
-        "destinationCloudVerified": false
-      },
-      "deployed": false,
-      "releaseAuthorized": false,
-      "remaining": [
-        "B04 exact current master/generated family volumes and index gate",
-        "B11 full-library original classification, raw readback and placement",
-        "Private GAS deployment and live two-direction, recovery, quota, latency, notification, native and independent AI retrieval acceptance",
-        "B12 verified upgrade, rollback and cutover"
-      ]
     },
     "history": [
       {
@@ -2694,6 +3057,85 @@
           "Cloud page freshness, native large structured reading and independent AI retrieval",
           "Full actual two-way event acceptance, B01-B12 release gates remain open"
         ]
+      },
+      {
+        "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
+        "runId": 49227934827,
+        "offlineJob": 151444697040,
+        "familyJob": 151444696740,
+        "status": "OFFLINE_AND_BROWSER_VERIFIED_FAMILY_GATE_FAILED_NOT_DEPLOYED",
+        "modules": 48,
+        "coreChecks": 2322,
+        "providerAdapterChecks": 17,
+        "totalWithAdapters": 2339,
+        "candidateSha256": "5cf4c5a27d77f097c06d59ece1f7ed2a8bde140a0be4c512eb6863db35222511",
+        "mainAtCI": "0cb09a3ba6312ae983420b9f9c2eeca338fa5de7",
+        "gitFiles": 5460,
+        "realReading": [
+          {
+            "tag": "largest-novel",
+            "bytes": 12120030,
+            "pages": 162,
+            "anchors": 1822
+          },
+          {
+            "tag": "family-master",
+            "bytes": 1647194,
+            "pages": 8,
+            "anchors": 1061
+          },
+          {
+            "tag": "stored-conversation",
+            "bytes": 1684084,
+            "pages": 37,
+            "anchors": 1000,
+            "explicitRoleHeadings": 1000
+          },
+          {
+            "tag": "chapter-compilation",
+            "bytes": 367219,
+            "pages": 2,
+            "anchors": 14
+          }
+        ],
+        "realReadingExactBytes": true,
+        "browser": {
+          "checks": 6,
+          "viewports": [
+            1200,
+            390
+          ],
+          "categories": 3,
+          "domExact": true,
+          "overflow": false,
+          "settingNavigationClickedAndVisible": true,
+          "screenshotsProduced": true,
+          "humanVisualInspection": false,
+          "cloudDestinationVerified": false,
+          "independentAiRetrievalVerified": false
+        },
+        "family": {
+          "status": "GENERATION_BYTES_MISMATCH",
+          "masterBytes": 1647194,
+          "destinationVerified": false
+        },
+        "rangeAudit": {
+          "sourceBytes": 12120030,
+          "parts": 3,
+          "checks": 6,
+          "above4MiB": 4,
+          "above8MiB": 3,
+          "above20MiB": 0,
+          "destinationCloudVerified": false
+        },
+        "deployed": false,
+        "releaseAuthorized": false,
+        "remaining": [
+          "B04 exact current master/generated family volumes and index gate",
+          "B11 full-library original classification, raw readback and placement",
+          "Private GAS deployment and live two-direction, recovery, quota, latency, notification, native and independent AI retrieval acceptance",
+          "B12 verified upgrade, rollback and cutover"
+        ]
       }
     ]
   },
@@ -2701,7 +3143,7 @@
     "date": "2026-12-14",
     "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
     "focus": "S3 B01–B12 actual wiring/state compatibility review",
-    "next": "S3: correct actual cadence/allowance design using audit_scheduler_capacity08.cjs (5 target misses), not simply increase quota or deprioritize bulk audits. Preserve complete route/format/authority/state compatibility, provider budgets, all lanes, bounded background progress and existing config/lease resume. Continue remaining requirement wiring, notice, reading, version and in-place upgrade checks, then pin installable package. B04 isolated PR #29 awaits merge; do not treat as published. Every round update and read back main CURRENT plus development ledger, explicitly report publication and deployment separately. No full divergent branch merge or V3 modification."
+    "next": "S3 continue with concrete remaining required gaps, not restart or add unrelated optimization: verify explicit later-reviewed auto02_ private discovery route adoption to approved Git publication (currently auto02_ intentionally held; do not implicitly grant), verify actual remaining format/route/state and B06 owner notice delivery entrypoint, actual scheduler heavy workload/catch-up feasibility without assuming more quotas. Reuse current 48-module package builder and upgrade_isolated.cjs (no new install). Finish remaining B01–B12 matrix; run strict audit_main_publication.cjs on actual main after scoped approved publication and preserve/classify other 243 files. B04 PR29 remains open. S4 owner-only OAuth/actual GAS source update, checkpoint/trigger/readback and all live gates; never state release complete before actual main and deployment. Update main CURRENT each round."
   },
   "overview": {
     "date": "2026-12-14",
@@ -2736,13 +3178,13 @@
           "B09",
           "B10"
         ],
-        "scope": "S3 actual wiring/state and scheduler capacity review across all 12, then real private GAS acceptance"
+        "scope": "Combined scoped/private discovery/reading config fixed; current 48-module package and same-project upgrade mocks pass; heavy scheduling, explicit later-reviewed new routes, remaining predeployment/live matrix remain"
       },
       {
         "issues": [
           "B12"
         ],
-        "scope": "Versioned release, rollback and cutover after all required evidence"
+        "scope": "Exact required main publication gate (74 files), archive disposition, authorized isolated update/rollback and final cutover"
       }
     ]
   },
@@ -2751,7 +3193,7 @@
     "preserveAllExistingFunctionsAndData": true,
     "policy": "Do not delete existing modules, features, history, data, tests, or established acceptance requirements to simplify or meet delivery. Freeze verified features; before any replacement, trace callers, state and data formats, recovery and compatibility, and prove behavior remains available. Changes limited to concrete blockers and necessary delivery integration. Do not restart audits on context change; resume from the pinned ledger and evidence. No manual repeated reinstalls as the default repair process.",
     "deployment": {
-      "status": "API_ROUTE_VERIFIED_FROM_OFFICIAL_DOCUMENTATION_NOT_AUTHORIZED_OR_IMPLEMENTED",
+      "status": "CURRENT_PACKAGE_AND_GUARDED_OWNER_LOCAL_UPGRADE_IMPLEMENTED_OFFLINE_NOT_AUTHORIZED_LIVE",
       "buildSource": "tools/novel_sync_v6/build.cjs",
       "existingInstaller": "tools/novel_sync_v6/install.gs",
       "observed": [
@@ -2759,7 +3201,8 @@
         "Existing novelV6InstallPrivateStep is a fresh-project bootstrap, rejects active trigger or existing health; it is not a repeated upgrade routine.",
         "Current manifest grants Drive, external_request and scriptapp, not script.projects.",
         "Google Apps Script projects.updateContent updates HEAD used by time triggers; it replaces project source files, so full source backup, exact file set, manifest and remote readback are mandatory.",
-        "Authorized existing isolated-project updates via Apps Script API or clasp are possible in principle; no connected Apps Script project mutation action or authorization established."
+        "Authorized existing isolated-project updates via Apps Script API or clasp are possible in principle; no connected Apps Script project mutation action or authorization established.",
+        "Current verify_candidate --package emits eight verified files and CI artifact; historical 45-module package preserved. upgrade_isolated.cjs implements local owner plan/backup, exact source/manifest guards, one PUT, lost-response readback and guarded rollback. 13 mock tests and actual package verification pass. No new OAuth or live update."
       ],
       "docs": [
         "https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent",
@@ -2782,14 +3225,14 @@
     "authority": "Read this on development/novel-sync-v6, not main; no conversation context required; all B01-B12 closeWhen conditions and historical evidence remain binding.",
     "matrix": {
       "B01": {
-        "preDeployment": "保留 root discovery 實作；核對既有控制升級、保留根目錄分類，以及 B02 的 Drive 新專案路由是否整合。",
+        "preDeployment": "保留 root discovery 實作；核對既有控制升級、保留根目錄分類，以及 B02 的 Drive 新專案路由是否整合。 已修正 prepared discovery 與 scoped writer 共同配置；自動發現路由仍私人，需核對後續明確核定入 Git 的既有／安全轉換方式。",
         "finalCloud": "隔離環境從入口外及新專案雙向建立，驗證真實路徑、排除及不碰撞。",
         "status": "OPEN",
         "preDeploymentComplete": false,
         "liveComplete": false
       },
       "B02": {
-        "preDeployment": "核對現有 route/discovery/native 模組與既有授權範圍、全根目錄與共享來源覆蓋，找出實際批次可處理及待核的缺口；原29列 fixture 不可用時用可追溯等效覆蓋。",
+        "preDeployment": "核對現有 route/discovery/native 模組與既有授權範圍、全根目錄與共享來源覆蓋，找出實際批次可處理及待核的缺口；原29列 fixture 不可用時用可追溯等效覆蓋。 已修正同一配置下私有 discovery/獨立原稿及衍生 writer 共同運行；真實scope及原生格式仍待實測。",
         "finalCloud": "真實來源識別、原生全文與格式證據、私人正確目的地、允許範圍內反向入庫及遠端讀回。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2824,14 +3267,14 @@
         "liveComplete": false
       },
       "B07": {
-        "preDeployment": "確認已存在的錯誤診斷、配額退避、檢查點兼容及 V3/V6 共用帳號的排程限制，保留實際22筆 URLFetch 錯誤證據。 已用實際 scheduler/配置 CI 診斷每日邏輯 allowance，並非 Google quota；需要避免長時間集中停擺。",
+        "preDeployment": "確認已存在的錯誤診斷、配額退避、檢查點兼容及 V3/V6 共用帳號的排程限制，保留實際22筆 URLFetch 錯誤證據。 已用實際 scheduler/配置 CI 診斷每日邏輯 allowance，並非 Google quota；需要避免長時間集中停擺。 已修正每日預算集中消耗（同1h上限）；假時鐘所有13 lane皆有進展，實際配額待核。",
         "finalCloud": "實際配額與恢復、互不干擾的排程、安裝診斷與健康紀錄。",
         "status": "OPEN",
         "preDeploymentComplete": false,
         "liveComplete": false
       },
       "B08": {
-        "preDeployment": "實際13 lane scheduler/5分鐘配置在零延遲65分鐘及 backlog 75分鐘已超標；30秒模擬執行100 tick後停，188 tick受內部 allowance 阻擋。每日30 tick舊表述錯誤，完成後會按實測耗時結算。需修復排程與預算分配，兼顧背景追趕及所有 lane；保留單次下載及全部授權防線。",
+        "preDeployment": "低耗時 raw30/reading60 模擬通過，10s/30s/75s 三情境仍不達標；30s raw990→90、reading965→175分鐘；背景核驗頻率由22降8/日的取捨需實際追趕驗收。不可將模擬當實際速度。",
         "finalCloud": "量測兩向新增/修改、佇列和閱讀版到達，實際配額/耗時。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2845,7 +3288,7 @@
         "liveComplete": false
       },
       "B10": {
-        "preDeployment": "保留真實四類209頁、目錄和瀏覽器證據；核對 native 結構閱讀與最新入口的實際鏈路。",
+        "preDeployment": "保留真實四類209頁、目錄和瀏覽器證據；核對 native 結構閱讀與最新入口的實際鏈路。 已修正獨立 Git 原稿與衍生閱讀 pilot 可同時配置，各自封存授權及窄writer仍保留。",
         "finalCloud": "雲端頁面讀回、代表性實際渲染、獨立 AI 找到最新完整原件，驗證防迴圈。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2859,7 +3302,7 @@
         "liveComplete": false
       },
       "B12": {
-        "preDeployment": "建置可安裝的固定版本、完整48模組與依賴/觸發入口矩陣、保留原件與回滾證據；實作並驗證同一隔離專案更新方式，真有授權缺口才要求主人操作。",
+        "preDeployment": "48模組現行包及8檔寫入讀回、22包測試、13升級mock已通過；歷史45包保留。原地升級工具與rollback已實作，真實 owner OAuth/Apps Script未授權驗證。main硬閘門已程式化，74必需檔0 exact、72缺、2差異；另243工程檔需明確保留/發布分類，不刪。S3尚未完成。",
         "finalCloud": "一次控制的部署、實測、必要修復、切換流程；保留 V3 至所有硬閘門通過，讀回實際原始碼/觸發器，驗證回滾。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2903,11 +3346,13 @@
         "remaining": "Approved actual cloud readbacks, source classes, locations and unknown discrepancies; do not restart manual audit."
       },
       "S3": {
-        "status": "STRUCTURE_MAP_AND_SCHEDULER_CAPACITY_DIAGNOSIS",
+        "status": "PACED_RUNTIME_COMBINED_SCOPE_CURRENT_PACKAGE_UPGRADE_MAIN_GATE_OFFLINE_VERIFIED",
         "file": "tools/novel_sync_v6/MODULE_MAP_CURRENT.md",
         "commit": "1543e03d8106731480c40e75b90733f44d1db95a",
         "schedulerRun": 49266918346,
-        "knownTargetMiss": true
+        "knownTargetMiss": true,
+        "latestRun": 49271799650,
+        "requiredMainFiles": 74
       }
     },
     "publication": {
@@ -2924,7 +3369,25 @@
       "familyPr": 29,
       "fullV6Merged": false,
       "deployed": false,
-      "rule": "Each engineering round must update and read back main tools/novel_sync_v5/CURRENT.md, preserving history; explicitly distinguish main-published, branch-only, PR pending and deployed. Do not replace current author files with stale branch tree."
+      "rule": "Each engineering round must update and read back main tools/novel_sync_v5/CURRENT.md, preserving history; explicitly distinguish main-published, branch-only, PR pending and deployed. Do not replace current author files with stale branch tree.",
+      "finalGate": {
+        "entryCommit": "6857fb8b9a0b723b0103292231227e43d00f80e2",
+        "audit": {
+          "required": 74,
+          "exact": 0,
+          "missing": 72,
+          "different": 2,
+          "otherEngineeringFiles": 243,
+          "otherOnlyCandidate": 243,
+          "mainOnlyEngineeringFiles": 1,
+          "gate": "MAIN_REQUIRED_SOURCE_PENDING",
+          "sourceAudit": "tools/novel_sync_v6/audit_main_publication.cjs"
+        },
+        "mainCompared": "d53b5f952d23e61662db22e7f840604939307f5d",
+        "fullV6Merged": false,
+        "pr29Merged": false,
+        "rule": "Required source files exact in latest main (strict --require-main), all remaining engineering files explicitly publish/retain, no stale novel tree or history overwrite. Main final source publication and deployment both mandatory; do not stop at branch/PR/artifact. Current main CURRENT is documentation only."
+      }
     }
   }
 }
