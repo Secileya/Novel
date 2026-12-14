@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
-    "next": "U1/U2：新workspace exchange已接入50模組建置，實際隔離Git+模擬Drive往返、原件保全、CAS/持久journal/中斷恢復、native Markdown/Text版本門檻通過。接續優先把既有native preservation/evidence/transfer收據接到真實版本證據驗證器，實作隔離雲端provider adapter（Git非強制ref CAS，Drive更新須實證原子條件；Docs requiredRevisionId及格式/附件保全，無法安全更新時保留原件與衝突，禁止盲覆蓋）。用合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證當雲端驗收。核對最新family CI。並延續275搬移候選活動引用/歷史相容導航，不重做舊盤點。Full Delta作者回報已停，V5不再安裝，其他三舊排程保留至實際安全切換。尚無實際GAS owner權限，不要求現在操作。"
+    "focus": "U1/U2: W1 real isolated provider and native preservation, W2 direct workspace runtime, W3 batch migration; not a manual audit queue",
+    "next": "U1/U2：優先完成可實際運行的隔離雲端讀寫與原生版本保全：重用既有 native preservation/evidence/transfer 收據，實作來源ID/版本/內容綁定證據、Git固定父提交及非強制ref更新、Docs requiredRevisionId 安全同ID更新及讀回；Drive其他格式未證實原子更新能力前保全而不盲覆蓋。接入新工作區執行流程及授權控制，建立可重跑的真實合成資料驗收。並行完善批次遷移工具、歷史固定版本入口及活動引用適配；按分類及規則一次處理同類問題，禁止以逐條人工清空2804未解析引用為引擎開發前置條件。沿用已驗證基線，只補差分；正式遷移/上線前完成全庫硬閘門、必要例外、舊writer停機排空及最新基線。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3211,7 +3211,7 @@
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
     "legacyIssueCount": 12,
     "legacyFullyClosed": 0,
-    "note": "Legacy issue evidence retained, not an active twelve-item queue. New architecture acceptance and mappings must be established in U1/U2; no completion claim.",
+    "note": "Current U1/U2 bridge, not legacy issue queue. Work packages W1–W7 and acceptance exits govern; counts are data scale, not manual task counts.",
     "criticalPaths": [
       {
         "id": "U1",
@@ -3375,7 +3375,7 @@
         "exit": "實際 main 必需工程源碼與發布清冊核驗、同一 GAS 原地更新與讀回、全部適用安全/全庫/閱讀/家庭閘門及實際延遲、重跑與恢復通過，才切換排程、停用舊路；所有未解釋差異為零，例外可追溯，無需作者日常搬檔分類。"
       }
     ],
-    "progressRule": "Execute actual next step, update current evidence and residual blocker, read back main CURRENT each round. No legacy S3 continuation. Reuse reliable evidence; replace obsolete code/tests after dependency and data compatibility review. No new plan in place of implementation. No private IDs/publication without approval; no destructive migration without verified rollback.",
+    "progressRule": "Automation-first, batch exceptions only. Main CURRENT top control panel is canonical, older dated evidence is historical. Implement coherent safe work and verify, update CURRENT, HANDOFF, ledger and evidence in same round, read back; no author reminder needed. No obsolete S3, per-item manual backlog, unnecessary rescan or plan-only stopping.",
     "limits": "No honest ETA established. Cannot guarantee zero future defects or automatic context loading. No production writes, no deletion, no privilege expansion.",
     "stageEvidence": {
       "S1": {
@@ -3794,9 +3794,9 @@
             "offlineJob": 151729462106,
             "offlineStatus": "success",
             "familyJob": 151729462627,
-            "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
-            "lastCompletedFamilyRun": 49310812511,
-            "lastCompletedFamilyJob": 151727542716,
+            "familyStatus": "SUCCESS",
+            "lastCompletedFamilyRun": 49311343706,
+            "lastCompletedFamilyJob": 151729462627,
             "lastCompletedFamilyStatus": "success",
             "modules": 50,
             "tests": 2392,
@@ -3847,6 +3847,44 @@
         "pr29Merged": false,
         "rule": "Recompute exact required main publication manifest for the revised architecture; historical 74 required / 243 other counts are baseline only. Publish approved engineering changes onto latest main without overwriting author work. Explicit retain/archive/retire classification, exact source readback and actual deployment required."
       }
+    },
+    "executionProtocol": {
+      "version": 1,
+      "authority": "main:SYNC_CURRENT.md -> tools/novel_sync_v5/CURRENT.md#現行控制台（以最上方為準）",
+      "policy": "AUTOMATION_FIRST_BATCH_EXCEPTIONS_ONLY",
+      "countsAre": "Data scale and automatically executable validation, not manual task queues or percentage completion.",
+      "priority": [
+        "W1",
+        "W2",
+        "W3",
+        "W4",
+        "W5",
+        "W6",
+        "W7"
+      ],
+      "parallel": "W1/W2/W3 may proceed in coherent batches; scoped read-only and isolation work should continue even when another path is blocked. W4 cloud validation before W5 destructive migration; final owner install and activation gates remain separated.",
+      "automation": [
+        "Reuse fixed manifests and prior verified observations, re-pin and inspect deltas rather than restart inventory.",
+        "Use code for path/hash/version/duplicate detection, reference rewriting, migrations and exhaustive verification; same cause => one reusable parser/rule/adapter and a batch regression.",
+        "Classify historical/frozen evidence separately from active dependencies; preserve exact history and provide pinned compatibility navigation.",
+        "Only unresolved semantic conflict, ambiguous identity, access/publication or real integrity risk requires deep AI review. Never ask author to manually review thousands of items or force ambiguous auto-fixes.",
+        "Exception queue has explicit reason, evidence, affected scope, safe disposition and next action; unresolved active differences still block affected migration/release. Historical out-of-scope links with preserved original context are explained, not silent failures."
+      ],
+      "prohibited": [
+        "Resume S3/B01-B12 as current work, create V7 or a second parallel CURRENT.",
+        "Count files, tests or unresolved links as individually required manual work; repeat verified scans without changed baseline; chase historical link counts instead of critical path.",
+        "Stop a continue request after only research/planning when executable safe work remains; no fabricated progress or deferred background promises.",
+        "Blind overwrite/delete/merge, unapproved migration/publication, credential/private identifier exposure, destructive reset, premature legacy stop or activation.",
+        "Use mock/CI/package/manual backfill as actual cloud acceptance; claim full completion on partial coverage."
+      ],
+      "endOfRound": [
+        "For each implementation/research/verification/decision round with changed facts, perform the largest coherent safe work batch; on actual blocker finish other available work.",
+        "Verify actual code/data/CI result and exact branch heads. Separate development, main release, live deployment and acceptance. Record pending or failed checks accurately.",
+        "Before final response update the existing authoritative CURRENT top status, next action, remaining work and actual evidence; keep HANDOFF and ledger synchronized on development; update existing evidence records, not a new parallel report.",
+        "Record source commit, test/run outcome, scope, remaining blockers and user decisions. Read back committed files and refs; CAS against current head, resolve concurrent updates without discarding author changes.",
+        "If persistence fails, report exact failure and what was actually completed; do not invent successful handoff. No need for author to request documentation updates; no background work implied."
+      ],
+      "stop": "When all user-facing and safety gates genuinely pass, stop adding purposeless features/tests; only maintenance when needed."
     }
   },
   "legacyExecutionBaseline": {
@@ -3973,7 +4011,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：新workspace exchange已接入50模組建置，實際隔離Git+模擬Drive往返、原件保全、CAS/持久journal/中斷恢復、native Markdown/Text版本門檻通過。接續優先把既有native preservation/evidence/transfer收據接到真實版本證據驗證器，實作隔離雲端provider adapter（Git非強制ref CAS，Drive更新須實證原子條件；Docs requiredRevisionId及格式/附件保全，無法安全更新時保留原件與衝突，禁止盲覆蓋）。用合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證當雲端驗收。核對最新family CI。並延續275搬移候選活動引用/歷史相容導航，不重做舊盤點。Full Delta作者回報已停，V5不再安裝，其他三舊排程保留至實際安全切換。尚無實際GAS owner權限，不要求現在操作。",
+    "next": "U1/U2：優先完成可實際運行的隔離雲端讀寫與原生版本保全：重用既有 native preservation/evidence/transfer 收據，實作來源ID/版本/內容綁定證據、Git固定父提交及非強制ref更新、Docs requiredRevisionId 安全同ID更新及讀回；Drive其他格式未證實原子更新能力前保全而不盲覆蓋。接入新工作區執行流程及授權控制，建立可重跑的真實合成資料驗收。並行完善批次遷移工具、歷史固定版本入口及活動引用適配；按分類及規則一次處理同類問題，禁止以逐條人工清空2804未解析引用為引擎開發前置條件。沿用已驗證基線，只補差分；正式遷移/上線前完成全庫硬閘門、必要例外、舊writer停機排空及最新基線。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -4366,9 +4404,9 @@
           "offlineJob": 151729462106,
           "offlineStatus": "success",
           "familyJob": 151729462627,
-          "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
-          "lastCompletedFamilyRun": 49310812511,
-          "lastCompletedFamilyJob": 151727542716,
+          "familyStatus": "SUCCESS",
+          "lastCompletedFamilyRun": 49311343706,
+          "lastCompletedFamilyJob": 151729462627,
           "lastCompletedFamilyStatus": "success",
           "modules": 50,
           "tests": 2392,
@@ -4384,6 +4422,109 @@
           "Activity reference mapping and actual migration untouched this batch; no author or legacy scheduler writes."
         ]
       }
+    },
+    "workPackages": [
+      {
+        "id": "W1",
+        "phase": "U1/U2",
+        "name": "真實雙向引擎與原生格式",
+        "status": "PARTIAL",
+        "done": "共同基線、CAS、journal、原件保全、隔離本地Git測試及native匯出投影已實作",
+        "remaining": "原生證據實際綁定、安全同ID更新、Git與Drive實際provider、直接工作區runtime和權限接線",
+        "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
+      },
+      {
+        "id": "W2",
+        "phase": "U2",
+        "name": "工作區自動管理",
+        "status": "PARTIAL",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用",
+        "remaining": "自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴",
+        "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
+      },
+      {
+        "id": "W3",
+        "phase": "U1/U2",
+        "name": "GitHub與Drive批次整治工具",
+        "status": "PARTIAL",
+        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練",
+        "remaining": "舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊",
+        "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置"
+      },
+      {
+        "id": "W4",
+        "phase": "U3",
+        "name": "真實雲端隔離驗收",
+        "status": "NOT_PASSED",
+        "done": "本地Git實測及模擬Drive不算雲端驗收",
+        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓",
+        "exit": "真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動"
+      },
+      {
+        "id": "W5",
+        "phase": "U3",
+        "name": "正式資料整理與遷移",
+        "status": "NOT_APPLIED",
+        "done": "可逆Git樹演練成功；未搬正式檔案",
+        "remaining": "釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引",
+        "exit": "已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾"
+      },
+      {
+        "id": "W6",
+        "phase": "U3/U4",
+        "name": "ChatGPT與Gemini真實使用",
+        "status": "NOT_PASSED",
+        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字",
+        "remaining": "AI實際讀規則及作品、只說存、正常歸檔/索引/讀回、新作、全Drive查漏、家庭01全文合併與閱讀品質",
+        "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替"
+      },
+      {
+        "id": "W7",
+        "phase": "U4",
+        "name": "正式發布、一次原地部署、切換",
+        "status": "NOT_RELEASED",
+        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器",
+        "remaining": "正式main發布清冊、完整部署包/自動初始化、作者必要OAuth及同一V6專案原地更新、live source/trigger讀回、全庫驗收、唯一writer切換及舊系統退役",
+        "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證"
+      }
+    ],
+    "executionProtocol": {
+      "version": 1,
+      "authority": "main:SYNC_CURRENT.md -> tools/novel_sync_v5/CURRENT.md#現行控制台（以最上方為準）",
+      "policy": "AUTOMATION_FIRST_BATCH_EXCEPTIONS_ONLY",
+      "countsAre": "Data scale and automatically executable validation, not manual task queues or percentage completion.",
+      "priority": [
+        "W1",
+        "W2",
+        "W3",
+        "W4",
+        "W5",
+        "W6",
+        "W7"
+      ],
+      "parallel": "W1/W2/W3 may proceed in coherent batches; scoped read-only and isolation work should continue even when another path is blocked. W4 cloud validation before W5 destructive migration; final owner install and activation gates remain separated.",
+      "automation": [
+        "Reuse fixed manifests and prior verified observations, re-pin and inspect deltas rather than restart inventory.",
+        "Use code for path/hash/version/duplicate detection, reference rewriting, migrations and exhaustive verification; same cause => one reusable parser/rule/adapter and a batch regression.",
+        "Classify historical/frozen evidence separately from active dependencies; preserve exact history and provide pinned compatibility navigation.",
+        "Only unresolved semantic conflict, ambiguous identity, access/publication or real integrity risk requires deep AI review. Never ask author to manually review thousands of items or force ambiguous auto-fixes.",
+        "Exception queue has explicit reason, evidence, affected scope, safe disposition and next action; unresolved active differences still block affected migration/release. Historical out-of-scope links with preserved original context are explained, not silent failures."
+      ],
+      "prohibited": [
+        "Resume S3/B01-B12 as current work, create V7 or a second parallel CURRENT.",
+        "Count files, tests or unresolved links as individually required manual work; repeat verified scans without changed baseline; chase historical link counts instead of critical path.",
+        "Stop a continue request after only research/planning when executable safe work remains; no fabricated progress or deferred background promises.",
+        "Blind overwrite/delete/merge, unapproved migration/publication, credential/private identifier exposure, destructive reset, premature legacy stop or activation.",
+        "Use mock/CI/package/manual backfill as actual cloud acceptance; claim full completion on partial coverage."
+      ],
+      "endOfRound": [
+        "For each implementation/research/verification/decision round with changed facts, perform the largest coherent safe work batch; on actual blocker finish other available work.",
+        "Verify actual code/data/CI result and exact branch heads. Separate development, main release, live deployment and acceptance. Record pending or failed checks accurately.",
+        "Before final response update the existing authoritative CURRENT top status, next action, remaining work and actual evidence; keep HANDOFF and ledger synchronized on development; update existing evidence records, not a new parallel report.",
+        "Record source commit, test/run outcome, scope, remaining blockers and user decisions. Read back committed files and refs; CAS against current head, resolve concurrent updates without discarding author changes.",
+        "If persistence fails, report exact failure and what was actually completed; do not invent successful handoff. No need for author to request documentation updates; no background work implied."
+      ],
+      "stop": "When all user-facing and safety gates genuinely pass, stop adding purposeless features/tests; only maintenance when needed."
     }
   }
 }

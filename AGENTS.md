@@ -1,5 +1,8 @@
 # 小說資料庫 AI 接手規則
 
+## 2026-12-14｜同步工程自動化優先與每輪持久交接（強制）
+任何同步接手或「繼續」先讀 main [SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) 所指 CURRENT 最上方現行控制台，及本分支 [HANDOFF](tools/novel_sync_v6/HANDOFF_CURRENT.md) / [台帳](tools/novel_sync_v6/release_blockers_20261213.json)。U1–U4、W1–W7 及唯一下一動作以該入口為準，歷史段落不再指揮施工。檔案/引用/測試數量不是人工審核清單；優先程式批次核對、同類問題一次修復、重用已驗證基線並補差、只處理真正例外。保留完整性、安全與最終驗收，不要求歷史引用全部人工修復才做引擎。每輪完成可行的實質工作、驗證後，**自行更新同一 CURRENT、HANDOFF、台帳和證據並讀回**，不等待作者要求更新；記錄阻塞、實際結果、唯一下一動作。不得以純研究、規劃或重複報告代替尚可執行的施工；不復舊S3、不開V7、不未授權遷移/公開/部署/停舊系統。
+
 ## 2026-12-14｜最高優先：統一可寫工作區與 GitHub 全庫整治（現行同步工程）
 作者已改變總目標，舊 S3/B01–B12 施工順序及「所有內部功能、模組、測試不得退役」作廢為歷史。任何同步接手先讀 [main SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) 及其 CURRENT，再讀 [本分支現行交接](tools/novel_sync_v6/HANDOFF_CURRENT.md) 和 [台帳](tools/novel_sync_v6/release_blockers_20261213.json) 的 U1–U4。以統一相對路徑、可寫鏡像、全庫整治與引用遷移為主，復用已驗證能力而非堆疊舊分類。正常核准內容直接正確歸檔；全Drive搜尋含根目錄，不取消私人例外、完整性、版本、Canon、家庭與公開授權閘門。下方歷史規則中的舊施工方式、物理隔離形式或單向鏡像優先級，與新目標不相容時以新 CURRENT 為準；安全和作者原件保全不降低。V3不動，V6仍未部署；不得把工程文檔修改視作發布。
 
