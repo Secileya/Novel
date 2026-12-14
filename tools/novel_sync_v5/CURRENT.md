@@ -66,5 +66,14 @@
 
 **唯一最新下一動作（取代上節）：** U1/U2接合，以已核對275候選及回滾演練為基線，優先完成歷史固定版本入口與活動程式/導航引用的適配（611精確字串及106活動連結），675凍結引用保留原件，以相容閱讀入口處理；不需把所有歷史失效連結當作活動故障。對未解析候選、未匹配錨點及66混合資料進行批次實質核對，保留88無精確副本封存及所有版本。實際接入V6隔離工作區預覽、原生/文字共同基線讀回、授權範圍、CAS、receipt/journal及雙向寫入候選，測試新稿、兩端更新、衝突與不覆蓋。U1尚未退出，舊S3不復工；不未核准搬移、發布、部署或停V3。
 
+## 九、U1/U2 第三批實作：舊鏡像相容性與新核心接線（2026-12-14）
+
+- 實際讀取私人V3部署驗收備份93,005字元與state.json（09:30 UTC；5439 mappings、5821 watch、16 reversePending）。新工作區52個已知資料夾ID與V3配置、mapped folders、discovery seen/paths/queue、watch、routes全部零重疊。備份中的實際函式以mock驗5項：新工作區未追蹤且不屬已知父層的新增檔不排入舊queue；已watch舊檔搬走仍按ID排reversePending；已知父層會觸發掃描；V3 enabled flag在lock前檢查，已啟動invocation可能在關flag後繼續；archive也能被鏡像至舊原始檔。這些是備份與狀態證據，非實際部署source/trigger讀回。
+- 另一套獨立舊單向鏡像亦已查到（main tools/google_drive_mirror/Code.gs、Drive根實際29個直接項，狀態JSON當日08:49 UTC修改）。其syncHourly/syncDrain/syncQuick應一併納入writer清冊；不能只停V3便假定全部舊寫入停止。各Apps Script的ScriptLock互不等同跨專案互斥。
+- 新 [workspace_sync_core.js](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/workspace_sync_core.js) 已接入實際V6 build；新增 novelV6WorkspacePreview（暫停V6、既有locked fresh inventory adapter、只回傳統計、無寫入）及 createV6WorkspaceTransition（驗證舊writer停機排空、pending保全、基線一致、回滾保全新稿、完整驗收；只判定候選，不授權）。27核心、17轉換、43遷移測試均通過。專用 [CI 49298267569](https://github.com/Secileya/Novel/actions/runs/49298267569) 掃描及精確回滾成功；[offline CI 49298267553](https://github.com/Secileya/Novel/actions/runs/49298267553) offline job 151683399549成功，2373檢查（49模組，候選SHA256 1851167483fe0cff49a1133f53bfaed4d9dae7c8af467640bfec1f626d238c6c），family job上次查詢仍執行中。未安裝或實際呼叫GAS預覽。開發交接 `eaef9379280c97dc717ba98989279333f08049e3`。
+- **切換約束：** 現階段保留舊程式運作，不搬其已追蹤ID、不重指舊根。正式遷移前確認所有writer、實際source/trigger/執行狀態、備份未同步新稿，取得授權後停機且排空（不能只翻flag），再固定最新main與Drive基線；遷移寫入前重查，驗收後才開唯一新writer。回滾時先停止V6、保全切換後新稿及版本，再驗證原基線，才允許舊系統恢復。舊鏡像保留為歷史，避免雙現行入口。實際Apps Script權限仍未具備，不在此輪停機。
+
+**唯一最新下一動作（取代前節）：** 接入現有native preservation/format/placement/journal，完成新工作區共同表示的實際讀回及可寫雙向候選執行器，在隔離環境驗證新稿、同檔修改、衝突、CAS、中斷與不覆蓋；完成275搬移候選的相容導航、活動引用處理。正式遷移前的舊writer枚舉、實際部署讀回、停機排空、pending保全與重新釘定基線為硬閘門。現在不要求停止V3；不恢復舊S3，不未核准搬移、發布或切換。
+
 ## 歷史證據（非現行待辦）
 前版 CURRENT 完整原文與全部舊進度固定於 [重構前 main CURRENT](https://github.com/Secileya/Novel/blob/e592267d2836de2d0e3ebcc3dbe16079a13679f4/tools/novel_sync_v5/CURRENT.md)；[重構前開發交接](https://github.com/Secileya/Novel/blob/874c8b483c22cada3ff26020ecdc59acf9cffc9c/tools/novel_sync_v6/HANDOFF_CURRENT.md) 及原台帳保留。舊施工指令不再生效，不刪 Git 歷史。
