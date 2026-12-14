@@ -8,22 +8,22 @@
 **現行狀態：RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合。** W1 雲端雙向引擎為優先，W2/W3 可並行批次施工。以下現行控制台是唯一進度與下一動作；本檔第六節起的日期批次及舊下一動作保留為歷史證據，不得重新當施工指令。
 
 - 最新已核對 main 資料基線：`ddc5754fdf0e583b3962435aa93ed2a49b3d4f57`，5548 blobs（完整未截斷）；全庫遷移深度掃描固定於 `ec482fb3e7b24ed725bfaaebf8ba794f3539c87e`，5539 blobs、5186 文字/程式/JSON。後續只補實際差分。
-- 最新已驗 V6 程式與測試：`2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3`；[整合 CI 49311343706](https://github.com/Secileya/Novel/actions/runs/49311343706) offline/family-chain 均成功（2392離線檢查），[隔離 Git CI 49311343710](https://github.com/Secileya/Novel/actions/runs/49311343710) 22項通過。真實本地Git、Drive模擬；V6未正式發布、未接通真實雙向寫入、未部署。
-- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `f0a7eaaff3f8059cbfa11abf1260c78585faad5a`。每次接手仍查實際 HEAD，不只依此固定提交。
+- 最新已驗 V6 程式與測試：`7b3e15a835067604c01d3639819c698fb04869f9`；[整合 CI 49317956849](https://github.com/Secileya/Novel/actions/runs/49317956849) offline 成功（51模組、2427檢查、22包測試；17 provider、11 native witness、7 composition），[實際本地Git回歸 49316625721](https://github.com/Secileya/Novel/actions/runs/49316625721) 22項通過。GAS/Git REST協定及同ID Docs revision-aware純文字更新已寫入候選，雲端provider仍模擬、尚無live fixture runner或正式部署。**family-chain最新失敗：GENERATION_BYTES_MISMATCH 已於固定 main 0c8bbb4…及2f130ce…兩次重現，最新job 151753022075 failure；須獨立修復後再驗。** 不把舊CI全綠當現況。
+- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `91319ce3bb80c1c95d21c92b51e616cf139040d9`。本輪保存前實際 main HEAD `2f130ce6ea4574655d1c3b60bfd620062ac31f51`（未重新掃描全庫；沿用已核驗資料基線，後續補差）。每次接手仍查實際 HEAD。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
-**唯一現行下一動作：** U1/U2：優先完成可實際運行的隔離雲端讀寫與原生版本保全：重用既有 native preservation/evidence/transfer 收據，實作來源ID/版本/內容綁定證據、Git固定父提交及非強制ref更新、Docs requiredRevisionId 安全同ID更新及讀回；Drive其他格式未證實原子更新能力前保全而不盲覆蓋。接入新工作區執行流程及授權控制，建立可重跑的真實合成資料驗收。並行完善批次遷移工具、歷史固定版本入口及活動引用適配；按分類及規則一次處理同類問題，禁止以逐條人工清空2804未解析引用為引擎開發前置條件。沿用已驗證基線，只補差分；正式遷移/上線前完成全庫硬閘門、必要例外、舊writer停機排空及最新基線。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。
+**唯一現行下一動作：** U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。
 
 ### 全程交付規劃（七個工作包，不是七輪聊天）
 
 | 工作包 | 階段與狀態 | 尚需完成 | 退出條件 |
 |---|---|---|---|
-| W1 真實雙向引擎與原生格式 | U1/U2／PARTIAL | 原生證據實際綁定、安全同ID更新、Git與Drive實際provider、直接工作區runtime和權限接線 | 可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得 |
+| W1 真實雙向引擎與原生格式 | U1/U2／PARTIAL | 實際隔離fixture bootstrap/runner與owner scope、原生保全準備及私人副本讀取接線、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收 | 可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得 |
 | W2 工作區自動管理 | U2／PARTIAL | 自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴 | 可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定 |
 | W3 GitHub與Drive批次整治工具 | U1/U2／PARTIAL | 舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊 | 以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置 |
 | W4 真實雲端隔離驗收 | U3／NOT_PASSED | 原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓 | 真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動 |
 | W5 正式資料整理與遷移 | U3／NOT_APPLIED | 釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引 | 已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾 |
-| W6 ChatGPT與Gemini真實使用 | U3/U4／NOT_PASSED | AI實際讀規則及作品、只說存、正常歸檔/索引/讀回、新作、全Drive查漏、家庭01全文合併與閱讀品質 | 實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替 |
+| W6 ChatGPT與Gemini真實使用 | U3/U4／NOT_PASSED | 真實AI讀取/保存/索引/家庭全文與閱讀驗收；新main閱讀分卷GENERATION_BYTES_MISMATCH先批次定位/修復，保留作者最新改動 | 實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替 |
 | W7 正式發布、一次原地部署、切換 | U4／NOT_RELEASED | 正式main發布清冊、完整部署包/自動初始化、作者必要OAuth及同一V6專案原地更新、live source/trigger讀回、全庫驗收、唯一writer切換及舊系統退役 | 所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證 |
 
 W1–W3 優先，以相連的實質功能整批完成；安全的唯讀、隔離驗證與工具施工可並行。W4 真實隔離雲端驗收在正式破壞性遷移 W5 前完成。W5–W7 按授權、原件保全及實際停機排空分階段；不能為了簡化施工而提前停掉仍需使用的舊同步。最終作者必要帳號操作集中在一次部署流程，避免反覆安裝中間版本。待辦的具體依賴或狀態有新證據時主動修訂這個表及台帳，不另造一套總規劃。
@@ -139,6 +139,13 @@ W1–W3 優先，以相連的實質功能整批完成；安全的唯讀、隔離
 - [整合CI 49311343706](https://github.com/Secileya/Novel/actions/runs/49311343706) offline job 151729462106成功、50模組、2392檢查（19 exchange）、22包測試，候選SHA256 `437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a`；family job 151729462627已核對成功。程式/測試提交 `2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3`，開發交接 `05ed588eef2d81e2f54fa03adf60b90855bb2d08`。未部署，未變更舊排程；275搬移候選活動引用與相容導航本輪未修改。
 
 **當時的下一動作（歷史，已被最上方現行控制台取代）：** 將既有native preservation/evidence/transfer收據接到實際版本證據驗證，實作隔離雲端provider adapter（Git非強制ref CAS、Drive原子更新條件須實證、Docs requiredRevisionId及格式/附件保全；不能安全更新則保留原件與衝突）。以合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證冒稱雲端驗收。核對最新family CI；延續275搬移候選活動引用及歷史相容導航。U1/U2接合尚未完成。Full Delta作者回報已停；V5不再安裝，其他三舊觸發器保留至安全切換。現無實際GAS owner權限，不需作者現在操作。
+
+## 歷史批次證據｜W1 雲端協定、原生版本證據與同ID更新（2026-12-14）
+- [workspace_provider.js](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/workspace_provider.js) 實作限定驗證分支的Git blob/tree/單父commit/非force ref更新及操作身分讀回，GAS固定host、owner隔離grant、paused runtime transport。Git非force為fast-forward競爭保護，非任意外部強制回退CAS。
+- 實際重用原生copy、結構/圖片/可取得修訂、DOCX transfer密封journal讀回，綁定來源ID、版本、結構與匯出雜湊。11項組合測試使用既有程式與模擬provider；缺件、原件改變、位元組錯誤、撤權均阻止。
+- 同ID Docs requiredRevisionId純文字範圍patch、讀回revision/版本/匯出、durable dispatch收據及雙方私有原件快照已接入exchange。17 provider及7 composition測試通過。rich Markdown、圖片、多tab/富格式、新native建立、原始Drive反向CAS仍須完成或保留例外，禁止直接重建或盲覆蓋。未接完整隔離fixture runner及owner配置，未做真實雲端寫入。
+- [CI 49317956849](https://github.com/Secileya/Novel/actions/runs/49317956849) offline成功、2427檢查、51模組、22包測試，候選 SHA256 `21937ebbda995518d6951d98c30fc351a5a6543e735c52aeba59b88422b08b55`。本地Git回歸49316625721成功，最新family鏈job 151753022075 failure，近期固定main重現GENERATION_BYTES_MISMATCH。新阻塞獨立批次定位、修復生成物及索引；不覆蓋並行作者內容、不停止W1。W3遷移工具本輪未改。
+- 程式固定提交 `7b3e15a835067604c01d3639819c698fb04869f9`、開發交接 `91319ce3bb80c1c95d21c92b51e616cf139040d9`，未搬移/刪除正式原稿、未改排程、未部署。最新工作只看最上方控制台。
 
 ## 歷史證據（非現行待辦）
 前版 CURRENT 完整原文與全部舊進度固定於 [重構前 main CURRENT](https://github.com/Secileya/Novel/blob/e592267d2836de2d0e3ebcc3dbe16079a13679f4/tools/novel_sync_v5/CURRENT.md)；[重構前開發交接](https://github.com/Secileya/Novel/blob/874c8b483c22cada3ff26020ecdc59acf9cffc9c/tools/novel_sync_v6/HANDOFF_CURRENT.md) 及原台帳保留。舊施工指令不再生效，不刪 Git 歷史。
