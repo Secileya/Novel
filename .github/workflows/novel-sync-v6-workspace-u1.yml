@@ -6,6 +6,8 @@ on:
     paths:
       - 'tools/novel_sync_v6/workspace_migration_u1.cjs'
       - 'tools/novel_sync_v6/test_workspace_migration_u1.cjs'
+      - 'tools/novel_sync_v6/workspace_sync_core.js'
+      - 'tools/novel_sync_v6/test_workspace_sync_core.cjs'
       - '.github/workflows/novel-sync-v6-workspace-u1.yml'
 permissions:
   contents: read
@@ -26,6 +28,7 @@ jobs:
       - name: Test migration contract and pinned actual repository
         run: |
           node tools/novel_sync_v6/test_workspace_migration_u1.cjs
+          node tools/novel_sync_v6/test_workspace_sync_core.cjs
           node tools/novel_sync_v6/workspace_migration_u1.cjs pinned-main ec482fb3e7b24ed725bfaaebf8ba794f3539c87e 4055ef66812771a0905d05137fc2ba1b62c3de10 "$RUNNER_TEMP/workspace-migration-private.json"
       - name: Remove local detailed report (only aggregate logs retained)
         if: always()
