@@ -2,7 +2,17 @@
 
 > 永久接手入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。此檔所在 novel_sync_v5 只是歷史路徑，不表示現行版本；以第一個現行施工停點及其指定分支為準。其後批次、舊候選、舊「下一步」均為歷史，不是平行施工指令。
 
-## 2026-12-13｜V6 第六十四批：同步效率、跨lane限流與清冊續跑（現行施工停點）
+## 2026-12-14｜V6 S3 全12項交付前總檢（唯一現行施工停點）
+
+**狀態：PARTIAL / RELEASE_BLOCKED。V3 正式運行；V6 候選原始碼已在 GitHub 開發分支，未合併 main、未部署 Apps Script。** 原有硬閘門全數保留。先讀 [V6 現行交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md)、[完整 B01–B12 台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json)、[48模組結構盤點](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/MODULE_MAP_CURRENT.md)，再依台帳 activeStep / executionMode.next 推進。開發交接固定提交 `960250bc78c01b70156a88b1a8c80ac496efdc91`；實際最新原始碼須以開發分支 HEAD 核對。此處與開發台帳須同步維護，不得只更新開發分支而遺漏 main 的唯一入口。
+
+- 最近完整 CI：源碼 `db7c43d952dc63686aaf26bdcf986bc6a367cadd`，run 49260910418，兩 job 成功，48模組、2340檢查，候選 Code.gs SHA256 `fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde`。這是離線與隔離測試，非正式部署或最終安裝包。
+- B04：實際主檔/生成器/索引器在本地 Git remote 的並行更新測試成功（第2次重生成），固定 main `3869fad4f21cd5ed9c8e06a1723a6d7e13ce121c` 的29卷、導航、253索引及5歷史卷精確驗證成功。候選重試發布器及兩 workflow 尚未合併 main；Drive 同代讀回待核。
+- B11：固定5503路徑增量私人清冊已保全並讀回；354映射 raw 待實際核驗、47活躍缺口、其他版本及位置分類待完成。修正同優先級354工作模擬的474次訪問為354次、120次重讀為0。歷史證據不授予 V6 寫入權限。
+- S3：48模組實際結構盤點完成，尚需完整接線、格式/授權/狀態兼容、排程負載、通知、閱讀、版本、同專案更新及回退核對，完成固定安裝包。S4 最終部署及真實驗收後才切換，不先停止 V3。
+- **本次實際分支落差稽核**（比較起點 main `3721b9692de3acdd9a206230d93a4e7c03b21360`、開發 `960250bc78c01b70156a88b1a8c80ac496efdc91`）：開發 ahead 790、behind 603；完整 tools/.github/根檔樹逐項比較得311個開發獨有檔（178個V5歷史模組/文件、131個V6檔、1個family publisher、1個離線CI）、5個雙端內容不同檔與2個main獨有檔。不包含小說樹差異；一般compare只回300筆，故不將300當作全數。**大量成果尚未入 main 是事實；GitHub 開發分支已有保存，不能稱 main 已交付。** 不整分支盲目合併，不覆蓋作者後續創作，不將尚未驗收的 V6 當正式運行版。可獨立安全發布的工程修復應另行審查並按具體授權進入 main；每輪明列已在main、僅在開發、實際已部署三種狀態。
+
+## 2026-12-13｜V6 第六十四批：同步效率、跨lane限流與清冊續跑（歷史施工停點）
 
 開發分支 development/novel-sync-v6 HEAD `1eda7307ab0f1bd1a2291ccbfab3dd42b5f1978d`；固定源碼 `d5e45ad1209ca1284ae7385dbc53a4c0a6a3617f`、建置 `6353a0cad6318f03097167177a7e892d92e0867a`。45模組、1657541 UTF16 units、標準 Code.gs SHA256 `50176616fd6646759e4c58405f885e4f313d0f0956173f252495e730dd64ecdc`；三分檔blob 323af1a658b6f55f876dd74f8d1b9b204b694c47 / bdd2829bffecb14d5c30965af6a8b624a244b72e / 25d57537f69ce2e4a66d3b422e3bda238621e13c。V3正式、V6 PARTIAL、未部署、NT$0新增費用。
 
