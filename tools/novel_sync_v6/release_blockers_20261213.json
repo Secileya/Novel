@@ -641,6 +641,23 @@
             "historyUnchanged": 5
           },
           "limits": "Existing main workflow recovered; candidate retry publisher was not merged or deployed. No main writes; scoped publication requires authorization. Drive readback still open."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "main-targeted-independent-release",
+          "pr": 29,
+          "head": "e9a41f387f62aa00f5c47705627b5e4063d01fc4",
+          "base": "88e789092ab9bd86f2120ffdfffe3c6adc21db27",
+          "files": 3,
+          "mergeable": true,
+          "merged": false,
+          "latestFamilyJob": 151574965827,
+          "mainFamilyHead": "88e789092ab9bd86f2120ffdfffe3c6adc21db27",
+          "masterBytes": 1650883,
+          "volumes": 29,
+          "indexedFiles": 253,
+          "unchangedHistoricalVolumes": 5,
+          "limits": "Only two existing family publication workflows and shared retry publisher; no novel files, V3, permission or new schedule changes. Merge changes existing production GitHub workflow behavior; remains pending concrete authorization. PR is not main publication."
         }
       ]
     },
@@ -893,13 +910,75 @@
           "status": "FOCUSED_OFFLINE_PASS",
           "checks": 23,
           "notes": "503 Retry-After separated from actual quota/rate witness. No live cause asserted."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "logical-allowance-diagnosis",
+          "sourceCommit": "cc7a3d68755bcff8606359b17aea9986f52cf9f6",
+          "runId": 49266918346,
+          "offlineJob": 151574964998,
+          "familyJob": 151574965827,
+          "candidateSha256": "fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde",
+          "artifact": "tools/novel_sync_v6/audit_scheduler_capacity08.cjs",
+          "configuredLanes": 13,
+          "intervalMinutes": 5,
+          "targets": {
+            "idleRawMinutes": 30,
+            "idleReadingMinutes": 60,
+            "backlogRawMinutes": 60
+          },
+          "scenarios": [
+            {
+              "durationMs": 0,
+              "backlog": false,
+              "executed": 288,
+              "blocked": 0,
+              "rawGapMinutes": 65,
+              "readingGapMinutes": 65
+            },
+            {
+              "durationMs": 2000,
+              "backlog": true,
+              "executed": 288,
+              "blocked": 0,
+              "rawGapMinutes": 75,
+              "readingGapMinutes": 75
+            },
+            {
+              "durationMs": 10000,
+              "backlog": false,
+              "executed": 233,
+              "blocked": 55,
+              "rawGapMinutes": 335,
+              "readingGapMinutes": 320
+            },
+            {
+              "durationMs": 30000,
+              "backlog": true,
+              "executed": 100,
+              "blocked": 188,
+              "rawGapMinutes": 990,
+              "readingGapMinutes": 965
+            },
+            {
+              "durationMs": 75000,
+              "backlog": true,
+              "executed": 44,
+              "blocked": 244,
+              "rawGapMinutes": 1290,
+              "readingGapMinutes": 1265
+            }
+          ],
+          "status": "SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOSTIC",
+          "targetMissScenarios": 5,
+          "limits": "Not Google quota; 30 is the full-reservation crash bound, not completed ticks/day. All five scenarios retain lease/allowance safety; longer jobs exhaust daily allowance too early. Actual provider and shared-account measurement remains required."
         }
       ]
     },
     {
       "id": "B08",
       "title": "Latency",
-      "status": "IN_PROGRESS_ONE_SHOT_PINNED_SOURCE_REUSE_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_ACTUAL_SCHEDULER_TARGET_MISS_REPRODUCED",
       "closeWhen": "Measure new/edit both directions through raw and index/volumes, including backlog and quota; set acceptable latency target before test, no five-minute trigger equivalence.",
       "fixCommit": "115ed22e7e0e88e2917f96cb7516f05973774e00",
       "evidence": [
@@ -978,7 +1057,69 @@
             "beforeResumedBatches": 118,
             "afterResumedBatches": 88
           },
-          "limits": "Actual selector/coordinator code with mocked provider/journal and quota stop after two durable writes; no live latency measurement. Mixed-priority fairness unchanged. Scheduler source reserves 120000ms/tick against daily 3600000ms allowance: at most 30 ticks/day with current budget; verify lane/load capacity before deployment."
+          "limits": "Actual selector/coordinator code with mocked provider/journal and quota stop after two durable writes; no live latency measurement. Mixed-priority fairness unchanged. Scheduler source reserves 120000ms/tick against daily 3600000ms allowance: 30 unreconciled full reservations would exhaust the allowance; completed invocations reconcile to max(10000, elapsed+5000) ms. Earlier 30 completed ticks/day interpretation was incorrect; see actual scheduler capacity evidence below."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "actual-candidate-scheduler-deterministic-capacity-diagnostic",
+          "sourceCommit": "cc7a3d68755bcff8606359b17aea9986f52cf9f6",
+          "runId": 49266918346,
+          "offlineJob": 151574964998,
+          "familyJob": 151574965827,
+          "candidateSha256": "fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde",
+          "artifact": "tools/novel_sync_v6/audit_scheduler_capacity08.cjs",
+          "configuredLanes": 13,
+          "intervalMinutes": 5,
+          "targets": {
+            "idleRawMinutes": 30,
+            "idleReadingMinutes": 60,
+            "backlogRawMinutes": 60
+          },
+          "scenarios": [
+            {
+              "durationMs": 0,
+              "backlog": false,
+              "executed": 288,
+              "blocked": 0,
+              "rawGapMinutes": 65,
+              "readingGapMinutes": 65
+            },
+            {
+              "durationMs": 2000,
+              "backlog": true,
+              "executed": 288,
+              "blocked": 0,
+              "rawGapMinutes": 75,
+              "readingGapMinutes": 75
+            },
+            {
+              "durationMs": 10000,
+              "backlog": false,
+              "executed": 233,
+              "blocked": 55,
+              "rawGapMinutes": 335,
+              "readingGapMinutes": 320
+            },
+            {
+              "durationMs": 30000,
+              "backlog": true,
+              "executed": 100,
+              "blocked": 188,
+              "rawGapMinutes": 990,
+              "readingGapMinutes": 965
+            },
+            {
+              "durationMs": 75000,
+              "backlog": true,
+              "executed": 44,
+              "blocked": 244,
+              "rawGapMinutes": 1290,
+              "readingGapMinutes": 1265
+            }
+          ],
+          "status": "SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOSTIC",
+          "targetMissScenarios": 5,
+          "limits": "Actual runtime/installation code with deterministic fake clock and always-ready mock providers; no live quota/latency assertion. Daily logical allowance is 3600000ms; 120000ms reserve, completed charge max(10000,elapsed+5000)ms. No runtime code or cadence changed in this diagnostic. A prototype with 30-minute raw/60-minute idle reading gaps would reduce background visits 22 to 8/day and still fails under sustained longer executions; not committed because it would sacrifice catch-up coverage without resolving allowance. Need improve scheduling/allowance distribution and preserve bounded all-lane service; actual cloud throughput remains mandatory."
         }
       ]
     },
@@ -2359,7 +2500,19 @@
         "B04 candidate publication authorization and Drive destination",
         "B11 actual approved bulk raw readback/placement and unresolved classification",
         "S4 actual isolated cloud acceptance and cutover"
-      ]
+      ],
+      "diagnosticRun": {
+        "sourceCommit": "cc7a3d68755bcff8606359b17aea9986f52cf9f6",
+        "runId": 49266918346,
+        "offlineJob": 151574964998,
+        "familyJob": 151574965827,
+        "bothJobsSuccess": true,
+        "unchangedCandidateSha256": "fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde",
+        "totalWithAdapters": 2340,
+        "schedulerTargetMissScenarios": 5,
+        "liveLatencyVerified": false,
+        "mainFamilyHead": "88e789092ab9bd86f2120ffdfffe3c6adc21db27"
+      }
     },
     "previousLatest": {
       "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
@@ -2548,7 +2701,7 @@
     "date": "2026-12-14",
     "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
     "focus": "S3 B01–B12 actual wiring/state compatibility review",
-    "next": "Use MODULE_MAP_CURRENT.md and exact build/entrypoint code, not a repeated structural inventory. First inspect install/runtime/scope/discovery/format/forward_git/placement for approved direction, route, format and persisted-state compatibility. Quantify current scheduler daily allowance (30 ticks), lane loads and batch capacity against B07/B08 targets. Check notices, reading, version and in-place upgrade/rollback, repair concrete defects, then pin and verify package. S1 actual generator race and current Git generation passed; scoped main publication and cloud destination remain open. S2 accessible batch prep done; approved cloud readback/placement remains open. No deletion or production write; retain all B01–B12 gates."
+    "next": "S3: correct actual cadence/allowance design using audit_scheduler_capacity08.cjs (5 target misses), not simply increase quota or deprioritize bulk audits. Preserve complete route/format/authority/state compatibility, provider budgets, all lanes, bounded background progress and existing config/lease resume. Continue remaining requirement wiring, notice, reading, version and in-place upgrade checks, then pin installable package. B04 isolated PR #29 awaits merge; do not treat as published. Every round update and read back main CURRENT plus development ledger, explicitly report publication and deployment separately. No full divergent branch merge or V3 modification."
   },
   "overview": {
     "date": "2026-12-14",
@@ -2650,7 +2803,7 @@
         "liveComplete": false
       },
       "B04": {
-        "preDeployment": "實際生成器並行回歸及 pinned main 29卷+導航、253索引、5歷史卷完整通過；候選重試發布未寫入 main，待具體授權。",
+        "preDeployment": "實際生成器並行回歸及 pinned main 29卷+導航、253索引、5歷史卷完整通過；候選重試發布未寫入 main，待具體授權。 已基於 main 建立獨立 PR #29，三檔範圍驗證，未合併。",
         "finalCloud": "正式 main 的同代完整性檢查與 Drive 實際分卷/導航讀回。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2671,14 +2824,14 @@
         "liveComplete": false
       },
       "B07": {
-        "preDeployment": "確認已存在的錯誤診斷、配額退避、檢查點兼容及 V3/V6 共用帳號的排程限制，保留實際22筆 URLFetch 錯誤證據。",
+        "preDeployment": "確認已存在的錯誤診斷、配額退避、檢查點兼容及 V3/V6 共用帳號的排程限制，保留實際22筆 URLFetch 錯誤證據。 已用實際 scheduler/配置 CI 診斷每日邏輯 allowance，並非 Google quota；需要避免長時間集中停擺。",
         "finalCloud": "實際配額與恢復、互不干擾的排程、安裝診斷與健康紀錄。",
         "status": "OPEN",
         "preDeploymentComplete": false,
         "liveComplete": false
       },
       "B08": {
-        "preDeployment": "保留單次 pinned 下載和既有快取；確認可執行延遲驗收、負載與門檻（先固定標準，既有暫定 raw 30min、reading 60min、backlog raw 60min，不能用觸發器間隔冒充）。 已修正同優先級354工作重讀120次；核對每日30 tick 的邏輯上限及實際 lane 批量是否滿足延遲目標。",
+        "preDeployment": "實際13 lane scheduler/5分鐘配置在零延遲65分鐘及 backlog 75分鐘已超標；30秒模擬執行100 tick後停，188 tick受內部 allowance 阻擋。每日30 tick舊表述錯誤，完成後會按實測耗時結算。需修復排程與預算分配，兼顧背景追趕及所有 lane；保留單次下載及全部授權防線。",
         "finalCloud": "量測兩向新增/修改、佇列和閱讀版到達，實際配額/耗時。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2740,7 +2893,7 @@
     "limits": "No honest ETA established. Cannot guarantee zero future defects or automatic context loading. No production writes, no deletion, no privilege expansion.",
     "stageEvidence": {
       "S1": {
-        "status": "OFFLINE_AND_PINNED_MAIN_PASS_PUBLICATION_AUTHORIZATION_PENDING",
+        "status": "OFFLINE_PINNED_MAIN_PASS_SCOPED_PR29_PENDING",
         "runId": 49260910418,
         "remaining": "Scoped candidate publisher publication; no production writes."
       },
@@ -2750,10 +2903,28 @@
         "remaining": "Approved actual cloud readbacks, source classes, locations and unknown discrepancies; do not restart manual audit."
       },
       "S3": {
-        "status": "STARTED_STRUCTURE_MAP_48",
+        "status": "STRUCTURE_MAP_AND_SCHEDULER_CAPACITY_DIAGNOSIS",
         "file": "tools/novel_sync_v6/MODULE_MAP_CURRENT.md",
-        "commit": "1543e03d8106731480c40e75b90733f44d1db95a"
+        "commit": "1543e03d8106731480c40e75b90733f44d1db95a",
+        "schedulerRun": 49266918346,
+        "knownTargetMiss": true
       }
+    },
+    "publication": {
+      "checkedAt": "2026-12-14",
+      "mainCompared": "3721b9692de3acdd9a206230d93a4e7c03b21360",
+      "developmentCompared": "960250bc78c01b70156a88b1a8c80ac496efdc91",
+      "ahead": 790,
+      "behind": 603,
+      "engineeringDevOnlyFiles": 311,
+      "engineeringDifferentFiles": 5,
+      "engineeringMainOnlyFiles": 2,
+      "excludedNovelTree": true,
+      "mainHandoffRestored": "88e789092ab9bd86f2120ffdfffe3c6adc21db27",
+      "familyPr": 29,
+      "fullV6Merged": false,
+      "deployed": false,
+      "rule": "Each engineering round must update and read back main tools/novel_sync_v5/CURRENT.md, preserving history; explicitly distinguish main-published, branch-only, PR pending and deployed. Do not replace current author files with stale branch tree."
     }
   }
 }
