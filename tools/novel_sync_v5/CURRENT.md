@@ -4,6 +4,13 @@
 
 ## 2026-12-14｜V6 S3 全12項交付前總檢（唯一現行施工停點）
 
+### 2026-12-14｜S3 後續：新發現路由的獨立核准
+
+- 開發交接最新固定提交 `874c8b483c22cada3ff26020ecdc59acf9cffc9c`；實際修復 `03b7d38b08e944a67b6c034d93067f57853faed1`，只在 development/novel-sync-v6 的 V6 及其重用V5原始碼。auto02_ 保留私人預設，需獨立封存 owner discoveryReview 精確綁定原路由、完整祖先及目的地後，才能使用既有 scoped writer；未核准、撤銷、衝突、共享限制及變動一律不轉公開。保留原件、歷史與非Canon。
+- 實際讀回原始碼並離線執行59項焦點檢查（6新增）；整合 CI 49279919754 尚未完成，本輪不能宣稱全量回歸或新安裝包完成。上一版2350項完整CI仍保留。下一步讀回CI、核對完整原生路線、格式、通知、狀態與重負載；S3及B01–B12均未結案。
+- 此處是 main 的工程交接文件更新，並非 V6 原始碼發布。B04 PR #29 仍待具體發布授權；V6 GAS未部署，V3及正式程式不變。最終仍須 main實際74必需檔發布核驗及243其他工程檔分類、同一隔離專案更新和真實雲端驗收。
+
+
 **狀態：PARTIAL / RELEASE_BLOCKED。V3 正式運行；V6 候選原始碼已在 GitHub 開發分支，未合併 main、未部署 Apps Script。** 原有硬閘門全數保留。先讀 [V6 現行交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md)、[完整 B01–B12 台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json)、[48模組結構盤點](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/MODULE_MAP_CURRENT.md)，再依台帳 activeStep / executionMode.next 推進。開發交接固定提交 `d5fe925f144a9d7e971805d40a9307507e63490a`；實際最新原始碼須以開發分支 HEAD 核對。此處與開發台帳須同步維護，不得只更新開發分支而遺漏 main 的唯一入口。
 
 - 最近完整 CI：源碼 `db7c43d952dc63686aaf26bdcf986bc6a367cadd`，run 49260910418，兩 job 成功，48模組、2340檢查，候選 Code.gs SHA256 `fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde`。這是離線與隔離測試，非正式部署或最終安裝包。
