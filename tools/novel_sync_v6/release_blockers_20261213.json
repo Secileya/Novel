@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W2 bounded disabled coordinator and owner-approved batch private policy re-observation; next isolated synthetic queued executor and general folder create",
-    "next": "U1/U2：W2停用候選階段協調器已串接USER→SHARED→VISIBLE→PAIR→EXCEPTION→QUEUE，每次一個有界子步驟、持久lease/cursor、共享輪次再確認、過期/撤銷/競爭恢復；沿用私有checkpoint及讀取授權，不走auto02。現行根政策變更可由owner一次批次核准私人重讀；舊共同基線保留，重驗後才更新，身分/根更換及缺父層仍hold，不授權寫入。下一批優先將獨立合成決策佇列安全接到現有隔離writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，實際作者資料絕不送入公開validation ref；補正式根替換安全核准/重建策略、索引閱讀通知、配額與積壓。W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。"
+    "focus": "U1/U2 W2 synthetic queue-to-writer and reserved folder integration validated; next root replacement review, general folder scheduling, W1 fidelity and W3 delta",
+    "next": "U1/U2：合成決策佇列已接入既有隔離writer（純文字、富Markdown、新作TXT/MD/PNG），兩端bytes、現行授權及舊共同基線重新驗證，prepared/pending與原決策綁定；保留原件及CAS/readback由既有引擎負責。共用預留ID目錄建立元件已接入合成新作流程，競爭、撞名及失落回應有測試。正式作者私人佇列仍唯讀，下一批優先補正式根替換安全核准/重建策略及一般化多層目錄候選調度、索引閱讀通知與配額/積壓；W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3依最新main批次處理活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由；實際作者資料絕不送入公開validation ref。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4508,6 +4508,49 @@
             "Owner explicit current root policy batch review requires existing private read grant; requeues observations; old baseline/history retained; identity latch survives; revoked or changed pin blocks commit."
           ],
           "limits": "Offline V8 and committed CI only. No live GAS/Drive invocation, root replacement authorization, production queued writer or general directory creation. No actual source mutations, publication or triggers."
+        },
+        "workspaceQueuedWriter": {
+          "date": "2026-12-15",
+          "sourceCommit": "d36fe2e4ac62c877e1f69661bbc76d796d3663bc",
+          "offlineRun": 49409091484,
+          "localRun": 49409091439,
+          "modules": 62,
+          "totalWithAdapters": 2749,
+          "focused": {
+            "syntheticQueue": 14,
+            "ensureFolder": 11
+          },
+          "local": {
+            "checks": 22,
+            "phases": 12,
+            "invocations": 32,
+            "gitRefWrites": 4,
+            "simulatedDocsWrites": 3,
+            "privateSnapshots": 7,
+            "remoteWrites": 0,
+            "actualDriveWrites": 0
+          },
+          "mainPin": "84c904abd078b0e89da69d1bb88fd51408dc7bb0",
+          "delta": {
+            "files": 5577,
+            "added": 38,
+            "modified": 81,
+            "removed": 0,
+            "documentsAudited": 119,
+            "anchorTargets": 37,
+            "skipped": 0,
+            "moves": 275,
+            "holds": 0,
+            "collisions": 0,
+            "unresolved": 257,
+            "anchorNotFound": 602
+          },
+          "limits": [
+            "synthetic only; production queue private read-only",
+            "folder primitive integrated in synthetic project, not generalized production scheduling",
+            "no cloud W4 or deployment",
+            "Node20 actions deprecation warning"
+          ]
         }
       }
     },
@@ -4708,7 +4751,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：W2停用候選階段協調器已串接USER→SHARED→VISIBLE→PAIR→EXCEPTION→QUEUE，每次一個有界子步驟、持久lease/cursor、共享輪次再確認、過期/撤銷/競爭恢復；沿用私有checkpoint及讀取授權，不走auto02。現行根政策變更可由owner一次批次核准私人重讀；舊共同基線保留，重驗後才更新，身分/根更換及缺父層仍hold，不授權寫入。下一批優先將獨立合成決策佇列安全接到現有隔離writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，實際作者資料絕不送入公開validation ref；補正式根替換安全核准/重建策略、索引閱讀通知、配額與積壓。W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。",
+    "next": "U1/U2：合成決策佇列已接入既有隔離writer（純文字、富Markdown、新作TXT/MD/PNG），兩端bytes、現行授權及舊共同基線重新驗證，prepared/pending與原決策綁定；保留原件及CAS/readback由既有引擎負責。共用預留ID目錄建立元件已接入合成新作流程，競爭、撞名及失落回應有測試。正式作者私人佇列仍唯讀，下一批優先補正式根替換安全核准/重建策略及一般化多層目錄候選調度、索引閱讀通知與配額/積壓；W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3依最新main批次處理活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由；實際作者資料絕不送入公開validation ref。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -5207,8 +5250,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過",
-        "remaining": "獨立合成隔離queued writer與一般化新作/目錄建立、正式根替換授權策略、實際Drive全域新鮮盤點/血緣、索引閱讀通知及配額積壓；移除auto02常態路由；正式資料執行未開",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過",
+        "remaining": "正式根替換授權/重建策略、一般化正式多層目錄候選調度、正式runtime/寫入授權、實際Drive全域新鮮盤點/血緣、索引閱讀通知及配額積壓；移除auto02常態路由；正式資料執行未開",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {
@@ -5216,7 +5259,7 @@
         "phase": "U1/U2",
         "name": "GitHub與Drive批次整治工具",
         "status": "PARTIAL",
-        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證",
+        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證；最新main 84c904abd078b0e89da69d1bb88fd51408dc7bb0：5577 blobs，119變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過",
         "remaining": "活動引用/程式設定/目錄/動態路徑、差分257未解析引用及602錨點未命中待分類（非已確認斷鏈）、66混合/重複用途、歷史固定導航、Drive血緣、受控CAS與驗收清冊",
         "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置"
       },
