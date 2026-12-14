@@ -95,7 +95,7 @@ function createV6WorkspaceExchange(core,io){
     const proof=io.verifyDispatch(intent,clean(to),spec,binding);
     if(!proof||proof.verified!==true||proof.operationKey!==intent.key||to.state!=="PRESENT"||to.contentSha256!==intent.source.contentSha256)return hold("DISPATCH_UNCERTAIN_NO_RETRY");
     if(!same(from,intent.source)||!equal(now.d,now.g))return hold("SOURCE_CHANGED_AFTER_DISPATCH_PRESERVE");
-    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,direction:intent.direction,action:intent.action,source:clean(from),previousDestination:intent.destination,destination:clean(to),baseline:b,...(intent.driveCreate?{creationProof:proof}:{})};
+    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,direction:intent.direction,action:intent.action,source:clean(from),previousDestination:intent.destination,destination:clean(to),baseline:b,...(intent.driveCreate?{creationProof:proof}:{}),...(intent.nativeEvidenceSha256||intent.nativePatch?.evidenceSha256?{nativeEvidenceSha256:intent.nativeEvidenceSha256||intent.nativePatch.evidenceSha256}:{}),...(intent.nativePatch?.targetStructureSha256?{nativeStructureSha256:intent.nativePatch.targetStructureSha256}:{})};
     persist({bindingKey:k,baseline:b,pending:null,lastConflict:null,lastExchange:receipt},receipt);
     return result("ISOLATED_EXCHANGE_VERIFIED",{direction:intent.direction});
    }

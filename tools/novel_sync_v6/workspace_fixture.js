@@ -150,18 +150,8 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
   // consistent with its allowlisted export. Rich fixtures need another contract.
   const doc=transport.document(d.id),literal=scope.texts.some(x=>v6WorkspacePlainDocPlan(doc,d.bytes,live.encode(x),sp.profile).status==="DOC_LITERAL_PATCH");
   if(!literal||!currentDrive(d,sp))return out("WORKSPACE_FIXTURE_LITERAL_STRUCTURE_REVIEW");
-  const job={sourceId:d.id,sourceVersion:d.version,captureImages:false,captureRevisionExports:true},copyKey=transport.digestText(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,d.id,d.version])),copy=nj.lock(()=>nj.get(copyKey));
-  const plan=ej.lock(()=>{const base=ej.getMany(["STRUCTURE","REVISION_INDEX"].map(k=>v6NativeEvidenceKey(transport.digestText,e,d.id,d.version,k))),tasks=v6NativeTaskPlan(transport.digestText,e,job,d.version,base[0],base[1]);return {tasks,records:ej.getMany(tasks.slice(1).map(x=>x.key))};});
-  const rep=createV6FormatPolicy().planPrivate(privateIO.meta(d.id)).representations?.find(x=>x.key==="NATIVE_DOCX");
-  if(!rep)return out("WORKSPACE_FIXTURE_DOCX_PLAN_REVIEW");
-  const tk=transport.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),docx=tj.lock(()=>tj.get(tk)),task=v6WorkspaceFixtureNativeTask(copy,plan.tasks,plan.records,docx);
-  if(task.kind==="HOLD")return out(task.reason);
-  if(task.kind==="EXCHANGE")return {status:"WORKSPACE_FIXTURE_READY_TO_EXCHANGE"};
-  let result;
-  if(task.kind==="COPY")result=novelV6NativePreserve_(n,privateIO,nj,budget,job);
-  else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
-  else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{})});
-  return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW",logicalCalls:budget.counts()});
+  return v6WorkspaceNativePreparationStep({digestText:transport.digestText,privateIO,transferIO,n,e,t,nj,ej,tj,budget,out},d);
+
   }
   if(acceptance!==true)return {...runOne(),elapsedMs:Date.now()-started};
   const initial=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"),boot=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE");
@@ -201,4 +191,20 @@ function v6WorkspaceFixtureExecutionStep(io,o){
  if(route==="EXCHANGE")return {...io.exchange(),logicalCalls:io.counts()};
  const p=io.prepare(o.d);
  return p.status==="WORKSPACE_FIXTURE_READY_TO_EXCHANGE"?{...io.exchange(),logicalCalls:io.counts()}:{...p,logicalCalls:io.counts()};
+}
+
+function v6WorkspaceNativePreparationStep(io,d){
+ const {privateIO,transferIO,n,e,t,nj,ej,tj,budget,out}=io;
+  const job={sourceId:d.id,sourceVersion:d.version,captureImages:false,captureRevisionExports:true},copyKey=io.digestText(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,d.id,d.version])),copy=nj.lock(()=>nj.get(copyKey));
+  const plan=ej.lock(()=>{const base=ej.getMany(["STRUCTURE","REVISION_INDEX"].map(k=>v6NativeEvidenceKey(io.digestText,e,d.id,d.version,k))),tasks=v6NativeTaskPlan(io.digestText,e,job,d.version,base[0],base[1]);return {tasks,records:ej.getMany(tasks.slice(1).map(x=>x.key))};});
+  const rep=createV6FormatPolicy().planPrivate(privateIO.meta(d.id)).representations?.find(x=>x.key==="NATIVE_DOCX");
+  if(!rep)return out("WORKSPACE_FIXTURE_DOCX_PLAN_REVIEW");
+  const tk=io.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),docx=tj.lock(()=>tj.get(tk)),task=v6WorkspaceFixtureNativeTask(copy,plan.tasks,plan.records,docx);
+  if(task.kind==="HOLD")return out(task.reason);
+  if(task.kind==="EXCHANGE")return {status:"WORKSPACE_FIXTURE_READY_TO_EXCHANGE"};
+  let result;
+  if(task.kind==="COPY")result=novelV6NativePreserve_(n,privateIO,nj,budget,job);
+  else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
+  else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{})});
+  return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW",logicalCalls:budget.counts()});
 }

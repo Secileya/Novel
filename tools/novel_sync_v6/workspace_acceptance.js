@@ -1,3 +1,5 @@
+// Fixed rich scenario content. This is never a caller-selected allowlist.
+function v6WorkspaceRichAcceptanceTexts(){return ["# V6 heading\n\nHello **alpha** and *beta*\n","# V6 headings\n\nHello **alpine** and *better*\n","# V6 heading\n\nHello **alphabet** and *betas*\n"];}
 /* A real executable isolated acceptance scenario. Only the synthetic bootstrap
  * grant may reach this path. Test actor changes never take content or IDs from
  * the caller; every edit has a distinct durable operation key. No production
@@ -5,24 +7,24 @@
  */
 function v6WorkspaceCleanObservation(x){const r={...x};delete r.bytes;return r;}
 function createV6WorkspaceAcceptanceActor(io){
- const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),writer=createV6WorkspaceGitWriter(io.gitWriter,io.binding),sp=io.spec;
+ const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),writer=createV6WorkspaceGitWriter(io.gitWriter,io.binding),sp=io.spec,rich=io.rich===true&&sp.profile==="DOC_MARKDOWN_V1",texts=rich?v6WorkspaceRichAcceptanceTexts():v6WorkspaceFixtureTexts(),patch=(doc,before,after)=>rich?v6WorkspaceRichMarkdownPlan(doc,before,after,io.digestText):v6WorkspacePlainDocPlan(doc,before,after,sp.profile);
  function plan(side,obs,text,key){
   const bytes=io.encode(text),sha256=io.digestBytes(bytes);
-  if(!io.valid()||!v6WorkspaceFixtureTexts().includes(text)||!["DRIVE","GIT"].includes(side)||!/^[a-f0-9]{64}$/.test(key))throw Error("WORKSPACE_ACCEPTANCE_ACTOR_SCOPE");
+  if(!io.valid()||!texts.includes(text)||!["DRIVE","GIT"].includes(side)||!/^[a-f0-9]{64}$/.test(key))throw Error("WORKSPACE_ACCEPTANCE_ACTOR_SCOPE");
   if(side==="GIT"){
    if(obs.g.state!=="PRESENT"||obs.g.contentSha256===sha256)throw Error("WORKSPACE_ACCEPTANCE_GIT_EDIT");
    return {side,key,sha256,intent:{key,path:sp.path,direction:"D2G",action:"D2G_UPDATE_CANDIDATE",source:{path:sp.path,state:"PRESENT",contentSha256:sha256},destination:clean(obs.g)}};
   }
-  const d=obs.d,doc=io.document(d.id),p=v6WorkspacePlainDocPlan(doc,d.bytes,bytes,sp.profile);
-  if(p.status!=="DOC_LITERAL_PATCH"||doc.documentId!==d.id)throw Error("WORKSPACE_ACCEPTANCE_DOC_EDIT");
-  return {side,key,sha256,documentId:d.id,revisionId:doc.revisionId,patchSha256:io.digestText(C(p.body))};
+  const d=obs.d,doc=io.document(d.id),p=patch(doc,d.bytes,bytes);
+  if(!v6WorkspaceDocPatchAdmitted(p)||doc.documentId!==d.id)throw Error("WORKSPACE_ACCEPTANCE_DOC_EDIT");
+  return {side,key,sha256,documentId:d.id,revisionId:doc.revisionId,patchSha256:io.digestText(C(p.body)),...(rich?{targetStructureSha256:p.targetStructureSha256}: {})};
  }
  function prepareDispatch(p,expected,text){
   const now=io.observe();if(!io.valid()||!same(clean(now.d),expected.d)||!same(clean(now.g),expected.g)||io.digestText(C(now.row||null))!==expected.rowHash)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RACE");
   if(io.digestBytes(io.encode(text))!==p.sha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_BYTES");
   if(p.side==="GIT")return writer.prepareDispatch(p.intent,io.encode(text));
-  const q=io.document(p.documentId),v=v6WorkspacePlainDocPlan(q,now.d.bytes,io.encode(text),sp.profile);
-  if(v.status!=="DOC_LITERAL_PATCH"||q.documentId!==p.documentId||q.revisionId!==p.revisionId||io.digestText(C(v.body))!==p.patchSha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_REVISION");
+  const q=io.document(p.documentId),v=patch(q,now.d.bytes,io.encode(text));
+  if(!v6WorkspaceDocPatchAdmitted(v)||q.documentId!==p.documentId||q.revisionId!==p.revisionId||io.digestText(C(v.body))!==p.patchSha256||rich&&v.targetStructureSha256!==p.targetStructureSha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_REVISION");
   const send=typeof io.prepareBatchUpdate==="function"?io.prepareBatchUpdate(p.documentId,v.body):()=>io.batchUpdate(p.documentId,v.body);
   return ()=>{const a=send(),revisionId=a?.writeControl?.requiredRevisionId;
    if(a?.documentId!==p.documentId||typeof revisionId!=="string"||!revisionId||revisionId===p.revisionId)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RESPONSE");
@@ -32,40 +34,49 @@ function createV6WorkspaceAcceptanceActor(io){
   if(!io.valid())return false;
   if(p.side==="GIT")return writer.verifyDispatch(p.intent,clean(obs.g))?.operationKey===p.key;
   if(!response||response.documentId!==p.documentId||obs.d.id!==p.documentId||obs.d.contentSha256!==p.sha256)return false;
-  const d=io.document(p.documentId);return d.documentId===p.documentId&&d.revisionId===response.revisionId;
+  const d=io.document(p.documentId);return d.documentId===p.documentId&&d.revisionId===response.revisionId&&(!rich||v6WorkspaceRichPatchReadback(d,obs.d.bytes,p.targetStructureSha256,io.digestText));
  }
  return {plan,prepareDispatch,verify,reserve:io.reserve};
 }
 function createV6WorkspaceAcceptance(io){
  const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sp=io.spec,b=io.binding,hash=x=>io.digestText(C(x));
- const phases=[["SYNC","D2G","CREATE"],["NOOP"],["EDIT","GIT",1],["SYNC","G2D","UPDATE"],["NOOP"],["EDIT","DRIVE",0],["SYNC","D2G","UPDATE"],["NOOP"],["EDIT","DRIVE",1],["EDIT","GIT",2],["CONFLICT"],["REPLAY_CONFLICT"]];
- const pin=hash(["WORKSPACE_LITERAL_ACCEPTANCE_V1",b,sp,io.documentId,io.initial,io.baseCommit]),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
+ const rich=io.rich===true&&sp.profile==="DOC_MARKDOWN_V1",texts=rich?v6WorkspaceRichAcceptanceTexts():v6WorkspaceFixtureTexts();
+ const phases=rich?[["EDIT","GIT",1],["SYNC","G2D","UPDATE"],["NOOP"],["EDIT","DRIVE",2],["SYNC","D2G","UPDATE"],["NOOP"]]:[["SYNC","D2G","CREATE"],["NOOP"],["EDIT","GIT",1],["SYNC","G2D","UPDATE"],["NOOP"],["EDIT","DRIVE",0],["SYNC","D2G","UPDATE"],["NOOP"],["EDIT","DRIVE",1],["EDIT","GIT",2],["CONFLICT"],["REPLAY_CONFLICT"]];
+ const pin=hash([rich?"WORKSPACE_RICH_ACCEPTANCE_V1":"WORKSPACE_LITERAL_ACCEPTANCE_V1",b,sp,io.documentId,io.initial,io.baseCommit]),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
  let s=io.readState();
  function save(next){if(!io.valid()||!same(io.readState(),s))throw Error("WORKSPACE_ACCEPTANCE_STATE_CHANGED");io.writeState(next);if(!same(io.readState(),next))throw Error("WORKSPACE_ACCEPTANCE_STATE_READBACK");s=next;}
  function snapshot(o){return {d:clean(o.d),g:clean(o.g),rowHash:hash(o.row||null)};}
  function observe(){
-  const o=io.observe();if(!io.valid()||o.d?.id!==io.documentId||o.d.state!=="PRESENT"||o.d.verified!==true||o.g?.verified!==true||!["PRESENT","ABSENT"].includes(o.g.state)||[o.d,o.g].some(x=>x.path!==sp.path||x.profile!==sp.profile||x.state==="PRESENT"&&(!x.bytes||io.digestBytes(x.bytes)!==x.contentSha256||!v6WorkspaceFixtureTexts().some(t=>io.digestText(t)===x.contentSha256))))throw Error("WORKSPACE_ACCEPTANCE_OBSERVATION");
+  const o=io.observe();if(!io.valid()||o.d?.id!==io.documentId||o.d.state!=="PRESENT"||o.d.verified!==true||o.g?.verified!==true||!["PRESENT","ABSENT"].includes(o.g.state)||[o.d,o.g].some(x=>x.path!==sp.path||x.profile!==sp.profile||x.state==="PRESENT"&&(!x.bytes||io.digestBytes(x.bytes)!==x.contentSha256||!texts.some(t=>io.digestText(t)===x.contentSha256))))throw Error("WORKSPACE_ACCEPTANCE_OBSERVATION");
   return o;
  }
  const progress=(status,extra={})=>out(status,{stage:s.stage,total:phases.length,...extra});
  function advance(o,kind){const phase=s.stage;save({...s,stage:phase+1,expect:snapshot(o),pending:null,completed:[...s.completed,{stage:phase,kind,proof:hash(snapshot(o))}]});return progress("WORKSPACE_ACCEPTANCE_PROGRESS",{completed:kind});}
  function hold(reason){return progress("WORKSPACE_ACCEPTANCE_REVIEW_REQUIRED",{reason});}
  function step(){
-  if(!io.valid()||b?.productionTarget!==false||b.mode!=="ISOLATED_VALIDATION_ONLY"||sp.profile!=="DOC_TEXT_V1"||!H(pin))return out("WORKSPACE_ACCEPTANCE_SCOPE_REQUIRED");
+  if(!io.valid()||b?.productionTarget!==false||b.mode!=="ISOLATED_VALIDATION_ONLY"||(!rich&&sp.profile!=="DOC_TEXT_V1")||!H(pin))return out("WORKSPACE_ACCEPTANCE_SCOPE_REQUIRED");
   const o=observe(),now=snapshot(o);
   if(!s){
-   const alpha=v6WorkspaceFixtureTexts()[0],t=v6StrictUtf8(o.d.bytes);
-   if(o.row||o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit||o.d.version!==io.initial.initialVersion||o.d.contentSha256!==io.initial.initialSha256||t!==alpha&&t!==alpha+"\n")return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
-   save({schema:1,pin,stage:0,terminal:t.endsWith("\n"),expect:now,pending:null,completed:[]});return progress("WORKSPACE_ACCEPTANCE_PINNED");
+   const alpha=texts[0],t=v6StrictUtf8(o.d.bytes);
+   if(rich){
+    const r=o.row?.lastExchange;
+    if(!r||r.kind!=="EXCHANGE_READBACK"||r.action!=="G2D_CREATE_CANDIDATE"||r.key!==io.initial.createKey||r.creationProof?.createdObjectId!==io.documentId||r.creationProof?.structure?.kind!=="RICH_MARKDOWN"||!io.receipt(r)||o.row.pending||o.row.prepared||!same(r.destination,now.d)||o.g.state!=="PRESENT"||o.g.commit!==io.baseCommit||o.g.contentSha256!==o.d.contentSha256||o.g.blob!==o.row.baseline?.gitBlob||t!==alpha)return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
+    save({schema:1,pin,stage:0,terminal:true,expect:now,pending:null,completed:[],creationReceipt:r});
+   }else{
+    if(o.row||o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit||o.d.version!==io.initial.initialVersion||o.d.contentSha256!==io.initial.initialSha256||t!==alpha&&t!==alpha+"\n")return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
+    save({schema:1,pin,stage:0,terminal:t.endsWith("\n"),expect:now,pending:null,completed:[]});
+   }return progress("WORKSPACE_ACCEPTANCE_PINNED");
   }
   if(s.schema!==1||s.pin!==pin||!Number.isSafeInteger(s.stage)||s.stage<0||s.stage>phases.length||!Array.isArray(s.completed)||s.completed.length!==s.stage||s.completed.some((x,i)=>x.stage!==i||!H(x.proof))||typeof s.terminal!=="boolean"||!s.expect||s.expect.d?.id!==io.documentId||!H(s.expect.rowHash))throw Error("WORKSPACE_ACCEPTANCE_STATE");
-  if(s.stage===phases.length)return !s.pending&&same(now,s.expect)?progress("WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",{sameDocument:true,conflictPreserved:true,liveW4Passed:false}):hold("COMPLETED_SCENARIO_CHANGED");
+  if(rich&&(!s.creationReceipt||s.creationReceipt.key!==io.initial.createKey||!io.receipt(s.creationReceipt)))return hold("RICH_CREATE_RECEIPT_CHANGED");
+  if(s.stage===phases.length)return !s.pending&&same(now,s.expect)?progress(rich?"WORKSPACE_ACCEPTANCE_RICH_SCENARIO_VERIFIED":"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",{sameDocument:true,conflictPreserved:!rich,liveW4Passed:false}):hold("COMPLETED_SCENARIO_CHANGED");
   const [kind,side,n]=phases[s.stage],expected=s.expect,pairSame=same(now.d,expected.d)&&same(now.g,expected.g);
   if(kind==="EDIT"){
-   const text=v6WorkspaceFixtureTexts()[n*2]+(s.terminal?"\n":""),target=io.digestText(text),k=hash(["SYNTHETIC_ACTOR",pin,s.stage,expected,target]);
+   const text=rich?texts[n]:texts[n*2]+(s.terminal?"\n":""),target=io.digestText(text),k=hash(["SYNTHETIC_ACTOR",pin,s.stage,expected,target]);
    if(now.rowHash!==expected.rowHash)return hold("ACTOR_JOURNAL_CHANGED");
    if(!s.pending){
     if(!pairSame||o.row?.pending||o.row?.prepared)return hold("ACTOR_PRECONDITION");
+    if(rich&&side==="DRIVE"){const prep=io.beforeDriveEdit?.(o);if(prep?.status!=="WORKSPACE_FIXTURE_READY_TO_EXCHANGE")return progress("WORKSPACE_ACCEPTANCE_ACTOR_PREPARATION",{step:prep?.status||"HOLD",task:prep?.task||null,reason:prep?.reason||null,providerStatus:prep?.providerStatus||null});}
     const p=io.actor.plan(side,o,text,k);if(p.key!==k||p.sha256!==target||p.side!==side)return hold("ACTOR_PLAN");
     const dispatch=io.actor.prepareDispatch(p,expected,text);io.actor.reserve(side);save({...s,pending:{plan:p,response:null}});
     // The response may be lost. Do not repeat a mutation on the next run.
@@ -81,7 +92,7 @@ function createV6WorkspaceAcceptance(io){
   if(kind==="SYNC"){
    const d2g=side==="D2G",source=d2g?expected.d:expected.g,dest=d2g?expected.g:expected.d,from=d2g?now.d:now.g,to=d2g?now.g:now.d,r=o.row?.lastExchange;
    if(!same(from,source))return hold("SYNC_SOURCE_CHANGED");
-   if(r&&r.kind==="EXCHANGE_READBACK"&&r.direction===side&&r.action===side+"_"+n+"_CANDIDATE"&&same(r.source,source)&&same(r.previousDestination,dest)&&same(r.destination,to)&&to.state==="PRESENT"&&to.contentSha256===source.contentSha256&&!o.row.pending&&!o.row.prepared&&same(r.baseline,o.row.baseline)&&o.row.baseline?.driveId===io.documentId&&o.row.baseline.driveVersion===now.d.version&&o.row.baseline.gitBlob===now.g.blob&&o.row.baseline.contentSha256===now.d.contentSha256&&io.receipt(r))return advance(o,"SYNC_"+side+"_"+n);
+   if(r&&r.kind==="EXCHANGE_READBACK"&&(!rich||r.nativeEvidenceSha256&&H(r.nativeEvidenceSha256)&&(!d2g?H(r.nativeStructureSha256):true))&&r.direction===side&&r.action===side+"_"+n+"_CANDIDATE"&&same(r.source,source)&&same(r.previousDestination,dest)&&same(r.destination,to)&&to.state==="PRESENT"&&to.contentSha256===source.contentSha256&&!o.row.pending&&!o.row.prepared&&same(r.baseline,o.row.baseline)&&o.row.baseline?.driveId===io.documentId&&o.row.baseline.driveVersion===now.d.version&&o.row.baseline.gitBlob===now.g.blob&&o.row.baseline.contentSha256===now.d.contentSha256&&io.receipt(r))return advance(o,"SYNC_"+side+"_"+n);
    const pending=o.row?.pending||o.row?.prepared;
    if(pending&&(pending.direction!==side||pending.action!==side+"_"+n+"_CANDIDATE"||!same(pending.source,source)||!same(pending.destination,dest)))return hold("SYNC_INTENT_CHANGED");
    if(!pending&&(!pairSame||now.rowHash!==expected.rowHash)||pending&&(!pairSame&&(!o.row.pending||to.contentSha256!==source.contentSha256)))return hold("SYNC_DESTINATION_CHANGED");
