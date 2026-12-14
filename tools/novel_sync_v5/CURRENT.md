@@ -85,5 +85,14 @@
 
 **唯一最新下一動作：** 作者已回報移除Full Delta單一觸發器，無需再要求操作；繼續既定V6工作區共同表示讀回、雙向候選執行器、CAS/journal及隔離驗證，完成活動引用與歷史相容入口。不要繼續修補舊Full Delta或重新安裝V5。正式遷移仍需所有舊writer實際停機排空、pending保全與新基線核驗；本輪未改執行碼、未搬移/刪除原稿、未停任何觸發器。
 
+## 十一、U1/U2 第五批：實際隔離雙向同步核心（2026-12-14）
+
+- [workspace_exchange.js](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/workspace_exchange.js) 已接入實際建置，重用pinned Git、owner-only media/export、mirror parent/list及NovelV5Store，實作精確共同表示、兩端缺席證據、持久intent、原件保全、CAS、receipt、操作身分恢復與衝突保全。只有隔離驗證契約，沒有正式GAS mutation adapter；失去回應不盲重試、內容相同不自行認領、自動刪除拒絕。
+- [CI 49311343710](https://github.com/Secileya/Novel/actions/runs/49311343710) job 151729424621成功：22項檢查，實際本地Git ref CAS及blob/sha256、磁碟checkpoint，3次實際隔離Git寫入、1次模擬Drive寫入、8個原件備份。新稿、BOM/CRLF、反向更新同ID、衝突、失去回應恢復及無循環測試通過。Drive及native保全見證為模擬，遠端及真實Drive寫入皆0。
+- 已依官方Drive API export MIME支援新增Markdown/text精確投影，保留相對路徑.md/.txt；原生版本的副本、結構、附件、修訂覆蓋證據是D2G門檻。隔離測試證明native Markdown投影可精確寫入實際本地Git，尚無真實native copy/export新驗收。禁止把投影當可逆完整Docs，native G2D須另驗revision-aware writer（官方Docs batchUpdate requiredRevisionId），未實作正式反向更新。
+- [整合CI 49311343706](https://github.com/Secileya/Novel/actions/runs/49311343706) offline job 151729462106成功、50模組、2392檢查（19 exchange）、22包測試，候選SHA256 `437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a`；family job 151729462627上次仍執行中，前一完整CI 49310812511兩job成功。程式/測試提交 `2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3`，開發交接 `05ed588eef2d81e2f54fa03adf60b90855bb2d08`。未部署，未變更舊排程；275搬移候選活動引用與相容導航本輪未修改。
+
+**唯一最新下一動作：** 將既有native preservation/evidence/transfer收據接到實際版本證據驗證，實作隔離雲端provider adapter（Git非強制ref CAS、Drive原子更新條件須實證、Docs requiredRevisionId及格式/附件保全；不能安全更新則保留原件與衝突）。以合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證冒稱雲端驗收。核對最新family CI；延續275搬移候選活動引用及歷史相容導航。U1/U2接合尚未完成。Full Delta作者回報已停；V5不再安裝，其他三舊觸發器保留至安全切換。現無實際GAS owner權限，不需作者現在操作。
+
 ## 歷史證據（非現行待辦）
 前版 CURRENT 完整原文與全部舊進度固定於 [重構前 main CURRENT](https://github.com/Secileya/Novel/blob/e592267d2836de2d0e3ebcc3dbe16079a13679f4/tools/novel_sync_v5/CURRENT.md)；[重構前開發交接](https://github.com/Secileya/Novel/blob/874c8b483c22cada3ff26020ecdc59acf9cffc9c/tools/novel_sync_v6/HANDOFF_CURRENT.md) 及原台帳保留。舊施工指令不再生效，不刪 Git 歷史。
