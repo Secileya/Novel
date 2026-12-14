@@ -59,7 +59,7 @@
 - Git 反向：forward_git 的 updateOnly 及 placement 的 managed baseline 更新確實存在，要求舊 blob/head/CAS；私有起動配置的 publicWritesEnabled 與 git.enabled 為 false，公開寫入須另有核定。不可把測試成功當成正式雙向已開通。
 - Runtime 支援 18 lane，包含 INVENTORY、LEGACY、DRIVE、MIRROR、GITHUB_READING、NATIVE、NATIVE_READING、ROUTE_NATIVE_READING、READING_ENTRY、AUDIT、BYTE_AUDIT、FRESH_COVERAGE、REVERSE_MATCH、SHARED_INVENTORY、SHARED_VISIBILITY、SHARED_PRESERVATION、SHARED_COVERAGE、FAMILY_GENERATION；核定 private start 的實際 lane 清單較窄，部分依綁定條件啟用，不能把支援清單視為全部啟動。
 - 安裝：novelV6StartPreparedPrivateMigration 驗證 discovery binding，匯入歷史、核定 carrier、封存與 acceptance fixture、provision、seal、activate、schedule。完成後再次 start 不應重新做 fresh install。需確認同一專案 Code.gs 更新、checkpoint schema/route/rollback 相容性。
-- B07/B08：源碼中的每日邏輯預算 1 小時、每 tick 預留 120000ms，最多 30 tick/日；目前 5 分鐘 interval、每 tick 一 lane、部分批次上限 4。這是程式本身的上限，不是 Google 官方配額或實際效能。下一步用實際 scheduler 與全部 lane 的工作量計數驗證延遲／追趕目標，不先假設足夠。
+- B07/B08：每日邏輯預算1小時、每tick預留120000ms，完成後結算 max(10000,elapsed+5000)ms；30只是不結算的全額預留上限，並非正常完成tick上限。實際13 lane、5分鐘固定配置的 CI 49266918346 模擬：零耗時65分鐘、backlog75分鐘；30秒耗時只執行100 tick，阻擋188 tick。五個情境均未達延遲門檻。見 audit_scheduler_capacity08.cjs；尚未修改scheduler，未實測provider。
 - B11：library/byte audit、fresh index/coverage 已存在；私人 V3 清冊不是 V6 認可工作或完成證據。現有批次 size 4、上限 8，實際新資料要走已核定 scope、位置及逐項讀回。
 - B06：notice 為私人持久收件匣，不是 email/webhook；需核對使用者能否實際取得通知。B10：來源完整重組、實際瀏覽器已通過；尚需真實雲端入口與獨立 AI 檢索。
 - B04：family_generation 對應 pinned master、分卷、索引的同代核驗及位置；實際本地 Git 並行發布候選已通過；現行 main 在最新 CI 快照由既有流程恢復一致，候選重試發布器沒有寫入 main。
