@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 isolated fixture orchestration and native safe update completion; W2/W3 automation, independent family generation gate",
-    "next": "U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。"
+    "focus": "U1/U2 W1 isolated fixture bootstrap and end-to-end runner verification; W2/W3 automation; family Git generation fixed, live reading pending",
+    "next": "U1/U2：W1已新增並接入owner-sealed隔離fixture fence、合成內容限制、原生copy專用唯讀入口、同一ScriptLock內的分批原生保全/證據/transfer及雙向exchange runner；52模組2451離線檢查通過。優先實作可執行的安全bootstrap（獨立合成根/資料夾/原生Docs/validation ref、建立意圖/精確讀回、owner grant與CREATED_AND_READ_BACK密封收據），補runner整體與失敗恢復測試、實際雲端呼叫預算；其後新native、rich Markdown及原始格式反向CAS，不能安全處理保留原件與衝突。W2自動接管及W3批次整治/活動引用/歷史固定入口並行；不逐條人工審核。家庭分卷已以既有驗證過的publisher三檔範圍修復main競爭問題，29卷+導航+267索引、5歷史卷於固定main完整Git驗證通過；Drive閱讀與真實AI驗收仍未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3869,7 +3869,8 @@
             "latestRun": 49317956849,
             "latestJob": 151753022075,
             "latestStatus": "failure",
-            "disposition": "Independent main generation mismatch, exact affected volumes/cause not yet established. Do not overwrite concurrent author changes; batch diagnose/repair generator outputs against newest master, index and pinned tree via CAS. Remains release blocker; continue W1/W2/W3."
+            "disposition": "Historical failures retained. Root cause and actual main scoped repair in workspaceFixture/familyGenerationRepair evidence; exact pinned main audit now success, Drive/AI acceptance still pending.",
+            "currentStatus": "PINNED_GIT_GENERATION_REPAIRED_DRIVE_PENDING"
           },
           "limits": [
             "No actual Google/GitHub cloud fixture mutation, deployment, authorization, triggers, author content or migration changed.",
@@ -3883,6 +3884,70 @@
             "https://docs.github.com/en/rest/git/refs",
             "https://docs.github.com/en/rest/git/trees"
           ]
+        },
+        "workspaceFixture": {
+          "date": "2026-12-14",
+          "commits": [
+            "3456ee852d464799abfeb1202cb9edba8682194f",
+            "6c6b178d62f0448f37ac65fe92da0fce0f344606"
+          ],
+          "implementation": "tools/novel_sync_v6/workspace_fixture.js",
+          "entry": "novelV6WorkspaceFixtureStep",
+          "tests": {
+            "focused": 24,
+            "modules": 52,
+            "totalWithAdapters": 2451,
+            "offlineRun": 49324186962,
+            "offlineJob": 151775387894,
+            "offlineStatus": "success",
+            "familyJob": 151775388611,
+            "familyStatus": "success"
+          },
+          "capabilities": [
+            "schema 2 owner-sealed exact layout and source identity, owner-only full listing, synthetic text hashes, bootstrap proof requirement",
+            "read-only native copy identity from verified witness; no copy write authority",
+            "GAS runner composes actual existing evidence preparation, private versions and exchange under one outer ScriptLock; bounded one-task prep, pending recovery before prep"
+          ],
+          "limits": [
+            "No actual owner grant or bootstrap creation receipt; bootstrap mutation/setup not implemented",
+            "Focused tests exercise pure fence and task selection, integrated offline compile/test; full GAS runner not live and not yet mocked end-to-end",
+            "Native creation/rich Markdown/raw G2D pending; repeated provider scope and evidence checks need real budget validation; no production writes or activation"
+          ]
+        },
+        "familyGenerationRepair": {
+          "date": "2026-12-14",
+          "rootCause": "existing publisher non-fast-forward rejection after author main advancement; generation itself succeeded",
+          "failedPublisher": {
+            "run": 49311654350,
+            "initialJob": 151730586590,
+            "retryJob": 151769502930
+          },
+          "scope": "Three public engineering files only; no full V6 release or PR merge, no master changes",
+          "publisherCommit": "dd0bbb834b1d197466bcb8af8024696d6bffce1a",
+          "parent": "5162d76a2c6e6911d118d9f7dd37fcdd9ac0e591",
+          "generationCommit": "521291e7a1a5b82a501e73876389a2613b952b43",
+          "indexCommit": "1a7877b1c00c9d137c61a230af17efbb98bbb718",
+          "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+          "masterBytes": 1653365,
+          "generatedFiles": 30,
+          "volumes": 29,
+          "indexFiles": 267,
+          "historicalVolumesUnchanged": 5,
+          "sourceTreeSha": "030630a0f94a31c04fc2ce35d9cb2c8f71d509a2",
+          "indexBlob": "f1774663ea73c25c7cba6758762d0af674f96ae6",
+          "publisherRun": 49323817186,
+          "publisherStatus": "PUBLISHED",
+          "repeatRun": 49323817205,
+          "repeatStatus": "CURRENT",
+          "exactGitAudit": {
+            "run": 49324186962,
+            "job": 151775388611,
+            "conclusion": "success",
+            "pinned": "1a7877b1c00c9d137c61a230af17efbb98bbb718"
+          },
+          "latestCheckedMain": "1a7877b1c00c9d137c61a230af17efbb98bbb718",
+          "familyDeltaAfterVerified": [],
+          "driveVerified": false
         }
       }
     },
@@ -4573,8 +4638,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作",
-        "remaining": "實際隔離fixture bootstrap/runner與owner scope、原生保全準備及私人副本讀取接線、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試",
+        "remaining": "可執行owner封存bootstrap與原生建立讀回收據、runner端到端回歸與真實預算、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime及授權、真實雲端驗收",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -4618,8 +4683,8 @@
         "phase": "U3/U4",
         "name": "ChatGPT與Gemini真實使用",
         "status": "NOT_PASSED",
-        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字",
-        "remaining": "真實AI讀取/保存/索引/家庭全文與閱讀驗收；新main閱讀分卷GENERATION_BYTES_MISMATCH先批次定位/修復，保留作者最新改動",
+        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字；main現行家庭publisher競爭根因修復，固定main 29卷+導航、267索引與歷史五卷Git驗證通過",
+        "remaining": "真實AI讀取/保存/索引/家庭全文與Drive閱讀驗收；依最新main差分補核，不能用Git生成通過替代Drive/AI驗收",
         "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替"
       },
       {

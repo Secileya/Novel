@@ -11,9 +11,9 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方現行控制台及本台帳 `workspaceRebase.workPackages`、`executionMode.next` 為準；下方歷史批次內的下一動作一律不是現行命令。最新已驗源碼 `7b3e15a835067604c01d3639819c698fb04869f9`；CI 49317956849 offline 成功、2427檢查（17 provider、11 witness、7 composition）、22包測試、51模組；family job 151753022075 最新 failure，先前兩次GENERATION_BYTES_MISMATCH仍為發布阻塞。未正式部署/雲端雙向驗收。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方現行控制台及本台帳 workPackages、executionMode.next 為準。最新已驗源碼 `6c6b178d62f0448f37ac65fe92da0fce0f344606`，CI 49324186962 offline及family-chain均成功，52模組2451檢查；家庭Git生成阻塞已在固定main修復，Drive與AI驗收尚未通過。未正式部署/雲端雙向驗收。
 
-**唯一下一動作：** U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。
+**唯一下一動作：** U1/U2：W1已新增並接入owner-sealed隔離fixture fence、合成內容限制、原生copy專用唯讀入口、同一ScriptLock內的分批原生保全/證據/transfer及雙向exchange runner；52模組2451離線檢查通過。優先實作可執行的安全bootstrap（獨立合成根/資料夾/原生Docs/validation ref、建立意圖/精確讀回、owner grant與CREATED_AND_READ_BACK密封收據），補runner整體與失敗恢復測試、實際雲端呼叫預算；其後新native、rich Markdown及原始格式反向CAS，不能安全處理保留原件與衝突。W2自動接管及W3批次整治/活動引用/歷史固定入口並行；不逐條人工審核。家庭分卷已以既有驗證過的publisher三檔範圍修復main競爭問題，29卷+導航+267索引、5歷史卷於固定main完整Git驗證通過；Drive閱讀與真實AI驗收仍未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。
 
 ### 自動化優先與接手責任
 - 數千檔、引用與測試是程式批次資料規模，不是人工待辦。先寫可重跑工具、同因同類批次修正、只深入真正語義/權限/完整性例外。不得為歷史連結數清零阻塞同步引擎；活動缺漏及不明差異仍須在受影響遷移及最終驗收前解決或有合法可追溯處置。
@@ -21,12 +21,12 @@
 - 不開V7、不復舊S3、不造平行交接、不盲改/刪/公開、不提前切換。真正帳號權限操作集中最後。詳見 main CURRENT 與 `workspaceRebase.executionProtocol`。
 
 ### 現行四階段與七個交付包
-- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：實際隔離fixture bootstrap/runner與owner scope、原生保全準備及私人副本讀取接線、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
+- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：owner-sealed fixture runner已接線；尚需可執行bootstrap與建立收據、runner實際端到端回歸、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
 - W2｜工作區自動管理（U2；PARTIAL）：自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴。退出：可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定。
 - W3｜GitHub與Drive批次整治工具（U1/U2；PARTIAL）：舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊。退出：以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置。
 - W4｜真實雲端隔離驗收（U3；NOT_PASSED）：原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓。退出：真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動。
 - W5｜正式資料整理與遷移（U3；NOT_APPLIED）：釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引。退出：已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾。
-- W6｜ChatGPT與Gemini真實使用（U3/U4；NOT_PASSED）：真實AI讀取/保存/索引/家庭全文與閱讀驗收；新main閱讀分卷GENERATION_BYTES_MISMATCH先批次定位/修復，保留作者最新改動。退出：實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替。
+- W6｜ChatGPT與Gemini真實使用（U3/U4；NOT_PASSED）：真實AI讀取/保存/索引/家庭全文與閱讀驗收；固定main分卷生成阻塞已修復；需Drive實際分卷與AI全文閱讀驗收，保留作者最新改動。退出：實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替。
 - W7｜正式發布、一次原地部署、切換（U4；NOT_RELEASED）：正式main發布清冊、完整部署包/自動初始化、作者必要OAuth及同一V6專案原地更新、live source/trigger讀回、全庫驗收、唯一writer切換及舊系統退役。退出：所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證。
 
 - U1｜統一工作區契約與全庫整治的可執行遷移設計：固定最新 main/Drive 清冊，沿用舊盤點並補差；建立全庫分類、來源ID/版本、舊→新路徑及引用圖、去重/歷史保全與原件讀回方案；以實際資料選定可寫同路徑、native 對應、規則入口及授權模型，產出可執行 dry-run 與回滾清冊，明確驗證不可覆蓋的範圍。
@@ -78,6 +78,10 @@
 - 重用既有copy/evidence/transfer的密封journal及讀回，原生保全見證綁定來源ID、版本、結構、匯出雜湊、可取得修訂與私有原件；11項測試使用既有實際程式、模擬provider，缺件/版本/篡改/撤權均阻止。不是實際雲端原件驗收。
 - Docs requiredRevisionId同ID純文字範圍patch、精確讀回、durable dispatch收據及既有私有版本快照接上exchange；17 provider、7 composition檢查通過。富格式、多tab、圖片、非字面Markdown等暫hold，未做安全新native建立/原始Drive G2D CAS；不默默重建。失去回應未有操作收據不能認領。實際runner/owner fixture配置尚未接通。
 - [CI 49317956849](https://github.com/Secileya/Novel/actions/runs/49317956849) offline 151753022636成功，51模組、2427整合檢查、22包測試；SHA256 `21937ebbda995518d6951d98c30fc351a5a6543e735c52aeba59b88422b08b55`。源碼提交 `7b3e15a835067604c01d3639819c698fb04869f9`；前一實際本地Git回歸49316625721成功。family鏈近期於兩個固定main因GENERATION_BYTES_MISMATCH失敗，最新job 151753022075 failure；不得沿用舊全綠結論。需批次診斷/修復最新主檔分卷與索引，保留同時新增的作者內容。未進行正式寫入、遷移、部署或排程改動。W3未推進。
+
+## 歷史批次證據｜W1 fixture runner 與家庭生成根因修復（2026-12-14）
+- W1 [workspace_fixture.js](workspace_fixture.js) 與 provider 已接入實際52模組建置：schema 2 owner grant/fixture seal、獨立根與完整祖先、明確fixture Docs ID/名稱/路徑、owner-only/完整列表、固定合成文字SHA256、grant變更/trigger拒絕；私人native copy僅允許綁定已核驗copy receipt的專用唯讀取得。新增 `novelV6WorkspaceFixtureStep`，在同一實際ScriptLock內重用native copy、structure、revision index/export、DOCX transfer、私有兩版快照與exchange；每次準備缺少的一個證據項，已存在pending先復查不盲重試。程式固定提交 `6c6b178d62f0448f37ac65fe92da0fce0f344606`（前一批 `3456ee852d464799abfeb1202cb9edba8682194f`）。24焦點fence/task測試、[CI 49324186962](https://github.com/Secileya/Novel/actions/runs/49324186962) offline job 151775387894成功、52模組2451檢查；實際runner函式已入build，但完整GAS provider orchestration未live執行；缺真正bootstrap建立及密封CREATED_AND_READ_BACK收據，無法宣告可直接實測。富格式、新native、raw G2D CAS未完成。須驗證真實Docs格式及重複scope讀回預算，不能以mock冒稱雲端驗收。
+- 家庭阻塞實際根因：main舊publisher成功生成master blob `87aad4f54241634654ca3990817206eb1e874123` 但並行作者提交導致非fast-forward push被拒（49311654350 job 151730586590，重新執行job 151769502930亦失敗）。已用CAS在最新main `5162d76a2c6e6911d118d9f7dd37fcdd9ac0e591` 僅發布先前實證通過的 `publish_family_generation.py` 與兩個既有publisher workflow，共3檔，提交 `dd0bbb834b1d197466bcb8af8024696d6bffce1a`；不合併整個PR或開發分支。既有排程/權限範圍不擴大，遇main前進重新生成而非rebase舊產物。實際 [publisher 49323817186](https://github.com/Secileya/Novel/actions/runs/49323817186) 成功發布 `521291e7a1a5b82a501e73876389a2613b952b43`（30生成檔）與 `1a7877b1c00c9d137c61a230af17efbb98bbb718`（1索引檔）；另一 [publisher 49323817205](https://github.com/Secileya/Novel/actions/runs/49323817205) 已重跑CURRENT。三個提交實際diff僅3工程、30生成、1索引，主檔未改。CI 49324186962 family-chain job 151775388611成功：1,653,365 bytes精確重構、29卷+導航、267索引、歷史5卷不變；同run實際本地Git競爭回歸2次嘗試通過。固定main完整family-chain通過，最新HEAD未見家庭相關差分。尚未驗Drive分卷及Gemini真實讀取，W6仍NOT_PASSED；不把此main局部修復當V6正式發布。
 
 ## 可重用基線（不是新架構驗收）
 - 固定舊候選 874c8b483c22cada3ff26020ecdc59acf9cffc9c，CI 49280112434 兩 job 成功，48模組／2356回歸／22包測試／13升級mock；Code.gs SHA256 0be589dc143796f52720933df165bad79419ec33a3ce0bff19e00259ef4c44f1。家庭 main 219a8ca2… 29卷、260索引、舊五冊通過，Drive未驗收。PR #29 歷史上未合併，後續以現況核對。
