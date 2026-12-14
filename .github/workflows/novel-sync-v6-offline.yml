@@ -32,10 +32,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Read-only candidate checkout
+        id: candidate_checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Read-only production source checkout
+        id: production_checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: main
@@ -48,8 +50,11 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/audit_family_generation.py production-source
           node tools/novel_sync_v6/audit_family_runtime04.cjs production-source
       - name: Reconstruct real large original from exact verified ranges
+        if: ${{ !cancelled() && steps.candidate_checkout.outcome == 'success' && steps.production_checkout.outcome == 'success' }}
         run: node tools/novel_sync_v6/restore_range_archive.cjs --self-test production-source
       - name: Verify exact private reading pages from four real source categories
+        if: ${{ !cancelled() && steps.candidate_checkout.outcome == 'success' && steps.production_checkout.outcome == 'success' }}
         run: node tools/novel_sync_v6/audit_real_reading10.cjs production-source
       - name: Real browser layout smoke on desktop and mobile
+        if: ${{ !cancelled() && steps.candidate_checkout.outcome == 'success' && steps.production_checkout.outcome == 'success' }}
         run: node tools/novel_sync_v6/audit_browser_reading10.cjs production-source
