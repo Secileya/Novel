@@ -161,8 +161,23 @@ function createV6Placement(){
     const known=typeof io.mirrorPathKnown==="function"?io.mirrorPathKnown(s.path):null;
     if(known?.kind==="LEGACY_PATH_HINT"&&(known.objectId!==loc.meta.id||known.legacyBlob!==s.blob))return adoptLegacyAlias(io,b,s,ctrl,known,loc);
     if(known?.kind==="MIRROR_PATH_OBSERVED"&&(known.id!==loc.meta.id||known.parentId&&known.parentId!==loc.parentId))return result("MIRROR_IDENTITY_REVIEW");
-    if(!known){const key=intentKey(),j=io.getIntent(key);if(j&&(!validIntent(j,key)||!mirrorIntentOwns(io,b,j,loc)))return result("MIRROR_INTENT_IDENTITY_REVIEW");
-     if(!j&&typeof io.mirrorPathHistory==="function"){const h=io.mirrorPathHistory(s.path);if(h?.kind==="LEGACY_MIRROR_INTENT"&&h.objectId!==loc.meta.id)return result("MIRROR_INTENT_IDENTITY_REVIEW");}}
+    if(!known){
+     const key=intentKey(),j=io.getIntent(key),h=typeof io.mirrorPathHistory==="function"?io.mirrorPathHistory(s.path):null;
+     if(h?.kind==="MIRROR_HISTORY_CONFLICT")return result("MIRROR_INTENT_IDENTITY_REVIEW");
+     if(j&&(!validIntent(j,key)||!mirrorIntentOwns(io,b,j,loc)))return result("MIRROR_INTENT_IDENTITY_REVIEW");
+     if(h?.kind==="LEGACY_MIRROR_INTENT"){
+      if(h.objectId!==loc.meta.id||h.parentId!==loc.parentId||!Array.isArray(h.claims)||!h.claims.length)return result("MIRROR_INTENT_IDENTITY_REVIEW");
+      // The old source blob may have advanced since a lost response.
+      // Recover only the actual original identity, not just matching bytes.
+      for(const claim of h.claims){
+       const prior=io.getIntent(claim.intentKey);
+       if(!prior||claim.objectId!==loc.meta.id||claim.parentId!==loc.parentId)return result("MIRROR_INTENT_IDENTITY_REVIEW");
+       if(claim.adjacent){
+        if(prior.operation!=="G2D_VERSION_CREATE"||prior.originalPath!==s.path||prior.originalId!==loc.meta.id||prior.parentId!==loc.parentId)return result("MIRROR_INTENT_IDENTITY_REVIEW");
+       }else if(prior.path!==s.path||!mirrorIntentOwns(io,b,prior,loc))return result("MIRROR_INTENT_IDENTITY_REVIEW");
+      }
+     }
+    }
     const receipt=loc.meta.mime===s.mime&&!loc.meta.mime.startsWith("application/vnd.google-apps.")?verifiedDrive(io,b,s,loc):null;
     if(known?.kind==="LEGACY_PATH_HINT"){
      if(!receipt)return result("LEGACY_RAW_OR_FORMAT_REVIEW");
@@ -172,15 +187,22 @@ function createV6Placement(){
     return receipt?result(io.currentGitBlob(s.path)===s.blob&&JSON.stringify(ctrl)===JSON.stringify(io.control(s.path))?"CORRECT_LOCATION_VERIFIED":"HISTORICAL_VERSION_VERIFIED",{receipt}):preserveMirrorVersion(io,b,s,r,ctrl,loc);
    }
    if(loc.status!=="ABSENT")return result(loc.status);
-   if(typeof io.mirrorPathHistory==="function"&&io.mirrorPathHistory(s.path))return result("MIRROR_ORIGINAL_MISSING_REVIEW");
+   const key=intentKey();
+   let j=io.getIntent(key);
+   const history=typeof io.mirrorPathHistory==="function"?io.mirrorPathHistory(s.path):null;
+   // A durable reservation alone does not mean a provider call occurred.
+   // Resume only a single identical V2 intent with no dispatch; all older,
+   // advanced-source or conflicting path histories remain held.
+   if(history){
+    const recover=history.kind==="LEGACY_MIRROR_INTENT"&&Array.isArray(history.claims)&&history.claims.length===1&&history.claims[0].adjacent===false&&history.intentKey===key&&history.objectId===j?.objectId&&history.parentId===loc.parentId&&validIntent(j,key)&&j.dispatchProtocol===2;
+    if(!recover)return result("MIRROR_ORIGINAL_MISSING_REVIEW");
+   }
    if(typeof io.getMirrorVersion==="function"){
     const priorKey=io.digestText(canonical(["G2D_VERSION",b.rootId,b.mirrorId,s.path,s.blob,s.sha256,s.mime]));
     if(!h64(priorKey))throw Error("V6_MIRROR_VERSION_KEY");
     const prior=io.getIntent(priorKey);
     if(prior&&prior.operation==="G2D_VERSION_CREATE"&&prior.originalPath===s.path&&prior.blob===s.blob||io.getMirrorVersion(priorKey))return result("MIRROR_ORIGINAL_MISSING_REVIEW");
    }
-   const key=intentKey();
-   let j=io.getIntent(key);
    if(j){
     if(!validIntent(j,key))throw Error("V6_PLACEMENT_INTENT_MISMATCH");
     if(io.meta(j.objectId))return result("INTENT_OBJECT_NOT_AT_EXPECTED_LOCATION");
@@ -400,6 +422,9 @@ function runV6PlacementTests(make,scopeAuthority){
  test("source advanced before write",()=>{let f=fixture();f.current="e".repeat(40);return E.gitToDrive(f.io,b,s).status==="SOURCE_ADVANCED";});
  test("lost response no duplicate",()=>{let f=fixture(),c=f.io.createOnly;f.io.createOnly=(...x)=>{c(...x);throw Error("lost");};let yes=fail(()=>E.gitToDrive(f.io,b,s));f.io.createOnly=c;return yes&&E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===1;});
  test("intent moved cannot recreate",()=>{let f=fixture();f.io.createOnly=(j)=>{f.add(j.objectId,"p");throw Error("lost");};fail(()=>E.gitToDrive(f.io,b,s));return E.gitToDrive(f.io,b,s).status==="INTENT_OBJECT_NOT_AT_EXPECTED_LOCATION";});
+ test("durable undispatched ordinary reservation can resume after quota stop",()=>{let f=fixture(),reserve=f.io.reserve;f.io.reserve=()=>{throw Error("quota");};if(!fail(()=>E.gitToDrive(f.io,b,s)))return false;const j=[...f.journal.values()][0];f.io.mirrorPathHistory=()=>({kind:"LEGACY_MIRROR_INTENT",path:j.path,objectId:j.objectId,parentId:j.parentId,intentKey:j.key,claims:[{objectId:j.objectId,parentId:j.parentId,intentKey:j.key,adjacent:false}]});f.io.reserve=reserve;return E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&f.alloc===1&&f.writes===1;});
+ test("ambiguous path history blocks even an exact existing file",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathHistory=()=>({kind:"MIRROR_HISTORY_CONFLICT",path:s.path});return E.gitToDrive(f.io,b,s).status==="MIRROR_INTENT_IDENTITY_REVIEW"&&f.writes===0;});
+ test("prior original intent marker cannot disappear after source advance",()=>{let f=fixture(),create=f.io.createOnly;f.io.createOnly=(j,...a)=>{create(j,...a);throw Error("lost");};if(!fail(()=>E.gitToDrive(f.io,b,s)))return false;const j=[...f.journal.values()].find(v=>v.dispatchProtocol===2);f.io.createOnly=create;f.io.mirrorPathHistory=()=>({kind:"LEGACY_MIRROR_INTENT",path:j.path,objectId:j.objectId,parentId:j.parentId,intentKey:j.key,claims:[{objectId:j.objectId,parentId:j.parentId,intentKey:j.key,adjacent:false}]});delete f.items[j.objectId].appProperties;const next={...s,blob:"e".repeat(40),sha256:"f".repeat(64)};f.current=next.blob;f.io.control=()=>({...next,privateMirrorApproved:true});f.io.readPinnedGit=()=>({bytes:[1,2,3,4]});return E.gitToDrive(f.io,b,next).status==="MIRROR_INTENT_IDENTITY_REVIEW"&&f.writes===1;});
  test("ordinary missing after ambiguous creation held",()=>{let f=fixture(),create=f.io.createOnly;f.io.createOnly=(j,...a)=>{create(j,...a);delete f.items[j.objectId];throw Error("lost");};if(!fail(()=>E.gitToDrive(f.io,b,s)))return false;f.io.createOnly=create;return E.gitToDrive(f.io,b,s).status==="MIRROR_DISPATCH_UNCERTAIN_REVIEW"&&f.writes===1;});
  test("ordinary exact replacement after lost response held",()=>{let f=fixture(),create=f.io.createOnly;f.io.createOnly=(j,...a)=>{create(j,...a);delete f.items[j.objectId];f.add("foreign","chap");throw Error("lost");};if(!fail(()=>E.gitToDrive(f.io,b,s)))return false;f.io.createOnly=create;return E.gitToDrive(f.io,b,s).status==="MIRROR_INTENT_IDENTITY_REVIEW"&&f.writes===1;});
  test("ordinary same ID without ownership markers held",()=>{let f=fixture(),create=f.io.createOnly;f.io.createOnly=(j,...a)=>{create(j,...a);delete f.items[j.objectId].appProperties;throw Error("lost");};if(!fail(()=>E.gitToDrive(f.io,b,s)))return false;f.io.createOnly=create;return E.gitToDrive(f.io,b,s).status==="MIRROR_INTENT_IDENTITY_REVIEW"&&f.writes===1;});
