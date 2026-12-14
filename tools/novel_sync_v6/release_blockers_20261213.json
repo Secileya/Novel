@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 literal staged acceptance and local Git recovery verified; implement new native creation, rich preservation and raw reverse CAS; expand acceptance; W2/W3",
-    "next": "U1/U2：W1已完成owner持久初始化、合成fixture、PREPARED→PENDING→獨立讀回分段與12階段自動驗收（兩方向、同ID、三次no-op、雙方衝突原件保全與重跑）。實際本地Git＋檔案持久日誌＋模擬Docs通過12階段32次呼叫、4次Git ref寫入、3次Docs修訂、7份私人快照；54模組2554整合離線檢查及家庭Git鏈通過。下一批優先安全實作Git新增檔→新native Docs建立、rich Markdown可保真雙向編輯、RAW_BYTES反向CAS（先驗證實際provider原子條件，無可靠條件則保留兩份與hold；不猜測If-Match有效），並擴展驗收場景至新增文件/作品、富格式/圖片及原始位元組。W2工作區自動接管及W3批次整治/活動引用/歷史入口並行；不逐條人工審核。合成文字runner現已接線但GAS真實原生copy/revision/保全服務、完整呼叫預算、延遲與W4尚待live隔離驗收；不以mock或本地Git代替。家庭Git分卷已修復，Drive及真實AI閱讀未通過。Full Delta作者回報停用，其他三舊排程暫留；無正式發布/遷移/部署，無需作者現在操作。"
+    "focus": "U1/U2 W1 native/raw create and bounded rich same-ID writer; synthetic new project three-format import/hold; next rich live runner and W2 actual discovery/routing, W3 batch migration",
+    "next": "U1/U2：W1已完成owner持久初始化、PREPARED/PENDING/readback與原12階段純文字驗收；本批已接合native新建匯入／RAW_BYTES預留ID新建、另立合成新作根與validation ref的TXT、富Markdown、PNG三格式自動建立及不具可靠CAS時的raw反向雙版本保全，並完成既有同ID標題/粗斜體有限子集文字修訂的revision CAS與顯式／繼承格式讀回。57模組2602整合離線檢查通過。下一批先接合新作場景中富Markdown既有文件的真正native copy/structure/revision/transfer保全→同ID雙向修訂（現只有adapter及模擬writer測試，GAS new project update刻意未開）；擴充表格、連結、清單、內嵌圖/附件等不破壞原件的範圍與驗收，RAW_BYTES反向同ID覆寫保持禁用，除非可靠官方原子條件與隔離真實競爭驗收俱備；否則保全原稿、Git新版本與明確例外，不擅自以HTTP If-Match推定CAS。並行推進W2正式scope新作/目錄自動納管、完整分頁全Drive/共享增量、去除auto02正常路由及W3批次整治/活動引用/歷史入口，不能用合成專案建立代替正式接管。GAS新作建置、實際native copy/revision/轉換/私人持久I/O、真實預算/延遲及W4皆待live隔離驗收；W5/W7未執行，家庭Git鏈修復且精確驗證，W6 Drive及AI閱讀尚未通過。Full Delta作者回報停用，其他三舊排程暫留，無需作者現在操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4128,6 +4128,103 @@
             "new native/rich/RAW_BYTES reverse and W2/W3 still partial",
             "W4/W5/W6/W7 not accepted or released"
           ]
+        },
+        "workspaceNewProject": {
+          "date": "2026-12-15",
+          "commits": [
+            "5df8c65ce17d9d51114e3f58fb2f4bd4433ad0c9",
+            "387eeaff78fad12d4fc0636e99a9b3496c3a21b8",
+            "640a51893307ce4a3814b3bb4c5c148b3b064543",
+            "f7f95757f6d803ab686e34b75c8eb0a75b97fbf5",
+            "3b82efa1373dfda332b12c65902df2eee6736753",
+            "eda21afc67a40df22f1472b69e56757e87f1e54c"
+          ],
+          "entry": "novelV6WorkspaceNewProject",
+          "step": "novelV6WorkspaceNewProjectStep",
+          "source": "eda21afc67a40df22f1472b69e56757e87f1e54c",
+          "CI": {
+            "run": 49339808755,
+            "offline": {
+              "job": 151831611210,
+              "status": "completed",
+              "conclusion": "success",
+              "checks": 2602
+            },
+            "family": {
+              "job": 151831610598,
+              "status": "completed",
+              "conclusion": "success",
+              "audit": {
+                "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+                "commit": "74598b331174ed2ea615ef5aa1b2289984e09abf",
+                "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+                "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+                "masterBytes": 1653365,
+                "volumes": 29,
+                "generatedFiles": 30,
+                "indexFiles": 267,
+                "historicalVolumesUnchanged": 5,
+                "indexBlob": "f1774663ea73c25c7cba6758762d0af674f96ae6",
+                "maxVolumeBytes": 68510
+              }
+            }
+          },
+          "modules": 57,
+          "tests": {
+            "total": 2602,
+            "richMarkdown": 20,
+            "driveCreate": 12,
+            "newProject": 16
+          },
+          "priorCI": {
+            "run": 49339353134,
+            "offlineJob": 151829938238,
+            "offline": "success",
+            "total": 2593,
+            "familyJob": 151829939087,
+            "family": "success",
+            "localRun": 49339353336,
+            "localJob": 151829939760,
+            "local": "success"
+          },
+          "mock": {
+            "folders": 3,
+            "nativeCreates": 2,
+            "rawCreates": 1,
+            "gitRefWrites": 4,
+            "privateSnapshots": 5,
+            "actualDriveWrites": 0,
+            "remoteFixtureWrites": 0,
+            "profiles": [
+              "DOC_TEXT_V1",
+              "DOC_MARKDOWN_V1",
+              "RAW_BYTES"
+            ],
+            "rawReverse": "RAW_REVERSE_HELD_WITH_PRIVATE_VERSIONS"
+          },
+          "capabilities": [
+            "native import only if importFormats advertises, exact export and native structure proof, unique tagged create receipt, no blind retry",
+            "raw/folder reserved IDs safe replay after proven absence",
+            "rich bounded same-ID requiredRevisionId and exact inherited/explicit run/heading/global style readback",
+            "separate synthetic new project and ref with three independent slots and persistent setup/seed/import/hold",
+            "raw reverse without documented media CAS preserves both byte versions without updating existing Drive file",
+            "completed scenario rechecks immutable receipts and snapshot bytes"
+          ],
+          "limits": [
+            "no real GAS/Drive/remote fixture execution or W4",
+            "new project rich existing same-ID update runner intentionally not enabled; adapter only tested against mock",
+            "formatting subset excludes table/link/list/embedded image and arbitrary reformat; actual import/export normalization can hold",
+            "RAW_BYTES same-ID update not implemented without proven atomic precondition; hold verified in mock",
+            "W2 official workspace management still partial, W3 unchanged"
+          ],
+          "references": [
+            "https://developers.google.com/workspace/drive/api/guides/manage-uploads",
+            "https://developers.google.com/workspace/drive/api/guides/create-file",
+            "https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update",
+            "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate",
+            "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request",
+            "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents"
+          ]
         }
       }
     },
@@ -4818,8 +4915,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查",
-        "remaining": "新native建立、rich Markdown保真雙向、RAW_BYTES反向CAS、擴展新文件/新作/富格式/圖片/原始位元組驗收、正式工作區runtime及授權、GAS真實native copy/revision/私人持久I/O/預算/延遲與live W4驗收",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查",
+        "remaining": "新作rich既有文件live保全/修訂runner及雙向場景、清單/表格/連結/內嵌圖/其他格式保真、RAW_BYTES可靠原子條件及真實競爭證據或正式保全例外方案、正式工作區runtime與授權、真實GAS/Drive保全/配額/延遲與W4",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -4827,7 +4924,7 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區",
         "remaining": "自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
