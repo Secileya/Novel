@@ -180,9 +180,9 @@ function createV6WorkspaceExchange(core,io){
       const saved=prior?.key===k2?io.verifyPreserved?.(k2,obs.d,obs.g):io.preserveBoth(k2,obs.d,obs.g);
       if(!saved?.verified||saved.key!==k2||saved.driveSha256!==obs.d.contentSha256||saved.gitSha256!==obs.g.contentSha256)return hold("NATIVE_REVERSE_PRESERVATION_UNVERIFIED");
       const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
-      const r={kind:"NATIVE_REVERSE_HOLD",key:k2,drive:clean(obs.d),git:clean(obs.g),reason:review.reason,nativeEvidenceSha256,nativeOriginalVerified:!!nativeEvidenceSha256};
+      const r={kind:"NATIVE_REVERSE_HOLD",key:k2,drive:clean(obs.d),git:clean(obs.g),reason:review.reason,nativeEvidenceSha256,nativeOriginalVerified:!!nativeEvidenceSha256,originalUploadBytesVerified:false,fullProviderHistoryVerified:false,coverage:nativeEvidenceSha256&&w.coverage?{renderedImages:w.coverage.renderedImages,listedRevisionExports:w.coverage.listedRevisionExports,revisionIndexApiPagesComplete:w.coverage.revisionIndexApiPagesComplete===true}:null};
       if(!prior||C(prior)!==C(r))persist({...row,bindingKey:k,baseline:row?.baseline||null,nativeReverseHold:r},r);
-      return result("NATIVE_REVERSE_HELD_WITH_PRIVATE_VERSIONS",{reason:review.reason,nativeOriginalVerified:!!nativeEvidenceSha256});
+      return result("NATIVE_REVERSE_HELD_WITH_PRIVATE_VERSIONS",{reason:review.reason,nativeOriginalVerified:!!nativeEvidenceSha256,originalUploadBytesVerified:false,fullProviderHistoryVerified:false});
      }
      intent.nativePatch=patch;
     }
@@ -264,7 +264,7 @@ function testV6WorkspaceExchange(S){
  f=staged();f.run();f.crash=true;ok("staged lost dispatch response preserved",fails(()=>f.run())&&f.writes===1);f.restart();ok("staged lost response reconciled",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
  const sp={...spec,profile:"DOC_MARKDOWN_V1"},witness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:sp.profile,exportSha256:o.contentSha256,evidenceSha256:"a".repeat(64),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
  f=fixture();f.io.staged=true;f.io.verifyPreserved=(key,d,g)=>f.preserved.get(key);f.io.reviewNativeUpdate=()=>({reason:"DOC_NATIVE_TABLE_REVIEW"});f.io.nativePreservationWitness=witness;f.run(sp);f.gBytes=[8];f.commits++;
- ok("unsupported native reverse preserves both with verified original evidence",f.run(sp).status==="NATIVE_REVERSE_HELD_WITH_PRIVATE_VERSIONS"&&f.preserved.size===1&&f.writes===0);f.restart();ok("native hold replay verifies existing snapshots without another write",f.run(sp).nativeOriginalVerified===true&&f.preserved.size===1&&f.writes===0);
+ ok("unsupported native reverse preserves both with verified original evidence",f.run(sp).status==="NATIVE_REVERSE_HELD_WITH_PRIVATE_VERSIONS"&&f.preserved.size===1&&f.writes===0);f.restart();const held=f.run(sp);ok("native hold replay verifies existing snapshots without another write",held.nativeOriginalVerified===true&&f.preserved.size===1&&f.writes===0);ok("native held representations never certify upload bytes or provider complete history",held.originalUploadBytesVerified===false&&held.fullProviderHistoryVerified===false);
  f.io.nativePreservationWitness=()=>null;ok("missing native evidence explicitly distinguished from exact representations",f.run(sp).nativeOriginalVerified===false&&f.writes===0);f.preserved.clear();ok("native held versions cannot be silently reconstructed",f.run(sp).reason==="NATIVE_REVERSE_PRESERVATION_UNVERIFIED");
  return tests;
 }
