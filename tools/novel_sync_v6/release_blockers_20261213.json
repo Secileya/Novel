@@ -2294,7 +2294,7 @@
   },
   "executionMode": {
     "date": "2026-12-14",
-    "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
+    "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
     "focus": "B08/B09/B11/B04/B12",
     "next": "Reuse verified pinned snapshot 5489 paths and complete location index crosscheck. Distinguish 68 exact-recovered legacy-index exclusions from 21 active research pending; do not silently apply V3 exclusions to V6. Reuse 28 mapped raw witnesses; 354 same-SHA mapped error paths still need byte evidence, two error paths have mapping gaps, 20 other error keys. Two previous unresolved maintenance candidates classified/preserved; no repeat exports unless metadata advances. Review new 22 UrlFetch quota errors and stale source versions, current two divergent native sources preserved separately. B09 pre-dispatch restart and cross-version identity protections pass CI; history fallback cost still open. B08 pinned download once proved in mock with 20 pinned-adapter/cache checks newly in CI; live performance unknown. B04 real production generation gate remains blocked. Actual isolated GAS source deployment, trigger and readback required, no Apps Script connector action available in current tool set. Do not alter production, broaden authority, rebind V3 or delete versions."
   },
@@ -2340,5 +2340,35 @@
         "scope": "Versioned release, rollback and cutover after all required evidence"
       }
     ]
+  },
+  "deliveryConstraints": {
+    "date": "2026-12-14",
+    "preserveAllExistingFunctionsAndData": true,
+    "policy": "Do not delete existing modules, features, history, data, tests, or established acceptance requirements to simplify or meet delivery. Freeze verified features; before any replacement, trace callers, state and data formats, recovery and compatibility, and prove behavior remains available. Changes limited to concrete blockers and necessary delivery integration. Do not restart audits on context change; resume from the pinned ledger and evidence. No manual repeated reinstalls as the default repair process.",
+    "deployment": {
+      "status": "API_ROUTE_VERIFIED_FROM_OFFICIAL_DOCUMENTATION_NOT_AUTHORIZED_OR_IMPLEMENTED",
+      "buildSource": "tools/novel_sync_v6/build.cjs",
+      "existingInstaller": "tools/novel_sync_v6/install.gs",
+      "observed": [
+        "48-module build generates Code.gs, appsscript.json, import.json and build-evidence.json; compile and module digest checks exist.",
+        "Existing novelV6InstallPrivateStep is a fresh-project bootstrap, rejects active trigger or existing health; it is not a repeated upgrade routine.",
+        "Current manifest grants Drive, external_request and scriptapp, not script.projects.",
+        "Google Apps Script projects.updateContent updates HEAD used by time triggers; it replaces project source files, so full source backup, exact file set, manifest and remote readback are mandatory.",
+        "Authorized existing isolated-project updates via Apps Script API or clasp are possible in principle; no connected Apps Script project mutation action or authorization established."
+      ],
+      "docs": [
+        "https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent",
+        "https://developers.google.com/apps-script/guides/clasp",
+        "https://developers.google.com/apps-script/api/how-tos/manage-projects"
+      ],
+      "requirements": [
+        "Use one isolated V6 project identity and retain its data/checkpoints, unless verified migration explicitly requires otherwise.",
+        "Keep existing V3 working; never auto-update production from development commits.",
+        "Before any cloud write, verify owner and target ID, back up exact existing source and manifest, use approved pinned candidate, verify complete readback; stop on mismatched identity or unexpected files.",
+        "Treat first authorization as separate from ongoing in-place code updates; only request owner action for genuine authorization or non-compatible scope changes.",
+        "Do not claim update automation, live tests or release until actually demonstrated."
+      ],
+      "scope": "Delivery mechanism only; no feature removal, cloud write, credential creation or new grant."
+    }
   }
 }
