@@ -4,7 +4,7 @@
  */
 function v6WorkspaceCoordinatorNeedsInventory(r){return ["V6_CLAIM_SNAPSHOT_CHANGED","V6_CLAIM_LEDGER_MISSING","V6_CLAIM_FRESHNESS_INPUT","V6_CLAIM_INVENTORY_ADVANCED","V6_CLAIM_CHANGES_DEFERRED","V6_CLAIM_CHANGES_UNVERIFIED","V6_CLAIM_CHANGE_CURSOR","V6_CLAIM_CHANGE_TERMINAL"].includes(r?.reason);}
 function v6WorkspaceCoordinatorTransition(s,r){
- const stage=s.stage,status=r?.status,stay={stage,sharedPhase:s.sharedPhase},go=stage=>({stage,sharedPhase:"DRAIN"});
+ const stage=s.stage,status=r?.status,stay={stage,sharedPhase:s.sharedPhase,folderReturn:s.folderReturn||"USER"},go=stage=>({stage,sharedPhase:"DRAIN",folderReturn:"USER"});
  if(typeof status!=="string"||!/^[A-Z][A-Z0-9_]{0,99}$/.test(status))throw Error("WORKSPACE_COORDINATOR_RESULT");
  if(stage==="USER"&&r.metadataCoverage==="USER_SCOPE_LIST_AND_REPLAY_COMPLETE"&&r.phase==="LIVE"&&["INVENTORY_PAGE_COMMITTED","NO_CHANGE","EMPTY_CURSOR_ADVANCED"].includes(status))return go("SHARED");
  if(stage==="SHARED"){
@@ -26,18 +26,22 @@ function v6WorkspaceCoordinatorTransition(s,r){
   if(status==="WORKSPACE_EXCEPTION_PIN_CHANGED")return go("USER");
  }
  if(stage==="QUEUE"){
+  if(status==="WORKSPACE_QUEUE_RECONCILED")return {...go("FOLDER"),folderReturn:"QUEUE"};
   if(status==="WORKSPACE_QUEUE_IDLE")return go("FOLDER");
   if(["WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_QUEUE_CATALOG_STALE","WORKSPACE_QUEUE_SCOPE_CHANGED","WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED"].includes(status))return go("USER");
   if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
  }
- if(stage==="FOLDER"&&["WORKSPACE_FOLDER_PREVIEW_SAVED","WORKSPACE_FOLDER_PREVIEW_CURRENT","WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
+ if(stage==="FOLDER"){
+  if(["WORKSPACE_FOLDER_PREVIEW_SAVED","WORKSPACE_FOLDER_PREVIEW_CURRENT"].includes(status))return go(s.folderReturn==="QUEUE"?"QUEUE":"USER");
+  if(["WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
+ }
  return stay;
 }
 function runV6WorkspaceCoordinator(io){
  const stages=["USER","SHARED","VISIBLE","PAIR","EXCEPTION","QUEUE","FOLDER"],H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(x),out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,freshWholeScope:false,...extra});
  const pin=io.pin(),now=io.now(),nonce=io.uuid();
  if(!H(pin)||!Number.isSafeInteger(now)||now<0||!id(nonce))throw Error("WORKSPACE_COORDINATOR_ENV");
- const valid=s=>s?.schema===1&&H(s.pin)&&Number.isSafeInteger(s.revision)&&s.revision>=0&&stages.includes(s.stage)&&["DRAIN","ROSTER"].includes(s.sharedPhase)&&Number.isSafeInteger(s.cycles)&&s.cycles>=0&&Number.isSafeInteger(s.retryAt)&&s.retryAt>=0&&(s.lease===null||id(s.lease?.id)&&Number.isSafeInteger(s.lease.until)&&s.lease.until>=0);
+ const valid=s=>s?.schema===1&&H(s.pin)&&Number.isSafeInteger(s.revision)&&s.revision>=0&&stages.includes(s.stage)&&["DRAIN","ROSTER"].includes(s.sharedPhase)&&(s.folderReturn===undefined||["USER","QUEUE"].includes(s.folderReturn))&&Number.isSafeInteger(s.cycles)&&s.cycles>=0&&Number.isSafeInteger(s.retryAt)&&s.retryAt>=0&&(s.lease===null||id(s.lease?.id)&&Number.isSafeInteger(s.lease.until)&&s.lease.until>=0);
  const selected=io.atomic(()=>{
   if(!io.current(pin))return out("WORKSPACE_COORDINATOR_DISABLED_SETUP_REQUIRED");
   let s=io.read();
@@ -45,7 +49,7 @@ function runV6WorkspaceCoordinator(io){
   if(s?.lease&&s.lease.until>now)return out("WORKSPACE_COORDINATOR_BUSY");
   if(s&&s.pin===pin&&s.retryAt>now)return out("WORKSPACE_COORDINATOR_COOLDOWN",{retryAt:s.retryAt,stage:s.stage});
   const reset=!s||s.pin!==pin;
-  s=reset?{schema:1,pin,revision:s?s.revision+1:0,stage:"USER",sharedPhase:"DRAIN",cycles:s?.cycles||0,retryAt:0,lease:null}:s;
+  s=reset?{schema:1,pin,revision:s?s.revision+1:0,stage:"USER",sharedPhase:"DRAIN",folderReturn:"USER",cycles:s?.cycles||0,retryAt:0,lease:null}:s;
   const n={...s,revision:s.revision+1,retryAt:0,lease:{id:nonce,until:now+600000}};
   io.write(n);return {claim:n};
  });
@@ -117,7 +121,8 @@ function testV6WorkspaceCoordinator(){
  ok("exception paging persists stage",f.run({status:"WORKSPACE_EXCEPTION_PAGE_SAVED"}).nextStage==="EXCEPTION");
  ok("partial exception with current direct metadata can proceed without global claim",f.run({status:"WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_PARTIAL",directPairMetadataCurrent:true}).nextStage==="QUEUE");
  ok("missing private approval cannot be granted by coordinator",f.run({status:"WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED"}).nextStage==="QUEUE");
- ok("queue observation and reconciliation stay in queue",f.run({status:"WORKSPACE_QUEUE_RECONCILED"}).nextStage==="QUEUE"&&f.run({status:"WORKSPACE_QUEUE_OBSERVED"}).nextStage==="QUEUE");
+ ok("reconciled queue immediately previews folder backlog before draining files",f.run({status:"WORKSPACE_QUEUE_RECONCILED"}).nextStage==="FOLDER"&&f.state.folderReturn==="QUEUE");
+ ok("early preview returns to queue, no starvation",f.run().nextStage==="QUEUE"&&f.run({status:"WORKSPACE_QUEUE_OBSERVED"}).nextStage==="QUEUE");
  const folder=f.run();ok("idle queue advances to private folder backlog preview",folder.nextStage==="FOLDER"&&folder.cycles===0);
  const end=f.run();ok("folder preview cycles to incremental census, no publication",end.nextStage==="USER"&&end.cycles===1&&end.sourceWrites===0&&end.productionWritesAuthorized===false&&!end.freshWholeScope);
  f=fixture();f.active=false;ok("disabled control no lease or provider",f.run().status==="WORKSPACE_COORDINATOR_DISABLED_SETUP_REQUIRED"&&!f.state&&!f.events.length);

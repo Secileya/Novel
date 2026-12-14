@@ -63,21 +63,40 @@ function v6WorkspaceFolderSchedule(S,io,catalog,queue,now){
   nodes.set(r.path,{key:k,path:r.path,parentPath:r.parentPath,existingParentId:r.existingParentId||null,status:q.status,latched:q.scopeReviewRequired===true||q.identityReviewRequired===true});
  }
  const files=Object.values(catalog.rows).filter(r=>r.kind==="GIT_NEW_CANDIDATE"&&r.missingFolders?.length);
- const dependents=new Map();
+ const dependents=new Map(),actionable=new Map();
  for(const r of files){
   if(!path(r.path)||!Array.isArray(r.missingFolders)||r.missingFolders.some((p,i)=>!nodes.has(p)||!r.path.startsWith(p+"/")||i&&parent(p)!==r.missingFolders[i-1])||parent(r.path)!==r.missingFolders.at(-1))throw Error("WORKSPACE_FOLDER_SCHEDULE_DEPENDENCY");
-  for(const p of r.missingFolders)dependents.set(p,(dependents.get(p)||0)+1);
+  const qr=queue.rows[hash(["PATH",r.path,null,null])];if(!qr||C(qr.candidate)!==C(r))throw Error("WORKSPACE_FOLDER_SCHEDULE_FILE");
+  for(const p of r.missingFolders){dependents.set(p,(dependents.get(p)||0)+1);if(qr.status==="WAIT_PARENT"&&!qr.identityReviewRequired&&!qr.scopeReviewRequired)actionable.set(p,(actionable.get(p)||0)+1);}
  }
  const ordered=[...nodes.values()].sort((a,b)=>a.path.split("/").length-b.path.split("/").length||a.path.localeCompare(b.path)),summary={READY_PARENT_RECHECK:0,WAIT_PARENT:0,REVIEW:0};
  for(const n of ordered){
   const ancestor=nodes.get(n.parentPath),p=ancestor?rows[ancestor.key]:null,collision=normalized.get(norm(n.path)).length!==1;
   let status="READY_PARENT_RECHECK",reason=null;
-  if(n.latched||n.status!=="FOLDER_CANDIDATE"||collision||!dependents.get(n.path)){status="REVIEW";reason="FOLDER_SCOPE_IDENTITY_OR_COLLISION";}
+  if(n.latched||n.status!=="FOLDER_CANDIDATE"||collision||!actionable.get(n.path)){status="REVIEW";reason="FOLDER_SCOPE_IDENTITY_OR_COLLISION";}
   else if(ancestor){if(n.existingParentId||p.status==="REVIEW"){status="REVIEW";reason="PARENT_REVIEW";}else{status="WAIT_PARENT";reason="PARENT_NOT_CREATED";}}
   else if(!id(n.existingParentId)||n.parentPath==="小說"&&n.existingParentId!==catalog.workspaceRoot.writeRootId){status="REVIEW";reason="PARENT_ID_UNPROVEN";}
-  rows[n.key]={path:n.path,parentPath:n.parentPath,parentId:n.existingParentId,parentKey:ancestor?.key||null,status,reason,dependentFiles:dependents.get(n.path)||0};summary[status]++;
+  rows[n.key]={path:n.path,parentPath:n.parentPath,parentId:n.existingParentId,parentKey:ancestor?.key||null,status,reason,dependentFiles:dependents.get(n.path)||0,actionableFiles:actionable.get(n.path)||0};summary[status]++;
  }
  return {rows,summary,backlog,blockedFiles:files.length,productionWritesAuthorized:false,sourceWrites:0};
+}
+// Private project-level index/reading review signals. No generated index or
+// publication is claimed. A project digest excludes unrelated Git-head churn.
+function v6WorkspaceProjectReviewSignals(S,io,queue){
+ const C=S.canonical,groups=new Map(),rows=Object.create(null);
+ for(const [k,r] of Object.entries(queue.rows)){
+  if(r.candidate?.kind==="FOLDER_CREATE_CANDIDATE")continue;
+  const parts=r.path?.split("/");if(!parts||parts.length<3||parts[0]!=="小說")throw Error("WORKSPACE_PROJECT_SIGNAL_PATH");
+  const project=parts.slice(0,2).join("/"),a=groups.get(project)||[];
+  a.push({key:k,path:r.path,status:r.status,fingerprint:r.fingerprint,baseline:r.baseline||null,action:r.lastObservation?.action||null});groups.set(project,a);
+ }
+ for(const [project,a] of groups){
+  a.sort((x,y)=>x.key.localeCompare(y.key));const counts={};for(const x of a)counts[x.status]=(counts[x.status]||0)+1;
+  const key=io.digest(C(["PROJECT_READING_REVIEW",project])),pin=io.digest(C(a));
+  if(!/^[a-f0-9]{64}$/.test(key)||!/^[a-f0-9]{64}$/.test(pin)||rows[key])throw Error("WORKSPACE_PROJECT_SIGNAL_HASH");
+  rows[key]={kind:"PROJECT_READING_REVIEW",path:project,pin,counts,sourceRows:a.length,status:"INDEX_AND_READING_REVIEW_ONLY",indexUpdated:false,readingVerified:false};
+ }
+ return rows;
 }
 function previewV6WorkspaceFolders(S,io){
  const C=S.canonical,scope="v6_workspace_folder_preview",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,...extra});
@@ -87,11 +106,12 @@ function previewV6WorkspaceFolders(S,io){
   const q=S.build(io,"v6_workspace_decision_queue").load();
   if(!q||q.state.binding!==c.binding||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.policyPin!==c.policyPin||q.state.catalogRoot!==c.gitRoot)return out("WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED");
   const plan=v6WorkspaceFolderSchedule(S,io,c,q.state,io.now()),guard=()=>current()&&C(io.head("v6_workspace_decision_queue"))===C(q.ptr),store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
-  const header={schema:1,scope,binding:c.binding,policyPin:c.policyPin,catalogRevision:c.revision,queueRevision:q.state.revision,summary:plan.summary,backlog:plan.backlog,blockedFiles:plan.blockedFiles};
+  const projects=v6WorkspaceProjectReviewSignals(S,io,q.state),changedProjects=Object.entries(projects).filter(([k,v])=>prior?.state.rows[k]?.pin!==v.pin).length,rows={...plan.rows,...projects};
+  const header={schema:1,scope,binding:c.binding,policyPin:c.policyPin,catalogRevision:c.revision,queueRevision:q.state.revision,summary:plan.summary,backlog:plan.backlog,blockedFiles:plan.blockedFiles,projectCount:Object.keys(projects).length};
   if(!guard())return out("WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED");
-  const same=prior&&Object.entries(header).every(([k,v])=>C(prior.state[k])===C(v))&&C(prior.state.rows)===C(plan.rows);
-  if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows:plan.rows,receipts:{}}));
-  return out(same?"WORKSPACE_FOLDER_PREVIEW_CURRENT":"WORKSPACE_FOLDER_PREVIEW_SAVED",{summary:plan.summary,backlog:plan.backlog,blockedFiles:plan.blockedFiles});
+  const same=prior&&Object.entries(header).every(([k,v])=>prior.state[k]!==undefined&&C(prior.state[k])===C(v))&&C(prior.state.rows)===C(rows);
+  if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows,receipts:{}}));
+  return out(same?"WORKSPACE_FOLDER_PREVIEW_CURRENT":"WORKSPACE_FOLDER_PREVIEW_SAVED",{summary:plan.summary,backlog:plan.backlog,blockedFiles:plan.blockedFiles,projectCount:header.projectCount,changedProjects,indexUpdated:false,readingVerified:false});
  });
 }
 function testV6WorkspaceRootAndFolderReview(S){
@@ -117,6 +137,9 @@ function testV6WorkspaceRootAndFolderReview(S){
  ok("shared folder DAG schedules parent first",p.summary.READY_PARENT_RECHECK===1&&p.summary.WAIT_PARENT===1&&p.rows[key(sub)].parentKey===key(folder)&&p.blockedFiles===1);
  ok("folder preview persists only metadata",previewV6WorkspaceFolders(S,io).status==="WORKSPACE_FOLDER_PREVIEW_SAVED"&&previewV6WorkspaceFolders(S,io).status==="WORKSPACE_FOLDER_PREVIEW_CURRENT");
  const blocked={...s,rows:{...s.rows,[key(folder)]:{...s.rows[key(folder)],identityReviewRequired:true}}};ok("parent latch blocks child",v6WorkspaceFolderSchedule(S,io,f.cat,blocked,1).summary.REVIEW===2);
+ const heldFile={...s,rows:{...s.rows,[key(file)]:{...s.rows[key(file)],status:"IDENTITY_REVIEW",identityReviewRequired:true}}};ok("held file alone cannot schedule any parent creation",v6WorkspaceFolderSchedule(S,io,f.cat,heldFile,1).summary.REVIEW===2);
+ const sig=v6WorkspaceProjectReviewSignals(S,io,s),sig2=v6WorkspaceProjectReviewSignals(S,io,{...s,catalogCommit:sha("d")});ok("project review signals exclude unrelated Git head churn",C(sig)===C(sig2)&&Object.keys(sig).length===2);
+ ok("changed file status changes only affected project signal",Object.entries(v6WorkspaceProjectReviewSignals(S,io,heldFile)).filter(([k,v])=>sig[k].pin!==v.pin).length===1);
  ok("stale queue cannot plan",fails(()=>v6WorkspaceFolderSchedule(S,io,f.cat,{...s,catalogRevision:99},1)));
  f.active=false;ok("revoked grant cannot refresh preview",previewV6WorkspaceFolders(S,io).status==="WORKSPACE_FOLDER_PREVIEW_PRIVATE_GRANT_REQUIRED");
  return a;
