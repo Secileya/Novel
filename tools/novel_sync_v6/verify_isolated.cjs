@@ -61,6 +61,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  if(modules.includes("novel_sync_v6/family_generation.gs")){tests.rawRange05="testV6RawRange05()";tests.rangeTransport05="testV6RangeTransport05()";}
  tests.readingPagePlan10="testV6ReadingPagePlan10()";tests.privatePagedReading10="testV6PrivatePagedReading10("+S+")";tests.realHeading10="testV6RealHeading10()";tests.familyCapacity04="testV6FamilyCapacity04()";tests.workLatency08="testV6WorkLatency08()";tests.privateProjectPath09="testV6PrivateProjectPath09()";tests.systemNoticePrerequisites06="testV6SystemNoticePrerequisites06()";
  if(modules.includes("novel_sync_v6/workspace_sync_core.js"))tests.workspaceTransition="testV6WorkspaceTransition()";
+ if(modules.includes("novel_sync_v6/workspace_provider.js"))tests.workspaceProvider="testV6WorkspaceProvider()";
  if(modules.includes("novel_sync_v6/workspace_exchange.js"))tests.workspaceExchange="testV6WorkspaceExchange("+S+")";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){

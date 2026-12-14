@@ -3,8 +3,10 @@ function createV6PinnedGit(env){
  const h40=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
  const safe=p=>typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f\u007f]/.test(x));
  if(!env||env.repository!=="Secileya/Novel"||!Number.isSafeInteger(env.maxBytes)||env.maxBytes<1||env.maxBytes>20*1024*1024)throw Error("V6_GIT_BINDING");
+ const branch=env.branch===undefined?"main":env.branch;
+ if(branch!=="main"&&!/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(branch))throw Error("V6_GIT_BRANCH");
  function gh(path){return env.get(path);}
- function head(){const r=gh("/git/ref/heads/main");if(!r||r.ref!=="refs/heads/main"||!r.object||r.object.type!=="commit"||!h40(r.object.sha))throw Error("V6_GIT_REF");return r.object.sha;}
+ function head(){const r=gh("/git/ref/heads/"+branch);if(!r||r.ref!=="refs/heads/"+branch||!r.object||r.object.type!=="commit"||!h40(r.object.sha))throw Error("V6_GIT_REF");return r.object.sha;}
  function locate(commit,path){
   if(!h40(commit)||!safe(path))throw Error("V6_GIT_PATH");
   const c=gh("/git/commits/"+commit);if(!c||c.sha!==commit||!c.tree||!h40(c.tree.sha))throw Error("V6_GIT_COMMIT");
@@ -36,13 +38,13 @@ function createV6PinnedGit(env){
   if(!bytes||bytes.length!==e.bytes||env.gitBlob(bytes)!==e.blob)throw Error("V6_GIT_CAPTURE_READBACK");
   const sha256=env.digestBytes(bytes);
   if(!h64(sha256))throw Error("V6_GIT_CAPTURE_DIGEST");
-  const s={provider:"github",repository:env.repository,branch:"main",commit,path,blob:e.blob,mode:e.mode,bytes:e.bytes,mime,sha256};
+  const s={provider:"github",repository:env.repository,branch,commit,path,blob:e.blob,mode:e.mode,bytes:e.bytes,mime,sha256};
   captured={s:{...s},bytes};
   return s;
  }
  function readPinnedGit(s){
   const prior=captured;captured=null;
-  if(!s||s.repository!==env.repository||s.branch!=="main"||!h64(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||s.bytes>env.maxBytes)throw Error("V6_GIT_SOURCE_LIMIT");
+  if(!s||s.repository!==env.repository||s.branch!==branch||!h64(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||s.bytes>env.maxBytes)throw Error("V6_GIT_SOURCE_LIMIT");
   const e=locate(s.commit,s.path);
   if(!e||e.blob!==s.blob||e.mode!==s.mode||e.bytes!==s.bytes)throw Error("V6_GIT_PIN_MISMATCH");
   let bytes;
