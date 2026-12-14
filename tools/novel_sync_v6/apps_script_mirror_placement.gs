@@ -103,6 +103,24 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
   });
  }
 
+ // A durable intent reserves identity; dispatch is separate so loss or
+ // deletion after an uncertain provider request can never cause recreation.
+ function fileDispatchRecord(j){
+  const k=s.digestText(JSON.stringify(["V6_PRIVATE_FILE_DISPATCH",j.key]));
+  if(!hash(k)||k===j.key)throw Error("V6_PRIVATE_FILE_DISPATCH_KEY");
+  return {key:k,operation:"PRIVATE_FILE_DISPATCH_V2",intentKey:j.key,path:j.path,name:j.name,parentId:j.parentId,objectId:j.objectId};
+ }
+ function fileDispatchCheck(j){
+  if(!j)return {valid:true,sent:false};
+  const expected=fileDispatchRecord(j),row=journal.get(expected.key);
+  return {valid:!row||j.dispatchProtocol===2&&canonical(row)===canonical(expected),sent:!!row,expected};
+ }
+ function fileDispatchSend(j,guard){
+  const q=fileDispatchCheck(j);
+  if(j.dispatchProtocol!==2||!q.valid||q.sent||!guard())return false;
+  journal.put(q.expected.key,q.expected);
+  return canonical(journal.get(q.expected.key))===canonical(q.expected)&&canonical(journal.get(j.key))===canonical(j)&&guard();
+ }
  function placePrivateProject09(g,bytes,guard){
   const out=status=>({status,overall:"PARTIAL"});
   if(!g||g.privateProjectApproved!==true||g.privateMirrorApproved!==true||g.path!==v6PrivateProjectPath09({sourceId:g.sourceId,sourceVersion:g.sourceVersion,representation:g.representation,proposedPath:g.originalPath})||!hash(g.sha256)||!hash(g.sourceStageKey)||!id(g.sourceStageId)||!id(g.sourceId)||g.sourceStageId===g.sourceId||!Number.isSafeInteger(g.bytes)||g.bytes!==bytes.length||bytes.length>b.maxBytes||s.digestBytes(bytes)!==g.sha256||typeof guard!=="function")return out("PRIVATE_PROJECT_INPUT_REVIEW");
@@ -114,15 +132,20 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    if(!hash(key)||!q.complete||q.items.length>1)return out("PRIVATE_PROJECT_DESTINATION_REVIEW");
    let j=journal.get(key),prior=journal.getPrivateProjectReceipt09(key);
    const expected={...g,operation:"PRIVATE_PROJECT_CREATE_09",key,parentId:parent,name};
-   if(j&&canonical(j)!==canonical({...expected,objectId:j.objectId})||prior&&(!j||!v6PrivateProjectReceipt09(g,prior)||prior.id!==j.objectId||prior.parentId!==parent))return out("PRIVATE_PROJECT_INTENT_REVIEW");
-   if(q.items.length){if(!j||q.items[0].id!==j.objectId)return out("PRIVATE_PROJECT_DESTINATION_OCCUPIED");}
+   if(j&&canonical(j)!==canonical({...expected,objectId:j.objectId,...(j.dispatchProtocol===2?{dispatchProtocol:2}:{})})||prior&&(!j||!v6PrivateProjectReceipt09(g,prior)||prior.id!==j.objectId||prior.parentId!==parent))return out("PRIVATE_PROJECT_INTENT_REVIEW");
+   const dispatch=fileDispatchCheck(j);
+   if(!dispatch.valid)return out("PRIVATE_PROJECT_DISPATCH_CONFLICT_REVIEW");
+   if(q.items.length){if(!j||q.items[0].id!==j.objectId||j.dispatchProtocol===2&&!dispatch.sent)return out("PRIVATE_PROJECT_DESTINATION_OCCUPIED");}
    else{
     if(prior)return out("PRIVATE_PROJECT_VERIFIED_MISSING_REVIEW");
     if(j&&meta(j.objectId))return out("PRIVATE_PROJECT_INTENT_LOCATION_REVIEW");
-    if(!j){j={...expected,objectId:allocateId()};if([g.sourceId,g.sourceStageId,b.rootId,b.mirrorId].includes(j.objectId))throw Error("V6_PRIVATE_PROJECT_ID");journal.put(key,j);}
+    if(j&&(dispatch.sent||j.dispatchProtocol!==2))return out("PRIVATE_PROJECT_DISPATCH_UNCERTAIN_REVIEW");
+    if(!j){j={...expected,objectId:allocateId(),dispatchProtocol:2};if([g.sourceId,g.sourceStageId,b.rootId,b.mirrorId].includes(j.objectId))throw Error("V6_PRIVATE_PROJECT_ID");journal.put(key,j);}
     budget.reserve({fetch:12,drive:1},5000);
     if(!authorized()||parentFor(g.path)!==parent||canonical(journal.get(key))!==canonical(j))return out("PRIVATE_PROJECT_WRITE_RECHECK");
-    const again=children(parent,name);if(!again.complete||again.items.length||meta(j.objectId))return out("PRIVATE_PROJECT_DESTINATION_REVIEW");
+    const clear=()=>{const again=children(parent,name);return again.complete&&!again.items.length&&!meta(j.objectId);};
+    if(!clear())return out("PRIVATE_PROJECT_DESTINATION_REVIEW");
+    if(!fileDispatchSend(j,()=>authorized()&&parentFor(g.path)===parent&&clear()))return out("PRIVATE_PROJECT_DISPATCH_UNCERTAIN_REVIEW");
     const meta0={id:j.objectId,name,mimeType:g.mime,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId,novelV6Derived:"PRIVATE_PROJECT_VERSION"}};
     const made=budget.call("drive",()=>s.create(meta0,s.blob(bytes,g.mime,name)));if(made?.id!==j.objectId)throw Error("V6_PRIVATE_PROJECT_CREATED_ID");
    }
@@ -144,14 +167,19 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    if(!hash(key)||!q.complete||q.items.length>1)return out("FAMILY_DESTINATION_REVIEW");
    let j=journal.get(key);
    const expected={operation:"FAMILY_GENERATION_CREATE",key,parentId:parent,name,path:g.path,generation:g.generation,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime};
-   if(j&&canonical(j)!==canonical({...expected,objectId:j.objectId}))return out("FAMILY_INTENT_REVIEW");
-   if(q.items.length){if(!j||q.items[0].id!==j.objectId)return out("FAMILY_DESTINATION_OCCUPIED");}
+   if(j&&canonical(j)!==canonical({...expected,objectId:j.objectId,...(j.dispatchProtocol===2?{dispatchProtocol:2}:{})}))return out("FAMILY_INTENT_REVIEW");
+   const dispatch=fileDispatchCheck(j);
+   if(!dispatch.valid)return out("FAMILY_DISPATCH_CONFLICT_REVIEW");
+   if(q.items.length){if(!j||q.items[0].id!==j.objectId||j.dispatchProtocol===2&&!dispatch.sent)return out("FAMILY_DESTINATION_OCCUPIED");}
    else{
     if(j&&meta(j.objectId))return out("FAMILY_INTENT_LOCATION_REVIEW");
-    if(!j){j={...expected,objectId:allocateId()};journal.put(key,j);}
+    if(j&&(dispatch.sent||j.dispatchProtocol!==2))return out("FAMILY_DISPATCH_UNCERTAIN_REVIEW");
+    if(!j){j={...expected,objectId:allocateId(),dispatchProtocol:2};journal.put(key,j);}
     budget.reserve({fetch:12,drive:1},5000);
     if(!authorized()||parentFor(g.path)!==parent||canonical(journal.get(key))!==canonical(j))return out("FAMILY_WRITE_RECHECK");
-    const again=children(parent,name);if(!again.complete||again.items.length||meta(j.objectId))return out("FAMILY_DESTINATION_REVIEW");
+    const clear=()=>{const again=children(parent,name);return again.complete&&!again.items.length&&!meta(j.objectId);};
+    if(!clear())return out("FAMILY_DESTINATION_REVIEW");
+    if(!fileDispatchSend(j,()=>authorized()&&parentFor(g.path)===parent&&clear()))return out("FAMILY_DISPATCH_UNCERTAIN_REVIEW");
     const m={id:j.objectId,name,mimeType:g.mime,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId,novelV6Derived:"FAMILY_GENERATION"}};
     const created=budget.call("drive",()=>s.create(m,s.blob(bytes,g.mime,name)));if(created?.id!==j.objectId)throw Error("V6_FAMILY_CREATED_ID");
    }
@@ -246,6 +274,8 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
   test("family actual adapter and journal restart preserve exact source and reserved identity",()=>{const x=familyFixture(),a=x.place();if(a.status!=="FAMILY_FILE_VERIFIED")throw Error(a.status);x.record(x.grants[0],a.receipt);x.restart();const b=x.place();return b.receipt.id===a.receipt.id&&x.f.writes===1&&x.j.lock(()=>x.j.getFamilyPlan04(x.plan.familyTree,x.plan.indexBlob).generation===x.plan.generation&&x.j.getFamilyReceipts04(x.plan)[0].id===a.receipt.id);});
   test("family navigation lost response resumes only durable exact bytes",()=>{const x=familyFixture(),a=x.place();x.record(x.grants[0],a.receipt);const create=x.f.service.create;x.f.service.create=(m,b)=>{create(m,b);throw Error("lost response");};if(!fail(()=>x.place(x.grants[1])))return false;x.f.service.create=create;x.restart();const pre=x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]);if(!pre)return false;const n=x.place(x.grants[1]);x.record(x.grants[1],n.receipt);return x.f.writes===2&&!!x.adapter.verifyFamilySet04(x.grants,[a.receipt,n.receipt],()=>true);});
   test("family unrelated extra file or changed version blocks generation",()=>{const x=familyFixture(),a=x.place();x.f.m.extra={...folder("extra","unknown.md","gen"),mimeType:"text/markdown"};if(x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]))return false;delete x.f.m.extra;x.f.m[a.receipt.id].version="2";return !x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]);});
+  test("family file deleted after lost create response is never recreated",()=>{const x=familyFixture(),w=x.f.service.create;x.f.service.create=(m,b)=>{w(m,b);delete x.f.m[m.id];throw Error("lost");};if(!fail(()=>x.place()))return false;x.f.service.create=w;x.restart();return x.place().status==="FAMILY_DISPATCH_UNCERTAIN_REVIEW"&&x.f.writes===1;});
+  test("family file ambiguous provider request before create holds",()=>{const x=familyFixture(),w=x.f.service.create;x.f.service.create=()=>{throw Error("lost");};if(!fail(()=>x.place()))return false;x.f.service.create=w;x.restart();return x.place().status==="FAMILY_DISPATCH_UNCERTAIN_REVIEW"&&x.f.writes===0;});
   test("family revoked grant or bad source bytes never writes",()=>{const x=familyFixture();if(x.adapter.placeFamily04(x.grants[0],[9,2],()=>true).status!=="FAMILY_INPUT_REVIEW")return false;x.revoke();return x.place().status==="FOLDER_APPROVAL_REQUIRED"&&x.f.writes===0;});
   function projectFixture(){
    const f=fixture(),objects=new Map(),heads=new Map();let seq=0,approved=true;
@@ -261,6 +291,8 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
   }
   test("private project exact adapter creates distinct physical file and durable receipt",()=>{const x=projectFixture(),r=x.place();if(r.status!=="PRIVATE_PROJECT_VERSION_VERIFIED")throw Error(r.status);return x.f.writes===1&&r.receipt.parentId===x.parent&&r.receipt.path===x.g.path&&r.receipt.publicationAuthorized===false&&x.j.lock(()=>x.j.getPrivateProjectReceipt09(r.receipt.intentKey).id===r.receipt.id);});
   test("private project lost response reopens same identity and never duplicates",()=>{const x=projectFixture(),w=x.f.service.create;x.f.service.create=(...a)=>{w(...a);throw Error("lost");};if(!fail(x.place))return false;x.f.service.create=w;x.restart();const r=x.place();return r.status==="PRIVATE_PROJECT_VERSION_VERIFIED"&&x.f.writes===1&&x.place().receipt.id===r.receipt.id;});
+  test("private project deleted before receipt cannot recreate",()=>{const x=projectFixture(),w=x.f.service.create;x.f.service.create=(m,b)=>{w(m,b);delete x.f.m[m.id];throw Error("lost");};if(!fail(x.place))return false;x.f.service.create=w;x.restart();return x.place().status==="PRIVATE_PROJECT_DISPATCH_UNCERTAIN_REVIEW"&&x.f.writes===1;});
+  test("private project ambiguous provider request before create holds",()=>{const x=projectFixture(),w=x.f.service.create;x.f.service.create=()=>{throw Error("lost");};if(!fail(x.place))return false;x.f.service.create=w;x.restart();return x.place().status==="PRIVATE_PROJECT_DISPATCH_UNCERTAIN_REVIEW"&&x.f.writes===0;});
   test("private project verified deletion not recreated, restoration same ID and unchanged version accepted",()=>{const x=projectFixture(),r=x.place(),k=r.receipt.id,old=x.f.m[k];delete x.f.m[k];if(x.place().status!=="PRIVATE_PROJECT_VERIFIED_MISSING_REVIEW")return false;x.f.m[k]=old;return x.place().status==="PRIVATE_PROJECT_VERSION_VERIFIED"&&x.f.writes===1;});
   test("private project move or changed bytes never overwritten",()=>{const x=projectFixture(),r=x.place(),k=r.receipt.id;x.f.m[k].parents=["p"];if(x.place().status!=="PRIVATE_PROJECT_VERIFIED_MISSING_REVIEW")return false;x.f.m[k].parents=[x.parent];x.f.bytes[k]=[9,2];return x.place().status==="PRIVATE_PROJECT_READBACK_REVIEW"&&x.f.writes===1;});
   test("private project occupied name and revoked grant never write",()=>{const x=projectFixture(),name=x.g.path.split("/").pop();x.f.m.foreign={...folder("foreign",name,x.parent),mimeType:x.g.mime};if(x.place().status!=="PRIVATE_PROJECT_DESTINATION_OCCUPIED")return false;delete x.f.m.foreign;x.revoke();return x.place().status==="FOLDER_APPROVAL_REQUIRED"&&x.f.writes===0;});
