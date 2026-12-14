@@ -42,7 +42,7 @@ try{
  const preserve=path.join(root,"preserve");fs.mkdirSync(preserve);
  const io={journal:makeJournal(S,storage,binding),readDrive:reader.drive,readGit:reader.git,digestBytes:digest,digestText:digest,checkIsolation:(b,sp)=>b.ref===binding.ref&&b.rootId===binding.rootId&&sp.path.startsWith("小說/測試/"),supportsAtomicCAS:()=>true,
   preserveBoth:(key,d,g)=>{for(const [side,o] of [["drive",d],["git",g]])if(o.state==="PRESENT"){const f=path.join(preserve,key+"_"+side);if(!fs.existsSync(f))fs.writeFileSync(f,Buffer.from(o.bytes),{flag:"wx"});assert.equal(digest(fs.readFileSync(f)),o.contentSha256);}return {verified:true,key,driveSha256:d.contentSha256||null,gitSha256:g.contentSha256||null};},
-  dispatchCAS:(i,bytes)=>{if(i.direction==="D2G"){assert.equal(C(clean(reader.git(spec))),C(i.destination));writeGit(i.path,bytes,i.destination.commit,i.key);gitWrites++;}else{assert.equal(C(clean(reader.drive(spec))),C(i.destination));setDrive(bytes);driveWrites++;driveProof={key:i.key,observed:clean(reader.drive(spec))};}if(crash)throw Error("lost response");},
+  dispatchCAS:(i,bytes)=>{const sp={path:i.path,profile:i.source.profile,mime:i.source.profile==="DOC_MARKDOWN_V1"?"text/markdown":"text/plain"};if(i.direction==="D2G"){assert.equal(C(clean(reader.git(sp))),C(i.destination));writeGit(i.path,bytes,i.destination.commit,i.key);gitWrites++;}else{assert.equal(C(clean(reader.drive(spec))),C(i.destination));setDrive(bytes);driveWrites++;driveProof={key:i.key,observed:clean(reader.drive(spec))};}if(crash)throw Error("lost response");},
   verifyDispatch:(i,to)=>{if(i.direction==="D2G"){const key=str(git(["show","-s","--format=%B",to.commit])),parent=str(git(["rev-parse",to.commit+"^"]));return key===i.key&&parent===i.destination.commit?{verified:true,operationKey:key}:null;}return driveProof?.key===i.key&&C(driveProof.observed)===C(to)?{verified:true,operationKey:i.key}:null;}
  };
  const run=()=>makeExchange(core(),io).run(spec,binding);
@@ -67,7 +67,18 @@ try{
  ok("native text read uses exact export, preservation remains required",reader.drive(native).nativePreservationRequired===true&&readMethod==="EXPORT:text/plain"&&reader.drive(native).contentSha256===digest(row.bytes));
  const md={...spec,path:"小說/測試/正文.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"};ok("native Markdown direct exact export mapping",reader.drive(md).nativePreservationRequired===true&&readMethod==="EXPORT:text/markdown"&&reader.drive(md).contentSha256===digest(row.bytes));
  assert.throws(()=>reader.drive({...md,mime:"text/plain"}),/UNSUPPORTED/);checks++;
+ const runNative=()=>makeExchange(core(),io).run(md,binding);
+ ok("new native export without preservation cannot write Git",runNative().reason==="NATIVE_PRESERVATION_WITNESS_REQUIRED");
+ // This is a simulated provider's preservation witness, not a live native copy.
+ // The content digest, version and actual Git blob are independently checked.
+ io.nativePreservationWitness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:o.profile,exportSha256:o.contentSha256,evidenceSha256:digest("synthetic native proof "+o.version),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
+ const nativeBytes=Buffer.from(row.bytes);
+ ok("native Markdown projection exact actual local Git blob after preservation gate",runNative().status==="ISOLATED_EXCHANGE_VERIFIED"&&Buffer.from(reader.git(md).bytes).equals(nativeBytes)&&gitWrites===3);
+ ok("native projection no echo",runNative().status==="NOOP"&&gitWrites===3);
+ writeGit(md.path,Buffer.from("# Git edit\n"),head(),"native Git edit");
+ ok("native Git to Docs update is held without revision adapter",runNative().reason==="NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER"&&Buffer.from(row.bytes).equals(nativeBytes));
+
  const old=head();writeGit(spec.path,Buffer.from("CAS newer"),old,"newer");assert.throws(()=>writeGit(spec.path,Buffer.from("stale"),old,"stale"),/update-ref/);ok("actual stale Git ref CAS rejected",head()!==old&&Buffer.from(reader.git(spec).bytes).toString()==="CAS newer");
  ok("no production branch or remote",str(git(["for-each-ref","--format=%(refname)","refs/heads"]))===ref&&str(git(["remote"]))==="");
- console.log(JSON.stringify({status:"U2_LOCAL_GIT_WORKSPACE_EXCHANGE_PASS",checks,actualGitExchangeWrites:gitWrites,simulatedDriveWrites:driveWrites,preservedObjects:fs.readdirSync(preserve).length,remoteWrites:0,actualDriveWrites:0,qualification:"actual local Git ref CAS, file-backed checkpoint journal and simulated Drive; native text read only"}));
+ console.log(JSON.stringify({status:"U2_LOCAL_GIT_WORKSPACE_EXCHANGE_PASS",checks,actualGitExchangeWrites:gitWrites,simulatedDriveWrites:driveWrites,preservedObjects:fs.readdirSync(preserve).length,remoteWrites:0,actualDriveWrites:0,qualification:"actual local Git ref CAS, file-backed checkpoint journal and simulated Drive; native Markdown projection to local Git with simulated preservation witness; native Drive mutation held"}));
 }finally{fs.rmSync(root,{recursive:true,force:true});}
