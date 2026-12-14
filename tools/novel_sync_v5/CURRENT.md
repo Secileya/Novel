@@ -49,11 +49,11 @@
 ## 七、U1 本輪實證與最新下一動作（2026-12-14）
 
 - 完整固定 main `180b62d672d43b0fcbc5acef1e7fec3cb5b1c241` 5536 blobs，未截斷；相對既有5503路徑私人工作清冊基線，Git新增33、修改78、刪除0。重用舊清冊，不從零重做。122原生來源封存、153工程證據，共275候選移出創作樹；66混合資料待核。185組相同非空小說blob（370檔）標記保留，不視作可刪。候選目標無碰撞，並非實際遷移完成。
-- 開發提交 `7a1a696ba23122188b94a59d6030114605f97a99` 新增 [遷移 dry-run](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/workspace_migration_u1.cjs)、[可重跑測試](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/test_workspace_migration_u1.cjs) 及證據。已執行18項真實樹/八文檔焦點檢查、33項測試。八文檔322本庫引用（220原路徑、102候選改寫），所有候選改寫重新解析到原目標新位置，未驗實際錨點；另90外部/固定參照。專用 [全庫掃描CI 49292983315](https://github.com/Secileya/Novel/actions/runs/49292983315) 上次查詢仍執行中。
+- 開發提交 `7a1a696ba23122188b94a59d6030114605f97a99` 新增 [遷移 dry-run](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/workspace_migration_u1.cjs)、[可重跑測試](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/test_workspace_migration_u1.cjs) 及證據。已執行18項真實樹/八文檔焦點檢查、33項測試。八文檔322本庫引用（220原路徑、102候選改寫），所有候選改寫重新解析到原目標新位置，未驗實際錨點；另90外部/固定參照。專用 [全庫掃描CI 49292983315](https://github.com/Secileya/Novel/actions/runs/49292983315) 已成功（job 151664947622），真實固定樹CLI掃描4649份文字、0跳過；19386原路徑可解析、781候選改寫、2804基線未解析（不等同已確認斷鏈）、4495錨點待查、1目錄待審、6未支援解析、4624外部/固定參照。詳細報告僅於runner生成並移除，不公開。
 - 私人清冊15個父層實際列表核對50/50資料夾名稱、ID及父層吻合；根目錄122項，三份歷史Docs仍存在。後續Docs全文讀取受429限流，未新增全文收據；不將資料夾核對冒稱全庫或原件驗收。私人ID未公開。
-- 實際檢查舊 discovery/rule core/runtime 的 auto02_ 保全路徑及既有鏡像產物判定，明確不是新工作區正常直路徑；新定位器目前僅離線，沒有接入 runtime，未移動/刪除作者文件、改 V3 或啟用任何公開路由。V6未部署。現行開發交接 `453432b62a86026e5cc45e47e8d0bad8393c8f93`。
+- 實際檢查舊 discovery/rule core/runtime 的 auto02_ 保全路徑及既有鏡像產物判定，明確不是新工作區正常直路徑；新定位器目前僅離線，沒有接入 runtime，未移動/刪除作者文件、改 V3 或啟用任何公開路由。V6未部署。現行開發交接 `0b3c8d2cc4d35699e8d25b6662925fda0bb1b52f`。
 
-**最新下一動作（覆蓋第六節起始下一動作）：** 核對專用CI完整文字掃描，修具體缺陷，擴充實際錨點、程式/JSON/裸路徑與目錄引用稽核；按實際內容及版本核對275候選、66混合、185相同blob群組，建立可逆清冊。利用50資料夾定位證據與既有鏡像身份接合新工作區相對路徑、native對應與共同基線；在隔離測試實作雙向可寫判定。兩份根目錄原件全文待Docs可讀時重核，不重掃已完成的舊盤點。U1仍未退出；不回舊S3，不未核准搬/刪/公開/切換。
+**最新下一動作（覆蓋第六節起始下一動作）：** 以已成功的4649文本完整掃描為基線，實作實際錨點、程式/JSON/裸路徑、目錄及2804基線未解析引用分類，分辨真斷鏈、歷史原件相對引用與解析器限制；按實際內容及版本核對275候選、66混合、185相同blob群組，建立可逆清冊。利用50資料夾定位證據與既有鏡像身份接合新工作區相對路徑、native對應與共同基線；在隔離測試實作雙向可寫判定。兩份根目錄原件全文待Docs可讀時重核，不重掃已完成的舊盤點。U1仍未退出；不回舊S3，不未核准搬/刪/公開/切換。
 
 ## 歷史證據（非現行待辦）
 前版 CURRENT 完整原文與全部舊進度固定於 [重構前 main CURRENT](https://github.com/Secileya/Novel/blob/e592267d2836de2d0e3ebcc3dbe16079a13679f4/tools/novel_sync_v5/CURRENT.md)；[重構前開發交接](https://github.com/Secileya/Novel/blob/874c8b483c22cada3ff26020ecdc59acf9cffc9c/tools/novel_sync_v6/HANDOFF_CURRENT.md) 及原台帳保留。舊施工指令不再生效，不刪 Git 歷史。
