@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 native/raw create and bounded rich same-ID writer; synthetic new project three-format import/hold; next rich live runner and W2 actual discovery/routing, W3 batch migration",
-    "next": "U1/U2：W1已完成owner持久初始化、PREPARED/PENDING/readback與原12階段純文字驗收；本批已接合native新建匯入／RAW_BYTES預留ID新建、另立合成新作根與validation ref的TXT、富Markdown、PNG三格式自動建立及不具可靠CAS時的raw反向雙版本保全，並完成既有同ID標題/粗斜體有限子集文字修訂的revision CAS與顯式／繼承格式讀回。57模組2602整合離線檢查通過。下一批先接合新作場景中富Markdown既有文件的真正native copy/structure/revision/transfer保全→同ID雙向修訂（現只有adapter及模擬writer測試，GAS new project update刻意未開）；擴充表格、連結、清單、內嵌圖/附件等不破壞原件的範圍與驗收，RAW_BYTES反向同ID覆寫保持禁用，除非可靠官方原子條件與隔離真實競爭驗收俱備；否則保全原稿、Git新版本與明確例外，不擅自以HTTP If-Match推定CAS。並行推進W2正式scope新作/目錄自動納管、完整分頁全Drive/共享增量、去除auto02正常路由及W3批次整治/活動引用/歷史入口，不能用合成專案建立代替正式接管。GAS新作建置、實際native copy/revision/轉換/私人持久I/O、真實預算/延遲及W4皆待live隔離驗收；W5/W7未執行，家庭Git鏈修復且精確驗證，W6 Drive及AI閱讀尚未通過。Full Delta作者回報停用，其他三舊排程暫留，無需作者現在操作。"
+    "focus": "U1/U2 W1 rich same-ID roundtrip wired to paused GAS candidate + native evidence; W2 direct private metadata pairing/catalog + Git tree delta; next scope/inventory-to-executor, wider native preservation, W3 batch deltas",
+    "next": "U1/U2：本批已把新作合成rich Markdown同ID雙向場景及native copy/structure/revision/transfer保全接入停用GAS候選runner（實際雲端尚未執行），六階段模擬雙向修訂/重跑及丟失回應、格式變動、證據不足拒寫均通過；新增正式相對路徑的私人metadata配對及Git subtree差分快取、可重跑清冊。下一批優先W2：接合全Drive與共享可見範圍增量清冊、範圍撤銷與外部例外、以私有持久佇列把direct pair候選接到安全readback/共同基線/受控建目錄與雙向writer（不得只按metadata認定相等或授權）；同時W1擴充清單/表格/連結/內嵌圖與附件原件保全、對不支援結構明確hold，完善真實provider驗收入口及配額/延遲回歸；RAW同ID反向覆寫仍禁用，保留雙版本，除非取得可靠原子條件及實證。並行W3以最新main差分推進批次整治、活動引用及歷史導航，不復工舊S3或auto02常態路由。真實GAS/Drive/W4、W5遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4225,6 +4225,73 @@
             "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request",
             "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents"
           ]
+        },
+        "workspaceRichAcceptance": {
+          "date": "2026-12-15",
+          "commits": [
+            "34042378a9056be81319bfddd05740aa9fff221e",
+            "8869955b6e09bdfe40ee3537cb998f261075fce2",
+            "73c420f6a306659d1aea76c67ca19b6b8d8d41e6",
+            "94bb53b62968c3b67dfd47d57f06562d2b4907f2"
+          ],
+          "ci": {
+            "run": 49344189654,
+            "offlineJob": 151847389383,
+            "offline": "success",
+            "familyJob": 151847390451,
+            "family": "success",
+            "modules": 57,
+            "totalWithAdapters": 2613,
+            "newProject": 27,
+            "richMarkdown": 20
+          },
+          "evidence": "六階段富格式合成場景，固定匯入ID、原始creation與兩交換收據、3版本的保全prep與缺證hold、2模擬Docs寫入、6模擬Git ref寫入（含三格式建立及raw演練）；同一文件原位修改、重跑不重寫、Git丟回應精確提交恢復、Docs不確定回應不盲重試；實際GAS候選接合native copy/structure/revision/transfer與revision CAS，mock證據不等於真實雲端。"
+        },
+        "workspacePairPlan": {
+          "date": "2026-12-15",
+          "commits": [
+            "0a8b23fc847dbd65c292e97fe3cacee24e0aac5e",
+            "69f5db9ee37bde4f45d69ad35b95c5b3d4bc2a48"
+          ],
+          "ci": {
+            "run": 49345862886,
+            "offlineJob": 151853362613,
+            "offline": "success",
+            "familyJob": 151853363203,
+            "family": "success",
+            "modules": 58,
+            "totalWithAdapters": 2635,
+            "workspacePairPlan": 22,
+            "familyProof": {
+              "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+              "commit": "d4751d98f26df0b0c91636badfd548da4cafcc0d",
+              "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "masterBytes": 1653365,
+              "volumes": 29,
+              "generatedFiles": 30,
+              "indexFiles": 267,
+              "historicalVolumesUnchanged": 5,
+              "indexBlob": "f1774663ea73c25c7cba6758762d0af674f96ae6",
+              "maxVolumeBytes": 68510
+            }
+          },
+          "scale": {
+            "gitCommit": "1f561f6629c901599a89f3f2a6c82b42758202b4",
+            "gitTree": "7f3bf2e5a3f0270fc75b54ac3f1556d78dc8b7de",
+            "entries": 6061,
+            "truncated": false,
+            "driveFixture": "synthetic empty workspace; no actual Drive inventory or backlog claim",
+            "digest": "test-only deterministic digest",
+            "folderCandidates": 304,
+            "gitNewCandidates": 5318,
+            "review": 220,
+            "rows": 5842,
+            "repeatChanged": 0,
+            "repeatUnchanged": 5842,
+            "sourceWrites": 0
+          },
+          "limits": "metadata-only private planning, no publication, no source writes, no automatic delete/move, private user inventory must be complete/fresh, shared census independent not paired, no live GAS invocation. Fixed runtime exclusion array-to-Set and honest outside-or-untraversed count."
         }
       }
     },
@@ -4915,8 +4982,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查",
-        "remaining": "新作rich既有文件live保全/修訂runner及雙向場景、清單/表格/連結/內嵌圖/其他格式保真、RAW_BYTES可靠原子條件及真實競爭證據或正式保全例外方案、正式工作區runtime與授權、真實GAS/Drive保全/配額/延遲與W4",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查",
+        "remaining": "真實GAS/Drive執行及原生保全/修訂證據（含provider複製或匯出差異及配額/延遲）、清單/表格/連結/內嵌圖及附件保真或明確hold、RAW可靠原子條件或雙版本正式例外、正式工作區runtime/授權及W4",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -4924,8 +4991,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區",
-        "remaining": "自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）",
+        "remaining": "全Drive與共享範圍的增量整合、撤銷/根目錄外例外與既有來源血緣、候選接入私有執行佇列及可核實共同基線、受控自動新作/目錄建立、索引/閱讀/通知、配額/積壓；移除auto02正常路由；正式資料執行未開",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {

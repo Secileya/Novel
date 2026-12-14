@@ -11,9 +11,9 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方控制台、台帳 workPackages 與 executionMode.next 為準。候選源碼 `eda21afc67a40df22f1472b69e56757e87f1e54c`；57模組2602整合離線檢查通過（[CI 49339808755](https://github.com/Secileya/Novel/actions/runs/49339808755)，offline成功、family-chain success）；20 rich Markdown、12 Drive create、16 new project焦點測試。前一源碼 `3b82efa1373dfda332b12c65902df2eee6736753` 的 [CI 49339353134](https://github.com/Secileya/Novel/actions/runs/49339353134) offline 2593及family成功，[本地Git 49339353336](https://github.com/Secileya/Novel/actions/runs/49339353336) 原12階段真實local Git/模擬Docs回歸成功。 尚未正式部署或live GAS驗收。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方控制台、台帳 workPackages 與 executionMode.next 為準。候選源碼 `69f5db9ee37bde4f45d69ad35b95c5b3d4bc2a48`；58模組2635整合離線檢查通過（[CI 49345862886](https://github.com/Secileya/Novel/actions/runs/49345862886)，offline成功、family-chain success）；27 new project、22 direct pair plan、20 rich Markdown焦點測試。前一源碼 `94bb53b62968c3b67dfd47d57f06562d2b4907f2` 的 [CI 49344189654](https://github.com/Secileya/Novel/actions/runs/49344189654) offline 2613及family成功。 尚未正式部署或live GAS驗收。
 
-**唯一下一動作：** U1/U2：W1已完成owner持久初始化、PREPARED/PENDING/readback與原12階段純文字驗收；本批已接合native新建匯入／RAW_BYTES預留ID新建、另立合成新作根與validation ref的TXT、富Markdown、PNG三格式自動建立及不具可靠CAS時的raw反向雙版本保全，並完成既有同ID標題/粗斜體有限子集文字修訂的revision CAS與顯式／繼承格式讀回。57模組2602整合離線檢查通過。下一批先接合新作場景中富Markdown既有文件的真正native copy/structure/revision/transfer保全→同ID雙向修訂（現只有adapter及模擬writer測試，GAS new project update刻意未開）；擴充表格、連結、清單、內嵌圖/附件等不破壞原件的範圍與驗收，RAW_BYTES反向同ID覆寫保持禁用，除非可靠官方原子條件與隔離真實競爭驗收俱備；否則保全原稿、Git新版本與明確例外，不擅自以HTTP If-Match推定CAS。並行推進W2正式scope新作/目錄自動納管、完整分頁全Drive/共享增量、去除auto02正常路由及W3批次整治/活動引用/歷史入口，不能用合成專案建立代替正式接管。GAS新作建置、實際native copy/revision/轉換/私人持久I/O、真實預算/延遲及W4皆待live隔離驗收；W5/W7未執行，家庭Git鏈修復且精確驗證，W6 Drive及AI閱讀尚未通過。Full Delta作者回報停用，其他三舊排程暫留，無需作者現在操作。
+**唯一下一動作：** U1/U2：本批已把新作合成rich Markdown同ID雙向場景及native copy/structure/revision/transfer保全接入停用GAS候選runner（實際雲端尚未執行），六階段模擬雙向修訂/重跑及丟失回應、格式變動、證據不足拒寫均通過；新增正式相對路徑的私人metadata配對及Git subtree差分快取、可重跑清冊。下一批優先W2：接合全Drive與共享可見範圍增量清冊、範圍撤銷與外部例外、以私有持久佇列把direct pair候選接到安全readback/共同基線/受控建目錄與雙向writer（不得只按metadata認定相等或授權）；同時W1擴充清單/表格/連結/內嵌圖與附件原件保全、對不支援結構明確hold，完善真實provider驗收入口及配額/延遲回歸；RAW同ID反向覆寫仍禁用，保留雙版本，除非取得可靠原子條件及實證。並行W3以最新main差分推進批次整治、活動引用及歷史導航，不復工舊S3或auto02常態路由。真實GAS/Drive/W4、W5遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。
 
 ### 自動化優先與接手責任
 - 數千檔、引用與測試是程式批次資料規模，不是人工待辦。先寫可重跑工具、同因同類批次修正、只深入真正語義/權限/完整性例外。不得為歷史連結數清零阻塞同步引擎；活動缺漏及不明差異仍須在受影響遷移及最終驗收前解決或有合法可追溯處置。
@@ -21,8 +21,8 @@
 - 不開V7、不復舊S3、不造平行交接、不盲改/刪/公開、不提前切換。真正帳號權限操作集中最後。詳見 main CURRENT 與 `workspaceRebase.executionProtocol`。
 
 ### 現行四階段與七個交付包
-- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：初始化、純文字12階段驗收、本地Git回歸、native/RAW新建、新作三格式隔離場景、有限rich同IDwriter及raw無CAS雙版本保全已實作；尚需rich live同ID runner與更多結構/附件、可靠raw原子更新契約或正式例外方案、正式runtime/授權、真實GAS/Drive及配額延遲驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
-- W2｜工作區自動管理（U2；PARTIAL）：合成新作/目錄自動建立與三格式隔離接合已實作（非正式接管）；正式自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴。退出：可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定。
+- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；尚需真實GAS/Drive執行及原生保全/修訂證據（含provider複製或匯出差異及配額/延遲）、清單/表格/連結/內嵌圖及附件保真或明確hold、RAW可靠原子條件或雙版本正式例外、正式工作區runtime/授權及W4。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
+- W2｜工作區自動管理（U2；PARTIAL）：52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；尚需全Drive與共享範圍的增量整合、撤銷/根目錄外例外與既有來源血緣、候選接入私有執行佇列及可核實共同基線、受控自動新作/目錄建立、索引/閱讀/通知、配額/積壓；移除auto02正常路由；正式資料執行未開。退出：可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定。
 - W3｜GitHub與Drive批次整治工具（U1/U2；PARTIAL）：舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊。退出：以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置。
 - W4｜真實雲端隔離驗收（U3；NOT_PASSED）：原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓。退出：真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動。
 - W5｜正式資料整理與遷移（U3；NOT_APPLIED）：釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引。退出：已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾。
@@ -45,6 +45,14 @@
 
 ### 新作與三格式建立入口（候選，尚未部署）
 原始bootstrap READY_DISABLED後可執行 `novelV6WorkspaceNewProject()` 或 `novelV6WorkspaceNewProjectStep()`。只接受已封存原owner request，另建固定合成root/小說/新作與獨立validation ref，不改純文字12階段fixture，不接受任意caller內容。依序自動建立TXT→Docs、Markdown→Docs、PNG原始格式；原生轉換必須實際export與結構對上Git bytes才建立共同baseline，若正規化或importFormats不支援就保留已知來源及已建原件，標記個別review；其餘獨立slot可繼續。原生create失回應不可盲重試；RAW/folder有預留ID，缺席證據仍成立時同ID安全重放；最後對PNG Git端改動驗證兩份精確保全且舊Drive不被覆寫。 `WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED` 僅代表三格式新建和raw安全hold的合成驗收（raw反向覆寫沒有通過）； `...SCENARIO_PARTIAL` 有格式例外須查。再次執行會檢查原先匯入receipt、當前版本及raw保全bytes，不盲重建。富Markdown同IDwriter只接受既有單tab段落/標題/粗斜體有限子集、固定樣式骨架且原生保全證據齊全；尚未接入new project live update路徑，不能稱全部rich或圖片雙向完成。所有入口留在候選版，不要現在安裝。
+
+## 歷史批次證據｜W1 富Markdown同ID雙向與 W2 正式直接配對清冊（2026-12-15 台灣）
+- 候選源碼 `69f5db9ee37bde4f45d69ad35b95c5b3d4bc2a48`；58模組2635整合離線檢查通過（[CI 49345862886](https://github.com/Secileya/Novel/actions/runs/49345862886)，offline成功、family-chain success）；27 new project、22 direct pair plan、20 rich Markdown焦點測試。前一源碼 `94bb53b62968c3b67dfd47d57f06562d2b4907f2` 的 [CI 49344189654](https://github.com/Secileya/Novel/actions/runs/49344189654) offline 2613及family成功。
+- `3404237`、`8869955`、`73c420f`：共用原生保全準備，既有匯入Docs固定ID，Git edit→G2D→no-op→Drive edit→D2G→no-op；驗證原始creation receipt、2 exchange receipt、native evidence/structure，before actor 亦需版本保全。新作GAS候選接合私有native/evidence/transfer journals與原有保全 witness，限定合成文本、路徑、物件及階段，revision CAS、持久pending、同ScriptLock、rich state上限8500 bytes。原始raw無CAS反向保持hold。
+- `94bb53b`：27新作測試包括6階段rich、3版本×5保全準備任務的模擬、2模擬Docs寫入、6模擬Git ref寫入（含建立及raw）、重跑不寫、同內容格式異動拒絕、Git不確定回應恢復、Docs不確定回應hold、缺保全拒寫。真實保全provider尚未運行；複製或匯出差異須以live證據處理。
+- `0a8b23f`、`69f5db9`：`novelV6WorkspacePairDiscoveryStep()` 新入口只在停用、sealed owner bootstrap、完整fresh私人user inventory、private journal與Git固定main下運行。自動定位唯一正式工作區/小說根；同路徑配對只要求byte核對，不宣告相等；按Git既有副檔名或已選定規則規劃native；缺目錄候選去重、碰撞/技術件/不明範圍hold、Git subtree delta cache、metadata新舊清冊差分及穩定Drive ID移動發現；修正實際runtime排除array轉Set與未遍歷計數語意。只寫私有清冊，不讀內容、不授權發布、不改來源、不自動刪移。
+- 實際Git固定main `1f561f6629c901599a89f3f2a6c82b42758202b4` tree `7f3bf2e5a3f0270fc75b54ac3f1556d78dc8b7de`，6061 tree entries未截斷；搭配**合成空Drive工作區**跑完整metadata planner：304缺目錄候選、5318 Git-only候選、220 review、5842列；重跑5842 unchanged/0 changed；test-only deterministic digest；0來源寫入。這不是實際Drive盤點、缺件或同步積壓。共享範圍仍獨立census未配對。
+- 最新next見最上方；W3本批未改；W4–W7維持blocked。無需作者操作。
 
 ## 歷史批次證據｜W1/W2 原生新建、富Markdown有限修訂、新作三格式隔離驗收（2026-12-15 台灣）
 - `5df8c65ce17d9d51114e3f58fb2f4bd4433ad0c9`：`workspace_markdown.js`，原生結構與Markdown bytes精確對照，有限段落/標題/粗斜體子集可同ID文字修改；不刪段落換行，不拆UTF-16 surrogate，不展平table/images/links/其他未知格式，unsupported hold。接入Docs revision writer、讀回驗證；CI 49337384875 2566 offline+family成功，本地49337384939成功。
