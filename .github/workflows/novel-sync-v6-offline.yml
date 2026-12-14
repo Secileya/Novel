@@ -27,9 +27,16 @@ jobs:
       - name: Verify actual committed source and mocked provider adapters
         run: |
           node --version
-          node tools/novel_sync_v6/verify_candidate.cjs
+          node tools/novel_sync_v6/verify_candidate.cjs --package "$RUNNER_TEMP/v6-candidate"
       - name: Diagnose real scheduler cadence and logical allowance (not live latency acceptance)
         run: node tools/novel_sync_v6/audit_scheduler_capacity08.cjs
+      - name: Preserve exact source-only candidate package (not release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: v6-offline-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/v6-candidate/
+          retention-days: 7
+          if-no-files-found: error
   family-chain:
     if: github.ref == 'refs/heads/development/novel-sync-v6'
     runs-on: ubuntu-latest
