@@ -68,7 +68,11 @@ function v6PrepareByteAuditSelection(jobs,pin){
   if(!keys.length)return null;
   const state=prior?.pin===pin?prior:{pin,dispatches:0,all:null,review:null};
   if(!Number.isSafeInteger(state.dispatches)||state.dispatches<0||![state.all,state.review].every(x=>x===null||typeof x==="string"))throw Error("V6_BYTE_AUDIT_CURSOR");
-  let lane=state.dispatches%4===3?"all":"review",k=lane==="review"?after(review,state.review,seen):null;
+  // When all jobs need review, both old lanes addressed the same pool.
+  // Keep one durable cursor for that case, rather than re-reading the
+  // first quarter of a fixed backlog through a second cursor.
+  // Mixed-priority scheduling and the existing journal schema are unchanged.
+  let lane=review.length===keys.length?"review":state.dispatches%4===3?"all":"review",k=lane==="review"?after(review,state.review,seen):null;
   if(k===null){lane="all";k=after(keys,state.all,seen);}
   if(k===null)return null;
   if(!Number.isSafeInteger(state.dispatches+1))throw Error("V6_BYTE_AUDIT_CURSOR");
@@ -501,6 +505,10 @@ function testV6ByteAuditBatch(S){
  }
  let cursor=null;for(let i=0;i<100;i++){const a=oldChoose(jobs,cursor,pin),b=v6ByteAuditSelect(jobs,cursor,pin);if(!same(a,b))throw Error("single selector regression");cursor=b.cursor;}
  ok("single-job selector equals old fairness over 100 dispatches",true);
+ const allReview=Array.from({length:354},(_,i)=>({key:i.toString(16).padStart(64,"0"),priority:0})),allSelection=v6PrepareByteAuditSelection(allReview,pin);
+ let allCursor=null;const visited=new Set();for(let i=0;i<allReview.length;i++){const x=allSelection.choose(allCursor);if(visited.has(x.job.key))throw Error("repeated homogeneous backlog");visited.add(x.job.key);allCursor=x.cursor;}
+ ok("homogeneous review backlog visits all 354 distinct jobs before wrap",visited.size===354&&allCursor.dispatches===354&&allCursor.all===null&&allSelection.choose(allCursor).job.key===allReview[0].key);
+
  ok("single-job default and bounded explicit batch limit",v6ByteAuditBatchLimit({})===1&&v6ByteAuditBatchLimit({byteAuditBatchSize:8})===8&&[0,9,1.5,"4",null].every(n=>fails(()=>v6ByteAuditBatchLimit({byteAuditBatchSize:n}))));
  let f=fixture(),r=f.run(4);ok("four unique jobs selected from one prepared catalog",r.byteBatch.committed===4&&r.byteBatch.attempted===4&&r.byteBatch.measured===4&&new Set(f.measures).size===4&&f.prepared===1&&f.reserves===4);
  ok("batch preserves per-record sequence and durable cursor",r.byteBatch.firstSequence===1&&r.byteBatch.lastSequence===4&&f.open().head().sequence===4&&f.open().head().cursor.dispatches===4&&f.guardCalls===12);
