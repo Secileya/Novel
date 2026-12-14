@@ -58,28 +58,46 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
   const m={id:j.objectId,name:j.name,mimeType:mime,parents:[j.parentId],appProperties:{novelV6Placement:j.key,novelV6Writer:b.writerId}};
   const r=budget.call("drive",()=>s.create(m,s.blob(bytes,mime,j.name)));if(!r||r.id!==j.objectId)throw Error("V6_CREATED_ID");
  }
- // Implement bounded one-directory creation using the verified existing
- // parent path. A lost response recovers by exact name and parent on next run.
+ // B09: durable reserve + dispatch for bounded one-directory creation.
+ // Never recreate a previously dispatched folder after disappearance.
  function ensureOneFolder(path,expectedControl,sourceCurrent){
   return journal.lock(()=>{
-   if(!expectedControl||expectedControl.privateMirrorApproved!==true||expectedControl.path!==path||typeof sourceCurrent!=="function"||JSON.stringify(control.read(path))!==JSON.stringify(expectedControl)||!sourceCurrent())return {status:"FOLDER_APPROVAL_REQUIRED"};
+   const allowed=()=>expectedControl&&expectedControl.privateMirrorApproved===true&&expectedControl.path===path&&typeof sourceCurrent==="function"&&canonical(control.read(path))===canonical(expectedControl)&&sourceCurrent();
+   if(!allowed())return {status:"FOLDER_APPROVAL_REQUIRED"};
    if(typeof path!=="string"||path.length>1800||!path.startsWith("小說/")||!path.split("/").every(seg))throw Error("V6_FOLDER_PATH");
    let parent=anchor();const parts=path.split("/").slice(1);parts.pop();let prefix="小說";
    for(const n of parts){
-    prefix+="/"+n;const q=children(parent,n);if(!q.complete)return {status:"LIST_INCOMPLETE"};if(q.items.length>1)return {status:"ANCESTOR_COLLISION"};
-    if(q.items.length){const m=q.items[0];if(!folder(m,parent,n)||!folder(meta(m.id),parent,n)||!ownerPermission(m.id))return {status:"ANCESTOR_CHANGED"};parent=m.id;continue;}
+    prefix+="/"+n;
+    const key=s.digestText(JSON.stringify(["FOLDER",b.writerId,b.mirrorId,parent,n])),dispatchKey=s.digestText(JSON.stringify(["V6_FOLDER_DISPATCH",key]));
+    if(!hash(key)||!hash(dispatchKey)||key===dispatchKey)throw Error("V6_FOLDER_KEY");
+    const q=children(parent,n);if(!q.complete)return {status:"LIST_INCOMPLETE"};if(q.items.length>1)return {status:"ANCESTOR_COLLISION"};
+    let j=journal.get(key);const sent=journal.get(dispatchKey);
+    const expected={key,parentId:parent,name:n,path:prefix};
+    if(j&&(!id(j.objectId)||canonical(j)!==canonical(j.operation==="FOLDER_CREATE_V2"?{...expected,objectId:j.objectId,operation:"FOLDER_CREATE_V2"}:{...expected,objectId:j.objectId})))throw Error("V6_FOLDER_INTENT");
+    const dispatch=j?{key:dispatchKey,operation:"FOLDER_DISPATCH_V2",intentKey:key,path:prefix,parentId:parent,name:n,objectId:j.objectId}:null;
+    if(sent&&(!j||j.operation!=="FOLDER_CREATE_V2"||canonical(sent)!==canonical(dispatch)))return {status:"FOLDER_DISPATCH_CONFLICT_REVIEW"};
+    if(q.items.length){
+     const m=q.items[0],live=meta(m.id);
+     if(!folder(m,parent,n)||!folder(live,parent,n)||!ownerPermission(m.id))return {status:"ANCESTOR_CHANGED"};
+     if(j&&(m.id!==j.objectId||live.appProperties?.novelV6Placement!==key||live.appProperties?.novelV6Writer!==b.writerId||j.operation==="FOLDER_CREATE_V2"&&!sent))return {status:"FOLDER_INTENT_LOCATION_REVIEW"};
+     parent=m.id;continue;
+    }
+    if(j&&meta(j.objectId))return {status:"FOLDER_INTENT_LOCATION_REVIEW"};
+    // An old intent has no dispatch evidence; it may already have created a
+    // now deleted object. Fail closed rather than infer permission to retry.
+    if(sent||j&&j.operation!=="FOLDER_CREATE_V2")return {status:"FOLDER_DISPATCH_UNCERTAIN_REVIEW"};
     if(parentFor(prefix)!==parent)return {status:"PARENT_CHANGED"};
-    const key=s.digestText(JSON.stringify(["FOLDER",b.writerId,b.mirrorId,parent,n]));if(!hash(key))throw Error("V6_FOLDER_KEY");
-    let j=journal.get(key);
-    if(j){if(j.key!==key||j.parentId!==parent||j.name!==n||j.path!==prefix||!id(j.objectId))throw Error("V6_FOLDER_INTENT");if(meta(j.objectId))return {status:"FOLDER_INTENT_LOCATION_REVIEW"};}
-    else{j={key,parentId:parent,name:n,path:prefix,objectId:allocateId()};journal.put(key,j);}
-    budget.reserve({fetch:8,drive:1},3000);
-    if(canonical(journal.get(key))!==canonical(j)||JSON.stringify(control.read(path))!==JSON.stringify(expectedControl)||!sourceCurrent()||parentFor(prefix)!==parent)return {status:"FOLDER_RECHECK_REQUIRED"};
-    const latest=children(parent,n);if(!latest.complete||latest.items.length||meta(j.objectId))return {status:"FOLDER_RECHECK_REQUIRED"};
+    if(!j){j={...expected,objectId:allocateId(),operation:"FOLDER_CREATE_V2"};journal.put(key,j);}
+    const record={key:dispatchKey,operation:"FOLDER_DISPATCH_V2",intentKey:key,path:prefix,parentId:parent,name:n,objectId:j.objectId};
+    budget.reserve({fetch:12,drive:1},3000);
+    const clear=()=>{const latest=children(parent,n);return latest.complete&&!latest.items.length&&!meta(j.objectId);};
+    if(canonical(journal.get(key))!==canonical(j)||journal.get(dispatchKey)||!allowed()||parentFor(prefix)!==parent||!clear())return {status:"FOLDER_RECHECK_REQUIRED"};
+    journal.put(dispatchKey,record);
+    if(canonical(journal.get(dispatchKey))!==canonical(record)||canonical(journal.get(key))!==canonical(j)||!allowed()||parentFor(prefix)!==parent||!clear())return {status:"FOLDER_DISPATCH_UNCERTAIN_REVIEW"};
     const r=budget.call("drive",()=>s.createFolder({id:j.objectId,name:n,mimeType:F,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId}}));
     if(!r||r.id!==j.objectId)throw Error("V6_FOLDER_ID");
     const read=children(parent,n),m=meta(j.objectId);
-    return {status:read.complete&&read.items.length===1&&read.items[0].id===j.objectId&&folder(m,parent,n)&&ownerPermission(j.objectId)?"FOLDER_CREATED_VERIFIED":"FOLDER_READBACK_PENDING"};
+    return {status:read.complete&&read.items.length===1&&read.items[0].id===j.objectId&&folder(m,parent,n)&&m.appProperties?.novelV6Placement===key&&m.appProperties?.novelV6Writer===b.writerId&&ownerPermission(j.objectId)?"FOLDER_CREATED_VERIFIED":"FOLDER_READBACK_PENDING"};
    }
    return {status:"PARENTS_READY"};
   });
@@ -202,7 +220,7 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
    if(k.endsWith("/permissions"))return response(200,f.permissions||{permissions:[{type:"user",role:"owner"}]});
    if(k==="root")k="rootid";if(!f.m[k])return response(404,{});
    return response(200,f.m[k],f.bytes[k]);
-  },generate:()=>({ids:["reserved"+(++f.seq)]}),create:(m,bytes)=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m,size:String(bytes.length)};f.bytes[m.id]=bytes;return {id:m.id};},createFolder:m=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m};return {id:m.id};},blob:b=>b,digestBytes:()=>H,digestText:()=>H};
+  },generate:()=>({ids:["reserved"+(++f.seq)]}),create:(m,bytes)=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m,size:String(bytes.length)};f.bytes[m.id]=bytes;return {id:m.id};},createFolder:m=>{f.writes++;f.m[m.id]={...folder(m.id,m.name,m.parents[0]),...m};return {id:m.id};},blob:b=>b,digestBytes:()=>H,digestText:t=>{let h=2166136261;for(let i=0;i<t.length;i++)h=Math.imul(h^t.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);}};
   f.service=service;const j={lock:fn=>fn(),get:k=>f.j.get(k),put:(k,v)=>f.j.set(k,v)},budget={call:(l,f)=>f(),http:()=>{},reserve:()=>{}};
   f.io=make(service,b,{read:()=>f.ctrl},j,budget,{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>"b".repeat(40)});return f;
  }
@@ -258,6 +276,11 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
  test("extra permission denied",()=>{let f=fixture();f.permissions={permissions:[{type:"user",role:"owner"},{type:"anyone",role:"reader"}]};return fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true))&&f.writes===0;});
  test("wrong parent denied",()=>{let f=fixture();f.m.mirror.parents=["other"];return fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true));});
  test("lost folder response no duplicate",()=>{let f=fixture(),c=f.service.createFolder;f.service.createFolder=m=>{c(m);throw Error("lost");};let ok=fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true));f.service.createFolder=c;return ok&&f.io.ensureOneFolder(path,ctrl,()=>true).status==="PARENTS_READY"&&f.writes===1;});
+ test("folder dispatched then deleted cannot recreate",()=>{let f=fixture();if(f.io.ensureOneFolder(path,ctrl,()=>true).status!=="FOLDER_CREATED_VERIFIED")return false;delete f.m.reserved1;return f.io.ensureOneFolder(path,ctrl,()=>true).status==="FOLDER_DISPATCH_UNCERTAIN_REVIEW"&&f.writes===1;});
+ test("folder lost response before provider commit cannot retry blindly",()=>{let f=fixture(),w=f.service.createFolder;f.service.createFolder=()=>{throw Error("ambiguous");};if(!fail(()=>f.io.ensureOneFolder(path,ctrl,()=>true)))return false;f.service.createFolder=w;return f.io.ensureOneFolder(path,ctrl,()=>true).status==="FOLDER_DISPATCH_UNCERTAIN_REVIEW"&&f.writes===0;});
+ test("folder replaced by different identity remains review",()=>{let f=fixture();f.io.ensureOneFolder(path,ctrl,()=>true);delete f.m.reserved1;f.m.foreign=folder("foreign","章節","p");return f.io.ensureOneFolder(path,ctrl,()=>true).status==="FOLDER_INTENT_LOCATION_REVIEW"&&f.writes===1;});
+ test("folder restored with same identity and markers resumes without duplicate",()=>{let f=fixture();f.io.ensureOneFolder(path,ctrl,()=>true);let old=f.m.reserved1;delete f.m.reserved1;if(f.io.ensureOneFolder(path,ctrl,()=>true).status!=="FOLDER_DISPATCH_UNCERTAIN_REVIEW")return false;f.m.reserved1=old;return f.io.ensureOneFolder(path,ctrl,()=>true).status==="PARENTS_READY"&&f.writes===1;});
+ test("old folder intent missing object fails closed",()=>{let f=fixture(),key=f.service.digestText(JSON.stringify(["FOLDER","writer","mirror","p","章節"]));f.j.set(key,{key,parentId:"p",name:"章節",path:"小說/作品/章節",objectId:"old"});return f.io.ensureOneFolder(path,ctrl,()=>true).status==="FOLDER_DISPATCH_UNCERTAIN_REVIEW"&&f.writes===0;});
  test("blob create requires durable intent",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};return fail(()=>f.io.createOnly(j,[1,2],"text/plain"))&&f.writes===0;});
  test("late revoked permission no blob write",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};f.j.set(H,j);f.ctrl=null;return fail(()=>f.io.createOnly(j,[1,2],"text/plain"))&&f.writes===0;});
  test("blob exact parent and readback",()=>{let f=fixture();f.m.ch=folder("ch","章節","p");let j={key:H,objectId:"reserved",parentId:"ch",name:"原稿.txt",path,sha256:H};f.j.set(H,j);f.io.createOnly(j,[1,2],"text/plain");return f.io.readDestination("reserved").bytes.length===2&&f.writes===1;});
