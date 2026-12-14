@@ -581,6 +581,21 @@
             "Review/authorize publication of only B04 publisher/workflow changes to main; no production change made",
             "Actual same-generation main and Drive readback"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "CANDIDATE_GIT_RACE_CI_PASS_PRODUCTION_GENERATION_STILL_STALE",
+          "sourceCommit": "ee8a7f2499bb190b011e3b3e5291ae52858e6e4c",
+          "run": 49236933789,
+          "offlineJob": 151473978203,
+          "offlineChecks": 2339,
+          "gitRace": "LOCAL_GIT_RACE_RECOVERY_AND_IDEMPOTENCE_PASS",
+          "familyJob": 151473978621,
+          "familyGate": "GENERATION_BYTES_MISMATCH",
+          "rangePassed": true,
+          "staticReadingPassed": true,
+          "browserPassed": true,
+          "qualification": "Race regression uses synthetic generator; production generator on disposable remote still to be verified. No main write."
         }
       ]
     },
@@ -2402,5 +2417,121 @@
       ],
       "scope": "Delivery mechanism only; no feature removal, cloud write, credential creation or new grant."
     }
+  },
+  "handoff": {
+    "date": "2026-12-14",
+    "entry": "tools/novel_sync_v6/HANDOFF_CURRENT.md",
+    "authority": "Read this on development/novel-sync-v6, not main; no conversation context required; all B01-B12 closeWhen conditions and historical evidence remain binding.",
+    "matrix": {
+      "B01": {
+        "preDeployment": "保留 root discovery 實作；核對既有控制升級、保留根目錄分類，以及 B02 的 Drive 新專案路由是否整合。",
+        "finalCloud": "隔離環境從入口外及新專案雙向建立，驗證真實路徑、排除及不碰撞。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B02": {
+        "preDeployment": "核對現有 route/discovery/native 模組與既有授權範圍、全根目錄與共享來源覆蓋，找出實際批次可處理及待核的缺口；原29列 fixture 不可用時用可追溯等效覆蓋。",
+        "finalCloud": "真實來源識別、原生全文與格式證據、私人正確目的地、允許範圍內反向入庫及遠端讀回。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B03": {
+        "preDeployment": "核對15種共同格式的兩向覆蓋、未知格式保全和控制升級兼容；不要因本輪只查 B04/B11 而視為完成。",
+        "finalCloud": "圖片、office、文字、未知格式以及大型/禁止路徑在真實環境逐類驗證。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B04": {
+        "preDeployment": "候選重試發布已提交、Git 並行回歸與2339項離線通過；用實際主檔與生成器做隔離整合，證明整批最新分卷/索引、歷史不變。main 發布需既有授權；不推整個開發分支。",
+        "finalCloud": "正式 main 的同代完整性檢查與 Drive 實際分卷/導航讀回。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B05": {
+        "preDeployment": "保留 range/manifest；核對既有 lane 限制、48筆大於20MiB的盤點和讀取路徑，確認適用方案而非忽略。",
+        "finalCloud": "真實超限原件的分段或可恢復參照、私人目的地、全量重組與閱讀。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B06": {
+        "preDeployment": "確認已有持久化通知和人工決策處理的入口、實際通知配置/隱私限制與可重複驗收方法。",
+        "finalCloud": "實際所有者收件、失敗去重、恢復、自動結案與需決策的同範圍通知。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B07": {
+        "preDeployment": "確認已存在的錯誤診斷、配額退避、檢查點兼容及 V3/V6 共用帳號的排程限制，保留實際22筆 URLFetch 錯誤證據。",
+        "finalCloud": "實際配額與恢復、互不干擾的排程、安裝診斷與健康紀錄。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B08": {
+        "preDeployment": "保留單次 pinned 下載和既有快取；確認可執行延遲驗收、負載與門檻（先固定標準，既有暫定 raw 30min、reading 60min、backlog raw 60min，不能用觸發器間隔冒充）。",
+        "finalCloud": "量測兩向新增/修改、佇列和閱讀版到達，實際配額/耗時。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B09": {
+        "preDeployment": "保留 dispatch、版本保全與祖先識別；核對狀態格式兼容和 history fallback 實際成本，只有實證缺陷才改。",
+        "finalCloud": "真實修改、衝突、移動、刪除/復原、同名、失聯、中斷重跑，驗證原件、最新入口、授權。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B10": {
+        "preDeployment": "保留真實四類209頁、目錄和瀏覽器證據；核對 native 結構閱讀與最新入口的實際鏈路。",
+        "finalCloud": "雲端頁面讀回、代表性實際渲染、獨立 AI 找到最新完整原件，驗證防迴圈。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B11": {
+        "preDeployment": "使用既有批次 audit/journal/catalog/inventory 模組，先確認能承接固定清冊及輸出未結案原因；354筆 raw、21活躍缺口、68已保全缺口、其餘錯誤與1623候選。只重讀有改版或未驗項。",
+        "finalCloud": "完成全庫實際來源分類、正確專案及版本目的地、逐項讀回和未解釋差異清零；排除須有證據，不能以舊 V3 排除自動結案。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      },
+      "B12": {
+        "preDeployment": "建置可安裝的固定版本、完整48模組與依賴/觸發入口矩陣、保留原件與回滾證據；實作並驗證同一隔離專案更新方式，真有授權缺口才要求主人操作。",
+        "finalCloud": "一次控制的部署、實測、必要修復、切換流程；保留 V3 至所有硬閘門通過，讀回實際原始碼/觸發器，驗證回滾。",
+        "status": "OPEN",
+        "preDeploymentComplete": false,
+        "liveComplete": false
+      }
+    },
+    "activeStep": "S1_B04_REAL_GENERATOR_RACE",
+    "orderedSteps": [
+      {
+        "id": "S1",
+        "scope": "B04",
+        "exit": "Actual production generator/index passes isolated Git concurrency test, then scoped main publication and same-generation Git check or explicit authorization blocker."
+      },
+      {
+        "id": "S2",
+        "scope": "B11",
+        "exit": "Existing batch coverage machinery verified against current pinned ledger and able to resume/verify remaining work; safe accessible actual bulk evidence completed, cloud-only work explicitly assigned to final phase. No manual repeated batches as default."
+      },
+      {
+        "id": "S3",
+        "scope": "B01-B12",
+        "exit": "Review all 48 actual modules through build list, call graph/entrypoints/state compatibility and twelve requirement-to-evidence rows. Identify ALL known predeployment gaps before install; fix and test concrete missing requirements; package pinned installable candidate and proven in-place upgrade route. Do not treat table or test count as proof."
+      },
+      {
+        "id": "S4",
+        "scope": "B01-B12",
+        "exit": "One controlled cloud deployment/upgrade/acceptance and cutover after every applicable closeWhen and AGENTS.md hard gate passes; unresolved items remain open. No repeated fresh installation. Keep V3 until verified."
+      }
+    ],
+    "progressRule": "For each step update actual evidence, exact artifact/commit, residual gap and next executable action before handing off. Do not advance while executable blocker remains. If only access/authorization blocks, explicitly record it and advance independent work; stop asking owner to repeat continue solely for work blocked on permission. Do not repeatedly run passed tests without changed dependencies or final integrated candidate. New defect must be reproducible and tied to existing requirement, not an unbounded optimization objective.",
+    "limits": "No honest ETA established. Cannot guarantee zero future defects or automatic context loading. No production writes, no deletion, no privilege expansion."
   }
 }
