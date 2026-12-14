@@ -95,7 +95,8 @@ function createV6WorkspaceNativeWitness(S,io,b){
   if(live.id!==source.id||live.version!==source.version||live.contentSha256!==source.contentSha256||io.digestBytes(live.bytes)!==source.contentSha256||!q.stable()||!exactCopy(io.meta(copy.objectId))||!io.ownerOnly(copy.objectId)||!view.fresh()||!checks.every(f=>f())||!io.held()||!io.current(source,spec)||C(io.meta(source.id))!==C(m))return hold("NATIVE_WITNESS_STALE");
   const evidenceSha256=io.digestText(C({sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,copy:{key,sha256:copy.sha256,version:copy.copyVersion},structure:view.source.sha256,images:view.refs,revisions:refs,docx:{key:tr.key,sha256:tr.sha256,version:tr.destinationVersion}}));
   if(!H(evidenceSha256))throw Error("NATIVE_WITNESS_DIGEST");
-  return {verified:true,sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,evidenceSha256,nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,providerHistoryMayBeIncomplete:true,attachmentEvidence:"NATIVE_COPY_PLUS_RENDERED_IMAGE_BYTES_NOT_ORIGINAL_UPLOAD"};
+  const fresh=()=>io.held()&&io.current(source,spec)&&q.stable()&&exactCopy(io.meta(copy.objectId))&&io.ownerOnly(copy.objectId)&&view.fresh()&&checks.every(f=>f())&&(()=>{const x=io.meta(tr.objectId);return x?.id===tr.objectId&&x.version===tr.destinationVersion&&x.name===tr.name&&x.mime===tr.mime&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&C(x.parents)===C([t.folderId])&&x.appProperties?.novelV6Writer===t.writerId&&x.appProperties?.novelV6Intent===tr.key&&io.ownerOnly(tr.objectId);})();
+  return {verified:true,sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,evidenceSha256,nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,providerHistoryMayBeIncomplete:true,attachmentEvidence:"NATIVE_COPY_PLUS_RENDERED_IMAGE_BYTES_NOT_ORIGINAL_UPLOAD",fresh};
  }
  return {verify};
 }
@@ -163,6 +164,12 @@ function createV6WorkspaceDocsWriter(io,b){
   // Atomic server-side revision condition. Only this existing document ID.
   const response=io.batchUpdate(p.documentId,plan.body);
   if(response?.documentId!==p.documentId||typeof response.writeControl?.requiredRevisionId!=="string"||!response.writeControl.requiredRevisionId||response.writeControl.requiredRevisionId===p.revisionId)throw Error("WORKSPACE_DOCS_RESPONSE_UNCERTAIN");
+  if(io.staged===true){
+   // Persist the server response before any expensive source/export reads.
+   // Recovery still needs the exact ID, revision and exported bytes.
+   io.recordResponse({key:i.key,documentId:p.documentId,previousRevisionId:p.revisionId,revisionId:response.writeControl.requiredRevisionId,sha256:i.source.contentSha256,patchSha256:p.patchSha256});
+   return;
+  }
   const post=io.readDrive(spec),live=io.document(p.documentId);
   if(post.id!==p.documentId||post.version===i.destination.version||post.contentSha256!==i.source.contentSha256||io.digestBytes(post.bytes)!==i.source.contentSha256||live.documentId!==p.documentId||live.revisionId!==response.writeControl.requiredRevisionId||!io.currentDrive(post,spec))throw Error("WORKSPACE_DOCS_READBACK");
   // The durable operation receipt is required; an equal export after a lost
@@ -170,7 +177,13 @@ function createV6WorkspaceDocsWriter(io,b){
   io.recordDispatch({key:i.key,documentId:p.documentId,revisionId:live.revisionId,version:post.version,sha256:post.contentSha256,patchSha256:p.patchSha256});
  }
  function verifyDispatch(i,to){
-  const r=io.readDispatch(i.key);
+  let r=io.readDispatch(i.key);
+  if(!r&&io.staged===true){
+   const a=io.readResponse(i.key),p=i.nativePatch;
+   if(!a||!p||a.key!==i.key||a.documentId!==i.destination.id||a.documentId!==to.id||a.previousRevisionId!==p.revisionId||a.revisionId===p.revisionId||a.sha256!==i.source.contentSha256||a.sha256!==to.contentSha256||a.patchSha256!==p.patchSha256||to.version===i.destination.version||!/^[0-9]{1,40}$/.test(to.version||"")||io.document(to.id).revisionId!==a.revisionId||!io.currentDrive(to,{path:i.path,profile:i.destination.profile,mime:i.destination.profile==="DOC_TEXT_V1"?"text/plain":"text/markdown"}))return null;
+   r={key:i.key,documentId:to.id,revisionId:a.revisionId,version:to.version,sha256:to.contentSha256,patchSha256:a.patchSha256};
+   io.recordDispatch(r);
+  }
   if(!r||r.key!==i.key||r.documentId!==i.destination.id||r.documentId!==to.id||r.version!==to.version||r.sha256!==to.contentSha256||r.sha256!==i.source.contentSha256||r.patchSha256!==i.nativePatch?.patchSha256||io.document(to.id).revisionId!==r.revisionId)return null;
   return {verified:true,operationKey:i.key};
  }
@@ -182,9 +195,10 @@ function createV6WorkspaceDocsWriter(io,b){
 // storage and live Drive reader. No fallback to unconditional blob updates.
 function createV6WorkspaceProviderExchange(S,io,b){
  const writer=createV6WorkspaceGitWriter(io.gitWriter,b),journal=io.journal;
- const docs=createV6WorkspaceDocsWriter({...io.docsWriter,readDrive:io.readDrive,nativePreservationWitness:io.nativePreservationWitness,recordDispatch:journal.recordDispatch,readDispatch:journal.readDispatch},b);
+ const nativeWitness=io.staged===true?v6WorkspaceInvocationWitness(io.nativePreservationWitness):io.nativePreservationWitness;
+ const docs=createV6WorkspaceDocsWriter({...io.docsWriter,readDrive:io.readDrive,nativePreservationWitness:nativeWitness,staged:io.staged===true,recordDispatch:journal.recordDispatch,readDispatch:journal.readDispatch,recordResponse:journal.recordResponse,readResponse:journal.readResponse},b);
  return createV6WorkspaceExchange(createV6WorkspaceCore(),{
-  ...io,
+  ...io,nativePreservationWitness:nativeWitness,
   prepareNativeUpdate:(i,sp,bytes)=>docs.prepare(i,sp,bytes),
   supportsAtomicCAS:(i,bind,sp)=>i.direction==="D2G"?writer.supportsAtomicCAS(i):!!i.nativePatch&&io.checkIsolation(bind,sp),
   dispatchCAS:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.dispatch(i,bytes):docs.dispatch(i,sp,bytes);},
@@ -275,6 +289,11 @@ function testV6WorkspaceProvider(){
  z.receipt=null;ok("equal export without operation receipt not adopted",z.w.verifyDispatch(z.intent,z.read())===null);
  z=docsFixture();z.race=true;ok("server revision race no overwrite",fails(()=>z.w.dispatch(z.intent,spec,bytes("axc\n")))&&z.writes===0);
  z=docsFixture();z.io.nativePreservationWitness=()=>null;ok("native preservation required",fails(()=>z.w.dispatch(z.intent,spec,bytes("axc\n")))&&z.writes===0);
+ z=docsFixture();let response=null;z.io.staged=true;z.io.recordResponse=r=>{response=r;};z.io.readResponse=()=>response;let w=createV6WorkspaceDocsWriter(z.io,b);
+ w.dispatch(z.intent,spec,bytes("axc\n"));ok("server response persisted before readback",z.writes===1&&response?.revisionId==="r2"&&z.receipt===null);
+ w=createV6WorkspaceDocsWriter(z.io,b);ok("restart independently verifies response and same ID",w.verifyDispatch(z.intent,z.read())?.verified===true&&z.receipt?.revisionId==="r2"&&z.writes===1);
+ z.receipt=null;response=null;ok("missing response still held",w.verifyDispatch(z.intent,z.read())===null);
+ z=docsFixture();response=null;z.io.staged=true;z.io.recordResponse=r=>{response=r;};z.io.readResponse=()=>response;w=createV6WorkspaceDocsWriter(z.io,b);w.dispatch(z.intent,spec,bytes("axc\n"));z.d=doc("axc\n","r3");ok("same bytes but changed revision cannot adopt",w.verifyDispatch(z.intent,z.read())===null);
  return out;
 }
 
@@ -317,7 +336,7 @@ function testV6WorkspaceNativeWitness(S){
 function createV6WorkspacePrivateVersions(S,io,b,journal){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
  if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!id(b.writerId)||!id(b.folderId)||!id(b.rootId)||b.folderId===b.rootId||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1)throw Error("WORKSPACE_VERSION_BINDING");
- function preserve(key,d,g){
+ function preserve(key,d,g,verifyOnly=false){
   if(!H(key)||!io.held()||!io.checkBinding(b))throw Error("WORKSPACE_VERSION_SCOPE");
   const refs=[];
   for(const [side,o] of [["DRIVE",d],["GIT",g]]){
@@ -328,6 +347,7 @@ function createV6WorkspacePrivateVersions(S,io,b,journal){
    if(!H(k))throw Error("WORKSPACE_VERSION_KEY");
    const base={key:k,operationKey:key,side,path:o.path,profile:o.profile,name,mime:"application/octet-stream",sha256:o.contentSha256,bytes:o.bytes.length};
    let row=journal.get(k);
+   if(!row&&verifyOnly)return {verified:false,reason:"WORKSPACE_VERSION_RECEIPT_MISSING"};
    if(!row){const objectId=io.allocateId(b);if(!id(objectId))throw Error("WORKSPACE_VERSION_ID");row={...base,objectId,status:"WRITE_INTENT"};journal.put(k,null,row);}
    if(!id(row.objectId)||C({...base,objectId:row.objectId,status:row.status,...(row.status==="PRIVATE_VERIFIED"?{version:row.version}:{})})!==C(row)||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(row.status))throw Error("WORKSPACE_VERSION_INTENT");
    function read(){
@@ -336,7 +356,9 @@ function createV6WorkspacePrivateVersions(S,io,b,journal){
     if(m?.id!==row.objectId||m.name!==name||m.mime!==row.mime||!ver(m.version)||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||C(m.parents)!==C([b.folderId])||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Intent!==k||!io.privateOwnerOnly(row.objectId)||r.bytes.length!==row.bytes||io.digestBytes(r.bytes)!==row.sha256||row.status==="PRIVATE_VERIFIED"&&row.version!==m.version)throw Error("WORKSPACE_VERSION_READBACK");
     return m.version;
    }
+   if(verifyOnly&&row.status!=="PRIVATE_VERIFIED")return {verified:false,reason:"WORKSPACE_VERSION_NOT_VERIFIED"};
    let version=read();
+   if(verifyOnly&&!version)return {verified:false,reason:"WORKSPACE_VERSION_MISSING"};
    if(!version){if(row.status==="PRIVATE_VERIFIED")throw Error("WORKSPACE_VERSION_MISSING");if(!io.held()||!io.checkBinding(b))throw Error("WORKSPACE_VERSION_SCOPE");io.createPrivate(row,o.bytes,b);version=read();}
    if(!version)throw Error("WORKSPACE_VERSION_UNCERTAIN");
    if(row.status!=="PRIVATE_VERIFIED"){const next={...row,status:"PRIVATE_VERIFIED",version};journal.put(k,row,next);row=next;}
@@ -345,7 +367,7 @@ function createV6WorkspacePrivateVersions(S,io,b,journal){
   if(!io.held()||!io.checkBinding(b))throw Error("WORKSPACE_VERSION_SCOPE");
   return {verified:true,key,driveSha256:d.contentSha256||null,gitSha256:g.contentSha256||null,refs};
  }
- return {preserve};
+ return {preserve,verify:(key,d,g)=>preserve(key,d,g,true)};
 }
 
 function testV6WorkspaceProviderComposition(S){
@@ -374,3 +396,24 @@ function testV6WorkspaceProviderComposition(S){
 }
 
 if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceProviderExchange,createV6WorkspaceGitWriter,createV6WorkspaceNativeWitness,v6WorkspacePlainDocPlan,createV6WorkspaceDocsWriter,testV6WorkspaceProvider};
+
+
+// Invocation-local proof reuse only. Every reuse must recheck current source,
+// private object versions, ACLs and journal pointers. Never serialized.
+function v6WorkspaceInvocationWitness(verify){
+ let cached=null;
+ return (sp,source)=>{
+  const k=v6NativeCanonical([sp,source.id,source.version,source.contentSha256]);
+  if(cached?.key===k&&typeof cached.proof.fresh==="function"&&cached.proof.fresh()===true)return cached.proof;
+  const p=verify(sp,source);cached=p?.verified===true&&typeof p.fresh==="function"?{key:k,proof:p}:null;return p;
+ };
+}
+function testV6WorkspaceInvocationWitness(){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},sp={path:"小說/測試/a.txt"},source={id:"doc",version:"1",contentSha256:"a".repeat(64)};let reads=0,fresh=true,checks=0;
+ const w=v6WorkspaceInvocationWitness(()=>({verified:true,seq:++reads,fresh:()=>{checks++;return fresh;}}));
+ ok("first full witness",w(sp,source).seq===1);
+ ok("reuse requires live fresh guard",w(sp,source).seq===1&&reads===1&&checks===1);
+ fresh=false;ok("stale evidence triggers full recheck",w(sp,source).seq===2);
+ fresh=true;ok("new version never uses prior witness",w(sp,{...source,version:"2"}).seq===3);
+ return a;
+}

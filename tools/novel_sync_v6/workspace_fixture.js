@@ -136,7 +136,7 @@ function novelV6WorkspaceFixtureStep(path){
   const currentDrive=(o,spec)=>{const x=scope.verify(spec);return held&&transport.valid()&&x.documentId===o.id&&x.version===o.version&&x.parentId===o.parentId;};
   const witness=createV6WorkspaceNativeWitness(S,{...privateIO,held:()=>held,ownerOnly:privateIO.privateOwnerOnly,document:transport.document,privateDocument:transport.privateDocument,current:currentDrive,readDrive,nativeStorage:ns,evidenceStorage:es,transferStorage:ts}, {native:n,evidence:e,transfer:t});
   const preserve=createV6WorkspacePrivateVersions(S,{...privateIO,held:()=>held},t,j);
-  const engine=createV6WorkspaceProviderExchange(S,{gitWriter:transport.gitWriter,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,digestText:transport.digestText,digestBytes:transport.digestBytes,currentDrive,checkIsolation:isolation},journal:j,readDrive,readGit,nativePreservationWitness:witness.verify,checkIsolation:isolation,digestBytes:transport.digestBytes,digestText:transport.digestText,preserveBoth:preserve.preserve},b);
+  const engine=createV6WorkspaceProviderExchange(S,{staged:true,reserveDispatch:i=>budget.reserve({fetch:i.direction==="G2D"?30:20,drive:35,blob:12},6000),verifyPreserved:preserve.verify,gitWriter:transport.gitWriter,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,digestText:transport.digestText,digestBytes:transport.digestBytes,currentDrive,checkIsolation:isolation},journal:j,readDrive,readGit,nativePreservationWitness:witness.verify,checkIsolation:isolation,digestBytes:transport.digestBytes,digestText:transport.digestText,preserveBoth:preserve.preserve},b);
   const d=readDrive(sp),git=readGit(sp),key=transport.digestText(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
   const row=j.lock(()=>j.get(key));
   const route=v6WorkspaceFixtureRunStage(createV6WorkspaceCore(),d,git,row);
@@ -165,7 +165,7 @@ function novelV6WorkspaceFixtureStep(path){
 // Decisions with no provider mutation need no new native copy. Pending
 // dispatch reconciliation must happen before any preparation or second write.
 function v6WorkspaceFixtureRunStage(core,d,g,row){
- if(row?.pending)return "EXCHANGE";
+ if(row?.pending||row?.prepared)return "EXCHANGE";
  const action=core.decide({drive:d,git:g,baseline:row?.baseline||null}).action;
  return /^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(action)||action==="CONFLICT_KEEP_BOTH"?"PREPARE":"EXCHANGE";
 }
@@ -174,6 +174,7 @@ function testV6WorkspaceFixtureRunStage(){
  const d={path,profile,state:"PRESENT",verified:true,id:"d",version:"1",contentSha256:h},g={path,profile,state:"PRESENT",verified:true,commit:"a".repeat(40),blob:"b".repeat(40),contentSha256:h},b={verified:true,driveId:"d",driveVersion:"1",path,profile,contentSha256:h,gitBlob:g.blob},route=(dd=d,gg=g,row={baseline:b})=>v6WorkspaceFixtureRunStage(core,dd,gg,row);
  ok("equal baseline does not repeat native prep",route()==="EXCHANGE");
  ok("uncertain dispatch recovery first",route({...d,contentSha256:x},{...g,contentSha256:y},{baseline:b,pending:{key:h}})==="EXCHANGE");
+ ok("prepared dispatch rechecked before new preparation",route({...d,contentSha256:x},{...g,contentSha256:y},{baseline:b,prepared:{key:h}})==="EXCHANGE");
  ok("changed drive triggers preparation",route({...d,version:"2",contentSha256:x})==="PREPARE");
  ok("changed git triggers preparation",route(d,{...g,blob:"c".repeat(40),contentSha256:x})==="PREPARE");
  ok("conflict retains native preparation",route({...d,version:"2",contentSha256:x},{...g,blob:"c".repeat(40),contentSha256:y})==="PREPARE");

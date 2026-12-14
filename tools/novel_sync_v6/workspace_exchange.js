@@ -52,7 +52,10 @@ function buildV6WorkspaceExchangeJournal(S,io,binding){
  function dispatchKey(k){if(!hex(k))throw Error("WORKSPACE_DISPATCH_KEY");const q=io.digest(C(["DISPATCH",k]));if(!hex(q)||q===k)throw Error("WORKSPACE_DISPATCH_KEY");return q;}
  function readDispatch(k){return get(dispatchKey(k));}
  function recordDispatch(r){if(!r||!hex(r.key)||!hex(r.sha256)||!hex(r.patchSha256)||typeof r.documentId!=="string"||typeof r.revisionId!=="string"||!/^[0-9]{1,40}$/.test(r.version||""))throw Error("WORKSPACE_DISPATCH_RECEIPT");const k=dispatchKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_DISPATCH_IMMUTABLE");if(!old)put(k,null,r);}
- return {lock,get,put,readDispatch,recordDispatch};
+ function responseKey(k){if(!hex(k))throw Error("WORKSPACE_RESPONSE_KEY");const q=io.digest(C(["DOCS_RESPONSE",k]));if(!hex(q)||q===k)throw Error("WORKSPACE_RESPONSE_KEY");return q;}
+ function readResponse(k){return get(responseKey(k));}
+ function recordResponse(r){if(!r||!hex(r.key)||!hex(r.sha256)||!hex(r.patchSha256)||typeof r.documentId!=="string"||!r.documentId||typeof r.revisionId!=="string"||!r.revisionId||typeof r.previousRevisionId!=="string"||!r.previousRevisionId||r.revisionId===r.previousRevisionId)throw Error("WORKSPACE_RESPONSE_RECEIPT");const k=responseKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_RESPONSE_IMMUTABLE");if(!old)put(k,null,r);}
+ return {lock,get,put,readDispatch,recordDispatch,readResponse,recordResponse};
 }
 // An isolated provider implementation must supply atomic compare-and-swap on the
 // destination and independently verified operation identity on recovery.
@@ -92,6 +95,25 @@ function createV6WorkspaceExchange(core,io){
     return result("ISOLATED_EXCHANGE_VERIFIED",{direction:intent.direction});
    }
    if(row?.pending)return finish(row.pending);
+   // A prepared intent is not a dispatched request. A changed source or
+   // destination invalidates it without ever marking the write uncertain.
+   if(row?.prepared){
+    const i=row.prepared,from=i.direction==="D2G"?obs.d:obs.g,to=i.direction==="D2G"?obs.g:obs.d;
+    if(!same(from,i.source)||!same(to,i.destination)){persist({...row,prepared:null});return result("ISOLATED_PREPARATION_INVALIDATED");}
+    if(io.staged!==true)return hold("PREPARED_DISPATCH_MODE_REQUIRED");
+    if(i.nativeEvidenceSha256){const w=io.nativePreservationWitness?.(spec,clean(from));if(w?.verified!==true||w.evidenceSha256!==i.nativeEvidenceSha256)return hold("NATIVE_WITNESS_CHANGED");}
+    if(i.nativePatch){const patch=io.prepareNativeUpdate?.(i,spec,from.bytes,binding);if(!patch||C(patch)!==C(i.nativePatch))return hold("NATIVE_PATCH_CHANGED");}
+    const preserved=io.verifyPreserved?.(i.key,obs.d,obs.g);
+    if(!preserved||preserved.verified!==true||preserved.key!==i.key||preserved.driveSha256!==(obs.d.contentSha256||null)||preserved.gitSha256!==(obs.g.contentSha256||null))return hold("PREWRITE_PRESERVATION_UNVERIFIED");
+    const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
+    if(!io.supportsAtomicCAS(i,binding,spec))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
+    // Reserve before recording the point of no blind retry. A budget hold
+    // leaves PREPARED recoverable, not an artificial ambiguous dispatch.
+    io.reserveDispatch?.(i);
+    persist({bindingKey:k,baseline:row.baseline||null,prepared:null,pending:i,lastConflict:null});
+    io.dispatchCAS(i,from.bytes,binding,spec);
+    return result("ISOLATED_DISPATCH_RECORDED",{direction:i.direction});
+   }
    const p=core.decide({drive:obs.d,git:obs.g,baseline:row?.baseline||null});
    if(["NOOP","ESTABLISH_BASELINE","REFRESH_BASELINE"].includes(p.action)){
     if(equal(obs.d,obs.g)&&p.action!=="NOOP"){const b=baseline(obs.d,obs.g);persist({bindingKey:k,baseline:b,pending:null,lastConflict:null},{kind:"BASELINE_READBACK",baseline:b,gitCommit:obs.g.commit});}
@@ -100,8 +122,13 @@ function createV6WorkspaceExchange(core,io){
    if(p.action==="CONFLICT_KEEP_BOTH"){
     const conflictKey=io.digestText(C(["CONFLICT",k,clean(obs.d),clean(obs.g)]));
     if(row?.lastConflict===conflictKey)return result("CONFLICT_ALREADY_PRESERVED");
+    if(spec.profile!=="RAW_BYTES"&&io.staged===true&&obs.d.state==="PRESENT"){
+     const w=io.nativePreservationWitness?.(spec,clean(obs.d));
+     if(!w||w.verified!==true||w.sourceId!==obs.d.id||w.sourceVersion!==obs.d.version||w.exportSha256!==obs.d.contentSha256||!H(w.evidenceSha256)||w.nativeOriginalVerified!==true||w.structureVerified!==true||w.attachmentsVerified!==true||w.revisionCoverageDocumented!==true)return hold("NATIVE_CONFLICT_WITNESS_REQUIRED");
+    }
     const receipt=io.preserveBoth(conflictKey,obs.d,obs.g);
     if(!receipt||receipt.verified!==true||receipt.key!==conflictKey||receipt.driveSha256!==obs.d.contentSha256||receipt.gitSha256!==obs.g.contentSha256)return hold("CONFLICT_PRESERVATION_UNVERIFIED");
+    const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("CONFLICT_CHANGED_AFTER_PRESERVATION");
     persist({bindingKey:k,baseline:row?.baseline||null,pending:null,lastConflict:conflictKey},{kind:"CONFLICT_PRESERVED",key:conflictKey,driveSha256:receipt.driveSha256,gitSha256:receipt.gitSha256});
     return result("CONFLICT_PRESERVED");
    }
@@ -125,6 +152,10 @@ function createV6WorkspaceExchange(core,io){
    const preserved=io.preserveBoth(intent.key,obs.d,obs.g);
    if(!preserved||preserved.verified!==true||preserved.key!==intent.key||preserved.driveSha256!==(obs.d.contentSha256||null)||preserved.gitSha256!==(obs.g.contentSha256||null))return hold("PREWRITE_PRESERVATION_UNVERIFIED");
    const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
+   if(io.staged===true){
+    persist({bindingKey:k,baseline:row?.baseline||null,prepared:intent,pending:null,lastConflict:null});
+    return result("ISOLATED_PREPARATION_RECORDED",{direction:intent.direction});
+   }
    if(intent.nativeEvidenceSha256){const w=io.nativePreservationWitness(spec,clean(from));if(w?.verified!==true||w.evidenceSha256!==intent.nativeEvidenceSha256)return hold("NATIVE_WITNESS_CHANGED");}
    persist({bindingKey:k,baseline:row?.baseline||null,pending:intent,lastConflict:null});
    // Once the durable intent exists, an uncertain request is NEVER blindly retried.
@@ -168,6 +199,14 @@ function testV6WorkspaceExchange(S){
  f=fixture(null,[7]);ok("native G2D cannot reconstruct by export",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
  f=fixture([7],null);ok("main forbidden",f.run(spec,{...binding,ref:"main"}).reason==="ISOLATION_REQUIRED");
  f=fixture();f.run();f.dBytes=null;ok("no automatic delete",f.run().status==="HOLD"&&f.writes===0);
+ function staged(){const f=fixture([7],null);f.io.staged=true;f.io.verifyPreserved=(key,d,g)=>f.preserved.get(key);return f;}
+ f=staged();ok("durable prepared stage no remote dispatch",f.run().status==="ISOLATED_PREPARATION_RECORDED"&&f.writes===0);
+ f.restart();ok("restart dispatch records only one mutation",f.run().status==="ISOLATED_DISPATCH_RECORDED"&&f.writes===1);
+ f.restart();ok("restart finish reads exact identity",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1&&f.run().status==="NOOP");
+ f=staged();f.run();f.dBytes=[8];f.version++;ok("prepared race invalidated without mutation",f.run().status==="ISOLATED_PREPARATION_INVALIDATED"&&f.writes===0);ok("new version can prepare afresh",f.run().status==="ISOLATED_PREPARATION_RECORDED");
+ f=staged();f.run();f.io.reserveDispatch=()=>{throw Error("budget")};ok("budget before intent leaves no dispatch",fails(()=>f.run())&&f.writes===0);f.io.reserveDispatch=()=>{};f.restart();ok("budget restart dispatches prepared once",f.run().status==="ISOLATED_DISPATCH_RECORDED"&&f.writes===1);
+ f=staged();f.run();f.preserved.clear();ok("missing private snapshots never reconstructed as proof",f.run().reason==="PREWRITE_PRESERVATION_UNVERIFIED"&&f.writes===0);
+ f=staged();f.run();f.crash=true;ok("staged lost dispatch response preserved",fails(()=>f.run())&&f.writes===1);f.restart();ok("staged lost response reconciled",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
  return tests;
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceReadBridge,buildV6WorkspaceExchangeJournal,createV6WorkspaceExchange,testV6WorkspaceExchange};
