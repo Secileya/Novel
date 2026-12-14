@@ -3,23 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "14e3a85394a59d8dda95233b2a09a7934d117ec4",
-  "sourceTreeSha": "173c60ff787c320320559377a64423cc495eab2c",
-  "previousSourceCommit": "6eadf24e26c2c4684024ca6ea35a5e9aee86dd01",
+  "sourceCommit": "c75c478d7b5a5a0a97d4f85372d90d4f03cdcb04",
+  "sourceTreeSha": "f1cfaf00ab5d3106dd6fa8493fc7658e1ddd1c83",
+  "previousSourceCommit": "14e3a85394a59d8dda95233b2a09a7934d117ec4",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
-      "sha": "a10fa56bd0c86ea3e27f000cb61a2448abb1b91a",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
-      "sha": "f51f1fb3a07ab52b58d8fcfa1f05cbdac92138b6",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/03_互動文案/02_三人組/00_三人組索引.md",
-      "sha": "1b40f0728cf762af165307119dc30e8066b8409a",
+      "path": "小說/家庭總檔/00_總檔交接.md",
+      "sha": "8441e9ebd5271b0aaac02c8b15e7b875aefd8247",
       "change": "modified"
     }
   ],
@@ -42,8 +32,8 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "a4d6f706b80f10c0a1800a299b6c64dc37709753",
-      "size": 186508
+      "sha": "8441e9ebd5271b0aaac02c8b15e7b875aefd8247",
+      "size": 187468
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
