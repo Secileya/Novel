@@ -11,7 +11,7 @@ function createV6WorkspaceSyntheticQueue(S,io,b,sp){
  function admit(spec,binding,o,row){
   if(!io.current()||!same(spec,sp)||!same(binding,b)||!o?.d||!o?.g)return false;
   for(const x of [o.d,o.g])if(x.verified!==true||x.path!==sp.path||x.profile!==sp.profile||!["PRESENT","ABSENT"].includes(x.state)||x.state==="PRESENT"&&(!x.bytes||!H(x.contentSha256)||io.digestBytes(x.bytes)!==x.contentSha256||!io.allowed(sp,x.contentSha256)))return false;
-  const d=clean(o.d),g=clean(o.g),base=row?.baseline||null,i=row?.pending||row?.prepared,loaded=store.load(),state=loaded?.state,prior=state?.rows?.[seal],bound=hash(["SYNTHETIC_DISPATCH_STORE_V1",b.writerId]);
+  const d=clean(o.d),g=clean(o.g),base=row?.baseline||null,i=row?.pending||row?.prepared,loaded=store.loadKeys([seal]),state=loaded?.state,prior=state?.rows?.[seal],bound=hash(["SYNTHETIC_DISPATCH_STORE_V1",b.writerId]);
   if(state&&state.binding!==bound)return false;
   if(i){
    // Recovery is bound to the old decision, not a new interpretation of
@@ -24,7 +24,8 @@ function createV6WorkspaceSyntheticQueue(S,io,b,sp){
   const next={seal,key,policyPin:policy,action,baseline:base,drive:d,git:g,observationDigest:q.lastObservation.digest,status:q.status};
   if(!same(prior,next)){
    if(!io.current())return false;
-   store.transaction(loaded?.state.revision??null,s=>({schema:1,scope,binding:bound,revision:s?s.revision+1:0,rows:{...(s?.rows||{}),[seal]:next},receipts:{}}));
+   if(!loaded)store.transaction(null,()=>({schema:1,scope,binding:bound,revision:0,rows:{[seal]:next},receipts:{}}));
+   else store.transactionKeys(state.revision,[seal],s=>({...s,revision:s.revision+1,rows:{...s.rows,[seal]:next}}));
   }
   return io.current();
  }
