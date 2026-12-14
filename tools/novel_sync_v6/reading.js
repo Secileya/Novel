@@ -40,7 +40,7 @@ function v6ReadingExactHTML(html,raw){
  if(typeof html!=="string"||typeof raw!=="string"||html.length>16*1024*1024)throw Error("V6_READING_STATIC_INPUT");
  const start='<main id="original-text">',end='</main>',at=html.indexOf(start),stop=html.indexOf(end,at+start.length);
  if(at<0||stop<0||html.indexOf(start,at+start.length)>=0||html.indexOf(end,stop+end.length)>=0)throw Error("V6_READING_STATIC_MAIN");
- const body=html.slice(at+start.length,stop),pattern=/<span class="(source-line(?: [a-z-]+)*|source-eol)"(?: id="((?:turn|chapter)-[0-9]+(?:-[0-9]+)?)")?(?: aria-hidden="true")?>([^<]*)<\/span>/g;
+ const body=html.slice(at+start.length,stop),pattern=/<span class="(source-line(?: [a-z-]+)*|source-eol)"(?: id="((?:turn|chapter|section)-[0-9]+(?:-[0-9]+)?)")?(?: aria-hidden="true")?>([^<]*)<\/span>/g;
  let offset=0,expectedLine=true,text="",lines=0,eols=0;const ids=new Set(),counts={};
  const decode=s=>s.replace(/&(amp|lt|gt|quot|#39|#13);/g,(_,k)=>({amp:"&",lt:"<",gt:">",quot:'"', "#39":"'", "#13":"\r"})[k]);
  for(const m of body.matchAll(pattern)){
@@ -55,35 +55,41 @@ function v6ReadingExactHTML(html,raw){
   text+=value;expectedLine=!expectedLine;
  }
  if(offset!==body.length||expectedLine||text!==raw||lines!==eols+1)throw Error("V6_READING_STATIC_TEXT_DIFFERENCE");
- const nav=html.slice(0,at),links=[...nav.matchAll(/href="#((?:turn|chapter)-[0-9]+(?:-[0-9]+)?)"/g)].map(m=>m[1]);
+ const nav=html.slice(0,at),links=[...nav.matchAll(/href="#((?:turn|chapter|section)-[0-9]+(?:-[0-9]+)?)"/g)].map(m=>m[1]);
  if(links.length!==ids.size||new Set(links).size!==links.length||links.some(x=>!ids.has(x)))throw Error("V6_READING_STATIC_NAV");
  return {sourceUnits:raw.length,lines,eols,anchors:ids.size,classes:counts,exactSourceText:true,staticStructureVerified:true,renderVerified:false};
 }
 /* V6 exact-source private reading renderer. Visual whitespace only; source and derivative remain distinct. */
 function createV6Reading(){
- const REV="reading-html-v5",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
+ const REV="reading-html-v6",esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\r/g,"&#13;");
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  function render(raw,r){
   if(typeof raw!=="string"||raw.length>2*1024*1024||/[\u0000\u0001-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)||!r||!id(r.objectId)||typeof r.sourceName!=="string"||typeof r.sourceVersion!=="string"||!hash(r.sha256)||!["chapter","conversation","research","setting","character","planning","mixed"].includes(r.kind))throw Error("V6_READING_INPUT");
   const roles=r.roles||[];
   if(!Array.isArray(roles)||roles.length>32||roles.some(x=>!x||typeof x.label!=="string"||!x.label||x.label.length>40||/[\r\n]/.test(x.label)||!["user","assistant","character","other"].includes(x.kind))||new Set(roles.map(x=>x.label)).size!==roles.length)throw Error("V6_READING_ROLES");
-  const roleMap=new Map(roles.map(x=>[x.label,x.kind])),pieces=raw.split(/(\r\n|\r|\n)/),outline=[],seen=new Map();let lines="",role=null;
+  const roleMap=new Map(roles.map(x=>[x.label,x.kind])),pieces=raw.split(/(\r\n|\r|\n)/),outline=[],seen=new Map();let lines="",role=null,section=0;
   for(let i=0;i<pieces.length;i+=2){
    const line=pieces[i],eol=pieces[i+1]||"",v=line.trim(),heading=v6ReadingHeading(line,r.kind),speaker=r.kind==="conversation"?v6ReadingSpeaker(line,roleMap):null;
+   // Settings use explicit Markdown heading markers, not inferred topics.
+   // Section IDs are occurrence-based and page-local; repeated titles stay distinct.
+   const h=r.kind==="setting"&&/^(#{1,6})[ \t]+([^\r\n]+)$/.exec(line),settingHeading=h&&h[2].trim()&&v.length<=300;
    let cls="source-line",anchor="";
    if(!v)cls+=" empty-line";
    else if(heading){
     const n=(seen.get(heading.base)||0)+1;seen.set(heading.base,n);
     const key=heading.base+(n>1?"-"+n:"");cls+=" line-heading"+(n>1?" repeated-heading":"")+(heading.explicitRole?" speaker speaker-"+heading.explicitRole:"");role=heading.explicitRole||null;
     anchor=' id="'+key+'"';outline.push({number:heading.number,id:key,label:heading.label,duplicate:n>1});
+   }else if(settingHeading){
+    const number=++section,key="section-"+number,level=h[1].length;
+    cls+=" line-heading section-heading";anchor=' id="'+key+'"';outline.push({number,id:key,label:v,duplicate:false,level});
    }else if(speaker){role=speaker.kind;cls+=" speaker speaker-"+role+(speaker.inline?" speaker-inline":"");}
    else if(/^\s*(?:_{3,}|[-—─]{3,}|\*{3,})\s*$/.test(line))cls+=" divider";
    else if(/^\s*#{1,6}\s+/.test(line)||/^\s*【[^】]{1,80}】\s*$/.test(line))cls+=" subsection";
    else if((r.kind==="conversation"||r.kind==="mixed")&&role)cls+=" voice-"+role;
    lines+='<span class="'+cls+'"'+anchor+'>'+esc(line)+'</span>'+(eol?'<span class="source-eol" aria-hidden="true">'+esc(eol)+'</span>':"");
   }
-  const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.chapter .source-line:not(.empty-line):not(.line-heading){margin-bottom:.25em}.conversation .source-line:not(.empty-line){line-height:1.8}.research .source-line,.setting .source-line{line-height:1.7}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-inline{font-weight:400;padding-block:.15em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
-  const nav=outline.length?'<nav aria-label="章節或輪次">'+outline.map(x=>'<a href="#'+x.id+'">'+esc(x.label)+(x.duplicate?"（重複標號）":"")+'</a>').join("")+'</nav>':"";
+  const style=':root{color-scheme:light dark}body{max-width:49rem;margin:2rem auto;padding:0 1.15rem;font:17px/1.8 "Noto Sans CJK TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-wrap:anywhere}h1{font-size:1.45rem;line-height:1.4}a{color:inherit}small{opacity:.8}nav{margin:1rem 0 1.5rem}nav a{display:inline-block;margin:.15rem .45rem .15rem 0}.setting nav a{display:block}.setting nav .level-2{padding-inline-start:.6em}.setting nav .level-3{padding-inline-start:1.2em}.setting nav .level-4{padding-inline-start:1.8em}.setting nav .level-5{padding-inline-start:2.4em}.setting nav .level-6{padding-inline-start:3em}.setting nav summary{cursor:pointer;font-weight:700}.setting .section-heading{scroll-margin-top:1rem}main{tab-size:4;white-space:pre-wrap}.source-line{display:block;min-height:1.8em;overflow-wrap:anywhere}.chapter .source-line:not(.empty-line):not(.line-heading){margin-bottom:.25em}.conversation .source-line:not(.empty-line){line-height:1.8}.research .source-line,.setting .source-line{line-height:1.7}.source-eol{display:none}.empty-line{min-height:.35em;line-height:.35em}.line-heading{font-size:1.18em;font-weight:700;margin-top:1.25em;border-bottom:1px solid #8886;padding-bottom:.22em}.subsection{font-weight:650;margin-top:.45em}.speaker{font-weight:700;margin-top:.55em;padding-left:.55em;border-inline-start:3px solid #8792a7}.speaker-inline{font-weight:400;padding-block:.15em}.speaker-user{border-color:#708dc6}.speaker-assistant,.speaker-character{border-color:#8c9e79}.voice-user{padding-inline-start:.65em}.divider{opacity:.55}.setting,.research{line-height:1.7}@media(max-width:480px){body{margin:1rem auto;font-size:16px;padding:0 .85rem}h1{font-size:1.25rem}}';
+  const nav=outline.length?(r.kind==="setting"?'<nav aria-label="設定段落"><details><summary>本頁設定目錄（'+outline.length+'）</summary>'+outline.map(x=>'<a class="level-'+x.level+'" href="#'+x.id+'">'+esc(x.label.replace(/^#{1,6}[ \t]+/,""))+'</a>').join("")+'</details></nav>':'<nav aria-label="章節或輪次">'+outline.map(x=>'<a href="#'+x.id+'">'+esc(x.label)+(x.duplicate?"（重複標號）":"")+'</a>').join("")+'</nav>'):"";
   const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;"><title>'+esc(r.sourceName)+'</title><style>'+style+'</style></head><body class="'+r.kind+'"><header><h1>'+esc(r.sourceName)+'</h1><p>私人衍生閱讀版｜<a href="https://drive.google.com/open?id='+r.objectId+'">原件</a><br><small>來源版本：'+esc(r.sourceVersion)+'｜SHA256：'+r.sha256+'。視覺空白已調整；精確複製請使用原件。</small></p></header>'+nav+'<main id="original-text">'+lines+'</main></body></html>';
   return {revision:REV,html,outline,sourceUnits:raw.length,authority:"DERIVED_ONLY",staticAudit:v6ReadingExactHTML(html,raw),renderVerified:false};
  }
@@ -713,5 +719,10 @@ function testV6ReadingPagePlan10(){
 function testV6RealHeading10(){
  const R=createV6Reading(),p={objectId:"raw",sourceName:"fixture",sourceVersion:"1",sha256:"a".repeat(64),kind:"mixed",roles:[]},raw="### GPT-0000-U0｜使用者\n測試\n### GPT-0000-A2｜ChatGPT（角色、作者說明或技術回應，須甄別）\n測試\n# 第01章｜標題\n### GPT-0000-A2｜使用者\n";
  const x=R.render(raw,p);if(x.outline.length!==3||new Set(x.outline.map(x=>x.id)).size!==3||!x.html.includes("speaker-user")||!x.html.includes("speaker-assistant")||!x.html.includes("voice-user")||!x.staticAudit.exactSourceText||!x.outline.some(x=>x.id==="chapter-1"))throw Error("V6_REAL_HEADING");
- return ["explicit stored transcript message IDs","role mismatch not inferred","markdown chapter header recognized","exact source spans unchanged"];
+ const setting="# 設定\r\n## 重複標題\n###### 細節 <script>\n## 重複標題\n普通敘述 # 不是標題\n    ## 縮排原文\n#無空格\n";
+ const y=R.render(setting,{...p,kind:"setting"});
+ if(y.outline.map(x=>x.id).join(",")!=="section-1,section-2,section-3,section-4"||y.outline.map(x=>x.level).join(",")!=="1,2,6,2"||!y.staticAudit.exactSourceText||y.staticAudit.anchors!==4||!y.html.includes('class="level-6" href="#section-3"')||!y.html.includes('<details>')||y.html.includes("<script>"))throw Error("V6_SETTING_NAVIGATION");
+ let caught=false;try{v6ReadingExactHTML(y.html.replace('href="#section-4"','href="#section-99"'),setting);}catch(e){caught=true;}if(!caught)throw Error("V6_SETTING_NAV_BAD_LINK");
+ if(R.render(setting,{...p,kind:"conversation"}).outline.length!==0)throw Error("V6_SETTING_NAV_SCOPE");
+ return ["explicit stored transcript message IDs","role mismatch not inferred","markdown chapter header recognized","exact source spans unchanged","explicit setting Markdown heading navigation","hierarchical repeated setting heading anchors","setting outline corruption rejected","setting navigation scoped to private settings"];
 }
