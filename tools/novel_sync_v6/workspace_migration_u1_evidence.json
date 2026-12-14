@@ -1,0 +1,102 @@
+{
+  "pinnedMain": "180b62d672d43b0fcbc5acef1e7fec3cb5b1c241",
+  "previousInventoryPin": "4055ef66812771a0905d05137fc2ba1b62c3de10",
+  "files": 5536,
+  "previousFiles": 5503,
+  "delta": {
+    "added": 33,
+    "modified": 78,
+    "removed": 0
+  },
+  "classes": {
+    "ENGINEERING_OR_ROOT": 33,
+    "CREATIVE_OR_REVIEW": 5036,
+    "SOURCE_ARCHIVE": 122,
+    "MIXED_REVIEW": 66,
+    "SYNC_EVIDENCE": 153,
+    "RULE_OR_NAVIGATION": 85,
+    "HISTORY_REVIEW": 10,
+    "DERIVED_KEEP_READABLE": 31
+  },
+  "proposedMoves": 275,
+  "moveKinds": {
+    "SOURCE_ARCHIVE": 122,
+    "SYNC_EVIDENCE": 153
+  },
+  "holds": 0,
+  "normalizationCollisions": 0,
+  "exactDuplicateGroups": 185,
+  "exactDuplicateFiles": 370,
+  "sampleDocuments": 8,
+  "sampleLinks": {
+    "RESOLVED": 220,
+    "REWRITE_PROPOSED": 102,
+    "EXTERNAL_OR_UNSUPPORTED": 89,
+    "PINNED_OR_OTHER_REF": 1
+  },
+  "sample": [
+    {
+      "path": "小說/00_總索引與交接/Drive回補與圖像核驗/README.md",
+      "links": 1,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 0
+    },
+    {
+      "path": "小說/00_總索引與交接/Drive回補與圖像核驗/TODO.md",
+      "links": 194,
+      "rewrite": 102,
+      "unsupported": 0,
+      "anchorChecksPending": 0
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/00_互動總索引.md",
+      "links": 101,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 81
+    },
+    {
+      "path": "小說/家庭總檔/03_互動文案/01_兩人組/00_兩人組索引.md",
+      "links": 51,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 22
+    },
+    {
+      "path": "小說/00_總索引與交接/PROJECT_HANDOFF_MASTER_v0.1.md",
+      "links": 16,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 0
+    },
+    {
+      "path": "README.md",
+      "links": 16,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 2
+    },
+    {
+      "path": "AGENTS.md",
+      "links": 13,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 1
+    },
+    {
+      "path": "小說/理惠/00_閱讀指南.md",
+      "links": 20,
+      "rewrite": 0,
+      "unsupported": 0,
+      "anchorChecksPending": 0
+    }
+  ],
+  "focusedTests": 18,
+  "applyAllowed": false,
+  "limits": [
+    "Actual pinned tree and eight fetched texts; no full repository text/anchor/code scan yet.",
+    "All relocation targets provisional; no file deletion or actual moves.",
+    "CLI not yet executed in a local Git checkout; pure implementation executed on real connector trees and documents."
+  ]
+}

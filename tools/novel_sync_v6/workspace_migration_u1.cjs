@@ -1,0 +1,147 @@
+"use strict";
+// U1 read-only planner. Does not write Git, Drive, source files, or grant publication.
+// Pure helpers are usable by offline tests; CLI uses a pinned local Git object database.
+const ARCHIVE="archive/novel-source-preservation/", OPS="archive/novel-sync-evidence/";
+const segments=p=>typeof p==="string"?p.split("/"):[];
+function validPath(p){return typeof p==="string"&&p.length>0&&segments(p).every(s=>s&&s!=="."&&s!==".."&&!/[\x00-\x1f\x7f\\]/.test(s));}
+function classify(p){
+ if(!p.startsWith("小說/"))return "ENGINEERING_OR_ROOT";
+ if(p.includes("/Drive原生來源封存/"))return "SOURCE_ARCHIVE";
+ if(p.startsWith("小說/00_總索引與交接/Drive回補與圖像核驗/")){
+  if(/\/(?:同步維護原件|核驗清冊)\//.test(p))return "SYNC_EVIDENCE";
+  return "MIXED_REVIEW";
+ }
+ if(/\/(?:04_Gemini_01總檔五冊_2026-11-07|99_原文匯出)\//.test(p))return "HISTORY_REVIEW";
+ if(p.includes("/05_Gemini_最新版閱讀分卷/"))return "DERIVED_KEEP_READABLE";
+ if(/(?:^|\/)(?:AGENTS|README|00_[^/]*(?:索引|交接|指南|規則|導航|說明))\.md$/i.test(p)||p.startsWith("小說/00_通用寫作規範/"))return "RULE_OR_NAVIGATION";
+ return "CREATIVE_OR_REVIEW";
+}
+function indexTree(rows){
+ const m=new Map;
+ for(const r of rows){if(!validPath(r.path)||m.has(r.path)||!/^[a-f0-9]{40,64}$/.test(r.sha)||!Number.isSafeInteger(r.size)||r.size<0)throw Error("INVALID_TREE_ROW");m.set(r.path,r);}
+ return m;
+}
+function planTree(rows,previous=[]){
+ const tree=indexTree(rows),prior=indexTree(previous),classes={},groups=new Map,moves=[],holds=[];
+ for(const r of rows){const kind=classify(r.path);classes[kind]=(classes[kind]||0)+1;
+  if(r.path.startsWith("小說/")&&r.size>0){const key=r.sha+":"+r.size;const a=groups.get(key)||[];a.push(r.path);groups.set(key,a);}
+  if(kind==="SOURCE_ARCHIVE"||kind==="SYNC_EVIDENCE"){
+   const target=(kind==="SOURCE_ARCHIVE"?ARCHIVE:OPS)+r.path.slice("小說/".length);
+   // Keep old names and identity, even when a current document has identical bytes.
+   if(r.mode&&r.mode!=="100644"&&r.mode!=="100755")holds.push({path:r.path,reason:"NON_REGULAR_BLOB"});
+   else moves.push({from:r.path,to:target,sha:r.sha,size:r.size,kind,action:"PROPOSE_MOVE_PRESERVE_BYTES"});
+  }
+ }
+ const targets=new Map;for(const m of moves){if(targets.has(m.to))throw Error("DUPLICATE_TARGET");targets.set(m.to,m);}
+ for(const m of moves){if(tree.has(m.to)||segments(m.to).slice(0,-1).some((_,i)=>tree.has(segments(m.to).slice(0,i+1).join("/")))||rows.some(r=>r.path.startsWith(m.to+"/")))holds.push({path:m.from,reason:"TARGET_COLLISION"});}
+ // Case and Unicode normalization are only collision signals, never identity.
+ const folded=new Map;for(const p of rows.map(r=>r.path).concat(moves.map(m=>m.to))){const k=p.normalize("NFC").toLowerCase();const arr=folded.get(k)||new Set;arr.add(p);folded.set(k,arr);}
+ const collisions=[...folded.values()].filter(s=>s.size>1).map(s=>[...s]);
+ const duplicateGroups=[...groups.values()].filter(g=>g.length>1);
+ let added=0,modified=0,removed=0;for(const [p,r] of tree){if(!prior.has(p))added++;else if(prior.get(p).sha!==r.sha||prior.get(p).mode!==r.mode)modified++;}for(const p of prior.keys())if(!tree.has(p))removed++;
+ return {classes,moves,holds,collisions,duplicateGroups,delta:previous.length?{added,modified,removed}:null,applyAllowed:false};
+}
+// Verified provider metadata must be obtained separately. No file name guessing or grant.
+function workspacePath(rootId,file,folders,options={}){
+ const F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document";
+ const good=x=>x&&typeof x.id==="string"&&x.id&&typeof x.name==="string"&&validPath(x.name)&&!x.name.includes("/")&&x.trashed===false;
+ if(!rootId||!good(file)||file.id===rootId||file.mimeType===F||file.mimeType==="application/vnd.google-apps.shortcut"||file.parents?.length!==1||file.derived===true)return {status:"HOLD",reason:"FILE_NOT_ELIGIBLE"};
+ const root=folders[rootId];if(!good(root)||root.id!==rootId||root.name!=="小說"||root.mimeType!==F)return {status:"HOLD",reason:"ROOT_NOT_VERIFIED"};
+ const seen=new Set([file.id]),parts=[];let id=file.parents[0];
+ while(id!==rootId){const f=folders[id];if(seen.has(id)||!good(f)||f.id!==id||f.mimeType!==F||f.parents?.length!==1||parts.length>=64)return {status:"HOLD",reason:"ANCESTRY_UNPROVEN"};seen.add(id);parts.unshift(f.name);id=f.parents[0];}
+ if(!parts.length)return {status:"HOLD",reason:"NO_PROJECT"};
+ if(parts.some(p=>["99_待分類","00_操作入口","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷"].includes(p)))return {status:"HOLD",reason:"EXCEPTION_OR_DERIVED"};
+ let name=file.name;
+ if(file.mimeType===D){
+  if(!["md","txt"].includes(options.nativeExtension))return {status:"HOLD",reason:"NATIVE_REPRESENTATION_UNSELECTED"};
+  if(/\.(md|txt)$/i.test(name)){if(!name.endsWith("."+options.nativeExtension))return {status:"HOLD",reason:"NATIVE_EXTENSION_CONFLICT"};}
+  else name+="."+options.nativeExtension;
+ }
+ const path=["小說",...parts,name].join("/");
+ if(options.claims&&options.claims[path]&&options.claims[path]!==file.id)return {status:"HOLD",reason:"DESTINATION_CLAIM_CONFLICT",path};
+ return {status:"LOCATED_NOT_AUTHORIZED",path,sourceId:file.id,publicationAuthorized:false};
+}
+function normalize(parts){const out=[];for(const p of parts){if(!p||p===".")continue;if(p===".."){if(!out.length)return null;out.pop();}else out.push(p);}return out.join("/");}
+function relative(from,to){const a=segments(from).slice(0,-1),b=segments(to);while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift();}return "../".repeat(a.length)+b.map(p=>encodeURIComponent(p).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");}
+function targetOf(source,raw){
+ let dest=raw.trim();if(dest.startsWith("<")&&dest.endsWith(">"))dest=dest.slice(1,-1);
+ if(!dest||dest.startsWith("//"))return {status:"EXTERNAL_OR_UNSUPPORTED"};
+ const h=dest.indexOf("#"),fragment=h<0?"":dest.slice(h),body=h<0?dest:dest.slice(0,h);
+ if(body.includes("?"))return {status:"EXTERNAL_OR_UNSUPPORTED"};
+ let path=body,absolute=false,style="relative";
+ const github=body.match(/^https:\/\/github\.com\/Secileya\/Novel\/(blob|tree)\/main\/(.+)$/i);
+ const rawGit=body.match(/^https:\/\/raw\.githubusercontent\.com\/Secileya\/Novel\/main\/(.+)$/i);
+ if(github||rawGit){path=github?github[2]:rawGit[1];absolute=true;style=github?"github-"+github[1]:"raw-github";}
+ else if(/^[a-z][a-z0-9+.-]*:/i.test(body))return {status:/github\.com\/Secileya\/Novel\//i.test(body)?"PINNED_OR_OTHER_REF":"EXTERNAL_OR_UNSUPPORTED"};
+ else if(body.startsWith("/")){path=body.slice(1);absolute=true;style="repo-absolute";}
+ try{if(/%2f|%5c|%00/i.test(path))return {status:"AMBIGUOUS_ENCODED_SEPARATOR"};path=decodeURIComponent(path);}catch{return {status:"INVALID_ENCODING"};}
+ if(path.includes("\\")||/[\x00-\x1f\x7f]/.test(path))return {status:"INVALID_PATH"};
+ const target=path?normalize((absolute?[]:segments(source).slice(0,-1)).concat(segments(path))):source;
+ return target===null?{status:"OUTSIDE_REPO"}:{status:"LOCAL",target,fragment,style};
+}
+// Balanced inline destinations (CJK names containing parentheses), reference definitions,
+// and quoted HTML attributes. Fenced code excluded; inline code/other syntaxes are review-only.
+// The planner reports locations, never applies a rewrite automatically.
+function extractLinks(text){
+ const links=[];let fence=null,offset=0,unsupported=0;
+ for(const line of text.split(/(?<=\n)/)){
+  const f=line.match(/^\s{0,3}(\x60{3,}|~{3,})/);if(f){if(!fence)fence=f[1];else if(f[1][0]===fence[0]&&f[1].length>=fence.length)fence=null;offset+=line.length;continue;}
+  if(fence){offset+=line.length;continue;}
+  let i=0;while((i=line.indexOf("](",i))>=0){let start=i+2,end=start,depth=1,angle=line[start]==="<",escaped=false;for(;end<line.length;end++){const c=line[end];if(escaped){escaped=false;continue;}if(c==="\\"){escaped=true;continue;}if(angle){if(c===">"){angle=false;}continue;}if(c==="(")depth++;if(c===")"&&!--depth)break;}
+   if(depth!==0){unsupported++;i=start;continue;}
+   let raw=line.slice(start,end);if(/[\r\n]/.test(raw)||/\s["'].*["']\s*$/.test(raw)||raw.includes("\\")||line.slice(0,i).split("\x60").length%2===0){unsupported++;i=end+1;continue;}
+   links.push({raw,start:offset+start,end:offset+end,kind:"inline"});i=end+1;
+  }
+  const def=line.match(/^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)/);if(def){const s=line.indexOf(def[1],line.indexOf("]:")+2);links.push({raw:def[1],start:offset+s,end:offset+s+def[1].length,kind:"reference"});}
+  for(const m of line.matchAll(/\b(?:href|src)\s*=\s*(["'])(.*?)\1/gi)){const s=m.index+m[0].indexOf(m[1])+1;links.push({raw:m[2],start:offset+s,end:offset+s+m[2].length,kind:"html"});}
+  offset+=line.length;
+ }
+ return {links,unsupported};
+}
+function auditDocument(path,text,tree,plan){
+ const map=new Map(plan.moves.map(x=>[x.from,x.to])),src=map.get(path)||path,after=new Set([...tree.keys()].map(p=>map.get(p)||p)),beforeDirs=new Set,afterDirs=new Set;
+ for(const p of tree.keys())for(let i=1;i<segments(p).length;i++)beforeDirs.add(segments(p).slice(0,i).join("/"));
+ for(const p of after)for(let i=1;i<segments(p).length;i++)afterDirs.add(segments(p).slice(0,i).join("/"));
+ const ex=extractLinks(text),rows=[];
+ for(const l of ex.links){const t=targetOf(path,l.raw);if(t.status!=="LOCAL"){rows.push({...l,status:t.status});continue;}
+  const isFile=tree.has(t.target),isDir=beforeDirs.has(t.target);
+  if(!isFile&&!isDir){rows.push({...l,status:"PREEXISTING_MISSING",target:t.target,fragment:t.fragment});continue;}
+  // A directory may contain both moved and retained files; never guess its successor.
+  let dest=map.get(t.target)||t.target;
+  if(isDir&&!afterDirs.has(dest)){const children=plan.moves.filter(m=>m.from.startsWith(t.target+"/"));const candidates=new Set(children.map(m=>m.to.slice(0,-(m.from.length-t.target.length))));if(candidates.size===1&&afterDirs.has([...candidates][0]))dest=[...candidates][0];else{rows.push({...l,status:"DIRECTORY_REVIEW",target:t.target});continue;}}
+  if(isDir&&afterDirs.has(dest)&&plan.moves.some(m=>m.from.startsWith(t.target+"/"))){rows.push({...l,status:"DIRECTORY_REVIEW",target:t.target});continue;}
+  if(!(after.has(dest)||afterDirs.has(dest))){rows.push({...l,status:"MIGRATION_BREAK",target:t.target});continue;}
+  const unchanged=t.target===dest&&(path===src||t.style!=="relative");
+  let replacement;
+  if(!unchanged){const encoded=dest.split("/").map(p=>encodeURIComponent(p).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+   replacement=(t.style==="relative"?(dest===src?"":relative(src,dest)):t.style==="repo-absolute"?"/"+encoded:t.style==="raw-github"?"https://raw.githubusercontent.com/Secileya/Novel/main/"+encoded:"https://github.com/Secileya/Novel/"+t.style.slice(7)+"/main/"+encoded)+t.fragment;
+   if(l.raw.startsWith("<")&&l.raw.endsWith(">"))replacement="<"+replacement+">";
+   const check=targetOf(src,replacement);if(check.status!=="LOCAL"||check.target!==dest||check.fragment!==t.fragment){rows.push({...l,status:"REWRITE_VERIFICATION_FAILED",target:t.target});continue;}
+  }
+  rows.push({...l,target:t.target,destination:dest,fragment:t.fragment,status:unchanged?"RESOLVED":"REWRITE_PROPOSED",...(replacement!==undefined?{replacement}:{})});
+ }
+ return {path,sourceAfter:src,links:rows,unsupported:ex.unsupported,anchorChecksPending:rows.filter(r=>r.fragment&&r.fragment!=="#").length};
+}
+function main(){
+ const {spawnSync}=require("node:child_process"),fs=require("node:fs");
+ const [repo,ref,oldRef,out]=process.argv.slice(2);if(!repo||!ref||!out)throw Error("usage: node workspace_migration_u1.cjs REPO PINNED_SHA OLD_PINNED_SHA_OR_- OUTPUT_JSON");
+ const git=(args,input,maxBuffer=128*1024*1024)=>{const r=spawnSync("git",["-C",repo,...args],{input,maxBuffer});if(r.status!==0||r.error)throw Error("git read failed: "+args[0]);return r.stdout;};
+ const pin=x=>{if(!/^[a-f0-9]{40,64}$/.test(x))throw Error("PIN_REQUIRED");if(git(["rev-parse",x+"^{commit}"]).toString().trim()!==x)throw Error("PIN_MISMATCH");return x;};
+ const readTree=x=>git(["ls-tree","-r","-l","-z",pin(x)]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) blob ([a-f0-9]+)\s+(\d+)\t([\s\S]+)$/);if(!m)throw Error("NON_BLOB_OR_UNSUPPORTED_TREE_ENTRY");return {mode:m[1],sha:m[2],size:Number(m[3]),path:m[4]};});
+ const rows=readTree(ref),plan=planTree(rows,oldRef&&oldRef!=="-"?readTree(oldRef):[]),tree=indexTree(rows);
+ const docs=rows.filter(r=>/\.(md|markdown|html?|txt)$/i.test(r.path)),skipped=[],audits=[],counts={};
+ for(let i=0;i<docs.length;i+=32){const batch=docs.slice(i,i+32).filter(r=>{if(r.size>16*1024*1024){skipped.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)continue;
+  const buf=git(["cat-file","--batch"],batch.map(x=>x.sha).join("\n")+"\n",Math.max(1024*1024,batch.reduce((n,x)=>n+x.size+256,0)+4096));let pos=0;
+  for(const r of batch){const end=buf.indexOf(10,pos);if(end<0||buf.subarray(pos,end).toString()!==r.sha+" blob "+r.size)throw Error("BLOB_READBACK_MISMATCH");const bytes=buf.subarray(end+1,end+1+r.size);pos=end+2+r.size;if(bytes.length!==r.size||buf[pos-1]!==10)throw Error("BLOB_TRUNCATED");
+   const s=bytes.toString("utf8");if(!Buffer.from(s,"utf8").equals(bytes)){skipped.push({path:r.path,reason:"NON_UTF8"});continue;}
+   const q=auditDocument(r.path,s,tree,plan);for(const l of q.links)counts[l.status]=(counts[l.status]||0)+1;
+   audits.push({path:r.path,sha:r.sha,unsupported:q.unsupported,anchorChecksPending:q.anchorChecksPending,links:q.links.filter(x=>!["RESOLVED","EXTERNAL_OR_UNSUPPORTED"].includes(x.status))});
+  }
+ }
+ // Path mentions inside code, JSON, bare URLs and arbitrary prose require a separate audit.
+ // No publication or source edit. Output may contain existing private-linked references: keep local/private.
+ const report={schema:1,ref,oldRef,files:rows.length,plan,scan:{textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["No anchor validation yet","No code/JSON/plain path-reference scan yet","No Drive mutation or verification","No authorization"]}};
+ fs.writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
+ console.log(JSON.stringify({status:"DRY_RUN_ONLY",files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,duplicates:plan.duplicateGroups.length,scan:{documentsAudited:audits.length,skipped:skipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending}}));
+}
+if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument};if(require.main===module)main();}
