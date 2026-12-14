@@ -28,6 +28,8 @@ jobs:
         run: |
           node --version
           node tools/novel_sync_v6/verify_candidate.cjs
+      - name: Diagnose real scheduler cadence and logical allowance (not live latency acceptance)
+        run: node tools/novel_sync_v6/audit_scheduler_capacity08.cjs
   family-chain:
     if: github.ref == 'refs/heads/development/novel-sync-v6'
     runs-on: ubuntu-latest
