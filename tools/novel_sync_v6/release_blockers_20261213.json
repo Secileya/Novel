@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2: W1 real isolated provider and native preservation, W2 direct workspace runtime, W3 batch migration; not a manual audit queue",
-    "next": "U1/U2：優先完成可實際運行的隔離雲端讀寫與原生版本保全：重用既有 native preservation/evidence/transfer 收據，實作來源ID/版本/內容綁定證據、Git固定父提交及非強制ref更新、Docs requiredRevisionId 安全同ID更新及讀回；Drive其他格式未證實原子更新能力前保全而不盲覆蓋。接入新工作區執行流程及授權控制，建立可重跑的真實合成資料驗收。並行完善批次遷移工具、歷史固定版本入口及活動引用適配；按分類及規則一次處理同類問題，禁止以逐條人工清空2804未解析引用為引擎開發前置條件。沿用已驗證基線，只補差分；正式遷移/上線前完成全庫硬閘門、必要例外、舊writer停機排空及最新基線。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。"
+    "focus": "U1/U2 W1 isolated fixture orchestration and native safe update completion; W2/W3 automation, independent family generation gate",
+    "next": "U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3811,6 +3811,78 @@
             "Existing production V6 runtime dispatch not yet switched to direct workspace exchange; isolated build includes modules only.",
             "Activity reference mapping and actual migration untouched this batch; no author or legacy scheduler writes."
           ]
+        },
+        "workspaceProvider": {
+          "date": "2026-12-14",
+          "source": "7b3e15a835067604c01d3639819c698fb04869f9",
+          "commits": [
+            "2ac4a7db4a2ef8c1209406239c40c2c6423bd959",
+            "a06da87832f6b590395d4c88e387c955ba499873",
+            "3e0ab6e13b5f1ab2d268f29311f94b011221d072",
+            "7b3e15a835067604c01d3639819c698fb04869f9"
+          ],
+          "implementation": "tools/novel_sync_v6/workspace_provider.js",
+          "integrated": [
+            "Explicit validation-branch pinned Git reader, Git blob/tree/single-parent commit/non-force ref writer, independent operation-message/parent/blob readback. Non-force fast-forward guard not absolute CAS against external forced rewind.",
+            "Native witness reuses actual sealed native copy, native evidence (structure, rendered images, available revision index/exports), and private DOCX transfer journals; checks actual object/version/byte hashes and source version/export digest. Provider history limitations documented; not full original upload/history proof.",
+            "Literal plain Docs same-ID range patch with server requiredRevisionId, exact export/version/revision readback and durable operation receipt. No reconstruction/flattening of rich Docs; ambiguous styles, tabs, tables, images, Markdown syntax and unsupported shapes held.",
+            "Private pre-write projection/raw snapshots use existing owner-only transfer folder, preallocated IDs, immutable per-operation side intent and byte/version readback; conflict replay idempotent.",
+            "GAS REST transport implementation fixed hosts, owner-sealed isolated property and paused runtime, fixture doc IDs, validation ref only; composed exchange adapter wired to durable journal. No installed owner grant or runnable full fixture orchestration yet."
+          ],
+          "tests": {
+            "provider": 17,
+            "nativeWitness": 11,
+            "composition": 7,
+            "exchangePrevious": 19,
+            "localGitPrevious": 22,
+            "modules": 51,
+            "totalWithAdapters": 2427,
+            "packageTests": 22,
+            "offlineRun": 49317956849,
+            "offlineJob": 151753022636,
+            "offlineStatus": "success",
+            "sha256": "21937ebbda995518d6951d98c30fc351a5a6543e735c52aeba59b88422b08b55",
+            "localRegression": {
+              "run": 49316625721,
+              "job": 151748302030,
+              "conclusion": "success",
+              "checks": 22
+            },
+            "qualification": "Existing actual sealed journal/engine implementations with simulated Drive/Docs/Git API; separate actual local Git fixture test; no real cloud writes."
+          },
+          "familyGate": {
+            "previousPass": 49311343706,
+            "failures": [
+              {
+                "run": 49316625730,
+                "job": 151748299488,
+                "pinnedMain": "0c8bbb43721f5771d952d6f3155365df89b42873",
+                "error": "GENERATION_BYTES_MISMATCH"
+              },
+              {
+                "run": 49317277334,
+                "job": 151750618454,
+                "pinnedMain": "2f130ce6ea4574655d1c3b60bfd620062ac31f51",
+                "error": "GENERATION_BYTES_MISMATCH"
+              }
+            ],
+            "latestRun": 49317956849,
+            "latestJob": 151753022075,
+            "latestStatus": "failure",
+            "disposition": "Independent main generation mismatch, exact affected volumes/cause not yet established. Do not overwrite concurrent author changes; batch diagnose/repair generator outputs against newest master, index and pinned tree via CAS. Remains release blocker; continue W1/W2/W3."
+          },
+          "limits": [
+            "No actual Google/GitHub cloud fixture mutation, deployment, authorization, triggers, author content or migration changed.",
+            "Need owner-approved isolated fixture bootstrap/runner, actual ancestry+synthetic hash isolation, existing evidence preparation/control wiring and private-copy Docs GET scope; provider functions alone are not runnable full runtime.",
+            "Native reverse only conservative existing literal plain docs, not rich Markdown conversion or new native creation. Raw G2D CAS remains held. Large attachment/revision evidence needs bounded resumable batch, not per-item manual review.",
+            "Live family reading generation currently fails; no all-green or release claim. W3 batch migration/reference work unchanged."
+          ],
+          "references": [
+            "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate",
+            "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request",
+            "https://docs.github.com/en/rest/git/refs",
+            "https://docs.github.com/en/rest/git/trees"
+          ]
         }
       }
     },
@@ -4011,7 +4083,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：優先完成可實際運行的隔離雲端讀寫與原生版本保全：重用既有 native preservation/evidence/transfer 收據，實作來源ID/版本/內容綁定證據、Git固定父提交及非強制ref更新、Docs requiredRevisionId 安全同ID更新及讀回；Drive其他格式未證實原子更新能力前保全而不盲覆蓋。接入新工作區執行流程及授權控制，建立可重跑的真實合成資料驗收。並行完善批次遷移工具、歷史固定版本入口及活動引用適配；按分類及規則一次處理同類問題，禁止以逐條人工清空2804未解析引用為引擎開發前置條件。沿用已驗證基線，只補差分；正式遷移/上線前完成全庫硬閘門、必要例外、舊writer停機排空及最新基線。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。",
+    "next": "U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -4421,6 +4493,78 @@
           "Existing production V6 runtime dispatch not yet switched to direct workspace exchange; isolated build includes modules only.",
           "Activity reference mapping and actual migration untouched this batch; no author or legacy scheduler writes."
         ]
+      },
+      "workspaceProvider": {
+        "date": "2026-12-14",
+        "source": "7b3e15a835067604c01d3639819c698fb04869f9",
+        "commits": [
+          "2ac4a7db4a2ef8c1209406239c40c2c6423bd959",
+          "a06da87832f6b590395d4c88e387c955ba499873",
+          "3e0ab6e13b5f1ab2d268f29311f94b011221d072",
+          "7b3e15a835067604c01d3639819c698fb04869f9"
+        ],
+        "implementation": "tools/novel_sync_v6/workspace_provider.js",
+        "integrated": [
+          "Explicit validation-branch pinned Git reader, Git blob/tree/single-parent commit/non-force ref writer, independent operation-message/parent/blob readback. Non-force fast-forward guard not absolute CAS against external forced rewind.",
+          "Native witness reuses actual sealed native copy, native evidence (structure, rendered images, available revision index/exports), and private DOCX transfer journals; checks actual object/version/byte hashes and source version/export digest. Provider history limitations documented; not full original upload/history proof.",
+          "Literal plain Docs same-ID range patch with server requiredRevisionId, exact export/version/revision readback and durable operation receipt. No reconstruction/flattening of rich Docs; ambiguous styles, tabs, tables, images, Markdown syntax and unsupported shapes held.",
+          "Private pre-write projection/raw snapshots use existing owner-only transfer folder, preallocated IDs, immutable per-operation side intent and byte/version readback; conflict replay idempotent.",
+          "GAS REST transport implementation fixed hosts, owner-sealed isolated property and paused runtime, fixture doc IDs, validation ref only; composed exchange adapter wired to durable journal. No installed owner grant or runnable full fixture orchestration yet."
+        ],
+        "tests": {
+          "provider": 17,
+          "nativeWitness": 11,
+          "composition": 7,
+          "exchangePrevious": 19,
+          "localGitPrevious": 22,
+          "modules": 51,
+          "totalWithAdapters": 2427,
+          "packageTests": 22,
+          "offlineRun": 49317956849,
+          "offlineJob": 151753022636,
+          "offlineStatus": "success",
+          "sha256": "21937ebbda995518d6951d98c30fc351a5a6543e735c52aeba59b88422b08b55",
+          "localRegression": {
+            "run": 49316625721,
+            "job": 151748302030,
+            "conclusion": "success",
+            "checks": 22
+          },
+          "qualification": "Existing actual sealed journal/engine implementations with simulated Drive/Docs/Git API; separate actual local Git fixture test; no real cloud writes."
+        },
+        "familyGate": {
+          "previousPass": 49311343706,
+          "failures": [
+            {
+              "run": 49316625730,
+              "job": 151748299488,
+              "pinnedMain": "0c8bbb43721f5771d952d6f3155365df89b42873",
+              "error": "GENERATION_BYTES_MISMATCH"
+            },
+            {
+              "run": 49317277334,
+              "job": 151750618454,
+              "pinnedMain": "2f130ce6ea4574655d1c3b60bfd620062ac31f51",
+              "error": "GENERATION_BYTES_MISMATCH"
+            }
+          ],
+          "latestRun": 49317956849,
+          "latestJob": 151753022075,
+          "latestStatus": "failure",
+          "disposition": "Independent main generation mismatch, exact affected volumes/cause not yet established. Do not overwrite concurrent author changes; batch diagnose/repair generator outputs against newest master, index and pinned tree via CAS. Remains release blocker; continue W1/W2/W3."
+        },
+        "limits": [
+          "No actual Google/GitHub cloud fixture mutation, deployment, authorization, triggers, author content or migration changed.",
+          "Need owner-approved isolated fixture bootstrap/runner, actual ancestry+synthetic hash isolation, existing evidence preparation/control wiring and private-copy Docs GET scope; provider functions alone are not runnable full runtime.",
+          "Native reverse only conservative existing literal plain docs, not rich Markdown conversion or new native creation. Raw G2D CAS remains held. Large attachment/revision evidence needs bounded resumable batch, not per-item manual review.",
+          "Live family reading generation currently fails; no all-green or release claim. W3 batch migration/reference work unchanged."
+        ],
+        "references": [
+          "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate",
+          "https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/request",
+          "https://docs.github.com/en/rest/git/refs",
+          "https://docs.github.com/en/rest/git/trees"
+        ]
       }
     },
     "workPackages": [
@@ -4429,8 +4573,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS、journal、原件保全、隔離本地Git測試及native匯出投影已實作",
-        "remaining": "原生證據實際綁定、安全同ID更新、Git與Drive實際provider、直接工作區runtime和權限接線",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作",
+        "remaining": "實際隔離fixture bootstrap/runner與owner scope、原生保全準備及私人副本讀取接線、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -4475,7 +4619,7 @@
         "name": "ChatGPT與Gemini真實使用",
         "status": "NOT_PASSED",
         "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字",
-        "remaining": "AI實際讀規則及作品、只說存、正常歸檔/索引/讀回、新作、全Drive查漏、家庭01全文合併與閱讀品質",
+        "remaining": "真實AI讀取/保存/索引/家庭全文與閱讀驗收；新main閱讀分卷GENERATION_BYTES_MISMATCH先批次定位/修復，保留作者最新改動",
         "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替"
       },
       {

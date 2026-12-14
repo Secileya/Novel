@@ -11,9 +11,9 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方現行控制台及本台帳 `workspaceRebase.workPackages`、`executionMode.next` 為準；下方歷史批次內的下一動作一律不是現行命令。最新已驗源碼 `2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3`；CI 49311343706 的 offline 與 family-chain 均成功；2392離線檢查、22隔離Git檢查。未正式部署/雲端雙向驗收。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方現行控制台及本台帳 `workspaceRebase.workPackages`、`executionMode.next` 為準；下方歷史批次內的下一動作一律不是現行命令。最新已驗源碼 `7b3e15a835067604c01d3639819c698fb04869f9`；CI 49317956849 offline 成功、2427檢查（17 provider、11 witness、7 composition）、22包測試、51模組；family job 151753022075 最新 failure，先前兩次GENERATION_BYTES_MISMATCH仍為發布阻塞。未正式部署/雲端雙向驗收。
 
-**唯一下一動作：** U1/U2：優先完成可實際運行的隔離雲端讀寫與原生版本保全：重用既有 native preservation/evidence/transfer 收據，實作來源ID/版本/內容綁定證據、Git固定父提交及非強制ref更新、Docs requiredRevisionId 安全同ID更新及讀回；Drive其他格式未證實原子更新能力前保全而不盲覆蓋。接入新工作區執行流程及授權控制，建立可重跑的真實合成資料驗收。並行完善批次遷移工具、歷史固定版本入口及活動引用適配；按分類及規則一次處理同類問題，禁止以逐條人工清空2804未解析引用為引擎開發前置條件。沿用已驗證基線，只補差分；正式遷移/上線前完成全庫硬閘門、必要例外、舊writer停機排空及最新基線。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。
+**唯一下一動作：** U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。
 
 ### 自動化優先與接手責任
 - 數千檔、引用與測試是程式批次資料規模，不是人工待辦。先寫可重跑工具、同因同類批次修正、只深入真正語義/權限/完整性例外。不得為歷史連結數清零阻塞同步引擎；活動缺漏及不明差異仍須在受影響遷移及最終驗收前解決或有合法可追溯處置。
@@ -21,12 +21,12 @@
 - 不開V7、不復舊S3、不造平行交接、不盲改/刪/公開、不提前切換。真正帳號權限操作集中最後。詳見 main CURRENT 與 `workspaceRebase.executionProtocol`。
 
 ### 現行四階段與七個交付包
-- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：原生證據實際綁定、安全同ID更新、Git與Drive實際provider、直接工作區runtime和權限接線。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
+- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：實際隔離fixture bootstrap/runner與owner scope、原生保全準備及私人副本讀取接線、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
 - W2｜工作區自動管理（U2；PARTIAL）：自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴。退出：可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定。
 - W3｜GitHub與Drive批次整治工具（U1/U2；PARTIAL）：舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊。退出：以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置。
 - W4｜真實雲端隔離驗收（U3；NOT_PASSED）：原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓。退出：真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動。
 - W5｜正式資料整理與遷移（U3；NOT_APPLIED）：釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引。退出：已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾。
-- W6｜ChatGPT與Gemini真實使用（U3/U4；NOT_PASSED）：AI實際讀規則及作品、只說存、正常歸檔/索引/讀回、新作、全Drive查漏、家庭01全文合併與閱讀品質。退出：實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替。
+- W6｜ChatGPT與Gemini真實使用（U3/U4；NOT_PASSED）：真實AI讀取/保存/索引/家庭全文與閱讀驗收；新main閱讀分卷GENERATION_BYTES_MISMATCH先批次定位/修復，保留作者最新改動。退出：實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替。
 - W7｜正式發布、一次原地部署、切換（U4；NOT_RELEASED）：正式main發布清冊、完整部署包/自動初始化、作者必要OAuth及同一V6專案原地更新、live source/trigger讀回、全庫驗收、唯一writer切換及舊系統退役。退出：所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證。
 
 - U1｜統一工作區契約與全庫整治的可執行遷移設計：固定最新 main/Drive 清冊，沿用舊盤點並補差；建立全庫分類、來源ID/版本、舊→新路徑及引用圖、去重/歷史保全與原件讀回方案；以實際資料選定可寫同路徑、native 對應、規則入口及授權模型，產出可執行 dry-run 與回滾清冊，明確驗證不可覆蓋的範圍。
@@ -72,6 +72,12 @@
 - 官方Drive export格式含text/markdown（https://developers.google.com/workspace/drive/api/guides/ref-export-formats）。新增 NATIVE_MARKDOWN 路徑至既有私有讀adapter，支援 DOC_MARKDOWN_V1 與 DOC_TEXT_V1 精確投影；版本綁定的原生副本/結構/附件/修訂覆蓋證據才允許隔離D2G，native G2D仍保守拒絕，不以匯出投影重建Docs。Docs requiredRevisionId 已查官方文件（https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate），尚未實作安全反向provider writer。
 - [整合CI 49311343706](https://github.com/Secileya/Novel/actions/runs/49311343706) offline job 151729462106成功、50模組、2392檢查（19 exchange）、22包測試，候選SHA256 `437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a`；family job 151729462627已核對成功。固定程式與測試提交 `2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3`。未部署、未實際雲端寫入。275候選活動引用及相容導航本輪未修改。
 - **當時的下一動作（歷史，已被上方現行控制台取代）：** U1/U2：新workspace exchange已接入50模組建置，實際隔離Git+模擬Drive往返、原件保全、CAS/持久journal/中斷恢復、native Markdown/Text版本門檻通過。接續優先把既有native preservation/evidence/transfer收據接到真實版本證據驗證器，實作隔離雲端provider adapter（Git非強制ref CAS，Drive更新須實證原子條件；Docs requiredRevisionId及格式/附件保全，無法安全更新時保留原件與衝突，禁止盲覆蓋）。用合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證當雲端驗收。核對最新family CI。並延續275搬移候選活動引用/歷史相容導航，不重做舊盤點。Full Delta作者回報已停，V5不再安裝，其他三舊排程保留至實際安全切換。尚無實際GAS owner權限，不要求現在操作。
+
+## 歷史批次證據｜W1 雲端協定與原生版本證據接線（2026-12-14）
+- [workspace_provider.js](workspace_provider.js) 已新增實際Git REST協定（validation專用ref，固定父提交、base tree、blob/commit讀回、非force更新）與GAS REST固定host/隔離grant transport。Fast-forward是防止一般並行前進覆蓋，不宣稱可對外部強制回退做一般CAS。
+- 重用既有copy/evidence/transfer的密封journal及讀回，原生保全見證綁定來源ID、版本、結構、匯出雜湊、可取得修訂與私有原件；11項測試使用既有實際程式、模擬provider，缺件/版本/篡改/撤權均阻止。不是實際雲端原件驗收。
+- Docs requiredRevisionId同ID純文字範圍patch、精確讀回、durable dispatch收據及既有私有版本快照接上exchange；17 provider、7 composition檢查通過。富格式、多tab、圖片、非字面Markdown等暫hold，未做安全新native建立/原始Drive G2D CAS；不默默重建。失去回應未有操作收據不能認領。實際runner/owner fixture配置尚未接通。
+- [CI 49317956849](https://github.com/Secileya/Novel/actions/runs/49317956849) offline 151753022636成功，51模組、2427整合檢查、22包測試；SHA256 `21937ebbda995518d6951d98c30fc351a5a6543e735c52aeba59b88422b08b55`。源碼提交 `7b3e15a835067604c01d3639819c698fb04869f9`；前一實際本地Git回歸49316625721成功。family鏈近期於兩個固定main因GENERATION_BYTES_MISMATCH失敗，最新job 151753022075 failure；不得沿用舊全綠結論。需批次診斷/修復最新主檔分卷與索引，保留同時新增的作者內容。未進行正式寫入、遷移、部署或排程改動。W3未推進。
 
 ## 可重用基線（不是新架構驗收）
 - 固定舊候選 874c8b483c22cada3ff26020ecdc59acf9cffc9c，CI 49280112434 兩 job 成功，48模組／2356回歸／22包測試／13升級mock；Code.gs SHA256 0be589dc143796f52720933df165bad79419ec33a3ce0bff19e00259ef4c44f1。家庭 main 219a8ca2… 29卷、260索引、舊五冊通過，Drive未驗收。PR #29 歷史上未合併，後續以現況核對。
