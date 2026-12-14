@@ -19,14 +19,14 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: '180b62d672d43b0fcbc5acef1e7fec3cb5b1c241'
+          ref: 'ec482fb3e7b24ed725bfaaebf8ba794f3539c87e'
           path: pinned-main
           fetch-depth: 0
           persist-credentials: false
       - name: Test migration contract and pinned actual repository
         run: |
           node tools/novel_sync_v6/test_workspace_migration_u1.cjs
-          node tools/novel_sync_v6/workspace_migration_u1.cjs pinned-main 180b62d672d43b0fcbc5acef1e7fec3cb5b1c241 4055ef66812771a0905d05137fc2ba1b62c3de10 "$RUNNER_TEMP/workspace-migration-private.json"
+          node tools/novel_sync_v6/workspace_migration_u1.cjs pinned-main ec482fb3e7b24ed725bfaaebf8ba794f3539c87e 4055ef66812771a0905d05137fc2ba1b62c3de10 "$RUNNER_TEMP/workspace-migration-private.json"
       - name: Remove local detailed report (only aggregate logs retained)
         if: always()
         run: rm -f "$RUNNER_TEMP/workspace-migration-private.json"

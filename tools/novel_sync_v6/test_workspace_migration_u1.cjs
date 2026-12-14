@@ -43,4 +43,24 @@ check(locate({...file,derived:true}).status==="HOLD","derived exclusion");
 check(locate(file,{nativeExtension:"md"},{...fs,q:{...fs.q,parents:["q"]}}).reason==="ANCESTRY_UNPROVEN","cycle reject");
 check(locate(file,{nativeExtension:"md"},{...fs,q:{...fs.q,name:"05_Gemini_最新版閱讀分卷"}}).reason==="EXCEPTION_OR_DERIVED","reading lane not editable source");
 check(locate({...file,mimeType:"image/png",name:"參考.png"}).path==="小說/新小說/設定/參考.png","binary path stays unchanged");
+
+const ctx=t.auditContext(tree,p),idx=t.referenceIndex(tree,ctx);
+check(t.missingReference(C,{target:"小說/P/else/現行.md",raw:"else/現行.md"},tree,ctx,idx).kind==="SINGLE_CANDIDATE_REVIEW","basename review only");
+check(t.missingReference(A,{target:"x.md",raw:"x.md"},tree,ctx,idx).kind==="HISTORICAL_SOURCE_CONTEXT","archive context");
+const ai=t.anchorIndex("# 測試：標題\n# 測試：標題\n<a id=\"exact-name\"></a>\n~~~\n# hidden\n~~~");
+check(ai.exact.has("exact-name")&&ai.headings.has("測試標題")&&ai.headings.has("測試標題-1")&&!ai.headings.has("hidden"),"actual anchor index");
+const amap=new Map([[B,ai]]);
+check(t.checkAnchor({fragment:"#exact-name",raw:"x#exact-name"},B,amap,tree)==="ANCHOR_EXPLICIT_MATCH","explicit anchor");
+check(t.checkAnchor({fragment:"#測試標題-1",raw:"x#測試標題-1"},B,amap,tree)==="ANCHOR_HEADING_CANDIDATE","heading candidate");
+check(t.checkAnchor({fragment:"#no",raw:"x#no"},B,amap,tree)==="ANCHOR_NOT_FOUND_REVIEW","missing anchor");
+const lit=t.literalReferences(C,JSON.stringify({path:A,other:B}),idx,ctx);
+check(lit.length===1&&lit[0].target===A&&lit[0].kind==="EXACT_FILE_LITERAL","code JSON literal");
+const imm=t.auditPatch(A,"[current](../現行.md)\n[self](#x)\n[folder](../)",b,tree,x=>x);
+check(imm.edits.length===0&&imm.held.length===2,"immutable archive no byte rewrite");
+const src="[old](Drive原生來源封存/old.md#explicit)",pq=t.auditDocument(C,src,tree,p);
+const patch=t.auditPatch(C,src,pq,tree,x=>x);
+check(patch.edits.length===1&&patch.beforeDigest!==patch.afterDigest&&!patch.applyAllowed,"reversible active link patch");
+const mf=t.reversibleManifest(tree,p);
+check(mf.moves.length===2&&mf.moves[0].rollback.expectedOriginalBlob===tree.get(A).sha&&mf.duplicates.length===1&&!mf.applyAllowed,"reversible manifest");
 console.log(JSON.stringify({status:"U1_MIGRATION_SELF_TEST_PASS",checks:n}));
+

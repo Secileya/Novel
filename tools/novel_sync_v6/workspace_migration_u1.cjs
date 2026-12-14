@@ -127,26 +127,118 @@ function auditDocument(path,text,tree,plan,context=auditContext(tree,plan)){
  }
  return {path,sourceAfter:src,links:rows,unsupported:ex.unsupported,anchorChecksPending:rows.filter(r=>r.fragment&&r.fragment!=="#").length};
 }
+
+// Second-stage audit: only exact local evidence is decisive. Guesses are review candidates.
+function referenceIndex(tree,context){
+ const base=new Map,fold=new Map;
+ for(const p of tree.keys()){
+  const k=segments(p).pop(),a=base.get(k)||[];a.push(p);base.set(k,a);
+  const f=p.normalize("NFC").toLowerCase(),b=fold.get(f)||[];b.push(p);fold.set(f,b);
+ }
+ const literalTrie=new Map;
+ for(const p of [...context.map.keys(),...context.dirMoves.keys()].filter(p=>p.startsWith("小說/")&&p.split("/").length>=3)){
+  let cur=literalTrie;for(const ch of p){if(!cur.has(ch))cur.set(ch,new Map);cur=cur.get(ch);}cur.set("",p);
+ }
+ return {base,fold,literalTrie};
+}
+function missingReference(source,l,tree,context,idx){
+ const t=l.target,raw=l.raw.replace(/^<|>$/g,""),base=segments(t).pop(),candidates=new Set;
+ const accept=p=>{if(tree.has(p)||context.beforeDirs.has(p))candidates.add(p);};
+ if(raw.startsWith("小說/"))accept(raw.split("#")[0]);
+ if(t.startsWith("小說/")&&t.includes("/小說/"))accept(t.slice(t.lastIndexOf("/小說/")+1));
+ for(const p of idx.fold.get(t.normalize("NFC").toLowerCase())||[])accept(p);
+ for(const ext of [".md",".txt","/README.md"])accept(t+ext);
+ const project=segments(source).slice(0,2).join("/")+"/";
+ const same=(idx.base.get(base)||[]).filter(p=>p.startsWith(project));
+ if(candidates.size===0&&same.length===1)accept(same[0]);
+ if(candidates.size===0&&same.length>1)for(const p of same.slice(0,20))accept(p);
+ const archive=classify(source)==="SOURCE_ARCHIVE"||classify(source)==="SYNC_EVIDENCE"||classify(source)==="HISTORY_REVIEW";
+ return {kind:archive?"HISTORICAL_SOURCE_CONTEXT":candidates.size===1?"SINGLE_CANDIDATE_REVIEW":candidates.size>1?"AMBIGUOUS_CANDIDATES":"NO_LOCAL_CANDIDATE",candidates:[...candidates],candidateCount:candidates.size};
+}
+function anchorIndex(text){
+ const exact=new Set,headings=new Set,used=new Set,occurrences=new Map;let fence=null,previous="";
+ const slug=x=>x.replace(/<[^>]*>/g,"").replace(/!?\[([^\]]+)\]\([^)]*\)/g,"$1").replace(/[\x60*_~]/g,"").trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu,"").replace(/\s/g,"-");
+ const add=x=>{const b=slug(x);if(!b)return;let n=occurrences.get(b)||0,k=n?b+"-"+n:b;while(used.has(k)){n++;k=b+"-"+n;}occurrences.set(b,n+1);used.add(k);headings.add(k);};
+ for(const line of text.split(/\r?\n/)){
+  const f=line.match(/^\s{0,3}(\x60{3,}|~{3,})/);if(f){if(!fence)fence=f[1];else if(f[1][0]===fence[0]&&f[1].length>=fence.length)fence=null;previous="";continue;}if(fence)continue;
+  for(const tag of line.matchAll(/<[A-Za-z][^>]*>/g))for(const attr of tag[0].matchAll(/\b(?:id|name)\s*=\s*(?:"([^"]+)"|'([^']+)')/gi))exact.add(attr[1]||attr[2]);
+  const h=line.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/);if(h)add(h[1]);
+  else if(/^\s{0,3}(?:=+|-+)\s*$/.test(line)&&previous.trim()&&!/^\s*(?:[-*+]|\d+\.)\s/.test(previous))add(previous);
+  previous=h?"":line;
+ }
+ return {exact,headings,lines:text.split(/\r?\n/).length};
+}
+function checkAnchor(l,target,anchors,tree){
+ let f;try{f=decodeURIComponent(l.fragment.slice(1));}catch{return "ANCHOR_INVALID_ENCODING";}
+ if(!f)return "ANCHOR_EMPTY";
+ if(!tree.has(target))return "ANCHOR_DIRECTORY_OR_MISSING";
+ const a=anchors.get(target);if(!a)return "ANCHOR_UNSUPPORTED_TARGET";
+ const line=f.match(/^L(\d+)(?:-L?(\d+))?$/);
+ if(line&&/^(?:github-blob|raw-github)$/.test(targetOf(l.source||target,l.raw).style||""))return Number(line[1])>=1&&Number(line[2]||line[1])>=Number(line[1])&&Number(line[2]||line[1])<=a.lines?"ANCHOR_LINE_RANGE":"ANCHOR_LINE_OUT_OF_RANGE";
+ if(a.exact.has(f))return "ANCHOR_EXPLICIT_MATCH";
+ if(a.headings.has(f))return "ANCHOR_HEADING_CANDIDATE";
+ return "ANCHOR_NOT_FOUND_REVIEW";
+}
+// Scan actual literal occurrences of known affected repo paths, not arbitrary text.
+function literalReferences(source,text,idx,context,knownLinks=[]){
+ const out=[],prefix="小說/";let i=0;
+ while((i=text.indexOf(prefix,i))>=0){
+  const start=i;i+=prefix.length;
+  let node=idx.literalTrie,best=null,end=start;
+  for(let k=start;k<text.length;k++){node=node.get(text[k]);if(!node)break;if(node.has("")){best=node.get("");end=k+1;}}
+  if(!best||knownLinks.some(l=>start>=l.start&&end<=l.end))continue;
+  if(/[\p{L}\p{N}_./-]/u.test(text[end]||"")&&!context.map.has(best))continue;
+  if(context.map.has(best)&&/[\p{L}\p{N}_./-]/u.test(text[end]||""))continue;
+  out.push({start,end,target:best,kind:context.map.has(best)?"EXACT_FILE_LITERAL":"AFFECTED_DIRECTORY_LITERAL",disposition:"REVIEW_CONTEXT_NOT_AUTO_REWRITE"});
+ }
+ return out;
+}
+function auditPatch(path,text,q,tree,digest){
+ // Raw archives and engineering receipts must retain exact bytes, even when their links age.
+ const frozen=["SOURCE_ARCHIVE","SYNC_EVIDENCE","HISTORY_REVIEW"].includes(classify(path)),edits=[],held=[];
+ for(const l of q.links.filter(x=>x.status==="REWRITE_PROPOSED")){
+  if(frozen){held.push({start:l.start,target:l.target,reason:"IMMUTABLE_EVIDENCE_COMPATIBILITY_REQUIRED"});continue;}
+  if(text.slice(l.start,l.end)!==l.raw||typeof l.replacement!=="string"){held.push({start:l.start,target:l.target,reason:"SOURCE_SPAN_MISMATCH"});continue;}
+  edits.push({start:l.start,end:l.end,before:l.raw,after:l.replacement});
+ }
+ edits.sort((a,b)=>a.start-b.start);
+ if(edits.some((e,i)=>i&&e.start<edits[i-1].end))return {path,sha:tree.get(path).sha,edits:[],held:[...held,{reason:"OVERLAPPING_SPANS"}],applyAllowed:false};
+ let revised=text;for(const e of edits.slice().reverse())revised=revised.slice(0,e.start)+e.after+revised.slice(e.end);
+ return {path,sourceAfter:q.sourceAfter,sha:tree.get(path).sha,beforeDigest:digest(text),afterDigest:digest(revised),edits,held,applyAllowed:false};
+}
+function reversibleManifest(tree,plan){
+ const review=plan.moves.map(m=>({...m,mode:tree.get(m.from).mode,rollback:{from:m.to,to:m.from,expectedOriginalBlob:m.sha,mode:tree.get(m.from).mode},requiresTargetAbsent:true,immutableBytes:true}));
+ const duplicates=plan.duplicateGroups.map(paths=>({sha:tree.get(paths[0]).sha,size:tree.get(paths[0]).size,paths:paths.map(path=>({path,kind:classify(path)})),decision:"PRESERVE_ALL_PENDING_ROLE_REVIEW"}));
+ return {moves:review,duplicates,applyAllowed:false};
+}
+
 function main(){
- const {spawnSync}=require("node:child_process"),fs=require("node:fs");
+ const {spawnSync}=require("node:child_process"),fs=require("node:fs"),crypto=require("node:crypto"),digest=x=>crypto.createHash("sha256").update(x,"utf8").digest("hex");
  const [repo,ref,oldRef,out]=process.argv.slice(2);if(!repo||!ref||!out)throw Error("usage: node workspace_migration_u1.cjs REPO PINNED_SHA OLD_PINNED_SHA_OR_- OUTPUT_JSON");
  const git=(args,input,maxBuffer=128*1024*1024)=>{const r=spawnSync("git",["-C",repo,...args],{input,maxBuffer});if(r.status!==0||r.error)throw Error("git read failed: "+args[0]);return r.stdout;};
  const pin=x=>{if(!/^[a-f0-9]{40,64}$/.test(x))throw Error("PIN_REQUIRED");if(git(["rev-parse",x+"^{commit}"]).toString().trim()!==x)throw Error("PIN_MISMATCH");return x;};
  const readTree=x=>git(["ls-tree","-r","-l","-z",pin(x)]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) blob ([a-f0-9]+)\s+(\d+)\t([\s\S]+)$/);if(!m)throw Error("NON_BLOB_OR_UNSUPPORTED_TREE_ENTRY");return {mode:m[1],sha:m[2],size:Number(m[3]),path:m[4]};});
  const rows=readTree(ref),plan=planTree(rows,oldRef&&oldRef!=="-"?readTree(oldRef):[]),tree=indexTree(rows);
- const context=auditContext(tree,plan),docs=rows.filter(r=>/\.(md|markdown|html?|txt)$/i.test(r.path)),skipped=[],audits=[],counts={};
+ const context=auditContext(tree,plan),idx=referenceIndex(tree,context),docs=rows.filter(r=>/\.(md|markdown|html?|txt|json|jsonl|js|cjs|mjs|gs|py|ya?ml|toml|csv|tsv|sh|ps1|xml|svg)$/i.test(r.path)||/(?:^|\/)(?:\.gitignore|\.gitattributes|Dockerfile)$/.test(r.path)),skipped=[],audits=[],counts={},anchors=new Map,anchorQueue=[],missingCounts={},literalCounts={},patches=[],patchCounts={edits:0,held:0},literalAudit=[];
  for(let i=0;i<docs.length;i+=32){const batch=docs.slice(i,i+32).filter(r=>{if(r.size>16*1024*1024){skipped.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)continue;
   const buf=git(["cat-file","--batch"],batch.map(x=>x.sha).join("\n")+"\n",Math.max(1024*1024,batch.reduce((n,x)=>n+x.size+256,0)+4096));let pos=0;
   for(const r of batch){const end=buf.indexOf(10,pos);if(end<0||buf.subarray(pos,end).toString()!==r.sha+" blob "+r.size)throw Error("BLOB_READBACK_MISMATCH");const bytes=buf.subarray(end+1,end+1+r.size);pos=end+2+r.size;if(bytes.length!==r.size||buf[pos-1]!==10)throw Error("BLOB_TRUNCATED");
    const s=bytes.toString("utf8");if(!Buffer.from(s,"utf8").equals(bytes)){skipped.push({path:r.path,reason:"NON_UTF8"});continue;}
-   const q=auditDocument(r.path,s,tree,plan,context);for(const l of q.links)counts[l.status]=(counts[l.status]||0)+1;
-   audits.push({path:r.path,sha:r.sha,unsupported:q.unsupported,anchorChecksPending:q.anchorChecksPending,links:q.links.filter(x=>!["RESOLVED","EXTERNAL_OR_UNSUPPORTED"].includes(x.status))});
+   const isDoc=/\.(md|markdown|html?|txt)$/i.test(r.path);let q={path:r.path,sourceAfter:context.map.get(r.path)||r.path,links:[],unsupported:0,anchorChecksPending:0};
+   if(isDoc){q=auditDocument(r.path,s,tree,plan,context);anchors.set(r.path,anchorIndex(s));for(const l of q.links){counts[l.status]=(counts[l.status]||0)+1;
+    if(l.status==="PREEXISTING_MISSING"){l.missingReview=missingReference(r.path,l,tree,context,idx);const k=l.missingReview.kind;missingCounts[k]=(missingCounts[k]||0)+1;}
+    if(l.fragment&&l.fragment!=="#")anchorQueue.push({source:r.path,raw:l.raw,fragment:l.fragment,target:l.target,status:l.status});
+   }
+   const patch=auditPatch(r.path,s,q,tree,digest);if(patch.edits.length||patch.held.length){patches.push(patch);patchCounts.edits+=patch.edits.length;patchCounts.held+=patch.held.length;}}
+   const literals=literalReferences(r.path,s,idx,context,q.links);for(const l of literals)literalCounts[l.kind]=(literalCounts[l.kind]||0)+1;if(literals.length)literalAudit.push({path:r.path,sha:r.sha,refs:literals});
+   audits.push({path:r.path,sha:r.sha,isDoc,unsupported:q.unsupported,anchorChecksPending:q.anchorChecksPending,links:q.links.filter(x=>!["RESOLVED","EXTERNAL_OR_UNSUPPORTED"].includes(x.status))});
   }
  }
  // Path mentions inside code, JSON, bare URLs and arbitrary prose require a separate audit.
  // No publication or source edit. Output may contain existing private-linked references: keep local/private.
- const report={schema:1,ref,oldRef,files:rows.length,plan,scan:{textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["No anchor validation yet","No code/JSON/plain path-reference scan yet","No Drive mutation or verification","No authorization"]}};
+ const anchorCounts={};for(const l of anchorQueue){l.result=checkAnchor(l,l.target,anchors,tree);anchorCounts[l.result]=(anchorCounts[l.result]||0)+1;}
+ const report={schema:2,ref,oldRef,files:rows.length,plan,manifest:reversibleManifest(tree,plan),review:{anchorCounts,missingCounts,literalCounts,patchCounts,anchors:anchorQueue,literals:literalAudit,patches},scan:{textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["Heading anchors are approximate candidates, explicit IDs exact in scanned text","Literal scanner covers known affected root paths; dynamic code, escaped strings, relative references and arbitrary text still require review","No Drive mutation or verification","No authorization"]}};
  fs.writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
- console.log(JSON.stringify({status:"DRY_RUN_ONLY",files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,duplicates:plan.duplicateGroups.length,scan:{documentsAudited:audits.length,skipped:skipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending}}));
+ console.log(JSON.stringify({status:"DRY_RUN_ONLY",files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,duplicates:plan.duplicateGroups.length,scan:{documentsAudited:audits.length,skipped:skipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending},review:{anchorCounts,missingCounts,literalCounts,patchCounts}}));
 }
-if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext};if(require.main===module)main();}
+if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest};if(require.main===module)main();}
