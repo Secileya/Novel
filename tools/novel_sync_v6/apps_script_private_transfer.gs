@@ -37,7 +37,7 @@ function createV6GasPrivateIO(s,control,journal,budget){
   if(m.canDownload!==true||m.trashed!==false)throw Error("V6_DOWNLOAD_DENIED");
   let url=root+encodeURIComponent(m.id);
   if(r.method==="EXPORT"){
-   if(m.mime!==nativeDoc||!((r.key==="NATIVE_TEXT"&&r.mime==="text/plain")||(r.key==="NATIVE_DOCX"&&r.mime===docx)))throw Error("V6_EXPORT_MAPPING");
+   if(m.mime!==nativeDoc||!((r.key==="NATIVE_TEXT"&&r.mime==="text/plain")||(r.key==="NATIVE_MARKDOWN"&&r.mime==="text/markdown")||(r.key==="NATIVE_DOCX"&&r.mime===docx)))throw Error("V6_EXPORT_MAPPING");
    url+="/export?mimeType="+encodeURIComponent(r.mime);
   }else{
    if(r.method!=="DOWNLOAD"||r.key!=="RAW"||m.mime!==r.mime||m.mime.startsWith("application/vnd.google-apps."))throw Error("V6_RAW_MAPPING");

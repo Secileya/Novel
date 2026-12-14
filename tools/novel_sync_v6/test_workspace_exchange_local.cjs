@@ -34,7 +34,7 @@ try{
  function setDrive(bytes,n="正文.txt",mime="text/plain"){row={...own(),id:"doc",name:n,mime,version:String(++version),size:String(bytes.length),sha256Checksum:digest(bytes),bytes:Array.from(bytes)};}
  const meta=()=>row?Object.fromEntries(Object.entries(row).filter(([k])=>k!=="bytes")):null;
  const placement={verifyReadParent:()=>"p",children:(parent,n)=>({complete:!incomplete,items:row&&row.name===n?[meta(),...(collision?[{...meta(),id:"other"}]:[])]:[]})};
- const privateIO={meta:()=>meta(),privateOwnerOnly:()=>true,readSource:(m,rep)=>{readMethod=rep.method;if(raceRead)row.version=String(++version);return row.bytes.slice();}};
+ const privateIO={meta:()=>meta(),privateOwnerOnly:()=>true,readSource:(m,rep)=>{readMethod=rep.method+":"+rep.mime;if(raceRead)row.version=String(++version);return row.bytes.slice();}};
  const reader=makeReader({git:g,placement,privateIO,digestBytes:digest,maxBytes:1024*1024,isDerived:()=>derived});
  const dir=path.join(root,"journal");fs.mkdirSync(dir);
  let seq=0,locked=false;
@@ -46,7 +46,7 @@ try{
   verifyDispatch:(i,to)=>{if(i.direction==="D2G"){const key=str(git(["show","-s","--format=%B",to.commit])),parent=str(git(["rev-parse",to.commit+"^"]));return key===i.key&&parent===i.destination.commit?{verified:true,operationKey:key}:null;}return driveProof?.key===i.key&&C(driveProof.observed)===C(to)?{verified:true,operationKey:i.key}:null;}
  };
  const run=()=>makeExchange(core(),io).run(spec,binding);
- ok("unit regression",unit(S).length===16);
+ ok("unit regression",unit(S).length===19);
  ok("verified absence includes actual Git head and Drive parent",reader.git(spec).commit===head()&&reader.drive(spec).parentId==="p");
  setDrive(Buffer.from([239,187,191,65,13,10]));ok("new Drive exact BOM/CRLF bytes written to actual isolated Git",run().status==="ISOLATED_EXCHANGE_VERIFIED"&&gitWrites===1&&Buffer.from(reader.git(spec).bytes).equals(Buffer.from(row.bytes)));
  ok("no echo",run().status==="NOOP"&&gitWrites===1&&driveWrites===0);
@@ -64,8 +64,9 @@ try{
  raceRead=true;assert.throws(()=>reader.drive(spec),/CHANGED/);raceRead=false;checks++;
  derived=true;assert.throws(()=>reader.drive(spec),/SOURCE_REVIEW/);derived=false;checks++;
  const native={...spec,profile:"DOC_TEXT_V1"};setDrive(Buffer.from("原生文字\n"),"正文",DOC);
- ok("native text read uses exact export, preservation remains required",reader.drive(native).nativePreservationRequired===true&&readMethod==="EXPORT"&&reader.drive(native).contentSha256===digest(row.bytes));
- assert.throws(()=>reader.drive({...spec,profile:"DOC_MARKDOWN_V1"}),/UNSUPPORTED/);checks++;
+ ok("native text read uses exact export, preservation remains required",reader.drive(native).nativePreservationRequired===true&&readMethod==="EXPORT:text/plain"&&reader.drive(native).contentSha256===digest(row.bytes));
+ const md={...spec,path:"小說/測試/正文.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"};ok("native Markdown direct exact export mapping",reader.drive(md).nativePreservationRequired===true&&readMethod==="EXPORT:text/markdown"&&reader.drive(md).contentSha256===digest(row.bytes));
+ assert.throws(()=>reader.drive({...md,mime:"text/plain"}),/UNSUPPORTED/);checks++;
  const old=head();writeGit(spec.path,Buffer.from("CAS newer"),old,"newer");assert.throws(()=>writeGit(spec.path,Buffer.from("stale"),old,"stale"),/update-ref/);ok("actual stale Git ref CAS rejected",head()!==old&&Buffer.from(reader.git(spec).bytes).toString()==="CAS newer");
  ok("no production branch or remote",str(git(["for-each-ref","--format=%(refname)","refs/heads"]))===ref&&str(git(["remote"]))==="");
  console.log(JSON.stringify({status:"U2_LOCAL_GIT_WORKSPACE_EXCHANGE_PASS",checks,actualGitExchangeWrites:gitWrites,simulatedDriveWrites:driveWrites,preservedObjects:fs.readdirSync(preserve).length,remoteWrites:0,actualDriveWrites:0,qualification:"actual local Git ref CAS, file-backed checkpoint journal and simulated Drive; native text read only"}));

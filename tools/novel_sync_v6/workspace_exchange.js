@@ -6,7 +6,7 @@ function createV6WorkspaceReadBridge(io){
  const DOC="application/vnd.google-apps.document",hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
  const C=x=>v6NativeCanonical(x);
  const safe=x=>typeof x==="string"&&x.startsWith("小說/")&&x.split("/").length>=3&&x.split("/").every(p=>p&&p!=="."&&p!==".."&&!/[\\\x00-\x1f\x7f]/.test(p));
- function check(spec){if(!spec||!safe(spec.path)||!["RAW_BYTES","DOC_TEXT_V1"].includes(spec.profile)||typeof spec.mime!=="string"||spec.mime.startsWith("application/vnd.google-apps.")||spec.profile==="DOC_TEXT_V1"&&(!spec.path.endsWith(".txt")||spec.mime!=="text/plain"))throw Error("WORKSPACE_REPRESENTATION_UNSUPPORTED");}
+ function check(spec){if(!spec||!safe(spec.path)||!["RAW_BYTES","DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(spec.profile)||typeof spec.mime!=="string"||spec.mime.startsWith("application/vnd.google-apps.")||(spec.profile==="DOC_TEXT_V1"&&(!spec.path.endsWith(".txt")||spec.mime!=="text/plain")||spec.profile==="DOC_MARKDOWN_V1"&&(!spec.path.endsWith(".md")||spec.mime!=="text/markdown")))throw Error("WORKSPACE_REPRESENTATION_UNSUPPORTED");}
  function bytesDigest(bytes){if(!bytes||!Number.isSafeInteger(bytes.length)||bytes.length>io.maxBytes)throw Error("WORKSPACE_BYTE_LIMIT");const h=io.digestBytes(bytes);if(!hash(h))throw Error("WORKSPACE_DIGEST");return h;}
  function git(spec){
   check(spec);const commit=io.git.head(),entry=io.git.locate(commit,spec.path);if(!sha(commit))throw Error("WORKSPACE_GIT_PIN");
@@ -17,7 +17,7 @@ function createV6WorkspaceReadBridge(io){
   return {state:"PRESENT",verified:true,path:spec.path,profile:spec.profile,commit,blob:entry.blob,mode:entry.mode,contentSha256,bytes:r.bytes};
  }
  function drive(spec){
-  check(spec);const filename=spec.path.split("/").pop(),native=spec.profile==="DOC_TEXT_V1",names=native?[filename.slice(0,-4),filename]:[filename];
+  check(spec);const filename=spec.path.split("/").pop(),native=spec.profile!=="RAW_BYTES",names=native?[filename.slice(0,filename.lastIndexOf(".")),filename]:[filename];
   const parentId=io.placement.verifyReadParent(spec.path);
   function list(){
    const items=[];for(const n of names){const q=io.placement.children(parentId,n);if(!q||q.complete!==true||!Array.isArray(q.items))throw Error("WORKSPACE_DRIVE_LIST_INCOMPLETE");items.push(...q.items);}
@@ -28,8 +28,8 @@ function createV6WorkspaceReadBridge(io){
   if(!first.length){if(io.placement.verifyReadParent(spec.path)!==parentId||list().length)throw Error("WORKSPACE_DRIVE_CHANGED");return {state:"ABSENT",verified:true,path:spec.path,profile:spec.profile,parentId};}
   const id=first[0].id,m=io.privateIO.meta(id);
   function shape(x){return x&&x.id===id&&names.includes(x.name)&&x.trashed===false&&x.ownedByMe===true&&x.shared===false&&!x.driveId&&x.canDownload===true&&/^[0-9]{1,40}$/.test(x.version)&&Array.isArray(x.parents)&&x.parents.length===1&&x.parents[0]===parentId&&(native?x.mime===DOC:x.mime===spec.mime);}
-  if(!shape(m)||m.version!==first[0].version||m.name!==first[0].name||!io.privateIO.privateOwnerOnly(id)||io.isDerived(id)===true)throw Error("WORKSPACE_DRIVE_SOURCE_REVIEW");
-  const rep=native?{method:"EXPORT",key:"NATIVE_TEXT",mime:"text/plain"}:{method:"DOWNLOAD",key:"RAW",mime:spec.mime};
+  if(!shape(m)||m.version!==first[0].version||m.name!==first[0].name||!io.privateIO.privateOwnerOnly(id)||io.isDerived(id)!==false)throw Error("WORKSPACE_DRIVE_SOURCE_REVIEW");
+  const rep=native?{method:"EXPORT",key:spec.profile==="DOC_MARKDOWN_V1"?"NATIVE_MARKDOWN":"NATIVE_TEXT",mime:spec.mime}:{method:"DOWNLOAD",key:"RAW",mime:spec.mime};
   const bytes=io.privateIO.readSource(m,rep,{maxBytes:io.maxBytes}),contentSha256=bytesDigest(bytes),z=io.privateIO.meta(id),last=list();
   if(!shape(z)||C(z)!==C(m)||last.length!==1||last[0].id!==id||last[0].version!==z.version||io.placement.verifyReadParent(spec.path)!==parentId||!io.privateIO.privateOwnerOnly(id)||!native&&(Number(m.size)!==bytes.length||m.sha256Checksum&&m.sha256Checksum!==contentSha256))throw Error("WORKSPACE_DRIVE_CHANGED");
   return {state:"PRESENT",verified:true,path:spec.path,profile:spec.profile,id,version:m.version,parentId,name:m.name,contentSha256,bytes,nativePreservationRequired:native};
@@ -104,10 +104,12 @@ function createV6WorkspaceExchange(core,io){
    if(!/^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(p.action))return hold(p.reason);
    const direction=p.action.slice(0,3),from=direction==="D2G"?obs.d:obs.g,to=direction==="D2G"?obs.g:obs.d;
    if(spec.profile!=="RAW_BYTES"){
-    // Text export is valid read evidence. It cannot authorize destructive
-    // reconstruction of native Docs; native preserve and revision write adapter
-    // must be verified separately before either mutation is admitted.
-    return hold("NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
+    // Export is a projection, not an invertible native representation.
+    // D2G may publish only an exact, explicitly preserved native version in
+    // an isolated test. G2D must wait for a verified revision-aware writer.
+    if(direction!=="D2G")return hold("NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
+    const witness=io.nativePreservationWitness?.(spec,clean(from));
+    if(!witness||witness.verified!==true||witness.sourceId!==from.id||witness.sourceVersion!==from.version||witness.profile!==from.profile||witness.exportSha256!==from.contentSha256||!H(witness.evidenceSha256)||witness.nativeOriginalVerified!==true||witness.structureVerified!==true||witness.attachmentsVerified!==true||witness.revisionCoverageDocumented!==true)return hold("NATIVE_PRESERVATION_WITNESS_REQUIRED");
    }
    const intent={key:io.digestText(C([k,p.action,clean(from),clean(to)])),direction,action:p.action,path:spec.path,source:clean(from),destination:clean(to)};
    if(!H(intent.key)||!io.supportsAtomicCAS(intent,binding))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
@@ -147,7 +149,14 @@ function testV6WorkspaceExchange(S){
  f=fixture([7],null);f.crash=true;fails(()=>f.run());f.proofs.clear();f.restart();ok("equal destination alone cannot adopt",f.run().reason==="DISPATCH_UNCERTAIN_NO_RETRY"&&f.writes===1);
  f=fixture([7],null);f.race=true;ok("prewrite race held",f.run().reason==="PREWRITE_CHANGED"&&f.writes===0);
  f=fixture([7],null);f.cas=false;ok("no unconditional writes",f.run().reason==="ATOMIC_DESTINATION_CAS_REQUIRED"&&f.writes===0);
- f=fixture([7],null);ok("native held until revision adapter",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER"&&f.writes===0);
+ f=fixture([7],null);ok("native held until revision adapter",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="NATIVE_PRESERVATION_WITNESS_REQUIRED"&&f.writes===0);
+ f=fixture([7],null);f.io.nativePreservationWitness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:o.profile,exportSha256:o.contentSha256,evidenceSha256:"a".repeat(64),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
+ // Native write dispatcher requires the real profile in its observations. Use
+ // the fixture's raw CAS adapter only for raw; assert admission at CAS guard.
+ f.io.supportsAtomicCAS=()=>false;ok("verified native version advances to isolated CAS gate",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="ATOMIC_DESTINATION_CAS_REQUIRED");
+ f.io.nativePreservationWitness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:"0",profile:o.profile,exportSha256:o.contentSha256,evidenceSha256:"a".repeat(64),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
+ ok("stale native proof rejected",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="NATIVE_PRESERVATION_WITNESS_REQUIRED");
+ f=fixture(null,[7]);ok("native G2D cannot reconstruct by export",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
  f=fixture([7],null);ok("main forbidden",f.run(spec,{...binding,ref:"main"}).reason==="ISOLATION_REQUIRED");
  f=fixture();f.run();f.dBytes=null;ok("no automatic delete",f.run().status==="HOLD"&&f.writes===0);
  return tests;
