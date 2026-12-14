@@ -3203,7 +3203,7 @@
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
-    "next": "U1：先讀專用 CI 49292983315 實際完整 pinned main 文字掃描結果（失敗則修具體缺陷）；擴充引用稽核到實際錨點、程式/JSON/裸路徑、目錄與跨版本連結，重用掃描結果；核對275候選搬移、66混合文件與185相同blob群組中的實質內容/版本，建立可逆清冊及正確閱讀入口。以已確認50個資料夾和實際舊鏡像身份核對新根、原生/文字基線、同一文件雙向寫入；Google Docs 429待可讀時再核兩份實例，不重掃已驗舊盤點。下一批優先將直路徑定位器接入 V6 新工作區規劃與可寫鏡像差異判定，在隔離測試驗證而非直接發布。"
+    "next": "U1：以已成功的完整掃描（4649文本，781候選改寫、2804基線未解析、4495錨點待查、1目錄待審）為基線，優先實作實際錨點、程式/JSON/裸路徑及原有未解析引用分類，區分真斷鏈、歷史原件相對引用和解析器限制；不重跑無變更舊S3。核對275搬移候選、66混合文件和185相同blob群組的內容與版本，建立可逆清冊。利用50/50實際資料夾證據與既有鏡像身份，將直路徑定位與原生/文字共同基線接入新工作區規劃，隔離驗證可寫雙向；Docs 429待可讀時核兩份真實原件全文。未核准不搬/刪/公開/切換。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3460,14 +3460,33 @@
           "realTreeAndSampleFocused": 18,
           "reusableSelfTest": 33,
           "ciRun": 49292983315,
-          "ciStatus": "IN_PROGRESS_AT_LAST_CHECK"
+          "ciStatus": "SUCCESS"
         },
         "limitations": [
           "Candidate relocation destinations provisional; no source write/move/delete, no publication authorization.",
-          "Complete text/anchor/code/bare paths, semantic version and duplicate classification pending.",
+          "Full text CLI pass; semantic version/duplicate review, anchor/code/bare paths and 2804 unresolved references need classification.",
           "Prior pinned private 5503 worklist retained; exact Git delta is not fresh full Drive reconciliation.",
           "Runtime path helper not yet wired into V6."
-        ]
+        ],
+        "fullScan": {
+          "run": 49292983315,
+          "job": 151664947622,
+          "conclusion": "success",
+          "source": "7a1a696ba23122188b94a59d6030114605f97a99",
+          "documentsAudited": 4649,
+          "skipped": 0,
+          "counts": {
+            "RESOLVED": 19386,
+            "EXTERNAL_OR_UNSUPPORTED": 4502,
+            "PINNED_OR_OTHER_REF": 122,
+            "PREEXISTING_MISSING": 2804,
+            "REWRITE_PROPOSED": 781,
+            "DIRECTORY_REVIEW": 1
+          },
+          "unsupported": 6,
+          "anchorChecksPending": 4495,
+          "qualification": "Actual full pinned tree CLI, text parser only. PREEXISTING_MISSING is unresolved under current parser, not independently confirmed broken; no anchor or raw path/code audit yet. Detailed report generated on runner, removed; no artifact or source write."
+        }
       }
     },
     "publication": {
@@ -3629,7 +3648,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1：先讀專用 CI 49292983315 實際完整 pinned main 文字掃描結果（失敗則修具體缺陷）；擴充引用稽核到實際錨點、程式/JSON/裸路徑、目錄與跨版本連結，重用掃描結果；核對275候選搬移、66混合文件與185相同blob群組中的實質內容/版本，建立可逆清冊及正確閱讀入口。以已確認50個資料夾和實際舊鏡像身份核對新根、原生/文字基線、同一文件雙向寫入；Google Docs 429待可讀時再核兩份實例，不重掃已驗舊盤點。下一批優先將直路徑定位器接入 V6 新工作區規劃與可寫鏡像差異判定，在隔離測試驗證而非直接發布。",
+    "next": "U1：以已成功的完整掃描（4649文本，781候選改寫、2804基線未解析、4495錨點待查、1目錄待審）為基線，優先實作實際錨點、程式/JSON/裸路徑及原有未解析引用分類，區分真斷鏈、歷史原件相對引用和解析器限制；不重跑無變更舊S3。核對275搬移候選、66混合文件和185相同blob群組的內容與版本，建立可逆清冊。利用50/50實際資料夾證據與既有鏡像身份，將直路徑定位與原生/文字共同基線接入新工作區規劃，隔離驗證可寫雙向；Docs 429待可讀時核兩份真實原件全文。未核准不搬/刪/公開/切換。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -3688,14 +3707,33 @@
         "realTreeAndSampleFocused": 18,
         "reusableSelfTest": 33,
         "ciRun": 49292983315,
-        "ciStatus": "IN_PROGRESS_AT_LAST_CHECK"
+        "ciStatus": "SUCCESS"
       },
       "limitations": [
         "Candidate relocation destinations provisional; no source write/move/delete, no publication authorization.",
-        "Complete text/anchor/code/bare paths, semantic version and duplicate classification pending.",
+        "Full text CLI pass; semantic version/duplicate review, anchor/code/bare paths and 2804 unresolved references need classification.",
         "Prior pinned private 5503 worklist retained; exact Git delta is not fresh full Drive reconciliation.",
         "Runtime path helper not yet wired into V6."
-      ]
+      ],
+      "fullScan": {
+        "run": 49292983315,
+        "job": 151664947622,
+        "conclusion": "success",
+        "source": "7a1a696ba23122188b94a59d6030114605f97a99",
+        "documentsAudited": 4649,
+        "skipped": 0,
+        "counts": {
+          "RESOLVED": 19386,
+          "EXTERNAL_OR_UNSUPPORTED": 4502,
+          "PINNED_OR_OTHER_REF": 122,
+          "PREEXISTING_MISSING": 2804,
+          "REWRITE_PROPOSED": 781,
+          "DIRECTORY_REVIEW": 1
+        },
+        "unsupported": 6,
+        "anchorChecksPending": 4495,
+        "qualification": "Actual full pinned tree CLI, text parser only. PREEXISTING_MISSING is unresolved under current parser, not independently confirmed broken; no anchor or raw path/code audit yet. Detailed report generated on runner, removed; no artifact or source write."
+      }
     }
   }
 }

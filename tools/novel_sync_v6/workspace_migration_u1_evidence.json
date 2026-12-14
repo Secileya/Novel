@@ -95,8 +95,27 @@
   "focusedTests": 18,
   "applyAllowed": false,
   "limits": [
-    "Actual pinned tree and eight fetched texts; no full repository text/anchor/code scan yet.",
-    "All relocation targets provisional; no file deletion or actual moves.",
-    "CLI not yet executed in a local Git checkout; pure implementation executed on real connector trees and documents."
-  ]
+    "Full pinned Git text scan completed; anchor/code/bare path, directory and unresolved reference review pending.",
+    "Relocation targets provisional, no actual moves or deletes.",
+    "Detailed dry-run report local only; rerun against pin to inspect."
+  ],
+  "fullScan": {
+    "run": 49292983315,
+    "job": 151664947622,
+    "conclusion": "success",
+    "source": "7a1a696ba23122188b94a59d6030114605f97a99",
+    "documentsAudited": 4649,
+    "skipped": 0,
+    "counts": {
+      "RESOLVED": 19386,
+      "EXTERNAL_OR_UNSUPPORTED": 4502,
+      "PINNED_OR_OTHER_REF": 122,
+      "PREEXISTING_MISSING": 2804,
+      "REWRITE_PROPOSED": 781,
+      "DIRECTORY_REVIEW": 1
+    },
+    "unsupported": 6,
+    "anchorChecksPending": 4495,
+    "qualification": "Actual full pinned tree CLI, text parser only. PREEXISTING_MISSING is unresolved under current parser, not independently confirmed broken; no anchor or raw path/code audit yet. Detailed report generated on runner, removed; no artifact or source write."
+  }
 }
