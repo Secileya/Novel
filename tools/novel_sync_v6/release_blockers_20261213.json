@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "date": "2026-12-13",
-  "status": "RELEASE_BLOCKED",
+  "status": "RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE",
   "baselineRuntime": "053509639d169c73dc79eef42a4b02a30106d2cc",
   "productionMain": "f125f9d50adfac4dc70d1152d06b3e18efe9ae58",
-  "policy": "Persist issue evidence by stable ID; never mark CLOSED without actual passing regression and applicable live evidence. Preserve verified previous evidence. No automatic public writes or V3 changes. No new owner installation until offline blockers resolved; actual GAS authorization remains distinct. Private source-specific evidence is maintained in the owner-only delivery area, not this repository.",
+  "policy": "Preserve original bytes, versions, safety, evidence and user-visible requirements. Old B01-B12 issue statuses and closeWhen are historical evidence inputs; map applicable requirements to new acceptance; do not execute obsolete implementation-specific steps or insist on module/test counts. No production writes or public scope expansion without authorization. Private IDs/evidence stay private.",
   "issues": [
     {
       "id": "B01",
@@ -3201,57 +3201,40 @@
   },
   "executionMode": {
     "date": "2026-12-14",
-    "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
-    "focus": "S3 B01–B12 actual wiring/state compatibility review",
-    "next": "S3: read actual integrated CI 49279919754 for source 03b7d38b08e944a67b6c034d93067f57853faed1; if failed fix concrete regression before package. Explicit later owner-reviewed auto02_ route adoption is now implemented and focused-tested (59, six new), still private by default; verify exact native discovery through the full planner/control pipeline, remaining format/route/state compatibility and B06 owner notice delivery entrypoint, then actual scheduler heavy workload/catch-up feasibility without assuming more quotas. Reuse current 48-module package builder and upgrade_isolated.cjs. Finish remaining B01–B12 matrix; strict actual main publication audit after authorized scoped publication, classify other 243 files; PR29 remains pending. S4 owner-only OAuth, actual isolated GAS source update and all live gates. Update main CURRENT each round."
+    "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
+    "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
+    "next": "U1：先讀 main 的 SYNC_CURRENT → CURRENT（新總目標）及 AI_統一讀寫入口與同步路由；用 Stingray 私人路由清冊（50筆已建立資料夾，非固定白名單/非授權）核對新寫入根，固定最新 main 樹與既有 Drive 盤點、補增量，實際盤點正式內容/歷史原件/衍生/工程/規則與引用；以真實樣本建立舊→新路徑、來源ID及內容基線的遷移 dry-run，核對現行 route/placement/runtime/format/鏡像寫入的阻礙，先實作可驗證相對路徑與連結稽核工具。不要再執行舊 S3 auto02_、逐路由/13 lane 微調待辦；不得直接搬檔、刪檔、公開或切換。"
   },
   "overview": {
     "date": "2026-12-14",
-    "count": 12,
-    "implementationOrEvidenceAdvanced": 11,
-    "fullyClosed": 0,
-    "finalReleaseGateOpen": 1,
-    "status": "RELEASE_BLOCKED",
-    "note": "Counts are major workstreams, not individual defects or percent of completion. B01-B11 have implementation or investigation evidence; B12 has an integrated offline candidate but not completed release. Do not count V3 mapping as V6 acceptance.",
+    "status": "RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE",
+    "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
+    "legacyIssueCount": 12,
+    "legacyFullyClosed": 0,
+    "note": "Legacy issue evidence retained, not an active twelve-item queue. New architecture acceptance and mappings must be established in U1/U2; no completion claim.",
     "criticalPaths": [
       {
-        "issues": [
-          "B04"
-        ],
-        "scope": "Real generator isolated race and current pinned Git family gate pass; candidate publisher not merged; authorized publication and Drive readback pending"
+        "id": "U1",
+        "scope": "統一工作區契約與全庫整治的可執行遷移設計"
       },
       {
-        "issues": [
-          "B11"
-        ],
-        "scope": "Consolidated pinned incremental worklist complete within current access; actual approved bulk cloud readback/placement and residual classification remain"
+        "id": "U2",
+        "scope": "V6 核心重構與遷移工具"
       },
       {
-        "issues": [
-          "B01",
-          "B02",
-          "B03",
-          "B05",
-          "B06",
-          "B07",
-          "B08",
-          "B09",
-          "B10"
-        ],
-        "scope": "Combined scoped/private discovery/reading config fixed; current 48-module package and same-project upgrade mocks pass; heavy scheduling, explicit later-reviewed new routes, remaining predeployment/live matrix remain"
+        "id": "U3",
+        "scope": "受控整理 GitHub 與遷移 Drive，端到端驗收"
       },
       {
-        "issues": [
-          "B12"
-        ],
-        "scope": "Exact required main publication gate (74 files), archive disposition, authorized isolated update/rollback and final cutover"
+        "id": "U4",
+        "scope": "正式發布、一次原地部署、驗收切換"
       }
     ]
   },
   "deliveryConstraints": {
     "date": "2026-12-14",
-    "preserveAllExistingFunctionsAndData": true,
-    "policy": "Do not delete existing modules, features, history, data, tests, or established acceptance requirements to simplify or meet delivery. Freeze verified features; before any replacement, trace callers, state and data formats, recovery and compatibility, and prove behavior remains available. Changes limited to concrete blockers and necessary delivery integration. Do not restart audits on context change; resume from the pinned ledger and evidence. No manual repeated reinstalls as the default repair process.",
+    "preserveAllExistingFunctionsAndData": false,
+    "policy": "Preserve all author content, original bytes, versions, recovery capability and applicable user-facing functions/safety. Existing internal modules, tests, lanes and implementation-specific requirements may be replaced or retired following caller/state/data compatibility and replacement evidence; keep historical Git evidence, not redundant active mechanisms. No arbitrary feature loss or destructive migration. Keep V3 until approved verified cutover; use same isolated V6 identity unless actual incompatible migration demonstrated.",
     "deployment": {
       "status": "CURRENT_PACKAGE_AND_GUARDED_OWNER_LOCAL_UPGRADE_IMPLEMENTED_OFFLINE_NOT_AUTHORIZED_LIVE",
       "buildSource": "tools/novel_sync_v6/build.cjs",
@@ -3282,7 +3265,7 @@
   "handoff": {
     "date": "2026-12-14",
     "entry": "tools/novel_sync_v6/HANDOFF_CURRENT.md",
-    "authority": "Read this on development/novel-sync-v6, not main; no conversation context required; all B01-B12 closeWhen conditions and historical evidence remain binding.",
+    "authority": "main SYNC_CURRENT.md -> tools/novel_sync_v5/CURRENT.md is canonical. This ledger supplies current stage and historical evidence. Old S1-S4 and implementation-specific gates are superseded; user-facing safety, integrity, reading, family and actual deployment gates remain.",
     "matrix": {
       "B01": {
         "preDeployment": "保留 root discovery 實作；核對既有控制升級、保留根目錄分類，以及 B02 的 Drive 新專案路由是否整合。 已修正 prepared discovery 與 scoped writer 共同配置；自動發現路由仍私人，需核對後續明確核定入 Git 的既有／安全轉換方式。 2026-12-14：已實作 later sealed discoveryReview 與原路由、全祖先及精確目的地綁定；59項焦點測試（6新增）通過，整合CI待驗；原生完整路線及實際雲端仍OPEN。",
@@ -3369,30 +3352,30 @@
         "liveComplete": false
       }
     },
-    "activeStep": "S3_ALL_REQUIREMENTS_REVIEW",
+    "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
     "orderedSteps": [
       {
-        "id": "S1",
-        "scope": "B04",
-        "exit": "Actual production generator/index passes isolated Git concurrency test, then scoped main publication and same-generation Git check or explicit authorization blocker."
+        "id": "U1",
+        "scope": "統一工作區契約與全庫整治的可執行遷移設計",
+        "exit": "固定最新 main/Drive 清冊，沿用舊盤點並補差；建立全庫分類、來源ID/版本、舊→新路徑及引用圖、去重/歷史保全與原件讀回方案；以實際資料選定可寫同路徑、native 對應、規則入口及授權模型，產出可執行 dry-run 與回滾清冊，明確驗證不可覆蓋的範圍。"
       },
       {
-        "id": "S2",
-        "scope": "B11",
-        "exit": "Existing batch coverage machinery verified against current pinned ledger and able to resume/verify remaining work; safe accessible actual bulk evidence completed, cloud-only work explicitly assigned to final phase. No manual repeated batches as default."
+        "id": "U2",
+        "scope": "V6 核心重構與遷移工具",
+        "exit": "工作區直接相對路徑、ID/基線/CAS、可寫鏡像、原件/衍生隔離、格式、新作自動納管、全域例外、索引/通知、重負載及連結重寫均有實作；完成真實資料的離線/隔離回歸及對舊模組/測試的保留重構退役矩陣，不以既有數量為目標。"
       },
       {
-        "id": "S3",
-        "scope": "B01-B12",
-        "exit": "Review all 48 actual modules through build list, call graph/entrypoints/state compatibility and twelve requirement-to-evidence rows. Identify ALL known predeployment gaps before install; fix and test concrete missing requirements; package pinned installable candidate and proven in-place upgrade route. Do not treat table or test count as proof."
+        "id": "U3",
+        "scope": "受控整理 GitHub 與遷移 Drive，端到端驗收",
+        "exit": "以最新 main/Drive 差分、明確授權、備份、dry-run、分批CAS及可回滾執行；逐項核驗正文、原件、圖片、歷史、索引、連結、讀寫與雙向同步；在同一隔離 V6 專案進行真實測試；舊鏡像和V3保留至安全切換。"
       },
       {
-        "id": "S4",
-        "scope": "B01-B12",
-        "exit": "One controlled cloud deployment/upgrade/acceptance and cutover after every applicable closeWhen and AGENTS.md hard gate passes; unresolved items remain open. No repeated fresh installation. Keep V3 until verified."
+        "id": "U4",
+        "scope": "正式發布、一次原地部署、驗收切換",
+        "exit": "實際 main 必需工程源碼與發布清冊核驗、同一 GAS 原地更新與讀回、全部適用安全/全庫/閱讀/家庭閘門及實際延遲、重跑與恢復通過，才切換排程、停用舊路；所有未解釋差異為零，例外可追溯，無需作者日常搬檔分類。"
       }
     ],
-    "progressRule": "For each step update actual evidence, exact artifact/commit, residual gap and next executable action before handing off. Do not advance while executable blocker remains. If only access/authorization blocks, explicitly record it and advance independent work; stop asking owner to repeat continue solely for work blocked on permission. Do not repeatedly run passed tests without changed dependencies or final integrated candidate. New defect must be reproducible and tied to existing requirement, not an unbounded optimization objective.",
+    "progressRule": "Execute actual next step, update current evidence and residual blocker, read back main CURRENT each round. No legacy S3 continuation. Reuse reliable evidence; replace obsolete code/tests after dependency and data compatibility review. No new plan in place of implementation. No private IDs/publication without approval; no destructive migration without verified rollback.",
     "limits": "No honest ETA established. Cannot guarantee zero future defects or automatic context loading. No production writes, no deletion, no privilege expansion.",
     "stageEvidence": {
       "S1": {
@@ -3453,8 +3436,136 @@
         "mainCompared": "d53b5f952d23e61662db22e7f840604939307f5d",
         "fullV6Merged": false,
         "pr29Merged": false,
-        "rule": "Required source files exact in latest main (strict --require-main), all remaining engineering files explicitly publish/retain, no stale novel tree or history overwrite. Main final source publication and deployment both mandatory; do not stop at branch/PR/artifact. Current main CURRENT is documentation only."
+        "rule": "Recompute exact required main publication manifest for the revised architecture; historical 74 required / 243 other counts are baseline only. Publish approved engineering changes onto latest main without overwriting author work. Explicit retain/archive/retire classification, exact source readback and actual deployment required."
       }
     }
+  },
+  "legacyExecutionBaseline": {
+    "frozenAt": "2026-12-14",
+    "source": "874c8b483c22cada3ff26020ecdc59acf9cffc9c",
+    "executionMode": {
+      "date": "2026-12-14",
+      "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
+      "focus": "S3 B01–B12 actual wiring/state compatibility review",
+      "next": "S3: read actual integrated CI 49279919754 for source 03b7d38b08e944a67b6c034d93067f57853faed1; if failed fix concrete regression before package. Explicit later owner-reviewed auto02_ route adoption is now implemented and focused-tested (59, six new), still private by default; verify exact native discovery through the full planner/control pipeline, remaining format/route/state compatibility and B06 owner notice delivery entrypoint, then actual scheduler heavy workload/catch-up feasibility without assuming more quotas. Reuse current 48-module package builder and upgrade_isolated.cjs. Finish remaining B01–B12 matrix; strict actual main publication audit after authorized scoped publication, classify other 243 files; PR29 remains pending. S4 owner-only OAuth, actual isolated GAS source update and all live gates. Update main CURRENT each round."
+    },
+    "activeStep": "S3_ALL_REQUIREMENTS_REVIEW",
+    "orderedSteps": [
+      {
+        "id": "S1",
+        "scope": "B04",
+        "exit": "Actual production generator/index passes isolated Git concurrency test, then scoped main publication and same-generation Git check or explicit authorization blocker."
+      },
+      {
+        "id": "S2",
+        "scope": "B11",
+        "exit": "Existing batch coverage machinery verified against current pinned ledger and able to resume/verify remaining work; safe accessible actual bulk evidence completed, cloud-only work explicitly assigned to final phase. No manual repeated batches as default."
+      },
+      {
+        "id": "S3",
+        "scope": "B01-B12",
+        "exit": "Review all 48 actual modules through build list, call graph/entrypoints/state compatibility and twelve requirement-to-evidence rows. Identify ALL known predeployment gaps before install; fix and test concrete missing requirements; package pinned installable candidate and proven in-place upgrade route. Do not treat table or test count as proof."
+      },
+      {
+        "id": "S4",
+        "scope": "B01-B12",
+        "exit": "One controlled cloud deployment/upgrade/acceptance and cutover after every applicable closeWhen and AGENTS.md hard gate passes; unresolved items remain open. No repeated fresh installation. Keep V3 until verified."
+      }
+    ],
+    "authority": "Read this on development/novel-sync-v6, not main; no conversation context required; all B01-B12 closeWhen conditions and historical evidence remain binding.",
+    "progressRule": "For each step update actual evidence, exact artifact/commit, residual gap and next executable action before handing off. Do not advance while executable blocker remains. If only access/authorization blocks, explicitly record it and advance independent work; stop asking owner to repeat continue solely for work blocked on permission. Do not repeatedly run passed tests without changed dependencies or final integrated candidate. New defect must be reproducible and tied to existing requirement, not an unbounded optimization objective.",
+    "deliveryPolicy": "Do not delete existing modules, features, history, data, tests, or established acceptance requirements to simplify or meet delivery. Freeze verified features; before any replacement, trace callers, state and data formats, recovery and compatibility, and prove behavior remains available. Changes limited to concrete blockers and necessary delivery integration. Do not restart audits on context change; resume from the pinned ledger and evidence. No manual repeated reinstalls as the default repair process.",
+    "publicationRule": "Required source files exact in latest main (strict --require-main), all remaining engineering files explicitly publish/retain, no stale novel tree or history overwrite. Main final source publication and deployment both mandatory; do not stop at branch/PR/artifact. Current main CURRENT is documentation only.",
+    "overview": {
+      "date": "2026-12-14",
+      "count": 12,
+      "implementationOrEvidenceAdvanced": 11,
+      "fullyClosed": 0,
+      "finalReleaseGateOpen": 1,
+      "status": "RELEASE_BLOCKED",
+      "note": "Counts are major workstreams, not individual defects or percent of completion. B01-B11 have implementation or investigation evidence; B12 has an integrated offline candidate but not completed release. Do not count V3 mapping as V6 acceptance.",
+      "criticalPaths": [
+        {
+          "issues": [
+            "B04"
+          ],
+          "scope": "Real generator isolated race and current pinned Git family gate pass; candidate publisher not merged; authorized publication and Drive readback pending"
+        },
+        {
+          "issues": [
+            "B11"
+          ],
+          "scope": "Consolidated pinned incremental worklist complete within current access; actual approved bulk cloud readback/placement and residual classification remain"
+        },
+        {
+          "issues": [
+            "B01",
+            "B02",
+            "B03",
+            "B05",
+            "B06",
+            "B07",
+            "B08",
+            "B09",
+            "B10"
+          ],
+          "scope": "Combined scoped/private discovery/reading config fixed; current 48-module package and same-project upgrade mocks pass; heavy scheduling, explicit later-reviewed new routes, remaining predeployment/live matrix remain"
+        },
+        {
+          "issues": [
+            "B12"
+          ],
+          "scope": "Exact required main publication gate (74 files), archive disposition, authorized isolated update/rollback and final cutover"
+        }
+      ]
+    },
+    "policy": "Persist issue evidence by stable ID; never mark CLOSED without actual passing regression and applicable live evidence. Preserve verified previous evidence. No automatic public writes or V3 changes. No new owner installation until offline blockers resolved; actual GAS authorization remains distinct. Private source-specific evidence is maintained in the owner-only delivery area, not this repository.",
+    "reason": "Author changed target to unified writable workspace and full repository cleanup. Historical S3 is superseded, not failed or closed."
+  },
+  "workspaceRebase": {
+    "date": "2026-12-14",
+    "canonicalGoal": "main:tools/novel_sync_v5/CURRENT.md",
+    "workspaceContract": "main:小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md",
+    "workspace": {
+      "verifiedTopLevelFolders": 24,
+      "verifiedRegistryRows": 50,
+      "registryStatus": "PRIVATE_DRAFT_NOT_INSTALLED",
+      "publicWriteApproved": false,
+      "oldMirrorMigrationComplete": false
+    },
+    "baseline": {
+      "dev": "874c8b483c22cada3ff26020ecdc59acf9cffc9c",
+      "source": "03b7d38b08e944a67b6c034d93067f57853faed1",
+      "runId": 49280112434,
+      "jobs": {
+        "family": {
+          "id": 151620472916,
+          "status": "success"
+        },
+        "offline": {
+          "id": 151620473532,
+          "status": "success"
+        }
+      },
+      "modules": 48,
+      "coreChecks": 2339,
+      "totalChecks": 2356,
+      "packageTests": 22,
+      "upgradeMockTests": 13,
+      "candidateSha256": "0be589dc143796f52720933df165bad79419ec33a3ce0bff19e00259ef4c44f1",
+      "family": {
+        "main": "219a8ca2bba60d353b2326be33da0c1c0a2f3f5e",
+        "bytes": 1650883,
+        "volumes": 29,
+        "indexedFiles": 260,
+        "historicalVolumesUnchanged": 5,
+        "driveVerified": false
+      },
+      "deployed": false
+    },
+    "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
+    "next": "U1：先讀 main 的 SYNC_CURRENT → CURRENT（新總目標）及 AI_統一讀寫入口與同步路由；用 Stingray 私人路由清冊（50筆已建立資料夾，非固定白名單/非授權）核對新寫入根，固定最新 main 樹與既有 Drive 盤點、補增量，實際盤點正式內容/歷史原件/衍生/工程/規則與引用；以真實樣本建立舊→新路徑、來源ID及內容基線的遷移 dry-run，核對現行 route/placement/runtime/format/鏡像寫入的阻礙，先實作可驗證相對路徑與連結稽核工具。不要再執行舊 S3 auto02_、逐路由/13 lane 微調待辦；不得直接搬檔、刪檔、公開或切換。",
+    "implementationStarted": false,
+    "productionChanged": false
   }
 }
