@@ -662,8 +662,11 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   const s=j.lock(()=>{
    if(!current())return null;
    const c=git.head();if(capacity&&c!==capacity.head)return null;if(batch)batch.head(c);const e=git.locate(c,job.path);if(!e||e.bytes>b.git.maxBytes||job.autoMirrorPrefix!==undefined&&(e.blob!==job.autoMirrorBlob||e.bytes!==job.autoMirrorSize))return null;
-   const bytes=nsGitBytes_(e.blob);if(bytes.length!==e.bytes||git.gitBlob(bytes)!==e.blob||git.head()!==c)return null;
-   return {provider:"github",repository:"Secileya/Novel",branch:"main",commit:c,blob:e.blob,mode:e.mode,path:e.path,sha256:io.digestBytes(bytes),bytes:e.bytes,mime:job.mime};
+   // One pinned download is consumed by the placement adapter after its
+   // independent tree, SHA-1 and SHA-256 checks. Live ref remains uncached.
+   const pinned=git.capturePinnedSource(c,job.path,job.mime);
+   if(!pinned||pinned.blob!==e.blob||pinned.bytes!==e.bytes||pinned.mode!==e.mode||git.head()!==c)return null;
+   return pinned;
   });
   if(!s)return finishWork(out("MIRROR_SOURCE_REVIEW"));
   const control={read:path=>{
