@@ -20,10 +20,11 @@ function createV6WorkspaceAcceptanceActor(io){
  function prepareDispatch(p,expected,text){
   const now=io.observe();if(!io.valid()||!same(clean(now.d),expected.d)||!same(clean(now.g),expected.g)||io.digestText(C(now.row||null))!==expected.rowHash)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RACE");
   if(io.digestBytes(io.encode(text))!==p.sha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_BYTES");
-  if(p.side==="GIT"){if(!writer.supportsAtomicCAS(p.intent))throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RACE");return ()=>writer.dispatch(p.intent,io.encode(text));}
+  if(p.side==="GIT")return writer.prepareDispatch(p.intent,io.encode(text));
   const q=io.document(p.documentId),v=v6WorkspacePlainDocPlan(q,now.d.bytes,io.encode(text),sp.profile);
   if(v.status!=="DOC_LITERAL_PATCH"||q.documentId!==p.documentId||q.revisionId!==p.revisionId||io.digestText(C(v.body))!==p.patchSha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_REVISION");
-  return ()=>{const a=io.batchUpdate(p.documentId,v.body),revisionId=a?.writeControl?.requiredRevisionId;
+  const send=typeof io.prepareBatchUpdate==="function"?io.prepareBatchUpdate(p.documentId,v.body):()=>io.batchUpdate(p.documentId,v.body);
+  return ()=>{const a=send(),revisionId=a?.writeControl?.requiredRevisionId;
    if(a?.documentId!==p.documentId||typeof revisionId!=="string"||!revisionId||revisionId===p.revisionId)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RESPONSE");
    return {documentId:a.documentId,revisionId};};
  }
@@ -107,7 +108,7 @@ function createV6WorkspaceAcceptance(io){
 }
 function novelV6WorkspaceAcceptanceStep(){return novelV6WorkspaceFixtureRun_(undefined,true);}
 function novelV6WorkspaceAcceptance(){
- const start=Date.now();let r,n=0;do{r=novelV6WorkspaceAcceptanceStep();n++;if(!["WORKSPACE_ACCEPTANCE_PINNED","WORKSPACE_ACCEPTANCE_PROGRESS","WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED","WORKSPACE_ACCEPTANCE_SYNC_STEP","WORKSPACE_ACCEPTANCE_CONFLICT_STEP"].includes(r.status)||r.step==="HOLD"||r.step?.includes("REVIEW")||r.providerStatus?.includes("REVIEW"))break;}while(n<3&&Date.now()-start<90000);
+ const start=Date.now();let r,n=0;do{r=novelV6WorkspaceAcceptanceStep();n++;if(!["WORKSPACE_ACCEPTANCE_PINNED","WORKSPACE_ACCEPTANCE_PROGRESS","WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED","WORKSPACE_ACCEPTANCE_SYNC_STEP","WORKSPACE_ACCEPTANCE_CONFLICT_STEP"].includes(r.status)||r.step==="HOLD"||r.step?.includes("REVIEW")||r.providerStatus?.includes("REVIEW"))break;}while(n<2&&Date.now()-start<90000);
  return {...r,stepsThisRun:n};
 }
 
@@ -135,13 +136,13 @@ function testV6WorkspaceAcceptance(S){
   }),patch:(p,v)=>count("fetch",()=>{if(p!=="/git/refs/heads/"+b.ref||v.force!==false||commits.get(v.sha).parents[0].sha!==f.head)throw Error("CAS");f.head=v.sha;f.gitWrites++;if(f.loseGit){f.loseGit=false;throw Error("lost Git response");}return {ref:"refs/heads/"+b.ref,object:{sha:f.head}};})};
   const doc=()=>count("fetch",()=>({documentId:"doc",revisionId:f.revision,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+f.text.length,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT",direction:"LEFT_TO_RIGHT"},elements:[{startIndex:1,endIndex:1+f.text.length,textRun:{content:f.text,textStyle:{}}}]}}]}}}]}));
   const batchUpdate=(id,p)=>count("fetch",()=>{if(id!=="doc"||p.writeControl.requiredRevisionId!==f.revision)throw Error("DOC_CAS");let t=f.text;for(const r of p.requests){if(r.deleteContentRange){const {startIndex,endIndex}=r.deleteContentRange.range;t=t.slice(0,startIndex-1)+t.slice(endIndex-1);}else{const {index}=r.insertText.location;t=t.slice(0,index-1)+r.insertText.text+t.slice(index-1);}}f.text=t;f.version=String(Number(f.version)+1);f.revision="r"+f.version;f.docWrites++;if(f.loseDoc){f.loseDoc=false;throw Error("lost Docs response");}return {documentId:id,writeControl:{requiredRevisionId:f.revision}};});
-  const reader=createV6WorkspaceReadBridge({git,placement:{verifyReadParent:()=>fence.verify(sp).parentId,children:(p,n)=>{const r=list(p);return {...r,items:r.items.filter(x=>x.name===n)};}},privateIO:{meta:m,privateOwnerOnly:()=>count("fetch",()=>true),readSource:()=>count("fetch",()=>bytes(f.text))},digestBytes:db,maxBytes:4096,isDerived:()=>false});
+  const reader=createV6WorkspaceReadBridge({git,placement:{verifyReadParent:()=>fence.verify(sp).parentId,childrenByNames:(p,names)=>{const r=list(p);return {...r,items:r.items.filter(x=>names.includes(x.name))};}},privateIO:{meta:m,privateOwnerOnly:()=>count("fetch",()=>true),readSource:()=>count("fetch",()=>bytes(f.text))},digestBytes:db,maxBytes:4096,isDerived:()=>false});
   const readDrive=()=>fence.observation(sp,reader.drive(sp),"DRIVE"),readGit=()=>fence.observation(sp,reader.git(sp),"GIT"),key=digest(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
   const storage={digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,s)=>{const k="j"+(++f.seq);f.objects.set(k,s);return k;},get:k=>f.objects.get(k)};
   const initial={documentId:"doc",initialVersion:"1",initialRevisionId:"r1",initialSha256:digest(alpha)};
   function step(){
    f.counts={fetch:0,drive:0,blob:0};
-   const journal=buildV6WorkspaceExchangeJournal(S,storage,b),observe=()=>({d:readDrive(),g:readGit(),row:journal.lock(()=>journal.get(key))}),scope=()=>f.allowed&&fence.verify(sp).documentId==="doc",currentDrive=o=>scope()&&o.id==="doc"&&o.version===f.version;
+   const journal=buildV6WorkspaceExchangeJournal(S,storage,b),observe=()=>({d:readDrive(),g:readGit(),row:journal.lock(()=>journal.get(key))}),scope=()=>f.allowed&&fence.verifySource(sp).documentId==="doc",currentDrive=o=>scope()&&o.id==="doc"&&o.version===f.version;
    const priv={held:()=>f.held,checkBinding:()=>true,digestText:digest,digestBytes:db,allocateId:()=>"p"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.private.get(k)||null,createPrivate:(j,bs,b)=>{if(f.private.has(j.objectId))throw Error("duplicate");f.private.set(j.objectId,{meta:{...base,id:j.objectId,name:j.name,mime:j.mime,parents:[b.folderId],version:"1",appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bs.slice()});}};
    const preserve=createV6WorkspacePrivateVersions(S,priv,privateB,journal),witness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:sp.profile,exportSha256:o.contentSha256,evidenceSha256:digest("synthetic native witness "+o.version),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,fresh:()=>currentDrive(o)});
    const engine=createV6WorkspaceProviderExchange(S,{staged:true,verifyPreserved:preserve.verify,reserveDispatch:()=>{if(f.reserveFail)throw Error("budget");},gitWriter,docsWriter:{document:doc,batchUpdate,digestText:digest,digestBytes:db,currentDrive,checkIsolation:scope},journal,readDrive,readGit,nativePreservationWitness:witness,checkIsolation:scope,digestBytes:db,digestText:digest,preserveBoth:preserve.preserve},b);
@@ -156,7 +157,7 @@ function testV6WorkspaceAcceptance(S){
  ok("two actual adapter directions plus initial and later Drive edits",f.gitWrites===4&&f.docWrites===3&&f.text===v6WorkspaceFixtureTexts()[3]);
  ok("three idempotent replays and preserved conflict",f.state.completed.filter(x=>x.kind==="NOOP").length===3&&f.state.completed.at(-2).kind==="CONFLICT_PRESERVED"&&f.state.completed.at(-1).kind==="REPLAY_CONFLICT"&&f.private.size>=7);
  const count=f.gitWrites+f.docWrites;ok("completed restart read-only",f.step().status==="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"&&f.gitWrites+f.docWrites===count);
- ok("mock logical service calls measured per step",f.maxCounts.fetch>0&&f.maxCounts.drive>0);
+ ok("mock logical service calls measured per step",f.maxCounts.fetch>0&&f.maxCounts.drive>0&&f.maxCounts.fetch<260&&f.maxCounts.drive<260);
  const a=fixture();a.advanceTo(2);a.loseGit=true;ok("lost Git actor response does not advance checkpoint",fails(a.step)&&a.state.stage===2&&a.state.pending!==null);const writes=a.gitWrites;ok("Git actor exact commit reconciles without replay",a.step().status==="WORKSPACE_ACCEPTANCE_PROGRESS"&&a.state.stage===3&&a.gitWrites===writes);
  const d=fixture();d.advanceTo(5);d.loseDoc=true;ok("lost native actor response retained",fails(d.step)&&d.state.pending!==null);const dw=d.docWrites;ok("same content without response does not prove actor",d.step().reason==="ACTOR_DISPATCH_UNCERTAIN_NO_RETRY"&&d.docWrites===dw);
  const e=fixture();e.advanceTo(2);e.reserveFail=true;ok("reserve failure before actor intent safe",fails(e.step)&&!e.state.pending&&e.gitWrites===1);e.reserveFail=false;ok("budget retry proceeds",e.step().status==="WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED");

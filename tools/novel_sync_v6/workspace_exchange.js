@@ -20,7 +20,7 @@ function createV6WorkspaceReadBridge(io){
   check(spec);const filename=spec.path.split("/").pop(),native=spec.profile!=="RAW_BYTES",names=native?[filename.slice(0,filename.lastIndexOf(".")),filename]:[filename];
   const parentId=io.placement.verifyReadParent(spec.path);
   function list(){
-   const items=[];for(const n of names){const q=io.placement.children(parentId,n);if(!q||q.complete!==true||!Array.isArray(q.items))throw Error("WORKSPACE_DRIVE_LIST_INCOMPLETE");items.push(...q.items);}
+   const items=[];if(typeof io.placement.childrenByNames==="function"){const q=io.placement.childrenByNames(parentId,names);if(!q||q.complete!==true||!Array.isArray(q.items)||q.items.some(x=>!names.includes(x.name)))throw Error("WORKSPACE_DRIVE_LIST_INCOMPLETE");items.push(...q.items);}else for(const n of names){const q=io.placement.children(parentId,n);if(!q||q.complete!==true||!Array.isArray(q.items))throw Error("WORKSPACE_DRIVE_LIST_INCOMPLETE");items.push(...q.items);}
    if(items.length>1||new Set(items.map(x=>x.id)).size!==items.length)throw Error("WORKSPACE_DRIVE_COLLISION");
    return items;
   }
@@ -103,16 +103,18 @@ function createV6WorkspaceExchange(core,io){
     if(!same(from,i.source)||!same(to,i.destination)){persist({...row,prepared:null});return result("ISOLATED_PREPARATION_INVALIDATED");}
     if(io.staged!==true)return hold("PREPARED_DISPATCH_MODE_REQUIRED");
     if(i.nativeEvidenceSha256){const w=io.nativePreservationWitness?.(spec,clean(from));if(w?.verified!==true||w.evidenceSha256!==i.nativeEvidenceSha256)return hold("NATIVE_WITNESS_CHANGED");}
-    if(i.nativePatch){const patch=io.prepareNativeUpdate?.(i,spec,from.bytes,binding);if(!patch||C(patch)!==C(i.nativePatch))return hold("NATIVE_PATCH_CHANGED");}
+    if(i.nativePatch&&typeof io.prepareDispatch!=="function"){const patch=io.prepareNativeUpdate?.(i,spec,from.bytes,binding);if(!patch||C(patch)!==C(i.nativePatch))return hold("NATIVE_PATCH_CHANGED");}
     const preserved=io.verifyPreserved?.(i.key,obs.d,obs.g);
     if(!preserved||preserved.verified!==true||preserved.key!==i.key||preserved.driveSha256!==(obs.d.contentSha256||null)||preserved.gitSha256!==(obs.g.contentSha256||null))return hold("PREWRITE_PRESERVATION_UNVERIFIED");
     const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
     if(!io.supportsAtomicCAS(i,binding,spec))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
     // Reserve before recording the point of no blind retry. A budget hold
     // leaves PREPARED recoverable, not an artificial ambiguous dispatch.
+    const dispatch=typeof io.prepareDispatch==="function"?io.prepareDispatch(i,from.bytes,binding,spec):()=>io.dispatchCAS(i,from.bytes,binding,spec);
+    if(typeof dispatch!=="function")return hold("DISPATCH_PREFLIGHT_REQUIRED");
     io.reserveDispatch?.(i);
     persist({bindingKey:k,baseline:row.baseline||null,prepared:null,pending:i,lastConflict:null});
-    io.dispatchCAS(i,from.bytes,binding,spec);
+    dispatch();
     return result("ISOLATED_DISPATCH_RECORDED",{direction:i.direction});
    }
    const p=core.decide({drive:obs.d,git:obs.g,baseline:row?.baseline||null});
@@ -209,6 +211,7 @@ function testV6WorkspaceExchange(S){
  f.restart();ok("restart finish reads exact identity",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1&&f.run().status==="NOOP");
  f=staged();f.run();f.dBytes=[8];f.version++;ok("prepared race invalidated without mutation",f.run().status==="ISOLATED_PREPARATION_INVALIDATED"&&f.writes===0);ok("new version can prepare afresh",f.run().status==="ISOLATED_PREPARATION_RECORDED");
  f=staged();f.run();f.io.reserveDispatch=()=>{throw Error("budget")};ok("budget before intent leaves no dispatch",fails(()=>f.run())&&f.writes===0);f.io.reserveDispatch=()=>{};f.restart();ok("budget restart dispatches prepared once",f.run().status==="ISOLATED_DISPATCH_RECORDED"&&f.writes===1);
+ f=staged();f.run();f.io.prepareDispatch=()=>{throw Error("preflight quota")};ok("preflight quota does not record pending",fails(()=>f.run())&&f.writes===0);f.io.prepareDispatch=(i,bytes)=>()=>f.io.dispatchCAS(i,bytes);ok("preflight retry resumes exact prepared state",f.run().status==="ISOLATED_DISPATCH_RECORDED"&&f.writes===1);
  f=staged();f.run();f.preserved.clear();ok("missing private snapshots never reconstructed as proof",f.run().reason==="PREWRITE_PRESERVATION_UNVERIFIED"&&f.writes===0);
  f=staged();f.run();f.crash=true;ok("staged lost dispatch response preserved",fails(()=>f.run())&&f.writes===1);f.restart();ok("staged lost response reconciled",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
  return tests;

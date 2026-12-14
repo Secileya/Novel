@@ -46,7 +46,7 @@ try{
   verifyDispatch:(i,to)=>{if(i.direction==="D2G"){const key=str(git(["show","-s","--format=%B",to.commit])),parent=str(git(["rev-parse",to.commit+"^"]));return key===i.key&&parent===i.destination.commit?{verified:true,operationKey:key}:null;}return driveProof?.key===i.key&&C(driveProof.observed)===C(to)?{verified:true,operationKey:i.key}:null;}
  };
  const run=()=>makeExchange(core(),io).run(spec,binding);
- ok("unit regression",unit(S).length>=29);
+ ok("unit regression",unit(S).length>=31);
  ok("verified absence includes actual Git head and Drive parent",reader.git(spec).commit===head()&&reader.drive(spec).parentId==="p");
  setDrive(Buffer.from([239,187,191,65,13,10]));ok("new Drive exact BOM/CRLF bytes written to actual isolated Git",run().status==="ISOLATED_EXCHANGE_VERIFIED"&&gitWrites===1&&Buffer.from(reader.git(spec).bytes).equals(Buffer.from(row.bytes)));
  ok("no echo",run().status==="NOOP"&&gitWrites===1&&driveWrites===0);
