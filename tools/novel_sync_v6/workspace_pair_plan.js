@@ -112,7 +112,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  const binding=io.digest(C(["WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...derived].sort()]));
  const planRows=Object.fromEntries(output),summary={};for(const r of output.values())summary[r.kind]=(summary[r.kind]||0)+1;
  const outside=Object.values(rows).filter(r=>live(r)&&r.mime!==F&&!visited.has(r.id)).length;
- return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,rows:planRows,summary,outsideInventoryFiles:outside,publicationAuthorized:false,writes:[]};
+ return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
 }
 function v6WorkspacePairDelta(S,prior,plan){
  const C=S.canonical,old=prior?.binding===plan.binding&&prior.policyPin===plan.policyPin?prior.rows||{}:{},next=plan.rows,ids=new Map(),newIds=new Map();
@@ -126,16 +126,21 @@ function publishV6WorkspacePairPlan(S,io,plan,guard){
  if(plan.status!=="WORKSPACE_PAIR_PLAN_PRIVATE_ONLY"||plan.publicationAuthorized!==false||plan.writes?.length!==0||!/^[a-f0-9]{64}$/.test(plan.binding||""))throw Error("WORKSPACE_PAIR_PLAN");
  const scope="v6_workspace_pair_plan",store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_PAIR_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
  if(prior&&prior.state.binding!==plan.binding)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
- const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideInventoryFiles:plan.outsideInventoryFiles};
+ const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles};
  if(!guard())return {status:"WORKSPACE_PAIR_INPUT_CHANGED",publicationAuthorized:false};
  const same=prior&&Object.keys(header).every(k=>S.canonical(header[k])===S.canonical(prior.state[k]))&&!delta.changed&&!delta.withdrawn;
  if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows:plan.rows,receipts:{}}));
- return {status:same?"WORKSPACE_PAIR_PLAN_CURRENT":"WORKSPACE_PAIR_PLAN_SAVED",summary:plan.summary,delta,outsideInventoryFiles:plan.outsideInventoryFiles,publicationAuthorized:false,executionAuthorized:false,sourceWrites:0};
+ return {status:same?"WORKSPACE_PAIR_PLAN_CURRENT":"WORKSPACE_PAIR_PLAN_SAVED",summary:plan.summary,delta,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,publicationAuthorized:false,executionAuthorized:false,sourceWrites:0};
 }
 
 // Uses the already complete private user inventory. Shared/other accessible
 // scopes remain in the independent shared census; no public source bytes are
 // read or dispatched. No manually supplied workspace/file IDs.
+function v6WorkspacePairExcludedIds(initial,rows,isArtifact){
+ if(!Array.isArray(initial)||!rows||typeof isArtifact!=="function")throw Error("WORKSPACE_PAIR_EXCLUSION_INPUT");
+ const excluded=new Set(initial);for(const r of Object.values(rows))if(isArtifact(r))excluded.add(r.id);
+ return excluded;
+}
 function novelV6WorkspacePairDiscoveryStep(){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",raw=p.getProperty(C),invRaw=p.getProperty(I),gRaw=p.getProperty(G),token=p.getProperty(T),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
  if(!raw||!invRaw||!gRaw||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
@@ -152,7 +157,7 @@ function novelV6WorkspacePairDiscoveryStep(){
   const get=path=>{if(!valid()||path!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}(?:\?recursive=1)?$/.test(path))throw Error("WORKSPACE_PAIR_GIT_SCOPE");const r=budget.call("fetch",()=>UrlFetchApp.fetch("https://api.github.com/repos/Secileya/Novel"+path,{method:"get",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},muteHttpExceptions:true,followRedirects:false}));budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200||r.getContent().length>32*1024*1024)throw Error("WORKSPACE_PAIR_GIT_RESPONSE");return JSON.parse(r.getContentText());};
   function head(){const r=get("/git/ref/heads/main");if(r?.ref!=="refs/heads/main"||r.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(r.object.sha||""))throw Error("WORKSPACE_PAIR_GIT_REF");return r.object.sha;}
   const snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,b,false,"PRIVATE_USER"),commit=head(),treeBinding=storage.digest(S.canonical(["WORKSPACE_PAIR_GIT_V1",writer,b.rootId])),treeStore=buildV6DeltaGitTreeStore(S,storage,treeBinding,"v6_workspace_pair_git"),now=Date.now(),prior=treeStore.load(treeBinding,now,21600000),delta=v6ResolveDeltaGitTree(get,commit,prior.tree,24);
-  const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),core=createRuleCore();for(const r of Object.values(snap.ledger.rows))if(core.managedArtifact(r,snap.artifactView))excluded.add(r.id);
+  const core=createRuleCore(),excluded=v6WorkspacePairExcludedIds(v6RuntimeExcludedIds(cfg.bindings,inv,p),snap.ledger.rows,r=>core.managedArtifact(r,snap.artifactView));
   const policyRaw=p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY"),policy=JSON.parse(policyRaw||"null");
   if(policy&&(policy.writerId!==writer||policy.routingOnly!==true))return out("WORKSPACE_PAIR_POLICY_REVIEW");
   const plan=v6WorkspacePairPlan(S,storage,snap,delta.tree,commit,{derivedIds:[...excluded],...(policy?{workspaceId:policy.workspaceId,writeRootId:policy.writeRootId,nativeBindings:policy.nativeBindings||{},defaultNativeExtension:policy.defaultNativeExtension||"md"}:{})});
@@ -169,17 +174,18 @@ function testV6WorkspacePairPlan(S){
  const f=()=>{const rows={ws:r("ws","Novel_小說工作區","root"),novels:r("novels","小說","ws"),old:r("old","Existing","novels"),doc:r("doc","chapter","old",D),local:r("local","new","old",D),outside:r("outside","outside","root",D),raw:r("raw","data.png","old","image/png")},tree={sha:sha("c"),truncated:false,tree:[folder("小說"),folder("小說/Existing"),file("小說/Existing/chapter.txt"),file("小說/Existing/data.png"),folder("小說/New"),folder("小說/New/正文"),file("小說/New/正文/a.md"),file("小說/New/正文/b.png")]},snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,epoch:"epoch",revision:1,rows},observed:{inventoryRevision:1,epoch:"epoch"},binding:{rootId:"root",mirrorId:"mirror"}};
   return {rows,tree,snapshot,run:opts=>v6WorkspacePairPlan(S,{digest:hash},snapshot,tree,sha("d"),opts),rowsOf:p=>Object.values(p.rows)};};
  let x=f(),p=x.run(),vals=x.rowsOf(p),by=path=>vals.find(v=>v.path===path&&v.kind!=="REVIEW");
+ const excluded=v6WorkspacePairExcludedIds(["root","raw"],x.rows,r=>r.id==="doc");ok("runtime exclusion array converted to set and artifact added",excluded.size===3&&excluded.has("doc")&&excluded.has("raw"));
  ok("auto root and existing native extension resolved from Git",by("小說/Existing/chapter.txt")?.kind==="COMPARE_PINNED_BYTES"&&by("小說/Existing/chapter.txt").profile==="DOC_TEXT_V1");
  ok("unpaired native file proposes direct Markdown path",by("小說/Existing/new.md")?.kind==="DRIVE_NEW_CANDIDATE"&&by("小說/Existing/new.md").drive.id==="local");
  ok("same raw path compared, not declared equal",by("小說/Existing/data.png")?.kind==="COMPARE_PINNED_BYTES"&&by("小說/Existing/data.png").profile==="RAW_BYTES");
  ok("new project and nested folder candidates automatically deduplicated",vals.filter(r=>r.kind==="FOLDER_CREATE_CANDIDATE").length===2&&by("小說/New/正文/a.md")?.missingFolders.length===2&&by("小說/New/正文/b.png")?.profile==="RAW_BYTES");
- ok("outside root source remains in inventory, not routed",p.outsideInventoryFiles===1&&!vals.some(r=>r.drive?.id==="outside"));
+ ok("outside root source remains in inventory, not routed",p.outsideOrUntraversedInventoryFiles===1&&!vals.some(r=>r.drive?.id==="outside"));
  ok("plan never authorizes publication or execution",p.publicationAuthorized===false&&p.writes.length===0);
  x=f();x.rows.other=r("other","Chapter","old",D);p=x.run();ok("case-folded Drive duplicate not adopted or overwritten",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path==="小說/Existing/chapter.txt"));
  x=f();x.tree.tree.push(file("小說/Existing/chapter.md"));p=x.run();ok("two native extension claims held",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.includes("/chapter.")));
  x=f();x.tree.tree.push(file("小說/New/正文/a.txt"));p=x.run();ok("two Git imports with same physical basename held",!x.rowsOf(p).some(r=>r.kind==="GIT_NEW_CANDIDATE"&&r.path.includes("/a.")));
  x=f();x.rows.block=r("block","New","novels",D);p=x.run();ok("file occupying missing directory blocks descendant creates",!x.rowsOf(p).some(r=>r.kind==="FOLDER_CREATE_CANDIDATE"&&r.path.startsWith("小說/New")));
- x=f();x.rows.old.originMeta.shared=true;p=x.run();ok("shared ancestor blocks direct publication candidates",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));
+ x=f();x.rows.old.originMeta.shared=true;p=x.run();ok("shared ancestor blocks direct publication candidates",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));ok("untraversed held subtree included in honest inventory count",p.outsideOrUntraversedInventoryFiles===4);
  x=f();x.rows.old.originMeta.tags={novelV6Technical:"x"};p=x.run();ok("technical ancestor excluded",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));
  x=f();x.rows.dup=r("dup","Novel_小說工作區","root");ok("ambiguous workspace root held",x.run().status==="HOLD");
  x=f();x.snapshot.ledger.complete=false;ok("partial inventory not used for absence",x.run().status==="HOLD");
