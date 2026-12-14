@@ -294,5 +294,81 @@
       "qualification": "Workspace core now in actual GAS candidate build; paused-V6 read-only preview wrapper uses existing locked fresh inventory adapter, outputs only aggregates; transition fence has no execution authority. Not installed, not actual runtime write integration."
     },
     "decision": "Do not move old watched file IDs or repoint old mirror roots during overlap. Keep V3/older mirror unchanged for now; use isolated preview/test targets. Before production migration enumerate all writers including any old one-way mirror, capture source/state and pending versions, owner-authorized disable & drain (not just flip flag), verify no queued execution can write, pin Git/Drive, recheck before writes. Hold old writers until post-cutover acceptance; rollback preserves post-cutover writes before any legacy resume. Actual source, triggers and execution roster are owner-side blocked."
+  },
+  "legacyTriggerAudit": {
+    "date": "2026-12-14",
+    "ownerTriggerScreenshot": {
+      "accountScope": "displayed account only",
+      "timezone": "Asia/Taipei",
+      "rows": [
+        {
+          "handler": "syncQuick",
+          "lastExecution": "2026-12-14T22:05:34+08:00"
+        },
+        {
+          "handler": "syncHourly",
+          "lastExecution": "2026-12-14T21:25:45+08:00"
+        },
+        {
+          "handler": "fullNovelSyncNow",
+          "lastExecution": "2026-12-14T21:35:55+08:00"
+        },
+        {
+          "handler": "syncNovelBothWays",
+          "lastExecution": "2026-12-14T22:06:11+08:00"
+        }
+      ],
+      "v5OrV6Displayed": false,
+      "qualification": "Screenshot proves displayed triggers and recorded execution times, not outcome, full deployed source, project identity or other accounts' triggers."
+    },
+    "fullDelta": {
+      "sourceBackupCopies": 3,
+      "identical": true,
+      "sourceChars": 13250,
+      "handler": "fullNovelSyncNow",
+      "design": "GitHub-to-Drive immutable increment recovery batches, maximum 8 paths/run; no GitHub writes; no reverse source ingestion; cursor advances only after verified receipt. Existing file with mismatched content throws, no automatic replacement.",
+      "actualRootChildren": 83,
+      "autoBatches": 5,
+      "latestBatchBase": "5b223ad0820911b48a2eeb1e970198f204683740",
+      "latestBatchHead": "e6f3b21cb2f666cc58ab23495fbb2ce95a63d8bd",
+      "lastReceiptModified": "2026-11-25T10:36:40.110Z",
+      "receiptCount": 38,
+      "nonempty": 37,
+      "emptyReceiptName": "000037.json",
+      "emptyBytes": 0,
+      "completeMarker": false,
+      "planBytes": 35021,
+      "diagnosis": "Same stalled batch and unchanged empty receipt as R56. If deployed source and cursor correspond to backup, immutable receipt conflict prevents progress. Actual exception/cursor not read; do not claim exact cause confirmed.",
+      "recovery": {
+        "historicalReceipt": "小說/00_總索引與交接/Drive回補與圖像核驗/核驗清冊/e6f3b21_105份固定原件與完整恢復鏈總驗收.json",
+        "records": 105,
+        "pinnedGitMatches": 105,
+        "uniquePaths": 105,
+        "allSha256Present": true,
+        "archiveZipProviderHashMatches": 2,
+        "archiveFiles": 31,
+        "priorReceiptsReused": 36,
+        "autoPreviouslyVerified": 38,
+        "qualification": "105-path historical recovery evidence rechecked against actual pinned Git tree; two stored ZIPs match provider SHA256 and byte lengths today. No fresh rehash of all 105 physical originals, not AUTO completion or coverage of all later commits."
+      },
+      "disposition": "Recommend owner remove ONLY fullNovelSyncNow timed trigger now, not its script or files; it has no demonstrated successful increment since Nov 25 and recovery chain for stalled batch is independently recorded. Preserve plan, state, receipts, archives. Do not fix/restart obsolete pipeline. Await actual owner confirmation; no claim disabled. Keep other three triggers until coverage/cutover checks."
+    },
+    "otherObserved": {
+      "oneWayStateModified": "2026-12-14T08:49:01.114Z",
+      "v3StateModified": "2026-12-14T09:30:12.160Z",
+      "qualification": "State metadata unchanged from earlier audit despite later trigger timestamps; do not infer each latest invocation succeeded."
+    },
+    "v5": {
+      "ownerConfirmedBNotInstalled": true,
+      "fixtureItems": 16,
+      "v5LastCheckpoint": "2026-12-08T16:23:22.032Z",
+      "noDisplayedTrigger": true,
+      "disposition": "A retired from use; no B or Unified installation; no evidence of recurring V5 output. Preserve tests until cleanup."
+    },
+    "familyCI": {
+      "run": 49298267553,
+      "job": 151683398812,
+      "conclusion": "success"
+    }
   }
 }
