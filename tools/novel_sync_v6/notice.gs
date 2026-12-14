@@ -82,7 +82,7 @@ function novelV6NoticeAfterTick06(props,raw,cfg,atomic,result,prerequisitesPasse
   const lane=result.lane||"SYSTEM",key="NOVEL_V6_NOTICE_06",env={atomic,current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,now:()=>Date.now(),read:()=>v6NoticeDecode06(props.getProperty(key)),write:x=>props.setProperty(key,v6NoticeEncode06(x))};
   // Read committed current health under the same script lock. System events
   // use an increasing time key and are not generated for an ordinary busy tick.
-  if(!result.lane&&["RUNTIME_BUSY","RUNTIME_CONFIG_CHANGED"].includes(result.status))return result;
+  if(!result.lane&&["RUNTIME_BUSY","RUNTIME_CONFIG_CHANGED","RUNTIME_PACED_ALLOWANCE"].includes(result.status))return result;
   const health=result.health,attempt=lane==="SYSTEM"?Date.now():health?.attempts;
   if(!Number.isSafeInteger(attempt)||attempt<0)return result;
   const system=prerequisitesPassed&&result.lane?env.atomic(()=>{if(!env.current())return null;const s=env.read();if(!s?.active?.["SYSTEM:CONFIG"])return null;const r=v6NoticeUpdate06(s,{lane:"SYSTEM",status:"SYSTEM_PREREQUISITES_READY",attempt:Math.max(Date.now(),(s.last.SYSTEM||0)+1),configVerified:true},Date.now());if(r.changed){env.write(r.state);if(v6NoticeEncode06(env.read())!==v6NoticeEncode06(r.state))throw Error("V6_NOTICE_READBACK");}return r.events.length;}):null;
