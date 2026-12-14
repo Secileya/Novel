@@ -22,17 +22,37 @@ function createV6PinnedGit(env){
   }
   throw Error("V6_GIT_UNREACHABLE");
  }
+ // One capture, one consumption, within this adapter invocation only.
+ // This avoids downloading the same 20 MiB source twice while retaining
+ // full pin/byte checks. No payload is cached across jobs or invocations.
+ let captured=null;
+ function capturePinnedSource(commit,path,mime){
+  captured=null;
+  if(typeof mime!=="string"||!mime||mime.startsWith("application/vnd.google-apps."))throw Error("V6_GIT_CAPTURE_MIME");
+  const e=locate(commit,path);
+  if(!e||e.bytes>env.maxBytes)return null;
+  env.reserve();
+  const bytes=env.gitBytes(e.blob);
+  if(!bytes||bytes.length!==e.bytes||env.gitBlob(bytes)!==e.blob)throw Error("V6_GIT_CAPTURE_READBACK");
+  const sha256=env.digestBytes(bytes);
+  if(!h64(sha256))throw Error("V6_GIT_CAPTURE_DIGEST");
+  const s={provider:"github",repository:env.repository,branch:"main",commit,path,blob:e.blob,mode:e.mode,bytes:e.bytes,mime,sha256};
+  captured={s:{...s},bytes};
+  return s;
+ }
  function readPinnedGit(s){
+  const prior=captured;captured=null;
   if(!s||s.repository!==env.repository||s.branch!=="main"||!h64(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||s.bytes>env.maxBytes)throw Error("V6_GIT_SOURCE_LIMIT");
   const e=locate(s.commit,s.path);
   if(!e||e.blob!==s.blob||e.mode!==s.mode||e.bytes!==s.bytes)throw Error("V6_GIT_PIN_MISMATCH");
-  env.reserve();
-  const bytes=env.gitBytes(e.blob);
+  let bytes;
+  if(prior&&Object.keys(prior.s).every(k=>prior.s[k]===s[k]))bytes=prior.bytes;
+  else{env.reserve();bytes=env.gitBytes(e.blob);}
   if(!bytes||bytes.length!==e.bytes||env.gitBlob(bytes)!==e.blob||env.digestBytes(bytes)!==s.sha256)throw Error("V6_GIT_READBACK");
   return {bytes,entry:e};
  }
  function currentGitBlob(path){const c=head(),e=locate(c,path);if(head()!==c)throw Error("V6_GIT_HEAD_CHANGED_DURING_READ");return e?e.blob:null;}
- return {head,locate,readPinnedGit,currentGitBlob,gitBlob:env.gitBlob};
+ return {head,locate,capturePinnedSource,readPinnedGit,currentGitBlob,gitBlob:env.gitBlob};
 }
 
 function novelV6PinnedGitFromV3_(maxBytes,budget){
@@ -53,6 +73,11 @@ function runV6PinnedGitTests(make){
   f.r=make(f.env);return f;
  }
  check("placement adapter can verify Git blob",()=>fixture().r.gitBlob(raw)===B);
+ check("captured source consumed exactly once without second network blob read",()=>{let f=fixture();const pin=f.r.capturePinnedSource(C,path,"text/plain");if(pin.blob!==B||pin.sha256!==H||f.read!==1)return false;const r=f.r.readPinnedGit(pin);if(r.bytes.length!==4||f.read!==1)return false;return f.r.readPinnedGit(pin).bytes.length===4&&f.read===2;});
+ check("capture cannot replace a different pinned request",()=>{let f=fixture();const pin=f.r.capturePinnedSource(C,path,"text/plain");return f.r.readPinnedGit({...pin,mime:"application/octet-stream"}).bytes.length===4&&f.read===2;});
+ check("captured payload still revalidated before use",()=>{let f=fixture();const pin=f.r.capturePinnedSource(C,path,"text/plain");f.raw.pop();return fails(()=>f.r.readPinnedGit(pin))&&f.read===1;});
+ check("capture cap and invalidated pin never dispatch",()=>{let f=fixture();f.data[V].tree[0].size=1025;if(f.r.capturePinnedSource(C,path,"text/plain")!==null||f.read!==0)return false;f.data[V].tree[0].size=4;const pin=f.r.capturePinnedSource(C,path,"text/plain");f.data[V].tree[0].sha=U;return fails(()=>f.r.readPinnedGit(pin))&&f.read===1;});
+ check("capture never caches mutable branch reference",()=>{let f=fixture();const pin=f.r.capturePinnedSource(C,path,"text/plain");f.head=U;return f.r.head()===U&&f.r.readPinnedGit(pin).bytes.length===4&&f.calls.filter(x=>x.includes("/ref/")).length===1;});
  check("exact pinned tree and bytes",()=>{let f=fixture();return f.r.readPinnedGit(s).bytes.length===4&&f.read===1;});
  check("current ref independently checked",()=>{let f=fixture();return f.r.currentGitBlob(path)===B&&f.calls.filter(x=>x.includes("/ref/")).length===2;});
  check("truncated tree rejected",()=>{let f=fixture();f.data[U].truncated=true;return fails(()=>f.r.readPinnedGit(s))&&f.read===0;});
