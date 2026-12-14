@@ -142,10 +142,8 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
   const engine=createV6WorkspaceProviderExchange(S,{staged:true,reserveDispatch:i=>budget.reserve({fetch:i.direction==="G2D"?30:20,drive:35,blob:12},6000),verifyPreserved:preserve.verify,gitWriter:transport.gitWriter,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,digestText:transport.digestText,digestBytes:transport.digestBytes,currentDrive,checkIsolation:isolation},journal:j,readDrive,readGit,nativePreservationWitness:witness.verify,checkIsolation:isolation,digestBytes:transport.digestBytes,digestText:transport.digestText,preserveBoth:preserve.preserve},b);
   const key=transport.digestText(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
   function observe(){return {d:readDrive(sp),g:readGit(sp),row:j.lock(()=>j.get(key))};}
-  function runOne(observed){
-  const {d,g:git,row}=observed||observe();
-  const route=v6WorkspaceFixtureRunStage(createV6WorkspaceCore(),d,git,row);
-  if(route==="EXCHANGE")return {...engine.run(sp,b),logicalCalls:budget.counts()};
+  function runOne(observed){return v6WorkspaceFixtureExecutionStep({exchange:()=>engine.run(sp,b),prepare:prepareOne,counts:()=>budget.counts()},observed||observe());}
+  function prepareOne(d){
   // Before copying any source/history, demand an actual literal native structure
   // consistent with its allowlisted export. Rich fixtures need another contract.
   const doc=transport.document(d.id),literal=scope.texts.some(x=>v6WorkspacePlainDocPlan(doc,d.bytes,live.encode(x),sp.profile).status==="DOC_LITERAL_PATCH");
@@ -156,7 +154,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
   if(!rep)return out("WORKSPACE_FIXTURE_DOCX_PLAN_REVIEW");
   const tk=transport.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),docx=tj.lock(()=>tj.get(tk)),task=v6WorkspaceFixtureNativeTask(copy,plan.tasks,plan.records,docx);
   if(task.kind==="HOLD")return out(task.reason);
-  if(task.kind==="EXCHANGE")return {...engine.run(sp,b),logicalCalls:budget.counts()};
+  if(task.kind==="EXCHANGE")return {status:"WORKSPACE_FIXTURE_READY_TO_EXCHANGE"};
   let result;
   if(task.kind==="COPY")result=novelV6NativePreserve_(n,privateIO,nj,budget,job);
   else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
@@ -191,4 +189,14 @@ function testV6WorkspaceFixtureRunStage(){
  ok("conflict retains native preparation",route({...d,version:"2",contentSha256:x},{...g,blob:"c".repeat(40),contentSha256:y})==="PREPARE");
  ok("unknown observation goes to hold without copying",route({...d,verified:false})==="EXCHANGE");
  return out;
+}
+
+
+// The real adapter supplies native task receipts. Offline provider-composition
+// tests explicitly simulate native evidence preparation, not cloud fidelity.
+function v6WorkspaceFixtureExecutionStep(io,o){
+ const route=v6WorkspaceFixtureRunStage(createV6WorkspaceCore(),o.d,o.g,o.row);
+ if(route==="EXCHANGE")return {...io.exchange(),logicalCalls:io.counts()};
+ const p=io.prepare(o.d);
+ return p.status==="WORKSPACE_FIXTURE_READY_TO_EXCHANGE"?{...io.exchange(),logicalCalls:io.counts()}:{...p,logicalCalls:io.counts()};
 }

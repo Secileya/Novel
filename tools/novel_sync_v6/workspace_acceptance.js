@@ -17,15 +17,15 @@ function createV6WorkspaceAcceptanceActor(io){
   if(p.status!=="DOC_LITERAL_PATCH"||doc.documentId!==d.id)throw Error("WORKSPACE_ACCEPTANCE_DOC_EDIT");
   return {side,key,sha256,documentId:d.id,revisionId:doc.revisionId,patchSha256:io.digestText(C(p.body))};
  }
- function dispatch(p,expected,text){
+ function prepareDispatch(p,expected,text){
   const now=io.observe();if(!io.valid()||!same(clean(now.d),expected.d)||!same(clean(now.g),expected.g)||io.digestText(C(now.row||null))!==expected.rowHash)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RACE");
   if(io.digestBytes(io.encode(text))!==p.sha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_BYTES");
-  if(p.side==="GIT")return writer.dispatch(p.intent,io.encode(text));
+  if(p.side==="GIT"){if(!writer.supportsAtomicCAS(p.intent))throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RACE");return ()=>writer.dispatch(p.intent,io.encode(text));}
   const q=io.document(p.documentId),v=v6WorkspacePlainDocPlan(q,now.d.bytes,io.encode(text),sp.profile);
   if(v.status!=="DOC_LITERAL_PATCH"||q.documentId!==p.documentId||q.revisionId!==p.revisionId||io.digestText(C(v.body))!==p.patchSha256)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_REVISION");
-  const a=io.batchUpdate(p.documentId,v.body),revisionId=a?.writeControl?.requiredRevisionId;
-  if(a?.documentId!==p.documentId||typeof revisionId!=="string"||!revisionId||revisionId===p.revisionId)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RESPONSE");
-  return {documentId:a.documentId,revisionId};
+  return ()=>{const a=io.batchUpdate(p.documentId,v.body),revisionId=a?.writeControl?.requiredRevisionId;
+   if(a?.documentId!==p.documentId||typeof revisionId!=="string"||!revisionId||revisionId===p.revisionId)throw Error("WORKSPACE_ACCEPTANCE_ACTOR_RESPONSE");
+   return {documentId:a.documentId,revisionId};};
  }
  function verify(p,obs,response){
   if(!io.valid())return false;
@@ -33,7 +33,7 @@ function createV6WorkspaceAcceptanceActor(io){
   if(!response||response.documentId!==p.documentId||obs.d.id!==p.documentId||obs.d.contentSha256!==p.sha256)return false;
   const d=io.document(p.documentId);return d.documentId===p.documentId&&d.revisionId===response.revisionId;
  }
- return {plan,dispatch,verify,reserve:io.reserve};
+ return {plan,prepareDispatch,verify,reserve:io.reserve};
 }
 function createV6WorkspaceAcceptance(io){
  const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sp=io.spec,b=io.binding,hash=x=>io.digestText(C(x));
@@ -66,9 +66,9 @@ function createV6WorkspaceAcceptance(io){
    if(!s.pending){
     if(!pairSame||o.row?.pending||o.row?.prepared)return hold("ACTOR_PRECONDITION");
     const p=io.actor.plan(side,o,text,k);if(p.key!==k||p.sha256!==target||p.side!==side)return hold("ACTOR_PLAN");
-    io.actor.reserve(side);save({...s,pending:{plan:p,response:null}});
+    const dispatch=io.actor.prepareDispatch(p,expected,text);io.actor.reserve(side);save({...s,pending:{plan:p,response:null}});
     // The response may be lost. Do not repeat a mutation on the next run.
-    const response=io.actor.dispatch(p,expected,text);save({...s,pending:{plan:p,response}});return progress("WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED",{side});
+    const response=dispatch();save({...s,pending:{plan:p,response}});return progress("WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED",{side});
    }
    const p=s.pending.plan;
    if(p?.key!==k||p.side!==side||p.sha256!==target)return hold("ACTOR_INTENT_CHANGED");
@@ -109,4 +109,59 @@ function novelV6WorkspaceAcceptanceStep(){return novelV6WorkspaceFixtureRun_(und
 function novelV6WorkspaceAcceptance(){
  const start=Date.now();let r,n=0;do{r=novelV6WorkspaceAcceptanceStep();n++;if(!["WORKSPACE_ACCEPTANCE_PINNED","WORKSPACE_ACCEPTANCE_PROGRESS","WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED","WORKSPACE_ACCEPTANCE_SYNC_STEP","WORKSPACE_ACCEPTANCE_CONFLICT_STEP"].includes(r.status)||r.step==="HOLD"||r.step?.includes("REVIEW")||r.providerStatus?.includes("REVIEW"))break;}while(n<3&&Date.now()-start<90000);
  return {...r,stepsThisRun:n};
+}
+
+
+// The actual fence, read bridge, pinned Git, Git/Docs writer protocols,
+// checkpoint store, private versions and runner stage are exercised together.
+// Provider service responses and native evidence witnesses are simulated.
+function testV6WorkspaceAcceptance(S){
+ const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},C=S.canonical,clone=x=>JSON.parse(JSON.stringify(x));
+ const digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),db=b=>digest(v6StrictUtf8(b)),sha=x=>digest(C(x)).slice(0,40);
+ function fixture(){
+  const F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",alpha=v6WorkspaceFixtureTexts()[1],sp={path:"小說/測試/V6-fixture-acceptance.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},layout=[{id:"fixture",name:"V6_WORKSPACE_FIXTURE_acceptance"},{id:"novels",name:"小說"},{id:"tests",name:"測試"}],fixtures=[{documentId:"doc",name:"V6-fixture-acceptance",...sp,origin:"SYNTHETIC_BOOTSTRAP_ONLY"}],b={repository:"Secileya/Novel",writerId:"writer",rootId:"fixture",ref:"validation/novel-v6-workspace-acceptance",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,fixtureSeal:digest(C({layout,fixtures}))},g={schema:2,ownerApproved:true,writerId:"writer",mode:b.mode,productionTarget:false,binding:b,layout,fixtures,fixtureDocumentIds:["doc"]},privateB={writerId:"writer",rootId:"root",folderId:"private",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:10000},cfg={writerId:"writer",isolated:true,enabled:false,publicWritesEnabled:false,bindings:{transfer:privateB}};
+  const base={ownedByMe:true,shared:false,trashed:false},f={state:null,allowed:true,head:null,text:alpha,version:"1",revision:"r1",objects:new Map,heads:new Map,private:new Map,seq:0,held:false,gitWrites:0,docWrites:0,prep:new Map,loseGit:false,loseDoc:false,reserveFail:false,counts:{fetch:0,drive:0,blob:0},maxCounts:{fetch:0,drive:0,blob:0}};
+  const meta={root:{...base,id:"root",name:"root",mime:F},fixture:{...base,...layout[0],parents:["root"],mime:F},novels:{...base,...layout[1],parents:["fixture"],mime:F},tests:{...base,...layout[2],parents:["novels"],mime:F},doc:{...base,id:"doc",name:fixtures[0].name,parents:["tests"],mime:DOC,canDownload:true,appProperties:{novelV6Writer:b.writerId,novelV6WorkspaceFixture:b.fixtureSeal}}};
+  const count=(lane,fn)=>{f.counts[lane]++;return fn();},m=k=>count("drive",()=>k==="doc"?{...meta.doc,version:f.version}:clone(meta[k])),list=p=>count("drive",()=>({complete:true,items:Object.keys(meta).filter(k=>meta[k].parents?.[0]===p).map(k=>k==="doc"?{...meta.doc,version:f.version}:clone(meta[k]))}));
+  const fence=createV6WorkspaceFixtureFence({current:()=>f.allowed,noTriggers:()=>true,meta:m,ownerOnly:()=>count("drive",()=>true),list,digestText:digest,digestBytes:db,bootstrapProof:()=>true},b,g,cfg);
+  const trees=new Map(),commits=new Map(),blobs=new Map(),entry=(path,type,sha,size)=>({path,type,mode:type==="tree"?"040000":"100644",sha,...(size===undefined?{}:{size})}),tree=rows=>{const a=rows.slice().sort((x,y)=>x.path.localeCompare(y.path)),k=sha(["TREE",a]);trees.set(k,{sha:k,truncated:false,tree:a});return k;},commit=(t,parent,msg)=>{const a={tree:{sha:t},parents:parent?[{sha:parent}]:[],message:msg},k=sha(["COMMIT",a]);commits.set(k,{...a,sha:k});return k;};
+  const baseCommit=commit(tree([entry("unchanged.txt","blob",sha(["FIXED"]),1)]),null,"base");f.head=baseCommit;
+  const get=p=>count("fetch",()=>{if(p==="/git/ref/heads/"+b.ref)return {ref:"refs/heads/"+b.ref,object:{type:"commit",sha:f.head}};const k=p.split("/").pop();if(p.startsWith("/git/commits/"))return clone(commits.get(k));if(p.startsWith("/git/trees/"))return clone(trees.get(k));throw Error("mock GET");});
+  const git=createV6PinnedGit({repository:b.repository,branch:b.ref,maxBytes:4096,get:v6ImmutableGitReadCache(get),gitBytes:k=>count("fetch",()=>blobs.get(k).slice()),gitBlob:bs=>sha(["BLOB",Array.from(bs)]),digestBytes:db,reserve:()=>{}});
+  const gitWriter={git,get,checkIsolation:()=>f.allowed,maxBytes:4096,digestBytes:db,base64:bs=>v6StrictUtf8(bs),post:(p,v)=>count("fetch",()=>{
+   if(p==="/git/blobs"){const bs=bytes(v.content),k=git.gitBlob(bs);blobs.set(k,bs);return {sha:k};}
+   if(p==="/git/trees"){const e=v.tree[0],name=e.path.split("/").pop(),leaf=tree([entry(name,"blob",e.sha,blobs.get(e.sha).length)]),middle=tree([entry("測試","tree",leaf)]),prev=trees.get(v.base_tree).tree.filter(x=>x.path!=="小說");return {sha:tree([...prev,entry("小說","tree",middle)])};}
+   if(p==="/git/commits"){const k=commit(v.tree,v.parents[0],v.message);return clone(commits.get(k));}throw Error("mock POST");
+  }),patch:(p,v)=>count("fetch",()=>{if(p!=="/git/refs/heads/"+b.ref||v.force!==false||commits.get(v.sha).parents[0].sha!==f.head)throw Error("CAS");f.head=v.sha;f.gitWrites++;if(f.loseGit){f.loseGit=false;throw Error("lost Git response");}return {ref:"refs/heads/"+b.ref,object:{sha:f.head}};})};
+  const doc=()=>count("fetch",()=>({documentId:"doc",revisionId:f.revision,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+f.text.length,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT",direction:"LEFT_TO_RIGHT"},elements:[{startIndex:1,endIndex:1+f.text.length,textRun:{content:f.text,textStyle:{}}}]}}]}}}]}));
+  const batchUpdate=(id,p)=>count("fetch",()=>{if(id!=="doc"||p.writeControl.requiredRevisionId!==f.revision)throw Error("DOC_CAS");let t=f.text;for(const r of p.requests){if(r.deleteContentRange){const {startIndex,endIndex}=r.deleteContentRange.range;t=t.slice(0,startIndex-1)+t.slice(endIndex-1);}else{const {index}=r.insertText.location;t=t.slice(0,index-1)+r.insertText.text+t.slice(index-1);}}f.text=t;f.version=String(Number(f.version)+1);f.revision="r"+f.version;f.docWrites++;if(f.loseDoc){f.loseDoc=false;throw Error("lost Docs response");}return {documentId:id,writeControl:{requiredRevisionId:f.revision}};});
+  const reader=createV6WorkspaceReadBridge({git,placement:{verifyReadParent:()=>fence.verify(sp).parentId,children:(p,n)=>{const r=list(p);return {...r,items:r.items.filter(x=>x.name===n)};}},privateIO:{meta:m,privateOwnerOnly:()=>count("fetch",()=>true),readSource:()=>count("fetch",()=>bytes(f.text))},digestBytes:db,maxBytes:4096,isDerived:()=>false});
+  const readDrive=()=>fence.observation(sp,reader.drive(sp),"DRIVE"),readGit=()=>fence.observation(sp,reader.git(sp),"GIT"),key=digest(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
+  const storage={digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,s)=>{const k="j"+(++f.seq);f.objects.set(k,s);return k;},get:k=>f.objects.get(k)};
+  const initial={documentId:"doc",initialVersion:"1",initialRevisionId:"r1",initialSha256:digest(alpha)};
+  function step(){
+   f.counts={fetch:0,drive:0,blob:0};
+   const journal=buildV6WorkspaceExchangeJournal(S,storage,b),observe=()=>({d:readDrive(),g:readGit(),row:journal.lock(()=>journal.get(key))}),scope=()=>f.allowed&&fence.verify(sp).documentId==="doc",currentDrive=o=>scope()&&o.id==="doc"&&o.version===f.version;
+   const priv={held:()=>f.held,checkBinding:()=>true,digestText:digest,digestBytes:db,allocateId:()=>"p"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.private.get(k)||null,createPrivate:(j,bs,b)=>{if(f.private.has(j.objectId))throw Error("duplicate");f.private.set(j.objectId,{meta:{...base,id:j.objectId,name:j.name,mime:j.mime,parents:[b.folderId],version:"1",appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bs.slice()});}};
+   const preserve=createV6WorkspacePrivateVersions(S,priv,privateB,journal),witness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:sp.profile,exportSha256:o.contentSha256,evidenceSha256:digest("synthetic native witness "+o.version),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,fresh:()=>currentDrive(o)});
+   const engine=createV6WorkspaceProviderExchange(S,{staged:true,verifyPreserved:preserve.verify,reserveDispatch:()=>{if(f.reserveFail)throw Error("budget");},gitWriter,docsWriter:{document:doc,batchUpdate,digestText:digest,digestBytes:db,currentDrive,checkIsolation:scope},journal,readDrive,readGit,nativePreservationWitness:witness,checkIsolation:scope,digestBytes:db,digestText:digest,preserveBoth:preserve.preserve},b);
+   const runner=o=>v6WorkspaceFixtureExecutionStep({exchange:()=>engine.run(sp,b),counts:()=>f.counts,prepare:d=>{const k=d.version,i=f.prep.get(k)||0;if(i<3){f.prep.set(k,i+1);return {status:"WORKSPACE_FIXTURE_PREPARATION_STEP",task:["COPY","STRUCTURE","DOCX"][i]};}return {status:"WORKSPACE_FIXTURE_READY_TO_EXCHANGE"};}},o);
+   const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:digest,digestBytes:db,encode:bytes,gitWriter,document:doc,batchUpdate,observe,valid:()=>f.allowed,reserve:()=>{if(f.reserveFail)throw Error("budget");}});
+   const a=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:"doc",initial,baseCommit,digestText:digest,digestBytes:db,encode:bytes,observe,valid:()=>f.allowed,readState:()=>clone(f.state),writeState:s=>{f.state=clone(s);},run:runner,actor,receipt:r=>journal.lock(()=>journal.readReceipt(r)),verifyConflict:(k,d,g)=>journal.lock(()=>preserve.verify(k,d,g))});
+   try{return a.step();}finally{for(const k of Object.keys(f.counts))f.maxCounts[k]=Math.max(f.maxCounts[k],f.counts[k]);}
+  }
+  f.step=step;f.advanceTo=n=>{for(let i=0;i<100&&(!f.state||f.state.stage<n);i++){const r=step();if(r.status.includes("REVIEW")||r.step==="HOLD")throw Error("stage "+f.state?.stage+" "+C(r));}if(f.state.stage!==n)throw Error("advance incomplete");};f.finish=()=>{f.advanceTo(12);return step();};return f;
+ }
+ const f=fixture(),r=f.finish();ok("automated staged acceptance completes all twelve phases",r.status==="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"&&f.state.completed.length===12&&r.liveW4Passed===false);
+ ok("two actual adapter directions plus initial and later Drive edits",f.gitWrites===4&&f.docWrites===3&&f.text===v6WorkspaceFixtureTexts()[3]);
+ ok("three idempotent replays and preserved conflict",f.state.completed.filter(x=>x.kind==="NOOP").length===3&&f.state.completed.at(-2).kind==="CONFLICT_PRESERVED"&&f.state.completed.at(-1).kind==="REPLAY_CONFLICT"&&f.private.size>=7);
+ const count=f.gitWrites+f.docWrites;ok("completed restart read-only",f.step().status==="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"&&f.gitWrites+f.docWrites===count);
+ ok("mock logical service calls measured per step",f.maxCounts.fetch>0&&f.maxCounts.drive>0);
+ const a=fixture();a.advanceTo(2);a.loseGit=true;ok("lost Git actor response does not advance checkpoint",fails(a.step)&&a.state.stage===2&&a.state.pending!==null);const writes=a.gitWrites;ok("Git actor exact commit reconciles without replay",a.step().status==="WORKSPACE_ACCEPTANCE_PROGRESS"&&a.state.stage===3&&a.gitWrites===writes);
+ const d=fixture();d.advanceTo(5);d.loseDoc=true;ok("lost native actor response retained",fails(d.step)&&d.state.pending!==null);const dw=d.docWrites;ok("same content without response does not prove actor",d.step().reason==="ACTOR_DISPATCH_UNCERTAIN_NO_RETRY"&&d.docWrites===dw);
+ const e=fixture();e.advanceTo(2);e.reserveFail=true;ok("reserve failure before actor intent safe",fails(e.step)&&!e.state.pending&&e.gitWrites===1);e.reserveFail=false;ok("budget retry proceeds",e.step().status==="WORKSPACE_ACCEPTANCE_ACTOR_DISPATCHED");
+ const z=fixture();z.advanceTo(3);z.text=v6WorkspaceFixtureTexts()[5];z.version="20";ok("unexpected author edit not overwritten",z.step().reason==="SYNC_DESTINATION_CHANGED"&&z.docWrites===0);
+ const q=fixture();q.advanceTo(1);q.allowed=false;ok("revoked owner blocks scenario",fails(q.step)&&q.gitWrites===1);
+ const c=fixture();c.advanceTo(11);let p;for(const x of c.private.values())p=x;p.bytes.push(65);ok("conflict replay rechecks preserved bytes",fails(c.step));
+ return tests;
 }

@@ -64,6 +64,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  if(modules.includes("novel_sync_v6/workspace_provider.js")){tests.workspaceProvider="testV6WorkspaceProvider()";tests.workspaceInvocationWitness="testV6WorkspaceInvocationWitness()";tests.workspaceNativeWitness="testV6WorkspaceNativeWitness("+S+")";tests.workspaceProviderComposition="testV6WorkspaceProviderComposition("+S+")";}
  if(modules.includes("novel_sync_v6/workspace_bootstrap.js")){tests.workspaceBootstrap="testV6WorkspaceBootstrap()";tests.workspaceInitialize="testV6WorkspaceInitialize()";tests.workspaceAuthorize="testV6AuthorizeWorkspaceBootstrap()";}
  if(modules.includes("novel_sync_v6/workspace_fixture.js")){tests.workspaceFixtureFence="testV6WorkspaceFixtureFence()";tests.workspaceFixtureStage="testV6WorkspaceFixtureRunStage()";}
+ if(modules.includes("novel_sync_v6/workspace_acceptance.js"))tests.workspaceAcceptance="testV6WorkspaceAcceptance("+S+")";
  if(modules.includes("novel_sync_v6/workspace_exchange.js"))tests.workspaceExchange="testV6WorkspaceExchange("+S+")";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
