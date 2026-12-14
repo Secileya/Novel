@@ -668,7 +668,7 @@ function novelV6RunLaneOnce_(cfg,lane,budget,atomic,batch=null,capacity=null){
   if(g.privateOnly===true)return {privateApproved:true,unclassifiedPrivateApproved:true,revision:t.revision,sourceParentId:g.sourceParentId};
   const table=novelV6ReadRouteTable_(isHeld,false).table,route=createRuleCore().resolve(table,meta,folders);
   if(route.status!=="ROUTED"||!v6DiscoveredRouteCurrent02(createRuleCore(),table.rules.find(x=>x.key===route.routeKey),bind.rootId,folders,m,av))return null;
-  if(route.routeKey.startsWith("auto02_")&&g.publicPlacementRequested===true)return null;
+  if(route.routeKey.startsWith("auto02_")&&g.publicPlacementRequested===true&&cfg.scopedPublication58!==true)return null;
   if(g.privateCollisionPreservation===true&&(!route.routeKey.startsWith("auto02_")||g.privateOnly!==false||g.publicPlacementRequested!==false||m.mime!=="application/vnd.google-apps.document"||!["NATIVE_TEXT","NATIVE_DOCX"].includes(g.representation)))return null;
   if(g.autoRouteKey!==undefined){const p=Array.isArray(t.autoDrive)&&t.autoDrive.find(x=>x.routeKey===g.autoRouteKey);const plan=createV6FormatPolicy().plan(meta,route);if(!p||p.privateApproved!==true||p.routeRevision!==route.revision||route.routeKey!==g.autoRouteKey||route.revision!==g.autoRouteRevision||m.version!==g.sourceVersion||(cfg.scopedPublication58===true?p.publicPlacementRequested!==false:cfg.publicWritesEnabled===true?p.publicPlacementRequested!==g.publicPlacementRequested:typeof p.publicPlacementRequested!=="boolean")||!p.representations.includes(g.representation)||plan.status!=="PLANNED"||!plan.representations.some(x=>x.key===g.representation&&x.path===g.autoPath))return null;}
   if(cfg.scopedPublication58===true&&g.publicPlacementRequested===true){
@@ -858,12 +858,14 @@ function v6ScopedPublicationJobs58(routes,scope,snapshot,jobs){
  }
  return jobs.map(j=>{
   const out=privateJob(j),r=byRoute.get(j.autoRouteKey),m=rows[j.sourceId],mime=j.representation==="NATIVE_TEXT"?"text/plain":j.representation==="NATIVE_DOCX"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":m?.mime,binary=v6ExactBinaryType59(j.representation,mime);
-  if(!r||r.key.startsWith("auto02_")||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!(binary||["RAW","NATIVE_TEXT"].includes(j.representation)&&textMimes.has(mime))||typeof j.autoPath!=="string")return out;
+  if(!r||j.privateCollisionPreservation===true||!m||j.autoRouteRevision!==routes.revision||m.version!==j.sourceVersion||m.name!==j.sourceName||!(binary||["RAW","NATIVE_TEXT"].includes(j.representation)&&textMimes.has(mime))||typeof j.autoPath!=="string")return out;
   const ancestors=[],seen=new Set([m.id]);let id=m.parents?.[0];while(id!==root){if(!id||seen.has(id)||seen.size>32)return out;seen.add(id);const a=rows[id];if(!a||a.mime!=="application/vnd.google-apps.folder"||a.parents?.length!==1)return out;ancestors.push(a);id=a.parents[0];}
+  const discovered=r.key.startsWith("auto02_"),lineage=ancestors.map(a=>({id:a.id,name:a.name,parentId:a.parents[0]}));
+  if(discovered&&!v6DiscoveredRouteCurrent02(core,r,root,rows,m,snapshot.artifactView))return out;
   const matchesSource=x=>x.kind==="file"?x.sourceId===m.id:ancestors.some((a,n)=>a.id===x.sourceId&&(x.descendants||n===0));
   if(denies.some(matchesSource))return out;
   const candidate={sourceId:j.sourceId,sourceVersion:j.sourceVersion,path:j.autoPath,representation:j.representation,mime,...(j.representation==="RAW"&&m.originMeta?.size!==undefined?{bytes:Number(m.originMeta.size)}:{})};
-  const matches=(byScope.get(r.key)||[]).filter(x=>matchesSource(x)&&x.representations.includes(j.representation)&&x.mimes.includes(mime)&&j.autoPath.startsWith(x.destinationPrefix+"/")&&(j.representation!=="RAW"||m.originMeta?.size===undefined||Number(m.originMeta.size)<=x.maxBytes)&&(binary?!!v6ExactBinaryReview59(x,candidate,true):x.automaticTextScreeningApproved===true));
+  const matches=(byScope.get(r.key)||[]).filter(x=>matchesSource(x)&&(!discovered||v6DiscoveryReviewMatches02(x,r,lineage,root))&&x.representations.includes(j.representation)&&x.mimes.includes(mime)&&j.autoPath.startsWith(x.destinationPrefix+"/")&&(j.representation!=="RAW"||m.originMeta?.size===undefined||Number(m.originMeta.size)<=x.maxBytes)&&(binary?!!v6ExactBinaryReview59(x,candidate,true):x.automaticTextScreeningApproved===true));
   if(matches.length!==1)return out;
   // More broadly overlapping legacy scope grants must not accidentally
   // select a competing authority; final grant also independently rejects it.

@@ -45,6 +45,21 @@ function v6ExactBinaryReview59(rule,stage,metadataOnly=false){
  return matches.length===1?matches[0]:null;
 }
 
+/* Private discovery is not publication. A later sealed owner review binds
+ * the exact preserved route and full lineage, without changing Canon or paths. */
+function v6DiscoveryReviewShape02(x){
+ const id=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(v);
+ return !!(x&&Object.keys(x).sort().join(",")==="anchor,destination,ownerApproved"&&x.ownerApproved===true&&typeof x.destination==="string"&&x.destination.startsWith("小說/")&&x.destination.includes("/Drive來源保全_非正史/")&&Array.isArray(x.anchor)&&x.anchor.length<=32&&new Set(x.anchor.map(a=>a?.id)).size===x.anchor.length&&x.anchor.every(a=>a&&Object.keys(a).sort().join(",")==="id,name,parentId"&&id(a.id)&&id(a.parentId)&&typeof a.name==="string"&&a.name.length>0));
+}
+function v6DiscoveryReviewMatches02(g,r,ancestors,root){
+ if(!g||!r||!r.key?.startsWith("auto02_")||r.key!=="auto02_"+r.sourceId||r.edition!=="unselected"||r.layout!=="plain"||!v6DiscoveryReviewShape02(g.discoveryReview)||g.routeKey!==r.key||g.kind!==r.kind||g.sourceId!==r.sourceId||g.parentId!==r.parentId||g.sourceName!==r.sourceName||g.projectId!==r.projectId||g.lineId!==r.lineId||g.descendants!==(r.kind==="folder"&&r.descendants==="preserve")||g.discoveryReview.destination!==r.destination||g.destinationPrefix!==(r.kind==="file"?r.destination.slice(0,r.destination.lastIndexOf("/")):r.destination)||!Array.isArray(r.discoveryAnchor)||!Array.isArray(ancestors))return false;
+ const eq=(a,z)=>a?.id===z?.id&&a?.name===z?.name&&a?.parentId===z?.parentId;
+ const reviewed=g.discoveryReview.anchor,a=r.discoveryAnchor;
+ if(reviewed.length!==a.length||!a.every((x,i)=>eq(x,reviewed[i])))return false;
+ if(a.length?a[a.length-1].parentId!==root:r.kind!=="file"||r.parentId!==root)return false;
+ const start=r.kind==="file"?0:ancestors.findIndex(x=>x.id===r.sourceId);
+ return start>=0&&ancestors.length-start===a.length&&a.every((x,i)=>eq(x,ancestors[start+i]));
+}
 function createV6ScopeAuthority(){
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
  const path=x=>typeof x==="string"&&x.startsWith("小說/")&&x.length<=1800&&x.split("/").every(p=>p&&p!=="."&&p!==".."&&!p.startsWith(".")&&!/[\\\u0000-\u001f\u007f]/.test(p));
@@ -57,6 +72,7 @@ function createV6ScopeAuthority(){
    if(!r||!id(r.id)||seen.has(r.id)||!["allow","deny"].includes(r.effect)||!["file","folder"].includes(r.kind)||!id(r.sourceId)||typeof r.descendants!=="boolean"||r.kind==="file"&&r.descendants)throw Error("V6_SCOPE_RULE");
    seen.add(r.id);
    if(r.effect==="deny")continue;
+   if(r.discoveryReview!==undefined&&(!r.routeKey?.startsWith("auto02_")||!v6DiscoveryReviewShape02(r.discoveryReview)||!safeDestination(r.discoveryReview.destination)))throw Error("V6_DISCOVERY_PUBLIC_REVIEW");
    if(r.conflictArchiveApproved!==undefined&&typeof r.conflictArchiveApproved!=="boolean")throw Error("V6_SCOPE_CONFLICT_POLICY");
    if(r.exactBinaryReviews!==undefined){
     if(!Array.isArray(r.exactBinaryReviews)||r.exactBinaryReviews.length>1000)throw Error("V6_BINARY_REVIEW_LIST");
@@ -84,7 +100,7 @@ function createV6ScopeAuthority(){
   const matches=policy.rules.filter(x=>{
    if(x.effect!=="allow"||!match(x)||x.projectId!==r.projectId||x.lineId!==r.lineId||x.routeKey!==r.routeKey||!stage.path.startsWith(x.destinationPrefix+"/")||!x.representations.includes(stage.representation)||!x.mimes.includes(stage.mime)||stage.bytes>x.maxBytes)return false;
    const a=x.kind==="file"?e.source:e.ancestors.find(a=>a.id===x.sourceId);
-   return a.name===x.sourceName&&a.parentId===x.parentId;
+   return a.name===x.sourceName&&a.parentId===x.parentId&&(!r.routeKey.startsWith("auto02_")||policy.scopedRuntimeApproved===true&&x.privateDataScopeApproved===true&&e.discoveryRoute?.key===r.routeKey&&v6DiscoveryReviewMatches02(x,e.discoveryRoute,e.ancestors,e.rootId));
   });
   if(matches.length!==1)return deny(matches.length?"AMBIGUOUS_SCOPE":"NO_APPROVED_SCOPE");
   const chosen=matches[0],binary=v6ExactBinaryType59(stage.representation,stage.mime);
@@ -189,14 +205,14 @@ function createV6PublicationControl(core,format,authority,placement,env,b){
  const same=(a,z)=>canon(a)===canon(z),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const denied=/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i;
  if(!b||!id(b.rootId)||!id(b.folderId)||!id(b.writerId)||!Array.isArray(b.excludedIds)||b.excludedIds.some(x=>!id(x)))throw Error("V6_PUBLIC_CONTROL_BINDING");
- let snapshot=null,index=null,routeSeal=null;
+ let snapshot=null,index=null,routeSeal=null,currentRoutes=null;
  function locked(){if(env.held()!==true)throw Error("V6_PUBLIC_CONTROL_LOCK");}
  function checkedIndex(){
   locked();const r=env.readRoute();if(!r||!r.table||!r.seal||r.seal.revision!==r.table.revision)throw Error("V6_PUBLIC_ROUTE_REQUIRED");
   if(!snapshot){snapshot=env.readSnapshot();if(!snapshot||!snapshot.binding||snapshot.binding.rootId!==b.rootId||snapshot.binding.writerId!==b.writerId||typeof snapshot.recheck!=="function")throw Error("V6_PUBLIC_SNAPSHOT");}
   const fresh=snapshot.recheck();
   if(!fresh||fresh.sharedRosterEmpty!==true||fresh.inventoryRevision!==snapshot.ledger.revision||fresh.epoch!==snapshot.ledger.epoch)throw Error("V6_PUBLIC_CLAIM_FRESHNESS");
-  if(!routeSeal||!same(routeSeal,r.seal)){index=env.buildIndex(core,format,snapshot.ledger,r.table,snapshot.binding,snapshot.artifactView);routeSeal=r.seal;}
+  if(!routeSeal||!same(routeSeal,r.seal)){index=env.buildIndex(core,format,snapshot.ledger,r.table,snapshot.binding,snapshot.artifactView);routeSeal=r.seal;currentRoutes=r.table;}
   return index;
  }
  function metadataMatch(m,r){
@@ -218,7 +234,10 @@ function createV6PublicationControl(core,format,authority,placement,env,b){
   if(ancestors.length?ancestors[ancestors.length-1].parentId!==b.rootId||m.parents[0]!==ancestors[0].id:!same(m.parents,[b.rootId])||m.id===b.rootId)return null;
   const control=env.privateControl(s.sourceId);
   if(!control||control.privateApproved!==true||!same(control.route,entry.route))return null;
-  return {ix,entry,claim,m,ancestors,control};
+  const rule=currentRoutes?.rules.find(r=>r.key===entry.route.routeKey);
+  if(!rule)return null;
+  if(rule.key.startsWith("auto02_")&&claim.conflict===true)return null;
+  return {ix,entry,claim,m,ancestors,control,rule};
  }
  function textScreen(s,bytes){
   // Only reviewed text lanes automatically screened. Binary formats and native
@@ -245,7 +264,7 @@ function createV6PublicationControl(core,format,authority,placement,env,b){
   if(binary?!scope.policy.rules.some(r=>v6ExactBinaryReview59(r,s)):!textScreen(s,bytes))return null;
   // These declarations derive from explicitly approved author-content scope;
   // they are not a claim that automatic screening can establish authorship.
-  const e={liveVerified:true,ancestryVerified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,sha256:s.sha256,bytes:s.bytes,mime:s.mime,representation:s.representation,path:s.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:o.m.id,version:o.m.version,name:o.m.name,parentId:o.m.parents[0]},rootId:b.rootId,ancestors:o.ancestors,screening:{passed:true,...(binary?{kind:"EXACT_BINARY_REVIEW"}:{}),sha256:s.sha256,mime:s.mime,representation:s.representation,bytes:s.bytes},route:o.entry.route};
+  const e={liveVerified:true,ancestryVerified:true,sourceId:s.sourceId,sourceVersion:s.sourceVersion,sha256:s.sha256,bytes:s.bytes,mime:s.mime,representation:s.representation,path:s.path,provider:"drive",scope:"user",managedArtifact:false,privateData:false,credentials:false,thirdPartyOriginal:false,parallelPathApproved:true,source:{id:o.m.id,version:o.m.version,name:o.m.name,parentId:o.m.parents[0]},rootId:b.rootId,ancestors:o.ancestors,screening:{passed:true,...(binary?{kind:"EXACT_BINARY_REVIEW"}:{}),sha256:s.sha256,mime:s.mime,representation:s.representation,bytes:s.bytes},route:o.entry.route,...(o.rule.key.startsWith("auto02_")?{discoveryRoute:o.rule}:{})};
   const g=authority.issue(scope.policy,scope.seal,s,e).grant;
   const rule=g&&scope.policy.rules.find(r=>r.id===g.scopeRuleId);
   if(!rule||rule.privateDataScopeApproved!==true||(binary?!v6ExactBinaryReview59(rule,s):rule.automaticTextScreeningApproved!==true))return null;
@@ -274,14 +293,29 @@ function testV6PublicationControl(make,R,F,A,P,build){
  const folder=(id,name,parent)=>({id,name,mime:"application/vnd.google-apps.folder",version:"1",parents:[parent],epoch:"e",ownedByMe:true,shared:false,trashed:false});
  const m={id:"doc",name:"121_章.txt",mime:"text/plain",version:"1",parents:["src"],epoch:"e",ownedByMe:true,shared:false,trashed:false,canDownload:true};
  const table={schema:1,revision:1,rules:[{key:"route",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination:prefix,layout:"chapter",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"parallel",firstChapter:120}]};
- function fixture(atRoot=false){
+ function fixture(atRoot=false,discovered=false){
   const source=atRoot?{...m,parents:["root"]}:m,routeTable=atRoot?{...table,rules:[{...table.rules[0],kind:"file",sourceId:"doc",sourceName:m.name,destination:path,layout:"plain",format:"raw"}].map(({firstChapter,...r})=>r)}:table;
   let f={live:{doc:{...source},src:folder("src","Gemini","root"),root:{id:"root",trashed:false}},text:"AB",receipt:{...s,status:"PRIVATE_VERIFIED",name:"rawstage"},scope:{schema:1,repository:"Secileya/Novel",branch:"main",revision:1,rules:[{id:"scope",effect:"allow",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",descendants:false,ownerApproved:true,futureAuthorContentApproved:true,publicMetadataApproved:true,authorRightsScopeApproved:true,automaticTextScreeningApproved:true,privateDataScopeApproved:true,managedUpdateApproved:true,conflictArchiveApproved:true,projectId:"p",lineId:"l",routeKey:"route",destinationPrefix:prefix,representations:["RAW"],mimes:["text/plain"],maxBytes:1024}]},fresh:true};
   if(atRoot)f.scope.rules=[{...f.scope.rules[0],kind:"file",sourceId:"doc",sourceName:m.name,parentId:"root",descendants:false}];
+  if(discovered){
+   const anchor=[{id:"src",name:"Gemini",parentId:"root"}],destination="小說/Test/Drive來源保全_非正史/原件";
+   routeTable.rules=[{key:"auto02_src",kind:"folder",sourceId:"src",parentId:"root",sourceName:"Gemini",destination,layout:"plain",format:"auto",reviewed:true,projectId:"p",lineId:"l",edition:"unselected",descendants:"preserve",discoveryAnchor:anchor}];
+   f.scope.rules=[{...f.scope.rules[0],routeKey:"auto02_src",destinationPrefix:destination,descendants:true}];f.scope.scopedRuntimeApproved=true;
+   for(const x of [source,f.live.src])x.originMeta={ownedByMe:true,shared:false,trashed:false,tags:{}};
+   f.review={ownerApproved:true,destination,anchor:anchor.map(x=>({...x}))};
+  }
   const rows={doc:{...source},src:{...f.live.src},mirror:folder("mirror","小說","root")},ledger={scope:"user",phase:"LIVE",complete:true,epoch:"e",revision:1,rows},binding={rootId:"root",writerId:"writer",mirrorId:"mirror",anchor:[{id:"mirror",name:"小說"}]};
   const route=R.resolve(routeTable,source,rows);
   const env={held:()=>true,readRoute:()=>({table:routeTable,seal:{revision:1,digest:H}}),readScope:()=>({policy:f.scope,seal:{revision:f.scope.revision,digest:H}}),readSnapshot:()=>({ledger,binding,artifactView:null,recheck:()=>f.fresh?{sharedRosterEmpty:true,inventoryRevision:1,epoch:"e"}:null}),buildIndex:build,meta:k=>f.live[k],privateControl:()=>({privateApproved:true,route}),readReceipt:()=>f.receipt,checkPrivateBinding:()=>true,readPrivate:()=>({meta:{id:"stage",version:"1",name:"rawstage",mime:"text/plain",ownedByMe:true,shared:false,trashed:false,parents:["raw"],appProperties:{novelV6Writer:"writer",novelV6Intent:key}},bytes:raw}),digestBytes:()=>H,digestText:()=>H,decodeUtf8Exact:()=>f.text};
-  f.control=make(R,F,A,P,env,b);return f;
+  f.control=make(R,F,A,P,env,b);
+  if(discovered){
+   const planned=F.plan(source,route).representations.find(x=>x.key==="RAW");
+   f.stage={...s,path:planned.path};f.receipt={...f.receipt,path:planned.path};
+   const snapshot={ledger,binding,artifactView:null,observed:{sharedRosterEmpty:true,inventoryRevision:1,epoch:"e"}};
+   f.jobs=()=>v6ScopedPublicationJobs58(routeTable,env.readScope(),snapshot,v6AutomaticDriveJobs(R,F,snapshot,routeTable,[{routeKey:"auto02_src",routeRevision:1,privateApproved:true,publicPlacementRequested:false,representations:["RAW"]}],[]).jobs);
+   f.routeTable=routeTable;f.snapshot=snapshot;
+  }
+  return f;
  }
  ok("actual route and inventory plus exact receipt yield continuing grant",()=>{let f=fixture(),g=f.control.publicationGrant(s);return g&&g.sourceId==="doc"&&g.sha256===H&&f.control.claim(path,s).managedUpdateApproved===true;});
  ok("owner text screening opt-in required",()=>{let f=fixture();f.scope.rules[0].automaticTextScreeningApproved=false;return f.control.publicationGrant(s)===null;});
@@ -294,6 +328,12 @@ function testV6PublicationControl(make,R,F,A,P,build){
  ok("root exact file live adapter issues grant only with exact scope",()=>{let f=fixture(true);if(f.control.publicationGrant(s)?.sourceId!=="doc")return false;f.scope.rules[0].kind="folder";return f.control.publicationGrant(s)===null;});
  ok("root exact file moved before publication is rejected",()=>{let f=fixture(true);f.live.doc.parents=["else"];return f.control.publicationGrant(s)===null;});
  ok("other MIME rule cannot lend managed update permission",()=>{let f=fixture(),r=f.scope.rules[0];r.managedUpdateApproved=false;f.scope.rules.push({...r,id:"other",mimes:["text/markdown"],managedUpdateApproved:true});return f.control.publicationGrant(s).scopeRuleId==="scope"&&f.control.claim(path,s).managedUpdateApproved===false;});
+ ok("discovery route stages privately without separate exact owner review",()=>{let f=fixture(false,true);return f.jobs().length===1&&!f.jobs()[0].publicPlacementRequested&&!f.control.publicationGrant(f.stage);});
+ ok("later sealed discovery review enables scheduler and actual live grant without changing route",()=>{let f=fixture(false,true);f.scope.rules[0].discoveryReview=f.review;return f.jobs().length===1&&f.jobs()[0].publicPlacementRequested&&f.control.publicationGrant(f.stage)?.routeKey==="auto02_src"&&f.control.claim(f.stage.path,f.stage)?.scopeRuleId==="scope";});
+ ok("changed reviewed lineage or destination stays private at both boundaries",()=>{let f=fixture(false,true);f.scope.rules[0].discoveryReview={...f.review,anchor:[{...f.review.anchor[0],name:"other"}]};if(f.jobs()[0].publicPlacementRequested||f.control.publicationGrant(f.stage))return false;f.scope.rules[0].discoveryReview={...f.review,destination:f.review.destination+"/other"};return !f.jobs()[0].publicPlacementRequested&&!f.control.publicationGrant(f.stage);});
+ ok("discovery grant revocation and explicit deny block both boundaries",()=>{let f=fixture(false,true);f.scope.rules[0].discoveryReview=f.review;if(!f.control.publicationGrant(f.stage))return false;f.scope.rules.push({id:"deny",effect:"deny",kind:"file",sourceId:"doc",descendants:false});if(f.jobs()[0].publicPlacementRequested||f.control.publicationGrant(f.stage))return false;f.scope.rules=[];return !f.jobs()[0].publicPlacementRequested&&!f.control.publicationGrant(f.stage);});
+ ok("discovery grant does not bypass live moved ancestor or global scope",()=>{let f=fixture(false,true);f.scope.rules[0].discoveryReview=f.review;Object.assign(f.snapshot.observed,{sharedRosterEmpty:false,privateUserScopeOnly:true,sharedRosterCount:1});if(f.jobs()[0]?.publicPlacementRequested)return false;f.live.src.parents=["other"];return !f.control.publicationGrant(f.stage);});
+ ok("root native discovery review requires exact file destination and empty root anchor",()=>{const dest="小說/Test/Drive來源保全_非正史/原件/稿.txt",r={key:"auto02_doc",kind:"file",sourceId:"doc",parentId:"root",sourceName:"稿",projectId:"p",lineId:"l",layout:"plain",format:"native_text",edition:"unselected",destination:dest,discoveryAnchor:[]},g={routeKey:r.key,kind:r.kind,sourceId:r.sourceId,parentId:r.parentId,sourceName:r.sourceName,projectId:r.projectId,lineId:r.lineId,descendants:false,destinationPrefix:dest.slice(0,dest.lastIndexOf("/")),discoveryReview:{ownerApproved:true,destination:dest,anchor:[]}};return v6DiscoveryReviewMatches02(g,r,[],"root")&&!v6DiscoveryReviewMatches02(g,{...r,destination:dest+"2"},[],"root")&&!v6DiscoveryReviewMatches02(g,r,[{id:"else",parentId:"root",name:"else"}],"root");});
  return out;
 }
 if(typeof module!=='undefined'&&module.exports){module.exports.createV6PublicationControl=createV6PublicationControl;module.exports.testV6PublicationControl=testV6PublicationControl;}
