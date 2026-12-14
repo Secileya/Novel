@@ -174,15 +174,15 @@ function createV6WorkspaceDocsWriter(io,b){
   const d=io.readDrive(spec),w=io.nativePreservationWitness(spec,i.destination);
   if(d.id!==i.destination.id||d.version!==i.destination.version||d.contentSha256!==i.destination.contentSha256||!w?.verified||w.sourceId!==d.id||w.sourceVersion!==d.version||w.exportSha256!==d.contentSha256||w.profile!==spec.profile||!H(w.evidenceSha256)||w.nativeOriginalVerified!==true||w.structureVerified!==true||w.attachmentsVerified!==true||w.revisionCoverageDocumented!==true)return null;
   const doc=io.document(d.id);if(doc.documentId!==d.id)return null;
-  const p=v6WorkspacePlainDocPlan(doc,d.bytes,bytes,spec.profile);
-  if(p.status!=="DOC_LITERAL_PATCH"||!io.currentDrive(i.destination,spec))return null;
-  return {documentId:d.id,revisionId:p.revisionId,patchSha256:io.digestText(C(p.body)),evidenceSha256:w.evidenceSha256};
+  const p=v6WorkspaceDocPatchPlan(doc,d.bytes,bytes,spec.profile,io.digestText);
+  if(!v6WorkspaceDocPatchAdmitted(p)||!io.currentDrive(i.destination,spec))return null;
+  return {documentId:d.id,revisionId:p.revisionId,patchSha256:io.digestText(C(p.body)),evidenceSha256:w.evidenceSha256,...(p.targetStructureSha256?{targetStructureSha256:p.targetStructureSha256}:{})};
  }
  function prepareDispatch(i,spec,bytes){
   const p=prepare(i,spec,bytes);
   if(!p||C(p)!==C(i.nativePatch))throw Error("WORKSPACE_DOCS_PRECONDITION");
-  const d=io.readDrive(spec),doc=io.document(d.id),plan=v6WorkspacePlainDocPlan(doc,d.bytes,bytes,spec.profile);
-  if(plan.status!=="DOC_LITERAL_PATCH"||doc.documentId!==p.documentId||doc.revisionId!==p.revisionId||io.digestText(C(plan.body))!==p.patchSha256||!io.currentDrive(i.destination,spec)||!io.checkIsolation(b,spec))throw Error("WORKSPACE_DOCS_REVISION_CHANGED");
+  const d=io.readDrive(spec),doc=io.document(d.id),plan=v6WorkspaceDocPatchPlan(doc,d.bytes,bytes,spec.profile,io.digestText);
+  if(!v6WorkspaceDocPatchAdmitted(plan)||doc.documentId!==p.documentId||doc.revisionId!==p.revisionId||io.digestText(C(plan.body))!==p.patchSha256||!io.currentDrive(i.destination,spec)||!io.checkIsolation(b,spec))throw Error("WORKSPACE_DOCS_REVISION_CHANGED");
   // All expensive preservation and patch planning precedes the pending
   // marker. The closure keeps the exact requiredRevisionId and scope.
   const send=typeof io.prepareBatchUpdate==="function"?io.prepareBatchUpdate(p.documentId,plan.body):()=>io.batchUpdate(p.documentId,plan.body);
@@ -197,7 +197,7 @@ function createV6WorkspaceDocsWriter(io,b){
    return;
   }
   const post=io.readDrive(spec),live=io.document(p.documentId);
-  if(post.id!==p.documentId||post.version===i.destination.version||post.contentSha256!==i.source.contentSha256||io.digestBytes(post.bytes)!==i.source.contentSha256||live.documentId!==p.documentId||live.revisionId!==response.writeControl.requiredRevisionId||!io.currentDrive(post,spec))throw Error("WORKSPACE_DOCS_READBACK");
+  if(post.id!==p.documentId||post.version===i.destination.version||post.contentSha256!==i.source.contentSha256||io.digestBytes(post.bytes)!==i.source.contentSha256||live.documentId!==p.documentId||live.revisionId!==response.writeControl.requiredRevisionId||!v6WorkspaceRichPatchReadback(live,post.bytes,i.nativePatch.targetStructureSha256,io.digestText)||!io.currentDrive(post,spec))throw Error("WORKSPACE_DOCS_READBACK");
   // The durable operation receipt is required; an equal export after a lost
   // response is not evidence that our request produced the edit.
   io.recordDispatch({key:i.key,documentId:p.documentId,revisionId:live.revisionId,version:post.version,sha256:post.contentSha256,patchSha256:p.patchSha256});
@@ -213,6 +213,7 @@ function createV6WorkspaceDocsWriter(io,b){
    io.recordDispatch(r);
   }
   if(!r||r.key!==i.key||r.documentId!==i.destination.id||r.documentId!==to.id||r.version!==to.version||r.sha256!==to.contentSha256||r.sha256!==i.source.contentSha256||r.patchSha256!==i.nativePatch?.patchSha256||io.document(to.id).revisionId!==r.revisionId)return null;
+  if(i.nativePatch?.targetStructureSha256){const spec={path:i.path,profile:i.destination.profile,mime:"text/markdown"},live=io.readDrive(spec),doc=io.document(to.id);if(live.id!==to.id||live.version!==to.version||live.contentSha256!==to.contentSha256||doc.revisionId!==r.revisionId||!v6WorkspaceRichPatchReadback(doc,live.bytes,i.nativePatch.targetStructureSha256,io.digestText)||!io.currentDrive(live,spec))return null;}
   return {verified:true,operationKey:i.key};
  }
  return {prepare,prepareDispatch,dispatch,verifyDispatch};
