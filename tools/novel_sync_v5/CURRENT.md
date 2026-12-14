@@ -8,18 +8,18 @@
 **現行狀態：RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合。** W1 雲端雙向引擎為優先，W2/W3 可並行批次施工。以下現行控制台是唯一進度與下一動作；本檔第六節起的日期批次及舊下一動作保留為歷史證據，不得重新當施工指令。
 
 - 最新已核對 main 資料基線：`ddc5754fdf0e583b3962435aa93ed2a49b3d4f57`，5548 blobs（完整未截斷）；全庫遷移深度掃描固定於 `ec482fb3e7b24ed725bfaaebf8ba794f3539c87e`，5539 blobs、5186 文字/程式/JSON。後續只補實際差分。
-- 最新V6候選程式與測試：候選源碼 `a2d5b7e408bc12626c822937bf271db569e949bd`；54模組2554整合離線檢查通過；[CI 49335042073](https://github.com/Secileya/Novel/actions/runs/49335042073) offline與family-chain成功；[本地Git 49335042019](https://github.com/Secileya/Novel/actions/runs/49335042019) 22項原raw/Markdown投影回歸＋真實local Git/模擬Docs 12階段32次呼叫，4次local ref寫入、3次模擬Docs修訂、7份獨立位元組快照，0 remote/0 actual Drive writes。 家庭Git分卷固定main `3fe1eea256df2b01ac2af509dd30ced693abfce5` 29卷+導航、267索引、5歷史卷精確驗證；保存前main差分0家庭相關檔，Drive及AI閱讀未驗收。
-- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `26204b9df73c7b50b9c7e266f5f891f5006b274a`。本輪保存前main HEAD `a9f6f87d7ddd45138c6e07c4a859c8f9fb48ec39`；沿用全庫基線、保留並行創作差分。
+- 最新V6候選程式與測試：候選源碼 `eda21afc67a40df22f1472b69e56757e87f1e54c`；57模組2602整合離線檢查通過（[CI 49339808755](https://github.com/Secileya/Novel/actions/runs/49339808755)，offline與family-chain成功）；20 rich Markdown、12 Drive create、16 new project焦點測試。前一源碼 `3b82efa1373dfda332b12c65902df2eee6736753` 的 [CI 49339353134](https://github.com/Secileya/Novel/actions/runs/49339353134) offline 2593及family成功，[本地Git 49339353336](https://github.com/Secileya/Novel/actions/runs/49339353336) 原12階段真實local Git/模擬Docs回歸成功。 家庭Git分卷固定main `74598b331174ed2ea615ef5aa1b2289984e09abf` 29卷+導航、267索引、5歷史卷精確驗證；保存前main差分9檔、0家庭相關檔，Drive及AI閱讀未驗收。
+- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `ad59588fa81fbda26167e9745de0dbbcab786dbf`。本輪保存前main HEAD `4f5f74b0ef9c91a9decadce339ae49c807a29a35`；沿用全庫基線、保留並行創作差分。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
-**唯一現行下一動作：** U1/U2：W1已完成owner持久初始化、合成fixture、PREPARED→PENDING→獨立讀回分段與12階段自動驗收（兩方向、同ID、三次no-op、雙方衝突原件保全與重跑）。實際本地Git＋檔案持久日誌＋模擬Docs通過12階段32次呼叫、4次Git ref寫入、3次Docs修訂、7份私人快照；54模組2554整合離線檢查及家庭Git鏈通過。下一批優先安全實作Git新增檔→新native Docs建立、rich Markdown可保真雙向編輯、RAW_BYTES反向CAS（先驗證實際provider原子條件，無可靠條件則保留兩份與hold；不猜測If-Match有效），並擴展驗收場景至新增文件/作品、富格式/圖片及原始位元組。W2工作區自動接管及W3批次整治/活動引用/歷史入口並行；不逐條人工審核。合成文字runner現已接線但GAS真實原生copy/revision/保全服務、完整呼叫預算、延遲與W4尚待live隔離驗收；不以mock或本地Git代替。家庭Git分卷已修復，Drive及真實AI閱讀未通過。Full Delta作者回報停用，其他三舊排程暫留；無正式發布/遷移/部署，無需作者現在操作。
+**唯一現行下一動作：** U1/U2：W1已完成owner持久初始化、PREPARED/PENDING/readback與原12階段純文字驗收；本批已接合native新建匯入／RAW_BYTES預留ID新建、另立合成新作根與validation ref的TXT、富Markdown、PNG三格式自動建立及不具可靠CAS時的raw反向雙版本保全，並完成既有同ID標題/粗斜體有限子集文字修訂的revision CAS與顯式／繼承格式讀回。57模組2602整合離線檢查通過。下一批先接合新作場景中富Markdown既有文件的真正native copy/structure/revision/transfer保全→同ID雙向修訂（現只有adapter及模擬writer測試，GAS new project update刻意未開）；擴充表格、連結、清單、內嵌圖/附件等不破壞原件的範圍與驗收，RAW_BYTES反向同ID覆寫保持禁用，除非可靠官方原子條件與隔離真實競爭驗收俱備；否則保全原稿、Git新版本與明確例外，不擅自以HTTP If-Match推定CAS。並行推進W2正式scope新作/目錄自動納管、完整分頁全Drive/共享增量、去除auto02正常路由及W3批次整治/活動引用/歷史入口，不能用合成專案建立代替正式接管。GAS新作建置、實際native copy/revision/轉換/私人持久I/O、真實預算/延遲及W4皆待live隔離驗收；W5/W7未執行，家庭Git鏈修復且精確驗證，W6 Drive及AI閱讀尚未通過。Full Delta作者回報停用，其他三舊排程暫留，無需作者現在操作。
 
 ### 全程交付規劃（七個工作包，不是七輪聊天）
 
 | 工作包 | 階段與狀態 | 尚需完成 | 退出條件 |
 |---|---|---|---|
-| W1 真實雙向引擎與原生格式 | U1/U2／PARTIAL | 初始化、分段交換、自動12階段TXT驗收及本地Git/模擬Docs回歸已完成；尚需新native建立、rich Markdown保真、RAW_BYTES反向CAS、擴展驗收、正式runtime/授權、真實GAS保全/預算/延遲及雲端驗收 | 可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得 |
-| W2 工作區自動管理 | U2／PARTIAL | 自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴 | 可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定 |
+| W1 真實雙向引擎與原生格式 | U1/U2／PARTIAL | 初始化、純文字12階段驗收、本地Git回歸、native/RAW新建、新作三格式隔離場景、有限rich同IDwriter及raw無CAS雙版本保全已實作；尚需rich live同ID runner與更多結構/附件、可靠raw原子更新契約或正式例外方案、正式runtime/授權、真實GAS/Drive及配額延遲驗收 | 可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得 |
+| W2 工作區自動管理 | U2／PARTIAL | 合成新作/目錄與三格式隔離接合已實作；正式自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴 | 可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定 |
 | W3 GitHub與Drive批次整治工具 | U1/U2／PARTIAL | 舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊 | 以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置 |
 | W4 真實雲端隔離驗收 | U3／NOT_PASSED | 原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓 | 真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動 |
 | W5 正式資料整理與遷移 | U3／NOT_APPLIED | 釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引 | 已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾 |
@@ -28,8 +28,8 @@
 
 W1–W3 優先，以相連的實質功能整批完成；安全的唯讀、隔離驗證與工具施工可並行。W4 真實隔離雲端驗收在正式破壞性遷移 W5 前完成。W5–W7 按授權、原件保全及實際停機排空分階段；不能為了簡化施工而提前停掉仍需使用的舊同步。最終作者必要帳號操作集中在一次部署流程，避免反覆安裝中間版本。待辦的具體依賴或狀態有新證據時主動修訂這個表及台帳，不另造一套總規劃。
 
-### 本批雙向交換與驗收實作（候選，尚未部署）
-候選源碼 `a2d5b7e408bc12626c822937bf271db569e949bd`；54模組2554整合離線檢查通過；[CI 49335042073](https://github.com/Secileya/Novel/actions/runs/49335042073) offline與family-chain成功；[本地Git 49335042019](https://github.com/Secileya/Novel/actions/runs/49335042019) 22項原raw/Markdown投影回歸＋真實local Git/模擬Docs 12階段32次呼叫，4次local ref寫入、3次模擬Docs修訂、7份獨立位元組快照，0 remote/0 actual Drive writes。 初始化入口仍為 `novelV6AuthorizeAndInitializeWorkspace()`，重跑 `novelV6WorkspaceInitialize()`；READY_DISABLED 後的自動驗收入口 `novelV6WorkspaceAcceptance()`，不可先手動改動fixture。完整12階段、故障恢復與預算界限見上列開發交接及台帳。尚未live執行，作者無需操作。
+### 本批原生新建、富格式與自動新作驗收實作（候選，尚未部署）
+候選源碼 `eda21afc67a40df22f1472b69e56757e87f1e54c`；57模組2602整合離線檢查通過（[CI 49339808755](https://github.com/Secileya/Novel/actions/runs/49339808755)，offline與family-chain成功）；20 rich Markdown、12 Drive create、16 new project焦點測試。前一源碼 `3b82efa1373dfda332b12c65902df2eee6736753` 的 [CI 49339353134](https://github.com/Secileya/Novel/actions/runs/49339353134) offline 2593及family成功，[本地Git 49339353336](https://github.com/Secileya/Novel/actions/runs/49339353336) 原12階段真實local Git/模擬Docs回歸成功。 原純文字驗收 `novelV6WorkspaceAcceptance()` 保留；新增 `novelV6WorkspaceNewProject()`，在原bootstrap READY_DISABLED後獨立合成新作及三格式建立（TXT/MD/PNG），RAW反向不具可靠CAS時保全雙版本，有限rich writer已接入但new project既有rich更新runner未開。完整證據、API契約及界限見開發交接與台帳。尚未live執行，作者無需操作。
 
 ### 強制施工方法：自動化優先、批次處理、例外才深入
 
