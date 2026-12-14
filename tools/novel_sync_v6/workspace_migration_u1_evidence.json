@@ -379,5 +379,68 @@
       "job": 151683398812,
       "conclusion": "success"
     }
+  },
+  "workspaceExchange": {
+    "date": "2026-12-14",
+    "source": "2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3",
+    "implementation": "tools/novel_sync_v6/workspace_exchange.js",
+    "readBridge": {
+      "git": "existing createV6PinnedGit exact blob/path/commit, digest, stable head; absence pinned to complete tree",
+      "drive": "existing owner-only private media/export and placement ancestor/list adapters; reject ambiguity, incomplete list, stale version, unknown derivative, mismatched bytes; absence pinned to verified parent",
+      "profiles": [
+        "RAW_BYTES",
+        "DOC_TEXT_V1",
+        "DOC_MARKDOWN_V1"
+      ],
+      "native": "Google Drive documented text/markdown export, version-bound native preservation witness before isolated D2G, no native reverse mutation; export is a projection, not lossless original"
+    },
+    "exchange": {
+      "scope": "ISOLATED_VALIDATION_ONLY",
+      "journal": "NovelV5Store immutable sharded store with durable intent, prior-version byte preservation, independent operation-identity recovery, checkpoint CAS and receipt; no production writer",
+      "behaviors": [
+        "exact RAW new and update each direction",
+        "baseline refresh/no echo",
+        "concurrent versions preserved",
+        "stale CAS rejected",
+        "uncertain response never blindly retried",
+        "native D2G projection with exact version/evidence gate",
+        "native G2D blocked",
+        "no auto deletion"
+      ]
+    },
+    "localCI": {
+      "run": 49311343710,
+      "job": 151729424621,
+      "status": "success",
+      "checks": 22,
+      "actualGitExchangeWrites": 3,
+      "simulatedDriveWrites": 1,
+      "preservedObjects": 8,
+      "actualDriveWrites": 0,
+      "remoteWrites": 0,
+      "qualification": "real temporary Git repository and ref compare-and-swap, actual SHA256/Git blobs, disk-backed checkpoint and preservation; Drive simulated, native preservation witness synthetic; native reverse write held"
+    },
+    "integratedCI": {
+      "run": 49311343706,
+      "offlineJob": 151729462106,
+      "offlineStatus": "success",
+      "familyJob": 151729462627,
+      "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
+      "lastCompletedFamilyRun": 49310812511,
+      "lastCompletedFamilyJob": 151727542716,
+      "lastCompletedFamilyStatus": "success",
+      "modules": 50,
+      "tests": 2392,
+      "exchangeChecks": 19,
+      "packageTests": 22,
+      "sha256": "437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a",
+      "deployed": false
+    },
+    "limits": [
+      "No actual cloud provider mutation adapter or owner approval; cannot claim actual Drive export or real native original copy from simulated test.",
+      "Native Docs reverse update requires safe revision-aware provider adapter; Docs requiredRevisionId is documented, not yet implemented or live tested.",
+      "Existing production V6 runtime dispatch not yet switched to direct workspace exchange; isolated build includes modules only.",
+      "Activity reference mapping and actual migration untouched this batch; no author or legacy scheduler writes."
+    ]
   }
 }

@@ -50,6 +50,13 @@ U1：以已成功的完整掃描（4649文本，781候選改寫、2804基線未�
 ## 作者停用回報（2026-12-14）
 - 作者依指示移除 `fullNovelSyncNow` 單一排程後回覆「好了」。記錄為 OWNER_REPORTED_TRIGGER_REMOVED；未獨立取得最新控制台或排空證據。無需作者再次操作；保留其他三個觸發器與所有歷史資料，繼續V6。
 
+## U1/U2 第五批：實際隔離雙向寫入核心（2026-12-14）
+- [workspace_exchange.js](workspace_exchange.js) 以既有 pinned Git、owner-only private media/export、mirror parent/list 與 NovelV5Store 建立精確觀測、相對路徑、已驗缺席、共同基線、兩版原件保全、持久intent、CAS/receipt及中斷恢復。只有 ISOLATED_VALIDATION_ONLY 執行契約，無正式GAS寫入adapter；不依內容相同自行認領失去回應的寫入，不盲重試，不自動刪除。
+- [實際本地Git測試](test_workspace_exchange_local.cjs) [CI 49311343710](https://github.com/Secileya/Novel/actions/runs/49311343710) job 151729424621 成功：22檢查、3次實際隔離Git寫入、1次模擬Drive寫入、8個原件備份；原始BOM/CRLF、反向更新、無循環、衝突、舊ref CAS、失去回應後按操作ID恢復均有測試。實際 Git ref、SHA256/blob、磁碟checkpoint；Drive及native保全見證為模擬，遠端及真實Drive寫入皆0。
+- 官方Drive export格式含text/markdown（https://developers.google.com/workspace/drive/api/guides/ref-export-formats）。新增 NATIVE_MARKDOWN 路徑至既有私有讀adapter，支援 DOC_MARKDOWN_V1 與 DOC_TEXT_V1 精確投影；版本綁定的原生副本/結構/附件/修訂覆蓋證據才允許隔離D2G，native G2D仍保守拒絕，不以匯出投影重建Docs。Docs requiredRevisionId 已查官方文件（https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate），尚未實作安全反向provider writer。
+- [整合CI 49311343706](https://github.com/Secileya/Novel/actions/runs/49311343706) offline job 151729462106成功、50模組、2392檢查（19 exchange）、22包測試，候選SHA256 `437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a`；family job 151729462627上次仍執行中，前一完整CI 49310812511兩job成功。固定程式與測試提交 `2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3`。未部署、未實際雲端寫入。275候選活動引用及相容導航本輪未修改。
+- **最新下一動作：** U1/U2：新workspace exchange已接入50模組建置，實際隔離Git+模擬Drive往返、原件保全、CAS/持久journal/中斷恢復、native Markdown/Text版本門檻通過。接續優先把既有native preservation/evidence/transfer收據接到真實版本證據驗證器，實作隔離雲端provider adapter（Git非強制ref CAS，Drive更新須實證原子條件；Docs requiredRevisionId及格式/附件保全，無法安全更新時保留原件與衝突，禁止盲覆蓋）。用合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證當雲端驗收。核對最新family CI。並延續275搬移候選活動引用/歷史相容導航，不重做舊盤點。Full Delta作者回報已停，V5不再安裝，其他三舊排程保留至實際安全切換。尚無實際GAS owner權限，不要求現在操作。
+
 ## 可重用基線（不是新架構驗收）
 - 固定舊候選 874c8b483c22cada3ff26020ecdc59acf9cffc9c，CI 49280112434 兩 job 成功，48模組／2356回歸／22包測試／13升級mock；Code.gs SHA256 0be589dc143796f52720933df165bad79419ec33a3ce0bff19e00259ef4c44f1。家庭 main 219a8ca2… 29卷、260索引、舊五冊通過，Drive未驗收。PR #29 歷史上未合併，後續以現況核對。
 - 既有盤點、增量、原件讀回、CAS、journal、恢復、格式、閱讀與包/升級工具有價值。可保留、重構、替換、退役；先追蹤依賴/狀態與兼容性，舊測試依新需求重新映射，不以保留48模組或2356數字當成果。

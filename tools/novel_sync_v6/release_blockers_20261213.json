@@ -3203,7 +3203,7 @@
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
-    "next": "U1/U2：作者已回報移除fullNovelSyncNow單一觸發器，不再等待或要求重做；尚無獨立即時排程或排空證據。保留Full Delta原件、收據及其他3觸發器，不復工舊管線。V5 B未裝、A不再用。繼續新V6工作區共同表示實際讀回、native、雙向候選執行器、CAS/journal與隔離驗證，及活動引用遷移。正式遷移前仍核對全部舊writer實際停機排空、pending保全與最新基線。"
+    "next": "U1/U2：新workspace exchange已接入50模組建置，實際隔離Git+模擬Drive往返、原件保全、CAS/持久journal/中斷恢復、native Markdown/Text版本門檻通過。接續優先把既有native preservation/evidence/transfer收據接到真實版本證據驗證器，實作隔離雲端provider adapter（Git非強制ref CAS，Drive更新須實證原子條件；Docs requiredRevisionId及格式/附件保全，無法安全更新時保留原件與衝突，禁止盲覆蓋）。用合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證當雲端驗收。核對最新family CI。並延續275搬移候選活動引用/歷史相容導航，不重做舊盤點。Full Delta作者回報已停，V5不再安裝，其他三舊排程保留至實際安全切換。尚無實際GAS owner權限，不要求現在操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3748,6 +3748,69 @@
             "job": 151683398812,
             "conclusion": "success"
           }
+        },
+        "workspaceExchange": {
+          "date": "2026-12-14",
+          "source": "2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3",
+          "implementation": "tools/novel_sync_v6/workspace_exchange.js",
+          "readBridge": {
+            "git": "existing createV6PinnedGit exact blob/path/commit, digest, stable head; absence pinned to complete tree",
+            "drive": "existing owner-only private media/export and placement ancestor/list adapters; reject ambiguity, incomplete list, stale version, unknown derivative, mismatched bytes; absence pinned to verified parent",
+            "profiles": [
+              "RAW_BYTES",
+              "DOC_TEXT_V1",
+              "DOC_MARKDOWN_V1"
+            ],
+            "native": "Google Drive documented text/markdown export, version-bound native preservation witness before isolated D2G, no native reverse mutation; export is a projection, not lossless original"
+          },
+          "exchange": {
+            "scope": "ISOLATED_VALIDATION_ONLY",
+            "journal": "NovelV5Store immutable sharded store with durable intent, prior-version byte preservation, independent operation-identity recovery, checkpoint CAS and receipt; no production writer",
+            "behaviors": [
+              "exact RAW new and update each direction",
+              "baseline refresh/no echo",
+              "concurrent versions preserved",
+              "stale CAS rejected",
+              "uncertain response never blindly retried",
+              "native D2G projection with exact version/evidence gate",
+              "native G2D blocked",
+              "no auto deletion"
+            ]
+          },
+          "localCI": {
+            "run": 49311343710,
+            "job": 151729424621,
+            "status": "success",
+            "checks": 22,
+            "actualGitExchangeWrites": 3,
+            "simulatedDriveWrites": 1,
+            "preservedObjects": 8,
+            "actualDriveWrites": 0,
+            "remoteWrites": 0,
+            "qualification": "real temporary Git repository and ref compare-and-swap, actual SHA256/Git blobs, disk-backed checkpoint and preservation; Drive simulated, native preservation witness synthetic; native reverse write held"
+          },
+          "integratedCI": {
+            "run": 49311343706,
+            "offlineJob": 151729462106,
+            "offlineStatus": "success",
+            "familyJob": 151729462627,
+            "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
+            "lastCompletedFamilyRun": 49310812511,
+            "lastCompletedFamilyJob": 151727542716,
+            "lastCompletedFamilyStatus": "success",
+            "modules": 50,
+            "tests": 2392,
+            "exchangeChecks": 19,
+            "packageTests": 22,
+            "sha256": "437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a",
+            "deployed": false
+          },
+          "limits": [
+            "No actual cloud provider mutation adapter or owner approval; cannot claim actual Drive export or real native original copy from simulated test.",
+            "Native Docs reverse update requires safe revision-aware provider adapter; Docs requiredRevisionId is documented, not yet implemented or live tested.",
+            "Existing production V6 runtime dispatch not yet switched to direct workspace exchange; isolated build includes modules only.",
+            "Activity reference mapping and actual migration untouched this batch; no author or legacy scheduler writes."
+          ]
         }
       }
     },
@@ -3910,7 +3973,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：作者已回報移除fullNovelSyncNow單一觸發器，不再等待或要求重做；尚無獨立即時排程或排空證據。保留Full Delta原件、收據及其他3觸發器，不復工舊管線。V5 B未裝、A不再用。繼續新V6工作區共同表示實際讀回、native、雙向候選執行器、CAS/journal與隔離驗證，及活動引用遷移。正式遷移前仍核對全部舊writer實際停機排空、pending保全與最新基線。",
+    "next": "U1/U2：新workspace exchange已接入50模組建置，實際隔離Git+模擬Drive往返、原件保全、CAS/持久journal/中斷恢復、native Markdown/Text版本門檻通過。接續優先把既有native preservation/evidence/transfer收據接到真實版本證據驗證器，實作隔離雲端provider adapter（Git非強制ref CAS，Drive更新須實證原子條件；Docs requiredRevisionId及格式/附件保全，無法安全更新時保留原件與衝突，禁止盲覆蓋）。用合成資料驗證原生Docs→Git正確.md及反向修改同ID，不以模擬見證當雲端驗收。核對最新family CI。並延續275搬移候選活動引用/歷史相容導航，不重做舊盤點。Full Delta作者回報已停，V5不再安裝，其他三舊排程保留至實際安全切換。尚無實際GAS owner權限，不要求現在操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -4257,6 +4320,69 @@
           "job": 151683398812,
           "conclusion": "success"
         }
+      },
+      "workspaceExchange": {
+        "date": "2026-12-14",
+        "source": "2e2f3654b6e5f3204485c6fe0b2b99bdf076f3a3",
+        "implementation": "tools/novel_sync_v6/workspace_exchange.js",
+        "readBridge": {
+          "git": "existing createV6PinnedGit exact blob/path/commit, digest, stable head; absence pinned to complete tree",
+          "drive": "existing owner-only private media/export and placement ancestor/list adapters; reject ambiguity, incomplete list, stale version, unknown derivative, mismatched bytes; absence pinned to verified parent",
+          "profiles": [
+            "RAW_BYTES",
+            "DOC_TEXT_V1",
+            "DOC_MARKDOWN_V1"
+          ],
+          "native": "Google Drive documented text/markdown export, version-bound native preservation witness before isolated D2G, no native reverse mutation; export is a projection, not lossless original"
+        },
+        "exchange": {
+          "scope": "ISOLATED_VALIDATION_ONLY",
+          "journal": "NovelV5Store immutable sharded store with durable intent, prior-version byte preservation, independent operation-identity recovery, checkpoint CAS and receipt; no production writer",
+          "behaviors": [
+            "exact RAW new and update each direction",
+            "baseline refresh/no echo",
+            "concurrent versions preserved",
+            "stale CAS rejected",
+            "uncertain response never blindly retried",
+            "native D2G projection with exact version/evidence gate",
+            "native G2D blocked",
+            "no auto deletion"
+          ]
+        },
+        "localCI": {
+          "run": 49311343710,
+          "job": 151729424621,
+          "status": "success",
+          "checks": 22,
+          "actualGitExchangeWrites": 3,
+          "simulatedDriveWrites": 1,
+          "preservedObjects": 8,
+          "actualDriveWrites": 0,
+          "remoteWrites": 0,
+          "qualification": "real temporary Git repository and ref compare-and-swap, actual SHA256/Git blobs, disk-backed checkpoint and preservation; Drive simulated, native preservation witness synthetic; native reverse write held"
+        },
+        "integratedCI": {
+          "run": 49311343706,
+          "offlineJob": 151729462106,
+          "offlineStatus": "success",
+          "familyJob": 151729462627,
+          "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
+          "lastCompletedFamilyRun": 49310812511,
+          "lastCompletedFamilyJob": 151727542716,
+          "lastCompletedFamilyStatus": "success",
+          "modules": 50,
+          "tests": 2392,
+          "exchangeChecks": 19,
+          "packageTests": 22,
+          "sha256": "437e4c059e91efd5fdee3fcef4a046912fc42be8728a94034ddd19e7bcd2f38a",
+          "deployed": false
+        },
+        "limits": [
+          "No actual cloud provider mutation adapter or owner approval; cannot claim actual Drive export or real native original copy from simulated test.",
+          "Native Docs reverse update requires safe revision-aware provider adapter; Docs requiredRevisionId is documented, not yet implemented or live tested.",
+          "Existing production V6 runtime dispatch not yet switched to direct workspace exchange; isolated build includes modules only.",
+          "Activity reference mapping and actual migration untouched this batch; no author or legacy scheduler writes."
+        ]
       }
     }
   }
