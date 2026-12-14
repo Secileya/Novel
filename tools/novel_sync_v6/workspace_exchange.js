@@ -36,8 +36,9 @@ function createV6WorkspaceReadBridge(io){
  }
  return {git,drive};
 }
-function buildV6WorkspaceExchangeJournal(S,io,binding){
- const C=S.canonical,H=io.digest(C(binding)),scope="v6_workspace_exchange_test",hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+function buildV6WorkspaceExchangeJournal(S,io,binding,scope="v6_workspace_exchange_test"){
+ if(!["v6_workspace_exchange_test","v6_workspace_create_test"].includes(scope))throw Error("WORKSPACE_JOURNAL_NAMESPACE");
+ const C=S.canonical,H=io.digest(C(binding)),hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  if(!binding||binding.mode!=="ISOLATED_VALIDATION_ONLY"||!binding.writerId||!binding.rootId||!/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(binding.ref)||!hex(H))throw Error("WORKSPACE_TEST_JOURNAL_BINDING");
  const store=S.build({...io,lock:f=>f()},scope);let held=false;
  function header(){if(!held)throw Error("WORKSPACE_JOURNAL_LOCK");const h=store.loadHeader();if(!h||h.state.binding!==H)throw Error("WORKSPACE_JOURNAL_BINDING_CHANGED");return h;}
