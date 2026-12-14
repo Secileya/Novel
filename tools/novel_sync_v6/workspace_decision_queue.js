@@ -132,7 +132,7 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   // Check the pinned Git leaf before obtaining any source bytes.
   const entry=io.git.locate(catalog.gitCommit,r.path);
   if(io.git.head()!==catalog.gitCommit||(r.git?(!entry||entry.blob!==r.git.blob||entry.mode!==r.git.mode||entry.bytes!==r.git.bytes):entry!==null))throw Error("WORKSPACE_QUEUE_GIT_METADATA_CHANGED");
-  const d=reader.drive(sp),g=reader.git(sp);
+  const d=reader.drive(sp);if(r.drive?(d.state!=="PRESENT"||d.id!==r.drive.id||d.version!==r.drive.version):d.state!=="ABSENT")throw Error("WORKSPACE_QUEUE_DRIVE_METADATA_CHANGED");const g=reader.git(sp);
   if(!approved()||!rootCurrent())throw Error("WORKSPACE_QUEUE_SCOPE_CHANGED");
   return {d,g};
  }
@@ -162,7 +162,7 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
   if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_QUEUE_POLICY_REVIEW");
   const policyPin=storage.digest(S.canonical(["WORKSPACE_PAIR_POLICY_V1",catalog.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(staticExcluded)].sort()]));
   const approved=x=>valid()&&v6WorkspaceQueueReadGrant(S,storage.digest,writer,x,readGrant);
-  const readerIO={meta:k=>k==="root"?f.meta(k):privateIO.meta(k),list:f.list,ownerOnly:privateIO.privateOwnerOnly,derived:(k,m)=>excluded.has(k)||Object.keys(m?.appProperties||{}).some(t=>/^novelV[56]/.test(t)&&!["novelV6WorkspaceCreate","novelV6WorkspaceSourceSha","novelV6Writer"].includes(t)),readSource:privateIO.readSource,git,maxBytes,digestBytes:f.digestBytes};
+  const readerIO={meta:k=>k==="root"?f.meta(k):privateIO.meta(k),list:f.list,ownerOnly:privateIO.privateOwnerOnly,derived:(k,m)=>excluded.has(k)||Object.keys(m?.appProperties||{}).some(t=>/^novelV[56]/.test(t)),readSource:privateIO.readSource,git,maxBytes,digestBytes:f.digestBytes};
   const reader=createV6WorkspaceQueueReader(readerIO,catalog,()=>valid()),read=createV6WorkspaceQueueReader(readerIO,catalog,()=>approved(catalog));
   const current=x=>{budget.check();if(x!==catalog||!valid()||root.myDriveId!==t.rootId||root.myDriveId!==b.rootId||root.writeRootId===b.mirrorId||catalog.binding!==storage.digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||policyPin!==catalog.policyPin||!same(storage.head("v6_workspace_pair_plan"),loaded.ptr)||!scope.privateFolder(t.journalFolderId)||!reader.rootCurrent())return false;snap.recheck();return git.head()===catalog.gitCommit;};
   if(!current(catalog))return out("WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED");
@@ -178,3 +178,18 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
 }
 function novelV6AuthorizeWorkspacePrivateRead(){return novelV6WorkspaceQueueContext_(null,true);}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
+
+function testV6WorkspaceQueueReader(){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},fails=f=>{try{f();return false}catch(_){return true}},sha=x=>x.repeat(40),hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},db=x=>hash(JSON.stringify(x)),F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document";
+ function fixture(){
+  const path="小說/Test/a.txt",catalog={gitCommit:sha("a"),workspaceRoot:{myDriveId:"root",workspaceId:"ws",writeRootId:"novels"}},r={path,profile:"DOC_TEXT_V1",mime:"text/plain",drive:{id:"doc",version:"1",name:"a",parentId:"parent"},git:{blob:sha("b"),mode:"100644",bytes:1}},own={ownedByMe:true,shared:false,trashed:false},mk=(id,name,parent,mime=F)=>({...own,id,name,mime,parents:parent?[parent]:[],version:"1",canDownload:true}),f={approved:true,readDrive:0,readGit:0,head:catalog.gitCommit,entry:{commit:catalog.gitCommit,path,blob:sha("b"),mode:"100644",bytes:1},incomplete:false,deny:"",derived:"",objects:{root:mk("root","My Drive",null),ws:mk("ws","Novel_小說工作區","root"),novels:mk("novels","小說","ws"),parent:mk("parent","Test","novels"),doc:mk("doc","a","parent",DOC)}};
+  const io={meta:k=>({...f.objects[k]}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>k===f.derived||!!m.appProperties?.novelV6Writer,list:k=>({complete:!f.incomplete,items:Object.values(f.objects).filter(x=>x.parents[0]===k).map(x=>({...x}))}),maxBytes:100,digestBytes:db,readSource:m=>{f.readDrive++;return [97];},git:{head:()=>f.head,locate:()=>f.entry,capturePinnedSource:()=>({...f.entry,sha256:db([97])}),readPinnedGit:()=>{f.readGit++;return {entry:f.entry,bytes:[97]};},gitBlob:()=>sha("b")}};
+  f.reader=()=>createV6WorkspaceQueueReader(io,catalog,()=>f.approved);f.r=r;f.observe=()=>f.reader().observe(r);return f;
+ }
+ let f=fixture(),o=f.observe();ok("actual bridge observes pinned raw export with owner-only complete ancestry",o.d.id==="doc"&&o.g.blob===sha("b")&&o.d.contentSha256===o.g.contentSha256&&f.readDrive===1&&f.readGit===1);
+ for(const [n,change] of [["approval revoked",x=>x.approved=false],["workspace moved",x=>x.objects.ws.parents=["other"]],["parent shared",x=>x.objects.parent.shared=true],["parent ACL changed",x=>x.deny="parent"],["source ACL changed",x=>x.deny="doc"],["source version changed",x=>x.objects.doc.version="2"],["source moved",x=>x.objects.doc.parents=["other"]],["source technical tag",x=>x.objects.doc.appProperties={novelV6Writer:"other"}],["Git blob changed",x=>x.entry.blob=sha("c")],["Git head changed",x=>x.head=sha("e")],["list incomplete",x=>x.incomplete=true],["case-folded sibling collision",x=>x.objects.dup={...x.objects.doc,id:"dup",name:"A"}]]){
+  f=fixture();change(f);const r=fails(f.observe);ok(n+" blocks before bytes",r&&f.readDrive===0&&f.readGit===0);
+ }
+ f=fixture();delete f.objects.doc;f.r.drive=null;f.r.existingParentId="parent";o=f.observe();ok("proven empty existing parent yields absent without source read",o.d.state==="ABSENT"&&f.readDrive===0&&f.readGit===1);
+ return a;
+}
