@@ -9,7 +9,7 @@
     {
       "id": "B01",
       "title": "Novel root discovery",
-      "status": "IN_PROGRESS_COMBINED_CONFIG_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_DISCOVERY_REVIEW_FOCUSED_PASS_CI_PENDING",
       "closeWhen": "Approved root discovers new projects and chapters without per-project manual grants; exclude secrets/tools/history/derived artifacts; reject collisions.",
       "fixCommit": "86a429e9ea7a495f53146a64e3950274a8ecc94a",
       "evidence": [
@@ -68,13 +68,43 @@
             "auto02_ discovery routes remain private even if scope matches; raw and derivative writers remain separate"
           ],
           "limits": "No publication grant or live activation. Existing auto-discovered route remains private by design; review how later explicitly approved new project becomes eligible for Git publication without overlap or reinstall. Do not relax private-only guard implicitly. Shared/global scope and exact per-write proof remain mandatory."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "explicit_sealed_discovered_route_publication_review",
+          "sourceCommit": "03b7d38b08e944a67b6c034d93067f57853faed1",
+          "blobs": {
+            "scopeAuthority": "ec6cc5f2c60e7f337b0273d031a02f6c8663a998",
+            "runtime": "ebe8eb806bf9792bc5f7c2e9155bc1305b52ddee"
+          },
+          "status": "FOCUSED_OFFLINE_PASS_INTEGRATED_CI_PENDING",
+          "checks": {
+            "publication": 17,
+            "exactBinary": 14,
+            "scopeAuthority": 28,
+            "total": 59,
+            "newDiscovery": 6
+          },
+          "runId": 49279919754,
+          "jobs": [
+            151619763059,
+            151619763490
+          ],
+          "verified": [
+            "Private discovery alone and ordinary matching legacy scope cannot publish",
+            "Separate sealed discoveryReview matches full route identity, destination and live ancestry; scheduler and actual publication-control grant accept reviewed route",
+            "Grant revocation, explicit deny, changed destination/ancestry, private-only roster and moved live ancestor hold publication",
+            "Preserved route key, paths, original private records, Canon separation and existing binary exact review; private collision jobs cannot promote",
+            "Root native exact-file review shape and anchor tested independently"
+          ],
+          "limits": "Focused V8 execution of actual six modules read back from commit, no real provider writes. First new fixture incorrectly represented nonempty shared roster; fixed fixture to include existing privateUserScopeOnly and count, no safety change. Root native helper only; exact native full pipeline and GAS dispatch/placement acceptance still open. New owner scope not created or enabled. Full CI pending, previous latest package unchanged."
         }
       ]
     },
     {
       "id": "B02",
       "title": "Drive source routing",
-      "status": "IN_PROGRESS_COMBINED_CONFIG_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_DISCOVERY_REVIEW_FOCUSED_PASS_CI_PENDING",
       "closeWhen": "Map actual approved source roots and existing routes; auto-discover children with verified ancestry; preserve unknown/shared/private material without publishing; no filename-only authority.",
       "fixCommit": "79628955439ad3322c14eafc5b43d4a932b2d999",
       "evidence": [
@@ -303,6 +333,36 @@
             "auto02_ discovery routes remain private even if scope matches; raw and derivative writers remain separate"
           ],
           "limits": "No publication grant or live activation. Existing auto-discovered route remains private by design; review how later explicitly approved new project becomes eligible for Git publication without overlap or reinstall. Do not relax private-only guard implicitly. Shared/global scope and exact per-write proof remain mandatory."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "explicit_sealed_discovered_route_publication_review",
+          "sourceCommit": "03b7d38b08e944a67b6c034d93067f57853faed1",
+          "blobs": {
+            "scopeAuthority": "ec6cc5f2c60e7f337b0273d031a02f6c8663a998",
+            "runtime": "ebe8eb806bf9792bc5f7c2e9155bc1305b52ddee"
+          },
+          "status": "FOCUSED_OFFLINE_PASS_INTEGRATED_CI_PENDING",
+          "checks": {
+            "publication": 17,
+            "exactBinary": 14,
+            "scopeAuthority": 28,
+            "total": 59,
+            "newDiscovery": 6
+          },
+          "runId": 49279919754,
+          "jobs": [
+            151619763059,
+            151619763490
+          ],
+          "verified": [
+            "Private discovery alone and ordinary matching legacy scope cannot publish",
+            "Separate sealed discoveryReview matches full route identity, destination and live ancestry; scheduler and actual publication-control grant accept reviewed route",
+            "Grant revocation, explicit deny, changed destination/ancestry, private-only roster and moved live ancestor hold publication",
+            "Preserved route key, paths, original private records, Canon separation and existing binary exact review; private collision jobs cannot promote",
+            "Root native exact-file review shape and anchor tested independently"
+          ],
+          "limits": "Focused V8 execution of actual six modules read back from commit, no real provider writes. First new fixture incorrectly represented nonempty shared roster; fixed fixture to include existing privateUserScopeOnly and count, no safety change. Root native helper only; exact native full pipeline and GAS dispatch/placement acceptance still open. New owner scope not created or enabled. Full CI pending, previous latest package unchanged."
         }
       ]
     },
@@ -3143,7 +3203,7 @@
     "date": "2026-12-14",
     "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
     "focus": "S3 B01–B12 actual wiring/state compatibility review",
-    "next": "S3 continue with concrete remaining required gaps, not restart or add unrelated optimization: verify explicit later-reviewed auto02_ private discovery route adoption to approved Git publication (currently auto02_ intentionally held; do not implicitly grant), verify actual remaining format/route/state and B06 owner notice delivery entrypoint, actual scheduler heavy workload/catch-up feasibility without assuming more quotas. Reuse current 48-module package builder and upgrade_isolated.cjs (no new install). Finish remaining B01–B12 matrix; run strict audit_main_publication.cjs on actual main after scoped approved publication and preserve/classify other 243 files. B04 PR29 remains open. S4 owner-only OAuth/actual GAS source update, checkpoint/trigger/readback and all live gates; never state release complete before actual main and deployment. Update main CURRENT each round."
+    "next": "S3: read actual integrated CI 49279919754 for source 03b7d38b08e944a67b6c034d93067f57853faed1; if failed fix concrete regression before package. Explicit later owner-reviewed auto02_ route adoption is now implemented and focused-tested (59, six new), still private by default; verify exact native discovery through the full planner/control pipeline, remaining format/route/state compatibility and B06 owner notice delivery entrypoint, then actual scheduler heavy workload/catch-up feasibility without assuming more quotas. Reuse current 48-module package builder and upgrade_isolated.cjs. Finish remaining B01–B12 matrix; strict actual main publication audit after authorized scoped publication, classify other 243 files; PR29 remains pending. S4 owner-only OAuth, actual isolated GAS source update and all live gates. Update main CURRENT each round."
   },
   "overview": {
     "date": "2026-12-14",
@@ -3225,14 +3285,14 @@
     "authority": "Read this on development/novel-sync-v6, not main; no conversation context required; all B01-B12 closeWhen conditions and historical evidence remain binding.",
     "matrix": {
       "B01": {
-        "preDeployment": "保留 root discovery 實作；核對既有控制升級、保留根目錄分類，以及 B02 的 Drive 新專案路由是否整合。 已修正 prepared discovery 與 scoped writer 共同配置；自動發現路由仍私人，需核對後續明確核定入 Git 的既有／安全轉換方式。",
+        "preDeployment": "保留 root discovery 實作；核對既有控制升級、保留根目錄分類，以及 B02 的 Drive 新專案路由是否整合。 已修正 prepared discovery 與 scoped writer 共同配置；自動發現路由仍私人，需核對後續明確核定入 Git 的既有／安全轉換方式。 2026-12-14：已實作 later sealed discoveryReview 與原路由、全祖先及精確目的地綁定；59項焦點測試（6新增）通過，整合CI待驗；原生完整路線及實際雲端仍OPEN。",
         "finalCloud": "隔離環境從入口外及新專案雙向建立，驗證真實路徑、排除及不碰撞。",
         "status": "OPEN",
         "preDeploymentComplete": false,
         "liveComplete": false
       },
       "B02": {
-        "preDeployment": "核對現有 route/discovery/native 模組與既有授權範圍、全根目錄與共享來源覆蓋，找出實際批次可處理及待核的缺口；原29列 fixture 不可用時用可追溯等效覆蓋。 已修正同一配置下私有 discovery/獨立原稿及衍生 writer 共同運行；真實scope及原生格式仍待實測。",
+        "preDeployment": "核對現有 route/discovery/native 模組與既有授權範圍、全根目錄與共享來源覆蓋，找出實際批次可處理及待核的缺口；原29列 fixture 不可用時用可追溯等效覆蓋。 已修正同一配置下私有 discovery/獨立原稿及衍生 writer 共同運行；真實scope及原生格式仍待實測。 2026-12-14：已實作 later sealed discoveryReview 與原路由、全祖先及精確目的地綁定；59項焦點測試（6新增）通過，整合CI待驗；原生完整路線及實際雲端仍OPEN。",
         "finalCloud": "真實來源識別、原生全文與格式證據、私人正確目的地、允許範圍內反向入庫及遠端讀回。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -3352,7 +3412,14 @@
         "schedulerRun": 49266918346,
         "knownTargetMiss": true,
         "latestRun": 49271799650,
-        "requiredMainFiles": 74
+        "requiredMainFiles": 74,
+        "discoveryReview": {
+          "sourceCommit": "03b7d38b08e944a67b6c034d93067f57853faed1",
+          "runId": 49279919754,
+          "status": "FOCUSED_OFFLINE_PASS_INTEGRATED_CI_PENDING",
+          "focusedChecks": 59,
+          "newChecks": 6
+        }
       }
     },
     "publication": {
