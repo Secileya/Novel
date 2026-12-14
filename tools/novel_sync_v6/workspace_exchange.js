@@ -89,6 +89,7 @@ function createV6WorkspaceExchange(core,io){
    let row=io.journal.get(k),obs=observe(spec);
    const persist=(next,receipt=null)=>{io.journal.put(k,row,next,receipt);row=next;};
    if(row?.bindingKey!==undefined&&row.bindingKey!==k)return hold("JOURNAL_IDENTITY");
+   if(io.admit&&io.admit(spec,binding,obs,row)!==true)return hold("SYNTHETIC_QUEUE_ADMISSION_REQUIRED");
    function finish(intent){
     if(!io.checkIsolation(binding,spec))return hold("ISOLATION_REQUIRED");
     const now=observe(spec),from=intent.direction==="D2G"?now.d:now.g,to=intent.direction==="D2G"?now.g:now.d;

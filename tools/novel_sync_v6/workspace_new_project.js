@@ -65,10 +65,8 @@ function createV6WorkspaceNewProject(io,c){
   if(s.schema!==1||s.pin!==c.pin||!Array.isArray(s.ids)||s.ids.length!==3||new Set(s.ids).size!==3||s.ids.some(x=>!id(x)||x===c.root||io.protectedId(x))||!Number.isSafeInteger(s.folders)||s.folders<0||s.folders>3||typeof s.refIntent!=="boolean"||typeof s.refReady!=="boolean"||typeof s.complete!=="boolean"||s.refReady&&!s.refIntent||!Number.isSafeInteger(s.slot)||s.slot<0||s.slot>3||!Array.isArray(s.results)||s.results.length!==s.slot||s.results.some((r,i)=>!r||!H(r.createKey)||!["VERIFIED","REVIEW"].includes(r.status)||r.objectId!==null&&!id(r.objectId)||r.sourceSha256!==c.slots[i].sha256)||!sha(s.head))throw Error("WORKSPACE_NEW_PROJECT_STATE");
   layout();
   if(s.folders<3){
-   const i=s.folders,p=parent(i),q=list(p,names[i]),reserved=io.findId(s.ids[i]);
-   if(q.length>1||reserved&&!exactFolder(reserved,i)||q.length&&(!reserved||q[0].id!==s.ids[i]))throw Error("WORKSPACE_NEW_PROJECT_FOLDER_COLLISION");
-   if(!reserved){io.reserve("FOLDER");guard();const r=io.createFolder({id:s.ids[i],name:names[i],mimeType:F,parents:[p],appProperties:{novelV6Writer:c.writerId,novelV6WorkspaceNewProject:folderKey(i)}});if(r?.id!==s.ids[i])throw Error("WORKSPACE_NEW_PROJECT_FOLDER_RESPONSE");}
-   const a=list(p,names[i]);if(a.length!==1||a[0].id!==s.ids[i]||!exactFolder(io.meta(s.ids[i]),i))throw Error("WORKSPACE_NEW_PROJECT_FOLDER_READBACK");
+   const i=s.folders,p=parent(i),intent={objectId:s.ids[i],parentId:p,name:names[i],writerId:c.writerId,tag:"novelV6WorkspaceNewProject",key:folderKey(i)};
+   v6WorkspaceEnsureFolder({current:()=>io.valid()===true&&same(io.readState(),s),parentCurrent:id=>id===p&&(i===0?io.meta("root")?.id===c.root&&owner(io.meta("root")):exactFolder(io.meta(p),i-1)),protectedId:io.protectedId,children:io.children,findId:io.findId,ownerOnly:io.ownerOnly,reserve:()=>io.reserve("FOLDER"),create:io.createFolder},intent);
    save({...s,folders:i+1});return out("WORKSPACE_NEW_PROJECT_FOLDER_VERIFIED",{folders:s.folders});
   }
   if(!s.refReady){
