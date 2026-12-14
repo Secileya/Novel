@@ -52,7 +52,7 @@ function createV6WorkspaceFixtureFence(io,b,g,cfg){
 // Bounded preparation from durable receipts. Unexpected image/large revision
 // manifests are held for this deliberately literal synthetic fixture.
 function v6WorkspaceFixtureNativeTask(copy,tasks,records,docx){
- if(!Array.isArray(tasks)||!Array.isArray(records)||tasks.length!==records.length+1||tasks.length<3||tasks[0]?.kind!=="COPY"||tasks[1]?.kind!=="STRUCTURE"||tasks[2]?.kind!=="REVISION_INDEX"||tasks.length>35||tasks.some(x=>!["COPY","STRUCTURE","REVISION_INDEX","REVISION_DOCX"].includes(x.kind)))return {kind:"HOLD",reason:"FIXTURE_NATIVE_MANIFEST"};
+ if(!Array.isArray(tasks)||!Array.isArray(records)||tasks.length!==records.length+1||tasks.length<3||tasks[0]?.kind!=="COPY"||tasks[1]?.kind!=="STRUCTURE"||tasks[2]?.kind!=="REVISION_INDEX"||tasks.length>43||tasks.filter(x=>x.kind==="IMAGE").length>8||tasks.filter(x=>x.kind==="REVISION_DOCX").length>32||tasks.some(x=>!["COPY","STRUCTURE","REVISION_INDEX","REVISION_DOCX","IMAGE"].includes(x.kind)||x.kind==="IMAGE"&&(typeof x.locator!=="string"||!x.locator||x.locator.length>4096)))return {kind:"HOLD",reason:"FIXTURE_NATIVE_MANIFEST"};
  if(copy?.phase!=="COPY_OBSERVED")return tasks[0];
  for(let i=1;i<tasks.length;i++)if(records[i-1]?.phase!=="VERIFIED")return tasks[i];
  if(docx?.status!=="PRIVATE_VERIFIED")return {kind:"DOCX"};
@@ -196,7 +196,7 @@ function v6WorkspaceFixtureExecutionStep(io,o){
 
 function v6WorkspaceNativePreparationStep(io,d){
  const {privateIO,transferIO,n,e,t,nj,ej,tj,budget,out}=io;
-  const job={sourceId:d.id,sourceVersion:d.version,captureImages:false,captureRevisionExports:true},copyKey=io.digestText(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,d.id,d.version])),copy=nj.lock(()=>nj.get(copyKey));
+  const job={sourceId:d.id,sourceVersion:d.version,captureImages:io.captureImages===true,captureRevisionExports:true},copyKey=io.digestText(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,d.id,d.version])),copy=nj.lock(()=>nj.get(copyKey));
   const plan=ej.lock(()=>{const base=ej.getMany(["STRUCTURE","REVISION_INDEX"].map(k=>v6NativeEvidenceKey(io.digestText,e,d.id,d.version,k))),tasks=v6NativeTaskPlan(io.digestText,e,job,d.version,base[0],base[1]);return {tasks,records:ej.getMany(tasks.slice(1).map(x=>x.key))};});
   const rep=createV6FormatPolicy().planPrivate(privateIO.meta(d.id)).representations?.find(x=>x.key==="NATIVE_DOCX");
   if(!rep)return out("WORKSPACE_FIXTURE_DOCX_PLAN_REVIEW");
@@ -206,6 +206,6 @@ function v6WorkspaceNativePreparationStep(io,d){
   let result;
   if(task.kind==="COPY")result=novelV6NativePreserve_(n,privateIO,nj,budget,job);
   else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
-  else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{})});
+  else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{}),...(task.locator?{locator:task.locator}:{})});
   return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW",logicalCalls:budget.counts()});
 }

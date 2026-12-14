@@ -89,7 +89,7 @@ function createV6WorkspaceNativeWitness(S,io,b){
   // per-image bytes, signature and private object checks. No rendered-image
   // evidence is mislabelled as the original uploaded attachment bytes.
   const view=v6NativeReadingEvidenceView(S,{...io.evidenceStorage,...io,current:()=>io.held()&&io.current(source,spec)},e,{sourceId:source.id,sourceVersion:source.version,captureImages:true},"OWNER");
-  if(view?.status!=="NATIVE_READING_EVIDENCE_RECHECKED"||inspectV6NativeDocument(view.doc,io.digestText).sha256!==structure.sha256||view.doc.revisionId!==doc.revisionId||manifest.unresolved.length||manifest.images.some(x=>view.images[x.locator]?.status!=="PRIVATE_BYTES_RECHECKED")||structure.objects>0&&!manifest.images.length)return hold("NATIVE_STRUCTURE_OR_ATTACHMENT_REVIEW");
+  if(view?.status!=="NATIVE_READING_EVIDENCE_RECHECKED"||inspectV6NativeDocument(view.doc,io.digestText).sha256!==structure.sha256||view.doc.revisionId!==doc.revisionId||manifest.unresolved.some(x=>!v6WorkspaceNativeLinkEvidence(doc,x))||manifest.images.some(x=>view.images[x.locator]?.status!=="PRIVATE_BYTES_RECHECKED")||structure.objects>0&&!manifest.images.length)return hold("NATIVE_STRUCTURE_OR_ATTACHMENT_REVIEW");
   // Revision index is evidence of the available API pages, not complete history.
   // Re-read every listed export; provider inaccessible revisions remain holds.
   const refs=[],checks=[];
@@ -178,6 +178,12 @@ function createV6WorkspaceDocsWriter(io,b){
   if(!v6WorkspaceDocPatchAdmitted(p)||!io.currentDrive(i.destination,spec))return null;
   return {documentId:d.id,revisionId:p.revisionId,patchSha256:io.digestText(C(p.body)),evidenceSha256:w.evidenceSha256,...(p.targetStructureSha256?{targetStructureSha256:p.targetStructureSha256}:{})};
  }
+ function review(i,spec,bytes){
+  if(!io.checkIsolation(b,spec)||i.direction!=="G2D"||i.destination.state!=="PRESENT")return null;
+  const d=io.readDrive(spec);if(d.id!==i.destination.id||d.version!==i.destination.version||d.contentSha256!==i.destination.contentSha256||io.digestBytes(bytes)!==i.source.contentSha256||!io.currentDrive(d,spec))return null;
+  const doc=io.document(d.id),plan=v6WorkspaceDocPatchPlan(doc,d.bytes,bytes,spec.profile,io.digestText);if(v6WorkspaceDocPatchAdmitted(plan))return null;
+  return {reason:v6WorkspaceNativeHoldReason(doc)};
+ }
  function prepareDispatch(i,spec,bytes){
   const p=prepare(i,spec,bytes);
   if(!p||C(p)!==C(i.nativePatch))throw Error("WORKSPACE_DOCS_PRECONDITION");
@@ -216,7 +222,7 @@ function createV6WorkspaceDocsWriter(io,b){
   if(i.nativePatch?.targetStructureSha256){const spec={path:i.path,profile:i.destination.profile,mime:"text/markdown"},live=io.readDrive(spec),doc=io.document(to.id);if(live.id!==to.id||live.version!==to.version||live.contentSha256!==to.contentSha256||doc.revisionId!==r.revisionId||!v6WorkspaceRichPatchReadback(doc,live.bytes,i.nativePatch.targetStructureSha256,io.digestText)||!io.currentDrive(live,spec))return null;}
   return {verified:true,operationKey:i.key};
  }
- return {prepare,prepareDispatch,dispatch,verifyDispatch};
+ return {prepare,review,prepareDispatch,dispatch,verifyDispatch};
 }
 
 // Composes real provider protocol implementations into the existing exchange
@@ -231,6 +237,7 @@ function createV6WorkspaceProviderExchange(S,io,b){
   ...io,nativePreservationWitness:nativeWitness,
   ...(creation?{prepareDriveCreate:(i,sp,bytes)=>creation.prepare(i,sp,bytes),supportsNewCreate:(i,bind,sp)=>io.checkIsolation(bind,sp)&&!!i.driveCreate}:{}),
   prepareNativeUpdate:(i,sp,bytes)=>docs.prepare(i,sp,bytes),
+  reviewNativeUpdate:(i,sp,bytes)=>docs.review(i,sp,bytes),
   supportsAtomicCAS:(i,bind,sp)=>i.direction==="D2G"?writer.supportsAtomicCAS(i):!!i.nativePatch&&io.checkIsolation(bind,sp),
   prepareDispatch:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.prepareDispatch(i,bytes):i.driveCreate?creation.preflight(i,sp,bytes):docs.prepareDispatch(i,sp,bytes);},
   dispatchCAS:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.dispatch(i,bytes):i.driveCreate?creation.preflight(i,sp,bytes)():docs.dispatch(i,sp,bytes);},

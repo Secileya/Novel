@@ -97,13 +97,15 @@ function v6WorkspaceRichMarkdownPlan(doc,beforeBytes,afterBytes,digest){
 }
 function v6WorkspaceDocPatchPlan(doc,before,after,profile,digest){
  const p=v6WorkspacePlainDocPlan(doc,before,after,profile);
- return p.status==="DOC_LITERAL_PATCH"||profile!=="DOC_MARKDOWN_V1"?p:v6WorkspaceRichMarkdownPlan(doc,before,after,digest);
+ if(p.status==="DOC_LITERAL_PATCH"||profile!=="DOC_MARKDOWN_V1")return p;
+ const rich=v6WorkspaceRichMarkdownPlan(doc,before,after,digest);return v6WorkspaceDocPatchAdmitted(rich)?rich:v6WorkspaceStructuredPatch(doc,before,after,digest);
 }
 function v6WorkspaceDocPatchAdmitted(p){return p?.status==="DOC_LITERAL_PATCH"||p?.status==="DOC_RICH_PATCH";}
 function v6WorkspaceRichPatchReadback(doc,bytes,expected,digest){
  if(!expected)return true;
  const x=v6WorkspaceRichDocProjection(doc,bytes);
- return !!x&&digest(v6NativeCanonical(x.structure))===expected;
+ if(x&&digest(v6NativeCanonical(x.structure))===expected)return true;
+ const z=v6WorkspaceStructuredProjection(doc,bytes);return !!z&&digest(v6NativeCanonical(z.structure))===expected;
 }
 function testV6WorkspaceRichMarkdown(){
  const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},bytes=s=>Array.from(s).flatMap(c=>{const n=c.codePointAt(0);return n<128?[n]:n<2048?[192|(n>>6),128|(n&63)]:n<65536?[224|(n>>12),128|((n>>6)&63),128|(n&63)]:[240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63)];}),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
@@ -145,5 +147,195 @@ function testV6WorkspaceRichMarkdown(){
  const send=writer.prepareDispatch(intent,spec,bytes(after));ok("rich preflight does not mutate",writes===0);send();ok("rich response sealed before readback",writes===1&&response?.revisionId==="r2"&&!receipt);
  writer=createV6WorkspaceDocsWriter(io,b);const to=read();delete to.bytes;ok("rich restart same-ID and exact style verification",writer.verifyDispatch(intent,to)?.verified===true&&writes===1);
  currentDoc=inherited;ok("rich writer rejects changed inheritance despite same export",writer.verifyDispatch(intent,to)===null&&writes===1);
+ return a;
+}
+
+
+/* Existing flat bullets and literal HTTPS hyperlinks. Exact Markdown export
+ * grammar and unchanged native topology are required; no link fetching,
+ * list creation, renumbering, table rewrite or image replacement. */
+function v6WorkspaceSafeLink(url){
+ return typeof url==="string"&&url.length<=2048&&/^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?(?:[/?#][A-Za-z0-9._~:/?#@!$&'+,;=%-]*)?$/i.test(url);
+}
+function v6WorkspaceNativeLinkEvidence(doc,entry){
+ if(entry?.kind!=="link")return false;
+ let p;try{p=JSON.parse(entry.locator);}catch(_){return false;}
+ if(!Array.isArray(p)||p.at(-1)!=="link"||p.at(-2)!=="textStyle"||p.at(-3)!=="textRun")return false;
+ let v=doc;for(const k of p){if(typeof k!=="string"||!v||!Object.prototype.hasOwnProperty.call(v,k))return false;v=v[k];}
+ return !!v&&Object.keys(v).length===1&&v6WorkspaceSafeLink(v.url);
+}
+function v6WorkspaceStructuredMarkdownModel(text){
+ if(typeof text!=="string"||!text||text.length>65536||/[\r\t\x00-\x09\x0b-\x1f\x7f\uFEFF]/.test(text)||/[\uD800-\uDFFF]/u.test(text))return null;
+ const terminal=text.endsWith("\n"),body=terminal?text.slice(0,-1):text,rows=[];
+ if(!body||body.endsWith("\n"))return null;
+ const literal=t=>!!t&&!/[\\#*_~\x60<>\[\]{}|!&]/.test(t);
+ for(const block of body.split("\n\n")){
+  const lines=block.split("\n"),bullets=lines.every(x=>x.startsWith("- "));
+  if(!bullets&&lines.length!==1)return null;
+  for(let i=0;i<lines.length;i++){
+   const line=lines[i],raw=bullets?line.slice(2):line,h=raw.match(/^(#{1,6}) (.+)$/),level=h?h[1].length:0,content=h?h[2]:raw;
+   if(!content||content.trim()!==content||bullets&&level||/^(?:[-+>] |\d+[.)] )/.test(content))return null;
+   const runs=[];let pos=0;
+   function add(t,style,url=null){
+    if(!literal(t)||style&&t.trim()!==t||url&&t.trim()!==t||runs.at(-1)?.style===style&&runs.at(-1)?.url===url)return false;
+    runs.push({text:t,style,url});return true;
+   }
+   while(pos<content.length){
+    const rest=content.slice(pos);
+    if(rest[0]==="["){
+     const m=rest.match(/^\[([^\[\]]+)\]\(([^()\s]+)\)/);
+     if(!m||!v6WorkspaceSafeLink(m[2])||!add(m[1],0,m[2]))return null;pos+=m[0].length;
+    }else if(rest[0]==="*"){
+     const m=rest.match(/^(\*{1,3})([^*]+?)\1(?!\*)/);if(!m||!add(m[2],m[1].length))return null;pos+=m[0].length;
+    }else{
+     const n=rest.search(/[\[*]/),t=n<0?rest:rest.slice(0,n);if(!add(t,0))return null;pos+=t.length;
+    }
+   }
+   rows.push({level,bullet:bullets,listStart:bullets&&i===0,runs});
+  }
+ }
+ if(!rows.some(r=>r.bullet||r.runs.some(x=>x.url)))return null;
+ return {terminal,rows};
+}
+function v6WorkspaceStructuredMarkdownRender(m){
+ return m.rows.map((r,i)=>(i?(r.bullet&&!r.listStart?"\n":"\n\n"):"")+(r.bullet?"- ":r.level?"#".repeat(r.level)+" ":"")+r.runs.map(x=>x.url?"["+x.text+"]("+x.url+")":"*".repeat(x.style)+x.text+"*".repeat(x.style)).join("")).join("")+(m.terminal?"\n":"");
+}
+function v6WorkspaceStructuredProjection(doc,bytes){
+ const C=v6NativeCanonical,eq=(x,y)=>C(x)===C(y);
+ if(!doc||typeof doc.documentId!=="string"||typeof doc.revisionId!=="string"||!doc.revisionId||doc.tabs?.length!==1||doc.tabs[0].childTabs?.length||Object.keys(doc).some(k=>!["documentId","revisionId","title","tabs","suggestionsViewMode"].includes(k)))return null;
+ const t=doc.tabs[0],dt=t.documentTab,tabId=t.tabProperties?.tabId;
+ if(!v6NativeDocsTabId(tabId)||!Array.isArray(dt?.body?.content)||Object.keys(t).some(k=>!["tabProperties","documentTab","childTabs"].includes(k))||Object.keys(dt.body).some(k=>k!=="content"))return null;
+ const allowed=["body","lists","namedStyles","documentStyle","inlineObjects","positionedObjects","headers","footers","footnotes","namedRanges"];
+ if(Object.keys(dt).some(k=>!allowed.includes(k))||["inlineObjects","positionedObjects","headers","footers","footnotes","namedRanges"].some(k=>dt[k]&&Object.keys(dt[k]).length))return null;
+ let text;try{text=v6StrictUtf8(bytes);}catch(_){return null;}
+ const model=v6WorkspaceStructuredMarkdownModel(text);if(!model||v6WorkspaceStructuredMarkdownRender(model)!==text)return null;
+ const hasSuggestions=x=>x&&typeof x==="object"&&Object.entries(x).some(([k,v])=>k.startsWith("suggested")||hasSuggestions(v));
+ if(hasSuggestions(doc))return null;
+ const rows=[],section=[],listIds=new Set();let pos=1;
+ for(const item of dt.body.content){
+  if(item.sectionBreak&&item.endIndex===1&&pos===1&&!rows.length&&!section.length){section.push(item);continue;}
+  const p=item.paragraph,ps=p?.paragraphStyle||{},named=ps.namedStyleType||"NORMAL_TEXT",target=model.rows[rows.length],bullet=ps.bullet;
+  if(!target||!p||item.startIndex!==pos||!Array.isArray(p.elements)||Object.keys(item).some(k=>!["startIndex","endIndex","paragraph"].includes(k))||Object.keys(p).some(k=>!["elements","paragraphStyle"].includes(k))||ps.direction!==undefined&&ps.direction!=="LEFT_TO_RIGHT"||!/^NORMAL_TEXT$|^HEADING_[1-6]$/.test(named))return null;
+  if(target.level!==(named==="NORMAL_TEXT"?0:Number(named.slice(-1)))||!!bullet!==target.bullet)return null;
+  const styleKeys=bullet?["namedStyleType","direction","bullet","indentStart","indentFirstLine","spaceAbove","spaceBelow"]:["namedStyleType","direction","headingId"];
+  if(Object.keys(ps).some(k=>!styleKeys.includes(k)))return null;
+  if(bullet){
+   const id=bullet.listId,def=dt.lists?.[id],level=def?.listProperties?.nestingLevels?.[0];
+   if(typeof id!=="string"||!id||bullet.nestingLevel!==undefined&&bullet.nestingLevel!==0||Object.keys(bullet).some(k=>!["listId","nestingLevel","textStyle"].includes(k))||!level||!["●","•","◦","○","▪","■","–","-"].includes(level.glyphSymbol)||level.glyphType&&level.glyphType!=="GLYPH_TYPE_UNSPECIFIED")return null;
+   if(target.listStart?listIds.has(id):rows.at(-1)?.paragraphStyle.bullet?.listId!==id)return null;
+   listIds.add(id);
+  }
+  const row={paragraphStyle:ps,runs:[],newlineStyle:null};let ended=false;
+  for(const el of p.elements){
+   const r=el.textRun,s=r?.textStyle||{},url=s.link?.url||null;
+   if(ended||!r||typeof r.content!=="string"||!r.content||el.startIndex!==pos||el.endIndex!==pos+r.content.length||Object.keys(el).some(k=>!["startIndex","endIndex","textRun"].includes(k))||Object.keys(r).some(k=>!["content","textStyle"].includes(k)))return null;
+   if(Object.keys(s).some(k=>!["bold","italic",...(url?["link","underline","foregroundColor"]:[])].includes(k))||["bold","italic","underline"].some(k=>s[k]!==undefined&&typeof s[k]!=="boolean")||s.link&&(!url||Object.keys(s.link).length!==1||!v6WorkspaceSafeLink(url)))return null;
+   const style=(s.bold===true?2:0)+(s.italic===true?1:0),nl=r.content.endsWith("\n"),part=nl?r.content.slice(0,-1):r.content;
+   if(part.includes("\n")||nl&&url||url&&style)return null;
+   if(part){
+    const prev=row.runs.at(-1);
+    if(prev?.style===style&&prev.url===url&&prev.end===pos){if(!eq(prev.explicit,s))return null;prev.text+=part;prev.end+=part.length;}
+    else row.runs.push({text:part,style,url,explicit:s,start:pos,end:pos+part.length});
+   }
+   if(nl){ended=true;row.newlineStyle=s;}pos+=r.content.length;
+  }
+  if(!ended||item.endIndex!==pos||!eq(row.runs.map(({text,style,url})=>({text,style,url})),target.runs))return null;
+  rows.push(row);
+ }
+ if(rows.length!==model.rows.length||Object.keys(dt.lists||{}).some(k=>!listIds.has(k)))return null;
+ const {body,...tabMetadata}=dt,{tabs,revisionId,documentId,...docMetadata}=doc;
+ return {model,rows,tabId,revisionId,documentId,structure:{kind:"STRUCTURED_MARKDOWN_V1",model,paragraphStyles:rows.map(x=>x.paragraphStyle),runStyles:rows.map(x=>x.runs.map(r=>r.explicit)),newlineStyles:rows.map(x=>x.newlineStyle),section,tabMetadata,tabProperties:t.tabProperties,docMetadata}};
+}
+function v6WorkspaceStructuredPatch(doc,before,after,digest){
+ const hold=reason=>({status:"HOLD",reason}),old=v6WorkspaceStructuredProjection(doc,before),C=v6NativeCanonical;
+ if(!old||typeof digest!=="function")return hold("DOC_STRUCTURED_SOURCE_NOT_EXACT");
+ let text;try{text=v6StrictUtf8(after);}catch(_){return hold("DOC_UTF8");}
+ const target=v6WorkspaceStructuredMarkdownModel(text);
+ if(!target||v6WorkspaceStructuredMarkdownRender(target)!==text||target.terminal!==old.model.terminal||target.rows.length!==old.rows.length)return hold("DOC_STRUCTURED_TOPOLOGY_REVIEW");
+ const requests=[];
+ for(let pi=old.rows.length-1;pi>=0;pi--){
+  const a=old.model.rows[pi],b=target.rows[pi],row=old.rows[pi];
+  if(a.level!==b.level||a.bullet!==b.bullet||a.listStart!==b.listStart||a.runs.length!==b.runs.length)return hold("DOC_STRUCTURED_TOPOLOGY_REVIEW");
+  for(let ri=a.runs.length-1;ri>=0;ri--){
+   const x=row.runs[ri],y=b.runs[ri];
+   if(x.style!==y.style||x.url!==y.url)return hold("DOC_STRUCTURED_STYLE_OR_LINK_REVIEW");
+   if(x.text===y.text)continue;
+   const u=Array.from(x.text),v=Array.from(y.text);let l=0,r=0;
+   while(l<u.length&&l<v.length&&u[l]===v[l])l++;
+   while(r<u.length-l&&r<v.length-l&&u[u.length-1-r]===v[v.length-1-r])r++;
+   // Both anchors prevent edits at list/paragraph/link boundaries.
+   if(!l||!r)return hold("DOC_STRUCTURED_INTERIOR_ANCHORS_REQUIRED");
+   const start=x.start+u.slice(0,l).join("").length,end=x.end-u.slice(u.length-r).join("").length,insert=v.slice(l,v.length-r).join("");
+   if(x.url&&(!Object.hasOwn(x.explicit,"underline")||!x.explicit.foregroundColor?.color?.rgbColor))return hold("DOC_LINK_EXPLICIT_COLOR_REQUIRED");
+   if(end>start)requests.push({deleteContentRange:{range:{startIndex:start,endIndex:end,tabId:old.tabId}}});
+   if(insert){
+    requests.push({insertText:{location:{index:start,tabId:old.tabId},text:insert}});
+    // Docs setting link can change foreground color and underline; supply
+    // the exact original values in the same request. Never change a URL.
+    requests.push({updateTextStyle:{range:{startIndex:start,endIndex:start+insert.length,tabId:old.tabId},textStyle:x.explicit,fields:x.url?"bold,italic,link,underline,foregroundColor":"bold,italic"}});
+   }
+  }
+ }
+ if(!requests.length||requests.length>90)return hold("DOC_STRUCTURED_NO_CHANGE_OR_LIMIT");
+ const targetStructureSha256=digest(C({...old.structure,model:target}));
+ if(!/^[a-f0-9]{64}$/.test(targetStructureSha256||""))return hold("DOC_STRUCTURED_DIGEST");
+ return {status:"DOC_RICH_PATCH",documentId:old.documentId,revisionId:old.revisionId,tabId:old.tabId,targetStructureSha256,body:{writeControl:{requiredRevisionId:old.revisionId},requests}};
+}
+function v6WorkspaceNativeHoldReason(doc){
+ if(!doc?.tabs?.length)return "DOC_NATIVE_STRUCTURE_REVIEW";
+ const counts={table:0,image:0,attachment:0,list:0,link:0,suggestion:0,other:0};let n=0;
+ function walk(x,depth){
+  if(++n>500000||depth>100){counts.other++;return;}
+  if(!x||typeof x!=="object")return;
+  for(const [k,v] of Object.entries(x)){
+   if(k==="table")counts.table++;
+   if(k==="inlineObjectElement"||k==="imageProperties")counts.image++;
+   if(["richLink","person","linkedContentReference","embeddedDrawingProperties","drawingProperties","equation"].includes(k))counts.attachment++;
+   if(k==="bullet")counts.list++;
+   if(k==="link")counts.link++;
+   if(k.startsWith("suggested"))counts.suggestion++;
+   walk(v,depth+1);
+  }
+ }
+ walk(doc,0);
+ return counts.suggestion?"DOC_NATIVE_SUGGESTION_REVIEW":counts.attachment?"DOC_NATIVE_ATTACHMENT_REVIEW":counts.image?"DOC_NATIVE_IMAGE_REVIEW":counts.table?"DOC_NATIVE_TABLE_REVIEW":counts.list?"DOC_NATIVE_LIST_REVIEW":counts.link?"DOC_NATIVE_LINK_REVIEW":"DOC_NATIVE_STRUCTURE_REVIEW";
+}
+function testV6WorkspaceStructuredMarkdown(){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n);},C=v6NativeCanonical,enc=s=>Array.from(s).flatMap(c=>{const n=c.codePointAt(0);return n<128?[n]:n<2048?[192|(n>>6),128|(n&63)]:n<65536?[224|(n>>12),128|((n>>6)&63),128|(n&63)]:[240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63)];}),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const before="A [chapter](https://example.invalid/a) here\n\n- First item\n- Second item\n",after="A [chaptor](https://example.invalid/a) here\n\n- First text item\n- Second item\n";
+ function doc(text,revisionId="r1"){
+  const m=v6WorkspaceStructuredMarkdownModel(text);let i=1;
+  const content=m.rows.map(p=>{const startIndex=i,els=p.runs.map(r=>{const startIndex=i;i+=r.text.length;return {startIndex,endIndex:i,textRun:{content:r.text,textStyle:{...(r.style&2?{bold:true}:{}),...(r.style&1?{italic:true}:{}),...(r.url?{link:{url:r.url},underline:true,foregroundColor:{color:{rgbColor:{blue:1}}}}:{})}}};});
+   els.push({startIndex:i,endIndex:++i,textRun:{content:"\n",textStyle:{}}});return {startIndex,endIndex:i,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT",direction:"LEFT_TO_RIGHT",...(p.bullet?{bullet:{listId:"l",nestingLevel:0},indentStart:{magnitude:36,unit:"PT"}}:{})},elements:els}};
+  });return {documentId:"doc",revisionId,title:"Synthetic",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content},lists:{l:{listProperties:{nestingLevels:[{glyphSymbol:"•",glyphFormat:"%0"}]}}}}}]};
+ }
+ const d=doc(before),p=v6WorkspaceDocPatchPlan(d,enc(before),enc(after),"DOC_MARKDOWN_V1",digest);
+ ok("exact canonical flat list and hyperlink projection",!!v6WorkspaceStructuredProjection(d,enc(before)));
+ ok("safe interior edits in link label and list text through main planner",p.status==="DOC_RICH_PATCH"&&p.body.requests.length>2&&p.body.writeControl.requiredRevisionId==="r1");
+ ok("link update explicitly preserves underline and color",p.body.requests.some(x=>x.updateTextStyle?.textStyle.link?.url==="https://example.invalid/a"&&x.updateTextStyle.fields.includes("foregroundColor")&&x.updateTextStyle.textStyle.underline===true));
+ ok("no structural mutation requests",p.body.requests.every(r=>r.deleteContentRange||r.insertText||r.updateTextStyle));
+ ok("exact structured readback",v6WorkspaceRichPatchReadback(doc(after,"r2"),enc(after),p.targetStructureSha256,digest));
+ const bad=doc(after,"r2");bad.tabs[0].documentTab.lists.l.listProperties.nestingLevels[0].glyphSymbol="○";
+ ok("same Markdown but changed list glyph rejected",!v6WorkspaceRichPatchReadback(bad,enc(after),p.targetStructureSha256,digest));
+ const link=doc(after,"r2");link.tabs[0].documentTab.body.content[0].paragraph.elements[1].textRun.textStyle.underline=false;
+ ok("same Markdown but changed link formatting rejected",!v6WorkspaceRichPatchReadback(link,enc(after),p.targetStructureSha256,digest));
+ ok("URL change held",v6WorkspaceStructuredPatch(d,enc(before),enc(after.replace("/a)","/b)")),digest).reason==="DOC_STRUCTURED_STYLE_OR_LINK_REVIEW");
+ ok("list topology change held",v6WorkspaceStructuredPatch(d,enc(before),enc(after+"- Third item\n"),digest).status==="HOLD");
+ ok("boundary edit held",v6WorkspaceStructuredPatch(d,enc(before),enc(before.replace("chapter","chapters")),digest).reason==="DOC_STRUCTURED_INTERIOR_ANCHORS_REQUIRED");
+ ok("nested or numbered list remains held",!v6WorkspaceStructuredMarkdownModel("1. First\n2. Second\n")&&!v6WorkspaceStructuredMarkdownModel("- First\n  - Nested\n"));
+ const suggest=doc(before);suggest.tabs[0].documentTab.body.content[0].paragraph.elements[0].suggestedInsertionIds=["x"];ok("suggestions held",!v6WorkspaceStructuredProjection(suggest,enc(before)));
+ ok("strict safe link grammar",v6WorkspaceSafeLink("https://example.invalid/a?x=1&y=2")&&!v6WorkspaceSafeLink("javascript:alert(1)")&&!v6WorkspaceSafeLink("https://user:pw@example.invalid/"));
+ const manifest={kind:"link",locator:JSON.stringify(["tabs","0","documentTab","body","content","0","paragraph","elements","1","textRun","textStyle","link"])};
+ ok("ordinary external text link is structural evidence, never fetched",v6WorkspaceNativeLinkEvidence(d,manifest)&&!v6WorkspaceNativeLinkEvidence(d,{...manifest,kind:"richLink"}));
+ ok("table image attachment distinct holds",v6WorkspaceNativeHoldReason({tabs:[{table:{}}]})==="DOC_NATIVE_TABLE_REVIEW"&&v6WorkspaceNativeHoldReason({tabs:[{inlineObjectElement:{}}]})==="DOC_NATIVE_IMAGE_REVIEW"&&v6WorkspaceNativeHoldReason({tabs:[{richLink:{}}]})==="DOC_NATIVE_ATTACHMENT_REVIEW");
+ // Exercise real revision-bound writer protocol with mock Docs provider.
+ const sp={path:"小說/測試/list.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"},db=x=>digest(v6StrictUtf8(x)),b={mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false};let text=before,live=d,version="1",response=null,receipt=null,writes=0;
+ const read=()=>({id:"doc",state:"PRESENT",verified:true,path:sp.path,profile:sp.profile,parentId:"parent",version,contentSha256:db(enc(text)),bytes:enc(text)});
+ const io={staged:true,readDrive:read,document:()=>live,digestText:digest,digestBytes:db,checkIsolation:()=>true,currentDrive:o=>o.id==="doc"&&o.version===version,nativePreservationWitness:(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:sp.profile,exportSha256:o.contentSha256,evidenceSha256:"b".repeat(64),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true}),batchUpdate:(id,body)=>{if(id!=="doc"||C(body)!==C(p.body))throw Error("patch");writes++;text=after;live=doc(after,"r2");version="2";return {documentId:id,writeControl:{requiredRevisionId:"r2"}};},recordResponse:r=>{response=r;},readResponse:()=>response,recordDispatch:r=>{receipt=r;},readDispatch:()=>receipt};
+ let w=createV6WorkspaceDocsWriter(io,b),destination=read();delete destination.bytes;const intent={key:"a".repeat(64),direction:"G2D",action:"G2D_UPDATE_CANDIDATE",path:sp.path,source:{contentSha256:db(enc(after))},destination};intent.nativePatch=w.prepare(intent,sp,enc(after));
+ ok("structured patch through actual writer",intent.nativePatch?.targetStructureSha256===p.targetStructureSha256);
+ const send=w.prepareDispatch(intent,sp,enc(after));ok("structured preflight mutation free",!writes);send();w=createV6WorkspaceDocsWriter(io,b);const to=read();delete to.bytes;
+ ok("structured response recovery and readback",w.verifyDispatch(intent,to)?.verified===true&&writes===1);
+ live=bad;ok("writer rejects list divergence after response",w.verifyDispatch(intent,to)===null&&writes===1);
  return a;
 }

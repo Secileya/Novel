@@ -170,7 +170,20 @@ function createV6WorkspaceExchange(core,io){
     }else{
      // Existing Docs only, via an explicitly prepared, version-bound patch.
      const patch=io.prepareNativeUpdate?.(intent,spec,from.bytes,binding);
-     if(!patch||patch.documentId!==to.id||typeof patch.revisionId!=="string"||!patch.revisionId||!H(patch.patchSha256)||!H(patch.evidenceSha256))return hold("NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
+     if(!patch||patch.documentId!==to.id||typeof patch.revisionId!=="string"||!patch.revisionId||!H(patch.patchSha256)||!H(patch.evidenceSha256)){
+      const review=io.staged===true&&to.state==="PRESENT"?io.reviewNativeUpdate?.(intent,spec,from.bytes):null;
+      if(!review||!/^DOC_NATIVE_[A-Z_]+_REVIEW$/.test(review.reason||""))return hold("NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
+      // Preserve both exported representations even when native evidence is
+      // incomplete. Do not confuse that with an exact native original.
+      const k2=io.digestText(C(["NATIVE_REVERSE_HOLD",k,clean(obs.d),clean(obs.g)])),prior=row?.nativeReverseHold,w=io.nativePreservationWitness?.(spec,clean(obs.d));
+      const nativeEvidenceSha256=w?.verified===true&&w.sourceId===obs.d.id&&w.sourceVersion===obs.d.version&&w.profile===spec.profile&&w.exportSha256===obs.d.contentSha256&&H(w.evidenceSha256)&&w.nativeOriginalVerified===true&&w.structureVerified===true&&w.attachmentsVerified===true&&w.revisionCoverageDocumented===true?w.evidenceSha256:null;
+      const saved=prior?.key===k2?io.verifyPreserved?.(k2,obs.d,obs.g):io.preserveBoth(k2,obs.d,obs.g);
+      if(!saved?.verified||saved.key!==k2||saved.driveSha256!==obs.d.contentSha256||saved.gitSha256!==obs.g.contentSha256)return hold("NATIVE_REVERSE_PRESERVATION_UNVERIFIED");
+      const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
+      const r={kind:"NATIVE_REVERSE_HOLD",key:k2,drive:clean(obs.d),git:clean(obs.g),reason:review.reason,nativeEvidenceSha256,nativeOriginalVerified:!!nativeEvidenceSha256};
+      if(!prior||C(prior)!==C(r))persist({...row,bindingKey:k,baseline:row?.baseline||null,nativeReverseHold:r},r);
+      return result("NATIVE_REVERSE_HELD_WITH_PRIVATE_VERSIONS",{reason:review.reason,nativeOriginalVerified:!!nativeEvidenceSha256});
+     }
      intent.nativePatch=patch;
     }
    }
@@ -249,6 +262,10 @@ function testV6WorkspaceExchange(S){
  f=staged();f.run();f.io.prepareDispatch=()=>{throw Error("preflight quota")};ok("preflight quota does not record pending",fails(()=>f.run())&&f.writes===0);f.io.prepareDispatch=(i,bytes)=>()=>f.io.dispatchCAS(i,bytes);ok("preflight retry resumes exact prepared state",f.run().status==="ISOLATED_DISPATCH_RECORDED"&&f.writes===1);
  f=staged();f.run();f.preserved.clear();ok("missing private snapshots never reconstructed as proof",f.run().reason==="PREWRITE_PRESERVATION_UNVERIFIED"&&f.writes===0);
  f=staged();f.run();f.crash=true;ok("staged lost dispatch response preserved",fails(()=>f.run())&&f.writes===1);f.restart();ok("staged lost response reconciled",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
+ const sp={...spec,profile:"DOC_MARKDOWN_V1"},witness=(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:sp.profile,exportSha256:o.contentSha256,evidenceSha256:"a".repeat(64),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
+ f=fixture();f.io.staged=true;f.io.verifyPreserved=(key,d,g)=>f.preserved.get(key);f.io.reviewNativeUpdate=()=>({reason:"DOC_NATIVE_TABLE_REVIEW"});f.io.nativePreservationWitness=witness;f.run(sp);f.gBytes=[8];f.commits++;
+ ok("unsupported native reverse preserves both with verified original evidence",f.run(sp).status==="NATIVE_REVERSE_HELD_WITH_PRIVATE_VERSIONS"&&f.preserved.size===1&&f.writes===0);f.restart();ok("native hold replay verifies existing snapshots without another write",f.run(sp).nativeOriginalVerified===true&&f.preserved.size===1&&f.writes===0);
+ f.io.nativePreservationWitness=()=>null;ok("missing native evidence explicitly distinguished from exact representations",f.run(sp).nativeOriginalVerified===false&&f.writes===0);f.preserved.clear();ok("native held versions cannot be silently reconstructed",f.run(sp).reason==="NATIVE_REVERSE_PRESERVATION_UNVERIFIED");
  return tests;
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceReadBridge,buildV6WorkspaceExchangeJournal,createV6WorkspaceExchange,testV6WorkspaceExchange};
