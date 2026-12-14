@@ -1,6 +1,6 @@
 # Novel Sync V6｜統一工作區重構：現行工程接手入口
 
-更新：2026-12-14。工程規則，非小說 Canon。
+更新：2026-12-15。工程規則，非小說 Canon。
 
 **舊 S3 已被作者新目標取代，禁止繼續舊待辦。** 先讀 main 的 [唯一永久入口 SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) → [現行 CURRENT / 完整新總目標](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)，再讀 [統一讀寫入口與路由](https://github.com/Secileya/Novel/blob/main/小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md) 及本分支 [台帳](release_blockers_20261213.json) 的 workspaceRebase、handoff.activeStep、executionMode.next。新進 AI 不依賴聊天摘要。舊版本文件、MODULE_MAP、B01–B12 是待重用證據，不是現行施工清單。
 
@@ -11,9 +11,9 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方現行控制台及本台帳 workPackages、executionMode.next 為準。最新已驗源碼 `6c6b178d62f0448f37ac65fe92da0fce0f344606`，CI 49324186962 offline及family-chain均成功，52模組2451檢查；家庭Git生成阻塞已在固定main修復，Drive與AI驗收尚未通過。未正式部署/雲端雙向驗收。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方控制台、台帳 workPackages 與 executionMode.next 為準。本批候選源碼 `44832eeff94ab6a22888fd659f6cfae974e4509e`；2513整合離線檢查通過（53模組，CI 49330549488 offline）；[最新整合CI](https://github.com/Secileya/Novel/actions/runs/49330549488) offline success，family-chain success。 家庭Git生成阻塞已修復；未正式部署/雲端雙向驗收。
 
-**唯一下一動作：** U1/U2：W1已新增並接入owner-sealed隔離fixture fence、合成內容限制、原生copy專用唯讀入口、同一ScriptLock內的分批原生保全/證據/transfer及雙向exchange runner；52模組2451離線檢查通過。優先實作可執行的安全bootstrap（獨立合成根/資料夾/原生Docs/validation ref、建立意圖/精確讀回、owner grant與CREATED_AND_READ_BACK密封收據），補runner整體與失敗恢復測試、實際雲端呼叫預算；其後新native、rich Markdown及原始格式反向CAS，不能安全處理保留原件與衝突。W2自動接管及W3批次整治/活動引用/歷史固定入口並行；不逐條人工審核。家庭分卷已以既有驗證過的publisher三檔範圍修復main競爭問題，29卷+導航+267索引、5歷史卷於固定main完整Git驗證通過；Drive閱讀與真實AI驗收仍未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。
+**唯一下一動作：** U1/U2：W1 已實作可恢復 owner 授權→私有安裝→獨立合成資料夾/Docs/validation ref→建立及讀回收據→runner 的初始化接合；資料夾預留ID安全重放，原生Docs不支援預留ID且不確定建立/寫入禁止盲重試，撤銷/半完成密封阻擋寫入。2513整合離線檢查通過（53模組，CI 49330549488 offline）。接續完成整體GAS runner的端到端故障注入、真實呼叫預算與自動雙向驗收場景（同ID、D2G/G2D、衝突/重跑），接合新native建立、rich Markdown與原始格式反向CAS，不能安全處理保留原件與衝突。W2工作區自動接管及W3批次整治/活動引用/歷史入口可並行；不逐條人工審核。家庭Git分卷生成已修復且固定main完整驗證通過；Drive閱讀及真實AI驗收未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。
 
 ### 自動化優先與接手責任
 - 數千檔、引用與測試是程式批次資料規模，不是人工待辦。先寫可重跑工具、同因同類批次修正、只深入真正語義/權限/完整性例外。不得為歷史連結數清零阻塞同步引擎；活動缺漏及不明差異仍須在受影響遷移及最終驗收前解決或有合法可追溯處置。
@@ -21,7 +21,7 @@
 - 不開V7、不復舊S3、不造平行交接、不盲改/刪/公開、不提前切換。真正帳號權限操作集中最後。詳見 main CURRENT 與 `workspaceRebase.executionProtocol`。
 
 ### 現行四階段與七個交付包
-- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：owner-sealed fixture runner已接線；尚需可執行bootstrap與建立收據、runner實際端到端回歸、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
+- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：owner初始化與持久bootstrap/runner已接合；尚需runner整體端到端回歸、預算與雙向驗收場景、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
 - W2｜工作區自動管理（U2；PARTIAL）：自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴。退出：可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定。
 - W3｜GitHub與Drive批次整治工具（U1/U2；PARTIAL）：舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊。退出：以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置。
 - W4｜真實雲端隔離驗收（U3；NOT_PASSED）：原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓。退出：真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動。
@@ -33,6 +33,19 @@
 - U2｜V6 核心重構與遷移工具：工作區直接相對路徑、ID/基線/CAS、可寫鏡像、原件/衍生隔離、格式、新作自動納管、全域例外、索引/通知、重負載及連結重寫均有實作；完成真實資料的離線/隔離回歸及對舊模組/測試的保留重構退役矩陣，不以既有數量為目標。
 - U3｜受控整理 GitHub 與遷移 Drive，端到端驗收：以最新 main/Drive 差分、明確授權、備份、dry-run、分批CAS及可回滾執行；逐項核驗正文、原件、圖片、歷史、索引、連結、讀寫與雙向同步；在同一隔離 V6 專案進行真實測試；舊鏡像和V3保留至安全切換。
 - U4｜正式發布、一次原地部署、驗收切換：實際 main 必需工程源碼與發布清冊核驗、同一 GAS 原地更新與讀回、全部適用安全/全庫/閱讀/家庭閘門及實際延遲、重跑與恢復通過，才切換排程、停用舊路；所有未解釋差異為零，例外可追溯，無需作者日常搬檔分類。
+
+### 可恢復初始化（候選操作契約；不是現在的部署指令）
+- 最終由作者在同一獨立、停用的 V6 Apps Script 專案提供必要 OAuth 與 repo token（不貼到對話、repo、log；隔離Git ref寫入需適用Contents權限，程式不寫main）。執行 `novelV6AuthorizeAndInitializeWorkspace()`，明確建立一次 owner request；自動取 script ID 與 run ID，無需填 folder/document ID。普通排程、一般安裝函式不自動建立此授權。
+- `novelV6WorkspaceInitialize()` 為可重跑的有界入口，每次最多8步、按時間與各provider預算停止；`novelV6WorkspaceInitializeStep()` 逐步診斷。沿用 existing install layout→base→native→reading→READY（停用）；精確核對配置及各階段pin，不重新建同一資料夾或跳過封存初始化。每個服務步驟自取ScriptLock，不持外層鎖呼叫另一加鎖函式。
+- `novelV6WorkspaceBootstrapStep()` 釘main公開父提交與合成路徑缺席證據；分步預留三個新資料夾ID、建立獨立合成根/小說/測試及唯一合成原生Docs，標籤和revision CAS填入固定文字，再建立限定validation ref，逐次讀回。完整建立意圖、已讀回ID、初始version/revision/hash、grant與證據密封都存在Script Properties；最後READY才允許runner。真正native create或fill回應不明且無收據時停止並保留現況，不盲重建、不清空、不以同文當作我方寫入成功。資料夾可用同一預留ID重放；不使用預留ID建立native Docs。撤銷、控制變更、非唯一、移動、共享或任意ID均拒絕。
+- READY_DISABLED只代表初始化完成；其後 `novelV6WorkspaceFixtureStep()` 執行保全與隔離交換，不代表W4通過或正式啟用。自動雙向場景、完整GAS故障注入/配額與正式新文件能力仍須完成。這些入口均尚未在作者GAS執行；不要現在安裝或重複授權。
+
+## 歷史批次證據｜W1 持久化初始化與可恢復建立（2026-12-15 台灣）
+- 串流中斷前實際已提交 `27d3e87495ff9509b1e147daccda32a5043a2712`，CI 49326303143 offline及family-chain成功、53模組2480檢查、29 bootstrap焦點測試；已讀回該提交，未重做或遺失。
+- 接續實際提交 `35bc294182dffc95c2928c1ef8e8042ed14a3100`：整合原有private install各階段到fixture bootstrap；runner只接受與已完成checkpoint相符的owner grant/evidence，撤銷/變更停止；pending recovery先行、純hold/noop不重複保全，immutable Git commit/tree快取而live ref不快取，runner回傳logicalCalls。CI 49329983842 offline與family-chain均成功、2499檢查。
+- `7c174e6e94a2ee37ad1243095532aff1dace83f3`：預留3 folder IDs，同ID安全重放，原生建立不確定停止；接受官方Docs預設LEFT_TO_RIGHT方向但仍拒絕其他明示格式。Google官方文件核對 https://developers.google.com/workspace/drive/api/guides/create-file 及 https://developers.google.com/workspace/docs/api/how-tos/field-masks 。CI 49330291111 offline成功2506，family-chain已輸出固定main 6d296ead的精確家庭生成證據，但後續源碼推送取消該job，不稱整個job通過。
+- `44832eeff94ab6a22888fd659f6cfae974e4509e`：新增明確owner一次授權入口、重跑沿用舊request、撤銷不重設、遺失request而舊fixture存在不新建。實際焦點34 bootstrap、13 init、7 authorize、6 runner stage，provider 19（含2預設/非預設方向）。本批候選源碼 `44832eeff94ab6a22888fd659f6cfae974e4509e`；2513整合離線檢查通過（53模組，CI 49330549488 offline）；[最新整合CI](https://github.com/Secileya/Novel/actions/runs/49330549488) offline success，family-chain success。
+- 尚缺完整GAS provider runner端到端模擬與真實雲端預算/回復、受控合成雙向場景及新native/rich/raw反向能力。無GAS部署、雲端操作、正式工作區遷移或舊排程修改。
 
 ## 歷史批次證據｜U1 實際施工（2026-12-14）
 - 固定 main `180b62d672d43b0fcbc5acef1e7fec3cb5b1c241` 完整未截斷樹5536 blobs；舊5503基線差分新增33、修改78、刪除0。122原生來源封存、153工程證據共275個候選搬移；66混合資料待審；185組相同非空小說blob（370檔）只標記，無自動刪除。零候選目標碰撞是此方案初步結果，非最終遷移授權。

@@ -3200,10 +3200,10 @@
     ]
   },
   "executionMode": {
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 isolated fixture bootstrap and end-to-end runner verification; W2/W3 automation; family Git generation fixed, live reading pending",
-    "next": "U1/U2：W1已新增並接入owner-sealed隔離fixture fence、合成內容限制、原生copy專用唯讀入口、同一ScriptLock內的分批原生保全/證據/transfer及雙向exchange runner；52模組2451離線檢查通過。優先實作可執行的安全bootstrap（獨立合成根/資料夾/原生Docs/validation ref、建立意圖/精確讀回、owner grant與CREATED_AND_READ_BACK密封收據），補runner整體與失敗恢復測試、實際雲端呼叫預算；其後新native、rich Markdown及原始格式反向CAS，不能安全處理保留原件與衝突。W2自動接管及W3批次整治/活動引用/歷史固定入口並行；不逐條人工審核。家庭分卷已以既有驗證過的publisher三檔範圍修復main競爭問題，29卷+導航+267索引、5歷史卷於固定main完整Git驗證通過；Drive閱讀與真實AI驗收仍未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。"
+    "focus": "U1/U2 W1 recoverable initialization implemented; integrated GAS runner failure/latency and automated bidirectional acceptance scenarios, new native/rich/raw; W2/W3",
+    "next": "U1/U2：W1 已實作可恢復 owner 授權→私有安裝→獨立合成資料夾/Docs/validation ref→建立及讀回收據→runner 的初始化接合；資料夾預留ID安全重放，原生Docs不支援預留ID且不確定建立/寫入禁止盲重試，撤銷/半完成密封阻擋寫入。2513整合離線檢查通過（53模組，CI 49330549488 offline）。接續完成整體GAS runner的端到端故障注入、真實呼叫預算與自動雙向驗收場景（同ID、D2G/G2D、衝突/重跑），接合新native建立、rich Markdown與原始格式反向CAS，不能安全處理保留原件與衝突。W2工作區自動接管及W3批次整治/活動引用/歷史入口可並行；不逐條人工審核。家庭Git分卷生成已修復且固定main完整驗證通過；Drive閱讀及真實AI驗收未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3948,6 +3948,90 @@
           "latestCheckedMain": "1a7877b1c00c9d137c61a230af17efbb98bbb718",
           "familyDeltaAfterVerified": [],
           "driveVerified": false
+        },
+        "workspaceBootstrap": {
+          "date": "2026-12-15",
+          "commits": [
+            "27d3e87495ff9509b1e147daccda32a5043a2712",
+            "35bc294182dffc95c2928c1ef8e8042ed14a3100",
+            "7c174e6e94a2ee37ad1243095532aff1dace83f3",
+            "44832eeff94ab6a22888fd659f6cfae974e4509e"
+          ],
+          "entry": "novelV6AuthorizeAndInitializeWorkspace",
+          "resume": "novelV6WorkspaceInitialize",
+          "step": "novelV6WorkspaceInitializeStep",
+          "bootstrap": "novelV6WorkspaceBootstrapStep",
+          "runner": "novelV6WorkspaceFixtureStep",
+          "tests": {
+            "bootstrap": 34,
+            "initialize": 13,
+            "authorization": 7,
+            "runnerStage": 6,
+            "provider": 19,
+            "modules": 53,
+            "verifiedPriorRuns": [
+              {
+                "run": 49326303143,
+                "checks": 2480,
+                "offline": "success",
+                "family": "success"
+              },
+              {
+                "run": 49329983842,
+                "checks": 2499,
+                "offline": "success",
+                "family": "success"
+              },
+              {
+                "run": 49330291111,
+                "checks": 2506,
+                "offline": "success",
+                "family": "cancelled_after_exact_generation_audit"
+              }
+            ],
+            "latest": {
+              "run": 49330549488,
+              "offline": {
+                "job": 151798418806,
+                "status": "completed",
+                "conclusion": "success",
+                "checks": 2513
+              },
+              "family": {
+                "job": 151798418386,
+                "status": "completed",
+                "conclusion": "success",
+                "audit": {
+                  "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+                  "commit": "6d296ead2a92521c5981003a31f0d98776cd4891",
+                  "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+                  "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+                  "masterBytes": 1653365,
+                  "volumes": 29,
+                  "generatedFiles": 30,
+                  "indexFiles": 267,
+                  "historicalVolumesUnchanged": 5,
+                  "indexBlob": "f1774663ea73c25c7cba6758762d0af674f96ae6",
+                  "maxVolumeBytes": 68510
+                }
+              }
+            }
+          },
+          "capabilities": [
+            "explicit one-time owner input generated from script ID/run ID, safe private install reuse",
+            "durable reserved folder create recovery; tagged native create observation; revision CAS seed; exact validation ref; seal binding current state",
+            "partial/changed/revoked grant stops provider; pending reconciliation first; skip needless native prep; cache immutable Git metadata only; logical call counts"
+          ],
+          "limits": [
+            "no live GAS deployment/execution or owner OAuth grant",
+            "no end-to-end live provider runner or real budgets",
+            "native create/fill ambiguous without recoverable receipt stops, no blind repeat",
+            "new production native/rich/raw G2D and W2/W3 remain"
+          ],
+          "references": [
+            "https://developers.google.com/workspace/drive/api/guides/create-file",
+            "https://developers.google.com/workspace/docs/api/how-tos/field-masks"
+          ]
         }
       }
     },
@@ -4638,8 +4722,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試",
-        "remaining": "可執行owner封存bootstrap與原生建立讀回收據、runner端到端回歸與真實預算、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime及授權、真實雲端驗收",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試",
+        "remaining": "整體GAS runner端到端故障注入、真實呼叫預算/延遲、合成雙向自動驗收場景、rich Markdown與正式新native建立、原始格式反向安全更新、正式工作區runtime及授權、真實雲端驗收",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
