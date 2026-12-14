@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 rich same-ID roundtrip wired to paused GAS candidate + native evidence; W2 direct private metadata pairing/catalog + Git tree delta; next scope/inventory-to-executor, wider native preservation, W3 batch deltas",
-    "next": "U1/U2：本批已把新作合成rich Markdown同ID雙向場景及native copy/structure/revision/transfer保全接入停用GAS候選runner（實際雲端尚未執行），六階段模擬雙向修訂/重跑及丟失回應、格式變動、證據不足拒寫均通過；新增正式相對路徑的私人metadata配對及Git subtree差分快取、可重跑清冊。下一批優先W2：接合全Drive與共享可見範圍增量清冊、範圍撤銷與外部例外、以私有持久佇列把direct pair候選接到安全readback/共同基線/受控建目錄與雙向writer（不得只按metadata認定相等或授權）；同時W1擴充清單/表格/連結/內嵌圖與附件原件保全、對不支援結構明確hold，完善真實provider驗收入口及配額/延遲回歸；RAW同ID反向覆寫仍禁用，保留雙版本，除非取得可靠原子條件及實證。並行W3以最新main差分推進批次整治、活動引用及歷史導航，不復工舊S3或auto02常態路由。真實GAS/Drive/W4、W5遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
+    "focus": "U1/U2 W2 durable private decision queue + pinned byte reader + cross-scope exception census; W3 actual changed-text scan and exact rollback regression; next bounded coordinator and isolated executor",
+    "next": "U1/U2：本批W2已實作停用GAS候選私人決策佇列與live reader（實際雲端未執行），direct pair經身分/祖先/ACL/版本/Git pin及bytes核對後才建立表示共同基線；單邊/雙邊改動、撤銷/移動/缺父層/重試均可持久區分，不授權寫入。跨user/visible/shared census持久例外清冊按ID去重、分組分頁及代際保留已接合；18共享drive合成測試非實際盤點。W3已把最新main差分掃描與引用錨點按需讀取接入CI。下一批優先W2有界可恢復的停用階段協調器（metadata census→pair→exception→decision queue），將授權根/政策變更的保守review做成可批次核准/重驗而非逐檔操作；安全接上隔離queued writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，不把舊讀回收據當新寫入授權。再完善索引閱讀通知、配額與積壓；W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4292,6 +4292,167 @@
             "sourceWrites": 0
           },
           "limits": "metadata-only private planning, no publication, no source writes, no automatic delete/move, private user inventory must be complete/fresh, shared census independent not paired, no live GAS invocation. Fixed runtime exclusion array-to-Set and honest outside-or-untraversed count."
+        },
+        "workspaceDecisionQueue": {
+          "date": "2026-12-15",
+          "commits": [
+            "331430f44b73c3ff2e69c2000aaf0a8a69997ff2",
+            "9e72873561e2f3c4e2f1dfaf1091fcb29cd8d262",
+            "0b12ad588d022118601352e83c4333fd76d44edb",
+            "528ffcaa87d653d36b86a0d840523340fe3293ae"
+          ],
+          "ci": {
+            "run": 49352160001,
+            "offlineJob": 151876086962,
+            "offline": "success",
+            "familyJob": 151876087737,
+            "family": "success",
+            "modules": 60,
+            "totalWithAdapters": 2684,
+            "workspaceDecisionQueue": 21,
+            "workspaceQueueReader": 14,
+            "workspaceExceptionCatalog": 11,
+            "familyProof": {
+              "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+              "commit": "29ac3bcbef753d001d972ac4cf807e9c6dab994c",
+              "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "masterBytes": 1653365,
+              "volumes": 29,
+              "generatedFiles": 30,
+              "indexFiles": 267,
+              "historicalVolumesUnchanged": 5,
+              "indexBlob": "f1774663ea73c25c7cba6758762d0af674f96ae6",
+              "maxVolumeBytes": 68510
+            }
+          },
+          "entrypoints": [
+            "novelV6AuthorizeWorkspacePrivateRead",
+            "novelV6WorkspaceDecisionQueueStep"
+          ],
+          "evidence": "durable private sharded decision state; live reader adapter pinned Git commit/blob/mode/hash and Drive ID/parent/name/version/ACL/bytes; exact two-sided representation baseline only; holds for conflict, missing parent, withdrawal, policy or identity change; sticky review survives withdrawal/reappearance; retry due/cap; verified same-owner transfer checkpoint exclusion prevents self-generated churn",
+          "limits": "paused candidate, mock provider tests only, one read per invocation, no source writes or dispatch, no stored source payload, separate explicit owner root grant required; policy review needs bulk reconciliation; executor must reobserve"
+        },
+        "workspaceExceptionCatalog": {
+          "date": "2026-12-15",
+          "commit": "3580e7ccbff1c774611946058c63a7f960bf0890",
+          "ciRun": 49352160001,
+          "tests": 11,
+          "entrypoint": "novelV6WorkspaceExceptionCatalogStep",
+          "fixture": "18 synthetic shared drives; bounded groups <=16, 16 shards, pinned paginated cursor; includes user, visible, member and retired scopes",
+          "evidence": "stable ID dedup, cross-group conflicts, direct hints/root/outside/held/unclassified, stale pair, shared/unknown/shortcuts/technical tags; new generation retains old rows, changed pin/control refuses stale cursor",
+          "limits": "no real Drive scan, live completeness, delete inference, content grant or publication"
+        },
+        "workspaceMigrationDelta": {
+          "date": "2026-12-15",
+          "source": "528ffcaa87d653d36b86a0d840523340fe3293ae",
+          "metadata": {
+            "ref": "618a9aa657a204b3d774caa2cd99f1f607756321",
+            "tree": "48c05bb90ab95648ff4eb2ff966bb911adbf3c29",
+            "entries": 6063,
+            "blobs": 5574,
+            "truncated": false,
+            "previous": "ddc5754fdf0e583b3962435aa93ed2a49b3d4f57",
+            "previousBlobs": 5548,
+            "added": 26,
+            "modified": 65,
+            "removed": 0,
+            "addedClasses": {
+              "ENGINEERING_OR_ROOT": 1,
+              "CREATIVE_OR_REVIEW": 25
+            },
+            "modifiedClasses": {
+              "ENGINEERING_OR_ROOT": 6,
+              "DERIVED_KEEP_READABLE": 30,
+              "CREATIVE_OR_REVIEW": 29
+            },
+            "moves": 275,
+            "collisions": 0,
+            "holds": 0,
+            "duplicates": 185
+          },
+          "delta": {
+            "status": "DRY_RUN_ONLY",
+            "ref": "29ac3bcbef753d001d972ac4cf807e9c6dab994c",
+            "oldRef": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+            "delta": {
+              "added": 35,
+              "modified": 80,
+              "removed": 0
+            },
+            "files": 5574,
+            "classes": {
+              "ENGINEERING_OR_ROOT": 34,
+              "CREATIVE_OR_REVIEW": 5073,
+              "SOURCE_ARCHIVE": 122,
+              "MIXED_REVIEW": 66,
+              "SYNC_EVIDENCE": 153,
+              "RULE_OR_NAVIGATION": 85,
+              "HISTORY_REVIEW": 10,
+              "DERIVED_KEEP_READABLE": 31
+            },
+            "moves": 275,
+            "holds": 0,
+            "collisions": 0,
+            "duplicates": 185,
+            "scan": {
+              "mode": "CHANGED_TEXT_ONLY",
+              "textCandidates": 115,
+              "documentsAudited": 115,
+              "skipped": 0,
+              "anchorTargetsHydrated": 37,
+              "anchorHydrationSkipped": 0,
+              "counts": {
+                "RESOLVED": 2744,
+                "EXTERNAL_OR_UNSUPPORTED": 279,
+                "PINNED_OR_OTHER_REF": 31,
+                "PREEXISTING_MISSING": 257
+              },
+              "unsupported": 0,
+              "anchorChecksPending": 1463
+            },
+            "review": {
+              "anchorCounts": {
+                "ANCHOR_EXPLICIT_MATCH": 815,
+                "ANCHOR_HEADING_CANDIDATE": 6,
+                "ANCHOR_NOT_FOUND_REVIEW": 602,
+                "ANCHOR_LINE_RANGE": 4,
+                "ANCHOR_DIRECTORY_OR_MISSING": 36
+              },
+              "missingCounts": {
+                "SINGLE_CANDIDATE_REVIEW": 222,
+                "NO_LOCAL_CANDIDATE": 35
+              },
+              "literalCounts": {
+                "EXACT_FILE_LITERAL": 4
+              },
+              "patchCounts": {
+                "edits": 0,
+                "held": 0
+              }
+            }
+          },
+          "ci": {
+            "run": 49352160001,
+            "job": 151876087737,
+            "conclusion": "success",
+            "migrationTests": 46
+          },
+          "fixedRehearsal": {
+            "run": 49352159906,
+            "job": 151876086613,
+            "conclusion": "success",
+            "originalTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+            "candidateTree": "84aff47ab09c7b0ba1a215a091974ac20da86664",
+            "rollbackTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+            "moves": 275,
+            "documentsPatched": 3,
+            "linkEdits": 106,
+            "remoteWrites": 0,
+            "refsChanged": 0,
+            "worktreeWrites": 0
+          },
+          "limits": "changed-only scan against ec482 deep baseline, full tree classification, target anchors hydrated on demand; unresolved references and unmatched anchors are review not confirmed broken; no migration applied; actual main changed after independent metadata pin, CI pins its own checkout"
         }
       }
     },
@@ -4991,8 +5152,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）",
-        "remaining": "全Drive與共享範圍的增量整合、撤銷/根目錄外例外與既有來源血緣、候選接入私有執行佇列及可核實共同基線、受控自動新作/目錄建立、索引/閱讀/通知、配額/積壓；移除auto02正常路由；正式資料執行未開",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作",
+        "remaining": "有界自動階段協調、正式根授權及政策變更批次重驗、接入隔離queued writer與一般化新作/目錄建立、實際Drive全域新鮮盤點/血緣、索引閱讀通知及配額積壓；移除auto02常態路由；正式資料執行未開",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {
@@ -5000,8 +5161,8 @@
         "phase": "U1/U2",
         "name": "GitHub與Drive批次整治工具",
         "status": "PARTIAL",
-        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練",
-        "remaining": "舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊",
+        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證",
+        "remaining": "活動引用/程式設定/目錄/動態路徑、差分257未解析引用及602錨點未命中待分類（非已確認斷鏈）、66混合/重複用途、歷史固定導航、Drive血緣、受控CAS與驗收清冊",
         "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置"
       },
       {

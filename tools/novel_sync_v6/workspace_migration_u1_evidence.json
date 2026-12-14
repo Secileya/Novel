@@ -514,5 +514,116 @@
       "https://docs.github.com/en/rest/git/refs",
       "https://docs.github.com/en/rest/git/trees"
     ]
+  },
+  "workspaceDelta20261215": {
+    "date": "2026-12-15",
+    "source": "528ffcaa87d653d36b86a0d840523340fe3293ae",
+    "metadata": {
+      "ref": "618a9aa657a204b3d774caa2cd99f1f607756321",
+      "tree": "48c05bb90ab95648ff4eb2ff966bb911adbf3c29",
+      "entries": 6063,
+      "blobs": 5574,
+      "truncated": false,
+      "previous": "ddc5754fdf0e583b3962435aa93ed2a49b3d4f57",
+      "previousBlobs": 5548,
+      "added": 26,
+      "modified": 65,
+      "removed": 0,
+      "addedClasses": {
+        "ENGINEERING_OR_ROOT": 1,
+        "CREATIVE_OR_REVIEW": 25
+      },
+      "modifiedClasses": {
+        "ENGINEERING_OR_ROOT": 6,
+        "DERIVED_KEEP_READABLE": 30,
+        "CREATIVE_OR_REVIEW": 29
+      },
+      "moves": 275,
+      "collisions": 0,
+      "holds": 0,
+      "duplicates": 185
+    },
+    "delta": {
+      "status": "DRY_RUN_ONLY",
+      "ref": "29ac3bcbef753d001d972ac4cf807e9c6dab994c",
+      "oldRef": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+      "delta": {
+        "added": 35,
+        "modified": 80,
+        "removed": 0
+      },
+      "files": 5574,
+      "classes": {
+        "ENGINEERING_OR_ROOT": 34,
+        "CREATIVE_OR_REVIEW": 5073,
+        "SOURCE_ARCHIVE": 122,
+        "MIXED_REVIEW": 66,
+        "SYNC_EVIDENCE": 153,
+        "RULE_OR_NAVIGATION": 85,
+        "HISTORY_REVIEW": 10,
+        "DERIVED_KEEP_READABLE": 31
+      },
+      "moves": 275,
+      "holds": 0,
+      "collisions": 0,
+      "duplicates": 185,
+      "scan": {
+        "mode": "CHANGED_TEXT_ONLY",
+        "textCandidates": 115,
+        "documentsAudited": 115,
+        "skipped": 0,
+        "anchorTargetsHydrated": 37,
+        "anchorHydrationSkipped": 0,
+        "counts": {
+          "RESOLVED": 2744,
+          "EXTERNAL_OR_UNSUPPORTED": 279,
+          "PINNED_OR_OTHER_REF": 31,
+          "PREEXISTING_MISSING": 257
+        },
+        "unsupported": 0,
+        "anchorChecksPending": 1463
+      },
+      "review": {
+        "anchorCounts": {
+          "ANCHOR_EXPLICIT_MATCH": 815,
+          "ANCHOR_HEADING_CANDIDATE": 6,
+          "ANCHOR_NOT_FOUND_REVIEW": 602,
+          "ANCHOR_LINE_RANGE": 4,
+          "ANCHOR_DIRECTORY_OR_MISSING": 36
+        },
+        "missingCounts": {
+          "SINGLE_CANDIDATE_REVIEW": 222,
+          "NO_LOCAL_CANDIDATE": 35
+        },
+        "literalCounts": {
+          "EXACT_FILE_LITERAL": 4
+        },
+        "patchCounts": {
+          "edits": 0,
+          "held": 0
+        }
+      }
+    },
+    "ci": {
+      "run": 49352160001,
+      "job": 151876087737,
+      "conclusion": "success",
+      "migrationTests": 46
+    },
+    "fixedRehearsal": {
+      "run": 49352159906,
+      "job": 151876086613,
+      "conclusion": "success",
+      "originalTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+      "candidateTree": "84aff47ab09c7b0ba1a215a091974ac20da86664",
+      "rollbackTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+      "moves": 275,
+      "documentsPatched": 3,
+      "linkEdits": 106,
+      "remoteWrites": 0,
+      "refsChanged": 0,
+      "worktreeWrites": 0
+    },
+    "limits": "changed-only scan against ec482 deep baseline, full tree classification, target anchors hydrated on demand; unresolved references and unmatched anchors are review not confirmed broken; no migration applied; actual main changed after independent metadata pin, CI pins its own checkout"
   }
 }
