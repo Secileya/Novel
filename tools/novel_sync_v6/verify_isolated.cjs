@@ -48,6 +48,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  tests.readingEntryPending62="testV6ReadingEntryPending62("+S+")";
  tests.privateSharedIsolation63="testV6PrivateSharedIsolation63("+S+")";
  tests.runtimeEfficiency64="testV6RuntimeEfficiency64()";
+ if(modules.includes("novel_sync_v6/pinned_git.js")){tests.pinnedGitAdapter="runV6PinnedGitTests(createV6PinnedGit)";tests.immutableGitMetadataCache="testV6ImmutableGitReadCache()";}
  if(modules.includes("novel_sync_v6/drive_route_discovery.gs")){
   tests.discoveryProvision02="testV6DiscoveryProvision02("+S+")";
   tests.scheduledDiscovery02="testV6ScheduledDiscovery02("+S+")";
