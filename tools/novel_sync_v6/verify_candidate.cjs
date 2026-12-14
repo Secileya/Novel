@@ -47,6 +47,8 @@ if(args.length){
  '先讀 main 的 SYNC_CURRENT.md 及其現行 CURRENT，核對全部 B01–B12、正式發布與安裝授權。',
  '勿套入 V3、勿清除 Script Properties、既有 checkpoint 或觸發器；勿重複新建 V6 專案。',
  '既有私人 V6 專案需使用經核驗的原地升級與回退流程；未獲准前不執行。',
+ '同一專案升級工具：tools/novel_sync_v6/upgrade_isolated.cjs。只在作者核准 S4 隔離測試後、現有專案無觸發器／在途執行且無其他編輯者時使用。先 --plan 讀回舊源碼並建立私人備份，再明示 --apply；--rollback 同樣核對當前版本。詳見 repo 的 UPGRADE_ISOLATED.md。',
+ '工具只接受本機授權的 Apps Script API token；不在聊天或 GitHub 中提供 token。OAuth 授權及線上操作尚未驗證。',
  '初次獨立部署須使用完整三份程式、manifest 與現行核定私人 carrier。import.json 僅供 Apps Script API 使用，不是網頁匯入功能。',
  'SHA256SUMS.txt 為寫入並重新讀回的最後完成標記；不能代替正式部署及真實雲端驗收。',
  '不含 token、私人配置、小說或 Drive 原件；不得要求在聊天中提供憑證。'
