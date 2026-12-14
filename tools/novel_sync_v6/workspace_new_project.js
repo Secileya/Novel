@@ -6,8 +6,8 @@ function v6WorkspaceNewProjectContract(request,cfg,grant,boot,digest,encode,db){
  const C=v6NativeCanonical,run=request?.runId,root=cfg?.bindings?.transfer?.rootId;
  if(!v6WorkspaceBootstrapRequestValid(request,cfg?.writerId)||!boot?.ready||!grant?.binding||!/^[a-f0-9]{40}$/.test(boot.base||"")||!root)throw Error("WORKSPACE_NEW_PROJECT_BOOTSTRAP");
  const project="V6-new-project-"+run,rootName="V6_WORKSPACE_IMPORT_"+run,ref="validation/novel-v6-workspace-"+run+"-import",prefix="小說/"+project+"/";
- // PNG: 1x1 grayscale+alpha sample, exact known bytes (no network image).
- const png=[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,4,0,0,0,181,28,12,2,0,0,0,11,73,68,65,84,120,218,99,252,255,31,0,3,3,2,0,238,254,103,219,0,0,0,0,73,69,78,68,174,66,96,130];
+ // CRC-valid 1x1 RGBA white PNG (fixed synthetic bytes, no network image).
+ const png=[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,11,73,68,65,84,120,156,99,248,15,4,0,9,251,3,253,251,94,107,43,0,0,0,0,73,69,78,68,174,66,96,130];
  const slots=[
   {spec:{path:prefix+"V6-text.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},bytes:encode("V6 new project text\n")},
   {spec:{path:prefix+"V6-markdown.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"},bytes:encode("# V6 heading\n\nHello **alpha** and *beta*\n")},
@@ -16,7 +16,7 @@ function v6WorkspaceNewProjectContract(request,cfg,grant,boot,digest,encode,db){
  // A different valid 1x1 PNG is not necessary to test the raw hold gate;
  // use a fixed independent raw payload with exact image MIME bytes. This
  // second PNG has distinct content and a CRC-valid IDAT stream.
- const rawAlternate=[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,13,73,68,65,84,120,156,99,96,96,96,248,15,0,1,4,1,0,128,187,209,91,0,0,0,0,73,69,78,68,174,66,96,130].map(x=>x>127?x-256:x);
+ const rawAlternate=[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,13,73,68,65,84,120,156,99,96,96,96,248,15,0,1,4,1,0,95,229,195,75,0,0,0,0,73,69,78,68,174,66,96,130].map(x=>x>127?x-256:x);
  const alternate={bytes:rawAlternate,sha256:db(rawAlternate)};
  const pin=digest(C({kind:"V6_NEW_PROJECT_V1",grant:grant.binding,base:boot.base,root,writer:cfg.writerId,rootName,project,ref,slots:slots.map(x=>({spec:x.spec,sha256:x.sha256})),alternate:alternate.sha256}));
  return {pin,root,rootName,project,ref,base:boot.base,writerId:cfg.writerId,slots,alternate};
@@ -59,9 +59,9 @@ function createV6WorkspaceNewProject(io,c){
   if(!s){
    if(io.gitRef()!==null||list(c.root,c.rootName).length||c.slots.some(x=>io.pathAt(c.base,x.spec.path)!==null))throw Error("WORKSPACE_NEW_PROJECT_PREEXISTING");
    const ids=io.allocateFolders();if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(x=>!id(x)||x===c.root||io.protectedId(x)))throw Error("WORKSPACE_NEW_PROJECT_IDS");
-   save({schema:1,pin:c.pin,ids,folders:0,refReady:false,head:c.base,slot:0,seed:null,results:[],rawHold:null,complete:false});return out("WORKSPACE_NEW_PROJECT_PINNED");
+   save({schema:1,pin:c.pin,ids,folders:0,refIntent:false,refReady:false,head:c.base,slot:0,seed:null,results:[],rawHold:null,complete:false});return out("WORKSPACE_NEW_PROJECT_PINNED");
   }
-  if(s.schema!==1||s.pin!==c.pin||!Array.isArray(s.ids)||s.ids.length!==3||new Set(s.ids).size!==3||s.ids.some(x=>!id(x)||x===c.root||io.protectedId(x))||!Number.isSafeInteger(s.folders)||s.folders<0||s.folders>3||!Number.isSafeInteger(s.slot)||s.slot<0||s.slot>3||!Array.isArray(s.results)||s.results.length!==s.slot||s.results.some((r,i)=>!r||!H(r.createKey)||!["VERIFIED","REVIEW"].includes(r.status)||r.objectId!==null&&!id(r.objectId)||r.sourceSha256!==c.slots[i].sha256)||!sha(s.head))throw Error("WORKSPACE_NEW_PROJECT_STATE");
+  if(s.schema!==1||s.pin!==c.pin||!Array.isArray(s.ids)||s.ids.length!==3||new Set(s.ids).size!==3||s.ids.some(x=>!id(x)||x===c.root||io.protectedId(x))||!Number.isSafeInteger(s.folders)||s.folders<0||s.folders>3||typeof s.refIntent!=="boolean"||typeof s.refReady!=="boolean"||typeof s.complete!=="boolean"||s.refReady&&!s.refIntent||!Number.isSafeInteger(s.slot)||s.slot<0||s.slot>3||!Array.isArray(s.results)||s.results.length!==s.slot||s.results.some((r,i)=>!r||!H(r.createKey)||!["VERIFIED","REVIEW"].includes(r.status)||r.objectId!==null&&!id(r.objectId)||r.sourceSha256!==c.slots[i].sha256)||!sha(s.head))throw Error("WORKSPACE_NEW_PROJECT_STATE");
   layout();
   if(s.folders<3){
    const i=s.folders,p=parent(i),q=list(p,names[i]),reserved=io.findId(s.ids[i]);
@@ -72,12 +72,14 @@ function createV6WorkspaceNewProject(io,c){
   }
   if(!s.refReady){
    const r=io.gitRef();
+   if(!s.refIntent){if(r!==null)throw Error("WORKSPACE_NEW_PROJECT_REF_PREEXISTING");save({...s,refIntent:true});}
    if(r===null){io.reserve("REF");const a=io.createRef(c.base);if(!refIs(a,c.base))throw Error("WORKSPACE_NEW_PROJECT_REF_RESPONSE");}
    if(!refIs(io.gitRef(),c.base))throw Error("WORKSPACE_NEW_PROJECT_REF_READBACK");
    save({...s,refReady:true});return out("WORKSPACE_NEW_PROJECT_REF_READY");
   }
   const b=binding();
   if(s.complete){
+   if(s.slot!==3||s.seed)throw Error("WORKSPACE_NEW_PROJECT_COMPLETE_STATE");
    if(!refIs(io.gitRef(),s.head))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_REF_CHANGED"});
    for(let i=0;i<c.slots.length;i++){const slot=c.slots[i],r=s.results[i],o=snapshot(slot.spec);if(r.status==="VERIFIED"&&(o.d.id!==r.objectId||o.d.version!==r.version||o.d.contentSha256!==r.sourceSha256||o.g.contentSha256!==(i===2&&s.rawHold?c.alternate.sha256:r.sourceSha256)))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_FILE_CHANGED"});}
    return out(s.results.every(r=>r.status==="VERIFIED")&&s.rawHold?.verified===true?"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED":"WORKSPACE_NEW_PROJECT_SCENARIO_PARTIAL",{results:summary(),rawReverse:s.rawHold?.status||null,liveW4Passed:false});
@@ -130,4 +132,108 @@ function createV6WorkspaceNewProject(io,c){
   return out("WORKSPACE_NEW_PROJECT_IMPORT_STEP",{slot:s.slot,step:x.status,reason:x.reason||null});
  }
  return {step,layout,binding:()=>{if(!s||s.folders!==3)throw Error("WORKSPACE_NEW_PROJECT_LAYOUT_NOT_READY");return binding();}};
+}
+
+
+// Candidate GAS entrypoint. Uses only the sealed original owner request and
+// derives one separate root, project, branch and three fixed synthetic slots.
+// No caller-supplied paths, IDs, bytes, or production permissions.
+function novelV6WorkspaceNewProjectStep(){
+ const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_NEW_PROJECT_STATE",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",C="NOVEL_V6_RUNTIME_CONFIG",R="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",B="NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE",E="NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",I="NOVEL_RULE_INVENTORY_CONFIG",N="NOVEL_V6_NATIVE_SETUP_PROGRESS",T="NOVEL_V6_GITHUB_TOKEN",writer=ScriptApp.getScriptId(),raw=p.getProperty(G),cfgRaw=p.getProperty(C),reqRaw=p.getProperty(R),bootRaw=p.getProperty(B),evRaw=p.getProperty(E),invRaw=p.getProperty(I),nativeRaw=p.getProperty(N),token=p.getProperty(T),read=k=>JSON.parse(p.getProperty(k)||"null"),S=NovelV5Store,canon=S.canonical;
+ const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
+ if(!raw||!cfgRaw||!reqRaw||!bootRaw||!evRaw||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_NEW_PROJECT_OWNER_SETUP_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_NEW_PROJECT_BUSY");
+ const retry="NOVEL_V6_WORKSPACE_NEW_PROJECT_RETRY",start=Date.now(),budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:110000,fetch:260,drive:260,blob:120});
+ let held=true;novelV5ActiveBudget_=budget;
+ try{
+  const cfg=JSON.parse(cfgRaw),request=JSON.parse(reqRaw),boot=JSON.parse(bootRaw),grant=JSON.parse(raw),ev=JSON.parse(evRaw),inv=JSON.parse(invRaw||"null"),setup=JSON.parse(nativeRaw||"null"),t=cfg?.bindings?.transfer;
+  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,raw,cfgRaw,grant.binding),digest=f.digestText,db=f.digestBytes,encode=f.encode;
+  if(cfg.writerId!==writer||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,boot,grant,ev)||!f.current()||!f.noTriggers())return out("WORKSPACE_NEW_PROJECT_BOOTSTRAP_REQUIRED");
+  const bind=validateV6NativeBindings(cfg,inv,[],writer);
+  if(setup?.schema!==1||setup.next!==4||canon(setup.bindings)!==canon(bind)||t?.allowInitialize!==false)return out("WORKSPACE_NEW_PROJECT_PRIVATE_SETUP_REQUIRED");
+  const originalScope=createV6WorkspaceFixtureFence(f,grant.binding,grant,cfg),contract=v6WorkspaceNewProjectContract(request,cfg,grant,boot,digest,encode,db),protectedIds=new Set([contract.root,...grant.layout.map(x=>x.id),...grant.fixtureDocumentIds]);
+  function collect(o){if(!o||typeof o!=="object")return;for(const [k,v] of Object.entries(o)){if(typeof v==="string"&&(/Id$/.test(k)||k==="id"))protectedIds.add(v);else if(v&&typeof v==="object")collect(v);}}collect(cfg);
+  const valid=()=>held&&f.current()&&f.noTriggers()&&p.getProperty(T)===token&&p.getProperty(I)===invRaw&&p.getProperty(N)===nativeRaw&&p.getProperty(R)===reqRaw&&p.getProperty(B)===bootRaw&&p.getProperty(E)===evRaw;
+  if(!originalScope.privateFolder(t.folderId)||!originalScope.privateFolder(t.journalFolderId))return out("WORKSPACE_NEW_PROJECT_PRIVATE_SETUP_REQUIRED");
+  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),guard=()=>{if(!valid())throw Error("WORKSPACE_NEW_PROJECT_SCOPE_CHANGED");},call=fn=>{guard();return budget.call("drive",fn);},gitHost="https://api.github.com/repos/Secileya/Novel",driveHost="https://www.googleapis.com/drive/v3/",docsHost="https://docs.googleapis.com/v1/documents/";
+  const fields="id,name,mimeType,version,size,sha256Checksum,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)",normalize=m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true});
+  function http(host,path,method="get",body,missing=false){
+   guard();const isGit=host===gitHost,headers={Authorization:"Bearer "+(isGit?token:ScriptApp.getOAuthToken()),Accept:isGit?"application/vnd.github+json":"application/json"};
+   if(isGit)headers["X-GitHub-Api-Version"]="2022-11-28";
+   const opts={method,headers,muteHttpExceptions:true,followRedirects:false};if(body!==undefined){opts.contentType="application/json";opts.payload=JSON.stringify(body);}
+   const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+path,opts)),status=r.getResponseCode();
+   if(status===404&&missing)return null;budget.http(status,r.getAllHeaders());
+   if(status!==200&&status!==201)throw Error("WORKSPACE_NEW_PROJECT_HTTP_"+status);
+   if(r.getContent().length>16*1024*1024)throw Error("WORKSPACE_NEW_PROJECT_RESPONSE_LIMIT");return JSON.parse(r.getContentText());
+  }
+  function find(parent,name){
+   if(!id(parent)||![contract.rootName,"小說",contract.project].includes(name))throw Error("WORKSPACE_NEW_PROJECT_FIND_SCOPE");
+   let next=null,seen=new Set(),items=[];
+   for(let i=0;i<4;i++){const x=call(()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false and name='"+name+"'",spaces:"drive",corpora:"user",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(next?{pageToken:next}:{})}));if(x.incompleteSearch||!Array.isArray(x.files))return {complete:false,items};items.push(...x.files.map(normalize));if(!x.nextPageToken)return {complete:true,items};if(seen.has(x.nextPageToken))return {complete:false,items};seen.add(x.nextPageToken);next=x.nextPageToken;}
+   return {complete:false,items};
+  }
+  function findId(k){if(!id(k))throw Error("WORKSPACE_NEW_PROJECT_ID");const x=http(driveHost,"files/"+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),"get",undefined,true);return x?normalize(x):null;}
+  const allowedPath=x=>contract.slots.some(z=>z.spec.path===x),allowedBytes=(sp,h)=>contract.slots.some(z=>z.spec.path===sp.path&&canon(z.spec)===canon(sp)&&(z.sha256===h||z.spec.profile==="RAW_BYTES"&&h===contract.alternate.sha256)),allowedDigest=h=>contract.slots.some(z=>z.sha256===h)||h===contract.alternate.sha256;
+  const get=v6ImmutableGitReadCache(path=>{if(path!=="/git/ref/heads/"+contract.ref&&!/^\/git\/(?:commits|trees|blobs)\/[a-f0-9]{40}$/.test(path))throw Error("WORKSPACE_NEW_PROJECT_GIT_GET");return http(gitHost,path);});
+  const gitBlob=bs=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(Array.from(bs))).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+  const git=createV6PinnedGit({repository:"Secileya/Novel",branch:contract.ref,maxBytes:4096,get,gitBytes:k=>{const r=get("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_NEW_PROJECT_GIT_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes:db,reserve:()=>budget.reserve({fetch:1},1000)});
+  let controller;
+  function layout(){controller.layout();}
+  function gitRef(){return http(gitHost,"/git/ref/heads/"+contract.ref,"get",undefined,true);}
+  function post(path,v){
+   layout();const st=read(K);
+   if(path==="/git/blobs"){if(v.encoding!=="base64"||typeof v.content!=="string"||v.content.length>6000||!allowedDigest(db(Utilities.base64Decode(v.content))))throw Error("WORKSPACE_NEW_PROJECT_GIT_BYTES");}
+   else if(path==="/git/trees"){const target=st.slot===3?contract.slots[2]:contract.slots[st.slot];if(!target||v.tree?.length!==1||v.tree[0].path!==target.spec.path||!allowedPath(v.tree[0].path)||v.tree[0].type!=="blob"||v.tree[0].mode!=="100644"||!sha(v.tree[0].sha)||!sha(v.base_tree))throw Error("WORKSPACE_NEW_PROJECT_GIT_TREE");}
+   else if(path==="/git/commits"){if(!/^V6 isolated exchange [a-f0-9]{64}$/.test(v.message)||v.parents?.length!==1||!sha(v.parents[0])||!sha(v.tree))throw Error("WORKSPACE_NEW_PROJECT_GIT_COMMIT");}
+   else throw Error("WORKSPACE_NEW_PROJECT_GIT_POST");
+   return http(gitHost,path,"post",v);
+  }
+  function patch(path,v){
+   layout();const st=read(K),intent=st.slot===3?st.rawHold?.intent:st.seed?.intent;
+   if(path!=="/git/refs/heads/"+contract.ref||v.force!==false||!sha(v.sha)||!intent||!(st.seed?.status==="SEED_PENDING"||st.rawHold?.status==="SEED_PENDING"))throw Error("WORKSPACE_NEW_PROJECT_GIT_REF");
+   const c=get("/git/commits/"+v.sha);
+   if(c?.message?.trim()!=="V6 isolated exchange "+intent.key||c.parents?.length!==1||c.parents[0].sha!==intent.destination.commit)throw Error("WORKSPACE_NEW_PROJECT_GIT_INTENT");
+   return http(gitHost,path,"patch",v);
+  }
+  const gitWriter={git,get,post,patch,allowedPath,base64:bs=>Utilities.base64Encode(bs),digestBytes:db,maxBytes:4096,checkIsolation:b=>valid()&&b?.ref===contract.ref&&b.writerId===writer&&b.rootId===read(K)?.ids?.[0]};
+  function createFolder(meta){
+   guard();const st=read(K),i=st?.folders,names=[contract.rootName,"小說",contract.project],parent=i===0?contract.root:st.ids[i-1],key=digest(canon(["NEW_PROJECT_FOLDER",contract.pin,i,st.ids[i]]));
+   if(![0,1,2].includes(i)||meta.id!==st.ids[i]||protectedIds.has(meta.id)||meta.name!==names[i]||meta.mimeType!=="application/vnd.google-apps.folder"||canon(meta.parents)!==canon([parent])||canon(meta.appProperties)!==canon({novelV6Writer:writer,novelV6WorkspaceNewProject:key})||findId(meta.id)!==null||find(parent,meta.name).items.length)throw Error("WORKSPACE_NEW_PROJECT_FOLDER_SCOPE");
+   return call(()=>Drive.Files.create(meta,null,{fields:"id"}));
+  }
+  function createRef(base){const st=read(K);if(st?.refIntent!==true||st.refReady||st.folders!==3||base!==contract.base||gitRef()!==null)throw Error("WORKSPACE_NEW_PROJECT_REF_SCOPE");layout();return http(gitHost,"/git/refs","post",{ref:"refs/heads/"+contract.ref,sha:base});}
+  function createMedia(meta,bs,sourceMime,sourceName){
+   layout();const st=read(K),slot=contract.slots[st.slot],n=slot&&v6WorkspaceNewFileName(slot.spec),key=st.seed?.createKey;
+   if(!slot||st.seed?.status!=="IMPORT_PENDING"||!hash(key)||!n||meta.name!==n.name||meta.mimeType!==n.mime||sourceMime!==n.sourceMime||sourceName!==n.sourceName||canon(meta.parents)!==canon([st.ids[2]])||canon(meta.appProperties)!==canon({novelV6Writer:writer,novelV6WorkspaceCreate:key,novelV6WorkspaceSourceSha:slot.sha256})||db(bs)!==slot.sha256||n.native&&meta.id!==undefined||!n.native&&(!id(meta.id)||protectedIds.has(meta.id)||findId(meta.id)!==null))throw Error("WORKSPACE_NEW_PROJECT_MEDIA_SCOPE");
+   const names=[n.name,n.sourceName],q=f.list(st.ids[2]);if(!q.complete||q.items.some(x=>names.includes(x.name)))throw Error("WORKSPACE_NEW_PROJECT_MEDIA_COLLISION");
+   return call(()=>Drive.Files.create(meta,Utilities.newBlob(bs,sourceMime,sourceName),{fields:"id"}));
+  }
+  function document(k){
+   layout();const st=read(K),slot=contract.slots[st.slot],m=f.meta(k);
+   if(!slot||slot.spec.profile==="RAW_BYTES"||!id(k)||m.name!==slot.name||m.appProperties?.novelV6WorkspaceCreate!==st.seed?.createKey||!f.ownerOnly(k))throw Error("WORKSPACE_NEW_PROJECT_DOC_SCOPE");
+   const d=http(docsHost,encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE"),z=f.meta(k);if(d.documentId!==k||canon(m)!==canon(z)||!f.ownerOnly(k))throw Error("WORKSPACE_NEW_PROJECT_DOC_RACE");return d;
+  }
+  const importFormats=()=>call(()=>Drive.About.get({fields:"importFormats"})).importFormats;
+  let cache=null;
+  function context(b,sp,parent){
+   if(!valid()||b.ref!==contract.ref||!allowedPath(sp.path)||parent!==read(K)?.ids?.[2])throw Error("WORKSPACE_NEW_PROJECT_CONTEXT");
+   if(cache?.key===sp.path)return cache;
+   const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>{if(!valid()||!originalScope.privateFolder(t.journalFolderId))throw Error("WORKSPACE_NEW_PROJECT_JOURNAL_SCOPE");return fn();}},j=buildV6WorkspaceExchangeJournal(S,storage,b,"v6_workspace_create_test"),privateIO=novelV6GasPrivateIO_({read:()=>null},j,budget);
+   const scope=(binding,spec)=>{if(!valid()||canon(binding)!==canon(b)||canon(spec)!==canon(sp))return false;layout();return true;};
+   const reader=createV6WorkspaceReadBridge({git,placement:{verifyReadParent:path=>{if(path!==sp.path||!scope(b,sp))throw Error("WORKSPACE_NEW_PROJECT_READ_PARENT");return parent;},childrenByNames:(id,names)=>{if(id!==parent)throw Error("WORKSPACE_NEW_PROJECT_LIST_PARENT");const r=f.list(parent);return {...r,items:r.items.filter(x=>names.includes(x.name))};}},privateIO,digestBytes:db,maxBytes:4096,isDerived:k=>{const x=f.meta(k),st=read(K),i=contract.slots.findIndex(z=>z.spec.path===sp.path),r=st.results[i]||(st.slot===i?st.seed:null);return !r?.createKey||x.appProperties?.novelV6WorkspaceCreate!==r.createKey||x.appProperties?.novelV6Writer!==writer;}});
+   const readDrive=()=>reader.drive(sp),readGit=()=>{const o=reader.git(sp);if(o.state==="PRESENT"&&!allowedBytes(sp,o.contentSha256))throw Error("WORKSPACE_NEW_PROJECT_NON_SYNTHETIC_GIT");return o;},key=digest(canon([b.writerId,b.rootId,b.ref,sp.path,sp.profile])),observe=()=>({d:readDrive(),g:readGit(),row:j.lock(()=>j.get(key))}),preserve=createV6WorkspacePrivateVersions(S,{...privateIO,held:()=>held},t,j);
+   const engine=createV6WorkspaceProviderExchange(S,{staged:true,gitWriter,checkIsolation:scope,journal:j,readDrive,readGit,digestBytes:db,digestText:digest,preserveBoth:preserve.preserve,verifyPreserved:preserve.verify,reserveDispatch:()=>budget.reserve({fetch:15,drive:40,blob:22},9000),nativePreservationWitness:()=>({verified:false}),docsWriter:{document,batchUpdate:()=>{throw Error("WORKSPACE_NEW_PROJECT_DOC_UPDATE_DENIED");},digestText:digest,digestBytes:db,checkIsolation:scope,currentDrive:()=>false},driveCreate:{maxBytes:4096,digestText:digest,digestBytes:db,checkIsolation:scope,allowedBytes,supportsImport:(from,to)=>{const f=importFormats();return Array.isArray(f?.[from])&&f[from].includes(to);},allocateId:()=>call(()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],findId,meta:f.meta,ownerOnly:f.ownerOnly,document,create:createMedia}},b);
+   cache={key:sp.path,j,observe,preserve,run:()=>{const st=read(K),o=observe(),decision=createV6WorkspaceCore().decide({drive:o.d,git:o.g,baseline:o.row?.baseline||null}).action;if(st.slot<3){if(o.row?.pending||o.row?.prepared){const i=o.row.pending||o.row.prepared;if(i.action!=="G2D_CREATE_CANDIDATE"||i.key!==st.seed?.createKey)throw Error("WORKSPACE_NEW_PROJECT_RUN_SCOPE");}else if(decision!=="G2D_CREATE_CANDIDATE")throw Error("WORKSPACE_NEW_PROJECT_RUN_SCOPE");}else if(sp.profile!=="RAW_BYTES"||decision!=="G2D_UPDATE_CANDIDATE"||o.row?.pending||o.row?.prepared)throw Error("WORKSPACE_NEW_PROJECT_RAW_HOLD_SCOPE");return engine.run(sp,b);}};
+   return cache;
+  }
+  const io={valid,meta:f.meta,ownerOnly:f.ownerOnly,find,children:f.list,findId,protectedId:k=>protectedIds.has(k),allocateFolders:()=>call(()=>Drive.Files.generateIds({count:3,space:"drive",type:"files"})).ids,digestText:digest,digestBytes:db,readState:()=>read(K),writeState:s=>{guard();p.setProperty(K,JSON.stringify(s));},gitRef,pathAt:(c,path)=>{if(c!==contract.base||!allowedPath(path))throw Error("WORKSPACE_NEW_PROJECT_BASE_PATH");return git.locate(c,path);},createRef,createFolder,reserve:kind=>budget.reserve({fetch:kind==="FOLDER"?3:10,drive:kind==="FOLDER"?12:20},5000),prepareSeed:(b,i,bs)=>createV6WorkspaceGitWriter(gitWriter,b).prepareDispatch(i,bs),verifySeed:(b,i,to)=>createV6WorkspaceGitWriter(gitWriter,b).verifyDispatch(i,to)?.verified===true,observe:(sp,b,parent)=>context(b,sp,parent).observe(),run:(b,sp,parent)=>context(b,sp,parent).run(),readReceipt:(b,r)=>{if(!cache)throw Error("WORKSPACE_NEW_PROJECT_RECEIPT_SCOPE");return cache.j.lock(()=>cache.j.readReceipt(r));},verifyPreserved:(b,k,d,g)=>{if(!cache)throw Error("WORKSPACE_NEW_PROJECT_SNAPSHOT_SCOPE");return cache.j.lock(()=>cache.preserve.verify(k,d,g));}};
+  controller=createV6WorkspaceNewProject(io,contract);
+  return {...controller.step(),logicalCalls:budget.counts(),elapsedMs:Date.now()-start};
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_NEW_PROJECT_DEFERRED":"WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts(),elapsedMs:Date.now()-start});}
+ finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+function novelV6WorkspaceNewProject(){
+ const start=Date.now();let r,n=0;
+ do{r=novelV6WorkspaceNewProjectStep();n++;if(!["WORKSPACE_NEW_PROJECT_PINNED","WORKSPACE_NEW_PROJECT_FOLDER_VERIFIED","WORKSPACE_NEW_PROJECT_REF_READY","WORKSPACE_NEW_PROJECT_SEED_DISPATCHED","WORKSPACE_NEW_PROJECT_SEED_VERIFIED","WORKSPACE_NEW_PROJECT_IMPORT_STEP","WORKSPACE_NEW_PROJECT_IMPORT_VERIFIED","WORKSPACE_NEW_PROJECT_IMPORT_HELD","WORKSPACE_NEW_PROJECT_RAW_EDIT_DISPATCHED","WORKSPACE_NEW_PROJECT_RAW_EDIT_VERIFIED","WORKSPACE_NEW_PROJECT_RAW_HOLD_STEP","WORKSPACE_NEW_PROJECT_RAW_HOLD_VERIFIED"].includes(r.status)||r.step==="HOLD")break;}while(n<2&&Date.now()-start<90000);
+ return {...r,stepsThisRun:n};
 }
