@@ -22,6 +22,8 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Reproduce concurrent family publisher push with local Git remote
+        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/test_family_publish_race.py
       - name: Verify actual committed source and mocked provider adapters
         run: |
           node --version
