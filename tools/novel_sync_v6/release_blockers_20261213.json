@@ -507,6 +507,26 @@
             "browserPassed": true
           },
           "qualification": "Family-generation immutable file creation now has durable dispatch. First CI found pending-nav recovery regression; fixed before successful offline run. Production committed generation remains stale at CI checkout; no gate bypass or main write."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "GENERATION_GATE_STILL_FAILS_IN_NEW_CI",
+          "ci": {
+            "sourceCommit": "21406c37a798d3b0fed9afa626ab97c871d7f0f5",
+            "candidateSHA256": "56d8d93304b1cfe4fa612736c60cc04cd68311a43df52f167c508db396f62281",
+            "run": 49218938690,
+            "offlineJob": 151415901634,
+            "familyJob": 151415901888,
+            "modules": 48,
+            "totalChecks": 2313,
+            "mirrorAdapterChecks": 42,
+            "productionHead": "08d8f283eab531afed67c64f5b23612bff278037",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "Independent range reconstruction, static reading and desktop/mobile browser checks passed. Committed family generation bytes remain inconsistent with production master at actual CI checkout. Gate not bypassed; no production regeneration."
         }
       ]
     },
@@ -803,9 +823,9 @@
     {
       "id": "B09",
       "title": "Version safety",
-      "status": "IN_PROGRESS_PRIVATE_FILE_AND_FOLDER_DISPATCH_SAFETY_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_ORDINARY_ADJACENT_AND_PRIVATE_DISPATCH_ANCESTOR_SAFETY_OFFLINE_VERIFIED",
       "closeWhen": "Test edit, conflict, move, delete, restore, same-name variant, lost write response, and resumed checkpoint; preserve originals, correct latest pointers and separate public authorization.",
-      "fixCommit": "be218f294399b8a8dcce03857bdf0a126cf62d8b",
+      "fixCommit": "21406c37a798d3b0fed9afa626ab97c871d7f0f5",
       "evidence": [
         {
           "date": "2026-12-13",
@@ -947,6 +967,44 @@
             "browserPassed": true
           },
           "qualification": "Private project and immutable family generation create intents now persist a separate dispatch record. Missing previously dispatched files and old ambiguous intents are held; an existing reserved file must match durable identity and dispatch, then exact bytes and markers. No blind recreation after a lost response or deletion before receipt. The first CI exposed pending-navigation verification incompatibility; actual integrated journal tests and full second CI pass. Existing legacy complete objects still require exact readback; no live GAS or quota certification."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "ORDINARY_AND_ADJACENT_MIRROR_DISPATCH_ANCESTOR_SAFETY_VERIFIED",
+          "commits": [
+            "a7fa2d5288a6ee8b0156e61910b8ee9bf29e8571",
+            "abdaf8f966e4c76a1ff84f7948d2aa095e063d30",
+            "4ed3b0abb90d9fedd4988915651e072a419de1dd",
+            "21406c37a798d3b0fed9afa626ab97c871d7f0f5"
+          ],
+          "blobs": {
+            "placement": "166403bb725a87fb5d6a220c3208ab15005f012a",
+            "mirrorAdapter": "f748d33eeda50b91f76304da0b7f0ffaae248d50",
+            "runtime": "53856673706a450768b217b022fe4a31167b36bd"
+          },
+          "localFocusedPlacementChecks": 78,
+          "localIntegratedAdapterChecks": 42,
+          "addedChecks": 9,
+          "initialFailure": {
+            "run": 49218432460,
+            "reason": "work-batch mock omitted actual Drive placement ownership markers; fixed fixture and final full offline run passed"
+          },
+          "ci": {
+            "sourceCommit": "21406c37a798d3b0fed9afa626ab97c871d7f0f5",
+            "candidateSHA256": "56d8d93304b1cfe4fa612736c60cc04cd68311a43df52f167c508db396f62281",
+            "run": 49218938690,
+            "offlineJob": 151415901634,
+            "familyJob": 151415901888,
+            "modules": 48,
+            "totalChecks": 2313,
+            "mirrorAdapterChecks": 42,
+            "productionHead": "08d8f283eab531afed67c64f5b23612bff278037",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "Ordinary and adjacent version creates now persist immutable dispatch before provider call. Existing same-name replacement or missing marker is held, dispatched but absent objects not recreated, legacy missing ambiguous intent held, actual adapter independently checks dispatch and final grant. Existing managed ancestor identity validated on every media write and before/after receipt read; observed parent replacement held. Current conservative history guard may hold an ordinary reserved but not dispatched intent instead of attempting recreation; safe recovery still needs live review. Extra ancestor and journal reads require live quota/latency measurement. No production deployment or mutation."
         }
       ]
     },
@@ -1144,7 +1202,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_68_EXACT_GAPS_ALL_379_MAPPED_ERROR_LOCATIONS_REVIEWED_1616_CANDIDATES_TRIAGED",
+      "status": "IN_PROGRESS_68_EXACT_GAPS_22_MAPPED_RAW_WITNESSES_5_ROUTE_SOURCES_REVALIDATED",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1757,6 +1815,83 @@
             }
           ],
           "qualification": "Fixed earlier pinned snapshot; do not imply current main matches. 68 exact originals previously recovered, no V6 destination receipt. Source and original state unchanged. All historical mapped-error direct-parent positions reviewed; still need raw readback for remaining 369 mapped paths, full ancestor verification, source-scope/native representation, shared coverage, authorized placement and live GAS acceptance. No V3 mappings or errors cleared."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "TWELVE_RAW_AND_FULL_ANCESTRY_WITNESSES_FIVE_PRIVATE_ROUTE_SOURCES",
+          "cacheHead": "b2b14e6a510ce4e9c8bdd16fe7a6efa75e49fd1a",
+          "cacheTree": "75d1889b8a7c4a5812e181b747450fbf5046cf42",
+          "stateUpdatedAt": "2026-12-14T02:47:44.152Z",
+          "pinned": {
+            "files": 5446,
+            "sameShaMappings": 5378,
+            "gaps": 68,
+            "errors": 380,
+            "candidates": 1616
+          },
+          "rawAudit": {
+            "newMappedRawExact": 12,
+            "newMappedRawBytes": 39942826,
+            "previousMappedRawExact": 10,
+            "cumulativeMappedRawExact": 22,
+            "remainingMappedRaw": 357,
+            "largestOriginalNovelFiles": 5,
+            "allNewProviderSHA256Matched": true,
+            "allNewMetadataBeforeAfterStable": true,
+            "newFullAncestryWitnesses": 12,
+            "ancestorMetadataMatches": 25,
+            "uniqueAncestorEdges": 24,
+            "completeParentListings": 25,
+            "listedDirectItems": 5006,
+            "controlFolderPages": 10,
+            "controlFolderUniqueIDs": 4324,
+            "controlFolderDuplicateIDs": 0,
+            "finalNameUniqueMatches": 12,
+            "errorsCleared": 0,
+            "mappingWrites": 0
+          },
+          "reviewedRouteAudit": {
+            "candidates": 5,
+            "rawMatchesPinnedExplicitPath": 3,
+            "rawStalePriorTriageResolvedForContent": 2,
+            "nativeTextDifferencesComparedToPinnedAndObservedMain": 2,
+            "nativeTextExports": 2,
+            "nativeDOCXExports": 2,
+            "representations": 7,
+            "rawBytes": 1589277,
+            "sourceProviderVersionNotExposed": 5,
+            "observedMain": "613724986bf19cae8033d4af2f8184122b767715",
+            "nativeMainBlobs": [
+              "1f96642fef3a1bcd3b01612118e6c19ce539586f",
+              "9fbf23a43f10fcd750ea9791c46cb841a1694e34"
+            ],
+            "qualification": "Three actual raw source candidates match pinned Git, including two stale historical triage records now rechecked for bytes. Two current native source text exports differ from explicit archived path in both pinned and independently observed main. Comparison removing UTF-8 BOM only matches recorded source hashes; untouched TXT and DOCX exports privately preserved. DOCX CRC and XML paragraph/table observations verified; not complete native fidelity or numeric provider-version verification. No publication approval or mapping change."
+          },
+          "privateEvidence": [
+            {
+              "name": "V6_B11_20261214_error_recheck_batch03_private.json",
+              "bytes": 11339,
+              "sha256": "380fca8ced9752ca54a9e7bbf42a3e5bd701aef36d1a0ba61c5b7c8c7243b615",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true
+            },
+            {
+              "name": "V6_B11_20261214_error_recheck_batch03_ancestry_private.json",
+              "bytes": 24687,
+              "sha256": "9655d072a99a915559af92f364d214369231aeeccc1b220aeedeefafba5825f9",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true
+            },
+            {
+              "name": "V6_B11_20261214_reviewed5_private_preservation.zip",
+              "bytes": 1505734,
+              "sha256": "c7b7c3d7b8e9626401776a5d2b4c1d56822b1ae7a8799a8a4ac503c62cccbf07",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true,
+              "archiveCRCVerified": true
+            }
+          ],
+          "qualification": "Legacy V3 raw content and location evidence, not isolated V6 receipts. Prior pinned gaps remain placement gaps. Ancestry observations after raw read are non-atomic; fresh unique-name listings match modified timestamps. Two native sources are concrete source differences preserved privately, not merged or published. All release blockers remain open."
         }
       ]
     },
@@ -1902,6 +2037,6 @@
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B11/B09/B04/B12",
-    "next": "Reuse complete pinned 379-error folder census (373 metadata matches, 6 reviews), ten mapped raw receipts, three exact alternate copies, one exact historical variant and 1616 candidate classification. Do not restart listings or recovery ZIP. For remaining 369 mapped raw readbacks use bounded batches and prioritize high-impact source mismatches, source candidates with explicit routes, stale triage and same-name version histories. Separate verified engineering artifacts from creative coverage while counting them. Do not rebind V3 IDs, adopt across roots, delete variants or broaden mirror authority. B09 private/family dispatch fixed with integrated tests and CI; assess remaining ordinary mirror identity/ancestor and real latency. B04 generation remains stale and release blocked. Prepare actual isolated deployment acceptance only after offline blocker fixes; no production changes."
+    "next": "Reuse pinned 379 mapped-error census and 22 exact mapped raw witnesses, including 12 new full V3 ancestry witnesses; 357 mapped raw paths remain. Reuse the five-source private preservation ZIP (3 exact raw routes, 2 native source differences) and separate source representations, do not repeat those exports unless metadata advances. Verify two remaining unresolved maintenance candidates and other historical hashes/format evidence; preserve any divergent native originals privately. B09 ordinary/adjacent/private/family/folder dispatch and managed ancestor checks pass full offline CI; assess latency and actual live isolated deployment before claiming acceptance. B04 committed generation remains stale; no gate bypass or main write. No V3 mapping change, version deletion or publication authority expansion."
   }
 }
