@@ -26,14 +26,15 @@ function rebuildV6WorkspaceQueueRoot(S,io){
   const now=io.now(),rows=v6WorkspaceQueueReconcile(S,io,catalog,null,now).rows,ids=new Set();
   // A historical Drive identity remains a review latch even when it has
   // disappeared in the new catalog or reappears under a different path.
-  for(const r of Object.values(old.rows))for(const id of [r.baseline?.driveId,r.candidate?.drive?.id])if(id)ids.add(id);
+  const history=r=>[...new Set([r?.baseline?.driveId,r?.candidate?.drive?.id,...(r?.historicalDriveIds||[])].filter(Boolean))].sort();
+  for(const r of Object.values(old.rows))for(const id of history(r))ids.add(id);
   let held=0,tombstones=0;
   for(const [k,r] of Object.entries(rows)){
    const p=old.rows[k],identity=p&&(p.identityReviewRequired||p.baseline||p.candidate?.drive)||ids.has(r.candidate?.drive?.id);
-   if(identity){rows[k]={...r,identityReviewRequired:true,status:"IDENTITY_REVIEW",reason:"ROOT_REPLACEMENT_IDENTITY_REVIEW",nextAt:0};held++;}
+   if(identity){rows[k]={...r,identityReviewRequired:true,status:"IDENTITY_REVIEW",reason:"ROOT_REPLACEMENT_IDENTITY_REVIEW",historicalDriveIds:[...new Set([...history(p),...(ids.has(r.candidate?.drive?.id)?[r.candidate.drive.id]:[])])].sort(),nextAt:0};held++;}
   }
   for(const [k,r] of Object.entries(old.rows))if(!rows[k]&&(r.baseline||r.candidate?.drive||r.identityReviewRequired)){
-   rows[k]={...r,status:"WITHDRAWN_KEEP_HISTORY",identityReviewRequired:true,scopeReviewRequired:false,baseline:null,lastObservation:null,reason:"ROOT_REPLACEMENT_HISTORY_ONLY",nextAt:0};tombstones++;
+   rows[k]={...r,status:"WITHDRAWN_KEEP_HISTORY",identityReviewRequired:true,scopeReviewRequired:false,baseline:null,lastObservation:null,reason:"ROOT_REPLACEMENT_HISTORY_ONLY",historicalDriveIds:history(r),nextAt:0};tombstones++;
   }
   const receipt={schema:1,mode:"PRIVATE_ROOT_REBUILD_ONLY",previousBinding:old.binding,previousQueuePointer:loaded.ptr,pairSeal:catalog.rootReplacement.seal,rebuiltAt:now,identityHeld:held,tombstones,productionWritesAuthorized:false};
   if(!current())return out("WORKSPACE_QUEUE_ROOT_PIN_CHANGED");
@@ -110,6 +111,9 @@ function testV6WorkspaceRootAndFolderReview(S){
  ok("never carries old baseline to new identity",qs.load().state.rows[key(path)].baseline===null&&C(qs.load().manifest.previous)===C(saved.ptr));
  ok("root rebuild replay safe",rebuildV6WorkspaceQueueRoot(S,io).status==="WORKSPACE_QUEUE_ROOT_ALREADY_CURRENT");
  const s=qs.load().state,p=v6WorkspaceFolderSchedule(S,io,f.cat,s,1);
+ ok("replaced same path retains historical Drive identity",s.rows[key(path)].historicalDriveIds.includes("doc"));
+ const moved="小說/Other/a.md",newCat={...f.cat,rows:{...f.cat.rows,[key(moved)]:{...old.rows[key(path)],path:moved}}};
+ ok("old identity cannot reappear at new path after replacement",v6WorkspaceQueueReconcile(S,io,newCat,s,2).rows[key(moved)].status==="IDENTITY_REVIEW");
  ok("shared folder DAG schedules parent first",p.summary.READY_PARENT_RECHECK===1&&p.summary.WAIT_PARENT===1&&p.rows[key(sub)].parentKey===key(folder)&&p.blockedFiles===1);
  ok("folder preview persists only metadata",previewV6WorkspaceFolders(S,io).status==="WORKSPACE_FOLDER_PREVIEW_SAVED"&&previewV6WorkspaceFolders(S,io).status==="WORKSPACE_FOLDER_PREVIEW_CURRENT");
  const blocked={...s,rows:{...s.rows,[key(folder)]:{...s.rows[key(folder)],identityReviewRequired:true}}};ok("parent latch blocks child",v6WorkspaceFolderSchedule(S,io,f.cat,blocked,1).summary.REVIEW===2);

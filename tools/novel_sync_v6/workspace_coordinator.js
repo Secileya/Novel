@@ -26,13 +26,15 @@ function v6WorkspaceCoordinatorTransition(s,r){
   if(status==="WORKSPACE_EXCEPTION_PIN_CHANGED")return go("USER");
  }
  if(stage==="QUEUE"){
-  if(["WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_QUEUE_CATALOG_STALE","WORKSPACE_QUEUE_SCOPE_CHANGED","WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED","WORKSPACE_QUEUE_IDLE"].includes(status))return go("USER");
+  if(status==="WORKSPACE_QUEUE_IDLE")return go("FOLDER");
+  if(["WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_QUEUE_CATALOG_STALE","WORKSPACE_QUEUE_SCOPE_CHANGED","WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED"].includes(status))return go("USER");
   if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
  }
+ if(stage==="FOLDER"&&["WORKSPACE_FOLDER_PREVIEW_SAVED","WORKSPACE_FOLDER_PREVIEW_CURRENT","WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
  return stay;
 }
 function runV6WorkspaceCoordinator(io){
- const stages=["USER","SHARED","VISIBLE","PAIR","EXCEPTION","QUEUE"],H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(x),out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,freshWholeScope:false,...extra});
+ const stages=["USER","SHARED","VISIBLE","PAIR","EXCEPTION","QUEUE","FOLDER"],H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(x),out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,freshWholeScope:false,...extra});
  const pin=io.pin(),now=io.now(),nonce=io.uuid();
  if(!H(pin)||!Number.isSafeInteger(now)||now<0||!id(nonce))throw Error("WORKSPACE_COORDINATOR_ENV");
  const valid=s=>s?.schema===1&&H(s.pin)&&Number.isSafeInteger(s.revision)&&s.revision>=0&&stages.includes(s.stage)&&["DRAIN","ROSTER"].includes(s.sharedPhase)&&Number.isSafeInteger(s.cycles)&&s.cycles>=0&&Number.isSafeInteger(s.retryAt)&&s.retryAt>=0&&(s.lease===null||id(s.lease?.id)&&Number.isSafeInteger(s.lease.until)&&s.lease.until>=0);
@@ -60,7 +62,7 @@ function runV6WorkspaceCoordinator(io){
   const s=io.read();if(!valid(s)||s.revision!==claim.revision||s.lease?.id!==nonce||s.pin!==pin)return out("WORKSPACE_COORDINATOR_LEASE_CHANGED");
   if(!io.current(pin)){io.write({...s,revision:s.revision+1,lease:null});return out("WORKSPACE_COORDINATOR_CONTROL_CHANGED");}
   const t=io.now(),retry=Number(result.retryAt)||0,wait=retry>t?retry:/DEFERRED|BUSY|REVIEW_REQUIRED|COOLDOWN/.test(result.status)?t+60000:0;
-  const n={...s,...transition,revision:s.revision+1,cycles:s.cycles+(stage==="QUEUE"&&transition.stage==="USER"?1:0),retryAt:wait,lease:null};
+  const n={...s,...transition,revision:s.revision+1,cycles:s.cycles+(stage==="FOLDER"&&transition.stage==="USER"?1:0),retryAt:wait,lease:null};
   io.write(n);
   return out(failed?"WORKSPACE_COORDINATOR_CHILD_HELD":"WORKSPACE_COORDINATOR_STEP_RECORDED",{stage,nextStage:n.stage,cycles:n.cycles,childStatus:result.status,retryAt:n.retryAt});
  });
@@ -90,12 +92,12 @@ function novelV6WorkspaceCoordinatorStep(){
  const pin=digest(JSON.stringify([writer,raw])),current=x=>x===pin&&cfg?.writerId===writer&&cfg.enabled===false&&cfg.isolated===true&&cfg.publicWritesEnabled===false&&cfg.scheduleApproved===false&&raw.slice(0,6).every(Boolean)&&!!raw[8]&&!novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
  const atomic=fn=>{const lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw Error("WORKSPACE_COORDINATOR_BUSY");try{return fn();}finally{lock.releaseLock();}};
  const read=()=>JSON.parse(p.getProperty(key)||"null"),write=s=>{const v=JSON.stringify(s);p.setProperty(key,v);if(p.getProperty(key)!==v)throw Error("WORKSPACE_COORDINATOR_READBACK");};
- try{return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current,atomic,read,write,step:stage=>({USER:()=>novelV6WorkspaceMetadataStep_("USER"),SHARED:()=>novelV6WorkspaceMetadataStep_("SHARED"),VISIBLE:()=>novelV6WorkspaceMetadataStep_("VISIBLE"),PAIR:novelV6WorkspacePairDiscoveryStep,EXCEPTION:novelV6WorkspaceExceptionCatalogStep,QUEUE:novelV6WorkspaceDecisionQueueStep})[stage]()});}
+ try{return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current,atomic,read,write,step:stage=>({USER:()=>novelV6WorkspaceMetadataStep_("USER"),SHARED:()=>novelV6WorkspaceMetadataStep_("SHARED"),VISIBLE:()=>novelV6WorkspaceMetadataStep_("VISIBLE"),PAIR:novelV6WorkspacePairDiscoveryStep,EXCEPTION:novelV6WorkspaceExceptionCatalogStep,QUEUE:novelV6WorkspaceDecisionQueueStep,FOLDER:novelV6WorkspaceFolderPreviewStep})[stage]()});}
  catch(e){return {status:e?.message==="WORKSPACE_COORDINATOR_BUSY"?"WORKSPACE_COORDINATOR_BUSY":"WORKSPACE_COORDINATOR_REVIEW",overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,freshWholeScope:false};}
 }
 function testV6WorkspaceCoordinator(){
  const checks=[],ok=(n,v)=>{if(!v)throw Error(n);checks.push(n);},clone=x=>JSON.parse(JSON.stringify(x));
- const responses={USER:{status:"INVENTORY_PAGE_COMMITTED",phase:"LIVE",metadataCoverage:"USER_SCOPE_LIST_AND_REPLAY_COMPLETE"},SHARED:{status:"SHARED_ROSTER_OBSERVED",sharedProgress:{rosterComplete:true,observed:2,live:1,review:1}},VISIBLE:{status:"VISIBLE_PAGE_RECORDED",visibleProgress:{snapshotObserved:true}},PAIR:{status:"WORKSPACE_PAIR_PLAN_SAVED"},EXCEPTION:{status:"WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE",directPairMetadataCurrent:true},QUEUE:{status:"WORKSPACE_QUEUE_IDLE"}};
+ const responses={USER:{status:"INVENTORY_PAGE_COMMITTED",phase:"LIVE",metadataCoverage:"USER_SCOPE_LIST_AND_REPLAY_COMPLETE"},SHARED:{status:"SHARED_ROSTER_OBSERVED",sharedProgress:{rosterComplete:true,observed:2,live:1,review:1}},VISIBLE:{status:"VISIBLE_PAGE_RECORDED",visibleProgress:{snapshotObserved:true}},PAIR:{status:"WORKSPACE_PAIR_PLAN_SAVED"},EXCEPTION:{status:"WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE",directPairMetadataCurrent:true},QUEUE:{status:"WORKSPACE_QUEUE_IDLE"},FOLDER:{status:"WORKSPACE_FOLDER_PREVIEW_CURRENT"}};
  function fixture(){
   const f={state:null,pin:"a".repeat(64),now:100,seq:0,active:true,locked:false,events:[],response:null,hook:null};
   f.io={pin:()=>f.pin,now:()=>f.now,uuid:()=>"run"+(++f.seq),current:p=>f.active&&p===f.pin,atomic:fn=>{if(f.locked)throw Error("nested lock");f.locked=true;try{return fn();}finally{f.locked=false;}},read:()=>clone(f.state),write:s=>{if(!f.locked)throw Error("outside lock");f.state=clone(s);},step:stage=>{if(f.locked)throw Error("child lock overlap");f.events.push(stage);if(f.hook)f.hook();return f.response||responses[stage];}};
@@ -116,7 +118,8 @@ function testV6WorkspaceCoordinator(){
  ok("partial exception with current direct metadata can proceed without global claim",f.run({status:"WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_PARTIAL",directPairMetadataCurrent:true}).nextStage==="QUEUE");
  ok("missing private approval cannot be granted by coordinator",f.run({status:"WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED"}).nextStage==="QUEUE");
  ok("queue observation and reconciliation stay in queue",f.run({status:"WORKSPACE_QUEUE_RECONCILED"}).nextStage==="QUEUE"&&f.run({status:"WORKSPACE_QUEUE_OBSERVED"}).nextStage==="QUEUE");
- const end=f.run();ok("idle queue cycles to incremental census, no publication",end.nextStage==="USER"&&end.cycles===1&&end.sourceWrites===0&&end.productionWritesAuthorized===false&&!end.freshWholeScope);
+ const folder=f.run();ok("idle queue advances to private folder backlog preview",folder.nextStage==="FOLDER"&&folder.cycles===0);
+ const end=f.run();ok("folder preview cycles to incremental census, no publication",end.nextStage==="USER"&&end.cycles===1&&end.sourceWrites===0&&end.productionWritesAuthorized===false&&!end.freshWholeScope);
  f=fixture();f.active=false;ok("disabled control no lease or provider",f.run().status==="WORKSPACE_COORDINATOR_DISABLED_SETUP_REQUIRED"&&!f.state&&!f.events.length);
  f=fixture();f.hook=()=>{f.hook=null;ok("overlapping invocation held by durable lease",f.run().status==="WORKSPACE_COORDINATOR_BUSY");};f.run();
  f=fixture();f.run();f.state.lease={id:"crashed",until:200};ok("unexpired crash cannot dispatch",f.run().status==="WORKSPACE_COORDINATOR_BUSY");f.now=201;ok("expired lease replays same child stage",f.run().stage==="SHARED");

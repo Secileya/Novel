@@ -175,8 +175,8 @@ function novelV6WorkspacePairDiscovery_(replaceRoot){
    if(!previous||previous.state.binding===plan.binding)return out("WORKSPACE_PAIR_ROOT_ALREADY_CURRENT");
    if(queue&&queue.state.binding!==previous.state.binding)return out("WORKSPACE_PAIR_PREVIOUS_ROOT_QUEUE_REBUILD_REQUIRED");
    if(!policy||policy.workspaceId!==plan.workspaceRoot.workspaceId||policy.writeRootId!==plan.workspaceRoot.writeRootId)return out("WORKSPACE_PAIR_EXPLICIT_NEW_ROOT_POLICY_REQUIRED");
-   const check=createV6WorkspaceQueueReader({meta:f.meta,ownerOnly:f.ownerOnly,derived:id=>excluded.has(id)},plan,valid);
-   if(!check.rootCurrent()||!guard())return out("WORKSPACE_PAIR_ROOT_REPLACEMENT_LIVE_REVIEW");
+   const check=createV6WorkspaceQueueReader({meta:f.meta,ownerOnly:f.ownerOnly,derived:id=>excluded.has(id)},plan,valid),unique=(parent,name,id)=>{const r=f.list(parent);if(r?.complete!==true||!Array.isArray(r.items)||r.items.some(x=>typeof x.name!=="string"))return false;const matches=r.items.filter(x=>x.name.normalize("NFC").toLowerCase()===name.normalize("NFC").toLowerCase());return matches.length===1&&matches[0].id===id&&matches[0].name===name;};
+   if(!check.rootCurrent()||!unique(plan.workspaceRoot.myDriveId,"Novel_小說工作區",plan.workspaceRoot.workspaceId)||!unique(plan.workspaceRoot.workspaceId,"小說",plan.workspaceRoot.writeRootId)||!guard())return out("WORKSPACE_PAIR_ROOT_REPLACEMENT_LIVE_REVIEW");
    replacement={approved:true,now};
   }
   return {...publishV6WorkspacePairPlan(S,storage,plan,guard,replacement),overall:"PARTIAL",sharedScope:"INDEPENDENT_CENSUS_NOT_PAIRED",gitDelta:{status:delta.status,changedPaths:delta.changedPaths,reusedSubtrees:delta.reusedSubtrees,cache:cache.status},logicalCalls:budget.counts()};

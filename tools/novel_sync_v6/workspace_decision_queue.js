@@ -7,7 +7,7 @@ function v6WorkspaceQueueReconcile(S,io,catalog,prior,now){
  if(!catalog||!H(catalog.binding)||!H(catalog.policyPin)||!sha(catalog.gitCommit)||!sha(catalog.gitRoot)||!Number.isSafeInteger(catalog.inventoryRevision)||!catalog.rows||!Number.isSafeInteger(now)||now<0||!id(catalog.workspaceRoot?.myDriveId)||!id(catalog.workspaceRoot?.workspaceId)||!id(catalog.workspaceRoot?.writeRootId)||new Set(Object.values(catalog.workspaceRoot)).size!==3)throw Error("WORKSPACE_QUEUE_CATALOG");
  if(prior&&prior.binding!==catalog.binding)throw Error("WORKSPACE_QUEUE_ROOT_CHANGED");
  const old=prior?.rows||{},policyChanged=!!prior&&prior.policyPin!==catalog.policyPin,ids=new Map();
- for(const r of Object.values(old)){const k=r.baseline?.driveId||r.candidate?.drive?.id;if(k){if(!ids.has(k))ids.set(k,new Set());ids.get(k).add(r.path);}}
+ for(const r of Object.values(old))for(const k of new Set([r.baseline?.driveId,r.candidate?.drive?.id,...(r.historicalDriveIds||[])])){if(k){if(!ids.has(k))ids.set(k,new Set());ids.get(k).add(r.path);}}
  let changed=0,reused=0,withdrawn=0;
  for(const [k,r] of Object.entries(catalog.rows)){
   if(!H(k)||!r||!["REVIEW","FOLDER_CREATE_CANDIDATE","COMPARE_PINNED_BYTES","DRIVE_NEW_CANDIDATE","GIT_NEW_CANDIDATE"].includes(r.kind))throw Error("WORKSPACE_QUEUE_ROW");
@@ -19,7 +19,7 @@ function v6WorkspaceQueueReconcile(S,io,catalog,prior,now){
   const moved=r.drive?.id&&[...(ids.get(r.drive.id)||[])].some(x=>x!==r.path);
   const scopeReview=policyChanged||p?.status==="SCOPE_REVIEW"||p?.scopeReviewRequired===true,identityReview=moved||p?.status==="IDENTITY_REVIEW"||p?.identityReviewRequired===true||p?.candidate?.drive?.id&&r.drive&&r.drive.id!==p.candidate.drive.id||p?.baseline&&(p.baseline.profile!==r.profile||r.drive&&r.drive.id!==p.baseline.driveId);
   const status=scopeReview?"SCOPE_REVIEW":identityReview?"IDENTITY_REVIEW":r.kind==="FOLDER_CREATE_CANDIDATE"?"FOLDER_CANDIDATE":r.missingFolders?.length?"WAIT_PARENT":"QUEUED";
-  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,scopeReviewRequired:!!scopeReview,identityReviewRequired:!!identityReview,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now};changed++;
+  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,scopeReviewRequired:!!scopeReview,identityReviewRequired:!!identityReview,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now,...(p?.historicalDriveIds?.length?{historicalDriveIds:p.historicalDriveIds}:{})};changed++;
  }
  for(const [k,r] of Object.entries(old))if(!rows[k]){const latch=policyChanged||r.scopeReviewRequired===true||r.status==="SCOPE_REVIEW";rows[k]=r.status==="WITHDRAWN_KEEP_HISTORY"&&(!latch||r.scopeReviewRequired===true)?r:{...r,status:"WITHDRAWN_KEEP_HISTORY",scopeReviewRequired:latch,identityReviewRequired:r.identityReviewRequired===true||r.status==="IDENTITY_REVIEW",reason:"NOT_IN_CURRENT_CATALOG_KEEP_HISTORY",nextAt:0};if(rows[k]!==r)withdrawn++;}
  return {rows,changed,reused,withdrawn};
