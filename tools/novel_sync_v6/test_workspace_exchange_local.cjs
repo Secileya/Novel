@@ -1,0 +1,72 @@
+"use strict";
+// Real local Git objects/ref CAS and real SHA-256; a simulated Drive provider.
+// No Google or GitHub network calls, no author paths or real source data.
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto"),{spawnSync}=require("node:child_process"),assert=require("node:assert/strict");
+const root=fs.mkdtempSync(path.join(os.tmpdir(),"novel-v6-exchange-")),repo=path.join(root,"git"),index=path.join(root,"index"),ref="refs/heads/validation/novel-v6-workspace-local";
+const load=(p)=>fs.readFileSync(path.join(__dirname,p),"utf8"),src=["../novel_sync_v5/checkpoint_store.js","workspace_sync_core.js","native_preservation.gs","pinned_git.js","workspace_exchange.js"].map(load).join("\n");
+const {S,core,makeReader,makeGit,makeJournal,makeExchange,unit}=new Function(src+"\nreturn {S:NovelV5Store,core:createV6WorkspaceCore,makeReader:createV6WorkspaceReadBridge,makeGit:createV6PinnedGit,makeJournal:buildV6WorkspaceExchangeJournal,makeExchange:createV6WorkspaceExchange,unit:testV6WorkspaceExchange};")();
+const digest=x=>crypto.createHash("sha256").update(typeof x==="string"?x:Buffer.from(x)).digest("hex"),blob=x=>crypto.createHash("sha1").update("blob "+x.length+"\0").update(Buffer.from(x)).digest("hex");
+const git=(args,input)=>{const r=spawnSync("git",["--git-dir="+repo,...args],{input,env:{...process.env,GIT_INDEX_FILE:index,GIT_AUTHOR_NAME:"Workspace Test",GIT_AUTHOR_EMAIL:"test@example.invalid",GIT_COMMITTER_NAME:"Workspace Test",GIT_COMMITTER_EMAIL:"test@example.invalid"},maxBuffer:8*1024*1024});if(r.status!==0||r.error)throw Error("local git "+args[0]+" "+String(r.stderr||r.error).slice(0,200));return r.stdout;};
+const str=b=>b.toString("utf8").trim(),head=()=>str(git(["rev-parse",ref])),clean=o=>{const z={...o};delete z.bytes;return z;};
+const C=S.canonical,zero="0".repeat(40),binding={mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,writerId:"testwriter",rootId:"testroot",ref:ref.slice(11)},spec={path:"小說/測試/正文.txt",profile:"RAW_BYTES",mime:"text/plain"};
+const DOC="application/vnd.google-apps.document";let checks=0,driveWrites=0,gitWrites=0;
+const ok=(name,v)=>{assert.ok(v,name);checks++;};
+const writeGit=(p,bytes,expected,key)=>{
+ git(["read-tree",expected]);
+ const sha=str(git(["hash-object","-w","--stdin"],Buffer.from(bytes)));
+ git(["update-index","-z","--index-info"],Buffer.from("100644 "+sha+"\t"+p+"\0"));
+ const tree=str(git(["write-tree"])),commit=str(git(["commit-tree",tree,"-p",expected,"-m",key]));
+ git(["update-ref",ref,commit,expected]);return commit;
+};
+try{
+ fs.mkdirSync(repo);const init=spawnSync("git",["init","--bare","--object-format=sha1",repo]);assert.equal(init.status,0);
+ git(["read-tree","--empty"]);const t=str(git(["write-tree"])),c=str(git(["commit-tree",t,"-m","isolated fixture"]));git(["update-ref",ref,c,zero]);
+ const get=p=>{
+  if(p==="/git/ref/heads/main")return {ref:"refs/heads/main",object:{type:"commit",sha:head()}}; // test-only adapter, mapped to isolated ref
+  const key=p.split("/").pop();
+  if(p.startsWith("/git/commits/"))return {sha:key,tree:{sha:str(git(["rev-parse",key+"^{tree}"]))}};
+  if(p.startsWith("/git/trees/"))return {sha:key,truncated:false,tree:git(["ls-tree","-l","-z",key]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) (\w+) ([a-f0-9]{40})\s+(\d+|-)\t([\s\S]+)$/);assert.ok(m);return {mode:m[1],type:m[2],sha:m[3],...(m[4]==="-"?{}:{size:Number(m[4])}),path:m[5]};})};
+  throw Error("unexpected Git path");
+ };
+ const g=makeGit({repository:"Secileya/Novel",maxBytes:1024*1024,get,gitBytes:sha=>Array.from(git(["cat-file","blob",sha])),gitBlob:blob,digestBytes:digest,reserve:()=>{}});
+ let row=null,version=0,driveProof=null,crash=false,derived=false,collision=false,raceRead=false,readMethod=null,incomplete=false;
+ const name=sp=>sp.path.split("/").pop(),own=()=>({trashed:false,ownedByMe:true,shared:false,canDownload:true,parents:["p"]});
+ function setDrive(bytes,n="正文.txt",mime="text/plain"){row={...own(),id:"doc",name:n,mime,version:String(++version),size:String(bytes.length),sha256Checksum:digest(bytes),bytes:Array.from(bytes)};}
+ const meta=()=>row?Object.fromEntries(Object.entries(row).filter(([k])=>k!=="bytes")):null;
+ const placement={verifyReadParent:()=>"p",children:(parent,n)=>({complete:!incomplete,items:row&&row.name===n?[meta(),...(collision?[{...meta(),id:"other"}]:[])]:[]})};
+ const privateIO={meta:()=>meta(),privateOwnerOnly:()=>true,readSource:(m,rep)=>{readMethod=rep.method;if(raceRead)row.version=String(++version);return row.bytes.slice();}};
+ const reader=makeReader({git:g,placement,privateIO,digestBytes:digest,maxBytes:1024*1024,isDerived:()=>derived});
+ const dir=path.join(root,"journal");fs.mkdirSync(dir);
+ let seq=0,locked=false;
+ const storage={digest,lock:f=>{assert.equal(locked,false);locked=true;try{return f();}finally{locked=false;}},head:k=>{const file=path.join(dir,"head_"+k);return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,"utf8")):null;},setHead:(k,v)=>{const file=path.join(dir,"head_"+k);fs.writeFileSync(file+".tmp",JSON.stringify(v));fs.renameSync(file+".tmp",file);},put:(scope,raw)=>{const id="obj"+(++seq);fs.writeFileSync(path.join(dir,id),raw,{flag:"wx"});return id;},get:id=>fs.readFileSync(path.join(dir,id),"utf8")};
+ const preserve=path.join(root,"preserve");fs.mkdirSync(preserve);
+ const io={journal:makeJournal(S,storage,binding),readDrive:reader.drive,readGit:reader.git,digestBytes:digest,digestText:digest,checkIsolation:(b,sp)=>b.ref===binding.ref&&b.rootId===binding.rootId&&sp.path.startsWith("小說/測試/"),supportsAtomicCAS:()=>true,
+  preserveBoth:(key,d,g)=>{for(const [side,o] of [["drive",d],["git",g]])if(o.state==="PRESENT"){const f=path.join(preserve,key+"_"+side);if(!fs.existsSync(f))fs.writeFileSync(f,Buffer.from(o.bytes),{flag:"wx"});assert.equal(digest(fs.readFileSync(f)),o.contentSha256);}return {verified:true,key,driveSha256:d.contentSha256||null,gitSha256:g.contentSha256||null};},
+  dispatchCAS:(i,bytes)=>{if(i.direction==="D2G"){assert.equal(C(clean(reader.git(spec))),C(i.destination));writeGit(i.path,bytes,i.destination.commit,i.key);gitWrites++;}else{assert.equal(C(clean(reader.drive(spec))),C(i.destination));setDrive(bytes);driveWrites++;driveProof={key:i.key,observed:clean(reader.drive(spec))};}if(crash)throw Error("lost response");},
+  verifyDispatch:(i,to)=>{if(i.direction==="D2G"){const key=str(git(["show","-s","--format=%B",to.commit])),parent=str(git(["rev-parse",to.commit+"^"]));return key===i.key&&parent===i.destination.commit?{verified:true,operationKey:key}:null;}return driveProof?.key===i.key&&C(driveProof.observed)===C(to)?{verified:true,operationKey:i.key}:null;}
+ };
+ const run=()=>makeExchange(core(),io).run(spec,binding);
+ ok("unit regression",unit(S).length===16);
+ ok("verified absence includes actual Git head and Drive parent",reader.git(spec).commit===head()&&reader.drive(spec).parentId==="p");
+ setDrive(Buffer.from([239,187,191,65,13,10]));ok("new Drive exact BOM/CRLF bytes written to actual isolated Git",run().status==="ISOLATED_EXCHANGE_VERIFIED"&&gitWrites===1&&Buffer.from(reader.git(spec).bytes).equals(Buffer.from(row.bytes)));
+ ok("no echo",run().status==="NOOP"&&gitWrites===1&&driveWrites===0);
+ writeGit(spec.path,Buffer.from("Git 編輯\n"),head(),"external git edit");
+ ok("Git edit propagated to same simulated Drive ID",run().status==="ISOLATED_EXCHANGE_VERIFIED"&&row.id==="doc"&&driveWrites===1&&Buffer.from(row.bytes).toString()==="Git 編輯\n");
+ setDrive(Buffer.from("Drive 編輯\n"));crash=true;assert.throws(run,/lost response/);crash=false;
+ io.journal=makeJournal(S,storage,binding);
+ ok("recover actual Git commit after lost response, no duplicate commit",run().status==="ISOLATED_EXCHANGE_VERIFIED"&&gitWrites===2);
+ ok("second recovery no echo",run().status==="NOOP"&&gitWrites===2);
+ setDrive(Buffer.from("Drive conflict"));writeGit(spec.path,Buffer.from("Git conflict"),head(),"concurrent edit");
+ const before=head(),dBefore=Buffer.from(row.bytes);ok("concurrent conflict preserved without overwrite",run().status==="CONFLICT_PRESERVED"&&head()===before&&Buffer.from(row.bytes).equals(dBefore));
+ ok("conflict idempotent",run().status==="CONFLICT_ALREADY_PRESERVED");
+ collision=true;assert.throws(()=>reader.drive(spec),/COLLISION/);collision=false;checks++;
+ incomplete=true;assert.throws(()=>reader.drive(spec),/INCOMPLETE/);incomplete=false;checks++;
+ raceRead=true;assert.throws(()=>reader.drive(spec),/CHANGED/);raceRead=false;checks++;
+ derived=true;assert.throws(()=>reader.drive(spec),/SOURCE_REVIEW/);derived=false;checks++;
+ const native={...spec,profile:"DOC_TEXT_V1"};setDrive(Buffer.from("原生文字\n"),"正文",DOC);
+ ok("native text read uses exact export, preservation remains required",reader.drive(native).nativePreservationRequired===true&&readMethod==="EXPORT"&&reader.drive(native).contentSha256===digest(row.bytes));
+ assert.throws(()=>reader.drive({...spec,profile:"DOC_MARKDOWN_V1"}),/UNSUPPORTED/);checks++;
+ const old=head();writeGit(spec.path,Buffer.from("CAS newer"),old,"newer");assert.throws(()=>writeGit(spec.path,Buffer.from("stale"),old,"stale"),/update-ref/);ok("actual stale Git ref CAS rejected",head()!==old&&Buffer.from(reader.git(spec).bytes).toString()==="CAS newer");
+ ok("no production branch or remote",str(git(["for-each-ref","--format=%(refname)","refs/heads"]))===ref&&str(git(["remote"]))==="");
+ console.log(JSON.stringify({status:"U2_LOCAL_GIT_WORKSPACE_EXCHANGE_PASS",checks,actualGitExchangeWrites:gitWrites,simulatedDriveWrites:driveWrites,preservedObjects:fs.readdirSync(preserve).length,remoteWrites:0,actualDriveWrites:0,qualification:"actual local Git ref CAS, file-backed checkpoint journal and simulated Drive; native text read only"}));
+}finally{fs.rmSync(root,{recursive:true,force:true});}

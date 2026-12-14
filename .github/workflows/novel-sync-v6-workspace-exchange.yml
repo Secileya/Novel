@@ -1,0 +1,20 @@
+name: V6 workspace isolated exchange
+on:
+  push:
+    branches: [development/novel-sync-v6]
+    paths:
+      - 'tools/novel_sync_v6/workspace_exchange.js'
+      - 'tools/novel_sync_v6/test_workspace_exchange_local.cjs'
+      - 'tools/novel_sync_v6/workspace_sync_core.js'
+      - '.github/workflows/novel-sync-v6-workspace-exchange.yml'
+permissions:
+  contents: read
+jobs:
+  local-exchange:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node tools/novel_sync_v6/test_workspace_exchange_local.cjs
