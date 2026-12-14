@@ -7,20 +7,20 @@
 
 **現行狀態：RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合。** W1 雲端雙向引擎為優先，W2/W3 可並行批次施工。以下現行控制台是唯一進度與下一動作；本檔第六節起的日期批次及舊下一動作保留為歷史證據，不得重新當施工指令。
 
-- 最新已核對 main 資料基線：`ddc5754fdf0e583b3962435aa93ed2a49b3d4f57`，5548 blobs（完整未截斷）；全庫遷移深度掃描固定於 `ec482fb3e7b24ed725bfaaebf8ba794f3539c87e`，5539 blobs、5186 文字/程式/JSON。後續只補實際差分。
-- 最新V6候選程式與測試：候選源碼 `69f5db9ee37bde4f45d69ad35b95c5b3d4bc2a48`；58模組2635整合離線檢查通過（[CI 49345862886](https://github.com/Secileya/Novel/actions/runs/49345862886)，offline與family-chain成功）；27 new project、22 direct pair plan、20 rich Markdown焦點測試。家庭Git分卷固定main `d4751d98f26df0b0c91636badfd548da4cafcc0d` 29卷+導航、267索引、5歷史卷精確驗證，保存前main差分2檔（家庭相關路徑0檔）；保留並行修改。 Drive及AI閱讀未驗收。
-- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `f3b8764291b2f5677aad584352ca6e3844eb6f9d`。本輪保存前main HEAD `942844c792eb0ef6d51dac504d52a3b9a3863444`；沿用全庫基線、保留並行創作差分。
+- 最新已核對 main 資料基線：`29ac3bcbef753d001d972ac4cf807e9c6dab994c`，5574 blobs；CI對固定深度基線 `ec482fb3e7b24ed725bfaaebf8ba794f3539c87e`（5539 blobs、5186文字/程式/JSON）新增35、修改80、刪除0，115變動文字及37按需錨點目標實讀，0跳過。另獨立metadata pin `618a9aa657a204b3d774caa2cd99f1f607756321`：6063 tree entries、5574 blobs未截斷；相對5548舊盤點新增26、修改65、刪除0。後續只補實際差分。
+- 最新V6候選程式與測試：候選源碼 `528ffcaa87d653d36b86a0d840523340fe3293ae`；60模組2684整合離線檢查通過（[CI 49352160001](https://github.com/Secileya/Novel/actions/runs/49352160001)，offline與family-chain均成功）；21 decision queue、14 reader、11 exception catalog焦點檢查。[遷移CI 49352159906](https://github.com/Secileya/Novel/actions/runs/49352159906) 46項遷移測試及精確回滾成功。家庭Git固定main `29ac3bcbef753d001d972ac4cf807e9c6dab994c` 29卷+導航、267索引、5歷史卷及完整master hash精確驗證。保存前main與家庭驗證提交相同。 Drive及AI閱讀未驗收。
+- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `a50d54de309ae9e4fc3c1165ee5206fcbfcc1cc8`，既有遷移證據同步更新及讀回。本輪保存前main HEAD `29ac3bcbef753d001d972ac4cf807e9c6dab994c`；保留並行創作差分。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
-**唯一現行下一動作：** U1/U2：本批已把新作合成rich Markdown同ID雙向場景及native copy/structure/revision/transfer保全接入停用GAS候選runner（實際雲端尚未執行），六階段模擬雙向修訂/重跑及丟失回應、格式變動、證據不足拒寫均通過；新增正式相對路徑的私人metadata配對及Git subtree差分快取、可重跑清冊。下一批優先W2：接合全Drive與共享可見範圍增量清冊、範圍撤銷與外部例外、以私有持久佇列把direct pair候選接到安全readback/共同基線/受控建目錄與雙向writer（不得只按metadata認定相等或授權）；同時W1擴充清單/表格/連結/內嵌圖與附件原件保全、對不支援結構明確hold，完善真實provider驗收入口及配額/延遲回歸；RAW同ID反向覆寫仍禁用，保留雙版本，除非取得可靠原子條件及實證。並行W3以最新main差分推進批次整治、活動引用及歷史導航，不復工舊S3或auto02常態路由。真實GAS/Drive/W4、W5遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。
+**唯一現行下一動作：** U1/U2：本批W2已實作停用GAS候選私人決策佇列與live reader（實際雲端未執行），direct pair經身分/祖先/ACL/版本/Git pin及bytes核對後才建立表示共同基線；單邊/雙邊改動、撤銷/移動/缺父層/重試均可持久區分，不授權寫入。跨user/visible/shared census持久例外清冊按ID去重、分組分頁及代際保留已接合；18共享drive合成測試非實際盤點。W3已把最新main差分掃描與引用錨點按需讀取接入CI。下一批優先W2有界可恢復的停用階段協調器（metadata census→pair→exception→decision queue），將授權根/政策變更的保守review做成可批次核准/重驗而非逐檔操作；安全接上隔離queued writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，不把舊讀回收據當新寫入授權。再完善索引閱讀通知、配額與積壓；W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。
 
 ### 全程交付規劃（七個工作包，不是七輪聊天）
 
 | 工作包 | 階段與狀態 | 尚需完成 | 退出條件 |
 |---|---|---|---|
 | W1 真實雙向引擎與原生格式 | U1/U2／PARTIAL | 純文字12階段與native/RAW建立、富Markdown同ID六階段GAS候選接合及模擬回歸已實作；尚需真實provider原生保全/修訂、更多結構與附件、RAW原子條件或正式保全例外、正式runtime及W4 | 可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得 |
-| W2 工作區自動管理 | U2／PARTIAL | 合成新作建立、正式direct metadata配對/目錄候選、Git subtree增量及私人清冊已實作；尚需全Drive與共享增量整合、範圍撤銷與例外、候選接安全執行佇列、正式新作/目錄、索引閱讀通知與積壓；移除auto02常態路由 | 可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定 |
-| W3 GitHub與Drive批次整治工具 | U1/U2／PARTIAL | 舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊 | 以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置 |
+| W2 工作區自動管理 | U2／PARTIAL | direct metadata配對、私人持久決策佇列、精確bytes共同表示基線及跨user/visible/shared例外清冊已接合停用候選；尚需有界自動協調、正式根授權/政策批次重驗、隔離queued writer、一般化建目錄、實際全Drive/血緣、索引閱讀通知與積壓；移除auto02常態路由 | 可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定 |
+| W3 GitHub與Drive批次整治工具 | U1/U2／PARTIAL | 全樹分類及115變動文字/37按需錨點目標實掃、275搬移候選與106活動連結精確回滾再驗證；尚需差分未解析分類、活動程式/目錄/動態引用、66混合、歷史導航、Drive血緣、受控CAS | 以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置 |
 | W4 真實雲端隔離驗收 | U3／NOT_PASSED | 原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓 | 真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動 |
 | W5 正式資料整理與遷移 | U3／NOT_APPLIED | 釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引 | 已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾 |
 | W6 ChatGPT與Gemini真實使用 | U3/U4／NOT_PASSED | 真實AI讀取/保存/索引/家庭全文與閱讀驗收；固定main分卷生成阻塞已修復；需Drive實際分卷與AI全文閱讀驗收，保留作者最新改動 | 實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替 |
@@ -28,9 +28,11 @@
 
 W1–W3 優先，以相連的實質功能整批完成；安全的唯讀、隔離驗證與工具施工可並行。W4 真實隔離雲端驗收在正式破壞性遷移 W5 前完成。W5–W7 按授權、原件保全及實際停機排空分階段；不能為了簡化施工而提前停掉仍需使用的舊同步。最終作者必要帳號操作集中在一次部署流程，避免反覆安裝中間版本。待辦的具體依賴或狀態有新證據時主動修訂這個表及台帳，不另造一套總規劃。
 
-### 本批富Markdown同ID雙向及直接工作區清冊（候選，尚未部署）
-候選源碼 `69f5db9ee37bde4f45d69ad35b95c5b3d4bc2a48`；58模組2635整合離線檢查通過（[CI 49345862886](https://github.com/Secileya/Novel/actions/runs/49345862886)，offline與family-chain成功）；27 new project、22 direct pair plan、20 rich Markdown焦點測試。家庭Git分卷固定main `d4751d98f26df0b0c91636badfd548da4cafcc0d` 29卷+導航、267索引、5歷史卷精確驗證，保存前main差分2檔（家庭相關路徑0檔）；保留並行修改。 Drive及AI閱讀未驗收。
-原純文字驗收保留；`novelV6WorkspaceNewProject()` 已接上rich同ID六階段、原生copy/structure/revision/transfer保全候選runner，mock測試通過，未live執行；RAW無可靠CAS仍保全雙版本。新增 `novelV6WorkspacePairDiscoveryStep()`，停用且sealed owner bootstrap下讀完整fresh私人user inventory及固定Git main，自動定位正式工作區、配對相對路徑、規劃新文件/目錄、碰撞與例外、Git subtree增量、私人持久差分；不改來源或授權公開。實際Git固定tree 6061 entries未截斷，搭配合成空Drive測試5842列（304目錄候選、5318 Git-only候選、220 review），重跑0變動，非實際Drive缺件/積壓。共享census尚未接入pair；W3本輪未改；詳細證據見開發交接及台帳。作者無需操作。
+### 本批私人決策佇列、跨範圍例外清冊與實際增量稽核（候選，尚未部署）
+候選源碼 `528ffcaa87d653d36b86a0d840523340fe3293ae`；60模組2684整合離線檢查通過（[CI 49352160001](https://github.com/Secileya/Novel/actions/runs/49352160001)，offline與family-chain均成功）；21 decision queue、14 reader、11 exception catalog焦點檢查。[遷移CI 49352159906](https://github.com/Secileya/Novel/actions/runs/49352159906) 46項遷移測試及精確回滾成功。家庭Git固定main `29ac3bcbef753d001d972ac4cf807e9c6dab994c` 29卷+導航、267索引、5歷史卷及完整master hash精確驗證。保存前main與家庭驗證提交相同。 Drive及AI閱讀未驗收。
+- W2：新增 `novelV6AuthorizeWorkspacePrivateRead()`、`novelV6WorkspaceDecisionQueueStep()` 與 `novelV6WorkspaceExceptionCatalogStep()`。停用候選具持久佇列、owner-only祖先/ACL/版本/Git pin及bytes讀回；精確兩端表示相等才立共同基線。單邊修改、兩端衝突、撤銷/移動、缺父層及重試分開，review latch不因消失再現清除。真實根私人讀授權獨立於合成grant；每次最多1讀取工作，不存正文、不呼叫writer、不授權發布。跨user/visible/shared及歷史census按穩定ID去重、分組分頁、代際保留；18共享drive為合成測試，不是實際盤點。
+- W3：新增 `--delta-only` 及真實main差分CI，115變動文字/37錨點目標讀取0跳過；2744可解析、257未解析（222單候選/35無本庫候選）、602錨點未命中、4精確受影響路徑字串，無新增可自動改寫span。未解析不等於確認斷鏈。275搬移候選、0碰撞/hold、185重複群；固定原基線275搬移及3文檔106連結補丁再精確回滾，0 remote/ref/worktree寫入。未實際遷移。
+- W1先前純文字、rich同ID六階段及native保全候選證據保留，本批未擴大格式子集；正式queued writer/建目錄、真實GAS/Drive/W4、正式遷移與發布仍待完成。作者現在無需操作。詳見開發交接、台帳與既有遷移證據。
 
 ### 強制施工方法：自動化優先、批次處理、例外才深入
 
