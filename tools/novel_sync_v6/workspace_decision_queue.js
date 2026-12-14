@@ -182,7 +182,15 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   if(!approved()||!rootCurrent())throw Error("WORKSPACE_QUEUE_SCOPE_CHANGED");
   return {d,g};
  }
- return {observe,rootCurrent};
+ function inspectFolder(path){
+  const parts=path?.split("/");if(!approved()||!rootCurrent()||!parts||parts.length<2||parts.length>8||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x===".."||/[\\/\\\\\x00-\x1f\x7f]/.test(x)))throw Error("WORKSPACE_FOLDER_PROBE_SCOPE");
+  const list=p=>{const q=io.list(p);if(q?.complete!==true||!Array.isArray(q.items)||q.items.some(m=>typeof m.name!=="string"||typeof m.id!=="string")||new Set(q.items.map(m=>m.id)).size!==q.items.length)throw Error("WORKSPACE_FOLDER_PROBE_INCOMPLETE");return q.items;};
+  let parent=root.writeRootId;
+  for(const name of parts.slice(1,-1)){const matches=list(parent).filter(x=>norm(x.name)===norm(name));if(matches.length!==1||!exactFolder(matches[0].id,name,parent))throw Error("WORKSPACE_FOLDER_PROBE_PARENT");parent=matches[0].id;}
+  const name=parts.at(-1),matches=list(parent).filter(x=>norm(x.name)===norm(name)).map(x=>({id:x.id,name:x.name}));
+  if(!approved()||!rootCurrent())throw Error("WORKSPACE_FOLDER_PROBE_CHANGED");return {parentId:parent,matches,complete:true};
+ }
+ return {observe,rootCurrent,inspectFolder};
 }
 function novelV6WorkspaceQueueContext_(operation,approve=false){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",A="NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT",raw=p.getProperty(C),ir=p.getProperty(I),gr=p.getProperty(G),token=p.getProperty(T),ar=p.getProperty(A),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
@@ -221,7 +229,7 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
    grant.seal=storage.digest(S.canonical([writer,grant.mode,grant.binding,root]));p.setProperty(A,JSON.stringify(grant));if(!same(JSON.parse(p.getProperty(A)),grant))throw Error("WORKSPACE_QUEUE_GRANT_READBACK");return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVED");
   }
   const classify=e=>{const m=String(e?.message||"");return {code:/^(?:WORKSPACE_|V6_)[A-Z0-9_]+$/.test(m)?m:"PROVIDER_OR_SCOPE_REVIEW",retry:[429,500,502,503,504].includes(Number(e?.httpStatus||e?.statusCode||e?.code))};};
-  return {...operation(S,{...storage,now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify}),logicalCalls:budget.counts()};
+  return {...operation(S,{...storage,now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path)}),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_QUEUE_DEFERRED":"WORKSPACE_QUEUE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -229,6 +237,7 @@ function novelV6AuthorizeWorkspacePrivateRead(){return novelV6WorkspaceQueueCont
 function novelV6AuthorizeReplacementRootPrivateRead(){return novelV6WorkspaceQueueContext_(null,"REPLACE_ROOT");}
 function novelV6RebuildWorkspaceQueueRoot(){return novelV6WorkspaceQueueContext_(rebuildV6WorkspaceQueueRoot);}
 function novelV6WorkspaceFolderPreviewStep(){return novelV6WorkspaceQueueContext_(previewV6WorkspaceFolders);}
+function novelV6WorkspaceFolderWriterPreviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceFolderWriter(S,io));}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
 function novelV6WorkspaceIdentityReviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1));}
 function novelV6ReviewWorkspacePolicyForPrivateRead(){return novelV6WorkspaceQueueContext_((S,io)=>approveV6WorkspaceQueuePolicy(S,io));}

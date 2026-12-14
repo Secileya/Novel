@@ -38,16 +38,17 @@ function createV6WorkspaceSyntheticQueue(S,io,b,sp){
 function v6WorkspaceEnsureFolder(io,intent){
  const C=v6NativeCanonical,F="application/vnd.google-apps.folder",same=(a,b)=>C(a)===C(b),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),norm=x=>x.normalize("NFC").toLowerCase();
  const {objectId,parentId,name,writerId,tag,key}=intent||{};
- if(![objectId,parentId,writerId].every(id)||objectId===parentId||typeof name!=="string"||!name||name.length>255||name==="."||name===".."||/[\/\\\x00-\x1f\x7f]/.test(name)||tag!=="novelV6WorkspaceNewProject"||!/^[a-f0-9]{64}$/.test(key||""))throw Error("WORKSPACE_FOLDER_INTENT");
- const guard=()=>{if(!io.current(intent)||!io.parentCurrent(parentId)||io.protectedId(objectId))throw Error("WORKSPACE_FOLDER_SCOPE_CHANGED");};
- const exact=m=>m?.id===objectId&&m.name===name&&m.mime===F&&same(m.parents,[parentId])&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.appProperties?.novelV6Writer===writerId&&m.appProperties?.[tag]===key&&io.ownerOnly(objectId)===true;
+ if(![objectId,parentId,writerId].every(id)||objectId===parentId||typeof name!=="string"||!name||name.length>255||name==="."||name===".."||/[\/\\\x00-\x1f\x7f]/.test(name)||!(tag==="novelV6WorkspaceNewProject"||tag==="workspaceV6FolderIntent"&&io.workspaceFolderAuthority?.(intent)===true)||!/^[a-f0-9]{64}$/.test(key||""))throw Error("WORKSPACE_FOLDER_INTENT");
+ const writerTag=tag==="workspaceV6FolderIntent"?"workspaceV6Writer":"novelV6Writer";
+ const guard=()=>{if(!io.current(intent)||!io.parentCurrent(parentId)||io.protectedId(objectId)||tag==="workspaceV6FolderIntent"&&io.workspaceFolderAuthority?.(intent)!==true)throw Error("WORKSPACE_FOLDER_SCOPE_CHANGED");};
+ const exact=m=>m?.id===objectId&&m.name===name&&m.mime===F&&same(m.parents,[parentId])&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.appProperties?.[writerTag]===writerId&&m.appProperties?.[tag]===key&&io.ownerOnly(objectId)===true;
  function matches(){const r=io.children(parentId);if(r?.complete!==true||!Array.isArray(r.items)||r.items.some(x=>!id(x.id)||typeof x.name!=="string")||new Set(r.items.map(x=>x.id)).size!==r.items.length)throw Error("WORKSPACE_FOLDER_LIST_INCOMPLETE");return r.items.filter(x=>norm(x.name)===norm(name));}
  guard();const siblings=matches(),reserved=io.findId(objectId);
  if(siblings.length>1||reserved&&!exact(reserved)||siblings.length&&(!reserved||siblings[0].id!==objectId))throw Error("WORKSPACE_FOLDER_COLLISION");
  if(!reserved){
   io.reserve();guard();
   if(matches().length||io.findId(objectId))throw Error("WORKSPACE_FOLDER_PRECREATE_CHANGED");
-  guard();const r=io.create({id:objectId,name,mimeType:F,parents:[parentId],appProperties:{novelV6Writer:writerId,[tag]:key}});
+  guard();const r=io.create({id:objectId,name,mimeType:F,parents:[parentId],appProperties:{[writerTag]:writerId,[tag]:key}});
   if(r?.id!==objectId)throw Error("WORKSPACE_FOLDER_RESPONSE");
  }
  guard();const after=matches(),actual=io.findId(objectId);
