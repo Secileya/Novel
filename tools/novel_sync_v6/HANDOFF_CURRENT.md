@@ -11,9 +11,9 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方控制台、台帳 workPackages 與 executionMode.next 為準。本批候選源碼 `44832eeff94ab6a22888fd659f6cfae974e4509e`；2513整合離線檢查通過（53模組，CI 49330549488 offline）；[最新整合CI](https://github.com/Secileya/Novel/actions/runs/49330549488) offline success，family-chain success。 家庭Git生成阻塞已修復；未正式部署/雲端雙向驗收。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 以 main CURRENT 最上方控制台、台帳 workPackages 與 executionMode.next 為準。候選源碼 `a2d5b7e408bc12626c822937bf271db569e949bd`；54模組2554整合離線檢查通過；[CI 49335042073](https://github.com/Secileya/Novel/actions/runs/49335042073) offline與family-chain成功；[本地Git 49335042019](https://github.com/Secileya/Novel/actions/runs/49335042019) 22項原raw/Markdown投影回歸＋真實local Git/模擬Docs 12階段32次呼叫，4次local ref寫入、3次模擬Docs修訂、7份獨立位元組快照，0 remote/0 actual Drive writes。 尚未正式部署或live GAS驗收。
 
-**唯一下一動作：** U1/U2：W1 已實作可恢復 owner 授權→私有安裝→獨立合成資料夾/Docs/validation ref→建立及讀回收據→runner 的初始化接合；資料夾預留ID安全重放，原生Docs不支援預留ID且不確定建立/寫入禁止盲重試，撤銷/半完成密封阻擋寫入。2513整合離線檢查通過（53模組，CI 49330549488 offline）。接續完成整體GAS runner的端到端故障注入、真實呼叫預算與自動雙向驗收場景（同ID、D2G/G2D、衝突/重跑），接合新native建立、rich Markdown與原始格式反向CAS，不能安全處理保留原件與衝突。W2工作區自動接管及W3批次整治/活動引用/歷史入口可並行；不逐條人工審核。家庭Git分卷生成已修復且固定main完整驗證通過；Drive閱讀及真實AI驗收未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。
+**唯一下一動作：** U1/U2：W1已完成owner持久初始化、合成fixture、PREPARED→PENDING→獨立讀回分段與12階段自動驗收（兩方向、同ID、三次no-op、雙方衝突原件保全與重跑）。實際本地Git＋檔案持久日誌＋模擬Docs通過12階段32次呼叫、4次Git ref寫入、3次Docs修訂、7份私人快照；54模組2554整合離線檢查及家庭Git鏈通過。下一批優先安全實作Git新增檔→新native Docs建立、rich Markdown可保真雙向編輯、RAW_BYTES反向CAS（先驗證實際provider原子條件，無可靠條件則保留兩份與hold；不猜測If-Match有效），並擴展驗收場景至新增文件/作品、富格式/圖片及原始位元組。W2工作區自動接管及W3批次整治/活動引用/歷史入口並行；不逐條人工審核。合成文字runner現已接線但GAS真實原生copy/revision/保全服務、完整呼叫預算、延遲與W4尚待live隔離驗收；不以mock或本地Git代替。家庭Git分卷已修復，Drive及真實AI閱讀未通過。Full Delta作者回報停用，其他三舊排程暫留；無正式發布/遷移/部署，無需作者現在操作。
 
 ### 自動化優先與接手責任
 - 數千檔、引用與測試是程式批次資料規模，不是人工待辦。先寫可重跑工具、同因同類批次修正、只深入真正語義/權限/完整性例外。不得為歷史連結數清零阻塞同步引擎；活動缺漏及不明差異仍須在受影響遷移及最終驗收前解決或有合法可追溯處置。
@@ -21,7 +21,7 @@
 - 不開V7、不復舊S3、不造平行交接、不盲改/刪/公開、不提前切換。真正帳號權限操作集中最後。詳見 main CURRENT 與 `workspaceRebase.executionProtocol`。
 
 ### 現行四階段與七個交付包
-- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：owner初始化與持久bootstrap/runner已接合；尚需runner整體端到端回歸、預算與雙向驗收場景、rich Markdown與新native建立、原始格式反向安全更新、正式工作區runtime與授權、真實雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
+- W1｜真實雙向引擎與原生格式（U1/U2；PARTIAL）：初始化、分段交換、自動12階段TXT驗收及本地Git/模擬Docs回歸已完成；尚需新native建立、rich Markdown保真及RAW_BYTES反向CAS、擴展驗收場景、正式runtime/授權、真實GAS保全/預算/延遲及雲端驗收。退出：可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得。
 - W2｜工作區自動管理（U2；PARTIAL）：自動新作/目錄、全Drive與共享可見範圍增量、例外、索引/閱讀、通知、配額/積壓；移除舊封存常態路由依賴。退出：可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定。
 - W3｜GitHub與Drive批次整治工具（U1/U2；PARTIAL）：舊→新映射與活動引用、程式設定/目錄/動態路徑、66混合及重複用途的規則分類、歷史固定導航、Drive來源血緣/新差分、受控CAS與驗收清冊。退出：以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置。
 - W4｜真實雲端隔離驗收（U3；NOT_PASSED）：原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓。退出：真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動。
@@ -38,7 +38,18 @@
 - 最終由作者在同一獨立、停用的 V6 Apps Script 專案提供必要 OAuth 與 repo token（不貼到對話、repo、log；隔離Git ref寫入需適用Contents權限，程式不寫main）。執行 `novelV6AuthorizeAndInitializeWorkspace()`，明確建立一次 owner request；自動取 script ID 與 run ID，無需填 folder/document ID。普通排程、一般安裝函式不自動建立此授權。
 - `novelV6WorkspaceInitialize()` 為可重跑的有界入口，每次最多8步、按時間與各provider預算停止；`novelV6WorkspaceInitializeStep()` 逐步診斷。沿用 existing install layout→base→native→reading→READY（停用）；精確核對配置及各階段pin，不重新建同一資料夾或跳過封存初始化。每個服務步驟自取ScriptLock，不持外層鎖呼叫另一加鎖函式。
 - `novelV6WorkspaceBootstrapStep()` 釘main公開父提交與合成路徑缺席證據；分步預留三個新資料夾ID、建立獨立合成根/小說/測試及唯一合成原生Docs，標籤和revision CAS填入固定文字，再建立限定validation ref，逐次讀回。完整建立意圖、已讀回ID、初始version/revision/hash、grant與證據密封都存在Script Properties；最後READY才允許runner。真正native create或fill回應不明且無收據時停止並保留現況，不盲重建、不清空、不以同文當作我方寫入成功。資料夾可用同一預留ID重放；不使用預留ID建立native Docs。撤銷、控制變更、非唯一、移動、共享或任意ID均拒絕。
-- READY_DISABLED只代表初始化完成；其後 `novelV6WorkspaceFixtureStep()` 執行保全與隔離交換，不代表W4通過或正式啟用。自動雙向場景、完整GAS故障注入/配額與正式新文件能力仍須完成。這些入口均尚未在作者GAS執行；不要現在安裝或重複授權。
+- READY_DISABLED只代表初始化完成；自動驗收入口見下節。手動 `novelV6WorkspaceFixtureStep()` 僅適用單步診斷、不先改動要驗收的pristine fixture；不代表W4或正式啟動。尚缺完整GAS真實保全/配額及正式新文件能力；這些入口均尚未在作者GAS執行。
+
+### 合成純文字雙向驗收入口（候選，未部署）
+初始化 READY_DISABLED 後直接執行 `novelV6WorkspaceAcceptance()`（分批可重跑），或 `novelV6WorkspaceAcceptanceStep()`。**不要先以手動 fixture step 改動初始文件/分支**：自動場景釘bootstrap初始version/hash與base commit、Git缺席及空journal，拒絕使用已被改動fixture。場景自動作初次D2G、no-op、合成Git編輯、同ID G2D、no-op、合成Docs編輯、D2G更新、no-op、兩邊各自改動、保全衝突、重跑；全部12階段必須有readback及journal證據，不能以同文或回應成功替代。每個actor只接受內部固定合成文字與唯一fixture路徑，不接受caller任意內容或ID；失回應保留intent。啟動acceptance後，手動fixture entry被隔離，不交叉推進。結束 `WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED` 僅為合成TXT場景，不等於W4或正式啟動；目前只取得離線、本地Git與模擬Docs證據。作者現在不要安裝或操作。
+
+## 歷史批次證據｜W1 分段雙向交換與自動驗收（2026-12-15 台灣）
+- `d569332a0e7ce73e16472df92d8fd997af96381d`：交換分成可安全失效的PREPARED、真正PENDING、獨立readback；已有server revision response立即持久化再讀回，沒有回應收據不以相同內容猜成功；私人快照只讀重驗、衝突native witness、invocation內證據重用且fresh重驗。CI 49332645758 offline+family成功2532；另local-exchange 49332645899因舊測試硬編碼19項而失敗，已修正runner assertion，沒有掩蓋失敗。
+- `132b481ad98aefccb44008b9807620a778c2776d`：加 `workspace_acceptance.js`，真正封閉fixture場景使用既有Git/Docs provider adapter與持久journal；驗證新Git commit前後樹只允許固定synthetic path變更（含新增祖先樹、保留其他siblings），額外路徑拒絕發布及恢復。immutable exchange/conflict receipt、實際私有快照重讀。CI 49333287507 offline+family成功2534，本地49333287454成功22。
+- `ba339bf9aa9fe75dfd752347296f552647b254cd`：14項整體組合測試；實際fence/read bridge/pinned Git/Git writer/Docs revision writer/runner stage/checkpoint store/快照合成，模擬provider與native evidence，12階段完整成功、Git失回應身份恢復、Docs失回應保守hold、預算/競爭/撤銷/快照變造測試。CI 49334094140 offline+family成功2548。
+- `b9bfc8541f3374f2c39e55bf07198e445f978e18`：合併同parent的名字清冊；祖先列表重用欄位；內部current檢查使用live固定ID/版本/ACL/父層/標籤，完整祖先仍於資料讀取及最終Docs/ref mutation前核對；固定token，transfer journal pointer fresh guard；Git unattached synthetic objects、Docs revision計畫放在PENDING前，再reserve、記錄意圖、最後原子provider mutation。模擬同一場景逐步最高邏輯Drive呼叫312→136、fetch34→35（約56% Drive降幅，mock未含真實native保全、私人Drive checkpoint I/O、服務延遲；不能當正式配額/效能證據）。GAS有界單步110秒、fetch/drive各260、blob120、返回calls/elapsed/retryAt；每次acceptance最多2步，實測限額與真正可完成性仍待live。CI 49334620376 offline成功2554，本地49334620358成功22。
+- `a2d5b7e408bc12626c822937bf271db569e949bd`：加入真正本地Git object/tree/update-ref CAS＋檔案持久日誌/快照的12階段同ID雙向驗收，重建engine跨32次呼叫，失回應後只恢復確定Git commit，不重寫；4次local Git ref mutation、3次模擬Docs修訂、7份私有快照、最終僅合成路徑差異，雙方衝突保留、重跑無寫入。候選源碼 `a2d5b7e408bc12626c822937bf271db569e949bd`；54模組2554整合離線檢查通過；[CI 49335042073](https://github.com/Secileya/Novel/actions/runs/49335042073) offline與family-chain成功；[本地Git 49335042019](https://github.com/Secileya/Novel/actions/runs/49335042019) 22項原raw/Markdown投影回歸＋真實local Git/模擬Docs 12階段32次呼叫，4次local ref寫入、3次模擬Docs修訂、7份獨立位元組快照，0 remote/0 actual Drive writes。
+- 明確限制：GitHub REST non-force fast-forward不等於對任意外部force rewind的通用CAS；local Git update-ref是真正expected-old CAS，不能混同。Docs actual provider、原生revision與rich/附件/RAW_BYTES反向、正式workspace、live latency未驗；沒有任何真實GAS/Drive寫入、驗證分支遠端建立或部署。W2/W3本批未變更。
 
 ## 歷史批次證據｜W1 持久化初始化與可恢復建立（2026-12-15 台灣）
 - 串流中斷前實際已提交 `27d3e87495ff9509b1e147daccda32a5043a2712`，CI 49326303143 offline及family-chain成功、53模組2480檢查、29 bootstrap焦點測試；已讀回該提交，未重做或遺失。

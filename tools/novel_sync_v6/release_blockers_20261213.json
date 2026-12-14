@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 recoverable initialization implemented; integrated GAS runner failure/latency and automated bidirectional acceptance scenarios, new native/rich/raw; W2/W3",
-    "next": "U1/U2：W1 已實作可恢復 owner 授權→私有安裝→獨立合成資料夾/Docs/validation ref→建立及讀回收據→runner 的初始化接合；資料夾預留ID安全重放，原生Docs不支援預留ID且不確定建立/寫入禁止盲重試，撤銷/半完成密封阻擋寫入。2513整合離線檢查通過（53模組，CI 49330549488 offline）。接續完成整體GAS runner的端到端故障注入、真實呼叫預算與自動雙向驗收場景（同ID、D2G/G2D、衝突/重跑），接合新native建立、rich Markdown與原始格式反向CAS，不能安全處理保留原件與衝突。W2工作區自動接管及W3批次整治/活動引用/歷史入口可並行；不逐條人工審核。家庭Git分卷生成已修復且固定main完整驗證通過；Drive閱讀及真實AI驗收未通過。Full Delta作者回報停用，其他三舊排程暫留；未有V6雲端驗收、發布或部署，無需作者現在操作。"
+    "focus": "U1/U2 W1 literal staged acceptance and local Git recovery verified; implement new native creation, rich preservation and raw reverse CAS; expand acceptance; W2/W3",
+    "next": "U1/U2：W1已完成owner持久初始化、合成fixture、PREPARED→PENDING→獨立讀回分段與12階段自動驗收（兩方向、同ID、三次no-op、雙方衝突原件保全與重跑）。實際本地Git＋檔案持久日誌＋模擬Docs通過12階段32次呼叫、4次Git ref寫入、3次Docs修訂、7份私人快照；54模組2554整合離線檢查及家庭Git鏈通過。下一批優先安全實作Git新增檔→新native Docs建立、rich Markdown可保真雙向編輯、RAW_BYTES反向CAS（先驗證實際provider原子條件，無可靠條件則保留兩份與hold；不猜測If-Match有效），並擴展驗收場景至新增文件/作品、富格式/圖片及原始位元組。W2工作區自動接管及W3批次整治/活動引用/歷史入口並行；不逐條人工審核。合成文字runner現已接線但GAS真實原生copy/revision/保全服務、完整呼叫預算、延遲與W4尚待live隔離驗收；不以mock或本地Git代替。家庭Git分卷已修復，Drive及真實AI閱讀未通過。Full Delta作者回報停用，其他三舊排程暫留；無正式發布/遷移/部署，無需作者現在操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4032,6 +4032,102 @@
             "https://developers.google.com/workspace/drive/api/guides/create-file",
             "https://developers.google.com/workspace/docs/api/how-tos/field-masks"
           ]
+        },
+        "workspaceAcceptance": {
+          "date": "2026-12-15",
+          "commits": [
+            "d569332a0e7ce73e16472df92d8fd997af96381d",
+            "132b481ad98aefccb44008b9807620a778c2776d",
+            "ba339bf9aa9fe75dfd752347296f552647b254cd",
+            "b9bfc8541f3374f2c39e55bf07198e445f978e18",
+            "a2d5b7e408bc12626c822937bf271db569e949bd"
+          ],
+          "entry": "novelV6WorkspaceAcceptance",
+          "step": "novelV6WorkspaceAcceptanceStep",
+          "phases": 12,
+          "source": "a2d5b7e408bc12626c822937bf271db569e949bd",
+          "CI": {
+            "run": 49335042073,
+            "offlineJob": 151814413330,
+            "offline": "success",
+            "familyJob": 151814414123,
+            "family": "success",
+            "modules": 54,
+            "total": 2554,
+            "acceptance": 14,
+            "exchange": 31,
+            "provider": 27,
+            "fence": 26,
+            "stage": 7,
+            "invocationWitness": 4
+          },
+          "local": {
+            "run": 49335042019,
+            "job": 151814413582,
+            "status": "success",
+            "rawProjectionChecks": 22,
+            "providerScenario": "U2_LOCAL_PROVIDER_ACCEPTANCE_PASS",
+            "phases": 12,
+            "invocations": 32,
+            "actualLocalGitRefWrites": 4,
+            "simulatedDocsRevisionWrites": 3,
+            "verifiedPrivateSnapshots": 7,
+            "actualDriveWrites": 0,
+            "remoteWrites": 0
+          },
+          "mockBudget": {
+            "before": {
+              "fetch": 34,
+              "drive": 312,
+              "blob": 0
+            },
+            "after": {
+              "fetch": 35,
+              "drive": 136,
+              "blob": 0
+            },
+            "excluded": [
+              "actual native evidence/Drive checkpoint I/O",
+              "actual provider latency/quota"
+            ],
+            "candidateLimits": {
+              "ms": 110000,
+              "fetch": 260,
+              "drive": 260,
+              "blob": 120,
+              "maxAcceptanceStepsPerInvocation": 2
+            }
+          },
+          "earlierFailure": {
+            "run": 49332645899,
+            "job": 151805728414,
+            "status": "failure",
+            "cause": "local harness fixed unit count 19 after added regressions",
+            "repairedBy": "132b481ad98aefccb44008b9807620a778c2776d",
+            "rerun": 49333287454,
+            "conclusion": "success"
+          },
+          "familyAudit": {
+            "commit": "3fe1eea256df2b01ac2af509dd30ced693abfce5",
+            "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+            "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+            "volumes": 29,
+            "indexFiles": 267,
+            "historicalVolumesUnchanged": 5
+          },
+          "capabilities": [
+            "durable prepared stage safe invalidation, provider preflight and reserve before pending",
+            "server revision response persisted before export readback; exact operation identity",
+            "synthetic-only same-ID D2G/G2D scenario with real read bridge/journal/private snapshots and exact path tree delta",
+            "no-op and conflict replay, snapshot bytes rechecked, Git lost response recovery, Docs lost response hold",
+            "optimized ancestry/list calls, live source guard, immutable Git metadata cache and exact transfer pointer fresh guard"
+          ],
+          "limits": [
+            "actual GAS transport/native evidence/owner OAuth not executed",
+            "local Git CAS differs from GitHub non-force against external forced rewind",
+            "new native/rich/RAW_BYTES reverse and W2/W3 still partial",
+            "W4/W5/W6/W7 not accepted or released"
+          ]
         }
       }
     },
@@ -4722,8 +4818,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試",
-        "remaining": "整體GAS runner端到端故障注入、真實呼叫預算/延遲、合成雙向自動驗收場景、rich Markdown與正式新native建立、原始格式反向安全更新、正式工作區runtime及授權、真實雲端驗收",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查",
+        "remaining": "新native建立、rich Markdown保真雙向、RAW_BYTES反向CAS、擴展新文件/新作/富格式/圖片/原始位元組驗收、正式工作區runtime及授權、GAS真實native copy/revision/私人持久I/O/預算/延遲與live W4驗收",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
