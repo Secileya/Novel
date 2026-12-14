@@ -5,9 +5,11 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),vm=require('node:vm'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const {MODULES,buildV6}=require('./build.cjs'),{verifyV6Generated}=require('./verify_isolated.cjs'),root=path.resolve(__dirname,'..');
 const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+const args=process.argv.slice(2);
+if(args.length&&!(args.length===2&&args[0]==='--package'&&args[1]))throw Error('Usage: verify_candidate.cjs [--package <new-output-directory>]');
 const source=git('rev-parse','HEAD');
 assert.match(source,/^[a-f0-9]{40}$/);
-const tracked=[...MODULES,'novel_sync_v6/build.cjs','novel_sync_v6/verify_isolated.cjs','novel_sync_v6/verify_candidate.cjs','novel_sync_v6/v6_b02_provider_mock.cjs','novel_sync_v6/v6_b02_provision_mock.cjs','novel_sync_v5/rule_bidirectional_audit.js','novel_sync_v5/mirror_inventory_diff.cjs'];
+const tracked=[...MODULES,'novel_sync_v6/build.cjs','novel_sync_v6/verify_isolated.cjs','novel_sync_v6/verify_candidate.cjs','novel_sync_v6/v6_b02_provider_mock.cjs','novel_sync_v6/v6_b02_provision_mock.cjs','novel_sync_v5/rule_bidirectional_audit.js','novel_sync_v5/mirror_inventory_diff.cjs','novel_sync_v6/package_release.cjs'];
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 // Byte-equivalent committed text only; never use a stale generated bundle.
 for(const p of tracked)assert.equal(read(p),cp.execFileSync('git',['show',source+':tools/'+p],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}),'Uncommitted or mismatched source '+p);
@@ -24,4 +26,33 @@ for(const n of ['v6_b02_provider_mock','v6_b02_provision_mock']){
  const ctx=vm.createContext({console});parts.forEach((s,i)=>vm.runInContext(s,ctx,{filename:'Code'+(i+1)+'.gs'}));
  const checks=require('./'+n+'.cjs')(ctx,vm,crypto,assert);assert.ok(Array.isArray(checks)&&checks.length>0);adapters[n]=checks;
 }
-console.log(JSON.stringify({...report,adapterChecks:adapters,totalWithAdapters:report.total+Object.values(adapters).reduce((a,b)=>a+b.length,0),parts:parts.map(s=>({units:s.length,sha256:digest(s)})),manifestSha256:digest(JSON.stringify(built.manifest,null,2)),deployed:false,releaseAuthorized:false},null,2));
+const manifestText=JSON.stringify(built.manifest,null,2);
+const evidence={...report,adapterChecks:adapters,totalWithAdapters:report.total+Object.values(adapters).reduce((a,b)=>a+b.length,0),parts:parts.map(s=>({units:s.length,sha256:digest(s)})),manifestSha256:digest(manifestText),deployed:false,releaseAuthorized:false};
+console.log(JSON.stringify(evidence,null,2));
+if(args.length){
+ const {writeRelease67,testRelease67}=require('./package_release.cjs');
+ const packageTests=testRelease67();
+ const files={};
+ parts.forEach((s,i)=>files['Code'+(i+1)+'.gs']=s);
+ files['appsscript.json']=manifestText;
+ files['import.json']=JSON.stringify({files:[{name:'appsscript',type:'json',source:manifestText},...parts.map((source,i)=>({name:'Code'+(i+1),type:'server_js',source}))]});
+ files['INSTALL.md']=[
+ '# Novel Sync V6 隔離候選包（尚未授權安裝／上線）',
+ '',
+ '固定來源：'+source,
+ 'Code.gs SHA256：'+built.sha256,
+ '模組數：'+MODULES.length+'；離線檢查：'+evidence.totalWithAdapters,
+ '',
+ '此為當前原始碼可重現建置及離線回歸產物，並非 S3/S4 完成證書。',
+ '先讀 main 的 SYNC_CURRENT.md 及其現行 CURRENT，核對全部 B01–B12、正式發布與安裝授權。',
+ '勿套入 V3、勿清除 Script Properties、既有 checkpoint 或觸發器；勿重複新建 V6 專案。',
+ '既有私人 V6 專案需使用經核驗的原地升級與回退流程；未獲准前不執行。',
+ '初次獨立部署須使用完整三份程式、manifest 與現行核定私人 carrier。import.json 僅供 Apps Script API 使用，不是網頁匯入功能。',
+ 'SHA256SUMS.txt 為寫入並重新讀回的最後完成標記；不能代替正式部署及真實雲端驗收。',
+ '不含 token、私人配置、小說或 Drive 原件；不得要求在聊天中提供憑證。'
+ ].join('\n')+'\n';
+ files['acceptance.json']=JSON.stringify({...evidence,packageWriterTests:packageTests.length,status:'OFFLINE_VERIFIED_NOT_DEPLOYED',releaseAuthorized:false},null,2);
+ files['SHA256SUMS.txt']=Object.entries(files).map(([n,s])=>digest(s)+'  '+n).join('\n')+'\n';
+ const receipt=writeRelease67(fs,path,path.resolve(args[1]),{files,report:{source,sha256:built.sha256,total:evidence.totalWithAdapters}},digest);
+ console.log(JSON.stringify({...receipt,status:'CURRENT_CANDIDATE_PACKAGE_WRITTEN_NOT_AUTHORIZED',packageTests:packageTests.length,releaseAuthorized:false}));
+}
