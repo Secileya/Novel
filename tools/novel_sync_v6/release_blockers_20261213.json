@@ -3203,7 +3203,7 @@
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
-    "next": "U1/U2接合：用已核對的275候選及可逆Git樹演練，優先完成歷史資料的固定版本入口與主動引用（含611精確文字/程式路徑）的適配，對106活動引用候選逐項維持原目標；675歷史/技術證據引用保留原件byte，不改其內容，需相容導航而非全部重寫。557單一候選、93多候選、1486無本庫候選、668歷史上下文依風險批次核對；974錨點未匹配為待核，不盲修。122封存中88無精確創作副本、66混合資料需保全，185重複群不刪。同步工程接下來實作新workspace core的實際V6隔離預覽接線、native Markdown/文字共同基線讀回、讀寫路徑與核准範圍、CAS/receipt/journal；先端到端測試單向新稿、兩端更新、衝突與不覆蓋，再進入真實遷移。舊S3不復工，不未核准發布或搬移。"
+    "next": "U1/U2：已確認舊V3備份/狀態與新工作區52個資料夾ID零重疊，但已watch的舊檔搬入後仍可能被舊程式處理，且V3 flag在lock前檢查；另一套舊單向鏡像亦有當日狀態。保留它們運行，不搬舊ID、不重指舊根。已將新工作區核心、隔離讀取預覽與停機/drain候選閘門加入V6實際建置；接續以現有native preservation/format/placement/journal建立共同表示的實際讀回與可寫雙向候選執行器，隔離驗證新稿、同檔修改、衝突/中斷/CAS。並完成275搬移的相容導航與活動引用處理；正式遷移前列明所有舊writer、核對實際source/trigger/execution、備份pending、停機排空再重釘基線。不可由開發文件或備份推定停機；尚無Apps Script live權限，不要求現在停V3。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3593,6 +3593,76 @@
           "refsChanged": 0,
           "run": 49296672704,
           "job": 151677801193
+        },
+        "legacyCoexistence": {
+          "date": "2026-12-14",
+          "legacy": {
+            "sourceBackup": "V3_部署驗收版_Code.gs.txt",
+            "readChars": 93005,
+            "verifiedLiveSource": false,
+            "lastCheckpointObserved": "2026-12-14T09:30:10.911Z",
+            "fileMappings": 5439,
+            "watch": 5821,
+            "reversePending": 16,
+            "discoveryComplete": false,
+            "workspaceFolderIdsChecked": 52,
+            "overlap": {
+              "configuredScope": 0,
+              "mappedFolder": 0,
+              "seen": 0,
+              "discoveryPaths": 0,
+              "queue": 0,
+              "watch": 0,
+              "routes": 0
+            },
+            "sourceContainsNewWorkspaceName": false,
+            "actualBackupFunctionsMocked": 5,
+            "findings": [
+              "Untracked new workspace outside known parents not queued in saved V3 code.",
+              "Previously watched file moved outside old scope remains reverse-pending by ID.",
+              "Known mapped parent schedules rediscovery.",
+              "Enabled flag tested before lock, so an already-started invocation can proceed after pause flag is flipped.",
+              "Archive paths outside novels are still eligible for legacy raw mirror target construction."
+            ],
+            "qualification": "Read-only state and backed-up source, actual backed-up function bodies executed with fake providers; no live Apps Script source/trigger or stopped/drained proof."
+          },
+          "olderMirror": {
+            "repoSource": "tools/google_drive_mirror/Code.gs",
+            "actualRootPresent": true,
+            "topLevelObserved": 29,
+            "manifestModified": "2026-12-14T08:49:01.114Z",
+            "guideModified": "2026-12-14T08:49:09.323Z",
+            "handoffModified": "2026-12-14T08:39:41.165Z",
+            "handlers": [
+              "syncHourly",
+              "syncDrain",
+              "syncQuick"
+            ],
+            "qualification": "Independent older mirror has observed same-day status files. It is an additional potential writer, not proof of live trigger roster. Source shows separate ScriptLock and possible overwrite of mirror objects."
+          },
+          "newIntegration": {
+            "source": "ca167829ed48ed8849b37a8de1e48f783737c6f0",
+            "buildModules": 49,
+            "preview": "novelV6WorkspacePreview",
+            "transition": "createV6WorkspaceTransition",
+            "tests": {
+              "core": 27,
+              "transition": 17,
+              "migration": 43
+            },
+            "offlineRun": 49298267553,
+            "offlineJob": 151683399549,
+            "offlineStatus": "SUCCESS",
+            "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
+            "totalWithAdapters": 2373,
+            "candidateSha256": "1851167483fe0cff49a1133f53bfaed4d9dae7c8af467640bfec1f626d238c6c",
+            "migrationRun": 49298267569,
+            "migrationJob": 151683398580,
+            "migrationStatus": "SUCCESS",
+            "exactRollback": true,
+            "qualification": "Workspace core now in actual GAS candidate build; paused-V6 read-only preview wrapper uses existing locked fresh inventory adapter, outputs only aggregates; transition fence has no execution authority. Not installed, not actual runtime write integration."
+          },
+          "decision": "Do not move old watched file IDs or repoint old mirror roots during overlap. Keep V3/older mirror unchanged for now; use isolated preview/test targets. Before production migration enumerate all writers including any old one-way mirror, capture source/state and pending versions, owner-authorized disable & drain (not just flip flag), verify no queued execution can write, pin Git/Drive, recheck before writes. Hold old writers until post-cutover acceptance; rollback preserves post-cutover writes before any legacy resume. Actual source, triggers and execution roster are owner-side blocked."
         }
       }
     },
@@ -3755,7 +3825,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2接合：用已核對的275候選及可逆Git樹演練，優先完成歷史資料的固定版本入口與主動引用（含611精確文字/程式路徑）的適配，對106活動引用候選逐項維持原目標；675歷史/技術證據引用保留原件byte，不改其內容，需相容導航而非全部重寫。557單一候選、93多候選、1486無本庫候選、668歷史上下文依風險批次核對；974錨點未匹配為待核，不盲修。122封存中88無精確創作副本、66混合資料需保全，185重複群不刪。同步工程接下來實作新workspace core的實際V6隔離預覽接線、native Markdown/文字共同基線讀回、讀寫路徑與核准範圍、CAS/receipt/journal；先端到端測試單向新稿、兩端更新、衝突與不覆蓋，再進入真實遷移。舊S3不復工，不未核准發布或搬移。",
+    "next": "U1/U2：已確認舊V3備份/狀態與新工作區52個資料夾ID零重疊，但已watch的舊檔搬入後仍可能被舊程式處理，且V3 flag在lock前檢查；另一套舊單向鏡像亦有當日狀態。保留它們運行，不搬舊ID、不重指舊根。已將新工作區核心、隔離讀取預覽與停機/drain候選閘門加入V6實際建置；接續以現有native preservation/format/placement/journal建立共同表示的實際讀回與可寫雙向候選執行器，隔離驗證新稿、同檔修改、衝突/中斷/CAS。並完成275搬移的相容導航與活動引用處理；正式遷移前列明所有舊writer、核對實際source/trigger/execution、備份pending、停機排空再重釘基線。不可由開發文件或備份推定停機；尚無Apps Script live權限，不要求現在停V3。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -3947,6 +4017,76 @@
         "refsChanged": 0,
         "run": 49296672704,
         "job": 151677801193
+      },
+      "legacyCoexistence": {
+        "date": "2026-12-14",
+        "legacy": {
+          "sourceBackup": "V3_部署驗收版_Code.gs.txt",
+          "readChars": 93005,
+          "verifiedLiveSource": false,
+          "lastCheckpointObserved": "2026-12-14T09:30:10.911Z",
+          "fileMappings": 5439,
+          "watch": 5821,
+          "reversePending": 16,
+          "discoveryComplete": false,
+          "workspaceFolderIdsChecked": 52,
+          "overlap": {
+            "configuredScope": 0,
+            "mappedFolder": 0,
+            "seen": 0,
+            "discoveryPaths": 0,
+            "queue": 0,
+            "watch": 0,
+            "routes": 0
+          },
+          "sourceContainsNewWorkspaceName": false,
+          "actualBackupFunctionsMocked": 5,
+          "findings": [
+            "Untracked new workspace outside known parents not queued in saved V3 code.",
+            "Previously watched file moved outside old scope remains reverse-pending by ID.",
+            "Known mapped parent schedules rediscovery.",
+            "Enabled flag tested before lock, so an already-started invocation can proceed after pause flag is flipped.",
+            "Archive paths outside novels are still eligible for legacy raw mirror target construction."
+          ],
+          "qualification": "Read-only state and backed-up source, actual backed-up function bodies executed with fake providers; no live Apps Script source/trigger or stopped/drained proof."
+        },
+        "olderMirror": {
+          "repoSource": "tools/google_drive_mirror/Code.gs",
+          "actualRootPresent": true,
+          "topLevelObserved": 29,
+          "manifestModified": "2026-12-14T08:49:01.114Z",
+          "guideModified": "2026-12-14T08:49:09.323Z",
+          "handoffModified": "2026-12-14T08:39:41.165Z",
+          "handlers": [
+            "syncHourly",
+            "syncDrain",
+            "syncQuick"
+          ],
+          "qualification": "Independent older mirror has observed same-day status files. It is an additional potential writer, not proof of live trigger roster. Source shows separate ScriptLock and possible overwrite of mirror objects."
+        },
+        "newIntegration": {
+          "source": "ca167829ed48ed8849b37a8de1e48f783737c6f0",
+          "buildModules": 49,
+          "preview": "novelV6WorkspacePreview",
+          "transition": "createV6WorkspaceTransition",
+          "tests": {
+            "core": 27,
+            "transition": 17,
+            "migration": 43
+          },
+          "offlineRun": 49298267553,
+          "offlineJob": 151683399549,
+          "offlineStatus": "SUCCESS",
+          "familyStatus": "IN_PROGRESS_AT_LAST_CHECK",
+          "totalWithAdapters": 2373,
+          "candidateSha256": "1851167483fe0cff49a1133f53bfaed4d9dae7c8af467640bfec1f626d238c6c",
+          "migrationRun": 49298267569,
+          "migrationJob": 151683398580,
+          "migrationStatus": "SUCCESS",
+          "exactRollback": true,
+          "qualification": "Workspace core now in actual GAS candidate build; paused-V6 read-only preview wrapper uses existing locked fresh inventory adapter, outputs only aggregates; transition fence has no execution authority. Not installed, not actual runtime write integration."
+        },
+        "decision": "Do not move old watched file IDs or repoint old mirror roots during overlap. Keep V3/older mirror unchanged for now; use isolated preview/test targets. Before production migration enumerate all writers including any old one-way mirror, capture source/state and pending versions, owner-authorized disable & drain (not just flip flag), verify no queued execution can write, pin Git/Drive, recheck before writes. Hold old writers until post-cutover acceptance; rollback preserves post-cutover writes before any legacy resume. Actual source, triggers and execution roster are owner-side blocked."
       }
     }
   }

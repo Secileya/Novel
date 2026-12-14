@@ -32,6 +32,13 @@ U1：以已成功的完整掃描（4649文本，781候選改寫、2804基線未�
 - [可逆Git樹演練](rehearse_workspace_migration.cjs) 已實作，CI 49296672704 成功，275個搬移blob不變、3份文件106條候選改寫，精確回滾原樹，無正式變更。
 - **最新下一動作：** U1/U2接合：用已核對的275候選及可逆Git樹演練，優先完成歷史資料的固定版本入口與主動引用（含611精確文字/程式路徑）的適配，對106活動引用候選逐項維持原目標；675歷史/技術證據引用保留原件byte，不改其內容，需相容導航而非全部重寫。557單一候選、93多候選、1486無本庫候選、668歷史上下文依風險批次核對；974錨點未匹配為待核，不盲修。122封存中88無精確創作副本、66混合資料需保全，185重複群不刪。同步工程接下來實作新workspace core的實際V6隔離預覽接線、native Markdown/文字共同基線讀回、讀寫路徑與核准範圍、CAS/receipt/journal；先端到端測試單向新稿、兩端更新、衝突與不覆蓋，再進入真實遷移。舊S3不復工，不未核准發布或搬移。
 
+## U1/U2 第三批：舊鏡像相容性與新核心接線（2026-12-14）
+- 實際讀取私有V3部署驗收備份93,005字元與state.json（09:30 UTC，5439 mappings、5821 watch、16 reversePending）。新工作區52個已知資料夾ID和舊scope、mapped folders、discovery seen/paths/queue、watch、routes全部零重疊；備份程式對未追蹤且不在既有範圍的新增檔不排入舊queue。但已watch的舊檔搬走仍按ID進reversePending，已知父層可觸發掃描。實際備份函式以mock跑5項，另確認V3 runtime flag在lock前判斷，單關flag可能有已啟動 invocation 繼續；archive路徑可被舊原始檔鏡像。非live source/trigger讀回。
+- 舊獨立單向鏡像的main源碼及實際Drive目錄亦已核對；狀態JSON當日08:49 UTC修改、29個直接項。syncHourly/syncDrain/syncQuick可能仍為獨立writer，實際排程未驗；不能只停V3就假設所有舊寫入停止。
+- 新核心已入實際49模組V6 build；[workspace_sync_core.js](workspace_sync_core.js) 增加 novelV6WorkspacePreview（暫停V6、私有fresh inventory adapter、lock及readback、只輸出計數）及 createV6WorkspaceTransition（只產生候選，阻擋舊writer未停/未排空、pending未保全、基線改變、回滾新稿未保存等）。17轉換測試、27核心、43遷移測試成功。[專用CI 49298267569](https://github.com/Secileya/Novel/actions/runs/49298267569) 全掃描與精確回滾仍成功；[offline CI 49298267553](https://github.com/Secileya/Novel/actions/runs/49298267553) offline job成功、2373檢查，candidate SHA256 1851167483fe0cff49a1133f53bfaed4d9dae7c8af467640bfec1f626d238c6c；family job上次仍執行中。未部署、未開寫入。
+- 切換策略：現階段保持舊系統，不搬舊watch ID或重指根。正式遷移須先確定所有舊writer（含較舊單向鏡像）、實際source/trigger及無inflight、凍結可恢復pending，pin最新main與Drive狀態；停機後持續核對，正式搬移/啟用分開授權。回滾必須先保全切換後新稿。不得以跨專案各自LockService當互斥鎖。
+- **唯一最新下一動作：** U1/U2：已確認舊V3備份/狀態與新工作區52個資料夾ID零重疊，但已watch的舊檔搬入後仍可能被舊程式處理，且V3 flag在lock前檢查；另一套舊單向鏡像亦有當日狀態。保留它們運行，不搬舊ID、不重指舊根。已將新工作區核心、隔離讀取預覽與停機/drain候選閘門加入V6實際建置；接續以現有native preservation/format/placement/journal建立共同表示的實際讀回與可寫雙向候選執行器，隔離驗證新稿、同檔修改、衝突/中斷/CAS。並完成275搬移的相容導航與活動引用處理；正式遷移前列明所有舊writer、核對實際source/trigger/execution、備份pending、停機排空再重釘基線。不可由開發文件或備份推定停機；尚無Apps Script live權限，不要求現在停V3。
+
 ## 可重用基線（不是新架構驗收）
 - 固定舊候選 874c8b483c22cada3ff26020ecdc59acf9cffc9c，CI 49280112434 兩 job 成功，48模組／2356回歸／22包測試／13升級mock；Code.gs SHA256 0be589dc143796f52720933df165bad79419ec33a3ce0bff19e00259ef4c44f1。家庭 main 219a8ca2… 29卷、260索引、舊五冊通過，Drive未驗收。PR #29 歷史上未合併，後續以現況核對。
 - 既有盤點、增量、原件讀回、CAS、journal、恢復、格式、閱讀與包/升級工具有價值。可保留、重構、替換、退役；先追蹤依賴/狀態與兼容性，舊測試依新需求重新映射，不以保留48模組或2356數字當成果。
