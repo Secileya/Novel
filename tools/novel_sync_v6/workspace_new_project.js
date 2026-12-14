@@ -82,7 +82,11 @@ function createV6WorkspaceNewProject(io,c){
   if(s.complete){
    if(s.slot!==3||s.seed)throw Error("WORKSPACE_NEW_PROJECT_COMPLETE_STATE");
    if(!refIs(io.gitRef(),s.head))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_REF_CHANGED"});
-   for(let i=0;i<c.slots.length;i++){const slot=c.slots[i],r=s.results[i],o=snapshot(slot.spec);if(r.status==="VERIFIED"&&(o.d.id!==r.objectId||o.d.version!==r.version||o.d.contentSha256!==r.sourceSha256||o.g.contentSha256!==(i===2&&s.rawHold?c.alternate.sha256:r.sourceSha256)))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_FILE_CHANGED"});}
+   for(let i=0;i<c.slots.length;i++){
+    const slot=c.slots[i],r=s.results[i],o=snapshot(slot.spec),x=o.row?.lastExchange;
+    if(r.status==="VERIFIED"&&(o.d.id!==r.objectId||o.d.version!==r.version||o.d.contentSha256!==r.sourceSha256||o.g.contentSha256!==(i===2&&s.rawHold?c.alternate.sha256:r.sourceSha256)||x?.key!==r.createKey||x.creationProof?.createdObjectId!==r.objectId||!io.readReceipt(b,x)))return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"COMPLETED_FILE_CHANGED"});
+    if(i===2&&s.rawHold?.verified===true){const h=o.row?.rawReverseHold;if(!h||!same(h.drive,clean(o.d))||!same(h.git,clean(o.g))||!io.readReceipt(b,h)||io.verifyPreserved(b,h.key,o.d,o.g)?.verified!==true)return out("WORKSPACE_NEW_PROJECT_REVIEW_REQUIRED",{reason:"RAW_HOLD_EVIDENCE_CHANGED"});}
+   }
    return out(s.results.every(r=>r.status==="VERIFIED")&&s.rawHold?.verified===true?"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED":"WORKSPACE_NEW_PROJECT_SCENARIO_PARTIAL",{results:summary(),rawReverse:s.rawHold?.status||null,liveW4Passed:false});
   }
   if(s.slot===3){
@@ -285,7 +289,7 @@ function testV6WorkspaceNewProject(S){
  ok("exact raw reverse held and both byte versions retained",r.rawReverse==="RAW_REVERSE_HELD_WITH_PRIVATE_VERSIONS"&&f.privateFiles.size===5&&f.state.rawHold.verified);
  ok("raw source retained and changed Git bytes retained",db(f.media.get(f.state.results[2].objectId))===f.contract.slots[2].sha256&&f.git.capturePinnedSource(f.head,f.contract.slots[2].spec.path,"image/png").sha256===f.contract.alternate.sha256);
  ok("rich Markdown import structure independently read back",f.state.results[1].structure?.kind==="RICH_MARKDOWN");
- const writes=f.gitWrites+f.nativeWrites+f.rawWrites;ok("completed replay no extra writes",f.step().status==="WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"&&f.gitWrites+f.nativeWrites+f.rawWrites===writes);
+ const writes=f.gitWrites+f.nativeWrites+f.rawWrites;ok("completed replay no extra writes",f.step().status==="WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"&&f.gitWrites+f.nativeWrites+f.rawWrites===writes);let last;for(const x of f.privateFiles.values())last=x;last.bytes.push(1);ok("completed raw hold requires intact private snapshots",fails(f.step)&&f.gitWrites+f.nativeWrites+f.rawWrites===writes);
  f=fixture();f.step();f.lostFolder=true;ok("folder create response loss injected",fails(f.step)&&f.folderWrites===1);ok("same reserved folder recovered no duplicate",f.step().status==="WORKSPACE_NEW_PROJECT_FOLDER_VERIFIED"&&f.folderWrites===1);
  f=fixture();f.until(()=>f.state?.seed?.status==="IMPORT_PENDING"&&f.state.slot===0);f.step();f.lostNative=true;ok("native create response loss injected",fails(f.step)&&f.nativeWrites===1);r=f.finish();ok("native tagged recovery across entire scenario",r.status==="WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"&&f.nativeWrites===2);
  f=fixture();f.normalizeMd=true;r=f.finish();ok("normalization held independently, other profiles progress",r.status==="WORKSPACE_NEW_PROJECT_SCENARIO_PARTIAL"&&f.state.results[1].status==="REVIEW"&&f.state.results[2].status==="VERIFIED"&&f.rawWrites===1);

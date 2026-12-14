@@ -57,7 +57,7 @@ function createV6WorkspaceDriveCreate(io,b){
  }
  function verifyDispatch(i,to,sp){
   const a=i.driveCreate,n=v6WorkspaceNewFileName(sp);
-  if(!a||!n||!io.checkIsolation(b,sp)||to.state!=="PRESENT"||to.path!==a.path||to.profile!==a.profile||!id(to.id)||!ver(to.version)||to.parentId!==a.parentId||to.name!==a.name||to.contentSha256!==a.sha256||a.objectId&&to.id!==a.objectId)return null;
+  if(!a||!n||a.key!==i.key||a.path!==sp.path||a.profile!==sp.profile||a.parentId!==i.destination?.parentId||a.sha256!==i.source?.contentSha256||!same({name:a.name,sourceName:a.sourceName,mime:a.mime,sourceMime:a.sourceMime,native:a.native},n)||(a.native?a.objectId!==null:!id(a.objectId))||!io.checkIsolation(b,sp)||to.state!=="PRESENT"||to.path!==a.path||to.profile!==a.profile||!id(to.id)||!ver(to.version)||to.parentId!==a.parentId||to.name!==a.name||to.contentSha256!==a.sha256||a.objectId&&to.id!==a.objectId)return null;
   const r=io.readCreateResponse(a.key);if(r&&(r.key!==a.key||r.objectId!==to.id||r.sha256!==a.sha256))return null;
   const m=io.meta(to.id),valid=x=>x&&x.id===to.id&&x.version===to.version&&x.name===a.name&&x.mime===a.mime&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&same(x.parents,[a.parentId])&&x.appProperties?.novelV6Writer===b.writerId&&x.appProperties?.novelV6WorkspaceCreate===a.key&&x.appProperties?.novelV6WorkspaceSourceSha===a.sha256;
   if(!valid(m)||!io.ownerOnly(to.id))return null;
