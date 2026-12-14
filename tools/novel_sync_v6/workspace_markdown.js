@@ -170,11 +170,14 @@ function v6WorkspaceStructuredMarkdownModel(text){
  if(!body||body.endsWith("\n"))return null;
  const literal=t=>!!t&&!/[\\#*_~\x60<>\[\]{}|!&]/.test(t);
  for(const block of body.split("\n\n")){
-  const lines=block.split("\n"),bullets=lines.every(x=>x.startsWith("- "));
-  if(!bullets&&lines.length!==1)return null;
+  const lines=block.split("\n"),bullets=lines.every(x=>/^(?: {2}){0,3}- /.test(x)),ordered=lines.every(x=>/^[1-9][0-9]{0,3}\. /.test(x)),list=bullets||ordered;
+  if(!list&&lines.length!==1)return null;
+  let prevDepth=0;
   for(let i=0;i<lines.length;i++){
-   const line=lines[i],raw=bullets?line.slice(2):line,h=raw.match(/^(#{1,6}) (.+)$/),level=h?h[1].length:0,content=h?h[2]:raw;
-   if(!content||content.trim()!==content||bullets&&level||/^(?:[-+>] |\d+[.)] )/.test(content))return null;
+   const line=lines[i],marker=bullets?line.match(/^( *)(- )/):ordered?line.match(/^([1-9][0-9]{0,3})\. /):null,depth=bullets?marker[1].length/2:0;
+   if(bullets&&(i===0&&depth!==0||depth>prevDepth+1)||ordered&&Number(marker[1])!==i+1)return null;prevDepth=depth;
+   const raw=list?line.slice(marker[0].length):line,h=raw.match(/^(#{1,6}) (.+)$/),level=h?h[1].length:0,content=h?h[2]:raw;
+   if(!content||content.trim()!==content||list&&level||/^(?:[-+>] |\d+[.)] )/.test(content))return null;
    const runs=[];let pos=0;
    function add(t,style,url=null){
     if(!literal(t)||style&&t.trim()!==t||url&&t.trim()!==t||runs.at(-1)?.style===style&&runs.at(-1)?.url===url)return false;
@@ -191,14 +194,14 @@ function v6WorkspaceStructuredMarkdownModel(text){
      const n=rest.search(/[\[*]/),t=n<0?rest:rest.slice(0,n);if(!add(t,0))return null;pos+=t.length;
     }
    }
-   rows.push({level,bullet:bullets,listStart:bullets&&i===0,runs});
+   rows.push({level,bullet:list,listStart:list&&i===0,runs,...(depth?{nesting:depth}:{}),...(ordered?{ordinal:i+1}:{})});
   }
  }
  if(!rows.some(r=>r.bullet||r.runs.some(x=>x.url)))return null;
  return {terminal,rows};
 }
 function v6WorkspaceStructuredMarkdownRender(m){
- return m.rows.map((r,i)=>(i?(r.bullet&&!r.listStart?"\n":"\n\n"):"")+(r.bullet?"- ":r.level?"#".repeat(r.level)+" ":"")+r.runs.map(x=>x.url?"["+x.text+"]("+x.url+")":"*".repeat(x.style)+x.text+"*".repeat(x.style)).join("")).join("")+(m.terminal?"\n":"");
+ return m.rows.map((r,i)=>(i?(r.bullet&&!r.listStart?"\n":"\n\n"):"")+(r.bullet?r.ordinal?String(r.ordinal)+". ":"  ".repeat(r.nesting||0)+"- ":r.level?"#".repeat(r.level)+" ":"")+r.runs.map(x=>x.url?"["+x.text+"]("+x.url+")":"*".repeat(x.style)+x.text+"*".repeat(x.style)).join("")).join("")+(m.terminal?"\n":"");
 }
 function v6WorkspaceStructuredProjection(doc,bytes){
  const C=v6NativeCanonical,eq=(x,y)=>C(x)===C(y);
@@ -220,8 +223,10 @@ function v6WorkspaceStructuredProjection(doc,bytes){
   const styleKeys=bullet?["namedStyleType","direction","bullet","indentStart","indentFirstLine","spaceAbove","spaceBelow"]:["namedStyleType","direction","headingId"];
   if(Object.keys(ps).some(k=>!styleKeys.includes(k)))return null;
   if(bullet){
-   const id=bullet.listId,def=dt.lists?.[id],level=def?.listProperties?.nestingLevels?.[0];
-   if(typeof id!=="string"||!id||bullet.nestingLevel!==undefined&&bullet.nestingLevel!==0||Object.keys(bullet).some(k=>!["listId","nestingLevel","textStyle"].includes(k))||!level||!["●","•","◦","○","▪","■","–","-"].includes(level.glyphSymbol)||level.glyphType&&level.glyphType!=="GLYPH_TYPE_UNSPECIFIED")return null;
+   const id=bullet.listId,def=dt.lists?.[id],depth=target.nesting||0,level=def?.listProperties?.nestingLevels?.[depth];
+   if(typeof id!=="string"||!id||(bullet.nestingLevel??0)!==depth||Object.keys(bullet).some(k=>!["listId","nestingLevel","textStyle"].includes(k))||!level)return null;
+   if(target.ordinal){if(depth||level.glyphType!=="DECIMAL"||level.glyphFormat!=="%0."||level.startNumber!==undefined&&level.startNumber!==1||level.glyphSymbol)return null;}
+   else if(!["●","•","◦","○","▪","■","–","-"].includes(level.glyphSymbol)||level.glyphType&&level.glyphType!=="GLYPH_TYPE_UNSPECIFIED")return null;
    if(target.listStart?listIds.has(id):rows.at(-1)?.paragraphStyle.bullet?.listId!==id)return null;
    listIds.add(id);
   }
@@ -255,7 +260,7 @@ function v6WorkspaceStructuredPatch(doc,before,after,digest){
  const requests=[];
  for(let pi=old.rows.length-1;pi>=0;pi--){
   const a=old.model.rows[pi],b=target.rows[pi],row=old.rows[pi];
-  if(a.level!==b.level||a.bullet!==b.bullet||a.listStart!==b.listStart||a.runs.length!==b.runs.length)return hold("DOC_STRUCTURED_TOPOLOGY_REVIEW");
+  if(a.level!==b.level||a.bullet!==b.bullet||a.listStart!==b.listStart||a.nesting!==b.nesting||a.ordinal!==b.ordinal||a.runs.length!==b.runs.length)return hold("DOC_STRUCTURED_TOPOLOGY_REVIEW");
   for(let ri=a.runs.length-1;ri>=0;ri--){
    const x=row.runs[ri],y=b.runs[ri];
    if(x.style!==y.style||x.url!==y.url)return hold("DOC_STRUCTURED_STYLE_OR_LINK_REVIEW");
@@ -322,7 +327,19 @@ function testV6WorkspaceStructuredMarkdown(){
  ok("URL change held",v6WorkspaceStructuredPatch(d,enc(before),enc(after.replace("/a)","/b)")),digest).reason==="DOC_STRUCTURED_STYLE_OR_LINK_REVIEW");
  ok("list topology change held",v6WorkspaceStructuredPatch(d,enc(before),enc(after+"- Third item\n"),digest).status==="HOLD");
  ok("boundary edit held",v6WorkspaceStructuredPatch(d,enc(before),enc(before.replace("chapter","chapters")),digest).reason==="DOC_STRUCTURED_INTERIOR_ANCHORS_REQUIRED");
- ok("nested or numbered list remains held",!v6WorkspaceStructuredMarkdownModel("1. First\n2. Second\n")&&!v6WorkspaceStructuredMarkdownModel("- First\n  - Nested\n"));
+ ok("unsupported numbering and indentation remain held",!v6WorkspaceStructuredMarkdownModel("2. First\n3. Second\n")&&!v6WorkspaceStructuredMarkdownModel("- First\n    - Skipped\n"));
+ ok("mixed numbering and bullet blocks held",!v6WorkspaceStructuredMarkdownModel("1. First\n- Second\n"));
+ const nested="- First item\n  - Nested item\n    - Third item\n- Second item\n",nestedAfter=nested.replace("Nested item","Nested text item"),nd=doc(nested),nm=v6WorkspaceStructuredMarkdownModel(nested);
+ nd.tabs[0].documentTab.lists.l.listProperties.nestingLevels=[{glyphSymbol:"•"},{glyphSymbol:"○"},{glyphSymbol:"▪"}];nm.rows.forEach((r,i)=>nd.tabs[0].documentTab.body.content[i].paragraph.paragraphStyle.bullet.nestingLevel=r.nesting||0);
+ const np=v6WorkspaceStructuredPatch(nd,enc(nested),enc(nestedAfter),digest);ok("existing nested bullets project exactly and patch interior",np.status==="DOC_RICH_PATCH");
+ const nd2=doc(nestedAfter,"r2");nd2.tabs[0].documentTab.lists=JSON.parse(JSON.stringify(nd.tabs[0].documentTab.lists));nm.rows.forEach((r,i)=>nd2.tabs[0].documentTab.body.content[i].paragraph.paragraphStyle.bullet.nestingLevel=r.nesting||0);
+ ok("nested bullet exact readback",v6WorkspaceRichPatchReadback(nd2,enc(nestedAfter),np.targetStructureSha256,digest));
+ ok("indent topology change held",v6WorkspaceStructuredPatch(nd,enc(nested),enc(nestedAfter.replace("    - Third","  - Third")),digest).reason==="DOC_STRUCTURED_TOPOLOGY_REVIEW");
+ nd2.tabs[0].documentTab.lists.l.listProperties.nestingLevels[1].glyphSymbol="•";ok("nested glyph drift rejected",!v6WorkspaceRichPatchReadback(nd2,enc(nestedAfter),np.targetStructureSha256,digest));
+ const numbered="1. First item\n2. Second item\n",numberedAfter=numbered.replace("First item","First text item"),od=doc(numbered);od.tabs[0].documentTab.lists.l.listProperties.nestingLevels=[{glyphType:"DECIMAL",glyphFormat:"%0.",startNumber:1}];
+ const op=v6WorkspaceStructuredPatch(od,enc(numbered),enc(numberedAfter),digest);ok("flat decimal sequence admits text-only patch",op.status==="DOC_RICH_PATCH");
+ const od2=doc(numberedAfter,"r2");od2.tabs[0].documentTab.lists=JSON.parse(JSON.stringify(od.tabs[0].documentTab.lists));ok("decimal list readback retains format and starting number",v6WorkspaceRichPatchReadback(od2,enc(numberedAfter),op.targetStructureSha256,digest));
+ od2.tabs[0].documentTab.lists.l.listProperties.nestingLevels[0].startNumber=2;ok("numbered list drift held",!v6WorkspaceRichPatchReadback(od2,enc(numberedAfter),op.targetStructureSha256,digest));
  const suggest=doc(before);suggest.tabs[0].documentTab.body.content[0].paragraph.elements[0].suggestedInsertionIds=["x"];ok("suggestions held",!v6WorkspaceStructuredProjection(suggest,enc(before)));
  ok("strict safe link grammar",v6WorkspaceSafeLink("https://example.invalid/a?x=1&y=2")&&!v6WorkspaceSafeLink("javascript:alert(1)")&&!v6WorkspaceSafeLink("https://user:pw@example.invalid/"));
  const manifest={kind:"link",locator:JSON.stringify(["tabs","0","documentTab","body","content","0","paragraph","elements","1","textRun","textStyle","link"])};

@@ -60,7 +60,7 @@ function runV6WorkspaceFolderWriter(S,io){
   if(Object.values(s.rows).some(r=>r.status==="VERIFIED"&&r.receipt.inventoryRevision===c.inventoryRevision))return out("WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED");
   const candidates=Object.entries(plan.rows).filter(([k])=>ready(k)).sort((a,b)=>a[1].path.split("/").length-b[1].path.split("/").length||a[1].path.localeCompare(b[1].path));
   if(g&&!authorized())return out("WORKSPACE_FOLDER_WRITER_AUTHORITY_REQUIRED");
-  const selected=candidates.find(([k])=>{const r=s.rows[k];return r?.status!=="VERIFIED"&&(g?!(r?.status==="COLLISION"&&r.catalogRevision===c.revision&&r.candidateSeal===rowSeal(k)):!(r?.catalogRevision===c.revision&&r.candidateSeal===rowSeal(k)));});
+  const selected=candidates.find(([k])=>{const r=s.rows[k];return r?.status!=="VERIFIED"&&(g?!(r?.status==="COLLISION"&&r.catalogRevision===c.revision&&r.candidateSeal===rowSeal(k)):!(r?.candidateSeal===rowSeal(k)));});
   if(!selected)return out("WORKSPACE_FOLDER_WRITER_IDLE",{summary:plan.summary});
   const [k,p]=selected,live=probe(p.path),candidateSeal=rowSeal(k);
   if(!H(candidateSeal)||live.parentId!==p.parentId)return out("WORKSPACE_FOLDER_WRITER_PARENT_CHANGED_REVIEW");

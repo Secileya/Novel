@@ -183,7 +183,7 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   return {d,g};
  }
  function inspectFolder(path){
-  const parts=path?.split("/");if(!approved()||!rootCurrent()||!parts||parts.length<2||parts.length>8||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x===".."||/[\\/\\\\\x00-\x1f\x7f]/.test(x)))throw Error("WORKSPACE_FOLDER_PROBE_SCOPE");
+  const parts=path?.split("/");if(!approved()||!rootCurrent()||!parts||parts.length<2||parts.length>8||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f\x7f]/.test(x)))throw Error("WORKSPACE_FOLDER_PROBE_SCOPE");
   const list=p=>{const q=io.list(p);if(q?.complete!==true||!Array.isArray(q.items)||q.items.some(m=>typeof m.name!=="string"||typeof m.id!=="string")||new Set(q.items.map(m=>m.id)).size!==q.items.length)throw Error("WORKSPACE_FOLDER_PROBE_INCOMPLETE");return q.items;};
   let parent=root.writeRootId;
   for(const name of parts.slice(1,-1)){const matches=list(parent).filter(x=>norm(x.name)===norm(name));if(matches.length!==1||!exactFolder(matches[0].id,name,parent))throw Error("WORKSPACE_FOLDER_PROBE_PARENT");parent=matches[0].id;}
@@ -253,6 +253,9 @@ function testV6WorkspaceQueueReader(){
  for(const [n,change] of [["approval revoked",x=>x.approved=false],["workspace moved",x=>x.objects.ws.parents=["other"]],["ambiguous workspace root",x=>x.objects.other={...x.objects.ws,id:"other"}],["ambiguous novel root",x=>x.objects.other={...x.objects.novels,id:"other"}],["parent shared",x=>x.objects.parent.shared=true],["parent ACL changed",x=>x.deny="parent"],["source ACL changed",x=>x.deny="doc"],["source version changed",x=>x.objects.doc.version="2"],["source moved",x=>x.objects.doc.parents=["other"]],["source technical tag",x=>x.objects.doc.appProperties={novelV6Writer:"other"}],["Git blob changed",x=>x.entry.blob=sha("c")],["Git head changed",x=>x.head=sha("e")],["list incomplete",x=>x.incomplete=true],["case-folded sibling collision",x=>x.objects.dup={...x.objects.doc,id:"dup",name:"A"}]]){
   f=fixture();change(f);const r=fails(f.observe);ok(n+" blocks before bytes",r&&f.readDrive===0&&f.readGit===0);
  }
+ f=fixture();ok("live folder probe verifies exact parent and absence",f.reader().inspectFolder("小說/Test/Child").parentId==="parent"&&!f.reader().inspectFolder("小說/Test/Child").matches.length);
+ f.objects.foreign={...f.objects.parent,id:"foreign",name:"child",parents:["parent"]};ok("live folder probe reports casefold collision",f.reader().inspectFolder("小說/Test/Child").matches[0].id==="foreign");
+ f.deny="parent";ok("live folder probe rejects parent ACL",fails(()=>f.reader().inspectFolder("小說/Test/Child")));
  f=fixture();delete f.objects.doc;f.r.drive=null;f.r.existingParentId="parent";o=f.observe();ok("proven empty existing parent yields absent without source read",o.d.state==="ABSENT"&&f.readDrive===0&&f.readGit===1);
  return a;
 }
