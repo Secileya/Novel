@@ -372,8 +372,14 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
    if(first.status!=="PARENT_MISSING"||f.writes!==0)throw Error("first:"+first.status);
    let folder=io.ensureOneFolder(path,f.ctrl,()=>true);
    if(folder.status!=="FOLDER_CREATED_VERIFIED"||f.writes!==1)throw Error("folder:"+folder.status);
+   // Crash/defer after the durable reservation but before dispatch.
+   const reserved=build(journalFactory(S,storage,{...jc,allowInitialize:false})),reserve=budget.reserve;
+   budget.reserve=()=>{throw Error("quota before dispatch");};
+   if(!fail(()=>placement.gitToDrive(reserved,b,source))||f.writes!==1)throw Error("pre-dispatch quota");
+   budget.reserve=reserve;const reservedCount=f.seq;
    const reopened=build(journalFactory(S,storage,{...jc,allowInitialize:false}));
    let p=placement.gitToDrive(reopened,b,source);
+   if(f.seq!==reservedCount)throw Error("reserved identity not reused");
    if(p.status!=="CORRECT_LOCATION_VERIFIED"||p.receipt.path!==path||p.receipt.destinationReadbackVerified!==true||f.writes!==2)throw Error("placement:"+p.status);
    return placement.gitToDrive(reopened,b,source).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===2;
   });
