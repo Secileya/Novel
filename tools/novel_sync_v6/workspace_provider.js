@@ -1,7 +1,7 @@
 function v6WorkspaceExactTreeDelta(get,before,after,path,blob,mode){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),C=v6NativeCanonical;
- if(!H(before)||!H(after)||!H(blob)||!["100644","100755"].includes(mode)||typeof path!=="string"||!path.startsWith("小說/測試/"))return false;
- const parts=path.split("/");if(parts.length!==3||parts.some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f\x7f]/.test(x)))return false;
+ if(!H(before)||!H(after)||!H(blob)||!["100644","100755"].includes(mode)||typeof path!=="string"||!path.startsWith("小說/"))return false;
+ const parts=path.split("/");if(parts.length<3||parts.length>8||parts.some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f\x7f]/.test(x)))return false;
  function rows(sha){
   if(sha===null)return new Map();
   const r=get("/git/trees/"+sha);if(!r||r.sha!==sha||r.truncated!==false||!Array.isArray(r.tree))throw Error("WORKSPACE_GIT_DELTA_TREE");
@@ -25,7 +25,7 @@ function createV6WorkspaceGitWriter(io,b){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),D=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  if(!b||b.repository!=="Secileya/Novel"||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||!/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(b.ref)||!io.git||!io.checkIsolation(b))throw Error("WORKSPACE_GIT_WRITER_SCOPE");
  const ref="refs/heads/"+b.ref,endpoint="/git/refs/heads/"+b.ref;
- function allowed(i){return io.checkIsolation(b)&&i&&i.direction==="D2G"&&/^D2G_(CREATE|UPDATE)_CANDIDATE$/.test(i.action)&&D(i.key)&&i.path===i.source?.path&&i.path===i.destination?.path&&i.path.startsWith("小說/測試/")&&i.path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\x00-\x1f\x7f]/.test(x))&&H(i.destination.commit)&&i.source.state==="PRESENT"&&D(i.source.contentSha256);}
+ function allowed(i){return io.checkIsolation(b)&&i&&i.direction==="D2G"&&/^D2G_(CREATE|UPDATE)_CANDIDATE$/.test(i.action)&&D(i.key)&&i.path===i.source?.path&&i.path===i.destination?.path&&(typeof io.allowedPath==="function"?io.allowedPath(i.path)===true:i.path.startsWith("小說/測試/"))&&i.path.startsWith("小說/")&&i.path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\x00-\x1f\x7f]/.test(x))&&H(i.destination.commit)&&i.source.state==="PRESENT"&&D(i.source.contentSha256);}
  function current(i){
   if(!allowed(i)||io.git.head()!==i.destination.commit)return false;
   const e=io.git.locate(i.destination.commit,i.path);
@@ -225,14 +225,16 @@ function createV6WorkspaceDocsWriter(io,b){
 function createV6WorkspaceProviderExchange(S,io,b){
  const writer=createV6WorkspaceGitWriter(io.gitWriter,b),journal=io.journal;
  const nativeWitness=io.staged===true?v6WorkspaceInvocationWitness(io.nativePreservationWitness):io.nativePreservationWitness;
+ const creation=io.driveCreate?createV6WorkspaceDriveCreate({...io.driveCreate,readDrive:io.readDrive,readGit:io.readGit,recordCreateResponse:journal.recordCreateResponse,readCreateResponse:journal.readCreateResponse},b):null;
  const docs=createV6WorkspaceDocsWriter({...io.docsWriter,readDrive:io.readDrive,nativePreservationWitness:nativeWitness,staged:io.staged===true,recordDispatch:journal.recordDispatch,readDispatch:journal.readDispatch,recordResponse:journal.recordResponse,readResponse:journal.readResponse},b);
  return createV6WorkspaceExchange(createV6WorkspaceCore(),{
   ...io,nativePreservationWitness:nativeWitness,
+  ...(creation?{prepareDriveCreate:(i,sp,bytes)=>creation.prepare(i,sp,bytes),supportsNewCreate:(i,bind,sp)=>io.checkIsolation(bind,sp)&&!!i.driveCreate}:{}),
   prepareNativeUpdate:(i,sp,bytes)=>docs.prepare(i,sp,bytes),
   supportsAtomicCAS:(i,bind,sp)=>i.direction==="D2G"?writer.supportsAtomicCAS(i):!!i.nativePatch&&io.checkIsolation(bind,sp),
-  prepareDispatch:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.prepareDispatch(i,bytes):docs.prepareDispatch(i,sp,bytes);},
-  dispatchCAS:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.dispatch(i,bytes):docs.dispatch(i,sp,bytes);},
-  verifyDispatch:(i,to)=>i.direction==="D2G"?writer.verifyDispatch(i,to):docs.verifyDispatch(i,to)
+  prepareDispatch:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.prepareDispatch(i,bytes):i.driveCreate?creation.preflight(i,sp,bytes):docs.prepareDispatch(i,sp,bytes);},
+  dispatchCAS:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.dispatch(i,bytes):i.driveCreate?creation.preflight(i,sp,bytes)():docs.dispatch(i,sp,bytes);},
+  verifyDispatch:(i,to,sp)=>i.direction==="D2G"?writer.verifyDispatch(i,to):i.driveCreate?creation.verifyDispatch(i,to,sp):docs.verifyDispatch(i,to)
  });
 }
 

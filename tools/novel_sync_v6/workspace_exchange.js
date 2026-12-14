@@ -53,10 +53,13 @@ function buildV6WorkspaceExchangeJournal(S,io,binding){
  function dispatchKey(k){if(!hex(k))throw Error("WORKSPACE_DISPATCH_KEY");const q=io.digest(C(["DISPATCH",k]));if(!hex(q)||q===k)throw Error("WORKSPACE_DISPATCH_KEY");return q;}
  function readDispatch(k){return get(dispatchKey(k));}
  function recordDispatch(r){if(!r||!hex(r.key)||!hex(r.sha256)||!hex(r.patchSha256)||typeof r.documentId!=="string"||typeof r.revisionId!=="string"||!/^[0-9]{1,40}$/.test(r.version||""))throw Error("WORKSPACE_DISPATCH_RECEIPT");const k=dispatchKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_DISPATCH_IMMUTABLE");if(!old)put(k,null,r);}
+ function createResponseKey(k){if(!hex(k))throw Error("WORKSPACE_CREATE_RESPONSE_KEY");return io.digest(C(["CREATE_RESPONSE",k]));}
+ function readCreateResponse(k){return get(createResponseKey(k));}
+ function recordCreateResponse(r){if(!r||!hex(r.key)||!hex(r.sha256)||!(/^[A-Za-z0-9_-]{1,180}$/.test(r.objectId||"")))throw Error("WORKSPACE_CREATE_RESPONSE");const k=createResponseKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_CREATE_RESPONSE_IMMUTABLE");if(!old)put(k,null,r);}
  function responseKey(k){if(!hex(k))throw Error("WORKSPACE_RESPONSE_KEY");const q=io.digest(C(["DOCS_RESPONSE",k]));if(!hex(q)||q===k)throw Error("WORKSPACE_RESPONSE_KEY");return q;}
  function readResponse(k){return get(responseKey(k));}
  function recordResponse(r){if(!r||!hex(r.key)||!hex(r.sha256)||!hex(r.patchSha256)||typeof r.documentId!=="string"||!r.documentId||typeof r.revisionId!=="string"||!r.revisionId||typeof r.previousRevisionId!=="string"||!r.previousRevisionId||r.revisionId===r.previousRevisionId)throw Error("WORKSPACE_RESPONSE_RECEIPT");const k=responseKey(r.key),old=get(k);if(old&&C(old)!==C(r))throw Error("WORKSPACE_RESPONSE_IMMUTABLE");if(!old)put(k,null,r);}
- return {lock,get,put,readReceipt,readDispatch,recordDispatch,readResponse,recordResponse};
+ return {lock,get,put,readReceipt,readDispatch,recordDispatch,readResponse,recordResponse,readCreateResponse,recordCreateResponse};
 }
 // An isolated provider implementation must supply atomic compare-and-swap on the
 // destination and independently verified operation identity on recovery.
@@ -91,7 +94,7 @@ function createV6WorkspaceExchange(core,io){
     const proof=io.verifyDispatch(intent,clean(to),spec,binding);
     if(!proof||proof.verified!==true||proof.operationKey!==intent.key||to.state!=="PRESENT"||to.contentSha256!==intent.source.contentSha256)return hold("DISPATCH_UNCERTAIN_NO_RETRY");
     if(!same(from,intent.source)||!equal(now.d,now.g))return hold("SOURCE_CHANGED_AFTER_DISPATCH_PRESERVE");
-    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,direction:intent.direction,action:intent.action,source:clean(from),previousDestination:intent.destination,destination:clean(to),baseline:b};
+    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,direction:intent.direction,action:intent.action,source:clean(from),previousDestination:intent.destination,destination:clean(to),baseline:b,...(intent.driveCreate?{creationProof:proof}:{})};
     persist({bindingKey:k,baseline:b,pending:null,lastConflict:null,lastExchange:receipt},receipt);
     return result("ISOLATED_EXCHANGE_VERIFIED",{direction:intent.direction});
    }
@@ -107,7 +110,7 @@ function createV6WorkspaceExchange(core,io){
     const preserved=io.verifyPreserved?.(i.key,obs.d,obs.g);
     if(!preserved||preserved.verified!==true||preserved.key!==i.key||preserved.driveSha256!==(obs.d.contentSha256||null)||preserved.gitSha256!==(obs.g.contentSha256||null))return hold("PREWRITE_PRESERVATION_UNVERIFIED");
     const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
-    if(!io.supportsAtomicCAS(i,binding,spec))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
+    if(i.driveCreate?!io.supportsNewCreate?.(i,binding,spec):!io.supportsAtomicCAS(i,binding,spec))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
     // Reserve before recording the point of no blind retry. A budget hold
     // leaves PREPARED recoverable, not an artificial ambiguous dispatch.
     const dispatch=typeof io.prepareDispatch==="function"?io.prepareDispatch(i,from.bytes,binding,spec):()=>io.dispatchCAS(i,from.bytes,binding,spec);
@@ -141,7 +144,11 @@ function createV6WorkspaceExchange(core,io){
    if(!/^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(p.action))return hold(p.reason);
    const direction=p.action.slice(0,3),from=direction==="D2G"?obs.d:obs.g,to=direction==="D2G"?obs.g:obs.d;
    const intent={key:io.digestText(C([k,p.action,clean(from),clean(to)])),direction,action:p.action,path:spec.path,source:clean(from),destination:clean(to)};
-   if(spec.profile!=="RAW_BYTES"){
+   if(p.action==="G2D_CREATE_CANDIDATE"&&typeof io.prepareDriveCreate==="function"){
+    const creation=io.prepareDriveCreate(intent,spec,from.bytes,binding);
+    if(!creation||creation.key!==intent.key||creation.parentId!==to.parentId||creation.sha256!==from.contentSha256||creation.path!==spec.path)return hold("DRIVE_CREATE_ADMISSION_REQUIRED");
+    intent.driveCreate=creation;
+   }else if(spec.profile!=="RAW_BYTES"){
     if(direction==="D2G"){
      const witness=io.nativePreservationWitness?.(spec,clean(from));
      if(!witness||witness.verified!==true||witness.sourceId!==from.id||witness.sourceVersion!==from.version||witness.profile!==from.profile||witness.exportSha256!==from.contentSha256||!H(witness.evidenceSha256)||witness.nativeOriginalVerified!==true||witness.structureVerified!==true||witness.attachmentsVerified!==true||witness.revisionCoverageDocumented!==true)return hold("NATIVE_PRESERVATION_WITNESS_REQUIRED");
@@ -153,7 +160,21 @@ function createV6WorkspaceExchange(core,io){
      intent.nativePatch=patch;
     }
    }
-   if(!H(intent.key)||!io.supportsAtomicCAS(intent,binding,spec))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
+   if(!H(intent.key))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
+   const canWrite=intent.driveCreate?io.supportsNewCreate?.(intent,binding,spec):io.supportsAtomicCAS(intent,binding,spec);
+   if(!canWrite){
+    if(io.staged===true&&spec.profile==="RAW_BYTES"&&p.action==="G2D_UPDATE_CANDIDATE"){
+     // No documented atomic raw media update contract. Preserve exact two
+     // versions; retain the old common baseline and never PATCH the source.
+     const k2=io.digestText(C(["RAW_REVERSE_HOLD",k,clean(obs.d),clean(obs.g)])),prior=row?.rawReverseHold;
+     const preserved=prior?.key===k2?io.verifyPreserved?.(k2,obs.d,obs.g):io.preserveBoth(k2,obs.d,obs.g);
+     if(!preserved?.verified||preserved.key!==k2||preserved.driveSha256!==obs.d.contentSha256||preserved.gitSha256!==obs.g.contentSha256)return hold("RAW_REVERSE_PRESERVATION_UNVERIFIED");
+     const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
+     if(prior?.key!==k2){const r={kind:"RAW_REVERSE_HOLD",key:k2,drive:clean(obs.d),git:clean(obs.g),reason:"RAW_MEDIA_CAS_UNVERIFIED"};persist({...row,bindingKey:k,rawReverseHold:r},r);}
+     return result("RAW_REVERSE_HELD_WITH_PRIVATE_VERSIONS",{reason:"RAW_MEDIA_CAS_UNVERIFIED"});
+    }
+    return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
+   }
    // Save both pre-write versions before the intent; no user content in journal.
    const preserved=io.preserveBoth(intent.key,obs.d,obs.g);
    if(!preserved||preserved.verified!==true||preserved.key!==intent.key||preserved.driveSha256!==(obs.d.contentSha256||null)||preserved.gitSha256!==(obs.g.contentSha256||null))return hold("PREWRITE_PRESERVATION_UNVERIFIED");
