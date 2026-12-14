@@ -117,5 +117,112 @@
     "unsupported": 6,
     "anchorChecksPending": 4495,
     "qualification": "Actual full pinned tree CLI, text parser only. PREEXISTING_MISSING is unresolved under current parser, not independently confirmed broken; no anchor or raw path/code audit yet. Detailed report generated on runner, removed; no artifact or source write."
+  },
+  "secondScan": {
+    "pinnedMain": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+    "files": 5539,
+    "documentsAudited": 5186,
+    "skipped": 0,
+    "run": 49296456710,
+    "job": 151677051232,
+    "conclusion": "success",
+    "source": "1e7abed48930e8a8f90f3e5f9c0976c08935b925",
+    "counts": {
+      "RESOLVED": 19397,
+      "EXTERNAL_OR_UNSUPPORTED": 4502,
+      "PINNED_OR_OTHER_REF": 125,
+      "PREEXISTING_MISSING": 2804,
+      "REWRITE_PROPOSED": 781,
+      "DIRECTORY_REVIEW": 1
+    },
+    "unsupported": 6,
+    "anchorCounts": {
+      "ANCHOR_EXPLICIT_MATCH": 3325,
+      "ANCHOR_DIRECTORY_OR_MISSING": 175,
+      "ANCHOR_NOT_FOUND_REVIEW": 974,
+      "ANCHOR_LINE_RANGE": 7,
+      "ANCHOR_HEADING_CANDIDATE": 14
+    },
+    "missingCounts": {
+      "HISTORICAL_SOURCE_CONTEXT": 668,
+      "NO_LOCAL_CANDIDATE": 1486,
+      "AMBIGUOUS_CANDIDATES": 93,
+      "SINGLE_CANDIDATE_REVIEW": 557
+    },
+    "literalCounts": {
+      "EXACT_FILE_LITERAL": 611,
+      "AFFECTED_DIRECTORY_LITERAL": 9
+    },
+    "patchCounts": {
+      "edits": 106,
+      "held": 675
+    },
+    "duplicateRoles": {
+      "creativeAndArchive": 34,
+      "archiveOnly": 37,
+      "creativeOnly": 114
+    },
+    "archive": {
+      "total": 122,
+      "exactCreativeCounterpart": 34,
+      "noExactCreativeCounterpart": 88
+    },
+    "mixedSubgroups": {
+      "navigationEntryAndTodoAndReport": 3,
+      "images": 9,
+      "navigationOriginals": 25,
+      "verifiedOriginals": 6,
+      "researchOriginals": 23
+    },
+    "qualification": "Anchor explicit matches are observed in text, heading slug candidates approximate; all missing/ambiguous are review signals, not automatic fixes. Literal scanner covers known affected root paths; dynamic or escaped paths remain pending. Preserve immutable archives and receipts byte-exact."
+  },
+  "legacyRootReadback": {
+    "rootSourcesRead": 2,
+    "paragraphs": [
+      {
+        "gitBlob": "526bb423d6ff0e10c3d9034070ed7e024b98877b",
+        "paragraphs": 175,
+        "matchedInOrder": 175
+      },
+      {
+        "gitBlob": "3f20622a5326a07c15a1f62092d7847fb0e8496c",
+        "paragraphs": 137,
+        "matchedInOrder": 137
+      }
+    ],
+    "qualification": "Actual Google Docs connector read and pinned Git content read; all nonempty paragraphs in order after stripping Markdown markers and whitespace. Raw text unequal; no byte/fidelity or version equivalence claim; do not re-ingest."
+  },
+  "workspaceCore": {
+    "source": "1e7abed48930e8a8f90f3e5f9c0976c08935b925",
+    "tool": "tools/novel_sync_v6/workspace_sync_core.js",
+    "tests": 27,
+    "run": 49296456710,
+    "status": "OFFLINE_PASS_NOT_WIRED",
+    "capabilities": [
+      "actual V6 ledger-shaped root and relative-path planner, no per-project routing",
+      "editable managed source distinguished from verified derivatives",
+      "native profile and collision holds",
+      "shared verified baseline decisions for changes/conflict/no-loop/move review",
+      "candidate preconditions; no write authority"
+    ],
+    "limits": "No actual provider representation readback, runtime dispatch, absent-side pin, sealed authorization or real write. Old V6 remains unmodified."
+  },
+  "rehearsal": {
+    "status": "U1_LOCAL_TREE_REHEARSAL_PASS_NOT_APPLIED",
+    "pinnedCommit": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+    "originalTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+    "candidateTree": "84aff47ab09c7b0ba1a215a091974ac20da86664",
+    "rollbackTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+    "files": 5539,
+    "moves": 275,
+    "editedDocuments": 3,
+    "referenceEdits": 106,
+    "immutableMovedBlobs": 275,
+    "exactRollback": true,
+    "remoteWrites": 0,
+    "workingTreeWrites": 0,
+    "refsChanged": 0,
+    "run": 49296672704,
+    "job": 151677801193
   }
 }

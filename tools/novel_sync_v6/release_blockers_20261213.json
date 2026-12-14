@@ -3203,7 +3203,7 @@
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
-    "next": "U1：以已成功的完整掃描（4649文本，781候選改寫、2804基線未解析、4495錨點待查、1目錄待審）為基線，優先實作實際錨點、程式/JSON/裸路徑及原有未解析引用分類，區分真斷鏈、歷史原件相對引用和解析器限制；不重跑無變更舊S3。核對275搬移候選、66混合文件和185相同blob群組的內容與版本，建立可逆清冊。利用50/50實際資料夾證據與既有鏡像身份，將直路徑定位與原生/文字共同基線接入新工作區規劃，隔離驗證可寫雙向；Docs 429待可讀時核兩份真實原件全文。未核准不搬/刪/公開/切換。"
+    "next": "U1/U2接合：用已核對的275候選及可逆Git樹演練，優先完成歷史資料的固定版本入口與主動引用（含611精確文字/程式路徑）的適配，對106活動引用候選逐項維持原目標；675歷史/技術證據引用保留原件byte，不改其內容，需相容導航而非全部重寫。557單一候選、93多候選、1486無本庫候選、668歷史上下文依風險批次核對；974錨點未匹配為待核，不盲修。122封存中88無精確創作副本、66混合資料需保全，185重複群不刪。同步工程接下來實作新workspace core的實際V6隔離預覽接線、native Markdown/文字共同基線讀回、讀寫路徑與核准範圍、CAS/receipt/journal；先端到端測試單向新稿、兩端更新、衝突與不覆蓋，再進入真實遷移。舊S3不復工，不未核准發布或搬移。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3486,6 +3486,113 @@
           "unsupported": 6,
           "anchorChecksPending": 4495,
           "qualification": "Actual full pinned tree CLI, text parser only. PREEXISTING_MISSING is unresolved under current parser, not independently confirmed broken; no anchor or raw path/code audit yet. Detailed report generated on runner, removed; no artifact or source write."
+        },
+        "secondScan": {
+          "pinnedMain": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+          "files": 5539,
+          "documentsAudited": 5186,
+          "skipped": 0,
+          "run": 49296456710,
+          "job": 151677051232,
+          "conclusion": "success",
+          "source": "1e7abed48930e8a8f90f3e5f9c0976c08935b925",
+          "counts": {
+            "RESOLVED": 19397,
+            "EXTERNAL_OR_UNSUPPORTED": 4502,
+            "PINNED_OR_OTHER_REF": 125,
+            "PREEXISTING_MISSING": 2804,
+            "REWRITE_PROPOSED": 781,
+            "DIRECTORY_REVIEW": 1
+          },
+          "unsupported": 6,
+          "anchorCounts": {
+            "ANCHOR_EXPLICIT_MATCH": 3325,
+            "ANCHOR_DIRECTORY_OR_MISSING": 175,
+            "ANCHOR_NOT_FOUND_REVIEW": 974,
+            "ANCHOR_LINE_RANGE": 7,
+            "ANCHOR_HEADING_CANDIDATE": 14
+          },
+          "missingCounts": {
+            "HISTORICAL_SOURCE_CONTEXT": 668,
+            "NO_LOCAL_CANDIDATE": 1486,
+            "AMBIGUOUS_CANDIDATES": 93,
+            "SINGLE_CANDIDATE_REVIEW": 557
+          },
+          "literalCounts": {
+            "EXACT_FILE_LITERAL": 611,
+            "AFFECTED_DIRECTORY_LITERAL": 9
+          },
+          "patchCounts": {
+            "edits": 106,
+            "held": 675
+          },
+          "duplicateRoles": {
+            "creativeAndArchive": 34,
+            "archiveOnly": 37,
+            "creativeOnly": 114
+          },
+          "archive": {
+            "total": 122,
+            "exactCreativeCounterpart": 34,
+            "noExactCreativeCounterpart": 88
+          },
+          "mixedSubgroups": {
+            "navigationEntryAndTodoAndReport": 3,
+            "images": 9,
+            "navigationOriginals": 25,
+            "verifiedOriginals": 6,
+            "researchOriginals": 23
+          },
+          "qualification": "Anchor explicit matches are observed in text, heading slug candidates approximate; all missing/ambiguous are review signals, not automatic fixes. Literal scanner covers known affected root paths; dynamic or escaped paths remain pending. Preserve immutable archives and receipts byte-exact."
+        },
+        "legacyRootReadback": {
+          "rootSourcesRead": 2,
+          "paragraphs": [
+            {
+              "gitBlob": "526bb423d6ff0e10c3d9034070ed7e024b98877b",
+              "paragraphs": 175,
+              "matchedInOrder": 175
+            },
+            {
+              "gitBlob": "3f20622a5326a07c15a1f62092d7847fb0e8496c",
+              "paragraphs": 137,
+              "matchedInOrder": 137
+            }
+          ],
+          "qualification": "Actual Google Docs connector read and pinned Git content read; all nonempty paragraphs in order after stripping Markdown markers and whitespace. Raw text unequal; no byte/fidelity or version equivalence claim; do not re-ingest."
+        },
+        "workspaceCore": {
+          "source": "1e7abed48930e8a8f90f3e5f9c0976c08935b925",
+          "tool": "tools/novel_sync_v6/workspace_sync_core.js",
+          "tests": 27,
+          "run": 49296456710,
+          "status": "OFFLINE_PASS_NOT_WIRED",
+          "capabilities": [
+            "actual V6 ledger-shaped root and relative-path planner, no per-project routing",
+            "editable managed source distinguished from verified derivatives",
+            "native profile and collision holds",
+            "shared verified baseline decisions for changes/conflict/no-loop/move review",
+            "candidate preconditions; no write authority"
+          ],
+          "limits": "No actual provider representation readback, runtime dispatch, absent-side pin, sealed authorization or real write. Old V6 remains unmodified."
+        },
+        "rehearsal": {
+          "status": "U1_LOCAL_TREE_REHEARSAL_PASS_NOT_APPLIED",
+          "pinnedCommit": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+          "originalTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+          "candidateTree": "84aff47ab09c7b0ba1a215a091974ac20da86664",
+          "rollbackTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+          "files": 5539,
+          "moves": 275,
+          "editedDocuments": 3,
+          "referenceEdits": 106,
+          "immutableMovedBlobs": 275,
+          "exactRollback": true,
+          "remoteWrites": 0,
+          "workingTreeWrites": 0,
+          "refsChanged": 0,
+          "run": 49296672704,
+          "job": 151677801193
         }
       }
     },
@@ -3648,7 +3755,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1：以已成功的完整掃描（4649文本，781候選改寫、2804基線未解析、4495錨點待查、1目錄待審）為基線，優先實作實際錨點、程式/JSON/裸路徑及原有未解析引用分類，區分真斷鏈、歷史原件相對引用和解析器限制；不重跑無變更舊S3。核對275搬移候選、66混合文件和185相同blob群組的內容與版本，建立可逆清冊。利用50/50實際資料夾證據與既有鏡像身份，將直路徑定位與原生/文字共同基線接入新工作區規劃，隔離驗證可寫雙向；Docs 429待可讀時核兩份真實原件全文。未核准不搬/刪/公開/切換。",
+    "next": "U1/U2接合：用已核對的275候選及可逆Git樹演練，優先完成歷史資料的固定版本入口與主動引用（含611精確文字/程式路徑）的適配，對106活動引用候選逐項維持原目標；675歷史/技術證據引用保留原件byte，不改其內容，需相容導航而非全部重寫。557單一候選、93多候選、1486無本庫候選、668歷史上下文依風險批次核對；974錨點未匹配為待核，不盲修。122封存中88無精確創作副本、66混合資料需保全，185重複群不刪。同步工程接下來實作新workspace core的實際V6隔離預覽接線、native Markdown/文字共同基線讀回、讀寫路徑與核准範圍、CAS/receipt/journal；先端到端測試單向新稿、兩端更新、衝突與不覆蓋，再進入真實遷移。舊S3不復工，不未核准發布或搬移。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -3733,6 +3840,113 @@
         "unsupported": 6,
         "anchorChecksPending": 4495,
         "qualification": "Actual full pinned tree CLI, text parser only. PREEXISTING_MISSING is unresolved under current parser, not independently confirmed broken; no anchor or raw path/code audit yet. Detailed report generated on runner, removed; no artifact or source write."
+      },
+      "secondScan": {
+        "pinnedMain": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+        "files": 5539,
+        "documentsAudited": 5186,
+        "skipped": 0,
+        "run": 49296456710,
+        "job": 151677051232,
+        "conclusion": "success",
+        "source": "1e7abed48930e8a8f90f3e5f9c0976c08935b925",
+        "counts": {
+          "RESOLVED": 19397,
+          "EXTERNAL_OR_UNSUPPORTED": 4502,
+          "PINNED_OR_OTHER_REF": 125,
+          "PREEXISTING_MISSING": 2804,
+          "REWRITE_PROPOSED": 781,
+          "DIRECTORY_REVIEW": 1
+        },
+        "unsupported": 6,
+        "anchorCounts": {
+          "ANCHOR_EXPLICIT_MATCH": 3325,
+          "ANCHOR_DIRECTORY_OR_MISSING": 175,
+          "ANCHOR_NOT_FOUND_REVIEW": 974,
+          "ANCHOR_LINE_RANGE": 7,
+          "ANCHOR_HEADING_CANDIDATE": 14
+        },
+        "missingCounts": {
+          "HISTORICAL_SOURCE_CONTEXT": 668,
+          "NO_LOCAL_CANDIDATE": 1486,
+          "AMBIGUOUS_CANDIDATES": 93,
+          "SINGLE_CANDIDATE_REVIEW": 557
+        },
+        "literalCounts": {
+          "EXACT_FILE_LITERAL": 611,
+          "AFFECTED_DIRECTORY_LITERAL": 9
+        },
+        "patchCounts": {
+          "edits": 106,
+          "held": 675
+        },
+        "duplicateRoles": {
+          "creativeAndArchive": 34,
+          "archiveOnly": 37,
+          "creativeOnly": 114
+        },
+        "archive": {
+          "total": 122,
+          "exactCreativeCounterpart": 34,
+          "noExactCreativeCounterpart": 88
+        },
+        "mixedSubgroups": {
+          "navigationEntryAndTodoAndReport": 3,
+          "images": 9,
+          "navigationOriginals": 25,
+          "verifiedOriginals": 6,
+          "researchOriginals": 23
+        },
+        "qualification": "Anchor explicit matches are observed in text, heading slug candidates approximate; all missing/ambiguous are review signals, not automatic fixes. Literal scanner covers known affected root paths; dynamic or escaped paths remain pending. Preserve immutable archives and receipts byte-exact."
+      },
+      "legacyRootReadback": {
+        "rootSourcesRead": 2,
+        "paragraphs": [
+          {
+            "gitBlob": "526bb423d6ff0e10c3d9034070ed7e024b98877b",
+            "paragraphs": 175,
+            "matchedInOrder": 175
+          },
+          {
+            "gitBlob": "3f20622a5326a07c15a1f62092d7847fb0e8496c",
+            "paragraphs": 137,
+            "matchedInOrder": 137
+          }
+        ],
+        "qualification": "Actual Google Docs connector read and pinned Git content read; all nonempty paragraphs in order after stripping Markdown markers and whitespace. Raw text unequal; no byte/fidelity or version equivalence claim; do not re-ingest."
+      },
+      "workspaceCore": {
+        "source": "1e7abed48930e8a8f90f3e5f9c0976c08935b925",
+        "tool": "tools/novel_sync_v6/workspace_sync_core.js",
+        "tests": 27,
+        "run": 49296456710,
+        "status": "OFFLINE_PASS_NOT_WIRED",
+        "capabilities": [
+          "actual V6 ledger-shaped root and relative-path planner, no per-project routing",
+          "editable managed source distinguished from verified derivatives",
+          "native profile and collision holds",
+          "shared verified baseline decisions for changes/conflict/no-loop/move review",
+          "candidate preconditions; no write authority"
+        ],
+        "limits": "No actual provider representation readback, runtime dispatch, absent-side pin, sealed authorization or real write. Old V6 remains unmodified."
+      },
+      "rehearsal": {
+        "status": "U1_LOCAL_TREE_REHEARSAL_PASS_NOT_APPLIED",
+        "pinnedCommit": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+        "originalTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+        "candidateTree": "84aff47ab09c7b0ba1a215a091974ac20da86664",
+        "rollbackTree": "239fa2f10a14069354c57336da23f68800bfc0bd",
+        "files": 5539,
+        "moves": 275,
+        "editedDocuments": 3,
+        "referenceEdits": 106,
+        "immutableMovedBlobs": 275,
+        "exactRollback": true,
+        "remoteWrites": 0,
+        "workingTreeWrites": 0,
+        "refsChanged": 0,
+        "run": 49296672704,
+        "job": 151677801193
       }
     }
   }
