@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W2 explicit root replacement and private dependency/backlog/project-review preview integrated; next W1 native fidelity and W2 identity re-observation/isolated folder dispatch",
-    "next": "U1/U2：W2已接合正式工作區根替換的明確owner核准→新根私人讀grant→舊queue私人重建三道閘門，保全舊pair/queue manifest鏈、舊ID與身分latch，不繼承共同基線或寫入權；七階段停用協調器已接私人多層folder依賴/積壓/作品索引閱讀待核預覽，合成5700列規模測試完成。下一批優先W1原生清單/表格/連結/內嵌圖/附件結構與原件保全、精確hold及可安全支援的更新子集；RAW反向無可靠CAS仍保留雙版。W2補根替換後身分latch的批次私人重驗/等值證據核准、正式多層預留ID writer調度（先獨立合成，正式寫入仍關閉）、實際索引閱讀通知/配額與積壓；W3依最新main批次分類活動引用、66混合、歷史導航與Drive血緣。不得復工舊S3或auto02常態路由；實際作者資料絕不送入公開validation ref。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
+    "focus": "U1/U2 W1 restricted native list/link patches and durable reverse holds, image witness regression; next dedicated synthetic GAS contract, W2 multi-folder writer and identity review",
+    "next": "U1/U2：W1已接合既有單層無序清單及普通HTTPS連結標籤的受限原生文字更新、原生結構精確readback、unsupported native reverse雙表示保全及原件證據缺失明確標記；圖片保全已有明確capture gate及mock完整私人證據鏈。下一批優先補獨立封閉的合成list/link/image GAS fixture contract與安全多層目錄writer驗收，擴充可證實的表格內文字/巢狀清單子集、附件原件與revision完整性證據；不能驗證時hold，不改正式資料。RAW反向無可靠CAS仍保留雙版。W2補根替換後身分latch的批次私人重驗/等值證據核准、多層預留ID writer調度（先獨立合成）、實際索引閱讀通知/配額與積壓；W3按最新main增量批次分類活動引用、66混合、歷史導航與Drive血緣。不得復工舊S3或auto02常態路由；實際作者資料絕不送入公開validation ref。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4597,6 +4597,52 @@
             "project review signals are not actual index or reading updates",
             "no cloud W4 or deployment"
           ]
+        },
+        "workspaceStructuredNative": {
+          "date": "2026-12-15",
+          "sourceCommit": "cd68323f93072dfe51676d7c2ba3618a43712410",
+          "offlineRun": 49412334226,
+          "offlineJob": 152090696442,
+          "familyJob": 152090697013,
+          "modules": 63,
+          "totalWithAdapters": 2800,
+          "focused": {
+            "structuredMarkdown": 19,
+            "workspaceExchange": 35,
+            "nativeWitness": 15,
+            "fixtureFence": 29,
+            "newChecks": 30
+          },
+          "localRun": 49412130809,
+          "localSource": "afdebd952325bc2f9e2c577204bbc3eea5237630",
+          "mainPin": "fba68240950ce069a4cb9f7d848985b3510a1beb",
+          "preHandoffMain": "52c34e7bb176170dd1a73f40dcd249003f1ee42a",
+          "afterPinMetadata": {
+            "added": 2,
+            "modified": 13,
+            "removed": 0
+          },
+          "delta": {
+            "files": 5581,
+            "added": 42,
+            "modified": 84,
+            "removed": 0,
+            "documentsAudited": 126,
+            "anchorTargets": 37,
+            "skipped": 0,
+            "moves": 275,
+            "holds": 0,
+            "collisions": 0,
+            "unresolved": 257,
+            "anchorNotFound": 602
+          },
+          "limits": [
+            "bounded existing flat bullet and plain HTTPS label edits only; no list/URL structural change",
+            "native reverse hold preserves exported representations; full native witness separate",
+            "image capture explicit opt-in; rendered image not original upload",
+            "existing GAS synthetic contract unchanged; new subset tested in offline mock provider only",
+            "no real W4 or deployment"
+          ]
         }
       }
     },
@@ -4797,7 +4843,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：W2已接合正式工作區根替換的明確owner核准→新根私人讀grant→舊queue私人重建三道閘門，保全舊pair/queue manifest鏈、舊ID與身分latch，不繼承共同基線或寫入權；七階段停用協調器已接私人多層folder依賴/積壓/作品索引閱讀待核預覽，合成5700列規模測試完成。下一批優先W1原生清單/表格/連結/內嵌圖/附件結構與原件保全、精確hold及可安全支援的更新子集；RAW反向無可靠CAS仍保留雙版。W2補根替換後身分latch的批次私人重驗/等值證據核准、正式多層預留ID writer調度（先獨立合成，正式寫入仍關閉）、實際索引閱讀通知/配額與積壓；W3依最新main批次分類活動引用、66混合、歷史導航與Drive血緣。不得復工舊S3或auto02常態路由；實際作者資料絕不送入公開validation ref。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。",
+    "next": "U1/U2：W1已接合既有單層無序清單及普通HTTPS連結標籤的受限原生文字更新、原生結構精確readback、unsupported native reverse雙表示保全及原件證據缺失明確標記；圖片保全已有明確capture gate及mock完整私人證據鏈。下一批優先補獨立封閉的合成list/link/image GAS fixture contract與安全多層目錄writer驗收，擴充可證實的表格內文字/巢狀清單子集、附件原件與revision完整性證據；不能驗證時hold，不改正式資料。RAW反向無可靠CAS仍保留雙版。W2補根替換後身分latch的批次私人重驗/等值證據核准、多層預留ID writer調度（先獨立合成）、實際索引閱讀通知/配額與積壓；W3按最新main增量批次分類活動引用、66混合、歷史導航與Drive血緣。不得復工舊S3或auto02常態路由；實際作者資料絕不送入公開validation ref。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -5287,8 +5333,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查",
-        "remaining": "真實GAS/Drive執行及原生保全/修訂證據（含provider複製或匯出差異及配額/延遲）、清單/表格/連結/內嵌圖及附件保真或明確hold、RAW可靠原子條件或雙版本正式例外、正式工作區runtime/授權及W4",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點",
+        "remaining": "封閉合成GAS list/link/image contract及實際provider驗收；巢狀/編號清單、表格內安全更新子集、圖片/附件原始上傳bytes與完整revision保全或明確hold；RAW可靠原子條件或正式保全例外、正式工作區runtime/授權及W4",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -5305,7 +5351,7 @@
         "phase": "U1/U2",
         "name": "GitHub與Drive批次整治工具",
         "status": "PARTIAL",
-        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證；最新main 84c904abd078b0e89da69d1bb88fd51408dc7bb0：5577 blobs，119變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；最新main 908f668f45b03544ce9c12ab4272808fdfb305fe：5580 blobs，124變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過",
+        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證；最新main 84c904abd078b0e89da69d1bb88fd51408dc7bb0：5577 blobs，119變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；最新main 908f668f45b03544ce9c12ab4272808fdfb305fe：5580 blobs，124變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；CI main fba68240950ce069a4cb9f7d848985b3510a1beb：5581 blobs，126變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；保存前main 52c34e7bb176170dd1a73f40dcd249003f1ee42a 另2新增13修改，已核metadata未做深掃",
         "remaining": "活動引用/程式設定/目錄/動態路徑、差分257未解析引用及602錨點未命中待分類（非已確認斷鏈）、66混合/重複用途、歷史固定導航、Drive血緣、受控CAS與驗收清冊",
         "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置"
       },
