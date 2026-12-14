@@ -1,0 +1,155 @@
+/* Unified workspace byte observations and isolated exchange.
+   Reuses pinned Git, owner-only Drive media/export readers and immutable
+   checkpoint storage. The executor has NO production or GAS mutation adapter.
+   Native text is an exact export profile, not an invertible Docs representation. */
+function createV6WorkspaceReadBridge(io){
+ const DOC="application/vnd.google-apps.document",hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
+ const C=x=>v6NativeCanonical(x);
+ const safe=x=>typeof x==="string"&&x.startsWith("小說/")&&x.split("/").length>=3&&x.split("/").every(p=>p&&p!=="."&&p!==".."&&!/[\\\x00-\x1f\x7f]/.test(p));
+ function check(spec){if(!spec||!safe(spec.path)||!["RAW_BYTES","DOC_TEXT_V1"].includes(spec.profile)||typeof spec.mime!=="string"||spec.mime.startsWith("application/vnd.google-apps.")||spec.profile==="DOC_TEXT_V1"&&(!spec.path.endsWith(".txt")||spec.mime!=="text/plain"))throw Error("WORKSPACE_REPRESENTATION_UNSUPPORTED");}
+ function bytesDigest(bytes){if(!bytes||!Number.isSafeInteger(bytes.length)||bytes.length>io.maxBytes)throw Error("WORKSPACE_BYTE_LIMIT");const h=io.digestBytes(bytes);if(!hash(h))throw Error("WORKSPACE_DIGEST");return h;}
+ function git(spec){
+  check(spec);const commit=io.git.head(),entry=io.git.locate(commit,spec.path);if(!sha(commit))throw Error("WORKSPACE_GIT_PIN");
+  if(!entry){if(io.git.head()!==commit)throw Error("WORKSPACE_GIT_CHANGED");return {state:"ABSENT",verified:true,path:spec.path,profile:spec.profile,commit};}
+  const pin=io.git.capturePinnedSource(commit,spec.path,spec.mime);if(!pin||pin.blob!==entry.blob||pin.mode!==entry.mode||pin.bytes!==entry.bytes)throw Error("WORKSPACE_GIT_CAPTURE");
+  const r=io.git.readPinnedGit(pin),contentSha256=bytesDigest(r.bytes);
+  if(io.git.head()!==commit||r.entry.blob!==entry.blob||contentSha256!==pin.sha256||io.git.gitBlob(r.bytes)!==entry.blob||r.bytes.length!==entry.bytes)throw Error("WORKSPACE_GIT_CHANGED");
+  return {state:"PRESENT",verified:true,path:spec.path,profile:spec.profile,commit,blob:entry.blob,mode:entry.mode,contentSha256,bytes:r.bytes};
+ }
+ function drive(spec){
+  check(spec);const filename=spec.path.split("/").pop(),native=spec.profile==="DOC_TEXT_V1",names=native?[filename.slice(0,-4),filename]:[filename];
+  const parentId=io.placement.verifyReadParent(spec.path);
+  function list(){
+   const items=[];for(const n of names){const q=io.placement.children(parentId,n);if(!q||q.complete!==true||!Array.isArray(q.items))throw Error("WORKSPACE_DRIVE_LIST_INCOMPLETE");items.push(...q.items);}
+   if(items.length>1||new Set(items.map(x=>x.id)).size!==items.length)throw Error("WORKSPACE_DRIVE_COLLISION");
+   return items;
+  }
+  const first=list();
+  if(!first.length){if(io.placement.verifyReadParent(spec.path)!==parentId||list().length)throw Error("WORKSPACE_DRIVE_CHANGED");return {state:"ABSENT",verified:true,path:spec.path,profile:spec.profile,parentId};}
+  const id=first[0].id,m=io.privateIO.meta(id);
+  function shape(x){return x&&x.id===id&&names.includes(x.name)&&x.trashed===false&&x.ownedByMe===true&&x.shared===false&&!x.driveId&&x.canDownload===true&&/^[0-9]{1,40}$/.test(x.version)&&Array.isArray(x.parents)&&x.parents.length===1&&x.parents[0]===parentId&&(native?x.mime===DOC:x.mime===spec.mime);}
+  if(!shape(m)||m.version!==first[0].version||m.name!==first[0].name||!io.privateIO.privateOwnerOnly(id)||io.isDerived(id)===true)throw Error("WORKSPACE_DRIVE_SOURCE_REVIEW");
+  const rep=native?{method:"EXPORT",key:"NATIVE_TEXT",mime:"text/plain"}:{method:"DOWNLOAD",key:"RAW",mime:spec.mime};
+  const bytes=io.privateIO.readSource(m,rep,{maxBytes:io.maxBytes}),contentSha256=bytesDigest(bytes),z=io.privateIO.meta(id),last=list();
+  if(!shape(z)||C(z)!==C(m)||last.length!==1||last[0].id!==id||last[0].version!==z.version||io.placement.verifyReadParent(spec.path)!==parentId||!io.privateIO.privateOwnerOnly(id)||!native&&(Number(m.size)!==bytes.length||m.sha256Checksum&&m.sha256Checksum!==contentSha256))throw Error("WORKSPACE_DRIVE_CHANGED");
+  return {state:"PRESENT",verified:true,path:spec.path,profile:spec.profile,id,version:m.version,parentId,name:m.name,contentSha256,bytes,nativePreservationRequired:native};
+ }
+ return {git,drive};
+}
+function buildV6WorkspaceExchangeJournal(S,io,binding){
+ const C=S.canonical,H=io.digest(C(binding)),scope="v6_workspace_exchange_test",hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(!binding||binding.mode!=="ISOLATED_VALIDATION_ONLY"||!binding.writerId||!binding.rootId||!/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(binding.ref)||!hex(H))throw Error("WORKSPACE_TEST_JOURNAL_BINDING");
+ const store=S.build({...io,lock:f=>f()},scope);let held=false;
+ function header(){if(!held)throw Error("WORKSPACE_JOURNAL_LOCK");const h=store.loadHeader();if(!h||h.state.binding!==H)throw Error("WORKSPACE_JOURNAL_BINDING_CHANGED");return h;}
+ function lock(fn){if(held)throw Error("WORKSPACE_JOURNAL_NESTED");return io.lock(()=>store.withPinnedManifest(()=>{held=true;try{if(!store.loadHeader())store.transaction(null,()=>({schema:1,scope,revision:0,binding:H,rows:{},receipts:{}}));header();return fn();}finally{held=false;}}));}
+ function get(k){const h=header(),x=store.loadKeys([k]);if(x.state.revision!==h.state.revision)throw Error("WORKSPACE_JOURNAL_CAS");return x.state.rows[k]||null;}
+ function put(k,expected,next,receipt=null){
+  const h=header();if(!hex(k)||C(get(k))!==C(expected))throw Error("WORKSPACE_JOURNAL_CAS");
+  const rk=receipt?io.digest(C(["RECEIPT",receipt])):k;if(!hex(rk)||receipt&&rk===k)throw Error("WORKSPACE_RECEIPT_KEY");
+  store.transactionKeys(h.state.revision,[k,rk],s=>{if(receipt){const old=s.receipts[rk];if(old&&C(old)!==C(receipt))throw Error("WORKSPACE_RECEIPT_IMMUTABLE");s.receipts[rk]=receipt;}s.rows[k]=next;s.revision++;return s;});
+  if(C(get(k))!==C(next))throw Error("WORKSPACE_JOURNAL_READBACK");
+ }
+ return {lock,get,put};
+}
+// An isolated provider implementation must supply atomic compare-and-swap on the
+// destination and independently verified operation identity on recovery.
+// No fallback to an unconditional Drive upload, no production dispatch.
+function createV6WorkspaceExchange(core,io){
+ const C=v6NativeCanonical,clean=o=>{const x={...o};delete x.bytes;return x;};
+ const same=(a,b)=>C(clean(a))===C(clean(b)),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ const hold=(reason)=>({status:"HOLD",reason,productionWritesAuthorized:false});
+ const result=(status,extra={})=>({status,...extra,productionWritesAuthorized:false});
+ function observe(spec){
+  const d=io.readDrive(spec),g=io.readGit(spec);
+  for(const o of [d,g]){
+   if(!o||o.verified!==true||o.path!==spec.path||o.profile!==spec.profile||!["PRESENT","ABSENT"].includes(o.state))throw Error("WORKSPACE_OBSERVATION");
+   if(o.state==="PRESENT"&&(!o.bytes||!H(o.contentSha256)||io.digestBytes(o.bytes)!==o.contentSha256))throw Error("WORKSPACE_OBSERVATION_BYTES");
+  }
+  if(!/^[a-f0-9]{40}$/.test(g.commit)||!d.parentId)throw Error("WORKSPACE_ABSENCE_OR_PIN");
+  return {d,g};
+ }
+ function baseline(d,g){return {verified:true,driveId:d.id,driveVersion:d.version,path:d.path,profile:d.profile,contentSha256:d.contentSha256,gitBlob:g.blob};}
+ function equal(d,g){return d.state==="PRESENT"&&g.state==="PRESENT"&&d.path===g.path&&d.profile===g.profile&&d.contentSha256===g.contentSha256;}
+ function run(spec,binding){
+  if(!binding||binding.mode!=="ISOLATED_VALIDATION_ONLY"||binding.productionTarget!==false||!/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(binding.ref)||!io.checkIsolation(binding,spec))return hold("ISOLATION_REQUIRED");
+  return io.journal.lock(()=>{
+   const k=io.digestText(C([binding.writerId,binding.rootId,binding.ref,spec.path,spec.profile]));
+   if(!H(k))throw Error("WORKSPACE_KEY");
+   let row=io.journal.get(k),obs=observe(spec);
+   const persist=(next,receipt=null)=>{io.journal.put(k,row,next,receipt);row=next;};
+   if(row?.bindingKey!==undefined&&row.bindingKey!==k)return hold("JOURNAL_IDENTITY");
+   function finish(intent){
+    const now=observe(spec),from=intent.direction==="D2G"?now.d:now.g,to=intent.direction==="D2G"?now.g:now.d;
+    const proof=io.verifyDispatch(intent,clean(to));
+    if(!proof||proof.verified!==true||proof.operationKey!==intent.key||to.state!=="PRESENT"||to.contentSha256!==intent.source.contentSha256)return hold("DISPATCH_UNCERTAIN_NO_RETRY");
+    if(!same(from,intent.source)||!equal(now.d,now.g))return hold("SOURCE_CHANGED_AFTER_DISPATCH_PRESERVE");
+    const b=baseline(now.d,now.g),receipt={kind:"EXCHANGE_READBACK",key:intent.key,source:clean(from),destination:clean(to),baseline:b};
+    persist({bindingKey:k,baseline:b,pending:null,lastConflict:null},receipt);
+    return result("ISOLATED_EXCHANGE_VERIFIED",{direction:intent.direction});
+   }
+   if(row?.pending)return finish(row.pending);
+   const p=core.decide({drive:obs.d,git:obs.g,baseline:row?.baseline||null});
+   if(["NOOP","ESTABLISH_BASELINE","REFRESH_BASELINE"].includes(p.action)){
+    if(equal(obs.d,obs.g)&&p.action!=="NOOP"){const b=baseline(obs.d,obs.g);persist({bindingKey:k,baseline:b,pending:null,lastConflict:null},{kind:"BASELINE_READBACK",baseline:b,gitCommit:obs.g.commit});}
+    return result(p.action);
+   }
+   if(p.action==="CONFLICT_KEEP_BOTH"){
+    const conflictKey=io.digestText(C(["CONFLICT",k,clean(obs.d),clean(obs.g)]));
+    if(row?.lastConflict===conflictKey)return result("CONFLICT_ALREADY_PRESERVED");
+    const receipt=io.preserveBoth(conflictKey,obs.d,obs.g);
+    if(!receipt||receipt.verified!==true||receipt.key!==conflictKey||receipt.driveSha256!==obs.d.contentSha256||receipt.gitSha256!==obs.g.contentSha256)return hold("CONFLICT_PRESERVATION_UNVERIFIED");
+    persist({bindingKey:k,baseline:row?.baseline||null,pending:null,lastConflict:conflictKey},{kind:"CONFLICT_PRESERVED",key:conflictKey,driveSha256:receipt.driveSha256,gitSha256:receipt.gitSha256});
+    return result("CONFLICT_PRESERVED");
+   }
+   if(!/^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(p.action))return hold(p.reason);
+   const direction=p.action.slice(0,3),from=direction==="D2G"?obs.d:obs.g,to=direction==="D2G"?obs.g:obs.d;
+   if(spec.profile!=="RAW_BYTES"){
+    // Text export is valid read evidence. It cannot authorize destructive
+    // reconstruction of native Docs; native preserve and revision write adapter
+    // must be verified separately before either mutation is admitted.
+    return hold("NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER");
+   }
+   const intent={key:io.digestText(C([k,p.action,clean(from),clean(to)])),direction,action:p.action,path:spec.path,source:clean(from),destination:clean(to)};
+   if(!H(intent.key)||!io.supportsAtomicCAS(intent,binding))return hold("ATOMIC_DESTINATION_CAS_REQUIRED");
+   // Save both pre-write versions before the intent; no user content in journal.
+   const preserved=io.preserveBoth(intent.key,obs.d,obs.g);
+   if(!preserved||preserved.verified!==true||preserved.key!==intent.key||preserved.driveSha256!==(obs.d.contentSha256||null)||preserved.gitSha256!==(obs.g.contentSha256||null))return hold("PREWRITE_PRESERVATION_UNVERIFIED");
+   const latest=observe(spec);if(!same(latest.d,obs.d)||!same(latest.g,obs.g)||!io.checkIsolation(binding,spec))return hold("PREWRITE_CHANGED");
+   persist({bindingKey:k,baseline:row?.baseline||null,pending:intent,lastConflict:null});
+   // Once the durable intent exists, an uncertain request is NEVER blindly retried.
+   // A crash before dispatch conservatively requires review as well.
+   io.dispatchCAS(intent,from.bytes,binding);
+   return finish(intent);
+  });
+ }
+ return {run};
+}
+function testV6WorkspaceExchange(S){
+ const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n)},fails=f=>{try{f();return false;}catch(e){return true;}};
+ const digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},db=b=>digest(JSON.stringify(b)),C=S.canonical;
+ const spec={path:"小說/測試/正文.txt",profile:"RAW_BYTES",mime:"text/plain"},binding={mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,writerId:"writer",rootId:"testRoot",ref:"validation/novel-v6-workspace-test"};
+ function fixture(dBytes=[1,2],gBytes=[1,2]){
+  const f={objects:new Map,heads:new Map,seq:0,locked:false,commits:1,version:1,dBytes,gBytes,proofs:new Map,preserved:new Map,writes:0,crash:false,allow:true,cas:true};
+  const storage={digest,lock:fn=>{if(f.locked)throw Error("nested");f.locked=true;try{return fn();}finally{f.locked=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,s)=>{const id="o"+(++f.seq);f.objects.set(id,s);return id;},get:id=>f.objects.get(id)};
+  const journal=()=>buildV6WorkspaceExchangeJournal(S,storage,binding);
+  const git=sp=>({state:f.gBytes===null?"ABSENT":"PRESENT",verified:true,path:sp.path,profile:sp.profile,commit:f.commits.toString(16).padStart(40,"0"),...(f.gBytes===null?{}:{blob:db(f.gBytes).slice(0,40),mode:"100644",contentSha256:db(f.gBytes),bytes:f.gBytes.slice()})});
+  const drive=sp=>({state:f.dBytes===null?"ABSENT":"PRESENT",verified:true,path:sp.path,profile:sp.profile,parentId:"p",...(f.dBytes===null?{}:{id:"d",version:String(f.version),name:"正文.txt",contentSha256:db(f.dBytes),bytes:f.dBytes.slice()})});
+  f.io={checkIsolation:()=>f.allow,readDrive:drive,readGit:git,digestBytes:db,digestText:digest,supportsAtomicCAS:()=>f.cas,journal:journal(),preserveBoth:(key,d,g)=>{const r={verified:true,key,driveSha256:d.contentSha256||null,gitSha256:g.contentSha256||null};f.preserved.set(key,r);if(f.race){f.gBytes=[99];f.commits++;}return r;},dispatchCAS:(i,bytes)=>{const current=i.direction==="D2G"?git(spec):drive(spec);delete current.bytes;if(C(current)!==C(i.destination))throw Error("CAS");f.writes++;if(i.direction==="D2G"){f.gBytes=bytes.slice();f.commits++;}else{f.dBytes=bytes.slice();f.version++;}const to=i.direction==="D2G"?git(spec):drive(spec);delete to.bytes;f.proofs.set(i.key,C(to));if(f.crash)throw Error("response lost");},verifyDispatch:(i,to)=>f.proofs.get(i.key)===C(to)?{verified:true,operationKey:i.key}:null};
+  f.run=(sp=spec,b=binding)=>createV6WorkspaceExchange(createV6WorkspaceCore(),f.io).run(sp,b);f.restart=()=>{f.io.journal=journal();};return f;
+ }
+ let f=fixture();ok("equal actual byte observations establish baseline",f.run().status==="ESTABLISH_BASELINE"&&f.writes===0);
+ f.dBytes=[1,2,3];f.version++;ok("drive edit roundtrip verified",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&C(f.gBytes)===C(f.dBytes)&&f.writes===1);ok("no loop",f.run().status==="NOOP"&&f.writes===1);
+ f.gBytes=[4,5];f.commits++;ok("git edit same drive id",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&C(f.dBytes)===C(f.gBytes)&&f.writes===2);
+ f.dBytes=[6];f.version++;f.gBytes=[7];f.commits++;ok("conflict keep both",f.run().status==="CONFLICT_PRESERVED"&&f.writes===2);ok("conflict no duplicate",f.run().status==="CONFLICT_ALREADY_PRESERVED");
+ f=fixture([7],null);ok("drive new file",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
+ f=fixture(null,[8]);ok("git new file",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
+ f=fixture([7],null);f.crash=true;ok("lost write response retained intent",fails(()=>f.run())&&f.writes===1);f.restart();ok("recover by verified operation identity",f.run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.writes===1);
+ f=fixture([7],null);f.crash=true;fails(()=>f.run());f.proofs.clear();f.restart();ok("equal destination alone cannot adopt",f.run().reason==="DISPATCH_UNCERTAIN_NO_RETRY"&&f.writes===1);
+ f=fixture([7],null);f.race=true;ok("prewrite race held",f.run().reason==="PREWRITE_CHANGED"&&f.writes===0);
+ f=fixture([7],null);f.cas=false;ok("no unconditional writes",f.run().reason==="ATOMIC_DESTINATION_CAS_REQUIRED"&&f.writes===0);
+ f=fixture([7],null);ok("native held until revision adapter",f.run({...spec,profile:"DOC_TEXT_V1"}).reason==="NATIVE_EXCHANGE_REQUIRES_PRESERVATION_AND_REVISION_ADAPTER"&&f.writes===0);
+ f=fixture([7],null);ok("main forbidden",f.run(spec,{...binding,ref:"main"}).reason==="ISOLATION_REQUIRED");
+ f=fixture();f.run();f.dBytes=null;ok("no automatic delete",f.run().status==="HOLD"&&f.writes===0);
+ return tests;
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceReadBridge,buildV6WorkspaceExchangeJournal,createV6WorkspaceExchange,testV6WorkspaceExchange};
