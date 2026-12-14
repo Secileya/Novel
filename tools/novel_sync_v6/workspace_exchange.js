@@ -99,7 +99,19 @@ function createV6WorkspaceExchange(core,io){
     persist({bindingKey:k,baseline:b,pending:null,lastConflict:null,lastExchange:receipt},receipt);
     return result("ISOLATED_EXCHANGE_VERIFIED",{direction:intent.direction});
    }
-   if(row?.pending)return finish(row.pending);
+   if(row?.pending){
+    const i=row.pending;
+    // Reserved-ID raw create can safely replay the same request when the
+    // destination is still proven absent. Native conversion never replays.
+    if(io.staged===true&&i.driveCreate?.native===false&&i.driveCreate.objectId&&same(obs.d,i.destination)&&same(obs.g,i.source)&&obs.d.state==="ABSENT"&&typeof io.prepareDispatch==="function"){
+     const preserved=io.verifyPreserved?.(i.key,obs.d,obs.g);
+     if(!preserved?.verified||preserved.key!==i.key||preserved.driveSha256!==null||preserved.gitSha256!==obs.g.contentSha256)return hold("PREWRITE_PRESERVATION_UNVERIFIED");
+     const send=io.prepareDispatch(i,obs.g.bytes,binding,spec);
+     if(typeof send!=="function")return hold("DISPATCH_PREFLIGHT_REQUIRED");
+     io.reserveDispatch?.(i);send();return result("ISOLATED_RESERVED_CREATE_REPLAY_RECORDED",{direction:"G2D"});
+    }
+    return finish(i);
+   }
    // A prepared intent is not a dispatched request. A changed source or
    // destination invalidates it without ever marking the write uncertain.
    if(row?.prepared){
