@@ -51,8 +51,8 @@ function createV6WorkspaceFixtureFence(io,b,g,cfg){
 }
 // Bounded preparation from durable receipts. Unexpected image/large revision
 // manifests are held for this deliberately literal synthetic fixture.
-function v6WorkspaceFixtureNativeTask(copy,tasks,records,docx){
- if(!Array.isArray(tasks)||!Array.isArray(records)||tasks.length!==records.length+1||tasks.length<3||tasks[0]?.kind!=="COPY"||tasks[1]?.kind!=="STRUCTURE"||tasks[2]?.kind!=="REVISION_INDEX"||tasks.length>43||tasks.filter(x=>x.kind==="IMAGE").length>8||tasks.filter(x=>x.kind==="REVISION_DOCX").length>32||tasks.some(x=>!["COPY","STRUCTURE","REVISION_INDEX","REVISION_DOCX","IMAGE"].includes(x.kind)||x.kind==="IMAGE"&&(typeof x.locator!=="string"||!x.locator||x.locator.length>4096)))return {kind:"HOLD",reason:"FIXTURE_NATIVE_MANIFEST"};
+function v6WorkspaceFixtureNativeTask(copy,tasks,records,docx,captureImages=false){
+ if(!Array.isArray(tasks)||!Array.isArray(records)||tasks.length!==records.length+1||tasks.length<3||tasks[0]?.kind!=="COPY"||tasks[1]?.kind!=="STRUCTURE"||tasks[2]?.kind!=="REVISION_INDEX"||tasks.length>43||tasks.filter(x=>x.kind==="IMAGE").length>8||tasks.filter(x=>x.kind==="REVISION_DOCX").length>32||tasks.some(x=>!["COPY","STRUCTURE","REVISION_INDEX","REVISION_DOCX","IMAGE"].includes(x.kind)||x.kind==="IMAGE"&&(captureImages!==true||typeof x.locator!=="string"||!x.locator||x.locator.length>4096)))return {kind:"HOLD",reason:"FIXTURE_NATIVE_MANIFEST"};
  if(copy?.phase!=="COPY_OBSERVED")return tasks[0];
  for(let i=1;i<tasks.length;i++)if(records[i-1]?.phase!=="VERIFIED")return tasks[i];
  if(docx?.status!=="PRIVATE_VERIFIED")return {kind:"DOCX"};
@@ -80,6 +80,10 @@ function testV6WorkspaceFixtureFence(){
  ok("current DOCX next",v6WorkspaceFixtureNativeTask(copied,t,[verified,verified,verified],null).kind==="DOCX");
  ok("only after durable records exchange",v6WorkspaceFixtureNativeTask(copied,t,[verified,verified,verified],{status:"PRIVATE_VERIFIED"}).kind==="EXCHANGE");
  ok("image/unexpected manifest held",v6WorkspaceFixtureNativeTask(copied,[...t,{kind:"IMAGE"}],[verified,verified,verified,null],null).kind==="HOLD");
+ const image={kind:"IMAGE",locator:"synthetic-image-locator"},imageTasks=[...t,image],imageRecords=[verified,verified,verified,null];
+ ok("image task requires explicit capture permission",v6WorkspaceFixtureNativeTask(copied,imageTasks,imageRecords,null).kind==="HOLD");
+ ok("approved image task before DOCX",v6WorkspaceFixtureNativeTask(copied,imageTasks,imageRecords,null,true).locator===image.locator);
+ ok("approved image receipt completes before DOCX",v6WorkspaceFixtureNativeTask(copied,imageTasks,[verified,verified,verified,verified],null,true).kind==="DOCX");
  return tests;
 }
 
@@ -200,7 +204,7 @@ function v6WorkspaceNativePreparationStep(io,d){
   const plan=ej.lock(()=>{const base=ej.getMany(["STRUCTURE","REVISION_INDEX"].map(k=>v6NativeEvidenceKey(io.digestText,e,d.id,d.version,k))),tasks=v6NativeTaskPlan(io.digestText,e,job,d.version,base[0],base[1]);return {tasks,records:ej.getMany(tasks.slice(1).map(x=>x.key))};});
   const rep=createV6FormatPolicy().planPrivate(privateIO.meta(d.id)).representations?.find(x=>x.key==="NATIVE_DOCX");
   if(!rep)return out("WORKSPACE_FIXTURE_DOCX_PLAN_REVIEW");
-  const tk=io.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),docx=tj.lock(()=>tj.get(tk)),task=v6WorkspaceFixtureNativeTask(copy,plan.tasks,plan.records,docx);
+  const tk=io.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),docx=tj.lock(()=>tj.get(tk)),task=v6WorkspaceFixtureNativeTask(copy,plan.tasks,plan.records,docx,io.captureImages===true);
   if(task.kind==="HOLD")return out(task.reason);
   if(task.kind==="EXCHANGE")return {status:"WORKSPACE_FIXTURE_READY_TO_EXCHANGE"};
   let result;
