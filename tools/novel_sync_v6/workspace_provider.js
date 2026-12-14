@@ -63,7 +63,7 @@ function createV6WorkspaceNativeWitness(S,io,b){
   if(!copy||copy.key!==key||copy.phase!=="COPY_OBSERVED"||copy.sourceId!==source.id||copy.sourceVersion!==source.version||copy.sha256!==structure.sha256||!id(copy.objectId)||copy.objectId===source.id||copy.name!=="V6_NATIVE_"+key)return hold("NATIVE_COPY_RECEIPT_REQUIRED");
   const cm=io.meta(copy.objectId),exactCopy=x=>x?.id===copy.objectId&&x.name===copy.name&&x.version===copy.copyVersion&&x.mime===DOC&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&C(x.parents)===C([n.folderId])&&x.appProperties?.novelV6Writer===n.writerId&&x.appProperties?.novelV6Native===key;
   if(!exactCopy(cm)||!io.ownerOnly(copy.objectId))return hold("NATIVE_COPY_LOCATION");
-  const cd=io.document(copy.objectId);if(cd.documentId!==copy.objectId||inspectV6NativeDocument(cd,io.digestText).sha256!==structure.sha256)return hold("NATIVE_COPY_STRUCTURE");
+  const cd=io.privateDocument?io.privateDocument(copy.objectId,{sourceId:source.id,sourceVersion:source.version,copyVersion:copy.copyVersion,folderId:n.folderId,writerId:n.writerId,key:copy.key}):io.document(copy.objectId);if(cd.documentId!==copy.objectId||inspectV6NativeDocument(cd,io.digestText).sha256!==structure.sha256)return hold("NATIVE_COPY_STRUCTURE");
   // Reuse the existing native reading evidence reader's sealed structure and
   // per-image bytes, signature and private object checks. No rendered-image
   // evidence is mislabelled as the original uploaded attachment bytes.
