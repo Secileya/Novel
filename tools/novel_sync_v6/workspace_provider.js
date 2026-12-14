@@ -88,6 +88,7 @@ function createV6WorkspaceNativeWitness(S,io,b){
   const docxRep=createV6FormatPolicy().planPrivate({...m,trashed:false}).representations?.find(r=>r.key==="NATIVE_DOCX");
   if(!docxRep)return hold("NATIVE_DOCX_PLAN");
   const transferKey=io.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,source.id,source.version,docxRep.key,docxRep.mime,docxRep.path]));
+  if(!io.transferStorage.head("v6_transfer_journal")||!io.transferStorage.head("v6_transfer_binding"))return hold("NATIVE_DOCX_TRANSFER_REQUIRED");
   const tr=readV6TransferReceiptUnderLock(S,io.transferStorage,t,transferKey,io.held,io.checkBinding),obj=tr&&io.readPrivate(tr.objectId,t);
   if(!tr||tr.key!==transferKey||tr.path!==docxRep.path||!id(tr.objectId)||!H(tr.sha256)||!ver(tr.destinationVersion)||tr.status!=="PRIVATE_VERIFIED"||tr.sourceId!==source.id||tr.sourceVersion!==source.version||tr.representation!=="NATIVE_DOCX"||tr.mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||!obj||obj.meta?.id!==tr.objectId||obj.meta.version!==tr.destinationVersion||obj.meta.name!==tr.name||obj.meta.mime!==tr.mime||obj.meta.ownedByMe!==true||obj.meta.shared!==false||obj.meta.trashed!==false||obj.meta.driveId||C(obj.meta.parents)!==C([t.folderId])||obj.meta.appProperties?.novelV6Intent!==tr.key||obj.meta.appProperties?.novelV6Writer!==t.writerId||!io.ownerOnly(tr.objectId)||obj.bytes.length!==tr.bytes||io.digestBytes(obj.bytes)!==tr.sha256)return hold("NATIVE_DOCX_TRANSFER_REQUIRED");
   const live=io.readDrive(spec);
@@ -269,4 +270,36 @@ function testV6WorkspaceProvider(){
  z=docsFixture();z.io.nativePreservationWitness=()=>null;ok("native preservation required",fails(()=>z.w.dispatch(z.intent,spec,bytes("axc\n")))&&z.writes===0);
  return out;
 }
+
+function testV6WorkspaceNativeWitness(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},hash=b=>digest(JSON.stringify(Array.from(b))),encode=s=>Array.from(s).map(x=>x.charCodeAt(0));
+ const binding=k=>({writerId:"writer",rootId:"root",folderId:k,journalFolderId:k+"Journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1000000,allowInitialize:true}),b={native:binding("native"),evidence:binding("evidence"),transfer:binding("transfer")},DOC="application/vnd.google-apps.document",DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+ const spec={path:"小說/測試/正文.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"},raw=encode("original\n"),source={id:"source",version:"7",state:"PRESENT",parentId:"sourceParent",path:spec.path,profile:spec.profile,contentSha256:hash(raw)};
+ const f={held:true,allowed:true,seq:0,meta:new Map(),docs:new Map(),objects:new Map()};
+ const storage=()=>{const heads=new Map(),objects=new Map();return {digest,lock:fn=>fn(),head:k=>heads.has(k)?clone(heads.get(k)):null,setHead:(k,v)=>heads.set(k,clone(v)),put:(scope,v)=>{const k="j"+(++f.seq);objects.set(k,v);return k;},get:k=>objects.get(k)};};
+ const ns=storage(),es=storage(),ts=storage(),nj=buildV6NativeJournal(S,ns,b.native),ej=buildV6NativeEvidenceJournal(S,es,b.evidence),tj=buildV6TransferJournal(S,ts,b.transfer);
+ const meta=(k,name,mime,version,parent,appProperties={})=>({id:k,name,mime,version,parents:[parent],ownedByMe:true,shared:false,trashed:false,canCopy:true,canDownload:true,appProperties});
+ const doc={documentId:"source",revisionId:"r1",title:"original",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"original\n"}}]}}]}}}]};
+ f.meta.set("source",meta("source","original",DOC,"7","sourceParent"));f.docs.set("source",doc);
+ const io={held:()=>f.held,current:()=>f.allowed,checkBinding:()=>f.allowed,meta:k=>f.meta.has(k)?clone(f.meta.get(k)):null,document:k=>clone(f.docs.get(k)),ownerOnly:()=>true,digestText:digest,digestBytes:hash,readDrive:()=>({...source,version:f.meta.get("source").version,bytes:raw}),nativeStorage:ns,evidenceStorage:es,transferStorage:ts,readPrivate:k=>f.objects.has(k)?clone(f.objects.get(k)):null};
+ const common={...io,control:()=>({privateApproved:true,unclassifiedPrivateApproved:true,sourceParentId:"sourceParent",revision:1}),reserve:()=>{},allocateId:()=>"obj"+(++f.seq),createPrivate:(j,bytes,target)=>{const m=meta(j.objectId,j.name,j.mime,"1",target.folderId,{novelV6Writer:"writer",novelV6Intent:j.key});f.meta.set(j.objectId,m);f.objects.set(j.objectId,{meta:m,bytes:bytes.slice()});}};
+ const nIO={...common,lock:nj.lock,get:nj.get,put:nj.put,canCopy:()=>true,find:()=>({complete:true,items:f.meta.has("copy")?[{id:"copy"}]:[]}),copy:(id,m)=>{f.meta.set("copy",meta("copy",m.name,DOC,"1",b.native.folderId,m.appProperties));f.docs.set("copy",{...clone(doc),documentId:"copy",revisionId:"copyRev"});}};
+ const eIO={...common,lock:ej.lock,get:ej.get,put:ej.put,encode,revisions:()=>({revisions:[{id:"rev1"}]}),revision:()=>({id:"rev1",exportLinks:{[DOCX]:"https://docs.google.com/document/d/source/export?format=docx&revision=rev1"}}),revisionBytes:()=>[80,75,3,4,1,2],auditBinary:(bytes,mime)=>({authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:false,status:"DIAGNOSTIC",sha256:hash(bytes),bytes:bytes.length,mime,crcVerified:true})};
+ const ev=(kind,more={})=>createV6NativeEvidence(inspectV6NativeDocument,v6NativeEvidencePlan).step(eIO,b.evidence,{sourceId:"source",sourceVersion:"7",kind,...more});
+ const verify=()=>createV6WorkspaceNativeWitness(S,io,b).verify(spec,source);
+ ok("no witness without original journal",!verify().verified);
+ ok("existing native copy engine produces receipt",createV6NativePreservation(inspectV6NativeDocument).step(nIO,b.native,{sourceId:"source",sourceVersion:"7"}).status==="NATIVE_COPY_STRUCTURE_VERIFIED");
+ ok("copy alone insufficient",!verify().verified);
+ ev("STRUCTURE");ev("REVISION_INDEX");ok("missing listed revision held",verify().reason==="NATIVE_REVISION_EXPORT_REQUIRED");
+ ev("REVISION_DOCX",{revisionId:"rev1"});ok("current DOCX transfer required",!verify().verified);
+ const tr=createV6PrivateTransfer().step(createV6FormatPolicy(),{...common,lock:tj.lock,getJournal:tj.get,putJournal:tj.put,readSource:()=>[80,75,3,4,3,4]},b.transfer,{sourceId:"source",sourceVersion:"7",privateOnly:true,representation:"NATIVE_DOCX"});
+ ok("existing copy evidence and transfer engines compose into witness",tr.status==="PRIVATE_VERIFIED"&&verify().verified===true);
+ const witness=verify();ok("witness exact version and export digest, provider limit declared",witness.sourceVersion==="7"&&witness.exportSha256===hash(raw)&&witness.providerHistoryMayBeIncomplete===true);
+ f.objects.get(tr.objectId).bytes.push(0);ok("changed staged bytes rejected",!verify().verified);f.objects.get(tr.objectId).bytes.pop();
+ f.meta.get("copy").version="2";ok("changed original copy rejected",!verify().verified);f.meta.get("copy").version="1";
+ f.meta.get("source").version="8";ok("stale source rejected",!verify().verified);f.meta.get("source").version="7";
+ f.allowed=false;ok("scope revoked",!verify().verified);
+ return out;
+}
+
 if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceProviderExchange,createV6WorkspaceGitWriter,createV6WorkspaceNativeWitness,v6WorkspacePlainDocPlan,createV6WorkspaceDocsWriter,testV6WorkspaceProvider};
