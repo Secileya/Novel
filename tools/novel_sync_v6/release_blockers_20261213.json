@@ -3203,7 +3203,7 @@
     "date": "2026-12-14",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "U1 actual inventory delta, architecture contract, migration/reference dry-run",
-    "next": "U1/U2：舊觸發器實際清單4筆已取得；Full Delta 自11/25卡在38收據/37有效/000037空白，105路徑的歷史恢復鏈重新核對Git且2個ZIP provider SHA256匹配。只建議作者移除fullNovelSyncNow觸發器，保留其全部資料及其他3觸發器；等待實際確認，不要求重啟/修復舊Full Delta。V5 B未裝、A不再用，V6唯一開發版。繼續新工作區實際雙向讀回、native共同表示、CAS/journal及隔離執行器與引用遷移；已完成的舊盤點不重做。正式遷移前仍須實際確認所有舊writer停機排空、pending保全及最新基線。"
+    "next": "U1/U2：作者已回報移除fullNovelSyncNow單一觸發器，不再等待或要求重做；尚無獨立即時排程或排空證據。保留Full Delta原件、收據及其他3觸發器，不復工舊管線。V5 B未裝、A不再用。繼續新V6工作區共同表示實際讀回、native、雙向候選執行器、CAS/journal與隔離驗證，及活動引用遷移。正式遷移前仍核對全部舊writer實際停機排空、pending保全與最新基線。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3720,7 +3720,16 @@
               "autoPreviouslyVerified": 38,
               "qualification": "105-path historical recovery evidence rechecked against actual pinned Git tree; two stored ZIPs match provider SHA256 and byte lengths today. No fresh rehash of all 105 physical originals, not AUTO completion or coverage of all later commits."
             },
-            "disposition": "Recommend owner remove ONLY fullNovelSyncNow timed trigger now, not its script or files; it has no demonstrated successful increment since Nov 25 and recovery chain for stalled batch is independently recorded. Preserve plan, state, receipts, archives. Do not fix/restart obsolete pipeline. Await actual owner confirmation; no claim disabled. Keep other three triggers until coverage/cutover checks."
+            "disposition": "Owner reports single fullNovelSyncNow trigger removed. Preserve all historical files and state; no restart or repair. Independent live roster/drain verification pending at cutover. Keep other three triggers.",
+            "ownerConfirmation": {
+              "date": "2026-12-14",
+              "handler": "fullNovelSyncNow",
+              "status": "OWNER_REPORTED_TRIGGER_REMOVED",
+              "evidence": "Author replied 好了 immediately after instructions to remove only fullNovelSyncNow trigger.",
+              "independentlyVerified": false,
+              "drainedVerified": false,
+              "otherTriggers": "Preserve syncQuick, syncHourly, syncNovelBothWays; final live roster still to verify."
+            }
           },
           "otherObserved": {
             "oneWayStateModified": "2026-12-14T08:49:01.114Z",
@@ -3901,7 +3910,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：舊觸發器實際清單4筆已取得；Full Delta 自11/25卡在38收據/37有效/000037空白，105路徑的歷史恢復鏈重新核對Git且2個ZIP provider SHA256匹配。只建議作者移除fullNovelSyncNow觸發器，保留其全部資料及其他3觸發器；等待實際確認，不要求重啟/修復舊Full Delta。V5 B未裝、A不再用，V6唯一開發版。繼續新工作區實際雙向讀回、native共同表示、CAS/journal及隔離執行器與引用遷移；已完成的舊盤點不重做。正式遷移前仍須實際確認所有舊writer停機排空、pending保全及最新基線。",
+    "next": "U1/U2：作者已回報移除fullNovelSyncNow單一觸發器，不再等待或要求重做；尚無獨立即時排程或排空證據。保留Full Delta原件、收據及其他3觸發器，不復工舊管線。V5 B未裝、A不再用。繼續新V6工作區共同表示實際讀回、native、雙向候選執行器、CAS/journal與隔離驗證，及活動引用遷移。正式遷移前仍核對全部舊writer實際停機排空、pending保全與最新基線。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -4220,7 +4229,16 @@
             "autoPreviouslyVerified": 38,
             "qualification": "105-path historical recovery evidence rechecked against actual pinned Git tree; two stored ZIPs match provider SHA256 and byte lengths today. No fresh rehash of all 105 physical originals, not AUTO completion or coverage of all later commits."
           },
-          "disposition": "Recommend owner remove ONLY fullNovelSyncNow timed trigger now, not its script or files; it has no demonstrated successful increment since Nov 25 and recovery chain for stalled batch is independently recorded. Preserve plan, state, receipts, archives. Do not fix/restart obsolete pipeline. Await actual owner confirmation; no claim disabled. Keep other three triggers until coverage/cutover checks."
+          "disposition": "Owner reports single fullNovelSyncNow trigger removed. Preserve all historical files and state; no restart or repair. Independent live roster/drain verification pending at cutover. Keep other three triggers.",
+          "ownerConfirmation": {
+            "date": "2026-12-14",
+            "handler": "fullNovelSyncNow",
+            "status": "OWNER_REPORTED_TRIGGER_REMOVED",
+            "evidence": "Author replied 好了 immediately after instructions to remove only fullNovelSyncNow trigger.",
+            "independentlyVerified": false,
+            "drainedVerified": false,
+            "otherTriggers": "Preserve syncQuick, syncHourly, syncNovelBothWays; final live roster still to verify."
+          }
         },
         "otherObserved": {
           "oneWayStateModified": "2026-12-14T08:49:01.114Z",
