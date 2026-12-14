@@ -140,16 +140,25 @@ function buildV6PlacementJournal(S,io,b){
   // Compatibility with pre-index V6 intents. Absence is not established by a
   // missing new-format key; scan immutable legacy rows before first creation.
   const all=store.load();if(!all||all.state.revision!==h.state.revision)throw Error("V6_MIRROR_HISTORY_RACE");
+  const claims=[];
   for(const v of Object.values(all.state.rows)){
-   if(v&&id(v.objectId)&&id(v.parentId)&&hex(v.sha256)&&(v.path===path||v.operation==="G2D_VERSION_CREATE"&&v.originalPath===path))return {kind:"LEGACY_MIRROR_INTENT",path,objectId:v.originalId||v.objectId,intentKey:v.key};
+   if(v&&id(v.objectId)&&id(v.parentId)&&hex(v.sha256)&&(v.path===path||v.operation==="G2D_VERSION_CREATE"&&v.originalPath===path)){
+    // A private adjacent version refers to the original ID only when
+    // queried for its original path, never when queried for its own path.
+    const adjacent=v.operation==="G2D_VERSION_CREATE"&&v.originalPath===path;
+    claims.push({objectId:adjacent?v.originalId:v.objectId,parentId:v.parentId,intentKey:v.key,adjacent});
+    if(claims.length>64)return {kind:"MIRROR_HISTORY_CONFLICT",path,reason:"CLAIM_LIMIT"};
+   }
   }
-  return null;
+  if(!claims.length)return null;
+  if(claims.some(v=>!id(v.objectId)||!hex(v.intentKey)||v.objectId!==claims[0].objectId||v.parentId!==claims[0].parentId))return {kind:"MIRROR_HISTORY_CONFLICT",path,reason:"MULTIPLE_IDENTITIES"};
+  return {kind:"LEGACY_MIRROR_INTENT",path,objectId:claims[0].objectId,parentId:claims[0].parentId,intentKey:claims[0].intentKey,claims};
  }
  function rememberMirrorPath(s,r){
   const k=pathKey(s.path);
   if(!s||s.provider!=="github"||!blob(s.commit)||!blob(s.blob)||!hex(s.sha256)||!r||r.provider!=="drive"||r.path!==s.path||!id(r.id)||!id(r.parentId)||!version(r.version)||r.blob!==s.blob||r.sha256!==s.sha256||r.bytes!==s.bytes||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.destinationLocationVerified!==true||r.destinationReadbackVerified!==true)throw Error("V6_MIRROR_PATH_WITNESS");
   const h=header(),old=get(k),next={kind:"MIRROR_PATH_OBSERVED",path:s.path,id:r.id,parentId:r.parentId,version:r.version,blob:s.blob,sha256:s.sha256,bytes:s.bytes,sourceCommit:s.commit};
-  if(old){if(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(old.kind)||old.path!==next.path)throw Error("V6_MIRROR_PATH_COLLISION");if(old.kind===next.kind)return old.id===r.id;if(old.objectId!==r.id||old.legacyBlob!==s.blob||old.authority!=="HISTORY_ONLY")return false;next.legacyOrigin={legacyCommit:old.legacyCommit,legacyBlob:old.legacyBlob,objectId:old.objectId};}
+  if(old){if(!["MIRROR_PATH_OBSERVED","LEGACY_PATH_HINT"].includes(old.kind)||old.path!==next.path)throw Error("V6_MIRROR_PATH_COLLISION");if(old.kind===next.kind)return old.id===r.id&&old.parentId===r.parentId;if(old.objectId!==r.id||old.legacyBlob!==s.blob||old.authority!=="HISTORY_ONLY")return false;next.legacyOrigin={legacyCommit:old.legacyCommit,legacyBlob:old.legacyBlob,objectId:old.objectId};}
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_MIRROR_PATH_READBACK");return true;
  }
@@ -347,6 +356,9 @@ function runV6PlacementJournalTests(make,S){
  const observed={...gr,path:gs.path,id:"old",parentId:"parent"};
  test("alias rebind atomic receipt retains historical ID and survives restart",()=>{let f=fixture(),row={path:gs.path,legacyDriveId:"old",legacyBlob:gs.blob,status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"},plan={authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[row]},g={approved:true,path:gs.path,oldObservedPath:"小說/作品/原件.txt",oldGitPath:"小說/作品/原件.md",oldId:"old",newId:"new",blob:gs.blob},r={...observed,id:"new"},prior={id:"old",path:g.oldObservedPath,gitPath:g.oldGitPath,parentId:"other",version:"1",blob:gs.blob,sha256:gs.sha256,bytes:gs.bytes,readbackVerified:true,locationVerified:true};f.j.lock(()=>{f.j.rememberLegacyHint(plan,row);const old=f.j.mirrorPathKnown(gs.path);if(!f.j.recordLegacyAdoption(gs,r,old,g,prior)||!f.j.recordLegacyAdoption(gs,r,old,g,prior)||!fail(()=>f.j.recordLegacyAdoption(gs,r,old,g,{...prior,locationVerified:false})))throw Error("alias");});const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const x=re.mirrorPathKnown(gs.path);return x.id==="new"&&x.legacyOrigin.objectId==="old"&&re.get(x.legacyAliasReceipt).prior.id==="old"&&!re.rememberMirrorPath(gs,observed);});});
  test("exact observation survives new blob and restart",()=>{let f=fixture();f.j.lock(()=>f.j.rememberMirrorPath(gs,observed));const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>re.mirrorPathHistory(gs.path).blob===gs.blob&&re.mirrorPathHistory("小說/作品/新稿.txt")===null);});
+ test("history rejects incompatible original identities regardless of row order",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(gi.key,gi);const j={key:"7".repeat(64),path:gs.path,parentId:"other",name:gs.path.split("/").pop(),objectId:"foreign",sha256:gs.sha256,dispatchProtocol:2};f.j.put(j.key,j);return f.j.mirrorPathHistory(gs.path).kind==="MIRROR_HISTORY_CONFLICT";});});
+ test("adjacent history retains separate exact file identity",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(gi.key,gi);const h=f.j.mirrorPathHistory(gi.path),o=f.j.mirrorPathHistory(gs.path);return h.objectId===gi.objectId&&h.claims[0].adjacent===false&&o.objectId===gi.originalId&&o.claims[0].adjacent===true;});});
+ test("observed parent cannot be silently rebound by journal",()=>{let f=fixture();return f.j.lock(()=>f.j.rememberMirrorPath(gs,observed)&&!f.j.rememberMirrorPath(gs,{...observed,parentId:"newParent"}));});
  test("legacy adjacent intent protects original path across blob changes",()=>{let f=fixture();return f.j.lock(()=>{f.j.put(gi.key,gi);return f.j.mirrorPathHistory(gs.path).objectId==="old";});});
  test("unverified observation cannot reserve path",()=>{let f=fixture();return f.j.lock(()=>fail(()=>f.j.rememberMirrorPath(gs,{...observed,destinationReadbackVerified:false})));});
  test("legacy path hint blocks recreation but requires real observation to adopt",()=>{let f=fixture(),row={path:gs.path,legacyDriveId:"old",legacyBlob:gs.blob,status:"LEGACY_WRONG_LOCATION",authority:"MIGRATION_EVIDENCE_ONLY"},plan={authority:"READ_ONLY_MIGRATION_PLAN",legacyCommit:gs.commit,currentCommit:gs.commit,rows:[row]};return f.j.lock(()=>f.j.rememberLegacyHint(plan,row)&&f.j.mirrorPathHistory(gs.path).kind==="LEGACY_PATH_HINT"&&f.j.rememberMirrorPath(gs,observed)&&f.j.mirrorPathHistory(gs.path).kind==="MIRROR_PATH_OBSERVED");});
