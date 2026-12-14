@@ -1732,7 +1732,7 @@ function novelV6PrivateControlRefresh57_(cfg,budget,atomic){
   if(hit&&JSON.parse(proposalRaw||"null"))return out("PRIVATE_DISCOVERY_CHANNEL_REVIEW");
   const auto=hit?null:cfg.privateDiscovery02;
   if(!hit&&!auto)return out("NO_PRIVATE_ROUTE_UPDATE");
-  if(auto&&(!v6DiscoveryBindingValid02(auto)||cfg.publicWritesEnabled!==false||auto.folderId!==folder))throw Error("V6_B02_POLICY_BINDING");
+  if(auto&&(!v6DiscoveryBindingValid02(auto)||!v6PrivateDiscoveryMode02(cfg)||auto.folderId!==folder))throw Error("V6_B02_POLICY_BINDING");
   const id=hit?.id||auto.fileId,m=meta(id),name=hit?V6_PRIVATE_REFRESH_NAME_57:V6_DISCOVERY_POLICY_NAME_02;
   if(!priv(m,id,folder,"application/json")||m.name!==name||!/^[0-9]{1,40}$/.test(m.version||"")||!Number.isSafeInteger(Number(m.size))||Number(m.size)<2||Number(m.size)>65536)throw Error("V6_REFRESH_CARRIER");
   const body=readBody(id),hash=digest(body.text);
@@ -1806,12 +1806,12 @@ function testV6PrivateRefresh57(S){
 /* Explicit owner operation for a scoped publication pilot. It is not
  * production cutover, does not edit scope policy or touch V3 triggers. */
 function v6ScopedPublicationConfig58(base,writer,enable){
- if(base?.githubReading62)throw Error("V6_SCOPED_PUBLIC_READING_PILOT_ACTIVE");
+ if(base?.githubReading62&&!v6GithubReadingEnabled62(base)||base?.privateDiscovery02!==undefined&&!v6DiscoveryBindingValid02(base.privateDiscovery02))throw Error("V6_SCOPED_PUBLIC_CONFIG");
  const git=base?.bindings?.git;
  if(!base||base.writerId!==writer||base.isolated!==true||base.enabled!==true||base.scheduleApproved!==true||base.bootstrapApproved===true||base.nativeSetupApproved===true||base.readingSetupApproved===true||!Number.isSafeInteger(base.revision)||base.revision<1||base.revision>=Number.MAX_SAFE_INTEGER||!Array.isArray(base.lanes)||!base.lanes.includes("DRIVE")||!git||git.repository!=="Secileya/Novel"||git.branch!=="main"||!Number.isSafeInteger(git.maxBytes)||git.maxBytes<1||git.maxBytes>20*1024*1024)throw Error("V6_SCOPED_PUBLIC_CONFIG");
  if(enable){
   if(base.scopedPublication58===true&&base.publicWritesEnabled===true&&git.enabled===true&&git.ownerApproved===true&&!base.lanes.includes("REVERSE_MATCH"))return base;
-  if(base.publicWritesEnabled!==false||git.enabled!==false||git.ownerApproved!==false)throw Error("V6_SCOPED_PUBLIC_BASE");
+  if(base.publicWritesEnabled!==false||git.enabled!==false||git.ownerApproved!==false||base.lanes.includes("GITHUB_READING")&&!v6GithubReadingEnabled62(base))throw Error("V6_SCOPED_PUBLIC_BASE");
   return {...base,revision:base.revision+1,scopedPublication58:true,publicWritesEnabled:true,scopedPublication58RestoreReverse:base.lanes.includes("REVERSE_MATCH"),lanes:base.lanes.filter(x=>x!=="REVERSE_MATCH"),bindings:{...base.bindings,git:{...git,enabled:true,ownerApproved:true}}};
  }
  if(base.scopedPublication58!==true)throw Error("V6_SCOPED_PUBLIC_NOT_OURS");
@@ -1874,6 +1874,11 @@ function testV6ScopedPublication58(S){
  const base={writerId:"writer",isolated:true,revision:2,enabled:true,scheduleApproved:true,publicWritesEnabled:false,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","REVERSE_MATCH"],bindings:{git:{repository:"Secileya/Novel",branch:"main",maxBytes:1024,enabled:false,ownerApproved:false}}},config=v6ScopedPublicationConfig58(base,"writer",true);
  ok("owner pilot transition changes only public binding and incompatible private diagnostic",config.publicWritesEnabled===true&&config.bindings.git.enabled===true&&config.revision===3&&config.lanes.join(",")==="INVENTORY,MIRROR,DRIVE,NATIVE"&&base.lanes.includes("REVERSE_MATCH"));
  ok("idempotent enable and foreign/disabled config rejected",v6ScopedPublicationConfig58(config,"writer",true)===config&&fail(()=>v6ScopedPublicationConfig58(base,"foreign",true))&&fail(()=>v6ScopedPublicationConfig58({...base,enabled:false},"writer",true)));
+ const discovery={schema:1,fileId:"policyfile",folderId:"controls",digest:H,bytes:200,ownerApproved:true},discovered={...base,privateDiscovery02:discovery},discoveredPublic=v6ScopedPublicationConfig58(discovered,"writer",true);
+ ok("prepared private discovery remains active alongside separately approved scoped writer",v6RuntimeConfigValid67(discoveredPublic,"writer")&&v6PrivateDiscoveryMode02(discoveredPublic)&&S.canonical(discoveredPublic.privateDiscovery02)===S.canonical(discovery));
+ ok("private discovery binding never authorizes arbitrary public mode",!v6RuntimeConfigValid67({...discoveredPublic,scopedPublication58:false},"writer")&&!v6RuntimeConfigValid67({...discoveredPublic,privateDiscovery02:{...discovery,ownerApproved:false}},"writer"));
+ const autoRule={...rule,key:"auto02_test"},autoRoutes={...routes,rules:[autoRule]},autoJobs=plan.map(j=>({...j,autoRouteKey:autoRule.key})),autoScope={...scope,policy:{...scope.policy,rules:[{...grant,routeKey:autoRule.key}]}};
+ ok("even matching public scope cannot publish automatic private discovery routes",v6ScopedPublicationJobs58(autoRoutes,autoScope,snapshot,autoJobs).every(x=>x.publicPlacementRequested===false));
  const stopped=v6ScopedPublicationConfig58(config,"writer",false);
  ok("disable restores private sync and reverse diagnostic without stopping triggers",stopped.enabled&&stopped.scheduleApproved&&!stopped.publicWritesEnabled&&!stopped.bindings.git.enabled&&stopped.lanes.join(",")===base.lanes.join(",")&&stopped.revision===4&&v6ScopedPublicationConfig58(stopped,"writer",false)===stopped);
  ok("existing scheduler accepts pilot configuration and still dispatches ordinary lanes",(()=>{let s=null,ran=[];const e={writerId:()=>"writer",now:()=>1,day:()=>"day",uuid:()=>"x",atomic:f=>f(),read:()=>s,write:v=>s=v,run:k=>{ran.push(k);return {status:"DONE"};}};const R=createV6Runtime(e);return R.tick({...config,initializeHealth:true}).lane==="INVENTORY"&&R.tick({...config,initializeHealth:true}).lane==="MIRROR"&&ran.length===2;})());
@@ -1920,7 +1925,7 @@ function novelV6GithubReadingPilot62_(enable){
    if(binding!==oldBinding){p.setProperty(bk,binding);if(p.getProperty(bk)!==binding)throw Error("V6_GIT_READING_PILOT_READBACK");}
   }
   if(target!==base){const s=JSON.stringify(target);p.setProperty(key,s);if(p.getProperty(key)!==s)throw Error("V6_GIT_READING_PILOT_READBACK");}
-  return {...out(enable?"GIT_READING_PILOT_ENABLED":"GIT_READING_PILOT_DISABLED"),publicSourceWritesEnabled:false,derivativePilotEnabled:v6GithubReadingEnabled62(target)};
+  return {...out(enable?"GIT_READING_PILOT_ENABLED":"GIT_READING_PILOT_DISABLED"),publicSourceWritesEnabled:target.publicWritesEnabled===true,derivativePilotEnabled:v6GithubReadingEnabled62(target)};
  }catch(e){return out(e?.v5Deferred?"GIT_READING_PILOT_DEFERRED":"GIT_READING_PILOT_REVIEW");}
  finally{novelV5ActiveBudget_=null;l.releaseLock();}
 }

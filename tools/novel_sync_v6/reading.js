@@ -464,13 +464,17 @@ function novelV6ReadingTreeAt_(head){
 
 /* V6 62: independent opt-in, limited to already public Git sources. */
 function v6GithubReadingPin62(p){return !!(p&&Object.keys(p).sort().join(",")==="digest,revision"&&/^[a-f0-9]{64}$/.test(p.digest||"")&&Number.isSafeInteger(p.revision)&&p.revision>=1);}
+function v6GithubReadingSourceMode62(c){
+ const g=c?.bindings?.git;
+ return !!(c?.publicWritesEnabled===false&&g?.enabled===false&&g.ownerApproved===false||v6ScopedSourceMode58(c));
+}
 function v6GithubReadingEnabled62(c){
  const g=c?.bindings?.git;
- return !!(c?.enabled===true&&c.isolated===true&&c.scheduleApproved===true&&c.publicWritesEnabled===false&&g?.enabled===false&&g.ownerApproved===false&&g.repository==="Secileya/Novel"&&g.branch==="main"&&Number.isSafeInteger(g.maxBytes)&&g.maxBytes>=1&&g.maxBytes<=20*1024*1024&&c.lanes?.includes("GITHUB_READING")&&v6GithubReadingPin62(c.githubReading62));
+ return !!(c?.enabled===true&&c.isolated===true&&c.scheduleApproved===true&&v6GithubReadingSourceMode62(c)&&g?.repository==="Secileya/Novel"&&g.branch==="main"&&Number.isSafeInteger(g.maxBytes)&&g.maxBytes>=1&&g.maxBytes<=20*1024*1024&&c.lanes?.includes("GITHUB_READING")&&v6GithubReadingPin62(c.githubReading62));
 }
 function v6GithubReadingConfig62(c,writer,pin){
  const g=c?.bindings?.git;
- if(!c||c.writerId!==writer||c.enabled!==true||c.isolated!==true||c.scheduleApproved!==true||c.publicWritesEnabled!==false||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true||!Number.isSafeInteger(c.revision)||c.revision<1||c.revision>=Number.MAX_SAFE_INTEGER||!Array.isArray(c.lanes)||new Set(c.lanes).size!==c.lanes.length||!c.lanes.includes("DRIVE")||g?.enabled!==false||g.ownerApproved!==false||g.repository!=="Secileya/Novel"||g.branch!=="main"||!Number.isSafeInteger(g.maxBytes)||g.maxBytes<1||g.maxBytes>20*1024*1024)throw Error("V6_GIT_READING_PILOT_CONFIG");
+ if(!c||c.writerId!==writer||c.enabled!==true||c.isolated!==true||c.scheduleApproved!==true||!v6GithubReadingSourceMode62(c)||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true||!Number.isSafeInteger(c.revision)||c.revision<1||c.revision>=Number.MAX_SAFE_INTEGER||!Array.isArray(c.lanes)||new Set(c.lanes).size!==c.lanes.length||!c.lanes.includes("DRIVE")||g?.repository!=="Secileya/Novel"||g.branch!=="main"||!Number.isSafeInteger(g.maxBytes)||g.maxBytes<1||g.maxBytes>20*1024*1024)throw Error("V6_GIT_READING_PILOT_CONFIG");
  if((c.lanes.includes("GITHUB_READING")||c.githubReading62)&&!v6GithubReadingEnabled62(c))throw Error("V6_GIT_READING_PILOT_FOREIGN");
  if(pin===null){if(!c.githubReading62)return c;const n={...c,revision:c.revision+1,lanes:c.lanes.filter(x=>x!=="GITHUB_READING")};delete n.githubReading62;return n;}
  if(!v6GithubReadingPin62(pin))throw Error("V6_GIT_READING_PILOT_PIN");
@@ -530,7 +534,11 @@ function testV6GithubReadingPilot62(S){
  ok("disable only own lane",S.canonical(v6GithubReadingConfig62(cfg,"writer",null).lanes)===S.canonical(base.lanes));
  ok("foreign lane, mixed writer, wrong account and invalid pin rejected",fail(()=>v6GithubReadingConfig62({...base,publicWritesEnabled:true},"writer",pin))&&fail(()=>v6GithubReadingConfig62({...base,lanes:[...base.lanes,"GITHUB_READING"]},"writer",pin))&&fail(()=>v6GithubReadingConfig62(base,"other",pin))&&fail(()=>v6GithubReadingConfig62(base,"writer",{})));
  ok("policy rollback and same revision mutation blocked",fail(()=>v6GithubReadingConfig62(cfg,"writer",{revision:1,digest:"b".repeat(64)}))&&fail(()=>v6GithubReadingConfig62(v6GithubReadingConfig62(cfg,"writer",{revision:2,digest:"b".repeat(64)}),"writer",pin)));
- ok("source pilot cannot turn on concurrently",fail(()=>v6ScopedPublicationConfig58(cfg,"writer",true)));
+ const both=v6ScopedPublicationConfig58(cfg,"writer",true),rawFirst=v6ScopedPublicationConfig58(base,"writer",true),both2=v6GithubReadingConfig62(rawFirst,"writer",pin);
+ ok("independently approved source and derivative pilots can coexist in either activation order",v6ScopedSourceMode58(both)&&v6GithubReadingEnabled62(both)&&v6RuntimeConfigValid67(both,"writer")&&v6RuntimeConfigValid67(both2,"writer")&&v6GithubReadingEnabled62(both2)&&!both.lanes.includes("REVERSE_MATCH"));
+ const onlyReading=v6ScopedPublicationConfig58(both,"writer",false),onlyRaw=v6GithubReadingConfig62(both,"writer",null);
+ ok("disabling one pilot preserves other independent authority",v6GithubReadingEnabled62(onlyReading)&&!onlyReading.publicWritesEnabled&&onlyReading.lanes.includes("REVERSE_MATCH")&&v6ScopedSourceMode58(onlyRaw)&&!onlyRaw.githubReading62&&!onlyRaw.lanes.includes("GITHUB_READING"));
+ ok("mixed writer without scoped opt-in or derivative pin rejected",!v6RuntimeConfigValid67({...both,scopedPublication58:false},"writer")&&!v6RuntimeConfigValid67({...both,githubReading62:undefined},"writer")&&fail(()=>v6GithubReadingConfig62({...rawFirst,scopedPublication58:false},"writer",pin)));
  const folder="小說/作品",a=folder+"/121_章.txt",b=folder+"/122_章.txt",fresh=folder+"/123_章.txt",secret=folder+"/私密.txt",rule=(sourcePath,approved=true)=>({sourcePath,path:R.targetPath(sourcePath),kind:"chapter",roles:[],publicDerivativeApproved:approved,managedUpdateApproved:true}),policy={schema:1,repository:"Secileya/Novel",branch:"main",ownerApproved:true,revision:1,rules:[rule(a),rule(folder+"/缺.txt"),rule(b,false)],chapterFolders:[{folder,futureChapterApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true}],indexes:[{folder,path:R.folderIndexPath(folder),publicDerivativeApproved:true,managedUpdateApproved:true}]},snap=(p=policy)=>({text:JSON.stringify(p),digest:H}),entry=(path,mode="100644")=>({path,type:"blob",mode,sha:"a".repeat(40),size:10}),tree={truncated:false,tree:[{path:folder,type:"tree"},entry(a),entry(b),entry(fresh),entry(folder+"/124_連結.txt","120000"),entry(secret)]};
  const jobs=v6GithubReadingPilotJobs62(R,snap(),pin,tree,1024);
  ok("approved existing and future public files only, index independent",jobs.length===3&&jobs.some(j=>j.sourcePath===a)&&jobs.some(j=>j.sourcePath===fresh)&&jobs.some(j=>j.indexFolder===folder));
