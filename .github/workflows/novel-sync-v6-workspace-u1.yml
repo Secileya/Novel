@@ -33,6 +33,17 @@ jobs:
           node tools/novel_sync_v6/workspace_migration_u1.cjs pinned-main ec482fb3e7b24ed725bfaaebf8ba794f3539c87e 4055ef66812771a0905d05137fc2ba1b62c3de10 "$RUNNER_TEMP/workspace-migration-private.json"
       - name: Rehearse candidate Git tree and exact rollback without changing refs
         run: node tools/novel_sync_v6/rehearse_workspace_migration.cjs pinned-main "$RUNNER_TEMP/workspace-migration-private.json"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          path: latest-main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Audit latest main complete reference roles and rehearse current migration
+        run: |
+          pin="$(git -C latest-main rev-parse HEAD)"
+          node tools/novel_sync_v6/workspace_migration_u1.cjs latest-main "$pin" ec482fb3e7b24ed725bfaaebf8ba794f3539c87e "$RUNNER_TEMP/workspace-migration-current-private.json"
+          node tools/novel_sync_v6/rehearse_workspace_migration.cjs latest-main "$RUNNER_TEMP/workspace-migration-current-private.json"
       - name: Remove local detailed report (only aggregate logs retained)
         if: always()
-        run: rm -f "$RUNNER_TEMP/workspace-migration-private.json"
+        run: rm -f "$RUNNER_TEMP/workspace-migration-private.json" "$RUNNER_TEMP/workspace-migration-current-private.json"

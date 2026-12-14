@@ -66,5 +66,28 @@ const changed=t.migrationDeltaTextRows(rows,[row(A),row(B,"f"),row(C,"b"),row(D,
 check(changed.map(x=>x.path).join("|")===[B,F,G].join("|"),"delta scan changed bytes, mode and added text only");
 check(t.migrationDeltaTextRows(rows,[],false).length===6,"full mode retains original text scan");
 check(t.migrationAnchorTargets([{target:A},{target:A},{target:B},{target:D},{target:"absent"}],tree,new Map([[B,ai]])).map(x=>x.path).join("|")===A,"delta hydrates only referenced unscanned text targets");
+
+const M="小說/00_總索引與交接/Drive回補與圖像核驗/",history=M+"導航原件/00_請先讀.txt",research=M+"研究原件/37_研究.txt",image=M+"圖像/索引.json",live=M+"TODO.md",snapshot=M+"已驗原件/version/README.md",extraRows=rows.concat([row(history),row(research),row(image),row(live),row(snapshot)]),extraTree=t.indexTree(extraRows),extraPlan=t.planTree(extraRows),extraCtx=t.auditContext(extraTree,extraPlan);
+check(t.mixedRole(history)==="HISTORICAL_NAVIGATION_ORIGINAL"&&t.mixedRole(research)==="RESEARCH_ORIGINAL_KEEP_READABLE"&&t.mixedRole(image)==="IMAGE_RESEARCH_KEEP_READABLE","mixed originals classified without moving");
+check(t.referenceSourceRole(live)==="ACTIVE_NAVIGATION"&&t.referenceSourceRole(snapshot).startsWith("FROZEN_MIXED_"),"maintenance vs snapshot navigation separated");
+const mixed=t.mixedReferenceCensus(extraTree,extraPlan,new Map([[history,2]]));
+check(mixed.length===5&&mixed.find(x=>x.path===history).incoming===2&&mixed.every(x=>!x.applyAllowed),"mixed census with exact blobs and incoming links");
+const rootLink="[current](小說/P/現行.md)",rootAudit=t.auditDocument(C,rootLink,tree,p),rootRow=rootAudit.links[0];rootRow.missingReview=t.missingReference(C,rootRow,tree,ctx,idx);
+const repair=t.exactRootReferenceRepair(C,rootLink,rootRow,tree,ctx);
+check(repair?.status==="EXACT_ROOT_REPAIR_PROPOSED"&&t.targetOf(C,repair.replacement).target===B,"exact root-relative misroute repair");
+const rootPatch=t.auditPatch(C,rootLink,{...rootAudit,links:[repair]},tree,x=>x);
+check(rootPatch.edits.length===1&&rootPatch.edits[0].reason==="EXACT_ROOT_REPAIR_PROPOSED"&&!rootPatch.applyAllowed,"exact repair reversible span");
+check(!t.exactRootReferenceRepair(C,rootLink,{...rootRow,fragment:"#unknown"},tree,ctx),"fragment requires independent validation");
+check(!t.exactRootReferenceRepair(C,rootLink,{...rootRow,missingReview:{candidates:[B,A]}},tree,ctx),"ambiguous candidate blocks exact repair");
+check(!t.exactRootReferenceRepair(B,rootLink,rootRow,tree,ctx),"creative body not root repair");
+check(!t.exactRootReferenceRepair(C,rootLink,{...rootRow,raw:"else/現行.md"},tree,ctx),"basename guess not repaired");
+const comment="<!-- "+rootLink+" -->",commentAudit=t.auditDocument(C,comment,tree,p).links[0];
+check(!t.exactRootReferenceRepair(C,comment,commentAudit,tree,ctx),"commented reference stays");
+const frozenAudit=t.auditDocument(history,"[old](/"+A+")",extraTree,extraPlan,extraCtx);
+check(t.auditPatch(history,"[old](/"+A+")",frozenAudit,extraTree,x=>x).edits.length===0,"mixed original byte preservation");
+check(t.referenceDisposition(history,frozenAudit.links[0],extraCtx).action==="HISTORICAL_COMPATIBILITY_REVIEW","historical compatibility distinguished");
+check(t.referenceDisposition(C,{status:"DIRECTORY_REVIEW"},ctx).action==="DIRECTORY_MEMBERSHIP_REVIEW","directory membership held");
+check(t.referenceDisposition(C,{status:"PREEXISTING_MISSING",missingReview:{candidateCount:2}},ctx).action==="AMBIGUOUS_TARGET_REVIEW","ambiguous not a verified broken link");
+
 console.log(JSON.stringify({status:"U1_MIGRATION_SELF_TEST_PASS",checks:n}));
 
