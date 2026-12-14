@@ -86,7 +86,7 @@ function testV6WorkspaceFixtureFence(){
 // must produce its own durable creation receipts; a caller cannot pass a file
 // ID to the runner and adopt an existing user's document by its text alone.
 function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding){
- const evidenceKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",evidenceRaw=props.getProperty(evidenceKey),evidence=JSON.parse(evidenceRaw||"null"),C=v6NativeCanonical;
+ const evidenceKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",evidenceRaw=props.getProperty(evidenceKey),evidence=JSON.parse(evidenceRaw||"null"),requestKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",stateKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE",requestRaw=props.getProperty(requestKey),stateRaw=props.getProperty(stateKey),C=v6NativeCanonical;
  const digestBytes=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestText=s=>digestBytes(encode(s));
  const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)",norm=m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true});
  const call=fn=>budget.call("drive",fn),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
@@ -98,7 +98,8 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding){
   for(let i=0;i<4;i++){const r=call(()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false",corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};token=r.nextPageToken;seen.add(token);}
   return {complete:false,items};
  }
- function current(){return props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER")===grantRaw&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty(evidenceKey)===evidenceRaw;}
+ const checkpointValid=v6WorkspaceBootstrapGrantValid(digestText,JSON.parse(requestRaw||"null"),JSON.parse(cfgRaw||"null"),JSON.parse(stateRaw||"null"),JSON.parse(grantRaw||"null"),evidence);
+ function current(){return checkpointValid&&props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER")===grantRaw&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty(evidenceKey)===evidenceRaw&&props.getProperty(requestKey)===requestRaw&&props.getProperty(stateKey)===stateRaw;}
  function bootstrapProof(x,m,b){
   if(!evidence||evidence.schema!==1||evidence.writerId!==b.writerId||evidence.fixtureSeal!==b.fixtureSeal||evidence.status!=="CREATED_AND_READ_BACK"||!Array.isArray(evidence.created)||!current())return false;
   const rows=evidence.created.filter(r=>r.documentId===x.documentId),r=rows[0];
@@ -119,6 +120,7 @@ function novelV6WorkspaceFixtureStep(path){
  try{
   const transport=novelV6WorkspaceProviderTransport_(b,budget),scope=transport.fixtureScope,live=transport.fixtureDrive;
   const sp=scope.spec(path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path);
+  if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
   const pinned=scope.verify(sp),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),setup=read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),bind=validateV6NativeBindings(cfg,inv,[],writer),n=bind.native,e=bind.evidence,t=cfg.bindings.transfer;
   if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[n,e,t].some(x=>x.allowInitialize!==false||!scope.privateFolder(x.folderId)||!scope.privateFolder(x.journalFolderId)))return out("WORKSPACE_FIXTURE_PRIVATE_SETUP_REQUIRED");
   const storage=id=>({...novelV5PrivateIO_(id,writer),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
@@ -136,8 +138,9 @@ function novelV6WorkspaceFixtureStep(path){
   const preserve=createV6WorkspacePrivateVersions(S,{...privateIO,held:()=>held},t,j);
   const engine=createV6WorkspaceProviderExchange(S,{gitWriter:transport.gitWriter,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,digestText:transport.digestText,digestBytes:transport.digestBytes,currentDrive,checkIsolation:isolation},journal:j,readDrive,readGit,nativePreservationWitness:witness.verify,checkIsolation:isolation,digestBytes:transport.digestBytes,digestText:transport.digestText,preserveBoth:preserve.preserve},b);
   const d=readDrive(sp),git=readGit(sp),key=transport.digestText(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
-  const pending=j.lock(()=>j.get(key)?.pending);
-  if(pending||git.state==="PRESENT"&&d.contentSha256===git.contentSha256)return engine.run(sp,b);
+  const row=j.lock(()=>j.get(key));
+  const route=v6WorkspaceFixtureRunStage(createV6WorkspaceCore(),d,git,row);
+  if(route==="EXCHANGE")return {...engine.run(sp,b),logicalCalls:budget.counts()};
   // Before copying any source/history, demand an actual literal native structure
   // consistent with its allowlisted export. Rich fixtures need another contract.
   const doc=transport.document(d.id),literal=scope.texts.some(x=>v6WorkspacePlainDocPlan(doc,d.bytes,live.encode(x),sp.profile).status==="DOC_LITERAL_PATCH");
@@ -148,12 +151,32 @@ function novelV6WorkspaceFixtureStep(path){
   if(!rep)return out("WORKSPACE_FIXTURE_DOCX_PLAN_REVIEW");
   const tk=transport.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),docx=tj.lock(()=>tj.get(tk)),task=v6WorkspaceFixtureNativeTask(copy,plan.tasks,plan.records,docx);
   if(task.kind==="HOLD")return out(task.reason);
-  if(task.kind==="EXCHANGE")return engine.run(sp,b);
+  if(task.kind==="EXCHANGE")return {...engine.run(sp,b),logicalCalls:budget.counts()};
   let result;
   if(task.kind==="COPY")result=novelV6NativePreserve_(n,privateIO,nj,budget,job);
   else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
   else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{})});
-  return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW"});
- }catch(e){return out(e?.v5Deferred?"WORKSPACE_FIXTURE_DEFERRED":"WORKSPACE_FIXTURE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW"});}
+  return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW",logicalCalls:budget.counts()});
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_FIXTURE_DEFERRED":"WORKSPACE_FIXTURE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+
+
+// Decisions with no provider mutation need no new native copy. Pending
+// dispatch reconciliation must happen before any preparation or second write.
+function v6WorkspaceFixtureRunStage(core,d,g,row){
+ if(row?.pending)return "EXCHANGE";
+ const action=core.decide({drive:d,git:g,baseline:row?.baseline||null}).action;
+ return /^(D2G|G2D)_(CREATE|UPDATE)_CANDIDATE$/.test(action)||action==="CONFLICT_KEEP_BOTH"?"PREPARE":"EXCHANGE";
+}
+function testV6WorkspaceFixtureRunStage(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},core=createV6WorkspaceCore(),path="小說/測試/V6-fixture-test.txt",profile="DOC_TEXT_V1",h="a".repeat(64),x="b".repeat(64),y="c".repeat(64);
+ const d={path,profile,state:"PRESENT",verified:true,id:"d",version:"1",contentSha256:h},g={path,profile,state:"PRESENT",verified:true,commit:"a".repeat(40),blob:"b".repeat(40),contentSha256:h},b={verified:true,driveId:"d",driveVersion:"1",path,profile,contentSha256:h,gitBlob:g.blob},route=(dd=d,gg=g,row={baseline:b})=>v6WorkspaceFixtureRunStage(core,dd,gg,row);
+ ok("equal baseline does not repeat native prep",route()==="EXCHANGE");
+ ok("uncertain dispatch recovery first",route({...d,contentSha256:x},{...g,contentSha256:y},{baseline:b,pending:{key:h}})==="EXCHANGE");
+ ok("changed drive triggers preparation",route({...d,version:"2",contentSha256:x})==="PREPARE");
+ ok("changed git triggers preparation",route(d,{...g,blob:"c".repeat(40),contentSha256:x})==="PREPARE");
+ ok("conflict retains native preparation",route({...d,version:"2",contentSha256:x},{...g,blob:"c".repeat(40),contentSha256:y})==="PREPARE");
+ ok("unknown observation goes to hold without copying",route({...d,verified:false})==="EXCHANGE");
+ return out;
 }

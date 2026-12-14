@@ -78,8 +78,8 @@ function v6InstallPhasePlan(S,plan,state,progress){
  throw Error("V6_INSTALL_PHASE");
 }
 // A read-only GitHub token is documented pre-install input, not runtime state.
-function v6InstallFreshPropertyNames(keys,retry){
- return Array.isArray(keys)&&typeof retry==="string"&&keys.every(k=>k===retry||k==="NOVEL_V6_GITHUB_TOKEN");
+function v6InstallFreshPropertyNames(keys,retry,workspaceApproved=false){
+ return Array.isArray(keys)&&typeof retry==="string"&&keys.every(k=>k===retry||k==="NOVEL_V6_GITHUB_TOKEN"||workspaceApproved===true&&k==="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST");
 }
 // Existing checkpoint is not reset. Only allowlisted diagnostics leave GAS.
 function v6InstallDiagnostic07(e,state,counts){
@@ -114,7 +114,7 @@ function novelV6InstallPrivateStep(){
    const v=novelV5Call_("drive",()=>Drive.Files.create(m,obj.body===null?null:Utilities.newBlob(obj.body,obj.mime),{fields:"id"}),"LAYOUT_CREATE");
    if(!v||v.id!==obj.id)throw Error("V6_INSTALL_CREATE_ID");
   }
-  const env={writer:()=>writer,root,digest,idle,read:()=>read(key),write,fresh:()=>v6InstallFreshPropertyNames(Object.keys(props.getProperties()),retry),allocate:count=>novelV5Call_("drive",()=>Drive.Files.generateIds({count,space:"drive",type:"files"}),"GENERATE_IDS").ids,meta:id=>io.meta(id,true),create,verify};
+  const env={writer:()=>writer,root,digest,idle,read:()=>read(key),write,fresh:()=>v6InstallFreshPropertyNames(Object.keys(props.getProperties()),retry,v6WorkspaceBootstrapRequestValid(read("NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST"),writer)),allocate:count=>novelV5Call_("drive",()=>Drive.Files.generateIds({count,space:"drive",type:"files"}),"GENERATE_IDS").ids,meta:id=>io.meta(id,true),create,verify};
   if(!state||state.phase==="LAYOUT"&&state.next<state.ids.length)return v6InstallLayoutStep(S,env);
   const specs=v6InstallValidateState(S,state,writer,root(),digest),plan=v6InstallPlan(S,state,digest),progress={base:read("NOVEL_V6_BOOTSTRAP_PROGRESS"),native:read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),reading:read("NOVEL_V6_READING_SETUP_PROGRESS")},step=v6InstallPhasePlan(S,plan,state,progress),controlNames={jobs:"NOVEL_V6_RUNTIME_JOBS_BINDING",route:"NOVEL_V6_ROUTE_TABLE_BINDING",scope:"NOVEL_V6_SCOPE_POLICY_BINDING"},
   propsFor=x=>({NOVEL_V6_RUNTIME_CONFIG:JSON.stringify(x.config),NOVEL_RULE_INVENTORY_CONFIG:JSON.stringify(x.inventory),...Object.fromEntries(Object.keys(controlNames).map(k=>[controlNames[k],JSON.stringify(x.controls[k])]))});

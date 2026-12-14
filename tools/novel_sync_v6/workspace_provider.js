@@ -115,7 +115,7 @@ function v6WorkspacePlainDocPlan(doc,beforeBytes,afterBytes,profile){
  // avoid replacing a style-bearing run with a default one.
  for(const item of dt.body.content){
   if(item.sectionBreak&&item.endIndex===1&&pos===1&&!text)continue;
-  const p=item.paragraph;if(!p||item.startIndex!==pos||!Array.isArray(p.elements)||p.bullet||p.positionedObjectIds?.length||Object.keys(p).some(k=>k.startsWith("suggested"))||Object.keys(p.paragraphStyle||{}).some(k=>k!=="namedStyleType")||p.paragraphStyle?.namedStyleType&&p.paragraphStyle.namedStyleType!=="NORMAL_TEXT")return hold("DOC_PARAGRAPH_STYLE_REVIEW");
+  const p=item.paragraph;if(!p||item.startIndex!==pos||!Array.isArray(p.elements)||p.bullet||p.positionedObjectIds?.length||Object.keys(p).some(k=>k.startsWith("suggested"))||Object.keys(p.paragraphStyle||{}).some(k=>k!=="namedStyleType"&&k!=="direction")||p.paragraphStyle?.direction!==undefined&&p.paragraphStyle.direction!=="LEFT_TO_RIGHT"||p.paragraphStyle?.namedStyleType&&p.paragraphStyle.namedStyleType!=="NORMAL_TEXT")return hold("DOC_PARAGRAPH_STYLE_REVIEW");
   let part="";
   for(const el of p.elements){
    const r=el.textRun;
@@ -203,7 +203,7 @@ function novelV6WorkspaceProviderTransport_(binding,budget){
  const hex=bs=>bs.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),digestBytes=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bs)),digestText=s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes()),gitBlob=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(Array.from(bs))));
  const fixtureDrive=novelV6WorkspaceFixtureDriveIO_(budget,props,raw,runtime,binding),fixtureScope=createV6WorkspaceFixtureFence(fixtureDrive,binding,grant,cfg);
  function call(host,path,method,payload,token){
-  if(!valid()||typeof token!=="string"||!token)throw Error("WORKSPACE_PROVIDER_AUTH");
+  if(!valid()||!fixtureDrive.current()||!fixtureDrive.noTriggers()||typeof token!=="string"||!token)throw Error("WORKSPACE_PROVIDER_AUTH");
   const options={method,headers:{Authorization:"Bearer "+token,Accept:"application/json"},muteHttpExceptions:true,followRedirects:false};
   if(host==="https://api.github.com/repos/Secileya/Novel"){options.headers.Accept="application/vnd.github+json";options.headers["X-GitHub-Api-Version"]="2022-11-28";}
   if(payload!==undefined){options.contentType="application/json";options.payload=JSON.stringify(payload);}
@@ -231,7 +231,7 @@ function novelV6WorkspaceProviderTransport_(binding,budget){
   const sp=fixtureScope.byId(id),doc=document(id),allowed=fixtureScope.texts.some(a=>fixtureScope.texts.some(z=>{const plan=v6WorkspacePlainDocPlan(doc,fixtureDrive.encode(a),fixtureDrive.encode(z),sp.profile);return plan.status==="DOC_LITERAL_PATCH"&&C(plan.body)===C(p);}));
   if(!allowed||!fixtureDrive.current())throw Error("WORKSPACE_FIXTURE_DOC_SYNTHETIC_PATCH");return call(docsHost,docId(id)+":batchUpdate","post",p,ScriptApp.getOAuthToken());
  }
- const git=createV6PinnedGit({repository:binding.repository,branch:binding.ref,maxBytes:1024*1024,get:ghGet,gitBytes:sha=>{const r=ghGet("/git/blobs/"+sha);if(r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_GIT_BLOB_RESPONSE");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
+ const git=createV6PinnedGit({repository:binding.repository,branch:binding.ref,maxBytes:1024*1024,get:v6ImmutableGitReadCache(ghGet),gitBytes:sha=>{const r=ghGet("/git/blobs/"+sha);if(r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_GIT_BLOB_RESPONSE");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
  return {valid:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers(),git,gitWriter:{git,get:ghGet,post:ghPost,patch:ghPatch,base64:bs=>Utilities.base64Encode(bs),digestBytes,maxBytes:1024*1024,checkIsolation:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers()},document,privateDocument,batchUpdate,digestBytes,digestText,fixtureScope,fixtureDrive};
 }
 

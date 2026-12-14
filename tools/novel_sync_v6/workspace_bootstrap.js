@@ -7,7 +7,7 @@ function createV6WorkspaceBootstrap(io,request,cfg){
  const C=v6NativeCanonical,sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),same=(a,b)=>C(a)===C(b),F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document";
  const mode="ISOLATED_VALIDATION_ONLY",repo="Secileya/Novel",writer=cfg?.writerId,root=cfg?.bindings?.transfer?.rootId,run=request?.runId;
  const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
- if(!id(writer)||!id(root)||cfg.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||request?.schema!==1||request.writerId!==writer||request.ownerApproved!==true||request.productionTarget!==false||request.mode!==mode||typeof run!=="string"||!/^[a-z0-9][a-z0-9-]{5,29}$/.test(run)||!same(Object.keys(request).sort(),["mode","ownerApproved","productionTarget","runId","schema","writerId"].sort()))throw Error("WORKSPACE_BOOTSTRAP_REQUEST");
+ if(!v6WorkspaceBootstrapRequestValid(request,writer)||!id(root)||cfg.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||request?.schema!==1||request.writerId!==writer||request.ownerApproved!==true||request.productionTarget!==false||request.mode!==mode||typeof run!=="string"||!/^[a-z0-9][a-z0-9-]{5,29}$/.test(run)||!same(Object.keys(request).sort(),["mode","ownerApproved","productionTarget","runId","schema","writerId"].sort()))throw Error("WORKSPACE_BOOTSTRAP_REQUEST");
  const ref="validation/novel-v6-workspace-"+run,path="小說/測試/V6-fixture-"+run+".txt",name="V6-fixture-"+run,pin=io.digestText(C({request,cfg})),names=["V6_WORKSPACE_FIXTURE_"+run,"小說","測試",name];
  if(!hash(pin))throw Error("WORKSPACE_BOOTSTRAP_PIN");
  const protectedIds=new Set([root]);function protect(x){if(!x||typeof x!=="object")return;for(const [k,v] of Object.entries(x)){if(typeof v==="string"&&(/Id$/.test(k)||k==="id"))protectedIds.add(v);else if(v&&typeof v==="object")protect(v);}}protect(cfg);
@@ -57,7 +57,7 @@ function createV6WorkspaceBootstrap(io,request,cfg){
   if(s.schema!==1||s.pin!==pin||!sha(s.base)||!/^[a-f0-9-]{16,64}$/.test(s.nonce||"")||!Array.isArray(s.rows)||s.rows.length>4||typeof s.tagged!=="boolean"||typeof s.refReady!=="boolean"||typeof s.ready!=="boolean")throw Error("WORKSPACE_BOOTSTRAP_STATE");
   recheckRows();
   if(s.ready){
-   const g=io.readGrant(),e=io.readEvidence();if(!g||!e||g.binding?.fixtureSeal!==seal()||e.fixtureSeal!==seal()||g.binding?.ref!==ref||e.seal!==io.digestText(C({writerId:e.writerId,fixtureSeal:e.fixtureSeal,created:e.created})))throw Error("WORKSPACE_BOOTSTRAP_SEAL_LOST");
+   const g=io.readGrant(),e=io.readEvidence();if(!v6WorkspaceBootstrapGrantValid(io.digestText,request,cfg,s,g,e))throw Error("WORKSPACE_BOOTSTRAP_SEAL_LOST");
    return out("WORKSPACE_BOOTSTRAP_ALREADY_READY",{fixtureCount:1});
   }
   if(s.rows.length<4){
@@ -182,4 +182,78 @@ function testV6WorkspaceBootstrap(){
  const e=fixture();e.request.ownerApproved=false;ok("explicit owner approval required",fails(e.step)&&e.calls.length===0);
  const g=fixture();g.advance(7);g.ref={ref:"refs/heads/validation/novel-v6-workspace-test-123",object:{type:"commit",sha:"b".repeat(40)}};ok("preexisting validation ref never overwritten",fails(g.step)&&g.calls.filter(x=>x==="REF").length===0);
  return tests;
+}
+
+
+// A single owner input, not individual folder/Docs IDs. The request can be
+// present before the private installer starts; no runtime activation authority.
+function v6WorkspaceBootstrapRequestValid(r,writer){
+ return !!(r&&r.schema===1&&r.writerId===writer&&/^[A-Za-z0-9_-]{1,180}$/.test(writer||"")&&r.ownerApproved===true&&r.productionTarget===false&&r.mode==="ISOLATED_VALIDATION_ONLY"&&typeof r.runId==="string"&&/^[a-z0-9][a-z0-9-]{5,29}$/.test(r.runId)&&v6NativeCanonical(Object.keys(r).sort())===v6NativeCanonical(["mode","ownerApproved","productionTarget","runId","schema","writerId"].sort()));
+}
+// Match the grant to the completed creation checkpoint, not merely two
+// independently editable properties. Revoking the owner request stops writes.
+function v6WorkspaceBootstrapGrantValid(digest,r,cfg,s,g,e){
+ const C=v6NativeCanonical,w=cfg?.writerId;
+ if(!v6WorkspaceBootstrapRequestValid(r,w)||cfg?.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||s?.schema!==1||s.ready!==true||s.tagged!==true||s.refReady!==true||s.pending!==null||!s.filled||s.pin!==digest(C({request:r,cfg}))||!/^[a-f0-9-]{16,64}$/.test(s.nonce||"")||!Array.isArray(s.rows)||s.rows.length!==4||new Set(s.rows.map(x=>x.id)).size!==4||s.rows.some((x,i)=>x.index!==i||!/^[A-Za-z0-9_-]{1,180}$/.test(x.id||"")||x.key!==digest(C(["WORKSPACE_FIXTURE_CREATE",s.pin,s.nonce,i]))))return false;
+ const name="V6-fixture-"+r.runId,path="小說/測試/"+name+".txt",layout=s.rows.slice(0,3).map((x,i)=>({id:x.id,name:["V6_WORKSPACE_FIXTURE_"+r.runId,"小說","測試"][i]})),fixtures=[{documentId:s.rows[3].id,name,path,profile:"DOC_TEXT_V1",mime:"text/plain",origin:"SYNTHETIC_BOOTSTRAP_ONLY"}],seal=digest(C({layout,fixtures}));
+ const binding={repository:"Secileya/Novel",mode:r.mode,productionTarget:false,writerId:w,rootId:s.rows[0].id,ref:"validation/novel-v6-workspace-"+r.runId,fixtureSeal:seal};
+ const grant={schema:2,ownerApproved:true,writerId:w,mode:r.mode,productionTarget:false,binding,layout,fixtures,fixtureDocumentIds:[s.rows[3].id],activePath:path};
+ if(C(g)!==C(grant)||!/^[0-9]{1,40}$/.test(s.filled.initialVersion||"")||typeof s.filled.initialRevisionId!=="string"||!s.filled.initialRevisionId||!v6WorkspaceFixtureTexts().some(t=>digest(t)===s.filled.initialSha256))return false;
+ const created=[{documentId:s.rows[3].id,name,parentId:s.rows[2].id,origin:"SYNTHETIC_BOOTSTRAP_ONLY",operationKey:s.rows[3].key,...s.filled}];
+ return C(e)===C({schema:1,writerId:w,fixtureSeal:seal,status:"CREATED_AND_READ_BACK",created,seal:digest(C({writerId:w,fixtureSeal:seal,created}))});
+}
+function v6WorkspaceInitializeStep(io){
+ const out=(status,extra={})=>({status,overall:"PARTIAL",activated:false,productionWritesAuthorized:false,...extra});
+ if(!io.authorized()||!io.idle())return out("WORKSPACE_INITIALIZE_OWNER_SETUP_REQUIRED");
+ const state=io.installState();
+ // Reuse the existing resumable installer. It takes its own ScriptLock;
+ // this dispatcher intentionally holds no lock and never resets state.
+ if(state?.phase!=="READY"){
+  if(!io.authorized()||!io.idle())return out("WORKSPACE_INITIALIZE_OWNER_SETUP_REQUIRED");
+  return out("WORKSPACE_INITIALIZE_PRIVATE_STEP",{stage:"PRIVATE",step:io.installStep()});
+ }
+ if(!io.privateReady()||!io.authorized()||!io.idle())return out("WORKSPACE_INITIALIZE_PRIVATE_REVIEW");
+ const step=io.bootstrapStep();
+ return out(step.status==="WORKSPACE_BOOTSTRAP_READY"||step.status==="WORKSPACE_BOOTSTRAP_ALREADY_READY"?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_FIXTURE_STEP",{stage:"FIXTURE",step});
+}
+// Final owner entrypoint, bounded, callable repeatedly. No triggers and no
+// production migration. Existing install phase/fixture checkpoints are truth.
+function novelV6WorkspaceInitializeStep(){
+ const p=PropertiesService.getScriptProperties(),key="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",raw=p.getProperty(key),r=JSON.parse(raw||"null"),writer=ScriptApp.getScriptId(),read=k=>JSON.parse(p.getProperty(k)||"null"),S=NovelV5Store,C=S.canonical;
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>(b&255).toString(16).padStart(2,"0")).join("");
+ function authorized(){return p.getProperty(key)===raw&&v6WorkspaceBootstrapRequestValid(r,writer)&&!!p.getProperty("NOVEL_V6_GITHUB_TOKEN");}
+ function idle(){return !novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");}
+ function privateReady(){
+  try{const s=read("NOVEL_V6_INSTALL_STATE");if(s?.phase!=="READY")return false;v6InstallValidateState(S,s,writer,s.root,digest);const plan=v6InstallPlan(S,s,digest),cfg=read("NOVEL_V6_RUNTIME_CONFIG"),inv=read("NOVEL_RULE_INVENTORY_CONFIG");
+   return C(cfg)===C(plan.ready.config)&&C(inv)===C(plan.ready.inventory)&&C(read("NOVEL_V6_BOOTSTRAP_PROGRESS"))===C(plan.bp)&&C(read("NOVEL_V6_NATIVE_SETUP_PROGRESS"))===C(plan.np)&&C(read("NOVEL_V6_READING_SETUP_PROGRESS"))===C(plan.rp)&&["jobs","route","scope"].every(k=>C(read({jobs:"NOVEL_V6_RUNTIME_JOBS_BINDING",route:"NOVEL_V6_ROUTE_TABLE_BINDING",scope:"NOVEL_V6_SCOPE_POLICY_BINDING"}[k]))===C(plan.ready.controls[k]));
+  }catch(_){return false;}
+ }
+ return v6WorkspaceInitializeStep({authorized,idle,installState:()=>read("NOVEL_V6_INSTALL_STATE"),privateReady,installStep:novelV6InstallPrivateStep,bootstrapStep:novelV6WorkspaceBootstrapStep});
+}
+function novelV6WorkspaceInitialize(){
+ const start=Date.now(),advance=new Set(["INSTALL_LAYOUT_PROGRESS","INSTALL_LAYOUT_COMPLETE","INSTALL_CONFIGURED_BASE","INSTALL_CONFIGURED_NATIVE","INSTALL_CONFIGURED_READING","INSTALL_PRIVATE_READY_DISABLED","BOOTSTRAP_PROGRESS","BOOTSTRAP_PRIVATE_READY","NATIVE_SETUP_PROGRESS","NATIVE_SETUP_PRIVATE_READY","READING_SETUP_PROGRESS","READING_SETUP_PRIVATE_READY","WORKSPACE_BOOTSTRAP_PINNED","WORKSPACE_BOOTSTRAP_CREATED","WORKSPACE_BOOTSTRAP_TAGGED","WORKSPACE_BOOTSTRAP_FILLED","WORKSPACE_BOOTSTRAP_REF_READY"]);
+ let n=0,result;
+ do{result=novelV6WorkspaceInitializeStep();n++;if(!advance.has(result.step?.status))break;}while(n<8&&Date.now()-start<60000);
+ return {...result,stepsThisRun:n};
+}
+function testV6WorkspaceInitialize(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=v6NativeCanonical,hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
+ const f={authorized:true,idle:true,phase:"LAYOUT",privateReady:true,installCalls:0,bootstrapCalls:0},io={authorized:()=>f.authorized,idle:()=>f.idle,installState:()=>({phase:f.phase}),privateReady:()=>f.privateReady,installStep:()=>{f.installCalls++;return {status:"INSTALL_LAYOUT_PROGRESS"};},bootstrapStep:()=>{f.bootstrapCalls++;return {status:"WORKSPACE_BOOTSTRAP_READY"};}};
+ ok("existing private initializer dispatched first",v6WorkspaceInitializeStep(io).stage==="PRIVATE"&&f.installCalls===1&&f.bootstrapCalls===0);
+ f.phase="READY";f.privateReady=false;ok("unsealed private initialization blocks fixture",v6WorkspaceInitializeStep(io).status==="WORKSPACE_INITIALIZE_PRIVATE_REVIEW"&&f.bootstrapCalls===0);
+ f.privateReady=true;ok("ready private installation advances to fixture",v6WorkspaceInitializeStep(io).status==="WORKSPACE_INITIALIZE_READY_DISABLED"&&f.bootstrapCalls===1);
+ f.authorized=false;ok("owner revoke stops both phases",v6WorkspaceInitializeStep(io).status==="WORKSPACE_INITIALIZE_OWNER_SETUP_REQUIRED"&&f.bootstrapCalls===1);
+ f.authorized=true;f.idle=false;ok("trigger blocks setup",v6WorkspaceInitializeStep(io).status==="WORKSPACE_INITIALIZE_OWNER_SETUP_REQUIRED");
+ const r={schema:1,writerId:"writer",ownerApproved:true,productionTarget:false,mode:"ISOLATED_VALIDATION_ONLY",runId:"test-123"},cfg={writerId:"writer",isolated:true,enabled:false,publicWritesEnabled:false},s={schema:1,ready:true,tagged:true,refReady:true,pending:null,pin:hash(C({request:r,cfg})),nonce:"01234567-89ab-cdef",filled:{initialVersion:"3",initialRevisionId:"r2",initialSha256:hash(v6WorkspaceFixtureTexts()[0])}};
+ s.rows=Array.from({length:4},(_,i)=>({id:"f"+i,index:i,key:hash(C(["WORKSPACE_FIXTURE_CREATE",s.pin,s.nonce,i]))}));
+ const name="V6-fixture-test-123",path="小說/測試/"+name+".txt",layout=[{id:"f0",name:"V6_WORKSPACE_FIXTURE_test-123"},{id:"f1",name:"小說"},{id:"f2",name:"測試"}],fixtures=[{documentId:"f3",name,path,profile:"DOC_TEXT_V1",mime:"text/plain",origin:"SYNTHETIC_BOOTSTRAP_ONLY"}],seal=hash(C({layout,fixtures})),binding={repository:"Secileya/Novel",mode:r.mode,productionTarget:false,writerId:r.writerId,rootId:"f0",ref:"validation/novel-v6-workspace-test-123",fixtureSeal:seal},g={schema:2,ownerApproved:true,writerId:r.writerId,mode:r.mode,productionTarget:false,binding,layout,fixtures,fixtureDocumentIds:["f3"],activePath:path},created=[{documentId:"f3",name,parentId:"f2",origin:"SYNTHETIC_BOOTSTRAP_ONLY",operationKey:s.rows[3].key,...s.filled}],e={schema:1,writerId:r.writerId,fixtureSeal:seal,status:"CREATED_AND_READ_BACK",created,seal:hash(C({writerId:r.writerId,fixtureSeal:seal,created}))},valid=(rr=r,cc=cfg,ss=s,gg=g,ee=e)=>v6WorkspaceBootstrapGrantValid(hash,rr,cc,ss,gg,ee);
+ ok("exact checkpoint grant evidence seal",valid());
+ ok("half-written seal cannot run",!valid(r,cfg,{...s,ready:false}));
+ ok("owner request revoked cannot run",!valid({...r,ownerApproved:false}));
+ ok("config changed cannot run",!valid(r,{...cfg,enabled:true}));
+ ok("forged document grant cannot run",!valid(r,cfg,s,{...g,fixtureDocumentIds:["other"]}));
+ ok("altered evidence cannot run",!valid(r,cfg,s,g,{...e,seal:"a".repeat(64)}));
+ ok("creation intent mismatch cannot run",!valid(r,cfg,{...s,rows:s.rows.map((x,i)=>i===2?{...x,key:"a".repeat(64)}:x)}));
+ ok("extra request data not accepted",!v6WorkspaceBootstrapRequestValid({...r,documentId:"external"},"writer"));
+ return out;
 }
