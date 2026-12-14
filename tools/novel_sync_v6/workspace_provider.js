@@ -244,6 +244,8 @@ function testV6WorkspaceProvider(){
  ok("final newline not deleted",v6WorkspacePlainDocPlan(doc(),bytes("abc\n"),bytes("a\n"),"DOC_TEXT_V1").body.requests[0].deleteContentRange.range.endIndex===4);
  ok("markdown exact literal permitted",v6WorkspacePlainDocPlan(doc(),bytes("abc"),bytes("xyz"),"DOC_MARKDOWN_V1").status==="DOC_LITERAL_PATCH");
  ok("markdown syntax is not guessed",v6WorkspacePlainDocPlan(doc(),bytes("abc"),bytes("# xyz"),"DOC_MARKDOWN_V1").status==="HOLD");
+ const normalDirection=doc();normalDirection.tabs[0].documentTab.body.content[0].paragraph.paragraphStyle.direction="LEFT_TO_RIGHT";ok("Google Docs default explicit paragraph direction allowed",v6WorkspacePlainDocPlan(normalDirection,bytes("abc\n"),bytes("axc\n"),"DOC_TEXT_V1").status==="DOC_LITERAL_PATCH");
+ const rtl=doc();rtl.tabs[0].documentTab.body.content[0].paragraph.paragraphStyle.direction="RIGHT_TO_LEFT";ok("nondefault paragraph direction held",v6WorkspacePlainDocPlan(rtl,bytes("abc\n"),bytes("axc\n"),"DOC_TEXT_V1").status==="HOLD");
  const rich=doc();rich.tabs[0].documentTab.body.content[0].paragraph.elements[0].textRun.textStyle.bold=true;
  ok("rich styles not flattened",v6WorkspacePlainDocPlan(rich,bytes("abc"),bytes("xyz"),"DOC_TEXT_V1").status==="HOLD");
  const multi=doc();multi.tabs.push(multi.tabs[0]);ok("multiple tabs held",v6WorkspacePlainDocPlan(multi,bytes("abc"),bytes("xyz"),"DOC_TEXT_V1").status==="HOLD");
