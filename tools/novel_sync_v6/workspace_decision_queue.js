@@ -50,7 +50,7 @@ function runV6WorkspaceQueue(S,io,limit=2){
   const r=v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows,header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot};
   const different=!prior||r.changed||r.withdrawn||Object.keys(header).some(k=>prior[k]===undefined||C(prior[k])!==C(header[k]));
   const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
-  if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
+  if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{}),...(prior?.rootReplacement?{rootReplacement:prior.rootReplacement}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
   if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
   const jobs=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_QUEUE_IDLE",{counts:counts()});
@@ -211,7 +211,10 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
   const current=x=>{budget.check();if(x!==catalog||!valid()||root.myDriveId!==t.rootId||root.myDriveId!==b.rootId||root.writeRootId===b.mirrorId||catalog.binding!==storage.digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||policyPin!==catalog.policyPin||!same(storage.head("v6_workspace_pair_plan"),loaded.ptr)||!scope.privateFolder(t.journalFolderId)||!reader.rootCurrent())return false;snap.recheck();return git.head()===catalog.gitCommit;};
   if(!current(catalog))return out("WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED");
   if(approve){
-   if(ar)return out(v6WorkspaceQueueReadGrant(S,storage.digest,writer,catalog,readGrant)?"WORKSPACE_QUEUE_READ_ALREADY_APPROVED":"WORKSPACE_QUEUE_EXISTING_GRANT_REVIEW");
+   if(ar){
+    if(v6WorkspaceQueueReadGrant(S,storage.digest,writer,catalog,readGrant))return out("WORKSPACE_QUEUE_READ_ALREADY_APPROVED");
+    if(approve!=="REPLACE_ROOT"||!v6WorkspaceRootReplacementValid(S,storage,catalog,readGrant?.binding)||!v6WorkspaceQueueReadGrant(S,storage.digest,writer,{binding:catalog.rootReplacement.previousBinding,workspaceRoot:catalog.rootReplacement.previousRoot},readGrant))return out("WORKSPACE_QUEUE_EXISTING_GRANT_REVIEW");
+   }
    const grant={schema:1,writerId:writer,ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:catalog.binding,workspaceRoot:root};
    grant.seal=storage.digest(S.canonical([writer,grant.mode,grant.binding,root]));p.setProperty(A,JSON.stringify(grant));if(!same(JSON.parse(p.getProperty(A)),grant))throw Error("WORKSPACE_QUEUE_GRANT_READBACK");return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVED");
   }
@@ -221,6 +224,9 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
 }
 function novelV6AuthorizeWorkspacePrivateRead(){return novelV6WorkspaceQueueContext_(null,true);}
+function novelV6AuthorizeReplacementRootPrivateRead(){return novelV6WorkspaceQueueContext_(null,"REPLACE_ROOT");}
+function novelV6RebuildWorkspaceQueueRoot(){return novelV6WorkspaceQueueContext_(rebuildV6WorkspaceQueueRoot);}
+function novelV6WorkspaceFolderPreviewStep(){return novelV6WorkspaceQueueContext_(previewV6WorkspaceFolders);}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
 function novelV6ReviewWorkspacePolicyForPrivateRead(){return novelV6WorkspaceQueueContext_((S,io)=>approveV6WorkspaceQueuePolicy(S,io));}
 

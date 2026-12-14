@@ -122,15 +122,17 @@ function v6WorkspacePairDelta(S,prior,plan){
  for(const [id,p] of newIds)if(ids.has(id)&&ids.get(id)!==p)movedDriveIds++;
  return {changed,unchanged,withdrawn,movedDriveIds,metadataOnly:true,deletionAuthorized:false};
 }
-function publishV6WorkspacePairPlan(S,io,plan,guard){
+function publishV6WorkspacePairPlan(S,io,plan,guard,replacement=null){
  if(plan.status!=="WORKSPACE_PAIR_PLAN_PRIVATE_ONLY"||plan.publicationAuthorized!==false||plan.writes?.length!==0||!/^[a-f0-9]{64}$/.test(plan.binding||""))throw Error("WORKSPACE_PAIR_PLAN");
  const scope="v6_workspace_pair_plan",store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_PAIR_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
- if(prior&&prior.state.binding!==plan.binding)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
- const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles};
+ const changedRoot=!!prior&&prior.state.binding!==plan.binding;
+ if(changedRoot&&replacement?.approved!==true)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
+ const rootReplacement=changedRoot?v6WorkspaceRootReplacementReceipt(S,io,prior,plan,replacement.now):prior?.state.rootReplacement||null;
+ const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,...(rootReplacement?{rootReplacement}:{})};
  if(!guard())return {status:"WORKSPACE_PAIR_INPUT_CHANGED",publicationAuthorized:false};
  const same=prior&&Object.keys(header).every(k=>prior.state[k]!==undefined&&S.canonical(header[k])===S.canonical(prior.state[k]))&&!delta.changed&&!delta.withdrawn;
  if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows:plan.rows,receipts:{}}));
- return {status:same?"WORKSPACE_PAIR_PLAN_CURRENT":"WORKSPACE_PAIR_PLAN_SAVED",summary:plan.summary,delta,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,publicationAuthorized:false,executionAuthorized:false,sourceWrites:0};
+ return {status:changedRoot?"WORKSPACE_PAIR_ROOT_REPLACEMENT_SAVED":same?"WORKSPACE_PAIR_PLAN_CURRENT":"WORKSPACE_PAIR_PLAN_SAVED",summary:plan.summary,delta,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,publicationAuthorized:false,executionAuthorized:false,sourceWrites:0};
 }
 
 // Uses the already complete private user inventory. Shared/other accessible
@@ -141,7 +143,9 @@ function v6WorkspacePairExcludedIds(initial,rows,isArtifact){
  const excluded=new Set(initial);for(const r of Object.values(rows))if(isArtifact(r))excluded.add(r.id);
  return excluded;
 }
-function novelV6WorkspacePairDiscoveryStep(){
+function novelV6WorkspacePairDiscoveryStep(){return novelV6WorkspacePairDiscovery_(false);}
+function novelV6ApproveWorkspaceRootReplacement(){return novelV6WorkspacePairDiscovery_(true);}
+function novelV6WorkspacePairDiscovery_(replaceRoot){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",raw=p.getProperty(C),invRaw=p.getProperty(I),gRaw=p.getProperty(G),token=p.getProperty(T),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
  if(!raw||!invRaw||!gRaw||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_PAIR_BUSY");
@@ -165,7 +169,17 @@ function novelV6WorkspacePairDiscoveryStep(){
   const guard=()=>{budget.check();if(!valid()||p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")!==policyRaw||!scope.privateFolder(t.journalFolderId))return false;snap.recheck();return head()===commit;};
   if(!guard())return out("WORKSPACE_PAIR_INPUT_CHANGED");
   const cache=treeStore.publish(prior,treeBinding,delta.tree,guard);if(cache.status==="INPUT_CHANGED")return out("WORKSPACE_PAIR_INPUT_CHANGED");
-  return {...publishV6WorkspacePairPlan(S,storage,plan,guard),overall:"PARTIAL",sharedScope:"INDEPENDENT_CENSUS_NOT_PAIRED",gitDelta:{status:delta.status,changedPaths:delta.changedPaths,reusedSubtrees:delta.reusedSubtrees,cache:cache.status},logicalCalls:budget.counts()};
+  let replacement=null;
+  if(replaceRoot===true){
+   const previous=S.build(storage,"v6_workspace_pair_plan").loadHeader(),queue=S.build(storage,"v6_workspace_decision_queue").loadHeader();
+   if(!previous||previous.state.binding===plan.binding)return out("WORKSPACE_PAIR_ROOT_ALREADY_CURRENT");
+   if(queue&&queue.state.binding!==previous.state.binding)return out("WORKSPACE_PAIR_PREVIOUS_ROOT_QUEUE_REBUILD_REQUIRED");
+   if(!policy||policy.workspaceId!==plan.workspaceRoot.workspaceId||policy.writeRootId!==plan.workspaceRoot.writeRootId)return out("WORKSPACE_PAIR_EXPLICIT_NEW_ROOT_POLICY_REQUIRED");
+   const check=createV6WorkspaceQueueReader({meta:f.meta,ownerOnly:f.ownerOnly,derived:id=>excluded.has(id)},plan,valid);
+   if(!check.rootCurrent()||!guard())return out("WORKSPACE_PAIR_ROOT_REPLACEMENT_LIVE_REVIEW");
+   replacement={approved:true,now};
+  }
+  return {...publishV6WorkspacePairPlan(S,storage,plan,guard,replacement),overall:"PARTIAL",sharedScope:"INDEPENDENT_CENSUS_NOT_PAIRED",gitDelta:{status:delta.status,changedPaths:delta.changedPaths,reusedSubtrees:delta.reusedSubtrees,cache:cache.status},logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_PAIR_DEFERRED":"WORKSPACE_PAIR_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
