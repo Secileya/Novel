@@ -146,6 +146,34 @@ function v6RuntimeConfigValid67(cfg,writer){
  const lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING","NATIVE","NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH","SHARED_INVENTORY","SHARED_VISIBILITY","SHARED_PRESERVATION","SHARED_COVERAGE","FAMILY_GENERATION"];
  return !(!cfg||cfg.privateDiscovery02!==undefined&&(!v6DiscoveryBindingValid02(cfg.privateDiscovery02)||cfg.publicWritesEnabled!==false)||cfg.bootstrapApproved===true||cfg.nativeSetupApproved===true||cfg.readingSetupApproved===true||cfg.enabled!==true||cfg.isolated!==true||cfg.writerId!==writer||!Number.isSafeInteger(cfg.revision)||cfg.revision<1||!Array.isArray(cfg.lanes)||!cfg.lanes.length||new Set(cfg.lanes).size!==cfg.lanes.length||cfg.lanes.some(x=>!lanes.includes(x))||cfg.lanes.includes("FAMILY_GENERATION")&&cfg.familyGenerationApproved04!==true||cfg.lanes.includes("REVERSE_MATCH")&&(cfg.reverseMatchApproved!==true||cfg.publicWritesEnabled!==false)||cfg.lanes.includes("NATIVE_READING")&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingScheduleApproved!==true)||cfg.githubReading62&&!v6GithubReadingEnabled62(cfg)||cfg.lanes.includes("ROUTE_NATIVE_READING")&&cfg.privateRouteReadingApproved!==true||cfg.lanes.includes("READING_ENTRY")&&cfg.privateRouteReadingApproved!==true&&(cfg.nativeReadingApproved!==true||cfg.nativeReadingEntryApproved!==true)||cfg.lanes.includes("SHARED_INVENTORY")&&cfg.sharedMetadataApproved!==true||cfg.lanes.includes("SHARED_VISIBILITY")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true)||cfg.lanes.includes("SHARED_PRESERVATION")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true)||cfg.lanes.includes("SHARED_COVERAGE")&&(cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||cfg.sharedPreservationApproved!==true||cfg.sharedCoverageApproved!==true));
 }
+/* B07/B08: spread the existing logical daily allowance across the local
+ * day. The 120s initial burst accommodates one crash-safe reservation.
+ * This is not a provider quota and does not increase the daily cap. */
+function v6PacedAllowance08(elapsedMs){
+ if(!Number.isSafeInteger(elapsedMs)||elapsedMs<0||elapsedMs>=86400000)throw Error("V6_RUNTIME_DAY_CLOCK");
+ return Math.min(3600000,120000+Math.floor(elapsedMs*3480000/86400000));
+}
+function v6LocalDayElapsed08(clock){
+ const m=/^([0-9]{2}):([0-9]{2}):([0-9]{2})[.]([0-9]{3})$/.exec(clock);
+ if(!m||+m[1]>23||+m[2]>59||+m[3]>59)throw Error("V6_RUNTIME_DAY_CLOCK");
+ return ((+m[1]*60 + +m[2])*60 + +m[3])*1000 + +m[4];
+}
+/* Preserve the old wheel for small/legacy/non-five-minute configurations.
+ * The full prepared profile has three fast lanes, four reading slots and
+ * two maintenance slots per hour. Oldest-ready within each group prevents
+ * maintenance starvation; no lane or persisted checkpoint is removed. */
+function v6CadencePick08(cfg,state,now,wait){
+ const fast=["INVENTORY","MIRROR","DRIVE"],readingNames=new Set(["NATIVE","FAMILY_GENERATION","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING","NATIVE_READING"]);
+ if(cfg.intervalMinutes!==5||cfg.workIndexEnabled!==true||cfg.catchUpMirror!==true||cfg.lanes.length<8||!fast.every(k=>cfg.lanes.includes(k))||cfg.lanes.includes("LEGACY"))return null;
+ const ready=k=>Math.max(state.lanes[k]?.retryAt||0,wait(k))<=now;
+ const phase=state.next%12,reading=cfg.lanes.filter(k=>readingNames.has(k)),background=cfg.lanes.filter(k=>!fast.includes(k)&&!readingNames.has(k));
+ const oldest=ks=>ks.filter(ready).sort((a,b)=>(state.lanes[a]?.lastStart??-1)-(state.lanes[b]?.lastStart??-1)||cfg.lanes.indexOf(a)-cfg.lanes.indexOf(b))[0]||null;
+ const catchUp=!["NO_DUE_WORK","NO_REVIEWED_JOBS"].includes(state.lanes.MIRROR?.lastStatus);
+ const spareReading=reading.length<4&&reading.every(k=>Number.isSafeInteger(state.lanes[k]?.lastStart)&&now-state.lanes[k].lastStart<=30*60000);
+ let lane=phase%2===0?(ready(fast[(phase/2)%3])?fast[(phase/2)%3]:null):[3,9].includes(phase)?oldest(background):phase===7&&catchUp&&spareReading&&ready("MIRROR")?"MIRROR":oldest(reading);
+ if(!lane)lane=oldest(cfg.lanes);
+ return lane?{lane,next:(phase+1)%12}:null;
+}
 function createV6Runtime(env){
  const out=(status,extra={})=>({status,overall:"PARTIAL",...extra}),safe=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(s)?s:"REVIEW_REQUIRED";
  function tick(cfg){
@@ -161,13 +189,17 @@ function createV6Runtime(env){
    if(s.day!==day){s.day=day;s.chargedMs=0;}
    // Reserve elapsed allowance even for crashes; never report this as Google quota.
    if(s.chargedMs+120000>3600000){env.write(s);return out("RUNTIME_DAILY_ALLOWANCE");}
+   if(typeof env.dayElapsedMs==="function"&&s.chargedMs+120000>v6PacedAllowance08(env.dayElapsedMs(now))){env.write(s);return out("RUNTIME_PACED_ALLOWANCE");}
    // Catch-up adds slots, never removes the ordinary lanes. Completion is only
    // a scheduling hint; the actual legacy lane revalidates the bound snapshot.
    const wheel=cfg.lanes.flatMap(k=>k==="LEGACY"&&cfg.catchUpLegacy===true&&s.lanes.LEGACY?.lastStatus!=="LEGACY_IMPORT_COMPLETE"||k==="MIRROR"&&cfg.catchUpMirror===true&&!["NO_DUE_WORK","NO_REVIEWED_JOBS"].includes(s.lanes.MIRROR?.lastStatus)?[k,k,k]:[k]);
-   let lane=null;
-   for(let n=0;n<wheel.length;n++){
+   const wait=k=>typeof env.providerWait==="function"?env.providerWait(k):0;
+   const cadence=v6CadencePick08(cfg,s,now,wait);
+   let lane=cadence?.lane||null;
+   if(cadence)s.next=cadence.next;
+   else for(let n=0;n<wheel.length;n++){
     const i=(s.next+n)%wheel.length,k=wheel[i],x=s.lanes[k]||{};
-    if(Math.max(x.retryAt||0,typeof env.providerWait==="function"?env.providerWait(k):0)<=now){lane=k;s.next=(i+1)%wheel.length;break;}
+    if(Math.max(x.retryAt||0,wait(k))<=now){lane=k;s.next=(i+1)%wheel.length;break;}
    }
    if(!lane){env.write(s);return out("RUNTIME_ALL_LANES_COOLDOWN");}
    s.revision=cfg.revision;s.chargedMs+=120000;s.lease={id:lease,lane,until:now+10*60*1000};
@@ -225,7 +257,7 @@ function novelV6RuntimeTick(){
  const ready=v6RuntimePrerequisiteStatus06(props.getProperty(V6_PRIVATE_CONTROL_PENDING),props.getProperty(V6_PRIVATE_CONTROL_ACTIVE),setup,nativeSetup,v6ReadingSetupReady(cfg,JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")));
  if(ready)return novelV6NoticeAfterTick06(props,raw,cfg,atomic,{status:ready,overall:"PARTIAL"});
  const shared=v6SharedBudget64(props);
- const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,providerWait:k=>v6RuntimeProviderWait64(shared,k,cfg),current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
+ const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,providerWait:k=>v6RuntimeProviderWait64(shared,k,cfg),current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
   if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
   const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80},shared);
   if(novelV5ActiveBudget_)throw Error("V6_RUNTIME_NESTED_BUDGET");
@@ -305,6 +337,15 @@ function testV6Runtime(make){
  const safe=x=>x;for(const status of ["READING_CONFLICT_ROUTE_REVIEW","READING_STAGE_IDENTITY_REVIEW"]){const r=v6SafeRouteReading60({attempted:false,bytesVerified:false,status},safe);ok("health retains no-write reading hold "+status,r?.status===status&&r.attempted===0&&r.bytesVerified===0&&!r.renderVerified);}
  ok("health rejects arbitrary unattempted reading status",v6SafeRouteReading60({attempted:false,bytesVerified:false,status:"UNKNOWN"},safe)===null);
  f=fixture();f.env.run=()=>{f.now+=2000;return {status:"STEP_OK"}};ok("successful execution settles reserve conservatively",f.tick().chargedMs===10000);
+ ok("local clock parsing and paced allowance preserve cap",v6LocalDayElapsed08("23:59:59.999")===86399999&&v6PacedAllowance08(0)===120000&&v6PacedAllowance08(86399999)<3600000);
+ f=fixture();f.now=0;f.env.dayElapsedMs=t=>t%86400000;
+ f.tick();ok("pacing retains settled charge and does not spend another reservation immediately",f.s.chargedMs===10000&&f.tick().status==="RUNTIME_PACED_ALLOWANCE");
+ f.now=300000;ok("pacing resumes without resetting the checkpoint or cap",f.tick().lane==="DRIVE"&&f.s.chargedMs===20000);
+ f=fixture();Object.assign(f.cfg,{intervalMinutes:5,workIndexEnabled:true,catchUpMirror:true,familyGenerationApproved04:true,privateRouteReadingApproved:true,sharedMetadataApproved:true,sharedVisibilityApproved:true,reverseMatchApproved:true,lanes:["INVENTORY","MIRROR","DRIVE","NATIVE","FAMILY_GENERATION","ROUTE_NATIVE_READING","READING_ENTRY","SHARED_INVENTORY","SHARED_VISIBILITY","AUDIT","BYTE_AUDIT","FRESH_COVERAGE","REVERSE_MATCH"]});
+ const counts={};for(let n=0;n<36;n++){f.now=n*300000;const x=f.tick();counts[x.lane]=(counts[x.lane]||0)+1;}
+ ok("full cadence services all 13 lanes and gives every fast lane six slots in three hours",f.cfg.lanes.every(k=>counts[k]>0)&&["INVENTORY","DRIVE","MIRROR"].every(k=>counts[k]===6)&&counts.BYTE_AUDIT===1&&counts.FRESH_COVERAGE===1);
+ f.s.next=0;f.env.providerWait=k=>k==="INVENTORY"?f.now+600000:0;ok("full cadence skips a cooling provider lane without dropping others",f.tick().lane!=="INVENTORY");
+
  f=fixture();f.cfg.lanes=["INVENTORY","LEGACY","DRIVE","MIRROR","GITHUB_READING"];f.cfg.catchUpLegacy=true;for(let i=0;i<7;i++)f.tick();ok("catch-up grants extra legacy slots without starving other lanes",f.ran.join(",")==="INVENTORY,LEGACY,LEGACY,LEGACY,DRIVE,MIRROR,GITHUB_READING");
  f=fixture();f.cfg.lanes=["LEGACY","DRIVE"];f.cfg.catchUpLegacy=true;f.env.run=k=>({status:k==="LEGACY"?"LEGACY_IMPORT_COMPLETE":"STEP_OK",progress:{next:10,total:10,imported:9,skipped:1}});f.tick();ok("completed import records progress and ordinary wheel resumes",f.s.lanes.LEGACY.progress.next===10&&f.tick().lane==="DRIVE");
  f=fixture();f.cfg.lanes=["DRIVE"];f.env.run=()=>({status:"SOURCE_REVIEW_REQUIRED",workIndex:{status:"REVIEW"}});f.tick();ok("individual review does not cool whole indexed lane",f.tick().lane==="DRIVE");
