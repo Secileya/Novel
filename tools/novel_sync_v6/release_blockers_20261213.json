@@ -2077,6 +2077,24 @@
             "Generated candidate verified in memory; no updated installable release published. Historical 67 files retained.",
             "No live GAS or cloud source placement/readback; B01–B12 remain open."
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "LATEST_INTEGRATED_CI_VERIFIED_RELEASE_STILL_BLOCKED",
+          "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
+          "runId": 49227934827,
+          "offlineChecks": 2339,
+          "modules": 48,
+          "familyGate": "GENERATION_BYTES_MISMATCH",
+          "realRangePassed": true,
+          "realStaticReadingPassed": true,
+          "realBrowserPassed": true,
+          "remaining": [
+            "Fresh versioned installable candidate and exact deployment readback",
+            "Live isolated acceptance and trigger verification",
+            "All B01-B11 applicable closure evidence",
+            "Production transition with rollback, only after gates pass"
+          ]
         }
       ]
     }
@@ -2094,6 +2112,85 @@
     "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
     "releaseAuthorized": false,
     "latest": {
+      "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
+      "runId": 49227934827,
+      "offlineJob": 151444697040,
+      "familyJob": 151444696740,
+      "status": "OFFLINE_AND_BROWSER_VERIFIED_FAMILY_GATE_FAILED_NOT_DEPLOYED",
+      "modules": 48,
+      "coreChecks": 2322,
+      "providerAdapterChecks": 17,
+      "totalWithAdapters": 2339,
+      "candidateSha256": "5cf4c5a27d77f097c06d59ece1f7ed2a8bde140a0be4c512eb6863db35222511",
+      "mainAtCI": "0cb09a3ba6312ae983420b9f9c2eeca338fa5de7",
+      "gitFiles": 5460,
+      "realReading": [
+        {
+          "tag": "largest-novel",
+          "bytes": 12120030,
+          "pages": 162,
+          "anchors": 1822
+        },
+        {
+          "tag": "family-master",
+          "bytes": 1647194,
+          "pages": 8,
+          "anchors": 1061
+        },
+        {
+          "tag": "stored-conversation",
+          "bytes": 1684084,
+          "pages": 37,
+          "anchors": 1000,
+          "explicitRoleHeadings": 1000
+        },
+        {
+          "tag": "chapter-compilation",
+          "bytes": 367219,
+          "pages": 2,
+          "anchors": 14
+        }
+      ],
+      "realReadingExactBytes": true,
+      "browser": {
+        "checks": 6,
+        "viewports": [
+          1200,
+          390
+        ],
+        "categories": 3,
+        "domExact": true,
+        "overflow": false,
+        "settingNavigationClickedAndVisible": true,
+        "screenshotsProduced": true,
+        "humanVisualInspection": false,
+        "cloudDestinationVerified": false,
+        "independentAiRetrievalVerified": false
+      },
+      "family": {
+        "status": "GENERATION_BYTES_MISMATCH",
+        "masterBytes": 1647194,
+        "destinationVerified": false
+      },
+      "rangeAudit": {
+        "sourceBytes": 12120030,
+        "parts": 3,
+        "checks": 6,
+        "above4MiB": 4,
+        "above8MiB": 3,
+        "above20MiB": 0,
+        "destinationCloudVerified": false
+      },
+      "deployed": false,
+      "releaseAuthorized": false,
+      "remaining": [
+        "B04 exact current master/generated family volumes and index gate",
+        "B11 full-library original classification, raw readback and placement",
+        "Private GAS deployment and live two-direction, recovery, quota, latency, notification, native and independent AI retrieval acceptance",
+        "B12 verified upgrade, rollback and cutover"
+      ]
+    },
+    "previousLatest": {
       "sourceCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "runId": 49133944620,
       "offlineJob": 151143270987,
@@ -2200,5 +2297,48 @@
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
     "focus": "B08/B09/B11/B04/B12",
     "next": "Reuse verified pinned snapshot 5489 paths and complete location index crosscheck. Distinguish 68 exact-recovered legacy-index exclusions from 21 active research pending; do not silently apply V3 exclusions to V6. Reuse 28 mapped raw witnesses; 354 same-SHA mapped error paths still need byte evidence, two error paths have mapping gaps, 20 other error keys. Two previous unresolved maintenance candidates classified/preserved; no repeat exports unless metadata advances. Review new 22 UrlFetch quota errors and stale source versions, current two divergent native sources preserved separately. B09 pre-dispatch restart and cross-version identity protections pass CI; history fallback cost still open. B08 pinned download once proved in mock with 20 pinned-adapter/cache checks newly in CI; live performance unknown. B04 real production generation gate remains blocked. Actual isolated GAS source deployment, trigger and readback required, no Apps Script connector action available in current tool set. Do not alter production, broaden authority, rebind V3 or delete versions."
+  },
+  "overview": {
+    "date": "2026-12-14",
+    "count": 12,
+    "implementationOrEvidenceAdvanced": 11,
+    "fullyClosed": 0,
+    "finalReleaseGateOpen": 1,
+    "status": "RELEASE_BLOCKED",
+    "note": "Counts are major workstreams, not individual defects or percent of completion. B01-B11 have implementation or investigation evidence; B12 has an integrated offline candidate but not completed release. Do not count V3 mapping as V6 acceptance.",
+    "criticalPaths": [
+      {
+        "issues": [
+          "B04"
+        ],
+        "scope": "Resolve real committed family generation mismatch"
+      },
+      {
+        "issues": [
+          "B11"
+        ],
+        "scope": "Complete library classification and physical placement/readback"
+      },
+      {
+        "issues": [
+          "B01",
+          "B02",
+          "B03",
+          "B05",
+          "B06",
+          "B07",
+          "B08",
+          "B09",
+          "B10"
+        ],
+        "scope": "Actual private GAS end-to-end acceptance with authorization, safe routes, full content and measurable operation"
+      },
+      {
+        "issues": [
+          "B12"
+        ],
+        "scope": "Versioned release, rollback and cutover after all required evidence"
+      }
+    ]
   }
 }
