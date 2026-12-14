@@ -73,6 +73,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  if(modules.includes("novel_sync_v6/workspace_pair_plan.js"))tests.workspacePairPlan="testV6WorkspacePairPlan("+S+")";
  if(modules.includes("novel_sync_v6/workspace_new_project.js"))tests.workspaceNewProject="testV6WorkspaceNewProject("+S+")";
  if(modules.includes("novel_sync_v6/workspace_new_file.js"))tests.workspaceDriveCreate="testV6WorkspaceDriveCreate()";
+ if(modules.includes("novel_sync_v6/workspace_table.js"))tests.workspaceTableMarkdown="testV6WorkspaceTableMarkdown()";
  if(modules.includes("novel_sync_v6/workspace_markdown.js")){tests.workspaceRichMarkdown="testV6WorkspaceRichMarkdown()";tests.workspaceStructuredMarkdown="testV6WorkspaceStructuredMarkdown()";}
  if(modules.includes("novel_sync_v6/workspace_provider.js")){tests.workspaceProvider="testV6WorkspaceProvider()";tests.workspaceInvocationWitness="testV6WorkspaceInvocationWitness()";tests.workspaceNativeWitness="testV6WorkspaceNativeWitness("+S+")";tests.workspaceProviderComposition="testV6WorkspaceProviderComposition("+S+")";}
  if(modules.includes("novel_sync_v6/workspace_bootstrap.js")){tests.workspaceBootstrap="testV6WorkspaceBootstrap()";tests.workspaceInitialize="testV6WorkspaceInitialize()";tests.workspaceAuthorize="testV6AuthorizeWorkspaceBootstrap()";}

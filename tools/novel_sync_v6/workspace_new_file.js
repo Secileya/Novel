@@ -16,6 +16,7 @@ function v6WorkspaceImportedStructure(doc,bytes,spec,digest){
  if(spec.profile==="DOC_MARKDOWN_V1"){
   const p=v6WorkspaceRichDocProjection(doc,bytes);if(p)return {kind:"RICH_MARKDOWN",sha256:digest(v6NativeCanonical(p.structure))};
   const q=v6WorkspaceStructuredProjection(doc,bytes);if(q)return {kind:"STRUCTURED_MARKDOWN",sha256:digest(v6NativeCanonical(q.structure))};
+  const t=v6WorkspaceTableProjection(doc,bytes);if(t)return {kind:"TABLE_MARKDOWN",sha256:digest(v6NativeCanonical(t.structure))};
  }
  if(!["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(spec.profile))return null;
  let text;try{text=v6StrictUtf8(bytes);}catch(_){return null;}

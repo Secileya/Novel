@@ -29,6 +29,7 @@ const MODULES=[
   "novel_sync_v6/workspace_exchange.js",
   "novel_sync_v6/workspace_provider.js",
   "novel_sync_v6/workspace_markdown.js",
+  "novel_sync_v6/workspace_table.js",
   "novel_sync_v6/workspace_new_file.js",
   "novel_sync_v6/workspace_new_project.js",
   "novel_sync_v6/workspace_fixture.js",

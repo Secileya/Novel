@@ -98,14 +98,15 @@ function v6WorkspaceRichMarkdownPlan(doc,beforeBytes,afterBytes,digest){
 function v6WorkspaceDocPatchPlan(doc,before,after,profile,digest){
  const p=v6WorkspacePlainDocPlan(doc,before,after,profile);
  if(p.status==="DOC_LITERAL_PATCH"||profile!=="DOC_MARKDOWN_V1")return p;
- const rich=v6WorkspaceRichMarkdownPlan(doc,before,after,digest);return v6WorkspaceDocPatchAdmitted(rich)?rich:v6WorkspaceStructuredPatch(doc,before,after,digest);
+ const rich=v6WorkspaceRichMarkdownPlan(doc,before,after,digest);if(v6WorkspaceDocPatchAdmitted(rich))return rich;const structured=v6WorkspaceStructuredPatch(doc,before,after,digest);return v6WorkspaceDocPatchAdmitted(structured)?structured:v6WorkspaceTablePatch(doc,before,after,digest);
 }
 function v6WorkspaceDocPatchAdmitted(p){return p?.status==="DOC_LITERAL_PATCH"||p?.status==="DOC_RICH_PATCH";}
 function v6WorkspaceRichPatchReadback(doc,bytes,expected,digest){
  if(!expected)return true;
  const x=v6WorkspaceRichDocProjection(doc,bytes);
  if(x&&digest(v6NativeCanonical(x.structure))===expected)return true;
- const z=v6WorkspaceStructuredProjection(doc,bytes);return !!z&&digest(v6NativeCanonical(z.structure))===expected;
+ const z=v6WorkspaceStructuredProjection(doc,bytes);if(z&&digest(v6NativeCanonical(z.structure))===expected)return true;
+ const t=v6WorkspaceTableProjection(doc,bytes);return !!t&&digest(v6NativeCanonical(t.structure))===expected;
 }
 function testV6WorkspaceRichMarkdown(){
  const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},bytes=s=>Array.from(s).flatMap(c=>{const n=c.codePointAt(0);return n<128?[n]:n<2048?[192|(n>>6),128|(n&63)]:n<65536?[224|(n>>12),128|((n>>6)&63),128|(n&63)]:[240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63)];}),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);};
