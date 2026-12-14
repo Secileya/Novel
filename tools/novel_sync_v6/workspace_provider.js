@@ -302,4 +302,68 @@ function testV6WorkspaceNativeWitness(S){
  return out;
 }
 
+
+// Exact pre-write byte snapshots in an existing sealed private transfer folder.
+// One journal intent and preallocated Drive ID per operation/side. A missing
+// response never allocates a new ID; an already verified object is immutable.
+// These snapshots are projections/raw bytes, not the native original copy.
+function createV6WorkspacePrivateVersions(S,io,b,journal){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
+ if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!id(b.writerId)||!id(b.folderId)||!id(b.rootId)||b.folderId===b.rootId||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1)throw Error("WORKSPACE_VERSION_BINDING");
+ function preserve(key,d,g){
+  if(!H(key)||!io.held()||!io.checkBinding(b))throw Error("WORKSPACE_VERSION_SCOPE");
+  const refs=[];
+  for(const [side,o] of [["DRIVE",d],["GIT",g]]){
+   if(!o||o.verified!==true||!["PRESENT","ABSENT"].includes(o.state))throw Error("WORKSPACE_VERSION_OBSERVATION");
+   if(o.state==="ABSENT")continue;
+   if(!o.bytes||o.bytes.length>b.maxBytes||!H(o.contentSha256)||io.digestBytes(o.bytes)!==o.contentSha256)throw Error("WORKSPACE_VERSION_BYTES");
+   const k=io.digestText(C(["WORKSPACE_PREWRITE_VERSION",key,side,o.path,o.profile,o.contentSha256])),name="V6_WORKSPACE_VERSION_"+k;
+   if(!H(k))throw Error("WORKSPACE_VERSION_KEY");
+   const base={key:k,operationKey:key,side,path:o.path,profile:o.profile,name,mime:"application/octet-stream",sha256:o.contentSha256,bytes:o.bytes.length};
+   let row=journal.get(k);
+   if(!row){const objectId=io.allocateId(b);if(!id(objectId))throw Error("WORKSPACE_VERSION_ID");row={...base,objectId,status:"WRITE_INTENT"};journal.put(k,null,row);}
+   if(!id(row.objectId)||C({...base,objectId:row.objectId,status:row.status,...(row.status==="PRIVATE_VERIFIED"?{version:row.version}:{})})!==C(row)||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(row.status))throw Error("WORKSPACE_VERSION_INTENT");
+   function read(){
+    const r=io.readPrivate(row.objectId,b);if(!r)return null;
+    const m=r.meta;
+    if(m?.id!==row.objectId||m.name!==name||m.mime!==row.mime||!ver(m.version)||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||C(m.parents)!==C([b.folderId])||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Intent!==k||!io.privateOwnerOnly(row.objectId)||r.bytes.length!==row.bytes||io.digestBytes(r.bytes)!==row.sha256||row.status==="PRIVATE_VERIFIED"&&row.version!==m.version)throw Error("WORKSPACE_VERSION_READBACK");
+    return m.version;
+   }
+   let version=read();
+   if(!version){if(row.status==="PRIVATE_VERIFIED")throw Error("WORKSPACE_VERSION_MISSING");if(!io.held()||!io.checkBinding(b))throw Error("WORKSPACE_VERSION_SCOPE");io.createPrivate(row,o.bytes,b);version=read();}
+   if(!version)throw Error("WORKSPACE_VERSION_UNCERTAIN");
+   if(row.status!=="PRIVATE_VERIFIED"){const next={...row,status:"PRIVATE_VERIFIED",version};journal.put(k,row,next);row=next;}
+   refs.push({side,key:k,sha256:row.sha256,version:row.version});
+  }
+  if(!io.held()||!io.checkBinding(b))throw Error("WORKSPACE_VERSION_SCOPE");
+  return {verified:true,key,driveSha256:d.contentSha256||null,gitSha256:g.contentSha256||null,refs};
+ }
+ return {preserve};
+}
+
+function testV6WorkspaceProviderComposition(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=S.canonical,clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},hash=b=>digest(JSON.stringify(Array.from(b))),bytes=s=>Array.from(s).map(x=>x.charCodeAt(0));
+ const b={mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,repository:"Secileya/Novel",writerId:"writer",rootId:"testRoot",ref:"validation/novel-v6-workspace-test"},privateB={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",folderId:"private",rootId:"root",maxBytes:10000},spec={path:"小說/測試/正文.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},key="f".repeat(64);
+ const f={text:"abc\n",revision:"r1",version:"1",gitText:"abc\n",gitCommit:"a".repeat(40),writes:0,held:false,seq:0,objects:new Map,heads:new Map,raw:new Map};
+ const storage={digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{const id="j"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
+ let journal=buildV6WorkspaceExchangeJournal(S,storage,b);
+ const doc=()=>({documentId:"doc",revisionId:f.revision,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+f.text.length,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT"},elements:[{startIndex:1,endIndex:1+f.text.length,textRun:{content:f.text,textStyle:{}}}]}}]}}}]});
+ const readDrive=()=>({state:"PRESENT",verified:true,path:spec.path,profile:spec.profile,id:"doc",parentId:"p",version:f.version,contentSha256:hash(bytes(f.text)),bytes:bytes(f.text)});
+ const readGit=()=>({state:"PRESENT",verified:true,path:spec.path,profile:spec.profile,commit:f.gitCommit,blob:hash(bytes(f.gitText)).slice(0,40),mode:"100644",contentSha256:hash(bytes(f.gitText)),bytes:bytes(f.gitText)});
+ const priv={held:()=>f.held,checkBinding:()=>true,digestText:digest,digestBytes:hash,allocateId:()=>"raw"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.raw.get(k)||null,createPrivate:(j,bits,b)=>{if(f.raw.has(j.objectId))throw Error("duplicate");f.raw.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bits.slice()});}};
+ const io={checkIsolation:()=>true,readDrive,readGit,digestText:digest,digestBytes:hash,nativePreservationWitness:(sp,o)=>({verified:true,sourceId:o.id,sourceVersion:o.version,profile:sp.profile,exportSha256:o.contentSha256,evidenceSha256:key,nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true}),
+  gitWriter:{git:{head:()=>f.gitCommit},checkIsolation:()=>true},docsWriter:{document:doc,digestBytes:hash,digestText:digest,currentDrive:o=>o.id==="doc"&&o.version===f.version&&o.contentSha256===readDrive().contentSha256,checkIsolation:()=>true,batchUpdate:(id,p)=>{if(p.writeControl.requiredRevisionId!==f.revision||id!=="doc")throw Error("stale");f.writes++;f.text=f.gitText;f.version=String(Number(f.version)+1);f.revision="r"+f.version;return {documentId:id,writeControl:{requiredRevisionId:f.revision}};}}};
+ function run(){const versions=createV6WorkspacePrivateVersions(S,priv,privateB,journal);return createV6WorkspaceProviderExchange(S,{...io,journal,preserveBoth:versions.preserve},b).run(spec,b);}
+ ok("native composition baseline",run().status==="ESTABLISH_BASELINE");
+ f.gitText="axc\n";f.gitCommit="b".repeat(40);
+ ok("revision patch and durable receipt through actual exchange",run().status==="ISOLATED_EXCHANGE_VERIFIED"&&f.text===f.gitText&&f.writes===1&&f.raw.size===2);
+ journal=buildV6WorkspaceExchangeJournal(S,storage,b);ok("restart no echo after native update",run().status==="NOOP"&&f.writes===1&&f.raw.size===2);
+ f.gitText="ayc\n";f.gitCommit="c".repeat(40);f.text="azc\n";f.revision="r3";f.version="3";
+ ok("native concurrent conflict preserves both projections",run().status==="CONFLICT_PRESERVED"&&f.writes===1&&f.raw.size===4);
+ ok("conflict no duplicate snapshots",run().status==="CONFLICT_ALREADY_PRESERVED"&&f.raw.size===4);
+ const versions=createV6WorkspacePrivateVersions(S,priv,privateB,journal);
+ journal.lock(()=>{const d=readDrive(),g=readGit(),r=versions.preserve(key,d,g);ok("prewrite version stable across replay",r.verified&&versions.preserve(key,d,g).verified&&f.raw.size===6);const obj=Array.from(f.raw.values()).at(-1);obj.bytes.push(0);let rejected=false;try{versions.preserve(key,d,g)}catch(_){rejected=true;}ok("modified private snapshot cannot be adopted",rejected);});
+ return out;
+}
+
 if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceProviderExchange,createV6WorkspaceGitWriter,createV6WorkspaceNativeWitness,v6WorkspacePlainDocPlan,createV6WorkspaceDocsWriter,testV6WorkspaceProvider};
