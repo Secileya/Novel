@@ -19,7 +19,8 @@ function v6WorkspaceQueueReconcile(S,io,catalog,prior,now){
   const moved=r.drive?.id&&[...(ids.get(r.drive.id)||[])].some(x=>x!==r.path);
   const scopeReview=policyChanged||p?.status==="SCOPE_REVIEW"||p?.scopeReviewRequired===true,identityReview=moved||p?.status==="IDENTITY_REVIEW"||p?.identityReviewRequired===true||p?.candidate?.drive?.id&&r.drive&&r.drive.id!==p.candidate.drive.id||p?.baseline&&(p.baseline.profile!==r.profile||r.drive&&r.drive.id!==p.baseline.driveId);
   const status=scopeReview?"SCOPE_REVIEW":identityReview?"IDENTITY_REVIEW":r.kind==="FOLDER_CREATE_CANDIDATE"?"FOLDER_CANDIDATE":r.missingFolders?.length?"WAIT_PARENT":"QUEUED";
-  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,scopeReviewRequired:!!scopeReview,identityReviewRequired:!!identityReview,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now,...(p?.historicalDriveIds?.length?{historicalDriveIds:p.historicalDriveIds}:{})};changed++;
+  const historicalDriveIds=[...new Set([...(p?.historicalDriveIds||[]),...(identityReview?[p?.candidate?.drive?.id,p?.baseline?.driveId]:[])].filter(Boolean))].sort();
+  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,scopeReviewRequired:!!scopeReview,identityReviewRequired:!!identityReview,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now,...(historicalDriveIds.length?{historicalDriveIds}:{}),...(p?.identityApproval?{identityApproval:p.identityApproval}:{})};changed++;
  }
  for(const [k,r] of Object.entries(old))if(!rows[k]){const latch=policyChanged||r.scopeReviewRequired===true||r.status==="SCOPE_REVIEW";rows[k]=r.status==="WITHDRAWN_KEEP_HISTORY"&&(!latch||r.scopeReviewRequired===true)?r:{...r,status:"WITHDRAWN_KEEP_HISTORY",scopeReviewRequired:latch,identityReviewRequired:r.identityReviewRequired===true||r.status==="IDENTITY_REVIEW",reason:"NOT_IN_CURRENT_CATALOG_KEEP_HISTORY",nextAt:0};if(rows[k]!==r)withdrawn++;}
  return {rows,changed,reused,withdrawn};
@@ -151,7 +152,8 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   const m=io.meta(k);return m?.id===k&&m.name===name&&m.mime===F&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&same(m.parents,[parent])&&io.ownerOnly(k)===true&&!io.derived(k,m);
  }
  function rootCurrent(){
-  return approved()&&io.meta("root")?.id===root.myDriveId&&exactFolder(root.workspaceId,"Novel_小說工作區",root.myDriveId)&&exactFolder(root.writeRootId,"小說",root.workspaceId);
+  const unique=(parent,name,k)=>{const q=io.list(parent);return q?.complete===true&&Array.isArray(q.items)&&q.items.every(m=>typeof m.name==="string")&&new Set(q.items.map(m=>m.id)).size===q.items.length&&same(q.items.filter(m=>norm(m.name)===norm(name)).map(m=>[m.id,m.name]),[[k,name]]);};
+  return approved()&&io.meta("root")?.id===root.myDriveId&&exactFolder(root.workspaceId,"Novel_小說工作區",root.myDriveId)&&exactFolder(root.writeRootId,"小說",root.workspaceId)&&unique(root.myDriveId,"Novel_小說工作區",root.workspaceId)&&unique(root.workspaceId,"小說",root.writeRootId);
  }
  function observe(r){
   if(!approved()||!rootCurrent()||r.missingFolders?.length)throw Error("WORKSPACE_QUEUE_SCOPE_CHANGED");
@@ -228,6 +230,7 @@ function novelV6AuthorizeReplacementRootPrivateRead(){return novelV6WorkspaceQue
 function novelV6RebuildWorkspaceQueueRoot(){return novelV6WorkspaceQueueContext_(rebuildV6WorkspaceQueueRoot);}
 function novelV6WorkspaceFolderPreviewStep(){return novelV6WorkspaceQueueContext_(previewV6WorkspaceFolders);}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
+function novelV6WorkspaceIdentityReviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1));}
 function novelV6ReviewWorkspacePolicyForPrivateRead(){return novelV6WorkspaceQueueContext_((S,io)=>approveV6WorkspaceQueuePolicy(S,io));}
 
 function testV6WorkspaceQueueReader(){
@@ -238,7 +241,7 @@ function testV6WorkspaceQueueReader(){
   f.reader=()=>createV6WorkspaceQueueReader(io,catalog,()=>f.approved);f.r=r;f.observe=()=>f.reader().observe(r);return f;
  }
  let f=fixture(),o=f.observe();ok("actual bridge observes pinned raw export with owner-only complete ancestry",o.d.id==="doc"&&o.g.blob===sha("b")&&o.d.contentSha256===o.g.contentSha256&&f.readDrive===1&&f.readGit===1);
- for(const [n,change] of [["approval revoked",x=>x.approved=false],["workspace moved",x=>x.objects.ws.parents=["other"]],["parent shared",x=>x.objects.parent.shared=true],["parent ACL changed",x=>x.deny="parent"],["source ACL changed",x=>x.deny="doc"],["source version changed",x=>x.objects.doc.version="2"],["source moved",x=>x.objects.doc.parents=["other"]],["source technical tag",x=>x.objects.doc.appProperties={novelV6Writer:"other"}],["Git blob changed",x=>x.entry.blob=sha("c")],["Git head changed",x=>x.head=sha("e")],["list incomplete",x=>x.incomplete=true],["case-folded sibling collision",x=>x.objects.dup={...x.objects.doc,id:"dup",name:"A"}]]){
+ for(const [n,change] of [["approval revoked",x=>x.approved=false],["workspace moved",x=>x.objects.ws.parents=["other"]],["ambiguous workspace root",x=>x.objects.other={...x.objects.ws,id:"other"}],["ambiguous novel root",x=>x.objects.other={...x.objects.novels,id:"other"}],["parent shared",x=>x.objects.parent.shared=true],["parent ACL changed",x=>x.deny="parent"],["source ACL changed",x=>x.deny="doc"],["source version changed",x=>x.objects.doc.version="2"],["source moved",x=>x.objects.doc.parents=["other"]],["source technical tag",x=>x.objects.doc.appProperties={novelV6Writer:"other"}],["Git blob changed",x=>x.entry.blob=sha("c")],["Git head changed",x=>x.head=sha("e")],["list incomplete",x=>x.incomplete=true],["case-folded sibling collision",x=>x.objects.dup={...x.objects.doc,id:"dup",name:"A"}]]){
   f=fixture();change(f);const r=fails(f.observe);ok(n+" blocks before bytes",r&&f.readDrive===0&&f.readGit===0);
  }
  f=fixture();delete f.objects.doc;f.r.drive=null;f.r.existingParentId="parent";o=f.observe();ok("proven empty existing parent yields absent without source read",o.d.state==="ABSENT"&&f.readDrive===0&&f.readGit===1);
