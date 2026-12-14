@@ -1,0 +1,185 @@
+/* Explicitly authorized, resumable isolated fixture bootstrap.
+ * One provider mutation per step. Never adopts arbitrary existing documents,
+ * never writes main, never installs a trigger. Owner must authorize the
+ * isolated request separately from the disabled runtime config.
+ */
+function createV6WorkspaceBootstrap(io,request,cfg){
+ const C=v6NativeCanonical,sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),same=(a,b)=>C(a)===C(b),F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document";
+ const mode="ISOLATED_VALIDATION_ONLY",repo="Secileya/Novel",writer=cfg?.writerId,root=cfg?.bindings?.transfer?.rootId,run=request?.runId;
+ const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
+ if(!id(writer)||!id(root)||cfg.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||request?.schema!==1||request.writerId!==writer||request.ownerApproved!==true||request.productionTarget!==false||request.mode!==mode||typeof run!=="string"||!/^[a-z0-9][a-z0-9-]{5,29}$/.test(run)||!same(Object.keys(request).sort(),["mode","ownerApproved","productionTarget","runId","schema","writerId"].sort()))throw Error("WORKSPACE_BOOTSTRAP_REQUEST");
+ const ref="validation/novel-v6-workspace-"+run,path="小說/測試/V6-fixture-"+run+".txt",name="V6-fixture-"+run,pin=io.digestText(C({request,cfg})),names=["V6_WORKSPACE_FIXTURE_"+run,"小說","測試",name];
+ if(!hash(pin))throw Error("WORKSPACE_BOOTSTRAP_PIN");
+ const protectedIds=new Set([root]);function protect(x){if(!x||typeof x!=="object")return;for(const [k,v] of Object.entries(x)){if(typeof v==="string"&&(/Id$/.test(k)||k==="id"))protectedIds.add(v);else if(v&&typeof v==="object")protect(v);}}protect(cfg);
+ function guard(){if(io.current()!==true||io.ready()!==true||io.noTriggers()!==true)throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");}
+ function owner(m){return m&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;}
+ function rootNow(){guard();const m=io.meta("root");if(!owner(m)||m.id!==root||m.mime!==F)throw Error("WORKSPACE_BOOTSTRAP_ROOT");}
+ function readState(){return io.readState();}
+ let s=readState();
+ function save(next){guard();if(!same(readState(),s))throw Error("WORKSPACE_BOOTSTRAP_STATE_CHANGED");io.writeState(next);if(!same(readState(),next))throw Error("WORKSPACE_BOOTSTRAP_STATE_READBACK");s=next;}
+ function key(i){return io.digestText(C(["WORKSPACE_FIXTURE_CREATE",pin,s.nonce,i]));}
+ function parent(i){return i===0?root:s.rows[i-1].id;}
+ function checkedList(p,n){const q=io.find(p,n);if(!q||q.complete!==true||!Array.isArray(q.items)||q.items.length>1)throw Error("WORKSPACE_BOOTSTRAP_NAME_COLLISION");return q.items;}
+ function exact(m,i){return owner(m)&&id(m.id)&&!protectedIds.has(m.id)&&m.name===names[i]&&m.mime===(i===3?DOC:F)&&same(m.parents,[parent(i)])&&m.appProperties?.novelV6WorkspaceBootstrap===key(i)&&m.appProperties?.novelV6Writer===writer&&io.ownerOnly(m.id)===true;}
+ function recheckRows(){
+  const seen=new Set(protectedIds);
+  for(let i=0;i<s.rows.length;i++){const r=s.rows[i],q=checkedList(parent(i),names[i]),m=io.meta(r.id);if(r.index!==i||r.key!==key(i)||seen.has(r.id)||q.length!==1||q[0].id!==r.id||!exact(m,i)||m.id!==r.id)throw Error("WORKSPACE_BOOTSTRAP_ROW_CHANGED");seen.add(r.id);}
+ }
+ function layout(){return s.rows.slice(0,3).map((r,i)=>({id:r.id,name:names[i]}));}
+ function fixtures(){return [{documentId:s.rows[3].id,name,path,profile:"DOC_TEXT_V1",mime:"text/plain",origin:"SYNTHETIC_BOOTSTRAP_ONLY"}];}
+ function seal(){return io.digestText(C({layout:layout(),fixtures:fixtures()}));}
+ function docRead(){
+  const x=io.readDocument(s.rows[3].id);
+  if(!x||!exact(x.meta,3)||x.meta.id!==s.rows[3].id||!ver(x.meta.version)||x.doc?.documentId!==x.meta.id||typeof x.doc.revisionId!=="string"||!x.doc.revisionId||!x.bytes||x.bytes.length>4096)throw Error("WORKSPACE_BOOTSTRAP_DOC_READBACK");return x;
+ }
+ function layoutComplete(){
+  for(let i=0;i<3;i++){const q=io.children(s.rows[i].id);if(!q||q.complete!==true||!Array.isArray(q.items)||q.items.length!==1||q.items[0].id!==s.rows[i+1].id||!exact(q.items[0],i+1))throw Error("WORKSPACE_BOOTSTRAP_EXTRA_CHILD");}
+ }
+ function validRef(r){return r&&r.ref==="refs/heads/"+ref&&r.object?.type==="commit"&&r.object.sha===s.base;}
+ function blankPlan(x){
+  const old=v6StrictUtf8(x.bytes);if(old!==""&&old!=="\n")return null;
+  const target=v6WorkspaceFixtureTexts()[0]+(old.endsWith("\n")?"\n":""),p=v6WorkspacePlainDocPlan(x.doc,x.bytes,io.encode(target),"DOC_TEXT_V1");
+  return p.status==="DOC_LITERAL_PATCH"&&p.body.requests.length===1&&p.body.requests[0].insertText?.text===v6WorkspaceFixtureTexts()[0]?{body:p.body,target,revision:x.doc.revisionId}:null;
+ }
+ function initial(x){
+  const t=v6StrictUtf8(x.bytes),alpha=v6WorkspaceFixtureTexts()[0],beta=v6WorkspaceFixtureTexts()[2];
+  if(t!==alpha&&t!==alpha+"\n")throw Error("WORKSPACE_BOOTSTRAP_INITIAL_BYTES");
+  const p=v6WorkspacePlainDocPlan(x.doc,x.bytes,io.encode(beta+(t.endsWith("\n")?"\n":"")),"DOC_TEXT_V1");
+  if(p.status!=="DOC_LITERAL_PATCH"||x.meta.appProperties?.novelV6WorkspaceFixture!==seal())throw Error("WORKSPACE_BOOTSTRAP_INITIAL_STRUCTURE");return io.digestBytes(x.bytes);
+ }
+ function step(){
+  rootNow();
+  if(!s){
+   if(io.readGrant()||io.readEvidence()||io.gitRef(ref)!==null||checkedList(root,names[0]).length)throw Error("WORKSPACE_BOOTSTRAP_PREEXISTING");
+   const base=io.mainHead(),nonce=io.nonce();if(!sha(base)||typeof nonce!=="string"||!/^[a-f0-9-]{16,64}$/.test(nonce)||io.pathAt(base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_GIT_BASE");
+   save({schema:1,pin,nonce,base,rows:[],pending:null,tagged:false,filled:null,refReady:false,ready:false});return out("WORKSPACE_BOOTSTRAP_PINNED");
+  }
+  if(s.schema!==1||s.pin!==pin||!sha(s.base)||!/^[a-f0-9-]{16,64}$/.test(s.nonce||"")||!Array.isArray(s.rows)||s.rows.length>4||typeof s.tagged!=="boolean"||typeof s.refReady!=="boolean"||typeof s.ready!=="boolean")throw Error("WORKSPACE_BOOTSTRAP_STATE");
+  recheckRows();
+  if(s.ready){
+   const g=io.readGrant(),e=io.readEvidence();if(!g||!e||g.binding?.fixtureSeal!==seal()||e.fixtureSeal!==seal()||g.binding?.ref!==ref||e.seal!==io.digestText(C({writerId:e.writerId,fixtureSeal:e.fixtureSeal,created:e.created})))throw Error("WORKSPACE_BOOTSTRAP_SEAL_LOST");
+   return out("WORKSPACE_BOOTSTRAP_ALREADY_READY",{fixtureCount:1});
+  }
+  if(s.rows.length<4){
+   const i=s.rows.length,k=key(i),p=parent(i),q=checkedList(p,names[i]),intent={kind:"CREATE",index:i,key:k,parentId:p};
+   if(s.pending&&!same(s.pending,intent))throw Error("WORKSPACE_BOOTSTRAP_PENDING_MISMATCH");
+   if(!s.pending){if(q.length)throw Error("WORKSPACE_BOOTSTRAP_PREEXISTING");save({...s,pending:intent});guard();if(checkedList(p,names[i]).length)throw Error("WORKSPACE_BOOTSTRAP_CREATE_RACE");const result=io.create({name:names[i],mimeType:i===3?DOC:F,parents:[p],appProperties:{novelV6WorkspaceBootstrap:k,novelV6Writer:writer}});if(!id(result?.id))throw Error("WORKSPACE_BOOTSTRAP_CREATE_RESPONSE");const after=checkedList(p,names[i]);if(after.length!==1||after[0].id!==result.id)throw Error("WORKSPACE_BOOTSTRAP_CREATE_READBACK");}
+   const found=checkedList(p,names[i]);if(!found.length)return out("WORKSPACE_BOOTSTRAP_UNCERTAIN_CREATE",{stage:i});
+   const m=io.meta(found[0].id);if(!exact(m,i)||s.rows.some(r=>r.id===m.id))throw Error("WORKSPACE_BOOTSTRAP_CREATED_IDENTITY");
+   save({...s,rows:[...s.rows,{index:i,key:k,id:m.id}],pending:null});return out("WORKSPACE_BOOTSTRAP_CREATED",{stage:i});
+  }
+  layoutComplete();
+  if(!s.tagged){
+   const x=docRead(),k=seal(),intent={kind:"TAG",key:k};
+   if(!blankPlan(x)||s.pending&&!same(s.pending,intent))throw Error("WORKSPACE_BOOTSTRAP_TAG_PRECONDITION");
+   if(!s.pending){if(x.meta.appProperties?.novelV6WorkspaceFixture!==undefined)throw Error("WORKSPACE_BOOTSTRAP_TAG_PREEXISTING");save({...s,pending:intent});guard();const z=docRead();if(z.meta.version!==x.meta.version||z.doc.revisionId!==x.doc.revisionId||!blankPlan(z))throw Error("WORKSPACE_BOOTSTRAP_TAG_RACE");io.tag(z.meta.id,{novelV6WorkspaceFixture:k,novelV6WorkspaceBootstrap:key(3),novelV6Writer:writer});}
+   const a=docRead();if(a.meta.appProperties?.novelV6WorkspaceFixture!==k||!blankPlan(a))return out("WORKSPACE_BOOTSTRAP_UNCERTAIN_TAG");
+   save({...s,tagged:true,pending:null});return out("WORKSPACE_BOOTSTRAP_TAGGED");
+  }
+  if(!s.filled){
+   const x=docRead();if(x.meta.appProperties?.novelV6WorkspaceFixture!==seal())throw Error("WORKSPACE_BOOTSTRAP_TAG_CHANGED");
+   if(!s.pending){
+    const p=blankPlan(x);if(!p)throw Error("WORKSPACE_BOOTSTRAP_FILL_PRECONDITION");
+    const intent={kind:"FILL",revision:p.revision,version:x.meta.version,targetSha256:io.digestText(p.target),patchSha256:io.digestText(C(p.body))};
+    save({...s,pending:intent});guard();const z=docRead(),q=blankPlan(z);if(!q||q.revision!==intent.revision||z.meta.version!==intent.version||io.digestText(C(q.body))!==intent.patchSha256)throw Error("WORKSPACE_BOOTSTRAP_FILL_RACE");
+    const result=io.fill(z.meta.id,q.body),revision=result?.writeControl?.requiredRevisionId;
+    if(result?.documentId!==z.meta.id||typeof revision!=="string"||!revision||revision===intent.revision)throw Error("WORKSPACE_BOOTSTRAP_FILL_RESPONSE");
+    save({...s,pending:{...intent,responseRevision:revision}});
+   }
+   if(s.pending.kind!=="FILL")throw Error("WORKSPACE_BOOTSTRAP_FILL_STATE");
+   if(!s.pending.responseRevision)return out("WORKSPACE_BOOTSTRAP_UNCERTAIN_FILL");
+   const a=docRead(),h=initial(a);if(a.doc.revisionId!==s.pending.responseRevision||h!==s.pending.targetSha256||a.meta.version===s.pending.version)throw Error("WORKSPACE_BOOTSTRAP_FILL_READBACK");
+   save({...s,filled:{initialVersion:a.meta.version,initialRevisionId:a.doc.revisionId,initialSha256:h},pending:null});return out("WORKSPACE_BOOTSTRAP_FILLED");
+  }
+  const x=docRead();if(x.meta.version!==s.filled.initialVersion||x.doc.revisionId!==s.filled.initialRevisionId||initial(x)!==s.filled.initialSha256)throw Error("WORKSPACE_BOOTSTRAP_INITIAL_CHANGED");
+  if(!s.refReady){
+   const r=io.gitRef(ref),intent={kind:"REF",base:s.base};
+   if(s.pending&&!same(s.pending,intent))throw Error("WORKSPACE_BOOTSTRAP_REF_STATE");
+   if(!s.pending){if(r!==null||io.pathAt(s.base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_PREEXISTING");save({...s,pending:intent});guard();if(io.gitRef(ref)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_RACE");const result=io.createRef(ref,s.base);if(!validRef(result))throw Error("WORKSPACE_BOOTSTRAP_REF_RESPONSE");}
+   const a=io.gitRef(ref);if(a===null)return out("WORKSPACE_BOOTSTRAP_UNCERTAIN_REF");if(!validRef(a)||io.pathAt(s.base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_CHANGED");
+   save({...s,refReady:true,pending:null});return out("WORKSPACE_BOOTSTRAP_REF_READY");
+  }
+  if(!validRef(io.gitRef(ref))||io.pathAt(s.base,path)!==null||s.pending)throw Error("WORKSPACE_BOOTSTRAP_REF_CHANGED");
+  const b={repository:repo,mode,productionTarget:false,writerId:writer,rootId:s.rows[0].id,ref,fixtureSeal:seal()},g={schema:2,ownerApproved:true,writerId:writer,mode,productionTarget:false,binding:b,layout:layout(),fixtures:fixtures(),fixtureDocumentIds:[x.meta.id],activePath:path};
+  const created=[{documentId:x.meta.id,name,parentId:parent(3),origin:"SYNTHETIC_BOOTSTRAP_ONLY",operationKey:key(3),...s.filled}],e={schema:1,writerId:writer,fixtureSeal:b.fixtureSeal,status:"CREATED_AND_READ_BACK",created,seal:io.digestText(C({writerId:writer,fixtureSeal:b.fixtureSeal,created}))};
+  // Reuse the actual fence on the exact intended grant before committing it.
+  const fence=createV6WorkspaceFixtureFence({...io,current:()=>io.current()&&io.ready(),list:io.children,bootstrapProof:(f,m)=>created.some(y=>y.documentId===f.documentId&&y.parentId===m.parents[0]&&y.name===m.name)},b,g,cfg);
+  fence.verify(fence.spec(path));guard();
+  const oldG=io.readGrant(),oldE=io.readEvidence();if(oldG&&!same(oldG,g)||oldE&&!same(oldE,e))throw Error("WORKSPACE_BOOTSTRAP_SEAL_CONFLICT");
+  io.writeSeal(g,e);if(!same(io.readGrant(),g)||!same(io.readEvidence(),e))throw Error("WORKSPACE_BOOTSTRAP_SEAL_READBACK");
+  save({...s,ready:true});return out("WORKSPACE_BOOTSTRAP_READY",{fixtureCount:1});
+ }
+ return {step};
+}
+
+// Live GAS adapter. Only the isolated request selects the exact new names.
+// No arbitrary external ID is accepted from the owner or exposed in results.
+function novelV6WorkspaceBootstrapStep(){
+ const props=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",STATE="NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE",GRANT="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",EVID="NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",cfgKey="NOVEL_V6_RUNTIME_CONFIG",invKey="NOVEL_RULE_INVENTORY_CONFIG",setupKey="NOVEL_V6_NATIVE_SETUP_PROGRESS",raw=props.getProperty(K),cfgRaw=props.getProperty(cfgKey),invRaw=props.getProperty(invKey),setupRaw=props.getProperty(setupKey),request=JSON.parse(raw||"null"),cfg=JSON.parse(cfgRaw||"null"),inv=JSON.parse(invRaw||"null"),setup=JSON.parse(setupRaw||"null"),writer=ScriptApp.getScriptId(),C=v6NativeCanonical;
+ const out=(status,extra={})=>({status,overall:"PARTIAL",activated:false,productionWritesAuthorized:false,...extra});
+ if(!request||!cfg||cfg.writerId!==writer||cfg.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_BOOTSTRAP_OWNER_SETUP_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_BOOTSTRAP_BUSY");
+ const retry="NOVEL_V6_WORKSPACE_BOOTSTRAP_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),x=>props.setProperty(retry,String(x)),{ms:75000,fetch:80,drive:160,blob:20});
+ novelV5ActiveBudget_=budget;
+ try{
+  const current=()=>props.getProperty(K)===raw&&props.getProperty(cfgKey)===cfgRaw&&props.getProperty(invKey)===invRaw&&props.getProperty(setupKey)===setupRaw;
+  const noTriggers=()=>ScriptApp.getProjectTriggers().length===0,bind=validateV6NativeBindings(cfg,inv,[],writer);
+  if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[bind.native,bind.evidence,cfg.bindings.transfer].some(x=>x.allowInitialize!==false))return out("WORKSPACE_BOOTSTRAP_PRIVATE_SETUP_REQUIRED");
+  const ready=()=>current()&&noTriggers(),read=k=>JSON.parse(props.getProperty(k)||"null"),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=a=>a.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bs)),digestText=s=>digestBytes(encode(s));
+  const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)",norm=m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true});
+  const call=fn=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");return budget.call("drive",fn);};
+  function meta(k){if(!id(k))throw Error("WORKSPACE_BOOTSTRAP_ID");return norm(call(()=>Drive.Files.get(k,{fields,supportsAllDrives:true})));}
+  function ownerOnly(k){if(!id(k))return false;const p=call(()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";}
+  function list(p,n){
+   if(!id(p)||n!==undefined&&(!["小說","測試","V6_WORKSPACE_FIXTURE_"+request.runId,"V6-fixture-"+request.runId].includes(n)))throw Error("WORKSPACE_BOOTSTRAP_LIST_SCOPE");
+   const q="'"+p+"' in parents and trashed=false"+(n===undefined?"":" and name='"+n+"'");let token=null,seen=new Set(),items=[];
+   for(let i=0;i<4;i++){const r=call(()=>Drive.Files.list({q,spaces:"drive",corpora:"user",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};seen.add(r.nextPageToken);token=r.nextPageToken;}
+   return {complete:false,items};
+  }
+  const gitHost="https://api.github.com/repos/Secileya/Novel",docsHost="https://docs.googleapis.com/v1/documents/",driveHost="https://www.googleapis.com/drive/v3/files/",branch="validation/novel-v6-workspace-"+request.runId;
+  function http(host,p,method,body,missing=false,bytes=false){
+   if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");const git=host===gitHost,token=git?props.getProperty("NOVEL_V6_GITHUB_TOKEN"):ScriptApp.getOAuthToken();if(!token)throw Error("WORKSPACE_BOOTSTRAP_AUTH");
+   const o={method,headers:{Authorization:"Bearer "+token,Accept:git?"application/vnd.github+json":"application/json"},muteHttpExceptions:true,followRedirects:false};if(git)o.headers["X-GitHub-Api-Version"]="2022-11-28";if(body!==undefined){o.contentType="application/json";o.payload=JSON.stringify(body);}
+   const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+p,o)),status=r.getResponseCode();if(status===404&&missing)return null;budget.http(status,r.getAllHeaders());if(status!==200&&status!==201)throw Error("WORKSPACE_BOOTSTRAP_HTTP_"+status);const b=r.getContent();if(b.length>16*1024*1024)throw Error("WORKSPACE_BOOTSTRAP_RESPONSE_SIZE");return bytes?b:JSON.parse(r.getContentText());
+  }
+  function gitGet(p){if(p!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}$/.test(p))throw Error("WORKSPACE_BOOTSTRAP_GIT_GET");return http(gitHost,p,"get");}
+  const git=createV6PinnedGit({repository:"Secileya/Novel",maxBytes:4096,get:v6ImmutableGitReadCache(gitGet),gitBytes:()=>{throw Error("WORKSPACE_BOOTSTRAP_GIT_BYTES_DENIED");},gitBlob:()=>null,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
+  function knownDoc(k){const s=read(STATE);if(!id(k)||s?.rows?.length!==4||s.rows[3].id!==k)throw Error("WORKSPACE_BOOTSTRAP_DOC_SCOPE");return k;}
+  function readDocument(k){knownDoc(k);const a=meta(k),d=http(docsHost,encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get"),bytes=http(driveHost,encodeURIComponent(k)+"/export?mimeType=text%2Fplain","get",undefined,false,true),z=meta(k);if(C(a)!==C(z)||!ownerOnly(k))throw Error("WORKSPACE_BOOTSTRAP_DOC_RACE");return {meta:z,doc:d,bytes};}
+  function create(m){const s=read(STATE),p=s?.pending;if(p?.kind!=="CREATE"||m.parents?.length!==1||m.parents[0]!==p.parentId||m.appProperties?.novelV6WorkspaceBootstrap!==p.key||m.appProperties?.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_CREATE_SCOPE");return call(()=>Drive.Files.create(m,null,{fields:"id"}));}
+  function tag(k,t){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="TAG"||t.novelV6WorkspaceFixture!==s.pending.key||t.novelV6WorkspaceBootstrap!==s.rows[3].key||t.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_TAG_SCOPE");return call(()=>Drive.Files.update({appProperties:t},k,null,{fields:"id"}));}
+  function fill(k,p){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="FILL"||p.writeControl?.requiredRevisionId!==s.pending.revision||digestText(C(p))!==s.pending.patchSha256||p.requests?.length!==1||p.requests[0].insertText?.text!==v6WorkspaceFixtureTexts()[0])throw Error("WORKSPACE_BOOTSTRAP_FILL_SCOPE");return http(docsHost,encodeURIComponent(k)+":batchUpdate","post",p);}
+  const io={current,ready,noTriggers,meta,ownerOnly,find:list,children:p=>list(p),digestBytes,digestText,encode,nonce:()=>Utilities.getUuid(),mainHead:git.head,pathAt:git.locate,gitRef:r=>{if(r!==branch)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/ref/heads/"+r,"get",undefined,true);},createRef:(r,base)=>{const s=read(STATE);if(r!==branch||s?.pending?.kind!=="REF"||s.base!==base||s.pending.base!==base)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/refs","post",{ref:"refs/heads/"+r,sha:base});},create,tag,fill,readDocument,readState:()=>read(STATE),writeState:s=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperty(STATE,JSON.stringify(s));},readGrant:()=>read(GRANT),readEvidence:()=>read(EVID),writeSeal:(g,e)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperties({[GRANT]:JSON.stringify(g),[EVID]:JSON.stringify(e)});}};
+  const result=createV6WorkspaceBootstrap(io,request,cfg).step();return {...result,logicalCalls:budget.counts()};
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_BOOTSTRAP_DEFERRED":"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
+ finally{novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+
+function testV6WorkspaceBootstrap(){
+ const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},C=v6NativeCanonical,hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},encode=s=>Array.from(s).map(c=>c.charCodeAt(0)),clone=x=>JSON.parse(JSON.stringify(x));
+ function fixture(){
+  const F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",request={schema:1,writerId:"writer",ownerApproved:true,productionTarget:false,mode:"ISOLATED_VALIDATION_ONLY",runId:"test-123"},cfg={writerId:"writer",isolated:true,enabled:false,publicWritesEnabled:false,bindings:{transfer:{rootId:"root",folderId:"transfer",journalFolderId:"journal"}}},base="a".repeat(40);
+  const f={state:null,grant:null,evidence:null,ref:null,objects:{root:{id:"root",mime:F,ownedByMe:true,shared:false,trashed:false}},calls:[],seq:0,trigger:false,current:true,ready:true,lose:null,existingPath:false,main:base};
+  const objects=f.objects,meta=k=>objects[k]&&clone(objects[k]),children=p=>({complete:true,items:Object.values(objects).filter(x=>x.parents?.[0]===p).map(clone)}),mutate=(kind,fn)=>{f.calls.push(kind);const r=fn();if(f.lose===kind){f.lose=null;throw Error("lost response");}return r;};
+  const doc=k=>{const m=meta(k),text=m.text+"\n",d={documentId:k,revisionId:m.revision,tabs:[{tabProperties:{tabId:"tab"},documentTab:{body:{content:[{startIndex:1,endIndex:1+text.length,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT"},elements:[{startIndex:1,endIndex:1+text.length,textRun:{content:text,textStyle:{}}}]}}]}}}]};return {meta:m,doc:d,bytes:encode(text)};};
+  const io={current:()=>f.current,ready:()=>f.ready,noTriggers:()=>!f.trigger,meta,ownerOnly:k=>!!objects[k]&&!objects[k].shared,children,find:(p,n)=>({...children(p),items:children(p).items.filter(x=>x.name===n)}),digestText:hash,digestBytes:bs=>hash(v6StrictUtf8(bs)),encode,nonce:()=>"01234567-89ab-cdef",mainHead:()=>f.main,pathAt:()=>f.existingPath?{blob:"x"}:null,gitRef:()=>clone(f.ref),createRef:(r,b)=>mutate("REF",()=>{f.ref={ref:"refs/heads/"+r,object:{type:"commit",sha:b}};return clone(f.ref);}),create:m=>mutate("CREATE",()=>{const id="f"+(++f.seq);objects[id]={...clone(m),id,mime:m.mimeType,ownedByMe:true,shared:false,trashed:false,version:"1",canDownload:true,...(m.mimeType===DOC?{text:"",revision:"r1"}:{})};return {id};}),tag:(k,t)=>mutate("TAG",()=>{objects[k].appProperties=clone(t);objects[k].version="2";}),fill:(k,p)=>mutate("FILL",()=>{if(p.writeControl.requiredRevisionId!==objects[k].revision)throw Error("CAS");objects[k].text=p.requests[0].insertText.text;objects[k].revision="r2";objects[k].version="3";return {documentId:k,writeControl:{requiredRevisionId:"r2"}};}),readDocument:doc,readState:()=>clone(f.state),writeState:s=>{f.state=clone(s);},readGrant:()=>clone(f.grant),readEvidence:()=>clone(f.evidence),writeSeal:(g,e)=>mutate("SEAL",()=>{f.grant=clone(g);f.evidence=clone(e);})};
+  f.step=()=>createV6WorkspaceBootstrap(io,request,cfg).step();f.advance=n=>{let r;for(let i=0;i<n;i++)r=f.step();return r;};f.io=io;f.request=request;f.cfg=cfg;return f;
+ }
+ const f=fixture();ok("pin does not mutate provider",f.step().status==="WORKSPACE_BOOTSTRAP_PINNED"&&f.calls.length===0);
+ for(let i=0;i<4;i++)ok("create exact fixture object "+i,f.step().status==="WORKSPACE_BOOTSTRAP_CREATED"&&f.calls.length===i+1);
+ ok("seal-tag exact document",f.step().status==="WORKSPACE_BOOTSTRAP_TAGGED");ok("revision-guarded seed",f.step().status==="WORKSPACE_BOOTSTRAP_FILLED");ok("create only validation ref",f.step().status==="WORKSPACE_BOOTSTRAP_REF_READY"&&f.ref.ref==="refs/heads/validation/novel-v6-workspace-test-123");
+ ok("owner grant and creation evidence",f.step().status==="WORKSPACE_BOOTSTRAP_READY"&&f.grant.schema===2&&f.evidence.status==="CREATED_AND_READ_BACK"&&f.evidence.created[0].documentId===f.grant.fixtureDocumentIds[0]);
+ const writes=f.calls.length;ok("idempotent completed bootstrap",f.step().status==="WORKSPACE_BOOTSTRAP_ALREADY_READY"&&f.calls.length===writes);
+ for(const [kind,n,expected] of [["CREATE",1,"WORKSPACE_BOOTSTRAP_CREATED"],["TAG",5,"WORKSPACE_BOOTSTRAP_TAGGED"],["REF",7,"WORKSPACE_BOOTSTRAP_REF_READY"],["SEAL",8,"WORKSPACE_BOOTSTRAP_READY"]]){const x=fixture();x.advance(n);x.lose=kind;ok("lost "+kind+" response",fails(x.step));const calls=x.calls.length;ok("recover "+kind+" without duplicate create",x.step().status===expected&&(kind==="SEAL"?x.calls.length===calls+1:x.calls.length===calls));}
+ const y=fixture();y.advance(6);y.lose="FILL";ok("lost Docs fill response recorded as uncertain",fails(y.step));const before=y.calls.length;ok("no blind reissue of uncertain Docs write",y.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_FILL"&&y.calls.length===before);
+ const z=fixture();z.step();z.current=false;ok("changed authorization no mutations",fails(z.step)&&z.calls.length===0);
+ const t=fixture();t.trigger=true;ok("active trigger refused",fails(t.step)&&t.calls.length===0);
+ const m=fixture();m.existingPath=true;ok("existing git path refused",fails(m.step)&&m.calls.length===0);
+ const a=fixture();a.objects.other={id:"other",name:"V6_WORKSPACE_FIXTURE_test-123",parents:["root"],mime:"application/vnd.google-apps.folder"};ok("preexisting folder never adopted",fails(a.step)&&a.calls.length===0);
+ const b=fixture();b.advance(2);b.objects.f1.shared=true;ok("changed folder permission holds",fails(b.step)&&b.calls.length===1);
+ const c=fixture();c.advance(5);c.objects.other={id:"other",name:"unexpected",parents:["f3"]};ok("unexpected fixture child prevents seed",fails(c.step)&&c.calls.length===4);
+ const d=fixture();d.advance(7);d.objects.f4.text="external edit";ok("changed seed before ref holds",fails(d.step)&&!d.ref);
+ const e=fixture();e.request.ownerApproved=false;ok("explicit owner approval required",fails(e.step)&&e.calls.length===0);
+ const g=fixture();g.advance(7);g.ref={ref:"refs/heads/validation/novel-v6-workspace-test-123",object:{type:"commit",sha:"b".repeat(40)}};ok("preexisting validation ref never overwritten",fails(g.step)&&g.calls.filter(x=>x==="REF").length===0);
+ return tests;
+}
