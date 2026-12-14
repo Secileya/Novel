@@ -46,11 +46,12 @@ function createV6Placement(){
   if(s.provider==="github"&&io.gitBlob(r.bytes)!==s.blob)throw Error("V6_GIT_BLOB_MISMATCH");
  }
  function verifiedDrive(io,b,s,loc){
+  if(typeof io.verifyReadParent==="function"&&io.verifyReadParent(s.path)!==loc.parentId)return null;
   const r=io.readDestination(loc.meta.id);
   if(!r||!r.meta||r.meta.id!==loc.meta.id||r.meta.version!==loc.meta.version||r.meta.mime!==s.mime)return null;
   if(!r.bytes||r.bytes.length!==s.bytes||io.digestBytes(r.bytes)!==s.sha256||io.gitBlob(r.bytes)!==s.blob)return null;
   const latest=locate(io,b,s.path);
-  if(latest.status!=="EXISTS"||latest.meta.id!==loc.meta.id||latest.meta.version!==r.meta.version||latest.parentId!==loc.parentId)return null;
+  if(latest.status!=="EXISTS"||latest.meta.id!==loc.meta.id||latest.meta.version!==r.meta.version||latest.parentId!==loc.parentId||typeof io.verifyReadParent==="function"&&io.verifyReadParent(s.path)!==latest.parentId)return null;
   return {provider:"drive",id:r.meta.id,version:r.meta.version,parentId:loc.parentId,path:s.path,sha256:s.sha256,bytes:s.bytes,blob:s.blob,destinationLocationVerified:true,destinationReadbackVerified:true};
  }
  // Drive v3 media updates have no verified compare-and-swap contract here.
@@ -159,7 +160,7 @@ function createV6Placement(){
    if(loc.status==="EXISTS"){
     const known=typeof io.mirrorPathKnown==="function"?io.mirrorPathKnown(s.path):null;
     if(known?.kind==="LEGACY_PATH_HINT"&&(known.objectId!==loc.meta.id||known.legacyBlob!==s.blob))return adoptLegacyAlias(io,b,s,ctrl,known,loc);
-    if(known?.kind==="MIRROR_PATH_OBSERVED"&&known.id!==loc.meta.id)return result("MIRROR_IDENTITY_REVIEW");
+    if(known?.kind==="MIRROR_PATH_OBSERVED"&&(known.id!==loc.meta.id||known.parentId&&known.parentId!==loc.parentId))return result("MIRROR_IDENTITY_REVIEW");
     if(!known){const key=intentKey(),j=io.getIntent(key);if(j&&(!validIntent(j,key)||!mirrorIntentOwns(io,b,j,loc)))return result("MIRROR_INTENT_IDENTITY_REVIEW");
      if(!j&&typeof io.mirrorPathHistory==="function"){const h=io.mirrorPathHistory(s.path);if(h?.kind==="LEGACY_MIRROR_INTENT"&&h.objectId!==loc.meta.id)return result("MIRROR_INTENT_IDENTITY_REVIEW");}}
     const receipt=loc.meta.mime===s.mime&&!loc.meta.mime.startsWith("application/vnd.google-apps.")?verifiedDrive(io,b,s,loc):null;
@@ -386,6 +387,8 @@ function runV6PlacementTests(make,scopeAuthority){
  test("legacy wrapper or different raw bytes held",()=>{let f=fixture();f.add("old","chap",[1]);f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});return E.gitToDrive(f.io,b,s).status==="LEGACY_RAW_OR_FORMAT_REVIEW"&&f.writes===0;});
  test("legacy source change during verification cannot record adoption",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"LEGACY_PATH_HINT",objectId:"old",legacyBlob:s.blob});let read=f.io.readDestination,n=0;f.io.readDestination=id=>{let x=read(id);f.current="e".repeat(40);return x;};f.io.rememberMirrorPath=()=>{n++;return true;};return E.gitToDrive(f.io,b,s).status==="LEGACY_ADOPTION_RECHECK_REQUIRED"&&n===0;});
  test("existing observed ID replacement held",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"MIRROR_PATH_OBSERVED",id:"other"});return E.gitToDrive(f.io,b,s).status==="MIRROR_IDENTITY_REVIEW"&&f.writes===0;});
+ test("observed file moved into replacement parent is held",()=>{let f=fixture();f.add("old","chap");f.io.mirrorPathKnown=()=>({kind:"MIRROR_PATH_OBSERVED",id:"old",parentId:"replaced"});return E.gitToDrive(f.io,b,s).status==="MIRROR_IDENTITY_REVIEW"&&f.writes===0;});
+ test("readback cannot accept a changed private ancestor",()=>{let f=fixture();f.add("old","chap");let n=0;f.io.verifyReadParent=()=>++n===1?"chap":"changed";return E.gitToDrive(f.io,b,s).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
  test("existing exact location reused",()=>{let f=fixture();f.add("old","chap");return E.gitToDrive(f.io,b,s).status==="CORRECT_LOCATION_VERIFIED"&&f.writes===0;});
  test("source advanced during existing readback",()=>{let f=fixture();f.add("old","chap");let read=f.io.readDestination;f.io.readDestination=id=>{let r=read(id);f.current="e".repeat(40);return r;};return E.gitToDrive(f.io,b,s).status==="HISTORICAL_VERSION_VERIFIED"&&f.writes===0;});
  test("conflict never overwritten",()=>{let f=fixture();f.add("old","chap",[1]);return E.gitToDrive(f.io,b,s).status==="CONFLICT_KEEP_BOTH"&&f.writes===0;});
