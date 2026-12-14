@@ -112,7 +112,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  const binding=io.digest(C(["WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...derived].sort()]));
  const planRows=Object.fromEntries(output),summary={};for(const r of output.values())summary[r.kind]=(summary[r.kind]||0)+1;
  const outside=Object.values(rows).filter(r=>live(r)&&r.mime!==F&&!visited.has(r.id)).length;
- return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
+ return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
 }
 function v6WorkspacePairDelta(S,prior,plan){
  const C=S.canonical,old=prior?.binding===plan.binding&&prior.policyPin===plan.policyPin?prior.rows||{}:{},next=plan.rows,ids=new Map(),newIds=new Map();
@@ -126,9 +126,9 @@ function publishV6WorkspacePairPlan(S,io,plan,guard){
  if(plan.status!=="WORKSPACE_PAIR_PLAN_PRIVATE_ONLY"||plan.publicationAuthorized!==false||plan.writes?.length!==0||!/^[a-f0-9]{64}$/.test(plan.binding||""))throw Error("WORKSPACE_PAIR_PLAN");
  const scope="v6_workspace_pair_plan",store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_PAIR_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
  if(prior&&prior.state.binding!==plan.binding)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
- const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles};
+ const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles};
  if(!guard())return {status:"WORKSPACE_PAIR_INPUT_CHANGED",publicationAuthorized:false};
- const same=prior&&Object.keys(header).every(k=>S.canonical(header[k])===S.canonical(prior.state[k]))&&!delta.changed&&!delta.withdrawn;
+ const same=prior&&Object.keys(header).every(k=>prior.state[k]!==undefined&&S.canonical(header[k])===S.canonical(prior.state[k]))&&!delta.changed&&!delta.withdrawn;
  if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows:plan.rows,receipts:{}}));
  return {status:same?"WORKSPACE_PAIR_PLAN_CURRENT":"WORKSPACE_PAIR_PLAN_SAVED",summary:plan.summary,delta,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,publicationAuthorized:false,executionAuthorized:false,sourceWrites:0};
 }

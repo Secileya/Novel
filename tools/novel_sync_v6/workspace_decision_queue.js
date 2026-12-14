@@ -1,0 +1,102 @@
+/* Private metadata-to-byte decision queue. No source mutation interface.
+ * A representation baseline is not evidence of native original fidelity.
+ * Withdrawn paths, scope changes and identity changes retain history.
+ */
+function v6WorkspaceQueueReconcile(S,io,catalog,prior,now){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),rows=Object.create(null);
+ if(!catalog||!H(catalog.binding)||!H(catalog.policyPin)||!sha(catalog.gitCommit)||!sha(catalog.gitRoot)||!Number.isSafeInteger(catalog.inventoryRevision)||!catalog.rows||!Number.isSafeInteger(now)||now<0||!id(catalog.workspaceRoot?.myDriveId)||!id(catalog.workspaceRoot?.workspaceId)||!id(catalog.workspaceRoot?.writeRootId)||new Set(Object.values(catalog.workspaceRoot)).size!==3)throw Error("WORKSPACE_QUEUE_CATALOG");
+ if(prior&&prior.binding!==catalog.binding)throw Error("WORKSPACE_QUEUE_ROOT_CHANGED");
+ const old=prior?.rows||{},policyChanged=!!prior&&prior.policyPin!==catalog.policyPin,ids=new Map();
+ for(const r of Object.values(old)){const k=r.baseline?.driveId||r.candidate?.drive?.id;if(k){if(!ids.has(k))ids.set(k,new Set());ids.get(k).add(r.path);}}
+ let changed=0,reused=0,withdrawn=0;
+ for(const [k,r] of Object.entries(catalog.rows)){
+  if(!H(k)||!r||!["REVIEW","FOLDER_CREATE_CANDIDATE","COMPARE_PINNED_BYTES","DRIVE_NEW_CANDIDATE","GIT_NEW_CANDIDATE"].includes(r.kind))throw Error("WORKSPACE_QUEUE_ROW");
+  if(r.kind==="REVIEW")continue;
+  if(typeof r.path!=="string"||!r.path.startsWith("小說/")||r.path.split("/").some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f]/.test(x))||k!==io.digest(C(["PATH",r.path,null,null])))throw Error("WORKSPACE_QUEUE_PATH");
+  const p=old[k],fingerprint=io.digest(C([catalog.policyPin,r]));
+  if(!H(fingerprint)||p&&p.path!==r.path)throw Error("WORKSPACE_QUEUE_FINGERPRINT");
+  if(!policyChanged&&p&&p.fingerprint===fingerprint&&p.status!=="WITHDRAWN_KEEP_HISTORY"){rows[k]=p;reused++;continue;}
+  const moved=r.drive?.id&&[...(ids.get(r.drive.id)||[])].some(x=>x!==r.path);
+  const scopeReview=policyChanged||p?.status==="SCOPE_REVIEW",identityReview=moved||p?.status==="IDENTITY_REVIEW"||p?.baseline&&(p.baseline.profile!==r.profile||r.drive&&r.drive.id!==p.baseline.driveId);
+  const status=scopeReview?"SCOPE_REVIEW":identityReview?"IDENTITY_REVIEW":r.kind==="FOLDER_CREATE_CANDIDATE"?"FOLDER_CANDIDATE":r.missingFolders?.length?"WAIT_PARENT":"QUEUED";
+  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now};changed++;
+ }
+ for(const [k,r] of Object.entries(old))if(!rows[k]){rows[k]=r.status==="WITHDRAWN_KEEP_HISTORY"?r:{...r,status:"WITHDRAWN_KEEP_HISTORY",reason:"NOT_IN_CURRENT_CATALOG_KEEP_HISTORY",nextAt:0};if(r.status!=="WITHDRAWN_KEEP_HISTORY")withdrawn++;}
+ return {rows,changed,reused,withdrawn};
+}
+function v6WorkspaceQueueObservation(S,io,catalog,row,obs){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),r=row.candidate,d=obs?.d,g=obs?.g,hold=reason=>({...row,status:"REVIEW",reason,nextAt:0});
+ if(!r||!d||!g||d.path!==r.path||g.path!==r.path||d.profile!==r.profile||g.profile!==r.profile||g.commit!==catalog.gitCommit)return hold("OBSERVATION_PIN_CHANGED");
+ for(const o of [d,g])if(o.verified!==true||!["PRESENT","ABSENT"].includes(o.state)||o.state==="PRESENT"&&(!o.bytes||!H(o.contentSha256)||io.digestBytes(o.bytes)!==o.contentSha256))return hold("OBSERVATION_BYTES_UNVERIFIED");
+ if(r.drive?(d.state!=="PRESENT"||d.id!==r.drive.id||d.version!==r.drive.version||d.parentId!==r.drive.parentId||d.name!==r.drive.name):d.state!=="ABSENT"||d.parentId!==r.existingParentId)return hold("DRIVE_METADATA_CHANGED");
+ if(r.git?(g.state!=="PRESENT"||g.blob!==r.git.blob||g.mode!==r.git.mode||g.bytes.length!==r.git.bytes):g.state!=="ABSENT")return hold("GIT_METADATA_CHANGED");
+ const clean=o=>{const x={...o};delete x.bytes;return x;},observation={drive:clean(d),git:clean(g),catalogRevision:catalog.revision,policyPin:catalog.policyPin,scope:"PRIVATE_REPRESENTATION_ONLY"};
+ const digest=io.digest(C(observation));if(!H(digest))throw Error("WORKSPACE_QUEUE_OBSERVATION_DIGEST");
+ const decision=createV6WorkspaceCore().decide({drive:d,git:g,baseline:row.baseline});let baseline=row.baseline,status="ACTION_CANDIDATE";
+ if(["NOOP","ESTABLISH_BASELINE","REFRESH_BASELINE"].includes(decision.action)&&d.state==="PRESENT"&&g.state==="PRESENT"&&d.contentSha256===g.contentSha256){
+  baseline={verified:true,driveId:d.id,driveVersion:d.version,path:r.path,profile:r.profile,contentSha256:d.contentSha256,gitBlob:g.blob};status="REPRESENTATION_EQUAL";
+ }else if(decision.action==="CONFLICT_KEEP_BOTH")status="CONFLICT_REVIEW";
+ else if(["DELETE_OR_MOVE_REVIEW","MOVE_REVIEW","HOLD","NOOP"].includes(decision.action))status="REVIEW";
+ return {...row,baseline,status,reason:decision.reason,nextAt:0,lastObservation:{...observation,digest,action:decision.action,nativePreservationRequired:r.profile!=="RAW_BYTES",productionWritesAuthorized:false}};
+}
+function runV6WorkspaceQueue(S,io,limit=2){
+ const C=S.canonical,scope="v6_workspace_decision_queue",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,...extra});
+ if(!Number.isSafeInteger(limit)||limit<1||limit>8)throw Error("WORKSPACE_QUEUE_LIMIT");
+ return io.lock(()=>{
+  const catalog=io.catalog(),now=io.now();
+  if(!catalog||!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");
+  const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current(catalog))throw Error("WORKSPACE_QUEUE_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.load(),prior=loaded?.state||null;
+  if(prior&&prior.binding!==catalog.binding)return out("WORKSPACE_QUEUE_ROOT_CHANGED");
+  const r=v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows,header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot};
+  const different=!prior||r.changed||r.withdrawn||Object.keys(header).some(k=>prior[k]===undefined||C(prior[k])!==C(header[k]));
+  const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
+  if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{}}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
+  if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
+  const jobs=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  if(!jobs.length)return out("WORKSPACE_QUEUE_IDLE",{counts:counts()});
+  let processed=0,revision=prior.revision;
+  for(const j of jobs){
+   if(!io.current(catalog)||!io.readApproved(catalog))return out("WORKSPACE_QUEUE_SCOPE_CHANGED",{processed,counts:counts()});
+   let n;try{n=v6WorkspaceQueueObservation(S,io,catalog,j,io.observe(catalog,j.candidate));}
+   catch(e){if(e?.v5Deferred)return out("WORKSPACE_QUEUE_DEFERRED",{processed,counts:counts()});const reason=io.classify(e),attempts=j.attempts+1;if(!reason||typeof reason.code!=="string"||!/^[A-Z0-9_]{1,100}$/.test(reason.code))throw Error("WORKSPACE_QUEUE_ERROR_CLASS");const retry=reason.retry===true&&attempts<4;n={...j,attempts,status:retry?"RETRY":"REVIEW",reason:reason.code,nextAt:retry?now+Math.min(3600000,60000*2**attempts):0};}
+   if(!io.current(catalog)||!io.readApproved(catalog))return out("WORKSPACE_QUEUE_SCOPE_CHANGED",{processed,counts:counts()});
+   store.transactionKeys(revision,[j.key],s=>{if(C(s.rows[j.key])!==C(j))throw Error("WORKSPACE_QUEUE_ROW_CAS");s.rows[j.key]=n;s.revision++;return s;});revision++;rows[j.key]=n;processed++;
+  }
+  return out("WORKSPACE_QUEUE_OBSERVED",{processed,counts:counts()});
+ });
+}
+function v6WorkspaceQueueReadGrant(S,digest,writer,catalog,grant){
+ if(!catalog?.workspaceRoot||!grant?.workspaceRoot)return false;
+ return grant.schema===1&&grant.writerId===writer&&grant.ownerApproved===true&&grant.mode==="PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY"&&grant.publicationAuthorized===false&&grant.binding===catalog.binding&&S.canonical(grant.workspaceRoot)===S.canonical(catalog.workspaceRoot)&&grant.seal===digest(S.canonical([writer,grant.mode,grant.binding,grant.workspaceRoot]));
+}
+function testV6WorkspaceDecisionQueue(S){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},C=S.canonical,hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),db=x=>hash(JSON.stringify(x)),path="小說/Test/a.txt",path2="小說/Test/b.txt",key=p=>hash(C(["PATH",p,null,null])),sha=x=>x.repeat(40);
+ function fixture(){
+  let f={now:1,approved:true,current:true,reads:0,seq:0,heads:new Map(),objects:new Map(),drive:"a",git:"a",fail:false,changeAfterRead:false};
+  const root={myDriveId:"root",workspaceId:"ws",writeRootId:"novels"},row={kind:"COMPARE_PINNED_BYTES",path,profile:"DOC_TEXT_V1",mime:"text/plain",drive:{id:"doc",version:"1",parentId:"parent",name:"a"},git:{blob:sha("a"),mode:"100644",bytes:1}};
+  f.cat={binding:hash("binding"),policyPin:hash("policy"),workspaceRoot:root,gitCommit:sha("b"),gitRoot:sha("c"),inventoryRevision:1,revision:1,rows:{[key(path)]:row}};
+  f.io={digest:hash,digestBytes:db,now:()=>f.now,catalog:()=>f.cat,current:()=>f.current,readApproved:()=>f.approved,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(k,v)=>{const id="j"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k),classify:()=>({code:"TEMPORARY_PROVIDER",retry:true}),observe:(cat,r)=>{
+   f.reads++;if(f.fail)throw Error("temporary");if(f.changeAfterRead)f.current=false;
+   const d=r.drive?{state:"PRESENT",verified:true,path:r.path,profile:r.profile,...r.drive,contentSha256:db(bytes(f.drive)),bytes:bytes(f.drive)}:{state:"ABSENT",verified:true,path:r.path,profile:r.profile,parentId:r.existingParentId};
+   const g=r.git?{state:"PRESENT",verified:true,path:r.path,profile:r.profile,commit:cat.gitCommit,blob:r.git.blob,mode:r.git.mode,contentSha256:db(bytes(f.git)),bytes:bytes(f.git)}:{state:"ABSENT",verified:true,path:r.path,profile:r.profile,commit:cat.gitCommit};return {d,g};}};
+  f.step=()=>runV6WorkspaceQueue(S,f.io,2);f.state=()=>S.build(f.io,"v6_workspace_decision_queue").load()?.state;f.row=()=>f.state().rows[key(path)];f.update=(d,g)=>{const r=f.cat.rows[key(path)];if(d!==null){f.drive=d;r.drive.version=String(+r.drive.version+1);}if(g!==null){f.git=g;r.git={...r.git,blob:sha("d"),bytes:g.length};}f.cat.revision++;f.cat.inventoryRevision++;f.cat.gitCommit=sha("e");};return f;
+ }
+ let f=fixture();ok("metadata queue persisted before content read",f.step().status==="WORKSPACE_QUEUE_RECONCILED"&&f.reads===0);
+ f.approved=false;ok("fixture approval not used as real-content permission",f.step().status==="WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED"&&f.reads===0);
+ f.approved=true;ok("exact two-side bytes establish representation baseline",f.step().status==="WORKSPACE_QUEUE_OBSERVED"&&f.row().status==="REPRESENTATION_EQUAL"&&f.row().baseline.contentSha256===db([97])&&f.row().lastObservation.nativePreservationRequired);
+ ok("stored row has hashes not source byte payload",!Object.hasOwn(f.row().lastObservation.drive,"bytes")&&!Object.hasOwn(f.row().lastObservation.git,"bytes"));
+ let reads=f.reads;ok("unchanged catalog never rereads completed rows",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);
+ f.cat.revision++;f.cat.gitCommit=sha("f");ok("unrelated Git head change retains unchanged per-path evidence",f.step().status==="WORKSPACE_QUEUE_RECONCILED"&&f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);
+ f.update(null,"b");f.step();f.step();ok("Git-only change produces G2D candidate with old baseline",f.row().lastObservation.action==="G2D_UPDATE_CANDIDATE"&&f.row().baseline.contentSha256===db([97]));
+ f.update("c",null);f.step();f.step();ok("both changed keep original baseline and conflict review",f.row().status==="CONFLICT_REVIEW"&&f.row().baseline.contentSha256===db([97]));
+ delete f.cat.rows[key(path)];f.cat.revision++;f.step();ok("withdrawn route retains history and baseline",f.row().status==="WITHDRAWN_KEEP_HISTORY"&&f.row().baseline);
+ f.cat.rows[key(path2)]={kind:"DRIVE_NEW_CANDIDATE",path:path2,profile:"DOC_TEXT_V1",mime:"text/plain",drive:{id:"doc",version:"3",parentId:"parent",name:"b"},git:null};f.cat.revision++;f.step();ok("same Drive ID at new path held rather than duplicate create",f.state().rows[key(path2)].status==="IDENTITY_REVIEW");
+ f=fixture();f.step();f.step();f.cat.policyPin=hash("revoked");f.cat.revision++;f.step();ok("policy change retains prior evidence but blocks action",f.row().status==="SCOPE_REVIEW"&&f.row().baseline&&f.step().status==="WORKSPACE_QUEUE_IDLE");f.update("b",null);f.step();ok("scope review survives later metadata changes",f.row().status==="SCOPE_REVIEW");
+ f=fixture();f.step();f.fail=true;f.step();ok("temporary failure retry persisted",f.row().status==="RETRY"&&f.row().attempts===1);reads=f.reads;ok("retry due time respected",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);f.now=f.row().nextAt;f.fail=false;f.step();ok("retry resumes after due time",f.row().status==="REPRESENTATION_EQUAL");
+ f=fixture();f.step();f.changeAfterRead=true;ok("scope revoked during read prevents receipt publication",f.step().status==="WORKSPACE_QUEUE_SCOPE_CHANGED"&&f.row().status==="QUEUED");
+ f=fixture();f.drive="xx";f.step();f.step();ok("different initial bytes never create common baseline",f.row().status==="CONFLICT_REVIEW"&&!f.row().baseline);
+ f=fixture();f.cat.rows[key(path)]={kind:"GIT_NEW_CANDIDATE",path,profile:"DOC_TEXT_V1",mime:"text/plain",drive:null,git:{blob:sha("a"),mode:"100644",bytes:1},existingParentId:null,missingFolders:["小說/Test"]};f.step();ok("missing parent not mistaken for proven absent file",f.row().status==="WAIT_PARENT"&&f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===0);
+ f=fixture();f.step();f.cat.binding=hash("different root");ok("root replacement never adopts old queue",f.step().status==="WORKSPACE_QUEUE_ROOT_CHANGED");
+ f=fixture();const grant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:f.cat.binding,workspaceRoot:f.cat.workspaceRoot};grant.seal=hash(C([grant.writerId,grant.mode,grant.binding,grant.workspaceRoot]));ok("explicit read-only grant pins root, never synthetic grant",v6WorkspaceQueueReadGrant(S,hash,"writer",f.cat,grant)&&!v6WorkspaceQueueReadGrant(S,hash,"writer",{...f.cat,binding:hash("other")},grant));
+ return a;
+}
