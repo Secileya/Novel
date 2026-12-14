@@ -487,6 +487,26 @@
             "browserPassed": true
           },
           "qualification": "Actual navigation and first/last volume headers at pinned CI checkout name the old master, while current source index includes the newer master. This is a stale generation, not just a failing V6 unit test. No production regeneration or main mutation attempted; do not bypass gate."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "FAMILY_FILE_DISPATCH_OFFLINE_RECOVERY_HARDENED_GENERATION_GATE_STILL_FAILS",
+          "ci": {
+            "sourceCommit": "be218f294399b8a8dcce03857bdf0a126cf62d8b",
+            "candidateSHA256": "45f99985d2a976db3ab0267a2df1358561a17ba57eb42f2d54fc32f657201027",
+            "run": 49203058807,
+            "offlineJob": 151364865949,
+            "familyJob": 151364866717,
+            "modules": 48,
+            "totalChecks": 2304,
+            "mirrorAdapterChecks": 40,
+            "productionHead": "8676b2d160f808923a656e63b0e579b6a32c8d52",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "Family-generation immutable file creation now has durable dispatch. First CI found pending-nav recovery regression; fixed before successful offline run. Production committed generation remains stale at CI checkout; no gate bypass or main write."
         }
       ]
     },
@@ -783,9 +803,9 @@
     {
       "id": "B09",
       "title": "Version safety",
-      "status": "IN_PROGRESS_FOLDER_DISPATCH_VERSION_SAFETY_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_PRIVATE_FILE_AND_FOLDER_DISPATCH_SAFETY_OFFLINE_VERIFIED",
       "closeWhen": "Test edit, conflict, move, delete, restore, same-name variant, lost write response, and resumed checkpoint; preserve originals, correct latest pointers and separate public authorization.",
-      "fixCommit": "ebded3bb2a230f6681333a9ef131e0827b6240a6",
+      "fixCommit": "be218f294399b8a8dcce03857bdf0a126cf62d8b",
       "evidence": [
         {
           "date": "2026-12-13",
@@ -896,6 +916,37 @@
             "browserPassed": true
           },
           "qualification": "Separate immutable reserve and dispatch persisted before provider create. Existing reserved IDs and writer/placement markers verified; old missing intent held, no production write. Existing ancestors now require journal lookups; actual GAS time and quota cost require B08 live verification. Complete edit/conflict/move/delete/restore/public authorization suite still needs live acceptance."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "PRIVATE_FILE_DISPATCH_AND_PENDING_NAV_RECOVERY_VERIFIED",
+          "commits": [
+            "85c86f052aa5739f67ebd903cc05620b557afe18",
+            "be218f294399b8a8dcce03857bdf0a126cf62d8b"
+          ],
+          "blob": "750734ab9842b5b0c1c6293f6d99f1688db24a2e",
+          "addedChecks": 4,
+          "localIntegratedAdapterChecks": 40,
+          "initialFailure": {
+            "run": 49202548736,
+            "reason": "family navigation lost response resumes only durable exact bytes; pending navigation verifier had not accepted the new intent protocol; fixed and rerun"
+          },
+          "ci": {
+            "sourceCommit": "be218f294399b8a8dcce03857bdf0a126cf62d8b",
+            "candidateSHA256": "45f99985d2a976db3ab0267a2df1358561a17ba57eb42f2d54fc32f657201027",
+            "run": 49203058807,
+            "offlineJob": 151364865949,
+            "familyJob": 151364866717,
+            "modules": 48,
+            "totalChecks": 2304,
+            "mirrorAdapterChecks": 40,
+            "productionHead": "8676b2d160f808923a656e63b0e579b6a32c8d52",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "Private project and immutable family generation create intents now persist a separate dispatch record. Missing previously dispatched files and old ambiguous intents are held; an existing reserved file must match durable identity and dispatch, then exact bytes and markers. No blind recreation after a lost response or deletion before receipt. The first CI exposed pending-navigation verification incompatibility; actual integrated journal tests and full second CI pass. Existing legacy complete objects still require exact readback; no live GAS or quota certification."
         }
       ]
     },
@@ -1093,7 +1144,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_68_EXACT_GAPS_248_ERROR_METADATA_6_RAW_AND_1_ARCHIVE_VERIFIED",
+      "status": "IN_PROGRESS_68_EXACT_GAPS_ALL_379_MAPPED_ERROR_LOCATIONS_REVIEWED_1616_CANDIDATES_TRIAGED",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1628,6 +1679,84 @@
           },
           "latestObservedMain": "71d8e798b6d48f4129f95a4a2647ebb1e632820e",
           "qualification": "Six real mapped files exactly match Git blob, size, provider SHA256, stable before/after metadata and immediate expected parent. Only three of those six also have fresh unique-name folder listing (one index has 21 names; two parent listings not done). One historical Main readback mismatch candidate and archived counterpart are byte-identical and match pinned Git archive; classification still required. 248 metadata observations are not 248 byte verifications. Full ancestry/version and non-atomic scope limits preserved. No V3 error or mapping mutation. 68 previous exact gaps remain mapping gaps, not V6 destination receipts."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "PINNED_ERROR_LOCATION_CENSUS_AND_CANDIDATE_EVIDENCE_TRIAGE",
+          "cacheHead": "b2b14e6a510ce4e9c8bdd16fe7a6efa75e49fd1a",
+          "cacheTree": "75d1889b8a7c4a5812e181b747450fbf5046cf42",
+          "stateUpdatedAt": "2026-12-14T02:47:44.152Z",
+          "pinned": {
+            "files": 5446,
+            "sameShaMappings": 5378,
+            "gaps": 68,
+            "errors": 380,
+            "candidates": 1616
+          },
+          "errorAudit": {
+            "newCompleteFolderListings": 91,
+            "newDirectItemsListed": 1081,
+            "cumulativeFoldersListed": 106,
+            "cumulativeItemsListed": 1855,
+            "newMappedErrorsObserved": 131,
+            "allMappedErrorsObserved": 379,
+            "allUniqueNameAndSizeMatches": 373,
+            "wrongParentMappedId": 3,
+            "sameNameReview": 3,
+            "unlistedMappedErrors": 0,
+            "nonPathErrors": 1,
+            "newRawObjects": 8,
+            "newRawBytes": 107244,
+            "newMappedExact": 4,
+            "cumulativeMappedExact": 10,
+            "newExactCorrectParentAlternates": 3,
+            "historicalVariantExact": 1,
+            "cumulativeRawObjects": 16,
+            "cumulativeRawBytes": 4385268,
+            "errorsCleared": 0,
+            "mappingWrites": 0,
+            "qualification": "Three mapped IDs reside under the separate legacy reading project, while distinct IDs in expected V3 raw project folder have identical raw bytes and Git blob. Actual ancestry checked to the reading database/root; not eligible for automatic alias adoption into isolated V6. One current SVG has another same-named different-byte historical edition whose blob matches the historical Git path. Other two name conflicts: family source index 21 copies and historical CURRENT.md 46 copies. Direct folder metadata not complete byte or ancestry verification. One candidate-only error remains separately classified."
+          },
+          "candidateAudit": {
+            "total": 1616,
+            "priorDirectSourceContentEvidence": 63,
+            "priorNativeTextExact": 47,
+            "priorRawExact": 16,
+            "historicalHashMatchOnly": 114,
+            "ambiguousHistoricalHashMatches": 9,
+            "noCurrentGitBlobForRecordedHash": 1439,
+            "newEngineeringArtifactsMatchedByIdAndNameInPrivateMaintenanceFolder": 77,
+            "remainingNoHashAfterSeparatingEngineeringArtifacts": 1362,
+            "earlierInventoryMetadataClasses": {
+              "readingHistoryOrReferenceReview": 1302,
+              "backupOrManagedMirrorHold": 108,
+              "maintenanceOrTransportHold": 92,
+              "mappedOrWatchedHistorical": 30,
+              "reviewedRoutePrivateRevalidation": 5,
+              "otherPrivateUnresolved": 2
+            },
+            "triageVersionStale": 2,
+            "formatMatchHistorical": 23,
+            "explicitPathExact": 2,
+            "qualification": "All candidates get evidence class, not semantic acceptance. 77 are own maintenance outputs observed in complete owner-only folder with exact IDs; keep accounted separately. No match in current Git tree is not proof of missing creative original. Prior 63 content observations remain historical only. No publication authority."
+          },
+          "privateEvidence": [
+            {
+              "name": "V6_B11_20261214_error_recheck_batch02_private.json",
+              "bytes": 148447,
+              "sha256": "cc276053447b41d530cb5dfec6940841879c9a720e757b2684b7a1cc66b29fdb",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true
+            },
+            {
+              "name": "V6_B11_20261214_candidate_triage_private.json",
+              "bytes": 1677852,
+              "sha256": "fc725a557cd6a1c8f303a338f1e577ec140cb7199d10e329063f992531689afc",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true
+            }
+          ],
+          "qualification": "Fixed earlier pinned snapshot; do not imply current main matches. 68 exact originals previously recovered, no V6 destination receipt. Source and original state unchanged. All historical mapped-error direct-parent positions reviewed; still need raw readback for remaining 369 mapped paths, full ancestor verification, source-scope/native representation, shared coverage, authorized placement and live GAS acceptance. No V3 mappings or errors cleared."
         }
       ]
     },
@@ -1772,7 +1901,7 @@
   "executionMode": {
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
-    "focus": "B11/B09/B04",
-    "next": "Reuse private 68 ZIP and 248 folder observations plus 6 mapped raw readbacks and one archived candidate. Prioritize 131 unlisted mapped errors across 91 remaining parents, with independent raw-byte verification, and 1616 source candidates; keep duplicate index review, no manual production mutation. B09 folder dispatch fix passed full offline regression but measure added journal lookup cost in live GAS. B10 actual navigation fix verified, do not repeat. B04 current committed generation declares obsolete master; keep gate failing until corrected by authorized generation process. Do not reinstall until offline blockers assessed; no release."
+    "focus": "B11/B09/B04/B12",
+    "next": "Reuse complete pinned 379-error folder census (373 metadata matches, 6 reviews), ten mapped raw receipts, three exact alternate copies, one exact historical variant and 1616 candidate classification. Do not restart listings or recovery ZIP. For remaining 369 mapped raw readbacks use bounded batches and prioritize high-impact source mismatches, source candidates with explicit routes, stale triage and same-name version histories. Separate verified engineering artifacts from creative coverage while counting them. Do not rebind V3 IDs, adopt across roots, delete variants or broaden mirror authority. B09 private/family dispatch fixed with integrated tests and CI; assess remaining ordinary mirror identity/ancestor and real latency. B04 generation remains stale and release blocked. Prepare actual isolated deployment acceptance only after offline blocker fixes; no production changes."
   }
 }
