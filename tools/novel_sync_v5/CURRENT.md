@@ -75,5 +75,15 @@
 
 **唯一最新下一動作（取代前節）：** 接入現有native preservation/format/placement/journal，完成新工作區共同表示的實際讀回及可寫雙向候選執行器，在隔離環境驗證新稿、同檔修改、衝突、CAS、中斷與不覆蓋；完成275搬移候選的相容導航、活動引用處理。正式遷移前的舊writer枚舉、實際部署讀回、停機排空、pending保全與重新釘定基線為硬閘門。現在不要求停止V3；不恢復舊S3，不未核准搬移、發布或切換。
 
+## 十、U1/U2 第四批：實際觸發器與停滯的 Full Delta（2026-12-14）
+
+- 作者控制台截圖確認此帳號4個時間觸發器：syncQuick 22:05:34、syncHourly 21:25:45、fullNovelSyncNow 21:35:55、syncNovelBothWays 22:06:11（台灣時間）。V5/V6不在此清單；V5 B作者確認未裝，A不再用，無需安裝B/Unified。V5測試資料夾16項、V5最後checkpoint 12/9 00:23，無持續新增跡象。不是其他帳號全域排程或執行成功證據。
+- 實際讀3份一致的Full Delta備份（13,250字元），只做Git→Drive不可變增量批次，每輪8檔、驗證收據後推游標，沒有反向寫Git。Drive根83項、5個AUTO批次，最新批次自11/25 18:36:40台灣時間未產生後續收據：38收據、37非空、000037.json為0-byte、無_COMPLETE。與舊R56只讀診斷一致；若部署與備份一致且游標37，會卡不可變收據衝突。未讀實際錯誤日誌或ScriptProperties。
+- 歷史105路徑恢復驗收清冊已重新核對固定Git樹，105/105 path/blob/mode/size匹配；31份原件所在兩個ZIP當前provider SHA256及大小皆與舊驗收一致。其餘沿用36舊固定原件及38 AUTO原件驗收，沒有重新下載所有105原件；不把恢復驗收當AUTO完成或後續全部差分驗收。
+- **作者現在可先移除且只移除 fullNovelSyncNow 的時間觸發器。** 它已長期停滯且不是雙向入庫；保留全部原件、收據、狀態、計畫及程式，不刪整個未命名專案、不修復或重啟淘汰的管線。其他三個暫留；尚未收到停用證據，不能記為已停。舊單向及V3狀態文件仍停於當日16:49/17:30台灣時間，較晚觸發時間不證明成功。
+- 上輪 [CI 49298267553](https://github.com/Secileya/Novel/actions/runs/49298267553) family job 151683398812與offline均已確認成功。最新開發交接 `a11968c5bf9f8cdaa7eef4ef89ae763dd8887d67`。
+
+**唯一最新下一動作：** 等待作者確認只停用Full Delta觸發器（不阻塞開發）；繼續既定V6工作區共同表示讀回、雙向候選執行器、CAS/journal及隔離驗證，完成活動引用與歷史相容入口。不要繼續修補舊Full Delta或重新安裝V5。正式遷移仍需所有舊writer實際停機排空、pending保全與新基線核驗；本輪未改執行碼、未搬移/刪除原稿、未停任何觸發器。
+
 ## 歷史證據（非現行待辦）
 前版 CURRENT 完整原文與全部舊進度固定於 [重構前 main CURRENT](https://github.com/Secileya/Novel/blob/e592267d2836de2d0e3ebcc3dbe16079a13679f4/tools/novel_sync_v5/CURRENT.md)；[重構前開發交接](https://github.com/Secileya/Novel/blob/874c8b483c22cada3ff26020ecdc59acf9cffc9c/tools/novel_sync_v6/HANDOFF_CURRENT.md) 及原台帳保留。舊施工指令不再生效，不刪 Git 歷史。
