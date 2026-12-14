@@ -527,6 +527,28 @@
             "browserPassed": true
           },
           "qualification": "Independent range reconstruction, static reading and desktop/mobile browser checks passed. Committed family generation bytes remain inconsistent with production master at actual CI checkout. Gate not bypassed; no production regeneration."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "GENERATION_GATE_STILL_FAILS_LATEST_CI",
+          "ci": {
+            "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
+            "candidateSHA256": "5cf4c5a27d77f097c06d59ece1f7ed2a8bde140a0be4c512eb6863db35222511",
+            "run": 49227934827,
+            "offlineJob": 151444697040,
+            "familyJob": 151444696740,
+            "modules": 48,
+            "totalChecks": 2339,
+            "mirrorAdapterChecks": 42,
+            "pinnedGitAdapterChecks": 17,
+            "immutableGitMetadataCacheChecks": 3,
+            "productionHead": "0cb09a3ba6312ae983420b9f9c2eeca338fa5de7",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "Actual production checkout fails committed generation bytes gate, independent real range, static reading and browser tests pass. No main generation mutation."
         }
       ]
     },
@@ -785,9 +807,9 @@
     {
       "id": "B08",
       "title": "Latency",
-      "status": "IN_PROGRESS_QUEUE_OBSERVATION_TELEMETRY_OFFLINE",
+      "status": "IN_PROGRESS_ONE_SHOT_PINNED_SOURCE_REUSE_OFFLINE_VERIFIED",
       "closeWhen": "Measure new/edit both directions through raw and index/volumes, including backlog and quota; set acceptable latency target before test, no five-minute trigger equivalence.",
-      "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
+      "fixCommit": "115ed22e7e0e88e2917f96cb7516f05973774e00",
       "evidence": [
         {
           "baseCommit": "ca333627ec5661ba7d1483e5ef743007e15e8444",
@@ -817,15 +839,47 @@
           "remaining": [
             "Source event time to verified current route and navigation under real backlog/quotas"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "status": "MIRROR_PINNED_SOURCE_SINGLE_DOWNLOAD_AND_CI_COVERAGE",
+          "commits": [
+            "3cef1261f5a6c5d277a43cd558562b166baf47bf",
+            "115ed22e7e0e88e2917f96cb7516f05973774e00",
+            "0b9f4fc26705e2704d20eb17147433bfcaa4631d"
+          ],
+          "blobs": {
+            "pinnedGit": "1ad90c5cbf3261b93c12e40f5017da1db3f31f18",
+            "runtime": "e65a67900e6d7ebd55e8775fd979e2ba13118ee7",
+            "verifier": "a93c08233da68995f550dbdb741a82a2769ac26c"
+          },
+          "ci": {
+            "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
+            "candidateSHA256": "5cf4c5a27d77f097c06d59ece1f7ed2a8bde140a0be4c512eb6863db35222511",
+            "run": 49227934827,
+            "offlineJob": 151444697040,
+            "familyJob": 151444696740,
+            "modules": 48,
+            "totalChecks": 2339,
+            "mirrorAdapterChecks": 42,
+            "pinnedGitAdapterChecks": 17,
+            "immutableGitMetadataCacheChecks": 3,
+            "productionHead": "0cb09a3ba6312ae983420b9f9c2eeca338fa5de7",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "Mirror runtime captures one bounded pinned blob and consumes only exact matching request once; verifies path, size, Git SHA1 and SHA256 again before use. All mutable head checks remain live. Different requests fetch independently; no cross-job persistent byte cache. Adapter tests prove one versus two source payload fetches and rejection on mutation, over-limit and changed pin. Previously omitted pinned Git test group now runs in full CI (17 adapter +3 immutable metadata checks; 5 new capture tests within 17). No live latency/UrlFetch reduction measured. V3 snapshot records 22 UrlFetch quota errors; live measurement still required."
         }
       ]
     },
     {
       "id": "B09",
       "title": "Version safety",
-      "status": "IN_PROGRESS_ORDINARY_ADJACENT_AND_PRIVATE_DISPATCH_ANCESTOR_SAFETY_OFFLINE_VERIFIED",
+      "status": "IN_PROGRESS_PRE_DISPATCH_RECOVERY_AND_CROSS_VERSION_IDENTITY_OFFLINE_VERIFIED",
       "closeWhen": "Test edit, conflict, move, delete, restore, same-name variant, lost write response, and resumed checkpoint; preserve originals, correct latest pointers and separate public authorization.",
-      "fixCommit": "21406c37a798d3b0fed9afa626ab97c871d7f0f5",
+      "fixCommit": "f8cc776b8e61fa94425d310c2ef52730a8fc2f8d",
       "evidence": [
         {
           "date": "2026-12-13",
@@ -1005,6 +1059,41 @@
             "browserPassed": true
           },
           "qualification": "Ordinary and adjacent version creates now persist immutable dispatch before provider call. Existing same-name replacement or missing marker is held, dispatched but absent objects not recreated, legacy missing ambiguous intent held, actual adapter independently checks dispatch and final grant. Existing managed ancestor identity validated on every media write and before/after receipt read; observed parent replacement held. Current conservative history guard may hold an ordinary reserved but not dispatched intent instead of attempting recreation; safe recovery still needs live review. Extra ancestor and journal reads require live quota/latency measurement. No production deployment or mutation."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "PRE_DISPATCH_RESUME_AND_MULTIPLE_HISTORICAL_IDENTITY_GUARD",
+          "commits": [
+            "110428b2b472aec984eb9c69002423c0a3e3bc3f",
+            "846daefc99a1ade9b5ba820cf83cf97abbc36be4",
+            "f8cc776b8e61fa94425d310c2ef52730a8fc2f8d"
+          ],
+          "blobs": {
+            "journal": "a9e545292c0ce50c1185fcd1169400da85adf99d",
+            "placement": "945df3d580a7702de1136743bff25af9a4ef1dbf",
+            "mirrorAdapter": "d5bac5f5231fdae98baef338b414ed9a5d104426"
+          },
+          "addedChecks": 6,
+          "focusedPlacementChecks": 81,
+          "integratedAdapterChecks": 42,
+          "ci": {
+            "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
+            "candidateSHA256": "5cf4c5a27d77f097c06d59ece1f7ed2a8bde140a0be4c512eb6863db35222511",
+            "run": 49227934827,
+            "offlineJob": 151444697040,
+            "familyJob": 151444696740,
+            "modules": 48,
+            "totalChecks": 2339,
+            "mirrorAdapterChecks": 42,
+            "pinnedGitAdapterChecks": 17,
+            "immutableGitMetadataCacheChecks": 3,
+            "productionHead": "0cb09a3ba6312ae983420b9f9c2eeca338fa5de7",
+            "familyGate": "GENERATION_BYTES_MISMATCH",
+            "rangePassed": true,
+            "staticReadingPassed": true,
+            "browserPassed": true
+          },
+          "qualification": "An exact single durable V2 reservation that was not dispatched can now safely resume after quota stop, reusing reserved ID. Any dispatch uncertainty remains held. All historical mirror claims must agree on identity and parent; exact bytes alone cannot bypass a missing ownership marker after Git advances. Adjacent version path history resolves its own ID, not the original ID. Observed parent binding immutable. Real adapter/journal restart regression includes interruption before dispatch. No production writes. Existing history fallback still scans immutable rows; performance remains to be measured."
         }
       ]
     },
@@ -1202,7 +1291,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_68_EXACT_GAPS_22_MAPPED_RAW_WITNESSES_5_ROUTE_SOURCES_REVALIDATED",
+      "status": "IN_PROGRESS_5489_PINNED_68_LEGACY_EXCLUDED_RECOVERED_21_ACTIVE_PENDING_28_RAW_WITNESSES",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -1892,6 +1981,79 @@
             }
           ],
           "qualification": "Legacy V3 raw content and location evidence, not isolated V6 receipts. Prior pinned gaps remain placement gaps. Ancestry observations after raw read are non-atomic; fresh unique-name listings match modified timestamps. Two native sources are concrete source differences preserved privately, not merged or published. All release blockers remain open."
+        },
+        {
+          "date": "2026-12-14",
+          "status": "FRESH_PINNED_LOCATION_INDEX_RECONCILIATION_SIX_RAW_AND_TWO_MAINTENANCE_CANDIDATES",
+          "cacheHead": "9cd31f38b3436832f209d8b75e9cee4bc41ce2db",
+          "cacheTree": "a142ae7c07f9306d6be6cc6f9fe40a49c17171cd",
+          "stateUpdatedAt": "2026-12-14T06:14:35.712Z",
+          "indexGeneratedAt": "2026-12-14T06:14:38.558Z",
+          "pinned": {
+            "files": 5489,
+            "sameShaMappings": 5400,
+            "gaps": 89,
+            "unmapped": 50,
+            "stale": 39,
+            "legacyIndexVerifiedDrive": 5255,
+            "legacyIndexExcluded": 213,
+            "legacyIndexExcludedAlreadyMapped": 145,
+            "legacyIndexExcludedExactRecoveredGap": 68,
+            "legacyIndexActivePending": 21,
+            "allIndexPathsAndBlobsMatch": true,
+            "indexVerifiedMappingIDsMatch": true,
+            "indexDuplicatePaths": 0,
+            "observedLaterMain": "9881bcdfbdba05000b35823ef50da8470ff8885e",
+            "mainAhead": 5,
+            "mainBehind": 0,
+            "mainChangedPaths": 5
+          },
+          "rawAudit": {
+            "newMappedRawExact": 6,
+            "newMappedRawBytes": 5554005,
+            "prior22StillSameMappedIDAndBlob": true,
+            "cumulativeMappedRawExact": 28,
+            "sameShaMappingErrors": 382,
+            "remainingMappedRaw": 354,
+            "mappingGapErrors": 2,
+            "nonCurrentGitPathErrors": 20,
+            "totalErrors": 404,
+            "driveChanged": 380,
+            "driveService": 1,
+            "mainReadbackMismatch": 1,
+            "urlfetchQuota": 22,
+            "candidates": 1623,
+            "newFullAncestorWitnesses": 0,
+            "errorsCleared": 0,
+            "mappingWrites": 0
+          },
+          "maintenanceAudit": {
+            "previousOtherPrivateUnresolved": 2,
+            "guideNativeTextRecordedHashMatchedAfterBOMRemoval": true,
+            "guideDocxCRCVerified": true,
+            "guideParagraphs": 123,
+            "generatedIndexSourceTreeCrosscheckPassed": true,
+            "generatedIndexChangedSinceRecordedHash": true,
+            "allPrivatelyPreserved": true
+          },
+          "privateEvidence": [
+            {
+              "name": "V6_B11_20261214_batch04_private_audit.json",
+              "bytes": 53769,
+              "sha256": "ad6382742a4d876964cecd71afb1889ea6e3b51164f409e40dc1b278c2319da5",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true
+            },
+            {
+              "name": "V6_B11_20261214_maintenance2_private.zip",
+              "bytes": 477013,
+              "sha256": "0311a796bbd849acd1fcf9dc445bda120c7da856b090934f92998876e6adbf13",
+              "ownerOnly": true,
+              "uploadChecksumVerified": true,
+              "archiveCRCVerified": true
+            }
+          ],
+          "qualification": "State, cache and generated location index separately observed, not an atomic snapshot; all 5489 paths and blob hashes agree. 68 historical exact-recovered gaps are labelled EXCLUDED_DERIVED_OR_HISTORY in current V3 index, not proof that V6 coverage or classification may exclude all. 21 active pending research paths have older-sized copies or are absent from observed primary folder. All six newly downloaded objects byte-match provider SHA256 and pinned Git blob, stable metadata and expected immediate parent; prior unique-name observations are not new full ancestry receipts. The two maintenance candidates are separately classified and privately preserved, not creative publication. No error cleared, no mapping rebound."
         }
       ]
     },
@@ -2036,7 +2198,7 @@
   "executionMode": {
     "date": "2026-12-14",
     "strategy": "Sequential closure with evidence reuse; focus on B11 inventory before switching workstreams. Freeze verified implementation unless a specific defect or dependency requires change. Track implementation, offline acceptance and actual cloud acceptance separately. Run appropriate automated regressions, do not restart completed manual evidence.",
-    "focus": "B11/B09/B04/B12",
-    "next": "Reuse pinned 379 mapped-error census and 22 exact mapped raw witnesses, including 12 new full V3 ancestry witnesses; 357 mapped raw paths remain. Reuse the five-source private preservation ZIP (3 exact raw routes, 2 native source differences) and separate source representations, do not repeat those exports unless metadata advances. Verify two remaining unresolved maintenance candidates and other historical hashes/format evidence; preserve any divergent native originals privately. B09 ordinary/adjacent/private/family/folder dispatch and managed ancestor checks pass full offline CI; assess latency and actual live isolated deployment before claiming acceptance. B04 committed generation remains stale; no gate bypass or main write. No V3 mapping change, version deletion or publication authority expansion."
+    "focus": "B08/B09/B11/B04/B12",
+    "next": "Reuse verified pinned snapshot 5489 paths and complete location index crosscheck. Distinguish 68 exact-recovered legacy-index exclusions from 21 active research pending; do not silently apply V3 exclusions to V6. Reuse 28 mapped raw witnesses; 354 same-SHA mapped error paths still need byte evidence, two error paths have mapping gaps, 20 other error keys. Two previous unresolved maintenance candidates classified/preserved; no repeat exports unless metadata advances. Review new 22 UrlFetch quota errors and stale source versions, current two divergent native sources preserved separately. B09 pre-dispatch restart and cross-version identity protections pass CI; history fallback cost still open. B08 pinned download once proved in mock with 20 pinned-adapter/cache checks newly in CI; live performance unknown. B04 real production generation gate remains blocked. Actual isolated GAS source deployment, trigger and readback required, no Apps Script connector action available in current tool set. Do not alter production, broaden authority, rebind V3 or delete versions."
   }
 }
