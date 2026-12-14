@@ -31,7 +31,7 @@ function rebuildV6WorkspaceQueueRoot(S,io){
   let held=0,tombstones=0;
   for(const [k,r] of Object.entries(rows)){
    const p=old.rows[k],identity=p&&(p.identityReviewRequired||p.baseline||p.candidate?.drive)||ids.has(r.candidate?.drive?.id);
-   if(identity){rows[k]={...r,identityReviewRequired:true,status:"IDENTITY_REVIEW",reason:"ROOT_REPLACEMENT_IDENTITY_REVIEW",historicalDriveIds:[...new Set([...history(p),...(ids.has(r.candidate?.drive?.id)?[r.candidate.drive.id]:[])])].sort(),nextAt:0};held++;}
+   if(identity){rows[k]={...r,identityReviewRequired:true,status:"IDENTITY_REVIEW",reason:"ROOT_REPLACEMENT_IDENTITY_REVIEW",historicalDriveIds:[...new Set([...history(p),...(ids.has(r.candidate?.drive?.id)?[r.candidate.drive.id]:[])])].sort(),identityPriorProfile:p?.baseline?.profile||p?.candidate?.profile||p?.identityPriorProfile||null,nextAt:0};held++;}
   }
   for(const [k,r] of Object.entries(old.rows))if(!rows[k]&&(r.baseline||r.candidate?.drive||r.identityReviewRequired)){
    rows[k]={...r,status:"WITHDRAWN_KEEP_HISTORY",identityReviewRequired:true,scopeReviewRequired:false,baseline:null,lastObservation:null,reason:"ROOT_REPLACEMENT_HISTORY_ONLY",historicalDriveIds:history(r),nextAt:0};tombstones++;

@@ -29,11 +29,11 @@ function reviewV6WorkspaceIdentities(S,io,limit=2){
    let observation=null,reason=null,status="HELD",attempts=(r.identityReviewEvidence?.fingerprint===r.fingerprint?r.identityReviewEvidence.attempts:0)||0,nextAt=0;
    if(crossPath)reason="IDENTITY_CROSS_PATH_HISTORY";
    else if(candidate.kind!=="COMPARE_PINNED_BYTES"||!id||!candidate.git||candidate.missingFolders?.length)reason="IDENTITY_BOTH_PRESENT_REQUIRED";
-   else if(r.baseline&&r.baseline.profile!==candidate.profile)reason="IDENTITY_PROFILE_CHANGE_REVIEW";
+   else if((r.baseline?.profile||r.identityPriorProfile)&&(r.baseline?.profile||r.identityPriorProfile)!==candidate.profile)reason="IDENTITY_PROFILE_CHANGE_REVIEW";
    else {
     try{
      // Deliberately remove previous common baseline for this computation only.
-     const o=io.observe(c,candidate),n=v6WorkspaceQueueObservation(S,io,c,{...r,baseline:null},o);
+     const o=io.observe(c,candidate),n=v6WorkspaceQueueObservation(S,io,c,{...r,baseline:null,lastObservation:null},o);
      observation=n.lastObservation&&n.lastObservation.catalogRevision===c.revision&&n.lastObservation.git.commit===c.gitCommit?n.lastObservation:null;
      if(n.status==="REPRESENTATION_EQUAL"&&n.baseline?.driveId===id&&n.baseline.verified===true&&observation&&H(observation.digest)&&observation.drive.contentSha256===observation.git.contentSha256){
       status="EQUAL_REOBSERVED";reason=null;
@@ -74,6 +74,7 @@ function testV6WorkspaceIdentityReview(S){
  f.c.rows[key(path)].drive.version="2";f.c.revision++;runV6WorkspaceQueue(S,f.io);f.same=true;ok("changed observation makes held row eligible again",f.step().approved===1&&f.row().baseline.driveVersion==="2");
  f=fixture();f.change(rows=>({...rows,[key(other)]:{...rows[key(path)],key:key(other),path:other,status:"WITHDRAWN_KEEP_HISTORY",historicalDriveIds:["newdoc"]}}));ok("cross-path historical identity never auto-adopted",f.step().held===1&&f.reads===0&&f.row().reason==="IDENTITY_CROSS_PATH_HISTORY");
  f=fixture();f.change(rows=>({...rows,[key(path)]:{...rows[key(path)],scopeReviewRequired:true}}));ok("scope latch is separate",f.step().status==="WORKSPACE_IDENTITY_IDLE"&&f.reads===0);
+ f=fixture();f.change(rows=>({...rows,[key(path)]:{...rows[key(path)],baseline:null,identityPriorProfile:"RAW_BYTES"}}));ok("root replacement cannot silently change previous profile",f.step().held===1&&f.reads===0&&f.row().reason==="IDENTITY_PROFILE_CHANGE_REVIEW");
  f=fixture();f.approved=false;ok("private read approval required",f.step().status==="WORKSPACE_IDENTITY_PRIVATE_GRANT_REQUIRED"&&!f.reads);
  f=fixture();f.race=true;ok("revocation during read leaves original identity latch",f.step().status==="WORKSPACE_IDENTITY_PIN_CHANGED"&&f.row().identityReviewRequired);
  f=fixture();f.fail=true;ok("provider error stays retry-latched",f.step().retry===1&&f.row().nextAt>f.now&&f.row().identityReviewRequired);ok("retry backoff enforced",f.step().status==="WORKSPACE_IDENTITY_IDLE"&&f.reads===1);f.now=f.row().nextAt;f.fail=false;ok("retry reopens only with fresh equality",f.step().approved===1);
