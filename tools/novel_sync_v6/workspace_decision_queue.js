@@ -50,7 +50,7 @@ function runV6WorkspaceQueue(S,io,limit=2){
   const r=v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows,header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot};
   const different=!prior||r.changed||r.withdrawn||Object.keys(header).some(k=>prior[k]===undefined||C(prior[k])!==C(header[k]));
   const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
-  if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{}}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
+  if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
   if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
   const jobs=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_QUEUE_IDLE",{counts:counts()});
@@ -63,6 +63,38 @@ function runV6WorkspaceQueue(S,io,limit=2){
    store.transactionKeys(revision,[j.key],s=>{if(C(s.rows[j.key])!==C(j))throw Error("WORKSPACE_QUEUE_ROW_CAS");s.rows[j.key]=n;s.revision++;return s;});revision++;rows[j.key]=n;processed++;
   }
   return out("WORKSPACE_QUEUE_OBSERVED",{processed,counts:counts()});
+ });
+}
+// A deliberate owner action reopens the current root/policy for private
+// observation only. It never clears an identity latch, selects a canonical
+// version, or grants a writer. Old manifests retain all previous observations.
+function approveV6WorkspaceQueuePolicy(S,io){
+ const C=S.canonical,scope="v6_workspace_decision_queue",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,...extra});
+ return io.lock(()=>{
+  const catalog=io.catalog(),current=()=>!!catalog&&io.current(catalog)&&io.readApproved(catalog);
+  if(!current())return out("WORKSPACE_QUEUE_POLICY_PRIVATE_GRANT_REQUIRED");
+  const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("WORKSPACE_QUEUE_POLICY_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.load(),s=loaded?.state;
+  if(!s||s.binding!==catalog.binding||s.policyPin!==catalog.policyPin||s.catalogRevision!==catalog.revision||s.catalogCommit!==catalog.gitCommit||s.catalogRoot!==catalog.gitRoot)return out("WORKSPACE_QUEUE_POLICY_RECONCILE_REQUIRED");
+  const now=io.now();if(!Number.isSafeInteger(now)||now<0)throw Error("WORKSPACE_QUEUE_POLICY_TIME");
+  const rows={...s.rows};let reopened=0,identityHeld=0,withdrawn=0,folderHeld=0,parentHeld=0;
+  for(const [k,r] of Object.entries(rows)){
+   if(!r.scopeReviewRequired&&r.status!=="SCOPE_REVIEW")continue;
+   const candidate=catalog.rows[k],identity=r.identityReviewRequired===true||r.status==="IDENTITY_REVIEW";
+   if(r.status==="WITHDRAWN_KEEP_HISTORY"){
+    if(candidate&&candidate.kind!=="REVIEW")throw Error("WORKSPACE_QUEUE_POLICY_WITHDRAWN_CHANGED");
+    rows[k]={...r,scopeReviewRequired:false,identityReviewRequired:identity};withdrawn++;continue;
+   }
+   if(!candidate||C(candidate)!==C(r.candidate)||r.fingerprint!==io.digest(C([catalog.policyPin,candidate])))throw Error("WORKSPACE_QUEUE_POLICY_CANDIDATE_CHANGED");
+   const status=identity?"IDENTITY_REVIEW":candidate.kind==="FOLDER_CREATE_CANDIDATE"?"FOLDER_CANDIDATE":candidate.missingFolders?.length?"WAIT_PARENT":"QUEUED";
+   if(status==="IDENTITY_REVIEW")identityHeld++;else if(status==="FOLDER_CANDIDATE")folderHeld++;else if(status==="WAIT_PARENT")parentHeld++;else reopened++;
+   rows[k]={...r,status,scopeReviewRequired:false,identityReviewRequired:identity,lastObservation:null,attempts:0,nextAt:status==="QUEUED"?now:0,reason:identity?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null};
+  }
+  const counts={reopened,identityHeld,withdrawn,folderHeld,parentHeld};
+  if(!Object.values(counts).some(Boolean))return out("WORKSPACE_QUEUE_POLICY_ALREADY_REVIEWED",counts);
+  if(!current())return out("WORKSPACE_QUEUE_POLICY_PIN_CHANGED");
+  const receipt={schema:1,binding:s.binding,policyPin:s.policyPin,catalogRevision:s.catalogRevision,catalogCommit:s.catalogCommit,reviewedAt:now,mode:"PRIVATE_REOBSERVATION_ONLY",productionWritesAuthorized:false,counts};
+  store.transaction(s.revision,old=>{if(C(old)!==C(s))throw Error("WORKSPACE_QUEUE_POLICY_STATE_CHANGED");return {...old,revision:s.revision+1,rows,policyReview:receipt};});
+  return out("WORKSPACE_QUEUE_POLICY_REOBSERVATION_QUEUED",counts);
  });
 }
 function v6WorkspaceQueueReadGrant(S,digest,writer,catalog,grant){
@@ -97,6 +129,18 @@ function testV6WorkspaceDecisionQueue(S){
  f=fixture();f.drive="xx";f.step();f.step();ok("different initial bytes never create common baseline",f.row().status==="CONFLICT_REVIEW"&&!f.row().baseline);
  f=fixture();f.cat.rows[key(path)]={kind:"GIT_NEW_CANDIDATE",path,profile:"DOC_TEXT_V1",mime:"text/plain",drive:null,git:{blob:sha("a"),mode:"100644",bytes:1},existingParentId:null,missingFolders:["小說/Test"]};f.step();ok("missing parent not mistaken for proven absent file",f.row().status==="WAIT_PARENT"&&f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===0);
  f=fixture();f.step();f.cat.binding=hash("different root");ok("root replacement never adopts old queue",f.step().status==="WORKSPACE_QUEUE_ROOT_CHANGED");
+ f=fixture();f.step();f.step();f.cat.policyPin=hash("reviewed-policy");f.cat.revision++;
+ ok("policy review requires current reconciled catalog",approveV6WorkspaceQueuePolicy(S,f.io).status==="WORKSPACE_QUEUE_POLICY_RECONCILE_REQUIRED");
+ f.step();f.approved=false;ok("policy review cannot grant private read",approveV6WorkspaceQueuePolicy(S,f.io).status==="WORKSPACE_QUEUE_POLICY_PRIVATE_GRANT_REQUIRED"&&f.row().scopeReviewRequired);
+ f.approved=true;const review=approveV6WorkspaceQueuePolicy(S,f.io);ok("explicit root policy review requeues old equal rows but never writes",review.reopened===1&&review.sourceWrites===0&&!review.productionWritesAuthorized&&f.row().status==="QUEUED"&&f.row().lastObservation===null&&f.row().baseline);
+ ok("repeat approval is idempotent",approveV6WorkspaceQueuePolicy(S,f.io).status==="WORKSPACE_QUEUE_POLICY_ALREADY_REVIEWED");
+ f.step();ok("new live observations required after review",f.row().status==="REPRESENTATION_EQUAL"&&f.row().lastObservation.policyPin===f.cat.policyPin);
+ f.cat.revision++;f.step();ok("review receipt retained across same policy catalog refresh",f.state().policyReview.policyPin===f.cat.policyPin);
+ f.cat.policyPin=hash("third-policy");f.cat.revision++;f.cat.rows[key(path)].drive.id="replacement";f.step();ok("combined policy and identity hold recorded",f.row().scopeReviewRequired&&f.row().identityReviewRequired);
+ const both=approveV6WorkspaceQueuePolicy(S,f.io);ok("policy approval cannot clear identity latch",both.identityHeld===1&&f.row().status==="IDENTITY_REVIEW"&&f.row().identityReviewRequired&&!f.row().scopeReviewRequired&&!f.row().lastObservation);
+ f=fixture();f.step();f.step();f.cat.policyPin=hash("review-withdrawn");f.cat.revision++;const gone=f.cat.rows[key(path)];delete f.cat.rows[key(path)];f.step();ok("withdrawn history can clear scope latch only",approveV6WorkspaceQueuePolicy(S,f.io).withdrawn===1&&f.row().status==="WITHDRAWN_KEEP_HISTORY"&&f.row().baseline);
+ f.cat.rows[key(path)]=gone;f.cat.revision++;f.step();ok("reappearing reviewed scope still queued for fresh read",f.row().status==="QUEUED"&&f.row().baseline);f.step();ok("reappearance observed normally",f.row().status==="REPRESENTATION_EQUAL");
+ f=fixture();f.step();f.cat.policyPin=hash("changed-during-review");f.cat.revision++;f.step();const set=f.io.setHead;f.io.put=(k,v)=>{f.current=false;const id="j"+(++f.seq);f.objects.set(id,v);return id;};let stopped=false;try{approveV6WorkspaceQueuePolicy(S,f.io);}catch(_){stopped=true;}ok("revocation during batch commit leaves prior scope latch",stopped&&f.row().scopeReviewRequired);
  f=fixture();const grant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:f.cat.binding,workspaceRoot:f.cat.workspaceRoot};grant.seal=hash(C([grant.writerId,grant.mode,grant.binding,grant.workspaceRoot]));ok("explicit read-only grant pins root, never synthetic grant",v6WorkspaceQueueReadGrant(S,hash,"writer",f.cat,grant)&&!v6WorkspaceQueueReadGrant(S,hash,"writer",{...f.cat,binding:hash("other")},grant));
  return a;
 }
@@ -178,6 +222,7 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
 }
 function novelV6AuthorizeWorkspacePrivateRead(){return novelV6WorkspaceQueueContext_(null,true);}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
+function novelV6ReviewWorkspacePolicyForPrivateRead(){return novelV6WorkspaceQueueContext_((S,io)=>approveV6WorkspaceQueuePolicy(S,io));}
 
 function testV6WorkspaceQueueReader(){
  const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},fails=f=>{try{f();return false}catch(_){return true}},sha=x=>x.repeat(40),hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},db=x=>hash(JSON.stringify(x)),F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document";

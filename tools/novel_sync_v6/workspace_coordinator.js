@@ -2,6 +2,7 @@
  * authoritative. The small lease/cursor contains no source IDs or payloads.
  * No legacy route refresh, writer, trigger, publication or automatic grant.
  */
+function v6WorkspaceCoordinatorNeedsInventory(r){return ["V6_CLAIM_SNAPSHOT_CHANGED","V6_CLAIM_LEDGER_MISSING","V6_CLAIM_FRESHNESS_INPUT","V6_CLAIM_INVENTORY_ADVANCED","V6_CLAIM_CHANGES_DEFERRED","V6_CLAIM_CHANGES_UNVERIFIED","V6_CLAIM_CHANGE_CURSOR","V6_CLAIM_CHANGE_TERMINAL"].includes(r?.reason);}
 function v6WorkspaceCoordinatorTransition(s,r){
  const stage=s.stage,status=r?.status,stay={stage,sharedPhase:s.sharedPhase},go=stage=>({stage,sharedPhase:"DRAIN"});
  if(typeof status!=="string"||!/^[A-Z][A-Z0-9_]{0,99}$/.test(status))throw Error("WORKSPACE_COORDINATOR_RESULT");
@@ -18,7 +19,7 @@ function v6WorkspaceCoordinatorTransition(s,r){
  if(stage==="VISIBLE"&&["VISIBLE_PAGE_RECORDED","VISIBLE_CURSOR_OBSERVED"].includes(status)&&r.visibleProgress?.snapshotObserved===true)return go("PAIR");
  if(stage==="PAIR"){
   if(["WORKSPACE_PAIR_PLAN_CURRENT","WORKSPACE_PAIR_PLAN_SAVED"].includes(status))return go("EXCEPTION");
-  if(status==="WORKSPACE_PAIR_INPUT_CHANGED"||status==="HOLD"&&r.reason==="FRESH_INVENTORY_AND_GIT_PIN_REQUIRED"||status==="WORKSPACE_PAIR_REVIEW_REQUIRED"&&/^V6_CLAIM_(?:SNAPSHOT_CHANGED|STALE|LEDGER_MISSING|CHANGES_PENDING|NOT_FRESH|CHANGE_)/.test(r.reason||""))return go("USER");
+  if(status==="WORKSPACE_PAIR_INPUT_CHANGED"||status==="HOLD"&&r.reason==="FRESH_INVENTORY_AND_GIT_PIN_REQUIRED"||status==="WORKSPACE_PAIR_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
  }
  if(stage==="EXCEPTION"){
   if(["WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE","WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_PARTIAL"].includes(status))return r.directPairMetadataCurrent===true?go("QUEUE"):go("USER");
@@ -26,7 +27,7 @@ function v6WorkspaceCoordinatorTransition(s,r){
  }
  if(stage==="QUEUE"){
   if(["WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_QUEUE_CATALOG_STALE","WORKSPACE_QUEUE_SCOPE_CHANGED","WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED","WORKSPACE_QUEUE_IDLE"].includes(status))return go("USER");
-  if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&/^V6_CLAIM_/.test(r.reason||""))return go("USER");
+  if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
  }
  return stay;
 }
@@ -50,13 +51,11 @@ function runV6WorkspaceCoordinator(io){
  const claim=selected.claim,stage=claim.stage;
  let result,transition,failed=false;
  try{
-  if(!io.current(pin))return out("WORKSPACE_COORDINATOR_CONTROL_CHANGED");
-  result=io.step(stage);transition=v6WorkspaceCoordinatorTransition(claim,result);
+  // No outer lock during a child: every child owns its own ScriptLock.
+  // Even a pre-dispatch revocation goes through lease settlement.
+  result=io.current(pin)?io.step(stage):{status:"WORKSPACE_COORDINATOR_CONTROL_CHANGED"};
+  transition=v6WorkspaceCoordinatorTransition(claim,result);
  }catch(e){failed=true;result={status:e?.v5Deferred?"WORKSPACE_COORDINATOR_CHILD_DEFERRED":"WORKSPACE_COORDINATOR_CHILD_REVIEW",retryAt:Number(e?.retryAt)||0};transition={stage,sharedPhase:claim.sharedPhase};}
- finally{
-  // No outer lock during a child: every existing child owns its own ScriptLock.
-  // A stale invocation may not settle a replacement lease or changed control.
- }
  return io.atomic(()=>{
   const s=io.read();if(!valid(s)||s.revision!==claim.revision||s.lease?.id!==nonce||s.pin!==pin)return out("WORKSPACE_COORDINATOR_LEASE_CHANGED");
   if(!io.current(pin)){io.write({...s,revision:s.revision+1,lease:null});return out("WORKSPACE_COORDINATOR_CONTROL_CHANGED");}
@@ -127,6 +126,9 @@ function testV6WorkspaceCoordinator(){
  f=fixture();f.hook=()=>{throw Object.assign(Error("private"),{v5Deferred:true,retryAt:1000});};ok("deferred child no advance and durable cooldown",f.run().retryAt===1000&&f.state.stage==="USER"&&f.run().status==="WORKSPACE_COORDINATOR_COOLDOWN");
  f=fixture();f.run();f.state.stage="EXCEPTION";ok("stale pair snapshot returns to user",f.run({status:"WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE",directPairMetadataCurrent:false}).nextStage==="USER");
  f=fixture();f.run();f.state.stage="QUEUE";ok("changed main or inventory returns to census",f.run({status:"WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"}).nextStage==="USER");
+ f=fixture();f.run();f.state.stage="PAIR";ok("actual claim freshness error re-enters metadata",f.run({status:"WORKSPACE_PAIR_REVIEW_REQUIRED",reason:"V6_CLAIM_INVENTORY_ADVANCED"}).nextStage==="USER");
+ f=fixture();f.run();f.state.stage="QUEUE";ok("claim permission error does not endlessly restart inventory",f.run({status:"WORKSPACE_QUEUE_REVIEW_REQUIRED",reason:"V6_CLAIM_PRIVATE_INVENTORY"}).nextStage==="QUEUE");
+ f=fixture();const write=f.io.write;f.io.write=s=>{write(s);if(s.lease)f.active=false;};ok("revocation before dispatch releases lease without provider",f.run().status==="WORKSPACE_COORDINATOR_CONTROL_CHANGED"&&!f.state.lease&&!f.events.length);
  f=fixture();f.run();f.state.stage="PAIR";ok("unknown hold not treated as progress",f.run({status:"HOLD",reason:"WORKSPACE_ROOT_UNPROVEN"}).nextStage==="PAIR");
  return checks;
 }
