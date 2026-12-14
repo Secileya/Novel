@@ -62,7 +62,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  tests.readingPagePlan10="testV6ReadingPagePlan10()";tests.privatePagedReading10="testV6PrivatePagedReading10("+S+")";tests.realHeading10="testV6RealHeading10()";tests.familyCapacity04="testV6FamilyCapacity04()";tests.workLatency08="testV6WorkLatency08()";tests.privateProjectPath09="testV6PrivateProjectPath09()";tests.systemNoticePrerequisites06="testV6SystemNoticePrerequisites06()";
  if(modules.includes("novel_sync_v6/workspace_sync_core.js"))tests.workspaceTransition="testV6WorkspaceTransition()";
  if(modules.includes("novel_sync_v6/workspace_provider.js")){tests.workspaceProvider="testV6WorkspaceProvider()";tests.workspaceNativeWitness="testV6WorkspaceNativeWitness("+S+")";tests.workspaceProviderComposition="testV6WorkspaceProviderComposition("+S+")";}
- if(modules.includes("novel_sync_v6/workspace_bootstrap.js")){tests.workspaceBootstrap="testV6WorkspaceBootstrap()";tests.workspaceInitialize="testV6WorkspaceInitialize()";}
+ if(modules.includes("novel_sync_v6/workspace_bootstrap.js")){tests.workspaceBootstrap="testV6WorkspaceBootstrap()";tests.workspaceInitialize="testV6WorkspaceInitialize()";tests.workspaceAuthorize="testV6AuthorizeWorkspaceBootstrap()";}
  if(modules.includes("novel_sync_v6/workspace_fixture.js")){tests.workspaceFixtureFence="testV6WorkspaceFixtureFence()";tests.workspaceFixtureStage="testV6WorkspaceFixtureRunStage()";}
  if(modules.includes("novel_sync_v6/workspace_exchange.js"))tests.workspaceExchange="testV6WorkspaceExchange("+S+")";
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};

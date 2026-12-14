@@ -271,3 +271,53 @@ function testV6WorkspaceInitialize(){
  ok("extra request data not accepted",!v6WorkspaceBootstrapRequestValid({...r,documentId:"external"},"writer"));
  return out;
 }
+
+
+// Explicit final-owner entrypoint, not invoked by the scheduler or install
+// package. No manually supplied script/folder/document IDs. A revoked or
+// incomplete prior run is held instead of being silently replaced.
+function v6AuthorizeWorkspaceBootstrap(io){
+ const C=v6NativeCanonical,out=status=>({status,activated:false,productionWritesAuthorized:false,overall:"PARTIAL"});
+ if(!io.idle()||!io.tokenPresent()||!io.privateContext())return out("WORKSPACE_AUTHORIZATION_SETUP_REQUIRED");
+ const writer=io.writer(),old=io.readRequest();
+ if(old!==null)return out(v6WorkspaceBootstrapRequestValid(old,writer)?"WORKSPACE_AUTHORIZATION_ALREADY_RECORDED":"WORKSPACE_AUTHORIZATION_EXISTING_REQUEST_REVIEW");
+ if(io.hasPriorFixture())return out("WORKSPACE_AUTHORIZATION_PRIOR_RUN_REVIEW");
+ const r={schema:1,writerId:writer,mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,ownerApproved:true,runId:io.runId()};
+ if(!v6WorkspaceBootstrapRequestValid(r,writer)||!io.idle()||!io.privateContext()||io.readRequest()!==null||io.hasPriorFixture())return out("WORKSPACE_AUTHORIZATION_CHANGED");
+ io.writeRequest(r);
+ if(C(io.readRequest())!==C(r))throw Error("WORKSPACE_AUTHORIZATION_READBACK");
+ return out("WORKSPACE_AUTHORIZATION_RECORDED");
+}
+// The owner runs this only in the dedicated paused candidate script after
+// supplying its repo token. All subsequent resumes use the same checkpoint.
+function novelV6AuthorizeAndInitializeWorkspace(){
+ const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",writer=ScriptApp.getScriptId(),read=k=>JSON.parse(p.getProperty(k)||"null"),idle=()=>!novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+ const out=status=>({status,overall:"PARTIAL",activated:false,productionWritesAuthorized:false});
+ if(!idle())return out("WORKSPACE_AUTHORIZATION_SETUP_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_AUTHORIZATION_BUSY");
+ let auth;
+ try{
+  const privateContext=()=>{
+   const st=read("NOVEL_V6_INSTALL_STATE"),cfg=read("NOVEL_V6_RUNTIME_CONFIG");
+   if(!st)return !cfg&&v6InstallFreshPropertyNames(Object.keys(p.getProperties()),"NOVEL_V6_INSTALL_RETRY",true);
+   if(st.writer!==writer||st.schema!==1||!["LAYOUT","BASE","NATIVE","READING","READY"].includes(st.phase)||p.getProperty("NOVEL_V6_PRIVATE_CONTROL_ACTIVE")||p.getProperty("NOVEL_V6_PRIVATE_CONTROL_PENDING"))return false;
+   return !cfg&&st.phase==="LAYOUT"||cfg?.writerId===writer&&cfg.isolated===true&&cfg.enabled===false&&cfg.publicWritesEnabled===false&&cfg.scheduleApproved===false;
+  };
+  auth=v6AuthorizeWorkspaceBootstrap({idle,privateContext,tokenPresent:()=>!!p.getProperty("NOVEL_V6_GITHUB_TOKEN"),writer:()=>writer,readRequest:()=>read(K),writeRequest:r=>p.setProperty(K,JSON.stringify(r)),runId:()=>Utilities.getUuid().replace(/-/g,"").toLowerCase().slice(0,20),hasPriorFixture:()=>["NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER"].some(k=>p.getProperty(k)!==null)});
+ }catch(e){return out("WORKSPACE_AUTHORIZATION_REVIEW_REQUIRED");}
+ finally{lock.releaseLock();}
+ if(!["WORKSPACE_AUTHORIZATION_RECORDED","WORKSPACE_AUTHORIZATION_ALREADY_RECORDED"].includes(auth.status))return auth;
+ return {...novelV6WorkspaceInitialize(),authorization:auth.status};
+}
+function testV6AuthorizeWorkspaceBootstrap(){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},f={request:null,prior:false,idle:true,token:true,privateContext:true,writes:0};
+ const io={idle:()=>f.idle,tokenPresent:()=>f.token,privateContext:()=>f.privateContext,writer:()=>"writer",readRequest:()=>f.request,writeRequest:r=>{f.request=r;f.writes++;},runId:()=>"test-123",hasPriorFixture:()=>f.prior};
+ ok("single explicit owner request persisted",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_RECORDED"&&f.writes===1&&v6WorkspaceBootstrapRequestValid(f.request,"writer"));
+ ok("rerun retains same request",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_ALREADY_RECORDED"&&f.writes===1);
+ f.request={...f.request,ownerApproved:false};ok("revocation not overwritten",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_EXISTING_REQUEST_REVIEW"&&f.writes===1);
+ f.request=null;f.prior=true;ok("lost request with existing state not regenerated",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_PRIOR_RUN_REVIEW"&&f.writes===1);
+ f.prior=false;f.token=false;ok("no token no authorization",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_SETUP_REQUIRED");
+ f.token=true;f.privateContext=false;ok("production context refused",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_SETUP_REQUIRED");
+ f.privateContext=true;f.idle=false;ok("active runtime refused",v6AuthorizeWorkspaceBootstrap(io).status==="WORKSPACE_AUTHORIZATION_SETUP_REQUIRED");
+ return a;
+}
