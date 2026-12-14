@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W2 durable private decision queue + pinned byte reader + cross-scope exception census; W3 actual changed-text scan and exact rollback regression; next bounded coordinator and isolated executor",
-    "next": "U1/U2：本批W2已實作停用GAS候選私人決策佇列與live reader（實際雲端未執行），direct pair經身分/祖先/ACL/版本/Git pin及bytes核對後才建立表示共同基線；單邊/雙邊改動、撤銷/移動/缺父層/重試均可持久區分，不授權寫入。跨user/visible/shared census持久例外清冊按ID去重、分組分頁及代際保留已接合；18共享drive合成測試非實際盤點。W3已把最新main差分掃描與引用錨點按需讀取接入CI。下一批優先W2有界可恢復的停用階段協調器（metadata census→pair→exception→decision queue），將授權根/政策變更的保守review做成可批次核准/重驗而非逐檔操作；安全接上隔離queued writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，不把舊讀回收據當新寫入授權。再完善索引閱讀通知、配額與積壓；W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。"
+    "focus": "U1/U2 W2 bounded disabled coordinator and owner-approved batch private policy re-observation; next isolated synthetic queued executor and general folder create",
+    "next": "U1/U2：W2停用候選階段協調器已串接USER→SHARED→VISIBLE→PAIR→EXCEPTION→QUEUE，每次一個有界子步驟、持久lease/cursor、共享輪次再確認、過期/撤銷/競爭恢復；沿用私有checkpoint及讀取授權，不走auto02。現行根政策變更可由owner一次批次核准私人重讀；舊共同基線保留，重驗後才更新，身分/根更換及缺父層仍hold，不授權寫入。下一批優先將獨立合成決策佇列安全接到現有隔離writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，實際作者資料絕不送入公開validation ref；補正式根替換安全核准/重建策略、索引閱讀通知、配額與積壓。W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4453,6 +4453,61 @@
             "worktreeWrites": 0
           },
           "limits": "changed-only scan against ec482 deep baseline, full tree classification, target anchors hydrated on demand; unresolved references and unmatched anchors are review not confirmed broken; no migration applied; actual main changed after independent metadata pin, CI pins its own checkout"
+        },
+        "workspaceCoordinator": {
+          "date": "2026-12-15",
+          "commits": [
+            "be5f386384f6fe748e29517525ce88788c3c3529",
+            "20c40ceb4b88cc56636eaaf870cbeefea3035058"
+          ],
+          "entrypoints": [
+            "novelV6WorkspaceCoordinatorStep",
+            "novelV6ReviewWorkspacePolicyForPrivateRead"
+          ],
+          "ci": {
+            "run": 49406798419,
+            "offlineJob": 152071028994,
+            "offline": "success",
+            "familyJob": 152071028504,
+            "family": "success",
+            "modules": 61,
+            "totalWithAdapters": 2724,
+            "workspaceCoordinator": 28,
+            "workspaceDecisionQueue": 33,
+            "focusedTotal": 61,
+            "mainPin": "1be5dbb9f973e363329022c0c4c98347aa2eb889",
+            "familyProof": {
+              "status": "GIT_GENERATION_EXACT_NOT_DRIVE_VERIFIED",
+              "commit": "1be5dbb9f973e363329022c0c4c98347aa2eb889",
+              "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "masterBytes": 1653365,
+              "volumes": 29,
+              "generatedFiles": 30,
+              "indexFiles": 267,
+              "historicalVolumesUnchanged": 5,
+              "indexBlob": "f1774663ea73c25c7cba6758762d0af674f96ae6",
+              "maxVolumeBytes": 68510
+            },
+            "migrationDelta": {
+              "files": 5574,
+              "added": 35,
+              "modified": 80,
+              "removed": 0,
+              "documentsAudited": 115,
+              "anchorTargetsHydrated": 37,
+              "skipped": 0,
+              "moves": 275,
+              "collisions": 0,
+              "unresolved": 257,
+              "anchorNotFoundReview": 602
+            }
+          },
+          "evidence": [
+            "One bounded child per invocation; durable 10-minute lease, stage cursor, retry cooldown; no nested child lock; shared roster confirmation and incomplete snapshot recovery; queue stale claim errors return to metadata.",
+            "Owner explicit current root policy batch review requires existing private read grant; requeues observations; old baseline/history retained; identity latch survives; revoked or changed pin blocks commit."
+          ],
+          "limits": "Offline V8 and committed CI only. No live GAS/Drive invocation, root replacement authorization, production queued writer or general directory creation. No actual source mutations, publication or triggers."
         }
       }
     },
@@ -4653,7 +4708,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：W1已實作Git REST固定父提交/非強制驗證ref、Docs requiredRevisionId同ID純文字更新、實際舊原件/結構/修訂/transfer密封證據核驗、私人兩版快照及durable dispatch收據；51模組2427離線檢查通過。接續將這些協定接成可執行的owner封存隔離fixture bootstrap/runner（實證獨立根、合成內容雜湊、私人副本讀取及native evidence分批準備、同一ScriptLock、no production），完成安全新native建立與rich Markdown/原始格式反向能力，不能安全處理的保留原件與衝突，不盲覆蓋。W2自動接管與W3批次遷移/活動引用/歷史固定入口並行，禁止逐條人工審核。新main family-chain已兩次GENERATION_BYTES_MISMATCH；按固定最新主檔、生成器、分卷與索引批次診斷並在CAS保留其他作者改動下修復，作獨立發布阻塞，不停止W1/W2/W3。Full Delta作者回報停用，其他三舊排程暫留；V5不再安裝。未有雲端驗收、發布或部署；無需作者現在操作。",
+    "next": "U1/U2：W2停用候選階段協調器已串接USER→SHARED→VISIBLE→PAIR→EXCEPTION→QUEUE，每次一個有界子步驟、持久lease/cursor、共享輪次再確認、過期/撤銷/競爭恢復；沿用私有checkpoint及讀取授權，不走auto02。現行根政策變更可由owner一次批次核准私人重讀；舊共同基線保留，重驗後才更新，身分/根更換及缺父層仍hold，不授權寫入。下一批優先將獨立合成決策佇列安全接到現有隔離writer及一般化folder create，執行前重驗兩端/共同基線/保全/範圍，實際作者資料絕不送入公開validation ref；補正式根替換安全核准/重建策略、索引閱讀通知、配額與積壓。W1擴充清單/表格/連結/內嵌圖/附件原件保全及明確hold，RAW反向無可靠CAS仍保留雙版；W3批次處理實際差分活動引用、66混合及歷史導航與Drive血緣。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作，必要帳號授權集中最終一次部署流程。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -5152,8 +5207,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作",
-        "remaining": "有界自動階段協調、正式根授權及政策變更批次重驗、接入隔離queued writer與一般化新作/目錄建立、實際Drive全域新鮮盤點/血緣、索引閱讀通知及配額積壓；移除auto02常態路由；正式資料執行未開",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過",
+        "remaining": "獨立合成隔離queued writer與一般化新作/目錄建立、正式根替換授權策略、實際Drive全域新鮮盤點/血緣、索引閱讀通知及配額積壓；移除auto02常態路由；正式資料執行未開",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {
