@@ -287,7 +287,7 @@
     {
       "id": "B04",
       "title": "Authoritative master and generated volumes",
-      "status": "IN_PROGRESS_REAL_PUBLISH_RACE_REPRODUCED_CANDIDATE_FIXED_NOT_DEPLOYED",
+      "status": "IN_PROGRESS_REAL_GENERATOR_RACE_AND_CURRENT_GIT_GENERATION_VERIFIED_CLOUD_PENDING",
       "closeWhen": "Preserve master bytes and new blob; verify existing family generator and source index pipeline or equivalent replacement; complete same-generation volume readback and latest navigation on Drive; historical volumes unchanged; never depend on V3 after cutover.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -596,6 +596,51 @@
           "staticReadingPassed": true,
           "browserPassed": true,
           "qualification": "Race regression uses synthetic generator; production generator on disposable remote still to be verified. No main write."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "real-production-generator-concurrency-and-pinned-main-check",
+          "testCommit": "420b33442cb8b1d1fe690e8bc23f62e68c55dbf7",
+          "workflowCommit": "e6e88ae6a82df56b072863dab9c59f73513f5f3c",
+          "earlierRun": 49259095607,
+          "earlierMain": "4055ef66812771a0905d05137fc2ba1b62c3de10",
+          "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
+          "runId": 49260910418,
+          "offlineJob": 151554358371,
+          "familyJob": 151554357511,
+          "status": "BOTH_JOBS_SUCCESS_NOT_DEPLOYED",
+          "modules": 48,
+          "coreChecks": 2323,
+          "providerAdapterChecks": 17,
+          "totalWithAdapters": 2340,
+          "candidateSha256": "fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde",
+          "mainAtCI": "3869fad4f21cd5ed9c8e06a1723a6d7e13ce121c",
+          "gitFiles": 5472,
+          "family": {
+            "masterBlob": "5d3ed38b1a4578ca27e4970b2ed82167b70088b9",
+            "masterBytes": 1650074,
+            "masterSha256": "924ef1c5d6caf97e1b1640ae281fa145fe6055ce66c5fab57ae2c08b8e579181",
+            "volumes": 29,
+            "files": 30,
+            "indexedFiles": 253,
+            "unchangedHistoricalVolumes": 5,
+            "indexBlob": "7866b4f1c8fc90232126fda2d968210b98192597",
+            "navigationBlob": "31d16e2bc5fd45ccbae1c96da910243a719af3a9",
+            "maxVolumeBytes": 68510,
+            "status": "CURRENT_PINNED_GIT_GENERATION_EXACT",
+            "destinationVerified": false
+          },
+          "isolatedRace": {
+            "inputFiles": 389,
+            "originalFamilyPaths": 356,
+            "attempts": 2,
+            "volumes": 29,
+            "indexEntries": 254,
+            "exactReconstruction": true,
+            "idempotent": true,
+            "historyUnchanged": 5
+          },
+          "limits": "Existing main workflow recovered; candidate retry publisher was not merged or deployed. No main writes; scoped publication requires authorization. Drive readback still open."
         }
       ]
     },
@@ -918,6 +963,22 @@
             "browserPassed": true
           },
           "qualification": "Mirror runtime captures one bounded pinned blob and consumes only exact matching request once; verifies path, size, Git SHA1 and SHA256 again before use. All mutable head checks remain live. Different requests fetch independently; no cross-job persistent byte cache. Adapter tests prove one versus two source payload fetches and rejection on mutation, over-limit and changed pin. Previously omitted pinned Git test group now runs in full CI (17 adapter +3 immutable metadata checks; 5 new capture tests within 17). No live latency/UrlFetch reduction measured. V3 snapshot records 22 UrlFetch quota errors; live measurement still required."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "homogeneous-review-cursor-regression",
+          "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
+          "runId": 49260910418,
+          "workload": {
+            "distinct": 354,
+            "beforeVisits": 474,
+            "afterVisits": 354,
+            "beforeDuplicates": 120,
+            "afterDuplicates": 0,
+            "beforeResumedBatches": 118,
+            "afterResumedBatches": 88
+          },
+          "limits": "Actual selector/coordinator code with mocked provider/journal and quota stop after two durable writes; no live latency measurement. Mixed-priority fairness unchanged. Scheduler source reserves 120000ms/tick against daily 3600000ms allowance: at most 30 ticks/day with current budget; verify lane/load capacity before deployment."
         }
       ]
     },
@@ -1338,7 +1399,7 @@
     {
       "id": "B11",
       "title": "Full-library coverage",
-      "status": "IN_PROGRESS_5489_PINNED_68_LEGACY_EXCLUDED_RECOVERED_21_ACTIVE_PENDING_28_RAW_WITNESSES",
+      "status": "IN_PROGRESS_BATCH_PREPARATION_AND_PINNED_DELTA_VERIFIED_CLOUD_PENDING",
       "closeWhen": "Account for every source in denominators and exclusions, preservation and unresolved states; reuse verified historical evidence rather than restart prior audits.",
       "fixCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
       "evidence": [
@@ -2101,6 +2162,67 @@
             }
           ],
           "qualification": "State, cache and generated location index separately observed, not an atomic snapshot; all 5489 paths and blob hashes agree. 68 historical exact-recovered gaps are labelled EXCLUDED_DERIVED_OR_HISTORY in current V3 index, not proof that V6 coverage or classification may exclude all. 21 active pending research paths have older-sized copies or are absent from observed primary folder. All six newly downloaded objects byte-match provider SHA256 and pinned Git blob, stable metadata and expected immediate parent; prior unique-name observations are not new full ancestry receipts. The two maintenance candidates are separately classified and privately preserved, not creative publication. No error cleared, no mapping rebound."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "reusable-private-worklist-and-delta",
+          "previousPin": "9cd31f38b3436832f209d8b75e9cee4bc41ce2db",
+          "currentPin": "4055ef66812771a0905d05137fc2ba1b62c3de10",
+          "currentStateSha256": "f566af63b793fb6b4c8e3feeb2b8c02088ee354bdf34c81d3cc5ccaea0f2ff04",
+          "currentCacheSha256": "cba0cd5693261f9421154b2a7e23612a92894a0cb93027bcdd0e63556b915e78",
+          "currentIndexSha256": "6a8e4352356dc3c645c66f89eafd68b07958594bdfd05f43c6181c439c72e2e4",
+          "paths": 5503,
+          "sameShaMappings": 5388,
+          "gaps": 115,
+          "gapClasses": {
+            "active": 47,
+            "oldExactRecoveryCurrent": 38,
+            "newFamilyGenerationExactInGitCloudPending": 30
+          },
+          "index": {
+            "verified": 5243,
+            "excluded": 213,
+            "pending": 47
+          },
+          "errors": {
+            "total": 434,
+            "sameMapped": 381,
+            "retainedRawWitnesses": 27,
+            "pendingMappedRaw": 354,
+            "mappingGap": 3,
+            "otherKeys": 50,
+            "urlFetchQuota": 52,
+            "driveChangedDuringRead": 380,
+            "service": 1,
+            "readback": 1
+          },
+          "candidates": {
+            "total": 1623,
+            "unchangedIdentityVersionHash": 1615,
+            "changedOrNewIdentityVersionHash": 8
+          },
+          "privateEvidence": [
+            {
+              "file": "V6_B11_20261214_consolidated_batch_private.json",
+              "bytes": 3420790,
+              "sha256": "bd457e4523ec33e7741f46c5136565b07e0410d1d527b0673668d840e54315cf"
+            },
+            {
+              "file": "V6_B11_20261214_delta_batch_private.json",
+              "bytes": 3714201,
+              "sha256": "287771baa6adb785c8ba6b0697ef22a1390d7dd7ae54dca67d22345f9da3e3df"
+            }
+          ],
+          "limits": "Owner-only evidence uploaded and checked. No new actual mapped raw receipt or mapping/source writes. State checkpointed, not V6 authority or completion. Existing approved GAS lanes required for remaining bulk actual readback."
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "batch-regression",
+          "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
+          "runId": 49260910418,
+          "distinctVisits": 354,
+          "duplicates": 0,
+          "limits": "Mock worklist, not physical evidence for remaining 354 files."
         }
       ]
     },
@@ -2142,6 +2264,15 @@
             "All B01-B11 applicable closure evidence",
             "Production transition with rollback, only after gates pass"
           ]
+        },
+        {
+          "date": "2026-12-14",
+          "kind": "source-structure-inventory",
+          "commit": "1543e03d8106731480c40e75b90733f44d1db95a",
+          "file": "tools/novel_sync_v6/MODULE_MAP_CURRENT.md",
+          "modules": 48,
+          "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
+          "limits": "Structural first pass, not complete semantic review, package or verified cloud upgrade."
         }
       ]
     }
@@ -2159,6 +2290,78 @@
     "candidateSha256": "77250f65ba487837e1994218859308f4ba8dbdae7fbf098d2bae74e16b5b1c22",
     "releaseAuthorized": false,
     "latest": {
+      "sourceCommit": "db7c43d952dc63686aaf26bdcf986bc6a367cadd",
+      "runId": 49260910418,
+      "offlineJob": 151554358371,
+      "familyJob": 151554357511,
+      "status": "BOTH_JOBS_SUCCESS_NOT_DEPLOYED",
+      "modules": 48,
+      "coreChecks": 2323,
+      "providerAdapterChecks": 17,
+      "totalWithAdapters": 2340,
+      "candidateSha256": "fb8cd01896318be0a25e83c364a82a5d6157cc2a06b9d5d04b03fc4c5ab3ebde",
+      "mainAtCI": "3869fad4f21cd5ed9c8e06a1723a6d7e13ce121c",
+      "gitFiles": 5472,
+      "realReading": [
+        {
+          "tag": "largest-novel",
+          "bytes": 12120030,
+          "pages": 162
+        },
+        {
+          "tag": "family-master",
+          "bytes": 1650074,
+          "pages": 8
+        },
+        {
+          "tag": "stored-conversation",
+          "bytes": 1684084,
+          "pages": 37
+        },
+        {
+          "tag": "chapter-compilation",
+          "bytes": 367219,
+          "pages": 2
+        }
+      ],
+      "realReadingExactBytes": true,
+      "browser": {
+        "checks": 6,
+        "status": "PASS",
+        "cloudDestinationVerified": false,
+        "independentAiRetrievalVerified": false
+      },
+      "family": {
+        "masterBlob": "5d3ed38b1a4578ca27e4970b2ed82167b70088b9",
+        "masterBytes": 1650074,
+        "masterSha256": "924ef1c5d6caf97e1b1640ae281fa145fe6055ce66c5fab57ae2c08b8e579181",
+        "volumes": 29,
+        "files": 30,
+        "indexedFiles": 253,
+        "unchangedHistoricalVolumes": 5,
+        "indexBlob": "7866b4f1c8fc90232126fda2d968210b98192597",
+        "navigationBlob": "31d16e2bc5fd45ccbae1c96da910243a719af3a9",
+        "maxVolumeBytes": 68510,
+        "status": "CURRENT_PINNED_GIT_GENERATION_EXACT",
+        "destinationVerified": false
+      },
+      "rangeAudit": {
+        "sourceBytes": 12120030,
+        "parts": 3,
+        "checks": 6,
+        "status": "PASS",
+        "destinationCloudVerified": false
+      },
+      "deployed": false,
+      "releaseAuthorized": false,
+      "remaining": [
+        "S3 full requirement/entrypoint and state compatibility review, scheduler load, pinned package and same-project upgrade",
+        "B04 candidate publication authorization and Drive destination",
+        "B11 actual approved bulk raw readback/placement and unresolved classification",
+        "S4 actual isolated cloud acceptance and cutover"
+      ]
+    },
+    "previousLatest": {
       "sourceCommit": "0b9f4fc26705e2704d20eb17147433bfcaa4631d",
       "runId": 49227934827,
       "offlineJob": 151444697040,
@@ -2237,113 +2440,115 @@
         "B12 verified upgrade, rollback and cutover"
       ]
     },
-    "previousLatest": {
-      "sourceCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
-      "runId": 49133944620,
-      "offlineJob": 151143270987,
-      "familyJob": 151143271209,
-      "status": "OFFLINE_AND_LOCAL_BROWSER_VERIFIED_NOT_DEPLOYED",
-      "modules": 48,
-      "coreChecks": 2239,
-      "providerAdapterChecks": 17,
-      "totalWithAdapters": 2256,
-      "candidateSha256": "649afbdcb78e2c0db458f67f6abcc5a61d901a225fe81e1386620c7e8fce1af1",
-      "mainAtCI": "ec2f327a741428bd5377facb497670b4a57854cb",
-      "gitFiles": 5380,
-      "realReading": [
-        {
-          "tag": "largest-novel",
-          "bytes": 12120030,
-          "pages": 162,
-          "anchors": 1822
-        },
-        {
-          "tag": "family-master",
-          "bytes": 1642466,
-          "pages": 8,
-          "anchors": 0
-        },
-        {
-          "tag": "stored-conversation",
-          "bytes": 1684084,
-          "pages": 37,
-          "anchors": 1000,
-          "explicitRoleHeadings": 1000
-        },
-        {
-          "tag": "chapter-compilation",
-          "bytes": 367219,
-          "pages": 2,
-          "anchors": 14
-        }
-      ],
-      "realReadingExactBytes": true,
-      "browser": {
-        "checks": 6,
-        "viewports": [
-          1200,
-          390
+    "history": [
+      {
+        "sourceCommit": "c50ed3cd058a0aa3e8116bb72869b4d956ae3bc8",
+        "runId": 49133944620,
+        "offlineJob": 151143270987,
+        "familyJob": 151143271209,
+        "status": "OFFLINE_AND_LOCAL_BROWSER_VERIFIED_NOT_DEPLOYED",
+        "modules": 48,
+        "coreChecks": 2239,
+        "providerAdapterChecks": 17,
+        "totalWithAdapters": 2256,
+        "candidateSha256": "649afbdcb78e2c0db458f67f6abcc5a61d901a225fe81e1386620c7e8fce1af1",
+        "mainAtCI": "ec2f327a741428bd5377facb497670b4a57854cb",
+        "gitFiles": 5380,
+        "realReading": [
+          {
+            "tag": "largest-novel",
+            "bytes": 12120030,
+            "pages": 162,
+            "anchors": 1822
+          },
+          {
+            "tag": "family-master",
+            "bytes": 1642466,
+            "pages": 8,
+            "anchors": 0
+          },
+          {
+            "tag": "stored-conversation",
+            "bytes": 1684084,
+            "pages": 37,
+            "anchors": 1000,
+            "explicitRoleHeadings": 1000
+          },
+          {
+            "tag": "chapter-compilation",
+            "bytes": 367219,
+            "pages": 2,
+            "anchors": 14
+          }
         ],
-        "categories": 3,
-        "domExact": true,
-        "overflow": false,
-        "screenshotsProduced": true,
-        "humanVisualInspection": false,
-        "cloudDestinationVerified": false
-      },
-      "family": {
-        "masterBytes": 1642466,
-        "volumes": 29,
-        "indexedFiles": 252,
-        "files": 32,
-        "destinationVerified": false
-      },
-      "driveTwoLevel": {
-        "rootItems": 120,
-        "rootFolders": 8,
-        "rootAbove20MiB": 2,
-        "rootMaxBinaryBytes": 56811757,
-        "rootComplete": true,
-        "childFoldersScanned": 8,
-        "completeChildFolders": 8,
-        "partialChildFolders": 0,
-        "errors": 0,
-        "uniqueItems": 207,
-        "folders": 32,
-        "nativeDocs": 44,
-        "knownBinarySizes": 123,
-        "above20MiB": 8,
-        "maxBinaryBytes": 66517777,
-        "deeperFoldersNotEnumerated": 24,
-        "fullLibrary": false,
-        "source": "Stingray read-only list_folder_page metadata; previous keyword/search sample was incomplete"
-      },
-      "rangeAudit": {
-        "additionalChecks": 4,
-        "rangeAndManifestNeverFullStage": true
-      },
-      "latency": {
-        "basis": "QUEUE_OBSERVED_NOT_SOURCE_EVENT",
-        "notMeasuredLive": true,
-        "provisionalTargetsMinutes": {
-          "idleRaw": 30,
-          "idleReadingIndex": 60,
-          "backlogRaw": 60
-        }
-      },
-      "remaining": [
-        "Real GAS deployment, trigger and quota/memory/latency measurement",
-        "Owner-only real Drive range archive and full target readback for oversize files; deeper folders and shared roster",
-        "Cloud page freshness, native large structured reading and independent AI retrieval",
-        "Full actual two-way event acceptance, B01-B12 release gates remain open"
-      ]
-    }
+        "realReadingExactBytes": true,
+        "browser": {
+          "checks": 6,
+          "viewports": [
+            1200,
+            390
+          ],
+          "categories": 3,
+          "domExact": true,
+          "overflow": false,
+          "screenshotsProduced": true,
+          "humanVisualInspection": false,
+          "cloudDestinationVerified": false
+        },
+        "family": {
+          "masterBytes": 1642466,
+          "volumes": 29,
+          "indexedFiles": 252,
+          "files": 32,
+          "destinationVerified": false
+        },
+        "driveTwoLevel": {
+          "rootItems": 120,
+          "rootFolders": 8,
+          "rootAbove20MiB": 2,
+          "rootMaxBinaryBytes": 56811757,
+          "rootComplete": true,
+          "childFoldersScanned": 8,
+          "completeChildFolders": 8,
+          "partialChildFolders": 0,
+          "errors": 0,
+          "uniqueItems": 207,
+          "folders": 32,
+          "nativeDocs": 44,
+          "knownBinarySizes": 123,
+          "above20MiB": 8,
+          "maxBinaryBytes": 66517777,
+          "deeperFoldersNotEnumerated": 24,
+          "fullLibrary": false,
+          "source": "Stingray read-only list_folder_page metadata; previous keyword/search sample was incomplete"
+        },
+        "rangeAudit": {
+          "additionalChecks": 4,
+          "rangeAndManifestNeverFullStage": true
+        },
+        "latency": {
+          "basis": "QUEUE_OBSERVED_NOT_SOURCE_EVENT",
+          "notMeasuredLive": true,
+          "provisionalTargetsMinutes": {
+            "idleRaw": 30,
+            "idleReadingIndex": 60,
+            "backlogRaw": 60
+          }
+        },
+        "remaining": [
+          "Real GAS deployment, trigger and quota/memory/latency measurement",
+          "Owner-only real Drive range archive and full target readback for oversize files; deeper folders and shared roster",
+          "Cloud page freshness, native large structured reading and independent AI retrieval",
+          "Full actual two-way event acceptance, B01-B12 release gates remain open"
+        ]
+      }
+    ]
   },
   "executionMode": {
     "date": "2026-12-14",
     "strategy": "Delivery-first: retain all twelve existing acceptance scopes and all capabilities; freeze verified components. Close concrete pre-deployment blockers in B04 and B11 using reusable batch machinery, not repeated hand inspections; use an explicit requirements-to-evidence matrix, and avoid duplicate work on context change. Treat cloud testing, fixes and cutover as one final controlled phase with in-place candidate updates to a stable isolated project when authorized.",
-    "focus": "B04 -> B11 batch acceptance -> B12 controlled deployment",
-    "next": "First verify B04 candidate CI and test actual production generator/index in isolated local Git remote; real historical failure was non-fast-forward push after successful generation, not rendering. Both existing publishers now share candidate retry logic on development only; never force-push. Then reuse existing library_audit.gs / byte_audit.gs batch and durable journals to automate remaining 354 mapped raw witnesses, 21 active pending paths, 68 preserved legacy gaps, remaining error keys and 1623 candidate records, retaining evidence and no unauthorized placements. Inspect actual batch input/output and compatibility before changes; do not repeat per-file manual loop. Finish candidate package, one-project in-place upgrade route, actual isolated GAS and final cutover when authorized. Preserve all twelve acceptance requirements; no claim that all other modules are reviewed or deployed. No production writes, no feature removal."
+    "focus": "S3 B01–B12 actual wiring/state compatibility review",
+    "next": "Use MODULE_MAP_CURRENT.md and exact build/entrypoint code, not a repeated structural inventory. First inspect install/runtime/scope/discovery/format/forward_git/placement for approved direction, route, format and persisted-state compatibility. Quantify current scheduler daily allowance (30 ticks), lane loads and batch capacity against B07/B08 targets. Check notices, reading, version and in-place upgrade/rollback, repair concrete defects, then pin and verify package. S1 actual generator race and current Git generation passed; scoped main publication and cloud destination remain open. S2 accessible batch prep done; approved cloud readback/placement remains open. No deletion or production write; retain all B01–B12 gates."
   },
   "overview": {
     "date": "2026-12-14",
@@ -2358,13 +2563,13 @@
         "issues": [
           "B04"
         ],
-        "scope": "B04 real generation publication race diagnosed; development candidate and local Git race test pass; production generator integration and readback pending"
+        "scope": "Real generator isolated race and current pinned Git family gate pass; candidate publisher not merged; authorized publication and Drive readback pending"
       },
       {
         "issues": [
           "B11"
         ],
-        "scope": "Complete library classification and physical placement/readback"
+        "scope": "Consolidated pinned incremental worklist complete within current access; actual approved bulk cloud readback/placement and residual classification remain"
       },
       {
         "issues": [
@@ -2378,7 +2583,7 @@
           "B09",
           "B10"
         ],
-        "scope": "Actual private GAS end-to-end acceptance with authorization, safe routes, full content and measurable operation"
+        "scope": "S3 actual wiring/state and scheduler capacity review across all 12, then real private GAS acceptance"
       },
       {
         "issues": [
@@ -2445,7 +2650,7 @@
         "liveComplete": false
       },
       "B04": {
-        "preDeployment": "候選重試發布已提交、Git 並行回歸與2339項離線通過；用實際主檔與生成器做隔離整合，證明整批最新分卷/索引、歷史不變。main 發布需既有授權；不推整個開發分支。",
+        "preDeployment": "實際生成器並行回歸及 pinned main 29卷+導航、253索引、5歷史卷完整通過；候選重試發布未寫入 main，待具體授權。",
         "finalCloud": "正式 main 的同代完整性檢查與 Drive 實際分卷/導航讀回。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2473,7 +2678,7 @@
         "liveComplete": false
       },
       "B08": {
-        "preDeployment": "保留單次 pinned 下載和既有快取；確認可執行延遲驗收、負載與門檻（先固定標準，既有暫定 raw 30min、reading 60min、backlog raw 60min，不能用觸發器間隔冒充）。",
+        "preDeployment": "保留單次 pinned 下載和既有快取；確認可執行延遲驗收、負載與門檻（先固定標準，既有暫定 raw 30min、reading 60min、backlog raw 60min，不能用觸發器間隔冒充）。 已修正同優先級354工作重讀120次；核對每日30 tick 的邏輯上限及實際 lane 批量是否滿足延遲目標。",
         "finalCloud": "量測兩向新增/修改、佇列和閱讀版到達，實際配額/耗時。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2494,7 +2699,7 @@
         "liveComplete": false
       },
       "B11": {
-        "preDeployment": "使用既有批次 audit/journal/catalog/inventory 模組，先確認能承接固定清冊及輸出未結案原因；354筆 raw、21活躍缺口、68已保全缺口、其餘錯誤與1623候選。只重讀有改版或未驗項。",
+        "preDeployment": "5503 路徑增量與私人批次清冊已驗，47活躍缺口、38舊版精確保全、30新家庭同代 Git 已驗雲端待核；354實際raw待核。既有 batch 修正重讀120→0（模擬）；S4 走核定 GAS 批次，不再人工掃全庫。",
         "finalCloud": "完成全庫實際來源分類、正確專案及版本目的地、逐項讀回和未解釋差異清零；排除須有證據，不能以舊 V3 排除自動結案。",
         "status": "OPEN",
         "preDeploymentComplete": false,
@@ -2508,7 +2713,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "S1_B04_REAL_GENERATOR_RACE",
+    "activeStep": "S3_ALL_REQUIREMENTS_REVIEW",
     "orderedSteps": [
       {
         "id": "S1",
@@ -2532,6 +2737,23 @@
       }
     ],
     "progressRule": "For each step update actual evidence, exact artifact/commit, residual gap and next executable action before handing off. Do not advance while executable blocker remains. If only access/authorization blocks, explicitly record it and advance independent work; stop asking owner to repeat continue solely for work blocked on permission. Do not repeatedly run passed tests without changed dependencies or final integrated candidate. New defect must be reproducible and tied to existing requirement, not an unbounded optimization objective.",
-    "limits": "No honest ETA established. Cannot guarantee zero future defects or automatic context loading. No production writes, no deletion, no privilege expansion."
+    "limits": "No honest ETA established. Cannot guarantee zero future defects or automatic context loading. No production writes, no deletion, no privilege expansion.",
+    "stageEvidence": {
+      "S1": {
+        "status": "OFFLINE_AND_PINNED_MAIN_PASS_PUBLICATION_AUTHORIZATION_PENDING",
+        "runId": 49260910418,
+        "remaining": "Scoped candidate publisher publication; no production writes."
+      },
+      "S2": {
+        "status": "ACCESSIBLE_BATCH_PREPARATION_DONE_ACTUAL_CLOUD_PENDING",
+        "evidence": "V6_B11_20261214_delta_batch_private.json",
+        "remaining": "Approved actual cloud readbacks, source classes, locations and unknown discrepancies; do not restart manual audit."
+      },
+      "S3": {
+        "status": "STARTED_STRUCTURE_MAP_48",
+        "file": "tools/novel_sync_v6/MODULE_MAP_CURRENT.md",
+        "commit": "1543e03d8106731480c40e75b90733f44d1db95a"
+      }
+    }
   }
 }
