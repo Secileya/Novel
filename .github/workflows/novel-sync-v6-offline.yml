@@ -59,6 +59,8 @@ jobs:
           path: production-source
           fetch-depth: 0
           persist-credentials: false
+      - name: Compare all required release source files with pinned main (read only)
+        run: node tools/novel_sync_v6/audit_main_publication.cjs production-source
       - name: Verify actual production family generator under local Git race
         run: PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/test_family_publish_real.py production-source
       - name: Verify existing generator and exact committed family generation
