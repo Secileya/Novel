@@ -1,5 +1,5 @@
 "use strict";
-const {createV6WorkspaceCore}=require("./workspace_sync_core.js"),assert=require("node:assert/strict"),core=createV6WorkspaceCore();
+const {createV6WorkspaceCore,testV6WorkspaceTransition}=require("./workspace_sync_core.js"),assert=require("node:assert/strict"),core=createV6WorkspaceCore();
 let n=0;function ok(v,m){assert.ok(v,m);n++;}
 const F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",row=(id,name,mime,parent,version="1")=>({id,name,mime,parents:[parent],version,epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false}});
 const rows={w:row("w","Novel_小說工作區",F,"root"),r:row("r","小說",F,"w"),p:row("p","新小說",F,"r"),q:row("q","設定",F,"p"),d:row("d","世界觀",D,"q"),img:row("img","參考.png","image/png","q"),outside:row("outside","其他.md","text/plain","root"),derived:row("derived","閱讀.md","text/plain","q"),edited:{...row("edited","章節.md","text/plain","p"),originMeta:{ownedByMe:true,shared:false,trashed:false,tags:{novelV6Writer:"old-mirror"}}}};
@@ -33,3 +33,4 @@ ok(core.decide({drive:d,git:g}).action==="ESTABLISH_BASELINE","initial equal");
 ok(core.decide({drive:{...d,contentSha256:H2},git:g}).action==="CONFLICT_KEEP_BOTH","initial different");
 const cand=decide({...d,version:"2",contentSha256:H2});ok(!cand.publicationAuthorized&&cand.writes.length===0&&cand.precondition.git.blob===G&&cand.precondition.drive.version==="2","candidate CAS preconditions no grant");
 console.log(JSON.stringify({status:"U1_WORKSPACE_CORE_PASS",checks:n}));
+console.log(JSON.stringify({status:"U1_WORKSPACE_TRANSITION_PASS",checks:testV6WorkspaceTransition().length}));
