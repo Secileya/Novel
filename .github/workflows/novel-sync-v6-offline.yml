@@ -30,6 +30,10 @@ jobs:
           node tools/novel_sync_v6/verify_candidate.cjs --package "$RUNNER_TEMP/v6-candidate"
       - name: Diagnose real scheduler cadence and logical allowance (not live latency acceptance)
         run: node tools/novel_sync_v6/audit_scheduler_capacity08.cjs
+      - name: Verify isolated source upgrade and rollback without Google writes
+        run: |
+          node tools/novel_sync_v6/upgrade_isolated.cjs --self-test
+          node -e 'const v=require("./tools/novel_sync_v6/upgrade_isolated.cjs").packageAt(process.argv[1]); console.log(JSON.stringify({status:"UPGRADE_PACKAGE_EXACT",source:v.source,codeSha256:v.codeSha256,files:v.files.length}));' "$RUNNER_TEMP/v6-candidate"
       - name: Preserve exact source-only candidate package (not release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
