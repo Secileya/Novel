@@ -17,7 +17,7 @@ function createV6WorkspaceGitWriter(io,b){
  function verifyDispatch(i,to){
   if(!allowed(i)||!to||to.path!==i.path||to.state!=="PRESENT"||to.contentSha256!==i.source.contentSha256||!H(to.commit)||io.git.head()!==to.commit)return null;
   const c=io.get("/git/commits/"+to.commit),e=io.git.locate(to.commit,i.path);
-  if(c?.sha!==to.commit||c.message.trim()!==message(i)||c.parents?.length!==1||c.parents[0].sha!==i.destination.commit||e?.blob!==to.blob||e.mode!==(i.destination.mode||"100644"))return null;
+  if(c?.sha!==to.commit||typeof c.message!=="string"||c.message.trim()!==message(i)||c.parents?.length!==1||c.parents[0].sha!==i.destination.commit||e?.blob!==to.blob||e.mode!==(i.destination.mode||"100644"))return null;
   return {verified:true,operationKey:i.key,commit:to.commit};
  }
  function dispatch(i,bytes){
@@ -85,8 +85,11 @@ function createV6WorkspaceNativeWitness(S,io,b){
   if(!Array.isArray(ids)||ids.length>32||new Set(ids).size!==ids.length||!ids.every(id)||ri.sourceId!==source.id||ri.sourceVersion!==source.version||ri.providerHistoryMayBeIncomplete!==true||!Array.isArray(ri.revisions)||C(ri.revisions.map(x=>x.id))!==C(ids))return hold("NATIVE_REVISION_COVERAGE_REVIEW");
   for(const revision of ids){const x=evidence("REVISION_DOCX",revision);if(!x||x.r.summary?.revisionId!==revision||x.r.mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||x.r.summary?.binaryDiagnostic?.crcVerified!==true)return hold("NATIVE_REVISION_EXPORT_REQUIRED");}
   // Current DOCX export is separately staged by existing private transfer.
-  const tr=io.readTransferReceipt(source,t),obj=tr&&io.readPrivate(tr.objectId,t);
-  if(!tr||tr.status!=="PRIVATE_VERIFIED"||tr.sourceId!==source.id||tr.sourceVersion!==source.version||tr.representation!=="NATIVE_DOCX"||tr.mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||!obj||obj.meta?.id!==tr.objectId||obj.meta.version!==tr.destinationVersion||obj.meta.appProperties?.novelV6Intent!==tr.key||obj.meta.appProperties?.novelV6Writer!==t.writerId||!io.ownerOnly(tr.objectId)||obj.bytes.length!==tr.bytes||io.digestBytes(obj.bytes)!==tr.sha256)return hold("NATIVE_DOCX_TRANSFER_REQUIRED");
+  const docxRep=createV6FormatPolicy().planPrivate({...m,trashed:false}).representations?.find(r=>r.key==="NATIVE_DOCX");
+  if(!docxRep)return hold("NATIVE_DOCX_PLAN");
+  const transferKey=io.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,source.id,source.version,docxRep.key,docxRep.mime,docxRep.path]));
+  const tr=readV6TransferReceiptUnderLock(S,io.transferStorage,t,transferKey,io.held,io.checkBinding),obj=tr&&io.readPrivate(tr.objectId,t);
+  if(!tr||tr.key!==transferKey||tr.path!==docxRep.path||!id(tr.objectId)||!H(tr.sha256)||!ver(tr.destinationVersion)||tr.status!=="PRIVATE_VERIFIED"||tr.sourceId!==source.id||tr.sourceVersion!==source.version||tr.representation!=="NATIVE_DOCX"||tr.mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||!obj||obj.meta?.id!==tr.objectId||obj.meta.version!==tr.destinationVersion||obj.meta.name!==tr.name||obj.meta.mime!==tr.mime||obj.meta.ownedByMe!==true||obj.meta.shared!==false||obj.meta.trashed!==false||obj.meta.driveId||C(obj.meta.parents)!==C([t.folderId])||obj.meta.appProperties?.novelV6Intent!==tr.key||obj.meta.appProperties?.novelV6Writer!==t.writerId||!io.ownerOnly(tr.objectId)||obj.bytes.length!==tr.bytes||io.digestBytes(obj.bytes)!==tr.sha256)return hold("NATIVE_DOCX_TRANSFER_REQUIRED");
   const live=io.readDrive(spec);
   if(live.id!==source.id||live.version!==source.version||live.contentSha256!==source.contentSha256||io.digestBytes(live.bytes)!==source.contentSha256||!q.stable()||!exactCopy(io.meta(copy.objectId))||!io.ownerOnly(copy.objectId)||!view.fresh()||!checks.every(f=>f())||!io.held()||!io.current(source,spec)||C(io.meta(source.id))!==C(m))return hold("NATIVE_WITNESS_STALE");
   const evidenceSha256=io.digestText(C({sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,copy:{key,sha256:copy.sha256,version:copy.copyVersion},structure:view.source.sha256,images:view.refs,revisions:refs,docx:{key:tr.key,sha256:tr.sha256,version:tr.destinationVersion}}));
@@ -107,7 +110,6 @@ function v6WorkspacePlainDocPlan(doc,beforeBytes,afterBytes,profile){
  if(!v6NativeDocsTabId(tabId)||!Array.isArray(dt?.body?.content))return hold("DOC_BODY_REVIEW");
  for(const k of ["inlineObjects","positionedObjects","headers","footers","footnotes","lists","namedRanges","suggestedDocumentStyleChanges","suggestedNamedStylesChanges"])if(dt[k]&&Object.keys(dt[k]).length)return hold("DOC_COMPLEX_STRUCTURE");
  let text="",pos=1;
- const knownTextStyle=new Set(["weightedFontFamily","fontSize","foregroundColor","backgroundColor","bold","italic","underline","strikethrough","baselineOffset","smallCaps"]);
  // Only default/unformatted text: nonempty explicit formatting is held to
  // avoid replacing a style-bearing run with a default one.
  for(const item of dt.body.content){
@@ -174,6 +176,59 @@ function createV6WorkspaceDocsWriter(io,b){
  return {prepare,dispatch,verifyDispatch};
 }
 
+// Composes real provider protocol implementations into the existing exchange
+// engine. Caller still supplies a verified isolated owner scope, preservation
+// storage and live Drive reader. No fallback to unconditional blob updates.
+function createV6WorkspaceProviderExchange(S,io,b){
+ const writer=createV6WorkspaceGitWriter(io.gitWriter,b),journal=io.journal;
+ const docs=createV6WorkspaceDocsWriter({...io.docsWriter,readDrive:io.readDrive,nativePreservationWitness:io.nativePreservationWitness,recordDispatch:journal.recordDispatch,readDispatch:journal.readDispatch},b);
+ return createV6WorkspaceExchange(createV6WorkspaceCore(),{
+  ...io,
+  prepareNativeUpdate:(i,sp,bytes)=>docs.prepare(i,sp,bytes),
+  supportsAtomicCAS:(i,bind,sp)=>i.direction==="D2G"?writer.supportsAtomicCAS(i):!!i.nativePatch&&io.checkIsolation(bind,sp),
+  dispatchCAS:(i,bytes,bind,sp)=>{if(!io.checkIsolation(bind,sp))throw Error("WORKSPACE_ISOLATION_CHANGED");return i.direction==="D2G"?writer.dispatch(i,bytes):docs.dispatch(i,sp,bytes);},
+  verifyDispatch:(i,to)=>i.direction==="D2G"?writer.verifyDispatch(i,to):docs.verifyDispatch(i,to)
+ });
+}
+
+// GAS REST plumbing: fixed service hosts, no redirect, no credentials in
+// receipts or logs. An owner-sealed isolated provider grant is required in
+// addition to the higher-level path/ancestry/preservation checks.
+function novelV6WorkspaceProviderTransport_(binding,budget){
+ const props=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),raw=props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER"),runtime=props.getProperty("NOVEL_V6_RUNTIME_CONFIG");
+ let grant,cfg;try{grant=JSON.parse(raw||"null");cfg=JSON.parse(runtime||"null");}catch(_){throw Error("WORKSPACE_PROVIDER_CONFIG");}
+ const C=v6NativeCanonical,valid=()=>raw===props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER")&&runtime===props.getProperty("NOVEL_V6_RUNTIME_CONFIG")&&grant?.schema===1&&grant.ownerApproved===true&&grant.writerId===writer&&grant.mode==="ISOLATED_VALIDATION_ONLY"&&grant.productionTarget===false&&C(grant.binding)===C(binding)&&binding.writerId===writer&&binding.repository==="Secileya/Novel"&&/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(binding.ref)&&cfg?.writerId===writer&&cfg.isolated===true&&cfg.enabled===false&&cfg.publicWritesEnabled===false&&Array.isArray(grant.fixtureDocumentIds)&&grant.fixtureDocumentIds.every(x=>/^[A-Za-z0-9_-]{1,180}$/.test(x));
+ if(!valid())throw Error("WORKSPACE_PROVIDER_SCOPE");
+ const hex=bs=>bs.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),digestBytes=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bs)),digestText=s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes()),gitBlob=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(Array.from(bs))));
+ function call(host,path,method,payload,token){
+  if(!valid()||typeof token!=="string"||!token)throw Error("WORKSPACE_PROVIDER_AUTH");
+  const options={method,headers:{Authorization:"Bearer "+token,Accept:"application/json"},muteHttpExceptions:true,followRedirects:false};
+  if(host==="https://api.github.com/repos/Secileya/Novel"){options.headers.Accept="application/vnd.github+json";options.headers["X-GitHub-Api-Version"]="2022-11-28";}
+  if(payload!==undefined){options.contentType="application/json";options.payload=JSON.stringify(payload);}
+  const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+path,options)),status=r.getResponseCode();budget.http(status,r.getAllHeaders());
+  if(status!==200&&status!==201)throw Error("WORKSPACE_PROVIDER_HTTP_"+status);
+  if(r.getContent().length>16*1024*1024)throw Error("WORKSPACE_PROVIDER_RESPONSE_LIMIT");
+  return JSON.parse(r.getContentText());
+ }
+ const gitHost="https://api.github.com/repos/Secileya/Novel",docsHost="https://docs.googleapis.com/v1/documents/",gitToken=()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN");
+ function ghGet(p){if(p!=="/git/ref/heads/"+binding.ref&&!/^\/git\/(?:commits|trees|blobs)\/[a-f0-9]{40}$/.test(p))throw Error("WORKSPACE_GIT_GET_SCOPE");return call(gitHost,p,"get",undefined,gitToken());}
+ function ghPost(p,v){
+  if(!["/git/blobs","/git/trees","/git/commits"].includes(p))throw Error("WORKSPACE_GIT_POST_SCOPE");
+  if(p==="/git/trees"&&(!Array.isArray(v.tree)||v.tree.length!==1||!v.tree[0].path.startsWith("小說/測試/")))throw Error("WORKSPACE_GIT_FIXTURE_PATH");
+  if(p==="/git/commits"&&(!/^V6 isolated exchange [a-f0-9]{64}$/.test(v.message)||v.parents?.length!==1))throw Error("WORKSPACE_GIT_COMMIT_SCOPE");
+  return call(gitHost,p,"post",v,gitToken());
+ }
+ function ghPatch(p,v){if(p!=="/git/refs/heads/"+binding.ref||v.force!==false||!/^[a-f0-9]{40}$/.test(v.sha))throw Error("WORKSPACE_GIT_PATCH_SCOPE");return call(gitHost,p,"patch",v,gitToken());}
+ const docId=id=>{if(!grant.fixtureDocumentIds.includes(id))throw Error("WORKSPACE_DOC_FIXTURE_SCOPE");return encodeURIComponent(id);};
+ function document(id){return call(docsHost,docId(id)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get",undefined,ScriptApp.getOAuthToken());}
+ function batchUpdate(id,p){
+  if(typeof p?.writeControl?.requiredRevisionId!=="string"||!p.writeControl.requiredRevisionId||Object.keys(p.writeControl).length!==1||!Array.isArray(p.requests)||p.requests.length<1||p.requests.length>2||p.requests.some(r=>Object.keys(r).length!==1||!r.insertText&&!r.deleteContentRange))throw Error("WORKSPACE_DOC_PATCH_SCOPE");
+  return call(docsHost,docId(id)+":batchUpdate","post",p,ScriptApp.getOAuthToken());
+ }
+ const git=createV6PinnedGit({repository:binding.repository,branch:binding.ref,maxBytes:1024*1024,get:ghGet,gitBytes:sha=>{const r=ghGet("/git/blobs/"+sha);if(r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_GIT_BLOB_RESPONSE");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
+ return {valid,git,gitWriter:{git,get:ghGet,post:ghPost,patch:ghPatch,base64:bs=>Utilities.base64Encode(bs),digestBytes,maxBytes:1024*1024,checkIsolation:()=>valid()},document,batchUpdate,digestBytes,digestText};
+}
+
 function testV6WorkspaceProvider(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}};
  const digest=s=>{s=typeof s==="string"?s:JSON.stringify(s);let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,"0").repeat(8);},bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),C=v6NativeCanonical;
@@ -214,4 +269,4 @@ function testV6WorkspaceProvider(){
  z=docsFixture();z.io.nativePreservationWitness=()=>null;ok("native preservation required",fails(()=>z.w.dispatch(z.intent,spec,bytes("axc\n")))&&z.writes===0);
  return out;
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceGitWriter,createV6WorkspaceNativeWitness,v6WorkspacePlainDocPlan,createV6WorkspaceDocsWriter,testV6WorkspaceProvider};
+if(typeof module!=="undefined"&&module.exports)module.exports={createV6WorkspaceProviderExchange,createV6WorkspaceGitWriter,createV6WorkspaceNativeWitness,v6WorkspacePlainDocPlan,createV6WorkspaceDocsWriter,testV6WorkspaceProvider};
