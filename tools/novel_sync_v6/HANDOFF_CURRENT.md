@@ -23,5 +23,15 @@ main 的唯一 CURRENT 已補更新並讀回。比較本輪起始固定樹：開
 
 S3實際13-lane排程容量診斷 CI 49266918346 兩job成功、2340項原回歸通過；新診斷5情境都不達延遲目標。零模擬服務耗時已有65分鐘raw/reading間隔；backlog75分鐘。30秒每lane模擬只完成100 tick、阻擋188 tick。120秒是預留，完成後結算實際耗時+5秒且至少10秒；不是每天最多30次完成tick。保留預算與防護，設計改善前不得提高假定配額或犧牲背景審計；未實測真實雲端延遲。
 
+## 2026-12-14｜最新 S3 實證與正式發布硬閘門
+
+CI 49271799650 兩 job 成功，48 模組、2350項原始回歸、22項包寫入及13項升級mock；候選 source 9d1e68f74ded73f4b72df3bb72926c222626e364，Code.gs SHA256 95b0e0b46dc3774d6d41b1e03e06083b71f0e780175732014807efdd5d174a13，8檔 artifact 16742093486。候選包非安裝授權，歷史45模組包不覆寫。
+
+- B07/B08：已修正每日1h邏輯預算集中消耗，保留 crash reservation、provider budgets 與所有13 lane；0/2s mock 原件30、閱讀60分鐘，10/30/75s仍不達標。30s raw 990→90、reading 965→175；背景核驗 cheap-run 22→8次/日，明列此取捨及真實catch-up待驗，不把排程間隔當實際同步速度。
+- B01/B02/B10：已修正 prepared discovery 啟用 scoped source writer 時整體 config 被拒及獨立原稿/衍生閱讀 pilot 互斥，兩種啟用順序及獨立停用均通過。auto02_ discovery 仍是私人，既有公開範圍未擴大；後續核對明確另行核定新路由的 Git 入庫方式，不能隱含授權。
+- B12：`verify_candidate.cjs --package` 使用當前48模組、完整回歸及既有防覆寫 writer；`upgrade_isolated.cjs` 同一專案的備份／讀回／更新／回退工具已實作並 mock 驗證，沒有真實 API 授權或呼叫。使用 [UPGRADE_ISOLATED.md](UPGRADE_ISOLATED.md)，作者獨佔停機窗口仍必須；不要求反覆新建或清空 checkpoint。
+- main 永久入口 SYNC_CURRENT.md 已加入真正源碼發布硬閘門，提交 6857fb8b。以 `audit_main_publication.cjs <pinned-main-checkout> --require-main` 在最終發布後驗收；本輪實際 CI 比對74必需檔，0 exact、72缺、2差異，另243歷史／工程文件需明確保留或發布分類，不刪除。PR #29 仍開啟未合併；絕不以 PR、artifact 或 CURRENT 更新冒稱 main 已有 V6 程式。
+- S3 剩餘：核定新路由後的安全 Git 入庫方式、其他格式／狀態／通知接線與重負載追趕；全12項矩陣仍有效。完成後受控發布實際 main，使用既有同一隔離 V6 原地升級工具及 S4 真實驗收。沒有實際權限即明列阻塞，不自行寫公開資料或啟用正式服務。
+
 ## 每輪交接
 先讀台帳最新 commit，執行 activeStep 真正下一動作，回寫已完成證據、未完成原因、下一動作與必要來源 SHA。未達退出條件不得自稱完成；若確實受外部授權阻塞可記錄後做其他獨立工作。沒有授權不得部署。不得以本文件代替閱讀原始碼。不要承諾完工時間或零缺陷。
