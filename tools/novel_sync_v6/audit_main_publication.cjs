@@ -104,7 +104,7 @@ function rehearsePublication(candidateRoot,source,mainRoot,main){
   ok('all main blobs and modes retained', [...original].every(([p,x])=>JSON.stringify(overlay.get(p))===JSON.stringify(x)));
   ok('all required candidate blobs exact',compare(dev,overlay).counts.exact===required.length);
   ok('no out-of-scope path additions',[...overlay.keys()].every(p=>original.has(p)||changed.has(p)));
-  const built=ref=>buildV6(Object.fromEntries(MODULES.map(p=>[p,run(['show',ref+':tools/'+p])])),D);
+  const built=ref=>buildV6(Object.fromEntries(MODULES.map(p=>[p,run(['show',ref+':tools/'+p])])),D,{ownerExecutable:true});
   const a=built(source),b=built(nextTree);
   ok('actual GAS bundle byte identical after overlay',a.sha256===b.sha256&&a.code===b.code&&JSON.stringify(a.manifest)===JSON.stringify(b.manifest));
   const manifest={schema:1,source,main,oldTree,nextTree,add:plan.add,exact:plan.exact};
