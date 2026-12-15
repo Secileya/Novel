@@ -66,20 +66,28 @@ async function observe(api,id){
  check(c&&c.scriptId===id,'TARGET_CONTENT_ID');
  return installedIdentity(c.files);
 }
+// Only the non-public owner executable declaration may change. All
+// OAuth scopes, services and remaining manifest fields must stay exact.
+function ownerExecutableOnly(before,candidate){
+ if(before.manifestSha256===candidate.manifestSha256)return true;
+ const a=JSON.parse(before.files[0].source),b=JSON.parse(candidate.files[0].source);
+ if(a.executionApi!==undefined||a.webapp!==undefined||b.webapp!==undefined||JSON.stringify(canonical(b.executionApi))!==JSON.stringify({access:"MYSELF"}))return false;
+ const {executionApi,...rest}=b;return JSON.stringify(canonical(a))===JSON.stringify(canonical(rest));
+}
 async function makePlan(api,id,candidate,expectedOld,expectedOwnerConsole=null){
  check(typeof id==='string'&&/^[A-Za-z0-9_-]{12,160}$/.test(id)&&hex(expectedOld),'TARGET_INPUT');
  const before=await observe(api,id);
  check(before.codeSha256===expectedOld,'EXPECTED_OLD_SOURCE');
  check((expectedOwnerConsole===null||hex(expectedOwnerConsole))&&before.ownerConsoleSha256===expectedOwnerConsole,'OWNER_CONSOLE_EXACT_PIN_REQUIRED');
- check(before.manifestSha256===candidate.manifestSha256,'MANIFEST_CHANGE_REQUIRES_REVIEW');
- const plan={schema:1,scriptId:id,title:TITLE,oldSource:before.source,oldCodeSha256:before.codeSha256,oldFileSetSha256:before.fileSetSha256,oldOwnerConsoleSha256:before.ownerConsoleSha256,newSource:candidate.source,newCodeSha256:candidate.codeSha256,newFileSetSha256:candidate.fileSetSha256,manifestSha256:before.manifestSha256,productionAuthorized:false};
+ check(ownerExecutableOnly(before,candidate),'MANIFEST_CHANGE_REQUIRES_REVIEW');
+ const plan={schema:1,scriptId:id,title:TITLE,oldSource:before.source,oldCodeSha256:before.codeSha256,oldFileSetSha256:before.fileSetSha256,oldOwnerConsoleSha256:before.ownerConsoleSha256,newSource:candidate.source,newCodeSha256:candidate.codeSha256,newFileSetSha256:candidate.fileSetSha256,manifestSha256:before.manifestSha256,newManifestSha256:candidate.manifestSha256,productionAuthorized:false};
  return {plan,backup:{scriptId:id,files:before.files}};
 }
 function bound(plan,backup,candidate){
  check(plan?.schema===1&&plan.title===TITLE&&plan.productionAuthorized===false&&backup?.scriptId===plan.scriptId,'PLAN_IDENTITY');
  const old=installedIdentity(backup.files);
  check(old.ownerConsoleSha256===(plan.oldOwnerConsoleSha256??null),'OWNER_CONSOLE_BACKUP_BINDING');
- check(old.source===plan.oldSource&&old.codeSha256===plan.oldCodeSha256&&old.fileSetSha256===plan.oldFileSetSha256&&candidate.source===plan.newSource&&candidate.codeSha256===plan.newCodeSha256&&candidate.fileSetSha256===plan.newFileSetSha256&&old.manifestSha256===plan.manifestSha256&&candidate.manifestSha256===plan.manifestSha256,'PLAN_BINDING');
+ check(old.source===plan.oldSource&&old.codeSha256===plan.oldCodeSha256&&old.fileSetSha256===plan.oldFileSetSha256&&candidate.source===plan.newSource&&candidate.codeSha256===plan.newCodeSha256&&candidate.fileSetSha256===plan.newFileSetSha256&&old.manifestSha256===plan.manifestSha256&&candidate.manifestSha256===(plan.newManifestSha256??plan.manifestSha256)&&ownerExecutableOnly(old,candidate),'PLAN_BINDING');
  return old;
 }
 async function replace(api,plan,backup,candidate,mode,exclusive){
@@ -157,6 +165,13 @@ async function selfTest(){
  assert('authorized exact helper retirement to canonical candidate', (await replace(api,helperPlan.plan,helperPlan.backup,next,'apply',true)).status==='UPDATED_READBACK_EXACT'&&current.files.length===4&&puts===1);
  assert('rollback recovers exact legacy helper as well as core', (await replace(api,helperPlan.plan,helperPlan.backup,next,'rollback',true)).status==='UPDATED_READBACK_EXACT'&&current.fileSetSha256===withHelper.fileSetSha256&&puts===2);
  assert('arbitrary extra and extra helper duplicates rejected',await fails(async()=>installedIdentity([...old.files,{...helper,name:'Other'}]))&&await fails(async()=>installedIdentity([...old.files,helper,helper])));
+ current=old;puts=0;
+ const apiOwner=identity(next.files.map(f=>f.name==='appsscript'?{...f,source:JSON.stringify({...JSON.parse(f.source),executionApi:{access:'MYSELF'}})}:f));
+ const apiPlan=await makePlan(api,id,apiOwner,old.codeSha256);
+ assert('exact owner-only executable declaration may accompany source upgrade',apiPlan.plan.newManifestSha256===apiOwner.manifestSha256&&puts===0);
+ assert('owner-only manifest update and exact old rollback', (await replace(api,apiPlan.plan,apiPlan.backup,apiOwner,'apply',true)).status==='UPDATED_READBACK_EXACT'&&(await replace(api,apiPlan.plan,apiPlan.backup,apiOwner,'rollback',true)).status==='UPDATED_READBACK_EXACT'&&current.fileSetSha256===old.fileSetSha256);
+ const pub=identity(apiOwner.files.map(f=>f.name==='appsscript'?{...f,source:f.source.replace('MYSELF','ANYONE')}:f));
+ assert('public executable manifest change denied',await fails(()=>makePlan(api,id,pub,old.codeSha256))&&puts===2);
  return ok;
 }
 module.exports={identity,installedIdentity,packageAt,makePlan,replace,selfTest,restFiles};
