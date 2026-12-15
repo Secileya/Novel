@@ -3460,8 +3460,8 @@ function testV6WorkspaceW5GitProviderInspector(S){
  live=false;ok("scope revoked holds",!check());return out;
 }
 
-function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
+function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase,operation=null){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=operation==="FAMILY_GENERATION"&&phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6_FAMILY":operation!==null?null:phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
  if(!prefix||!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
  const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null")),current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
