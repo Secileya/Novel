@@ -12,6 +12,16 @@
 - 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 作者暫不安裝。原地logical拓撲proof回歸失敗已修正，3602 offline及owner-only Apps Script API executable本機client、候選MYSELF manifest、原地回退測試步通過；最新完整CI待核。繼續非雲端AI自主操作路徑（不外借高權限token）、容量及完整logical provider、W5/W6剩餘工程。遠端client尚未實際連線；原專案/Token/checkpoint、舊三排程、原件及七閘門保持。不擴scope、不建公開webapp、不自動部署、不安裝中間版。
+
+### 最新私人遠端執行候選與回歸修復（12/15）
+- 上批 49539694192 offline failed：workspaceProvider unsupported checkpoint value；缺 operation key fixture 及缺 claim 未驗即 canonical undefined 已修正 `244756f2416a22729a9b309dac69934914a03a7b`，3602 offline 成功，family因後續提交取消。
+- 現有 `workspace_owner_observer.cjs` 加入本機 `--plan-run`／`--run`，核對精確候選包、owner批准、同V6 project/deployment/version/code/file-set、MYSELF；固定 STATUS/W4_STEP、devMode=false、獨立觀察與執行token、私有pending/result收據、前後部署核對、失聯不重送。不是任意函式執行、不公開服務、不外借高權限token。共同standard Cloud project、owner OAuth及實際API executable尚未建立/驗證，ChatGPT/Gemini沒有因此直接取得執行權。
+- current candidate及W7 overlay的 manifest 僅加 executionApi.access=MYSELF，無新增OAuth scopes；歷史build default不改。原地升級允許精確該差異，完整備份、回退，其他manifest差異仍hold。無自動deployment/trigger。
+- [CI 49541532861](https://github.com/Secileya/Novel/actions/runs/49541532861) source `4c6a96331c61b0fa77346fbc2b1363937ddf848f` log：3602整合、22 package、8 observer、9 refresh、10 remote、25 upgrade測試步通過；job因指南提交取消，非完整雙CI。最新完整通過仍3594 (49539173326)，新包暫不交付安裝。
+- [交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) `2410b5aad1fa462811d2a0295c8c8cc35d5a725a`，[台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) `52033efbfae19fa6acee937d9bddb507eed00a93`，均為本批實際工程記錄。無正式小說、Drive、部署、grant、trigger寫入。仍需真實原件/coverage/PENDING、停機排空、W4–W7及非雲端AI橋接與容量工程。
+
+### 前批下一動作（歷史）
 **唯一現行下一動作：** 作者暫不安裝。W1 原地原件既有雙邊共同基線的同ID native D2G/G2D更新已接原交易/CAS/原件archive與獨立release fence，3594完整CI通過；最新短時拓撲proof重用與mutation前強制全重驗待CI。優先繼續非雲端遠端操作橋接、容量與完整provider回歸、W5/W6工程，不安裝中間版。原專案/Token/checkpoint、舊三排程、原件及七閘門保持；工程齊備後再一次停用部署、真實驗收、受控遷移及正式啟用。
 
 ### 最新原地原件雙向更新工程（12/15）
