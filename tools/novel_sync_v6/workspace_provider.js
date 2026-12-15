@@ -2049,6 +2049,43 @@ function v6WorkspaceNativeRelocationObservation(S,io,entry,parentId){
 // A bounded, immutable PRIVATE plan, based on previously captured original
 // coverage AND a separately verified current source and destination route.
 // A logical fallback is only an index candidate, never a completed migration.
+// Read immutable historical preview evidence without resurrecting its grant.
+function v6WorkspaceCompletedPreview(S,storage,anchor){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ if(!anchor||!H(anchor.planSeal)||!H(anchor.coveragePin)||!id(anchor.workspaceRootId))return null;
+ const scope="v6_native_relocation_plan_"+anchor.planSeal,z=S.build({...storage,lock:f=>f()},scope).load(),h=z?.state;
+ if(!h||h.planSeal!==anchor.planSeal||h.coveragePin!==anchor.coveragePin||!Number.isSafeInteger(h.total)||h.total<0||h.total>100000||h.cursor!==h.total||Object.keys(h.rows||{}).length!==h.total)return null;
+ const entries=[],ids=new Set(),paths=new Set();
+ for(const [k,r] of Object.entries(h.rows)){
+  if(!r||!Number.isSafeInteger(r.index)||r.index<0||r.index>=h.total||entries[r.index]||![r.sourceId,r.sourceParentId,r.destinationParentId].every(id)||!H(r.coverageRowSha256)||!v6WorkspaceLegacyAssociationPath(r.relativePath)||!/\.(md|txt)$/.test(r.relativePath)||ids.has(r.sourceId)||paths.has(r.relativePath.normalize("NFC").toLowerCase())||r.originalIdMustRemain!==true||r.originalHistoryVerified!==false)return null;
+  const e={sourceId:r.sourceId,sourceParentId:r.sourceParentId,destinationParentId:r.destinationParentId,relativePath:r.relativePath,coverageRowSha256:r.coverageRowSha256};
+  if(k!==storage.digest(C([anchor.planSeal,r.index,r.sourceId]))||r.entryPin!==storage.digest(C(e)))return null;
+  entries[r.index]=e;ids.add(e.sourceId);paths.add(e.relativePath.normalize("NFC").toLowerCase());
+ }
+ const body={schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:true,workspaceRootId:anchor.workspaceRootId,coveragePin:anchor.coveragePin,entries};
+ if(storage.digest(C(body))!==anchor.planSeal||C(storage.head(scope))!==C(z.ptr))return null;
+ return {scope,ptr:z.ptr,pin:storage.digest(C(z.ptr)),entries};
+}
+// Separately approved monotonic extension only: every original identity,
+// exact route and actual parent survives, including previously held rows.
+function v6WorkspaceLogicalExtensionCheck(S,io,anchor,plan,grant){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(!grant||!anchor||!plan||io.current()!==true||io.extensionScopeCurrent?.(grant)!==true)return null;
+ const {seal,...b}=grant;
+ if(C(Object.keys(b).sort())!==C(["schema","kind","ownerApproved","writerId","previousIndexPin","previousPlanSeal","nextPlanSeal","nextCoveragePin","workspaceRootId","policySha256"].sort())||grant.schema!==1||grant.kind!=="WORKSPACE_LOGICAL_INDEX_EXTENSION_GRANT_V1"||grant.ownerApproved!==true||typeof grant.writerId!=="string"||!H(seal)||seal!==io.digest(C(b))||!H(grant.policySha256)||grant.previousPlanSeal!==anchor.planSeal||grant.nextPlanSeal!==plan.seal||grant.nextCoveragePin!==plan.coveragePin||grant.workspaceRootId!==anchor.workspaceRootId||plan.workspaceRootId!==anchor.workspaceRootId)return null;
+ const old=v6WorkspaceCompletedPreview(S,io.storage,anchor);
+ if(!old||old.pin!==grant.previousIndexPin)return null;
+ const next=new Map(plan.entries.map(e=>[e.sourceId,e])),aliases=p=>[p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,p.endsWith(".md")?".txt":".md")].map(x=>x.normalize("NFC").toLowerCase()),owners=new Map();
+ for(const e of plan.entries){
+  if(!v6WorkspaceLegacyAssociationPath(e.relativePath)||!/\.(md|txt)$/.test(e.relativePath))return null;
+  for(const k of aliases(e.relativePath)){if(owners.has(k)&&owners.get(k)!==e.sourceId)return null;owners.set(k,e.sourceId);}
+ }
+ if(next.size!==plan.entries.length||old.entries.some(e=>{const n=next.get(e.sourceId);return !n||n.relativePath!==e.relativePath||n.sourceParentId!==e.sourceParentId||n.destinationParentId!==e.destinationParentId;}))return null;
+ const pending={previousIndexPin:old.pin,previousPlanSeal:anchor.planSeal,nextPlanSeal:plan.seal,nextCoveragePin:plan.coveragePin,grantSeal:seal};
+ if(anchor.pendingExtension&&C(anchor.pendingExtension)!==C(pending))return null;
+ return {pending,old,current:()=>io.current()===true&&io.extensionScopeCurrent(grant)===true&&C(io.storage.head(old.scope))===C(old.ptr)};
+}
+
 function runV6WorkspaceNativeRelocationPlan(S,io,plan,limit=2){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,x={})=>({status,...x,sourceWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
  if(!plan||!io.storage||typeof io.lock!=="function"||!Number.isSafeInteger(limit)||limit<1||limit>8)return out("NATIVE_RELOCATION_PLAN_REQUIRED");
@@ -2067,18 +2104,41 @@ function runV6WorkspaceNativeRelocationPlan(S,io,plan,limit=2){
   const anchorBody={schema:1,scope:anchorScope,planSeal:seal,coveragePin:approved.coveragePin,workspaceRootId:approved.workspaceRootId,revision:0,rows:{},receipts:{}};
   let anchor=anchorStore.loadHeader();
   if(!anchor){anchorStore.transaction(null,()=>anchorBody);anchor=anchorStore.loadHeader();}
-  if(!anchor||anchor.state.planSeal!==seal||anchor.state.coveragePin!==approved.coveragePin||anchor.state.workspaceRootId!==approved.workspaceRootId)return out("NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
+  if(!anchor||anchor.state.workspaceRootId!==approved.workspaceRootId)return out("NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
+  let extension=null;
+  if(anchor.state.planSeal!==seal||anchor.state.coveragePin!==approved.coveragePin){
+   extension=v6WorkspaceLogicalExtensionCheck(S,{...io,current},anchor.state,approved,io.extensionGrant?.());
+   if(!extension)return out("NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
+   if(!anchor.state.pendingExtension){
+    anchorStore.transaction(anchor.state.revision,t=>({...t,revision:t.revision+1,pendingExtension:extension.pending}));
+    anchor=anchorStore.loadHeader();
+   }
+   if(!anchor||C(anchor.state.pendingExtension)!==C(extension.pending)||!extension.current())return out("NATIVE_RELOCATION_EXTENSION_REVIEW");
+  }else if(anchor.state.pendingExtension)return out("NATIVE_RELOCATION_EXTENSION_PENDING");
+  const extensionCurrent=()=>!extension||extension.current()&&C(io.storage.head(anchorScope))===C(anchor.ptr);
   const scope="v6_native_relocation_plan_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("NATIVE_RELOCATION_REVOKED");io.storage.setHead(k,v);}},scope);
   let h=store.loadHeader();
   if(!h){store.transaction(null,()=>({schema:1,scope,revision:0,planSeal:seal,coveragePin:approved.coveragePin,total,cursor:0,counts:{},rows:{},receipts:{}}));h=store.loadHeader();}
   const q=h.state;
   if(q.planSeal!==seal||q.coveragePin!==approved.coveragePin||q.total!==total||!Number.isSafeInteger(q.cursor)||q.cursor<0||q.cursor>total||Object.values(q.counts).some(x=>!Number.isSafeInteger(x)||x<0)||Object.values(q.counts).reduce((a,b)=>a+b,0)!==q.cursor)throw Error("NATIVE_RELOCATION_CHECKPOINT");
-  const summary=z=>out(z.cursor===total?"NATIVE_RELOCATION_PREVIEW_COMPLETE":"NATIVE_RELOCATION_PREVIEW_PROGRESS",{cursor:z.cursor,total,counts:z.counts,snapshotOnly:true,requiresSeparateW5Authority:true});
+  const summary=z=>{
+   if(z.cursor===total&&extension){
+    if(!current()||!extensionCurrent())return out("NATIVE_RELOCATION_EXTENSION_REVIEW");
+    const next=v6WorkspaceCompletedPreview(S,io.storage,{planSeal:seal,coveragePin:approved.coveragePin,workspaceRootId:approved.workspaceRootId});
+    if(!next)return out("NATIVE_RELOCATION_EXTENSION_REVIEW");
+    const ancestors=[...(anchor.state.ancestors||[]),{indexPin:extension.old.pin,planSeal:anchor.state.planSeal,coveragePin:anchor.state.coveragePin,entryCount:extension.old.entries.length,grantSeal:extension.pending.grantSeal,nextPlanSeal:seal,nextIndexPin:next.pin}];
+    if(ancestors.length>10000||new Set(ancestors.map(x=>x.indexPin)).size!==ancestors.length)return out("NATIVE_RELOCATION_EXTENSION_REVIEW");
+    anchorStore.transaction(anchor.state.revision,t=>{if(!extensionCurrent()||!current())throw Error("NATIVE_RELOCATION_EXTENSION_CAS");const {pendingExtension,...rest}=t;return {...rest,revision:t.revision+1,planSeal:seal,coveragePin:approved.coveragePin,ancestors};});
+    const back=anchorStore.loadHeader();
+    if(!back||back.state.planSeal!==seal||back.state.coveragePin!==approved.coveragePin||C(back.state.ancestors)!==C(ancestors)||back.state.pendingExtension||!current())throw Error("NATIVE_RELOCATION_EXTENSION_READBACK");
+   }
+   return out(z.cursor===total?"NATIVE_RELOCATION_PREVIEW_COMPLETE":"NATIVE_RELOCATION_PREVIEW_PROGRESS",{cursor:z.cursor,total,counts:z.counts,snapshotOnly:true,requiresSeparateW5Authority:true});
+  };
   if(q.cursor===total)return summary(q);
   const end=Math.min(total,q.cursor+limit),batch=items.slice(q.cursor,end),keys=batch.map((x,i)=>io.digest(C([seal,q.cursor+i,x.sourceId]))),prior=store.loadKeys(keys),changes={},counts={...q.counts};
   if(prior.state.revision!==q.revision)throw Error("NATIVE_RELOCATION_CAS");
   for(let i=0;i<batch.length;i++){
-   if(!current())return out("NATIVE_RELOCATION_REVOKED");
+   if(!current()||!extensionCurrent())return out("NATIVE_RELOCATION_REVOKED");
    const e=batch[i],k=keys[i],coverage=io.coverageRow(e.sourceId,approved.coveragePin),route=io.route(e,approved.workspaceRootId);
    if(prior.state.rows[k])throw Error("NATIVE_RELOCATION_DUPLICATE");
    let classification="COVERAGE_OR_ROUTE_REVIEW",before=null,destination=null;
@@ -2100,7 +2160,7 @@ function runV6WorkspaceNativeRelocationPlan(S,io,plan,limit=2){
    changes[k]={index:q.cursor+i,entryPin:io.digest(C(e)),sourceId:e.sourceId,relativePath:e.relativePath,sourceParentId:e.sourceParentId,destinationParentId:e.destinationParentId,classification,before,destinationAncestrySha256:destination?.ancestrySha256||null,routeSha256:route?.sha256||null,coverageRowSha256:e.coverageRowSha256,originalIdMustRemain:true,originalHistoryVerified:false,logicalIndexOnly:classification==="KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN"};
   }
   if(!current())return out("NATIVE_RELOCATION_REVOKED");
-  const z=store.transactionKeys(q.revision,keys,t=>{if(!current()||t.cursor!==q.cursor)throw Error("NATIVE_RELOCATION_CAS");for(const k of keys){if(t.rows[k])throw Error("NATIVE_RELOCATION_DUPLICATE");t.rows[k]=changes[k];}return {...t,revision:t.revision+1,cursor:end,counts};}).state;
+  const z=store.transactionKeys(q.revision,keys,t=>{if(!current()||!extensionCurrent()||t.cursor!==q.cursor)throw Error("NATIVE_RELOCATION_CAS");for(const k of keys){if(t.rows[k])throw Error("NATIVE_RELOCATION_DUPLICATE");t.rows[k]=changes[k];}return {...t,revision:t.revision+1,cursor:end,counts};}).state;
   const back=store.loadKeys(keys).state;if(back.revision!==z.revision||keys.some(k=>C(back.rows[k])!==C(changes[k])))throw Error("NATIVE_RELOCATION_READBACK");
   return summary(back);
  });
@@ -2320,12 +2380,13 @@ function novelV6WorkspaceNativeRelocationPlan_(census,rawPlan,nativePlan,plan,in
   const sealed=(pl,kind)=>{const {seal,...body}=pl;return H(seal)&&seal===digest(C(body))&&pl.schema===1&&pl.kind===kind&&pl.ownerApproved===true&&pl.censusSha256===digest(C(census));};
   const {seal,...body}=g;
   if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!b||!t||b.writerId!==writer||t.writerId!==writer||b.rootId!==t.rootId||b.folderId!==t.folderId||b.journalFolderId!==t.journalFolderId||b.maxBytes>t.maxBytes||C(n)!==C(nativePlan.bindings)||setup.schema!==1||setup.next!==4||C(setup.bindings)!==C(n)||!sealed(rawPlan,"WORKSPACE_LEGACY_CAPTURE_V1")||!sealed(nativePlan,"WORKSPACE_LEGACY_NATIVE_CAPTURE_V1")||!grant(rg,"WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1",rawPlan,"bindingSha256",b)||!grant(ng,"WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1",nativePlan,"bindingsSha256",n)||policy.routingOnly!==true||policy.writerId!==writer||plan.workspaceRootId!==policy.writeRootId||!id(policy.workspaceId)||!id(policy.writeRootId)||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","planSeal","coveragePin","policySha256"].sort())||g.schema!==1||g.kind!=="WORKSPACE_NATIVE_RELOCATION_PREVIEW_GRANT_V1"||g.ownerApproved!==true||g.writerId!==writer||g.planSeal!==plan.seal||g.coveragePin!==plan.coveragePin||g.policySha256!==digest(C(policy))||seal!==digest(C(body))||ScriptApp.getProjectTriggers().length)return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  const extensionRaw=p.getProperty("NOVEL_V6_LOGICAL_INDEX_EXTENSION_GRANT"),extensionGrant=extensionRaw?JSON.parse(extensionRaw):null;
   const censusIds=new Map();if(!Array.isArray(census.objects)||census.objects.length>100000)return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
   census.objects.forEach((x,i)=>censusIds.set(x.id,i));if(censusIds.size!==census.objects.length)return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
   const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),deny=new Set(excluded),parents=new Set(rawPlan.sourceParentIds);
   if(C(rawPlan.sourceParentIds.slice().sort())!==C(nativePlan.sourceParentIds.slice().sort())||!Array.isArray(plan.entries)||plan.entries.some(x=>!censusIds.has(x.sourceId)||!parents.has(x.sourceParentId)||deny.has(x.sourceId)||deny.has(x.sourceParentId)||deny.has(x.destinationParentId)))return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
   const retry="NOVEL_V6_NATIVE_RELOCATION_PREVIEW_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p)),plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),bindings=[b,n.native,n.evidence];
-  let held=false;const configCurrent=()=>keys.every((k,i)=>p.getProperty(k)===values[i])&&!ScriptApp.getProjectTriggers().length,folderCurrent=()=>held&&configCurrent()&&bindings.every(x=>plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId}))&&configCurrent();
+  let held=false;const configCurrent=()=>keys.every((k,i)=>p.getProperty(k)===values[i])&&p.getProperty("NOVEL_V6_LOGICAL_INDEX_EXTENSION_GRANT")===extensionRaw&&!ScriptApp.getProjectTriggers().length,folderCurrent=()=>held&&configCurrent()&&bindings.every(x=>plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId}))&&configCurrent();
   const base=novelV5PrivateIO_(b.journalFolderId,writer),storage={...base,lock:f=>{if(!held)throw Error("NATIVE_RELOCATION_LOCK");return f();},setHead:(k,v)=>{if(!folderCurrent())throw Error("NATIVE_RELOCATION_REVOKED");base.setHead(k,v);}};
   const scope="v6_legacy_coverage_"+digest(C([rawPlan.seal,nativePlan.seal])),store=S.build(storage,scope);
   const coverageCurrent=pin=>{const ptr=storage.head(scope);return configCurrent()&&ptr&&pin===digest(C(ptr));};
@@ -2345,7 +2406,7 @@ function novelV6WorkspaceNativeRelocationPlan_(census,rawPlan,nativePlan,plan,in
   }
   const api="https://www.googleapis.com/drive/v3/files/",file=k=>{if(!id(k))throw Error("NATIVE_RELOCATION_ID");return api+encodeURIComponent(k);};
   const acl=k=>{const q=pages(file(k)+"/permissions?supportsAllDrives=true&pageSize=100&fields="+encodeURIComponent("nextPageToken,permissions(id,type,role,deleted)"),"permissions",10);return {complete:q.complete,ownerOnly:q.complete&&q.items.length===1&&q.items[0].type==="user"&&q.items[0].role==="owner"&&q.items[0].deleted!==true,sha256:digest(C(q.items))};};
-  const io={digest,digestText:digest,current:configCurrent,scopeCurrent:x=>C(x)===C(plan)&&g.planSeal===x.seal,coverageCurrent,coverageRow,storage,meta:(k,m)=>{if(!held||!configCurrent())throw Error("NATIVE_RELOCATION_SCOPE");return plain.meta(k,m);},acl,
+  const io={digest,digestText:digest,current:configCurrent,scopeCurrent:x=>C(x)===C(plan)&&g.planSeal===x.seal,extensionGrant:()=>extensionGrant,extensionScopeCurrent:x=>held&&configCurrent()&&!!extensionGrant&&C(x)===C(extensionGrant)&&x.writerId===writer&&x.policySha256===digest(C(policy)),coverageCurrent,coverageRow,storage,meta:(k,m)=>{if(!held||!configCurrent())throw Error("NATIVE_RELOCATION_SCOPE");return plain.meta(k,m);},acl,
    document:k=>{if(!censusIds.has(k)||deny.has(k))throw Error("NATIVE_RELOCATION_SOURCE");return get("https://docs.googleapis.com/v1/documents/"+encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE");},
    visibleRevisions:k=>{if(!censusIds.has(k)||deny.has(k))throw Error("NATIVE_RELOCATION_SOURCE");const q=pages(file(k)+"/revisions?pageSize=100&fields="+encodeURIComponent("nextPageToken,revisions(id)"),"revisions",100);return {complete:q.complete,ids:q.items.map(x=>x.id)};},
    list:k=>{if(!id(k))throw Error("NATIVE_RELOCATION_FOLDER");const q=pages(api.slice(0,-1)+"?q="+encodeURIComponent("'"+k+"' in parents and trashed=false")+"&corpora=user&spaces=drive&pageSize=1000&fields="+encodeURIComponent("nextPageToken,incompleteSearch,files(id,name,mimeType)"),"files",20);return {complete:q.complete,items:q.items.map(x=>({id:x.id,name:x.name,mime:x.mimeType}))};},
