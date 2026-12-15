@@ -46,13 +46,20 @@ function runV6WorkspaceDispatchPreview(S,io,limit=1){
   if(!current())return out("WORKSPACE_DISPATCH_PREVIEW_PRIVATE_GRANT_REQUIRED");
   const q=S.build(io,Q).load(),s=q?.state;
   if(!s||s.binding!==c.binding||s.policyPin!==c.policyPin||s.catalogRevision!==c.revision||s.catalogCommit!==c.gitCommit||s.catalogRoot!==c.gitRoot)return out("WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED");
-  const guard=()=>current()&&eq(io.head(Q),q.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED");io.setHead(k,v);}},W),loaded=store.load(),prior=loaded?.state;
+  const guard=()=>current()&&eq(io.head(Q),q.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED");io.setHead(k,v);}},W),loaded=store.loadHeader(),prior=loaded?.state;
   const header={schema:1,scope:W,binding:c.binding,policyPin:c.policyPin};
   if(prior&&(prior.binding!==c.binding||prior.policyPin!==c.policyPin)){
    store.transaction(prior.revision,()=>({...header,revision:prior.revision+1,rows:{},receipts:{}}));return out("WORKSPACE_DISPATCH_PREVIEW_SCOPE_REBASED");
   }
-  const grant=io.scopeGrant?.()||null,grantPin=v6WorkspaceDispatchScopeGrant(S,io,c,grant)?grant.seal:null,now=io.now(),rows=prior?.rows||{},candidate=r=>["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status)&&!r.scopeReviewRequired&&!r.identityReviewRequired&&!r.candidate?.missingFolders?.length&&H(r.lastObservation?.digest),pin=r=>hash([c.binding,c.policyPin,r.fingerprint,r.lastObservation.digest,r.baseline||null,grantPin]);
-  const jobs=Object.values(s.rows).filter(r=>candidate(r)&&(rows[r.key]?.planPin!==pin(r)||rows[r.key]?.retryAt>0&&rows[r.key].retryAt<=now)).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  const grant=io.scopeGrant?.()||null,grantPin=v6WorkspaceDispatchScopeGrant(S,io,c,grant)?grant.seal:null,now=io.now(),candidate=r=>["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status)&&!r.scopeReviewRequired&&!r.identityReviewRequired&&!r.candidate?.missingFolders?.length&&H(r.lastObservation?.digest),pin=r=>hash([c.binding,c.policyPin,r.fingerprint,r.lastObservation.digest,r.baseline||null,grantPin]);
+  // Only current actionable rows can consult historical dispatch plans.
+  // Read the corresponding immutable shards; never cache their contents.
+  const candidates=Object.values(s.rows).filter(candidate);
+  if(!candidates.length)return out("WORKSPACE_DISPATCH_PREVIEW_IDLE");
+  const selected=loaded?store.loadKeys(candidates.map(r=>r.key)):null;
+  if(loaded&&(!selected||!eq(selected.ptr,loaded.ptr)))throw Error("WORKSPACE_DISPATCH_PREVIEW_STORE_CHANGED");
+  const rows=selected?.state.rows||{};
+  const jobs=candidates.filter(r=>rows[r.key]?.planPin!==pin(r)||rows[r.key]?.retryAt>0&&rows[r.key].retryAt<=now).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_DISPATCH_PREVIEW_IDLE");
   let rev=prior?.revision??null,processed=0,stale=0,plans={};
   for(const r of jobs){
@@ -89,6 +96,22 @@ function testV6WorkspaceDispatchPreview(S){
  }
  let f=fixture();const q0=f.q.load().ptr;ok("real private queue produces main publication candidate, no grant",f.step().plans.MAIN_GIT_WRITE_CANDIDATE===1&&!f.row().scopeMatched&&!f.row().dispatchAllowed&&f.row().requires.includes("NATIVE_ORIGINAL_WITNESS")&&C(q0)===C(f.q.load().ptr));
  const reads=f.reads;ok("unchanged candidate not repeatedly read",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&f.reads===reads);
+ // Real store, synthetic provider: only the actionable key's shard is read
+ // from a plan journal with thousands of unrelated historical rows.
+ const capacity=fixture();capacity.scope();capacity.step();
+ const ps=S.build(capacity.io,"v6_workspace_dispatch_preview"),ph=ps.load();
+ ps.transaction(ph.state.revision,x=>{for(let i=0;i<4096;i++)x.rows["historical"+i]={planPin:digest("old"+i),retryAt:0};x.revision++;return x;});
+ const full=ps.load(),refs=new Set(full.manifest.shards.map(x=>x.id)),get=capacity.io.get,seen=[];
+ capacity.io.get=k=>{if(refs.has(k))seen.push(k);return get(k);};
+ ok("dispatch preview reads one of sixteen historical plan shards",capacity.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&seen.length===1);
+ seen.length=0;
+ ok("admission reads one plan shard and still admits exact current bytes",runV6WorkspaceAuthorAdmission(S,capacity.io).admitted===1&&seen.length===1);
+ seen.length=0;const readCount=capacity.reads;
+ ok("admission idempotence with large plan history",runV6WorkspaceAuthorAdmission(S,capacity.io).status==="WORKSPACE_AUTHOR_ADMISSION_IDLE"&&seen.length===1&&capacity.reads===readCount);
+ const qh=capacity.q.load();capacity.q.transaction(qh.state.revision,x=>{x.rows[key("小說/P/a.md")].status="REPRESENTATION_EQUAL";x.revision++;return x;});
+ seen.length=0;
+ ok("idle preview and admission do not fetch historical plan shards",capacity.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&runV6WorkspaceAuthorAdmission(S,capacity.io).status==="WORKSPACE_AUTHOR_ADMISSION_IDLE"&&seen.length===0);
+
  f.scope();ok("separate main-only scope changes plan, never activates",f.step().processed===1&&f.row().scopeMatched&&!f.row().productionWritesAuthorized&&!f.row().publicationAuthorized);
  f.scope({ref:"validation/novel-v6-workspace-test"});ok("validation ref cannot authorize author publication",f.step().processed===1&&!f.row().scopeMatched);
  f=fixture();f.scope();const logical={indexPin:digest("logical"),previewRowSha256:digest("row"),destinationParentId:"p",originalIdMustRemain:true,privateReadOnly:true},logicalRow={path:"小說/P/a.md",candidate:{profile:"DOC_MARKDOWN_V1",logicalOriginal:logical},lastObservation:{action:"D2G_UPDATE_CANDIDATE",drive:{logicalOriginal:logical}}};
@@ -270,17 +293,22 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
  return io.lock(()=>{
   const c=io.catalog(),grant=io.scopeGrant?.(),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&v6WorkspaceDispatchScopeGrant(S,io,c,grant);
   if(!current())return out("WORKSPACE_AUTHOR_ADMISSION_SCOPE_REQUIRED");
-  const q=S.build(io,Q).load(),p=S.build(io,P).load();
+  const q=S.build(io,Q).load(),plans=S.build(io,P),p=plans.loadHeader();
   if(!q||!p||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot||p.state.binding!==c.binding||p.state.policyPin!==c.policyPin)return out("WORKSPACE_AUTHOR_ADMISSION_REFRESH_REQUIRED");
   const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED");io.setHead(k,v);}},W),prior=store.load()?.state;
   // A scope replacement must not erase a pending author operation. Keep the
   // original journal until a separately audited recovery/rebinding exists.
   if(prior&&(prior.binding!==c.binding||prior.policyPin!==c.policyPin))return out("WORKSPACE_AUTHOR_JOURNAL_SCOPE_REVIEW");
   const jobs=Object.values(q.state.rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),rows=prior?.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
+  const eligible=jobs.filter(r=>r.status==="ACTION_CANDIDATE"&&!r.scopeReviewRequired&&!r.identityReviewRequired&&!r.candidate?.missingFolders?.length&&!r.candidate?.legacyReservation&&(!rows[r.key]||["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(rows[r.key].phase)));
+  const selected=eligible.length?plans.loadKeys(eligible.map(r=>r.key)):null;
+  if(eligible.length&&(!selected||!eq(selected.ptr,p.ptr)))throw Error("WORKSPACE_AUTHOR_ADMISSION_PLAN_CHANGED");
+  const planRows=selected?.state.rows||{};
   for(const r of jobs){
    if(admitted>=limit)break;
    const old=rows[r.key];if(old&&!["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(old.phase)){held++;continue;}
-   const intent=v6WorkspaceAuthorIntent(S,io,c,r,p.state.rows[r.key],grant);
+   if(!planRows[r.key])continue;
+   const intent=v6WorkspaceAuthorIntent(S,io,c,r,planRows[r.key],grant);
    if(!intent||old?.intent.key===intent.key)continue;
    if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
    // Exact bytes are reread, not reconstructed from a previous hash.
