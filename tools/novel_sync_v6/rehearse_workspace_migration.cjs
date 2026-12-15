@@ -22,7 +22,9 @@ function rehearse(repo,report){
   for(const p of report.review.patches){if(!p.edits.length)continue;const r=before.get(p.path);
    if(!r||r.sha!==p.sha||p.applyAllowed!==false||p.sourceAfter!==p.path||moves.some(m=>m.from===p.path)||!eq(expected.get(p.path),r))throw Error("PATCH_PRECONDITION");
    const bytes=git(["cat-file","blob",r.sha]),source=bytes.toString("utf8");if(!Buffer.from(source,"utf8").equals(bytes)||digest(bytes)!==p.beforeDigest)throw Error("PATCH_SOURCE_DIGEST");
-   let last=0;for(const e of p.edits){if(!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<last||e.end<e.start||source.slice(e.start,e.end)!==e.before)throw Error("PATCH_SPAN");last=e.end;}
+   let last=0;for(const e of p.edits){if(!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<last||e.end<e.start||source.slice(e.start,e.end)!==e.before)throw Error("PATCH_SPAN");last=e.end;
+    if(e.reason==="HISTORICAL_TARGET_PIN_PROPOSED"){const h=e.historicalTarget;if(!h||!/^[a-f0-9]{40}$/.test(h.pin)||!/^[a-f0-9]{40}$/.test(h.removalCommit)||str(git(["rev-parse",h.removalCommit+"^"]))!==h.pin||before.has(h.path))throw Error("HISTORY_PATCH_PIN");git(["merge-base","--is-ancestor",h.removalCommit,report.ref]);const old=str(git(["rev-parse",h.pin+":"+h.path]));if(old!==h.blob||git(["ls-tree","-z",h.removalCommit,"--",h.path]).length)throw Error("HISTORY_PATCH_BLOB");const enc=h.path.split("/").map(x=>encodeURIComponent(x).replace(/[!\x27()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");const url="https://github.com/Secileya/Novel/blob/"+h.pin+"/"+enc;if(e.after!==url&&e.after!=="<"+url+">")throw Error("HISTORY_PATCH_URL");}
+   }
    let revised=source;for(const e of p.edits.slice().reverse())revised=revised.slice(0,e.start)+e.after+revised.slice(e.end);
    const revisedBytes=Buffer.from(revised,"utf8");if(digest(revisedBytes)!==p.afterDigest)throw Error("PATCH_TARGET_DIGEST");
    const sha=str(git(["hash-object","-w","--stdin"],revisedBytes));if(!/^[a-f0-9]{40}$/.test(sha))throw Error("PATCH_BLOB");

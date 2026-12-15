@@ -106,5 +106,9 @@ check(goneRepair?.historicalTarget.blob===row(gone).sha&&goneRepair.replacement.
 check(t.auditPatch(C,goneText,{...goneAudit,links:[goneRepair]},tree,x=>x).edits[0].historicalTarget.pin==="a".repeat(40),"history repair carries reversible evidence");
 check(!t.historicalActiveRepair(C,goneText,goneLink,tree,ctx,{...historicalEvidence,after:historicalEvidence.before}),"not removed at verified consolidation held");
 check(!t.historicalActiveRepair(C,goneText,goneLink,tree,ctx,{...historicalEvidence,verified:false})&&!t.historicalActiveRepair(C,goneText,{...goneLink,fragment:"#x"},tree,ctx,historicalEvidence),"missing historical proof or unverified anchor held");
+
+const famOld="小說/家庭總檔/Drive原生來源封存/a.txt",famLive="小說/家庭總檔/01.md",famRows=[row(famOld),row(famLive,"b")],famTree=t.indexTree(famRows),famPlan=t.planTree(famRows),famIndex={schema:1,repository:"Secileya/Novel",branch:"main",sourcePrefix:"小說/家庭總檔/",sourceCommit:"a".repeat(40),sourceTreeSha:"b".repeat(40),files:famRows.map(({path,sha,size})=>({path,sha,size}))},famPreview=t.familyIndexRegenerationPreview(famIndex,famTree,famIndex.sourceTreeSha,famTree,famPlan);
+check(famPreview.status==="GENERATED_FAMILY_INDEX_REBUILD_REQUIRED"&&famPreview.expectedEntriesAfterPathMoves===1&&famPreview.removed[0]===famOld&&famPreview.outgoing[0].sourceIndexPinned&&famPreview.keepExistingIndexBytes&&!famPreview.applyAllowed,"pinned family index paths require regeneration not text rewrite");
+check(t.familyIndexRegenerationPreview({...famIndex,files:famIndex.files.slice(1)},famTree,famIndex.sourceTreeSha,famTree,famPlan).reason==="INDEX_PINNED_FILES_MISMATCH","incomplete pinned index not accepted");
 console.log(JSON.stringify({status:"U1_MIGRATION_SELF_TEST_PASS",checks:n}));
 
