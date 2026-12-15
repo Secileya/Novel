@@ -5008,8 +5008,8 @@
           "run": 49460323384,
           "offlineJob": 152255488183,
           "familyJob": 152255488761,
-          "offline": "in_progress_at_observation",
-          "familyChain": "in_progress_at_observation",
+          "offline": "success",
+          "familyChain": "success",
           "focused": {
             "dispatch": 58,
             "queue": 35,
@@ -5037,7 +5037,35 @@
             "private conflict and RAW reverse exact dual-representation snapshots via existing private transfer backing and distinct hold journal in paused coordinator, no publication or baseline change"
           ],
           "limits": "Synthetic service responses; no GAS execution, real production release/archived-native adapter, installed scheduling or W4-W7 acceptance. Unknown PENDING remains held; native dual exports not full original provenance; budget performance not live tested.",
-          "fix": "initial recovery regression identified old census mistaken for later Git version; explicit bounded ancestry gate fixed and tested"
+          "fix": "initial recovery regression identified old census mistaken for later Git version; explicit bounded ancestry gate fixed and tested",
+          "modules": 70,
+          "checks": 3049,
+          "packageSha256": "7350e75f01115983bf5f1ea1516a03ff9c6f669531b032152afdf155b1d6e8b3",
+          "deltaScan": {
+            "main": "f865afa470c6c73b4dd9326dc3a3d6299aecf0ed",
+            "files": 5591,
+            "added": 52,
+            "modified": 91,
+            "removed": 0,
+            "documentsAudited": 143,
+            "anchorTargets": 37,
+            "skipped": 0,
+            "moves": 275,
+            "collisions": 0
+          },
+          "family": {
+            "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+            "volumes": 29,
+            "indexFiles": 267,
+            "historicalVolumesUnchanged": 5,
+            "driveVerified": false
+          },
+          "staticReading": {
+            "sources": 4,
+            "visualRenderVerified": false,
+            "cloudDestinationVerified": false,
+            "independentAiRetrievalVerified": false
+          }
         }
       }
     },
