@@ -167,7 +167,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   if(acceptance==="UNIFIED_W4_AUTHOR"){
    if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
    const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),initial=read(ctx.keys.evidence).created[0],boot=read(ctx.keys.state),current=()=>held&&transport.valid()&&cfg.scheduleApproved===false;
-   const result=meter.measure("AUTHOR",()=>runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO,privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter}));
+   const result=meter.measure("AUTHOR",()=>runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO:{...privateIO,held:()=>held},privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter}));
    return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
   }
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
@@ -272,7 +272,7 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
   io.meter.measure("ADMIT",()=>as.transaction(null,()=>({schema:1,scope:A,binding,policyPin,revision:0,rows:{[key]:next},receipts:{}})));if(!eq(as.loadKeys([key]).state.rows[key],next))throw Error("W4_LITERAL_AUTHOR_ADMISSION_READBACK");
   return out("W4_LITERAL_AUTHOR_ADMITTED",{phase:"ADMITTED"});
  }
- const i=row.intent,op={key:i.key,path:i.path,direction:"D2G",action:i.action,source:i.drive,destination:i.git},writer=createV6WorkspaceGitWriter({...io.gitWriter,allowedPath:p=>p===sp.path},b);
+ const i=row.intent,op={key:i.key,path:i.path,direction:"D2G",action:i.action,source:i.drive,destination:i.git},writer=createV6WorkspaceGitWriter({...io.gitWriter,allowedPath:p=>p===sp.path,patch:(path,body)=>{const pending=journal.read(key),fresh=observe();if(!currentIntent(i)||pending?.phase!=="PENDING"||!eq(pending.intent,i)||!checkedProof(pending.preflight)||!eq(clean(fresh.d),i.drive)||!eq(clean(fresh.g),i.git))throw Error("W4_LITERAL_AUTHOR_REF_PRECONDITION");return io.gitWriter.patch(path,body);}},b);
  const checkedProof=p=>{const {sha256,...body}=p||{};return H(sha256)&&sha256===hash(body)&&p.operationKey===i.key&&p.capability===cap&&eq(p.expectedDestination,i.git);};
  function preflight(j,prior){
   if(!currentIntent(j)||!eq(j,i))return null;const o=observe();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git)||!writer.supportsAtomicCAS(op))return null;
