@@ -3427,7 +3427,7 @@ function testV6WorkspaceW5GitStep(S){
  f=fixture();f.proof=false;ok("unverified candidate tree never sent",f.run().status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&f.pushes===0);
  f=fixture();ok("changed migration scope cannot inherit grant",f.run({...plan,moves:274}).status==="WORKSPACE_W5_PLAN_SCOPE_REQUIRED"&&f.pushes===0);
  f=fixture();f.io.verifyPreactivationReceipts=()=>false;ok("W4 predecessor evidence required before mutation",f.run().status==="WORKSPACE_W5_PHASE_REQUIRED"&&f.pushes===0&&!f.heads.size);
- return out.concat(testV6WorkspaceW5ManifestInput(S));
+ return out.concat(testV6WorkspaceW5ManifestInput(S),testV6WorkspaceW5ManifestStage(S));
 }
 
 
@@ -3552,6 +3552,98 @@ function v6WorkspaceReadW5PrivateManifest(S,io,b,descriptor,plan,operationSeal){
  if(JSON.stringify(report)!==text||io.digest(text)!==plan.manifestSha256||report?.schema!==2||report.ref!==plan.baselineHead||!H(report.sourceReportSha256)||report.scan?.mode!=="FULL"||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false)return null;
  if(!current()||!exact(io.meta(d.objectId))||io.ownerOnly(d.objectId)!==true||!io.checkBinding(b)||!current())return null;
  return report;
+}
+// Private-only W5 submission. A sealed phase grant binds the exact local
+// capsule, but this stage neither consumes a production CAS nor grants W5.
+// Store a preallocated ID and PENDING before the single create. A lost reply,
+// even a known-absent subsequent read, never permits a second create.
+function runV6WorkspaceW5ManifestStage(S,io,b,plan,operationSeal,bytes){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),eq=(a,b)=>C(a)===C(b),out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,driveMigrationVerified:false,gatePassed:false,releaseAuthorized:false,...extra});
+ const g=io.phaseGrant?.(),e=io.phaseEvidence?.(),now=io.now(),fields=["baselineHead","candidateHead","candidateTree","kind","manifestSha256","moves","originalTree","referenceEdits","ref","repository","rollbackTree","schema"];
+ if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||![b.writerId,b.rootId,b.folderId].every(id)||new Set([b.rootId,b.folderId]).size!==2||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||!plan||!eq(Object.keys(plan).sort(),fields.sort())||plan.schema!==1||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.repository!=="Secileya/Novel"||plan.ref!=="main"||![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.baselineHead===plan.candidateHead||plan.originalTree!==plan.rollbackTree||plan.originalTree===plan.candidateTree||!Number.isSafeInteger(plan.moves)||plan.moves<1||!Number.isSafeInteger(plan.referenceEdits)||plan.referenceEdits<0||!H(plan.manifestSha256)||!H(operationSeal)||io.digest(C(plan))!==operationSeal||!g||!e||!Number.isSafeInteger(now)||now<0)return out("WORKSPACE_W5_MANIFEST_STAGE_SCOPE_REQUIRED");
+ const {seal,...body}=g;
+ if(Object.keys(body).sort().join(",")!=="binding,evidenceSha256,expiresAt,mode,operationSeal,ownerApproved,phase,policyPin,ref,repository,schema,scopeSeal,sourceSha256,workspaceRootId,writerId"||g.schema!==1||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.phase!=="PRODUCTION_MIGRATION"||g.ownerApproved!==true||g.writerId!==b.writerId||g.repository!==plan.repository||g.ref!==plan.ref||g.operationSeal!==operationSeal||![g.binding,g.policyPin,g.scopeSeal,g.sourceSha256,g.evidenceSha256,seal].every(H)||!id(g.workspaceRootId)||[b.folderId,b.rootId].includes(g.workspaceRootId)||io.digest(C(body))!==seal||io.digest(C(e))!==g.evidenceSha256||!Number.isSafeInteger(g.expiresAt)||g.expiresAt<=now||g.expiresAt-now>7*86400000||!eq(Object.keys(e).sort(),["receipts","transition"])||!eq(Object.keys(e.receipts||{}),["W4_ISOLATED_CLOUD"])||!H(e.receipts.W4_ISOLATED_CLOUD)||e.transition?.phase!==g.phase||e.transition?.workspace?.rootId!==g.workspaceRootId||e.transition?.authorization?.ownerApproved!==true||e.transition.authorization.phase!==g.phase||e.transition.authorization.rootId!==g.workspaceRootId||e.transition?.baseline?.gitHead!==plan.baselineHead||e.transition.baseline.manifestSha256!==plan.manifestSha256)return out("WORKSPACE_W5_MANIFEST_STAGE_GRANT_REQUIRED");
+ const gPin=C(g),ePin=C(e),bPin=C(b),planPin=C(plan),current=()=>{const t=io.now();return io.held()===true&&io.current()===true&&io.phaseGrantCurrent(g)===true&&C(io.phaseGrant())===gPin&&C(io.phaseEvidence())===ePin&&C(b)===bPin&&C(plan)===planPin&&Number.isSafeInteger(t)&&t>=now&&t<g.expiresAt;};
+ // The private staging call must supply the same exact bytes even on
+ // recovery. It never fetches or accepts an arbitrary caller-supplied URL.
+ if(!current()||!Array.isArray(bytes)||!bytes.length||bytes.length>Math.min(4*1024*1024,b.maxBytes)||io.digestBytes(bytes)!==plan.manifestSha256)return out("WORKSPACE_W5_MANIFEST_STAGE_BYTES_REQUIRED");
+ const text=io.decode(bytes),report=JSON.parse(text);
+ if(JSON.stringify(report)!==text||io.digest(text)!==plan.manifestSha256||report?.schema!==2||report.ref!==plan.baselineHead||!H(report.sourceReportSha256)||!Number.isSafeInteger(report.files)||report.files<plan.moves||report.scan?.mode!=="FULL"||!Array.isArray(report.scan.skipped)||report.scan.skipped.length||!Number.isSafeInteger(report.scan.textCandidates)||report.scan.textCandidates<0||report.scan.documentsAudited!==report.scan.textCandidates||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false||!Array.isArray(report.plan.holds)||report.plan.holds.length||!Array.isArray(report.plan.collisions)||report.plan.collisions.length||!Array.isArray(report.plan.moves)||report.plan.moves.length!==plan.moves||!Array.isArray(report.manifest.moves)||report.manifest.moves.length!==plan.moves||!Array.isArray(report.review?.patches)||report.review.patches.some(x=>!Array.isArray(x?.edits))||report.review.patches.reduce((n,x)=>n+x.edits.length,0)!==plan.referenceEdits)return out("WORKSPACE_W5_MANIFEST_STAGE_REPORT_REQUIRED");
+ const bytesCurrent=()=>current()&&io.digestBytes(bytes)===plan.manifestSha256;
+ const scope={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_STAGE_V1",writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,binding:g.binding,grantSeal:seal,operationSeal,sha256:plan.manifestSha256,bytes:bytes.length},name="V6_W5_MANIFEST_"+plan.manifestSha256+".json";
+ const intentFor=(objectId,phase,descriptor=null)=>{const body={...scope,objectId,phase,descriptor};return {...body,seal:io.digest(C(body))};};
+ const descriptorFor=(objectId,version)=>{const body={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:b.writerId,folderId:b.folderId,binding:g.binding,grantSeal:seal,operationSeal,objectId,version,bytes:bytes.length,sha256:plan.manifestSha256};return {...body,seal:io.digest(C(body))};};
+ const stable=(intent,descriptor)=>current()&&eq(io.intent(),intent)&&eq(io.descriptor(),descriptor);
+ function saveIntent(old,next,d){if(!stable(old,d))throw Error("WORKSPACE_W5_MANIFEST_STAGE_CHANGED");io.saveIntent(next);if(!stable(next,d))throw Error("WORKSPACE_W5_MANIFEST_STAGE_READBACK");}
+ function validMeta(m,k){return m?.id===k&&m.name===name&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.canDownload===true&&eq(m.parents,[b.folderId])&&Number(m.size)===bytes.length&&typeof m.version==="string"&&/^\d{1,40}$/.test(m.version)&&m.appProperties?.novelV6Writer===b.writerId&&m.appProperties?.novelV6Intent===operationSeal;}
+ let row=io.intent(),d=io.descriptor();
+ if(!current()||!io.checkBinding(b))return out("WORKSPACE_W5_MANIFEST_STAGE_PRIVATE_REQUIRED");
+ if(row===null){
+  if(d!==null)return out("WORKSPACE_W5_MANIFEST_STAGE_PREVIOUS_REVIEW");
+  io.reserve("WRITE_AND_READBACK");
+  const k=io.allocateId(b);
+  if(!id(k)||[b.rootId,b.folderId,g.workspaceRootId].includes(k)||io.meta(k,true)!==null||!bytesCurrent()||!stable(null,null)||!io.checkBinding(b))return out("WORKSPACE_W5_MANIFEST_STAGE_ID_REVIEW");
+  row=intentFor(k,"PENDING");saveIntent(null,row,null);
+  if(!bytesCurrent()||!stable(row,null)||!io.checkBinding(b)||!stable(row,null))return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_REVIEW");
+  try{io.createPrivate({objectId:k,mime:"application/json",name,key:operationSeal,sha256:plan.manifestSha256},bytes,b);}catch(err){if(err?.v5Deferred)throw err;return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_REVIEW");}
+  // Always return after the one provider send. The next invocation
+  // independently reads metadata, permissions and bytes, never resends.
+  return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_READBACK");
+ }
+ if(!id(row?.objectId)||[b.rootId,b.folderId,g.workspaceRootId].includes(row.objectId)||!["PENDING","VERIFIED"].includes(row.phase)||!eq(row,intentFor(row.objectId,row.phase,row.descriptor))||row.phase==="PENDING"&&row.descriptor!==null||row.phase==="VERIFIED"&&(!row.descriptor||!eq(d,row.descriptor)))return out("WORKSPACE_W5_MANIFEST_STAGE_PREVIOUS_REVIEW");
+ if(!stable(row,d))return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_REVIEW");
+ const m=io.meta(row.objectId,true);
+ if(!validMeta(m,row.objectId)||io.ownerOnly(row.objectId)!==true||!stable(row,d))return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_REVIEW");
+ const proposed=descriptorFor(row.objectId,m.version);
+ if(d!==null&&!eq(d,proposed))return out("WORKSPACE_W5_MANIFEST_STAGE_PREVIOUS_REVIEW");
+ const loaded=v6WorkspaceReadW5PrivateManifest(S,{...io,current:()=>stable(row,d),descriptorCurrent:x=>eq(x,proposed)&&stable(row,d)},b,proposed,plan,operationSeal);
+ if(!loaded||JSON.stringify(loaded)!==text||!stable(row,d))return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_REVIEW");
+ if(row.phase==="VERIFIED")return out("WORKSPACE_W5_MANIFEST_STAGE_ALREADY_VERIFIED",{manifestVerified:true});
+ if(d===null){
+  if(!stable(row,null))return out("WORKSPACE_W5_MANIFEST_STAGE_PENDING_REVIEW");
+  io.saveDescriptor(proposed);d=proposed;
+  if(!stable(row,d))throw Error("WORKSPACE_W5_MANIFEST_STAGE_DESCRIPTOR_READBACK");
+ }
+ saveIntent(row,intentFor(row.objectId,"VERIFIED",d),d);
+ return out("WORKSPACE_W5_MANIFEST_STAGE_VERIFIED",{manifestVerified:true});
+}
+// Internal GAS adapter only. Caller must supply approved held phase
+// authority and the exact private capsule bytes; no public owner endpoint,
+// no property/trigger changes outside these two private staging records.
+function novelV6WorkspaceStageW5PrivateManifest_(b,budget,authority,plan,operationSeal,bytes){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",K="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,v)=>{const raw=JSON.stringify(v);p.setProperty(k,raw);if(p.getProperty(k)!==raw)throw Error("WORKSPACE_W5_MANIFEST_STAGE_PROPERTY_READBACK");},priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
+ const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&novelV6WorkspaceLocalPauseCurrent_(p);
+ try{return runV6WorkspaceW5ManifestStage(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,held:authority.held,current,phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,ownerOnly:priv.privateOwnerOnly,intent:()=>read(J),descriptor:()=>read(K),saveIntent:v=>{if(!current())throw Error("WORKSPACE_W5_MANIFEST_STAGE_CONTROL");write(J,v);},saveDescriptor:v=>{if(!current()||p.getProperty(K)!==null)throw Error("WORKSPACE_W5_MANIFEST_STAGE_CONTROL");write(K,v);}},b,plan,operationSeal,bytes);}catch(e){if(e?.v5Deferred)throw e;return {status:"WORKSPACE_W5_MANIFEST_STAGE_REVIEW_REQUIRED",overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,driveMigrationVerified:false,gatePassed:false,releaseAuthorized:false};}
+}
+function testV6WorkspaceW5ManifestStage(S,external=null){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=external?.digest|| (s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);}),decode=external?.decode||(x=>String.fromCharCode(...x)),digestBytes=external?.digestBytes||(x=>digest(decode(x))),H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),report={schema:2,ref:A,files:2,sourceReportSha256:H,scan:{mode:"FULL",skipped:[],documentsAudited:2,textCandidates:2},plan:{applyAllowed:false,holds:[],collisions:[],moves:[{}]},manifest:{applyAllowed:false,moves:[{}]},review:{patches:[{edits:[{}]}]}},bytes=external?.bytes||Array.from(JSON.stringify(report),x=>x.charCodeAt(0)),plan=external?.plan||{schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:digestBytes(bytes),moves:1,referenceEdits:1},k=digest(C(plan)),b={writerId:"writer",rootId:"root",folderId:"private",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:4*1024*1024};
+ function fixture(){
+  const e={transition:{phase:"PRODUCTION_MIGRATION",workspace:{rootId:"workspace"},authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:"workspace"},baseline:{gitHead:plan.baselineHead,manifestSha256:plan.manifestSha256}},receipts:{W4_ISOLATED_CLOUD:H}},body={schema:1,phase:"PRODUCTION_MIGRATION",mode:"WORKSPACE_PREACTIVATION_PHASE_V1",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:b.writerId,workspaceRootId:"workspace",operationSeal:k,binding:H,policyPin:H,scopeSeal:H,sourceSha256:H,evidenceSha256:digest(C(e)),expiresAt:10000},g={...body,seal:digest(C(body))};
+  const f={g,e,now:1,live:true,owner:true,private:true,row:null,d:null,meta:null,data:null,creates:0,allocates:0,reads:0,lose:false,absent:false,failDescriptor:false};
+  const io={digest,digestBytes,decode,held:()=>true,current:()=>f.live,now:()=>f.now,phaseGrant:()=>f.g,phaseEvidence:()=>f.e,phaseGrantCurrent:()=>f.live,checkBinding:()=>f.private,ownerOnly:()=>f.owner,intent:()=>f.row,descriptor:()=>f.d,saveIntent:x=>{f.row=JSON.parse(JSON.stringify(x));},saveDescriptor:x=>{f.d=JSON.parse(JSON.stringify(x));if(f.failDescriptor)throw Error("lost descriptor reply");},reserve:()=>{},allocateId:()=>{f.allocates++;return "object";},meta:()=>f.meta,createPrivate:(j,bits)=>{if(f.row?.phase!=="PENDING")throw Error("send without durable pending");f.creates++;if(!f.absent){f.data=bits.slice();f.meta={id:j.objectId,name:j.name,mime:j.mime,ownedByMe:true,shared:false,trashed:false,canDownload:true,parents:[b.folderId],size:String(bits.length),version:"1",appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}};}if(f.lose||f.absent)throw Error("lost");},readPrivate:()=>{f.reads++;return {meta:f.meta,bytes:f.data};}};
+  f.io=io;f.run=(data=bytes,operation=k)=>runV6WorkspaceW5ManifestStage(S,io,b,plan,operation,data);return f;
+ }
+ const stage="WORKSPACE_W5_MANIFEST_STAGE_";let f=fixture();
+ ok("exact approved bytes create once only after durable PENDING",f.run().status===stage+"PENDING_READBACK"&&f.row.phase==="PENDING"&&f.creates===1&&f.d===null);
+ ok("fresh invocation independently reads version ACL and exact bytes",f.run().status===stage+"VERIFIED"&&f.row.phase==="VERIFIED"&&f.d.version==="1"&&f.reads===1&&f.creates===1);
+ ok("same descriptor feeds actual existing phase manifest reader",!!v6WorkspaceReadW5PrivateManifest(S,{...f.io,descriptorCurrent:d=>eq(d,f.d)},b,f.d,plan,k));
+ function eq(a,b){return C(a)===C(b);}
+ ok("idempotent verified stage does not send again",f.run().status===stage+"ALREADY_VERIFIED"&&f.creates===1&&f.allocates===1);
+ f=fixture();f.lose=true;ok("lost create reply keeps PENDING and recovers exact object without resend",f.run().status===stage+"PENDING_REVIEW"&&f.run().status===stage+"VERIFIED"&&f.creates===1);
+ f=fixture();f.absent=true;ok("absent after unknown send remains held without retry",f.run().status===stage+"PENDING_REVIEW"&&f.run().status===stage+"PENDING_REVIEW"&&f.creates===1&&f.d===null);
+ f=fixture();f.run();f.owner=false;ok("shared object is rejected before reading content",f.run().status===stage+"PENDING_REVIEW"&&f.reads===0&&f.d===null);
+ f=fixture();f.run();f.data=f.data.concat(0);ok("same metadata but wrong bytes cannot settle",f.run().status===stage+"PENDING_REVIEW"&&f.d===null);
+ f=fixture();f.run();f.meta.parents=["other"];ok("wrong parent cannot settle",f.run().status===stage+"PENDING_REVIEW"&&f.reads===0);
+ f=fixture();f.run();f.failDescriptor=true;let lost=false;try{f.run();}catch(_){lost=true;}f.failDescriptor=false;ok("descriptor saved before lost reply resumes without duplicate upload",lost&&f.d&&f.row.phase==="PENDING"&&f.run().status===stage+"VERIFIED"&&f.creates===1);
+ f=fixture();f.run();f.run();f.meta.version="2";ok("verified pointer cannot silently follow newer version",f.run().status===stage+"PREVIOUS_REVIEW"&&f.creates===1);
+ f=fixture();f.d={objectId:"foreign"};ok("orphan descriptor cannot be overwritten",f.run().status===stage+"PREVIOUS_REVIEW"&&f.creates===0);
+ f=fixture();f.run();f.row.objectId="foreign";ok("tampered intent cannot read foreign ID",f.run().status===stage+"PREVIOUS_REVIEW"&&f.reads===0&&f.creates===1);
+ f=fixture();f.now=10000;ok("expired grant forbids even private create",f.run().status===stage+"GRANT_REQUIRED"&&f.creates===0);
+ f=fixture();f.private=false;ok("unapproved private destination refused",f.run().status===stage+"PRIVATE_REQUIRED"&&f.creates===0);
+ f=fixture();ok("unapproved operation or altered input rejected before allocation",f.run(bytes,H).status===stage+"SCOPE_REQUIRED"&&f.run(bytes.concat(0)).status===stage+"BYTES_REQUIRED"&&f.allocates===0);
+ f=fixture();f.run();const original=f.io.readPrivate;f.io.readPrivate=()=>{const r=original();f.live=false;return r;};ok("revocation during independent read cannot bind descriptor",f.run().status===stage+"PENDING_REVIEW"&&f.d===null);
+ f=fixture();const save=f.io.saveIntent;f.io.saveIntent=x=>{save(x);f.live=false;};lost=false;try{f.run();}catch(_){lost=true;}ok("revocation after durable intent blocks send and preserves pending",lost&&f.row.phase==="PENDING"&&f.creates===0);
+ return out;
 }
 function novelV6WorkspaceReadW5PrivateManifest_(b,budget,authority,plan,operationSeal){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_W5_MANIFEST",raw=p.getProperty(K),d=JSON.parse(raw||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
