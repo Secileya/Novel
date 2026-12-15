@@ -15,8 +15,9 @@ function filesOf(x){
  check(Array.isArray(x)&&x.length===4,'FILE_SET');
  const by=new Map();
  for(const f of x){
-  check(f&&names.includes(f.name)&&!by.has(f.name)&&f.type===(f.name==='appsscript'?'json':'server_js')&&typeof f.source==='string'&&f.source.length>0,'FILE_IDENTITY');
-  by.set(f.name,{name:f.name,type:f.type,source:f.source});
+  const type=f?.name==='appsscript'?'json':'server_js';
+  check(f&&names.includes(f.name)&&!by.has(f.name)&&(f.type===type||f.type===type.toUpperCase())&&typeof f.source==='string'&&f.source.length>0,'FILE_IDENTITY');
+  by.set(f.name,{name:f.name,type,source:f.source});
  }
  return names.map(n=>by.get(n));
 }
@@ -86,14 +87,15 @@ async function replace(api,plan,backup,candidate,mode,exclusive){
  // Do not retry or automatically overwrite a third source.
  return {status:after.fileSetSha256===from.fileSetSha256?'UPDATE_NOT_APPLIED_STOP':'UPDATE_DIVERGED_STOP',writes:1,reviewRequired:true};
 }
+function restFiles(files){return filesOf(files).map(f=>({...f,type:f.type.toUpperCase()}));}
 function transport(token){
  check(typeof token==='string'&&token.length>20,'LOCAL_OAUTH_REQUIRED');
  const call=async(id,suffix,method='GET',body)=>{
-  const res=await fetch('https://script.googleapis.com/v1/projects/'+encodeURIComponent(id)+suffix,{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const res=await fetch('https://script.googleapis.com/v1/projects/'+encodeURIComponent(id)+suffix,{method,redirect:'error',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   if(!res.ok)throw Error('V6_UPGRADE_HTTP_'+res.status);
   return res.json();
  };
- return {project:id=>call(id,''),content:id=>call(id,'/content'),update:(id,files)=>call(id,'/content','PUT',{files})};
+ return {project:id=>call(id,''),content:id=>call(id,'/content'),update:(id,files)=>call(id,'/content','PUT',{files:restFiles(files)})};
 }
 function writePlan(dir,x){
  fs.mkdirSync(dir,{mode:0o700,recursive:false});
@@ -109,7 +111,9 @@ async function selfTest(){
  const mk=(ch,src)=>identity([{name:'appsscript',type:'json',source:'{"runtimeVersion":"V8","oauthScopes":["existing"]}'},...[1,2,3].map(i=>({name:'Code'+i,type:'server_js',source:'/* GENERATED V6 isolated build, source '+src+'. Part '+i+' of 3. Do not edit. */\n// '+ch+i}))]);
  const old=mk('old','a'.repeat(40)),next=mk('new','b'.repeat(40)),third=mk('third','c'.repeat(40));
  let current=old,puts=0,reads=0,title=TITLE,advanceAt=0,lost=false,failReadback=false;
- const api={project:async()=>({scriptId:id,title}),content:async()=>{reads++;if(advanceAt===reads)current=third;if(failReadback&&puts)throw Error('lost');return {scriptId:id,files:current.files}},update:async(_,files)=>{puts++;current=identity(files);if(lost)throw Error('lost');}};
+ const api={project:async()=>({scriptId:id,title}),content:async()=>{reads++;if(advanceAt===reads)current=third;if(failReadback&&puts)throw Error('lost');return {scriptId:id,files:restFiles(current.files).reverse()}},update:async(_,files)=>{puts++;current=identity(files);if(lost)throw Error('lost');}};
+ assert('REST uppercase file enums normalize to exact import identity',identity(restFiles(old.files).reverse()).fileSetSha256===old.fileSetSha256&&restFiles(old.files).map(f=>f.type).join(',')==='JSON,SERVER_JS,SERVER_JS,SERVER_JS');
+ assert('unknown file enum blocked',await fails(async()=>identity(old.files.map((f,i)=>i===1?{...f,type:'HTML'}:f))));
  const p=await makePlan(api,id,next,old.codeSha256);
  assert('backup exact old file set and no write',p.plan.oldFileSetSha256===old.fileSetSha256&&puts===0);
  assert('wrong expected old source blocked',await fails(()=>makePlan(api,id,next,third.codeSha256)));
@@ -130,7 +134,7 @@ async function selfTest(){
  assert('manifest or OAuth scope changes refused',await fails(()=>makePlan(api,id,different,old.codeSha256))&&puts===0);
  return ok;
 }
-module.exports={identity,packageAt,makePlan,replace,selfTest};
+module.exports={identity,packageAt,makePlan,replace,selfTest,restFiles};
 if(require.main===module)(async()=>{
  const [mode,...args]=process.argv.slice(2);
  if(mode==='--self-test'){console.log(JSON.stringify({status:'UPGRADE_MOCK_PASS_NOT_AUTHORIZED',checks:(await selfTest()).length}));return;}
