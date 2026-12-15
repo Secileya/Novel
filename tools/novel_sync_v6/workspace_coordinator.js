@@ -3,10 +3,10 @@
  * No legacy route refresh, writer, trigger, publication or automatic grant.
  */
 function v6WorkspaceCoordinatorNeedsInventory(r){return ["V6_CLAIM_SNAPSHOT_CHANGED","V6_CLAIM_LEDGER_MISSING","V6_CLAIM_FRESHNESS_INPUT","V6_CLAIM_INVENTORY_ADVANCED","V6_CLAIM_CHANGES_DEFERRED","V6_CLAIM_CHANGES_UNVERIFIED","V6_CLAIM_CHANGE_CURSOR","V6_CLAIM_CHANGE_TERMINAL"].includes(r?.reason);}
-function v6WorkspaceCoordinatorTransition(s,r){
+function v6WorkspaceCoordinatorTransition(s,r,independentMaintenance=false){
  const stage=s.stage,status=r?.status,stay={stage,sharedPhase:s.sharedPhase,folderReturn:s.folderReturn||"USER"},go=stage=>({stage,sharedPhase:"DRAIN",folderReturn:"USER"});
  if(typeof status!=="string"||!/^[A-Z][A-Z0-9_]{0,99}$/.test(status))throw Error("WORKSPACE_COORDINATOR_RESULT");
- if(stage==="USER"&&r.metadataCoverage==="USER_SCOPE_LIST_AND_REPLAY_COMPLETE"&&r.phase==="LIVE"&&["INVENTORY_PAGE_COMMITTED","NO_CHANGE","EMPTY_CURSOR_ADVANCED"].includes(status))return go("SHARED");
+ if(stage==="USER"&&r.metadataCoverage==="USER_SCOPE_LIST_AND_REPLAY_COMPLETE"&&r.phase==="LIVE"&&["INVENTORY_PAGE_COMMITTED","NO_CHANGE","EMPTY_CURSOR_ADVANCED"].includes(status))return go(independentMaintenance?"PAIR":"SHARED");
  if(stage==="SHARED"){
   if(status==="SHARED_ROUND_RECORDED")return {...stay,sharedPhase:"ROSTER"};
   if(status==="SHARED_ROSTER_OBSERVED"&&s.sharedPhase==="ROSTER"){
@@ -18,7 +18,7 @@ function v6WorkspaceCoordinatorTransition(s,r){
  }
  if(stage==="VISIBLE"&&["VISIBLE_PAGE_RECORDED","VISIBLE_CURSOR_OBSERVED"].includes(status)&&r.visibleProgress?.snapshotObserved===true)return go("PAIR");
  if(stage==="PAIR"){
-  if(["WORKSPACE_PAIR_PLAN_CURRENT","WORKSPACE_PAIR_PLAN_SAVED"].includes(status))return go("EXCEPTION");
+  if(["WORKSPACE_PAIR_PLAN_CURRENT","WORKSPACE_PAIR_PLAN_SAVED"].includes(status))return go(independentMaintenance?"QUEUE":"EXCEPTION");
   if(status==="WORKSPACE_PAIR_INPUT_CHANGED"||status==="HOLD"&&r.reason==="FRESH_INVENTORY_AND_GIT_PIN_REQUIRED"||status==="WORKSPACE_PAIR_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
  }
  if(stage==="EXCEPTION"){
@@ -64,6 +64,10 @@ function runV6WorkspaceCoordinator(io){
   if(s&&s.pin===pin&&s.retryAt>now)return out("WORKSPACE_COORDINATOR_COOLDOWN",{retryAt:s.retryAt,stage:s.stage});
   const reset=!s||s.pin!==pin;
   s=reset?{schema:1,pin,revision:s?s.revision+1:0,stage:"USER",sharedPhase:"DRAIN",folderReturn:"USER",cycles:s?.cycles||0,retryAt:0,lease:null}:s;
+  // Production separates direct pair/queue from global metadata diagnostics.
+  // Existing child journals remain untouched when a prior cursor is parked
+  // in a stage now serviced by the independent maintenance wheel.
+  if(io.independentMaintenance===true&&["SHARED","VISIBLE","EXCEPTION"].includes(s.stage))s={...s,stage:"PAIR",sharedPhase:"DRAIN",folderReturn:"USER"};
   const n={...s,revision:s.revision+1,retryAt:0,lease:{id:nonce,until:now+600000}};
   io.write(n);return {claim:n};
  });
@@ -74,7 +78,7 @@ function runV6WorkspaceCoordinator(io){
   // No outer lock during a child: every child owns its own ScriptLock.
   // Even a pre-dispatch revocation goes through lease settlement.
   result=io.current(pin)?io.step(stage):{status:"WORKSPACE_COORDINATOR_CONTROL_CHANGED"};
-  transition=v6WorkspaceCoordinatorTransition(claim,result);
+  transition=v6WorkspaceCoordinatorTransition(claim,result,io.independentMaintenance===true);
  }catch(e){failed=true;result={status:e?.v5Deferred?"WORKSPACE_COORDINATOR_CHILD_DEFERRED":"WORKSPACE_COORDINATOR_CHILD_REVIEW",retryAt:Number(e?.retryAt)||0};transition={stage,sharedPhase:claim.sharedPhase};}
  return io.atomic(()=>{
   const s=io.read();if(!valid(s)||s.revision!==claim.revision||s.lease?.id!==nonce||s.pin!==pin)return out("WORKSPACE_COORDINATOR_LEASE_CHANGED");
@@ -157,6 +161,10 @@ function testV6WorkspaceCoordinator(){
  f=fixture();const write=f.io.write;f.io.write=s=>{write(s);if(s.lease)f.active=false;};ok("revocation before dispatch releases lease without provider",f.run().status==="WORKSPACE_COORDINATOR_CONTROL_CHANGED"&&!f.state.lease&&!f.events.length);
  f=fixture();f.run();f.state.stage="IDENTITY";ok("identity stale pin returns to census",f.run({status:"WORKSPACE_IDENTITY_PIN_CHANGED"}).nextStage==="USER");
  f=fixture();f.run();f.state.stage="PAIR";ok("unknown hold not treated as progress",f.run({status:"HOLD",reason:"WORKSPACE_ROOT_UNPROVEN"}).nextStage==="PAIR");
+ f=fixture();f.io.independentMaintenance=true;
+ ok("unified direct census advances to pair independently of shared and visible backlog",f.run().nextStage==="PAIR"&&f.run().nextStage==="QUEUE");
+ ok("unified queue can progress without a completed exception generation",f.run({status:"WORKSPACE_QUEUE_OBSERVED"}).nextStage==="QUEUE"&&f.events.join(",")==="USER,PAIR,QUEUE");
+ for(const stage of ["SHARED","VISIBLE","EXCEPTION"]){f=fixture();f.run();f.state.stage=stage;f.io.independentMaintenance=true;ok("existing unified "+stage+" cursor resumes at direct pair",f.run().stage==="PAIR"&&f.state.stage==="QUEUE");}
  return checks;
 }
 
@@ -348,6 +356,73 @@ function testV6WorkspaceRuntimeMetadataFence(S){
   }
   return finish(last.status,Number(last.retryAt)||0);
  }
+ // A separate durable subwheel shares the existing hourly maintenance slot.
+ // No additional hot-lane slot is consumed. Each child owns its checkpoint
+ // and lock. Claim the next child before provider work, so a timeout cannot
+ // permanently prevent either of the other scopes from being visited.
+ const V6_UNIFIED_MAINTENANCE=["SHARED","VISIBLE","EXCEPTION"];
+ function runV6UnifiedMaintenanceBatch(S,io,limit=3){
+  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),stages=V6_UNIFIED_MAINTENANCE,out=(status,x={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,freshWholeScope:false,...x}),pin=io.pin();
+  if(!H(pin)||!Number.isSafeInteger(limit)||limit<1||limit>3)throw Error("UNIFIED_MAINTENANCE_INPUT");
+  const valid=s=>s?.schema===1&&s.pin===pin&&Number.isSafeInteger(s.turn)&&s.turn>=0&&s.turn<Number.MAX_SAFE_INTEGER&&s.retry&&Object.keys(s.retry).every(k=>stages.includes(k)&&Number.isSafeInteger(s.retry[k])&&s.retry[k]>=0);
+  const visited=new Set(),results={};let attempted=0;
+  for(let i=0;i<limit;i++){
+   const selected=io.atomic(()=>{
+    if(!io.current())return out("UNIFIED_MAINTENANCE_CONTROL_CHANGED");
+    const now=io.now();if(!Number.isSafeInteger(now)||now<0)throw Error("UNIFIED_MAINTENANCE_CLOCK");
+    const s=io.read()||{schema:1,pin,turn:0,retry:{}};
+    if(!valid(s))return out("UNIFIED_MAINTENANCE_STATE_REVIEW");
+    const due=Array.from({length:stages.length},(_,n)=>({stage:stages[(s.turn+n)%stages.length],skip:n})).find(x=>!visited.has(x.stage)&&(s.retry[x.stage]||0)<=now);
+    if(!due)return out("UNIFIED_MAINTENANCE_IDLE");
+    if(s.turn+due.skip+1>=Number.MAX_SAFE_INTEGER)return out("UNIFIED_MAINTENANCE_STATE_REVIEW");
+    if(io.reserve(due.stage)!==true)return out("UNIFIED_MAINTENANCE_DEFERRED");
+    if(!io.current())return out("UNIFIED_MAINTENANCE_CONTROL_CHANGED");
+    const claim={...s,turn:s.turn+due.skip+1};io.write(claim);
+    if(C(io.read())!==C(claim))throw Error("UNIFIED_MAINTENANCE_CLAIM_READBACK");
+    return {claim,stage:due.stage};
+   });
+   if(!selected.claim)return out(selected.status,{attempted,results});
+   const {claim,stage}=selected;visited.add(stage);attempted++;
+   let r;
+   try{r=io.current()?io.step(stage):{status:"UNIFIED_MAINTENANCE_CONTROL_CHANGED"};}
+   catch(e){r={status:e?.v5Deferred?"UNIFIED_MAINTENANCE_CHILD_DEFERRED":"UNIFIED_MAINTENANCE_CHILD_REVIEW",retryAt:Number(e?.retryAt)||0};}
+   const status=typeof r?.status==="string"&&/^[A-Z][A-Z0-9_]{0,99}$/.test(r.status)?r.status:"UNIFIED_MAINTENANCE_CHILD_REVIEW";
+   results[stage]=status;
+   const settled=io.atomic(()=>{
+    if(!io.current()||C(io.read())!==C(claim))return false;
+    const t=io.now(),retry=Number(r?.retryAt)||0;
+    if(!Number.isSafeInteger(t)||t<0)throw Error("UNIFIED_MAINTENANCE_CLOCK");
+    const wait=Number.isSafeInteger(retry)&&retry>t?retry:/DEFERRED|BUSY|REVIEW|REQUIRED|COOLDOWN/.test(status)?t+60000:0;
+    const next={...claim,retry:{...claim.retry,[stage]:wait}};io.write(next);
+    return C(io.read())===C(next);
+   });
+   if(!settled)return out("UNIFIED_MAINTENANCE_CONTROL_CHANGED",{attempted,results});
+   // Respect the invocation-wide provider cooldown; next slot starts at
+   // the subsequent scope. A local review does not block other scopes.
+   if(/DEFERRED/.test(status))return out("UNIFIED_MAINTENANCE_DEFERRED",{attempted,results});
+  }
+  return out("UNIFIED_MAINTENANCE_BATCH_RECORDED",{attempted,results});
+ }
+ function testV6UnifiedMaintenanceBatch(S){
+  const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},clone=x=>JSON.parse(JSON.stringify(x)),pin="a".repeat(64);
+  let state=null,now=100,active=true,locked=false,capacity=true,events=[],answer={};
+  const io={pin:()=>pin,now:()=>now,current:()=>active,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(state),write:x=>{if(!locked)throw Error("outside lock");state=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("child under outer lock");events.push(k);return answer[k]||{status:"STEP_OK"};}};
+  const run=(n=3)=>runV6UnifiedMaintenanceBatch(S,io,n);
+  active=false;ok("maintenance requires live control",run().status==="UNIFIED_MAINTENANCE_CONTROL_CHANGED"&&!state&&!events.length);active=true;
+  capacity=false;ok("budget refusal does not consume first turn",run().status==="UNIFIED_MAINTENANCE_DEFERRED"&&!state);capacity=true;
+  ok("three independent bounded children per cheap slot",run().attempted===3&&events.join(",")==="SHARED,VISIBLE,EXCEPTION"&&state.turn===3);
+  events=[];answer.SHARED={status:"SHARED_SCOPE_ACCESS_REVIEW",retryAt:10000};
+  ok("one held corpus does not prevent remaining metadata work",run().attempted===3&&events.join(",")==="SHARED,VISIBLE,EXCEPTION"&&state.retry.SHARED===10000);
+  events=[];ok("durable per-scope cooldown not global starvation",run().attempted===2&&events.join(",")==="VISIBLE,EXCEPTION");
+  now=10001;events=[];answer.SHARED={status:"SHARED_PROVIDER_DEFERRED"};
+  ok("provider deferral leaves next scope scheduled",run().status==="UNIFIED_MAINTENANCE_DEFERRED"&&events.join(",")==="SHARED");
+  now+=1;events=[];ok("next slot advances past deferred corpus",run(1).attempted===1&&events[0]==="VISIBLE");
+  const before=state.turn;io.step=()=>{active=false;return {status:"STEP_OK"};};
+  ok("revocation cannot settle child but keeps durable attempted turn",run().status==="UNIFIED_MAINTENANCE_CONTROL_CHANGED"&&state.turn===before+1);
+  active=true;io.step=k=>{events.push(k);return {status:"STEP_OK"};};state.pin="b".repeat(64);
+  ok("changed control pin requires explicit review, no silent reset",run().status==="UNIFIED_MAINTENANCE_STATE_REVIEW");
+  return a;
+ }
  function v6UnifiedPacedAllowance(elapsed){
   if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>=86400000)throw Error("UNIFIED_RUNTIME_DAY_CLOCK");
   return Math.min(V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS+Math.floor(elapsed*(V6_UNIFIED_DAILY_MS-V6_UNIFIED_RESERVE_MS)/86400000));
@@ -425,7 +500,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  runtime.releaseForFolder=isHeld=>runtime.releaseLeaseCurrent()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe);
  runtime.releaseForReading=isHeld=>runtime.current()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe)&&runtime.current();
  runtime.current=runtime.releaseLeaseCurrent;
- const key="NOVEL_V6_UNIFIED_RUNTIME_WHEEL",metadataKey="NOVEL_V6_WORKSPACE_COORDINATOR",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,s)=>{const v=JSON.stringify(s);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("UNIFIED_RUNTIME_STATE_READBACK");};
+ const key="NOVEL_V6_UNIFIED_RUNTIME_WHEEL",metadataKey="NOVEL_V6_WORKSPACE_COORDINATOR",maintenanceKey="NOVEL_V6_UNIFIED_MAINTENANCE",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,s)=>{const v=JSON.stringify(s);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("UNIFIED_RUNTIME_STATE_READBACK");};
  function dispatchPreview(withNotice=true){return novelV6WorkspaceQueueContext_((S,io)=>{
   const preview=runV6WorkspaceDispatchPreview(S,io,1);
   if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
@@ -454,10 +529,10 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   try{approved=atomic(()=>v6WorkspaceAuthorReleaseCurrent(S,authority(),probe));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   verifiedAt=Date.now();runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
-  if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep})});
+  if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep,independentMaintenance:true})});
   if(lane==="ADMISSION")return dispatchPreview(false);
   if(lane==="DISCOVERY")return novelV6WorkspaceMetadataStep_("USER",runtime);
-  if(lane==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
+  if(lane==="EXCEPTION")return runV6UnifiedMaintenanceBatch(S,{pin:()=>pin,current:runtime.current,now:()=>Date.now(),atomic,read:()=>read(maintenanceKey),write:s=>write(maintenanceKey,s),reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:metaStep});
   if(lane==="AUTHOR")return atomic(()=>{
    novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
   });
