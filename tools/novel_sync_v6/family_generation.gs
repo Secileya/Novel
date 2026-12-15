@@ -218,3 +218,111 @@ function testV6FamilyPlacementPlan04(){
  ok("explicit family scope only",v6FamilyScopeApproved04(cfg,table)&&!v6FamilyScopeApproved04(cfg,{autoMirror:[{prefix:"小說",privateMirrorApproved:true,extensions:["md"]}]})&&!v6FamilyScopeApproved04({...cfg,familyGenerationApproved04:false},table));
  return out;
 }
+
+
+
+/* Canonical workspace family generation. A separately approved W6 operation
+ * may create only immutable derived files under 05/V6_代際_<generation>.
+ * Never copy a legacy mirror, create the author master at its canonical path,
+ * change the source Git tree, or issue a release grant. */
+function v6WorkspaceFamilyTargetValid(S,digest,target,readGrant,phaseGrant,root){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),{seal,...body}=target||{};
+ return !!target&&Object.keys(body).sort().join(",")==="binding,familyTree,generation,head,indexBlob,kind,ownerApproved,policyPin,readScopeSeal,ref,repository,rootId,schema,writerId"&&target.schema===1&&target.kind==="WORKSPACE_FAMILY_DERIVED_GENERATION_V1"&&target.ownerApproved===true&&target.repository==="Secileya/Novel"&&target.ref==="main"&&
+ id(target.writerId)&&id(target.rootId)&&[target.binding,target.policyPin,target.readScopeSeal,target.generation,seal].every(H)&&[target.head,target.familyTree,target.indexBlob].every(G)&&seal===digest(C(body))&&target.rootId===root?.writeRootId&&target.binding===readGrant?.binding&&target.writerId===readGrant?.writerId&&target.readScopeSeal===readGrant?.seal&&
+ phaseGrant?.phase==="PRODUCTION_READING"&&phaseGrant?.operationSeal===seal&&phaseGrant.scopeSeal===readGrant.seal&&phaseGrant.binding===target.binding&&phaseGrant.policyPin===target.policyPin&&phaseGrant.workspaceRootId===target.rootId&&phaseGrant.writerId===target.writerId;
+}
+function runV6WorkspaceFamilyGenerationStep(S,io,target){
+ const C=S.canonical,out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,releaseAuthorized:false,fullMergeVerified:false,destinationVerified:false,...extra});
+ if(!io.current()||!io.phaseApproved()||io.head()!==target.head)return out("WORKSPACE_FAMILY_PHASE_REQUIRED");
+ const tree=io.tree(target.head);
+ if(!tree||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.find(e=>e.path===V6_FAMILY_ROOT_04)?.sha!==target.familyTree||tree.tree.find(e=>e.path===V6_FAMILY_INDEX_04)?.sha!==target.indexBlob)return out("WORKSPACE_FAMILY_SOURCE_REVIEW");
+ const guard=()=>io.current()===true&&io.head()===target.head;
+ const j=io.journal,store=fn=>j.lock(()=>{if(!guard())throw Error("WORKSPACE_FAMILY_CONTROL_CHANGED");return fn();});
+ let plan=store(()=>j.getFamilyPlan04(target.familyTree,target.indexBlob));
+ const valid=p=>p?.generation===target.generation&&v6FamilyPlanStored04(p,tree,io.codec);
+ if(!plan){
+  plan=v6FamilyPlan04(target.head,tree,io.readBytes,io.codec);
+  if(!valid(plan)||!guard())return out("WORKSPACE_FAMILY_TARGET_REVIEW");
+  store(()=>j.recordFamilyPlan04(plan));
+  return out("WORKSPACE_FAMILY_PLAN_RECORDED",{volumeCount:plan.volumeCount,plannedFiles:plan.files.length});
+ }
+ if(!valid(plan))return out("WORKSPACE_FAMILY_PLAN_REVIEW");
+ if(plan.files.some(f=>f.bytes>io.maxBytes))return out("WORKSPACE_FAMILY_FILE_CAPACITY_REVIEW");
+ const receipts=store(()=>j.getFamilyReceipts04(plan)),next=v6FamilyNext04(plan,target.head,receipts),adapter=io.adapter(next.grants,guard);
+ if(next.allPlaced){
+  const proof=adapter.verifyFamilySet04(next.grants,receipts,guard);
+  if(!proof||!guard())return out("WORKSPACE_FAMILY_DESTINATION_REVIEW");
+  const witness={schema:1,kind:"WORKSPACE_FAMILY_DERIVED_READBACK_V1",targetSeal:target.seal,generation:plan.generation,head:target.head,masterBlob:plan.masterBlob,masterBytes:plan.masterBytes,volumeCount:plan.volumeCount,files:receipts.length,folderId:proof.parentId,navigationId:receipts.at(-1).id,observedAt:io.now(),sourceWrites:0,fullMergeVerified:false,independentAiRetrievalVerified:false};
+  store(()=>io.recordWitness(witness));
+  return out("WORKSPACE_FAMILY_DERIVED_GENERATION_READBACK_VERIFIED",{destinationVerified:true,volumeCount:plan.volumeCount,verifiedFiles:receipts.length,independentAiRetrievalVerified:false});
+ }
+ const cap=v6FamilyCapacity04(plan,next.next,io.quota(),io.margin);
+ if(cap.status!=="FAMILY_CAPACITY_SUFFICIENT")return out(cap.status,{remainingFiles:cap.remainingFiles});
+ if(next.verifyBeforeNavigation&&!adapter.verifyFamilySet04(next.grants.slice(0,-1),receipts.slice(0,-1),guard,next.grants.at(-1)))return out("WORKSPACE_FAMILY_PRE_NAVIGATION_REVIEW");
+ const g=next.grants[next.next],bytes=io.readBytes(g.blob);
+ if(bytes.length!==g.bytes||io.codec.sha256(bytes)!==g.sha256||io.codec.gitBlob(bytes)!==g.blob||!guard())return out("WORKSPACE_FAMILY_SOURCE_ADVANCED");
+ const result=adapter.placeFamily04(g,bytes,guard);
+ if(result.status==="FAMILY_FILE_VERIFIED"){
+  store(()=>j.recordFamilyReceipt04(g,result.receipt));
+  return out("WORKSPACE_FAMILY_FILE_RECORDED",{volumeCount:plan.volumeCount,verifiedFiles:next.next+1,plannedFiles:plan.files.length});
+ }
+ return out(result.status,{volumeCount:plan.volumeCount,verifiedFiles:next.next,plannedFiles:plan.files.length});
+}
+// Internal only. No trigger or public owner entrypoint; independent W4/W5
+// evidence inspectors and a real owner phase grant must already be present.
+function novelV6WorkspaceFamilyGenerationStep_(observer){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_W6_FAMILY_TARGET","NOVEL_V6_WORKSPACE_W6_FAMILY_GRANT","NOVEL_V6_WORKSPACE_W6_FAMILY_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),phase="PRODUCTION_READING",out=status=>({status,overall:"PARTIAL",sourceWrites:0,releaseAuthorized:false,destinationVerified:false,fullMergeVerified:false});
+ if(!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||typeof observer.runtimeCurrent!=="function"||!observer.scriptObserver||novelV5ActiveBudget_)return out("WORKSPACE_FAMILY_OBSERVER_REQUIRED");
+ try{
+  const [cfg,inv,readGrant,policy]=raw.slice(0,4).map(x=>JSON.parse(x||"null")),target=JSON.parse(raw[5]||"null"),grant=JSON.parse(raw[6]||"null"),root=readGrant?.workspaceRoot,t=cfg?.bindings?.transfer,z=cfg?.bindings?.placement,g=cfg?.bindings?.git,C=S.canonical,codec=v6FamilyGasCodec04(),digest=s=>codec.sha256(codec.encode(s)),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+  const control=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  if(!cfg||!inv||!root||!t||!z||!g||!raw[4]||!raw[7]||!raw[8]||!raw[9]||raw[10]!==phase||!control()||!v6WorkspacePreactivationReadingConfig(cfg,{mode:"UNIFIED_WORKSPACE_PREACTIVATION_READING_V1",writerId:writer,current:control}))return out("WORKSPACE_FAMILY_SETUP_REQUIRED");
+  const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",readGrant.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(excluded)].sort()]));
+  if(!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:readGrant.binding,workspaceRoot:root},readGrant)||!v6WorkspaceFamilyTargetValid(S,digest,target,readGrant,grant,root)||target.writerId!==writer||target.policyPin!==policyPin||t.writerId!==writer||z.writerId!==writer||t.rootId!==root.myDriveId||z.rootId!==root.myDriveId||z.mirrorId===root.writeRootId||[root.myDriveId,root.workspaceId,root.writeRootId,t.folderId,t.journalFolderId,z.journalFolderId].some(x=>!id(x))||new Set([root.myDriveId,root.workspaceId,root.writeRootId,t.folderId,t.journalFolderId,z.journalFolderId]).size!==6||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("WORKSPACE_FAMILY_SCOPE_REQUIRED");
+  if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_FAMILY_SCOPE_REQUIRED");
+  const maxBytes=Math.min(20*1024*1024,z.maxBytes,g.maxBytes),retry="NOVEL_V6_WORKSPACE_W6_FAMILY_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
+  const head=()=>{const v=nsGh_("/git/ref/heads/main");if(v?.ref!=="refs/heads/main"||v.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(v.object.sha||""))throw Error("WORKSPACE_FAMILY_HEAD");return v.object.sha;};
+  const current=()=>control()&&Date.now()<grant.expiresAt,privateBinding={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,journalFolderId:t.journalFolderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)};
+  function check(held){
+   if(!held()||!current()||head()!==target.head)return false;
+   const priv=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget);
+   if(!priv.checkBinding(privateBinding)||!priv.checkBinding({...privateBinding,folderId:z.journalFolderId}))return false;
+   const a=novelV6WorkspacePhaseAuthority_(privateBinding,budget,{...observer,held,runtimeCurrent:current,head},phase,"FAMILY_GENERATION");
+   return v6WorkspacePhaseCurrent(S,a,phase,{writerId:writer,binding:target.binding,policyPin:target.policyPin,scopeSeal:target.readScopeSeal,operationSeal:target.seal,workspaceRootId:target.rootId,head:target.head})&&current();
+  }
+  novelV5ActiveBudget_=budget;
+  try{
+   const l=LockService.getScriptLock();if(!l.tryLock(5000))return out("WORKSPACE_FAMILY_BUSY");let held=true,approved=false;
+   try{approved=check(()=>held);}finally{held=false;l.releaseLock();}
+   if(!approved)return out("WORKSPACE_FAMILY_PHASE_REQUIRED");
+   const binding={isolated:true,workspaceFamilyOnly:true,writerId:writer,rootId:root.myDriveId,mirrorId:root.writeRootId,anchor:[{id:root.workspaceId,name:"Novel_小說工作區"},{id:root.writeRootId,name:"小說"}],journalFolderId:z.journalFolderId,maxBytes,allowInitialize:true};
+   const plain=novelV5PrivateIO_(z.journalFolderId,writer),storage={...plain,lock:fn=>plain.lock(()=>{if(!current())throw Error("WORKSPACE_FAMILY_CONTROL_CHANGED");return fn();}),setHead:(k,v)=>{if(!current())throw Error("WORKSPACE_FAMILY_CONTROL_CHANGED");plain.setHead(k,v);},put:(k,v)=>{if(!current())throw Error("WORKSPACE_FAMILY_CONTROL_CHANGED");return plain.put(k,v);}};
+   const journal=buildV6PlacementJournal(S,storage,binding),trees=new Map(),tree=h=>{if(!current()||h!==target.head)throw Error("WORKSPACE_FAMILY_SOURCE_SCOPE");const c=nsGh_("/git/commits/"+h),v=nsGh_("/git/trees/"+c.tree.sha+"?recursive=1");if(c.sha!==h||v.sha!==c.tree.sha||v.truncated!==false)throw Error("WORKSPACE_FAMILY_TREE");for(const x of v.tree)trees.set(x.path,x);return v;};
+   const adapter=(grants,guard)=>{
+    const byPath=new Map(grants.map(x=>[x.path,x]));
+    const service={scriptId:()=>writer,token:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),generate:o=>Drive.Files.generateIds(o),create:(m,blob)=>Drive.Files.create(m,blob,{fields:"id"}),createFolder:m=>Drive.Files.create(m,null,{fields:"id"}),blob:(bytes,mime,name)=>Utilities.newBlob(bytes,mime,name),digestBytes:codec.sha256,digestText:digest,beforeFamilyMutation:()=>check(journal.isHeld)};
+    return createV6DrivePlacementIO(service,binding,{read:path=>journal.isHeld()&&current()&&byPath.get(path)||null},journal,budget,{gitBlob:codec.gitBlob,currentGitBlob:path=>current()&&guard()?trees.get(path)?.sha||null:null});
+   };
+   const recordWitness=w=>{if(!journal.isHeld()||!current())throw Error("WORKSPACE_FAMILY_WITNESS");const k="NOVEL_V6_WORKSPACE_FAMILY_LATEST",v=JSON.stringify(w);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("WORKSPACE_FAMILY_WITNESS_READBACK");};
+   return runV6WorkspaceFamilyGenerationStep(S,{current,phaseApproved:()=>approved,head,tree,codec,readBytes:nsGitBytes_,maxBytes,journal,adapter,quota:()=>budget.call("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota,margin:128*1024*1024,now:()=>Date.now(),recordWitness},target);
+  }finally{novelV5ActiveBudget_=null;}
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_FAMILY_DEFERRED":"WORKSPACE_FAMILY_REVIEW");}
+}
+function testV6WorkspaceFamilyDerivedStep(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},H="a".repeat(64),G="b".repeat(40),J="c".repeat(40),K="d".repeat(40),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},codec={encode:s=>Array.from(s).map(x=>x.charCodeAt(0)),sha256:b=>digest(JSON.stringify(b)),gitBlob:()=>K},root={writeRootId:"novels"},read={binding:H,writerId:"writer",seal:H};
+ const files=[V6_FAMILY_MASTER_04,V6_FAMILY_VOLUMES_04+"01_最新版閱讀分卷_001.md",V6_FAMILY_VOLUMES_04+"README.md",V6_FAMILY_NAV_04].map(sourcePath=>({sourcePath,blob:K,bytes:1,sha256:codec.sha256([1])})),generation=v6FamilyGenerationDigest04(files,codec),body={schema:1,kind:"WORKSPACE_FAMILY_DERIVED_GENERATION_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",rootId:"novels",binding:H,policyPin:H,readScopeSeal:H,head:G,familyTree:J,indexBlob:J,generation},target={...body,seal:digest(S.canonical(body))},phase={phase:"PRODUCTION_READING",operationSeal:target.seal,scopeSeal:H,binding:H,policyPin:H,workspaceRootId:"novels",writerId:"writer"};
+ ok("family target exact owner read and phase seal required",v6WorkspaceFamilyTargetValid(S,digest,target,read,phase,root)&&!v6WorkspaceFamilyTargetValid(S,digest,{...target,rootId:"old"},read,phase,root)&&!v6WorkspaceFamilyTargetValid(S,digest,target,read,{...phase,operationSeal:H},root));
+ const plan={status:"FAMILY_GIT_GENERATION_VERIFIED",head:G,familyTree:J,indexBlob:J,generation,volumeCount:1,masterBlob:K,masterBytes:1,files,destinationVerified:false,releaseAuthorized:false};
+ const tree={truncated:false,tree:[{path:V6_FAMILY_ROOT_04,sha:J},{path:V6_FAMILY_INDEX_04,sha:J},...files.map(f=>({path:f.sourcePath,sha:K,type:"blob",mode:"100644",size:1}))]};
+ let active=true,approved=true,head=G,capacity=true,writes=0,verified=true,witness=null,receipts=files.map(()=>null);
+ const io={current:()=>active,phaseApproved:()=>approved,head:()=>head,tree:()=>tree,codec,readBytes:()=>[1],maxBytes:20,journal:{lock:f=>f(),getFamilyPlan04:()=>plan,getFamilyReceipts04:()=>receipts,recordFamilyReceipt04:(g,r)=>{receipts[files.findIndex(x=>x.sourcePath===g.sourcePath)]=r;}},adapter:(gs,guard)=>({placeFamily04:g=>{if(!guard())throw Error("guard");writes++;return {status:"FAMILY_FILE_VERIFIED",receipt:{kind:"FAMILY_GENERATION_FILE",intentKey:H,generation:g.generation,path:g.path,sourcePath:g.sourcePath,blob:g.blob,sha256:g.sha256,bytes:g.bytes,mime:g.mime,id:"f"+writes,parentId:"folder",version:"1",destinationReadbackVerified:true,destinationLocationVerified:true}};},verifyFamilySet04:()=>verified?{parentId:"folder"}:null}),quota:()=>capacity?{limit:"1000000000",usage:"0"}:{limit:"1",usage:"0"},margin:128*1024*1024,now:()=>1000,recordWitness:x=>witness=x};
+ const step=()=>runV6WorkspaceFamilyGenerationStep(S,io,target);
+ approved=false;ok("without phase proof no derived work",step().status==="WORKSPACE_FAMILY_PHASE_REQUIRED"&&!writes);approved=true;
+ head=K;ok("advanced source head no derived work",step().status==="WORKSPACE_FAMILY_PHASE_REQUIRED"&&!writes);head=G;
+ capacity=false;ok("insufficient quota holds",step().status==="FAMILY_CAPACITY_REVIEW"&&!writes);capacity=true;
+ ok("one exact immutable derived file per step",step().status==="WORKSPACE_FAMILY_FILE_RECORDED"&&writes===1);
+ step();step();verified=false;ok("navigation requires predecessor readback",step().status==="WORKSPACE_FAMILY_PRE_NAVIGATION_REVIEW"&&writes===3);verified=true;
+ step();verified=false;ok("complete count without final readback is not success",step().status==="WORKSPACE_FAMILY_DESTINATION_REVIEW"&&!witness);verified=true;
+ const r=step();ok("derived generation witness cannot grant source release or claim AI merge",r.destinationVerified&&r.sourceWrites===0&&!r.fullMergeVerified&&!r.releaseAuthorized&&witness.files===4&&!witness.independentAiRetrievalVerified&&writes===4);
+ return out;
+}
