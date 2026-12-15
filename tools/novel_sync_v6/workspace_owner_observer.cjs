@@ -438,10 +438,121 @@ async function remoteTests(){
  return out;
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests};
+// Private W5 input upload: separately approved scope, no source writes.
+// A reserved Drive ID is persisted before the only POST. Every subsequent
+// invocation is GET-only, including after an unknown upload result.
+const w5InputCore=vm.runInNewContext(source+"\n({scope:v6WorkspaceW5InputScope,descriptor:v6WorkspaceW5InputDescriptor,decode:v6WorkspaceW5PrivateStageInput,read:v6WorkspaceReadW5PrivateInput});");
+async function stageW5PrivateInput(scope,raw,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),pin=C(scope),bytes=Buffer.from(raw,"utf8"),D=b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),current=()=>io.current()===true&&C(scope)===pin,check=()=>{if(!current())throw Error("OBSERVER_W5_INPUT_REVOKED");};
+ const out=status=>({status,releaseAuthorized:false,gatePassed:false,productionWrites:0});
+ if(!w5InputCore.scope(S,digest,scope)||typeof raw!=="string"||bytes.length!==scope.inputBytes||D(bytes)!==scope.inputSha256||!current())throw Error("OBSERVER_W5_INPUT_SCOPE");
+ const codec={digest,digestBytes:D,decode:b=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(b)),encode:s=>Array.from(Buffer.from(s,"utf8")),base64Decode:s=>Array.from(Buffer.from(s,"base64")),base64Encode:b=>Buffer.from(b).toString("base64"),gitObject:(t,b)=>crypto.createHash("sha1").update(t+" "+b.length+"\0").update(Buffer.from(b)).digest("hex"),current};
+ const plan=JSON.parse(raw).plan;if(!w5InputCore.decode(S,codec,raw,plan,scope.operationSeal))throw Error("OBSERVER_W5_INPUT_BYTES");
+ const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,ownedByMe,shared,trashed,driveId,parents,capabilities(canDownload)";
+ function url(p,q){const u=new URL(p);for(const [k,v] of Object.entries(q))u.searchParams.set(k,v);return u.toString();}
+ async function call(u,{method="GET",body,contentType,max=262144,missing=false}={}){
+  check();const token=io.token();if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_W5_INPUT_TOKEN");
+  const r=await io.fetch(u,{method,redirect:"error",signal:AbortSignal.timeout(30000),headers:{Authorization:"Bearer "+token,Accept:"application/json",...(contentType?{"Content-Type":contentType}:{})},...(body?{body}:{})});check();
+  if(missing&&r.status===404)return null;
+  if(r.status!==200||!r.body?.getReader)throw Error("OBSERVER_W5_INPUT_HTTP");
+  const reader=r.body.getReader(),parts=[];let n=0;try{for(;;){const q=await reader.read();if(q.done)break;n+=q.value.byteLength;if(n>max)throw Error("OBSERVER_W5_INPUT_LIMIT");parts.push(Buffer.from(q.value));}}finally{await reader.cancel().catch(()=>{});}check();return Buffer.concat(parts);
+ }
+ const json=async(u,opt)=>{const r=await call(u,opt);return r===null?null:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(r));};
+ const meta=(k,missing=false)=>json(url(base+encodeURIComponent(k),{fields,supportsAllDrives:"true"}),{missing});
+ const owner=m=>m&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;
+ async function acl(k){
+  const r=await json(url(base+encodeURIComponent(k)+"/permissions",{fields:"nextPageToken,permissions(id,type,role,deleted)",pageSize:"100",supportsAllDrives:"true"}));
+  return !r.nextPageToken&&Array.isArray(r.permissions)&&r.permissions.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner"&&r.permissions[0].deleted!==true;
+ }
+ async function folder(){
+  const root=await meta("root"),m=await meta(scope.folderId);
+  return root?.id===scope.rootId&&owner(root)&&root.mimeType==="application/vnd.google-apps.folder"&&m?.id===scope.folderId&&owner(m)&&m.mimeType==="application/vnd.google-apps.folder"&&C(m.parents)===C([scope.rootId])&&await acl(scope.folderId)&&current();
+ }
+ const name="V6_W5_INPUT_"+scope.inputSha256+".json",intent=k=>{const b={schema:1,kind:"W5_PRIVATE_INPUT_UPLOAD_INTENT_V1",scopeSeal:scope.seal,operationSeal:scope.operationSeal,objectId:k,inputSha256:scope.inputSha256,inputBytes:scope.inputBytes,state:"PENDING"};return {...b,seal:digest(C(b))};};
+ const exact=(m,k)=>owner(m)&&m.id===k&&m.name===name&&m.mimeType==="application/json"&&typeof m.version==="string"&&/^\d{1,40}$/.test(m.version)&&String(m.size)===String(scope.inputBytes)&&m.capabilities?.canDownload===true&&C(m.parents)===C([scope.folderId]);
+ if(!await folder())return out("W5_INPUT_PRIVATE_FOLDER_REVIEW");
+ let row=io.intent(),descriptor=io.descriptor();
+ if(row===null){
+  if(descriptor!==null)return out("W5_INPUT_ORPHAN_DESCRIPTOR_REVIEW");
+  const r=await json(url(base+"generateIds",{count:"1",space:"drive",type:"files"}));
+  const k=r?.ids?.[0];
+  if(!Array.isArray(r?.ids)||r.ids.length!==1||!id(k)||[scope.rootId,scope.folderId].includes(k)||await meta(k,true)!==null||!current()||io.intent()!==null||io.descriptor()!==null||!await folder())return out("W5_INPUT_ID_REVIEW");
+  row=intent(k);io.saveIntent(row);
+  if(C(io.intent())!==C(row)||io.descriptor()!==null||!current()||!await folder()||C(io.intent())!==C(row))return out("W5_INPUT_PENDING_REVIEW");
+  const boundary="novel_w5_"+crypto.randomBytes(24).toString("hex");
+  const m={id:k,name,mimeType:"application/json",parents:[scope.folderId]},body=Buffer.concat([Buffer.from("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(m)+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"),bytes,Buffer.from("\r\n--"+boundary+"--\r\n")]);
+  if(bytes.includes(Buffer.from(boundary)))return out("W5_INPUT_PENDING_REVIEW");
+  try{const z=await json(url("https://www.googleapis.com/upload/drive/v3/files",{uploadType:"multipart",fields:"id",supportsAllDrives:"true"}),{method:"POST",contentType:"multipart/related; boundary="+boundary,body});if(z.id!==k)throw Error("OBSERVER_W5_INPUT_ID");}catch(_){return out("W5_INPUT_PENDING_REVIEW");}
+  return out("W5_INPUT_PENDING_READBACK");
+ }
+ if(!id(row?.objectId)||[scope.rootId,scope.folderId].includes(row.objectId)||C(row)!==C(intent(row.objectId)))return out("W5_INPUT_PREVIOUS_REVIEW");
+ const k=row.objectId,before=await meta(k,true);
+ if(!exact(before,k)||!await acl(k)||!current()||C(io.intent())!==C(row))return out("W5_INPUT_PENDING_REVIEW");
+ const d=w5InputCore.descriptor(S,digest,scope,k,before.version);
+ if(!d||descriptor!==null&&C(descriptor)!==C(d))return out("W5_INPUT_PREVIOUS_REVIEW");
+ const actual=await call(url(base+encodeURIComponent(k),{alt:"media",supportsAllDrives:"true"}),{max:scope.inputBytes});
+ if(!actual.equals(bytes)||C(await meta(k))!==C(before)||!await acl(k)||!await folder()||!current()||C(io.intent())!==C(row)||C(io.descriptor())!==C(descriptor))return out("W5_INPUT_PENDING_REVIEW");
+ if(descriptor!==null)return out("W5_INPUT_ALREADY_VERIFIED");
+ io.saveDescriptor(d);if(C(io.descriptor())!==C(d)||!current())throw Error("OBSERVER_W5_INPUT_DESCRIPTOR_READBACK");
+ return out("W5_INPUT_VERIFIED");
+}
+function w5InputLocalJournal(root){
+ const st=fs.lstatSync(root),dir=fs.realpathSync(root),repo=fs.realpathSync(path.join(__dirname,"../.."));
+ if(!st.isDirectory()||st.isSymbolicLink()||process.platform!=="win32"&&(st.mode&0o077)!==0||dir===repo||dir.startsWith(repo+path.sep))throw Error("OBSERVER_W5_INPUT_PRIVATE_DIRECTORY");
+ function read(name){const f=path.join(dir,name);if(!fs.existsSync(f))return null;const p=privatePath(f,true),a=fs.lstatSync(p);if(a.size>65536)throw Error("OBSERVER_W5_INPUT_JOURNAL");return JSON.parse(fs.readFileSync(p,"utf8"));}
+ function save(name,x){exclusiveRemoteFile(path.join(dir,name),x);if(process.platform!=="win32"){const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}
+ return {intent:()=>read("w5-input.pending.json"),descriptor:()=>read("w5-input.descriptor.json"),saveIntent:x=>save("w5-input.pending.json",x),saveDescriptor:x=>save("w5-input.descriptor.json",x)};
+}
+async function w5InputTests(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}},D=b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),G=(t,b)=>crypto.createHash("sha1").update(t+" "+b.length+"\0").update(b).digest("hex");
+ const baseline="a".repeat(40),tree="b".repeat(40),rawCommit=Buffer.from("tree "+tree+"\nparent "+baseline+"\nauthor A <a@example.invalid> 1 +0000\ncommitter A <a@example.invalid> 1 +0000\n\nprivate\n"),manifest=Buffer.from('{"schema":2}'),plan={baselineHead:baseline,candidateHead:G("commit",rawCommit),candidateTree:tree,manifestSha256:D(manifest)},key=digest(C(plan)),raw=JSON.stringify({schema:1,kind:"W5_PRIVATE_STAGE_INPUT_V1",plan,operationSeal:key,manifestBytes:manifest.length,manifestBase64:manifest.toString("base64"),candidateCommitBytes:rawCommit.length,candidateCommitSha256:D(rawCommit),candidateCommitBase64:rawCommit.toString("base64"),releaseAuthorized:false}),body={schema:1,kind:"W5_PRIVATE_INPUT_UPLOAD_SCOPE_V1",ownerApproved:true,writerId:"writer",rootId:"rootid",folderId:"private",operationSeal:key,inputSha256:digest(raw),inputBytes:Buffer.byteLength(raw)},scope={...body,seal:digest(C(body))};
+ const root=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"w5-input-test-"));
+ function fixture(name){
+  const dir=path.join(root,name);fs.mkdirSync(dir,{mode:0o700});const j=w5InputLocalJournal(dir),f={live:true,mode:"",posts:0,reads:0,object:null,bits:null};
+  const common={ownedByMe:true,shared:false,trashed:false,mimeType:"application/vnd.google-apps.folder"};
+  f.io={...j,current:()=>f.live,token:()=>"fixture",fetch:async(u,o)=>{
+   const url=new URL(u),k=url.pathname.split("/").pop(),resp=(x,status=200)=>new Response(JSON.stringify(x),{status});
+   if(url.origin!=="https://www.googleapis.com"||o.redirect!=="error"||o.headers.Authorization!=="Bearer fixture")throw Error("bad provider");
+   if(o.method==="POST"){
+    f.posts++;if(!url.pathname.startsWith("/upload/")||!j.intent()||!Buffer.from(o.body).includes(Buffer.from(raw)))throw Error("invalid send");
+    f.object={id:"object",name:"V6_W5_INPUT_"+scope.inputSha256+".json",mimeType:"application/json",version:"1",size:String(scope.inputBytes),ownedByMe:true,shared:false,trashed:false,parents:["private"],capabilities:{canDownload:true}};f.bits=Buffer.from(raw);
+    if(f.mode==="lost")throw Error("lost");if(f.mode==="absent"){f.object=null;throw Error("lost");}return resp({id:"object"});
+   }
+   if(k==="generateIds")return resp({ids:["object"]});
+   if(k==="permissions")return resp({permissions:[{id:"owner",type:"user",role:"owner"}],...(f.mode==="acl"?{nextPageToken:"extra"}:{})});
+   if(k==="root")return resp({...common,id:"rootid"});
+   if(k==="private")return resp({...common,id:k,parents:["rootid"],shared:f.mode==="shared"});
+   if(k==="object"&&url.searchParams.get("alt")==="media"){f.reads++;if(f.mode==="revoke")f.live=false;return new Response(f.mode==="bytes"?Buffer.from(raw+" "):f.bits,{status:200});}
+   if(k==="object")return f.object?resp(f.object):resp({},404);
+   throw Error("unexpected provider");
+  }};f.run=()=>stageW5PrivateInput(scope,raw,f.io);f.j=j;return f;
+ }
+ try{
+  let f=fixture("one");ok("private upload persists intent before single POST",(await f.run()).status==="W5_INPUT_PENDING_READBACK"&&f.posts===1&&!!f.j.intent());
+  ok("second invocation independently pins bytes ACL and version",(await f.run()).status==="W5_INPUT_VERIFIED"&&f.j.descriptor()?.version==="1"&&f.posts===1);
+  ok("verified rerun GET only",(await f.run()).status==="W5_INPUT_ALREADY_VERIFIED"&&f.posts===1);
+  f.object.version="2";ok("new version never silently accepted",(await f.run()).status==="W5_INPUT_PREVIOUS_REVIEW"&&f.posts===1);
+  f=fixture("lost");f.mode="lost";ok("lost reply recovered by GET without resend",(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&(await f.run()).status==="W5_INPUT_VERIFIED"&&f.posts===1);
+  f=fixture("absent");f.mode="absent";ok("absent after send held forever without resend",(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&f.posts===1);
+  f=fixture("shared");f.mode="shared";ok("shared folder no send",(await f.run()).status==="W5_INPUT_PRIVATE_FOLDER_REVIEW"&&f.posts===0);
+  f=fixture("acl");f.mode="acl";ok("incomplete ACL cannot authorize upload",(await f.run()).status==="W5_INPUT_PRIVATE_FOLDER_REVIEW"&&f.posts===0);
+  f=fixture("revoke");await f.run();f.mode="revoke";ok("revocation during bytes read forbids descriptor",await fail(f.run)&&f.j.descriptor()===null&&f.posts===1);
+  f=fixture("tamper");await f.run();f.bits[0]^=1;ok("changed same-length bytes cannot settle",(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&f.j.descriptor()===null);
+  ok("altered approval or bytes rejected before network",await fail(()=>stageW5PrivateInput({...scope,ownerApproved:false},raw,f.io))&&await fail(()=>stageW5PrivateInput(scope,raw+" ",f.io)));
+  return out;
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+}
+
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length}));return;}
+ if(mode==="--stage-w5-input"){
+  if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-private-upload")throw Error("OBSERVER_W5_INPUT_USAGE");
+  const p=privatePath(scopePath,true),input=privatePath(extra[0],true),scopeRaw=fs.readFileSync(p,"utf8"),raw=fs.readFileSync(input,"utf8"),scope=JSON.parse(scopeRaw),journal=w5InputLocalJournal(outPath);
+  const result=await stageW5PrivateInput(scope,raw,{...journal,current:()=>fs.readFileSync(p,"utf8")===scopeRaw&&fs.readFileSync(input,"utf8")===raw,token:()=>process.env.NOVEL_V6_W5_PRIVATE_DRIVE_TOKEN,fetch});
+  console.log(JSON.stringify(result));return;
+ }
  if(mode==="--observe-w7"){
   if(!scopePath||!outPath||extra.length!==3||extra[2]!=="--owner-confirms-read-only-w7")throw Error("OBSERVER_W7_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=remoteScope(JSON.parse(raw));
