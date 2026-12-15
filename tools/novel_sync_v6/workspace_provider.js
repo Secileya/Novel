@@ -1295,21 +1295,25 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
  function verify(g){
   if(io.current()!==true||!g||!H(g.seal)||!H(g.sourceSha256))return null;
-  const now=io.now(),registry=io.writerRegistry(),{seal,...body}=registry||{};
-  if(!Number.isSafeInteger(now)||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||!id(registry.triggerId))return null;
+  const started=io.now(),registry=io.writerRegistry(),{seal,...body}=registry||{};
+  if(!Number.isSafeInteger(started)||started<0||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||!id(registry.triggerId))return null;
   // Source and manifest are read from the actual installed project, not
   // reconstructed from a candidate build or owner release document.
   const source=io.readSource(g.writerId,{codeSha256:g.sourceSha256,manifestSha256:registry.manifestSha256});
   if(source?.verified!==true||source.writerId!==g.writerId||source.codeSha256!==g.sourceSha256||source.manifestSha256!==registry.manifestSha256)return null;
   const roster=io.localTriggers();
   if(!Array.isArray(roster)||roster.length!==1||roster[0].id!==registry.triggerId||roster[0].handler!=="novelV6RuntimeTick"||roster[0].clock!==true)return null;
-  const observed=io.observeWriters(registry);
-  if(!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==1||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
+  const observed=io.observeWriters(registry),now=io.now();
+  // Observation timestamps belong to completed provider reads, not request start.
+  // Bound the entire verification and reject clock regression or future evidence.
+  if(!fresh(started,now)||!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==1||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
   for(const p of registry.legacy){
    const x=observed.legacy.find(x=>x.writerId===p.writerId);
    if(!x||x.observationSource!=="INDEPENDENT_PROJECT_AND_EXECUTION_READBACK"||!fresh(x.observedAt,now)||x.sourceSha256!==p.stoppedSourceSha256||x.stateSha256!==p.stoppedStateSha256||!eq(x.reviewedHandlers,p.handlers)||x.allPrincipalsEnumerated!==true||!Array.isArray(x.activeTriggers)||x.activeTriggers.length!==0||x.inflight!==0||x.pendingUnpreserved!==0||x.paused!==true||x.autoResume!==false)return null;
   }
-  if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster)||!fresh(observed.observedAt,io.now()))return null;
+  if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster))return null;
+  const finished=io.now();
+  if(finished<now||!fresh(started,finished)||!fresh(observed.observedAt,finished)||observed.legacy.some(x=>!fresh(x.observedAt,finished)))return null;
   return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
  }
  return {liveReleaseState:g=>{try{return verify(g);}catch(e){if(e?.v5Deferred)throw e;return null;}}};
@@ -1340,6 +1344,15 @@ function testV6WorkspaceLiveReleaseVerifier(S){
  roster.push({id:"extra",handler:"novelV6RuntimeTick",clock:true});ok("duplicate local trigger blocks",!check());roster.pop();
  source.codeSha256=digest("changed");ok("installed source change blocks",!check());source.codeSha256=H;
  observed.activeWorkspaceWriters=2;ok("second workspace writer blocks",!check());observed.activeWorkspaceWriters=1;
+ // Emulate remote observation completing after the initial clock read.
+ io.observeWriters=()=>{now+=50;observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};
+ ok("fresh provider observation after request start passes",check()?.fresh===true);
+ io.observeWriters=()=>{observed.observedAt=now+1;return observed;};ok("future observation rejected",!check());
+ io.observeWriters=()=>{now+=120001;observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};ok("overlong verification rejected even with fresh result",!check());
+ io.observeWriters=()=>{observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;observed.legacy[0].observedAt=now-119999;return observed;};
+ let reads=0;io.localTriggers=()=>{if(++reads===2)now+=2;return roster;};ok("individual evidence expiry during final trigger read blocked",!check());
+ io.localTriggers=()=>roster;io.observeWriters=()=>{now--;observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};ok("clock regression rejected",!check());
+ io.observeWriters=()=>{observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};
  active=false;ok("revocation blocks",!check());
  return out;
 }
