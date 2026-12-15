@@ -162,7 +162,7 @@ function testV6WorkspaceDecisionQueue(S){
  delete f.cat.rows[key(path)];f.cat.revision++;f.step();ok("logical route withdrawal retains historical baseline and pending intent",f.row().status==="WITHDRAWN_KEEP_HISTORY"&&C(f.row().baseline)===C(originalBaseline)&&C(S.build(f.io,W).load().state.rows[key(path)])===C(pending));
  // Real store-backed, metadata-only private reading, with no fixture grant
  // creation or content downloads in the resolver.
- f=fixture();f.step();f.step();const pairStore=S.build(f.io,"v6_workspace_pair_plan");
+ f=fixture();f.cat.revision=0;f.step();f.step();const pairStore=S.build(f.io,"v6_workspace_pair_plan");
  pairStore.transaction(null,()=>({...f.cat,schema:1,scope:"v6_workspace_pair_plan",revision:f.cat.revision,receipts:{}}));
  const readingPin=hash(C(f.io.head("v6_workspace_pair_plan"))),req={path,catalogPin:readingPin};
  f.io.locateOriginal=r=>({...r.drive,profile:r.profile,native:true,originalIdMustRemain:true,logicalOriginal:!!r.logicalOriginal,locationVerified:true,contentReadVerified:false});
