@@ -9,7 +9,7 @@ const args=process.argv.slice(2);
 if(args.length&&!(args.length===2&&args[0]==='--package'&&args[1]))throw Error('Usage: verify_candidate.cjs [--package <new-output-directory>]');
 const source=git('rev-parse','HEAD');
 assert.match(source,/^[a-f0-9]{40}$/);
-const tracked=[...MODULES,'novel_sync_v6/build.cjs','novel_sync_v6/verify_isolated.cjs','novel_sync_v6/verify_candidate.cjs','novel_sync_v6/v6_b02_provider_mock.cjs','novel_sync_v6/v6_b02_provision_mock.cjs','novel_sync_v5/rule_bidirectional_audit.js','novel_sync_v5/mirror_inventory_diff.cjs','novel_sync_v6/package_release.cjs'];
+const tracked=[...MODULES,'novel_sync_v6/build.cjs','novel_sync_v6/verify_isolated.cjs','novel_sync_v6/verify_candidate.cjs','novel_sync_v6/v6_b02_provider_mock.cjs','novel_sync_v6/v6_b02_provision_mock.cjs','novel_sync_v5/rule_bidirectional_audit.js','novel_sync_v5/mirror_inventory_diff.cjs','novel_sync_v6/package_release.cjs','novel_sync_v6/upgrade_isolated.cjs'];
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 // Byte-equivalent committed text only; never use a stale generated bundle.
 for(const p of tracked)assert.equal(read(p),cp.execFileSync('git',['show',source+':tools/'+p],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}),'Uncommitted or mismatched source '+p);
@@ -27,7 +27,20 @@ for(const n of ['v6_b02_provider_mock','v6_b02_provision_mock']){
  const checks=require('./'+n+'.cjs')(ctx,vm,crypto,assert);assert.ok(Array.isArray(checks)&&checks.length>0);adapters[n]=checks;
 }
 const manifestText=JSON.stringify(built.manifest,null,2);
-const evidence={...report,adapterChecks:adapters,totalWithAdapters:report.total+Object.values(adapters).reduce((a,b)=>a+b.length,0),parts:parts.map(s=>({units:s.length,sha256:digest(s)})),manifestSha256:digest(manifestText),deployed:false,releaseAuthorized:false};
+// Use the REAL newly generated package, not a monolithic synthetic Code file.
+// Both the owner-side updater and the GAS live release inspector must agree
+// on the same exact code, manifest and complete file-set identity.
+const sourceFiles=[{name:'appsscript',type:'json',source:manifestText},...parts.map((source,i)=>({name:'Code'+(i+1),type:'server_js',source}))],{identity,restFiles}=require('./upgrade_isolated.cjs'),installed=identity(sourceFiles);
+assert.equal(installed.codeSha256,built.sha256);assert.equal(installed.source,source);
+const sourceContext=vm.createContext({console});parts.forEach((s,i)=>vm.runInContext(s,sourceContext,{filename:'Code'+(i+1)+'.gs'}));
+const liveRead=vm.runInContext("v6WorkspaceReadbackScriptSource",sourceContext),store=vm.runInContext("NovelV5Store",sourceContext),expectedLive={codeSha256:built.sha256,manifestSha256:installed.manifestSha256,fileSetSha256:installed.fileSetSha256,sourceCommit:source};
+const readLive=files=>liveRead(store,{current:()=>true,digest,getContent:()=>({scriptId:"fixture",files})},"fixture",expectedLive);
+assert.equal(readLive(restFiles(sourceFiles).reverse()).fileSetSha256,installed.fileSetSha256);
+assert.equal(readLive(sourceFiles).codeSha256,built.sha256);
+const headerChanged=restFiles(sourceFiles);headerChanged[1].source=headerChanged[1].source.replace(source,source==="a".repeat(40)?"b".repeat(40):"a".repeat(40));assert.equal(readLive(headerChanged),null);
+assert.equal(readLive(restFiles(sourceFiles).slice(0,3)),null);
+adapters.liveSourcePackage=["real generated three-part REST readback agrees with updater","lowercase import readback agrees with REST","generated source header mismatch rejected","missing part rejected"];
+const evidence={...report,adapterChecks:adapters,totalWithAdapters:report.total+Object.values(adapters).reduce((a,b)=>a+b.length,0),parts:parts.map(s=>({units:s.length,sha256:digest(s)})),manifestSha256:digest(manifestText),manifestCanonicalSha256:installed.manifestSha256,fileSetSha256:installed.fileSetSha256,deployed:false,releaseAuthorized:false};
 console.log(JSON.stringify(evidence,null,2));
 if(args.length){
  const {writeRelease67,testRelease67}=require('./package_release.cjs');
