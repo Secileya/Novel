@@ -356,6 +356,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceReleaseEvidenceReader(NovelV5Store));
  out.push(...testV6WorkspacePhaseAuthority(NovelV5Store));
  out.push(...testV6WorkspaceW5GitStep(NovelV5Store));
+ out.push(...testV6WorkspaceW5GitProviderInspector(NovelV5Store));
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceProjectObservation(NovelV5Store));
  out.push(...testV6WorkspaceOwnerObserver(NovelV5Store));
@@ -1684,6 +1685,69 @@ function testV6WorkspaceW5GitStep(S){
  f=fixture();ok("changed migration scope cannot inherit grant",f.run({...plan,moves:274}).status==="WORKSPACE_W5_PLAN_SCOPE_REQUIRED"&&f.pushes===0);
  f=fixture();f.io.verifyPreactivationReceipts=()=>false;ok("W4 predecessor evidence required before mutation",f.run().status==="WORKSPACE_W5_PHASE_REQUIRED"&&f.pushes===0&&!f.heads.size);
  return out;
+}
+
+
+// Independently verify the immutable Git half of the W5 migration receipt.
+// A Git proof alone is NOT W5_MIGRATION_READBACK: Drive identity, original
+// preservation and the full two-sided receipt still need their own inspector.
+function v6WorkspaceInspectW5GitReadback(S,io,plan,operationSeal){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),fields=["baselineHead","candidateHead","candidateTree","kind","manifestSha256","moves","originalTree","referenceEdits","ref","repository","rollbackTree","schema"];
+ if(!plan||C(Object.keys(plan).sort())!==C(fields.slice().sort())||plan.schema!==1||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.repository!=="Secileya/Novel"||plan.ref!=="main"||
+ ![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.baselineHead===plan.candidateHead||plan.originalTree===plan.candidateTree||plan.originalTree!==plan.rollbackTree||!H(plan.manifestSha256)||!Number.isSafeInteger(plan.moves)||plan.moves<1||!Number.isSafeInteger(plan.referenceEdits)||plan.referenceEdits<0||!H(operationSeal)||io.digest(C(plan))!==operationSeal||io.current()!==true)return null;
+ const head=()=>{const r=io.get("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"&&G(r.object.sha)?r.object.sha:null;};
+ function commit(sha,tree){const r=io.get("/git/commits/"+sha);return r?.sha===sha&&r.tree?.sha===tree&&Array.isArray(r.parents)&&r.parents.every(p=>G(p?.sha))?r:null;}
+ // Exact tree identity is provider-addressed; also demand the entire
+ // recursive tree (not a truncated response or missing path metadata).
+ function readTree(sha){
+  const r=io.get("/git/trees/"+sha+"?recursive=1");
+  if(r?.sha!==sha||r.truncated!==false||!Array.isArray(r.tree)||r.tree.length>100000)return null;
+  const m=new Map(),paths=new Set();
+  for(const e of r.tree){
+   if(!e||typeof e.path!=="string"||!e.path||e.path.split("/").some(p=>!p||p==="."||p===".."||/[\\\x00-\x1f\x7f]/.test(p))||paths.has(e.path)||!G(e.sha))return null;
+   paths.add(e.path);
+   if(e.type==="tree"){if(e.mode!=="040000")return null;continue;}
+   if(e.type!=="blob"||!["100644","100755","120000"].includes(e.mode)||!Number.isSafeInteger(e.size)||e.size<0)return null;
+   m.set(e.path,[e.mode,e.sha,e.size]);
+  }return m;
+ }
+ if(head()!==plan.candidateHead)return null;
+ const base=commit(plan.baselineHead,plan.originalTree),candidate=commit(plan.candidateHead,plan.candidateTree);
+ if(!base||!candidate||candidate.parents.length!==1||candidate.parents[0].sha!==plan.baselineHead)return null;
+ const before=readTree(plan.originalTree),after=readTree(plan.candidateTree);
+ if(!before||!after||before.size!==after.size)return null;
+ // Recompute the exact two archive namespaces rather than trusting a count.
+ const changed=[],moved=[];
+ for(const [p,v] of before){
+  const q=after.get(p);
+  if(q&&C(q)===C(v))continue;
+  if(q){if(v[0]!=="100644"||q[0]!=="100644"||p.startsWith("archive/")||p.includes("/Drive原生來源封存/")||p.includes("/核驗清冊/")||p.includes("/同步維護原件/")||p.includes("/99_原文匯出/")||p.includes("/04_Gemini_01總檔五冊_2026-11-07/")||p.includes("/衍生閱讀/")||p.includes("/05_Gemini_最新版閱讀分卷/"))return null;changed.push(p);continue;}
+  if(!p.startsWith("小說/")||!["100644","100755"].includes(v[0]))return null;
+  const dest=p.includes("/Drive原生來源封存/")?"archive/novel-source-preservation/"+p.slice("小說/".length):p.startsWith("小說/00_總索引與交接/Drive回補與圖像核驗/")&&/\/(?:同步維護原件|核驗清冊)\//.test(p)?"archive/novel-sync-evidence/"+p.slice("小說/".length):null;
+  if(!dest||before.has(dest)||!after.has(dest)||C(after.get(dest))!==C(v))return null;
+  moved.push(dest);
+ }
+ const additions=[...after.keys()].filter(p=>!before.has(p));
+ if(moved.length!==plan.moves||C(additions.sort())!==C(moved.sort())||changed.length>plan.referenceEdits||head()!==plan.candidateHead||io.current()!==true)return null;
+ const body={kind:"W5_GIT_PROVIDER_READBACK_COMPONENT_V1",operationSeal,manifestSha256:plan.manifestSha256,commit:plan.candidateHead,tree:plan.candidateTree,parent:plan.baselineHead,rollbackTree:plan.originalTree,files:after.size,moves:moved.length,changedDocuments:changed.length};
+ return {...body,sha256:io.digest(C(body)),verified:true,parentCount:1,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+}
+function novelV6WorkspaceInspectW5GitReadback_(plan,operationSeal,current){
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ try{return v6WorkspaceInspectW5GitReadback(NovelV5Store,{digest,current,get:nsGh_},plan,operationSeal);}catch(e){if(e?.v5Deferred)throw e;return null;}
+}
+function testV6WorkspaceW5GitProviderInspector(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),X="e".repeat(40),Y="f".repeat(40),H="a".repeat(64),from="小說/P/Drive原生來源封存/old.txt",to="archive/novel-source-preservation/P/Drive原生來源封存/old.txt",doc="小說/P/README.md",blob=(path,sha)=>({path,sha,type:"blob",mode:"100644",size:12});
+ const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:1,referenceEdits:1},seal=digest(C(plan));
+ let head=B,live=true,old=[blob(from,X),blob(doc,X)],next=[blob(to,X),blob(doc,Y)],truncated=false,parent=A,reads=0,changeHead=false;
+ const io={digest,current:()=>live,get:p=>{if(p==="/git/ref/heads/main"){reads++;return {ref:"refs/heads/main",object:{type:"commit",sha:changeHead&&reads>1?A:head}};}if(p==="/git/commits/"+A)return {sha:A,tree:{sha:T},parents:[]};if(p==="/git/commits/"+B)return {sha:B,tree:{sha:U},parents:[{sha:parent}]};if(p==="/git/trees/"+T+"?recursive=1")return {sha:T,truncated:false,tree:old};if(p==="/git/trees/"+U+"?recursive=1")return {sha:U,truncated,tree:next};throw Error("unexpected");}},check=(p=plan,k=seal)=>{reads=0;return v6WorkspaceInspectW5GitReadback(S,io,p,k);};
+ ok("independent actual provider ref commit and complete tree readback returns Git component only",check()?.verified===true&&check().moves===1&&check().gatePassed===false&&check().driveVerified===false);
+ ok("wrong operation seal cannot inspect",!check(plan,H));truncated=true;ok("truncated tree rejected",!check());truncated=false;
+ parent=X;ok("unrelated parent rejected",!check());parent=A;head=A;ok("current main must be exact",!check());head=B;
+ next=[blob(to,Y),blob(doc,Y)];ok("moved original bytes must match",!check());next=[blob("小說/P/redirected.txt",X),blob(doc,Y)];ok("redirected archive rejected",!check());
+ next=[blob(to,X),blob(doc,Y),blob("other.md",X)];ok("extra unplanned addition rejected",!check());next=[blob(to,X),blob(doc,Y)];
+ changeHead=true;ok("head drift during readback holds",!check());changeHead=false;
+ live=false;ok("scope revoked holds",!check());return out;
 }
 
 function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase){
