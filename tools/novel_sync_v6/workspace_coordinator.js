@@ -87,16 +87,16 @@ function runV6WorkspaceCoordinator(io){
 }
 // Only existing private metadata checkpoints can be changed here. Unlike the
 // old INVENTORY runtime lane this path never refreshes auto02 controls.
-function novelV6WorkspaceMetadataStep_(stage){
+function novelV6WorkspaceMetadataStep_(stage,runtime=null){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",raw=p.getProperty(C),ir=p.getProperty(I),gr=p.getProperty(G),writer=ScriptApp.getScriptId();
  const out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false});
- if(!["USER","SHARED","VISIBLE"].includes(stage)||!raw||!ir||!gr||novelV5ActiveBudget_||ScriptApp.getProjectTriggers().length)return out("WORKSPACE_METADATA_SETUP_REQUIRED");
- const retry="NOVEL_V6_WORKSPACE_METADATA_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:0,drive:200,blob:100});
+ if(!["USER","SHARED","VISIBLE"].includes(stage)||!raw||!ir||!novelV6WorkspaceContextEntry_(runtime,gr))return out("WORKSPACE_METADATA_SETUP_REQUIRED");
+ const retry="NOVEL_V6_WORKSPACE_METADATA_RETRY",budget=runtime?.budget||NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:0,drive:200,blob:100});
  novelV5ActiveBudget_=budget;
  try{
   const S=NovelV5Store,cfg=JSON.parse(raw),g=JSON.parse(gr),c=nsRuleInventoryConfig_(),b=c.cfg,t=cfg.bindings?.transfer,z=cfg.bindings?.placement,eq=(a,b)=>S.canonical(a)===S.canonical(b);
-  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||cfg.scheduleApproved!==false||!t||!z||b.rootId!==t.rootId||!eq(b.v6TransferBinding,t)||!eq(b.v6PlacementBinding,z)||b.ownerApproved!==true||cfg.sharedMetadataApproved!==true||b.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||b.sharedVisibilityApproved!==true)return out("WORKSPACE_METADATA_SETUP_REQUIRED");
-  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,gr,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),current=()=>f.current()&&f.noTriggers()&&p.getProperty(I)===ir;
+  if(!v6WorkspaceContextMode(cfg,writer,runtime)||runtime===null&&cfg.scheduleApproved!==false||!t||!z||b.rootId!==t.rootId||!eq(b.v6TransferBinding,t)||!eq(b.v6PlacementBinding,z)||b.ownerApproved!==true||cfg.sharedMetadataApproved!==true||b.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||b.sharedVisibilityApproved!==true)return out("WORKSPACE_METADATA_SETUP_REQUIRED");
+  const {f,scope}=novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime),current=()=>f.current()&&p.getProperty(I)===ir;
   if(!current()||!scope.privateFolder(b.folderId))return out("WORKSPACE_METADATA_PRIVATE_SETUP_REQUIRED");
   const api={Files:{list:o=>novelV5Call_("drive",()=>Drive.Files.list(o))},Changes:{getStartPageToken:o=>novelV5Call_("drive",()=>Drive.Changes.getStartPageToken(o)),list:(k,o)=>novelV5Call_("drive",()=>Drive.Changes.list(k,o))},Drives:{list:o=>novelV5Call_("drive",()=>Drive.Drives.list(o))}};
   const storage=nsRuleInventoryIO_(c),guard=()=>{budget.check();if(!current())throw Error("WORKSPACE_METADATA_CONTROL_CHANGED");},io={...storage,lock:fn=>storage.lock(()=>{guard();return fn();}),setHead:(k,v)=>{guard();storage.setHead(k,v);}},env={current,epoch:()=>Utilities.getUuid()};
@@ -158,4 +158,69 @@ function testV6WorkspaceCoordinator(){
  f=fixture();f.run();f.state.stage="IDENTITY";ok("identity stale pin returns to census",f.run({status:"WORKSPACE_IDENTITY_PIN_CHANGED"}).nextStage==="USER");
  f=fixture();f.run();f.state.stage="PAIR";ok("unknown hold not treated as progress",f.run({status:"HOLD",reason:"WORKSPACE_ROOT_UNPROVEN"}).nextStage==="PAIR");
  return checks;
+}
+
+/* The paused synthetic fixture and the unified author runtime have different
+ * authority. Production metadata never uses synthetic IDs or validation ref.
+ * Only the internal release-verified runtime supplies this context. */
+function v6WorkspaceContextMode(cfg,writer,runtime){
+ if(!cfg||cfg.writerId!==writer||cfg.isolated!==true||cfg.publicWritesEnabled!==false)return false;
+ if(runtime===null)return cfg.enabled===false&&cfg.workspaceUnifiedMode===undefined;
+ return cfg.workspaceUnifiedMode==="UNIFIED_WORKSPACE_V1"&&cfg.enabled===true&&cfg.scheduleApproved===true&&cfg.bindings?.git?.enabled===false&&cfg.bindings.git.ownerApproved===false&&cfg.privateDiscovery02===undefined&&cfg.scopedPublication58!==true&&runtime.mode==="UNIFIED_WORKSPACE_V1"&&runtime.writerId===writer&&runtime.current()===true;
+}
+function novelV6WorkspaceContextEntry_(runtime,fixtureRaw){
+ if(novelV5ActiveBudget_)return false;
+ return runtime===null?!!fixtureRaw&&ScriptApp.getProjectTriggers().length===0:runtime.current()===true;
+}
+function createV6WorkspaceRuntimeMetadataFence(S,io,cfg,runtime){
+ const C=S.canonical,eq=(a,z)=>C(a)===C(z),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),F="application/vnd.google-apps.folder",r=runtime.workspaceRoot,b=cfg.bindings?.transfer,z=cfg.bindings?.placement,live=()=>v6WorkspaceContextMode(cfg,runtime.writerId,runtime)&&io.current()===true;
+ if(!live()||!r||![r.myDriveId,r.workspaceId,r.writeRootId].every(id)||new Set([r.myDriveId,r.workspaceId,r.writeRootId]).size!==3||r.myDriveId!==b?.rootId||r.myDriveId!==z?.rootId||[r.workspaceId,r.writeRootId].includes(z.mirrorId)||!Array.isArray(runtime.privateFolderIds)||!v6WorkspaceQueueReadGrant(S,io.digestText,runtime.writerId,{binding:runtime.binding,workspaceRoot:r},runtime.readGrant))throw Error("WORKSPACE_RUNTIME_METADATA_SCOPE");
+ const owner=m=>m?.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;
+ function meta(k){if(!live()||!id(k))throw Error("WORKSPACE_RUNTIME_METADATA_SCOPE");return io.meta(k);}
+ function ownerOnly(k){return live()&&id(k)&&io.ownerOnly(k)===true;}
+ function list(k){if(!live()||!id(k))throw Error("WORKSPACE_RUNTIME_METADATA_SCOPE");const v=io.list(k);if(!live())throw Error("WORKSPACE_RUNTIME_METADATA_SCOPE");return v;}
+ function privateFolder(k){
+  if(!live()||!id(k)||[r.myDriveId,r.workspaceId,r.writeRootId].includes(k)||!runtime.privateFolderIds.includes(k))return false;
+  const m=meta(k),root=meta("root");
+  return owner(root)&&root.id===r.myDriveId&&root.mime===F&&owner(m)&&m.id===k&&m.mime===F&&eq(m.parents,[r.myDriveId])&&ownerOnly(k)&&live();
+ }
+ return {f:{current:live,meta,ownerOnly,list,digestBytes:io.digestBytes,digestText:io.digestText},scope:{privateFolder}};
+}
+function novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime){
+ if(runtime===null){
+  const g=JSON.parse(gr),f=novelV6WorkspaceFixtureDriveIO_(budget,p,gr,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg);
+  return {f:{...f,current:()=>f.current()&&f.noTriggers()},scope};
+ }
+ const S=NovelV5Store,privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),current=()=>runtime.current()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw;
+ const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
+ function list(parent){
+  let token=null,items=[],seen=new Set();
+  for(let k=0;k<20;k++){
+   if(!current())throw Error("WORKSPACE_RUNTIME_METADATA_SCOPE");
+   const x=budget.call("drive",()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false",corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:1000,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));
+   if(!current()||x.incompleteSearch||!Array.isArray(x.files))return {complete:false,items};
+   items.push(...x.files.map(m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true})));
+   if(!x.nextPageToken)return {complete:true,items};if(seen.has(x.nextPageToken))return {complete:false,items};token=x.nextPageToken;seen.add(token);
+  }return {complete:false,items};
+ }
+ return createV6WorkspaceRuntimeMetadataFence(S,{current,meta:privateIO.meta,ownerOnly:privateIO.privateOwnerOnly,list,digestBytes:privateIO.digestBytes,digestText:privateIO.digestText},cfg,runtime);
+}
+function testV6WorkspaceRuntimeMetadataFence(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},root={myDriveId:"root",workspaceId:"workspace",writeRootId:"novels"},H=digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId])),cfg={workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",writerId:"writer",isolated:true,enabled:true,scheduleApproved:true,publicWritesEnabled:false,bindings:{git:{enabled:false,ownerApproved:false},transfer:{rootId:"root"},placement:{rootId:"root",mirrorId:"mirror"}}};
+ let active=true,acl=true,folderParent="root";const readGrant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:H,workspaceRoot:root};readGrant.seal=digest(S.canonical(["writer",readGrant.mode,H,root]));
+ const runtime={mode:cfg.workspaceUnifiedMode,writerId:"writer",current:()=>active,workspaceRoot:root,binding:H,readGrant,privateFolderIds:["journal"]};
+ const io={current:()=>active,digestText:digest,meta:k=>({id:k,mime:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false,parents:k==="root"?[]:[folderParent]}),ownerOnly:()=>acl,list:()=>({complete:true,items:[]})};
+ const f=createV6WorkspaceRuntimeMetadataFence(S,io,cfg,runtime);
+ ok("production metadata uses no synthetic fixture or validation ref",f.scope.privateFolder("journal")&&f.f.list("novels").complete);
+ ok("workspace not a private evidence folder",!f.scope.privateFolder("workspace")&&!f.scope.privateFolder("novels"));
+ ok("unregistered private folder refused",!f.scope.privateFolder("unregistered"));
+ acl=false;ok("ACL drift held",!f.scope.privateFolder("journal"));acl=true;
+ folderParent="other";ok("moved folder held",!f.scope.privateFolder("journal"));folderParent="root";
+ ok("legacy publication mode cannot coexist",!v6WorkspaceContextMode({...cfg,scopedPublication58:true},"writer",runtime));
+ ok("legacy auto discovery cannot coexist",!v6WorkspaceContextMode({...cfg,privateDiscovery02:{}},"writer",runtime));
+ ok("old runtime private flags cannot enter production mode",!v6WorkspaceContextMode({...cfg,workspaceUnifiedMode:undefined},"writer",runtime));
+ ok("paused mode cannot borrow production grant",!v6WorkspaceContextMode({...cfg,enabled:false},"writer",runtime));
+ ok("missing read grant blocks production metadata",fails(()=>createV6WorkspaceRuntimeMetadataFence(S,io,cfg,{...runtime,readGrant:null})));
+ active=false;ok("revocation blocks metadata calls",fails(()=>f.f.meta("journal")));
+ return out;
 }
