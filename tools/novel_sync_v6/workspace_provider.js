@@ -1001,17 +1001,23 @@ function v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,writer,policy,excluded)
 // produce a second copy. Hold even PENDING recovery if identity is ambiguous;
 // never erase or resend its existing journal.
 function createV6WorkspaceLogicalAuthorFence(logical,reservations=null,writeIndexPin=null){
- const norm=p=>p.normalize("NFC").toLowerCase(),aliases=p=>[p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,p.endsWith(".md")?".txt":".md")].map(norm);
- const claims=logical?.index?.claims||[],reserved=reservations?.index?.claims||[],ids=new Set([...claims,...reserved].map(c=>c.sourceId)),paths=new Set([...claims.flatMap(c=>aliases(c.relativePath)),...reserved.flatMap(c=>c.paths.flatMap(aliases))]);
+ const norm=p=>p.normalize("NFC").toLowerCase(),aliases=p=>[...new Set([p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,/\.md$/i.test(p)?".txt":".md")].map(norm))];
+ const claims=logical?.index?.claims||[],reserved=reservations?.index?.claims||[],byId=new Map(),byAlias=new Map(),reservedId=new Map(),reservedAlias=new Map();
+ // Construct the lookup once per invocation, rather than scanning the
+ // entire migrated library on each provider fence / HTTP request.
+ const add=(map,k,v)=>{let rows=map.get(k);if(!rows)map.set(k,rows=new Set());rows.add(v);};
+ for(const c of claims){add(byId,c.sourceId,c);for(const p of aliases(c.relativePath))add(byAlias,p,c);}
+ for(const c of reserved){add(reservedId,c.sourceId,c);for(const p of c.paths)for(const a of aliases(p))add(reservedAlias,a,c);}
+ const collect=(map,keys)=>{const out=new Set();for(const k of keys)for(const c of map.get(k)||[])out.add(c);return out;};
  return i=>{
   if(!i||typeof i.path!=="string"||logical?.current()!==true||!["NO_LOGICAL_INDEX","LOGICAL_INDEX_PRIVATE_ONLY"].includes(logical.status)||reservations&&(reservations.current()!==true||!["NO_LEGACY_RESERVATIONS","LEGACY_RESERVATIONS_PRIVATE_ONLY"].includes(reservations.status)))return false;
-  const l=i.drive?.logicalOriginal;
-  if(!l)return !ids.has(i.drive?.id)&&!aliases(i.path).some(k=>paths.has(k));
+  const l=i.drive?.logicalOriginal,names=aliases(i.path),sourceId=i.drive?.id;
+  if(!l)return !byId.has(sourceId)&&!reservedId.has(sourceId)&&!names.some(k=>byAlias.has(k)||reservedAlias.has(k));
   if(!writeIndexPin||writeIndexPin!==logical.index?.pin||i.logicalWriteIndexPin!==writeIndexPin||l.indexPin!==writeIndexPin||l.originalIdMustRemain!==true||l.privateReadOnly!==true||!["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"].includes(i.action))return false;
-  const names=new Set(aliases(i.path)),overlaps=p=>aliases(p).some(k=>names.has(k)),matches=claims.filter(c=>c.sourceId===i.drive.id||overlaps(c.relativePath));
-  if(matches.length!==1)return false;
-  const c=matches[0];
-  return c.eligible===true&&c.sourceId===i.drive.id&&c.relativePath===i.path&&c.sourceParentId===i.drive.parentId&&c.destinationParentId===l.destinationParentId&&c.previewRowSha256===l.previewRowSha256&&c.before?.name===i.drive.name&&reserved.every(r=>r.sourceId===c.sourceId?r.paths.length===1&&r.paths[0]===i.path:!r.paths.some(overlaps));
+  const matches=collect(byAlias,names);for(const c of byId.get(sourceId)||[])matches.add(c);
+  if(matches.size!==1)return false;
+  const c=matches.values().next().value,related=collect(reservedAlias,names);for(const r of reservedId.get(sourceId)||[])related.add(r);
+  return c.eligible===true&&c.sourceId===sourceId&&c.relativePath===i.path&&c.sourceParentId===i.drive.parentId&&c.destinationParentId===l.destinationParentId&&c.previewRowSha256===l.previewRowSha256&&c.before?.name===i.drive.name&&[...related].every(r=>r.sourceId===c.sourceId&&r.paths.length===1&&r.paths[0]===i.path);
  };
 }
 // A logical route has two different costs: live source metadata/ACL and
@@ -1124,6 +1130,16 @@ function testV6WorkspaceAuthorBacking(S){
  ok("ordinary scope and changed parent cannot inherit original update",!createV6WorkspaceLogicalAuthorFence(logical)(intent)&&!authorized({...intent,drive:{...intent.drive,parentId:"other"}}));
  ok("no create or alias retarget",!authorized({...intent,action:"G2D_CREATE_CANDIDATE"})&&!authorized({...intent,path:"小說/P/a.txt"}));
  ok("conflicting reservation blocks logical author operation",!createV6WorkspaceLogicalAuthorFence(logical,{status:"LEGACY_RESERVATIONS_PRIVATE_ONLY",current:()=>true,index:{claims:[{sourceId:"other",paths:["小說/P/a.txt"]}]}},pin)(intent));
+ // Large synthetic library: all unrelated path getters must stay untouched
+ // after the index is built, even under repeated provider fence checks.
+ let unrelatedReads=0;
+ const unrelated=Array.from({length:5000},(_,n)=>({sourceId:"other"+n,get relativePath(){unrelatedReads++;return "小說/Other/"+n+".md";}}));
+ const large={...logical,index:{pin,claims:[claim,...unrelated]}},largeFence=createV6WorkspaceLogicalAuthorFence(large,null,pin);
+ const buildReads=unrelatedReads;
+ ok("5000 unrelated originals indexed once",buildReads===5000&&Array.from({length:100},()=>largeFence(intent)).every(Boolean)&&unrelatedReads===buildReads);
+ ok("indexed collision and alternate extension still refuse",!createV6WorkspaceLogicalAuthorFence({...large,index:{pin,claims:[claim,{...claim,sourceId:"other",relativePath:"小說/P/a.TXT"},...unrelated]}},null,pin)(intent));
+ ok("indexed same-source reservation must be unique exact path",!createV6WorkspaceLogicalAuthorFence(large,{status:"LEGACY_RESERVATIONS_PRIVATE_ONLY",current:()=>true,index:{claims:[{sourceId:"original",paths:[claim.relativePath,"小說/P/old.md"]}]}},pin)(intent));
+
  active=false;ok("withdrawn index controls fail closed even on old pending intent",!fence({path:"小說/P/b.md",drive:{id:"other"}}));active=true;
  // Exact same-ID source probe with live metadata, short topology cache, and
  // an independent forced topology proof at mutation time.
