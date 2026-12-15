@@ -17,7 +17,7 @@ function buildV6PlacementJournal(S,io,b){
  function lock(fn){if(held)throw Error("V6_PLACEMENT_NESTED_LOCK");return io.lock(()=>store.withPinnedManifest(()=>{held=true;try{const h=store.loadHeader(),p=io.head(sealScope);if(!h&&!p&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));io.setHead(sealScope,{digest:seal});}header();return fn();}finally{held=false;}}));}
  function get(k){if(!hex(k))throw Error("V6_PLACEMENT_KEY");const h=header(),r=store.loadKeys([k]);if(!r||r.state.revision!==h.state.revision)throw Error("V6_PLACEMENT_CAS");return r.state.rows[k]||null;}
  function put(k,j){
-  if(familyOnly&&(!j||typeof j.path!=="string"||!familyPath(j.path)||!["FOLDER_CREATE_V2","FOLDER_DISPATCH_V2","FAMILY_GENERATION_CREATE","FAMILY_GENERATION_DISPATCH_V2"].includes(j.operation)))throw Error("WORKSPACE_FAMILY_JOURNAL_PATH");
+  if(familyOnly&&(!j||typeof j.path!=="string"||!familyPath(j.path)||!["FOLDER_CREATE_V2","FOLDER_DISPATCH_V2","FAMILY_GENERATION_CREATE","PRIVATE_FILE_DISPATCH_V2"].includes(j.operation)))throw Error("WORKSPACE_FAMILY_JOURNAL_PATH");
   if(!hex(k)||!j||j.key!==k||typeof j.path!=="string"||!j.path.startsWith("小說/")||!j.path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f]/.test(x)))throw Error("V6_PLACEMENT_INTENT");
   const drive=id(j.objectId)&&id(j.parentId)&&typeof j.name==="string"&&j.name===j.path.split("/").pop()&&(j.sha256===undefined||hex(j.sha256));
   const github=id(j.sourceId)&&typeof j.sourceVersion==="string"&&/^[0-9]{1,40}$/.test(j.sourceVersion)&&["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(j.representation)&&hex(j.sha256)&&j.objectId===undefined;
