@@ -324,7 +324,20 @@ function createV6WorkspaceAuthorLiveReader(S,io,root,i){
   return {complete:true,items:matches};
  }
  const bridge=createV6WorkspaceReadBridge({git:io.git,placement:{verifyReadParent:parent,childrenByNames},privateIO:{meta:io.meta,privateOwnerOnly:io.ownerOnly,readSource:(m,rep,cap)=>{if(!live()||!io.ownerOnly(m.id)||io.derived(m.id,m)||i.drive?.parentId!==m.parents[0])throw Error("WORKSPACE_AUTHOR_LIVE_SOURCE");return io.readSource(m,rep,cap);}},isDerived:k=>io.derived(k,io.meta(k)),maxBytes:io.maxBytes,digestBytes:io.digestBytes});
- function read(j,side){if(!eq(j,i)||!live())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE");const o=bridge[side](sp);if(!live()||side==="git"&&!parentReader.rootCurrent())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE_CHANGED");return o;}
+ function read(j,side){
+  if(!eq(j,i)||!live())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE");
+  let o;
+  if(side==="drive"&&i.drive.logicalOriginal){
+   if(typeof io.logicalAuthorOriginal!=="function"||!parentReader.rootCurrent())throw Error("WORKSPACE_AUTHOR_LOGICAL_SCOPE");
+   // Recheck current identity/version on every invocation; post-write
+   // readback must see the same physical ID with its new version.
+   const m=io.logicalAuthorOriginal(i);
+   if(!m||m.id!==i.drive.id||m.name!==i.drive.name||!eq(m.parents,[i.drive.parentId]))throw Error("WORKSPACE_AUTHOR_LOGICAL_IDENTITY");
+   const r={...sp,drive:{id:m.id,version:m.version,parentId:i.drive.parentId,name:m.name},logicalOriginal:i.drive.logicalOriginal};
+   o=v6WorkspaceReadLogicalOriginal({...io,logicalOriginal:()=>io.logicalAuthorOriginal(i)},r,live);
+  }else o=bridge[side](sp);
+  if(!live()||!parentReader.rootCurrent())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE_CHANGED");return o;
+ }
  return {readDrive:j=>read(j,"drive"),readGit:j=>read(j,"git")};
 }
 
