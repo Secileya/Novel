@@ -82,6 +82,20 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  if(modules.includes("novel_sync_v6/workspace_fixture.js")){tests.workspaceFixtureFence="testV6WorkspaceFixtureFence()";tests.workspaceFixtureStage="testV6WorkspaceFixtureRunStage()";}
  if(modules.includes("novel_sync_v6/workspace_acceptance.js"))tests.workspaceAcceptance="testV6WorkspaceAcceptance("+S+")";
  if(modules.includes("novel_sync_v6/workspace_exchange.js"))tests.workspaceExchange="testV6WorkspaceExchange("+S+")";
+ // Prevent future regression suites from silently omitting newly added
+ // top-level V6 tests. The existing explicit dependency injection remains
+ // authoritative; simple zero-argument or store-only tests can be enrolled
+ // mechanically. More complex signatures require an explicit registry row.
+ const registered=new Set(Object.values(tests).map(x=>/^([A-Za-z_$][\w$]*)\(/.exec(x)?.[1]).filter(Boolean)),discovered=[],declared=new Set();
+ for(const m of code.matchAll(/^function (testV6[A-Za-z0-9_]+)\(([^)\n]*)\)\s*\{/gm)){
+  const [_,name,params]=m;
+  if(declared.has(name))throw Error("V6_VERIFY_DUPLICATE_TEST_"+name);
+  declared.add(name);
+  if(registered.has(name))continue;
+  const p=params.trim();
+  if(p!==""&&p!=="S")throw Error("V6_VERIFY_UNREGISTERED_DEPENDENCY_"+name);
+  tests["auto_"+name]=name+"("+(p==="S"?S:"")+")";discovered.push(name);
+ }
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}
@@ -89,7 +103,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
   if(!Number.isSafeInteger(n)||n<1||!Array.isArray(result)&&result.total!==n)throw Error("V6_VERIFY_TEST_RESULT_"+k);
   counts[k]=n;
  }
- return {source,sha256,utf16Units:code.length,modules:actual.length,counts,total:Object.values(counts).reduce((a,b)=>a+b,0),status:"OFFLINE_VERIFIED_NOT_DEPLOYED"};
+ return {source,sha256,utf16Units:code.length,modules:actual.length,counts,automaticallyEnrolledTests:discovered,total:Object.values(counts).reduce((a,b)=>a+b,0),status:"OFFLINE_VERIFIED_NOT_DEPLOYED"};
 }
 module.exports={verifyV6Generated};
 if(require.main===module){
