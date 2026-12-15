@@ -3462,6 +3462,101 @@ function novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,publisher,pl
   proveExactManifest:(p,k,r,published,current)=>novelV6WorkspaceW5ExactManifestProof_(p,k,r,()=>runtimeCurrent()&&current(),published),
   publishExactCAS:(old,next,k,guard)=>publisher.publishExactCAS(old,next,k,()=>runtimeCurrent()&&guard())},b,plan,expected);
 }
+// Cross-runtime handoff. The script owns the single durable dispatch.
+// No ticket or check is a migration receipt. No automated reset or renewal.
+function createV6WorkspaceW5Dispatch(S,io,plan,expected){
+ const C=S.canonical,D=io.digest,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),time=x=>Number.isSafeInteger(x)&&x>=0,eq=(a,b)=>C(a)===C(b),pinPlan=C(plan),pinExpected=C(expected),key=D(pinPlan),out=(status,extra={})=>({status,releaseAuthorized:false,gatePassed:false,driveVerified:false,...extra});
+ if(!plan||plan.schema!==1||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.repository!=="Secileya/Novel"||plan.ref!=="main"||![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.baselineHead===plan.candidateHead||plan.originalTree!==plan.rollbackTree||plan.originalTree===plan.candidateTree||!H(plan.manifestSha256)||!expected||expected.operationSeal!==key||expected.head!==plan.baselineHead)throw Error("WORKSPACE_W5_DISPATCH_SCOPE");
+ function snapshot(){
+  if(io.held()!==true||io.runtimeCurrent()!==true||C(plan)!==pinPlan||C(expected)!==pinExpected)return null;
+  const g=io.phaseGrant(),e=io.phaseEvidence(),p=io.pending(),d=io.manifestDescriptor(),now=io.now();
+  if(!g||!e||!p||!d||!time(now)||!time(g.expiresAt)||now>=g.expiresAt||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.repository!==plan.repository||g.ref!==plan.ref||g.operationSeal!==key||!["writerId","binding","policyPin","scopeSeal","workspaceRootId"].every(k=>g[k]===expected[k])||!H(g.sourceSha256)||!H(g.seal)||g.evidenceSha256!==D(C(e))||io.phaseGrantCurrent(g)!==true)return null;
+  const {seal,...body}=g;if(seal!==D(C(body)))return null;
+  const pending={schema:1,phase:"PENDING",operationSeal:key,grantSeal:seal,plan};
+  if(!eq(p,pending))return null;
+  const {seal:ds,...db}=d;
+  if(d.schema!==1||d.kind!=="WORKSPACE_W5_PRIVATE_MANIFEST_V1"||d.ownerApproved!==true||d.writerId!==g.writerId||d.binding!==g.binding||d.grantSeal!==seal||d.operationSeal!==key||d.sha256!==plan.manifestSha256||!id(d.objectId)||!id(d.folderId)||!time(d.bytes)||d.bytes<1||d.bytes>4194304||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!H(ds)||D(C(db))!==ds)return null;
+  return {writerId:g.writerId,sourceSha256:g.sourceSha256,grantSeal:seal,evidenceSha256:g.evidenceSha256,descriptorSeal:ds,pendingSha256:D(C(pending)),scopeSeal:g.scopeSeal,operationSeal:key,baselineHead:plan.baselineHead,candidateHead:plan.candidateHead,manifestSha256:plan.manifestSha256,grantExpiresAt:g.expiresAt};
+ }
+ const sealed=b=>({...b,seal:D(C(b))});
+ function valid(r,p){
+  if(!r||!p||!H(r.challengeHash)||!time(r.issuedAt)||!time(r.expiresAt)||r.expiresAt<=r.issuedAt||r.expiresAt>Math.min(r.issuedAt+600000,p.grantExpiresAt))return false;
+  const b={schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_V1",...p,challengeHash:r.challengeHash,issuedAt:r.issuedAt,expiresAt:r.expiresAt};
+  if(r.state==="ISSUED")return eq(r,sealed({...b,state:"ISSUED",claimId:null,claimedAt:null,claimExpiresAt:null}));
+  return r.state==="CLAIMED"&&H(r.claimId)&&time(r.claimedAt)&&time(r.claimExpiresAt)&&r.claimedAt>=r.issuedAt&&r.claimedAt<r.expiresAt&&r.claimExpiresAt>r.claimedAt&&r.claimExpiresAt<=Math.min(r.claimedAt+120000,r.expiresAt)&&eq(r,sealed({...b,state:"CLAIMED",claimId:r.claimId,claimedAt:r.claimedAt,claimExpiresAt:r.claimExpiresAt}));
+ }
+ const read=()=>JSON.parse(C(io.record()));
+ const stable=(p,r)=>{const a=snapshot();return !!a&&eq(a,p)&&eq(io.record(),r);};
+ const fresh=(p,r,guard)=>stable(p,r)&&io.head()===plan.baselineHead&&guard()===true&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected)&&io.verifyManifest()===true&&stable(p,r)&&io.head()===plan.baselineHead&&stable(p,r);
+ function save(p,old,next){if(!stable(p,old))throw Error("WORKSPACE_W5_DISPATCH_CHANGED");io.save(next);if(!stable(p,next))throw Error("WORKSPACE_W5_DISPATCH_READBACK");}
+ function issue(challengeHash,guard){
+  const p=snapshot(),r=read(),now=io.now();
+  if(!p||!H(challengeHash)||!time(now)||r!==null)return out("WORKSPACE_W5_DISPATCH_PREVIOUS_REVIEW");
+  if(typeof guard!=="function"||!fresh(p,null,guard))return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
+  const at=io.now();if(!time(at)||at<now||at>=p.grantExpiresAt)return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
+  const next=sealed({schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_V1",...p,challengeHash,issuedAt:at,expiresAt:Math.min(at+600000,p.grantExpiresAt),state:"ISSUED",claimId:null,claimedAt:null,claimExpiresAt:null});
+  save(p,null,next);return out("WORKSPACE_W5_DISPATCH_ISSUED",{ticket:next});
+ }
+ function claim(ticketSeal,challenge,claimId){
+  const p=snapshot(),r=read(),now=io.now();
+  if(!valid(r,p)||r.state!=="ISSUED"||r.seal!==ticketSeal||!H(challenge)||D(challenge)!==r.challengeHash||!H(claimId)||!time(now)||now<r.issuedAt||now>=r.expiresAt)return out("WORKSPACE_W5_DISPATCH_CLAIM_REVIEW");
+  if(!fresh(p,r,()=>true))return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
+  const at=io.now();if(!time(at)||at<now||at>=r.expiresAt)return out("WORKSPACE_W5_DISPATCH_CLAIM_REVIEW");
+  const {seal,...body}=r,next=sealed({...body,state:"CLAIMED",claimId,claimedAt:at,claimExpiresAt:Math.min(at+120000,r.expiresAt)});
+  save(p,r,next);return out("WORKSPACE_W5_DISPATCH_CLAIMED",{claim:next});
+ }
+ function authorize(claimSeal,challenge,claimId){
+  const p=snapshot(),r=read(),now=io.now();
+  if(!valid(r,p)||r.state!=="CLAIMED"||r.seal!==claimSeal||!H(challenge)||D(challenge)!==r.challengeHash||claimId!==r.claimId||!time(now)||now<r.claimedAt||now>=r.claimExpiresAt)return out("WORKSPACE_W5_DISPATCH_CLAIM_REVIEW");
+  if(!fresh(p,r,()=>true))return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
+  const at=io.now();if(!time(at)||at<now||at>=r.claimExpiresAt)return out("WORKSPACE_W5_DISPATCH_CLAIM_REVIEW");
+  const body={schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_CHECK_V1",claimSeal:r.seal,claimId,operationSeal:key,writerId:p.writerId,sourceSha256:p.sourceSha256,grantSeal:p.grantSeal,descriptorSeal:p.descriptorSeal,baselineHead:p.baselineHead,candidateHead:p.candidateHead,observedAt:at,expiresAt:Math.min(at+15000,r.claimExpiresAt),releaseAuthorized:false,gatePassed:false};
+  return out("WORKSPACE_W5_DISPATCH_CURRENT",{check:sealed(body)});
+ }
+ return {issue,claim,authorize};
+}
+// Internal only; the caller holds the script lock and supplies the real
+// independent phase authority. No public execution route is introduced.
+function novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_W5_NATIVE_DISPATCH",J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",M="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),cfgRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),writer=ScriptApp.getScriptId(),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),runtimeCurrent=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)&&novelV6WorkspaceLocalPauseCurrent_(p);
+ if(!runtimeCurrent()||!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId}))throw Error("WORKSPACE_W5_DISPATCH_PRIVATE_REQUIRED");
+ const storage=novelV5PrivateIO_(b.journalFolderId,b.writerId),store=S.build({...storage,lock:fn=>fn()},"v6_workspace_w5_git_transaction"),digest=priv.digestText,key=digest(S.canonical(plan));
+ function verifyManifest(){
+  const row=read(J),d=read(M),g=authority.phaseGrant();
+  if(!row||!d||!g)return false;
+  const body={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_STAGE_V1",writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,binding:g.binding,grantSeal:g.seal,operationSeal:key,sha256:d.sha256,bytes:d.bytes,objectId:d.objectId,phase:"VERIFIED",descriptor:d};
+  if(S.canonical(row)!==S.canonical({...body,seal:digest(S.canonical(body))}))return false;
+  const pin=S.canonical([row,d]),current=()=>runtimeCurrent()&&S.canonical([read(J),read(M)])===pin;
+  return !!v6WorkspaceReadW5PrivateManifest(S,{...priv,digest,decode:v6StrictUtf8,held:authority.held,current,phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,descriptorCurrent:x=>current()&&S.canonical(x)===S.canonical(d),ownerOnly:priv.privateOwnerOnly},b,d,plan,key);
+ }
+ return createV6WorkspaceW5Dispatch(S,{...authority,digest,runtimeCurrent,pending:()=>store.load()?.state.rows[key]||null,manifestDescriptor:()=>read(M),verifyManifest,record:()=>read(K),save:x=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_DISPATCH_CONTROL");const raw=JSON.stringify(x);p.setProperty(K,raw);if(p.getProperty(K)!==raw)throw Error("WORKSPACE_W5_DISPATCH_PROPERTY_READBACK");}},plan,expected);
+}
+function testV6WorkspaceW5Dispatch(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:1,referenceEdits:1},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
+ function fixture(){
+  const workspace={rootId:"root",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:A,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:A,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,activeWriters:0},e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:"root"}},receipts:{W4_ISOLATED_CLOUD:H}},body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:expected.writerId,binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",sourceSha256:H,evidenceSha256:digest(C(e)),expiresAt:1000000},g={...body,seal:digest(C(body))},db={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:"writer",folderId:"private",binding:H,grantSeal:g.seal,operationSeal:key,objectId:"manifest",version:"1",bytes:100,sha256:H},d={...db,seal:digest(C(db))},pending={schema:1,phase:"PENDING",operationSeal:key,grantSeal:g.seal,plan};
+  const f={g,e,d,pending,now:1000,head:A,live:true,manifest:true,receipt:true,row:null,writes:0};
+  const io={digest,now:()=>f.now,head:()=>f.head,held:()=>f.live,runtimeCurrent:()=>f.live,phaseGrant:()=>f.g,phaseEvidence:()=>f.e,phaseGrantCurrent:()=>f.live,pending:()=>f.pending,manifestDescriptor:()=>f.d,verifyManifest:()=>f.manifest,record:()=>f.row,save:x=>{f.writes++;f.row=JSON.parse(JSON.stringify(x));},verifyPreactivationReceipts:()=>f.receipt,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:A,workspaceRootId:"root",baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:"root",activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true})};
+  f.io=io;f.client=()=>createV6WorkspaceW5Dispatch(S,io,plan,expected);f.issue=()=>f.client().issue(digest(secret),()=>true);f.claim=()=>f.client().claim(f.row.seal,secret,claimId);f.auth=()=>f.client().authorize(f.row.seal,secret,claimId);return f;
+ }
+ const P="WORKSPACE_W5_DISPATCH_";let f=fixture();f.pending=null;ok("no durable W5 pending no ticket",f.issue().status===P+"PREVIOUS_REVIEW"&&f.writes===0);
+ f=fixture();ok("issued only after current independent phase and manifest",f.issue().status===P+"ISSUED"&&f.writes===1&&f.row.state==="ISSUED");
+ const ticket=f.row.seal;ok("existing ticket cannot be replaced",f.issue().status===P+"PREVIOUS_REVIEW"&&f.writes===1);
+ ok("wrong secret or ticket cannot claim",f.client().claim(ticket,"d".repeat(64),claimId).status===P+"CLAIM_REVIEW"&&f.client().claim(H,secret,claimId).status===P+"CLAIM_REVIEW");
+ ok("claim persisted before response",f.claim().status===P+"CLAIMED"&&f.row.state==="CLAIMED"&&f.writes===2);
+ ok("lost claim response does not permit repeat claim",f.client().claim(ticket,secret,claimId).status===P+"CLAIM_REVIEW"&&f.claim().status===P+"CLAIM_REVIEW"&&f.writes===2);
+ ok("current claim check bounded and not a release receipt",f.auth().check?.expiresAt===16000&&f.auth().releaseAuthorized===false&&f.writes===2);
+ f.now=f.row.claimExpiresAt;ok("expired claim never reissued or renewed",f.auth().status===P+"CLAIM_REVIEW"&&f.issue().status===P+"PREVIOUS_REVIEW");
+ f=fixture();f.issue();f.receipt=false;ok("W4 receipt revoked after issue blocks claim",f.claim().status===P+"CONTROL_REQUIRED"&&f.writes===1);
+ f=fixture();f.issue();f.claim();f.manifest=false;ok("private manifest revocation blocks send check",f.auth().status===P+"CONTROL_REQUIRED");
+ f=fixture();f.issue();f.claim();f.head=B;ok("candidate or advanced main forbids send check",f.auth().status===P+"CONTROL_REQUIRED");
+ f=fixture();f.issue();f.claim();f.pending={...f.pending,phase:"VERIFIED"};ok("only actual pending permits dispatch",f.auth().status===P+"CLAIM_REVIEW");
+ f=fixture();f.issue();f.claim();f.row.claimId=H;ok("tampered durable claim rejected",f.auth().status===P+"CLAIM_REVIEW");
+ f=fixture();f.issue();f.now=f.row.expiresAt;ok("expired ticket is held",f.claim().status===P+"CLAIM_REVIEW");
+ f=fixture();f.issue();f.claim();f.live=false;ok("runtime revocation fences claim",f.auth().status===P+"CLAIM_REVIEW");
+ f=fixture();f.issue();f.claim();const read=f.io.verifyManifest;f.io.verifyManifest=()=>{f.d.version="2";return read();};ok("descriptor changed during verification cannot authorize",f.auth().status===P+"CONTROL_REQUIRED");
+ return out;
+}
 function testV6WorkspaceW5GitStep(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40);
  const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:275,referenceEdits:138},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
