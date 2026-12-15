@@ -321,12 +321,35 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  // Reserve the entire six-minute Apps Script execution ceiling plus overhead
  // before any external observation. Interrupted attempts remain charged.
  const V6_UNIFIED_RESERVE_MS=365000,V6_UNIFIED_DAILY_MS=3600000;
+ // The admission lane is independent of the metadata full-census cursor.
+ // An observed candidate does not wait for every other queued file.
+ const V6_UNIFIED_WHEEL=["AUTHOR","METADATA","ADMISSION","AUTHOR","FOLDER","READING","METADATA","ADMISSION","AUTHOR","METADATA","EXCEPTION","READING"];
+ function runV6UnifiedMetadataBatch(io,limit=4){
+  if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("UNIFIED_METADATA_BATCH_LIMIT");
+  let last=null,steps=0;
+  const finish=(status,retryAt=0)=>({...last,status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,metadataBatch:{steps,limit,completeScopeVerified:false},retryAt});
+  const pageProgress=new Set(["INVENTORY_PAGE_COMMITTED","SHARED_ROUND_RECORDED","VISIBLE_PAGE_RECORDED","WORKSPACE_EXCEPTION_PAGE_SAVED","WORKSPACE_QUEUE_OBSERVED","WORKSPACE_IDENTITY_REVIEW_RECORDED"]);
+  for(let i=0;i<limit;i++){
+   if(!io.current())return finish("UNIFIED_METADATA_BATCH_CONTROL_CHANGED");
+   try{
+    if(io.reserve()!==true)return finish("UNIFIED_METADATA_BATCH_DEFERRED");
+    last=io.step();
+   }catch(e){if(e?.v5Deferred)return finish("UNIFIED_METADATA_BATCH_DEFERRED",Number(e.retryAt)||0);throw e;}
+   if(last?.status!=="WORKSPACE_COORDINATOR_STEP_RECORDED")return finish(last?.status||"UNIFIED_METADATA_BATCH_REVIEW",Number(last?.retryAt)||0);
+   steps++;
+   if(!io.current())return finish("UNIFIED_METADATA_BATCH_CONTROL_CHANGED");
+   // Each child is independently committed. Never loop on a held stage,
+   // a completed full cycle, a stale-pin restart or a retry/cooldown.
+   if(last.retryAt>0||last.nextStage==="USER"||last.stage==="DISPATCH_PREVIEW"||last.nextStage===last.stage&&!pageProgress.has(last.childStatus)||/REVIEW_REQUIRED|DEFERRED|COOLDOWN|PIN_CHANGED|SCOPE_CHANGED/.test(last.childStatus))break;
+  }
+  return finish(last.status,Number(last.retryAt)||0);
+ }
  function v6UnifiedPacedAllowance(elapsed){
   if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>=86400000)throw Error("UNIFIED_RUNTIME_DAY_CLOCK");
   return Math.min(V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS+Math.floor(elapsed*(V6_UNIFIED_DAILY_MS-V6_UNIFIED_RESERVE_MS)/86400000));
  }
 function runV6UnifiedWorkspaceWheel(S,io){
- const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),wheel=["AUTHOR","METADATA","AUTHOR","FOLDER","METADATA","READING","AUTHOR","METADATA","EXCEPTION","READING"],out=(status,x={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,...x}),pin=io.pin(),now=io.now();
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),wheel=V6_UNIFIED_WHEEL,out=(status,x={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,...x}),pin=io.pin(),now=io.now();
  if(!H(pin)||!Number.isSafeInteger(now)||now<0||typeof io.day!=="function"||typeof io.dayElapsedMs!=="function")return out("UNIFIED_RUNTIME_INPUT_REVIEW");
  const day=io.day(now),elapsed=io.dayElapsedMs(now);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>=86400000)return out("UNIFIED_RUNTIME_DAY_CLOCK_REVIEW");
@@ -335,7 +358,7 @@ function runV6UnifiedWorkspaceWheel(S,io){
   let s=io.read();
   if(s&&(s.schema!==2||s.pin!==pin||!Number.isSafeInteger(s.turn)||s.turn<0||s.turn>=Number.MAX_SAFE_INTEGER||!s.retry||Object.keys(s.retry).some(k=>!wheel.includes(k)||!Number.isSafeInteger(s.retry[k])||s.retry[k]<0)||s.lease&&(!id(s.lease.id)||!wheel.includes(s.lease.lane)||!Number.isSafeInteger(s.lease.until)||s.lease.until<0)))return out("UNIFIED_RUNTIME_STATE_REVIEW");
   if(s?.lease&&s.lease.until>now)return out("UNIFIED_RUNTIME_BUSY");
-  if(s&&(!s.allowance||!/^\d{4}-\d{2}-\d{2}$/.test(s.allowance.day)||!Number.isSafeInteger(s.allowance.chargedMs)||s.allowance.chargedMs<0||!Number.isSafeInteger(s.allowance.lastAt)||s.allowance.lastAt>now||s.allowance.day>day||typeof s.allowance.overrun!=="boolean"))return out("UNIFIED_RUNTIME_ALLOWANCE_REVIEW");
+  if(s&&(!s.allowance||!/^\d{4}-\d{2}-\d{2}$/.test(s.allowance.day)||!Number.isSafeInteger(s.allowance.chargedMs)||s.allowance.chargedMs<(s.lease?V6_UNIFIED_RESERVE_MS:0)||!Number.isSafeInteger(s.allowance.lastAt)||s.allowance.lastAt>now||s.allowance.day>day||typeof s.allowance.overrun!=="boolean"))return out("UNIFIED_RUNTIME_ALLOWANCE_REVIEW");
   if(!s)s={schema:2,pin,turn:0,retry:{},lease:null,allowance:{day,chargedMs:0,lastAt:now,overrun:false}};
   if(s.allowance.overrun)return out("UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW");
   const allowance=s.allowance.day===day?s.allowance:{day,chargedMs:s.lease?V6_UNIFIED_RESERVE_MS:0,lastAt:now,overrun:false};
@@ -399,11 +422,11 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  runtime.releaseForReading=isHeld=>runtime.current()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe)&&runtime.current();
  runtime.current=runtime.releaseLeaseCurrent;
  const key="NOVEL_V6_UNIFIED_RUNTIME_WHEEL",metadataKey="NOVEL_V6_WORKSPACE_COORDINATOR",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,s)=>{const v=JSON.stringify(s);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("UNIFIED_RUNTIME_STATE_READBACK");};
- function dispatchPreview(){return novelV6WorkspaceQueueContext_((S,io)=>{
+ function dispatchPreview(withNotice=true){return novelV6WorkspaceQueueContext_((S,io)=>{
   const preview=runV6WorkspaceDispatchPreview(S,io,1);
   if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
   const authorPromotion=runV6WorkspaceAuthorPromotion(S,io,1),privateHold=runV6WorkspacePrivateHoldPreservation(S,io,1),authorAdmission=runV6WorkspaceAuthorAdmission(S,io,1);
-  let notice={status:"WORKSPACE_NOTICE_EVIDENCE_REQUIRED"};try{notice=io.recordNotice(v6WorkspaceNoticeCounts(S,io,io.catalog()));}catch(e){notice={status:"WORKSPACE_NOTICE_REVIEW"};}
+  let notice={status:"WORKSPACE_NOTICE_NOT_SCHEDULED"};if(withNotice)try{notice=io.recordNotice(v6WorkspaceNoticeCounts(S,io,io.catalog()));}catch(e){notice={status:"WORKSPACE_NOTICE_REVIEW"};}
   return {...preview,authorPromotion,privateHold,authorAdmission,notice};
  },false,runtime);}
  function metaStep(stage){
@@ -427,7 +450,8 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   try{approved=atomic(()=>v6WorkspaceAuthorReleaseCurrent(S,authority(),probe));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   verifiedAt=Date.now();runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
-  if(lane==="METADATA")return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep});
+  if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep})});
+  if(lane==="ADMISSION")return dispatchPreview(false);
   if(lane==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
   if(lane==="AUTHOR")return atomic(()=>{
    novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
@@ -450,11 +474,12 @@ function testV6UnifiedWorkspaceWheel(S){
  capacity=false;ok("budget refusal not charged as work",step().status==="UNIFIED_RUNTIME_BUDGET_DEFERRED"&&!disk);capacity=true;
  ok("first tick processes author lane",step().lane==="AUTHOR"&&events.length===1&&!disk.lease);
  result={status:"WORKSPACE_METADATA_REVIEW_REQUIRED"};ok("stalled metadata lane does not lock wheel",step().lane==="METADATA"&&disk.retry.METADATA>now);
- result=null;ok("author proceeds despite metadata hold",step().lane==="AUTHOR");
+ result=null;ok("admission gets independent turn despite metadata hold",step().lane==="ADMISSION");
+ ok("author proceeds despite metadata hold",step().lane==="AUTHOR");
  ok("folder has its own turn",step().lane==="FOLDER");
  ok("reading not starved by metadata hold",step().lane==="READING");
- ok("only new lanes are dispatched",events.every(x=>["AUTHOR","METADATA","FOLDER","READING","EXCEPTION"].includes(x)));
- disk.lease={id:"interrupted",lane:"AUTHOR",until:now+1};const before=events.length;ok("live lease blocks overlap",step().status==="UNIFIED_RUNTIME_BUSY"&&events.length===before);
+ ok("only new lanes are dispatched",events.every(x=>V6_UNIFIED_WHEEL.includes(x)));
+ disk.allowance.chargedMs+=V6_UNIFIED_RESERVE_MS;disk.lease={id:"interrupted",lane:"AUTHOR",until:now+1};const before=events.length;ok("live lease blocks overlap",step().status==="UNIFIED_RUNTIME_BUSY"&&events.length===before);
  now+=2;ok("expired lease advances without repeating old claim",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&!disk.lease&&events.length===before+1);
  const p=disk.pin;disk.pin="b".repeat(64);ok("changed release requires explicit cursor review",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.pin=p;
  io.step=k=>{active=false;return {status:"STEP_OK"};};ok("revocation settles lease but cannot claim success",step().status==="UNIFIED_RUNTIME_RELEASE_CHANGED"&&!disk.lease);
@@ -466,10 +491,35 @@ function testV6UnifiedWorkspaceWheel(S){
  ok("paced cap stops before provider observation",step().status==="UNIFIED_RUNTIME_PACED_ALLOWANCE"&&events.length===visits);
  io.dayElapsedMs=()=>43200000;io.day=()=>"2026-12-16";
  ok("new day resets completed previous allowance",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&disk.allowance.day==="2026-12-16"&&disk.allowance.chargedMs===25000);
- disk.lease={id:"crashed",lane:"AUTHOR",until:now-1};io.day=()=>"2026-12-17";
+ disk.allowance.chargedMs+=V6_UNIFIED_RESERVE_MS;disk.lease={id:"crashed",lane:"AUTHOR",until:now-1};io.day=()=>"2026-12-17";
  ok("cross-day interrupted lease conservatively retained",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&disk.allowance.chargedMs===V6_UNIFIED_RESERVE_MS+25000);
  io.day=()=>"2026-12-16";ok("clock day regression held",step().status==="UNIFIED_RUNTIME_ALLOWANCE_REVIEW");
  io.day=()=>"2026-12-17";disk.schema=1;ok("old unaccounted wheel not silently reset",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.schema=2;
  io.step=()=>{now+=V6_UNIFIED_RESERVE_MS;return {status:"STEP_OK"};};ok("overrun persists review rather than undercharging",step().status==="UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW"&&disk.allowance.overrun&&step().status==="UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW");
+ return out;
+}
+
+function testV6UnifiedMetadataBatch(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
+ let active=true,capacity=true,events=[],rows=[];
+ const r=(stage,nextStage,childStatus,retryAt=0)=>({status:"WORKSPACE_COORDINATOR_STEP_RECORDED",stage,nextStage,childStatus,retryAt});
+ const io={current:()=>active,reserve:()=>capacity,step:()=>{events.push("step");return rows.shift();}};
+ const run=()=>runV6UnifiedMetadataBatch(io);
+ rows=[r("USER","USER","INVENTORY_PAGE_COMMITTED"),r("USER","SHARED","INVENTORY_PAGE_COMMITTED")];
+ // Same USER stage is a deliberately conservative stop: no census loop.
+ ok("user cursor checkpoint remains bounded",run().metadataBatch.steps===1&&rows.length===1);
+ events=[];rows=[r("PAIR","EXCEPTION","WORKSPACE_PAIR_PLAN_SAVED"),r("EXCEPTION","QUEUE","WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE"),r("QUEUE","QUEUE","WORKSPACE_QUEUE_OBSERVED"),r("QUEUE","QUEUE","WORKSPACE_QUEUE_OBSERVED"),r("QUEUE","QUEUE","WORKSPACE_QUEUE_OBSERVED")];
+ ok("four independently committed forward/page steps and no fifth",run().metadataBatch.steps===4&&events.length===4&&rows.length===1);
+ events=[];rows=[r("QUEUE","QUEUE","WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED"),r("QUEUE","QUEUE","WORKSPACE_QUEUE_OBSERVED")];
+ ok("blocked stage not hammered",run().metadataBatch.steps===1&&rows.length===1);
+ rows=[r("PAIR","USER","WORKSPACE_PAIR_INPUT_CHANGED"),r("USER","SHARED","INVENTORY_PAGE_COMMITTED")];
+ ok("stale pin restart stops batch",run().metadataBatch.steps===1&&rows.length===1);
+ rows=[r("DISPATCH_PREVIEW","USER","WORKSPACE_DISPATCH_PREVIEW_RECORDED"),r("USER","SHARED","INVENTORY_PAGE_COMMITTED")];
+ ok("full cycle stops without repeated dispatch",run().metadataBatch.steps===1&&rows.length===1);
+ active=false;const before=events.length;ok("revoked control no provider",run().status==="UNIFIED_METADATA_BATCH_CONTROL_CHANGED"&&events.length===before);active=true;
+ capacity=false;ok("capacity refusal no provider",run().status==="UNIFIED_METADATA_BATCH_DEFERRED"&&events.length===before);capacity=true;
+ let calls=0;io.reserve=()=>{if(++calls>1)throw Object.assign(Error("quota"),{v5Deferred:true,retryAt:12345});return true;};
+ rows=[r("QUEUE","QUEUE","WORKSPACE_QUEUE_OBSERVED")];
+ const deferred=run();ok("deferred after prior commit retains count and retry",deferred.status==="UNIFIED_METADATA_BATCH_DEFERRED"&&deferred.metadataBatch.steps===1&&deferred.retryAt===12345&&!deferred.metadataBatch.completeScopeVerified);
  return out;
 }
