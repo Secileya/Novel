@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "Composed logical transport and indexed capacity regression verified; durable owner remote interlock",
-    "next": "作者暫不安裝。前批遠端client/3602完整雙CI已通過；本批原地logical保留原件的真實provider adapter組合在兩方向合成測試通過，5000原件索引一次避免每次全掃；3619完整雙CI通過。現有main小說5581 blobs的深度2–8，無超8；暫保留既有8層writer上限，後續擴展須相稱配額與測試。遠端W4新增本機跨程序每project interlock，未確定結果不能換attempt dir重送，STATUS仍可調查；最新完整CI待核。下一重點繼續縮減實際provider/receipt重讀成本、W5/W6未完成工程及可直接使用的AI安全操作接口（owner local client仍非AI直連）。不自動授權/公開WebApp/新增觸發器/寫正式稿，不安裝中間版。"
+    "focus": "Finite owner mailbox and canonical family generation offline implemented; real family literal coverage audit identified 13 review cases",
+    "next": "作者暫不安裝中間版。3619 interlock完整雙CI已核；本批新增owner有限私人Drive留言橋接、canonical家庭衍生generation專用W6 phase/journal/adapter及完整連結讀回、家庭補充逐字覆蓋稽核。最新雙CI 49547129463／3635整合、18 mailbox、6 interlock、25 upgrade、22 package、8 literal audit，103必需source overlay（100新增/3相同/0hold）全部保留5617 main entries。33個實際頂層編號補充20個連續逐字相符、13個02–13早期候選需逐段查核，非認定缺失；不自動改01。繼續非雲端尚可實作的W5/W6獨立證據、發布歷史件處置、quota/scheduler target miss及實際準備；待齊備才一次既有V6停用更新，owner授權同帳號私人控制Doc及本機限時client，真實隔離W4、舊writer排空、受控W5/W6/W7分離。無正式稿/Drive/部署/trigger/grant寫入；不外借token、不以mock當實測、不新增公開服務。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7049,7 +7049,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝。前批遠端client/3602完整雙CI已通過；本批原地logical保留原件的真實provider adapter組合在兩方向合成測試通過，5000原件索引一次避免每次全掃；3619完整雙CI通過。現有main小說5581 blobs的深度2–8，無超8；暫保留既有8層writer上限，後續擴展須相稱配額與測試。遠端W4新增本機跨程序每project interlock，未確定結果不能換attempt dir重送，STATUS仍可調查；最新完整CI待核。下一重點繼續縮減實際provider/receipt重讀成本、W5/W6未完成工程及可直接使用的AI安全操作接口（owner local client仍非AI直連）。不自動授權/公開WebApp/新增觸發器/寫正式稿，不安裝中間版。",
+    "next": "作者暫不安裝中間版。3619 interlock完整雙CI已核；本批新增owner有限私人Drive留言橋接、canonical家庭衍生generation專用W6 phase/journal/adapter及完整連結讀回、家庭補充逐字覆蓋稽核。最新雙CI 49547129463／3635整合、18 mailbox、6 interlock、25 upgrade、22 package、8 literal audit，103必需source overlay（100新增/3相同/0hold）全部保留5617 main entries。33個實際頂層編號補充20個連續逐字相符、13個02–13早期候選需逐段查核，非認定缺失；不自動改01。繼續非雲端尚可實作的W5/W6獨立證據、發布歷史件處置、quota/scheduler target miss及實際準備；待齊備才一次既有V6停用更新，owner授權同帳號私人控制Doc及本機限時client，真實隔離W4、舊writer排空、受控W5/W6/W7分離。無正式稿/Drive/部署/trigger/grant寫入；不外借token、不以mock當實測、不新增公開服務。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7842,8 +7842,12 @@
           "source": "49c4b5df5cd8fcbfe34e9c6832786a48fdd67d39",
           "guide": "aee38774ddf808a04dce240b96801438ea7b12e3",
           "run": 49543406983,
-          "status": "PENDING_AT_RECORD",
-          "implementation": "Exclusive per-project file in owner home ~/.novel-v6-remote; separate processes and scope/attempt paths cannot repeat uncertain W4; fsync private receipts, confirmed result before release; STATUS allowed; no automatic stale lock removal; manual exceptional recovery only, different machine or editor requires owner coordination."
+          "status": "COMPLETE_OFFLINE",
+          "implementation": "Exclusive per-project file in owner home ~/.novel-v6-remote; separate processes and scope/attempt paths cannot repeat uncertain W4; fsync private receipts, confirmed result before release; STATUS allowed; no automatic stale lock removal; manual exceptional recovery only, different machine or editor requires owner coordination.",
+          "verifiedRun": 49543556054,
+          "verifiedSource": "11954bb9b04302b322702f2f51f0bd1adf66f1b9",
+          "checks": 6,
+          "liveVerified": false
         }
       },
       "logicalTransportCapacity": {
@@ -7883,6 +7887,77 @@
         },
         "productionWrites": 0,
         "driveWrites": 0,
+        "releaseAuthorized": false
+      },
+      "ownerPrivateMailbox": {
+        "source": "b16b369e188e0cbdf943340826ca48a1d10c5a40",
+        "guide": "78c8f139adf2e075627375fccdc238a84ef12c88",
+        "run": 49545342497,
+        "status": "COMPLETE_OFFLINE_NOT_CONNECTED",
+        "checks": 18,
+        "implementation": "Owner-side finite worker using existing owner Drive connector comments on dedicated private technical Doc, max45min/64 commands, exact STATUS/W4_STEP allowlist; author.me, complete ACL ancestry, nonce/sequence/time, durable claim/result/ack, cross-process interlock, no retry unknown, stop on privacy drift; no public service, new trigger or exported token.",
+        "remaining": "Owner-local OAuth, private Doc excluded from all legacy writers, explicit finite session, live connector and GAS call/receipt verification. No document or session created."
+      },
+      "workspaceCanonicalFamilyGeneration": {
+        "source": "13abc08a3e93640c04991f8a339957a9cf24e03a",
+        "run": 49546410105,
+        "status": "COMPLETE_OFFLINE_NOT_APPLIED",
+        "implementation": "Separate W6 owner phase target/grant/evidence, independent W4/W5 gate checks, canonical family-only journal/adapter under Novel_小說工作區/小說/家庭總檔/05/V6_代際_generation, exact root and private ACL, sibling normalization, immutable creation with intent/dispatch/receipt, one bounded folder/file, verified pre-navigation and full set, source pinned Git tree/index/generation; complete canonical master snapshot/README/navigation/volume links and SHA256 coverage; flat old generation stays incomplete. Internal entry only; no primary 01 create/edit, no merge or release.",
+        "newIntegratedChecks": 16,
+        "verifiedMain": "4127f29afca358afafab6636a619e59f508468d0",
+        "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+        "masterBytes": 1653365,
+        "volumeCount": 29,
+        "fullDerivedFiles": 32,
+        "generation": "264df1d93f5773ce3db16b9f251af5b4637c045e72d722b6282d3734e018e16b",
+        "remaining": "Actual W4/W5 independent observer, W6 authorization and real canonical Drive generation/write/readback, primary 01 migration, independent AI reading, quota/cadence, native navigation and separately authorized merge."
+      },
+      "workspaceFamilyLiteralCoverage": {
+        "source": "15fd4c271c95be05ec50dd65b5f9e8dca198d0ed",
+        "run": 49547129463,
+        "status": "LITERAL_COVERAGE_REVIEW_REQUIRED",
+        "verifiedMain": "4127f29afca358afafab6636a619e59f508468d0",
+        "masterBlob": "87aad4f54241634654ca3990817206eb1e874123",
+        "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+        "masterBytes": 1653365,
+        "checks": 8,
+        "numberedTopLevelCandidates": 33,
+        "exactFullSource": 20,
+        "review": 13,
+        "reviewNumbers": "02–13 including two 04; all NONCONTIGUOUS_OR_MISSING_REVIEW",
+        "semanticIntegrationVerified": false,
+        "priorContentPreservationVerified": false,
+        "driveReadbackVerified": false,
+        "releaseAuthorized": false,
+        "productionWrites": 0,
+        "interpretation": "Exact byte occurrence audit only; 13 old sources need paragraph/version review and separately authorized canon maintenance, not automatic repair. 14–33 exact whole-source occurrence."
+      },
+      "latestCompleteCI": {
+        "source": "15fd4c271c95be05ec50dd65b5f9e8dca198d0ed",
+        "run": 49547129463,
+        "offlineJob": 152551244337,
+        "familyChainJob": 152551245098,
+        "integrated": 3635,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 8,
+        "codeSha256": "87c27e91ae309d09132fffa41d24ad00ec9813fd07767fdd29337f9b27c6a061",
+        "artifact": 16882962579,
+        "artifactExpires": "2026-12-22T13:07:40Z",
+        "sourceOverlay": {
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5617,
+          "allPreserved": true,
+          "checks": 16,
+          "archiveDispositionRequired": true
+        },
+        "schedulerDiagnostic": "SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOSTIC",
         "releaseAuthorized": false
       }
     },
@@ -7937,8 +8012,8 @@
         "phase": "U3/U4",
         "name": "ChatGPT與Gemini真實使用",
         "status": "NOT_PASSED",
-        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字；main現行家庭publisher競爭根因修復，固定main 29卷+導航、267索引與歷史五卷Git驗證通過；實際legacy Drive同一owner-only資料夾29冊逐冊connector讀取比對固定Git全文，29/29原文一致；native導航29列欄位及master pin一致。直接原件/pin導航/batch/家庭Git與canonical Drive checksum連結候選接paused context。 最新canonical family Drive adapter同package完整雙CI通過；既有legacy兩冊raw size偏差775 bytes、同層主檔偏差697 bytes/SHA不同，保留作已核文本讀源，不冒充正式raw。",
-        "remaining": "新工作區缺家庭01及05實際generation，真實GAS未執行；canonical Drive讀回、原生導航結構、Gemini/ChatGPT獨立實際全文讀取與保存、家庭全文merge/讀回及最新差分驗收；不以舊鏡像正文讀取或Git生成通過替代正式W6。",
+        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字；main現行家庭publisher競爭根因修復，固定main 29卷+導航、267索引與歷史五卷Git驗證通過；實際legacy Drive同一owner-only資料夾29冊逐冊connector讀取比對固定Git全文，29/29原文一致；native導航29列欄位及master pin一致。直接原件/pin導航/batch/家庭Git與canonical Drive checksum連結候選接paused context。 最新canonical family Drive adapter同package完整雙CI通過；既有legacy兩冊raw size偏差775 bytes、同層主檔偏差697 bytes/SHA不同，保留作已核文本讀源，不冒充正式raw。；canonical專用family W6 phase/journal/adapter及完整32件代際checksum與連結讀回已實作；33頂層補充實際逐字覆蓋稽核20 exact/13 review。",
+        "remaining": "新工作區缺家庭01及05實際generation，真實GAS未執行；canonical Drive讀回、原生導航結構、Gemini/ChatGPT獨立實際全文讀取與保存、家庭全文merge/讀回及最新差分驗收；不以舊鏡像正文讀取或Git生成通過替代正式W6。；02–13早期13個來源逐段/版本核對與另授權的正式維護，不自動merge。",
         "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替"
       },
       {
@@ -7946,8 +8021,8 @@
         "phase": "U4",
         "name": "正式發布、一次原地部署、切換",
         "status": "NOT_RELEASED",
-        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。；固定owner-only API executable本機client及候選manifest/原地升級回退已實作，10 remote mock與25 upgrade測試步通過，完整最新CI待核。",
-        "remaining": "最新候選完整CI、optional歷史工程分類及最終main重釘精確發布、作者必要OAuth與一次原地部署、真實source/trigger/全庫驗收、唯一writer切換及舊系統退役。",
+        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。；固定owner-only API executable本機client及候選manifest/原地升級回退已實作，10 remote mock與25 upgrade測試步通過，完整最新CI待核。；owner遠端interlock 6與有限私人Drive留言橋接18完整CI；最新103必需source overlay本地實際Git 100新增/3相同/0hold，5617 main entries全保留，3635雙CI。",
+        "remaining": "最新候選完整CI、optional歷史工程分類及最終main重釘精確發布、作者必要OAuth與一次原地部署、真實source/trigger/全庫驗收、唯一writer切換及舊系統退役。；owner本機限時session與實際connector/GAS驗證，控制Doc尚未建立；scheduler target miss仍待。",
         "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證"
       }
     ],
