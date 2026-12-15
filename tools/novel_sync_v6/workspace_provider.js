@@ -723,13 +723,13 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
  }
  let sent=false;
  function sendOnce(cap,fn){pending(cap);if(sent)throw Error("AUTHOR_TRANSPORT_ALREADY_SENT");sent=true;return fn();}
- function call(url,method,payload,github){
+ function call(url,method,payload,github,cap=null){
   gate();const token=github?s.githubToken():s.googleToken();
   if(typeof token!=="string"||!token)throw Error("AUTHOR_TRANSPORT_TOKEN");
   const o={method,headers:{Authorization:"Bearer "+token,Accept:github?"application/vnd.github+json":"application/json"},muteHttpExceptions:true,followRedirects:false};
   if(github)o.headers["X-GitHub-Api-Version"]="2022-11-28";
   if(payload!==undefined){o.contentType="application/json";o.payload=JSON.stringify(payload);}
-  const r=s.call("fetch",()=>{gate();return s.fetch(url,o);}),status=r.getResponseCode();s.http(status,r.getAllHeaders());
+  const r=s.call("fetch",()=>{gate();if(cap)pending(cap);return s.fetch(url,o);}),status=r.getResponseCode();s.http(status,r.getAllHeaders());
   if(status!==200&&status!==201){const e=Error("AUTHOR_TRANSPORT_HTTP_"+status);e.httpStatus=status;throw e;}
   if(r.getContent().length>16*1024*1024)throw Error("AUTHOR_TRANSPORT_RESPONSE_LIMIT");
   return JSON.parse(r.getContentText());
@@ -752,7 +752,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
   if(io.digestBytes(bits)!==p.sourceSha256||p.sourceSha256!==i.drive.contentSha256||s.gitBlob(bits)!==p.expectedBlob||bits.length!==p.byteLength||git.head()!==i.git.commit)throw Error("AUTHOR_TRANSPORT_GRAPHQL_BYTES");
   const expected={input:{branch:{repositoryNameWithOwner:"Secileya/Novel",branchName:"main"},expectedHeadOid:i.git.commit,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path:i.path,contents:s.base64(bits)}]}}};
   if(!eq(v,expected))throw Error("AUTHOR_TRANSPORT_GRAPHQL_PAYLOAD");
-  return sendOnce(p.capability,()=>call("https://api.github.com/graphql","post",{query,variables:expected},true));
+  return sendOnce(p.capability,()=>call("https://api.github.com/graphql","post",{query,variables:expected},true,p.capability));
  }
  function document(k){
   gate();if(!id(k))throw Error("AUTHOR_TRANSPORT_DOC_ID");
@@ -766,7 +766,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
   if(i.route!=="NATIVE_UPDATE_CANDIDATE"||k!==i.drive.id||p.nativePatch?.documentId!==k||body?.writeControl?.requiredRevisionId!==p.nativePatch.revisionId||io.digest(C(body))!==p.nativePatch.patchSha256)throw Error("AUTHOR_TRANSPORT_DOC_PATCH");
   unchanged();const d=reader.readDrive(i),g=reader.readGit(i),doc=document(k),plan=v6WorkspaceDocPatchPlan(doc,d.bytes,g.bytes,i.profile,io.digest);
   if(!v6WorkspaceDocPatchAdmitted(plan)||!eq(plan.body,body)||doc.revisionId!==p.nativePatch.revisionId)throw Error("AUTHOR_TRANSPORT_DOC_REPLAN");
-  return ()=>{unchanged();return sendOnce(p.capability,()=>call(docs+encodeURIComponent(k)+":batchUpdate","post",body,false));};
+  return ()=>{unchanged();return sendOnce(p.capability,()=>call(docs+encodeURIComponent(k)+":batchUpdate","post",body,false,p.capability));};
  }
  function supportsImport(from,to){
   gate();const n=v6WorkspaceNewFileName(i);if(!n?.native||from!==n.sourceMime||to!==n.mime)return false;
@@ -865,15 +865,16 @@ function testV6WorkspaceAuthorTransport(S){
  */
 function createV6WorkspaceAuthorBacking(S,io,b){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),root=b?.workspaceRoot,v=b?.versions,j=b?.journalFolderId;
- const live=()=>io.current()===true&&b?.mode==="AUTHOR_MAIN_CANDIDATE"&&b.repository==="Secileya/Novel"&&b.ref==="main"&&b.productionTarget===true&&id(b.writerId)&&root?.writeRootId===b.rootId&&[root.myDriveId,root.workspaceId,root.writeRootId,v?.folderId,j].every(id)&&new Set([root.myDriveId,root.workspaceId,root.writeRootId,v.folderId,j]).size===5&&v.scope==="PRIVATE_ISOLATED"&&v.approved===true&&v.writerId===b.writerId&&v.rootId===root.myDriveId&&Number.isSafeInteger(v.maxBytes)&&v.maxBytes>0&&v.maxBytes<=4*1024*1024&&Array.isArray(b.excludedIds)&&b.excludedIds.includes(v.folderId)&&b.excludedIds.includes(j)&&io.privateIO.checkBinding(v)===true&&io.privateIO.checkBinding({...v,folderId:j})===true;
- if(!live())throw Error("AUTHOR_BACKING_BINDING");
+ const live=()=>io.current()===true&&b?.mode==="AUTHOR_MAIN_CANDIDATE"&&b.repository==="Secileya/Novel"&&b.ref==="main"&&b.productionTarget===true&&id(b.writerId)&&root?.writeRootId===b.rootId&&[root.myDriveId,root.workspaceId,root.writeRootId,v?.folderId,j].every(id)&&new Set([root.myDriveId,root.workspaceId,root.writeRootId,v.folderId,j]).size===5&&v.scope==="PRIVATE_ISOLATED"&&v.approved===true&&v.writerId===b.writerId&&v.rootId===root.myDriveId&&Number.isSafeInteger(v.maxBytes)&&v.maxBytes>0&&v.maxBytes<=4*1024*1024&&Array.isArray(b.excludedIds)&&b.excludedIds.includes(v.folderId)&&b.excludedIds.includes(j);
+ const privateCurrent=()=>live()&&io.privateIO.checkBinding(v)===true&&io.privateIO.checkBinding({...v,folderId:j})===true;
+ if(!privateCurrent())throw Error("AUTHOR_BACKING_BINDING");
  const gate=()=>{if(!live())throw Error("AUTHOR_BACKING_FENCE");};
  const excluded=new Set(b.excludedIds);
  if([root.myDriveId,root.workspaceId,root.writeRootId].some(x=>excluded.has(x)))throw Error("AUTHOR_BACKING_ROOT_EXCLUDED");
  const derived=(k,m)=>excluded.has(k)||io.derived(k,m)!==false||Object.keys(m?.appProperties||{}).some(x=>/^novelV[56]/.test(x));
  const readerIO={meta:(k,missing=false)=>{gate();return io.privateIO.meta(k,missing);},list:k=>{gate();return io.list(k);},ownerOnly:k=>{gate();return io.privateIO.privateOwnerOnly(k);},derived,readSource:(m,rep,cap)=>{gate();if(derived(m.id,m)||!io.privateIO.privateOwnerOnly(m.id))throw Error("AUTHOR_BACKING_SOURCE");return io.privateIO.readSource(m,rep,{maxBytes:Math.min(v.maxBytes,cap.maxBytes)});}};
- const storage={...io.storage,lock:fn=>io.storage.lock(()=>{gate();return fn();}),setHead:(k,x)=>{gate();io.storage.setHead(k,x);}};
- const privateVersions={binding:v,io:{held:()=>io.held()===true,checkBinding:x=>live()&&eq(x,v),digestText:io.digest,digestBytes:io.digestBytes,privateOwnerOnly:k=>{gate();return io.privateIO.privateOwnerOnly(k);},allocateId:x=>{gate();if(!eq(x,v))throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.allocateId(v);},readPrivate:(k,x)=>{gate();if(!eq(x,v))throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.readPrivate(k,v);},createPrivate:(row,bytes,x)=>{gate();if(!eq(x,v)||io.held()!==true||row.status!=="WRITE_INTENT")throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.createPrivate(row,bytes,v);}}};
+ const storage={...io.storage,lock:fn=>io.storage.lock(()=>{if(!privateCurrent())throw Error("AUTHOR_BACKING_PRIVATE_FENCE");return fn();}),setHead:(k,x)=>{if(!privateCurrent())throw Error("AUTHOR_BACKING_PRIVATE_FENCE");io.storage.setHead(k,x);}};
+ const privateVersions={binding:v,io:{held:()=>io.held()===true,checkBinding:x=>eq(x,v)&&privateCurrent(),digestText:io.digest,digestBytes:io.digestBytes,privateOwnerOnly:k=>{gate();return io.privateIO.privateOwnerOnly(k);},allocateId:x=>{gate();if(!eq(x,v)||!privateCurrent())throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.allocateId(v);},readPrivate:(k,x)=>{gate();if(!eq(x,v)||!privateCurrent())throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.readPrivate(k,v);},createPrivate:(row,bytes,x)=>{gate();if(!eq(x,v)||io.held()!==true||row.status!=="WRITE_INTENT"||!privateCurrent())throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.createPrivate(row,bytes,v);}}};
  return {storage,privateVersions,readerIO,maxBytes:v.maxBytes,runtimeCurrent:live};
 }
 // No installed trigger or public entry point. A future runtime must supply
@@ -916,7 +917,7 @@ function testV6WorkspaceAuthorBacking(S){
  x.readerIO.readSource({id:"source"},{},{maxBytes:100});ok("owner source read passes",reads===1);
  held=false;ok("private create requires held lock",fails(()=>x.privateVersions.io.createPrivate({status:"WRITE_INTENT"},[1],b.versions))&&!writes);held=true;
  x.privateVersions.io.createPrivate({status:"WRITE_INTENT"},[1],b.versions);ok("private create uses approved backing",writes===1);
- acl=false;ok("private folder ACL drift blocks storage and source reads",fails(()=>x.storage.setHead("x",{}))&&fails(()=>x.readerIO.meta("source"))&&writes===1);acl=true;
+ acl=false;ok("private folder ACL drift blocks storage and private snapshot read",fails(()=>x.storage.setHead("x",{}))&&fails(()=>x.privateVersions.io.readPrivate("reserved",b.versions))&&writes===1);acl=true;
  active=false;ok("revoked runtime stops backing",fails(()=>x.privateVersions.io.readPrivate("reserved",b.versions)));active=true;
  ok("workspace cannot double as private archive",fails(()=>createV6WorkspaceAuthorBacking(S,io,{...b,versions:{...b.versions,folderId:"novels"}})));
  return out;
