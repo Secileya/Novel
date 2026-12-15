@@ -1197,10 +1197,12 @@ function testV6WorkspaceAuthorWorkStep(S){
 function v6WorkspaceReleaseGates(){return ["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"];}
 function createV6WorkspaceReleaseEvidenceReader(S,io,b){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),gates=v6WorkspaceReleaseGates();
- const current=()=>io.held()===true&&io.current()===true&&b?.scope==="PRIVATE_ISOLATED"&&b.approved===true&&id(b.writerId)&&id(b.folderId)&&id(b.rootId)&&id(b.journalFolderId)&&new Set([b.rootId,b.folderId,b.journalFolderId]).size===3&&io.checkBinding(b)===true&&io.checkBinding({...b,folderId:b.journalFolderId})===true;
- function read(gate,digest,g){
-  if(!current()||!gates.includes(gate)||!H(digest)||g?.writerId!==b.writerId||!H(g.sourceSha256)||!H(g.binding)||!H(g.policyPin)||!H(g.scopeSeal))return false;
+ const guard=()=>io.held()===true&&io.current()===true&&b?.scope==="PRIVATE_ISOLATED"&&b.approved===true&&id(b.writerId)&&id(b.folderId)&&id(b.rootId)&&id(b.journalFolderId)&&new Set([b.rootId,b.folderId,b.journalFolderId]).size===3;
+ const current=()=>guard()&&io.checkBinding(b)===true&&io.checkBinding({...b,folderId:b.journalFolderId})===true;
+ function read(gate,digest,g,batchIndex=null){
+  if(!(batchIndex?guard():current())||!gates.includes(gate)||!H(digest)||g?.writerId!==b.writerId||!H(g.sourceSha256)||!H(g.binding)||!H(g.policyPin)||!H(g.scopeSeal))return false;
   const index=io.index(),seal=index?.seal,{seal:ignored,...body}=index||{};
+  if(batchIndex&&C(index)!==batchIndex)return false;
   if(!index||index.schema!==1||index.mode!=="WORKSPACE_RELEASE_RECEIPT_INDEX_V1"||index.ownerApproved!==true||index.writerId!==g.writerId||index.folderId!==b.folderId||index.binding!==g.binding||index.policyPin!==g.policyPin||index.scopeSeal!==g.scopeSeal||index.sourceSha256!==g.sourceSha256||index.workspaceRootId!==g.workspaceRootId||!H(seal)||seal!==io.digest(C(body))||!index.entries||!eq(Object.keys(index.entries).sort(),gates.slice().sort()))return false;
   const entries=Object.values(index.entries);
   if(entries.some(x=>!id(x?.objectId)||!ver(x.version)||!H(x.sha256)||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>1024*1024)||new Set(entries.map(x=>x.objectId)).size!==gates.length||new Set(entries.map(x=>x.sha256)).size!==gates.length)return false;
@@ -1213,9 +1215,15 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
   if(receipt.schema!==1||receipt.kind!=="WORKSPACE_RELEASE_GATE_RECEIPT_V1"||receipt.gate!==gate||receipt.writerId!==g.writerId||receipt.sourceSha256!==g.sourceSha256||receipt.binding!==g.binding||receipt.policyPin!==g.policyPin||receipt.scopeSeal!==g.scopeSeal||receipt.workspaceRootId!==g.workspaceRootId||!H(receipt.observationSha256)||!Array.isArray(receipt.artifacts)||!receipt.artifacts.length||receipt.artifacts.length>128)return false;
   if(receipt.artifacts.some(z=>!z||!H(z.sha256)||typeof z.kind!=="string"||!/^[A-Z][A-Z0-9_]{0,79}$/.test(z.kind))||new Set(receipt.artifacts.map(z=>z.kind)).size!==receipt.artifacts.length)return false;
   const v=io.inspectGate?.(gate,receipt,g);
-  return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&current()&&eq(io.index(),index)&&exact(io.meta(p.objectId))&&io.ownerOnly(p.objectId)===true;
+  return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&(batchIndex?guard():current())&&eq(io.index(),index)&&exact(io.meta(p.objectId))&&io.ownerOnly(p.objectId)===true;
  }
- return {verifyReleaseReceipt:(gate,digest,g)=>{try{return read(gate,digest,g)===true;}catch(e){if(e?.v5Deferred)throw e;return false;}}};
+ const safe=fn=>{try{return fn()===true;}catch(e){if(e?.v5Deferred)throw e;return false;}};
+ return {verifyReleaseReceipt:(gate,digest,g)=>safe(()=>read(gate,digest,g)),verifyReleaseReceipts:(receipts,g)=>safe(()=>{
+  if(!current()||!receipts||!eq(Object.keys(receipts).sort(),gates.slice().sort()))return false;
+  const index=C(io.index());
+  return gates.every(k=>read(k,receipts[k],g,index))&&current()&&C(io.index())===index;
+ })};
+}
 }
 /* Exact read-only deployed script inspection. No OAuth expansion. */
 function v6WorkspaceReadbackScriptSource(S,io,writer,expected){
@@ -1247,15 +1255,19 @@ function novelV6WorkspaceReleaseEvidenceReader_(b,budget,authority){
 }
 function testV6WorkspaceReleaseEvidenceReader(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},encode=s=>Array.from(s).map(x=>x.charCodeAt(0)),db=x=>digest(JSON.stringify(x)),H="a".repeat(64),b={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal"},g={writerId:b.writerId,sourceSha256:H,binding:H,policyPin:H,scopeSeal:H,workspaceRootId:"workspace"};
- let live=true,acl=true,inspection=true,stale=false,objects=new Map(),entries={};
+ let live=true,acl=true,inspection=true,stale=false,bindingChecks=0,objects=new Map(),entries={};
  for(const gate of v6WorkspaceReleaseGates()){
   const receipt={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate,...g,observationSha256:digest(gate),artifacts:[{kind:"PROVIDER_RECEIPT",sha256:digest(gate+"artifact")}]},bytes=encode(JSON.stringify(receipt)),sha256=db(bytes),objectId="obj"+objects.size,meta={id:objectId,version:"1",name:"V6_RELEASE_"+gate+"_"+sha256,mime:"application/json",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6ReleaseReceipt:sha256}};
   objects.set(objectId,{meta,bytes});entries[gate]={objectId,version:"1",sha256,bytes:bytes.length};
  }
  const body={schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:b.folderId,...g,entries},idx={...body,seal:digest(C(body))};
- const io={held:()=>live,current:()=>live,index:()=>idx,checkBinding:()=>acl,ownerOnly:()=>acl,digest,digestBytes:db,meta:k=>objects.get(k)?.meta,readPrivate:k=>objects.get(k),inspectGate:(gate,r)=>inspection?{verified:true,gate,observationSha256:stale?H:r.observationSha256,artifacts:r.artifacts}:null};
+ const io={held:()=>live,current:()=>live,index:()=>idx,checkBinding:()=>{bindingChecks++;return acl;},ownerOnly:()=>acl,digest,digestBytes:db,meta:k=>objects.get(k)?.meta,readPrivate:k=>objects.get(k),inspectGate:(gate,r)=>inspection?{verified:true,gate,observationSha256:stale?H:r.observationSha256,artifacts:r.artifacts}:null};
  const v=createV6WorkspaceReleaseEvidenceReader(S,io,b),gate=v6WorkspaceReleaseGates()[0],p=entries[gate],verify=()=>v.verifyReleaseReceipt(gate,p.sha256,g);
  ok("seven distinct gate receipts independently read and inspected",v6WorkspaceReleaseGates().every(k=>v.verifyReleaseReceipt(k,entries[k].sha256,g)));
+ const receipts=Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,v.sha256]));
+ bindingChecks=0;ok("batch verifies all receipts with one opening and closing binding check",v.verifyReleaseReceipts(receipts,g)&&bindingChecks===4);
+ const {W4_ISOLATED_CLOUD:omit,...incomplete}=receipts;ok("incomplete batch cannot authorize",!v.verifyReleaseReceipts(incomplete,g));
+ objects.get(p.objectId).bytes.push(0);ok("batch detects changed receipt bytes",!v.verifyReleaseReceipts(receipts,g));objects.get(p.objectId).bytes.pop();
  inspection=false;ok("sealed receipt without independent inspection cannot authorize",!verify());inspection=true;
  stale=true;ok("independently observed digest must match",!verify());stale=false;
  acl=false;ok("private receipt ACL mandatory",!verify());acl=true;
