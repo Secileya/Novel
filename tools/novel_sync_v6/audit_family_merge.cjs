@@ -63,6 +63,38 @@ function createParagraphCoverage(master){
     reviewRanges:blocks.filter(x=>x.status!=='CONTIGUOUS_EXACT_LINE_BODIES'),literalFullSourceVerified:false,semanticIntegrationVerified:false};
  };
 }
+// Second-pass diagnosis only for exact-line misses. These transformations
+// may alter heading/list structure, emphasis and whitespace; never promote
+// a source to exact inclusion or semantic merge based on this index.
+// Emit line/byte pins and bounded candidate locations, not creative text.
+function formatKey(line){
+ return line.trim().replace(/^#{1,6}\s+/,'').replace(/^(?:[-+*]\s+|\d+[.)]\s+)/,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/[ \t]+/g,' ').trim();
+}
+function createFormatCandidateReview(master){
+ const text=master.toString('utf8'),lines=lineRanges(master),index=new Map(),exact=new Set(lines.filter(x=>!x.blank).map(x=>x.body));
+ for(let i=0;i<lines.length;i++){
+  if(lines[i].blank)continue;const k=formatKey(lines[i].body);if(!k)continue;
+  if(!index.has(k))index.set(k,[]);index.get(k).push(i);
+ }
+ const statuses=['UNIQUE_FORMAT_LINE_CANDIDATE','MULTIPLE_FORMAT_LINE_CANDIDATES','INLINE_TEXT_CANDIDATE','NO_FORMAT_CANDIDATE'];
+ // A front-matter hint is not an exemption; the authority and applicability
+ // notes can contain real setting restrictions and remain in review.
+ const role=x=>/^#{1,6}\s+/.test(x)?'HEADING_REVIEW':/^>\s+\*\*【[^】]*內容已完整併入/.test(x)?'HISTORICAL_MERGE_NOTICE_REVIEW':/^>\s+(?:原建立日期|建立日期|更新日期|日期)：/.test(x)?'DATE_METADATA_REVIEW':/^>\s+狀態：/.test(x)?'STATUS_METADATA_REVIEW':/^>\s+/.test(x)?'AUTHORITY_OR_SCOPE_NOTE_REVIEW':'BODY_REVIEW';
+ return source=>{
+  const src=lineRanges(source),rows=[];
+  for(let i=0;i<src.length;i++){
+   const x=src[i];if(x.blank||exact.has(x.body))continue;
+   const k=formatKey(x.body),hits=k?index.get(k)||[]:[],status=hits.length===1?statuses[0]:hits.length>1?statuses[1]:k.length>=10&&text.includes(k)?statuses[2]:statuses[3];
+   const first=status===statuses[2]?text.indexOf(k):-1,inline=first<0?null:{byteOffset:Buffer.byteLength(text.slice(0,first)),bytes:Buffer.byteLength(k),sha256:sha256(Buffer.from(k)),multiple:text.indexOf(k,first+1)>=0};
+   const loc=hits.slice(0,8).map(j=>({line:j+1,offset:lines[j].at,sha256:sha256(Buffer.from(lines[j].body))}));
+   rows.push({sourceLine:i+1,sourceOffset:x.at,sourceLineSha256:sha256(Buffer.from(x.body)),roleHint:role(x.body),status,candidateCount:hits.length,candidates:loc,...(inline?{inline}:{}),semanticIntegrationVerified:false});
+  }
+  const counts=Object.fromEntries(statuses.map(k=>[k,rows.filter(x=>x.status===k).length])),unlocatedRoles={};
+  for(const r of rows.filter(x=>x.status===statuses[3]))unlocatedRoles[r.roleHint]=(unlocatedRoles[r.roleHint]||0)+1;
+  return {unlocatedExactLines:rows.length,counts,unlocatedRoles,rows,exactInclusionUpgraded:false,semanticIntegrationVerified:false};
+ };
+}
+
 function auditFamilyMerge(entries,read){
  const byPath=new Map();
  for(const e of entries){
@@ -80,10 +112,11 @@ function auditFamilyMerge(entries,read){
  // exclude 00 navigation, subdirectory interactions and historic volumes.
  const candidates=entries.filter(e=>e.path.startsWith(family)&&/^(?:0[2-9]|[1-9]\d+)_.*\.md$/.test(e.path.slice(family.length))&&!e.path.slice(family.length).includes('/')).sort((a,b)=>Buffer.compare(Buffer.from(a.path),Buffer.from(b.path)));
  if(!candidates.length)throw Error('FAMILY_COVERAGE_EMPTY_SCOPE');
- const paragraphs=createParagraphCoverage(master);
- const rows=candidates.map(e=>{const bytes=load(e),exact=exactCoverage(master,bytes);return {path:e.path,blob:e.sha,...exact,...(exact.status==="EXACT_FULL_SOURCE_PRESENT"?{}:{paragraphs:paragraphs(bytes)})};});
- const exact=rows.filter(e=>e.status==='EXACT_FULL_SOURCE_PRESENT').length;
- return {schema:1,status:exact===rows.length?'LITERAL_COVERAGE_EXACT_NOT_GATE':'LITERAL_COVERAGE_REVIEW_REQUIRED',masterBlob:blob(master),masterSha256:sha256(master),masterBytes:master.length,numberedTopLevelCandidates:rows.length,exactFullSource:exact,review:rows.length-exact,rows,semanticIntegrationVerified:false,priorContentPreservationVerified:false,driveReadbackVerified:false,releaseAuthorized:false,productionWrites:0};
+ const paragraphs=createParagraphCoverage(master),formatReview=createFormatCandidateReview(master);
+ const rows=candidates.map(e=>{const bytes=load(e),exact=exactCoverage(master,bytes);if(exact.status==="EXACT_FULL_SOURCE_PRESENT")return {path:e.path,blob:e.sha,...exact};const p=paragraphs(bytes),f=formatReview(bytes);if(p.unlocatedLines!==f.unlocatedExactLines)throw Error("FAMILY_FORMAT_REVIEW_SCOPE");return {path:e.path,blob:e.sha,...exact,paragraphs:p,formatReview:f};});
+ const exact=rows.filter(e=>e.status==='EXACT_FULL_SOURCE_PRESENT').length,formatCounts={},unlocatedRoles={};
+ for(const r of rows)if(r.formatReview){for(const [k,v] of Object.entries(r.formatReview.counts))formatCounts[k]=(formatCounts[k]||0)+v;for(const [k,v] of Object.entries(r.formatReview.unlocatedRoles))unlocatedRoles[k]=(unlocatedRoles[k]||0)+v;}
+ return {schema:1,status:exact===rows.length?'LITERAL_COVERAGE_EXACT_NOT_GATE':'LITERAL_COVERAGE_REVIEW_REQUIRED',masterBlob:blob(master),masterSha256:sha256(master),masterBytes:master.length,numberedTopLevelCandidates:rows.length,exactFullSource:exact,review:rows.length-exact,formatCounts,unlocatedRoles,rows,semanticIntegrationVerified:false,priorContentPreservationVerified:false,driveReadbackVerified:false,releaseAuthorized:false,productionWrites:0};
 }
 function selfTest(){
  let n=0;const ok=x=>{if(!x)throw Error('FAMILY_COVERAGE_SELF_TEST');n++;},B=s=>Buffer.from(s);
@@ -105,6 +138,12 @@ function selfTest(){
  q=p(B('甲\r\n乙'));ok(q.counts.CONTIGUOUS_EXACT_LINE_BODIES===1&&!q.literalFullSourceVerified);
  q=p(B('甲\n甲\n'));ok(q.exactLinesPresent===2&&q.counts.ALL_LINES_PRESENT_NONCONTIGUOUS===1);
  ok(v.rows.find(x=>x.path.endsWith('33_new.md')).paragraphs.unlocatedLines===1);
+ const f=createFormatCandidateReview(B("## 甲\n- **乙**\n乙\n這是有完整內容而且較長的來源片段文字。\n"));
+ const z=f(B("# 甲\n* 乙\n完整內容而且較長的來源片段\n> 日期：2026-11-03\n"));
+ ok(z.counts.UNIQUE_FORMAT_LINE_CANDIDATE===1&&z.counts.MULTIPLE_FORMAT_LINE_CANDIDATES===1&&z.counts.INLINE_TEXT_CANDIDATE===1&&z.counts.NO_FORMAT_CANDIDATE===1);
+ ok(z.rows[0].candidates[0].line===1&&z.rows[1].candidateCount===2&&z.rows[2].inline.bytes>0&&z.unlocatedRoles.DATE_METADATA_REVIEW===1);
+ ok(!z.exactInclusionUpgraded&&!z.semanticIntegrationVerified&&z.rows.every(x=>!x.semanticIntegrationVerified&&!Object.hasOwn(x,"body")));
+ ok(v.rows.find(x=>x.path.endsWith("33_new.md")).formatReview.counts.NO_FORMAT_CANDIDATE===1);
  return n;
 }
 function run(root){
@@ -118,4 +157,4 @@ if(require.main===module){
  const root=process.argv[2];if(!root||process.argv.length!==3)throw Error('Usage: audit_family_merge.cjs <pinned-main-checkout>');
  console.log(JSON.stringify(run(path.resolve(root))));
 }
-module.exports={exactCoverage,createParagraphCoverage,auditFamilyMerge,selfTest,run};
+module.exports={exactCoverage,createParagraphCoverage,createFormatCandidateReview,auditFamilyMerge,selfTest,run};
