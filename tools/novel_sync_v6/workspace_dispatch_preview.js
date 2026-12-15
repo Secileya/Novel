@@ -108,6 +108,24 @@ function testV6WorkspaceDispatchPreview(S){
  ok("readback is idempotent",step().status==="AUTHOR_TRANSACTION_ALREADY_READBACK"&&dispatches===1);
  const stored=S.build(f.io,"v6_workspace_author_writer").load().state;
  ok("all three transaction phases retain private immutable receipts",Object.values(stored.receipts).filter(x=>["PREPARED","PENDING","READBACK"].includes(x.phase)).length===3);
+ const promote=()=>runV6WorkspaceAuthorPromotion(S,f.io),qrow=()=>f.q.load().state.rows[ix.rowKey];
+ ok("readback remains held until refreshed catalog",promote().held===1&&ar().phase==="READBACK");
+ f.c.gitCommit=dst.commit;f.c.revision++;f.c.rows[ix.rowKey]={...f.c.rows[ix.rowKey],git:{...f.c.rows[ix.rowKey].git,blob:dst.blob}};
+ f.io.observe=()=>({d:{...ix.drive,bytes:[2]},g:{...dst,bytes:[2]}});
+ runV6WorkspaceQueue(S,f.io);
+ ok("pending readback latches ordinary observation",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_IDLE"&&qrow().baseline.contentSha256===ix.baseline.contentSha256);
+ const beforePromotion=qrow();f.io.observe=()=>({d:{...ix.drive,bytes:[9],contentSha256:db([9])},g:{...dst,bytes:[2]}});
+ ok("new author edit blocks baseline promotion",promote().held===1&&C(qrow())===C(beforePromotion));
+ f.io.observe=()=>({d:{...ix.drive,bytes:[2]},g:{...dst,bytes:[2]}});
+ const originalHead=f.io.setHead;let crash=true;
+ f.io.setHead=(k,v)=>{if(crash&&k==="v6_workspace_author_writer")throw Error("promotion crash");originalHead(k,v);};
+ try{promote();}catch(e){if(e.message!=="promotion crash")throw e;}
+ ok("queue marker survives crash before author settlement",qrow().authorPromotion?.operationKey===ix.key&&ar().phase==="READBACK");
+ crash=false;f.io.setHead=originalHead;
+ ok("restart settles previously written promotion once",promote().promoted===1&&ar().phase==="PROMOTED"&&qrow().baseline.gitBlob===dst.blob);
+ ok("promoted operation no longer latches queue",!v6WorkspaceAuthorOutstanding(S,f.io).has(ix.rowKey)&&promote().promoted===0);
+ f.c.revision++;f.c.rows[ix.rowKey]={...f.c.rows[ix.rowKey],drive:{...f.c.rows[ix.rowKey].drive,version:"3"}};
+ runV6WorkspaceQueue(S,f.io);ok("new census retains promotion lineage",qrow().authorPromotion.operationKey===ix.key);
  f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
  f=fixture();f.scope();f.step();f.change=true;ok("admission rejects changed live bytes without journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&!ar());
@@ -126,7 +144,7 @@ function v6WorkspaceAuthorIntent(S,io,c,r,plan,grant){
  if(!o||!z||!route.scopeMatched||!["MAIN_GIT_WRITE_CANDIDATE","RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"].includes(route.route)||plan.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||plan.dispatchAllowed!==false||plan.productionWritesAuthorized!==false||plan.publicationAuthorized!==false||plan.grantPin!==grant.seal||plan.fingerprint!==r.fingerprint||plan.queueObservationDigest!==o.digest||plan.route!==route.route||plan.path!==r.path||plan.profile!==r.candidate.profile||!eq(plan.baseline,r.baseline||null)||!eq(z.drive,o.drive)||!eq(z.git,o.git)||z.action!==o.action||(!Number.isSafeInteger(z.catalogRevision)||z.catalogRevision>c.revision)||o.git.commit!==c.gitCommit||plan.planPin!==io.digest(C([c.binding,c.policyPin,r.fingerprint,o.digest,r.baseline||null,grant.seal])))return null;
  const clean=x=>{if(!x||Object.prototype.hasOwnProperty.call(x,"bytes")||!["PRESENT","ABSENT"].includes(x.state)||x.verified!==true||x.path!==r.path||x.profile!==r.candidate.profile||x.state==="PRESENT"&&!H(x.contentSha256))return false;return true;};
  if(!clean(o.drive)||!clean(o.git))return null;
- const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:c.binding,policyPin:c.policyPin,writerId:grant.writerId,scopeSeal:grant.seal,rowKey:r.key,path:r.path,profile:r.candidate.profile,route:route.route,action:o.action,queueFingerprint:r.fingerprint,observationDigest:o.digest,planPin:plan.planPin,drive:o.drive,git:o.git,baseline:r.baseline||null};
+ const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:c.binding,policyPin:c.policyPin,writerId:grant.writerId,scopeSeal:grant.seal,rowKey:r.key,path:r.path,profile:r.candidate.profile,mime:r.candidate.mime,route:route.route,action:o.action,queueFingerprint:r.fingerprint,observationDigest:o.digest,planPin:plan.planPin,drive:o.drive,git:o.git,baseline:r.baseline||null};
  return {...body,key:io.digest(C(body))};
 }
 function runV6WorkspaceAuthorAdmission(S,io,limit=1){
@@ -144,7 +162,7 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
   const jobs=Object.values(q.state.rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),rows=prior?.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
   for(const r of jobs){
    if(admitted>=limit)break;
-   const old=rows[r.key];if(old&&old.phase!=="ADMITTED"){held++;continue;}
+   const old=rows[r.key];if(old&&!["ADMITTED","PROMOTED"].includes(old.phase)){held++;continue;}
    const intent=v6WorkspaceAuthorIntent(S,io,c,r,p.state.rows[r.key],grant);
    if(!intent||old?.intent.key===intent.key)continue;
    if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
@@ -179,7 +197,7 @@ function buildV6WorkspaceAuthorTransactionJournal(S,io,binding,policyPin){
   const h=header();if(!H(k))throw Error("WORKSPACE_AUTHOR_JOURNAL_KEY");const x=store.loadKeys([k]);if(x.state.revision!==h.state.revision)throw Error("WORKSPACE_AUTHOR_JOURNAL_CAS");return x.state.rows[k]||null;
  }
  function write(k,old,next){
-  const h=header(),edges={ADMITTED:"PREPARED",PREPARED:"PENDING",PENDING:"READBACK"};
+  const h=header(),edges={ADMITTED:"PREPARED",PREPARED:"PENDING",PENDING:"READBACK",READBACK:"PROMOTED"};
   if(!old||!next||edges[old.phase]!==next.phase||C(read(k))!==C(old)||C(old.intent)!==C(next.intent)||old.intent.rowKey!==k||next.productionWritesAuthorized!==false||next.publicationAuthorized!==false)throw Error("WORKSPACE_AUTHOR_JOURNAL_TRANSITION");
   // A receipt key is separate from the path row; retain every transition
   // even when the row later advances. The receipt includes no source bytes.
@@ -231,4 +249,63 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
   io.provider.dispatch(i,plan);
   return out("AUTHOR_TRANSACTION_PENDING_RECORDED");
  });
+}
+
+/* Reconcile the verified transaction into the original private decision
+ * queue only after its catalog catches up. The queue marker is committed
+ * first; a crash between the two stores can settle without a second write.
+ * New author edits, root/policy drift and identity ambiguity are held.
+ */
+function runV6WorkspaceAuthorPromotion(S,io,limit=1){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>/^[a-f0-9]{64}$/.test(x||""),Q="v6_workspace_decision_queue",W="v6_workspace_author_writer",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false,...extra});
+ if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("WORKSPACE_AUTHOR_PROMOTION_LIMIT");
+ return io.lock(()=>{
+  const c=io.catalog(),grant=io.scopeGrant?.(),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&v6WorkspaceDispatchScopeGrant(S,io,c,grant);
+  if(!current())return out("WORKSPACE_AUTHOR_PROMOTION_SCOPE_REQUIRED");
+  const a=S.build(io,W).load(),q=S.build(io,Q).load();
+  if(!a)return out("WORKSPACE_AUTHOR_PROMOTION_IDLE");
+  if(!q||a.state.binding!==c.binding||a.state.policyPin!==c.policyPin||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot)return out("WORKSPACE_AUTHOR_PROMOTION_REFRESH_REQUIRED");
+  let qptr=q.ptr,aptr=a.ptr,promoted=0,held=0;
+  const guard=()=>current()&&eq(io.head(Q),qptr)&&eq(io.head(W),aptr);
+  const qs=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_AUTHOR_PROMOTION_PIN_CHANGED");io.setHead(k,v);}},Q);
+  for(const [k,row] of Object.entries(a.state.rows)){
+   if(promoted>=limit)break;
+   if(row.phase!=="READBACK")continue;
+   const i=row.intent,b=row.baselineCandidate,p=row.proof,r=qs.loadKeys([k])?.state.rows[k],candidate=c.rows[k],rc=io.digest(C(["AUTHOR_TRANSACTION_PHASE",i?.key||null,"READBACK"]));
+   const {key,...body}=i||{};
+   if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!eq(a.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
+   const scope=v6WorkspaceDispatchRoute(S,io,c,{...r,candidate:{...candidate,profile:i.profile},lastObservation:{action:i.action}},grant);
+   if(!scope.scopeMatched||scope.route!==i.route){held++;continue;}
+   const d=i.route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:p.destination,g=i.route==="MAIN_GIT_WRITE_CANDIDATE"?p.destination:i.git;
+   if(d?.state!=="PRESENT"||g?.state!=="PRESENT"||d.verified!==true||g.verified!==true||d.path!==i.path||g.path!==i.path||d.profile!==i.profile||g.profile!==i.profile||!H(d.contentSha256)||d.contentSha256!==g.contentSha256||!eq(b,{verified:true,driveId:d.id,driveVersion:d.version,path:i.path,profile:i.profile,contentSha256:d.contentSha256,gitBlob:g.blob})){held++;continue;}
+   // The commit may advance for an unrelated path. The exact current leaf
+   // still has to match the witnessed blob and both full representations.
+   const leaf=x=>{const {commit,...z}=x;return z;};
+   const marker={operationKey:key,readbackReceiptKey:rc,baseline:b,mode:"PRIVATE_AUTHOR_READBACK_PROMOTION"};
+   if(r.authorPromotion?.operationKey===key){
+    if(!eq(r.authorPromotion,marker)||!eq(r.baseline,b)){held++;continue;}
+   }else{
+    if(!eq(r.baseline||null,i.baseline||null)||!guard()){held++;continue;}
+    let n;try{n=v6WorkspaceQueueObservation(S,io,c,{...r,baseline:b},io.observe(c,candidate));}catch(e){if(e?.v5Deferred)return out("WORKSPACE_AUTHOR_PROMOTION_DEFERRED",{promoted,held});held++;continue;}
+    if(n.status!=="REPRESENTATION_EQUAL"||!eq(n.baseline,b)||!eq(n.lastObservation?.drive,d)||!n.lastObservation?.git||!eq(leaf(n.lastObservation.git),leaf(g))||!guard()){held++;continue;}
+    const next={...n,authorPromotion:marker};
+    const h=qs.loadHeader();
+    qs.transactionKeys(h.state.revision,[k],x=>{if(!eq(x.rows[k],r))throw Error("WORKSPACE_AUTHOR_PROMOTION_QUEUE_CAS");x.rows[k]=next;x.revision++;return x;});
+    qptr=io.head(Q);
+    if(!eq(qs.loadKeys([k]).state.rows[k],next))throw Error("WORKSPACE_AUTHOR_PROMOTION_QUEUE_READBACK");
+   }
+   if(!guard())return out("WORKSPACE_AUTHOR_PROMOTION_PIN_CHANGED",{promoted,held});
+   // No nested lock: this function already owns the private store lock.
+   const journal=buildV6WorkspaceAuthorTransactionJournal(S,{...io,lock:fn=>fn(),current:()=>current()&&eq(io.head(Q),qptr)},c.binding,c.policyPin);
+   journal.lock(()=>journal.write(k,row,{...row,phase:"PROMOTED",promotion:marker}));
+   aptr=io.head(W);promoted++;
+  }
+  return out(promoted?"WORKSPACE_AUTHOR_PROMOTION_RECORDED":"WORKSPACE_AUTHOR_PROMOTION_IDLE",{promoted,held});
+ });
+}
+// Read-only latch used by the ordinary equality and identity passes. Never
+// let a fresh census erase the baseline while a dispatched operation is open.
+function v6WorkspaceAuthorOutstanding(S,io){
+ const s=S.build(io,"v6_workspace_author_writer").load()?.state;
+ return new Set(Object.entries(s?.rows||{}).filter(([k,r])=>!["ADMITTED","PROMOTED"].includes(r.phase)).map(([k])=>k));
 }
