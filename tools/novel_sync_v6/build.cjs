@@ -72,7 +72,7 @@ const MODULES=[
   "novel_sync_v6/notice.gs",
   "novel_sync_v6/family_generation.gs"
 ];
-function buildV6(modules,digest){
+function buildV6(modules,digest,options={}){
  const parts=[],hashes={};
  for(const p of MODULES){
   let s=modules[p];if(typeof s!=="string"||!s)throw Error("missing "+p);hashes[p]=digest(s);
