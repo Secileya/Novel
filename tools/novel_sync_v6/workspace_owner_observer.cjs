@@ -197,6 +197,90 @@ async function remotePreflight(g,io){
  if(x.codeSha256!==g.codeSha256||x.fileSetSha256!==g.fileSetSha256||manifest.executionApi?.access!=="MYSELF"||manifest.webapp||!current())throw Error("OBSERVER_REMOTE_SOURCE");
  return {versionNumber:g.versionNumber,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256};
 }
+// W7 source/deployment component. Independently compare actual public main
+// to the immutable candidate source and rebuild its code from Git objects.
+// Then read BOTH installed HEAD and the pinned owner-only executable version.
+// This does not prove W7 archival disposition, writer roster, or other gates.
+const W7_GIT_BASE="https://api.github.com/repos/Secileya/Novel";
+const gitSha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),sha256=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+function w7LocalSource(source){
+ if(!gitSha(source))throw Error("OBSERVER_W7_SOURCE_PIN");
+ const repo=path.resolve(__dirname,"../.."),{execFileSync}=require("node:child_process"),{MODULES,buildV6}=require("./build.cjs"),{required}=require("./audit_main_publication.cjs");
+ const env={PATH:process.env.PATH,GIT_CONFIG_NOSYSTEM:"1",GIT_CONFIG_GLOBAL:"/dev/null",GIT_TERMINAL_PROMPT:"0",GIT_NO_REPLACE_OBJECTS:"1",GIT_NO_LAZY_FETCH:"1"};
+ const git=args=>execFileSync("git",["-C",repo,"-c","protocol.allow=never","-c","core.hooksPath=/dev/null",...args],{env,encoding:"utf8",maxBuffer:32*1024*1024});
+ if(git(["rev-parse",source+"^{commit}"]).trim()!==source)throw Error("OBSERVER_W7_SOURCE_PIN");
+ const root=git(["rev-parse",source+"^{tree}"]).trim(),rows=new Map();
+ for(const line of git(["ls-tree","-r","-z",source]).split("\0").filter(Boolean)){
+  const m=/^([0-9]+) ([a-z]+) ([a-f0-9]{40})\t([\s\S]+)$/.exec(line);
+  if(!m||rows.has(m[4]))throw Error("OBSERVER_W7_LOCAL_TREE");
+  rows.set(m[4],{mode:m[1],type:m[2],sha:m[3]});
+ }
+ const files=required.map(p=>{const x=rows.get(p);if(x?.type!=="blob"||x.mode!=="100644")throw Error("OBSERVER_W7_REQUIRED_SOURCE");return {path:p,...x};});
+ const built=buildV6(Object.fromEntries(MODULES.map(p=>[p,git(["show",source+":tools/"+p])])),digest,{ownerExecutable:true});
+ return {source,root,files,codeSha256:built.sha256,manifestSha256:digest(C(built.manifest))};
+}
+async function w7PublicGitRead(p,fetcher=fetch){
+ if(!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}\?recursive=1)$/.test(p))throw Error("OBSERVER_W7_GIT_PATH");
+ const r=await fetcher(W7_GIT_BASE+p,{method:"GET",redirect:"error",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},signal:AbortSignal.timeout(20000)});
+ if(r.status!==200||!r.body?.getReader)throw Error("OBSERVER_W7_GIT_HTTP");
+ const reader=r.body.getReader(),parts=[];let bytes=0;
+ try{for(;;){const q=await reader.read();if(q.done)break;bytes+=q.value.byteLength;if(bytes>24*1024*1024)throw Error("OBSERVER_W7_GIT_LIMIT");parts.push(Buffer.from(q.value));}}
+ finally{await reader.cancel().catch(()=>{});}
+ return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));
+}
+async function observeW7Source(g,source,main,io){
+ remoteScope(g);const pin=C(g),start=io.now(),current=()=>io.current()===true&&C(g)===pin,check=()=>{const t=io.now();if(!current()||!Number.isSafeInteger(t)||t<start||t-start>120000)throw Error("OBSERVER_W7_EXPIRED");return t;};
+ if(!gitSha(source)||!gitSha(main)||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_W7_PIN");
+ check();const local=io.localSource(source);
+ if(local?.source!==source||!gitSha(local.root)||local.codeSha256!==g.codeSha256||!sha256(local.manifestSha256)||!Array.isArray(local.files)||!local.files.length||local.files.length>512||new Set(local.files.map(x=>x.path)).size!==local.files.length||local.files.some(x=>!gitSha(x.sha)||x.mode!=="100644"||x.type!=="blob"||! /^(tools\/novel_sync_v[56]\/|tools\/google_drive_mirror\/|\.github\/workflows\/)/.test(x.path)))throw Error("OBSERVER_W7_LOCAL_SOURCE");
+ const read=async p=>{check();const r=await io.gitRead(p);check();return r;};
+ const head=async()=>{const x=await read("/git/ref/heads/main");if(x?.ref!=="refs/heads/main"||x.object?.type!=="commit"||x.object.sha!==main)throw Error("OBSERVER_W7_MAIN_CHANGED");};
+ const commit=async sha=>{const x=await read("/git/commits/"+sha);if(x?.sha!==sha||!gitSha(x.tree?.sha))throw Error("OBSERVER_W7_COMMIT");return x.tree.sha;};
+ await head();
+ if(await commit(source)!==local.root)throw Error("OBSERVER_W7_SOURCE_TREE");
+ const root=await commit(main),tree=await read("/git/trees/"+root+"?recursive=1");
+ if(tree?.sha!==root||tree.truncated!==false||!Array.isArray(tree.tree)||tree.tree.length>100000)throw Error("OBSERVER_W7_MAIN_TREE");
+ const rows=new Map();
+ for(const x of tree.tree){if(!x||typeof x.path!=="string"||!x.path||x.path.split("/").some(p=>!p||p==="."||p==="..")||rows.has(x.path)||!gitSha(x.sha))throw Error("OBSERVER_W7_MAIN_TREE");rows.set(x.path,x);}
+ if(local.files.some(x=>{const r=rows.get(x.path);return !r||r.mode!==x.mode||r.type!==x.type||r.sha!==x.sha;}))throw Error("OBSERVER_W7_MAIN_SOURCE_DIFFERENT");
+ const deployment=await remotePreflight(g,{...io,current}),base="https://script.googleapis.com/v1/projects/"+encodeURIComponent(g.scriptId),{identity}=require("./upgrade_isolated.cjs");
+ async function installed(suffix){
+  check();const r=await remoteRead(base+suffix,io.readToken(),io.fetch,20*1024*1024);check();
+  if(r?.scriptId!==g.scriptId)throw Error("OBSERVER_W7_INSTALLED_SOURCE");
+  const x=identity(r.files);
+  if(x.source!==source||x.codeSha256!==local.codeSha256||x.manifestSha256!==local.manifestSha256||x.fileSetSha256!==g.fileSetSha256)throw Error("OBSERVER_W7_INSTALLED_SOURCE");
+  return {source:x.source,codeSha256:x.codeSha256,manifestSha256:x.manifestSha256,fileSetSha256:x.fileSetSha256};
+ }
+ const a=await installed(""),v=await installed("/content?versionNumber="+g.versionNumber);
+ if(C(a)!==C(v))throw Error("OBSERVER_W7_DEPLOYED_SOURCE");
+ if(C(await remotePreflight(g,{...io,current}))!==C(deployment)||C(await installed("/content"))!==C(a))throw Error("OBSERVER_W7_DEPLOYMENT_CHANGED");
+ await head();const end=check(),body={schema:1,kind:"W7_MAIN_SOURCE_DEPLOYMENT_COMPONENT_V1",repository:"Secileya/Novel",main,mainTree:root,sourceCommit:source,sourceTree:local.root,requiredSourceCount:local.files.length,requiredSourceSha256:digest(C(local.files)),writerId:g.scriptId,deploymentId:g.deploymentId,versionNumber:g.versionNumber,...a,startedAt:start,observedAt:end};
+ return {...body,seal:digest(C(body)),sourceAndDeploymentExact:true,archiveDispositionVerified:false,writerRosterVerified:false,gatePassed:false,releaseAuthorized:false,productionWrites:0};
+}
+async function w7Tests(){
+ const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}};
+ const source="a".repeat(40),main="b".repeat(40),root="c".repeat(40),mainTree="d".repeat(40),file={path:"tools/novel_sync_v6/build.cjs",mode:"100644",type:"blob",sha:"e".repeat(40)},files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+source+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]},g={...body,seal:digest(C(body))};
+ let mode="",live=true,now=1000,heads=0,requests=0;
+ const io={now:()=>now,current:()=>live,readToken:()=>"fixture",localSource:()=>({source,root,files:[file],codeSha256:mode==="build"?"f".repeat(64):x.codeSha256,manifestSha256:x.manifestSha256}),gitRead:async p=>{
+  if(p==="/git/ref/heads/main"){heads++;return {ref:"refs/heads/main",object:{type:"commit",sha:mode==="race"&&heads>1?source:main}};}
+  if(p==="/git/commits/"+source)return {sha:source,tree:{sha:mode==="tree"?mainTree:root}};
+  if(p==="/git/commits/"+main)return {sha:main,tree:{sha:mainTree}};
+  if(p==="/git/trees/"+mainTree+"?recursive=1")return {sha:mainTree,truncated:mode==="truncated",tree:mode==="missing"?[]:[{...file,sha:mode==="changed"?source:file.sha}]};
+  throw Error("unexpected fixture Git path");
+ },fetch:async(url,opt)=>{requests++;if(opt.method!=="GET"||opt.redirect!=="error"||opt.headers.Authorization!=="Bearer fixture"||!url.startsWith("https://script.googleapis.com/"))throw Error("unexpected fixture request");
+  if(mode==="revoke")live=false;if(mode==="expire")now+=120001;
+  const u=new URL(url),r=u.pathname.endsWith("/content")?{scriptId:"script",files:mode==="head"&&!u.searchParams.has("versionNumber")?files.slice(0,3):files}:u.pathname.includes("/deployments/")?{deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:mode==="public"?"ANYONE":"MYSELF"}}}]}:{scriptId:"script",title:"Novel_Sync_V6_PRIVATE"};
+  return new Response(JSON.stringify(r),{status:200});
+ }};
+ const run=()=>{heads=0;return observeW7Source(g,source,main,io);};
+ const z=await run();ok("main exact and both installed sources independently read, only partial component",z.sourceAndDeploymentExact&&z.gatePassed===false&&z.productionWrites===0&&heads===2&&requests>0);
+ for(const m of ["build","tree","missing","changed","truncated","head","public","race"]){mode=m;ok("W7 rejects "+m,await fails(run));}
+ mode="revoke";ok("W7 mid-read revocation held",await fails(run));live=true;mode="expire";ok("W7 bounded total observation",await fails(run));
+ let urlSeen=false;await w7PublicGitRead("/git/ref/heads/main",async(url,opt)=>{urlSeen=url===W7_GIT_BASE+"/git/ref/heads/main"&&opt.method==="GET"&&opt.redirect==="error"&&!opt.headers.Authorization;return new Response("{}",{status:200});});ok("Git public read uses no Google credential",urlSeen);
+ ok("arbitrary Git path denied",await fails(()=>w7PublicGitRead("/issues",()=>{throw Error("unexpected");})));
+ return out;
+}
+
 // Only statuses actually returned by the selected owner entrypoint may
 // settle its durable remote intent. A response from a different operation
 // (even a read-only one) is not evidence that the requested step finished.
@@ -323,10 +407,17 @@ async function remoteTests(){
  return out;
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length}));return;}
+ if(mode==="--observe-w7"){
+  if(!scopePath||!outPath||extra.length!==3||extra[2]!=="--owner-confirms-read-only-w7")throw Error("OBSERVER_W7_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=remoteScope(JSON.parse(raw));
+  const result=await observeW7Source(scope,extra[0],extra[1],{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),localSource:w7LocalSource,gitRead:w7PublicGitRead,readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,fetch});
+  const bytes=JSON.stringify(result,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_PRIVATE_READBACK");
+  console.log(JSON.stringify({status:"W7_SOURCE_DEPLOYMENT_COMPONENT_SAVED_NOT_AUTHORIZED",requiredSourceCount:result.requiredSourceCount,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--plan-run"){
   if(!scopePath||!outPath||extra.length!==4||!["--owner-confirms-private-executable","--owner-confirms-private-preactivation"].includes(extra[3]))throw Error("OBSERVER_REMOTE_PLAN_USAGE");
   const [scriptId,deploymentId,version]=extra,{packageAt}=require("./upgrade_isolated.cjs"),candidate=packageAt(scopePath),dest=privatePath(outPath,false);
