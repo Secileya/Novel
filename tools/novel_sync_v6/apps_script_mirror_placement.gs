@@ -113,7 +113,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
     const record={key:dispatchKey,operation:"FOLDER_DISPATCH_V2",intentKey:key,path:prefix,parentId:parent,name:n,objectId:j.objectId};
     budget.reserve({fetch:12,drive:1},3000);
     const clear=()=>{const latest=children(parent,n);return latest.complete&&!latest.items.length&&!meta(j.objectId);};
-    if(canonical(journal.get(key))!==canonical(j)||journal.get(dispatchKey)||!allowed()||parentFor(prefix)!==parent||!clear())return {status:"FOLDER_RECHECK_REQUIRED"};
+    if(canonical(journal.get(key))!==canonical(j)||journal.get(dispatchKey)||!allowed()||parentFor(prefix)!==parent||!clear()||familyOnly&&s.beforeFamilyMutation?.()!==true)return {status:"FOLDER_RECHECK_REQUIRED"};
     journal.put(dispatchKey,record);
     if(canonical(journal.get(dispatchKey))!==canonical(record)||canonical(journal.get(key))!==canonical(j)||!allowed()||parentFor(prefix)!==parent||!clear())return {status:"FOLDER_DISPATCH_UNCERTAIN_REVIEW"};
     const r=budget.call("drive",()=>s.createFolder({id:j.objectId,name:n,mimeType:F,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId}}));
@@ -201,6 +201,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
     if(!authorized()||parentFor(g.path)!==parent||canonical(journal.get(key))!==canonical(j))return out("FAMILY_WRITE_RECHECK");
     const clear=()=>{const again=children(parent,name);return again.complete&&!again.items.length&&!meta(j.objectId);};
     if(!clear())return out("FAMILY_DESTINATION_REVIEW");
+    if(familyOnly&&s.beforeFamilyMutation?.()!==true)return out("FAMILY_PHASE_REVIEW");
     if(!fileDispatchSend(j,()=>authorized()&&parentFor(g.path)===parent&&clear()))return out("FAMILY_DISPATCH_UNCERTAIN_REVIEW");
     const m={id:j.objectId,name,mimeType:g.mime,parents:[parent],appProperties:{novelV6Placement:key,novelV6Writer:b.writerId,novelV6Derived:"FAMILY_GENERATION"}};
     const created=budget.call("drive",()=>s.create(m,s.blob(bytes,g.mime,name)));if(created?.id!==j.objectId)throw Error("V6_FAMILY_CREATED_ID");
@@ -278,23 +279,27 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
   f.io=make(service,b,{read:()=>f.ctrl},j,budget,{gitBlob:()=>"",readPinnedGit:()=>{},currentGitBlob:()=>"b".repeat(40)});return f;
  }
  if(journalFactory&&S){
-  function familyFixture(){
+  function familyFixture(workspace=false){
    const f=fixture(),objects=new Map(),heads=new Map();let seq=0;
    const digest=t=>{let n=2166136261;for(const c of t)n=Math.imul(n^c.charCodeAt(0),16777619);return(n>>>0).toString(16).padStart(8,"0").repeat(8);};
    const io={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(scope,v)=>{let id="o"+(++seq);objects.set(id,v);return id;},get:id=>objects.get(id)};
-   const jc={...b,journalFolderId:"journal",allowInitialize:true};
+   const familyBinding=workspace?{...b,workspaceFamilyOnly:true,anchor:[{id:"ws",name:"Novel_小說工作區"},{id:"mirror",name:"小說"}]}:b,jc={...familyBinding,journalFolderId:"journal",allowInitialize:true};
+   if(workspace){f.m.ws=folder("ws","Novel_小說工作區","rootid");f.m.mirror.parents=["ws"];}
    const plan={status:"FAMILY_GIT_GENERATION_VERIFIED",familyTree:"c".repeat(40),indexBlob:"d".repeat(40),generation:H,head:"e".repeat(40),destinationVerified:false,releaseAuthorized:false,files:[V6_FAMILY_MASTER_04,V6_FAMILY_NAV_04].map(sourcePath=>({sourcePath,blob:"b".repeat(40),sha256:H,bytes:2}))};
    const grants=plan.files.map(row=>v6FamilyGrant04(plan,row,plan.head));
    f.m.family=folder("family","家庭總檔","mirror");f.m.volumes=folder("volumes","05_Gemini_最新版閱讀分卷","family");f.m.gen=folder("gen","V6_代際_"+H,"volumes");
    f.service.digestText=digest;f.service.digestBytes=bytes=>bytes[0]===1?H:"f".repeat(64);
-   let approved=true;
-   const build=()=>{const j=journalFactory(S,io,jc),adapter=make(f.service,b,{read:p=>approved?grants.find(g=>g.path===p)||null:null},j,{call:(l,f)=>f(),http:()=>{},reserve:()=>{}},{gitBlob:bytes=>bytes[0]===1?"b".repeat(40):"f".repeat(40),currentGitBlob:p=>grants.some(g=>g.sourcePath===p)?"b".repeat(40):null});return {j,adapter};};
+   let approved=true,phase=true;
+   f.service.beforeFamilyMutation=()=>phase;
+   if(workspace){const create=f.service.create;f.service.create=(m,bytes)=>{const r=create(m,bytes);f.m[r.id].sha256Checksum=f.service.digestBytes(bytes);return r;};}
+
+   const build=()=>{const j=journalFactory(S,io,jc),adapter=make(f.service,familyBinding,{read:p=>approved?grants.find(g=>g.path===p)||null:null},j,{call:(l,f)=>f(),http:()=>{},reserve:()=>{}},{gitBlob:bytes=>bytes[0]===1?"b".repeat(40):"f".repeat(40),currentGitBlob:p=>grants.some(g=>g.sourcePath===p)?"b".repeat(40):null});return {j,adapter};};
    let {j,adapter}=build();
    j.lock(()=>j.recordFamilyPlan04(plan));
    const place=(g=grants[0])=>adapter.placeFamily04(g,[1,2],()=>true);
    const record=(g,r)=>j.lock(()=>j.recordFamilyReceipt04(g,r));
    const restart=()=>{({j,adapter}=build());};
-   return {f,plan,grants,place,record,restart,revoke:()=>{approved=false;},get j(){return j;},get adapter(){return adapter;}};
+   return {f,plan,grants,place,record,restart,revoke:()=>{approved=false;},setPhase:v=>phase=v,get j(){return j;},get adapter(){return adapter;}};
   }
   test("family actual adapter and journal restart preserve exact source and reserved identity",()=>{const x=familyFixture(),a=x.place();if(a.status!=="FAMILY_FILE_VERIFIED")throw Error(a.status);x.record(x.grants[0],a.receipt);x.restart();const b=x.place();return b.receipt.id===a.receipt.id&&x.f.writes===1&&x.j.lock(()=>x.j.getFamilyPlan04(x.plan.familyTree,x.plan.indexBlob).generation===x.plan.generation&&x.j.getFamilyReceipts04(x.plan)[0].id===a.receipt.id);});
   test("family navigation lost response resumes only durable exact bytes",()=>{const x=familyFixture(),a=x.place();x.record(x.grants[0],a.receipt);const create=x.f.service.create;x.f.service.create=(m,b)=>{create(m,b);throw Error("lost response");};if(!fail(()=>x.place(x.grants[1])))return false;x.f.service.create=create;x.restart();const pre=x.adapter.verifyFamilySet04([x.grants[0]],[a.receipt],()=>true,x.grants[1]);if(!pre)return false;const n=x.place(x.grants[1]);x.record(x.grants[1],n.receipt);return x.f.writes===2&&!!x.adapter.verifyFamilySet04(x.grants,[a.receipt,n.receipt],()=>true);});
@@ -302,6 +307,11 @@ function runV6DrivePlacementIOTests(make,placement,journalFactory,S){
   test("family file deleted after lost create response is never recreated",()=>{const x=familyFixture(),w=x.f.service.create;x.f.service.create=(m,b)=>{w(m,b);delete x.f.m[m.id];throw Error("lost");};if(!fail(()=>x.place()))return false;x.f.service.create=w;x.restart();return x.place().status==="FAMILY_DISPATCH_UNCERTAIN_REVIEW"&&x.f.writes===1;});
   test("family file ambiguous provider request before create holds",()=>{const x=familyFixture(),w=x.f.service.create;x.f.service.create=()=>{throw Error("lost");};if(!fail(()=>x.place()))return false;x.f.service.create=w;x.restart();return x.place().status==="FAMILY_DISPATCH_UNCERTAIN_REVIEW"&&x.f.writes===0;});
   test("family revoked grant or bad source bytes never writes",()=>{const x=familyFixture();if(x.adapter.placeFamily04(x.grants[0],[9,2],()=>true).status!=="FAMILY_INPUT_REVIEW")return false;x.revoke();return x.place().status==="FOLDER_APPROVAL_REQUIRED"&&x.f.writes===0;});
+  test("canonical family strict adapter uses independent journal and exact workspace root",()=>{const x=familyFixture(true),r=x.place();if(r.status!=="FAMILY_FILE_VERIFIED")throw Error(r.status);x.record(x.grants[0],r.receipt);const n=x.place(x.grants[1]);x.record(x.grants[1],n.receipt);return x.f.writes===2&&!!x.adapter.verifyFamilySet04(x.grants,[r.receipt,n.receipt],()=>true)&&!x.adapter.createOnly&&!x.j.recordBaseline;});
+  test("canonical family provider requires fresh phase proof before dispatch",()=>{const x=familyFixture(true);x.setPhase(false);if(x.place().status!=="FAMILY_PHASE_REVIEW"||x.f.writes)return false;x.setPhase(true);return x.place().status==="FAMILY_FILE_VERIFIED"&&x.f.writes===1;});
+  test("canonical family rejects casefold aliases before writing",()=>{const x=familyFixture(true);x.f.m.alias=folder("alias","NOVEL_小說工作區","rootid");return fail(()=>x.place())&&x.f.writes===0;});
+  test("canonical family never creates a missing primary family folder",()=>{const x=familyFixture(true);delete x.f.m.family;return x.place().status==="WORKSPACE_FAMILY_ROOT_REQUIRED"&&x.f.writes===0;});
+  test("canonical family final set rejects changed provider checksum",()=>{const x=familyFixture(true),r=x.place();x.record(x.grants[0],r.receipt);const n=x.place(x.grants[1]);x.record(x.grants[1],n.receipt);x.f.m[r.receipt.id].sha256Checksum="f".repeat(64);return !x.adapter.verifyFamilySet04(x.grants,[r.receipt,n.receipt],()=>true);});
   function projectFixture(){
    const f=fixture(),objects=new Map(),heads=new Map();let seq=0,approved=true;
    const digest=t=>{let n=2166136261;for(const c of t)n=Math.imul(n^c.charCodeAt(0),16777619);return(n>>>0).toString(16).padStart(8,"0").repeat(8);};
