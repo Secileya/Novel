@@ -357,6 +357,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspacePhaseAuthority(NovelV5Store));
  out.push(...testV6WorkspaceW5GitStep(NovelV5Store));
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
+ out.push(...testV6WorkspaceProjectObservation(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -1340,6 +1341,117 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  * Require a complete independent observer roster for all legacy writers,
  * with fresh stop/drain observations. Never infer it from local absence.
  */
+
+// Independent read-only REST observation. The generator is shared by GAS
+// and owner-side Node, so both use exactly the same bounded request set.
+// It does NOT claim trigger enumeration, principal identity or pending
+// preservation: Google exposes no cross-project ScriptProperties/trigger API.
+function* v6WorkspaceProjectObservation(S,io,writer){
+ const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),started=io.now();
+ if(!id(writer)||!Number.isSafeInteger(started)||started<0||io.current()!==true)throw Error("WORKSPACE_OBSERVER_SCOPE");
+ const root="/v1/projects/"+encodeURIComponent(writer),active=["PROCESS_STATUS_UNSPECIFIED","RUNNING","PAUSED","UNKNOWN","DELAYED"],terminal=["COMPLETED","CANCELED","FAILED","TIMED_OUT"];
+ const check=()=>{const now=io.now();if(io.current()!==true||!Number.isSafeInteger(now)||now<started||now-started>120000)throw Error("WORKSPACE_OBSERVER_EXPIRED");return now;};
+ function* get(path,query={}){
+  check();const q=yield {method:"GET",path,query};
+  check();if(!q||typeof q!=="object"||Array.isArray(q))throw Error("WORKSPACE_OBSERVER_RESPONSE");return q;
+ }
+ function* pages(path,query,key){
+  let token=null,seen=new Set(),rows=[];
+  for(let i=0;i<20;i++){
+   const q=yield* get(path,{...query,pageSize:50,...(token?{pageToken:token}:{})});
+   // protobuf JSON may omit an empty repeated field; an error envelope is
+   // never an empty list. An omitted list with a next token is also invalid.
+   if(q.error||Object.keys(q).some(k=>k!==key&&k!=="nextPageToken")||q[key]!==undefined&&!Array.isArray(q[key])||q[key]===undefined&&q.nextPageToken)throw Error("WORKSPACE_OBSERVER_PAGE");
+   rows.push(...(q[key]||[]));if(rows.length>1000)throw Error("WORKSPACE_OBSERVER_PAGE_LIMIT");
+   token=q.nextPageToken;
+   if(token===undefined||token==="")return rows;
+   if(typeof token!=="string"||token.length>4096||seen.has(token))throw Error("WORKSPACE_OBSERVER_PAGE_TOKEN");seen.add(token);
+  }
+  throw Error("WORKSPACE_OBSERVER_PAGE_LIMIT");
+ }
+ function* source(){
+  const q=yield* get(root+"/content");
+  if(q.scriptId!==writer||!Array.isArray(q.files)||!q.files.length||q.files.length>128)throw Error("WORKSPACE_OBSERVER_CONTENT");
+  const names=new Set(),files=[];
+  for(const f of q.files){
+   if(!f||typeof f.name!=="string"||!f.name||f.name.length>180||names.has(f.name)||typeof f.source!=="string"||f.source.length>8*1024*1024||!["JSON","SERVER_JS","HTML"].includes(f.type))throw Error("WORKSPACE_OBSERVER_FILE");
+   names.add(f.name);files.push({name:f.name,type:f.type,source:f.source});
+  }
+  files.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+  if(files.reduce((n,f)=>n+f.source.length,0)>12*1024*1024||files.filter(f=>f.name==="appsscript"&&f.type==="JSON").length!==1)throw Error("WORKSPACE_OBSERVER_MANIFEST");
+  const sha256=io.digest(C(files));if(!H(sha256))throw Error("WORKSPACE_OBSERVER_DIGEST");return sha256;
+ }
+ function* deployments(){
+  const rows=yield* pages(root+"/deployments",{},"deployments"),seen=new Set(),out=[];
+  for(const d of rows){
+   if(!id(d?.deploymentId)||seen.has(d.deploymentId)||d.deploymentConfig?.scriptId!==writer||!Array.isArray(d.entryPoints||[])||!Number.isSafeInteger(d.deploymentConfig.versionNumber??0)|| (d.deploymentConfig.versionNumber??0)<0)throw Error("WORKSPACE_OBSERVER_DEPLOYMENT");
+   seen.add(d.deploymentId);out.push({deploymentId:d.deploymentId,versionNumber:d.deploymentConfig.versionNumber??0,entryPoints:d.entryPoints||[]});
+  }
+  return out.sort((a,b)=>a.deploymentId<b.deploymentId?-1:a.deploymentId>b.deploymentId?1:0);
+ }
+ function* processes(){
+  // No start/end time or function-name filter: delayed or paused invocations
+  // may be old or use a handler not anticipated by the owner.
+  const rows=yield* pages("/v1/processes:listScriptProcesses",{scriptId:writer,"scriptProcessFilter.statuses":active},"processes");
+  for(const p of rows)if(!p||typeof p!=="object"||(!active.includes(p.processStatus)&&!terminal.includes(p.processStatus))||typeof p.functionName!=="string"||!p.functionName)throw Error("WORKSPACE_OBSERVER_PROCESS");
+  // Even an unexpected terminal result is a filter/observation anomaly; hold.
+  if(rows.some(p=>terminal.includes(p.processStatus)))throw Error("WORKSPACE_OBSERVER_PROCESS_FILTER");
+  return rows.length;
+ }
+ const p=yield* get(root);
+ if(p.scriptId!==writer||typeof p.title!=="string"||!p.title)throw Error("WORKSPACE_OBSERVER_PROJECT");
+ const s1=yield* source(),d1=yield* deployments(),n1=yield* processes(),s2=yield* source(),d2=yield* deployments(),n2=yield* processes(),observedAt=check();
+ if(s1!==s2||C(d1)!==C(d2))throw Error("WORKSPACE_OBSERVER_PROJECT_CHANGED");
+ const versioned=d2.filter(x=>x.versionNumber>0).length,entryPoints=d2.reduce((n,x)=>n+x.entryPoints.length,0);
+ const body={schema:1,kind:"WORKSPACE_REST_PROJECT_OBSERVATION_V1",writerId:writer,startedAt:started,observedAt,sourceSha256:s2,deploymentSha256:io.digest(C(d2)),versionedDeployments:versioned,entryPoints,nonterminalProcesses:Math.max(n1,n2),processReadPasses:2};
+ return {...body,seal:io.digest(C(body)),triggerCoverage:"NOT_OBSERVED",principalCoverage:"NOT_OBSERVED",pendingPreservation:"NOT_OBSERVED",releaseAuthorized:false};
+}
+function v6WorkspaceRunProjectObservation(S,io,writer){
+ const gen=v6WorkspaceProjectObservation(S,io,writer);let r=gen.next();
+ while(!r.done)r=gen.next(io.get(r.value));return r.value;
+}
+// Only existing independently authorized observer token; no new runtime OAuth,
+// no mutation, redirect, or URL supplied by an external response.
+function novelV6WorkspaceObserveProject_(writer,budget,observer){
+ if(!observer||typeof observer.current!=="function"||typeof observer.projectApproved!=="function"||typeof observer.token!=="function")return null;
+ const S=NovelV5Store,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),current=()=>observer.current()===true&&observer.projectApproved(writer)===true;
+ try{return v6WorkspaceRunProjectObservation(S,{now:()=>Date.now(),digest,current,get:req=>{
+  if(!current()||req.method!=="GET")throw Error("WORKSPACE_OBSERVER_SCOPE");
+  const token=observer.token();if(typeof token!=="string"||!token)throw Error("WORKSPACE_OBSERVER_AUTH");
+  const q=Object.entries(req.query).flatMap(([k,v])=>(Array.isArray(v)?v:[v]).map(x=>encodeURIComponent(k)+"="+encodeURIComponent(String(x)))).join("&");
+  const r=budget.call("fetch",()=>{if(!current())throw Error("WORKSPACE_OBSERVER_SCOPE");return UrlFetchApp.fetch("https://script.googleapis.com"+req.path+(q?"?"+q:""),{method:"get",headers:{Authorization:"Bearer "+token},muteHttpExceptions:true,followRedirects:false});});
+  budget.http(r.getResponseCode(),r.getAllHeaders());
+  if(r.getResponseCode()!==200||r.getContent().length>20*1024*1024)throw Error("WORKSPACE_OBSERVER_HTTP");
+  return JSON.parse(r.getContentText());
+ }},writer);}catch(e){if(e?.v5Deferred)throw e;return null;}
+}
+function testV6WorkspaceProjectObservation(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},fails=f=>{try{f();return false;}catch(_){return true;}};
+ let now=1000,enabled=true,mode="",reads=[],count=0;
+ const io={now:()=>now,current:()=>enabled,digest,get:r=>{
+  reads.push(r);if(mode==="revoke")enabled=false;if(mode==="expire")now+=120001;
+  if(r.path==="/v1/projects/old")return {scriptId:mode==="foreign"?"other":"old",title:"fixture"};
+  if(r.path.endsWith("/content"))return {scriptId:"old",files:[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:mode==="source"&&++count>1?"changed":"old"}]};
+  if(r.path.endsWith("/deployments"))return mode==="deployed"?{deployments:[{deploymentId:"dep",deploymentConfig:{scriptId:"old",versionNumber:1},entryPoints:[{entryPointType:"WEB_APP"}]}]}:{};
+  if(mode==="error")return {error:{code:403}};
+  if(mode==="loop")return {processes:[],nextPageToken:"repeat"};
+  if(mode==="malformed")return {nextPageToken:"x"};
+  if(mode==="terminal")return {processes:[{functionName:"f",processStatus:"COMPLETED"}]};
+  if(mode==="missing")return {processes:[{functionName:"f"}]};
+  if(mode==="active"&&!r.query.pageToken)return {processes:[],nextPageToken:"page2"};
+  if(mode==="active")return {processes:[{functionName:"unlisted",processStatus:"DELAYED"}]};
+  return {};
+ }},run=()=>{reads=[];count=0;return v6WorkspaceRunProjectObservation(S,io,"old");};
+ let v=run();ok("two complete REST reads but no fabricated trigger/principal or preservation proof",v.nonterminalProcesses===0&&v.processReadPasses===2&&v.releaseAuthorized===false&&v.triggerCoverage==="NOT_OBSERVED"&&v.principalCoverage==="NOT_OBSERVED"&&v.pendingPreservation==="NOT_OBSERVED");
+ ok("only bounded GET and all nonterminal statuses without time or function filter",reads.every(x=>x.method==="GET")&&reads.filter(x=>x.path.includes("processes:")).every(x=>Object.keys(x.query).sort().join(",")==="pageSize,scriptId,scriptProcessFilter.statuses"&&x.query["scriptProcessFilter.statuses"].join(",")==="PROCESS_STATUS_UNSPECIFIED,RUNNING,PAUSED,UNKNOWN,DELAYED"));
+ mode="active";v=run();ok("active delayed unlisted handler on second page is counted",v.nonterminalProcesses===1&&reads.filter(x=>x.query.pageToken==="page2").length===2);
+ mode="deployed";v=run();ok("versioned deployment and exposed entrypoint cannot disappear into HEAD",v.versionedDeployments===1&&v.entryPoints===1);
+ for(const m of ["foreign","source","loop","malformed","terminal","missing","error"]){mode=m;ok("reject "+m,fails(run));}
+ mode="revoke";ok("mid-request revocation holds",fails(run));enabled=true;
+ mode="expire";ok("overall 120 second bound",fails(run));
+ return out;
+}
+
 function createV6WorkspaceLiveReleaseVerifier(S,io){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
  function verify(g,preactivation=false){
