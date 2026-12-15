@@ -1224,7 +1224,6 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
   return gates.every(k=>read(k,receipts[k],g,index))&&current()&&C(io.index())===index;
  })};
 }
-}
 /* Exact read-only deployed script inspection. No OAuth expansion. */
 function v6WorkspaceReadbackScriptSource(S,io,writer,expected){
  const H=x=>/^[a-f0-9]{64}$/.test(x||""),C=S.canonical;
