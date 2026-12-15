@@ -36,6 +36,17 @@ function identity(files){
  new Function(code); // compile, never execute
  return {files:f,source,codeSha256:H(code),fileSetSha256:H(JSON.stringify(f)),manifestSha256:H(JSON.stringify(canonical(manifest)))};
 }
+// Legacy manually added OwnerConsole is allowed only as an explicitly
+// pinned, backed-up installed source, never as part of the release package.
+// The canonical four-file candidate replaces it; rollback restores it exactly.
+function installedIdentity(files){
+ check(Array.isArray(files)&&(files.length===4||files.length===5),'INSTALLED_FILE_SET');
+ const extras=files.filter(f=>!names.includes(f?.name)),base=identity(files.filter(f=>names.includes(f?.name)));
+ if(!extras.length)return {...base,ownerConsoleSha256:null};
+ check(extras.length===1&&extras[0].name==='OwnerConsole'&&['server_js','SERVER_JS'].includes(extras[0].type)&&typeof extras[0].source==='string'&&extras[0].source.length>0,'UNKNOWN_INSTALLED_EXTRA');
+ const helper={name:'OwnerConsole',type:'server_js',source:extras[0].source},all=[...base.files,helper];
+ return {...base,files:all,fileSetSha256:H(JSON.stringify(all)),ownerConsoleSha256:H(helper.source)};
+}
 function packageAt(dir){
  const read=n=>fs.readFileSync(path.join(dir,n),'utf8'),sums=read('SHA256SUMS.txt').trimEnd().split('\n');
  check(sums.length===required.length,'PACKAGE_SUM_COUNT');
@@ -53,19 +64,21 @@ async function observe(api,id){
  check(p&&p.scriptId===id&&p.title===TITLE&&!p.parentId,'TARGET_NOT_ISOLATED');
  const c=await api.content(id);
  check(c&&c.scriptId===id,'TARGET_CONTENT_ID');
- return identity(c.files);
+ return installedIdentity(c.files);
 }
-async function makePlan(api,id,candidate,expectedOld){
+async function makePlan(api,id,candidate,expectedOld,expectedOwnerConsole=null){
  check(typeof id==='string'&&/^[A-Za-z0-9_-]{12,160}$/.test(id)&&hex(expectedOld),'TARGET_INPUT');
  const before=await observe(api,id);
  check(before.codeSha256===expectedOld,'EXPECTED_OLD_SOURCE');
+ check((expectedOwnerConsole===null||hex(expectedOwnerConsole))&&before.ownerConsoleSha256===expectedOwnerConsole,'OWNER_CONSOLE_EXACT_PIN_REQUIRED');
  check(before.manifestSha256===candidate.manifestSha256,'MANIFEST_CHANGE_REQUIRES_REVIEW');
- const plan={schema:1,scriptId:id,title:TITLE,oldSource:before.source,oldCodeSha256:before.codeSha256,oldFileSetSha256:before.fileSetSha256,newSource:candidate.source,newCodeSha256:candidate.codeSha256,newFileSetSha256:candidate.fileSetSha256,manifestSha256:before.manifestSha256,productionAuthorized:false};
+ const plan={schema:1,scriptId:id,title:TITLE,oldSource:before.source,oldCodeSha256:before.codeSha256,oldFileSetSha256:before.fileSetSha256,oldOwnerConsoleSha256:before.ownerConsoleSha256,newSource:candidate.source,newCodeSha256:candidate.codeSha256,newFileSetSha256:candidate.fileSetSha256,manifestSha256:before.manifestSha256,productionAuthorized:false};
  return {plan,backup:{scriptId:id,files:before.files}};
 }
 function bound(plan,backup,candidate){
  check(plan?.schema===1&&plan.title===TITLE&&plan.productionAuthorized===false&&backup?.scriptId===plan.scriptId,'PLAN_IDENTITY');
- const old=identity(backup.files);
+ const old=installedIdentity(backup.files);
+ check(old.ownerConsoleSha256===(plan.oldOwnerConsoleSha256??null),'OWNER_CONSOLE_BACKUP_BINDING');
  check(old.source===plan.oldSource&&old.codeSha256===plan.oldCodeSha256&&old.fileSetSha256===plan.oldFileSetSha256&&candidate.source===plan.newSource&&candidate.codeSha256===plan.newCodeSha256&&candidate.fileSetSha256===plan.newFileSetSha256&&old.manifestSha256===plan.manifestSha256&&candidate.manifestSha256===plan.manifestSha256,'PLAN_BINDING');
  return old;
 }
@@ -95,7 +108,7 @@ function transport(token){
   if(!res.ok)throw Error('V6_UPGRADE_HTTP_'+res.status);
   return res.json();
  };
- return {project:id=>call(id,''),content:id=>call(id,'/content'),update:(id,files)=>call(id,'/content','PUT',{files:restFiles(files)})};
+ return {project:id=>call(id,''),content:id=>call(id,'/content'),update:(id,files)=>call(id,'/content','PUT',{files:installedIdentity(files).files.map(f=>({...f,type:f.type.toUpperCase()}))})};
 }
 function writePlan(dir,x){
  fs.mkdirSync(dir,{mode:0o700,recursive:false});
@@ -111,7 +124,7 @@ async function selfTest(){
  const mk=(ch,src)=>identity([{name:'appsscript',type:'json',source:'{"runtimeVersion":"V8","oauthScopes":["existing"]}'},...[1,2,3].map(i=>({name:'Code'+i,type:'server_js',source:'/* GENERATED V6 isolated build, source '+src+'. Part '+i+' of 3. Do not edit. */\n// '+ch+i}))]);
  const old=mk('old','a'.repeat(40)),next=mk('new','b'.repeat(40)),third=mk('third','c'.repeat(40));
  let current=old,puts=0,reads=0,title=TITLE,advanceAt=0,lost=false,failReadback=false;
- const api={project:async()=>({scriptId:id,title}),content:async()=>{reads++;if(advanceAt===reads)current=third;if(failReadback&&puts)throw Error('lost');return {scriptId:id,files:restFiles(current.files).reverse()}},update:async(_,files)=>{puts++;current=identity(files);if(lost)throw Error('lost');}};
+ const api={project:async()=>({scriptId:id,title}),content:async()=>{reads++;if(advanceAt===reads)current=third;if(failReadback&&puts)throw Error('lost');return {scriptId:id,files:installedIdentity(current.files).files.map(f=>({...f,type:f.type.toUpperCase()})).reverse()}},update:async(_,files)=>{puts++;current=installedIdentity(files);if(lost)throw Error('lost');}};
  assert('REST uppercase file enums normalize to exact import identity',identity(restFiles(old.files).reverse()).fileSetSha256===old.fileSetSha256&&restFiles(old.files).map(f=>f.type).join(',')==='JSON,SERVER_JS,SERVER_JS,SERVER_JS');
  assert('unknown file enum blocked',await fails(async()=>identity(old.files.map((f,i)=>i===1?{...f,type:'HTML'}:f))));
  const p=await makePlan(api,id,next,old.codeSha256);
@@ -132,16 +145,33 @@ async function selfTest(){
  const wrong=[...old.files,{name:'Other',type:'server_js',source:'x'}];assert('unexpected extra source file refused',await fails(async()=>identity(wrong)));
  const different=identity(old.files.map(f=>f.name==='appsscript'?{...f,source:'{"runtimeVersion":"V8","oauthScopes":["extra"]}'}:f));current=old;puts=0;failReadback=false;
  assert('manifest or OAuth scope changes refused',await fails(()=>makePlan(api,id,different,old.codeSha256))&&puts===0);
+ const helper={name:'OwnerConsole',type:'server_js',source:'function novelV6OwnerInstallStatus(){return 1;}'},withHelper=installedIdentity([...old.files,helper]);
+ current=withHelper;puts=0;
+ assert('legacy helper requires explicit exact pin',await fails(()=>makePlan(api,id,next,old.codeSha256))&&puts===0);
+ assert('wrong legacy helper pin refused',await fails(()=>makePlan(api,id,next,old.codeSha256,third.codeSha256))&&puts===0);
+ const helperPlan=await makePlan(api,id,next,old.codeSha256,withHelper.ownerConsoleSha256);
+ assert('full five-file backup and identity',helperPlan.backup.files.length===5&&helperPlan.plan.oldFileSetSha256===withHelper.fileSetSha256&&puts===0);
+ const changedHelper=installedIdentity([...old.files,{...helper,source:helper.source+'\n// changed'}]);current=changedHelper;
+ assert('helper edit after plan prevents whole-project update',await fails(()=>replace(api,helperPlan.plan,helperPlan.backup,next,'apply',true))&&puts===0);
+ current=withHelper;
+ assert('authorized exact helper retirement to canonical candidate', (await replace(api,helperPlan.plan,helperPlan.backup,next,'apply',true)).status==='UPDATED_READBACK_EXACT'&&current.files.length===4&&puts===1);
+ assert('rollback recovers exact legacy helper as well as core', (await replace(api,helperPlan.plan,helperPlan.backup,next,'rollback',true)).status==='UPDATED_READBACK_EXACT'&&current.fileSetSha256===withHelper.fileSetSha256&&puts===2);
+ assert('arbitrary extra and extra helper duplicates rejected',await fails(async()=>installedIdentity([...old.files,{...helper,name:'Other'}]))&&await fails(async()=>installedIdentity([...old.files,helper,helper])));
  return ok;
 }
-module.exports={identity,packageAt,makePlan,replace,selfTest,restFiles};
+module.exports={identity,installedIdentity,packageAt,makePlan,replace,selfTest,restFiles};
 if(require.main===module)(async()=>{
  const [mode,...args]=process.argv.slice(2);
  if(mode==='--self-test'){console.log(JSON.stringify({status:'UPGRADE_MOCK_PASS_NOT_AUTHORIZED',checks:(await selfTest()).length}));return;}
+ if(mode==='--inspect'){
+  check(args.length===1&&/^[A-Za-z0-9_-]{12,160}$/.test(args[0]),'USAGE_INSPECT_SCRIPTID');
+  const x=await observe(transport(process.env.GOOGLE_APPS_SCRIPT_ACCESS_TOKEN),args[0]);
+  console.log(JSON.stringify({status:'PRIVATE_SOURCE_INSPECTED_NO_WRITE',codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,ownerConsoleSha256:x.ownerConsoleSha256}));return;
+ }
  if(mode==='--plan'){
-  check(args.length===4,'USAGE_PLAN_SCRIPTID_PACKAGE_EXPECTED_OLD_SHA_NEW_BACKUP_DIR');
-  const [id,pkg,sha,dir]=args,candidate=packageAt(pkg),api=transport(process.env.GOOGLE_APPS_SCRIPT_ACCESS_TOKEN);
-  const x=await makePlan(api,id,candidate,sha);writePlan(dir,x);
+  check(args.length===4||args.length===5&&hex(args[4]),'USAGE_PLAN_SCRIPTID_PACKAGE_EXPECTED_OLD_SHA_NEW_BACKUP_DIR_OPTIONAL_OWNER_CONSOLE_SHA');
+  const [id,pkg,sha,dir,helper=null]=args,candidate=packageAt(pkg),api=transport(process.env.GOOGLE_APPS_SCRIPT_ACCESS_TOKEN);
+  const x=await makePlan(api,id,candidate,sha,helper);writePlan(dir,x);
   console.log(JSON.stringify({status:'PRIVATE_UPGRADE_PLAN_WRITTEN_NO_CLOUD_WRITE',oldCodeSha256:x.plan.oldCodeSha256,newCodeSha256:x.plan.newCodeSha256}));return;
  }
  check(['--apply','--rollback'].includes(mode)&&args.length===3&&args[2]==='--owner-confirms-paused-no-inflight-exclusive','USAGE_APPLY_OR_ROLLBACK_PACKAGE_BACKUP_DIR_OWNER_CONFIRMATION');
