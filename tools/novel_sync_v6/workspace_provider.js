@@ -3557,6 +3557,47 @@ function v6WorkspaceW5PrivateStageInput(S,io,raw,plan,key){
   return {manifestBytes:manifest,candidateCommitBytes:commit,operationSeal:key};
  }catch(_){return null;}
 }
+// Private input transport contract shared by owner-side REST and GAS.
+function v6WorkspaceW5InputScope(S,D,x){
+ const C=S.canonical,H=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v),id=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(v);
+ if(!x||x.schema!==1||x.kind!=="W5_PRIVATE_INPUT_UPLOAD_SCOPE_V1"||x.ownerApproved!==true||![x.writerId,x.rootId,x.folderId].every(id)||x.rootId===x.folderId||![x.operationSeal,x.inputSha256,x.seal].every(H)||!Number.isSafeInteger(x.inputBytes)||x.inputBytes<1||x.inputBytes>6*1024*1024)return false;
+ const {seal,...body}=x;
+ return Object.keys(body).sort().join(",")==="folderId,inputBytes,inputSha256,kind,operationSeal,ownerApproved,rootId,schema,writerId"&&D(C(body))===seal;
+}
+function v6WorkspaceW5InputDescriptor(S,D,scope,objectId,version){
+ if(!v6WorkspaceW5InputScope(S,D,scope)||typeof objectId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(objectId)||[scope.rootId,scope.folderId].includes(objectId)||typeof version!=="string"||!/^\d{1,40}$/.test(version))return null;
+ const body={schema:1,kind:"W5_PRIVATE_INPUT_DESCRIPTOR_V1",scopeSeal:scope.seal,operationSeal:scope.operationSeal,objectId,version,inputSha256:scope.inputSha256,inputBytes:scope.inputBytes,releaseAuthorized:false};
+ return {...body,seal:D(S.canonical(body))};
+}
+function v6WorkspaceReadW5PrivateInput(S,io,scope,descriptor,b,plan,key){
+ const C=S.canonical,D=io.digest;
+ if(!v6WorkspaceW5InputScope(S,D,scope)||!descriptor||!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||scope.writerId!==b.writerId||scope.rootId!==b.rootId||scope.folderId!==b.folderId||!Number.isSafeInteger(b.maxBytes)||scope.inputBytes>b.maxBytes||scope.operationSeal!==key||D(C(plan))!==key||C(v6WorkspaceW5InputDescriptor(S,D,scope,descriptor.objectId,descriptor.version))!==C(descriptor))return null;
+ const pin=C([scope,descriptor,b,plan]),current=()=>io.current()===true&&io.descriptorCurrent(scope,descriptor)===true&&C([scope,descriptor,b,plan])===pin;
+ const name="V6_W5_INPUT_"+scope.inputSha256+".json",exact=m=>m?.id===descriptor.objectId&&m.name===name&&m.mime==="application/json"&&m.version===descriptor.version&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.canDownload===true&&C(m.parents)===C([b.folderId])&&String(m.size)===String(scope.inputBytes);
+ if(!current()||io.checkBinding(b)!==true||!exact(io.meta(descriptor.objectId))||io.privateOwnerOnly(descriptor.objectId)!==true||!current())return null;
+ const r=io.readPrivate(descriptor.objectId,b);
+ if(!r||!exact(r.meta)||!Array.isArray(r.bytes)||r.bytes.length!==scope.inputBytes||io.digestBytes(r.bytes)!==scope.inputSha256||!current()||!exact(io.meta(descriptor.objectId))||io.privateOwnerOnly(descriptor.objectId)!==true||io.checkBinding(b)!==true||!current())return null;
+ const raw=io.decode(r.bytes),encoded=io.encode(raw);
+ if(!Array.isArray(encoded)||encoded.length!==r.bytes.length||encoded.some((v,i)=>(v&255)!==(r.bytes[i]&255)))return null;
+ return v6WorkspaceW5PrivateStageInput(S,{...io,current},raw,plan,key);
+}
+// Internal, property-pinned reader. The descriptor is transport evidence,
+// not phase authority. No untrusted caller may select the Drive object.
+function novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,plan,key){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_W5_INPUT_SCOPE",J="NOVEL_V6_WORKSPACE_W5_INPUT_DESCRIPTOR",cfgRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),scopeRaw=p.getProperty(K),descriptorRaw=p.getProperty(J),scope=JSON.parse(scopeRaw||"null"),d=JSON.parse(descriptorRaw||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),g=authority.phaseGrant(),e=authority.phaseEvidence(),pin=S.canonical([g,e]),writer=ScriptApp.getScriptId(),hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes();
+ const current=()=>!!g&&!!e&&g.phase==="PRODUCTION_MIGRATION"&&g.operationSeal===key&&g.writerId===writer&&authority.held()===true&&authority.runtimeCurrent()===true&&authority.phaseGrantCurrent(g)===true&&S.canonical([authority.phaseGrant(),authority.phaseEvidence()])===pin&&Date.now()<g.expiresAt&&p.getProperty(K)===scopeRaw&&p.getProperty(J)===descriptorRaw&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)&&novelV6WorkspaceLocalPauseCurrent_(p);
+ return v6WorkspaceReadW5PrivateInput(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,encode,base64Decode:x=>Utilities.base64Decode(x),base64Encode:x=>Utilities.base64Encode(x),gitObject:(t,x)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(t+" "+x.length+"\0").concat(x))),current,descriptorCurrent:(x,y)=>current()&&S.canonical([x,y])===S.canonical([scope,d])},scope,d,b,plan,key);
+}
+function novelV6WorkspaceStageW5FromPrivateInput_(b,budget,authority,plan,key){
+ const input=novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,plan,key);
+ if(!input)return {status:"WORKSPACE_W5_PRIVATE_INPUT_REVIEW",releaseAuthorized:false,gatePassed:false};
+ return novelV6WorkspaceStageW5PrivateManifest_(b,budget,authority,plan,key,input.manifestBytes);
+}
+function novelV6WorkspacePrepareW5FromPrivateInput_(b,budget,authority,plan,expected,challengeHash){
+ const input=novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,plan,expected.operationSeal);
+ if(!input)return {status:"WORKSPACE_W5_PRIVATE_INPUT_REVIEW",releaseAuthorized:false,gatePassed:false};
+ return novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,challengeHash,input.candidateCommitBytes);
+}
 function novelV6WorkspaceDecodeW5PrivateStageInput_(raw,plan,key,current){
  const hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes=b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b));
  return v6WorkspaceW5PrivateStageInput(NovelV5Store,{current,digest:s=>digestBytes(encode(s)),digestBytes,decode:v6StrictUtf8,encode,base64Decode:s=>Utilities.base64Decode(s),base64Encode:b=>Utilities.base64Encode(b),gitObject:(t,b)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(t+" "+b.length+"\0").concat(b)))},raw,plan,key);
