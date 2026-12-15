@@ -355,7 +355,7 @@ function createV6WorkspaceMainGitProvider(S,io){
  function prepare(i){
   if(!live(i)||io.git.head()!==i.git.commit)return null;
   const d=io.readDrive(i),g=io.readGit(i);
-  if(!d||!g||!eq(clean(d),i.drive)||!eq(clean(g),i.git)||!Array.isArray(d.bytes)||!d.bytes.every(x=>Number.isInteger(x)&&x>=0&&x<=255)||d.bytes.length>io.maxBytes||io.hash(d.bytes)!==i.drive.contentSha256||!live(i)||io.git.head()!==i.git.commit)return null;
+  if(!d||!g||!eq(clean(d),i.drive)||!eq(clean(g),i.git)||!Array.isArray(d.bytes)||!d.bytes.every(x=>Number.isInteger(x)&&x>=-128&&x<=255)||d.bytes.length>io.maxBytes||io.hash(d.bytes)!==i.drive.contentSha256||!live(i)||io.git.head()!==i.git.commit)return null;
   const blob=io.git.gitBlob(d.bytes);
   if(!H(blob)||blob===i.git.blob)return null;
   const body={operationKey:i.key,capability,expectedDestination:i.git,expectedBlob:blob,byteLength:d.bytes.length,sourceSha256:i.drive.contentSha256};
@@ -365,7 +365,7 @@ function createV6WorkspaceMainGitProvider(S,io){
  function dispatch(i,p){
   const x=prepare(i);if(!x||!eq(x.plan,p)||io.pendingCurrent(i,p)!==true)throw Error("WORKSPACE_MAIN_GIT_PENDING_OR_PRECONDITION");
   const contents=io.base64(x.bytes);
-  if(typeof contents!=="string"||!eq(io.decodeBase64(contents),x.bytes)||!live(i)||io.pendingCurrent(i,p)!==true||io.git.head()!==i.git.commit)throw Error("WORKSPACE_MAIN_GIT_DISPATCH_PIN");
+  if(typeof contents!=="string"||!eq(io.decodeBase64(contents).map(v=>v&255),x.bytes.map(v=>v&255))||!live(i)||io.pendingCurrent(i,p)!==true||io.git.head()!==i.git.commit)throw Error("WORKSPACE_MAIN_GIT_DISPATCH_PIN");
   const query="mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}";
   const variables={input:{branch:{repositoryNameWithOwner:repository,branchName:ref},expectedHeadOid:i.git.commit,clientMutationId:i.key,message:{headline:message(i)},fileChanges:{additions:[{path:i.path,contents}]}}};
   const r=io.mutate(query,variables),v=r?.data?.createCommitOnBranch;
@@ -462,11 +462,13 @@ function createV6WorkspacePrivateVersions(S,io,b,journal){
   for(const [side,o] of [["DRIVE",d],["GIT",g]]){
    if(!o||o.verified!==true||!["PRESENT","ABSENT"].includes(o.state))throw Error("WORKSPACE_VERSION_OBSERVATION");
    if(o.state==="ABSENT")continue;
-   if(!o.bytes||o.bytes.length>b.maxBytes||!H(o.contentSha256)||io.digestBytes(o.bytes)!==o.contentSha256)throw Error("WORKSPACE_VERSION_BYTES");
+   if(!H(o.contentSha256)||(!verifyOnly||o.bytes!==undefined)&&(!o.bytes||o.bytes.length>b.maxBytes||io.digestBytes(o.bytes)!==o.contentSha256))throw Error("WORKSPACE_VERSION_BYTES");
    const k=io.digestText(C(["WORKSPACE_PREWRITE_VERSION",key,side,o.path,o.profile,o.contentSha256])),name="V6_WORKSPACE_VERSION_"+k;
    if(!H(k))throw Error("WORKSPACE_VERSION_KEY");
-   const base={key:k,operationKey:key,side,path:o.path,profile:o.profile,name,mime:"application/octet-stream",sha256:o.contentSha256,bytes:o.bytes.length};
    let row=journal.get(k);
+   const count=o.bytes?.length??row?.bytes;
+   if(!Number.isSafeInteger(count)||count<0||count>b.maxBytes)return {verified:false,reason:"WORKSPACE_VERSION_RECEIPT_MISSING"};
+   const base={key:k,operationKey:key,side,path:o.path,profile:o.profile,name,mime:"application/octet-stream",sha256:o.contentSha256,bytes:count};
    if(!row&&verifyOnly)return {verified:false,reason:"WORKSPACE_VERSION_RECEIPT_MISSING"};
    if(!row){const objectId=io.allocateId(b);if(!id(objectId))throw Error("WORKSPACE_VERSION_ID");row={...base,objectId,status:"WRITE_INTENT"};journal.put(k,null,row);}
    if(!id(row.objectId)||C({...base,objectId:row.objectId,status:row.status,...(row.status==="PRIVATE_VERIFIED"?{version:row.version}:{})})!==C(row)||!["WRITE_INTENT","PRIVATE_VERIFIED"].includes(row.status))throw Error("WORKSPACE_VERSION_INTENT");
@@ -536,4 +538,90 @@ function testV6WorkspaceInvocationWitness(){
  fresh=false;ok("stale evidence triggers full recheck",w(sp,source).seq===2);
  fresh=true;ok("new version never uses prior witness",w(sp,{...source,version:"2"}).seq===3);
  return a;
+}
+
+/* Main-bound Drive candidate, reusing the audited native revision and create
+ * protocols. No GAS mutation transport is supplied by the workspace runtime.
+ * The caller must supply independently checked author scope, release, pending
+ * identity, live readbacks and immutable provider response journal.
+ */
+function createV6WorkspaceAuthorDriveProvider(S,io,i,b){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,z)=>C(a)===C(z),clean=v6WorkspaceCleanObservation;
+ const capabilities={RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"},capability=capabilities[i?.route],sp={path:i?.path,profile:i?.profile,mime:i?.mime};
+ const n=v6WorkspaceNewFileName(sp),update=i?.route==="NATIVE_UPDATE_CANDIDATE";
+ const live=()=>!!capability&&i.repository==="Secileya/Novel"&&i.ref==="main"&&b?.mode==="AUTHOR_MAIN_CANDIDATE"&&b.productionTarget===true&&b.repository===i.repository&&b.ref===i.ref&&b.writerId===i.writerId&&!!n&&i.git.state==="PRESENT"&&i.git.verified===true&&i.drive.verified===true&&i.git.path===i.path&&i.drive.path===i.path&&i.git.profile===i.profile&&i.drive.profile===i.profile&&H(i.key)&&H(i.git.contentSha256)&&((update&&n.native&&i.action==="G2D_UPDATE_CANDIDATE"&&i.drive.state==="PRESENT")||(!update&&n.native===(i.route==="NATIVE_CREATE_CANDIDATE")&&i.action==="G2D_CREATE_CANDIDATE"&&i.drive.state==="ABSENT"))&&io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true;
+ const sameSpec=s=>eq(s,sp),current=(bind,s)=>eq(bind,b)&&sameSpec(s)&&live();
+ const base={key:i.key,path:i.path,direction:"G2D",action:i.action,source:i.git,destination:i.drive};
+ const readDrive=s=>{if(!sameSpec(s)||!live())throw Error("WORKSPACE_AUTHOR_DRIVE_SCOPE");return io.readDrive(i);},readGit=s=>{if(!sameSpec(s)||!live())throw Error("WORKSPACE_AUTHOR_DRIVE_SCOPE");return io.readGit(i);};
+ const adapter={...(update?io.docsWriter:io.driveCreate),...io.receipts,readDrive,readGit,digestBytes:io.digestBytes,digestText:io.digest,checkIsolation:current,checkAuthorScope:current,allowedBytes:(s,h)=>sameSpec(s)&&h===i.git.contentSha256&&live(),staged:true,nativePreservationWitness:(s,d)=>sameSpec(s)&&live()?io.nativePreservationWitness(s,d):null};
+ if(!live())throw Error("WORKSPACE_AUTHOR_DRIVE_BINDING");
+ const writer=update?createV6WorkspaceDocsWriter(adapter,b):createV6WorkspaceDriveCreate(adapter,b);
+ function source(){
+  if(!live())return null;
+  const d=readDrive(sp),g=readGit(sp);
+  if(!d||!g||!eq(clean(d),i.drive)||!eq(clean(g),i.git)||!g.bytes||io.digestBytes(g.bytes)!==i.git.contentSha256||!live())return null;
+  return g.bytes;
+ }
+ function seal(plan){const {sha256,...body}=plan||{};return H(sha256)&&sha256===io.digest(C(body))&&body.operationKey===i.key&&body.capability===capability&&eq(body.expectedDestination,i.drive);}
+ function preflight(j,prior){
+  if(!eq(i,j))return null;const bytes=source();if(!bytes)return null;
+  let body={operationKey:i.key,capability,expectedDestination:i.drive};
+  if(update){const patch=writer.prepare(base,sp,bytes);if(!patch)return null;body.nativePatch=patch;}
+  else {
+   const creation=prior?prior.driveCreate:writer.prepare(base,sp,bytes);
+   if(!creation)return null;
+   // Validate reserved ID or native conversion preflight without invoking
+   // the returned mutation closure. A prior plan never allocates again.
+   writer.preflight({...base,driveCreate:creation},sp,bytes);
+   body.driveCreate=creation;
+  }
+  const plan={...body,sha256:io.digest(C(body))};
+  return !live()||prior&&(!seal(prior)||!eq(plan,prior))?null:plan;
+ }
+ function dispatch(j,p){
+  if(!eq(i,j)||!seal(p)||io.pendingCurrent(i,p)!==true)throw Error("WORKSPACE_AUTHOR_DRIVE_PENDING_REQUIRED");
+  const bytes=source();if(!bytes||!eq(preflight(i,p),p))throw Error("WORKSPACE_AUTHOR_DRIVE_PRECONDITION");
+  const send=update?writer.prepareDispatch({...base,nativePatch:p.nativePatch},sp,bytes):writer.preflight({...base,driveCreate:p.driveCreate},sp,bytes);
+  if(!live()||io.pendingCurrent(i,p)!==true)throw Error("WORKSPACE_AUTHOR_DRIVE_PENDING_CHANGED");
+  send();
+ }
+ function verify(j,p){
+  if(!eq(i,j)||!seal(p)||!live()||io.pendingCurrent(i,p)!==true)return null;
+  const d=readDrive(sp),g=readGit(sp);
+  if(!d||!g||!eq(clean(g),i.git)||d.state!=="PRESENT"||d.verified!==true||d.path!==i.path||d.profile!==i.profile||!d.bytes||io.digestBytes(d.bytes)!==i.git.contentSha256)return null;
+  const to=clean(d),e=update?writer.verifyDispatch({...base,nativePatch:p.nativePatch},to):writer.verifyDispatch({...base,driveCreate:p.driveCreate},to,sp);
+  if(!e?.verified||e.operationKey!==i.key||!eq(clean(readDrive(sp)),to)||!eq(clean(readGit(sp)),i.git)||!live())return null;
+  const proof={verified:true,operationKey:i.key,capability,destination:to,providerEvidence:e};
+  return {...proof,receiptSha256:io.digest(C(proof))};
+ }
+ return {repository:"Secileya/Novel",ref:"main",capability,preflight,dispatch,verify};
+}
+// Bridge the existing immutable version store to the author state machine.
+// Verification after dispatch uses saved objects, not the mutated source.
+function createV6WorkspaceAuthorPreservation(S,io,versions){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b),clean=v6WorkspaceCleanObservation;
+ function result(i,r,nativeEvidenceSha256){
+  if(!r?.verified||r.key!==i.key||r.driveSha256!==(i.drive.contentSha256||null)||r.gitSha256!==(i.git.contentSha256||null)||!Array.isArray(r.refs))return null;
+  const body={verified:true,operationKey:i.key,driveSha256:r.driveSha256,gitSha256:r.gitSha256,nativeEvidenceSha256,refs:r.refs};
+  return {...body,receiptSha256:io.digest(C(body))};
+ }
+ function native(i,create){
+  if(i.profile==="RAW_BYTES"||i.drive.state==="ABSENT")return null;
+  const w=create?io.nativePreservationWitness({path:i.path,profile:i.profile,mime:i.mime},i.drive):io.verifyArchivedNative(i);
+  if(w?.verified!==true||w.sourceId!==i.drive.id||w.sourceVersion!==i.drive.version||w.profile!==i.profile||w.exportSha256!==i.drive.contentSha256||w.nativeOriginalVerified!==true||w.structureVerified!==true||w.attachmentsVerified!==true||w.revisionCoverageDocumented!==true||!H(w.evidenceSha256))return false;
+  return w.evidenceSha256;
+ }
+ function preserve(i){
+  if(!io.current(i))return null;const d=io.readDrive(i),g=io.readGit(i);
+  if(!d||!g||!eq(clean(d),i.drive)||!eq(clean(g),i.git))return null;
+  const w=native(i,true);if(w===false)return null;
+  const r=versions.preserve(i.key,d,g);if(!io.current(i))return null;
+  return result(i,r,w);
+ }
+ function verifyPreserved(i){
+  if(!io.current(i))return null;const w=native(i,false);if(w===false)return null;
+  const r=versions.verify(i.key,i.drive,i.git);if(!io.current(i))return null;
+  return result(i,r,w);
+ }
+ return {preserve,verifyPreserved};
 }
