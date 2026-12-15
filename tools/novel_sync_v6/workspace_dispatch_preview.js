@@ -129,6 +129,7 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
  f=fixture();f.scope();f.step();f.change=true;ok("admission rejects changed live bytes without journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&!ar());
+ a.push(...testV6WorkspaceAuthorReleaseCurrent(S));
  return a;
 }
 
@@ -222,7 +223,18 @@ function buildV6WorkspaceAuthorTransactionJournal(S,io,binding,policyPin){
   }
   return {recordResponse:v=>record("DOCS_RESPONSE",v),readResponse:key=>key===i.key?readRecord("DOCS_RESPONSE"):null,recordDispatch:v=>record("DOCS_DISPATCH",v),readDispatch:key=>key===i.key?readRecord("DOCS_DISPATCH"):null,recordCreateResponse:v=>record("CREATE_RESPONSE",v),readCreateResponse:key=>key===i.key?readRecord("CREATE_RESPONSE"):null};
  }
- return {lock,read,write,operationReceipts};
+ function versionReceipts(i){
+  function active(){const row=read(i.rowKey);if(!row||C(row.intent)!==C(i)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))throw Error("WORKSPACE_AUTHOR_VERSION_PHASE");return row;}
+  function get(k){active();if(!H(k))throw Error("WORKSPACE_AUTHOR_VERSION_KEY");return store.loadKeys([k]).state.receipts[k]||null;}
+  function put(k,old,next){
+   const row=active(),h=header(),o=next?.side==="DRIVE"?i.drive:next?.side==="GIT"?i.git:null;
+   if(row.phase!=="ADMITTED"||!o||o.state!=="PRESENT"||!H(k)||k!==io.digest(C(["WORKSPACE_PREWRITE_VERSION",i.key,next.side,i.path,i.profile,o.contentSha256]))||next.key!==k||next.operationKey!==i.key||next.path!==i.path||next.profile!==i.profile||next.sha256!==o.contentSha256||C(get(k))!==C(old)||!next.objectId||!Number.isSafeInteger(next.bytes)||next.bytes<0||(!old?next.status!=="WRITE_INTENT":old.status!=="WRITE_INTENT"||next.status!=="PRIVATE_VERIFIED"||!/^\\d{1,40}$/.test(next.version||"")||C({...old,status:"PRIVATE_VERIFIED",version:next.version})!==C(next)))throw Error("WORKSPACE_AUTHOR_VERSION_CAS");
+   store.transactionKeys(h.state.revision,[k],s=>{if(C(s.receipts[k]||null)!==C(old))throw Error("WORKSPACE_AUTHOR_VERSION_CAS");s.receipts[k]=next;s.revision++;return s;});
+   if(C(get(k))!==C(next))throw Error("WORKSPACE_AUTHOR_VERSION_READBACK");
+  }
+  return {get,put};
+ }
+ return {lock,read,write,operationReceipts,versionReceipts};
 }
 // Provider-neutral state machine for future main-bound adapters. The gate
 // check is external, independent of the scope grant; no GAS callsite supplies
@@ -325,4 +337,41 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
 function v6WorkspaceAuthorOutstanding(S,io){
  const s=S.build(io,"v6_workspace_author_writer").load()?.state;
  return new Set(Object.entries(s?.rows||{}).filter(([k,r])=>!["ADMITTED","PROMOTED"].includes(r.phase)).map(([k])=>k));
+}
+
+/* Separate owner release evidence; a scope grant is never enough. This
+ * validator does not mint evidence or enable production. Activation receipts
+ * are historical; the live stopped-writer/runtime fence must be rechecked
+ * against the same release seal on every invocation, including recovery.
+ */
+function v6WorkspaceAuthorReleaseCurrent(S,io,i){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),g=io.releaseGrant?.(),e=io.releaseEvidence?.();
+ if(!i||!g||!e||g.schema!==1||g.mode!=="WORKSPACE_AUTHOR_RELEASE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.writerId!==i.writerId||g.binding!==i.binding||g.policyPin!==i.policyPin||g.scopeSeal!==i.scopeSeal||!H(g.sourceSha256)||!H(g.evidenceSha256)||!H(g.seal)||io.releaseGrantCurrent?.(g)!==true)return false;
+ const {seal,...body}=g;
+ if(seal!==io.digest(C(body))||g.evidenceSha256!==io.digest(C(e)))return false;
+ const t=e.activation;
+ if(!t||t.phase!=="PRODUCTION_ACTIVATE"||t.authorization?.ownerApproved!==true||t.workspace?.rootId!==g.workspaceRootId||createV6WorkspaceTransition().inspect(t).status!=="ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY")return false;
+ // The receipt validators must inspect actual evidence, not merely trust
+ // the flags in this document. A missing receipt or adapter holds.
+ const gates=["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"];
+ if(!e.receipts||gates.some(k=>!H(e.receipts[k])||io.verifyReleaseReceipt?.(k,e.receipts[k],g)!==true))return false;
+ const live=io.liveReleaseState?.(g);
+ return !!live&&live.releaseSeal===g.seal&&live.writerId===i.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===1&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&io.releaseGrantCurrent(g)===true;
+}
+function testV6WorkspaceAuthorReleaseCurrent(S){
+ const C=S.canonical,a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),G="b".repeat(40);
+ const i={writerId:"writer",binding:H,policyPin:H,scopeSeal:H},w={rootId:"new",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:G,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:G,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,migrationReadbackVerified:true,fullAcceptanceVerified:true,activeWriters:0};
+ const e={activation:{phase:"PRODUCTION_ACTIVATE",legacy,workspace:w,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_ACTIVATE",rootId:"new"}},receipts:Object.fromEntries(["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"].map(k=>[k,H]))};
+ let g,denied="",revoked=false,live={writerId:"writer",sourceSha256:H,workspaceRootId:"new",activeWorkspaceWriters:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
+ const grant=()=>{const b={schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:i.writerId,binding:i.binding,policyPin:i.policyPin,scopeSeal:i.scopeSeal,sourceSha256:H,workspaceRootId:"new",evidenceSha256:digest(C(e))};g={...b,seal:digest(C(b))};live.releaseSeal=g.seal;};grant();
+ const io={digest,releaseGrant:()=>g,releaseEvidence:()=>e,releaseGrantCurrent:()=>!revoked,verifyReleaseReceipt:k=>k!==denied,liveReleaseState:()=>live},check=()=>v6WorkspaceAuthorReleaseCurrent(S,io,i);
+ ok("complete independent release evidence required",check());
+ for(const k of Object.keys(e.receipts)){denied=k;ok("unverified "+k+" blocks release",!check());}denied="";
+ revoked=true;ok("revoked release blocks despite valid scope",!check());revoked=false;
+ live.legacyStillStopped=false;ok("legacy restarted blocks runtime",!check());live.legacyStillStopped=true;
+ live.activeWorkspaceWriters=2;ok("second active writer blocks runtime",!check());live.activeWorkspaceWriters=1;
+ live.sourceSha256="c".repeat(64);ok("deployed source drift blocks runtime",!check());live.sourceSha256=H;
+ e.activation.legacy.inflight=1;grant();ok("sealed but undrained activation cannot authorize",!check());e.activation.legacy.inflight=0;grant();
+ e.receipts.W4_ISOLATED_CLOUD="c".repeat(64);ok("changed receipt invalidates seal",!check());
+ return a;
 }
