@@ -71,7 +71,7 @@ function inspectW5Capsule(repo,indir,expectedOperationSeal,consume=null){
  if(meta.manifestBytes!==manifest.length||meta.bundleBytes!==bundle.length||D(manifest)!==p.manifestSha256||D(bundle)!==meta.bundleSha256||report.ref!==p.baselineHead||report.sourceReportSha256!==meta.sourceReportSha256||report.scan?.mode!=="FULL"||!Array.isArray(report.scan.skipped)||report.scan.skipped.length||report.scan.documentsAudited!==report.scan.textCandidates)throw Error("W5_CAPSULE_BYTES_PIN");
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"novel-w5-receiver-")),work=path.join(temp,"work"),snap=path.join(temp,"snapshot.bundle");
  const env={PATH:process.env.PATH,HOME:temp,GIT_CONFIG_NOSYSTEM:"1",GIT_CONFIG_GLOBAL:"/dev/null",GIT_TERMINAL_PROMPT:"0"};
- const git=(cwd,args)=>{const r=spawnSync("git",["-C",cwd,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always",...args],{env,maxBuffer:128*1024*1024});if(r.error||r.status!==0)throw Error("W5_RECEIVER_LOCAL_GIT_"+args[0]);return r.stdout.toString("utf8").trim();};
+ const gitRaw=(cwd,args)=>{const r=spawnSync("git",["-C",cwd,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always",...args],{env,maxBuffer:128*1024*1024});if(r.error||r.status!==0)throw Error("W5_RECEIVER_LOCAL_GIT_"+args[0]);return r.stdout;},git=(cwd,args)=>gitRaw(cwd,args).toString("utf8").trim();
  try{
   if(git(source,["rev-parse","HEAD"])!==p.baselineHead)throw Error("W5_CAPSULE_BASELINE_CHANGED");
   fs.writeFileSync(snap,bundle,{mode:0o600,flag:"wx"});
@@ -89,13 +89,29 @@ function inspectW5Capsule(repo,indir,expectedOperationSeal,consume=null){
   const current=()=>git(source,["rev-parse","HEAD"])===p.baselineHead&&read("capsule.json",65536).equals(metaBits)&&read("manifest.json",4*1024*1024).equals(manifest)&&read("candidate.bundle",64*1024*1024).equals(bundle)&&D(C(p))===expectedOperationSeal;
   // A consumer may act only synchronously while the verified disposable
   // object store and exact private input snapshot still exist.
-  const output=consume({root:temp,work,plan:p,operationSeal:expectedOperationSeal,current,result});
+  const commit=gitRaw(work,["cat-file","commit",p.candidateHead]);
+  if(commit.length<1||commit.length>65536||crypto.createHash("sha1").update("commit "+commit.length+"\0").update(commit).digest("hex")!==p.candidateHead||!current())throw Error("W5_CAPSULE_COMMIT_BYTES");
+  const output=consume({root:temp,work,plan:p,operationSeal:expectedOperationSeal,current,result,manifestBytes:Buffer.from(manifest),candidateCommitBytes:Buffer.from(commit)});
   if(output&&typeof output.then==="function")throw Error("W5_CAPSULE_SYNCHRONOUS_CONSUMER_REQUIRED");
   return output;
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 }
 
 function verifyW5Capsule(repo,indir,expectedOperationSeal){return inspectW5Capsule(repo,indir,expectedOperationSeal);}
+// Export the exact verified capsule inputs into a new owner-private file.
+// No upload, output of raw contents to stdout, or publication permission.
+function exportW5PrivateStageInput(repo,indir,expectedOperationSeal,output){
+ const source=fs.realpathSync(repo),codeRepo=fs.realpathSync(path.join(__dirname,"../..")),capsule=fs.realpathSync(indir),full=path.resolve(output),parent=fs.realpathSync(path.dirname(full)),dest=path.join(parent,path.basename(full)),st=fs.lstatSync(parent),within=(p,r)=>p===r||p.startsWith(r+path.sep);
+ if(!st.isDirectory()||process.platform!=="win32"&&(st.mode&0o077)!==0||[source,codeRepo,capsule].some(r=>within(dest,r))||fs.existsSync(dest))throw Error("W5_PRIVATE_INPUT_OUTPUT_REQUIRED");
+ return inspectW5Capsule(repo,indir,expectedOperationSeal,ctx=>{
+  if(!ctx.current())throw Error("W5_CAPSULE_INPUT_CHANGED");
+  const raw=JSON.stringify({schema:1,kind:"W5_PRIVATE_STAGE_INPUT_V1",plan:ctx.plan,operationSeal:ctx.operationSeal,manifestBytes:ctx.manifestBytes.length,manifestBase64:ctx.manifestBytes.toString("base64"),candidateCommitBytes:ctx.candidateCommitBytes.length,candidateCommitSha256:D(ctx.candidateCommitBytes),candidateCommitBase64:ctx.candidateCommitBytes.toString("base64"),releaseAuthorized:false});
+  if(Buffer.byteLength(raw)>6*1024*1024)throw Error("W5_PRIVATE_INPUT_LIMIT");
+  const fd=fs.openSync(dest,"wx",0o600);try{fs.writeFileSync(fd,raw,"utf8");fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+  if(fs.readFileSync(dest,"utf8")!==raw||!ctx.current())throw Error("W5_PRIVATE_INPUT_READBACK");
+  return {status:"W5_PRIVATE_STAGE_INPUT_EXPORTED_NOT_UPLOADED",operationSeal:expectedOperationSeal,sha256:D(raw),bytes:Buffer.byteLength(raw),productionWrites:0,releaseAuthorized:false};
+ });
+}
 
 // Exact ref CAS at the Git receive-pack provider. No REST non-force update,
 // force-only push, ref rewind, arbitrary endpoint, extra ref, or blind retry.
@@ -247,7 +263,7 @@ function testLocalMigrationCAS(repo,report){
   // bundle. Only phase observation and owner approval are synthetic here.
   // The private journal is disk-backed, the provider is real local Git.
   const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,vm=require("node:vm"),load=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
-  const {step,stage,readManifest,dispatch}=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\n({step:runV6WorkspaceW5ManifestBoundGitStep,stage:runV6WorkspaceW5ManifestStage,readManifest:v6WorkspaceReadW5PrivateManifest,dispatch:createV6WorkspaceW5Dispatch});");
+  const {step,stage,readManifest,dispatch,decodeStageInput}=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\n({step:runV6WorkspaceW5ManifestBoundGitStep,stage:runV6WorkspaceW5ManifestStage,readManifest:v6WorkspaceReadW5PrivateManifest,dispatch:createV6WorkspaceW5Dispatch,decodeStageInput:v6WorkspaceW5PrivateStageInput});");
   const inspect=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceInspectW5GitReadback;");
   const exact=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceW5ExactManifestProof;");
   // REST-shaped responses generated from actual immutable local Git objects.
@@ -347,6 +363,14 @@ function testLocalMigrationCAS(repo,report){
   const received=verifyW5Capsule(source,capsuleDir,meta.operationSeal);
   ok("independent private receiver verifies bundle, exact manifest and inverse without touching source",received.candidateHead===meta.plan.candidateHead&&received.candidateTree===proof.candidateTree&&received.rollbackTree===oldTree&&received.releaseAuthorized===false&&run(source,["show-ref"])===sourceRefs&&run(source,["status","--porcelain"])===sourceStatus);
   ok("receiver rejects unapproved external operation pin",fail(()=>verifyW5Capsule(source,capsuleDir,D("different operation"))));
+  const inputDir=path.join(tmp,"stage-input");fs.mkdirSync(inputDir,{mode:0o700});
+  const inputFile=path.join(inputDir,"private-input.json"),exported=exportW5PrivateStageInput(source,capsuleDir,meta.operationSeal,inputFile),inputRaw=fs.readFileSync(inputFile,"utf8"),input=JSON.parse(inputRaw);
+  const decodeInput=(raw=inputRaw,seal=meta.operationSeal)=>decodeStageInput(S,{...codec,current:()=>live,base64Decode:x=>bytes(Buffer.from(x,"base64")),base64Encode:x=>Buffer.from(x).toString("base64")},raw,meta.plan,seal);
+  const decoded=decodeInput();
+  ok("actual verified capsule exports exact private manifest and raw candidate commit to GAS-compatible input",exported.bytes===Buffer.byteLength(inputRaw)&&exported.sha256===D(inputRaw)&&decoded&&D(Buffer.from(decoded.manifestBytes))===meta.plan.manifestSha256&&codec.gitObject("commit",decoded.candidateCommitBytes)===meta.plan.candidateHead&&exported.releaseAuthorized===false);
+  ok("private input exporter refuses existing destination and capsule or repo output",fail(()=>exportW5PrivateStageInput(source,capsuleDir,meta.operationSeal,inputFile))&&fail(()=>exportW5PrivateStageInput(source,capsuleDir,meta.operationSeal,path.join(capsuleDir,"extra.json"))));
+  ok("private input decoder refuses changed bytes, noncanonical base64, unauthorized plan or release claim",!decodeInput(JSON.stringify({...input,manifestBase64:"A"+input.manifestBase64.slice(1)}))&&!decodeInput(JSON.stringify({...input,candidateCommitBase64:input.candidateCommitBase64+"\n"}))&&!decodeInput(inputRaw,D("wrong operation"))&&!decodeInput(JSON.stringify({...input,releaseAuthorized:true})));
+  live=false;ok("private input revoked before use",!decodeInput());live=true;
   const capfile=n=>path.join(capsuleDir,n),replace=(n,mutate)=>{const original=fs.readFileSync(capfile(n));try{fs.writeFileSync(capfile(n),mutate(original));return fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal));}finally{fs.writeFileSync(capfile(n),original);}};
   ok("receiver refuses tampered manifest or bundle bytes",replace("manifest.json",b=>Buffer.concat([b,Buffer.from(" ")]))&&replace("candidate.bundle",b=>Buffer.concat([b,Buffer.from("x")])));
   ok("receiver refuses unapproved commit and release claims",replace("capsule.json",b=>JSON.stringify({...JSON.parse(b),releaseAuthorized:true}))&&replace("capsule.json",b=>JSON.stringify({...JSON.parse(b),plan:{...meta.plan,candidateHead:before}})));
@@ -355,5 +379,5 @@ function testLocalMigrationCAS(repo,report){
   return {status:"W5_ACTUAL_LOCAL_GIT_CAS_PASS_NOT_PRODUCTION",pinnedMain:before,manifestSha256,fullReportSha256:compact.sourceReportSha256,compactManifestBytes:cap.manifestBytes,privateBundleBytes:cap.bundleBytes,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,moves:proof.moves,referenceEdits:proof.referenceEdits,documentsPatched:proof.editedDocuments,checks:checks.length,localPushAttempts:pushes,realProductionWrites:0,driveVerified:false,releaseAuthorized:false};
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-if(require.main===module){const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||extra.length||mode&&!["--prepare-private-capsule","--verify-private-capsule"].includes(mode)||mode&&!output||!mode&&output)throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):testLocalMigrationCAS(repo,report)));}}
-module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule,withVerifiedW5GitProtocolPublisher,withVerifiedW5NativeDispatch};
+if(require.main===module){const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||mode&&!["--prepare-private-capsule","--verify-private-capsule","--export-private-input"].includes(mode)||mode&&!output||!mode&&output||(mode==="--export-private-input"?extra.length!==1:extra.length!==0))throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL | REPO PRIVATE_CAPSULE_DIRECTORY --export-private-input EXPECTED_OPERATION_SEAL PRIVATE_OUTPUT (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else if(mode==="--export-private-input")console.log(JSON.stringify(exportW5PrivateStageInput(repo,file,output,extra[0])));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):testLocalMigrationCAS(repo,report)));}}
+module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule,withVerifiedW5GitProtocolPublisher,withVerifiedW5NativeDispatch,exportW5PrivateStageInput};
