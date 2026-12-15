@@ -197,6 +197,30 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
  }
  return {observe,rootCurrent,inspectFolder};
 }
+
+/* Main-bound live reader for the author transaction. A post-write readback
+ * must not use the pre-write catalog's ID/version/head filter. Reuse the
+ * same exact root, ancestry, complete sibling and byte verification, but
+ * observe the live destination independently. No mutation API here.
+ */
+function createV6WorkspaceAuthorLiveReader(S,io,root,i){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),sp={path:i?.path,profile:i?.profile,mime:i?.mime},norm=x=>x.normalize("NFC").toLowerCase();
+ const live=()=>!!i&&i.repository==="Secileya/Novel"&&i.ref==="main"&&typeof io.scopeCurrent==="function"&&io.scopeCurrent(i)===true&&io.mainRefCurrent?.()===true&&io.readApproved?.(i)===true;
+ const parentReader=createV6WorkspaceQueueReader(io,{workspaceRoot:root},live);
+ function parent(path){if(path!==i.path||!live()||!parentReader.rootCurrent())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE");const p=parentReader.inspectFolder(path);if(!p.complete||p.parentId!==i.drive?.parentId)throw Error("WORKSPACE_AUTHOR_LIVE_PARENT_CHANGED");return p.parentId;}
+ function childrenByNames(k,names){
+  if(k!==parent(i.path))throw Error("WORKSPACE_AUTHOR_LIVE_PARENT_CHANGED");
+  const q=io.list(k);
+  if(q?.complete!==true||!Array.isArray(q.items)||q.items.some(m=>typeof m.name!=="string"||typeof m.id!=="string")||new Set(q.items.map(x=>x.id)).size!==q.items.length)return {complete:false,items:[]};
+  const matches=q.items.filter(x=>names.some(n=>norm(n)===norm(x.name)));
+  if(matches.some(x=>!names.includes(x.name)))throw Error("WORKSPACE_AUTHOR_LIVE_COLLISION");
+  return {complete:true,items:matches};
+ }
+ const bridge=createV6WorkspaceReadBridge({git:io.git,placement:{verifyReadParent:parent,childrenByNames},privateIO:{meta:io.meta,privateOwnerOnly:io.ownerOnly,readSource:(m,rep,cap)=>{if(!live()||!io.ownerOnly(m.id)||io.derived(m.id,m)||parent(i.path)!==m.parents[0])throw Error("WORKSPACE_AUTHOR_LIVE_SOURCE");return io.readSource(m,rep,cap);}},isDerived:k=>io.derived(k,io.meta(k)),maxBytes:io.maxBytes,digestBytes:io.digestBytes});
+ function read(j,side){if(!eq(j,i)||!live())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE");const o=bridge[side](sp);if(!live()||!parentReader.rootCurrent())throw Error("WORKSPACE_AUTHOR_LIVE_SCOPE_CHANGED");return o;}
+ return {readDrive:j=>read(j,"drive"),readGit:j=>read(j,"git")};
+}
+
 function novelV6WorkspaceQueueContext_(operation,approve=false){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",A="NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT",raw=p.getProperty(C),ir=p.getProperty(I),gr=p.getProperty(G),token=p.getProperty(T),ar=p.getProperty(A),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
  if(!raw||!ir||!gr||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_QUEUE_SETUP_REQUIRED");
@@ -261,7 +285,7 @@ function testV6WorkspaceQueueReader(){
  function fixture(){
   const path="小說/Test/a.txt",catalog={gitCommit:sha("a"),workspaceRoot:{myDriveId:"root",workspaceId:"ws",writeRootId:"novels"}},r={path,profile:"DOC_TEXT_V1",mime:"text/plain",drive:{id:"doc",version:"1",name:"a",parentId:"parent"},git:{blob:sha("b"),mode:"100644",bytes:1}},own={ownedByMe:true,shared:false,trashed:false},mk=(id,name,parent,mime=F)=>({...own,id,name,mime,parents:parent?[parent]:[],version:"1",canDownload:true}),f={approved:true,readDrive:0,readGit:0,head:catalog.gitCommit,entry:{commit:catalog.gitCommit,path,blob:sha("b"),mode:"100644",bytes:1},incomplete:false,deny:"",derived:"",objects:{root:mk("root","My Drive",null),ws:mk("ws","Novel_小說工作區","root"),novels:mk("novels","小說","ws"),parent:mk("parent","Test","novels"),doc:mk("doc","a","parent",DOC)}};
   const io={meta:k=>({...f.objects[k]}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>k===f.derived||!!m.appProperties?.novelV6Writer,list:k=>({complete:!f.incomplete,items:Object.values(f.objects).filter(x=>x.parents[0]===k).map(x=>({...x}))}),maxBytes:100,digestBytes:db,readSource:m=>{f.readDrive++;return [97];},git:{head:()=>f.head,locate:()=>f.entry,capturePinnedSource:()=>({...f.entry,sha256:db([97])}),readPinnedGit:()=>{f.readGit++;return {entry:f.entry,bytes:[97]};},gitBlob:()=>sha("b")}};
-  f.reader=()=>createV6WorkspaceQueueReader(io,catalog,()=>f.approved);f.r=r;f.observe=()=>f.reader().observe(r);return f;
+  f.reader=()=>createV6WorkspaceQueueReader(io,catalog,()=>f.approved);f.io=io;f.catalog=catalog;f.r=r;f.observe=()=>f.reader().observe(r);return f;
  }
  let f=fixture(),o=f.observe();ok("actual bridge observes pinned raw export with owner-only complete ancestry",o.d.id==="doc"&&o.g.blob===sha("b")&&o.d.contentSha256===o.g.contentSha256&&f.readDrive===1&&f.readGit===1);
  for(const [n,change] of [["approval revoked",x=>x.approved=false],["workspace moved",x=>x.objects.ws.parents=["other"]],["ambiguous workspace root",x=>x.objects.other={...x.objects.ws,id:"other"}],["ambiguous novel root",x=>x.objects.other={...x.objects.novels,id:"other"}],["parent shared",x=>x.objects.parent.shared=true],["parent ACL changed",x=>x.deny="parent"],["source ACL changed",x=>x.deny="doc"],["source version changed",x=>x.objects.doc.version="2"],["source moved",x=>x.objects.doc.parents=["other"]],["source technical tag",x=>x.objects.doc.appProperties={novelV6Writer:"other"}],["Git blob changed",x=>x.entry.blob=sha("c")],["Git head changed",x=>x.head=sha("e")],["list incomplete",x=>x.incomplete=true],["case-folded sibling collision",x=>x.objects.dup={...x.objects.doc,id:"dup",name:"A"}]]){
@@ -271,5 +295,14 @@ function testV6WorkspaceQueueReader(){
  f.objects.foreign={...f.objects.parent,id:"foreign",name:"child",parents:["parent"]};ok("live folder probe reports casefold collision",f.reader().inspectFolder("小說/Test/Child").matches[0].id==="foreign");
  f.deny="parent";ok("live folder probe rejects parent ACL",fails(()=>f.reader().inspectFolder("小說/Test/Child")));
  f=fixture();delete f.objects.doc;f.r.drive=null;f.r.existingParentId="parent";o=f.observe();ok("proven empty existing parent yields absent without source read",o.d.state==="ABSENT"&&f.readDrive===0&&f.readGit===1);
+ f=fixture();o=f.observe();const {bytes:dbits,...drive}=o.d,{bytes:gbits,...git}=o.g,i={repository:"Secileya/Novel",ref:"main",path:f.r.path,profile:f.r.profile,mime:f.r.mime,drive,git},live=()=>createV6WorkspaceAuthorLiveReader(NovelV5Store,{...f.io,scopeCurrent:()=>f.approved,readApproved:()=>f.approved,mainRefCurrent:()=>f.main!==false},f.catalog.workspaceRoot,i);
+ f.objects.doc.version="2";f.head=sha("e");f.entry.commit=f.head;
+ ok("author live reader observes new revision and head, not stale census",live().readDrive(i).version==="2"&&live().readGit(i).commit===sha("e"));
+ f.objects.doc.appProperties={workspaceV6Writer:"writer",workspaceV6Create:"intent"};ok("editable author create marker not excluded",live().readDrive(i).id==="doc");
+ f.objects.doc.appProperties={novelV6Writer:"fixture"};ok("technical derivative still refused",fails(()=>live().readDrive(i)));delete f.objects.doc.appProperties;
+ f.main=false;ok("non-main transport rejected",fails(()=>live().readGit(i)));f.main=true;
+ f.deny="parent";ok("changed parent ACL holds live readback",fails(()=>live().readDrive(i)));f.deny="";
+ f.objects.dup={...f.objects.doc,id:"dup",name:"A"};ok("live readback detects same-name casefold race",fails(()=>live().readDrive(i)));delete f.objects.dup;
+ f.approved=false;ok("revoked private read blocks live recovery",fails(()=>live().readDrive(i)));
  return a;
 }
