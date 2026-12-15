@@ -115,16 +115,19 @@ function testV6WorkspaceDispatchPreview(S){
  runV6WorkspaceQueue(S,f.io);
  ok("pending readback latches ordinary observation",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_IDLE"&&qrow().baseline.contentSha256===ix.baseline.contentSha256);
  const beforePromotion=qrow();f.io.observe=()=>({d:{...ix.drive,bytes:[9],contentSha256:db([9])},g:{...dst,bytes:[2]}});
- ok("new author edit blocks baseline promotion",promote().held===1&&C(qrow())===C(beforePromotion));
- f.io.observe=()=>({d:{...ix.drive,bytes:[2]},g:{...dst,bytes:[2]}});
+ ok("changed bytes under same Drive version block baseline promotion",promote().held===1&&C(qrow())===C(beforePromotion));
+ f.c.revision++;f.c.rows[ix.rowKey]={...f.c.rows[ix.rowKey],drive:{...f.c.rows[ix.rowKey].drive,version:"3"}};
+ f.io.observe=()=>({d:{...ix.drive,version:"3",bytes:[9],contentSha256:db([9])},g:{...dst,bytes:[2]}});
+ runV6WorkspaceQueue(S,f.io);
  const originalHead=f.io.setHead;let crash=true;
  f.io.setHead=(k,v)=>{if(crash&&k==="v6_workspace_author_writer")throw Error("promotion crash");originalHead(k,v);};
  try{promote();}catch(e){if(e.message!=="promotion crash")throw e;}
- ok("queue marker survives crash before author settlement",qrow().authorPromotion?.operationKey===ix.key&&ar().phase==="READBACK");
+ ok("historical baseline and later edit requeue survive crash before author settlement",qrow().authorPromotion?.operationKey===ix.key&&qrow().status==="QUEUED"&&qrow().baseline.contentSha256===db([2])&&ar().phase==="READBACK");
  crash=false;f.io.setHead=originalHead;
  ok("restart settles previously written promotion once",promote().promoted===1&&ar().phase==="PROMOTED"&&qrow().baseline.gitBlob===dst.blob);
  ok("promoted operation no longer latches queue",!v6WorkspaceAuthorOutstanding(S,f.io).has(ix.rowKey)&&promote().promoted===0);
- f.c.revision++;f.c.rows[ix.rowKey]={...f.c.rows[ix.rowKey],drive:{...f.c.rows[ix.rowKey].drive,version:"3"}};
+ runV6WorkspaceQueue(S,f.io);ok("later author edit compared against verified historical baseline",qrow().status==="ACTION_CANDIDATE"&&qrow().lastObservation.action==="D2G_UPDATE_CANDIDATE"&&qrow().baseline.contentSha256===db([2]));
+ f.c.revision++;f.c.rows[ix.rowKey]={...f.c.rows[ix.rowKey],drive:{...f.c.rows[ix.rowKey].drive,version:"4"}};
  runV6WorkspaceQueue(S,f.io);ok("new census retains promotion lineage",qrow().authorPromotion.operationKey===ix.key);
  f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
@@ -303,6 +306,8 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
    const i=row.intent,b=row.baselineCandidate,p=row.proof,r=qs.loadKeys([k])?.state.rows[k],candidate=c.rows[k],rc=io.digest(C(["AUTHOR_TRANSACTION_PHASE",i?.key||null,"READBACK"]));
    const {key,...body}=i||{};
    if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!a.state.receipts[rc]||!eq(a.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
+   const {receiptSha256,...proofBody}=p;
+   if(receiptSha256!==io.digest(C(proofBody))){held++;continue;}
    const scope=v6WorkspaceDispatchRoute(S,io,c,{...r,candidate:{...candidate,profile:i.profile},lastObservation:{action:i.action}},grant);
    if(!scope.scopeMatched||scope.route!==i.route){held++;continue;}
    const d=i.route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:p.destination,g=i.route==="MAIN_GIT_WRITE_CANDIDATE"?p.destination:i.git;
@@ -316,8 +321,18 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
    }else{
     if(!eq(r.baseline||null,i.baseline||null)||!guard()){held++;continue;}
     let n;try{n=v6WorkspaceQueueObservation(S,io,c,{...r,baseline:b},io.observe(c,candidate));}catch(e){if(e?.v5Deferred)return out("WORKSPACE_AUTHOR_PROMOTION_DEFERRED",{promoted,held});held++;continue;}
-    if(n.status!=="REPRESENTATION_EQUAL"||!eq(n.baseline,b)||!eq(n.lastObservation?.drive,d)||!n.lastObservation?.git||!eq(leaf(n.lastObservation.git),leaf(g))||!guard()){held++;continue;}
-    const next={...n,authorPromotion:marker};
+    const ld=n.lastObservation?.drive,lg=n.lastObservation?.git;
+    if(!ld||!lg||ld.state!=="PRESENT"||lg.state!=="PRESENT"||ld.id!==d.id||ld.parentId!==d.parentId||ld.name!==d.name||lg.mode!==g.mode||lg.mode!=="100644"||ld.profile!==d.profile||lg.profile!==g.profile||!guard()){held++;continue;}
+    const sameDrive=eq(ld,d),sameGit=eq(leaf(lg),leaf(g));
+    // A verified READBACK is the historical common ancestor even when a
+    // legitimate edit arrives before promotion. A stale/rewritten Git
+    // census or inconsistent bytes under the same Drive version is held.
+    const newer=(x,y)=>/^[0-9]{1,40}$/.test(x||"")&&/^[0-9]{1,40}$/.test(y||"")&&(x.length>y.length||x.length===y.length&&x>y);
+    if(!sameDrive&&!newer(ld.version,d.version)||!sameGit&&(lg.commit===g.commit||lg.blob===g.blob&&lg.contentSha256!==g.contentSha256||io.gitDescendsFrom?.(lg.commit,g.commit)!==true)){held++;continue;}
+    const exact=sameDrive&&sameGit;
+    if(exact&&(n.status!=="REPRESENTATION_EQUAL"||!eq(n.baseline,b))){held++;continue;}
+    if(!exact&&!["REPRESENTATION_EQUAL","ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(n.status)){held++;continue;}
+    const next=exact?{...n,authorPromotion:marker}:{...r,baseline:b,lastObservation:null,status:"QUEUED",reason:"AUTHOR_POST_READBACK_REOBSERVATION_REQUIRED",attempts:0,nextAt:io.now(),authorPromotion:marker};
     const h=qs.loadHeader();
     qs.transactionKeys(h.state.revision,[k],x=>{if(!eq(x.rows[k],r))throw Error("WORKSPACE_AUTHOR_PROMOTION_QUEUE_CAS");x.rows[k]=next;x.revision++;return x;});
     qptr=io.head(Q);
