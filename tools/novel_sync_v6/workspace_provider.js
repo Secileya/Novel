@@ -3453,13 +3453,13 @@ function runV6WorkspaceW5ManifestBoundGitStep(S,io,b,plan,expected){
 // Internal GAS bridge. No public entrypoint and no transport fallback.
 // The caller must hold the ScriptLock and already have independently
 // constructed phase authority plus an actual expected-head CAS publisher.
-function novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,publisher,plan,expected){
+function novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,publisher,plan,expected,candidateCommitBytes=null){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",K="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),cfgRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),writer=ScriptApp.getScriptId(),runtimeCurrent=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)&&novelV6WorkspaceLocalPauseCurrent_(p);
  if(!publisher||typeof publisher.publishExactCAS!=="function"||typeof authority.head!=="function"||!runtimeCurrent()||!b||b.journalFolderId===b.folderId||!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId}))return {status:"WORKSPACE_W5_BOUND_TRANSPORT_REQUIRED",overall:"PARTIAL",productionWritesAuthorized:false,driveVerified:false};
  const storage=novelV5PrivateIO_(b.journalFolderId,b.writerId);
  return runV6WorkspaceW5ManifestBoundGitStep(S,{...authority,runtimeCurrent,digest:priv.digestText,lock:fn=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_BOUND_LOCK");return fn();},storage,manifestState:()=>({intent:read(J),descriptor:read(K)}),
   readManifest:(p,k,d,current)=>v6WorkspaceReadW5PrivateManifest(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,held:authority.held,current:()=>runtimeCurrent()&&current(),phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,descriptorCurrent:x=>S.canonical(x)===S.canonical(d)&&S.canonical(read(K))===S.canonical(d)&&current(),ownerOnly:priv.privateOwnerOnly},b,d,p,k),
-  proveExactManifest:(p,k,r,published,current)=>novelV6WorkspaceW5ExactManifestProof_(p,k,r,()=>runtimeCurrent()&&current(),published),
+  proveExactManifest:(p,k,r,published,current)=>novelV6WorkspaceW5ExactManifestProof_(p,k,r,()=>runtimeCurrent()&&current(),published,published?null:candidateCommitBytes),
   publishExactCAS:(old,next,k,guard)=>publisher.publishExactCAS(old,next,k,()=>runtimeCurrent()&&guard())},b,plan,expected);
 }
 // Cross-runtime handoff. The script owns the single durable dispatch.
@@ -3534,6 +3534,18 @@ function novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected){
   return !!v6WorkspaceReadW5PrivateManifest(S,{...priv,digest,decode:v6StrictUtf8,held:authority.held,current,phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,descriptorCurrent:x=>current()&&S.canonical(x)===S.canonical(d),ownerOnly:priv.privateOwnerOnly},b,d,plan,key);
  }
  return createV6WorkspaceW5Dispatch(S,{...authority,digest,runtimeCurrent,pending:()=>store.load()?.state.rows[key]||null,manifestDescriptor:()=>read(M),verifyManifest,record:()=>read(K),save:x=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_DISPATCH_CONTROL");const raw=JSON.stringify(x);p.setProperty(K,raw);if(p.getProperty(K)!==raw)throw Error("WORKSPACE_W5_DISPATCH_PROPERTY_READBACK");}},plan,expected);
+}
+// Prepare only a dispatch ticket via the existing exact proof transaction.
+// No native send in Apps Script. Candidate raw commit bytes are verified
+// against the approved Git OID and independently reconstructed full tree.
+function novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,challengeHash,candidateCommitBytes){
+ const dispatch=novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected);let result=null;
+ const tx=novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,{publishExactCAS:(old,next,key,guard)=>{
+  if(old!==plan.baselineHead||next!==plan.candidateHead||key!==expected.operationSeal)throw Error("WORKSPACE_W5_DISPATCH_SCOPE");
+  result=dispatch.issue(challengeHash,guard);
+  if(result.status!=="WORKSPACE_W5_DISPATCH_ISSUED")throw Error("WORKSPACE_W5_DISPATCH_REVIEW");
+ }},plan,expected,candidateCommitBytes);
+ return {status:result?.status||tx.status,transactionStatus:tx.status,ticket:result?.ticket||null,releaseAuthorized:false,gatePassed:false,driveVerified:false};
 }
 function testV6WorkspaceW5Dispatch(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:1,referenceEdits:1},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
@@ -3631,14 +3643,58 @@ function v6WorkspaceInspectW5GitReadback(S,io,plan,operationSeal){
 // Independently prove the *exact* approved dry-run manifest against both
 // provider-addressed trees. A count of changed navigation files is not
 // proof of the approved edits. This is read-only; it cannot grant W5.
+// Reconstruct Git's raw binary tree objects from a complete flattened
+// blob map. Sort by UTF-8 bytes, with a virtual slash for directory names,
+// not JS locale or UTF-16 order. Verify the original root too: omitted
+// empty trees, unsupported modes or lossy names must hold the proof.
+function v6WorkspaceW5GitTreeOid(io,rows){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),root=new Map(),byte=x=>Number.isInteger(x)&&x>=-128&&x<=255,signed=x=>(x&255)>127?(x&255)-256:x&255;
+ if(!(rows instanceof Map)||rows.size>100000||typeof io.gitObject!=="function"||typeof io.encode!=="function"||typeof io.decode!=="function")return null;
+ for(const [p,r] of rows){
+  if(typeof p!=="string"||!r||!H(r.sha)||!["100644","100755","120000"].includes(r.mode))return null;
+  const names=p.split("/");if(names.length>256||names.some(n=>!n||n==="."||n===".."||/[\\\x00-\x1f\x7f]/.test(n)))return null;
+  let node=root;
+  for(let i=0;i<names.length;i++){const n=names[i],last=i===names.length-1,old=node.get(n);
+   if(last){if(old!==undefined)return null;node.set(n,{sha:r.sha,mode:r.mode});}
+   else{if(old===undefined)node.set(n,new Map());else if(!(old instanceof Map))return null;node=node.get(n);}
+  }
+ }
+ function hash(node){
+  if(io.current()!==true)return null;
+  const entries=[];
+  for(const [name,value] of node){
+   const dir=value instanceof Map,sha=dir?hash(value):value.sha,mode=dir?"40000":value.mode,nb=io.encode(name);
+   if(!H(sha)||!Array.isArray(nb)||!nb.length||nb.some(x=>!byte(x)||(x&255)===0)||io.decode(nb)!==name)return null;
+   const sort=nb.map(x=>x&255);if(dir)sort.push(47);
+   entries.push({mode,nb,sha,sort});
+  }
+  entries.sort((a,b)=>{for(let i=0;i<Math.min(a.sort.length,b.sort.length);i++)if(a.sort[i]!==b.sort[i])return a.sort[i]-b.sort[i];return a.sort.length-b.sort.length;});
+  const raw=[];for(const e of entries){for(const b of io.encode(e.mode+" "))raw.push(signed(b));for(const b of e.nb)raw.push(signed(b));raw.push(0);for(let i=0;i<40;i+=2)raw.push(signed(parseInt(e.sha.slice(i,i+2),16)));}
+  const sha=io.gitObject("tree",raw);return H(sha)?sha:null;
+ }
+ return hash(root);
+}
+function v6WorkspaceW5UnpublishedCommit(io,plan,bytes){
+ if(!Array.isArray(bytes)||!bytes.length||bytes.length>65536||bytes.some(x=>!Number.isInteger(x)||x< -128||x>255)||typeof io.gitObject!=="function"||io.gitObject("commit",bytes)!==plan.candidateHead)return false;
+ const text=io.decode(bytes),encoded=io.encode(text);
+ if(typeof text!=="string"||!Array.isArray(encoded)||encoded.length!==bytes.length||encoded.some((x,i)=>(x&255)!==(bytes[i]&255)))return false;
+ const end=text.indexOf("\n\n");if(end<0)return false;
+ const headers=text.slice(0,end).split("\n");
+ // The capsule generator uses unsigned, single-parent commit-tree.
+ // Unsupported headers are held, not silently interpreted.
+ return headers.length===4&&headers[0]==="tree "+plan.candidateTree&&headers[1]==="parent "+plan.baselineHead&&/^author [^\n]+ <[^\n]+> \d+ [+-]\d{4}$/.test(headers[2])&&/^committer [^\n]+ <[^\n]+> \d+ [+-]\d{4}$/.test(headers[3]);
+}
 function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,published){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),eq=(a,b)=>C(a)===C(b),pathOK=x=>typeof x==="string"&&x.length>0&&x.split("/").every(k=>k&&k!=="."&&k!==".."&&!/[\\\x00-\x1f\x7f]/.test(k));
  if(!plan||!report||report.schema!==2||report.ref!==plan.baselineHead||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false||report.scan?.mode!=="FULL"||!Array.isArray(report.scan.skipped)||report.scan.skipped.length||report.scan.documentsAudited!==report.scan.textCandidates||!Array.isArray(report.plan.holds)||report.plan.holds.length||!Array.isArray(report.plan.collisions)||report.plan.collisions.length||!Array.isArray(report.plan.moves)||!Array.isArray(report.manifest.moves)||!Array.isArray(report.review?.patches)||!H(plan.manifestSha256)||io.digest(JSON.stringify(report))!==plan.manifestSha256||io.digest(C(plan))!==operationSeal||io.current()!==true)return null;
  if(plan.repository!=="Secileya/Novel"||plan.ref!=="main"||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.schema!==1||![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.rollbackTree!==plan.originalTree||plan.candidateTree===plan.originalTree||!Number.isSafeInteger(plan.moves)||plan.moves<1||!Number.isSafeInteger(plan.referenceEdits)||plan.referenceEdits<0)return null;
  const head=()=>{const r=io.get("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"?r.object.sha:null;},want=published===true?plan.candidateHead:plan.baselineHead;
  if(head()!==want)return null;
- const base=io.get("/git/commits/"+plan.baselineHead),next=io.get("/git/commits/"+plan.candidateHead);
- if(base?.sha!==plan.baselineHead||base.tree?.sha!==plan.originalTree||next?.sha!==plan.candidateHead||next.tree?.sha!==plan.candidateTree||!Array.isArray(next.parents)||next.parents.length!==1||next.parents[0].sha!==plan.baselineHead)return null;
+ const unpublished=published!==true&&io.candidateCommitBytes!==undefined&&io.candidateCommitBytes!==null;
+ const base=io.get("/git/commits/"+plan.baselineHead);
+ if(base?.sha!==plan.baselineHead||base.tree?.sha!==plan.originalTree)return null;
+ if(unpublished){if(!v6WorkspaceW5UnpublishedCommit(io,plan,io.candidateCommitBytes))return null;}
+ else{const next=io.get("/git/commits/"+plan.candidateHead);if(next?.sha!==plan.candidateHead||next.tree?.sha!==plan.candidateTree||!Array.isArray(next.parents)||next.parents.length!==1||next.parents[0].sha!==plan.baselineHead)return null;}
  function tree(sha){
   const r=io.get("/git/trees/"+sha+"?recursive=1");if(r?.sha!==sha||r.truncated!==false||!Array.isArray(r.tree)||r.tree.length>100000)return null;
   const m=new Map(),seen=new Set();for(const e of r.tree){if(!pathOK(e.path)||seen.has(e.path)||!G(e.sha))return null;seen.add(e.path);
@@ -3647,7 +3703,8 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
    m.set(e.path,{mode:e.mode,sha:e.sha,size:e.size});
   }return m;
  }
- const before=tree(plan.originalTree),after=tree(plan.candidateTree);if(!before||!after||before.size!==report.files||after.size!==before.size)return null;
+ const before=tree(plan.originalTree),after=unpublished?null:tree(plan.candidateTree);
+ if(!before||before.size!==report.files||!unpublished&&(!after||after.size!==before.size)||unpublished&&v6WorkspaceW5GitTreeOid(io,before)!==plan.originalTree)return null;
  const expected=new Map(before),moves=[],archive=p=>p.startsWith("小說/")&&p.includes("/Drive原生來源封存/")?["SOURCE_ARCHIVE","archive/novel-source-preservation/"]:p.startsWith("小說/00_總索引與交接/Drive回補與圖像核驗/")&&/\/(?:同步維護原件|核驗清冊)\//.test(p)?["SYNC_EVIDENCE","archive/novel-sync-evidence/"]:null;
  for(const [from,r] of before){const a=archive(from);if(!a)continue;if(!["100644","100755"].includes(r.mode))return null;
   const to=a[1]+from.slice("小說/".length);if(before.has(to)||expected.has(to))return null;
@@ -3679,12 +3736,12 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
   const b=io.encode(revised),sha=io.gitBlob(b);if(!Array.isArray(b)||!G(sha)||io.digestBytes(b)!==p.afterDigest)return null;
   expected.set(p.path,{mode:r.mode,sha,size:b.length});patched.add(p.path);documents++;edits+=p.edits.length;
  }
- if(edits!==plan.referenceEdits||expected.size!==after.size||[...expected].some(([k,r])=>!eq(after.get(k),r))||head()!==want||io.current()!==true)return null;
- return {...plan,verified:true,parent:plan.baselineHead,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true,manifestExactVerified:true,commit:plan.candidateHead,tree:plan.candidateTree,files:after.size,changedDocuments:documents,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+ if(edits!==plan.referenceEdits||expected.size!==before.size||(!unpublished&&(expected.size!==after.size||[...expected].some(([k,r])=>!eq(after.get(k),r))))||(unpublished&&v6WorkspaceW5GitTreeOid(io,expected)!==plan.candidateTree)||head()!==want||io.current()!==true)return null;
+ return {...plan,verified:true,parent:plan.baselineHead,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true,manifestExactVerified:true,commit:plan.candidateHead,tree:plan.candidateTree,files:expected.size,changedDocuments:documents,driveVerified:false,gatePassed:false,releaseAuthorized:false};
 }
-function novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,published){
+function novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,published,candidateCommitBytes=null){
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes();
- try{return v6WorkspaceW5ExactManifestProof(NovelV5Store,{digest,current,get:nsGh_,readBlob:k=>{const r=nsGh_("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_W5_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},decode:v6StrictUtf8,encode,digestBytes:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b)),gitBlob:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode("blob "+b.length+"\0").concat(b)))},plan,operationSeal,report,published);}catch(e){if(e?.v5Deferred)throw e;return null;}
+ try{return v6WorkspaceW5ExactManifestProof(NovelV5Store,{digest,current,get:nsGh_,readBlob:k=>{const r=nsGh_("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_W5_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},decode:v6StrictUtf8,encode,candidateCommitBytes,digestBytes:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b)),gitBlob:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode("blob "+b.length+"\0").concat(b))),gitObject:(type,b)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(type+" "+b.length+"\0").concat(b)))},plan,operationSeal,report,published);}catch(e){if(e?.v5Deferred)throw e;return null;}
 }
 
 // Read the exact approved execution manifest from the existing owner-only
