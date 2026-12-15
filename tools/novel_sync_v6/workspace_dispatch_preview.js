@@ -91,20 +91,26 @@ function testV6WorkspaceDispatchPreview(S){
  ok("same admission does not re-read or rewrite",author().status==="WORKSPACE_AUTHOR_ADMISSION_IDLE");
  const before=ar();f.grantActive=false;ok("revoked main grant does not erase admission",author().status==="WORKSPACE_AUTHOR_ADMISSION_SCOPE_REQUIRED"&&C(ar())===C(before));f.grantActive=true;
  const ix=ar().intent,cp=x=>JSON.parse(JSON.stringify(x));let row=cp(ar()),release=false,scope=true,dispatches=0,observed={drive:ix.drive,git:ix.git},proof=null,lose=false;
+ const durable=()=>buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>scope},f.c.binding,f.c.policyPin);
  const w={verified:true,operationKey:ix.key,driveSha256:ix.drive.contentSha256,gitSha256:ix.git.contentSha256,receiptSha256:digest("private snapshots"),nativeEvidenceSha256:digest("native")},plan={operationKey:ix.key,capability:"GIT_EXPECTED_HEAD_CAS",sha256:digest("preflight"),expectedDestination:ix.git};
- const tx={lock:fn=>fn(),digest,read:()=>cp(row),write:(k,old,n)=>{if(C(old)!==C(row))throw Error("cas");row=cp(n);},scopeCurrent:()=>scope,releaseCurrent:()=>release,observe:()=>cp(observed),preserve:()=>w,verifyPreserved:()=>w,provider:{repository:"Secileya/Novel",ref:"main",capability:plan.capability,preflight:()=>plan,verify:()=>proof,dispatch:()=>{if(row.phase!=="PENDING")throw Error("pending first");dispatches++;if(lose)throw Error("lost response");}}};
- const step=()=>advanceV6WorkspaceAuthorTransaction(S,tx,ix.rowKey);
+ const tx={digest,scopeCurrent:()=>scope,releaseCurrent:()=>release,observe:()=>cp(observed),preserve:()=>w,verifyPreserved:()=>w,provider:{repository:"Secileya/Novel",ref:"main",capability:plan.capability,preflight:()=>plan,verify:()=>proof,dispatch:()=>{if(ar().phase!=="PENDING")throw Error("pending first");dispatches++;if(lose)throw Error("lost response");}}};
+ const step=()=>{if(!scope)return {status:"AUTHOR_TRANSACTION_HELD"};const result=advanceV6WorkspaceAuthorTransaction(S,{...tx,...durable()},ix.rowKey);row=ar();return result;};
  ok("scope grant is never release authority",step().status==="AUTHOR_TRANSACTION_HELD"&&row.phase==="ADMITTED"&&!dispatches);
  release=true;tx.provider.ref="validation/novel-v6-workspace-test";ok("author bytes cannot target validation ref",step().status==="AUTHOR_TRANSACTION_HELD"&&!dispatches);tx.provider.ref="main";
  tx.provider.capability="NON_FORCE_FAST_FORWARD";ok("fast forward is not exact expected-head CAS",step().status==="AUTHOR_TRANSACTION_HELD");tx.provider.capability=plan.capability;
  ok("private preservation and preflight precede pending",step().status==="AUTHOR_TRANSACTION_PREPARED"&&row.phase==="PREPARED"&&!dispatches);
  scope=false;ok("revocation after preparation blocks dispatch",step().status==="AUTHOR_TRANSACTION_HELD"&&!dispatches);scope=true;
  lose=true;try{step();}catch(e){if(e.message!=="lost response")throw e;}
- ok("lost response leaves durable pending and never blindly retries",row.phase==="PENDING"&&dispatches===1&&step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&dispatches===1);
+ ok("lost response leaves durable pending and never blindly retries",ar().phase==="PENDING"&&dispatches===1&&step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&dispatches===1);
  const dst={...ix.git,blob:sha("e"),commit:sha("f"),contentSha256:ix.drive.contentSha256};observed={drive:ix.drive,git:dst};ok("matching destination bytes alone are not proof",step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW");
  proof={verified:true,operationKey:ix.key,capability:plan.capability,receiptSha256:digest("readback"),destination:dst};
  ok("exact operation proof records baseline candidate",step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&row.phase==="READBACK"&&row.baselineCandidate.gitBlob===dst.blob&&dispatches===1);
  ok("readback is idempotent",step().status==="AUTHOR_TRANSACTION_ALREADY_READBACK"&&dispatches===1);
+ const stored=S.build(f.io,"v6_workspace_author_writer").load().state;
+ ok("all three transaction phases retain private immutable receipts",Object.values(stored.receipts).filter(x=>["PREPARED","PENDING","READBACK"].includes(x.phase)).length===3);
+ f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
+ ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
+ f=fixture();f.scope();f.step();f.change=true;ok("admission rejects changed live bytes without journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&!ar());
  return a;
 }
 
@@ -117,7 +123,7 @@ function v6WorkspaceAuthorIntent(S,io,c,r,plan,grant){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b);
  if(!r||!plan||!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||r.scopeReviewRequired||r.identityReviewRequired||r.candidate.missingFolders?.length||r.status!=="ACTION_CANDIDATE"||!v6WorkspaceDispatchScopeGrant(S,io,c,grant))return null;
  const o=r.lastObservation,z=plan.observation,route=v6WorkspaceDispatchRoute(S,io,c,r,grant);
- if(!o||!z||!route.scopeMatched||!["MAIN_GIT_WRITE_CANDIDATE","RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"].includes(route.route)||plan.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||plan.dispatchAllowed!==false||plan.productionWritesAuthorized!==false||plan.publicationAuthorized!==false||plan.grantPin!==grant.seal||plan.fingerprint!==r.fingerprint||plan.queueObservationDigest!==o.digest||plan.route!==route.route||plan.path!==r.path||plan.profile!==r.candidate.profile||!eq(plan.baseline,r.baseline||null)||!eq(z.drive,o.drive)||!eq(z.git,o.git)||z.action!==o.action||z.catalogRevision!==c.revision||o.git.commit!==c.gitCommit||plan.planPin!==io.digest(C([c.binding,c.policyPin,r.fingerprint,o.digest,r.baseline||null,grant.seal])))return null;
+ if(!o||!z||!route.scopeMatched||!["MAIN_GIT_WRITE_CANDIDATE","RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"].includes(route.route)||plan.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||plan.dispatchAllowed!==false||plan.productionWritesAuthorized!==false||plan.publicationAuthorized!==false||plan.grantPin!==grant.seal||plan.fingerprint!==r.fingerprint||plan.queueObservationDigest!==o.digest||plan.route!==route.route||plan.path!==r.path||plan.profile!==r.candidate.profile||!eq(plan.baseline,r.baseline||null)||!eq(z.drive,o.drive)||!eq(z.git,o.git)||z.action!==o.action||(!Number.isSafeInteger(z.catalogRevision)||z.catalogRevision>c.revision)||o.git.commit!==c.gitCommit||plan.planPin!==io.digest(C([c.binding,c.policyPin,r.fingerprint,o.digest,r.baseline||null,grant.seal])))return null;
  const clean=x=>{if(!x||Object.prototype.hasOwnProperty.call(x,"bytes")||!["PRESENT","ABSENT"].includes(x.state)||x.verified!==true||x.path!==r.path||x.profile!==r.candidate.profile||x.state==="PRESENT"&&!H(x.contentSha256))return false;return true;};
  if(!clean(o.drive)||!clean(o.git))return null;
  const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:c.binding,policyPin:c.policyPin,writerId:grant.writerId,scopeSeal:grant.seal,rowKey:r.key,path:r.path,profile:r.candidate.profile,route:route.route,action:o.action,queueFingerprint:r.fingerprint,observationDigest:o.digest,planPin:plan.planPin,drive:o.drive,git:o.git,baseline:r.baseline||null};
@@ -144,7 +150,7 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
    if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
    // Exact bytes are reread, not reconstructed from a previous hash.
    const observed=v6WorkspaceQueueObservation(S,io,c,r,io.observe(c,r.candidate));
-   if(observed.status!==r.status||!eq(observed.lastObservation,r.lastObservation)||!guard())return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held});
+   if(observed.status!==r.status||!observed.lastObservation||!eq(observed.lastObservation.drive,r.lastObservation.drive)||!eq(observed.lastObservation.git,r.lastObservation.git)||observed.lastObservation.action!==r.lastObservation.action||!guard())return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held});
    const row={phase:"ADMITTED",intent,productionWritesAuthorized:false,publicationAuthorized:false};
    if(rev===null){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,policyPin:c.policyPin,revision:0,rows:{[r.key]:row},receipts:{}}));rev=0;}
    else {const archive=old?io.digest(C(["AUTHOR_ADMISSION_HISTORY",old.intent.key])):r.key;store.transactionKeys(rev,[...new Set([r.key,archive])],s=>{if(!eq(s.rows[r.key]||null,old||null))throw Error("WORKSPACE_AUTHOR_ADMISSION_CAS");if(old){if(s.receipts[archive]&&!eq(s.receipts[archive],old))throw Error("WORKSPACE_AUTHOR_ADMISSION_HISTORY");s.receipts[archive]=old;}s.rows[r.key]=row;s.revision++;return s;});rev++;}
@@ -153,6 +159,36 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
   }
   return out(admitted?"WORKSPACE_AUTHOR_ADMISSION_RECORDED":"WORKSPACE_AUTHOR_ADMISSION_IDLE",{admitted,held});
  });
+}
+// The durable transaction adapter uses the same private admission journal.
+// Its current() fence is independently supplied by the future runtime. Do
+// not bind it to the isolated journal or expose it to a trigger. No state
+// reset on policy/root change; explicit audited recovery must resolve it.
+function buildV6WorkspaceAuthorTransactionJournal(S,io,binding,policyPin){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),scope="v6_workspace_author_writer",store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!held||io.current()!==true)throw Error("WORKSPACE_AUTHOR_JOURNAL_CONTROL_CHANGED");io.setHead(k,v);}},scope);
+ let held=false;
+ function header(){
+  if(!held||!H(binding)||!H(policyPin)||io.current()!==true)throw Error("WORKSPACE_AUTHOR_JOURNAL_FENCE");
+  const x=store.loadHeader();if(!x||x.state.binding!==binding||x.state.policyPin!==policyPin)throw Error("WORKSPACE_AUTHOR_JOURNAL_SCOPE_REVIEW");return x;
+ }
+ function lock(fn){
+  if(held)throw Error("WORKSPACE_AUTHOR_JOURNAL_NESTED");
+  return io.lock(()=>store.withPinnedManifest(()=>{held=true;try{header();return fn();}finally{held=false;}}));
+ }
+ function read(k){
+  const h=header();if(!H(k))throw Error("WORKSPACE_AUTHOR_JOURNAL_KEY");const x=store.loadKeys([k]);if(x.state.revision!==h.state.revision)throw Error("WORKSPACE_AUTHOR_JOURNAL_CAS");return x.state.rows[k]||null;
+ }
+ function write(k,old,next){
+  const h=header(),edges={ADMITTED:"PREPARED",PREPARED:"PENDING",PENDING:"READBACK"};
+  if(!old||!next||edges[old.phase]!==next.phase||C(read(k))!==C(old)||C(old.intent)!==C(next.intent)||old.intent.rowKey!==k||next.productionWritesAuthorized!==false||next.publicationAuthorized!==false)throw Error("WORKSPACE_AUTHOR_JOURNAL_TRANSITION");
+  // A receipt key is separate from the path row; retain every transition
+  // even when the row later advances. The receipt includes no source bytes.
+  const receipt=io.digest(C(["AUTHOR_TRANSACTION_PHASE",old.intent.key,next.phase]));
+  if(!H(receipt)||receipt===k)throw Error("WORKSPACE_AUTHOR_JOURNAL_RECEIPT_KEY");
+  store.transactionKeys(h.state.revision,[k,receipt],s=>{if(C(s.rows[k])!==C(old)||s.receipts[receipt]&&C(s.receipts[receipt])!==C(next))throw Error("WORKSPACE_AUTHOR_JOURNAL_CAS");s.rows[k]=next;s.receipts[receipt]=next;s.revision++;return s;});
+  const z=store.loadKeys([k,receipt]);if(C(z.state.rows[k])!==C(next)||C(z.state.receipts[receipt])!==C(next))throw Error("WORKSPACE_AUTHOR_JOURNAL_READBACK");
+ }
+ return {lock,read,write};
 }
 // Provider-neutral state machine for future main-bound adapters. The gate
 // check is external, independent of the scope grant; no GAS callsite supplies
