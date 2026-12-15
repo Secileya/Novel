@@ -73,13 +73,18 @@ function createV6WorkspaceNativeWitness(S,io,b){
   if(!header||header.state.binding!==seal||!r||r.state.revision!==header.state.revision||C(r.ptr)!==C(ptr)||C(storage.head(scope))!==C(ptr))return null;
   return {row:r.state.rows[key]||null,stable:()=>C(storage.head(scope))===C(ptr)&&C(storage.head(scope+"_binding"))===C(p)};
  }
- function verify(spec,source){
-  if(!io.held()||!b?.native||!b?.evidence||!b?.transfer||!id(source?.id)||!ver(source.version)||source.state!=="PRESENT"||!H(source.contentSha256)||source.path!==spec.path||!["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(spec.profile)||source.profile!==spec.profile||!io.current(source,spec))return hold("NATIVE_SOURCE_NOT_CURRENT");
+ function verify(spec,source,expectedArchiveSha256=null){
+  const archived=expectedArchiveSha256!==null,authorized=()=>io.held()&&(archived?H(expectedArchiveSha256)&&io.archiveCurrent?.(source,spec)===true:io.current(source,spec)===true);
+  if(!authorized()||!b?.native||!b?.evidence||!b?.transfer||!id(source?.id)||!ver(source.version)||source.state!=="PRESENT"||!H(source.contentSha256)||source.path!==spec.path||!["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(spec.profile)||source.profile!==spec.profile)return hold("NATIVE_SOURCE_NOT_CURRENT");
   const n=b.native,e=b.evidence,t=b.transfer;
   if(![n,e,t].every(x=>x.scope==="PRIVATE_ISOLATED"&&x.approved===true&&x.writerId===n.writerId&&x.rootId===n.rootId&&io.checkBinding(x))||new Set([n.folderId,e.folderId,t.folderId,n.journalFolderId,e.journalFolderId,t.journalFolderId,n.rootId]).size!==7)return hold("NATIVE_BINDINGS");
-  const m=io.meta(source.id),doc=io.document(source.id);
-  if(m?.id!==source.id||m.version!==source.version||m.mime!==DOC||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||C(m.parents)!==C([source.parentId])||!io.ownerOnly(m.id)||doc.documentId!==source.id)return hold("NATIVE_SOURCE_IDENTITY");
-  const structure=inspectV6NativeDocument(doc,io.digestText),manifest=v6NativeEvidencePlan(doc),key=io.digestText(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,source.id,source.version]));
+  const m=archived?null:io.meta(source.id);
+  if(!archived&&(m?.id!==source.id||m.version!==source.version||m.mime!==DOC||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||C(m.parents)!==C([source.parentId])||!io.ownerOnly(m.id)))return hold("NATIVE_SOURCE_IDENTITY");
+  // Historical proof uses sealed old structure, never a new source export.
+  let view=archived?v6NativeReadingEvidenceView(S,{...io.evidenceStorage,...io,current:authorized},e,{sourceId:source.id,sourceVersion:source.version,captureImages:true},"OWNER"):null;
+  const doc=archived?view?.doc:io.document(source.id);
+  if(doc?.documentId!==source.id)return hold(archived?"NATIVE_ARCHIVE_STRUCTURE_REQUIRED":"NATIVE_SOURCE_IDENTITY");
+  const structure=inspectV6NativeDocument(doc,io.digestText),manifest=v6NativeEvidencePlan(doc,archived),key=io.digestText(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,source.id,source.version]));
   const q=readJournal(n,io.nativeStorage,"v6_native_copy",key),copy=q?.row;
   if(!copy||copy.key!==key||copy.phase!=="COPY_OBSERVED"||copy.sourceId!==source.id||copy.sourceVersion!==source.version||copy.sha256!==structure.sha256||!id(copy.objectId)||copy.objectId===source.id||copy.name!=="V6_NATIVE_"+key)return hold("NATIVE_COPY_RECEIPT_REQUIRED");
   const cm=io.meta(copy.objectId),exactCopy=x=>x?.id===copy.objectId&&x.name===copy.name&&x.version===copy.copyVersion&&x.mime===DOC&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&C(x.parents)===C([n.folderId])&&x.appProperties?.novelV6Writer===n.writerId&&x.appProperties?.novelV6Native===key;
@@ -88,7 +93,7 @@ function createV6WorkspaceNativeWitness(S,io,b){
   // Reuse the existing native reading evidence reader's sealed structure and
   // per-image bytes, signature and private object checks. No rendered-image
   // evidence is mislabelled as the original uploaded attachment bytes.
-  const view=v6NativeReadingEvidenceView(S,{...io.evidenceStorage,...io,current:()=>io.held()&&io.current(source,spec)},e,{sourceId:source.id,sourceVersion:source.version,captureImages:true},"OWNER");
+  if(!archived)view=v6NativeReadingEvidenceView(S,{...io.evidenceStorage,...io,current:authorized},e,{sourceId:source.id,sourceVersion:source.version,captureImages:true},"OWNER");
   if(view?.status!=="NATIVE_READING_EVIDENCE_RECHECKED"||inspectV6NativeDocument(view.doc,io.digestText).sha256!==structure.sha256||view.doc.revisionId!==doc.revisionId||manifest.unresolved.some(x=>!v6WorkspaceNativeLinkEvidence(doc,x))||manifest.images.some(x=>view.images[x.locator]?.status!=="PRIVATE_BYTES_RECHECKED")||structure.objects>0&&!manifest.images.length)return hold("NATIVE_STRUCTURE_OR_ATTACHMENT_REVIEW");
   // Revision index is evidence of the available API pages, not complete history.
   // Re-read every listed export; provider inaccessible revisions remain holds.
@@ -106,22 +111,24 @@ function createV6WorkspaceNativeWitness(S,io,b){
   if(!Array.isArray(ids)||ids.length>32||new Set(ids).size!==ids.length||!ids.every(id)||ri.sourceId!==source.id||ri.sourceVersion!==source.version||ri.providerHistoryMayBeIncomplete!==true||!Array.isArray(ri.revisions)||C(ri.revisions.map(x=>x.id))!==C(ids))return hold("NATIVE_REVISION_COVERAGE_REVIEW");
   for(const revision of ids){const x=evidence("REVISION_DOCX",revision);if(!x||x.r.summary?.revisionId!==revision||x.r.mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||x.r.summary?.binaryDiagnostic?.crcVerified!==true)return hold("NATIVE_REVISION_EXPORT_REQUIRED");}
   // Current DOCX export is separately staged by existing private transfer.
-  const docxRep=createV6FormatPolicy().planPrivate({...m,trashed:false}).representations?.find(r=>r.key==="NATIVE_DOCX");
+  const docxRep=createV6FormatPolicy().planPrivate(archived?{id:source.id,name:"archive",version:source.version,mime:DOC,trashed:false}:{...m,trashed:false}).representations?.find(r=>r.key==="NATIVE_DOCX");
   if(!docxRep)return hold("NATIVE_DOCX_PLAN");
   const transferKey=io.digestText(JSON.stringify([t.writerId,t.folderId,t.rootId,source.id,source.version,docxRep.key,docxRep.mime,docxRep.path]));
   if(!io.transferStorage.head("v6_transfer_journal")||!io.transferStorage.head("v6_transfer_binding"))return hold("NATIVE_DOCX_TRANSFER_REQUIRED");
   const trPtr=io.transferStorage.head("v6_transfer_journal"),trSeal=io.transferStorage.head("v6_transfer_binding"),trStable=()=>C(io.transferStorage.head("v6_transfer_journal"))===C(trPtr)&&C(io.transferStorage.head("v6_transfer_binding"))===C(trSeal);
   const tr=readV6TransferReceiptUnderLock(S,io.transferStorage,t,transferKey,io.held,io.checkBinding),obj=tr&&io.readPrivate(tr.objectId,t);
   if(!trStable()||!tr||tr.key!==transferKey||tr.path!==docxRep.path||!id(tr.objectId)||!H(tr.sha256)||!ver(tr.destinationVersion)||tr.status!=="PRIVATE_VERIFIED"||tr.sourceId!==source.id||tr.sourceVersion!==source.version||tr.representation!=="NATIVE_DOCX"||tr.mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||!obj||obj.meta?.id!==tr.objectId||obj.meta.version!==tr.destinationVersion||obj.meta.name!==tr.name||obj.meta.mime!==tr.mime||obj.meta.ownedByMe!==true||obj.meta.shared!==false||obj.meta.trashed!==false||obj.meta.driveId||C(obj.meta.parents)!==C([t.folderId])||obj.meta.appProperties?.novelV6Intent!==tr.key||obj.meta.appProperties?.novelV6Writer!==t.writerId||!io.ownerOnly(tr.objectId)||obj.bytes.length!==tr.bytes||io.digestBytes(obj.bytes)!==tr.sha256)return hold("NATIVE_DOCX_TRANSFER_REQUIRED");
-  const live=io.readDrive(spec);
-  if(live.id!==source.id||live.version!==source.version||live.contentSha256!==source.contentSha256||io.digestBytes(live.bytes)!==source.contentSha256||!q.stable()||!exactCopy(io.meta(copy.objectId))||!io.ownerOnly(copy.objectId)||!view.fresh()||!checks.every(f=>f())||!io.held()||!io.current(source,spec)||C(io.meta(source.id))!==C(m))return hold("NATIVE_WITNESS_STALE");
+  if(!archived){const live=io.readDrive(spec);
+   if(live.id!==source.id||live.version!==source.version||live.contentSha256!==source.contentSha256||io.digestBytes(live.bytes)!==source.contentSha256||C(io.meta(source.id))!==C(m))return hold("NATIVE_WITNESS_STALE");}
+  if(!q.stable()||!exactCopy(io.meta(copy.objectId))||!io.ownerOnly(copy.objectId)||!view.fresh()||!checks.every(f=>f())||!authorized())return hold("NATIVE_WITNESS_STALE");
   const coverage={nativeCopy:"EXACT_API_STRUCTURE_RECHECKED",renderedImages:manifest.images.length,renderedImageBytesVerified:true,originalUploadBytesVerified:false,originalUploadDisposition:manifest.images.length?"UNAVAILABLE_FROM_RENDERED_IMAGE_RECEIPTS_KEEP_ORIGINAL_REVIEW":"NO_IMAGE_LOCATORS_OBSERVED",listedRevisionExports:ids.length,revisionIndexApiPagesComplete:true,fullProviderHistoryVerified:false,revisionDisposition:"AVAILABLE_API_REVISIONS_ONLY"};
   const evidenceSha256=io.digestText(C({sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,coverage,copy:{key,sha256:copy.sha256,version:copy.copyVersion},structure:view.source.sha256,images:view.refs,revisions:refs,docx:{key:tr.key,sha256:tr.sha256,version:tr.destinationVersion}}));
   if(!H(evidenceSha256))throw Error("NATIVE_WITNESS_DIGEST");
-  const fresh=()=>io.held()&&io.current(source,spec)&&q.stable()&&trStable()&&exactCopy(io.meta(copy.objectId))&&io.ownerOnly(copy.objectId)&&view.fresh()&&checks.every(f=>f())&&(()=>{const x=io.meta(tr.objectId);return x?.id===tr.objectId&&x.version===tr.destinationVersion&&x.name===tr.name&&x.mime===tr.mime&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&C(x.parents)===C([t.folderId])&&x.appProperties?.novelV6Writer===t.writerId&&x.appProperties?.novelV6Intent===tr.key&&io.ownerOnly(tr.objectId);})();
-  return {verified:true,sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,evidenceSha256,nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,providerHistoryMayBeIncomplete:true,attachmentEvidence:"NATIVE_COPY_PLUS_RENDERED_IMAGE_BYTES_NOT_ORIGINAL_UPLOAD",coverage,originalUploadBytesVerified:false,fullProviderHistoryVerified:false,fresh};
+  if(archived&&evidenceSha256!==expectedArchiveSha256)return hold("NATIVE_ARCHIVE_RECEIPT_MISMATCH");
+  const fresh=()=>authorized()&&q.stable()&&trStable()&&exactCopy(io.meta(copy.objectId))&&io.ownerOnly(copy.objectId)&&view.fresh()&&checks.every(f=>f())&&(()=>{const x=io.meta(tr.objectId);return x?.id===tr.objectId&&x.version===tr.destinationVersion&&x.name===tr.name&&x.mime===tr.mime&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&C(x.parents)===C([t.folderId])&&x.appProperties?.novelV6Writer===t.writerId&&x.appProperties?.novelV6Intent===tr.key&&io.ownerOnly(tr.objectId);})();
+  return {verified:true,sourceId:source.id,sourceVersion:source.version,profile:spec.profile,exportSha256:source.contentSha256,evidenceSha256,nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,providerHistoryMayBeIncomplete:true,attachmentEvidence:"NATIVE_COPY_PLUS_RENDERED_IMAGE_BYTES_NOT_ORIGINAL_UPLOAD",coverage,originalUploadBytesVerified:false,fullProviderHistoryVerified:false,archived,liveSourceVerified:!archived,fresh};
  }
- return {verify};
+ return {verify:(spec,source)=>verify(spec,source),verifyArchived:(spec,source,expected)=>H(expected)?verify(spec,source,expected):hold("NATIVE_ARCHIVE_RECEIPT_REQUIRED")};
 }
 
 // Bounded same-ID text update. Supports exact literal plain-text projections;
@@ -425,7 +432,7 @@ function testV6WorkspaceNativeWitness(S){
  const meta=(k,name,mime,version,parent,appProperties={})=>({id:k,name,mime,version,parents:[parent],ownedByMe:true,shared:false,trashed:false,canCopy:true,canDownload:true,appProperties});
  const doc={documentId:"source",revisionId:"r1",title:"original",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"original",textStyle:{link:{url:"https://example.invalid/chapter"}}}},{inlineObjectElement:{inlineObjectId:"i"}},{textRun:{content:"\n"}}]}}]},inlineObjects:{i:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"https://lh3.googleusercontent.com/synthetic"}}}}}}}]};
  f.meta.set("source",meta("source","original",DOC,"7","sourceParent"));f.docs.set("source",doc);
- const io={held:()=>f.held,current:()=>f.allowed,checkBinding:()=>f.allowed,meta:k=>f.meta.has(k)?clone(f.meta.get(k)):null,document:k=>clone(f.docs.get(k)),ownerOnly:()=>true,digestText:digest,digestBytes:hash,readDrive:()=>({...source,version:f.meta.get("source").version,bytes:raw}),nativeStorage:ns,evidenceStorage:es,transferStorage:ts,readPrivate:k=>f.objects.has(k)?clone(f.objects.get(k)):null};
+ const io={held:()=>f.held,current:()=>f.allowed,archiveCurrent:()=>f.allowed,checkBinding:()=>f.allowed,meta:k=>f.meta.has(k)?clone(f.meta.get(k)):null,document:k=>clone(f.docs.get(k)),ownerOnly:()=>true,digestText:digest,digestBytes:hash,readDrive:()=>({...source,version:f.meta.get("source").version,bytes:raw}),nativeStorage:ns,evidenceStorage:es,transferStorage:ts,readPrivate:k=>f.objects.has(k)?clone(f.objects.get(k)):null};
  const common={...io,control:()=>({privateApproved:true,unclassifiedPrivateApproved:true,sourceParentId:"sourceParent",revision:1}),reserve:()=>{},allocateId:()=>"obj"+(++f.seq),createPrivate:(j,bytes,target)=>{const m=meta(j.objectId,j.name,j.mime,"1",target.folderId,{novelV6Writer:"writer",novelV6Intent:j.key});f.meta.set(j.objectId,m);f.objects.set(j.objectId,{meta:m,bytes:bytes.slice()});}};
  const nIO={...common,lock:nj.lock,get:nj.get,put:nj.put,canCopy:()=>true,find:()=>({complete:true,items:f.meta.has("copy")?[{id:"copy"}]:[]}),copy:(id,m)=>{f.meta.set("copy",meta("copy",m.name,DOC,"1",b.native.folderId,m.appProperties));f.docs.set("copy",{...clone(doc),documentId:"copy",revisionId:"copyRev"});}};
  let imageReads=0;const imageBytes=[137,80,78,71,13,10,26,10,0,0,0,0];
@@ -446,7 +453,14 @@ function testV6WorkspaceNativeWitness(S){
  const image=[...f.objects.values()].find(x=>x.meta.mime==="image/png");image.bytes[0]=0;ok("tampered image evidence blocks witness",!verify().verified);image.bytes[0]=137;
  f.objects.get(tr.objectId).bytes.push(0);ok("changed staged bytes rejected",!verify().verified);f.objects.get(tr.objectId).bytes.pop();
  f.meta.get("copy").version="2";ok("changed original copy rejected",!verify().verified);f.meta.get("copy").version="1";
- f.meta.get("source").version="8";ok("stale source rejected",!verify().verified);f.meta.get("source").version="7";
+ f.meta.get("source").version="8";ok("stale source rejected",!verify().verified);
+ const archive=()=>createV6WorkspaceNativeWitness(S,{...io,document:k=>{if(k==="source")throw Error("live document forbidden");return io.document(k);},readDrive:()=>{throw Error("live export forbidden");},meta:k=>{if(k==="source")throw Error("live metadata forbidden");return io.meta(k);}},b).verifyArchived(spec,source,witness.evidenceSha256);
+ const archived=archive();ok("archive uses exact old sealed copy and evidence without touching newer live source",archived.verified&&archived.archived&&!archived.liveSourceVerified&&archived.evidenceSha256===witness.evidenceSha256);
+ image.bytes[0]=0;ok("archived image bytes still verified after source change",!archive().verified);image.bytes[0]=137;
+ f.meta.get("copy").version="2";ok("archived native copy modification held",!archive().verified);f.meta.get("copy").version="1";
+ ok("archive requires actual previous evidence digest",!createV6WorkspaceNativeWitness(S,io,b).verifyArchived(spec,source,digest("unrelated")).verified);
+ f.allowed=false;ok("archive scope revocation stops readback",!archive().verified);f.allowed=true;
+ f.meta.get("source").version="7";
  f.allowed=false;ok("scope revoked",!verify().verified);
  return out;
 }
@@ -610,8 +624,11 @@ function createV6WorkspaceAuthorPreservation(S,io,versions){
  }
  function native(i,create){
   if(i.profile==="RAW_BYTES"||i.drive.state==="ABSENT")return null;
-  const w=create?io.nativePreservationWitness({path:i.path,profile:i.profile,mime:i.mime},i.drive):io.verifyArchivedNative(i);
+  const w=create?io.nativePreservationWitness?.({path:i.path,profile:i.profile,mime:i.mime},i.drive):io.verifyArchivedNative?.(i);
   if(w?.verified!==true||w.sourceId!==i.drive.id||w.sourceVersion!==i.drive.version||w.profile!==i.profile||w.exportSha256!==i.drive.contentSha256||w.nativeOriginalVerified!==true||w.structureVerified!==true||w.attachmentsVerified!==true||w.revisionCoverageDocumented!==true||!H(w.evidenceSha256))return false;
+  // Rendered images cannot substitute for original-upload provenance.
+  // No actual original-upload adapter is installed: any image locator holds.
+  if(w.coverage?.renderedImages!==0||w.coverage?.originalUploadDisposition!=="NO_IMAGE_LOCATORS_OBSERVED")return false;
   return w.evidenceSha256;
  }
  function preserve(i){
@@ -641,7 +658,7 @@ function testV6WorkspaceAuthorProviders(S){
   const store=S.build(storage,"v6_workspace_author_writer");store.transaction(null,()=>({schema:1,scope:"v6_workspace_author_writer",binding:i.binding,policyPin:i.policyPin,revision:0,rows:{[rowKey]:{phase:"ADMITTED",intent:i,productionWritesAuthorized:false,publicationAuthorized:false}},receipts:{}}));
   const journal=buildV6WorkspaceAuthorTransactionJournal(S,storage,i.binding,i.policyPin);
   const doc=()=>{const text=v6StrictUtf8(f.data);return {documentId:f.meta.id,revisionId:f.docRevision,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+text.length,paragraph:{elements:[{startIndex:1,endIndex:1+text.length,textRun:{content:text}}]}}]}}}]};};
-  const w=()=>({verified:true,sourceId:i.drive.id,sourceVersion:i.drive.version,profile,exportSha256:i.drive.contentSha256,evidenceSha256:digest("native"),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
+  const w=()=>({verified:true,sourceId:i.drive.id,sourceVersion:i.drive.version,profile,exportSha256:i.drive.contentSha256,evidenceSha256:digest("native"),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true,coverage:{renderedImages:0,originalUploadDisposition:"NO_IMAGE_LOCATORS_OBSERVED"}});
   const receipts=journal.operationReceipts(i),scopeCurrent=()=>f.scope,releaseCurrent=()=>f.release,pendingCurrent=(i,p)=>{const row=journal.read(i.rowKey);return row.phase==="PENDING"&&eq(row.preflight,p);};
   const priv={held:()=>f.held,checkBinding:()=>f.scope,digestText:digest,digestBytes:db,allocateId:()=>"saved"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.raw.get(k)||null,createPrivate:(j,bits,b)=>{if(f.raw.has(j.objectId))throw Error("duplicate");f.raw.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bits.slice()});}};
   // Immutable version receipts are stored in the author journal;
