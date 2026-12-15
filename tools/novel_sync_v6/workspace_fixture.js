@@ -379,7 +379,7 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
  if(!historical||!phaseKeys.every((k,n)=>historical.receipts[k]?.phase===["PREPARED","PENDING","READBACK","PROMOTED"][n]&&eq(historical.receipts[k].intent,i))||!eq(historical.receipts[marker.readbackReceiptKey],row.phase==="READBACK"?row:Object.fromEntries(Object.entries({...row,phase:"READBACK"}).filter(([k])=>k!=="promotion"))))return out("W4_LITERAL_AUTHOR_PHASE_RECEIPT_REVIEW");
  if(row.phase==="READBACK"){
   if(!qr||!eq(qr.candidate,qio.catalog().rows[key])||qr.scopeReviewRequired||qr.identityReviewRequired)return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
-  if(!eq(qr.authorPromotion,marker)){
+  if(!qr.authorPromotion||!eq(qr.authorPromotion,marker)){
    if(!eq(qr.baseline||null,i.baseline)||(!u?!!qr.authorPromotion:qr.authorPromotion?.operationKey!==u.priorOperationKey||!eq(qr.authorPromotion.baseline,i.baseline)))return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
    const n=v6WorkspaceQueueObservation(S,qio,qio.catalog(),{...qr,baseline},o);if(n.status!=="REPRESENTATION_EQUAL"||!eq(n.baseline,baseline))return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
    io.meter.measure("PROMOTION",()=>qs.transactionKeys(z.state.revision,[key],x=>{if(!eq(x.rows[key],qr))throw Error("W4_LITERAL_AUTHOR_PROMOTION_CAS");x.rows[key]={...n,authorPromotion:marker};x.revision++;return x;}));
