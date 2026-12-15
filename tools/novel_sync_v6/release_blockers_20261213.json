@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1 exact table cell patch and list acceptance, W3 full reference-role and mixed census exact local rollback; next general runtime isolated provider and active reference review",
-    "next": "U1/U2：W1既有矩形表格的exact Markdown/Docs projection、revision CAS同cell run文字更新、獨立index-space patch模擬與結構讀回已接合；巢狀/平層編號清單獨立六階段合成GAS候選已接合，原生副本、渲染圖、可列舉修訂及原始上傳/完整歷史缺證明確分層。W3最新全量分類/275搬移/106引用patch精確Git樹回滾、66混合角色及137差分已通過。下一批優先完成W2一般folder writer真實provider create/allocate的隔離端到端候選、獨立scope grant與正式runtime停用接線，接合原生/RAW實際queue writer（不把作者資料送公開validation ref；正式寫入仍關閉）。W1補table專屬合成GAS roundtrip與附件確有原件時的私有原始bytes證據接線，其他原件/完整歷史缺證保留hold，RAW無可靠CAS繼續保留雙版。W3批次釐清32現行導航未解析、4程式路徑literal及歷史固定導航的相容讀取方案、Drive血緣，衍生閱讀索引待重建；不要求歷史未解析全數清零。W2索引閱讀通知/配額與積壓尚待。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
+    "focus": "U1/U2 W2 general isolated provider + author private dispatch preview, W1 table roundtrip, W3 historical reference exact repair and generated index lineage; next main-bound disabled author writer",
+    "next": "U1/U2：W2一般folder writer已接獨立合成Drive provider、獨立grant、實際私人queue/目錄DAG重盤點；正式author queue的private dispatch plan及main scope validator已接停用十階段協調器；未接通正式writer。W1獨立table六階段GAS候選/mock已接合。W3全量275搬移/138引用patch精確回滾；32現行導航缺鏈已全部定位24舊blob並生成固定歷史連結候選，4程式literal確認需重生成家庭來源索引，675原件保全固定閱讀路徑。下一批優先完成正式main-bound writer的provider/journal及同一author queue的持久prepared/pending/readback接線（維持硬關閉，真實作者資料不得送validation ref；先合成/本地驗收）；native/RAW建立、Git CAS、native revision CAS、衝突雙保全的共用核心與獨立授權；明確核對legacy stop-and-drain、W4及release gate不得自動授權。W1補確有原始上傳來源的私有bytes及其來源關聯證據，缺證hold，RAW既有更新無CAS繼續雙版。W2索引閱讀通知/積壓/配額、W3 Drive血緣及衍生索引真實再生成、受控CAS及歷史相容閱讀驗收尚待，不要求歷史缺鏈全部清零。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4801,6 +4801,89 @@
             "full reference classifications are candidate use roles not authorization; no automatic root repair admitted",
             "no W4, production migration, deployment or schedule mutation"
           ]
+        },
+        "workspaceGeneralProviderHistory": {
+          "date": "2026-12-15",
+          "sourceCommit": "41e2f62144259539348f6f9c71721614b277f194",
+          "offlineRun": 49454537176,
+          "offlineJob": 152236091542,
+          "familyJob": 152236091899,
+          "modules": 70,
+          "totalWithAdapters": 2932,
+          "focused": {
+            "generalFolderFixture": 9,
+            "dispatchPreview": 15,
+            "queue": 2,
+            "coordinator": 1,
+            "tableProject": 3,
+            "newChecks": 30,
+            "migrationSelfTests": 73,
+            "newMigrationTests": 13
+          },
+          "localExchange": {
+            "sourceCommit": "2210457f78780f45cac655ab3bc07b35628f84f5",
+            "run": 49453964657,
+            "job": 152234158014,
+            "checks": 22,
+            "phases": 12,
+            "invocations": 32,
+            "localGitWrites": 4,
+            "simulatedDocsWrites": 3,
+            "privateSnapshots": 7
+          },
+          "mainPin": "f7c94c0b7d76f5214a0330023ccd53f02061ff76",
+          "preHandoffMain": "f7c94c0b7d76f5214a0330023ccd53f02061ff76",
+          "fullMigration": {
+            "run": 49454537163,
+            "job": 152236090804,
+            "files": 5591,
+            "documentsAudited": 5238,
+            "skipped": 0,
+            "moves": 275,
+            "referenceEdits": 138,
+            "heldEdits": 675,
+            "editedDocuments": 8,
+            "originalTree": "f75fbeb3d652028c035daa9c82889b75b3e27bc6",
+            "candidateTree": "d364cefad8e4c3085c0d6ff8e0859450156cfbba",
+            "exactRollback": true,
+            "activeNavigationUnresolvedAfterCandidate": 0,
+            "historicalPinRepairs": 32,
+            "historicalDistinctTargets": 24,
+            "activeNavigationDocuments": 5,
+            "removalCommit": "1cd3af9297bfc589850facc28f6004a4ac223273",
+            "historicalParent": "67efe20b7fe7217a62eae66397e0131240afdcab",
+            "historicalReadRoutes": 675,
+            "familyIndex": {
+              "sourceCommit": "521291e7a1a5b82a501e73876389a2613b952b43",
+              "pinnedEntries": 267,
+              "expectedAfterMoves": 263,
+              "outgoing": 4,
+              "allOutgoingPinned": true,
+              "rebuildRequiresActualMigratedCommit": true
+            },
+            "unresolved": 2807
+          },
+          "delta": {
+            "files": 5591,
+            "added": 52,
+            "modified": 91,
+            "removed": 0,
+            "documentsAudited": 143,
+            "anchorTargets": 37,
+            "skipped": 0
+          },
+          "failedThenFixed": {
+            "run": 49454392765,
+            "reason": "CLI const assignment",
+            "fix": "41e2f62144259539348f6f9c71721614b277f194"
+          },
+          "limits": [
+            "general folder real provider candidate not cloud execution",
+            "author dispatch plan only, no main mutation transport or formal grant creation",
+            "table mock only; actual export unverified",
+            "historical patch candidates not applied; generated index not rebuilt",
+            "no W4, production migration, deployment or trigger mutation"
+          ]
         }
       }
     },
@@ -5001,7 +5084,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：W1既有矩形表格的exact Markdown/Docs projection、revision CAS同cell run文字更新、獨立index-space patch模擬與結構讀回已接合；巢狀/平層編號清單獨立六階段合成GAS候選已接合，原生副本、渲染圖、可列舉修訂及原始上傳/完整歷史缺證明確分層。W3最新全量分類/275搬移/106引用patch精確Git樹回滾、66混合角色及137差分已通過。下一批優先完成W2一般folder writer真實provider create/allocate的隔離端到端候選、獨立scope grant與正式runtime停用接線，接合原生/RAW實際queue writer（不把作者資料送公開validation ref；正式寫入仍關閉）。W1補table專屬合成GAS roundtrip與附件確有原件時的私有原始bytes證據接線，其他原件/完整歷史缺證保留hold，RAW無可靠CAS繼續保留雙版。W3批次釐清32現行導航未解析、4程式路徑literal及歷史固定導航的相容讀取方案、Drive血緣，衍生閱讀索引待重建；不要求歷史未解析全數清零。W2索引閱讀通知/配額與積壓尚待。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。",
+    "next": "U1/U2：W2一般folder writer已接獨立合成Drive provider、獨立grant、實際私人queue/目錄DAG重盤點；正式author queue的private dispatch plan及main scope validator已接停用十階段協調器；未接通正式writer。W1獨立table六階段GAS候選/mock已接合。W3全量275搬移/138引用patch精確回滾；32現行導航缺鏈已全部定位24舊blob並生成固定歷史連結候選，4程式literal確認需重生成家庭來源索引，675原件保全固定閱讀路徑。下一批優先完成正式main-bound writer的provider/journal及同一author queue的持久prepared/pending/readback接線（維持硬關閉，真實作者資料不得送validation ref；先合成/本地驗收）；native/RAW建立、Git CAS、native revision CAS、衝突雙保全的共用核心與獨立授權；明確核對legacy stop-and-drain、W4及release gate不得自動授權。W1補確有原始上傳來源的私有bytes及其來源關聯證據，缺證hold，RAW既有更新無CAS繼續雙版。W2索引閱讀通知/積壓/配額、W3 Drive血緣及衍生索引真實再生成、受控CAS及歷史相容閱讀驗收尚待，不要求歷史缺鏈全部清零。不得復工舊S3或auto02常態路由。W4真實雲端、W5正式遷移、W6 Drive與AI閱讀、W7發布部署均未通過或執行。現有三舊排程維持，Full Delta作者回報停用待核實；作者現在無需操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -5491,8 +5574,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI",
-        "remaining": "真實GAS/Drive structured/list/image隔離驗收、table獨立合成GAS contract；provider複製/正規化、確有原始上傳來源的private byte證據及revision保全/明確hold；表格複雜結構、RAW可靠原子條件或正式保全例外、一般工作區runtime/授權及W4",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI",
+        "remaining": "真實GAS/Drive structured/list/image/table隔離驗收；provider複製/正規化、確有原始上傳來源的private byte證據及revision保全/明確hold；表格複雜結構、RAW可靠原子條件或正式保全例外、main-bound正式runtime/授權及W4",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -5500,8 +5583,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增",
-        "remaining": "一般化正式多層folder writer真實create/allocate adapter及獨立授權/隔離端到端驗收（正式寫入未開）；一般原生/RAW runtime與公開授權邊界；實際Drive全域新鮮盤點/血緣、實際索引閱讀更新與通知及真實配額積壓；移除auto02常態路由",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增；一般folder writer合成Drive generateIds/create adapter候選，獨立scope/journal與真實queue reconcile/8目錄 mock，9焦點；author private dispatch preview/main scope validator/精確再觀測/退避，15焦點；action/conflict HEAD變更重觀察2焦點，十階段停用協調器1焦點",
+        "remaining": "一般folder provider真實隔離雲端驗收；main-bound writer/journal及author queue prepared/pending/readback接合（硬停用直到授權/legacy/W4/release）；一般原生/RAW runtime與公開授權；實際Drive全域新鮮盤點/血緣、索引閱讀更新與通知及真實配額積壓；移除auto02常態路由",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {
@@ -5509,8 +5592,8 @@
         "phase": "U1/U2",
         "name": "GitHub與Drive批次整治工具",
         "status": "PARTIAL",
-        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證；最新main 84c904abd078b0e89da69d1bb88fd51408dc7bb0：5577 blobs，119變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；最新main 908f668f45b03544ce9c12ab4272808fdfb305fe：5580 blobs，124變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；CI main fba68240950ce069a4cb9f7d848985b3510a1beb：5581 blobs，126變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；保存前main 52c34e7bb176170dd1a73f40dcd249003f1ee42a 另2新增13修改，已核metadata未做深掃；CI main 584451905ed7c509ba5430473c724f2d66ceb148：5582 blobs、129變動文字/37錨點實掃、0跳過、275搬移0碰撞、46自測通過；CI main 4c82919d9f2e803cc1fec1043b3bac23a5d2939c：5585 blobs、134變動文字/37錨點實掃、0跳過、275搬移0碰撞、46自測通過；full CI main f89308582b9f60f46652cf6759af822b5b340206 5585 blobs、5232文本全掃、0跳過，66混合角色分類、2807未解析及974錨點按來源role分層、106引用修正與275搬移精確本地Git樹回滾，60遷移自測；最新差分CI main 227e7903024006ca91dda884ddf35d897997c5b1：5588 blobs、137變動文字/37錨點實掃、0跳過、275搬移0碰撞",
-        "remaining": "批次32現行導航未解析、4程式路徑literal/目錄/動態引用與衍生索引再生成；歷史固定導航相容讀取（原件保留），創作上下文及其他歧義按實證處理，185重複角色、Drive血緣、受控CAS及驗收清冊；不以歷史未解析數量清零為前置",
+        "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證；最新main 84c904abd078b0e89da69d1bb88fd51408dc7bb0：5577 blobs，119變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；最新main 908f668f45b03544ce9c12ab4272808fdfb305fe：5580 blobs，124變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；CI main fba68240950ce069a4cb9f7d848985b3510a1beb：5581 blobs，126變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；保存前main 52c34e7bb176170dd1a73f40dcd249003f1ee42a 另2新增13修改，已核metadata未做深掃；CI main 584451905ed7c509ba5430473c724f2d66ceb148：5582 blobs、129變動文字/37錨點實掃、0跳過、275搬移0碰撞、46自測通過；CI main 4c82919d9f2e803cc1fec1043b3bac23a5d2939c：5585 blobs、134變動文字/37錨點實掃、0跳過、275搬移0碰撞、46自測通過；full CI main f89308582b9f60f46652cf6759af822b5b340206 5585 blobs、5232文本全掃、0跳過，66混合角色分類、2807未解析及974錨點按來源role分層、106引用修正與275搬移精確本地Git樹回滾，60遷移自測；最新差分CI main 227e7903024006ca91dda884ddf35d897997c5b1：5588 blobs、137變動文字/37錨點實掃、0跳過、275搬移0碰撞；full CI main f7c94c0b7d76f5214a0330023ccd53f02061ff76 5591 blobs、5238文本全掃、143差分/37錨點、0跳過；32現行導航缺鏈/24精確歷史原件pin、675固定歷史讀取路徑、4索引literal精確來源樹（267→263預測）與再生成方案、275搬移138引用patch精確回滾、73自測",
+        "remaining": "Drive血緣、受控CAS與正式搬移後生成索引/閱讀驗收；歷史固定導航相容入口的實際讀取、創作上下文及其他歧義、185重複角色按實證處理；不以歷史缺鏈數量清零為前置",
         "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置"
       },
       {
