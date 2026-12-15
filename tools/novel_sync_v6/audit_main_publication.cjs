@@ -7,7 +7,7 @@ const currentTools=[
  'tools/novel_sync_v5/rule_bidirectional_audit.js','tools/novel_sync_v5/mirror_inventory_diff.cjs',
  ...['build.cjs','verify_isolated.cjs','verify_candidate.cjs','v6_b02_provider_mock.cjs','v6_b02_provision_mock.cjs','package_release.cjs',
  'upgrade_isolated.cjs','UPGRADE_ISOLATED.md','audit_scheduler_capacity08.cjs','audit_main_publication.cjs',
- 'audit_family_generation.py','audit_family_runtime04.cjs','restore_range_archive.cjs','audit_real_reading10.cjs','audit_browser_reading10.cjs',
+ 'audit_family_generation.py','audit_family_runtime04.cjs','audit_family_merge.cjs','restore_range_archive.cjs','audit_real_reading10.cjs','audit_browser_reading10.cjs',
  'test_family_publish_real.py','test_family_publish_race.py','workspace_owner_observer.cjs','workspace_owner_mailbox.cjs','workspace_migration_u1.cjs','rehearse_workspace_migration.cjs','workspace_migration_cas.cjs','test_workspace_migration_u1.cjs','predeploy_audit.cjs','predeploy_controls.cjs','predeploy_scope_capacity.cjs'].map(x=>'tools/novel_sync_v6/'+x),
  'tools/google_drive_mirror/publish_family_generation.py',
  '.github/workflows/publish-family-drive-index.yml','.github/workflows/publish-family-reading-volumes.yml',
