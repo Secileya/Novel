@@ -370,6 +370,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLegacyBatch(NovelV5Store));
  out.push(...testV6WorkspaceLegacyCoverage(NovelV5Store));
  out.push(...testV6WorkspaceNativeRelocation(NovelV5Store));
+ out.push(...testV6WorkspaceNativeRelocationReader(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -2079,6 +2080,124 @@ function runV6WorkspaceNativeRelocationPlan(S,io,plan,limit=2){
   const back=store.loadKeys(keys).state;if(back.revision!==z.revision||keys.some(k=>C(back.rows[k])!==C(changes[k])))throw Error("NATIVE_RELOCATION_READBACK");
   return summary(back);
  });
+}
+
+// Read-only provider route proof. Folder identity and private ancestry are
+// checked all the way to My Drive; the intended destination path must match
+// the existing workspace naming policy. No metadata PATCH is exposed.
+function createV6WorkspaceNativeRelocationReader(S,io,policy){
+ const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),norm=x=>String(x).normalize("NFC").toLowerCase(),name=x=>typeof x==="string"&&x.length>0&&x!=="."&&x!==".."&&!/[\/\\\x00-\x1f\x7f]/.test(x),deny=new Set(policy.excludedIds||[]),reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","衍生閱讀","核驗清冊","同步維護原件"]);
+ const current=()=>io.current()===true;
+ const owner=m=>m&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;
+ function folder(k){
+  if(!id(k)||!current()||![policy.myDriveId,policy.workspaceId,policy.writeRootId].every(id)||new Set([policy.myDriveId,policy.workspaceId,policy.writeRootId]).size!==3)return null;
+  const chain=[],seen=new Set();
+  for(let at=k;chain.length<64;){
+   if(!current()||!id(at)||seen.has(at)||deny.has(at)&&at!==policy.myDriveId)return null;seen.add(at);
+   const m=io.meta(at,true),acl=io.acl(at);
+   if(!owner(m)||m.id!==at||m.mime!=="application/vnd.google-apps.folder"||!name(m.name)||acl?.complete!==true||acl.ownerOnly!==true||!/^([a-f0-9]{64})$/.test(acl.sha256||""))return null;
+   const parents=m.parents||[];
+   if(at===policy.myDriveId&&parents.length!==0||at!==policy.myDriveId&&(parents.length!==1||!id(parents[0])))return null;
+   chain.push({id:at,name:m.name,parents,aclSha256:acl.sha256});
+   if(at===policy.myDriveId)break;
+   at=parents[0];
+  }
+  if(chain[chain.length-1]?.id!==policy.myDriveId)return null;
+  const path=chain.slice().reverse(),pos=path.findIndex(x=>x.id===policy.writeRootId),workspace=pos===2&&path[1].id===policy.workspaceId&&path[1].name==="Novel_小說工作區"&&path[2].name==="小說";
+  const parts=workspace?path.slice(3).map(x=>x.name):null;
+  if(workspace&&(parts.some(x=>reserved.has(x))||path.slice(1).some(x=>deny.has(x.id))))return null;
+  // On destination paths, prove normalized sibling uniqueness at each hop.
+  if(workspace)for(let i=1;i<path.length;i++){
+   const page=io.list(path[i-1].id);
+   if(page?.complete!==true||!Array.isArray(page.items)||page.items.some(x=>!id(x.id)||!name(x.name)))return null;
+   const matches=page.items.filter(x=>norm(x.name)===norm(path[i].name));
+   if(matches.length!==1||matches[0].id!==path[i].id)return null;
+  }
+  if(!current())return null;
+  return {id:k,ownerOnly:true,ancestryVerified:true,rootId:workspace?policy.writeRootId:policy.myDriveId,parts,ancestrySha256:io.digest(C(path))};
+ }
+ function leaf(m){
+  if(!m||!name(m.name))return null;
+  if(m.mime!=="application/vnd.google-apps.document")return m.name;
+  const ext=policy.nativeBindings?.[m.id]?.extension||policy.defaultNativeExtension;
+  if(!["md","txt"].includes(ext)||/\.(md|txt)$/i.test(m.name)&&!m.name.endsWith("."+ext))return null;
+  return m.name.endsWith("."+ext)?m.name:m.name+"."+ext;
+ }
+ function route(entry,root){
+  if(!current()||root!==policy.writeRootId||deny.has(entry.sourceId)||!id(entry.sourceId)||!id(entry.destinationParentId))return null;
+  const m=io.meta(entry.sourceId,true),d=folder(entry.destinationParentId),n=leaf(m);
+  if(!owner(m)||m.id!==entry.sourceId||m.mime!=="application/vnd.google-apps.document"||!n||!d||d.rootId!==root||!d.parts?.length||["小說",...d.parts,n].join("/")!==entry.relativePath)return null;
+  const body={sourceId:m.id,destinationParentId:d.id,relativePath:entry.relativePath,rootId:root,ancestrySha256:d.ancestrySha256};
+  return {...body,verified:true,sha256:io.digest(C(body))};
+ }
+ function destinationAbsent(entry,sourceName){
+  if(!current()||!name(sourceName)||!id(entry.destinationParentId))return false;
+  const r=io.list(entry.destinationParentId),target=entry.relativePath.split("/").pop();
+  if(r?.complete!==true||!Array.isArray(r.items)||r.items.some(x=>!id(x.id)||!name(x.name)))return false;
+  return r.items.every(x=>x.id===entry.sourceId||norm(x.name)!==norm(sourceName)&&norm(leaf(x)||x.name)!==norm(target)&&!(x.mime?.startsWith("application/vnd.google-apps.")&&norm(x.name)===norm(target.replace(/\.(md|txt)$/i,""))))&&current();
+ }
+ // No provider-proven atomic parent CAS is available here. Retain the
+ // original and produce the exact private index candidate instead.
+ return {folder,route,destinationAbsent,atomicParentCASVerified:()=>false};
+}
+
+function novelV6WorkspaceNativeRelocationPlan_(census,rawPlan,nativePlan,plan){
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_NATIVE_RELOCATION_PREVIEW_GRANT"],values=keys.map(k=>p.getProperty(k)),out=status=>({status,sourceWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(novelV5ActiveBudget_||!values.every(Boolean)||!census||!rawPlan||!nativePlan||!plan)return out("NATIVE_RELOCATION_SETUP_REQUIRED");
+ try{
+  const S=NovelV5Store,C=S.canonical,[cfg,inv,setup,rg,ng,policy,g]=values.map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),b=rawPlan.binding,t=cfg?.bindings?.transfer,n=validateV6NativeBindings(cfg,inv,[],writer),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+  const grant=(x,kind,pl,field,bind)=>{const {seal,...body}=x;return x.schema===1&&x.kind===kind&&x.ownerApproved===true&&x.writerId===writer&&x.planSeal===pl.seal&&x[field]===digest(C(bind))&&seal===digest(C(body));};
+  const sealed=(pl,kind)=>{const {seal,...body}=pl;return H(seal)&&seal===digest(C(body))&&pl.schema===1&&pl.kind===kind&&pl.ownerApproved===true&&pl.censusSha256===digest(C(census));};
+  const {seal,...body}=g;
+  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!b||!t||b.writerId!==writer||t.writerId!==writer||b.rootId!==t.rootId||b.folderId!==t.folderId||b.journalFolderId!==t.journalFolderId||b.maxBytes>t.maxBytes||C(n)!==C(nativePlan.bindings)||setup.schema!==1||setup.next!==4||C(setup.bindings)!==C(n)||!sealed(rawPlan,"WORKSPACE_LEGACY_CAPTURE_V1")||!sealed(nativePlan,"WORKSPACE_LEGACY_NATIVE_CAPTURE_V1")||!grant(rg,"WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1",rawPlan,"bindingSha256",b)||!grant(ng,"WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1",nativePlan,"bindingsSha256",n)||policy.routingOnly!==true||policy.writerId!==writer||plan.workspaceRootId!==policy.writeRootId||!id(policy.workspaceId)||!id(policy.writeRootId)||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","planSeal","coveragePin","policySha256"].sort())||g.schema!==1||g.kind!=="WORKSPACE_NATIVE_RELOCATION_PREVIEW_GRANT_V1"||g.ownerApproved!==true||g.writerId!==writer||g.planSeal!==plan.seal||g.coveragePin!==plan.coveragePin||g.policySha256!==digest(C(policy))||seal!==digest(C(body))||ScriptApp.getProjectTriggers().length)return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  const censusIds=new Map();if(!Array.isArray(census.objects)||census.objects.length>100000)return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  census.objects.forEach((x,i)=>censusIds.set(x.id,i));if(censusIds.size!==census.objects.length)return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),deny=new Set(excluded),parents=new Set(rawPlan.sourceParentIds);
+  if(C(rawPlan.sourceParentIds.slice().sort())!==C(nativePlan.sourceParentIds.slice().sort())||!Array.isArray(plan.entries)||plan.entries.some(x=>!censusIds.has(x.sourceId)||!parents.has(x.sourceParentId)||deny.has(x.sourceId)||deny.has(x.sourceParentId)||deny.has(x.destinationParentId)))return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  const retry="NOVEL_V6_NATIVE_RELOCATION_PREVIEW_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p)),plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),bindings=[b,n.native,n.evidence];
+  let held=false;const configCurrent=()=>keys.every((k,i)=>p.getProperty(k)===values[i])&&!ScriptApp.getProjectTriggers().length,folderCurrent=()=>held&&configCurrent()&&bindings.every(x=>plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId}))&&configCurrent();
+  const base=novelV5PrivateIO_(b.journalFolderId,writer),storage={...base,lock:f=>{if(!held)throw Error("NATIVE_RELOCATION_LOCK");return f();},setHead:(k,v)=>{if(!folderCurrent())throw Error("NATIVE_RELOCATION_REVOKED");base.setHead(k,v);}};
+  const scope="v6_legacy_coverage_"+digest(C([rawPlan.seal,nativePlan.seal])),store=S.build(storage,scope);
+  const coverageCurrent=pin=>{const ptr=storage.head(scope);return configCurrent()&&ptr&&pin===digest(C(ptr));};
+  const coverageRow=(k,pin)=>{
+   if(!held||!coverageCurrent(pin)||!censusIds.has(k))return null;
+   const h=store.loadHeader(),i=censusIds.get(k),key=digest(C([scope,i,k])),r=store.loadKeys([key]),row=r.state.rows[key];
+   if(!h||h.state.total!==census.objects.length||h.state.cursor!==h.state.total||C(h.ptr)!==C(r.ptr)||digest(C(h.ptr))!==pin||!row||row.index!==i||row.itemPin!==digest(C(census.objects[i]))||!coverageCurrent(pin))return null;
+   return {...row,sourceId:k,row};
+  };
+  const get=url=>{if(!held||!configCurrent())throw Error("NATIVE_RELOCATION_SCOPE");const r=budget.call("fetch",()=>UrlFetchApp.fetch(url,{method:"get",headers:{Authorization:"Bearer "+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false}));budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200||r.getContent().length>8*1024*1024)throw Error("NATIVE_RELOCATION_READ");return JSON.parse(r.getContentText());};
+  function pages(url,field,cap){
+   let token=null,items=[],seen=new Set(),ids=new Set();for(let i=0;i<cap;i++){
+    const q=get(url+(token?"&pageToken="+encodeURIComponent(token):""));if(q.incompleteSearch===true||!Array.isArray(q[field]))return {complete:false,items:[]};
+    for(const x of q[field]){if(!id(x.id)||ids.has(x.id))return {complete:false,items:[]};ids.add(x.id);items.push(x);}
+    token=q.nextPageToken;if(!token)return {complete:true,items};if(typeof token!=="string"||seen.has(token))return {complete:false,items:[]};seen.add(token);
+   }return {complete:false,items:[]};
+  }
+  const api="https://www.googleapis.com/drive/v3/files/",file=k=>{if(!id(k))throw Error("NATIVE_RELOCATION_ID");return api+encodeURIComponent(k);};
+  const acl=k=>{const q=pages(file(k)+"/permissions?supportsAllDrives=true&pageSize=100&fields="+encodeURIComponent("nextPageToken,permissions(id,type,role,deleted)"),"permissions",10);return {complete:q.complete,ownerOnly:q.complete&&q.items.length===1&&q.items[0].type==="user"&&q.items[0].role==="owner"&&q.items[0].deleted!==true,sha256:digest(C(q.items))};};
+  const io={digest,digestText:digest,current:configCurrent,scopeCurrent:x=>C(x)===C(plan)&&g.planSeal===x.seal,coverageCurrent,coverageRow,storage,meta:(k,m)=>{if(!held||!configCurrent())throw Error("NATIVE_RELOCATION_SCOPE");return plain.meta(k,m);},acl,
+   document:k=>{if(!censusIds.has(k)||deny.has(k))throw Error("NATIVE_RELOCATION_SOURCE");return get("https://docs.googleapis.com/v1/documents/"+encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE");},
+   visibleRevisions:k=>{if(!censusIds.has(k)||deny.has(k))throw Error("NATIVE_RELOCATION_SOURCE");const q=pages(file(k)+"/revisions?pageSize=100&fields="+encodeURIComponent("nextPageToken,revisions(id)"),"revisions",100);return {complete:q.complete,ids:q.items.map(x=>x.id)};},
+   list:k=>{if(!id(k))throw Error("NATIVE_RELOCATION_FOLDER");const q=pages(api.slice(0,-1)+"?q="+encodeURIComponent("'"+k+"' in parents and trashed=false")+"&corpora=user&spaces=drive&pageSize=1000&fields="+encodeURIComponent("nextPageToken,incompleteSearch,files(id,name,mimeType)"),"files",20);return {complete:q.complete,items:q.items.map(x=>({id:x.id,name:x.name,mime:x.mimeType}))};},
+   lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("NATIVE_RELOCATION_BUSY");held=true;try{return folderCurrent()?fn():out("NATIVE_RELOCATION_SCOPE_REQUIRED");}finally{held=false;l.releaseLock();}}};
+  Object.assign(io,createV6WorkspaceNativeRelocationReader(S,io,{myDriveId:b.rootId,workspaceId:policy.workspaceId,writeRootId:policy.writeRootId,nativeBindings:policy.nativeBindings||{},defaultNativeExtension:policy.defaultNativeExtension||"md",excludedIds:excluded}));
+  novelV5ActiveBudget_=budget;try{return runV6WorkspaceNativeRelocationPlan(S,io,plan,1);}finally{novelV5ActiveBudget_=null;}
+ }catch(e){return out(e?.v5Deferred?"NATIVE_RELOCATION_DEFERRED":"NATIVE_RELOCATION_REVIEW");}
+}
+
+function testV6WorkspaceNativeRelocationReader(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document";
+ const rows=[["root","My Drive",null,F],["ws","Novel_小說工作區","root",F],["novel","小說","ws",F],["p","作品","novel",F],["old","舊","root",F],["doc","章節","old",D]].map(([id,name,parent,mime])=>({id,name,mime,parents:parent?[parent]:[],ownedByMe:true,shared:false,trashed:false})),policy={myDriveId:"root",workspaceId:"ws",writeRootId:"novel",defaultNativeExtension:"md",excludedIds:[]},entry={sourceId:"doc",sourceParentId:"old",destinationParentId:"p",relativePath:"小說/作品/章節.md"};
+ let live=true,acl=true,incomplete=false;
+ const io={current:()=>live,digest,meta:k=>rows.find(x=>x.id===k),acl:k=>({complete:true,ownerOnly:acl||k!=="p",sha256:digest(k)}),list:k=>({complete:!incomplete,items:rows.filter(x=>x.parents.includes(k))})},reader=createV6WorkspaceNativeRelocationReader(S,io,policy);
+ ok("actual ancestry and native extension route verified, move capability absent by design",reader.route(entry,"novel")?.verified===true&&reader.destinationAbsent(entry,"章節")&&reader.atomicParentCASVerified(entry)===false);
+ ok("incorrect destination path rejected",!reader.route({...entry,relativePath:"小說/錯誤/章節.md"},"novel"));
+ rows.push({id:"dupe",name:"章節.md",mime:"text/markdown",parents:["p"]});ok("logical raw and native name collision rejected",!reader.destinationAbsent(entry,"章節"));rows.pop();
+ rows.push({id:"folderDup",name:"作品",mime:F,parents:["novel"]});ok("ambiguous ancestor path rejected",!reader.route(entry,"novel"));rows.pop();
+ acl=false;ok("destination ACL change fails closed",!reader.route(entry,"novel"));acl=true;
+ incomplete=true;ok("incomplete child listing never proves absence",!reader.route(entry,"novel")&&!reader.destinationAbsent(entry,"章節"));incomplete=false;
+ live=false;ok("revoked scope cannot resolve location",!reader.route(entry,"novel"));
+ return out;
 }
 
 // Rollback preview deliberately observes the current original; it must not
