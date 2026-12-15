@@ -29,7 +29,7 @@ function prepareW5Capsule(repo,report,outdir){
   if(str(source,["rev-parse","HEAD"])!==report.ref)throw Error("W5_CAPSULE_PIN_CHANGED");
   const compact=compactW5Report(report),raw=JSON.stringify(compact),manifestSha256=D(raw);
   str(temp,["clone","--shared","--no-checkout","--",source,work]);
-  const proof=rehearse(work,report),reduced=rehearse(work,compact);
+  const proof=rehearse(work,report,env),reduced=rehearse(work,compact,env);
   if(!proof.exactRollback||!reduced.exactRollback||proof.candidateTree!==reduced.candidateTree||proof.rollbackTree!==reduced.rollbackTree||proof.referenceEdits!==reduced.referenceEdits||proof.moves!==reduced.moves)throw Error("W5_CAPSULE_COMPACT_DIFFERS");
   const candidate=str(work,["commit-tree",proof.candidateTree,"-p",report.ref],"V6 W5 migration candidate "+manifestSha256+"\n");
   const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:report.ref,candidateHead:candidate,originalTree:proof.originalTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,manifestSha256,moves:proof.moves,referenceEdits:proof.referenceEdits},S=require("../novel_sync_v5/checkpoint_store.js"),operationSeal=D(S.canonical(plan));
@@ -39,6 +39,51 @@ function prepareW5Capsule(repo,report,outdir){
   // capsule and never overwritten. Owner need not hand-edit a manifest.
   write("manifest.json",raw);write("candidate.bundle",bits);write("capsule.json",JSON.stringify(meta,null,2)+"\n");
   return {status:"W5_PRIVATE_CAPSULE_PREPARED_NOT_APPLIED",operationSeal,manifestSha256,manifestBytes:meta.manifestBytes,bundleBytes:meta.bundleBytes,productionWrites:0,releaseAuthorized:false};
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+}
+
+// Independent receiver: validate private capsule bytes and the externally
+// pinned operation seal before importing a local snapshot into a disposable
+// clone. Reconstruct the exact forward and inverse trees from the manifest.
+// No production endpoint, push, authorization or source ref mutation.
+function verifyW5Capsule(repo,indir,expectedOperationSeal){
+ const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),source=fs.realpathSync(repo),full=path.resolve(indir),st=fs.lstatSync(full),dir=fs.realpathSync(full);
+ const privateMode=x=>process.platform==="win32"||(x.mode&0o077)===0;
+ if(!hex(expectedOperationSeal)||!st.isDirectory()||st.isSymbolicLink()||!privateMode(st)||dir===source||dir.startsWith(source+path.sep)||C(fs.readdirSync(dir).sort())!==C(["candidate.bundle","capsule.json","manifest.json"]))throw Error("W5_CAPSULE_PRIVATE_INPUT_REQUIRED");
+ function read(n,max){
+  const p=path.join(dir,n),before=fs.lstatSync(p);
+  if(!before.isFile()||before.isSymbolicLink()||!privateMode(before)||before.size<1||before.size>max)throw Error("W5_CAPSULE_PRIVATE_FILE");
+  const fd=fs.openSync(p,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0));
+  try{
+   const a=fs.fstatSync(fd);
+   if(!a.isFile()||!privateMode(a)||a.dev!==before.dev||a.ino!==before.ino||a.size!==before.size||a.size>max)throw Error("W5_CAPSULE_FILE_CHANGED");
+   const bits=Buffer.alloc(a.size);let off=0;
+   while(off<bits.length){const n=fs.readSync(fd,bits,off,bits.length-off,off);if(!n)throw Error("W5_CAPSULE_FILE_CHANGED");off+=n;}
+   const b=fs.fstatSync(fd);if(b.size!==a.size||b.mtimeMs!==a.mtimeMs||b.ctimeMs!==a.ctimeMs)throw Error("W5_CAPSULE_FILE_CHANGED");
+   return bits;
+  }finally{fs.closeSync(fd);}
+ }
+ const json=b=>JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(b)),metaBits=read("capsule.json",65536),meta=json(metaBits),p=meta.plan,
+  fields=["baselineHead","candidateHead","candidateTree","kind","manifestSha256","moves","originalTree","referenceEdits","ref","repository","rollbackTree","schema"];
+ if(C(Object.keys(meta).sort())!==C(["schema","kind","plan","operationSeal","sourceReportSha256","manifestBytes","bundleSha256","bundleBytes","releaseAuthorized","productionWrites"].sort())||meta.schema!==1||meta.kind!=="W5_PRIVATE_CANDIDATE_CAPSULE_V1"||meta.releaseAuthorized!==false||meta.productionWrites!==0||!hex(meta.sourceReportSha256)||!hex(meta.bundleSha256)||!p||C(Object.keys(p).sort())!==C(fields.sort())||p.schema!==1||p.kind!=="W5_EXACT_GIT_MIGRATION_V1"||p.repository!=="Secileya/Novel"||p.ref!=="main"||![p.baselineHead,p.candidateHead,p.originalTree,p.candidateTree,p.rollbackTree].every(H)||p.baselineHead===p.candidateHead||p.originalTree!==p.rollbackTree||p.originalTree===p.candidateTree||!hex(p.manifestSha256)||!Number.isSafeInteger(p.moves)||p.moves<1||!Number.isSafeInteger(p.referenceEdits)||p.referenceEdits<0||meta.operationSeal!==expectedOperationSeal||D(C(p))!==expectedOperationSeal)throw Error("W5_CAPSULE_PLAN_PIN");
+ const manifest=read("manifest.json",4*1024*1024),bundle=read("candidate.bundle",64*1024*1024),report=json(manifest);
+ if(meta.manifestBytes!==manifest.length||meta.bundleBytes!==bundle.length||D(manifest)!==p.manifestSha256||D(bundle)!==meta.bundleSha256||report.ref!==p.baselineHead||report.sourceReportSha256!==meta.sourceReportSha256||report.scan?.mode!=="FULL"||!Array.isArray(report.scan.skipped)||report.scan.skipped.length||report.scan.documentsAudited!==report.scan.textCandidates)throw Error("W5_CAPSULE_BYTES_PIN");
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),"novel-w5-receiver-")),work=path.join(temp,"work"),snap=path.join(temp,"snapshot.bundle");
+ const env={PATH:process.env.PATH,HOME:temp,GIT_CONFIG_NOSYSTEM:"1",GIT_CONFIG_GLOBAL:"/dev/null",GIT_TERMINAL_PROMPT:"0"};
+ const git=(cwd,args)=>{const r=spawnSync("git",["-C",cwd,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always",...args],{env,maxBuffer:128*1024*1024});if(r.error||r.status!==0)throw Error("W5_RECEIVER_LOCAL_GIT_"+args[0]);return r.stdout.toString("utf8").trim();};
+ try{
+  if(git(source,["rev-parse","HEAD"])!==p.baselineHead)throw Error("W5_CAPSULE_BASELINE_CHANGED");
+  fs.writeFileSync(snap,bundle,{mode:0o600,flag:"wx"});
+  git(temp,["clone","--shared","--no-checkout","--",source,work]);
+  git(work,["bundle","verify",snap]);
+  if(git(work,["bundle","list-heads",snap])!==p.candidateHead+" refs/heads/novel-w5-candidate")throw Error("W5_CAPSULE_BUNDLE_HEAD");
+  git(work,["fetch","--no-tags","--",snap,"refs/heads/novel-w5-candidate"]);
+  if(git(work,["rev-parse","FETCH_HEAD"])!==p.candidateHead||git(work,["rev-list","--parents","-n","1",p.candidateHead])!==p.candidateHead+" "+p.baselineHead||git(work,["rev-parse",p.candidateHead+"^{tree}"])!==p.candidateTree)throw Error("W5_CAPSULE_COMMIT_PIN");
+  const proof=rehearse(work,report,env);
+  if(!proof.exactRollback||proof.originalTree!==p.originalTree||proof.candidateTree!==p.candidateTree||proof.rollbackTree!==p.rollbackTree||proof.moves!==p.moves||proof.referenceEdits!==p.referenceEdits||git(source,["rev-parse","HEAD"])!==p.baselineHead)throw Error("W5_CAPSULE_EXACT_REHEARSAL");
+  // Detect replacement of private input while the isolated proof was running.
+  if(!read("capsule.json",65536).equals(metaBits)||!read("manifest.json",4*1024*1024).equals(manifest)||!read("candidate.bundle",64*1024*1024).equals(bundle))throw Error("W5_CAPSULE_INPUT_CHANGED");
+  return {status:"W5_PRIVATE_CAPSULE_RECEIVER_VERIFIED_NOT_APPLIED",operationSeal:expectedOperationSeal,manifestSha256:p.manifestSha256,candidateHead:p.candidateHead,candidateTree:p.candidateTree,rollbackTree:p.rollbackTree,moves:p.moves,referenceEdits:p.referenceEdits,productionWrites:0,releaseAuthorized:false,driveVerified:false};
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 }
 
@@ -59,9 +104,9 @@ function testLocalMigrationCAS(repo,report){
   if(fs.realpathSync(remote)!==remote||run(remote,["rev-parse","--is-bare-repository"])!=="true")throw Error("W5_LOCAL_RECEIVER");
   const before=report.ref,oldTree=run(work,["rev-parse",before+"^{tree}"]);
   run(remote,["update-ref",ref,before]);
-  const proof=rehearse(work,report);
+  const proof=rehearse(work,report,env);
   ok("actual migration exact tree and inverse",proof.exactRollback&&proof.originalTree===oldTree&&proof.rollbackTree===oldTree&&proof.immutableMovedBlobs===proof.moves&&H(proof.candidateTree)&&proof.candidateTree!==oldTree);
-  const compact=compactW5Report(report),compactProof=rehearse(work,compact);ok("compact execution manifest reconstructs exact full candidate and inverse",compactProof.candidateTree===proof.candidateTree&&compactProof.rollbackTree===proof.rollbackTree&&compactProof.referenceEdits===proof.referenceEdits);
+  const compact=compactW5Report(report),compactProof=rehearse(work,compact,env);ok("compact execution manifest reconstructs exact full candidate and inverse",compactProof.candidateTree===proof.candidateTree&&compactProof.rollbackTree===proof.rollbackTree&&compactProof.referenceEdits===proof.referenceEdits);
   const manifestSha256=D(JSON.stringify(compact)),make=(parent,tree,msg)=>run(work,["commit-tree",tree,"-p",parent],msg+"\n"),candidate=make(before,proof.candidateTree,"V6 local W5 migration "+manifestSha256);
   const remoteHead=()=>run(remote,["rev-parse",ref]),remoteTree=()=>run(remote,["rev-parse",ref+"^{tree}"]);
   const forward=(expected,next)=>H(expected)&&H(next)&&expected!==next&&run(work,["rev-list","--parents","-n","1",next])===next+" "+expected;
@@ -137,13 +182,21 @@ function testLocalMigrationCAS(repo,report){
   run(remote,["update-ref",ref,candidate,subsequent]);
   ok("exact rollback CAS restores original tree while preserving history",cas(candidate,rollback,()=>true)&&remoteHead()===rollback&&remoteTree()===oldTree&&run(remote,["rev-parse",rollback+"^"])===candidate);
   const bad=JSON.parse(JSON.stringify(report));bad.manifest.moves[0].to="小說/unauthorized-move.md";
-  ok("redirected archive target rejected by fresh plan",fail(()=>rehearse(work,bad)));
+  ok("redirected archive target rejected by fresh plan",fail(()=>rehearse(work,bad,env)));
   ok("actual source checkout refs and worktree unchanged",run(source,["show-ref"])===sourceRefs&&run(source,["status","--porcelain"])===sourceStatus);
   const capsuleDir=path.join(tmp,"capsule");fs.mkdirSync(capsuleDir,{mode:0o700});const cap=prepareW5Capsule(source,report,capsuleDir),meta=JSON.parse(fs.readFileSync(path.join(capsuleDir,"capsule.json"),"utf8")),manifest=fs.readFileSync(path.join(capsuleDir,"manifest.json"));
   ok("private capsule exact manifest and Git bundle hashes, no source mutation",cap.manifestSha256===manifestSha256&&D(manifest)===meta.plan.manifestSha256&&D(fs.readFileSync(path.join(capsuleDir,"candidate.bundle")))===meta.bundleSha256&&meta.plan.candidateTree===proof.candidateTree&&!meta.releaseAuthorized&&meta.productionWrites===0);
   const imported=run(remote,["fetch","--no-tags","--",path.join(capsuleDir,"candidate.bundle"),"refs/heads/novel-w5-candidate"]);ok("actual capsule imports verified forward commit without changing main",run(remote,["rev-parse","FETCH_HEAD"])===meta.plan.candidateHead&&run(remote,["rev-parse","FETCH_HEAD^{tree}"])===proof.candidateTree&&remoteHead()===rollback);
+  const received=verifyW5Capsule(source,capsuleDir,meta.operationSeal);
+  ok("independent private receiver verifies bundle, exact manifest and inverse without touching source",received.candidateHead===meta.plan.candidateHead&&received.candidateTree===proof.candidateTree&&received.rollbackTree===oldTree&&received.releaseAuthorized===false&&run(source,["show-ref"])===sourceRefs&&run(source,["status","--porcelain"])===sourceStatus);
+  ok("receiver rejects unapproved external operation pin",fail(()=>verifyW5Capsule(source,capsuleDir,D("different operation"))));
+  const capfile=n=>path.join(capsuleDir,n),replace=(n,mutate)=>{const original=fs.readFileSync(capfile(n));try{fs.writeFileSync(capfile(n),mutate(original));return fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal));}finally{fs.writeFileSync(capfile(n),original);}};
+  ok("receiver refuses tampered manifest or bundle bytes",replace("manifest.json",b=>Buffer.concat([b,Buffer.from(" ")]))&&replace("candidate.bundle",b=>Buffer.concat([b,Buffer.from("x")])));
+  ok("receiver refuses unapproved commit and release claims",replace("capsule.json",b=>JSON.stringify({...JSON.parse(b),releaseAuthorized:true}))&&replace("capsule.json",b=>JSON.stringify({...JSON.parse(b),plan:{...meta.plan,candidateHead:before}})));
+  if(process.platform!=="win32"){fs.chmodSync(capfile("manifest.json"),0o644);ok("receiver refuses shared private input",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.chmodSync(capfile("manifest.json"),0o600);}
+  fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
   return {status:"W5_ACTUAL_LOCAL_GIT_CAS_PASS_NOT_PRODUCTION",pinnedMain:before,manifestSha256,fullReportSha256:compact.sourceReportSha256,compactManifestBytes:cap.manifestBytes,privateBundleBytes:cap.bundleBytes,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,moves:proof.moves,referenceEdits:proof.referenceEdits,documentsPatched:proof.editedDocuments,checks:checks.length,localPushAttempts:pushes,realProductionWrites:0,driveVerified:false,releaseAuthorized:false};
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-if(require.main===module){const [repo,file,mode,output]=process.argv.slice(2);if(!repo||!file||mode&&mode!=="--prepare-private-capsule"||mode&&!output||!mode&&output)throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] (local only)");const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):testLocalMigrationCAS(repo,report)));}
-module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule};
+if(require.main===module){const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||extra.length||mode&&!["--prepare-private-capsule","--verify-private-capsule"].includes(mode)||mode&&!output||!mode&&output)throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):testLocalMigrationCAS(repo,report)));}}
+module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule};
