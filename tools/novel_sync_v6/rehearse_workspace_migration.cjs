@@ -1,6 +1,7 @@
 "use strict";
 /* Rehearse the exact migration in an isolated temporary Git index. Writes only
    local Git objects and the temporary index; never writes files, refs, or remote. */
+const planner=require("./workspace_migration_u1.cjs");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto"),{spawnSync}=require("node:child_process");
 function rehearse(repo,report){
  if(report.schema!==2||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false||!/^[a-f0-9]{40}$/.test(report.ref))throw Error("REPORT_NOT_DRY_RUN");
@@ -15,12 +16,18 @@ function rehearse(repo,report){
   const current=str(git(["rev-parse",report.ref+"^{commit}"]));if(current!==report.ref)throw Error("PIN_MISMATCH");
   const originalTree=str(git(["rev-parse",report.ref+"^{tree}"])),before=readTree(report.ref),expected=new Map(before),changes=[],inverse=[],moves=report.manifest.moves;
   if(before.size!==report.files||moves.length!==report.plan.moves.length)throw Error("MANIFEST_COUNT_MISMATCH");
+  // Do not accept a redirected move merely because the original blob and
+  // count are valid. Recompute the archive destinations from the pinned tree.
+  const fresh=planner.planTree([...before].map(([path,r])=>({path,...r}))),freshManifest=planner.reversibleManifest(new Map([...before].map(([path,r])=>[path,{path,...r}])),fresh);
+  const sortMoves=x=>x.slice().sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0),canon=x=>JSON.stringify(x,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+  if(fresh.holds.length||fresh.collisions.length||canon(sortMoves(fresh.moves))!==canon(sortMoves(report.plan.moves))||canon(sortMoves(freshManifest.moves))!==canon(sortMoves(moves)))throw Error("MANIFEST_MOVE_SCOPE_MISMATCH");
   git(["read-tree",report.ref]);
   for(const m of moves){const r=before.get(m.from);if(!r||r.sha!==m.sha||r.mode!==m.mode||r.size!==m.size||expected.has(m.to)||!m.immutableBytes||m.rollback?.expectedOriginalBlob!==r.sha)throw Error("MOVE_PRECONDITION");
    changes.push({mode:"0",sha:zero,path:m.from},{mode:r.mode,sha:r.sha,path:m.to});inverse.push({mode:"0",sha:zero,path:m.to},{mode:r.mode,sha:r.sha,path:m.from});expected.delete(m.from);expected.set(m.to,r);}
-  let patches=0,edits=0;
+  let patches=0,edits=0;const patched=new Set();
   for(const p of report.review.patches){if(!p.edits.length)continue;const r=before.get(p.path);
-   if(!r||r.sha!==p.sha||p.applyAllowed!==false||p.sourceAfter!==p.path||moves.some(m=>m.from===p.path)||!eq(expected.get(p.path),r))throw Error("PATCH_PRECONDITION");
+   const role=planner.referenceSourceRole(p.path);
+   if(!r||r.mode!=="100644"||r.sha!==p.sha||p.applyAllowed!==false||p.sourceAfter!==p.path||moves.some(m=>m.from===p.path)||!eq(expected.get(p.path),r)||patched.has(p.path)||role==="FROZEN_EVIDENCE"||role.startsWith("FROZEN_MIXED_")||role==="DERIVED_REGENERATE_REVIEW"||role==="PROGRAM_OR_DATA_REVIEW")throw Error("PATCH_PRECONDITION");patched.add(p.path);
    const bytes=git(["cat-file","blob",r.sha]),source=bytes.toString("utf8");if(!Buffer.from(source,"utf8").equals(bytes)||digest(bytes)!==p.beforeDigest)throw Error("PATCH_SOURCE_DIGEST");
    let last=0;for(const e of p.edits){if(!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<last||e.end<e.start||source.slice(e.start,e.end)!==e.before)throw Error("PATCH_SPAN");last=e.end;
     if(e.reason==="HISTORICAL_TARGET_PIN_PROPOSED"){const h=e.historicalTarget;if(!h||!/^[a-f0-9]{40}$/.test(h.pin)||!/^[a-f0-9]{40}$/.test(h.removalCommit)||str(git(["rev-parse",h.removalCommit+"^"]))!==h.pin||before.has(h.path))throw Error("HISTORY_PATCH_PIN");git(["merge-base","--is-ancestor",h.removalCommit,report.ref]);const old=str(git(["rev-parse",h.pin+":"+h.path]));if(old!==h.blob||git(["ls-tree","-z",h.removalCommit,"--",h.path]).length)throw Error("HISTORY_PATCH_BLOB");const enc=h.path.split("/").map(x=>encodeURIComponent(x).replace(/[!\x27()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");const url="https://github.com/Secileya/Novel/blob/"+h.pin+"/"+enc;if(e.after!==url&&e.after!=="<"+url+">")throw Error("HISTORY_PATCH_URL");}
