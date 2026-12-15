@@ -323,6 +323,17 @@ function v6WorkspaceOwnerW4Step(io){
  io.save(next);
  return out(next.next===stages.length?"WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED":"WORKSPACE_OWNER_W4_SCENARIO_RECORDED",{...details,completedScenarios:next.next,...(stage==="UNIFIED_LITERAL_QUEUE"?{unifiedQueueWitnesses:r.completed,measuredPhases:r.measuredPhases,unifiedProductionTransportVerified:false,unifiedWheelVerified:false}:{})});
 }
+// Only a verified coverage gap can enter the independent replay. A
+// corrupted receipt or unknown pending old mutation never becomes a reset.
+function v6WorkspaceW4LiteralRecoveryStep(io){
+ const prior=io.reviewOriginal();
+ if(prior?.status!=="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP")return prior;
+ const setup=io.bootstrap();
+ if(!["WORKSPACE_BOOTSTRAP_READY","WORKSPACE_BOOTSTRAP_ALREADY_READY"].includes(setup?.status))return {status:"WORKSPACE_UNIFIED_LITERAL_RECOVERY_SETUP",step:setup?.status,reason:setup?.reason,completed:prior.completed,liveW4Passed:false,productionWritesAuthorized:false,activated:false};
+ const r=io.run();
+ if(r?.status!=="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED")return {status:"WORKSPACE_UNIFIED_LITERAL_RECOVERY_STEP",step:r?.status,reason:r?.reason||r?.step,completed:prior.completed,liveW4Passed:false,productionWritesAuthorized:false,activated:false};
+ return io.reviewRecovery();
+}
 function novelV6WorkspaceOwnerW4Step(){
  const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR",writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],S=NovelV5Store;
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>(b&255).toString(16).padStart(2,"0")).join("");
@@ -339,7 +350,7 @@ function novelV6WorkspaceOwnerW4Step(){
   LITERAL:novelV6WorkspaceAcceptanceStep,NEW_PROJECT:novelV6WorkspaceNewProjectStep,
   STRUCTURED:novelV6WorkspaceStructuredProjectStep,LISTS:novelV6WorkspaceListProjectStep,
   TABLE:novelV6WorkspaceTableProjectStep,IMAGE:novelV6WorkspaceImageFixtureStep,
-  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW")
+  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>v6WorkspaceW4LiteralRecoveryStep({reviewOriginal:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW"),bootstrap:()=>novelV6WorkspaceBootstrapRun_(true),run:()=>novelV6WorkspaceFixtureRun_(undefined,true,true),reviewRecovery:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW",true)})
  };
  // UserLock serializes this owner-only dispatcher without nesting ScriptLock
  // around engines that acquire it themselves. No trigger is ever installed.

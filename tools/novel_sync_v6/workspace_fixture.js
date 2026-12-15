@@ -9,7 +9,7 @@ function createV6WorkspaceFixtureFence(io,b,g,cfg){
  if(!suffix||b.repository!=="Secileya/Novel"||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||!id(b.writerId)||!id(b.rootId)||!H(b.fixtureSeal)||g?.schema!==2||g.ownerApproved!==true||g.writerId!==b.writerId||g.mode!==b.mode||g.productionTarget!==false||C(g.binding)!==C(b)||cfg?.writerId!==b.writerId||cfg.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||!id(cfg.bindings?.transfer?.rootId))throw Error("WORKSPACE_FIXTURE_GRANT");
  const root=cfg.bindings.transfer.rootId,layout=g.layout,fixtures=g.fixtures;
  if(!Array.isArray(layout)||layout.length!==3||layout.some((x,i)=>!x||!id(x.id)||x.name!==["V6_WORKSPACE_FIXTURE_"+suffix,"小說","測試"][i])||layout[0].id!==b.rootId||!Array.isArray(fixtures)||fixtures.length<1||fixtures.length>8||fixtures.some(x=>!x||!id(x.documentId)||!/^小說\/測試\/V6-fixture-[a-z0-9-]{1,40}\.(txt|md)$/.test(x.path)||!["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(x.profile)||x.mime!==(x.profile==="DOC_TEXT_V1"?"text/plain":"text/markdown")||!x.path.endsWith(x.profile==="DOC_TEXT_V1"?".txt":".md")||x.name!==x.path.split("/").pop().replace(/\.(txt|md)$/,"")||x.origin!=="SYNTHETIC_BOOTSTRAP_ONLY"))throw Error("WORKSPACE_FIXTURE_LAYOUT");
- const ids=[...layout.map(x=>x.id),...fixtures.map(x=>x.documentId)],protectedIds=new Set([root]);
+ const ids=[...layout.map(x=>x.id),...fixtures.map(x=>x.documentId)],protectedIds=new Set([root,...(io.protectedIds||[])]);
  function protect(x){if(!x||typeof x!=="object")return;for(const [k,v] of Object.entries(x)){if(typeof v==="string"&&(/Id$/.test(k)||k==="id"))protectedIds.add(v);else if(v&&typeof v==="object")protect(v);}}
  protect(cfg);
  if(new Set(ids).size!==ids.length||ids.some(x=>protectedIds.has(x))||new Set(fixtures.map(x=>x.path)).size!==fixtures.length||new Set(fixtures.map(x=>x.name)).size!==fixtures.length||C(g.fixtureDocumentIds)!==C(fixtures.map(x=>x.documentId))||io.digestText(C({layout,fixtures}))!==b.fixtureSeal)throw Error("WORKSPACE_FIXTURE_COLLISION_OR_SEAL");
@@ -90,9 +90,10 @@ function testV6WorkspaceFixtureFence(){
 // Live provider observations for the sealed fixture only. The future bootstrap
 // must produce its own durable creation receipts; a caller cannot pass a file
 // ID to the runner and adopt an existing user's document by its text alone.
-function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding){
- const evidenceKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",evidenceRaw=props.getProperty(evidenceKey),evidence=JSON.parse(evidenceRaw||"null"),requestKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",stateKey="NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE",requestRaw=props.getProperty(requestKey),stateRaw=props.getProperty(stateKey),C=v6NativeCanonical;
+function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding,recovery=false){
+ const C=v6NativeCanonical;
  const digestBytes=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestText=s=>digestBytes(encode(s));
+ const ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digestText,ScriptApp.getScriptId(),recovery),{evidence:evidenceKey,state:stateKey,grant:grantKey}=ctx.keys,evidenceRaw=props.getProperty(evidenceKey),evidence=JSON.parse(evidenceRaw||"null"),stateRaw=props.getProperty(stateKey);
  const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)",norm=m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true});
  const call=fn=>budget.call("drive",fn),validId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  function meta(k){if(!validId(k))throw Error("WORKSPACE_FIXTURE_DRIVE_ID");return norm(call(()=>Drive.Files.get(k,{fields,supportsAllDrives:true})));}
@@ -103,37 +104,37 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding){
   for(let i=0;i<4;i++){const r=call(()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false",corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};token=r.nextPageToken;seen.add(token);}
   return {complete:false,items};
  }
- const checkpointValid=v6WorkspaceBootstrapGrantValid(digestText,JSON.parse(requestRaw||"null"),JSON.parse(cfgRaw||"null"),JSON.parse(stateRaw||"null"),JSON.parse(grantRaw||"null"),evidence);
- function current(){return checkpointValid&&props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER")===grantRaw&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty(evidenceKey)===evidenceRaw&&props.getProperty(requestKey)===requestRaw&&props.getProperty(stateKey)===stateRaw;}
+ const checkpointValid=v6WorkspaceBootstrapGrantValid(digestText,ctx.request,JSON.parse(cfgRaw||"null"),JSON.parse(stateRaw||"null"),JSON.parse(grantRaw||"null"),evidence);
+ function current(){return checkpointValid&&ctx.current()&&props.getProperty(grantKey)===grantRaw&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty(evidenceKey)===evidenceRaw&&props.getProperty(stateKey)===stateRaw&&(!recovery||!props.getProperty("NOVEL_V6_RUNTIME_HEALTH"));}
  function bootstrapProof(x,m,b){
   if(!evidence||evidence.schema!==1||evidence.writerId!==b.writerId||evidence.fixtureSeal!==b.fixtureSeal||evidence.status!=="CREATED_AND_READ_BACK"||!Array.isArray(evidence.created)||!current())return false;
   const rows=evidence.created.filter(r=>r.documentId===x.documentId),r=rows[0];
   return rows.length===1&&r.name===x.name&&r.parentId===m.parents[0]&&r.origin==="SYNTHETIC_BOOTSTRAP_ONLY"&&/^[0-9]{1,40}$/.test(r.initialVersion||"")&&typeof r.initialRevisionId==="string"&&r.initialRevisionId.length>0&&/^[a-f0-9]{64}$/.test(r.operationKey||"")&&v6WorkspaceFixtureTexts().some(t=>digestText(t)===r.initialSha256)&&evidence.seal===digestText(C({writerId:evidence.writerId,fixtureSeal:evidence.fixtureSeal,created:evidence.created}));
  }
- return {current,noTriggers:()=>ScriptApp.getProjectTriggers().length===0,meta,ownerOnly,list,bootstrapProof,digestBytes,digestText,encode};
+ return {current,noTriggers:()=>ScriptApp.getProjectTriggers().length===0,protectedIds:ctx.protectedIds,meta,ownerOnly,list,bootstrapProof,digestBytes,digestText,encode};
 }
 // Select preparation by current version and verified receipts. No nested
 // ScriptLocks: all journals run under the one actual outer lock. No scheduling.
 function novelV6WorkspaceFixtureStep(path){return novelV6WorkspaceFixtureRun_(path,false);}
-function novelV6WorkspaceFixtureRun_(path,acceptance){
- const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),raw=props.getProperty("NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER"),g=JSON.parse(raw||"null"),cfg=read("NOVEL_V6_RUNTIME_CONFIG"),writer=ScriptApp.getScriptId(),S=NovelV5Store,C=S.canonical;
+function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
+ const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store,C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digest,writer,recovery),raw=props.getProperty(ctx.keys.grant),g=JSON.parse(raw||"null"),cfg=ctx.cfg;
  const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
- if(!g||g.schema!==2||g.ownerApproved!==true||!g.binding||!props.getProperty("NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE")||!cfg||cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FIXTURE_OWNER_SETUP_REQUIRED");
+ if(!g||g.schema!==2||g.ownerApproved!==true||!g.binding||!props.getProperty(ctx.keys.evidence)||!cfg||cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FIXTURE_OWNER_SETUP_REQUIRED");
  const b=g.binding,lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_FIXTURE_BUSY");
  let held=true;
- const retry="NOVEL_V6_WORKSPACE_FIXTURE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:110000,fetch:260,drive:260,blob:120});
+ const retry=ctx.keys.retry,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:110000,fetch:260,drive:260,blob:120});
  const started=Date.now();
  novelV5ActiveBudget_=budget;
  try{
-  const acceptanceKey="NOVEL_V6_WORKSPACE_ACCEPTANCE_STATE";
+  const acceptanceKey=ctx.keys.acceptance;
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
-  const transport=novelV6WorkspaceProviderTransport_(b,budget),scope=transport.fixtureScope,live=transport.fixtureDrive;
+  const transport=novelV6WorkspaceProviderTransport_(b,budget,recovery),scope=transport.fixtureScope,live=transport.fixtureDrive;
   const sp=scope.spec(path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path);
   if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
   const pinned=scope.verify(sp),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),setup=read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),bind=validateV6NativeBindings(cfg,inv,[],writer),n=bind.native,e=bind.evidence,t=cfg.bindings.transfer;
   if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[n,e,t].some(x=>x.allowInitialize!==false||!scope.privateFolder(x.folderId)||!scope.privateFolder(x.journalFolderId)))return out("WORKSPACE_FIXTURE_PRIVATE_SETUP_REQUIRED");
   const storage=id=>({...novelV5PrivateIO_(id,writer),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
-  const ns=storage(n.journalFolderId),es=storage(e.journalFolderId),ts=storage(t.journalFolderId),j=buildV6WorkspaceExchangeJournal(S,ts,b),nj=buildV6NativeJournal(S,ns,n),ej=buildV6NativeEvidenceJournal(S,es,e),tj=buildV6TransferJournal(S,ts,t);
+  const ns=storage(n.journalFolderId),es=storage(e.journalFolderId),ts=storage(t.journalFolderId),j=buildV6WorkspaceExchangeJournal(S,ts,b,recovery?"v6_workspace_exchange_w4_recovery":"v6_workspace_exchange_test"),nj=buildV6NativeJournal(S,ns,n),ej=buildV6NativeEvidenceJournal(S,es,e),tj=buildV6TransferJournal(S,ts,t);
   const control={read:(id,target)=>{
    if(!held||![n,e,t].some(x=>C(x)===C(target))||id!==pinned.documentId||!transport.valid())return null;
    const now=scope.verify(sp);return now.version===pinned.version?{privateApproved:true,unclassifiedPrivateApproved:true,revision:1,sourceParentId:now.parentId}:null;
@@ -159,7 +160,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
 
   }
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
-  const witnessKey="NOVEL_V6_W4_LITERAL_QUEUE_WITNESS",root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
+  const witnessKey=ctx.keys.witness,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
   // Existing bootstrap alone supplies the fixed source identity. The
   // witness has no production adapter, no grant, no caller arguments.
   const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),witnessIO={binding:b,spec:sp,root,documentId:pinned.documentId,parentId:pinned.parentId,pin:witnessPin,rowKey:transport.digestText(C(["PATH",sp.path,null,null])),digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,current:()=>held&&transport.valid()&&cfg.scheduleApproved===false,storage:ts,read:witnessRead,save:x=>{if(!witnessCurrent())throw Error("WORKSPACE_UNIFIED_LITERAL_FENCE");const raw=JSON.stringify(x);if(live.encode(raw).length>8500)throw Error("WORKSPACE_UNIFIED_LITERAL_RECEIPT_LIMIT");props.setProperty(witnessKey,raw);},now:()=>Date.now(),meter,gitRoot:commit=>{const x=transport.gitWriter.get("/git/commits/"+commit);return x?.sha===commit&&transport.git.head()===commit?x.tree?.sha:null;},recheck:o=>{const m=scope.verify(sp);return m.documentId===o.d.id&&m.version===o.d.version&&m.parentId===o.d.parentId&&transport.git.head()===o.g.commit;}};
@@ -169,7 +170,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
    return {...v6WorkspaceLiteralWitnessSummary(S,witnessIO),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
   }
   const observed=()=>meter.measure("OTHER",observe);
-  const initial=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"),boot=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE");
+  const initial=read(ctx.keys.evidence),boot=read(ctx.keys.state);
   const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,observe,valid:()=>held&&transport.valid(),reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
   const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe:observed,queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,witnessIO,stage,o),valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
   return {...result,logicalCalls:budget.counts(),elapsedMs:Date.now()-started,isolatedPhaseTelemetry:meter.snapshot()};
