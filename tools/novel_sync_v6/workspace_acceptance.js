@@ -279,3 +279,35 @@ function testV6WorkspaceOwnerW4(){
  s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end);
  return tests;
 }
+
+
+ // Read-only replacement for the manually installed OwnerConsole diagnostic.
+ // No configuration changes, provider calls, token reads or private IDs.
+function v6WorkspaceOwnerStatus(read,now,triggers){
+ const stages=v6WorkspaceOwnerW4Stages(),number=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max?v:null,readJSON=k=>{const raw=read(k);return raw?JSON.parse(raw):null;};
+ try{
+  const state=readJSON("NOVEL_V6_INSTALL_STATE"),cursor=readJSON("NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR"),cfg=readJSON("NOVEL_V6_RUNTIME_CONFIG"),retry=Number(read("NOVEL_V6_INSTALL_RETRY")||0);
+  const phase=state===null?"NOT_STARTED":["LAYOUT","BASE","NATIVE","READING","READY"].includes(state.phase)?state.phase:"REVIEW_REQUIRED";
+  const layout=state&&Array.isArray(state.ids)&&state.ids.length===16?number(state.next,16):null;
+  const cursorValid=cursor&&cursor.schema===1&&number(cursor.next,stages.length)!==null&&Array.isArray(cursor.completed)&&cursor.completed.length===cursor.next&&cursor.completed.every((x,i)=>x===stages[i][0]);
+  const progress=(k,max)=>{const x=readJSON(k);return x?number(x.next,max):0;};
+  return {status:"WORKSPACE_OWNER_STATUS_READ_ONLY",installPhase:phase,layoutCompleted:layout,layoutTotal:16,baseCompleted:progress("NOVEL_V6_BOOTSTRAP_PROGRESS",8),nativeCompleted:progress("NOVEL_V6_NATIVE_SETUP_PROGRESS",4),readingCompleted:progress("NOVEL_V6_READING_SETUP_PROGRESS",3),cooldownActive:Number.isSafeInteger(retry)&&retry>now,triggerCount:number(triggers,10000),runtimeEnabled:cfg?.enabled===true,scheduleApproved:cfg?.scheduleApproved===true,publicWritesEnabled:cfg?.publicWritesEnabled===true,scenarioCursor:cursor===null?"NOT_STARTED":cursorValid?"RECORDED":"REVIEW_REQUIRED",completedScenarios:cursorValid?cursor.next:cursor===null?0:null,totalScenarios:stages.length,activeScenario:cursorValid&&cursor.next<stages.length?stages[cursor.next][0]:null,liveW4Passed:false,releaseAuthorized:false};
+ }catch(_){return {status:"WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED",liveW4Passed:false,releaseAuthorized:false};}
+}
+function novelV6WorkspaceOwnerStatus(){
+ let result;
+ try{const p=PropertiesService.getScriptProperties();result=v6WorkspaceOwnerStatus(k=>p.getProperty(k),Date.now(),ScriptApp.getProjectTriggers().length);}
+ catch(_){result={status:"WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED",liveW4Passed:false,releaseAuthorized:false};}
+ console.log(JSON.stringify(result));return result;
+}
+function testV6WorkspaceOwnerStatus(){
+ const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},data={},read=k=>data[k]||null,check=()=>v6WorkspaceOwnerStatus(read,1000,0);
+ ok("fresh read-only status",check().installPhase==="NOT_STARTED"&&check().completedScenarios===0);
+ data.NOVEL_V6_INSTALL_STATE=JSON.stringify({phase:"LAYOUT",next:0,ids:Array(16).fill("private-id"),writer:"private-script"});data.NOVEL_V6_INSTALL_RETRY="2000";
+ const x=check();ok("legacy layout zero and cooldown preserved",x.layoutCompleted===0&&x.cooldownActive&&x.installPhase==="LAYOUT"&&!JSON.stringify(x).includes("private-"));
+ data.NOVEL_V6_RUNTIME_CONFIG=JSON.stringify({enabled:false,publicWritesEnabled:false,scheduleApproved:false,bindings:{secret:"private"}});data.NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR=JSON.stringify({schema:1,next:1,completed:["LITERAL"],pin:"private"});
+ ok("scenario navigation only",check().activeScenario==="NEW_PROJECT"&&check().completedScenarios===1&&!check().liveW4Passed&&!JSON.stringify(check()).includes("private"));
+ data.NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR=JSON.stringify({schema:1,next:8,completed:[]});ok("damaged cursor never reports complete",check().scenarioCursor==="REVIEW_REQUIRED"&&check().completedScenarios===null);
+ data.NOVEL_V6_INSTALL_STATE="{private";ok("malformed private state safely redacted",check().status==="WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED"&&!JSON.stringify(check()).includes("private"));
+ return tests;
+}
