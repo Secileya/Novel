@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2: bulk V3 native source association and monotonic reservation integration; next approved index lineage extension and native conflict preservation",
-    "next": "U1/U2：3502完整CI通過。V3 files/watch/routes/candidates與NOVEL_REVERSE_MAPPINGS/ROOTS雙property commitment、完整private user inventory/coverage的bulk native association、私人sharded draft與批准body pin、累積式reservation lineage已接paused GAS及pair/queue/舊author intent fence；不自動mint grant。實際5,004,189 bytes V3 checkpoint以同一分類器讀出7735去重ID、297原生線索、27明確原生route/270缺route（非完整Drive或已驗收遷移），live property/coverage仍待。接續優先做已核准logical index本身的安全擴充/替換（非僅累積reservation；逐ID/path及歷史血緣與前pin，保留所有原reservation/baseline/PENDING，禁止撤銷後誤建副本），並接原地原件衝突雙版本私人保全及可核驗私人AI直接閱讀入口/W6 Drive家庭全文。取得真實legacy properties/獨立principal及完整inventory/coverage後才產出實際bulk方案；補狀態外來源與缺失目的資料夾/正式路徑遷移對照，歧義保留hold。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待。續核Full Delta property/plan/raw/receipts、未解PENDING、容量；W4真實合成隔離、一次性owner停機保全、inert retired source、獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署未過；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
+    "focus": "Bulk association partial candidate: fix regression before claiming full CI",
+    "next": "U1/U2：本輪bulk association及累積reservation接合候選已提交，但最新826ec08離線CI失敗（相同輸入刷新state observation seal後immutable proposal/reservation重用測試未通過），family取消；先定位修正journal header比較及重入，再完成pair/queue/author fence回歸與完整雙CI，不能以3490 offline或3466舊完整CI當最新候選通過。其後續安全擴充既有approved logical index（保留舊reservation/PENDING）、原地雙版本私人保全及W6。真實V3 state與備份源碼已唯讀取得，兩個live reverse properties及全Drive/coverage實證仍待；不自動mint grant、不以copy/export取代原件，不繞七閘門。。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -6603,6 +6603,39 @@
             "W4–W7 and actual observer/stop-drain not passed; no assumption of complete native history or final approval."
           ],
           "next": "U1/U2：3502完整CI通過。V3 files/watch/routes/candidates與NOVEL_REVERSE_MAPPINGS/ROOTS雙property commitment、完整private user inventory/coverage的bulk native association、私人sharded draft與批准body pin、累積式reservation lineage已接paused GAS及pair/queue/舊author intent fence；不自動mint grant。實際5,004,189 bytes V3 checkpoint以同一分類器讀出7735去重ID、297原生線索、27明確原生route/270缺route（非完整Drive或已驗收遷移），live property/coverage仍待。接續優先做已核准logical index本身的安全擴充/替換（非僅累積reservation；逐ID/path及歷史血緣與前pin，保留所有原reservation/baseline/PENDING，禁止撤銷後誤建副本），並接原地原件衝突雙版本私人保全及可核驗私人AI直接閱讀入口/W6 Drive家庭全文。取得真實legacy properties/獨立principal及完整inventory/coverage後才產出實際bulk方案；補狀態外來源與缺失目的資料夾/正式路徑遷移對照，歧義保留hold。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待。續核Full Delta property/plan/raw/receipts、未解PENDING、容量；W4真實合成隔離、一次性owner停機保全、inert retired source、獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署未過；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
+        },
+        "workspaceBulkAssociationPartial": {
+          "date": "2026-12-15",
+          "source": "826ec08be29c971cab74201c1a278dc0bfc82296",
+          "commits": [
+            "c1b9c570e354a76bb6250a6b959ab7c43c28b0a8",
+            "d4ed8c28b49a6712aa3256153062cbd47dfcf6eb",
+            "8269f03a73a7008f349f3712889aa11890c54435",
+            "12d3a424064157d1240af5778c84fdf36701a8cd",
+            "34117bbacf8c0d4ee32150ab55e13d48448abc60",
+            "cdfabf04ad9343a0e4b68baef8b0bf802c6f59f1",
+            "51e85c39eb3bf73c8946ba172302840ba07fa387",
+            "d7f56b665df97eadabaefc0ec3f132667cbd7f37",
+            "826ec08be29c971cab74201c1a278dc0bfc82296"
+          ],
+          "intermediate": {
+            "source": "12d3a424064157d1240af5778c84fdf36701a8cd",
+            "run": 49514729846,
+            "offline": "success",
+            "checks": 3490,
+            "packageTests": 22,
+            "packageSha256": "fc8fc5814643bc7df9cb81b0068a572b9cf30e118b004587ec2f2fcdf76f4fae",
+            "family": "cancelled"
+          },
+          "latest": {
+            "run": 49515202358,
+            "offlineJob": 152440123248,
+            "offline": "failure",
+            "family": "cancelled",
+            "error": "V6_VERIFY_TEST_workspacePairPlan: same inputs with fresh observation seal reuse immutable proposal and reservation"
+          },
+          "implementation": "Bulk association hints vs reviewed mapping/root routes, exact property commitments, inventory/coverage join, private sharded draft, cumulative source/path reservations and pair/queue/author fences; not complete regression. Actual saved V3 state 5004189 bytes, modified 2026-12-15T09:34:57.138Z, backup code 93005 chars read; raw snapshot downloaded privately, live property values not observed. No real cloud source writes, grant, deployment or schedule changes.",
+          "next": "U1/U2：本輪bulk association及累積reservation接合候選已提交，但最新826ec08離線CI失敗（相同輸入刷新state observation seal後immutable proposal/reservation重用測試未通過），family取消；先定位修正journal header比較及重入，再完成pair/queue/author fence回歸與完整雙CI，不能以3490 offline或3466舊完整CI當最新候選通過。其後續安全擴充既有approved logical index（保留舊reservation/PENDING）、原地雙版本私人保全及W6。真實V3 state與備份源碼已唯讀取得，兩個live reverse properties及全Drive/coverage實證仍待；不自動mint grant、不以copy/export取代原件，不繞七閘門。。"
         }
       }
     },
@@ -6803,7 +6836,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：3502完整CI通過。V3 files/watch/routes/candidates與NOVEL_REVERSE_MAPPINGS/ROOTS雙property commitment、完整private user inventory/coverage的bulk native association、私人sharded draft與批准body pin、累積式reservation lineage已接paused GAS及pair/queue/舊author intent fence；不自動mint grant。實際5,004,189 bytes V3 checkpoint以同一分類器讀出7735去重ID、297原生線索、27明確原生route/270缺route（非完整Drive或已驗收遷移），live property/coverage仍待。接續優先做已核准logical index本身的安全擴充/替換（非僅累積reservation；逐ID/path及歷史血緣與前pin，保留所有原reservation/baseline/PENDING，禁止撤銷後誤建副本），並接原地原件衝突雙版本私人保全及可核驗私人AI直接閱讀入口/W6 Drive家庭全文。取得真實legacy properties/獨立principal及完整inventory/coverage後才產出實際bulk方案；補狀態外來源與缺失目的資料夾/正式路徑遷移對照，歧義保留hold。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待。續核Full Delta property/plan/raw/receipts、未解PENDING、容量；W4真實合成隔離、一次性owner停機保全、inert retired source、獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署未過；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。",
+    "next": "U1/U2：本輪bulk association及累積reservation接合候選已提交，但最新826ec08離線CI失敗（相同輸入刷新state observation seal後immutable proposal/reservation重用測試未通過），family取消；先定位修正journal header比較及重入，再完成pair/queue/author fence回歸與完整雙CI，不能以3490 offline或3466舊完整CI當最新候選通過。其後續安全擴充既有approved logical index（保留舊reservation/PENDING）、原地雙版本私人保全及W6。真實V3 state與備份源碼已唯讀取得，兩個live reverse properties及全Drive/coverage實證仍待；不自動mint grant、不以copy/export取代原件，不繞七閘門。。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7414,6 +7447,10 @@
       "workspaceBulkLegacyAssociation": {
         "source": "9d02dd9ffb17badb8529fca284dfa17b8d565323",
         "evidence": "handoff.stageEvidence.U1.workspaceBulkLegacyAssociation"
+      },
+      "workspaceBulkAssociationPartial": {
+        "source": "826ec08be29c971cab74201c1a278dc0bfc82296",
+        "evidence": "handoff.stageEvidence.U1.workspaceBulkAssociationPartial"
       }
     },
     "workPackages": [
