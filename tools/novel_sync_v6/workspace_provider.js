@@ -2097,21 +2097,24 @@ function v6WorkspaceNativeRollbackPreview(S,io,prior,expectedRoot,relativePath){
 // The only proposed mutation is a conditional parent change. Rollback is
 // a new separately authorized transaction over the CURRENT original, not
 // restoring stale document bytes or old history. Never retry a sent intent.
-function runV6WorkspaceNativeRelocationStep(S,io,plan,expected){
+function runV6WorkspaceNativeRelocationStep(S,io,plan,expected,batch){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,x={})=>({status,...x,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false,originalIdMustRemain:true});
- if(!plan||!expected||!io.storage||typeof io.lock!=="function"||C(Object.keys(plan).sort())!==C(["schema","kind","direction","previewPin","rowSha256","sourceId","fromParentId","toParentId","workspaceRootId","priorMoveSha256"].sort())||plan.schema!==1||plan.kind!=="W5_NATIVE_SAME_ID_RELOCATION_V1"||!["FORWARD","ROLLBACK"].includes(plan.direction)||![plan.previewPin,plan.rowSha256].every(H)||![plan.sourceId,plan.fromParentId,plan.toParentId,plan.workspaceRootId].every(id)||new Set([plan.sourceId,plan.fromParentId,plan.toParentId]).size!==3||expected.workspaceRootId!==plan.workspaceRootId||expected.operationSeal!==io.digest(C(plan))||(plan.direction==="FORWARD"?plan.priorMoveSha256!==null:!H(plan.priorMoveSha256)))return out("NATIVE_MOVE_PLAN_REQUIRED");
- const key=expected.operationSeal,p=JSON.parse(C(plan));
+ if(!plan||!expected||!io.storage||typeof io.lock!=="function"||C(Object.keys(plan).sort())!==C(["schema","kind","direction","previewPin","rowSha256","sourceId","fromParentId","toParentId","workspaceRootId","priorMoveSha256"].sort())||plan.schema!==1||plan.kind!=="W5_NATIVE_SAME_ID_RELOCATION_V1"||!["FORWARD","ROLLBACK"].includes(plan.direction)||![plan.previewPin,plan.rowSha256].every(H)||![plan.sourceId,plan.fromParentId,plan.toParentId,plan.workspaceRootId].every(id)||new Set([plan.sourceId,plan.fromParentId,plan.toParentId]).size!==3||expected.workspaceRootId!==plan.workspaceRootId||(plan.direction==="FORWARD"?plan.priorMoveSha256!==null:!H(plan.priorMoveSha256)))return out("NATIVE_MOVE_PLAN_REQUIRED");
+ const p=JSON.parse(C(plan)),key=io.digest(C(p));
+ // The owner grants one immutable operation batch, not thousands of grants.
+ if(!batch||C(Object.keys(batch).sort())!==C(["schema","kind","workspaceRootId","direction","operations"].sort())||batch.schema!==1||batch.kind!=="W5_NATIVE_RELOCATION_BATCH_V1"||batch.workspaceRootId!==p.workspaceRootId||batch.direction!==p.direction||!Array.isArray(batch.operations)||batch.operations.length>100000||!H(key)||expected.operationSeal!==io.digest(C(batch))||new Set(batch.operations).size!==batch.operations.length||!batch.operations.every(H)||!batch.operations.includes(key))return out("NATIVE_MOVE_BATCH_SCOPE_REQUIRED");
+ const approvedBatch=JSON.parse(C(batch));
  return io.lock(()=>{
   // The exact phase grant and independent W4/stop/drain/rollback checks
   // remain mandatory. Production transport is deliberately not enabled.
-  const current=()=>io.current()===true&&io.previewCurrent(p.previewPin)===true&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected)===true;
+  const current=()=>io.current()===true&&io.batchCurrent(approvedBatch)===true&&io.previewCurrent(p.previewPin)===true&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected)===true;
   if(!current())return out("NATIVE_MOVE_PHASE_REQUIRED");
   const row=io.previewRow(p);
   if(!row||io.digest(C(row))!==p.rowSha256||row.classification!=="SAME_ID_MOVE_CANDIDATE"||row.sourceId!==p.sourceId||row.sourceParentId!==p.fromParentId||row.destinationParentId!==p.toParentId||row.before?.sourceId!==p.sourceId||row.before.parentId!==p.fromParentId||row.originalIdMustRemain!==true||row.originalHistoryVerified!==false||!H(row.destinationAncestrySha256)||!H(row.routeSha256))return out("NATIVE_MOVE_PREVIEW_REQUIRED");
   if(p.direction==="ROLLBACK"){
    if(row.priorMoveSha256!==p.priorMoveSha256)return out("NATIVE_MOVE_ROLLBACK_LINEAGE_REQUIRED");
    const prior=io.priorMove(p.priorMoveSha256);
-   if(!prior||io.digest(C(prior))!==p.priorMoveSha256||prior.phase!=="VERIFIED"||prior.plan?.direction!=="FORWARD"||prior.plan.sourceId!==p.sourceId||prior.plan.workspaceRootId!==p.workspaceRootId||prior.plan.fromParentId!==p.toParentId||prior.plan.toParentId!==p.fromParentId)return out("NATIVE_MOVE_ROLLBACK_LINEAGE_REQUIRED");
+   if(io.rollbackCurrent(prior,p)!==true||!prior||io.digest(C(prior))!==p.priorMoveSha256||prior.phase!=="VERIFIED"||prior.plan?.direction!=="FORWARD"||prior.plan.sourceId!==p.sourceId||prior.plan.workspaceRootId!==p.workspaceRootId||prior.plan.fromParentId!==p.toParentId||prior.plan.toParentId!==p.fromParentId)return out("NATIVE_MOVE_ROLLBACK_LINEAGE_REQUIRED");
   }
   const scope="v6_native_relocation_"+key,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("NATIVE_MOVE_REVOKED");io.storage.setHead(k,v);}},scope);
   let h=store.loadHeader(),record=h?store.loadKeys([key]).state.rows[key]:null;
@@ -2142,7 +2145,7 @@ function runV6WorkspaceNativeRelocationStep(S,io,plan,expected){
   // The provider must enforce the exact source version/parent and
   // destination authority atomically, not just preflight reads.
   try{
-   if(!current()||io.atomicParentCASVerified(row,p)!==true||io.routeCurrent(row,p)!==true)return out("NATIVE_MOVE_PENDING_REVIEW");
+   if(!current()||io.atomicParentCASVerified(row,p)!==true||io.routeCurrent(row,p)!==true||p.direction==="ROLLBACK"&&io.rollbackCurrent(io.priorMove(p.priorMoveSha256),p)!==true)return out("NATIVE_MOVE_PENDING_REVIEW");
    io.moveParentCAS({sourceId:p.sourceId,fromParentId:p.fromParentId,toParentId:p.toParentId,expectedVersion:before.version,expectedMetadataSha256:before.metadataSha256,expectedDestinationAncestrySha256:row.destinationAncestrySha256},current);
   }catch(_){return out("NATIVE_MOVE_PENDING_REVIEW");}
   return readback();
@@ -2161,21 +2164,21 @@ function testV6WorkspaceNativeRelocation(S){
   const entry={sourceId:id,sourceParentId:source,destinationParentId:dest,relativePath:path,coverageRowSha256:digest(C(cov))},body={schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:true,workspaceRootId:root,coveragePin:H,entries:[entry]},preview={...body,seal:digest(C(body))};
   const io={storage,digest,digestText:digest,current:()=>f.active,scopeCurrent:()=>f.active,coverageCurrent:()=>f.active,coverageRow:()=>({sourceId:id,...cov,row:cov}),folder,meta,document,acl:()=>({ownerOnly:f.acl,complete:true,sha256:H}),visibleRevisions:()=>({complete:true,ids:f.revisions.slice()}),route:e=>({verified:f.route,sourceId:e.sourceId,destinationParentId:e.destinationParentId,relativePath:e.relativePath,rootId:root,sha256:H,...(f.prior?{direction:"ROLLBACK",priorMoveSha256:digest(C(f.prior))}:{})}),destinationAbsent:()=>!f.collision,atomicParentCASVerified:()=>f.atomic,
    lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},held:()=>f.held,runtimeCurrent:()=>f.active,now:()=>1000,head:()=>A,phaseGrant:()=>f.g,phaseEvidence:()=>f.e,phaseGrantCurrent:()=>f.active,verifyPreactivationReceipts:()=>f.proof,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:A,workspaceRootId:root,baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:true,workspace:f.e.transition.workspace,legacy:f.e.transition.legacy,observed:f.e.transition.observed}),preactivationState:()=>({releaseSeal:f.g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:root,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),
-   previewCurrent:()=>f.active,previewRow:()=>f.row,priorMove:()=>f.prior,routeCurrent:()=>f.route,
+   previewCurrent:()=>f.active,previewRow:()=>f.row,priorMove:()=>f.prior,routeCurrent:()=>f.route,batchCurrent:()=>f.active,rollbackCurrent:()=>f.proof,
    moveParentCAS:(p,guard)=>{if(f.race){f.version="8";throw Error("stale");}if(!guard()||p.sourceId!==id||p.fromParentId!==f.parent||p.expectedVersion!==f.version||p.expectedMetadataSha256!==digest(C(meta(id))))throw Error("CAS");f.writes++;f.parent=p.toParentId;f.version=String(Number(f.version)+1);if(f.lose)throw Error("lost");}};
   f.preview=()=>runV6WorkspaceNativeRelocationPlan(S,io,preview,1);
   f.rowRead=()=>{const scope="v6_native_relocation_plan_"+preview.seal,st=S.build(storage,scope);return st.loadKeys([digest(C([preview.seal,0,id]))]).state.rows[digest(C([preview.seal,0,id]))];};
   f.authorize=(row,direction="FORWARD",prior=null)=>{
    f.row=row;f.prior=prior;
    f.p={schema:1,kind:"W5_NATIVE_SAME_ID_RELOCATION_V1",direction,previewPin:H,rowSha256:digest(C(row)),sourceId:id,fromParentId:row.sourceParentId,toParentId:row.destinationParentId,workspaceRootId:root,priorMoveSha256:prior?digest(C(prior)):null};
-   const key=digest(C(f.p));f.expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:root,head:A};
+   const key=digest(C(f.p));f.batch={schema:1,kind:"W5_NATIVE_RELOCATION_BATCH_V1",workspaceRootId:root,direction,operations:[key]};const batchSeal=digest(C(f.batch));f.expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:batchSeal,workspaceRootId:root,head:A};
    const workspace={rootId:root,identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:source,allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:A,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:A,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,activeWriters:0};
    f.e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:root}},receipts:{W4_ISOLATED_CLOUD:H}};
-   const g={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:root,sourceSha256:H,evidenceSha256:digest(C(f.e)),expiresAt:100000};f.g={...g,seal:digest(C(g))};
+   const g={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:batchSeal,workspaceRootId:root,sourceSha256:H,evidenceSha256:digest(C(f.e)),expiresAt:100000};f.g={...g,seal:digest(C(g))};
   };
-  f.run=()=>runV6WorkspaceNativeRelocationStep(S,io,f.p,f.expected);
+  f.run=()=>runV6WorkspaceNativeRelocationStep(S,io,f.p,f.expected,f.batch);
   f.prepare=()=>{f.preview();f.authorize(f.rowRead());};
-  f.record=()=>S.build(storage,"v6_native_relocation_"+f.expected.operationSeal).loadKeys([f.expected.operationSeal]).state.rows[f.expected.operationSeal];
+  f.record=()=>{const key=digest(C(f.p));return S.build(storage,"v6_native_relocation_"+key).loadKeys([key]).state.rows[key];};
   f.rollback=()=>v6WorkspaceNativeRollbackPreview(S,io,f.prior,root,path);f.io=io;return f;
  }
  let f=fixture();f.atomic=false;ok("unproven atomic parent move retains original with private logical index candidate",f.preview().counts.KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN===1&&f.rowRead().logicalIndexOnly===true&&f.writes===0);
@@ -2193,6 +2196,7 @@ function testV6WorkspaceNativeRelocation(S){
  f=fixture();f.prepare();f.lose=true;f.run();f.revisions=["r2"];ok("lost historical visible revision holds readback",f.run().status==="NATIVE_MOVE_PENDING_REVIEW"&&f.writes===1);
  f=fixture();f.prepare();f.lose=true;f.run();f.text="other\n";ok("changed content after uncertain move retained but no false receipt",f.run().status==="NATIVE_MOVE_PENDING_REVIEW"&&f.writes===1);
  f=fixture();f.prepare();f.active=false;ok("revoked phase prevents mutation",f.run().status==="NATIVE_MOVE_PHASE_REQUIRED"&&f.writes===0);
+ f=fixture();f.prepare();f.batch.operations.push(H);ok("changed batch membership cannot inherit W5 grant",f.run().status==="NATIVE_MOVE_BATCH_SCOPE_REQUIRED"&&f.writes===0);
  return out;
 }
 
