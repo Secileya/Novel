@@ -2,7 +2,8 @@
 /* W5 real local Git CAS rehearsal. No production remote or credentials accepted.
  * Reuses the full migration planner's exact byte/tree/inverse verification.
  * Git's explicit lease is used ONLY with a verified single-parent forward
- * commit; never a ref rewind. The production observer/transport remains held. */
+ * commit; never a ref rewind. The fixed HTTPS transport is library-only;
+ * actual phase observer/owner handoff remains held. CLI and CI stay local. */
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto"),{spawnSync}=require("node:child_process"),{rehearse}=require("./rehearse_workspace_migration.cjs");
 const H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),D=x=>crypto.createHash("sha256").update(x).digest("hex"),ref="refs/heads/main";
 // Carry only the independently checked execution manifest across the
@@ -46,7 +47,7 @@ function prepareW5Capsule(repo,report,outdir){
 // pinned operation seal before importing a local snapshot into a disposable
 // clone. Reconstruct the exact forward and inverse trees from the manifest.
 // No production endpoint, push, authorization or source ref mutation.
-function verifyW5Capsule(repo,indir,expectedOperationSeal){
+function inspectW5Capsule(repo,indir,expectedOperationSeal,consume=null){
  const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),source=fs.realpathSync(repo),full=path.resolve(indir),st=fs.lstatSync(full),dir=fs.realpathSync(full);
  const privateMode=x=>process.platform==="win32"||(x.mode&0o077)===0;
  if(!hex(expectedOperationSeal)||!st.isDirectory()||st.isSymbolicLink()||!privateMode(st)||dir===source||dir.startsWith(source+path.sep)||C(fs.readdirSync(dir).sort())!==C(["candidate.bundle","capsule.json","manifest.json"]))throw Error("W5_CAPSULE_PRIVATE_INPUT_REQUIRED");
@@ -83,8 +84,71 @@ function verifyW5Capsule(repo,indir,expectedOperationSeal){
   if(!proof.exactRollback||proof.originalTree!==p.originalTree||proof.candidateTree!==p.candidateTree||proof.rollbackTree!==p.rollbackTree||proof.moves!==p.moves||proof.referenceEdits!==p.referenceEdits||git(source,["rev-parse","HEAD"])!==p.baselineHead)throw Error("W5_CAPSULE_EXACT_REHEARSAL");
   // Detect replacement of private input while the isolated proof was running.
   if(!read("capsule.json",65536).equals(metaBits)||!read("manifest.json",4*1024*1024).equals(manifest)||!read("candidate.bundle",64*1024*1024).equals(bundle))throw Error("W5_CAPSULE_INPUT_CHANGED");
-  return {status:"W5_PRIVATE_CAPSULE_RECEIVER_VERIFIED_NOT_APPLIED",operationSeal:expectedOperationSeal,manifestSha256:p.manifestSha256,candidateHead:p.candidateHead,candidateTree:p.candidateTree,rollbackTree:p.rollbackTree,moves:p.moves,referenceEdits:p.referenceEdits,productionWrites:0,releaseAuthorized:false,driveVerified:false};
+  const result={status:"W5_PRIVATE_CAPSULE_RECEIVER_VERIFIED_NOT_APPLIED",operationSeal:expectedOperationSeal,manifestSha256:p.manifestSha256,candidateHead:p.candidateHead,candidateTree:p.candidateTree,rollbackTree:p.rollbackTree,moves:p.moves,referenceEdits:p.referenceEdits,productionWrites:0,releaseAuthorized:false,driveVerified:false};
+  if(consume===null)return result;
+  const current=()=>git(source,["rev-parse","HEAD"])===p.baselineHead&&read("capsule.json",65536).equals(metaBits)&&read("manifest.json",4*1024*1024).equals(manifest)&&read("candidate.bundle",64*1024*1024).equals(bundle)&&D(C(p))===expectedOperationSeal;
+  // A consumer may act only synchronously while the verified disposable
+  // object store and exact private input snapshot still exist.
+  const output=consume({root:temp,work,plan:p,operationSeal:expectedOperationSeal,current,result});
+  if(output&&typeof output.then==="function")throw Error("W5_CAPSULE_SYNCHRONOUS_CONSUMER_REQUIRED");
+  return output;
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
+}
+
+function verifyW5Capsule(repo,indir,expectedOperationSeal){return inspectW5Capsule(repo,indir,expectedOperationSeal);}
+
+// Exact ref CAS at the Git receive-pack provider. No REST non-force update,
+// force-only push, ref rewind, arbitrary endpoint, extra ref, or blind retry.
+// The phase transaction still supplies its live guard and independent
+// post-send readback. A successful Git response alone is never W5 evidence.
+const W5_GITHUB_REMOTE="https://github.com/Secileya/Novel.git";
+function createW5GitProtocolPublisher(ctx,control){
+ const C=require("../novel_sync_v5/checkpoint_store.js").canonical,p=ctx.plan,key=ctx.operationSeal,pin=C(p),root=fs.realpathSync(ctx.root),work=fs.realpathSync(ctx.work),local=control.mode==="LOCAL_REHEARSAL";
+ if(!p||p.schema!==1||p.kind!=="W5_EXACT_GIT_MIGRATION_V1"||p.repository!=="Secileya/Novel"||p.ref!=="main"||![p.baselineHead,p.candidateHead,p.originalTree,p.candidateTree,p.rollbackTree].every(H)||p.baselineHead===p.candidateHead||p.originalTree===p.candidateTree||p.originalTree!==p.rollbackTree||D(pin)!==key||!work.startsWith(root+path.sep)||typeof ctx.current!=="function"||typeof control.current!=="function"||!local&&control.mode!=="PRODUCTION_PHASE_TRANSPORT")throw Error("W5_PROTOCOL_SCOPE");
+ const remote=local?fs.realpathSync(control.receiver):W5_GITHUB_REMOTE;
+ if(local&&(!remote.startsWith(root+path.sep)||remote===work||remote.startsWith(work+path.sep)||typeof control.writeToken==="function")||!local&&(control.receiver!==undefined||typeof control.writeToken!=="function"))throw Error("W5_PROTOCOL_REMOTE");
+ const current=()=>ctx.current()===true&&control.current()===true&&C(p)===pin&&D(pin)===key;
+ const env={PATH:process.env.PATH,HOME:root,GIT_CONFIG_NOSYSTEM:"1",GIT_CONFIG_GLOBAL:"/dev/null",GIT_TERMINAL_PROMPT:"0",GIT_NO_REPLACE_OBJECTS:"1",GIT_NO_LAZY_FETCH:"1",GIT_ASKPASS:"/bin/false"};
+ function git(cwd,args,{network=false,send=false,guard=null}={}){
+  if(!current())throw Error("W5_PROTOCOL_REVOKED");
+  const e={...env};
+  if(send&&!local){
+   const token=control.writeToken();
+   if(typeof token!=="string"||token.length<1||token.length>8192||/[\r\n]/.test(token))throw Error("W5_PROTOCOL_CREDENTIAL");
+   // The credential lives only in the child environment. Never in args,
+   // URL, stored configuration, journal, provider diagnostic or console.
+   e.GIT_CONFIG_COUNT="1";e.GIT_CONFIG_KEY_0="http.https://github.com/Secileya/Novel.git.extraHeader";e.GIT_CONFIG_VALUE_0="Authorization: Basic "+Buffer.from("x-access-token:"+token,"utf8").toString("base64");
+  }
+  if(!current()||send&&(typeof guard!=="function"||guard()!==true||!current()))throw Error("W5_PROTOCOL_REVOKED");
+  const r=spawnSync("git",["-C",cwd,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c",network&&!local?"protocol.https.allow=always":"protocol.file.allow=always","-c","http.followRedirects=false","-c","http.sslVerify=true","-c","credential.helper=","-c","push.followTags=false","-c","push.recurseSubmodules=no",...args],{env:e,maxBuffer:128*1024*1024,timeout:120000});
+  // No stderr is propagated: it may contain provider/private details.
+  if(r.error||r.status!==0)throw Error(send?"W5_PROTOCOL_SEND_UNKNOWN_REVIEW":"W5_PROTOCOL_READ_REVIEW");
+  return r.stdout.toString("utf8").trim();
+ }
+ if(local&&git(remote,["rev-parse","--is-bare-repository"])!=="true")throw Error("W5_PROTOCOL_LOCAL_RECEIVER");
+ function head(){
+  const raw=git(work,["ls-remote","--refs","--exit-code","--",remote,ref],{network:true}),m=/^([a-f0-9]{40})\trefs\/heads\/main$/.exec(raw);
+  if(!m||!current())throw Error("W5_PROTOCOL_HEAD_REVIEW");return m[1];
+ }
+ function candidate(){
+  return current()&&git(work,["rev-list","--parents","-n","1",p.candidateHead])===p.candidateHead+" "+p.baselineHead&&git(work,["rev-parse",p.candidateHead+"^{tree}"])===p.candidateTree&&git(work,["rev-parse",p.baselineHead+"^{tree}"])===p.originalTree;
+ }
+ return {head,publishExactCAS:(old,next,k,guard)=>{
+  if(old!==p.baselineHead||next!==p.candidateHead||k!==key||typeof guard!=="function"||!candidate()||head()!==old||guard()!==true||!current())throw Error("W5_PROTOCOL_PRECONDITION");
+  // The final authorization may do independent provider observations; the
+  // exact receiver lease still protects against a concurrent ref change
+  // during/after those observations. Only one send is ever made per call.
+  git(work,["push","--porcelain","--no-follow-tags","--force-with-lease="+ref+":"+old,"--",remote,next+":"+ref],{network:true,send:true,guard});
+  return {status:"W5_PROTOCOL_PROVIDER_RESPONSE_ONLY",operationSeal:key,gatePassed:false,releaseAuthorized:false};
+ }};
+}
+// Internal owner-side integration library. No CLI dispatch to production,
+// no owner approval creation, no installation and no credential fallback.
+// The caller must bind the returned sender to the actual phase transaction,
+// live observer, durable PENDING intent and independent readback.
+function withVerifiedW5GitProtocolPublisher(repo,indir,operationSeal,control,consume){
+ if(typeof consume!=="function"||control?.mode!=="PRODUCTION_PHASE_TRANSPORT"||typeof control.current!=="function"||typeof control.writeToken!=="function")throw Error("W5_PROTOCOL_PHASE_REQUIRED");
+ return inspectW5Capsule(repo,indir,operationSeal,ctx=>consume(createW5GitProtocolPublisher(ctx,control),JSON.parse(JSON.stringify(ctx.plan)),ctx.result));
 }
 
 function testLocalMigrationCAS(repo,report){
@@ -151,6 +215,12 @@ function testLocalMigrationCAS(repo,report){
   const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:before,candidateHead:candidate,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,manifestSha256,moves:proof.moves,referenceEdits:proof.referenceEdits},key=D(C(plan)),hash=D("synthetic W5 authorization fixture");
   const workspace={rootId:"fixtureRoot",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"fixtureLegacy",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:before,legacyStateSha256:hash,manifestSha256,rollbackVerified:true},observed={gitHead:before,legacyStateSha256:hash,manifestSha256,legacyStillStopped:true,fresh:true,activeWriters:0},expected={writerId:"fixture",binding:hash,policyPin:hash,scopeSeal:hash,operationSeal:key,workspaceRootId:workspace.rootId,head:before};
   const e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:workspace.rootId}},receipts:{W4_ISOLATED_CLOUD:hash}},body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:expected.writerId,binding:hash,policyPin:hash,scopeSeal:hash,operationSeal:key,workspaceRootId:workspace.rootId,sourceSha256:hash,evidenceSha256:D(C(e)),expiresAt:100000},g={...body,seal:D(C(body))};
+  const protocol=createW5GitProtocolPublisher({root:tmp,work,plan,operationSeal:key,current:()=>live},{mode:"LOCAL_REHEARSAL",receiver:remote,current:()=>live});
+  ok("native Git transport reads exact receiver head",protocol.head()===before);
+  ok("native transport rejects wrong operation and missing current phase before send",fail(()=>protocol.publishExactCAS(before,candidate,D("foreign"),()=>true))&&fail(()=>protocol.publishExactCAS(before,candidate,key,()=>false))&&remoteHead()===before);
+  let guardReads=0;
+  ok("native exact lease rejects actual concurrent receiver ref after preflight",fail(()=>protocol.publishExactCAS(before,candidate,key,()=>{if(++guardReads===2)run(remote,["update-ref",ref,race,before]);return true;}))&&guardReads===2&&remoteHead()===race);
+  run(remote,["update-ref",ref,before,race]);
   const bytes=b=>Array.from(b),codec={digest:D,digestBytes:b=>D(Buffer.from(b)),encode:t=>bytes(Buffer.from(t,"utf8")),decode:b=>Buffer.from(b).toString("utf8"),gitBlob:b=>crypto.createHash("sha1").update("blob "+b.length+"\0").update(Buffer.from(b)).digest("hex")};
   const exactProof=(published=false,r=compact,p=plan,k=key)=>{const where=published?remote:work;return exact(S,{...codec,current:()=>live,get:x=>get(x,where),readBlob:x=>bytes(git(where,["cat-file","blob",x]).stdout)},p,k,r,published);};
   ok("independent complete manifest proof before provider mutation",exactProof()?.manifestExactVerified===true);
@@ -176,7 +246,7 @@ function testLocalMigrationCAS(repo,report){
     manifestState:()=>({intent:privateIO.intent(),descriptor:privateIO.descriptor()}),
     readManifest:(p,k,d,current)=>readManifest(S,{...privateIO,held:()=>held,current:()=>live&&current(),descriptorCurrent:x=>C(x)===C(privateIO.descriptor())&&current()},privateBinding,d,p,k),
     proveExactManifest:(p,k,r,published,current)=>current()?exactProof(published,r,p,k):null,
-    publishExactCAS:(old,next,k,guard)=>{if(k!==key||!cas(old,next,guard))throw Error("fixture CAS conflict");if(lose)throw Error("synthetic lost response after actual Git commit");}};
+    publishExactCAS:(old,next,k,guard)=>{const r=protocol.publishExactCAS(old,next,k,guard);pushes++;if(r.status!=="W5_PROTOCOL_PROVIDER_RESPONSE_ONLY"||r.gatePassed!==false)throw Error("fixture provider result");if(lose)throw Error("synthetic lost response after actual Git commit");}};
    return step(S,io,privateBinding,plan,expected);
   }
   ok("real Git mutation remains blocked before private staging",invocation(false).status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&pushes===1&&remoteHead()===before);
@@ -218,4 +288,4 @@ function testLocalMigrationCAS(repo,report){
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
 if(require.main===module){const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||extra.length||mode&&!["--prepare-private-capsule","--verify-private-capsule"].includes(mode)||mode&&!output||!mode&&output)throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):testLocalMigrationCAS(repo,report)));}}
-module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule};
+module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule,withVerifiedW5GitProtocolPublisher};
