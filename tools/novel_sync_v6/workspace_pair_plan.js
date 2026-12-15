@@ -90,7 +90,7 @@ function v6WorkspaceBuildLegacyAssociationProposal(S,io,state,controls,snapshot,
    if(m.mime===F&&g.length===1&&folder(m,k,m.name)&&v6WorkspaceLegacyAssociationPath(q,true)&&!seen.has(m.id)){seen.add(m.id);destFolders.set(q,m.id);stack.push([q,m.id,depth+1]);}
   }
  }
- const rootRoutes=new Map(controls.roots.map(r=>[r.folderId,r])),allowedParents=new Set(policy.sourceParentIds||[]),objects=new Map(census.objects.map((x,i)=>[x.id,{item:x,index:i}]));
+ const directFolders=new Set(destFolders.values()),rootRoutes=new Map(controls.roots.map(r=>[r.folderId,r])),allowedParents=new Set(policy.sourceParentIds||[]),objects=new Map(census.objects.map((x,i)=>[x.id,{item:x,index:i}]));
  if(objects.size!==census.objects.length)return out("ASSOCIATION_CENSUS_DUPLICATE");
  const hints=new Map(v6WorkspaceLegacyAssociationHints(state,controls).map(x=>[x.sourceId,x]));
  const nativeIds=new Set(Object.values(rows).filter(m=>m.mime===D&&live(m)).map(m=>m.id));
@@ -123,7 +123,8 @@ function v6WorkspaceBuildLegacyAssociationProposal(S,io,state,controls,snapshot,
   const reviewPaths=[...new Set(reviewed.map(x=>x.path))],p=reviewPaths.length===1?reviewPaths[0]:null;
   if(!m||!live(m)||!owner(m)||!one(m)||m.mime!==D||!chain||!safeName(m.name)||!(/^[0-9]{1,40}$/).test(m.version||""))status="ORIGINAL_ACCESS_OR_ANCESTRY_REVIEW";
   else if(artifact(m)||h.flags.includes("RETIRED_SOURCE")||h.flags.includes("ALIAS_ONLY")||h.flags.includes("LEGACY_ARCHIVE_OR_INTAKE"))status="NONCURRENT_OR_ARTIFACT_REVIEW";
-  else if(reviewPaths.length!==1||paths.length!==1)status=reviewPaths.length>1||paths.length>1?"MULTIPLE_PATHS_REVIEW":"UNMAPPED_NATIVE_ORIGINAL_REVIEW";
+  else if(!reviewPaths.length&&!paths.length&&directFolders.has(m.parents[0]))status="ALREADY_DIRECT_KEEP_ORIGINAL";
+  else if(reviewPaths.length!==1||paths.length!==1||p!==paths[0])status=reviewPaths.length>1||paths.length>1?"MULTIPLE_PATHS_REVIEW":"UNMAPPED_NATIVE_ORIGINAL_REVIEW";
   else if(reviewed.some(x=>x.parentId&&x.parentId!==m.parents[0]||x.exportMime&&x.exportMime!==(p.endsWith(".txt")?"text/plain":"text/markdown")))status="LEGACY_ROUTE_PARENT_OR_PROFILE_REVIEW";
   else{
    const ext=p.endsWith(".txt")?"txt":"md",leaf=m.name.endsWith("."+ext)?m.name:m.name+"."+ext,parent=destFolders.get(p.slice(0,p.lastIndexOf("/"))),c=objects.get(k),v=c&&coverage.rows[k];
@@ -135,9 +136,9 @@ function v6WorkspaceBuildLegacyAssociationProposal(S,io,state,controls,snapshot,
    else if(!c||!v||v.index!==c.index||v.itemPin!==io.digest(C(c.item))||v.classification!=="NATIVE_ARCHIVE_SNAPSHOT_KEEP_ORIGINAL_ID"||v.sourceVersion!==m.version||v.originalIdMustRemain!==true||v.originalHistoryVerified!==false)status="COVERAGE_OR_VERSION_REVIEW";
    else entry={sourceId:k,sourceParentId:m.parents[0],destinationParentId:parent,relativePath:p,coverageRowSha256:io.digest(C(v))};
   }
-  // Exclude known retired/derived copies from current-path competition, but
-  // keep their complete evidence in the private result for explicit review.
-  const reserve=status!=="NONCURRENT_OR_ARTIFACT_REVIEW";
+  // Only independently identified technical artifacts are excluded from
+  // reservations. Retired/alias records alone cannot prove a native is a copy.
+  const reserve=!m||!artifact(m);
   if(reserve)for(const p of paths)for(const a of aliases(p)){if(!owners.has(a))owners.set(a,new Set());owners.get(a).add(k);}
   result.push({sourceId:k,status,paths,flags:h.flags,reviewed,entry,reservationRequired:reserve&&paths.length>0});
  }
@@ -462,7 +463,7 @@ function testV6WorkspacePairPlan(S){
  x.rows.doc.version="2";next=x.run();guard=false;ok("changed pin prevents catalog pointer update",publishV6WorkspacePairPlan(S,storage,next,()=>guard).status==="WORKSPACE_PAIR_INPUT_CHANGED"&&writes===1);
  guard=true;ok("incremental private catalog uses prior metadata",publishV6WorkspacePairPlan(S,storage,next,()=>guard).delta.changed===1&&writes===2);
  x=f();p=x.run({logicalIndex:logical(claim)});publishV6WorkspacePairPlan(S,storage,p,()=>true);ok("revoked index cannot silently withdraw reservations",publishV6WorkspacePairPlan(S,storage,x.run(),()=>true).status==="WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW");
- a.push(...testV6WorkspaceLogicalIndex(S));return a;
+ a.push(...testV6WorkspaceLogicalIndex(S),...testV6WorkspaceLegacyAssociation(S));return a;
 }
 
 // Real sharded storage reconstruction: verify the exact approved preview,
@@ -492,5 +493,43 @@ function testV6WorkspaceLogicalIndex(S){
  io.acl=()=>({complete:true,ownerOnly:true,sha256:digest("different owner")});ok("ACL identity drift holds even if still owner-only",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));
  preview.transactionKeys(1,[k],t=>({...t,revision:2,rows:{...t.rows,[k]:{...r,relativePath:"小說/P/changed.md"}}}));
  ok("tampered journal entry cannot reconstruct approved plan",get().status==="HOLD"&&!live.current());
+ return out;
+}
+
+function testV6WorkspaceLegacyAssociation(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=S.canonical,digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",H=digest("h"),G="a".repeat(40),path="小說/P/章節.txt";
+ let active=true,now=1000;
+ const io={digest,now:()=>now,current:()=>active},empty=()=>({schema:1,repo:"Secileya/Novel",controlFolder:"control",files:{},watch:{},routes:{},candidates:{},reversePending:{},errors:{},discovery:{complete:false,queue:[{}]}}),route=(p=path)=>({path:p,reviewed:true,purpose:"Verified active native source",managedParent:"old",export:"text/plain"});
+ const properties={NOVEL_REVERSE_MAPPINGS:JSON.stringify({doc:route()}),NOVEL_REVERSE_ROOTS:null},principal=props=>v6WorkspacePrincipalObservation(S,{...io,writerId:()=>"oldwriter",principal:()=>"fixture@example.invalid",triggers:()=>[],scriptProperties:()=>Object.fromEntries(Object.entries(props).filter(([,v])=>v!==null)),userProperties:()=>({}),lock:f=>f()},"oldwriter",H),pr=principal(properties);
+ const controls=v6WorkspaceLegacyAssociationControls(S,io,pr,properties);
+ ok("actual principal commits exact raw mappings and explicit absent roots",controls?.mappings.doc.path===path&&controls.roots.length===0);
+ ok("modified reverse mappings cannot pass original property commitment",!v6WorkspaceLegacyAssociationControls(S,io,pr,{...properties,NOVEL_REVERSE_MAPPINGS:"{}"}));
+ ok("missing property is distinct from absent property",!v6WorkspaceLegacyAssociationControls(S,io,pr,{NOVEL_REVERSE_MAPPINGS:properties.NOVEL_REVERSE_MAPPINGS}));
+ const rootProps={NOVEL_REVERSE_MAPPINGS:null,NOVEL_REVERSE_ROOTS:JSON.stringify([{folderId:"old",prefix:"小說/P/",reviewed:true,purpose:"Private original root",nativeText:true}])};
+ const rootControls=v6WorkspaceLegacyAssociationControls(S,io,principal(rootProps),rootProps);
+ ok("reviewed native root requires exact property commitment",rootControls?.roots.length===1);
+ now=121001;ok("stale principal cannot seed bulk associations",!v6WorkspaceLegacyAssociationControls(S,io,pr,properties));now=1000;
+ function fixture(){
+  const state=empty();state.routes.doc=route();state.files[path]={id:"doc",gitSha:G};state.watch.doc={path,verified:true};state.candidates.doc={id:"doc",logicalPath:"untrusted/relative",mime:D};state.reversePending.doc=true;
+  const mk=(id,name,parent,mime=F)=>({id,name,parents:[parent],mime,version:"1",epoch:"e",originMeta:{ownedByMe:true,shared:false,trashed:false}}),rows={ws:mk("ws","Novel_小說工作區","root"),novels:mk("novels","小說","ws"),p:mk("p","P","novels"),old:mk("old","Legacy","root"),doc:mk("doc","章節","old",D)},snapshot={ledger:{scope:"user",phase:"LIVE",complete:true,revision:1,epoch:"e",rows},observed:{inventoryRevision:1,epoch:"e"},binding:{rootId:"root"}},census={objects:[{id:"doc",reasons:["REVERSE_ROUTE"],recordedVersions:["1"]}],holds:[]},coverage={pin:H,censusSha256:digest(C(census)),rows:{doc:{index:0,itemPin:digest(C(census.objects[0])),classification:"NATIVE_ARCHIVE_SNAPSHOT_KEEP_ORIGINAL_ID",sourceVersion:"1",originalIdMustRemain:true,originalHistoryVerified:false}}},policy={workspaceId:"ws",writeRootId:"novels",sourceParentIds:["old"],excludedIds:[]};
+  const f={state,rows,snapshot,census,coverage,policy,controls:{mappings:{},roots:[],principalSeal:H,propertiesSha256:H}};f.run=()=>v6WorkspaceBuildLegacyAssociationProposal(S,io,state,f.controls,snapshot,census,coverage,policy);return f;
+ }
+ let f=fixture(),p=f.run();ok("reviewed native route joins exact coverage and actual destination without moving original",p.draft.entries.length===1&&p.draft.entries[0].sourceId==="doc"&&p.draft.entries[0].sourceParentId==="old"&&p.draft.entries[0].destinationParentId==="p"&&p.draft.entries[0].coverageRowSha256===digest(C(f.coverage.rows.doc))&&p.rows[0].flags.includes("LEGACY_PENDING")&&p.draft.ownerApproved===false&&p.sourceWrites===0);
+ delete f.state.routes.doc;p=f.run();ok("byte equality file mapping and watch are hints, not original route",p.draft.entries.length===0&&p.counts.UNMAPPED_NATIVE_ORIGINAL_REVIEW===1&&p.rows[0].reservationRequired);
+ f.controls=controls;p=f.run();ok("reviewed exact property mapping supplies association without per-file manual discovery",p.draft.entries.length===1);
+ f.controls=rootControls;p=f.run();ok("reviewed root expands exact native descendant without filename-only matching",p.draft.entries.length===1);
+ f=fixture();f.state.candidates.doc.path="小說/P/另一份.txt";p=f.run();ok("conflicting recorded paths remain explicit reservations",p.draft.entries.length===0&&p.counts.MULTIPLE_PATHS_REVIEW===1&&p.rows[0].paths.length===2);
+ f=fixture();f.state.watch.doc.aliasOnly=true;p=f.run();ok("alias-only native is not treated as new original",p.draft.entries.length===0&&p.counts.NONCURRENT_OR_ARTIFACT_REVIEW===1&&p.rows[0].reservationRequired);
+ f=fixture();f.state.watch.doc.retired=true;ok("retired original remains held",f.run().counts.NONCURRENT_OR_ARTIFACT_REVIEW===1);
+ f=fixture();f.rows.doc.version="2";ok("new unpreserved version cannot inherit stale coverage",f.run().counts.COVERAGE_OR_VERSION_REVIEW===1);
+ f=fixture();f.rows.old.originMeta.shared=true;ok("shared source ancestor held",f.run().counts.ORIGINAL_ACCESS_OR_ANCESTRY_REVIEW===1);
+ f=fixture();f.rows.doc.originMeta.tags={novelV6Writer:"copy"};p=f.run();ok("technical copies excluded without releasing real source reservations",p.counts.NONCURRENT_OR_ARTIFACT_REVIEW===1&&!p.rows[0].reservationRequired);
+ f=fixture();f.rows.copy={...f.rows.doc,id:"copy",name:"章節.md",parents:["p"]};ok("alternate native representation destination collision held",f.run().counts.DESTINATION_COLLISION_REVIEW===1);
+ f=fixture();f.rows.other={...f.rows.doc,id:"other"};f.state.routes.other=route();p=f.run();ok("two original IDs claiming one logical path cannot choose winner",p.draft.entries.length===0&&p.counts.MULTIPLE_ORIGINALS_FOR_PATH_REVIEW===1);
+ f=fixture();f.rows.untracked={...f.rows.doc,id:"untracked",name:"其他"};p=f.run();ok("state-external native source remains visible without invented route",p.rows.some(x=>x.sourceId==="untracked"&&x.status==="UNMAPPED_NATIVE_ORIGINAL_REVIEW"));
+ f=fixture();f.snapshot.ledger.complete=false;ok("incomplete full inventory cannot generate proposal",f.run().status==="LEGACY_ASSOCIATION_HOLD");
+ f=fixture();f.state.routes.doc={...route(),allowMain:false,inboxId:"inbox"};ok("staged intake does not become direct original route",f.run().counts.NONCURRENT_OR_ARTIFACT_REVIEW===1);
+ f=fixture();f.policy.sourceParentIds=[];ok("unapproved original parent retained for review",f.run().counts.SOURCE_PARENT_NOT_APPROVED_REVIEW===1);
+ f=fixture();f.rows.p.name="p";ok("destination case mismatch does not infer folder",f.run().counts.DESTINATION_FOLDER_REVIEW===1);
  return out;
 }
