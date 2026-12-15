@@ -366,6 +366,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLegacyCaptureStep(NovelV5Store));
  out.push(...testV6WorkspaceLegacyNativeStep(NovelV5Store));
  out.push(...testV6WorkspaceLegacyNativeProvider(NovelV5Store));
+ out.push(...testV6WorkspaceLegacyNativeIntegration(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -2143,6 +2144,37 @@ function novelV6WorkspaceLegacyNativeStep_(census,plan){
   try{return runV6WorkspaceLegacyNativeStep(S,io,census,plan);}finally{novelV5ActiveBudget_=null;}
  }catch(e){return out(e?.v5Deferred?"LEGACY_NATIVE_DEFERRED":"LEGACY_NATIVE_REVIEW");}
 }
+
+// Integrated synthetic provider: run actual native copy/evidence engines,
+// actual immutable journals, and the same orchestration adapter used by GAS.
+function testV6WorkspaceLegacyNativeIntegration(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=x=>{const s=typeof x==="string"?x:JSON.stringify(x);let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},DOC="application/vnd.google-apps.document",DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+ const census={objects:[{id:"source",recordedVersions:["7"]}],holds:["DISCOVERY_INCOMPLETE"]},bind=(folderId,journalFolderId)=>({writerId:"writer",rootId:"root",folderId,journalFolderId,scope:"PRIVATE_ISOLATED",approved:true,allowInitialize:false,maxBytes:10000}),bindings={native:bind("copyFolder","copyJournal"),evidence:bind("evidenceFolder","evidenceJournal")},body={schema:1,kind:"WORKSPACE_LEGACY_NATIVE_CAPTURE_V1",ownerApproved:true,bindings,censusSha256:digest(C(census)),sourceParentIds:["src"]},plan={...body,seal:digest(C(body))};
+ const doc={documentId:"source",revisionId:"docsRev",title:"原件",tabs:[{tabProperties:{tabId:"tab",title:"一"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"內容\n"}}]}}]},inlineObjects:{a:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"https://lh3.googleusercontent.com/private-capability"}}}}}}}]};
+ function fixture(){
+  const data=new Map(),heads=new Map(),copies=new Map(),docs=new Map([["source",doc]]),objects=new Map(),f={seq:0,copyWrites:0,evidenceWrites:0,loseCopy:false,loseEvidence:false,revRequests:[],live:true};
+  const storage={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{let id="j"+(++f.seq);data.set(id,v);return id;},get:k=>data.get(k)};
+  buildV6NativeJournal(S,storage,{...bindings.native,allowInitialize:true}).lock(()=>{});
+  buildV6NativeEvidenceJournal(S,storage,{...bindings.evidence,allowInitialize:true}).lock(()=>{});
+  const nj=buildV6NativeJournal(S,storage,bindings.native),ej=buildV6NativeEvidenceJournal(S,storage,bindings.evidence);
+  const src={id:"source",name:"原件",mime:DOC,version:"7",parents:["src"],ownedByMe:true,shared:false,trashed:false,canCopy:true,canDownload:true};
+  const io={storage,digest,digestText:digest,digestBytes:digest,lock:fn=>fn(),current:()=>f.live,scopeCurrent:()=>f.live,checkBinding:x=>f.live&&[bindings.native,bindings.evidence].some(z=>C(z)===C(x)),meta:k=>k==="source"?{...src}:copies.get(k)||objects.get(k)?.meta||null,privateOwnerOnly:()=>true,allocateId:()=>"e"+(++f.seq),readPrivate:k=>objects.get(k)||null,createPrivate:(j,bytes,b)=>{f.evidenceWrites++;objects.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes});if(f.loseEvidence){f.loseEvidence=false;throw Error("lost evidence response");}}};
+  Object.assign(io,v6WorkspaceLegacyNativeProvider(S,io,bindings,nj,ej,{
+   copy:(b,z,j,job)=>createV6NativePreservation(inspectV6NativeDocument).step({...z,...j,ownerOnly:z.privateOwnerOnly,canCopy:()=>true,document:k=>docs.get(k),find:()=>({complete:true,items:[...copies.keys()].map(id=>({id}))}),reserve:()=>{},copy:(k,m)=>{f.copyWrites++;copies.set("nativeCopy",{...m,id:"nativeCopy",version:"1",mime:DOC,ownedByMe:true,shared:false,trashed:false});docs.set("nativeCopy",{...doc,documentId:"nativeCopy",title:m.name,revisionId:"copyRev"});if(f.loseCopy){f.loseCopy=false;throw Error("lost native copy response");}}},b,job),
+   evidence:(b,z,j,job)=>createV6NativeEvidence(inspectV6NativeDocument,v6NativeEvidencePlan).step({...z,...j,ownerOnly:z.privateOwnerOnly,encode:x=>Array.from(x).map(c=>c.charCodeAt(0)),document:k=>docs.get(k),reserve:()=>{},image:()=>({mime:"image/png",bytes:[137,80,78,71]}),revisions:(k,t)=>t?{revisions:[{id:"revB"}]}:{revisions:[{id:"revA"}],nextPageToken:"page2"},revision:(k,v)=>{f.revRequests.push(v);return {id:v,exportLinks:{[DOCX]:"https://docs.google.com/document/d/source/export?format=docx&revision="+v}};},revisionBytes:()=>[80,75,3,4,1]},b,job)
+  }));
+  f.step=()=>runV6WorkspaceLegacyNativeStep(S,io,census,plan);f.objects=objects;f.copies=copies;return f;
+ }
+ let f=fixture();f.loseCopy=true;ok("real native engine persists dispatch on lost response",fails(()=>f.step())&&f.copyWrites===1);
+ ok("real journal recovers existing native copy, no duplicate",f.step().status==="LEGACY_NATIVE_TASK_CAPTURED"&&f.copyWrites===1);
+ f.loseEvidence=true;ok("real evidence engine persists reserved object on lost response",fails(()=>f.step())&&f.evidenceWrites===1);
+ ok("real evidence journal recovers exact object",f.step().status==="LEGACY_NATIVE_TASK_CAPTURED"&&f.evidenceWrites===1);
+ let q;for(let i=0;i<8;i++){q=f.step();if(q.status==="LEGACY_NATIVE_SNAPSHOT_COMPLETE")break;}
+ ok("complete actual engines and orchestration capture copy, structure, rendered image and both API revision exports",q.status==="LEGACY_NATIVE_SNAPSHOT_COMPLETE"&&q.verifiedCurrent===1&&f.copyWrites===1&&f.evidenceWrites===5&&f.revRequests.join(",")==="revA,revB");
+ ok("complete snapshot keeps original revision history unresolved and no new writes on restart",q.originalHistoryVerified===false&&q.pendingUnpreserved===1&&q.gatePassed===false&&f.step().status==="LEGACY_NATIVE_SNAPSHOT_COMPLETE"&&f.evidenceWrites===5);
+ return out;
+}
+
 function testV6WorkspaceLegacyNativeProvider(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)};
  const bind=(folderId,journalFolderId)=>({writerId:"writer",rootId:"root",folderId,journalFolderId,scope:"PRIVATE_ISOLATED",approved:true,allowInitialize:false,maxBytes:1024}),b={native:bind("copyFolder","copyJournal"),evidence:bind("evidenceFolder","evidenceJournal")},pin={sourceId:"doc",sourceVersion:"9",sourceParentId:"src"};
