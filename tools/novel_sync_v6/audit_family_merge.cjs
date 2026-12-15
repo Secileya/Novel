@@ -18,6 +18,51 @@ function exactCoverage(master,source){
  const body=source.subarray(0,n),bodyAt=n&&n!==source.length?master.indexOf(body):-1;
  return {status:bodyAt>=0?'EOF_NEWLINE_REVIEW':'NONCONTIGUOUS_OR_MISSING_REVIEW',bytes:source.length,sha256:sha256(source),offset:null};
 }
+/* Locate every nonblank source block and exact physical line in the master.
+ * Newline separators are excluded ONLY in this supplementary diagnostic.
+ * The original exact-byte check remains the only whole-source assertion.
+ * Repeated lines are presence evidence, not one-to-one provenance. */
+function lineRanges(bytes){
+ const rows=[];let at=0;
+ while(at<bytes.length){
+  const lf=bytes.indexOf(10,at),end=lf<0?bytes.length:lf+1,bodyEnd=lf<0?end:lf>at&&bytes[lf-1]===13?lf-1:lf;
+  const body=bytes.subarray(at,bodyEnd).toString('utf8');
+  rows.push({at,end,body,blank:/^[ \t]*$/.test(body)});
+  at=end;
+ }
+ return rows;
+}
+function createParagraphCoverage(master){
+ const lines=lineRanges(master),index=new Map();
+ for(let i=0;i<lines.length;i++){
+  const k=lines[i].body;if(lines[i].blank)continue;
+  if(!index.has(k))index.set(k,[]);index.get(k).push(i);
+ }
+ return source=>{
+  const src=lineRanges(source),blocks=[];
+  let start=0;
+  while(start<src.length){
+   if(src[start].blank){start++;continue;}
+   let end=start+1;while(end<src.length&&!src[end].blank)end++;
+   const group=src.slice(start,end),positions=index.get(group[0].body)||[];
+   let exactAt=null;
+   for(const i of positions){
+    if(i+group.length>lines.length||!group.every((v,j)=>v.body===lines[i+j].body))continue;
+    exactAt=lines[i].at;break;
+   }
+   const present=group.filter(l=>index.has(l.body)).length,at=group[0].at,to=group.at(-1).end,bytes=source.subarray(at,to);
+   const status=exactAt!==null?'CONTIGUOUS_EXACT_LINE_BODIES':present===group.length?'ALL_LINES_PRESENT_NONCONTIGUOUS':present?'SOME_LINES_NOT_FOUND':'NO_LINES_FOUND';
+   blocks.push({startLine:start+1,endLine:end,offset:at,bytes:bytes.length,sha256:sha256(bytes),lines:group.length,exactLinesPresent:present,status,masterOffset:exactAt,
+    absentLineNumbers:group.map((l,i)=>index.has(l.body)?null:start+i+1).filter(x=>x!==null)});
+   start=end;
+  }
+  const counts=Object.fromEntries(['CONTIGUOUS_EXACT_LINE_BODIES','ALL_LINES_PRESENT_NONCONTIGUOUS','SOME_LINES_NOT_FOUND','NO_LINES_FOUND'].map(k=>[k,blocks.filter(x=>x.status===k).length]));
+  const nonblankLines=src.filter(x=>!x.blank).length,exactLinesPresent=blocks.reduce((n,b)=>n+b.exactLinesPresent,0);
+  if(blocks.reduce((n,b)=>n+b.lines,0)!==nonblankLines)throw Error('FAMILY_PARAGRAPH_SCOPE');
+  return {nonblankLines,exactLinesPresent,unlocatedLines:nonblankLines-exactLinesPresent,blankLines:src.length-nonblankLines,blocks:blocks.length,counts,
+    reviewRanges:blocks.filter(x=>x.status!=='CONTIGUOUS_EXACT_LINE_BODIES'),literalFullSourceVerified:false,semanticIntegrationVerified:false};
+ };
+}
 function auditFamilyMerge(entries,read){
  const byPath=new Map();
  for(const e of entries){
@@ -35,7 +80,8 @@ function auditFamilyMerge(entries,read){
  // exclude 00 navigation, subdirectory interactions and historic volumes.
  const candidates=entries.filter(e=>e.path.startsWith(family)&&/^(?:0[2-9]|[1-9]\d+)_.*\.md$/.test(e.path.slice(family.length))&&!e.path.slice(family.length).includes('/')).sort((a,b)=>Buffer.compare(Buffer.from(a.path),Buffer.from(b.path)));
  if(!candidates.length)throw Error('FAMILY_COVERAGE_EMPTY_SCOPE');
- const rows=candidates.map(e=>({path:e.path,blob:e.sha,...exactCoverage(master,load(e))}));
+ const paragraphs=createParagraphCoverage(master);
+ const rows=candidates.map(e=>{const bytes=load(e),exact=exactCoverage(master,bytes);return {path:e.path,blob:e.sha,...exact,...(exact.status==="EXACT_FULL_SOURCE_PRESENT"?{}:{paragraphs:paragraphs(bytes)})};});
  const exact=rows.filter(e=>e.status==='EXACT_FULL_SOURCE_PRESENT').length;
  return {schema:1,status:exact===rows.length?'LITERAL_COVERAGE_EXACT_NOT_GATE':'LITERAL_COVERAGE_REVIEW_REQUIRED',masterBlob:blob(master),masterSha256:sha256(master),masterBytes:master.length,numberedTopLevelCandidates:rows.length,exactFullSource:exact,review:rows.length-exact,rows,semanticIntegrationVerified:false,priorContentPreservationVerified:false,driveReadbackVerified:false,releaseAuthorized:false,productionWrites:0};
 }
@@ -52,6 +98,13 @@ function selfTest(){
  ok(!v.releaseAuthorized&&!v.semanticIntegrationVerified&&!v.priorContentPreservationVerified&&v.productionWrites===0);
  let refused=false;try{auditFamilyMerge(rows,h=>B('wrong'));}catch{refused=true;}ok(refused);
  refused=false;try{exactCoverage(B('a'),Buffer.from([0xff]));}catch{refused=true;}ok(refused);
+ const p=createParagraphCoverage(B('頭\n甲\n乙\n\n丙\n另\n丁\n'));
+ let q=p(B('甲\n乙\n\n丙\n丁\n\n未知\n甲\n'));
+ ok(q.blocks===3&&q.counts.CONTIGUOUS_EXACT_LINE_BODIES===1&&q.counts.ALL_LINES_PRESENT_NONCONTIGUOUS===1&&q.counts.SOME_LINES_NOT_FOUND===1&&q.unlocatedLines===1&&q.reviewRanges[1].absentLineNumbers[0]===7);
+ q=p(B('不存在\n'));ok(q.counts.NO_LINES_FOUND===1&&q.unlocatedLines===1);
+ q=p(B('甲\r\n乙'));ok(q.counts.CONTIGUOUS_EXACT_LINE_BODIES===1&&!q.literalFullSourceVerified);
+ q=p(B('甲\n甲\n'));ok(q.exactLinesPresent===2&&q.counts.ALL_LINES_PRESENT_NONCONTIGUOUS===1);
+ ok(v.rows.find(x=>x.path.endsWith('33_new.md')).paragraphs.unlocatedLines===1);
  return n;
 }
 function run(root){
@@ -65,4 +118,4 @@ if(require.main===module){
  const root=process.argv[2];if(!root||process.argv.length!==3)throw Error('Usage: audit_family_merge.cjs <pinned-main-checkout>');
  console.log(JSON.stringify(run(path.resolve(root))));
 }
-module.exports={exactCoverage,auditFamilyMerge,selfTest,run};
+module.exports={exactCoverage,createParagraphCoverage,auditFamilyMerge,selfTest,run};
