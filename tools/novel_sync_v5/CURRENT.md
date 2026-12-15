@@ -12,6 +12,17 @@
 - 歷史 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 作者要求能做的工程一次做完，不降品質；暫不安裝中間版。最新3635雙CI及私人留言橋接、canonical家庭衍生generation已完成離線實作，尚未取得真實雲端。繼續W5/W6獨立證據及真實準備、quota/scheduler target miss、W7歷史工程件處置；家庭02–13的13個早期來源另做逐段/版本核對，不自動改01。所有剩餘可離線處理者先做，需owner OAuth/部署/舊writer停機等才停止於真實授權邊界；不以mock當驗收、不安裝中間版。
+
+### 最新整批工程（12/15）：私人AI控制橋、canonical家庭代際、全文稽核
+- 前次跨程序interlock完整雙CI [49543556054](https://github.com/Secileya/Novel/actions/runs/49543556054)，3619整合、6 interlock，補正先前待核。
+- 新 `workspace_owner_mailbox.cjs`：可用既有Drive connector留言接owner本機有限worker，專用私人技術Doc、完整owner-only祖先/ACL、同owner author.me、nonce/seq/expiry、最多45分鐘/64命令，只STATUS/W4_STEP。durable claim/result/ack及原W4 interlock，未知不重送。無公開服務、憑證轉交、trigger或正式寫入。完整雙CI [49545342497](https://github.com/Secileya/Novel/actions/runs/49545342497)，18 mailbox mock；[原地更新與橋接指南](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/UPGRADE_ISOLATED.md)。尚未建立控制Doc/本機session，實際同帳號OAuth/connector/GAS待驗。
+- W6 canonical家庭衍生代際：專用target/grant/evidence/phase、獨立journal及strict adapter，要求獨立W4/W5證據、精確main/tree/index/generation/root/scope；只在canonical家庭05/V6_代際_generation建立不可變代際，每步一folder/file，保留intent/dispatch/receipt，mutation前fresh phase，導航前其他件完整核驗，最後完整set/checksum/ACL讀回。直接閱讀adapter認完整32件（master snapshot、29卷、README、導航）。不建立/改寫正式01、原生原件、舊鏡像或正式設定。source `13abc08a3e93640c04991f8a339957a9cf24e03a`，[49546410105](https://github.com/Secileya/Novel/actions/runs/49546410105) 雙success，3635（+16）；內部候選未啟用，實際W6 Drive、primary01遷移、native導航、獨立AI閱讀與配額仍待。
+- 新 `audit_family_merge.cjs` 固定Git blob、SHA/UTF-8驗證、所有實際頂層編號補充逐字byte比對，不改正文。固定main `4127f29afca358afafab6636a619e59f508468d0`、主01 blob `87aad4f54241634654ca3990817206eb1e874123`、1,653,365 bytes；33候選，14–33共20份完整連續原文相符；02–13含兩個04共13份需逐段/版本查核（NONCONTIGUOUS_OR_MISSING_REVIEW）。不是確定缺漏，不能宣稱語義整合、舊文保全或FAMILY_FULL_MERGE_GATE；按AGENTS不自動merge正式設定，另授權維護。
+- 最新完整 [CI 49547129463](https://github.com/Secileya/Novel/actions/runs/49547129463)，source `15fd4c271c95be05ec50dd65b5f9e8dca198d0ed`，offline/family-chain皆success：3635整合、22 package、10 remote、6 interlock、18 mailbox、25 upgrade、8 literal audit；code SHA256 `87c27e91ae309d09132fffa41d24ad00ec9813fd07767fdd29337f9b27c6a061`，artifact 16882962579（非安裝授權）。同run家庭29卷、32代際件、267索引、歷史5卷精確Git核對；W7 103必需source（100新增/3相同/0hold），本地overlay全部5617 main entries保留，16檢查含CAS/精確回滾及bundle相同，未發布。scheduler capacity診斷仍TARGET_MISS，真實吞吐不能宣稱達標。
+- [最新交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) `20bf68949016cc031b7470e752a2e02391d00d1e`、[台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) `be7b5eb71d0119331d475bbd7bf3501c5d15b2d8`。無正式小說、Drive、部署、grant、trigger寫入；既有V6/Token/checkpoint/三舊排程保持。
+
+### 前批下一動作（歷史）
 **唯一現行下一動作：** 作者暫不安裝。遠端client完整3602雙CI及原地雙向provider組合/5000索引容量3619雙CI已過，最新本機W4跨程序interlock待CI核實。優先完成非雲端AI安全操作接口、provider/receipt呼叫量及W5/W6剩餘工程。尚未取得AI直連及真實部署；原專案/Token/checkpoint、舊三排程、原件及七閘門保持，不安裝中間版。
 
 ### 最新原地同步 transport 組合及容量優化（12/15）
