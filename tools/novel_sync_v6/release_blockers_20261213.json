@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "Unified original reading and family source coverage; move to actual isolated cloud execution prerequisites",
-    "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。3547完整雙CI通過（source c45ebdd、ledger-only 447af55同package digest）；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾；抽查001/029 raw各多775 bytes，鄰接主檔多697 bytes且SHA不同，舊鏡像不得當正式精確bytes，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。"
+    "focus": "Paused W4 owner deployment and actual isolated execution; separate W7 activation",
+    "next": "W4 停用隔離部署優先：已提交 owner 單入口 novelV6WorkspaceOwnerW4Step（初始化及八組合成 scenario、持久續跑、安全狀態、無 trigger、無正式寫入、無自動 W4 PASS）。核實本批 CI 與可下載精確包後，交付同一 V6 專案的 owner 隔離部署及授權；已有專案原地更新，無專案才建立一次。不得再以 W4 尚未通過禁止 W4 停用部署。真實隔離測試及獨立收據/observer、舊狀態保全/停機排空、完整 inventory/coverage、未解 PENDING、正式 Git/Drive CAS、原生歷史與 W6 ChatGPT/Gemini/家庭新工作區讀寫仍待；三舊排程保持，W5 正式遷移與 W7 啟用不提前。禁止公開私人資料、盲重試、清除 checkpoint、擴 scope 或繞過七閘門。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7049,7 +7049,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。3547完整雙CI通過（source c45ebdd、ledger-only 447af55同package digest）；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾；抽查001/029 raw各多775 bytes，鄰接主檔多697 bytes且SHA不同，舊鏡像不得當正式精確bytes，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。",
+    "next": "W4 停用隔離部署優先：已提交 owner 單入口 novelV6WorkspaceOwnerW4Step（初始化及八組合成 scenario、持久續跑、安全狀態、無 trigger、無正式寫入、無自動 W4 PASS）。核實本批 CI 與可下載精確包後，交付同一 V6 專案的 owner 隔離部署及授權；已有專案原地更新，無專案才建立一次。不得再以 W4 尚未通過禁止 W4 停用部署。真實隔離測試及獨立收據/observer、舊狀態保全/停機排空、完整 inventory/coverage、未解 PENDING、正式 Git/Drive CAS、原生歷史與 W6 ChatGPT/Gemini/家庭新工作區讀寫仍待；三舊排程保持，W5 正式遷移與 W7 啟用不提前。禁止公開私人資料、盲重試、清除 checkpoint、擴 scope 或繞過七閘門。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7669,6 +7669,26 @@
         "source": "c45ebdd78372e967fe9f561629c7b36d85e213d1",
         "evidence": "handoff.stageEvidence.U1.workspaceLogicalExtensionAndDirectReading",
         "lastFull": "447af55ad8689d43cd28780c20c461eb33f1ac22"
+      },
+      "ownerPausedW4Execution": {
+        "date": "2026-12-15",
+        "source": "ca1829bf9a8a899b9c6b8cc59ff0db94a7655190",
+        "guideCommit": "63b65085be82cb9eec62fa042e697b03bd2ded08",
+        "upgradeGuideCommit": "8407cd1d88bb7388bbe3892ac7f7d2a8c133e7c8",
+        "entry": "novelV6WorkspaceOwnerW4Step",
+        "scenarioCount": 8,
+        "status": "COMMITTED_CI_PENDING_NOT_DEPLOYED",
+        "candidateRun": 49532919998,
+        "previousVerifiedRun": 49525816292,
+        "previousArtifact": 16871551292,
+        "previousArtifactContainsNewEntry": false,
+        "cursorIsAcceptanceEvidence": false,
+        "liveW4Passed": false,
+        "productionWritesAuthorized": false,
+        "productionWrites": 0,
+        "driveWrites": 0,
+        "triggerChanges": 0,
+        "next": "W4 停用隔離部署優先：已提交 owner 單入口 novelV6WorkspaceOwnerW4Step（初始化及八組合成 scenario、持久續跑、安全狀態、無 trigger、無正式寫入、無自動 W4 PASS）。核實本批 CI 與可下載精確包後，交付同一 V6 專案的 owner 隔離部署及授權；已有專案原地更新，無專案才建立一次。不得再以 W4 尚未通過禁止 W4 停用部署。真實隔離測試及獨立收據/observer、舊狀態保全/停機排空、完整 inventory/coverage、未解 PENDING、正式 Git/Drive CAS、原生歷史與 W6 ChatGPT/Gemini/家庭新工作區讀寫仍待；三舊排程保持，W5 正式遷移與 W7 啟用不提前。禁止公開私人資料、盲重試、清除 checkpoint、擴 scope 或繞過七閘門。"
       }
     },
     "workPackages": [
