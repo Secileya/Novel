@@ -1,6 +1,6 @@
 # Novel Sync V6｜統一工作區重構：現行工程接手入口
 
-更新：2026-12-15。工程規則，非小說 Canon。
+更新：2026-12-16。工程規則，非小說 Canon。
 
 **舊 S3 已被作者新目標取代，禁止繼續舊待辦。** 先讀 main 的 [唯一永久入口 SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) → [現行 CURRENT / 完整新總目標](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)，再讀 [統一讀寫入口與路由](https://github.com/Secileya/Novel/blob/main/小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md) 及本分支 [台帳](release_blockers_20261213.json) 的 workspaceRebase、handoff.activeStep、executionMode.next。新進 AI 不依賴聊天摘要。舊版本文件、MODULE_MAP、B01–B12 是待重用證據，不是現行施工清單。
 
@@ -13,9 +13,28 @@
 
 **RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 歷史3547測試基線 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
 
-**唯一下一動作：** 作者暫不安裝中間版。最新4438完整雙CI，第12項W4A已接現行runV6UnifiedWorkspaceWheel獨立私有wheel、Taipei clock、bounded reserve/lease/retry與phase telemetry，先claim再建provider，AUTHOR/ADMISSION分工；其餘五個lane明列NOT_COVERED，未通過完整wheel或live W4。下一批優先擴充共享author交易的雙向既有檔更新/G2D，使用封閉synthetic fixture、原生Docs requiredRevisionId與D2G既有blob基線、版本保全/獨立readback/失聯/衝突/重跑證據；持續接其餘lane及24phase真實量測、一次部署。舊完成cursor只保留歷史不補造wheel證據。正式main GraphQL CAS與production admission/promotion未實證。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。
+**唯一下一動作：** 作者暫不安裝中間版，完整需求及七閘門不降低。最新4446完整雙CI，第13項W4A同一原件D2G UPDATE／G2D UPDATE已接共享交易、queue/preview、原生requiredRevisionId、版本及response保全、promotion與wheel，非live。依本控制台收束矩陣逐項清除可提前修復的交付阻塞：優先核對並接合正式runtime/schedule/observer（目前runtime.gs明確拒絕unified mode）、其餘五lane實際隔離入口及必要24phase量測、歷史receipt與失聯/競爭安全、重負荷75/75至270/270分鐘miss；同時完成W3/W5可執行遷移/備份/回滾與W6家庭185行157區塊版本核對、canonical閱讀準備、W7一次部署前置。每批先對照既定退出條件，不新增無關驗收目標，不把已知可修缺陷留給作者；真正需要owner OAuth/執行/授權的驗收單獨記錄。正式main GraphQL CAS、production admission/promotion及W4–W7仍未過。保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。
 
-### 最新整批工程：W4A隔離統一wheel與先claim後provider
+### 2026-12-16｜交付收束與部署前完整性（現行強制，不新增工作包）
+作者已再次要求避免無限施工及過早安裝。沿用 AGENTS.md 2026-12-12／12-14 已有效分工：**完整目標、安全及七閘門一項不降；所有可提前發現、修復、測試和整合的缺口由AI先完成，不能以交付後改善為由擅自刪減既定需求。** 不因每輪對話、測試數或文件增加而宣稱完成；亦不以歷史例外數歸零或重複已通過的同等檢查作為新的前置。能並行的證據與功能批次處理，優先解除阻斷最終使用的真實依賴。每個W分開標示「功能實作／部署前驗證／需owner的真實驗收／最終交付」；只有退出條件的實際證據成立才標完成，不以PARTIAL泛稱掩蓋缺口。以下是本輪原始碼、現行台帳和最新CI所能確認的初始收束基線，**不是已完成全源碼審核或任何正式閘門**。
+| W | 可提前處理的已知缺口（含驗收工具） | 確需真實環境／授權的部分 |
+|---|---|---|
+| W1 | 共享author已測create/雙向update；補齊原生/RAW/附件原始來源與未知結果處置、歷史獨立證據、實際執行入口接合；不能把舊exchange驗收冒充新版 | native/Drive/Git provider、main expectedHeadOid、原件與歷史讀回、配額 |
+| W2 | `runtime.gs` 的 `v6RuntimeConfigValid67` 及 `novelV6RuntimeTick` 明確拒絕workspaceUnifiedMode；內部 `novelV6UnifiedWorkspaceRuntimeStep_` 仍需外部observer。保留硬停用，同時完成受七閘門約束的正式入口/初始化/排程/觀察器接合；五lane缺隔離覆蓋、重負荷模型miss、增量與積壓需查漏 | 真實observer、live properties、全Drive scope、quota/latency、受控啟用 |
+| W3 | 固定main全文本掃描及本地Git CAS回滾已實證；最新277搬移，138引用修正，675歷史hold。核對活動導航、Drive來源血緣、衍生重建和可逆方案；不重跑無變更的深度人工查核 | 釘當時實際main及Drive、遷移後索引/閱讀 |
+| W4 | owner第13項既有檔雙向已實裝並離線驗證；補剩餘必要lane、24phase、正式接線、衝突及失聯重跑等未覆蓋情境與自動化驗收，優先實際可執行流程 | 一次paused部署/OAuth後隔離實測；不得用mock代替 |
+| W5 | 現行本地整樹CAS已過；確認可執行的遠端CAS、Drive同ID移動/原件保全、備份完整性及回滾、舊writer觀察/排空工具 | 作者授權、正式兩端CAS、停舊writer與實際讀回；W4之前不破壞性遷移 |
+| W6 | 家庭13來源185行157區塊未定位，屬版本核對而非確認缺漏；完成canonical 01/05及導航、兩AI的實際全文/保存驗收準備 | 真實Gemini/ChatGPT讀寫、canonical Drive generation及家庭完整性、閱讀gate |
+| W7 | 完成精確source overlay、部署與一次初始化、保全/回退及端到端可重現流程；現有本地overlay與升級工具已過，不重建 | owner OAuth、live source/trigger、正式發布、唯一writer切換與退役 |
+收束判定：W1–W3的程式／部署前部分仍PARTIAL，W4驗收工具PARTIAL且live NOT_PASSED，W5未執行，W6未通過，W7未發布；不可用比例或預估日期冒充完成。下一批須從上述明確阻塞出發，直接實作/測試/修復，並在同一矩陣補證據；當所有可提前事項完成才提一次部署。未來若发现真正影響既定功能/安全的新缺陷，修復並記錄依賴；非必要擴張不得延長關鍵路徑。
+
+### 最新整批工程（12/16）：共享交易雙向既有檔更新及收束基線
+- `4f86891a99727e31a151ce0b1c3107d4824e96aa` 實裝第13項沿同一W4A fixture、既有baseline與private journal繼續D2G UPDATE及G2D UPDATE，經實際queue/preview、ADMITTED/PREPARED/PENDING/READBACK/PROMOTED、Git blob及原生Docs requiredRevisionId CAS、歷史原生證據、operation receipt及同ID獨立讀回。封閉synthetic actor單邊變更、原先operation archive保留；Docs失聯無response不重送/不依相等bytes promotion。首次CI 49587000611 offline失敗（缺省promotion欄位canonical）；`d0910e8653e2343413d33dd1fc4da1ad62398a6d` 修正並更新owner候選指南。
+- 最新完整[CI 49587458179](https://github.com/Secileya/Novel/actions/runs/49587458179) offline 152695230712、family-chain 152695230225均success；4446整合（+8）、22 package、25 upgrade、18 mailbox、10 remote、6 interlock、13 literal audit。code SHA256 `7649939c2d383e128090f38799aaed873cf7c4ebbd6d91cc67962008abff1495`，artifact 16903015676（非部署授權）。
+- 固定main `7bccb61e2c3e20c90ffa2aca01f0d35dce7c8acf` 5629 entries全保留、5276文字全掃0跳過、277搬移0碰撞、138引用修正675歷史hold、103必需source 100新增/3相同/0hold、19本地overlay與14本地Git CAS回退驗證。家庭master未變、20整檔精確/13待核。實際Drive唯讀證據沿前批，未重新聲稱掃完；75/75至270/270分鐘重負荷模型miss仍在。
+- W4A目前仍僅兩lane隔離運行候選；GAS未實際執行，未知PENDING不自動清除，歷史owner cursor無重置。正式main GraphQL CAS、production admission/promotion、全七lane/24phase真實量測、release observer及正式入口待完成；本輪未改正式小說、Drive、grant、部署、trigger或舊writer。收束矩陣依既有作者要求加入，不增加驗收閘門、不降標準。
+
+### 歷史整批工程：W4A隔離統一wheel與先claim後provider
 - `ffbe4585026b784036e793020d56343582b324e7` 接現行wheel core而非另寫scheduler；固定W4A私有property、Taipei clock、reserve/lease/retry及phase telemetry。AUTHOR無row等待ADMISSION；ADMISSION不推進交易；METADATA/DISCOVERY/READING/FOLDER/EXCEPTION明列NOT_COVERED。共用author journal，只有成功settle才回終態；不建release grant，不宣稱full wheel。完整[CI 49581408949](https://github.com/Secileya/Novel/actions/runs/49581408949) 4432整合。
 - `13e7372bb870ffd6d6cd284c0ff21b8e0103bb38` 修復provider setup先於claim的成本/安全缺口：先private wheel claim，再建provider/讀Drive與Git；未接lane、busy/allowance hold不讀兩端；綁定原child grant/state/evidence/token及native/inventory控制快照、parent context，維持單一ScriptLock。owner第12項只接受PROMOTED且已settle的AUTHOR wheel終態，舊完成cursor仍只作歷史；不新增scenario或重置原fixture。mock實測失聯後另一AUTHOR slot精確回復一次、未知PENDING不重送、未到期lease阻擋與過期保守計費、撤銷、明確未覆蓋lane及遙測。
 - 最新完整[CI 49581916408](https://github.com/Secileya/Novel/actions/runs/49581916408)，offline 152675368324 / family-chain 152675369081 雙success，4438整合（+12）、22 package、25 upgrade、18 mailbox、10 remote、6 interlock、13 literal audit；code SHA256 `ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131`，artifact 16901211035（非安裝授權）。

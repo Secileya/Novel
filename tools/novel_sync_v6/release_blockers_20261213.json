@@ -3200,10 +3200,10 @@
     ]
   },
   "executionMode": {
-    "date": "2026-12-15",
+    "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "W4A isolated actual shared wheel candidate; unified author G2D/update and remaining coverage next",
-    "next": "作者暫不安裝中間版。最新4438完整雙CI，第12項W4A已接現行runV6UnifiedWorkspaceWheel獨立私有wheel、Taipei clock、bounded reserve/lease/retry與phase telemetry，先claim再建provider，AUTHOR/ADMISSION分工；其餘五個lane明列NOT_COVERED，未通過完整wheel或live W4。下一批優先擴充共享author交易的雙向既有檔更新/G2D，使用封閉synthetic fixture、原生Docs requiredRevisionId與D2G既有blob基線、版本保全/獨立readback/失聯/衝突/重跑證據；持續接其餘lane及24phase真實量測、一次部署。舊完成cursor只保留歷史不補造wheel證據。正式main GraphQL CAS與production admission/promotion未實證。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "Fixed-goal delivery closure: shared existing-file updates offline verified, prioritize runnable runtime/observer and remaining end-to-end prerequisites",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降低。最新4446完整雙CI，第13項W4A同一原件D2G UPDATE／G2D UPDATE已接共享交易、queue/preview、原生requiredRevisionId、版本及response保全、promotion與wheel，非live。依本控制台收束矩陣逐項清除可提前修復的交付阻塞：優先核對並接合正式runtime/schedule/observer（目前runtime.gs明確拒絕unified mode）、其餘五lane實際隔離入口及必要24phase量測、歷史receipt與失聯/競爭安全、重負荷75/75至270/270分鐘miss；同時完成W3/W5可執行遷移/備份/回滾與W6家庭185行157區塊版本核對、canonical閱讀準備、W7一次部署前置。每批先對照既定退出條件，不新增無關驗收目標，不把已知可修缺陷留給作者；真正需要owner OAuth/執行/授權的驗收單獨記錄。正式main GraphQL CAS、production admission/promotion及W4–W7仍未過。保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7673,6 +7673,68 @@
               "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
             }
           }
+        },
+        "workspaceW4ExistingUpdates": {
+          "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
+          "firstSource": "4f86891a99727e31a151ce0b1c3107d4824e96aa",
+          "firstCI": {
+            "run": 49587000611,
+            "offline": "failure",
+            "reason": "absent promotion marker canonical value",
+            "fixedBy": "d0910e8653e2343413d33dd1fc4da1ad62398a6d"
+          },
+          "ci": {
+            "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
+            "run": 49587458179,
+            "offlineJob": 152695230712,
+            "familyChainJob": 152695230225,
+            "integrated": 4446,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "7649939c2d383e128090f38799aaed873cf7c4ebbd6d91cc67962008abff1495",
+            "artifact": 16903015676,
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success",
+            "sourceOverlay": {
+              "main": "7bccb61e2c3e20c90ffa2aca01f0d35dce7c8acf",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5629,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "825f154aba4435d950e2b7b99e8f66fec8c270077c30f5f7c73932aa6c620683"
+            }
+          },
+          "scenario": 13,
+          "actions": [
+            "D2G_UPDATE_CANDIDATE",
+            "G2D_UPDATE_CANDIDATE"
+          ],
+          "scope": "SAME_SEALED_SYNTHETIC_W4A_FIXTURE",
+          "sharedJournal": true,
+          "docsRequiredRevisionId": true,
+          "unknownPendingNoResend": true,
+          "oldCursorRetained": true,
+          "liveW4Passed": false,
+          "productionCASVerified": false,
+          "productionPromotionVerified": false,
+          "notCoveredLanes": [
+            "METADATA",
+            "DISCOVERY",
+            "READING",
+            "FOLDER",
+            "EXCEPTION"
+          ],
+          "limits": "Mock/offline only. Actual GAS, quota, complete seven lanes, production entry/observer and independent evidence pending."
         }
       }
     },
@@ -7873,7 +7935,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版。最新4438完整雙CI，第12項W4A已接現行runV6UnifiedWorkspaceWheel獨立私有wheel、Taipei clock、bounded reserve/lease/retry與phase telemetry，先claim再建provider，AUTHOR/ADMISSION分工；其餘五個lane明列NOT_COVERED，未通過完整wheel或live W4。下一批優先擴充共享author交易的雙向既有檔更新/G2D，使用封閉synthetic fixture、原生Docs requiredRevisionId與D2G既有blob基線、版本保全/獨立readback/失聯/衝突/重跑證據；持續接其餘lane及24phase真實量測、一次部署。舊完成cursor只保留歷史不補造wheel證據。正式main GraphQL CAS與production admission/promotion未實證。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降低。最新4446完整雙CI，第13項W4A同一原件D2G UPDATE／G2D UPDATE已接共享交易、queue/preview、原生requiredRevisionId、版本及response保全、promotion與wheel，非live。依本控制台收束矩陣逐項清除可提前修復的交付阻塞：優先核對並接合正式runtime/schedule/observer（目前runtime.gs明確拒絕unified mode）、其餘五lane實際隔離入口及必要24phase量測、歷史receipt與失聯/競爭安全、重負荷75/75至270/270分鐘miss；同時完成W3/W5可執行遷移/備份/回滾與W6家庭185行157區塊版本核對、canonical閱讀準備、W7一次部署前置。每批先對照既定退出條件，不新增無關驗收目標，不把已知可修缺陷留給作者；真正需要owner OAuth/執行/授權的驗收單獨記錄。正式main GraphQL CAS、production admission/promotion及W4–W7仍未過。保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -8772,6 +8834,37 @@
         }
       },
       "latestCompleteCI": {
+        "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
+        "run": 49587458179,
+        "offlineJob": 152695230712,
+        "familyChainJob": 152695230225,
+        "integrated": 4446,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 13,
+        "codeSha256": "7649939c2d383e128090f38799aaed873cf7c4ebbd6d91cc67962008abff1495",
+        "artifact": 16903015676,
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "7bccb61e2c3e20c90ffa2aca01f0d35dce7c8acf",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5629,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "825f154aba4435d950e2b7b99e8f66fec8c270077c30f5f7c73932aa6c620683"
+        }
+      },
+      "previousCompleteCI_20261215": {
         "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
         "run": 49581916408,
         "offlineJob": 152675368324,
@@ -8801,38 +8894,6 @@
           "checks": 19,
           "archiveDispositionRequired": true,
           "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
-        }
-      },
-      "previousCompleteCI_20261215": {
-        "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
-        "run": 49578694830,
-        "offlineJob": 152663779924,
-        "familyChainJob": 152663780497,
-        "integrated": 4426,
-        "package": 22,
-        "remote": 10,
-        "interlock": 6,
-        "mailbox": 18,
-        "upgrade": 25,
-        "literalAudit": 13,
-        "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
-        "artifact": 16897783731,
-        "artifactExpires": "2026-12-22T15:39:38Z",
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false,
-        "familyChainStatus": "completed",
-        "familyChainConclusion": "success",
-        "sourceOverlay": {
-          "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5624,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true,
-          "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
         }
       },
       "workspaceUnifiedSchedulerCapacity": {
@@ -9417,35 +9478,34 @@
         }
       },
       "latestCandidateCI": {
-        "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
-        "run": 49581916408,
-        "offlineJob": 152675368324,
-        "familyChainJob": 152675369081,
-        "integrated": 4438,
+        "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
+        "run": 49587458179,
+        "offlineJob": 152695230712,
+        "familyChainJob": 152695230225,
+        "integrated": 4446,
         "package": 22,
         "remote": 10,
         "interlock": 6,
         "mailbox": 18,
         "upgrade": 25,
         "literalAudit": 13,
-        "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
-        "artifact": 16901211035,
-        "artifactExpires": "2026-12-22T15:54:14Z",
+        "codeSha256": "7649939c2d383e128090f38799aaed873cf7c4ebbd6d91cc67962008abff1495",
+        "artifact": 16903015676,
         "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
         "releaseAuthorized": false,
         "familyChainStatus": "completed",
         "familyChainConclusion": "success",
         "sourceOverlay": {
-          "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+          "main": "7bccb61e2c3e20c90ffa2aca01f0d35dce7c8acf",
           "required": 103,
           "add": 100,
           "exact": 3,
           "hold": 0,
-          "mainEntries": 5626,
+          "mainEntries": 5629,
           "allPreserved": true,
           "checks": 19,
           "archiveDispositionRequired": true,
-          "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
+          "manifestSha256": "825f154aba4435d950e2b7b99e8f66fec8c270077c30f5f7c73932aa6c620683"
         }
       },
       "workspaceW4RecoveryPreview": {
@@ -9795,6 +9855,68 @@
             "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
           }
         }
+      },
+      "workspaceW4ExistingUpdates": {
+        "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
+        "firstSource": "4f86891a99727e31a151ce0b1c3107d4824e96aa",
+        "firstCI": {
+          "run": 49587000611,
+          "offline": "failure",
+          "reason": "absent promotion marker canonical value",
+          "fixedBy": "d0910e8653e2343413d33dd1fc4da1ad62398a6d"
+        },
+        "ci": {
+          "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
+          "run": 49587458179,
+          "offlineJob": 152695230712,
+          "familyChainJob": 152695230225,
+          "integrated": 4446,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "7649939c2d383e128090f38799aaed873cf7c4ebbd6d91cc67962008abff1495",
+          "artifact": 16903015676,
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "7bccb61e2c3e20c90ffa2aca01f0d35dce7c8acf",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5629,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "825f154aba4435d950e2b7b99e8f66fec8c270077c30f5f7c73932aa6c620683"
+          }
+        },
+        "scenario": 13,
+        "actions": [
+          "D2G_UPDATE_CANDIDATE",
+          "G2D_UPDATE_CANDIDATE"
+        ],
+        "scope": "SAME_SEALED_SYNTHETIC_W4A_FIXTURE",
+        "sharedJournal": true,
+        "docsRequiredRevisionId": true,
+        "unknownPendingNoResend": true,
+        "oldCursorRetained": true,
+        "liveW4Passed": false,
+        "productionCASVerified": false,
+        "productionPromotionVerified": false,
+        "notCoveredLanes": [
+          "METADATA",
+          "DISCOVERY",
+          "READING",
+          "FOLDER",
+          "EXCEPTION"
+        ],
+        "limits": "Mock/offline only. Actual GAS, quota, complete seven lanes, production entry/observer and independent evidence pending."
       }
     },
     "workPackages": [
@@ -9803,9 +9925,15 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI；main-only GraphQL expectedHeadOid原子commit provider候選、單regular blob精確tree delta與lost-response讀回，15 mock焦點；正式transport未接；author Git/native/RAW共用候選與原件/response journal、獨立release證據閘門、live reader；main-only GraphQL/Docs revision/RAW與native create GAS transport及實際私人Drive backing候選、18 transport+13 backing焦點；native舊版歷史證據重驗獨立於來源現版，image原始上傳血緣不明禁止author mutation；GAS native歷史copy/evidence/transfer接線與逐次準備、32單父歷史Git操作精確恢復；獨立七閘門私人收據批次讀回與現行source/manifest/legacy roster核驗候選、操作內短時release read fence及mutation前全重驗；3176整合CI；live observer時間基準修復、全讀取有界及個別觀察新鮮度複核，3186完整CI；native獨立archive recheck、copy結構/owner/ACL/version/checksum或bytes、source drift hold；3406整合離線檢查。；原生Docs同ID遷移/原地索引preview、批次phase fence、PENDING回復與最新稿反向移動候選、3433完整CI。；logical原件private export與既有author mutation fence、舊intent scope重驗，3466完整CI。；V3逆向property雙commitment、原生路徑profile與舊intent cumulative reservation fence，3502完整CI。；明確 logicalWriteIndexPin 與共同基線的原地native既有雙邊update接原author journal/CAS/native archive/真實provider候選，兩方向scope/pending/identity回歸、3594完整CI；短時拓撲proof重用及mutation前強制全重驗待CI。；原地logical兩方向完整transport adapter合成組合、5000索引100次零重掃、3619雙CI已通過。；修復CI未接測試，4271整合完整雙CI，39簡單suite+3顯式依賴全納入，非全新增功能。",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI；main-only GraphQL expectedHeadOid原子commit provider候選、單regular blob精確tree delta與lost-response讀回，15 mock焦點；正式transport未接；author Git/native/RAW共用候選與原件/response journal、獨立release證據閘門、live reader；main-only GraphQL/Docs revision/RAW與native create GAS transport及實際私人Drive backing候選、18 transport+13 backing焦點；native舊版歷史證據重驗獨立於來源現版，image原始上傳血緣不明禁止author mutation；GAS native歷史copy/evidence/transfer接線與逐次準備、32單父歷史Git操作精確恢復；獨立七閘門私人收據批次讀回與現行source/manifest/legacy roster核驗候選、操作內短時release read fence及mutation前全重驗；3176整合CI；live observer時間基準修復、全讀取有界及個別觀察新鮮度複核，3186完整CI；native獨立archive recheck、copy結構/owner/ACL/version/checksum或bytes、source drift hold；3406整合離線檢查。；原生Docs同ID遷移/原地索引preview、批次phase fence、PENDING回復與最新稿反向移動候選、3433完整CI。；logical原件private export與既有author mutation fence、舊intent scope重驗，3466完整CI。；V3逆向property雙commitment、原生路徑profile與舊intent cumulative reservation fence，3502完整CI。；明確 logicalWriteIndexPin 與共同基線的原地native既有雙邊update接原author journal/CAS/native archive/真實provider候選，兩方向scope/pending/identity回歸、3594完整CI；短時拓撲proof重用及mutation前強制全重驗待CI。；原地logical兩方向完整transport adapter合成組合、5000索引100次零重掃、3619雙CI已通過。；修復CI未接測試，4271整合完整雙CI，39簡單suite+3顯式依賴全納入，非全新增功能。；W4A第13項共享雙向既有檔更新／requiredRevisionId／歷史保全及durable response離線4446雙CI通過（非live）。",
         "remaining": "真實獨立gate inspectors/跨專案observer、正式啟用與真實GAS隔離運行/配額、原始上傳bytes血緣、未證Docs/Drive結果安全處置、RAW無CAS hold、家庭全文/閱讀閘門；原生Docs同ID可逆移動/原地保留與原始歷史獨立驗證，實際archive保全。；實際logical provider quota與合成完整組合驗收、遠端執行橋接、真實release與未成對原件的個別保全/授權處置，不自動新增副本。",
-        "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
+        "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_PASSED",
+          "finalDelivery": "PARTIAL"
+        }
       },
       {
         "id": "W2",
@@ -9813,8 +9941,14 @@
         "name": "工作區自動管理",
         "status": "PARTIAL",
         "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增；一般folder writer合成Drive generateIds/create adapter候選，獨立scope/journal與真實queue reconcile/8目錄 mock，9焦點；author private dispatch preview/main scope validator/精確再觀測/退避，15焦點；action/conflict HEAD變更重觀察2焦點，十階段停用協調器1焦點；正式author private admission、獨立author journal與PREPARED/PENDING/READBACK持久CAS交易核心，新增15焦點；整合CI 2947通過；main Git候選另15焦點；READBACK→PROMOTED共同基線CAS與兩store crash恢復，pending鎖住一般與identity baseline；3007 offline通過；READBACK後續版本歷史基線恢復及Git祖先驗證；停用協調器已接私人conflict/RAW反向雙表示保全與持久收據；PREPARED未送出安全撤銷、未知PENDING當前表示雙保全與原操作關聯，仍保留未知結果鎖；有界公平輪轉/操作鍵pin、既有私人通知匣及歷史基線恢復；獨立unified內部runtime持久wheel與盤點/author/一般folder實際GAS候選接線、scope與claim fence，舊runtime拒絕unified marker；衍生閱讀精確路徑命名空間跨五模組隔離，無tag亦不可反向成author，保留原件與REVIEW；RAW/native capture及recheck＋joint coverage五lane持久有界輪轉、按原件ID合併與例外分類；不自動授權，未部署。；已接paused GAS唯讀祖先/ACL/路徑驗證及原地索引分頁讀回，未進入正式pair/queue。；logical原件已接pair/identity/queue/private export；來源/路徑/別名collision保留、baseline/PENDING不清除、reservation latch及撤銷/替換hold、3466完整CI。；批量native association/coverage/unsigned private draft及累積reservation lineage接pair/queue/author fence，實際V3 hint分類7735 IDs/297 native hints，3502完整CI。；approved logical index monotonic extension、原地/保留原件雙表示衝突保全、私人路徑導航及直接原件連結、家庭完整Git/Drive checksum閱讀候選已接。；統一wheel持久日額/先claim後provider probe、獨立USER discovery與admission、四步metadata batch，低成本模型hot lanes30min、重負荷仍miss。；4096歷史列定向dispatch plan/author latch分片、idle零shard讀及immutable catalog pin相同時避免全fingerprint；2049列合成回歸，4289完整雙CI。；統一直接配對/queue與global census解耦，hourly持久shared/visible/exception子輪（最多3、20秒soft slice），歷史immutable metadata代際跨live churn繼續，selector省重複七閘門proof而不改實際mutation，4308雙CI。；實際統一runtime 24固定phase exclusive wall/三logical-call診斷，同wheel CAS結算、日內aggregate及末次settled；private hold定向plan/archive、promotion queue header，4323雙CI。；同manifest digest-bound分片summary、legacy full read與首筆交易驗證回填、author scheduler/queue/preview/admission/promotion/private hold按active/due/PENDING定向讀，4337雙CI。",
-        "remaining": "實際live properties/完整inventory/coverage生成並核准bulk preview；實際release observer及正式啟用、通知解除證據、一般folder真實雲端驗收、全Drive血緣、正式遷移後索引與積壓配額、實際AI閱讀；舊auto02不復工。；高負載模型與實際quota/latency、full-store queue/dispatch/admission讀取成本、shared/visible週期刷新。；定向讀仍需實測provider成本與密集到期全分片負荷；shared/visible獨立持久刷新、release probe成本及真實吞吐未驗。；實際logical call/耗時遙測與重負荷改善，極高單日scope miss、3日模型輪轉非雲端全庫驗收。；實際W4測量、仍完整author/queue census及checkpoint成本，family canonical 01/05實查仍缺。；高密度仍可能滿16分片、pair/inventory context全讀，真實W4量測；重心轉統一引擎可執行隔離驗收與一次部署。",
-        "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
+        "remaining": "實際live properties/完整inventory/coverage生成並核准bulk preview；實際release observer及正式啟用、通知解除證據、一般folder真實雲端驗收、全Drive血緣、正式遷移後索引與積壓配額、實際AI閱讀；舊auto02不復工。；高負載模型與實際quota/latency、full-store queue/dispatch/admission讀取成本、shared/visible週期刷新。；定向讀仍需實測provider成本與密集到期全分片負荷；shared/visible獨立持久刷新、release probe成本及真實吞吐未驗。；實際logical call/耗時遙測與重負荷改善，極高單日scope miss、3日模型輪轉非雲端全庫驗收。；實際W4測量、仍完整author/queue census及checkpoint成本，family canonical 01/05實查仍缺。；高密度仍可能滿16分片、pair/inventory context全讀，真實W4量測；重心轉統一引擎可執行隔離驗收與一次部署。；runtime.gs 現行公開tick及schedule config明確拒絕unified mode，須完成受獨立七閘門/observer約束的正式啟動接線；不提前解除硬停用。",
+        "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_PASSED",
+          "finalDelivery": "PARTIAL"
+        }
       },
       {
         "id": "W3",
@@ -9823,16 +9957,28 @@
         "status": "PARTIAL",
         "done": "5539檔固定盤點、5186文本掃描、275搬移及106連結精確回滾演練；最新main 5574檔；相對深度基線35新增/80修改/0刪除，115變動文字實掃、37錨點目標按需讀取、0跳過；275搬移候選不變且無碰撞，差分無新增可自動改寫span；CI固定原樹精確回滾再驗證；最新main 84c904abd078b0e89da69d1bb88fd51408dc7bb0：5577 blobs，119變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；最新main 908f668f45b03544ce9c12ab4272808fdfb305fe：5580 blobs，124變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；CI main fba68240950ce069a4cb9f7d848985b3510a1beb：5581 blobs，126變動文字/37錨點目標實掃，0跳過；275搬移、0碰撞，46遷移自測通過；保存前main 52c34e7bb176170dd1a73f40dcd249003f1ee42a 另2新增13修改，已核metadata未做深掃；CI main 584451905ed7c509ba5430473c724f2d66ceb148：5582 blobs、129變動文字/37錨點實掃、0跳過、275搬移0碰撞、46自測通過；CI main 4c82919d9f2e803cc1fec1043b3bac23a5d2939c：5585 blobs、134變動文字/37錨點實掃、0跳過、275搬移0碰撞、46自測通過；full CI main f89308582b9f60f46652cf6759af822b5b340206 5585 blobs、5232文本全掃、0跳過，66混合角色分類、2807未解析及974錨點按來源role分層、106引用修正與275搬移精確本地Git樹回滾，60遷移自測；最新差分CI main 227e7903024006ca91dda884ddf35d897997c5b1：5588 blobs、137變動文字/37錨點實掃、0跳過、275搬移0碰撞；full CI main f7c94c0b7d76f5214a0330023ccd53f02061ff76 5591 blobs、5238文本全掃、143差分/37錨點、0跳過；32現行導航缺鏈/24精確歷史原件pin、675固定歷史讀取路徑、4索引literal精確來源樹（267→263預測）與再生成方案、275搬移138引用patch精確回滾、73自測",
         "remaining": "Drive血緣、受控CAS與正式搬移後生成索引/閱讀驗收；歷史固定導航相容入口的實際讀取、創作上下文及其他歧義、185重複角色按實證處理；不以歷史缺鏈數量清零為前置",
-        "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置"
+        "exit": "以分類器、路徑映射與批次驗證產出可執行可逆方案；活動影響已處理，歷史原件精確保留，未決例外有原因與下一個可執行處置；不以歷史未解析數量清零作開發前置",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_PASSED",
+          "finalDelivery": "PARTIAL"
+        }
       },
       {
         "id": "W4",
         "phase": "U3",
         "name": "真實雲端隔離驗收",
         "status": "NOT_PASSED",
-        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。；第11/12項封閉pair及W4A共享author state machine、隔離D2G create/provider與immutable proof，4426雙CI。；W4A共用wheel隔離候選，先claim再provider，AUTHOR/ADMISSION與lease/retry/失聯回歸、4438雙CI。",
-        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。；W4A真實GAS、隔離wheel、G2D/update與正式七閘門下的CAS/admission/promotion仍待驗證。；W4A wheel僅兩lane，五lane NOT_COVERED，仍須雙向update/G2D及實際GAS和24phase。",
-        "exit": "真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動"
+        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。；第11/12項封閉pair及W4A共享author state machine、隔離D2G create/provider與immutable proof，4426雙CI。；W4A共用wheel隔離候選，先claim再provider，AUTHOR/ADMISSION與lease/retry/失聯回歸、4438雙CI。；W4A第13項共享雙向既有檔更新／requiredRevisionId／歷史保全及durable response離線4446雙CI通過（非live）。",
+        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。；W4A真實GAS、隔離wheel、G2D/update已離線接合但live與正式七閘門下的CAS/admission/promotion仍待驗證。；W4A wheel僅兩lane，五lane NOT_COVERED，雙向update/G2D離線已過，仍須實際GAS和24phase。",
+        "exit": "真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_PASSED",
+          "finalDelivery": "NOT_PASSED"
+        }
       },
       {
         "id": "W5",
@@ -9841,7 +9987,13 @@
         "status": "NOT_APPLIED",
         "done": "可逆Git樹演練成功；未搬正式檔案；原生同ID搬移/回滾交易核心及私人路徑preview已實作，GAS原子parent CAS未證且硬停用。",
         "remaining": "釘最新main/Drive、既有未同步新稿保全、所有舊writer實際停機排空、作者授權、分批CAS搬移及讀回、相容導航和索引",
-        "exit": "已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾"
+        "exit": "已授權遷移的實際兩端樹、內容、版本、連結及恢復證據一致；無未解釋缺漏；失敗可保留新稿後回滾",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_APPLIED",
+          "finalDelivery": "NOT_APPLIED"
+        }
       },
       {
         "id": "W6",
@@ -9850,7 +10002,13 @@
         "status": "NOT_PASSED",
         "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字；main現行家庭publisher競爭根因修復，固定main 29卷+導航、267索引與歷史五卷Git驗證通過；實際legacy Drive同一owner-only資料夾29冊逐冊connector讀取比對固定Git全文，29/29原文一致；native導航29列欄位及master pin一致。直接原件/pin導航/batch/家庭Git與canonical Drive checksum連結候選接paused context。 最新canonical family Drive adapter同package完整雙CI通過；既有legacy兩冊raw size偏差775 bytes、同層主檔偏差697 bytes/SHA不同，保留作已核文本讀源，不冒充正式raw。；canonical專用family W6 phase/journal/adapter及完整32件代際checksum與連結讀回已實作；33頂層補充實際逐字覆蓋稽核20 exact/13 review。；13早期來源逐段/行診斷：872非空行687精確定位、185未定位，391區塊234連續行體相符、157待核；保留range/hash證據。",
         "remaining": "新工作區缺家庭01及05實際generation，真實GAS未執行；canonical Drive讀回、原生導航結構、Gemini/ChatGPT獨立實際全文讀取與保存、家庭全文merge/讀回及最新差分驗收；不以舊鏡像正文讀取或Git生成通過替代正式W6。；02–13早期13個來源逐段/版本核對與另授權的正式維護，不自動merge。",
-        "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替"
+        "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_PASSED",
+          "finalDelivery": "NOT_PASSED"
+        }
       },
       {
         "id": "W7",
@@ -9859,7 +10017,13 @@
         "status": "NOT_RELEASED",
         "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。；固定owner-only API executable本機client及候選manifest/原地升級回退已實作，10 remote mock與25 upgrade測試步通過，完整最新CI待核。；owner遠端interlock 6與有限私人Drive留言橋接18完整CI；最新103必需source overlay本地實際Git 100新增/3相同/0hold，5617 main entries全保留，3635雙CI。；247非必需工程件逐blob固定保留提案，246 dev-only/1 main-only；最新103必要source overlay19實測、5618 main entries完整保留，未發布。",
         "remaining": "最新候選完整CI、optional歷史工程分類及最終main重釘精確發布、作者必要OAuth與一次原地部署、真實source/trigger/全庫驗收、唯一writer切換及舊系統退役。；owner本機限時session與實際connector/GAS驗證，控制Doc尚未建立；scheduler target miss仍待。",
-        "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證"
+        "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證",
+        "deliveryMilestones": {
+          "implementation": "PARTIAL",
+          "preDeploymentVerification": "PARTIAL",
+          "liveOwnerVerification": "NOT_RELEASED",
+          "finalDelivery": "NOT_RELEASED"
+        }
       }
     ],
     "executionProtocol": {
@@ -9899,6 +10063,13 @@
         "If persistence fails, report exact failure and what was actually completed; do not invent successful handoff. No need for author to request documentation updates; no background work implied."
       ],
       "stop": "When all user-facing and safety gates genuinely pass, stop adding purposeless features/tests; only maintenance when needed."
+    },
+    "deliveryClosure": {
+      "date": "2026-12-16",
+      "status": "INITIAL_SOURCE_AND_LEDGER_REVIEW_NOT_FULL_AUDIT",
+      "policy": "Retain all approved goals and seven gates; finish all AI-executable work before one owner deployment; never defer known fixable defects, never add unnecessary goals or repeat verified work. Track implementation, pre-deploy verification, real owner-dependent verification and delivery separately.",
+      "knownCriticalPath": "### 2026-12-16｜交付收束與部署前完整性（現行強制，不新增工作包）\n作者已再次要求避免無限施工及過早安裝。沿用 AGENTS.md 2026-12-12／12-14 已有效分工：**完整目標、安全及七閘門一項不降；所有可提前發現、修復、測試和整合的缺口由AI先完成，不能以交付後改善為由擅自刪減既定需求。** 不因每輪對話、測試數或文件增加而宣稱完成；亦不以歷史例外數歸零或重複已通過的同等檢查作為新的前置。能並行的證據與功能批次處理，優先解除阻斷最終使用的真實依賴。每個W分開標示「功能實作／部署前驗證／需owner的真實驗收／最終交付」；只有退出條件的實際證據成立才標完成，不以PARTIAL泛稱掩蓋缺口。以下是本輪原始碼、現行台帳和最新CI所能確認的初始收束基線，**不是已完成全源碼審核或任何正式閘門**。\n| W | 可提前處理的已知缺口（含驗收工具） | 確需真實環境／授權的部分 |\n|---|---|---|\n| W1 | 共享author已測create/雙向update；補齊原生/RAW/附件原始來源與未知結果處置、歷史獨立證據、實際執行入口接合；不能把舊exchange驗收冒充新版 | native/Drive/Git provider、main expectedHeadOid、原件與歷史讀回、配額 |\n| W2 | `runtime.gs` 的 `v6RuntimeConfigValid67` 及 `novelV6RuntimeTick` 明確拒絕workspaceUnifiedMode；內部 `novelV6UnifiedWorkspaceRuntimeStep_` 仍需外部observer。保留硬停用，同時完成受七閘門約束的正式入口/初始化/排程/觀察器接合；五lane缺隔離覆蓋、重負荷模型miss、增量與積壓需查漏 | 真實observer、live properties、全Drive scope、quota/latency、受控啟用 |\n| W3 | 固定main全文本掃描及本地Git CAS回滾已實證；最新277搬移，138引用修正，675歷史hold。核對活動導航、Drive來源血緣、衍生重建和可逆方案；不重跑無變更的深度人工查核 | 釘當時實際main及Drive、遷移後索引/閱讀 |\n| W4 | owner第13項既有檔雙向已實裝並離線驗證；補剩餘必要lane、24phase、正式接線、衝突及失聯重跑等未覆蓋情境與自動化驗收，優先實際可執行流程 | 一次paused部署/OAuth後隔離實測；不得用mock代替 |\n| W5 | 現行本地整樹CAS已過；確認可執行的遠端CAS、Drive同ID移動/原件保全、備份完整性及回滾、舊writer觀察/排空工具 | 作者授權、正式兩端CAS、停舊writer與實際讀回；W4之前不破壞性遷移 |\n| W6 | 家庭13來源185行157區塊未定位，屬版本核對而非確認缺漏；完成canonical 01/05及導航、兩AI的實際全文/保存驗收準備 | 真實Gemini/ChatGPT讀寫、canonical Drive generation及家庭完整性、閱讀gate |\n| W7 | 完成精確source overlay、部署與一次初始化、保全/回退及端到端可重現流程；現有本地overlay與升級工具已過，不重建 | owner OAuth、live source/trigger、正式發布、唯一writer切換與退役 |\n收束判定：W1–W3的程式／部署前部分仍PARTIAL，W4驗收工具PARTIAL且live NOT_PASSED，W5未執行，W6未通過，W7未發布；不可用比例或預估日期冒充完成。下一批須從上述明確阻塞出發，直接實作/測試/修復，並在同一矩陣補證據；當所有可提前事項完成才提一次部署。未來若发现真正影響既定功能/安全的新缺陷，修復並記錄依賴；非必要擴張不得延長關鍵路徑。\n",
+      "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d"
     }
   }
 }
