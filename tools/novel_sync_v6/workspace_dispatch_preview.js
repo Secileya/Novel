@@ -99,6 +99,20 @@ function testV6WorkspaceDispatchPreview(S){
   f.c.logicalIndexPin=digest("index");f.scope({logicalWriteIndexPin:f.c.logicalIndexPin});f.step();
   ok("explicit current index opt-in permits existing "+direction+" candidate only",f.row().scopeMatched&&f.row().route===(direction==="D2G"?"MAIN_GIT_WRITE_CANDIDATE":"NATIVE_UPDATE_CANDIDATE")&&!f.row().dispatchAllowed);
   ok("logical original admitted only with exact index opt-in "+direction,runV6WorkspaceAuthorAdmission(S,f.io).admitted===1&&S.build(f.io,"v6_workspace_author_writer").load().state.rows[key("小說/P/a.md")].intent.logicalWriteIndexPin===f.c.logicalIndexPin);
+  const writer=S.build(f.io,"v6_workspace_author_writer"),ix=writer.load().state.rows[key("小說/P/a.md")].intent,cp=x=>JSON.parse(JSON.stringify(x)),from=direction==="D2G"?ix.drive:ix.git,cap=direction==="D2G"?"GIT_EXPECTED_HEAD_CAS":"DOC_REQUIRED_REVISION_CAS",dest=direction==="D2G"?ix.git:ix.drive;
+  const save={verified:true,operationKey:ix.key,driveSha256:ix.drive.contentSha256,gitSha256:ix.git.contentSha256,receiptSha256:digest("snapshot"),nativeEvidenceSha256:digest("native witness")},preflight={operationKey:ix.key,capability:cap,expectedDestination:dest,sha256:digest("plan")};
+  let scope=true,release=false,logicalCurrent=true,dispatches=0,proof=null,observed={drive:ix.drive,git:ix.git};
+  const transaction=()=>advanceV6WorkspaceAuthorTransaction(S,{...buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>scope},f.c.binding,f.c.policyPin),digest,scopeCurrent:()=>scope,releaseCurrent:()=>release,logicalOriginalCurrent:()=>logicalCurrent,observe:()=>cp(observed),preserve:()=>save,verifyPreserved:()=>save,provider:{repository:"Secileya/Novel",ref:"main",capability:cap,preflight:()=>preflight,dispatch:()=>{dispatches++;},verify:()=>proof}},ix.rowKey);
+  ok("logical scope alone cannot dispatch "+direction,transaction().status==="AUTHOR_TRANSACTION_HELD"&&!dispatches);
+  release=true;ok("logical operation prepares preserved representations "+direction,transaction().status==="AUTHOR_TRANSACTION_PREPARED");
+  logicalCurrent=false;ok("withdrawn logical index blocks prepared mutation "+direction,transaction().status==="AUTHOR_TRANSACTION_HELD"&&!dispatches);logicalCurrent=true;
+  ok("logical mutation retains durable pending "+direction,transaction().status==="AUTHOR_TRANSACTION_PENDING_RECORDED"&&dispatches===1);
+  const to=direction==="D2G"?{...dest,commit:sha("e"),blob:sha("f"),contentSha256:from.contentSha256}:{...dest,version:"3",contentSha256:from.contentSha256};
+  observed=direction==="D2G"?{drive:ix.drive,git:to}:{drive:to,git:ix.git};
+  const body={verified:true,operationKey:ix.key,capability:cap,destination:to};proof={...body,receiptSha256:digest(C(body))};
+  const good=observed;observed={...good,drive:{...good.drive,parentId:"other"}};
+  ok("same bytes at changed physical parent cannot settle "+direction,transaction().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&dispatches===1);observed=good;
+  ok("exact original identity readback settles "+direction,transaction().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&dispatches===1);
   f.scope({logicalWriteIndexPin:digest("different")});f.step();ok("index grant mismatch holds "+direction,f.row().route==="LOGICAL_ORIGINAL_PRIVATE_READ_HOLD"&&!f.row().scopeMatched);
  }
  f=fixture();f.scope();ok("stale derived source intent cannot pass author routing",v6WorkspaceDispatchRoute(S,f.io,f.c,{path:"小說/P/衍生閱讀/a.txt.md",candidate:{profile:"DOC_MARKDOWN_V1"},lastObservation:{action:"D2G_UPDATE_CANDIDATE"}},f.grant).route==="ROUTE_OR_PROFILE_REVIEW");f.scope({prefixes:["小說/P/衍生閱讀"]});ok("derivative folder cannot be granted author scope",!v6WorkspaceDispatchScopeGrant(S,f.io,f.c,f.grant));
@@ -368,6 +382,10 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
    const src=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.drive:o?.git,dst=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.git:o?.drive;
    const {receiptSha256,...proofBody}=proof||{},w=io.verifyPreserved(i),present=x=>x?.state==="PRESENT"&&x.verified===true&&x.path===i.path&&x.profile===i.profile&&H(x.contentSha256);
    if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(receiptSha256)||receiptSha256!==io.digest(C(proofBody))||!present(dst)||!saved(w)||!eq(w,row.preservation))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+   if(i.drive.logicalOriginal){
+    const d=o?.drive;
+    if(!present(d)||d.id!==i.drive.id||d.parentId!==i.drive.parentId||d.name!==i.drive.name||!eq(d.logicalOriginal,i.drive.logicalOriginal))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+   }
    let commonDrive=o.drive,commonGit=o.git;
    if(proof.history||!eq(src,from)){
     // Historical completion is restricted to the immutable Git operation.
