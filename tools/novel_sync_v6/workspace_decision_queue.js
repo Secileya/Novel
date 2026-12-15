@@ -283,7 +283,7 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   const result=(status,x={})=>({status,...x,destinationVerified:false,publicationAuthorized:false,fullMergeVerified:false});
   if(!approved()||!rootCurrent()||!plan||plan.status!=="FAMILY_GIT_GENERATION_VERIFIED"||!/^[a-f0-9]{64}$/.test(plan.generation||"")||!Number.isSafeInteger(plan.volumeCount)||plan.volumeCount<1||plan.volumeCount>999||plan.files.length!==plan.volumeCount+3)return result("WORKSPACE_FAMILY_DRIVE_SCOPE_REVIEW");
   const list=k=>{const q=io.list(k);if(!approved()||q?.complete!==true||!Array.isArray(q.items)||q.items.some(x=>typeof x.id!=="string"||typeof x.name!=="string")||new Set(q.items.map(x=>x.id)).size!==q.items.length)throw Error("WORKSPACE_FAMILY_DRIVE_LIST");return q.items;};
-  const folder=(parent,name)=>{const matches=list(parent).filter(x=>norm(x.name)===norm(name));if(!matches.length)return null;if(matches.length!==1||!exactFolder(matches[0].id,name,parent))throw Error("WORKSPACE_FAMILY_DRIVE_FOLDER");return matches[0].id;};
+  const folder=(parent,name)=>{const matches=list(parent).filter(x=>norm(x.name)===norm(name));if(!matches.length)return null;if(matches.length!==1)throw Error("WORKSPACE_FAMILY_DRIVE_FOLDER");const k=matches[0].id,m=io.meta(k);if(m?.id!==k||m.name!==name||m.mime!==F||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[parent])||io.ownerOnly(k)!==true||name==="家庭總檔"&&io.derived(k,m))throw Error("WORKSPACE_FAMILY_DRIVE_FOLDER");return k;};
   const family=folder(root.writeRootId,"家庭總檔"),base=family&&folder(family,"05_Gemini_最新版閱讀分卷");
   if(!base)return result("WORKSPACE_FAMILY_DRIVE_DESTINATION_MISSING");
   const gen=folder(base,"V6_代際_"+plan.generation),expected=plan.files.slice(1,1+plan.volumeCount);
@@ -300,7 +300,7 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   // legacy navigation may be transformed; direct links do not depend on it.
   const after=list(target),byId=new Map(after.map(x=>[x.id,x]));
   if(!stableRows.every(x=>same(x,byId.get(x.id)))||!same(initial.map(x=>[x.id,x.name]).sort(),after.map(x=>[x.id,x.name]).sort())||folder(root.writeRootId,"家庭總檔")!==family||folder(family,"05_Gemini_最新版閱讀分卷")!==base||folder(base,"V6_代際_"+plan.generation)!==gen||!rootCurrent()||!approved())return result("WORKSPACE_FAMILY_DRIVE_GENERATION_CHANGED");
-  return {status:"WORKSPACE_FAMILY_DRIVE_VOLUME_LINKS_VERIFIED",generation:plan.generation,head:plan.head,masterBlob:plan.masterBlob,volumes,verifiedVolumes:volumes.length,rawChecksumVerified:true,ownerOnlyVerified:true,locationVerified:true,destinationVerified:true,contentRetrievalVerified:false,independentAiRetrievalVerified:false,fullMergeVerified:false,publicationAuthorized:false};
+  return {status:"WORKSPACE_FAMILY_DRIVE_VOLUME_LINKS_VERIFIED",generation:plan.generation,head:plan.head,masterBlob:plan.masterBlob,volumes,verifiedVolumes:volumes.length,rawChecksumVerified:true,ownerOnlyVerified:true,locationVerified:true,destinationVerified:true,readbackKind:"RAW_PROVIDER_CHECKSUM_AND_LOCATION",navigationDocumentVerified:false,contentRetrievalVerified:false,independentAiRetrievalVerified:false,fullMergeVerified:false,publicationAuthorized:false};
  }
  return {observe,rootCurrent,inspectFolder,locateOriginal,locateFamilyGeneration};
 }
@@ -546,6 +546,7 @@ function testV6WorkspaceQueueReader(){
  const familyPlan={status:"FAMILY_GIT_GENERATION_VERIFIED",generation:familyGen,head:f.catalog.gitCommit,masterBlob:familyBlob,volumeCount:1,files:[{}, {sourcePath:V6_FAMILY_VOLUMES_04+familyName,blob:familyBlob,bytes:1,sha256:familyHash},{},{}]};
  const familyRead=()=>f.reader().locateFamilyGeneration(familyPlan);
  ok("family Drive adapter returns direct raw volume links only after exact checksum and owner-only location",familyRead().destinationVerified&&familyRead().volumes[0].id==="volume"&&!familyRead().independentAiRetrievalVerified&&f.readDrive===0);
+ f.derived="vols";ok("derived reading folder can be read without becoming an author route",familyRead().destinationVerified);f.derived="";
  f.objects.volume.sha256Checksum=hash("changed");ok("stale or mixed family generation held",familyRead().status==="WORKSPACE_FAMILY_DRIVE_VOLUME_REVIEW");f.objects.volume.sha256Checksum=familyHash;
  f.deny="volume";ok("family volume ACL drift blocks whole generation",!familyRead().destinationVerified);f.deny="";
  f.objects.dup={...f.objects.volume,id:"dup"};ok("duplicate volume name cannot silently select one copy",!familyRead().destinationVerified);delete f.objects.dup;
