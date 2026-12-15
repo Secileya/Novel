@@ -29,12 +29,12 @@ function runV6WorkspaceFolderWriter(S,io){
    return p;
   }
   const rowSeal=k=>hash([c.binding,c.policyPin,q.state.rows[k]?.fingerprint,plan.rows[k]?.parentId]);
-  function ready(k){const p=plan.rows[k];return p?.status==="READY_PARENT_RECHECK"&&p.actionableFiles>0&&id(p.parentId)&&(!g||typeof io.folderPathApproved!=="function"||io.folderPathApproved(p.path)===true);}
+  function ready(k){const p=plan.rows[k];return p?.path?.split("/").includes("衍生閱讀")!==true&&p?.status==="READY_PARENT_RECHECK"&&p.actionableFiles>0&&id(p.parentId)&&(!g||typeof io.folderPathApproved!=="function"||io.folderPathApproved(p.path)===true);}
   const name=p=>p.split("/").at(-1);
   if(s.pending){
    const p=s.pending,i=p.intent,k=p.key;
    if(!H(k)||!H(p.candidateSeal)||!H(p.grantSeal)||i.tag!=="workspaceV6FolderIntent"||i.key!==hash(["WORKSPACE_FOLDER_CREATE",c.binding,c.policyPin,k,p.candidateSeal,i.objectId,i.parentId,i.writerId])||k!==hash(["PATH",p.path,null,null])||i.name!==name(p.path))throw Error("WORKSPACE_FOLDER_WRITER_INTENT");
-   if(!authorized()||g.seal!==p.grantSeal||typeof io.folderPathApproved==="function"&&io.folderPathApproved(p.path)!==true)return out("WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED");
+   if(p.path.split("/").includes("衍生閱讀")||!authorized()||g.seal!==p.grantSeal||typeof io.folderPathApproved==="function"&&io.folderPathApproved(p.path)!==true)return out("WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED");
    const live=probe(p.path);
    if(live.parentId!==i.parentId)return out("WORKSPACE_FOLDER_WRITER_PARENT_CHANGED_REVIEW");
    const exact=m=>m?.id===i.objectId&&m.name===i.name&&m.mime===F&&eq(m.parents,[i.parentId])&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.appProperties?.workspaceV6Writer===i.writerId&&m.appProperties?.workspaceV6FolderIntent===i.key&&io.ownerOnly(m.id)===true;
@@ -114,7 +114,7 @@ function createV6WorkspaceAuthorFolderAdapter(S,io,c,sourceGrant,folderGrant){
  function pathApproved(path){
   if(!grantCurrent(folderGrant)||typeof path!=="string")return false;
   const parts=path.split("/");
-  const reserved=new Set(["家庭總檔","00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","Drive回補與圖像核驗"]);
+  const reserved=new Set(["家庭總檔","00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","Drive回補與圖像核驗","衍生閱讀"]);
   return parts.length>=2&&parts[0]==="小說"&&parts.length<=64&&parts.every(x=>x&&x!=="."&&x!==".."&&!reserved.has(x)&&!/[\\\x00-\x1f\x7f]/.test(x))&&sourceGrant.prefixes.some(p=>path===p||path.startsWith(p+"/"));
  }
  const protectedId=k=>[root.myDriveId,root.workspaceId,root.writeRootId].includes(k)||io.protectedId(k)===true;
@@ -145,7 +145,7 @@ function testV6WorkspaceAuthorFolderAdapter(S){
  let active=true,release=true,liveRelease=true,pending=p,collision=false,parent="novels",writes=0;
  const io={current:()=>active,readApproved:()=>active,releaseCurrent:()=>release,verifyRelease:()=>liveRelease,digest,sourceGrantCurrent:()=>active,pending:()=>pending,inspectFolder:()=>({complete:true,parentId:parent,matches:collision?[{id:"other"}]:[]}),protectedId:k=>k==="private",findId:()=>null,children:()=>({complete:true,items:[]}),ownerOnly:()=>true,allocateId:()=>"new",reserve:()=>{},create:()=>{writes++;return {id:"new"};}},a=createV6WorkspaceAuthorFolderAdapter(S,io,c,g,fg);
  ok("approved direct folder and descendants only",a.folderPathApproved(path)&&a.folderPathApproved(path+"/chapters")&&!a.folderPathApproved("小說/Other")&&!a.folderPathApproved("小說"));
- ok("family and derived paths not admitted",!a.folderPathApproved(path+"/99_原文匯出")&&!a.folderPathApproved("小說/家庭總檔"));
+ ok("family and derived paths not admitted",!a.folderPathApproved(path+"/衍生閱讀")&&!a.folderPathApproved(path+"/衍生閱讀/volumes")&&!a.folderPathApproved(path+"/99_原文匯出")&&!a.folderPathApproved("小說/家庭總檔"));
  pending=null;ok("no durable pending no create",fails(()=>a.create(m))&&!writes);pending=p;
  ok("wrong payload rejected",fails(()=>a.create({...m,name:"other"}))&&!writes);
  collision=true;ok("fresh collision blocks create",fails(()=>a.create(m))&&!writes);collision=false;
