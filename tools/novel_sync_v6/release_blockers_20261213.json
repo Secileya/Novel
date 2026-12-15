@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "C1/C6 owner-private Drive input and independent current-principal transport implementations verified in mock; refocus C2/W1/W4 remaining five isolated lanes while continuing live observer and migration preservation",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4578整合、48實際本地W5 CAS/私人清冊/capsule/dispatch、17 W5 private Drive input transport、7 principal component、16 W7 component、103真實source/package一致，雙CI成功。C1/C6 W5已實裝固定owner-approved私有input scope、預配ID/PENDING/單次REST multipart upload/次輪GET-only exact版本ACL及bytes readback、固定owner operation journal防多程序重送；GAS以配置scope+descriptor固定同一私人Drive物件、接既有stage/prepare，未實際上傳。C1 新增MYSELF owner-only current principal probe及独立Node authenticated REST transport，固定principal hash、部署source/version、challenge/freshness、雙preflight；只取當前V6 project/principal，不擴OAuth、不宣稱其他舊writer/帳號已停機。下一批將優先C2/W1/W4剩餘五lane實際隔離provider接線（METADATA、DISCOVERY、READING、FOLDER、EXCEPTION），並續C1獨立全gate/roster/receipt與owner W5 dispatch傳輸、C6 Drive原件/歷史保全、C3原件、C4實際成本與公平追趕、schedule/activation、C7/W6/W7驗收。W5原生CAS仍無live phase observer與正式authenticated claim/authorize入口；GAS/Node許可與Git push非原子，需獨占停機；重負荷75–270分鐘仍miss。最新CI固定main 85f964e2，家庭master 9f158e7b、31卷+導航/277索引、21整檔精確/13待核，不擅自merge。正式tick仍硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "C2/W1/W4 scoped METADATA/DISCOVERY wheel components wired; verify integrated CI and continue remaining three lanes and complete live provider proof",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，整合CI 49673569278 進行中；非真實GAS、非全Drive census、非正式provider驗收。下一批先查該CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4578整合、48實際本地W5 CAS/私人清冊/capsule/dispatch、17 W5 private Drive input transport、7 principal component、16 W7 component、103真實source/package一致，雙CI成功。C1/C6 W5已實裝固定owner-approved私有input scope、預配ID/PENDING/單次REST multipart upload/次輪GET-only exact版本ACL及bytes readback、固定owner operation journal防多程序重送；GAS以配置scope+descriptor固定同一私人Drive物件、接既有stage/prepare，未實際上傳。C1 新增MYSELF owner-only current principal probe及独立Node authenticated REST transport，固定principal hash、部署source/version、challenge/freshness、雙preflight；只取當前V6 project/principal，不擴OAuth、不宣稱其他舊writer/帳號已停機。下一批將優先C2/W1/W4剩餘五lane實際隔離provider接線（METADATA、DISCOVERY、READING、FOLDER、EXCEPTION），並續C1獨立全gate/roster/receipt與owner W5 dispatch傳輸、C6 Drive原件/歷史保全、C3原件、C4實際成本與公平追趕、schedule/activation、C7/W6/W7驗收。W5原生CAS仍無live phase observer與正式authenticated claim/authorize入口；GAS/Node許可與Git push非原子，需獨占停機；重負荷75–270分鐘仍miss。最新CI固定main 85f964e2，家庭master 9f158e7b、31卷+導航/277索引、21整檔精確/13待核，不擅自merge。正式tick仍硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，整合CI 49673569278 進行中；非真實GAS、非全Drive census、非正式provider驗收。下一批先查該CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -11144,6 +11144,44 @@
           "review": 13,
           "driveVerified": false
         }
+      },
+      "workspaceW4ScopedReadLanes": {
+        "date": "2026-12-16",
+        "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
+        "commits": [
+          "d4369071d21e40dbb7fa2e93335d2a5c8b0c82ff",
+          "800bfc7b92910c3a929d3a0422cce59faf0e388a",
+          "10d4619db0e003252e072b6e28ece4beef61c574",
+          "de546d84c68c23a2b5da14135a2b4fb12cff354d"
+        ],
+        "mainAtStart": "b45082a7e171cd1719c3693b0893b3606bb3af8a",
+        "status": "SCOPED_COMPONENT_FOCUSED_PASS_INTEGRATED_CI_PENDING",
+        "focusedChecks": 23,
+        "newFocusedChecks": 11,
+        "syntaxCheckedFiles": 3,
+        "ci": {
+          "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
+          "run": 49673569278,
+          "status": "in_progress",
+          "offlineJob": 153003874096,
+          "familyChainJob": 153003873661
+        },
+        "partialReadLanes": [
+          "METADATA",
+          "DISCOVERY"
+        ],
+        "notCoveredLanes": [
+          "READING",
+          "FOLDER",
+          "EXCEPTION"
+        ],
+        "scope": "W4A_SEALED_SYNTHETIC_SUBTREE_ONLY",
+        "implementation": "Reuse scoped pair planner and checkpoint store; four Drive nodes, owner-only ACL, closed subtree, exact metadata revision and fixed validation Git tree; separate append-only scoped journals, replay idempotence, revoked lease and corrupted metadata fail closed, appended telemetry indices preserve historical IDs. GAS wheel adapter source wired, no live execution.",
+        "fullInventoryVerified": false,
+        "liveW4Passed": false,
+        "productionWritesAuthorized": false,
+        "activated": false,
+        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical."
       }
     },
     "workPackages": [
@@ -11325,51 +11363,18 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
+        "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
         "ci": {
-          "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
-          "run": 49670356254,
-          "offlineJob": 152992549028,
-          "familyChainJob": 152992549604,
-          "integrated": 4578,
-          "package": 22,
-          "refresh": 16,
-          "remote": 19,
-          "interlock": 9,
-          "mailbox": 20,
-          "upgrade": 25,
-          "literalAudit": 17,
-          "w7Component": 16,
-          "w7ActualSourcePackage": 103,
-          "w5ManifestStage": 19,
-          "w5PrivateBinding": 6,
-          "w5ManifestReaderChecks": 9,
-          "codeSha256": "13f98defd4e454fde6133482f31c83e1119b0ab7cc284feb4365398d91501695",
-          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-          "releaseAuthorized": false,
-          "familyChainStatus": "completed",
-          "familyChainConclusion": "success",
-          "sourceOverlay": {
-            "main": "85f964e20ee173f6b3305163bda2eec591fe5588",
-            "required": 103,
-            "add": 100,
-            "exact": 3,
-            "hold": 0,
-            "mainEntries": 5648,
-            "allPreserved": true,
-            "checks": 19,
-            "archiveDispositionRequired": true,
-            "manifestSha256": "be803c68e7174f154aa5c3370ee5fefc836e0bb1f98bd0ca2149105161a980a1"
-          },
-          "w5NativeDispatch": 17,
-          "w5PrivateInputTransport": 17,
-          "principalComponent": 7
+          "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
+          "run": 49673569278,
+          "status": "in_progress",
+          "offlineJob": 153003874096,
+          "familyChainJob": 153003873661
         },
         "closedSubgap": [
-          "C6 fixed owner-authenticated private Drive upload transport, durable one-send intent, independently version-pinned readback and GAS input integration",
-          "C1 private V6 owner executable current-principal probe and independent authenticated REST reader"
+          "C2 W4A scoped METADATA/DISCOVERY component and source wheel wiring; focused tests only"
         ],
-        "remaining": "Actual isolated cloud W4 five lanes and full bidirectional provider, authenticated W5 claim/authorize transport and live independent full gate/roster/phase inspector, W5 Drive original/version preservation and actual remote CAS, performance, schedule/activation, W6/W7 actual acceptance; no live gates passed"
+        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical."
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -11626,6 +11631,54 @@
           "C6 verified capsule private input export and canonical decoder"
         ],
         "remaining": "Actual authenticated owner-only private input/dispatch transport and independent live gate/phase/roster observer, W5 Drive original and history preservation, actual remote CAS and other five lanes, performance, schedule/activation and W6/W7 real acceptance; no live gates passed"
+      },
+      "previousProgress_20261216_w5PrivateInputPrincipalTransport": {
+        "date": "2026-12-16",
+        "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
+        "ci": {
+          "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
+          "run": 49670356254,
+          "offlineJob": 152992549028,
+          "familyChainJob": 152992549604,
+          "integrated": 4578,
+          "package": 22,
+          "refresh": 16,
+          "remote": 19,
+          "interlock": 9,
+          "mailbox": 20,
+          "upgrade": 25,
+          "literalAudit": 17,
+          "w7Component": 16,
+          "w7ActualSourcePackage": 103,
+          "w5ManifestStage": 19,
+          "w5PrivateBinding": 6,
+          "w5ManifestReaderChecks": 9,
+          "codeSha256": "13f98defd4e454fde6133482f31c83e1119b0ab7cc284feb4365398d91501695",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "85f964e20ee173f6b3305163bda2eec591fe5588",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5648,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "be803c68e7174f154aa5c3370ee5fefc836e0bb1f98bd0ca2149105161a980a1"
+          },
+          "w5NativeDispatch": 17,
+          "w5PrivateInputTransport": 17,
+          "principalComponent": 7
+        },
+        "closedSubgap": [
+          "C6 fixed owner-authenticated private Drive upload transport, durable one-send intent, independently version-pinned readback and GAS input integration",
+          "C1 private V6 owner executable current-principal probe and independent authenticated REST reader"
+        ],
+        "remaining": "Actual isolated cloud W4 five lanes and full bidirectional provider, authenticated W5 claim/authorize transport and live independent full gate/roster/phase inspector, W5 Drive original/version preservation and actual remote CAS, performance, schedule/activation, W6/W7 actual acceptance; no live gates passed"
       }
     }
   }
