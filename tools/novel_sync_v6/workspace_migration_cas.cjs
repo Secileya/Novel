@@ -271,9 +271,17 @@ function testLocalMigrationCAS(repo,report){
   let guardReads=0;
   ok("native exact lease rejects actual concurrent receiver ref after preflight",fail(()=>protocol.publishExactCAS(before,candidate,key,()=>{if(++guardReads===2)run(remote,["update-ref",ref,race,before]);return true;}))&&guardReads===2&&remoteHead()===race);
   run(remote,["update-ref",ref,before,race]);
-  const bytes=b=>Array.from(b),codec={digest:D,digestBytes:b=>D(Buffer.from(b)),encode:t=>bytes(Buffer.from(t,"utf8")),decode:b=>Buffer.from(b).toString("utf8"),gitBlob:b=>crypto.createHash("sha1").update("blob "+b.length+"\0").update(Buffer.from(b)).digest("hex")};
+  const bytes=b=>Array.from(b),codec={digest:D,digestBytes:b=>D(Buffer.from(b)),encode:t=>bytes(Buffer.from(t,"utf8")),decode:b=>Buffer.from(b).toString("utf8"),gitBlob:b=>crypto.createHash("sha1").update("blob "+b.length+"\0").update(Buffer.from(b)).digest("hex"),gitObject:(type,b)=>crypto.createHash("sha1").update(type+" "+b.length+"\0").update(Buffer.from(b)).digest("hex")};
   const exactProof=(published=false,r=compact,p=plan,k=key)=>{const where=published?remote:work;return exact(S,{...codec,current:()=>live,get:x=>get(x,where),readBlob:x=>bytes(git(where,["cat-file","blob",x]).stdout)},p,k,r,published);};
   ok("independent complete manifest proof before provider mutation",exactProof()?.manifestExactVerified===true);
+  // Candidate bytes stay private: prepublication verifier may read only
+  // immutable baseline objects, never the candidate commit or tree.
+  const privateCommit=bytes(git(work,["cat-file","commit",candidate]).stdout);
+  let blockedReads=0;
+  const unpublished=(bits=privateCommit,p=plan,r=compact)=>exact(S,{...codec,candidateCommitBytes:bits,current:()=>live,get:x=>{if(x.includes(candidate)||x.includes(proof.candidateTree)){blockedReads++;throw Error("candidate not published");}return get(x,remote);},readBlob:x=>bytes(git(remote,["cat-file","blob",x]).stdout)},p,D(C(p)),r,false);
+  ok("actual private raw commit and independently reconstructed original and candidate Git tree OIDs verify without publishing candidate",unpublished()?.manifestExactVerified===true&&blockedReads===0&&remoteHead()===before);
+  ok("changed raw commit bytes rejected before Git dispatch",!unpublished(privateCommit.concat(0))&&blockedReads===0);
+  const badTree={...plan,candidateTree:oldTree};ok("unpublished commit cannot substitute a different planned root",!unpublished(privateCommit,badTree)&&blockedReads===0);
   const altered=JSON.parse(JSON.stringify(compact));altered.review.patches.find(x=>x.edits.length).edits[0].after+=" changed";
   ok("tampered report rejected before publication",!exactProof(false,altered));
   const rogue=make(before,oldTree,"unapproved exact manifest fixture");const wrong={...plan,candidateHead:rogue,candidateTree:oldTree};ok("wrong candidate tree rejected despite matching baseline",!exactProof(false,compact,wrong,D(C(wrong))));
@@ -296,7 +304,7 @@ function testLocalMigrationCAS(repo,report){
    const io={storage,digest:D,lock:fn=>{if(held)throw Error("nested fixture lock");held=true;try{return fn();}finally{held=false;}},held:()=>held,runtimeCurrent:()=>live,now:()=>1000,head:remoteHead,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>live,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:remoteHead(),workspaceRootId:workspace.rootId,baselineManifestSha256:manifestSha256,legacyStateSha256:hash,rollbackVerified:true,sourceBaselineVerified:remoteHead()===before,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:g.writerId,sourceSha256:hash,workspaceRootId:workspace.rootId,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),
     manifestState:()=>({intent:privateIO.intent(),descriptor:privateIO.descriptor()}),
     readManifest:(p,k,d,current)=>readManifest(S,{...privateIO,held:()=>held,current:()=>live&&current(),descriptorCurrent:x=>C(x)===C(privateIO.descriptor())&&current()},privateBinding,d,p,k),
-    proveExactManifest:(p,k,r,published,current)=>current()?exactProof(published,r,p,k):null,
+    proveExactManifest:(p,k,r,published,current)=>current()?(published?exactProof(true,r,p,k):unpublished(privateCommit,p,r)):null,
     publishExactCAS:(old,next,k,guard)=>{const r=dispatch(S,dispatchIO,plan,expected).issue(D(challenge),guard);if(r.status!=="WORKSPACE_W5_DISPATCH_ISSUED")throw Error("fixture dispatch issue");}};
    dispatchIO={...io,pending:()=>S.build({...storage,lock:f=>f()},"v6_workspace_w5_git_transaction").load()?.state.rows[key]||null,manifestDescriptor:privateIO.descriptor,record:()=>readJSON("dispatch.json"),save:x=>saveJSON("dispatch.json",x),verifyManifest:()=>{const d=privateIO.descriptor();return privateIO.intent()?.phase==="VERIFIED"&&!!d&&!!readManifest(S,{...privateIO,held:()=>held,descriptorCurrent:x=>C(x)===C(privateIO.descriptor())},privateBinding,d,plan,key);}};
    return step(S,io,privateBinding,plan,expected);
