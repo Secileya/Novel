@@ -6,15 +6,27 @@
  */
 function v6WorkspaceDispatchScopeGrant(S,io,c,g){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),safe=p=>typeof p==="string"&&p.startsWith("小說/")&&p.split("/").length>=2&&p.split("/").length<=64&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\x00-\x1f\x7f]/.test(x));
- if(!g||g.schema!==1||g.mode!=="WORKSPACE_SOURCE_WRITE_SCOPE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.binding!==c.binding||g.policyPin!==c.policyPin||!g.workspaceRoot||!c.workspaceRoot||C(g.workspaceRoot)!==C(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId)||!Array.isArray(g.prefixes)||!g.prefixes.length||g.prefixes.length>128||g.prefixes.some(p=>!safe(p)||p.split("/").includes("衍生閱讀"))||new Set(g.prefixes.map(p=>p.normalize("NFC").toLowerCase())).size!==g.prefixes.length||![g.allowPublic,g.allowDriveCreate,g.allowDriveNativeUpdate].every(x=>typeof x==="boolean"))return false;
+ if(!g||g.schema!==1||g.mode!=="WORKSPACE_SOURCE_WRITE_SCOPE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.binding!==c.binding||g.policyPin!==c.policyPin||!g.workspaceRoot||!c.workspaceRoot||C(g.workspaceRoot)!==C(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId)||!Array.isArray(g.prefixes)||!g.prefixes.length||g.prefixes.length>128||g.prefixes.some(p=>!safe(p)||p.split("/").includes("衍生閱讀"))||new Set(g.prefixes.map(p=>p.normalize("NFC").toLowerCase())).size!==g.prefixes.length||![g.allowPublic,g.allowDriveCreate,g.allowDriveNativeUpdate].every(x=>typeof x==="boolean")||g.logicalWriteIndexPin!==undefined&&!H(g.logicalWriteIndexPin))return false;
  const {seal,...body}=g;return H(seal)&&seal===io.digest(C(body))&&io.scopeCurrent?.(g)===true;
+}
+// An index is read-only by default. An explicit, sealed opt-in for the
+// exact current index is required in addition to ordinary source scope.
+// Only an existing two-sided common baseline may be updated in place.
+// Never create a replacement original, publish an unpaired legacy file,
+// move its parent, or treat an unresolved reservation as authority.
+function v6WorkspaceLogicalWriteIntentValid(S,c,row,grant){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),r=row?.candidate,o=row?.lastObservation,d=o?.drive,g=o?.git,l=r?.logicalOriginal,b=row?.baseline;
+ return !!l&&H(l.indexPin)&&H(l.previewRowSha256)&&l.originalIdMustRemain===true&&l.privateReadOnly===true&&typeof l.destinationParentId==="string"&&l.destinationParentId!==d?.parentId&&l.indexPin===c?.logicalIndexPin&&grant?.logicalWriteIndexPin===l.indexPin&&C(d?.logicalOriginal||null)===C(l)&&!r.legacyReservation&&["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(r.profile)&&["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"].includes(o?.action)&&d?.state==="PRESENT"&&d.verified===true&&g?.state==="PRESENT"&&g.verified===true&&g.mode==="100644"&&d.path===row.path&&g.path===row.path&&d.profile===r.profile&&g.profile===r.profile&&b?.verified===true&&b.driveId===d.id&&b.path===row.path&&b.profile===r.profile&&H(b.contentSha256);
 }
 function v6WorkspaceDispatchRoute(S,io,c,row,grant){
  const p=row.path,action=row.lastObservation?.action,profile=row.candidate?.profile,parts=p.split("/"),out=(route,requires,scopeMatched=false)=>({route,requires,scopeMatched,dispatchAllowed:false});
  const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","Drive回補與圖像核驗","衍生閱讀"]);
  if(parts.length<3||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x===".."||reserved.has(x)||/[\\\x00-\x1f\x7f]/.test(x))||!["RAW_BYTES","DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(profile))return out("ROUTE_OR_PROFILE_REVIEW",[]);
  if(row.candidate?.legacyReservation)return action==="CONFLICT_KEEP_BOTH"?out("LEGACY_ORIGINAL_CONFLICT_KEEP_BOTH",["DUAL_PRIVATE_SNAPSHOTS","NATIVE_ORIGINAL_WITNESS","AUDITED_ORIGINAL_RESERVATION_RESOLUTION"]):out("LEGACY_ORIGINAL_RESERVATION_HOLD",["AUDITED_ORIGINAL_RESERVATION_RESOLUTION"]);
- if(row.candidate?.logicalOriginal||row.lastObservation?.drive?.logicalOriginal)return action==="CONFLICT_KEEP_BOTH"?out("LOGICAL_ORIGINAL_CONFLICT_KEEP_BOTH",["DUAL_PRIVATE_SNAPSHOTS","NATIVE_ORIGINAL_WITNESS","SEPARATE_ORIGINAL_WRITE_AUTHORITY"]):out("LOGICAL_ORIGINAL_PRIVATE_READ_HOLD",["SEPARATE_ORIGINAL_WRITE_AUTHORITY","W5_MIGRATION_READBACK"]);
+ if(row.candidate?.logicalOriginal||row.lastObservation?.drive?.logicalOriginal){
+  if(action==="CONFLICT_KEEP_BOTH")return out("LOGICAL_ORIGINAL_CONFLICT_KEEP_BOTH",["DUAL_PRIVATE_SNAPSHOTS","NATIVE_ORIGINAL_WITNESS","SEPARATE_ORIGINAL_WRITE_AUTHORITY"]);
+  if(!v6WorkspaceLogicalWriteIntentValid(S,c,row,grant))return out("LOGICAL_ORIGINAL_PRIVATE_READ_HOLD",["SEPARATE_ORIGINAL_WRITE_AUTHORITY","W5_MIGRATION_READBACK"]);
+ }
  if(parts[1]==="家庭總檔")return out("FAMILY_FULL_MERGE_AND_READING_GATE_REQUIRED",["FAMILY_FULL_MERGE_GATE","SYNC_READING_QUALITY_GATE"]);
  if(action==="CONFLICT_KEEP_BOTH")return out("PRIVATE_CONFLICT_KEEP_BOTH",["DUAL_PRIVATE_SNAPSHOTS",...(profile==="RAW_BYTES"?[]:["NATIVE_ORIGINAL_WITNESS"])]);
  if(action==="G2D_UPDATE_CANDIDATE"&&profile==="RAW_BYTES")return out("RAW_REVERSE_HOLD",["DUAL_PRIVATE_SNAPSHOTS","RAW_MEDIA_CAS_UNVERIFIED"]);
@@ -82,6 +94,13 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture();f.scope();const logical={indexPin:digest("logical"),previewRowSha256:digest("row"),destinationParentId:"p",originalIdMustRemain:true,privateReadOnly:true},logicalRow={path:"小說/P/a.md",candidate:{profile:"DOC_MARKDOWN_V1",logicalOriginal:logical},lastObservation:{action:"D2G_UPDATE_CANDIDATE",drive:{logicalOriginal:logical}}};
  ok("logical original never inherits ordinary author publication or reverse mutation scope",v6WorkspaceDispatchRoute(S,f.io,f.c,logicalRow,f.grant).route==="LOGICAL_ORIGINAL_PRIVATE_READ_HOLD"&&!v6WorkspaceDispatchRoute(S,f.io,f.c,logicalRow,f.grant).scopeMatched&&!v6WorkspaceAuthorIntent(S,f.io,f.c,logicalRow,{},f.grant));
  ok("physical original with unresolved legacy reservation is not admitted to author writer",v6WorkspaceDispatchRoute(S,f.io,f.c,{...logicalRow,candidate:{profile:"DOC_MARKDOWN_V1",legacyReservation:{privateReadOnly:true}}},f.grant).route==="LEGACY_ORIGINAL_RESERVATION_HOLD");
+ for(const direction of ["D2G","G2D"]){
+  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1",direction,"LOGICAL");
+  f.c.logicalIndexPin=digest("index");f.scope({logicalWriteIndexPin:f.c.logicalIndexPin});f.step();
+  ok("explicit current index opt-in permits existing "+direction+" candidate only",f.row().scopeMatched&&f.row().route===(direction==="D2G"?"MAIN_GIT_WRITE_CANDIDATE":"NATIVE_UPDATE_CANDIDATE")&&!f.row().dispatchAllowed);
+  ok("logical original admitted only with exact index opt-in "+direction,runV6WorkspaceAuthorAdmission(S,f.io).admitted===1&&S.build(f.io,"v6_workspace_author_writer").load().state.rows[key("小說/P/a.md")].intent.logicalWriteIndexPin===f.c.logicalIndexPin);
+  f.scope({logicalWriteIndexPin:digest("different")});f.step();ok("index grant mismatch holds "+direction,f.row().route==="LOGICAL_ORIGINAL_PRIVATE_READ_HOLD"&&!f.row().scopeMatched);
+ }
  f=fixture();f.scope();ok("stale derived source intent cannot pass author routing",v6WorkspaceDispatchRoute(S,f.io,f.c,{path:"小說/P/衍生閱讀/a.txt.md",candidate:{profile:"DOC_MARKDOWN_V1"},lastObservation:{action:"D2G_UPDATE_CANDIDATE"}},f.grant).route==="ROUTE_OR_PROFILE_REVIEW");f.scope({prefixes:["小說/P/衍生閱讀"]});ok("derivative folder cannot be granted author scope",!v6WorkspaceDispatchScopeGrant(S,f.io,f.c,f.grant));
  f=fixture("小說/P2/a.md");f.scope();f.step();ok("path prefix uses component boundary",!f.row().scopeMatched);
  f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.scope();ok("raw update is explicitly held despite matching grant",f.step().plans.RAW_REVERSE_HOLD===1&&f.row().requires.includes("RAW_MEDIA_CAS_UNVERIFIED"));
@@ -223,12 +242,12 @@ function testV6WorkspaceDispatchPreview(S){
  */
 function v6WorkspaceAuthorIntent(S,io,c,r,plan,grant){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b);
- if(!r||r.candidate?.legacyReservation||r.candidate?.logicalOriginal||r.lastObservation?.drive?.logicalOriginal||!plan||!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||r.scopeReviewRequired||r.identityReviewRequired||r.candidate.missingFolders?.length||r.status!=="ACTION_CANDIDATE"||!v6WorkspaceDispatchScopeGrant(S,io,c,grant))return null;
+ if(!r||r.candidate?.legacyReservation||!plan||!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||r.scopeReviewRequired||r.identityReviewRequired||r.candidate.missingFolders?.length||r.status!=="ACTION_CANDIDATE"||!v6WorkspaceDispatchScopeGrant(S,io,c,grant))return null;
  const o=r.lastObservation,z=plan.observation,route=v6WorkspaceDispatchRoute(S,io,c,r,grant);
  if(!o||!z||!route.scopeMatched||!["MAIN_GIT_WRITE_CANDIDATE","RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"].includes(route.route)||plan.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||plan.dispatchAllowed!==false||plan.productionWritesAuthorized!==false||plan.publicationAuthorized!==false||plan.grantPin!==grant.seal||plan.fingerprint!==r.fingerprint||plan.queueObservationDigest!==o.digest||plan.route!==route.route||plan.path!==r.path||plan.profile!==r.candidate.profile||!eq(plan.baseline,r.baseline||null)||!eq(z.drive,o.drive)||!eq(z.git,o.git)||z.action!==o.action||(!Number.isSafeInteger(z.catalogRevision)||z.catalogRevision>c.revision)||o.git.commit!==c.gitCommit||plan.planPin!==io.digest(C([c.binding,c.policyPin,r.fingerprint,o.digest,r.baseline||null,grant.seal])))return null;
  const clean=x=>{if(!x||Object.prototype.hasOwnProperty.call(x,"bytes")||!["PRESENT","ABSENT"].includes(x.state)||x.verified!==true||x.path!==r.path||x.profile!==r.candidate.profile||x.state==="PRESENT"&&!H(x.contentSha256))return false;return true;};
  if(!clean(o.drive)||!clean(o.git))return null;
- const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:c.binding,policyPin:c.policyPin,writerId:grant.writerId,scopeSeal:grant.seal,rowKey:r.key,path:r.path,profile:r.candidate.profile,mime:r.candidate.mime,route:route.route,action:o.action,queueFingerprint:r.fingerprint,observationDigest:o.digest,planPin:plan.planPin,drive:o.drive,git:o.git,baseline:r.baseline||null};
+ const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:c.binding,policyPin:c.policyPin,writerId:grant.writerId,scopeSeal:grant.seal,...(o.drive.logicalOriginal?{logicalWriteIndexPin:grant.logicalWriteIndexPin}:{}),rowKey:r.key,path:r.path,profile:r.candidate.profile,mime:r.candidate.mime,route:route.route,action:o.action,queueFingerprint:r.fingerprint,observationDigest:o.digest,planPin:plan.planPin,drive:o.drive,git:o.git,baseline:r.baseline||null};
  return {...body,key:io.digest(C(body))};
 }
 function runV6WorkspaceAuthorAdmission(S,io,limit=1){
@@ -333,11 +352,11 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false}),hold=()=>out("AUTHOR_TRANSACTION_HELD");
  return io.lock(()=>{
   const row=io.read(rowKey),i=row?.intent;
-  if(!i||i.drive?.logicalOriginal||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
+  if(!i||i.drive?.logicalOriginal&&(i.logicalWriteIndexPin!==i.drive.logicalOriginal.indexPin||!H(i.logicalWriteIndexPin)||!["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"].includes(i.action)||io.logicalOriginalCurrent?.(i)!==true)||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
   const {key,...body}=i;if(key!==io.digest(C(body)))return hold();
   const route=i.route,cap={MAIN_GIT_WRITE_CANDIDATE:"GIT_EXPECTED_HEAD_CAS",RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"}[route];
   if(!cap||io.provider?.repository!=="Secileya/Novel"||io.provider?.ref!=="main"||io.provider.capability!==cap||io.scopeCurrent(i)!==true||io.releaseCurrent(i)!==true)return hold();
-  const live=()=>io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true,from=route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:i.git,to=route==="MAIN_GIT_WRITE_CANDIDATE"?i.git:i.drive;
+  const live=()=>io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true&&(!i.drive.logicalOriginal||io.logicalOriginalCurrent?.(i)===true),from=route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:i.git,to=route==="MAIN_GIT_WRITE_CANDIDATE"?i.git:i.drive;
   const same=o=>o&&eq(o.drive,i.drive)&&eq(o.git,i.git);
   const saved=w=>w?.verified===true&&w.operationKey===key&&w.driveSha256===(i.drive.contentSha256||null)&&w.gitSha256===(i.git.contentSha256||null)&&H(w.receiptSha256)&&((i.profile==="RAW_BYTES"||i.drive.state==="ABSENT")||H(w.nativeEvidenceSha256));
   const persist=n=>{if(!live()||!eq(io.read(rowKey),row))throw Error("WORKSPACE_AUTHOR_TRANSACTION_PIN_CHANGED");io.write(rowKey,row,n);if(!eq(io.read(rowKey),n))throw Error("WORKSPACE_AUTHOR_TRANSACTION_READBACK");};
@@ -417,7 +436,7 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
    if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!a.state.receipts[rc]||!eq(a.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
    const {receiptSha256,...proofBody}=p;
    if(receiptSha256!==io.digest(C(proofBody))){held++;continue;}
-   const scope=v6WorkspaceDispatchRoute(S,io,c,{...r,candidate:{...candidate,profile:i.profile},lastObservation:{action:i.action}},grant);
+   const scope=v6WorkspaceDispatchRoute(S,io,c,{...r,candidate:{...candidate,profile:i.profile},lastObservation:{action:i.action,drive:i.drive,git:i.git},baseline:i.baseline},grant);
    if(!scope.scopeMatched||scope.route!==i.route){held++;continue;}
    const d=i.route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:p.destination,g=i.route==="MAIN_GIT_WRITE_CANDIDATE"?p.destination:i.git;
    if(d?.state!=="PRESENT"||g?.state!=="PRESENT"||d.verified!==true||g.verified!==true||d.path!==i.path||g.path!==i.path||d.profile!==i.profile||g.profile!==i.profile||!H(d.contentSha256)||d.contentSha256!==g.contentSha256||!eq(b,{verified:true,driveId:d.id,driveVersion:d.version,path:i.path,profile:i.profile,contentSha256:d.contentSha256,gitBlob:g.blob})){held++;continue;}
@@ -432,6 +451,7 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
     let n;try{n=v6WorkspaceQueueObservation(S,io,c,{...r,baseline:b},io.observe(c,candidate));}catch(e){if(e?.v5Deferred)return out("WORKSPACE_AUTHOR_PROMOTION_DEFERRED",{promoted,held});held++;continue;}
     const ld=n.lastObservation?.drive,lg=n.lastObservation?.git;
     if(!ld||!lg||ld.state!=="PRESENT"||lg.state!=="PRESENT"||ld.id!==d.id||ld.parentId!==d.parentId||ld.name!==d.name||lg.mode!==g.mode||lg.mode!=="100644"||ld.profile!==d.profile||lg.profile!==g.profile||!guard()){held++;continue;}
+    if(!eq(ld.logicalOriginal||null,d.logicalOriginal||null)){held++;continue;}
     const sameDrive=eq(ld,d),sameGit=eq(leaf(lg),leaf(g));
     // A verified READBACK is the historical common ancestor even when a
     // legitimate edit arrives before promotion. A stale/rewritten Git
