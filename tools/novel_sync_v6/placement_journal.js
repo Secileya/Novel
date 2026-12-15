@@ -2,13 +2,22 @@
 function buildV6PlacementJournal(S,io,b){
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=x=>typeof x==="string"&&/^[0-9a-f]{64}$/.test(x);
  if(!b||!id(b.writerId)||!id(b.rootId)||!id(b.mirrorId)||!id(b.journalFolderId)||new Set([b.rootId,b.mirrorId,b.journalFolderId]).size!==3||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor[b.anchor.length-1].id!==b.mirrorId)throw Error("V6_PLACEMENT_JOURNAL_CONFIG");
- const scope="v6_placement_intents",sealScope="v6_placement_binding",seal=io.digest(S.canonical({writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,anchor:b.anchor}));
+ const familyOnly=b.workspaceFamilyOnly===true;
+ if(familyOnly&&(b.anchor.length!==2||b.anchor[0].name!=="Novel_小說工作區"||b.anchor[1].name!=="小說"||[b.rootId,b.mirrorId,b.anchor[0].id].includes(b.journalFolderId)))throw Error("WORKSPACE_FAMILY_JOURNAL_SCOPE");
+ const scope=familyOnly?"v6_workspace_family_placement_intents":"v6_placement_intents",sealScope=familyOnly?"v6_workspace_family_placement_binding":"v6_placement_binding",seal=io.digest(S.canonical({writerId:b.writerId,rootId:b.rootId,mirrorId:b.mirrorId,journalFolderId:b.journalFolderId,anchor:b.anchor,...(familyOnly?{workspaceFamilyOnly:true}:{})}));
+ function familyPath(p){
+  const base=V6_FAMILY_VOLUMES_04.slice(0,-1);
+  if(p===base)return true;
+  const m=/^V6_代際_([a-f0-9]{64})(?:\/([^/]+))?$/.exec(p.startsWith(base+"/")?p.slice(base.length+1):"");
+  return !!m&&(!m[2]||p===v6FamilyFileTarget04(m[1],m[2]===V6_FAMILY_MASTER_04.split("/").pop()?V6_FAMILY_MASTER_04:V6_FAMILY_VOLUMES_04+m[2]));
+ }
  if(!hex(seal))throw Error("V6_PLACEMENT_SEAL");
  const store=S.build({...io,lock:fn=>fn()},scope);let held=false;
  function header(){if(!held)throw Error("V6_PLACEMENT_LOCK");const h=store.loadHeader(),p=io.head(sealScope);if(!h||h.state.binding!==seal||!p||p.digest!==seal)throw Error("V6_PLACEMENT_BINDING_LOST");return h;}
  function lock(fn){if(held)throw Error("V6_PLACEMENT_NESTED_LOCK");return io.lock(()=>store.withPinnedManifest(()=>{held=true;try{const h=store.loadHeader(),p=io.head(sealScope);if(!h&&!p&&b.allowInitialize===true){store.transaction(null,()=>({schema:1,scope,revision:0,binding:seal,rows:{},receipts:{}}));io.setHead(sealScope,{digest:seal});}header();return fn();}finally{held=false;}}));}
  function get(k){if(!hex(k))throw Error("V6_PLACEMENT_KEY");const h=header(),r=store.loadKeys([k]);if(!r||r.state.revision!==h.state.revision)throw Error("V6_PLACEMENT_CAS");return r.state.rows[k]||null;}
  function put(k,j){
+  if(familyOnly&&(!j||typeof j.path!=="string"||!familyPath(j.path)||!["FOLDER_CREATE_V2","FOLDER_DISPATCH_V2","FAMILY_GENERATION_CREATE","FAMILY_GENERATION_DISPATCH_V2"].includes(j.operation)))throw Error("WORKSPACE_FAMILY_JOURNAL_PATH");
   if(!hex(k)||!j||j.key!==k||typeof j.path!=="string"||!j.path.startsWith("小說/")||!j.path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\u0000-\u001f]/.test(x)))throw Error("V6_PLACEMENT_INTENT");
   const drive=id(j.objectId)&&id(j.parentId)&&typeof j.name==="string"&&j.name===j.path.split("/").pop()&&(j.sha256===undefined||hex(j.sha256));
   const github=id(j.sourceId)&&typeof j.sourceVersion==="string"&&/^[0-9]{1,40}$/.test(j.sourceVersion)&&["RAW","NATIVE_TEXT","NATIVE_DOCX"].includes(j.representation)&&hex(j.sha256)&&j.objectId===undefined;
@@ -331,6 +340,7 @@ function buildV6PlacementJournal(S,io,b){
   const k=privateProjectReceiptKey09(r.intentKey),h=header(),old=get(k);if(old){if(S.canonical(old)!==S.canonical(r))throw Error("V6_PRIVATE_PROJECT_IMMUTABLE");return;}
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=r;s.revision++;return s;});if(S.canonical(get(k))!==S.canonical(r))throw Error("V6_PRIVATE_PROJECT_READBACK");
  }
+ if(familyOnly)return {lock,get,put,getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,isHeld:()=>held};
  return {getPrivateProjectReceipt09,recordPrivateProjectReceipt09,getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,attestGitReadingRender,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
