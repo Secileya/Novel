@@ -290,17 +290,27 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   if(expected.some((v,i)=>v.sourcePath!==V6_FAMILY_VOLUMES_04+"01_最新版閱讀分卷_"+String(i+1).padStart(3,"0")+".md"||!Number.isSafeInteger(v.bytes)||!/^[a-f0-9]{64}$/.test(v.sha256)))return result("WORKSPACE_FAMILY_DRIVE_PLAN_REVIEW");
   const target=gen||base,initial=list(target),names=new Map();
   for(const m of initial){const k=norm(m.name);if(!names.has(k))names.set(k,[]);names.get(k).push(m);}
-  const seen=new Set(),volumes=[],stableRows=[];
-  for(const v of expected){
+  const seen=new Set(),volumes=[],stableRows=[],completeLinks={};
+  // A named immutable generation must contain the exact full set, including
+  // the derived master snapshot, README and navigation. A flat legacy set
+  // remains useful for direct volume links but cannot claim this witness.
+  const complete=gen?plan.files:null;
+  if(complete&&(complete[0]?.sourcePath!==V6_FAMILY_MASTER_04||complete[0]?.blob!==plan.masterBlob||complete[0]?.bytes!==plan.masterBytes||complete.at(-2)?.sourcePath!==V6_FAMILY_VOLUMES_04+"README.md"||complete.at(-1)?.sourcePath!==V6_FAMILY_NAV_04||initial.length!==complete.length||complete.some(v=>!Number.isSafeInteger(v.bytes)||v.bytes<1||!/^[a-f0-9]{64}$/.test(v.sha256||"")||!/^[a-f0-9]{40}$/.test(v.blob||""))))return result("WORKSPACE_FAMILY_DRIVE_FULL_SET_REVIEW");
+  for(const v of complete||expected){
    const name=v.sourcePath.split("/").pop(),matches=names.get(norm(name))||[],m=matches[0];
    if(matches.length!==1||m.name!==name||!/^[-_A-Za-z0-9]{1,180}$/.test(m.id)||seen.has(m.id)||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!same(m.parents,[target])||!["text/plain","text/markdown"].includes(m.mime)||m.canDownload!==true||!/^[0-9]{1,40}$/.test(m.version||"")||Number(m.size)!==v.bytes||m.sha256Checksum!==v.sha256||io.ownerOnly(m.id)!==true||!approved())return result("WORKSPACE_FAMILY_DRIVE_VOLUME_REVIEW",{verifiedVolumes:volumes.length,expectedVolumes:expected.length});
-   seen.add(m.id);stableRows.push(m);volumes.push({number:volumes.length+1,blob:v.blob,sha256:v.sha256,bytes:v.bytes,id:m.id,version:m.version,url:"https://drive.google.com/file/d/"+m.id+"/view"});
+   seen.add(m.id);stableRows.push(m);
+   const link={blob:v.blob,sha256:v.sha256,bytes:v.bytes,id:m.id,version:m.version,url:"https://drive.google.com/file/d/"+m.id+"/view"};
+   if(v.sourcePath===V6_FAMILY_MASTER_04)completeLinks.masterSnapshot=link;
+   else if(v.sourcePath===V6_FAMILY_NAV_04)completeLinks.navigationRaw=link;
+   else if(v.sourcePath===V6_FAMILY_VOLUMES_04+"README.md")completeLinks.readme=link;
+   else volumes.push({number:volumes.length+1,...link});
   }
   // Recheck the same full sibling set, parent chain and scope. The native
   // legacy navigation may be transformed; direct links do not depend on it.
   const after=list(target),byId=new Map(after.map(x=>[x.id,x]));
   if(!stableRows.every(x=>same(x,byId.get(x.id)))||!same(initial.map(x=>[x.id,x.name]).sort(),after.map(x=>[x.id,x.name]).sort())||folder(root.writeRootId,"家庭總檔")!==family||folder(family,"05_Gemini_最新版閱讀分卷")!==base||folder(base,"V6_代際_"+plan.generation)!==gen||!rootCurrent()||!approved())return result("WORKSPACE_FAMILY_DRIVE_GENERATION_CHANGED");
-  return {status:"WORKSPACE_FAMILY_DRIVE_VOLUME_LINKS_VERIFIED",generation:plan.generation,head:plan.head,masterBlob:plan.masterBlob,volumes,verifiedVolumes:volumes.length,rawChecksumVerified:true,ownerOnlyVerified:true,locationVerified:true,destinationVerified:true,readbackKind:"RAW_PROVIDER_CHECKSUM_AND_LOCATION",navigationDocumentVerified:false,contentRetrievalVerified:false,independentAiRetrievalVerified:false,fullMergeVerified:false,publicationAuthorized:false};
+  return {status:complete?"WORKSPACE_FAMILY_DRIVE_COMPLETE_GENERATION_LINKS_VERIFIED":"WORKSPACE_FAMILY_DRIVE_VOLUME_LINKS_VERIFIED",generation:plan.generation,head:plan.head,masterBlob:plan.masterBlob,volumes,verifiedVolumes:volumes.length,rawChecksumVerified:true,ownerOnlyVerified:true,locationVerified:true,destinationVerified:true,completeGenerationVerified:!!complete,verifiedFiles:stableRows.length,...completeLinks,readbackKind:"RAW_PROVIDER_CHECKSUM_AND_LOCATION",navigationDocumentVerified:false,contentRetrievalVerified:false,independentAiRetrievalVerified:false,fullMergeVerified:false,publicationAuthorized:false};
  }
  return {observe,rootCurrent,inspectFolder,locateOriginal,locateFamilyGeneration};
 }
@@ -563,6 +573,15 @@ function testV6WorkspaceQueueReader(){
  f.objects.volume.sha256Checksum=hash("changed");ok("stale or mixed family generation held",familyRead().status==="WORKSPACE_FAMILY_DRIVE_VOLUME_REVIEW");f.objects.volume.sha256Checksum=familyHash;
  f.deny="volume";ok("family volume ACL drift blocks whole generation",!familyRead().destinationVerified);f.deny="";
  f.objects.dup={...f.objects.volume,id:"dup"};ok("duplicate volume name cannot silently select one copy",!familyRead().destinationVerified);delete f.objects.dup;
+ f.objects.gen={...f.objects.vols,id:"gen",name:"V6_代際_"+familyGen,parents:["vols"]};
+ f.objects.volume.parents=["gen"];familyPlan.masterBytes=1;
+ for(const [i,p] of [[0,V6_FAMILY_MASTER_04],[2,V6_FAMILY_VOLUMES_04+"README.md"],[3,V6_FAMILY_NAV_04]]){
+  familyPlan.files[i]={sourcePath:p,blob:familyBlob,bytes:1,sha256:familyHash};
+  f.objects["f"+i]={...f.objects.volume,id:"f"+i,name:p.split("/").pop()};
+ }
+ let all=familyRead();ok("named canonical generation verifies derived master navigation and exact full set",all.completeGenerationVerified&&all.verifiedFiles===4&&all.masterSnapshot.id==="f0"&&all.navigationRaw.id==="f3"&&all.volumes.length===1&&!all.fullMergeVerified);
+ f.objects.f3.sha256Checksum=hash("bad");ok("canonical navigation checksum mismatch blocks whole set",!familyRead().destinationVerified);f.objects.f3.sha256Checksum=familyHash;
+ f.objects.extra={...f.objects.volume,id:"extra",name:"extra.md"};ok("canonical generation extra file held",familyRead().status==="WORKSPACE_FAMILY_DRIVE_FULL_SET_REVIEW");delete f.objects.extra;
  delete f.objects.vols;ok("missing unified workspace generation remains explicit",familyRead().status==="WORKSPACE_FAMILY_DRIVE_DESTINATION_MISSING");
  f=fixture();ok("live folder probe verifies exact parent and absence",f.reader().inspectFolder("小說/Test/Child").parentId==="parent"&&!f.reader().inspectFolder("小說/Test/Child").matches.length);
  f.objects.foreign={...f.objects.parent,id:"foreign",name:"child",parents:["parent"]};ok("live folder probe reports casefold collision",f.reader().inspectFolder("小說/Test/Child").matches[0].id==="foreign");
