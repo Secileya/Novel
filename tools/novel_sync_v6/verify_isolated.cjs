@@ -86,16 +86,18 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  // top-level V6 tests. The existing explicit dependency injection remains
  // authoritative; simple zero-argument or store-only tests can be enrolled
  // mechanically. More complex signatures require an explicit registry row.
- const registered=new Set(Object.values(tests).map(x=>/^([A-Za-z_$][\w$]*)\(/.exec(x)?.[1]).filter(Boolean)),discovered=[],declared=new Set();
+ if(code.includes("function testV6SealedRoutes("))tests.sealedRoutes="testV6SealedRoutes(readV6SealedRouteTable,readReviewedRouteTable,createRuleCore())";
+ const unresolved=[],registered=new Set(Object.values(tests).map(x=>/^([A-Za-z_$][\w$]*)\(/.exec(x)?.[1]).filter(Boolean)),discovered=[],declared=new Set();
  for(const m of code.matchAll(/^function (testV6[A-Za-z0-9_]+)\(([^)\n]*)\)\s*\{/gm)){
   const [_,name,params]=m;
   if(declared.has(name))throw Error("V6_VERIFY_DUPLICATE_TEST_"+name);
   declared.add(name);
   if(registered.has(name))continue;
   const p=params.trim();
-  if(p!==""&&p!=="S")throw Error("V6_VERIFY_UNREGISTERED_DEPENDENCY_"+name);
+  if(p!==""&&p!=="S"){unresolved.push(name+"("+p+")");continue;}
   tests["auto_"+name]=name+"("+(p==="S"?S:"")+")";discovered.push(name);
  }
+ if(unresolved.length)throw Error("V6_VERIFY_UNREGISTERED_DEPENDENCIES "+unresolved.join("; "));
  const run=new Function("audit","mirror",code+"\nreturn {"+Object.entries(tests).map(([k,v])=>k+":()=>"+v).join(",")+"};")(auditDeps?.audit,auditDeps?.mirror),counts={};
  for(const [k,f] of Object.entries(run)){
   let result;try{result=f();}catch(e){throw Error("V6_VERIFY_TEST_"+k+": "+e.message);}
