@@ -53,15 +53,19 @@ function runV6WorkspaceGeneralFolderFixture(S,io,c){
  if(prior&&(prior.binding!==binding||prior.policyPin!==policyPin))throw Error("WORKSPACE_GENERAL_FOLDER_QUEUE_SCOPE");
  const changed=!prior||!eq(Object.fromEntries(Object.entries(prior.rows).filter(([,r])=>r.status!=="WITHDRAWN_KEEP_HISTORY").map(([k,r])=>[k,r.candidate])),rows),refresh=!!prior&&Object.values(old?.rows||{}).some(r=>r.status==="VERIFIED"&&r.receipt.inventoryRevision===prior.catalogRevision),revision=prior?prior.catalogRevision+(changed||refresh?1:0):1;
  const cat={binding,policyPin,revision,inventoryRevision:revision,gitCommit:"a".repeat(40),gitRoot:"b".repeat(40),workspaceRoot,rows};
- const current=()=>{guard();return exact(s.roots[0].intent)&&exact(s.roots[1].intent)&&unique(c.root,c.rootName,workspaceId)&&unique(workspaceId,"小說",writeRootId);};
+ const rootCurrent=()=>{guard();return exact(s.roots[0].intent)&&exact(s.roots[1].intent)&&unique(c.root,c.rootName,workspaceId)&&unique(workspaceId,"小說",writeRootId);};
+ // Journal pointer operations recheck the sealed controls without repeating
+ // full network ancestry scans; all live probes and provider mutation recheck roots.
+ const current=()=>{guard();return true;};
  const inner={...io,isolatedGeneralFolder:true,lock:fn=>fn(),catalog:()=>cat,current,readApproved:current,writerGrant:()=>grant,writeCurrent:g=>eq(g,grant)&&current()&&io.writeApproved(grant)===true,observe:()=>{throw Error("WORKSPACE_GENERAL_FOLDER_NO_FILE_READ");},inspectFolder:p=>{
-  if(!paths.includes(p)||!current())throw Error("WORKSPACE_GENERAL_FOLDER_PROBE_PATH");
+  if(!paths.includes(p)||!rootCurrent())throw Error("WORKSPACE_GENERAL_FOLDER_PROBE_PATH");
   let k=writeRootId;for(const part of parent(p).split("/").slice(1)){const matching=list(k).filter(m=>norm(m.name)===norm(part));if(matching.length!==1||matching[0].name!==part||!owner(matching[0])||!io.ownerOnly(matching[0].id)||seen.get([...seen.entries()].find(([,v])=>v===k)[0]+"/"+part)!==matching[0].id)throw Error("WORKSPACE_GENERAL_FOLDER_PARENT");k=matching[0].id;}
   return {parentId:k,matches:list(k).filter(m=>norm(m.name)===norm(p.split("/").at(-1))).map(m=>({id:m.id,name:m.name})),complete:true};
  },create:m=>{
-  if(!current()||io.writeApproved(grant)!==true)throw Error("WORKSPACE_GENERAL_FOLDER_WRITE_GRANT");
+  if(!rootCurrent()||io.writeApproved(grant)!==true)throw Error("WORKSPACE_GENERAL_FOLDER_WRITE_GRANT");
   const pending=store.load()?.state?.pending,i=pending?.intent;
   if(!i||pending.grantSeal!==grant.seal||!paths.includes(pending.path)||!eq(m,{id:i.objectId,name:i.name,mimeType:F,parents:[i.parentId],appProperties:{workspaceV6Writer:i.writerId,workspaceV6FolderIntent:i.key}})||io.protectedId(m.id))throw Error("WORKSPACE_GENERAL_FOLDER_CREATE_SCOPE");
+  const probe=inner.inspectFolder(pending.path);if(probe.parentId!==i.parentId||probe.matches.length||io.findId(i.objectId)!==null||!rootCurrent()||io.writeApproved(grant)!==true)throw Error("WORKSPACE_GENERAL_FOLDER_CREATE_CHANGED");
   return io.create(m);
  }};
  if(changed||refresh){const r=runV6WorkspaceQueue(S,inner,1);if(r.status!=="WORKSPACE_QUEUE_RECONCILED")throw Error("WORKSPACE_GENERAL_FOLDER_RECONCILE");return out("WORKSPACE_GENERAL_FOLDER_CENSUS_REFRESHED",{folders:seen.size-1});}

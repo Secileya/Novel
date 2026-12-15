@@ -238,6 +238,7 @@ function novelV6AuthorizeReplacementRootPrivateRead(){return novelV6WorkspaceQue
 function novelV6RebuildWorkspaceQueueRoot(){return novelV6WorkspaceQueueContext_(rebuildV6WorkspaceQueueRoot);}
 function novelV6WorkspaceFolderPreviewStep(){return novelV6WorkspaceQueueContext_(previewV6WorkspaceFolders);}
 function novelV6WorkspaceFolderWriterPreviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceFolderWriter(S,io));}
+function novelV6WorkspaceDispatchPreviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceDispatchPreview(S,io));}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
 function novelV6WorkspaceIdentityReviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1));}
 function novelV6ReviewWorkspacePolicyForPrivateRead(){return novelV6WorkspaceQueueContext_((S,io)=>approveV6WorkspaceQueuePolicy(S,io));}
