@@ -4958,7 +4958,7 @@
           "offlineJob": 152248149639,
           "familyJob": 152248150203,
           "offline": "success",
-          "familyChain": "in_progress_at_observation",
+          "familyChain": "success",
           "modules": 70,
           "checks": 3007,
           "added": 45,
@@ -4980,7 +4980,26 @@
             "removed": 0,
             "metadataOnly": true
           },
-          "limits": "Mock/injected providers, no production GAS entrypoint, actual native archive provenance and release evidence adapters absent; live reader separately tested. Zero production source/Drive writes. See HANDOFF_CURRENT.md for detailed capabilities."
+          "limits": "Mock/injected providers, no production GAS entrypoint, actual native archive provenance and release evidence adapters absent; live reader separately tested. Zero production source/Drive writes. See HANDOFF_CURRENT.md for detailed capabilities.",
+          "deltaScan": {
+            "main": "cc8ac0f6fb2777d22b7a2f69dbd1e9d7ad78aab3",
+            "files": 5591,
+            "added": 52,
+            "modified": 91,
+            "removed": 0,
+            "documentsAudited": 143,
+            "anchorTargets": 37,
+            "skipped": 0,
+            "moves": 275,
+            "collisions": 0
+          },
+          "family": {
+            "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+            "volumes": 29,
+            "indexFiles": 267,
+            "historicalVolumesUnchanged": 5,
+            "driveVerified": false
+          }
         }
       }
     },
