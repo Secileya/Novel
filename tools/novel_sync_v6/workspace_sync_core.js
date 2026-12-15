@@ -6,10 +6,10 @@ function createV6WorkspaceCore(){
  const F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",S="application/vnd.google-apps.shortcut";
  const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  const name=x=>typeof x==="string"&&x.length>0&&x!=="."&&x!==".."&&!/[\/\\\x00-\x1f\x7f]/.test(x);
- const path=x=>typeof x==="string"&&x.startsWith("小說/")&&x.split("/").length>=3&&x.split("/").every(name);
+ const path=x=>typeof x==="string"&&x.startsWith("小說/")&&x.split("/").length>=3&&x.split("/").every(name)&&!x.split("/").includes("衍生閱讀");
  const own=x=>x&&id(x.id)&&x.originMeta?.ownedByMe===true&&x.originMeta?.shared===false&&x.originMeta?.trashed===false&&!x.driveId;
  const one=x=>Array.isArray(x?.parents)&&x.parents.length===1&&id(x.parents[0]);
- const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出"]);
+ const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","衍生閱讀"]);
  const hold=reason=>({status:"HOLD",reason,publicationAuthorized:false,writes:[]});
  const route=(r,rows,root,workspace,options)=>{
   if(!own(r)||!one(r)||!name(r.name)||typeof r.mime!=="string"||!ver(r.version)||r.mime===F||r.mime===S)return hold("SOURCE_METADATA");
