@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1/W2 private author admission and durable transaction core, main-only expected-head GraphQL Git candidate; next gated provider composition",
-    "next": "U1/U2：正式author queue已接停用private admission、獨立author journal與PREPARED/PENDING/READBACK交易核心；main-only GraphQL expectedHeadOid provider候選已實作，仍無正式GAS mutation transport、release grant或交易入口。優先核最新候選完整CI，接實際共用author provider讀回、私有原件/雙版保全及不可自動授權的scope/release/pending adapters；接native/RAW建立、native revision CAS、共同基線promotion、衝突及家庭全文合併/閱讀閘門，合成/本地端到端測試；真實作者資料禁止送validation ref。GraphQL僅允許regular 100644單檔，變更HEAD或無精確operation證據hold。W1原始上傳bytes來源血緣缺證hold，RAW既有更新無CAS繼續雙版；W2一般folder真實隔離驗收、索引閱讀通知/積壓/配額、W3 Drive血緣與275搬移/138引用patch受控CAS、4索引literal再生成及675歷史相容閱讀仍待。舊writer實際停機排空、W4真實雲端、W5正式遷移、W6 Drive/AI閱讀、W7發布部署皆未完成。三舊排程維持，Full Delta作者回報停用待獨立核實；不復工舊S3或auto02常態路由，現階段不需作者安裝。"
+    "focus": "U1/U2 W1/W2 author provider composition, live readback, release gate and baseline promotion",
+    "next": "U1/U2：同一author journal已接原件雙版、provider response、PREPARED/PENDING/READBACK/PROMOTED收據；main-bound Git/native/RAW共用候選、獨立release證據閘門、live讀回及共同基線promotion已實作。正式GAS mutation transport及實際release/原件archive witness adapters仍未接通，保持硬停用。優先接實際live reader、scope/pending/私人版本儲存、主庫GraphQL/Drive原生同ID及新檔transport；合成/本地與隔離雲端驗收。W1原始上傳bytes來源血緣缺證hold；private conflict/RAW反向hold實際持久化與通知、家庭全文合併/閱讀閘門、未決PENDING/READBACK遇新稿或身分變更的保全恢復仍待。GraphQL僅regular 100644單檔；RAW既有更新無CAS維持雙版；真實作者資料禁止送validation ref。W2一般folder真實隔離驗收、索引閱讀通知/積壓配額；W3 Drive血緣、275搬移/138引用patch受控CAS、4索引literal再生成、675歷史相容閱讀；W4真實雲端、W5正式遷移、W6 Drive/AI閱讀、W7發布部署、舊writer實際停機排空均未完成。三舊排程維持，Full Delta作者回報停用待獨立核實；不復工舊S3/auto02常態路由，不需安裝中間版本。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -4923,7 +4923,7 @@
             "packageSha256": "3cb7195c19f40979a140ef2e86fab994fdedad3ef2f19cf4ed34aa7d78ef83c8",
             "replacementRun": 49456609443,
             "replacementSource": "3656721cb72f6d682b1c6d78a8d3a8793b933b52",
-            "replacementStatus": "in_progress_at_observation"
+            "replacementStatus": "completed_success"
           },
           "mainObserved": "6c65e6dbe8995bca547aa0549bd37a7a38bb0920",
           "mainDiffFromFullScan": {
@@ -4949,6 +4949,38 @@
             "https://docs.github.com/en/graphql/reference/commits",
             "https://docs.github.com/en/graphql/reference/git"
           ]
+        },
+        "workspaceAuthorProviderPromotion": {
+          "source": "b3f36c4dd5400a788a22c1859473306f4dc0a536",
+          "previousCI": 49456609443,
+          "previousFullChecks": 2962,
+          "offlineRun": 49458083166,
+          "offlineJob": 152248149639,
+          "familyJob": 152248150203,
+          "offline": "success",
+          "familyChain": "in_progress_at_observation",
+          "modules": 70,
+          "checks": 3007,
+          "added": 45,
+          "focused": {
+            "dispatch": 51,
+            "queue": 35,
+            "identity": 18,
+            "reader": 26,
+            "authorProviders": 16,
+            "driveCreate": 12,
+            "mainGit": 15,
+            "total": 173
+          },
+          "packageSha256": "2ab44336feaef53585fecf2826577c91a0e62e250afbc6d66e651f3db2243aef",
+          "mainObserved": "cc8ac0f6fb2777d22b7a2f69dbd1e9d7ad78aab3",
+          "mainDiff": {
+            "modified": 11,
+            "added": 0,
+            "removed": 0,
+            "metadataOnly": true
+          },
+          "limits": "Mock/injected providers, no production GAS entrypoint, actual native archive provenance and release evidence adapters absent; live reader separately tested. Zero production source/Drive writes. See HANDOFF_CURRENT.md for detailed capabilities."
         }
       }
     },
@@ -5149,7 +5181,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：正式author queue已接停用private admission、獨立author journal與PREPARED/PENDING/READBACK交易核心；main-only GraphQL expectedHeadOid provider候選已實作，仍無正式GAS mutation transport、release grant或交易入口。優先核最新候選完整CI，接實際共用author provider讀回、私有原件/雙版保全及不可自動授權的scope/release/pending adapters；接native/RAW建立、native revision CAS、共同基線promotion、衝突及家庭全文合併/閱讀閘門，合成/本地端到端測試；真實作者資料禁止送validation ref。GraphQL僅允許regular 100644單檔，變更HEAD或無精確operation證據hold。W1原始上傳bytes來源血緣缺證hold，RAW既有更新無CAS繼續雙版；W2一般folder真實隔離驗收、索引閱讀通知/積壓/配額、W3 Drive血緣與275搬移/138引用patch受控CAS、4索引literal再生成及675歷史相容閱讀仍待。舊writer實際停機排空、W4真實雲端、W5正式遷移、W6 Drive/AI閱讀、W7發布部署皆未完成。三舊排程維持，Full Delta作者回報停用待獨立核實；不復工舊S3或auto02常態路由，現階段不需作者安裝。",
+    "next": "U1/U2：同一author journal已接原件雙版、provider response、PREPARED/PENDING/READBACK/PROMOTED收據；main-bound Git/native/RAW共用候選、獨立release證據閘門、live讀回及共同基線promotion已實作。正式GAS mutation transport及實際release/原件archive witness adapters仍未接通，保持硬停用。優先接實際live reader、scope/pending/私人版本儲存、主庫GraphQL/Drive原生同ID及新檔transport；合成/本地與隔離雲端驗收。W1原始上傳bytes來源血緣缺證hold；private conflict/RAW反向hold實際持久化與通知、家庭全文合併/閱讀閘門、未決PENDING/READBACK遇新稿或身分變更的保全恢復仍待。GraphQL僅regular 100644單檔；RAW既有更新無CAS維持雙版；真實作者資料禁止送validation ref。W2一般folder真實隔離驗收、索引閱讀通知/積壓配額；W3 Drive血緣、275搬移/138引用patch受控CAS、4索引literal再生成、675歷史相容閱讀；W4真實雲端、W5正式遷移、W6 Drive/AI閱讀、W7發布部署、舊writer實際停機排空均未完成。三舊排程維持，Full Delta作者回報停用待獨立核實；不復工舊S3/auto02常態路由，不需安裝中間版本。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -5670,7 +5702,7 @@
           "packageSha256": "3cb7195c19f40979a140ef2e86fab994fdedad3ef2f19cf4ed34aa7d78ef83c8",
           "replacementRun": 49456609443,
           "replacementSource": "3656721cb72f6d682b1c6d78a8d3a8793b933b52",
-          "replacementStatus": "in_progress_at_observation"
+          "replacementStatus": "completed_success"
         },
         "mainObserved": "6c65e6dbe8995bca547aa0549bd37a7a38bb0920",
         "mainDiffFromFullScan": {
@@ -5696,6 +5728,10 @@
           "https://docs.github.com/en/graphql/reference/commits",
           "https://docs.github.com/en/graphql/reference/git"
         ]
+      },
+      "workspaceAuthorProviderPromotion": {
+        "source": "b3f36c4dd5400a788a22c1859473306f4dc0a536",
+        "evidence": "handoff.stageEvidence.U1.workspaceAuthorProviderPromotion"
       }
     },
     "workPackages": [
@@ -5704,8 +5740,8 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI；main-only GraphQL expectedHeadOid原子commit provider候選、單regular blob精確tree delta與lost-response讀回，15 mock焦點；正式transport未接",
-        "remaining": "真實GAS/Drive structured/list/image/table隔離驗收；provider複製/正規化、確有原始上傳來源的private byte證據及revision保全/明確hold；表格複雜結構、RAW可靠原子條件或正式保全例外、main-bound正式runtime/授權及W4；main-bound原件保全/正式release/pending scope adapter、native/RAW provider組合",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI；main-only GraphQL expectedHeadOid原子commit provider候選、單regular blob精確tree delta與lost-response讀回，15 mock焦點；正式transport未接；author Git/native/RAW共用候選與原件/response journal、獨立release證據閘門、live reader",
+        "remaining": "正式GAS transport與實際release/原件archive witness、live reader接線、原始上傳bytes血緣、private conflict/RAW反向hold、真實雲端驗收；RAW既有更新無CAS hold",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
       {
@@ -5713,8 +5749,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增；一般folder writer合成Drive generateIds/create adapter候選，獨立scope/journal與真實queue reconcile/8目錄 mock，9焦點；author private dispatch preview/main scope validator/精確再觀測/退避，15焦點；action/conflict HEAD變更重觀察2焦點，十階段停用協調器1焦點；正式author private admission、獨立author journal與PREPARED/PENDING/READBACK持久CAS交易核心，新增15焦點；整合CI 2947通過；main Git候選另15焦點",
-        "remaining": "正式author provider組合、交易入口及baseline promotion（硬停用直到授權/legacy/W4/release）；一般folder真實隔離雲端驗收；一般原生/RAW runtime與公開授權；實際Drive全域新鮮盤點/血緣、索引閱讀更新與通知及真實配額積壓；移除auto02常態路由",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增；一般folder writer合成Drive generateIds/create adapter候選，獨立scope/journal與真實queue reconcile/8目錄 mock，9焦點；author private dispatch preview/main scope validator/精確再觀測/退避，15焦點；action/conflict HEAD變更重觀察2焦點，十階段停用協調器1焦點；正式author private admission、獨立author journal與PREPARED/PENDING/READBACK持久CAS交易核心，新增15焦點；整合CI 2947通過；main Git候選另15焦點；READBACK→PROMOTED共同基線CAS與兩store crash恢復，pending鎖住一般與identity baseline；3007 offline通過",
+        "remaining": "正式runtime及實際release驗收、未決交易恢復、private conflict/RAW反向hold與通知、一般folder雲端驗收、全Drive血緣、索引閱讀與配額積壓、移除auto02常態路由",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {
