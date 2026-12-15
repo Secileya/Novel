@@ -356,6 +356,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceReleaseEvidenceReader(NovelV5Store));
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
+ out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6UnifiedWorkspaceWheel(NovelV5Store));
  out.push(...testV6WorkspaceAuthorFolderAdapter(NovelV5Store));
  return out;
