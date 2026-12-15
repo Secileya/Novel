@@ -52,6 +52,26 @@ function publicationPlan(candidate,main,paths=required){
  }
  return {add,exact,hold};
 }
+// Pin every optional engineering object separately from the live release
+// overlay. Neither a filename nor a count authorizes removing history.
+// Main-only objects remain on main; different versions remain separately
+// addressable. This is a proposal/readback, not a Git tag or archive deletion.
+function archiveDisposition(candidate,main,source,mainHead,paths=required){
+ const G=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x),scope=p=>/^tools\/novel_sync_v[56]\//.test(p),requiredSet=new Set(paths);
+ if(!G(source)||!G(mainHead))throw Error('RELEASE_ARCHIVE_PIN');
+ const names=[...new Set([...candidate.keys(),...main.keys()])].filter(p=>scope(p)&&!requiredSet.has(p)).sort();
+ const rows=names.map(p=>{
+  const a=candidate.get(p)||null,b=main.get(p)||null;
+  for(const x of [a,b])if(x&&(!G(x.sha)||typeof x.mode!=='string'||typeof x.type!=='string'))throw Error('RELEASE_ARCHIVE_OBJECT');
+  const regular=x=>!x||x.type==='blob'&&['100644','100755'].includes(x.mode);
+  const disposition=!regular(a)||!regular(b)?'REVIEW_NONREGULAR_OBJECT':a&&b?(a.sha===b.sha&&a.mode===b.mode&&a.type===b.type?'RETAIN_BOTH_IDENTICAL':'RETAIN_BOTH_DISTINCT_NO_OVERWRITE'):a?'RETAIN_DEV_AT_PINNED_COMMIT':'RETAIN_MAIN_ONLY';
+  const category=/(?:^|\/)(?:isolated_build|b_isolated_build|unified_build|release|package)(?:\/|$)/.test(p)?'GENERATED_OR_PACKAGE_CANDIDATE':/\/(?:acceptance[^/]*\.json|release_blockers[^/]*\.json)$/.test(p)?'HISTORICAL_EVIDENCE_OR_LEDGER':/\.md$/.test(p)?'DOCUMENTATION_OR_HANDOFF':/\.(?:js|gs|cjs|py|mjs)$/.test(p)?'NONREQUIRED_ENGINEERING_SOURCE':'OTHER_RETAIN_FOR_REVIEW';
+  return {path:p,category,disposition,candidate:a,main:b};
+ });
+ const counts={};for(const r of rows)counts[r.disposition]=(counts[r.disposition]||0)+1;
+ const body={schema:1,kind:'W7_PINNED_OPTIONAL_ENGINEERING_RETENTION_PROPOSAL',source,main:mainHead,counts,rows,deleteAuthorized:false,publicationAuthorized:false,contentReviewComplete:false};
+ return {...body,manifestSha256:require('node:crypto').createHash('sha256').update(JSON.stringify(body)).digest('hex')};
+}
 function fullTree(run,ref){
  const rows=new Map();
  for(const line of run(['ls-tree','-r','-z',ref]).split('\0').filter(Boolean)){
@@ -74,6 +94,10 @@ function testPublicationPlan(){
  ok('creative path forbidden',failed);
  failed=false;try{publicationPlan(candidate,new Map(),['tools/novel_sync_v6/missing']);}catch(_){failed=true;}
  ok('missing required candidate rejected',failed);
+ const r='tools/novel_sync_v6/history.js',t='tools/novel_sync_v6/acceptance_old.json',u='tools/novel_sync_v5/CURRENT.md',v='tools/novel_sync_v6/link.md',archive=archiveDisposition(new Map([[p,a],[r,a],[t,a],[v,{...a,mode:'120000'}]]),new Map([[p,a],[r,b],[u,b]]),'c'.repeat(40),'d'.repeat(40),[p]);
+ ok('archive excludes required paths and retains all optional versions',archive.rows.length===4&&archive.rows.find(x=>x.path===r).disposition==='RETAIN_BOTH_DISTINCT_NO_OVERWRITE'&&archive.rows.find(x=>x.path===t).disposition==='RETAIN_DEV_AT_PINNED_COMMIT'&&archive.rows.find(x=>x.path===u).disposition==='RETAIN_MAIN_ONLY');
+ ok('nonregular hold and no archive deletion/publication permission',archive.rows.find(x=>x.path===v).disposition==='REVIEW_NONREGULAR_OBJECT'&&!archive.deleteAuthorized&&!archive.publicationAuthorized&&!archive.contentReviewComplete);
+ ok('archive manifest pinned to exact commits and object versions',/^[a-f0-9]{64}$/.test(archive.manifestSha256)&&archive.source==='c'.repeat(40)&&archive.main==='d'.repeat(40));
  return checks;
 }
 function rehearsePublication(candidateRoot,source,mainRoot,main){
@@ -137,6 +161,9 @@ if(require.main===module){
  // engineering files. Their publication/retention disposition is separate.
  console.log(JSON.stringify({status:complete?'MAIN_REQUIRED_SOURCE_EXACT_NOT_DEPLOYED':'MAIN_REQUIRED_SOURCE_PENDING',candidate:source,main,...r,archiveDispositionRequired:true,releaseAuthorized:false,liveDeploymentVerified:false}));
  if(mode==='--require-main'&&!complete)process.exitCode=1;
- if(!mode)console.log(JSON.stringify(rehearsePublication(candidateRoot,source,mainRoot,main)));
+ if(!mode){
+  console.log(JSON.stringify(rehearsePublication(candidateRoot,source,mainRoot,main)));
+  console.log(JSON.stringify(archiveDisposition(tree(candidateRoot,source),tree(mainRoot,main),source,main)));
+ }
 }
-module.exports={required,compare,publicationPlan,testPublicationPlan,rehearsePublication};
+module.exports={required,compare,publicationPlan,archiveDisposition,testPublicationPlan,rehearsePublication};
