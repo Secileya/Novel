@@ -77,6 +77,8 @@ function testV6WorkspaceDispatchPreview(S){
  const reads=f.reads;ok("unchanged candidate not repeatedly read",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&f.reads===reads);
  f.scope();ok("separate main-only scope changes plan, never activates",f.step().processed===1&&f.row().scopeMatched&&!f.row().productionWritesAuthorized&&!f.row().publicationAuthorized);
  f.scope({ref:"validation/novel-v6-workspace-test"});ok("validation ref cannot authorize author publication",f.step().processed===1&&!f.row().scopeMatched);
+ f=fixture();f.scope();const logical={indexPin:digest("logical"),previewRowSha256:digest("row"),destinationParentId:"p",originalIdMustRemain:true,privateReadOnly:true},row={path:"小說/P/a.md",candidate:{profile:"DOC_MARKDOWN_V1",logicalOriginal:logical},lastObservation:{action:"D2G_UPDATE_CANDIDATE",drive:{logicalOriginal:logical}}};
+ ok("logical original never inherits ordinary author publication or reverse mutation scope",v6WorkspaceDispatchRoute(S,f.io,f.c,row,f.grant).route==="LOGICAL_ORIGINAL_PRIVATE_READ_HOLD"&&!v6WorkspaceDispatchRoute(S,f.io,f.c,row,f.grant).scopeMatched&&!v6WorkspaceAuthorIntent(S,f.io,f.c,row,{},f.grant));
  f=fixture();f.scope();ok("stale derived source intent cannot pass author routing",v6WorkspaceDispatchRoute(S,f.io,f.c,{path:"小說/P/衍生閱讀/a.txt.md",candidate:{profile:"DOC_MARKDOWN_V1"},lastObservation:{action:"D2G_UPDATE_CANDIDATE"}},f.grant).route==="ROUTE_OR_PROFILE_REVIEW");f.scope({prefixes:["小說/P/衍生閱讀"]});ok("derivative folder cannot be granted author scope",!v6WorkspaceDispatchScopeGrant(S,f.io,f.c,f.grant));
  f=fixture("小說/P2/a.md");f.scope();f.step();ok("path prefix uses component boundary",!f.row().scopeMatched);
  f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.scope();ok("raw update is explicitly held despite matching grant",f.step().plans.RAW_REVERSE_HOLD===1&&f.row().requires.includes("RAW_MEDIA_CAS_UNVERIFIED"));
@@ -315,7 +317,7 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false}),hold=()=>out("AUTHOR_TRANSACTION_HELD");
  return io.lock(()=>{
   const row=io.read(rowKey),i=row?.intent;
-  if(!i||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
+  if(!i||i.drive?.logicalOriginal||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
   const {key,...body}=i;if(key!==io.digest(C(body)))return hold();
   const route=i.route,cap={MAIN_GIT_WRITE_CANDIDATE:"GIT_EXPECTED_HEAD_CAS",RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"}[route];
   if(!cap||io.provider?.repository!=="Secileya/Novel"||io.provider?.ref!=="main"||io.provider.capability!==cap||io.scopeCurrent(i)!==true||io.releaseCurrent(i)!==true)return hold();
