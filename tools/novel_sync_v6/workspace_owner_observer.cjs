@@ -251,7 +251,7 @@ async function observeW7Source(g,source,main,io){
   if(x.source!==source||x.codeSha256!==local.codeSha256||x.manifestSha256!==local.manifestSha256||x.fileSetSha256!==g.fileSetSha256)throw Error("OBSERVER_W7_INSTALLED_SOURCE");
   return {source:x.source,codeSha256:x.codeSha256,manifestSha256:x.manifestSha256,fileSetSha256:x.fileSetSha256};
  }
- const a=await installed(""),v=await installed("/content?versionNumber="+g.versionNumber);
+ const a=await installed("/content"),v=await installed("/content?versionNumber="+g.versionNumber);
  if(C(a)!==C(v))throw Error("OBSERVER_W7_DEPLOYED_SOURCE");
  if(C(await remotePreflight(g,{...io,current}))!==C(deployment)||C(await installed("/content"))!==C(a))throw Error("OBSERVER_W7_DEPLOYMENT_CHANGED");
  await head();const end=check(),body={schema:1,kind:"W7_MAIN_SOURCE_DEPLOYMENT_COMPONENT_V1",repository:"Secileya/Novel",main,mainTree:root,sourceCommit:source,sourceTree:local.root,requiredSourceCount:local.files.length,requiredSourceSha256:digest(C(local.files)),writerId:g.scriptId,deploymentId:g.deploymentId,versionNumber:g.versionNumber,...a,startedAt:start,observedAt:end};
