@@ -352,6 +352,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceAuthorTransport(NovelV5Store));
  out.push(...testV6WorkspaceAuthorBacking(NovelV5Store));
  out.push(...testV6WorkspaceAuthorNativeArchive(NovelV5Store));
+ out.push(...testV6WorkspaceAuthorWorkStep(NovelV5Store));
  return out;
 }
 
@@ -1037,5 +1038,83 @@ function testV6WorkspaceAuthorNativeArchive(S){
  ok("pending never prepares or recaptures native source",x.prepareNative().status==="AUTHOR_NATIVE_SOURCE_REVIEW"&&!x.nativePreservationWitness(spec,d)&&tasks===3);
  expected=K;ok("wrong historical receipt rejected",!x.verifyArchivedNative(i));
  active=false;ok("revoked scope blocks archive reads",!x.verifyArchivedNative(i));
+ return out;
+}
+
+/* Bounded, durable author work selection. No trigger installer, no release
+ * issuer. Persist the round-robin cursor before attempting a child so a
+ * crash, unresolved pending row or native preparation cannot starve others.
+ * The child must use the same journal and independently recheck release.
+ */
+function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),A="v6_workspace_author_writer",W="v6_workspace_author_scheduler",out=(status,x={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,...x});
+ if(!io.storage||!H(binding)||!H(policyPin)||typeof io.now!=="function"||typeof io.reserveWork!=="function")return out("AUTHOR_WORK_ADAPTER_REQUIRED");
+ const s=io.storage;
+ const selected=s.lock(()=>{
+  if(s.current()!==true)return out("AUTHOR_WORK_SCOPE_REQUIRED");
+  const a=S.build(s,A).load();
+  if(!a)return out("AUTHOR_WORK_IDLE");
+  if(a.state.binding!==binding||a.state.policyPin!==policyPin)return out("AUTHOR_WORK_JOURNAL_SCOPE_REVIEW");
+  const rows=Object.entries(a.state.rows).filter(([k,r])=>["ADMITTED","PREPARED","PENDING"].includes(r.phase));
+  if(!rows.length)return out("AUTHOR_WORK_IDLE");
+  const store=S.build({...s,lock:fn=>fn()},W),old=store.load()?.state;
+  if(old&&(old.binding!==binding||old.policyPin!==policyPin))return out("AUTHOR_WORK_CURSOR_SCOPE_REVIEW");
+  const state=old?.rows?.cursor||{last:null,turn:0},now=io.now();
+  if(state.last!==null&&!H(state.last)||!Number.isSafeInteger(state.turn)||state.turn<0||!Number.isSafeInteger(now)||now<0||state.turn===Number.MAX_SAFE_INTEGER)return out("AUTHOR_WORK_CURSOR_REVIEW");
+  // Every other turn starts with outstanding pending operations. The
+  // remaining turns cover all actionable phases, including those pending.
+  const pending=rows.filter(([,r])=>r.phase==="PENDING"),pool=state.turn%2===0&&pending.length?pending:rows;
+  const ordered=pool.filter(([k,r])=>H(k)&&r.intent?.rowKey===k&&H(r.intent?.key)&&r.intent.binding===binding&&r.intent.policyPin===policyPin).sort((a,b)=>a[0].localeCompare(b[0]));
+  if(ordered.length!==pool.length)return out("AUTHOR_WORK_ROW_REVIEW");
+  const last=state.turn%2===0&&pending.length?state.lastPending||null:state.last;
+  if(last!==null&&!H(last))return out("AUTHOR_WORK_CURSOR_REVIEW");
+  const [k,r]=ordered.find(([k])=>!last||k>last)||ordered[0],i=r.intent;
+  if(io.scopeCurrent(i)!==true||v6WorkspaceAuthorReleaseCurrent(S,io,i)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
+  if(io.reserveWork(r.phase)!==true)return out("AUTHOR_WORK_BUDGET_DEFERRED");
+  const next={last:state.last,turn:state.turn+1,lastPending:state.lastPending||null};
+  if(state.turn%2===0&&pending.length)next.lastPending=k;else next.last=k;
+  if(s.current()!==true||C(s.head(A))!==C(a.ptr))return out("AUTHOR_WORK_PIN_CHANGED");
+  const body={schema:1,scope:W,binding,policyPin,revision:old?old.revision+1:0,rows:{cursor:next},receipts:{}};
+  store.transaction(old?.revision??null,()=>body);
+  if(C(store.load().state)!==C(body))throw Error("AUTHOR_WORK_CURSOR_READBACK");
+  return {rowKey:k,operationKey:i.key,phase:r.phase};
+ });
+ if(!selected.rowKey)return selected;
+ if(s.current()!==true)return out("AUTHOR_WORK_SCOPE_CHANGED");
+ try{
+  // The operation itself reads the durable row again under its lock.
+  // Do not return paths, IDs, content, or provider response bodies.
+  const result=runV6WorkspaceAuthorCandidate(S,io,selected.rowKey,binding,policyPin);
+  const child=typeof result?.status==="string"&&/^[A-Z0-9_]{1,100}$/.test(result.status)?result.status:"AUTHOR_WORK_CHILD_REVIEW";
+  return out("AUTHOR_WORK_STEP_RECORDED",{phase:selected.phase,childStatus:child});
+ }catch(e){return out(e?.v5Deferred?"AUTHOR_WORK_BUDGET_DEFERRED":"AUTHOR_WORK_CHILD_REVIEW",{phase:selected.phase});}
+}
+// Internal composition point only: caller must hold the single writer lock,
+// own the actual independent release verifiers and supply a real budget.
+// No installed trigger calls this candidate.
+function novelV6WorkspaceAuthorWorkStep_(b,budget,authority){
+ const io=novelV6WorkspaceAuthorGasCandidate_(b,budget,authority);
+ return runV6WorkspaceAuthorWorkStep(NovelV5Store,{...io,now:()=>Date.now(),reserveWork:phase=>{budget.reserve({fetch:phase==="PENDING"?50:80,drive:24,blob:12},12000);return true;}},b.binding,b.policyPin);
+}
+function testV6WorkspaceAuthorWorkStep(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=S.canonical,H="a".repeat(64),P="b".repeat(64),K=["1","2","3"].map(x=>x.repeat(64)),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)};
+ let active=true,locked=false,seq=0,allowed=true,capacity=true;
+ const heads=new Map(),objects=new Map(),storage={digest,current:()=>active,lock:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="o"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)};
+ const i=k=>({rowKey:k,key:digest(k),binding:H,policyPin:P,writerId:"writer",scopeSeal:H,repository:"Secileya/Novel",ref:"main"});
+ const rows=Object.fromEntries(K.map((k,j)=>[k,{phase:j===0?"PENDING":"ADMITTED",intent:i(k)}]));
+ const st=S.build(storage,"v6_workspace_author_writer");st.transaction(null,()=>({schema:1,scope:"v6_workspace_author_writer",binding:H,policyPin:P,revision:0,rows,receipts:{}}));
+ const w={rootId:"new",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:"a".repeat(40),legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:baseline.gitHead,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,migrationReadbackVerified:true,fullAcceptanceVerified:true,activeWriters:0};
+ const e={activation:{phase:"PRODUCTION_ACTIVATE",legacy,workspace:w,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_ACTIVATE",rootId:"new"}},receipts:Object.fromEntries(["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"].map(k=>[k,H]))},body={schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:P,scopeSeal:H,sourceSha256:H,workspaceRootId:"new",evidenceSha256:digest(C(e))},g={...body,seal:digest(C(body))};
+ const io={storage,now:()=>100,reserveWork:()=>capacity,scopeCurrent:()=>allowed,digest,releaseGrant:()=>g,releaseEvidence:()=>e,releaseGrantCurrent:()=>allowed,verifyReleaseReceipt:()=>allowed,liveReleaseState:()=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:"new",activeWorkspaceWriters:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true})};
+ const step=()=>runV6WorkspaceAuthorWorkStep(S,io,H,P),cursor=()=>S.build(storage,"v6_workspace_author_scheduler").load()?.state.rows.cursor;
+ allowed=false;ok("no release cannot schedule",step().status==="AUTHOR_WORK_RELEASE_REQUIRED"&&!cursor());allowed=true;
+ capacity=false;ok("budget hold does not consume cursor",step().status==="AUTHOR_WORK_BUDGET_DEFERRED"&&!cursor());capacity=true;
+ let r=step();ok("first work prioritizes pending without source write",r.phase==="PENDING"&&cursor().lastPending===K[0]&&r.childStatus==="AUTHOR_CANDIDATE_ADAPTER_REQUIRED");
+ r=step();ok("other turn traverses full queue",r.phase==="PENDING"&&cursor().last===K[0]);
+ step();r=step();ok("unresolved pending cannot starve admitted rows",r.phase==="ADMITTED"&&cursor().last===K[1]);
+ step();r=step();ok("round robin covers later admitted work",r.phase==="ADMITTED"&&cursor().last===K[2]);
+ step();step();ok("cursor wraps durably",cursor().last===K[0]);
+ active=false;ok("revoked storage fence blocks work",step().status==="AUTHOR_WORK_SCOPE_REQUIRED");active=true;
+ ok("different policy cannot adopt prior cursor",runV6WorkspaceAuthorWorkStep(S,io,H,H).status==="AUTHOR_WORK_JOURNAL_SCOPE_REVIEW");
  return out;
 }
