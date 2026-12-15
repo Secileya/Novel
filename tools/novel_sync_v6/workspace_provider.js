@@ -1023,8 +1023,9 @@ function createV6WorkspaceLogicalAuthorProbe(S,io,reader,claimFor,root,scopeCurr
  const C=S.canonical,eq=(a,b)=>C(a)===C(b);let cached=null;
  return (i,force=false)=>{
   if(!scopeCurrent(i)||!i?.drive?.logicalOriginal||io.current()!==true)return null;
-  const c=claimFor(i.drive.id),m=io.meta(i.drive.id,true),now=io.now(),pin=C([i.key,i.path,i.drive.id,i.drive.logicalOriginal,c?.previewRowSha256,root]);
-  if(!c||!m||!Number.isSafeInteger(now))return null;
+  const c=claimFor(i.drive.id),m=io.meta(i.drive.id,true),now=io.now();
+  if(!c||!m||!Number.isSafeInteger(now)||!/^[a-f0-9]{64}$/.test(i.key||"")||!/^[a-f0-9]{64}$/.test(c.previewRowSha256||"")){cached=null;return null;}
+  const pin=C([i.key,i.path,i.drive.id,i.drive.logicalOriginal,c.previewRowSha256,root]);
   if(force||!cached||cached.pin!==pin||now<cached.at||now-cached.at>15000){
    const full=v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,m.version,root);
    if(!full||!scopeCurrent(i)||io.current()!==true){cached=null;return null;}
@@ -1131,14 +1132,15 @@ function testV6WorkspaceAuthorBacking(S){
  const m=()=>({id:"original",name:"a",version,mime:"application/vnd.google-apps.document",parents:["legacy"],ownedByMe:true,shared:false,trashed:false,canDownload:true});
  const pi={now:()=>now,current:()=>active,meta:()=>m(),acl:()=>({complete:true,ownerOnly:aclNow,sha256:A}),derived:()=>false};
  const pr={folder:k=>{fullReads++;return {ancestrySha256:ancestry?(k==="legacy"?F:D):digest("changed")};},route:()=>({verified:true,sha256:R}),destinationAbsent:()=>absent};
- const probe=createV6WorkspaceLogicalAuthorProbe(S,pi,pr,()=>c,"novels",()=>active);
- ok("first logical source probe performs full ancestor walk",probe(intent)?.version==="1"&&fullReads===2);
- version="2";ok("cached topology never caches native version",probe(intent)?.version==="2"&&fullReads===2);
- aclNow=false;ok("live ACL change blocks even during topology cache",probe(intent)===null);aclNow=true;
- ok("cleared cache repeats full proof",probe(intent)?.version==="2"&&fullReads===4);
- ancestry=false;ok("forced mutation proof rejects ancestor drift",probe(intent,true)===null&&fullReads===6);ancestry=true;
- probe(intent);now+=15001;ok("expired topology proof independently walks again",probe(intent)?.version==="2"&&fullReads===10);
- absent=false;ok("destination collision always blocks cached read",probe(intent)===null);
+ const probe=createV6WorkspaceLogicalAuthorProbe(S,pi,pr,()=>c,"novels",()=>active),probeIntent={...intent,key:digest("operation")};
+ ok("missing operation key safely rejected",probe(intent)===null&&fullReads===0);
+ ok("first logical source probe performs full ancestor walk",probe(probeIntent)?.version==="1"&&fullReads===2);
+ version="2";ok("cached topology never caches native version",probe(probeIntent)?.version==="2"&&fullReads===2);
+ aclNow=false;ok("live ACL change blocks even during topology cache",probe(probeIntent)===null);aclNow=true;
+ ok("cleared cache repeats full proof",probe(probeIntent)?.version==="2"&&fullReads===4);
+ ancestry=false;ok("forced mutation proof rejects ancestor drift",probe(probeIntent,true)===null&&fullReads===6);ancestry=true;
+ probe(probeIntent);now+=15001;ok("expired topology proof independently walks again",probe(probeIntent)?.version==="2"&&fullReads===10);
+ absent=false;ok("destination collision always blocks cached read",probe(probeIntent)===null);
  return out;
 }
 
