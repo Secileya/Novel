@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1/W2/W3: phase execution authority, real local W5 tree CAS, deployment package identity; next real independent observers and gate inspectors",
-    "next": "U1/U2：3265完整CI通過。獨立W5/W6 phase grant與前置核驗、W6 Git衍生入口/來源樹隔離、W5整樹CAS持久交易與真實本地Git接收端回歸、三分片GAS部署讀回/REST enum已接。優先實作真實獨立observer與gate inspectors的owner側流程：已知相關project/principal封閉roster、實際project/trigger/process/state/backup讀回及120秒新鮮證據；不將getProjectTriggers誤用為跨專案證明，不擴runtime OAuth、不自動mint證據。接W4真實合成隔離（舊writer可繼續）、W5外部正式Git CAS授權/Drive血緣與保全遷移、W6 Drive直接閱讀與家庭全文/增量fingerprint及實際AI驗收；W7才發布main、一次原地部署，以三分片code+fileSet+canonical manifest+sourceCommit及七閘門核驗啟用。正式scheduled entrypoint保持硬拒絕；未決folder/通知需真實同scope，RAW無CAS/原生上傳血緣缺證/未知PENDING保持hold，研究版本化交換替代；4索引literal及675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不送真實作者資料至validation ref、不復工舊S3/auto02、不安裝中間版。"
+    "focus": "U1/U2 W1/W2/W3: real read-only observer transport and closed roster composition, independent Git provider readback; next actual preservation adapters and automated observer bridge",
+    "next": "U1/U2：3303完整CI通過。跨project REST原碼/部署/非終止process雙讀、owner側GET collector、當前project/principal trigger/state digest probe、封閉roster組合器及W5獨立Git整樹readback已實作；其雲端IO尚未授權執行。優先完成真實state/preservation inspector與可自動更新的獨立observer橋：依V3實際備份的NOVEL_SYNC_STATE_ID、NOVEL_V3_RUNTIME_ENABLED、NOVEL_REVERSE_MAPPINGS與reversePending/watch/candidates/errors/discovery，獨立版本穩定讀回、保全原件及待處理版本；另核對舊單向mirror與Full Delta各自state，不以一種schema推及其他writer。owner側專案清冊與各principal探針必須真實取得，不從Drive搜尋空結果或REST空process推停機；不得要求作者每120秒手動更新，需核可持續只讀credential/observer路線與撤銷行為，不新增runtime OAuth、不自行mint grant、不提前更改舊source/trigger。並行完成W4實際合成隔離、W6 Drive直接閱讀/家庭全文及RAW版本化保全替代，W5正式遠端CAS/Drive遷移及W6真實AI須在正確階段與授權後執行。W7正式main發布/一次原地部署/七閘門保持硬拒絕，真實容量、native上傳血緣、未知PENDING、4索引literal與675歷史相容尚待。保留三舊排程、Full Delta停用未獨立核實、不復舊S3/auto02、不送真實作者資料至validation ref、不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -5587,6 +5587,144 @@
             "One direct W5 test failed due key-order assertion and was fixed before commit; not counted as a pass."
           ],
           "next": "U1/U2：3265完整CI通過。獨立W5/W6 phase grant與前置核驗、W6 Git衍生入口/來源樹隔離、W5整樹CAS持久交易與真實本地Git接收端回歸、三分片GAS部署讀回/REST enum已接。優先實作真實獨立observer與gate inspectors的owner側流程：已知相關project/principal封閉roster、實際project/trigger/process/state/backup讀回及120秒新鮮證據；不將getProjectTriggers誤用為跨專案證明，不擴runtime OAuth、不自動mint證據。接W4真實合成隔離（舊writer可繼續）、W5外部正式Git CAS授權/Drive血緣與保全遷移、W6 Drive直接閱讀與家庭全文/增量fingerprint及實際AI驗收；W7才發布main、一次原地部署，以三分片code+fileSet+canonical manifest+sourceCommit及七閘門核驗啟用。正式scheduled entrypoint保持硬拒絕；未決folder/通知需真實同scope，RAW無CAS/原生上傳血緣缺證/未知PENDING保持hold，研究版本化交換替代；4索引literal及675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不送真實作者資料至validation ref、不復工舊S3/auto02、不安裝中間版。"
+        },
+        "workspaceOwnerObserverAndGitInspection": {
+          "date": "2026-12-15",
+          "source": "8c577a9a0bee594295be99d32f1fd430bf4b79e7",
+          "commits": [
+            "9a7fa6690aa4bf0a84068913ccfda5dd741717c7",
+            "194b90ad9567677cb174748d9b0e6874ce18dcac",
+            "3b847a6e9d2499fab21b8a33671c25850d6f1eb9",
+            "de750379a986f2fc090ba547f57fa2a3caa66aa1",
+            "e31f0cb8dea83afa85ad2146f38dbc94ae6f138d",
+            "ecef4418023d8347d4f76633873f5c34129f017e",
+            "bc34146c0ace98630c52e918658fffae1d75741f",
+            "8c577a9a0bee594295be99d32f1fd430bf4b79e7"
+          ],
+          "ci": {
+            "run": 49492373640,
+            "offlineJob": 152361926270,
+            "familyJob": 152361925733,
+            "offline": "success",
+            "familyChain": "success",
+            "modules": 70,
+            "integratedChecks": 3303,
+            "added": 38,
+            "packageTests": 22,
+            "ownerRestMockChecks": 8,
+            "packageSha256": "0a4d7d6c5cc399c245db86ca4ee65f2d684968357bee8d421b1f9c96a811363e",
+            "canonicalManifestSha256": "976897a5ae1a8f714b0b088f3ea4a042a5819703c5cfde71d273f3aa89a4ad9a",
+            "fileSetSha256": "f6c584dc625edaad7ea54baefef83ab7a91d4493209ea80f004a3632e841aa30",
+            "intermediate": {
+              "run": 49492112195,
+              "checks": 3293,
+              "offline": "success",
+              "familyChain": "success"
+            }
+          },
+          "implementation": {
+            "rest": {
+              "checks": 13,
+              "functions": [
+                "v6WorkspaceProjectObservation",
+                "novelV6WorkspaceObserveProject_"
+              ],
+              "scope": "Same bounded read-only request generator for GAS and owner Node: exact project source fingerprint, deployment roster, all nonterminal statuses incl paused/delayed/unknown/unspecified, full pagination twice, stable source/deployments, 120s, no raw secrets; returns explicitly partial evidence."
+            },
+            "ownerCLI": {
+              "path": "tools/novel_sync_v6/workspace_owner_observer.cjs",
+              "checks": 8,
+              "scope": "Explicit approved private roster and per-slot credential, fixed Google HTTPS GET only, no redirects, timeout/body bound, exact scope pin, output outside repo mode 0600, no grant or token output. Real fetch transport code exercised against mock HTTP responses only."
+            },
+            "principal": {
+              "checks": 15,
+              "functions": [
+                "v6WorkspacePrincipalObservation",
+                "novelV6WorkspacePrincipalObservation_",
+                "createV6WorkspaceWriterObserver"
+              ],
+              "scope": "Actual local ScriptApp/PropertiesService/effective-principal probe with two snapshots, digest-only properties, challenge, exact closed approved project/principal list, then external source/deployment/process reads and independent preservation inspector. No trigger writes; missing identity/probe/state/backup/active execution blocks. Actual remote principal and preservation adapters not yet supplied; no runtime OAuth expansion."
+            },
+            "w5Git": {
+              "checks": 10,
+              "localChecks": 14,
+              "scope": "Independent provider ref/commit/parent/tree recursive readback, exact pinned plan and preserved immutable archive paths, actual local Git receiver adapter used in persisted PENDING recovery and rollback tests. Explicit Git component only, not W5 or release gate."
+            },
+            "publication": "Minimum main publication audit now includes owner observer and migration planner/rehearsal/CAS/test sources."
+          },
+          "actualPrivateReadOnly": {
+            "driveScriptMimeSearch": {
+              "account": "approved workspace account",
+              "results": 0,
+              "qualification": "No usable standalone Apps Script project list from connector; not proof no projects or bound scripts."
+            },
+            "v3SourceBackup": {
+              "name": "V3_部署驗收版_Code.gs.txt",
+              "chars": 93005,
+              "lines": 1454,
+              "statePointer": "NOVEL_SYNC_STATE_ID",
+              "runtimeEnabled": "NOVEL_V3_RUNTIME_ENABLED",
+              "approvalMappings": "NOVEL_REVERSE_MAPPINGS",
+              "stateFields": [
+                "schema",
+                "repo",
+                "files",
+                "watch",
+                "reversePending",
+                "candidates",
+                "routes",
+                "errors",
+                "discovery"
+              ],
+              "qualification": "Actual backup read; not current installed source. Pause property checked before lock, so no stop/drain conclusion. Exact state.json name search returned zero; live state must be read from actual project pointer, not guessed by name. No private IDs, contents or credentials published."
+            },
+            "connectorAvailability": "Current connected tools and plugin discovery did not provide direct Apps Script project/process/trigger APIs. Existing Drive connector used read only."
+          },
+          "main": {
+            "pin": "39da7daf9371bdf774755b4751d2b4743ccab486",
+            "blobs": 5601,
+            "fullText": 5248,
+            "skipped": 0,
+            "delta": {
+              "from": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+              "added": 62,
+              "modified": 93,
+              "removed": 0,
+              "text": 155,
+              "anchorTargets": 37
+            },
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "documentsPatched": 8,
+            "historyHolds": 675,
+            "localCas": {
+              "manifestSha256": "4fe1d10b9352b06eccccdc914da042855026287aa69e34af6bf88ec82005691b",
+              "originalTree": "c7314e461304039b4060bb263756ee6a5b82d53d",
+              "candidateTree": "65010dac656eeb3fe801579d9e486a4126e8e1ad",
+              "rollbackTree": "c7314e461304039b4060bb263756ee6a5b82d53d",
+              "pushAttempts": 3
+            },
+            "family": {
+              "volumes": 29,
+              "index": 267,
+              "historicalVolumes": 5,
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "pendingGeneratedIndexLiterals": 4
+            }
+          },
+          "docs": [
+            "https://developers.google.com/apps-script/api/reference/rest/v1/processes/listScriptProcesses",
+            "https://developers.google.com/apps-script/api/reference/rest/v1/processes",
+            "https://developers.google.com/apps-script/api/reference/rest/v1/projects/deployments/list",
+            "https://developers.google.com/apps-script/reference/script/script-app#getProjectTriggers()"
+          ],
+          "limits": [
+            "No actual Apps Script REST OAuth token or remote principal probe available in this chat. No full observer or gate pass; automatic refresh/credential and actual legacy state/preservation inspectors still required.",
+            "No production novel/Drive writes, triggers, grants, deploy, or real author validation ref data; read-only Drive discovery only.",
+            "W4–W7 remain unpassed, MAIN_REQUIRED_SOURCE_PENDING and real capacity/latency unverified. No per-120-second manual user dependency accepted as final architecture."
+          ],
+          "next": "U1/U2：3303完整CI通過。跨project REST原碼/部署/非終止process雙讀、owner側GET collector、當前project/principal trigger/state digest probe、封閉roster組合器及W5獨立Git整樹readback已實作；其雲端IO尚未授權執行。優先完成真實state/preservation inspector與可自動更新的獨立observer橋：依V3實際備份的NOVEL_SYNC_STATE_ID、NOVEL_V3_RUNTIME_ENABLED、NOVEL_REVERSE_MAPPINGS與reversePending/watch/candidates/errors/discovery，獨立版本穩定讀回、保全原件及待處理版本；另核對舊單向mirror與Full Delta各自state，不以一種schema推及其他writer。owner側專案清冊與各principal探針必須真實取得，不從Drive搜尋空結果或REST空process推停機；不得要求作者每120秒手動更新，需核可持續只讀credential/observer路線與撤銷行為，不新增runtime OAuth、不自行mint grant、不提前更改舊source/trigger。並行完成W4實際合成隔離、W6 Drive直接閱讀/家庭全文及RAW版本化保全替代，W5正式遠端CAS/Drive遷移及W6真實AI須在正確階段與授權後執行。W7正式main發布/一次原地部署/七閘門保持硬拒絕，真實容量、native上傳血緣、未知PENDING、4索引literal與675歷史相容尚待。保留三舊排程、Full Delta停用未獨立核實、不復舊S3/auto02、不送真實作者資料至validation ref、不安裝中間版。"
         }
       }
     },
@@ -5787,7 +5925,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：3265完整CI通過。獨立W5/W6 phase grant與前置核驗、W6 Git衍生入口/來源樹隔離、W5整樹CAS持久交易與真實本地Git接收端回歸、三分片GAS部署讀回/REST enum已接。優先實作真實獨立observer與gate inspectors的owner側流程：已知相關project/principal封閉roster、實際project/trigger/process/state/backup讀回及120秒新鮮證據；不將getProjectTriggers誤用為跨專案證明，不擴runtime OAuth、不自動mint證據。接W4真實合成隔離（舊writer可繼續）、W5外部正式Git CAS授權/Drive血緣與保全遷移、W6 Drive直接閱讀與家庭全文/增量fingerprint及實際AI驗收；W7才發布main、一次原地部署，以三分片code+fileSet+canonical manifest+sourceCommit及七閘門核驗啟用。正式scheduled entrypoint保持硬拒絕；未決folder/通知需真實同scope，RAW無CAS/原生上傳血緣缺證/未知PENDING保持hold，研究版本化交換替代；4索引literal及675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不送真實作者資料至validation ref、不復工舊S3/auto02、不安裝中間版。",
+    "next": "U1/U2：3303完整CI通過。跨project REST原碼/部署/非終止process雙讀、owner側GET collector、當前project/principal trigger/state digest probe、封閉roster組合器及W5獨立Git整樹readback已實作；其雲端IO尚未授權執行。優先完成真實state/preservation inspector與可自動更新的獨立observer橋：依V3實際備份的NOVEL_SYNC_STATE_ID、NOVEL_V3_RUNTIME_ENABLED、NOVEL_REVERSE_MAPPINGS與reversePending/watch/candidates/errors/discovery，獨立版本穩定讀回、保全原件及待處理版本；另核對舊單向mirror與Full Delta各自state，不以一種schema推及其他writer。owner側專案清冊與各principal探針必須真實取得，不從Drive搜尋空結果或REST空process推停機；不得要求作者每120秒手動更新，需核可持續只讀credential/observer路線與撤銷行為，不新增runtime OAuth、不自行mint grant、不提前更改舊source/trigger。並行完成W4實際合成隔離、W6 Drive直接閱讀/家庭全文及RAW版本化保全替代，W5正式遠端CAS/Drive遷移及W6真實AI須在正確階段與授權後執行。W7正式main發布/一次原地部署/七閘門保持硬拒絕，真實容量、native上傳血緣、未知PENDING、4索引literal與675歷史相容尚待。保留三舊排程、Full Delta停用未獨立核實、不復舊S3/auto02、不送真實作者資料至validation ref、不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -6366,6 +6504,10 @@
       "workspacePhaseExecutionAndDeploymentIdentity": {
         "source": "9f9d5db31c0c9b2b39b8cb64f190a2efb20e1d55",
         "evidence": "handoff.stageEvidence.U1.workspacePhaseExecutionAndDeploymentIdentity"
+      },
+      "workspaceOwnerObserverAndGitInspection": {
+        "source": "8c577a9a0bee594295be99d32f1fd430bf4b79e7",
+        "evidence": "handoff.stageEvidence.U1.workspaceOwnerObserverAndGitInspection"
       }
     },
     "workPackages": [
