@@ -33,3 +33,5 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --run <private-scope-file>
 node tools/novel_sync_v6/workspace_owner_observer.cjs --run <private-scope-file> <another-new-private-attempt-dir> W4_STEP
 ```
 僅固定 allowlist 的 STATUS/W4_STEP，固定版本 devMode=false。每次指令先驗 scope 與部署並保存 pending.json，再送出一個請求；完成後重驗部署並保存安全摘要 result.json。REMOTE_EXECUTION_UNCERTAIN_STOP、未完成、異常 response、前後部署不符或只有 pending.json 時停下，以既有 status/獨立程序與私有journal檢查，不能重送不確定操作。兩個 token 不寫入檔案；scope/receipts 僅本機 repo 外的私人位置。這是 owner 客戶端限制，不是 Google 端的逐函式 OAuth sandbox；具腳本執行權的 token 仍有較廣權限，因此不得外借。這一工具未直接為 ChatGPT/Gemini 取得 OAuth 或執行連線，且不取代 W4 的獨立收據、W5/W6/W7 及正式授權。
+
+同一 owner 本機新增跨程序 W4 interlock：固定 `~/.novel-v6-remote/W4_<scriptId SHA256>.pending.json`，不同 scope 檔／deployment／attempt-dir 仍使用同一 project key。只有已讀回、已保存確定成功 response 才釋放；不確定、程序崩潰、收據寫入失敗皆保留 interlock。STATUS 不受其阻擋。若出現 OBSERVER_REMOTE_PREVIOUS_W4_PENDING，應由 owner 以 STATUS、實際程序讀回及原始 private journal 完成獨立調查，確定沒有在途操作及未保全結果後另行審核解除；工具不自動刪除或逾時釋放。此為同一本機 owner home 內的安全互鎖，不能阻止其他電腦或直接編輯器執行；實際操作仍須遵守唯一 owner 執行窗口。 
