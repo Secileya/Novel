@@ -13,6 +13,15 @@
 
 **RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 最新完整驗證候選 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
 
+**唯一下一動作：** 作者暫不安裝。原地logical拓撲proof回歸失敗已修正，3602 offline與遠端owner-only API executable本機client/候選MYSELF manifest/原地回退測試步已通過，最新完整CI待核。繼續非雲端AI自主可用路徑（不外借高權限token）、容量及完整logical provider、W5/W6工程。遠端client未實際連線，不擴scope、不建公開webapp、不自動部署、不安裝中間版。
+
+### 本批私人遠端執行候選與效能回歸修正
+- 上輪最新CI 49539694192 offline failed: workspaceProvider unsupported checkpoint value。缺失 operation key 的 fixture 及未先驗 claim 即 canonical undefined 已修正 `244756f2416a22729a9b309dac69934914a03a7b`；新缺key拒絕測試，3602 offline成功（49541098145，family被後續提交取消）。
+- `workspace_owner_observer.cjs` 增本機 `--plan-run`／`--run`：精確candidate包、明確owner本機授權、固定project/deployment/version/code/file-set、MYSELF、固定STATUS/W4_STEP、devMode=false，獨立read-only observer與execution OAuth，durable pending/result收據，執行後重驗版本、失聯/未完成不重送、無原始錯誤/token輸出。官方scripts.run使用deploymentId，需共用standard Cloud project與全既有script scopes OAuth；MYSELF是部署者限制，不是Google逐函式scope sandbox。本機client未等於AI直連，禁止外借token。
+- `build.cjs` current candidate及W7 overlay用ownerExecutable=true，manifest僅加executionApi.access=MYSELF，歷史build default不改；`upgrade_isolated.cjs`精確允許該新增（所有其他欄位/scopes不變）、備份及回退，拒絕公開執行manifest；不建立deployment或trigger。指南 `ce68f3d9edda302cf2cffdc9671942e6f0fd2d3b`。
+- 實際CI [49541532861](https://github.com/Secileya/Novel/actions/runs/49541532861) source `4c6a96331c61b0fa77346fbc2b1363937ddf848f`：log顯示3602整合/22 package、8 observer/9 refresh/10 remote、25 upgrade測試步通過，job因指南commit取消，非完整雙CI；code SHA256 `e67a4d7cfcfa0f5fc26c225f586dc885e588beb24856edbbb7b60eabd2c3cb68`。最新CI待核實，上一完整雙CI仍3594。台帳 `52033efbfae19fa6acee937d9bddb507eed00a93`。無正式小說、Drive、部署、grant、trigger變更。
+
+### 前批下一動作（歷史）
 **唯一下一動作：** 依作者要求暫不安裝。W1 原地既有雙邊共同基線之同ID native D2G/G2D更新已接原交易／CAS／archive與release fence，3594完整CI通過；最新短時拓撲proof與mutation強制重驗待CI。繼續完成非雲端遠端橋接、容量與完整provider回歸、W5/W6可執行工程；不以隔離或mock當正式驗收，不自動mint grant，待工程齊備再一次停用原地部署。
 
 ### 本批正式原地原件雙向更新候選（仍未啟用）
