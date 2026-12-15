@@ -409,7 +409,7 @@ function v6WorkspaceW4LiteralRecoveryStep(io,requirePreview=false){
 function novelV6WorkspaceOwnerW4Step(){
  const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR",writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],S=NovelV5Store;
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>(b&255).toString(16).padStart(2,"0")).join("");
- const idle=()=>!novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+ const idle=()=>!novelV5ActiveBudget_&&novelV6WorkspaceLocalPauseCurrent_(p,true);
  function pin(){
   try{
    const raw=keys.map(k=>p.getProperty(k));if(raw.some(x=>!x)||!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return null;
