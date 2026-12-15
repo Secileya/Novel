@@ -365,6 +365,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLegacyPreservationBatch(NovelV5Store));
  out.push(...testV6WorkspaceLegacyCaptureStep(NovelV5Store));
  out.push(...testV6WorkspaceLegacyNativeStep(NovelV5Store));
+ out.push(...testV6WorkspaceLegacyNativeProvider(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -2090,6 +2091,77 @@ function runV6WorkspaceLegacyNativeStep(S,io,census,plan){
   next.chainSha256=io.digest(C([row.chainSha256,task.kind,task.kind==="COPY"?next.copy:io.digest(C(result.receipt))]));
   return summary("LEGACY_NATIVE_TASK_CAPTURED",save(next,false));
  });
+}
+
+
+// Adapter for the existing actual native engines. All nested journals use
+// the already-held outer lock. Exact source pin is enforced again at every
+// dispatch, and engine writes can target only its bound private destination.
+function v6WorkspaceLegacyNativeProvider(S,io,b,copyJournal,evidenceJournal,engines){
+ const C=S.canonical;
+ function baseReceipts(target,pin,current){
+  if(C(target)!==C(b.evidence)||!current())return null;
+  return evidenceJournal.lock(()=>{
+   const keys=["STRUCTURE","REVISION_INDEX"].map(k=>v6NativeEvidenceKey(io.digestText,target,pin.sourceId,pin.sourceVersion,k)),r=evidenceJournal.getMany(keys);
+   return current()?{structure:r[0],index:r[1]}:null;
+  });
+ }
+ function nativeTask(bind,pin,task,current){
+  if(C(bind)!==C(b)||!current())throw Error("LEGACY_NATIVE_PROVIDER_SCOPE");
+  const target=task.kind==="COPY"?b.native:b.evidence,allowed=x=>C(x)===C(target)&&current()===true&&io.checkBinding(target)===true;
+  const source=k=>k===pin.sourceId&&current()===true?{privateApproved:true,revision:1,sourceParentId:pin.sourceParentId}:null;
+  const scoped={...io,checkBinding:allowed,control:source,allocateId:x=>{if(!allowed(x===undefined?target:x))throw Error("LEGACY_NATIVE_PROVIDER_SCOPE");return io.allocateId(target);},createPrivate:(j,bytes,x)=>{if(!allowed(x)||j.sourceId!==pin.sourceId||j.sourceVersion!==pin.sourceVersion)throw Error("LEGACY_NATIVE_PROVIDER_SCOPE");return io.createPrivate(j,bytes,target);}};
+  const job={sourceId:pin.sourceId,sourceVersion:pin.sourceVersion,...(task.kind==="COPY"?{}:{kind:task.kind,...(task.locator?{locator:task.locator}:{}),...(task.revisionId?{revisionId:task.revisionId}:{})})};
+  const wrap=j=>({...j,put:(k,v)=>{if(!allowed(target)||v.sourceId!==pin.sourceId||v.sourceVersion!==pin.sourceVersion)throw Error("LEGACY_NATIVE_PROVIDER_SCOPE");j.put(k,v);}});
+  if(!allowed(target))throw Error("LEGACY_NATIVE_PROVIDER_SCOPE");
+  return task.kind==="COPY"?engines.copy(target,scoped,wrap(copyJournal),job):engines.evidence(target,scoped,wrap(evidenceJournal),job);
+ }
+ return {baseReceipts,nativeTask};
+}
+// GAS internal paused candidate; no public entry point or new OAuth scopes.
+// An existing separately sealed bulk approval and initialized journals are
+// required. No automatic grant creation, legacy source mutation or schedule.
+function novelV6WorkspaceLegacyNativeStep_(census,plan){
+ const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,sourceWrites:0,gatePassed:false,releaseAuthorized:false});
+ if(novelV5ActiveBudget_||!raw.every(Boolean)||!plan)return out("LEGACY_NATIVE_SETUP_REQUIRED");
+ try{
+  const S=NovelV5Store,C=S.canonical,[cfg,inv,setup,g]=raw.map(x=>JSON.parse(x)),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),b=validateV6NativeBindings(cfg,inv,[],writer);
+  const {seal,...body}=g;
+  if(cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||setup.schema!==1||setup.next!==4||C(setup.bindings)!==C(b)||C(plan.bindings)!==C(b)||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","planSeal","bindingsSha256"].sort())||g.schema!==1||g.kind!=="WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1"||g.ownerApproved!==true||g.writerId!==writer||g.planSeal!==plan.seal||g.bindingsSha256!==digest(C(b))||seal!==digest(C(body)))return out("LEGACY_NATIVE_SCOPE_REQUIRED");
+  const deny=new Set(v6RuntimeExcludedIds(cfg.bindings,inv,p));
+  if(!Array.isArray(census?.objects)||!Array.isArray(plan.sourceParentIds)||census.objects.some(x=>deny.has(x.id))||plan.sourceParentIds.some(x=>deny.has(x)))return out("LEGACY_NATIVE_SCOPE_REQUIRED");
+  const retry="NOVEL_V6_LEGACY_NATIVE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p));
+  const plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
+  let held=false;
+  const configCurrent=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  const folderCurrent=()=>held&&configCurrent()&&[b.native,b.evidence].every(x=>plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId}))&&configCurrent();
+  const storage=x=>{const base=novelV5PrivateIO_(x.journalFolderId,writer);return {...base,lock:f=>{if(!held)throw Error("LEGACY_NATIVE_LOCK");return f();},setHead:(k,v)=>{if(!folderCurrent())throw Error("LEGACY_NATIVE_REVOKED");base.setHead(k,v);}};};
+  const nstore=storage(b.native),estore=storage(b.evidence),nj=buildV6NativeJournal(S,nstore,b.native),ej=buildV6NativeEvidenceJournal(S,estore,b.evidence);
+  const io={...plain,digest,current:configCurrent,scopeCurrent:x=>x.seal===g.planSeal&&digest(C(x.bindings))===g.bindingsSha256,storage:estore,checkBinding:x=>held&&configCurrent()&&[b.native,b.evidence].some(z=>C(z)===C(x))&&plain.checkBinding(x),lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("LEGACY_NATIVE_BUSY");held=true;try{return folderCurrent()?fn():out("LEGACY_NATIVE_SCOPE_REQUIRED");}finally{held=false;l.releaseLock();}}};
+  Object.assign(io,v6WorkspaceLegacyNativeProvider(S,io,b,nj,ej,{copy:(x,z,j,job)=>novelV6NativePreserve_(x,z,j,budget,job),evidence:(x,z,j,job)=>novelV6NativeEvidence_(x,z,j,budget,job)}));
+  novelV5ActiveBudget_=budget;
+  try{return runV6WorkspaceLegacyNativeStep(S,io,census,plan);}finally{novelV5ActiveBudget_=null;}
+ }catch(e){return out(e?.v5Deferred?"LEGACY_NATIVE_DEFERRED":"LEGACY_NATIVE_REVIEW");}
+}
+function testV6WorkspaceLegacyNativeProvider(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)};
+ const bind=(folderId,journalFolderId)=>({writerId:"writer",rootId:"root",folderId,journalFolderId,scope:"PRIVATE_ISOLATED",approved:true,allowInitialize:false,maxBytes:1024}),b={native:bind("copyFolder","copyJournal"),evidence:bind("evidenceFolder","evidenceJournal")},pin={sourceId:"doc",sourceVersion:"9",sourceParentId:"src"};
+ let live=true,puts=0,writes=0,reads=0;
+ const journal={lock:f=>f(),getMany:k=>{reads++;return k.map(x=>null);},put:()=>{puts++;}};
+ const io={digestText:digest,checkBinding:x=>live&&[b.native,b.evidence].some(z=>C(z)===C(x)),allocateId:()=>"new",createPrivate:()=>{writes++;}};
+ const p=v6WorkspaceLegacyNativeProvider(S,io,b,journal,journal,{copy:(target,scoped,j,job)=>{
+  if(C(target)!==C(b.native)||!scoped.checkBinding(target)||scoped.checkBinding(b.evidence)||scoped.control("foreign",target)!==null||scoped.control("doc",target)?.sourceParentId!=="src"||job.sourceVersion!=="9")throw Error("adapter scope");
+  j.put("key",job);return {kind:"COPY"};
+ },evidence:(target,scoped,j,job)=>{
+  if(C(target)!==C(b.evidence)||job.revisionId!=="revisionABC"||!scoped.checkBinding(target))throw Error("adapter evidence");
+  if(!fails(()=>scoped.createPrivate({...job,sourceId:"foreign"},[],target))||!fails(()=>scoped.createPrivate(job,[],b.native)))throw Error("adapter destination");
+  scoped.createPrivate(job,[1],target);j.put("key",job);return {kind:"REVISION_DOCX"};
+ }});
+ ok("native adapter pins source and exact copy destination",p.nativeTask(b,pin,{kind:"COPY"},()=>live).kind==="COPY"&&puts===1);
+ ok("evidence adapter confines revision and backup writes",p.nativeTask(b,pin,{kind:"REVISION_DOCX",revisionId:"revisionABC"},()=>live).kind==="REVISION_DOCX"&&writes===1&&puts===2);
+ ok("base receipt reader only uses bound evidence journal",p.baseReceipts(b.native,pin,()=>live)===null&&p.baseReceipts(b.evidence,pin,()=>live).structure===null&&reads===1);
+ live=false;ok("revocation prevents native dispatch and receipt reads",fails(()=>p.nativeTask(b,pin,{kind:"COPY"},()=>live))&&p.baseReceipts(b.evidence,pin,()=>live)===null&&puts===2);
+ return out;
 }
 
 function testV6WorkspaceLegacyNativeStep(S){
