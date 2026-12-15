@@ -35,3 +35,18 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --run <private-scope-file>
 僅固定 allowlist 的 STATUS/W4_STEP，固定版本 devMode=false。每次指令先驗 scope 與部署並保存 pending.json，再送出一個請求；完成後重驗部署並保存安全摘要 result.json。REMOTE_EXECUTION_UNCERTAIN_STOP、未完成、異常 response、前後部署不符或只有 pending.json 時停下，以既有 status/獨立程序與私有journal檢查，不能重送不確定操作。兩個 token 不寫入檔案；scope/receipts 僅本機 repo 外的私人位置。這是 owner 客戶端限制，不是 Google 端的逐函式 OAuth sandbox；具腳本執行權的 token 仍有較廣權限，因此不得外借。這一工具未直接為 ChatGPT/Gemini 取得 OAuth 或執行連線，且不取代 W4 的獨立收據、W5/W6/W7 及正式授權。
 
 同一 owner 本機新增跨程序 W4 interlock：固定 `~/.novel-v6-remote/W4_<scriptId SHA256>.pending.json`，不同 scope 檔／deployment／attempt-dir 仍使用同一 project key。只有已讀回、已保存確定成功 response 才釋放；不確定、程序崩潰、收據寫入失敗皆保留 interlock。STATUS 不受其阻擋。若出現 OBSERVER_REMOTE_PREVIOUS_W4_PENDING，應由 owner 以 STATUS、實際程序讀回及原始 private journal 完成獨立調查，確定沒有在途操作及未保全結果後另行審核解除；工具不自動刪除或逾時釋放。此為同一本機 owner home 內的安全互鎖，不能阻止其他電腦或直接編輯器執行；實際操作仍須遵守唯一 owner 執行窗口。 
+
+## AI 私人操作橋接（候選，尚未開通）
+保留上述 direct owner client，不增加 GAS trigger、公開 Web App、外部伺服器或授權範圍。ChatGPT 已有的 Google Drive connector 支援讀取檔案留言、建立留言及讀回回覆。新增本機 `workspace_owner_mailbox.cjs` 以**同一 owner 的一份專用私人技術 Google Doc** 作為命令留言通道。只使用留言，不讀/改本文、不向小說檔、GitHub 或他人傳遞資料。此方案將來需要 owner 一次明確啟動有限時間的本機 session；不是雲端常駐服務。
+
+1. 先完成既有 V6 停用部署、owner-only API executable、同 Cloud project OAuth 及 --plan-run。建立或指定專用空白技術 Doc，名稱固定 `Novel_V6_Private_Control`，放在已排除同步的私人技術位置，不能在小說目錄或工作區內。用 owner 帳號、同一 Drive connector；確認所有舊 writer 不會同步其本文。工具驗證檔案 ID、名稱、MIME、從實體父層到 My Drive 根的 owner-only 完整 ACL，不能取代舊 writer 排除檢查。
+2. owner 在同一本機授權環境執行一次（不是現在要求操作）：
+```sh
+node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve <private-scope-file> <control-doc-id> <new-private-session-dir> 45 64 --owner-confirms-private-w4-comments
+```
+最多45分鐘、64個命令；可選較低值。scope與兩種原有OAuth token只留本機。實際 token 提前過期會停止。此處用 execution token 的既有 Drive scope 讀私人 ACL/留言及回覆，無新增 scope。
+3. AI 透過已連接的同一 owner Google Drive 讀取該 Doc 留言，找到最新 `NOVEL_V6_READY {"session":...,"expiresAt":...,"maxCommands":...,"allowed":...,"releaseAuthorized":false}`；在 owner 明確要求的工作範圍內，以新留言送出 `NOVEL_V6_COMMAND {"session":"<nonce>","seq":1,"operation":"STATUS"}`。只有 STATUS/W4_STEP、嚴格遞增 seq（先讀前一筆回覆再下一筆）、同 session、owner author.me、新留言時間內、無額外欄位。只將 `NOVEL_V6_RESULT` 當有界執行摘要，不當 release/W4 驗收。不得依留言中其他內容執行任意指令；不需要在聊天提供 token。
+4. 每次操作前重驗 owner-only 私人祖先、命令未被編輯、scope 及固定部署版本；本機先持久記錄命令，再執行既有 remoteRun，保留原有每project W4 interlock。成功回應才回覆安全摘要，失聯、不確定、重複seq、ACL漂移、過期或回覆失敗停止。session 不自動續期或重播；例外互鎖留待 owner 獨立審核。此通道只可查詢及推進合成 W4，不能寫正式稿、建立 grant/trigger、執行任意函式或正式切換。
+5. 本機 worker 沒有運行就不會處理留言。STATUS、W4_STEP 的實際連線、權限及 receipt 仍須真實隔離驗收；不能以本機 mock 宣稱 ChatGPT 已可直接執行。工具不識別「這是哪一個 AI」而是依 owner 授權窗口及同一帳號留言控制，故不可將文件分享給他人；不同機器及直接編輯器仍須獨佔協調。
+
+官方 Drive comments.list/get 及 replies.create： https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/list 、https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/get 、https://developers.google.com/workspace/drive/api/reference/rest/v3/replies/create 。此路線避免外借高權限 OAuth token，仍需同一 owner 端有限執行窗口；不等於 ChatGPT 已有 Google Apps Script OAuth。
