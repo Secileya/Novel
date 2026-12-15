@@ -458,7 +458,8 @@ function v6WorkspaceAuthorReleaseCurrent(S,io,i){
  // The receipt validators must inspect actual evidence, not merely trust
  // the flags in this document. A missing receipt or adapter holds.
  const gates=["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"];
- if(!e.receipts||gates.some(k=>!H(e.receipts[k])||io.verifyReleaseReceipt?.(k,e.receipts[k],g)!==true))return false;
+ if(!e.receipts||gates.some(k=>!H(e.receipts[k])))return false;
+ if(typeof io.verifyReleaseReceipts==="function"){if(io.verifyReleaseReceipts(e.receipts,g)!==true)return false;}else if(gates.some(k=>io.verifyReleaseReceipt?.(k,e.receipts[k],g)!==true))return false;
  const live=io.liveReleaseState?.(g);
  return !!live&&live.releaseSeal===g.seal&&live.writerId===i.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===1&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&io.releaseGrantCurrent(g)===true;
 }
@@ -476,6 +477,16 @@ function testV6WorkspaceAuthorReleaseCurrent(S){
  live.activeWorkspaceWriters=2;ok("second active writer blocks runtime",!check());live.activeWorkspaceWriters=1;
  live.sourceSha256="c".repeat(64);ok("deployed source drift blocks runtime",!check());live.sourceSha256=H;
  e.activation.legacy.inflight=1;grant();ok("sealed but undrained activation cannot authorize",!check());e.activation.legacy.inflight=0;grant();
+ let now=1000,checks=0;
+ const base=io.verifyReleaseReceipt;io.verifyReleaseReceipt=k=>{checks++;return base(k);};io.now=()=>now;
+ const session=createV6WorkspaceOperationReleaseSession(S,io,i,"new");
+ ok("session must first independently verify",!session.current(i)&&session.verify(i)&&checks===7);
+ ok("bounded reads reuse only exact current authority",Array.from({length:40},()=>session.current(i)).every(Boolean)&&checks===7);
+ revoked=true;ok("read session immediately observes grant revocation",!session.current(i));revoked=false;
+ now+=60001;ok("read session expires",!session.current(i));
+ ok("mutation rechecks every gate",session.verify(i)&&checks===14);
+ denied="W6_AI_READING";ok("failed fresh mutation release invalidates session",!session.verify(i)&&!session.current(i));denied="";
+ ok("wrong operation cannot inherit release session",!session.verify({...i,writerId:"other"}));
  e.receipts.W4_ISOLATED_CLOUD="c".repeat(64);ok("changed receipt invalidates seal",!check());
  return a;
 }
