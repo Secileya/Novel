@@ -351,6 +351,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceAuthorProviders(NovelV5Store));
  out.push(...testV6WorkspaceAuthorTransport(NovelV5Store));
  out.push(...testV6WorkspaceAuthorBacking(NovelV5Store));
+ out.push(...testV6WorkspaceAuthorNativeArchive(NovelV5Store));
  return out;
 }
 
@@ -717,6 +718,13 @@ function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin){
   // Service construction occurs only under the same locked journal and
   // independent release checks. Injected fixtures retain the old adapter.
   if(typeof io.authorTransport==="function")Object.assign(shared,io.authorTransport(S,shared,i,b));
+  if(i.profile!=="RAW_BYTES"&&i.drive.state==="PRESENT"&&typeof io.authorNativeArchive==="function"){
+   Object.assign(shared,io.authorNativeArchive(S,shared,i,b,()=>journal.read(rowKey)));
+   if(row.phase==="ADMITTED"){
+    const preparation=shared.prepareNative();
+    if(preparation.status!=="AUTHOR_NATIVE_ARCHIVE_READY")return {...preparation,productionWritesAuthorized:false,publicationAuthorized:false};
+   }
+  }
   const versions=createV6WorkspacePrivateVersions(S,io.privateVersions.io,io.privateVersions.binding,journal.versionReceipts(i));
   const preservation=createV6WorkspaceAuthorPreservation(S,shared,versions);
   const provider=i.route==="MAIN_GIT_WRITE_CANDIDATE"?createV6WorkspaceMainGitProvider(S,{...shared.gitWriter,readDrive:shared.readDrive,readGit:shared.readGit,scopeCurrent,releaseCurrent,pendingCurrent,digest:io.digest,hash:io.digestBytes}):createV6WorkspaceAuthorDriveProvider(S,shared,i,b);
@@ -929,7 +937,8 @@ function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
   return {complete:false,items};
  }
  const backing=createV6WorkspaceAuthorBacking(S,{current,held:authority.held,privateIO,storage,digest,digestBytes,list,derived:(k,m)=>typeof authority.derived==="function"?authority.derived(k,m):true},b);
- return {...authority,...backing,digest,digestBytes,readApproved,scopeCurrent,authorBinding:b,authorTransport:(S,x,i,b)=>novelV6WorkspaceAuthorTransport_(S,x,i,b,budget)};
+ return {...authority,...backing,digest,digestBytes,readApproved,scopeCurrent,authorBinding:b,authorTransport:(S,x,i,b)=>novelV6WorkspaceAuthorTransport_(S,x,i,b,budget),
+  authorNativeArchive:(S,x,i,b,row)=>novelV6WorkspaceAuthorNativeArchive_(S,x,i,b,row,cfg,inventory,budget,current)};
 }
 function testV6WorkspaceAuthorBacking(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}};
@@ -952,5 +961,81 @@ function testV6WorkspaceAuthorBacking(S){
  ok("GAS binding uses current transfer and policy pin",v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,"writer",policy,excluded));
  ok("old mirror cannot substitute actual archive",!v6WorkspaceAuthorGasBindingValid(S,digest,{...b,versions:{...b.versions,folderId:"mirror"}},cfg,"writer",policy,excluded));
  ok("new private policy or exclusion cannot inherit scope",!v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,"writer",{...policy,defaultNativeExtension:"txt"},excluded)&&!v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,"writer",policy,[...excluded,"new-control"]));
+ return out;
+}
+
+/* One existing native preservation task per invocation. Historical readback
+ * requires the old digest in the same author journal, not live source bytes. */
+function createV6WorkspaceAuthorNativeArchive(S,io,i,row){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>/^[a-f0-9]{64}$/.test(x||""),spec={path:i.path,profile:i.profile,mime:i.mime},clean=v6WorkspaceCleanObservation;
+ const hold=status=>({status,sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
+ const live=()=>io.current(i)===true&&row()?.intent?.key===i.key&&eq(row().intent,i)&&i.drive.state==="PRESENT"&&["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(i.profile);
+ function currentSource(){
+  if(!live())return false;const d=io.readDrive(i),g=io.readGit(i);
+  return eq(clean(d),i.drive)&&eq(clean(g),i.git)&&io.digestBytes(d.bytes)===i.drive.contentSha256&&(g.state==="ABSENT"||io.digestBytes(g.bytes)===i.git.contentSha256)&&live();
+ }
+ const uploadSafe=w=>w?.verified===true&&w.coverage?.renderedImages===0&&w.coverage?.originalUploadDisposition==="NO_IMAGE_LOCATORS_OBSERVED";
+ function witness(sp,d){
+  if(!eq(sp,spec)||!eq(d,i.drive)||!live()||!["ADMITTED","PREPARED","PENDING"].includes(row().phase)||!currentSource())return null;
+  const w=io.witness.verify(spec,i.drive);
+  return uploadSafe(w)&&w.fresh?.()===true&&live()?w:null;
+ }
+ function prepareNative(){
+  if(!live()||row().phase!=="ADMITTED"||!currentSource())return hold("AUTHOR_NATIVE_SOURCE_REVIEW");
+  const z=io.prepareOne(i.drive);
+  if(z?.status!=="WORKSPACE_FIXTURE_READY_TO_EXCHANGE")return hold(z?.status==="WORKSPACE_FIXTURE_PREPARATION_STEP"?"AUTHOR_NATIVE_PREPARATION_STEP":"AUTHOR_NATIVE_PREPARATION_REVIEW");
+  return witness(spec,i.drive)?hold("AUTHOR_NATIVE_ARCHIVE_READY"):hold("AUTHOR_NATIVE_ARCHIVE_OR_UPLOAD_REVIEW");
+ }
+ function verifyArchivedNative(j){
+  if(!eq(j,i)||!live()||!["PREPARED","PENDING","READBACK"].includes(row().phase))return null;
+  const expected=row().preservation?.nativeEvidenceSha256;
+  if(!H(expected))return null;
+  const w=io.witness.verifyArchived(spec,i.drive,expected);
+  return uploadSafe(w)&&w.archived===true&&w.liveSourceVerified===false&&w.evidenceSha256===expected&&w.fresh?.()===true&&live()?w:null;
+ }
+ return {prepareNative,nativePreservationWitness:witness,verifyArchivedNative};
+}
+function novelV6WorkspaceAuthorNativeArchive_(S,io,i,b,row,cfg,inventory,budget,current){
+ const C=S.canonical,eq=(a,z)=>C(a)===C(z),p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),setupRaw=p.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS"),setup=JSON.parse(setupRaw||"null");
+ const bindings=validateV6NativeBindings(cfg,inventory,[],writer),n=bindings.native,e=bindings.evidence,t=cfg.bindings.transfer;
+ const live=()=>current()===true&&io.current(i)===true&&p.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS")===setupRaw&&setup?.schema===1&&setup.next===4&&eq(setup.bindings,bindings)&&row()?.intent?.key===i.key;
+ const ids=[n.folderId,n.journalFolderId,e.folderId,e.journalFolderId,t.folderId,t.journalFolderId];
+ if(!live()||!ids.every(k=>b.excludedIds.includes(k))||new Set(ids).size!==6||ids.some(k=>[b.workspaceRoot.myDriveId,b.workspaceRoot.workspaceId,b.rootId].includes(k)))throw Error("AUTHOR_NATIVE_BINDINGS");
+ const plain=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget);
+ const checkBinding=x=>live()&&[n,e,t].some(y=>eq(x,y))&&plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId});
+ const store=x=>{
+  if(!checkBinding(x))throw Error("AUTHOR_NATIVE_PRIVATE_BINDING");
+  const st=novelV5PrivateIO_(x.journalFolderId,writer);
+  return {...st,lock:fn=>{if(!checkBinding(x))throw Error("AUTHOR_NATIVE_PRIVATE_FENCE");return fn();},put:(k,v)=>{if(!checkBinding(x)||row()?.phase!=="ADMITTED")throw Error("AUTHOR_NATIVE_PREPARATION_PHASE");return st.put(k,v);},setHead:(k,v)=>{if(!checkBinding(x)||row()?.phase!=="ADMITTED")throw Error("AUTHOR_NATIVE_PREPARATION_PHASE");st.setHead(k,v);},get:k=>{if(!live()||!plain.privateOwnerOnly(k))throw Error("AUTHOR_NATIVE_CHECKPOINT_ACL");return st.get(k);}};
+ };
+ const ns=store(n),es=store(e),ts=store(t),nj=buildV6NativeJournal(S,ns,n),ej=buildV6NativeEvidenceJournal(S,es,e),tj=buildV6TransferJournal(S,ts,t);
+ const sourceCurrent=(source,spec)=>live()&&eq(source,i.drive)&&spec.path===i.path&&spec.profile===i.profile&&eq(v6WorkspaceCleanObservation(io.readDrive(i)),i.drive);
+ const control={read:(k,target)=>k===i.drive.id&&row()?.phase==="ADMITTED"&&checkBinding(target)&&sourceCurrent(i.drive,{path:i.path,profile:i.profile})?{privateApproved:true,unclassifiedPrivateApproved:true,revision:1,sourceParentId:i.drive.parentId}:null};
+ const privateIO=novelV6GasPrivateIO_(control,nj,budget),transferIO=novelV6GasPrivateIO_(control,tj,budget);
+ function privateDocument(k,proof){
+  if(!live()||!checkBinding(n)||proof.sourceId!==i.drive.id||proof.sourceVersion!==i.drive.version||proof.folderId!==n.folderId||proof.writerId!==writer||!/^[A-Za-z0-9_-]{1,180}$/.test(k)||k===i.drive.id)throw Error("AUTHOR_NATIVE_COPY_SCOPE");
+  const exact=m=>m?.id===k&&m.version===proof.copyVersion&&m.mime==="application/vnd.google-apps.document"&&m.name==="V6_NATIVE_"+proof.key&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&eq(m.parents,[n.folderId])&&m.appProperties?.novelV6Writer===writer&&m.appProperties?.novelV6Native===proof.key&&plain.privateOwnerOnly(k);
+  if(!exact(plain.meta(k)))throw Error("AUTHOR_NATIVE_COPY_IDENTITY");
+  const r=budget.call("fetch",()=>{if(!live())throw Error("AUTHOR_NATIVE_COPY_SCOPE");return UrlFetchApp.fetch("https://docs.googleapis.com/v1/documents/"+encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE",{method:"get",headers:{Authorization:"Bearer "+ScriptApp.getOAuthToken()},followRedirects:false,muteHttpExceptions:true});});
+  budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200||r.getContent().length>8*1024*1024||!exact(plain.meta(k))||!live())throw Error("AUTHOR_NATIVE_COPY_READBACK");
+  const doc=JSON.parse(r.getContentText());if(doc.documentId!==k)throw Error("AUTHOR_NATIVE_COPY_IDENTITY");return doc;
+ }
+ const witness=createV6WorkspaceNativeWitness(S,{...plain,held:live,ownerOnly:plain.privateOwnerOnly,checkBinding,document:k=>{if(k!==i.drive.id||!sourceCurrent(i.drive,{path:i.path,profile:i.profile}))throw Error("AUTHOR_NATIVE_SOURCE_SCOPE");return io.docsWriter.document(k);},privateDocument,current:sourceCurrent,archiveCurrent:(source,spec)=>live()&&eq(source,i.drive)&&spec.path===i.path&&spec.profile===i.profile&&["PREPARED","PENDING","READBACK"].includes(row().phase),readDrive:()=>io.readDrive(i),nativeStorage:ns,evidenceStorage:es,transferStorage:ts}, {native:n,evidence:e,transfer:t});
+ return createV6WorkspaceAuthorNativeArchive(S,{current:io.current,readDrive:io.readDrive,readGit:io.readGit,digestBytes:io.digestBytes,witness,prepareOne:d=>v6WorkspaceNativePreparationStep({digestText:io.digest,privateIO,transferIO,n,e,t,nj,ej,tj,budget,out:status=>({status}),captureImages:true},d)},i,row);
+}
+function testV6WorkspaceAuthorNativeArchive(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),K="b".repeat(64),path="小說/P/a.md",profile="DOC_MARKDOWN_V1",spec={path,profile,mime:"text/markdown"},d={id:"doc",state:"PRESENT",path,profile,contentSha256:H,version:"1"},g={state:"PRESENT",path,profile,contentSha256:H},i={...spec,key:K,drive:d,git:g};
+ let active=true,phase="ADMITTED",version="1",tasks=0,ready=false,images=0,liveReads=0,archiveReads=0,expected=H;
+ const w=()=>({verified:true,evidenceSha256:H,coverage:{renderedImages:images,originalUploadDisposition:images?"UNAVAILABLE_FROM_RENDERED_IMAGE_RECEIPTS_KEEP_ORIGINAL_REVIEW":"NO_IMAGE_LOCATORS_OBSERVED"},fresh:()=>active});
+ const io={current:()=>active,readDrive:()=>{liveReads++;return {...d,version,bytes:[1]};},readGit:()=>({...g,bytes:[1]}),digestBytes:()=>H,prepareOne:()=>{tasks++;return {status:ready?"WORKSPACE_FIXTURE_READY_TO_EXCHANGE":"WORKSPACE_FIXTURE_PREPARATION_STEP"};},witness:{verify:w,verifyArchived:()=>{archiveReads++;return {...w(),archived:true,liveSourceVerified:false,evidenceSha256:H};}}};
+ const x=createV6WorkspaceAuthorNativeArchive(S,io,i,()=>({phase,intent:i,preservation:{nativeEvidenceSha256:expected}}));
+ ok("one bounded preparation task per invocation",x.prepareNative().status==="AUTHOR_NATIVE_PREPARATION_STEP"&&tasks===1);
+ ready=true;ok("ready requires actual witness",x.prepareNative().status==="AUTHOR_NATIVE_ARCHIVE_READY");
+ images=1;ok("rendered images alone cannot authorize author mutation",x.prepareNative().status==="AUTHOR_NATIVE_ARCHIVE_OR_UPLOAD_REVIEW"&&!x.nativePreservationWitness(spec,d));images=0;
+ version="2";ok("new source before preparation held",x.prepareNative().status==="AUTHOR_NATIVE_SOURCE_REVIEW"&&tasks===3);
+ phase="PENDING";const before=liveReads;ok("historical readback uses old evidence even after source changes",x.verifyArchivedNative(i)?.evidenceSha256===H&&liveReads===before&&archiveReads===1);
+ ok("pending never prepares or recaptures native source",x.prepareNative().status==="AUTHOR_NATIVE_SOURCE_REVIEW"&&!x.nativePreservationWitness(spec,d)&&tasks===3);
+ expected=K;ok("wrong historical receipt rejected",!x.verifyArchivedNative(i));
+ active=false;ok("revoked scope blocks archive reads",!x.verifyArchivedNative(i));
  return out;
 }
