@@ -358,6 +358,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
+ out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
  out.push(...testV6UnifiedWorkspaceWheel(NovelV5Store));
  out.push(...testV6WorkspaceAuthorFolderAdapter(NovelV5Store));
  return out;
@@ -1361,7 +1362,7 @@ function v6WorkspacePhaseCurrent(S,io,phase,expected){
  seal!==io.digest(C(body))||g.evidenceSha256!==io.digest(C(e))||io.phaseGrantCurrent?.(g)!==true)return false;
  if(Object.keys(e).sort().join(",")!=="receipts,transition"||!e.receipts||!eq(Object.keys(e.receipts).sort(),required.slice().sort())||required.some(k=>!H(e.receipts[k])))return false;
  const t=e.transition;
- if(t?.phase!==phase||t.workspace?.rootId!==g.workspaceRootId||t.authorization?.ownerApproved!==true||t.authorization?.phase!==phase||
+ if(t?.phase!==phase||t.workspace?.rootId!==g.workspaceRootId||t.authorization?.ownerApproved!==true||t.authorization?.phase!==phase||t.authorization?.rootId!==g.workspaceRootId||
  !G(t.baseline?.gitHead)||!H(t.baseline?.manifestSha256)||!H(t.baseline?.legacyStateSha256)||t.baseline.rollbackVerified!==true)return false;
  if(phase==="PRODUCTION_MIGRATION"&&expected.head!==t.baseline.gitHead)return false;
  if(io.verifyPreactivationReceipts?.(phase,e.receipts,g)!==true)return false;
@@ -1370,14 +1371,14 @@ function v6WorkspacePhaseCurrent(S,io,phase,expected){
  // preserved author tree and rollback manifest, not just be a descendant.
  const inspected=io.inspectPhase?.(phase,t,g,expected.head);
  if(inspected?.verified!==true||inspected.phase!==phase||inspected.currentGitHead!==expected.head||
- inspected.workspaceRootId!==g.workspaceRootId||inspected.baselineManifestSha256!==t.baseline.manifestSha256||
+ inspected.workspaceRootId!==g.workspaceRootId||inspected.workspace?.rootId!==g.workspaceRootId||inspected.baselineManifestSha256!==t.baseline.manifestSha256||
  inspected.legacyStateSha256!==t.baseline.legacyStateSha256||inspected.rollbackVerified!==true||
  inspected.sourceBaselineVerified!==true||inspected.observed?.gitHead!==t.baseline.gitHead||
  inspected.observed?.activeWriters!==0||
  createV6WorkspaceTransition().inspect({...t,workspace:inspected.workspace,legacy:inspected.legacy,observed:inspected.observed}).status!=="ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY")return false;
- const live=io.preactivationState?.(g),end=io.now();
+ const live=io.preactivationState?.(g),currentHead=io.head?.(),end=io.now();
  return !!live&&live.releaseSeal===seal&&live.writerId===g.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===0&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&
- Number.isSafeInteger(end)&&end>=now&&end-now<=120000&&end<g.expiresAt&&io.head?.()===expected.head&&io.phaseGrantCurrent(g)===true&&io.runtimeCurrent()===true&&io.held()===true;
+ Number.isSafeInteger(end)&&end>=now&&end-now<=120000&&end<g.expiresAt&&currentHead===expected.head&&io.phaseGrantCurrent(g)===true&&io.runtimeCurrent()===true&&io.held()===true;
 }
 function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
@@ -1405,6 +1406,7 @@ function testV6WorkspacePhaseAuthority(S){
  receiptOK=false;ok("missing independent predecessor receipt held",!check());receiptOK=true;
  verified=false;ok("independent phase artifact inspector mandatory",!check());verified=true;
  baselineOK=false;ok("source baseline not verified held",!check());baselineOK=true;
+ const inspectRoot=io.inspectPhase;io.inspectPhase=(...args)=>({...inspectRoot(...args),workspace:{...workspace,rootId:"foreign"}});ok("inspected root cannot differ from grant",!check());io.inspectPhase=inspectRoot;
  zero=1;ok("active scheduler prevents preactivation",!check());zero=0;
  head=D;ok("migration cannot rebase approved expected head",!check({...expected,head:D})&&!check());head=G;
  grant("PRODUCTION_READING");ok("W6 needs no W6 or W7 receipt",check());
