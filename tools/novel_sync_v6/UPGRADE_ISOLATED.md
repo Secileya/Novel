@@ -1,6 +1,6 @@
-# V6 同一隔離專案原地更新／回退（S4 授權前不執行）
+# V6 同一隔離專案原地更新／回退（W4 隔離部署授權後才執行）
 
-目前只是可驗證候選工具，不是正式部署許可。保留 V3、已存在的 Novel_Sync_V6_PRIVATE 專案、Script Properties、16-object 安裝 checkpoint、私人資料與歷史。不要重新建立專案或重跑 fresh installation。只有所有 S3 離線閘門通過、作者允許 S4 時才操作。
+目前只是候選工具，不是正式同步啟用許可。W4 隔離部署與 W7 正式同步啟用分離；不要求真實雲端驗收先於隔離部署。作者明確同意 W4 後，先在同一最終使用的私人 V6 專案停用狀態驗收。若已存在 Novel_Sync_V6_PRIVATE 專案，保留 Script Properties、checkpoint、私人資料與歷史，不另建或重跑 fresh installation；若確認沒有 V6 專案，才建立唯一獨立 V6。V3 及其他現行同步器保持至核准切換。
 
 ## 操作條件
 - 使用當前 main CURRENT 核定的精確候選包（`verify_candidate.cjs --package <new-dir>` 產出，含 SHA256SUMS）。
@@ -16,6 +16,6 @@ node tools/novel_sync_v6/upgrade_isolated.cjs --apply <candidate-dir> <private-b
 node tools/novel_sync_v6/upgrade_isolated.cjs --rollback <candidate-dir> <private-backup-dir> --owner-confirms-paused-no-inflight-exclusive
 ```
 
-第一個命令只 GET：核對專案 ID、名稱、完整來源集合、舊源碼 pin、manifest 相容性；將完整原始來源及升級計畫寫入新建私人本機目錄並讀回。第二個命令先核對備份與候選包的完整雜湊、兩次現行遠端讀回，再只 PUT 一次；失聯時先精確讀回，不自動重試或覆蓋第三種版本。回退只允許目前版本精確等於該計畫的新版本，不自動改動任何觸發器或 state。若返回 REVIEW/UNKNOWN/ADVANCED，保留資料並查明原因。操作後核對線上來源、安裝狀態、舊 checkpoint、配置、實際觸發器及 S4 全部要求；不自動切換正式服務。
+第一個命令只 GET：核對專案 ID、名稱、完整來源集合、舊源碼 pin、manifest 相容性；將完整原始來源及升級計畫寫入新建私人本機目錄並讀回。第二個命令先核對備份與候選包的完整雜湊、兩次現行遠端讀回，再只 PUT 一次；失聯時先精確讀回，不自動重試或覆蓋第三種版本。回退只允許目前版本精確等於該計畫的新版本，不自動改動任何觸發器或 state。若返回 REVIEW/UNKNOWN/ADVANCED，保留資料並查明原因。操作後核對線上來源、安裝狀態、舊 checkpoint、配置、實際觸發器。可在 Google Apps Script 編輯器由擁有者反覆執行同一個 novelV6WorkspaceOwnerW4Step 入口，使用合成資料、隔離 validation refs、持久續跑及安全狀態記錄。遇 REVIEW／UNCERTAIN 或 quota 停止診斷，不清除 checkpoint。八個 scenario 完成不自動判 W4 通過，仍需獨立收據與其他真實驗收；不自動切換正式服務。
 
 Google 官方 API: https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent ，https://developers.google.com/apps-script/api/reference/rest/v1/projects/getContent 。同一專案更新不是重裝，但真正的 OAuth、GAS 及回退結果仍需實測。
