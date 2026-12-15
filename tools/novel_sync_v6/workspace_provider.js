@@ -340,6 +340,75 @@ function testV6WorkspaceProvider(){
  w=createV6WorkspaceDocsWriter(z.io,b);ok("restart independently verifies response and same ID",w.verifyDispatch(z.intent,z.read())?.verified===true&&z.receipt?.revisionId==="r2"&&z.writes===1);
  z.receipt=null;response=null;ok("missing response still held",w.verifyDispatch(z.intent,z.read())===null);
  z=docsFixture();response=null;z.io.staged=true;z.io.recordResponse=r=>{response=r;};z.io.readResponse=()=>response;w=createV6WorkspaceDocsWriter(z.io,b);w.dispatch(z.intent,spec,bytes("axc\n"));z.d=doc("axc\n","r3");ok("same bytes but changed revision cannot adopt",w.verifyDispatch(z.intent,z.read())===null);
+ out.push(...testV6WorkspaceMainGitProvider({canonical:v6NativeCanonical}));
+ return out;
+}
+
+
+/* Main-only candidate. Injected transport; deliberately no production GAS
+ * entrypoint, token acquisition or automatic release grant. GraphQL performs
+ * expectedHeadOid comparison and commit in one server operation. */
+function createV6WorkspaceMainGitProvider(S,io){
+ const repository="Secileya/Novel",ref="main",capability="GIT_EXPECTED_HEAD_CAS",C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),D=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ const eq=(a,b)=>C(a)===C(b),clean=x=>{const {bytes,...o}=x;return o;},message=i=>"V6 author exchange "+i.key;
+ const live=i=>i?.repository===repository&&i.ref===ref&&i.route==="MAIN_GIT_WRITE_CANDIDATE"&&D(i.key)&&typeof i.path==="string"&&i.path.startsWith("小說/")&&i.path.split("/").length>=3&&i.path.split("/").length<=8&&i.path.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\x00-\x1f\x7f]/.test(x))&&i.drive?.path===i.path&&i.git?.path===i.path&&i.drive.profile===i.profile&&i.git.profile===i.profile&&i.drive.state==="PRESENT"&&i.drive.verified===true&&i.git.verified===true&&D(i.drive.contentSha256)&&H(i.git.commit)&&((i.action==="D2G_CREATE_CANDIDATE"&&i.git.state==="ABSENT")||(i.action==="D2G_UPDATE_CANDIDATE"&&i.git.state==="PRESENT"&&i.git.mode==="100644"&&H(i.git.blob)))&&io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true;
+ function prepare(i){
+  if(!live(i)||io.git.head()!==i.git.commit)return null;
+  const d=io.readDrive(i),g=io.readGit(i);
+  if(!d||!g||!eq(clean(d),i.drive)||!eq(clean(g),i.git)||!Array.isArray(d.bytes)||!d.bytes.every(x=>Number.isInteger(x)&&x>=0&&x<=255)||d.bytes.length>io.maxBytes||io.hash(d.bytes)!==i.drive.contentSha256||!live(i)||io.git.head()!==i.git.commit)return null;
+  const blob=io.git.gitBlob(d.bytes);
+  if(!H(blob)||blob===i.git.blob)return null;
+  const body={operationKey:i.key,capability,expectedDestination:i.git,expectedBlob:blob,byteLength:d.bytes.length,sourceSha256:i.drive.contentSha256};
+  const sha256=io.digest(C(body));return D(sha256)?{plan:{...body,sha256},bytes:d.bytes}:null;
+ }
+ function preflight(i){return prepare(i)?.plan||null;}
+ function dispatch(i,p){
+  const x=prepare(i);if(!x||!eq(x.plan,p)||io.pendingCurrent(i,p)!==true)throw Error("WORKSPACE_MAIN_GIT_PENDING_OR_PRECONDITION");
+  const contents=io.base64(x.bytes);
+  if(typeof contents!=="string"||!eq(io.decodeBase64(contents),x.bytes)||!live(i)||io.pendingCurrent(i,p)!==true||io.git.head()!==i.git.commit)throw Error("WORKSPACE_MAIN_GIT_DISPATCH_PIN");
+  const query="mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}";
+  const variables={input:{branch:{repositoryNameWithOwner:repository,branchName:ref},expectedHeadOid:i.git.commit,clientMutationId:i.key,message:{headline:message(i)},fileChanges:{additions:[{path:i.path,contents}]}}};
+  const r=io.mutate(query,variables),v=r?.data?.createCommitOnBranch;
+  if(r?.errors?.length||v?.clientMutationId!==i.key||!H(v?.commit?.oid))throw Error("WORKSPACE_MAIN_GIT_RESPONSE_UNCERTAIN");
+  return {operationKey:i.key,commit:v.commit.oid};
+ }
+ function verify(i,p){
+  if(!live(i)||!p||p.operationKey!==i.key||p.capability!==capability||!H(p.expectedBlob)||!eq(p.expectedDestination,i.git))return null;
+  const {sha256,...body}=p;if(!D(sha256)||io.digest(C(body))!==sha256)return null;
+  const g=io.readGit(i);if(!g||g.state!=="PRESENT"||g.verified!==true||g.path!==i.path||g.profile!==i.profile||g.mode!=="100644"||g.blob!==p.expectedBlob||g.contentSha256!==i.drive.contentSha256||!Array.isArray(g.bytes)||g.bytes.length!==p.byteLength||io.hash(g.bytes)!==p.sourceSha256||io.git.gitBlob(g.bytes)!==p.expectedBlob||!H(g.commit)||io.git.head()!==g.commit)return null;
+  const c=io.get("/git/commits/"+g.commit),old=io.get("/git/commits/"+i.git.commit);
+  if(c?.sha!==g.commit||old?.sha!==i.git.commit||c.message.trim()!==message(i)||c.parents?.length!==1||c.parents[0]?.sha!==i.git.commit||!v6WorkspaceExactTreeDelta(io.get,old.tree?.sha,c.tree?.sha,i.path,p.expectedBlob,"100644")||!live(i)||io.git.head()!==g.commit)return null;
+  const proof={verified:true,operationKey:i.key,capability,destination:clean(g)};
+  return {...proof,receiptSha256:io.digest(C(proof))};
+ }
+ return {repository,ref,capability,preflight,dispatch,verify};
+}
+function testV6WorkspaceMainGitProvider(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},C=S.canonical;
+ const digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},hash=b=>digest(C(b)),sha=x=>x.repeat(40),key=digest("operation"),path="小說/測試/a.txt",bytes=[0,255,10],oldBytes=[1],head0=sha("1"),head1=sha("2"),blob0=sha("3"),blob1=sha("4");
+ const drive={path,profile:"RAW_BYTES",state:"PRESENT",verified:true,id:"private",version:"1",contentSha256:hash(bytes)},git={path,profile:"RAW_BYTES",state:"PRESENT",verified:true,commit:head0,blob:blob0,mode:"100644",contentSha256:hash(oldBytes)};
+ const i={repository:"Secileya/Novel",ref:"main",route:"MAIN_GIT_WRITE_CANDIDATE",action:"D2G_UPDATE_CANDIDATE",key,path,profile:"RAW_BYTES",drive,git};
+ let head=head0,scope=true,release=true,pending=false,calls=0,race=false,lost=false,wrongTree=false,wrongMessage=false;
+ const tree=(id,rows)=>({sha:sha(id),truncated:false,tree:rows}),entry=(path,sha_,type="tree",mode="040000")=>({path,sha:sha(sha_),type,mode});
+ const io={scopeCurrent:()=>scope,releaseCurrent:()=>release,pendingCurrent:()=>pending,maxBytes:100,hash,digest,base64:b=>C(b),decodeBase64:s=>JSON.parse(s),readDrive:()=>({...drive,bytes}),readGit:()=>head===head0?{...git,bytes:oldBytes}:{...git,commit:head1,blob:blob1,contentSha256:hash(bytes),bytes},git:{head:()=>head,gitBlob:b=>eq(b,bytes)?blob1:blob0},get:p=>{
+ const id=p.slice(-1);if(p.includes("/commits/"))return id==="1"?{sha:head0,tree:{sha:sha("5")}}:{sha:head1,message:wrongMessage?"other":"V6 author exchange "+key,parents:[{sha:head0}],tree:{sha:sha("6")}};
+ return ({5:tree("5",[entry("小說","7")]),6:tree("6",[entry("小說","8"),...(wrongTree?[entry("extra","3","blob","100644")]:[])]),7:tree("7",[entry("測試","9")]),8:tree("8",[entry("測試","a")]),9:tree("9",[entry("a.txt","3","blob","100644")]),a:tree("a",[entry("a.txt","4","blob","100644")])})[id];
+ },mutate:(q,v)=>{calls++;const a=v.input;ok("main exact CAS payload",q.includes("createCommitOnBranch")&&a.branch.repositoryNameWithOwner==="Secileya/Novel"&&a.branch.branchName==="main"&&a.expectedHeadOid===head0&&a.fileChanges.additions.length===1&&a.fileChanges.additions[0].path===path&&eq(JSON.parse(a.fileChanges.additions[0].contents),bytes));if(race)return {errors:[{message:"head changed"}]};head=head1;if(lost)throw Error("lost");return {data:{createCommitOnBranch:{clientMutationId:key,commit:{oid:head1}}}};}};
+ function eq(a,b){return C(a)===C(b);}
+ const p=createV6WorkspaceMainGitProvider(S,io),plan=p.preflight(i);
+ ok("metadata-only preflight",plan?.expectedBlob===blob1&&!C(plan).includes('"bytes"')&&calls===0);
+ ok("reject validation ref",p.preflight({...i,ref:"validation/x"})===null);
+ ok("reject executable replacement",p.preflight({...i,git:{...git,mode:"100755"}})===null);
+ release=false;ok("independent release required",p.preflight(i)===null);release=true;
+ ok("pending required before public call",fails(()=>p.dispatch(i,plan))&&calls===0);pending=true;
+ scope=false;ok("revoked scope prevents call",fails(()=>p.dispatch(i,plan))&&calls===0);scope=true;
+ head=head1;ok("stale head prevents call",fails(()=>p.dispatch(i,plan))&&calls===0);head=head0;
+ race=true;ok("server race held",fails(()=>p.dispatch(i,plan))&&head===head0&&calls===1);race=false;
+ lost=true;ok("lost response does not imply no write",fails(()=>p.dispatch(i,plan))&&head===head1&&calls===2);
+ ok("exact readback recovers operation",p.verify(i,plan)?.verified===true&&calls===2);
+ wrongMessage=true;ok("matching bytes alone not proof",p.verify(i,plan)===null);wrongMessage=false;
+ wrongTree=true;ok("unrelated delta rejected",p.verify(i,plan)===null);wrongTree=false;
+ ok("readback does not resend",p.verify(i,plan)?.destination.blob===blob1&&calls===2);
  return out;
 }
 
