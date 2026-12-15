@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1/W2/W3: real read-only observer transport and closed roster composition, independent Git provider readback; next actual preservation adapters and automated observer bridge",
-    "next": "U1/U2：3303完整CI通過。跨project REST原碼/部署/非終止process雙讀、owner側GET collector、當前project/principal trigger/state digest probe、封閉roster組合器及W5獨立Git整樹readback已實作；其雲端IO尚未授權執行。優先完成真實state/preservation inspector與可自動更新的獨立observer橋：依V3實際備份的NOVEL_SYNC_STATE_ID、NOVEL_V3_RUNTIME_ENABLED、NOVEL_REVERSE_MAPPINGS與reversePending/watch/candidates/errors/discovery，獨立版本穩定讀回、保全原件及待處理版本；另核對舊單向mirror與Full Delta各自state，不以一種schema推及其他writer。owner側專案清冊與各principal探針必須真實取得，不從Drive搜尋空結果或REST空process推停機；不得要求作者每120秒手動更新，需核可持續只讀credential/observer路線與撤銷行為，不新增runtime OAuth、不自行mint grant、不提前更改舊source/trigger。並行完成W4實際合成隔離、W6 Drive直接閱讀/家庭全文及RAW版本化保全替代，W5正式遠端CAS/Drive遷移及W6真實AI須在正確階段與授權後執行。W7正式main發布/一次原地部署/七閘門保持硬拒絕，真實容量、native上傳血緣、未知PENDING、4索引literal與675歷史相容尚待。保留三舊排程、Full Delta停用未獨立核實、不復舊S3/auto02、不送真實作者資料至validation ref、不安裝中間版。"
+    "focus": "U1/U2 W1/W2/W3: legacy state census on actual private checkpoints, independent refresh and incremental verified Git reading; next durable actual preservation and safe observer/retirement architecture",
+    "next": "U1/U2：3329完整CI通過。三種legacy state census/實際Drive唯讀adapter、principal property commitment/穩定授權、owner獨立唯讀OAuth refresh、Git閱讀renderPin metadata fast path及index資格已接；實際V3 4,981,228 bytes與舊mirror 593,618 bytes checkpoint已用同一分類器完整執行，7735/1315個去重ID、V3未完discovery及392 errors仍hold，非停機/原件保全完成。優先將保全coverage接可持久分批的實際原件/歷史版本/私有備份readback，精確定位未解析git:path errors、NOVEL_REVERSE_MAPPINGS/ROOTS及狀態外來源，不能一次120秒重讀數千原件；Full Delta實際property/plan/raw/receipts鏈待核，可能與舊mirror同project，不以三schema推三project。獨立observer既有refresh token方案已實作但無實際credential/remote probe；官方scripts.run須API executable及共用Cloud project，與目前舊project零versioned部署要求有架構衝突，不以廣scope/deployment補洞。研究/實作可驗證的一次性owner cutover停機保全、不可寫retired source/部署消除及獨立live REST/source漂移重驗路線；是否替換live trigger freshness須明確核准且維持七閘門、不偽造trigger/roster，現行gate保持。並行推進W4真實合成隔離及W6 Drive直接閱讀/家庭全文、RAW版本化保全替代；不重做Git已驗證交易與renderPin，容量未達標。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；native血緣、未知PENDING、4索引literal、675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不新增runtime OAuth、不自動mint grant、不送作者真實資料至validation ref、不復舊S3/auto02、不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -5725,6 +5725,186 @@
             "W4–W7 remain unpassed, MAIN_REQUIRED_SOURCE_PENDING and real capacity/latency unverified. No per-120-second manual user dependency accepted as final architecture."
           ],
           "next": "U1/U2：3303完整CI通過。跨project REST原碼/部署/非終止process雙讀、owner側GET collector、當前project/principal trigger/state digest probe、封閉roster組合器及W5獨立Git整樹readback已實作；其雲端IO尚未授權執行。優先完成真實state/preservation inspector與可自動更新的獨立observer橋：依V3實際備份的NOVEL_SYNC_STATE_ID、NOVEL_V3_RUNTIME_ENABLED、NOVEL_REVERSE_MAPPINGS與reversePending/watch/candidates/errors/discovery，獨立版本穩定讀回、保全原件及待處理版本；另核對舊單向mirror與Full Delta各自state，不以一種schema推及其他writer。owner側專案清冊與各principal探針必須真實取得，不從Drive搜尋空結果或REST空process推停機；不得要求作者每120秒手動更新，需核可持續只讀credential/observer路線與撤銷行為，不新增runtime OAuth、不自行mint grant、不提前更改舊source/trigger。並行完成W4實際合成隔離、W6 Drive直接閱讀/家庭全文及RAW版本化保全替代，W5正式遠端CAS/Drive遷移及W6真實AI須在正確階段與授權後執行。W7正式main發布/一次原地部署/七閘門保持硬拒絕，真實容量、native上傳血緣、未知PENDING、4索引literal與675歷史相容尚待。保留三舊排程、Full Delta停用未獨立核實、不復舊S3/auto02、不送真實作者資料至validation ref、不安裝中間版。"
+        },
+        "workspaceLegacyStateAndIncrementalReading": {
+          "date": "2026-12-15",
+          "source": "53421729f714c24f5c72a3b215ac45901e069dda",
+          "commits": [
+            "bc915d9eeec5c27503190ee7d9ef516ca2aaa1ac",
+            "bbec6654b82fbe500c9bb5eda8eae6028a1a4c2d",
+            "d8d503489328a1bfa618cb2568d86d7f723737bb",
+            "c1e447d51581bb2482baebcb935a2f1344a4ea0a",
+            "86854c391a170d1b0ab428a7bd24fb35e7e56ce5",
+            "53421729f714c24f5c72a3b215ac45901e069dda"
+          ],
+          "ci": {
+            "run": 49495792229,
+            "offlineJob": 152373451095,
+            "familyJob": 152373450745,
+            "offline": "success",
+            "familyChain": "success",
+            "modules": 70,
+            "integratedChecks": 3329,
+            "added": 26,
+            "packageTests": 22,
+            "ownerRestMockChecks": 8,
+            "ownerRefreshMockChecks": 9,
+            "packageSha256": "13d5ba84da450918399987511e0e2536f0690794de9faace15801eba0ae0ea2b",
+            "canonicalManifestSha256": "976897a5ae1a8f714b0b088f3ea4a042a5819703c5cfde71d273f3aa89a4ad9a",
+            "fileSetSha256": "481cd2fca8c78282cf2fa963185a14aa18912e98db5c70c5e76471d46bfd5151",
+            "intermediate": {
+              "run": 49495295673,
+              "checks": 3324,
+              "offline": "success",
+              "familyChain": "success"
+            },
+            "superseded": {
+              "run": 49495657252,
+              "offline": "success",
+              "familyChain": "cancelled",
+              "countedAsComplete": false
+            }
+          },
+          "implementation": {
+            "census": {
+              "checks": 14,
+              "scope": "V3 file/watch/candidate/route/error union, exact recorded versions, incomplete discovery, mirror separate manifest and pending/history, Full Delta pointer and immutable plan/historical hold; strict stable private state byte/version/ACL readback; coverage requires independent actual original/backup/version-history witness for every known item, never treats old status as proof. Full actual preservation/history provider and durable batching still needed."
+            },
+            "adapter": {
+              "checks": 8,
+              "scope": "Actual existing GAS Drive readSource/meta/ACL transport, explicit private owner-approved spec and stable principal identity, fresh principal seal and real property commitment for NOVEL_SYNC_STATE_ID / NOVEL_FULL_DELTA_V1; no repeated approval just for observation timestamp. No legacy project modification; remote probes not supplied."
+            },
+            "refresh": {
+              "checks": 9,
+              "scope": "Owner Node independent existing least-privilege refresh grant, fixed oauth2.googleapis.com endpoint, exact required REST scope set, cached/concurrent refresh, revoke/expiry/credential change fail closed, no scope request/secret output/interactive flow. Actual owner refresh credentials not configured; not a deployed bridge."
+            },
+            "reading": {
+              "checks": 4,
+              "scope": "reading.js/placement_journal.js renderPin binds renderer revision/source path/kind/roles, exact current source blob and metadata of verified stable derivative/all immutable volumes, no raw download/write on unchanged path. Reproduce full bytes before attesting legacy same-output receipt; old or changed contract excluded from index until revalidated. Existing source publication and mutation fences unchanged; 7 publisher+24 paged direct tests pass, new journal attestation test in CI."
+            }
+          },
+          "actualPrivateReadOnly": {
+            "v3Backup": {
+              "chars": 93005,
+              "source": "actual saved backup, not live source",
+              "control": "NOVEL_BIDIRECTIONAL_V1/state.json located via saved configured parent; exact-name search did not return raw JSON but paginated direct folder listing did",
+              "statePointerNotVerified": true,
+              "bytes": 4981228,
+              "modified": "2026-12-15T08:08:58.739Z",
+              "fileMappings": 5550,
+              "watch": 6147,
+              "reversePending": 2,
+              "candidates": 1624,
+              "routes": 43,
+              "errors": 392,
+              "gitPathErrors": 389,
+              "discoveryComplete": false,
+              "discoveryQueue": 1,
+              "lastRun": "FAILED",
+              "parentMatchesState": true,
+              "census": {
+                "objects": 7735,
+                "reasons": {
+                  "MAPPED_ORIGINAL": 5537,
+                  "WATCH": 6147,
+                  "CANDIDATE": 1624,
+                  "REVERSE_ROUTE": 43,
+                  "WATCH_PENDING": 42,
+                  "DISCOVERY_ERROR": 1,
+                  "MISSING_REVIEW": 1,
+                  "DRIVE_ERROR": 2,
+                  "REVERSE_PENDING": 2
+                },
+                "holds": [
+                  "DISCOVERY_INCOMPLETE",
+                  "UNRESOLVED_ERROR"
+                ],
+                "pendingUnpreserved": null,
+                "gatePassed": false
+              }
+            },
+            "mirror": {
+              "bytes": 593618,
+              "modified": "2026-12-15T07:25:50.780Z",
+              "files": 1315,
+              "current": 1306,
+              "archived": 9,
+              "pending": 0,
+              "quickPending": 0,
+              "deferred": 0,
+              "census": {
+                "objects": 1315,
+                "holds": [
+                  "MIRROR_HISTORY_OR_PENDING_REVIEW"
+                ],
+                "pendingUnpreserved": null,
+                "gatePassed": false
+              }
+            },
+            "fullDeltaBackup": {
+              "copies": 3,
+              "identical": true,
+              "chars": 13250,
+              "property": "NOVEL_FULL_DELTA_V1",
+              "backupProperty": "NOVEL_OLD_SAFE_BACKUP_V1",
+              "qualification": "Backup may be co-resident with older mirror; actual installed project/property/cursor not read. No restart or repair."
+            },
+            "qualification": "Actual Drive files materialized privately; exact classifier source copied from pinned candidate, length 4203/FNV fingerprint 239f733c independently matched before Node execution; private local read only. No private IDs, raw state, credentials, per-path data or hash of private state published. No verified live pointer, stable two-read/ACL source authorization, stopped/drained or preserved proof."
+          },
+          "main": {
+            "pin": "204bee28c3b37d6c424147a9cfdb6ec664908424",
+            "blobs": 5603,
+            "fullText": 5250,
+            "skipped": 0,
+            "delta": {
+              "from": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+              "added": 64,
+              "modified": 93,
+              "removed": 0,
+              "text": 157,
+              "anchorTargets": 37
+            },
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "documentsPatched": 8,
+            "historyHolds": 675,
+            "localCas": {
+              "manifestSha256": "b0d1d4f3642b0eff05e489c626bbf2ace0da9c41b1aa7672e364d00fa29a7dfe",
+              "originalTree": "0fdf08dd04222cb72b3fb81fec383fca862467fa",
+              "candidateTree": "cf90d4bfb9cea49c796e0dfa035627017624553a",
+              "rollbackTree": "0fdf08dd04222cb72b3fb81fec383fca862467fa",
+              "checks": 14
+            },
+            "family": {
+              "volumes": 29,
+              "index": 267,
+              "historicalVolumes": 5,
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "staticSources": 4,
+              "browserChecks": 6
+            },
+            "publication": {
+              "required": 101,
+              "exact": 3,
+              "missing": 98,
+              "different": 0,
+              "status": "MAIN_REQUIRED_SOURCE_PENDING"
+            }
+          },
+          "architectureFinding": {
+            "official": [
+              "https://developers.google.com/identity/protocols/oauth2/web-server",
+              "https://developers.google.com/apps-script/api/how-tos/execute",
+              "https://developers.google.com/apps-script/api/reference/rest/v1/scripts/run"
+            ],
+            "decision": "Do not create broad-scope API executable solely for recurrent legacy trigger probe: scripts.run requires deployment/common Cloud project and script-required scopes, conflicts with current zero versioned legacy deployments. Investigate owner-authorized one-time verifiable retirement, full backup and inert writer source plus ongoing independent source/process checks, preserving actual roster proof and explicitly revising release gate only with approval. No such retirement executed or gate changed."
+          },
+          "limits": [
+            "Real OAuth/remote principal and automated observer bridge still not available; source-specific actual original and history preservation, full delta current pointer and state external scope still pending.",
+            "W4–W7 not passed; no production novel/Drive writes, grant, deployment, trigger change or private source upload; current scheduler diagnostic misses target in 3 simulated scenarios, no real latency claim."
+          ],
+          "next": "U1/U2：3329完整CI通過。三種legacy state census/實際Drive唯讀adapter、principal property commitment/穩定授權、owner獨立唯讀OAuth refresh、Git閱讀renderPin metadata fast path及index資格已接；實際V3 4,981,228 bytes與舊mirror 593,618 bytes checkpoint已用同一分類器完整執行，7735/1315個去重ID、V3未完discovery及392 errors仍hold，非停機/原件保全完成。優先將保全coverage接可持久分批的實際原件/歷史版本/私有備份readback，精確定位未解析git:path errors、NOVEL_REVERSE_MAPPINGS/ROOTS及狀態外來源，不能一次120秒重讀數千原件；Full Delta實際property/plan/raw/receipts鏈待核，可能與舊mirror同project，不以三schema推三project。獨立observer既有refresh token方案已實作但無實際credential/remote probe；官方scripts.run須API executable及共用Cloud project，與目前舊project零versioned部署要求有架構衝突，不以廣scope/deployment補洞。研究/實作可驗證的一次性owner cutover停機保全、不可寫retired source/部署消除及獨立live REST/source漂移重驗路線；是否替換live trigger freshness須明確核准且維持七閘門、不偽造trigger/roster，現行gate保持。並行推進W4真實合成隔離及W6 Drive直接閱讀/家庭全文、RAW版本化保全替代；不重做Git已驗證交易與renderPin，容量未達標。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；native血緣、未知PENDING、4索引literal、675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不新增runtime OAuth、不自動mint grant、不送作者真實資料至validation ref、不復舊S3/auto02、不安裝中間版。"
         }
       }
     },
@@ -5925,7 +6105,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：3303完整CI通過。跨project REST原碼/部署/非終止process雙讀、owner側GET collector、當前project/principal trigger/state digest probe、封閉roster組合器及W5獨立Git整樹readback已實作；其雲端IO尚未授權執行。優先完成真實state/preservation inspector與可自動更新的獨立observer橋：依V3實際備份的NOVEL_SYNC_STATE_ID、NOVEL_V3_RUNTIME_ENABLED、NOVEL_REVERSE_MAPPINGS與reversePending/watch/candidates/errors/discovery，獨立版本穩定讀回、保全原件及待處理版本；另核對舊單向mirror與Full Delta各自state，不以一種schema推及其他writer。owner側專案清冊與各principal探針必須真實取得，不從Drive搜尋空結果或REST空process推停機；不得要求作者每120秒手動更新，需核可持續只讀credential/observer路線與撤銷行為，不新增runtime OAuth、不自行mint grant、不提前更改舊source/trigger。並行完成W4實際合成隔離、W6 Drive直接閱讀/家庭全文及RAW版本化保全替代，W5正式遠端CAS/Drive遷移及W6真實AI須在正確階段與授權後執行。W7正式main發布/一次原地部署/七閘門保持硬拒絕，真實容量、native上傳血緣、未知PENDING、4索引literal與675歷史相容尚待。保留三舊排程、Full Delta停用未獨立核實、不復舊S3/auto02、不送真實作者資料至validation ref、不安裝中間版。",
+    "next": "U1/U2：3329完整CI通過。三種legacy state census/實際Drive唯讀adapter、principal property commitment/穩定授權、owner獨立唯讀OAuth refresh、Git閱讀renderPin metadata fast path及index資格已接；實際V3 4,981,228 bytes與舊mirror 593,618 bytes checkpoint已用同一分類器完整執行，7735/1315個去重ID、V3未完discovery及392 errors仍hold，非停機/原件保全完成。優先將保全coverage接可持久分批的實際原件/歷史版本/私有備份readback，精確定位未解析git:path errors、NOVEL_REVERSE_MAPPINGS/ROOTS及狀態外來源，不能一次120秒重讀數千原件；Full Delta實際property/plan/raw/receipts鏈待核，可能與舊mirror同project，不以三schema推三project。獨立observer既有refresh token方案已實作但無實際credential/remote probe；官方scripts.run須API executable及共用Cloud project，與目前舊project零versioned部署要求有架構衝突，不以廣scope/deployment補洞。研究/實作可驗證的一次性owner cutover停機保全、不可寫retired source/部署消除及獨立live REST/source漂移重驗路線；是否替換live trigger freshness須明確核准且維持七閘門、不偽造trigger/roster，現行gate保持。並行推進W4真實合成隔離及W6 Drive直接閱讀/家庭全文、RAW版本化保全替代；不重做Git已驗證交易與renderPin，容量未達標。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；native血緣、未知PENDING、4索引literal、675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不新增runtime OAuth、不自動mint grant、不送作者真實資料至validation ref、不復舊S3/auto02、不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -6508,6 +6688,10 @@
       "workspaceOwnerObserverAndGitInspection": {
         "source": "8c577a9a0bee594295be99d32f1fd430bf4b79e7",
         "evidence": "handoff.stageEvidence.U1.workspaceOwnerObserverAndGitInspection"
+      },
+      "workspaceLegacyStateAndIncrementalReading": {
+        "source": "53421729f714c24f5c72a3b215ac45901e069dda",
+        "evidence": "handoff.stageEvidence.U1.workspaceLegacyStateAndIncrementalReading"
       }
     },
     "workPackages": [
