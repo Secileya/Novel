@@ -133,8 +133,8 @@ function v6WorkspaceFixtureContext(read,digest,writer,recovery=false){
  const C=v6NativeCanonical,keys={request:"NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",state:"NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE",grant:"NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",evidence:"NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",acceptance:"NOVEL_V6_WORKSPACE_ACCEPTANCE_STATE",witness:"NOVEL_V6_W4_LITERAL_QUEUE_WITNESS",retry:"NOVEL_V6_WORKSPACE_FIXTURE_RETRY",bootstrapRetry:"NOVEL_V6_WORKSPACE_BOOTSTRAP_RETRY"},cfgKey="NOVEL_V6_RUNTIME_CONFIG",cfgRaw=read(cfgKey),requestRaw=read(keys.request),request=JSON.parse(requestRaw||"null"),cfg=JSON.parse(cfgRaw||"null");
  if(recovery!==false&&recovery!==true)throw Error("WORKSPACE_FIXTURE_CONTEXT");
  if(!recovery)return {keys,request,cfg,cfgRaw,protectedIds:[],current:()=>read(keys.request)===requestRaw&&read(cfgKey)===cfgRaw};
- const parentKeys=[keys.request,cfgKey,keys.state,keys.grant,keys.evidence,keys.acceptance,keys.witness],raw=parentKeys.map(read),state=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),evidence=JSON.parse(raw[4]||"null"),acceptance=JSON.parse(raw[5]||"null"),old=JSON.parse(raw[6]||"null");
- if(cfg?.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence)||acceptance?.stage!==12||acceptance.pending||old&&(!Array.isArray(old.receipts)||old.receipts.length>=8))throw Error("WORKSPACE_W4_RECOVERY_PARENT_REQUIRED");
+ const parentKeys=[keys.request,cfgKey,keys.state,keys.grant,keys.evidence,keys.acceptance,keys.witness],raw=[requestRaw,cfgRaw,...parentKeys.slice(2).map(read)],state=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),evidence=JSON.parse(raw[4]||"null"),acceptance=JSON.parse(raw[5]||"null"),old=JSON.parse(raw[6]||"null");
+ if(cfg?.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence)||acceptance?.stage!==12||acceptance.pending!==null||!Array.isArray(acceptance.completed)||acceptance.completed.length!==12||old&&(!Array.isArray(old.receipts)||old.receipts.length>=8))throw Error("WORKSPACE_W4_RECOVERY_PARENT_REQUIRED");
  const runId="w4r-"+digest(C(["W4_LITERAL_RECOVERY_V1",writer,...raw])).slice(0,24),derived={...request,runId};
  const separate=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,v+"_W4R"]));
  return {keys:separate,request:derived,cfg,cfgRaw,protectedIds:state.rows.map(x=>x.id),current:()=>parentKeys.every((k,i)=>read(k)===raw[i])};
@@ -210,6 +210,21 @@ function testV6WorkspaceBootstrap(){
  const d=fixture();d.advance(7);d.objects.f4.text="external edit";ok("changed seed before ref holds",fails(d.step)&&!d.ref);
  const e=fixture();e.request.ownerApproved=false;ok("explicit owner approval required",fails(e.step)&&e.calls.length===0);
  const g=fixture();g.advance(7);g.ref={ref:"refs/heads/validation/novel-v6-workspace-test-123",object:{type:"commit",sha:"b".repeat(40)}};ok("preexisting validation ref never overwritten",fails(g.step)&&g.calls.filter(x=>x==="REF").length===0);
+ const parent=fixture();parent.cfg.scheduleApproved=false;parent.advance(9);
+ const props={},read=k=>props[k]??null,put=(k,x)=>{props[k]=JSON.stringify(x);},ctx0=v6WorkspaceFixtureContext(read,hash,"writer");
+ put(ctx0.keys.request,parent.request);put("NOVEL_V6_RUNTIME_CONFIG",parent.cfg);put(ctx0.keys.state,parent.state);put(ctx0.keys.grant,parent.grant);put(ctx0.keys.evidence,parent.evidence);
+ put(ctx0.keys.acceptance,{stage:12,pending:null,completed:Array(12).fill({})});
+ const oldRaw=C(props),ctx=v6WorkspaceFixtureContext(read,hash,"writer",true),again=v6WorkspaceFixtureContext(read,hash,"writer",true);
+ ok("recovery deterministic fixed names and independent property namespace",ctx.request.runId===again.request.runId&&ctx.request.runId!==parent.request.runId&&ctx.keys.state!==ctx0.keys.state&&ctx.keys.grant!==ctx0.keys.grant&&ctx.protectedIds.length===4&&ctx.current());
+ const child=fixture();child.cfg.scheduleApproved=false;
+ const ci={...child.io,protectedIds:ctx.protectedIds,allocateFolders:()=>["g1","g2","g3"],current:ctx.current,create:m=>{const id=m.id||"g4";if(child.objects[id])throw Error("duplicate child");child.objects[id]={...clone(m),id,mime:m.mimeType,ownedByMe:true,shared:false,trashed:false,version:"1",canDownload:true,...(m.mimeType=== "application/vnd.google-apps.document"?{text:"",revision:"r1"}:{})};return {id};}};
+ const step=()=>createV6WorkspaceBootstrap(ci,ctx.request,child.cfg).step();for(let n=0;n<9;n++)step();
+ ok("recovery reuses complete real bootstrap state machine with distinct IDs/ref",child.state.ready&&child.grant.binding.ref!==parent.grant.binding.ref&&v6WorkspaceBootstrapGrantValid(hash,ctx.request,child.cfg,child.state,child.grant,child.evidence)&&C(props)===oldRaw);
+ const collide=fixture();collide.cfg.scheduleApproved=false;ok("original reserved IDs cannot be reused by recovery",fails(()=>createV6WorkspaceBootstrap({...collide.io,protectedIds:ctx.protectedIds},ctx.request,collide.cfg).step())&&collide.calls.length===0);
+ put(ctx0.keys.acceptance,{stage:12,pending:{unknown:true},completed:Array(12).fill({})});
+ ok("unknown old mutation prevents recovery and invalidates live context",!ctx.current()&&fails(()=>v6WorkspaceFixtureContext(read,hash,"writer",true))&&fails(step));
+ put(ctx0.keys.acceptance,{stage:12,pending:null,completed:Array(12).fill({})});put(ctx0.keys.witness,{receipts:Array(8).fill({})});
+ ok("complete old coverage cannot create another recovery",fails(()=>v6WorkspaceFixtureContext(read,hash,"writer",true)));
  return tests;
 }
 

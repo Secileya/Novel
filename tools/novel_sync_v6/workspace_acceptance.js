@@ -328,11 +328,14 @@ function v6WorkspaceOwnerW4Step(io){
 function v6WorkspaceW4LiteralRecoveryStep(io){
  const prior=io.reviewOriginal();
  if(prior?.status!=="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP")return prior;
- const setup=io.bootstrap();
- if(!["WORKSPACE_BOOTSTRAP_READY","WORKSPACE_BOOTSTRAP_ALREADY_READY"].includes(setup?.status))return {status:"WORKSPACE_UNIFIED_LITERAL_RECOVERY_SETUP",step:setup?.status,reason:setup?.reason,completed:prior.completed,liveW4Passed:false,productionWritesAuthorized:false,activated:false};
- const r=io.run();
- if(r?.status!=="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED")return {status:"WORKSPACE_UNIFIED_LITERAL_RECOVERY_STEP",step:r?.status,reason:r?.reason||r?.step,completed:prior.completed,liveW4Passed:false,productionWritesAuthorized:false,activated:false};
- return io.reviewRecovery();
+ const out=(status,step,reason)=>({status,step,reason,completed:prior.completed,liveW4Passed:false,productionWritesAuthorized:false,activated:false});
+ const nav=io.recoveryNavigation();
+ // Navigation is not authority. The selected runner independently verifies
+ // the complete derived grant, provider state and its own durable journal.
+ if(nav==="BOOTSTRAP"){const r=io.bootstrap();return out("WORKSPACE_UNIFIED_LITERAL_RECOVERY_SETUP",r?.status,r?.reason);}
+ if(nav==="RUN"){const r=io.run();return out("WORKSPACE_UNIFIED_LITERAL_RECOVERY_STEP",r?.status,r?.reason||r?.step);}
+ if(nav==="REVIEW")return io.reviewRecovery();
+ return out("WORKSPACE_UNIFIED_LITERAL_RECOVERY_REVIEW",null,null);
 }
 function novelV6WorkspaceOwnerW4Step(){
  const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR",writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],S=NovelV5Store;
@@ -350,7 +353,7 @@ function novelV6WorkspaceOwnerW4Step(){
   LITERAL:novelV6WorkspaceAcceptanceStep,NEW_PROJECT:novelV6WorkspaceNewProjectStep,
   STRUCTURED:novelV6WorkspaceStructuredProjectStep,LISTS:novelV6WorkspaceListProjectStep,
   TABLE:novelV6WorkspaceTableProjectStep,IMAGE:novelV6WorkspaceImageFixtureStep,
-  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>v6WorkspaceW4LiteralRecoveryStep({reviewOriginal:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW"),bootstrap:()=>novelV6WorkspaceBootstrapRun_(true),run:()=>novelV6WorkspaceFixtureRun_(undefined,true,true),reviewRecovery:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW",true)})
+  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>v6WorkspaceW4LiteralRecoveryStep({reviewOriginal:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW"),recoveryNavigation:()=>{const c=v6WorkspaceFixtureContext(k=>p.getProperty(k),digest,writer,true),b=JSON.parse(p.getProperty(c.keys.state)||"null"),a=JSON.parse(p.getProperty(c.keys.acceptance)||"null");return b?.ready!==true?"BOOTSTRAP":a?.stage===12&&!a.pending?"REVIEW":"RUN";},bootstrap:()=>novelV6WorkspaceBootstrapRun_(true),run:()=>novelV6WorkspaceFixtureRun_(undefined,true,true),reviewRecovery:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW",true)})
  };
  // UserLock serializes this owner-only dispatcher without nesting ScriptLock
  // around engines that acquire it themselves. No trigger is ever installed.
@@ -381,7 +384,7 @@ function testV6WorkspaceOwnerW4(){
  results.push({status:stages[8][1],completed:8,total:8,unifiedProductionTransportVerified:true,unifiedWheelVerified:false,measuredPhases:["QUEUE"]});ok("unexpected production claim cannot complete ninth scenario",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===8);
  step();const end2=calls;
  s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end2);
- return tests.concat(testV6WorkspaceOwnerStatus());
+ return tests.concat(testV6WorkspaceOwnerStatus(),testV6WorkspaceW4LiteralRecovery());
 }
 
 
@@ -414,4 +417,16 @@ function testV6WorkspaceOwnerStatus(){
  data.NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR=JSON.stringify({schema:1,next:8,completed:[]});ok("damaged cursor never reports complete",check().scenarioCursor==="REVIEW_REQUIRED"&&check().completedScenarios===null);
  data.NOVEL_V6_INSTALL_STATE="{private";ok("malformed private state safely redacted",check().status==="WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED"&&!JSON.stringify(check()).includes("private"));
  return tests;
+}
+
+function testV6WorkspaceW4LiteralRecovery(){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n);};let status="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP",nav="BOOTSTRAP",calls=[];
+ const io={reviewOriginal:()=>({status,completed:2}),recoveryNavigation:()=>nav,bootstrap:()=>{calls.push("BOOTSTRAP");return {status:"WORKSPACE_BOOTSTRAP_READY"};},run:()=>{calls.push("RUN");return {status:"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"};},reviewRecovery:()=>{calls.push("REVIEW");return {status:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",completed:8,liveW4Passed:false};}};
+ const step=()=>v6WorkspaceW4LiteralRecoveryStep(io);
+ ok("coverage gap selects only one bounded bootstrap step",step().status==="WORKSPACE_UNIFIED_LITERAL_RECOVERY_SETUP"&&calls.join()==="BOOTSTRAP");
+ nav="RUN";ok("ready recovery resumes independent literal state, no setup or second step",step().status==="WORKSPACE_UNIFIED_LITERAL_RECOVERY_STEP"&&calls.join()==="BOOTSTRAP,RUN");
+ nav="REVIEW";ok("completed independent scenario reopens receipts",step().completed===8&&calls.join()==="BOOTSTRAP,RUN,REVIEW");
+ status="WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW";ok("corrupted old evidence not reset or replaced",step().status===status&&calls.length===3);
+ status="WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED";ok("old complete coverage needs no new fixture",step().status===status&&calls.length===3);
+ return a;
 }
