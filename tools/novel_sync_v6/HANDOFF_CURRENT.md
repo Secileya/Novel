@@ -15,6 +15,13 @@
 
 **唯一下一動作：** U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。3547完整雙CI通過（source c45ebdd、ledger-only 447af55同package digest）；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾；抽查001/029 raw各多775 bytes，鄰接主檔多697 bytes且SHA不同，舊鏡像不得當正式精確bytes，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。
 
+### 2026-12-15｜轉入實際部署路徑（取代「先完成雲端驗收才能部署」的循環）
+- W4 停用隔離部署與 W7 正式啟用分離。作者必要的 Google OAuth/專案操作集中於同一最終 V6 專案；隔離部署需要作者明確同意，但不再要求 W4 已通過才能開始 W4。已有 V6 則原地更新，確認無 V6 才建唯一新專案；保留三舊排程及所有原件。
+- 已實際提交 `ca1829bf9a8a899b9c6b8cc59ff0db94a7655190`：新增同一 owner 編輯器入口 `novelV6WorkspaceOwnerW4Step()`，接既有初始化及 literal、新作、富格式、清單、表格、圖片、folder DAG、一般目錄八組隔離 scenario；每次有界步進、以原私有 checkpoint 恢復，不新增 trigger、API OAuth scope、正式 writer 或自動 release。cursor 只供導航，八組完成仍需獨立證據，不視為 W4 通過。新增測試待 CI 核實。
+- `63b65085be82cb9eec62fa042e697b03bd2ded08` 修正候選包生成說明；`8407cd1d88bb7388bbe3892ac7f7d2a8c133e7c8` 修正原地更新手冊，不再指向作廢 S3/B01–B12。CI [49532858202](https://github.com/Secileya/Novel/actions/runs/49532858202) 已觸發，尚未核實結果；上一次成功的實際候選包 [artifact 16871551292](https://github.com/Secileya/Novel/actions/runs/49525816292/artifacts/16871551292) 不含新入口，不能作新包。
+- 下一動作先核實這批 CI 與實際候選包，核對 owner 暫停部署必要設定及既有專案兼容性；在可部署時明確交付作者操作，不以離線測試數字替代雲端執行。不要求作者為單次狀態回報提供憑證。編輯器入口提供可用的 owner-side 執行路徑，但並非 AI 已取得遠端執行權；獨立 observer、原件保全、正式 CAS、完整 W4–W7 仍待，正式寫入硬停用。
+- 本批只改工程開發分支；無 Google/作者資料寫入、部署、trigger 或 grant 變更。
+
 ### 本批已核准索引擴充、原地衝突及真實閱讀接線（候選，硬停用）
 - 索引：獨立owner-approved superset grant、immutable predecessor preview、兩階段pending anchor與完整manifest讀回；所有舊原件ID/實際父層/邏輯path含hold逐筆保留。新coverage可重驗，不自動改名/改父層/移除，不mint grant；撤銷或中斷維持hold。pair舊pin可按確實血緣追上；baseline及未知PENDING不重送、不清除。
 - 原地衝突：既有private hold store接logical/reserved source的兩端精確表示，保留ID/實際父層/index或reservation pin/共同基線，重跑去重。原生完整歷史仍待獨立證據；不覆寫、選勝者或取代原件。
