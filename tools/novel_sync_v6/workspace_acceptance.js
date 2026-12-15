@@ -321,10 +321,10 @@ function testV6WorkspaceAcceptance(S){
  let discovery=false;for(let j=0;j<12;j++){const r=ww.step();if(r.status==="W4_LITERAL_DISCOVERY_WITNESS_VERIFIED"){discovery=true;break;}}ok("discovery lane reads exact metadata and validation Git tree through shared wheel",discovery&&ww.gitWrites===1&&ww.docWrites===0);
  ww.allowed=false;ok("isolated wheel revoked cannot advance",ww.step().wheelStatus==="UNIFIED_RUNTIME_RELEASE_REQUIRED"&&ww.gitWrites===1);
  const wl=fixture(false,true,true);let lost=false,recovered=false,final=null;
- for(let j=0;j<110;j++){const r=wl.step();if(r.phase==="PREPARED"&&!lost&&!wl.gitWrites)wl.loseGit=true;if(r.wheelChildStatus==="UNIFIED_RUNTIME_CHILD_REVIEW"&&wl.gitWrites===1)lost=true;if(lost&&r.phase==="READBACK")recovered=true;if(r.status==="W4_LITERAL_AUTHOR_WITNESS_VERIFIED"){final=r;break;}}
+ for(let j=0;j<110;j++){const r=wl.step();if(r.phase==="PREPARED"&&!lost&&!wl.gitWrites)wl.loseGit=true;if(r.wheelLane==="AUTHOR"&&r.wheelChildStatus==="UNIFIED_RUNTIME_CHILD_REVIEW"&&wl.gitWrites===1)lost=true;if(lost&&r.phase==="READBACK")recovered=true;if(r.status==="W4_LITERAL_AUTHOR_WITNESS_VERIFIED"){final=r;break;}}
  ok("actual wheel lost write response recovers PENDING on a later author slot",lost&&recovered&&final?.isolatedWheelStepRecorded===true&&wl.gitWrites===1&&!wl.wheel.lease);
  const wu=fixture(false,true,true);let unknown=false,heldUnknown=false;
- for(let j=0;j<110;j++){const r=wu.step();if(r.phase==="PREPARED"&&!unknown)wu.loseBeforeGit=true;if(r.wheelChildStatus==="UNIFIED_RUNTIME_CHILD_REVIEW")unknown=true;if(unknown&&r.status==="AUTHOR_TRANSACTION_PENDING_REVIEW"){heldUnknown=true;break;}}
+ for(let j=0;j<110;j++){const r=wu.step();if(r.phase==="PREPARED"&&!unknown)wu.loseBeforeGit=true;if(r.wheelLane==="AUTHOR"&&r.wheelChildStatus==="UNIFIED_RUNTIME_CHILD_REVIEW")unknown=true;if(unknown&&r.status==="AUTHOR_TRANSACTION_PENDING_REVIEW"){heldUnknown=true;break;}}
  ok("wheel preserves unknown PENDING rather than resending",unknown&&heldUnknown&&wu.gitWrites===0);
  const wb=fixture(false,true,true);wb.step();wb.wheel.lease={id:"interrupted",lane:"AUTHOR",until:wb.wheelNow+300000};wb.wheel.allowance.chargedMs+=V6_UNIFIED_RESERVE_MS;
  const savedTurn=wb.wheel.turn;ok("live wheel lease holds without touching transaction",wb.step().wheelStatus==="UNIFIED_RUNTIME_BUSY"&&wb.wheel.turn===savedTurn&&wb.gitWrites===0&&wb.counts.drive===0&&wb.counts.fetch===0);
