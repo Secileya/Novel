@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "Paused W4 owner deployment and actual isolated execution; separate W7 activation",
-    "next": "W4 停用隔離部署優先：已提交 owner 單入口 novelV6WorkspaceOwnerW4Step（初始化及八組合成 scenario、持久續跑、安全狀態、無 trigger、無正式寫入、無自動 W4 PASS）。核實本批 CI 與可下載精確包後，交付同一 V6 專案的 owner 隔離部署及授權；已有專案原地更新，無專案才建立一次。不得再以 W4 尚未通過禁止 W4 停用部署。真實隔離測試及獨立收據/observer、舊狀態保全/停機排空、完整 inventory/coverage、未解 PENDING、正式 Git/Drive CAS、原生歷史與 W6 ChatGPT/Gemini/家庭新工作區讀寫仍待；三舊排程保持，W5 正式遷移與 W7 啟用不提前。禁止公開私人資料、盲重試、清除 checkpoint、擴 scope 或繞過七閘門。"
+    "focus": "Finish all feasible pre-cloud engineering before requesting owner installation; W1 priority, W7 exact source overlay verified locally",
+    "next": "作者最新要求：先完成所有不依賴真實雲端的工程，暫不要求安裝。W1 正式原地 logical writer/安全原件保全及 mutation authority、W2/W3/容量與 W6 私人讀寫及遠端可操作橋接優先；W7 精確發布 overlay 已完成實際本地演練，最後依新 main pin 重建，不整分支 merge。OwnerConsole 精確備份轉內建唯讀診斷已提交，待完整 CI，現有專案/Token/checkpoint/舊三排程保持。W4 停用隔離部署仍可在非雲端工程完成後經明確授權執行，與 W7 正式啟用分離；保全真實舊狀態、observer/coverage、PENDING、CAS 與 W6 實際 ChatGPT/Gemini/家庭驗收不以離線替代。不安裝中間版，不擴 scope 或繞七閘門。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7049,7 +7049,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "W4 停用隔離部署優先：已提交 owner 單入口 novelV6WorkspaceOwnerW4Step（初始化及八組合成 scenario、持久續跑、安全狀態、無 trigger、無正式寫入、無自動 W4 PASS）。核實本批 CI 與可下載精確包後，交付同一 V6 專案的 owner 隔離部署及授權；已有專案原地更新，無專案才建立一次。不得再以 W4 尚未通過禁止 W4 停用部署。真實隔離測試及獨立收據/observer、舊狀態保全/停機排空、完整 inventory/coverage、未解 PENDING、正式 Git/Drive CAS、原生歷史與 W6 ChatGPT/Gemini/家庭新工作區讀寫仍待；三舊排程保持，W5 正式遷移與 W7 啟用不提前。禁止公開私人資料、盲重試、清除 checkpoint、擴 scope 或繞過七閘門。",
+    "next": "作者最新要求：先完成所有不依賴真實雲端的工程，暫不要求安裝。W1 正式原地 logical writer/安全原件保全及 mutation authority、W2/W3/容量與 W6 私人讀寫及遠端可操作橋接優先；W7 精確發布 overlay 已完成實際本地演練，最後依新 main pin 重建，不整分支 merge。OwnerConsole 精確備份轉內建唯讀診斷已提交，待完整 CI，現有專案/Token/checkpoint/舊三排程保持。W4 停用隔離部署仍可在非雲端工程完成後經明確授權執行，與 W7 正式啟用分離；保全真實舊狀態、observer/coverage、PENDING、CAS 與 W6 實際 ChatGPT/Gemini/家庭驗收不以離線替代。不安裝中間版，不擴 scope 或繞七閘門。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7677,7 +7677,7 @@
         "upgradeGuideCommit": "8407cd1d88bb7388bbe3892ac7f7d2a8c133e7c8",
         "entry": "novelV6WorkspaceOwnerW4Step",
         "scenarioCount": 8,
-        "status": "COMMITTED_CI_PENDING_NOT_DEPLOYED",
+        "status": "OFFLINE_VERIFIED_NOT_DEPLOYED",
         "candidateRun": 49532919998,
         "previousVerifiedRun": 49525816292,
         "previousArtifact": 16871551292,
@@ -7688,7 +7688,53 @@
         "productionWrites": 0,
         "driveWrites": 0,
         "triggerChanges": 0,
-        "next": "W4 停用隔離部署優先：已提交 owner 單入口 novelV6WorkspaceOwnerW4Step（初始化及八組合成 scenario、持久續跑、安全狀態、無 trigger、無正式寫入、無自動 W4 PASS）。核實本批 CI 與可下載精確包後，交付同一 V6 專案的 owner 隔離部署及授權；已有專案原地更新，無專案才建立一次。不得再以 W4 尚未通過禁止 W4 停用部署。真實隔離測試及獨立收據/observer、舊狀態保全/停機排空、完整 inventory/coverage、未解 PENDING、正式 Git/Drive CAS、原生歷史與 W6 ChatGPT/Gemini/家庭新工作區讀寫仍待；三舊排程保持，W5 正式遷移與 W7 啟用不提前。禁止公開私人資料、盲重試、清除 checkpoint、擴 scope 或繞過七閘門。"
+        "next": "作者最新要求：先完成所有不依賴真實雲端的工程，暫不要求安裝。W1 正式原地 logical writer/安全原件保全及 mutation authority、W2/W3/容量與 W6 私人讀寫及遠端可操作橋接優先；W7 精確發布 overlay 已完成實際本地演練，最後依新 main pin 重建，不整分支 merge。OwnerConsole 精確備份轉內建唯讀診斷已提交，待完整 CI，現有專案/Token/checkpoint/舊三排程保持。W4 停用隔離部署仍可在非雲端工程完成後經明確授權執行，與 W7 正式啟用分離；保全真實舊狀態、observer/coverage、PENDING、CAS 與 W6 實際 ChatGPT/Gemini/家庭驗收不以離線替代。不安裝中間版，不擴 scope 或繞七閘門。",
+        "verifiedCommit": "e44550b8c2c93c299994fa08031077a46de4e0ba",
+        "verifiedRun": 49532998852,
+        "verifiedArtifact": 16876481837,
+        "integratedChecks": 3563,
+        "codeSha256": "0a7d0bb4d47e877345094186f2d104f24357de03cad1d7b9ebd002210a307675"
+      },
+      "preCloudSourcePublicationAndOwnerCompatibility": {
+        "date": "2026-12-15",
+        "userDecision": "Complete all feasible non-cloud work before asking for owner install; previous immediate-install recommendation superseded.",
+        "publication": {
+          "source": "d735703ec5986ab67a470a87b7d620366241a182",
+          "run": 49537659746,
+          "job": 152518143301,
+          "offline": "success",
+          "family": "success",
+          "main": "44f17d5648fc3ea004df508b945169d3b21caca8",
+          "required": 101,
+          "exact": 3,
+          "add": 98,
+          "hold": 0,
+          "checks": 16,
+          "preservedMainEntries": 5614,
+          "overlayEntries": 5712,
+          "sourceExact": 101,
+          "manifestSha256": "ca53fa7e787e70bcfd541ca564953e437214e22e090a17fa62631a5e90d5f3bb",
+          "oldTree": "8e040fb5fa09dfa0106d33c8ef4c18fc97c6c528",
+          "candidateTree": "8864d2152c953179c30a10ee3d9cf156f0a5674c",
+          "rollbackTree": "8e040fb5fa09dfa0106d33c8ef4c18fc97c6c528",
+          "codeSha256": "0a7d0bb4d47e877345094186f2d104f24357de03cad1d7b9ebd002210a307675",
+          "qualification": "Local actual Git isolated index/commit/ref CAS only, exact full main tree preserved and candidate code reproducible; no production ref write or publication. Optional historical engineering disposition remains. Re-pin on final publication."
+        },
+        "owner": {
+          "upgrade": "16d8d88c5c900c5e3b1d4721a45b9da2652f9b63",
+          "diagnostics": "555bfd71f51bbf33550d4a2d19d1b6fc1b531917",
+          "guide": "005d9c8c859d8cbcca73d68e841edded876274b9",
+          "ciRun": 49538071593,
+          "ciStatus": "PENDING_AT_RECORD",
+          "focusedPassed": 21,
+          "newDiagnosticChecks": 5,
+          "qualification": "Previous installed project reported manual OwnerConsole, LAYOUT 0/16. Strict four-file runtime source identity incompatible with unverified fifth active file; exact optional legacy helper hash pin and five-file backup, rollback to exact five, unknown extras refused. Built-in safe read-only status; no live source or token read. No owner operations requested."
+        },
+        "productionWrites": 0,
+        "driveWrites": 0,
+        "triggerChanges": 0,
+        "releaseAuthorized": false,
+        "next": "作者最新要求：先完成所有不依賴真實雲端的工程，暫不要求安裝。W1 正式原地 logical writer/安全原件保全及 mutation authority、W2/W3/容量與 W6 私人讀寫及遠端可操作橋接優先；W7 精確發布 overlay 已完成實際本地演練，最後依新 main pin 重建，不整分支 merge。OwnerConsole 精確備份轉內建唯讀診斷已提交，待完整 CI，現有專案/Token/checkpoint/舊三排程保持。W4 停用隔離部署仍可在非雲端工程完成後經明確授權執行，與 W7 正式啟用分離；保全真實舊狀態、observer/coverage、PENDING、CAS 與 W6 實際 ChatGPT/Gemini/家庭驗收不以離線替代。不安裝中間版，不擴 scope 或繞七閘門。"
       }
     },
     "workPackages": [
@@ -7751,8 +7797,8 @@
         "phase": "U4",
         "name": "正式發布、一次原地部署、切換",
         "status": "NOT_RELEASED",
-        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器",
-        "remaining": "正式main發布清冊、完整部署包/自動初始化、作者必要OAuth及同一V6專案原地更新、live source/trigger讀回、全庫驗收、唯一writer切換及舊系統退役",
+        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。",
+        "remaining": "最新候選完整CI、optional歷史工程分類及最終main重釘精確發布、作者必要OAuth與一次原地部署、真實source/trigger/全庫驗收、唯一writer切換及舊系統退役。",
         "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證"
       }
     ],
