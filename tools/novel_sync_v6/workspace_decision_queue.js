@@ -160,7 +160,7 @@ function testV6WorkspaceDecisionQueue(S){
  const next=cs.load();refs.clear();next.manifest.shards.forEach(r=>refs.add(r.id));seen.clear();cap.io.get=k=>{if(refs.has(k))seen.add(k);return get(k);};
  const one=cap.step();ok("one due row only reads relevant queue shard and reports whole counts",one.processed===1&&seen.size===1&&one.counts.REPRESENTATION_EQUAL===1&&one.counts.FOLDER_CANDIDATE===2048&&!one.counts.QUEUED);
  cap.io.get=get;
- const oldBaseline=cap.row().baseline;pin=hash("manifest-2");
+ fingerprints=0;const oldBaseline=cap.row().baseline;pin=hash("manifest-2");
  ok("new manifest requires full reconcile even if metadata header is unchanged",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049&&C(cap.row().baseline)===C(oldBaseline));
  cap.io.catalogManifestPin=()=>null;fingerprints=0;
  ok("missing provider manifest pin reconciles and clears old fast-path authority",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049&&!cap.state().catalogManifestPin);

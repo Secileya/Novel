@@ -38,13 +38,21 @@ function v6WorkspaceDispatchRoute(S,io,c,row,grant){
  else requires.push("NATIVE_ORIGINAL_WITNESS","DOC_REQUIRED_REVISION_CAS","EXACT_STRUCTURE_READBACK");
  return out(publicWrite?"MAIN_GIT_WRITE_CANDIDATE":create?(profile==="RAW_BYTES"?"RAW_CREATE_CANDIDATE":"NATIVE_CREATE_CANDIDATE"):"NATIVE_UPDATE_CANDIDATE",requires,scopeMatched);
 }
+// Use verified per-shard status counts only to find candidates. The
+// selected shard and exact row must still pass all original fences.
+function v6WorkspaceQueueStatusSnapshot(S,io,statuses){
+ const store=S.build(io,"v6_workspace_decision_queue"),h=store.loadHeader();
+ if(!h)return null;
+ const hints=store.rowHints(h);
+ return hints?store.loadBucketsFromHeader(h,hints.flatMap((x,j)=>statuses.some(k=>x.counts[k]>0)?[j]:[])):store.loadFromHeader(h);
+}
 function runV6WorkspaceDispatchPreview(S,io,limit=1){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),Q="v6_workspace_decision_queue",W="v6_workspace_dispatch_preview",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false,...extra});
  if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("WORKSPACE_DISPATCH_PREVIEW_LIMIT");
  return io.lock(()=>{
   const c=io.catalog(),current=()=>!!c&&io.current(c)&&io.readApproved(c);
   if(!current())return out("WORKSPACE_DISPATCH_PREVIEW_PRIVATE_GRANT_REQUIRED");
-  const q=S.build(io,Q).load(),s=q?.state;
+  const q=v6WorkspaceQueueStatusSnapshot(S,io,["ACTION_CANDIDATE","CONFLICT_REVIEW"]),s=q?.state;
   if(!s||s.binding!==c.binding||s.policyPin!==c.policyPin||s.catalogRevision!==c.revision||s.catalogCommit!==c.gitCommit||s.catalogRoot!==c.gitRoot)return out("WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED");
   const guard=()=>current()&&eq(io.head(Q),q.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED");io.setHead(k,v);}},W),loaded=store.loadHeader(),prior=loaded?.state;
   const header={schema:1,scope:W,binding:c.binding,policyPin:c.policyPin};
@@ -152,6 +160,20 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture();f.scope();f.step();const author=()=>runV6WorkspaceAuthorAdmission(S,f.io),ar=()=>S.build(f.io,"v6_workspace_author_writer").load()?.state.rows[key("小說/P/a.md")];
  ok("author admission uses real queue and private plan, does not dispatch",author().status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED"&&ar().phase==="ADMITTED"&&ar().intent.ref==="main"&&!ar().publicationAuthorized);
  ok("same admission does not re-read or rewrite",author().status==="WORKSPACE_AUTHOR_ADMISSION_IDLE");
+ {
+ const ast=S.build(f.io,"v6_workspace_author_writer"),qs=S.build(f.io,"v6_workspace_decision_queue");
+ for(const st of [ast,qs]){const h=st.load();st.transaction(h.state.revision,x=>{for(let n=0;n<4096;n++)x.rows[digest("history capacity "+n)]=st===ast?{phase:"PROMOTED"}:{status:"WITHDRAWN_KEEP_HISTORY"};x.revision++;return x;});}
+ const ar=new Set(ast.load().manifest.shards.map(x=>x.id)),qr=new Set(qs.load().manifest.shards.map(x=>x.id)),get=f.io.get,aseen=new Set(),qseen=new Set();
+ f.io.get=k=>{if(ar.has(k))aseen.add(k);if(qr.has(k))qseen.add(k);return get(k);};
+ ok("4096 inactive rows each: admission only reads action and corresponding author shard",author().status==="WORKSPACE_AUTHOR_ADMISSION_IDLE"&&aseen.size===1&&qseen.size===1);
+ aseen.clear();qseen.clear();
+ ok("no readback rows: promotion loads no history shards",runV6WorkspaceAuthorPromotion(S,f.io).promoted===0&&aseen.size===0&&qseen.size===0);
+ aseen.clear();qseen.clear();
+ ok("dispatch preview uses action shards without scanning withdrawn history",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&qseen.size===1);
+ f.io.get=get;
+ // Restore clean fixture rows without altering its live operation.
+ for(const st of [ast,qs]){const h=st.load();st.transaction(h.state.revision,x=>{for(let n=0;n<4096;n++)delete x.rows[digest("history capacity "+n)];x.revision++;return x;});}
+ }
  const before=ar();f.grantActive=false;ok("revoked main grant does not erase admission",author().status==="WORKSPACE_AUTHOR_ADMISSION_SCOPE_REQUIRED"&&C(ar())===C(before));f.grantActive=true;
  const ix=ar().intent,cp=x=>JSON.parse(JSON.stringify(x));let row=cp(ar()),release=false,scope=true,dispatches=0,observed={drive:ix.drive,git:ix.git},proof=null,lose=false;
  const durable=()=>buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>scope},f.c.binding,f.c.policyPin);
@@ -310,13 +332,15 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
  return io.lock(()=>{
   const c=io.catalog(),grant=io.scopeGrant?.(),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&v6WorkspaceDispatchScopeGrant(S,io,c,grant);
   if(!current())return out("WORKSPACE_AUTHOR_ADMISSION_SCOPE_REQUIRED");
-  const q=S.build(io,Q).load(),plans=S.build(io,P),p=plans.loadHeader();
+  const q=v6WorkspaceQueueStatusSnapshot(S,io,["ACTION_CANDIDATE"]),plans=S.build(io,P),p=plans.loadHeader();
   if(!q||!p||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot||p.state.binding!==c.binding||p.state.policyPin!==c.policyPin)return out("WORKSPACE_AUTHOR_ADMISSION_REFRESH_REQUIRED");
-  const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED");io.setHead(k,v);}},W),prior=store.load()?.state;
+  const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED");io.setHead(k,v);}},W),authorHeader=store.loadHeader(),prior=authorHeader?.state;
   // A scope replacement must not erase a pending author operation. Keep the
   // original journal until a separately audited recovery/rebinding exists.
   if(prior&&(prior.binding!==c.binding||prior.policyPin!==c.policyPin))return out("WORKSPACE_AUTHOR_JOURNAL_SCOPE_REVIEW");
-  const jobs=Object.values(q.state.rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),rows=prior?.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
+  const jobs=Object.values(q.state.rows).filter(r=>r.status==="ACTION_CANDIDATE").sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),selectedAuthor=authorHeader&&jobs.length?store.loadKeys(jobs.map(r=>r.key)):null;
+  if(selectedAuthor&&!eq(selectedAuthor.ptr,authorHeader.ptr))throw Error("WORKSPACE_AUTHOR_ADMISSION_JOURNAL_CHANGED");
+  const rows=selectedAuthor?.state.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
   const eligible=jobs.filter(r=>r.status==="ACTION_CANDIDATE"&&!r.scopeReviewRequired&&!r.identityReviewRequired&&!r.candidate?.missingFolders?.length&&!r.candidate?.legacyReservation&&(!rows[r.key]||["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(rows[r.key].phase)));
   const selected=eligible.length?plans.loadKeys(eligible.map(r=>r.key)):null;
   if(eligible.length&&(!selected||!eq(selected.ptr,p.ptr)))throw Error("WORKSPACE_AUTHOR_ADMISSION_PLAN_CHANGED");
@@ -485,8 +509,9 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
  return io.lock(()=>{
   const c=io.catalog(),grant=io.scopeGrant?.(),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&v6WorkspaceDispatchScopeGrant(S,io,c,grant);
   if(!current())return out("WORKSPACE_AUTHOR_PROMOTION_SCOPE_REQUIRED");
-  const a=S.build(io,W).load(),q=S.build(io,Q).loadHeader();
-  if(!a)return out("WORKSPACE_AUTHOR_PROMOTION_IDLE");
+  const authors=S.build(io,W),ah=authors.loadHeader(),q=S.build(io,Q).loadHeader();
+  if(!ah)return out("WORKSPACE_AUTHOR_PROMOTION_IDLE");
+  const hints=authors.rowHints(ah),a=hints?authors.loadBucketsFromHeader(ah,hints.flatMap((h,j)=>h.readback?[j]:[])):authors.loadFromHeader(ah);
   if(!q||a.state.binding!==c.binding||a.state.policyPin!==c.policyPin||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot)return out("WORKSPACE_AUTHOR_PROMOTION_REFRESH_REQUIRED");
   let qptr=q.ptr,aptr=a.ptr,promoted=0,held=0;
   const guard=()=>current()&&eq(io.head(Q),qptr)&&eq(io.head(W),aptr);
@@ -495,8 +520,9 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
    if(promoted>=limit)break;
    if(row.phase!=="READBACK")continue;
    const i=row.intent,b=row.baselineCandidate,p=row.proof,r=qs.loadKeys([k])?.state.rows[k],candidate=c.rows[k],rc=io.digest(C(["AUTHOR_TRANSACTION_PHASE",i?.key||null,"READBACK"]));
-   const {key,...body}=i||{};
-   if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!a.state.receipts[rc]||!eq(a.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
+   const {key,...body}=i||{},receipt=authors.loadKeys([k,rc]);
+   if(!receipt||!eq(receipt.ptr,aptr)||!eq(receipt.state.rows[k],row))throw Error("WORKSPACE_AUTHOR_PROMOTION_RECEIPT_PIN_CHANGED");
+   if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!receipt.state.receipts[rc]||!eq(receipt.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
    const {receiptSha256,...proofBody}=p;
    if(receiptSha256!==io.digest(C(proofBody))){held++;continue;}
    const scope=v6WorkspaceDispatchRoute(S,io,c,{...r,candidate:{...candidate,profile:i.profile},lastObservation:{action:i.action,drive:i.drive,git:i.git},baseline:i.baseline},grant);
