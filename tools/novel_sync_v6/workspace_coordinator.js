@@ -193,7 +193,7 @@ function novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime){
   return {f:{...f,current:()=>f.current()&&f.noTriggers()},scope};
  }
  const S=NovelV5Store,privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),current=()=>runtime.current()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw;
- const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
+ const fields="id,name,mimeType,version,size,sha256Checksum,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
  function list(parent){
   let token=null,items=[],seen=new Set();
   for(let k=0;k<20;k++){
@@ -230,7 +230,7 @@ function novelV6WorkspacePreactivationReadStep(readingRequest=null){
  const excluded=()=>v6RuntimeExcludedIds(cfg.bindings,inv,p),initial=excluded(),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",readGrant.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(initial)].sort()]));
  const pin=digest(C([writer,raw,policyPin])),control=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length&&C(excluded())===C(initial),runtime={mode:"UNIFIED_WORKSPACE_PREACTIVATION_READ_V1",writerId:writer,binding:readGrant.binding,policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:control,excludedIds:initial};
  if(!v6WorkspaceContextMode(cfg,writer,runtime))return out("WORKSPACE_PREACTIVATION_PAUSED_REQUIRED");
- const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",key="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_COORDINATOR",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:120,drive:260,blob:180},v6SharedBudget64(p));
+ const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",key="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_COORDINATOR",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),readingRequest?.kind==="FAMILY"?{ms:180000,fetch:280,drive:260,blob:180}:{ms:150000,fetch:120,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
  if(readingRequest!==null){if(!readingRequest||!["NAVIGATION","RESOLVE","BATCH","FAMILY"].includes(readingRequest.kind)||!readingRequest.args)return out("WORKSPACE_READING_REQUEST_REQUIRED");runtime.readingRequest=readingRequest;return novelV6WorkspaceQueueContext_(v6WorkspacePrivateReadingRequest,false,runtime);}
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("WORKSPACE_PREACTIVATION_BUSY");try{return fn();}finally{l.releaseLock();}},read=()=>JSON.parse(p.getProperty(key)||"null"),write=s=>{const v=JSON.stringify(s);p.setProperty(key,v);if(p.getProperty(key)!==v)throw Error("WORKSPACE_PREACTIVATION_READBACK");};
