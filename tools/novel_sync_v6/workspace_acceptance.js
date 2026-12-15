@@ -185,5 +185,97 @@ function testV6WorkspaceAcceptance(S){
  const z=fixture();z.advanceTo(3);z.text=v6WorkspaceFixtureTexts()[5];z.version="20";ok("unexpected author edit not overwritten",z.step().reason==="SYNC_DESTINATION_CHANGED"&&z.docWrites===0);
  const q=fixture();q.advanceTo(1);q.allowed=false;ok("revoked owner blocks scenario",fails(q.step)&&q.gitWrites===1);
  const c=fixture();c.advanceTo(11);let p;for(const x of c.private.values())p=x;p.bytes.push(65);ok("conflict replay rechecks preserved bytes",fails(c.step));
+ return tests.concat(testV6WorkspaceOwnerW4());
+}
+
+
+// Owner editor entrypoint: a resumable dispatcher for existing synthetic
+// scenarios, NOT a new acceptance gate, writer, schedule, or release grant.
+// Cursor entries are navigation only; authoritative evidence stays in each
+// scenario's existing private journals. No production data or arbitrary args.
+function v6WorkspaceOwnerW4Stages(){
+ return [
+  ["LITERAL","WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"],
+  ["NEW_PROJECT","WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"],
+  ["STRUCTURED","WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"],
+  ["LISTS","WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"],
+  ["TABLE","WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED"],
+  ["IMAGE","WORKSPACE_IMAGE_FIXTURE_VERIFIED"],
+  ["FOLDER_DAG","WORKSPACE_FOLDER_DAG_VERIFIED"],
+  ["GENERAL_FOLDER","WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED"]
+ ];
+}
+function v6WorkspaceOwnerW4Step(io){
+ const stages=v6WorkspaceOwnerW4Stages(),safe=x=>typeof x==="string"&&/^[A-Z][A-Z0-9_]{0,100}$/.test(x)?x:null;
+ const out=(status,extra={})=>({status,totalScenarios:stages.length,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,activated:false,...extra});
+ if(!io.idle())return out("WORKSPACE_OWNER_W4_PAUSE_REQUIRED");
+ let s=io.read();
+ if(s===null){
+  // Do not create any cursor property until the existing fresh installer is
+  // finished: its allowlist intentionally rejects unknown initial properties.
+  const r=io.initialize();
+  if(r?.status!=="WORKSPACE_INITIALIZE_READY_DISABLED")return out("WORKSPACE_OWNER_W4_INITIALIZING",{operation:safe(r?.status),detail:safe(r?.step?.status)});
+  const pin=io.pin();
+  if(!pin||!io.idle()||io.read()!==null)return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW");
+  s={schema:1,pin,next:0,completed:[]};
+  io.save(s);return out("WORKSPACE_OWNER_W4_INITIALIZED",{completedScenarios:0});
+ }
+ const pin=io.pin();
+ if(!pin||s.schema!==1||s.pin!==pin||!Number.isSafeInteger(s.next)||s.next<0||s.next>stages.length||!Array.isArray(s.completed)||s.completed.length!==s.next||s.completed.some((x,i)=>x!==stages[i][0])||!io.idle())return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW");
+ if(s.next===stages.length)return out("WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED",{completedScenarios:s.next});
+ const [stage,terminal]=stages[s.next];
+ // Each invoked function independently checks its sealed fixture, uses its
+ // own ScriptLock/budget, and recovers pending mutations via its own journal.
+ const r=io.run(stage),details={scenario:stage,completedScenarios:s.next,operation:safe(r?.status),detail:safe(r?.step?.status||r?.step),reason:safe(r?.reason),providerStatus:safe(r?.providerStatus)};
+ if(!io.idle()||io.pin()!==pin||JSON.stringify(io.read())!==JSON.stringify(s))return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW",details);
+ if(r?.status!==terminal||r.productionWritesAuthorized===true||r.liveW4Passed===true||r.activated===true)return out("WORKSPACE_OWNER_W4_SCENARIO_STEP",details);
+ const next={...s,next:s.next+1,completed:[...s.completed,stage]};
+ io.save(next);
+ return out(next.next===stages.length?"WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED":"WORKSPACE_OWNER_W4_SCENARIO_RECORDED",{...details,completedScenarios:next.next});
+}
+function novelV6WorkspaceOwnerW4Step(){
+ const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR",writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],S=NovelV5Store;
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>(b&255).toString(16).padStart(2,"0")).join("");
+ const idle=()=>!novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&!p.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+ function pin(){
+  try{
+   const raw=keys.map(k=>p.getProperty(k));if(raw.some(x=>!x)||!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return null;
+   const [request,cfg,state,grant,evidence]=raw.map(JSON.parse);
+   if(cfg.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence))return null;
+   return digest(S.canonical([writer,...raw]));
+  }catch(_){return null;}
+ }
+ const run={
+  LITERAL:novelV6WorkspaceAcceptanceStep,NEW_PROJECT:novelV6WorkspaceNewProjectStep,
+  STRUCTURED:novelV6WorkspaceStructuredProjectStep,LISTS:novelV6WorkspaceListProjectStep,
+  TABLE:novelV6WorkspaceTableProjectStep,IMAGE:novelV6WorkspaceImageFixtureStep,
+  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep
+ };
+ // UserLock serializes this owner-only dispatcher without nesting ScriptLock
+ // around engines that acquire it themselves. No trigger is ever installed.
+ const lock=LockService.getUserLock();let result;
+ if(!lock.tryLock(5000))result={status:"WORKSPACE_OWNER_W4_BUSY",overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,activated:false};
+ else try{
+  result=v6WorkspaceOwnerW4Step({idle,pin,read:()=>JSON.parse(p.getProperty(K)||"null"),save:s=>{const raw=JSON.stringify(s);p.setProperty(K,raw);if(p.getProperty(K)!==raw)throw Error("WORKSPACE_OWNER_W4_CURSOR_READBACK");},initialize:novelV6AuthorizeAndInitializeWorkspace,run:k=>run[k]()});
+ }catch(e){result={status:"WORKSPACE_OWNER_W4_REVIEW_REQUIRED",reason:/^WORKSPACE_[A-Z0-9_]{1,90}$/.test(e.message||"")?e.message:"CHECK_PRIVATE_EXECUTION",overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,activated:false};}
+ finally{lock.releaseLock();}
+ // Apps Script editor does not display return values; only a small safe
+ // status record is logged. Never log private IDs, content, tokens or raw errors.
+ console.log(JSON.stringify(result));return result;
+}
+function testV6WorkspaceOwnerW4(){
+ const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},stages=v6WorkspaceOwnerW4Stages();
+ let s=null,enabled=true,pin="pin",ready=false,results=[],calls=0;
+ const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1]};}};
+ const step=()=>v6WorkspaceOwnerW4Step(io);
+ ok("fresh setup never writes cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZING"&&s===null&&calls===0);
+ ready=true;ok("single editor entry initializes paused cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZED"&&s.next===0&&calls===0);
+ results.push({status:"WORKSPACE_ACCEPTANCE_PROGRESS",reason:"private text should not be logged"});const a=step();ok("partial scenario never advances and redacts raw detail",a.status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&a.reason===null&&s.next===0);
+ results.push({status:stages[0][1],productionWritesAuthorized:true});ok("unexpected authorization never advances",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===0);
+ const c=calls;enabled=false;ok("active schedule blocks all scenario execution",step().status==="WORKSPACE_OWNER_W4_PAUSE_REQUIRED"&&calls===c);enabled=true;
+ pin="changed";ok("changed request or config stops resumed cursor",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===c);pin="pin";
+ for(let i=0;i<stages.length;i++){const r=step();ok("exact terminal advances "+stages[i][0],s.next===i+1&&r.liveW4Passed===false&&r.productionWritesAuthorized===false);}
+ const end=calls;ok("completion is not W4 gate and rerun no writes",step().status==="WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED"&&calls===end);
+ s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end);
  return tests;
 }
