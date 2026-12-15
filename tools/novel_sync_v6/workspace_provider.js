@@ -1195,17 +1195,25 @@ function testV6WorkspaceAuthorWorkStep(S){
  * Independent gate inspectors must actually re-observe the evidence; no
  * issuer, automatic approval, or acceptance by a stored PASS flag. */
 function v6WorkspaceReleaseGates(){return ["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"];}
+// Only fixed predecessor sets are legal. Final release still requires all seven.
+function v6WorkspacePreactivationGates(phase){
+ if(phase==="PRODUCTION_MIGRATION")return ["W4_ISOLATED_CLOUD"];
+ if(phase==="PRODUCTION_READING")return ["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK"];
+ return null;
+}
 function createV6WorkspaceReleaseEvidenceReader(S,io,b){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),gates=v6WorkspaceReleaseGates();
  const guard=()=>io.held()===true&&io.current()===true&&b?.scope==="PRIVATE_ISOLATED"&&b.approved===true&&id(b.writerId)&&id(b.folderId)&&id(b.rootId)&&id(b.journalFolderId)&&new Set([b.rootId,b.folderId,b.journalFolderId]).size===3;
  const current=()=>guard()&&io.checkBinding(b)===true&&io.checkBinding({...b,folderId:b.journalFolderId})===true;
- function read(gate,digest,g,batchIndex=null){
+ function read(gate,digest,g,batchIndex=null,phase=null){
   if(!(batchIndex?guard():current())||!gates.includes(gate)||!H(digest)||g?.writerId!==b.writerId||!H(g.sourceSha256)||!H(g.binding)||!H(g.policyPin)||!H(g.scopeSeal))return false;
   const index=io.index(),seal=index?.seal,{seal:ignored,...body}=index||{};
   if(batchIndex&&C(index)!==batchIndex)return false;
-  if(!index||index.schema!==1||index.mode!=="WORKSPACE_RELEASE_RECEIPT_INDEX_V1"||index.ownerApproved!==true||index.writerId!==g.writerId||index.folderId!==b.folderId||index.binding!==g.binding||index.policyPin!==g.policyPin||index.scopeSeal!==g.scopeSeal||index.sourceSha256!==g.sourceSha256||index.workspaceRootId!==g.workspaceRootId||!H(seal)||seal!==io.digest(C(body))||!index.entries||!eq(Object.keys(index.entries).sort(),gates.slice().sort()))return false;
+  if(!index||index.schema!==1||index.mode!=="WORKSPACE_RELEASE_RECEIPT_INDEX_V1"||index.ownerApproved!==true||index.writerId!==g.writerId||index.folderId!==b.folderId||index.binding!==g.binding||index.policyPin!==g.policyPin||index.scopeSeal!==g.scopeSeal||index.sourceSha256!==g.sourceSha256||index.workspaceRootId!==g.workspaceRootId||!H(seal)||seal!==io.digest(C(body))||!index.entries)return false;
+  const required=phase===null?gates:v6WorkspacePreactivationGates(phase),indexed=Object.keys(index.entries);
+  if(!required||indexed.some(k=>!gates.includes(k))||required.some(k=>!indexed.includes(k))||phase===null&&!eq(indexed.sort(),gates.slice().sort()))return false;
   const entries=Object.values(index.entries);
-  if(entries.some(x=>!id(x?.objectId)||!ver(x.version)||!H(x.sha256)||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>1024*1024)||new Set(entries.map(x=>x.objectId)).size!==gates.length||new Set(entries.map(x=>x.sha256)).size!==gates.length)return false;
+  if(entries.some(x=>!id(x?.objectId)||!ver(x.version)||!H(x.sha256)||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>1024*1024)||new Set(entries.map(x=>x.objectId)).size!==indexed.length||new Set(entries.map(x=>x.sha256)).size!==indexed.length)return false;
   const p=index.entries[gate];if(p.sha256!==digest)return false;
   const name="V6_RELEASE_"+gate+"_"+digest,exact=m=>m?.id===p.objectId&&m.version===p.version&&m.name===name&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&eq(m.parents,[b.folderId])&&m.appProperties?.novelV6Writer===b.writerId&&m.appProperties?.novelV6ReleaseReceipt===digest;
   if(!exact(io.meta(p.objectId))||io.ownerOnly(p.objectId)!==true)return false;
@@ -1222,6 +1230,11 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
   if(!current()||!receipts||!eq(Object.keys(receipts).sort(),gates.slice().sort()))return false;
   const index=C(io.index());
   return gates.every(k=>read(k,receipts[k],g,index))&&current()&&C(io.index())===index;
+ }),verifyPreactivationReceipts:(phase,receipts,g)=>safe(()=>{
+  const required=v6WorkspacePreactivationGates(phase);
+  if(!required||!current()||!receipts||!eq(Object.keys(receipts).sort(),required.slice().sort()))return false;
+  const index=C(io.index());
+  return required.every(k=>read(k,receipts[k],g,index,phase))&&current()&&C(io.index())===index;
  })};
 }
 /* Exact read-only deployed script inspection. No OAuth expansion. */
@@ -1266,6 +1279,15 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  const receipts=Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,v.sha256]));
  bindingChecks=0;ok("batch verifies all receipts with one opening and closing binding check",v.verifyReleaseReceipts(receipts,g)&&bindingChecks===4);
  const {W4_ISOLATED_CLOUD:omit,...incomplete}=receipts;ok("incomplete batch cannot authorize",!v.verifyReleaseReceipts(incomplete,g));
+ const w4={W4_ISOLATED_CLOUD:receipts.W4_ISOLATED_CLOUD},w5={...w4,W5_MIGRATION_READBACK:receipts.W5_MIGRATION_READBACK};
+ ok("migration needs only independent W4 predecessor",v.verifyPreactivationReceipts("PRODUCTION_MIGRATION",w4,g));
+ ok("reading needs W4 and W5, not its own evidence",v.verifyPreactivationReceipts("PRODUCTION_READING",w5,g));
+ ok("phase selection cannot weaken final release",!v.verifyPreactivationReceipts("PRODUCTION_ACTIVATE",w4,g)&&!v.verifyReleaseReceipts(w4,g));
+ ok("wrong predecessor set denied",!v.verifyPreactivationReceipts("PRODUCTION_READING",w4,g)&&!v.verifyPreactivationReceipts("PRODUCTION_MIGRATION",w5,g));
+ const limited={...body,entries:{W4_ISOLATED_CLOUD:entries.W4_ISOLATED_CLOUD}},limitedIndex={...limited,seal:digest(C(limited))};
+ io.index=()=>limitedIndex;
+ ok("real partial receipt index works before downstream receipts exist",v.verifyPreactivationReceipts("PRODUCTION_MIGRATION",w4,g)&&!v.verifyReleaseReceipt(gate,p.sha256,g)&&!v.verifyReleaseReceipts(w4,g));
+ inspection=false;ok("partial receipt index still requires independent readback",!v.verifyPreactivationReceipts("PRODUCTION_MIGRATION",w4,g));inspection=true;io.index=()=>idx;
  objects.get(p.objectId).bytes.push(0);ok("batch detects changed receipt bytes",!v.verifyReleaseReceipts(receipts,g));objects.get(p.objectId).bytes.pop();
  inspection=false;ok("sealed receipt without independent inspection cannot authorize",!verify());inspection=true;
  stale=true;ok("independently observed digest must match",!verify());stale=false;
@@ -1293,20 +1315,20 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  */
 function createV6WorkspaceLiveReleaseVerifier(S,io){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
- function verify(g){
+ function verify(g,preactivation=false){
   if(io.current()!==true||!g||!H(g.seal)||!H(g.sourceSha256))return null;
   const started=io.now(),registry=io.writerRegistry(),{seal,...body}=registry||{};
-  if(!Number.isSafeInteger(started)||started<0||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||!id(registry.triggerId))return null;
+  if(!Number.isSafeInteger(started)||started<0||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||(preactivation?registry.triggerId!==null:!id(registry.triggerId)))return null;
   // Source and manifest are read from the actual installed project, not
   // reconstructed from a candidate build or owner release document.
   const source=io.readSource(g.writerId,{codeSha256:g.sourceSha256,manifestSha256:registry.manifestSha256});
   if(source?.verified!==true||source.writerId!==g.writerId||source.codeSha256!==g.sourceSha256||source.manifestSha256!==registry.manifestSha256)return null;
   const roster=io.localTriggers();
-  if(!Array.isArray(roster)||roster.length!==1||roster[0].id!==registry.triggerId||roster[0].handler!=="novelV6RuntimeTick"||roster[0].clock!==true)return null;
+  if(!Array.isArray(roster)||(preactivation?roster.length!==0:roster.length!==1||roster[0].id!==registry.triggerId||roster[0].handler!=="novelV6RuntimeTick"||roster[0].clock!==true))return null;
   const observed=io.observeWriters(registry),now=io.now();
   // Observation timestamps belong to completed provider reads, not request start.
   // Bound the entire verification and reject clock regression or future evidence.
-  if(!fresh(started,now)||!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==1||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
+  if(!fresh(started,now)||!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==(preactivation?0:1)||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
   for(const p of registry.legacy){
    const x=observed.legacy.find(x=>x.writerId===p.writerId);
    if(!x||x.observationSource!=="INDEPENDENT_PROJECT_AND_EXECUTION_READBACK"||!fresh(x.observedAt,now)||x.sourceSha256!==p.stoppedSourceSha256||x.stateSha256!==p.stoppedStateSha256||!eq(x.reviewedHandlers,p.handlers)||x.allPrincipalsEnumerated!==true||!Array.isArray(x.activeTriggers)||x.activeTriggers.length!==0||x.inflight!==0||x.pendingUnpreserved!==0||x.paused!==true||x.autoResume!==false)return null;
@@ -1314,9 +1336,10 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
   if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster))return null;
   const finished=io.now();
   if(finished<now||!fresh(started,finished)||!fresh(observed.observedAt,finished)||observed.legacy.some(x=>!fresh(x.observedAt,finished)))return null;
-  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
+  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
  }
- return {liveReleaseState:g=>{try{return verify(g);}catch(e){if(e?.v5Deferred)throw e;return null;}}};
+ const safe=(g,pre)=>{try{return verify(g,pre);}catch(e){if(e?.v5Deferred)throw e;return null;}};
+ return {liveReleaseState:g=>safe(g,false),preactivationState:g=>safe(g,true)};
 }
 function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
@@ -1353,6 +1376,15 @@ function testV6WorkspaceLiveReleaseVerifier(S){
  let reads=0;io.localTriggers=()=>{if(++reads===2)now+=2;return roster;};ok("individual evidence expiry during final trigger read blocked",!check());
  io.localTriggers=()=>roster;io.observeWriters=()=>{now--;observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};ok("clock regression rejected",!check());
  io.observeWriters=()=>{observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};
- active=false;ok("revocation blocks",!check());
+ // The preactivation roster is distinct from the active one; a missing
+ // trigger is required here and never accepted by final release.
+ const preBody={...body,triggerId:null},pre={...preBody,seal:digest(C(preBody))};
+ io.writerRegistry=()=>pre;roster=[];observed.registrySeal=pre.seal;observed.activeWorkspaceWriters=0;
+ ok("preactivation verifies stopped legacy and zero active workspace writers",v.preactivationState(g)?.activeWorkspaceWriters===0);
+ ok("preactivation roster never grants final live release",!check());
+ observed.activeWorkspaceWriters=1;ok("preactivation rejects active workspace writer",!v.preactivationState(g));observed.activeWorkspaceWriters=0;
+ roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}];ok("preactivation refuses even one local trigger",!v.preactivationState(g));roster=[];
+ observed.legacy[0].pendingUnpreserved=1;ok("preactivation also requires legacy drain",!v.preactivationState(g));observed.legacy[0].pendingUnpreserved=0;
+ active=false;ok("revocation blocks",!check()&&!v.preactivationState(g));
  return out;
 }
