@@ -23,7 +23,7 @@ function v6WorkspaceQueueReconcile(S,io,catalog,prior,now){
   const scopeReview=policyChanged||p?.status==="SCOPE_REVIEW"||p?.scopeReviewRequired===true,identityReview=moved||p?.status==="IDENTITY_REVIEW"||p?.identityReviewRequired===true||p?.candidate?.drive?.id&&r.drive&&r.drive.id!==p.candidate.drive.id||p?.baseline&&(p.baseline.profile!==r.profile||r.drive&&r.drive.id!==p.baseline.driveId);
   const status=scopeReview?"SCOPE_REVIEW":identityReview?"IDENTITY_REVIEW":r.kind==="FOLDER_CREATE_CANDIDATE"?"FOLDER_CANDIDATE":r.missingFolders?.length?"WAIT_PARENT":"QUEUED";
   const historicalDriveIds=[...new Set([...(p?.historicalDriveIds||[]),...(identityReview?[p?.candidate?.drive?.id,p?.baseline?.driveId]:[])].filter(Boolean))].sort();
-  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,scopeReviewRequired:!!scopeReview,identityReviewRequired:!!identityReview,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now,...(historicalDriveIds.length?{historicalDriveIds}:{}),...(p?.identityApproval?{identityApproval:p.identityApproval}:{}),...(p?.identityPriorProfile?{identityPriorProfile:p.identityPriorProfile}:{})};changed++;
+  rows[k]={key:k,path:r.path,fingerprint,candidate:r,status,scopeReviewRequired:!!scopeReview,identityReviewRequired:!!identityReview,baseline:p?.baseline||null,lastObservation:p?.lastObservation||null,attempts:0,nextAt:now,reason:scopeReview?"POLICY_CHANGED_REVIEW":identityReview?"DRIVE_ID_OR_PROFILE_CHANGED_REVIEW":null,firstSeenAt:p?.firstSeenAt??now,...(historicalDriveIds.length?{historicalDriveIds}:{}),...(p?.identityApproval?{identityApproval:p.identityApproval}:{}),...(p?.identityPriorProfile?{identityPriorProfile:p.identityPriorProfile}:{}),...(p?.authorPromotion?{authorPromotion:p.authorPromotion}:{})};changed++;
  }
  for(const [k,r] of Object.entries(old))if(!rows[k]){const latch=policyChanged||r.scopeReviewRequired===true||r.status==="SCOPE_REVIEW";rows[k]=r.status==="WITHDRAWN_KEEP_HISTORY"&&(!latch||r.scopeReviewRequired===true)?r:{...r,status:"WITHDRAWN_KEEP_HISTORY",scopeReviewRequired:latch,identityReviewRequired:r.identityReviewRequired===true||r.status==="IDENTITY_REVIEW",reason:"NOT_IN_CURRENT_CATALOG_KEEP_HISTORY",nextAt:0};if(rows[k]!==r)withdrawn++;}
  return {rows,changed,reused,withdrawn};
@@ -56,7 +56,8 @@ function runV6WorkspaceQueue(S,io,limit=2){
   const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
   if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{}),...(prior?.rootReplacement?{rootReplacement:prior.rootReplacement}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
   if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
-  const jobs=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  const outstanding=io.isolatedGeneralFolder===true?new Set():v6WorkspaceAuthorOutstanding(S,io);
+  const jobs=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now&&!outstanding.has(x.key)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_QUEUE_IDLE",{counts:counts()});
   let processed=0,revision=prior.revision;
   for(const j of jobs){
@@ -248,7 +249,8 @@ function novelV6WorkspaceDispatchPreviewStep(){return novelV6WorkspaceQueueConte
  // The staged transaction has no production provider, release verifier or
  // GAS entrypoint. No scope grant can activate it here.
  if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
- return {...preview,authorAdmission:runV6WorkspaceAuthorAdmission(S,io,1)};
+ const authorPromotion=runV6WorkspaceAuthorPromotion(S,io,1);
+ return {...preview,authorPromotion,authorAdmission:runV6WorkspaceAuthorAdmission(S,io,1)};
 });}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
 function novelV6WorkspaceIdentityReviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1));}
