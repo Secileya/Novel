@@ -3378,7 +3378,7 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
   const store=S.build({...io.storage,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_W5_CONTROL_CHANGED");io.storage.setHead(k,v);}},scope),loaded=store.load(),s=loaded?.state||{schema:1,scope,revision:-1,rows:{},receipts:{}},row=s.rows[key];
   if(Object.entries(s.rows).some(([k,v])=>k!==key&&v.phase==="PENDING"))return out("WORKSPACE_W5_OTHER_PENDING_REVIEW");
   const proof=io.verifyCandidate?.(plan);
-  if(proof?.verified!==true||!fields.every(k=>C(proof[k])===C(plan[k]))||proof.parent!==plan.baselineHead||proof.parentCount!==1||proof.immutableMovesVerified!==true||proof.exactScopeVerified!==true||!guard())return out("WORKSPACE_W5_CANDIDATE_REVIEW");
+  if(proof?.verified!==true||!fields.every(k=>C(proof[k])===C(plan[k]))||proof.parent!==plan.baselineHead||proof.parentCount!==1||proof.immutableMovesVerified!==true||proof.exactScopeVerified!==true||proof.manifestExactVerified!==true||!guard())return out("WORKSPACE_W5_CANDIDATE_REVIEW");
   function save(old,next,receipt=null){
    const state=store.load(),prior=state?.state;
    if(!guard()||C(prior?.rows[key]||null)!==C(old))throw Error("WORKSPACE_W5_JOURNAL_CHANGED");
@@ -3388,7 +3388,7 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
   function readback(pending){
    if(!guard()||io.head()!==plan.candidateHead)return out("WORKSPACE_W5_PENDING_REVIEW");
    const q=io.verifyPublished?.(plan);
-   if(q?.verified!==true||q.commit!==plan.candidateHead||q.tree!==plan.candidateTree||q.parent!==plan.baselineHead||q.parentCount!==1||io.head()!==plan.candidateHead||!guard())return out("WORKSPACE_W5_PENDING_REVIEW");
+   if(q?.verified!==true||q.manifestExactVerified!==true||q.commit!==plan.candidateHead||q.tree!==plan.candidateTree||q.parent!==plan.baselineHead||q.parentCount!==1||io.head()!==plan.candidateHead||!guard())return out("WORKSPACE_W5_PENDING_REVIEW");
    const receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:plan.manifestSha256,commit:q.commit,tree:q.tree,parent:q.parent,rollbackTree:plan.rollbackTree};
    save(pending,{...pending,phase:"VERIFIED",receipt},receipt);
    return out("WORKSPACE_W5_GIT_READBACK_VERIFIED",{gitVerified:true});
@@ -3398,7 +3398,7 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
    if(row.phase==="PENDING")return readback(row); // no blind resend
    if(io.head()!==plan.candidateHead)return out("WORKSPACE_W5_GIT_HISTORICAL_REVIEW");
    const q=io.verifyPublished?.(plan);
-   return out(q?.verified===true&&q.commit===plan.candidateHead&&q.tree===plan.candidateTree&&q.parent===plan.baselineHead&&q.parentCount===1&&guard()&&io.head()===plan.candidateHead?"WORKSPACE_W5_GIT_ALREADY_VERIFIED":"WORKSPACE_W5_GIT_READBACK_REVIEW");
+   return out(q?.verified===true&&q.manifestExactVerified===true&&q.commit===plan.candidateHead&&q.tree===plan.candidateTree&&q.parent===plan.baselineHead&&q.parentCount===1&&guard()&&io.head()===plan.candidateHead?"WORKSPACE_W5_GIT_ALREADY_VERIFIED":"WORKSPACE_W5_GIT_READBACK_REVIEW");
   }
   const phaseCurrent=()=>guard()&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected);
   if(io.head()!==plan.baselineHead||!phaseCurrent())return out("WORKSPACE_W5_PHASE_REQUIRED");
@@ -3416,7 +3416,7 @@ function testV6WorkspaceW5GitStep(S){
   const workspace={rootId:"root",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:A,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:A,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,activeWriters:0};
   const e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:"root"}},receipts:{W4_ISOLATED_CLOUD:H}},body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",sourceSha256:H,evidenceSha256:digest(C(e)),expiresAt:100000},g={...body,seal:digest(C(body))};
   const f={active:true,held:false,head:A,proof:true,readback:true,pushes:0,lose:false,race:false,heads:new Map(),objects:new Map(),seq:0},storage={digest,head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(k,v)=>{const id="w5obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
-  const io={storage,digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},held:()=>f.held,runtimeCurrent:()=>f.active,now:()=>1000,head:()=>f.head,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>f.active,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:A,workspaceRootId:"root",baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:"root",activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),verifyCandidate:()=>({...plan,verified:f.proof,parent:A,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true}),verifyPublished:()=>({verified:f.readback,commit:B,tree:U,parent:A,parentCount:1}),publishExactCAS:(old,next,k,guard)=>{if(!guard()||old!==A||next!==B||k!==key)throw Error("guard");f.pushes++;if(f.race){f.head="e".repeat(40);throw Error("CAS");}f.head=next;if(f.lose)throw Error("lost");}};
+  const io={storage,digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},held:()=>f.held,runtimeCurrent:()=>f.active,now:()=>1000,head:()=>f.head,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>f.active,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:A,workspaceRootId:"root",baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:"root",activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),verifyCandidate:()=>({...plan,verified:f.proof,parent:A,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true,manifestExactVerified:true}),verifyPublished:()=>({verified:f.readback,manifestExactVerified:true,commit:B,tree:U,parent:A,parentCount:1}),publishExactCAS:(old,next,k,guard)=>{if(!guard()||old!==A||next!==B||k!==key)throw Error("guard");f.pushes++;if(f.race){f.head="e".repeat(40);throw Error("CAS");}f.head=next;if(f.lose)throw Error("lost");}};
   f.run=(p=plan,x=expected)=>runV6WorkspaceW5GitStep(S,io,p,x);f.io=io;return f;
  }
  let f=fixture(),first=f.run(),second=f.run();ok("sealed full migration transaction records actual readback",first.status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&second.status==="WORKSPACE_W5_GIT_ALREADY_VERIFIED"&&f.pushes===1);
@@ -3475,9 +3475,68 @@ function v6WorkspaceInspectW5GitReadback(S,io,plan,operationSeal){
  const body={kind:"W5_GIT_PROVIDER_READBACK_COMPONENT_V1",operationSeal,manifestSha256:plan.manifestSha256,commit:plan.candidateHead,tree:plan.candidateTree,parent:plan.baselineHead,rollbackTree:plan.originalTree,files:after.size,moves:moved.length,changedDocuments:changed.length};
  return {...body,sha256:io.digest(C(body)),verified:true,parentCount:1,driveVerified:false,gatePassed:false,releaseAuthorized:false};
 }
-function novelV6WorkspaceInspectW5GitReadback_(plan,operationSeal,current){
+// Independently prove the *exact* approved dry-run manifest against both
+// provider-addressed trees. A count of changed navigation files is not
+// proof of the approved edits. This is read-only; it cannot grant W5.
+function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,published){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),eq=(a,b)=>C(a)===C(b),pathOK=x=>typeof x==="string"&&x.length>0&&x.split("/").every(k=>k&&k!=="."&&k!==".."&&!/[\\\x00-\x1f\x7f]/.test(k));
+ if(!plan||!report||report.schema!==2||report.ref!==plan.baselineHead||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false||report.scan?.mode!=="FULL"||!Array.isArray(report.scan.skipped)||report.scan.skipped.length||report.scan.documentsAudited!==report.scan.textCandidates||!Array.isArray(report.plan.holds)||report.plan.holds.length||!Array.isArray(report.plan.collisions)||report.plan.collisions.length||!Array.isArray(report.plan.moves)||!Array.isArray(report.manifest.moves)||!Array.isArray(report.review?.patches)||!H(plan.manifestSha256)||io.digest(JSON.stringify(report))!==plan.manifestSha256||io.digest(C(plan))!==operationSeal||io.current()!==true)return null;
+ if(plan.repository!=="Secileya/Novel"||plan.ref!=="main"||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.schema!==1||![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.rollbackTree!==plan.originalTree||plan.candidateTree===plan.originalTree||!Number.isSafeInteger(plan.moves)||plan.moves<1||!Number.isSafeInteger(plan.referenceEdits)||plan.referenceEdits<0)return null;
+ const head=()=>{const r=io.get("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"?r.object.sha:null;},want=published===true?plan.candidateHead:plan.baselineHead;
+ if(head()!==want)return null;
+ const base=io.get("/git/commits/"+plan.baselineHead),next=io.get("/git/commits/"+plan.candidateHead);
+ if(base?.sha!==plan.baselineHead||base.tree?.sha!==plan.originalTree||next?.sha!==plan.candidateHead||next.tree?.sha!==plan.candidateTree||!Array.isArray(next.parents)||next.parents.length!==1||next.parents[0].sha!==plan.baselineHead)return null;
+ function tree(sha){
+  const r=io.get("/git/trees/"+sha+"?recursive=1");if(r?.sha!==sha||r.truncated!==false||!Array.isArray(r.tree)||r.tree.length>100000)return null;
+  const m=new Map(),seen=new Set();for(const e of r.tree){if(!pathOK(e.path)||seen.has(e.path)||!G(e.sha))return null;seen.add(e.path);
+   if(e.type==="tree"){if(e.mode!=="040000")return null;continue;}
+   if(e.type!=="blob"||!["100644","100755","120000"].includes(e.mode)||!Number.isSafeInteger(e.size)||e.size<0)return null;
+   m.set(e.path,{mode:e.mode,sha:e.sha,size:e.size});
+  }return m;
+ }
+ const before=tree(plan.originalTree),after=tree(plan.candidateTree);if(!before||!after||before.size!==report.files||after.size!==before.size)return null;
+ const expected=new Map(before),moves=[],archive=p=>p.startsWith("小說/")&&p.includes("/Drive原生來源封存/")?["SOURCE_ARCHIVE","archive/novel-source-preservation/"]:p.startsWith("小說/00_總索引與交接/Drive回補與圖像核驗/")&&/\/(?:同步維護原件|核驗清冊)\//.test(p)?["SYNC_EVIDENCE","archive/novel-sync-evidence/"]:null;
+ for(const [from,r] of before){const a=archive(from);if(!a)continue;if(!["100644","100755"].includes(r.mode))return null;
+  const to=a[1]+from.slice("小說/".length);if(before.has(to)||expected.has(to))return null;
+  const m={from,to,sha:r.sha,size:r.size,kind:a[0],action:"PROPOSE_MOVE_PRESERVE_BYTES"};moves.push(m);expected.delete(from);expected.set(to,r);
+ }
+ const sort=a=>a.slice().sort((x,y)=>x.from<y.from?-1:x.from>y.from?1:0);
+ const manifest=moves.map(m=>({...m,mode:before.get(m.from).mode,rollback:{from:m.to,to:m.from,expectedOriginalBlob:m.sha,mode:before.get(m.from).mode},requiresTargetAbsent:true,immutableBytes:true}));
+ if(moves.length!==plan.moves||!eq(sort(moves),sort(report.plan.moves))||!eq(sort(manifest),sort(report.manifest.moves)))return null;
+ let edits=0,documents=0;const patched=new Set();
+ for(const p of report.review.patches){
+  if(!p||!Array.isArray(p.edits))return null;if(!p.edits.length)continue;
+  const r=before.get(p.path),prefix="小說/00_總索引與交接/Drive回補與圖像核驗/";
+  if(!r||r.mode!=="100644"||r.sha!==p.sha||p.applyAllowed!==false||p.sourceAfter!==p.path||patched.has(p.path)||!eq(expected.get(p.path),r)||p.path.startsWith("archive/")||p.path.startsWith(prefix)&&![prefix+"README.md",prefix+"TODO.md"].includes(p.path)||/\/(?:04_Gemini_01總檔五冊_2026-11-07|99_原文匯出|05_Gemini_最新版閱讀分卷|衍生閱讀|Drive原生來源封存|核驗清冊|同步維護原件)\//.test(p.path)||/\.(?:js|cjs|mjs|gs|py|ya?ml|toml|jsonl?|sh|ps1|xml)$/i.test(p.path)||!io.current())return null;
+  const bytes=io.readBlob(r.sha);
+  if(!Array.isArray(bytes)||bytes.length!==r.size||io.gitBlob(bytes)!==r.sha||io.digestBytes(bytes)!==p.beforeDigest)return null;
+  const original=io.decode(bytes);if(typeof original!=="string"||!eq(io.encode(original).map(x=>x&255),bytes.map(x=>x&255)))return null;
+  let last=0;
+  for(const e of p.edits){
+   if(!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<last||e.end<=e.start||e.end>original.length||typeof e.before!=="string"||typeof e.after!=="string"||original.slice(e.start,e.end)!==e.before||!["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED","HISTORICAL_TARGET_PIN_PROPOSED"].includes(e.reason))return null;last=e.end;
+   // Historical links are pinned to the exact approved report. The
+   // independent local planner additionally verifies the removal ancestry.
+   if(e.reason==="HISTORICAL_TARGET_PIN_PROPOSED"){
+    const h=e.historicalTarget;if(!h||!G(h.pin)||!G(h.removalCommit)||!G(h.blob)||!pathOK(h.path)||before.has(h.path))return null;
+    const url="https://github.com/Secileya/Novel/blob/"+h.pin+"/"+h.path.split("/").map(x=>encodeURIComponent(x).replace(/[!\x27()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+    if(e.after!==url&&e.after!=="<"+url+">")return null;
+   }
+  }
+  let revised=original;for(const e of p.edits.slice().reverse())revised=revised.slice(0,e.start)+e.after+revised.slice(e.end);
+  const b=io.encode(revised),sha=io.gitBlob(b);if(!Array.isArray(b)||!G(sha)||io.digestBytes(b)!==p.afterDigest)return null;
+  expected.set(p.path,{mode:r.mode,sha,size:b.length});patched.add(p.path);documents++;edits+=p.edits.length;
+ }
+ if(edits!==plan.referenceEdits||expected.size!==after.size||[...expected].some(([k,r])=>!eq(after.get(k),r))||head()!==want||io.current()!==true)return null;
+ return {...plan,verified:true,parent:plan.baselineHead,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true,manifestExactVerified:true,commit:plan.candidateHead,tree:plan.candidateTree,files:after.size,changedDocuments:documents,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+}
+function novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,published){
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes();
+ try{return v6WorkspaceW5ExactManifestProof(NovelV5Store,{digest,current,get:nsGh_,readBlob:k=>{const r=nsGh_("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_W5_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},decode:v6StrictUtf8,encode,digestBytes:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b)),gitBlob:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode("blob "+b.length+"\0").concat(b)))},plan,operationSeal,report,published);}catch(e){if(e?.v5Deferred)throw e;return null;}
+}
+
+function novelV6WorkspaceInspectW5GitReadback_(plan,operationSeal,current,report){
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
- try{return v6WorkspaceInspectW5GitReadback(NovelV5Store,{digest,current,get:nsGh_},plan,operationSeal);}catch(e){if(e?.v5Deferred)throw e;return null;}
+ try{const proof=novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,true);return proof?.manifestExactVerified===true?proof:null;}catch(e){if(e?.v5Deferred)throw e;return null;}
 }
 function testV6WorkspaceW5GitProviderInspector(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),X="e".repeat(40),Y="f".repeat(40),H="a".repeat(64),from="小說/P/Drive原生來源封存/old.txt",to="archive/novel-source-preservation/P/Drive原生來源封存/old.txt",doc="小說/P/README.md",blob=(path,sha)=>({path,sha,type:"blob",mode:"100644",size:12});
