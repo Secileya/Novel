@@ -319,7 +319,7 @@ function v6WorkspaceGitDescendsFrom(get,head,ancestor,limit=32){
 // index. It returns original links, not exports, shares or a Canon decision.
 function v6WorkspacePrivateReadingResolve(S,io,request){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=(status,x={})=>({status,...x,sourceWrites:0,publicationAuthorized:false,contentReadVerified:false,independentAiRetrievalVerified:false});
- if(!request||C(Object.keys(request).sort())!==C(["path","catalogPin"])||!H(request.catalogPin)||!v6WorkspaceLegacyAssociationPath(request.path)||!/\.(md|txt)$/.test(request.path))return out("WORKSPACE_READING_REQUEST_REQUIRED");
+ if(!request||C(Object.keys(request).sort())!==C(["catalogPin","path"])||!H(request.catalogPin)||!v6WorkspaceLegacyAssociationPath(request.path)||!/\.(md|txt)$/.test(request.path))return out("WORKSPACE_READING_REQUEST_REQUIRED");
  const c=io.catalog(),ptr=io.head("v6_workspace_pair_plan"),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&C(io.head("v6_workspace_pair_plan"))===C(ptr);
  if(!ptr||io.digest(C(ptr))!==request.catalogPin||!current())return out("WORKSPACE_READING_CATALOG_REFRESH_REQUIRED");
  const k=io.digest(C(["PATH",request.path,null,null])),r=c.rows[k];
