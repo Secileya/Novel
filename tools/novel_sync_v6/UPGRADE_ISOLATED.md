@@ -53,3 +53,5 @@ node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve <private-scope-file
 
 ## 統一引擎驗收分層（現行候選）
 原八項隔離測試使用舊synthetic exchange、固定原件及驗證ref；新增第九項 `UNIFIED_LITERAL_QUEUE`，在literal階段獨立跑現行統一decision queue（D2G create、共同基線、G2D/D2G update、兩次刷新、衝突與重跑）。來源來自實際隔離讀取，另存固定私有namespace，末次重開每個immutable manifest及row shard驗證摘要。舊actor仍負責隔離實際寫入；此項只驗新queue，不驗main-bound author transport、production release receipts、全域pair/inventory、正式wheel或其24階段完整耗時。`OTHER`/`QUEUE`為完成witness當次實測logical counters，不是全流程總耗時或配額。已有八項cursor保留；若舊literal已越過未記錄phase，第九項先獨立檢查既存收據；僅COVERAGE_GAP可由同owner入口按原合法bootstrap及完成狀態派生固定W4R新fixture/ref。每次只選新bootstrap、literal或review其中一步；獨立property/交易journal，舊原件與cursor不清除、不假造收據。未知舊PENDING、損毀收據、原scope改變一律hold。此路線仍待實際雲端執行與其餘統一驗收。
+
+本版另外在5個action/conflict階段執行真正 `runV6WorkspaceDispatchPreview`，無scopeGrant、scopeMatched及dispatchAllowed永遠為false；重新讀取兩端，另存隔離preview manifest/ref及row hash，最後讀回驗證。舊版只有queue的收據仍可閱讀，`previewCompleted`會如實少於5，不把缺失計為已驗。這不是author admission、production mutation或W4通過。
