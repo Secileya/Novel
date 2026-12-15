@@ -41,7 +41,7 @@ function v6WorkspaceQueueObservation(S,io,catalog,row,obs){
  return {...row,baseline,status,reason:decision.reason,nextAt:0,lastObservation:{...observation,digest,action:decision.action,nativePreservationRequired:r.profile!=="RAW_BYTES",productionWritesAuthorized:false}};
 }
 function runV6WorkspaceQueue(S,io,limit=2){
- const C=S.canonical,scope="v6_workspace_decision_queue",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,...extra});
+ const C=S.canonical,scope=io.isolatedGeneralFolder===true?"v6_workspace_general_folder_fixture_queue":"v6_workspace_decision_queue",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,...extra});
  if(!Number.isSafeInteger(limit)||limit<1||limit>8)throw Error("WORKSPACE_QUEUE_LIMIT");
  return io.lock(()=>{
   const catalog=io.catalog(),now=io.now();

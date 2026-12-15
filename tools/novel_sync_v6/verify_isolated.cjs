@@ -63,6 +63,7 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  if(modules.includes("novel_sync_v6/workspace_sync_core.js"))tests.workspaceTransition="testV6WorkspaceTransition()";
  if(modules.includes("novel_sync_v6/workspace_image_fixture.js"))tests.workspaceImageFixture="testV6WorkspaceImageFixture("+S+")";
  if(modules.includes("novel_sync_v6/workspace_folder_dag.js"))tests.workspaceFolderDAG="testV6WorkspaceFolderDAG("+S+")";
+ if(modules.includes("novel_sync_v6/workspace_general_folder_fixture.js"))tests.workspaceGeneralFolderFixture="testV6WorkspaceGeneralFolderFixture("+S+")";
  if(modules.includes("novel_sync_v6/workspace_folder_writer.js"))tests.workspaceFolderWriter="testV6WorkspaceFolderWriter("+S+")";
  if(modules.includes("novel_sync_v6/workspace_identity_review.js"))tests.workspaceIdentityReview="testV6WorkspaceIdentityReview("+S+")";
  if(modules.includes("novel_sync_v6/workspace_root_review.js"))tests.workspaceRootAndFolderReview="testV6WorkspaceRootAndFolderReview("+S+")";

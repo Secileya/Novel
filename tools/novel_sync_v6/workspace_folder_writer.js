@@ -7,14 +7,15 @@ function v6WorkspaceFolderWriterGrant(S,io,c,g){
  const {seal,...body}=g;return /^[a-f0-9]{64}$/.test(seal||"")&&seal===io.digest(S.canonical(body))&&io.writeCurrent?.(g)===true;
 }
 function runV6WorkspaceFolderWriter(S,io){
- const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),scope="v6_workspace_folder_writer",F="application/vnd.google-apps.folder",out=(status,extra={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,fileWrites:0,...extra});
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),scope=io.isolatedGeneralFolder===true?"v6_workspace_general_folder_fixture_writer":"v6_workspace_folder_writer",queueScope=io.isolatedGeneralFolder===true?"v6_workspace_general_folder_fixture_queue":"v6_workspace_decision_queue",F="application/vnd.google-apps.folder",out=(status,extra={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,fileWrites:0,...extra});
  return io.lock(()=>{
   const c=io.catalog(),current=()=>!!c&&io.current(c)&&io.readApproved(c);
   if(!current())return out("WORKSPACE_FOLDER_WRITER_PRIVATE_GRANT_REQUIRED");
-  const q=S.build(io,"v6_workspace_decision_queue").load();
+  const q=S.build(io,queueScope).load();
   if(!q||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot)return out("WORKSPACE_FOLDER_WRITER_QUEUE_REFRESH_REQUIRED");
-  const guard=()=>current()&&eq(io.head("v6_workspace_decision_queue"),q.ptr),plan=v6WorkspaceFolderSchedule(S,io,c,q.state,io.now()),g=io.writerGrant?.()||null,authorized=()=>!!g&&guard()&&v6WorkspaceFolderWriterGrant(S,io,c,g),store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_FOLDER_WRITER_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.load(),old=loaded?.state||null;
+  const guard=()=>current()&&eq(io.head(queueScope),q.ptr),plan=v6WorkspaceFolderSchedule(S,io,c,q.state,io.now()),g=io.writerGrant?.()||null,authorized=()=>!!g&&guard()&&v6WorkspaceFolderWriterGrant(S,io,c,g),store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_FOLDER_WRITER_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.load(),old=loaded?.state||null;
   const header={schema:1,scope,binding:c.binding,policyPin:c.policyPin};
+  if(io.isolatedGeneralFolder===true&&old&&(old.binding!==c.binding||old.policyPin!==c.policyPin))return out("WORKSPACE_FOLDER_WRITER_FIXTURE_SCOPE_CHANGED");
   if(old&&(old.binding!==c.binding||old.policyPin!==c.policyPin)){
    if(old.pending)return out("WORKSPACE_FOLDER_WRITER_PREVIOUS_INTENT_REVIEW");
    // Previous root's private immutable manifest remains reachable.
