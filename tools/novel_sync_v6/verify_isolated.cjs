@@ -87,6 +87,8 @@ function verifyV6Generated(parts,modules,digest,expectedSha,expectedSource,audit
  // authoritative; simple zero-argument or store-only tests can be enrolled
  // mechanically. More complex signatures require an explicit registry row.
  if(code.includes("function testV6SealedRoutes("))tests.sealedRoutes="testV6SealedRoutes(readV6SealedRouteTable,readReviewedRouteTable,createRuleCore())";
+ if(code.includes("function testV6TransferReceiptReader("))tests.transferReceiptReader="testV6TransferReceiptReader(readV6TransferReceiptUnderLock,buildV6TransferJournal,"+S+")";
+ if(code.includes("function testV6LegacySnapshot("))tests.legacySnapshot="testV6LegacySnapshot(readV6LegacySnapshot)";
  const unresolved=[],registered=new Set(Object.values(tests).map(x=>/^([A-Za-z_$][\w$]*)\(/.exec(x)?.[1]).filter(Boolean)),discovered=[],declared=new Set();
  for(const m of code.matchAll(/^function (testV6[A-Za-z0-9_]+)\(([^)\n]*)\)\s*\{/gm)){
   const [_,name,params]=m;
