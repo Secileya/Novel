@@ -256,8 +256,9 @@ function novelV6WorkspaceAuthorizeRealRead_(){
  let held=true;
  try{
   const [st,cfg,inv]=raw.slice(0,3).map(x=>JSON.parse(x||"null")),t=cfg?.bindings?.transfer,z=cfg?.bindings?.placement;
-  if(st?.writer!==writer||st.schema!==1||st.phase!=="READY"||!cfg||!inv||!t||!z||!raw[4]||raw[5]||raw[6])return out("WORKSPACE_PREACTIVATION_READ_SETUP_REQUIRED");
-  const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:0,drive:160,blob:60},v6SharedBudget64(p));
+  if(st?.writer!==writer||st.schema!==1||st.phase!=="READY"||!cfg||!inv||!t||!z||!raw[4]||raw[5]||raw[6]||cfg.sharedMetadataApproved!==true||cfg.sharedVisibilityApproved!==true||inv.ownerApproved!==true||inv.sharedMetadataApproved!==true||inv.sharedVisibilityApproved!==true)return out("WORKSPACE_PREACTIVATION_READ_SETUP_REQUIRED");
+  const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:120,drive:160,blob:60},v6SharedBudget64(p));
+  // Metadata and ACL use UrlFetch, not the Drive advanced-service counter.
   novelV5ActiveBudget_=budget;
   const priv=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),current=()=>held&&idle(),digest=priv.digestText,readGrant=()=>JSON.parse(p.getProperty(K)||"null"),excluded=()=>[...v6RuntimeExcludedIds(cfg.bindings,inv,p)].sort();
   function list(parent){

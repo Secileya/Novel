@@ -151,6 +151,10 @@ async function selfTest(){
  list=[msg(3)];review=true;test("W4 review stops session",(await step(3)).status==="MAILBOX_OWNER_REVIEW_REQUIRED");review=false;
  list=[msg(4)];replyLost=true;let threw=false;try{await step(4);}catch(_){threw=true;}test("lost acknowledgement does not rerun command",threw&&runs===4&&receipts===4&&acks===3);replyLost=false;
  now=5000;test("expired session cannot execute",(await step(4)).status==="MAILBOX_SESSION_FINISHED"&&runs===4);
+ now=2000;const readScope={...scope,allowed:[...scope.allowed,"READ_AUTHORIZE","READ_STEP"]},readSession={...s,allowed:readScope.allowed};list=[msg(1,"READ_STEP")];
+ test("old mailbox scope does not accept new read command",(await step(1)).status==="MAILBOX_IDLE");
+ const readResult=()=>({status:"RESPONSE_RECORDED",result:{status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,releaseAuthorized:false,operation:"WORKSPACE_COORDINATOR_STEP_RECORDED",childStatus:"WORKSPACE_PAIR_REVIEW_REQUIRED",stage:"PAIR",cycles:3,secret:"private-secret"}});
+ const z=await mailboxStep(readSession,readScope,{...io,run:async()=>readResult()},1);test("approved read mailbox stops on child review and preserves bounded progress",z.status==="MAILBOX_OWNER_REVIEW_REQUIRED"&&z.receipt.result.stage==="PAIR"&&z.receipt.result.cycles===3&&!JSON.stringify(z).includes("private-secret"));
  // Actual REST wrapper, complete privacy proof and exact comment endpoints.
  let mode="",posts=0,reads=0;
  const fake=async(url,opt)=>{

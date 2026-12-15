@@ -229,7 +229,7 @@ function remoteInterlockTests(){
   ok("changed result cannot clear latch",fails(()=>a.finish({...success,scopeSeal:"different"}))&&a.held());
   a.finish(success);ok("confirmed response permits next explicit step",!b.held());b.begin({...rec,startedAt:2});
   b.finish({...rec,startedAt:2,status:"REMOTE_EXECUTION_UNCERTAIN_STOP",result:null});ok("uncertain response stays latched across process restart",createRemoteInterlock(root,"fixture").held()&&fails(()=>createRemoteInterlock(root,"fixture").begin(rec)));
-  const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());other.begin(rec);other.finish(success);
+  const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());const read={...rec,operation:"READ_STEP"};other.begin(read);ok("private scan and W4 share existing project interlock",fails(()=>createRemoteInterlock(root,"different").begin(rec)));other.finish({...success,operation:"READ_STEP"});ok("confirmed scan response releases same interlock",!other.held());
   if(process.platform!=="win32"){fs.chmodSync(root,0o755);ok("insecure directory denied",fails(()=>createRemoteInterlock(root,"fixture")));fs.chmodSync(root,0o700);}
   return out;
  }finally{fs.rmSync(root,{recursive:true,force:true});}
@@ -242,7 +242,10 @@ async function remoteTests(){
   calls++;const u=new URL(url);if(u.origin!=="https://script.googleapis.com"||opt.redirect!=="error")throw Error("bad origin");
   let b={};if(opt.method==="POST"){posts++;if(opt.headers.Authorization!=="Bearer execute"||u.pathname!=="/v1/scripts/deployment:run"||!begun||JSON.parse(opt.body).devMode!==false)throw Error("wrong execution");
    if(mode==="lost")throw Error("network");
-   b=mode==="unfinished"?{done:false}:mode==="error"?{done:true,error:{message:"private secret"}}:{done:true,response:{result:{status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false,privateField:"private secret",scenario:"LITERAL"}}};
+   const request=JSON.parse(opt.body),readOp=["novelV6WorkspaceOwnerAuthorizeRead","novelV6WorkspaceOwnerReadStep"].includes(request.function);
+   if(readOp&&mode!=="read")throw Error("unexpected read execution");
+   if(readOp)b={done:true,response:{result:{status:request.function.endsWith("AuthorizeRead")?"WORKSPACE_OWNER_READ_AUTHORIZATION":"WORKSPACE_OWNER_READ_STEP",sourceWrites:0,liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,stage:"USER",nextStage:"PAIR",childStatus:"INVENTORY_PAGE_COMMITTED",cycles:2,privateField:"private secret"}}};
+   else b=mode==="unfinished"?{done:false}:mode==="error"?{done:true,error:{message:"private secret"}}:{done:true,response:{result:{status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false,privateField:"private secret",scenario:"LITERAL"}}};
   }else{if(opt.headers.Authorization!=="Bearer observer")throw Error("wrong observer");if(u.pathname.endsWith("/content")){if(u.searchParams.get("versionNumber")!=="3")throw Error("version");b={scriptId:"script",files:mode==="source"?files.slice(0,3):files};}
    else if(u.pathname.includes("/deployments/"))b={deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:mode==="version"?4:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:mode==="public"?"ANYONE":"MYSELF"}}}]};
    else b={scriptId:"script",title:"Novel_Sync_V6_PRIVATE"};
@@ -252,6 +255,10 @@ async function remoteTests(){
  for(const m of ["public","version","source","disk"]){mode=m;const n=posts;ok(m+" blocks send",await fails(()=>remoteRun(g,"W4_STEP",io))&&posts===n);}
  for(const m of ["lost","unfinished","error"]){mode=m;const n=posts;r=await remoteRun(g,"W4_STEP",io);ok(m+" stops without retry and redacts error",posts===n+1&&r.status==="REMOTE_EXECUTION_UNCERTAIN_STOP"&&r.result===null);}
  mode="";const n=calls;ok("arbitrary operation and tampered scope denied before network",await fails(()=>remoteRun(g,"deleteAll",io))&&await fails(()=>remoteRun({...g,ownerApproved:false},"W4_STEP",io))&&calls===n);
+ const oldCalls=calls;ok("old scope cannot execute new private read",await fails(()=>remoteRun(g,"READ_STEP",io))&&calls===oldCalls);
+ const rb={...body,allowed:[...body.allowed,"READ_AUTHORIZE","READ_STEP"]},rg={...rb,seal:digest(C(rb))};mode="read";
+ r=await remoteRun(rg,"READ_AUTHORIZE",io);ok("explicit new scope invokes parameterless read authorization",r.status==="RESPONSE_RECORDED"&&r.result.status==="WORKSPACE_OWNER_READ_AUTHORIZATION");
+ r=await remoteRun(rg,"READ_STEP",io);ok("actual read step response sanitized with progress",r.status==="RESPONSE_RECORDED"&&r.result.stage==="USER"&&r.result.nextStage==="PAIR"&&r.result.cycles===2&&!JSON.stringify(r).includes("private secret"));mode="";
  ok("read results reject accidental source writes",safeRemoteResult("READ_STEP",{done:true,response:{result:{status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,sourceWrites:1}}})===null);
  ok("status only projects safe fields",safeRemoteResult("STATUS",{done:true,response:{result:{status:"WORKSPACE_OWNER_STATUS_READ_ONLY",liveW4Passed:false,releaseAuthorized:false,layoutCompleted:3,secret:"secret"}}}).layoutCompleted===3);
  return out;
