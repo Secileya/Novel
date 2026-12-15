@@ -57,7 +57,7 @@ if(args.length){
  '模組數：'+MODULES.length+'；離線檢查：'+evidence.totalWithAdapters,
  '',
  '此為當前原始碼可重現建置及離線回歸產物，並非 W4–W7 完成證書。',
- 'W4 dispatcher 原八項舊隔離scenario之外，新增第九項UNIFIED_LITERAL_QUEUE及第十項UNIFIED_LITERAL_PREVIEW（同一份獨立讀回若兩者完整則一次記錄）：在literal實際合成來源每個指定phase，以新統一decision queue獨立決策與歷史immutable receipt讀回，另以無正式grant的現行private preview逐次獨立讀回兩側並收據（5項），收集OTHER/QUEUE/PREVIEW真實logical calls；尚非統一production transport/wheel或全部24phase的驗收。舊cursor可續跑，缺證COVERAGE_GAP時同owner入口以固定衍生run另建隔離fixture/ref及W4R私有cursor；舊state/grant/原件不變，未知結果或破損證據停診斷。',
+ 'W4 dispatcher 原八項舊隔離scenario之外，新增第九項UNIFIED_LITERAL_QUEUE及第十項UNIFIED_LITERAL_PREVIEW（同一份獨立讀回若兩者完整則一次記錄），第十一項UNIFIED_LITERAL_PAIR獨立完整合成subtree盤點與路徑配對，不冒稱全庫inventory：在literal實際合成來源每個指定phase，以新統一decision queue獨立決策與歷史immutable receipt讀回，另以無正式grant的現行private preview逐次獨立讀回兩側並收據（5項），收集OTHER/QUEUE/PREVIEW真實logical calls；尚非統一production transport/wheel或全部24phase的驗收。舊cursor可續跑，缺證COVERAGE_GAP時同owner入口以固定衍生run另建隔離fixture/ref及W4R私有cursor；舊state/grant/原件不變，未知結果或破損證據停診斷。',
  '先讀 main 的 SYNC_CURRENT.md 及現行 CURRENT；現行工作包 W1–W7 已取代 S3/B01–B12，舊順序不再適用。',
  'W4 隔離執行與 W7 正式啟用分開：取得作者明確同意後，使用最終同一私人 V6 專案，在停用且無排程的狀態部署，先做真實合成資料測試。不得把部署候選當正式同步啟用。',
  '勿套入 V3、勿清除 Script Properties、既有 checkpoint 或觸發器；勿重複新建 V6 專案。',
@@ -67,7 +67,7 @@ if(args.length){
  '工具只接受本機授權的 Apps Script API token；不在聊天或 GitHub 中提供 token。OAuth 授權及線上操作尚未驗證。',
  '初次獨立部署須使用完整三份程式、manifest 與現行核定私人 carrier。import.json 僅供 Apps Script API 使用，不是網頁匯入功能。',
  'W4 owner 編輯器入口：novelV6WorkspaceOwnerW4Step。只在專用、暫停、無 trigger 的 V6 專案中執行；NOVEL_V6_GITHUB_TOKEN 須由作者在 Script Properties 私下設定，GitHub 權限須足以對該庫建立／更新隔離 validation ref。僅允許合成內容；不寫 main 或作者小說。請勿貼 token 給 AI。',
- '每次執行最多推進一個有界 scenario step（初始化重用既有批次），同一入口可續跑。執行紀錄只輸出安全狀態；若遇 REVIEW、UNCERTAIN 或服務限額，停下診斷，禁止清除 checkpoint 或盲重試。全部十項 scenario 完成仍須獨立核驗私有收據及 W4 其他必要條件；不會自動通過 W4、遷移或啟用正式同步。',
+ '每次執行最多推進一個有界 scenario step（初始化重用既有批次），同一入口可續跑。執行紀錄只輸出安全狀態；若遇 REVIEW、UNCERTAIN 或服務限額，停下診斷，禁止清除 checkpoint 或盲重試。全部十一項 scenario 完成仍須獨立核驗私有收據及 W4 其他必要條件；不會自動通過 W4、遷移或啟用正式同步。',
  'SHA256SUMS.txt 為寫入並重新讀回的最後完成標記；不能代替正式部署及真實雲端驗收。',
  '不含 token、私人配置、小說或 Drive 原件；不得要求在聊天中提供憑證。'
  ].join('\n')+'\n';

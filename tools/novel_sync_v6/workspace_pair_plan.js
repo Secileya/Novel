@@ -500,7 +500,7 @@ function testV6WorkspacePairPlan(S){
  x.rows.doc.version="2";next=x.run();guard=false;ok("changed pin prevents catalog pointer update",publishV6WorkspacePairPlan(S,storage,next,()=>guard).status==="WORKSPACE_PAIR_INPUT_CHANGED"&&writes===1);
  guard=true;ok("incremental private catalog uses prior metadata",publishV6WorkspacePairPlan(S,storage,next,()=>guard).delta.changed===1&&writes===2);
  x=f();p=x.run({logicalIndex:logical(claim)});publishV6WorkspacePairPlan(S,storage,p,()=>true);ok("revoked index cannot silently withdraw reservations",publishV6WorkspacePairPlan(S,storage,x.run(),()=>true).status==="WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW");
- a.push(...testV6WorkspaceLogicalIndex(S),...testV6WorkspaceLegacyAssociation(S),...testV6WorkspaceLegacyAssociationPersistence(S));return a;
+ a.push(...testV6WorkspaceLogicalIndex(S),...testV6WorkspaceLegacyAssociation(S),...testV6WorkspaceLegacyAssociationPersistence(S),...testV6WorkspaceLiteralPairEvidence(S));return a;
 }
 
 // Real sharded storage reconstruction: verify the exact approved preview,
@@ -628,9 +628,43 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp){
  const input=capture(),epoch="W4_LITERAL",revision=1,boundary={kind:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,workspaceName:layout[0].name,workspaceId:layout[0].id,writeRootId:layout[1].id},snapshot={ledger:{scope:boundary.kind,phase:"LIVE",complete:true,epoch,revision,rows:input.rows},observed:{inventoryRevision:revision,epoch},binding:{rootId:root,fixtureSeal:b.fixtureSeal}},tree={sha:input.rootTree,subtree:input.subtree,entries:input.entries},plan=v6WorkspacePairPlanInternal(S,io,snapshot,tree,input.commit,{workspaceId:layout[0].id,writeRootId:layout[1].id,defaultNativeExtension:"txt"},boundary),rows=Object.values(plan.rows||{});
  if(plan.status!=="W4_LITERAL_PAIR_PLAN_PRIVATE_ONLY"||plan.fullInventoryVerified!==false||rows.length!==1||rows[0].path!==sp.path||rows[0].drive?.id!==file.documentId||rows[0].kind!==(input.subtree?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE")||rows[0].profile!==sp.profile||C(capture())!==C(input))return out("W4_LITERAL_PAIR_PLAN_REVIEW");
  const proof={schema:1,scope:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,inputSha256:hash(input),planSha256:hash(plan),gitCommit:input.commit,gitRoot:input.rootTree,gitSubtree:input.subtree,driveRows:4,gitEntries:input.entries.length,kind:rows[0].kind,fullInventoryVerified:false},receipt={...proof,seal:hash(proof)};
- const scope="v6_w4_literal_pair",key=hash(["W4_LITERAL_PAIR",b.fixtureSeal]),ns=scope+"_"+key,st=io.storage,gate=()=>{if(!io.current())throw Error("W4_LITERAL_PAIR_FENCE");},scoped={digest:io.digest,lock:fn=>{gate();return fn();},head:k=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.head(ns);},setHead:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();st.setHead(ns,v);},put:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.put(ns,v);},get:k=>{gate();return st.get(k);}},store=S.build(scoped,scope),old=store.loadKeys([key]),row={input,plan,receipt};
+ const scope="v6_w4_literal_pair",key=hash(["W4_LITERAL_PAIR",b.fixtureSeal]),ns=scope+"_"+key,st=io.storage,gate=()=>{if(!io.current())throw Error("W4_LITERAL_PAIR_FENCE");},scoped={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.head(ns);},setHead:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();st.setHead(ns,v);},put:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.put(ns,v);},get:k=>{gate();return st.get(k);}},store=S.build(scoped,scope),old=store.loadKeys([key]),row={input,plan,receipt};
  if(old&&C(old.state.rows[key])!==C(row))return out("W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW");
  if(!old)store.transaction(null,()=>({schema:1,scope,revision:0,binding:plan.binding,policyPin:plan.policyPin,rows:{[key]:row},receipts:{}}));
  const saved=store.loadKeys([key]);if(C(saved?.state.rows[key])!==C(row)||!guard()||io.head()!==input.commit)throw Error("W4_LITERAL_PAIR_READBACK");
  return out("W4_LITERAL_PAIR_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+}
+
+function testV6WorkspaceLiteralPairEvidence(S){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},C=S.canonical,clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},sha=x=>x.repeat(40),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document";
+ function fixture(present=true){
+  const layout=[{id:"fixture",name:"V6_WORKSPACE_FIXTURE_pair-test"},{id:"novels",name:"小說"},{id:"tests",name:"測試"}],sp={path:"小說/測試/V6-fixture-pair-test.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},file={documentId:"doc",name:"V6-fixture-pair-test",...sp,origin:"SYNTHETIC_BOOTSTRAP_ONLY"},b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,rootId:"fixture",ref:"validation/novel-v6-workspace-pair-test",fixtureSeal:digest(C({layout,fixtures:[file]}))},g={schema:2,ownerApproved:true,binding:b,layout,fixtures:[file]},rows={},f={active:true,head:sha("a"),objects:new Map,heads:new Map,seq:0,writes:0};
+  [...layout,{id:"doc",name:file.name}].forEach((x,i)=>rows[x.id]={...x,mime:i===3?D:F,version:"1",parents:[["root","fixture","novels","tests"][i]],ownedByMe:true,shared:false,trashed:false});
+  // An unrelated real repo subtree and other MyDrive objects must never
+  // enter this census; there is no assertion that those are absent.
+  rows.outside={id:"outside",name:"private",parents:["root"],mime:D};
+  const ent=(path,h,type="tree")=>({path,sha:sha(h),type,mode:type==="tree"?"040000":"100644",...(type==="blob"?{size:30}:{})}),trees={
+   [sha("b")]:{sha:sha("b"),truncated:false,tree:[ent("小說","c"),ent("outside","f")]},
+   [sha("c")]:{sha:sha("c"),truncated:false,tree:[ent("其他","f"),...(present?[ent("測試","d")]:[])]},
+   [sha("d")]:{sha:sha("d"),truncated:false,tree:[ent(file.name+".txt","e","blob")]}
+  };
+  const storage={digest,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>{f.heads.set(k,v);f.writes++},put:(k,v)=>{const id="obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
+  const io={digest,storage,root:"root",current:()=>f.active,verify:()=>({documentId:"doc"}),meta:k=>clone(rows[k]),list:k=>({complete:true,items:Object.values(rows).filter(x=>x.parents?.[0]===k).map(clone)}),ownerOnly:()=>true,head:()=>f.head,get:k=>k.startsWith("/git/commits/")?{sha:sha("a"),tree:{sha:sha("b")}}:clone(trees[k.split("/").pop()])};
+  return Object.assign(f,{rows,trees,io,b,g,sp,run:()=>v6WorkspaceLiteralPairEvidence(S,io,b,g,sp)});
+ }
+ const f=fixture(),r=f.run(),w=f.writes;
+ ok("actual shared pair planner runs against full sealed subtree, not full user census",r.status==="W4_LITERAL_PAIR_WITNESS_VERIFIED"&&r.paired===1&&r.driveRows===4&&r.gitEntries===3&&r.fullInventoryVerified===false&&f.heads.size===1&&!f.heads.has("v6_workspace_pair_plan"));
+ ok("same sealed pair rerun no extra write",f.run().status===r.status&&f.writes===w);
+ const ptr=[...f.heads.values()][0],manifest=JSON.parse(f.objects.get(ptr.id)),page=manifest.shards.find(z=>Object.keys(JSON.parse(f.objects.get(z.id)).rows).length),row=Object.values(JSON.parse(f.objects.get(page.id)).rows)[0];
+ ok("scoped plan rejected by production publisher and ordinary core",fails(()=>publishV6WorkspacePairPlan(S,f.io.storage,row.plan,()=>true))&&v6WorkspacePairPlan(S,f.io,{ledger:{scope:"W4_LITERAL_SUBTREE",phase:"LIVE",complete:true,rows:row.input.rows},binding:{rootId:"root"}},{sha:sha("b")},sha("a")).status==="HOLD");
+ ok("verified absent dedicated Git subtree yields Drive new candidate",fixture(false).run().gitEntries===1);
+ f.rows.doc.version="2";ok("existing immutable receipt cannot be silently replaced",f.run().status==="W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW"&&f.writes===w);
+ const x=fixture();x.rows.extra={...x.rows.doc,id:"extra"};ok("extra Drive sibling stops scope before private write",fails(x.run)&&x.writes===0);
+ const y=fixture();y.trees[sha("d")].tree.push({path:"unexpected.txt",type:"blob",mode:"100644",sha:sha("e"),size:1});ok("extra Git subtree leaf never treated as filtered complete inventory",fails(y.run)&&y.writes===0);
+ const z=fixture();z.trees[sha("c")].truncated=true;ok("truncated ancestor tree held",fails(z.run)&&z.writes===0);
+ const q=fixture();q.rows.doc.shared=true;ok("shared fixture rejected",fails(q.run)&&q.writes===0);
+ const j=fixture();j.run();const id=[...j.heads.values()][0].id;j.objects.set(id,"tampered");ok("corrupted historical pair checkpoint fails closed",fails(j.run));
+ const k=fixture();k.active=false;ok("revoked isolated scope has zero writes",k.run().status==="W4_LITERAL_PAIR_SCOPE_REQUIRED"&&k.writes===0);
+ const t=fixture();let n=0;const meta=t.io.meta;t.io.meta=k=>{const r=meta(k);if(k==="doc"&&++n===2){t.rows.doc.version="2";r.version="2";}return r;};ok("metadata drift between two complete observations prevents receipt",t.run().status==="W4_LITERAL_PAIR_PLAN_REVIEW"&&t.writes===0);
+ return a;
 }
