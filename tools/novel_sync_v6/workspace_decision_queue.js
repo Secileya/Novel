@@ -52,8 +52,17 @@ function runV6WorkspaceQueue(S,io,limit=2){
   if(!catalog||!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");
   const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current(catalog))throw Error("WORKSPACE_QUEUE_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.load(),prior=loaded?.state||null;
   if(prior&&prior.binding!==catalog.binding)return out("WORKSPACE_QUEUE_ROOT_CHANGED");
-  const r=v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows,header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot};
-  const different=!prior||r.changed||r.withdrawn||Object.keys(header).some(k=>prior[k]===undefined||C(prior[k])!==C(header[k]));
+  // Only the actual provider may expose a digest-verified, immutable
+  // pair-plan manifest pin. Legacy/mocked adapters without it still do
+  // the complete reconcile. A new pin forces the original full logic.
+  const pin=io.catalogManifestPin?.(catalog)||null;
+  if(pin!==null&&(typeof pin!=="string"||!/^[a-f0-9]{64}$/.test(pin)))throw Error("WORKSPACE_QUEUE_CATALOG_MANIFEST_PIN");
+  const header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot,...(pin?{catalogManifestPin:pin}:{})};
+  const sameHeader=!!prior&&Object.keys(header).every(k=>prior[k]!==undefined&&C(prior[k])===C(header[k]));
+  const staleAction=x=>["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(x.status)&&!x.scopeReviewRequired&&!x.identityReviewRequired&&x.lastObservation?.git?.commit!==catalog.gitCommit;
+  const reuse=!!pin&&sameHeader&&!Object.values(prior.rows).some(staleAction);
+  const r=reuse?{rows:prior.rows,changed:0,reused:Object.keys(prior.rows).length,withdrawn:0}:v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows;
+  const different=!sameHeader||r.changed||r.withdrawn;
   const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
   if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{}),...(prior?.rootReplacement?{rootReplacement:prior.rootReplacement}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
   if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
@@ -64,6 +73,9 @@ function runV6WorkspaceQueue(S,io,limit=2){
   let processed=0,revision=prior.revision;
   for(const j of jobs){
    if(!io.current(catalog)||!io.readApproved(catalog))return out("WORKSPACE_QUEUE_SCOPE_CHANGED",{processed,counts:counts()});
+   // Even on the fast path, rebind the selected row to the exact live
+   // catalog before requesting any source bytes.
+   if(!catalog.rows[j.key]||C(catalog.rows[j.key])!==C(j.candidate)||j.fingerprint!==io.digest(C([catalog.policyPin,j.candidate])))throw Error("WORKSPACE_QUEUE_SELECTED_CANDIDATE_CHANGED");
    let n;try{n=v6WorkspaceQueueObservation(S,io,catalog,j,io.observe(catalog,j.candidate));}
    catch(e){if(e?.v5Deferred)return out("WORKSPACE_QUEUE_DEFERRED",{processed,counts:counts()});const reason=io.classify(e),attempts=j.attempts+1;if(!reason||typeof reason.code!=="string"||!/^[A-Z0-9_]{1,100}$/.test(reason.code))throw Error("WORKSPACE_QUEUE_ERROR_CLASS");const retry=reason.retry===true&&attempts<4;n={...j,attempts,status:retry?"RETRY":"REVIEW",reason:reason.code,nextAt:retry?now+Math.min(3600000,60000*2**attempts):0};}
    if(!io.current(catalog)||!io.readApproved(catalog))return out("WORKSPACE_QUEUE_SCOPE_CHANGED",{processed,counts:counts()});
@@ -125,6 +137,30 @@ function testV6WorkspaceDecisionQueue(S){
  f.approved=true;ok("exact two-side bytes establish representation baseline",f.step().status==="WORKSPACE_QUEUE_OBSERVED"&&f.row().status==="REPRESENTATION_EQUAL"&&f.row().baseline.contentSha256===db([97])&&f.row().lastObservation.nativePreservationRequired);
  ok("stored row has hashes not source byte payload",!Object.hasOwn(f.row().lastObservation.drive,"bytes")&&!Object.hasOwn(f.row().lastObservation.git,"bytes"));
  let reads=f.reads;ok("unchanged catalog never rereads completed rows",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);
+ // Same verified manifest, thousands of non-due rows: do not rehash every
+ // catalog row on every queue tick. This test counts actual hash calls.
+ const cap=fixture();let pin=hash("manifest-1"),fingerprints=0;
+ cap.io.catalogManifestPin=()=>pin;
+ cap.io.digest=x=>{if(x.startsWith('["'+cap.cat.policyPin+'",'))fingerprints++;return hash(x);};
+ for(let k=0;k<2048;k++){const p="小說/Test/folder"+k;cap.cat.rows[key(p)]={kind:"FOLDER_CREATE_CANDIDATE",path:p};}
+ ok("first pin reconciles every catalog row",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049);
+ fingerprints=0;
+ ok("same manifest rebinds only selected candidate, not thousands of idle rows",cap.step().status==="WORKSPACE_QUEUE_OBSERVED"&&fingerprints===1&&cap.reads===1);
+ fingerprints=0;
+ ok("same manifest idle path performs no catalog row fingerprints",cap.step().status==="WORKSPACE_QUEUE_IDLE"&&fingerprints===0&&cap.reads===1);
+ const oldBaseline=cap.row().baseline;pin=hash("manifest-2");
+ ok("new manifest requires full reconcile even if metadata header is unchanged",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049&&C(cap.row().baseline)===C(oldBaseline));
+ cap.io.catalogManifestPin=()=>null;fingerprints=0;
+ ok("missing provider manifest pin uses full compatibility path",cap.step().status==="WORKSPACE_QUEUE_IDLE"&&fingerprints===2049);
+ const bad=fixture();bad.io.catalogManifestPin=()=>hash("verified-pair");bad.step();
+ const bq=S.build(bad.io,"v6_workspace_decision_queue"),bh=bq.load();
+ bq.transaction(bh.state.revision,x=>{x.rows[key(path)].candidate.drive.id="different";x.revision++;return x;});
+ let selectedHeld=false;try{bad.step();}catch(e){selectedHeld=e.message==="WORKSPACE_QUEUE_SELECTED_CANDIDATE_CHANGED";}
+ ok("fast path never observes a mismatched queued source identity",selectedHeld&&bad.reads===0);
+ const legacy=fixture();legacy.step();legacy.step();const beforePin=legacy.row().baseline;
+ legacy.io.catalogManifestPin=()=>hash("migration-pin");
+ ok("existing unpinned checkpoint upgrades by reconcile and keeps baseline",legacy.step().status==="WORKSPACE_QUEUE_RECONCILED"&&C(legacy.row().baseline)===C(beforePin)&&legacy.reads===1);
+
  f.cat.revision++;f.cat.gitCommit=sha("f");ok("unrelated Git head change retains unchanged per-path evidence",f.step().status==="WORKSPACE_QUEUE_RECONCILED"&&f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);
  f.update(null,"b");f.step();f.step();ok("Git-only change produces G2D candidate with old baseline",f.row().lastObservation.action==="G2D_UPDATE_CANDIDATE"&&f.row().baseline.contentSha256===db([97]));
  f.cat.gitCommit=sha("9");f.cat.revision++;f.step();ok("action candidate must reobserve new Git head even with same blob",f.row().status==="QUEUED"&&f.row().baseline.contentSha256===db([97]));f.step();ok("reobserved action uses current Git pin",f.row().lastObservation.git.commit===f.cat.gitCommit&&f.row().status==="ACTION_CANDIDATE");
@@ -510,7 +546,7 @@ function novelV6WorkspaceQueueContext_(operation,approve=false,runtime=null){
   const holdBinding={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes},holdCurrent=()=>current(catalog)&&approved(catalog)&&t.folderId!==t.journalFolderId&&t.folderId!==b.mirrorId&&![root.myDriveId,root.workspaceId,root.writeRootId].includes(t.folderId)&&scope.privateFolder(t.folderId)&&privateIO.checkBinding(holdBinding);
   const holdIO={held:()=>valid(),checkBinding:x=>same(x,holdBinding)&&holdCurrent(),digestText:storage.digest,digestBytes:f.digestBytes,privateOwnerOnly:privateIO.privateOwnerOnly,allocateId:x=>{if(!same(x,holdBinding)||!holdCurrent())throw Error("WORKSPACE_PRIVATE_HOLD_BINDING");return privateIO.allocateId(x);},readPrivate:(k,x)=>{if(!same(x,holdBinding)||!holdCurrent())throw Error("WORKSPACE_PRIVATE_HOLD_BINDING");return privateIO.readPrivate(k,x);},createPrivate:(j,bs,x)=>{if(!same(x,holdBinding)||!holdCurrent())throw Error("WORKSPACE_PRIVATE_HOLD_BINDING");return privateIO.createPrivate(j,bs,x);}};
   const recordNotice=counts=>v6WorkspaceNoticeRecord({atomic:fn=>fn(),current:()=>current(catalog)&&approved(catalog),now:()=>Date.now(),read:()=>v6NoticeDecode06(p.getProperty("NOVEL_V6_NOTICE_06")),write:x=>p.setProperty("NOVEL_V6_NOTICE_06",v6NoticeEncode06(x))},counts);
-  const base={...storage,readingRequest:runtime?.readingRequest,verifyFamilyGeneration:head=>{if(operation!==v6WorkspacePrivateReadingRequest||!current(catalog)||!approved(catalog)||head!==catalog.gitCommit)throw Error("WORKSPACE_FAMILY_READING_SCOPE");const commit=get("/git/commits/"+head),tree=get("/git/trees/"+commit.tree.sha+"?recursive=1");if(commit.sha!==head||tree.sha!==commit.tree.sha)throw Error("WORKSPACE_FAMILY_READING_SCOPE");const plan=v6FamilyPlan04(head,tree,k=>{const x=get("/git/blobs/"+k);if(x.sha!==k||x.encoding!=="base64"||typeof x.content!=="string")throw Error("WORKSPACE_FAMILY_READING_BLOB");return Utilities.base64Decode(x.content.replace(/\s/g,""));},v6FamilyGasCodec04());return current(catalog)&&approved(catalog)?plan:null;},privateVersions:{binding:holdBinding,io:holdIO},recordNotice,now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path),locateOriginal:r=>read.locateOriginal(r),locateFamilyGeneration:plan=>read.locateFamilyGeneration(plan),locateReadingGit:r=>{const x=git.locate(catalog.gitCommit,r.path);return x&&git.head()===catalog.gitCommit?{...x,commit:catalog.gitCommit}:null;},scopeGrant:()=>{if(preactivation)return null;try{return JSON.parse(scopeRaw||"null");}catch(_){return null;}},scopeCurrent:grant=>valid()&&grant.writerId===writer,gitDescendsFrom:(head,ancestor)=>current(catalog)&&head===catalog.gitCommit&&v6WorkspaceGitDescendsFrom(get,head,ancestor)&&current(catalog)};
+  const base={...storage,readingRequest:runtime?.readingRequest,verifyFamilyGeneration:head=>{if(operation!==v6WorkspacePrivateReadingRequest||!current(catalog)||!approved(catalog)||head!==catalog.gitCommit)throw Error("WORKSPACE_FAMILY_READING_SCOPE");const commit=get("/git/commits/"+head),tree=get("/git/trees/"+commit.tree.sha+"?recursive=1");if(commit.sha!==head||tree.sha!==commit.tree.sha)throw Error("WORKSPACE_FAMILY_READING_SCOPE");const plan=v6FamilyPlan04(head,tree,k=>{const x=get("/git/blobs/"+k);if(x.sha!==k||x.encoding!=="base64"||typeof x.content!=="string")throw Error("WORKSPACE_FAMILY_READING_BLOB");return Utilities.base64Decode(x.content.replace(/\s/g,""));},v6FamilyGasCodec04());return current(catalog)&&approved(catalog)?plan:null;},privateVersions:{binding:holdBinding,io:holdIO},recordNotice,now:()=>Date.now(),catalog:()=>catalog,catalogManifestPin:x=>x===catalog&&same(storage.head("v6_workspace_pair_plan"),loaded.ptr)?loaded.ptr.sha256:null,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path),locateOriginal:r=>read.locateOriginal(r),locateFamilyGeneration:plan=>read.locateFamilyGeneration(plan),locateReadingGit:r=>{const x=git.locate(catalog.gitCommit,r.path);return x&&git.head()===catalog.gitCommit?{...x,commit:catalog.gitCommit}:null;},scopeGrant:()=>{if(preactivation)return null;try{return JSON.parse(scopeRaw||"null");}catch(_){return null;}},scopeCurrent:grant=>valid()&&grant.writerId===writer,gitDescendsFrom:(head,ancestor)=>current(catalog)&&head===catalog.gitCommit&&v6WorkspaceGitDescendsFrom(get,head,ancestor)&&current(catalog)};
   // A paused read invocation may only preview folder absence; never attach a writer even if a stale grant exists.
   const folderGrant=runtime!==null&&!preactivation&&operation===runV6WorkspaceFolderWriter?JSON.parse(p.getProperty("NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT")||"null"):null;
   if(folderGrant){if(typeof runtime.releaseForFolder!=="function"||typeof runtime.releaseLeaseCurrent!=="function")return out("WORKSPACE_FOLDER_WRITER_RELEASE_REQUIRED");Object.assign(base,novelV6WorkspaceAuthorFolderAdapter_(S,base,catalog,JSON.parse(scopeRaw||"null"),folderGrant,f,privateIO,budget,runtime,()=>held));}
