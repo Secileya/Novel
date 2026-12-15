@@ -58,7 +58,7 @@ function runV6WorkspaceQueue(S,io,limit=2){
   const pin=io.catalogManifestPin?.(catalog)||null;
   if(pin!==null&&(typeof pin!=="string"||!/^[a-f0-9]{64}$/.test(pin)))throw Error("WORKSPACE_QUEUE_CATALOG_MANIFEST_PIN");
   const header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot,...(pin?{catalogManifestPin:pin}:{})};
-  const sameHeader=!!prior&&Object.keys(header).every(k=>prior[k]!==undefined&&C(prior[k])===C(header[k]));
+  const sameHeader=!!prior&&(prior.catalogManifestPin||null)===pin&&Object.keys(header).every(k=>prior[k]!==undefined&&C(prior[k])===C(header[k]));
   const staleAction=x=>["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(x.status)&&!x.scopeReviewRequired&&!x.identityReviewRequired&&x.lastObservation?.git?.commit!==catalog.gitCommit;
   const reuse=!!pin&&sameHeader&&!Object.values(prior.rows).some(staleAction);
   const r=reuse?{rows:prior.rows,changed:0,reused:Object.keys(prior.rows).length,withdrawn:0}:v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows;
@@ -151,7 +151,8 @@ function testV6WorkspaceDecisionQueue(S){
  const oldBaseline=cap.row().baseline;pin=hash("manifest-2");
  ok("new manifest requires full reconcile even if metadata header is unchanged",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049&&C(cap.row().baseline)===C(oldBaseline));
  cap.io.catalogManifestPin=()=>null;fingerprints=0;
- ok("missing provider manifest pin uses full compatibility path",cap.step().status==="WORKSPACE_QUEUE_IDLE"&&fingerprints===2049);
+ ok("missing provider manifest pin reconciles and clears old fast-path authority",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049&&!cap.state().catalogManifestPin);
+ fingerprints=0;ok("legacy compatibility path still performs full reconciliation",cap.step().status==="WORKSPACE_QUEUE_IDLE"&&fingerprints===2049);
  const bad=fixture();bad.io.catalogManifestPin=()=>hash("verified-pair");bad.step();
  const bq=S.build(bad.io,"v6_workspace_decision_queue"),bh=bq.load();
  bq.transaction(bh.state.revision,x=>{x.rows[key(path)].candidate.drive.id="different";x.revision++;return x;});
