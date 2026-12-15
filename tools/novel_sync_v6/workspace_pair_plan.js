@@ -197,6 +197,7 @@ function publishV6WorkspacePairPlan(S,io,plan,guard,replacement=null){
  const scope="v6_workspace_pair_plan",store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_PAIR_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
  const changedRoot=!!prior&&prior.state.binding!==plan.binding;
  if(prior?.state.logicalIndexPin&&!plan.logicalIndexPin)return {status:"WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW",publicationAuthorized:false};
+ if(prior?.state.logicalIndexPin&&prior.state.logicalIndexPin!==plan.logicalIndexPin)return {status:"WORKSPACE_LOGICAL_INDEX_REPLACEMENT_REVIEW",publicationAuthorized:false};
  if(changedRoot&&replacement?.approved!==true)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
  const rootReplacement=changedRoot?v6WorkspaceRootReplacementReceipt(S,io,prior,plan,replacement.now):prior?.state.rootReplacement||null;
  const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,...(plan.logicalIndexPin?{logicalIndexPin:plan.logicalIndexPin}:{}),...(rootReplacement?{rootReplacement}:{})};
@@ -217,10 +218,14 @@ function v6WorkspacePairExcludedIds(initial,rows,isArtifact){
 // Read existing owner-approved preview controls; do not create grants.
 function v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,valid,previousPin=null){
  const keys=["NOVEL_V6_NATIVE_RELOCATION_PREVIEW_GRANT","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),C=S.canonical;
- const current=()=>valid()&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
- if(!raw[0])return previousPin?{status:"HOLD",reason:"LOGICAL_INDEX_GRANT_WITHDRAWN",current:()=>false}:{status:"NO_LOGICAL_INDEX",current,index:null};
- const [grant,rg,ng]=raw.map(v=>JSON.parse(v||"null")),index=v6WorkspaceLogicalIndex(S,{...storage,current},grant,rg,ng,policy,writer);
+ const anchorScope="v6_workspace_logical_index_anchor",anchor=S.build({...storage,lock:f=>f()},anchorScope).loadHeader();
+ const sameAnchor=()=>C(storage.head(anchorScope))===C(anchor?.ptr||null),current=()=>valid()&&sameAnchor()&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ if(!raw[0])return previousPin||anchor?{status:"HOLD",reason:"LOGICAL_INDEX_GRANT_WITHDRAWN",current:()=>false}:{status:"NO_LOGICAL_INDEX",current,index:null};
+ const [grant,rg,ng]=raw.map(v=>JSON.parse(v||"null"));
+ if(!anchor||anchor.state.planSeal!==grant.planSeal||anchor.state.coveragePin!==grant.coveragePin||anchor.state.workspaceRootId!==policy?.writeRootId)return {status:"HOLD",reason:"LOGICAL_INDEX_RESERVATION_REQUIRED",current:()=>false};
+ const index=v6WorkspaceLogicalIndex(S,{...storage,current},grant,rg,ng,policy,writer);
  if(index.status!=="LOGICAL_INDEX_PRIVATE_ONLY")return {...index,current:()=>false};
+ if(previousPin&&previousPin!==index.pin)return {status:"HOLD",reason:"LOGICAL_INDEX_REPLACEMENT_REVIEW",current:()=>false};
  const scope="v6_native_relocation_plan_"+grant.planSeal,coverageScope="v6_legacy_coverage_"+storage.digest(C([rg.planSeal,ng.planSeal]));
  const pinned=()=>current()&&storage.digest(C(storage.head(scope)))===index.pin&&storage.digest(C(storage.head(coverageScope)))===index.coveragePin;
  return {status:index.status,index,current:pinned};
@@ -314,5 +319,35 @@ function testV6WorkspacePairPlan(S){
  x.rows.doc.version="2";next=x.run();guard=false;ok("changed pin prevents catalog pointer update",publishV6WorkspacePairPlan(S,storage,next,()=>guard).status==="WORKSPACE_PAIR_INPUT_CHANGED"&&writes===1);
  guard=true;ok("incremental private catalog uses prior metadata",publishV6WorkspacePairPlan(S,storage,next,()=>guard).delta.changed===1&&writes===2);
  x=f();p=x.run({logicalIndex:logical(claim)});publishV6WorkspacePairPlan(S,storage,p,()=>true);ok("revoked index cannot silently withdraw reservations",publishV6WorkspacePairPlan(S,storage,x.run(),()=>true).status==="WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW");
- return a;
+ a.push(...testV6WorkspaceLogicalIndex(S));return a;
+}
+
+// Real sharded storage reconstruction: verify the exact approved preview,
+// not a manually asserted route list. Held claims remain in the index.
+function testV6WorkspaceLogicalIndex(S){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=S.canonical,digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},heads=new Map(),objects=new Map(),props=new Map();let seq=0,active=true;
+ const storage={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="logical"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)},writer="writer",policy={writerId:writer,routingOnly:true,workspaceId:"ws",writeRootId:"novels",defaultNativeExtension:"md"},seal=b=>({...b,seal:digest(C(b))});
+ const rg=seal({schema:1,kind:"WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1",ownerApproved:true,writerId:writer,planSeal:digest("raw")}),ng=seal({schema:1,kind:"WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1",ownerApproved:true,writerId:writer,planSeal:digest("native")});
+ const coverageScope="v6_legacy_coverage_"+digest(C([rg.planSeal,ng.planSeal]));S.build(storage,coverageScope).transaction(null,()=>({schema:1,scope:coverageScope,revision:0,rows:{},receipts:{}}));
+ const coveragePin=digest(C(storage.head(coverageScope))),e={sourceId:"old",sourceParentId:"root",destinationParentId:"p",relativePath:"小說/P/a.md",coverageRowSha256:digest("coverage")},e2={...e,sourceId:"held",relativePath:"小說/P/b.md"},plan=seal({schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:true,workspaceRootId:"novels",coveragePin,entries:[e,e2]}),grant=seal({schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_GRANT_V1",ownerApproved:true,writerId:writer,planSeal:plan.seal,coveragePin,policySha256:digest(C(policy))});
+ const scope="v6_native_relocation_plan_"+plan.seal,anchorScope="v6_workspace_logical_index_anchor",anchorStore=S.build(storage,anchorScope),preview=S.build(storage,scope);
+ anchorStore.transaction(null,()=>({schema:1,scope:anchorScope,revision:0,planSeal:plan.seal,coveragePin,workspaceRootId:"novels",rows:{},receipts:{}}));
+ const r={index:0,entryPin:digest(C(e)),...e,classification:"KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN",before:{sourceId:"old",parentId:"root",name:"a",version:"1",metadataSha256:digest("meta"),aclSha256:digest("acl"),ancestrySha256:digest("source")},destinationAncestrySha256:digest("dest"),routeSha256:digest("route"),originalIdMustRemain:true,originalHistoryVerified:false,logicalIndexOnly:true},r2={...e2,index:1,entryPin:digest(C(e2)),classification:"COVERAGE_OR_ROUTE_REVIEW",before:null,destinationAncestrySha256:null,routeSha256:null,originalIdMustRemain:true,originalHistoryVerified:false,logicalIndexOnly:false},k=digest(C([plan.seal,0,e.sourceId])),k2=digest(C([plan.seal,1,e2.sourceId]));
+ const get=()=>v6WorkspaceLogicalIndex(S,{...storage,current:()=>active},grant,rg,ng,policy,writer);
+ preview.transaction(null,()=>({schema:1,scope,revision:0,planSeal:plan.seal,coveragePin,total:2,cursor:1,counts:{KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN:1},rows:{[k]:r},receipts:{}}));
+ ok("incomplete preview cannot route originals or imply missing files",get().reason==="LOGICAL_INDEX_PREVIEW_INCOMPLETE");
+ preview.transactionKeys(0,[k2],t=>({...t,revision:1,cursor:2,counts:{KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN:1,COVERAGE_OR_ROUTE_REVIEW:1},rows:{...t.rows,[k2]:r2}}));
+ const index=get();ok("complete private journal reconstructs sealed plan including held reservations",index.status==="LOGICAL_INDEX_PRIVATE_ONLY"&&index.claims.length===2&&index.claims.find(c=>c.sourceId==="old").eligible&&!index.claims.find(c=>c.sourceId==="held").eligible);
+ const keys=["NOVEL_V6_NATIVE_RELOCATION_PREVIEW_GRANT","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"];[grant,rg,ng].forEach((v,i)=>props.set(keys[i],JSON.stringify(v)));
+ const ctx=pin=>v6WorkspaceLogicalIndexContext(S,storage,{getProperty:k=>props.get(k)||null},policy,writer,()=>active,pin);
+ const live=ctx();ok("actual index context pins journal and owner controls",live.status==="LOGICAL_INDEX_PRIVATE_ONLY"&&live.current());
+ props.delete(keys[0]);ok("revoked grant blocked even before first pair catalog",ctx().reason==="LOGICAL_INDEX_GRANT_WITHDRAWN"&&!live.current());props.set(keys[0],JSON.stringify(grant));
+ ok("different completed index pin cannot silently replace known reservations",ctx(digest("other")).reason==="LOGICAL_INDEX_REPLACEMENT_REVIEW");
+ const c=index.claims.find(c=>c.sourceId==="old"),m={id:"old",name:"a",version:"2",mime:"application/vnd.google-apps.document",parents:["root"],ownedByMe:true,shared:false,trashed:false,canDownload:true},io={meta:()=>({...m}),acl:()=>({complete:true,ownerOnly:true,sha256:c.before.aclSha256}),derived:()=>false,current:()=>active},reader={folder:id=>({ancestrySha256:id==="root"?c.before.ancestrySha256:c.destinationAncestrySha256}),route:()=>({verified:true,sha256:c.routeSha256}),destinationAbsent:()=>true};
+ ok("new source version may be read after exact identity ACL and ancestry proof",v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels")?.version==="2");
+ m.parents=["elsewhere"];ok("moved original cannot be silently relabeled",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));m.parents=["root"];reader.destinationAbsent=()=>false;ok("new physical target blocks original read before export",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));reader.destinationAbsent=()=>true;
+ io.acl=()=>({complete:true,ownerOnly:true,sha256:digest("different owner")});ok("ACL identity drift holds even if still owner-only",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));
+ preview.transactionKeys(1,[k],t=>({...t,revision:2,rows:{...t.rows,[k]:{...r,relativePath:"小說/P/changed.md"}}}));
+ ok("tampered journal entry cannot reconstruct approved plan",get().status==="HOLD"&&!live.current());
+ return out;
 }
