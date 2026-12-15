@@ -277,7 +277,7 @@ function testV6WorkspaceOwnerW4(){
  for(let i=0;i<stages.length;i++){const r=step();ok("exact terminal advances "+stages[i][0],s.next===i+1&&r.liveW4Passed===false&&r.productionWritesAuthorized===false);}
  const end=calls;ok("completion is not W4 gate and rerun no writes",step().status==="WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED"&&calls===end);
  s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end);
- return tests;
+ return tests.concat(testV6WorkspaceOwnerStatus());
 }
 
 
