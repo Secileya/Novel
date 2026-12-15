@@ -89,6 +89,7 @@ function buildV6(modules,digest){
  const verified=new Function(code+"\nreturn ["+symbols.map(s=>"typeof "+s).join(",")+"];")();
  if(verified.some(x=>x!=="function"))throw Error("missing runtime symbol");
  const manifest={timeZone:"Asia/Taipei",dependencies:{enabledAdvancedServices:[{userSymbol:"Drive",version:"v3",serviceId:"drive"}]},exceptionLogging:"STACKDRIVER",runtimeVersion:"V8",oauthScopes:["https://www.googleapis.com/auth/drive","https://www.googleapis.com/auth/script.external_request","https://www.googleapis.com/auth/script.scriptapp"]};
+ if(options.ownerExecutable===true)manifest.executionApi={access:"MYSELF"};
  return {code,manifest,moduleHashes:hashes,sha256:digest(code),importJson:{files:[{name:"appsscript",type:"json",source:JSON.stringify(manifest,null,2)},{name:"Code",type:"server_js",source:code}]}};
 }
 module.exports={MODULES,buildV6};
