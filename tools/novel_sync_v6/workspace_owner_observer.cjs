@@ -33,32 +33,54 @@ async function transport(req,writer,token,fetcher=fetch){
 // secret output, refresh-token persistence, or fallback to broader scopes.
 const REST_SCOPES=["script.projects.readonly","script.deployments.readonly","script.processes"].map(x=>"https://www.googleapis.com/auth/"+x);
 function createReadOnlyCredentialProvider(io,required=REST_SCOPES){
- const scopes=required.slice().sort(),allowed=new Set(scopes),cache=new Map(),inflight=new Map();
+ const scopes=required.slice().sort(),allowed=new Set(scopes),cache=new Map(),inflight=new Map(),generations=new Map();
  if(!scopes.length||allowed.size!==scopes.length||scopes.some(s=>![...REST_SCOPES,"https://www.googleapis.com/auth/drive.readonly"].includes(s)))throw Error("OBSERVER_CREDENTIAL_SCOPE");
  const valid=s=>typeof s==="string"&&s.length>0&&s.length<=8192&&!/[\r\n]/.test(s);
- async function refresh(k){
-  if(io.current()!==true||!slot(k))throw Error("OBSERVER_CREDENTIAL_REVOKED");
-  const config=io.credentials(k),{clientId,clientSecret,refreshToken}=config||{};
+ const generation=k=>generations.get(k)||0;
+ const invalidate=k=>{generations.set(k,generation(k)+1);cache.delete(k);inflight.delete(k);};
+ const snapshot=k=>{
+  const {clientId,clientSecret,refreshToken}=io.credentials(k)||{};
   if(![clientId,clientSecret,refreshToken].every(valid))throw Error("OBSERVER_REFRESH_REQUIRED");
+  return {clientId,clientSecret,refreshToken};
+ };
+ const current=(k,pin,epoch)=>io.current()===true&&generation(k)===epoch&&digest(C(snapshot(k)))===pin;
+ async function refresh(k,config,pin,epoch){
+  if(!current(k,pin,epoch))throw Error("OBSERVER_CREDENTIAL_REVOKED");
+  const {clientId,clientSecret,refreshToken}=config;
   const response=await io.fetch("https://oauth2.googleapis.com/token",{method:"POST",redirect:"error",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refreshToken,grant_type:"refresh_token"}),signal:AbortSignal.timeout(15000)});
-  if(response.status!==200||io.current()!==true)throw Error("OBSERVER_REFRESH_DENIED");
+  if(response.status!==200||!current(k,pin,epoch))throw Error("OBSERVER_REFRESH_DENIED");
   // Google refresh responses normally contain scope. Reject an absent scope
   // rather than assuming the refresh token is least privilege.
   const reader=response.body?.getReader();if(!reader)throw Error("OBSERVER_REFRESH_RESPONSE");
   let n=0,parts=[];try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>65536)throw Error("OBSERVER_REFRESH_RESPONSE");parts.push(Buffer.from(value));}}finally{await reader.cancel().catch(()=>{});}
   const p=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));
   if(!valid(p.access_token)||String(p.token_type).toLowerCase()!=="bearer"||!Number.isSafeInteger(p.expires_in)||p.expires_in<180||p.expires_in>7200||typeof p.scope!=="string"||C([...new Set(p.scope.split(/\s+/).filter(Boolean))].sort())!==C(scopes)||p.refresh_token!==undefined)throw Error("OBSERVER_REFRESH_SCOPE_OR_RESPONSE");
-  if(io.current()!==true||C(io.credentials(k))!==C(config))throw Error("OBSERVER_CREDENTIAL_REVOKED");
-  const x={token:p.access_token,expires:io.now()+p.expires_in*1000,configPin:digest(C(config))};cache.set(k,x);return x.token;
+  if(!current(k,pin,epoch))throw Error("OBSERVER_CREDENTIAL_REVOKED");
+  const x={token:p.access_token,expires:io.now()+p.expires_in*1000,configPin:pin,epoch};cache.set(k,x);return x.token;
  }
  async function token(k){
-  if(io.current()!==true||!slot(k)){cache.delete(k);throw Error("OBSERVER_CREDENTIAL_REVOKED");}
-  const x=cache.get(k),config=io.credentials(k);
-  if(x&&x.configPin===digest(C(config))&&io.now()+150000<x.expires)return x.token;
-  cache.delete(k);if(inflight.has(k))return inflight.get(k);
-  const p=refresh(k).finally(()=>inflight.delete(k));inflight.set(k,p);return p;
+  if(!slot(k))throw Error("OBSERVER_CREDENTIAL_REVOKED");
+  if(io.current()!==true){invalidate(k);throw Error("OBSERVER_CREDENTIAL_REVOKED");}
+  let config;
+  try{config=snapshot(k);}catch(e){invalidate(k);throw e;}
+  const pin=digest(C(config)),x=cache.get(k),old=inflight.get(k);
+  if(x&&x.configPin===pin&&x.epoch===generation(k)&&io.now()+150000<x.expires)return x.token;
+  cache.delete(k);
+  if(old&&(old.pin!==pin||old.epoch!==generation(k)))invalidate(k);
+  const epoch=generation(k);
+  let work=inflight.get(k);
+  if(!work){
+   work={pin,epoch,promise:null};
+   // Store the identity before the asynchronous request. A late completion
+   // must not remove a replacement request or repopulate an invalidated cache.
+   inflight.set(k,work);
+   work.promise=Promise.resolve().then(()=>refresh(k,config,pin,epoch)).finally(()=>{if(inflight.get(k)===work)inflight.delete(k);});
+  }
+  const value=await work.promise;
+  if(!current(k,pin,epoch))throw Error("OBSERVER_CREDENTIAL_REVOKED");
+  return value;
  }
- return {token,invalidate:k=>cache.delete(k)};
+ return {token,invalidate};
 }
 async function refreshTests(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}};
@@ -75,6 +97,23 @@ async function refreshTests(){
  for(const m of ["noScope","broad","denied"]){p.invalidate("OWNER");mode=m;ok("reject "+m,await fails(()=>p.token("OWNER")));}
  mode="revoked";ok("mid-refresh revocation fails closed",await fails(()=>p.token("OWNER")));mode="";live=true;
  p.invalidate("OWNER");config={clientId:"fixture",clientSecret:"fixture"};ok("missing refresh grant never requests consent",await fails(()=>p.token("OWNER")));
+ // Real asynchronous completion order: invalidate an issued request while
+ // a new request is waiting, then resolve the old response first.
+ config={clientId:"fixture",clientSecret:"fixture",refreshToken:"first"};
+ const pending=[],response=t=>new Response(JSON.stringify({access_token:t,expires_in:3600,token_type:"Bearer",scope:REST_SCOPES.join(" ")}),{status:200});
+ const q=createReadOnlyCredentialProvider({current:()=>live,now:()=>now,credentials:()=>config,fetch:async()=>new Promise(resolve=>pending.push(resolve))});
+ const settle=async()=>{await Promise.resolve();await Promise.resolve();};
+ const old=fails(()=>q.token("OWNER"));await settle();
+ q.invalidate("OWNER");const next=q.token("OWNER");await settle();
+ ok("invalidate starts a new request rather than sharing revoked inflight token",pending.length===2);
+ pending[0](response("revoked"));ok("late revoked response never reaches caller or cache",await old);
+ const shared=q.token("OWNER");await settle();ok("old completion cannot remove replacement in-flight request",pending.length===2);
+ pending[1](response("fresh"));ok("replacement is shared and cached",await next==="fresh"&&await shared==="fresh"&&await q.token("OWNER")==="fresh");
+ q.invalidate("OWNER");const rotated=fails(()=>q.token("OWNER"));await settle();
+ config.refreshToken="second";const replacement=q.token("OWNER");await settle();
+ ok("in-place credential rotation gets separate request",pending.length===4);
+ pending[2](response("old-config"));ok("in-place mutation cannot approve old credential",await rotated);
+ pending[3](response("new-config"));ok("new credential wins without stale cache",await replacement==="new-config"&&await q.token("OWNER")==="new-config");
  return out;
 }
 
