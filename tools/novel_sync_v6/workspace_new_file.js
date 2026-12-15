@@ -6,7 +6,7 @@
  */
 function v6WorkspaceNewFileName(spec){
  const path=spec?.path;
- if(typeof path!=="string"||!path.startsWith("小說/")||path.split("/").length<3||path.split("/").length>8||path.split("/").some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f\x7f]/.test(x)))return null;
+ if(typeof path!=="string"||!path.startsWith("小說/")||path.split("/").length<3||path.split("/").length>8||path.split("/").includes("衍生閱讀")||path.split("/").some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f\x7f]/.test(x)))return null;
  const name=path.split("/").at(-1),p=spec.profile;
  if(p==="DOC_TEXT_V1"&&spec.mime==="text/plain"&&name.endsWith(".txt")&&name.length>4||p==="DOC_MARKDOWN_V1"&&spec.mime==="text/markdown"&&name.endsWith(".md")&&name.length>3)return {name:name.slice(0,name.lastIndexOf(".")),sourceName:name,mime:"application/vnd.google-apps.document",sourceMime:spec.mime,native:true};
  if(p==="RAW_BYTES"&&typeof spec.mime==="string"&&/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(spec.mime)&&!spec.mime.startsWith("application/vnd.google-apps."))return {name,sourceName:name,mime:spec.mime,sourceMime:spec.mime,native:false};
