@@ -367,6 +367,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLegacyNativeStep(NovelV5Store));
  out.push(...testV6WorkspaceLegacyNativeProvider(NovelV5Store));
  out.push(...testV6WorkspaceLegacyNativeIntegration(NovelV5Store));
+ out.push(...testV6WorkspaceLegacyBatch(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -1842,7 +1843,7 @@ function runV6WorkspaceLegacyCaptureStep(S,io,census,plan){
   const meta=io.meta(item.id,true);
   const eligible=m=>m?.id===item.id&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&m.canDownload===true&&ver(m.version)&&Array.isArray(m.parents)&&m.parents.length===1&&parents.has(m.parents[0])&&typeof m.mime==="string"&&!m.mime.startsWith("application/vnd.google-apps.")&&/^[0-9]+$/.test(String(m.size))&&Number(m.size)<=binding.maxBytes;
   if(row&& (row.index!==q.cursor||row.itemPin!==itemPin||row.phase!=="INTENT"))throw Error("LEGACY_CAPTURE_ROW");
-  if(!eligible(meta)||io.privateOwnerOnly(item.id)!==true)return hold(row?"PENDING_SOURCE_REVIEW":"RAW_SOURCE_SCOPE_OR_FORMAT_REVIEW");
+  if(!eligible(meta)||io.privateOwnerOnly(item.id)!==true)return hold(row?"PENDING_SOURCE_REVIEW":meta?.id===item.id&&meta.mime==="application/vnd.google-apps.document"?"NATIVE_DOC_SEPARATE_LANE":meta?.id===item.id&&typeof meta.mime==="string"&&meta.mime.startsWith("application/vnd.google-apps.")?"OTHER_NATIVE_FORMAT_REVIEW":"RAW_SOURCE_SCOPE_OR_FORMAT_REVIEW");
   const pin={sourceId:item.id,sourceVersion:meta.version,sourceParentId:meta.parents[0],mime:meta.mime,size:String(meta.size),metadataSha256:io.digest(C(meta))};
   if(row&&C(row.pin)!==C(pin))return hold("PENDING_SOURCE_CHANGED_RETAIN_OLD_INTENT");
   if(!row)save({index:q.cursor,itemPin,phase:"INTENT",pin},false);
@@ -1928,7 +1929,7 @@ function runV6WorkspaceLegacyCapturedRecheck(S,io,census,plan,limit=4){
    if(!current())return out("LEGACY_CAPTURE_RECHECK_REVOKED");
    const k=keys[i-q.cursor],x=capture.state.rows[k],item=items[i];
    if(old.state.rows[k]||!x||x.index!==i||x.itemPin!==io.digest(C(item))||!["CAPTURED","HOLD"].includes(x.phase))throw Error("LEGACY_CAPTURE_RECHECK_ROW");
-   let proof={status:"HOLD",reason:"CAPTURE_HELD"};
+   let proof={status:"HOLD",reason:x.reason==="NATIVE_DOC_SEPARATE_LANE"?"NATIVE_DOC_SEPARATE_LANE":x.reason==="OTHER_NATIVE_FORMAT_REVIEW"?"OTHER_NATIVE_FORMAT_REVIEW":"CAPTURE_HELD"};
    if(x.phase==="CAPTURED"){
     const w=x.witness,p=x.pin;
     if(!w||!p||w.sourceId!==item.id||w.sourceVersion!==p.sourceVersion||w.sourceParentId!==p.sourceParentId||!parents.has(p.sourceParentId)||w.backupParentId!==binding.folderId||ids.has(w.backupId)||[binding.rootId,binding.folderId,binding.journalFolderId].includes(w.backupId)||w.mime!==p.mime||String(w.bytes)!==p.size||!H(w.sha256)||!H(x.transferKey)||x.originalHistoryVerified!==false)throw Error("LEGACY_CAPTURE_RECHECK_WITNESS");
@@ -2006,6 +2007,90 @@ function testV6WorkspaceLegacyCaptureStep(S){
  return out;
 }
 
+
+// One durable, bounded turn across the four existing private legacy lanes.
+// Each child retains its own grant, exact journal, lock and recovery rules.
+// The coordinator never claims a history gate or creates a grant.
+function runV6WorkspaceLegacyBatch(S,io,census,rawPlan,nativePlan){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),lanes=["RAW_CAPTURE","NATIVE_CAPTURE","RAW_RECHECK","NATIVE_RECHECK"],terminal=["LEGACY_CAPTURE_SWEEP_COMPLETE","LEGACY_NATIVE_SNAPSHOT_COMPLETE","LEGACY_CAPTURE_RECHECK_SNAPSHOT_COMPLETE","LEGACY_NATIVE_RECHECK_SNAPSHOT_COMPLETE"],out=(status,x={})=>({status,...x,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||census.objects.length>100000||!rawPlan||!nativePlan||typeof io.lock!=="function"||typeof io.step!=="function")return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ const validPlan=(p,kind)=>{const {seal,...b}=p;return H(seal)&&seal===io.digest(C(b))&&p.schema===1&&p.kind===kind&&p.ownerApproved===true&&p.censusSha256===io.digest(C(census))&&Array.isArray(p.sourceParentIds)&&new Set(p.sourceParentIds).size===p.sourceParentIds.length;};
+ if(!validPlan(rawPlan,"WORKSPACE_LEGACY_CAPTURE_V1")||!validPlan(nativePlan,"WORKSPACE_LEGACY_NATIVE_CAPTURE_V1")||C(rawPlan.sourceParentIds.slice().sort())!==C(nativePlan.sourceParentIds.slice().sort()))return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ const raw=rawPlan.binding,n=nativePlan.bindings?.native,e=nativePlan.bindings?.evidence;
+ if(!raw||!n||!e||raw.writerId!==n.writerId||n.writerId!==e.writerId||[raw,n,e].some(x=>x.scope!=="PRIVATE_ISOLATED"||x.approved!==true)||new Set([raw.folderId,raw.journalFolderId,n.folderId,n.journalFolderId,e.folderId,e.journalFolderId]).size!==6)return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ const total=census.objects.length,scope=io.digest(C([rawPlan.seal,nativePlan.seal,total])),scopeCurrent=()=>io.current(scope,rawPlan,nativePlan)===true;
+ const validState=s=>s?.schema===1&&s.scope===scope&&Number.isSafeInteger(s.revision)&&s.revision>=0&&Number.isSafeInteger(s.next)&&s.next>=0&&s.next<lanes.length&&Array.isArray(s.done)&&s.done.length===4&&s.done.every(x=>typeof x==="boolean")&&(!s.done[2]||s.done[0])&&(!s.done[3]||s.done[1])&&(!s.claim||(H(s.claim.token)&&Number.isSafeInteger(s.claim.expires)&&lanes.includes(s.claim.lane)));
+ const initial=()=>({schema:1,scope,revision:0,next:0,done:[false,false,false,false],claim:null});
+ const save=s=>{if(!scopeCurrent())throw Error("LEGACY_BATCH_REVOKED");io.write(s);if(C(io.read())!==C(s))throw Error("LEGACY_BATCH_READBACK");};
+ const claim=io.lock(()=>{
+  if(!scopeCurrent())return out("LEGACY_BATCH_SCOPE_REQUIRED");
+  const s=io.read()||initial(),now=io.now();
+  if(!validState(s)||!Number.isSafeInteger(now)||now<0)return out("LEGACY_BATCH_STATE_REVIEW");
+  if(s.claim&&now<s.claim.expires)return out("LEGACY_BATCH_BUSY");
+  if(s.done.every(Boolean))return out("LEGACY_BATCH_SNAPSHOTS_COMPLETE",{completed:4,total,pendingUnpreserved:total});
+  // A GAS invocation has a shorter maximum runtime than this lease.
+  // A lost response leaves the child journal to recover; advance the wheel
+  // before dispatch so an unknown pending item cannot starve another lane.
+  for(let k=0;k<4;k++){
+   const i=(s.next+k)%4;
+   if(s.done[i]||i===2&&!s.done[0]||i===3&&!s.done[1])continue;
+   const revision=s.revision+1,token=io.digest(C([scope,revision,now,lanes[i]])),p={lane:lanes[i],token,expires:now+420000};
+   save({...s,revision,next:(i+1)%4,claim:p});return {claim:p,index:i};
+  }
+  return out("LEGACY_BATCH_STATE_REVIEW");
+ });
+ if(!claim?.claim)return claim;
+ const {index}=claim,p=claim.claim;let result=null;
+ try{if(scopeCurrent())result=io.step(p.lane);}catch(_){/* No unsafe retry; the child owns its intent. */}
+ return io.lock(()=>{
+  const s=io.read();
+  if(!scopeCurrent()||!validState(s)||C(s.claim)!==C(p))return out("LEGACY_BATCH_CLAIM_CHANGED");
+  const done=s.done.slice(),status=typeof result?.status==="string"&&/^LEGACY_[A-Z0-9_]{1,100}$/.test(result.status)?result.status:"LEGACY_BATCH_CHILD_REVIEW";
+  // A terminal name alone is not a complete sweep. Each lane must report
+  // its complete cursor, exact cardinality and explicitly closed gates.
+  const counts=index===0?[result?.captured,result?.held]:index===1?[result?.verifiedCurrent,result?.held,result?.nonNative]:index===2?[result?.verified,result?.held]:[result?.verified,result?.held,result?.nonNative];
+  if(status===terminal[index]&&result.snapshotOnly===true&&result.cursor===total&&result.total===total&&result.gatePassed===false&&result.releaseAuthorized===false&&result.originalHistoryVerified===false&&counts.every(x=>Number.isSafeInteger(x)&&x>=0)&&counts.reduce((a,b)=>a+b,0)===total)done[index]=true;
+  save({...s,revision:s.revision+1,done,claim:null});
+  return out(done.every(Boolean)?"LEGACY_BATCH_SNAPSHOTS_COMPLETE":"LEGACY_BATCH_PROGRESS",{lane:p.lane,childStatus:status,completed:done.filter(Boolean).length,total,pendingUnpreserved:total});
+ });
+}
+
+// Internal GAS coordinator: both existing grants are mandatory. The short
+// coordinator lock is released before a child takes the real script lock.
+// The durable wheel contains only seals, lane names, booleans and counters.
+function novelV6WorkspaceLegacyBatchStep_(census,rawPlan,nativePlan){
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(novelV5ActiveBudget_||!raw.every(Boolean)||!rawPlan||!nativePlan)return out("LEGACY_BATCH_SETUP_REQUIRED");
+ try{
+  const S=NovelV5Store,C=S.canonical,[cfg,g,n]=raw.map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),grant=(x,kind,plan,field,bind)=>{const {seal,...body}=x;return x.schema===1&&x.kind===kind&&x.ownerApproved===true&&x.writerId===writer&&x.planSeal===plan.seal&&x[field]===digest(C(bind))&&seal===digest(C(body));};
+  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!grant(g,"WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1",rawPlan,"bindingSha256",rawPlan.binding)||!grant(n,"WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1",nativePlan,"bindingsSha256",nativePlan.bindings)||ScriptApp.getProjectTriggers().length)return out("LEGACY_BATCH_SCOPE_REQUIRED");
+  const key="NOVEL_V6_LEGACY_BATCH_"+digest(C([rawPlan.seal,nativePlan.seal,census?.objects?.length]));
+  const current=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  return runV6WorkspaceLegacyBatch(S,{digest,current,now:()=>Date.now(),read:()=>{const x=p.getProperty(key);return x?JSON.parse(x):null;},write:x=>{if(!current())throw Error("LEGACY_BATCH_REVOKED");p.setProperty(key,C(x));},lock:f=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("LEGACY_BATCH_BUSY");try{return f();}finally{l.releaseLock();}},step:lane=>{
+   if(!current())throw Error("LEGACY_BATCH_REVOKED");
+   return lane==="RAW_CAPTURE"?novelV6WorkspaceLegacyCaptureStep_(census,rawPlan):lane==="RAW_RECHECK"?novelV6WorkspaceLegacyCaptureStep_(census,rawPlan,true):lane==="NATIVE_CAPTURE"?novelV6WorkspaceLegacyNativeStep_(census,nativePlan):novelV6WorkspaceLegacyNativeStep_(census,nativePlan,true);
+  }},census,rawPlan,nativePlan);
+ }catch(_){return out("LEGACY_BATCH_REVIEW");}
+}
+
+function testV6WorkspaceLegacyBatch(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},census={objects:[{id:"source",recordedVersions:[]}],holds:[]},bind=(folderId,journalFolderId)=>({writerId:"writer",rootId:"root",folderId,journalFolderId,scope:"PRIVATE_ISOLATED",approved:true,maxBytes:100}),plan=(kind,b)=>{const x={schema:1,kind,ownerApproved:true,censusSha256:digest(C(census)),sourceParentIds:["src"],...b};return {...x,seal:digest(C(x))};},r=plan("WORKSPACE_LEGACY_CAPTURE_V1",{binding:bind("raw","rj")}),n=plan("WORKSPACE_LEGACY_NATIVE_CAPTURE_V1",{bindings:{native:bind("native","nj"),evidence:bind("evidence","ej")}});
+ function fixture(){
+  const f={state:null,now:100,live:true,locked:false,calls:[],fail:false,malformed:false,loseAck:false};
+  const done={RAW_CAPTURE:["LEGACY_CAPTURE_SWEEP_COMPLETE",{captured:1,held:0}],NATIVE_CAPTURE:["LEGACY_NATIVE_SNAPSHOT_COMPLETE",{verifiedCurrent:1,held:0,nonNative:0}],RAW_RECHECK:["LEGACY_CAPTURE_RECHECK_SNAPSHOT_COMPLETE",{verified:1,held:0}],NATIVE_RECHECK:["LEGACY_NATIVE_RECHECK_SNAPSHOT_COMPLETE",{verified:1,held:0,nonNative:0}]};
+  const io={digest,current:()=>f.live,now:()=>f.now,read:()=>f.state&&JSON.parse(C(f.state)),write:x=>{if(!f.locked)throw Error("unlocked write");if(f.loseAck&&!x.claim)throw Error("lost ack");f.state=JSON.parse(C(x));},lock:fn=>{if(f.locked)throw Error("nested lock");f.locked=true;try{return fn();}finally{f.locked=false;}},step:lane=>{if(f.locked)throw Error("child under scheduler lock");f.calls.push(lane);if(f.fail&&lane==="RAW_CAPTURE")throw Error("unknown");const [status,counts]=done[lane];return {status,...counts,total:1,cursor:f.malformed?0:1,snapshotOnly:true,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false};}};
+  f.step=(rp=r,np=n)=>runV6WorkspaceLegacyBatch(S,io,census,rp,np);return f;
+ }
+ let f=fixture();for(let i=0;i<4;i++)f.step();ok("one bounded turn per lane and capture dependencies",f.calls.join(",")==="RAW_CAPTURE,NATIVE_CAPTURE,RAW_RECHECK,NATIVE_RECHECK"&&f.step().status==="LEGACY_BATCH_SNAPSHOTS_COMPLETE");
+ ok("finished snapshots do not imply original history or release",f.step().originalHistoryVerified===false&&f.step().pendingUnpreserved===1&&f.calls.length===4);
+ f=fixture();f.fail=true;f.step();f.step();f.step();ok("unknown RAW pending does not starve native capture and recheck",f.calls.join(",")==="RAW_CAPTURE,NATIVE_CAPTURE,NATIVE_RECHECK");
+ f=fixture();f.malformed=true;f.step();ok("terminal name with incomplete cursor cannot mark lane done",!f.state.done[0]);
+ f=fixture();f.loseAck=true;try{f.step();}catch(_){}ok("lost acknowledgement leaves persisted claim",f.state.claim?.lane==="RAW_CAPTURE"&&f.step().status==="LEGACY_BATCH_BUSY");
+ f.now+=420001;f.loseAck=false;ok("expired claim rotates rather than blind resend",f.step().lane==="NATIVE_CAPTURE"&&f.calls.join(",")==="RAW_CAPTURE,NATIVE_CAPTURE");
+ f=fixture();f.live=false;ok("revoked scope prevents dispatch",f.step().status==="LEGACY_BATCH_SCOPE_REQUIRED"&&f.calls.length===0);
+ f=fixture();const bad=plan("WORKSPACE_LEGACY_NATIVE_CAPTURE_V1",{sourceParentIds:["other"],bindings:n.bindings});ok("mismatched parent scope never runs",f.step(r,bad).status==="LEGACY_BATCH_SCOPE_REQUIRED");
+ return out;
+}
 
 // Legacy native sources reuse the current native copy and evidence engines.
 // One external native task per step; the original ID is never modified.
