@@ -132,6 +132,19 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
  f=fixture();f.scope();f.step();f.change=true;ok("admission rejects changed live bytes without journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&!ar());
+ f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();
+ const snapshots=new Map(),binding={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",folderId:"archive",rootId:"root",maxBytes:100};
+ function attach(x){x.io.privateVersions={binding,io:{held:()=>true,checkBinding:()=>x.active,digestText:digest,digestBytes:db,allocateId:()=>"private"+(++x.seq),privateOwnerOnly:()=>true,readPrivate:k=>snapshots.get(k)||null,createPrivate:(j,b,bnd)=>{snapshots.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[bnd.folderId],appProperties:{novelV6Writer:bnd.writerId,novelV6Intent:j.key}},bytes:b.slice()});}}};}
+ attach(f);const qBefore=f.q.load().ptr;
+ ok("RAW reverse hold saves both versions without public grant",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2&&C(f.q.load().ptr)===C(qBefore));
+ ok("unchanged private hold never duplicates saved versions",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&snapshots.size===2);
+ f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH");f.step();snapshots.clear();attach(f);
+ ok("native conflict preserves both representations",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2);
+ const hold=Object.values(S.build(f.io,"v6_workspace_private_holds").load().state.rows)[0];
+ ok("native conflict explicitly does not claim original fidelity",hold.nativeOriginalEvidenceRequired&&!hold.nativeOriginalVerified&&hold.readingReviewRequired&&!hold.publicationAuthorized);
+ f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();attach(f);snapshots.clear();f.change=true;
+ ok("changed hold bytes require refreshed observation",runV6WorkspacePrivateHoldPreservation(S,f.io).held===1&&!snapshots.size);
+ f.approved=false;ok("revoked private read prevents preservation",runV6WorkspacePrivateHoldPreservation(S,f.io).status==="WORKSPACE_PRIVATE_HOLD_SCOPE_REQUIRED");
  a.push(...testV6WorkspaceAuthorReleaseCurrent(S));
  return a;
 }
@@ -389,4 +402,62 @@ function testV6WorkspaceAuthorReleaseCurrent(S){
  e.activation.legacy.inflight=1;grant();ok("sealed but undrained activation cannot authorize",!check());e.activation.legacy.inflight=0;grant();
  e.receipts.W4_ISOLATED_CLOUD="c".repeat(64);ok("changed receipt invalidates seal",!check());
  return a;
+}
+
+/* Private conflict/unsupported reverse-update preservation. It requires
+ * private read authority, not publication authority. A native export is a
+ * representation, not proof of the original native document/attachments.
+ * No provider mutation, baseline change or conflict winner selection.
+ */
+function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
+ const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),Q="v6_workspace_decision_queue",P="v6_workspace_dispatch_preview",W="v6_workspace_private_holds",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,publicationAuthorized:false,productionWritesAuthorized:false,...extra});
+ if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("WORKSPACE_PRIVATE_HOLD_LIMIT");
+ if(!io.privateVersions?.binding||!io.privateVersions?.io)return out("WORKSPACE_PRIVATE_HOLD_BACKING_REQUIRED");
+ return io.lock(()=>{
+  const c=io.catalog(),current=()=>!!c&&io.current(c)&&io.readApproved(c),v=io.privateVersions.binding;
+  if(!current()||v.rootId!==c.workspaceRoot.myDriveId||[c.workspaceRoot.myDriveId,c.workspaceRoot.workspaceId,c.workspaceRoot.writeRootId].includes(v.folderId)||!io.privateVersions.io.checkBinding(v))return out("WORKSPACE_PRIVATE_HOLD_SCOPE_REQUIRED");
+  const q=S.build(io,Q).load(),p=S.build(io,P).load();
+  if(!q||!p||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot||p.state.binding!==c.binding||p.state.policyPin!==c.policyPin)return out("WORKSPACE_PRIVATE_HOLD_REFRESH_REQUIRED");
+  const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr)&&io.privateVersions.io.checkBinding(v);
+  const store=S.build({...io,lock:fn=>fn(),setHead:(k,z)=>{if(!guard())throw Error("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED");io.setHead(k,z);}},W);
+  let st=store.load()?.state;
+  // Bind the archive to the same root and private folder. Never silently
+  // reset the history if root/owner/folder changes.
+  const backingPin=io.digest(C([v.writerId,v.rootId,v.folderId]));
+  if(st&&(st.binding!==c.binding||st.backingPin!==backingPin))return out("WORKSPACE_PRIVATE_HOLD_ARCHIVE_REVIEW");
+  const outstanding=v6WorkspaceAuthorOutstanding(S,io),rows=q.state.rows,plans=p.state.rows;
+  let preserved=0,held=0,scanned=0;
+  for(const r of Object.values(rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key))){
+   if(scanned>=limit)break;
+   if(outstanding.has(r.key)||!["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status)||r.scopeReviewRequired||r.identityReviewRequired||r.candidate?.missingFolders?.length)continue;
+   const z=plans[r.key],route=v6WorkspaceDispatchRoute(S,io,c,r,null),o=r.lastObservation;
+   if(!["PRIVATE_CONFLICT_KEEP_BOTH","RAW_REVERSE_HOLD"].includes(route.route)||!z||z.route!==route.route||z.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||z.dispatchAllowed!==false||z.productionWritesAuthorized!==false||z.publicationAuthorized!==false||!o||!z.observation||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||z.fingerprint!==r.fingerprint||z.queueObservationDigest!==o.digest||!eq(z.observation.drive,o.drive)||!eq(z.observation.git,o.git)||z.observation.action!==o.action||o.git.commit!==c.gitCommit||!eq(z.baseline,r.baseline||null)||o.drive.state!=="PRESENT"||o.git.state!=="PRESENT")continue;
+   // Independent of grant changes and unrelated HEAD advances; version and
+   // blob are still recorded, and content bytes are always rechecked.
+   const {commit,...gitLeaf}=o.git,body={schema:1,binding:c.binding,policyPin:c.policyPin,path:r.path,profile:r.candidate.profile,route:route.route,rowKey:r.key,drive:o.drive,git:gitLeaf,baseline:r.baseline||null},key=io.digest(C(body));
+   if(!H(key))throw Error("WORKSPACE_PRIVATE_HOLD_KEY");
+   const old=st?.rows[key];
+   if(old?.status==="PRIVATE_REPRESENTATIONS_PRESERVED")continue;
+   scanned++;
+   if(!guard())return out("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED",{preserved,held});
+   let obs,n;try{obs=io.observe(c,r.candidate);n=v6WorkspaceQueueObservation(S,io,c,r,obs);}catch(e){if(e?.v5Deferred)return out("WORKSPACE_PRIVATE_HOLD_DEFERRED",{preserved,held});held++;continue;}
+   if(n.status!==r.status||!n.lastObservation||!eq(n.lastObservation.drive,o.drive)||!eq(n.lastObservation.git,o.git)||n.lastObservation.action!==o.action||!guard()){held++;continue;}
+   if(!st){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,backingPin,revision:0,rows:{},receipts:{}}));st=store.load().state;}
+   function get(k){return store.loadKeys([k]).state.receipts[k]||null;}
+   function put(k,prior,next){
+    const side=next?.side==="DRIVE"?o.drive:next?.side==="GIT"?o.git:null;
+    if(!side||k!==io.digest(C(["WORKSPACE_PREWRITE_VERSION",key,next.side,r.path,r.candidate.profile,side.contentSha256]))||next.operationKey!==key||next.sha256!==side.contentSha256||!eq(get(k),prior))throw Error("WORKSPACE_PRIVATE_HOLD_VERSION_CAS");
+    const rev=store.loadHeader().state.revision;
+    store.transactionKeys(rev,[k],s=>{if(!eq(s.receipts[k]||null,prior))throw Error("WORKSPACE_PRIVATE_HOLD_VERSION_CAS");s.receipts[k]=next;s.revision++;return s;});
+    if(!eq(get(k),next))throw Error("WORKSPACE_PRIVATE_HOLD_VERSION_READBACK");
+   }
+   const versions=createV6WorkspacePrivateVersions(S,io.privateVersions.io,v,{get,put}),proof=versions.preserve(key,obs.d,obs.g);
+   if(!proof?.verified||proof.key!==key||proof.refs?.length!==2||proof.driveSha256!==o.drive.contentSha256||proof.gitSha256!==o.git.contentSha256||!guard()){held++;continue;}
+   const native=r.candidate.profile!=="RAW_BYTES",receipt={...body,key,status:"PRIVATE_REPRESENTATIONS_PRESERVED",refs:proof.refs,gitCommitAtPreservation:commit,nativeOriginalVerified:false,nativeOriginalEvidenceRequired:native,readingReviewRequired:true,reason:route.route==="RAW_REVERSE_HOLD"?"RAW_MEDIA_CAS_UNVERIFIED":"CONCURRENT_OR_UNRELATED_CONTENT",publicationAuthorized:false,productionWritesAuthorized:false};
+   receipt.seal=io.digest(C(receipt));
+   store.transactionKeys(store.loadHeader().state.revision,[key],s=>{if(s.rows[key])throw Error("WORKSPACE_PRIVATE_HOLD_DUPLICATE");s.rows[key]=receipt;s.revision++;return s;});
+   st=store.load().state;if(!eq(st.rows[key],receipt))throw Error("WORKSPACE_PRIVATE_HOLD_READBACK");preserved++;
+  }
+  return out(preserved?"WORKSPACE_PRIVATE_HOLD_PRESERVED":"WORKSPACE_PRIVATE_HOLD_IDLE",{preserved,held,scanned});
+ });
 }
