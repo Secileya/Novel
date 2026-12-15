@@ -3372,8 +3372,8 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
  const key=io.digest(C(plan));
  if(!H(key)||expected.operationSeal!==key||expected.head!==plan.baselineHead||io.phaseEvidence?.()?.transition?.baseline?.manifestSha256!==plan.manifestSha256)return out("WORKSPACE_W5_PLAN_SCOPE_REQUIRED");
  return io.lock(()=>{
-  const g=io.phaseGrant?.(),e=io.phaseEvidence?.();
-  const guard=()=>{if(!g||!e||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.repository!==plan.repository||g.ref!==plan.ref||g.operationSeal!==key||!["writerId","binding","policyPin","scopeSeal","workspaceRootId"].every(k=>g[k]===expected[k])||g.evidenceSha256!==io.digest(C(e)))return false;const {seal,...body}=g;return H(seal)&&seal===io.digest(C(body))&&io.phaseGrantCurrent?.(g)===true&&io.held?.()===true&&io.runtimeCurrent?.()===true;};
+  const g=io.phaseGrant?.(),e=io.phaseEvidence?.(),grantPin=C(g||null),evidencePin=C(e||null);
+  const guard=()=>{if(!g||!e||C(io.phaseGrant?.()||null)!==grantPin||C(io.phaseEvidence?.()||null)!==evidencePin||!Number.isSafeInteger(io.now())||!Number.isSafeInteger(g.expiresAt)||io.now()>=g.expiresAt||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.repository!==plan.repository||g.ref!==plan.ref||g.operationSeal!==key||!["writerId","binding","policyPin","scopeSeal","workspaceRootId"].every(k=>g[k]===expected[k])||g.evidenceSha256!==io.digest(C(e)))return false;const {seal,...body}=g;return H(seal)&&seal===io.digest(C(body))&&io.phaseGrantCurrent?.(g)===true&&io.held?.()===true&&io.runtimeCurrent?.()===true;};
   if(!guard())return out("WORKSPACE_W5_CONTROL_REQUIRED");
   const store=S.build({...io.storage,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_W5_CONTROL_CHANGED");io.storage.setHead(k,v);}},scope),loaded=store.load(),s=loaded?.state||{schema:1,scope,revision:-1,rows:{},receipts:{}},row=s.rows[key];
   if(Object.entries(s.rows).some(([k,v])=>k!==key&&v.phase==="PENDING"))return out("WORKSPACE_W5_OTHER_PENDING_REVIEW");
@@ -3408,6 +3408,58 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
   try{io.publishExactCAS(plan.baselineHead,plan.candidateHead,key,()=>phaseCurrent()&&C(store.load()?.state.rows[key])===C(pending));}catch(err){if(err?.v5Deferred)throw err;return out("WORKSPACE_W5_PENDING_REVIEW");}
   return readback(pending);
  });
+}
+// Bridge the verified private staging transaction to the real W5
+// exact-tree proof and journal. It does not choose or create a remote
+// publisher. That must provide actual expected-head CAS, never a REST
+// non-force ref update presented as an exact compare-and-swap.
+function runV6WorkspaceW5ManifestBoundGitStep(S,io,b,plan,expected){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,driveVerified:false}),key=io.digest(C(plan||null));
+ if(!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||![b.writerId,b.rootId,b.folderId].every(id)||b.rootId===b.folderId||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||!plan||!expected||!H(key)||key!==expected.operationSeal||typeof io.manifestState!=="function"||typeof io.readManifest!=="function"||typeof io.proveExactManifest!=="function"||typeof io.publishExactCAS!=="function")return out("WORKSPACE_W5_BOUND_MANIFEST_REQUIRED");
+ const bPin=C(b),planPin=C(plan),expectedPin=C(expected);let pin=null;
+ function state(){
+  if(io.held()!==true||io.runtimeCurrent()!==true||C(b)!==bPin||C(plan)!==planPin||C(expected)!==expectedPin)return null;
+  const g=io.phaseGrant?.(),e=io.phaseEvidence?.(),x=io.manifestState(),row=x?.intent,d=x?.descriptor,now=io.now();
+  if(!g||!e||!row||!d||!Number.isSafeInteger(now)||!Number.isSafeInteger(g.expiresAt)||g.expiresAt<=now||io.phaseGrantCurrent(g)!==true||g.writerId!==b.writerId||g.operationSeal!==key||g.phase!=="PRODUCTION_MIGRATION"||g.evidenceSha256!==io.digest(C(e))||!id(d.objectId)||[b.rootId,b.folderId,g.workspaceRootId].includes(d.objectId)||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!Number.isSafeInteger(d.bytes)||d.bytes<1||d.bytes>Math.min(4*1024*1024,b.maxBytes))return null;
+  const descriptor={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:b.writerId,folderId:b.folderId,binding:g.binding,grantSeal:g.seal,operationSeal:key,objectId:d.objectId,version:d.version,bytes:d.bytes,sha256:plan.manifestSha256};
+  if(C(d)!==C({...descriptor,seal:io.digest(C(descriptor))}))return null;
+  const intent={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_STAGE_V1",writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,binding:g.binding,grantSeal:g.seal,operationSeal:key,sha256:d.sha256,bytes:d.bytes,objectId:d.objectId,phase:"VERIFIED",descriptor:d};
+  if(C(row)!==C({...intent,seal:io.digest(C(intent))}))return null;
+  return {fingerprint:C([g,e,row,d]),descriptor:d};
+ }
+ function current(){const x=state();return !!x&&pin!==null&&x.fingerprint===pin;}
+ function report(){
+  const x=state();if(!x||pin!==null&&pin!==x.fingerprint)return null;pin=x.fingerprint;
+  const r=io.readManifest(plan,key,x.descriptor,current);
+  return r&&io.digest(JSON.stringify(r))===plan.manifestSha256&&current()?r:null;
+ }
+ function prove(p,published){
+  if(C(p)!==planPin)return null;
+  const head=io.head();
+  if(published?head!==plan.candidateHead:head!==plan.baselineHead&&head!==plan.candidateHead)return null;
+  const r=report();
+  return r?io.proveExactManifest(plan,key,r,head===plan.candidateHead,current):null;
+ }
+ return runV6WorkspaceW5GitStep(S,{...io,
+  verifyCandidate:p=>prove(p,false),verifyPublished:p=>prove(p,true),
+  publishExactCAS:(old,next,k,guard)=>{
+   if(old!==plan.baselineHead||next!==plan.candidateHead||k!==key||!guard()||!report()||!current())throw Error("WORKSPACE_W5_BOUND_MANIFEST_CHANGED");
+   // The publisher must perform the last check at dispatch, and must
+   // independently enforce the expected ref at the provider.
+   return io.publishExactCAS(old,next,k,()=>guard()&&!!report()&&current());
+  }},plan,expected);
+}
+// Internal GAS bridge. No public entrypoint and no transport fallback.
+// The caller must hold the ScriptLock and already have independently
+// constructed phase authority plus an actual expected-head CAS publisher.
+function novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,publisher,plan,expected){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",K="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),runtimeCurrent=()=>authority.held()===true&&authority.runtimeCurrent()===true&&novelV6WorkspaceLocalPauseCurrent_(p);
+ if(!publisher||typeof publisher.publishExactCAS!=="function"||typeof authority.head!=="function"||!runtimeCurrent()||!b||b.journalFolderId===b.folderId||!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId}))return {status:"WORKSPACE_W5_BOUND_TRANSPORT_REQUIRED",overall:"PARTIAL",productionWritesAuthorized:false,driveVerified:false};
+ const storage=novelV5PrivateIO_(b.journalFolderId,b.writerId);
+ return runV6WorkspaceW5ManifestBoundGitStep(S,{...authority,runtimeCurrent,digest:priv.digestText,lock:fn=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_BOUND_LOCK");return fn();},storage,manifestState:()=>({intent:read(J),descriptor:read(K)}),
+  readManifest:(p,k,d,current)=>v6WorkspaceReadW5PrivateManifest(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,held:authority.held,current:()=>runtimeCurrent()&&current(),phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,descriptorCurrent:x=>S.canonical(x)===S.canonical(d)&&S.canonical(read(K))===S.canonical(d)&&current(),ownerOnly:priv.privateOwnerOnly},b,d,p,k),
+  proveExactManifest:(p,k,r,published,current)=>novelV6WorkspaceW5ExactManifestProof_(p,k,r,()=>runtimeCurrent()&&current(),published),
+  publishExactCAS:(old,next,k,guard)=>publisher.publishExactCAS(old,next,k,()=>runtimeCurrent()&&guard())},b,plan,expected);
 }
 function testV6WorkspaceW5GitStep(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40);
