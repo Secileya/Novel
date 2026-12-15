@@ -360,16 +360,20 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  // No additional hot-lane slot is consumed. Each child owns its checkpoint
  // and lock. Claim the next child before provider work, so a timeout cannot
  // permanently prevent either of the other scopes from being visited.
- const V6_UNIFIED_MAINTENANCE=["SHARED","VISIBLE","EXCEPTION"];
+ const V6_UNIFIED_MAINTENANCE=["SHARED","VISIBLE","EXCEPTION"],V6_UNIFIED_MAINTENANCE_MAX_BATCH_MS=20000;
  function runV6UnifiedMaintenanceBatch(S,io,limit=3){
   const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),stages=V6_UNIFIED_MAINTENANCE,out=(status,x={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,freshWholeScope:false,...x}),pin=io.pin();
   if(!H(pin)||!Number.isSafeInteger(limit)||limit<1||limit>3)throw Error("UNIFIED_MAINTENANCE_INPUT");
   const valid=s=>s?.schema===1&&s.pin===pin&&Number.isSafeInteger(s.turn)&&s.turn>=0&&s.turn<Number.MAX_SAFE_INTEGER&&s.retry&&Object.keys(s.retry).every(k=>stages.includes(k)&&Number.isSafeInteger(s.retry[k])&&s.retry[k]>=0);
-  const visited=new Set(),results={};let attempted=0;
+  const visited=new Set(),results={},started=io.now();let attempted=0;
+  if(!Number.isSafeInteger(started)||started<0)throw Error("UNIFIED_MAINTENANCE_CLOCK");
   for(let i=0;i<limit;i++){
    const selected=io.atomic(()=>{
     if(!io.current())return out("UNIFIED_MAINTENANCE_CONTROL_CHANGED");
-    const now=io.now();if(!Number.isSafeInteger(now)||now<0)throw Error("UNIFIED_MAINTENANCE_CLOCK");
+    const now=io.now();if(!Number.isSafeInteger(now)||now<started)throw Error("UNIFIED_MAINTENANCE_CLOCK");
+    // A single slow child may exceed the soft slice. Never start another
+    // after that slice; the next hourly slot resumes the durable rotation.
+    if(attempted&&now-started>=V6_UNIFIED_MAINTENANCE_MAX_BATCH_MS)return out("UNIFIED_MAINTENANCE_BATCH_RECORDED");
     const s=io.read()||{schema:1,pin,turn:0,retry:{}};
     if(!valid(s))return out("UNIFIED_MAINTENANCE_STATE_REVIEW");
     const due=Array.from({length:stages.length},(_,n)=>({stage:stages[(s.turn+n)%stages.length],skip:n})).find(x=>!visited.has(x.stage)&&(s.retry[x.stage]||0)<=now);
@@ -421,6 +425,8 @@ function testV6WorkspaceRuntimeMetadataFence(S){
   ok("revocation cannot settle child but keeps durable attempted turn",run().status==="UNIFIED_MAINTENANCE_CONTROL_CHANGED"&&state.turn===before+1);
   active=true;io.step=k=>{events.push(k);return {status:"STEP_OK"};};state.pin="b".repeat(64);
   ok("changed control pin requires explicit review, no silent reset",run().status==="UNIFIED_MAINTENANCE_STATE_REVIEW");
+  state=null;events=[];now=100;io.step=k=>{events.push(k);now+=30000;return {status:"STEP_OK"};};
+  ok("slow first child consumes the soft slice but never prevents its next peers",run().attempted===1&&run().attempted===1&&run().attempted===1&&events.join(",")==="SHARED,VISIBLE,EXCEPTION");
   return a;
  }
  function v6UnifiedPacedAllowance(elapsed){

@@ -106,10 +106,15 @@ function v6VisibleJoinPage(S,roster,scopes,request,pin,rootId){
  }
  return {status:"VISIBLE_JOIN_PAGE_OBSERVED",authority:"PRIVATE_METADATA_ONLY_NO_PUBLICATION",overall:"PARTIAL",bucket:request.bucket,pin,totalUniqueIds:found.size,observedUniqueIds:observedIds,counts,dispositions,rosterObserved:rosterKnown,allKnownMemberScopesIncluded:allKnown,unselectedMemberScopes:known.length-members.length,allSelectedSnapshotsObserved:statuses.every(x=>x.snapshotObserved),freshWholeScope:false,scopes:statuses,page,nextAfter:remaining>page.length?page[page.length-1].id:null};
 }
-function v6VisibleJoinRead(S,io,request,rootId,current){
+function v6VisibleJoinRead(S,io,request,rootId,current,verifiedRoster=undefined){
  if(!request||!Number.isSafeInteger(request.bucket)||request.bucket<0||request.bucket>=16||!Number.isSafeInteger(request.limit)||request.limit<1||request.limit>200||request.after!==null&&!v6SharedFileId(request.after))throw Error("V6_VISIBLE_JOIN_INPUT");
  if(!current())throw Error("V6_VISIBLE_CONTROL_CHANGED");
- const rosterScope="v6_shared_roster",rosterStore=S.build(io,rosterScope),r=rosterStore.load(),roster=r?.state||null;
+ const rosterScope="v6_shared_roster";
+ // Only an internal invocation-local context may supply this already
+ // digest-verified full roster. The public review request has no such
+ // parameter; all pointers are still compared before and after the join.
+ const r=verifiedRoster===undefined?S.build(io,rosterScope).load():verifiedRoster,roster=r?.state||null;
+ if(verifiedRoster!==undefined&&(r&&(!roster||r.partial!==false||roster.scope!==rosterScope||r.manifest?.scope!==rosterScope||roster.revision!==r.manifest.revision)||S.canonical(io.head(rosterScope))!==S.canonical(r?.ptr||null)))throw Error("V6_VISIBLE_JOIN_ROSTER_CHANGED");
  const all=Object.keys(roster?.rows||{}).sort();
  let ids=request.driveIds===undefined?all:request.driveIds;
  if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!v6SharedDriveId(id)||!all.includes(id)))throw Error("V6_VISIBLE_JOIN_DRIVES");

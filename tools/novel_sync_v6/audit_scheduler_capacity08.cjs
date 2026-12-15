@@ -53,7 +53,7 @@ console.log(JSON.stringify({status:gaps?'SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOST
 // Exercise the actual unified wheel and metadata coordinator separately:
 // independent admission, durable pacing, bounded batch, and complete stages.
 const U=new Function(built.code+'\nreturn {S:NovelV5Store,runV6UnifiedWorkspaceWheel,runV6UnifiedMetadataBatch,runV6UnifiedMaintenanceBatch,runV6WorkspaceCoordinator,V6_UNIFIED_WHEEL,V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS};')();
-function unifiedScenario(probeMs,stageMs,otherMs,backlog){
+function unifiedScenario(probeMs,stageMs,otherMs,backlog,days=1){
  const dayMs=86400000,tickMs=5*60000,clone=x=>JSON.parse(JSON.stringify(x)),pin='a'.repeat(64),day=t=>new Date(Date.UTC(2026,11,15)+t).toISOString().slice(0,10);
  let now=0,w=null,m=null,maintenance=null,serial=0,locked=false,probeCount=0,blocked=0,committed=0,cycles=0,observed=0,admitted=0,started=0,directDiscoveryPolls=0,maintenanceSteps=0;
  const visits=Object.fromEntries([...new Set(U.V6_UNIFIED_WHEEL)].map(k=>[k,[]])),stageVisits={},counts={};
@@ -87,21 +87,23 @@ function unifiedScenario(probeMs,stageMs,otherMs,backlog){
   if(lane==='ADMISSION'&&admitted<observed)admitted++;
   return {status:'MODEL_STEP_OK'};
  }};
- for(let t=0;t<dayMs/tickMs;t++){
+ for(let t=0;t<days*dayMs/tickMs;t++){
   now=t*tickMs;const before=probeCount,r=U.runV6UnifiedWorkspaceWheel(U.S,io);counts[r.status]=(counts[r.status]||0)+1;
   requireCheck(!locked&&(!w||!w.lease)&&(!w||w.allowance.chargedMs<=U.V6_UNIFIED_DAILY_MS),'UNIFIED_DAY_BUDGET');
   if(r.status==='UNIFIED_RUNTIME_STEP_RECORDED')requireCheck(probeCount===before+1,'UNIFIED_ONE_PROBE');
   else{blocked++;requireCheck(probeCount===before,'UNIFIED_BLOCKED_PROBE');}
  }
- const gap=times=>{const t=times.map(v=>v/60000);return {visits:t.length,maxGapMinutes:t.length?Math.max(t[0],1440-t.at(-1),...t.slice(1).map((v,i)=>v-t[i])):1440};};
+ const gap=times=>{const t=times.map(v=>v/60000);return {visits:t.length,maxGapMinutes:t.length?Math.max(t[0],1440*days-t.at(-1),...t.slice(1).map((v,i)=>v-t[i])):1440*days};};
  const lanes=Object.fromEntries(Object.entries(visits).map(([k,v])=>[k,gap(v)])),stages=Object.fromEntries(Object.entries(stageVisits).map(([k,v])=>[k,gap(v)]));
  const raw=Math.max(lanes.AUTHOR.maxGapMinutes,lanes.ADMISSION.maxGapMinutes,lanes.METADATA.maxGapMinutes,lanes.DISCOVERY.maxGapMinutes),reading=lanes.READING.maxGapMinutes;
- return {probeMs,metadataStageMs:stageMs,otherLaneMs:otherMs,backlog,scheduledTicks:288,probeCount,blocked,chargedMs:w?.allowance.chargedMs||0,lanes,stages,metadataCommittedSteps:committed-directDiscoveryPolls-maintenanceSteps,directDiscoveryPolls,maintenanceSteps,maintenanceScopesVisited:["SHARED","VISIBLE","EXCEPTION"].every(k=>stages[k]?.visits>0),metadataCycles:cycles,modelObservedQueueRows:observed,modelAdmittedRows:admitted,rawLaneMaxGapMinutes:raw,readingLaneMaxGapMinutes:reading,rawLaneTargetMet:raw<=(backlog?60:30),readingLaneTargetMet:reading<=60,completeMetadataCycleProven:false,actualLiveLatencyVerified:false,counts};
+ return {probeMs,metadataStageMs:stageMs,otherLaneMs:otherMs,backlog,days,scheduledTicks:288*days,probeCount,blocked,chargedMs:w?.allowance.chargedMs||0,lanes,stages,metadataCommittedSteps:committed-directDiscoveryPolls-maintenanceSteps,directDiscoveryPolls,maintenanceSteps,maintenanceScopesVisited:["SHARED","VISIBLE","EXCEPTION"].every(k=>stages[k]?.visits>0),metadataCycles:cycles,modelObservedQueueRows:observed,modelAdmittedRows:admitted,rawLaneMaxGapMinutes:raw,readingLaneMaxGapMinutes:reading,rawLaneTargetMet:raw<=(backlog?60:30),readingLaneTargetMet:reading<=60,completeMetadataCycleProven:false,actualLiveLatencyVerified:false,counts};
 }
 const unifiedResults=[[0,1000,1000,false],[2000,2000,2000,true],[5000,10000,10000,false],[10000,30000,30000,true],[20000,75000,75000,true]].map(x=>unifiedScenario(...x));
 requireCheck(unifiedResults.every(x=>x.probeCount+x.blocked===288&&Object.values(x.lanes).every(v=>v.visits>0)),'UNIFIED_ACCOUNTING_OR_STARVATION');
 requireCheck(unifiedResults[0].metadataCycles>0,'UNIFIED_IDLE_CYCLE');
-requireCheck(unifiedResults.every(x=>x.maintenanceScopesVisited),'UNIFIED_MAINTENANCE_STARVATION');
+requireCheck(unifiedResults.slice(0,4).every(x=>x.maintenanceScopesVisited),'UNIFIED_MAINTENANCE_STARVATION');
+const sustainedHeavy=unifiedScenario(20000,75000,75000,true,3);
+requireCheck(sustainedHeavy.probeCount+sustainedHeavy.blocked===sustainedHeavy.scheduledTicks&&sustainedHeavy.maintenanceScopesVisited,'UNIFIED_MAINTENANCE_DURABLE_MULTI_DAY_ROTATION');
 requireCheck(unifiedResults[1].metadataCycles===0&&unifiedResults[1].modelAdmittedRows>0&&unifiedResults[1].directDiscoveryPolls>0,'UNIFIED_INDEPENDENT_ADMISSION_AND_DISCOVERY');
 requireCheck(unifiedResults[0].rawLaneTargetMet&&unifiedResults[0].readingLaneTargetMet,'UNIFIED_CHEAP_LANE_CADENCE');
-console.log(JSON.stringify({status:'UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE',wheel:U.V6_UNIFIED_WHEEL,logicalReserveMs:U.V6_UNIFIED_RESERVE_MS,logicalDailyMs:U.V6_UNIFIED_DAILY_MS,intervalMinutes:5,results:unifiedResults,releaseAuthorized:false,actualLiveLatencyVerified:false,notes:'Synthetic durations, mocked work results, actual committed wheel and coordinator. Admission and direct USER change discovery run even if queue census never reaches its end. Shared, visible and exception maintenance run via the actual durable subwheel without delaying direct pair/queue for a complete global census. Stage polling bounds are not detection-to-write latency; full inventory, real provider calls, receipt cost, quota and outages still require measurement. Daily allowance is logical pacing only, not provider quota proof.'}));
+console.log(JSON.stringify({status:'UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE',wheel:U.V6_UNIFIED_WHEEL,logicalReserveMs:U.V6_UNIFIED_RESERVE_MS,logicalDailyMs:U.V6_UNIFIED_DAILY_MS,intervalMinutes:5,results:unifiedResults,sustainedHeavy,maintenanceDayTargetMissScenarios:unifiedResults.filter(x=>!x.maintenanceScopesVisited).length,releaseAuthorized:false,actualLiveLatencyVerified:false,notes:'Synthetic durations, mocked work results, actual committed wheel and coordinator. Admission and direct USER change discovery run even if queue census never reaches its end. Shared, visible and exception maintenance run via the actual durable subwheel without delaying direct pair/queue for a complete global census. The maintenance batch stops starting additional children after a soft 20s slice; an extreme-cost day may miss a scope, and the durable multi-day model checks rotation rather than claiming daily coverage. Stage polling bounds are not detection-to-write latency; full inventory, real provider calls, receipt cost, quota and outages still require measurement. Daily allowance is logical pacing only, not provider quota proof.'}));

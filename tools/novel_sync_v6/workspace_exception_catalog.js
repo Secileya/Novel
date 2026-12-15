@@ -15,7 +15,7 @@ function v6WorkspaceExceptionContext(S,io,pair=null){
  const groups=[];for(let i=0;i<all.length;i+=16)groups.push(all.slice(i,i+16));if(!groups.length)groups.push([]);
  const active=all.filter(k=>roster.rows[k].visible===true),pin=io.digest(C(["WORKSPACE_EXCEPTION_CENSUS_V1",heads,pair?.ptr||null]));
  if(!/^[a-f0-9]{64}$/.test(pin))throw Error("WORKSPACE_EXCEPTION_PIN");
- return {pin,groups,active,heads,rosterObserved:roster?.phase==="DISPATCH",directFresh,direct,pairPtr:pair?.ptr||null};
+ return {pin,groups,active,heads,rosterObserved:roster?.phase==="DISPATCH",directFresh,direct,pairPtr:pair?.ptr||null,rosterSnapshot:r||null};
 }
 // Only the unified maintenance lane may resume a historical immutable
 // snapshot. The ordinary paused/interactive census remains live-pinned.
@@ -36,6 +36,7 @@ function v6WorkspaceExceptionFixedContext(S,inventory,storage,livePair,controlPi
   ctx=v6WorkspaceExceptionContext(S,view,oldPair);
   if(ctx.pin!==body.sourcePin||!same(ctx.heads,body.heads)||!same(ctx.pairPtr,body.pairPtr))throw Error("WORKSPACE_EXCEPTION_FIXED_PIN_CHANGED");
  }else{
+  if(livePair?.partial===true)throw Error("WORKSPACE_EXCEPTION_FIXED_PAIR_INCOMPLETE");
   ctx=v6WorkspaceExceptionContext(S,inventory,livePair);
   const body={schema:1,controlPin,sourcePin:ctx.pin,heads:ctx.heads,pairPtr:ctx.pairPtr};
   snap={...body,seal:inventory.digest(C(body))};
@@ -126,13 +127,15 @@ function novelV6WorkspaceExceptionCatalogStep_(runtime){
   const {c,b,current:metadataCurrent}=v6VisibleConfigContext_(cfg),{f,scope}=novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime),valid=()=>f.current()&&metadataCurrent()&&p.getProperty(I)===ir&&p.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")===c.storageSeal;
   if(!valid()||!scope.privateFolder(b.folderId)||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_EXCEPTION_PRIVATE_SETUP_REQUIRED");
   const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>fn()},base=novelV5PrivateIO_(b.folderId,writer),inventory={...base,head:k=>base.head("RULE_UPGRADE_"+k),lock:fn=>fn(),put:()=>{throw Error("WORKSPACE_EXCEPTION_INVENTORY_READ_ONLY");},setHead:()=>{throw Error("WORKSPACE_EXCEPTION_INVENTORY_READ_ONLY");}};
-  const pair=S.build(storage,"v6_workspace_pair_plan").load();if(runtime!==null&&(!pair||pair.state.binding!==runtime.binding||pair.state.policyPin!==runtime.policyPin||S.canonical(pair.state.workspaceRoot)!==S.canonical(runtime.workspaceRoot)))return out("WORKSPACE_EXCEPTION_RUNTIME_SCOPE_CHANGED");
   const same=(a,z)=>S.canonical(a)===S.canonical(z),unified=runtime?.mode==="UNIFIED_WORKSPACE_V1";
-  const progress=unified?S.build(storage,"v6_workspace_exception_catalog").loadHeader()?.state.progress:null;
+  const progress=unified?S.build(storage,"v6_workspace_exception_catalog").loadHeader()?.state.progress:null,ps=S.build(storage,"v6_workspace_pair_plan"),resume=!!progress?.fixedSnapshot&&!progress.complete&&progress.fixedSnapshot.controlPin===runtime?.controlPin;
+  // A resumed historical generation needs only the current pair header
+  // for live scope validation, not a second complete pair row inventory.
+  const pair=resume?ps.loadHeader():ps.load();if(runtime!==null&&(!pair||pair.state.binding!==runtime.binding||pair.state.policyPin!==runtime.policyPin||!same(pair.state.workspaceRoot,runtime.workspaceRoot)))return out("WORKSPACE_EXCEPTION_RUNTIME_SCOPE_CHANGED");
   const fixed=unified?v6WorkspaceExceptionFixedContext(S,inventory,storage,pair,runtime.controlPin,progress):null;
   const ctx=fixed?fixed.ctx:v6WorkspaceExceptionContext(S,inventory,pair),view=fixed?fixed.inventory:inventory;
   const current=x=>{budget.check();return x===ctx&&valid()&&scope.privateFolder(b.folderId)&&scope.privateFolder(t.journalFolderId)&&(fixed?.resume===true||same(storage.head("v6_workspace_pair_plan"),ctx.pairPtr)&&Object.entries(ctx.heads).every(([k,v])=>same(inventory.head(k),v)));};
-  return {...runV6WorkspaceExceptionSweep(S,{...storage,context:()=>ctx,current,page:(x,request)=>v6VisibleJoinRead(S,view,request,b.rootId,()=>current(x))},b.rootId,100),logicalCalls:budget.counts()};
+  return {...runV6WorkspaceExceptionSweep(S,{...storage,context:()=>ctx,current,page:(x,request)=>v6VisibleJoinRead(S,view,request,b.rootId,()=>current(x),ctx.rosterSnapshot)},b.rootId,100),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_EXCEPTION_DEFERRED":"WORKSPACE_EXCEPTION_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -172,8 +175,8 @@ function testV6WorkspaceExceptionCatalog(S){
  const ps=S.build(f.io,"v6_workspace_pair_plan"),control=hash("unified control");
  ps.transaction(null,()=>({schema:1,scope:"v6_workspace_pair_plan",revision:0,binding:hash("binding"),policyPin:hash("policy"),workspaceRoot:{writeRootId:"root"},inventoryRevision:0,inventoryEpoch:"e",rows:f.pair.state.rows,receipts:{}}));
  const fixedStep=(pin=control)=>{
-  const prior=f.state()?.progress,x=v6WorkspaceExceptionFixedContext(S,f.io,f.io,ps.load(),pin,prior),current=ctx=>f.current&&ctx===x.ctx&&(x.resume||x.matchLive());
-  return runV6WorkspaceExceptionSweep(S,{...f.io,context:()=>x.ctx,current,page:(ctx,request)=>v6VisibleJoinRead(S,x.inventory,request,"root",()=>current(ctx))},"root",2);
+  const prior=f.state()?.progress,resume=!!prior?.fixedSnapshot&&!prior.complete&&prior.fixedSnapshot.controlPin===pin,x=v6WorkspaceExceptionFixedContext(S,f.io,f.io,resume?ps.loadHeader():ps.load(),pin,prior),current=ctx=>f.current&&ctx===x.ctx&&(x.resume||x.matchLive());
+  return runV6WorkspaceExceptionSweep(S,{...f.io,context:()=>x.ctx,current,page:(ctx,request)=>v6VisibleJoinRead(S,x.inventory,request,"root",()=>current(ctx),ctx.rosterSnapshot)},"root",2);
  };
  ok("unified diagnostic captures exact immutable scope heads",fixedStep().status==="WORKSPACE_EXCEPTION_GENERATION_PINNED"&&!!f.state().progress.fixedSnapshot);
  const gen=f.state().progress.generation,initial=f.state().progress.fixedSnapshot,live=S.build(f.io,"inventory_user");
@@ -184,6 +187,15 @@ function testV6WorkspaceExceptionCatalog(S){
  }
  ok("global census finishes despite continuously changing live user heads",f.state().progress.complete&&f.state().progress.generation===gen&&f.state().rows.direct.disposition==="DIRECT_PAIR_METADATA_HINT");
  ok("next generation observes new metadata but retains completed historical summary",fixedStep().status==="WORKSPACE_EXCEPTION_GENERATION_PINNED"&&f.state().progress.generation!==gen&&f.state().lastCompleted.generation===gen);
+ const cap=v6WorkspaceExceptionFixedContext(S,f.io,f.io,ps.loadHeader(),control,f.state().progress),roster=cap.ctx.rosterSnapshot,refIds=new Set([roster.ptr.id,...roster.manifest.shards.map(z=>z.id)]),get=f.io.get,reads=[];
+ // The context has already read and verified the entire roster under
+ // this invocation's lock. Reuse it only inside the metadata join.
+ cap.inventory.get=k=>{if(refIds.has(k))reads.push(k);return get(k);};
+ const req={bucket:0,limit:2,after:null,driveIds:cap.ctx.groups[0]},z=v6VisibleJoinRead(S,cap.inventory,req,"root",()=>true,roster);
+ ok("historical join reuses invocation-verified roster rather than fetching its 16 shards again",z.status==="VISIBLE_JOIN_PAGE_OBSERVED"&&reads.length===0);
+ const liveRoster=S.build(f.io,"v6_shared_roster");liveRoster.transaction(0,x=>({...x,revision:1}));
+ let pointerHeld=false;try{v6VisibleJoinRead(S,f.io,req,"root",()=>true,roster);}catch(_){pointerHeld=true;}
+ ok("reused roster cannot masquerade as a different live pointer",pointerHeld);
  const p0=f.state().progress,wrong={...p0,fixedSnapshot:{...p0.fixedSnapshot,sourcePin:hash("fake")}};let rejected=false;
  try{v6WorkspaceExceptionFixedContext(S,f.io,f.io,ps.load(),control,wrong);}catch(e){rejected=true;}
  ok("tampered fixed snapshot fails closed",rejected);
