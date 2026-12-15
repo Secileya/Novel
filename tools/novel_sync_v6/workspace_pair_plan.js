@@ -259,6 +259,17 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  const logical=options.logicalIndex||null,logicalClaims=logical?.claims||[],logicalNames=new Map(),logicalIds=new Set();
  if(logical&&(logical.status!=="LOGICAL_INDEX_PRIVATE_ONLY"||logical.workspaceId!==workspace.id||logical.writeRootId!==root.id||!H(logical.pin)||!Array.isArray(logical.claims)))return held("LOGICAL_INDEX_SCOPE_REVIEW");
  const aliases=p=>[...new Set([p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,p.endsWith(".md")?".txt":".md")].map(norm))];
+ const reservation=options.legacyReservations||null,reservedOwners=new Map(),reservedPaths=new Map();
+ if(reservation&&(reservation.status!=="LEGACY_RESERVATIONS_PRIVATE_ONLY"||reservation.workspaceRootId!==root.id||!H(reservation.pin)||!Array.isArray(reservation.ancestors)||!Array.isArray(reservation.claims)))return held("LEGACY_RESERVATION_SCOPE_REVIEW");
+ for(const c of reservation?.claims||[]){
+  if(!c||!id(c.sourceId)||reservedPaths.has(c.sourceId)||!Array.isArray(c.paths)||!c.paths.length||c.paths.some(p=>!goodPath(p)||!/\.(md|txt)$/.test(p)))return held("LEGACY_RESERVATION_ROW_REVIEW");
+  reservedPaths.set(c.sourceId,new Set(c.paths));
+  for(const p of c.paths)for(const k of aliases(p)){if(!reservedOwners.has(k))reservedOwners.set(k,new Set());reservedOwners.get(k).add(c.sourceId);}
+ }
+ const reservationConflict=(p,sourceId)=>aliases(p).some(k=>[...(reservedOwners.get(k)||[])].some(id=>id!==sourceId))||reservedPaths.has(sourceId)&&(!reservedPaths.get(sourceId).has(p)||reservedPaths.get(sourceId).size!==1);
+ // A hold-only proposal never manufactures a route. A direct/current source
+ // may still be privately compared if no other original claims the path.
+ for(const x of [...byPath.values()])if(reservationConflict(x.path,x.drive.id)){byPath.delete(x.path);block(x.path,"LEGACY_ORIGINAL_RESERVATION_CONFLICT",{id:x.drive.id});}
  for(const c of logicalClaims){
   if(!c||!id(c.sourceId)||!id(c.sourceParentId)||!id(c.destinationParentId)||typeof c.relativePath!=="string"||!goodPath(c.relativePath)||!/\.(md|txt)$/.test(c.relativePath)||logicalIds.has(c.sourceId)||!H(c.previewRowSha256))return held("LOGICAL_INDEX_CLAIM_REVIEW");
   logicalIds.add(c.sourceId);for(const k of aliases(c.relativePath)){const a=logicalNames.get(k)||[];a.push(c.sourceId);logicalNames.set(k,a);}
@@ -270,8 +281,8 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
   // A direct original already physically at its intended path may only
   // reuse its direct row when the same ID, profile and exact parent agree.
   const direct=[...new Set([directIds.get(c.sourceId),...ks.flatMap(k=>directAliases.get(k)||[])].filter(Boolean))];
-  if(direct.length===1&&direct[0].drive.id===c.sourceId&&direct[0].path===p&&direct[0].profile===profile&&direct[0].drive.parentId===c.destinationParentId&&ks.every(k=>logicalNames.get(k).length===1&&(physical.get(k)||[]).every(v=>v.id===c.sourceId))&&!ks.some(k=>k!==norm(p)&&gitByNorm.has(k))){for(const k of ks)if(k!==norm(p))blocked.add(k);continue;}
-  const conflict=direct.length>0||ks.some(k=>logicalNames.get(k).length!==1||physical.has(k))||blockedPath(p)||blockedParents.has(norm(p.slice(0,p.lastIndexOf("/"))))||ks.some(k=>k!==norm(p)&&gitByNorm.has(k));
+  if(direct.length===1&&direct[0].drive.id===c.sourceId&&direct[0].path===p&&direct[0].profile===profile&&direct[0].drive.parentId===c.destinationParentId&&!reservationConflict(p,c.sourceId)&&ks.every(k=>logicalNames.get(k).length===1&&(physical.get(k)||[]).every(v=>v.id===c.sourceId))&&!ks.some(k=>k!==norm(p)&&gitByNorm.has(k))){for(const k of ks)if(k!==norm(p))blocked.add(k);continue;}
+  const conflict=reservationConflict(p,c.sourceId)||direct.length>0||ks.some(k=>logicalNames.get(k).length!==1||physical.has(k))||blockedPath(p)||blockedParents.has(norm(p.slice(0,p.lastIndexOf("/"))))||ks.some(k=>k!==norm(p)&&gitByNorm.has(k));
   if(conflict){for(const x of direct){byPath.delete(x.path);block(x.path,"LOGICAL_DIRECT_ID_OR_PATH_COLLISION",{id:x.drive.id});}for(const k of ks)blocked.add(k);review("LOGICAL_ORIGINAL_COLLISION",p,c.sourceId);continue;}
   const expectedName=src?.name?.endsWith("."+ext)?src.name:src?.name+"."+ext;
   if(c.eligible!==true||!live(src)||!owner(src)||!one(src)||src.parents[0]!==c.sourceParentId||src.mime!==DOC||!ver(src.version)||!safeName(src.name)||isArtifact(src)||!parent||parent.id!==c.destinationParentId||expectedName!==p.split("/").pop()||src.name!==c.before?.name){
@@ -300,6 +311,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  for(const g of gt){
   if(!g.path.startsWith("小說/")||g.type==="tree")continue;
   if(byPath.has(g.path)&&!blockedPath(g.path))continue;
+  if(aliases(g.path).some(k=>reservedOwners.has(k))){review("LEGACY_ORIGINAL_RESERVED_PATH",g.path);continue;}
   if(!regular(g)||!goodPath(g.path)||gitCollision(g.path)||blockedPath(g.path)||routeGroups.has(norm(g.path))){review("GIT_PATH_OR_SOURCE_REVIEW",g.path);continue;}
   const rep=gitProfile(g.path);if(!rep){review("GIT_FORMAT_REVIEW",g.path);continue;}
   const n=v6WorkspaceNewFileName({path:g.path,...rep});if(!n){review("GIT_FORMAT_REVIEW",g.path);continue;}
@@ -308,7 +320,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
   const missing=[];let ancestor="小說",blockedParent=false;
   for(let i=1;i<parts.length-1;i++){
    const q=ancestor+"/"+parts[i],k=norm(q);
-   if(blockedPath(q)||blockedParents.has(norm(ancestor))||!folders.has(q)&&physical.has(k)){blockedParent=true;break;}
+   if(blockedPath(q)||reservedOwners.has(k)||blockedParents.has(norm(ancestor))||!folders.has(q)&&physical.has(k)){blockedParent=true;break;}
    if(!folders.has(q))missing.push(q);
    ancestor=q;
   }
@@ -326,7 +338,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  const binding=io.digest(C(["WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...new Set(options.policyExclusionIds||options.derivedIds||[])].sort()]));
  const planRows=Object.fromEntries(output),summary={};for(const r of output.values())summary[r.kind]=(summary[r.kind]||0)+1;
  const pairedLogical=new Set([...byPath.values()].filter(r=>r.logicalOriginal).map(r=>r.drive.id)),outside=Object.values(rows).filter(r=>live(r)&&r.mime!==F&&!visited.has(r.id)&&!pairedLogical.has(r.id)).length;
- return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,...(logical?{logicalIndexPin:logical.pin}:{}),rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
+ return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,...(logical?{logicalIndexPin:logical.pin}:{}),...(reservation?{legacyReservationPin:reservation.pin,legacyReservationAncestors:reservation.ancestors}:{}),rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
 }
 function v6WorkspacePairDelta(S,prior,plan){
  const C=S.canonical,old=prior?.binding===plan.binding&&prior.policyPin===plan.policyPin?prior.rows||{}:{},next=plan.rows,ids=new Map(),newIds=new Map();
@@ -340,11 +352,12 @@ function publishV6WorkspacePairPlan(S,io,plan,guard,replacement=null){
  if(plan.status!=="WORKSPACE_PAIR_PLAN_PRIVATE_ONLY"||plan.publicationAuthorized!==false||plan.writes?.length!==0||!/^[a-f0-9]{64}$/.test(plan.binding||""))throw Error("WORKSPACE_PAIR_PLAN");
  const scope="v6_workspace_pair_plan",store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_PAIR_PIN_CHANGED");io.setHead(k,v);}},scope),prior=store.load();
  const changedRoot=!!prior&&prior.state.binding!==plan.binding;
+ if(prior?.state.legacyReservationPin&&prior.state.legacyReservationPin!==plan.legacyReservationPin&&!plan.legacyReservationAncestors?.includes(prior.state.legacyReservationPin))return {status:"WORKSPACE_LEGACY_RESERVATION_REPLACEMENT_REVIEW",publicationAuthorized:false};
  if(prior?.state.logicalIndexPin&&!plan.logicalIndexPin)return {status:"WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW",publicationAuthorized:false};
  if(prior?.state.logicalIndexPin&&prior.state.logicalIndexPin!==plan.logicalIndexPin)return {status:"WORKSPACE_LOGICAL_INDEX_REPLACEMENT_REVIEW",publicationAuthorized:false};
  if(changedRoot&&replacement?.approved!==true)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
  const rootReplacement=changedRoot?v6WorkspaceRootReplacementReceipt(S,io,prior,plan,replacement.now):prior?.state.rootReplacement||null;
- const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,...(plan.logicalIndexPin?{logicalIndexPin:plan.logicalIndexPin}:{}),...(rootReplacement?{rootReplacement}:{})};
+ const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,...(plan.logicalIndexPin?{logicalIndexPin:plan.logicalIndexPin}:{}),...(plan.legacyReservationPin?{legacyReservationPin:plan.legacyReservationPin}:{}),...(rootReplacement?{rootReplacement}:{})};
  if(!guard())return {status:"WORKSPACE_PAIR_INPUT_CHANGED",publicationAuthorized:false};
  const same=prior&&Object.keys(header).every(k=>prior.state[k]!==undefined&&S.canonical(header[k])===S.canonical(prior.state[k]))&&!delta.changed&&!delta.withdrawn;
  if(!same)store.transaction(prior?.state.revision??null,()=>({...header,revision:prior?prior.state.revision+1:0,rows:plan.rows,receipts:{}}));
@@ -395,12 +408,13 @@ function novelV6WorkspacePairDiscovery_(replaceRoot,runtime=null){
   const core=createRuleCore(),staticExcluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),excluded=v6WorkspacePairExcludedIds(staticExcluded,snap.ledger.rows,r=>core.managedArtifact(r,snap.artifactView));
   const policyRaw=p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY"),policy=JSON.parse(policyRaw||"null");
   if(policy&&(policy.writerId!==writer||policy.routingOnly!==true))return out("WORKSPACE_PAIR_POLICY_REVIEW");
-  const previousIndex=S.build(storage,"v6_workspace_pair_plan").loadHeader()?.state?.logicalIndexPin||null,logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,valid,previousIndex);
+  const previous=S.build(storage,"v6_workspace_pair_plan").loadHeader()?.state,logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,valid,previous?.logicalIndexPin||null),reservations=v6WorkspaceLegacyReservationContext(S,storage,valid,policy?.writeRootId,previous?.legacyReservationPin||null);
+  if(reservations.status==="HOLD")return out("WORKSPACE_LEGACY_RESERVATION_REVIEW",{reason:reservations.reason});
   if(logical.status==="HOLD")return out("WORKSPACE_LOGICAL_INDEX_REVIEW",{reason:logical.reason});
-  const plan=v6WorkspacePairPlan(S,storage,snap,delta.tree,commit,{logicalIndex:logical.index,derivedIds:[...excluded],policyExclusionIds:staticExcluded,...(policy?{workspaceId:policy.workspaceId,writeRootId:policy.writeRootId,nativeBindings:policy.nativeBindings||{},defaultNativeExtension:policy.defaultNativeExtension||"md"}:{})});
+  const plan=v6WorkspacePairPlan(S,storage,snap,delta.tree,commit,{logicalIndex:logical.index,legacyReservations:reservations.index,derivedIds:[...excluded],policyExclusionIds:staticExcluded,...(policy?{workspaceId:policy.workspaceId,writeRootId:policy.writeRootId,nativeBindings:policy.nativeBindings||{},defaultNativeExtension:policy.defaultNativeExtension||"md"}:{})});
   if(plan.status==="HOLD")return out(plan.status,{reason:plan.reason});
   if(runtime!==null&&(plan.binding!==runtime.binding||plan.policyPin!==runtime.policyPin||S.canonical(plan.workspaceRoot)!==S.canonical(runtime.workspaceRoot)))return out("WORKSPACE_PAIR_RUNTIME_SCOPE_CHANGED");
-  const guard=()=>{budget.check();if(!valid()||!logical.current()||p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")!==policyRaw||!scope.privateFolder(t.journalFolderId))return false;snap.recheck();return head()===commit;};
+  const guard=()=>{budget.check();if(!valid()||!logical.current()||!reservations.current()||p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")!==policyRaw||!scope.privateFolder(t.journalFolderId))return false;snap.recheck();return head()===commit;};
   if(!guard())return out("WORKSPACE_PAIR_INPUT_CHANGED");
   const cache=treeStore.publish(prior,treeBinding,delta.tree,guard);if(cache.status==="INPUT_CHANGED")return out("WORKSPACE_PAIR_INPUT_CHANGED");
   let replacement=null;
@@ -458,12 +472,21 @@ function testV6WorkspacePairPlan(S){
  x=f();x.rows.outside.parents=["old"];x.rows.outside.name="moved";x.tree.tree.push(file(claim.relativePath));p=x.run({logicalIndex:logical(claim)});ok("same ID at different direct path blocks both paths",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&(r.drive?.id==="outside"||r.path===claim.relativePath)));
  x=f();x.tree.tree.push(file(claim.relativePath));p=x.run({logicalIndex:logical({...claim,eligible:false})});ok("held preview row reserves destination",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path===claim.relativePath));
  x=f();x.rows.other=r("other","outside","root",D);x.tree.tree.push(file(claim.relativePath));p=x.run({logicalIndex:logical(claim,[{...claim,sourceId:"other",relativePath:"小說/Existing/outside.txt"}])});ok("two logical claims with same native stem cannot pair",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.includes("/outside.")));
+ const reserved=(claims,pin=hash("reservation"),ancestors=[])=>({status:"LEGACY_RESERVATIONS_PRIVATE_ONLY",workspaceRootId:"novels",pin,ancestors,claims});
+ x=f();x.tree.tree.push(file(claim.relativePath));p=x.run({legacyReservations:reserved([{sourceId:"outside",paths:[claim.relativePath]}])});
+ ok("unapproved bulk association reservation blocks duplicate Git import",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path===claim.relativePath)&&p.legacyReservationPin===hash("reservation"));
+ x=f();x.rows.copy=r("copy","outside","old",D);x.tree.tree.push(file(claim.relativePath));p=x.run({legacyReservations:reserved([{sourceId:"outside",paths:[claim.relativePath]}])});
+ ok("physical different ID cannot take reserved original path",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path===claim.relativePath));
+ x=f();x.tree.tree.push(file(claim.relativePath));p=x.run({logicalIndex:logical(claim),legacyReservations:reserved([{sourceId:"outside",paths:[claim.relativePath]}])});
+ ok("same original approved logical read still pairs under reservation",x.rowsOf(p).some(r=>r.logicalOriginal&&r.drive.id==="outside"));
+ p=x.run({logicalIndex:logical(claim),legacyReservations:reserved([{sourceId:"outside",paths:[claim.relativePath]},{sourceId:"other",paths:[claim.relativePath]}])});
+ ok("other unresolved original prevents approved logical path from bypassing collision",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path===claim.relativePath));
  const objects=new Map(),heads=new Map();let seq=0,writes=0,guard=true;const storage={digest:hash,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>{heads.set(k,v);writes++;},put:(scope,raw)=>{const k="j"+(++seq);objects.set(k,raw);return k;},get:k=>objects.get(k)};
  x=f();p=x.run();ok("private catalog persist and reentry",publishV6WorkspacePairPlan(S,storage,p,()=>guard).status==="WORKSPACE_PAIR_PLAN_SAVED"&&publishV6WorkspacePairPlan(S,storage,p,()=>guard).status==="WORKSPACE_PAIR_PLAN_CURRENT"&&writes===1);
  x.rows.doc.version="2";next=x.run();guard=false;ok("changed pin prevents catalog pointer update",publishV6WorkspacePairPlan(S,storage,next,()=>guard).status==="WORKSPACE_PAIR_INPUT_CHANGED"&&writes===1);
  guard=true;ok("incremental private catalog uses prior metadata",publishV6WorkspacePairPlan(S,storage,next,()=>guard).delta.changed===1&&writes===2);
  x=f();p=x.run({logicalIndex:logical(claim)});publishV6WorkspacePairPlan(S,storage,p,()=>true);ok("revoked index cannot silently withdraw reservations",publishV6WorkspacePairPlan(S,storage,x.run(),()=>true).status==="WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW");
- a.push(...testV6WorkspaceLogicalIndex(S),...testV6WorkspaceLegacyAssociation(S));return a;
+ a.push(...testV6WorkspaceLogicalIndex(S),...testV6WorkspaceLegacyAssociation(S),...testV6WorkspaceLegacyAssociationPersistence(S));return a;
 }
 
 // Real sharded storage reconstruction: verify the exact approved preview,
@@ -531,5 +554,20 @@ function testV6WorkspaceLegacyAssociation(S){
  f=fixture();f.state.routes.doc={...route(),allowMain:false,inboxId:"inbox"};ok("staged intake does not become direct original route",f.run().counts.NONCURRENT_OR_ARTIFACT_REVIEW===1);
  f=fixture();f.policy.sourceParentIds=[];ok("unapproved original parent retained for review",f.run().counts.SOURCE_PARENT_NOT_APPROVED_REVIEW===1);
  f=fixture();f.rows.p.name="p";ok("destination case mismatch does not infer folder",f.run().counts.DESTINATION_FOLDER_REVIEW===1);
+ return out;
+}
+
+function testV6WorkspaceLegacyAssociationPersistence(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},H=digest("h"),p="小說/P/a.txt",p2="小說/P/b.md",heads=new Map(),objects=new Map();let seq=0,active=true;
+ const io={digest,current:()=>active,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="draft"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)},entry={sourceId:"doc",sourceParentId:"old",destinationParentId:"parent",relativePath:p,coverageRowSha256:H},r={sourceId:"doc",status:"ASSOCIATION_READY_PRIVATE_PREVIEW",paths:[p],flags:[],reviewed:[],entry,reservationRequired:true},hold={sourceId:"held",status:"MULTIPLE_PATHS_REVIEW",paths:[p2],flags:[],reviewed:[],entry:null,reservationRequired:true},draft={schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:false,workspaceRootId:"novels",coveragePin:H,entries:[entry]},proposal={status:"LEGACY_ASSOCIATION_PRIVATE_PROPOSAL",inventoryRevision:1,inventoryEpoch:"e",coveragePin:H,principalSeal:H,propertiesSha256:H,counts:{ASSOCIATION_READY_PRIVATE_PREVIEW:1,MULTIPLE_PATHS_REVIEW:1},rows:[r,hold],draft,approvalBodySha256:digest(C({...draft,ownerApproved:true}))},input={stateSha256:H,stateBytesSha256:H,stateComponentSeal:H,policySha256:H};
+ let q=v6WorkspacePersistLegacyAssociation(S,io,proposal,input);ok("private sharded proposal and cumulative reservations persisted and exact readback",q.status==="LEGACY_ASSOCIATION_PRIVATE_PROPOSAL_SAVED"&&q.entryCount===1&&q.reservedOriginals===2&&v6WorkspaceLegacyAssociationDraftReadback(S,io,q.scope,q.proposalPin).draft.ownerApproved===false);
+ const first=q,ctx=()=>v6WorkspaceLegacyReservationContext(S,io,()=>active,"novels",first.reservationPin);
+ const again=v6WorkspacePersistLegacyAssociation(S,io,proposal,{...input,stateComponentSeal:digest("fresh readback")});ok("same inputs with fresh observation seal reuse immutable proposal and reservation",again.proposalPin===q.proposalPin&&again.reservationPin===q.reservationPin);
+ const a=v6WorkspaceLegacyAssociationReservations(S,io,"novels",digest("new"),[{sourceId:"doc",paths:["小說/P/renamed.txt"]},{sourceId:"new",paths:["小說/P/c.md"]}]);ok("later proposal adds paths and IDs without releasing old uncertain reservations",a.status==="LEGACY_RESERVATIONS_SAVED"&&ctx().index.claims.length===3&&ctx().index.claims.find(x=>x.sourceId==="doc").paths.includes(p)&&ctx().index.claims.find(x=>x.sourceId==="held").paths.includes(p2));
+ ok("old catalog reservation pointer remains in monotonic lineage",ctx().index.ancestors.includes(first.reservationPin));
+ const logical={status:"NO_LOGICAL_INDEX",current:()=>active,index:null},fence=createV6WorkspaceLogicalAuthorFence(logical,ctx());
+ ok("previous queued create at ambiguous native alternate and old source ID remain fenced",!fence({path:"小說/P/a.md",drive:{state:"ABSENT"}})&&!fence({path:"小說/P/x.md",drive:{id:"held"}})&&fence({path:"小說/P/unrelated.md",drive:{id:"unrelated"}}));
+ ok("unapproved root replacement cannot erase reservations",v6WorkspaceLegacyAssociationReservations(S,io,"other",H,[]).status==="LEGACY_RESERVATION_ROOT_REVIEW");
+ heads.delete("v6_workspace_legacy_association_reservations");ok("deleted reservation pointer cannot be mistaken for an empty index",ctx().status==="HOLD"&&!fence({path:"小說/P/unrelated.md",drive:{id:"unrelated"}}));
  return out;
 }
