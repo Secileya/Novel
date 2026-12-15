@@ -527,8 +527,20 @@ function testV6WorkspaceLogicalIndex(S){
  ok("new source version may be read after exact identity ACL and ancestry proof",v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels")?.version==="2");
  m.parents=["elsewhere"];ok("moved original cannot be silently relabeled",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));m.parents=["root"];reader.destinationAbsent=()=>false;ok("new physical target blocks original read before export",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));reader.destinationAbsent=()=>true;
  io.acl=()=>({complete:true,ownerOnly:true,sha256:digest("different owner")});ok("ACL identity drift holds even if still owner-only",!v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,"2","novels"));
+ // Reconstruct an extended plan with a retained held claim and new row.
+ const e3={...e,sourceId:"new",relativePath:"小說/P/c.md"},nextPlan=seal({schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:true,workspaceRootId:"novels",coveragePin,entries:[e,e2,e3]}),nextGrant=seal({schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_GRANT_V1",ownerApproved:true,writerId:writer,planSeal:nextPlan.seal,coveragePin,policySha256:digest(C(policy))}),nextScope="v6_native_relocation_plan_"+nextPlan.seal;
+ const nextRows={};[r,r2,{...r2,...e3,index:2,entryPin:digest(C(e3))}].forEach((v,i)=>nextRows[digest(C([nextPlan.seal,i,v.sourceId]))]=v);
+ S.build(storage,nextScope).transaction(null,()=>({schema:1,scope:nextScope,revision:0,planSeal:nextPlan.seal,coveragePin,total:3,cursor:3,counts:{KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN:1,COVERAGE_OR_ROUTE_REVIEW:2},rows:nextRows,receipts:{}}));
+ const nextPin=digest(C(storage.head(nextScope))),lineage=[{indexPin:index.pin,planSeal:plan.seal,coveragePin,entryCount:2,grantSeal:digest("extension grant"),nextPlanSeal:nextPlan.seal,nextIndexPin:nextPin}];
+ anchorStore.transaction(0,t=>({...t,revision:1,pendingExtension:{previousIndexPin:index.pin,nextPlanSeal:nextPlan.seal}}));
+ ok("pending extension blocks both old and new grants before completion",ctx(index.pin).reason==="LOGICAL_INDEX_EXTENSION_PENDING"&&!live.current());
+ props.set(keys[0],JSON.stringify(nextGrant));ok("new grant cannot activate while predecessor transition pending",ctx(index.pin).reason==="LOGICAL_INDEX_EXTENSION_PENDING");
+ anchorStore.transaction(1,t=>{const {pendingExtension,...rest}=t;return {...rest,revision:2,planSeal:nextPlan.seal,ancestors:lineage};});
+ const extended=ctx(index.pin);ok("lagging pair catalog accepts independently read predecessor and full retained claims",extended.status==="LOGICAL_INDEX_PRIVATE_ONLY"&&extended.index.pin===nextPin&&extended.index.ancestors.includes(index.pin)&&extended.index.claims.length===3&&extended.current());
+ ok("previous held claim survives index extension",extended.index.claims.some(x=>x.sourceId==="held"&&!x.eligible));
  preview.transactionKeys(1,[k],t=>({...t,revision:2,rows:{...t.rows,[k]:{...r,relativePath:"小說/P/changed.md"}}}));
  ok("tampered journal entry cannot reconstruct approved plan",get().status==="HOLD"&&!live.current());
+ ok("changed historical predecessor blocks lagging catalog and invalidates read guard",ctx(index.pin).reason==="LOGICAL_INDEX_LINEAGE_REVIEW"&&!extended.current());
  return out;
 }
 
