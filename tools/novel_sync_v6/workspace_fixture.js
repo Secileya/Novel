@@ -127,13 +127,18 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
  novelV5ActiveBudget_=budget;
  try{
   const acceptanceKey=ctx.keys.acceptance;
-  if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
+  if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&acceptance!=="UNIFIED_W4_PAIR"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
   const transport=novelV6WorkspaceProviderTransport_(b,budget,recovery),scope=transport.fixtureScope,live=transport.fixtureDrive;
   const sp=scope.spec(path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path);
   if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
   const pinned=scope.verify(sp),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),setup=read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),bind=validateV6NativeBindings(cfg,inv,[],writer),n=bind.native,e=bind.evidence,t=cfg.bindings.transfer;
   if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[n,e,t].some(x=>x.allowInitialize!==false||!scope.privateFolder(x.folderId)||!scope.privateFolder(x.journalFolderId)))return out("WORKSPACE_FIXTURE_PRIVATE_SETUP_REQUIRED");
   const storage=id=>({...novelV5PrivateIO_(id,writer),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
+  if(acceptance==="UNIFIED_W4_PAIR"){
+   const prior=read(acceptanceKey);if(prior?.stage!==12||prior.pending!==null||!transport.valid()||cfg.scheduleApproved!==false)return out("W4_LITERAL_PAIR_LEGACY_NOT_FINISHED");
+   const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),result=meter.measure("PAIR",()=>v6WorkspaceLiteralPairEvidence(S,{current:()=>held&&transport.valid(),root:t.rootId,verify:scope.verify,meta:live.meta,list:live.list,ownerOnly:live.ownerOnly,head:transport.git.head,get:transport.gitWriter.get,digest:transport.digestText,storage:storage(t.journalFolderId)},b,g,sp));
+   return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
+  }
   const ns=storage(n.journalFolderId),es=storage(e.journalFolderId),ts=storage(t.journalFolderId),j=buildV6WorkspaceExchangeJournal(S,ts,b,recovery?"v6_workspace_exchange_w4_recovery":"v6_workspace_exchange_test"),nj=buildV6NativeJournal(S,ns,n),ej=buildV6NativeEvidenceJournal(S,es,e),tj=buildV6TransferJournal(S,ts,t);
   const control={read:(id,target)=>{
    if(!held||![n,e,t].some(x=>C(x)===C(target))||id!==pinned.documentId||!transport.valid())return null;

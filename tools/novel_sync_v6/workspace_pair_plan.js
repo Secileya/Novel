@@ -186,10 +186,11 @@ function v6WorkspaceLogicalOriginalCurrent(S,io,reader,claim,version,root){
  return m;
 }
 
-function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
+function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){return v6WorkspacePairPlanInternal(S,io,snapshot,tree,head,options,null);}
+function v6WorkspacePairPlanInternal(S,io,snapshot,tree,head,options,boundary){
  const L=snapshot?.ledger,O=snapshot?.observed,B=snapshot?.binding,rows=L?.rows,F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),norm=x=>x.normalize("NFC").toLowerCase();
  const held=reason=>({status:"HOLD",reason,publicationAuthorized:false,writes:[]});
- if(!rows||L.scope!=="user"||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!id(B?.rootId)||!sha(head)||!sha(tree?.sha))return held("FRESH_INVENTORY_AND_GIT_PIN_REQUIRED");
+ if(!rows||L.scope!==(boundary?"W4_LITERAL_SUBTREE":"user")||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!id(B?.rootId)||!sha(head)||!sha(tree?.sha))return held("FRESH_INVENTORY_AND_GIT_PIN_REQUIRED");
  const live=r=>r?.epoch===L.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),owner=r=>r&&r.originMeta?.ownedByMe===true&&r.originMeta?.shared===false&&r.originMeta?.trashed===false&&!r.driveId,one=r=>Array.isArray(r?.parents)&&r.parents.length===1&&id(r.parents[0]);
  const safeName=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x);
  const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","衍生閱讀"].map(norm));
@@ -203,9 +204,9 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
   const a=(kids.get(parent)||[]).filter(r=>typeof r.name==="string"&&norm(r.name)===norm(name)&&live(r));
   return a.length===1&&a[0].name===name&&one(a[0])&&owner(a[0])&&a[0].mime===F&&!derived.has(a[0].id)?a[0]:null;
  }
- const workspace=unique(B.rootId,"Novel_小說工作區"),root=workspace&&unique(workspace.id,"小說");
+ const workspace=unique(B.rootId,boundary?boundary.workspaceName:"Novel_小說工作區"),root=workspace&&unique(workspace.id,"小說");
  if(!root||root.id===B.mirrorId||root.id===B.rootId||options.workspaceId&&workspace.id!==options.workspaceId||options.writeRootId&&root.id!==options.writeRootId)return held("WORKSPACE_ROOT_UNPROVEN");
- const gt=v6DeltaTreeEntries(tree,tree.sha,true),gitMap=new Map(gt.map(x=>[x.path,x])),gitByNorm=new Map();
+ const gt=boundary?tree.entries:v6DeltaTreeEntries(tree,tree.sha,true),gitMap=new Map(gt.map(x=>[x.path,x])),gitByNorm=new Map();
  if(gitMap.get("小說")?.type!=="tree")return held("GIT_NOVEL_ROOT_UNPROVEN");
  for(const x of gt.filter(x=>x.path.startsWith("小說/"))){const k=norm(x.path),a=gitByNorm.get(k)||[];a.push(x);gitByNorm.set(k,a);}
  const folders=new Map([["小說",{id:root.id,path:"小說"}]]),physical=new Map(),blocked=new Set(),blockedParents=new Set(),routes=[],reviews=[],nativeBindings=Object.create(null);
@@ -244,7 +245,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  visited.add(root.id);traverse(root,"小說",0);
  // Cross-check the established direct-workspace resolver; never promote an
  // internally invented route the earlier core cannot derive from the same pin.
- const core=createV6WorkspaceCore().locateSnapshot(snapshot,{routingOnly:true,workspaceId:workspace.id,writeRootId:root.id,nativeBindings,verifiedDerivedIds:[...derived]});
+ const resolver=createV6WorkspaceCore(),routePolicy={routingOnly:true,workspaceId:workspace.id,writeRootId:root.id,nativeBindings,verifiedDerivedIds:[...derived]},core=boundary?resolver.locateLiteralSnapshot(snapshot,routePolicy,boundary):resolver.locateSnapshot(snapshot,routePolicy);
  if(core.status!=="PLANNED_NOT_AUTHORIZED")return held(core.reason||"DIRECT_WORKSPACE_CORE_REVIEW");
  const coreRoutes=new Map(core.routes.map(r=>[r.sourceId,r])),byPath=new Map(),routeGroups=new Map();
  for(const r of routes){const k=norm(r.path),a=routeGroups.get(k)||[];a.push(r);routeGroups.set(k,a);}
@@ -335,10 +336,10 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
   put(c);
  }
  for(const r of reviews)put(r);
- const binding=io.digest(C(["WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...new Set(options.policyExclusionIds||options.derivedIds||[])].sort()]));
+ const binding=io.digest(C([boundary?"W4_LITERAL_PAIR_SCOPE_V1":"WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id,...(boundary?[boundary.fixtureSeal]:[])])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...new Set(options.policyExclusionIds||options.derivedIds||[])].sort()]));
  const planRows=Object.fromEntries(output),summary={};for(const r of output.values())summary[r.kind]=(summary[r.kind]||0)+1;
  const pairedLogical=new Set([...byPath.values()].filter(r=>r.logicalOriginal).map(r=>r.drive.id)),outside=Object.values(rows).filter(r=>live(r)&&r.mime!==F&&!visited.has(r.id)&&!pairedLogical.has(r.id)).length;
- return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,...(logical?{logicalIndexPin:logical.pin,logicalIndexAncestors:logical.ancestors||[]}:{}),...(reservation?{legacyReservationPin:reservation.pin,legacyReservationAncestors:reservation.ancestors}:{}),rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
+ return {status:boundary?"W4_LITERAL_PAIR_PLAN_PRIVATE_ONLY":"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,...(boundary?{scope:"W4_LITERAL_SUBTREE",gitSubtree:tree.subtree,fullInventoryVerified:false}:{}),workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,...(logical?{logicalIndexPin:logical.pin,logicalIndexAncestors:logical.ancestors||[]}:{}),...(reservation?{legacyReservationPin:reservation.pin,legacyReservationAncestors:reservation.ancestors}:{}),rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
 }
 function v6WorkspacePairDelta(S,prior,plan){
  const C=S.canonical,old=prior?.binding===plan.binding&&prior.policyPin===plan.policyPin?prior.rows||{}:{},next=plan.rows,ids=new Map(),newIds=new Map();
@@ -595,4 +596,41 @@ function testV6WorkspaceLegacyAssociationPersistence(S){
  ok("unapproved root replacement cannot erase reservations",v6WorkspaceLegacyAssociationReservations(S,io,"other",H,[]).status==="LEGACY_RESERVATION_ROOT_REVIEW");
  heads.delete("v6_workspace_legacy_association_reservations");ok("deleted reservation pointer cannot be mistaken for an empty index",ctx().status==="HOLD"&&!fence({path:"小說/P/unrelated.md",drive:{id:"unrelated"}}));
  return out;
+}
+
+/* Complete census of the sealed synthetic subtree ONLY. Never represents
+ * the user inventory or full repository tree. Uses the same route planner,
+ * but has a distinct private scope which cannot publish a production plan.
+ */
+function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),sha=x=>/^[a-f0-9]{40}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x),hash=x=>io.digest(C(x)),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",out=(status,extra={})=>({status,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,publicationAuthorized:false,activated:false,...extra});
+ const layout=grant?.layout,files=grant?.fixtures,run=b?.ref?.match(/^validation\/novel-v6-workspace-([a-z0-9-]{1,60})$/)?.[1],root=io.root;
+ if(!io.current()||!run||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!H(b.fixtureSeal)||C(grant.binding)!==C(b)||grant.ownerApproved!==true||grant.schema!==2||!Array.isArray(layout)||layout.length!==3||!Array.isArray(files)||files.length!==1||hash({layout,fixtures:files})!==b.fixtureSeal||layout[0].id!==b.rootId||layout.some((x,i)=>x.name!==["V6_WORKSPACE_FIXTURE_"+run,"小說","測試"][i])||sp.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||files[0].path!==sp.path||files[0].profile!==sp.profile||files[0].name!==sp.path.split("/").pop().slice(0,-4)||!id(root)||new Set([root,...layout.map(x=>x.id),files[0].documentId]).size!==5)return out("W4_LITERAL_PAIR_SCOPE_REQUIRED");
+ const file=files[0],all=[...layout,{id:file.documentId,name:file.name}],guard=()=>io.current()&&io.verify(sp).documentId===file.documentId;
+ function capture(){
+  if(!guard())throw Error("W4_LITERAL_PAIR_FENCE");
+  const rows={},parents=[root,...layout.map(x=>x.id)];
+  for(let i=0;i<all.length;i++){
+   const x=all[i],m=io.meta(x.id),parent=parents[i];
+   if(!id(x.id)||m?.id!==x.id||m.name!==x.name||m.mime!==(i===3?D:F)||C(m.parents)!==C([parent])||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!io.ownerOnly(x.id)||!/^\d{1,40}$/.test(m.version||""))throw Error("W4_LITERAL_PAIR_METADATA");
+   if(i>0){const q=io.list(parent);if(q?.complete!==true||q.items?.length!==1||q.items[0].id!==x.id||q.items[0].name!==x.name||q.items[0].version!==m.version)throw Error("W4_LITERAL_PAIR_CLOSURE");}
+   rows[x.id]={id:x.id,name:m.name,mime:m.mime,parents:m.parents,version:m.version,epoch:"W4_LITERAL",originMeta:{ownedByMe:m.ownedByMe,shared:m.shared,trashed:m.trashed}};
+  }
+  const commit=io.head(),c=io.get("/git/commits/"+commit);if(!sha(commit)||c?.sha!==commit||!sha(c.tree?.sha))throw Error("W4_LITERAL_PAIR_COMMIT");
+  function tree(k){const t=io.get("/git/trees/"+k);if(t?.sha!==k||t.truncated!==false||!Array.isArray(t.tree)||new Set(t.tree.map(x=>x.path.normalize("NFC").toLowerCase())).size!==t.tree.length)throw Error("W4_LITERAL_PAIR_GIT_TREE");return t.tree;}
+  function folder(entries,n){const a=entries.filter(x=>x.path.normalize("NFC").toLowerCase()===n.normalize("NFC").toLowerCase());if(a.length>1||a.length===1&&(a[0].path!==n||a[0].type!=="tree"||a[0].mode!=="040000"||!sha(a[0].sha)))throw Error("W4_LITERAL_PAIR_GIT_ANCESTOR");return a[0]||null;}
+  const top=folder(tree(c.tree.sha),"小說");if(!top)throw Error("W4_LITERAL_PAIR_GIT_NOVELS_REQUIRED");
+  const sub=folder(tree(top.sha),"測試"),entries=[{...top,path:"小說"}];
+  if(sub){entries.push({...sub,path:"小說/測試"});const kids=tree(sub.sha);if(kids.length!==1||kids[0].path!==sp.path.split("/").pop()||kids[0].type!=="blob"||kids[0].mode!=="100644"||!sha(kids[0].sha)||!Number.isSafeInteger(kids[0].size)||kids[0].size<0)throw Error("W4_LITERAL_PAIR_GIT_CLOSURE");entries.push({...kids[0],path:sp.path});}
+  const evidence={scope:"W4_LITERAL_SUBTREE",rows,commit,rootTree:c.tree.sha,subtree:sub?.sha||null,entries};
+  if(!guard()||io.head()!==commit)throw Error("W4_LITERAL_PAIR_CHANGED");return evidence;
+ }
+ const input=capture(),epoch="W4_LITERAL",revision=1,boundary={kind:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,workspaceName:layout[0].name,workspaceId:layout[0].id,writeRootId:layout[1].id},snapshot={ledger:{scope:boundary.kind,phase:"LIVE",complete:true,epoch,revision,rows:input.rows},observed:{inventoryRevision:revision,epoch},binding:{rootId:root,fixtureSeal:b.fixtureSeal}},tree={sha:input.rootTree,subtree:input.subtree,entries:input.entries},plan=v6WorkspacePairPlanInternal(S,io,snapshot,tree,input.commit,{workspaceId:layout[0].id,writeRootId:layout[1].id,defaultNativeExtension:"txt"},boundary),rows=Object.values(plan.rows||{});
+ if(plan.status!=="W4_LITERAL_PAIR_PLAN_PRIVATE_ONLY"||plan.fullInventoryVerified!==false||rows.length!==1||rows[0].path!==sp.path||rows[0].drive?.id!==file.documentId||rows[0].kind!==(input.subtree?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE")||rows[0].profile!==sp.profile||C(capture())!==C(input))return out("W4_LITERAL_PAIR_PLAN_REVIEW");
+ const proof={schema:1,scope:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,inputSha256:hash(input),planSha256:hash(plan),gitCommit:input.commit,gitRoot:input.rootTree,gitSubtree:input.subtree,driveRows:4,gitEntries:input.entries.length,kind:rows[0].kind,fullInventoryVerified:false},receipt={...proof,seal:hash(proof)};
+ const scope="v6_w4_literal_pair",key=hash(["W4_LITERAL_PAIR",b.fixtureSeal]),ns=scope+"_"+key,st=io.storage,gate=()=>{if(!io.current())throw Error("W4_LITERAL_PAIR_FENCE");},scoped={digest:io.digest,lock:fn=>{gate();return fn();},head:k=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.head(ns);},setHead:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();st.setHead(ns,v);},put:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.put(ns,v);},get:k=>{gate();return st.get(k);}},store=S.build(scoped,scope),old=store.loadKeys([key]),row={input,plan,receipt};
+ if(old&&C(old.state.rows[key])!==C(row))return out("W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW");
+ if(!old)store.transaction(null,()=>({schema:1,scope,revision:0,binding:plan.binding,policyPin:plan.policyPin,rows:{[key]:row},receipts:{}}));
+ const saved=store.loadKeys([key]);if(C(saved?.state.rows[key])!==C(row)||!guard()||io.head()!==input.commit)throw Error("W4_LITERAL_PAIR_READBACK");
+ return out("W4_LITERAL_PAIR_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
 }

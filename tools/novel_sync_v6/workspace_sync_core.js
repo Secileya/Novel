@@ -33,12 +33,13 @@ function createV6WorkspaceCore(){
   if(!path(dest))return hold("INVALID_DESTINATION");
   return {status:"LOCATED_NOT_AUTHORIZED",sourceId:r.id,sourceVersion:r.version,sourceParentId:r.parents[0],path:dest,profile,publicationAuthorized:false,writes:[]};
  };
- function locateSnapshot(snapshot,policy){
+ function locateSnapshot(snapshot,policy){return locateScoped(snapshot,policy,null);}
+ function locateScoped(snapshot,policy,boundary){
   const L=snapshot?.ledger,O=snapshot?.observed,rows=L?.rows;
-  if(!rows||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||L.scope!=="user"||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!policy||policy.routingOnly!==true||!id(policy.workspaceId)||!id(policy.writeRootId)||!id(snapshot.binding?.rootId))return hold("INVENTORY_OR_POLICY");
+  if(!rows||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||L.scope!==(boundary?"W4_LITERAL_SUBTREE":"user")||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!policy||policy.routingOnly!==true||!id(policy.workspaceId)||!id(policy.writeRootId)||!id(snapshot.binding?.rootId))return hold("INVENTORY_OR_POLICY");
   const live=r=>r&&r.epoch===L.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status);
   const workspace=rows[policy.workspaceId],root=rows[policy.writeRootId];
-  if(!live(workspace)||!live(root)||!own(workspace)||!own(root)||workspace.name!=="Novel_小說工作區"||root.name!=="小說"||workspace.mime!==F||root.mime!==F||!one(workspace)||!one(root)||workspace.parents[0]!==snapshot.binding.rootId||root.parents[0]!==workspace.id||workspace.id!==policy.workspaceId||root.id!==policy.writeRootId||root.id===snapshot.binding?.mirrorId)return hold("WORKSPACE_ROOT_UNPROVEN");
+  if(!live(workspace)||!live(root)||!own(workspace)||!own(root)||workspace.name!==(boundary?boundary.workspaceName:"Novel_小說工作區")||root.name!=="小說"||workspace.mime!==F||root.mime!==F||!one(workspace)||!one(root)||workspace.parents[0]!==snapshot.binding.rootId||root.parents[0]!==workspace.id||workspace.id!==policy.workspaceId||root.id!==policy.writeRootId||root.id===snapshot.binding?.mirrorId)return hold("WORKSPACE_ROOT_UNPROVEN");
   // Only enumerate descendants of the verified write root; outside files belong to the
   // independent global inventory, not this direct-path planner.
   const children=new Map;
@@ -88,7 +89,7 @@ function createV6WorkspaceCore(){
   if(gc)return go("G2D_UPDATE_CANDIDATE","GIT_CHANGED");
   return go("HOLD","INCONSISTENT_BASELINE");
  }
- return {locateSnapshot,decide};
+ return {locateSnapshot,locateLiteralSnapshot:(snapshot,policy,boundary)=>{if(!boundary||boundary.kind!=="W4_LITERAL_SUBTREE"||!/^V6_WORKSPACE_FIXTURE_[a-z0-9-]{1,60}$/.test(boundary.workspaceName)||snapshot?.binding?.fixtureSeal!==boundary.fixtureSeal||!hash(boundary.fixtureSeal)||policy?.workspaceId!==boundary.workspaceId||policy?.writeRootId!==boundary.writeRootId)return hold("W4_LITERAL_BOUNDARY");return locateScoped(snapshot,policy,boundary);},decide};
 }
 
 // Legacy migration fence. This is an evidence gate, not a cross-project lock.

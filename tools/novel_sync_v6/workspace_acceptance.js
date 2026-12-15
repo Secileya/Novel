@@ -310,7 +310,8 @@ function v6WorkspaceOwnerW4Stages(){
   ["FOLDER_DAG","WORKSPACE_FOLDER_DAG_VERIFIED"],
   ["GENERAL_FOLDER","WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED"],
   ["UNIFIED_LITERAL_QUEUE","WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED"],
-  ["UNIFIED_LITERAL_PREVIEW","WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED"]
+  ["UNIFIED_LITERAL_PREVIEW","WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED"],
+  ["UNIFIED_LITERAL_PAIR","W4_LITERAL_PAIR_WITNESS_VERIFIED"]
  ];
 }
 function v6WorkspaceOwnerW4Step(io){
@@ -336,7 +337,7 @@ function v6WorkspaceOwnerW4Step(io){
  // own ScriptLock/budget, and recovers pending mutations via its own journal.
  const r=io.run(stage),details={scenario:stage,completedScenarios:s.next,operation:safe(r?.status),detail:safe(r?.step?.status||r?.step),reason:safe(r?.reason),providerStatus:safe(r?.providerStatus),...(unified&&Number.isSafeInteger(r?.completed)&&r.completed>=0&&r.completed<=8?{unifiedQueueWitnesses:r.completed}: {}),...(unified&&Number.isSafeInteger(r?.previewCompleted)&&r.previewCompleted>=0&&r.previewCompleted<=5?{unifiedPreviewWitnesses:r.previewCompleted}:{})};
  if(!io.idle()||io.pin()!==pin||JSON.stringify(io.read())!==JSON.stringify(s))return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW",details);
- if(r?.status!==terminal||r.productionWritesAuthorized===true||r.liveW4Passed===true||r.activated===true||stage==="UNIFIED_LITERAL_PREVIEW"&&!previewComplete(r)||unified&&(r.completed!==8||r.total!==8||r.unifiedProductionTransportVerified!==false||r.unifiedWheelVerified!==false||!Array.isArray(r.measuredPhases)||!r.measuredPhases.includes("QUEUE")||r.measuredPhases.some(x=>!V6_UNIFIED_TELEMETRY_STAGES.includes(x))))return out("WORKSPACE_OWNER_W4_SCENARIO_STEP",details);
+ if(r?.status!==terminal||r.productionWritesAuthorized===true||r.liveW4Passed===true||r.activated===true||stage==="UNIFIED_LITERAL_PAIR"&&(r.paired!==1||r.driveRows!==4||r.fullInventoryVerified!==false||r.unifiedProductionTransportVerified!==false)||stage==="UNIFIED_LITERAL_PREVIEW"&&!previewComplete(r)||unified&&(r.completed!==8||r.total!==8||r.unifiedProductionTransportVerified!==false||r.unifiedWheelVerified!==false||!Array.isArray(r.measuredPhases)||!r.measuredPhases.includes("QUEUE")||r.measuredPhases.some(x=>!V6_UNIFIED_TELEMETRY_STAGES.includes(x))))return out("WORKSPACE_OWNER_W4_SCENARIO_STEP",details);
  const both=stage==="UNIFIED_LITERAL_QUEUE"&&previewComplete(r),next={...s,next:s.next+(both?2:1),completed:[...s.completed,stage,...(both?["UNIFIED_LITERAL_PREVIEW"]:[])]};
  io.save(next);
  return out(next.next===stages.length?"WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED":"WORKSPACE_OWNER_W4_SCENARIO_RECORDED",{...details,completedScenarios:next.next,...(unified?{unifiedQueueWitnesses:r.completed,unifiedPreviewWitnesses:Number.isSafeInteger(r.previewCompleted)&&r.previewCompleted>=0&&r.previewCompleted<=5?r.previewCompleted:0,measuredPhases:r.measuredPhases,unifiedProductionTransportVerified:false,unifiedWheelVerified:false}:{})});
@@ -372,7 +373,7 @@ function novelV6WorkspaceOwnerW4Step(){
   LITERAL:novelV6WorkspaceAcceptanceStep,NEW_PROJECT:novelV6WorkspaceNewProjectStep,
   STRUCTURED:novelV6WorkspaceStructuredProjectStep,LISTS:novelV6WorkspaceListProjectStep,
   TABLE:novelV6WorkspaceTableProjectStep,IMAGE:novelV6WorkspaceImageFixtureStep,
-  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>unifiedRun(false),UNIFIED_LITERAL_PREVIEW:()=>unifiedRun(true)
+  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>unifiedRun(false),UNIFIED_LITERAL_PREVIEW:()=>unifiedRun(true),UNIFIED_LITERAL_PAIR:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_PAIR")
  };
  // UserLock serializes this owner-only dispatcher without nesting ScriptLock
  // around engines that acquire it themselves. No trigger is ever installed.
@@ -389,7 +390,7 @@ function novelV6WorkspaceOwnerW4Step(){
 function testV6WorkspaceOwnerW4(){
  const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},stages=v6WorkspaceOwnerW4Stages();
  let s=null,enabled=true,pin="pin",ready=false,results=[],calls=0;
- const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1],...(k.startsWith("UNIFIED_LITERAL_")?{completed:8,total:8,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:k==="UNIFIED_LITERAL_PREVIEW"?["QUEUE","PREVIEW"]:["QUEUE"],previewCompleted:k==="UNIFIED_LITERAL_PREVIEW"?5:0,previewTotal:5}:{})};}};
+ const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1],...(k==="UNIFIED_LITERAL_PAIR"?{paired:1,driveRows:4,fullInventoryVerified:false,unifiedProductionTransportVerified:false}:k.startsWith("UNIFIED_LITERAL_")?{completed:8,total:8,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:k==="UNIFIED_LITERAL_PREVIEW"?["QUEUE","PREVIEW"]:["QUEUE"],previewCompleted:k==="UNIFIED_LITERAL_PREVIEW"?5:0,previewTotal:5}:{})};}};
  const step=()=>v6WorkspaceOwnerW4Step(io);
  ok("fresh setup never writes cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZING"&&s===null&&calls===0);
  ready=true;ok("single editor entry initializes paused cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZED"&&s.next===0&&calls===0);
@@ -402,7 +403,7 @@ function testV6WorkspaceOwnerW4(){
  s={schema:1,pin,next:8,completed:stages.slice(0,8).map(x=>x[0])};results.push({status:"WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP",completed:0});ok("old eight-stage cursor is retained and cannot claim unified coverage",step().unifiedQueueWitnesses===0&&s.next===8);
  results.push({status:stages[8][1],completed:8,total:8,unifiedProductionTransportVerified:true,unifiedWheelVerified:false,measuredPhases:["QUEUE"]});ok("unexpected production claim cannot complete ninth scenario",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===8);
  step();ok("old nine-stage cursor resumes preview only",s.next===9&&step().unifiedPreviewWitnesses===5&&s.next===10);
- s={schema:1,pin,next:8,completed:stages.slice(0,8).map(x=>x[0])};results.push({status:stages[8][1],completed:8,total:8,previewCompleted:5,previewTotal:5,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:["QUEUE","PREVIEW"]});ok("same verified review records both completed coverage entries without repeating scenario",step().completedScenarios===10&&s.next===10);const end2=calls;
+ s={schema:1,pin,next:8,completed:stages.slice(0,8).map(x=>x[0])};results.push({status:stages[8][1],completed:8,total:8,previewCompleted:5,previewTotal:5,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:["QUEUE","PREVIEW"]});ok("same verified review records both completed coverage entries without repeating scenario",step().completedScenarios===10&&s.next===10);ok("old ten-stage cursor runs new independent scoped pair",step().completedScenarios===11&&s.next===11);const end2=calls;
  s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end2);
  return tests.concat(testV6WorkspaceOwnerStatus(),testV6WorkspaceW4LiteralRecovery());
 }
