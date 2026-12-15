@@ -234,18 +234,19 @@ function v6WorkspaceGitDescendsFrom(get,head,ancestor,limit=32){
  }
  return false;
 }
-function novelV6WorkspaceQueueContext_(operation,approve=false){
+function novelV6WorkspaceQueueContext_(operation,approve=false,runtime=null){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",A="NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT",raw=p.getProperty(C),ir=p.getProperty(I),gr=p.getProperty(G),token=p.getProperty(T),ar=p.getProperty(A),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
- if(!raw||!ir||!gr||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_QUEUE_SETUP_REQUIRED");
+ if(!raw||!ir||!token||!novelV6WorkspaceContextEntry_(runtime,gr)||runtime!==null&&approve!==false)return out("WORKSPACE_QUEUE_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_QUEUE_BUSY");
- const retry="NOVEL_V6_WORKSPACE_QUEUE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:120,drive:260,blob:180});novelV5ActiveBudget_=budget;
+ const retry="NOVEL_V6_WORKSPACE_QUEUE_RETRY",budget=runtime?.budget||NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:120,drive:260,blob:180});novelV5ActiveBudget_=budget;
  try{
   const S=NovelV5Store,cfg=JSON.parse(raw),g=JSON.parse(gr),t=cfg.bindings?.transfer,b=cfg.bindings?.placement,policyRaw=p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),readGrant=JSON.parse(ar||"null");
-  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||!t||!b)return out("WORKSPACE_QUEUE_SETUP_REQUIRED");
-  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,gr,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),valid=()=>f.current()&&f.noTriggers()&&p.getProperty(I)===ir&&p.getProperty(T)===token&&p.getProperty(A)===ar&&p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")===policyRaw&&p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE")===scopeRaw;
+  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!t||!b)return out("WORKSPACE_QUEUE_SETUP_REQUIRED");
+  const {f,scope}=novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime),valid=()=>f.current()&&p.getProperty(I)===ir&&p.getProperty(T)===token&&p.getProperty(A)===ar&&p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")===policyRaw&&p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE")===scopeRaw;
   if(!valid()||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_QUEUE_PRIVATE_SETUP_REQUIRED");
   const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>fn()},store=S.build(storage,"v6_workspace_pair_plan"),loaded=store.load(),catalog=loaded?.state;
   if(!catalog?.workspaceRoot)return out("WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED");
+  if(runtime!==null&&(catalog.binding!==runtime.binding||catalog.policyPin!==runtime.policyPin||S.canonical(catalog.workspaceRoot)!==S.canonical(runtime.workspaceRoot)))return out("WORKSPACE_QUEUE_RUNTIME_SCOPE_CHANGED");
   const snap=novelV6ReadClaimSnapshotUnderLock_(()=>true,b,false,"PRIVATE_USER");
   if(catalog.inventoryRevision!==snap.ledger.revision||catalog.inventoryEpoch!==snap.ledger.epoch)return out("WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED");
   const get=v6ImmutableGitReadCache(path=>{
