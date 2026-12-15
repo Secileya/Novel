@@ -644,18 +644,25 @@ function testV6WorkspaceAuthorProviders(S){
   const priv={held:()=>f.held,checkBinding:()=>f.scope,digestText:digest,digestBytes:db,allocateId:()=>"saved"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.raw.get(k)||null,createPrivate:(j,bits,b)=>{if(f.raw.has(j.objectId))throw Error("duplicate");f.raw.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bits.slice()});}};
   // Immutable version receipts are stored in the author journal;
   // external private object storage itself is mocked.
-  const pv=createV6WorkspacePrivateVersions(S,priv,{scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"snapshots",maxBytes:100},journal.versionReceipts(i));
+  
   const io={digest,digestBytes:db,scopeCurrent,releaseCurrent,pendingCurrent,readDrive,readGit,receipts,nativePreservationWitness:w,verifyArchivedNative:w,current:()=>f.scope,
    driveCreate:{maxBytes:100,supportsImport:()=>true,allocateId:()=>{f.alloc++;return "reserved";},findId:k=>f.meta?.id===k?f.meta:null,meta:()=>f.meta,ownerOnly:()=>true,document:doc,create:(m,x)=>{f.writes++;f.meta={...m,id:m.id||"native",mime:m.mimeType,ownedByMe:true,shared:false,trashed:false,version:"1"};f.data=f.normalized?bytes("normalized\n"):x.slice();if(f.lost)throw Error("lost");return {id:f.meta.id};}},
    docsWriter:{document:doc,currentDrive:o=>eq(clean(readDrive()),clean(o)),batchUpdate:(id,p)=>{if(id!==f.meta.id||p.writeControl.requiredRevisionId!==f.docRevision)throw Error("revision mismatch");f.writes++;f.data=data.slice();f.meta.version="2";f.docRevision="r2";if(f.lost)throw Error("lost");return {documentId:id,writeControl:{requiredRevisionId:f.docRevision}};}}};
   const provider=createV6WorkspaceAuthorDriveProvider(S,io,i,{mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:i.repository,ref:i.ref,writerId:i.writerId,rootId:"workspace"});
-  const preservation=createV6WorkspaceAuthorPreservation(S,io,pv);
-  f.step=()=>advanceV6WorkspaceAuthorTransaction(S,{...journal,...preservation,digest,scopeCurrent,releaseCurrent,observe:()=>({drive:clean(readDrive()),git:clean(readGit())}),provider},rowKey);
+  // Build a fixed synthetic activation receipt and independently verified
+  // release fixture. The composed runner, not a direct transaction bypass,
+  // must check the release gate before any provider or private object call.
+  const H=digest("release proof"),G=sha("a"),workspace={rootId:"workspace",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"legacy",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:G,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:G,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,migrationReadbackVerified:true,fullAcceptanceVerified:true,activeWriters:0};
+  const e={activation:{phase:"PRODUCTION_ACTIVATE",legacy,workspace,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_ACTIVATE",rootId:"workspace"}},receipts:Object.fromEntries(["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"].map(k=>[k,H]))};
+  const rb={schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:i.repository,ref:i.ref,writerId:i.writerId,binding:i.binding,policyPin:i.policyPin,scopeSeal:i.scopeSeal,sourceSha256:H,workspaceRootId:"workspace",evidenceSha256:digest(C(e))},grant={...rb,seal:digest(C(rb))};
+  const live={releaseSeal:grant.seal,writerId:i.writerId,sourceSha256:H,workspaceRootId:"workspace",activeWorkspaceWriters:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
+  const candidateIO={...io,storage,authorBinding:{mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:i.repository,ref:i.ref,writerId:i.writerId,rootId:"workspace"},privateVersions:{io:priv,binding:{scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"snapshots",maxBytes:100}},releaseGrant:()=>grant,releaseEvidence:()=>e,releaseGrantCurrent:()=>f.release,verifyReleaseReceipt:k=>k!==f.denyGate,liveReleaseState:()=>live};
+  f.step=()=>runV6WorkspaceAuthorCandidate(S,candidateIO,rowKey,i.binding,i.policyPin);
   f.row=()=>store.load().state.rows[rowKey];f.i=i;f.provider=provider;f.journal=journal;f.receipts=receipts;return f;
  }
- let f=fixture("RAW_CREATE_CANDIDATE");
+ let f=fixture("RAW_CREATE_CANDIDATE");f.denyGate="W4_ISOLATED_CLOUD";ok("composed candidate cannot save or dispatch without W4 evidence",f.step().status==="AUTHOR_CANDIDATE_RELEASE_REQUIRED"&&!f.writes&&!f.raw.size);f.denyGate="";
  ok("author RAW uses real private transaction and reserved ID",f.step().status==="AUTHOR_TRANSACTION_PREPARED"&&f.alloc===1&&f.raw.size===1&&!f.writes);
- f.release=false;ok("release revoked after preparation prevents Drive call",f.step().status==="AUTHOR_TRANSACTION_HELD"&&!f.writes);f.release=true;
+ f.release=false;ok("release revoked after preparation prevents Drive call",f.step().status==="AUTHOR_CANDIDATE_RELEASE_REQUIRED"&&!f.writes);f.release=true;
  f.lost=true;ok("RAW lost response persists pending",fails(f.step)&&f.row().phase==="PENDING"&&f.writes===1&&f.alloc===1);
  ok("author create tags are editable rather than synthetic",f.meta.appProperties.workspaceV6Create===f.i.key&&!Object.keys(f.meta.appProperties).some(k=>/^novelV[56]/.test(k)));
  ok("reserved RAW readback verifies without replay or original source bytes",f.step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&f.row().baselineCandidate.driveId==="reserved"&&f.writes===1);
