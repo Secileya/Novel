@@ -3454,7 +3454,7 @@ function runV6WorkspaceW5ManifestBoundGitStep(S,io,b,plan,expected){
 // The caller must hold the ScriptLock and already have independently
 // constructed phase authority plus an actual expected-head CAS publisher.
 function novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,publisher,plan,expected){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",K="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),runtimeCurrent=()=>authority.held()===true&&authority.runtimeCurrent()===true&&novelV6WorkspaceLocalPauseCurrent_(p);
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",K="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),cfgRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),writer=ScriptApp.getScriptId(),runtimeCurrent=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)&&novelV6WorkspaceLocalPauseCurrent_(p);
  if(!publisher||typeof publisher.publishExactCAS!=="function"||typeof authority.head!=="function"||!runtimeCurrent()||!b||b.journalFolderId===b.folderId||!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId}))return {status:"WORKSPACE_W5_BOUND_TRANSPORT_REQUIRED",overall:"PARTIAL",productionWritesAuthorized:false,driveVerified:false};
  const storage=novelV5PrivateIO_(b.journalFolderId,b.writerId);
  return runV6WorkspaceW5ManifestBoundGitStep(S,{...authority,runtimeCurrent,digest:priv.digestText,lock:fn=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_BOUND_LOCK");return fn();},storage,manifestState:()=>({intent:read(J),descriptor:read(K)}),
@@ -3596,9 +3596,10 @@ function v6WorkspaceReadW5PrivateManifest(S,io,b,descriptor,plan,operationSeal){
  const {seal,...body}=g;if(!H(seal)||io.digest(C(body))!==seal)return null;
  const d=descriptor,{seal:ds,...db}=d;
  if(Object.keys(db).sort().join(",")!=="binding,bytes,folderId,grantSeal,kind,objectId,operationSeal,ownerApproved,schema,sha256,version,writerId"||d.schema!==1||d.kind!=="WORKSPACE_W5_PRIVATE_MANIFEST_V1"||d.ownerApproved!==true||d.writerId!==b.writerId||d.folderId!==b.folderId||d.binding!==g.binding||d.grantSeal!==seal||d.operationSeal!==operationSeal||!id(d.objectId)||![b.writerId,b.rootId,b.folderId].every(id)||new Set([b.rootId,b.folderId,d.objectId]).size!==3||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!H(ds)||io.digest(C(db))!==ds||d.sha256!==plan.manifestSha256||!H(d.sha256)||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!Number.isSafeInteger(d.bytes)||d.bytes<1||d.bytes>Math.min(4*1024*1024,b.maxBytes))return null;
- const current=()=>io.held()===true&&io.current()===true&&io.phaseGrantCurrent(g)===true&&C(io.phaseGrant())===C(g)&&C(io.phaseEvidence())===C(e)&&io.descriptorCurrent(d)===true&&io.now()<g.expiresAt;
+ const grantPin=C(g),evidencePin=C(e),descriptorPin=C(d),bindingPin=C(b),planPin=C(plan),started=io.now();
+ const current=()=>{const now=io.now();return io.held()===true&&io.current()===true&&io.phaseGrantCurrent(g)===true&&C(io.phaseGrant())===grantPin&&C(io.phaseEvidence())===evidencePin&&C(d)===descriptorPin&&C(b)===bindingPin&&C(plan)===planPin&&io.descriptorCurrent(d)===true&&Number.isSafeInteger(started)&&Number.isSafeInteger(now)&&now>=started&&now<g.expiresAt;};
  const exact=m=>m?.id===d.objectId&&m.version===d.version&&m.name==="V6_W5_MANIFEST_"+d.sha256+".json"&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.canDownload===true&&C(m.parents)==C([b.folderId])&&Number(m.size)===d.bytes&&m.appProperties?.novelV6Writer===b.writerId&&m.appProperties?.novelV6Intent===operationSeal;
- if(!current()||io.checkBinding(b)!==true||!exact(io.meta(d.objectId))||io.ownerOnly(d.objectId)!==true)return null;
+ if(!current()||io.checkBinding(b)!==true||!exact(io.meta(d.objectId))||io.ownerOnly(d.objectId)!==true||!current())return null;
  const r=io.readPrivate(d.objectId,b);
  if(!r||!exact(r.meta)||!Array.isArray(r.bytes)||r.bytes.length!==d.bytes||io.digestBytes(r.bytes)!==d.sha256)return null;
  const text=io.decode(r.bytes),report=JSON.parse(text);
@@ -3629,7 +3630,7 @@ function runV6WorkspaceW5ManifestStage(S,io,b,plan,operationSeal,bytes){
  const stable=(intent,descriptor)=>current()&&eq(io.intent(),intent)&&eq(io.descriptor(),descriptor);
  function saveIntent(old,next,d){if(!stable(old,d))throw Error("WORKSPACE_W5_MANIFEST_STAGE_CHANGED");io.saveIntent(next);if(!stable(next,d))throw Error("WORKSPACE_W5_MANIFEST_STAGE_READBACK");}
  function validMeta(m,k){return m?.id===k&&m.name===name&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.canDownload===true&&eq(m.parents,[b.folderId])&&Number(m.size)===bytes.length&&typeof m.version==="string"&&/^\d{1,40}$/.test(m.version)&&m.appProperties?.novelV6Writer===b.writerId&&m.appProperties?.novelV6Intent===operationSeal;}
- let row=io.intent(),d=io.descriptor();
+ let row=JSON.parse(C(io.intent())),d=JSON.parse(C(io.descriptor()));
  if(!current()||!io.checkBinding(b))return out("WORKSPACE_W5_MANIFEST_STAGE_PRIVATE_REQUIRED");
  if(row===null){
   if(d!==null)return out("WORKSPACE_W5_MANIFEST_STAGE_PREVIOUS_REVIEW");
@@ -3663,9 +3664,23 @@ function runV6WorkspaceW5ManifestStage(S,io,b,plan,operationSeal,bytes){
 // Internal GAS adapter only. Caller must supply approved held phase
 // authority and the exact private capsule bytes; no public owner endpoint,
 // no property/trigger changes outside these two private staging records.
+function v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b){
+ const t=cfg?.bindings?.transfer,z=cfg?.bindings?.placement,g=cfg?.bindings?.git,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ return !!b&&!!t&&!!z&&!!g&&id(writer)&&cfg.writerId===writer&&cfg.isolated===true&&cfg.enabled===false&&cfg.scheduleApproved===false&&cfg.publicWritesEnabled===false&&(cfg.workspaceUnifiedMode===undefined||cfg.workspaceUnifiedMode==="UNIFIED_WORKSPACE_V1")&&g.repository==="Secileya/Novel"&&g.branch==="main"&&g.enabled===false&&g.ownerApproved===false&&b.scope==="PRIVATE_ISOLATED"&&b.approved===true&&b.writerId===writer&&t.writerId===writer&&z.writerId===writer&&[b.rootId,b.folderId,b.journalFolderId].every(id)&&new Set([b.rootId,b.folderId,b.journalFolderId]).size===3&&t.rootId===b.rootId&&z.rootId===b.rootId&&t.folderId===b.folderId&&t.journalFolderId===b.journalFolderId&&Number.isSafeInteger(t.maxBytes)&&Number.isSafeInteger(b.maxBytes)&&b.maxBytes>0&&b.maxBytes<=t.maxBytes;
+}
+function testV6WorkspaceW5PrivateBinding(){
+ const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",maxBytes:4000},cfg={writerId:"writer",isolated:true,enabled:false,scheduleApproved:false,publicWritesEnabled:false,bindings:{transfer:{writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal",maxBytes:4000},placement:{writerId:"writer",rootId:"root"},git:{repository:"Secileya/Novel",branch:"main",enabled:false,ownerApproved:false}}},out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n);},check=(c=cfg,z=b)=>v6WorkspaceW5PrivateBindingCurrent(c,"writer",z);
+ ok("only configured private transfer and journal accepted",check());
+ ok("other owner-only folder cannot substitute",!check(cfg,{...b,folderId:"other"}));
+ ok("other journal cannot substitute",!check(cfg,{...b,journalFolderId:"other"}));
+ ok("cannot widen configured bytes or writer",!check(cfg,{...b,maxBytes:4001})&&!check(cfg,{...b,writerId:"foreign"}));
+ ok("paused exact config and disabled Git required",!check({...cfg,enabled:true})&&!check({...cfg,bindings:{...cfg.bindings,git:{...cfg.bindings.git,enabled:true}}}));
+ ok("only unified or legacy paused configuration allowed",check({...cfg,workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1"})&&!check({...cfg,workspaceUnifiedMode:"other"}));
+ return out;
+}
 function novelV6WorkspaceStageW5PrivateManifest_(b,budget,authority,plan,operationSeal,bytes){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),J="NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE",K="NOVEL_V6_WORKSPACE_W5_MANIFEST",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,v)=>{const raw=JSON.stringify(v);p.setProperty(k,raw);if(p.getProperty(k)!==raw)throw Error("WORKSPACE_W5_MANIFEST_STAGE_PROPERTY_READBACK");},priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
- const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&novelV6WorkspaceLocalPauseCurrent_(p);
+ const cfgRaw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(cfgRaw||"null"),writer=ScriptApp.getScriptId(),current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)&&novelV6WorkspaceLocalPauseCurrent_(p);
  try{return runV6WorkspaceW5ManifestStage(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,held:authority.held,current,phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,ownerOnly:priv.privateOwnerOnly,intent:()=>read(J),descriptor:()=>read(K),saveIntent:v=>{if(!current())throw Error("WORKSPACE_W5_MANIFEST_STAGE_CONTROL");write(J,v);},saveDescriptor:v=>{if(!current()||p.getProperty(K)!==null)throw Error("WORKSPACE_W5_MANIFEST_STAGE_CONTROL");write(K,v);}},b,plan,operationSeal,bytes);}catch(e){if(e?.v5Deferred)throw e;return {status:"WORKSPACE_W5_MANIFEST_STAGE_REVIEW_REQUIRED",overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,driveMigrationVerified:false,gatePassed:false,releaseAuthorized:false};}
 }
 function testV6WorkspaceW5ManifestStage(S){
@@ -3694,6 +3709,7 @@ function testV6WorkspaceW5ManifestStage(S){
  f=fixture();f.now=10000;ok("expired grant forbids even private create",f.run().status===stage+"GRANT_REQUIRED"&&f.creates===0);
  f=fixture();f.private=false;ok("unapproved private destination refused",f.run().status===stage+"PRIVATE_REQUIRED"&&f.creates===0);
  f=fixture();ok("unapproved operation or altered input rejected before allocation",f.run(bytes,H).status===stage+"SCOPE_REQUIRED"&&f.run(bytes.concat(0)).status===stage+"BYTES_REQUIRED"&&f.allocates===0);
+ f=fixture();f.run();const metaRead=f.io.meta;f.io.meta=()=>{const m=metaRead();f.row.objectId="foreign";return m;};ok("in-place journal mutation during metadata read cannot change target",f.run().status===stage+"PENDING_REVIEW"&&f.reads===0&&f.d===null);
  f=fixture();f.run();const original=f.io.readPrivate;f.io.readPrivate=()=>{const r=original();f.live=false;return r;};ok("revocation during independent read cannot bind descriptor",f.run().status===stage+"PENDING_REVIEW"&&f.d===null);
  f=fixture();const save=f.io.saveIntent;f.io.saveIntent=x=>{save(x);f.live=false;};lost=false;try{f.run();}catch(_){lost=true;}ok("revocation after durable intent blocks send and preserves pending",lost&&f.row.phase==="PENDING"&&f.creates===0);
  return out;
@@ -3713,7 +3729,9 @@ function testV6WorkspaceW5ManifestInput(S){
  data=bytes.concat(0);ok("different exact bytes rejected",check()===null);data=bytes.slice();
  change=true;ok("revocation during private read cannot return manifest",check()===null);change=false;current=true;
  now=10000;ok("expired phase prevents download",check()===null);now=1;
- descriptor={...d,objectId:"other"};ok("unsealed pointer change rejected",check()===null);
+ descriptor={...d,objectId:"other"};ok("unsealed pointer change rejected",check()===null);descriptor=d;
+ const read=io.readPrivate;io.readPrivate=()=>{const r=read();g.binding="b".repeat(64);return r;};ok("in-place grant mutation during read never inherits prior seal",check()===null);g.binding=H;io.readPrivate=read;
+ const oldMeta=io.meta;io.meta=()=>{g.expiresAt=9999;return oldMeta();};const priorReads=reads;ok("grant mutation before download blocks content read",check()===null&&reads===priorReads);g.expiresAt=10000;io.meta=oldMeta;
  return a;
 }
 
