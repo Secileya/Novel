@@ -693,10 +693,111 @@ function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin){
   const current=j=>scopeCurrent(j)&&releaseCurrent(j);
   if(!current(i))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
   const pendingCurrent=(j,p)=>{const x=journal.read(rowKey);return current(j)&&x?.phase==="PENDING"&&eq(x.intent,j)&&eq(x.preflight,p);};
-  const shared={...io,scopeCurrent,releaseCurrent,pendingCurrent,current,receipts:journal.operationReceipts(i)};
+  const pendingPlan=j=>eq(j,i)&&journal.read(rowKey)?.phase==="PENDING"?journal.read(rowKey).preflight:null;
+  const shared={...io,scopeCurrent,releaseCurrent,pendingCurrent,pendingPlan,current,receipts:journal.operationReceipts(i)};
+  // Service construction occurs only under the same locked journal and
+  // independent release checks. Injected fixtures retain the old adapter.
+  if(typeof io.authorTransport==="function")Object.assign(shared,io.authorTransport(S,shared,i,b));
   const versions=createV6WorkspacePrivateVersions(S,io.privateVersions.io,io.privateVersions.binding,journal.versionReceipts(i));
   const preservation=createV6WorkspaceAuthorPreservation(S,shared,versions);
-  const provider=i.route==="MAIN_GIT_WRITE_CANDIDATE"?createV6WorkspaceMainGitProvider(S,{...io.gitWriter,readDrive:io.readDrive,readGit:io.readGit,scopeCurrent,releaseCurrent,pendingCurrent,digest:io.digest,hash:io.digestBytes}):createV6WorkspaceAuthorDriveProvider(S,shared,i,b);
-  return advanceV6WorkspaceAuthorTransaction(S,{...journal,lock:fn=>fn(),...preservation,digest:io.digest,scopeCurrent,releaseCurrent,observe:j=>({drive:v6WorkspaceCleanObservation(io.readDrive(j)),git:v6WorkspaceCleanObservation(io.readGit(j))}),provider},rowKey);
+  const provider=i.route==="MAIN_GIT_WRITE_CANDIDATE"?createV6WorkspaceMainGitProvider(S,{...shared.gitWriter,readDrive:shared.readDrive,readGit:shared.readGit,scopeCurrent,releaseCurrent,pendingCurrent,digest:io.digest,hash:io.digestBytes}):createV6WorkspaceAuthorDriveProvider(S,shared,i,b);
+  return advanceV6WorkspaceAuthorTransaction(S,{...journal,lock:fn=>fn(),...preservation,digest:io.digest,scopeCurrent,releaseCurrent,observe:j=>({drive:v6WorkspaceCleanObservation(shared.readDrive(j)),git:v6WorkspaceCleanObservation(shared.readGit(j))}),provider},rowKey);
  });
+}
+
+/* Operation-bound network boundary. No general-purpose POST/PATCH or
+ * validation ref is exposed. The composed author runner supplies its own
+ * journal-backed pending check and independently verified release fence.
+ * Constructing this adapter does not activate a runtime or create a grant.
+ */
+function createV6WorkspaceAuthorTransport(S,s,io,i,b){
+ const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),oid=x=>/^[a-f0-9]{40}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),clean=v6WorkspaceCleanObservation;
+ const live=()=>i?.repository==="Secileya/Novel"&&i.ref==="main"&&b?.mode==="AUTHOR_MAIN_CANDIDATE"&&b.productionTarget===true&&b.repository===i.repository&&b.ref===i.ref&&b.writerId===i.writerId&&H(i.key)&&s.current()===true&&io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true;
+ function gate(){if(!live())throw Error("AUTHOR_TRANSPORT_FENCE");}
+ function pending(cap){
+  gate();const p=io.pendingPlan(i),{sha256,...body}=p||{};
+  if(!p||p.operationKey!==i.key||p.capability!==cap||!H(sha256)||sha256!==io.digest(C(body))||io.pendingCurrent(i,p)!==true)throw Error("AUTHOR_TRANSPORT_PENDING");
+  return p;
+ }
+ let sent=false;
+ function sendOnce(cap,fn){pending(cap);if(sent)throw Error("AUTHOR_TRANSPORT_ALREADY_SENT");sent=true;return fn();}
+ function call(url,method,payload,github){
+  gate();const token=github?s.githubToken():s.googleToken();
+  if(typeof token!=="string"||!token)throw Error("AUTHOR_TRANSPORT_TOKEN");
+  const o={method,headers:{Authorization:"Bearer "+token,Accept:github?"application/vnd.github+json":"application/json"},muteHttpExceptions:true,followRedirects:false};
+  if(github)o.headers["X-GitHub-Api-Version"]="2022-11-28";
+  if(payload!==undefined){o.contentType="application/json";o.payload=JSON.stringify(payload);}
+  const r=s.call("fetch",()=>{gate();return s.fetch(url,o);}),status=r.getResponseCode();s.http(status,r.getAllHeaders());
+  if(status!==200&&status!==201){const e=Error("AUTHOR_TRANSPORT_HTTP_"+status);e.httpStatus=status;throw e;}
+  if(r.getContent().length>16*1024*1024)throw Error("AUTHOR_TRANSPORT_RESPONSE_LIMIT");
+  return JSON.parse(r.getContentText());
+ }
+ const gh="https://api.github.com/repos/Secileya/Novel",docs="https://docs.googleapis.com/v1/documents/";
+ function ghGet(path){
+  if(path!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees|blobs)\/[a-f0-9]{40}$/.test(path))throw Error("AUTHOR_TRANSPORT_GIT_READ_SCOPE");
+  return call(gh+path,"get",undefined,true);
+ }
+ const get=v6ImmutableGitReadCache(ghGet),maxBytes=s.maxBytes;
+ const git=createV6PinnedGit({repository:"Secileya/Novel",branch:"main",maxBytes,get,gitBytes:k=>{const r=get("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("AUTHOR_TRANSPORT_GIT_BLOB");return s.decodeBase64(r.content.replace(/\s/g,""));},gitBlob:s.gitBlob,digestBytes:io.digestBytes,reserve:()=>s.reserve({fetch:1},1000)});
+ const reader=createV6WorkspaceAuthorLiveReader(S,{...io.readerIO,git,maxBytes,digestBytes:io.digestBytes,scopeCurrent:j=>eq(i,j)&&live(),mainRefCurrent:live,readApproved:io.readApproved},b.workspaceRoot,i);
+ function unchanged(){
+  gate();if(!eq(clean(reader.readDrive(i)),i.drive)||!eq(clean(reader.readGit(i)),i.git))throw Error("AUTHOR_TRANSPORT_SOURCE_CHANGED");
+ }
+ const query="mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}";
+ function mutate(q,v){
+  const p=pending("GIT_EXPECTED_HEAD_CAS");if(i.route!=="MAIN_GIT_WRITE_CANDIDATE"||q!==query)throw Error("AUTHOR_TRANSPORT_GRAPHQL_SCOPE");
+  unchanged();const d=reader.readDrive(i),bits=d.bytes;
+  if(io.digestBytes(bits)!==p.sourceSha256||p.sourceSha256!==i.drive.contentSha256||s.gitBlob(bits)!==p.expectedBlob||bits.length!==p.byteLength||git.head()!==i.git.commit)throw Error("AUTHOR_TRANSPORT_GRAPHQL_BYTES");
+  const expected={input:{branch:{repositoryNameWithOwner:"Secileya/Novel",branchName:"main"},expectedHeadOid:i.git.commit,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path:i.path,contents:s.base64(bits)}]}}};
+  if(!eq(v,expected))throw Error("AUTHOR_TRANSPORT_GRAPHQL_PAYLOAD");
+  return sendOnce(p.capability,()=>call("https://api.github.com/graphql","post",{query,variables:expected},true));
+ }
+ function document(k){
+  gate();if(!id(k))throw Error("AUTHOR_TRANSPORT_DOC_ID");
+  const before=reader.readDrive(i);
+  if(before.state!=="PRESENT"||before.id!==k||i.profile==="RAW_BYTES")throw Error("AUTHOR_TRANSPORT_DOC_SCOPE");
+  const d=call(docs+encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get",undefined,false);
+  if(d.documentId!==k||!eq(clean(reader.readDrive(i)),clean(before)))throw Error("AUTHOR_TRANSPORT_DOC_RACE");return d;
+ }
+ function prepareBatchUpdate(k,body){
+  const p=pending("DOC_REQUIRED_REVISION_CAS");
+  if(i.route!=="NATIVE_UPDATE_CANDIDATE"||k!==i.drive.id||p.nativePatch?.documentId!==k||body?.writeControl?.requiredRevisionId!==p.nativePatch.revisionId||io.digest(C(body))!==p.nativePatch.patchSha256)throw Error("AUTHOR_TRANSPORT_DOC_PATCH");
+  unchanged();const d=reader.readDrive(i),g=reader.readGit(i),doc=document(k),plan=v6WorkspaceDocPatchPlan(doc,d.bytes,g.bytes,i.profile,io.digest);
+  if(!v6WorkspaceDocPatchAdmitted(plan)||!eq(plan.body,body)||doc.revisionId!==p.nativePatch.revisionId)throw Error("AUTHOR_TRANSPORT_DOC_REPLAN");
+  return ()=>{unchanged();return sendOnce(p.capability,()=>call(docs+encodeURIComponent(k)+":batchUpdate","post",body,false));};
+ }
+ function supportsImport(from,to){
+  gate();const n=v6WorkspaceNewFileName(i);if(!n?.native||from!==n.sourceMime||to!==n.mime)return false;
+  const formats=call("https://www.googleapis.com/drive/v3/about?fields=importFormats","get",undefined,false).importFormats;
+  return Array.isArray(formats?.[from])&&formats[from].includes(to);
+ }
+ function allocateId(){
+  gate();if(i.route!=="RAW_CREATE_CANDIDATE")throw Error("AUTHOR_TRANSPORT_ALLOCATE_SCOPE");
+  const r=s.call("drive",()=>{gate();return s.generate({count:1,space:"drive",type:"files"});});
+  if(r?.ids?.length!==1||!id(r.ids[0]))throw Error("AUTHOR_TRANSPORT_ALLOCATE");return r.ids[0];
+ }
+ function findId(k){
+  gate();if(i.route!=="RAW_CREATE_CANDIDATE"||!id(k))throw Error("AUTHOR_TRANSPORT_RESERVED_ID");return io.readerIO.meta(k,true);
+ }
+ function create(meta,bits,mime,name){
+  const cap=i.route==="RAW_CREATE_CANDIDATE"?"DRIVE_RESERVED_ID_CREATE":"DRIVE_NATIVE_IMPORT_READBACK",p=pending(cap),a=p.driveCreate,n=v6WorkspaceNewFileName(i);
+  if(!a||!n||!["RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE"].includes(i.route)||a.key!==i.key||a.parentId!==i.drive.parentId||a.path!==i.path||a.profile!==i.profile||a.sha256!==i.git.contentSha256||a.native!==n.native||a.native!==(i.route==="NATIVE_CREATE_CANDIDATE")||!eq({name:a.name,sourceName:a.sourceName,mime:a.mime,sourceMime:a.sourceMime,native:a.native},n)||a.native&&a.objectId!==null||!a.native&&!id(a.objectId)||mime!==a.sourceMime||name!==a.sourceName||bits.length!==a.bytes||bits.length>maxBytes||io.digestBytes(bits)!==a.sha256)throw Error("AUTHOR_TRANSPORT_CREATE_PLAN");
+  const expected={...(a.objectId?{id:a.objectId}:{}),name:a.name,mimeType:a.mime,parents:[a.parentId],appProperties:{workspaceV6Writer:i.writerId,workspaceV6Create:i.key,workspaceV6SourceSha:a.sha256}};
+  if(!eq(meta,expected)||a.objectId&&findId(a.objectId)!==null||a.native&&!supportsImport(mime,a.mime))throw Error("AUTHOR_TRANSPORT_CREATE_METADATA");
+  unchanged();return sendOnce(cap,()=>s.call("drive",()=>{pending(cap);return s.create(expected,s.blob(bits,mime,name),{fields:"id"});}));
+ }
+ gate();
+ return {...reader,gitWriter:{git,get,mutate,base64:s.base64,decodeBase64:s.decodeBase64,maxBytes},
+  docsWriter:{document,currentDrive:o=>eq(clean(reader.readDrive(i)),clean(o)),prepareBatchUpdate},
+  driveCreate:{maxBytes,supportsImport,allocateId,findId,meta:k=>{const d=reader.readDrive(i);if(d.id!==k)throw Error("AUTHOR_TRANSPORT_META_SCOPE");return io.readerIO.meta(k);},ownerOnly:k=>{const d=reader.readDrive(i);return d.id===k&&io.readerIO.ownerOnly(k);},document,create}};
+}
+// Actual GAS service binding; only reachable from the candidate composition
+// when its external scope/release verifiers and durable journal are present.
+// No trigger, grant installer, or callable production entrypoint is added.
+function novelV6WorkspaceAuthorTransport_(S,io,i,b,budget){
+ const props=PropertiesService.getScriptProperties(),token=props.getProperty("NOVEL_V6_GITHUB_TOKEN"),writer=ScriptApp.getScriptId();
+ const maxBytes=Math.min(4*1024*1024,io.maxBytes||0);
+ if(!token||maxBytes<1||writer!==i.writerId)throw Error("AUTHOR_TRANSPORT_CONFIG");
+ const hex=bs=>bs.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),signed=bs=>Array.from(bs,x=>(x&255)>127?(x&255)-256:x&255);
+ return createV6WorkspaceAuthorTransport(S,{maxBytes,current:()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN")===token&&ScriptApp.getScriptId()===writer&&io.runtimeCurrent()===true,githubToken:()=>token,googleToken:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),call:(lane,fn)=>budget.call(lane,fn),http:(n,h)=>budget.http(n,h),reserve:(v,ms)=>budget.reserve(v,ms),base64:bs=>Utilities.base64Encode(signed(bs)),decodeBase64:s=>Utilities.base64Decode(s),gitBlob:bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(signed(bs)))),generate:o=>Drive.Files.generateIds(o),blob:(bs,m,n)=>Utilities.newBlob(signed(bs),m,n),create:(m,blob,o)=>Drive.Files.create(m,blob,o)},io,i,b);
 }
