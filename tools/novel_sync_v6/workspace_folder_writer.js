@@ -126,23 +126,24 @@ function createV6WorkspaceAuthorFolderAdapter(S,io,c,sourceGrant,folderGrant){
   const before=io.inspectFolder(p.path);
   if(before?.complete!==true||before.parentId!==i.parentId||!Array.isArray(before.matches)||before.matches.length||io.findId(i.objectId)!==null||!eq(io.pending(),p))throw Error("AUTHOR_FOLDER_PRECREATE_CHANGED");
   guard();
-  if(!eq(io.pending(),p))throw Error("AUTHOR_FOLDER_PENDING_CHANGED");
+  if(io.verifyRelease()!==true||!valid()||!eq(io.pending(),p))throw Error("AUTHOR_FOLDER_PENDING_CHANGED");
+  const latest=io.inspectFolder(p.path);if(latest?.complete!==true||latest.parentId!==i.parentId||!Array.isArray(latest.matches)||latest.matches.length||io.findId(i.objectId)!==null||!eq(io.pending(),p)||!valid())throw Error("AUTHOR_FOLDER_PRECREATE_CHANGED");
   return io.create(m);
  }
- return {writerGrant:()=>folderGrant,writeCurrent:grantCurrent,folderPathApproved:pathApproved,protectedId,ownerOnly:io.ownerOnly,findId:k=>{guard();return io.findId(k);},children:k=>{guard();return io.children(k);},allocateId:()=>{guard();return io.allocateId();},reserve:()=>{guard();io.reserve();},create};
+ return {writerGrant:()=>folderGrant,writeCurrent:grantCurrent,folderPathApproved:pathApproved,protectedId,ownerOnly:io.ownerOnly,findId:k=>{guard();return io.findId(k);},children:k=>{guard();return io.children(k);},allocateId:()=>{guard();if(io.verifyRelease()!==true||!valid())throw Error("AUTHOR_FOLDER_RELEASE_REQUIRED");return io.allocateId();},reserve:()=>{guard();io.reserve();},create};
 }
 function novelV6WorkspaceAuthorFolderAdapter_(S,base,c,sourceGrant,folderGrant,f,privateIO,budget,runtime,held){
  const p=PropertiesService.getScriptProperties(),raw=p.getProperty("NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),C=S.canonical,eq=(a,z)=>C(a)===C(z),current=()=>held()===true&&runtime.current()===true&&p.getProperty("NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT")===raw&&p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE")===scopeRaw;
- const releaseCurrent=()=>current()&&runtime.releaseForFolder(held,budget)===true;
+ const releaseCurrent=()=>current()&&runtime.releaseLeaseCurrent()===true,verifyRelease=()=>releaseCurrent()&&runtime.releaseForFolder(held,budget)===true;
  const protectedIds=new Set([...runtime.privateFolderIds,...runtime.excludedIds]);
- return createV6WorkspaceAuthorFolderAdapter(S,{current,readApproved:base.readApproved,releaseCurrent,digest:base.digest,sourceGrantCurrent:x=>current()&&eq(x,JSON.parse(scopeRaw||"null")),pending:()=>{const q=S.build(base,"v6_workspace_folder_writer").load();return q?.state.binding===c.binding&&q.state.policyPin===c.policyPin?q.state.pending:null;},inspectFolder:base.inspectFolder,protectedId:k=>protectedIds.has(k),findId:k=>privateIO.meta(k,true),children:f.list,ownerOnly:f.ownerOnly,allocateId:()=>budget.call("drive",()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],reserve:()=>budget.reserve({fetch:30,drive:45},9000),create:m=>budget.call("drive",()=>{if(!current())throw Error("AUTHOR_FOLDER_SCOPE_CHANGED");return Drive.Files.create(m,null,{fields:"id"});})},c,sourceGrant,folderGrant);
+ return createV6WorkspaceAuthorFolderAdapter(S,{current,readApproved:base.readApproved,releaseCurrent,verifyRelease,digest:base.digest,sourceGrantCurrent:x=>current()&&eq(x,JSON.parse(scopeRaw||"null")),pending:()=>{const q=S.build(base,"v6_workspace_folder_writer").load();return q?.state.binding===c.binding&&q.state.policyPin===c.policyPin?q.state.pending:null;},inspectFolder:base.inspectFolder,protectedId:k=>protectedIds.has(k),findId:k=>privateIO.meta(k,true),children:f.list,ownerOnly:f.ownerOnly,allocateId:()=>budget.call("drive",()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],reserve:()=>budget.reserve({fetch:30,drive:45},9000),create:m=>budget.call("drive",()=>{if(!current())throw Error("AUTHOR_FOLDER_SCOPE_CHANGED");return Drive.Files.create(m,null,{fields:"id"});})},c,sourceGrant,folderGrant);
 }
 function testV6WorkspaceAuthorFolderAdapter(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),root={myDriveId:"root",workspaceId:"workspace",writeRootId:"novels"},c={binding:H,policyPin:H,workspaceRoot:root};
  const sealed=x=>({...x,seal:digest(C(x))}),g=sealed({schema:1,mode:"WORKSPACE_SOURCE_WRITE_SCOPE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,workspaceRoot:root,prefixes:["小說/P"],allowPublic:false,allowDriveCreate:true,allowDriveNativeUpdate:false}),fg=sealed({schema:1,mode:"WORKSPACE_FOLDER_CREATE_ONLY",ownerApproved:true,publicationAuthorized:false,writerId:"writer",binding:H,policyPin:H,workspaceRoot:root});
  const path="小說/P",key=digest(C(["PATH",path,null,null])),i={objectId:"new",parentId:"novels",name:"P",writerId:"writer",tag:"workspaceV6FolderIntent",key:digest(C(["WORKSPACE_FOLDER_CREATE",H,H,key,H,"new","novels","writer"]))},p={key,path,candidateSeal:H,grantSeal:fg.seal,intent:i},m={id:"new",name:"P",mimeType:"application/vnd.google-apps.folder",parents:["novels"],appProperties:{workspaceV6Writer:"writer",workspaceV6FolderIntent:i.key}};
- let active=true,release=true,pending=p,collision=false,parent="novels",writes=0;
- const io={current:()=>active,readApproved:()=>active,releaseCurrent:()=>release,digest,sourceGrantCurrent:()=>active,pending:()=>pending,inspectFolder:()=>({complete:true,parentId:parent,matches:collision?[{id:"other"}]:[]}),protectedId:k=>k==="private",findId:()=>null,children:()=>({complete:true,items:[]}),ownerOnly:()=>true,allocateId:()=>"new",reserve:()=>{},create:()=>{writes++;return {id:"new"};}},a=createV6WorkspaceAuthorFolderAdapter(S,io,c,g,fg);
+ let active=true,release=true,liveRelease=true,pending=p,collision=false,parent="novels",writes=0;
+ const io={current:()=>active,readApproved:()=>active,releaseCurrent:()=>release,verifyRelease:()=>liveRelease,digest,sourceGrantCurrent:()=>active,pending:()=>pending,inspectFolder:()=>({complete:true,parentId:parent,matches:collision?[{id:"other"}]:[]}),protectedId:k=>k==="private",findId:()=>null,children:()=>({complete:true,items:[]}),ownerOnly:()=>true,allocateId:()=>"new",reserve:()=>{},create:()=>{writes++;return {id:"new"};}},a=createV6WorkspaceAuthorFolderAdapter(S,io,c,g,fg);
  ok("approved direct folder and descendants only",a.folderPathApproved(path)&&a.folderPathApproved(path+"/chapters")&&!a.folderPathApproved("小說/Other")&&!a.folderPathApproved("小說"));
  ok("family and derived paths not admitted",!a.folderPathApproved(path+"/99_原文匯出")&&!a.folderPathApproved("小說/家庭總檔"));
  pending=null;ok("no durable pending no create",fails(()=>a.create(m))&&!writes);pending=p;
@@ -151,6 +152,7 @@ function testV6WorkspaceAuthorFolderAdapter(S){
  parent="other";ok("parent change blocks create",fails(()=>a.create(m))&&!writes);parent="novels";
  release=false;ok("independent release blocks provider",fails(()=>a.create(m))&&!writes);release=true;
  active=false;ok("revocation blocks provider",fails(()=>a.create(m))&&!writes);active=true;
+ liveRelease=false;ok("cached eligibility cannot substitute for fresh mutation release",fails(()=>a.create(m))&&!writes);liveRelease=true;
  ok("exact persisted reservation permits one provider call",a.create(m).id==="new"&&writes===1);
  return out;
 }
