@@ -642,9 +642,9 @@ function testV6WorkspaceAuthorProviders(S){
   const w=()=>({verified:true,sourceId:i.drive.id,sourceVersion:i.drive.version,profile,exportSha256:i.drive.contentSha256,evidenceSha256:digest("native"),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
   const receipts=journal.operationReceipts(i),scopeCurrent=()=>f.scope,releaseCurrent=()=>f.release,pendingCurrent=(i,p)=>{const row=journal.read(i.rowKey);return row.phase==="PENDING"&&eq(row.preflight,p);};
   const priv={held:()=>f.held,checkBinding:()=>f.scope,digestText:digest,digestBytes:db,allocateId:()=>"saved"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.raw.get(k)||null,createPrivate:(j,bits,b)=>{if(f.raw.has(j.objectId))throw Error("duplicate");f.raw.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bits.slice()});}};
-  // Separate private object receipts: this fixture exercises actual version
-  // store readback; the private object storage itself is a mock.
-  const privateRows=new Map(),pv=createV6WorkspacePrivateVersions(S,priv,{scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"snapshots",maxBytes:100},{get:k=>privateRows.get(k)||null,put:(k,old,n)=>{if(!eq(privateRows.get(k)||null,old))throw Error("private cas");privateRows.set(k,n);}});
+  // Immutable version receipts are stored in the author journal;
+  // external private object storage itself is mocked.
+  const pv=createV6WorkspacePrivateVersions(S,priv,{scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"snapshots",maxBytes:100},journal.versionReceipts(i));
   const io={digest,digestBytes:db,scopeCurrent,releaseCurrent,pendingCurrent,readDrive,readGit,receipts,nativePreservationWitness:w,verifyArchivedNative:w,current:()=>f.scope,
    driveCreate:{maxBytes:100,supportsImport:()=>true,allocateId:()=>{f.alloc++;return "reserved";},findId:k=>f.meta?.id===k?f.meta:null,meta:()=>f.meta,ownerOnly:()=>true,document:doc,create:(m,x)=>{f.writes++;f.meta={...m,id:m.id||"native",mime:m.mimeType,ownedByMe:true,shared:false,trashed:false,version:"1"};f.data=f.normalized?bytes("normalized\n"):x.slice();if(f.lost)throw Error("lost");return {id:f.meta.id};}},
    docsWriter:{document:doc,currentDrive:o=>eq(clean(readDrive()),clean(o)),batchUpdate:(id,p)=>{if(id!==f.meta.id||p.writeControl.requiredRevisionId!==f.docRevision)throw Error("revision mismatch");f.writes++;f.data=data.slice();f.meta.version="2";f.docRevision="r2";if(f.lost)throw Error("lost");return {documentId:id,writeControl:{requiredRevisionId:f.docRevision}};}}};
@@ -669,4 +669,27 @@ function testV6WorkspaceAuthorProviders(S){
  f=fixture("NATIVE_UPDATE_CANDIDATE");f.step();f.lost=true;ok("native lost server revision receipt cannot adopt matching bytes",fails(f.step)&&f.step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&f.writes===1);
  f=fixture("NATIVE_UPDATE_CANDIDATE");f.step();f.step();Array.from(f.raw.values())[0].bytes.push(0);ok("tampered saved prewrite bytes cannot settle transaction",fails(f.step)&&f.row().phase==="PENDING"&&f.writes===1);
  return out;
+}
+
+/* Shared composition for one author operation; no installed GAS/trigger
+ * callsite. It cannot mint release or scope evidence. All readers must be
+ * live and main-bound, independent of the old census pin after a write.
+ */
+function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false,publicationAuthorized:false});
+ if(!io.storage||!io.privateVersions||!io.authorBinding||typeof io.scopeCurrent!=="function")return out("AUTHOR_CANDIDATE_ADAPTER_REQUIRED");
+ const journal=buildV6WorkspaceAuthorTransactionJournal(S,io.storage,binding,policyPin);
+ return journal.lock(()=>{
+  const row=journal.read(rowKey),i=row?.intent,b=io.authorBinding;
+  if(!i||i.binding!==binding||i.policyPin!==policyPin||i.rowKey!==rowKey||i.repository!=="Secileya/Novel"||i.ref!=="main"||b.mode!=="AUTHOR_MAIN_CANDIDATE"||b.productionTarget!==true||b.repository!==i.repository||b.ref!==i.ref||b.writerId!==i.writerId||io.privateVersions.binding?.writerId!==i.writerId||io.privateVersions.binding?.folderId===b.rootId)return out("AUTHOR_CANDIDATE_BINDING_REQUIRED");
+  const scopeCurrent=j=>eq(j,i)&&io.scopeCurrent(j)===true,releaseCurrent=j=>eq(j,i)&&v6WorkspaceAuthorReleaseCurrent(S,io,j)===true&&io.releaseGrant()?.workspaceRootId===b.rootId;
+  const current=j=>scopeCurrent(j)&&releaseCurrent(j);
+  if(!current(i))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
+  const pendingCurrent=(j,p)=>{const x=journal.read(rowKey);return current(j)&&x?.phase==="PENDING"&&eq(x.intent,j)&&eq(x.preflight,p);};
+  const shared={...io,scopeCurrent,releaseCurrent,pendingCurrent,current,receipts:journal.operationReceipts(i)};
+  const versions=createV6WorkspacePrivateVersions(S,io.privateVersions.io,io.privateVersions.binding,journal.versionReceipts(i));
+  const preservation=createV6WorkspaceAuthorPreservation(S,shared,versions);
+  const provider=i.route==="MAIN_GIT_WRITE_CANDIDATE"?createV6WorkspaceMainGitProvider(S,{...io.gitWriter,readDrive:io.readDrive,readGit:io.readGit,scopeCurrent,releaseCurrent,pendingCurrent,digest:io.digest,hash:io.digestBytes}):createV6WorkspaceAuthorDriveProvider(S,shared,i,b);
+  return advanceV6WorkspaceAuthorTransaction(S,{...journal,lock:fn=>fn(),...preservation,digest:io.digest,scopeCurrent,releaseCurrent,observe:j=>({drive:v6WorkspaceCleanObservation(io.readDrive(j)),git:v6WorkspaceCleanObservation(io.readGit(j))}),provider},rowKey);
+ });
 }
