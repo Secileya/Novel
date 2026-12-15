@@ -103,7 +103,7 @@ function testV6WorkspaceDispatchPreview(S){
  lose=true;try{step();}catch(e){if(e.message!=="lost response")throw e;}
  ok("lost response leaves durable pending and never blindly retries",ar().phase==="PENDING"&&dispatches===1&&step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&dispatches===1);
  const dst={...ix.git,blob:sha("e"),commit:sha("f"),contentSha256:ix.drive.contentSha256};observed={drive:ix.drive,git:dst};ok("matching destination bytes alone are not proof",step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW");
- proof={verified:true,operationKey:ix.key,capability:plan.capability,receiptSha256:digest("readback"),destination:dst};
+ proof={verified:true,operationKey:ix.key,capability:plan.capability,destination:dst};proof.receiptSha256=digest(C(proof));
  ok("exact operation proof records baseline candidate",step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&row.phase==="READBACK"&&row.baselineCandidate.gitBlob===dst.blob&&dispatches===1);
  ok("readback is idempotent",step().status==="AUTHOR_TRANSACTION_ALREADY_READBACK"&&dispatches===1);
  const stored=S.build(f.io,"v6_workspace_author_writer").load().state;
@@ -206,7 +206,23 @@ function buildV6WorkspaceAuthorTransactionJournal(S,io,binding,policyPin){
   store.transactionKeys(h.state.revision,[k,receipt],s=>{if(C(s.rows[k])!==C(old)||s.receipts[receipt]&&C(s.receipts[receipt])!==C(next))throw Error("WORKSPACE_AUTHOR_JOURNAL_CAS");s.rows[k]=next;s.receipts[receipt]=next;s.revision++;return s;});
   const z=store.loadKeys([k,receipt]);if(C(z.state.rows[k])!==C(next)||C(z.state.receipts[receipt])!==C(next))throw Error("WORKSPACE_AUTHOR_JOURNAL_READBACK");
  }
- return {lock,read,write};
+ function operationReceipts(i){
+  const k=i.rowKey,types=["DOCS_RESPONSE","DOCS_DISPATCH","CREATE_RESPONSE"];
+  function receiptKey(t){if(!types.includes(t)||!H(i.key))throw Error("WORKSPACE_AUTHOR_RECEIPT_TYPE");return io.digest(C(["AUTHOR_PROVIDER_RESPONSE",i.key,t]));}
+  function active(){const row=read(k);if(!row||C(row.intent)!==C(i)||!["PENDING","READBACK"].includes(row.phase))throw Error("WORKSPACE_AUTHOR_RESPONSE_PENDING_REQUIRED");return row;}
+  function readRecord(t){active();const x=store.loadKeys([receiptKey(t)]).state.receipts[receiptKey(t)];return x||null;}
+  function record(t,v){
+   const row=active(),h=header(),rk=receiptKey(t),old=readRecord(t);
+   if(!v||v.key!==i.key||v.sha256!==((i.route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:i.git).contentSha256)||!H(v.sha256))throw Error("WORKSPACE_AUTHOR_RESPONSE_IDENTITY");
+   if(t==="CREATE_RESPONSE"){if(!/^[A-Za-z0-9_-]{1,180}$/.test(v.objectId||"")||!["RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE"].includes(i.route))throw Error("WORKSPACE_AUTHOR_CREATE_RESPONSE");}
+   else if(i.route!=="NATIVE_UPDATE_CANDIDATE"||v.documentId!==i.drive.id||!H(v.patchSha256)||v.patchSha256!==row.preflight?.nativePatch?.patchSha256||typeof v.revisionId!=="string"||!v.revisionId||v.revisionId===row.preflight?.nativePatch?.revisionId||t==="DOCS_RESPONSE"&&v.previousRevisionId!==row.preflight?.nativePatch?.revisionId||t==="DOCS_DISPATCH"&&!/^[0-9]{1,40}$/.test(v.version||""))throw Error("WORKSPACE_AUTHOR_DOCS_RESPONSE");
+   if(old){if(C(old)!==C(v))throw Error("WORKSPACE_AUTHOR_RESPONSE_IMMUTABLE");return;}
+   store.transactionKeys(h.state.revision,[rk],s=>{if(s.receipts[rk])throw Error("WORKSPACE_AUTHOR_RESPONSE_CAS");s.receipts[rk]=v;s.revision++;return s;});
+   if(C(readRecord(t))!==C(v))throw Error("WORKSPACE_AUTHOR_RESPONSE_READBACK");
+  }
+  return {recordResponse:v=>record("DOCS_RESPONSE",v),readResponse:key=>key===i.key?readRecord("DOCS_RESPONSE"):null,recordDispatch:v=>record("DOCS_DISPATCH",v),readDispatch:key=>key===i.key?readRecord("DOCS_DISPATCH"):null,recordCreateResponse:v=>record("CREATE_RESPONSE",v),readCreateResponse:key=>key===i.key?readRecord("CREATE_RESPONSE"):null};
+ }
+ return {lock,read,write,operationReceipts};
 }
 // Provider-neutral state machine for future main-bound adapters. The gate
 // check is external, independent of the scope grant; no GAS callsite supplies
@@ -230,7 +246,8 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
    // promotion from matching bytes alone. Adapter verifies exact operation.
    const proof=io.provider.verify(i,row.preflight),o=io.observe(i);
    const src=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.drive:o?.git,dst=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.git:o?.drive;
-   if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(proof.receiptSha256)||!eq(src,from)||!dst||dst.verified!==true||dst.state!=="PRESENT"||dst.path!==i.path||dst.profile!==i.profile||dst.contentSha256!==from.contentSha256||!eq(proof.destination,dst)||!saved(io.verifyPreserved(i)))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+   const {receiptSha256,...proofBody}=proof||{},w=io.verifyPreserved(i);
+   if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(receiptSha256)||receiptSha256!==io.digest(C(proofBody))||!eq(src,from)||!dst||dst.verified!==true||dst.state!=="PRESENT"||dst.path!==i.path||dst.profile!==i.profile||dst.contentSha256!==from.contentSha256||!eq(proof.destination,dst)||!saved(w)||!eq(w,row.preservation))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
    persist({...row,phase:"READBACK",proof,baselineCandidate:{verified:true,driveId:o.drive.id,driveVersion:o.drive.version,path:i.path,profile:i.profile,contentSha256:dst.contentSha256,gitBlob:o.git.blob}});
    return out("AUTHOR_TRANSACTION_READBACK_RECORDED");
   }
@@ -240,7 +257,7 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
    const plan=io.provider.preflight(i);if(!plan||plan.operationKey!==key||plan.capability!==cap||!H(plan.sha256)||!eq(plan.expectedDestination,to)||!live()||!same(io.observe(i)))return hold();
    persist({...row,phase:"PREPARED",preservation:w,preflight:plan});return out("AUTHOR_TRANSACTION_PREPARED");
   }
-  const w=io.verifyPreserved(i),plan=io.provider.preflight(i);
+  const w=io.verifyPreserved(i),plan=io.provider.preflight(i,row.preflight);
   if(!saved(w)||!eq(w,row.preservation)||!eq(plan,row.preflight)||!live()||!same(io.observe(i)))return hold();
   // In production, Git CAS must be real expected-head CAS, not merely a
   // non-force fast-forward; no public blob creation in preflight.
@@ -273,7 +290,7 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
    if(row.phase!=="READBACK")continue;
    const i=row.intent,b=row.baselineCandidate,p=row.proof,r=qs.loadKeys([k])?.state.rows[k],candidate=c.rows[k],rc=io.digest(C(["AUTHOR_TRANSACTION_PHASE",i?.key||null,"READBACK"]));
    const {key,...body}=i||{};
-   if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!eq(a.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
+   if(!i||!H(key)||key!==io.digest(C(body))||i.rowKey!==k||i.binding!==c.binding||i.policyPin!==c.policyPin||i.scopeSeal!==grant.seal||i.writerId!==grant.writerId||i.repository!=="Secileya/Novel"||i.ref!=="main"||!r||r.path!==i.path||r.scopeReviewRequired||r.identityReviewRequired||!candidate||!eq(candidate,r.candidate)||candidate.profile!==i.profile||candidate.kind!=="COMPARE_PINNED_BYTES"||r.fingerprint!==io.digest(C([c.policyPin,candidate]))||!a.state.receipts[rc]||!eq(a.state.receipts[rc],row)||!p?.verified||p.operationKey!==key||!H(p.receiptSha256)||!b?.verified||b.path!==i.path||b.profile!==i.profile){held++;continue;}
    const scope=v6WorkspaceDispatchRoute(S,io,c,{...r,candidate:{...candidate,profile:i.profile},lastObservation:{action:i.action}},grant);
    if(!scope.scopeMatched||scope.route!==i.route){held++;continue;}
    const d=i.route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:p.destination,g=i.route==="MAIN_GIT_WRITE_CANDIDATE"?p.destination:i.git;
