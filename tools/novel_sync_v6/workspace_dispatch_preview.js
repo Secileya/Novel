@@ -524,9 +524,39 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
 }
 // Read-only latch used by the ordinary equality and identity passes. Never
 // let a fresh census erase the baseline while a dispatched operation is open.
-function v6WorkspaceAuthorOutstanding(S,io){
- const s=S.build(io,"v6_workspace_author_writer").load()?.state;
- return new Set(Object.entries(s?.rows||{}).filter(([k,r])=>!["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(r.phase)).map(([k])=>k));
+function v6WorkspaceAuthorOutstandingRows(rows,keys=null){
+ return new Set(Object.entries(rows||{}).filter(([k,r])=>(keys===null||keys.has(k))&&!["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(r.phase)).map(([k])=>k));
+}
+// The ordinary and identity queue can only act on their due row keys.
+// Read all relevant author shards, including unknown phases, but not
+// unrelated historical receipts. Caller holds the same writer lock.
+function v6WorkspaceAuthorOutstanding(S,io,keys=null){
+ const store=S.build(io,"v6_workspace_author_writer");
+ if(keys===null)return v6WorkspaceAuthorOutstandingRows(store.load()?.state.rows);
+ if(!Array.isArray(keys)||keys.some(k=>typeof k!=="string"||!/^[a-f0-9]{64}$/.test(k)))throw Error("WORKSPACE_AUTHOR_LATCH_KEYS");
+ const wanted=new Set(keys);
+ if(!wanted.size)return new Set();
+ return store.withPinnedManifest(()=>v6WorkspaceAuthorOutstandingRows(store.loadKeys([...wanted])?.state.rows,wanted));
+}
+function testV6WorkspaceOutstandingCapacity(S){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},heads=new Map(),objects=new Map(),seen=[];
+ let seq=0;const io={digest,lock:f=>f(),head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{const id="j"+(++seq);objects.set(id,v);return id;},get:k=>{seen.push(k);return objects.get(k);}};
+ const scope="v6_workspace_author_writer",store=S.build(io,scope),keys=["a","b","c","d","e","f"].map(x=>x.repeat(64)),rows={};
+ for(let j=0;j<4096;j++)rows["history"+j]={phase:"PROMOTED"};
+ const phases=["PENDING","PREPARED","READBACK","ADMITTED","CANCELLED_UNSENT","FUTURE_UNKNOWN_PHASE"];
+ keys.forEach((k,j)=>rows[k]={phase:phases[j]});
+ store.transaction(null,()=>({schema:1,scope,revision:0,rows,receipts:{}}));
+ const original=store.load(),full=v6WorkspaceAuthorOutstanding(S,io);
+ seen.length=0;
+ ok("empty due queue reads no author history",v6WorkspaceAuthorOutstanding(S,io,[]).size===0&&seen.length===0);
+ ok("one due key reads only manifest and one shard, preserving pending latch",v6WorkspaceAuthorOutstanding(S,io,[keys[0]]).has(keys[0])&&seen.length===2);
+ ok("selected latch matches full journal for all phases including unknown",keys.every(k=>v6WorkspaceAuthorOutstanding(S,io,[k]).has(k)===full.has(k)));
+ ok("irrelevant selected-shard rows do not escape requested latch set",v6WorkspaceAuthorOutstanding(S,io,[keys[0]]).size===1);
+ const ref=original.manifest.shards.find(r=>JSON.parse(objects.get(r.id)).rows[keys[0]]);
+ const saved=objects.get(ref.id);objects.set(ref.id,"tampered");
+ ok("corrupt relevant pending shard fails closed",fails(()=>v6WorkspaceAuthorOutstanding(S,io,[keys[0]])));objects.set(ref.id,saved);
+ ok("malformed key cannot create an unlatched queue",fails(()=>v6WorkspaceAuthorOutstanding(S,io,["bad"])));
+ return a;
 }
 
 /* Separate owner release evidence; a scope grant is never enough. This
@@ -599,7 +629,7 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
   // reset the history if root/owner/folder changes.
   const backingPin=io.digest(C([v.writerId,v.rootId,v.folderId]));
   if(st&&(st.binding!==c.binding||st.backingPin!==backingPin))return out("WORKSPACE_PRIVATE_HOLD_ARCHIVE_REVIEW");
-  const author=S.build(io,"v6_workspace_author_writer").load(),outstanding=v6WorkspaceAuthorOutstanding(S,io),rows=q.state.rows,plans=p.state.rows;
+  const author=S.build(io,"v6_workspace_author_writer").load(),outstanding=v6WorkspaceAuthorOutstandingRows(author?.state.rows),rows=q.state.rows,plans=p.state.rows;
   let preserved=0,held=0,scanned=0;
   for(const r of Object.values(rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key))){
    if(scanned>=limit)break;

@@ -57,8 +57,9 @@ function runV6WorkspaceQueue(S,io,limit=2){
   const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
   if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{}),...(prior?.rootReplacement?{rootReplacement:prior.rootReplacement}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
   if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
-  const outstanding=io.isolatedGeneralFolder===true?new Set():v6WorkspaceAuthorOutstanding(S,io);
-  const jobs=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now&&!outstanding.has(x.key)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  const due=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now);
+  const outstanding=io.isolatedGeneralFolder===true?new Set():v6WorkspaceAuthorOutstanding(S,io,due.map(x=>x.key));
+  const jobs=due.filter(x=>!outstanding.has(x.key)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_QUEUE_IDLE",{counts:counts()});
   let processed=0,revision=prior.revision;
   for(const j of jobs){

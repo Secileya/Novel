@@ -19,8 +19,9 @@ function reviewV6WorkspaceIdentities(S,io,limit=2){
   if(!s||s.binding!==c.binding||s.policyPin!==c.policyPin||s.catalogRevision!==c.revision||s.catalogCommit!==c.gitCommit||s.catalogRoot!==c.gitRoot)return out("WORKSPACE_IDENTITY_QUEUE_REFRESH_REQUIRED");
   const now=io.now(),owners=v6WorkspaceIdentityOwners(s.rows);
   if(!Number.isSafeInteger(now)||now<0)throw Error("WORKSPACE_IDENTITY_TIME");
-  const outstanding=v6WorkspaceAuthorOutstanding(S,io);
-  const jobs=Object.values(s.rows).filter(r=>!outstanding.has(r.key)&&r.status==="IDENTITY_REVIEW"&&r.identityReviewRequired===true&&!r.scopeReviewRequired&&(!r.identityReviewEvidence||r.identityReviewEvidence.fingerprint!==r.fingerprint||r.identityReviewEvidence.status==="RETRY"&&r.nextAt<=now)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  const due=Object.values(s.rows).filter(r=>r.status==="IDENTITY_REVIEW"&&r.identityReviewRequired===true&&!r.scopeReviewRequired&&(!r.identityReviewEvidence||r.identityReviewEvidence.fingerprint!==r.fingerprint||r.identityReviewEvidence.status==="RETRY"&&r.nextAt<=now));
+  const outstanding=v6WorkspaceAuthorOutstanding(S,io,due.map(r=>r.key));
+  const jobs=due.filter(r=>!outstanding.has(r.key)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   let revision=s.revision,processed=0,approved=0,held=0,retry=0;
   for(const r of jobs){
    if(!current())return out("WORKSPACE_IDENTITY_PIN_CHANGED",{processed,approved,held,retry});
