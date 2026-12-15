@@ -17,7 +17,7 @@ node tools/novel_sync_v6/upgrade_isolated.cjs --apply <candidate-dir> <private-b
 node tools/novel_sync_v6/upgrade_isolated.cjs --rollback <candidate-dir> <private-backup-dir> --owner-confirms-paused-no-inflight-exclusive
 ```
 
---inspect 與 --plan 只 GET；--inspect 僅輸出本機 source/file-set/OwnerConsole SHA256，不輸出源碼或憑證。--plan：核對專案 ID、名稱、完整來源集合、舊源碼 pin、manifest 相容性；將完整原始來源及升級計畫寫入新建私人本機目錄並讀回。--apply 先核對備份與候選包的完整雜湊、兩次現行遠端讀回，再只 PUT 一次；失聯時先精確讀回，不自動重試或覆蓋第三種版本。回退只允許目前版本精確等於該計畫的新版本，不自動改動任何觸發器或 state。若返回 REVIEW/UNKNOWN/ADVANCED，保留資料並查明原因。操作後核對線上來源、安裝狀態、舊 checkpoint、配置、實際觸發器。新內建唯讀 novelV6WorkspaceOwnerStatus 顯示 layout、冷卻、初始化及 scenario cursor 安全摘要，無須保留舊手動診斷程式的活動副本。可在 Google Apps Script 編輯器由擁有者反覆執行同一個 novelV6WorkspaceOwnerW4Step 入口，使用合成資料、隔離 validation refs、持久續跑及安全狀態記錄。遇 REVIEW／UNCERTAIN 或 quota 停止診斷，不清除 checkpoint。十一個 scenario（原八項加統一literal queue、private preview及scoped pair witness）完成不自動判 W4 通過，仍需獨立收據與其他真實驗收；不自動切換正式服務。
+--inspect 與 --plan 只 GET；--inspect 僅輸出本機 source/file-set/OwnerConsole SHA256，不輸出源碼或憑證。--plan：核對專案 ID、名稱、完整來源集合、舊源碼 pin、manifest 相容性；將完整原始來源及升級計畫寫入新建私人本機目錄並讀回。--apply 先核對備份與候選包的完整雜湊、兩次現行遠端讀回，再只 PUT 一次；失聯時先精確讀回，不自動重試或覆蓋第三種版本。回退只允許目前版本精確等於該計畫的新版本，不自動改動任何觸發器或 state。若返回 REVIEW/UNKNOWN/ADVANCED，保留資料並查明原因。操作後核對線上來源、安裝狀態、舊 checkpoint、配置、實際觸發器。新內建唯讀 novelV6WorkspaceOwnerStatus 顯示 layout、冷卻、初始化及 scenario cursor 安全摘要，無須保留舊手動診斷程式的活動副本。可在 Google Apps Script 編輯器由擁有者反覆執行同一個 novelV6WorkspaceOwnerW4Step 入口，使用合成資料、隔離 validation refs、持久續跑及安全狀態記錄。遇 REVIEW／UNCERTAIN 或 quota 停止診斷，不清除 checkpoint。十二個 scenario（原八項加統一literal queue、private preview、scoped pair及W4A author witness）完成不自動判 W4 通過，仍需獨立收據與其他真實驗收；不自動切換正式服務。
 
 Google 官方 API: https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent ，https://developers.google.com/apps-script/api/reference/rest/v1/projects/getContent 。同一專案更新不是重裝，但真正的 OAuth、GAS 及回退結果仍需實測。
 ## 選用的私人遠端執行（程式已實作，尚未連線／部署）
@@ -59,3 +59,4 @@ node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve <private-scope-file
 舊9項完成cursor可續第10項；原始literal已有8個queue但不足5個preview時，同一owner入口可補做獨立W4R；已有兩者完整的同次驗證直接記錄第9、10項，避免重跑。已存在W4R但其preview不全時保留缺證，不重置或無限產生新fixture。
 
 第11項 `UNIFIED_LITERAL_PAIR` 使用原始已完成合成literal，不重置或改稿。完整列舉封閉Drive測試樹及Git固定驗證ref的`小說/測試`整個子樹（或確實不存在）；在同一生產配對planner與route resolver內使用明確隔離scope，兩次觀測比對、私有immutable receipt讀回。其他MyDrive及Git路徑不列入此scope，並非全域inventory；獨立結果無法通過正式pair publisher。若有額外child、截斷、共享或版本改變，hold。
+第12項 `UNIFIED_LITERAL_AUTHOR` 固定W4A新合成fixture，原有兩組literal原件與私有journal不動。實際新版queue/preview後用獨立isolated admission、同一author durable transaction state machine及原生證據/私有版本保全；只做D2G CREATE，PENDING後真實isolated Git non-force fast-forward，獨立operation/tree delta讀回、隔離queue baseline marker與共享journal PROMOTED；未實證main GraphQL CAS、正式admission/promotion或G2D新版transaction。未知PENDING不重送。owner cursor自動續接，未新增trigger或正式grant。

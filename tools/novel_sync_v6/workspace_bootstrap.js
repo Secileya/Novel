@@ -230,6 +230,7 @@ function testV6WorkspaceBootstrap(){
  ok("unknown old mutation prevents recovery and invalidates live context",!ctx.current()&&fails(()=>v6WorkspaceFixtureContext(read,hash,"writer",true))&&fails(step));
  put(ctx0.keys.acceptance,{stage:12,pending:null,completed:Array(12).fill({})});put(ctx0.keys.witness,{receipts:Array(8).fill({preview:{}})});
  ok("complete old coverage cannot create another recovery",fails(()=>v6WorkspaceFixtureContext(read,hash,"writer",true)));
+ const ac=v6WorkspaceFixtureContext(read,hash,"writer","AUTHOR");ok("author fixture uses distinct synthetic name and private namespace without touching completed original",ac.request.runId.startsWith("w4a-")&&ac.request.runId!==ctx.request.runId&&ac.keys.state!==ctx.keys.state&&ac.current());
  return tests;
 }
 

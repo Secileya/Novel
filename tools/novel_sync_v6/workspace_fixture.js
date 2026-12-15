@@ -249,7 +249,7 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
  const storage={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{gate();const n=namespace(k);if(!n)throw Error("W4_LITERAL_AUTHOR_NAMESPACE");return st.head(n);},setHead:(k,v)=>{gate();const n=namespace(k);if(!n)throw Error("W4_LITERAL_AUTHOR_NAMESPACE");st.setHead(n,v);},put:(k,v)=>{gate();const n=namespace(k);if(!n)throw Error("W4_LITERAL_AUTHOR_NAMESPACE");return st.put(n,v);},get:k=>{gate();return st.get(k);}};
  function observe(){
   gate();const o=io.observe(),d=o?.d,g=o?.g;
-  if(!d||!g||d.state!=="PRESENT"||d.id!==initial.documentId||d.parentId!==initial.parentId||d.version!==initial.initialVersion||d.contentSha256!==initial.initialSha256||!sha(g.commit)||[d,g].some(x=>x.verified!==true||x.path!==sp.path||x.profile!==sp.profile||!["PRESENT","ABSENT"].includes(x.state)||x.state==="PRESENT"&&(!x.bytes||!io.allowedDigest(x.contentSha256)||io.digestBytes(x.bytes)!==x.contentSha256)))throw Error("W4_LITERAL_AUTHOR_OBSERVATION");
+  if(!d||!g||d.state!=="PRESENT"||d.id!==initial.documentId||d.parentId!==initial.parentId||!sha(g.commit)||[d,g].some(x=>x.verified!==true||x.path!==sp.path||x.profile!==sp.profile||!["PRESENT","ABSENT"].includes(x.state)||x.state==="PRESENT"&&(!x.bytes||!io.allowedDigest(x.contentSha256)||io.digestBytes(x.bytes)!==x.contentSha256)))throw Error("W4_LITERAL_AUTHOR_OBSERVATION");
   return o;
  }
  const as=S.build(storage,A),row=as.loadKeys([key])?.state.rows[key]||null,journal=buildV6WorkspaceAuthorTransactionJournal(S,{...storage,current:io.current},binding,policyPin);
@@ -261,7 +261,7 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
   return {...storage,now:io.now,catalog:()=>c,catalogManifestPin:x=>x===c?hash(c):null,current,readApproved:current,observe:(x,r)=>{if(x!==c||!eq(r,candidate))throw Error("W4_LITERAL_AUTHOR_CANDIDATE");return observe();},digestBytes:io.digestBytes,classify:()=>({code:"W4_LITERAL_AUTHOR_REVIEW",retry:false}),scopeGrant:()=>null,scopeCurrent:()=>false};
  }
  if(!row){
-  const o=observe();if(o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit)return out("W4_LITERAL_AUTHOR_INITIAL_REVIEW");
+  const o=observe();if(o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit||o.d.version!==initial.initialVersion||o.d.contentSha256!==initial.initialSha256)return out("W4_LITERAL_AUTHOR_INITIAL_REVIEW");
   const qio=queueIO(o),r=io.meter.measure("QUEUE",()=>runV6WorkspaceQueue(S,qio,1)),qr=S.build(storage,Q).loadKeys([key])?.state.rows[key];
   if(r.status==="WORKSPACE_QUEUE_RECONCILED"||!qr?.lastObservation)return out("W4_LITERAL_AUTHOR_QUEUE_PROGRESS",{step:r.status});
   if(qr.status!=="ACTION_CANDIDATE"||qr.lastObservation.action!=="D2G_CREATE_CANDIDATE"||!eq(qr.lastObservation.drive,clean(o.d))||!eq(qr.lastObservation.git,clean(o.g)))return out("W4_LITERAL_AUTHOR_QUEUE_REVIEW");
@@ -277,7 +277,9 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
  function preflight(j,prior){
   if(!currentIntent(j)||!eq(j,i))return null;const o=observe();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git)||!writer.supportsAtomicCAS(op))return null;
   const body={operationKey:i.key,capability:cap,expectedDestination:i.git,sourceSha256:i.drive.contentSha256,expectedBlob:io.gitWriter.git.gitBlob(o.d.bytes),byteLength:o.d.bytes.length},p={...body,sha256:hash(body)};
-  return prior&&!eq(p,prior)?null:p;
+  if(prior&&!eq(p,prior))return null;
+  if(journal.read(key)?.phase==="PREPARED")io.reserve();
+  return p;
  }
  function verify(j,p){
   if(!currentIntent(j)||!eq(j,i)||!checkedProof(p))return null;const o=observe(),g=clean(o.g);if(!eq(clean(o.d),i.drive)||g.blob!==p.expectedBlob||o.g.bytes?.length!==p.byteLength)return null;
@@ -286,12 +288,13 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
  }
  function dispatch(j,p){
   if(!eq(j,i)||!checkedProof(p)||!eq(preflight(j,p),p)||journal.read(key)?.phase!=="PENDING")throw Error("W4_LITERAL_AUTHOR_PENDING_REQUIRED");
-  const o=observe();io.reserve();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git)||!currentIntent(i))throw Error("W4_LITERAL_AUTHOR_DISPATCH_CHANGED");
+  const o=observe();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git)||!currentIntent(i))throw Error("W4_LITERAL_AUTHOR_DISPATCH_CHANGED");
   writer.dispatch(op,o.d.bytes);
  }
  if(row.phase==="ADMITTED"){
-  const o=observe(),w=io.nativeWitness(sp,o.d);
-  if(!w?.verified)return out("W4_LITERAL_AUTHOR_NATIVE_PREPARATION",{step:io.prepareNative(o.d).status});
+  const o=observe();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git))return out("W4_LITERAL_AUTHOR_PREPARATION_CHANGED_REVIEW");
+  const w=io.prepareNative(o.d);
+  if(w?.status!=="WORKSPACE_FIXTURE_READY_TO_EXCHANGE")return out("W4_LITERAL_AUTHOR_NATIVE_PREPARATION",{step:w?.status});
  }
  if(["ADMITTED","PREPARED","PENDING"].includes(row.phase)){
   return journal.lock(()=>{
@@ -323,5 +326,7 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
   return out("W4_LITERAL_AUTHOR_PROMOTION_RECORDED",{phase:"PROMOTED"});
  }
  if(!eq(row.promotion,marker)||!eq(qr?.baseline,baseline)||!eq(qr?.authorPromotion,marker))return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
+ const preserved=storage.lock(()=>{const versions=createV6WorkspacePrivateVersions(S,io.privateIO,io.privateBinding,{get:k=>as.loadKeys([k])?.state.receipts[k]||null,put:()=>{throw Error("W4_LITERAL_AUTHOR_TERMINAL_WRITE");}}),p=createV6WorkspaceAuthorPreservation(S,{current:currentIntent,digest:io.digest,verifyArchivedNative:j=>io.nativeWitness(sp,j.drive)},versions);return p.verifyPreserved(i);});
+ if(!eq(preserved,row.preservation))return out("W4_LITERAL_AUTHOR_PRESERVATION_REVIEW");
  return out("W4_LITERAL_AUTHOR_WITNESS_VERIFIED",{phase:"PROMOTED",isolatedCapability:cap,phases:["PREPARED","PENDING","READBACK","PROMOTED"],productionPromotionVerified:false});
 }
