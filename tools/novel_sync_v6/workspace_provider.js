@@ -358,6 +358,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceW5GitStep(NovelV5Store));
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceProjectObservation(NovelV5Store));
+ out.push(...testV6WorkspaceOwnerObserver(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -1449,6 +1450,104 @@ function testV6WorkspaceProjectObservation(S){
  for(const m of ["foreign","source","loop","malformed","terminal","missing","error"]){mode=m;ok("reject "+m,fails(run));}
  mode="revoke";ok("mid-request revocation holds",fails(run));enabled=true;
  mode="expire";ok("overall 120 second bound",fails(run));
+ return out;
+}
+
+
+// The principal probe must execute in the actual project and principal.
+// It never exposes property values or asserts that a pending queue is safe.
+function v6WorkspacePrincipalObservation(S,io,writer,challenge){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),started=io.now();
+ if(!id(writer)||!H(challenge)||io.writerId()!==writer||io.current()!==true||!Number.isSafeInteger(started)||started<0)return null;
+ return io.lock(()=>{
+  if(io.current()!==true||io.writerId()!==writer)return null;
+  const email=io.principal();if(typeof email!=="string"||!email.trim()||!email.includes("@"))return null;
+  const principalSha256=io.digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email.trim().toLowerCase()]));
+  function snapshot(){
+   const triggers=io.triggers();
+   if(!Array.isArray(triggers)||triggers.length>128||triggers.some(t=>!id(t?.id)||typeof t.handler!=="string"||!t.handler||typeof t.clock!=="boolean")||new Set(triggers.map(t=>t.id)).size!==triggers.length)throw Error("WORKSPACE_PRINCIPAL_TRIGGERS");
+   const script=io.scriptProperties(),user=io.userProperties();
+   if(!script||!user||Array.isArray(script)||Array.isArray(user)||[script,user].some(x=>typeof x!=="object"||Object.values(x).some(v=>typeof v!=="string")))throw Error("WORKSPACE_PRINCIPAL_STATE");
+   return {triggers:triggers.map(t=>({id:t.id,handler:t.handler,clock:t.clock})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),scriptPropertiesSha256:io.digest(C(script)),userPropertiesSha256:io.digest(C(user))};
+  }
+  const a=snapshot(),b=snapshot(),observedAt=io.now();
+  if(C(a)!==C(b)||io.principal()!==email||io.writerId()!==writer||io.current()!==true||!Number.isSafeInteger(observedAt)||observedAt<started||observedAt-started>120000)return null;
+  const body={schema:1,kind:"WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1",writerId:writer,principalSha256,challenge,startedAt:started,observedAt,...a};
+  return {...body,seal:io.digest(C(body)),coverage:"CURRENT_PROJECT_AND_PRINCIPAL_ONLY",pendingPreservation:"NOT_OBSERVED",releaseAuthorized:false};
+ });
+}
+// No installation, no trigger mutation and no OAuth scope expansion. If
+// identity is unavailable under the granted account scopes this returns null.
+function novelV6WorkspacePrincipalObservation_(challenge){
+ const S=NovelV5Store,writer=ScriptApp.getScriptId(),p=PropertiesService.getScriptProperties(),u=PropertiesService.getUserProperties(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ try{return v6WorkspacePrincipalObservation(S,{writerId:()=>ScriptApp.getScriptId(),now:()=>Date.now(),current:()=>true,digest,principal:()=>Session.getEffectiveUser().getEmail(),triggers:()=>v6RuntimeClockTriggers66(),scriptProperties:()=>p.getProperties(),userProperties:()=>u.getProperties(),lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))return null;try{return fn();}finally{l.releaseLock();}}},writer,challenge);}catch(_){return null;}
+}
+// Compose independent raw observations for a finite, owner-approved roster.
+// readPrincipal must be a trusted live provider, not an arbitrary uploaded
+// assertion; inspectPreservation must independently read the actual legacy
+// queue, original versions and backup. No generic fallback to flags.
+function createV6WorkspaceWriterObserver(S,io,scope){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),eq=(a,b)=>C(a)===C(b),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
+ const scopePin=C(scope);
+ function observe(registry){
+  const start=io.now(),{seal,...body}=scope||{},current=()=>io.current()===true&&C(scope)===scopePin&&io.scopeCurrent(scope)===true;
+  if(!current()||!H(seal)||seal!==io.digest(C(body))||scope.schema!==1||scope.kind!=="WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1"||scope.ownerApproved!==true||scope.registrySeal!==registry?.seal||scope.writerId!==registry.writerId||!Array.isArray(scope.projects)||!Array.isArray(registry.legacy)||scope.projects.length!==registry.legacy.length+1)return null;
+  const ids=[registry.writerId,...registry.legacy.map(x=>x.writerId)],sorted=a=>a.slice().sort();
+  if(!eq(sorted(ids),sorted(scope.projects.map(x=>x.writerId)))||new Set(ids).size!==ids.length||scope.projects.some(x=>!id(x.writerId)||!Array.isArray(x.principals)||!x.principals.length||x.principals.length>32||x.principals.some(p=>!H(p))||new Set(x.principals).size!==x.principals.length))return null;
+  const challenge=io.challenge();if(!H(challenge)||!Number.isSafeInteger(start)||start<0)return null;
+  const legacy=[],seen=[];
+  function proofSeal(r,extra){
+   if(!r||!H(r.seal))return false;const b={...r};delete b.seal;for(const k of extra)delete b[k];return r.seal===io.digest(C(b));
+  }
+  let activeWorkspaceWriters=0;
+  for(const p of scope.projects){
+   if(!current())return null;
+   const old=registry.legacy.find(x=>x.writerId===p.writerId),local=[];
+   for(const principal of p.principals){
+    const x=io.readPrincipal(p.writerId,principal,challenge),now=io.now();
+    if(!x||!proofSeal(x,["coverage","pendingPreservation","releaseAuthorized"])||x.schema!==1||x.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||x.coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY"||x.writerId!==p.writerId||x.principalSha256!==principal||x.challenge!==challenge||!fresh(x.startedAt,now)||!fresh(x.observedAt,now)||x.startedAt<start||x.observedAt<x.startedAt||!H(x.scriptPropertiesSha256)||!H(x.userPropertiesSha256)||!Array.isArray(x.triggers)||x.triggers.some(t=>!id(t.id)||typeof t.handler!=="string"||typeof t.clock!=="boolean")||new Set(x.triggers.map(t=>t.id)).size!==x.triggers.length)return null;
+    local.push(x);seen.push(x.observedAt);
+   }
+   if(new Set(local.map(x=>x.scriptPropertiesSha256)).size!==1)return null;
+   const triggers=local.flatMap(x=>x.triggers);
+   if(new Set(triggers.map(x=>x.id)).size!==triggers.length)return null;
+   if(!old){
+    if(registry.triggerId===null?triggers.length!==0:triggers.length!==1||triggers[0].id!==registry.triggerId||triggers[0].handler!=="novelV6RuntimeTick"||triggers[0].clock!==true)return null;
+    activeWorkspaceWriters=triggers.length;continue;
+   }
+   if(triggers.length)return null;
+   // REST observation runs after the local probe; that probe must itself
+   // finish, and any other delayed/running/unknown invocation is a hold.
+   const remote=io.readProject(p.writerId),now=io.now();
+   if(!remote||!proofSeal(remote,["triggerCoverage","principalCoverage","pendingPreservation","releaseAuthorized"])||remote.kind!=="WORKSPACE_REST_PROJECT_OBSERVATION_V1"||remote.writerId!==p.writerId||remote.sourceSha256!==old.stoppedSourceSha256||remote.processReadPasses!==2||remote.versionedDeployments!==0||remote.entryPoints!==0||remote.nonterminalProcesses!==0||!fresh(remote.startedAt,now)||!fresh(remote.observedAt,now)||remote.startedAt<Math.max(...local.map(x=>x.observedAt))||remote.observedAt<remote.startedAt)return null;
+   const state=io.inspectPreservation(p.writerId,old,remote,local),end=io.now();
+   if(!state||state.verified!==true||state.writerId!==p.writerId||state.sourceSha256!==remote.sourceSha256||state.stateSha256!==old.stoppedStateSha256||state.scriptPropertiesSha256!==local[0].scriptPropertiesSha256||!eq(state.principalSeals,local.map(x=>x.seal))||state.sourceBackupVerified!==true||state.paused!==true||state.autoResume!==false||state.pendingUnpreserved!==0||!H(state.preservationSha256)||!fresh(state.observedAt,end)||state.observedAt<remote.observedAt)return null;
+   seen.push(remote.observedAt,state.observedAt);
+   legacy.push({writerId:p.writerId,observationSource:"INDEPENDENT_PROJECT_AND_EXECUTION_READBACK",observedAt:Math.min(remote.observedAt,state.observedAt,...local.map(x=>x.observedAt)),sourceSha256:remote.sourceSha256,stateSha256:state.stateSha256,reviewedHandlers:old.handlers.slice(),allPrincipalsEnumerated:true,activeTriggers:[],inflight:0,pendingUnpreserved:0,paused:true,autoResume:false});
+  }
+  const end=io.now();
+  if(!current()||!fresh(start,end)||seen.some(t=>!fresh(t,end)))return null;
+  return {registrySeal:registry.seal,allPrincipalsEnumerated:true,allProjectsEnumerated:true,activeWorkspaceWriters,observedAt:end,legacy};
+ }
+ return {observeWriters:registry=>{try{return observe(registry);}catch(e){if(e?.v5Deferred)throw e;return null;}}};
+}
+function testV6WorkspaceOwnerObserver(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1","owner@example.invalid"]));
+ let now=1000,active=true,email="owner@example.invalid",triggers=[],secret="private fixture token",drift=false,calls=0,writer="old";
+ const localIO={now:()=>now,current:()=>active,writerId:()=>writer,digest,principal:()=>email,triggers:()=>triggers,scriptProperties:()=>({secret:drift?String(++calls):secret}),userProperties:()=>({private:"fixture"}),lock:fn=>fn()};
+ const probe=()=>v6WorkspacePrincipalObservation(S,localIO,writer,H);
+ let v=probe();ok("actual local property hashes, principal and trigger snapshot no raw secret",v.principalSha256===principal&&v.coverage==="CURRENT_PROJECT_AND_PRINCIPAL_ONLY"&&!C(v).includes(secret)&&v.pendingPreservation==="NOT_OBSERVED"&&v.releaseAuthorized===false);
+ drift=true;ok("concurrent property drift rejected",!probe());drift=false;email="";ok("unavailable effective identity cannot be substituted",!probe());email="owner@example.invalid";
+ triggers=[{id:"t",handler:"unknownHandler",clock:true}];ok("unlisted local trigger captured",probe().triggers.length===1);triggers=[];
+ const registry={writerId:"new",seal:H,triggerId:null,legacy:[{writerId:"old",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["syncQuick"]}]},sb={schema:1,kind:"WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1",ownerApproved:true,registrySeal:H,writerId:"new",projects:[{writerId:"new",principals:[principal]},{writerId:"old",principals:[principal]}]},scope={...sb,seal:digest(C(sb))};
+ let mode="";
+ const io={digest,now:()=>now,current:()=>active,scopeCurrent:()=>active,challenge:()=>H,readPrincipal:(w,p,ch)=>{writer=w;if(mode==="missing"&&w==="old")return null;triggers=mode==="trigger"&&w==="old"?[{id:"t",handler:"other",clock:true}]:[];return v6WorkspacePrincipalObservation(S,localIO,w,ch);},readProject:w=>{const body={schema:1,kind:"WORKSPACE_REST_PROJECT_OBSERVATION_V1",writerId:w,startedAt:now,observedAt:now,sourceSha256:mode==="source"?"b".repeat(64):H,deploymentSha256:H,versionedDeployments:mode==="deployment"?1:0,entryPoints:0,nonterminalProcesses:mode==="process"?1:0,processReadPasses:2};return {...body,seal:digest(C(body)),triggerCoverage:"NOT_OBSERVED",principalCoverage:"NOT_OBSERVED",pendingPreservation:"NOT_OBSERVED",releaseAuthorized:false};},inspectPreservation:(w,p,r,l)=>mode==="preservation"?null:{verified:true,writerId:w,sourceSha256:r.sourceSha256,stateSha256:H,scriptPropertiesSha256:l[0].scriptPropertiesSha256,principalSeals:l.map(x=>x.seal),sourceBackupVerified:true,paused:true,autoResume:false,pendingUnpreserved:mode==="pending"?1:0,preservationSha256:H,observedAt:now}};
+ const obs=createV6WorkspaceWriterObserver(S,io,scope),check=()=>obs.observeWriters(registry);
+ ok("complete independently provided fixture inputs compose exact stopped roster",check()?.legacy.length===1&&check()?.activeWorkspaceWriters===0);
+ for(const m of ["missing","trigger","source","deployment","process","preservation","pending"]){mode=m;ok("missing or unsafe "+m+" fails closed",!check());}mode="";
+ ok("local-only evidence cannot substitute REST",!createV6WorkspaceWriterObserver(S,{...io,readProject:()=>null},scope).observeWriters(registry));
+ const wrong={...sb,projects:[sb.projects[0]]};ok("approved roster must cover every known project",!createV6WorkspaceWriterObserver(S,io,{...wrong,seal:digest(C(wrong))}).observeWriters(registry));
+ active=false;ok("revoked scope holds",!check());
  return out;
 }
 
