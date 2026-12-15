@@ -1243,15 +1243,33 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
 }
 /* Exact read-only deployed script inspection. No OAuth expansion. */
 function v6WorkspaceReadbackScriptSource(S,io,writer,expected){
- const H=x=>/^[a-f0-9]{64}$/.test(x||""),C=S.canonical;
- if(!/^[A-Za-z0-9_-]{1,180}$/.test(writer||"")||!expected||!H(expected.codeSha256)||!H(expected.manifestSha256)||io.current()!==true)return null;
+ const H=x=>/^[a-f0-9]{64}$/.test(x||""),G=x=>/^[a-f0-9]{40}$/.test(x||""),C=S.canonical,names=["appsscript","Code1","Code2","Code3"];
+ if(!/^[A-Za-z0-9_-]{1,180}$/.test(writer||"")||!expected||!H(expected.codeSha256)||!H(expected.manifestSha256)||!H(expected.fileSetSha256)||!G(expected.sourceCommit)||io.current()!==true)return null;
  const x=io.getContent(writer);
- if(x?.scriptId!==writer||!Array.isArray(x.files)||x.files.length!==2)return null;
- const code=x.files.filter(f=>f.name==="Code"&&f.type==="SERVER_JS"),manifest=x.files.filter(f=>f.name==="appsscript"&&f.type==="JSON");
- if(code.length!==1||manifest.length!==1||typeof code[0].source!=="string"||typeof manifest[0].source!=="string"||code[0].source.length>8*1024*1024||manifest[0].source.length>65536)return null;
- const codeSha256=io.digest(code[0].source),manifestSha256=io.digest(C(JSON.parse(manifest[0].source)));
- if(codeSha256!==expected.codeSha256||manifestSha256!==expected.manifestSha256||io.current()!==true)return null;
- return {writerId:writer,codeSha256,manifestSha256,verified:true};
+ if(x?.scriptId!==writer||!Array.isArray(x.files)||x.files.length!==names.length)return null;
+ const by=new Map();
+ for(const f of x.files){
+  if(!f||!names.includes(f.name)||by.has(f.name)||typeof f.source!=="string"||!f.source.length)return null;
+  const type=f.name==="appsscript"?"json":"server_js";
+  // REST enum is uppercase; Drive import/export JSON uses lowercase.
+  if(f.type!==type&&f.type!==type.toUpperCase())return null;
+  if(f.source.length>(f.name==="appsscript"?65536:8*1024*1024))return null;
+  by.set(f.name,{name:f.name,type,source:f.source});
+ }
+ const files=names.map(n=>by.get(n)),bodies=[];
+ for(let i=1;i<=3;i++){
+  const p=files[i].source.indexOf("\n"),header=p<0?"":files[i].source.slice(0,p);
+  const m=/^\/\* GENERATED V6 isolated build, source ([a-f0-9]{40})\. Part ([1-3]) of 3\. Do not edit\. \*\/$/.exec(header);
+  if(!m||m[1]!==expected.sourceCommit||Number(m[2])!==i)return null;
+  bodies.push(files[i].source.slice(p+1));
+ }
+ const code="/* V6 isolated candidate. No credentials or installed trigger. */\n"+bodies.join("\n\n");
+ if(code.length>8*1024*1024)return null;
+ let manifest;try{manifest=JSON.parse(files[0].source);}catch(_){return null;}
+ if(manifest?.runtimeVersion!=="V8")return null;
+ const codeSha256=io.digest(code),manifestSha256=io.digest(C(manifest)),fileSetSha256=io.digest(JSON.stringify(files));
+ if(codeSha256!==expected.codeSha256||manifestSha256!==expected.manifestSha256||fileSetSha256!==expected.fileSetSha256||io.current()!==true)return null;
+ return {writerId:writer,codeSha256,manifestSha256,fileSetSha256,sourceCommit:expected.sourceCommit,verified:true};
 }
 function novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer){
  if(!observer||typeof observer.current!=="function"||typeof observer.token!=="function")return null;
@@ -1301,14 +1319,19 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  ok("another gate digest cannot be substituted",!v.verifyReleaseReceipt(gate,entries.W5_MIGRATION_READBACK.sha256,g));
  ok("release source drift blocked",!v.verifyReleaseReceipt(gate,p.sha256,{...g,sourceSha256:digest("other")}));
  live=false;ok("revoked release evidence read blocked",!verify());live=true;
- const manifest={runtimeVersion:"V8",oauthScopes:["private"]},code="function fixture(){}",expected={codeSha256:digest(code),manifestSha256:digest(C(manifest))};
- let files=[{name:"Code",type:"SERVER_JS",source:code},{name:"appsscript",type:"JSON",source:JSON.stringify(manifest)}],scriptId="writer";
+ const manifest={runtimeVersion:"V8",oauthScopes:["private"]},sourceCommit="a".repeat(40),bodies=["function fixture(){}","// part two","// part three"],code="/* V6 isolated candidate. No credentials or installed trigger. */\n"+bodies.join("\n\n"),packed=[{name:"appsscript",type:"json",source:JSON.stringify(manifest)},...bodies.map((s,i)=>({name:"Code"+(i+1),type:"server_js",source:"/* GENERATED V6 isolated build, source "+sourceCommit+". Part "+(i+1)+" of 3. Do not edit. */\n"+s}))],expected={codeSha256:digest(code),manifestSha256:digest(C(manifest)),fileSetSha256:digest(JSON.stringify(packed)),sourceCommit};
+ let files=packed.map(f=>({...f,type:f.type.toUpperCase()})).reverse(),scriptId="writer";
  const source=()=>v6WorkspaceReadbackScriptSource(S,{current:()=>live,digest,getContent:()=>({scriptId,files})},"writer",expected);
- ok("actual code plus normalized manifest readback",source()?.verified===true);
- files[0].source+=" ";ok("source byte drift blocked",!source());files[0].source=code;
+ ok("actual split Code1/2/3 plus normalized manifest readback",source()?.verified===true);
+ const saved=files[0].source;files[0].source+=" ";ok("source byte drift blocked",!source());files[0].source=saved;
+ files[0].source=saved.replace(sourceCommit,"b".repeat(40));ok("generated source commit header bound",!source());files[0].source=saved;
  files.push({name:"extra",type:"SERVER_JS",source:""});ok("extra executable rejected",!source());files.pop();
+ const originalName=files[0].name;files[0].name=files[1].name;ok("duplicate part rejected",!source());files[0].name=originalName;
  scriptId="other";ok("different script cannot pass",!source());scriptId="writer";
- files[1].source=JSON.stringify({...manifest,oauthScopes:["expanded"]});ok("manifest scope drift blocked",!source());
+ files=packed.map(f=>({...f}));ok("lowercase import representation normalizes identically",source()?.verified===true);
+ files[0].source=JSON.stringify({...manifest,oauthScopes:["expanded"]});ok("manifest scope drift blocked",!source());
+ files=packed.map(f=>({...f}));files[0].source=JSON.stringify(manifest,null,2);ok("manifest exact file set must match even when canonical manifest matches",!source());
+ files=[{name:"Code",type:"SERVER_JS",source:code},{name:"appsscript",type:"JSON",source:JSON.stringify(manifest)}];ok("monolithic legacy layout cannot pass current split package verification",!source());
  return out;
 }
 
@@ -1322,11 +1345,11 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
  function verify(g,preactivation=false){
   if(io.current()!==true||!g||!H(g.seal)||!H(g.sourceSha256))return null;
   const started=io.now(),registry=io.writerRegistry(),{seal,...body}=registry||{};
-  if(!Number.isSafeInteger(started)||started<0||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||(preactivation?registry.triggerId!==null:!id(registry.triggerId)))return null;
+  if(!Number.isSafeInteger(started)||started<0||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(registry.fileSetSha256)||!/^[a-f0-9]{40}$/.test(registry.sourceCommit||"")||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||(preactivation?registry.triggerId!==null:!id(registry.triggerId)))return null;
   // Source and manifest are read from the actual installed project, not
   // reconstructed from a candidate build or owner release document.
-  const source=io.readSource(g.writerId,{codeSha256:g.sourceSha256,manifestSha256:registry.manifestSha256});
-  if(source?.verified!==true||source.writerId!==g.writerId||source.codeSha256!==g.sourceSha256||source.manifestSha256!==registry.manifestSha256)return null;
+  const source=io.readSource(g.writerId,{codeSha256:g.sourceSha256,manifestSha256:registry.manifestSha256,fileSetSha256:registry.fileSetSha256,sourceCommit:registry.sourceCommit});
+  if(source?.verified!==true||source.writerId!==g.writerId||source.codeSha256!==g.sourceSha256||source.manifestSha256!==registry.manifestSha256||source.fileSetSha256!==registry.fileSetSha256||source.sourceCommit!==registry.sourceCommit)return null;
   const roster=io.localTriggers();
   if(!Array.isArray(roster)||(preactivation?roster.length!==0:roster.length!==1||roster[0].id!==registry.triggerId||roster[0].handler!=="novelV6RuntimeTick"||roster[0].clock!==true))return null;
   const observed=io.observeWriters(registry),now=io.now();
@@ -1504,8 +1527,8 @@ function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
 }
 function testV6WorkspaceLiveReleaseVerifier(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},g={seal:H,writerId:"new",sourceSha256:H,binding:H,workspaceRootId:"root"};
- const body={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"new",binding:H,workspaceRootId:"root",sourceSha256:H,manifestSha256:H,triggerId:"clock",legacy:[{writerId:"old1",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["syncQuick","syncHourly","syncNovelBothWays"]},{writerId:"old2",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["fullNovelSyncNow"]}]},registry={...body,seal:digest(C(body))};
- let now=1000000,active=true,roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}],source={verified:true,writerId:"new",codeSha256:H,manifestSha256:H},observed={registrySeal:registry.seal,allPrincipalsEnumerated:true,allProjectsEnumerated:true,activeWorkspaceWriters:1,observedAt:now,legacy:registry.legacy.map(x=>({writerId:x.writerId,observationSource:"INDEPENDENT_PROJECT_AND_EXECUTION_READBACK",observedAt:now,sourceSha256:H,stateSha256:H,reviewedHandlers:x.handlers,allPrincipalsEnumerated:true,activeTriggers:[],inflight:0,pendingUnpreserved:0,paused:true,autoResume:false}))};
+ const body={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"new",binding:H,workspaceRootId:"root",sourceSha256:H,manifestSha256:H,fileSetSha256:H,sourceCommit:"a".repeat(40),triggerId:"clock",legacy:[{writerId:"old1",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["syncQuick","syncHourly","syncNovelBothWays"]},{writerId:"old2",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["fullNovelSyncNow"]}]},registry={...body,seal:digest(C(body))};
+ let now=1000000,active=true,roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}],source={verified:true,writerId:"new",codeSha256:H,manifestSha256:H,fileSetSha256:H,sourceCommit:registry.sourceCommit},observed={registrySeal:registry.seal,allPrincipalsEnumerated:true,allProjectsEnumerated:true,activeWorkspaceWriters:1,observedAt:now,legacy:registry.legacy.map(x=>({writerId:x.writerId,observationSource:"INDEPENDENT_PROJECT_AND_EXECUTION_READBACK",observedAt:now,sourceSha256:H,stateSha256:H,reviewedHandlers:x.handlers,allPrincipalsEnumerated:true,activeTriggers:[],inflight:0,pendingUnpreserved:0,paused:true,autoResume:false}))};
  const io={current:()=>active,digest,now:()=>now,writerRegistry:()=>registry,localTriggers:()=>roster,readSource:()=>source,observeWriters:()=>observed},v=createV6WorkspaceLiveReleaseVerifier(S,io),check=()=>v.liveReleaseState(g);
  ok("separate current source, local trigger and independently observed legacy roster compose",check()?.fresh===true);
  observed.allPrincipalsEnumerated=false;ok("local trigger visibility is not global proof",!check());observed.allPrincipalsEnumerated=true;
@@ -1517,6 +1540,8 @@ function testV6WorkspaceLiveReleaseVerifier(S){
  observed.legacy.pop();ok("missing legacy writer blocks",!check());observed.legacy.push({writerId:"old2",observationSource:"INDEPENDENT_PROJECT_AND_EXECUTION_READBACK",observedAt:now,sourceSha256:H,stateSha256:H,reviewedHandlers:["fullNovelSyncNow"],allPrincipalsEnumerated:true,activeTriggers:[],inflight:0,pendingUnpreserved:0,paused:true,autoResume:false});
  roster.push({id:"extra",handler:"novelV6RuntimeTick",clock:true});ok("duplicate local trigger blocks",!check());roster.pop();
  source.codeSha256=digest("changed");ok("installed source change blocks",!check());source.codeSha256=H;
+ source.fileSetSha256=digest("changed parts");ok("installed part set drift blocks",!check());source.fileSetSha256=H;
+ source.sourceCommit="b".repeat(40);ok("installed generated source header drift blocks",!check());source.sourceCommit=registry.sourceCommit;
  observed.activeWorkspaceWriters=2;ok("second workspace writer blocks",!check());observed.activeWorkspaceWriters=1;
  // Emulate remote observation completing after the initial clock read.
  io.observeWriters=()=>{now+=50;observed.observedAt=now;for(const x of observed.legacy)x.observedAt=now;return observed;};
