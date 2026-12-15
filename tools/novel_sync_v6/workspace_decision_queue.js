@@ -154,6 +154,11 @@ function testV6WorkspaceDecisionQueue(S){
  const W="v6_workspace_author_writer",pending={phase:"PENDING",intent:{key:hash("prior operation"),rowKey:key(path)},productionWritesAuthorized:false,publicationAuthorized:false};S.build(f.io,W).transaction(null,()=>({schema:1,scope:W,revision:0,binding:f.cat.binding,policyPin:f.cat.policyPin,rows:{[key(path)]:pending},receipts:{}}));
  f.update("c",null);f.step();const readsBefore=f.reads;
  ok("pending author operation survives logical re-pair and blocks ordinary re-observation",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===readsBefore&&C(S.build(f.io,W).load().state.rows[key(path)])===C(pending)&&C(f.row().baseline)===C(originalBaseline));
+ // A completed extension changes the index pin, not the original ID or
+ // baseline. A prior unknown author response remains readback-only.
+ f.cat.logicalIndexPin=hash("logical-extension");f.cat.rows[key(path)].logicalOriginal={...logical,indexPin:f.cat.logicalIndexPin,previewRowSha256:hash("new preview row")};f.cat.revision++;f.step();
+ ok("logical extension pin rotation keeps baseline and unresolved pending transaction",C(f.row().baseline)===C(originalBaseline)&&C(S.build(f.io,W).load().state.rows[key(path)])===C(pending)&&!f.row().identityReviewRequired);
+ ok("logical extension never resends or ordinary rereads unknown pending transaction",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===readsBefore);
  delete f.cat.rows[key(path)];f.cat.revision++;f.step();ok("logical route withdrawal retains historical baseline and pending intent",f.row().status==="WITHDRAWN_KEEP_HISTORY"&&C(f.row().baseline)===C(originalBaseline)&&C(S.build(f.io,W).load().state.rows[key(path)])===C(pending));
  f=fixture();const grant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:f.cat.binding,workspaceRoot:f.cat.workspaceRoot};grant.seal=hash(C([grant.writerId,grant.mode,grant.binding,grant.workspaceRoot]));ok("explicit read-only grant pins root, never synthetic grant",v6WorkspaceQueueReadGrant(S,hash,"writer",f.cat,grant)&&!v6WorkspaceQueueReadGrant(S,hash,"writer",{...f.cat,binding:hash("other")},grant));
  return a;
