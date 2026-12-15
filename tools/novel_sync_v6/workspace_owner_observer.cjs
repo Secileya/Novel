@@ -547,6 +547,17 @@ function w5InputLocalJournal(root){
  function save(name,x){exclusiveRemoteFile(path.join(dir,name),x);if(process.platform!=="win32"){const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}
  return {intent:()=>read("w5-input.pending.json"),descriptor:()=>read("w5-input.descriptor.json"),saveIntent:x=>save("w5-input.pending.json",x),saveDescriptor:x=>save("w5-input.descriptor.json",x)};
 }
+// One canonical owner journal directory per operation, independent of
+// input/scope file paths or process. The CLI cannot choose a new latch.
+function w5InputOwnerJournal(scope,home=require("node:os").homedir()){
+ if(!w5InputCore.scope(S,digest,scope))throw Error("OBSERVER_W5_INPUT_SCOPE");
+ const base=path.join(home,".novel-v6-remote"),dir=path.join(base,"W5_INPUT_"+scope.operationSeal);
+ for(const p of [base,dir]){
+  try{fs.mkdirSync(p,{mode:0o700});}catch(e){if(e.code!=="EEXIST")throw e;}
+  w5InputLocalJournal(p);
+ }
+ return w5InputLocalJournal(dir);
+}
 async function w5InputTests(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}},D=b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),G=(t,b)=>crypto.createHash("sha1").update(t+" "+b.length+"\0").update(Buffer.from(b)).digest("hex");
  const baseline="a".repeat(40),tree="b".repeat(40),rawCommit=Buffer.from("tree "+tree+"\nparent "+baseline+"\nauthor A <a@example.invalid> 1 +0000\ncommitter A <a@example.invalid> 1 +0000\n\nprivate\n"),manifest=Buffer.from('{"schema":2}'),plan={baselineHead:baseline,candidateHead:G("commit",rawCommit),candidateTree:tree,manifestSha256:D(manifest)},key=digest(C(plan)),raw=JSON.stringify({schema:1,kind:"W5_PRIVATE_STAGE_INPUT_V1",plan,operationSeal:key,manifestBytes:manifest.length,manifestBase64:manifest.toString("base64"),candidateCommitBytes:rawCommit.length,candidateCommitSha256:D(rawCommit),candidateCommitBase64:rawCommit.toString("base64"),releaseAuthorized:false}),body={schema:1,kind:"W5_PRIVATE_INPUT_UPLOAD_SCOPE_V1",ownerApproved:true,writerId:"writer",rootId:"rootid",folderId:"private",operationSeal:key,inputSha256:digest(raw),inputBytes:Buffer.byteLength(raw)},scope={...body,seal:digest(C(body))};
@@ -590,11 +601,13 @@ async function w5InputTests(){
   f=fixture("revoke");await f.run();f.mode="revoke";ok("revocation during bytes read forbids descriptor",await fail(f.run)&&f.j.descriptor()===null&&f.posts===1);
   f=fixture("tamper");await f.run();f.bits[0]^=1;ok("changed same-length bytes cannot settle",(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&f.j.descriptor()===null);
   ok("altered approval or bytes rejected before network",await fail(()=>stageW5PrivateInput({...scope,ownerApproved:false},raw,f.io))&&await fail(()=>stageW5PrivateInput(scope,raw+" ",f.io)));
+  f=fixture("concurrent");const results=await Promise.allSettled([f.run(),f.run()]);ok("two concurrent callers sharing durable journal can send at most once",f.posts===1&&results.some(x=>x.status==="fulfilled")&&f.j.intent()?.state==="PENDING");
+  const home=path.join(root,"owner");fs.mkdirSync(home,{mode:0o700});const j1=w5InputOwnerJournal(scope,home),j2=w5InputOwnerJournal(scope,home);j1.saveIntent({test:"fixture"});ok("canonical owner operation latch survives alternate scope paths and restarts",C(j2.intent())===C({test:"fixture"})&&await fail(()=>j2.saveIntent({test:"second"})));
   return out;
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputTests,observePrincipal,principalTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length}));return;}
@@ -605,8 +618,8 @@ if(require.main===module)(async()=>{
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--stage-w5-input"){
-  if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-private-upload")throw Error("OBSERVER_W5_INPUT_USAGE");
-  const p=privatePath(scopePath,true),input=privatePath(extra[0],true),scopeRaw=fs.readFileSync(p,"utf8"),raw=fs.readFileSync(input,"utf8"),scope=JSON.parse(scopeRaw),journal=w5InputLocalJournal(outPath);
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-private-upload")throw Error("OBSERVER_W5_INPUT_USAGE");
+  const p=privatePath(scopePath,true),input=privatePath(outPath,true),scopeRaw=fs.readFileSync(p,"utf8"),raw=fs.readFileSync(input,"utf8"),scope=JSON.parse(scopeRaw),journal=w5InputOwnerJournal(scope);
   const result=await stageW5PrivateInput(scope,raw,{...journal,current:()=>fs.readFileSync(p,"utf8")===scopeRaw&&fs.readFileSync(input,"utf8")===raw,token:()=>process.env.NOVEL_V6_W5_PRIVATE_DRIVE_TOKEN,fetch});
   console.log(JSON.stringify(result));return;
  }
