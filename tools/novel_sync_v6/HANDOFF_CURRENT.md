@@ -15,6 +15,22 @@
 
 **唯一下一動作：** 作者暫不安裝中間版，完整需求及七閘門不降低。最新4446完整雙CI，第13項W4A同一原件D2G UPDATE／G2D UPDATE已接共享交易、queue/preview、原生requiredRevisionId、版本及response保全、promotion與wheel，非live。依本控制台收束矩陣逐項清除可提前修復的交付阻塞：優先核對並接合正式runtime/schedule/observer（目前runtime.gs明確拒絕unified mode）、其餘五lane實際隔離入口及必要24phase量測、歷史receipt與失聯/競爭安全、重負荷75/75至270/270分鐘miss；同時完成W3/W5可執行遷移/備份/回滾與W6家庭185行157區塊版本核對、canonical閱讀準備、W7一次部署前置。每批先對照既定退出條件，不新增無關驗收目標，不把已知可修缺陷留給作者；真正需要owner OAuth/執行/授權的驗收單獨記錄。正式main GraphQL CAS、production admission/promotion及W4–W7仍未過。保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。
 
+### 2026-12-16｜剩餘工程全貌：使用者交付鏈與具體缺口（現行收束清單）
+本次為作者明確要求的工程盤點，非新功能施工。重新釘 main `83678929edf9dd573f0d12ed36b32e66450a3a70`、dev `5f7765c76ddd7e02d6d198265b48b951abe6c0b2`，核對 CURRENT/AGENTS/共用讀寫契約、七工作包退出條件、最新4446雙CI與主要執行/授權/資料/測試原始碼。以下合併重複的歷史remaining，按可關閉的交付依賴管理；不是增加新工作包或硬閘門。**已掌握目前既定目標及已知剩餘工程的依賴圖；尚未完成全部70 build模組逐行審核、實際Drive完整盤點或live驗收，不能聲稱找出所有潛在bug。** 全模組批次掃描嘗試受工具呼叫上限阻擋；已完成主要關鍵路徑定向源碼查核，後續用可執行入口及完整情境檢查補證，不以反覆讀全庫代替施工。
+
+| 收束項目／原W | 已核到的現況及剩餘前置工程 | 關閉的可觀察條件 |
+|---|---|---|
+| C1 正式執行控制鏈 W1/W2/W4/W7（優先） | `runtime.gs:154–156,264–266,320`：unified config被拒絕、tick直接回OBSERVER_REQUIRED、schedule沿舊驗證；`workspace_coordinator.js:558` 有內部wheel但需observer。完成真正owner入口、受控配置/排程/停用/恢復、獨立七gate inspector、roster及receipt實際生成與讀回接合，保持目前硬停用直到授權成立 | 同一build由正式入口可按phase執行、錯誤scope拒絕、暫停/續跑/切換不繞七閘門；完整mock流程先通過、live另記 |
+| C2 統一同步的完整使用情境 W1/W2/W4 | `workspace_acceptance.js:350` 13項owner候選已含文字/新作/結構/清單/表格/圖片/folder DAG及unified queue/preview/pair/author/create/雙向update；`workspace_fixture.js:268` 其餘METADATA/DISCOVERY/READING/FOLDER/EXCEPTION明確NOT_COVERED。完成現行共用引擎與既有情境的接合、競爭/衝突/中斷/重跑/撤銷/索引/新作品整體回歸，重用已證場景，不再造平行引擎 | 13既有場景及未覆蓋功能有真實可執行隔離路徑、每項證據可讀回；無正式資料改動；實際W4後才標通過 |
+| C3 格式、原件及版本安全 W1/W3/W5 | `workspace_dispatch_preview.js:32` RAW G2D既有檔是RAW_REVERSE_HOLD；`workspace_provider.js:124,695,1197` 原始上傳bytes與rendered image分開、有圖原生writer目前hold；`workspace_provider.js:2411,2646` parent CAS未證。按API真實能力完成安全原子寫入或有證據的原件保全/原地邏輯入口，未知PENDING須保全、獨立證據及明確可恢復處置，不為測試造權限或假CAS | 常見可寫文件確實同步；不支援的格式有可讀原件、雙版本及可操作例外，原件/附件/可取得歷史無遺失；不能因不支援任意格式而整個系統永遠未完，也不能靜默遺漏 |
+| C4 有效排程、吞吐與積壓 W2/W4 | `audit_scheduler_capacity08.cjs` 與最新CI模型目標idle raw30/reading60、backlog raw60分鐘；重負荷75/75–270/270分鐘miss。完成剩餘lane/24phase遙測、release probe/定向checkpoint/metadata成本、增量優先與公平追趕、quota退避/每日預算；按已定目標測，不為單純縮短測試指標另立目標 | 已知可重現模型缺陷修復，既有目標可達的工作負荷與限制如實量化；真實W4量測、實際積壓追趕及服務配額驗證另列 |
+| C5 全域清冊、血緣及舊資料保全 W2/W3/W5 | 舊source census/RAW/native archive/bulk logical index已有候選；最新Drive證據僅基礎8 ZIP、增量83直接項、新工作區根24及家庭缺01/05；未遞迴備份恢復。完成實際可存取Drive分頁、共享/可見及來源ID/版本/目的地的差分盤點、備份/restore與獨立coverage；根目錄兩份已入庫Docs精確血緣去重；對未知/未授權保留私人 | 全範圍與排除可追溯；每實質來源有正確位置或有證據的例外；現有未同步新稿/原件/歷史/PENDING均可恢復，不能以空目錄或一層列表當完成 |
+| C6 兩端整治與遷移 W3/W5 | 最新固定main 5629 entries、5276文本全掃、277搬移、138引用修正、675歷史hold、本地14 CAS回滾已驗；`workspace_provider.js:3366` W5核心仍依賴phase gate及`publishExactCAS`外部注入，須接可執行遠端整樹交易/Drive原件保全、獨立讀回、活動導航/索引重建及保護後來新稿的回退；歷史固定件不要求缺鏈清零 | 部署前可重現正向/失聯/競爭/回退流程；W4後另授權實際遷移，重新釘main/Drive，核對兩端無未解釋差異 |
+| C7 canonical閱讀、家庭及AI端 W6（可並行） | `workspace_coordinator.js:230` 有paused唯讀入口，:257的正式衍生worker需observer；`family_generation.gs:273–275` 家庭生成需phase/observer，非已可獨立執行的正式流程。Git 29卷已驗、legacy Drive29冊全文相符、新工作區01/05未接；13個來源185行157區塊需批次比對版本、語義例外另核。完成正式閱讀接合、同輪全文合併稽核工具、canonical文件及索引、保存後讀回，禁止未授權自動合併Canon | 完整源及適用家庭文字/索引可實際閱讀，保留全部有效內容；ChatGPT和Gemini各自讀規則、讀全文、存到正確位置、更新及重讀成功才過W6 |
+| C8 一次部署及可操作的驗收控制 W4/W5/W6/W7 | `workspace_owner_observer.cjs:134` 遠端只白名單STATUS/W4_STEP；mailbox為有限owner私有本機橋，不是已接真實GAS或正式遷移/閱讀/啟用。現有103必需檔精確overlay/upgrade/rollback工具重用；補phase操作與只讀證據取得、獨立source/trigger/全principal/舊writer停機與排空工具、一次paused安裝→驗收→授權遷移→兩AI→啟用的可重現操作鏈；247非必需歷史件保留 | 程式與安裝包完整、預演與錯誤回退通過，作者只在真實OAuth/必要授權與現場環境操作，無反覆安裝中間版或人工填大量ID；最後七gate獨立實證、唯一writer啟用及舊writer退役 |
+
+交付依賴（不是聊天輪數）：C1解開C2/C4/C6/C7/C8的正式可執行性；C3、C5、C6的可提前工作及C7家庭核對可並行；C8包裝與演練隨程式接合完成。**所有可提前施工與驗證收束→固定候選源碼、一次paused部署/OAuth→W4真實隔離→經授權W5遷移及停機排空→W6真實兩AI/閱讀/家庭→W7核對正式main/部署與七閘門後唯一writer啟用。** paused部署本身不是正式啟用；W5/W6分階段權限只要求合法前置gate，避免以尚未生成的W6/W7阻塞W5。若真實API無法支援某一機制，使用已同意契約允許的可逆原地方案，保全並驗證結果，不放鬆資料安全。已完成的共同基線/交易、固定Git盤點、生成、回滾、CI不重做；只重測變更依賴及真實差分。此清單是當前已知範圍的收束依據；實際新缺陷需綁既定使用者結果或安全條件才加入，禁止無目的擴張。
+
 ### 2026-12-16｜交付收束與部署前完整性（現行強制，不新增工作包）
 作者已再次要求避免無限施工及過早安裝。沿用 AGENTS.md 2026-12-12／12-14 已有效分工：**完整目標、安全及七閘門一項不降；所有可提前發現、修復、測試和整合的缺口由AI先完成，不能以交付後改善為由擅自刪減既定需求。** 不因每輪對話、測試數或文件增加而宣稱完成；亦不以歷史例外數歸零或重複已通過的同等檢查作為新的前置。能並行的證據與功能批次處理，優先解除阻斷最終使用的真實依賴。每個W分開標示「功能實作／部署前驗證／需owner的真實驗收／最終交付」；只有退出條件的實際證據成立才標完成，不以PARTIAL泛稱掩蓋缺口。以下是本輪原始碼、現行台帳和最新CI所能確認的初始收束基線，**不是已完成全源碼審核或任何正式閘門**。
 | W | 可提前處理的已知缺口（含驗收工具） | 確需真實環境／授權的部分 |
