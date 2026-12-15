@@ -3427,7 +3427,7 @@ function testV6WorkspaceW5GitStep(S){
  f=fixture();f.proof=false;ok("unverified candidate tree never sent",f.run().status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&f.pushes===0);
  f=fixture();ok("changed migration scope cannot inherit grant",f.run({...plan,moves:274}).status==="WORKSPACE_W5_PLAN_SCOPE_REQUIRED"&&f.pushes===0);
  f=fixture();f.io.verifyPreactivationReceipts=()=>false;ok("W4 predecessor evidence required before mutation",f.run().status==="WORKSPACE_W5_PHASE_REQUIRED"&&f.pushes===0&&!f.heads.size);
- return out;
+ return out.concat(testV6WorkspaceW5ManifestInput(S));
 }
 
 
@@ -3532,6 +3532,44 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
 function novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,published){
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes();
  try{return v6WorkspaceW5ExactManifestProof(NovelV5Store,{digest,current,get:nsGh_,readBlob:k=>{const r=nsGh_("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_W5_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},decode:v6StrictUtf8,encode,digestBytes:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b)),gitBlob:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode("blob "+b.length+"\0").concat(b)))},plan,operationSeal,report,published);}catch(e){if(e?.v5Deferred)throw e;return null;}
+}
+
+// Read the exact approved execution manifest from the existing owner-only
+// private storage. Do not accept a document title, arbitrary URL, stale
+// revision, mutable upload or a caller's unverified manifest.
+function v6WorkspaceReadW5PrivateManifest(S,io,b,descriptor,plan,operationSeal){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),g=io.phaseGrant?.(),e=io.phaseEvidence?.();
+ if(!g||!e||!descriptor||!plan||!H(operationSeal)||io.digest(C(plan))!==operationSeal||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.repository!==plan.repository||g.ref!==plan.ref||g.writerId!==b.writerId||g.operationSeal!==operationSeal||e.transition?.baseline?.manifestSha256!==plan.manifestSha256||g.evidenceSha256!==io.digest(C(e))||!Number.isSafeInteger(g.expiresAt)||g.expiresAt<=io.now())return null;
+ const {seal,...body}=g;if(!H(seal)||io.digest(C(body))!==seal)return null;
+ const d=descriptor,{seal:ds,...db}=d;
+ if(Object.keys(db).sort().join(",")!=="binding,bytes,folderId,grantSeal,kind,objectId,operationSeal,ownerApproved,schema,sha256,version,writerId"||d.schema!==1||d.kind!=="WORKSPACE_W5_PRIVATE_MANIFEST_V1"||d.ownerApproved!==true||d.writerId!==b.writerId||d.folderId!==b.folderId||d.binding!==g.binding||d.grantSeal!==seal||d.operationSeal!==operationSeal||!id(d.objectId)||![b.writerId,b.rootId,b.folderId].every(id)||new Set([b.rootId,b.folderId,d.objectId]).size!==3||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||!H(ds)||io.digest(C(db))!==ds||d.sha256!==plan.manifestSha256||!H(d.sha256)||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!Number.isSafeInteger(d.bytes)||d.bytes<1||d.bytes>Math.min(4*1024*1024,b.maxBytes))return null;
+ const current=()=>io.held()===true&&io.current()===true&&io.phaseGrantCurrent(g)===true&&C(io.phaseGrant())===C(g)&&C(io.phaseEvidence())===C(e)&&io.descriptorCurrent(d)===true&&io.now()<g.expiresAt;
+ const exact=m=>m?.id===d.objectId&&m.version===d.version&&m.name==="V6_W5_MANIFEST_"+d.sha256+".json"&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.canDownload===true&&C(m.parents)==C([b.folderId])&&Number(m.size)===d.bytes&&m.appProperties?.novelV6Writer===b.writerId&&m.appProperties?.novelV6Intent===operationSeal;
+ if(!current()||io.checkBinding(b)!==true||!exact(io.meta(d.objectId))||io.ownerOnly(d.objectId)!==true)return null;
+ const r=io.readPrivate(d.objectId,b);
+ if(!r||!exact(r.meta)||!Array.isArray(r.bytes)||r.bytes.length!==d.bytes||io.digestBytes(r.bytes)!==d.sha256)return null;
+ const text=io.decode(r.bytes),report=JSON.parse(text);
+ if(JSON.stringify(report)!==text||io.digest(text)!==plan.manifestSha256||report?.schema!==2||report.ref!==plan.baselineHead||!H(report.sourceReportSha256)||report.scan?.mode!=="FULL"||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false)return null;
+ if(!current()||!exact(io.meta(d.objectId))||io.ownerOnly(d.objectId)!==true||!io.checkBinding(b)||!current())return null;
+ return report;
+}
+function novelV6WorkspaceReadW5PrivateManifest_(b,budget,authority,plan,operationSeal){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_W5_MANIFEST",raw=p.getProperty(K),d=JSON.parse(raw||"null"),priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
+ try{return v6WorkspaceReadW5PrivateManifest(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,held:authority.held,current:authority.runtimeCurrent,phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,descriptorCurrent:x=>p.getProperty(K)===raw&&S.canonical(x)===S.canonical(d),ownerOnly:priv.privateOwnerOnly},b,d,plan,operationSeal);}catch(e){if(e?.v5Deferred)throw e;return null;}
+}
+function testV6WorkspaceW5ManifestInput(S){
+ const C=S.canonical,a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},H="a".repeat(64),A="a".repeat(40),report={schema:2,ref:A,sourceReportSha256:H,scan:{mode:"FULL"},plan:{applyAllowed:false},manifest:{applyAllowed:false}},text=JSON.stringify(report),bytes=Array.from(text,x=>x.charCodeAt(0)),plan={repository:"Secileya/Novel",ref:"main",baselineHead:A,manifestSha256:digest(text)},k=digest(C(plan)),b={writerId:"writer",rootId:"root",folderId:"private",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:100000};
+ const e={transition:{baseline:{manifestSha256:plan.manifestSha256}}},body={phase:"PRODUCTION_MIGRATION",mode:"WORKSPACE_PREACTIVATION_PHASE_V1",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:b.writerId,operationSeal:k,binding:H,evidenceSha256:digest(C(e)),expiresAt:10000},g={...body,seal:digest(C(body))},db={schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:b.writerId,folderId:b.folderId,binding:H,grantSeal:g.seal,operationSeal:k,objectId:"object",version:"1",bytes:bytes.length,sha256:plan.manifestSha256},d={...db,seal:digest(C(db))},m={id:d.objectId,version:d.version,name:"V6_W5_MANIFEST_"+d.sha256+".json",mime:"application/json",ownedByMe:true,shared:false,trashed:false,canDownload:true,parents:[b.folderId],size:String(bytes.length),appProperties:{novelV6Writer:b.writerId,novelV6Intent:k}};
+ let current=true,owner=true,change=false,now=1,reads=0,data=bytes.slice(),meta=m,descriptor=d;
+ const io={digest,digestBytes:x=>digest(String.fromCharCode(...x)),decode:x=>String.fromCharCode(...x),current:()=>current,held:()=>true,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>current,now:()=>now,descriptorCurrent:x=>x===descriptor,checkBinding:()=>true,meta:()=>meta,ownerOnly:()=>owner,readPrivate:()=>{reads++;if(change)current=false;return {bytes:data,meta};}},check=()=>v6WorkspaceReadW5PrivateManifest(S,io,b,descriptor,plan,k);
+ ok("private compact manifest requires exact owner phase and immutable object readback",C(check())===C(report)&&reads===1);
+ owner=false;ok("shared or foreign permission never downloads",check()===null&&reads===1);owner=true;
+ meta={...m,version:"2"};ok("changed version refuses before download",check()===null&&reads===1);meta=m;
+ data=bytes.concat(0);ok("different exact bytes rejected",check()===null);data=bytes.slice();
+ change=true;ok("revocation during private read cannot return manifest",check()===null);change=false;current=true;
+ now=10000;ok("expired phase prevents download",check()===null);now=1;
+ descriptor={...d,objectId:"other"};ok("unsealed pointer change rejected",check()===null);
+ return a;
 }
 
 function novelV6WorkspaceInspectW5GitReadback_(plan,operationSeal,current,report){
