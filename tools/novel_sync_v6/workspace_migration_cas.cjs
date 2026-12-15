@@ -51,6 +51,19 @@ function testLocalMigrationCAS(repo,report){
   // The private journal is disk-backed, the provider is real local Git.
   const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,vm=require("node:vm"),load=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
   const step=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\nrunV6WorkspaceW5GitStep;");
+  const inspect=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceInspectW5GitReadback;");
+  // REST-shaped responses generated from actual immutable local Git objects.
+  // The inspection uses the same reader as the production candidate, not
+  // the migration journal's own assertion about its output.
+  function get(p){
+   if(p==="/git/ref/heads/main")return {ref,object:{type:"commit",sha:remoteHead()}};
+   const cm=/^\/git\/commits\/([a-f0-9]{40})$/.exec(p);
+   if(cm){const sha=cm[1],parts=run(remote,["rev-list","--parents","-n","1",sha]).split(" ");return {sha:parts[0],tree:{sha:run(remote,["rev-parse",sha+"^{tree}"])},parents:parts.slice(1).map(sha=>({sha}))};}
+   const tr=/^\/git\/trees\/([a-f0-9]{40})\?recursive=1$/.exec(p);
+   if(tr){const sha=tr[1],raw=git(remote,["ls-tree","-r","-t","-l","-z",sha]).stdout.toString("utf8"),tree=raw.split("\0").filter(Boolean).map(line=>{const m=/^([0-9]+) (blob|tree) ([a-f0-9]{40})\s+(-|\d+)\t([\s\S]+)$/.exec(line);if(!m)throw Error("W5_TREE_ENTRY");return {mode:m[1],type:m[2],sha:m[3],...(m[2]==="blob"?{size:Number(m[4])}:{}),path:m[5]};});return {sha,truncated:false,tree};}
+   throw Error("W5_UNEXPECTED_READ_PATH");
+  }
+
   const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:before,candidateHead:candidate,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,manifestSha256,moves:proof.moves,referenceEdits:proof.referenceEdits},key=D(C(plan)),hash=D("synthetic W5 authorization fixture");
   const workspace={rootId:"fixtureRoot",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"fixtureLegacy",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:before,legacyStateSha256:hash,manifestSha256,rollbackVerified:true},observed={gitHead:before,legacyStateSha256:hash,manifestSha256,legacyStillStopped:true,fresh:true,activeWriters:0},expected={writerId:"fixture",binding:hash,policyPin:hash,scopeSeal:hash,operationSeal:key,workspaceRootId:workspace.rootId,head:before};
   const e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:workspace.rootId}},receipts:{W4_ISOLATED_CLOUD:hash}},body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:expected.writerId,binding:hash,policyPin:hash,scopeSeal:hash,operationSeal:key,workspaceRootId:workspace.rootId,sourceSha256:hash,evidenceSha256:D(C(e)),expiresAt:100000},g={...body,seal:D(C(body))};
@@ -60,7 +73,7 @@ function testLocalMigrationCAS(repo,report){
    let held=false;
    const io={storage,digest:D,lock:fn=>{if(held)throw Error("nested fixture lock");held=true;try{return fn();}finally{held=false;}},held:()=>held,runtimeCurrent:()=>live,now:()=>1000,head:remoteHead,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>live,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:remoteHead(),workspaceRootId:workspace.rootId,baselineManifestSha256:manifestSha256,legacyStateSha256:hash,rollbackVerified:true,sourceBaselineVerified:remoteHead()===before,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:g.writerId,sourceSha256:hash,workspaceRootId:workspace.rootId,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),
     verifyCandidate:()=>({...plan,verified:forward(before,candidate)&&run(work,["rev-parse",candidate+"^{tree}"])===proof.candidateTree,parent:before,parentCount:1,immutableMovesVerified:proof.immutableMovedBlobs===proof.moves,exactScopeVerified:proof.exactRollback}),
-    verifyPublished:()=>({verified:remoteHead()===candidate&&remoteTree()===proof.candidateTree&&run(remote,["rev-list","--parents","-n","1",candidate])===candidate+" "+before,commit:remoteHead(),tree:remoteTree(),parent:run(remote,["rev-parse",candidate+"^"]),parentCount:1}),
+    verifyPublished:()=>inspect(S,{digest:D,current:()=>live,get},plan,key),
     publishExactCAS:(old,next,k,guard)=>{if(k!==key||!cas(old,next,guard))throw Error("fixture CAS conflict");if(lose)throw Error("synthetic lost response after actual Git commit");}};
    return step(S,io,plan,expected);
   }
@@ -68,6 +81,8 @@ function testLocalMigrationCAS(repo,report){
   const recover=()=>remoteHead()===candidate&&remoteTree()===proof.candidateTree&&run(remote,["rev-list","--parents","-n","1",candidate])===candidate+" "+before;
   ok("fresh transaction invocation recovers exact remote readback without resend",invocation(false).status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&recover()&&pushes===2);
   ok("persisted verified receipt rechecks current remote without resend",invocation(false).status==="WORKSPACE_W5_GIT_ALREADY_VERIFIED"&&pushes===2);
+  const independent=inspect(S,{digest:D,current:()=>live,get},plan,key);
+  ok("actual receiver independent recursive tree inspection agrees with exact pinned plan",independent?.verified===true&&independent.moves===proof.moves&&independent.changedDocuments===proof.editedDocuments&&independent.gatePassed===false);
   const rollback=make(candidate,oldTree,"V6 local W5 rollback "+manifestSha256);
   ok("rollback is new forward commit, not history rewind",forward(candidate,rollback)&&fail(()=>cas(candidate,before,()=>true)));
   const subsequent=make(candidate,proof.candidateTree,"post migration author fixture");
