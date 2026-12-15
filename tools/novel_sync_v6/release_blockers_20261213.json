@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "W4 independent recovery and actual private preview evidence; pair/author/wheel isolation next",
-    "next": "作者暫不安裝中間版。最新4379完整雙CI；已接舊literal缺證W4R獨立bootstrap/ref/私有cursor與journal，原件/舊grant不變；現行private preview五個action/conflict獨立重讀兩端及immutable receipt，owner第9/10項同次證據完整可一起記錄，舊8/9 cursor可續，public run名只源於原synthetic run、私人parent pin留私庫。下一批集中真正統一pair、author transaction與wheel隔離接線：建立固定封閉synthetic subtree供實際metadata/路徑配對（不可把全MyDrive與main裁剪成假完整inventory）；重用現行author transaction state machine與wheel，以獨立synthetic authority/transport、私有namespace及白名單bytes驗證PREPARED/PENDING/READBACK/PROMOTED/競爭與失聯，正式main與七閘門檢查維持；擴大24phase實際coverage/讀回，整合一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "W4 scoped pair and shared isolated author transaction candidate; actual isolated wheel and wider coverage next",
+    "next": "作者暫不安裝中間版。最新4426完整雙CI，owner第11項封閉literal pair與第12項W4A隔離author D2G create已接真實GAS候選，mock已驗PREPARED/PENDING/READBACK/PROMOTED、失聯與競爭；正式main GraphQL CAS及production admission/promotion仍未實證。下一批優先把現行runV6UnifiedWorkspaceWheel接獨立W4A私有wheel、實際Taipei clock、bounded reserve/lease/retry與phase telemetry，AUTHOR/ADMISSION執行已接的真實子步，未接lane明列NOT_COVERED，不假造release或宣稱完整wheel；再補統一author G2D/update、原生/衝突及其餘實際coverage，24phase量測、一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7437,6 +7437,130 @@
             "familyChainStatus": "completed",
             "familyChainConclusion": "success"
           }
+        },
+        "workspaceW4ScopedPairAuthor": {
+          "date": "2026-12-15",
+          "priorHandoffCI": {
+            "source": "644ea66aa51bd48241130189775352601918c5c0",
+            "run": 49574684988,
+            "status": "SUCCESS"
+          },
+          "commits": [
+            {
+              "source": "28221d90a5b628f7e8f6ad5bfa100ea3c811b335",
+              "run": 49576164331,
+              "status": "OFFLINE_SUCCESS",
+              "integrated": 4383
+            },
+            {
+              "source": "6b52eeacd5937ab934e7c05cd12623d88927ea97",
+              "run": 49576488799,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4407
+            },
+            {
+              "source": "6818e60f8f2e73f56f3e10913cf11e1a73819983",
+              "run": 49577519122,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4411,
+              "separateLocalExchangeCI": 49577519130
+            },
+            {
+              "source": "9ca0d2ea388d2f50ca60e8a0d250b4de580c3c6e",
+              "run": 49577871038,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4424
+            },
+            {
+              "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+              "run": 49578694830,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4426
+            }
+          ],
+          "implementation": "Owner scenario 11 sealed W4_LITERAL_SUBTREE census reads actual Drive metadata/children and pinned Git subtree or proven absence twice, uses shared pair resolver/planner with explicit scope distinct from full inventory and production publication; immutable isolated receipt. Scenario 12 W4A independent bootstrap uses public synthetic runId-derived name, private parent lineage, original/recovery protected IDs, separate properties/exchange/author/queue/preview namespaces; actual queue and preview, isolated admission, shared durable author transaction and version journal, native witness plus private representations, isolated Git nonforce fast-forward D2G CREATE only, exact operation verification, baseline marker before journal PROMOTED; terminal readback includes preservation. Production wrapper retains main release and CAS checks. Corrected live privateIO held binding, last-moment Drive/Git observation and exact durable PENDING check before ref patch. Owner installation and upgrade instructions extended to 12 scenarios.",
+          "tests": "Scoped pair absent/present, extra Drive/Git, ACL, corruption, metadata drift, no rewrite and production publish rejection. Integrated mock provider: admission no mutation, bounded native preparation, PREPARED private bytes, reserve before PENDING, lost response recover once, unknown PENDING no resend, promotion/terminal immutable evidence, PREPARED source edit cancellation, revocation, source drift during Git object construction blocks ref patch and leaves PENDING. Actual native witness in GAS candidate but mocked witness in integrated test; no actual GAS invocation. 4426 integrated (+47).",
+          "driveReadOnly": {
+            "baseZipFiles": 8,
+            "deltaDirectChildren": 83,
+            "deltaFolders": 32,
+            "deltaNativeDocs": 9,
+            "deltaZipFiles": 10,
+            "deltaJsonFiles": 32,
+            "workspaceMatches": 1,
+            "workspaceChildren": 4,
+            "novelRoots": 1,
+            "novelChildren": 24,
+            "familyChildren": 3,
+            "masterPresent": false,
+            "readingPresent": false,
+            "scope": "Direct provider metadata only; no writes, no ZIP extraction/recursive restore/AI read verification."
+          },
+          "limitations": "Pair scoped only, not complete user inventory. W4A D2G create only; no production GraphQL CAS, admission/promotion, G2D/update author path, isolated actual wheel, all 24 phases or real quota/latency evidence. Native repeated proof cost may exceed actual budget; must measure. Last-moment recheck not atomic cross-provider CAS. Seven gates unchanged. W4–W7 not passed.",
+          "latest": {
+            "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+            "run": 49578694830,
+            "offlineJob": 152663779924,
+            "familyChainJob": 152663780497,
+            "integrated": 4426,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
+            "artifact": 16897783731,
+            "artifactExpires": "2026-12-22T15:39:38Z",
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success",
+            "sourceOverlay": {
+              "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5624,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+            }
+          },
+          "candidate": {
+            "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+            "run": 49578694830,
+            "offlineJob": 152663779924,
+            "familyChainJob": 152663780497,
+            "integrated": 4426,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
+            "artifact": 16897783731,
+            "artifactExpires": "2026-12-22T15:39:38Z",
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success",
+            "sourceOverlay": {
+              "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5624,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+            }
+          }
         }
       }
     },
@@ -7637,7 +7761,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版。最新4379完整雙CI；已接舊literal缺證W4R獨立bootstrap/ref/私有cursor與journal，原件/舊grant不變；現行private preview五個action/conflict獨立重讀兩端及immutable receipt，owner第9/10項同次證據完整可一起記錄，舊8/9 cursor可續，public run名只源於原synthetic run、私人parent pin留私庫。下一批集中真正統一pair、author transaction與wheel隔離接線：建立固定封閉synthetic subtree供實際metadata/路徑配對（不可把全MyDrive與main裁剪成假完整inventory）；重用現行author transaction state machine與wheel，以獨立synthetic authority/transport、私有namespace及白名單bytes驗證PREPARED/PENDING/READBACK/PROMOTED/競爭與失聯，正式main與七閘門檢查維持；擴大24phase實際coverage/讀回，整合一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版。最新4426完整雙CI，owner第11項封閉literal pair與第12項W4A隔離author D2G create已接真實GAS候選，mock已驗PREPARED/PENDING/READBACK/PROMOTED、失聯與競爭；正式main GraphQL CAS及production admission/promotion仍未實證。下一批優先把現行runV6UnifiedWorkspaceWheel接獨立W4A私有wheel、實際Taipei clock、bounded reserve/lease/retry與phase telemetry，AUTHOR/ADMISSION執行已接的真實子步，未接lane明列NOT_COVERED，不假造release或宣稱完整wheel；再補統一author G2D/update、原生/衝突及其餘實際coverage，24phase量測、一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -8536,6 +8660,38 @@
         }
       },
       "latestCompleteCI": {
+        "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+        "run": 49578694830,
+        "offlineJob": 152663779924,
+        "familyChainJob": 152663780497,
+        "integrated": 4426,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 13,
+        "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
+        "artifact": 16897783731,
+        "artifactExpires": "2026-12-22T15:39:38Z",
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5624,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+        }
+      },
+      "previousCompleteCI_20261215": {
         "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
         "run": 49574121510,
         "offlineJob": 152647451861,
@@ -8566,36 +8722,6 @@
           "archiveDispositionRequired": true,
           "manifestSha256": "f446da416abceebbc9a9188f3f37b7ef9fbfdfd4b4533ccdd9431b7038fe2752"
         }
-      },
-      "previousCompleteCI_20261215": {
-        "source": "1cb85253551f3589ebc0a8d7a93398a1ea4ebc03",
-        "run": 49567001679,
-        "offlineJob": 152621996279,
-        "familyChainJob": 152621995881,
-        "integrated": 4350,
-        "package": 22,
-        "remote": 10,
-        "interlock": 6,
-        "mailbox": 18,
-        "upgrade": 25,
-        "literalAudit": 13,
-        "codeSha256": "ed9217258d234fc7259505079f3b11a873256fbcd1bbfe02f2e126bfdda9229b",
-        "artifact": 16891509992,
-        "artifactExpires": "2026-12-22T14:46:45Z",
-        "sourceOverlay": {
-          "main": "01dc7d4531467cddaf16d5c9d3343ea54aa81673",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5621,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true,
-          "manifestSha256": "9ec09e289c9313df017534fa6cb2910b17bc21606d01b9b8bceb24dfbef02b57"
-        },
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false
       },
       "workspaceUnifiedSchedulerCapacity": {
         "source": "5783d99b2af1a68a6f486ab11ac1a963a66deb00",
@@ -9179,24 +9305,36 @@
         }
       },
       "latestCandidateCI": {
-        "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
-        "run": 49574121510,
-        "offlineJob": 152647451861,
-        "familyChainJob": 152647451186,
-        "integrated": 4379,
+        "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+        "run": 49578694830,
+        "offlineJob": 152663779924,
+        "familyChainJob": 152663780497,
+        "integrated": 4426,
         "package": 22,
         "remote": 10,
         "interlock": 6,
         "mailbox": 18,
         "upgrade": 25,
         "literalAudit": 13,
-        "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
-        "artifact": 16896168074,
-        "artifactExpires": "2026-12-22T15:19:15Z",
+        "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
+        "artifact": 16897783731,
+        "artifactExpires": "2026-12-22T15:39:38Z",
         "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
         "releaseAuthorized": false,
         "familyChainStatus": "completed",
-        "familyChainConclusion": "success"
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5624,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+        }
       },
       "workspaceW4RecoveryPreview": {
         "date": "2026-12-15",
@@ -9309,6 +9447,130 @@
           "familyChainStatus": "completed",
           "familyChainConclusion": "success"
         }
+      },
+      "workspaceW4ScopedPairAuthor": {
+        "date": "2026-12-15",
+        "priorHandoffCI": {
+          "source": "644ea66aa51bd48241130189775352601918c5c0",
+          "run": 49574684988,
+          "status": "SUCCESS"
+        },
+        "commits": [
+          {
+            "source": "28221d90a5b628f7e8f6ad5bfa100ea3c811b335",
+            "run": 49576164331,
+            "status": "OFFLINE_SUCCESS",
+            "integrated": 4383
+          },
+          {
+            "source": "6b52eeacd5937ab934e7c05cd12623d88927ea97",
+            "run": 49576488799,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4407
+          },
+          {
+            "source": "6818e60f8f2e73f56f3e10913cf11e1a73819983",
+            "run": 49577519122,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4411,
+            "separateLocalExchangeCI": 49577519130
+          },
+          {
+            "source": "9ca0d2ea388d2f50ca60e8a0d250b4de580c3c6e",
+            "run": 49577871038,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4424
+          },
+          {
+            "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+            "run": 49578694830,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4426
+          }
+        ],
+        "implementation": "Owner scenario 11 sealed W4_LITERAL_SUBTREE census reads actual Drive metadata/children and pinned Git subtree or proven absence twice, uses shared pair resolver/planner with explicit scope distinct from full inventory and production publication; immutable isolated receipt. Scenario 12 W4A independent bootstrap uses public synthetic runId-derived name, private parent lineage, original/recovery protected IDs, separate properties/exchange/author/queue/preview namespaces; actual queue and preview, isolated admission, shared durable author transaction and version journal, native witness plus private representations, isolated Git nonforce fast-forward D2G CREATE only, exact operation verification, baseline marker before journal PROMOTED; terminal readback includes preservation. Production wrapper retains main release and CAS checks. Corrected live privateIO held binding, last-moment Drive/Git observation and exact durable PENDING check before ref patch. Owner installation and upgrade instructions extended to 12 scenarios.",
+        "tests": "Scoped pair absent/present, extra Drive/Git, ACL, corruption, metadata drift, no rewrite and production publish rejection. Integrated mock provider: admission no mutation, bounded native preparation, PREPARED private bytes, reserve before PENDING, lost response recover once, unknown PENDING no resend, promotion/terminal immutable evidence, PREPARED source edit cancellation, revocation, source drift during Git object construction blocks ref patch and leaves PENDING. Actual native witness in GAS candidate but mocked witness in integrated test; no actual GAS invocation. 4426 integrated (+47).",
+        "driveReadOnly": {
+          "baseZipFiles": 8,
+          "deltaDirectChildren": 83,
+          "deltaFolders": 32,
+          "deltaNativeDocs": 9,
+          "deltaZipFiles": 10,
+          "deltaJsonFiles": 32,
+          "workspaceMatches": 1,
+          "workspaceChildren": 4,
+          "novelRoots": 1,
+          "novelChildren": 24,
+          "familyChildren": 3,
+          "masterPresent": false,
+          "readingPresent": false,
+          "scope": "Direct provider metadata only; no writes, no ZIP extraction/recursive restore/AI read verification."
+        },
+        "limitations": "Pair scoped only, not complete user inventory. W4A D2G create only; no production GraphQL CAS, admission/promotion, G2D/update author path, isolated actual wheel, all 24 phases or real quota/latency evidence. Native repeated proof cost may exceed actual budget; must measure. Last-moment recheck not atomic cross-provider CAS. Seven gates unchanged. W4–W7 not passed.",
+        "latest": {
+          "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+          "run": 49578694830,
+          "offlineJob": 152663779924,
+          "familyChainJob": 152663780497,
+          "integrated": 4426,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
+          "artifact": 16897783731,
+          "artifactExpires": "2026-12-22T15:39:38Z",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5624,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+          }
+        },
+        "candidate": {
+          "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
+          "run": 49578694830,
+          "offlineJob": 152663779924,
+          "familyChainJob": 152663780497,
+          "integrated": 4426,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
+          "artifact": 16897783731,
+          "artifactExpires": "2026-12-22T15:39:38Z",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5624,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+          }
+        }
       }
     },
     "workPackages": [
@@ -9344,8 +9606,8 @@
         "phase": "U3",
         "name": "真實雲端隔離驗收",
         "status": "NOT_PASSED",
-        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。",
-        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。",
+        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。；第11/12項封閉pair及W4A共享author state machine、隔離D2G create/provider與immutable proof，4426雙CI。",
+        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。；W4A真實GAS、隔離wheel、G2D/update與正式七閘門下的CAS/admission/promotion仍待驗證。",
         "exit": "真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動"
       },
       {
