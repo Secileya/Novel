@@ -164,6 +164,25 @@ function testV6WorkspaceDispatchPreview(S){
  const pendingHold=Object.values(S.build(f.io,"v6_workspace_private_holds").load().state.rows)[0];
  ok("unknown result explicitly links pending operation and never claims completion",pendingHold.pendingOperationKey===pi.key&&pendingHold.reason==="PENDING_OPERATION_RESULT_UNKNOWN"&&!pendingHold.publicationAuthorized);
  ok("unknown pending hold deduplicates and retains latch",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&v6WorkspaceAuthorOutstanding(S,f.io).has(pi.rowKey)&&snapshots.size===2);
+ f=fixture();f.scope();f.step();author();
+ const hi=ar().intent,hj=buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>true},f.c.binding,f.c.policyPin),hw={...cw,operationKey:hi.key,driveSha256:hi.drive.contentSha256,gitSha256:hi.git.contentSha256};
+ const hp={operationKey:hi.key,capability:"GIT_EXPECTED_HEAD_CAS",expectedDestination:hi.git,expectedBlob:sha("e"),byteLength:1,sourceSha256:hi.drive.contentSha256};hp.sha256=digest(C(hp));
+ hj.lock(()=>{const x=hj.read(hi.rowKey),prepared={...x,phase:"PREPARED",preflight:hp,preservation:hw};hj.write(hi.rowKey,x,prepared);hj.write(hi.rowKey,prepared,{...prepared,phase:"PENDING"});});
+ const historical={...hi.git,commit:sha("f"),blob:hp.expectedBlob,contentSha256:hi.drive.contentSha256},later={...historical,commit:sha("9"),blob:sha("8"),contentSha256:db([8])};
+ let currentDrive={...hi.drive,version:"3",contentSha256:db([9])},currentGit=later,hsends=0;
+ const makeProof=(h= later)=>{const body={verified:true,operationKey:hi.key,capability:hp.capability,destination:historical,history:{kind:"EXACT_FIRST_PARENT_OPERATION",observedGit:h}};return {...body,receiptSha256:digest(C(body))};};
+ let histProof=makeProof({...later,commit:sha("7")});
+ const ht={...hj,digest,scopeCurrent:()=>true,releaseCurrent:()=>true,observe:()=>({drive:currentDrive,git:currentGit}),verifyPreserved:()=>hw,provider:{repository:"Secileya/Novel",ref:"main",capability:hp.capability,verify:()=>histProof,dispatch:()=>{hsends++;}}};
+ const hstep=()=>advanceV6WorkspaceAuthorTransaction(S,ht,hi.rowKey);
+ ok("historical pending proof must match current head observation",hstep().status==="AUTHOR_TRANSACTION_PENDING_REVIEW");
+ histProof=makeProof();currentDrive={...currentDrive,version:hi.drive.version};
+ ok("same-version source drift cannot recover historical transaction",hstep().status==="AUTHOR_TRANSACTION_PENDING_REVIEW");
+ currentDrive={...currentDrive,version:"3",id:"other"};
+ ok("source identity replacement cannot settle historical transaction",hstep().status==="AUTHOR_TRANSACTION_PENDING_REVIEW");
+ currentDrive={...currentDrive,id:hi.drive.id};
+ ok("historical git proof settles old common baseline while preserving later edits",hstep().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&ar().baselineCandidate.driveVersion===hi.drive.version&&ar().baselineCandidate.gitBlob===historical.blob&&ar().baselineCandidate.contentSha256===hi.drive.contentSha256&&hsends===0);
+ // Restore a separate pending fixture for notification census.
+ f=fixture();f.scope();f.step();author();const ni=ar().intent,nj=buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>true},f.c.binding,f.c.policyPin);nj.lock(()=>{const x=nj.read(ni.rowKey),z={...x,phase:"PREPARED",preflight:{...hp,operationKey:ni.key},preservation:{...hw,operationKey:ni.key}};nj.write(ni.rowKey,x,z);nj.write(ni.rowKey,z,{...z,phase:"PENDING"});});
  const counts=v6WorkspaceNoticeCounts(S,f.io,f.c);
  ok("current journal reports unresolved pending even after private versions saved",counts.pending===1&&counts.admitted===0&&!JSON.stringify(counts).includes(pi.path));
  f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();
@@ -308,9 +327,21 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
    // promotion from matching bytes alone. Adapter verifies exact operation.
    const proof=io.provider.verify(i,row.preflight),o=io.observe(i);
    const src=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.drive:o?.git,dst=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.git:o?.drive;
-   const {receiptSha256,...proofBody}=proof||{},w=io.verifyPreserved(i);
-   if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(receiptSha256)||receiptSha256!==io.digest(C(proofBody))||!eq(src,from)||!dst||dst.verified!==true||dst.state!=="PRESENT"||dst.path!==i.path||dst.profile!==i.profile||dst.contentSha256!==from.contentSha256||!eq(proof.destination,dst)||!saved(w)||!eq(w,row.preservation))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
-   persist({...row,phase:"READBACK",proof,baselineCandidate:{verified:true,driveId:o.drive.id,driveVersion:o.drive.version,path:i.path,profile:i.profile,contentSha256:dst.contentSha256,gitBlob:o.git.blob}});
+   const {receiptSha256,...proofBody}=proof||{},w=io.verifyPreserved(i),present=x=>x?.state==="PRESENT"&&x.verified===true&&x.path===i.path&&x.profile===i.profile&&H(x.contentSha256);
+   if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(receiptSha256)||receiptSha256!==io.digest(C(proofBody))||!present(dst)||!saved(w)||!eq(w,row.preservation))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+   let commonDrive=o.drive,commonGit=o.git;
+   if(proof.history||!eq(src,from)){
+    // Historical completion is restricted to the immutable Git operation.
+    // The provider has independently pinned its commit and current ancestry.
+    // Later same-ID Drive revisions may be retained and requeued; never
+    // infer a new source identity or accept same-version changed bytes.
+    const p=row.preflight,g=proof.destination,h=proof.history,sha=x=>/^[a-f0-9]{40}$/.test(x||""),ver=x=>/^(0|[1-9][0-9]{0,39})$/.test(x||""),newer=(x,y)=>ver(x)&&ver(y)&&(x.length>y.length||x.length===y.length&&x>y),{sha256:planSeal,...planBody}=p||{};
+    const sourceSafe=eq(src,from)||present(src)&&src.id===from.id&&src.parentId===from.parentId&&src.name===from.name&&newer(src.version,from.version);
+    const historySafe=h?h.kind==="EXACT_FIRST_PARENT_OPERATION"&&eq(h.observedGit,dst)&&g?.commit!==dst.commit:eq(g,dst);
+    if(route!=="MAIN_GIT_WRITE_CANDIDATE"||!H(planSeal)||planSeal!==io.digest(C(planBody))||p.operationKey!==key||p.capability!==cap||!eq(p.expectedDestination,to)||p.sourceSha256!==from.contentSha256||!present(g)||g.mode!=="100644"||!sha(g.commit)||!sha(g.blob)||g.blob!==p.expectedBlob||g.contentSha256!==from.contentSha256||dst.mode!=="100644"||!sha(dst.commit)||!sha(dst.blob)||!sourceSafe||!historySafe)return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+    commonDrive=i.drive;commonGit=g;
+   }else if(dst.contentSha256!==from.contentSha256||!eq(proof.destination,dst))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+   persist({...row,phase:"READBACK",proof,baselineCandidate:{verified:true,driveId:commonDrive.id,driveVersion:commonDrive.version,path:i.path,profile:i.profile,contentSha256:commonGit.contentSha256,gitBlob:commonGit.blob}});
    return out("AUTHOR_TRANSACTION_READBACK_RECORDED");
   }
   const initial=io.observe(i);
