@@ -12,6 +12,15 @@
 - 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 作者暫不安裝。W1 原地原件既有雙邊共同基線的同ID native D2G/G2D更新已接原交易/CAS/原件archive與獨立release fence，3594完整CI通過；最新短時拓撲proof重用與mutation前強制全重驗待CI。優先繼續非雲端遠端操作橋接、容量與完整provider回歸、W5/W6工程，不安裝中間版。原專案/Token/checkpoint、舊三排程、原件及七閘門保持；工程齊備後再一次停用部署、真實驗收、受控遷移及正式啟用。
+
+### 最新原地原件雙向更新工程（12/15）
+- 上批升級相容及發布演練已完整 [CI 49538253908](https://github.com/Secileya/Novel/actions/runs/49538253908) 雙success，3568整合、22 upgrade checks、22 package tests；source `5d320320672e439df9d737464be696cee16adc85`。無需作者更新。
+- 原地保留的原生Docs（不搬父層）已接既有author雙向更新：必須有明確 sealed `scope.logicalWriteIndexPin`、current index、已驗兩端共同基線、唯一ID/actual parent/name/path/preview row與reservation、scope及獨立七閘門；只走D2G_UPDATE/G2D_UPDATE的main expectedHeadOid／Docs requiredRevisionId，沿用原件archive、雙表示保全、PREPARED/PENDING/READBACK、共同基線promotion。未核准、無共同基線、創建替身、衝突、家庭、移動/刪除保持hold；同ID/實體父層/索引不相符拒絕readback，未知PENDING不重送。完整 [CI 49539173326](https://github.com/Secileya/Novel/actions/runs/49539173326) 雙success，source `47a22e46284631862ab81c5d88e3faece0ccaf62`、3594整合（+26）、22 package tests、SHA256 `8bb8ebfa8768b705d224b51b8f4be220e229cb1b0b68903e8d93363a8f155d11`。
+- 最新 `92e755b2e05694ab5ec470b3af4aa944c560addf` 降低重複拓撲proof成本：單鎖invocation至多15秒祖先/route proof重用，每次驗live metadata/ACL/version/目的alias absence、不cache bytes、mutation前強制完整重驗；重入PENDING新proof。最新CI待核實，實際配額與完整logical provider仍需驗證。
+- [交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) `0a512c37c3f747031255e4096612a734dc78870c`、[台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) `ecef0e7379103621a4326992fad5036a36a65deb`。AI遠端執行尚未接通；官方API executable需共同standard Cloud project及owner OAuth，無外部部署。實際原件完整歷史、舊writer停機排空、coverage/PENDING、W4–W7仍待。無正式小說、Drive、grant、部署或trigger寫入。
+
+### 前批下一動作（歷史）
 **唯一現行下一動作：** 依作者最新決定，先完成不依賴真實雲端的工程，暫不要求安裝。W1 正式原地 logical writer／安全原件保全及 mutation authority 優先，W2/W3、容量、W6 私人讀寫與遠端橋接並行；W7 精確發布 overlay 已完成實際本地演練，最終依新 main pin 重建，不整分支 merge。既有 V6 同專案/Token/checkpoint、三舊排程保持。待非雲端工程齊備，再經 owner 授權一次停用部署，真實驗收、受控遷移、正式啟用分離；不安裝中間版、不繞七閘門。
 
 ### 最新已完成工程（12/15，優先於下方舊紀錄）
