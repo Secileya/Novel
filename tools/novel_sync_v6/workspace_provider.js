@@ -996,6 +996,15 @@ function v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,writer,policy,excluded)
  if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==r.workspaceId||policy.writeRootId&&policy.writeRootId!==r.writeRootId))return false;
  return b.binding===digest(C(["WORKSPACE_PAIR_SCOPE_V1",r.myDriveId,r.workspaceId,r.writeRootId]))&&b.policyPin===digest(C(["WORKSPACE_PAIR_POLICY_V1",b.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(excluded)].sort()]));
 }
+// An operation prepared BEFORE the logical index existed must not bypass
+// the current reservation. In particular an old G2D create could otherwise
+// produce a second copy. Hold even PENDING recovery if identity is ambiguous;
+// never erase or resend its existing journal.
+function createV6WorkspaceLogicalAuthorFence(logical){
+ const norm=p=>p.normalize("NFC").toLowerCase(),aliases=p=>[p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,p.endsWith(".md")?".txt":".md")].map(norm);
+ const claims=logical?.index?.claims||[],ids=new Set(claims.map(c=>c.sourceId)),paths=new Set(claims.flatMap(c=>aliases(c.relativePath)));
+ return i=>!!i&&typeof i.path==="string"&&logical?.current()===true&&["NO_LOGICAL_INDEX","LOGICAL_INDEX_PRIVATE_ONLY"].includes(logical.status)&&!i.drive?.logicalOriginal&&!ids.has(i.drive?.id)&&!aliases(i.path).some(k=>paths.has(k));
+}
 function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),readRaw=p.getProperty("NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT"),cfg=JSON.parse(raw||"null"),scope=JSON.parse(scopeRaw||"null"),readGrant=JSON.parse(readRaw||"null"),C=S.canonical;
  if(!authority||typeof authority.held!=="function"||authority.held()!==true||typeof authority.runtimeCurrent!=="function"||typeof authority.verifyReleaseReceipt!=="function"||typeof authority.liveReleaseState!=="function"||!cfg||cfg.writerId!==writer||b.writerId!==writer||!scope||!readGrant||!b.versions||!b.journalFolderId)throw Error("AUTHOR_GAS_BINDING_REQUIRED");
@@ -1007,8 +1016,9 @@ function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
  if(!v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,writer,policy,excluded))throw Error("AUTHOR_GAS_BACKING_OR_POLICY_CHANGED");
  const catalog={binding:b.binding,policyPin:b.policyPin,workspaceRoot:b.workspaceRoot};
  const readApproved=i=>current()&&i.binding===b.binding&&i.policyPin===b.policyPin&&v6WorkspaceQueueReadGrant(S,digest,writer,catalog,readGrant);
- const scopeCurrent=i=>readApproved(i)&&i.writerId===writer&&i.scopeSeal===scope.seal&&v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,scope)&&(()=>{const z=v6WorkspaceDispatchRoute(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,{path:i.path,candidate:{profile:i.profile},lastObservation:{action:i.action}},scope);return z.scopeMatched&&z.route===i.route;})();
+ const scopeCurrent=i=>logicalAuthorCurrent(i)&&readApproved(i)&&i.writerId===writer&&i.scopeSeal===scope.seal&&v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,scope)&&(()=>{const z=v6WorkspaceDispatchRoute(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,{path:i.path,candidate:{profile:i.profile},lastObservation:{action:i.action}},scope);return z.scopeMatched&&z.route===i.route;})();
  const storage={...novelV5PrivateIO_(b.journalFolderId,writer),lock:fn=>{if(!current())throw Error("AUTHOR_GAS_LOCK");return fn();},current};
+ const logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,current,S.build(storage,"v6_workspace_pair_plan").loadHeader()?.state?.logicalIndexPin||null),logicalAuthorCurrent=createV6WorkspaceLogicalAuthorFence(logical);
  const privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),fields="id,name,mimeType,version,size,sha256Checksum,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
  function list(parent){
   if(!current()||!/^[A-Za-z0-9_-]{1,180}$/.test(parent))throw Error("AUTHOR_GAS_LIST_SCOPE");
@@ -1046,6 +1056,11 @@ function testV6WorkspaceAuthorBacking(S){
  ok("GAS binding uses current transfer and policy pin",v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,"writer",policy,excluded));
  ok("old mirror cannot substitute actual archive",!v6WorkspaceAuthorGasBindingValid(S,digest,{...b,versions:{...b.versions,folderId:"mirror"}},cfg,"writer",policy,excluded));
  ok("new private policy or exclusion cannot inherit scope",!v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,"writer",{...policy,defaultNativeExtension:"txt"},excluded)&&!v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,"writer",policy,[...excluded,"new-control"]));
+ const logical={status:"LOGICAL_INDEX_PRIVATE_ONLY",index:{claims:[{sourceId:"original",relativePath:"小說/P/a.md"}]},current:()=>active},fence=createV6WorkspaceLogicalAuthorFence(logical);
+ ok("new logical reservation fences pre-existing create or update at path and native aliases",!fence({path:"小說/P/a.md",drive:{state:"ABSENT"}})&&!fence({path:"小說/P/a.txt",drive:{id:"other"}}));
+ ok("same original at another path cannot dispatch old prepared intent",!fence({path:"小說/P/renamed.md",drive:{id:"original"}}));
+ ok("unrelated direct author operation remains eligible at logical fence",fence({path:"小說/P/b.md",drive:{id:"other"}}));
+ active=false;ok("withdrawn index controls fail closed even on old pending intent",!fence({path:"小說/P/b.md",drive:{id:"other"}}));active=true;
  return out;
 }
 
