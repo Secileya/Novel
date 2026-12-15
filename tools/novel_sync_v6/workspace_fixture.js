@@ -167,7 +167,8 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   if(acceptance==="UNIFIED_W4_AUTHOR"){
    if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
    const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),initial=read(ctx.keys.evidence).created[0],boot=read(ctx.keys.state),current=()=>held&&transport.valid()&&cfg.scheduleApproved===false;
-   const result=meter.measure("AUTHOR",()=>runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO:{...privateIO,held:()=>held},privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter}));
+   const wheelKey=ctx.keys.state+"_UNIFIED_WHEEL",wheelPin=digest(C(["W4A_PRIVATE_WHEEL_V1",ctx.parentPin,b,sp,initial,boot.base])),wheelCurrent=()=>current()&&ctx.current()&&ScriptApp.getProjectTriggers().length===0&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+   const result=runV6WorkspaceIsolatedAuthorWheel(S,{pin:wheelPin,current:wheelCurrent,now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),atomic:fn=>{if(!held)throw Error("W4_WHEEL_LOCK");return fn();},read:()=>read(wheelKey),write:s=>{if(!held)throw Error("W4_WHEEL_LOCK");const raw=JSON.stringify(s);if(live.encode(raw).length>8500)throw Error("W4_WHEEL_STATE_LIMIT");props.setProperty(wheelKey,raw);},reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},meter,step:(lane,leaseCurrent)=>runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current:leaseCurrent,lane,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO:{...privateIO,held:()=>held},privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter})});
    return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
   }
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
@@ -240,6 +241,26 @@ function v6WorkspaceNativePreparationStep(io,d){
  * queue/preview, private versions, native proof and isolated Git provider.
  * No main authority; nonforce fast-forward is not production GraphQL CAS.
  */
+// Partial W4A wheel: reuse production scheduling/settlement without a release
+// grant. Only isolated author/admission are executable; other lanes are
+// explicit coverage gaps. The caller owns the isolated fixture ScriptLock.
+function runV6WorkspaceIsolatedAuthorWheel(S,io){
+ const C=S.canonical,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,activated:false,liveW4Passed:false,unifiedWheelVerified:false,unifiedProductionTransportVerified:false,productionCASVerified:false,notCoveredLanes:[...new Set(V6_UNIFIED_WHEEL.filter(k=>k!=="AUTHOR"&&k!=="ADMISSION"))],...extra});
+ let child=null;
+ const wheel=runV6UnifiedWorkspaceWheel(S,{pin:()=>io.pin,now:io.now,day:io.day,dayElapsedMs:io.dayElapsedMs,uuid:io.uuid,atomic:io.atomic,read:io.read,write:io.write,current:p=>p===io.pin&&io.current(),reserve:io.reserve,telemetry:io.meter.snapshot,step:(lane,claim)=>{
+  if(lane!=="AUTHOR"&&lane!=="ADMISSION")return {status:"W4_WHEEL_LANE_NOT_COVERED"};
+  const current=()=>io.current()&&C(io.read())===C(claim)&&io.now()<claim.lease.until;
+  if(!current())return {status:"W4_WHEEL_LEASE_REVIEW"};
+  child=io.meter.measure("OTHER",()=>io.meter.measure(lane,()=>io.step(lane,current)));
+  return child;
+ }});
+ const detail={wheelStatus:wheel.status,wheelLane:wheel.lane||null,wheelChildStatus:wheel.childStatus||null,retryAt:wheel.retryAt||0,logicalTelemetry:wheel.logicalTelemetry||null};
+ // A child can have written successfully before a lost lease/response.
+ // Never return a terminal witness unless the wheel actually settled.
+ if(wheel.status!=="UNIFIED_RUNTIME_STEP_RECORDED"||!child)return out("W4_ISOLATED_WHEEL_STEP",detail);
+ return out(child.status,{...detail,...child,unifiedWheelVerified:false,isolatedWheelStepRecorded:true});
+}
+
 function runV6WorkspaceIsolatedLiteralAuthor(S,io){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>/^[a-f0-9]{64}$/.test(x||""),sha=x=>/^[a-f0-9]{40}$/.test(x||""),hash=x=>io.digest(C(x)),clean=v6WorkspaceCleanObservation,b=io.binding,sp=io.spec,A="v6_workspace_author_writer",Q="v6_workspace_decision_queue",P="v6_workspace_dispatch_preview",cap="ISOLATED_GIT_FAST_FORWARD",out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,liveW4Passed:false,activated:false,productionCASVerified:false,unifiedProductionTransportVerified:false,...extra});
  const run=b?.ref?.match(/^validation\/novel-v6-workspace-(w4a-[a-z0-9-]+)$/)?.[1],root=io.root,initial=io.initial;
@@ -255,6 +276,11 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
  const as=S.build(storage,A),row=as.loadKeys([key])?.state.rows[key]||null,journal=buildV6WorkspaceAuthorTransactionJournal(S,{...storage,current:io.current},binding,policyPin);
  const currentIntent=i=>io.current()&&i?.isolatedFixtureSeal===b.fixtureSeal&&i.binding===binding&&i.policyPin===policyPin&&i.rowKey===key&&i.path===sp.path&&i.ref===b.ref&&i.repository===b.repository&&i.writerId===b.writerId&&i.route==="ISOLATED_GIT_WRITE_CANDIDATE"&&i.action==="D2G_CREATE_CANDIDATE"&&i.drive.id===initial.documentId&&i.drive.version===initial.initialVersion&&i.drive.contentSha256===initial.initialSha256&&i.git.state==="ABSENT"&&i.git.commit===io.baseCommit&&i.baseline===null;
  if(row&&!currentIntent(row.intent))return out("W4_LITERAL_AUTHOR_JOURNAL_REVIEW");
+ // Separate lane ownership: admission cannot advance a transaction and the
+ // author lane cannot silently admit a new operation.
+ if(io.lane==="AUTHOR"&&!row)return out("W4_LITERAL_AUTHOR_WAITING_ADMISSION");
+ if(io.lane==="ADMISSION"&&row)return out("W4_LITERAL_AUTHOR_ALREADY_ADMITTED",{phase:row.phase});
+ if(io.lane!==undefined&&!["AUTHOR","ADMISSION"].includes(io.lane))return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
  function queueIO(o){
   const d=o.d,g=o.g,gitRoot=io.gitRoot(g.commit);if(!sha(gitRoot))throw Error("W4_LITERAL_AUTHOR_GIT_ROOT");
   const revision=g.state==="ABSENT"?1:2,candidate={kind:g.state==="PRESENT"?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE",path:sp.path,profile:sp.profile,mime:sp.mime,drive:{id:d.id,version:d.version,parentId:d.parentId,name:d.name},git:g.state==="PRESENT"?{blob:g.blob,mode:g.mode,bytes:g.bytes.length}:null,existingParentId:d.parentId},c={binding,policyPin,workspaceRoot:root,gitCommit:g.commit,gitRoot,inventoryRevision:revision,revision,rows:{[key]:candidate}},current=x=>x===c&&io.current();
