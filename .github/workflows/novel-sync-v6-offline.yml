@@ -30,6 +30,8 @@ jobs:
           node tools/novel_sync_v6/verify_candidate.cjs --package "$RUNNER_TEMP/v6-candidate"
       - name: Verify read-only owner REST transport against mocked API responses
         run: node tools/novel_sync_v6/workspace_owner_observer.cjs --self-test
+      - name: Verify private owner comment command bridge without cloud writes
+        run: node tools/novel_sync_v6/workspace_owner_mailbox.cjs --self-test
       - name: Diagnose real scheduler cadence and logical allowance (not live latency acceptance)
         run: node tools/novel_sync_v6/audit_scheduler_capacity08.cjs
       - name: Verify isolated source upgrade and rollback without Google writes
