@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "W4 scoped pair and shared isolated author transaction candidate; actual isolated wheel and wider coverage next",
-    "next": "作者暫不安裝中間版。最新4426完整雙CI，owner第11項封閉literal pair與第12項W4A隔離author D2G create已接真實GAS候選，mock已驗PREPARED/PENDING/READBACK/PROMOTED、失聯與競爭；正式main GraphQL CAS及production admission/promotion仍未實證。下一批優先把現行runV6UnifiedWorkspaceWheel接獨立W4A私有wheel、實際Taipei clock、bounded reserve/lease/retry與phase telemetry，AUTHOR/ADMISSION執行已接的真實子步，未接lane明列NOT_COVERED，不假造release或宣稱完整wheel；再補統一author G2D/update、原生/衝突及其餘實際coverage，24phase量測、一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "W4A isolated actual shared wheel candidate; unified author G2D/update and remaining coverage next",
+    "next": "作者暫不安裝中間版。最新4438完整雙CI，第12項W4A已接現行runV6UnifiedWorkspaceWheel獨立私有wheel、Taipei clock、bounded reserve/lease/retry與phase telemetry，先claim再建provider，AUTHOR/ADMISSION分工；其餘五個lane明列NOT_COVERED，未通過完整wheel或live W4。下一批優先擴充共享author交易的雙向既有檔更新/G2D，使用封閉synthetic fixture、原生Docs requiredRevisionId與D2G既有blob基線、版本保全/獨立readback/失聯/衝突/重跑證據；持續接其餘lane及24phase真實量測、一次部署。舊完成cursor只保留歷史不補造wheel證據。正式main GraphQL CAS與production admission/promotion未實證。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7561,6 +7561,118 @@
               "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
             }
           }
+        },
+        "workspaceW4IsolatedWheel": {
+          "date": "2026-12-15",
+          "commits": [
+            {
+              "source": "ffbe4585026b784036e793020d56343582b324e7",
+              "run": 49581408949,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4432
+            },
+            {
+              "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+              "run": 49581916408,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4438
+            }
+          ],
+          "implementation": "Actual shared runV6UnifiedWorkspaceWheel wired into W4A private property state and Taipei clock; claim before provider setup, bounded reserve/lease/retry, AUTHOR and ADMISSION separated; five unsupported lanes explicitly NOT_COVERED; no production grant. Only settled terminal AUTHOR witness counts; historical completed cursor preserved, no synthetic evidence. Native setup/inventory and child grant/state/evidence/token snapshot pinned under one ScriptLock.",
+          "tests": "Integrated mock provider wheel, source admission separation, reserve refusal, skipped lane, revocation, lost response recovery on later slot exactly once, unknown PENDING no resend, live lease busy and expired conservative charging, owner rejects direct terminal without settled wheel. 4438 (+12); GAS wiring not live tested.",
+          "driveReadOnly": {
+            "baseZipFiles": 8,
+            "deltaDirectChildren": 83,
+            "deltaFolders": 32,
+            "deltaNativeDocs": 9,
+            "deltaZipFiles": 10,
+            "deltaJsonFiles": 32,
+            "workspaceMatches": 1,
+            "workspaceChildren": 4,
+            "novelRoots": 1,
+            "novelChildren": 24,
+            "familyChildren": 3,
+            "masterPresent": false,
+            "readingPresent": false,
+            "scope": "Direct provider metadata only; no writes, no ZIP extraction/recursive restore/AI read verification."
+          },
+          "migration": {
+            "pinnedMain": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+            "files": 5626,
+            "documentsAudited": 5273,
+            "skipped": 0,
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "historicalHold": 675,
+            "localGitCASChecks": 14,
+            "applied": false
+          },
+          "limitations": "D2G create only; G2D/update, conflict, production GraphQL CAS/admission/promotion, five unsupported lanes, all 24 phases and real cloud quotas/latency pending. Heavy target model miss; W4-W7 blocked, seven gates unchanged.",
+          "latest": {
+            "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+            "run": 49581916408,
+            "offlineJob": 152675368324,
+            "familyChainJob": 152675369081,
+            "integrated": 4438,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
+            "artifact": 16901211035,
+            "artifactExpires": "2026-12-22T15:54:14Z",
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success",
+            "sourceOverlay": {
+              "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5626,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
+            }
+          },
+          "candidate": {
+            "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+            "run": 49581916408,
+            "offlineJob": 152675368324,
+            "familyChainJob": 152675369081,
+            "integrated": 4438,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
+            "artifact": 16901211035,
+            "artifactExpires": "2026-12-22T15:54:14Z",
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success",
+            "sourceOverlay": {
+              "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5626,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
+            }
+          }
         }
       }
     },
@@ -7761,7 +7873,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版。最新4426完整雙CI，owner第11項封閉literal pair與第12項W4A隔離author D2G create已接真實GAS候選，mock已驗PREPARED/PENDING/READBACK/PROMOTED、失聯與競爭；正式main GraphQL CAS及production admission/promotion仍未實證。下一批優先把現行runV6UnifiedWorkspaceWheel接獨立W4A私有wheel、實際Taipei clock、bounded reserve/lease/retry與phase telemetry，AUTHOR/ADMISSION執行已接的真實子步，未接lane明列NOT_COVERED，不假造release或宣稱完整wheel；再補統一author G2D/update、原生/衝突及其餘實際coverage，24phase量測、一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版。最新4438完整雙CI，第12項W4A已接現行runV6UnifiedWorkspaceWheel獨立私有wheel、Taipei clock、bounded reserve/lease/retry與phase telemetry，先claim再建provider，AUTHOR/ADMISSION分工；其餘五個lane明列NOT_COVERED，未通過完整wheel或live W4。下一批優先擴充共享author交易的雙向既有檔更新/G2D，使用封閉synthetic fixture、原生Docs requiredRevisionId與D2G既有blob基線、版本保全/獨立readback/失聯/衝突/重跑證據；持續接其餘lane及24phase真實量測、一次部署。舊完成cursor只保留歷史不補造wheel證據。正式main GraphQL CAS與production admission/promotion未實證。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss。正式七閘門不變，W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -8660,6 +8772,38 @@
         }
       },
       "latestCompleteCI": {
+        "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+        "run": 49581916408,
+        "offlineJob": 152675368324,
+        "familyChainJob": 152675369081,
+        "integrated": 4438,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 13,
+        "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
+        "artifact": 16901211035,
+        "artifactExpires": "2026-12-22T15:54:14Z",
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5626,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
+        }
+      },
+      "previousCompleteCI_20261215": {
         "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
         "run": 49578694830,
         "offlineJob": 152663779924,
@@ -8689,38 +8833,6 @@
           "checks": 19,
           "archiveDispositionRequired": true,
           "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
-        }
-      },
-      "previousCompleteCI_20261215": {
-        "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
-        "run": 49574121510,
-        "offlineJob": 152647451861,
-        "familyChainJob": 152647451186,
-        "integrated": 4379,
-        "package": 22,
-        "remote": 10,
-        "interlock": 6,
-        "mailbox": 18,
-        "upgrade": 25,
-        "literalAudit": 13,
-        "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
-        "artifact": 16896168074,
-        "artifactExpires": "2026-12-22T15:19:15Z",
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false,
-        "familyChainStatus": "completed",
-        "familyChainConclusion": "success",
-        "sourceOverlay": {
-          "main": "eac65219ff5a4e65e8b35a1d29d7a977f687525d",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5623,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true,
-          "manifestSha256": "f446da416abceebbc9a9188f3f37b7ef9fbfdfd4b4533ccdd9431b7038fe2752"
         }
       },
       "workspaceUnifiedSchedulerCapacity": {
@@ -9305,35 +9417,35 @@
         }
       },
       "latestCandidateCI": {
-        "source": "65779d299eca16235acd57a52c8f7e8dcc41648a",
-        "run": 49578694830,
-        "offlineJob": 152663779924,
-        "familyChainJob": 152663780497,
-        "integrated": 4426,
+        "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+        "run": 49581916408,
+        "offlineJob": 152675368324,
+        "familyChainJob": 152675369081,
+        "integrated": 4438,
         "package": 22,
         "remote": 10,
         "interlock": 6,
         "mailbox": 18,
         "upgrade": 25,
         "literalAudit": 13,
-        "codeSha256": "c2332a995b099b36e247d59b82073bcad96b5d097073cdfb78e5bc88a5e88376",
-        "artifact": 16897783731,
-        "artifactExpires": "2026-12-22T15:39:38Z",
+        "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
+        "artifact": 16901211035,
+        "artifactExpires": "2026-12-22T15:54:14Z",
         "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
         "releaseAuthorized": false,
         "familyChainStatus": "completed",
         "familyChainConclusion": "success",
         "sourceOverlay": {
-          "main": "39d45f368cff540ad6f1761fee7959e682c55db4",
+          "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
           "required": 103,
           "add": 100,
           "exact": 3,
           "hold": 0,
-          "mainEntries": 5624,
+          "mainEntries": 5626,
           "allPreserved": true,
           "checks": 19,
           "archiveDispositionRequired": true,
-          "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
+          "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
         }
       },
       "workspaceW4RecoveryPreview": {
@@ -9571,6 +9683,118 @@
             "manifestSha256": "41a0e8b9a4fbd7e20febab3d94c9fda1e9d0bea0ed1d1df548187408033dd0da"
           }
         }
+      },
+      "workspaceW4IsolatedWheel": {
+        "date": "2026-12-15",
+        "commits": [
+          {
+            "source": "ffbe4585026b784036e793020d56343582b324e7",
+            "run": 49581408949,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4432
+          },
+          {
+            "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+            "run": 49581916408,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4438
+          }
+        ],
+        "implementation": "Actual shared runV6UnifiedWorkspaceWheel wired into W4A private property state and Taipei clock; claim before provider setup, bounded reserve/lease/retry, AUTHOR and ADMISSION separated; five unsupported lanes explicitly NOT_COVERED; no production grant. Only settled terminal AUTHOR witness counts; historical completed cursor preserved, no synthetic evidence. Native setup/inventory and child grant/state/evidence/token snapshot pinned under one ScriptLock.",
+        "tests": "Integrated mock provider wheel, source admission separation, reserve refusal, skipped lane, revocation, lost response recovery on later slot exactly once, unknown PENDING no resend, live lease busy and expired conservative charging, owner rejects direct terminal without settled wheel. 4438 (+12); GAS wiring not live tested.",
+        "driveReadOnly": {
+          "baseZipFiles": 8,
+          "deltaDirectChildren": 83,
+          "deltaFolders": 32,
+          "deltaNativeDocs": 9,
+          "deltaZipFiles": 10,
+          "deltaJsonFiles": 32,
+          "workspaceMatches": 1,
+          "workspaceChildren": 4,
+          "novelRoots": 1,
+          "novelChildren": 24,
+          "familyChildren": 3,
+          "masterPresent": false,
+          "readingPresent": false,
+          "scope": "Direct provider metadata only; no writes, no ZIP extraction/recursive restore/AI read verification."
+        },
+        "migration": {
+          "pinnedMain": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+          "files": 5626,
+          "documentsAudited": 5273,
+          "skipped": 0,
+          "moves": 275,
+          "collisions": 0,
+          "referenceEdits": 138,
+          "historicalHold": 675,
+          "localGitCASChecks": 14,
+          "applied": false
+        },
+        "limitations": "D2G create only; G2D/update, conflict, production GraphQL CAS/admission/promotion, five unsupported lanes, all 24 phases and real cloud quotas/latency pending. Heavy target model miss; W4-W7 blocked, seven gates unchanged.",
+        "latest": {
+          "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+          "run": 49581916408,
+          "offlineJob": 152675368324,
+          "familyChainJob": 152675369081,
+          "integrated": 4438,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
+          "artifact": 16901211035,
+          "artifactExpires": "2026-12-22T15:54:14Z",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5626,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
+          }
+        },
+        "candidate": {
+          "source": "13e7372bb870ffd6d6cd284c0ff21b8e0103bb38",
+          "run": 49581916408,
+          "offlineJob": 152675368324,
+          "familyChainJob": 152675369081,
+          "integrated": 4438,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "ace6bcbaf0a5bf56cb274aba493d255645192854f3275a8ce9bfc662ae725131",
+          "artifact": 16901211035,
+          "artifactExpires": "2026-12-22T15:54:14Z",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "fe7927c945ed8d7e6968ede9f4a03469ca049a1d",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5626,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "e55d1c5112991649c1439ec124c2f5b4554337eac82e6652e06d9cc91db3ab3a"
+          }
+        }
       }
     },
     "workPackages": [
@@ -9606,8 +9830,8 @@
         "phase": "U3",
         "name": "真實雲端隔離驗收",
         "status": "NOT_PASSED",
-        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。；第11/12項封閉pair及W4A共享author state machine、隔離D2G create/provider與immutable proof，4426雙CI。",
-        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。；W4A真實GAS、隔離wheel、G2D/update與正式七閘門下的CAS/admission/promotion仍待驗證。",
+        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。；第11/12項封閉pair及W4A共享author state machine、隔離D2G create/provider與immutable proof，4426雙CI。；W4A共用wheel隔離候選，先claim再provider，AUTHOR/ADMISSION與lease/retry/失聯回歸、4438雙CI。",
+        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。；W4A真實GAS、隔離wheel、G2D/update與正式七閘門下的CAS/admission/promotion仍待驗證。；W4A wheel僅兩lane，五lane NOT_COVERED，仍須雙向update/G2D及實際GAS和24phase。",
         "exit": "真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動"
       },
       {
