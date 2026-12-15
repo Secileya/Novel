@@ -132,6 +132,17 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
  f=fixture();f.scope();f.step();f.change=true;ok("admission rejects changed live bytes without journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&!ar());
+ f=fixture();f.scope();f.step();author();const ci=ar().intent,cj=buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>true},f.c.binding,f.c.policyPin);
+ const cw={verified:true,operationKey:ci.key,driveSha256:ci.drive.contentSha256,gitSha256:ci.git.contentSha256,receiptSha256:digest("versions"),nativeEvidenceSha256:digest("native")},pl={...plan,operationKey:ci.key,expectedDestination:ci.git};
+ let currentObs={drive:ci.drive,git:ci.git},sends=0;
+ const ct={...cj,digest,scopeCurrent:()=>true,releaseCurrent:()=>true,observe:()=>cp(currentObs),preserve:()=>cw,verifyPreserved:()=>cw,provider:{...tx.provider,preflight:()=>pl,dispatch:()=>{sends++;}}};
+ ok("prepared cancellation fixture is durably prepared",advanceV6WorkspaceAuthorTransaction(S,ct,ci.rowKey).status==="AUTHOR_TRANSACTION_PREPARED");
+ currentObs={drive:{...ci.drive,verified:false},git:ci.git};
+ ok("unverified change cannot cancel",advanceV6WorkspaceAuthorTransaction(S,ct,ci.rowKey).status==="AUTHOR_TRANSACTION_REOBSERVE_REQUIRED"&&ar().phase==="PREPARED");
+ currentObs={drive:{...ci.drive,version:"3",contentSha256:db([9])},git:ci.git};
+ ok("verified unsent preparation cancels without mutation",advanceV6WorkspaceAuthorTransaction(S,ct,ci.rowKey).status==="AUTHOR_TRANSACTION_CANCELLED_UNSENT"&&ar().phase==="CANCELLED_UNSENT"&&!sends);
+ ok("cancelled unsent releases queue latch",!v6WorkspaceAuthorOutstanding(S,f.io).has(ci.rowKey));
+ ok("cancel receipt retains prior preservation and no send claim",ar().preservation.receiptSha256===cw.receiptSha256&&ar().cancellation.sourceWriteAttempted===false);
  f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();
  const snapshots=new Map(),binding={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",folderId:"archive",rootId:"root",maxBytes:100};
  function attach(x){x.io.privateVersions={binding,io:{held:()=>true,checkBinding:()=>x.active,digestText:digest,digestBytes:db,allocateId:()=>"private"+(++x.seq),privateOwnerOnly:()=>true,readPrivate:k=>snapshots.get(k)||null,createPrivate:(j,b,bnd)=>{snapshots.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[bnd.folderId],appProperties:{novelV6Writer:bnd.writerId,novelV6Intent:j.key}},bytes:b.slice()});}}};}
@@ -179,7 +190,7 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
   const jobs=Object.values(q.state.rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),rows=prior?.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
   for(const r of jobs){
    if(admitted>=limit)break;
-   const old=rows[r.key];if(old&&!["ADMITTED","PROMOTED"].includes(old.phase)){held++;continue;}
+   const old=rows[r.key];if(old&&!["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(old.phase)){held++;continue;}
    const intent=v6WorkspaceAuthorIntent(S,io,c,r,p.state.rows[r.key],grant);
    if(!intent||old?.intent.key===intent.key)continue;
    if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
@@ -214,10 +225,16 @@ function buildV6WorkspaceAuthorTransactionJournal(S,io,binding,policyPin){
   const h=header();if(!H(k))throw Error("WORKSPACE_AUTHOR_JOURNAL_KEY");const x=store.loadKeys([k]);if(x.state.revision!==h.state.revision)throw Error("WORKSPACE_AUTHOR_JOURNAL_CAS");return x.state.rows[k]||null;
  }
  function write(k,old,next){
-  const h=header(),edges={ADMITTED:"PREPARED",PREPARED:"PENDING",PENDING:"READBACK",READBACK:"PROMOTED"};
-  if(!old||!next||edges[old.phase]!==next.phase||C(read(k))!==C(old)||C(old.intent)!==C(next.intent)||old.intent.rowKey!==k||next.productionWritesAuthorized!==false||next.publicationAuthorized!==false)throw Error("WORKSPACE_AUTHOR_JOURNAL_TRANSITION");
+  const h=header(),edges={ADMITTED:["PREPARED"],PREPARED:["PENDING","CANCELLED_UNSENT"],PENDING:["READBACK"],READBACK:["PROMOTED"]};
+  if(!old||!next||!edges[old.phase]?.includes(next.phase)||C(read(k))!==C(old)||C(old.intent)!==C(next.intent)||old.intent.rowKey!==k||next.productionWritesAuthorized!==false||next.publicationAuthorized!==false)throw Error("WORKSPACE_AUTHOR_JOURNAL_TRANSITION");
   // A receipt key is separate from the path row; retain every transition
   // even when the row later advances. The receipt includes no source bytes.
+  if(next.phase==="CANCELLED_UNSENT"){
+   const x=next.cancellation,{seal,...body}=x||{};
+   if(!x||x.operationKey!==old.intent.key||x.reason!=="SOURCE_CHANGED_BEFORE_DISPATCH"||x.sourceWriteAttempted!==false||!H(seal)||seal!==io.digest(C(body))||C(next)!==C({...old,phase:"CANCELLED_UNSENT",cancellation:x}))throw Error("WORKSPACE_AUTHOR_CANCEL_RECEIPT");
+   const pending=io.digest(C(["AUTHOR_TRANSACTION_PHASE",old.intent.key,"PENDING"]));
+   if(store.loadKeys([pending]).state.receipts[pending])throw Error("WORKSPACE_AUTHOR_CANCEL_PENDING");
+  }
   const receipt=io.digest(C(["AUTHOR_TRANSACTION_PHASE",old.intent.key,next.phase]));
   if(!H(receipt)||receipt===k)throw Error("WORKSPACE_AUTHOR_JOURNAL_RECEIPT_KEY");
   store.transactionKeys(h.state.revision,[k,receipt],s=>{if(C(s.rows[k])!==C(old)||s.receipts[receipt]&&C(s.receipts[receipt])!==C(next))throw Error("WORKSPACE_AUTHOR_JOURNAL_CAS");s.rows[k]=next;s.receipts[receipt]=next;s.revision++;return s;});
@@ -279,7 +296,18 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
    persist({...row,phase:"READBACK",proof,baselineCandidate:{verified:true,driveId:o.drive.id,driveVersion:o.drive.version,path:i.path,profile:i.profile,contentSha256:dst.contentSha256,gitBlob:o.git.blob}});
    return out("AUTHOR_TRANSACTION_READBACK_RECORDED");
   }
-  if(!same(io.observe(i)))return out("AUTHOR_TRANSACTION_REOBSERVE_REQUIRED");
+  const initial=io.observe(i);
+  if(!same(initial)){
+   // PREPARED is durably before PENDING. The only safe automatic terminal
+   // cancellation is an observed, verified change before any dispatch.
+   // A provider failure or absence of evidence is not a cancellation.
+   if(row.phase==="PREPARED"&&initial?.drive?.verified===true&&initial?.git?.verified===true&&[initial.drive,initial.git].every(x=>x.path===i.path&&x.profile===i.profile&&["PRESENT","ABSENT"].includes(x.state)&&(x.state==="ABSENT"||H(x.contentSha256)))&&live()){
+    const again=io.observe(i);if(!eq(initial,again))return out("AUTHOR_TRANSACTION_REOBSERVE_REQUIRED");
+    const body={operationKey:key,reason:"SOURCE_CHANGED_BEFORE_DISPATCH",sourceWriteAttempted:false,observationSha256:io.digest(C(initial))};
+    persist({...row,phase:"CANCELLED_UNSENT",cancellation:{...body,seal:io.digest(C(body))}});return out("AUTHOR_TRANSACTION_CANCELLED_UNSENT");
+   }
+   return out("AUTHOR_TRANSACTION_REOBSERVE_REQUIRED");
+  }
   if(row.phase==="ADMITTED"){
    const w=io.preserve(i);if(!saved(w)||!live()||!same(io.observe(i)))return hold();
    const plan=io.provider.preflight(i);if(!plan||plan.operationKey!==key||plan.capability!==cap||!H(plan.sha256)||!eq(plan.expectedDestination,to)||!live()||!same(io.observe(i)))return hold();
@@ -364,7 +392,7 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
 // let a fresh census erase the baseline while a dispatched operation is open.
 function v6WorkspaceAuthorOutstanding(S,io){
  const s=S.build(io,"v6_workspace_author_writer").load()?.state;
- return new Set(Object.entries(s?.rows||{}).filter(([k,r])=>!["ADMITTED","PROMOTED"].includes(r.phase)).map(([k])=>k));
+ return new Set(Object.entries(s?.rows||{}).filter(([k,r])=>!["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(r.phase)).map(([k])=>k));
 }
 
 /* Separate owner release evidence; a scope grant is never enough. This
