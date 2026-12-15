@@ -25,6 +25,7 @@ function bucket(k){var h=2166136261;for(var i=0;i<k.length;i++)h=Math.imul(h^k.c
   const h={sha256:ref.sha256,counts:{},dueAt:null,actionCommit:null,actionMixed:false,active:0,readback:0,pending:0};
   for(const r of Object.values(p.rows)){
    if(kind==="AUTHOR"){
+    if(!r||typeof r!=="object"||Array.isArray(r))return null;
     if(["ADMITTED","PREPARED","PENDING"].includes(r?.phase))h.active++;
     if(r?.phase==="PENDING")h.pending++;
     if(r?.phase==="READBACK")h.readback++;
@@ -142,12 +143,13 @@ function bucket(k){var h=2166136261;for(var i=0;i<k.length;i++)h=Math.imul(h^k.c
   return h;
  }
  function loadFromHeader(h){return loadBucketsFromHeader(h,null);}
- function loadBucketsFromHeader(h,buckets){
+ function loadBucketsFromHeader(h,buckets,keys=[]){
   const trusted=h&&verifiedHeaders.get(h);
   if(!trusted)throw Error("checkpoint unverified header");
   if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
   if(buckets!==null&&(!Array.isArray(buckets)||buckets.some(i=>!Number.isSafeInteger(i)||i<0||i>=N)))throw Error("checkpoint invalid buckets");
-  const full=loadSelected(buckets===null?null:new Set(buckets),trusted);
+  const selected=selectedKeys(keys);if(buckets!==null)for(const i of buckets)selected.add(i);
+  const full=loadSelected(buckets===null?null:selected,trusted);
   if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
   return full;
  }

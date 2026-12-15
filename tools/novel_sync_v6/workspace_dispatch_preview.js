@@ -40,11 +40,11 @@ function v6WorkspaceDispatchRoute(S,io,c,row,grant){
 }
 // Use verified per-shard status counts only to find candidates. The
 // selected shard and exact row must still pass all original fences.
-function v6WorkspaceQueueStatusSnapshot(S,io,statuses){
+function v6WorkspaceQueueStatusSnapshot(S,io,statuses,keys=[]){
  const store=S.build(io,"v6_workspace_decision_queue"),h=store.loadHeader();
  if(!h)return null;
  const hints=store.rowHints(h);
- return hints?store.loadBucketsFromHeader(h,hints.flatMap((x,j)=>statuses.some(k=>x.counts[k]>0)?[j]:[])):store.loadFromHeader(h);
+ return hints?store.loadBucketsFromHeader(h,hints.flatMap((x,j)=>statuses.some(k=>x.counts[k]>0)?[j]:[]),keys):store.loadFromHeader(h);
 }
 function runV6WorkspaceDispatchPreview(S,io,limit=1){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),Q="v6_workspace_decision_queue",W="v6_workspace_dispatch_preview",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false,...extra});
@@ -250,6 +250,13 @@ function testV6WorkspaceDispatchPreview(S){
  holdReads.clear();planReads.clear();f.io.get=k=>{if(holdRefs.has(k))holdReads.add(k);if(planRefs.has(k))planReads.add(k);return capGet(k);};
  ok("idle hold reads zero historic plan and hold shards",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&holdReads.size===0&&planReads.size===0);
  f.io.get=capGet;
+ const histAuthor=S.build(f.io,"v6_workspace_author_writer"),qh2=capQueue.load();
+ histAuthor.transaction(null,()=>({schema:1,scope:"v6_workspace_author_writer",binding:f.c.binding,policyPin:f.c.policyPin,revision:0,rows:Object.fromEntries(Array.from({length:4096},(_,n)=>[digest("old author "+n),{phase:"PROMOTED"}])),receipts:{}}));
+ capQueue.transaction(qh2.state.revision,x=>{for(let n=0;n<4096;n++)x.rows[digest("old queue "+n)]={status:"WITHDRAWN_KEEP_HISTORY"};x.revision++;return x;});
+ const historicRefs=new Set([...histAuthor.load().manifest.shards,...capQueue.load().manifest.shards].map(x=>x.id)),historyReads=new Set();
+ f.io.get=k=>{if(historicRefs.has(k))historyReads.add(k);return capGet(k);};
+ ok("idle private hold with 8192 history rows reads no author or queue shards",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&historyReads.size===0);
+ f.io.get=capGet;
  }
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH");f.step();snapshots.clear();attach(f);
  ok("native conflict preserves both representations",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2);
@@ -338,7 +345,7 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
   // A scope replacement must not erase a pending author operation. Keep the
   // original journal until a separately audited recovery/rebinding exists.
   if(prior&&(prior.binding!==c.binding||prior.policyPin!==c.policyPin))return out("WORKSPACE_AUTHOR_JOURNAL_SCOPE_REVIEW");
-  const jobs=Object.values(q.state.rows).filter(r=>r.status==="ACTION_CANDIDATE").sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),selectedAuthor=authorHeader&&jobs.length?store.loadKeys(jobs.map(r=>r.key)):null;
+  const jobs=Object.values(q.state.rows).filter(r=>r.status==="ACTION_CANDIDATE").sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),selectedAuthor=authorHeader&&jobs.length?store.loadBucketsFromHeader(authorHeader,[],jobs.map(r=>r.key)):null;
   if(selectedAuthor&&!eq(selectedAuthor.ptr,authorHeader.ptr))throw Error("WORKSPACE_AUTHOR_ADMISSION_JOURNAL_CHANGED");
   const rows=selectedAuthor?.state.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
   const eligible=jobs.filter(r=>r.status==="ACTION_CANDIDATE"&&!r.scopeReviewRequired&&!r.identityReviewRequired&&!r.candidate?.missingFolders?.length&&!r.candidate?.legacyReservation&&(!rows[r.key]||["ADMITTED","PROMOTED","CANCELLED_UNSENT"].includes(rows[r.key].phase)));
@@ -662,9 +669,13 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
  return io.lock(()=>{
   const c=io.catalog(),current=()=>!!c&&io.current(c)&&io.readApproved(c),v=io.privateVersions.binding;
   if(!current()||v.rootId!==c.workspaceRoot.myDriveId||[c.workspaceRoot.myDriveId,c.workspaceRoot.workspaceId,c.workspaceRoot.writeRootId].includes(v.folderId)||!io.privateVersions.io.checkBinding(v))return out("WORKSPACE_PRIVATE_HOLD_SCOPE_REQUIRED");
-  const q=S.build(io,Q).load(),planStore=S.build(io,P),p=planStore.loadHeader();
+  const authors=S.build(io,"v6_workspace_author_writer"),ah=authors.loadHeader(),authorPtr=ah?.ptr||null,hints=ah?authors.rowHints(ah):null;
+  // Unknown PENDING may require preservation even if the queue row is
+  // not actionable. Discover those keys from the exact pending shards.
+  const pendingSnapshot=ah?(hints?authors.loadBucketsFromHeader(ah,hints.flatMap((h,j)=>h.pending?[j]:[])):authors.loadFromHeader(ah)):null;
+  const pendingKeys=Object.entries(pendingSnapshot?.state.rows||{}).filter(([k,r])=>r.phase==="PENDING").map(([k])=>k),pendingSet=new Set(pendingKeys);
+  const q=v6WorkspaceQueueStatusSnapshot(S,io,["ACTION_CANDIDATE","CONFLICT_REVIEW"],pendingKeys),planStore=S.build(io,P),p=planStore.loadHeader();
   if(!q||!p||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot||p.state.binding!==c.binding||p.state.policyPin!==c.policyPin)return out("WORKSPACE_PRIVATE_HOLD_REFRESH_REQUIRED");
-  const authorPtr=io.head("v6_workspace_author_writer");
   const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr)&&eq(io.head("v6_workspace_author_writer"),authorPtr)&&io.privateVersions.io.checkBinding(v);
   const store=S.build({...io,lock:fn=>fn(),setHead:(k,z)=>{if(!guard())throw Error("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED");io.setHead(k,z);}},W);
   let st=store.loadHeader();
@@ -672,10 +683,12 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
   // reset the history if root/owner/folder changes.
   const backingPin=io.digest(C([v.writerId,v.rootId,v.folderId]));
   if(st&&(st.state.binding!==c.binding||st.state.backingPin!==backingPin))return out("WORKSPACE_PRIVATE_HOLD_ARCHIVE_REVIEW");
-  const author=S.build(io,"v6_workspace_author_writer").load(),outstanding=v6WorkspaceAuthorOutstandingRows(author?.state.rows),rows=q.state.rows;
-  if(!eq(author?.ptr||null,authorPtr))return out("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED");
+  const rows=Object.values(q.state.rows).filter(r=>pendingSet.has(r.key)||["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status));
+  const keys=rows.map(r=>r.key),receiptKeys=pendingKeys.flatMap(k=>{const i=pendingSnapshot.state.rows[k]?.intent;return H(i?.key)?[io.digest(C(["AUTHOR_TRANSACTION_PHASE",i.key,"PENDING"]))]:[];});
+  const author=ah&&keys.length?(hints?authors.loadBucketsFromHeader(ah,[],[...keys,...receiptKeys]):pendingSnapshot):null,outstanding=v6WorkspaceAuthorOutstandingRows(author?.state.rows);
+  if(!eq(io.head("v6_workspace_author_writer"),authorPtr)||author&&!eq(author.ptr,authorPtr))return out("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED");
   let preserved=0,held=0,scanned=0;
-  for(const r of Object.values(rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key))){
+  for(const r of rows.sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key))){
    if(scanned>=limit)break;
    if(r.scopeReviewRequired||r.identityReviewRequired||r.candidate?.missingFolders?.length||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate])))continue;
    const pending=author?.state.rows[r.key],i=pending?.intent;
