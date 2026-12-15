@@ -197,9 +197,22 @@ async function remotePreflight(g,io){
  if(x.codeSha256!==g.codeSha256||x.fileSetSha256!==g.fileSetSha256||manifest.executionApi?.access!=="MYSELF"||manifest.webapp||!current())throw Error("OBSERVER_REMOTE_SOURCE");
  return {versionNumber:g.versionNumber,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256};
 }
+// Only statuses actually returned by the selected owner entrypoint may
+// settle its durable remote intent. A response from a different operation
+// (even a read-only one) is not evidence that the requested step finished.
+function remoteStatusForOperation(op,status){
+ const readHolds=["WORKSPACE_OWNER_READ_BUSY","WORKSPACE_OWNER_READ_PAUSE_REQUIRED","WORKSPACE_OWNER_READ_REVIEW_REQUIRED"];
+ const statuses={
+  STATUS:["WORKSPACE_OWNER_STATUS_READ_ONLY","WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED"],
+  W4_STEP:["WORKSPACE_OWNER_W4_BUSY","WORKSPACE_OWNER_W4_PAUSE_REQUIRED","WORKSPACE_OWNER_W4_INITIALIZING","WORKSPACE_OWNER_W4_INITIALIZED","WORKSPACE_OWNER_W4_SCOPE_REVIEW","WORKSPACE_OWNER_W4_SCENARIO_STEP","WORKSPACE_OWNER_W4_SCENARIO_RECORDED","WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED","WORKSPACE_OWNER_W4_REVIEW_REQUIRED"],
+  READ_AUTHORIZE:[...readHolds,"WORKSPACE_OWNER_READ_AUTHORIZATION"],
+  READ_STEP:[...readHolds,"WORKSPACE_OWNER_READ_STEP"]
+ };
+ return Object.hasOwn(statuses,op)&&statuses[op].includes(status);
+}
 function safeRemoteResult(op,r){
  const x=r?.response?.result,word=v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{0,100}$/.test(v)?v:null;
- if(r?.done!==true||r.error||!x||!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||op==="STATUS"&&x.releaseAuthorized!==false||op!=="STATUS"&&(x.productionWritesAuthorized!==false||x.activated!==false)||op.startsWith("READ_")&&(x.sourceWrites!==0||x.releaseAuthorized!==false||!x.status.startsWith("WORKSPACE_OWNER_READ_")))return null;
+ if(r?.done!==true||r.error||!x||!word(x.status)||!remoteStatusForOperation(op,x.status)||x.liveW4Passed!==false||x.releaseAuthorized===true||x.publicationAuthorized===true||op==="STATUS"&&x.releaseAuthorized!==false||op!=="STATUS"&&(x.productionWritesAuthorized!==false||x.activated!==false||x.publicWritesEnabled===true)||op.startsWith("READ_")&&(x.sourceWrites!==0||x.releaseAuthorized!==false))return null;
  const out={status:x.status,liveW4Passed:false,releaseAuthorized:false};
  for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus","stage","nextStage","childStatus"])if(word(x[k]))out[k]=x[k];
  for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses","unifiedPreviewWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out[k]=x[k];
@@ -254,7 +267,7 @@ function createRemoteInterlock(root,scriptId){
    if(own===null||fs.readFileSync(file,"utf8")!==own)throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    const start=JSON.parse(own);
    if(receipt.operation!==start.operation||receipt.scopeSeal!==start.scopeSeal||receipt.startedAt!==start.startedAt||C(receipt.proof)!==C(start.proof))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
-   if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false){fs.unlinkSync(file);own=null;}
+   if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
   },
   held:()=>fs.existsSync(file)
  };
@@ -262,13 +275,14 @@ function createRemoteInterlock(root,scriptId){
 function remoteInterlockTests(){
  const os=require("node:os"),root=fs.mkdtempSync(path.join(os.tmpdir(),"novel-v6-remote-test-")),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}};
  try{
-  const rec={operation:"W4_STEP",status:"PENDING",scopeSeal:"scope",startedAt:1,proof:{versionNumber:3}},success={...rec,status:"RESPONSE_RECORDED",result:{liveW4Passed:false,releaseAuthorized:false}};
+  const rec={operation:"W4_STEP",status:"PENDING",scopeSeal:"scope",startedAt:1,proof:{versionNumber:3}},success={...rec,status:"RESPONSE_RECORDED",result:{status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,releaseAuthorized:false}};
   const a=createRemoteInterlock(root,"fixture"),b=createRemoteInterlock(root,"fixture");
   a.begin(rec);ok("same project blocks second process before network",b.held()&&fails(()=>b.begin(rec)));
   ok("changed result cannot clear latch",fails(()=>a.finish({...success,scopeSeal:"different"}))&&a.held());
+  a.finish({...success,result:{...success.result,status:"WORKSPACE_OWNER_STATUS_READ_ONLY"}});ok("different operation response does not release latch",a.held());
   a.finish(success);ok("confirmed response permits next explicit step",!b.held());b.begin({...rec,startedAt:2});
   b.finish({...rec,startedAt:2,status:"REMOTE_EXECUTION_UNCERTAIN_STOP",result:null});ok("uncertain response stays latched across process restart",createRemoteInterlock(root,"fixture").held()&&fails(()=>createRemoteInterlock(root,"fixture").begin(rec)));
-  const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());const read={...rec,operation:"READ_STEP"};other.begin(read);ok("private scan and W4 share existing project interlock",fails(()=>createRemoteInterlock(root,"different").begin(rec)));other.finish({...success,operation:"READ_STEP"});ok("confirmed scan response releases same interlock",!other.held());
+  const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());const read={...rec,operation:"READ_STEP"};other.begin(read);ok("private scan and W4 share existing project interlock",fails(()=>createRemoteInterlock(root,"different").begin(rec)));other.finish({...success,operation:"READ_STEP",result:{...success.result,status:"WORKSPACE_OWNER_READ_STEP"}});ok("confirmed scan response releases same interlock",!other.held());
   if(process.platform!=="win32"){fs.chmodSync(root,0o755);ok("insecure directory denied",fails(()=>createRemoteInterlock(root,"fixture")));fs.chmodSync(root,0o700);}
   return out;
  }finally{fs.rmSync(root,{recursive:true,force:true});}
@@ -299,6 +313,12 @@ async function remoteTests(){
  r=await remoteRun(rg,"READ_AUTHORIZE",io);ok("explicit new scope invokes parameterless read authorization",r.status==="RESPONSE_RECORDED"&&r.result.status==="WORKSPACE_OWNER_READ_AUTHORIZATION");
  r=await remoteRun(rg,"READ_STEP",io);ok("actual read step response sanitized with progress",r.status==="RESPONSE_RECORDED"&&r.result.stage==="USER"&&r.result.nextStage==="PAIR"&&r.result.cycles===2&&!JSON.stringify(r).includes("private secret"));mode="";
  ok("read results reject accidental source writes",safeRemoteResult("READ_STEP",{done:true,response:{result:{status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,sourceWrites:1}}})===null);
+ const w4={status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false},read={status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false,sourceWrites:0,releaseAuthorized:false},wrap=result=>({done:true,response:{result}});
+ ok("W4 cannot settle with another owner operation result",safeRemoteResult("W4_STEP",wrap(read))===null);
+ ok("read authorization and read step successes are distinct",safeRemoteResult("READ_AUTHORIZE",wrap(read))===null&&safeRemoteResult("READ_STEP",wrap({...read,status:"WORKSPACE_OWNER_READ_AUTHORIZATION"}))===null);
+ ok("explicit common read holds are valid for either read operation",["READ_STEP","READ_AUTHORIZE"].every(op=>safeRemoteResult(op,wrap({...read,status:"WORKSPACE_OWNER_READ_BUSY"}))!==null));
+ ok("unknown owner status cannot settle remote intent",safeRemoteResult("W4_STEP",wrap({...w4,status:"WORKSPACE_OWNER_W4_UNKNOWN"}))===null);
+ ok("unexpected release or publication is not silently redacted",["releaseAuthorized","publicationAuthorized","publicWritesEnabled"].every(k=>safeRemoteResult("W4_STEP",wrap({...w4,[k]:true}))===null));
  ok("status only projects safe fields",safeRemoteResult("STATUS",{done:true,response:{result:{status:"WORKSPACE_OWNER_STATUS_READ_ONLY",liveW4Passed:false,releaseAuthorized:false,layoutCompleted:3,secret:"secret"}}}).layoutCompleted===3);
  return out;
 }
