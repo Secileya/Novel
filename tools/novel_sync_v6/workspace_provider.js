@@ -2009,6 +2009,131 @@ function testV6WorkspaceLegacyCaptureStep(S){
 }
 
 
+// Native relocation never transfers or replaces the original. The same
+// Drive file ID is retained even if history listings are incomplete.
+// This core is transport-independent; an actual atomic parent CAS must
+// be independently proven before any production move is permitted.
+function v6WorkspaceNativeRelocationObservation(S,io,entry,parentId){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
+ if(!entry||!id(entry.sourceId)||!id(parentId)||io.current()!==true)return null;
+ const m=io.meta(entry.sourceId,true),folder=io.folder(parentId),acl=io.acl(entry.sourceId);
+ if(!m||m.id!==entry.sourceId||m.mime!=="application/vnd.google-apps.document"||!version(m.version)||m.trashed!==false||m.ownedByMe!==true||m.shared!==false||m.driveId||C(m.parents)!==C([parentId])||!folder||folder.id!==parentId||folder.ownerOnly!==true||folder.ancestryVerified!==true||!H(folder.ancestrySha256)||!acl||acl.ownerOnly!==true||!H(acl.sha256)||acl.complete!==true||typeof m.name!=="string"||!m.name)return null;
+ const doc=io.document(entry.sourceId);
+ if(doc?.documentId!==entry.sourceId)return null;
+ const structure=inspectV6NativeDocument(doc,io.digestText),revisions=io.visibleRevisions(entry.sourceId);
+ if(!H(structure.sha256)||!revisions||revisions.complete!==true||!Array.isArray(revisions.ids)||revisions.ids.length>10000||new Set(revisions.ids).size!==revisions.ids.length||!revisions.ids.every(id)||!revisions.ids.length||io.current()!==true)return null;
+ // Both reads bracket the structure and visible revision observation.
+ const after=io.meta(entry.sourceId,true),endFolder=io.folder(parentId),endAcl=io.acl(entry.sourceId);
+ if(C(after)!==C(m)||C(endFolder)!==C(folder)||C(endAcl)!==C(acl)||io.current()!==true)return null;
+ return {sourceId:m.id,parentId,version:m.version,name:m.name,metadataSha256:io.digest(C(m)),aclSha256:acl.sha256,ancestrySha256:folder.ancestrySha256,structureSha256:structure.sha256,visibleRevisionIds:revisions.ids.slice().sort(),providerHistoryMayBeIncomplete:true,originalHistoryVerified:false};
+}
+
+// A bounded, immutable PRIVATE plan, based on previously captured original
+// coverage AND a separately verified current source and destination route.
+// A logical fallback is only an index candidate, never a completed migration.
+function runV6WorkspaceNativeRelocationPlan(S,io,plan,limit=2){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,x={})=>({status,...x,sourceWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(!plan||!io.storage||typeof io.lock!=="function"||!Number.isSafeInteger(limit)||limit<1||limit>8)return out("NATIVE_RELOCATION_PLAN_REQUIRED");
+ const {seal,...body}=plan;
+ if(C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","workspaceRootId","coveragePin","entries"].sort())||plan.schema!==1||plan.kind!=="WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1"||plan.ownerApproved!==true||!id(plan.workspaceRootId)||!H(plan.coveragePin)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(plan.entries)||plan.entries.length>100000)return out("NATIVE_RELOCATION_PLAN_REQUIRED");
+ const approved=JSON.parse(C(plan)),items=approved.entries,total=items.length,paths=new Set(),sources=new Set(),validPath=p=>typeof p==="string"&&p.startsWith("小說/")&&!p.includes("\\")&&!p.split("/").some(x=>!x||x==="."||x===".."||["00_操作入口","衍生閱讀","99_待分類","Drive原生來源封存","核驗清冊","同步維護原件"].includes(x))&&p.length<=2048&&!/[\x00-\x1f\x7f]/.test(p);
+ for(const x of items){if(!x||C(Object.keys(x).sort())!==C(["sourceId","sourceParentId","destinationParentId","relativePath","coverageRowSha256"].sort())||![x.sourceId,x.sourceParentId,x.destinationParentId].every(id)||[x.sourceParentId,x.destinationParentId,approved.workspaceRootId].includes(x.sourceId)||!validPath(x.relativePath)||!H(x.coverageRowSha256)||sources.has(x.sourceId)||paths.has(x.relativePath.normalize("NFC").toLowerCase()))return out("NATIVE_RELOCATION_PLAN_REQUIRED");sources.add(x.sourceId);paths.add(x.relativePath.normalize("NFC").toLowerCase());}
+ const current=()=>io.current()===true&&io.scopeCurrent(approved)===true&&io.coverageCurrent(approved.coveragePin)===true;
+ if(!current())return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+ return io.lock(()=>{
+  if(!current())return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  const scope="v6_native_relocation_plan_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("NATIVE_RELOCATION_REVOKED");io.storage.setHead(k,v);}},scope);
+  let h=store.loadHeader();
+  if(!h){store.transaction(null,()=>({schema:1,scope,revision:0,planSeal:seal,coveragePin:approved.coveragePin,total,cursor:0,counts:{},rows:{},receipts:{}}));h=store.loadHeader();}
+  const q=h.state;
+  if(q.planSeal!==seal||q.coveragePin!==approved.coveragePin||q.total!==total||!Number.isSafeInteger(q.cursor)||q.cursor<0||q.cursor>total||Object.values(q.counts).some(x=>!Number.isSafeInteger(x)||x<0)||Object.values(q.counts).reduce((a,b)=>a+b,0)!==q.cursor)throw Error("NATIVE_RELOCATION_CHECKPOINT");
+  const summary=z=>out(z.cursor===total?"NATIVE_RELOCATION_PREVIEW_COMPLETE":"NATIVE_RELOCATION_PREVIEW_PROGRESS",{cursor:z.cursor,total,counts:z.counts,snapshotOnly:true,requiresSeparateW5Authority:true});
+  if(q.cursor===total)return summary(q);
+  const end=Math.min(total,q.cursor+limit),batch=items.slice(q.cursor,end),keys=batch.map((x,i)=>io.digest(C([seal,q.cursor+i,x.sourceId]))),prior=store.loadKeys(keys),changes={},counts={...q.counts};
+  if(prior.state.revision!==q.revision)throw Error("NATIVE_RELOCATION_CAS");
+  for(let i=0;i<batch.length;i++){
+   if(!current())return out("NATIVE_RELOCATION_REVOKED");
+   const e=batch[i],k=keys[i],coverage=io.coverageRow(e.sourceId,approved.coveragePin),route=io.route(e,approved.workspaceRootId);
+   if(prior.state.rows[k])throw Error("NATIVE_RELOCATION_DUPLICATE");
+   let classification="COVERAGE_OR_ROUTE_REVIEW",before=null,destination=null;
+   // The reader must return an actual sealed coverage row from the fixed
+   // private checkpoint, not a caller assertion of preservation.
+   if(coverage?.sourceId===e.sourceId&&coverage.originalIdMustRemain===true&&coverage.originalHistoryVerified===false&&coverage.classification==="NATIVE_ARCHIVE_SNAPSHOT_KEEP_ORIGINAL_ID"&&io.digest(C(coverage.row))===e.coverageRowSha256&&coverage.row?.classification===coverage.classification&&coverage.row?.sourceVersion===coverage.sourceVersion&&route?.verified===true&&route.sourceId===e.sourceId&&route.destinationParentId===e.destinationParentId&&route.relativePath===e.relativePath&&route.rootId===approved.workspaceRootId&&H(route.sha256)){
+    before=v6WorkspaceNativeRelocationObservation(S,{...io,current},e,e.sourceParentId);
+    destination=io.folder(e.destinationParentId);
+    if(!before||before.version!==coverage.sourceVersion)classification="ORIGINAL_CHANGED_OR_ACCESS_REVIEW";
+    else if(!destination||destination.id!==e.destinationParentId||destination.ownerOnly!==true||destination.ancestryVerified!==true||destination.rootId!==approved.workspaceRootId||!H(destination.ancestrySha256))classification="DESTINATION_ACL_OR_ANCESTRY_REVIEW";
+    else if(e.sourceParentId===e.destinationParentId)classification="ALREADY_LOCATED_KEEP_ORIGINAL";
+    else if(io.destinationAbsent(e,before.name)!==true)classification="DESTINATION_COLLISION_REVIEW";
+    else if(io.atomicParentCASVerified(e)!==true)classification="KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN";
+    else classification="SAME_ID_MOVE_CANDIDATE";
+   }
+   counts[classification]=(counts[classification]||0)+1;
+   // IDs and evidence live ONLY in the private checkpoint. No public
+   // source mapping, no actual shortcut, no change to synchronization routes.
+   changes[k]={index:q.cursor+i,entryPin:io.digest(C(e)),sourceId:e.sourceId,relativePath:e.relativePath,sourceParentId:e.sourceParentId,destinationParentId:e.destinationParentId,classification,before,destinationAncestrySha256:destination?.ancestrySha256||null,routeSha256:route?.sha256||null,coverageRowSha256:e.coverageRowSha256,originalIdMustRemain:true,originalHistoryVerified:false,logicalIndexOnly:classification==="KEEP_IN_PLACE_ATOMIC_MOVE_UNPROVEN"};
+  }
+  if(!current())return out("NATIVE_RELOCATION_REVOKED");
+  const z=store.transactionKeys(q.revision,keys,t=>{if(!current()||t.cursor!==q.cursor)throw Error("NATIVE_RELOCATION_CAS");for(const k of keys){if(t.rows[k])throw Error("NATIVE_RELOCATION_DUPLICATE");t.rows[k]=changes[k];}return {...t,revision:t.revision+1,cursor:end,counts};}).state;
+  const back=store.loadKeys(keys).state;if(back.revision!==z.revision||keys.some(k=>C(back.rows[k])!==C(changes[k])))throw Error("NATIVE_RELOCATION_READBACK");
+  return summary(back);
+ });
+}
+
+// The only proposed mutation is a conditional parent change. Rollback is
+// a new separately authorized transaction over the CURRENT original, not
+// restoring stale document bytes or old history. Never retry a sent intent.
+function runV6WorkspaceNativeRelocationStep(S,io,plan,expected){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,x={})=>({status,...x,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false,originalIdMustRemain:true});
+ if(!plan||!expected||!io.storage||typeof io.lock!=="function"||C(Object.keys(plan).sort())!==C(["schema","kind","direction","previewPin","rowSha256","sourceId","fromParentId","toParentId","workspaceRootId","priorMoveSha256"].sort())||plan.schema!==1||plan.kind!=="W5_NATIVE_SAME_ID_RELOCATION_V1"||!["FORWARD","ROLLBACK"].includes(plan.direction)||![plan.previewPin,plan.rowSha256].every(H)||![plan.sourceId,plan.fromParentId,plan.toParentId,plan.workspaceRootId].every(id)||new Set([plan.sourceId,plan.fromParentId,plan.toParentId]).size!==3||expected.workspaceRootId!==plan.workspaceRootId||expected.operationSeal!==io.digest(C(plan))||(plan.direction==="FORWARD"?plan.priorMoveSha256!==null:!H(plan.priorMoveSha256)))return out("NATIVE_MOVE_PLAN_REQUIRED");
+ const key=expected.operationSeal,p=JSON.parse(C(plan));
+ return io.lock(()=>{
+  // The exact phase grant and independent W4/stop/drain/rollback checks
+  // remain mandatory. Production transport is deliberately not enabled.
+  const current=()=>io.current()===true&&io.previewCurrent(p.previewPin)===true&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected)===true;
+  if(!current())return out("NATIVE_MOVE_PHASE_REQUIRED");
+  const row=io.previewRow(p);
+  if(!row||io.digest(C(row))!==p.rowSha256||row.classification!=="SAME_ID_MOVE_CANDIDATE"||row.sourceId!==p.sourceId||row.sourceParentId!==p.fromParentId||row.destinationParentId!==p.toParentId||row.before?.sourceId!==p.sourceId||row.before.parentId!==p.fromParentId||row.originalIdMustRemain!==true||row.originalHistoryVerified!==false||!H(row.destinationAncestrySha256)||!H(row.routeSha256))return out("NATIVE_MOVE_PREVIEW_REQUIRED");
+  if(p.direction==="ROLLBACK"){
+   const prior=io.priorMove(p.priorMoveSha256);
+   if(!prior||io.digest(C(prior))!==p.priorMoveSha256||prior.phase!=="VERIFIED"||prior.plan?.direction!=="FORWARD"||prior.plan.sourceId!==p.sourceId||prior.plan.workspaceRootId!==p.workspaceRootId||prior.plan.fromParentId!==p.toParentId||prior.plan.toParentId!==p.fromParentId)return out("NATIVE_MOVE_ROLLBACK_LINEAGE_REQUIRED");
+  }
+  const scope="v6_native_relocation_"+key,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("NATIVE_MOVE_REVOKED");io.storage.setHead(k,v);}},scope);
+  let h=store.loadHeader(),record=h?store.loadKeys([key]).state.rows[key]:null;
+  const save=(next)=>{
+   if(!current())throw Error("NATIVE_MOVE_REVOKED");
+   const prev=store.loadHeader();
+   if(!prev){if(record)throw Error("NATIVE_MOVE_CAS");store.transaction(null,()=>({schema:1,scope,revision:0,rows:{[key]:next},receipts:{}}));}
+   else{store.transactionKeys(prev.state.revision,[key],t=>{if(C(t.rows[key]||null)!==C(record||null))throw Error("NATIVE_MOVE_CAS");t.rows[key]=next;t.revision++;return t;});}
+   if(C(store.loadKeys([key]).state.rows[key])!==C(next))throw Error("NATIVE_MOVE_READBACK");record=next;
+  };
+  if(record&&(C(record.plan)!==C(p)||record.rowSha256!==p.rowSha256||!["PENDING","VERIFIED"].includes(record.phase)))throw Error("NATIVE_MOVE_JOURNAL");
+  const observe=parent=>v6WorkspaceNativeRelocationObservation(S,{...io,current},row,parent);
+  const equivalent=(a,b)=>a&&b&&a.sourceId===b.sourceId&&a.name===b.name&&a.aclSha256===b.aclSha256&&a.structureSha256===b.structureSha256&&a.visibleRevisionIds.every(x=>b.visibleRevisionIds.includes(x));
+  function readback(){
+   const after=observe(p.toParentId);
+   if(!after||after.ancestrySha256!==row.destinationAncestrySha256||!equivalent(row.before,after)||io.routeCurrent(row,p)!==true||!current())return out("NATIVE_MOVE_PENDING_REVIEW");
+   if(record.phase==="VERIFIED")return C(after)===C(record.after)?out("NATIVE_MOVE_ALREADY_VERIFIED",{sameId:true,visibleHistoryRetained:true}):out("NATIVE_MOVE_LATER_VERSION_REVIEW",{sameId:true});
+   // Provider response is not proof. A lost response can be recovered
+   // from the same ID, expected destination and independently read evidence.
+   save({...record,phase:"VERIFIED",after});
+   return out("NATIVE_MOVE_READBACK_VERIFIED",{sameId:true,visibleHistoryRetained:true});
+  }
+  if(record)return readback();
+  if(typeof io.moveParentCAS!=="function"||io.atomicParentCASVerified(row,p)!==true)return out("NATIVE_MOVE_ATOMIC_CONDITION_REQUIRED");
+  const before=observe(p.fromParentId),dest=io.folder(p.toParentId);
+  if(!before||C(before)!==C(row.before)||!dest||dest.ownerOnly!==true||dest.ancestryVerified!==true||dest.ancestrySha256!==row.destinationAncestrySha256||io.destinationAbsent(row,before.name)!==true||io.routeCurrent(row,p)!==true)return out("NATIVE_MOVE_PRECONDITION_REVIEW");
+  save({phase:"PENDING",plan:p,rowSha256:p.rowSha256,before});
+  // The provider must enforce the exact source version/parent and
+  // destination authority atomically, not just preflight reads.
+  try{
+   if(!current()||io.atomicParentCASVerified(row,p)!==true||io.routeCurrent(row,p)!==true)return out("NATIVE_MOVE_PENDING_REVIEW");
+   io.moveParentCAS({sourceId:p.sourceId,fromParentId:p.fromParentId,toParentId:p.toParentId,expectedVersion:before.version,expectedMetadataSha256:before.metadataSha256,expectedDestinationAncestrySha256:row.destinationAncestrySha256},current);
+  }catch(_){return out("NATIVE_MOVE_PENDING_REVIEW");}
+  return readback();
+ });
+}
+
 // Join the two capture lanes and their independent audits by exact census
 // identity. A native delegation is not a missing RAW backup. Every original
 // remains a separately retained asset; none of these categories permits
