@@ -86,5 +86,113 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture();f.io.observe=()=>{throw Error("temporary");};f.io.classify=()=>({code:"TEMP_PROVIDER",retry:true});ok("provider failure records bounded private retry",f.step().plans.PROVIDER_RETRY===1&&f.row().retryAt>f.now);ok("provider retry does not repeat before due",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE");
  f=fixture();f.approved=false;ok("private read grant independent",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_PRIVATE_GRANT_REQUIRED");
  f=fixture();f.c.revision++;ok("stale queue catalog blocked",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED");
+ f=fixture();f.scope();f.step();const author=()=>runV6WorkspaceAuthorAdmission(S,f.io),ar=()=>S.build(f.io,"v6_workspace_author_writer").load()?.state.rows[key("小說/P/a.md")];
+ ok("author admission uses real queue and private plan, does not dispatch",author().status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED"&&ar().phase==="ADMITTED"&&ar().intent.ref==="main"&&!ar().publicationAuthorized);
+ ok("same admission does not re-read or rewrite",author().status==="WORKSPACE_AUTHOR_ADMISSION_IDLE");
+ const before=ar();f.grantActive=false;ok("revoked main grant does not erase admission",author().status==="WORKSPACE_AUTHOR_ADMISSION_SCOPE_REQUIRED"&&C(ar())===C(before));f.grantActive=true;
+ const ix=ar().intent,cp=x=>JSON.parse(JSON.stringify(x));let row=cp(ar()),release=false,scope=true,dispatches=0,observed={drive:ix.drive,git:ix.git},proof=null,lose=false;
+ const w={verified:true,operationKey:ix.key,driveSha256:ix.drive.contentSha256,gitSha256:ix.git.contentSha256,receiptSha256:digest("private snapshots"),nativeEvidenceSha256:digest("native")},plan={operationKey:ix.key,capability:"GIT_EXPECTED_HEAD_CAS",sha256:digest("preflight"),expectedDestination:ix.git};
+ const tx={lock:fn=>fn(),digest,read:()=>cp(row),write:(k,old,n)=>{if(C(old)!==C(row))throw Error("cas");row=cp(n);},scopeCurrent:()=>scope,releaseCurrent:()=>release,observe:()=>cp(observed),preserve:()=>w,verifyPreserved:()=>w,provider:{repository:"Secileya/Novel",ref:"main",capability:plan.capability,preflight:()=>plan,verify:()=>proof,dispatch:()=>{if(row.phase!=="PENDING")throw Error("pending first");dispatches++;if(lose)throw Error("lost response");}}};
+ const step=()=>advanceV6WorkspaceAuthorTransaction(S,tx,ix.rowKey);
+ ok("scope grant is never release authority",step().status==="AUTHOR_TRANSACTION_HELD"&&row.phase==="ADMITTED"&&!dispatches);
+ release=true;tx.provider.ref="validation/novel-v6-workspace-test";ok("author bytes cannot target validation ref",step().status==="AUTHOR_TRANSACTION_HELD"&&!dispatches);tx.provider.ref="main";
+ tx.provider.capability="NON_FORCE_FAST_FORWARD";ok("fast forward is not exact expected-head CAS",step().status==="AUTHOR_TRANSACTION_HELD");tx.provider.capability=plan.capability;
+ ok("private preservation and preflight precede pending",step().status==="AUTHOR_TRANSACTION_PREPARED"&&row.phase==="PREPARED"&&!dispatches);
+ scope=false;ok("revocation after preparation blocks dispatch",step().status==="AUTHOR_TRANSACTION_HELD"&&!dispatches);scope=true;
+ lose=true;try{step();}catch(e){if(e.message!=="lost response")throw e;}
+ ok("lost response leaves durable pending and never blindly retries",row.phase==="PENDING"&&dispatches===1&&step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&dispatches===1);
+ const dst={...ix.git,blob:sha("e"),commit:sha("f"),contentSha256:ix.drive.contentSha256};observed={drive:ix.drive,git:dst};ok("matching destination bytes alone are not proof",step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW");
+ proof={verified:true,operationKey:ix.key,capability:plan.capability,receiptSha256:digest("readback"),destination:dst};
+ ok("exact operation proof records baseline candidate",step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&row.phase==="READBACK"&&row.baselineCandidate.gitBlob===dst.blob&&dispatches===1);
+ ok("readback is idempotent",step().status==="AUTHOR_TRANSACTION_ALREADY_READBACK"&&dispatches===1);
  return a;
+}
+
+/* Author transaction journal. Main is the only possible source target.
+ * Admission is NOT preparation or authority. The live adapter below only
+ * records private admission; no production transport is provided.
+ * Never recycle an isolated exchange grant/journal for author bytes.
+ */
+function v6WorkspaceAuthorIntent(S,io,c,r,plan,grant){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b);
+ if(!r||!plan||!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||r.scopeReviewRequired||r.identityReviewRequired||r.candidate.missingFolders?.length||r.status!=="ACTION_CANDIDATE"||!v6WorkspaceDispatchScopeGrant(S,io,c,grant))return null;
+ const o=r.lastObservation,z=plan.observation,route=v6WorkspaceDispatchRoute(S,io,c,r,grant);
+ if(!o||!z||!route.scopeMatched||!["MAIN_GIT_WRITE_CANDIDATE","RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"].includes(route.route)||plan.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||plan.dispatchAllowed!==false||plan.productionWritesAuthorized!==false||plan.publicationAuthorized!==false||plan.grantPin!==grant.seal||plan.fingerprint!==r.fingerprint||plan.queueObservationDigest!==o.digest||plan.route!==route.route||plan.path!==r.path||plan.profile!==r.candidate.profile||!eq(plan.baseline,r.baseline||null)||!eq(z.drive,o.drive)||!eq(z.git,o.git)||z.action!==o.action||z.catalogRevision!==c.revision||o.git.commit!==c.gitCommit||plan.planPin!==io.digest(C([c.binding,c.policyPin,r.fingerprint,o.digest,r.baseline||null,grant.seal])))return null;
+ const clean=x=>{if(!x||Object.prototype.hasOwnProperty.call(x,"bytes")||!["PRESENT","ABSENT"].includes(x.state)||x.verified!==true||x.path!==r.path||x.profile!==r.candidate.profile||x.state==="PRESENT"&&!H(x.contentSha256))return false;return true;};
+ if(!clean(o.drive)||!clean(o.git))return null;
+ const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:c.binding,policyPin:c.policyPin,writerId:grant.writerId,scopeSeal:grant.seal,rowKey:r.key,path:r.path,profile:r.candidate.profile,route:route.route,action:o.action,queueFingerprint:r.fingerprint,observationDigest:o.digest,planPin:plan.planPin,drive:o.drive,git:o.git,baseline:r.baseline||null};
+ return {...body,key:io.digest(C(body))};
+}
+function runV6WorkspaceAuthorAdmission(S,io,limit=1){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),Q="v6_workspace_decision_queue",P="v6_workspace_dispatch_preview",W="v6_workspace_author_writer",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false,...extra});
+ if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("WORKSPACE_AUTHOR_LIMIT");
+ return io.lock(()=>{
+  const c=io.catalog(),grant=io.scopeGrant?.(),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&v6WorkspaceDispatchScopeGrant(S,io,c,grant);
+  if(!current())return out("WORKSPACE_AUTHOR_ADMISSION_SCOPE_REQUIRED");
+  const q=S.build(io,Q).load(),p=S.build(io,P).load();
+  if(!q||!p||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot||p.state.binding!==c.binding||p.state.policyPin!==c.policyPin)return out("WORKSPACE_AUTHOR_ADMISSION_REFRESH_REQUIRED");
+  const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr),store=S.build({...io,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED");io.setHead(k,v);}},W),prior=store.load()?.state;
+  // A scope replacement must not erase a pending author operation. Keep the
+  // original journal until a separately audited recovery/rebinding exists.
+  if(prior&&(prior.binding!==c.binding||prior.policyPin!==c.policyPin))return out("WORKSPACE_AUTHOR_JOURNAL_SCOPE_REVIEW");
+  const jobs=Object.values(q.state.rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)),rows=prior?.rows||{};let rev=prior?.revision??null,admitted=0,held=0;
+  for(const r of jobs){
+   if(admitted>=limit)break;
+   const old=rows[r.key];if(old&&old.phase!=="ADMITTED"){held++;continue;}
+   const intent=v6WorkspaceAuthorIntent(S,io,c,r,p.state.rows[r.key],grant);
+   if(!intent||old?.intent.key===intent.key)continue;
+   if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
+   // Exact bytes are reread, not reconstructed from a previous hash.
+   const observed=v6WorkspaceQueueObservation(S,io,c,r,io.observe(c,r.candidate));
+   if(observed.status!==r.status||!eq(observed.lastObservation,r.lastObservation)||!guard())return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held});
+   const row={phase:"ADMITTED",intent,productionWritesAuthorized:false,publicationAuthorized:false};
+   if(rev===null){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,policyPin:c.policyPin,revision:0,rows:{[r.key]:row},receipts:{}}));rev=0;}
+   else {const archive=old?io.digest(C(["AUTHOR_ADMISSION_HISTORY",old.intent.key])):r.key;store.transactionKeys(rev,[...new Set([r.key,archive])],s=>{if(!eq(s.rows[r.key]||null,old||null))throw Error("WORKSPACE_AUTHOR_ADMISSION_CAS");if(old){if(s.receipts[archive]&&!eq(s.receipts[archive],old))throw Error("WORKSPACE_AUTHOR_ADMISSION_HISTORY");s.receipts[archive]=old;}s.rows[r.key]=row;s.revision++;return s;});rev++;}
+   if(!eq(store.loadKeys([r.key]).state.rows[r.key],row))throw Error("WORKSPACE_AUTHOR_ADMISSION_READBACK");
+   admitted++;
+  }
+  return out(admitted?"WORKSPACE_AUTHOR_ADMISSION_RECORDED":"WORKSPACE_AUTHOR_ADMISSION_IDLE",{admitted,held});
+ });
+}
+// Provider-neutral state machine for future main-bound adapters. The gate
+// check is external, independent of the scope grant; no GAS callsite supplies
+// it. Provider preflight must be read-only, including on public Git objects.
+// Persistence is CAS + exact readback; PENDING never blindly resends.
+function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false}),hold=()=>out("AUTHOR_TRANSACTION_HELD");
+ return io.lock(()=>{
+  const row=io.read(rowKey),i=row?.intent;
+  if(!i||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
+  const {key,...body}=i;if(key!==io.digest(C(body)))return hold();
+  const route=i.route,cap={MAIN_GIT_WRITE_CANDIDATE:"GIT_EXPECTED_HEAD_CAS",RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"}[route];
+  if(!cap||io.provider?.repository!=="Secileya/Novel"||io.provider?.ref!=="main"||io.provider.capability!==cap||io.scopeCurrent(i)!==true||io.releaseCurrent(i)!==true)return hold();
+  const live=()=>io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true,from=route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:i.git,to=route==="MAIN_GIT_WRITE_CANDIDATE"?i.git:i.drive;
+  const same=o=>o&&eq(o.drive,i.drive)&&eq(o.git,i.git);
+  const saved=w=>w?.verified===true&&w.operationKey===key&&w.driveSha256===(i.drive.contentSha256||null)&&w.gitSha256===(i.git.contentSha256||null)&&H(w.receiptSha256)&&((i.profile==="RAW_BYTES"||i.drive.state==="ABSENT")||H(w.nativeEvidenceSha256));
+  const persist=n=>{if(!live()||!eq(io.read(rowKey),row))throw Error("WORKSPACE_AUTHOR_TRANSACTION_PIN_CHANGED");io.write(rowKey,row,n);if(!eq(io.read(rowKey),n))throw Error("WORKSPACE_AUTHOR_TRANSACTION_READBACK");};
+  if(row.phase==="READBACK")return out("AUTHOR_TRANSACTION_ALREADY_READBACK");
+  if(row.phase==="PENDING"){
+   // Read-only recovery even after a lost response; no resend, no baseline
+   // promotion from matching bytes alone. Adapter verifies exact operation.
+   const proof=io.provider.verify(i,row.preflight),o=io.observe(i);
+   const src=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.drive:o?.git,dst=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.git:o?.drive;
+   if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(proof.receiptSha256)||!eq(src,from)||!dst||dst.verified!==true||dst.state!=="PRESENT"||dst.path!==i.path||dst.profile!==i.profile||dst.contentSha256!==from.contentSha256||!eq(proof.destination,dst)||!saved(io.verifyPreserved(i)))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+   persist({...row,phase:"READBACK",proof,baselineCandidate:{verified:true,driveId:o.drive.id,driveVersion:o.drive.version,path:i.path,profile:i.profile,contentSha256:dst.contentSha256,gitBlob:o.git.blob}});
+   return out("AUTHOR_TRANSACTION_READBACK_RECORDED");
+  }
+  if(!same(io.observe(i)))return out("AUTHOR_TRANSACTION_REOBSERVE_REQUIRED");
+  if(row.phase==="ADMITTED"){
+   const w=io.preserve(i);if(!saved(w)||!live()||!same(io.observe(i)))return hold();
+   const plan=io.provider.preflight(i);if(!plan||plan.operationKey!==key||plan.capability!==cap||!H(plan.sha256)||!eq(plan.expectedDestination,to)||!live()||!same(io.observe(i)))return hold();
+   persist({...row,phase:"PREPARED",preservation:w,preflight:plan});return out("AUTHOR_TRANSACTION_PREPARED");
+  }
+  const w=io.verifyPreserved(i),plan=io.provider.preflight(i);
+  if(!saved(w)||!eq(w,row.preservation)||!eq(plan,row.preflight)||!live()||!same(io.observe(i)))return hold();
+  // In production, Git CAS must be real expected-head CAS, not merely a
+  // non-force fast-forward; no public blob creation in preflight.
+  const pending={...row,phase:"PENDING"};persist(pending);
+  if(!live()||!eq(io.read(rowKey),pending))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
+  io.provider.dispatch(i,plan);
+  return out("AUTHOR_TRANSACTION_PENDING_RECORDED");
+ });
 }
