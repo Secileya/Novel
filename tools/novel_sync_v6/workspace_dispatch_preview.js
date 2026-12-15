@@ -6,12 +6,12 @@
  */
 function v6WorkspaceDispatchScopeGrant(S,io,c,g){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),safe=p=>typeof p==="string"&&p.startsWith("小說/")&&p.split("/").length>=2&&p.split("/").length<=64&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\x00-\x1f\x7f]/.test(x));
- if(!g||g.schema!==1||g.mode!=="WORKSPACE_SOURCE_WRITE_SCOPE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.binding!==c.binding||g.policyPin!==c.policyPin||!g.workspaceRoot||!c.workspaceRoot||C(g.workspaceRoot)!==C(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId)||!Array.isArray(g.prefixes)||!g.prefixes.length||g.prefixes.length>128||g.prefixes.some(p=>!safe(p))||new Set(g.prefixes.map(p=>p.normalize("NFC").toLowerCase())).size!==g.prefixes.length||![g.allowPublic,g.allowDriveCreate,g.allowDriveNativeUpdate].every(x=>typeof x==="boolean"))return false;
+ if(!g||g.schema!==1||g.mode!=="WORKSPACE_SOURCE_WRITE_SCOPE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.binding!==c.binding||g.policyPin!==c.policyPin||!g.workspaceRoot||!c.workspaceRoot||C(g.workspaceRoot)!==C(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId)||!Array.isArray(g.prefixes)||!g.prefixes.length||g.prefixes.length>128||g.prefixes.some(p=>!safe(p)||p.split("/").includes("衍生閱讀"))||new Set(g.prefixes.map(p=>p.normalize("NFC").toLowerCase())).size!==g.prefixes.length||![g.allowPublic,g.allowDriveCreate,g.allowDriveNativeUpdate].every(x=>typeof x==="boolean"))return false;
  const {seal,...body}=g;return H(seal)&&seal===io.digest(C(body))&&io.scopeCurrent?.(g)===true;
 }
 function v6WorkspaceDispatchRoute(S,io,c,row,grant){
  const p=row.path,action=row.lastObservation?.action,profile=row.candidate?.profile,parts=p.split("/"),out=(route,requires,scopeMatched=false)=>({route,requires,scopeMatched,dispatchAllowed:false});
- const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","Drive回補與圖像核驗"]);
+ const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","Drive回補與圖像核驗","衍生閱讀"]);
  if(parts.length<3||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x===".."||reserved.has(x)||/[\\\x00-\x1f\x7f]/.test(x))||!["RAW_BYTES","DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(profile))return out("ROUTE_OR_PROFILE_REVIEW",[]);
  if(parts[1]==="家庭總檔")return out("FAMILY_FULL_MERGE_AND_READING_GATE_REQUIRED",["FAMILY_FULL_MERGE_GATE","SYNC_READING_QUALITY_GATE"]);
  if(action==="CONFLICT_KEEP_BOTH")return out("PRIVATE_CONFLICT_KEEP_BOTH",["DUAL_PRIVATE_SNAPSHOTS",...(profile==="RAW_BYTES"?[]:["NATIVE_ORIGINAL_WITNESS"])]);
@@ -76,6 +76,7 @@ function testV6WorkspaceDispatchPreview(S){
  const reads=f.reads;ok("unchanged candidate not repeatedly read",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&f.reads===reads);
  f.scope();ok("separate main-only scope changes plan, never activates",f.step().processed===1&&f.row().scopeMatched&&!f.row().productionWritesAuthorized&&!f.row().publicationAuthorized);
  f.scope({ref:"validation/novel-v6-workspace-test"});ok("validation ref cannot authorize author publication",f.step().processed===1&&!f.row().scopeMatched);
+ f=fixture();f.scope();ok("stale derived source intent cannot pass author routing",v6WorkspaceDispatchRoute(S,f.io,f.c,{path:"小說/P/衍生閱讀/a.txt.md",candidate:{profile:"DOC_MARKDOWN_V1"},lastObservation:{action:"D2G_UPDATE_CANDIDATE"}},f.grant).route==="ROUTE_OR_PROFILE_REVIEW");f.scope({prefixes:["小說/P/衍生閱讀"]});ok("derivative folder cannot be granted author scope",!v6WorkspaceDispatchScopeGrant(S,f.io,f.c,f.grant));
  f=fixture("小說/P2/a.md");f.scope();f.step();ok("path prefix uses component boundary",!f.row().scopeMatched);
  f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.scope();ok("raw update is explicitly held despite matching grant",f.step().plans.RAW_REVERSE_HOLD===1&&f.row().requires.includes("RAW_MEDIA_CAS_UNVERIFIED"));
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","G2D");f.scope();ok("native update requires revision and structural proof",f.step().plans.NATIVE_UPDATE_CANDIDATE===1&&f.row().requires.includes("DOC_REQUIRED_REVISION_CAS")&&f.row().scopeMatched);
@@ -313,7 +314,7 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false}),hold=()=>out("AUTHOR_TRANSACTION_HELD");
  return io.lock(()=>{
   const row=io.read(rowKey),i=row?.intent;
-  if(!i||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
+  if(!i||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
   const {key,...body}=i;if(key!==io.digest(C(body)))return hold();
   const route=i.route,cap={MAIN_GIT_WRITE_CANDIDATE:"GIT_EXPECTED_HEAD_CAS",RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"}[route];
   if(!cap||io.provider?.repository!=="Secileya/Novel"||io.provider?.ref!=="main"||io.provider.capability!==cap||io.scopeCurrent(i)!==true||io.releaseCurrent(i)!==true)return hold();
