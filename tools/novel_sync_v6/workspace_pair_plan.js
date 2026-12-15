@@ -602,12 +602,13 @@ function testV6WorkspaceLegacyAssociationPersistence(S){
  * the user inventory or full repository tree. Uses the same route planner,
  * but has a distinct private scope which cannot publish a production plan.
  */
-function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp){
+function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),sha=x=>/^[a-f0-9]{40}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x),hash=x=>io.digest(C(x)),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",out=(status,extra={})=>({status,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,publicationAuthorized:false,activated:false,...extra});
  const layout=grant?.layout,files=grant?.fixtures,run=b?.ref?.match(/^validation\/novel-v6-workspace-([a-z0-9-]{1,60})$/)?.[1],root=io.root;
  if(!io.current()||!run||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!H(b.fixtureSeal)||C(grant.binding)!==C(b)||grant.ownerApproved!==true||grant.schema!==2||!Array.isArray(layout)||layout.length!==3||!Array.isArray(files)||files.length!==1||hash({layout,fixtures:files})!==b.fixtureSeal||layout[0].id!==b.rootId||layout.some((x,i)=>x.name!==["V6_WORKSPACE_FIXTURE_"+run,"小說","測試"][i])||sp.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||files[0].path!==sp.path||files[0].profile!==sp.profile||files[0].name!==sp.path.split("/").pop().slice(0,-4)||!id(root)||new Set([root,...layout.map(x=>x.id),files[0].documentId]).size!==5)return out("W4_LITERAL_PAIR_SCOPE_REQUIRED");
+ if(lane!==null&&(!["METADATA","DISCOVERY"].includes(lane)||!run.startsWith("w4a-")))return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
  const file=files[0],all=[...layout,{id:file.documentId,name:file.name}],guard=()=>io.current()&&io.verify(sp).documentId===file.documentId;
- function capture(){
+ function captureDrive(){
   if(!guard())throw Error("W4_LITERAL_PAIR_FENCE");
   const rows={},parents=[root,...layout.map(x=>x.id)];
   for(let i=0;i<all.length;i++){
@@ -616,6 +617,37 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp){
    if(i>0){const q=io.list(parent);if(q?.complete!==true||q.items?.length!==1||q.items[0].id!==x.id||q.items[0].name!==x.name||q.items[0].version!==m.version)throw Error("W4_LITERAL_PAIR_CLOSURE");}
    rows[x.id]={id:x.id,name:m.name,mime:m.mime,parents:m.parents,version:m.version,epoch:"W4_LITERAL",originMeta:{ownedByMe:m.ownedByMe,shared:m.shared,trashed:m.trashed}};
   }
+  if(!guard())throw Error("W4_LITERAL_PAIR_FENCE");
+  return rows;
+ }
+ // Fixture-scoped heads and append-only snapshot keys; no global census.
+ function laneStore(kind){
+  const scope="v6_w4a_"+kind.toLowerCase(),ns=scope+"_"+hash([kind,b.fixtureSeal]),st=io.storage;
+  const check=k=>{if(k!==scope||!io.current())throw Error("W4_LITERAL_READ_LANE_FENCE");};
+  return {scope,store:S.build({digest:io.digest,lock:fn=>{check(scope);return st.lock(fn);},head:k=>{check(k);return st.head(ns);},setHead:(k,v)=>{check(k);return st.setHead(ns,v);},put:(k,v)=>{check(k);return st.put(ns,v);},get:k=>{check(scope);return st.get(k);}},scope)};
+ }
+ function metadataRow(rows){
+  const proof={schema:1,scope:"W4A_LITERAL_DRIVE_SUBTREE",fixtureSeal:b.fixtureSeal,inputSha256:hash(rows),driveRows:4,fullInventoryVerified:false};
+  return {rows,receipt:{...proof,seal:hash(proof)}};
+ }
+ function append(kind,key,row,validate){
+  const {scope,store}=laneStore(kind),old=store.loadKeys([key]),previous=old?.state.rows[key];
+  if(old&&old.state.fixtureSeal!==b.fixtureSeal)throw Error("W4_LITERAL_READ_LANE_SCOPE");
+  if(previous!==undefined&&C(previous)!==C(row))throw Error("W4_LITERAL_READ_LANE_PRIOR_CHANGED");
+  if(!validate())return false;
+  if(!old)store.transaction(null,()=>({schema:1,scope,revision:0,fixtureSeal:b.fixtureSeal,rows:{[key]:row},receipts:{}}));
+  else if(previous===undefined)store.transactionKeys(old.state.revision,[key],state=>{if(state.fixtureSeal!==b.fixtureSeal)throw Error("W4_LITERAL_READ_LANE_SCOPE");return {...state,revision:state.revision+1,rows:{...state.rows,[key]:row}};});
+  const saved=store.loadKeys([key]);
+  if(saved?.state.fixtureSeal!==b.fixtureSeal||C(saved.state.rows[key])!==C(row))throw Error("W4_LITERAL_READ_LANE_READBACK");
+  return validate();
+ }
+ if(lane==="METADATA"){
+  const rows=captureDrive(),row=metadataRow(rows),key=hash(["METADATA",b.fixtureSeal,rows]);
+  if(!append(lane,key,row,()=>C(captureDrive())===C(rows)))return out("W4_LITERAL_METADATA_CHANGED_REVIEW");
+  return out("W4_LITERAL_METADATA_WITNESS_VERIFIED",{driveRows:4,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+ }
+ function capture(){
+  const rows=captureDrive();
   const commit=io.head(),c=io.get("/git/commits/"+commit);if(!sha(commit)||c?.sha!==commit||!sha(c.tree?.sha))throw Error("W4_LITERAL_PAIR_COMMIT");
   function tree(k){const t=io.get("/git/trees/"+k);if(t?.sha!==k||t.truncated!==false||!Array.isArray(t.tree)||new Set(t.tree.map(x=>x.path.normalize("NFC").toLowerCase())).size!==t.tree.length)throw Error("W4_LITERAL_PAIR_GIT_TREE");return t.tree;}
   function folder(entries,n){const a=entries.filter(x=>x.path.normalize("NFC").toLowerCase()===n.normalize("NFC").toLowerCase());if(a.length>1||a.length===1&&(a[0].path!==n||a[0].type!=="tree"||a[0].mode!=="040000"||!sha(a[0].sha)))throw Error("W4_LITERAL_PAIR_GIT_ANCESTOR");return a[0]||null;}
@@ -627,7 +659,16 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp){
  }
  const input=capture(),epoch="W4_LITERAL",revision=1,boundary={kind:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,workspaceName:layout[0].name,workspaceId:layout[0].id,writeRootId:layout[1].id},snapshot={ledger:{scope:boundary.kind,phase:"LIVE",complete:true,epoch,revision,rows:input.rows},observed:{inventoryRevision:revision,epoch},binding:{rootId:root,fixtureSeal:b.fixtureSeal}},tree={sha:input.rootTree,subtree:input.subtree,entries:input.entries},plan=v6WorkspacePairPlanInternal(S,io,snapshot,tree,input.commit,{workspaceId:layout[0].id,writeRootId:layout[1].id,defaultNativeExtension:"txt"},boundary),rows=Object.values(plan.rows||{});
  if(plan.status!=="W4_LITERAL_PAIR_PLAN_PRIVATE_ONLY"||plan.fullInventoryVerified!==false||rows.length!==1||rows[0].path!==sp.path||rows[0].drive?.id!==file.documentId||rows[0].kind!==(input.subtree?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE")||rows[0].profile!==sp.profile||C(capture())!==C(input))return out("W4_LITERAL_PAIR_PLAN_REVIEW");
+ if(lane==="DISCOVERY"){
+  const key=hash(["METADATA",b.fixtureSeal,input.rows]),saved=laneStore("METADATA").store.loadKeys([key]);
+  if(!saved||saved.state.fixtureSeal!==b.fixtureSeal||saved.state.rows[key]===undefined)return out("W4_LITERAL_DISCOVERY_METADATA_REQUIRED");
+  if(C(saved.state.rows[key])!==C(metadataRow(input.rows)))throw Error("W4_LITERAL_DISCOVERY_METADATA_READBACK");
+ }
  const proof={schema:1,scope:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,inputSha256:hash(input),planSha256:hash(plan),gitCommit:input.commit,gitRoot:input.rootTree,gitSubtree:input.subtree,driveRows:4,gitEntries:input.entries.length,kind:rows[0].kind,fullInventoryVerified:false},receipt={...proof,seal:hash(proof)};
+ if(lane==="DISCOVERY"){
+  if(!append(lane,hash(["DISCOVERY",b.fixtureSeal,input]),{input,plan,receipt},()=>C(capture())===C(input)))return out("W4_LITERAL_DISCOVERY_CHANGED_REVIEW");
+  return out("W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+ }
  const scope="v6_w4_literal_pair",key=hash(["W4_LITERAL_PAIR",b.fixtureSeal]),ns=scope+"_"+key,st=io.storage,gate=()=>{if(!io.current())throw Error("W4_LITERAL_PAIR_FENCE");},scoped={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.head(ns);},setHead:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();st.setHead(ns,v);},put:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.put(ns,v);},get:k=>{gate();return st.get(k);}},store=S.build(scoped,scope),old=store.loadKeys([key]),row={input,plan,receipt};
  if(old&&C(old.state.rows[key])!==C(row))return out("W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW");
  if(!old)store.transaction(null,()=>({schema:1,scope,revision:0,binding:plan.binding,policyPin:plan.policyPin,rows:{[key]:row},receipts:{}}));
@@ -637,8 +678,8 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp){
 
 function testV6WorkspaceLiteralPairEvidence(S){
  const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},C=S.canonical,clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},sha=x=>x.repeat(40),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document";
- function fixture(present=true){
-  const layout=[{id:"fixture",name:"V6_WORKSPACE_FIXTURE_pair-test"},{id:"novels",name:"小說"},{id:"tests",name:"測試"}],sp={path:"小說/測試/V6-fixture-pair-test.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},file={documentId:"doc",name:"V6-fixture-pair-test",...sp,origin:"SYNTHETIC_BOOTSTRAP_ONLY"},b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,rootId:"fixture",ref:"validation/novel-v6-workspace-pair-test",fixtureSeal:digest(C({layout,fixtures:[file]}))},g={schema:2,ownerApproved:true,binding:b,layout,fixtures:[file]},rows={},f={active:true,head:sha("a"),objects:new Map,heads:new Map,seq:0,writes:0};
+ function fixture(present=true,run="pair-test"){
+  const layout=[{id:"fixture",name:"V6_WORKSPACE_FIXTURE_"+run},{id:"novels",name:"小說"},{id:"tests",name:"測試"}],sp={path:"小說/測試/V6-fixture-"+run+".txt",profile:"DOC_TEXT_V1",mime:"text/plain"},file={documentId:"doc",name:"V6-fixture-"+run,...sp,origin:"SYNTHETIC_BOOTSTRAP_ONLY"},b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,rootId:"fixture",ref:"validation/novel-v6-workspace-"+run,fixtureSeal:digest(C({layout,fixtures:[file]}))},g={schema:2,ownerApproved:true,binding:b,layout,fixtures:[file]},rows={},f={active:true,head:sha("a"),objects:new Map,heads:new Map,seq:0,writes:0};
   [...layout,{id:"doc",name:file.name}].forEach((x,i)=>rows[x.id]={...x,mime:i===3?D:F,version:"1",parents:[["root","fixture","novels","tests"][i]],ownedByMe:true,shared:false,trashed:false});
   // An unrelated real repo subtree and other MyDrive objects must never
   // enter this census; there is no assertion that those are absent.
@@ -650,7 +691,7 @@ function testV6WorkspaceLiteralPairEvidence(S){
   };
   const storage={digest,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>{f.heads.set(k,v);f.writes++},put:(k,v)=>{const id="obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
   const io={digest,storage,root:"root",current:()=>f.active,verify:()=>({documentId:"doc"}),meta:k=>clone(rows[k]),list:k=>({complete:true,items:Object.values(rows).filter(x=>x.parents?.[0]===k).map(clone)}),ownerOnly:()=>true,head:()=>f.head,get:k=>k.startsWith("/git/commits/")?{sha:sha("a"),tree:{sha:sha("b")}}:clone(trees[k.split("/").pop()])};
-  return Object.assign(f,{rows,trees,io,b,g,sp,run:()=>v6WorkspaceLiteralPairEvidence(S,io,b,g,sp)});
+  return Object.assign(f,{rows,trees,io,b,g,sp,run:()=>v6WorkspaceLiteralPairEvidence(S,io,b,g,sp),lane:k=>v6WorkspaceLiteralPairEvidence(S,io,b,g,sp,k)});
  }
  const f=fixture(),r=f.run(),w=f.writes;
  ok("actual shared pair planner runs against full sealed subtree, not full user census",r.status==="W4_LITERAL_PAIR_WITNESS_VERIFIED"&&r.paired===1&&r.driveRows===4&&r.gitEntries===3&&r.fullInventoryVerified===false&&f.heads.size===1&&!f.heads.has("v6_workspace_pair_plan"));
@@ -666,5 +707,22 @@ function testV6WorkspaceLiteralPairEvidence(S){
  const j=fixture();j.run();const id=[...j.heads.values()][0].id;j.objects.set(id,"tampered");ok("corrupted historical pair checkpoint fails closed",fails(j.run));
  const k=fixture();k.active=false;ok("revoked isolated scope has zero writes",k.run().status==="W4_LITERAL_PAIR_SCOPE_REQUIRED"&&k.writes===0);
  const t=fixture();let n=0;const meta=t.io.meta;t.io.meta=k=>{const r=meta(k);if(k==="doc"&&++n===2){t.rows.doc.version="2";r.version="2";}return r;};ok("metadata drift between two complete observations prevents receipt",t.run().status==="W4_LITERAL_PAIR_PLAN_REVIEW"&&t.writes===0);
+ const ml=fixture(true,"w4a-read-test");let gitReads=0;const get=ml.io.get;ml.io.get=k=>{gitReads++;return get(k);};
+ ok("discovery cannot advance without durable matching metadata",ml.lane("DISCOVERY").status==="W4_LITERAL_DISCOVERY_METADATA_REQUIRED"&&ml.writes===0);
+ gitReads=0;
+ ok("metadata is Drive-only and private",ml.lane("METADATA").status==="W4_LITERAL_METADATA_WITNESS_VERIFIED"&&gitReads===0&&ml.heads.size===1);
+ const mw=ml.writes;
+ ok("same metadata is idempotent",ml.lane("METADATA").status==="W4_LITERAL_METADATA_WITNESS_VERIFIED"&&ml.writes===mw);
+ ok("discovery reuses real scoped planner and exact checkpoint",ml.lane("DISCOVERY").status==="W4_LITERAL_DISCOVERY_WITNESS_VERIFIED"&&ml.heads.size===2&&gitReads>0);
+ const dw=ml.writes;
+ ok("same discovery snapshot is idempotent",ml.lane("DISCOVERY").status==="W4_LITERAL_DISCOVERY_WITNESS_VERIFIED"&&ml.writes===dw);
+ ml.rows.doc.version="2";
+ ok("changed Drive version holds discovery",ml.lane("DISCOVERY").status==="W4_LITERAL_DISCOVERY_METADATA_REQUIRED"&&ml.writes===dw);
+ ok("new metadata and discovery append",ml.lane("METADATA").status==="W4_LITERAL_METADATA_WITNESS_VERIFIED"&&ml.lane("DISCOVERY").status==="W4_LITERAL_DISCOVERY_WITNESS_VERIFIED"&&ml.heads.size===2&&ml.writes===dw+2);
+ const aw=ml.writes;ml.rows.doc.version="1";
+ ok("old snapshot preserved across new revision",ml.lane("DISCOVERY").status==="W4_LITERAL_DISCOVERY_WITNESS_VERIFIED"&&ml.writes===aw);
+ ml.active=false;ok("revoked read lane cannot write",ml.lane("METADATA").status==="W4_LITERAL_PAIR_SCOPE_REQUIRED"&&ml.writes===aw);
+ const tam=fixture(true,"w4a-tamper");tam.lane("METADATA");tam.objects.set([...tam.heads.values()][0].id,"tampered");ok("corrupt metadata blocks discovery",fails(()=>tam.lane("DISCOVERY"))&&tam.heads.size===1);
+ ok("non-W4A fixture cannot run read lanes",fixture().lane("METADATA").status==="W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
  return a;
 }
