@@ -3203,7 +3203,7 @@
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "U1/U2 W1/W2/W3: unified durable five-lane preservation and exact per-original coverage; next same-ID reversible migration and live acceptance",
-    "next": "U1/U2：五lane RAW/native capture、獨立recheck、joint coverage持久輪轉已接paused GAS，按原件ID一次計數；3406離線整合通過（最新family-chain以CI實際結果為準）。接續W5同ID原件保全移動/原地保留及可逆驗證計畫：原生Docs原件ID與原生修訂歷史永久保留，copy/export/可見revision只為補充，不得取代原件或宣稱完整歷史。正式遷移須獨立驗證parent/ACL/原件ID/結構/可見revision及競爭條件，不能安全移動則原地保留並建立可核驗私人索引；不自動刪除。繼續核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts、未解PENDING及容量；W4真實合成隔離、W6 Drive直接閱讀/家庭全文與獨立AI；一次性owner停機保全、inert retired source及獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
+    "next": "U1/U2：五lane RAW/native capture、獨立recheck、joint coverage持久輪轉已接paused GAS，按原件ID一次計數；3406完整CI通過。接續W5同ID原件保全移動/原地保留及可逆驗證計畫：原生Docs原件ID與原生修訂歷史永久保留，copy/export/可見revision只為補充，不得取代原件或宣稱完整歷史。正式遷移須獨立驗證parent/ACL/原件ID/結構/可見revision及競爭條件，不能安全移動則原地保留並建立可核驗私人索引；不自動刪除。繼續核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts、未解PENDING及容量；W4真實合成隔離、W6 Drive直接閱讀/家庭全文與獨立AI；一次性owner停機保全、inert retired source及獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -6124,7 +6124,7 @@
             "offlineJob": 152417386827,
             "familyJob": 152417387697,
             "offline": "success",
-            "familyChain": "in_progress_at_observation",
+            "familyChain": "success",
             "modules": 70,
             "integratedChecks": 3406,
             "added": 23,
@@ -6206,7 +6206,48 @@
             "No actual cloud backup creation, production author content/Drive writes, grant, deploy or trigger change. Actual cloud GAS execution, quotas, complete original history preservation and W4–W7 not passed.",
             "Local container network DNS unavailable; GitHub connector and actual CI used instead."
           ],
-          "next": "U1/U2：五lane RAW/native capture、獨立recheck、joint coverage持久輪轉已接paused GAS，按原件ID一次計數；3406離線整合通過（最新family-chain以CI實際結果為準）。接續W5同ID原件保全移動/原地保留及可逆驗證計畫：原生Docs原件ID與原生修訂歷史永久保留，copy/export/可見revision只為補充，不得取代原件或宣稱完整歷史。正式遷移須獨立驗證parent/ACL/原件ID/結構/可見revision及競爭條件，不能安全移動則原地保留並建立可核驗私人索引；不自動刪除。繼續核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts、未解PENDING及容量；W4真實合成隔離、W6 Drive直接閱讀/家庭全文與獨立AI；一次性owner停機保全、inert retired source及獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
+          "next": "U1/U2：五lane RAW/native capture、獨立recheck、joint coverage持久輪轉已接paused GAS，按原件ID一次計數；3406完整CI通過。接續W5同ID原件保全移動/原地保留及可逆驗證計畫：原生Docs原件ID與原生修訂歷史永久保留，copy/export/可見revision只為補充，不得取代原件或宣稱完整歷史。正式遷移須獨立驗證parent/ACL/原件ID/結構/可見revision及競爭條件，不能安全移動則原地保留並建立可核驗私人索引；不自動刪除。繼續核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts、未解PENDING及容量；W4真實合成隔離、W6 Drive直接閱讀/家庭全文與獨立AI；一次性owner停機保全、inert retired source及獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。",
+          "main": {
+            "pin": "bdb6893309fce77489897435727da78d129caa4d",
+            "blobs": 5607,
+            "fullText": 5254,
+            "skipped": 0,
+            "delta": {
+              "from": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+              "added": 68,
+              "modified": 94,
+              "removed": 0,
+              "text": 162,
+              "anchorTargets": 37
+            },
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "documentsPatched": 8,
+            "historyHolds": 675,
+            "localCas": {
+              "checks": 14,
+              "originalTree": "330fbd167db2018fea662ef0a892b108d94ddf55",
+              "rollbackTree": "330fbd167db2018fea662ef0a892b108d94ddf55",
+              "candidateTree": "53dffa99cd7628c85d74b5db0a72f769215070ba",
+              "manifestSha256": "d47d65745a9a188290621736cb87ce0cbd47a3a5c2c9588b5572a8658797c295"
+            },
+            "family": {
+              "volumes": 29,
+              "index": 267,
+              "historicalVolumes": 5,
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "staticSources": 4,
+              "browserChecks": 6
+            },
+            "publication": {
+              "required": 101,
+              "exact": 3,
+              "missing": 98,
+              "different": 0,
+              "status": "MAIN_REQUIRED_SOURCE_PENDING"
+            }
+          }
         }
       }
     },
@@ -6407,7 +6448,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：五lane RAW/native capture、獨立recheck、joint coverage持久輪轉已接paused GAS，按原件ID一次計數；3406離線整合通過（最新family-chain以CI實際結果為準）。接續W5同ID原件保全移動/原地保留及可逆驗證計畫：原生Docs原件ID與原生修訂歷史永久保留，copy/export/可見revision只為補充，不得取代原件或宣稱完整歷史。正式遷移須獨立驗證parent/ACL/原件ID/結構/可見revision及競爭條件，不能安全移動則原地保留並建立可核驗私人索引；不自動刪除。繼續核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts、未解PENDING及容量；W4真實合成隔離、W6 Drive直接閱讀/家庭全文與獨立AI；一次性owner停機保全、inert retired source及獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。",
+    "next": "U1/U2：五lane RAW/native capture、獨立recheck、joint coverage持久輪轉已接paused GAS，按原件ID一次計數；3406完整CI通過。接續W5同ID原件保全移動/原地保留及可逆驗證計畫：原生Docs原件ID與原生修訂歷史永久保留，copy/export/可見revision只為補充，不得取代原件或宣稱完整歷史。正式遷移須獨立驗證parent/ACL/原件ID/結構/可見revision及競爭條件，不能安全移動則原地保留並建立可核驗私人索引；不自動刪除。繼續核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts、未解PENDING及容量；W4真實合成隔離、W6 Drive直接閱讀/家庭全文與獨立AI；一次性owner停機保全、inert retired source及獨立REST/observer橋仍待，不擴scope或繞七閘門。W5正式遠端CAS/Drive、W7正式main與一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
