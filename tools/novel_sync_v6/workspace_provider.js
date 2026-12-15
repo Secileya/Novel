@@ -1272,12 +1272,13 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
  let selected;
  try{selected=s.lock(()=>{
   if(s.current()!==true)return out("AUTHOR_WORK_SCOPE_REQUIRED");
-  const a=S.build(s,A).load();
-  if(!a)return out("AUTHOR_WORK_IDLE");
-  if(a.state.binding!==binding||a.state.policyPin!==policyPin)return out("AUTHOR_WORK_JOURNAL_SCOPE_REVIEW");
+  const authors=S.build(s,A),ah=authors.loadHeader();
+  if(!ah)return out("AUTHOR_WORK_IDLE");
+  if(ah.state.binding!==binding||ah.state.policyPin!==policyPin)return out("AUTHOR_WORK_JOURNAL_SCOPE_REVIEW");
+  const hints=authors.rowHints(ah),a=hints?authors.loadBucketsFromHeader(ah,hints.flatMap((h,j)=>h.active?[j]:[])):authors.loadFromHeader(ah);
   const rows=Object.entries(a.state.rows).filter(([k,r])=>["ADMITTED","PREPARED","PENDING"].includes(r.phase));
   if(!rows.length)return out("AUTHOR_WORK_IDLE");
-  const store=S.build({...s,lock:fn=>fn()},W),old=store.load()?.state;
+  const store=S.build({...s,lock:fn=>fn()},W),old=store.loadKeys(["cursor"])?.state;
   if(old&&(old.binding!==binding||old.policyPin!==policyPin))return out("AUTHOR_WORK_CURSOR_SCOPE_REVIEW");
   const state=old?.rows?.cursor||{last:null,turn:0},now=io.now();
   if(state.last!==null&&!H(state.last)||!Number.isSafeInteger(state.turn)||state.turn<0||!Number.isSafeInteger(now)||now<0||state.turn===Number.MAX_SAFE_INTEGER)return out("AUTHOR_WORK_CURSOR_REVIEW");
@@ -1304,8 +1305,10 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
   if(state.turn%2===0&&pending.length)next.lastPending=k;else next.last=k;
   if(s.current()!==true||C(s.head(A))!==C(a.ptr)||!staleScope&&typeof io.selectionReleaseCurrent==="function"&&!selectionRelease())return out("AUTHOR_WORK_PIN_CHANGED");
   const body={schema:1,scope:W,binding,policyPin,revision:old?old.revision+1:0,rows:{cursor:next},receipts:{}};
-  store.transaction(old?.revision??null,()=>body);
-  if(C(store.load().state)!==C(body))throw Error("AUTHOR_WORK_CURSOR_READBACK");
+  if(old)store.transactionKeys(old.revision,["cursor"],z=>({...z,revision:body.revision,rows:{...z.rows,cursor:next}}));
+  else store.transaction(null,()=>body);
+  const confirmed=store.loadKeys(["cursor"]).state;
+  if(confirmed.binding!==binding||confirmed.policyPin!==policyPin||confirmed.revision!==body.revision||C(confirmed.rows.cursor)!==C(next))throw Error("AUTHOR_WORK_CURSOR_READBACK");
   return staleScope?out("AUTHOR_WORK_ROW_SCOPE_REVIEW",{phase:r.phase}):{rowKey:k,operationKey:i.key,phase:r.phase};
  });}catch(e){if(e?.v5Deferred)return out("AUTHOR_WORK_BUDGET_DEFERRED");throw e;}
  if(!selected.rowKey)return selected;
@@ -1355,6 +1358,22 @@ function testV6WorkspaceAuthorWorkStep(S){
  ok("expired claim-local release cannot advance selector",step().status==="AUTHOR_WORK_RELEASE_REQUIRED"&&cursor().turn===t1&&probes===0);
  delete io.selectionReleaseCurrent;
  ok("standalone selector retains independent seven-gate verification",step().status==="AUTHOR_WORK_STEP_RECORDED"&&probes===7);
+ // Current hints belong to the same verified manifest; legacy without
+ // hints still reads all shards and upgrades on the next actual write.
+ const hist=st.load();st.transaction(hist.state.revision,x=>{for(let n=0;n<4096;n++)x.rows[digest("history"+n)]={phase:"PROMOTED"};x.revision++;return x;});
+ const indexed=st.load(),refs=new Set(indexed.manifest.shards.map(x=>x.id)),get=storage.get,seen=new Set();
+ storage.get=k=>{if(refs.has(k))seen.add(k);return get(k);};
+ const expected=st.rowHints(st.loadHeader()).filter(x=>x.active>0).length;
+ ok("4096 terminal history rows: scheduler reads only active shards",step().status==="AUTHOR_WORK_STEP_RECORDED"&&seen.size===expected&&expected<16);
+ storage.get=get;
+ const legacyManifest={...indexed.manifest};delete legacyManifest.rowHints;const raw=C(legacyManifest),legacyId=storage.put("v6_workspace_author_writer",raw);storage.setHead("v6_workspace_author_writer",{id:legacyId,sha256:digest(raw)});
+ seen.clear();storage.get=k=>{if(refs.has(k))seen.add(k);return get(k);};
+ ok("legacy author manifest without hints retains full selection",step().status==="AUTHOR_WORK_STEP_RECORDED"&&seen.size===16);
+ storage.get=get;st.transactionKeys(indexed.state.revision,[K[0]],x=>({...x,revision:x.revision+1}));
+ ok("first legacy selected write reconstructs all missing hints",st.rowHints(st.loadHeader()).reduce((n,h)=>n+h.active,0)===3);
+ const z=st.load(),activeRef=z.manifest.shards[st.rowHints(st.loadHeader()).findIndex(x=>x.active>0)],saved=objects.get(activeRef.id);objects.set(activeRef.id,"corrupted");
+ let corrupt=false;try{step();}catch(_){corrupt=true;}objects.set(activeRef.id,saved);
+ ok("corrupt relevant active shard cannot select work",corrupt);
  return out;
 }
 

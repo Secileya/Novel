@@ -50,7 +50,7 @@ function runV6WorkspaceQueue(S,io,limit=2){
  return io.lock(()=>{
   const catalog=io.catalog(),now=io.now();
   if(!catalog||!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");
-  const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current(catalog))throw Error("WORKSPACE_QUEUE_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.load(),prior=loaded?.state||null;
+  const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current(catalog))throw Error("WORKSPACE_QUEUE_PIN_CHANGED");io.setHead(k,v);}},scope),loaded=store.loadHeader(),prior=loaded?.state||null;
   if(prior&&prior.binding!==catalog.binding)return out("WORKSPACE_QUEUE_ROOT_CHANGED");
   // Only the actual provider may expose a digest-verified, immutable
   // pair-plan manifest pin. Legacy/mocked adapters without it still do
@@ -60,10 +60,15 @@ function runV6WorkspaceQueue(S,io,limit=2){
   const header={schema:1,scope,binding:catalog.binding,policyPin:catalog.policyPin,catalogRevision:catalog.revision,catalogCommit:catalog.gitCommit,catalogRoot:catalog.gitRoot,...(pin?{catalogManifestPin:pin}:{})};
   const sameHeader=!!prior&&(prior.catalogManifestPin||null)===pin&&Object.keys(header).every(k=>prior[k]!==undefined&&C(prior[k])===C(header[k]));
   const staleAction=x=>["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(x.status)&&!x.scopeReviewRequired&&!x.identityReviewRequired&&x.lastObservation?.git?.commit!==catalog.gitCommit;
-  const reuse=!!pin&&sameHeader&&!Object.values(prior.rows).some(staleAction);
-  const r=reuse?{rows:prior.rows,changed:0,reused:Object.keys(prior.rows).length,withdrawn:0}:v6WorkspaceQueueReconcile(S,io,catalog,prior,now),rows=r.rows;
+  const hints=loaded?store.rowHints(loaded):null,fast=!!pin&&sameHeader&&!!hints&&!hints.some(h=>h.actionMixed||h.actionCommit!==null&&h.actionCommit!==catalog.gitCommit);
+  const full=loaded&&!fast?store.loadFromHeader(loaded).state:prior;
+  const reuse=fast||!!pin&&sameHeader&&!Object.values(full.rows).some(staleAction);
+  const r=fast?{rows:store.loadBucketsFromHeader(loaded,hints.flatMap((h,j)=>h.dueAt!==null&&h.dueAt<=now?[j]:[])).state.rows,changed:0,reused:0,withdrawn:0}:reuse?{rows:full.rows,changed:0,reused:Object.keys(full.rows).length,withdrawn:0}:v6WorkspaceQueueReconcile(S,io,catalog,full,now),rows=r.rows;
   const different=!sameHeader||r.changed||r.withdrawn;
-  const counts=()=>{const x={};for(const v of Object.values(rows))x[v.status]=(x[v.status]||0)+1;return x;};
+  const totals={};
+  if(fast){for(const h of hints)for(const [k,v] of Object.entries(h.counts))totals[k]=(totals[k]||0)+v;}
+  else for(const v of Object.values(rows))totals[v.status]=(totals[v.status]||0)+1;
+  const counts=()=>({...totals});
   if(different){if(!io.current(catalog))return out("WORKSPACE_QUEUE_CATALOG_STALE");store.transaction(prior?.revision??null,()=>({...header,revision:prior?prior.revision+1:0,rows,receipts:{},...(prior?.policyPin===catalog.policyPin&&prior.policyReview?{policyReview:prior.policyReview}:{}),...(prior?.rootReplacement?{rootReplacement:prior.rootReplacement}:{})}));return out("WORKSPACE_QUEUE_RECONCILED",{changed:r.changed,reused:r.reused,withdrawn:r.withdrawn,counts:counts()});}
   if(!io.readApproved(catalog))return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVAL_REQUIRED",{counts:counts()});
   const due=Object.values(rows).filter(x=>["QUEUED","RETRY"].includes(x.status)&&x.nextAt<=now);
@@ -79,7 +84,7 @@ function runV6WorkspaceQueue(S,io,limit=2){
    let n;try{n=v6WorkspaceQueueObservation(S,io,catalog,j,io.observe(catalog,j.candidate));}
    catch(e){if(e?.v5Deferred)return out("WORKSPACE_QUEUE_DEFERRED",{processed,counts:counts()});const reason=io.classify(e),attempts=j.attempts+1;if(!reason||typeof reason.code!=="string"||!/^[A-Z0-9_]{1,100}$/.test(reason.code))throw Error("WORKSPACE_QUEUE_ERROR_CLASS");const retry=reason.retry===true&&attempts<4;n={...j,attempts,status:retry?"RETRY":"REVIEW",reason:reason.code,nextAt:retry?now+Math.min(3600000,60000*2**attempts):0};}
    if(!io.current(catalog)||!io.readApproved(catalog))return out("WORKSPACE_QUEUE_SCOPE_CHANGED",{processed,counts:counts()});
-   store.transactionKeys(revision,[j.key],s=>{if(C(s.rows[j.key])!==C(j))throw Error("WORKSPACE_QUEUE_ROW_CAS");s.rows[j.key]=n;s.revision++;return s;});revision++;rows[j.key]=n;processed++;
+   store.transactionKeys(revision,[j.key],s=>{if(C(s.rows[j.key])!==C(j))throw Error("WORKSPACE_QUEUE_ROW_CAS");s.rows[j.key]=n;s.revision++;return s;});revision++;rows[j.key]=n;totals[j.status]--;if(!totals[j.status])delete totals[j.status];totals[n.status]=(totals[n.status]||0)+1;processed++;
   }
   return out("WORKSPACE_QUEUE_OBSERVED",{processed,counts:counts()});
  });
@@ -148,6 +153,13 @@ function testV6WorkspaceDecisionQueue(S){
  ok("same manifest rebinds only selected candidate, not thousands of idle rows",cap.step().status==="WORKSPACE_QUEUE_OBSERVED"&&fingerprints===1&&cap.reads===1);
  fingerprints=0;
  ok("same manifest idle path performs no catalog row fingerprints",cap.step().status==="WORKSPACE_QUEUE_IDLE"&&fingerprints===0&&cap.reads===1);
+ const cs=S.build(cap.io,"v6_workspace_decision_queue"),before=cs.load(),refs=new Set(before.manifest.shards.map(x=>x.id)),get=cap.io.get,seen=new Set();
+ cap.io.get=k=>{if(refs.has(k))seen.add(k);return get(k);};
+ const idle=cap.step();ok("same pin idle counts from verified manifest without reading queue shards",idle.status==="WORKSPACE_QUEUE_IDLE"&&seen.size===0&&idle.counts.FOLDER_CANDIDATE===2048&&idle.counts.REPRESENTATION_EQUAL===1);
+ cap.io.get=get;cs.transactionKeys(before.state.revision,[key(path)],x=>{x.rows[key(path)]={...x.rows[key(path)],status:"QUEUED",nextAt:cap.now};x.revision++;return x;});
+ const next=cs.load();refs.clear();next.manifest.shards.forEach(r=>refs.add(r.id));seen.clear();cap.io.get=k=>{if(refs.has(k))seen.add(k);return get(k);};
+ const one=cap.step();ok("one due row only reads relevant queue shard and reports whole counts",one.processed===1&&seen.size===1&&one.counts.REPRESENTATION_EQUAL===1&&one.counts.FOLDER_CANDIDATE===2048&&!one.counts.QUEUED);
+ cap.io.get=get;
  const oldBaseline=cap.row().baseline;pin=hash("manifest-2");
  ok("new manifest requires full reconcile even if metadata header is unchanged",cap.step().status==="WORKSPACE_QUEUE_RECONCILED"&&fingerprints===2049&&C(cap.row().baseline)===C(oldBaseline));
  cap.io.catalogManifestPin=()=>null;fingerprints=0;
