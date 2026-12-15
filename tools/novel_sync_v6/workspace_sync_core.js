@@ -99,7 +99,7 @@ function createV6WorkspaceTransition(){
  function inspect(input){
   const {phase,legacy,workspace,baseline,observed,authorization}=input||{};
   const reasons=[],out=status=>({status,reasons,productionWritesAuthorized:false,v3Changed:false,writes:[]});
-  if(!["PREVIEW","ISOLATED_TEST","PRODUCTION_MIGRATION","PRODUCTION_ACTIVATE","ROLLBACK"].includes(phase))return {...out("HOLD"),reasons:["UNKNOWN_PHASE"]};
+  if(!["PREVIEW","ISOLATED_TEST","PRODUCTION_MIGRATION","PRODUCTION_READING","PRODUCTION_ACTIVATE","ROLLBACK"].includes(phase))return {...out("HOLD"),reasons:["UNKNOWN_PHASE"]};
   if(!workspace||workspace.identityVerified!==true||workspace.ancestryVerified!==true||!workspace.rootId||workspace.rootId===legacy?.mirrorRootId)reasons.push("WORKSPACE_IDENTITY_UNPROVEN");
   if(phase==="PREVIEW")return out(reasons.length?"HOLD":"READ_ONLY_PREVIEW");
   if(phase==="ISOLATED_TEST"){
@@ -111,6 +111,8 @@ function createV6WorkspaceTransition(){
   if(!legacy||!Number.isSafeInteger(legacy.pendingUnpreserved)||legacy.pendingUnpreserved!==0)reasons.push("LEGACY_PENDING_NOT_PRESERVED");
   if(!baseline||!sha(baseline.gitHead)||!digest(baseline.legacyStateSha256)||!digest(baseline.manifestSha256)||baseline.rollbackVerified!==true)reasons.push("PIN_OR_ROLLBACK_MISSING");
   if(!observed||observed.gitHead!==baseline?.gitHead||observed.legacyStateSha256!==baseline?.legacyStateSha256||observed.manifestSha256!==baseline?.manifestSha256||observed.legacyStillStopped!==true||observed.fresh!==true)reasons.push("STALE_OR_CHANGED_HANDOVER");
+  if(phase==="PRODUCTION_READING"&&(observed?.migrationReadbackVerified!==true||observed?.activeWriters!==0))reasons.push("READING_MIGRATION_REQUIRED");
+  if(phase==="PRODUCTION_MIGRATION"&&observed?.activeWriters!==undefined&&observed.activeWriters!==0)reasons.push("MIGRATION_ACTIVE_WRITER");
   if(phase==="PRODUCTION_ACTIVATE"&&(observed?.migrationReadbackVerified!==true||observed?.fullAcceptanceVerified!==true||observed?.activeWriters!==0))reasons.push("ACTIVATION_ACCEPTANCE_REQUIRED");
   if(phase==="ROLLBACK"&&(observed?.v6StoppedAndDrained!==true||observed?.postMigrationWritesPreserved!==true||observed?.rollbackTargetVerified!==true))reasons.push("ROLLBACK_NEW_WRITES_NOT_PRESERVED");
   return out(reasons.length?"HOLD":"ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY");
@@ -158,6 +160,9 @@ function testV6WorkspaceTransition(){
  ok("wrong phase approval blocked",held({phase:"PRODUCTION_ACTIVATE"},"EXPLICIT_SCOPE_REQUIRED"));
  ok("activation needs acceptance",held({phase:"PRODUCTION_ACTIVATE",authorization:{...input.authorization,phase:"PRODUCTION_ACTIVATE"}},"ACTIVATION_ACCEPTANCE_REQUIRED"));
  ok("activation only candidate",check({phase:"PRODUCTION_ACTIVATE",authorization:{...input.authorization,phase:"PRODUCTION_ACTIVATE"},observed:{...observed,migrationReadbackVerified:true,fullAcceptanceVerified:true,activeWriters:0}}).status==="ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY");
+ ok("reading can proceed before full acceptance",check({phase:"PRODUCTION_READING",authorization:{...input.authorization,phase:"PRODUCTION_READING"},observed:{...observed,migrationReadbackVerified:true,activeWriters:0}}).status==="ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY");
+ ok("reading cannot generate its own migration prerequisite",held({phase:"PRODUCTION_READING",authorization:{...input.authorization,phase:"PRODUCTION_READING"},observed:{...observed,activeWriters:0}},"READING_MIGRATION_REQUIRED"));
+ ok("migration rejects active writer",held({observed:{...observed,activeWriters:1}},"MIGRATION_ACTIVE_WRITER"));
  ok("rollback preserves new writes",held({phase:"ROLLBACK",authorization:{...input.authorization,phase:"ROLLBACK"}},"ROLLBACK_NEW_WRITES_NOT_PRESERVED"));
  ok("isolated test cannot write live",held({phase:"ISOLATED_TEST",workspace:{...w,isolatedTestTarget:true,productionTarget:true,legacyObjectOverlap:0,gitRefIsIsolated:true}},"TEST_TARGET_NOT_ISOLATED"));
  ok("isolated test disjoint",check({phase:"ISOLATED_TEST",workspace:{...w,isolatedTestTarget:true,productionTarget:false,legacyObjectOverlap:0,gitRefIsIsolated:true},legacy:{...legacy,paused:false}}).status==="ISOLATED_TEST_CANDIDATE");
