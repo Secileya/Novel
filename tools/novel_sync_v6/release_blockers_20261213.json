@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "C1 shared local paused/drained fence and C6 externally pinned exact capsule receiver verified; independent live gate observer and phase control remain first",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4530整合、27實際本地W5 CAS/capsule、雙CI成功。C1 owner W4/READ、real read authorization/coordinator、W6閱讀及家庭生成已共用paused local drain fence：零trigger仍須確認disabled config、兩套runtime lease明確settled；expired/corrupt/orphan lease拒絕，不清除歷史。C6已實裝私人capsule receiver，以外部operation seal核對metadata、manifest及bundle bytes，在一次性本地clone獨立重建完整forward/inverse tree、核對單parent/candidate/ref及input未變；尚無私人Drive manifest提交、遠端CAS、正式phase/遷移。下一批優先真正獨立observer及七gate receipt取得、受控schedule/activation及實際phase接線，並完成C2剩餘五lane、C3原件、C4實際成本與公平追趕、C6 remote CAS/Drive保全；前批AUTHOR模型重負荷75–270分鐘仍miss。最新CI固定main 674ca446，家庭master 9f158e7b、31卷+導航/277索引、21整檔精確/13待核，不擅自merge。正式tick仍硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "C1/C8 independent W7 source/deployment read-only component and real candidate package proof verified; W5 private manifest submission/phase exact CAS and other independent gate receipt inspectors next",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4530整合、16 W7 component mock、103真實pinned-source/package一致、27本地W5 CAS/capsule、雙CI成功。C1/C8 W7獨立唯讀原始碼/部署component已可由owner側固定scope、source commit、main head操作：本地固定Git source重建、GitHub main必要blob/mode逐項核對、Google HEAD/version內容與完整分頁deployment roster雙讀；拒絕範圍/版本/額外入口/變動，私人證據輸出，尚非W7 gate或live。下一批集中C6/W5私人manifest提交與phase exact CAS接線、C1其他gate實際inspector/receipt與受控schedule/activation、C2剩餘五lane、C3原件、C4實際成本與公平追趕；重負荷75–270分鐘仍miss。W7仍需archive disposition、獨立全principal roster及真正main發布/部署/接合。最新CI固定main 9c0f983a，家庭master 9f158e7b、31卷+導航/277索引、21整檔精確/13待核，不擅自merge。正式tick仍硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4530整合、27實際本地W5 CAS/capsule、雙CI成功。C1 owner W4/READ、real read authorization/coordinator、W6閱讀及家庭生成已共用paused local drain fence：零trigger仍須確認disabled config、兩套runtime lease明確settled；expired/corrupt/orphan lease拒絕，不清除歷史。C6已實裝私人capsule receiver，以外部operation seal核對metadata、manifest及bundle bytes，在一次性本地clone獨立重建完整forward/inverse tree、核對單parent/candidate/ref及input未變；尚無私人Drive manifest提交、遠端CAS、正式phase/遷移。下一批優先真正獨立observer及七gate receipt取得、受控schedule/activation及實際phase接線，並完成C2剩餘五lane、C3原件、C4實際成本與公平追趕、C6 remote CAS/Drive保全；前批AUTHOR模型重負荷75–270分鐘仍miss。最新CI固定main 674ca446，家庭master 9f158e7b、31卷+導航/277索引、21整檔精確/13待核，不擅自merge。正式tick仍硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4530整合、16 W7 component mock、103真實pinned-source/package一致、27本地W5 CAS/capsule、雙CI成功。C1/C8 W7獨立唯讀原始碼/部署component已可由owner側固定scope、source commit、main head操作：本地固定Git source重建、GitHub main必要blob/mode逐項核對、Google HEAD/version內容與完整分頁deployment roster雙讀；拒絕範圍/版本/額外入口/變動，私人證據輸出，尚非W7 gate或live。下一批集中C6/W5私人manifest提交與phase exact CAS接線、C1其他gate實際inspector/receipt與受控schedule/activation、C2剩餘五lane、C3原件、C4實際成本與公平追趕；重負荷75–270分鐘仍miss。W7仍需archive disposition、獨立全principal roster及真正main發布/部署/接合。最新CI固定main 9c0f983a，家庭master 9f158e7b、31卷+導航/277索引、21整檔精確/13待核，不擅自merge。正式tick仍硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -9016,10 +9016,10 @@
         }
       },
       "latestCompleteCI": {
-        "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
-        "run": 49611400055,
-        "offlineJob": 152781508568,
-        "familyChainJob": 152781507961,
+        "source": "4c3571c61ec988e38e5c10e4a3d3308804e0d09b",
+        "run": 49663598268,
+        "offlineJob": 152968681431,
+        "familyChainJob": 152968681147,
         "integrated": 4530,
         "package": 22,
         "refresh": 16,
@@ -9028,13 +9028,15 @@
         "mailbox": 20,
         "upgrade": 25,
         "literalAudit": 17,
+        "w7Component": 16,
+        "w7ActualSourcePackage": 103,
         "codeSha256": "5c831ff4202ac5ef9cbeb722ac45f1938908a7d1b657bdecf51a04dd853b62c6",
         "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
         "releaseAuthorized": false,
         "familyChainStatus": "completed",
         "familyChainConclusion": "success",
         "sourceOverlay": {
-          "main": "674ca4460b51a702e8a0ec8f3392f67a1af519df",
+          "main": "9c0f983aaf9c04ffbb419f5b028faf9404ee0172",
           "required": 103,
           "add": 100,
           "exact": 3,
@@ -9043,7 +9045,7 @@
           "allPreserved": true,
           "checks": 19,
           "archiveDispositionRequired": true,
-          "manifestSha256": "5455f05536be39ecc1dec363f747bfaaf8311c129e55b4ee5c48d6ecd0ccf59d"
+          "manifestSha256": "c5a695741896ec44509bb6c8d304a5609848984b9741c8de1f61b7d24cfd24b7"
         }
       },
       "previousCompleteCI_20261215": {
@@ -9659,10 +9661,10 @@
         }
       },
       "latestCandidateCI": {
-        "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
-        "run": 49611400055,
-        "offlineJob": 152781508568,
-        "familyChainJob": 152781507961,
+        "source": "4c3571c61ec988e38e5c10e4a3d3308804e0d09b",
+        "run": 49663598268,
+        "offlineJob": 152968681431,
+        "familyChainJob": 152968681147,
         "integrated": 4530,
         "package": 22,
         "refresh": 16,
@@ -9671,13 +9673,15 @@
         "mailbox": 20,
         "upgrade": 25,
         "literalAudit": 17,
+        "w7Component": 16,
+        "w7ActualSourcePackage": 103,
         "codeSha256": "5c831ff4202ac5ef9cbeb722ac45f1938908a7d1b657bdecf51a04dd853b62c6",
         "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
         "releaseAuthorized": false,
         "familyChainStatus": "completed",
         "familyChainConclusion": "success",
         "sourceOverlay": {
-          "main": "674ca4460b51a702e8a0ec8f3392f67a1af519df",
+          "main": "9c0f983aaf9c04ffbb419f5b028faf9404ee0172",
           "required": 103,
           "add": 100,
           "exact": 3,
@@ -9686,7 +9690,7 @@
           "allPreserved": true,
           "checks": 19,
           "archiveDispositionRequired": true,
-          "manifestSha256": "5455f05536be39ecc1dec363f747bfaaf8311c129e55b4ee5c48d6ecd0ccf59d"
+          "manifestSha256": "c5a695741896ec44509bb6c8d304a5609848984b9741c8de1f61b7d24cfd24b7"
         }
       },
       "workspaceW4RecoveryPreview": {
@@ -10600,6 +10604,116 @@
           "review": 13,
           "driveVerified": false
         }
+      },
+      "previousCompleteCI_20261216_localDrainCapsule": {
+        "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
+        "run": 49611400055,
+        "offlineJob": 152781508568,
+        "familyChainJob": 152781507961,
+        "integrated": 4530,
+        "package": 22,
+        "refresh": 16,
+        "remote": 19,
+        "interlock": 9,
+        "mailbox": 20,
+        "upgrade": 25,
+        "literalAudit": 17,
+        "codeSha256": "5c831ff4202ac5ef9cbeb722ac45f1938908a7d1b657bdecf51a04dd853b62c6",
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "674ca4460b51a702e8a0ec8f3392f67a1af519df",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5644,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "5455f05536be39ecc1dec363f747bfaaf8311c129e55b4ee5c48d6ecd0ccf59d"
+        }
+      },
+      "workspaceW7SourceDeploymentComponent": {
+        "date": "2026-12-16",
+        "sourceCommits": {
+          "sourceObserver": "6addfae25f30ae2023591889bbc10c50d407c199",
+          "headContentEndpoint": "327f85448ebb8d9c782199dc7c12ccbf5ac47ba4",
+          "actualSourceCI": "fb1ee3b9a7160254cecab980663cf7c9649d6db0",
+          "deploymentRoster": "4c3571c61ec988e38e5c10e4a3d3308804e0d09b"
+        },
+        "ci": {
+          "source": "4c3571c61ec988e38e5c10e4a3d3308804e0d09b",
+          "run": 49663598268,
+          "offlineJob": 152968681431,
+          "familyChainJob": 152968681147,
+          "integrated": 4530,
+          "package": 22,
+          "refresh": 16,
+          "remote": 19,
+          "interlock": 9,
+          "mailbox": 20,
+          "upgrade": 25,
+          "literalAudit": 17,
+          "w7Component": 16,
+          "w7ActualSourcePackage": 103,
+          "codeSha256": "5c831ff4202ac5ef9cbeb722ac45f1938908a7d1b657bdecf51a04dd853b62c6",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "9c0f983aaf9c04ffbb419f5b028faf9404ee0172",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5644,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "c5a695741896ec44509bb6c8d304a5609848984b9741c8de1f61b7d24cfd24b7"
+          }
+        },
+        "w7": {
+          "componentMockChecks": 16,
+          "actualSourcePackageRequired": 103,
+          "verified": [
+            "local immutable Git source build exact to CI candidate code/manifest",
+            "public GitHub fixed main/source commit and exact required paths, blobs, modes; reject incomplete tree",
+            "Google read-only selected owner executable deployment and installed HEAD+version exact generated source; full paginated deployment roster twice, reject additional versioned/executable endpoint",
+            "fixed scope freshness and repeated main/deployment reads, no Google credentials sent to GitHub",
+            "explicit private local output, gatePassed/releaseAuthorized false"
+          ],
+          "limits": "No live Google token or final published main used; no final gate receipt integration; archive disposition and global writer roster still required; code component not a passed gate",
+          "cli": "--observe-w7 SCOPE PRIVATE_OUTPUT SOURCE_COMMIT MAIN_HEAD --owner-confirms-read-only-w7"
+        },
+        "migration": {
+          "checks": 27,
+          "moves": 277,
+          "referenceEdits": 138,
+          "manifestBytes": 472345,
+          "bundleBytes": 10795,
+          "manifestSha256": "180ec9b7c2b40da5ab695169bcf46933a226952ab96f22635cbb0af70f496b26",
+          "originalTree": "c18488547febad995cfc2f5a2efad5b1be2683dd",
+          "candidateTree": "0476bc5cf24e1b67ff0d079f7c3dbd8505216d91",
+          "rollbackTree": "c18488547febad995cfc2f5a2efad5b1be2683dd",
+          "productionWrites": 0,
+          "driveVerified": false
+        },
+        "family": {
+          "main": "9c0f983aaf9c04ffbb419f5b028faf9404ee0172",
+          "masterBlob": "9f158e7bec057ed2f2b62c9367e5224bae4192b9",
+          "masterSha256": "b6fd3b0ed95f1fd4e813675511ee39c5e6e897b221de8fd087bdd681f52e4135",
+          "bytes": 1716412,
+          "volumes": 31,
+          "indexFiles": 277,
+          "exactFullSource": 21,
+          "review": 13,
+          "driveVerified": false
+        }
       }
     },
     "workPackages": [
@@ -10698,7 +10812,7 @@
         "phase": "U4",
         "name": "正式發布、一次原地部署、切換",
         "status": "NOT_RELEASED",
-        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。；固定owner-only API executable本機client及候選manifest/原地升級回退已實作，10 remote mock與25 upgrade測試步通過，完整最新CI待核。；owner遠端interlock 6與有限私人Drive留言橋接18完整CI；最新103必需source overlay本地實際Git 100新增/3相同/0hold，5617 main entries全保留，3635雙CI。；247非必需工程件逐blob固定保留提案，246 dev-only/1 main-only；最新103必要source overlay19實測、5618 main entries完整保留，未發布。；真實workspace私人唯讀grant及owner/remote/mailbox入口接通，初始化循環解除、4466完整雙CI，非live。；正式pause已讀unified/legacy雙lease，先停用再排空、保留中斷狀態（4470離線）。；同scope lifecycle pin穩定且exact當次控制不放寬、AUTHOR同輪最多3成功階段（4518雙CI）。",
+        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。；固定owner-only API executable本機client及候選manifest/原地升級回退已實作，10 remote mock與25 upgrade測試步通過，完整最新CI待核。；owner遠端interlock 6與有限私人Drive留言橋接18完整CI；最新103必需source overlay本地實際Git 100新增/3相同/0hold，5617 main entries全保留，3635雙CI。；247非必需工程件逐blob固定保留提案，246 dev-only/1 main-only；最新103必要source overlay19實測、5618 main entries完整保留，未發布。；真實workspace私人唯讀grant及owner/remote/mailbox入口接通，初始化循環解除、4466完整雙CI，非live。；正式pause已讀unified/legacy雙lease，先停用再排空、保留中斷狀態（4470離線）。；同scope lifecycle pin穩定且exact當次控制不放寬、AUTHOR同輪最多3成功階段（4518雙CI）。；2026-12-16 W7唯讀source/deployment component、16mock及103真實pinned-source/package一致已驗；尚未正式發布/部署、未產生gate receipt或通過W7。",
         "remaining": "最新候選完整CI、optional歷史工程分類及最終main重釘精確發布、作者必要OAuth與一次原地部署、真實source/trigger/全庫驗收、唯一writer切換及舊系統退役。；owner本機限時session與實際connector/GAS驗證，控制Doc尚未建立；scheduler target miss仍待。",
         "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證",
         "deliveryMilestones": {
@@ -10781,12 +10895,12 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
+        "source": "4c3571c61ec988e38e5c10e4a3d3308804e0d09b",
         "ci": {
-          "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
-          "run": 49611400055,
-          "offlineJob": 152781508568,
-          "familyChainJob": 152781507961,
+          "source": "4c3571c61ec988e38e5c10e4a3d3308804e0d09b",
+          "run": 49663598268,
+          "offlineJob": 152968681431,
+          "familyChainJob": 152968681147,
           "integrated": 4530,
           "package": 22,
           "refresh": 16,
@@ -10795,13 +10909,15 @@
           "mailbox": 20,
           "upgrade": 25,
           "literalAudit": 17,
+          "w7Component": 16,
+          "w7ActualSourcePackage": 103,
           "codeSha256": "5c831ff4202ac5ef9cbeb722ac45f1938908a7d1b657bdecf51a04dd853b62c6",
           "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
           "releaseAuthorized": false,
           "familyChainStatus": "completed",
           "familyChainConclusion": "success",
           "sourceOverlay": {
-            "main": "674ca4460b51a702e8a0ec8f3392f67a1af519df",
+            "main": "9c0f983aaf9c04ffbb419f5b028faf9404ee0172",
             "required": 103,
             "add": 100,
             "exact": 3,
@@ -10810,14 +10926,13 @@
             "allPreserved": true,
             "checks": 19,
             "archiveDispositionRequired": true,
-            "manifestSha256": "5455f05536be39ecc1dec363f747bfaaf8311c129e55b4ee5c48d6ecd0ccf59d"
+            "manifestSha256": "c5a695741896ec44509bb6c8d304a5609848984b9741c8de1f61b7d24cfd24b7"
           }
         },
         "closedSubgap": [
-          "C1 owner/read/W6 local pause/drain fence detects retained runtime leases even with zero triggers",
-          "C6 independent private capsule receiver verifies exact external operation pin and full forward/inverse Git tree in isolated local clone"
+          "C1/C8 W7 read-only evidence acquisition for main exact required source and actual installed HEAD/version plus paginated deployment roster, tested on mocks and real pinned source package"
         ],
-        "remaining": "Independent live gate/roster/receipt observer, formal phase/schedule, other five lanes, actual capacity and original safety, private Drive manifest and remote CAS, W6/W7 actual acceptance; no live gates passed"
+        "remaining": "W5 private manifest submission/remote exact CAS and Drive preservation, other independent gate/roster/receipt observers and formal phase/schedule, five lanes, actual capacity and original safety, W6/W7 live acceptance; no live gates passed"
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -10900,6 +11015,46 @@
           "C4 obsolete single-stage author diagnostic replaced by batch-aware comparison"
         ],
         "remaining": "Actual independent gate/roster/receipt observer and schedule/phase entry, other five lanes, actual capacity and source safety, W5 remote CAS/Drive and W6/W7; no live gates passed"
+      },
+      "previousProgress_20261216_localDrainCapsule": {
+        "date": "2026-12-16",
+        "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
+        "ci": {
+          "source": "01e1e231fa2e69c9931d3aa3a17254cd383b932f",
+          "run": 49611400055,
+          "offlineJob": 152781508568,
+          "familyChainJob": 152781507961,
+          "integrated": 4530,
+          "package": 22,
+          "refresh": 16,
+          "remote": 19,
+          "interlock": 9,
+          "mailbox": 20,
+          "upgrade": 25,
+          "literalAudit": 17,
+          "codeSha256": "5c831ff4202ac5ef9cbeb722ac45f1938908a7d1b657bdecf51a04dd853b62c6",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "674ca4460b51a702e8a0ec8f3392f67a1af519df",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5644,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "5455f05536be39ecc1dec363f747bfaaf8311c129e55b4ee5c48d6ecd0ccf59d"
+          }
+        },
+        "closedSubgap": [
+          "C1 owner/read/W6 local pause/drain fence detects retained runtime leases even with zero triggers",
+          "C6 independent private capsule receiver verifies exact external operation pin and full forward/inverse Git tree in isolated local clone"
+        ],
+        "remaining": "Independent live gate/roster/receipt observer, formal phase/schedule, other five lanes, actual capacity and original safety, private Drive manifest and remote CAS, W6/W7 actual acceptance; no live gates passed"
       }
     }
   }
