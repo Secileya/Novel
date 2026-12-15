@@ -52,10 +52,15 @@ console.log(JSON.stringify({status:gaps?'SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOST
 // The old wheel above is retained only as a historical capacity diagnostic.
 // Exercise the actual unified wheel and metadata coordinator separately:
 // independent admission, durable pacing, bounded batch, and complete stages.
-const U=new Function(built.code+'\nreturn {S:NovelV5Store,runV6UnifiedWorkspaceWheel,runV6UnifiedMetadataBatch,runV6UnifiedMaintenanceBatch,runV6WorkspaceCoordinator,V6_UNIFIED_WHEEL,V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS};')();
-function unifiedScenario(probeMs,stageMs,otherMs,backlog,days=1){
+const U=new Function(built.code+'\nreturn {S:NovelV5Store,runV6UnifiedWorkspaceWheel,runV6UnifiedMetadataBatch,runV6UnifiedMaintenanceBatch,runV6UnifiedAuthorBatch,runV6WorkspaceCoordinator,V6_UNIFIED_WHEEL,V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS};')();
+function unifiedScenario(probeMs,stageMs,otherMs,backlog,days=1,authorLimit=3){
+ // One synthetic stage cost includes its own mutation proof, not merely the
+ // write. Compare the same scenario parameters and actual batch control at
+ // limit 1 vs 3. This is not the real row selector or provider latency.
  const dayMs=86400000,tickMs=5*60000,clone=x=>JSON.parse(JSON.stringify(x)),pin='a'.repeat(64),day=t=>new Date(Date.UTC(2026,11,15)+t).toISOString().slice(0,10);
  let now=0,w=null,m=null,maintenance=null,serial=0,locked=false,probeCount=0,blocked=0,committed=0,cycles=0,observed=0,admitted=0,started=0,directDiscoveryPolls=0,maintenanceSteps=0;
+ const authorQueue=[],authorLatencies=[],authorStages=["AUTHOR_TRANSACTION_PREPARED","AUTHOR_TRANSACTION_PENDING_RECORDED","AUTHOR_TRANSACTION_READBACK_RECORDED","AUTHOR_TRANSACTION_PROMOTED"];
+ let authorAttempts=0,authorDurable=0,authorPromoted=0,authorIdle=0,authorDeferred=0,authorPeak=0,authorBatchMax=0;
  const visits=Object.fromEntries([...new Set(U.V6_UNIFIED_WHEEL)].map(k=>[k,[]])),stageVisits={},counts={};
  const atomic=fn=>{requireCheck(!locked,'UNIFIED_OVERLAP');locked=true;try{return fn();}finally{locked=false;}};
  function metaChild(stage){
@@ -83,8 +88,28 @@ function unifiedScenario(probeMs,stageMs,otherMs,backlog,days=1){
   }
   if(lane==='DISCOVERY'){directDiscoveryPolls++;return metaChild("USER");}
   if(lane==='EXCEPTION')return U.runV6UnifiedMaintenanceBatch(U.S,{pin:()=>pin,now:()=>now,current:()=>now-verified<=120000,atomic,read:()=>clone(maintenance),write:s=>{requireCheck(locked,'UNIFIED_MAINTENANCE_WRITE_LOCK');maintenance=clone(s);},reserve:()=>now+stageMs-started<=180000&&now+stageMs-verified<=120000,step:k=>{maintenanceSteps++;return metaChild(k);}});
+  if(lane==='AUTHOR'){
+   let turnAttempts=0;
+   const r=U.runV6UnifiedAuthorBatch({current:()=>now-verified<=120000,
+    // Conservative synthetic duration reservation. Real runtime uses
+    // per-phase API budgets and fresh mutation authority, not this estimate.
+    reserve:()=>now+Math.max(12000,otherMs)-started<=180000&&now+otherMs-verified<=120000,
+    step:()=>{
+     turnAttempts++;authorAttempts++;now+=otherMs;
+     const row=authorQueue.shift();
+     if(!row){authorIdle++;return {status:'AUTHOR_WORK_IDLE'};}
+     const childStatus=authorStages[row.phase++];
+     authorDurable++;
+     if(row.phase===authorStages.length){authorPromoted++;authorLatencies.push(now-row.admittedAt);}
+     else authorQueue.push(row);
+     return {status:'AUTHOR_WORK_STEP_RECORDED',childStatus};
+    }},authorLimit);
+   authorBatchMax=Math.max(authorBatchMax,turnAttempts);
+   if(r.status==='UNIFIED_AUTHOR_BATCH_DEFERRED')authorDeferred++;
+   return r;
+  }
   now+=otherMs;
-  if(lane==='ADMISSION'&&admitted<observed)admitted++;
+  if(lane==='ADMISSION'&&admitted<observed){admitted++;authorQueue.push({phase:0,admittedAt:now});authorPeak=Math.max(authorPeak,authorQueue.length);}
   return {status:'MODEL_STEP_OK'};
  }};
  for(let t=0;t<days*dayMs/tickMs;t++){
@@ -96,14 +121,21 @@ function unifiedScenario(probeMs,stageMs,otherMs,backlog,days=1){
  const gap=times=>{const t=times.map(v=>v/60000);return {visits:t.length,maxGapMinutes:t.length?Math.max(t[0],1440*days-t.at(-1),...t.slice(1).map((v,i)=>v-t[i])):1440*days};};
  const lanes=Object.fromEntries(Object.entries(visits).map(([k,v])=>[k,gap(v)])),stages=Object.fromEntries(Object.entries(stageVisits).map(([k,v])=>[k,gap(v)]));
  const raw=Math.max(lanes.AUTHOR.maxGapMinutes,lanes.ADMISSION.maxGapMinutes,lanes.METADATA.maxGapMinutes,lanes.DISCOVERY.maxGapMinutes),reading=lanes.READING.maxGapMinutes;
- return {probeMs,metadataStageMs:stageMs,otherLaneMs:otherMs,backlog,days,scheduledTicks:288*days,probeCount,blocked,chargedMs:w?.allowance.chargedMs||0,lanes,stages,metadataCommittedSteps:committed-directDiscoveryPolls-maintenanceSteps,directDiscoveryPolls,maintenanceSteps,maintenanceScopesVisited:["SHARED","VISIBLE","EXCEPTION"].every(k=>stages[k]?.visits>0),metadataCycles:cycles,modelObservedQueueRows:observed,modelAdmittedRows:admitted,rawLaneMaxGapMinutes:raw,readingLaneMaxGapMinutes:reading,rawLaneTargetMet:raw<=(backlog?60:30),readingLaneTargetMet:reading<=60,completeMetadataCycleProven:false,actualLiveLatencyVerified:false,counts};
+ requireCheck(authorPromoted+authorQueue.length===admitted&&authorDurable===authorPromoted*4+authorQueue.reduce((n,r)=>n+r.phase,0)&&authorAttempts===authorDurable+authorIdle&&authorBatchMax<=authorLimit,'UNIFIED_AUTHOR_BATCH_ACCOUNTING');
+ const author={limit:authorLimit,attempts:authorAttempts,durableStages:authorDurable,promoted:authorPromoted,pending:authorQueue.length,peakPending:authorPeak,idleAttempts:authorIdle,deferredTurns:authorDeferred,maxAttemptsPerTurn:authorBatchMax,maxCompletedAdmissionToPromotionMinutes:authorLatencies.length?Math.max(...authorLatencies)/60000:null,oldestPendingMinutes:authorQueue.length?(dayMs*days-Math.min(...authorQueue.map(r=>r.admittedAt)))/60000:null};
+ return {probeMs,metadataStageMs:stageMs,otherLaneMs:otherMs,backlog,days,author,scheduledTicks:288*days,probeCount,blocked,chargedMs:w?.allowance.chargedMs||0,lanes,stages,metadataCommittedSteps:committed-directDiscoveryPolls-maintenanceSteps,directDiscoveryPolls,maintenanceSteps,maintenanceScopesVisited:["SHARED","VISIBLE","EXCEPTION"].every(k=>stages[k]?.visits>0),metadataCycles:cycles,modelObservedQueueRows:observed,modelAdmittedRows:admitted,rawLaneMaxGapMinutes:raw,readingLaneMaxGapMinutes:reading,rawLaneTargetMet:raw<=(backlog?60:30),readingLaneTargetMet:reading<=60,completeMetadataCycleProven:false,actualLiveLatencyVerified:false,counts};
 }
-const unifiedResults=[[0,1000,1000,false],[2000,2000,2000,true],[5000,10000,10000,false],[10000,30000,30000,true],[20000,75000,75000,true]].map(x=>unifiedScenario(...x));
+const inputs=[[0,1000,1000,false],[2000,2000,2000,true],[5000,10000,10000,false],[10000,30000,30000,true],[20000,75000,75000,true]];
+const unifiedResults=inputs.map(x=>unifiedScenario(...x));
+const authorSingleStageComparison=inputs.map(x=>unifiedScenario(...x,1,1));
 requireCheck(unifiedResults.every(x=>x.probeCount+x.blocked===288&&Object.values(x.lanes).every(v=>v.visits>0)),'UNIFIED_ACCOUNTING_OR_STARVATION');
 requireCheck(unifiedResults[0].metadataCycles>0,'UNIFIED_IDLE_CYCLE');
 requireCheck(unifiedResults.slice(0,4).every(x=>x.maintenanceScopesVisited),'UNIFIED_MAINTENANCE_STARVATION');
 const sustainedHeavy=unifiedScenario(20000,75000,75000,true,3);
 requireCheck(sustainedHeavy.probeCount+sustainedHeavy.blocked===sustainedHeavy.scheduledTicks&&sustainedHeavy.maintenanceScopesVisited,'UNIFIED_MAINTENANCE_DURABLE_MULTI_DAY_ROTATION');
 requireCheck(unifiedResults[1].metadataCycles===0&&unifiedResults[1].modelAdmittedRows>0&&unifiedResults[1].directDiscoveryPolls>0,'UNIFIED_INDEPENDENT_ADMISSION_AND_DISCOVERY');
+requireCheck(authorSingleStageComparison.every(x=>x.author.maxAttemptsPerTurn<=1),'UNIFIED_SINGLE_AUTHOR_BOUND');
+requireCheck(unifiedResults[1].author.durableStages>authorSingleStageComparison[1].author.durableStages&&unifiedResults[1].author.promoted>authorSingleStageComparison[1].author.promoted,'UNIFIED_CHEAP_AUTHOR_BATCH_PROGRESS');
+requireCheck(unifiedResults[4].author.maxAttemptsPerTurn<=1,'UNIFIED_HEAVY_AUTHOR_BUDGET_BOUND');
 requireCheck(unifiedResults[0].rawLaneTargetMet&&unifiedResults[0].readingLaneTargetMet,'UNIFIED_CHEAP_LANE_CADENCE');
-console.log(JSON.stringify({status:'UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE',wheel:U.V6_UNIFIED_WHEEL,logicalReserveMs:U.V6_UNIFIED_RESERVE_MS,logicalDailyMs:U.V6_UNIFIED_DAILY_MS,intervalMinutes:5,results:unifiedResults,sustainedHeavy,maintenanceDayTargetMissScenarios:unifiedResults.filter(x=>!x.maintenanceScopesVisited).length,releaseAuthorized:false,actualLiveLatencyVerified:false,notes:'Synthetic durations, mocked work results, actual committed wheel and coordinator. Admission and direct USER change discovery run even if queue census never reaches its end. Shared, visible and exception maintenance run via the actual durable subwheel without delaying direct pair/queue for a complete global census. The maintenance batch stops starting additional children after a soft 20s slice; an extreme-cost day may miss a scope, and the durable multi-day model checks rotation rather than claiming daily coverage. Stage polling bounds are not detection-to-write latency; full inventory, real provider calls, receipt cost, quota and outages still require measurement. Daily allowance is logical pacing only, not provider quota proof.'}));
+console.log(JSON.stringify({status:'UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE',wheel:U.V6_UNIFIED_WHEEL,logicalReserveMs:U.V6_UNIFIED_RESERVE_MS,logicalDailyMs:U.V6_UNIFIED_DAILY_MS,intervalMinutes:5,results:unifiedResults,authorSingleStageComparison,sustainedHeavy,maintenanceDayTargetMissScenarios:unifiedResults.filter(x=>!x.maintenanceScopesVisited).length,releaseAuthorized:false,actualLiveLatencyVerified:false,notes:'Synthetic durations, mocked work results, actual committed wheel and coordinator. Admission and direct USER change discovery run even if queue census never reaches its end. Shared, visible and exception maintenance run via the actual durable subwheel without delaying direct pair/queue for a complete global census. The maintenance batch stops starting additional children after a soft 20s slice; an extreme-cost day may miss a scope, and the durable multi-day model checks rotation rather than claiming daily coverage. AUTHOR uses the actual bounded batch and synthetic four-phase admitted-row queue; each stage duration includes a modeled independent mutation proof. Single-stage comparison uses identical synthetic scenario parameters, but admissions and wheel pacing may differ. Admission-to-promotion excludes detection delay and incomplete rows; report remaining backlog/oldest pending separately. Stage polling bounds are not detection-to-write latency; full inventory, real provider calls, receipt cost, quota and outages still require measurement. Daily allowance is logical pacing only, not provider quota proof.'}));
