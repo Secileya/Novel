@@ -19,7 +19,8 @@ function reviewV6WorkspaceIdentities(S,io,limit=2){
   if(!s||s.binding!==c.binding||s.policyPin!==c.policyPin||s.catalogRevision!==c.revision||s.catalogCommit!==c.gitCommit||s.catalogRoot!==c.gitRoot)return out("WORKSPACE_IDENTITY_QUEUE_REFRESH_REQUIRED");
   const now=io.now(),owners=v6WorkspaceIdentityOwners(s.rows);
   if(!Number.isSafeInteger(now)||now<0)throw Error("WORKSPACE_IDENTITY_TIME");
-  const jobs=Object.values(s.rows).filter(r=>r.status==="IDENTITY_REVIEW"&&r.identityReviewRequired===true&&!r.scopeReviewRequired&&(!r.identityReviewEvidence||r.identityReviewEvidence.fingerprint!==r.fingerprint||r.identityReviewEvidence.status==="RETRY"&&r.nextAt<=now)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  const outstanding=v6WorkspaceAuthorOutstanding(S,io);
+  const jobs=Object.values(s.rows).filter(r=>!outstanding.has(r.key)&&r.status==="IDENTITY_REVIEW"&&r.identityReviewRequired===true&&!r.scopeReviewRequired&&(!r.identityReviewEvidence||r.identityReviewEvidence.fingerprint!==r.fingerprint||r.identityReviewEvidence.status==="RETRY"&&r.nextAt<=now)).sort((a,b)=>a.nextAt-b.nextAt||a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   let revision=s.revision,processed=0,approved=0,held=0,retry=0;
   for(const r of jobs){
    if(!current())return out("WORKSPACE_IDENTITY_PIN_CHANGED",{processed,approved,held,retry});
@@ -81,5 +82,7 @@ function testV6WorkspaceIdentityReview(S){
  f=fixture();f.c.rows[key(path)].drive=null;f.c.rows[key(path)].kind="GIT_NEW_CANDIDATE";f.c.revision++;runV6WorkspaceQueue(S,f.io);ok("missing side remains held, no create inferred",f.step().held===1&&f.reads===0&&f.row().reason==="IDENTITY_BOTH_PRESENT_REQUIRED");
  f=fixture();f.c.revision++;ok("unreconciled catalog blocks batch",f.step().status==="WORKSPACE_IDENTITY_QUEUE_REFRESH_REQUIRED");
  f=fixture();f.io.put=(k,v)=>{f.active=false;const id="j"+(++f.seq);f.objects.set(id,v);return id;};ok("revocation during checkpoint leaves original latch",fails(f.step)&&f.row().identityReviewRequired);
+ f=fixture();const author=S.build(f.io,"v6_workspace_author_writer");author.transaction(null,()=>({schema:1,scope:"v6_workspace_author_writer",revision:0,rows:{[key(path)]:{phase:"PENDING"}},receipts:{}}));
+ ok("outstanding author operation prevents identity baseline replacement",f.step().status==="WORKSPACE_IDENTITY_IDLE"&&f.reads===0&&f.row().identityReviewRequired);
  return a;
 }
