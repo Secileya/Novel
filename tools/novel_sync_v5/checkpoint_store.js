@@ -14,9 +14,50 @@ function canonical(x){
  throw Error('unsupported checkpoint value');
 }
 function bucket(k){var h=2166136261;for(var i=0;i<k.length;i++)h=Math.imul(h^k.charCodeAt(i),16777619);return (h>>>0)%N;}
-function build(io,scope){
+// Optional, digest-bound routing hints for two hot workspace journals.
+ // They are derived from the actual rows by the only checkpoint writer,
+ // never supplied by a caller. They do not authorize a source operation.
+ // Old manifests (including a rollback to older software) lack hints and
+ // use complete reads until the next transaction rebuilds the index.
+ function hintKind(scope){return scope==="v6_workspace_author_writer"?"AUTHOR":scope==="v6_workspace_decision_queue"?"QUEUE":null;}
+ function makeHint(kind,p,ref){
+  if(!kind)return null;
+  const h={sha256:ref.sha256,counts:{},dueAt:null,actionCommit:null,actionMixed:false,active:0,readback:0,pending:0};
+  for(const r of Object.values(p.rows)){
+   if(kind==="AUTHOR"){
+    if(["ADMITTED","PREPARED","PENDING"].includes(r?.phase))h.active++;
+    if(r?.phase==="PENDING")h.pending++;
+    if(r?.phase==="READBACK")h.readback++;
+   }else{
+    if(typeof r?.status!=="string"||!/^[A-Z][A-Z0-9_]{0,79}$/.test(r.status))return null;
+    h.counts[r.status]=(h.counts[r.status]||0)+1;
+    if(["QUEUED","RETRY"].includes(r.status)){
+     if(!Number.isSafeInteger(r.nextAt)||r.nextAt<0)return null;
+     h.dueAt=h.dueAt===null?r.nextAt:Math.min(h.dueAt,r.nextAt);
+    }
+    if(["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status)&&!r.scopeReviewRequired&&!r.identityReviewRequired){
+     const c=r.lastObservation?.git?.commit;
+     if(typeof c!=="string"||!/^[a-f0-9]{40}$/.test(c))h.actionMixed=true;
+     else if(h.actionCommit===null)h.actionCommit=c;
+     else if(h.actionCommit!==c)h.actionMixed=true;
+    }
+   }
+  }
+  return h;
+ }
+ function validHint(h,ref){
+  const n=x=>Number.isSafeInteger(x)&&x>=0;
+  return !!h&&h.sha256===ref.sha256&&h.counts&&typeof h.counts==="object"&&!Array.isArray(h.counts)&&Object.entries(h.counts).every(([k,v])=>/^[A-Z][A-Z0-9_]{0,79}$/.test(k)&&n(v))&&(h.dueAt===null||n(h.dueAt))&&(h.actionCommit===null||typeof h.actionCommit==="string"&&/^[a-f0-9]{40}$/.test(h.actionCommit))&&typeof h.actionMixed==="boolean"&&n(h.active)&&n(h.readback)&&n(h.pending)&&h.pending<=h.active;
+ }
+ function build(io,scope){
  if(!good(scope))throw Error('invalid storage scope');
  var pinnedSession=null;
+ const kind=hintKind(scope);
+ function hints(m){
+  const z=m?.rowHints;
+  if(!kind||!z||z.schema!==1||z.kind!==kind||!Array.isArray(z.shards)||z.shards.length!==N||!z.shards.every((h,i)=>validHint(h,m.shards[i])))return null;
+  return z.shards;
+ }
  const clone=x=>JSON.parse(canonical(x));
  function checkSession(){if(pinnedSession&&canonical(io.head(scope))!==canonical(pinnedSession.ptr))throw Error('checkpoint session pointer changed');}
  // Caller must hold the exclusive writer lock for the full callback. Cache
@@ -48,9 +89,11 @@ function build(io,scope){
   if(m.schema!==1||m.scope!==scope||m.shards.length!==N||!Number.isSafeInteger(m.revision))throw Error('manifest mismatch');
   var state=Object.assign({},m.header,{rows:Object.create(null),receipts:Object.create(null)});
   if(state.scope!==scope||state.revision!==m.revision)throw Error('header mismatch');
+  const hs=hints(m);
   m.shards.forEach((ref,i)=>{
    if(selected!==null&&!selected.has(i))return;
    var p=read(ref);if(p.scope!==scope||p.bucket!==i)throw Error('shard identity mismatch');
+   if(hs&&canonical(makeHint(kind,p,ref))!==canonical(hs[i]))throw Error('checkpoint row hint mismatch');
    ['rows','receipts'].forEach(k=>Object.keys(p[k]).forEach(id=>{if(bucket(id)!==i||Object.prototype.hasOwnProperty.call(state[k],id))throw Error('shard key collision');state[k][id]=p[k][id];}));
   });
   checkSession();return {ptr,manifest:m,state,partial:selected!==null};
@@ -98,13 +141,20 @@ function build(io,scope){
   if(h)verifiedHeaders.set(h,JSON.parse(canonical({ptr:h.ptr,manifest:h.manifest})));
   return h;
  }
- function loadFromHeader(h){
+ function loadFromHeader(h){return loadBucketsFromHeader(h,null);}
+ function loadBucketsFromHeader(h,buckets){
   const trusted=h&&verifiedHeaders.get(h);
   if(!trusted)throw Error("checkpoint unverified header");
   if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
-  const full=loadSelected(null,trusted);
+  if(buckets!==null&&(!Array.isArray(buckets)||buckets.some(i=>!Number.isSafeInteger(i)||i<0||i>=N)))throw Error("checkpoint invalid buckets");
+  const full=loadSelected(buckets===null?null:new Set(buckets),trusted);
   if(canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint header pointer changed");
   return full;
+ }
+ function rowHints(h){
+  const trusted=h&&verifiedHeaders.get(h);
+  if(!trusted||canonical(io.head(scope))!==canonical(trusted.ptr))throw Error("checkpoint unverified hint header");
+  const hs=hints(trusted.manifest);return hs?clone(hs):null;
  }
  function loadShard(i){if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]));}
  function scan(fn){if(typeof fn!=='function')throw Error('scan callback required');var h=loadHeader();if(!h)return fn(null,null);return fn(h.state,i=>{if(!Number.isSafeInteger(i)||i<0||i>=N)throw Error('invalid shard index');return loadSelected(new Set([i]),h).state;});}
@@ -123,6 +173,19 @@ function build(io,scope){
    var shards=pieces.map((p,i)=>selected!==null&&!selected.has(i)?old.manifest.shards[i]:put(p,old&&old.manifest.shards[i]));
    var header=Object.assign({},next);delete header.rows;delete header.receipts;
    var m={schema:1,scope,revision:next.revision,header,shards,previous:old?old.ptr:null};
+   if(kind){
+    const prior=old&&hints(old.manifest);
+    const projected=shards.map((ref,i)=>{
+     if(selected===null||selected.has(i))return makeHint(kind,pieces[i],ref);
+     if(prior)return prior[i];
+     // One-time legacy upgrade; verify every previously unindexed shard
+     // before committing any index. Never invent a summary from absence.
+     const page=read(ref);
+     if(page.scope!==scope||page.bucket!==i||!page.rows||!page.receipts||Object.keys(page.rows).concat(Object.keys(page.receipts)).some(k=>bucket(k)!==i))throw Error("checkpoint hint upgrade shard");
+     return makeHint(kind,page,ref);
+    });
+    if(projected.every((h,i)=>validHint(h,shards[i])))m.rowHints={schema:1,kind,shards:projected};
+   }
    var ptr=put(m,null);
    if(canonical(io.head(scope))!==canonical(old?old.ptr:null))throw Error('checkpoint pointer changed');
    io.setHead(scope,ptr);
@@ -137,7 +200,7 @@ function build(io,scope){
  function selectedKeys(keys){if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'||!k||k.length>1024))throw Error('invalid selected shard keys');return new Set(keys.map(bucket));}
  function loadKeys(keys){return loadSelected(selectedKeys(keys));}
  function transactionKeys(expected,keys,fn){return transact(expected,selectedKeys(keys),fn);}
- return {load,loadHeader,loadFromHeader,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys,withPinnedManifest};
+ return {load,loadHeader,loadFromHeader,loadBucketsFromHeader,rowHints,loadShard,loadKeys,scan,diffRows,shardCount:N,transaction,transactionKeys,withPinnedManifest};
 }
 return {build,canonical};
 })();
