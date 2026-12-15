@@ -2249,7 +2249,7 @@ function v6WorkspacePersistLegacyAssociation(S,io,proposal,input){
  const header={schema:1,scope,binding:io.digest(C([proposal.draft.workspaceRootId,proposal.coveragePin])),input,inventoryRevision:proposal.inventoryRevision,inventoryEpoch:proposal.inventoryEpoch,coveragePin:proposal.coveragePin,workspaceRootId:proposal.draft.workspaceRootId,propertiesSha256:proposal.propertiesSha256,counts:proposal.counts,total:proposal.rows.length,entryCount:proposal.draft.entries.length,approvalBodySha256:proposal.approvalBodySha256,publicationAuthorized:false};
  const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current())throw Error("LEGACY_ASSOCIATION_REVOKED");io.setHead(k,v);}},scope),old=store.load();
  const comparable=h=>{const {revision,rows,receipts,input,...rest}=h;const {stateComponentSeal,...stableInput}=input;return {...rest,input:stableInput};};
- if(old&&(C(comparable(old.state))!==C(header)||C(old.state.rows)!==C(rows)))return out("LEGACY_ASSOCIATION_IMMUTABLE_REVIEW");
+ if(old&&(C(comparable(old.state))!==C(comparable(header))||C(old.state.rows)!==C(rows)))return out("LEGACY_ASSOCIATION_IMMUTABLE_REVIEW");
  if(!old){if(!io.current())return out("LEGACY_ASSOCIATION_REVOKED");store.transaction(null,()=>({...header,revision:0,rows,receipts:{}}));}
  const back=store.load(),pin=io.digest(C(back.ptr)),draft=v6WorkspaceLegacyAssociationDraftReadback(S,io,scope,pin);
  if(!draft||C(draft.draft)!==C(proposal.draft)||!io.current())throw Error("LEGACY_ASSOCIATION_READBACK");
