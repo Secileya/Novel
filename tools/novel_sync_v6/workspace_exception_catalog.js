@@ -84,18 +84,20 @@ function runV6WorkspaceExceptionSweep(S,io,rootId,limit=100){
   return out("WORKSPACE_EXCEPTION_PAGE_SAVED",{group:next.group,bucket:next.bucket,groups:ctx.groups.length,pages:next.pages,uniqueIds:next.uniqueIds,counts:next.counts,coverageObserved:next.coverageObserved});
  });
 }
-function novelV6WorkspaceExceptionCatalogStep(){
+function novelV6WorkspaceExceptionCatalogStep(){return novelV6WorkspaceExceptionCatalogStep_(null);}
+function novelV6WorkspaceExceptionCatalogStep_(runtime){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",raw=p.getProperty(C),ir=p.getProperty(I),gr=p.getProperty(G),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",freshWholeScope:false,productionWritesAuthorized:false,...extra});
- if(!raw||!ir||!gr||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_EXCEPTION_SETUP_REQUIRED");
+ if(!raw||!ir||!novelV6WorkspaceContextEntry_(runtime,gr))return out("WORKSPACE_EXCEPTION_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_EXCEPTION_BUSY");
- const retry="NOVEL_V6_WORKSPACE_EXCEPTION_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:160000,fetch:0,drive:260,blob:180});novelV5ActiveBudget_=budget;
+ const retry="NOVEL_V6_WORKSPACE_EXCEPTION_RETRY",budget=runtime?.budget||NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:160000,fetch:0,drive:260,blob:180});novelV5ActiveBudget_=budget;
  try{
   const S=NovelV5Store,cfg=JSON.parse(raw),g=JSON.parse(gr),t=cfg.bindings?.transfer;
-  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||!t)return out("WORKSPACE_EXCEPTION_SETUP_REQUIRED");
-  const {c,b,current:metadataCurrent}=v6VisibleConfigContext_(cfg),f=novelV6WorkspaceFixtureDriveIO_(budget,p,gr,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),valid=()=>f.current()&&f.noTriggers()&&metadataCurrent()&&p.getProperty(I)===ir&&p.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")===c.storageSeal;
+  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!t)return out("WORKSPACE_EXCEPTION_SETUP_REQUIRED");
+  const {c,b,current:metadataCurrent}=v6VisibleConfigContext_(cfg),{f,scope}=novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime),valid=()=>f.current()&&metadataCurrent()&&p.getProperty(I)===ir&&p.getProperty("NOVEL_RULE_INVENTORY_STORAGE_BINDING")===c.storageSeal;
   if(!valid()||!scope.privateFolder(b.folderId)||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_EXCEPTION_PRIVATE_SETUP_REQUIRED");
   const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>fn()},base=novelV5PrivateIO_(b.folderId,writer),inventory={...base,head:k=>base.head("RULE_UPGRADE_"+k),lock:fn=>fn(),put:()=>{throw Error("WORKSPACE_EXCEPTION_INVENTORY_READ_ONLY");},setHead:()=>{throw Error("WORKSPACE_EXCEPTION_INVENTORY_READ_ONLY");}};
-  const pair=S.build(storage,"v6_workspace_pair_plan").load(),ctx=v6WorkspaceExceptionContext(S,inventory,pair),same=(a,z)=>S.canonical(a)===S.canonical(z);
+  const pair=S.build(storage,"v6_workspace_pair_plan").load();if(runtime!==null&&(!pair||pair.state.binding!==runtime.binding||pair.state.policyPin!==runtime.policyPin||S.canonical(pair.state.workspaceRoot)!==S.canonical(runtime.workspaceRoot)))return out("WORKSPACE_EXCEPTION_RUNTIME_SCOPE_CHANGED");
+  const ctx=v6WorkspaceExceptionContext(S,inventory,pair),same=(a,z)=>S.canonical(a)===S.canonical(z);
   const current=x=>{budget.check();return x===ctx&&valid()&&scope.privateFolder(b.folderId)&&scope.privateFolder(t.journalFolderId)&&same(storage.head("v6_workspace_pair_plan"),ctx.pairPtr)&&Object.entries(ctx.heads).every(([k,v])=>same(inventory.head(k),v));};
   return {...runV6WorkspaceExceptionSweep(S,{...storage,context:()=>ctx,current,page:(x,request)=>v6VisibleJoinRead(S,inventory,request,b.rootId,()=>current(x))},b.rootId,100),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_EXCEPTION_DEFERRED":"WORKSPACE_EXCEPTION_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
