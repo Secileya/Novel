@@ -1937,10 +1937,16 @@ function testV6ReadingSetup(){
  * older data, remove another handler, reset journals, or touch V3. */
 function v6PauseRuntime(env){
  return env.atomic(()=>{
-  const c=env.config(),h=env.health(),writer=env.writerId(),same=(a,b)=>env.canonical(a)===env.canonical(b);
+  const c=env.config(),writer=env.writerId(),same=(a,b)=>env.canonical(a)===env.canonical(b);
   if(!c||c.writerId!==writer||c.isolated!==true||!Number.isSafeInteger(c.revision)||c.revision<1||c.revision>=Number.MAX_SAFE_INTEGER||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true)throw Error("V6_PAUSE_CONFIG");
-  const active=h?.lease||null;
-  if(active&&(!Number.isSafeInteger(active.until)||typeof active.id!=="string"))throw Error("V6_PAUSE_LEASE");
+  // Unified runtime and the legacy runtime have different durable lease keys.
+  // Observe both while holding the same ScriptLock as the claim. Never erase
+  // an interrupted or unknown transaction just because the config is paused.
+  const unified=c.workspaceUnifiedMode!==undefined,legacy=env.health(),wheel=typeof env.unifiedHealth==="function"?env.unifiedHealth():null;
+  if(unified&&typeof env.unifiedHealth!=="function")throw Error("V6_PAUSE_UNIFIED_HEALTH_REQUIRED");
+  const leases=[legacy?.lease,wheel?.lease].filter(x=>x!==undefined&&x!==null),active=leases.length>0;
+  if(leases.some(x=>!x||!Number.isSafeInteger(x.until)||x.until<0||typeof x.id!=="string"||!x.id))throw Error("V6_PAUSE_LEASE");
+  const draining=()=>leases.some(x=>x.until>env.now());
   const disabled=c.enabled===false&&c.publicWritesEnabled===false&&c.scheduleApproved===false, next=disabled?c:{...c,revision:c.revision+1,enabled:false,publicWritesEnabled:false,scheduleApproved:false};
   if(!disabled){
    // Save a private fingerprint and disabled revision for diagnostics. Never
@@ -1953,7 +1959,7 @@ function v6PauseRuntime(env){
   const targets=()=>env.triggers().filter(x=>x.handler==="novelV6RuntimeTick");
   // Disabling first prevents a stale pre-lock scheduler from starting work.
   // An active or interrupted lease is never cleared by this operation.
-  if(active&&active.until>env.now())return {status:"PAUSED_DRAINING",overall:"PARTIAL",enabled:false,remainingTriggers:targets().length,leaseRetained:true,dataChanged:false};
+  if(draining())return {status:"PAUSED_DRAINING",overall:"PARTIAL",enabled:false,remainingTriggers:targets().length,leaseRetained:true,dataChanged:false};
   for(const t of targets())env.remove(t);
   const remaining=targets().length;
   return {status:remaining?"PAUSED_TRIGGER_REVIEW":active?"PAUSED_INTERRUPTED_LEASE_REVIEW":"PAUSED",overall:"PARTIAL",enabled:false,remainingTriggers:remaining,leaseRetained:!!active,dataChanged:false};
@@ -1961,7 +1967,7 @@ function v6PauseRuntime(env){
 }
 function novelV6RuntimePause(){
  const p=PropertiesService.getScriptProperties(),k="NOVEL_V6_RUNTIME_CONFIG",read=x=>JSON.parse(p.getProperty(x)||"null"),write=(x,v)=>{const raw=JSON.stringify(v);p.setProperty(x,raw);if(p.getProperty(x)!==raw)throw Error("V6_PAUSE_READBACK");};
- const env={atomic:f=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");try{return f();}finally{l.releaseLock();}},config:()=>read(k),health:()=>read("NOVEL_V6_RUNTIME_HEALTH"),writerId:()=>ScriptApp.getScriptId(),canonical:NovelV5Store.canonical,digest:s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join(""),now:()=>Date.now(),record:v=>write("NOVEL_V6_LAST_PAUSE",v),write:v=>write(k,v),triggers:()=>ScriptApp.getProjectTriggers().map(t=>({handler:t.getHandlerFunction(),trigger:t})),remove:x=>{if(x.handler!=="novelV6RuntimeTick"||x.trigger.getHandlerFunction()!==x.handler)throw Error("V6_PAUSE_TRIGGER");ScriptApp.deleteTrigger(x.trigger);}};
+ const env={atomic:f=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");try{return f();}finally{l.releaseLock();}},config:()=>read(k),health:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),writerId:()=>ScriptApp.getScriptId(),canonical:NovelV5Store.canonical,digest:s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join(""),now:()=>Date.now(),record:v=>write("NOVEL_V6_LAST_PAUSE",v),write:v=>write(k,v),triggers:()=>ScriptApp.getProjectTriggers().map(t=>({handler:t.getHandlerFunction(),trigger:t})),remove:x=>{if(x.handler!=="novelV6RuntimeTick"||x.trigger.getHandlerFunction()!==x.handler)throw Error("V6_PAUSE_TRIGGER");ScriptApp.deleteTrigger(x.trigger);}};
  const out=v6PauseRuntime(env);console.log(JSON.stringify(out));return out;
 }
 /* 66: owner-invoked PRIVATE resume of a previously sealed pause.
@@ -2130,6 +2136,10 @@ function testV6PauseRuntime(){
  ok("idempotent stop no extra revision",f.run().status==="PAUSED"&&f.writes===1&&f.records===1);
  f=fixture();f.h.lease={id:"active",until:100};ok("active lease drains without removal or state reset",f.run().status==="PAUSED_DRAINING"&&f.t.length===2&&f.h.lease.id==="active"&&!f.c.enabled);f.h.lease=null;ok("repeat removes after drain",f.run().status==="PAUSED"&&f.t.length===1);
  f=fixture();f.h.lease={id:"interrupted",until:1};ok("expired lease preserved for review",f.run().status==="PAUSED_INTERRUPTED_LEASE_REVIEW"&&f.h.lease.id==="interrupted"&&f.t.length===1);
+ f=fixture();f.c.workspaceUnifiedMode="UNIFIED_WORKSPACE_V1";f.c.publicWritesEnabled=false;const wheel={schema:2,lease:{id:"unified",until:100},turn:7,allowance:{chargedMs:365000},retry:{AUTHOR:0}};f.env.unifiedHealth=()=>wheel;const before=JSON.stringify(wheel);ok("unified stop disables before draining its real wheel lease",f.run().status==="PAUSED_DRAINING"&&f.t.length===2&&!f.c.enabled&&JSON.stringify(wheel)===before);
+ f.now=101;ok("expired unified lease preserved and trigger removed only after drain",f.run().status==="PAUSED_INTERRUPTED_LEASE_REVIEW"&&f.t.length===1&&JSON.stringify(wheel)===before);
+ f=fixture();f.c.workspaceUnifiedMode="UNIFIED_WORKSPACE_V1";ok("missing unified health reader cannot silently treat runtime as idle",fail(f.run)&&f.writes===0&&f.t.length===2);
+ f=fixture();f.env.unifiedHealth=()=>({lease:{id:"old",until:100}});ok("legacy config cannot hide an old unified lease",f.run().status==="PAUSED_DRAINING"&&!f.c.enabled&&f.t.length===2);
  f=fixture();f.c.writerId="foreign";ok("foreign configuration never stopped",fail(f.run)&&f.writes===0&&f.t.length===2);
  f=fixture();f.env.write=()=>{};ok("readback failure prevents deletion",fail(f.run)&&f.t.length===2);
  f=fixture();f.env.remove=()=>{throw Error("provider")};ok("provider delete failure leaves disabled",fail(f.run)&&!f.c.enabled&&f.t.length===2);
