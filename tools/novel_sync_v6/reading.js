@@ -260,6 +260,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports.createV6GithubRea
 
 function createV6GithubReadingPublisher(R){
  const out=(status,extra={})=>({status,authority:"DERIVED_ONLY",overall:"PARTIAL",renderVerified:false,...extra}),h40=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),h64=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ function renderPin(env,p){return env.digestBytes(env.encode(env.canonical(["V6_GITHUB_READING_RENDER_PIN_V1",R.REV,p.sourcePath,p.kind,p.roles||[]])));}
  function descriptor(env,part){const bytes=env.encode(part.markdown),sha256=env.digestBytes(bytes),blob=env.writer.gitBlob(bytes);if(!h64(sha256)||!h40(blob)||bytes.length<1||bytes.length>R.MAX)throw Error("V6_GIT_READING_DIGEST");return {path:part.path,bytes,sha256,blob};}
  function matches(actual,d){return !!(actual&&actual.path===d.path&&actual.blob===d.blob&&(typeof actual.bytes==="number"?actual.bytes===d.bytes.length:actual.bytes.length===d.bytes.length)&&(!actual.sha256||actual.sha256===d.sha256));}
  function publish(env,head,d,meta,old,current,allowUpdate){
@@ -281,7 +282,7 @@ function createV6GithubReadingPublisher(R){
   if(old&&prior.blob===d.blob)return current()?out("GIT_READING_CURRENT",{path,blob:d.blob}):out("GIT_READING_SOURCE_CHANGED",{path});
   if(!old&&(prior||w.pathHasHistory(path)))return out("GIT_READING_UNMANAGED_PATH",{path});
   if(old&&(!allowUpdate||meta.volume))return out("GIT_READING_UPDATE_REVIEW",{path});
-  const intent={kind:meta.kind,authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:meta.sourcePath,path,sourceBlob:meta.sourceBlob,desiredBlob:d.blob,sha256:d.sha256,bytes:d.bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null,...(meta.volume?{volume:meta.volume}:{}),...(meta.volumeRefs?.length?{volumeRefs:meta.volumeRefs}:{})};
+  const intent={kind:meta.kind,authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:meta.sourcePath,path,sourceBlob:meta.sourceBlob,desiredBlob:d.blob,sha256:d.sha256,bytes:d.bytes.length,expectedHead:head,previousBlob:prior?prior.blob:null,...(meta.volume?{volume:meta.volume}:{}),...(meta.volumeRefs?.length?{volumeRefs:meta.volumeRefs}:{}),...(meta.renderPin?{renderPin:meta.renderPin}:{})};
   if(w.head()!==head||!current())return out("GIT_READING_SOURCE_CHANGED",{path});
   j.saveGitReading(intent,old);
   const guard=()=>same(j.getGitReading(path),intent)&&w.head()===head&&current();
@@ -293,13 +294,29 @@ function createV6GithubReadingPublisher(R){
  function step(env,sourcePath){
   const path=R.targetPath(sourcePath);if(!path)return out("GIT_READING_PATH_REVIEW");if(path===sourcePath)return out("GIT_READING_NATIVE_MARKDOWN",{path});
   return env.journal.lock(()=>{
-   const j=env.journal,w=env.writer,head=w.head(),source=w.readAt(head,sourcePath),same=(x,y)=>env.canonical(x)===env.canonical(y);
-   if(!source||source.path!==sourcePath||source.commit!==head||!h40(source.blob)||!h64(source.sha256)||!source.bytes)return out("GIT_READING_SOURCE_MISSING");
+   const j=env.journal,w=env.writer,head=w.head(),same=(x,y)=>env.canonical(x)===env.canonical(y);
    const p=env.profile(sourcePath);
    if(!p||p.repository!=="Secileya/Novel"||p.branch!=="main"||p.sourcePath!==sourcePath||p.path!==path||p.publicDerivativeApproved!==true||p.ownerApproved!==true||!Number.isSafeInteger(p.revision)||p.revision<1||p.sourceAlreadyPublic!==true||p.claimReserved!==true)return out("GIT_READING_POLICY_REQUIRED");
+   const pin=renderPin(env,p),oldEntry=j.getGitReading(path);
+   // Metadata fast path only for a verified render with the exact source,
+   // rendering contract, stable destination and every immutable volume.
+   // No raw source read, output reconstruction, public write or journal write.
+   if(typeof w.inspectAt==="function"&&h64(pin)&&oldEntry?.phase==="VERIFIED"&&oldEntry.kind==="GITHUB_READING_STATE"&&oldEntry.sourcePath===sourcePath&&oldEntry.path===path&&oldEntry.renderPin===pin&&h40(oldEntry.sourceBlob)&&h40(oldEntry.desiredBlob)&&h64(oldEntry.sha256)&&Number.isSafeInteger(oldEntry.bytes)&&oldEntry.bytes>0){
+    const src=w.inspectAt(head,sourcePath),exact=(x,p,b,n)=>x?.commit===head&&x.path===p&&x.mode==="100644"&&x.blob===b&&x.bytes===n;
+    if(src?.commit===head&&src.path===sourcePath&&src.mode==="100644"&&src.blob===oldEntry.sourceBlob){
+     const dst=w.inspectAt(head,path);
+     if(!exact(dst,path,oldEntry.desiredBlob,oldEntry.bytes))return out("GIT_READING_HUMAN_EDIT_OR_MISSING",{path});
+     const refs=oldEntry.volumeRefs||[],valid=Array.isArray(refs)&&refs.length<=R.MAX_PAGES&&refs.every((v,i)=>v.path===R.volumePath(sourcePath,v.generation,i+1)&&v.generation===refs[0].generation&&h40(v.blob)&&h64(v.sha256)&&Number.isSafeInteger(v.bytes)&&v.bytes>0);
+     if(!valid||!refs.every(v=>exact(w.inspectAt(head,v.path),v.path,v.blob,v.bytes)))return out("GIT_READING_VOLUME_REVIEW",{path});
+     if(!same(p,env.profile(sourcePath))||w.head()!==head||!same(oldEntry,j.getGitReading(path)))return out("GIT_READING_SOURCE_CHANGED",{path});
+     return out("GIT_READING_CURRENT",{path,blob:oldEntry.desiredBlob,volumes:refs.length,metadataOnly:true});
+    }
+   }
+   const source=w.readAt(head,sourcePath);
+   if(!source||source.path!==sourcePath||source.commit!==head||!h40(source.blob)||!h64(source.sha256)||!source.bytes)return out("GIT_READING_SOURCE_MISSING");
    const raw=env.decode(source.bytes);if(typeof raw!=="string"||env.digestBytes(env.encode(raw))!==source.sha256)return out("GIT_READING_ENCODING_REVIEW");
    const r=R.render(raw,{sourcePath,sourceBlob:source.blob,sourceSha256:source.sha256,kind:p.kind,roles:p.roles||[]}),generation=env.digestBytes(env.encode(env.canonical(["github-reading-pages-v1",R.REV,source.blob,p.kind,p.roles||[]]))),plan=R.paginate(r,generation,env.encode);
-   const parts=plan.parts.map(q=>descriptor(env,q)),entry=descriptor(env,plan.entry),meta={kind:"GITHUB_READING_STATE",sourcePath,sourceBlob:source.blob};
+   const parts=plan.parts.map(q=>descriptor(env,q)),entry=descriptor(env,plan.entry),meta={kind:"GITHUB_READING_STATE",sourcePath,sourceBlob:source.blob,renderPin:pin};
    const inspect=(h,p)=>typeof w.inspectAt==="function"?w.inspectAt(h,p):w.readAt(h,p);
    const current=()=>{if(!same(p,env.profile(sourcePath)))return false;const h=w.head(),s=inspect(h,sourcePath);return !!(s&&s.blob===source.blob&&s.path===sourcePath&&w.head()===h);};
    const paths=[...parts.map(q=>q.path),path],states=typeof j.getGitReadingMany==="function"?j.getGitReadingMany(paths):paths.map(q=>j.getGitReading(q));
@@ -323,6 +340,13 @@ function createV6GithubReadingPublisher(R){
    // the stable entry. No incomplete generation is linked.
    const ready=()=>{if(!current())return false;const h=w.head();return parts.every(d=>matches(inspect(h,d.path),d))&&w.head()===h;};
    const result=publish(env,head,entry,{...meta,volumeRefs:refs},old,ready,p.managedUpdateApproved===true);
+   if(result.status==="GIT_READING_CURRENT"&&typeof j.attestGitReadingRender==="function"){
+    // Historical verified receipts lacking a render pin (or a changed render
+    // policy whose bytes are identical) earn the pin only by exact full
+    // reproduction and revalidation of the entire generation.
+    const verified=j.getGitReading(path),h=w.head(),actual=w.readAt(h,path);
+    if(verified?.phase==="VERIFIED"&&verified.sourceBlob===source.blob&&verified.desiredBlob===entry.blob&&verified.sha256===entry.sha256&&verified.bytes===entry.bytes.length&&same(verified.volumeRefs||[],refs)&&matches(actual,entry)&&actual.sha256===entry.sha256&&ready()&&w.head()===h)j.attestGitReadingRender(verified,pin);
+   }
    return {...result,outline:plan.outline,volumes:parts.length};
   });
  }
@@ -338,7 +362,7 @@ function createV6GithubReadingPublisher(R){
    const regular=(e,b)=>e&&e.type==="blob"&&e.mode==="100644"&&e.sha===b;
    for(let i=0;i<rules.length;i++){
     const x=rules[i],st=states[i],src=by.get(x.sourcePath),dst=by.get(x.path);
-    if(!st||st.kind!=="GITHUB_READING_STATE"||st.phase!=="VERIFIED"||st.sourcePath!==x.sourcePath||!regular(src,st.sourceBlob)||!regular(dst,st.desiredBlob)||dst.size!==st.bytes)continue;
+    if(!st||st.kind!=="GITHUB_READING_STATE"||st.phase!=="VERIFIED"||st.sourcePath!==x.sourcePath||st.renderPin!==renderPin(env,x)||!regular(src,st.sourceBlob)||!regular(dst,st.desiredBlob)||dst.size!==st.bytes)continue;
     if(st.volumeRefs&&!st.volumeRefs.every(v=>regular(by.get(v.path),v.blob)&&by.get(v.path).size===v.bytes))continue;
     const label=x.sourcePath.split("/").pop().replace(/\.txt$/i,"");
     entries.push({sourcePath:x.sourcePath,path:x.path,verified:true,chapter:x.kind==="chapter"?R.chapterNumber(label):null,kind:x.kind,label});
@@ -728,16 +752,16 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  const digestBytes=a=>hash(a,64),blob=a=>hash(a,40),digestText=s=>digestBytes(encode(s)),canonical=S.canonical;
  const large="第1章\n"+"小說正文😀。\n".repeat(29000)+"第2章\n"+"後續正文。\n".repeat(4000);
  function fixture(){
-  const f={head:"a".repeat(40),seq:0,files:new Map(),history:new Set(),states:new Map(),heads:new Map(),ids:0,writes:0,approved:true,indexApproved:true,update:true,lose:false,stopBeforeWrite:false,treeTruncated:false};
+  const f={head:"a".repeat(40),seq:0,files:new Map(),history:new Set(),states:new Map(),heads:new Map(),ids:0,writes:0,approved:true,indexApproved:true,update:true,lose:false,stopBeforeWrite:false,treeTruncated:false,sourceReads:0,roles:[]};
   const binding={writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal",anchor:[{id:"mirror",name:"小說"}],allowInitialize:true};
   const io={digest:digestText,lock:fn=>fn(),head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{const k="o"+(++f.ids);f.states.set(k,v);return k;},get:k=>f.states.get(k)};
   const open=()=>journalFactory(S,io,binding);
   const file=(path,raw)=>{const bytes=encode(raw);return {path,bytes,blob:blob(bytes),sha256:digestBytes(bytes)};};
   const advance=()=>{f.head=hash(encode(String(++f.seq)),40);};
   f.edit=(p,raw)=>{f.files.set(p,file(p,raw));f.history.add(p);advance();};f.edit(sourcePath,large);
-  const profile=()=>f.approved?{repository:"Secileya/Novel",branch:"main",sourcePath,path,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,ownerApproved:true,managedUpdateApproved:f.update,revision:1,kind:"chapter",roles:[]}:null;
-  const readAt=(h,p)=>{if(h!==f.head)throw Error("un-pinned test read");const x=f.files.get(p);return x?{...x,commit:h}:null;};
-  const w={head:()=>f.head,readAt,inspectAt:(h,p)=>{const x=readAt(h,p);return x?{path:x.path,blob:x.blob,commit:h,mode:"100644",bytes:x.bytes.length}:null;},pathHasHistory:p=>f.history.has(p),gitBlob:blob};
+  const profile=()=>f.approved?{repository:"Secileya/Novel",branch:"main",sourcePath,path,sourceAlreadyPublic:true,claimReserved:true,publicDerivativeApproved:true,ownerApproved:true,managedUpdateApproved:f.update,revision:1,kind:"chapter",roles:f.roles}:null;
+  const readAt=(h,p)=>{if(h!==f.head)throw Error("un-pinned test read");if(p===sourcePath)f.sourceReads++;const x=f.files.get(p);return x?{...x,commit:h}:null;};
+  const w={head:()=>f.head,readAt,inspectAt:(h,p)=>{if(h!==f.head)throw Error("un-pinned test inspect");const x=f.files.get(p);return x?{path:x.path,blob:x.blob,commit:h,mode:"100644",bytes:x.bytes.length}:null;},pathHasHistory:p=>f.history.has(p),gitBlob:blob};
   function write(x,g,update){
    if(x.expectedHead!==f.head||!g()||(update?f.files.get(x.path)?.blob!==x.expectedBlob:f.files.has(x.path)))throw Error("CAS");
    if(f.stopBeforeWrite){f.stopBeforeWrite=false;throw Error("budget before dispatch");}
@@ -747,7 +771,7 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
   }
   w.createOnly=(x,g)=>write(x,g,false);w.updateOnly=(x,g)=>write(x,g,true);
   const treeAt=h=>{if(h!==f.head)throw Error("tree race");return {truncated:f.treeTruncated,tree:[...f.files.values()].map(x=>({path:x.path,type:"blob",mode:"100644",sha:x.blob,size:x.bytes.length}))};};
-  const indexProfile=()=>f.indexApproved?{folder,path:indexPath,ownerApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true,rules:[{sourcePath,path,kind:"chapter",publicDerivativeApproved:f.approved}]}:null;
+  const indexProfile=()=>f.indexApproved?{folder,path:indexPath,ownerApproved:true,publicDerivativeApproved:true,managedUpdateApproved:true,rules:[{sourcePath,path,kind:"chapter",roles:f.roles,publicDerivativeApproved:f.approved}]}:null;
   const env=()=>({journal:open(),writer:w,profile,indexProfile,treeAt,canonical,encode,decode,digestBytes});
   f.step=()=>E.step(env(),sourcePath);f.index=()=>E.indexStep(env(),folder);f.read=p=>decode(f.files.get(p).bytes);f.volumes=()=>[...f.files.keys()].filter(x=>x.includes(".vol-"));
   f.complete=()=>{let r;for(let i=0;i<20;i++){r=f.step();if(r.status!=="GIT_READING_VOLUME_PROGRESS")return r;}throw Error("too many mock invocations");};
@@ -756,7 +780,7 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  let f=fixture(),first=f.step();ok("one verified volume per invocation; stable entry not yet published",first.status==="GIT_READING_VOLUME_PROGRESS"&&f.writes===1&&!f.files.has(path));
  ok("stable entry only published after all volumes verified",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.files.has(path)&&f.volumes().length>=2);
  const old=f.files.get(path).blob,oldVolumes=f.volumes(),oldContents=oldVolumes.map(p=>f.files.get(p).blob),writes=f.writes;
- ok("unchanged generation no repeated write",f.step().status==="GIT_READING_CURRENT"&&f.writes===writes);
+ const sourceReads=f.sourceReads;ok("unchanged generation no raw source download or repeated write",f.step().metadataOnly===true&&f.writes===writes&&f.sourceReads===sourceReads);
  f.edit(sourcePath,large+"\n新增內容。");ok("old stable entry preserved during new generation",f.step().status==="GIT_READING_VOLUME_PROGRESS"&&f.files.get(path).blob===old);
  ok("new generation switches stable entry; older volumes unchanged",f.complete().status==="GIT_READING_BYTES_VERIFIED"&&f.files.get(path).blob!==old&&oldVolumes.every((p,i)=>f.files.get(p).blob===oldContents[i]));
  ok("fixed catalog lists verified current entry",f.index().entries===1&&f.read(indexPath).includes("001"));
@@ -772,7 +796,8 @@ function testV6PagedReadingPublisher(make,reader,journalFactory,S){
  f=fixture();f.step();const v=f.volumes()[0];f.edit(v,"人工改動");ok("edited immutable volume stops stable switch",f.step().status==="GIT_READING_VOLUME_REVIEW"&&!f.files.has(path));
  f=fixture();f.edit(path,"人工入口");ok("unmanaged stable path blocks all volume writes",f.step().status==="GIT_READING_UNMANAGED_PATH"&&f.writes===0);
  f=fixture();f.step();f.approved=false;ok("revocation stops further volume writes",f.step().status==="GIT_READING_POLICY_REQUIRED"&&f.writes===1);
- f=fixture();f.complete();f.edit(f.volumes()[0],"人工修改");ok("catalog excludes damaged volume generation",f.index().entries===0);
+ f=fixture();f.complete();f.edit(f.volumes()[0],"人工修改");const beforeReads=f.sourceReads;ok("metadata fast path rejects damaged immutable volume without source download",f.step().status==="GIT_READING_VOLUME_REVIEW"&&f.sourceReads===beforeReads);ok("catalog excludes damaged volume generation",f.index().entries===0);
+ f=fixture();f.edit(sourcePath,"第1章\n短篇");f.complete();f.roles=["甲"];const priorReads=f.sourceReads;ok("changed render contract not trusted by fast path or index",f.index().entries===0&&f.step().status==="GIT_READING_CURRENT"&&f.sourceReads>priorReads);ok("exact reproduced short output reattested and indexed",f.step().metadataOnly===true&&f.index().entries===1);
  f=fixture();f.indexApproved=false;ok("catalog independent opt-in",f.index().status==="GIT_READING_INDEX_POLICY_REQUIRED"&&f.writes===0);
  f=fixture();f.treeTruncated=true;ok("truncated tree never used as complete catalog",fails(()=>f.index())&&f.writes===0);
  return out;
