@@ -3,11 +3,11 @@
    local Git objects and the temporary index; never writes files, refs, or remote. */
 const planner=require("./workspace_migration_u1.cjs");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto"),{spawnSync}=require("node:child_process");
-function rehearse(repo,report){
+function rehearse(repo,report,isolatedEnv=null){
  if(report.schema!==2||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false||!/^[a-f0-9]{40}$/.test(report.ref))throw Error("REPORT_NOT_DRY_RUN");
  if(report.plan.holds.length||report.plan.collisions.length)throw Error("REPORT_HAS_COLLISIONS");
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"novel-u1-index-")),env={...process.env,GIT_INDEX_FILE:path.join(tmp,"index")};
- const git=(args,input)=>{const r=spawnSync("git",["-C",repo,...args],{env,input,maxBuffer:128*1024*1024});if(r.status!==0||r.error)throw Error("GIT_LOCAL_"+args[0]+": "+String(r.stderr||r.error).slice(0,200));return r.stdout;};
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"novel-u1-index-")),env={...(isolatedEnv||process.env),GIT_INDEX_FILE:path.join(tmp,"index")};
+ const git=(args,input)=>{const r=spawnSync("git",["-C",repo,...(isolatedEnv?["-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always"]:[]),...args],{env,input,maxBuffer:128*1024*1024});if(r.status!==0||r.error)throw Error("GIT_LOCAL_"+args[0]+": "+String(r.stderr||r.error).slice(0,200));return r.stdout;};
  const digest=x=>crypto.createHash("sha256").update(x).digest("hex"),str=b=>b.toString("utf8").trim(),zero="0".repeat(40);
  const readTree=ref=>new Map(git(["ls-tree","-r","-l","-z",ref]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) blob ([a-f0-9]{40})\s+(\d+)\t([\s\S]+)$/);if(!m)throw Error("TREE_ENTRY_UNSUPPORTED");return [m[4],{mode:m[1],sha:m[2],size:Number(m[3])}];}));
  const eq=(a,b)=>a&&b&&a.mode===b.mode&&a.sha===b.sha&&a.size===b.size;
