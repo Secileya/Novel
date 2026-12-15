@@ -134,7 +134,7 @@ function v6WorkspaceFixtureContext(read,digest,writer,recovery=false){
  if(recovery!==false&&recovery!==true)throw Error("WORKSPACE_FIXTURE_CONTEXT");
  if(!recovery)return {keys,request,cfg,cfgRaw,protectedIds:[],current:()=>read(keys.request)===requestRaw&&read(cfgKey)===cfgRaw};
  const parentKeys=[keys.request,cfgKey,keys.state,keys.grant,keys.evidence,keys.acceptance,keys.witness],raw=[requestRaw,cfgRaw,...parentKeys.slice(2).map(read)],state=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),evidence=JSON.parse(raw[4]||"null"),acceptance=JSON.parse(raw[5]||"null"),old=JSON.parse(raw[6]||"null");
- if(cfg?.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence)||acceptance?.stage!==12||acceptance.pending!==null||!Array.isArray(acceptance.completed)||acceptance.completed.length!==12||old&&(!Array.isArray(old.receipts)||old.receipts.length>=8))throw Error("WORKSPACE_W4_RECOVERY_PARENT_REQUIRED");
+ if(cfg?.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence)||acceptance?.stage!==12||acceptance.pending!==null||!Array.isArray(acceptance.completed)||acceptance.completed.length!==12||old&&(!Array.isArray(old.receipts)||old.receipts.length>8||old.receipts.length===8&&old.receipts.filter(x=>x?.preview).length>=5))throw Error("WORKSPACE_W4_RECOVERY_PARENT_REQUIRED");
  const runId="w4r-"+digest(C(["W4_LITERAL_RECOVERY_V1",writer,...raw])).slice(0,24),derived={...request,runId};
  const separate=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,v+"_W4R"]));
  return {keys:separate,request:derived,cfg,cfgRaw,protectedIds:state.rows.map(x=>x.id),current:()=>parentKeys.every((k,i)=>read(k)===raw[i])};
@@ -223,7 +223,7 @@ function testV6WorkspaceBootstrap(){
  const collide=fixture();collide.cfg.scheduleApproved=false;ok("original reserved IDs cannot be reused by recovery",fails(()=>createV6WorkspaceBootstrap({...collide.io,protectedIds:ctx.protectedIds},ctx.request,collide.cfg).step())&&collide.calls.length===0);
  put(ctx0.keys.acceptance,{stage:12,pending:{unknown:true},completed:Array(12).fill({})});
  ok("unknown old mutation prevents recovery and invalidates live context",!ctx.current()&&fails(()=>v6WorkspaceFixtureContext(read,hash,"writer",true))&&fails(step));
- put(ctx0.keys.acceptance,{stage:12,pending:null,completed:Array(12).fill({})});put(ctx0.keys.witness,{receipts:Array(8).fill({})});
+ put(ctx0.keys.acceptance,{stage:12,pending:null,completed:Array(12).fill({})});put(ctx0.keys.witness,{receipts:Array(8).fill({preview:{}})});
  ok("complete old coverage cannot create another recovery",fails(()=>v6WorkspaceFixtureContext(read,hash,"writer",true)));
  return tests;
 }
