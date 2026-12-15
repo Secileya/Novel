@@ -354,6 +354,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceAuthorNativeArchive(NovelV5Store));
  out.push(...testV6WorkspaceAuthorWorkStep(NovelV5Store));
  out.push(...testV6WorkspaceReleaseEvidenceReader(NovelV5Store));
+ out.push(...testV6WorkspacePhaseAuthority(NovelV5Store));
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
@@ -1342,6 +1343,81 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
  const safe=(g,pre)=>{try{return verify(g,pre);}catch(e){if(e?.v5Deferred)throw e;return null;}};
  return {liveReleaseState:g=>safe(g,false),preactivationState:g=>safe(g,true)};
 }
+
+// A phase grant is deliberately incompatible with an author-release grant.
+// Sealed evidence binds the baseline; the independent inspector must observe
+// the current operation's head and recheck the actual migration/rollback
+// artifacts. No final W6/W7 receipts are required to execute W5 or W6.
+function v6WorkspacePhaseCurrent(S,io,phase,expected){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),eq=(a,b)=>C(a)===C(b);
+ const g=io.phaseGrant?.(),e=io.phaseEvidence?.(),required=v6WorkspacePreactivationGates(phase),now=io.now();
+ if(!required||!g||!e||!expected||!Number.isSafeInteger(now)||now<0||io.held?.()!==true||io.runtimeCurrent?.()!==true)return false;
+ const {seal,...body}=g;
+ if(Object.keys(body).sort().join(",")!=="binding,evidenceSha256,expiresAt,mode,operationSeal,ownerApproved,phase,policyPin,ref,repository,schema,scopeSeal,sourceSha256,workspaceRootId,writerId"||
+ g.schema!==1||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.phase!==phase||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||
+ ![g.binding,g.policyPin,g.scopeSeal,g.operationSeal,g.sourceSha256,g.evidenceSha256,seal].every(H)||
+ !["writerId","binding","policyPin","scopeSeal","operationSeal","workspaceRootId"].every(k=>g[k]===expected[k])||
+ !G(expected.head)||!Number.isSafeInteger(g.expiresAt)||g.expiresAt<=now||g.expiresAt-now>7*86400000||
+ seal!==io.digest(C(body))||g.evidenceSha256!==io.digest(C(e))||io.phaseGrantCurrent?.(g)!==true)return false;
+ if(Object.keys(e).sort().join(",")!=="receipts,transition"||!e.receipts||!eq(Object.keys(e.receipts).sort(),required.slice().sort())||required.some(k=>!H(e.receipts[k])))return false;
+ const t=e.transition;
+ if(t?.phase!==phase||t.workspace?.rootId!==g.workspaceRootId||t.authorization?.ownerApproved!==true||t.authorization?.phase!==phase||
+ !G(t.baseline?.gitHead)||!H(t.baseline?.manifestSha256)||!H(t.baseline?.legacyStateSha256)||t.baseline.rollbackVerified!==true)return false;
+ if(phase==="PRODUCTION_MIGRATION"&&expected.head!==t.baseline.gitHead)return false;
+ if(io.verifyPreactivationReceipts?.(phase,e.receipts,g)!==true)return false;
+ // A W6 derivative may advance main without invalidating the migration
+ // baseline. The independently inspected current head must prove the same
+ // preserved author tree and rollback manifest, not just be a descendant.
+ const inspected=io.inspectPhase?.(phase,t,g,expected.head);
+ if(inspected?.verified!==true||inspected.phase!==phase||inspected.currentGitHead!==expected.head||
+ inspected.workspaceRootId!==g.workspaceRootId||inspected.baselineManifestSha256!==t.baseline.manifestSha256||
+ inspected.legacyStateSha256!==t.baseline.legacyStateSha256||inspected.rollbackVerified!==true||
+ inspected.sourceBaselineVerified!==true||inspected.observed?.gitHead!==t.baseline.gitHead||
+ inspected.observed?.activeWriters!==0||
+ createV6WorkspaceTransition().inspect({...t,workspace:inspected.workspace,legacy:inspected.legacy,observed:inspected.observed}).status!=="ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY")return false;
+ const live=io.preactivationState?.(g),end=io.now();
+ return !!live&&live.releaseSeal===seal&&live.writerId===g.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===0&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&
+ Number.isSafeInteger(end)&&end>=now&&end-now<=120000&&end<g.expiresAt&&io.head?.()===expected.head&&io.phaseGrantCurrent(g)===true&&io.runtimeCurrent()===true&&io.held()===true;
+}
+function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
+ if(!prefix||!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
+ const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
+ const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null")),current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ if(!grant||!evidence||!registry||!raw[3]||!current())throw Error("WORKSPACE_PHASE_CONTROL_REQUIRED");
+ const base={...observer,runtimeCurrent:current,phaseGrant:()=>grant,phaseEvidence:()=>evidence,phaseGrantCurrent:g=>current()&&S.canonical(g)===S.canonical(grant),digest,now:()=>Date.now()};
+ const receipt=novelV6WorkspaceReleaseEvidenceReader_(b,budget,base),live=createV6WorkspaceLiveReleaseVerifier(S,{current,digest,now:base.now,writerRegistry:()=>registry,localTriggers:()=>v6RuntimeClockTriggers66(),readSource:(writer,expected)=>novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer.scriptObserver),observeWriters:observer.observeWriters});
+ return {...base,...receipt,...live};
+}
+function testV6WorkspacePhaseAuthority(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),G="b".repeat(40),D="c".repeat(40);
+ const workspace={rootId:"root",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:G,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:G,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,migrationReadbackVerified:true,activeWriters:0};
+ let g,e,now=1000,head=G,active=true,verified=true,receiptOK=true,baselineOK=true,zero=0,checkCount=0,phase="PRODUCTION_MIGRATION";
+ const expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:H,workspaceRootId:"root",head:G};
+ function grant(p){phase=p;e={transition:{phase:p,workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:p,rootId:"root"}},receipts:Object.fromEntries(v6WorkspacePreactivationGates(p).map(k=>[k,H]))};const body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:p,ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:expected.writerId,binding:H,policyPin:H,scopeSeal:H,operationSeal:H,workspaceRootId:"root",sourceSha256:H,evidenceSha256:digest(C(e)),expiresAt:100000};g={...body,seal:digest(C(body))};}
+ grant(phase);
+ const io={digest,now:()=>now,head:()=>head,held:()=>active,runtimeCurrent:()=>active,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>active,verifyPreactivationReceipts:(p,r)=>{checkCount++;return receiptOK&&p===phase&&C(Object.keys(r).sort())===C(v6WorkspacePreactivationGates(p).sort());},inspectPhase:(p,t,x,h)=>({verified,phase:p,currentGitHead:h,workspaceRootId:"root",baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:baselineOK,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:g.writerId,sourceSha256:H,workspaceRootId:"root",activeWorkspaceWriters:zero,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true})};
+ const check=(x=expected,p=phase)=>v6WorkspacePhaseCurrent(S,io,p,x);
+ ok("migration W4 only and independently stopped state",check()&&checkCount===1);
+ ok("exact operation and root scope",!check({...expected,operationSeal:digest("other")})&&!check({...expected,workspaceRootId:"foreign"}));
+ ok("cannot authorize final author release",!check(expected,"PRODUCTION_ACTIVATE")&&!v6WorkspaceAuthorReleaseCurrent(S,{...io,releaseGrant:()=>g,releaseEvidence:()=>e},expected));
+ receiptOK=false;ok("missing independent predecessor receipt held",!check());receiptOK=true;
+ verified=false;ok("independent phase artifact inspector mandatory",!check());verified=true;
+ baselineOK=false;ok("source baseline not verified held",!check());baselineOK=true;
+ zero=1;ok("active scheduler prevents preactivation",!check());zero=0;
+ head=D;ok("migration cannot rebase approved expected head",!check({...expected,head:D})&&!check());head=G;
+ grant("PRODUCTION_READING");ok("W6 needs no W6 or W7 receipt",check());
+ head=D;ok("W6 may advance only with independently proven source baseline",check({...expected,head:D}));baselineOK=false;ok("mere new head not sufficient",!check({...expected,head:D}));baselineOK=true;head=G;
+ ok("W6 cannot borrow W5 grant",!check(expected,"PRODUCTION_MIGRATION"));
+ e.receipts.W6_AI_READING=H;ok("sealed evidence change rejected",!check());grant("PRODUCTION_READING");
+ now=100001;ok("expired grant blocked",!check());now=1000;
+ active=false;ok("revocation blocks",!check());active=true;
+ const inspect=io.inspectPhase;io.inspectPhase=(...args)=>{head=D;return inspect(...args);};ok("head change during independent inspection rejected",!check());head=G;io.inspectPhase=inspect;
+ io.preactivationState=()=>{now+=120001;return null;};ok("long or missing live observation held",!check());
+ return out;
+}
+
 function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null"));
