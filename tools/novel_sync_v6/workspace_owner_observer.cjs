@@ -438,6 +438,50 @@ async function remoteTests(){
  return out;
 }
 
+// Independent read-only current-principal probe. Explicit separate scope:
+// never extend the ordinary executable allowlist to a migration operation.
+async function observePrincipal(scope,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),time=x=>Number.isSafeInteger(x)&&x>=0;
+ const {seal,...body}=scope||{};
+ if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_PRINCIPAL_SCOPE_V1"||scope.ownerApproved!==true||!H(scope.principalSha256)||!H(seal)||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","executable","principalSha256"].sort())||digest(C(body))!==seal)throw Error("OBSERVER_PRINCIPAL_SCOPE");
+ const g=remoteScope(scope.executable),pin=C(scope),start=io.now(),current=()=>io.current()===true&&C(scope)===pin;
+ if(!time(start)||!current())throw Error("OBSERVER_PRINCIPAL_SCOPE");
+ const proof=await remotePreflight(g,{...io,current}),challenge=crypto.randomBytes(32).toString("hex");
+ const token=io.executionToken();if(!current())throw Error("OBSERVER_PRINCIPAL_REVOKED");
+ const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerPrincipalProbe",parameters:[challenge],devMode:false});
+ const r=response?.response?.result;
+ if(response?.done!==true||response.error||r?.status!=="WORKSPACE_OWNER_PRINCIPAL_COMPONENT"||r.releaseAuthorized!==false||r.gatePassed!==false||C(Object.keys(r).sort())!==C(["status","observation","releaseAuthorized","gatePassed"].sort()))throw Error("OBSERVER_PRINCIPAL_UNAVAILABLE");
+ const x=r.observation,now=io.now();
+ if(!x||x.schema!==1||x.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||x.writerId!==g.scriptId||x.principalSha256!==scope.principalSha256||x.challenge!==challenge||x.coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY"||x.pendingPreservation!=="NOT_OBSERVED"||x.releaseAuthorized!==false||!H(x.scriptPropertiesSha256)||!H(x.userPropertiesSha256)||!H(x.seal)||!time(x.startedAt)||!time(x.observedAt)||!time(now)||x.startedAt<start||x.observedAt<x.startedAt||x.observedAt>now||now-start>120000||!Array.isArray(x.triggers)||x.triggers.length>128||new Set(x.triggers.map(t=>t.id)).size!==x.triggers.length||x.triggers.some(t=>!id(t.id)||typeof t.handler!=="string"||!t.handler||typeof t.clock!=="boolean"||C(Object.keys(t).sort())!==C(["id","handler","clock"].sort())))throw Error("OBSERVER_PRINCIPAL_IDENTITY");
+ const {seal:xs,coverage,pendingPreservation,releaseAuthorized,...xb}=x,legacy=x.legacyControls;
+ if(!legacy||C(Object.keys(legacy).sort())!==C(["v3StatePointerSha256","v3Runtime","v3ReverseMappingsSha256","v3ReverseRootsSha256","fullDeltaPointerSha256"].sort())||Object.values(legacy).some(v=>v!==null&&!H(v))||C(Object.keys(xb).sort())!==C(["schema","kind","writerId","principalSha256","challenge","startedAt","observedAt","triggers","scriptPropertiesSha256","userPropertiesSha256","legacyControls"].sort())||digest(C(xb))!==xs)throw Error("OBSERVER_PRINCIPAL_SEAL");
+ const after=await remotePreflight(g,{...io,current}),end=io.now();
+ if(!current()||C(after)!==C(proof)||!time(end)||end<now||end-start>120000)throw Error("OBSERVER_PRINCIPAL_CHANGED");
+ return {status:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",scopeSeal:seal,source:proof,observation:x,gatePassed:false,releaseAuthorized:false};
+}
+async function principalTests(){
+ const {identity}=require("./upgrade_isolated.cjs"),core=vm.runInNewContext(source+"\nv6WorkspacePrincipalObservation;"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}};
+ const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),b={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]},g={...b,seal:digest(C(b))},principal="fixture@example.invalid",sb={schema:1,kind:"WORKSPACE_OWNER_PRINCIPAL_SCOPE_V1",ownerApproved:true,executable:g,principalSha256:digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",principal]))},scope={...sb,seal:digest(C(sb))};
+ let mode="",live=true,now=1000,posts=0,gets=0;
+ const io={current:()=>live,now:()=>now,readToken:()=>"observer",executionToken:()=>"execution",fetch:async(u,o)=>{
+  const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.redirect!=="error")throw Error("fixture origin");
+  if(o.method==="POST"){
+   posts++;const q=JSON.parse(o.body);if(o.headers.Authorization!=="Bearer execution"||url.pathname!=="/v1/scripts/deployment:run"||q.function!=="novelV6WorkspaceOwnerPrincipalProbe"||q.devMode!==false||q.parameters.length!==1)throw Error("fixture execution");
+   const obs=core(S,{now:()=>now,current:()=>live,writerId:()=>"script",digest,principal:()=>mode==="identity"?"other@example.invalid":principal,triggers:()=>[{id:"trigger",handler:"novelV6RuntimeTick",clock:true}],scriptProperties:()=>({secret:"private secret"}),userProperties:()=>({secret:"private user"}),lock:f=>f()},"script",q.parameters[0]);
+   if(mode==="revoke")live=false;if(mode==="expired")now+=120001;
+   return new Response(JSON.stringify({done:true,response:{result:{status:"WORKSPACE_OWNER_PRINCIPAL_COMPONENT",observation:mode==="tamper"?{...obs,scriptPropertiesSha256:"b".repeat(64)}:obs,gatePassed:false,releaseAuthorized:false}}}),{status:200});
+  }
+  gets++;if(o.headers.Authorization!=="Bearer observer")throw Error("fixture observer token");
+  const r=url.pathname.endsWith("/content")?{scriptId:"script",files}:url.pathname.includes("/deployments/")?{deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:mode==="changed"&&gets>3?4:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:"MYSELF"}}}]}:{scriptId:"script",title:"Novel_Sync_V6_PRIVATE"};
+  return new Response(JSON.stringify(r),{status:200});
+ }};
+ const run=()=>{gets=0;now=1000;live=true;return observePrincipal(scope,io);};
+ const r=await run();ok("actual principal core observed through pinned owner-only endpoint; no raw properties returned",posts===1&&gets===6&&r.observation.triggers.length===1&&r.gatePassed===false&&!JSON.stringify(r).includes("private secret")&&!JSON.stringify(r).includes(principal));
+ for(const m of ["identity","tamper","revoke","expired","changed"]){mode=m;ok("principal probe rejects "+m,await fail(run));}
+ const before=posts;ok("invalid separate principal scope denied before execution",await fail(()=>observePrincipal({...scope,principalSha256:"a".repeat(64)},io))&&posts===before);
+ return out;
+}
+
 // Private W5 input upload: separately approved scope, no source writes.
 // A reserved Drive ID is persisted before the only POST. Every subsequent
 // invocation is GET-only, including after an unknown upload result.
@@ -550,10 +594,16 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputTests,observePrincipal,principalTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length}));return;}
+ if(mode==="--observe-principal"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
+  const result=await observePrincipal(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--stage-w5-input"){
   if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-private-upload")throw Error("OBSERVER_W5_INPUT_USAGE");
   const p=privatePath(scopePath,true),input=privatePath(extra[0],true),scopeRaw=fs.readFileSync(p,"utf8"),raw=fs.readFileSync(input,"utf8"),scope=JSON.parse(scopeRaw),journal=w5InputLocalJournal(outPath);
