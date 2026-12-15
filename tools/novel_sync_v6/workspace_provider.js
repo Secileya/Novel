@@ -1067,7 +1067,7 @@ function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
   return v6WorkspaceLogicalOriginalCurrent(S,logicalIO,logicalReader,c,m.version,b.rootId);
  };
  backing.readerIO.logicalAuthorOriginal=logicalAuthorOriginal;
- return {...authority,...backing,digest,digestBytes,readApproved,scopeCurrent,logicalOriginalCurrent:i=>!!logicalAuthorOriginal(i),authorBinding:b,authorTransport:(S,x,i,b)=>novelV6WorkspaceAuthorTransport_(S,x,i,b,budget),
+ return {...authority,...backing,digest,digestBytes,readApproved,scopeCurrent,logicalOriginalCurrent:i=>scopeCurrent(i)&&logicalAuthorCurrent(i),authorBinding:b,authorTransport:(S,x,i,b)=>novelV6WorkspaceAuthorTransport_(S,x,i,b,budget),
   authorNativeArchive:(S,x,i,b,row)=>novelV6WorkspaceAuthorNativeArchive_(S,x,i,b,row,cfg,inventory,budget,current)};
 }
 function testV6WorkspaceAuthorBacking(S){
