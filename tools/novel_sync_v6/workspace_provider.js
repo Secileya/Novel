@@ -354,6 +354,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceAuthorNativeArchive(NovelV5Store));
  out.push(...testV6WorkspaceAuthorWorkStep(NovelV5Store));
  out.push(...testV6WorkspaceReleaseEvidenceReader(NovelV5Store));
+ out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  return out;
 }
 
@@ -1247,5 +1248,63 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  files.push({name:"extra",type:"SERVER_JS",source:""});ok("extra executable rejected",!source());files.pop();
  scriptId="other";ok("different script cannot pass",!source());scriptId="writer";
  files[1].source=JSON.stringify({...manifest,oauthScopes:["expanded"]});ok("manifest scope drift blocked",!source());
+ return out;
+}
+
+/* Current release verification is separate from historical acceptance.
+ * Local project triggers prove only the current user/project roster.
+ * Require a complete independent observer roster for all legacy writers,
+ * with fresh stop/drain observations. Never infer it from local absence.
+ */
+function createV6WorkspaceLiveReleaseVerifier(S,io){
+ const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
+ function verify(g){
+  if(io.current()!==true||!g||!H(g.seal)||!H(g.sourceSha256))return null;
+  const now=io.now(),registry=io.writerRegistry(),{seal,...body}=registry||{};
+  if(!Number.isSafeInteger(now)||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||!id(registry.triggerId))return null;
+  // Source and manifest are read from the actual installed project, not
+  // reconstructed from a candidate build or owner release document.
+  const source=io.readSource(g.writerId,{codeSha256:g.sourceSha256,manifestSha256:registry.manifestSha256});
+  if(source?.verified!==true||source.writerId!==g.writerId||source.codeSha256!==g.sourceSha256||source.manifestSha256!==registry.manifestSha256)return null;
+  const roster=io.localTriggers();
+  if(!Array.isArray(roster)||roster.length!==1||roster[0].id!==registry.triggerId||roster[0].handler!=="novelV6RuntimeTick"||roster[0].clock!==true)return null;
+  const observed=io.observeWriters(registry);
+  if(!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==1||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
+  for(const p of registry.legacy){
+   const x=observed.legacy.find(x=>x.writerId===p.writerId);
+   if(!x||x.observationSource!=="INDEPENDENT_PROJECT_AND_EXECUTION_READBACK"||!fresh(x.observedAt,now)||x.sourceSha256!==p.stoppedSourceSha256||x.stateSha256!==p.stoppedStateSha256||!eq(x.reviewedHandlers,p.handlers)||x.allPrincipalsEnumerated!==true||!Array.isArray(x.activeTriggers)||x.activeTriggers.length!==0||x.inflight!==0||x.pendingUnpreserved!==0||x.paused!==true||x.autoResume!==false)return null;
+  }
+  if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster)||!fresh(observed.observedAt,io.now()))return null;
+  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
+ }
+ return {liveReleaseState:g=>{try{return verify(g);}catch(e){if(e?.v5Deferred)throw e;return null;}}};
+}
+function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
+ const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null"));
+ const current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ if(!grant||!evidence||!registry||!raw[3]||!current())throw Error("WORKSPACE_RELEASE_CONTROL_REQUIRED");
+ const base={...observer,held:observer.held,runtimeCurrent:current,releaseGrant:()=>grant,releaseEvidence:()=>evidence,releaseGrantCurrent:g=>current()&&S.canonical(g)===S.canonical(grant),digest};
+ const receipt=novelV6WorkspaceReleaseEvidenceReader_(b,budget,base),live=createV6WorkspaceLiveReleaseVerifier(S,{current,digest,now:()=>Date.now(),writerRegistry:()=>registry,localTriggers:()=>v6RuntimeClockTriggers66(),readSource:(writer,expected)=>novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer.scriptObserver),observeWriters:observer.observeWriters});
+ return {...base,...receipt,...live};
+}
+function testV6WorkspaceLiveReleaseVerifier(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},g={seal:H,writerId:"new",sourceSha256:H,binding:H,workspaceRootId:"root"};
+ const body={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"new",binding:H,workspaceRootId:"root",sourceSha256:H,manifestSha256:H,triggerId:"clock",legacy:[{writerId:"old1",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["syncQuick","syncHourly","syncNovelBothWays"]},{writerId:"old2",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["fullNovelSyncNow"]}]},registry={...body,seal:digest(C(body))};
+ let now=1000000,active=true,roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}],source={verified:true,writerId:"new",codeSha256:H,manifestSha256:H},observed={registrySeal:registry.seal,allPrincipalsEnumerated:true,allProjectsEnumerated:true,activeWorkspaceWriters:1,observedAt:now,legacy:registry.legacy.map(x=>({writerId:x.writerId,observationSource:"INDEPENDENT_PROJECT_AND_EXECUTION_READBACK",observedAt:now,sourceSha256:H,stateSha256:H,reviewedHandlers:x.handlers,allPrincipalsEnumerated:true,activeTriggers:[],inflight:0,pendingUnpreserved:0,paused:true,autoResume:false}))};
+ const io={current:()=>active,digest,now:()=>now,writerRegistry:()=>registry,localTriggers:()=>roster,readSource:()=>source,observeWriters:()=>observed},v=createV6WorkspaceLiveReleaseVerifier(S,io),check=()=>v.liveReleaseState(g);
+ ok("separate current source, local trigger and independently observed legacy roster compose",check()?.fresh===true);
+ observed.allPrincipalsEnumerated=false;ok("local trigger visibility is not global proof",!check());observed.allPrincipalsEnumerated=true;
+ observed.legacy[1].activeTriggers=["fullNovelSyncNow"];ok("legacy trigger restarted blocks",!check());observed.legacy[1].activeTriggers=[];
+ observed.legacy[0].inflight=1;ok("inflight blocks",!check());observed.legacy[0].inflight=0;
+ observed.legacy[0].pendingUnpreserved=1;ok("unpreserved pending blocks",!check());observed.legacy[0].pendingUnpreserved=0;
+ observed.legacy[0].autoResume=true;ok("auto resume blocks",!check());observed.legacy[0].autoResume=false;
+ now+=120001;ok("stale observation blocks",!check());now-=120001;
+ observed.legacy.pop();ok("missing legacy writer blocks",!check());observed.legacy.push({writerId:"old2",observationSource:"INDEPENDENT_PROJECT_AND_EXECUTION_READBACK",observedAt:now,sourceSha256:H,stateSha256:H,reviewedHandlers:["fullNovelSyncNow"],allPrincipalsEnumerated:true,activeTriggers:[],inflight:0,pendingUnpreserved:0,paused:true,autoResume:false});
+ roster.push({id:"extra",handler:"novelV6RuntimeTick",clock:true});ok("duplicate local trigger blocks",!check());roster.pop();
+ source.codeSha256=digest("changed");ok("installed source change blocks",!check());source.codeSha256=H;
+ observed.activeWorkspaceWriters=2;ok("second workspace writer blocks",!check());observed.activeWorkspaceWriters=1;
+ active=false;ok("revocation blocks",!check());
  return out;
 }
