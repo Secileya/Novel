@@ -387,10 +387,35 @@ function createV6WorkspaceMainGitProvider(S,io){
  function verify(i,p){
   if(!live(i)||!p||p.operationKey!==i.key||p.capability!==capability||!H(p.expectedBlob)||!eq(p.expectedDestination,i.git))return null;
   const {sha256,...body}=p;if(!D(sha256)||io.digest(C(body))!==sha256)return null;
-  const g=io.readGit(i);if(!g||g.state!=="PRESENT"||g.verified!==true||g.path!==i.path||g.profile!==i.profile||g.mode!=="100644"||g.blob!==p.expectedBlob||g.contentSha256!==i.drive.contentSha256||!Array.isArray(g.bytes)||g.bytes.length!==p.byteLength||io.hash(g.bytes)!==p.sourceSha256||io.git.gitBlob(g.bytes)!==p.expectedBlob||!H(g.commit)||io.git.head()!==g.commit)return null;
-  const c=io.get("/git/commits/"+g.commit),old=io.get("/git/commits/"+i.git.commit);
-  if(c?.sha!==g.commit||old?.sha!==i.git.commit||c.message.trim()!==message(i)||c.parents?.length!==1||c.parents[0]?.sha!==i.git.commit||!v6WorkspaceExactTreeDelta(io.get,old.tree?.sha,c.tree?.sha,i.path,p.expectedBlob,"100644")||!live(i)||io.git.head()!==g.commit)return null;
-  const proof={verified:true,operationKey:i.key,capability,destination:clean(g)};
+  const g=io.readGit(i);if(!g||g.state!=="PRESENT"||g.verified!==true||g.path!==i.path||g.profile!==i.profile||g.mode!=="100644"||!H(g.blob)||!D(g.contentSha256)||!Array.isArray(g.bytes)||io.hash(g.bytes)!==g.contentSha256||io.git.gitBlob(g.bytes)!==g.blob||!H(g.commit)||io.git.head()!==g.commit)return null;
+  const exactBytes=x=>x.blob===p.expectedBlob&&x.contentSha256===i.drive.contentSha256&&x.bytes.length===p.byteLength&&io.hash(x.bytes)===p.sourceSha256&&io.git.gitBlob(x.bytes)===p.expectedBlob;
+  const old=io.get("/git/commits/"+i.git.commit);
+  if(old?.sha!==i.git.commit)return null;
+  const exactCommit=c=>c&&H(c.sha)&&typeof c.message==="string"&&c.message.trim()===message(i)&&c.parents?.length===1&&c.parents[0]?.sha===i.git.commit&&v6WorkspaceExactTreeDelta(io.get,old.tree?.sha,c.tree?.sha,i.path,p.expectedBlob,"100644");
+  const current=io.get("/git/commits/"+g.commit);
+  if(current?.sha!==g.commit)return null;
+  let destination,history=null;
+  if(exactBytes(g)&&exactCommit(current)){destination=clean(g);}
+  else{
+   // Bounded first-parent history only. Merge or rewritten history holds.
+   // Verify the immutable operation commit's exact parent, tree delta and bytes.
+   if(typeof io.git.capturePinnedSource!=="function"||typeof io.git.readPinnedGit!=="function")return null;
+   let c=current,found=null;
+   for(let n=0;n<32;n++){
+    if(!c||!H(c.sha)||!Array.isArray(c.parents)||c.parents.length!==1||!H(c.parents[0]?.sha))break;
+    if(exactCommit(c)){found=c;break;}
+    if(c.parents[0].sha===i.git.commit||c.parents[0].sha===c.sha)break;
+    const next=c.parents[0].sha;c=io.get("/git/commits/"+next);if(c?.sha!==next)return null;
+   }
+   if(!found||found.sha===g.commit)return null;
+   const pin=io.git.capturePinnedSource(found.sha,i.path,i.mime);
+   if(!pin||pin.commit!==found.sha||pin.path!==i.path||pin.blob!==p.expectedBlob||pin.mode!=="100644"||pin.bytes!==p.byteLength||pin.sha256!==p.sourceSha256)return null;
+   const r=io.git.readPinnedGit(pin),bits=r?.bytes;
+   if(!Array.isArray(bits)||r.entry?.commit!==found.sha||r.entry.path!==i.path||r.entry.blob!==p.expectedBlob||r.entry.mode!=="100644"||!exactBytes({blob:pin.blob,contentSha256:pin.sha256,bytes:bits}))return null;
+   destination={...clean(g),commit:found.sha,blob:pin.blob,contentSha256:pin.sha256};history={kind:"EXACT_FIRST_PARENT_OPERATION",observedGit:clean(g)};
+  }
+  if(!live(i)||io.git.head()!==g.commit)return null;
+  const proof={verified:true,operationKey:i.key,capability,destination,...(history?{history}:{})};
   return {...proof,receiptSha256:io.digest(C(proof))};
  }
  return {repository,ref,capability,preflight,dispatch,verify};
@@ -421,6 +446,20 @@ function testV6WorkspaceMainGitProvider(S){
  wrongMessage=true;ok("matching bytes alone not proof",p.verify(i,plan)===null);wrongMessage=false;
  wrongTree=true;ok("unrelated delta rejected",p.verify(i,plan)===null);wrongTree=false;
  ok("readback does not resend",p.verify(i,plan)?.destination.blob===blob1&&calls===2);
+ const head2=sha("b"),head3=sha("c"),blob2=sha("d"),newBytes=[7,8],read=io.readGit,get=io.get;
+ let merge=false,rewritten=false,badPin=false,badBytes=false,raced=false;
+ io.get=k=>k.endsWith(head2)?{sha:head2,message:"unrelated",parents:merge?[{sha:head1},{sha:head0}]:[{sha:rewritten?head0:head1}],tree:{sha:sha("6")}}:get(k);
+ io.readGit=()=>head===head2?{...git,commit:head2,blob:blob2,contentSha256:hash(newBytes),bytes:newBytes}:read();
+ io.git.gitBlob=b=>eq(b,bytes)?blob1:eq(b,newBytes)?blob2:blob0;
+ io.git.capturePinnedSource=(commit,path,mime)=>({commit,path,blob:badPin?blob0:blob1,mode:"100644",bytes:bytes.length,sha256:hash(bytes)});
+ io.git.readPinnedGit=pin=>{if(raced)head=head3;return {entry:{commit:pin.commit,path,blob:pin.blob,mode:pin.mode},bytes:badBytes?oldBytes:bytes};};
+ head=head2;i.mime="text/plain";
+ let h=p.verify(i,plan);ok("historical operation recovers after later main edit",h?.destination.commit===head1&&h.history?.observedGit.commit===head2&&h.history.observedGit.blob===blob2&&calls===2);
+ merge=true;ok("merge history held rather than guessing ancestry",p.verify(i,plan)===null);merge=false;
+ rewritten=true;ok("rewritten history cannot adopt unreachable operation",p.verify(i,plan)===null);rewritten=false;
+ badPin=true;ok("historical source pin mismatch held",p.verify(i,plan)===null);badPin=false;
+ badBytes=true;ok("historical exact bytes required",p.verify(i,plan)===null);badBytes=false;
+ raced=true;ok("head race during historical proof rejected",p.verify(i,plan)===null&&calls===2);
  return out;
 }
 
