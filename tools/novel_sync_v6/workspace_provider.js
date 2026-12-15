@@ -913,8 +913,8 @@ function novelV6WorkspaceAuthorTransport_(S,io,i,b,budget){
 
 function testV6WorkspaceAuthorTransport(S){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},db=x=>digest(C(Array.from(x).map(v=>v&255))),sha=x=>x.repeat(40),bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),blob=x=>db(x).slice(0,40),clean=v6WorkspaceCleanObservation;
- function fixture(route){
-  const raw=route==="RAW_CREATE_CANDIDATE"||route==="MAIN_GIT_WRITE_CANDIDATE",update=route==="NATIVE_UPDATE_CANDIDATE",publish=route==="MAIN_GIT_WRITE_CANDIDATE",profile=raw?"RAW_BYTES":"DOC_TEXT_V1",mime=raw?"application/octet-stream":"text/plain",name=raw?"a.bin":"a.txt",path="小說/P/"+name,root={myDriveId:"root",workspaceId:"ws",writeRootId:"novels"},F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",data=raw?[0,-1,10]:bytes("axc\n"),old=raw?[9]:bytes("abc\n"),H=sha("a");
+ function fixture(route,logical=false){
+  const raw=!logical&&(route==="RAW_CREATE_CANDIDATE"||route==="MAIN_GIT_WRITE_CANDIDATE"),update=route==="NATIVE_UPDATE_CANDIDATE",publish=route==="MAIN_GIT_WRITE_CANDIDATE",profile=raw?"RAW_BYTES":"DOC_TEXT_V1",mime=raw?"application/octet-stream":"text/plain",name=raw?"a.bin":"a.txt",path="小說/P/"+name,root={myDriveId:"root",workspaceId:"ws",writeRootId:"novels"},F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",data=raw?[0,-1,10]:bytes("axc\n"),old=raw?[9]:bytes("abc\n"),H=sha("a");
   const mk=(id,name,parent,mime)=>({id,name,mime,parents:parent?[parent]:[],version:"1",ownedByMe:true,shared:false,trashed:false,canDownload:true}),f={active:true,release:true,approved:true,head:H,posts:[],creates:[],gets:[],plan:null,deny:"",code:200,sendRace:false,objects:{root:mk("root","My Drive",null,F),ws:mk("ws","Novel_小說工作區","root",F),novels:mk("novels","小說","ws",F),p:mk("p","P","novels",F)}};
   if(update||publish){f.objects.doc={...mk("doc",raw?name:"a","p",raw?mime:DOC),...(raw?{size:String(data.length)}:{})};f.driveData=publish?data:old;}
   const gitData=publish?old:data,gitBlob=blob(gitData),doc=()=>{const t=v6StrictUtf8(f.driveData);return {documentId:"doc",revisionId:"r1",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+t.length,paragraph:{elements:[{startIndex:1,endIndex:1+t.length,textRun:{content:t}}]}}]}}}]};};
@@ -936,6 +936,19 @@ function testV6WorkspaceAuthorTransport(S){
     throw Error("unexpected request");
    }};
   const io={digest,digestBytes:db,scopeCurrent:()=>f.active,releaseCurrent:()=>f.release,mutationReleaseCurrent:()=>f.release&&f.mutationRelease!==false,readApproved:()=>f.approved,pendingPlan:()=>f.plan,pendingCurrent:(j,p)=>eq(j,i)&&eq(p,f.plan),readerIO:{meta:k=>f.objects[k]||null,list:k=>({complete:true,items:Object.values(f.objects).filter(m=>m.parents[0]===k)}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>!!m?.appProperties?.novelV6Writer,readSource:()=>f.driveData}};
+  if(logical){
+   f.objects.legacy=mk("legacy","Legacy","root",F);f.objects.doc.parents=["legacy"];d.parentId="legacy";
+   const pin=digest("logical-index"),proofPin=digest("preview-row"),base={sourceId:"doc",sourceParentId:"legacy",destinationParentId:"p",relativePath:path,eligible:true,previewRowSha256:proofPin};
+   const logicalIO={...io.readerIO,now:()=>1000,current:()=>f.active,digest,acl:k=>({complete:true,ownerOnly:k!==f.deny,sha256:digest("acl"+k)})};
+   const reader=createV6WorkspaceNativeRelocationReader(S,logicalIO,{...root,defaultNativeExtension:"txt"});
+   const c={...base,before:{name:"a",aclSha256:digest("acldoc"),ancestrySha256:reader.folder("legacy").ancestrySha256},destinationAncestrySha256:reader.folder("p").ancestrySha256,routeSha256:reader.route(base,"novels").sha256};
+   d.logicalOriginal={indexPin:pin,previewRowSha256:proofPin,destinationParentId:"p",originalIdMustRemain:true,privateReadOnly:true};i.logicalWriteIndexPin=pin;
+   const fence=createV6WorkspaceLogicalAuthorFence({status:"LOGICAL_INDEX_PRIVATE_ONLY",current:()=>f.active,index:{pin,claims:[c]}},null,pin);
+   io.scopeCurrent=j=>f.active&&fence(j);
+   const probe=createV6WorkspaceLogicalAuthorProbe(S,logicalIO,reader,k=>k==="doc"?c:null,"novels",io.scopeCurrent);
+   io.readerIO.logicalAuthorOriginal=j=>probe(j);
+   io.readerIO.logicalMutationGuard=j=>{f.fullMutationProofs=(f.fullMutationProofs||0)+1;const m=probe(j,true);return !!m&&m.version===j.drive.version;};
+  }
   const t=createV6WorkspaceAuthorTransport(S,s,io,i,b);
   f.setPlan=body=>{f.plan={operationKey:i.key,expectedDestination:publish?g:d,...body};f.plan.sha256=digest(C(f.plan));return f.plan;};
   f.gitArgs=()=>["mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}",{input:{branch:{repositoryNameWithOwner:i.repository,branchName:"main"},expectedHeadOid:H,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path,contents:s.base64(data)}]}}}];
@@ -966,6 +979,17 @@ function testV6WorkspaceAuthorTransport(S){
  f.mutationRelease=false;ok("Drive create requires fresh mutation release",fails(()=>t.driveCreate.create(...x.createArgs()))&&!f.creates.length);f.mutationRelease=true;
  t.driveCreate.create(...x.createArgs());ok("raw creation uses signed bytes and exact reserved ID",f.creates.length===1&&f.creates[0].m.id==="reserved"&&eq(f.creates[0].x.x,[0,-1,10]));
  x=fixture("NATIVE_CREATE_CANDIDATE");f=x.f;t=x.t;x.createPlan();ok("native import cannot allocate raw ID",fails(()=>t.driveCreate.allocateId()));t.driveCreate.create(...x.createArgs());ok("native import advertised and no reserved ID",f.creates.length===1&&!f.creates[0].m.id&&f.creates[0].m.mimeType==="application/vnd.google-apps.document");
+ for(const route of ["MAIN_GIT_WRITE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"]){
+  x=fixture(route,true);f=x.f;t=x.t;
+  ok("composed logical transport uses actual old parent "+route,eq(clean(t.readDrive(x.i)),x.i.drive)&&eq(clean(t.readGit(x.i)),x.i.git));
+  const send=route==="MAIN_GIT_WRITE_CANDIDATE"?(x.gitPlan(),()=>t.gitWriter.mutate(...x.gitArgs())):(p=x.docPlan(),()=>t.docsWriter.prepareBatchUpdate("doc",p)());
+  f.objects.doc.version="2";ok("changed logical source version prevents send "+route,fails(send)&&!f.posts.length);f.objects.doc.version="1";
+  f.objects.legacy.name="Renamed";ok("force mutation proof rejects changed cached ancestry "+route,fails(send)&&!f.posts.length&&f.fullMutationProofs===1);f.objects.legacy.name="Legacy";
+  f.objects.duplicate={...f.objects.doc,id:"duplicate",parents:["p"]};ok("logical destination alias collision prevents send "+route,fails(send)&&!f.posts.length);delete f.objects.duplicate;
+  f.deny="doc";ok("logical source owner ACL revoked "+route,fails(send)&&!f.posts.length);f.deny="";
+  send();ok("composed logical transport sends only exact existing original operation "+route,f.posts.length===1&&f.fullMutationProofs===2&&f.creates.length===0);
+  ok("logical transport never sends twice "+route,fails(send)&&f.posts.length===1);
+ }
  return out;
 }
 
