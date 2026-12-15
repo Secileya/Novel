@@ -14,7 +14,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 // Byte-equivalent committed text only; never use a stale generated bundle.
 for(const p of tracked)assert.equal(read(p),cp.execFileSync('git',['show',source+':tools/'+p],{cwd:root,encoding:'utf8',maxBuffer:8*1024*1024}),'Uncommitted or mismatched source '+p);
 const digest=s=>crypto.createHash('sha256').update(s,'utf8').digest('hex');
-const built=buildV6(Object.fromEntries(MODULES.map(p=>[p,read(p)])),digest);
+const built=buildV6(Object.fromEntries(MODULES.map(p=>[p,read(p)])),digest,{ownerExecutable:true});
 const prefix='/* V6 isolated candidate. No credentials or installed trigger. */\n';
 const split=['novel_sync_v6/native_evidence.gs','novel_sync_v6/legacy_repair.gs'].map(n=>built.code.indexOf('/* '+n+' */\n'));
 assert.ok(built.code.startsWith(prefix)&&split[0]>prefix.length&&split[1]>split[0]);
@@ -62,6 +62,7 @@ if(args.length){
  '勿套入 V3、勿清除 Script Properties、既有 checkpoint 或觸發器；勿重複新建 V6 專案。',
  '既有私人 V6 專案需使用經核驗的原地升級與回退流程；未獲准前不執行。',
  '同一專案升級工具：tools/novel_sync_v6/upgrade_isolated.cjs。只在作者核准 W4 隔離測試後、現有專案無觸發器／在途執行且無其他編輯者時使用。先 --plan 讀回舊源碼並建立私人備份，再明示 --apply；--rollback 同樣核對當前版本。詳見 repo 的 UPGRADE_ISOLATED.md。若有舊手動 OwnerConsole.gs，完整備份並明示精確 helper SHA256 後才換成四份正式來源；不得保留未核驗的第五份活動程式，回退能恢復舊五份。新內建 novelV6WorkspaceOwnerStatus 可唯讀查看進度及冷卻。',
+ '候選 manifest 包含 executionApi.access=MYSELF（僅部署者），未增加 OAuth scope，亦不會自動建立部署。若後續經作者同意使用遠端 API，需同一標準 Google Cloud project 及獨立本機 OAuth；只使用固定版本部署，無公開 Web App。',
  '工具只接受本機授權的 Apps Script API token；不在聊天或 GitHub 中提供 token。OAuth 授權及線上操作尚未驗證。',
  '初次獨立部署須使用完整三份程式、manifest 與現行核定私人 carrier。import.json 僅供 Apps Script API 使用，不是網頁匯入功能。',
  'W4 owner 編輯器入口：novelV6WorkspaceOwnerW4Step。只在專用、暫停、無 trigger 的 V6 專案中執行；NOVEL_V6_GITHUB_TOKEN 須由作者在 Script Properties 私下設定，GitHub 權限須足以對該庫建立／更新隔離 validation ref。僅允許合成內容；不寫 main 或作者小說。請勿貼 token 給 AI。',
