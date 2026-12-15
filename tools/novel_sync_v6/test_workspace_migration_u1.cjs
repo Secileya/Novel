@@ -89,5 +89,15 @@ check(t.referenceDisposition(history,frozenAudit.links[0],extraCtx).action==="HI
 check(t.referenceDisposition(C,{status:"DIRECTORY_REVIEW"},ctx).action==="DIRECTORY_MEMBERSHIP_REVIEW","directory membership held");
 check(t.referenceDisposition(C,{status:"PREEXISTING_MISSING",missingReview:{candidateCount:2}},ctx).action==="AMBIGUOUS_TARGET_REVIEW","ambiguous not a verified broken link");
 
+
+check(t.activeUnresolvedReason(C,{raw:"<小說/…/chapter.md>",target:"小說/…/chapter.md"},tree,ctx,idx)==="EXPLICIT_PLACEHOLDER_REVIEW","explicit placeholder kept review");
+check(t.activeUnresolvedReason(C,{raw:"no.md",target:"小說/P/no.md"},tree,ctx,idx)==="EXPLICIT_FILE_TARGET_NOT_IN_PIN","missing explicit file distinguished");
+const historical=t.historicalReadRoute("a".repeat(40),history,frozenAudit.links[0],extraTree,extraCtx);
+check(historical?.sourceBlob===extraTree.get(history).sha&&historical.targetBlob===tree.get(A).sha&&historical.targetPinnedUrl.includes("/blob/"+"a".repeat(40)+"/")&&historical.sourceBytesUnchanged&&!historical.applyAllowed,"historical fixed read route keeps source and target");
+check(!t.historicalReadRoute("main",history,frozenAudit.links[0],extraTree,extraCtx)&&!t.historicalReadRoute("a".repeat(40),C,a.links[0],tree,ctx),"only immutable refs and frozen sources");
+const hlink=t.auditDocument(history,"[old](/"+A+"#unproven)",extraTree,extraPlan,extraCtx).links[0],hroute=t.historicalReadRoute("a".repeat(40),history,hlink,extraTree,extraCtx,"ANCHOR_NOT_FOUND_REVIEW");
+check(hroute&&!hroute.fragmentVerified&&!hroute.targetPinnedUrl.includes("#")&&hroute.fragment==="#unproven","unverified anchor not advertised as exact");
+check(t.programLiteralRole("tools/a.json",{start:1,end:1+A.length},'"'+A+'"')==="STRUCTURED_DATA_EXACT_STRING_REVIEW","program data exact string still review");
+check(t.programLiteralRole("tools/a.js",{start:1,end:1+A.length},"'"+A+"'")==="PROGRAM_QUOTED_PATH_REVIEW","quoted program path separately reviewed");
 console.log(JSON.stringify({status:"U1_MIGRATION_SELF_TEST_PASS",checks:n}));
 
