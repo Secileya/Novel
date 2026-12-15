@@ -57,6 +57,7 @@ if(args.length){
  '模組數：'+MODULES.length+'；離線檢查：'+evidence.totalWithAdapters,
  '',
  '此為當前原始碼可重現建置及離線回歸產物，並非 W4–W7 完成證書。',
+ 'W4 dispatcher 原八項舊隔離scenario之外，新增第九項UNIFIED_LITERAL_QUEUE：在literal實際合成來源每個指定phase，以新統一decision queue獨立決策與歷史immutable receipt讀回，收集OTHER/QUEUE真實logical calls；尚非統一production transport/wheel或全部24phase的驗收。舊cursor可續跑，已錯過的phase不補造、會報COVERAGE_GAP；不得清除舊state。',
  '先讀 main 的 SYNC_CURRENT.md 及現行 CURRENT；現行工作包 W1–W7 已取代 S3/B01–B12，舊順序不再適用。',
  'W4 隔離執行與 W7 正式啟用分開：取得作者明確同意後，使用最終同一私人 V6 專案，在停用且無排程的狀態部署，先做真實合成資料測試。不得把部署候選當正式同步啟用。',
  '勿套入 V3、勿清除 Script Properties、既有 checkpoint 或觸發器；勿重複新建 V6 專案。',

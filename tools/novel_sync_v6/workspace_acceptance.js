@@ -51,6 +51,7 @@ function createV6WorkspaceAcceptanceActor(io){
  * actor remains the isolated mutation transport. Never mint production
  * scope/release, never write main, never use this witness as a W4 receipt.
  */
+function v6WorkspaceLiteralQueueBucket(k){let h=2166136261;for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%16;}
 function v6WorkspaceLiteralQueueStages(){return [[0,"D2G_CREATE_CANDIDATE"],[1,"ESTABLISH_BASELINE"],[3,"G2D_UPDATE_CANDIDATE"],[4,"REFRESH_BASELINE"],[6,"D2G_UPDATE_CANDIDATE"],[7,"REFRESH_BASELINE"],[10,"CONFLICT_KEEP_BOTH"],[11,"CONFLICT_KEEP_BOTH"]];}
 function v6WorkspaceLiteralQueueWitness(S,io,stage,o){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sha=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),hash=x=>io.digest(C(x)),stages=v6WorkspaceLiteralQueueStages(),Q="v6_workspace_decision_queue",A="v6_workspace_author_writer",out=(status,extra={})=>({status,productionWritesAuthorized:false,publicationAuthorized:false,liveW4Passed:false,...extra});
@@ -60,7 +61,7 @@ function v6WorkspaceLiteralQueueWitness(S,io,stage,o){
  const pin=hash(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,io.documentId,io.parentId]),state=io.read();
  const index=stages.findIndex(x=>x[0]===stage);
  if(index<0)return out("WORKSPACE_UNIFIED_LITERAL_STAGE_REVIEW");
- const validState=x=>x?.schema===1&&x.pin===pin&&Array.isArray(x.receipts)&&x.receipts.length<=stages.length&&x.receipts.every((r,i)=>r.stage===stages[i][0]&&r.action===stages[i][1]&&H(r.snapshot)&&H(r.rowSha256)&&H(r.queueHeadSha256)&&H(r.seal)&&r.seal===hash([pin,r.stage,r.action,r.snapshot,r.rowSha256,r.queueHeadSha256,r.telemetry])&&v6UnifiedTelemetryRows(r.telemetry));
+ const validState=x=>x?.schema===1&&x.pin===pin&&Array.isArray(x.receipts)&&x.receipts.length<=stages.length&&x.receipts.every((r,i)=>r.stage===stages[i][0]&&r.action===stages[i][1]&&H(r.snapshot)&&H(r.rowSha256)&&H(r.queueHeadSha256)&&H(r.seal)&&r.seal===hash([pin,r.stage,r.action,r.snapshot,r.rowSha256,r.queueHeadSha256,r.telemetry,r.queueHead,r.rowKey])&&v6UnifiedTelemetryRows(r.telemetry));
  if(state&&!validState(state))return out("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW");
  // An old installation can have already performed earlier legacy phases.
  // Do not reconstruct fictional live observations or clear its history.
@@ -89,7 +90,7 @@ function v6WorkspaceLiteralQueueWitness(S,io,stage,o){
  if(!io.recheck(o)||!io.current()||!eq(io.read(),state))return out("WORKSPACE_UNIFIED_LITERAL_SCOPE_CHANGED");
  const telemetry=meter.snapshot();
  if(!v6UnifiedTelemetryRows(telemetry)||!telemetry.some(r=>V6_UNIFIED_TELEMETRY_STAGES[r[0]]==="QUEUE"))return out("WORKSPACE_UNIFIED_LITERAL_TELEMETRY_REVIEW");
- const body={stage,action:actual,snapshot,rowSha256:hash(row),queueHeadSha256:q.ptr.sha256,telemetry},receipt={...body,seal:hash([pin,stage,actual,snapshot,body.rowSha256,body.queueHeadSha256,telemetry])},next={schema:1,pin,receipts:[...receipts,receipt]};
+ const body={stage,action:actual,snapshot,rowSha256:hash(row),queueHeadSha256:q.ptr.sha256,telemetry,queueHead:q.ptr,rowKey:key},receipt={...body,seal:hash([pin,stage,actual,snapshot,body.rowSha256,body.queueHeadSha256,telemetry,body.queueHead,key])},next={schema:1,pin,receipts:[...receipts,receipt]};
  io.save(next);if(!eq(io.read(),next))throw Error("WORKSPACE_UNIFIED_LITERAL_RECEIPT_READBACK");
  return out("WORKSPACE_UNIFIED_LITERAL_WITNESS_RECORDED",{completed:next.receipts.length});
 }
@@ -97,7 +98,18 @@ function v6WorkspaceLiteralWitnessSummary(S,io){
  const C=S.canonical,hash=x=>io.digest(C(x)),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),stages=v6WorkspaceLiteralQueueStages(),s=io.read(),out=(status,extra={})=>({status,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,activated:false,...extra});
  if(!io.current())return out("WORKSPACE_UNIFIED_LITERAL_SCOPE_REQUIRED");
  if(!s)return out("WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP",{completed:0,total:stages.length});
- if(s.schema!==1||s.pin!==io.pin||!Array.isArray(s.receipts)||s.receipts.length>stages.length||s.receipts.some((r,i)=>r.stage!==stages[i][0]||r.action!==stages[i][1]||![r.snapshot,r.rowSha256,r.queueHeadSha256,r.seal].every(H)||!v6UnifiedTelemetryRows(r.telemetry)||r.seal!==hash([s.pin,r.stage,r.action,r.snapshot,r.rowSha256,r.queueHeadSha256,r.telemetry])))return out("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW");
+ if(s.schema!==1||s.pin!==io.pin||!Array.isArray(s.receipts)||s.receipts.length>stages.length||s.receipts.some((r,i)=>r.stage!==stages[i][0]||r.action!==stages[i][1]||![r.snapshot,r.rowSha256,r.queueHeadSha256,r.seal].every(H)||!v6UnifiedTelemetryRows(r.telemetry)||r.seal!==hash([s.pin,r.stage,r.action,r.snapshot,r.rowSha256,r.queueHeadSha256,r.telemetry,r.queueHead,r.rowKey])))return out("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW");
+ // Reopen the original immutable queue manifest and exact historical row
+ // shard. A self-consistent cursor alone is not proof of an actual queue.
+ const read=ref=>{if(!ref||typeof ref.id!=="string"||!/^[A-Za-z0-9_-]{1,160}$/.test(ref.id)||!H(ref.sha256))throw Error("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REF");const raw=io.storage.get(ref.id);if(typeof raw!=="string"||io.digest(raw)!==ref.sha256)throw Error("WORKSPACE_UNIFIED_LITERAL_RECEIPT_DIGEST");return JSON.parse(raw);};
+ for(const r of s.receipts){
+  if(!io.current()||!H(r.rowKey)||r.rowKey!==io.rowKey||r.queueHead?.sha256!==r.queueHeadSha256)return out("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW");
+  const m=read(r.queueHead),i=v6WorkspaceLiteralQueueBucket(r.rowKey);
+  if(m.schema!==1||m.scope!=="v6_workspace_decision_queue"||m.header?.binding!==hash(["W4_LITERAL_QUEUE_BINDING",s.pin])||m.header?.policyPin!==hash(["W4_LITERAL_QUEUE_POLICY",s.pin])||m.shards?.length!==16)return out("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW");
+  const z=read(m.shards[i]),row=z.rows?.[r.rowKey];
+  if(z.scope!==m.scope||z.bucket!==i||!row||hash(row)!==r.rowSha256||row.lastObservation?.action!==r.action||hash([row.lastObservation.drive,row.lastObservation.git])!==r.snapshot)return out("WORKSPACE_UNIFIED_LITERAL_RECEIPT_REVIEW");
+ }
+ if(!io.current())return out("WORKSPACE_UNIFIED_LITERAL_SCOPE_REQUIRED");
  const coverage=s.receipts.map(r=>({stage:r.stage,action:r.action,telemetry:r.telemetry})),measured=[...new Set(coverage.flatMap(r=>r.telemetry.map(x=>V6_UNIFIED_TELEMETRY_STAGES[x[0]])))];
  return out(s.receipts.length===stages.length?"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED":"WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP",{completed:s.receipts.length,total:stages.length,measuredPhases:measured,coverage,unifiedProductionTransportVerified:false,unifiedWheelVerified:false});
 }
@@ -294,12 +306,12 @@ function v6WorkspaceOwnerW4Step(io){
  const [stage,terminal]=stages[s.next];
  // Each invoked function independently checks its sealed fixture, uses its
  // own ScriptLock/budget, and recovers pending mutations via its own journal.
- const r=io.run(stage),details={scenario:stage,completedScenarios:s.next,operation:safe(r?.status),detail:safe(r?.step?.status||r?.step),reason:safe(r?.reason),providerStatus:safe(r?.providerStatus)};
+ const r=io.run(stage),details={scenario:stage,completedScenarios:s.next,operation:safe(r?.status),detail:safe(r?.step?.status||r?.step),reason:safe(r?.reason),providerStatus:safe(r?.providerStatus),...(stage==="UNIFIED_LITERAL_QUEUE"&&Number.isSafeInteger(r?.completed)&&r.completed>=0&&r.completed<=8?{unifiedQueueWitnesses:r.completed}: {})};
  if(!io.idle()||io.pin()!==pin||JSON.stringify(io.read())!==JSON.stringify(s))return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW",details);
- if(r?.status!==terminal||r.productionWritesAuthorized===true||r.liveW4Passed===true||r.activated===true)return out("WORKSPACE_OWNER_W4_SCENARIO_STEP",details);
+ if(r?.status!==terminal||r.productionWritesAuthorized===true||r.liveW4Passed===true||r.activated===true||stage==="UNIFIED_LITERAL_QUEUE"&&(r.completed!==8||r.total!==8||r.unifiedProductionTransportVerified!==false||r.unifiedWheelVerified!==false||!Array.isArray(r.measuredPhases)||!r.measuredPhases.includes("QUEUE")||r.measuredPhases.some(x=>!V6_UNIFIED_TELEMETRY_STAGES.includes(x))))return out("WORKSPACE_OWNER_W4_SCENARIO_STEP",details);
  const next={...s,next:s.next+1,completed:[...s.completed,stage]};
  io.save(next);
- return out(next.next===stages.length?"WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED":"WORKSPACE_OWNER_W4_SCENARIO_RECORDED",{...details,completedScenarios:next.next});
+ return out(next.next===stages.length?"WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED":"WORKSPACE_OWNER_W4_SCENARIO_RECORDED",{...details,completedScenarios:next.next,...(stage==="UNIFIED_LITERAL_QUEUE"?{unifiedQueueWitnesses:r.completed,measuredPhases:r.measuredPhases,unifiedProductionTransportVerified:false,unifiedWheelVerified:false}:{})});
 }
 function novelV6WorkspaceOwnerW4Step(){
  const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR",writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],S=NovelV5Store;
@@ -334,7 +346,7 @@ function novelV6WorkspaceOwnerW4Step(){
 function testV6WorkspaceOwnerW4(){
  const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},stages=v6WorkspaceOwnerW4Stages();
  let s=null,enabled=true,pin="pin",ready=false,results=[],calls=0;
- const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1]};}};
+ const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1],...(k==="UNIFIED_LITERAL_QUEUE"?{completed:8,total:8,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:["QUEUE"]}:{})};}};
  const step=()=>v6WorkspaceOwnerW4Step(io);
  ok("fresh setup never writes cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZING"&&s===null&&calls===0);
  ready=true;ok("single editor entry initializes paused cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZED"&&s.next===0&&calls===0);

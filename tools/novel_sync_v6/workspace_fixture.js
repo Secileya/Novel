@@ -126,7 +126,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
  novelV5ActiveBudget_=budget;
  try{
   const acceptanceKey="NOVEL_V6_WORKSPACE_ACCEPTANCE_STATE";
-  if(acceptance!==true&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
+  if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
   const transport=novelV6WorkspaceProviderTransport_(b,budget),scope=transport.fixtureScope,live=transport.fixtureDrive;
   const sp=scope.spec(path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path);
   if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
@@ -158,11 +158,21 @@ function novelV6WorkspaceFixtureRun_(path,acceptance){
   return v6WorkspaceNativePreparationStep({digestText:transport.digestText,privateIO,transferIO,n,e,t,nj,ej,tj,budget,out},d);
 
   }
-  if(acceptance!==true)return {...runOne(),elapsedMs:Date.now()-started};
+  if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
+  const witnessKey="NOVEL_V6_W4_LITERAL_QUEUE_WITNESS",root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
+  // Existing bootstrap alone supplies the fixed source identity. The
+  // witness has no production adapter, no grant, no caller arguments.
+  const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),witnessIO={binding:b,spec:sp,root,documentId:pinned.documentId,parentId:pinned.parentId,pin:witnessPin,rowKey:transport.digestText(C(["PATH",sp.path,null,null])),digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,current:()=>held&&transport.valid()&&cfg.scheduleApproved===false,storage:ts,read:witnessRead,save:x=>{if(!witnessCurrent())throw Error("WORKSPACE_UNIFIED_LITERAL_FENCE");const raw=JSON.stringify(x);if(live.encode(raw).length>8500)throw Error("WORKSPACE_UNIFIED_LITERAL_RECEIPT_LIMIT");props.setProperty(witnessKey,raw);},now:()=>Date.now(),meter,gitRoot:commit=>{const x=transport.gitWriter.get("/git/commits/"+commit);return x?.sha===commit&&transport.git.head()===commit?x.tree?.sha:null;},recheck:o=>{const m=scope.verify(sp);return m.documentId===o.d.id&&m.version===o.d.version&&m.parentId===o.d.parentId&&transport.git.head()===o.g.commit;}};
+  if(acceptance==="UNIFIED_W4_REVIEW"){
+   const prior=read(acceptanceKey);
+   if(prior?.stage!==12||prior.pending||!witnessCurrent())return out("WORKSPACE_UNIFIED_LITERAL_LEGACY_NOT_FINISHED");
+   return {...v6WorkspaceLiteralWitnessSummary(S,witnessIO),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
+  }
+  const observed=()=>meter.measure("OTHER",observe);
   const initial=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"),boot=read("NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE");
   const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,observe,valid:()=>held&&transport.valid(),reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
-  const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe,valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
-  return {...result,logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
+  const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe:observed,queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,witnessIO,stage,o),valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
+  return {...result,logicalCalls:budget.counts(),elapsedMs:Date.now()-started,isolatedPhaseTelemetry:meter.snapshot()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_FIXTURE_DEFERRED":"WORKSPACE_FIXTURE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts(),elapsedMs:Date.now()-started,retryAt:Number(e?.retryAt)||null});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
