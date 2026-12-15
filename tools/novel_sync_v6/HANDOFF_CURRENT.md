@@ -11,8 +11,19 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 最新完整驗證候選 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 歷史3547測試基線 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
 
+**唯一下一動作：** 作者暫不安裝。3602遠端client完整CI及3619原地雙向provider組合/5000索引容量完整CI已過；最新本機W4跨程序interlock待CI核對。繼續非雲端AI安全操作接口、provider/receipt呼叫量及W5/W6剩餘工程，尚未取得AI直連，無實際部署；原件/舊排程/七閘門保留，不安裝中間版。
+
+### 本批原地同步完整 transport 組合、索引容量及遠端 interlock
+- 前批遠端client最新完整雙CI [49541862450](https://github.com/Secileya/Novel/actions/runs/49541862450) source `2410b5aad1fa462811d2a0295c8c8cc35d5a725a`，3602整合、22 package、10 remote、25 upgrade；兩job success。此前3602非完整CI的記錄由此補正。
+- `workspace_provider.js` `f41054d7af506ce7074bf1dacbaf6275dbac06d9` 對logical originals/legacy reservations建立ID與normalized alias lookup一次，每次fence只查相關ID/alias。5000不相關合成claims、100次檢查零重掃；大小寫替代extension collision及同source多path仍拒絕。非實測Google耗時。
+- `3fbed0a10e4a2e7fe533341b818568dd0cc8c80d` 兩方向完整provider transport合成組合：使用既有真實程式的same-ID live reader/relocation reader/topology probe/fence/GraphQL與Docs protocol，mock外部provider。source version、cache內祖先變動、目的alias collision、ACL撤銷都擋，mutation強制完整重驗、唯一請求/no create/no resend。完整CI [49543042783](https://github.com/Secileya/Novel/actions/runs/49543042783) offline/family-chain success，3619（+17）、22 package、10 remote、25 upgrade，code SHA256 `850832530014205d2983b814ae672df108ada5979c8f87211b2b33e0f5fd52d3`。真實GAS及完整原件歷史仍未驗。
+- 直接唯讀GitHub main tree `7baeb5ec61f20de66b9d40d724635a4efd4049c5` 完整未截斷，小說5581 blobs，深度2/3/4/5/6/7/8為1/376/2427/1839/458/415/65，>8為0。暫保留既有writer深度8上限；未來新超深路徑須擴展及驗容量，不把現有資料判作此問題。
+- `workspace_owner_observer.cjs` `49c4b5df5cd8fcbfe34e9c6832786a48fdd67d39` 新增owner home同scriptId跨程序exclusive W4 interlock及fsync receipt，換scope/deployment/attempt目錄也不能重送未知W4；確定回應且保存後才釋放，STATUS可獨立查看。跨電腦/直接編輯器不受本機互鎖，例外須owner審核，不自動逾時解除。指南 `aee38774ddf808a04dce240b96801438ea7b12e3`。最新CI待核；本機client非AI直連。
+- 台帳 `dbcc3d7630184765be5c7f9cc00075c8a8ccc2ac`。無正式小說/Drive/部署/grant/trigger寫入。
+
+### 前批下一動作（歷史）
 **唯一下一動作：** 作者暫不安裝。原地logical拓撲proof回歸失敗已修正，3602 offline與遠端owner-only API executable本機client/候選MYSELF manifest/原地回退測試步已通過，最新完整CI待核。繼續非雲端AI自主可用路徑（不外借高權限token）、容量及完整logical provider、W5/W6工程。遠端client未實際連線，不擴scope、不建公開webapp、不自動部署、不安裝中間版。
 
 ### 本批私人遠端執行候選與效能回歸修正
