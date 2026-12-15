@@ -11,9 +11,16 @@
 
 ## 現行控制台（唯一施工停點）
 
-**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 最新候選 `d66ec2a85b0c05a9fdccb0dfd71c0e16bd107160`；[CI 49460323384](https://github.com/Secileya/Novel/actions/runs/49460323384) offline/family-chain均success，70模組3049檢查（新增42），直接焦點215通過。實際GAS transport/backing候選已寫入但未部署，正式交易仍硬停用。固定main `f865afa470c6c73b4dd9326dc3a3d6299aecf0ed` 143變動文字/37按需錨點、0跳過；家庭Git精確驗證，非Drive/AI驗收。
+**RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 最新候選 `2dd1715a380b9ec50908192092b6c00a34836f19`；[CI 49475185593](https://github.com/Secileya/Novel/actions/runs/49475185593) offline/family-chain均success，70模組3062檢查（新增13），PREPARED撤銷、未知PENDING雙版保全及歷史native核驗已通過。正式GAS native archive接線與runtime待完成，正式交易仍硬停用。固定main `5b96f89c264451d718835ce9cde4b8930d0e5dd7` 146變動文字/37錨點、0跳過；家庭Git精確驗證，非Drive/AI驗收。
 
-**唯一下一動作：** U1/U2：author main-only GraphQL/Docs revision/Drive RAW與native建立的GAS transport及live reader/既有私人Drive backing候選已接共用journal，尚無正式runtime callsite、真實release receipt驗證與native archive witness。優先接實際native copy/結構/附件/版本archive witness（原始上傳bytes血緣缺證hold）、release證據與有界runtime調度/配額實測；完成PENDING無法確認寫入時的雙版保全與明確恢復、PREPARED未送出安全撤銷、家庭全文合併及閱讀閘門、私人hold通知與後續處置。READBACK已支援有版本/祖先證據的後續改稿重新排隊，private conflict/RAW reverse已接停用協調器私人表示雙保全；原生表示≠完整原件，RAW既有更新無CAS持續hold，禁止盲重送或送真實作者資料至validation ref。W2一般folder真實隔離驗收、索引閱讀通知/積壓配額；W3 Drive血緣、275搬移/138引用patch受控CAS、4索引literal再生成、675歷史相容閱讀；W4真實雲端、W5正式遷移、W6 Drive/AI閱讀、W7發布部署、舊writer實際停機排空均未完成。三舊排程維持，Full Delta作者回報停用待獨立核實；不復工舊S3/auto02常態路由，不需安裝中間版本。
+**唯一下一動作：** U1/U2：PREPARED已驗證未送出撤銷、未知PENDING當前私人雙版保全（仍鎖定，不重送）、native歷史copy/結構/圖像/可用版本及DOCX獨立archive讀回已實作，原始上傳bytes血緣未證時author native mutation明確hold。優先將native歷史核驗接既有GAS native/transfer journal、逐步原件準備與author共用交易，接實際release receipt驗證及有界runtime調度；未知PENDING最終處置須獨立操作證明/安全核准，非雙版保全即結案。私人hold通知、家庭全文合併與閱讀閘門、W2一般folder真實隔離驗收與積壓配額、W3 Drive血緣/275搬移/138引用patch/4索引literal/675歷史相容仍待；W4–W7及舊writer停機排空未完成。禁止送真實作者資料至validation ref，RAW既有更新無CAS hold，三舊排程維持，Full Delta作者回報停用待獨立核實；不復工舊S3/auto02常態路由，不安裝中間版本。
+
+### 本批W1/W2 未送出撤銷、未知PENDING保全及歷史原生證據重驗（候選，硬停用）
+- 候選源碼 `2dd1715a380b9ec50908192092b6c00a34836f19`；[完整CI 49475185593](https://github.com/Secileya/Novel/actions/runs/49475185593) offline/family-chain均success，70模組3062整合檢查（相對3049新增13），package SHA256 `054b53a85a9617c3a2471c118f2652dc3996df0692985939cf06ab7c1260c5aa`，未授權/未部署。前輪未交接的兩個源碼提交 `08793282`、`41a8354f` 已納入本次CI；前輪dispatch66項直接焦點測試通過。
+- `workspace_dispatch_preview.js`：PREPARED雙次一致重觀察、未送出證據及不可變撤銷收據，解除佇列鎖並保留原備份/原基線/歷史；無法確定的PENDING不可撤銷或重送。PENDING可直接按最新固定清冊保存當前兩端私人表示並連結原操作收據（若僅一端存在則保存該端），不判定結果、不改基線、不解除鎖；scope/identity漂移仍hold。
+- `workspace_provider.js`：`createV6WorkspaceNativeWitness.verifyArchived` 只讀舊版已封存結構、原生copy、已驗證圖像bytes、可用版本及DOCX receipts，重算相同歷史digest；不讀現版原件或重抓舊圖片URL。測試覆蓋現版已改、圖像竄改、copy版本變更、錯誤digest、撤銷核准。author mutation明確拒絕無原始上傳bytes血緣的圖片，不把rendered bytes或可列舉API歷史視為完整原件歷史。
+- 既有GAS原件工作器及歷史witness尚待實際接線，正式runtime及獨立release驗證尚未接入。上一輪與本輪開發中個別直讀JS的依賴載入失敗未計為通過；完整CI已涵蓋正式提交的所有模組。未知PENDING雙保全不等於安全結案。無正式雲端驗收、原件寫入、授權或部署。
+- 同CI固定main `5b96f89c264451d718835ce9cde4b8930d0e5dd7`：5593 blobs，相對深度基線54新增92修改0刪除，146變動文字/37錨點、0跳過、275搬移0碰撞；家庭29卷+導航、267索引、5歷史卷、master SHA256 `af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071` 精確Git驗證；4來源靜態閱讀重建通過，非真實Drive/AI/視覺驗收。保留先前5238全掃、138patch、675hold與精確rollback證據。
 
 ### 本批W1/W2 GAS transport、歷史基線恢復及私人衝突保全（候選，硬停用）
 - 候選源碼 `d66ec2a85b0c05a9fdccb0dfd71c0e16bd107160`；[完整CI 49460323384](https://github.com/Secileya/Novel/actions/runs/49460323384) offline/family-chain均success，70模組3049整合檢查（新增42），package SHA256 `7350e75f01115983bf5f1ea1516a03ff9c6f669531b032152afdf155b1d6e8b3`，未授權/未部署。固定提交直接JS 215焦點通過（dispatch58、queue35、identity18、reader30、author16、driveCreate12、mainGit15、transport18、backing13）；外部服務模擬。相對上次正式候選僅3個既有模組，+361/-15。
