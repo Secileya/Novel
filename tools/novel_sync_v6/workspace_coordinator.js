@@ -534,7 +534,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   if(lane==="DISCOVERY")return novelV6WorkspaceMetadataStep_("USER",runtime);
   if(lane==="EXCEPTION")return runV6UnifiedMaintenanceBatch(S,{pin:()=>pin,current:runtime.current,now:()=>Date.now(),atomic,read:()=>read(maintenanceKey),write:s=>write(maintenanceKey,s),reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:metaStep});
   if(lane==="AUTHOR")return atomic(()=>{
-   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
+   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority(),(i,g)=>runtime.releaseLeaseCurrent()&&i.writerId===probe.writerId&&i.binding===probe.binding&&i.policyPin===probe.policyPin&&i.scopeSeal===probe.scopeSeal&&g.seal===release.seal);}finally{novelV5ActiveBudget_=null;}
   });
   // Folder mutation needs separate grant and fresh release at its provider boundary.
   if(lane==="FOLDER")return novelV6WorkspaceQueueContext_(runV6WorkspaceFolderWriter,false,runtime);

@@ -1291,11 +1291,18 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
   const [k,r]=ordered.find(([k])=>!last||k>last)||ordered[0],i=r.intent;
   const grant=io.releaseGrant?.();if(!grant||io.releaseGrantCurrent?.(grant)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
   const staleScope=io.scopeCurrent(i)!==true||i.scopeSeal!==grant.scopeSeal;
-  if(!staleScope&&v6WorkspaceAuthorReleaseCurrent(S,io,i)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
+  // A live unified wheel may reuse its already independently verified
+  // release only to select a private journal row. The actual candidate
+  // still verifies all seven receipts and live writer state independently,
+  // and the provider mutation has its own fresh full verification.
+  const selectionRelease=()=>typeof io.selectionReleaseCurrent==="function"?
+   i.writerId===grant.writerId&&i.binding===grant.binding&&i.policyPin===grant.policyPin&&i.scopeSeal===grant.scopeSeal&&io.selectionReleaseCurrent(i,grant)===true:
+   v6WorkspaceAuthorReleaseCurrent(S,io,i)===true;
+  if(!staleScope&&!selectionRelease())return out("AUTHOR_WORK_RELEASE_REQUIRED");
   if(!staleScope&&io.reserveWork(r.phase)!==true)return out("AUTHOR_WORK_BUDGET_DEFERRED");
   const next={last:state.last,turn:state.turn+1,lastPending:state.lastPending||null};
   if(state.turn%2===0&&pending.length)next.lastPending=k;else next.last=k;
-  if(s.current()!==true||C(s.head(A))!==C(a.ptr))return out("AUTHOR_WORK_PIN_CHANGED");
+  if(s.current()!==true||C(s.head(A))!==C(a.ptr)||!staleScope&&typeof io.selectionReleaseCurrent==="function"&&!selectionRelease())return out("AUTHOR_WORK_PIN_CHANGED");
   const body={schema:1,scope:W,binding,policyPin,revision:old?old.revision+1:0,rows:{cursor:next},receipts:{}};
   store.transaction(old?.revision??null,()=>body);
   if(C(store.load().state)!==C(body))throw Error("AUTHOR_WORK_CURSOR_READBACK");
@@ -1314,9 +1321,9 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
 // Internal composition point only: caller must hold the single writer lock,
 // own the actual independent release verifiers and supply a real budget.
 // No installed trigger calls this candidate.
-function novelV6WorkspaceAuthorWorkStep_(b,budget,authority){
+function novelV6WorkspaceAuthorWorkStep_(b,budget,authority,selectionReleaseCurrent=null){
  const io=novelV6WorkspaceAuthorGasCandidate_(b,budget,authority);
- return runV6WorkspaceAuthorWorkStep(NovelV5Store,{...io,now:()=>Date.now(),reserveWork:phase=>{budget.reserve({fetch:phase==="PENDING"?50:80,drive:24,blob:12},12000);return true;}},b.binding,b.policyPin);
+ return runV6WorkspaceAuthorWorkStep(NovelV5Store,{...io,...(typeof selectionReleaseCurrent==="function"?{selectionReleaseCurrent}:{}),now:()=>Date.now(),reserveWork:phase=>{budget.reserve({fetch:phase==="PENDING"?50:80,drive:24,blob:12},12000);return true;}},b.binding,b.policyPin);
 }
 function testV6WorkspaceAuthorWorkStep(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=S.canonical,H="a".repeat(64),P="b".repeat(64),K=["1","2","3"].map(x=>x.repeat(64)),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)};
@@ -1341,6 +1348,13 @@ function testV6WorkspaceAuthorWorkStep(S){
  const turn=cursor().turn;io.scopeCurrent=j=>j.rowKey!==K[0];ok("old per-row scope is skipped without provider or starvation",step().status==="AUTHOR_WORK_ROW_SCOPE_REVIEW"&&cursor().turn===turn+1);
  ok("valid next row still gets its turn",step().phase==="ADMITTED"&&cursor().last===K[1]);
  io.scopeCurrent=()=>true;io.reserveWork=()=>{const e=Error("quota");e.v5Deferred=true;throw e;};const t=cursor().turn;ok("real budget exception defers without cursor consumption",step().status==="AUTHOR_WORK_BUDGET_DEFERRED"&&cursor().turn===t);
+ io.reserveWork=()=>true;let probes=0,selection=true;
+ io.verifyReleaseReceipt=()=>{probes++;return true;};io.selectionReleaseCurrent=(j,g)=>selection&&j.scopeSeal===g.scopeSeal;
+ const t0=cursor().turn;ok("claim-local release reuse selects private row without duplicate seven-gate probe",step().status==="AUTHOR_WORK_STEP_RECORDED"&&probes===0&&cursor().turn===t0+1);
+ selection=false;const t1=cursor().turn;
+ ok("expired claim-local release cannot advance selector",step().status==="AUTHOR_WORK_RELEASE_REQUIRED"&&cursor().turn===t1&&probes===0);
+ delete io.selectionReleaseCurrent;
+ ok("standalone selector retains independent seven-gate verification",step().status==="AUTHOR_WORK_STEP_RECORDED"&&probes===7);
  return out;
 }
 
