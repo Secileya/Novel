@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "Executable unified W4 coverage beyond legacy exchange; independent literal queue witnesses and historical readback",
-    "next": "作者暫不安裝中間版。最新4350完整雙CI通過；已發現原owner W4八scenario僅舊隔離exchange/provider，不是統一production runtime。第九項UNIFIED_LITERAL_QUEUE已接：literal八個指定phase用現行decision queue、固定synthetic來源、隔離私有namespace與歷史manifest/shard讀回、OTHER/QUEUE logical telemetry，mock完整12階段+8證據通過；未實際雲端執行。下一批優先解決舊已完成literal的COVERAGE_GAP：重用已核bootstrap建立獨立固定新synthetic fixture/ref及持久cursor，不清舊state、不要求重裝；再實作真正統一pair/preview/author transaction與wheel的隔離可執行驗收，區別production-only七閘門與synthetic能力，不能假造release或將private bytes寫validation ref。核對一次部署及owner remote/mailbox safe receipt，W5/W6獨立證據、W7清冊與家庭185行157區塊版本查核持續。高負荷模型75/75至270/270分鐘miss，24phase只接診斷未有live實測。W4–W7未過，保留PENDING/247歷史件/舊writer/原件，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "W4 independent recovery and actual private preview evidence; pair/author/wheel isolation next",
+    "next": "作者暫不安裝中間版。最新4379完整雙CI；已接舊literal缺證W4R獨立bootstrap/ref/私有cursor與journal，原件/舊grant不變；現行private preview五個action/conflict獨立重讀兩端及immutable receipt，owner第9/10項同次證據完整可一起記錄，舊8/9 cursor可續，public run名只源於原synthetic run、私人parent pin留私庫。下一批集中真正統一pair、author transaction與wheel隔離接線：建立固定封閉synthetic subtree供實際metadata/路徑配對（不可把全MyDrive與main裁剪成假完整inventory）；重用現行author transaction state machine與wheel，以獨立synthetic authority/transport、私有namespace及白名單bytes驗證PREPARED/PENDING/READBACK/PROMOTED/競爭與失聯，正式main與七閘門檢查維持；擴大24phase實際coverage/讀回，整合一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7325,6 +7325,118 @@
             "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
             "releaseAuthorized": false
           }
+        },
+        "workspaceW4RecoveryPreview": {
+          "date": "2026-12-15",
+          "priorHandoffCI": {
+            "source": "31d4717108a8c4950dbfe6774b7549a9e3eb35bf",
+            "run": 49567542458,
+            "status": "SUCCESS"
+          },
+          "commits": [
+            {
+              "source": "2685f81883fa9fd3682a384fa2130d6fed835ec4",
+              "run": 49572720917,
+              "status": "OFFLINE_SUCCESS_FAMILY_CANCELLED",
+              "separateLocalExchangeCI": 49572720646,
+              "integrated": 4350
+            },
+            {
+              "source": "151ec9c5d39adf67f068b607fb092fb42fb94efa",
+              "run": 49573033938,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4370
+            },
+            {
+              "source": "99c847f7184c6647148267abe6ff16570325eb81",
+              "run": 49573376649,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4372
+            },
+            {
+              "source": "0ed828e0e1bd908c364ecee05d6ff7ff54a04cf5",
+              "run": 49573791351,
+              "status": "OFFLINE_SUCCESS",
+              "integrated": 4378
+            },
+            {
+              "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+              "run": 49574121510,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4379
+            }
+          ],
+          "implementation": "Recovery of confirmed old literal coverage gaps only: fixed derived W4R synthetic run uses original random public fixture run identifier, private parent lineage pinned separately in bootstrap state, fresh parent request/config/grant/evidence/completed acceptance/witness exact match, disjoint protected IDs, property keys and exchange journal. Reuse actual reserved-ID/fill revision/ref bootstrap. No reset, no arbitrary source/ref/bytes, no production authority. Owner old 8/9 cursor resumes; corrupted historical receipt/unknown pending held; one recovery navigation stage per invocation; existing completed recovery with missing newer evidence held rather than infinitely making fixtures. At five actionable/conflict phases actual runV6WorkspaceDispatchPreview independently reobserves both sides without scope grant, distinct private immutable preview manifests and exact row checks, retains queue proof and adds PREVIEW telemetry. Old queue-only receipt seal remains valid but missing preview count explicit. Owner stages 9/10 atomically recorded when both independently verified; older ninth resumes tenth; remote/mailbox bounded counts. Public name cannot vary with private parent metadata. No actual Apps Script cloud invocation.",
+          "tests": "Real bootstrap core and fixed independent recovery mock; protected old IDs, deterministic ref, revoked parent and changed private parent pin, no old property mutation. Actual legacy exchange + actual queue + actual dispatch preview in complete 12-stage mock, 8 queue and 5 preview receipts, independent two-side observation, tampered historical preview manifest fail closed, no added source mutation or production checkpoint. 4379 offline (+29).",
+          "driveReadOnly": {
+            "baseZipFiles": 8,
+            "deltaDirectChildren": 83,
+            "deltaFolders": 32,
+            "deltaNativeDocs": 9,
+            "deltaZipFiles": 10,
+            "deltaJsonFiles": 32,
+            "workspaceMatches": 1,
+            "workspaceChildren": 4,
+            "novelRoots": 1,
+            "novelChildren": 24,
+            "familyChildren": 3,
+            "masterPresent": false,
+            "readingPresent": false,
+            "scope": "Direct provider metadata only. No ZIP extraction/recursive chain/actual AI reading. No writes."
+          },
+          "limitations": "Synthetic preview only, no production scope or author admission/writer/wheel execution; real provider budget/latency and all 24 phases not measured. A recovery run from an intermediate version already completed with missing preview evidence remains held, not automatically reset. Seven production gates unchanged.",
+          "latest": {
+            "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+            "run": 49574121510,
+            "offlineJob": 152647451861,
+            "familyChainJob": 152647451186,
+            "integrated": 4379,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
+            "artifact": 16896168074,
+            "artifactExpires": "2026-12-22T15:19:15Z",
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success",
+            "sourceOverlay": {
+              "main": "eac65219ff5a4e65e8b35a1d29d7a977f687525d",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5623,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "f446da416abceebbc9a9188f3f37b7ef9fbfdfd4b4533ccdd9431b7038fe2752"
+            }
+          },
+          "candidate": {
+            "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+            "run": 49574121510,
+            "offlineJob": 152647451861,
+            "familyChainJob": 152647451186,
+            "integrated": 4379,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
+            "artifact": 16896168074,
+            "artifactExpires": "2026-12-22T15:19:15Z",
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false,
+            "familyChainStatus": "completed",
+            "familyChainConclusion": "success"
+          }
         }
       }
     },
@@ -7525,7 +7637,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版。最新4350完整雙CI通過；已發現原owner W4八scenario僅舊隔離exchange/provider，不是統一production runtime。第九項UNIFIED_LITERAL_QUEUE已接：literal八個指定phase用現行decision queue、固定synthetic來源、隔離私有namespace與歷史manifest/shard讀回、OTHER/QUEUE logical telemetry，mock完整12階段+8證據通過；未實際雲端執行。下一批優先解決舊已完成literal的COVERAGE_GAP：重用已核bootstrap建立獨立固定新synthetic fixture/ref及持久cursor，不清舊state、不要求重裝；再實作真正統一pair/preview/author transaction與wheel的隔離可執行驗收，區別production-only七閘門與synthetic能力，不能假造release或將private bytes寫validation ref。核對一次部署及owner remote/mailbox safe receipt，W5/W6獨立證據、W7清冊與家庭185行157區塊版本查核持續。高負荷模型75/75至270/270分鐘miss，24phase只接診斷未有live實測。W4–W7未過，保留PENDING/247歷史件/舊writer/原件，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版。最新4379完整雙CI；已接舊literal缺證W4R獨立bootstrap/ref/私有cursor與journal，原件/舊grant不變；現行private preview五個action/conflict獨立重讀兩端及immutable receipt，owner第9/10項同次證據完整可一起記錄，舊8/9 cursor可續，public run名只源於原synthetic run、私人parent pin留私庫。下一批集中真正統一pair、author transaction與wheel隔離接線：建立固定封閉synthetic subtree供實際metadata/路徑配對（不可把全MyDrive與main裁剪成假完整inventory）；重用現行author transaction state machine與wheel，以獨立synthetic authority/transport、私有namespace及白名單bytes驗證PREPARED/PENDING/READBACK/PROMOTED/競爭與失聯，正式main與七閘門檢查維持；擴大24phase實際coverage/讀回，整合一次部署。持續W5/W6獨立證據、家庭185行157區塊版本查核與W7；75/75至270/270分鐘重負荷模型miss，尚無live W4執行。W4–W7未過，保留舊writer/PENDING/247歷史件/原件，不部署、不公開、不停舊writer，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -8424,6 +8536,38 @@
         }
       },
       "latestCompleteCI": {
+        "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+        "run": 49574121510,
+        "offlineJob": 152647451861,
+        "familyChainJob": 152647451186,
+        "integrated": 4379,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 13,
+        "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
+        "artifact": 16896168074,
+        "artifactExpires": "2026-12-22T15:19:15Z",
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "eac65219ff5a4e65e8b35a1d29d7a977f687525d",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5623,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "f446da416abceebbc9a9188f3f37b7ef9fbfdfd4b4533ccdd9431b7038fe2752"
+        }
+      },
+      "previousCompleteCI_20261215": {
         "source": "1cb85253551f3589ebc0a8d7a93398a1ea4ebc03",
         "run": 49567001679,
         "offlineJob": 152621996279,
@@ -8449,36 +8593,6 @@
           "checks": 19,
           "archiveDispositionRequired": true,
           "manifestSha256": "9ec09e289c9313df017534fa6cb2910b17bc21606d01b9b8bceb24dfbef02b57"
-        },
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false
-      },
-      "previousCompleteCI_20261215": {
-        "source": "63893ea7d813aa24e746598b94368c086481c984",
-        "run": 49560404435,
-        "offlineJob": 152598338771,
-        "familyChainJob": 152598339514,
-        "integrated": 4337,
-        "package": 22,
-        "remote": 10,
-        "interlock": 6,
-        "mailbox": 18,
-        "upgrade": 25,
-        "literalAudit": 13,
-        "codeSha256": "d67f461001c397ec34350b34a59986aa67aed60c1e7894231edd08eb3bb8b3bf",
-        "artifact": 16890945722,
-        "artifactExpires": "2026-12-22T14:15:33Z",
-        "sourceOverlay": {
-          "main": "994cae02e8e8c59693e6be5c4c91b88f8da33821",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5621,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true,
-          "manifestSha256": "efe478ae72e9cac7bdfc08112755b13b52249e0001ae9b588a6066f2bc8ed357"
         },
         "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
         "releaseAuthorized": false
@@ -9063,6 +9177,138 @@
           "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
           "releaseAuthorized": false
         }
+      },
+      "latestCandidateCI": {
+        "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+        "run": 49574121510,
+        "offlineJob": 152647451861,
+        "familyChainJob": 152647451186,
+        "integrated": 4379,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 13,
+        "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
+        "artifact": 16896168074,
+        "artifactExpires": "2026-12-22T15:19:15Z",
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success"
+      },
+      "workspaceW4RecoveryPreview": {
+        "date": "2026-12-15",
+        "priorHandoffCI": {
+          "source": "31d4717108a8c4950dbfe6774b7549a9e3eb35bf",
+          "run": 49567542458,
+          "status": "SUCCESS"
+        },
+        "commits": [
+          {
+            "source": "2685f81883fa9fd3682a384fa2130d6fed835ec4",
+            "run": 49572720917,
+            "status": "OFFLINE_SUCCESS_FAMILY_CANCELLED",
+            "separateLocalExchangeCI": 49572720646,
+            "integrated": 4350
+          },
+          {
+            "source": "151ec9c5d39adf67f068b607fb092fb42fb94efa",
+            "run": 49573033938,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4370
+          },
+          {
+            "source": "99c847f7184c6647148267abe6ff16570325eb81",
+            "run": 49573376649,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4372
+          },
+          {
+            "source": "0ed828e0e1bd908c364ecee05d6ff7ff54a04cf5",
+            "run": 49573791351,
+            "status": "OFFLINE_SUCCESS",
+            "integrated": 4378
+          },
+          {
+            "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+            "run": 49574121510,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4379
+          }
+        ],
+        "implementation": "Recovery of confirmed old literal coverage gaps only: fixed derived W4R synthetic run uses original random public fixture run identifier, private parent lineage pinned separately in bootstrap state, fresh parent request/config/grant/evidence/completed acceptance/witness exact match, disjoint protected IDs, property keys and exchange journal. Reuse actual reserved-ID/fill revision/ref bootstrap. No reset, no arbitrary source/ref/bytes, no production authority. Owner old 8/9 cursor resumes; corrupted historical receipt/unknown pending held; one recovery navigation stage per invocation; existing completed recovery with missing newer evidence held rather than infinitely making fixtures. At five actionable/conflict phases actual runV6WorkspaceDispatchPreview independently reobserves both sides without scope grant, distinct private immutable preview manifests and exact row checks, retains queue proof and adds PREVIEW telemetry. Old queue-only receipt seal remains valid but missing preview count explicit. Owner stages 9/10 atomically recorded when both independently verified; older ninth resumes tenth; remote/mailbox bounded counts. Public name cannot vary with private parent metadata. No actual Apps Script cloud invocation.",
+        "tests": "Real bootstrap core and fixed independent recovery mock; protected old IDs, deterministic ref, revoked parent and changed private parent pin, no old property mutation. Actual legacy exchange + actual queue + actual dispatch preview in complete 12-stage mock, 8 queue and 5 preview receipts, independent two-side observation, tampered historical preview manifest fail closed, no added source mutation or production checkpoint. 4379 offline (+29).",
+        "driveReadOnly": {
+          "baseZipFiles": 8,
+          "deltaDirectChildren": 83,
+          "deltaFolders": 32,
+          "deltaNativeDocs": 9,
+          "deltaZipFiles": 10,
+          "deltaJsonFiles": 32,
+          "workspaceMatches": 1,
+          "workspaceChildren": 4,
+          "novelRoots": 1,
+          "novelChildren": 24,
+          "familyChildren": 3,
+          "masterPresent": false,
+          "readingPresent": false,
+          "scope": "Direct provider metadata only. No ZIP extraction/recursive chain/actual AI reading. No writes."
+        },
+        "limitations": "Synthetic preview only, no production scope or author admission/writer/wheel execution; real provider budget/latency and all 24 phases not measured. A recovery run from an intermediate version already completed with missing preview evidence remains held, not automatically reset. Seven production gates unchanged.",
+        "latest": {
+          "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+          "run": 49574121510,
+          "offlineJob": 152647451861,
+          "familyChainJob": 152647451186,
+          "integrated": 4379,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
+          "artifact": 16896168074,
+          "artifactExpires": "2026-12-22T15:19:15Z",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success",
+          "sourceOverlay": {
+            "main": "eac65219ff5a4e65e8b35a1d29d7a977f687525d",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5623,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "f446da416abceebbc9a9188f3f37b7ef9fbfdfd4b4533ccdd9431b7038fe2752"
+          }
+        },
+        "candidate": {
+          "source": "0c93cae9f8ac9b73428d83d8dc12698d2e30a3ea",
+          "run": 49574121510,
+          "offlineJob": 152647451861,
+          "familyChainJob": 152647451186,
+          "integrated": 4379,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "8def611221f4d3d2f5566b0b8face496ea54d839e97bcbf17ee6e65cbdf2fc69",
+          "artifact": 16896168074,
+          "artifactExpires": "2026-12-22T15:19:15Z",
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false,
+          "familyChainStatus": "completed",
+          "familyChainConclusion": "success"
+        }
       }
     },
     "workPackages": [
@@ -9098,8 +9344,8 @@
         "phase": "U3",
         "name": "真實雲端隔離驗收",
         "status": "NOT_PASSED",
-        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。",
-        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。",
+        "done": "本地Git實測及模擬Drive不算雲端驗收；既有八scenario實際coverage核對；第九項現行decision queue八指定phase、immutable receipt與OTHER/QUEUE遙測接合，4350完整雙CI。；W4R固定新隔離fixture/ref/私有lineage及舊cursor續跑、5個真實private dispatch preview證據與獨立讀回；4379 offline。",
+        "remaining": "原生Docs、Markdown/TXT、圖片/附件、同檔雙向、新作、競爭/衝突、恢復、重跑、權限、讀回和真實延遲/積壓；舊完成literal缺證須新獨立fixture，統一pair/preview/author/wheel實際隔離驗收及全部24phase live量測，owner一次部署/OAuth後執行。；實際雲端執行、封閉synthetic pair/author/wheel及24phase量測，保持正式七閘門。",
         "exit": "真實隔離雲端有雙向原件/版本/格式證據，無正式資料被改動"
       },
       {
