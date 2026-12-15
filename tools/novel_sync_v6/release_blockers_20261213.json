@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1/W2/W3: legacy state census on actual private checkpoints, independent refresh and incremental verified Git reading; next durable actual preservation and safe observer/retirement architecture",
-    "next": "U1/U2：3329完整CI通過。三種legacy state census/實際Drive唯讀adapter、principal property commitment/穩定授權、owner獨立唯讀OAuth refresh、Git閱讀renderPin metadata fast path及index資格已接；實際V3 4,981,228 bytes與舊mirror 593,618 bytes checkpoint已用同一分類器完整執行，7735/1315個去重ID、V3未完discovery及392 errors仍hold，非停機/原件保全完成。優先將保全coverage接可持久分批的實際原件/歷史版本/私有備份readback，精確定位未解析git:path errors、NOVEL_REVERSE_MAPPINGS/ROOTS及狀態外來源，不能一次120秒重讀數千原件；Full Delta實際property/plan/raw/receipts鏈待核，可能與舊mirror同project，不以三schema推三project。獨立observer既有refresh token方案已實作但無實際credential/remote probe；官方scripts.run須API executable及共用Cloud project，與目前舊project零versioned部署要求有架構衝突，不以廣scope/deployment補洞。研究/實作可驗證的一次性owner cutover停機保全、不可寫retired source/部署消除及獨立live REST/source漂移重驗路線；是否替換live trigger freshness須明確核准且維持七閘門、不偽造trigger/roster，現行gate保持。並行推進W4真實合成隔離及W6 Drive直接閱讀/家庭全文、RAW版本化保全替代；不重做Git已驗證交易與renderPin，容量未達標。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；native血緣、未知PENDING、4索引literal、675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不新增runtime OAuth、不自動mint grant、不送作者真實資料至validation ref、不復舊S3/auto02、不安裝中間版。"
+    "focus": "U1/U2 W1/W2/W3: durable legacy current RAW capture and two-pass independent preservation components; next native/history and end-to-end cloud/observer",
+    "next": "U1/U2：3356完整CI通過。舊checkpoint census已加入精確git:path多ID關聯（實際389全映射、8多原件、484去重ID，仍需讀回；392 errors不可當資料丟失或已修復）；實作owner核准census/parent scope的RAW當前版本自動保全、既有預留ID transfer journal中斷恢復、已保全私人witness分頁、獨立RAW bytes與metadata分批持久重驗、paused GAS adapter。未實際執行雲端backup、未清除歷史/原生保全hold。下一優先：完成capture→獨立readback plan自動私有聚合/批次接續與真實adapter fixture測試，避免每個已驗證大檔重下載與每筆人工授權；處理native原件/歷史revision的真正可保全範圍及Drive file version不等revision ID的證據、未知PENDING與可逆保全；獨立核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源及Full Delta property/plan/raw/receipts。並行推進W4真實合成隔離、W6 Drive直接閱讀/家庭全文及既有容量問題。研究/實作一次性owner停機保全及inert retired source候選、持續獨立REST讀回與自動observer橋（scripts.run部署限制仍在，不擴scope或自行改七閘門，任何替代需明確核准）。正式W5遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；保持三舊排程、Full Delta停用待獨立核實、native血緣/未知PENDING/4索引literal/675歷史相容保留。無真實author資料validation ref、無自動mint grant、不復舊S3/auto02、不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -5905,6 +5905,130 @@
             "W4–W7 not passed; no production novel/Drive writes, grant, deployment, trigger change or private source upload; current scheduler diagnostic misses target in 3 simulated scenarios, no real latency claim."
           ],
           "next": "U1/U2：3329完整CI通過。三種legacy state census/實際Drive唯讀adapter、principal property commitment/穩定授權、owner獨立唯讀OAuth refresh、Git閱讀renderPin metadata fast path及index資格已接；實際V3 4,981,228 bytes與舊mirror 593,618 bytes checkpoint已用同一分類器完整執行，7735/1315個去重ID、V3未完discovery及392 errors仍hold，非停機/原件保全完成。優先將保全coverage接可持久分批的實際原件/歷史版本/私有備份readback，精確定位未解析git:path errors、NOVEL_REVERSE_MAPPINGS/ROOTS及狀態外來源，不能一次120秒重讀數千原件；Full Delta實際property/plan/raw/receipts鏈待核，可能與舊mirror同project，不以三schema推三project。獨立observer既有refresh token方案已實作但無實際credential/remote probe；官方scripts.run須API executable及共用Cloud project，與目前舊project零versioned部署要求有架構衝突，不以廣scope/deployment補洞。研究/實作可驗證的一次性owner cutover停機保全、不可寫retired source/部署消除及獨立live REST/source漂移重驗路線；是否替換live trigger freshness須明確核准且維持七閘門、不偽造trigger/roster，現行gate保持。並行推進W4真實合成隔離及W6 Drive直接閱讀/家庭全文、RAW版本化保全替代；不重做Git已驗證交易與renderPin，容量未達標。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；native血緣、未知PENDING、4索引literal、675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不新增runtime OAuth、不自動mint grant、不送作者真實資料至validation ref、不復舊S3/auto02、不安裝中間版。"
+        },
+        "workspaceLegacyCaptureAndBatchReadback": {
+          "date": "2026-12-15",
+          "source": "e5b7f66131250c65c5fccb4677df8e292c2b26ae",
+          "commits": [
+            "6fef343d5621b826f83a819a05b1c1e039d81193",
+            "303a578f181edae9596faa33925dd5e5900990a1",
+            "db9f5324dbe48cff36ebcdf3ae6d29830cc2a210",
+            "e5b7f66131250c65c5fccb4677df8e292c2b26ae"
+          ],
+          "ci": {
+            "run": 49499765203,
+            "offlineJob": 152387080774,
+            "familyJob": 152387080412,
+            "offline": "success",
+            "familyChain": "success",
+            "modules": 70,
+            "integratedChecks": 3356,
+            "added": 27,
+            "packageTests": 22,
+            "packageSha256": "cd4e30511bb28c9bdc6b088cae9ed9cead674f5d978571cda97bbf624f9c8e1c",
+            "canonicalManifestSha256": "976897a5ae1a8f714b0b088f3ea4a042a5819703c5cfde71d273f3aa89a4ad9a",
+            "fileSetSha256": "b0f75b6ea306eca0ad98854603affd0837bc02deb0c267b7717e1340a13a79e1",
+            "intermediate": {
+              "run": 49499281535,
+              "checks": 3344,
+              "offline": "success",
+              "familyChain": "success"
+            }
+          },
+          "implementation": {
+            "pathErrors": {
+              "newChecks": 1,
+              "scope": "Exact git:path association via union of files/watch/candidates. Every matching ID held for readback; ambiguous and unknown path errors retain explicit hold; no claim of repair."
+            },
+            "readback": {
+              "checks": 14,
+              "functions": [
+                "v6WorkspaceLegacyRawPair",
+                "runV6WorkspaceLegacyPreservationBatch",
+                "novelV6WorkspaceLegacyPreservationBatch_"
+              ],
+              "scope": "Owner-sealed immutable census/witness scope, separate private per-plan sharded checkpoint, bounded 1–32 item batches; actual bytes and exact source/backup metadata, ACL and SHA256, then provider checksum and exact version recheck; cannot infer history or fresh release from completed snapshot. Changes/absent checksums/native/unknown held. Paused GAS internal wrapper uses existing Drive/private store with separate grant and no automatic issuance. Full live adapter not run."
+            },
+            "capture": {
+              "checks": 12,
+              "functions": [
+                "runV6WorkspaceLegacyCaptureStep",
+                "v6WorkspaceLegacyCaptureTransfer",
+                "novelV6WorkspaceLegacyCaptureStep_",
+                "v6WorkspaceLegacyCaptureWitnessPage"
+              ],
+              "scope": "Private bulk-approved census/parent roster; exact per-item source version+metadata intent persisted before existing preallocated-ID transfer. Recover lost response without duplicate; source changed after uncertainty holds prior version/intent; native/unapproved scope hold. Independent raw pair reread after transfer, separate historical obligations. Completed private witness pages for second sweep; no grant minted. Tests invoke actual transfer and format policy functions with synthetic providers, GAS entry compile only. Auto private aggregation and broader native/historical capture still pending."
+            }
+          },
+          "actualPrivateReadOnly": {
+            "v3Checkpoint": {
+              "bytes": 4981228,
+              "mappings": 5550,
+              "watch": 6147,
+              "candidates": 1624,
+              "routes": 43,
+              "errors": 392,
+              "gitPathErrors": 389,
+              "gitPathExactKeyMatches": 389,
+              "gitPathMapped": 389,
+              "singleCandidatePaths": 381,
+              "multipleCandidatePaths": 8,
+              "uniqueAssociatedIds": 484,
+              "reasonCounts": {
+                "changedDuringRead": 380,
+                "urlFetchDailyQuota": 10,
+                "driveServiceError": 1,
+                "mainReadbackMismatch": 1
+              },
+              "qualification": "Programmatic local analysis of the same actual private materialized V3 checkpoint from prior batch, full JSON parsed; exact mapping+watch+candidate path union independently computed, no private IDs/paths/raw content/hash published. Snapshot not live pointer, stopped state, data loss or repaired evidence."
+            }
+          },
+          "main": {
+            "pin": "70e8aa78ee065e6e999a8b6b3858651174d1325d",
+            "blobs": 5603,
+            "fullText": 5250,
+            "skipped": 0,
+            "delta": {
+              "from": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+              "added": 64,
+              "modified": 93,
+              "removed": 0,
+              "text": 157,
+              "anchorTargets": 37
+            },
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "documentsPatched": 8,
+            "historyHolds": 675,
+            "localCas": {
+              "manifestSha256": "25a89b542973d20d7f571dc037d5d9e8e65a6d94ffce4290915bdde852475ad4",
+              "originalTree": "21b1cd88a4569930c6918deb94cc2bd07650ed2f",
+              "candidateTree": "9dbe71f4cc5b40be37aad43b39aa75f14eb7cea1",
+              "rollbackTree": "21b1cd88a4569930c6918deb94cc2bd07650ed2f",
+              "checks": 14
+            },
+            "family": {
+              "volumes": 29,
+              "index": 267,
+              "historicalVolumes": 5,
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "staticSources": 4,
+              "browserChecks": 6
+            },
+            "publication": {
+              "required": 101,
+              "exact": 3,
+              "missing": 98,
+              "different": 0,
+              "status": "MAIN_REQUIRED_SOURCE_PENDING"
+            }
+          },
+          "limits": [
+            "No actual backup creation, Drive write, legacy project change, deployment, grants or production novel data writes. No provider-native history/revision proof, no final preservation or release receipt. Both paused GAS entries still require existing private configuration/journal and explicit scoped grants; complete end-to-end cloud adapter not run.",
+            "Real observer bridge and Full Delta property/plan chain, W4–W7, actual latency/AI acceptance remain pending. Current backup readback/capture are snapshots, never continuously fresh proof. No repeated manual per-item approval as final design."
+          ],
+          "next": "U1/U2：3356完整CI通過。舊checkpoint census已加入精確git:path多ID關聯（實際389全映射、8多原件、484去重ID，仍需讀回；392 errors不可當資料丟失或已修復）；實作owner核准census/parent scope的RAW當前版本自動保全、既有預留ID transfer journal中斷恢復、已保全私人witness分頁、獨立RAW bytes與metadata分批持久重驗、paused GAS adapter。未實際執行雲端backup、未清除歷史/原生保全hold。下一優先：完成capture→獨立readback plan自動私有聚合/批次接續與真實adapter fixture測試，避免每個已驗證大檔重下載與每筆人工授權；處理native原件/歷史revision的真正可保全範圍及Drive file version不等revision ID的證據、未知PENDING與可逆保全；獨立核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源及Full Delta property/plan/raw/receipts。並行推進W4真實合成隔離、W6 Drive直接閱讀/家庭全文及既有容量問題。研究/實作一次性owner停機保全及inert retired source候選、持續獨立REST讀回與自動observer橋（scripts.run部署限制仍在，不擴scope或自行改七閘門，任何替代需明確核准）。正式W5遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；保持三舊排程、Full Delta停用待獨立核實、native血緣/未知PENDING/4索引literal/675歷史相容保留。無真實author資料validation ref、無自動mint grant、不復舊S3/auto02、不安裝中間版。"
         }
       }
     },
@@ -6105,7 +6229,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：3329完整CI通過。三種legacy state census/實際Drive唯讀adapter、principal property commitment/穩定授權、owner獨立唯讀OAuth refresh、Git閱讀renderPin metadata fast path及index資格已接；實際V3 4,981,228 bytes與舊mirror 593,618 bytes checkpoint已用同一分類器完整執行，7735/1315個去重ID、V3未完discovery及392 errors仍hold，非停機/原件保全完成。優先將保全coverage接可持久分批的實際原件/歷史版本/私有備份readback，精確定位未解析git:path errors、NOVEL_REVERSE_MAPPINGS/ROOTS及狀態外來源，不能一次120秒重讀數千原件；Full Delta實際property/plan/raw/receipts鏈待核，可能與舊mirror同project，不以三schema推三project。獨立observer既有refresh token方案已實作但無實際credential/remote probe；官方scripts.run須API executable及共用Cloud project，與目前舊project零versioned部署要求有架構衝突，不以廣scope/deployment補洞。研究/實作可驗證的一次性owner cutover停機保全、不可寫retired source/部署消除及獨立live REST/source漂移重驗路線；是否替換live trigger freshness須明確核准且維持七閘門、不偽造trigger/roster，現行gate保持。並行推進W4真實合成隔離及W6 Drive直接閱讀/家庭全文、RAW版本化保全替代；不重做Git已驗證交易與renderPin，容量未達標。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；native血緣、未知PENDING、4索引literal、675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不新增runtime OAuth、不自動mint grant、不送作者真實資料至validation ref、不復舊S3/auto02、不安裝中間版。",
+    "next": "U1/U2：3356完整CI通過。舊checkpoint census已加入精確git:path多ID關聯（實際389全映射、8多原件、484去重ID，仍需讀回；392 errors不可當資料丟失或已修復）；實作owner核准census/parent scope的RAW當前版本自動保全、既有預留ID transfer journal中斷恢復、已保全私人witness分頁、獨立RAW bytes與metadata分批持久重驗、paused GAS adapter。未實際執行雲端backup、未清除歷史/原生保全hold。下一優先：完成capture→獨立readback plan自動私有聚合/批次接續與真實adapter fixture測試，避免每個已驗證大檔重下載與每筆人工授權；處理native原件/歷史revision的真正可保全範圍及Drive file version不等revision ID的證據、未知PENDING與可逆保全；獨立核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源及Full Delta property/plan/raw/receipts。並行推進W4真實合成隔離、W6 Drive直接閱讀/家庭全文及既有容量問題。研究/實作一次性owner停機保全及inert retired source候選、持續獨立REST讀回與自動observer橋（scripts.run部署限制仍在，不擴scope或自行改七閘門，任何替代需明確核准）。正式W5遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；保持三舊排程、Full Delta停用待獨立核實、native血緣/未知PENDING/4索引literal/675歷史相容保留。無真實author資料validation ref、無自動mint grant、不復舊S3/auto02、不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -6692,6 +6816,10 @@
       "workspaceLegacyStateAndIncrementalReading": {
         "source": "53421729f714c24f5c72a3b215ac45901e069dda",
         "evidence": "handoff.stageEvidence.U1.workspaceLegacyStateAndIncrementalReading"
+      },
+      "workspaceLegacyCaptureAndBatchReadback": {
+        "source": "e5b7f66131250c65c5fccb4677df8e292c2b26ae",
+        "evidence": "handoff.stageEvidence.U1.workspaceLegacyCaptureAndBatchReadback"
       }
     },
     "workPackages": [
