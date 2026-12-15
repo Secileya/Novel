@@ -13,6 +13,19 @@
 
 **RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 歷史3547測試基線 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
 
+**唯一下一動作：** 作者暫不安裝中間版。統一wheel獨立DISCOVERY/ADMISSION、四步metadata批次、持久日額及完整CI測試註冊已完成，最新4271雙CI通過；重負荷排程模型仍未達標。下一批優先縮減queue/dispatch/admission重複全store讀與獨立release證據成本，保留mutation前fresh proof；shared/visible週期刷新、W5/W6獨立證據及owner一次部署整合繼續。家庭185未定位行另按版本核對、不自動改Canon；W7固定歷史件保留提案待最終發布核定。沒有正式部署、公開授權或停舊writer。
+
+### 最新整批工程：統一排程、CI漏接修復、家庭與歷史工程精確稽核
+- 發現原capacity診斷只跑舊INVENTORY/MIRROR/DRIVE輪，統一wheel在claim前已做昂貴release probe、沒有持久日額。實際修復 `314a723f10ae2914ae55fdcf8d0b289199b751f0`：schema2 wheel先鎖內預留365000ms（6分鐘執行上限+5秒），台北日額3600000ms、日內paced allowance，完成按elapsed+5000且至少10000結算；崩潰保留預留、跨日保守計費、過量停審、舊無計費schema不自動清零。release probe移入持久claim及同budget內；七閘門與mutation fresh proof不減。公開handler仍硬停用。
+- `0ed3f9a655bc554e787a774c9ab5e93d4eae3ae1`、`5783d99b2af1a68a6f486ab11ac1a963a66deb00`：獨立ADMISSION不等整個QUEUE排空，DISCOVERY獨立輪詢既有USER inventory（catalog fence檢查變動），五hot lanes每60分鐘兩個等距slot，FOLDER及EXCEPTION各一。METADATA同invocation最多四個獨立持久child，遇retry/hold/失權/完成cycle/回USER停止，不取消歷史或清checkpoint。
+- `audit_scheduler_capacity08.cjs` 新增實際統一wheel+metadata coordinator獨立24h模型：低成本1秒stage、0秒probe共288次、48直接USER poll、16完整metadata cycle，raw/reading lane最大間隔30/30分鐘；2秒probe/2秒stage持續積壓時即使全cycle未完仍48 USER poll及47模型admission，35/30分鐘；5秒probe/10秒stage間隔70/70、10秒probe/30秒stage165/160、20秒probe/75秒stage270/270。重負荷仍miss，最後模型admission為0；不得把排程間隔當實際端到端同步延遲或Google真實quota。shared/visible刷新、全store讀與昂貴gate仍需改善。
+- CI實查 `verify_isolated.cjs` 漏接已存在suite；新增自動註冊39個零參數/store-only top-level testV6、3個顯式依賴（sealed routes、transfer receipt、legacy snapshot），未知依賴或重複名稱直接fail。兩次真實CI 49549212151/49549687753因未登錄依賴失敗，已補正；[49549944059](https://github.com/Secileya/Novel/actions/runs/49549944059) 4259雙success。最新4271不是636項新功能，而是補回既有測試及本批新回歸。
+- 家庭 `audit_family_merge.cjs` 增行與區塊精確定位、hash/byte offset/缺行號，13檔共872非空行，687原樣行體可定位、185未定位；391區塊中234連續行體相符，157待核。僅這層診斷排除換行separator，不修改實際byte全源檢查；重複行、標題/格式/後出改寫不判語義漏收。13項工具測試通過，主01仍87aad4f54241634654ca3990817206eb1e874123，14–33共20份整檔相符；按AGENTS不自動合併Canon。
+- W7 `audit_main_publication.cjs` 新逐blob固定保留提案，247非必需工程件，246 dev-only、1 main-only、0非regular hold；16文件/68歷史證據/98非必需source/12其他/53生成件。精確commit和blob，保留雙邊而非刪除或覆蓋，內容審查與最終發布另行核定。manifest SHA256 `23b24a2a9ffcc4c76004159e81b6ab771b8127d174e00ff9446344a580046ccf`。
+- 最新完整 [CI 49550522450](https://github.com/Secileya/Novel/actions/runs/49550522450) source `c252094817702969670c492d210a18d3102a6dc9`，offline 152563424460 / family-chain 152563424006 雙success，4271整合、22 package、25 upgrade、18 mailbox、10 remote、6 interlock、13 literal audit。code SHA256 `344fdf28517b5b87dbaeb58df7257a2fc933452b188556878986563dd5a9ad9f`，artifact 16884217137（到期2026-12-22T13:25:46Z，非安裝授權）。固定main `dbf510fba8d078fc8caf25120e4d26185e41cef7`，103必需工程件100新增/3相同/0hold，5618 main entries完整保留，overlay 5718，19檢查含CAS、回退及bundle相同。無正式小說、Drive、grant、部署、trigger寫入。
+- 最新台帳 `fbba6f2919e59503030eea22d7003d7197c32103`。
+
+### 前批下一動作（歷史）
 **唯一下一動作：** 作者要求能做的工程一次做完，不降品質；暫不安裝中間版。最新3635雙CI及私人留言橋接、canonical家庭衍生generation已完成離線實作，尚未取得真實雲端。繼續W5/W6獨立證據及真實準備、quota/scheduler target miss、W7歷史工程件處置；家庭02–13的13個早期來源另做逐段/版本核對，不自動改01。所有剩餘可離線處理者先做，需owner OAuth/部署/舊writer停機等才停止於真實授權邊界；不以mock當驗收、不安裝中間版。
 
 ### 最新整批工程：私人AI控制橋、canonical家庭代際及全文稽核
