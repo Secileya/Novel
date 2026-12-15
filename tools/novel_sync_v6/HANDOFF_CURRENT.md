@@ -13,6 +13,17 @@
 
 **RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 最新完整驗證候選 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
 
+**唯一下一動作：** 依作者要求暫不安裝。W1 原地既有雙邊共同基線之同ID native D2G/G2D更新已接原交易／CAS／archive與release fence，3594完整CI通過；最新短時拓撲proof與mutation強制重驗待CI。繼續完成非雲端遠端橋接、容量與完整provider回歸、W5/W6可執行工程；不以隔離或mock當正式驗收，不自動mint grant，待工程齊備再一次停用原地部署。
+
+### 本批正式原地原件雙向更新候選（仍未啟用）
+- 上批單次升級兼容已完整CI [49538253908](https://github.com/Secileya/Novel/actions/runs/49538253908) 雙 success，3568整合、22 upgrade checks、22 package tests，source `5d320320672e439df9d737464be696cee16adc85`、code SHA256 `020820e6f688fdc7937e272ea1b7584383070782d787264377b1f2f91605de99`；owner helper精確備份/回退與W7 overlay再通過。作者暫不安裝。
+- 明確 sealed `scope.logicalWriteIndexPin` opt-in（不自動建立 grant），只許 current index、有共同baseline、原生Docs與既有regular Git兩邊的D2G_UPDATE/G2D_UPDATE；原index仍privateReadOnly。原件ID/actual parent/name、index/preview row、exact logical destination及alias/reservation重驗；未解reservation、缺baseline、create、conflict、family、rename/delete/parent move保持各自hold。scope及七閘門彼此獨立。
+- `workspace_dispatch_preview.js` admission、原 author PREPARED/PENDING/READBACK、baseline promotion；`workspace_decision_queue.js` 真實live reader同ID新version及race；`workspace_provider.js` GAS probe、原native archive/requiredRevisionId及GraphQL expectedHeadOid，無新mutation協定。兩方向合成journal測試：無release不送出、撤銷阻止、PENDING、父層變更拒絕、同ID精確讀回才進READBACK。完整CI [49539173326](https://github.com/Secileya/Novel/actions/runs/49539173326) 雙 job success，source `47a22e46284631862ab81c5d88e3faece0ccaf62`、3594（較3568新增26）、22 package tests、code SHA256 `8bb8ebfa8768b705d224b51b8f4be220e229cb1b0b68903e8d93363a8f155d11`。
+- 最新 `92e755b2e05694ab5ec470b3af4aa944c560addf`：鎖內單invocation至多15秒重用祖先/route proof，source metadata/version/ACL/目的alias absence每次驗、不cache bytes；實際transport送mutation前強制full proof，PENDING重入新proof。7 focused新測試已提交，完整CI待核實；尚需驗證實際容量與完整provider組合。
+- 官方 Apps Script API executable須同一標準Cloud project、覆蓋script scopes的OAuth、owner-only access（https://developers.google.com/apps-script/api/how-tos/execute）；可作未來遠端橋接方向，但非已有ChatGPT執行權。無新的外部部署或憑證要求。
+- 台帳 `ecef0e7379103621a4326992fad5036a36a65deb`；無實際小說、Drive、grant、部署、trigger變更。W4–W7及AI遠端實際執行仍待，完整原件歷史不以copy/可見修訂替代。
+
+### 前批下一動作（歷史）
 **唯一下一動作：** 作者最新要求先完成不依賴真實雲端的工程，暫不安裝。W1 正式原地 logical writer/原件保全及 mutation authority 優先，W2/W3、容量、W6 私人讀寫及遠端橋接並行；W7 精確 source overlay 已完成實際本地演練，最終重釘 main 不整分支 merge。既有 V6 同專案/Token/checkpoint 及三舊排程保持；待工程齊備再一次停用部署、真實驗收、受控遷移與啟用。
 
 ### 本批發布整合及單次原地升級兼容（作者暫不安裝）
