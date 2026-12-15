@@ -6,6 +6,149 @@
 // Reconstruct the immutable preview plan from its private journal. No
 // Script Property stores a file list. An incomplete or revoked index cannot
 // silently disappear and turn a known original into a Git-to-Drive create.
+// Legacy route discovery is evidence gathering, never a publication grant.
+// Exact old path hints are distinct from reviewed source associations.
+function v6WorkspaceLegacyAssociationPath(p,folder=false){
+ const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","衍生閱讀","核驗清冊","同步維護原件"].map(x=>x.normalize("NFC").toLowerCase()));
+ return typeof p==="string"&&p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=(folder?2:3)&&p.split("/").every(x=>x&&x.length<=255&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\\\x00-\x1f\x7f]/.test(x)&&!reserved.has(x.normalize("NFC").toLowerCase())&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x));
+}
+function v6WorkspaceLegacyAssociationHints(state,controls={mappings:{},roots:[]}){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x),record=x=>!!x&&typeof x==="object"&&!Array.isArray(x),map=(s,k)=>{if(!record(s[k])||Object.keys(s[k]).length>100000)throw Error("LEGACY_ASSOCIATION_MAP");return Object.entries(s[k]);},rows=new Map();
+ if(!record(state)||state.schema!==1||state.repo!=="Secileya/Novel"||!record(controls.mappings)||!Array.isArray(controls.roots))throw Error("LEGACY_ASSOCIATION_STATE");
+ const row=k=>{if(!id(k))throw Error("LEGACY_ASSOCIATION_ID");if(!rows.has(k))rows.set(k,{sourceId:k,hints:[],reviewed:[],flags:[]});return rows.get(k);};
+ const flag=(x,f)=>{if(!x.flags.includes(f))x.flags.push(f);};
+ function hint(k,p,kind){const x=row(k);if(!v6WorkspaceLegacyAssociationPath(p)){if(typeof p==="string"&&p)flag(x,"OUTSIDE_OR_RESERVED_PATH");return;}if(!x.hints.some(y=>y.path===p&&y.kind===kind))x.hints.push({path:p,kind});}
+ function route(k,m,kind){
+  if(!record(m))throw Error("LEGACY_ASSOCIATION_ROUTE");
+  const x=row(k);hint(k,m.path,kind);
+  if(m.archiveOnly||m.inboxId||m.allowMain===false){flag(x,"LEGACY_ARCHIVE_OR_INTAKE");return;}
+  if(m.reviewed!==true||typeof m.purpose!=="string"||!m.purpose.trim()||!v6WorkspaceLegacyAssociationPath(m.path)||m.managedParent!==undefined&&!id(m.managedParent)){flag(x,"UNREVIEWED_OR_UNSAFE_ROUTE");return;}
+  x.reviewed.push({path:m.path,kind,parentId:m.managedParent||null,exportMime:m.export||null});
+ }
+ for(const [p,m] of map(state,"files")){if(!record(m)||!id(m.id))throw Error("LEGACY_ASSOCIATION_FILE");hint(m.id,p,"FILE_MAPPING");}
+ for(const [k,w] of map(state,"watch")){
+  if(!record(w))throw Error("LEGACY_ASSOCIATION_WATCH");const x=row(k);hint(k,w.path,"WATCH");
+  if(w.retired)flag(x,"RETIRED_SOURCE");if(w.aliasOnly)flag(x,"ALIAS_ONLY");if(w.missing)flag(x,"PREVIOUSLY_MISSING");
+  if(w.dirty||w.heldSha||w.unbaselined||w.lastStagedSha&&w.lastReview?.main!==true)flag(x,"LEGACY_UNRESOLVED_VERSION");
+  if(w.nativeExport)flag(x,"NATIVE_EXPORT_WATCH");
+ }
+ for(const [k,m] of map(state,"routes"))route(k,m,"STATE_REVIEWED_ROUTE");
+ for(const [k,m] of map(state,"candidates")){
+  if(!record(m)||m.id!==undefined&&m.id!==k)throw Error("LEGACY_ASSOCIATION_CANDIDATE");
+  const x=row(k);hint(k,m.path,"CANDIDATE_PATH_HINT");if(m.mime==="application/vnd.google-apps.document")flag(x,"NATIVE_CANDIDATE");
+  // logicalPath is discovery-relative, not a Git path. archivePath and
+  // formatMatch describe past preservation/equality, never source routing.
+  if(m.archivePath||m.archiveProof||m.archiveAttempt||m.formatMatch)flag(x,"HISTORICAL_PRESERVATION_HINT");
+  if(m.awaitingReadback||m.archiveAttempt)flag(x,"LEGACY_UNRESOLVED_VERSION");
+ }
+ for(const [k,v] of map(state,"reversePending")){if(v!==true)throw Error("LEGACY_ASSOCIATION_PENDING");flag(row(k),"LEGACY_PENDING");}
+ for(const [k,m] of map(controls,"mappings"))route(k,m,"PROPERTY_REVIEWED_MAPPING");
+ return [...rows.values()].map(x=>({...x,hints:x.hints.sort((a,b)=>a.path.localeCompare(b.path)||a.kind.localeCompare(b.kind)),reviewed:x.reviewed.sort((a,b)=>a.path.localeCompare(b.path)||a.kind.localeCompare(b.kind)),flags:x.flags.sort()})).sort((a,b)=>a.sourceId.localeCompare(b.sourceId));
+}
+
+// These two property strings must come from an actual observed legacy
+// project. A backup source literal or discovery.routeByFolder is not proof.
+function v6WorkspaceLegacyAssociationControls(S,io,principal,properties){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),keys=["NOVEL_REVERSE_MAPPINGS","NOVEL_REVERSE_ROOTS"],fields=["v3ReverseMappingsSha256","v3ReverseRootsSha256"],now=io.now();
+ if(!principal||!properties||C(Object.keys(properties).sort())!==C(keys.slice().sort())||principal.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||principal.coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY"||!H(principal.seal)||!Number.isSafeInteger(principal.observedAt)||principal.observedAt>now||now-principal.observedAt>120000||io.current()!==true)return null;
+ const b={...principal};for(const k of ["seal","coverage","pendingPreservation","releaseAuthorized"])delete b[k];
+ if(io.digest(C(b))!==principal.seal)return null;
+ for(let i=0;i<keys.length;i++){
+  const v=properties[keys[i]],h=principal.legacyControls?.[fields[i]];
+  if(!Object.prototype.hasOwnProperty.call(principal.legacyControls||{},fields[i])||v!==null&&(typeof v!=="string"||v.length>500000)||h!==(v===null?null:io.digest(C([keys[i],v]))))return null;
+ }
+ const mappings=JSON.parse(properties[keys[0]]||"{}"),roots=JSON.parse(properties[keys[1]]||"[]"),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x);
+ if(!mappings||Array.isArray(mappings)||typeof mappings!=="object"||Object.keys(mappings).length>100000||!Array.isArray(roots)||roots.length>10000||new Set(roots.map(x=>x?.folderId)).size!==roots.length||roots.some(x=>!x||!id(x.folderId)||x.reviewed!==true||typeof x.purpose!=="string"||!x.purpose.trim()||typeof x.prefix!=="string"||!v6WorkspaceLegacyAssociationPath(x.prefix.replace(/\/$/,""),true)))return null;
+ return io.current()===true?{mappings,roots,principalSeal:principal.seal,propertiesSha256:io.digest(C(properties))}:null;
+}
+
+// Join a complete private user inventory and a completed coverage snapshot.
+// This is metadata-only: no file/export download, no basename guessing, no
+// public writes. Held rows retain every plausible path for later reservation
+// review, not just the eventual unique preview entries.
+function v6WorkspaceBuildLegacyAssociationProposal(S,io,state,controls,snapshot,census,coverage,policy){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x),norm=x=>x.normalize("NFC").toLowerCase(),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",out=reason=>({status:"LEGACY_ASSOCIATION_HOLD",reason,publicationAuthorized:false,sourceWrites:0,releaseAuthorized:false});
+ const L=snapshot?.ledger,rows=L?.rows,root=snapshot?.binding?.rootId,workspace=policy?.workspaceId,writeRoot=policy?.writeRootId,ex=new Set(policy?.excludedIds||[]);
+ if(!rows||L.scope!=="user"||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||snapshot.observed?.inventoryRevision!==L.revision||snapshot.observed?.epoch!==L.epoch||![root,workspace,writeRoot].every(id)||new Set([root,workspace,writeRoot]).size!==3||!controls||!H(controls.principalSeal)||!H(controls.propertiesSha256)||!H(coverage?.pin)||!H(coverage?.censusSha256)||!Array.isArray(census?.objects)||coverage.censusSha256!==io.digest(C(census))||!coverage.rows||io.current()!==true)return out("ASSOCIATION_INPUT_PINS_REQUIRED");
+ const live=m=>m?.epoch===L.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(m.status),owner=m=>m?.originMeta?.ownedByMe===true&&m.originMeta.shared===false&&m.originMeta.trashed===false&&!m.driveId,one=m=>Array.isArray(m?.parents)&&m.parents.length===1&&id(m.parents[0]),artifact=m=>ex.has(m.id)||Object.keys(m.originMeta?.tags||{}).some(k=>/^novelV[56]/.test(k)),safeName=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x);
+ const kids=new Map();
+ for(const [k,m] of Object.entries(rows)){
+  if(!id(k)||m?.id!==k||!Array.isArray(m.parents)||m.parents.some(p=>!id(p)))return out("ASSOCIATION_INVENTORY_ROW_REVIEW");
+  for(const p of m.parents){if(!kids.has(p))kids.set(p,[]);kids.get(p).push(m);}
+ }
+ const matches=(p,name)=>(kids.get(p)||[]).filter(m=>live(m)&&typeof m.name==="string"&&norm(m.name)===norm(name));
+ const folder=(m,parent,name)=>live(m)&&owner(m)&&one(m)&&m.parents[0]===parent&&m.name===name&&m.mime===F&&!artifact(m);
+ function exactFolder(parent,name,k){const a=matches(parent,name);return a.length===1&&a[0].id===k&&folder(a[0],parent,name);}
+ if(!exactFolder(root,"Novel_小說工作區",workspace)||!exactFolder(workspace,"小說",writeRoot))return out("ASSOCIATION_WORKSPACE_ROOT_UNPROVEN");
+ const destFolders=new Map([["小說",writeRoot]]),stack=[["小說",writeRoot,0]],seen=new Set([writeRoot]),physical=new Map();
+ while(stack.length){
+  const [p,k,depth]=stack.pop(),groups=new Map();
+  if(depth>64)return out("ASSOCIATION_DESTINATION_DEPTH");
+  for(const m of kids.get(k)||[]){if(!live(m)||!safeName(m.name))continue;const key=norm(m.name),g=groups.get(key)||[];g.push(m);groups.set(key,g);}
+  for(const g of groups.values())for(const m of g){
+   const q=p+"/"+m.name,kn=norm(q),a=physical.get(kn)||[];a.push(m.id);physical.set(kn,a);
+   if(m.mime===F&&g.length===1&&folder(m,k,m.name)&&v6WorkspaceLegacyAssociationPath(q,true)&&!seen.has(m.id)){seen.add(m.id);destFolders.set(q,m.id);stack.push([q,m.id,depth+1]);}
+  }
+ }
+ const rootRoutes=new Map(controls.roots.map(r=>[r.folderId,r])),allowedParents=new Set(policy.sourceParentIds||[]),objects=new Map(census.objects.map((x,i)=>[x.id,{item:x,index:i}]));
+ if(objects.size!==census.objects.length)return out("ASSOCIATION_CENSUS_DUPLICATE");
+ const hints=new Map(v6WorkspaceLegacyAssociationHints(state,controls).map(x=>[x.sourceId,x]));
+ const nativeIds=new Set(Object.values(rows).filter(m=>m.mime===D&&live(m)).map(m=>m.id));
+ // Also retain tracked but inaccessible native candidates/reviewed exports.
+ for(const h of hints.values())if(h.flags.includes("NATIVE_CANDIDATE")||h.flags.includes("NATIVE_EXPORT_WATCH")||h.reviewed.some(r=>["text/plain","text/markdown"].includes(r.exportMime)))nativeIds.add(h.sourceId);
+ const ancestorCache=new Map();
+ function ancestry(parent){
+  if(ancestorCache.has(parent))return ancestorCache.get(parent);
+  let at=parent,chain=[],visited=new Set();
+  while(at!==root){
+   const m=rows[at];
+   if(!m||visited.has(at)||chain.length>=64||!live(m)||!owner(m)||!one(m)||m.mime!==F||artifact(m)||!safeName(m.name)){ancestorCache.set(parent,null);return null;}
+   visited.add(at);chain.push(m);at=m.parents[0];
+  }
+  ancestorCache.set(parent,chain);return chain;
+ }
+ function rooted(m,chain){
+  if(!chain)return [];
+  const out=[];
+  for(let i=0;i<chain.length;i++){
+   const r=rootRoutes.get(chain[i].id);if(!r||r.nativeText!==true||r.purpose==="New original in an existing managed Git-relative folder")continue;
+   const p=r.prefix.replace(/\/$/,"")+"/"+[...chain.slice(0,i).reverse().map(x=>x.name),m.name.endsWith(".txt")?m.name:m.name+".txt"].join("/");
+   if(v6WorkspaceLegacyAssociationPath(p))out.push({path:p,kind:"PROPERTY_REVIEWED_ROOT",parentId:m.parents[0],exportMime:"text/plain"});
+  }return out;
+ }
+ const result=[],owners=new Map(),aliases=p=>[...new Set([p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,p.endsWith(".md")?".txt":".md")].map(norm))];
+ for(const k of [...nativeIds].sort()){
+  const m=rows[k],h=hints.get(k)||{sourceId:k,hints:[],reviewed:[],flags:[]},chain=one(m)?ancestry(m.parents[0]):null,reviewed=[...h.reviewed,...(m&&safeName(m.name)?rooted(m,chain):[])],paths=[...new Set([...h.hints.map(x=>x.path),...reviewed.map(x=>x.path)].filter(p=>/\.(md|txt)$/.test(p)))].sort();
+  let status="ASSOCIATION_READY_PRIVATE_PREVIEW",entry=null;
+  const reviewPaths=[...new Set(reviewed.map(x=>x.path))],p=reviewPaths.length===1?reviewPaths[0]:null;
+  if(!m||!live(m)||!owner(m)||!one(m)||m.mime!==D||!chain||!safeName(m.name)||!(/^[0-9]{1,40}$/).test(m.version||""))status="ORIGINAL_ACCESS_OR_ANCESTRY_REVIEW";
+  else if(artifact(m)||h.flags.includes("RETIRED_SOURCE")||h.flags.includes("ALIAS_ONLY")||h.flags.includes("LEGACY_ARCHIVE_OR_INTAKE"))status="NONCURRENT_OR_ARTIFACT_REVIEW";
+  else if(reviewPaths.length!==1||paths.length!==1)status=reviewPaths.length>1||paths.length>1?"MULTIPLE_PATHS_REVIEW":"UNMAPPED_NATIVE_ORIGINAL_REVIEW";
+  else if(reviewed.some(x=>x.parentId&&x.parentId!==m.parents[0]||x.exportMime&&x.exportMime!==(p.endsWith(".txt")?"text/plain":"text/markdown")))status="LEGACY_ROUTE_PARENT_OR_PROFILE_REVIEW";
+  else{
+   const ext=p.endsWith(".txt")?"txt":"md",leaf=m.name.endsWith("."+ext)?m.name:m.name+"."+ext,parent=destFolders.get(p.slice(0,p.lastIndexOf("/"))),c=objects.get(k),v=c&&coverage.rows[k];
+   if(leaf!==p.split("/").pop()||/\.(md|txt)$/i.test(m.name)&&!m.name.endsWith("."+ext)||policy.nativeBindings?.[k]?.extension&&policy.nativeBindings[k].extension!==ext)status="DESTINATION_NAME_OR_PROFILE_REVIEW";
+   else if(!parent)status="DESTINATION_FOLDER_REVIEW";
+   else if(parent===m.parents[0])status="ALREADY_DIRECT_KEEP_ORIGINAL";
+   else if(aliases(p).some(a=>(physical.get(a)||[]).some(x=>x!==k)))status="DESTINATION_COLLISION_REVIEW";
+   else if(!allowedParents.has(m.parents[0]))status="SOURCE_PARENT_NOT_APPROVED_REVIEW";
+   else if(!c||!v||v.index!==c.index||v.itemPin!==io.digest(C(c.item))||v.classification!=="NATIVE_ARCHIVE_SNAPSHOT_KEEP_ORIGINAL_ID"||v.sourceVersion!==m.version||v.originalIdMustRemain!==true||v.originalHistoryVerified!==false)status="COVERAGE_OR_VERSION_REVIEW";
+   else entry={sourceId:k,sourceParentId:m.parents[0],destinationParentId:parent,relativePath:p,coverageRowSha256:io.digest(C(v))};
+  }
+  // Exclude known retired/derived copies from current-path competition, but
+  // keep their complete evidence in the private result for explicit review.
+  const reserve=status!=="NONCURRENT_OR_ARTIFACT_REVIEW";
+  if(reserve)for(const p of paths)for(const a of aliases(p)){if(!owners.has(a))owners.set(a,new Set());owners.get(a).add(k);}
+  result.push({sourceId:k,status,paths,flags:h.flags,reviewed,entry,reservationRequired:reserve&&paths.length>0});
+ }
+ for(const r of result)if(r.entry&&aliases(r.entry.relativePath).some(k=>owners.get(k)?.size>1)){r.entry=null;r.status="MULTIPLE_ORIGINALS_FOR_PATH_REVIEW";}
+ const entries=result.filter(r=>r.entry).map(r=>r.entry),counts={};
+ for(const r of result)counts[r.status]=(counts[r.status]||0)+1;
+ const draft={schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:false,workspaceRootId:writeRoot,coveragePin:coverage.pin,entries};
+ if(io.current()!==true)return out("ASSOCIATION_INPUT_CHANGED");
+ return {status:"LEGACY_ASSOCIATION_PRIVATE_PROPOSAL",inventoryRevision:L.revision,inventoryEpoch:L.epoch,coveragePin:coverage.pin,principalSeal:controls.principalSeal,propertiesSha256:controls.propertiesSha256,counts,rows:result,draft,approvalBodySha256:io.digest(C({...draft,ownerApproved:true})),publicationAuthorized:false,sourceWrites:0,releaseAuthorized:false};
+}
+
 function v6WorkspaceLogicalIndex(S,io,grant,rawGrant,nativeGrant,policy,writer){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=reason=>({status:"HOLD",reason,publicationAuthorized:false,writes:[]});
  const scope="v6_native_relocation_plan_"+(grant?.planSeal||"");
