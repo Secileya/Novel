@@ -317,15 +317,30 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  * checkpoint; author recovery and derived work cannot be starved by a
  * stalled metadata substage. No legacy MIRROR/DRIVE/auto02 lane is present.
  */
+// Logical local allowance, not a claim about Google's rolling quotas.
+ // Reserve the entire six-minute Apps Script execution ceiling plus overhead
+ // before any external observation. Interrupted attempts remain charged.
+ const V6_UNIFIED_RESERVE_MS=365000,V6_UNIFIED_DAILY_MS=3600000;
+ function v6UnifiedPacedAllowance(elapsed){
+  if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>=86400000)throw Error("UNIFIED_RUNTIME_DAY_CLOCK");
+  return Math.min(V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS+Math.floor(elapsed*(V6_UNIFIED_DAILY_MS-V6_UNIFIED_RESERVE_MS)/86400000));
+ }
 function runV6UnifiedWorkspaceWheel(S,io){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),wheel=["AUTHOR","METADATA","AUTHOR","FOLDER","METADATA","READING","AUTHOR","METADATA","EXCEPTION","READING"],out=(status,x={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,...x}),pin=io.pin(),now=io.now();
- if(!H(pin)||!Number.isSafeInteger(now)||now<0)return out("UNIFIED_RUNTIME_INPUT_REVIEW");
+ if(!H(pin)||!Number.isSafeInteger(now)||now<0||typeof io.day!=="function"||typeof io.dayElapsedMs!=="function")return out("UNIFIED_RUNTIME_INPUT_REVIEW");
+ const day=io.day(now),elapsed=io.dayElapsedMs(now);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>=86400000)return out("UNIFIED_RUNTIME_DAY_CLOCK_REVIEW");
  const selected=io.atomic(()=>{
   if(!io.current(pin))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   let s=io.read();
-  if(s&&(s.schema!==1||s.pin!==pin||!Number.isSafeInteger(s.turn)||s.turn<0||s.turn>=Number.MAX_SAFE_INTEGER||!s.retry||Object.keys(s.retry).some(k=>!wheel.includes(k)||!Number.isSafeInteger(s.retry[k])||s.retry[k]<0)||s.lease&&(!id(s.lease.id)||!wheel.includes(s.lease.lane)||!Number.isSafeInteger(s.lease.until)||s.lease.until<0)))return out("UNIFIED_RUNTIME_STATE_REVIEW");
+  if(s&&(s.schema!==2||s.pin!==pin||!Number.isSafeInteger(s.turn)||s.turn<0||s.turn>=Number.MAX_SAFE_INTEGER||!s.retry||Object.keys(s.retry).some(k=>!wheel.includes(k)||!Number.isSafeInteger(s.retry[k])||s.retry[k]<0)||s.lease&&(!id(s.lease.id)||!wheel.includes(s.lease.lane)||!Number.isSafeInteger(s.lease.until)||s.lease.until<0)))return out("UNIFIED_RUNTIME_STATE_REVIEW");
   if(s?.lease&&s.lease.until>now)return out("UNIFIED_RUNTIME_BUSY");
-  if(!s)s={schema:1,pin,turn:0,retry:{},lease:null};
+  if(s&&(!s.allowance||!/^\d{4}-\d{2}-\d{2}$/.test(s.allowance.day)||!Number.isSafeInteger(s.allowance.chargedMs)||s.allowance.chargedMs<0||!Number.isSafeInteger(s.allowance.lastAt)||s.allowance.lastAt>now||s.allowance.day>day||typeof s.allowance.overrun!=="boolean"))return out("UNIFIED_RUNTIME_ALLOWANCE_REVIEW");
+  if(!s)s={schema:2,pin,turn:0,retry:{},lease:null,allowance:{day,chargedMs:0,lastAt:now,overrun:false}};
+  if(s.allowance.overrun)return out("UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW");
+  const allowance=s.allowance.day===day?s.allowance:{day,chargedMs:s.lease?V6_UNIFIED_RESERVE_MS:0,lastAt:now,overrun:false};
+  if(allowance.chargedMs+V6_UNIFIED_RESERVE_MS>V6_UNIFIED_DAILY_MS)return out("UNIFIED_RUNTIME_DAILY_ALLOWANCE",{chargedMs:allowance.chargedMs});
+  if(allowance.chargedMs+V6_UNIFIED_RESERVE_MS>v6UnifiedPacedAllowance(elapsed))return out("UNIFIED_RUNTIME_PACED_ALLOWANCE",{chargedMs:allowance.chargedMs});
   // Never discard an interrupted operation or its journal; move the wheel
   // past its previous claim, and let that lane reconcile on its next turn.
   const due=Array.from({length:wheel.length},(_,n)=>({lane:wheel[(s.turn+n)%wheel.length],skip:n})).find(x=>(s.retry[x.lane]||0)<=now);
@@ -334,7 +349,7 @@ function runV6UnifiedWorkspaceWheel(S,io){
   const token=io.uuid();if(!id(token))throw Error("UNIFIED_RUNTIME_LEASE");
   if(!io.current(pin))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   if(s.turn+due.skip+1>=Number.MAX_SAFE_INTEGER)return out("UNIFIED_RUNTIME_STATE_REVIEW");
-  const next={...s,turn:s.turn+due.skip+1,lease:{id:token,lane:due.lane,until:now+600000}};
+  const next={...s,allowance:{...allowance,chargedMs:allowance.chargedMs+V6_UNIFIED_RESERVE_MS,lastAt:now},turn:s.turn+due.skip+1,lease:{id:token,lane:due.lane,until:now+600000}};
   io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_CLAIM_READBACK");
   return {claim:next};
  });
@@ -346,9 +361,15 @@ function runV6UnifiedWorkspaceWheel(S,io){
  const status=typeof result?.status==="string"&&/^[A-Z][A-Z0-9_]{0,99}$/.test(result.status)?result.status:"UNIFIED_RUNTIME_CHILD_REVIEW";
  return io.atomic(()=>{
   const s=io.read();if(C(s)!==C(claim))return out("UNIFIED_RUNTIME_LEASE_CHANGED");
-  const now=io.now(),retry=Number(result?.retryAt)||0,wait=Number.isSafeInteger(retry)&&retry>now?retry:/DEFERRED|BUSY|REVIEW|REQUIRED|COOLDOWN/.test(status)?now+60000:0;
-  const next={...s,retry:{...s.retry,[lane]:wait},lease:null};io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_SETTLE_READBACK");
-  return out(io.current(pin)?"UNIFIED_RUNTIME_STEP_RECORDED":"UNIFIED_RUNTIME_RELEASE_CHANGED",{lane,childStatus:status,retryAt:wait});
+  const ended=io.now(),endDay=io.day(ended),retry=Number(result?.retryAt)||0;
+  if(!Number.isSafeInteger(ended)||ended<now||!/^\d{4}-\d{2}-\d{2}$/.test(endDay)||endDay<day)return out("UNIFIED_RUNTIME_DAY_CLOCK_REVIEW"); // retain full claim
+  const wait=Number.isSafeInteger(retry)&&retry>ended?retry:/DEFERRED|BUSY|REVIEW|REQUIRED|COOLDOWN/.test(status)?ended+60000:0;
+  const durationMs=ended-now,charged=Math.max(10000,durationMs+5000),overrun=charged>V6_UNIFIED_RESERVE_MS;
+  // If a run crosses midnight charge the entire completed cost to the new
+  // day conservatively. Previous-day reservation was already enforced.
+  const cost=endDay===day?s.allowance.chargedMs-V6_UNIFIED_RESERVE_MS+charged:charged;
+  const next={...s,allowance:{day:endDay,chargedMs:cost,lastAt:ended,overrun},retry:{...s.retry,[lane]:wait},lease:null};io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_SETTLE_READBACK");
+  return out(overrun?"UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW":io.current(pin)?"UNIFIED_RUNTIME_STEP_RECORDED":"UNIFIED_RUNTIME_RELEASE_CHANGED",{lane,childStatus:status,retryAt:wait,durationMs,chargedMs:cost,allowanceMs:V6_UNIFIED_DAILY_MS});
  });
 }
 /* Internal candidate: requires an externally established release observer.
@@ -365,16 +386,15 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:release.binding,workspaceRoot:root},readGrant)||!v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:x=>controlCurrent()&&x.writerId===writer},{binding:release.binding,policyPin:release.policyPin,workspaceRoot:root},grant)||release.scopeSeal!==grant.seal||release.workspaceRootId!==root.writeRootId)return out("UNIFIED_RUNTIME_SCOPE_REQUIRED");
  const retry="NOVEL_V6_UNIFIED_RUNTIME_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
- let held=false,claimActive=false;
+ let held=false,claimActive=false,claimCurrent=()=>true;
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("UNIFIED_RUNTIME_BUSY");held=true;try{return fn();}finally{held=false;l.releaseLock();}};
  const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:"Secileya/Novel",ref:"main",writerId:writer,binding:release.binding,policyPin:release.policyPin,rootId:root.writeRootId,workspaceRoot:root,journalFolderId:t.journalFolderId,versions:{scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)},excludedIds:v6RuntimeExcludedIds(cfg.bindings,inv,p)};
- const authority=(isHeld=()=>held)=>novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:()=>controlCurrent()&&(!claimActive||runtime.current())});
+ const authority=(isHeld=()=>held)=>novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:()=>controlCurrent()&&claimCurrent()&&(!claimActive||runtime.current())});
  runtime.excludedIds=b.excludedIds;
  // Independently verify every gate and live writer state before claiming
  // any work. Child mutations recheck the same release independently.
  const probe={writerId:writer,binding:b.binding,policyPin:b.policyPin,scopeSeal:grant.seal};
- if(!atomic(()=>v6WorkspaceAuthorReleaseCurrent(S,authority(),probe)))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
- const verifiedAt=Date.now();runtime.releaseLeaseCurrent=()=>controlCurrent()&&Date.now()-verifiedAt<=120000;
+ let verifiedAt=null;runtime.releaseLeaseCurrent=()=>verifiedAt!==null&&controlCurrent()&&claimCurrent()&&Date.now()>=verifiedAt&&Date.now()-verifiedAt<=120000;
  runtime.releaseForFolder=isHeld=>runtime.releaseLeaseCurrent()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe);
  runtime.releaseForReading=isHeld=>runtime.current()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe)&&runtime.current();
  runtime.current=runtime.releaseLeaseCurrent;
@@ -398,8 +418,15 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   throw Error("UNIFIED_RUNTIME_METADATA_STAGE");
  }
  function step(lane,claim){
-  if(!runtime.releaseLeaseCurrent()||C(read(key))!==C(claim))return out("UNIFIED_RUNTIME_RELEASE_CHANGED");
-  runtime.current=()=>runtime.releaseLeaseCurrent()&&C(read(key))===C(claim);claimActive=true;
+  claimCurrent=()=>C(read(key))===C(claim);
+  if(!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_CHANGED");
+  // The independent seven-gate probe is itself provider work. Perform it
+  // only after durable elapsed reservation and include it in the same budget.
+  novelV5ActiveBudget_=budget;
+  let approved=false;
+  try{approved=atomic(()=>v6WorkspaceAuthorReleaseCurrent(S,authority(),probe));}finally{novelV5ActiveBudget_=null;}
+  if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
+  verifiedAt=Date.now();runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
   if(lane==="METADATA")return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep});
   if(lane==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
   if(lane==="AUTHOR")return atomic(()=>{
@@ -412,13 +439,13 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   }
   return out("UNIFIED_RUNTIME_UNKNOWN_LANE");
  }
- try{return runV6UnifiedWorkspaceWheel(S,{pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),atomic,read:()=>read(key),write:s=>write(key,s),reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},step});}
+ try{return runV6UnifiedWorkspaceWheel(S,{pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),atomic,read:()=>read(key),write:s=>write(key,s),reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},step});}
  catch(e){return out(e?.v5Deferred?"UNIFIED_RUNTIME_BUDGET_DEFERRED":"UNIFIED_RUNTIME_REVIEW");}
 }
 function testV6UnifiedWorkspaceWheel(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),clone=x=>JSON.parse(JSON.stringify(x));
  let disk=null,now=1000,seq=0,active=true,locked=false,capacity=true,events=[],result=null;
- const io={pin:()=>H,now:()=>now,uuid:()=>"lease"+(++seq),current:k=>active&&k===H,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(disk),write:x=>{if(!locked)throw Error("outside lock");disk=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("outer lock held");events.push(k);return result||{status:"STEP_OK"};}},step=()=>runV6UnifiedWorkspaceWheel(S,io);
+ const io={pin:()=>H,now:()=>now,day:()=>"2026-12-15",dayElapsedMs:()=>43200000,uuid:()=>"lease"+(++seq),current:k=>active&&k===H,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(disk),write:x=>{if(!locked)throw Error("outside lock");disk=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("outer lock held");events.push(k);return result||{status:"STEP_OK"};}},step=()=>runV6UnifiedWorkspaceWheel(S,io);
  active=false;ok("no release means no work claim",step().status==="UNIFIED_RUNTIME_RELEASE_REQUIRED"&&!disk);active=true;
  capacity=false;ok("budget refusal not charged as work",step().status==="UNIFIED_RUNTIME_BUDGET_DEFERRED"&&!disk);capacity=true;
  ok("first tick processes author lane",step().lane==="AUTHOR"&&events.length===1&&!disk.lease);
@@ -431,5 +458,18 @@ function testV6UnifiedWorkspaceWheel(S){
  now+=2;ok("expired lease advances without repeating old claim",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&!disk.lease&&events.length===before+1);
  const p=disk.pin;disk.pin="b".repeat(64);ok("changed release requires explicit cursor review",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.pin=p;
  io.step=k=>{active=false;return {status:"STEP_OK"};};ok("revocation settles lease but cannot claim success",step().status==="UNIFIED_RUNTIME_RELEASE_CHANGED"&&!disk.lease);
+ active=true;io.step=()=>{events.push("charged");now+=20000;return {status:"STEP_OK"};};
+ const beforeCost=disk.allowance.chargedMs;ok("elapsed cost includes whole child and settles reserve",step().durationMs===20000&&disk.allowance.chargedMs===beforeCost+25000);
+ disk.allowance.chargedMs=V6_UNIFIED_DAILY_MS-V6_UNIFIED_RESERVE_MS+1;
+ const visits=events.length;ok("daily cap stops before provider observation",step().status==="UNIFIED_RUNTIME_DAILY_ALLOWANCE"&&events.length===visits);
+ disk.allowance.chargedMs=20000;io.dayElapsedMs=()=>0;
+ ok("paced cap stops before provider observation",step().status==="UNIFIED_RUNTIME_PACED_ALLOWANCE"&&events.length===visits);
+ io.dayElapsedMs=()=>43200000;io.day=()=>"2026-12-16";
+ ok("new day resets completed previous allowance",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&disk.allowance.day==="2026-12-16"&&disk.allowance.chargedMs===25000);
+ disk.lease={id:"crashed",lane:"AUTHOR",until:now-1};io.day=()=>"2026-12-17";
+ ok("cross-day interrupted lease conservatively retained",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&disk.allowance.chargedMs===V6_UNIFIED_RESERVE_MS+25000);
+ io.day=()=>"2026-12-16";ok("clock day regression held",step().status==="UNIFIED_RUNTIME_ALLOWANCE_REVIEW");
+ io.day=()=>"2026-12-17";disk.schema=1;ok("old unaccounted wheel not silently reset",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.schema=2;
+ io.step=()=>{now+=V6_UNIFIED_RESERVE_MS;return {status:"STEP_OK"};};ok("overrun persists review rather than undercharging",step().status==="UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW"&&disk.allowance.overrun&&step().status==="UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW");
  return out;
 }
