@@ -67,7 +67,7 @@ if(args.length){
  '工具只接受本機授權的 Apps Script API token；不在聊天或 GitHub 中提供 token。OAuth 授權及線上操作尚未驗證。',
  '初次獨立部署須使用完整三份程式、manifest 與現行核定私人 carrier。import.json 僅供 Apps Script API 使用，不是網頁匯入功能。',
  'W4 owner 編輯器入口：novelV6WorkspaceOwnerW4Step。只在專用、暫停、無 trigger 的 V6 專案中執行；NOVEL_V6_GITHUB_TOKEN 須由作者在 Script Properties 私下設定，GitHub 權限須足以對該庫建立／更新隔離 validation ref。僅允許合成內容；不寫 main 或作者小說。請勿貼 token 給 AI。',
- '每次執行最多推進一個有界 scenario step（初始化重用既有批次），同一入口可續跑。執行紀錄只輸出安全狀態；若遇 REVIEW、UNCERTAIN 或服務限額，停下診斷，禁止清除 checkpoint 或盲重試。全部八項 scenario 完成仍須獨立核驗私有收據及 W4 其他必要條件；不會自動通過 W4、遷移或啟用正式同步。',
+ '每次執行最多推進一個有界 scenario step（初始化重用既有批次），同一入口可續跑。執行紀錄只輸出安全狀態；若遇 REVIEW、UNCERTAIN 或服務限額，停下診斷，禁止清除 checkpoint 或盲重試。全部九項 scenario 完成仍須獨立核驗私有收據及 W4 其他必要條件；不會自動通過 W4、遷移或啟用正式同步。',
  'SHA256SUMS.txt 為寫入並重新讀回的最後完成標記；不能代替正式部署及真實雲端驗收。',
  '不含 token、私人配置、小說或 Drive 原件；不得要求在聊天中提供憑證。'
  ].join('\n')+'\n';

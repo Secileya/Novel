@@ -163,7 +163,7 @@ function safeRemoteResult(op,r){
  if(r?.done!==true||r.error||!x||!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||op==="STATUS"&&x.releaseAuthorized!==false||op==="W4_STEP"&&(x.productionWritesAuthorized!==false||x.activated!==false))return null;
  const out={status:x.status,liveW4Passed:false,releaseAuthorized:false};
  for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus"])if(word(x[k]))out[k]=x[k];
- for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out[k]=x[k];
+ for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out[k]=x[k];
  for(const k of ["cooldownActive","runtimeEnabled","scheduleApproved","publicWritesEnabled"])if(typeof x[k]==="boolean")out[k]=x[k];
  return out;
 }

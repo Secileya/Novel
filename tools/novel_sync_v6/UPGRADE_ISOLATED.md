@@ -17,7 +17,7 @@ node tools/novel_sync_v6/upgrade_isolated.cjs --apply <candidate-dir> <private-b
 node tools/novel_sync_v6/upgrade_isolated.cjs --rollback <candidate-dir> <private-backup-dir> --owner-confirms-paused-no-inflight-exclusive
 ```
 
---inspect 與 --plan 只 GET；--inspect 僅輸出本機 source/file-set/OwnerConsole SHA256，不輸出源碼或憑證。--plan：核對專案 ID、名稱、完整來源集合、舊源碼 pin、manifest 相容性；將完整原始來源及升級計畫寫入新建私人本機目錄並讀回。--apply 先核對備份與候選包的完整雜湊、兩次現行遠端讀回，再只 PUT 一次；失聯時先精確讀回，不自動重試或覆蓋第三種版本。回退只允許目前版本精確等於該計畫的新版本，不自動改動任何觸發器或 state。若返回 REVIEW/UNKNOWN/ADVANCED，保留資料並查明原因。操作後核對線上來源、安裝狀態、舊 checkpoint、配置、實際觸發器。新內建唯讀 novelV6WorkspaceOwnerStatus 顯示 layout、冷卻、初始化及 scenario cursor 安全摘要，無須保留舊手動診斷程式的活動副本。可在 Google Apps Script 編輯器由擁有者反覆執行同一個 novelV6WorkspaceOwnerW4Step 入口，使用合成資料、隔離 validation refs、持久續跑及安全狀態記錄。遇 REVIEW／UNCERTAIN 或 quota 停止診斷，不清除 checkpoint。八個 scenario 完成不自動判 W4 通過，仍需獨立收據與其他真實驗收；不自動切換正式服務。
+--inspect 與 --plan 只 GET；--inspect 僅輸出本機 source/file-set/OwnerConsole SHA256，不輸出源碼或憑證。--plan：核對專案 ID、名稱、完整來源集合、舊源碼 pin、manifest 相容性；將完整原始來源及升級計畫寫入新建私人本機目錄並讀回。--apply 先核對備份與候選包的完整雜湊、兩次現行遠端讀回，再只 PUT 一次；失聯時先精確讀回，不自動重試或覆蓋第三種版本。回退只允許目前版本精確等於該計畫的新版本，不自動改動任何觸發器或 state。若返回 REVIEW/UNKNOWN/ADVANCED，保留資料並查明原因。操作後核對線上來源、安裝狀態、舊 checkpoint、配置、實際觸發器。新內建唯讀 novelV6WorkspaceOwnerStatus 顯示 layout、冷卻、初始化及 scenario cursor 安全摘要，無須保留舊手動診斷程式的活動副本。可在 Google Apps Script 編輯器由擁有者反覆執行同一個 novelV6WorkspaceOwnerW4Step 入口，使用合成資料、隔離 validation refs、持久續跑及安全狀態記錄。遇 REVIEW／UNCERTAIN 或 quota 停止診斷，不清除 checkpoint。九個 scenario（原八項加統一literal queue witness）完成不自動判 W4 通過，仍需獨立收據與其他真實驗收；不自動切換正式服務。
 
 Google 官方 API: https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent ，https://developers.google.com/apps-script/api/reference/rest/v1/projects/getContent 。同一專案更新不是重裝，但真正的 OAuth、GAS 及回退結果仍需實測。
 ## 選用的私人遠端執行（程式已實作，尚未連線／部署）
@@ -50,3 +50,6 @@ node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve <private-scope-file
 5. 本機 worker 沒有運行就不會處理留言。STATUS、W4_STEP 的實際連線、權限及 receipt 仍須真實隔離驗收；不能以本機 mock 宣稱 ChatGPT 已可直接執行。工具不識別「這是哪一個 AI」而是依 owner 授權窗口及同一帳號留言控制，故不可將文件分享給他人；不同機器及直接編輯器仍須獨佔協調。
 
 官方 Drive comments.list/get 及 replies.create： https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/list 、https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/get 、https://developers.google.com/workspace/drive/api/reference/rest/v3/replies/create 。此路線避免外借高權限 OAuth token，仍需同一 owner 端有限執行窗口；不等於 ChatGPT 已有 Google Apps Script OAuth。
+
+## 統一引擎驗收分層（現行候選）
+原八項隔離測試使用舊synthetic exchange、固定原件及驗證ref；新增第九項 `UNIFIED_LITERAL_QUEUE`，在literal階段獨立跑現行統一decision queue（D2G create、共同基線、G2D/D2G update、兩次刷新、衝突與重跑）。來源來自實際隔離讀取，另存固定私有namespace，末次重開每個immutable manifest及row shard驗證摘要。舊actor仍負責隔離實際寫入；此項只驗新queue，不驗main-bound author transport、production release receipts、全域pair/inventory、正式wheel或其24階段完整耗時。`OTHER`/`QUEUE`為完成witness當次實測logical counters，不是全流程總耗時或配額。已有八項cursor保留；若舊literal已越過未記錄phase，第九項顯示COVERAGE_GAP，不回填假收據、不清除或重啟舊狀態。後續需補獨立新fixture及其餘統一實際隔離驗收。

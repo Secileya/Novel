@@ -218,7 +218,7 @@ function novelV6WorkspaceAcceptance(){
 function testV6WorkspaceAcceptance(S){
  const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},C=S.canonical,clone=x=>JSON.parse(JSON.stringify(x));
  const digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),db=b=>digest(v6StrictUtf8(b)),sha=x=>digest(C(x)).slice(0,40);
- function fixture(){
+ function fixture(withQueue=false){
   const F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",alpha=v6WorkspaceFixtureTexts()[1],sp={path:"小說/測試/V6-fixture-acceptance.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},layout=[{id:"fixture",name:"V6_WORKSPACE_FIXTURE_acceptance"},{id:"novels",name:"小說"},{id:"tests",name:"測試"}],fixtures=[{documentId:"doc",name:"V6-fixture-acceptance",...sp,origin:"SYNTHETIC_BOOTSTRAP_ONLY"}],b={repository:"Secileya/Novel",writerId:"writer",rootId:"fixture",ref:"validation/novel-v6-workspace-acceptance",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,fixtureSeal:digest(C({layout,fixtures}))},g={schema:2,ownerApproved:true,writerId:"writer",mode:b.mode,productionTarget:false,binding:b,layout,fixtures,fixtureDocumentIds:["doc"]},privateB={writerId:"writer",rootId:"root",folderId:"private",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:10000},cfg={writerId:"writer",isolated:true,enabled:false,publicWritesEnabled:false,bindings:{transfer:privateB}};
   const base={ownedByMe:true,shared:false,trashed:false},f={state:null,allowed:true,head:null,text:alpha,version:"1",revision:"r1",objects:new Map,heads:new Map,private:new Map,seq:0,held:false,gitWrites:0,docWrites:0,prep:new Map,loseGit:false,loseDoc:false,reserveFail:false,counts:{fetch:0,drive:0,blob:0},maxCounts:{fetch:0,drive:0,blob:0}};
   const meta={root:{...base,id:"root",name:"root",mime:F},fixture:{...base,...layout[0],parents:["root"],mime:F},novels:{...base,...layout[1],parents:["fixture"],mime:F},tests:{...base,...layout[2],parents:["novels"],mime:F},doc:{...base,id:"doc",name:fixtures[0].name,parents:["tests"],mime:DOC,canDownload:true,appProperties:{novelV6Writer:b.writerId,novelV6WorkspaceFixture:b.fixtureSeal}}};
@@ -238,7 +238,8 @@ function testV6WorkspaceAcceptance(S){
   const reader=createV6WorkspaceReadBridge({git,placement:{verifyReadParent:()=>fence.verify(sp).parentId,childrenByNames:(p,names)=>{const r=list(p);return {...r,items:r.items.filter(x=>names.includes(x.name))};}},privateIO:{meta:m,privateOwnerOnly:()=>count("fetch",()=>true),readSource:()=>count("fetch",()=>bytes(f.text))},digestBytes:db,maxBytes:4096,isDerived:()=>false});
   const readDrive=()=>fence.observation(sp,reader.drive(sp),"DRIVE"),readGit=()=>fence.observation(sp,reader.git(sp),"GIT"),key=digest(C([b.writerId,b.rootId,b.ref,sp.path,sp.profile]));
   const storage={digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,s)=>{const k="j"+(++f.seq);f.objects.set(k,s);return k;},get:k=>f.objects.get(k)};
-  const initial={documentId:"doc",initialVersion:"1",initialRevisionId:"r1",initialSha256:digest(alpha)};
+  const initial={documentId:"doc",initialVersion:"1",initialRevisionId:"r1",initialSha256:digest(alpha)},root={myDriveId:"root",workspaceId:"fixture",writeRootId:"novels"},pin=digest(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,"doc","tests"])),wio={binding:b,spec:sp,root,documentId:"doc",parentId:"tests",pin,rowKey:digest(C(["PATH",sp.path,null,null])),storage,digest,digestBytes:db,allowedDigest:fence.allowedDigest,current:()=>f.allowed,read:()=>clone(f.queueWitness||null),save:x=>{f.queueWitness=clone(x);},now:()=>1000,gitRoot:k=>commits.get(k)?.tree.sha,recheck:o=>f.allowed&&f.version===o.d.version&&f.head===o.g.commit};
+  f.queueSummary=()=>v6WorkspaceLiteralWitnessSummary(S,wio);
   function step(){
    f.counts={fetch:0,drive:0,blob:0};
    const journal=buildV6WorkspaceExchangeJournal(S,storage,b),observe=()=>({d:readDrive(),g:readGit(),row:journal.lock(()=>journal.get(key))}),scope=()=>f.allowed&&fence.verifySource(sp).documentId==="doc",currentDrive=o=>scope()&&o.id==="doc"&&o.version===f.version;
@@ -248,10 +249,11 @@ function testV6WorkspaceAcceptance(S){
    const engine=createV6WorkspaceProviderExchange(S,{admit:queue.admit,staged:true,verifyPreserved:preserve.verify,reserveDispatch:()=>{if(f.reserveFail)throw Error("budget");},gitWriter,docsWriter:{document:doc,batchUpdate,digestText:digest,digestBytes:db,currentDrive,checkIsolation:scope},journal,readDrive,readGit,nativePreservationWitness:witness,checkIsolation:scope,digestBytes:db,digestText:digest,preserveBoth:preserve.preserve},b);
    const runner=o=>v6WorkspaceFixtureExecutionStep({exchange:()=>engine.run(sp,b),counts:()=>f.counts,prepare:d=>{const k=d.version,i=f.prep.get(k)||0;if(i<3){f.prep.set(k,i+1);return {status:"WORKSPACE_FIXTURE_PREPARATION_STEP",task:["COPY","STRUCTURE","DOCX"][i]};}return {status:"WORKSPACE_FIXTURE_READY_TO_EXCHANGE"};}},o);
    const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:digest,digestBytes:db,encode:bytes,gitWriter,document:doc,batchUpdate,observe,valid:()=>f.allowed,reserve:()=>{if(f.reserveFail)throw Error("budget");}});
-   const a=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:"doc",initial,baseCommit,digestText:digest,digestBytes:db,encode:bytes,observe,valid:()=>f.allowed,readState:()=>clone(f.state),writeState:s=>{f.state=clone(s);},run:runner,actor,receipt:r=>journal.lock(()=>journal.readReceipt(r)),verifyConflict:(k,d,g)=>journal.lock(()=>preserve.verify(k,d,g))});
+   const meter=createV6UnifiedTelemetry(()=>1000,()=>({...f.counts}));wio.meter=meter;
+   const a=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:"doc",initial,baseCommit,digestText:digest,digestBytes:db,encode:bytes,observe:withQueue?()=>meter.measure("OTHER",observe):observe,...(withQueue?{queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,wio,stage,o)}:{}),valid:()=>f.allowed,readState:()=>clone(f.state),writeState:s=>{f.state=clone(s);},run:runner,actor,receipt:r=>journal.lock(()=>journal.readReceipt(r)),verifyConflict:(k,d,g)=>journal.lock(()=>preserve.verify(k,d,g))});
    try{return a.step();}finally{for(const k of Object.keys(f.counts))f.maxCounts[k]=Math.max(f.maxCounts[k],f.counts[k]);}
   }
-  f.step=step;f.advanceTo=n=>{for(let i=0;i<100&&(!f.state||f.state.stage<n);i++){const r=step();if(r.status.includes("REVIEW")||r.step==="HOLD")throw Error("stage "+f.state?.stage+" "+C(r));}if(f.state.stage!==n)throw Error("advance incomplete");};f.finish=()=>{f.advanceTo(12);return step();};return f;
+  f.step=step;f.advanceTo=n=>{for(let i=0;i<100&&(!f.state||f.state.stage<n);i++){const r=step();if(r.status.includes("REVIEW")||r.step==="HOLD"||r.step?.includes("REVIEW"))throw Error("stage "+f.state?.stage+" "+C(r));}if(f.state.stage!==n)throw Error("advance incomplete");};f.finish=()=>{f.advanceTo(12);return step();};return f;
  }
  const f=fixture(),r=f.finish();ok("automated staged acceptance completes all twelve phases",r.status==="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"&&f.state.completed.length===12&&r.liveW4Passed===false);
  ok("two actual adapter directions plus initial and later Drive edits",f.gitWrites===4&&f.docWrites===3&&f.text===v6WorkspaceFixtureTexts()[3]);
@@ -264,6 +266,14 @@ function testV6WorkspaceAcceptance(S){
  const z=fixture();z.advanceTo(3);z.text=v6WorkspaceFixtureTexts()[5];z.version="20";ok("unexpected author edit not overwritten",z.step().reason==="SYNC_DESTINATION_CHANGED"&&z.docWrites===0);
  const q=fixture();q.advanceTo(1);q.allowed=false;ok("revoked owner blocks scenario",fails(q.step)&&q.gitWrites===1);
  const c=fixture();c.advanceTo(11);let p;for(const x of c.private.values())p=x;p.bytes.push(65);ok("conflict replay rechecks preserved bytes",fails(c.step));
+ const u=fixture(true),ur=u.finish(),summary=u.queueSummary();
+ ok("unified queue actual core integrated into all eight isolated phase witnesses",ur.status==="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"&&summary.status==="WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED"&&summary.completed===8&&summary.coverage.map(x=>x.action).join(",")===v6WorkspaceLiteralQueueStages().map(x=>x[1]).join(","));
+ ok("witness has no additional source mutation or author/main head",u.gitWrites===4&&u.docWrites===3&&!u.heads.has("v6_workspace_decision_queue")&&!u.heads.has("v6_workspace_author_writer")&&[...u.heads.keys()].some(k=>k.startsWith("v6_w4_literal_")));
+ ok("real queue and observation counters captured but production wheel and W4 unverified",summary.measuredPhases.includes("OTHER")&&summary.measuredPhases.includes("QUEUE")&&summary.liveW4Passed===false&&summary.unifiedWheelVerified===false&&summary.unifiedProductionTransportVerified===false&&!C(summary).includes("fixture-acceptance"));
+ const first=u.queueWitness.receipts[0].queueHead.id,raw=u.objects.get(first);u.objects.set(first,"tampered");ok("historical immutable queue manifest corruption fails review",fails(u.queueSummary));u.objects.set(first,raw);
+ const saved=u.queueWitness;u.queueWitness={...saved,receipts:saved.receipts.slice(0,2)};ok("partial historical receipt prefix reports gap",u.queueSummary().status==="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP");u.queueWitness=saved;
+ u.allowed=false;ok("revocation cannot review historical evidence",u.queueSummary().status==="WORKSPACE_UNIFIED_LITERAL_SCOPE_REQUIRED");
+ const old=fixture();old.finish();ok("old completed eight-scenario fixture has no fabricated queue evidence",old.queueSummary().status==="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP"&&old.queueSummary().completed===0);
  return tests.concat(testV6WorkspaceOwnerW4());
 }
 
@@ -356,7 +366,10 @@ function testV6WorkspaceOwnerW4(){
  pin="changed";ok("changed request or config stops resumed cursor",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===c);pin="pin";
  for(let i=0;i<stages.length;i++){const r=step();ok("exact terminal advances "+stages[i][0],s.next===i+1&&r.liveW4Passed===false&&r.productionWritesAuthorized===false);}
  const end=calls;ok("completion is not W4 gate and rerun no writes",step().status==="WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED"&&calls===end);
- s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end);
+ s={schema:1,pin,next:8,completed:stages.slice(0,8).map(x=>x[0])};results.push({status:"WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP",completed:0});ok("old eight-stage cursor is retained and cannot claim unified coverage",step().unifiedQueueWitnesses===0&&s.next===8);
+ results.push({status:stages[8][1],completed:8,total:8,unifiedProductionTransportVerified:true,unifiedWheelVerified:false,measuredPhases:["QUEUE"]});ok("unexpected production claim cannot complete ninth scenario",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===8);
+ step();const end2=calls;
+ s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end2);
  return tests.concat(testV6WorkspaceOwnerStatus());
 }
 

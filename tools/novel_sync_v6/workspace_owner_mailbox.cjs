@@ -100,7 +100,7 @@ function publicReceipt(s,k,r){
   if(!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||x.releaseAuthorized!==false)throw Error("MAILBOX_REMOTE_RESULT");
   out.result={status:x.status,releaseAuthorized:false,liveW4Passed:false};
   for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus"])if(word(x[k]))out.result[k]=x[k];
-  for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out.result[k]=x[k];
+  for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out.result[k]=x[k];
   for(const k of ["cooldownActive","runtimeEnabled","scheduleApproved","publicWritesEnabled"])if(typeof x[k]==="boolean")out.result[k]=x[k];
  }else out.status="REMOTE_EXECUTION_UNCERTAIN_STOP";
  return out;
