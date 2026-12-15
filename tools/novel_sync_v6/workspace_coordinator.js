@@ -224,3 +224,117 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  active=false;ok("revocation blocks metadata calls",fails(()=>f.f.meta("journal")));
  return out;
 }
+
+/* Top-level unified work wheel. Each tick has one durable lease and runs
+ * exactly one lane. The metadata coordinator retains its own substage
+ * checkpoint; author recovery and derived work cannot be starved by a
+ * stalled metadata substage. No legacy MIRROR/DRIVE/auto02 lane is present.
+ */
+function runV6UnifiedWorkspaceWheel(S,io){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),wheel=["AUTHOR","METADATA","AUTHOR","FOLDER","METADATA","READING","AUTHOR","METADATA","EXCEPTION","READING"],out=(status,x={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,...x}),pin=io.pin(),now=io.now();
+ if(!H(pin)||!Number.isSafeInteger(now)||now<0)return out("UNIFIED_RUNTIME_INPUT_REVIEW");
+ const selected=io.atomic(()=>{
+  if(!io.current(pin))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
+  let s=io.read();
+  if(s&&(s.schema!==1||s.pin!==pin||!Number.isSafeInteger(s.turn)||s.turn<0||s.turn>=Number.MAX_SAFE_INTEGER||!s.retry||Object.keys(s.retry).some(k=>!wheel.includes(k)||!Number.isSafeInteger(s.retry[k])||s.retry[k]<0)||s.lease&&(!id(s.lease.id)||!wheel.includes(s.lease.lane)||!Number.isSafeInteger(s.lease.until)||s.lease.until<0)))return out("UNIFIED_RUNTIME_STATE_REVIEW");
+  if(s?.lease&&s.lease.until>now)return out("UNIFIED_RUNTIME_BUSY");
+  if(!s)s={schema:1,pin,turn:0,retry:{},lease:null};
+  // Never discard an interrupted operation or its journal; move the wheel
+  // past its previous claim, and let that lane reconcile on its next turn.
+  const due=Array.from({length:wheel.length},(_,n)=>({lane:wheel[(s.turn+n)%wheel.length],skip:n})).find(x=>(s.retry[x.lane]||0)<=now);
+  if(!due)return out("UNIFIED_RUNTIME_COOLDOWN");
+  if(io.reserve(due.lane)!==true)return out("UNIFIED_RUNTIME_BUDGET_DEFERRED");
+  const token=io.uuid();if(!id(token))throw Error("UNIFIED_RUNTIME_LEASE");
+  if(!io.current(pin))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
+  if(s.turn+due.skip+1>=Number.MAX_SAFE_INTEGER)return out("UNIFIED_RUNTIME_STATE_REVIEW");
+  const next={...s,turn:s.turn+due.skip+1,lease:{id:token,lane:due.lane,until:now+600000}};
+  io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_CLAIM_READBACK");
+  return {claim:next};
+ });
+ if(!selected.claim)return selected;
+ const claim=selected.claim,lane=claim.lease.lane;
+ let result;
+ try{result=io.current(pin)?io.step(lane,claim):{status:"UNIFIED_RUNTIME_RELEASE_CHANGED"};}
+ catch(e){result={status:e?.v5Deferred?"UNIFIED_RUNTIME_CHILD_DEFERRED":"UNIFIED_RUNTIME_CHILD_REVIEW",retryAt:Number(e?.retryAt)||0};}
+ const status=typeof result?.status==="string"&&/^[A-Z][A-Z0-9_]{0,99}$/.test(result.status)?result.status:"UNIFIED_RUNTIME_CHILD_REVIEW";
+ return io.atomic(()=>{
+  const s=io.read();if(C(s)!==C(claim))return out("UNIFIED_RUNTIME_LEASE_CHANGED");
+  const now=io.now(),retry=Number(result?.retryAt)||0,wait=Number.isSafeInteger(retry)&&retry>now?retry:/DEFERRED|BUSY|REVIEW|REQUIRED|COOLDOWN/.test(status)?now+60000:0;
+  const next={...s,retry:{...s.retry,[lane]:wait},lease:null};io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_SETTLE_READBACK");
+  return out(io.current(pin)?"UNIFIED_RUNTIME_STEP_RECORDED":"UNIFIED_RUNTIME_RELEASE_CHANGED",{lane,childStatus:status,retryAt:wait});
+ });
+}
+/* Internal candidate: requires an externally established release observer.
+ * The public scheduled handler still fails closed for unified mode until
+ * the actual observer, cloud acceptance and final release are installed.
+ * No code here mints or installs grants/triggers or resumes legacy jobs.
+ */
+function novelV6UnifiedWorkspaceRuntimeStep_(observer){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k)),cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),release=JSON.parse(raw[6]||"null"),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false});
+ if(!observer||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||typeof observer.runtimeCurrent!=="function"||!observer.scriptObserver||!cfg||!inv||!readGrant||!grant||!release||novelV5ActiveBudget_)return out("UNIFIED_RUNTIME_OBSERVER_REQUIRED");
+ const C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),root=readGrant.workspaceRoot,t=cfg.bindings?.transfer,z=cfg.bindings?.placement,g=cfg.bindings?.git;
+ if(!root||!t||!z||!g||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("UNIFIED_RUNTIME_BINDINGS_REQUIRED");
+ const pin=digest(C([writer,raw])),controlCurrent=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]),runtime={mode:"UNIFIED_WORKSPACE_V1",writerId:writer,binding:release.binding,policyPin:release.policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:controlCurrent};
+ if(!v6WorkspaceContextMode(cfg,writer,runtime)||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:release.binding,workspaceRoot:root},readGrant)||!v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:x=>controlCurrent()&&x.writerId===writer},{binding:release.binding,policyPin:release.policyPin,workspaceRoot:root},grant)||release.scopeSeal!==grant.seal||release.workspaceRootId!==root.writeRootId)return out("UNIFIED_RUNTIME_SCOPE_REQUIRED");
+ const retry="NOVEL_V6_UNIFIED_RUNTIME_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
+ runtime.budget=budget;
+ let held=false;
+ const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("UNIFIED_RUNTIME_BUSY");held=true;try{return fn();}finally{held=false;l.releaseLock();}};
+ const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:"Secileya/Novel",ref:"main",writerId:writer,binding:release.binding,policyPin:release.policyPin,rootId:root.writeRootId,workspaceRoot:root,journalFolderId:t.journalFolderId,versions:{scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)},excludedIds:v6RuntimeExcludedIds(cfg.bindings,inv,p)};
+ const authority=()=>novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:()=>held,runtimeCurrent:controlCurrent});
+ // Independently verify every gate and live writer state before claiming
+ // any work. Child mutations recheck the same release independently.
+ const probe={writerId:writer,binding:b.binding,policyPin:b.policyPin,scopeSeal:grant.seal};
+ if(!atomic(()=>v6WorkspaceAuthorReleaseCurrent(S,authority(),probe)))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
+ const key="NOVEL_V6_UNIFIED_RUNTIME_WHEEL",metadataKey="NOVEL_V6_WORKSPACE_COORDINATOR",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,s)=>{const v=JSON.stringify(s);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("UNIFIED_RUNTIME_STATE_READBACK");};
+ function dispatchPreview(){return novelV6WorkspaceQueueContext_((S,io)=>{
+  const preview=runV6WorkspaceDispatchPreview(S,io,1);
+  if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
+  const authorPromotion=runV6WorkspaceAuthorPromotion(S,io,1),privateHold=runV6WorkspacePrivateHoldPreservation(S,io,1),authorAdmission=runV6WorkspaceAuthorAdmission(S,io,1);
+  let notice={status:"WORKSPACE_NOTICE_EVIDENCE_REQUIRED"};try{notice=io.recordNotice(v6WorkspaceNoticeCounts(S,io,io.catalog()));}catch(e){notice={status:"WORKSPACE_NOTICE_REVIEW"};}
+  return {...preview,authorPromotion,privateHold,authorAdmission,notice};
+ },false,runtime);}
+ function metaStep(stage){
+  if(["USER","SHARED","VISIBLE"].includes(stage))return novelV6WorkspaceMetadataStep_(stage,runtime);
+  if(stage==="PAIR")return novelV6WorkspacePairDiscovery_(false,runtime);
+  if(stage==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
+  if(stage==="QUEUE")return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1),false,runtime);
+  if(stage==="IDENTITY")return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1),false,runtime);
+  if(stage==="FOLDER")return novelV6WorkspaceQueueContext_(previewV6WorkspaceFolders,false,runtime);
+  if(stage==="FOLDER_PROBE")return novelV6WorkspaceQueueContext_(runV6WorkspaceFolderWriter,false,runtime);
+  if(stage==="DISPATCH_PREVIEW")return dispatchPreview();
+  throw Error("UNIFIED_RUNTIME_METADATA_STAGE");
+ }
+ function step(lane){
+  if(!controlCurrent())return out("UNIFIED_RUNTIME_RELEASE_CHANGED");
+  if(lane==="METADATA")return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep});
+  if(lane==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
+  if(lane==="AUTHOR")return atomic(()=>{
+   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
+  });
+  // Folder writes and derived reading have their own explicit authority;
+  // until their actual production adapters are supplied, retain preview.
+  if(lane==="FOLDER")return novelV6WorkspaceQueueContext_(runV6WorkspaceFolderWriter,false,runtime);
+  return out("UNIFIED_RUNTIME_READING_ADAPTER_REQUIRED");
+ }
+ try{return runV6UnifiedWorkspaceWheel(S,{pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),atomic,read:()=>read(key),write:s=>write(key,s),reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},step});}
+ catch(e){return out(e?.v5Deferred?"UNIFIED_RUNTIME_BUDGET_DEFERRED":"UNIFIED_RUNTIME_REVIEW");}
+}
+function testV6UnifiedWorkspaceWheel(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),clone=x=>JSON.parse(JSON.stringify(x));
+ let disk=null,now=1000,seq=0,active=true,locked=false,capacity=true,events=[],result=null;
+ const io={pin:()=>H,now:()=>now,uuid:()=>"lease"+(++seq),current:k=>active&&k===H,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(disk),write:x=>{if(!locked)throw Error("outside lock");disk=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("outer lock held");events.push(k);return result||{status:"STEP_OK"};}},step=()=>runV6UnifiedWorkspaceWheel(S,io);
+ active=false;ok("no release means no work claim",step().status==="UNIFIED_RUNTIME_RELEASE_REQUIRED"&&!disk);active=true;
+ capacity=false;ok("budget refusal not charged as work",step().status==="UNIFIED_RUNTIME_BUDGET_DEFERRED"&&!disk);capacity=true;
+ ok("first tick processes author lane",step().lane==="AUTHOR"&&events.length===1&&!disk.lease);
+ result={status:"WORKSPACE_METADATA_REVIEW_REQUIRED"};ok("stalled metadata lane does not lock wheel",step().lane==="METADATA"&&disk.retry.METADATA>now);
+ result=null;ok("author proceeds despite metadata hold",step().lane==="AUTHOR");
+ ok("folder has its own turn",step().lane==="FOLDER");
+ ok("reading not starved by metadata hold",step().lane==="READING");
+ ok("only new lanes are dispatched",events.every(x=>["AUTHOR","METADATA","FOLDER","READING","EXCEPTION"].includes(x)));
+ disk.lease={id:"interrupted",lane:"AUTHOR",until:now+1};const before=events.length;ok("live lease blocks overlap",step().status==="UNIFIED_RUNTIME_BUSY"&&events.length===before);
+ now+=2;ok("expired lease advances without repeating old claim",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&!disk.lease&&events.length===before+1);
+ const p=disk.pin;disk.pin="b".repeat(64);ok("changed release requires explicit cursor review",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.pin=p;
+ io.step=k=>{active=false;return {status:"STEP_OK"};};ok("revocation settles lease but cannot claim success",step().status==="UNIFIED_RUNTIME_RELEASE_CHANGED"&&!disk.lease);
+ return out;
+}
