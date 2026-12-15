@@ -275,7 +275,8 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
   // backing. Author hold receipts have their own journal namespace.
   const holdBinding={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes},holdCurrent=()=>current(catalog)&&approved(catalog)&&t.folderId!==t.journalFolderId&&t.folderId!==b.mirrorId&&![root.myDriveId,root.workspaceId,root.writeRootId].includes(t.folderId)&&scope.privateFolder(t.folderId)&&privateIO.checkBinding(holdBinding);
   const holdIO={held:()=>valid(),checkBinding:x=>same(x,holdBinding)&&holdCurrent(),digestText:storage.digest,digestBytes:f.digestBytes,privateOwnerOnly:privateIO.privateOwnerOnly,allocateId:x=>{if(!same(x,holdBinding)||!holdCurrent())throw Error("WORKSPACE_PRIVATE_HOLD_BINDING");return privateIO.allocateId(x);},readPrivate:(k,x)=>{if(!same(x,holdBinding)||!holdCurrent())throw Error("WORKSPACE_PRIVATE_HOLD_BINDING");return privateIO.readPrivate(k,x);},createPrivate:(j,bs,x)=>{if(!same(x,holdBinding)||!holdCurrent())throw Error("WORKSPACE_PRIVATE_HOLD_BINDING");return privateIO.createPrivate(j,bs,x);}};
-  return {...operation(S,{...storage,privateVersions:{binding:holdBinding,io:holdIO},now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path),scopeGrant:()=>{try{return JSON.parse(scopeRaw||"null");}catch(_){return null;}},scopeCurrent:grant=>valid()&&grant.writerId===writer,gitDescendsFrom:(head,ancestor)=>current(catalog)&&head===catalog.gitCommit&&v6WorkspaceGitDescendsFrom(get,head,ancestor)&&current(catalog)}),logicalCalls:budget.counts()};
+  const recordNotice=counts=>v6WorkspaceNoticeRecord({atomic:fn=>fn(),current:()=>current(catalog)&&approved(catalog),now:()=>Date.now(),read:()=>v6NoticeDecode06(p.getProperty("NOVEL_V6_NOTICE_06")),write:x=>p.setProperty("NOVEL_V6_NOTICE_06",v6NoticeEncode06(x))},counts);
+  return {...operation(S,{...storage,privateVersions:{binding:holdBinding,io:holdIO},recordNotice,now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path),scopeGrant:()=>{try{return JSON.parse(scopeRaw||"null");}catch(_){return null;}},scopeCurrent:grant=>valid()&&grant.writerId===writer,gitDescendsFrom:(head,ancestor)=>current(catalog)&&head===catalog.gitCommit&&v6WorkspaceGitDescendsFrom(get,head,ancestor)&&current(catalog)}),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_QUEUE_DEFERRED":"WORKSPACE_QUEUE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -292,7 +293,10 @@ function novelV6WorkspaceDispatchPreviewStep(){return novelV6WorkspaceQueueConte
  if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
  const authorPromotion=runV6WorkspaceAuthorPromotion(S,io,1);
  const privateHold=runV6WorkspacePrivateHoldPreservation(S,io,1);
- return {...preview,authorPromotion,privateHold,authorAdmission:runV6WorkspaceAuthorAdmission(S,io,1)};
+ const authorAdmission=runV6WorkspaceAuthorAdmission(S,io,1);
+ let notice={status:"WORKSPACE_NOTICE_EVIDENCE_REQUIRED",events:0};
+ try{if(typeof io.recordNotice==="function")notice=io.recordNotice(v6WorkspaceNoticeCounts(S,io,io.catalog()));}catch(e){notice={status:e?.v5Deferred?"WORKSPACE_NOTICE_DEFERRED":"WORKSPACE_NOTICE_REVIEW",events:0};}
+ return {...preview,authorPromotion,privateHold,authorAdmission,notice};
 });}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
 function novelV6WorkspaceIdentityReviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1));}
