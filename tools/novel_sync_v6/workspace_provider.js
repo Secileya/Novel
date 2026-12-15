@@ -1000,10 +1000,10 @@ function v6WorkspaceAuthorGasBindingValid(S,digest,b,cfg,writer,policy,excluded)
 // the current reservation. In particular an old G2D create could otherwise
 // produce a second copy. Hold even PENDING recovery if identity is ambiguous;
 // never erase or resend its existing journal.
-function createV6WorkspaceLogicalAuthorFence(logical){
+function createV6WorkspaceLogicalAuthorFence(logical,reservations=null){
  const norm=p=>p.normalize("NFC").toLowerCase(),aliases=p=>[p,p.replace(/\.(md|txt)$/i,""),p.replace(/\.(md|txt)$/i,p.endsWith(".md")?".txt":".md")].map(norm);
- const claims=logical?.index?.claims||[],ids=new Set(claims.map(c=>c.sourceId)),paths=new Set(claims.flatMap(c=>aliases(c.relativePath)));
- return i=>!!i&&typeof i.path==="string"&&logical?.current()===true&&["NO_LOGICAL_INDEX","LOGICAL_INDEX_PRIVATE_ONLY"].includes(logical.status)&&!i.drive?.logicalOriginal&&!ids.has(i.drive?.id)&&!aliases(i.path).some(k=>paths.has(k));
+ const claims=logical?.index?.claims||[],reserved=reservations?.index?.claims||[],ids=new Set([...claims,...reserved].map(c=>c.sourceId)),paths=new Set([...claims.flatMap(c=>aliases(c.relativePath)),...reserved.flatMap(c=>c.paths.flatMap(aliases))]);
+ return i=>!!i&&typeof i.path==="string"&&logical?.current()===true&&["NO_LOGICAL_INDEX","LOGICAL_INDEX_PRIVATE_ONLY"].includes(logical.status)&&(!reservations||reservations.current()===true&&["NO_LEGACY_RESERVATIONS","LEGACY_RESERVATIONS_PRIVATE_ONLY"].includes(reservations.status))&&!i.drive?.logicalOriginal&&!ids.has(i.drive?.id)&&!aliases(i.path).some(k=>paths.has(k));
 }
 function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),readRaw=p.getProperty("NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT"),cfg=JSON.parse(raw||"null"),scope=JSON.parse(scopeRaw||"null"),readGrant=JSON.parse(readRaw||"null"),C=S.canonical;
@@ -1018,7 +1018,7 @@ function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
  const readApproved=i=>current()&&i.binding===b.binding&&i.policyPin===b.policyPin&&v6WorkspaceQueueReadGrant(S,digest,writer,catalog,readGrant);
  const scopeCurrent=i=>logicalAuthorCurrent(i)&&readApproved(i)&&i.writerId===writer&&i.scopeSeal===scope.seal&&v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,scope)&&(()=>{const z=v6WorkspaceDispatchRoute(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,{path:i.path,candidate:{profile:i.profile},lastObservation:{action:i.action}},scope);return z.scopeMatched&&z.route===i.route;})();
  const storage={...novelV5PrivateIO_(b.journalFolderId,writer),lock:fn=>{if(!current())throw Error("AUTHOR_GAS_LOCK");return fn();},current};
- const logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,current,S.build(storage,"v6_workspace_pair_plan").loadHeader()?.state?.logicalIndexPin||null),logicalAuthorCurrent=createV6WorkspaceLogicalAuthorFence(logical);
+ const pairHeader=S.build(storage,"v6_workspace_pair_plan").loadHeader()?.state,logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,current,pairHeader?.logicalIndexPin||null),reservations=v6WorkspaceLegacyReservationContext(S,storage,current,b.workspaceRoot.writeRootId,pairHeader?.legacyReservationPin||null),logicalAuthorCurrent=createV6WorkspaceLogicalAuthorFence(logical,reservations);
  const privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),fields="id,name,mimeType,version,size,sha256Checksum,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
  function list(parent){
   if(!current()||!/^[A-Za-z0-9_-]{1,180}$/.test(parent))throw Error("AUTHOR_GAS_LIST_SCOPE");
@@ -2201,19 +2201,61 @@ function createV6WorkspaceNativeRelocationReader(S,io,policy){
 // Private bulk proposal output. Store rows, not a giant Script Property.
 // The draft is reconstructed and independently digested from those rows;
 // only the separately approved relocation preview grant can activate it.
+// Cumulative reservations are intentionally monotonic. A later snapshot
+// may add new original IDs or paths but cannot release earlier uncertainty.
+// The separately audited retirement/rebinding flow must prove any removal.
+function v6WorkspaceLegacyAssociationReservations(S,io,rootId,proposalPin,reservations){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x)&&!Object.prototype.hasOwnProperty.call(Object.prototype,x),scope="v6_workspace_legacy_association_reservations",out=status=>({status,sourceWrites:0,publicationAuthorized:false});
+ if(!id(rootId)||!H(proposalPin)||!Array.isArray(reservations)||reservations.length>100000||!io.current())return out("LEGACY_RESERVATION_INPUT_REQUIRED");
+ const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current())throw Error("LEGACY_RESERVATION_REVOKED");io.setHead(k,v);}},scope),old=store.load(),previous=old?.state;
+ if(previous&&(previous.workspaceRootId!==rootId||previous.publicationAuthorized!==false||!Array.isArray(previous.ancestors)||previous.ancestors.some(x=>!H(x))))return out("LEGACY_RESERVATION_ROOT_REVIEW");
+ const rows=Object.assign(Object.create(null),previous?.rows||{}),seen=new Set();let changed=0;
+ for(const r of reservations){
+  if(!r||!id(r.sourceId)||seen.has(r.sourceId)||!Array.isArray(r.paths)||!r.paths.length||r.paths.some(p=>!v6WorkspaceLegacyAssociationPath(p)||!/\.(md|txt)$/.test(p)))return out("LEGACY_RESERVATION_ROW_REVIEW");
+  seen.add(r.sourceId);const key=io.digest(C(["LEGACY_RESERVATION_SOURCE",r.sourceId])),p=rows[key];
+  if(p&&(p.sourceId!==r.sourceId||!Array.isArray(p.paths)))return out("LEGACY_RESERVATION_ROW_REVIEW");
+  const paths=[...new Set([...(p?.paths||[]),...r.paths])].sort(),n={sourceId:r.sourceId,paths};
+  if(!p||C(p)!==C(n)){rows[key]=n;changed++;}
+ }
+ if(previous&&!changed)return {...out("LEGACY_RESERVATIONS_CURRENT"),pin:io.digest(C(old.ptr)),total:Object.keys(rows).length};
+ const ancestors=previous?[...new Set([...previous.ancestors,io.digest(C(old.ptr))])]:[];
+ if(ancestors.length>10000||Object.keys(rows).length>100000)return out("LEGACY_RESERVATION_CAPACITY_REVIEW");
+ const next={schema:1,scope,revision:previous?previous.revision+1:0,workspaceRootId:rootId,ancestors,proposalPin,publicationAuthorized:false,rows,receipts:{}};
+ if(!io.current())return out("LEGACY_RESERVATION_REVOKED");
+ store.transaction(previous?.revision??null,()=>next);
+ const z=store.load();if(C(z.state)!==C(next)||!io.current())throw Error("LEGACY_RESERVATION_READBACK");
+ return {...out("LEGACY_RESERVATIONS_SAVED"),pin:io.digest(C(z.ptr)),total:Object.keys(rows).length,changed};
+}
+function v6WorkspaceLegacyReservationContext(S,storage,valid,rootId,previousPin=null){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),scope="v6_workspace_legacy_association_reservations",loaded=S.build({...storage,lock:f=>f()},scope).load(),h=loaded?.state,hold=reason=>({status:"HOLD",reason,current:()=>false,index:null});
+ if(!valid())return hold("LEGACY_RESERVATION_SCOPE_CHANGED");
+ const current=()=>valid()&&C(storage.head(scope))===C(loaded?.ptr||null);
+ if(!h)return previousPin?hold("LEGACY_RESERVATION_WITHDRAWN"):{status:"NO_LEGACY_RESERVATIONS",current,index:null};
+ const pin=storage.digest(C(loaded.ptr));
+ if(h.schema!==1||h.workspaceRootId!==rootId||h.publicationAuthorized!==false||!H(h.proposalPin)||!Array.isArray(h.ancestors)||h.ancestors.some(x=>!H(x))||new Set(h.ancestors).size!==h.ancestors.length||previousPin&&previousPin!==pin&&!h.ancestors.includes(previousPin))return hold("LEGACY_RESERVATION_LINEAGE_REVIEW");
+ const claims=[];
+ for(const [k,r] of Object.entries(h.rows||{})){
+  if(!r||typeof r.sourceId!=="string"||!/^[A-Za-z0-9_-]{1,160}$/.test(r.sourceId)||Object.prototype.hasOwnProperty.call(Object.prototype,r.sourceId)||k!==storage.digest(C(["LEGACY_RESERVATION_SOURCE",r.sourceId]))||!Array.isArray(r.paths)||!r.paths.length||new Set(r.paths).size!==r.paths.length||r.paths.some(p=>!v6WorkspaceLegacyAssociationPath(p)||!/\.(md|txt)$/.test(p)))return hold("LEGACY_RESERVATION_ROW_REVIEW");
+  claims.push(r);
+ }
+ return current()?{status:"LEGACY_RESERVATIONS_PRIVATE_ONLY",current,index:{status:"LEGACY_RESERVATIONS_PRIVATE_ONLY",workspaceRootId:rootId,pin,ancestors:h.ancestors,claims}}:hold("LEGACY_RESERVATION_SCOPE_CHANGED");
+}
+
 function v6WorkspacePersistLegacyAssociation(S,io,proposal,input){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=(status,x={})=>({status,...x,sourceWrites:0,publicationAuthorized:false,releaseAuthorized:false,originalHistoryVerified:false});
- if(!proposal||proposal.status!=="LEGACY_ASSOCIATION_PRIVATE_PROPOSAL"||proposal.draft?.ownerApproved!==false||!H(proposal.approvalBodySha256)||!H(input?.stateSha256)||!H(input?.stateComponentSeal)||!H(input?.policySha256)||!io.current())return out("LEGACY_ASSOCIATION_PROPOSAL_REQUIRED");
- const scope="v6_legacy_association_"+io.digest(C([input.stateSha256,proposal.propertiesSha256,proposal.coveragePin,proposal.inventoryRevision,proposal.inventoryEpoch,input.policySha256])),rows=Object.create(null);
+ if(!proposal||proposal.status!=="LEGACY_ASSOCIATION_PRIVATE_PROPOSAL"||proposal.draft?.ownerApproved!==false||!H(proposal.approvalBodySha256)||!H(input?.stateSha256)||!H(input?.stateBytesSha256)||!H(input?.stateComponentSeal)||!H(input?.policySha256)||!io.current())return out("LEGACY_ASSOCIATION_PROPOSAL_REQUIRED");
+ const scope="v6_legacy_association_"+io.digest(C([input.stateSha256,input.stateBytesSha256,proposal.propertiesSha256,proposal.coveragePin,proposal.inventoryRevision,proposal.inventoryEpoch,input.policySha256])),rows=Object.create(null);
  for(const r of proposal.rows){const k=io.digest(C(["LEGACY_ASSOCIATION_ROW",r.sourceId]));if(rows[k])throw Error("LEGACY_ASSOCIATION_DUPLICATE");rows[k]=r;}
  const header={schema:1,scope,binding:io.digest(C([proposal.draft.workspaceRootId,proposal.coveragePin])),input,inventoryRevision:proposal.inventoryRevision,inventoryEpoch:proposal.inventoryEpoch,coveragePin:proposal.coveragePin,workspaceRootId:proposal.draft.workspaceRootId,propertiesSha256:proposal.propertiesSha256,counts:proposal.counts,total:proposal.rows.length,entryCount:proposal.draft.entries.length,approvalBodySha256:proposal.approvalBodySha256,publicationAuthorized:false};
  const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current())throw Error("LEGACY_ASSOCIATION_REVOKED");io.setHead(k,v);}},scope),old=store.load();
- const comparable=h=>{const {revision,rows,receipts,...rest}=h;return rest;};
+ const comparable=h=>{const {revision,rows,receipts,input,...rest}=h;const {stateComponentSeal,...stableInput}=input;return {...rest,input:stableInput};};
  if(old&&(C(comparable(old.state))!==C(header)||C(old.state.rows)!==C(rows)))return out("LEGACY_ASSOCIATION_IMMUTABLE_REVIEW");
  if(!old){if(!io.current())return out("LEGACY_ASSOCIATION_REVOKED");store.transaction(null,()=>({...header,revision:0,rows,receipts:{}}));}
  const back=store.load(),pin=io.digest(C(back.ptr)),draft=v6WorkspaceLegacyAssociationDraftReadback(S,io,scope,pin);
  if(!draft||C(draft.draft)!==C(proposal.draft)||!io.current())throw Error("LEGACY_ASSOCIATION_READBACK");
- return out("LEGACY_ASSOCIATION_PRIVATE_PROPOSAL_SAVED",{scope,proposalPin:pin,counts:header.counts,total:header.total,entryCount:header.entryCount,approvalBodySha256:header.approvalBodySha256,ownerApprovalRequired:true});
+ const latch=v6WorkspaceLegacyAssociationReservations(S,io,header.workspaceRootId,pin,draft.reservations);
+ if(!["LEGACY_RESERVATIONS_SAVED","LEGACY_RESERVATIONS_CURRENT"].includes(latch.status))return out(latch.status);
+ return out("LEGACY_ASSOCIATION_PRIVATE_PROPOSAL_SAVED",{scope,proposalPin:pin,reservationPin:latch.pin,reservedOriginals:latch.total,counts:header.counts,total:header.total,entryCount:header.entryCount,approvalBodySha256:header.approvalBodySha256,ownerApprovalRequired:true});
 }
 function v6WorkspaceLegacyAssociationDraftReadback(S,io,scope,pin){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
@@ -2264,7 +2306,7 @@ function novelV6WorkspaceLegacyAssociationProposal_(spec,scope,principal,propert
   const proposal=v6WorkspaceBuildLegacyAssociationProposal(S,{digest,current},state,controls,snap,census,coverage,{...policy,sourceParentIds:rawPlan.sourceParentIds,excludedIds:[...excluded]});
   if(proposal.status!=="LEGACY_ASSOCIATION_PRIVATE_PROPOSAL")return out(proposal.reason||"LEGACY_ASSOCIATION_REVIEW");
   const guard=()=>{budget.check();if(!current()||!folderCurrent())return false;snap.recheck();return current();};
-  return v6WorkspacePersistLegacyAssociation(S,{...storage,current:guard},proposal,{stateSha256:stateCensus.stateSha256,stateComponentSeal:component.seal,policySha256:digest(C(policy))});
+  return v6WorkspacePersistLegacyAssociation(S,{...storage,current:guard},proposal,{stateSha256:stateCensus.stateSha256,stateBytesSha256:component.bytesSha256,stateComponentSeal:component.seal,policySha256:digest(C(policy))});
  }catch(e){return out(e?.v5Deferred?"LEGACY_ASSOCIATION_DEFERRED":"LEGACY_ASSOCIATION_REVIEW");}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
