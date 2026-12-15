@@ -69,7 +69,8 @@ function createV6GitWriter(env,b){
   if(guard(x,mode)!==true)throw Error("V6_GIT_FINAL_AUTHORITY");
   held();if(head()!==x.expectedHead)throw Error("V6_GIT_HEAD_CHANGED");
   const input={branch:{repositoryNameWithOwner:b.repository,branchName:b.branch},expectedHeadOid:x.expectedHead,message:{headline:mode==="CREATE"?"V6 preserve approved source":"V6 update verified parallel source"},fileChanges:{additions:[{path:x.path,contents}]}};
-  const response=env.commit(input);
+  if(env.beforeCommit!==undefined&&(typeof env.beforeCommit!=="function"||env.beforeCommit(x,mode)!==true))throw Error("V6_GIT_MUTATION_AUTHORITY");
+  held();const response=env.commit(input);
   const oid=response&&response.oid;if(!h40(oid)||oid===x.expectedHead)throw Error("V6_GIT_WRITE_RESPONSE");
   const r=at(oid,x.path);
   if(!r||r.blob!==wanted||r.sha256!==x.sha256||r.bytes.length!==x.bytes.length)throw Error("V6_GIT_COMMIT_READBACK");
@@ -80,7 +81,7 @@ function createV6GitWriter(env,b){
  return {head,readGit,readAt:at,inspectAt:entry,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
 }
 
-function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
+function novelV6GitWriterFromGas_(binding,held,budget,token,reader,beforeCommit=undefined){
  // Token is supplied by existing private runtime, never returned or logged.
  const digest=(algorithm,bytes)=>Utilities.computeDigest(algorithm,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
  const gitBlob=bytes=>digest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bytes.length+"\u0000").getBytes().concat(Array.from(bytes)));
@@ -93,7 +94,7 @@ function novelV6GitWriterFromGas_(binding,held,budget,token,reader){
   return JSON.parse(r.getContentText());
  }
  function raw(blob){const r=req("https://api.github.com/repos/Secileya/Novel/git/blobs/"+blob,"get");if(!r||r.sha!==blob||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(r.size!==bytes.length)throw Error("V6_GIT_BLOB_SIZE");return bytes;}
- return createV6GitWriter({held,reader,raw,gitBlob,history:(commit,path)=>{const r=req("https://api.github.com/repos/Secileya/Novel/commits?sha="+encodeURIComponent(commit)+"&path="+encodeURIComponent(path)+"&per_page=1","get");if(!Array.isArray(r)||r.some(x=>!x||!/^[a-f0-9]{40}$/.test(x.sha||"")))throw Error("V6_GIT_HISTORY_RESPONSE");return r.length>0;},digestBytes:b=>digest(Utilities.DigestAlgorithm.SHA_256,b),base64:b=>Utilities.base64Encode(b),reserve:n=>budget.reserve({fetch:12},3000),commit:input=>{
+ return createV6GitWriter({held,reader,raw,gitBlob,beforeCommit,history:(commit,path)=>{const r=req("https://api.github.com/repos/Secileya/Novel/commits?sha="+encodeURIComponent(commit)+"&path="+encodeURIComponent(path)+"&per_page=1","get");if(!Array.isArray(r)||r.some(x=>!x||!/^[a-f0-9]{40}$/.test(x.sha||"")))throw Error("V6_GIT_HISTORY_RESPONSE");return r.length>0;},digestBytes:b=>digest(Utilities.DigestAlgorithm.SHA_256,b),base64:b=>Utilities.base64Encode(b),reserve:n=>budget.reserve({fetch:12},3000),commit:input=>{
   const r=req("https://api.github.com/graphql","post",{query:"mutation V6Commit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}",variables:{input}});
   if(!r||r.errors&&r.errors.length||!r.data||!r.data.createCommitOnBranch||!r.data.createCommitOnBranch.commit)throw Error("V6_GIT_GRAPHQL_REJECTED");
   return r.data.createCommitOnBranch.commit;
@@ -117,6 +118,8 @@ function testV6GitWriter(make){
  ok("wrong update baseline rejected",()=>{let f=fixture(true);return fails(()=>f.w.updateOnly({...x,expectedBlob:"2".repeat(40)},f.guard))&&f.calls===0;});
  ok("update never creates missing file",()=>{let f=fixture();return fails(()=>f.w.updateOnly({...x,expectedBlob:OLD},f.guard))&&f.calls===0;});
  ok("head race blocked at provider CAS",()=>{let f=fixture(),c=f.env.commit;f.env.commit=i=>{f.head=OTHER;return c(i)};return fails(()=>f.w.createOnly(x,f.guard))&&!f.tree.has(NEXT);});
+ ok("separate mutation authority refusal and success",()=>{let f=fixture(),n=0;f.env.beforeCommit=()=>{n++;return false};if(!fails(()=>f.w.createOnly(x,f.guard))||f.calls!==0||n!==1)return false;f.env.beforeCommit=()=>{n++;return true};return f.w.createOnly(x,f.guard).blob===G&&f.calls===1&&n===2;});
+ ok("revocation during mutation authority check blocks provider",()=>{let f=fixture();f.env.beforeCommit=()=>{f.held=false;return true};return fails(()=>f.w.createOnly(x,f.guard))&&f.calls===0;});
  ok("late revocation no mutation",()=>{let f=fixture();f.grant=false;return fails(()=>f.w.createOnly(x,f.guard))&&f.calls===0;});
  ok("network lost response not blindly repeated",()=>{let f=fixture(),c=f.env.commit;f.env.commit=i=>{c(i);throw Error("lost")};return fails(()=>f.w.createOnly(x,f.guard))&&f.w.readGit(path).blob===G&&f.calls===1;});
  ok("readback tampering rejected",()=>{let f=fixture();f.env.raw=()=>old;return fails(()=>f.w.createOnly(x,f.guard));});
