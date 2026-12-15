@@ -703,12 +703,13 @@ function testV6WorkspaceAuthorProviders(S){
  * callsite. It cannot mint release or scope evidence. All readers must be
  * live and main-bound, independent of the old census pin after a write.
  */
-function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin){
+function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin,expectedOperationKey=null){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false,publicationAuthorized:false});
  if(!io.storage||!io.privateVersions||!io.authorBinding||typeof io.scopeCurrent!=="function")return out("AUTHOR_CANDIDATE_ADAPTER_REQUIRED");
  const journal=buildV6WorkspaceAuthorTransactionJournal(S,io.storage,binding,policyPin);
  return journal.lock(()=>{
   const row=journal.read(rowKey),i=row?.intent,b=io.authorBinding;
+  if(expectedOperationKey!==null&&i?.key!==expectedOperationKey)return out("AUTHOR_CANDIDATE_OPERATION_CHANGED");
   if(!i||i.binding!==binding||i.policyPin!==policyPin||i.rowKey!==rowKey||i.repository!=="Secileya/Novel"||i.ref!=="main"||b.mode!=="AUTHOR_MAIN_CANDIDATE"||b.productionTarget!==true||b.repository!==i.repository||b.ref!==i.ref||b.writerId!==i.writerId||io.privateVersions.binding?.writerId!==i.writerId||io.privateVersions.binding?.folderId===b.rootId)return out("AUTHOR_CANDIDATE_BINDING_REQUIRED");
   const scopeCurrent=j=>eq(j,i)&&io.scopeCurrent(j)===true,releaseCurrent=j=>eq(j,i)&&v6WorkspaceAuthorReleaseCurrent(S,io,j)===true&&io.releaseGrant()?.workspaceRootId===b.rootId;
   const current=j=>scopeCurrent(j)&&releaseCurrent(j);
@@ -1050,7 +1051,8 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),A="v6_workspace_author_writer",W="v6_workspace_author_scheduler",out=(status,x={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,...x});
  if(!io.storage||!H(binding)||!H(policyPin)||typeof io.now!=="function"||typeof io.reserveWork!=="function")return out("AUTHOR_WORK_ADAPTER_REQUIRED");
  const s=io.storage;
- const selected=s.lock(()=>{
+ let selected;
+ try{selected=s.lock(()=>{
   if(s.current()!==true)return out("AUTHOR_WORK_SCOPE_REQUIRED");
   const a=S.build(s,A).load();
   if(!a)return out("AUTHOR_WORK_IDLE");
@@ -1069,22 +1071,24 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
   const last=state.turn%2===0&&pending.length?state.lastPending||null:state.last;
   if(last!==null&&!H(last))return out("AUTHOR_WORK_CURSOR_REVIEW");
   const [k,r]=ordered.find(([k])=>!last||k>last)||ordered[0],i=r.intent;
-  if(io.scopeCurrent(i)!==true||v6WorkspaceAuthorReleaseCurrent(S,io,i)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
-  if(io.reserveWork(r.phase)!==true)return out("AUTHOR_WORK_BUDGET_DEFERRED");
+  const grant=io.releaseGrant?.();if(!grant||io.releaseGrantCurrent?.(grant)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
+  const staleScope=io.scopeCurrent(i)!==true||i.scopeSeal!==grant.scopeSeal;
+  if(!staleScope&&v6WorkspaceAuthorReleaseCurrent(S,io,i)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
+  if(!staleScope&&io.reserveWork(r.phase)!==true)return out("AUTHOR_WORK_BUDGET_DEFERRED");
   const next={last:state.last,turn:state.turn+1,lastPending:state.lastPending||null};
   if(state.turn%2===0&&pending.length)next.lastPending=k;else next.last=k;
   if(s.current()!==true||C(s.head(A))!==C(a.ptr))return out("AUTHOR_WORK_PIN_CHANGED");
   const body={schema:1,scope:W,binding,policyPin,revision:old?old.revision+1:0,rows:{cursor:next},receipts:{}};
   store.transaction(old?.revision??null,()=>body);
   if(C(store.load().state)!==C(body))throw Error("AUTHOR_WORK_CURSOR_READBACK");
-  return {rowKey:k,operationKey:i.key,phase:r.phase};
- });
+  return staleScope?out("AUTHOR_WORK_ROW_SCOPE_REVIEW",{phase:r.phase}):{rowKey:k,operationKey:i.key,phase:r.phase};
+ });}catch(e){if(e?.v5Deferred)return out("AUTHOR_WORK_BUDGET_DEFERRED");throw e;}
  if(!selected.rowKey)return selected;
  if(s.current()!==true)return out("AUTHOR_WORK_SCOPE_CHANGED");
  try{
   // The operation itself reads the durable row again under its lock.
   // Do not return paths, IDs, content, or provider response bodies.
-  const result=runV6WorkspaceAuthorCandidate(S,io,selected.rowKey,binding,policyPin);
+  const result=runV6WorkspaceAuthorCandidate(S,io,selected.rowKey,binding,policyPin,selected.operationKey);
   const child=typeof result?.status==="string"&&/^[A-Z0-9_]{1,100}$/.test(result.status)?result.status:"AUTHOR_WORK_CHILD_REVIEW";
   return out("AUTHOR_WORK_STEP_RECORDED",{phase:selected.phase,childStatus:child});
  }catch(e){return out(e?.v5Deferred?"AUTHOR_WORK_BUDGET_DEFERRED":"AUTHOR_WORK_CHILD_REVIEW",{phase:selected.phase});}
@@ -1116,5 +1120,8 @@ function testV6WorkspaceAuthorWorkStep(S){
  step();step();ok("cursor wraps durably",cursor().last===K[0]);
  active=false;ok("revoked storage fence blocks work",step().status==="AUTHOR_WORK_SCOPE_REQUIRED");active=true;
  ok("different policy cannot adopt prior cursor",runV6WorkspaceAuthorWorkStep(S,io,H,H).status==="AUTHOR_WORK_JOURNAL_SCOPE_REVIEW");
+ const turn=cursor().turn;io.scopeCurrent=j=>j.rowKey!==K[0];ok("old per-row scope is skipped without provider or starvation",step().status==="AUTHOR_WORK_ROW_SCOPE_REVIEW"&&cursor().turn===turn+1);
+ ok("valid next row still gets its turn",step().phase==="ADMITTED"&&cursor().last===K[1]);
+ io.scopeCurrent=()=>true;io.reserveWork=()=>{const e=Error("quota");e.v5Deferred=true;throw e;};const t=cursor().turn;ok("real budget exception defers without cursor consumption",step().status==="AUTHOR_WORK_BUDGET_DEFERRED"&&cursor().turn===t);
  return out;
 }
