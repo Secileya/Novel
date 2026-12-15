@@ -160,6 +160,36 @@ function testV6WorkspaceDecisionQueue(S){
  ok("logical extension pin rotation keeps baseline and unresolved pending transaction",C(f.row().baseline)===C(originalBaseline)&&C(S.build(f.io,W).load().state.rows[key(path)])===C(pending)&&!f.row().identityReviewRequired);
  ok("logical extension never resends or ordinary rereads unknown pending transaction",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===readsBefore);
  delete f.cat.rows[key(path)];f.cat.revision++;f.step();ok("logical route withdrawal retains historical baseline and pending intent",f.row().status==="WITHDRAWN_KEEP_HISTORY"&&C(f.row().baseline)===C(originalBaseline)&&C(S.build(f.io,W).load().state.rows[key(path)])===C(pending));
+ // Real store-backed, metadata-only private reading, with no fixture grant
+ // creation or content downloads in the resolver.
+ f=fixture();f.step();f.step();const pairStore=S.build(f.io,"v6_workspace_pair_plan");
+ pairStore.transaction(null,()=>({...f.cat,schema:1,scope:"v6_workspace_pair_plan",revision:f.cat.revision,receipts:{}}));
+ const readingPin=hash(C(f.io.head("v6_workspace_pair_plan"))),req={path,catalogPin:readingPin};
+ f.io.locateOriginal=r=>({...r.drive,profile:r.profile,native:true,originalIdMustRemain:true,logicalOriginal:!!r.logicalOriginal,locationVerified:true,contentReadVerified:false});
+ f.io.locateReadingGit=r=>({...r.git,commit:f.cat.gitCommit});
+ const beforeReads=f.reads,link=v6WorkspacePrivateReadingResolve(S,f.io,req);
+ ok("private resolver returns both exact original and immutable Git source links without content retrieval",link.status==="WORKSPACE_READING_PRIVATE_LINKS"&&link.drive.id==="doc"&&link.git.blob===sha("a")&&link.comparison==="LAST_COMPARISON_EQUAL"&&!link.chooseAutomatically&&!link.contentReadVerified&&f.reads===beforeReads);
+ const nav=v6WorkspacePrivateReadingNavigation(S,f.io,{prefix:"小說/Test",catalogPin:null,offset:0,limit:1});
+ ok("owner navigation discovers pinned path without exposing source IDs",nav.status==="WORKSPACE_READING_PRIVATE_NAVIGATION"&&nav.catalogPin===readingPin&&nav.rows[0].path===path&&!Object.hasOwn(nav.rows[0],"id")&&nav.nextOffset===null);
+ ok("navigation stale pointer or unpinned continuation held",v6WorkspacePrivateReadingNavigation(S,f.io,{prefix:"小說/Test",catalogPin:hash("stale"),offset:0,limit:1}).status==="WORKSPACE_READING_CATALOG_REFRESH_REQUIRED"&&v6WorkspacePrivateReadingNavigation(S,f.io,{prefix:"小說/Test",catalogPin:null,offset:1,limit:1}).status==="WORKSPACE_READING_REQUEST_REQUIRED");
+ const batch=v6WorkspacePrivateReadingBatch(S,f.io,{catalogPin:readingPin,paths:[path,path2]});
+ ok("batch reports explicit per-path hold without inventing absent source",batch.status==="WORKSPACE_READING_PRIVATE_BATCH"&&batch.rows[0].result.status==="WORKSPACE_READING_PRIVATE_LINKS"&&batch.rows[1].result.status==="WORKSPACE_READING_PATH_REVIEW");
+ const readA=S.build(f.io,"v6_workspace_author_writer");readA.transaction(null,()=>({schema:1,scope:"v6_workspace_author_writer",revision:0,binding:f.cat.binding,policyPin:f.cat.policyPin,rows:{[key(path)]:{phase:"PENDING"}},receipts:{}}));
+ ok("unresolved author operation prevents reader declaring either source current",v6WorkspacePrivateReadingResolve(S,f.io,req).comparison==="AUTHOR_OPERATION_UNRESOLVED");
+ f.approved=false;ok("revoked read grant blocks both navigation and links",v6WorkspacePrivateReadingResolve(S,f.io,req).status==="WORKSPACE_READING_CATALOG_REFRESH_REQUIRED"&&v6WorkspacePrivateReadingNavigation(S,f.io,{prefix:"小說",catalogPin:null,offset:0,limit:10}).status==="WORKSPACE_READING_CATALOG_REFRESH_REQUIRED");f.approved=true;
+ f.io.locateOriginal=r=>({...r.drive,id:"different",native:true,locationVerified:true,originalIdMustRemain:true,logicalOriginal:false});
+ ok("resolver cannot return replacement ID as original",v6WorkspacePrivateReadingResolve(S,f.io,req).status==="WORKSPACE_READING_ORIGINAL_REVIEW");
+ f.io.locateOriginal=r=>({...r.drive,profile:r.profile,native:true,originalIdMustRemain:true,logicalOriginal:!!r.logicalOriginal,locationVerified:true});
+ // A private Git generation read still leaves unresolved Drive edits
+ // visible and never issues the full-merge or AI acceptance receipt.
+ const fp=V6_FAMILY_MASTER_04,fk=key(fp),fr={...f.cat.rows[key(path)],path:fp,profile:"DOC_MARKDOWN_V1",mime:"text/markdown",drive:null,kind:"GIT_NEW_CANDIDATE"};
+ f.cat.rows[fk]=fr;
+ pairStore.transaction(f.cat.revision,t=>({...t,revision:t.revision+1,rows:{...t.rows,[fk]:fr}}));
+ f.cat.revision++;const familyPin=hash(C(f.io.head("v6_workspace_pair_plan")));
+ f.io.verifyFamilyGeneration=head=>({status:"FAMILY_GIT_GENERATION_VERIFIED",head,masterBlob:fr.git.blob,masterBytes:fr.git.bytes,volumeCount:1,generation:hash("generation"),files:[{sourcePath:fp,blob:fr.git.blob,sha256:hash("master")},{sourcePath:V6_FAMILY_VOLUMES_04+"01_最新版閱讀分卷_001.md",blob:sha("d")},{sourcePath:V6_FAMILY_VOLUMES_04+"README.md"},{sourcePath:V6_FAMILY_NAV_04}],coverage:[{number:1,start:0,end:1,sha256:hash("payload")}]});
+ const family=v6WorkspacePrivateFamilyReading(S,f.io,{catalogPin:familyPin});
+ ok("family resolver exposes complete pinned Git generation but no false Drive or full-merge acceptance",family.status==="WORKSPACE_FAMILY_PRIVATE_READING_LINKS"&&family.gitGeneration.volumes.length===1&&family.gitGeneration.exactGitCoverageVerified&&family.driveDraftMustBeChecked&&!family.fullMergeVerified&&!family.destinationVerified&&!family.independentAiRetrievalVerified);
+ f.io.verifyFamilyGeneration=()=>({status:"FAMILY_GIT_GENERATION_VERIFIED",head:sha("e")});ok("wrong family generation cannot be returned as current",v6WorkspacePrivateFamilyReading(S,f.io,{catalogPin:familyPin}).status==="WORKSPACE_FAMILY_GENERATION_REVIEW");
  f=fixture();const grant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:f.cat.binding,workspaceRoot:f.cat.workspaceRoot};grant.seal=hash(C([grant.writerId,grant.mode,grant.binding,grant.workspaceRoot]));ok("explicit read-only grant pins root, never synthetic grant",v6WorkspaceQueueReadGrant(S,hash,"writer",f.cat,grant)&&!v6WorkspaceQueueReadGrant(S,hash,"writer",{...f.cat,binding:hash("other")},grant));
  return a;
 }
@@ -479,6 +509,7 @@ function testV6WorkspaceQueueReader(){
  f.objects.dup={...f.objects.doc,id:"dup",name:"a.md"};ok("native link lookup rejects alternate extension collision",fails(()=>f.reader().locateOriginal(f.r)));delete f.objects.dup;
  f.r.logicalOriginal={indexPin:hash("index"),previewRowSha256:hash("row"),destinationParentId:"parent",originalIdMustRemain:true,privateReadOnly:true};f.r.drive.parentId="root";f.objects.doc.parents=["root"];f.io.logicalOriginal=()=>({...f.objects.doc});location=f.reader().locateOriginal(f.r);ok("logical native link points to original ID and actual parent without export",location.logicalOriginal&&location.parentId==="root"&&f.readDrive===0);
  f.deny="doc";ok("native link refuses changed ACL",fails(()=>f.reader().locateOriginal(f.r)));
+ f=fixture();f.r.profile="RAW_BYTES";f.r.mime="text/plain";f.r.drive.name="a.txt";f.objects.doc.name="a.txt";f.objects.doc.mime="text/plain";location=f.reader().locateOriginal(f.r);ok("raw markdown/text original direct link metadata verifies exact file without export",!location.native&&location.id==="doc"&&f.readDrive===0);f.objects.doc.mime="application/pdf";ok("RAW link denies different content type",fails(()=>f.reader().locateOriginal(f.r)));
  f=fixture();ok("live folder probe verifies exact parent and absence",f.reader().inspectFolder("小說/Test/Child").parentId==="parent"&&!f.reader().inspectFolder("小說/Test/Child").matches.length);
  f.objects.foreign={...f.objects.parent,id:"foreign",name:"child",parents:["parent"]};ok("live folder probe reports casefold collision",f.reader().inspectFolder("小說/Test/Child").matches[0].id==="foreign");
  f.deny="parent";ok("live folder probe rejects parent ACL",fails(()=>f.reader().inspectFolder("小說/Test/Child")));
