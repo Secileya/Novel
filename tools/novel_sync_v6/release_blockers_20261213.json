@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "W1 explicitly scoped same-ID logical native updates integrated; verify bounded provider reads and continue remote bridge before installation",
-    "next": "作者暫不安裝：正式原地原件既有雙邊共同基線的 D2G/G2D update 路線已接入原有 author transaction、native archive/Docs requiredRevisionId、main expectedHeadOid 及獨立 release fence；明確 scope.logicalWriteIndexPin、同ID/父層/路徑及 reservation 一致性，未核准、無共同基線/新增、衝突、家庭、原子搬移仍hold。3594完整CI已通過；最新短時拓撲proof重用及mutation前強制完整重驗待CI。接續優先實際離線可完成的遠端橋接/容量、logical完整provider及quota回歸、必要的W5/W6工程，不能把mock當正式啟用。Google API executable需owner-only及共同standard Cloud project/OAuth；尚未建立或取得該授權，不要求作者中途安裝。W4真實隔離、舊writer停機排空、原件coverage/PENDING、正式遷移與七閘門維持。"
+    "focus": "Pre-cloud private remote execution client and manifest/upgrade integration; no owner installation yet",
+    "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7049,7 +7049,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝：正式原地原件既有雙邊共同基線的 D2G/G2D update 路線已接入原有 author transaction、native archive/Docs requiredRevisionId、main expectedHeadOid 及獨立 release fence；明確 scope.logicalWriteIndexPin、同ID/父層/路徑及 reservation 一致性，未核准、無共同基線/新增、衝突、家庭、原子搬移仍hold。3594完整CI已通過；最新短時拓撲proof重用及mutation前強制完整重驗待CI。接續優先實際離線可完成的遠端橋接/容量、logical完整provider及quota回歸、必要的W5/W6工程，不能把mock當正式啟用。Google API executable需owner-only及共同standard Cloud project/OAuth；尚未建立或取得該授權，不要求作者中途安裝。W4真實隔離、舊writer停機排空、原件coverage/PENDING、正式遷移與七閘門維持。",
+    "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7766,8 +7766,15 @@
         },
         "latest": {
           "source": "92e755b2e05694ab5ec470b3af4aa944c560addf",
-          "run": 49539499512,
-          "status": "PENDING_AT_RECORD"
+          "run": 49539694192,
+          "status": "FAILED_FIXED",
+          "reason": "V6_VERIFY_TEST_workspaceProvider: unsupported checkpoint value; omitted operation key in fixture and canonicalization of missing claim before validation.",
+          "fixedCommit": "244756f2416a22729a9b309dac69934914a03a7b",
+          "fixedRun": 49541098145,
+          "offline": "success",
+          "family": "cancelled_by_later_commit",
+          "integratedChecks": 3602,
+          "codeSha256": "e67a4d7cfcfa0f5fc26c225f586dc885e588beb24856edbbb7b60eabd2c3cb68"
         },
         "implementation": "Explicit sealed scope.logicalWriteIndexPin opt-in for current index only. Existing common baseline with native source and existing regular Git file only. Both directions reuse author journal/release/versions/native evidence/CAS. Same physical ID, parent, name, index/row digest, exact approved destination path and reservation overlap checked. Pending readback refuses changed source identity/parent/index; promotion checks marker. GAS transport current original probe independently verifies owner ACL/ancestry and absence. Latest bounded invocation-only 15-second topology proof reuse; live metadata/version/ACL/destination absence rechecked, mutation forces full proof; no cached bytes. No new grant, no create/rename/delete/parent move; missing baseline, conflicts, unresolved reservations, family gated. Source identity and revision fidelity not proven in live cloud.",
         "limits": [
@@ -7780,6 +7787,47 @@
         "triggerChanges": 0,
         "releaseAuthorized": false,
         "next": "作者暫不安裝：正式原地原件既有雙邊共同基線的 D2G/G2D update 路線已接入原有 author transaction、native archive/Docs requiredRevisionId、main expectedHeadOid 及獨立 release fence；明確 scope.logicalWriteIndexPin、同ID/父層/路徑及 reservation 一致性，未核准、無共同基線/新增、衝突、家庭、原子搬移仍hold。3594完整CI已通過；最新短時拓撲proof重用及mutation前強制完整重驗待CI。接續優先實際離線可完成的遠端橋接/容量、logical完整provider及quota回歸、必要的W5/W6工程，不能把mock當正式啟用。Google API executable需owner-only及共同standard Cloud project/OAuth；尚未建立或取得該授權，不要求作者中途安裝。W4真實隔離、舊writer停機排空、原件coverage/PENDING、正式遷移與七閘門維持。"
+      },
+      "ownerRemoteExecutable": {
+        "date": "2026-12-15",
+        "source": "4c6a96331c61b0fa77346fbc2b1363937ddf848f",
+        "guide": "ce68f3d9edda302cf2cffdc9671942e6f0fd2d3b",
+        "implementation": "Existing workspace_owner_observer.cjs implements --plan-run and --run against documented deploymentId:run. Exact checked package, owner-approved local scope, project/title/no parent, API deployment ID/MYSELF and version number, pinned source file set and manifest, explicit fixed allowlist STATUS/W4_STEP, devMode false, separate observer and execution OAuth, durable private pending/result, after-response deployment recheck and safe summary. No automatic retry or creation/deploy; requires exclusive owner deployment window, no Google-side per-function OAuth sandbox. buildV6 opt-in ownerExecutable true for current candidate and publication rehearsal only; historic default unchanged. Upgrade accepts only addition of MYSELF declaration and exact backup/rollback; scope unchanged.",
+        "commits": [
+          "9c7c4aa884389baca06af4b6ab96ff00e0e9ab66",
+          "06c0490344bf7c9311f7479703d33cad9d6dc51b",
+          "3366b55ef175395f6bb1cf504ffe27508beaea0f",
+          "6996ef11b9e670548253f0163d26d1d4fe22e336",
+          "9395f9b076cee4072cec9aad94a370cc7704e83b",
+          "14d9ef3a7186d8fdecd2a9f5942ff99cbb4f200c",
+          "4c6a96331c61b0fa77346fbc2b1363937ddf848f"
+        ],
+        "verifiedSteps": {
+          "run": 49541532861,
+          "job": 152531808736,
+          "conclusion": "cancelled_by_guide_commit_after_tests",
+          "packageTests": 22,
+          "integratedChecks": 3602,
+          "observerChecks": 8,
+          "refreshChecks": 9,
+          "remoteChecks": 10,
+          "upgradeChecks": 25,
+          "codeSha256": "e67a4d7cfcfa0f5fc26c225f586dc885e588beb24856edbbb7b60eabd2c3cb68"
+        },
+        "latest": {
+          "run": 49541653725,
+          "status": "PENDING_AT_RECORD"
+        },
+        "limits": [
+          "No live standard Cloud project/OAuth/deployment or remote connection. Local client only, not direct AI capability.",
+          "Owner execution token is broader than local allowlist; do not share it. No public endpoint, no automatic deployment or grants.",
+          "No real cloud writes, production release or W4 acceptance."
+        ],
+        "productionWrites": 0,
+        "driveWrites": 0,
+        "triggerChanges": 0,
+        "releaseAuthorized": false,
+        "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。"
       }
     },
     "workPackages": [
@@ -7842,7 +7890,7 @@
         "phase": "U4",
         "name": "正式發布、一次原地部署、切換",
         "status": "NOT_RELEASED",
-        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。",
+        "done": "舊升級工具及離線候選包可重用；Full Delta作者回報移除單一觸發器；已完成101必需源碼精確overlay本地實際Git演練，98新增/3相同/0hold，5614 main entries全部保留，GAS code完全相同，stale CAS與後續稿回退阻擋、精確原樹回滾16項，未發布。既有OwnerConsole確切pin與完整備份／回退、內建唯讀診斷候選已提交。；固定owner-only API executable本機client及候選manifest/原地升級回退已實作，10 remote mock與25 upgrade測試步通過，完整最新CI待核。",
         "remaining": "最新候選完整CI、optional歷史工程分類及最終main重釘精確發布、作者必要OAuth與一次原地部署、真實source/trigger/全庫驗收、唯一writer切換及舊系統退役。",
         "exit": "所有適用SYNC_FULL_GOAL_GATE、SYNC_READING_QUALITY_GATE、FAMILY_FULL_MERGE_GATE及安全/真實效能通過後才啟用；舊排程停用與恢復路徑實證"
       }
