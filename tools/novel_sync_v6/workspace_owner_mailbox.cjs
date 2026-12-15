@@ -82,7 +82,7 @@ function createDriveMailbox(io,fileId){
  return {verify,comments,get,ready:content=>post(content),reply:(key,content)=>post(content,key)};
 }
 function sessionValid(s,scope){
- return !!s&&s.schema===1&&H(s.nonce)&&s.scopeSeal===scope.seal&&id(s.fileId)&&H(s.mailboxPin)&&Number.isSafeInteger(s.startedAt)&&Number.isSafeInteger(s.expiresAt)&&s.expiresAt>s.startedAt&&s.expiresAt-s.startedAt<=MAX_MS&&Number.isSafeInteger(s.maxCommands)&&s.maxCommands>=1&&s.maxCommands<=MAX_COMMANDS&&Array.isArray(s.allowed)&&s.allowed.length>=1&&s.allowed.every(x=>scope.allowed.includes(x)&&["STATUS","W4_STEP"].includes(x))&&new Set(s.allowed).size===s.allowed.length;
+ return !!s&&s.schema===1&&H(s.nonce)&&s.scopeSeal===scope.seal&&id(s.fileId)&&H(s.mailboxPin)&&Number.isSafeInteger(s.startedAt)&&Number.isSafeInteger(s.expiresAt)&&s.expiresAt>s.startedAt&&s.expiresAt-s.startedAt<=MAX_MS&&Number.isSafeInteger(s.maxCommands)&&s.maxCommands>=1&&s.maxCommands<=MAX_COMMANDS&&Array.isArray(s.allowed)&&s.allowed.length>=1&&s.allowed.every(x=>scope.allowed.includes(x)&&["STATUS","W4_STEP","READ_AUTHORIZE","READ_STEP"].includes(x))&&new Set(s.allowed).size===s.allowed.length;
 }
 function command(c,s,now){
  if(!c||!id(c.id)||c.author?.me!==true||c.deleted===true||c.resolved===true||typeof c.content!=="string"||!c.content.startsWith(COMMAND)||c.content.length>512)return null;
@@ -99,9 +99,11 @@ function publicReceipt(s,k,r){
   const word=v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{0,100}$/.test(v);
   if(!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||x.releaseAuthorized!==false)throw Error("MAILBOX_REMOTE_RESULT");
   out.result={status:x.status,releaseAuthorized:false,liveW4Passed:false};
-  for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus"])if(word(x[k]))out.result[k]=x[k];
+  for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus","stage","nextStage","childStatus"])if(word(x[k]))out.result[k]=x[k];
   for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses","unifiedPreviewWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out.result[k]=x[k];
   for(const k of ["cooldownActive","runtimeEnabled","scheduleApproved","publicWritesEnabled"])if(typeof x[k]==="boolean")out.result[k]=x[k];
+   if(k.operation.startsWith("READ_")&&Number.isSafeInteger(x.cycles)&&x.cycles>=0)out.result.cycles=x.cycles;
+  if(k.operation.startsWith("READ_")&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.result.retryAt=x.retryAt;
  }else out.status="REMOTE_EXECUTION_UNCERTAIN_STOP";
  return out;
 }
@@ -127,8 +129,8 @@ async function mailboxStep(s,scope,io,next){
  if(receipt.status!=="RESPONSE_RECORDED")return {status:"MAILBOX_EXECUTION_UNCERTAIN_STOP",next};
  // W4 errors, cooldown and finished-review are not progress; keep STATUS
  // accessible via the independent client, rather than automatically doing more.
- const status=receipt.result.status,detail=[receipt.result.operation,receipt.result.detail,receipt.result.reason,receipt.result.providerStatus].filter(Boolean).join(" ");
- const stop=k.operation==="W4_STEP"&&(/REVIEW|BUSY|PAUSE_REQUIRED/.test(status)||/REVIEW|DEFERRED|COOLDOWN|RETRY|BLOCKED|UNCERTAIN|FAILED|NOT_READY|REQUIRED/.test(detail));
+ const status=receipt.result.status,detail=[receipt.result.operation,receipt.result.detail,receipt.result.reason,receipt.result.providerStatus,receipt.result.childStatus].filter(Boolean).join(" ");
+ const stop=k.operation!=="STATUS"&&(/REVIEW|BUSY|PAUSE_REQUIRED/.test(status)||/REVIEW|DEFERRED|COOLDOWN|RETRY|BLOCKED|UNCERTAIN|FAILED|NOT_READY|REQUIRED/.test(detail));
  return {status:stop?"MAILBOX_OWNER_REVIEW_REQUIRED":"MAILBOX_COMMAND_RECORDED",next:next+1,receipt};
 }
 async function selfTest(){
@@ -191,7 +193,7 @@ async function serve(scopePath,fileId,outDir,minutes,count){
   ok(await mailbox.verify()===pin&&current(),"PRIVACY_CHANGED");await mailbox.ready(ready);
   console.log(JSON.stringify({status:"MAILBOX_SESSION_READY",expiresAt,maxCommands:count,releaseAuthorized:false}));
   const run=async(op,seq)=>{
-   const folder=path.join(dest,"command_"+seq),latch=op==="W4_STEP"?createRemoteInterlock(home,scope.scriptId):null;
+   const folder=path.join(dest,"command_"+seq),latch=op!=="STATUS"?createRemoteInterlock(home,scope.scriptId):null;
    ok(!latch?.held(),"PREVIOUS_W4_PENDING");fs.mkdirSync(folder,{mode:0o700});
    return remoteRun(scope,op,{current,fetch,now:()=>Date.now(),readToken,executionToken:token,begin:x=>{latch?.begin(x);writeOnce(path.join(folder,"pending.json"),x);},finish:x=>{writeOnce(path.join(folder,"result.json"),x);latch?.finish(x);}});
   };

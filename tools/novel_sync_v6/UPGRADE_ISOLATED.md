@@ -62,3 +62,6 @@ node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve <private-scope-file
 第12項 `UNIFIED_LITERAL_AUTHOR` 固定W4A新合成fixture，原有兩組literal原件與私有journal不動。實際新版queue/preview後用獨立isolated admission、同一author durable transaction state machine及原生證據/私有版本保全；只做D2G CREATE，PENDING後真實isolated Git non-force fast-forward，獨立operation/tree delta讀回、隔離queue baseline marker與共享journal PROMOTED；未實證main GraphQL CAS、正式admission/promotion或G2D新版transaction。未知PENDING不重送。owner cursor自動續接，未新增trigger或正式grant。
 
 第13項 `UNIFIED_LITERAL_AUTHOR_UPDATES` 沿同一W4A已驗證baseline及原生Doc ID完成D2G UPDATE與G2D UPDATE隔離交易；保留舊journal及收據。Docs requiredRevisionId與持久response後讀回；無response的PENDING不重送。既有第12項完成cursor續接第13項，不補造舊證據。仍須真實W4及正式七閘門。
+
+### 真實工作區私人唯讀前置（不需正式遷移或release grant）
+同一paused候選安裝READY後，owner顯式執行 `novelV6WorkspaceOwnerAuthorizeRead`：核對實際My Drive/Novel_小說工作區/小說完整分頁、唯一名稱、ACL、祖先、私人journal與既有root；僅建立private read grant，無來源修改、不覆蓋舊grant。再執行 `novelV6WorkspaceOwnerReadStep`，沿現有user/shared/visible/pair/exception/queue/identity/folder preview/dispatch preview逐步持久盤點。無任意參數或正文/ID輸出。私有remote `--plan-run` 的明確 `--owner-confirms-private-preactivation` 旗標才新增 READ_AUTHORIZE/READ_STEP；舊scope不自動擴張。與W4共用process interlock，未知執行仍停止；不創建trigger或正式授權。此為部署候選說明，非要求作者安裝中間版。

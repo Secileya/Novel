@@ -131,11 +131,11 @@ async function selfTest(){
 // Local owner API executable client. The execution token is deliberately
 // separate from the independent read-only observer token. No deployment,
 // credential creation, public endpoint, arbitrary function, or automatic retry.
-const REMOTE_OPS={STATUS:"novelV6WorkspaceOwnerStatus",W4_STEP:"novelV6WorkspaceOwnerW4Step"};
+const REMOTE_OPS={STATUS:"novelV6WorkspaceOwnerStatus",W4_STEP:"novelV6WorkspaceOwnerW4Step",READ_AUTHORIZE:"novelV6WorkspaceOwnerAuthorizeRead",READ_STEP:"novelV6WorkspaceOwnerReadStep"};
 function remoteScope(g){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  const {seal,...body}=g||{};
- if(!g||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","scriptId","deploymentId","versionNumber","codeSha256","fileSetSha256","allowed"].sort())||g.schema!==1||g.kind!=="WORKSPACE_OWNER_EXECUTABLE_V1"||g.ownerApproved!==true||!id(g.scriptId)||!id(g.deploymentId)||!Number.isSafeInteger(g.versionNumber)||g.versionNumber<1||!H(g.codeSha256)||!H(g.fileSetSha256)||!Array.isArray(g.allowed)||!g.allowed.length||g.allowed.length>2||new Set(g.allowed).size!==g.allowed.length||g.allowed.some(k=>!Object.hasOwn(REMOTE_OPS,k))||!H(seal)||seal!==digest(C(body)))throw Error("OBSERVER_REMOTE_SCOPE");
+ if(!g||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","scriptId","deploymentId","versionNumber","codeSha256","fileSetSha256","allowed"].sort())||g.schema!==1||g.kind!=="WORKSPACE_OWNER_EXECUTABLE_V1"||g.ownerApproved!==true||!id(g.scriptId)||!id(g.deploymentId)||!Number.isSafeInteger(g.versionNumber)||g.versionNumber<1||!H(g.codeSha256)||!H(g.fileSetSha256)||!Array.isArray(g.allowed)||!g.allowed.length||g.allowed.length>Object.keys(REMOTE_OPS).length||new Set(g.allowed).size!==g.allowed.length||g.allowed.some(k=>!Object.hasOwn(REMOTE_OPS,k))||!H(seal)||seal!==digest(C(body)))throw Error("OBSERVER_REMOTE_SCOPE");
  return g;
 }
 async function remoteRead(url,token,fetcher,max,method="GET",body){
@@ -160,11 +160,13 @@ async function remotePreflight(g,io){
 }
 function safeRemoteResult(op,r){
  const x=r?.response?.result,word=v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{0,100}$/.test(v)?v:null;
- if(r?.done!==true||r.error||!x||!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||op==="STATUS"&&x.releaseAuthorized!==false||op==="W4_STEP"&&(x.productionWritesAuthorized!==false||x.activated!==false))return null;
+ if(r?.done!==true||r.error||!x||!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||op==="STATUS"&&x.releaseAuthorized!==false||op!=="STATUS"&&(x.productionWritesAuthorized!==false||x.activated!==false)||op.startsWith("READ_")&&(x.sourceWrites!==0||x.releaseAuthorized!==false||!x.status.startsWith("WORKSPACE_OWNER_READ_")))return null;
  const out={status:x.status,liveW4Passed:false,releaseAuthorized:false};
- for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus"])if(word(x[k]))out[k]=x[k];
+ for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus","stage","nextStage","childStatus"])if(word(x[k]))out[k]=x[k];
  for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses","unifiedPreviewWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out[k]=x[k];
  for(const k of ["cooldownActive","runtimeEnabled","scheduleApproved","publicWritesEnabled"])if(typeof x[k]==="boolean")out[k]=x[k];
+ if(op.startsWith("READ_")&&Number.isSafeInteger(x.cycles)&&x.cycles>=0)out.cycles=x.cycles;
+ if(op.startsWith("READ_")&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.retryAt=x.retryAt;
  return out;
 }
 async function remoteRun(g,op,io){
@@ -206,7 +208,7 @@ function createRemoteInterlock(root,scriptId){
  let own=null;
  return {
   begin(record){
-   if(own!==null||record.operation!=="W4_STEP"||record.status!=="PENDING")throw Error("OBSERVER_REMOTE_INTERLOCK_STATE");
+   if(own!==null||!Object.hasOwn(REMOTE_OPS,record.operation)||record.operation==="STATUS"||record.status!=="PENDING")throw Error("OBSERVER_REMOTE_INTERLOCK_STATE");
    try{own=exclusiveRemoteFile(file,record);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
   },
   finish(receipt){
@@ -250,6 +252,7 @@ async function remoteTests(){
  for(const m of ["public","version","source","disk"]){mode=m;const n=posts;ok(m+" blocks send",await fails(()=>remoteRun(g,"W4_STEP",io))&&posts===n);}
  for(const m of ["lost","unfinished","error"]){mode=m;const n=posts;r=await remoteRun(g,"W4_STEP",io);ok(m+" stops without retry and redacts error",posts===n+1&&r.status==="REMOTE_EXECUTION_UNCERTAIN_STOP"&&r.result===null);}
  mode="";const n=calls;ok("arbitrary operation and tampered scope denied before network",await fails(()=>remoteRun(g,"deleteAll",io))&&await fails(()=>remoteRun({...g,ownerApproved:false},"W4_STEP",io))&&calls===n);
+ ok("read results reject accidental source writes",safeRemoteResult("READ_STEP",{done:true,response:{result:{status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,sourceWrites:1}}})===null);
  ok("status only projects safe fields",safeRemoteResult("STATUS",{done:true,response:{result:{status:"WORKSPACE_OWNER_STATUS_READ_ONLY",liveW4Passed:false,releaseAuthorized:false,layoutCompleted:3,secret:"secret"}}}).layoutCompleted===3);
  return out;
 }
@@ -259,9 +262,9 @@ if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length}));return;}
  if(mode==="--plan-run"){
-  if(!scopePath||!outPath||extra.length!==4||extra[3]!=="--owner-confirms-private-executable")throw Error("OBSERVER_REMOTE_PLAN_USAGE");
+  if(!scopePath||!outPath||extra.length!==4||!["--owner-confirms-private-executable","--owner-confirms-private-preactivation"].includes(extra[3]))throw Error("OBSERVER_REMOTE_PLAN_USAGE");
   const [scriptId,deploymentId,version]=extra,{packageAt}=require("./upgrade_isolated.cjs"),candidate=packageAt(scopePath),dest=privatePath(outPath,false);
-  const body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId,deploymentId,versionNumber:Number(version),codeSha256:candidate.codeSha256,fileSetSha256:candidate.fileSetSha256,allowed:["STATUS","W4_STEP"]},scope=remoteScope({...body,seal:digest(C(body))});
+  const body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId,deploymentId,versionNumber:Number(version),codeSha256:candidate.codeSha256,fileSetSha256:candidate.fileSetSha256,allowed:extra[3]==="--owner-confirms-private-preactivation"?Object.keys(REMOTE_OPS):["STATUS","W4_STEP"]},scope=remoteScope({...body,seal:digest(C(body))});
   await remotePreflight(scope,{current:()=>true,readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,fetch});
   const bytes=JSON.stringify(scope,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");
   console.log(JSON.stringify({status:"PRIVATE_EXECUTABLE_SCOPE_SAVED_NO_EXECUTION",releaseAuthorized:false}));return;
@@ -272,7 +275,7 @@ if(require.main===module)(async()=>{
   const current=()=>fs.readFileSync(p,"utf8")===raw;
   // Exclusive new receipt directory. Never reuse a previous attempt path.
   remoteScope(scope);
-  const latch=extra[0]==="W4_STEP"?createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.scriptId):null;
+  const latch=extra[0]!=="STATUS"?createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.scriptId):null;
   if(latch?.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
   fs.mkdirSync(dest,{mode:0o700});const write=(name,x)=>exclusiveRemoteFile(path.join(dest,name),x);
   const result=await remoteRun(scope,extra[0],{current,fetch,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,begin:x=>{latch?.begin(x);write("pending.json",x);},finish:x=>{write("result.json",x);latch?.finish(x);}});
