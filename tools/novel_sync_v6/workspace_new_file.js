@@ -28,13 +28,17 @@ function v6WorkspaceImportedStructure(doc,bytes,spec,digest){
 }
 function createV6WorkspaceDriveCreate(io,b){
  const C=v6NativeCanonical,hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),same=(a,z)=>C(a)===C(z),clean=v6WorkspaceCleanObservation;
- if(b?.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(b.ref)||!id(b.writerId)||!id(b.rootId))throw Error("WORKSPACE_CREATE_BINDING");
+ const author=b?.mode==="AUTHOR_MAIN_CANDIDATE"&&b.productionTarget===true&&b.ref==="main"&&typeof io.checkAuthorScope==="function",isolated=b?.mode==="ISOLATED_VALIDATION_ONLY"&&b.productionTarget===false&&/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(b.ref);
+ if(!b||(!author&&!isolated)||b.repository!=="Secileya/Novel"||!id(b.writerId)||!id(b.rootId))throw Error("WORKSPACE_CREATE_BINDING");
+ const current=sp=>author?io.checkAuthorScope(b,sp)===true:io.checkIsolation(b,sp)===true;
+ // Author creations are editable sources, not private technical artifacts.
+ const tags=a=>author?{workspaceV6Writer:b.writerId,workspaceV6Create:a.key,workspaceV6SourceSha:a.sha256}:{novelV6Writer:b.writerId,novelV6WorkspaceCreate:a.key,novelV6WorkspaceSourceSha:a.sha256};
  function fixed(i,sp,bytes){
   const n=v6WorkspaceNewFileName(sp);
-  if(!n||!io.checkIsolation(b,sp)||i?.action!=="G2D_CREATE_CANDIDATE"||i.direction!=="G2D"||!hash(i.key)||i.path!==sp.path||i.source?.path!==sp.path||i.source?.profile!==sp.profile||i.source?.state!=="PRESENT"||i.destination?.path!==sp.path||i.destination?.profile!==sp.profile||i.destination?.state!=="ABSENT"||!id(i.destination.parentId)||!bytes||bytes.length<1||bytes.length>io.maxBytes||io.digestBytes(bytes)!==i.source.contentSha256||io.allowedBytes(sp,i.source.contentSha256)!==true)return null;
+  if(!n||!current(sp)||i?.action!=="G2D_CREATE_CANDIDATE"||i.direction!=="G2D"||!hash(i.key)||i.path!==sp.path||i.source?.path!==sp.path||i.source?.profile!==sp.profile||i.source?.state!=="PRESENT"||i.destination?.path!==sp.path||i.destination?.profile!==sp.profile||i.destination?.state!=="ABSENT"||!id(i.destination.parentId)||!bytes||bytes.length<1||bytes.length>io.maxBytes||io.digestBytes(bytes)!==i.source.contentSha256||io.allowedBytes(sp,i.source.contentSha256)!==true)return null;
   return {key:i.key,path:sp.path,profile:sp.profile,parentId:i.destination.parentId,...n,sha256:i.source.contentSha256,bytes:bytes.length};
  }
- function unchanged(i,sp){return io.checkIsolation(b,sp)&&same(clean(io.readDrive(sp)),i.destination)&&same(clean(io.readGit(sp)),i.source);}
+ function unchanged(i,sp){return current(sp)&&same(clean(io.readDrive(sp)),i.destination)&&same(clean(io.readGit(sp)),i.source);}
  function prepare(i,sp,bytes){
   const p=fixed(i,sp,bytes);if(!p||!unchanged(i,sp))return null;
   if(p.native){if(io.supportsImport(p.sourceMime,p.mime)!==true)return null;}
@@ -49,7 +53,7 @@ function createV6WorkspaceDriveCreate(io,b){
  function preflight(i,sp,bytes){
   const a=validate(i,sp,bytes);
   if(!a||!unchanged(i,sp)||a.native&&io.supportsImport(a.sourceMime,a.mime)!==true||!a.native&&io.findId(a.objectId)!==null)throw Error("WORKSPACE_CREATE_PRECONDITION");
-  const meta={...(a.objectId?{id:a.objectId}:{}),name:a.name,mimeType:a.mime,parents:[a.parentId],appProperties:{novelV6Writer:b.writerId,novelV6WorkspaceCreate:a.key,novelV6WorkspaceSourceSha:a.sha256}};
+  const meta={...(a.objectId?{id:a.objectId}:{}),name:a.name,mimeType:a.mime,parents:[a.parentId],appProperties:tags(a)};
   return ()=>{
    if(!unchanged(i,sp))throw Error("WORKSPACE_CREATE_RACE");
    const r=io.create(meta,bytes,a.sourceMime,a.sourceName);
@@ -59,9 +63,9 @@ function createV6WorkspaceDriveCreate(io,b){
  }
  function verifyDispatch(i,to,sp){
   const a=i.driveCreate,n=v6WorkspaceNewFileName(sp);
-  if(!a||!n||a.key!==i.key||a.path!==sp.path||a.profile!==sp.profile||a.parentId!==i.destination?.parentId||a.sha256!==i.source?.contentSha256||!same({name:a.name,sourceName:a.sourceName,mime:a.mime,sourceMime:a.sourceMime,native:a.native},n)||(a.native?a.objectId!==null:!id(a.objectId))||!io.checkIsolation(b,sp)||to.state!=="PRESENT"||to.path!==a.path||to.profile!==a.profile||!id(to.id)||!ver(to.version)||to.parentId!==a.parentId||to.name!==a.name||to.contentSha256!==a.sha256||a.objectId&&to.id!==a.objectId)return null;
+  if(!a||!n||a.key!==i.key||a.path!==sp.path||a.profile!==sp.profile||a.parentId!==i.destination?.parentId||a.sha256!==i.source?.contentSha256||!same({name:a.name,sourceName:a.sourceName,mime:a.mime,sourceMime:a.sourceMime,native:a.native},n)||(a.native?a.objectId!==null:!id(a.objectId))||!current(sp)||to.state!=="PRESENT"||to.path!==a.path||to.profile!==a.profile||!id(to.id)||!ver(to.version)||to.parentId!==a.parentId||to.name!==a.name||to.contentSha256!==a.sha256||a.objectId&&to.id!==a.objectId)return null;
   const r=io.readCreateResponse(a.key);if(r&&(r.key!==a.key||r.objectId!==to.id||r.sha256!==a.sha256))return null;
-  const m=io.meta(to.id),valid=x=>x&&x.id===to.id&&x.version===to.version&&x.name===a.name&&x.mime===a.mime&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&same(x.parents,[a.parentId])&&x.appProperties?.novelV6Writer===b.writerId&&x.appProperties?.novelV6WorkspaceCreate===a.key&&x.appProperties?.novelV6WorkspaceSourceSha===a.sha256;
+  const m=io.meta(to.id),valid=x=>x&&x.id===to.id&&x.version===to.version&&x.name===a.name&&x.mime===a.mime&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&same(x.parents,[a.parentId])&&Object.entries(tags(a)).every(([k,v])=>x.appProperties?.[k]===v);
   if(!valid(m)||!io.ownerOnly(to.id))return null;
   const observed=io.readDrive(sp);if(!same(clean(observed),to)||!observed.bytes||observed.bytes.length!==a.bytes||io.digestBytes(observed.bytes)!==a.sha256)return null;
   let structure=null,revisionId=null;
@@ -69,7 +73,7 @@ function createV6WorkspaceDriveCreate(io,b){
    const doc=io.document(to.id);if(doc?.documentId!==to.id||typeof doc.revisionId!=="string"||!doc.revisionId)return null;
    structure=v6WorkspaceImportedStructure(doc,observed.bytes,sp,io.digestText);if(!structure||!hash(structure.sha256))return null;revisionId=doc.revisionId;
   }
-  if(!valid(io.meta(to.id))||!io.ownerOnly(to.id)||!same(clean(io.readDrive(sp)),to)||!io.checkIsolation(b,sp))return null;
+  if(!valid(io.meta(to.id))||!io.ownerOnly(to.id)||!same(clean(io.readDrive(sp)),to)||!current(sp))return null;
   return {verified:true,operationKey:i.key,createdObjectId:to.id,revisionId,structure,identity:r?"CREATE_RESPONSE_AND_TAG":"UNIQUE_TAGGED_CREATE_READBACK"};
  }
  return {prepare,preflight,verifyDispatch};
