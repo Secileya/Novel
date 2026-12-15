@@ -15,7 +15,10 @@ function v6WorkspaceQueueReconcile(S,io,catalog,prior,now){
   if(typeof r.path!=="string"||!r.path.startsWith("小說/")||r.path.split("/").some(x=>!x||x==="."||x===".."||/[\\\x00-\x1f]/.test(x))||k!==io.digest(C(["PATH",r.path,null,null])))throw Error("WORKSPACE_QUEUE_PATH");
   const p=old[k],fingerprint=io.digest(C([catalog.policyPin,r]));
   if(!H(fingerprint)||p&&p.path!==r.path)throw Error("WORKSPACE_QUEUE_FINGERPRINT");
-  if(!policyChanged&&p&&p.fingerprint===fingerprint&&p.status!=="WITHDRAWN_KEEP_HISTORY"){rows[k]=p;reused++;continue;}
+  if(!policyChanged&&p&&p.fingerprint===fingerprint&&p.status!=="WITHDRAWN_KEEP_HISTORY"){
+   if(["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(p.status)&&!p.scopeReviewRequired&&!p.identityReviewRequired&&p.lastObservation?.git?.commit!==catalog.gitCommit){rows[k]={...p,status:"QUEUED",reason:"GIT_HEAD_REOBSERVATION_REQUIRED",attempts:0,nextAt:now};changed++;}
+   else {rows[k]=p;reused++;}continue;
+  }
   const moved=r.drive?.id&&[...(ids.get(r.drive.id)||[])].some(x=>x!==r.path);
   const scopeReview=policyChanged||p?.status==="SCOPE_REVIEW"||p?.scopeReviewRequired===true,identityReview=moved||p?.status==="IDENTITY_REVIEW"||p?.identityReviewRequired===true||p?.candidate?.drive?.id&&r.drive&&r.drive.id!==p.candidate.drive.id||p?.baseline&&(p.baseline.profile!==r.profile||r.drive&&r.drive.id!==p.baseline.driveId);
   const status=scopeReview?"SCOPE_REVIEW":identityReview?"IDENTITY_REVIEW":r.kind==="FOLDER_CREATE_CANDIDATE"?"FOLDER_CANDIDATE":r.missingFolders?.length?"WAIT_PARENT":"QUEUED";
@@ -121,6 +124,7 @@ function testV6WorkspaceDecisionQueue(S){
  let reads=f.reads;ok("unchanged catalog never rereads completed rows",f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);
  f.cat.revision++;f.cat.gitCommit=sha("f");ok("unrelated Git head change retains unchanged per-path evidence",f.step().status==="WORKSPACE_QUEUE_RECONCILED"&&f.step().status==="WORKSPACE_QUEUE_IDLE"&&f.reads===reads);
  f.update(null,"b");f.step();f.step();ok("Git-only change produces G2D candidate with old baseline",f.row().lastObservation.action==="G2D_UPDATE_CANDIDATE"&&f.row().baseline.contentSha256===db([97]));
+ f.cat.gitCommit=sha("9");f.cat.revision++;f.step();ok("action candidate must reobserve new Git head even with same blob",f.row().status==="QUEUED"&&f.row().baseline.contentSha256===db([97]));f.step();ok("reobserved action uses current Git pin",f.row().lastObservation.git.commit===f.cat.gitCommit&&f.row().status==="ACTION_CANDIDATE");
  f.update("c",null);f.step();f.step();ok("both changed keep original baseline and conflict review",f.row().status==="CONFLICT_REVIEW"&&f.row().baseline.contentSha256===db([97]));
  delete f.cat.rows[key(path)];f.cat.revision++;f.step();ok("withdrawn route retains history and baseline",f.row().status==="WITHDRAWN_KEEP_HISTORY"&&f.row().baseline);
  f.cat.rows[key(path2)]={kind:"DRIVE_NEW_CANDIDATE",path:path2,profile:"DOC_TEXT_V1",mime:"text/plain",drive:{id:"doc",version:"3",parentId:"parent",name:"b"},git:null};f.cat.revision++;f.step();ok("same Drive ID at new path held rather than duplicate create",f.state().rows[key(path2)].status==="IDENTITY_REVIEW");
@@ -198,9 +202,9 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_QUEUE_BUSY");
  const retry="NOVEL_V6_WORKSPACE_QUEUE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:120,drive:260,blob:180});novelV5ActiveBudget_=budget;
  try{
-  const S=NovelV5Store,cfg=JSON.parse(raw),g=JSON.parse(gr),t=cfg.bindings?.transfer,b=cfg.bindings?.placement,policyRaw=p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY"),readGrant=JSON.parse(ar||"null");
+  const S=NovelV5Store,cfg=JSON.parse(raw),g=JSON.parse(gr),t=cfg.bindings?.transfer,b=cfg.bindings?.placement,policyRaw=p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),readGrant=JSON.parse(ar||"null");
   if(cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||!t||!b)return out("WORKSPACE_QUEUE_SETUP_REQUIRED");
-  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,gr,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),valid=()=>f.current()&&f.noTriggers()&&p.getProperty(I)===ir&&p.getProperty(T)===token&&p.getProperty(A)===ar&&p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")===policyRaw;
+  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,gr,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),valid=()=>f.current()&&f.noTriggers()&&p.getProperty(I)===ir&&p.getProperty(T)===token&&p.getProperty(A)===ar&&p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")===policyRaw&&p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE")===scopeRaw;
   if(!valid()||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_QUEUE_PRIVATE_SETUP_REQUIRED");
   const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>fn()},store=S.build(storage,"v6_workspace_pair_plan"),loaded=store.load(),catalog=loaded?.state;
   if(!catalog?.workspaceRoot)return out("WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED");
@@ -229,7 +233,7 @@ function novelV6WorkspaceQueueContext_(operation,approve=false){
    grant.seal=storage.digest(S.canonical([writer,grant.mode,grant.binding,root]));p.setProperty(A,JSON.stringify(grant));if(!same(JSON.parse(p.getProperty(A)),grant))throw Error("WORKSPACE_QUEUE_GRANT_READBACK");return out("WORKSPACE_QUEUE_PRIVATE_READ_APPROVED");
   }
   const classify=e=>{const m=String(e?.message||"");return {code:/^(?:WORKSPACE_|V6_)[A-Z0-9_]+$/.test(m)?m:"PROVIDER_OR_SCOPE_REVIEW",retry:[429,500,502,503,504].includes(Number(e?.httpStatus||e?.statusCode||e?.code))};};
-  return {...operation(S,{...storage,now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path)}),logicalCalls:budget.counts()};
+  return {...operation(S,{...storage,now:()=>Date.now(),catalog:()=>catalog,current,readApproved:approved,observe:(x,r)=>{if(x!==catalog)throw Error("WORKSPACE_QUEUE_CATALOG_CHANGED");return read.observe(r);},digestBytes:f.digestBytes,classify,inspectFolder:path=>read.inspectFolder(path),scopeGrant:()=>{try{return JSON.parse(scopeRaw||"null");}catch(_){return null;}},scopeCurrent:grant=>valid()&&grant.writerId===writer}),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_QUEUE_DEFERRED":"WORKSPACE_QUEUE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
 }

@@ -6,7 +6,7 @@
  */
 function v6WorkspaceDispatchScopeGrant(S,io,c,g){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),safe=p=>typeof p==="string"&&p.startsWith("小說/")&&p.split("/").length>=2&&p.split("/").length<=64&&p.split("/").every(x=>x&&x!=="."&&x!==".."&&!/[\\\x00-\x1f\x7f]/.test(x));
- if(!g||g.schema!==1||g.mode!=="WORKSPACE_SOURCE_WRITE_SCOPE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.binding!==c.binding||g.policyPin!==c.policyPin||C(g.workspaceRoot)!==C(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId)||!Array.isArray(g.prefixes)||!g.prefixes.length||g.prefixes.length>128||g.prefixes.some(p=>!safe(p))||new Set(g.prefixes.map(p=>p.normalize("NFC").toLowerCase())).size!==g.prefixes.length||![g.allowPublic,g.allowDriveCreate,g.allowDriveNativeUpdate].every(x=>typeof x==="boolean"))return false;
+ if(!g||g.schema!==1||g.mode!=="WORKSPACE_SOURCE_WRITE_SCOPE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.binding!==c.binding||g.policyPin!==c.policyPin||!g.workspaceRoot||!c.workspaceRoot||C(g.workspaceRoot)!==C(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId)||!Array.isArray(g.prefixes)||!g.prefixes.length||g.prefixes.length>128||g.prefixes.some(p=>!safe(p))||new Set(g.prefixes.map(p=>p.normalize("NFC").toLowerCase())).size!==g.prefixes.length||![g.allowPublic,g.allowDriveCreate,g.allowDriveNativeUpdate].every(x=>typeof x==="boolean"))return false;
  const {seal,...body}=g;return H(seal)&&seal===io.digest(C(body))&&io.scopeCurrent?.(g)===true;
 }
 function v6WorkspaceDispatchRoute(S,io,c,row,grant){
@@ -38,13 +38,13 @@ function runV6WorkspaceDispatchPreview(S,io,limit=1){
    store.transaction(prior.revision,()=>({...header,revision:prior.revision+1,rows:{},receipts:{}}));return out("WORKSPACE_DISPATCH_PREVIEW_SCOPE_REBASED");
   }
   const grant=io.scopeGrant?.()||null,grantPin=v6WorkspaceDispatchScopeGrant(S,io,c,grant)?grant.seal:null,now=io.now(),rows=prior?.rows||{},candidate=r=>["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status)&&!r.scopeReviewRequired&&!r.identityReviewRequired&&!r.candidate?.missingFolders?.length&&H(r.lastObservation?.digest),pin=r=>hash([c.binding,c.policyPin,r.fingerprint,r.lastObservation.digest,r.baseline||null,grantPin]);
-  const jobs=Object.values(s.rows).filter(r=>candidate(r)&&rows[r.key]?.planPin!==pin(r)).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  const jobs=Object.values(s.rows).filter(r=>candidate(r)&&(rows[r.key]?.planPin!==pin(r)||rows[r.key]?.retryAt>0&&rows[r.key].retryAt<=now)).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_DISPATCH_PREVIEW_IDLE");
   let rev=prior?.revision??null,processed=0,stale=0,plans={};
   for(const r of jobs){
    if(!guard())return out("WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED",{processed,stale,plans});
    if(!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==hash([c.policyPin,r.candidate]))throw Error("WORKSPACE_DISPATCH_PREVIEW_CANDIDATE");
-   let route,observation=null;
+   let route,observation=null,retryAt=0,attempts=0;
    try{
     const o=io.observe(c,r.candidate),n=v6WorkspaceQueueObservation(S,io,c,{...r,lastObservation:null},o);
     // The full queue observation contains its catalog revision. A new
@@ -53,9 +53,9 @@ function runV6WorkspaceDispatchPreview(S,io,limit=1){
     const old=r.lastObservation,z=n.lastObservation;
     if(!z||!eq(z.drive,old.drive)||!eq(z.git,old.git)||z.action!==old.action||n.status!==r.status){route={route:"OBSERVATION_CHANGED_REVIEW",requires:["QUEUE_REOBSERVATION"],scopeMatched:false,dispatchAllowed:false};stale++;}
     else {observation={drive:z.drive,git:z.git,digest:z.digest,action:z.action,catalogRevision:c.revision};route=v6WorkspaceDispatchRoute(S,io,c,r,grant);}
-   }catch(e){if(e?.v5Deferred)return out("WORKSPACE_DISPATCH_PREVIEW_DEFERRED",{processed,stale,plans});throw e;}
+   }catch(e){if(e?.v5Deferred)return out("WORKSPACE_DISPATCH_PREVIEW_DEFERRED",{processed,stale,plans});const x=io.classify(e);if(!x||!/^[A-Z0-9_]{1,100}$/.test(x.code||""))throw Error("WORKSPACE_DISPATCH_PREVIEW_ERROR_CLASS");attempts=(rows[r.key]?.planPin===pin(r)?rows[r.key].attempts||0:0)+1;retryAt=x.retry===true&&attempts<4?now+Math.min(3600000,60000*2**attempts):0;route={route:retryAt?"PROVIDER_RETRY":"PROVIDER_REVIEW",requires:[x.code],scopeMatched:false,dispatchAllowed:false};}
    if(!guard()||grantPin&&(!v6WorkspaceDispatchScopeGrant(S,io,c,grant)||grant.seal!==grantPin))return out("WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED",{processed,stale,plans});
-   const receipt={...route,kind:"PRIVATE_DISPATCH_PLAN_ONLY",path:r.path,profile:r.candidate.profile,planPin:pin(r),fingerprint:r.fingerprint,queueObservationDigest:r.lastObservation.digest,baseline:r.baseline||null,observation,grantPin,checkedAt:now,publicationAuthorized:false,productionWritesAuthorized:false};
+   const receipt={...route,kind:"PRIVATE_DISPATCH_PLAN_ONLY",path:r.path,profile:r.candidate.profile,planPin:pin(r),fingerprint:r.fingerprint,queueObservationDigest:r.lastObservation.digest,baseline:r.baseline||null,observation,grantPin,checkedAt:now,retryAt,attempts,publicationAuthorized:false,productionWritesAuthorized:false};
    if(!H(receipt.planPin))throw Error("WORKSPACE_DISPATCH_PREVIEW_RECEIPT");
    if(rev===null){store.transaction(null,()=>({...header,revision:0,rows:{[r.key]:receipt},receipts:{}}));rev=0;}
    else {store.transactionKeys(rev,[r.key],x=>{x.rows[r.key]=receipt;x.revision++;return x;});rev++;}
@@ -83,6 +83,7 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture("小說/家庭總檔/a.md");f.scope({prefixes:["小說/家庭總檔"]});ok("family source cannot bypass merge and reading gates",f.step().plans.FAMILY_FULL_MERGE_AND_READING_GATE_REQUIRED===1&&!f.row().dispatchAllowed);
  f=fixture();f.change=true;ok("changed exact bytes invalidate queued action",f.step().stale===1&&f.row().route==="OBSERVATION_CHANGED_REVIEW"&&!f.row().observation);
  f=fixture();f.race=true;ok("revocation during re-read does not persist plan",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED"&&!f.row());
+ f=fixture();f.io.observe=()=>{throw Error("temporary");};f.io.classify=()=>({code:"TEMP_PROVIDER",retry:true});ok("provider failure records bounded private retry",f.step().plans.PROVIDER_RETRY===1&&f.row().retryAt>f.now);ok("provider retry does not repeat before due",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE");
  f=fixture();f.approved=false;ok("private read grant independent",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_PRIVATE_GRANT_REQUIRED");
  f=fixture();f.c.revision++;ok("stale queue catalog blocked",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED");
  return a;
