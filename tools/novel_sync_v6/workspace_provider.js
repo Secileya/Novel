@@ -1509,7 +1509,20 @@ function v6WorkspaceLegacyStateCensus(S,io,kind,state){
   for(const [k,x] of map(state,"reversePending")){if(x!==true)throw Error("LEGACY_V3_PENDING");add(k,"REVERSE_PENDING");}
   for(const [k,x] of map(state,"candidates")){if(!record(x)||x.id!==undefined&&x.id!==k)throw Error("LEGACY_V3_CANDIDATE");add(k,"CANDIDATE",x.version==null?null:String(x.version));if(x.awaitingReadback)add(k,"AWAITING_READBACK");}
   for(const [k,x] of map(state,"routes")){if(!record(x))throw Error("LEGACY_V3_ROUTE");add(k,"REVERSE_ROUTE");}
-  for(const [k,x] of map(state,"errors")){if(k.startsWith("drive:")&&id(k.slice(6)))add(k.slice(6),"DRIVE_ERROR");else if(record(x)&&id(x.id))add(x.id,"DISCOVERY_ERROR");else holds.add("UNRESOLVED_ERROR");}
+  const pathIds=new Map(),link=(p,k)=>{if(typeof p!=="string"||!p||!id(k))return;if(!pathIds.has(p))pathIds.set(p,new Set());pathIds.get(p).add(k);};
+  for(const [p,x] of Object.entries(state.files))link(p,x.id);
+  for(const [k,x] of Object.entries(state.watch))link(x.path,k);
+  for(const [k,x] of Object.entries(state.candidates))link(x.path,k);
+  for(const [k,x] of map(state,"errors")){
+   if(k.startsWith("git:")&&record(x)&&typeof x.path==="string"&&k==="git:"+x.path){
+    const matches=pathIds.get(x.path);
+    if(!matches?.size){holds.add("UNRESOLVED_ERROR");continue;}
+    for(const k of matches)add(k,"GIT_PATH_ERROR");
+    holds.add("GIT_PATH_READBACK_REQUIRED");
+    if(matches.size>1)holds.add("GIT_PATH_MULTIPLE_ORIGINALS_REVIEW");
+   }else if(k.startsWith("drive:")&&id(k.slice(6))&&(!record(x)||x.id===undefined||x.id===k.slice(6)))add(k.slice(6),"DRIVE_ERROR");
+   else if(record(x)&&id(x.id))add(x.id,"DISCOVERY_ERROR");else holds.add("UNRESOLVED_ERROR");
+  }
   if(!record(state.discovery)||!Array.isArray(state.discovery.queue))throw Error("LEGACY_V3_DISCOVERY");
   if(state.discovery.complete!==true||state.discovery.queue.length||state.discovery.items?.length)holds.add("DISCOVERY_INCOMPLETE");
   if(state.lastRun?.status==="RUNNING")holds.add("CHECKPOINT_RUNNING");
@@ -1626,6 +1639,8 @@ function testV6WorkspaceLegacyStateCensus(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},G="a".repeat(40),H="b".repeat(64),io={digest},v3={schema:1,repo:"Secileya/Novel",controlFolder:"folder",files:{"小說/A":{id:"a",gitSha:G}},watch:{a:{version:"3",dirty:true},b:{version:"4",lastStagedSha:G}},reversePending:{b:true},candidates:{c:{id:"c",version:"2",awaitingReadback:true}},routes:{d:{path:"小說/D"}},errors:{"drive:e":"error"},discovery:{complete:false,queue:[{}]}},census=v6WorkspaceLegacyStateCensus(S,io,"V3",v3),fails=f=>{try{f();return false}catch(_){return true}};
  ok("V3 includes clean mappings, staged, queued, candidate, route and error IDs",census.objects.map(x=>x.id).join(",")==="a,b,c,d,e"&&census.objects.find(x=>x.id==="b").reasons.includes("WATCH_PENDING"));
  ok("incomplete discovery not hidden by checkpoint",census.holds.includes("DISCOVERY_INCOMPLETE")&&census.pendingUnpreserved===null&&!census.gatePassed);
+ const errs=v6WorkspaceLegacyStateCensus(S,io,"V3",{...v3,watch:{...v3.watch,b:{...v3.watch.b,path:"小說/A"}},errors:{"git:小說/A":{path:"小說/A",reason:"race"},"git:missing":{path:"missing",reason:"race"}}});
+ ok("exact path errors retain all matching originals and unresolved hold",errs.objects.filter(x=>x.reasons.includes("GIT_PATH_ERROR")).length===2&&errs.holds.includes("GIT_PATH_MULTIPLE_ORIGINALS_REVIEW")&&errs.holds.includes("UNRESOLVED_ERROR")&&errs.holds.includes("GIT_PATH_READBACK_REQUIRED"));
  ok("V3 malformed pending or missing map held",fails(()=>v6WorkspaceLegacyStateCensus(S,io,"V3",{...v3,reversePending:{b:false}}))&&fails(()=>v6WorkspaceLegacyStateCensus(S,io,"V3",{...v3,candidates:null})));
  const mirror=v6WorkspaceLegacyStateCensus(S,io,"ONE_WAY_MIRROR",{schema:1,files:{a:{driveId:"a",status:"CURRENT"},b:{driveId:"b",status:"SYNC_FAILED"}},quickLanePendingPaths:["a"],pending:1});
  ok("one-way schema tracks mirror objects and queue separately",mirror.objects.length===2&&mirror.holds.includes("MIRROR_QUEUE_PENDING")&&!mirror.objects.some(x=>x.reasons.includes("WATCH")));
@@ -1684,9 +1699,13 @@ function runV6WorkspaceLegacyPreservationBatch(S,io,census,plan,limit=8){
  if(!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||!plan||!io.storage||typeof io.lock!=="function"||!Number.isSafeInteger(limit)||limit<1||limit>32)return out("LEGACY_BATCH_SCOPE_REQUIRED");
  const {seal,...body}=plan;
  if(C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","censusSha256","backupFolderId","journalFolderId","witnesses"].sort())||plan.schema!==1||plan.kind!=="WORKSPACE_LEGACY_PRIVATE_BATCH_V1"||plan.ownerApproved!==true||!id(plan.writerId)||!id(plan.backupFolderId)||!id(plan.journalFolderId)||plan.backupFolderId===plan.journalFolderId||!H(seal)||seal!==io.digest(C(body))||plan.censusSha256!==io.digest(C(census))||!Array.isArray(plan.witnesses)||census.objects.length>100000)return out("LEGACY_BATCH_SCOPE_REQUIRED");
- const items=census.objects,ids=new Set(items.map(x=>x?.id)),by=new Map(plan.witnesses.map(x=>[x?.sourceId,x]));
+ let items=census.objects,ids=new Set(items.map(x=>x?.id)),by=new Map(plan.witnesses.map(x=>[x?.sourceId,x]));
  if(ids.size!==items.length||items.some(x=>!id(x?.id)||!Array.isArray(x.recordedVersions))||by.size!==plan.witnesses.length||new Set(plan.witnesses.map(x=>x?.backupId)).size!==plan.witnesses.length||plan.witnesses.some(x=>!ids.has(x?.sourceId)||ids.has(x.backupId)||x.backupParentId!==plan.backupFolderId||[x.sourceId,x.backupId,x.sourceParentId].includes(plan.journalFolderId)))return out("LEGACY_BATCH_SCOPE_REQUIRED");
- const pin=C(plan),cp=C(census),current=()=>io.current()===true&&io.scopeCurrent(plan)===true&&C(plan)===pin&&C(census)===cp;
+ const freeze=x=>{if(x&&typeof x==="object"){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
+ const approved=freeze(JSON.parse(C(plan))),snapshot=freeze(JSON.parse(C(census)));
+ // Immutable snapshot of inputs; external grant/current checks remain live.
+ const current=()=>io.current()===true&&io.scopeCurrent(approved)===true;
+ plan=approved;census=snapshot;items=census.objects;by=new Map(plan.witnesses.map(x=>[x.sourceId,x]));
  if(!current())return out("LEGACY_BATCH_SCOPE_REQUIRED");
  return io.lock(()=>{
   const scope="v6_legacy_preserve_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("LEGACY_BATCH_REVOKED");io.storage.setHead(k,v);}},scope);
@@ -1729,6 +1748,33 @@ function runV6WorkspaceLegacyPreservationBatch(S,io,census,plan,limit=8){
   return summary(after);
  });
 }
+
+// Existing owner-only transfer and journal folders, paused candidate only.
+// A separately approved plan seal must already be configured; never mint it.
+// The approved scope covers readback of existing backups, not creation of
+// backups, author mutations, historical completion or deployment.
+function novelV6WorkspaceLegacyPreservationBatch_(census,plan,limit=4){
+ const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_PRESERVATION_BATCH_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,gatePassed:false,releaseAuthorized:false});
+ if(novelV5ActiveBudget_||!raw.every(Boolean)||!plan)return out("LEGACY_BATCH_SETUP_REQUIRED");
+ try{
+  const cfg=JSON.parse(raw[0]),g=JSON.parse(raw[1]),t=cfg?.bindings?.transfer,S=NovelV5Store,C=S.canonical;
+  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+  const {seal,...b}=g;
+  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!t||t.writerId!==writer||ScriptApp.getProjectTriggers().length||C(Object.keys(b).sort())!==C(["schema","kind","ownerApproved","writerId","rootId","planSeal","backupFolderId","journalFolderId"].sort())||g.schema!==1||g.kind!=="WORKSPACE_LEGACY_BATCH_READBACK_GRANT_V1"||g.ownerApproved!==true||g.writerId!==writer||g.rootId!==t.rootId||g.planSeal!==plan.seal||seal!==digest(C(b))||plan.writerId!==writer||g.backupFolderId!==t.folderId||g.journalFolderId!==t.journalFolderId||plan.backupFolderId!==g.backupFolderId||plan.journalFolderId!==g.journalFolderId||new Set([g.rootId,g.backupFolderId,g.journalFolderId]).size!==3)return out("LEGACY_BATCH_SCOPE_REQUIRED");
+  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_LEGACY_PRESERVATION_RETRY"),v=>p.setProperty("NOVEL_V6_LEGACY_PRESERVATION_RETRY",String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p));
+  let held=false;
+  const current=()=>held&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  const plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),storage=novelV5PrivateIO_(g.journalFolderId,writer),bind=folderId=>({writerId:writer,rootId:g.rootId,folderId,maxBytes:20*1024*1024});
+  const check=()=>current()&&plain.checkBinding(bind(g.backupFolderId))&&plain.checkBinding(bind(g.journalFolderId))&&current();
+  const io={...plain,digest,current,scopeCurrent:x=>x.seal===g.planSeal&&x.writerId===writer,storage:{...storage,setHead:(k,v)=>{if(!check())throw Error("LEGACY_BATCH_REVOKED");storage.setHead(k,v);}},lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("LEGACY_BATCH_BUSY");held=true;try{if(!check())return out("LEGACY_BATCH_SCOPE_REQUIRED");return fn();}finally{held=false;l.releaseLock();}}};
+  // The common runner tests current before locking. Only this preflight
+  // check is unlocked; all provider and checkpoint operations are locked.
+  io.current=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  novelV5ActiveBudget_=budget;
+  try{return runV6WorkspaceLegacyPreservationBatch(S,io,census,plan,limit);}finally{novelV5ActiveBudget_=null;}
+ }catch(e){return out(e?.v5Deferred?"LEGACY_BATCH_DEFERRED":"LEGACY_BATCH_REVIEW");}
+}
+
 function testV6WorkspaceLegacyPreservationBatch(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},D=b=>digest(b.join(",")),sha=D([1,2]);
  const item=id=>({id,reasons:["WATCH"],recordedVersions:["3"]}),census={objects:[item("a"),item("b"),item("c")],holds:["DISCOVERY_INCOMPLETE"]};
