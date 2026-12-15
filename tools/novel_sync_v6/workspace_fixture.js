@@ -126,6 +126,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
  const started=Date.now();
  novelV5ActiveBudget_=budget;
  try{
+  let finalReview=null,reviewRecheck=null;
   function executeFixture(wheelLane,leaseCurrent,wheelMeter){
   const acceptanceKey=ctx.keys.acceptance;
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&acceptance!=="UNIFIED_W4_PAIR"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
@@ -134,9 +135,15 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
   const pinned=scope.verify(sp),inv=read("NOVEL_RULE_INVENTORY_CONFIG"),setup=read("NOVEL_V6_NATIVE_SETUP_PROGRESS"),bind=validateV6NativeBindings(cfg,inv,[],writer),n=bind.native,e=bind.evidence,t=cfg.bindings.transfer;
   if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[n,e,t].some(x=>x.allowInitialize!==false||!scope.privateFolder(x.folderId)||!scope.privateFolder(x.journalFolderId)))return out("WORKSPACE_FIXTURE_PRIVATE_SETUP_REQUIRED");
+  if(finalReview){
+   const d=finalReview.progress.expected.d,git=finalReview.progress.expected.g;
+   const exact=m=>m.documentId===d.id&&m.parentId===d.parentId&&m.version===d.version;
+   reviewRecheck=()=>finalReview.current()&&held&&transport.valid()&&leaseCurrent()&&exact(scope.verifySource(sp))&&transport.git.head()===git.commit;
+   if(!exact(pinned)||!reviewRecheck())return out("W4_LITERAL_WHEEL_FINAL_SOURCE_REVIEW");
+  }
   const storage=id=>({...novelV5PrivateIO_(id,writer),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
   if(["METADATA","DISCOVERY","READING","EXCEPTION","FOLDER"].includes(wheelLane)){
-   if(recovery!=="AUTHOR"||!["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES"].includes(acceptance)||cfg.scheduleApproved!==false||typeof leaseCurrent!=="function"||!leaseCurrent())return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
+   if(recovery!=="AUTHOR"||!["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES","UNIFIED_W4_WHEEL_REVIEW"].includes(acceptance)||cfg.scheduleApproved!==false||typeof leaseCurrent!=="function"||!leaseCurrent())return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
    const current=()=>held&&leaseCurrent()&&transport.valid();
    if(wheelLane==="FOLDER")return novelV6WorkspaceGeneralFolderUnderLock_(S,{p:props,cfg,g,req:ctx.request,f:live,scope,writer,budget,current,K:"NOVEL_V6_WORKSPACE_GENERAL_FOLDER_STATE_W4A",A:"NOVEL_V6_WORKSPACE_GENERAL_FOLDER_GRANT_W4A",namespace:ctx.request.runId,extraProtected:ctx.protectedIds});
    return v6WorkspaceLiteralPairEvidence(S,{current,root:t.rootId,verify:scope.verify,meta:live.meta,list:live.list,ownerOnly:live.ownerOnly,head:transport.git.head,get:transport.gitWriter.get,digest:transport.digestText,storage:storage(t.journalFolderId),git:transport.git,encode:live.encode,digestBytes:transport.digestBytes,texts:scope.texts,allowedDigest:scope.allowedDigest},b,g,sp,wheelLane);
@@ -171,14 +178,14 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   return v6WorkspaceNativePreparationStep({digestText:transport.digestText,privateIO,transferIO,n,e,t,nj,ej,tj,budget,out},d);
 
   }
-  if(acceptance==="UNIFIED_W4_AUTHOR"||acceptance==="UNIFIED_W4_AUTHOR_UPDATES"){
+  if(["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES","UNIFIED_W4_WHEEL_REVIEW"].includes(acceptance)){
    if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
    if(!wheelMeter||typeof leaseCurrent!=="function"||!["AUTHOR","ADMISSION"].includes(wheelLane)||!leaseCurrent())return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
    const initial=read(ctx.keys.evidence).created[0],boot=read(ctx.keys.state),current=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&leaseCurrent();
    const authorIO={binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current,lane:wheelLane,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO:{...privateIO,held:()=>held},privateBinding:t,nativeWitness:witness.verify,archivedNativeWitness:witness.verifyArchived,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,currentDrive},prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter:wheelMeter};
    if(acceptance==="UNIFIED_W4_AUTHOR")return runV6WorkspaceIsolatedLiteralAuthor(S,authorIO);
    const progressKey=ctx.keys.state+"_AUTHOR_UPDATES",actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,observe:()=>({...authorIO.observe(),row:null}),valid:current,reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
-   return runV6WorkspaceIsolatedAuthorUpdates(S,{...authorIO,actor,readProgress:()=>read(progressKey),writeProgress:x=>{const raw=JSON.stringify(x);if(!current()||live.encode(raw).length>8500)throw Error("WORKSPACE_FIXTURE_AUTHOR_PROGRESS_LIMIT");props.setProperty(progressKey,raw);}});
+   return runV6WorkspaceIsolatedAuthorUpdates(S,{...authorIO,actor,readProgress:()=>read(progressKey),writeProgress:x=>{if(finalReview)throw Error("W4_LITERAL_WHEEL_FINAL_PROGRESS_IMMUTABLE");const raw=JSON.stringify(x);if(!current()||live.encode(raw).length>8500)throw Error("WORKSPACE_FIXTURE_AUTHOR_PROGRESS_LIMIT");props.setProperty(progressKey,raw);}});
   }
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
   const witnessKey=ctx.keys.witness,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
@@ -196,7 +203,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe:observed,queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,witnessIO,stage,o),valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
   return {...result,logicalCalls:budget.counts(),elapsedMs:Date.now()-started,isolatedPhaseTelemetry:meter.snapshot()};
   }
-  if(!["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES"].includes(acceptance))return executeFixture();
+  if(!["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES","UNIFIED_W4_WHEEL_REVIEW"].includes(acceptance))return executeFixture();
   // Claim and budget the wheel before building any provider adapters or
   // reading Drive/Git. Even skipped lanes and busy/daily holds stay local.
   if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
@@ -205,10 +212,20 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   const boot=JSON.parse(pinnedRaw[1]),initial=JSON.parse(pinnedRaw[2])?.created?.[0],selected=path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path,fixture=g.fixtures.find(x=>x.path===selected);
   if(!fixture||!initial||boot?.ready!==true)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
   const sp={path:fixture.path,profile:fixture.profile,mime:fixture.mime},wheelKey=ctx.keys.state+"_UNIFIED_WHEEL",wheelPin=digest(C(["W4A_PRIVATE_WHEEL_V1",ctx.parentPin,b,sp,initial,boot.base]));
-  const wheelCurrent=()=>held&&ctx.current()&&keys.every((k,i)=>props.getProperty(k)===pinnedRaw[i])&&ScriptApp.getProjectTriggers().length===0&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+  if(acceptance==="UNIFIED_W4_WHEEL_REVIEW"){
+   const pk=ctx.keys.state+"_AUTHOR_UPDATES",rk=ctx.keys.state+"_WHEEL_REVIEW",pr=props.getProperty(pk),rr=props.getProperty(rk),progress=JSON.parse(pr||"null"),pin=v6WorkspaceW4FinalReviewPin(S,digest,progress,b,sp,initial,boot.base,wheelPin);
+   if(!pin)return out("W4_LITERAL_WHEEL_FINAL_PROGRESS_REVIEW");
+   finalReview={progress,pin,key:rk,current:()=>props.getProperty(pk)===pr&&props.getProperty(rk)===rr,read:()=>JSON.parse(props.getProperty(rk)||"null"),save:x=>{if(!held||!finalReview.current())throw Error("W4_LITERAL_WHEEL_REVIEW_CAS");const raw=JSON.stringify(x);if(Utilities.newBlob(raw,"text/plain").getBytes().length>8500)throw Error("W4_LITERAL_WHEEL_REVIEW_LIMIT");props.setProperty(rk,raw);}};
+  }
+  const wheelCurrent=()=>held&&ctx.current()&&keys.every((k,i)=>props.getProperty(k)===pinnedRaw[i])&&ScriptApp.getProjectTriggers().length===0&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH")&&(!finalReview||finalReview.current());
   const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts());
-  const result=runV6WorkspaceIsolatedAuthorWheel(S,{pin:wheelPin,current:wheelCurrent,now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),atomic:fn=>{if(!held)throw Error("W4_WHEEL_LOCK");return fn();},read:()=>read(wheelKey),write:s=>{if(!held)throw Error("W4_WHEEL_LOCK");const raw=JSON.stringify(s);if(Utilities.newBlob(raw,"text/plain").getBytes().length>8500)throw Error("W4_WHEEL_STATE_LIMIT");props.setProperty(wheelKey,raw);},reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},meter,step:(lane,current)=>executeFixture(lane,current,meter)});
-  return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
+  const result=runV6WorkspaceIsolatedAuthorWheel(S,{pin:wheelPin,current:wheelCurrent,now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),atomic:fn=>{if(!held)throw Error("W4_WHEEL_LOCK");return fn();},read:()=>read(wheelKey),write:s=>{if(!held)throw Error("W4_WHEEL_LOCK");const raw=JSON.stringify(s);if(Utilities.newBlob(raw,"text/plain").getBytes().length>8500)throw Error("W4_WHEEL_STATE_LIMIT");props.setProperty(wheelKey,raw);},reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},meter,step:(lane,current)=>{
+   reviewRecheck=null;const child=executeFixture(lane,current,meter);
+   if(!finalReview)return child;
+   return {...child,reviewSnapshotVerified:typeof reviewRecheck==="function"&&reviewRecheck()===true};
+  }});
+  const reviewed=finalReview?v6WorkspaceW4SettledReview(S,{pin:finalReview.pin,digest,current:wheelCurrent,read:finalReview.read,save:finalReview.save},result):result;
+  return {...reviewed,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_FIXTURE_DEFERRED":"WORKSPACE_FIXTURE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts(),elapsedMs:Date.now()-started,retryAt:Number(e?.retryAt)||null});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -445,4 +462,59 @@ function runV6WorkspaceIsolatedAuthorUpdates(S,io){
  if(r.status!=="W4_LITERAL_AUTHOR_WITNESS_VERIFIED"||!proof)return r;
  if(io.lane!=="AUTHOR"||proof.snapshot.d.id!==io.initial.documentId||proof.operationKey===s.priorOperationKey||proof.baseline.contentSha256!==proof.snapshot.d.contentSha256||proof.baseline.contentSha256!==proof.snapshot.g.contentSha256)return out("W4_LITERAL_AUTHOR_UPDATE_PROOF_REVIEW");
  save({...body(),stage:s.stage+1,expected:proof.snapshot,baseline:proof.baseline,priorOperationKey:proof.operationKey,completed:[...s.completed,{input,operationKey:proof.operationKey}]});return out("W4_LITERAL_AUTHOR_UPDATE_RECORDED",{updatesCompleted:s.completed.length});
+}
+
+
+// The last author update is immutable during this navigation pass. A sealed
+// final progress record is a prerequisite, never a production authorization.
+function v6WorkspaceW4FinalReviewPin(S,digest,p,b,sp,initial,base,wheelPin){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),sha=x=>/^[a-f0-9]{40}$/.test(x||"");
+ if(!p||p.schema!==1||p.stage!==4||p.pending!==null||!Array.isArray(p.completed)||p.completed.length!==2||!H(p.priorOperationKey)||!H(wheelPin)||!H(p.seal)||p.pin!==digest(C(["W4A_EXISTING_UPDATES_V1",b,sp,initial,base])))return null;
+ const body=Object.fromEntries(Object.entries(p).filter(([k])=>k!=="seal"));
+ if(digest(C(body))!==p.seal||p.completed[1]?.operationKey!==p.priorOperationKey)return null;
+ const d=p.expected?.d,g=p.expected?.g;
+ if(d?.state!=="PRESENT"||g?.state!=="PRESENT"||d.id!==initial.documentId||d.parentId!==initial.parentId||!/^\d{1,40}$/.test(d.version||"")||!sha(g.commit)||!sha(g.blob)||!H(d.contentSha256)||g.contentSha256!==d.contentSha256)return null;
+ const baseline={verified:true,driveId:d.id,driveVersion:d.version,path:sp.path,profile:sp.profile,contentSha256:d.contentSha256,gitBlob:g.blob};
+ return C(p.baseline)===C(baseline)?digest(C(["W4A_FINAL_WHEEL_REVIEW_V1",wheelPin,p.seal])):null;
+}
+// This is a resumable navigation receipt, not an independent live W4 gate.
+// Each lane's authoritative evidence remains in its private provider journal.
+// Only an actually settled terminal child on the unchanged final snapshot
+// may advance this cursor; old metadata generations and telemetry do not count.
+function v6WorkspaceW4SettledReview(S,io,r){
+ const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),statuses={AUTHOR:"W4_LITERAL_AUTHOR_UPDATES_VERIFIED",ADMISSION:"W4_LITERAL_AUTHOR_WAITING_FINAL_REVIEW",METADATA:"W4_LITERAL_METADATA_WITNESS_VERIFIED",DISCOVERY:"W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",READING:"W4_LITERAL_READING_WITNESS_VERIFIED",FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",EXCEPTION:"W4_LITERAL_EXCEPTION_WITNESS_VERIFIED"},lanes=Object.keys(statuses);
+ const out=(status,completed=[])=>({status,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,publicationAuthorized:false,activated:false,unifiedWheelVerified:false,unifiedProductionTransportVerified:false,scopedReviewOnly:true,completedLanes:completed.length,totalLanes:lanes.length,wheelStatus:r?.wheelStatus||null,wheelLane:r?.wheelLane||null,wheelChildStatus:r?.wheelChildStatus||null});
+ if(!H(io.pin)||!io.current())return out("W4_LITERAL_WHEEL_REVIEW_SCOPE_REQUIRED");
+ const prior=io.read(),body=prior&&{schema:1,pin:io.pin,completed:prior.completed};
+ if(prior&&(prior.schema!==1||prior.pin!==io.pin||!Array.isArray(prior.completed)||prior.completed.length>lanes.length||new Set(prior.completed).size!==prior.completed.length||prior.completed.some(k=>!lanes.includes(k))||prior.seal!==io.digest(C(body))))return out("W4_LITERAL_WHEEL_REVIEW_CURSOR_REVIEW");
+ const done=prior?.completed||[],lane=r?.wheelLane;
+ if(!lanes.includes(lane)||r.status!==statuses[lane]||r.wheelStatus!=="UNIFIED_RUNTIME_STEP_RECORDED"||r.isolatedWheelStepRecorded!==true||r.reviewSnapshotVerified!==true||r.liveW4Passed!==false||r.productionWritesAuthorized!==false||r.unifiedWheelVerified!==false||r.unifiedProductionTransportVerified!==false||r.activated!==false)return out("W4_LITERAL_WHEEL_REVIEW_STEP",done);
+ if(lane==="AUTHOR"&&(r.phase!=="PROMOTED"||r.sameDocument!==true||C(r.updates||null)!==C(["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"]))||lane==="FOLDER"&&(r.folders!==8||r.fileCandidates!==3||r.syntheticOnly!==true)||lane==="READING"&&(r.authority!=="DERIVED_ONLY"||r.renderVerified!==false)||lane==="EXCEPTION"&&(r.classified!==4||r.fullInventoryVerified!==false)||lane==="METADATA"&&(r.driveRows!==4||r.fullInventoryVerified!==false)||lane==="DISCOVERY"&&(r.paired!==1||r.fullInventoryVerified!==false))return out("W4_LITERAL_WHEEL_REVIEW_STEP",done);
+ const next=lanes.filter(k=>done.includes(k)||k===lane);
+ if(next.length!==done.length){
+  const value={schema:1,pin:io.pin,completed:next},sealed={...value,seal:io.digest(C(value))};
+  if(!io.current())return out("W4_LITERAL_WHEEL_REVIEW_SCOPE_REQUIRED",done);
+  io.save(sealed);if(C(io.read())!==C(sealed))throw Error("W4_LITERAL_WHEEL_REVIEW_READBACK");
+ }
+ return out(next.length===lanes.length?"W4_LITERAL_WHEEL_SCOPED_REVIEW_VERIFIED":"W4_LITERAL_WHEEL_REVIEW_STEP",next);
+}
+function testV6WorkspaceW4SettledReview(S){
+ const C=S.canonical,digest=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},tests=[];
+ const b={ref:"validation/novel-v6-workspace-w4a-test"},sp={path:"小說/測試/test.txt",profile:"DOC_TEXT_V1"},initial={documentId:"doc",parentId:"parent"},base="a".repeat(40),wp=digest("wheel"),op=digest("operation"),d={state:"PRESENT",id:"doc",parentId:"parent",version:"3",contentSha256:digest("body")},g={state:"PRESENT",commit:"b".repeat(40),blob:"c".repeat(40),contentSha256:d.contentSha256};
+ const p={schema:1,pin:digest(C(["W4A_EXISTING_UPDATES_V1",b,sp,initial,base])),stage:4,expected:{d,g},baseline:{verified:true,driveId:d.id,driveVersion:d.version,path:sp.path,profile:sp.profile,contentSha256:d.contentSha256,gitBlob:g.blob},priorOperationKey:op,pending:null,completed:[{}, {operationKey:op}]};p.seal=digest(C(p));
+ const pin=v6WorkspaceW4FinalReviewPin(S,digest,p,b,sp,initial,base,wp);ok("final review pin requires sealed completed immutable author state",!!pin&&!v6WorkspaceW4FinalReviewPin(S,digest,{...p,stage:3},b,sp,initial,base,wp)&&!v6WorkspaceW4FinalReviewPin(S,digest,{...p,expected:{d:{...d,version:"4"},g}},b,sp,initial,base,wp));
+ let state=null,writes=0,current=true;const io={pin,digest,current:()=>current,read:()=>state,save:x=>{state=x;writes++;}};
+ const r=(lane,status,extra={})=>({wheelLane:lane,status,wheelStatus:"UNIFIED_RUNTIME_STEP_RECORDED",isolatedWheelStepRecorded:true,reviewSnapshotVerified:true,liveW4Passed:false,productionWritesAuthorized:false,unifiedWheelVerified:false,unifiedProductionTransportVerified:false,activated:false,...extra}),run=x=>v6WorkspaceW4SettledReview(S,io,x);
+ const m=r("METADATA","W4_LITERAL_METADATA_WITNESS_VERIFIED",{driveRows:4,fullInventoryVerified:false});
+ ok("unsettled child cannot advance",run({...m,isolatedWheelStepRecorded:false}).completedLanes===0&&writes===0);
+ ok("stale source cannot advance",run({...m,reviewSnapshotVerified:false}).completedLanes===0&&writes===0);
+ ok("settled metadata advances once",run(m).completedLanes===1&&run(m).completedLanes===1&&writes===1);
+ ok("folder progress cannot count as full folder",run(r("FOLDER","WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",{folders:7,fileCandidates:3,syntheticOnly:true})).completedLanes===1);
+ for(const x of [r("AUTHOR","W4_LITERAL_AUTHOR_UPDATES_VERIFIED",{phase:"PROMOTED",sameDocument:true,updates:["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"]}),r("ADMISSION","W4_LITERAL_AUTHOR_WAITING_FINAL_REVIEW"),r("DISCOVERY","W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",{paired:1,fullInventoryVerified:false}),r("READING","W4_LITERAL_READING_WITNESS_VERIFIED",{authority:"DERIVED_ONLY",renderVerified:false}),r("EXCEPTION","W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",{classified:4,fullInventoryVerified:false})])run(x);
+ ok("all remaining lanes still require completed folder",state.completed.length===6);
+ const folder=r("FOLDER","WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",{folders:8,fileCandidates:3,syntheticOnly:true}),last=run(folder);
+ ok("all seven exact settled scoped receipts only",last.status==="W4_LITERAL_WHEEL_SCOPED_REVIEW_VERIFIED"&&last.completedLanes===7&&last.liveW4Passed===false&&last.unifiedWheelVerified===false&&writes===7);
+ current=false;ok("revocation holds even after complete",run(folder).status==="W4_LITERAL_WHEEL_REVIEW_SCOPE_REQUIRED");current=true;
+ state={...state,pin:digest("other")};ok("changed final pin cannot reset existing navigation",run(folder).status==="W4_LITERAL_WHEEL_REVIEW_CURSOR_REVIEW"&&writes===7);
+ return tests;
 }
