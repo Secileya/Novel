@@ -13,6 +13,7 @@ function v6WorkspaceDispatchRoute(S,io,c,row,grant){
  const p=row.path,action=row.lastObservation?.action,profile=row.candidate?.profile,parts=p.split("/"),out=(route,requires,scopeMatched=false)=>({route,requires,scopeMatched,dispatchAllowed:false});
  const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","Drive回補與圖像核驗","衍生閱讀"]);
  if(parts.length<3||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x===".."||reserved.has(x)||/[\\\x00-\x1f\x7f]/.test(x))||!["RAW_BYTES","DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(profile))return out("ROUTE_OR_PROFILE_REVIEW",[]);
+ if(row.candidate?.logicalOriginal||row.lastObservation?.drive?.logicalOriginal)return out("LOGICAL_ORIGINAL_PRIVATE_READ_HOLD",["SEPARATE_ORIGINAL_WRITE_AUTHORITY","W5_MIGRATION_READBACK"]);
  if(parts[1]==="家庭總檔")return out("FAMILY_FULL_MERGE_AND_READING_GATE_REQUIRED",["FAMILY_FULL_MERGE_GATE","SYNC_READING_QUALITY_GATE"]);
  if(action==="CONFLICT_KEEP_BOTH")return out("PRIVATE_CONFLICT_KEEP_BOTH",["DUAL_PRIVATE_SNAPSHOTS",...(profile==="RAW_BYTES"?[]:["NATIVE_ORIGINAL_WITNESS"])]);
  if(action==="G2D_UPDATE_CANDIDATE"&&profile==="RAW_BYTES")return out("RAW_REVERSE_HOLD",["DUAL_PRIVATE_SNAPSHOTS","RAW_MEDIA_CAS_UNVERIFIED"]);
@@ -204,7 +205,7 @@ function testV6WorkspaceDispatchPreview(S){
  */
 function v6WorkspaceAuthorIntent(S,io,c,r,plan,grant){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b);
- if(!r||!plan||!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||r.scopeReviewRequired||r.identityReviewRequired||r.candidate.missingFolders?.length||r.status!=="ACTION_CANDIDATE"||!v6WorkspaceDispatchScopeGrant(S,io,c,grant))return null;
+ if(!r||r.candidate?.logicalOriginal||r.lastObservation?.drive?.logicalOriginal||!plan||!c.rows[r.key]||!eq(c.rows[r.key],r.candidate)||r.fingerprint!==io.digest(C([c.policyPin,r.candidate]))||r.scopeReviewRequired||r.identityReviewRequired||r.candidate.missingFolders?.length||r.status!=="ACTION_CANDIDATE"||!v6WorkspaceDispatchScopeGrant(S,io,c,grant))return null;
  const o=r.lastObservation,z=plan.observation,route=v6WorkspaceDispatchRoute(S,io,c,r,grant);
  if(!o||!z||!route.scopeMatched||!["MAIN_GIT_WRITE_CANDIDATE","RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"].includes(route.route)||plan.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||plan.dispatchAllowed!==false||plan.productionWritesAuthorized!==false||plan.publicationAuthorized!==false||plan.grantPin!==grant.seal||plan.fingerprint!==r.fingerprint||plan.queueObservationDigest!==o.digest||plan.route!==route.route||plan.path!==r.path||plan.profile!==r.candidate.profile||!eq(plan.baseline,r.baseline||null)||!eq(z.drive,o.drive)||!eq(z.git,o.git)||z.action!==o.action||(!Number.isSafeInteger(z.catalogRevision)||z.catalogRevision>c.revision)||o.git.commit!==c.gitCommit||plan.planPin!==io.digest(C([c.binding,c.policyPin,r.fingerprint,o.digest,r.baseline||null,grant.seal])))return null;
  const clean=x=>{if(!x||Object.prototype.hasOwnProperty.call(x,"bytes")||!["PRESENT","ABSENT"].includes(x.state)||x.verified!==true||x.path!==r.path||x.profile!==r.candidate.profile||x.state==="PRESENT"&&!H(x.contentSha256))return false;return true;};
