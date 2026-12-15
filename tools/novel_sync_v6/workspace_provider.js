@@ -1560,7 +1560,7 @@ function novelV6WorkspaceLegacyStateReadback_(spec,scope,principal,budget,curren
 function v6WorkspaceLegacyStateComponentFromIO(S,io,spec,scope,principal){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),start=io.now();
  const {seal,...body}=scope||{};
- if(!scope||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","stateSpecSha256","principalSeal"].sort())||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_STATE_READ_SCOPE_V1"||scope.ownerApproved!==true||!id(scope.writerId)||!H(seal)||seal!==io.digest(C(body))||!spec||scope.stateSpecSha256!==io.digest(C(spec))||!principal||scope.principalSeal!==principal.seal||principal.writerId!==scope.writerId||principal.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||!Number.isSafeInteger(principal.observedAt)||principal.observedAt>start||start-principal.observedAt>120000||!io.current())return null;
+ if(!scope||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","stateSpecSha256","principalSha256"].sort())||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_STATE_READ_SCOPE_V1"||scope.ownerApproved!==true||!id(scope.writerId)||!H(seal)||seal!==io.digest(C(body))||!spec||scope.stateSpecSha256!==io.digest(C(spec))||!principal||!H(scope.principalSha256)||scope.principalSha256!==principal.principalSha256||principal.writerId!==scope.writerId||principal.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||!Number.isSafeInteger(principal.observedAt)||principal.observedAt>start||start-principal.observedAt>120000||!io.current())return null;
  const pb={...principal};for(const k of ["seal","coverage","pendingPreservation","releaseAuthorized"])delete pb[k];
  if(!H(principal.seal)||principal.seal!==io.digest(C(pb))||principal.coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY")return null;
  const pin=C(scope),sp=C(spec),pp=C(principal),current=()=>io.current()===true&&C(scope)===pin&&C(spec)===sp&&C(principal)===pp&&io.now()>=start&&io.now()-start<=120000;
@@ -1591,14 +1591,14 @@ function testV6WorkspaceLegacyStateAdapter(S){
  const state={schema:1,repo:"Secileya/Novel",controlFolder:"folder",files:{},watch:{},reversePending:{},candidates:{},routes:{},errors:{},discovery:{complete:true,queue:[]}},raw=JSON.stringify(state),bytes=Array.from(raw).map(x=>x.charCodeAt(0)),delta=JSON.stringify({complete:G,pending:null});
  let time=1000,current=true,reads=0,pointer="state",version="1",acl=true;
  const principal=()=>v6WorkspacePrincipalObservation(S,{digest,now:()=>time,current:()=>current,writerId:()=>"old",principal:()=>"fixture@example.invalid",triggers:()=>[],scriptProperties:()=>({NOVEL_SYNC_STATE_ID:pointer,NOVEL_FULL_DELTA_V1:delta}),userProperties:()=>({}),lock:f=>f()},"old",H);
- const spec={kind:"V3",id:"state",parentId:"folder",bytesSha256:digest(raw)},scope=(s,p)=>{const b={schema:1,kind:"WORKSPACE_LEGACY_STATE_READ_SCOPE_V1",ownerApproved:true,writerId:"old",stateSpecSha256:digest(C(s)),principalSeal:p.seal};return {...b,seal:digest(C(b))};};
+ const spec={kind:"V3",id:"state",parentId:"folder",bytesSha256:digest(raw)},scope=(s,p)=>{const b={schema:1,kind:"WORKSPACE_LEGACY_STATE_READ_SCOPE_V1",ownerApproved:true,writerId:"old",stateSpecSha256:digest(C(s)),principalSha256:p.principalSha256};return {...b,seal:digest(C(b))};};
  const io={digest,digestBytes:b=>digest(String.fromCharCode(...b)),utf8:b=>String.fromCharCode(...b),now:()=>time,current:()=>current,privateOwnerOnly:()=>acl,meta:k=>({id:k,version,size:String(bytes.length),mime:"application/json",parents:["folder"],ownedByMe:true,shared:false,trashed:false,canDownload:true}),readSource:(m,r,b)=>{if(r.method!=="DOWNLOAD"||m.id!=="state"||b.maxBytes!==20*1024*1024)throw Error("transport");reads++;return bytes;}};
  const check=(s=spec,p=principal())=>v6WorkspaceLegacyStateComponentFromIO(S,io,s,scope(s,p),p);
  ok("actual Drive adapter contracts normalize provider size and read exact state ID",check()?.census.kind==="V3"&&reads===1);
  pointer="wrong";ok("local property commitment denies plausible but foreign state",!check()&&reads===1);pointer="state";
  const bad={...spec,bytesSha256:H};ok("exact checkpoint digest required",!check(bad));
  acl=false;ok("private ACL required",!check());acl=true;
- const p=principal();time=121001;ok("stale local probe denied",!check(spec,p));time=1000;
+ const p=principal(),fixed=scope(spec,p);time=121001;ok("stale local probe denied",!check(spec,p));const refreshed=principal();ok("one approved stable principal scope accepts fresh observation without manual reapproval",v6WorkspaceLegacyStateComponentFromIO(S,io,spec,fixed,refreshed)?.census.kind==="V3"&&refreshed.seal!==p.seal);time=1000;
  const ds={kind:"FULL_DELTA",propertyText:delta};ok("Full Delta pointer verified against actual property without Drive reads",check(ds)?.census.kind==="FULL_DELTA");
  ok("changed pointer rejected even if syntactically valid",!check({...ds,propertyText:JSON.stringify({complete:"c".repeat(40),pending:null})}));
  return out;
