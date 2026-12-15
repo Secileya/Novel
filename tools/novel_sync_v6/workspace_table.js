@@ -108,15 +108,22 @@ function v6WorkspaceTablePatch(doc,before,after,digest){
  if(!/^[a-f0-9]{64}$/.test(targetStructureSha256||""))return hold("DOC_TABLE_DIGEST");
  return {status:"DOC_RICH_PATCH",documentId:old.documentId,revisionId:old.revisionId,tabId:old.tabId,targetStructureSha256,body:{writeControl:{requiredRevisionId:old.revisionId},requests}};
 }
-function testV6WorkspaceTableMarkdown(){
- const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},C=v6NativeCanonical,digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},enc=s=>Array.from(s).flatMap(c=>{const n=c.codePointAt(0);return n<128?[n]:n<2048?[192|(n>>6),128|(n&63)]:n<65536?[224|(n>>12),128|((n>>6)&63),128|(n&63)]:[240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63)];});
- const before="| Name | Status |\n| --- | --- |\n| **First item** | ready now |\n| Second item | ready later |\n",after=before.replace("First item","First text item").replace("ready later","ready much later");
- function doc(text,revisionId="r1"){
+// Synthetic test-only document and independent request application; not a provider.
+function v6WorkspaceSyntheticTableDoc(text,revisionId="r1",documentId="doc"){
   const m=v6WorkspaceTableModel(text);let pos=1;
   function para(runs){const startIndex=pos,elements=runs.map(r=>{const startIndex=pos;pos+=r.text.length;return {startIndex,endIndex:pos,textRun:{content:r.text,textStyle:{...(r.style&2?{bold:true}:{}),...(r.style&1?{italic:true}:{})}}};});elements.push({startIndex:pos,endIndex:++pos,textRun:{content:"\n",textStyle:{}}});return {startIndex,endIndex:pos,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT",direction:"LEFT_TO_RIGHT"},elements}};}
   const lead=para([]),startIndex=pos++,tableRows=m.rows.map(row=>{const startIndex=pos++,tableCells=row.map(cell=>{const startIndex=pos++,content=[para(cell)];return {startIndex,endIndex:pos,content,tableCellStyle:{rowSpan:1,columnSpan:1,contentAlignment:"TOP"}};});return {startIndex,endIndex:pos,tableCells,tableRowStyle:{minRowHeight:{magnitude:10,unit:"PT"}}};}),table={startIndex,endIndex:++pos,table:{rows:m.rows.length,columns:m.columns,tableRows,columnProperties:[{widthType:"EVENLY_DISTRIBUTED"},{widthType:"EVENLY_DISTRIBUTED"}]}};
-  return {documentId:"doc",revisionId,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[lead,table,para([])]}}}]};
+  return {documentId,revisionId,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[lead,table,para([])]}}}]};
  }
+function v6WorkspaceSyntheticTableApply(d,body,target){
+ function units(d){const content=d.tabs[0].documentTab.body.content,z=[];const sentinel=k=>z.push({marker:k}),para=p=>{for(const el of p.paragraph.elements)for(const ch of el.textRun.content.split(""))z.push({ch,style:JSON.parse(JSON.stringify(el.textRun.textStyle))});};for(const item of content){if(item.paragraph)para(item);else{sentinel("TABLE_START");for(const row of item.table.tableRows){sentinel("ROW_START");for(const cell of row.tableCells){sentinel("CELL_START");para(cell.content[0]);}}sentinel("TABLE_END");}}return z;}
+ const actual=units(d);for(const request of body.requests){if(request.deleteContentRange){const r=request.deleteContentRange.range,removed=actual.splice(r.startIndex-1,r.endIndex-r.startIndex);if(removed.some(x=>x.marker||x.ch==="\n"))throw Error("table delimiter deletion");}else if(request.insertText){const r=request.insertText,i=r.location.index-1,style=actual[i-1]?.style;if(!style||actual[i-1].ch==="\n")throw Error("table delimiter insert");actual.splice(i,0,...r.text.split("").map(ch=>({ch,style:JSON.parse(JSON.stringify(style))})));}else{const r=request.updateTextStyle;for(let i=r.range.startIndex-1;i<r.range.endIndex-1;i++){if(!actual[i].style||actual[i].ch==="\n")throw Error("table delimiter style");for(const k of r.fields.split(",")){if(r.textStyle[k]===undefined)delete actual[i].style[k];else actual[i].style[k]=r.textStyle[k];}}}}
+ return v6NativeCanonical(actual)===v6NativeCanonical(units(target));
+}
+function testV6WorkspaceTableMarkdown(){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},C=v6NativeCanonical,digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},enc=s=>Array.from(s).flatMap(c=>{const n=c.codePointAt(0);return n<128?[n]:n<2048?[192|(n>>6),128|(n&63)]:n<65536?[224|(n>>12),128|((n>>6)&63),128|(n&63)]:[240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63)];});
+ const before="| Name | Status |\n| --- | --- |\n| **First item** | ready now |\n| Second item | ready later |\n",after=before.replace("First item","First text item").replace("ready later","ready much later");
+ const doc=(text,revisionId="r1")=>v6WorkspaceSyntheticTableDoc(text,revisionId);
  const d=doc(before),p=v6WorkspaceDocPatchPlan(d,enc(before),enc(after),"DOC_MARKDOWN_V1",digest),t=d.tabs[0].documentTab.body.content[1];
  ok("exact rectangular Markdown projection",!!v6WorkspaceTableProjection(d,enc(before)));
  ok("same-ID revision-bound cell updates",p.status==="DOC_RICH_PATCH"&&p.body.writeControl.requiredRevisionId==="r1");
@@ -124,9 +131,8 @@ function testV6WorkspaceTableMarkdown(){
  ok("no table or newline edits",p.body.requests.every(x=>x.deleteContentRange||x.updateTextStyle||x.insertText&&!x.insertText.text.includes("\n")));
  // Independently materialize API index space with structural sentinel units,
  // then apply actual emitted operations. A boundary edit cannot pass.
- function units(d){const content=d.tabs[0].documentTab.body.content,z=[];const sentinel=k=>z.push({marker:k}),para=p=>{for(const el of p.paragraph.elements)for(const ch of el.textRun.content.split(""))z.push({ch,style:JSON.parse(JSON.stringify(el.textRun.textStyle))});};for(const item of content){if(item.paragraph)para(item);else{sentinel("TABLE_START");for(const row of item.table.tableRows){sentinel("ROW_START");for(const cell of row.tableCells){sentinel("CELL_START");para(cell.content[0]);}}sentinel("TABLE_END");}}return z;}
- const actual=units(d);for(const request of p.body.requests){if(request.deleteContentRange){const r=request.deleteContentRange.range,removed=actual.splice(r.startIndex-1,r.endIndex-r.startIndex);if(removed.some(x=>x.marker||x.ch==="\n"))throw Error("table delimiter deletion");}else if(request.insertText){const r=request.insertText,i=r.location.index-1,style=actual[i-1]?.style;if(!style||actual[i-1].ch==="\n")throw Error("table delimiter insert");actual.splice(i,0,...r.text.split("").map(ch=>({ch,style:JSON.parse(JSON.stringify(style))})));}else{const r=request.updateTextStyle;for(let i=r.range.startIndex-1;i<r.range.endIndex-1;i++){if(!actual[i].style||actual[i].ch==="\n")throw Error("table delimiter style");for(const k of r.fields.split(",")){if(r.textStyle[k]===undefined)delete actual[i].style[k];else actual[i].style[k]=r.textStyle[k];}}}}
- ok("independent index-space simulation applies exact target without altering delimiters",C(actual)===C(units(doc(after,"r2"))));
+
+ ok("independent index-space simulation applies exact target without altering delimiters",v6WorkspaceSyntheticTableApply(d,p.body,doc(after,"r2")));
  ok("exact table structural readback",v6WorkspaceRichPatchReadback(doc(after,"r2"),enc(after),p.targetStructureSha256,digest));
  for(const [label,change] of [["cell alignment",t=>t.table.tableRows[0].tableCells[0].tableCellStyle.contentAlignment="BOTTOM"],["column width",t=>t.table.columnProperties[0].widthType="FIXED_WIDTH"],["row height",t=>t.table.tableRows[0].tableRowStyle.minRowHeight.magnitude=20]]){
   const z=doc(after,"r2");change(z.tabs[0].documentTab.body.content[1]);ok(label+" drift rejected",!v6WorkspaceRichPatchReadback(z,enc(after),p.targetStructureSha256,digest));

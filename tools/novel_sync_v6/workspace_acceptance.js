@@ -2,7 +2,11 @@
 function v6WorkspaceRichAcceptanceTexts(){return ["# V6 heading\n\nHello **alpha** and *beta*\n","# V6 headings\n\nHello **alpine** and *better*\n","# V6 heading\n\nHello **alphabet** and *betas*\n"];}
 function v6WorkspaceStructuredAcceptanceTexts(){return ["A [chapter](https://example.invalid/a) here\n\n- First item\n- Second item\n","A [chaptor](https://example.invalid/a) here\n\n- First text item\n- Second item\n","A [chapter](https://example.invalid/a) here\n\n- First next item\n- Second item\n"];}
 function v6WorkspaceListAcceptanceTexts(){return ["- First item\n  - Nested item\n    - Third item\n- Second item\n\n1. Numbered item\n2. Next item\n","- First text item\n  - Nested text item\n    - Third item\n- Second item\n\n1. Numbered text item\n2. Next item\n","- First next item\n  - Nested next item\n    - Third item\n- Second item\n\n1. Numbered next item\n2. Next item\n"];}
-function v6WorkspaceAcceptanceRichTexts(mode){return mode==="lists"?v6WorkspaceListAcceptanceTexts():mode===true?v6WorkspaceStructuredAcceptanceTexts():v6WorkspaceRichAcceptanceTexts();}
+function v6WorkspaceTableAcceptanceTexts(){const a="| Name | Status |\n| --- | --- |\n| **First item** | ready now |\n| Second item | ready later |\n";return [a,a.replace("First item","First text item").replace("ready later","ready much later"),a.replace("First item","First next item").replace("ready later","ready still later")];}
+function v6WorkspaceAcceptanceRichTexts(mode){return mode==="table"?v6WorkspaceTableAcceptanceTexts():mode==="lists"?v6WorkspaceListAcceptanceTexts():mode===true?v6WorkspaceStructuredAcceptanceTexts():v6WorkspaceRichAcceptanceTexts();}
+function v6WorkspaceAcceptanceStructure(mode){return mode==="table"?"TABLE_MARKDOWN":mode?"STRUCTURED_MARKDOWN":"RICH_MARKDOWN";}
+function v6WorkspaceAcceptanceProjection(mode,doc,bytes){return mode==="table"?v6WorkspaceTableProjection(doc,bytes):mode?v6WorkspaceStructuredProjection(doc,bytes):v6WorkspaceRichDocProjection(doc,bytes);}
+function v6WorkspaceAcceptancePatch(mode,doc,before,after,digest){return mode==="table"?v6WorkspaceTablePatch(doc,before,after,digest):mode?v6WorkspaceStructuredPatch(doc,before,after,digest):v6WorkspaceRichMarkdownPlan(doc,before,after,digest);}
 /* A real executable isolated acceptance scenario. Only the synthetic bootstrap
  * grant may reach this path. Test actor changes never take content or IDs from
  * the caller; every edit has a distinct durable operation key. No production
@@ -10,7 +14,7 @@ function v6WorkspaceAcceptanceRichTexts(mode){return mode==="lists"?v6WorkspaceL
  */
 function v6WorkspaceCleanObservation(x){const r={...x};delete r.bytes;return r;}
 function createV6WorkspaceAcceptanceActor(io){
- const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),writer=createV6WorkspaceGitWriter(io.gitWriter,io.binding),sp=io.spec,rich=io.rich===true&&sp.profile==="DOC_MARKDOWN_V1",texts=rich?v6WorkspaceAcceptanceRichTexts(io.structured):v6WorkspaceFixtureTexts(),patch=(doc,before,after)=>rich?(io.structured?v6WorkspaceStructuredPatch(doc,before,after,io.digestText):v6WorkspaceRichMarkdownPlan(doc,before,after,io.digestText)):v6WorkspacePlainDocPlan(doc,before,after,sp.profile);
+ const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),writer=createV6WorkspaceGitWriter(io.gitWriter,io.binding),sp=io.spec,rich=io.rich===true&&sp.profile==="DOC_MARKDOWN_V1",texts=rich?v6WorkspaceAcceptanceRichTexts(io.structured):v6WorkspaceFixtureTexts(),patch=(doc,before,after)=>rich?v6WorkspaceAcceptancePatch(io.structured,doc,before,after,io.digestText):v6WorkspacePlainDocPlan(doc,before,after,sp.profile);
  function plan(side,obs,text,key){
   const bytes=io.encode(text),sha256=io.digestBytes(bytes);
   if(!io.valid()||!texts.includes(text)||!["DRIVE","GIT"].includes(side)||!/^[a-f0-9]{64}$/.test(key))throw Error("WORKSPACE_ACCEPTANCE_ACTOR_SCOPE");
@@ -45,7 +49,7 @@ function createV6WorkspaceAcceptance(io){
  const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sp=io.spec,b=io.binding,hash=x=>io.digestText(C(x));
  const rich=io.rich===true&&sp.profile==="DOC_MARKDOWN_V1",texts=rich?v6WorkspaceAcceptanceRichTexts(io.structured):v6WorkspaceFixtureTexts();
  const phases=rich?[["EDIT","GIT",1],["SYNC","G2D","UPDATE"],["NOOP"],["EDIT","DRIVE",2],["SYNC","D2G","UPDATE"],["NOOP"]]:[["SYNC","D2G","CREATE"],["NOOP"],["EDIT","GIT",1],["SYNC","G2D","UPDATE"],["NOOP"],["EDIT","DRIVE",0],["SYNC","D2G","UPDATE"],["NOOP"],["EDIT","DRIVE",1],["EDIT","GIT",2],["CONFLICT"],["REPLAY_CONFLICT"]];
- const pin=hash([rich?(io.structured==="lists"?"WORKSPACE_LIST_ACCEPTANCE_V1":io.structured===true?"WORKSPACE_STRUCTURED_ACCEPTANCE_V1":"WORKSPACE_RICH_ACCEPTANCE_V1"):"WORKSPACE_LITERAL_ACCEPTANCE_V1",b,sp,io.documentId,io.initial,io.baseCommit]),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
+ const pin=hash([rich?(io.structured==="table"?"WORKSPACE_TABLE_ACCEPTANCE_V1":io.structured==="lists"?"WORKSPACE_LIST_ACCEPTANCE_V1":io.structured===true?"WORKSPACE_STRUCTURED_ACCEPTANCE_V1":"WORKSPACE_RICH_ACCEPTANCE_V1"):"WORKSPACE_LITERAL_ACCEPTANCE_V1",b,sp,io.documentId,io.initial,io.baseCommit]),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
  let s=io.readState();
  function save(next){if(!io.valid()||!same(io.readState(),s))throw Error("WORKSPACE_ACCEPTANCE_STATE_CHANGED");io.writeState(next);if(!same(io.readState(),next))throw Error("WORKSPACE_ACCEPTANCE_STATE_READBACK");s=next;}
  function snapshot(o){return {d:clean(o.d),g:clean(o.g),rowHash:hash(o.row||null)};}
@@ -63,7 +67,7 @@ function createV6WorkspaceAcceptance(io){
    const alpha=texts[0],t=v6StrictUtf8(o.d.bytes);
    if(rich){
     const r=o.row?.lastExchange;
-    if(!r||r.kind!=="EXCHANGE_READBACK"||r.action!=="G2D_CREATE_CANDIDATE"||r.key!==io.initial.createKey||r.creationProof?.createdObjectId!==io.documentId||r.creationProof?.structure?.kind!==(io.structured?"STRUCTURED_MARKDOWN":"RICH_MARKDOWN")||!io.receipt(r)||o.row.pending||o.row.prepared||!same(r.destination,now.d)||o.g.state!=="PRESENT"||o.g.commit!==io.baseCommit||o.g.contentSha256!==o.d.contentSha256||o.g.blob!==o.row.baseline?.gitBlob||t!==alpha)return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
+    if(!r||r.kind!=="EXCHANGE_READBACK"||r.action!=="G2D_CREATE_CANDIDATE"||r.key!==io.initial.createKey||r.creationProof?.createdObjectId!==io.documentId||r.creationProof?.structure?.kind!==v6WorkspaceAcceptanceStructure(io.structured)||!io.receipt(r)||o.row.pending||o.row.prepared||!same(r.destination,now.d)||o.g.state!=="PRESENT"||o.g.commit!==io.baseCommit||o.g.contentSha256!==o.d.contentSha256||o.g.blob!==o.row.baseline?.gitBlob||t!==alpha)return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
     save({schema:1,pin,stage:0,terminal:true,expect:now,pending:null,completed:[],creationReceipt:r});
    }else{
     if(o.row||o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit||o.d.version!==io.initial.initialVersion||o.d.contentSha256!==io.initial.initialSha256||t!==alpha&&t!==alpha+"\n")return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
