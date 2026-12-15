@@ -166,6 +166,7 @@ function testV6WorkspaceCoordinator(){
 function v6WorkspaceContextMode(cfg,writer,runtime){
  if(!cfg||cfg.writerId!==writer||cfg.isolated!==true||cfg.publicWritesEnabled!==false)return false;
  if(runtime===null)return cfg.enabled===false&&cfg.workspaceUnifiedMode===undefined;
+ if(runtime?.mode==="UNIFIED_WORKSPACE_PREACTIVATION_READ_V1")return cfg.enabled===false&&cfg.scheduleApproved===false&&(cfg.workspaceUnifiedMode===undefined||cfg.workspaceUnifiedMode==="UNIFIED_WORKSPACE_V1")&&cfg.bindings?.git?.enabled===false&&cfg.bindings.git.ownerApproved===false&&cfg.privateDiscovery02===undefined&&cfg.scopedPublication58!==true&&runtime.writerId===writer&&runtime.current()===true;
  return cfg.workspaceUnifiedMode==="UNIFIED_WORKSPACE_V1"&&cfg.enabled===true&&cfg.scheduleApproved===true&&cfg.bindings?.git?.enabled===false&&cfg.bindings.git.ownerApproved===false&&cfg.privateDiscovery02===undefined&&cfg.scopedPublication58!==true&&runtime.mode==="UNIFIED_WORKSPACE_V1"&&runtime.writerId===writer&&runtime.current()===true;
 }
 function novelV6WorkspaceContextEntry_(runtime,fixtureRaw){
@@ -205,6 +206,41 @@ function novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime){
  }
  return createV6WorkspaceRuntimeMetadataFence(S,{current,meta:privateIO.meta,ownerOnly:privateIO.privateOwnerOnly,list,digestBytes:privateIO.digestBytes,digestText:privateIO.digestText},cfg,runtime);
 }
+// Paused real-workspace read-only planning. Reuse the private read grant
+// without requiring evidence from a migration or an activation not yet run.
+function v6WorkspacePreactivationQueueOperation(operation){
+ return [runV6WorkspaceQueue,reviewV6WorkspaceIdentities,previewV6WorkspaceFolders,runV6WorkspaceFolderWriter,runV6WorkspaceDispatchPreview].includes(operation);
+}
+function v6WorkspacePreactivationReadDispatch(stage,io){
+ if(["USER","SHARED","VISIBLE"].includes(stage))return io.metadata(stage);
+ if(stage==="PAIR")return io.pair();
+ if(stage==="EXCEPTION")return io.exception();
+ const op={QUEUE:runV6WorkspaceQueue,IDENTITY:reviewV6WorkspaceIdentities,FOLDER:previewV6WorkspaceFolders,FOLDER_PROBE:runV6WorkspaceFolderWriter,DISPATCH_PREVIEW:runV6WorkspaceDispatchPreview}[stage];
+ if(!op||!v6WorkspacePreactivationQueueOperation(op))throw Error("WORKSPACE_PREACTIVATION_READ_STAGE");
+ return io.queue(op);
+}
+function novelV6WorkspacePreactivationReadStep(){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
+ try{
+ const cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),policy=JSON.parse(raw[3]||"null");
+ if(!cfg||!inv||!readGrant||!raw[4]||novelV5ActiveBudget_||ScriptApp.getProjectTriggers().length)return out("WORKSPACE_PREACTIVATION_READ_SETUP_REQUIRED");
+ const C=S.canonical,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),root=readGrant.workspaceRoot,t=cfg.bindings?.transfer,z=cfg.bindings?.placement;
+ if(!root||!t||!z||!inv.folderId||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:readGrant.binding,workspaceRoot:root},readGrant))return out("WORKSPACE_PREACTIVATION_PRIVATE_READ_REQUIRED");
+ if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_PREACTIVATION_POLICY_REVIEW");
+ const excluded=()=>v6RuntimeExcludedIds(cfg.bindings,inv,p),initial=excluded(),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",readGrant.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(initial)].sort()]));
+ const pin=digest(C([writer,raw,policyPin])),control=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length&&C(excluded())===C(initial),runtime={mode:"UNIFIED_WORKSPACE_PREACTIVATION_READ_V1",writerId:writer,binding:readGrant.binding,policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:control,excludedIds:initial};
+ if(!v6WorkspaceContextMode(cfg,writer,runtime))return out("WORKSPACE_PREACTIVATION_PAUSED_REQUIRED");
+ const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",key="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_COORDINATOR",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:120,drive:260,blob:180},v6SharedBudget64(p));
+ runtime.budget=budget;
+ const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("WORKSPACE_PREACTIVATION_BUSY");try{return fn();}finally{l.releaseLock();}},read=()=>JSON.parse(p.getProperty(key)||"null"),write=s=>{const v=JSON.stringify(s);p.setProperty(key,v);if(p.getProperty(key)!==v)throw Error("WORKSPACE_PREACTIVATION_READBACK");};
+ let token=null;
+ return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>{token=Utilities.getUuid();return token;},current:x=>x===pin&&control(),atomic,read,write,step:stage=>{
+  runtime.current=()=>control()&&read()?.lease?.id===token;
+  if(!runtime.current())return out("WORKSPACE_PREACTIVATION_LEASE_CHANGED");
+  return v6WorkspacePreactivationReadDispatch(stage,{metadata:k=>novelV6WorkspaceMetadataStep_(k,runtime),pair:()=>novelV6WorkspacePairDiscovery_(false,runtime),exception:()=>novelV6WorkspaceExceptionCatalogStep_(runtime),queue:op=>novelV6WorkspaceQueueContext_(op,false,runtime)});
+ }});
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_PREACTIVATION_DEFERRED":"WORKSPACE_PREACTIVATION_REVIEW");}
+}
 function testV6WorkspaceRuntimeMetadataFence(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},root={myDriveId:"root",workspaceId:"workspace",writeRootId:"novels"},H=digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId])),cfg={workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",writerId:"writer",isolated:true,enabled:true,scheduleApproved:true,publicWritesEnabled:false,bindings:{git:{enabled:false,ownerApproved:false},transfer:{rootId:"root"},placement:{rootId:"root",mirrorId:"mirror"}}};
  let active=true,acl=true,folderParent="root";const readGrant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:H,workspaceRoot:root};readGrant.seal=digest(S.canonical(["writer",readGrant.mode,H,root]));
@@ -220,6 +256,14 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  ok("legacy auto discovery cannot coexist",!v6WorkspaceContextMode({...cfg,privateDiscovery02:{}},"writer",runtime));
  ok("old runtime private flags cannot enter production mode",!v6WorkspaceContextMode({...cfg,workspaceUnifiedMode:undefined},"writer",runtime));
  ok("paused mode cannot borrow production grant",!v6WorkspaceContextMode({...cfg,enabled:false},"writer",runtime));
+ const paused={...cfg,enabled:false,scheduleApproved:false},pr={...runtime,mode:"UNIFIED_WORKSPACE_PREACTIVATION_READ_V1"};
+ ok("paused preactivation read uses real workspace with no final release",v6WorkspaceContextMode(paused,"writer",pr)&&createV6WorkspaceRuntimeMetadataFence(S,io,paused,pr).scope.privateFolder("journal"));
+ ok("preactivation cannot coexist with active scheduler",!v6WorkspaceContextMode(cfg,"writer",pr)&&!v6WorkspaceContextMode({...paused,scheduleApproved:true},"writer",pr));
+ ok("preactivation refuses legacy source lanes",!v6WorkspaceContextMode({...paused,scopedPublication58:true},"writer",pr)&&!v6WorkspaceContextMode({...paused,privateDiscovery02:{}},"writer",pr));
+ const events=[],dispatch={metadata:k=>events.push(k),pair:()=>events.push("PAIR"),exception:()=>events.push("EXCEPTION"),queue:op=>events.push(op.name)};
+ for(const k of ["USER","SHARED","VISIBLE","PAIR","EXCEPTION","QUEUE","IDENTITY","FOLDER","FOLDER_PROBE","DISPATCH_PREVIEW"])v6WorkspacePreactivationReadDispatch(k,dispatch);
+ ok("read-only dispatcher uses only actual safe child operations",events.join(",")==="USER,SHARED,VISIBLE,PAIR,EXCEPTION,runV6WorkspaceQueue,reviewV6WorkspaceIdentities,previewV6WorkspaceFolders,runV6WorkspaceFolderWriter,runV6WorkspaceDispatchPreview");
+ ok("preactivation rejects author and arbitrary operation dispatch",fails(()=>v6WorkspacePreactivationReadDispatch("AUTHOR",dispatch))&&!v6WorkspacePreactivationQueueOperation(runV6WorkspaceAuthorAdmission)&&!v6WorkspacePreactivationQueueOperation(runV6WorkspacePrivateHoldPreservation)&&!v6WorkspacePreactivationQueueOperation(()=>true));
  ok("missing read grant blocks production metadata",fails(()=>createV6WorkspaceRuntimeMetadataFence(S,io,cfg,{...runtime,readGrant:null})));
  active=false;ok("revocation blocks metadata calls",fails(()=>f.f.meta("journal")));
  return out;
