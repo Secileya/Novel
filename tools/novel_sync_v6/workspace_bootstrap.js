@@ -131,15 +131,15 @@ function createV6WorkspaceBootstrap(io,request,cfg){
 // Keep old grant/state/evidence and all prior journals intact.
 function v6WorkspaceFixtureContext(read,digest,writer,recovery=false){
  const C=v6NativeCanonical,keys={request:"NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",state:"NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE",grant:"NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",evidence:"NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE",acceptance:"NOVEL_V6_WORKSPACE_ACCEPTANCE_STATE",witness:"NOVEL_V6_W4_LITERAL_QUEUE_WITNESS",retry:"NOVEL_V6_WORKSPACE_FIXTURE_RETRY",bootstrapRetry:"NOVEL_V6_WORKSPACE_BOOTSTRAP_RETRY"},cfgKey="NOVEL_V6_RUNTIME_CONFIG",cfgRaw=read(cfgKey),requestRaw=read(keys.request),request=JSON.parse(requestRaw||"null"),cfg=JSON.parse(cfgRaw||"null");
- if(recovery!==false&&recovery!==true)throw Error("WORKSPACE_FIXTURE_CONTEXT");
+ if(recovery!==false&&recovery!==true&&recovery!=="AUTHOR")throw Error("WORKSPACE_FIXTURE_CONTEXT");
  if(!recovery)return {keys,request,cfg,cfgRaw,protectedIds:[],current:()=>read(keys.request)===requestRaw&&read(cfgKey)===cfgRaw};
- const parentKeys=[keys.request,cfgKey,keys.state,keys.grant,keys.evidence,keys.acceptance,keys.witness],raw=[requestRaw,cfgRaw,...parentKeys.slice(2).map(read)],state=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),evidence=JSON.parse(raw[4]||"null"),acceptance=JSON.parse(raw[5]||"null"),old=JSON.parse(raw[6]||"null");
- if(cfg?.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence)||acceptance?.stage!==12||acceptance.pending!==null||!Array.isArray(acceptance.completed)||acceptance.completed.length!==12||old&&(!Array.isArray(old.receipts)||old.receipts.length>8||old.receipts.length===8&&old.receipts.filter(x=>x?.preview).length>=5))throw Error("WORKSPACE_W4_RECOVERY_PARENT_REQUIRED");
+ const author=recovery==="AUTHOR",parentKeys=[keys.request,cfgKey,keys.state,keys.grant,keys.evidence,keys.acceptance,keys.witness,...(author?[keys.state+"_W4R",keys.grant+"_W4R",keys.evidence+"_W4R",keys.acceptance+"_W4R",keys.witness+"_W4R"]:[])],raw=[requestRaw,cfgRaw,...parentKeys.slice(2).map(read)],state=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),evidence=JSON.parse(raw[4]||"null"),acceptance=JSON.parse(raw[5]||"null"),old=JSON.parse(raw[6]||"null");
+ if(cfg?.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence)||acceptance?.stage!==12||acceptance.pending!==null||!Array.isArray(acceptance.completed)||acceptance.completed.length!==12||!author&&old&&(!Array.isArray(old.receipts)||old.receipts.length>8||old.receipts.length===8&&old.receipts.filter(x=>x?.preview).length>=5))throw Error("WORKSPACE_W4_RECOVERY_PARENT_REQUIRED");
  // Public names use ONLY the original random synthetic run identifier.
  // The private parent lineage is kept in the private bootstrap pin.
- const runId="w4r-"+digest(C(["W4_LITERAL_RECOVERY_REF_V1",request.runId])).slice(0,24),derived={...request,runId},parentPin=digest(C(["W4_LITERAL_RECOVERY_V1",writer,...raw]));
- const separate=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,v+"_W4R"]));
- return {keys:separate,request:derived,cfg,cfgRaw,parentPin,protectedIds:state.rows.map(x=>x.id),current:()=>parentKeys.every((k,i)=>read(k)===raw[i])};
+ const runId=(author?"w4a-":"w4r-")+digest(C([author?"W4_LITERAL_AUTHOR_REF_V1":"W4_LITERAL_RECOVERY_REF_V1",request.runId])).slice(0,24),derived={...request,runId},parentPin=digest(C([author?"W4_LITERAL_AUTHOR_V1":"W4_LITERAL_RECOVERY_V1",writer,...raw]));
+ const separate=Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,v+(author?"_W4A":"_W4R")])),priorRecovery=author?JSON.parse(raw[7]||"null"):null,protectedIds=[...state.rows.map(x=>x.id),...(priorRecovery?.rows||[]).map(x=>x.id)];
+ return {keys:separate,request:derived,cfg,cfgRaw,parentPin,protectedIds,current:()=>parentKeys.every((k,i)=>read(k)===raw[i])};
 }
 function novelV6WorkspaceBootstrapStep(){return novelV6WorkspaceBootstrapRun_(false);}
 function novelV6WorkspaceBootstrapRun_(recovery){

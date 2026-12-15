@@ -139,7 +139,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),result=meter.measure("PAIR",()=>v6WorkspaceLiteralPairEvidence(S,{current:()=>held&&transport.valid(),root:t.rootId,verify:scope.verify,meta:live.meta,list:live.list,ownerOnly:live.ownerOnly,head:transport.git.head,get:transport.gitWriter.get,digest:transport.digestText,storage:storage(t.journalFolderId)},b,g,sp));
    return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
   }
-  const ns=storage(n.journalFolderId),es=storage(e.journalFolderId),ts=storage(t.journalFolderId),j=buildV6WorkspaceExchangeJournal(S,ts,b,recovery?"v6_workspace_exchange_w4_recovery":"v6_workspace_exchange_test"),nj=buildV6NativeJournal(S,ns,n),ej=buildV6NativeEvidenceJournal(S,es,e),tj=buildV6TransferJournal(S,ts,t);
+  const ns=storage(n.journalFolderId),es=storage(e.journalFolderId),ts=storage(t.journalFolderId),j=buildV6WorkspaceExchangeJournal(S,ts,b,recovery==="AUTHOR"?"v6_workspace_exchange_w4_author":recovery?"v6_workspace_exchange_w4_recovery":"v6_workspace_exchange_test"),nj=buildV6NativeJournal(S,ns,n),ej=buildV6NativeEvidenceJournal(S,es,e),tj=buildV6TransferJournal(S,ts,t);
   const control={read:(id,target)=>{
    if(!held||![n,e,t].some(x=>C(x)===C(target))||id!==pinned.documentId||!transport.valid())return null;
    const now=scope.verify(sp);return now.version===pinned.version?{privateApproved:true,unclassifiedPrivateApproved:true,revision:1,sourceParentId:now.parentId}:null;
@@ -163,6 +163,12 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   if(!literal||!currentDrive(d,sp))return out("WORKSPACE_FIXTURE_LITERAL_STRUCTURE_REVIEW");
   return v6WorkspaceNativePreparationStep({digestText:transport.digestText,privateIO,transferIO,n,e,t,nj,ej,tj,budget,out},d);
 
+  }
+  if(acceptance==="UNIFIED_W4_AUTHOR"){
+   if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
+   const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),initial=read(ctx.keys.evidence).created[0],boot=read(ctx.keys.state),current=()=>held&&transport.valid()&&cfg.scheduleApproved===false;
+   const result=meter.measure("AUTHOR",()=>runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO,privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter}));
+   return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
   }
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
   const witnessKey=ctx.keys.witness,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
@@ -228,4 +234,94 @@ function v6WorkspaceNativePreparationStep(io,d){
   else if(task.kind==="DOCX")result=createV6PrivateTransfer().step(createV6FormatPolicy(),transferIO,t,{...job,representation:"NATIVE_DOCX",privateOnly:true});
   else result=novelV6NativeEvidence_(e,privateIO,ej,budget,{...job,kind:task.kind,...(task.revisionId?{revisionId:task.revisionId}:{}),...(task.locator?{locator:task.locator}:{})});
   return out("WORKSPACE_FIXTURE_PREPARATION_STEP",{task:task.kind,providerStatus:result?.status||"REVIEW",logicalCalls:budget.counts()});
+}
+
+/* Fixed W4A D2G create: actual shared author journal/state machine,
+ * queue/preview, private versions, native proof and isolated Git provider.
+ * No main authority; nonforce fast-forward is not production GraphQL CAS.
+ */
+function runV6WorkspaceIsolatedLiteralAuthor(S,io){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>/^[a-f0-9]{64}$/.test(x||""),sha=x=>/^[a-f0-9]{40}$/.test(x||""),hash=x=>io.digest(C(x)),clean=v6WorkspaceCleanObservation,b=io.binding,sp=io.spec,A="v6_workspace_author_writer",Q="v6_workspace_decision_queue",P="v6_workspace_dispatch_preview",cap="ISOLATED_GIT_FAST_FORWARD",out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,liveW4Passed:false,activated:false,productionCASVerified:false,unifiedProductionTransportVerified:false,...extra});
+ const run=b?.ref?.match(/^validation\/novel-v6-workspace-(w4a-[a-z0-9-]+)$/)?.[1],root=io.root,initial=io.initial;
+ if(!run||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!H(b.fixtureSeal)||sp?.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||root?.workspaceId!==b.rootId||!sha(io.baseCommit)||!initial||!io.allowedDigest(initial.initialSha256)||!io.current())return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
+ const pin=hash(["W4A_LITERAL_V1",b,sp,root,initial,io.baseCommit]),binding=hash(["W4A_BINDING",pin]),policyPin=hash(["W4A_POLICY",pin]),key=hash(["PATH",sp.path,null,null]),namespace=k=>[A,Q,P].includes(k)?"v6_w4a_"+pin+"_"+(k===A?"author":k===Q?"queue":"preview"):null,st=io.storage;
+ const gate=()=>{if(!io.current())throw Error("W4_LITERAL_AUTHOR_FENCE");};
+ const storage={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{gate();const n=namespace(k);if(!n)throw Error("W4_LITERAL_AUTHOR_NAMESPACE");return st.head(n);},setHead:(k,v)=>{gate();const n=namespace(k);if(!n)throw Error("W4_LITERAL_AUTHOR_NAMESPACE");st.setHead(n,v);},put:(k,v)=>{gate();const n=namespace(k);if(!n)throw Error("W4_LITERAL_AUTHOR_NAMESPACE");return st.put(n,v);},get:k=>{gate();return st.get(k);}};
+ function observe(){
+  gate();const o=io.observe(),d=o?.d,g=o?.g;
+  if(!d||!g||d.state!=="PRESENT"||d.id!==initial.documentId||d.parentId!==initial.parentId||d.version!==initial.initialVersion||d.contentSha256!==initial.initialSha256||!sha(g.commit)||[d,g].some(x=>x.verified!==true||x.path!==sp.path||x.profile!==sp.profile||!["PRESENT","ABSENT"].includes(x.state)||x.state==="PRESENT"&&(!x.bytes||!io.allowedDigest(x.contentSha256)||io.digestBytes(x.bytes)!==x.contentSha256)))throw Error("W4_LITERAL_AUTHOR_OBSERVATION");
+  return o;
+ }
+ const as=S.build(storage,A),row=as.loadKeys([key])?.state.rows[key]||null,journal=buildV6WorkspaceAuthorTransactionJournal(S,{...storage,current:io.current},binding,policyPin);
+ const currentIntent=i=>io.current()&&i?.isolatedFixtureSeal===b.fixtureSeal&&i.binding===binding&&i.policyPin===policyPin&&i.rowKey===key&&i.path===sp.path&&i.ref===b.ref&&i.repository===b.repository&&i.writerId===b.writerId&&i.route==="ISOLATED_GIT_WRITE_CANDIDATE"&&i.action==="D2G_CREATE_CANDIDATE"&&i.drive.id===initial.documentId&&i.drive.version===initial.initialVersion&&i.drive.contentSha256===initial.initialSha256&&i.git.state==="ABSENT"&&i.git.commit===io.baseCommit&&i.baseline===null;
+ if(row&&!currentIntent(row.intent))return out("W4_LITERAL_AUTHOR_JOURNAL_REVIEW");
+ function queueIO(o){
+  const d=o.d,g=o.g,gitRoot=io.gitRoot(g.commit);if(!sha(gitRoot))throw Error("W4_LITERAL_AUTHOR_GIT_ROOT");
+  const revision=g.state==="ABSENT"?1:2,candidate={kind:g.state==="PRESENT"?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE",path:sp.path,profile:sp.profile,mime:sp.mime,drive:{id:d.id,version:d.version,parentId:d.parentId,name:d.name},git:g.state==="PRESENT"?{blob:g.blob,mode:g.mode,bytes:g.bytes.length}:null,existingParentId:d.parentId},c={binding,policyPin,workspaceRoot:root,gitCommit:g.commit,gitRoot,inventoryRevision:revision,revision,rows:{[key]:candidate}},current=x=>x===c&&io.current();
+  return {...storage,now:io.now,catalog:()=>c,catalogManifestPin:x=>x===c?hash(c):null,current,readApproved:current,observe:(x,r)=>{if(x!==c||!eq(r,candidate))throw Error("W4_LITERAL_AUTHOR_CANDIDATE");return observe();},digestBytes:io.digestBytes,classify:()=>({code:"W4_LITERAL_AUTHOR_REVIEW",retry:false}),scopeGrant:()=>null,scopeCurrent:()=>false};
+ }
+ if(!row){
+  const o=observe();if(o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit)return out("W4_LITERAL_AUTHOR_INITIAL_REVIEW");
+  const qio=queueIO(o),r=io.meter.measure("QUEUE",()=>runV6WorkspaceQueue(S,qio,1)),qr=S.build(storage,Q).loadKeys([key])?.state.rows[key];
+  if(r.status==="WORKSPACE_QUEUE_RECONCILED"||!qr?.lastObservation)return out("W4_LITERAL_AUTHOR_QUEUE_PROGRESS",{step:r.status});
+  if(qr.status!=="ACTION_CANDIDATE"||qr.lastObservation.action!=="D2G_CREATE_CANDIDATE"||!eq(qr.lastObservation.drive,clean(o.d))||!eq(qr.lastObservation.git,clean(o.g)))return out("W4_LITERAL_AUTHOR_QUEUE_REVIEW");
+  const pr=io.meter.measure("PREVIEW",()=>runV6WorkspaceDispatchPreview(S,qio,1)),p=S.build(storage,P).loadKeys([key])?.state.rows[key];
+  if(!p||p.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||p.route!=="MAIN_GIT_WRITE_CANDIDATE"||p.dispatchAllowed!==false||p.scopeMatched!==false||p.grantPin!==null||p.queueObservationDigest!==qr.lastObservation.digest||p.observation?.action!==qr.lastObservation.action||!eq(p.observation.drive,clean(o.d))||!eq(p.observation.git,clean(o.g)))return out("W4_LITERAL_AUTHOR_PREVIEW_REVIEW",{step:pr.status});
+  const fresh=observe();if(!eq(clean(fresh.d),clean(o.d))||!eq(clean(fresh.g),clean(o.g)))return out("W4_LITERAL_AUTHOR_ADMISSION_REVIEW");
+  const body={schema:1,repository:b.repository,ref:b.ref,writerId:b.writerId,isolatedFixtureSeal:b.fixtureSeal,binding,policyPin,rowKey:key,path:sp.path,profile:sp.profile,mime:sp.mime,route:"ISOLATED_GIT_WRITE_CANDIDATE",action:"D2G_CREATE_CANDIDATE",queueFingerprint:qr.fingerprint,observationDigest:qr.lastObservation.digest,planPin:p.planPin,drive:clean(o.d),git:clean(o.g),baseline:null},intent={...body,key:hash(body)},next={phase:"ADMITTED",intent,productionWritesAuthorized:false,publicationAuthorized:false};
+  io.meter.measure("ADMIT",()=>as.transaction(null,()=>({schema:1,scope:A,binding,policyPin,revision:0,rows:{[key]:next},receipts:{}})));if(!eq(as.loadKeys([key]).state.rows[key],next))throw Error("W4_LITERAL_AUTHOR_ADMISSION_READBACK");
+  return out("W4_LITERAL_AUTHOR_ADMITTED",{phase:"ADMITTED"});
+ }
+ const i=row.intent,op={key:i.key,path:i.path,direction:"D2G",action:i.action,source:i.drive,destination:i.git},writer=createV6WorkspaceGitWriter({...io.gitWriter,allowedPath:p=>p===sp.path},b);
+ const checkedProof=p=>{const {sha256,...body}=p||{};return H(sha256)&&sha256===hash(body)&&p.operationKey===i.key&&p.capability===cap&&eq(p.expectedDestination,i.git);};
+ function preflight(j,prior){
+  if(!currentIntent(j)||!eq(j,i))return null;const o=observe();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git)||!writer.supportsAtomicCAS(op))return null;
+  const body={operationKey:i.key,capability:cap,expectedDestination:i.git,sourceSha256:i.drive.contentSha256,expectedBlob:io.gitWriter.git.gitBlob(o.d.bytes),byteLength:o.d.bytes.length},p={...body,sha256:hash(body)};
+  return prior&&!eq(p,prior)?null:p;
+ }
+ function verify(j,p){
+  if(!currentIntent(j)||!eq(j,i)||!checkedProof(p))return null;const o=observe(),g=clean(o.g);if(!eq(clean(o.d),i.drive)||g.blob!==p.expectedBlob||o.g.bytes?.length!==p.byteLength)return null;
+  const evidence=writer.verifyDispatch(op,g);if(!evidence?.verified||evidence.operationKey!==i.key)return null;
+  const body={verified:true,operationKey:i.key,capability:cap,destination:g,providerEvidence:evidence};return {...body,receiptSha256:hash(body)};
+ }
+ function dispatch(j,p){
+  if(!eq(j,i)||!checkedProof(p)||!eq(preflight(j,p),p)||journal.read(key)?.phase!=="PENDING")throw Error("W4_LITERAL_AUTHOR_PENDING_REQUIRED");
+  const o=observe();io.reserve();if(!eq(clean(o.d),i.drive)||!eq(clean(o.g),i.git)||!currentIntent(i))throw Error("W4_LITERAL_AUTHOR_DISPATCH_CHANGED");
+  writer.dispatch(op,o.d.bytes);
+ }
+ if(row.phase==="ADMITTED"){
+  const o=observe(),w=io.nativeWitness(sp,o.d);
+  if(!w?.verified)return out("W4_LITERAL_AUTHOR_NATIVE_PREPARATION",{step:io.prepareNative(o.d).status});
+ }
+ if(["ADMITTED","PREPARED","PENDING"].includes(row.phase)){
+  return journal.lock(()=>{
+   const versions=createV6WorkspacePrivateVersions(S,io.privateIO,io.privateBinding,journal.versionReceipts(i)),preservation=createV6WorkspaceAuthorPreservation(S,{current:currentIntent,readDrive:()=>observe().d,readGit:()=>observe().g,digest:io.digest,nativePreservationWitness:io.nativeWitness,verifyArchivedNative:j=>io.nativeWitness(sp,j.drive)},versions),provider={repository:b.repository,ref:b.ref,capability:cap,preflight,verify,dispatch};
+   const r=advanceV6WorkspaceIsolatedLiteralTransaction(S,{...journal,lock:fn=>fn(),digest:io.digest,isolationCurrent:currentIntent,observe:()=>{const o=observe();return {drive:clean(o.d),git:clean(o.g)};},...preservation,provider},key,b);
+   return out(r.status,{phase:journal.read(key).phase});
+  });
+ }
+ // Isolated promotion of the verified common representation. The actual
+ // queue is caught up first; its immutable marker settles before the shared
+ // author journal. Production admission/promotion remains separate.
+ if(!["READBACK","PROMOTED"].includes(row.phase))return out("W4_LITERAL_AUTHOR_TERMINAL_REVIEW",{phase:row.phase});
+ const o=observe(),p=verify(i,row.preflight),baseline=row.baselineCandidate,expected={verified:true,driveId:o.d.id,driveVersion:o.d.version,path:sp.path,profile:sp.profile,contentSha256:o.d.contentSha256,gitBlob:o.g.blob};
+ if(!p||!eq(p,row.proof)||!eq(baseline,expected)||o.d.contentSha256!==o.g.contentSha256)return out("W4_LITERAL_AUTHOR_READBACK_REVIEW");
+ const qio=queueIO(o),q=io.meter.measure("QUEUE",()=>runV6WorkspaceQueue(S,qio,1));
+ if(q.status==="WORKSPACE_QUEUE_RECONCILED")return out("W4_LITERAL_AUTHOR_PROMOTION_PROGRESS",{phase:row.phase});
+ const qs=S.build(storage,Q),z=qs.loadKeys([key]),qr=z?.state.rows[key],marker={operationKey:i.key,readbackReceiptKey:hash(["AUTHOR_TRANSACTION_PHASE",i.key,"READBACK"]),baseline,mode:"PRIVATE_ISOLATED_AUTHOR_READBACK_PROMOTION"};
+ const phaseKeys=["PREPARED","PENDING","READBACK",...(row.phase==="PROMOTED"?["PROMOTED"]:[])].map(phase=>hash(["AUTHOR_TRANSACTION_PHASE",i.key,phase])),historical=as.loadKeys([key,...phaseKeys])?.state;
+ if(!historical||!phaseKeys.every((k,n)=>historical.receipts[k]?.phase===["PREPARED","PENDING","READBACK","PROMOTED"][n]&&eq(historical.receipts[k].intent,i))||!eq(historical.receipts[marker.readbackReceiptKey],row.phase==="READBACK"?row:Object.fromEntries(Object.entries({...row,phase:"READBACK"}).filter(([k])=>k!=="promotion"))))return out("W4_LITERAL_AUTHOR_PHASE_RECEIPT_REVIEW");
+ if(row.phase==="READBACK"){
+  if(!qr||!eq(qr.candidate,qio.catalog().rows[key])||qr.scopeReviewRequired||qr.identityReviewRequired)return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
+  if(!qr.authorPromotion){
+   if(qr.baseline!==null)return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
+   const n=v6WorkspaceQueueObservation(S,qio,qio.catalog(),{...qr,baseline},o);if(n.status!=="REPRESENTATION_EQUAL"||!eq(n.baseline,baseline))return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
+   io.meter.measure("PROMOTION",()=>qs.transactionKeys(z.state.revision,[key],x=>{if(!eq(x.rows[key],qr))throw Error("W4_LITERAL_AUTHOR_PROMOTION_CAS");x.rows[key]={...n,authorPromotion:marker};x.revision++;return x;}));
+  }
+  const after=qs.loadKeys([key]).state.rows[key];if(!eq(after.baseline,baseline)||!eq(after.authorPromotion,marker))return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
+  io.meter.measure("PROMOTION",()=>journal.lock(()=>journal.write(key,row,{...row,phase:"PROMOTED",promotion:marker})));
+  return out("W4_LITERAL_AUTHOR_PROMOTION_RECORDED",{phase:"PROMOTED"});
+ }
+ if(!eq(row.promotion,marker)||!eq(qr?.baseline,baseline)||!eq(qr?.authorPromotion,marker))return out("W4_LITERAL_AUTHOR_PROMOTION_REVIEW");
+ return out("W4_LITERAL_AUTHOR_WITNESS_VERIFIED",{phase:"PROMOTED",isolatedCapability:cap,phases:["PREPARED","PENDING","READBACK","PROMOTED"],productionPromotionVerified:false});
 }

@@ -438,15 +438,23 @@ function buildV6WorkspaceAuthorTransactionJournal(S,io,binding,policyPin){
 // check is external, independent of the scope grant; no GAS callsite supplies
 // it. Provider preflight must be read-only, including on public Git objects.
 // Persistence is CAS + exact readback; PENDING never blindly resends.
-function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
+function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){return advanceV6WorkspaceAuthorTransactionInternal(S,io,rowKey,null);}
+// The isolated capability is deliberately distinct from main CAS. No
+// production release or scope grant is minted or consumed here.
+function advanceV6WorkspaceIsolatedLiteralTransaction(S,io,rowKey,b){
+ if(!b||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!/^validation\/novel-v6-workspace-w4a-[a-z0-9-]+$/.test(b.ref)||! /^[a-f0-9]{64}$/.test(b.fixtureSeal||"")||typeof io.isolationCurrent!=="function")return {status:"AUTHOR_TRANSACTION_HELD",productionWritesAuthorized:false};
+ return advanceV6WorkspaceAuthorTransactionInternal(S,io,rowKey,b);
+}
+function advanceV6WorkspaceAuthorTransactionInternal(S,io,rowKey,isolated){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false}),hold=()=>out("AUTHOR_TRANSACTION_HELD");
  return io.lock(()=>{
   const row=io.read(rowKey),i=row?.intent;
-  if(!i||i.drive?.logicalOriginal&&(i.logicalWriteIndexPin!==i.drive.logicalOriginal.indexPin||!H(i.logicalWriteIndexPin)||!["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"].includes(i.action)||io.logicalOriginalCurrent?.(i)!==true)||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!=="main"||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
+  if(!i||i.drive?.logicalOriginal&&(i.logicalWriteIndexPin!==i.drive.logicalOriginal.indexPin||!H(i.logicalWriteIndexPin)||!["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"].includes(i.action)||io.logicalOriginalCurrent?.(i)!==true)||typeof i.path!=="string"||i.path.split("/").includes("衍生閱讀")||i.repository!=="Secileya/Novel"||i.ref!==(isolated?isolated.ref:"main")||i.rowKey!==rowKey||!H(i.key)||!["ADMITTED","PREPARED","PENDING","READBACK"].includes(row.phase))return hold();
   const {key,...body}=i;if(key!==io.digest(C(body)))return hold();
-  const route=i.route,cap={MAIN_GIT_WRITE_CANDIDATE:"GIT_EXPECTED_HEAD_CAS",RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"}[route];
-  if(!cap||io.provider?.repository!=="Secileya/Novel"||io.provider?.ref!=="main"||io.provider.capability!==cap||io.scopeCurrent(i)!==true||io.releaseCurrent(i)!==true)return hold();
-  const live=()=>io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true&&(!i.drive.logicalOriginal||io.logicalOriginalCurrent?.(i)===true),from=route==="MAIN_GIT_WRITE_CANDIDATE"?i.drive:i.git,to=route==="MAIN_GIT_WRITE_CANDIDATE"?i.git:i.drive;
+  const route=i.route,cap=isolated?(route==="ISOLATED_GIT_WRITE_CANDIDATE"?"ISOLATED_GIT_FAST_FORWARD":null):{MAIN_GIT_WRITE_CANDIDATE:"GIT_EXPECTED_HEAD_CAS",RAW_CREATE_CANDIDATE:"DRIVE_RESERVED_ID_CREATE",NATIVE_CREATE_CANDIDATE:"DRIVE_NATIVE_IMPORT_READBACK",NATIVE_UPDATE_CANDIDATE:"DOC_REQUIRED_REVISION_CAS"}[route];
+  const live=()=>isolated?i.isolatedFixtureSeal===isolated.fixtureSeal&&i.writerId===isolated.writerId&&i.path==="小說/測試/V6-fixture-"+isolated.ref.split("validation/novel-v6-workspace-")[1]+".txt"&&i.profile==="DOC_TEXT_V1"&&i.action==="D2G_CREATE_CANDIDATE"&&i.drive.state==="PRESENT"&&i.git.state==="ABSENT"&&!i.drive.logicalOriginal&&io.isolationCurrent(i)===true:io.scopeCurrent(i)===true&&io.releaseCurrent(i)===true&&(!i.drive.logicalOriginal||io.logicalOriginalCurrent?.(i)===true);
+  if(!cap||io.provider?.repository!=="Secileya/Novel"||io.provider?.ref!==(isolated?isolated.ref:"main")||io.provider.capability!==cap||!live())return hold();
+  const gitWrite=!!isolated||route==="MAIN_GIT_WRITE_CANDIDATE",from=gitWrite?i.drive:i.git,to=gitWrite?i.git:i.drive;
   const same=o=>o&&eq(o.drive,i.drive)&&eq(o.git,i.git);
   const saved=w=>w?.verified===true&&w.operationKey===key&&w.driveSha256===(i.drive.contentSha256||null)&&w.gitSha256===(i.git.contentSha256||null)&&H(w.receiptSha256)&&((i.profile==="RAW_BYTES"||i.drive.state==="ABSENT")||H(w.nativeEvidenceSha256));
   const persist=n=>{if(!live()||!eq(io.read(rowKey),row))throw Error("WORKSPACE_AUTHOR_TRANSACTION_PIN_CHANGED");io.write(rowKey,row,n);if(!eq(io.read(rowKey),n))throw Error("WORKSPACE_AUTHOR_TRANSACTION_READBACK");};
@@ -455,7 +463,7 @@ function advanceV6WorkspaceAuthorTransaction(S,io,rowKey){
    // Read-only recovery even after a lost response; no resend, no baseline
    // promotion from matching bytes alone. Adapter verifies exact operation.
    const proof=io.provider.verify(i,row.preflight),o=io.observe(i);
-   const src=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.drive:o?.git,dst=route==="MAIN_GIT_WRITE_CANDIDATE"?o?.git:o?.drive;
+   const src=gitWrite?o?.drive:o?.git,dst=gitWrite?o?.git:o?.drive;
    const {receiptSha256,...proofBody}=proof||{},w=io.verifyPreserved(i),present=x=>x?.state==="PRESENT"&&x.verified===true&&x.path===i.path&&x.profile===i.profile&&H(x.contentSha256);
    if(!live()||!proof||proof.verified!==true||proof.operationKey!==key||proof.capability!==cap||!H(receiptSha256)||receiptSha256!==io.digest(C(proofBody))||!present(dst)||!saved(w)||!eq(w,row.preservation))return out("AUTHOR_TRANSACTION_PENDING_REVIEW");
    if(i.drive.logicalOriginal){
