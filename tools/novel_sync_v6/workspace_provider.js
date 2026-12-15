@@ -2538,6 +2538,27 @@ function testV6WorkspaceNativeRelocation(S){
  f.version="8";ok("stale logical index does not redirect newer original",f.index().routes?.length===0&&f.index().holds.IN_PLACE_INDEX_STALE_OR_COLLISION===1);
  f=fixture();ok("logical index requires completed preview",f.index().status==="NATIVE_RELOCATION_INDEX_PREVIEW_INCOMPLETE");
  f=fixture();f.preview();ok("preview records a durable logical index reservation before source work",!!f.io.storage.head("v6_workspace_logical_index_anchor")&&f.writes===0);
+ // Full checkpoint extension, including held new sources and immutable
+ // prior preview. A separately approved extension never touches a file.
+ function extensionFixture(){
+  const f=fixture();f.atomic=false;f.preview();const st=S.build(f.io.storage,"v6_workspace_logical_index_anchor"),a=st.loadHeader().state,old=v6WorkspaceCompletedPreview(S,f.io.storage,a),entry=old.entries[0],second={...entry,sourceId:"added",relativePath:"小說/P/新章.md"};
+  const make=entries=>{const b={schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:true,workspaceRootId:root,coveragePin:H,entries};return {...b,seal:digest(C(b))};};
+  const grantFor=plan=>{const b={schema:1,kind:"WORKSPACE_LOGICAL_INDEX_EXTENSION_GRANT_V1",ownerApproved:true,writerId:"writer",previousIndexPin:old.pin,previousPlanSeal:a.planSeal,nextPlanSeal:plan.seal,nextCoveragePin:plan.coveragePin,workspaceRootId:root,policySha256:H};return {...b,seal:digest(C(b))};};
+  const plan=make([entry,second]);let grant=grantFor(plan),allowed=true;
+  f.io.extensionGrant=()=>grant;f.io.extensionScopeCurrent=g=>allowed&&C(g)===C(grant);
+  return {f,st,old,entry,second,make,grantFor,plan,setGrant:g=>grant=g,revoke:()=>allowed=false,restore:()=>allowed=true,run:(p=plan)=>runV6WorkspaceNativeRelocationPlan(S,f.io,p,1)};
+ }
+ let ex=extensionFixture();ex.setGrant(null);ok("new preview grant alone cannot replace approved original index",ex.run().status==="NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW"&&!ex.st.loadHeader().state.pendingExtension);
+ ex=extensionFixture();const removal=ex.make([ex.second]);ex.setGrant(ex.grantFor(removal));ok("even approved extension cannot drop an original",ex.run(removal).status==="NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
+ ex=extensionFixture();const rename=ex.make([{...ex.entry,relativePath:"小說/P/改名.md"},ex.second]);ex.setGrant(ex.grantFor(rename));ok("extension cannot silently rebind previous path",ex.run(rename).status==="NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
+ ex=extensionFixture();const alias=ex.make([ex.entry,{...ex.second,relativePath:"小說/P/章節.txt"}]);ex.setGrant(ex.grantFor(alias));ok("extension rejects native extension alias collisions",ex.run(alias).status==="NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
+ ex=extensionFixture();ok("extension durably records pending transition before new preview is complete",ex.run().status==="NATIVE_RELOCATION_PREVIEW_PROGRESS"&&ex.st.loadHeader().state.pendingExtension.previousIndexPin===ex.old.pin&&ex.f.writes===0);
+ ok("old grant cannot silently resume while extension is pending",ex.f.preview().status==="NATIVE_RELOCATION_EXTENSION_PENDING");
+ ex.revoke();ok("revoked extension cannot finalize or discard pending reservations",ex.run().status==="NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW"&&!!ex.st.loadHeader().state.pendingExtension);
+ ex.restore();const complete=ex.run(),after=ex.st.loadHeader().state;
+ ok("completed extended preview advances anchor only after exact readback",complete.status==="NATIVE_RELOCATION_PREVIEW_COMPLETE"&&after.planSeal===ex.plan.seal&&!after.pendingExtension&&after.ancestors[0].indexPin===ex.old.pin&&after.ancestors[0].nextIndexPin===v6WorkspaceCompletedPreview(S,ex.f.io.storage,after).pin&&ex.f.writes===0);
+ ok("prior preview remains intact and held new row remains in completed manifest",C(ex.f.io.storage.head(ex.old.scope))===C(ex.old.ptr)&&complete.counts.COVERAGE_OR_ROUTE_REVIEW===1);
+ ok("completed extension rerun does not append duplicate lineage",ex.run().status==="NATIVE_RELOCATION_PREVIEW_COMPLETE"&&ex.st.loadHeader().state.ancestors.length===1);
  f=fixture();f.collision=true;ok("destination collision holds original",f.preview().counts.DESTINATION_COLLISION_REVIEW===1);
  f=fixture();f.destAcl=false;ok("shared destination forbidden",f.preview().counts.DESTINATION_ACL_OR_ANCESTRY_REVIEW===1);
  f=fixture();f.version="8";ok("stale coverage cannot be reused for changed original",f.preview().counts.ORIGINAL_CHANGED_OR_ACCESS_REVIEW===1);
