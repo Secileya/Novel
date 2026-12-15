@@ -577,6 +577,14 @@ function testV6WorkspaceQueueReader(){
  f.deny="parent";ok("changed parent ACL holds live readback",fails(()=>live().readDrive(i)));f.deny="";
  f.objects.dup={...f.objects.doc,id:"dup",name:"A"};ok("live readback detects same-name casefold race",fails(()=>live().readDrive(i)));delete f.objects.dup;
  f.approved=false;ok("revoked private read blocks live recovery",fails(()=>live().readDrive(i)));
+ f=fixture();f.r.logicalOriginal={indexPin:hash("index"),previewRowSha256:hash("row"),destinationParentId:"parent",originalIdMustRemain:true,privateReadOnly:true};f.r.drive.parentId="root";f.objects.doc.parents=["root"];f.io.logicalOriginal=()=>({...f.objects.doc});o=f.observe();
+ const {bytes:oldBits,...original}=o.d,{bytes:oldGitBits,...originalGit}=o.g,logicalIntent={repository:"Secileya/Novel",ref:"main",path:f.r.path,profile:f.r.profile,mime:f.r.mime,drive:original,git:originalGit};
+ const reader=()=>createV6WorkspaceAuthorLiveReader(NovelV5Store,{...f.io,scopeCurrent:()=>f.approved,readApproved:()=>f.approved,mainRefCurrent:()=>true},f.catalog.workspaceRoot,logicalIntent);
+ ok("author logical original without independent live adapter fails closed",fails(()=>reader().readDrive(logicalIntent)));
+ f.io.logicalAuthorOriginal=()=>({...f.objects.doc});f.objects.doc.version="2";
+ const updated=reader().readDrive(logicalIntent);ok("same-ID post-write version readback from actual legacy parent",updated.id==="doc"&&updated.version==="2"&&updated.parentId==="root"&&updated.logicalOriginal.indexPin===original.logicalOriginal.indexPin);
+ f.io.readSource=()=>{f.objects.doc.version="3";return [97];};ok("concurrent native edit during readback refuses representation",fails(()=>reader().readDrive(logicalIntent)));
+ f.io.logicalAuthorOriginal=()=>({...f.objects.doc,id:"substitute"});ok("substituted original rejected",fails(()=>reader().readDrive(logicalIntent)));
  const commits={[sha("a")]:[],[sha("b")]:[sha("a")],[sha("c")]:[sha("b")],[sha("d")]:[sha("e"),sha("c")],[sha("e")]:[]},get=p=>{const k=p.split("/").pop();return {sha:k,parents:commits[k]?.map(sha=>({sha}))};};
  ok("bounded ancestry accepts descendant through merge parent",v6WorkspaceGitDescendsFrom(get,sha("d"),sha("a")));
  ok("old census and unrelated history cannot recover later baseline",!v6WorkspaceGitDescendsFrom(get,sha("a"),sha("c"))&&!v6WorkspaceGitDescendsFrom(get,sha("e"),sha("a")));
