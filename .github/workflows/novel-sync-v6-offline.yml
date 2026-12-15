@@ -29,7 +29,9 @@ jobs:
           node --version
           node tools/novel_sync_v6/verify_candidate.cjs --package "$RUNNER_TEMP/v6-candidate"
       - name: Verify read-only owner REST transport against mocked API responses
-        run: node tools/novel_sync_v6/workspace_owner_observer.cjs --self-test
+        run: |
+          node tools/novel_sync_v6/workspace_owner_observer.cjs --self-test
+          node -e 'const a=require("./tools/novel_sync_v6/workspace_owner_observer.cjs"),b=require("./tools/novel_sync_v6/upgrade_isolated.cjs").packageAt(process.argv[1]),p=a.w7LocalSource(b.source),n=require("./tools/novel_sync_v6/audit_main_publication.cjs").required.length;if(p.codeSha256!==b.codeSha256||p.manifestSha256!==b.manifestSha256||p.files.length!==n)throw Error("W7_ACTUAL_SOURCE_PACKAGE_MISMATCH");console.log(JSON.stringify({status:"W7_ACTUAL_PINNED_SOURCE_PACKAGE_EXACT_NOT_LIVE",source:p.source,required:p.files.length,codeSha256:p.codeSha256,releaseAuthorized:false}));' "$RUNNER_TEMP/v6-candidate"
       - name: Verify private owner comment command bridge without cloud writes
         run: node tools/novel_sync_v6/workspace_owner_mailbox.cjs --self-test
       - name: Diagnose real scheduler cadence and logical allowance (not live latency acceptance)
