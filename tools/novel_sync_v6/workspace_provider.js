@@ -2171,16 +2171,17 @@ function createV6WorkspaceNativeRelocationReader(S,io,policy){
   if(!current())return null;
   return {id:k,ownerOnly:true,ancestryVerified:true,rootId:workspace?policy.writeRootId:policy.myDriveId,parts,ancestrySha256:io.digest(C(path))};
  }
- function leaf(m){
+ function leaf(m,approvedExt=null){
   if(!m||!name(m.name))return null;
   if(m.mime!=="application/vnd.google-apps.document")return m.name;
-  const ext=policy.nativeBindings?.[m.id]?.extension||policy.defaultNativeExtension;
+  const explicit=policy.nativeBindings?.[m.id]?.extension,ext=explicit||approvedExt||policy.defaultNativeExtension;
+  if(explicit&&approvedExt&&explicit!==approvedExt)return null;
   if(!["md","txt"].includes(ext)||/\.(md|txt)$/i.test(m.name)&&!m.name.endsWith("."+ext))return null;
   return m.name.endsWith("."+ext)?m.name:m.name+"."+ext;
  }
  function route(entry,root){
   if(!current()||root!==policy.writeRootId||deny.has(entry.sourceId)||!id(entry.sourceId)||!id(entry.destinationParentId))return null;
-  const m=io.meta(entry.sourceId,true),d=folder(entry.destinationParentId),n=leaf(m);
+  const m=io.meta(entry.sourceId,true),d=folder(entry.destinationParentId),ext=/\.(md|txt)$/.exec(entry.relativePath||"")?.[1],n=ext&&leaf(m,ext);
   if(!owner(m)||m.id!==entry.sourceId||m.mime!=="application/vnd.google-apps.document"||!n||!d||d.rootId!==root||!d.parts?.length||["小說",...d.parts,n].join("/")!==entry.relativePath)return null;
   const body={sourceId:m.id,destinationParentId:d.id,relativePath:entry.relativePath,rootId:root,ancestrySha256:d.ancestrySha256};
   return {...body,verified:true,sha256:io.digest(C(body))};
@@ -2189,11 +2190,83 @@ function createV6WorkspaceNativeRelocationReader(S,io,policy){
   if(!current()||!name(sourceName)||!id(entry.destinationParentId))return false;
   const r=io.list(entry.destinationParentId),target=entry.relativePath.split("/").pop();
   if(r?.complete!==true||!Array.isArray(r.items)||r.items.some(x=>!id(x.id)||!name(x.name)))return false;
-  return r.items.every(x=>x.id===entry.sourceId||norm(x.name)!==norm(sourceName)&&norm(leaf(x)||x.name)!==norm(target)&&!(x.mime?.startsWith("application/vnd.google-apps.")&&norm(x.name)===norm(target.replace(/\.(md|txt)$/i,""))))&&current();
+  const stem=target.replace(/\.(md|txt)$/i,""),names=new Set([sourceName,target,stem,stem+".md",stem+".txt"].map(norm));
+  return r.items.every(x=>x.id===entry.sourceId||!names.has(norm(x.name))&&!names.has(norm(leaf(x)||x.name)))&&current();
  }
  // No provider-proven atomic parent CAS is available here. Retain the
  // original and produce the exact private index candidate instead.
  return {folder,route,destinationAbsent,atomicParentCASVerified:()=>false};
+}
+
+// Private bulk proposal output. Store rows, not a giant Script Property.
+// The draft is reconstructed and independently digested from those rows;
+// only the separately approved relocation preview grant can activate it.
+function v6WorkspacePersistLegacyAssociation(S,io,proposal,input){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=(status,x={})=>({status,...x,sourceWrites:0,publicationAuthorized:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(!proposal||proposal.status!=="LEGACY_ASSOCIATION_PRIVATE_PROPOSAL"||proposal.draft?.ownerApproved!==false||!H(proposal.approvalBodySha256)||!H(input?.stateSha256)||!H(input?.stateComponentSeal)||!H(input?.policySha256)||!io.current())return out("LEGACY_ASSOCIATION_PROPOSAL_REQUIRED");
+ const scope="v6_legacy_association_"+io.digest(C([input.stateSha256,proposal.propertiesSha256,proposal.coveragePin,proposal.inventoryRevision,proposal.inventoryEpoch,input.policySha256])),rows=Object.create(null);
+ for(const r of proposal.rows){const k=io.digest(C(["LEGACY_ASSOCIATION_ROW",r.sourceId]));if(rows[k])throw Error("LEGACY_ASSOCIATION_DUPLICATE");rows[k]=r;}
+ const header={schema:1,scope,binding:io.digest(C([proposal.draft.workspaceRootId,proposal.coveragePin])),input,inventoryRevision:proposal.inventoryRevision,inventoryEpoch:proposal.inventoryEpoch,coveragePin:proposal.coveragePin,workspaceRootId:proposal.draft.workspaceRootId,propertiesSha256:proposal.propertiesSha256,counts:proposal.counts,total:proposal.rows.length,entryCount:proposal.draft.entries.length,approvalBodySha256:proposal.approvalBodySha256,publicationAuthorized:false};
+ const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!io.current())throw Error("LEGACY_ASSOCIATION_REVOKED");io.setHead(k,v);}},scope),old=store.load();
+ const comparable=h=>{const {revision,rows,receipts,...rest}=h;return rest;};
+ if(old&&(C(comparable(old.state))!==C(header)||C(old.state.rows)!==C(rows)))return out("LEGACY_ASSOCIATION_IMMUTABLE_REVIEW");
+ if(!old){if(!io.current())return out("LEGACY_ASSOCIATION_REVOKED");store.transaction(null,()=>({...header,revision:0,rows,receipts:{}}));}
+ const back=store.load(),pin=io.digest(C(back.ptr)),draft=v6WorkspaceLegacyAssociationDraftReadback(S,io,scope,pin);
+ if(!draft||C(draft.draft)!==C(proposal.draft)||!io.current())throw Error("LEGACY_ASSOCIATION_READBACK");
+ return out("LEGACY_ASSOCIATION_PRIVATE_PROPOSAL_SAVED",{scope,proposalPin:pin,counts:header.counts,total:header.total,entryCount:header.entryCount,approvalBodySha256:header.approvalBodySha256,ownerApprovalRequired:true});
+}
+function v6WorkspaceLegacyAssociationDraftReadback(S,io,scope,pin){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(typeof scope!=="string"||!/^v6_legacy_association_[a-f0-9]{64}$/.test(scope)||!H(pin)||io.current()!==true)return null;
+ const a=S.build({...io,lock:f=>f()},scope).load(),h=a?.state;
+ if(!h||io.digest(C(a.ptr))!==pin||h.publicationAuthorized!==false||!H(h.coveragePin)||!Number.isSafeInteger(h.total)||!Number.isSafeInteger(h.entryCount)||Object.keys(h.rows||{}).length!==h.total)return null;
+ const rows=Object.values(h.rows).sort((a,b)=>a.sourceId<b.sourceId?-1:a.sourceId>b.sourceId?1:0),entries=[],reservations=[];
+ for(const r of rows){
+  const k=io.digest(C(["LEGACY_ASSOCIATION_ROW",r.sourceId]));
+  if(C(h.rows[k])!==C(r)||!Array.isArray(r.paths)||typeof r.reservationRequired!=="boolean")return null;
+  if(r.entry){if(r.status!=="ASSOCIATION_READY_PRIVATE_PREVIEW"||r.entry.sourceId!==r.sourceId||!r.paths.includes(r.entry.relativePath)||!r.reservationRequired)return null;entries.push(r.entry);}
+  if(r.reservationRequired)reservations.push({sourceId:r.sourceId,paths:r.paths,status:r.status});
+ }
+ const draft={schema:1,kind:"WORKSPACE_NATIVE_RELOCATION_PREVIEW_V1",ownerApproved:false,workspaceRootId:h.workspaceRootId,coveragePin:h.coveragePin,entries};
+ if(entries.length!==h.entryCount||io.digest(C({...draft,ownerApproved:true}))!==h.approvalBodySha256||C(io.head(scope))!==C(a.ptr)||io.current()!==true)return null;
+ return {draft,reservations,approvalBodySha256:h.approvalBodySha256,proposalPin:pin,publicationAuthorized:false};
+}
+
+// Paused, owner-scoped GAS candidate. Reuse the existing verified V3 state
+// readback and complete private inventory/coverage journal. No legacy source
+// write, grant issuance, file move, trigger installation or public data.
+function novelV6WorkspaceLegacyAssociationProposal_(spec,scope,principal,properties,census,rawPlan,nativePlan){
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],values=keys.map(k=>p.getProperty(k)),out=status=>({status,sourceWrites:0,publicationAuthorized:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(novelV5ActiveBudget_||!values.every(Boolean)||spec?.kind!=="V3"||!scope||!principal||!properties||!census||!rawPlan||!nativePlan||ScriptApp.getProjectTriggers().length)return out("LEGACY_ASSOCIATION_SETUP_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("LEGACY_ASSOCIATION_BUSY");
+ let held=true;
+ try{
+  const S=NovelV5Store,C=S.canonical,[cfg,inv,setup,rg,ng,policy]=values.map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),b=rawPlan.binding,t=cfg.bindings?.transfer,placement=cfg.bindings?.placement,n=validateV6NativeBindings(cfg,inv,[],writer),digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join(""),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+  const sealed=(pl,kind)=>{const {seal,...body}=pl;return H(seal)&&seal===digest(C(body))&&pl.schema===1&&pl.kind===kind&&pl.ownerApproved===true&&pl.censusSha256===digest(C(census));},grant=(g,kind,pl,key,bind)=>{const {seal,...body}=g;return H(seal)&&seal===digest(C(body))&&g.schema===1&&g.kind===kind&&g.ownerApproved===true&&g.writerId===writer&&g.planSeal===pl.seal&&g[key]===digest(C(bind));};
+  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!b||!t||!placement||b.writerId!==writer||t.writerId!==writer||b.rootId!==t.rootId||b.rootId!==placement.rootId||b.folderId!==t.folderId||b.journalFolderId!==t.journalFolderId||b.maxBytes>t.maxBytes||C(n)!==C(nativePlan.bindings)||setup.schema!==1||setup.next!==4||C(setup.bindings)!==C(n)||!sealed(rawPlan,"WORKSPACE_LEGACY_CAPTURE_V1")||!sealed(nativePlan,"WORKSPACE_LEGACY_NATIVE_CAPTURE_V1")||!grant(rg,"WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1",rawPlan,"bindingSha256",b)||!grant(ng,"WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1",nativePlan,"bindingsSha256",n)||policy.routingOnly!==true||policy.writerId!==writer||!Array.isArray(rawPlan.sourceParentIds)||C(rawPlan.sourceParentIds.slice().sort())!==C(nativePlan.sourceParentIds.slice().sort())||!Array.isArray(census.objects)||census.objects.length>100000)return out("LEGACY_ASSOCIATION_SCOPE_REQUIRED");
+  const retry="NOVEL_V6_LEGACY_ASSOCIATION_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:100,drive:260,blob:220},v6SharedBudget64(p)),plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),bindings=[b,n.native,n.evidence];
+  novelV5ActiveBudget_=budget;
+  const configCurrent=()=>held&&keys.every((k,i)=>p.getProperty(k)===values[i])&&!ScriptApp.getProjectTriggers().length,folderCurrent=()=>configCurrent()&&bindings.every(x=>plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId}))&&configCurrent();
+  if(!folderCurrent())return out("LEGACY_ASSOCIATION_PRIVATE_BINDING_REQUIRED");
+  const controls=v6WorkspaceLegacyAssociationControls(S,{digest,now:()=>Date.now(),current:configCurrent},principal,properties);
+  if(!controls)return out("LEGACY_ASSOCIATION_LIVE_PROPERTIES_REQUIRED");
+  let state=null,stateCensus=null;
+  const component=novelV6WorkspaceLegacyStateReadback_(spec,scope,principal,budget,configCurrent,(a,c)=>{state=a;stateCensus=c;});
+  if(!component||!state||!stateCensus||component.censusSha256!==digest(C(stateCensus)))return out("LEGACY_ASSOCIATION_STATE_READBACK_REQUIRED");
+  const snap=novelV6ReadClaimSnapshotUnderLock_(()=>held,placement,false,"PRIVATE_USER"),base=novelV5PrivateIO_(b.journalFolderId,writer),storage={...base,lock:f=>f()},coverageScope="v6_legacy_coverage_"+digest(C([rawPlan.seal,nativePlan.seal])),loaded=S.build(storage,coverageScope).load();
+  if(!loaded||loaded.state.total!==census.objects.length||loaded.state.cursor!==loaded.state.total||Object.keys(loaded.state.rows||{}).length!==census.objects.length)return out("LEGACY_ASSOCIATION_COVERAGE_INCOMPLETE");
+  const coverageRows=Object.create(null),ids=new Set();
+  for(let i=0;i<census.objects.length;i++){
+   const item=census.objects[i],key=digest(C([coverageScope,i,item.id])),r=loaded.state.rows[key];
+   if(ids.has(item.id)||!r||r.index!==i||r.itemPin!==digest(C(item)))return out("LEGACY_ASSOCIATION_COVERAGE_LINEAGE_REVIEW");ids.add(item.id);coverageRows[item.id]=r;
+  }
+  const coverage={pin:digest(C(loaded.ptr)),censusSha256:digest(C(census)),rows:coverageRows},core=createRuleCore(),excluded=v6WorkspacePairExcludedIds(v6RuntimeExcludedIds(cfg.bindings,inv,p),snap.ledger.rows,m=>core.managedArtifact(m,snap.artifactView)),current=()=>configCurrent()&&C(storage.head(coverageScope))===C(loaded.ptr);
+  const proposal=v6WorkspaceBuildLegacyAssociationProposal(S,{digest,current},state,controls,snap,census,coverage,{...policy,sourceParentIds:rawPlan.sourceParentIds,excludedIds:[...excluded]});
+  if(proposal.status!=="LEGACY_ASSOCIATION_PRIVATE_PROPOSAL")return out(proposal.reason||"LEGACY_ASSOCIATION_REVIEW");
+  const guard=()=>{budget.check();if(!current()||!folderCurrent())return false;snap.recheck();return current();};
+  return v6WorkspacePersistLegacyAssociation(S,{...storage,current:guard},proposal,{stateSha256:stateCensus.stateSha256,stateComponentSeal:component.seal,policySha256:digest(C(policy))});
+ }catch(e){return out(e?.v5Deferred?"LEGACY_ASSOCIATION_DEFERRED":"LEGACY_ASSOCIATION_REVIEW");}
+ finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
 
 function novelV6WorkspaceNativeRelocationPlan_(census,rawPlan,nativePlan,plan,indexOffset=null){
@@ -2247,6 +2320,8 @@ function testV6WorkspaceNativeRelocationReader(S){
  const io={current:()=>live,digest,meta:k=>rows.find(x=>x.id===k),acl:k=>({complete:true,ownerOnly:acl||k!=="p",sha256:digest(k)}),list:k=>({complete:!incomplete,items:rows.filter(x=>x.parents.includes(k))})},reader=createV6WorkspaceNativeRelocationReader(S,io,policy);
  ok("actual ancestry and native extension route verified, move capability absent by design",reader.route(entry,"novel")?.verified===true&&reader.destinationAbsent(entry,"章節")&&reader.atomicParentCASVerified(entry)===false);
  ok("incorrect destination path rejected",!reader.route({...entry,relativePath:"小說/錯誤/章節.md"},"novel"));
+ ok("approved text export path can select exact legacy profile without per-file config",reader.route({...entry,relativePath:"小說/作品/章節.txt"},"novel")?.verified===true);
+ rows.push({id:"alternate",name:"章節.txt",mime:"text/plain",parents:["p"]});ok("alternate native export path occupied blocks destination",!reader.destinationAbsent(entry,"章節"));rows.pop();
  rows.push({id:"dupe",name:"章節.md",mime:"text/markdown",parents:["p"]});ok("logical raw and native name collision rejected",!reader.destinationAbsent(entry,"章節"));rows.pop();
  rows.push({id:"folderDup",name:"作品",mime:F,parents:["novel"]});ok("ambiguous ancestor path rejected",!reader.route(entry,"novel"));rows.pop();
  acl=false;ok("destination ACL change fails closed",!reader.route(entry,"novel"));acl=true;
