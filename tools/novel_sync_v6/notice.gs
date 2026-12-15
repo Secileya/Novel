@@ -1,7 +1,7 @@
 /* B06: bounded persistent owner-only notification inbox.
  * No new OAuth scope, no email/webhook, no private names/content/IDs.
  * An incident reports a lane episode, never completeness of its files. */
-const V6_NOTICE_LANES_06=Object.freeze({SYSTEM:"排程與設定",INVENTORY:"來源盤點",LEGACY:"歷史移植",DRIVE:"私人原件",MIRROR:"GitHub 鏡像",GITHUB_READING:"GitHub 閱讀版",NATIVE:"原生證據",NATIVE_READING:"原生閱讀",ROUTE_NATIVE_READING:"專案閱讀",READING_ENTRY:"閱讀入口",AUDIT:"完整性盤點",BYTE_AUDIT:"位元組核對",FRESH_COVERAGE:"新鮮度核對",REVERSE_MATCH:"反向比對",SHARED_INVENTORY:"共享盤點",SHARED_VISIBILITY:"共享可見性",SHARED_PRESERVATION:"共享原件",SHARED_COVERAGE:"共享核對",FAMILY_GENERATION:"家庭代際"});
+const V6_NOTICE_LANES_06=Object.freeze({SYSTEM:"排程與設定",INVENTORY:"來源盤點",LEGACY:"歷史移植",DRIVE:"私人原件",MIRROR:"GitHub 鏡像",GITHUB_READING:"GitHub 閱讀版",NATIVE:"原生證據",NATIVE_READING:"原生閱讀",ROUTE_NATIVE_READING:"專案閱讀",READING_ENTRY:"閱讀入口",AUDIT:"完整性盤點",BYTE_AUDIT:"位元組核對",FRESH_COVERAGE:"新鮮度核對",REVERSE_MATCH:"反向比對",SHARED_INVENTORY:"共享盤點",SHARED_VISIBILITY:"共享可見性",SHARED_PRESERVATION:"共享原件",SHARED_COVERAGE:"共享核對",FAMILY_GENERATION:"家庭代際",WORKSPACE_AUTHOR:"統一工作區交易"});
 const V6_NOTICE_KINDS_06=Object.freeze({
  PROVIDER:["服務暫停或冷卻","依現有退避排程繼續，勿反覆手動重跑；尚未證明配額耗盡。"],
  CONFIG:["設定或授權尚未就緒","檢查已核准設定與安裝狀態；保留 checkpoint，不重新安裝。"],
@@ -68,7 +68,7 @@ function v6NoticeEncode06(state){
 }
 function v6NoticeDecode06(raw){
  if(!raw)return null;
- const x=JSON.parse(raw),lanes=Object.keys(V6_NOTICE_LANES_06),kinds=Object.keys(V6_NOTICE_KINDS_06),inRange=(n,a)=>Number.isInteger(n)&&n>=0&&n<a.length;
+ const x=JSON.parse(raw),allLanes=Object.keys(V6_NOTICE_LANES_06),lanes=Array.isArray(x.l)&&x.l.length===allLanes.length-1?allLanes.slice(0,-1):allLanes,kinds=Object.keys(V6_NOTICE_KINDS_06),inRange=(n,a)=>Number.isInteger(n)&&n>=0&&n<a.length;
  if(x.schema!==1||!Array.isArray(x.a)||!Array.isArray(x.e)||!Array.isArray(x.l)||x.l.length!==lanes.length||x.a.length>lanes.length*kinds.length||x.e.length>16)throw Error("V6_NOTICE_ENCODING");
  const active={},events=[],last={};
  for(const a of x.a){if(!Array.isArray(a)||a.length!==5||!inRange(a[0],lanes)||!inRange(a[1],kinds))throw Error("V6_NOTICE_ENCODING");const lane=lanes[a[0]],kind=kinds[a[1]],key=lane+":"+kind;if(active[key])throw Error("V6_NOTICE_ENCODING");active[key]={lane,kind,since:a[2],last:a[3],count:a[4]};}
@@ -154,4 +154,57 @@ function testV6SystemNoticePrerequisites06(){
  const q=v6SafePrivateProjectProgress09({privateProjectProgress:{attempted:2,verified:1,lastStatus:"PRIVATE_PROJECT_REVIEW",secret:"private"}},s=>s);
  ok("project health separates staged raw and target proof",q.attempted===2&&q.verified===1&&q.freshFullScopeVerified===false&&!JSON.stringify(q).includes("private"));
  return t;
+}
+
+/* Private journal-backed work health. Count current pending operations and
+ * live conflict/RAW holds only, never stale historical hold receipts as new
+ * incidents. No paths, IDs, version content or decisions leave the store.
+ * An empty/partial scan is not scope-wide proof of resolution. */
+function v6WorkspaceNoticeCounts(S,io,c){
+ const C=S.canonical,Q="v6_workspace_decision_queue",P="v6_workspace_dispatch_preview",A="v6_workspace_author_writer",same=(a,b)=>C(a)===C(b);
+ if(!io.current(c)||!io.readApproved(c))return null;
+ const q=S.build(io,Q).load(),p=S.build(io,P).load(),a=S.build(io,A).load();
+ if(!q||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot)return null;
+ const matches=x=>x&&x.state.binding===c.binding&&x.state.policyPin===c.policyPin;
+ let pending=0,conflict=0,identity=0,scopeReview=0,rawReverse=0,prepared=0,admitted=0;
+ if(a){for(const r of Object.values(a.state.rows)){if(["PENDING","READBACK"].includes(r.phase))pending++;else if(r.phase==="PREPARED")prepared++;else if(r.phase==="ADMITTED")admitted++;}if(!matches(a))scopeReview++;}
+ for(const [k,r] of Object.entries(q.state.rows)){
+  if(r.status==="CONFLICT_REVIEW")conflict++;
+  if(r.identityReviewRequired===true)identity++;
+  if(r.scopeReviewRequired===true)scopeReview++;
+  const z=matches(p)?p.state.rows[k]:null;
+  if(r.status==="ACTION_CANDIDATE"&&z?.route==="RAW_REVERSE_HOLD"&&z.fingerprint===r.fingerprint&&z.queueObservationDigest===r.lastObservation?.digest)rawReverse++;
+ }
+ if(!io.current(c)||!io.readApproved(c)||!same(io.head(Q),q.ptr)||!same(io.head(P),p?.ptr||null)||!same(io.head(A),a?.ptr||null))return null;
+ return {pending,conflict,identity,scopeReview,rawReverse,prepared,admitted};
+}
+function v6WorkspaceNoticeRecord(env,counts){
+ if(!counts||!["pending","conflict","identity","scopeReview","rawReverse","prepared","admitted"].every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0))return {status:"WORKSPACE_NOTICE_EVIDENCE_REQUIRED",events:0};
+ return env.atomic(()=>{
+  if(!env.current())return {status:"WORKSPACE_NOTICE_SCOPE_CHANGED",events:0};
+  let s=env.read(),changed=false,events=0;
+  const statuses=[...(counts.pending?["AUTHOR_TRANSACTION_PENDING_REVIEW"]:[]),...(counts.conflict||counts.identity||counts.scopeReview||counts.rawReverse?["WORKSPACE_CONFLICT_REVIEW"]:[])];
+  for(const status of statuses){
+   const now=env.now(),attempt=Math.max(now,(s?.last?.WORKSPACE_AUTHOR||0)+1);
+   const z=v6NoticeUpdate06(s,{lane:"WORKSPACE_AUTHOR",status,attempt},now);
+   s=z.state;changed=changed||z.changed;events+=z.events.length;
+  }
+  if(changed){if(!env.current())return {status:"WORKSPACE_NOTICE_SCOPE_CHANGED",events:0};env.write(s);if(v6NoticeEncode06(env.read())!==v6NoticeEncode06(s))throw Error("WORKSPACE_NOTICE_READBACK");}
+  return {status:"WORKSPACE_NOTICE_RECORDED",events};
+ });
+}
+function testV6WorkspaceNotices(S){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},C=S.canonical;
+ let disk=null,active=true,t=10,writes=0;
+ const env={atomic:fn=>fn(),current:()=>active,read:()=>disk,write:x=>{disk=JSON.parse(JSON.stringify(x));writes++;},now:()=>++t};
+ const base={pending:1,conflict:1,identity:0,scopeReview:0,rawReverse:0,prepared:3,admitted:4};
+ ok("both unknown pending and conflict generate private episodes",v6WorkspaceNoticeRecord(env,base).events===2&&disk.active["WORKSPACE_AUTHOR:PENDING"]&&disk.active["WORKSPACE_AUTHOR:CONFLICT"]);
+ ok("repeated hold observations do not create another event",v6WorkspaceNoticeRecord(env,base).events===0&&disk.seq===2);
+ ok("idle snapshot does not claim resolution",v6WorkspaceNoticeRecord(env,{...base,pending:0,conflict:0}).events===0&&disk.seq===2&&disk.active["WORKSPACE_AUTHOR:PENDING"]&&disk.active["WORKSPACE_AUTHOR:CONFLICT"]);
+ active=false;const before=writes;ok("revoked scope prevents notification changes",v6WorkspaceNoticeRecord(env,base).status==="WORKSPACE_NOTICE_SCOPE_CHANGED"&&writes===before);active=true;
+ ok("missing evidence never becomes recovery",v6WorkspaceNoticeRecord(env,null).status==="WORKSPACE_NOTICE_EVIDENCE_REQUIRED");
+ const legacy=v6NoticeUpdate06(null,{lane:"DRIVE",status:"PROVIDER_DEFERRED",attempt:1},1).state,encoded=JSON.parse(v6NoticeEncode06(legacy));encoded.l.pop();
+ ok("old notification encoding remains readable after appended lane",C(v6NoticeDecode06(JSON.stringify(encoded)))===C(legacy));
+ ok("compact notification still omits private input data",!JSON.stringify(v6NoticeView06(disk)).includes("SECRET_PATH"));
+ return a;
 }
