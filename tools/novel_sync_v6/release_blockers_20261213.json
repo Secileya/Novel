@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1/W2/W3: durable legacy current RAW capture and two-pass independent preservation components; next native/history and end-to-end cloud/observer",
-    "next": "U1/U2：3356完整CI通過。舊checkpoint census已加入精確git:path多ID關聯（實際389全映射、8多原件、484去重ID，仍需讀回；392 errors不可當資料丟失或已修復）；實作owner核准census/parent scope的RAW當前版本自動保全、既有預留ID transfer journal中斷恢復、已保全私人witness分頁、獨立RAW bytes與metadata分批持久重驗、paused GAS adapter。未實際執行雲端backup、未清除歷史/原生保全hold。下一優先：完成capture→獨立readback plan自動私有聚合/批次接續與真實adapter fixture測試，避免每個已驗證大檔重下載與每筆人工授權；處理native原件/歷史revision的真正可保全範圍及Drive file version不等revision ID的證據、未知PENDING與可逆保全；獨立核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源及Full Delta property/plan/raw/receipts。並行推進W4真實合成隔離、W6 Drive直接閱讀/家庭全文及既有容量問題。研究/實作一次性owner停機保全及inert retired source候選、持續獨立REST讀回與自動observer橋（scripts.run部署限制仍在，不擴scope或自行改七閘門，任何替代需明確核准）。正式W5遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；保持三舊排程、Full Delta停用待獨立核實、native血緣/未知PENDING/4索引literal/675歷史相容保留。無真實author資料validation ref、無自動mint grant、不復舊S3/auto02、不安裝中間版。"
+    "focus": "U1/U2 W1/W2/W3: auto RAW independent readback and native archive orchestration; next unified bounded sweep and original/history proof",
+    "next": "U1/U2：3383完整CI通過。RAW capture→同一批核准範圍的immutable capture journal→獨立metadata/checksum或必要bytes readback已直接串接，不需人工witness或第二份逐項grant；native Docs原生copy/結構/可見revision index/圖片及revision DOCX分步持久保全、paused GAS adapter與真實引擎+持久journal合成provider整合已接。優先完成跨RAW/native的統一有界輪轉與例外分類、確實驗證native archive所有收據與source/copy漂移、避免每次重下載大型內容；釐清provider revision歷史不完整/原上傳附件與原件ID保留的可行可逆遷移方案，不把copy/export當完整歷史，不要求人工逐項授權。核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts，未解PENDING及容量。並行推進W4真實合成隔離與W6 Drive直接閱讀/家庭全文；一次性owner停機保全、inert retired source及持續獨立REST/observer橋待實作，scripts.run部署限制不靠擴scope或改七閘門繞過。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實；4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -6029,6 +6029,87 @@
             "Real observer bridge and Full Delta property/plan chain, W4–W7, actual latency/AI acceptance remain pending. Current backup readback/capture are snapshots, never continuously fresh proof. No repeated manual per-item approval as final design."
           ],
           "next": "U1/U2：3356完整CI通過。舊checkpoint census已加入精確git:path多ID關聯（實際389全映射、8多原件、484去重ID，仍需讀回；392 errors不可當資料丟失或已修復）；實作owner核准census/parent scope的RAW當前版本自動保全、既有預留ID transfer journal中斷恢復、已保全私人witness分頁、獨立RAW bytes與metadata分批持久重驗、paused GAS adapter。未實際執行雲端backup、未清除歷史/原生保全hold。下一優先：完成capture→獨立readback plan自動私有聚合/批次接續與真實adapter fixture測試，避免每個已驗證大檔重下載與每筆人工授權；處理native原件/歷史revision的真正可保全範圍及Drive file version不等revision ID的證據、未知PENDING與可逆保全；獨立核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源及Full Delta property/plan/raw/receipts。並行推進W4真實合成隔離、W6 Drive直接閱讀/家庭全文及既有容量問題。研究/實作一次性owner停機保全及inert retired source候選、持續獨立REST讀回與自動observer橋（scripts.run部署限制仍在，不擴scope或自行改七閘門，任何替代需明確核准）。正式W5遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；保持三舊排程、Full Delta停用待獨立核實、native血緣/未知PENDING/4索引literal/675歷史相容保留。無真實author資料validation ref、無自動mint grant、不復舊S3/auto02、不安裝中間版。"
+        },
+        "workspaceLegacyNativeAndAutomaticRecheck": {
+          "date": "2026-12-15",
+          "source": "9d78e2281f2f6ad6959352657c239fc1735e5114",
+          "commits": [
+            "dcb1fcf3421aa7ec20d16394ecf989f918487102",
+            "247ff3f1b7bf384e43ad832617818b8b2ee490cd",
+            "9d78e2281f2f6ad6959352657c239fc1735e5114"
+          ],
+          "ci": {
+            "run": 49501572465,
+            "offlineJob": 152393081214,
+            "familyJob": 152393080756,
+            "offline": "success",
+            "familyChain": "success",
+            "modules": 70,
+            "integratedChecks": 3383,
+            "added": 27,
+            "packageTests": 22,
+            "packageSha256": "e6afa14a8771e125ac6595a93c001662bce9e5565ec21a7e2c9d90dbb2dd72aa",
+            "canonicalManifestSha256": "976897a5ae1a8f714b0b088f3ea4a042a5819703c5cfde71d273f3aa89a4ad9a",
+            "fileSetSha256": "79a2b2dbfb6d2c1b8bb5db07e7a903552d4011880b388864fd74f2956a1f1924"
+          },
+          "implementation": {
+            "rawRecheck": {
+              "addedChecks": 7,
+              "scope": "Direct immutable completed capture manifest to independent sharded recheck under existing approved bulk capture scope; no caller witness list/second grant. Exact provider checksum/version/ACL recheck, full bytes fallback only if checksum unavailable, source drift and revocation held. Current version only, original history still held."
+            },
+            "native": {
+              "coreChecks": 10,
+              "providerChecks": 4,
+              "integrationChecks": 6,
+              "scope": "Resumable per-source exact-version intent, existing native copy and evidence engines and immutable journals; copy, structure, API revision index, rendered images and available revision DOCX using actual API revision IDs, not file version. Paused GAS adapter with existing initialized private bindings, sealed grant, single lock, bounded budget; no grant minted. Integrated synthetic provider exercises lost native copy/evidence responses, exact recovery with no duplicate, 1 copy and 5 evidence objects including 2 API revisions. Source original not modified; all history and original uploads remain unverified. Actual cloud adapter not executed."
+            }
+          },
+          "main": {
+            "pin": "192d13e664e3734efe44628fae8a0b59e311cc5c",
+            "blobs": 5604,
+            "fullText": 5251,
+            "skipped": 0,
+            "delta": {
+              "from": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+              "added": 65,
+              "modified": 93,
+              "removed": 0,
+              "text": 158,
+              "anchorTargets": 37
+            },
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "documentsPatched": 8,
+            "historyHolds": 675,
+            "localCas": {
+              "manifestSha256": "8debd93a9b86ce2c287e0a0c8fc889b87d9c3584fe9a3684a965804899336104",
+              "originalTree": "a7c57c24f791382c3468eb0978d252dbe47266c0",
+              "candidateTree": "bdce79f0b03975e075672f087e928ab9866d2d1c",
+              "rollbackTree": "a7c57c24f791382c3468eb0978d252dbe47266c0",
+              "checks": 14
+            },
+            "family": {
+              "volumes": 29,
+              "index": 267,
+              "historicalVolumes": 5,
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "staticSources": 4,
+              "browserChecks": 6
+            },
+            "publication": {
+              "required": 101,
+              "exact": 3,
+              "missing": 98,
+              "different": 0,
+              "status": "MAIN_REQUIRED_SOURCE_PENDING"
+            }
+          },
+          "limits": [
+            "No actual cloud backup creation, production author source/Drive writes, grant, deployment or trigger change. Native API revision history may be incomplete, original upload provenance unresolved; snapshot not final preservation or release. Actual GAS execution/observer and W4–W7 pending.",
+            "Previous response interrupted after source commits and CI; this recovery reads latest actual source/CI and persists handoff, not a new code change."
+          ],
+          "next": "U1/U2：3383完整CI通過。RAW capture→同一批核准範圍的immutable capture journal→獨立metadata/checksum或必要bytes readback已直接串接，不需人工witness或第二份逐項grant；native Docs原生copy/結構/可見revision index/圖片及revision DOCX分步持久保全、paused GAS adapter與真實引擎+持久journal合成provider整合已接。優先完成跨RAW/native的統一有界輪轉與例外分類、確實驗證native archive所有收據與source/copy漂移、避免每次重下載大型內容；釐清provider revision歷史不完整/原上傳附件與原件ID保留的可行可逆遷移方案，不把copy/export當完整歷史，不要求人工逐項授權。核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts，未解PENDING及容量。並行推進W4真實合成隔離與W6 Drive直接閱讀/家庭全文；一次性owner停機保全、inert retired source及持續獨立REST/observer橋待實作，scripts.run部署限制不靠擴scope或改七閘門繞過。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實；4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。"
         }
       }
     },
@@ -6229,7 +6310,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：3356完整CI通過。舊checkpoint census已加入精確git:path多ID關聯（實際389全映射、8多原件、484去重ID，仍需讀回；392 errors不可當資料丟失或已修復）；實作owner核准census/parent scope的RAW當前版本自動保全、既有預留ID transfer journal中斷恢復、已保全私人witness分頁、獨立RAW bytes與metadata分批持久重驗、paused GAS adapter。未實際執行雲端backup、未清除歷史/原生保全hold。下一優先：完成capture→獨立readback plan自動私有聚合/批次接續與真實adapter fixture測試，避免每個已驗證大檔重下載與每筆人工授權；處理native原件/歷史revision的真正可保全範圍及Drive file version不等revision ID的證據、未知PENDING與可逆保全；獨立核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源及Full Delta property/plan/raw/receipts。並行推進W4真實合成隔離、W6 Drive直接閱讀/家庭全文及既有容量問題。研究/實作一次性owner停機保全及inert retired source候選、持續獨立REST讀回與自動observer橋（scripts.run部署限制仍在，不擴scope或自行改七閘門，任何替代需明確核准）。正式W5遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；保持三舊排程、Full Delta停用待獨立核實、native血緣/未知PENDING/4索引literal/675歷史相容保留。無真實author資料validation ref、無自動mint grant、不復舊S3/auto02、不安裝中間版。",
+    "next": "U1/U2：3383完整CI通過。RAW capture→同一批核准範圍的immutable capture journal→獨立metadata/checksum或必要bytes readback已直接串接，不需人工witness或第二份逐項grant；native Docs原生copy/結構/可見revision index/圖片及revision DOCX分步持久保全、paused GAS adapter與真實引擎+持久journal合成provider整合已接。優先完成跨RAW/native的統一有界輪轉與例外分類、確實驗證native archive所有收據與source/copy漂移、避免每次重下載大型內容；釐清provider revision歷史不完整/原上傳附件與原件ID保留的可行可逆遷移方案，不把copy/export當完整歷史，不要求人工逐項授權。核對NOVEL_REVERSE_MAPPINGS/ROOTS、狀態外來源、Full Delta property/plan/raw/receipts，未解PENDING及容量。並行推進W4真實合成隔離與W6 Drive直接閱讀/家庭全文；一次性owner停機保全、inert retired source及持續獨立REST/observer橋待實作，scripts.run部署限制不靠擴scope或改七閘門繞過。W5正式遠端CAS/Drive、W6真實AI、W7正式main發布/一次原地部署仍待；三舊排程保持，Full Delta停用待獨立核實；4索引literal/675歷史相容保留。無自動mint grant、無真實author資料validation ref、不復舊S3/auto02、不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -6820,6 +6901,10 @@
       "workspaceLegacyCaptureAndBatchReadback": {
         "source": "e5b7f66131250c65c5fccb4677df8e292c2b26ae",
         "evidence": "handoff.stageEvidence.U1.workspaceLegacyCaptureAndBatchReadback"
+      },
+      "workspaceLegacyNativeAndAutomaticRecheck": {
+        "source": "9d78e2281f2f6ad6959352657c239fc1735e5114",
+        "evidence": "handoff.stageEvidence.U1.workspaceLegacyNativeAndAutomaticRecheck"
       }
     },
     "workPackages": [
