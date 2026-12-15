@@ -164,6 +164,15 @@ function testV6WorkspaceDispatchPreview(S){
  const pendingHold=Object.values(S.build(f.io,"v6_workspace_private_holds").load().state.rows)[0];
  ok("unknown result explicitly links pending operation and never claims completion",pendingHold.pendingOperationKey===pi.key&&pendingHold.reason==="PENDING_OPERATION_RESULT_UNKNOWN"&&!pendingHold.publicationAuthorized);
  ok("unknown pending hold deduplicates and retains latch",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&v6WorkspaceAuthorOutstanding(S,f.io).has(pi.rowKey)&&snapshots.size===2);
+ const counts=v6WorkspaceNoticeCounts(S,f.io,f.c);
+ ok("current journal reports unresolved pending even after private versions saved",counts.pending===1&&counts.admitted===0&&!JSON.stringify(counts).includes(pi.path));
+ f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();
+ ok("actual RAW reverse hold contributes conflict signal",v6WorkspaceNoticeCounts(S,f.io,f.c).rawReverse===1);
+ f.c.revision++;ok("stale census cannot produce notice evidence",v6WorkspaceNoticeCounts(S,f.io,f.c)===null);
+ f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH");f.step();
+ ok("actual conflict review is counted without exposing the manuscript",v6WorkspaceNoticeCounts(S,f.io,f.c).conflict===1);
+ f.approved=false;ok("revoked private read blocks notification census",v6WorkspaceNoticeCounts(S,f.io,f.c)===null);
+ a.push(...testV6WorkspaceNotices(S));
  a.push(...testV6WorkspaceAuthorReleaseCurrent(S));
  return a;
 }
