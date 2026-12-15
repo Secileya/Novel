@@ -342,6 +342,7 @@ function testV6WorkspaceProvider(){
  z=docsFixture();response=null;z.io.staged=true;z.io.recordResponse=r=>{response=r;};z.io.readResponse=()=>response;w=createV6WorkspaceDocsWriter(z.io,b);w.dispatch(z.intent,spec,bytes("axc\n"));z.d=doc("axc\n","r3");ok("same bytes but changed revision cannot adopt",w.verifyDispatch(z.intent,z.read())===null);
  out.push(...testV6WorkspaceMainGitProvider({canonical:v6NativeCanonical}));
  out.push(...testV6WorkspaceAuthorProviders(NovelV5Store));
+ out.push(...testV6WorkspaceAuthorTransport(NovelV5Store));
  return out;
 }
 
@@ -800,4 +801,59 @@ function novelV6WorkspaceAuthorTransport_(S,io,i,b,budget){
  if(!token||maxBytes<1||writer!==i.writerId)throw Error("AUTHOR_TRANSPORT_CONFIG");
  const hex=bs=>bs.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),signed=bs=>Array.from(bs,x=>(x&255)>127?(x&255)-256:x&255);
  return createV6WorkspaceAuthorTransport(S,{maxBytes,current:()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN")===token&&ScriptApp.getScriptId()===writer&&io.runtimeCurrent()===true,githubToken:()=>token,googleToken:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),call:(lane,fn)=>budget.call(lane,fn),http:(n,h)=>budget.http(n,h),reserve:(v,ms)=>budget.reserve(v,ms),base64:bs=>Utilities.base64Encode(signed(bs)),decodeBase64:s=>Utilities.base64Decode(s),gitBlob:bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(signed(bs)))),generate:o=>Drive.Files.generateIds(o),blob:(bs,m,n)=>Utilities.newBlob(signed(bs),m,n),create:(m,blob,o)=>Drive.Files.create(m,blob,o)},io,i,b);
+}
+
+function testV6WorkspaceAuthorTransport(S){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},db=x=>digest(C(Array.from(x).map(v=>v&255))),sha=x=>x.repeat(40),bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),blob=x=>db(x).slice(0,40),clean=v6WorkspaceCleanObservation;
+ function fixture(route){
+  const raw=route==="RAW_CREATE_CANDIDATE"||route==="MAIN_GIT_WRITE_CANDIDATE",update=route==="NATIVE_UPDATE_CANDIDATE",publish=route==="MAIN_GIT_WRITE_CANDIDATE",profile=raw?"RAW_BYTES":"DOC_TEXT_V1",mime=raw?"application/octet-stream":"text/plain",name=raw?"a.bin":"a.txt",path="小說/P/"+name,root={myDriveId:"root",workspaceId:"ws",writeRootId:"novels"},F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document",data=raw?[0,-1,10]:bytes("axc\n"),old=raw?[9]:bytes("abc\n"),H=sha("a");
+  const mk=(id,name,parent,mime)=>({id,name,mime,parents:parent?[parent]:[],version:"1",ownedByMe:true,shared:false,trashed:false,canDownload:true}),f={active:true,release:true,approved:true,head:H,posts:[],creates:[],gets:[],plan:null,deny:"",code:200,sendRace:false,objects:{root:mk("root","My Drive",null,F),ws:mk("ws","Novel_小說工作區","root",F),novels:mk("novels","小說","ws",F),p:mk("p","P","novels",F)}};
+  if(update||publish){f.objects.doc={...mk("doc",raw?name:"a","p",raw?mime:DOC),...(raw?{size:String(data.length)}:{})};f.driveData=publish?data:old;}
+  const gitData=publish?old:data,gitBlob=blob(gitData),doc=()=>{const t=v6StrictUtf8(f.driveData);return {documentId:"doc",revisionId:"r1",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+t.length,paragraph:{elements:[{startIndex:1,endIndex:1+t.length,textRun:{content:t}}]}}]}}}]};};
+  const g={state:"PRESENT",verified:true,path,profile,commit:H,blob:gitBlob,mode:"100644",contentSha256:db(gitData)},d=f.objects.doc?{state:"PRESENT",verified:true,path,profile,id:"doc",version:"1",parentId:"p",name:f.objects.doc.name,contentSha256:db(f.driveData),nativePreservationRequired:!raw}:{state:"ABSENT",verified:true,path,profile,parentId:"p"};
+  const i={repository:"Secileya/Novel",ref:"main",writerId:"writer",key:digest("op"),path,profile,mime,route,action:publish?"D2G_UPDATE_CANDIDATE":update?"G2D_UPDATE_CANDIDATE":"G2D_CREATE_CANDIDATE",drive:d,git:g};
+  const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:i.repository,ref:i.ref,writerId:i.writerId,workspaceRoot:root,rootId:"novels"};
+  const resp=(v,status=200)=>({getResponseCode:()=>status,getContent:()=>[1],getContentText:()=>JSON.stringify(v),getAllHeaders:()=>({})});
+  const s={maxBytes:100,current:()=>f.active,githubToken:()=>"synthetic-gh",googleToken:()=>"synthetic-google",call:(lane,fn)=>fn(),http:()=>{},reserve:()=>{},base64:x=>C(Array.from(x).map(v=>v&255)),decodeBase64:JSON.parse,gitBlob:blob,generate:()=>({ids:["reserved"]}),blob:(x,m,n)=>({x,m,n}),create:(m,x,o)=>{f.creates.push({m,x,o});return {id:m.id||"native"};},
+   fetch:(url,o)=>{
+    if(o.followRedirects!==false||!o.muteHttpExceptions||o.headers.Authorization!=="Bearer "+(url.startsWith("https://api.github.com")?"synthetic-gh":"synthetic-google"))throw Error("transport headers");
+    if(o.method==="post"){f.posts.push({url,body:JSON.parse(o.payload)});return resp({},f.code);}
+    f.gets.push(url);
+    if(url.endsWith("/git/ref/heads/main"))return resp({ref:"refs/heads/main",object:{type:"commit",sha:f.head}});
+    if(url.includes("/git/commits/"))return resp({sha:url.split("/").pop(),tree:{sha:sha("b")}});
+    if(url.includes("/git/trees/")){const k=url.split("/").pop();return resp({sha:k,truncated:false,tree:k===sha("b")?[{path:"小說",type:"tree",mode:"040000",sha:sha("c")}]:k===sha("c")?[{path:"P",type:"tree",mode:"040000",sha:sha("d")}]:[{path:name,type:"blob",mode:"100644",sha:gitBlob,size:gitData.length}]});}
+    if(url.endsWith("/git/blobs/"+gitBlob))return resp({sha:gitBlob,encoding:"base64",content:s.base64(gitData)});
+    if(url.includes("/about?"))return resp({importFormats:{"text/plain":[DOC]}});
+    if(url.includes("/documents/doc?"))return resp(doc());
+    throw Error("unexpected request");
+   }};
+  const io={digest,digestBytes:db,scopeCurrent:()=>f.active,releaseCurrent:()=>f.release,readApproved:()=>f.approved,pendingPlan:()=>f.plan,pendingCurrent:(j,p)=>eq(j,i)&&eq(p,f.plan),readerIO:{meta:k=>f.objects[k]||null,list:k=>({complete:true,items:Object.values(f.objects).filter(m=>m.parents[0]===k)}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>!!m?.appProperties?.novelV6Writer,readSource:()=>f.driveData}};
+  const t=createV6WorkspaceAuthorTransport(S,s,io,i,b);
+  f.setPlan=body=>{f.plan={operationKey:i.key,expectedDestination:publish?g:d,...body};f.plan.sha256=digest(C(f.plan));return f.plan;};
+  f.gitArgs=()=>["mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}",{input:{branch:{repositoryNameWithOwner:i.repository,branchName:"main"},expectedHeadOid:H,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path,contents:s.base64(data)}]}}}];
+  f.gitPlan=()=>f.setPlan({capability:"GIT_EXPECTED_HEAD_CAS",sourceSha256:d.contentSha256,expectedBlob:blob(data),byteLength:data.length});
+  f.createPlan=()=>{const n=v6WorkspaceNewFileName(i);return f.setPlan({capability:raw?"DRIVE_RESERVED_ID_CREATE":"DRIVE_NATIVE_IMPORT_READBACK",driveCreate:{...n,key:i.key,path,profile,parentId:"p",sha256:g.contentSha256,bytes:data.length,objectId:raw?"reserved":null}});};
+  f.createArgs=()=>{const a=f.plan.driveCreate;return [{...(a.objectId?{id:a.objectId}:{}),name:a.name,mimeType:a.mime,parents:["p"],appProperties:{workspaceV6Writer:"writer",workspaceV6Create:i.key,workspaceV6SourceSha:g.contentSha256}},data,a.sourceMime,a.sourceName];};
+  f.docPlan=()=>{const z=v6WorkspaceDocPatchPlan(doc(),old,data,profile,digest);f.setPlan({capability:"DOC_REQUIRED_REVISION_CAS",nativePatch:{documentId:"doc",revisionId:"r1",patchSha256:digest(C(z.body))}});return z.body;};
+  return {...f,f,t,i,s,io};
+ }
+ let x=fixture("MAIN_GIT_WRITE_CANDIDATE"),f=x.f,t=x.t;
+ ok("main-bound live transport pins exact bytes",eq(clean(t.readDrive(x.i)),x.i.drive)&&eq(clean(t.readGit(x.i)),x.i.git));
+ ok("no pending no GraphQL POST",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&!f.posts.length);
+ x.gitPlan();let args=x.gitArgs();args[1].input.branch.branchName="validation/test";ok("alternate ref cannot receive author data",fails(()=>t.gitWriter.mutate(...args))&&!f.posts.length);
+ args=x.gitArgs();args[1].input.fileChanges.additions.push({path:"小說/P/extra",contents:"x"});ok("extra public path refused",fails(()=>t.gitWriter.mutate(...args))&&!f.posts.length);
+ f.release=false;ok("revoked release stops provider",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&!f.posts.length);f.release=true;
+ f.head=sha("e");ok("head drift stops before POST",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&!f.posts.length);f.head=sha("a");
+ t.gitWriter.mutate(...x.gitArgs());ok("fixed GraphQL CAS request sent once",f.posts.length===1&&f.posts[0].url==="https://api.github.com/graphql"&&eq(f.posts[0].body.variables,x.gitArgs()[1]));
+ ok("same invocation cannot resend",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&f.posts.length===1);
+ ok("arbitrary REST Git write/read endpoint absent",fails(()=>t.gitWriter.get("/git/refs/heads/main"))&&!t.gitWriter.post);
+ x=fixture("NATIVE_UPDATE_CANDIDATE");f=x.f;t=x.t;let p=x.docPlan();ok("tampered patch refused before Docs request",fails(()=>t.docsWriter.prepareBatchUpdate("doc",{...p,requests:[]}))&&!f.posts.length);
+ const send=t.docsWriter.prepareBatchUpdate("doc",p);f.deny="p";ok("ACL drift after Docs preparation blocks call",fails(send)&&!f.posts.length);f.deny="";
+ t.docsWriter.prepareBatchUpdate("doc",p)();ok("Docs only exact revision body on same document",f.posts.length===1&&f.posts[0].url==="https://docs.googleapis.com/v1/documents/doc:batchUpdate"&&eq(f.posts[0].body,p));
+ x=fixture("RAW_CREATE_CANDIDATE");f=x.f;t=x.t;ok("reserved raw ID allocated before pending without media",t.driveCreate.allocateId()==="reserved"&&!f.creates.length);x.createPlan();
+ args=x.createArgs();args[0].parents=["other"];ok("create parent substitution rejected",fails(()=>t.driveCreate.create(...args))&&!f.creates.length);
+ f.objects.reserved={id:"reserved"};ok("reserved ID collision blocked",fails(()=>t.driveCreate.create(...x.createArgs()))&&!f.creates.length);delete f.objects.reserved;
+ t.driveCreate.create(...x.createArgs());ok("raw creation uses signed bytes and exact reserved ID",f.creates.length===1&&f.creates[0].m.id==="reserved"&&eq(f.creates[0].x.x,[0,-1,10]));
+ x=fixture("NATIVE_CREATE_CANDIDATE");f=x.f;t=x.t;x.createPlan();ok("native import cannot allocate raw ID",fails(()=>t.driveCreate.allocateId()));t.driveCreate.create(...x.createArgs());ok("native import advertised and no reserved ID",f.creates.length===1&&!f.creates[0].m.id&&f.creates[0].m.mimeType==="application/vnd.google-apps.document");
+ return out;
 }
