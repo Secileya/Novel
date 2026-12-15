@@ -1869,7 +1869,7 @@ function v6WorkspaceLegacyCaptureTransfer(io,journal,policy,transfer,b,pin,curre
 // Paused GAS candidate using the existing private transfer journal.
 // All writes are immutable private copies/checkpoints; no old-project,
 // author source, schedule, GitHub, or release-grant mutations.
-function novelV6WorkspaceLegacyCaptureStep_(census,plan){
+function novelV6WorkspaceLegacyCaptureStep_(census,plan,recheck=false){
  const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false});
  if(novelV5ActiveBudget_||!raw.every(Boolean)||!plan)return out("LEGACY_CAPTURE_SETUP_REQUIRED");
  try{
@@ -1884,12 +1884,68 @@ function novelV6WorkspaceLegacyCaptureStep_(census,plan){
   const io={...plain,digest,current:configCurrent,scopeCurrent:x=>x.seal===g.planSeal&&digest(C(x.binding))===g.bindingSha256,checkBinding:x=>C(x)===C(b)&&folderCurrent(),storage:{...storage,setHead:(k,v)=>{if(!folderCurrent())throw Error("LEGACY_CAPTURE_REVOKED");storage.setHead(k,v);}},lock:fn=>journal.lock(()=>{held=true;try{return folderCurrent()?fn():out("LEGACY_CAPTURE_SCOPE_REQUIRED");}finally{held=false;}})};
   io.transfer=(x,pin,current)=>{if(!held||!folderCurrent())throw Error("LEGACY_CAPTURE_SCOPE");return v6WorkspaceLegacyCaptureTransfer(io,journal,createV6FormatPolicy(),createV6PrivateTransfer(),x,pin,()=>held&&current());};
   novelV5ActiveBudget_=budget;
-  try{return runV6WorkspaceLegacyCaptureStep(S,io,census,plan);}finally{novelV5ActiveBudget_=null;}
+  try{return recheck===true?runV6WorkspaceLegacyCapturedRecheck(S,io,census,plan):runV6WorkspaceLegacyCaptureStep(S,io,census,plan);}finally{novelV5ActiveBudget_=null;}
  }catch(e){return out(e?.v5Deferred?"LEGACY_CAPTURE_DEFERRED":"LEGACY_CAPTURE_REVIEW");}
 }
 // Read-only private witness page from a completed capture sweep. These
 // records are candidate inputs for the independently approved second
 // sweep, not newly minted authorization or original history receipts.
+
+// Direct private capture -> independent verification. The existing capture
+// grant already authorizes readback of its own exact source/backup pairs.
+// Never synthesize a second grant or accept a caller-provided witness list.
+// Pin the completed immutable capture manifest and maintain a separate
+// bounded checkpoint. Current-version coverage and history remain distinct.
+function runV6WorkspaceLegacyCapturedRecheck(S,io,census,plan,limit=4){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,x={})=>({status,...x,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(!plan||!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||!io.storage||typeof io.lock!=="function"||!Number.isSafeInteger(limit)||limit<1||limit>32)return out("LEGACY_CAPTURE_RECHECK_SCOPE_REQUIRED");
+ const {seal,...body}=plan,b=plan.binding;
+ if(!H(seal)||seal!==io.digest(C(body))||plan.kind!=="WORKSPACE_LEGACY_CAPTURE_V1"||plan.schema!==1||plan.ownerApproved!==true||plan.censusSha256!==io.digest(C(census))||!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||![b.writerId,b.rootId,b.folderId,b.journalFolderId].every(id)||new Set([b.rootId,b.folderId,b.journalFolderId]).size!==3||!Array.isArray(plan.sourceParentIds)||census.objects.length>100000)return out("LEGACY_CAPTURE_RECHECK_SCOPE_REQUIRED");
+ const approved=JSON.parse(C(plan)),items=JSON.parse(C(census.objects)),holds=JSON.parse(C(census.holds)),binding=approved.binding,parents=new Set(approved.sourceParentIds),ids=new Set(items.map(x=>x.id)),total=items.length;
+ if(ids.size!==total||items.some(x=>!id(x.id)||!Array.isArray(x.recordedVersions))||parents.size!==approved.sourceParentIds.length)return out("LEGACY_CAPTURE_RECHECK_SCOPE_REQUIRED");
+ const live=()=>io.current()===true&&io.scopeCurrent(approved)===true;
+ if(!live())return out("LEGACY_CAPTURE_RECHECK_SCOPE_REQUIRED");
+ return io.lock(()=>{
+  if(!live()||io.checkBinding(binding)!==true)return out("LEGACY_CAPTURE_RECHECK_SCOPE_REQUIRED");
+  const cap=S.build({...io.storage,lock:f=>f()},"v6_legacy_capture_"+seal),h=cap.loadHeader();
+  if(!h||h.state.planSeal!==seal||h.state.total!==total||h.state.cursor!==total||h.state.captured+h.state.held!==total)return out("LEGACY_CAPTURE_RECHECK_CAPTURE_INCOMPLETE");
+  const capPin=io.digest(C(h.ptr)),current=()=>live()&&C(io.storage.head("v6_legacy_capture_"+seal))===C(h.ptr);
+  const scope="v6_legacy_recheck_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("LEGACY_CAPTURE_RECHECK_REVOKED");io.storage.setHead(k,v);}},scope);
+  let prev=store.loadHeader();
+  if(!prev){store.transaction(null,()=>({schema:1,scope,revision:0,planSeal:seal,capturePin:capPin,total,cursor:0,verified:0,held:0,checksumOnly:0,bytesRead:0,rows:{},receipts:{}}));prev=store.loadHeader();}
+  const q=prev.state;
+  if(q.planSeal!==seal||q.capturePin!==capPin||q.total!==total||!Number.isSafeInteger(q.cursor)||q.cursor<0||q.cursor>total||q.verified+q.held!==q.cursor)throw Error("LEGACY_CAPTURE_RECHECK_CHECKPOINT");
+  const summary=s=>out(s.cursor===total?"LEGACY_CAPTURE_RECHECK_SNAPSHOT_COMPLETE":"LEGACY_CAPTURE_RECHECK_PROGRESS",{cursor:s.cursor,total,verified:s.verified,held:s.held,checksumOnly:s.checksumOnly,bytesRead:s.bytesRead,unresolvedCoverage:holds,pendingUnpreserved:total,snapshotOnly:true});
+  if(!current())return out("LEGACY_CAPTURE_RECHECK_REVOKED");
+  if(q.cursor===total)return summary(q);
+  const end=Math.min(total,q.cursor+limit),keys=items.slice(q.cursor,end).map((x,i)=>io.digest(C([seal,q.cursor+i,x.id]))),capture=cap.loadKeys(keys),old=store.loadKeys(keys);
+  if(C(capture.ptr)!==C(h.ptr)||old.state.revision!==q.revision)throw Error("LEGACY_CAPTURE_RECHECK_CAS");
+  const changes={};let verified=q.verified,held=q.held,checksumOnly=q.checksumOnly,bytesRead=q.bytesRead;
+  for(let i=q.cursor;i<end;i++){
+   if(!current())return out("LEGACY_CAPTURE_RECHECK_REVOKED");
+   const k=keys[i-q.cursor],x=capture.state.rows[k],item=items[i];
+   if(old.state.rows[k]||!x||x.index!==i||x.itemPin!==io.digest(C(item))||!["CAPTURED","HOLD"].includes(x.phase))throw Error("LEGACY_CAPTURE_RECHECK_ROW");
+   let proof={status:"HOLD",reason:"CAPTURE_HELD"};
+   if(x.phase==="CAPTURED"){
+    const w=x.witness,p=x.pin;
+    if(!w||!p||w.sourceId!==item.id||w.sourceVersion!==p.sourceVersion||w.sourceParentId!==p.sourceParentId||!parents.has(p.sourceParentId)||w.backupParentId!==binding.folderId||ids.has(w.backupId)||[binding.rootId,binding.folderId,binding.journalFolderId].includes(w.backupId)||w.mime!==p.mime||String(w.bytes)!==p.size||!H(w.sha256)||!H(x.transferKey)||x.originalHistoryVerified!==false)throw Error("LEGACY_CAPTURE_RECHECK_WITNESS");
+    // Capture independently verified full bytes. Re-observe provider
+    // checksums/version/ACL first; fallback to full bytes only if unavailable.
+    const currentItem={...item,recordedVersions:[w.sourceVersion]};
+    proof=v6WorkspaceLegacyRawPair(S,{...io,current},currentItem,w,true);
+    if(proof.reason==="RAW_CHECKSUM_RECHECK_REQUIRED")proof=v6WorkspaceLegacyRawPair(S,{...io,current},currentItem,w,false);
+    if(proof.status==="RAW_CURRENT_PAIR_VERIFIED"){verified++;if(proof.metadataOnly)checksumOnly++;else bytesRead++;}
+   }
+   if(proof.status!=="RAW_CURRENT_PAIR_VERIFIED")held++;
+   changes[k]={index:i,itemPin:x.itemPin,captureRowSha256:io.digest(C(x)),proof,historyUnverified:true};
+  }
+  if(!current())return out("LEGACY_CAPTURE_RECHECK_REVOKED");
+  const z=store.transactionKeys(q.revision,keys,s=>{if(!current()||s.cursor!==q.cursor||s.capturePin!==capPin)throw Error("LEGACY_CAPTURE_RECHECK_CAS");for(const k of keys){if(s.rows[k])throw Error("LEGACY_CAPTURE_RECHECK_DUPLICATE");s.rows[k]=changes[k];}return {...s,revision:s.revision+1,cursor:end,verified,held,checksumOnly,bytesRead};}).state;
+  const after=store.loadKeys(keys).state;if(after.revision!==z.revision||keys.some(k=>C(after.rows[k])!==C(changes[k])))throw Error("LEGACY_CAPTURE_RECHECK_READBACK");
+  return summary(after);
+ });
+}
+
 function v6WorkspaceLegacyCaptureWitnessPage(S,io,census,plan,offset,limit=128){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  if(!plan||!H(plan.seal)||!census||!Array.isArray(census.objects)||!Number.isSafeInteger(offset)||offset<0||offset>census.objects.length||!Number.isSafeInteger(limit)||limit<1||limit>256||!io.storage||io.current()!==true||io.scopeCurrent(plan)!==true)return null;
@@ -1920,17 +1976,24 @@ function testV6WorkspaceLegacyCaptureStep(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},D=b=>digest(b.join(",")),bytes=[1,2],sha=D(bytes);
  const census={objects:[{id:"a",recordedVersions:["2","3"]},{id:"b",recordedVersions:[]}],holds:["DISCOVERY_INCOMPLETE"]},binding={writerId:"writer",rootId:"root",folderId:"backup",journalFolderId:"journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:100},body={schema:1,kind:"WORKSPACE_LEGACY_CAPTURE_V1",ownerApproved:true,binding,censusSha256:digest(C(census)),sourceParentIds:["src"]},plan={...body,seal:digest(C(body))};
  function fixture(){
-  const objects=new Map(),heads=new Map(),stage=new Map(),journalRows=new Map(),f={live:true,seq:0,alloc:0,writes:0,version:"3",lose:false,fail:false,parent:"src",native:false};
+  const objects=new Map(),heads=new Map(),stage=new Map(),journalRows=new Map(),f={live:true,seq:0,alloc:0,writes:0,version:"3",lose:false,fail:false,parent:"src",native:false,checksum:true,reads:0};
   const journal={get:k=>journalRows.get(k)||null,put:(k,v)=>journalRows.set(k,v)};
-  const meta=k=>k==="backup"?{id:k,mime:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false}:stage.has(k)?stage.get(k).meta:{id:k,name:"source.txt",mime:f.native?"application/vnd.google-apps.document":"text/plain",version:f.version,size:"2",parents:[f.parent],trashed:false,ownedByMe:true,shared:false,canDownload:true,sha256Checksum:sha};
-  const io={digest,digestText:digest,digestBytes:D,current:()=>f.live,scopeCurrent:()=>f.live,lock:fn=>fn(),checkBinding:()=>f.live,meta,privateOwnerOnly:()=>true,readSource:()=>bytes.slice(),reserve:()=>{},allocateId:()=>"copy"+(++f.alloc),readPrivate:k=>stage.get(k)||null,createPrivate:(j,bs,b)=>{if(f.fail)throw Error("before send");f.writes++;stage.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",size:String(bs.length),parents:[b.folderId],ownedByMe:true,shared:false,trashed:false,canDownload:true,sha256Checksum:sha,appProperties:{novelV6Intent:j.key,novelV6Writer:b.writerId}},bytes:bs});if(f.lose){f.lose=false;throw Error("lost response");}},storage:{digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{let id="o"+(++f.seq);objects.set(id,v);return id;},get:k=>objects.get(k)}};
+  const meta=k=>k==="backup"?{id:k,mime:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false}:stage.has(k)?stage.get(k).meta:{id:k,name:"source.txt",mime:f.native?"application/vnd.google-apps.document":"text/plain",version:f.version,size:"2",parents:[f.parent],trashed:false,ownedByMe:true,shared:false,canDownload:true,...(f.checksum?{sha256Checksum:sha}:{})};
+  const io={digest,digestText:digest,digestBytes:D,current:()=>f.live,scopeCurrent:()=>f.live,lock:fn=>fn(),checkBinding:()=>f.live,meta,privateOwnerOnly:()=>true,readSource:()=>{f.reads++;return bytes.slice();},reserve:()=>{},allocateId:()=>"copy"+(++f.alloc),readPrivate:k=>stage.get(k)||null,createPrivate:(j,bs,b)=>{if(f.fail)throw Error("before send");f.writes++;stage.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",size:String(bs.length),parents:[b.folderId],ownedByMe:true,shared:false,trashed:false,canDownload:true,sha256Checksum:sha,appProperties:{novelV6Intent:j.key,novelV6Writer:b.writerId}},bytes:bs});if(f.lose){f.lose=false;throw Error("lost response");}},storage:{digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{let id="o"+(++f.seq);objects.set(id,v);return id;},get:k=>objects.get(k)}};
   io.transfer=(b,p,current)=>v6WorkspaceLegacyCaptureTransfer(io,journal,createV6FormatPolicy(),createV6PrivateTransfer(),b,p,current);
-  f.step=()=>runV6WorkspaceLegacyCaptureStep(S,io,census,plan);f.page=(offset=0,limit=1)=>v6WorkspaceLegacyCaptureWitnessPage(S,io,census,plan,offset,limit);f.stage=stage;return f;
+  f.step=()=>runV6WorkspaceLegacyCaptureStep(S,io,census,plan);f.page=(offset=0,limit=1)=>v6WorkspaceLegacyCaptureWitnessPage(S,io,census,plan,offset,limit);f.recheck=(n=1)=>runV6WorkspaceLegacyCapturedRecheck(S,io,census,plan,n);f.stage=stage;return f;
  }
  let f=fixture();ok("approved current RAW capture reuses existing private transfer and separate history hold",f.step().captured===1&&f.writes===1);
  ok("no witness export before complete sweep",!f.page());
+ ok("automatic recheck refuses unfinished capture",f.recheck().status==="LEGACY_CAPTURE_RECHECK_CAPTURE_INCOMPLETE");
  ok("next item automatic and no manual backup map",f.step().captured===2&&f.writes===2&&f.step().status==="LEGACY_CAPTURE_SWEEP_COMPLETE");
  const p0=f.page(),p1=f.page(1);ok("completed capture witness pages generated without manual mappings or approval",p0.witnesses.length===1&&p0.witnesses[0].sourceId==="a"&&p1.witnesses[0].sourceId==="b"&&p1.complete===true&&p0.ownerApproved===false&&p0.gatePassed===false);
+ const reads=f.reads;ok("automatic recheck uses capture rows without caller witness map or extra grant",f.recheck().verified===1&&f.reads===reads);
+ ok("recheck resumes second item with exact checksums",f.recheck().checksumOnly===2&&f.reads===reads);
+ ok("completed snapshot never clears original history",f.recheck().pendingUnpreserved===2&&f.recheck().gatePassed===false);
+ f=fixture();f.step();f.step();f.checksum=false;const before=f.reads;ok("missing provider checksum falls back to independently read bytes",f.recheck().bytesRead===1&&f.reads===before+2);
+ f=fixture();f.step();f.step();f.version="4";ok("changed source version remains held",f.recheck().held===1&&f.recheck().verified===0);
+ f=fixture();f.step();f.step();f.live=false;ok("revoked capture grant blocks recheck",f.recheck().status==="LEGACY_CAPTURE_RECHECK_SCOPE_REQUIRED");
  f=fixture();f.lose=true;ok("lost response retains capture intent",fails(()=>f.step())&&f.writes===1);ok("reserved backup recovered without duplicate",f.step().captured===1&&f.alloc===1&&f.writes===1);
  f=fixture();f.lose=true;fails(()=>f.step());f.version="4";ok("changed original after lost response held, prior backup retained",f.step().held===1&&f.writes===1&&f.stage.size===1);
  f=fixture();f.fail=true;ok("pre-send failure preserves intent",fails(()=>f.step())&&f.alloc===1&&f.writes===0);f.fail=false;ok("restart uses same reserved ID",f.step().captured===1&&f.alloc===1&&f.writes===1);
