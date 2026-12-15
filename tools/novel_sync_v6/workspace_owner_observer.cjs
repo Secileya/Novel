@@ -185,6 +185,53 @@ async function remoteRun(g,op,io){
  const receipt={...record,status:result?"RESPONSE_RECORDED":"REMOTE_EXECUTION_UNCERTAIN_STOP",finishedAt:io.now(),result,releaseAuthorized:false};
  io.finish(receipt);return receipt;
 }
+// Local process-independent W4 interlock. One project key per owner
+// home, independent of the scope filename, deployment or attempt directory.
+// A missing result, crash or uncertain response deliberately leaves the
+// interlock in place. STATUS remains available for investigation.
+function exclusiveRemoteFile(file,body){
+ const bytes=JSON.stringify(body,null,2)+"\n",fd=fs.openSync(file,"wx",0o600);
+ try{fs.writeFileSync(fd,bytes,"utf8");fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ if(fs.readFileSync(file,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");
+ return bytes;
+}
+function createRemoteInterlock(root,scriptId){
+ if(!id(scriptId))throw Error("OBSERVER_REMOTE_SCOPE");
+ if(!fs.existsSync(root)){try{fs.mkdirSync(root,{mode:0o700});}catch(e){if(e.code!=="EEXIST")throw e;}}
+ const st=fs.lstatSync(root);
+ if(!st.isDirectory()||st.isSymbolicLink()||(process.platform!=="win32"&&(st.mode&0o077)!==0))throw Error("OBSERVER_REMOTE_INTERLOCK_PRIVATE_DIR");
+ const real=fs.realpathSync(root),repo=fs.realpathSync(path.join(__dirname,"../.."));
+ if(real===repo||real.startsWith(repo+path.sep))throw Error("OBSERVER_REMOTE_INTERLOCK_PRIVATE_DIR");
+ const file=path.join(real,"W4_"+digest(scriptId)+".pending.json");
+ let own=null;
+ return {
+  begin(record){
+   if(own!==null||record.operation!=="W4_STEP"||record.status!=="PENDING")throw Error("OBSERVER_REMOTE_INTERLOCK_STATE");
+   try{own=exclusiveRemoteFile(file,record);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
+  },
+  finish(receipt){
+   if(own===null||fs.readFileSync(file,"utf8")!==own)throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
+   const start=JSON.parse(own);
+   if(receipt.operation!==start.operation||receipt.scopeSeal!==start.scopeSeal||receipt.startedAt!==start.startedAt||C(receipt.proof)!==C(start.proof))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
+   if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false){fs.unlinkSync(file);own=null;}
+  },
+  held:()=>fs.existsSync(file)
+ };
+}
+function remoteInterlockTests(){
+ const os=require("node:os"),root=fs.mkdtempSync(path.join(os.tmpdir(),"novel-v6-remote-test-")),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}};
+ try{
+  const rec={operation:"W4_STEP",status:"PENDING",scopeSeal:"scope",startedAt:1,proof:{versionNumber:3}},success={...rec,status:"RESPONSE_RECORDED",result:{liveW4Passed:false,releaseAuthorized:false}};
+  const a=createRemoteInterlock(root,"fixture"),b=createRemoteInterlock(root,"fixture");
+  a.begin(rec);ok("same project blocks second process before network",b.held()&&fails(()=>b.begin(rec)));
+  ok("changed result cannot clear latch",fails(()=>a.finish({...success,scopeSeal:"different"}))&&a.held());
+  a.finish(success);ok("confirmed response permits next explicit step",!b.held());b.begin({...rec,startedAt:2});
+  b.finish({...rec,startedAt:2,status:"REMOTE_EXECUTION_UNCERTAIN_STOP",result:null});ok("uncertain response stays latched across process restart",createRemoteInterlock(root,"fixture").held()&&fails(()=>createRemoteInterlock(root,"fixture").begin(rec)));
+  const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());other.begin(rec);other.finish(success);
+  if(process.platform!=="win32"){fs.chmodSync(root,0o755);ok("insecure directory denied",fails(()=>createRemoteInterlock(root,"fixture")));fs.chmodSync(root,0o700);}
+  return out;
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+}
 async function remoteTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}};
  const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS","W4_STEP"]},g={...body,seal:digest(C(body))};
@@ -207,10 +254,10 @@ async function remoteTests(){
  return out;
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length}));return;}
  if(mode==="--plan-run"){
   if(!scopePath||!outPath||extra.length!==4||extra[3]!=="--owner-confirms-private-executable")throw Error("OBSERVER_REMOTE_PLAN_USAGE");
   const [scriptId,deploymentId,version]=extra,{packageAt}=require("./upgrade_isolated.cjs"),candidate=packageAt(scopePath),dest=privatePath(outPath,false);
@@ -224,8 +271,11 @@ if(require.main===module)(async()=>{
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const current=()=>fs.readFileSync(p,"utf8")===raw;
   // Exclusive new receipt directory. Never reuse a previous attempt path.
-  fs.mkdirSync(dest,{mode:0o700});const write=(name,x)=>{const bytes=JSON.stringify(x,null,2)+"\n",file=path.join(dest,name);fs.writeFileSync(file,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(file,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");};
-  const result=await remoteRun(scope,extra[0],{current,fetch,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,begin:x=>write("pending.json",x),finish:x=>write("result.json",x)});
+  remoteScope(scope);
+  const latch=extra[0]==="W4_STEP"?createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.scriptId):null;
+  if(latch?.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
+  fs.mkdirSync(dest,{mode:0o700});const write=(name,x)=>exclusiveRemoteFile(path.join(dest,name),x);
+  const result=await remoteRun(scope,extra[0],{current,fetch,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,begin:x=>{latch?.begin(x);write("pending.json",x);},finish:x=>{write("result.json",x);latch?.finish(x);}});
   console.log(JSON.stringify({status:result.status,result:result.result,releaseAuthorized:false}));if(!result.result)process.exitCode=2;return;
  }
  if(!["--collect","--collect-refresh"].includes(mode)||!scopePath||!outPath||extra.length)throw Error("OBSERVER_USAGE");
