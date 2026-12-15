@@ -2044,6 +2044,14 @@ function runV6WorkspaceNativeRelocationPlan(S,io,plan,limit=2){
  if(!current())return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
  return io.lock(()=>{
   if(!current())return out("NATIVE_RELOCATION_SCOPE_REQUIRED");
+  // Reservation latch precedes the preview. Revoking its property or
+  // interrupting an incomplete preview must never turn known originals
+  // into "missing" physical targets. Replacement needs audited lineage.
+  const anchorScope="v6_workspace_logical_index_anchor",anchorStore=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("NATIVE_RELOCATION_REVOKED");io.storage.setHead(k,v);}},anchorScope);
+  const anchorBody={schema:1,scope:anchorScope,planSeal:seal,coveragePin:approved.coveragePin,workspaceRootId:approved.workspaceRootId,revision:0,rows:{},receipts:{}};
+  let anchor=anchorStore.loadHeader();
+  if(!anchor){anchorStore.transaction(null,()=>anchorBody);anchor=anchorStore.loadHeader();}
+  if(!anchor||anchor.state.planSeal!==seal||anchor.state.coveragePin!==approved.coveragePin||anchor.state.workspaceRootId!==approved.workspaceRootId)return out("NATIVE_RELOCATION_INDEX_REPLACEMENT_REVIEW");
   const scope="v6_native_relocation_plan_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("NATIVE_RELOCATION_REVOKED");io.storage.setHead(k,v);}},scope);
   let h=store.loadHeader();
   if(!h){store.transaction(null,()=>({schema:1,scope,revision:0,planSeal:seal,coveragePin:approved.coveragePin,total,cursor:0,counts:{},rows:{},receipts:{}}));h=store.loadHeader();}
@@ -2335,6 +2343,7 @@ function testV6WorkspaceNativeRelocation(S){
  ok("private index readback references original ID and exact virtual path without document downloads",(()=>{f.io.document=()=>{throw Error("no body download")};const x=f.index();return x.routes?.length===1&&x.routes[0].sourceId===id&&x.routes[0].relativePath===path&&x.routes[0].actualParentId===source&&x.publicationAuthorized===false&&f.writes===0;})());
  f.version="8";ok("stale logical index does not redirect newer original",f.index().routes?.length===0&&f.index().holds.IN_PLACE_INDEX_STALE_OR_COLLISION===1);
  f=fixture();ok("logical index requires completed preview",f.index().status==="NATIVE_RELOCATION_INDEX_PREVIEW_INCOMPLETE");
+ f=fixture();f.preview();ok("preview records a durable logical index reservation before source work",!!f.io.storage.head("v6_workspace_logical_index_anchor")&&f.writes===0);
  f=fixture();f.collision=true;ok("destination collision holds original",f.preview().counts.DESTINATION_COLLISION_REVIEW===1);
  f=fixture();f.destAcl=false;ok("shared destination forbidden",f.preview().counts.DESTINATION_ACL_OR_ANCESTRY_REVIEW===1);
  f=fixture();f.version="8";ok("stale coverage cannot be reused for changed original",f.preview().counts.ORIGINAL_CHANGED_OR_ACCESS_REVIEW===1);
