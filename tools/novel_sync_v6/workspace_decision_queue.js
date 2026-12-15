@@ -33,6 +33,7 @@ function v6WorkspaceQueueObservation(S,io,catalog,row,obs){
  if(!r||!d||!g||d.path!==r.path||g.path!==r.path||d.profile!==r.profile||g.profile!==r.profile||g.commit!==catalog.gitCommit)return hold("OBSERVATION_PIN_CHANGED");
  for(const o of [d,g])if(o.verified!==true||!["PRESENT","ABSENT"].includes(o.state)||o.state==="PRESENT"&&(!o.bytes||!H(o.contentSha256)||io.digestBytes(o.bytes)!==o.contentSha256))return hold("OBSERVATION_BYTES_UNVERIFIED");
  if(r.drive?(d.state!=="PRESENT"||d.id!==r.drive.id||d.version!==r.drive.version||d.parentId!==r.drive.parentId||d.name!==r.drive.name):d.state!=="ABSENT"||d.parentId!==r.existingParentId)return hold("DRIVE_METADATA_CHANGED");
+ if(r.logicalOriginal&&C(d.logicalOriginal)!==C(r.logicalOriginal)||!r.logicalOriginal&&d.logicalOriginal)return hold("LOGICAL_ORIGINAL_PROOF_CHANGED");
  if(r.git?(g.state!=="PRESENT"||g.blob!==r.git.blob||g.mode!==r.git.mode||g.bytes.length!==r.git.bytes):g.state!=="ABSENT")return hold("GIT_METADATA_CHANGED");
  const clean=o=>{const x={...o};delete x.bytes;return x;},observation={drive:clean(d),git:clean(g),catalogRevision:catalog.revision,policyPin:catalog.policyPin,scope:"PRIVATE_REPRESENTATION_ONLY"};
  const digest=io.digest(C(observation));if(!H(digest))throw Error("WORKSPACE_QUEUE_OBSERVATION_DIGEST");
@@ -151,6 +152,21 @@ function testV6WorkspaceDecisionQueue(S){
  return a;
 }
 
+// An in-place original is never read through a fabricated physical parent.
+// The live proof comes from the private index and exact owner-only ancestry,
+// then rechecks the same version/ACL/destination after exporting.
+function v6WorkspaceReadLogicalOriginal(io,r,approved){
+ const C=v6NativeCanonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),pin=r.logicalOriginal,d=r.drive;
+ if(!approved()||!pin||pin.privateReadOnly!==true||pin.originalIdMustRemain!==true||!H(pin.indexPin)||!H(pin.previewRowSha256)||!d||!["DOC_TEXT_V1","DOC_MARKDOWN_V1"].includes(r.profile)||r.profile==="DOC_TEXT_V1"&&(!r.path.endsWith(".txt")||r.mime!=="text/plain")||r.profile==="DOC_MARKDOWN_V1"&&(!r.path.endsWith(".md")||r.mime!=="text/markdown")||typeof io.logicalOriginal!=="function")throw Error("WORKSPACE_LOGICAL_READ_SCOPE");
+ const before=io.logicalOriginal(r);
+ if(!before||before.id!==d.id||before.version!==d.version||before.name!==d.name||C(before.parents)!==C([d.parentId])||before.mime!=="application/vnd.google-apps.document"||before.ownedByMe!==true||before.shared!==false||before.trashed!==false||before.driveId||before.canDownload!==true||!approved())throw Error("WORKSPACE_LOGICAL_ORIGINAL_CHANGED");
+ const rep={method:"EXPORT",key:r.profile==="DOC_TEXT_V1"?"NATIVE_TEXT":"NATIVE_MARKDOWN",mime:r.mime},bytes=io.readSource(before,rep,{maxBytes:io.maxBytes});
+ if(!bytes||!Number.isSafeInteger(bytes.length)||bytes.length>io.maxBytes)throw Error("WORKSPACE_BYTE_LIMIT");
+ const contentSha256=io.digestBytes(bytes),after=io.logicalOriginal(r);
+ if(!H(contentSha256)||!after||C(after)!==C(before)||!approved())throw Error("WORKSPACE_LOGICAL_ORIGINAL_CHANGED");
+ return {state:"PRESENT",verified:true,path:r.path,profile:r.profile,id:d.id,version:d.version,parentId:d.parentId,name:d.name,contentSha256,bytes,nativePreservationRequired:true,logicalOriginal:pin};
+}
+
 function createV6WorkspaceQueueReader(io,catalog,approved){
  const C=v6NativeCanonical,root=catalog.workspaceRoot,F="application/vnd.google-apps.folder",norm=s=>s.normalize("NFC").toLowerCase(),same=(a,b)=>C(a)===C(b);
  function exactFolder(k,name,parent){
@@ -183,8 +199,8 @@ function createV6WorkspaceQueueReader(io,catalog,approved){
   // Check the pinned Git leaf before obtaining any source bytes.
   const entry=io.git.locate(catalog.gitCommit,r.path);
   if(io.git.head()!==catalog.gitCommit||(r.git?(!entry||entry.blob!==r.git.blob||entry.mode!==r.git.mode||entry.bytes!==r.git.bytes):entry!==null))throw Error("WORKSPACE_QUEUE_GIT_METADATA_CHANGED");
-  const d=reader.drive(sp);if(r.drive?(d.state!=="PRESENT"||d.id!==r.drive.id||d.version!==r.drive.version):d.state!=="ABSENT")throw Error("WORKSPACE_QUEUE_DRIVE_METADATA_CHANGED");const g=reader.git(sp);
-  if(!approved()||!rootCurrent())throw Error("WORKSPACE_QUEUE_SCOPE_CHANGED");
+  const d=r.logicalOriginal?v6WorkspaceReadLogicalOriginal(io,r,approved):reader.drive(sp);if(r.drive?(d.state!=="PRESENT"||d.id!==r.drive.id||d.version!==r.drive.version):d.state!=="ABSENT")throw Error("WORKSPACE_QUEUE_DRIVE_METADATA_CHANGED");const g=reader.git(sp);
+  if(!approved()||!rootCurrent()||r.logicalOriginal&&!io.logicalOriginal(r))throw Error("WORKSPACE_QUEUE_SCOPE_CHANGED");
   return {d,g};
  }
  function inspectFolder(path){
@@ -259,10 +275,31 @@ function novelV6WorkspaceQueueContext_(operation,approve=false,runtime=null){
   const same=(a,z)=>S.canonical(a)===S.canonical(z),root=catalog.workspaceRoot,policy=JSON.parse(policyRaw||"null"),staticExcluded=v6RuntimeExcludedIds(cfg.bindings,JSON.parse(ir),p),core=createRuleCore(),excluded=v6WorkspacePairExcludedIds(staticExcluded,snap.ledger.rows,r=>core.managedArtifact(r,snap.artifactView));
   if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_QUEUE_POLICY_REVIEW");
   const policyPin=storage.digest(S.canonical(["WORKSPACE_PAIR_POLICY_V1",catalog.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(staticExcluded)].sort()]));
+  const logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,valid,catalog.logicalIndexPin||null);
+  if(logical.status==="HOLD"||catalog.logicalIndexPin!==(logical.index?.pin||undefined))return out("WORKSPACE_LOGICAL_INDEX_REFRESH_REQUIRED");
+  const logicalById=new Map((logical.index?.claims||[]).map(c=>[c.sourceId,c]));
+  const logicalAcl=k=>{
+   if(!logical.current()||!/^[-_A-Za-z0-9]{1,180}$/.test(k))throw Error("WORKSPACE_LOGICAL_ACL_SCOPE");
+   let token=null,items=[],seen=new Set(),ids=new Set();for(let i=0;i<10;i++){
+    const q=budget.call("drive",()=>Drive.Permissions.list(k,{supportsAllDrives:true,pageSize:100,fields:"nextPageToken,permissions(id,type,role,deleted)",...(token?{pageToken:token}:{})}));
+    if(!Array.isArray(q.permissions))return {complete:false,ownerOnly:false,sha256:null};
+    for(const x of q.permissions){if(typeof x.id!=="string"||ids.has(x.id))return {complete:false,ownerOnly:false,sha256:null};ids.add(x.id);items.push(x);}
+    token=q.nextPageToken;if(!token)return {complete:logical.current(),ownerOnly:items.length===1&&items[0].type==="user"&&items[0].role==="owner"&&items[0].deleted!==true,sha256:storage.digest(S.canonical(items))};
+    if(typeof token!=="string"||seen.has(token))break;seen.add(token);
+   }return {complete:false,ownerOnly:false,sha256:null};
+  };
+  const logicalIO={current:logical.current,digest:storage.digest,meta:(k,m)=>privateIO.meta(k,m),acl:logicalAcl,list:f.list,derived:(k,m)=>excluded.has(k)||Object.keys(m?.appProperties||{}).some(t=>/^novelV[56]/.test(t))};
+  const logicalReader=logical.index?createV6WorkspaceNativeRelocationReader(S,logicalIO,{...root,nativeBindings:policy?.nativeBindings||{},defaultNativeExtension:policy?.defaultNativeExtension||"md",excludedIds:[...excluded]}):null;
+  const logicalOriginal=r=>{
+   if(!logicalReader||!logical.current()||!r?.drive||r.logicalOriginal?.indexPin!==catalog.logicalIndexPin)return null;
+   const c=logicalById.get(r.drive.id),key=storage.digest(S.canonical(["PATH",r.path,null,null]));
+   if(!c||!same(catalog.rows[key],r)||c.previewRowSha256!==r.logicalOriginal.previewRowSha256||c.relativePath!==r.path||c.sourceParentId!==r.drive.parentId||c.destinationParentId!==r.logicalOriginal.destinationParentId)return null;
+   return v6WorkspaceLogicalOriginalCurrent(S,logicalIO,logicalReader,c,r.drive.version,root.writeRootId);
+  };
   const approved=x=>valid()&&v6WorkspaceQueueReadGrant(S,storage.digest,writer,x,readGrant);
-  const readerIO={meta:k=>k==="root"?f.meta(k):privateIO.meta(k),list:f.list,ownerOnly:privateIO.privateOwnerOnly,derived:(k,m)=>excluded.has(k)||Object.keys(m?.appProperties||{}).some(t=>/^novelV[56]/.test(t)),readSource:privateIO.readSource,git,maxBytes,digestBytes:f.digestBytes};
+  const readerIO={meta:k=>k==="root"?f.meta(k):privateIO.meta(k),list:f.list,ownerOnly:privateIO.privateOwnerOnly,derived:(k,m)=>excluded.has(k)||Object.keys(m?.appProperties||{}).some(t=>/^novelV[56]/.test(t)),readSource:privateIO.readSource,logicalOriginal,git,maxBytes,digestBytes:f.digestBytes};
   const reader=createV6WorkspaceQueueReader(readerIO,catalog,()=>valid()),read=createV6WorkspaceQueueReader(readerIO,catalog,()=>approved(catalog));
-  const current=x=>{budget.check();if(x!==catalog||!valid()||root.myDriveId!==t.rootId||root.myDriveId!==b.rootId||root.writeRootId===b.mirrorId||catalog.binding!==storage.digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||policyPin!==catalog.policyPin||!same(storage.head("v6_workspace_pair_plan"),loaded.ptr)||!scope.privateFolder(t.journalFolderId)||!reader.rootCurrent())return false;snap.recheck();return git.head()===catalog.gitCommit;};
+  const current=x=>{budget.check();if(x!==catalog||!valid()||!logical.current()||root.myDriveId!==t.rootId||root.myDriveId!==b.rootId||root.writeRootId===b.mirrorId||catalog.binding!==storage.digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||policyPin!==catalog.policyPin||!same(storage.head("v6_workspace_pair_plan"),loaded.ptr)||!scope.privateFolder(t.journalFolderId)||!reader.rootCurrent())return false;snap.recheck();return git.head()===catalog.gitCommit;};
   if(!current(catalog))return out("WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED");
   if(approve){
    if(ar){
@@ -319,6 +356,11 @@ function testV6WorkspaceQueueReader(){
  for(const [n,change] of [["approval revoked",x=>x.approved=false],["workspace moved",x=>x.objects.ws.parents=["other"]],["ambiguous workspace root",x=>x.objects.other={...x.objects.ws,id:"other"}],["ambiguous novel root",x=>x.objects.other={...x.objects.novels,id:"other"}],["parent shared",x=>x.objects.parent.shared=true],["parent ACL changed",x=>x.deny="parent"],["source ACL changed",x=>x.deny="doc"],["source version changed",x=>x.objects.doc.version="2"],["source moved",x=>x.objects.doc.parents=["other"]],["source technical tag",x=>x.objects.doc.appProperties={novelV6Writer:"other"}],["Git blob changed",x=>x.entry.blob=sha("c")],["Git head changed",x=>x.head=sha("e")],["list incomplete",x=>x.incomplete=true],["case-folded sibling collision",x=>x.objects.dup={...x.objects.doc,id:"dup",name:"A"}]]){
   f=fixture();change(f);const r=fails(f.observe);ok(n+" blocks before bytes",r&&f.readDrive===0&&f.readGit===0);
  }
+ f=fixture();f.r.logicalOriginal={indexPin:hash("index"),previewRowSha256:hash("row"),destinationParentId:"parent",originalIdMustRemain:true,privateReadOnly:true};f.r.drive.parentId="root";f.objects.doc.parents=["root"];f.io.logicalOriginal=r=>f.approved?{...f.objects.doc}:null;
+ o=f.observe();ok("logical original read uses original ID and actual parent without a physical copy",o.d.id==="doc"&&o.d.parentId==="root"&&o.d.logicalOriginal.privateReadOnly===true&&f.readDrive===1&&f.readGit===1);
+ f=fixture();f.r.logicalOriginal={indexPin:hash("index"),previewRowSha256:hash("row"),destinationParentId:"parent",originalIdMustRemain:true,privateReadOnly:true};f.r.drive.parentId="root";f.objects.doc.parents=["root"];
+ ok("caller supplied logical marker without independent index proof cannot read bytes",fails(f.observe)&&f.readDrive===0);
+ f.io.logicalOriginal=()=>({...f.objects.doc});f.io.readSource=()=>{f.readDrive++;f.objects.doc.version="2";return [97];};ok("edit during logical original export blocks result and Git download",fails(f.observe)&&f.readDrive===1&&f.readGit===0);
  f=fixture();ok("live folder probe verifies exact parent and absence",f.reader().inspectFolder("小說/Test/Child").parentId==="parent"&&!f.reader().inspectFolder("小說/Test/Child").matches.length);
  f.objects.foreign={...f.objects.parent,id:"foreign",name:"child",parents:["parent"]};ok("live folder probe reports casefold collision",f.reader().inspectFolder("小說/Test/Child").matches[0].id==="foreign");
  f.deny="parent";ok("live folder probe rejects parent ACL",fails(()=>f.reader().inspectFolder("小說/Test/Child")));
