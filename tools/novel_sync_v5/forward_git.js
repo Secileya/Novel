@@ -68,7 +68,7 @@ function createV6GitWriter(env,b){
   // The provider atomically compares that same expectedHeadOid.
   if(guard(x,mode)!==true)throw Error("V6_GIT_FINAL_AUTHORITY");
   held();if(head()!==x.expectedHead)throw Error("V6_GIT_HEAD_CHANGED");
-  const input={branch:{repositoryNameWithOwner:b.repository,refName:"refs/heads/"+b.branch},expectedHeadOid:x.expectedHead,message:{headline:mode==="CREATE"?"V6 preserve approved source":"V6 update verified parallel source"},fileChanges:{additions:[{path:x.path,contents}]}};
+  const input={branch:{repositoryNameWithOwner:b.repository,branchName:b.branch},expectedHeadOid:x.expectedHead,message:{headline:mode==="CREATE"?"V6 preserve approved source":"V6 update verified parallel source"},fileChanges:{additions:[{path:x.path,contents}]}};
   const response=env.commit(input);
   const oid=response&&response.oid;if(!h40(oid)||oid===x.expectedHead)throw Error("V6_GIT_WRITE_RESPONSE");
   const r=at(oid,x.path);
@@ -111,6 +111,7 @@ function testV6GitWriter(make){
   f.env=env;f.w=make(env,b);f.guard=()=>f.grant;return f;
  }
  ok("create-only exact commit and raw readback",()=>{let f=fixture(),r=f.w.createOnly(x,f.guard);return r.blob===G&&r.writeCommit===NEXT&&r.previousBlob===null&&f.input.expectedHeadOid===C&&f.input.fileChanges.additions[0].contents==="AQID"&&!f.input.fileChanges.deletions;});
+ ok("GraphQL CommittableBranch exact schema",()=>{let f=fixture();f.w.createOnly(x,f.guard);return Object.keys(f.input.branch).sort().join(",")==="branchName,repositoryNameWithOwner"&&f.input.branch.branchName==="main"&&f.input.branch.repositoryNameWithOwner==="Secileya/Novel";});
  ok("existing path cannot be replaced by create",()=>{let f=fixture(true);return fails(()=>f.w.createOnly(x,f.guard))&&f.calls===0;});
  ok("update checks exact old blob and expected head",()=>{let f=fixture(true),r=f.w.updateOnly({...x,expectedBlob:OLD},f.guard);return r.previousBlob===OLD&&r.blob===G&&f.tree.get(C)===OLD;});
  ok("wrong update baseline rejected",()=>{let f=fixture(true);return fails(()=>f.w.updateOnly({...x,expectedBlob:"2".repeat(40)},f.guard))&&f.calls===0;});
