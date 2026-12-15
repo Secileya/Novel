@@ -104,7 +104,7 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding,re
   for(let i=0;i<4;i++){const r=call(()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false",corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};token=r.nextPageToken;seen.add(token);}
   return {complete:false,items};
  }
- const checkpointValid=v6WorkspaceBootstrapGrantValid(digestText,ctx.request,JSON.parse(cfgRaw||"null"),JSON.parse(stateRaw||"null"),JSON.parse(grantRaw||"null"),evidence);
+ const checkpointValid=v6WorkspaceBootstrapGrantValid(digestText,ctx.request,JSON.parse(cfgRaw||"null"),JSON.parse(stateRaw||"null"),JSON.parse(grantRaw||"null"),evidence,ctx.parentPin);
  function current(){return checkpointValid&&ctx.current()&&props.getProperty(grantKey)===grantRaw&&props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===cfgRaw&&props.getProperty(evidenceKey)===evidenceRaw&&props.getProperty(stateKey)===stateRaw&&(!recovery||!props.getProperty("NOVEL_V6_RUNTIME_HEALTH"));}
  function bootstrapProof(x,m,b){
   if(!evidence||evidence.schema!==1||evidence.writerId!==b.writerId||evidence.fixtureSeal!==b.fixtureSeal||evidence.status!=="CREATED_AND_READ_BACK"||!Array.isArray(evidence.created)||!current())return false;
