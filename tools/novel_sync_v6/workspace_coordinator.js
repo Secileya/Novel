@@ -323,7 +323,11 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  const V6_UNIFIED_RESERVE_MS=365000,V6_UNIFIED_DAILY_MS=3600000;
  // The admission lane is independent of the metadata full-census cursor.
  // An observed candidate does not wait for every other queued file.
- const V6_UNIFIED_WHEEL=["AUTHOR","METADATA","ADMISSION","AUTHOR","FOLDER","READING","METADATA","ADMISSION","AUTHOR","METADATA","EXCEPTION","READING"];
+ // Two evenly spaced slots per hot lane; maintenance gets one per hour.
+ // USER changes polling is not blocked by QUEUE/IDENTITY drainage. It
+ // updates the existing inventory store only; ordinary catalog fences
+ // then detect changed revision and hold stale author/dispatch work.
+ const V6_UNIFIED_WHEEL=["AUTHOR","METADATA","ADMISSION","DISCOVERY","READING","FOLDER","AUTHOR","METADATA","ADMISSION","DISCOVERY","READING","EXCEPTION"];
  function runV6UnifiedMetadataBatch(io,limit=4){
   if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("UNIFIED_METADATA_BATCH_LIMIT");
   let last=null,steps=0;
@@ -452,6 +456,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   verifiedAt=Date.now();runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
   if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep})});
   if(lane==="ADMISSION")return dispatchPreview(false);
+  if(lane==="DISCOVERY")return novelV6WorkspaceMetadataStep_("USER",runtime);
   if(lane==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
   if(lane==="AUTHOR")return atomic(()=>{
    novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
@@ -475,10 +480,12 @@ function testV6UnifiedWorkspaceWheel(S){
  ok("first tick processes author lane",step().lane==="AUTHOR"&&events.length===1&&!disk.lease);
  result={status:"WORKSPACE_METADATA_REVIEW_REQUIRED"};ok("stalled metadata lane does not lock wheel",step().lane==="METADATA"&&disk.retry.METADATA>now);
  result=null;ok("admission gets independent turn despite metadata hold",step().lane==="ADMISSION");
- ok("author proceeds despite metadata hold",step().lane==="AUTHOR");
- ok("folder has its own turn",step().lane==="FOLDER");
+ ok("user change discovery does not wait for full metadata census",step().lane==="DISCOVERY");
  ok("reading not starved by metadata hold",step().lane==="READING");
+ ok("folder has its own turn",step().lane==="FOLDER");
+ ok("author proceeds despite metadata hold",step().lane==="AUTHOR");
  ok("only new lanes are dispatched",events.every(x=>V6_UNIFIED_WHEEL.includes(x)));
+ for(const lane of ["AUTHOR","METADATA","ADMISSION","DISCOVERY","READING"]){const idx=V6_UNIFIED_WHEEL.flatMap((v,i)=>v===lane?[i]:[]);ok(lane+" cheap-path slots evenly spaced",idx.length===2&&idx[1]-idx[0]===6);}
  disk.allowance.chargedMs+=V6_UNIFIED_RESERVE_MS;disk.lease={id:"interrupted",lane:"AUTHOR",until:now+1};const before=events.length;ok("live lease blocks overlap",step().status==="UNIFIED_RUNTIME_BUSY"&&events.length===before);
  now+=2;ok("expired lease advances without repeating old claim",step().status==="UNIFIED_RUNTIME_STEP_RECORDED"&&!disk.lease&&events.length===before+1);
  const p=disk.pin;disk.pin="b".repeat(64);ok("changed release requires explicit cursor review",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.pin=p;
