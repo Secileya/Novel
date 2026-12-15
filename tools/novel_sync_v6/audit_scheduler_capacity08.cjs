@@ -47,3 +47,57 @@ requireCheck(results[3].lanes.BYTE_AUDIT.visits>0&&results[3].lanes.FRESH_COVERA
 requireCheck(results.every(x=>x.executed+x.blocked===ticks),'TICK_ACCOUNTING');
 const gaps=results.filter(x=>!x.rawSchedulingTargetMet||!x.readingSchedulingTargetMet).length;
 console.log(JSON.stringify({status:gaps?'SCHEDULER_CAPACITY_TARGET_MISS_DIAGNOSTIC':'SCHEDULER_DIAGNOSTIC_TARGETS_MET_NOT_LIVE',candidateSha256:built.sha256,configuredLanes:cfg.lanes,intervalMinutes:interval,targets,results,targetMissScenarios:gaps,actualLiveLatencyVerified:false,releaseAuthorized:false,notes:'120000 ms is pre-dispatch reservation, not a fixed completed-tick charge. Completed invocations settle to max(10000, elapsed+5000); interrupted reservations remain. Pacing distributes the same allowance across the day. Background lane cadence is explicit and lower than the old unweighted wheel in cheap runs; no lane disabled. Polling gaps are necessary scheduling bounds, not end-to-end latency; source detection, transfer, publication, retries and real provider quota may add delay.'}));
+
+
+// The old wheel above is retained only as a historical capacity diagnostic.
+// Exercise the actual unified wheel and metadata coordinator separately:
+// independent admission, durable pacing, bounded batch, and complete stages.
+const U=new Function(built.code+'\nreturn {S:NovelV5Store,runV6UnifiedWorkspaceWheel,runV6UnifiedMetadataBatch,runV6WorkspaceCoordinator,V6_UNIFIED_WHEEL,V6_UNIFIED_DAILY_MS,V6_UNIFIED_RESERVE_MS};')();
+function unifiedScenario(probeMs,stageMs,otherMs,backlog){
+ const dayMs=86400000,tickMs=5*60000,clone=x=>JSON.parse(JSON.stringify(x)),pin='a'.repeat(64),day=t=>new Date(Date.UTC(2026,11,15)+t).toISOString().slice(0,10);
+ let now=0,w=null,m=null,serial=0,locked=false,probeCount=0,blocked=0,committed=0,cycles=0,observed=0,admitted=0,started=0;
+ const visits=Object.fromEntries([...new Set(U.V6_UNIFIED_WHEEL)].map(k=>[k,[]])),stageVisits={},counts={};
+ const atomic=fn=>{requireCheck(!locked,'UNIFIED_OVERLAP');locked=true;try{return fn();}finally{locked=false;}};
+ function metaChild(stage){
+  requireCheck(!locked,'UNIFIED_METADATA_LOCK');
+  (stageVisits[stage]??=[]).push(now);now+=stageMs;committed++;
+  if(stage==='USER')return {status:'NO_CHANGE',phase:'LIVE',metadataCoverage:'USER_SCOPE_LIST_AND_REPLAY_COMPLETE'};
+  if(stage==='SHARED')return m.sharedPhase==='DRAIN'?{status:'SHARED_ROUND_RECORDED'}:{status:'SHARED_ROSTER_OBSERVED',sharedProgress:{rosterComplete:true,observed:2,live:2,review:0}};
+  if(stage==='VISIBLE')return {status:'VISIBLE_CURSOR_OBSERVED',visibleProgress:{snapshotObserved:true}};
+  if(stage==='PAIR')return {status:'WORKSPACE_PAIR_PLAN_CURRENT'};
+  if(stage==='EXCEPTION')return {status:'WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE',directPairMetadataCurrent:true};
+  if(stage==='QUEUE'){if(backlog){observed++;return {status:'WORKSPACE_QUEUE_OBSERVED'};}return {status:'WORKSPACE_QUEUE_IDLE'};}
+  if(stage==='IDENTITY')return {status:'WORKSPACE_IDENTITY_IDLE'};
+  if(stage==='FOLDER')return {status:'WORKSPACE_FOLDER_PREVIEW_CURRENT'};
+  if(stage==='FOLDER_PROBE')return {status:'WORKSPACE_FOLDER_WRITER_IDLE'};
+  if(stage==='DISPATCH_PREVIEW')return {status:'WORKSPACE_DISPATCH_PREVIEW_IDLE'};
+  throw Error('UNIFIED_UNKNOWN_METADATA_STAGE');
+ }
+ const meta=()=>U.runV6WorkspaceCoordinator({pin:()=>pin,now:()=>now,uuid:()=>'meta'+(++serial),current:k=>k===pin,atomic,read:()=>clone(m),write:s=>{requireCheck(locked,'UNIFIED_METADATA_WRITE_LOCK');m=clone(s);},step:metaChild});
+ const io={pin:()=>pin,now:()=>now,day,dayElapsedMs:t=>t%dayMs,uuid:()=>'wheel'+(++serial),current:k=>k===pin,atomic,read:()=>clone(w),write:s=>{requireCheck(locked,'UNIFIED_WHEEL_WRITE_LOCK');w=clone(s);},reserve:()=>true,step:lane=>{
+  requireCheck(!locked&&w.lease?.lane===lane&&w.allowance.chargedMs>=U.V6_UNIFIED_RESERVE_MS,'UNIFIED_PROBE_WITHOUT_RESERVE');
+  visits[lane].push(now);started=now;probeCount++;now+=probeMs;const verified=now;
+  if(lane==='METADATA'){
+   const result=U.runV6UnifiedMetadataBatch({current:()=>now-verified<=120000,reserve:()=>now+stageMs-started<=180000&&now+stageMs-verified<=120000,step:meta});
+   cycles=m?.cycles||0;return result;
+  }
+  now+=otherMs;
+  if(lane==='ADMISSION'&&admitted<observed)admitted++;
+  return {status:'MODEL_STEP_OK'};
+ }};
+ for(let t=0;t<dayMs/tickMs;t++){
+  now=t*tickMs;const before=probeCount,r=U.runV6UnifiedWorkspaceWheel(U.S,io);counts[r.status]=(counts[r.status]||0)+1;
+  requireCheck(!locked&&(!w||!w.lease)&&(!w||w.allowance.chargedMs<=U.V6_UNIFIED_DAILY_MS),'UNIFIED_DAY_BUDGET');
+  if(r.status==='UNIFIED_RUNTIME_STEP_RECORDED')requireCheck(probeCount===before+1,'UNIFIED_ONE_PROBE');
+  else{blocked++;requireCheck(probeCount===before,'UNIFIED_BLOCKED_PROBE');}
+ }
+ const gap=times=>{const t=times.map(v=>v/60000);return {visits:t.length,maxGapMinutes:t.length?Math.max(t[0],1440-t.at(-1),...t.slice(1).map((v,i)=>v-t[i])):1440};};
+ const lanes=Object.fromEntries(Object.entries(visits).map(([k,v])=>[k,gap(v)])),stages=Object.fromEntries(Object.entries(stageVisits).map(([k,v])=>[k,gap(v)]));
+ const raw=Math.max(lanes.AUTHOR.maxGapMinutes,lanes.ADMISSION.maxGapMinutes,lanes.METADATA.maxGapMinutes),reading=lanes.READING.maxGapMinutes;
+ return {probeMs,metadataStageMs:stageMs,otherLaneMs:otherMs,backlog,scheduledTicks:288,probeCount,blocked,chargedMs:w?.allowance.chargedMs||0,lanes,stages,metadataCommittedSteps:committed,metadataCycles:cycles,modelObservedQueueRows:observed,modelAdmittedRows:admitted,rawLaneMaxGapMinutes:raw,readingLaneMaxGapMinutes:reading,rawLaneTargetMet:raw<=(backlog?60:30),readingLaneTargetMet:reading<=60,completeMetadataCycleProven:false,actualLiveLatencyVerified:false,counts};
+}
+const unifiedResults=[[0,1000,1000,false],[2000,2000,2000,true],[5000,10000,10000,false],[10000,30000,30000,true],[20000,75000,75000,true]].map(x=>unifiedScenario(...x));
+requireCheck(unifiedResults.every(x=>x.probeCount+x.blocked===288&&Object.values(x.lanes).every(v=>v.visits>0)),'UNIFIED_ACCOUNTING_OR_STARVATION');
+requireCheck(unifiedResults[0].metadataCycles>0,'UNIFIED_IDLE_CYCLE');
+requireCheck(unifiedResults[1].metadataCycles===0&&unifiedResults[1].modelAdmittedRows>0,'UNIFIED_INDEPENDENT_ADMISSION');
+console.log(JSON.stringify({status:'UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE',wheel:U.V6_UNIFIED_WHEEL,logicalReserveMs:U.V6_UNIFIED_RESERVE_MS,logicalDailyMs:U.V6_UNIFIED_DAILY_MS,intervalMinutes:5,results:unifiedResults,releaseAuthorized:false,actualLiveLatencyVerified:false,notes:'Synthetic durations, mocked work results, actual committed wheel and coordinator. Admission runs even if queue census never reaches its end. Stage polling bounds are not detection-to-write latency; full inventory, real provider calls, receipt cost, quota and outages still require measurement. Daily allowance is logical pacing only, not provider quota proof.'}));
