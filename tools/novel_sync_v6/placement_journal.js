@@ -263,6 +263,7 @@ function buildV6PlacementJournal(S,io,b){
   if(catalog?next.path!==R.folderIndexPath(next.sourcePath)||next.volume!==undefined||next.volumeRefs!==undefined:!entry||entry===next.sourcePath||next.path!==(volume?R.volumePath(next.sourcePath,next.volume.generation,next.volume.number):entry))throw Error("V6_GIT_READING_WITNESS_PATH");
   if(volume&&(next.previousBlob!==null||next.volumeRefs!==undefined)||next.volumeRefs!==undefined&&(!Array.isArray(next.volumeRefs)||next.volumeRefs.length<1||next.volumeRefs.length>R.MAX_PAGES||next.volumeRefs.some((v,i)=>!v||v.path!==R.volumePath(next.sourcePath,v.generation,i+1)||v.generation!==next.volumeRefs[0].generation||!blob(v.blob)||!hex(v.sha256)||!Number.isSafeInteger(v.bytes)||v.bytes<1||v.bytes>R.PAGE)))throw Error("V6_GIT_READING_VOLUME_WITNESS");
   if(S.canonical(old)!==S.canonical(previous||null)||!["GITHUB_READING_STATE","GITHUB_READING_INDEX_STATE"].includes(next.kind)||next.authority!=="DERIVED_ONLY"||typeof next.sourcePath!=="string"||!blob(next.sourceBlob)||!blob(next.desiredBlob)||!hex(next.sha256)||!blob(next.expectedHead)||!Number.isSafeInteger(next.bytes)||next.bytes<1||next.bytes>400*1024||!["PENDING","VERIFIED"].includes(next.phase)||next.previousBlob!==null&&!blob(next.previousBlob)||next.phase==="VERIFIED"&&!blob(next.commit))throw Error("V6_GIT_READING_WITNESS");
+  if(next.renderPin!==undefined&&(catalog||!hex(next.renderPin)))throw Error("V6_GIT_READING_RENDER_PIN");
   if(next.phase==="PENDING"){
    if(old&&(volume||old.kind!==next.kind||old.phase!=="VERIFIED"||old.sourcePath!==next.sourcePath||old.desiredBlob!==next.previousBlob)||!old&&next.previousBlob!==null)throw Error("V6_GIT_READING_PREDECESSOR");
   }else{
@@ -271,6 +272,16 @@ function buildV6PlacementJournal(S,io,b){
   }
   store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
   if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_GIT_READING_READBACK");return true;
+ }
+ // Exact same verified content can be re-attested after a full render.
+ // This cannot replace a source/destination blob or the original receipt.
+ function attestGitReadingRender(previous,renderPin){
+  const h=header(),k=readingKey(previous.path),old=get(k);
+  if(!old||old.kind!=="GITHUB_READING_STATE"||old.phase!=="VERIFIED"||old.volume!==undefined||!hex(renderPin)||S.canonical(old)!==S.canonical(previous))throw Error("V6_GIT_READING_RENDER_ATTESTATION");
+  if(old.renderPin===renderPin)return true;
+  const next={...old,renderPin};
+  store.transactionKeys(h.state.revision,[k],state=>{state.rows[k]=next;state.revision++;return state;});
+  if(S.canonical(get(k))!==S.canonical(next))throw Error("V6_GIT_READING_RENDER_ATTESTATION_READBACK");return true;
  }
  function binaryKey(s){
   if(!s||s.status!=="PRIVATE_VERIFIED"||!["PRIVATE_STAGE_ONLY","PRIVATE_UNCLASSIFIED_ONLY"].includes(s.authority)||!id(s.sourceId)||!version(s.sourceVersion)||!["RAW","NATIVE_DOCX"].includes(s.representation)||!id(s.objectId)||s.objectId===s.sourceId||!version(s.destinationVersion)||!hex(s.key)||!hex(s.sha256)||!Number.isSafeInteger(s.bytes)||s.bytes<0||typeof s.mime!=="string")throw Error("V6_BINARY_STAGE_IDENTITY");
@@ -320,7 +331,7 @@ function buildV6PlacementJournal(S,io,b){
   const k=privateProjectReceiptKey09(r.intentKey),h=header(),old=get(k);if(old){if(S.canonical(old)!==S.canonical(r))throw Error("V6_PRIVATE_PROJECT_IMMUTABLE");return;}
   store.transactionKeys(h.state.revision,[k],s=>{s.rows[k]=r;s.revision++;return s;});if(S.canonical(get(k))!==S.canonical(r))throw Error("V6_PRIVATE_PROJECT_READBACK");
  }
- return {getPrivateProjectReceipt09,recordPrivateProjectReceipt09,getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
+ return {getPrivateProjectReceipt09,recordPrivateProjectReceipt09,getFamilyPlan04,recordFamilyPlan04,getFamilyReceipts04,recordFamilyReceipt04,lock,get,put,getBaseline,recordBaseline,getConflict,recordConflict,getMirrorVersion,recordMirrorVersion,saveLegacyCandidate,putLegacyDispatch,getLegacyRepairReceipt,recordLegacyRepair,recordLegacyAdoption,mirrorPathKnown,mirrorPathHistory,mirrorCapacityReceipts,rememberMirrorPath,rememberLegacyHint,authorizeFreshLegacy,importLegacyBatch,legacyImportReceipt,legacyImportComplete,getGitReading,getGitReadingMany,saveGitReading,attestGitReadingRender,getBinaryAudit,saveBinaryAudit,isHeld:()=>held};
 }
 
 function runV6PlacementJournalTests(make,S){
@@ -384,6 +395,7 @@ function runV6PlacementJournalTests(make,S){
  test("fresh import rejects repin and mismatched total",()=>{const f=fixture(),snap=snapshot(legacyEntries.slice(0,2)),x=fresh(snap,3);return f.j.lock(()=>f.j.authorizeFreshLegacy(x)&&fail(()=>f.j.importLegacyBatch(snap,2,x))&&fail(()=>f.j.authorizeFreshLegacy({...x,total:2})));});
  const rp="小說/作品/對話.txt",rs={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:rp,path:"小說/作品/衍生閱讀/對話.txt.md",sourceBlob:gs.blob,desiredBlob:"d".repeat(40),sha256:gs.sha256,expectedHead:gs.commit,previousBlob:null,bytes:12};
  test("GitHub reading intent survives restart, receipt requires exact pending state",()=>{const f=fixture();f.j.lock(()=>f.j.saveGitReading(rs,null));const re=make(S,f.io,{...b,allowInitialize:false});return re.lock(()=>{const old=re.getGitReading(rs.path);if(!fail(()=>re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit,bytes:13},old)))return false;return re.saveGitReading({...old,phase:"VERIFIED",commit:gs.commit},old)&&re.getGitReading(rs.path).phase==="VERIFIED";});});
+ test("render attestation can only add pin to exact verified stable receipt",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rs,null);const v={...rs,phase:"VERIFIED",commit:gs.commit};f.j.saveGitReading(v,rs);return fail(()=>f.j.attestGitReadingRender({...v,bytes:13},key))&&f.j.attestGitReadingRender(v,key)&&f.j.getGitReading(rs.path).renderPin===key&&f.j.getGitReading(rs.path).desiredBlob===v.desiredBlob&&fail(()=>f.j.attestGitReadingRender(v,key));});});
  test("GitHub reading update requires previous verified derivative blob",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rs,null);const v={...rs,phase:"VERIFIED",commit:gs.commit};f.j.saveGitReading(v,rs);return fail(()=>f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40)},v))&&f.j.saveGitReading({...rs,sourceBlob:"e".repeat(40),previousBlob:v.desiredBlob},v);});});
  const R=(typeof createV6GithubReading==="function"?createV6GithubReading:require("./reading.js").createV6GithubReading)(),sp="小說/Test/長篇.txt",generation="c".repeat(64),vp=R.volumePath(sp,generation,1),ep=R.targetPath(sp),ip=R.folderIndexPath("小說/Test"),rw={kind:"GITHUB_READING_STATE",authority:"DERIVED_ONLY",phase:"PENDING",sourcePath:sp,path:vp,sourceBlob:"a".repeat(40),desiredBlob:"b".repeat(40),sha256:key,bytes:3,expectedHead:"d".repeat(40),previousBlob:null,volume:{generation,number:1}};
  test("immutable volume journal path and batch read",()=>{const f=fixture();return f.j.lock(()=>{f.j.saveGitReading(rw,null);f.j.saveGitReading({...rw,phase:"VERIFIED",commit:"e".repeat(40)},rw);return f.j.getGitReadingMany([vp,ep])[0].desiredBlob===rw.desiredBlob&&f.j.getGitReadingMany([vp,ep])[1]===null;});});
