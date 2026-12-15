@@ -241,6 +241,48 @@ function novelV6WorkspacePreactivationReadStep(){
  }});
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_PREACTIVATION_DEFERRED":"WORKSPACE_PREACTIVATION_REVIEW");}
 }
+
+/* Manual paused W6 candidate. Only the separately approved Git derivative
+ * worker is callable. No author or folder dispatcher, no trigger install,
+ * and no final release grant. Observer must be independently provisioned. */
+function novelV6WorkspacePreactivationReadingStep_(observer){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_W6_GRANT","NOVEL_V6_WORKSPACE_W6_EVIDENCE","NOVEL_V6_WORKSPACE_W6_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),phase="PRODUCTION_READING",out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,authority:"DERIVED_ONLY",renderVerified:false});
+ if(!observer||typeof observer.runtimeCurrent!=="function"||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver||novelV5ActiveBudget_)return out("WORKSPACE_W6_OBSERVER_REQUIRED");
+ try{
+ const [cfg,inv,readGrant,policy]=raw.slice(0,4).map(x=>JSON.parse(x||"null")),grant=JSON.parse(raw[5]||"null"),evidence=JSON.parse(raw[6]||"null"),derived=JSON.parse(raw[7]||"null"),t=cfg?.bindings?.transfer,z=cfg?.bindings?.placement,g=cfg?.bindings?.git,root=readGrant?.workspaceRoot;
+ if(!cfg||!inv||!root||!t||!z||!g||!grant||!evidence||!derived||!raw[4]||!raw[8]||!raw[9]||!raw[10]||raw[11]!==phase||ScriptApp.getProjectTriggers().length)return out("WORKSPACE_W6_SETUP_REQUIRED");
+ const C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ if(!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:grant.binding,workspaceRoot:root},readGrant)||grant.workspaceRootId!==root.writeRootId||grant.binding!==digest(C(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||t.rootId!==root.myDriveId||z.rootId!==root.myDriveId||t.writerId!==writer||z.writerId!==writer||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("WORKSPACE_W6_SCOPE_REQUIRED");
+ if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_W6_SCOPE_REQUIRED");
+ const excluded=()=>v6RuntimeExcludedIds(cfg.bindings,inv,p),policyPin=()=>digest(C(["WORKSPACE_PAIR_POLICY_V1",readGrant.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(excluded())].sort()]));
+ const control=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length&&policyPin()===grant.policyPin;
+ const runtime={mode:"UNIFIED_WORKSPACE_PREACTIVATION_READING_V1",writerId:writer,binding:grant.binding,policyPin:grant.policyPin,workspaceRoot:root,readGrant,current:control};
+ const retry="NOVEL_V6_WORKSPACE_W6_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:180,blob:120},v6SharedBudget64(p));
+ const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("WORKSPACE_W6_BUSY");let held=true;try{return fn(()=>held);}finally{held=false;l.releaseLock();}};
+ const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,journalFolderId:t.journalFolderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)};
+ const head=()=>{const x=nsGh_("/git/ref/heads/main");if(x?.ref!=="refs/heads/main"||x.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(x.object.sha||""))throw Error("WORKSPACE_W6_HEAD");return x.object.sha;};
+ let beforeTree=null;
+ const check=(held,expectedHead)=>{
+  if(!held()||!control()||!v6WorkspaceGithubReadingGrantValid(S,digest,cfg,runtime,derived)||grant.operationSeal!==derived.seal||head()!==expectedHead)return false;
+  const privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget);
+  if(!privateIO.checkBinding({...b,folderId:z.journalFolderId}))return false;
+  const snap=novelV6ReadingSnapshot_(()=>held()&&control()),baseline=evidence.transition?.baseline?.gitHead;
+  if(!/^[a-f0-9]{40}$/.test(baseline||"")||!snap)return false;
+  if(!beforeTree)beforeTree=novelV6ReadingTreeAt_(baseline);
+  if(!v6WorkspaceReadingTreeBaseline(S,createV6GithubReading(),snap,derived.readingPin,beforeTree,novelV6ReadingTreeAt_(expectedHead))||head()!==expectedHead)return false;
+  const authority=novelV6WorkspacePhaseAuthority_(b,budget,{...observer,held,runtimeCurrent:control,head},phase);
+  return v6WorkspacePhaseCurrent(S,authority,phase,{writerId:writer,binding:grant.binding,policyPin:grant.policyPin,scopeSeal:grant.scopeSeal,operationSeal:derived.seal,workspaceRootId:root.writeRootId,head:expectedHead})&&control()&&head()===expectedHead;
+ };
+ runtime.releaseForReading=(held,req,d)=>!!req&&C(d)===C(derived)&&check(held,req.expectedHead);
+ if(!v6WorkspacePreactivationReadingConfig(cfg,runtime)||!v6WorkspaceGithubReadingGrantValid(S,digest,cfg,runtime,derived))return out("WORKSPACE_W6_DERIVED_GRANT_REQUIRED");
+ novelV5ActiveBudget_=budget;
+ try{
+  if(!atomic(held=>check(held,head())))return out("WORKSPACE_W6_PHASE_REQUIRED");
+  return novelV6WorkspaceGithubReadingLane_(cfg,budget,runtime,atomic);
+ }finally{novelV5ActiveBudget_=null;}
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_W6_DEFERRED":"WORKSPACE_W6_REVIEW");}
+}
+
 function testV6WorkspaceRuntimeMetadataFence(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},root={myDriveId:"root",workspaceId:"workspace",writeRootId:"novels"},H=digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId])),cfg={workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",writerId:"writer",isolated:true,enabled:true,scheduleApproved:true,publicWritesEnabled:false,bindings:{git:{enabled:false,ownerApproved:false},transfer:{rootId:"root"},placement:{rootId:"root",mirrorId:"mirror"}}};
  let active=true,acl=true,folderParent="root";const readGrant={schema:1,writerId:"writer",ownerApproved:true,mode:"PRIVATE_WORKSPACE_REPRESENTATION_READ_ONLY",publicationAuthorized:false,binding:H,workspaceRoot:root};readGrant.seal=digest(S.canonical(["writer",readGrant.mode,H,root]));
