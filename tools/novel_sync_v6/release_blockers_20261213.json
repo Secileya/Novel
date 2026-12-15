@@ -3203,7 +3203,7 @@
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "Unified original reading and family source coverage; move to actual isolated cloud execution prerequisites",
-    "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。最新family Drive adapter須核最新雙CI；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。"
+    "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。3547完整雙CI通過（source c45ebdd、ledger-only 447af55同package digest）；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾；抽查001/029 raw各多775 bytes，鄰接主檔多697 bytes且SHA不同，舊鏡像不得當正式精確bytes，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -6645,19 +6645,25 @@
             "run": 49525546742,
             "offlineJob": 152476121155,
             "familyJob": 152476120337,
-            "status": "IN_PROGRESS_AT_HANDOFF"
+            "offline": "success",
+            "familyChain": "cancelled_by_ledger_commit",
+            "integratedChecks": 3547,
+            "packageTests": 22,
+            "packageSha256": "77eb6b8ba8812feb36473a9da0f121ac224deb158d6cf38c3010e104ca5e22e1"
           },
           "lastFull": {
-            "source": "d31716d410cd545f706ed22a7ccc2cb7274e6b64",
-            "run": 49524835387,
-            "offlineJob": 152473595450,
-            "familyJob": 152473596424,
+            "source": "c45ebdd78372e967fe9f561629c7b36d85e213d1",
+            "verifiedCommit": "447af55ad8689d43cd28780c20c461eb33f1ac22",
+            "qualification": "Ledger-only commit; same candidate package SHA256 as source commit",
+            "run": 49525816292,
+            "offlineJob": 152476986389,
+            "familyJob": 152476987199,
             "offline": "success",
             "familyChain": "success",
             "modules": 70,
-            "integratedChecks": 3541,
+            "integratedChecks": 3547,
             "packageTests": 22,
-            "packageSha256": "22a25e41343df4f568c19ad98548cdd3861f76ee2c48c0aad419347d1aa6d997"
+            "packageSha256": "77eb6b8ba8812feb36473a9da0f121ac224deb158d6cf38c3010e104ca5e22e1"
           },
           "commits": [
             "da0b854d5a8400dfbd6a45b2e1c2fd5c9d21ad94",
@@ -6759,7 +6765,34 @@
               "allRawBytesCryptographicallyVerified": false,
               "stableDriveVersionCASVerified": false,
               "independentGeminiRetrievalVerified": false,
-              "qualification": "Actual complete text returned by authenticated connector compared to exact pinned Git text for all 29 payloads, not merely filenames or static fixture. Connector wrapper metadata differs; no claim exact native nav or raw full bytes. Private source IDs and original paths omitted."
+              "qualification": "Actual complete text returned by authenticated connector contains exact pinned Git text for all 29 volumes, and payload after marker exactly matches. Actual raw metadata samples prove stored extra bytes, so do not treat old mirror as canonical raw files. Navigation fields verified, not exact native structure or raw full bytes. Private IDs and paths omitted.",
+              "rawByteDrift": {
+                "samples": [
+                  {
+                    "volume": 1,
+                    "gitBytes": 47044,
+                    "driveBytes": 47819,
+                    "extraBytes": 775
+                  },
+                  {
+                    "volume": 29,
+                    "gitBytes": 66265,
+                    "driveBytes": 67040,
+                    "extraBytes": 775
+                  }
+                ],
+                "exactTitleMasterCandidates": 17,
+                "adjacentMasterCandidates": 1,
+                "adjacentMaster": {
+                  "mime": "text/plain",
+                  "gitBytes": 1653365,
+                  "driveBytes": 1654062,
+                  "extraBytes": 697,
+                  "sha256Equal": false,
+                  "ownerOnly": true
+                },
+                "qualification": "Actual metadata sizes differ; the old set is a verified text-reading source, not an exact byte mirror. Do not treat prefix as only connector wrapper."
+              }
             },
             "writes": 0
           },
@@ -6803,7 +6836,19 @@
               "status": "MAIN_REQUIRED_SOURCE_PENDING"
             }
           },
-          "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。最新family Drive adapter須核最新雙CI；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。"
+          "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。3547完整雙CI通過（source c45ebdd、ledger-only 447af55同package digest）；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾；抽查001/029 raw各多775 bytes，鄰接主檔多697 bytes且SHA不同，舊鏡像不得當正式精確bytes，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。",
+          "previousFull": {
+            "source": "d31716d410cd545f706ed22a7ccc2cb7274e6b64",
+            "run": 49524835387,
+            "offlineJob": 152473595450,
+            "familyJob": 152473596424,
+            "offline": "success",
+            "familyChain": "success",
+            "modules": 70,
+            "integratedChecks": 3541,
+            "packageTests": 22,
+            "packageSha256": "22a25e41343df4f568c19ad98548cdd3861f76ee2c48c0aad419347d1aa6d997"
+          }
         }
       }
     },
@@ -7004,7 +7049,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。最新family Drive adapter須核最新雙CI；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。",
+    "next": "U1/U2/W6：已完成approved logical index單調擴充與原地衝突雙表示保全，私人原件/RAW連結、pin導航、batch、家庭完整Git分卷及工作區Drive checksum連結候選已接paused真實context；不要重做已通過的bulk/extension/conflict。3547完整雙CI通過（source c45ebdd、ledger-only 447af55同package digest）；實際Stingray既有巢狀舊鏡像家庭29冊已全數connector逐字比對固定Git master generation，29/29一致、同一owner-only資料夾；抽查001/029 raw各多775 bytes，鄰接主檔多697 bytes且SHA不同，舊鏡像不得當正式精確bytes，native導航29列欄位及master pin一致（Docs結構429、非完整原始bytes/版本CAS或獨立Gemini驗收）；新工作區家庭目錄缺01與05，不複製或錯認舊鏡像為正式工作區。下一個整批重點轉W4/W5可執行前置：完成單次owner最終部署與真實隔離驗收的observer/REST橋、live V3反向properties與完整inventory/coverage保全、Full Delta實際plan/raw/receipt及停機排空證據、bulk候選生成與未解PENDING/容量，批次對照正式遷移後目錄和缺失目的資料夾；把已完成讀寫候選接可重現隔離初始化及一輪驗收，不反覆要求作者安裝、不再堆無關離線抽象。W6剩canonical Drive實際generation/原件讀取、Gemini及ChatGPT獨立全文/保存回讀/家庭merge與閱讀gate；W4真實隔離、W5正式遠端CAS/Drive、W7正式main與一次原地部署未過。完整原生歷史、真實backup、同ID搬移/回滾及原子parent CAS仍待；三舊排程保持，Full Delta停用待獨立核實，4索引literal/675歷史相容保留。無真實author資料validation ref、不自動mint grant、不復舊S3/auto02、不安裝中間版、不繞七閘門。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7623,7 +7668,7 @@
       "workspaceLogicalExtensionAndDirectReading": {
         "source": "c45ebdd78372e967fe9f561629c7b36d85e213d1",
         "evidence": "handoff.stageEvidence.U1.workspaceLogicalExtensionAndDirectReading",
-        "lastFull": "d31716d410cd545f706ed22a7ccc2cb7274e6b64"
+        "lastFull": "447af55ad8689d43cd28780c20c461eb33f1ac22"
       }
     },
     "workPackages": [
@@ -7677,7 +7722,7 @@
         "phase": "U3/U4",
         "name": "ChatGPT與Gemini真實使用",
         "status": "NOT_PASSED",
-        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字；main現行家庭publisher競爭根因修復，固定main 29卷+導航、267索引與歷史五卷Git驗證通過；實際legacy Drive同一owner-only資料夾29冊逐冊connector讀取比對固定Git全文，29/29原文一致；native導航29列欄位及master pin一致。直接原件/pin導航/batch/家庭Git與canonical Drive checksum連結候選接paused context。",
+        "done": "共用入口及規則存在；兩份歷史根目錄Docs已比對文字；main現行家庭publisher競爭根因修復，固定main 29卷+導航、267索引與歷史五卷Git驗證通過；實際legacy Drive同一owner-only資料夾29冊逐冊connector讀取比對固定Git全文，29/29原文一致；native導航29列欄位及master pin一致。直接原件/pin導航/batch/家庭Git與canonical Drive checksum連結候選接paused context。 最新canonical family Drive adapter同package完整雙CI通過；既有legacy兩冊raw size偏差775 bytes、同層主檔偏差697 bytes/SHA不同，保留作已核文本讀源，不冒充正式raw。",
         "remaining": "新工作區缺家庭01及05實際generation，真實GAS未執行；canonical Drive讀回、原生導航結構、Gemini/ChatGPT獨立實際全文讀取與保存、家庭全文merge/讀回及最新差分驗收；不以舊鏡像正文讀取或Git生成通過替代正式W6。",
         "exit": "實際Gemini與ChatGPT驗收成功，不以規則存在或人工回補代替"
       },
