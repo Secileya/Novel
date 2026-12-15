@@ -145,17 +145,17 @@ function v6WorkspacePairExcludedIds(initial,rows,isArtifact){
 }
 function novelV6WorkspacePairDiscoveryStep(){return novelV6WorkspacePairDiscovery_(false);}
 function novelV6ApproveWorkspaceRootReplacement(){return novelV6WorkspacePairDiscovery_(true);}
-function novelV6WorkspacePairDiscovery_(replaceRoot){
+function novelV6WorkspacePairDiscovery_(replaceRoot,runtime=null){
  const p=PropertiesService.getScriptProperties(),C="NOVEL_V6_RUNTIME_CONFIG",I="NOVEL_RULE_INVENTORY_CONFIG",G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",T="NOVEL_V6_GITHUB_TOKEN",raw=p.getProperty(C),invRaw=p.getProperty(I),gRaw=p.getProperty(G),token=p.getProperty(T),writer=ScriptApp.getScriptId(),out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,...extra});
- if(!raw||!invRaw||!gRaw||!token||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
+ if(!raw||!invRaw||!token||!novelV6WorkspaceContextEntry_(runtime,gRaw)||runtime!==null&&replaceRoot===true)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_PAIR_BUSY");
- const retry="NOVEL_V6_WORKSPACE_PAIR_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:100,drive:260,blob:160});
+ const retry="NOVEL_V6_WORKSPACE_PAIR_RETRY",budget=runtime?.budget||NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:100,drive:260,blob:160});
  let held=true;novelV5ActiveBudget_=budget;
  try{
   const S=NovelV5Store,cfg=JSON.parse(raw),inv=JSON.parse(invRaw),g=JSON.parse(gRaw),t=cfg.bindings?.transfer,b=cfg.bindings?.placement;
-  if(cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||!t||!b)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
-  const f=novelV6WorkspaceFixtureDriveIO_(budget,p,gRaw,raw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg);
-  const valid=()=>held&&f.current()&&f.noTriggers()&&p.getProperty(C)===raw&&p.getProperty(I)===invRaw&&p.getProperty(T)===token;
+  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!t||!b)return out("WORKSPACE_PAIR_PAUSED_SETUP_REQUIRED");
+  const {f,scope}=novelV6WorkspaceContextFence_(budget,p,gRaw,raw,cfg,runtime);
+  const valid=()=>held&&f.current()&&p.getProperty(C)===raw&&p.getProperty(I)===invRaw&&p.getProperty(T)===token;
   if(!valid()||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_PAIR_PRIVATE_SETUP_REQUIRED");
   const storage={...novelV5PrivateIO_(t.journalFolderId,writer),lock:fn=>{if(!valid()||!scope.privateFolder(t.journalFolderId))throw Error("WORKSPACE_PAIR_STORAGE");return fn();}};
   const get=path=>{if(!valid()||path!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}(?:\?recursive=1)?$/.test(path))throw Error("WORKSPACE_PAIR_GIT_SCOPE");const r=budget.call("fetch",()=>UrlFetchApp.fetch("https://api.github.com/repos/Secileya/Novel"+path,{method:"get",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},muteHttpExceptions:true,followRedirects:false}));budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200||r.getContent().length>32*1024*1024)throw Error("WORKSPACE_PAIR_GIT_RESPONSE");return JSON.parse(r.getContentText());};
@@ -166,6 +166,7 @@ function novelV6WorkspacePairDiscovery_(replaceRoot){
   if(policy&&(policy.writerId!==writer||policy.routingOnly!==true))return out("WORKSPACE_PAIR_POLICY_REVIEW");
   const plan=v6WorkspacePairPlan(S,storage,snap,delta.tree,commit,{derivedIds:[...excluded],policyExclusionIds:staticExcluded,...(policy?{workspaceId:policy.workspaceId,writeRootId:policy.writeRootId,nativeBindings:policy.nativeBindings||{},defaultNativeExtension:policy.defaultNativeExtension||"md"}:{})});
   if(plan.status==="HOLD")return out(plan.status,{reason:plan.reason});
+  if(runtime!==null&&(plan.binding!==runtime.binding||plan.policyPin!==runtime.policyPin||S.canonical(plan.workspaceRoot)!==S.canonical(runtime.workspaceRoot)))return out("WORKSPACE_PAIR_RUNTIME_SCOPE_CHANGED");
   const guard=()=>{budget.check();if(!valid()||p.getProperty("NOVEL_V6_WORKSPACE_PREVIEW_POLICY")!==policyRaw||!scope.privateFolder(t.journalFolderId))return false;snap.recheck();return head()===commit;};
   if(!guard())return out("WORKSPACE_PAIR_INPUT_CHANGED");
   const cache=treeStore.publish(prior,treeBinding,delta.tree,guard);if(cache.status==="INPUT_CHANGED")return out("WORKSPACE_PAIR_INPUT_CHANGED");
