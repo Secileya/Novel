@@ -67,6 +67,12 @@ jobs:
           pin="$(git -C production-source rev-parse HEAD)"
           node tools/novel_sync_v6/workspace_migration_u1.cjs production-source "$pin" ec482fb3e7b24ed725bfaaebf8ba794f3539c87e "$RUNNER_TEMP/v6-migration-delta.json" --delta-only
           rm -f "$RUNNER_TEMP/v6-migration-delta.json"
+      - name: Verify full migration manifest and atomic W5 local Git CAS on pinned main
+        run: |
+          pin="$(git -C production-source rev-parse HEAD)"
+          node tools/novel_sync_v6/workspace_migration_u1.cjs production-source "$pin" - "$RUNNER_TEMP/v6-w5-private.json"
+          node tools/novel_sync_v6/workspace_migration_cas.cjs production-source "$RUNNER_TEMP/v6-w5-private.json"
+          rm -f "$RUNNER_TEMP/v6-w5-private.json"
       - name: Verify actual production family generator under local Git race
         run: PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/test_family_publish_real.py production-source
       - name: Verify existing generator and exact committed family generation
