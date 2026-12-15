@@ -3441,6 +3441,7 @@ function runV6WorkspaceW5ManifestBoundGitStep(S,io,b,plan,expected){
   return r?io.proveExactManifest(plan,key,r,head===plan.candidateHead,current):null;
  }
  return runV6WorkspaceW5GitStep(S,{...io,
+  runtimeCurrent:()=>io.runtimeCurrent()===true&&(pin===null||current()),
   verifyCandidate:p=>prove(p,false),verifyPublished:p=>prove(p,true),
   publishExactCAS:(old,next,k,guard)=>{
    if(old!==plan.baselineHead||next!==plan.candidateHead||k!==key||!guard()||!report()||!current())throw Error("WORKSPACE_W5_BOUND_MANIFEST_CHANGED");
