@@ -314,7 +314,7 @@ function runV6UnifiedWorkspaceWheel(S,io){
  * No code here mints or installs grants/triggers or resumes legacy jobs.
  */
 function novelV6UnifiedWorkspaceRuntimeStep_(observer){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT"],raw=keys.map(k=>p.getProperty(k)),cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),release=JSON.parse(raw[6]||"null"),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false});
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT","NOVEL_V6_WORKSPACE_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING"],raw=keys.map(k=>p.getProperty(k)),cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),release=JSON.parse(raw[6]||"null"),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false});
  if(!observer||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||typeof observer.runtimeCurrent!=="function"||!observer.scriptObserver||!cfg||!inv||!readGrant||!grant||!release||novelV5ActiveBudget_)return out("UNIFIED_RUNTIME_OBSERVER_REQUIRED");
  const C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),root=readGrant.workspaceRoot,t=cfg.bindings?.transfer,z=cfg.bindings?.placement,g=cfg.bindings?.git;
  if(!root||!t||!z||!g||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("UNIFIED_RUNTIME_BINDINGS_REQUIRED");
@@ -333,6 +333,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  if(!atomic(()=>v6WorkspaceAuthorReleaseCurrent(S,authority(),probe)))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
  const verifiedAt=Date.now();runtime.releaseLeaseCurrent=()=>controlCurrent()&&Date.now()-verifiedAt<=120000;
  runtime.releaseForFolder=isHeld=>runtime.releaseLeaseCurrent()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe);
+ runtime.releaseForReading=isHeld=>runtime.current()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe)&&runtime.current();
  runtime.current=runtime.releaseLeaseCurrent;
  const key="NOVEL_V6_UNIFIED_RUNTIME_WHEEL",metadataKey="NOVEL_V6_WORKSPACE_COORDINATOR",read=k=>JSON.parse(p.getProperty(k)||"null"),write=(k,s)=>{const v=JSON.stringify(s);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("UNIFIED_RUNTIME_STATE_READBACK");};
  function dispatchPreview(){return novelV6WorkspaceQueueContext_((S,io)=>{
@@ -362,9 +363,11 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
    novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
   });
   // Folder mutation needs separate grant and fresh release at its provider boundary.
-  // Derived reading still needs its own production adapter.
   if(lane==="FOLDER")return novelV6WorkspaceQueueContext_(runV6WorkspaceFolderWriter,false,runtime);
-  return out("UNIFIED_RUNTIME_READING_ADAPTER_REQUIRED");
+  if(lane==="READING"){
+   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceGithubReadingLane_(cfg,budget,runtime,atomic);}finally{novelV5ActiveBudget_=null;}
+  }
+  return out("UNIFIED_RUNTIME_UNKNOWN_LANE");
  }
  try{return runV6UnifiedWorkspaceWheel(S,{pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),atomic,read:()=>read(key),write:s=>write(key,s),reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},step});}
  catch(e){return out(e?.v5Deferred?"UNIFIED_RUNTIME_BUDGET_DEFERRED":"UNIFIED_RUNTIME_REVIEW");}
