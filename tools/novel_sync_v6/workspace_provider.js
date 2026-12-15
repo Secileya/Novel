@@ -363,6 +363,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLegacyStateCensus(NovelV5Store));
  out.push(...testV6WorkspaceLegacyStateAdapter(NovelV5Store));
  out.push(...testV6WorkspaceLegacyPreservationBatch(NovelV5Store));
+ out.push(...testV6WorkspaceLegacyCaptureStep(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -1798,6 +1799,91 @@ function testV6WorkspaceLegacyPreservationBatch(S){
  f=fixture();ok("witness for different source not admitted",f.step({...plan,witnesses:[w("foreign")]}).status==="LEGACY_BATCH_SCOPE_REQUIRED");
  ok("historical version never equated with current raw copy",v6WorkspaceLegacyRawPair(S,f.io,{...item("a"),recordedVersions:["2","3"]},w("a")).reason==="HISTORICAL_VERSION_REQUIRED");
  f=fixture();f.checksum=false;ok("no provider checksum prevents metadata-only recheck",v6WorkspaceLegacyRawPair(S,f.io,item("a"),w("a"),true).reason==="RAW_CHECKSUM_RECHECK_REQUIRED");
+ return out;
+}
+
+
+// Exact approved census + parent roster. Capture only current RAW bytes;
+// use the existing durable preallocated-ID transfer, not a second uploader.
+// Per-item intent persists before invoking that transfer; a source change
+// after interruption never selects a new version under the old intent.
+function runV6WorkspaceLegacyCaptureStep(S,io,census,plan){
+ const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),out=(status,x={})=>({status,...x,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(!plan||!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||!io.storage||typeof io.lock!=="function"||typeof io.transfer!=="function")return out("LEGACY_CAPTURE_SCOPE_REQUIRED");
+ const {seal,...body}=plan,b=plan.binding;
+ if(C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","binding","censusSha256","sourceParentIds"].sort())||plan.schema!==1||plan.kind!=="WORKSPACE_LEGACY_CAPTURE_V1"||plan.ownerApproved!==true||!H(seal)||seal!==io.digest(C(body))||plan.censusSha256!==io.digest(C(census))||!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||![b.writerId,b.rootId,b.folderId,b.journalFolderId].every(id)||new Set([b.rootId,b.folderId,b.journalFolderId]).size!==3||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>20*1024*1024||!Array.isArray(plan.sourceParentIds)||plan.sourceParentIds.length>100000||new Set(plan.sourceParentIds).size!==plan.sourceParentIds.length||plan.sourceParentIds.some(k=>!id(k)||[b.folderId,b.journalFolderId].includes(k))||census.objects.length>100000)return out("LEGACY_CAPTURE_SCOPE_REQUIRED");
+ const freeze=x=>{if(x&&typeof x==="object"){Object.values(x).forEach(freeze);Object.freeze(x);}return x;},approved=freeze(JSON.parse(C(plan))),items=freeze(JSON.parse(C(census.objects))),binding=approved.binding,parents=new Set(approved.sourceParentIds),ids=new Set(items.map(x=>x.id));
+ if(ids.size!==items.length||items.some(x=>!id(x.id)||!Array.isArray(x.recordedVersions)||x.recordedVersions.some(v=>!ver(v))||[binding.rootId,binding.folderId,binding.journalFolderId].includes(x.id)))return out("LEGACY_CAPTURE_SCOPE_REQUIRED");
+ const current=()=>io.current()===true&&io.scopeCurrent(approved)===true;
+ if(!current())return out("LEGACY_CAPTURE_SCOPE_REQUIRED");
+ return io.lock(()=>{
+  if(!current()||io.checkBinding(binding)!==true)return out("LEGACY_CAPTURE_SCOPE_REQUIRED");
+  const scope="v6_legacy_capture_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("LEGACY_CAPTURE_REVOKED");io.storage.setHead(k,v);}},scope);
+  let h=store.loadHeader();
+  if(!h){store.transaction(null,()=>({schema:1,scope,revision:0,planSeal:seal,total:items.length,cursor:0,captured:0,held:0,rows:{},receipts:{}}));h=store.loadHeader();}
+  const q=h.state;
+  if(q.planSeal!==seal||q.total!==items.length||!Number.isSafeInteger(q.cursor)||q.cursor<0||q.cursor>items.length)throw Error("LEGACY_CAPTURE_CHECKPOINT");
+  const result=(status,s)=>out(status,{cursor:s.cursor,total:s.total,captured:s.captured,held:s.held,snapshotOnly:true});
+  if(q.cursor===items.length)return result("LEGACY_CAPTURE_SWEEP_COMPLETE",q);
+  const item=items[q.cursor],key=io.digest(C([seal,q.cursor,item.id])),itemPin=io.digest(C(item)),selected=store.loadKeys([key]);
+  if(selected.state.revision!==q.revision)throw Error("LEGACY_CAPTURE_CAS");
+  let row=selected.state.rows[key]||null;
+  function save(next,advance){
+   const h=store.loadHeader(),prior=store.loadKeys([key]);
+   if(!current()||h.state.cursor!==q.cursor||h.state.revision!==prior.state.revision||C(prior.state.rows[key]||null)!==C(row))throw Error("LEGACY_CAPTURE_CAS");
+   const z=store.transactionKeys(h.state.revision,[key],s=>{s.rows[key]=next;s.revision++;if(advance){s.cursor++;if(next.phase==="CAPTURED")s.captured++;else s.held++;}return s;}).state;
+   if(C(store.loadKeys([key]).state.rows[key])!==C(next))throw Error("LEGACY_CAPTURE_READBACK");
+   row=next;return z;
+  }
+  function hold(reason){const next={...(row||{index:q.cursor,itemPin}),phase:"HOLD",reason};return result("LEGACY_CAPTURE_ITEM_HELD",save(next,true));}
+  const meta=io.meta(item.id,true);
+  const eligible=m=>m?.id===item.id&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&m.canDownload===true&&ver(m.version)&&Array.isArray(m.parents)&&m.parents.length===1&&parents.has(m.parents[0])&&typeof m.mime==="string"&&!m.mime.startsWith("application/vnd.google-apps.")&&/^[0-9]+$/.test(String(m.size))&&Number(m.size)<=binding.maxBytes;
+  if(row&& (row.index!==q.cursor||row.itemPin!==itemPin||row.phase!=="INTENT"))throw Error("LEGACY_CAPTURE_ROW");
+  if(!eligible(meta)||io.privateOwnerOnly(item.id)!==true)return hold(row?"PENDING_SOURCE_REVIEW":"RAW_SOURCE_SCOPE_OR_FORMAT_REVIEW");
+  const pin={sourceId:item.id,sourceVersion:meta.version,sourceParentId:meta.parents[0],mime:meta.mime,size:String(meta.size),metadataSha256:io.digest(C(meta))};
+  if(row&&C(row.pin)!==C(pin))return hold("PENDING_SOURCE_CHANGED_RETAIN_OLD_INTENT");
+  if(!row)save({index:q.cursor,itemPin,phase:"INTENT",pin},false);
+  const same=()=>current()&&C(io.meta(item.id,true))===C(meta)&&io.privateOwnerOnly(item.id)===true;
+  if(!same())return hold("PENDING_SOURCE_CHANGED_RETAIN_OLD_INTENT");
+  // If transfer raises or defers, retain the exact current intent. Existing
+  // transfer journal recovers the reserved ID after a lost create response.
+  const receipt=io.transfer(binding,pin,same);
+  if(!receipt||receipt.status!=="PRIVATE_VERIFIED")return result("LEGACY_CAPTURE_PENDING_REVIEW",store.loadHeader().state);
+  if(receipt.sourceId!==pin.sourceId||receipt.sourceVersion!==pin.sourceVersion||receipt.representation!=="RAW"||receipt.authority!=="PRIVATE_UNCLASSIFIED_ONLY"||receipt.privateParent!==binding.folderId||receipt.mime!==pin.mime||receipt.bytes!==Number(pin.size)||receipt.currentSourceVerified!==true||!id(receipt.objectId)||ids.has(receipt.objectId)||!ver(receipt.destinationVersion)||!H(receipt.sha256)||!H(receipt.key))return hold("PRIVATE_CAPTURE_RECEIPT_REVIEW");
+  const witness={sourceId:pin.sourceId,sourceVersion:pin.sourceVersion,sourceParentId:pin.sourceParentId,backupId:receipt.objectId,backupVersion:receipt.destinationVersion,backupParentId:binding.folderId,mime:pin.mime,bytes:receipt.bytes,sha256:receipt.sha256};
+  // The transfer is current-version evidence only. Even if older versions
+  // were recorded, preserve this version and keep the history obligation.
+  const raw=v6WorkspaceLegacyRawPair(S,{...io,current:same},{...item,recordedVersions:[pin.sourceVersion]},witness);
+  if(raw.status!=="RAW_CURRENT_PAIR_VERIFIED")return hold("PRIVATE_CAPTURE_INDEPENDENT_READBACK_REVIEW");
+  return result("LEGACY_CAPTURE_ITEM_VERIFIED",save({...row,phase:"CAPTURED",witness,transferKey:receipt.key,historicalVersionsUnverified:item.recordedVersions.filter(v=>v!==pin.sourceVersion),originalHistoryVerified:false},true));
+ });
+}
+// Actual private transfer adapter under the already-held capture lock.
+function v6WorkspaceLegacyCaptureTransfer(io,journal,policy,transfer,b,pin,current){
+ const ctl=k=>k===pin.sourceId&&current()===true?{privateApproved:true,unclassifiedPrivateApproved:true,revision:1,sourceParentId:pin.sourceParentId}:null;
+ const checked=()=>current()===true&&io.checkBinding(b)===true;
+ const stage={...io,lock:f=>f(),checkBinding:x=>x===b&&checked(),control:ctl,getJournal:k=>journal.get(k),putJournal:(k,v)=>{if(!checked())throw Error("LEGACY_CAPTURE_REVOKED");journal.put(k,v);},allocateId:x=>{if(x!==b||!checked())throw Error("LEGACY_CAPTURE_SCOPE");return io.allocateId(b);},createPrivate:(j,bytes,x)=>{if(x!==b||!checked())throw Error("LEGACY_CAPTURE_SCOPE");io.createPrivate(j,bytes,b);}};
+ return transfer.step(policy,stage,b,{sourceId:pin.sourceId,sourceVersion:pin.sourceVersion,representation:"RAW",privateOnly:true});
+}
+function testV6WorkspaceLegacyCaptureStep(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},D=b=>digest(b.join(",")),bytes=[1,2],sha=D(bytes);
+ const census={objects:[{id:"a",recordedVersions:["2","3"]},{id:"b",recordedVersions:[]}],holds:["DISCOVERY_INCOMPLETE"]},binding={writerId:"writer",rootId:"root",folderId:"backup",journalFolderId:"journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:100},body={schema:1,kind:"WORKSPACE_LEGACY_CAPTURE_V1",ownerApproved:true,binding,censusSha256:digest(C(census)),sourceParentIds:["src"]},plan={...body,seal:digest(C(body))};
+ function fixture(){
+  const objects=new Map(),heads=new Map(),stage=new Map(),journalRows=new Map(),f={live:true,seq:0,alloc:0,writes:0,version:"3",lose:false,fail:false,parent:"src",native:false};
+  const journal={get:k=>journalRows.get(k)||null,put:(k,v)=>journalRows.set(k,v)};
+  const meta=k=>k==="backup"?{id:k,mime:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false}:stage.has(k)?stage.get(k).meta:{id:k,name:"source.txt",mime:f.native?"application/vnd.google-apps.document":"text/plain",version:f.version,size:"2",parents:[f.parent],trashed:false,ownedByMe:true,shared:false,canDownload:true,sha256Checksum:sha};
+  const io={digest,digestText:digest,digestBytes:D,current:()=>f.live,scopeCurrent:()=>f.live,lock:fn=>fn(),checkBinding:()=>f.live,meta,privateOwnerOnly:()=>true,readSource:()=>bytes.slice(),reserve:()=>{},allocateId:()=>"copy"+(++f.alloc),readPrivate:k=>stage.get(k)||null,createPrivate:(j,bs,b)=>{if(f.fail)throw Error("before send");f.writes++;stage.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",size:String(bs.length),parents:[b.folderId],ownedByMe:true,shared:false,trashed:false,canDownload:true,sha256Checksum:sha,appProperties:{novelV6Intent:j.key,novelV6Writer:b.writerId}},bytes:bs});if(f.lose){f.lose=false;throw Error("lost response");}},storage:{digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{let id="o"+(++f.seq);objects.set(id,v);return id;},get:k=>objects.get(k)}};
+  io.transfer=(b,p,current)=>v6WorkspaceLegacyCaptureTransfer(io,journal,createV6FormatPolicy(),createV6PrivateTransfer(),b,p,current);
+  f.step=()=>runV6WorkspaceLegacyCaptureStep(S,io,census,plan);f.stage=stage;return f;
+ }
+ let f=fixture();ok("approved current RAW capture reuses existing private transfer and separate history hold",f.step().captured===1&&f.writes===1);
+ ok("next item automatic and no manual backup map",f.step().captured===2&&f.writes===2&&f.step().status==="LEGACY_CAPTURE_SWEEP_COMPLETE");
+ f=fixture();f.lose=true;ok("lost response retains capture intent",fails(()=>f.step())&&f.writes===1);ok("reserved backup recovered without duplicate",f.step().captured===1&&f.alloc===1&&f.writes===1);
+ f=fixture();f.lose=true;fails(()=>f.step());f.version="4";ok("changed original after lost response held, prior backup retained",f.step().held===1&&f.writes===1&&f.stage.size===1);
+ f=fixture();f.fail=true;ok("pre-send failure preserves intent",fails(()=>f.step())&&f.alloc===1&&f.writes===0);f.fail=false;ok("restart uses same reserved ID",f.step().captured===1&&f.alloc===1&&f.writes===1);
+ f=fixture();f.native=true;ok("native export cannot masquerade as original RAW",f.step().held===1&&f.alloc===0);
+ f=fixture();f.parent="outside";ok("unapproved parent no transfer",f.step().held===1&&f.alloc===0);
+ f=fixture();f.live=false;ok("revoked plan no transfer",f.step().status==="LEGACY_CAPTURE_SCOPE_REQUIRED"&&f.alloc===0);
  return out;
 }
 
