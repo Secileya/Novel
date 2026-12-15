@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "Selective queue, dispatch and admission checkpoint reads; immutable catalog pin; preserve security and history",
-    "next": "作者暫不安裝中間版。最新4289雙CI通過，已完成dispatch/admission定向分片、到期queue/identity定向author latch及immutable catalog pin避免重複fingerprint；不重做。下一批處理shared/visible不依賴全queue排空的持久週期刷新、實際provider/release證據呼叫成本與重負荷target miss，保留mutation前獨立fresh proof、每日預留及歷史PENDING；繼續W5/W6獨立證據、owner一次部署整合及W7發布前核定。家庭185未定位行/157待核區塊按版本查核，不自動改Canon；保留247歷史工程件。W4–W7真實閘門仍未通過，不部署、不公開、不停舊writer，無作者操作。"
+    "focus": "Independent shared/visible/exception maintenance, pinned historical diagnostic progress, claim-local selection release reuse",
+    "next": "作者暫不安裝中間版。最新4308完整雙CI通過；統一direct pair/queue與shared/visible/exception維護分離，持久三子輪及20秒soft slice、固定歷史metadata代際可跨live變動完成、author selector重用同claim release及exception定向讀已實作，不重做。下一批優先補實際統一runtime安全的分階段logical provider call/耗時遙測、繼續縮減重負荷checkpoint/原件證據成本，須保留mutation前七閘門獨立fresh proof；模型中等75/75、極高270/270分鐘仍miss、極高單日未遍歷三維護範圍。繼續W5/W6可獨立執行證據、owner一次部署整合、W7發布前核定及家庭185行/157區塊版本查核（不自動改Canon）。W4–W7真實閘門仍未過，保留247歷史件、PENDING及舊writer，不部署、不公開、不停舊writer，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -6926,6 +6926,142 @@
             "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
             "releaseAuthorized": false
           }
+        },
+        "workspaceIndependentMaintenance": {
+          "date": "2026-12-15",
+          "commits": [
+            {
+              "source": "902c126c77371c82d428fd5c3f61f57315dbb300",
+              "run": 49554502958,
+              "status": "CANCELLED_BY_FOLLOWUP"
+            },
+            {
+              "source": "f8cf5c22cb4e6050ddcf03c4cc886daae8cea9ad",
+              "run": 49554713357,
+              "status": "OFFLINE_SUCCESS_FAMILY_CANCELLED"
+            },
+            {
+              "source": "7e32c5244133fbb7ba3c9b1ad1554d4014ef2094",
+              "run": 49554991187,
+              "integratedStep": 4306,
+              "status": "CI_FAILED_UNIFIED_MAINTENANCE_STARVATION",
+              "reason": "24-hour extreme synthetic workload had only two hourly maintenance slots; daily all-three assertion failed. Corrected with bounded soft slice, explicit daily miss and 3-day rotation assertion, not by labeling miss success."
+            },
+            {
+              "source": "7eee5355d3035a207a9ae4980bca26021c9d0ffc",
+              "run": 49555457026,
+              "status": "BOTH_SUCCESS",
+              "integrated": 4308
+            }
+          ],
+          "previousDocOnlyCI": {
+            "source": "de3d2b80bfca3e7a843226b6101569b3f5d19348",
+            "run": 49553313176,
+            "status": "SUCCESS"
+          },
+          "directPipeline": "Unified-only USER -> PAIR -> QUEUE; legacy paused coordinator unchanged. Independent hourly maintenance slot, durable turn/retry state, up to three distinct children, soft 20 seconds between starts, per-scope hold/cooldown, claim before child, no extra hot-lane slots. Old parked shared/visible/exception coordinator cursor resumes at PAIR without clearing journals.",
+          "fixedSnapshot": "Control-bound sealed exact immutable private inventory and pair manifest pointers; resume incomplete diagnostic generation despite live pointer churn, actual private ACL and digest checks remain. Test 18 member scopes, 2 groups, 16 buckets with changing live user revision and sidecar on every page. Completed historical summary retained when new generation starts. No fresh scope, direct-current, source read, publication or deletion authority from historical snapshot.",
+          "releaseSelection": "Same wheel claim, exact current sealed grant, writer/binding/policy/scope and live lease only for private scheduler selection. Standalone full seven-gate verification retained; independent operation and mutation proof unchanged. Mock selection receipt calls 7 -> 0 for that redundant selection only, not end-to-end provider count.",
+          "checkpointReads": "Reuse verified invocation-local roster snapshot for join, pointer equality checked; avoids duplicate 16 shard + manifest read. Resume fixed generation validates current pair header rather than full current rows, then reads exact pinned old pair. No cross-invocation cached ACL or shard bytes.",
+          "models": [
+            {
+              "probeMs": 0,
+              "stageMs": 1000,
+              "rawGap": 30,
+              "readingGap": 30,
+              "maintenanceSteps": 72,
+              "allMaintenanceScopesVisited": true,
+              "metadataCycles": 24,
+              "modelAdmitted": 0,
+              "chargedMs": 2880000
+            },
+            {
+              "probeMs": 2000,
+              "stageMs": 2000,
+              "rawGap": 35,
+              "readingGap": 30,
+              "maintenanceSteps": 69,
+              "allMaintenanceScopesVisited": true,
+              "metadataCycles": 0,
+              "modelAdmitted": 48,
+              "chargedMs": 3179000
+            },
+            {
+              "probeMs": 5000,
+              "stageMs": 10000,
+              "rawGap": 75,
+              "readingGap": 75,
+              "maintenanceSteps": 20,
+              "allMaintenanceScopesVisited": true,
+              "metadataCycles": 11,
+              "modelAdmitted": 0,
+              "chargedMs": 3230000
+            },
+            {
+              "probeMs": 10000,
+              "stageMs": 30000,
+              "rawGap": 165,
+              "readingGap": 160,
+              "maintenanceSteps": 4,
+              "allMaintenanceScopesVisited": true,
+              "metadataCycles": 0,
+              "modelAdmitted": 9,
+              "chargedMs": 3240000
+            },
+            {
+              "probeMs": 20000,
+              "stageMs": 75000,
+              "rawGap": 270,
+              "readingGap": 270,
+              "maintenanceSteps": 2,
+              "allMaintenanceScopesVisited": false,
+              "metadataCycles": 0,
+              "modelAdmitted": 4,
+              "chargedMs": 3300000
+            }
+          ],
+          "sustainedExtreme": {
+            "days": 3,
+            "maintenanceSteps": 8,
+            "visits": {
+              "SHARED": 3,
+              "VISIBLE": 3,
+              "EXCEPTION": 2
+            },
+            "allMaintenanceScopesVisited": true,
+            "maxGapMinutes": 1575
+          },
+          "limitations": "Logical/synthetic work durations, not true quota or latency. Medium gap increased 70/70 to 75/75 due newly covered maintenance; extreme day misses EXCEPTION, 3-day liveness not daily SLA. Actual provider telemetry, heavy-load cost, true cloud and W4-W7 remain open.",
+          "latest": {
+            "source": "7eee5355d3035a207a9ae4980bca26021c9d0ffc",
+            "run": 49555457026,
+            "offlineJob": 152580681789,
+            "familyChainJob": 152580681171,
+            "integrated": 4308,
+            "package": 22,
+            "remote": 10,
+            "interlock": 6,
+            "mailbox": 18,
+            "upgrade": 25,
+            "literalAudit": 13,
+            "codeSha256": "be9e30922669bc1bf79a7e25767067606c3d6c601a7c3b010ca0dcfd041a5a08",
+            "artifact": 16886471180,
+            "artifactExpires": "2026-12-22T13:50:56Z",
+            "sourceOverlay": {
+              "main": "9a3292df0021edbe9e61f0c3cae33685caf7e61c",
+              "required": 103,
+              "add": 100,
+              "exact": 3,
+              "hold": 0,
+              "mainEntries": 5619,
+              "allPreserved": true,
+              "checks": 19,
+              "archiveDispositionRequired": true,
+              "manifestSha256": "be227f158d881c3b8207ea3672544862458867f5e97a93e1621ae7a67c5ae2a8"
+            },
+            "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+            "releaseAuthorized": false
+          }
         }
       }
     },
@@ -7126,7 +7262,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版。最新4289雙CI通過，已完成dispatch/admission定向分片、到期queue/identity定向author latch及immutable catalog pin避免重複fingerprint；不重做。下一批處理shared/visible不依賴全queue排空的持久週期刷新、實際provider/release證據呼叫成本與重負荷target miss，保留mutation前獨立fresh proof、每日預留及歷史PENDING；繼續W5/W6獨立證據、owner一次部署整合及W7發布前核定。家庭185未定位行/157待核區塊按版本查核，不自動改Canon；保留247歷史工程件。W4–W7真實閘門仍未通過，不部署、不公開、不停舊writer，無作者操作。",
+    "next": "作者暫不安裝中間版。最新4308完整雙CI通過；統一direct pair/queue與shared/visible/exception維護分離，持久三子輪及20秒soft slice、固定歷史metadata代際可跨live變動完成、author selector重用同claim release及exception定向讀已實作，不重做。下一批優先補實際統一runtime安全的分階段logical provider call/耗時遙測、繼續縮減重負荷checkpoint/原件證據成本，須保留mutation前七閘門獨立fresh proof；模型中等75/75、極高270/270分鐘仍miss、極高單日未遍歷三維護範圍。繼續W5/W6可獨立執行證據、owner一次部署整合、W7發布前核定及家庭185行/157區塊版本查核（不自動改Canon）。W4–W7真實閘門仍未過，保留247歷史件、PENDING及舊writer，不部署、不公開、不停舊writer，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -8025,6 +8161,36 @@
         }
       },
       "latestCompleteCI": {
+        "source": "7eee5355d3035a207a9ae4980bca26021c9d0ffc",
+        "run": 49555457026,
+        "offlineJob": 152580681789,
+        "familyChainJob": 152580681171,
+        "integrated": 4308,
+        "package": 22,
+        "remote": 10,
+        "interlock": 6,
+        "mailbox": 18,
+        "upgrade": 25,
+        "literalAudit": 13,
+        "codeSha256": "be9e30922669bc1bf79a7e25767067606c3d6c601a7c3b010ca0dcfd041a5a08",
+        "artifact": 16886471180,
+        "artifactExpires": "2026-12-22T13:50:56Z",
+        "sourceOverlay": {
+          "main": "9a3292df0021edbe9e61f0c3cae33685caf7e61c",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5619,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "be227f158d881c3b8207ea3672544862458867f5e97a93e1621ae7a67c5ae2a8"
+        },
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false
+      },
+      "previousCompleteCI_20261215": {
         "source": "0607e1bbfe2a1d3ef0b0b6735df84971610e2e15",
         "run": 49552795403,
         "offlineJob": 152571388164,
@@ -8046,35 +8212,6 @@
           "exact": 3,
           "hold": 0,
           "mainEntries": 5619,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true
-        },
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false
-      },
-      "previousCompleteCI_20261215": {
-        "source": "c252094817702969670c492d210a18d3102a6dc9",
-        "run": 49550522450,
-        "offlineJob": 152563424460,
-        "familyChainJob": 152563424006,
-        "integrated": 4271,
-        "package": 22,
-        "remote": 10,
-        "interlock": 6,
-        "mailbox": 18,
-        "upgrade": 25,
-        "literalAudit": 13,
-        "codeSha256": "344fdf28517b5b87dbaeb58df7257a2fc933452b188556878986563dd5a9ad9f",
-        "artifact": 16884217137,
-        "artifactExpires": "2026-12-22T13:25:46Z",
-        "sourceOverlay": {
-          "main": "dbf510fba8d078fc8caf25120e4d26185e41cef7",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5618,
           "allPreserved": true,
           "checks": 19,
           "archiveDispositionRequired": true
@@ -8263,6 +8400,142 @@
           "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
           "releaseAuthorized": false
         }
+      },
+      "workspaceIndependentMaintenance": {
+        "date": "2026-12-15",
+        "commits": [
+          {
+            "source": "902c126c77371c82d428fd5c3f61f57315dbb300",
+            "run": 49554502958,
+            "status": "CANCELLED_BY_FOLLOWUP"
+          },
+          {
+            "source": "f8cf5c22cb4e6050ddcf03c4cc886daae8cea9ad",
+            "run": 49554713357,
+            "status": "OFFLINE_SUCCESS_FAMILY_CANCELLED"
+          },
+          {
+            "source": "7e32c5244133fbb7ba3c9b1ad1554d4014ef2094",
+            "run": 49554991187,
+            "integratedStep": 4306,
+            "status": "CI_FAILED_UNIFIED_MAINTENANCE_STARVATION",
+            "reason": "24-hour extreme synthetic workload had only two hourly maintenance slots; daily all-three assertion failed. Corrected with bounded soft slice, explicit daily miss and 3-day rotation assertion, not by labeling miss success."
+          },
+          {
+            "source": "7eee5355d3035a207a9ae4980bca26021c9d0ffc",
+            "run": 49555457026,
+            "status": "BOTH_SUCCESS",
+            "integrated": 4308
+          }
+        ],
+        "previousDocOnlyCI": {
+          "source": "de3d2b80bfca3e7a843226b6101569b3f5d19348",
+          "run": 49553313176,
+          "status": "SUCCESS"
+        },
+        "directPipeline": "Unified-only USER -> PAIR -> QUEUE; legacy paused coordinator unchanged. Independent hourly maintenance slot, durable turn/retry state, up to three distinct children, soft 20 seconds between starts, per-scope hold/cooldown, claim before child, no extra hot-lane slots. Old parked shared/visible/exception coordinator cursor resumes at PAIR without clearing journals.",
+        "fixedSnapshot": "Control-bound sealed exact immutable private inventory and pair manifest pointers; resume incomplete diagnostic generation despite live pointer churn, actual private ACL and digest checks remain. Test 18 member scopes, 2 groups, 16 buckets with changing live user revision and sidecar on every page. Completed historical summary retained when new generation starts. No fresh scope, direct-current, source read, publication or deletion authority from historical snapshot.",
+        "releaseSelection": "Same wheel claim, exact current sealed grant, writer/binding/policy/scope and live lease only for private scheduler selection. Standalone full seven-gate verification retained; independent operation and mutation proof unchanged. Mock selection receipt calls 7 -> 0 for that redundant selection only, not end-to-end provider count.",
+        "checkpointReads": "Reuse verified invocation-local roster snapshot for join, pointer equality checked; avoids duplicate 16 shard + manifest read. Resume fixed generation validates current pair header rather than full current rows, then reads exact pinned old pair. No cross-invocation cached ACL or shard bytes.",
+        "models": [
+          {
+            "probeMs": 0,
+            "stageMs": 1000,
+            "rawGap": 30,
+            "readingGap": 30,
+            "maintenanceSteps": 72,
+            "allMaintenanceScopesVisited": true,
+            "metadataCycles": 24,
+            "modelAdmitted": 0,
+            "chargedMs": 2880000
+          },
+          {
+            "probeMs": 2000,
+            "stageMs": 2000,
+            "rawGap": 35,
+            "readingGap": 30,
+            "maintenanceSteps": 69,
+            "allMaintenanceScopesVisited": true,
+            "metadataCycles": 0,
+            "modelAdmitted": 48,
+            "chargedMs": 3179000
+          },
+          {
+            "probeMs": 5000,
+            "stageMs": 10000,
+            "rawGap": 75,
+            "readingGap": 75,
+            "maintenanceSteps": 20,
+            "allMaintenanceScopesVisited": true,
+            "metadataCycles": 11,
+            "modelAdmitted": 0,
+            "chargedMs": 3230000
+          },
+          {
+            "probeMs": 10000,
+            "stageMs": 30000,
+            "rawGap": 165,
+            "readingGap": 160,
+            "maintenanceSteps": 4,
+            "allMaintenanceScopesVisited": true,
+            "metadataCycles": 0,
+            "modelAdmitted": 9,
+            "chargedMs": 3240000
+          },
+          {
+            "probeMs": 20000,
+            "stageMs": 75000,
+            "rawGap": 270,
+            "readingGap": 270,
+            "maintenanceSteps": 2,
+            "allMaintenanceScopesVisited": false,
+            "metadataCycles": 0,
+            "modelAdmitted": 4,
+            "chargedMs": 3300000
+          }
+        ],
+        "sustainedExtreme": {
+          "days": 3,
+          "maintenanceSteps": 8,
+          "visits": {
+            "SHARED": 3,
+            "VISIBLE": 3,
+            "EXCEPTION": 2
+          },
+          "allMaintenanceScopesVisited": true,
+          "maxGapMinutes": 1575
+        },
+        "limitations": "Logical/synthetic work durations, not true quota or latency. Medium gap increased 70/70 to 75/75 due newly covered maintenance; extreme day misses EXCEPTION, 3-day liveness not daily SLA. Actual provider telemetry, heavy-load cost, true cloud and W4-W7 remain open.",
+        "latest": {
+          "source": "7eee5355d3035a207a9ae4980bca26021c9d0ffc",
+          "run": 49555457026,
+          "offlineJob": 152580681789,
+          "familyChainJob": 152580681171,
+          "integrated": 4308,
+          "package": 22,
+          "remote": 10,
+          "interlock": 6,
+          "mailbox": 18,
+          "upgrade": 25,
+          "literalAudit": 13,
+          "codeSha256": "be9e30922669bc1bf79a7e25767067606c3d6c601a7c3b010ca0dcfd041a5a08",
+          "artifact": 16886471180,
+          "artifactExpires": "2026-12-22T13:50:56Z",
+          "sourceOverlay": {
+            "main": "9a3292df0021edbe9e61f0c3cae33685caf7e61c",
+            "required": 103,
+            "add": 100,
+            "exact": 3,
+            "hold": 0,
+            "mainEntries": 5619,
+            "allPreserved": true,
+            "checks": 19,
+            "archiveDispositionRequired": true,
+            "manifestSha256": "be227f158d881c3b8207ea3672544862458867f5e97a93e1621ae7a67c5ae2a8"
+          },
+          "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+          "releaseAuthorized": false
+        }
       }
     },
     "workPackages": [
@@ -8280,8 +8553,8 @@
         "phase": "U2",
         "name": "工作區自動管理",
         "status": "PARTIAL",
-        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增；一般folder writer合成Drive generateIds/create adapter候選，獨立scope/journal與真實queue reconcile/8目錄 mock，9焦點；author private dispatch preview/main scope validator/精確再觀測/退避，15焦點；action/conflict HEAD變更重觀察2焦點，十階段停用協調器1焦點；正式author private admission、獨立author journal與PREPARED/PENDING/READBACK持久CAS交易核心，新增15焦點；整合CI 2947通過；main Git候選另15焦點；READBACK→PROMOTED共同基線CAS與兩store crash恢復，pending鎖住一般與identity baseline；3007 offline通過；READBACK後續版本歷史基線恢復及Git祖先驗證；停用協調器已接私人conflict/RAW反向雙表示保全與持久收據；PREPARED未送出安全撤銷、未知PENDING當前表示雙保全與原操作關聯，仍保留未知結果鎖；有界公平輪轉/操作鍵pin、既有私人通知匣及歷史基線恢復；獨立unified內部runtime持久wheel與盤點/author/一般folder實際GAS候選接線、scope與claim fence，舊runtime拒絕unified marker；衍生閱讀精確路徑命名空間跨五模組隔離，無tag亦不可反向成author，保留原件與REVIEW；RAW/native capture及recheck＋joint coverage五lane持久有界輪轉、按原件ID合併與例外分類；不自動授權，未部署。；已接paused GAS唯讀祖先/ACL/路徑驗證及原地索引分頁讀回，未進入正式pair/queue。；logical原件已接pair/identity/queue/private export；來源/路徑/別名collision保留、baseline/PENDING不清除、reservation latch及撤銷/替換hold、3466完整CI。；批量native association/coverage/unsigned private draft及累積reservation lineage接pair/queue/author fence，實際V3 hint分類7735 IDs/297 native hints，3502完整CI。；approved logical index monotonic extension、原地/保留原件雙表示衝突保全、私人路徑導航及直接原件連結、家庭完整Git/Drive checksum閱讀候選已接。；統一wheel持久日額/先claim後provider probe、獨立USER discovery與admission、四步metadata batch，低成本模型hot lanes30min、重負荷仍miss。；4096歷史列定向dispatch plan/author latch分片、idle零shard讀及immutable catalog pin相同時避免全fingerprint；2049列合成回歸，4289完整雙CI。",
-        "remaining": "實際live properties/完整inventory/coverage生成並核准bulk preview；實際release observer及正式啟用、通知解除證據、一般folder真實雲端驗收、全Drive血緣、正式遷移後索引與積壓配額、實際AI閱讀；舊auto02不復工。；高負載模型與實際quota/latency、full-store queue/dispatch/admission讀取成本、shared/visible週期刷新。；定向讀仍需實測provider成本與密集到期全分片負荷；shared/visible獨立持久刷新、release probe成本及真實吞吐未驗。",
+        "done": "52資料夾定位、新作路徑規劃、既有盤點及增量能力可重用；固定合成新作root/小說/新作自動建立，3格式獨立slot與可恢復folder ID，未接管正式工作區；正式direct-path私人metadata配對/新作與目錄候選、native副檔名配對、衝突與技術件排除、Git subtree增量快取及持久清冊；22焦點測試；實際Git固定tree 6061 entries搭配合成空Drive測得5842清冊列、重跑0變動（非真實積壓）；私人持久決策佇列、明確根授權與owner-only bytes讀回/表示共同基線、撤銷及身分review latch、跨user/visible/shared持久ID例外清冊與代際保留，21+14+11焦點檢查；候選GAS停用、每次最多1讀取工作；六階段停用協調器、持久lease/cursor、每次一子步驟、共享輪次確認、撤銷與過期恢復；現行根政策owner批次批准私人重驗，身分latch仍hold；28+33焦點、61模組2724整合CI通過；獨立合成queued writer接入純文字及新作TXT/MD/PNG與rich六階段，checkpoint單列、原決策/基線與合成雜湊准入；共用預留ID目錄建立與同名競爭/失落回應；62模組2749整合、25新增焦點及本地Git12階段CI通過；正式根替換三道私人閘門、舊manifest與ID歷史保全、無基線/寫權承接；多層目錄DAG、積壓/重試、作品索引閱讀待核訊號及七階段停用協調器；63模組2770整合CI、21新增焦點及5700合成列規模檢查；分支多層folder DAG隔離候選接實際queue/planner與共用ensure helper，預留ID持久化，8目錄/3檔案候選mock，12焦點驗證；一般及根替換identity latch私人等值批次重驗/封印receipt/歷史ID與prior profile保留；一般folder writer create-only grant validator/持久預留/恢復/盤點依賴核心mock、GAS唯讀live parent/absence probe；九階段協調器接合，17 identity+14 folder writer+5 reader+4 coordinator新增；一般folder writer合成Drive generateIds/create adapter候選，獨立scope/journal與真實queue reconcile/8目錄 mock，9焦點；author private dispatch preview/main scope validator/精確再觀測/退避，15焦點；action/conflict HEAD變更重觀察2焦點，十階段停用協調器1焦點；正式author private admission、獨立author journal與PREPARED/PENDING/READBACK持久CAS交易核心，新增15焦點；整合CI 2947通過；main Git候選另15焦點；READBACK→PROMOTED共同基線CAS與兩store crash恢復，pending鎖住一般與identity baseline；3007 offline通過；READBACK後續版本歷史基線恢復及Git祖先驗證；停用協調器已接私人conflict/RAW反向雙表示保全與持久收據；PREPARED未送出安全撤銷、未知PENDING當前表示雙保全與原操作關聯，仍保留未知結果鎖；有界公平輪轉/操作鍵pin、既有私人通知匣及歷史基線恢復；獨立unified內部runtime持久wheel與盤點/author/一般folder實際GAS候選接線、scope與claim fence，舊runtime拒絕unified marker；衍生閱讀精確路徑命名空間跨五模組隔離，無tag亦不可反向成author，保留原件與REVIEW；RAW/native capture及recheck＋joint coverage五lane持久有界輪轉、按原件ID合併與例外分類；不自動授權，未部署。；已接paused GAS唯讀祖先/ACL/路徑驗證及原地索引分頁讀回，未進入正式pair/queue。；logical原件已接pair/identity/queue/private export；來源/路徑/別名collision保留、baseline/PENDING不清除、reservation latch及撤銷/替換hold、3466完整CI。；批量native association/coverage/unsigned private draft及累積reservation lineage接pair/queue/author fence，實際V3 hint分類7735 IDs/297 native hints，3502完整CI。；approved logical index monotonic extension、原地/保留原件雙表示衝突保全、私人路徑導航及直接原件連結、家庭完整Git/Drive checksum閱讀候選已接。；統一wheel持久日額/先claim後provider probe、獨立USER discovery與admission、四步metadata batch，低成本模型hot lanes30min、重負荷仍miss。；4096歷史列定向dispatch plan/author latch分片、idle零shard讀及immutable catalog pin相同時避免全fingerprint；2049列合成回歸，4289完整雙CI。；統一直接配對/queue與global census解耦，hourly持久shared/visible/exception子輪（最多3、20秒soft slice），歷史immutable metadata代際跨live churn繼續，selector省重複七閘門proof而不改實際mutation，4308雙CI。",
+        "remaining": "實際live properties/完整inventory/coverage生成並核准bulk preview；實際release observer及正式啟用、通知解除證據、一般folder真實雲端驗收、全Drive血緣、正式遷移後索引與積壓配額、實際AI閱讀；舊auto02不復工。；高負載模型與實際quota/latency、full-store queue/dispatch/admission讀取成本、shared/visible週期刷新。；定向讀仍需實測provider成本與密集到期全分片負荷；shared/visible獨立持久刷新、release probe成本及真實吞吐未驗。；實際logical call/耗時遙測與重負荷改善，極高單日scope miss、3日模型輪轉非雲端全庫驗收。",
         "exit": "可重跑增量接管及全域發現；明確創作直接落正確目錄；未授權不外流；不需逐作手動設定"
       },
       {
