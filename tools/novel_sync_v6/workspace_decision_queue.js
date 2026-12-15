@@ -283,6 +283,8 @@ function novelV6WorkspaceQueueContext_(operation,approve=false,runtime=null){
   if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_QUEUE_POLICY_REVIEW");
   const policyPin=storage.digest(S.canonical(["WORKSPACE_PAIR_POLICY_V1",catalog.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(staticExcluded)].sort()]));
   const logical=v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,valid,catalog.logicalIndexPin||null);
+  const reservations=v6WorkspaceLegacyReservationContext(S,storage,valid,root.writeRootId,catalog.legacyReservationPin||null);
+  if(reservations.status==="HOLD"||catalog.legacyReservationPin!==(reservations.index?.pin||undefined))return out("WORKSPACE_LEGACY_RESERVATION_REFRESH_REQUIRED");
   if(logical.status==="HOLD"||catalog.logicalIndexPin!==(logical.index?.pin||undefined))return out("WORKSPACE_LOGICAL_INDEX_REFRESH_REQUIRED");
   const logicalById=new Map((logical.index?.claims||[]).map(c=>[c.sourceId,c]));
   const logicalAcl=k=>{
@@ -303,10 +305,10 @@ function novelV6WorkspaceQueueContext_(operation,approve=false,runtime=null){
    if(!c||!same(catalog.rows[key],r)||c.previewRowSha256!==r.logicalOriginal.previewRowSha256||c.relativePath!==r.path||c.sourceParentId!==r.drive.parentId||c.destinationParentId!==r.logicalOriginal.destinationParentId)return null;
    return v6WorkspaceLogicalOriginalCurrent(S,logicalIO,logicalReader,c,r.drive.version,root.writeRootId);
   };
-  const approved=x=>valid()&&v6WorkspaceQueueReadGrant(S,storage.digest,writer,x,readGrant);
+  const approved=x=>valid()&&reservations.current()&&v6WorkspaceQueueReadGrant(S,storage.digest,writer,x,readGrant);
   const readerIO={meta:k=>k==="root"?f.meta(k):privateIO.meta(k),list:f.list,ownerOnly:privateIO.privateOwnerOnly,derived:(k,m)=>excluded.has(k)||Object.keys(m?.appProperties||{}).some(t=>/^novelV[56]/.test(t)),readSource:privateIO.readSource,logicalOriginal,git,maxBytes,digestBytes:f.digestBytes};
   const reader=createV6WorkspaceQueueReader(readerIO,catalog,()=>valid()),read=createV6WorkspaceQueueReader(readerIO,catalog,()=>approved(catalog));
-  const current=x=>{budget.check();if(x!==catalog||!valid()||!logical.current()||root.myDriveId!==t.rootId||root.myDriveId!==b.rootId||root.writeRootId===b.mirrorId||catalog.binding!==storage.digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||policyPin!==catalog.policyPin||!same(storage.head("v6_workspace_pair_plan"),loaded.ptr)||!scope.privateFolder(t.journalFolderId)||!reader.rootCurrent())return false;snap.recheck();return git.head()===catalog.gitCommit;};
+  const current=x=>{budget.check();if(x!==catalog||!valid()||!logical.current()||!reservations.current()||root.myDriveId!==t.rootId||root.myDriveId!==b.rootId||root.writeRootId===b.mirrorId||catalog.binding!==storage.digest(S.canonical(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||policyPin!==catalog.policyPin||!same(storage.head("v6_workspace_pair_plan"),loaded.ptr)||!scope.privateFolder(t.journalFolderId)||!reader.rootCurrent())return false;snap.recheck();return git.head()===catalog.gitCommit;};
   if(!current(catalog))return out("WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED");
   if(approve){
    if(ar){
