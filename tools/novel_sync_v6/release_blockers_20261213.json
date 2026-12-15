@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C2/W1/W4 scoped METADATA/DISCOVERY wheel components wired; verify integrated CI and continue remaining three lanes and complete live provider proof",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，整合CI 49673569278 進行中；非真實GAS、非全Drive census、非正式provider驗收。下一批先查該CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。"
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，首輪CI 49673754287 offline失敗（DISCOVERY review誤認AUTHOR失聯），已修正測試按AUTHOR lane判定、保留原PENDING不重送斷言；修正源碼21590a52，CI 49673901493 待驗；非真實GAS、非全Drive census、非正式provider驗收。下一批先查修正後CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，整合CI 49673569278 進行中；非真實GAS、非全Drive census、非正式provider驗收。下一批先查該CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，首輪CI 49673754287 offline失敗（DISCOVERY review誤認AUTHOR失聯），已修正測試按AUTHOR lane判定、保留原PENDING不重送斷言；修正源碼21590a52，CI 49673901493 待驗；非真實GAS、非全Drive census、非正式provider驗收。下一批先查修正後CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -11147,24 +11147,24 @@
       },
       "workspaceW4ScopedReadLanes": {
         "date": "2026-12-16",
-        "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
+        "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
         "commits": [
           "d4369071d21e40dbb7fa2e93335d2a5c8b0c82ff",
           "800bfc7b92910c3a929d3a0422cce59faf0e388a",
           "10d4619db0e003252e072b6e28ece4beef61c574",
-          "de546d84c68c23a2b5da14135a2b4fb12cff354d"
+          "de546d84c68c23a2b5da14135a2b4fb12cff354d",
+          "21590a52a94fef16ea641e80f50f0ed1ccbeeada"
         ],
         "mainAtStart": "b45082a7e171cd1719c3693b0893b3606bb3af8a",
-        "status": "SCOPED_COMPONENT_FOCUSED_PASS_INTEGRATED_CI_PENDING",
+        "status": "SCOPED_COMPONENT_FOCUSED_PASS_CI_TEST_FIX_PENDING",
         "focusedChecks": 23,
         "newFocusedChecks": 11,
         "syntaxCheckedFiles": 3,
         "ci": {
-          "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
-          "run": 49673569278,
-          "status": "in_progress",
-          "offlineJob": 153003874096,
-          "familyChainJob": 153003873661
+          "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+          "run": 49673901493,
+          "status": "pending",
+          "previousCancelledRun": 49673569278
         },
         "partialReadLanes": [
           "METADATA",
@@ -11181,7 +11181,16 @@
         "liveW4Passed": false,
         "productionWritesAuthorized": false,
         "activated": false,
-        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical."
+        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical.",
+        "firstIntegratedFailure": {
+          "run": 49673754287,
+          "source": "868b843e51a8d8652177891ae41ba6cc65b03251",
+          "offlineJob": 153004540200,
+          "conclusion": "failure",
+          "reason": "workspaceAcceptance: unknown PENDING test misclassified DISCOVERY CHILD_REVIEW as AUTHOR failure",
+          "fix": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+          "fixVerification": "Syntax passed; integrated rerun pending"
+        }
       }
     },
     "workPackages": [
@@ -11363,18 +11372,26 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
+        "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
         "ci": {
-          "source": "de546d84c68c23a2b5da14135a2b4fb12cff354d",
-          "run": 49673569278,
-          "status": "in_progress",
-          "offlineJob": 153003874096,
-          "familyChainJob": 153003873661
+          "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+          "run": 49673901493,
+          "status": "pending",
+          "previousCancelledRun": 49673569278
         },
         "closedSubgap": [
           "C2 W4A scoped METADATA/DISCOVERY component and source wheel wiring; focused tests only"
         ],
-        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical."
+        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical.",
+        "firstIntegratedFailure": {
+          "run": 49673754287,
+          "source": "868b843e51a8d8652177891ae41ba6cc65b03251",
+          "offlineJob": 153004540200,
+          "conclusion": "failure",
+          "reason": "workspaceAcceptance: unknown PENDING test misclassified DISCOVERY CHILD_REVIEW as AUTHOR failure",
+          "fix": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+          "fixVerification": "Syntax passed; integrated rerun pending"
+        }
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
