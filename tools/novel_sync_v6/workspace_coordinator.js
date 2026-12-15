@@ -278,10 +278,10 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:release.binding,workspaceRoot:root},readGrant)||!v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:x=>controlCurrent()&&x.writerId===writer},{binding:release.binding,policyPin:release.policyPin,workspaceRoot:root},grant)||release.scopeSeal!==grant.seal||release.workspaceRootId!==root.writeRootId)return out("UNIFIED_RUNTIME_SCOPE_REQUIRED");
  const retry="NOVEL_V6_UNIFIED_RUNTIME_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
- let held=false;
+ let held=false,claimActive=false;
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("UNIFIED_RUNTIME_BUSY");held=true;try{return fn();}finally{held=false;l.releaseLock();}};
  const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:"Secileya/Novel",ref:"main",writerId:writer,binding:release.binding,policyPin:release.policyPin,rootId:root.writeRootId,workspaceRoot:root,journalFolderId:t.journalFolderId,versions:{scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)},excludedIds:v6RuntimeExcludedIds(cfg.bindings,inv,p)};
- const authority=(isHeld=()=>held)=>novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:controlCurrent});
+ const authority=(isHeld=()=>held)=>novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:()=>controlCurrent()&&(!claimActive||runtime.current())});
  runtime.excludedIds=b.excludedIds;
  // Independently verify every gate and live writer state before claiming
  // any work. Child mutations recheck the same release independently.
@@ -311,8 +311,8 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  }
  function step(lane,claim){
   if(!runtime.releaseLeaseCurrent()||C(read(key))!==C(claim))return out("UNIFIED_RUNTIME_RELEASE_CHANGED");
-  runtime.current=()=>runtime.releaseLeaseCurrent()&&C(read(key))===C(claim);
-  if(lane==="METADATA")return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep});
+  runtime.current=()=>runtime.releaseLeaseCurrent()&&C(read(key))===C(claim);claimActive=true;
+  if(lane==="METADATA")return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep});
   if(lane==="EXCEPTION")return novelV6WorkspaceExceptionCatalogStep_(runtime);
   if(lane==="AUTHOR")return atomic(()=>{
    novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority());}finally{novelV5ActiveBudget_=null;}
