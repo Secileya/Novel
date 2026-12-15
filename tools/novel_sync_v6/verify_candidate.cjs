@@ -61,7 +61,7 @@ if(args.length){
  'W4 隔離執行與 W7 正式啟用分開：取得作者明確同意後，使用最終同一私人 V6 專案，在停用且無排程的狀態部署，先做真實合成資料測試。不得把部署候選當正式同步啟用。',
  '勿套入 V3、勿清除 Script Properties、既有 checkpoint 或觸發器；勿重複新建 V6 專案。',
  '既有私人 V6 專案需使用經核驗的原地升級與回退流程；未獲准前不執行。',
- '同一專案升級工具：tools/novel_sync_v6/upgrade_isolated.cjs。只在作者核准 W4 隔離測試後、現有專案無觸發器／在途執行且無其他編輯者時使用。先 --plan 讀回舊源碼並建立私人備份，再明示 --apply；--rollback 同樣核對當前版本。詳見 repo 的 UPGRADE_ISOLATED.md。',
+ '同一專案升級工具：tools/novel_sync_v6/upgrade_isolated.cjs。只在作者核准 W4 隔離測試後、現有專案無觸發器／在途執行且無其他編輯者時使用。先 --plan 讀回舊源碼並建立私人備份，再明示 --apply；--rollback 同樣核對當前版本。詳見 repo 的 UPGRADE_ISOLATED.md。若有舊手動 OwnerConsole.gs，完整備份並明示精確 helper SHA256 後才換成四份正式來源；不得保留未核驗的第五份活動程式，回退能恢復舊五份。新內建 novelV6WorkspaceOwnerStatus 可唯讀查看進度及冷卻。',
  '工具只接受本機授權的 Apps Script API token；不在聊天或 GitHub 中提供 token。OAuth 授權及線上操作尚未驗證。',
  '初次獨立部署須使用完整三份程式、manifest 與現行核定私人 carrier。import.json 僅供 Apps Script API 使用，不是網頁匯入功能。',
  'W4 owner 編輯器入口：novelV6WorkspaceOwnerW4Step。只在專用、暫停、無 trigger 的 V6 專案中執行；NOVEL_V6_GITHUB_TOKEN 須由作者在 Script Properties 私下設定，GitHub 權限須足以對該庫建立／更新隔離 validation ref。僅允許合成內容；不寫 main 或作者小說。請勿貼 token 給 AI。',
