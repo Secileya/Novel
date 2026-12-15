@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "U1/U2 W1/W2: phase-specific predecessor evidence, paused private read, scoped Git derivative lane; next executable W5/W6 authority",
-    "next": "U1/U2：3216完整CI通過；前置唯讀實際GAS路由、W5/W6階段前置receipt及零active writer驗證、統一Git衍生閱讀adapter、GraphQL branchName修復已接合。優先完成W5/W6可執行獨立階段grant及證據接線：用明確階段owner核准、W4/W5獨立實證、已知相關writer/project/principal封閉roster與實際停機排空，讓W5受控遷移、W6衍生/閱讀驗收不依賴其自身尚未生成的W6/W7最終證據。現行Git READING lane仍只在最終unified release候選內運行，須接獨立W6入口、Drive閱讀/家庭全文及增量來源/索引；不得把零writer前置驗證當成最終唯一writer放行。實際gate inspectors及跨專案observer、W4真實合成隔離（舊writer可繼續）、W5保全/CAS/讀回、W6真實Drive/AI、W7全七閘門與一次正式部署仍待；正式scheduled entrypoint保持硬拒絕，不新增OAuth、不自動mint證據。W2 folder待真實隔離、通知解除需完整同scope，未決Docs/Drive create須真實收據，native原始上傳血緣缺證及RAW無CAS保持hold，研究保全雙版/版本化交換替代路線。W3 Drive血緣/275搬移/138引用patch/4索引literal/675歷史相容。維持三舊排程；Full Delta停用待獨立核實；不送真實作者資料至validation ref，不復工舊S3/auto02，不安裝中間版。"
+    "focus": "U1/U2 W1/W2/W3: phase execution authority, real local W5 tree CAS, deployment package identity; next real independent observers and gate inspectors",
+    "next": "U1/U2：3265完整CI通過。獨立W5/W6 phase grant與前置核驗、W6 Git衍生入口/來源樹隔離、W5整樹CAS持久交易與真實本地Git接收端回歸、三分片GAS部署讀回/REST enum已接。優先實作真實獨立observer與gate inspectors的owner側流程：已知相關project/principal封閉roster、實際project/trigger/process/state/backup讀回及120秒新鮮證據；不將getProjectTriggers誤用為跨專案證明，不擴runtime OAuth、不自動mint證據。接W4真實合成隔離（舊writer可繼續）、W5外部正式Git CAS授權/Drive血緣與保全遷移、W6 Drive直接閱讀與家庭全文/增量fingerprint及實際AI驗收；W7才發布main、一次原地部署，以三分片code+fileSet+canonical manifest+sourceCommit及七閘門核驗啟用。正式scheduled entrypoint保持硬拒絕；未決folder/通知需真實同scope，RAW無CAS/原生上傳血緣缺證/未知PENDING保持hold，研究版本化交換替代；4索引literal及675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不送真實作者資料至validation ref、不復工舊S3/auto02、不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -5478,6 +5478,115 @@
             "https://docs.github.com/en/graphql/reference/git#committablebranch",
             "https://developers.google.com/apps-script/reference/script/script-app#getProjectTriggers()"
           ]
+        },
+        "workspacePhaseExecutionAndDeploymentIdentity": {
+          "date": "2026-12-15",
+          "source": "9f9d5db31c0c9b2b39b8cb64f190a2efb20e1d55",
+          "ci": {
+            "run": 49490417445,
+            "offline": {
+              "job": 152355455973,
+              "status": "success"
+            },
+            "familyChain": {
+              "job": 152355456169,
+              "status": "success"
+            },
+            "modules": 70,
+            "integratedChecks": 3265,
+            "added": 49,
+            "packageTests": 22,
+            "upgradeMock": 15,
+            "packageSha256": "1911044de7485dcf4f366ae50725768bd66167de435af4f53817dfe86d180c53",
+            "canonicalManifestSha256": "976897a5ae1a8f714b0b088f3ea4a042a5819703c5cfde71d273f3aa89a4ad9a",
+            "fileSetSha256": "06ea1a0469da1ebcc3ced0a44c877a3eee83b07951bde66e76de3448c22cee25",
+            "intermediateSuccessfulRuns": [
+              49489644669,
+              49490117190
+            ]
+          },
+          "implementation": {
+            "phaseAuthority": {
+              "commits": [
+                "2e706141b3e2065bfe66b40eb38d6b25a92870e0",
+                "c4bb537a3fd65066b6201fed570e62f565195e91"
+              ],
+              "directChecks": 18,
+              "scope": "Separate sealed W5/W6 phase grants, explicit independent predecessor receipts, inspected current head/manifest/root, expiry and revocation; zero writer evidence not final authority; GAS authority entry uses external observer."
+            },
+            "w6Git": {
+              "commits": [
+                "fbdd2968480a1e7cf82da7e456bdc4d06d440a40",
+                "9457f1a642d87e2d872668c3c98f8dd423a96f39"
+              ],
+              "grantChecks": 11,
+              "treeChecks": 8,
+              "scope": "Paused W6 independent Git derivative candidate, existing publisher journal/CAS, immutable migration source tree comparison; only approved derived additions/managed updates; no original author changes or unrelated paths. Live independent observer and Drive/native/AI acceptance pending."
+            },
+            "w5": {
+              "commits": [
+                "2caf0286337644b5ab76b82107eab9733b1e19c5",
+                "08e988ae3f76554bf3d560b0e1b5480e7129bfc9",
+                "e9d7e5d0c1436cbbd80ac163b0001f76ab8221c2",
+                "ac25bd986630fee9f6ef064fe32ab2c1bfa357b5",
+                "64e34e1716040a71ade1117786e2b177fda74270"
+              ],
+              "directChecks": 9,
+              "localGitChecks": 13,
+              "scope": "Exact fresh plan validation, durable PENDING/VERIFIED receipt, independently verified single-parent candidate, explicit expected ref lease to local receiver, real stale CAS rejection and new forward rollback commit restoring original tree, lost response exact readback with no resend. Provider is real local Git, phase evidence synthetic; no external remote/Drive writes."
+            },
+            "deploymentIdentity": {
+              "commits": [
+                "33407d187fe1b277130c0ebe336fe1099aae92ba",
+                "cf6565931448e3ab1a0e1e7dd8c85097793540e0",
+                "9f9d5db31c0c9b2b39b8cb64f190a2efb20e1d55"
+              ],
+              "receiptChecks": 28,
+              "liveChecks": 24,
+              "actualPackageChecks": 4,
+              "scope": "Fix impossible monolithic Code expectation for actual Code1/2/3+manifest package; verify generated commit header, exact normalized file set, reconstructed code, canonical manifest; uppercase Apps Script REST enum vs lowercase Drive import; no scope expansion."
+            }
+          },
+          "main": {
+            "pin": "3ca75a66bfb2ea4a557af88ed194370f124709c2",
+            "blobs": 5600,
+            "fullText": 5247,
+            "skipped": 0,
+            "delta": {
+              "from": "ec482fb3e7b24ed725bfaaebf8ba794f3539c87e",
+              "added": 61,
+              "modified": 93,
+              "removed": 0,
+              "text": 154,
+              "anchorTargets": 37
+            },
+            "moves": 275,
+            "collisions": 0,
+            "referenceEdits": 138,
+            "documentsPatched": 8,
+            "historyHolds": 675,
+            "localCas": {
+              "manifestSha256": "2fc3229b319b745a28318c99f04008364c2bf9e4ade498d2567dead46c9d32b8",
+              "originalTree": "09f8c06eeac2dd500112c377632cebca554ac78d",
+              "candidateTree": "fc7c4f9c02ea38d88eda0a99eb1bcc47c98600fa",
+              "rollbackTree": "09f8c06eeac2dd500112c377632cebca554ac78d",
+              "pushAttempts": 3
+            },
+            "family": {
+              "volumes": 29,
+              "index": 267,
+              "historicalVolumes": 5,
+              "masterSha256": "af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071",
+              "pendingGeneratedIndexLiterals": 4
+            }
+          },
+          "limitations": [
+            "W4–W7 real cloud gates not passed; actual observer/inspectors and production transport authorization pending; no Apps Script project connector exposed in current environment.",
+            "Main publication pending, scheduler capacity diagnostic below target, real quotas/latency not verified.",
+            "No production novel or Drive writes, authorizations, deployments or trigger changes; no real author data pushed to validation ref.",
+            "One direct W5 test failed due key-order assertion and was fixed before commit; not counted as a pass."
+          ],
+          "next": "U1/U2：3265完整CI通過。獨立W5/W6 phase grant與前置核驗、W6 Git衍生入口/來源樹隔離、W5整樹CAS持久交易與真實本地Git接收端回歸、三分片GAS部署讀回/REST enum已接。優先實作真實獨立observer與gate inspectors的owner側流程：已知相關project/principal封閉roster、實際project/trigger/process/state/backup讀回及120秒新鮮證據；不將getProjectTriggers誤用為跨專案證明，不擴runtime OAuth、不自動mint證據。接W4真實合成隔離（舊writer可繼續）、W5外部正式Git CAS授權/Drive血緣與保全遷移、W6 Drive直接閱讀與家庭全文/增量fingerprint及實際AI驗收；W7才發布main、一次原地部署，以三分片code+fileSet+canonical manifest+sourceCommit及七閘門核驗啟用。正式scheduled entrypoint保持硬拒絕；未決folder/通知需真實同scope，RAW無CAS/原生上傳血緣缺證/未知PENDING保持hold，研究版本化交換替代；4索引literal及675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不送真實作者資料至validation ref、不復工舊S3/auto02、不安裝中間版。"
         }
       }
     },
@@ -5678,7 +5787,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "U1/U2：3216完整CI通過；前置唯讀實際GAS路由、W5/W6階段前置receipt及零active writer驗證、統一Git衍生閱讀adapter、GraphQL branchName修復已接合。優先完成W5/W6可執行獨立階段grant及證據接線：用明確階段owner核准、W4/W5獨立實證、已知相關writer/project/principal封閉roster與實際停機排空，讓W5受控遷移、W6衍生/閱讀驗收不依賴其自身尚未生成的W6/W7最終證據。現行Git READING lane仍只在最終unified release候選內運行，須接獨立W6入口、Drive閱讀/家庭全文及增量來源/索引；不得把零writer前置驗證當成最終唯一writer放行。實際gate inspectors及跨專案observer、W4真實合成隔離（舊writer可繼續）、W5保全/CAS/讀回、W6真實Drive/AI、W7全七閘門與一次正式部署仍待；正式scheduled entrypoint保持硬拒絕，不新增OAuth、不自動mint證據。W2 folder待真實隔離、通知解除需完整同scope，未決Docs/Drive create須真實收據，native原始上傳血緣缺證及RAW無CAS保持hold，研究保全雙版/版本化交換替代路線。W3 Drive血緣/275搬移/138引用patch/4索引literal/675歷史相容。維持三舊排程；Full Delta停用待獨立核實；不送真實作者資料至validation ref，不復工舊S3/auto02，不安裝中間版。",
+    "next": "U1/U2：3265完整CI通過。獨立W5/W6 phase grant與前置核驗、W6 Git衍生入口/來源樹隔離、W5整樹CAS持久交易與真實本地Git接收端回歸、三分片GAS部署讀回/REST enum已接。優先實作真實獨立observer與gate inspectors的owner側流程：已知相關project/principal封閉roster、實際project/trigger/process/state/backup讀回及120秒新鮮證據；不將getProjectTriggers誤用為跨專案證明，不擴runtime OAuth、不自動mint證據。接W4真實合成隔離（舊writer可繼續）、W5外部正式Git CAS授權/Drive血緣與保全遷移、W6 Drive直接閱讀與家庭全文/增量fingerprint及實際AI驗收；W7才發布main、一次原地部署，以三分片code+fileSet+canonical manifest+sourceCommit及七閘門核驗啟用。正式scheduled entrypoint保持硬拒絕；未決folder/通知需真實同scope，RAW無CAS/原生上傳血緣缺證/未知PENDING保持hold，研究版本化交換替代；4索引literal及675歷史相容保留。三舊排程維持，Full Delta停用待獨立核實；不送真實作者資料至validation ref、不復工舊S3/auto02、不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -6253,6 +6362,10 @@
       "workspacePhaseAndDerivative": {
         "source": "42ca403e3bd299feb2d4399a176e9ec38712cc82",
         "evidence": "handoff.stageEvidence.U1.workspacePhaseAndDerivative"
+      },
+      "workspacePhaseExecutionAndDeploymentIdentity": {
+        "source": "9f9d5db31c0c9b2b39b8cb64f190a2efb20e1d55",
+        "evidence": "handoff.stageEvidence.U1.workspacePhaseExecutionAndDeploymentIdentity"
       }
     },
     "workPackages": [
