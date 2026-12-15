@@ -747,6 +747,21 @@ function testV6WorkspaceAuthorProviders(S){
  * callsite. It cannot mint release or scope evidence. All readers must be
  * live and main-bound, independent of the old census pin after a write.
  */
+// Invocation-local read fence. Full independent release verification is
+// mandatory again at the actual mutation boundary; never persisted as proof.
+function createV6WorkspaceOperationReleaseSession(S,io,i,rootId){
+ const C=S.canonical,now=typeof io.now==="function"?()=>io.now():()=>Date.now(),intent=C(i);
+ let pin=null,checkedAt=0;
+ function snapshot(){const g=io.releaseGrant?.(),e=io.releaseEvidence?.();return g&&e&&g.workspaceRootId===rootId&&io.releaseGrantCurrent?.(g)===true?C([g,e]):null;}
+ function current(j){const t=now();return !!pin&&C(j)===intent&&Number.isFinite(t)&&t>=checkedAt&&t-checkedAt<=60000&&snapshot()===pin;}
+ function verify(j){
+  const before=snapshot(),start=now();pin=null;
+  if(C(j)!==intent||!before||!Number.isFinite(start)||v6WorkspaceAuthorReleaseCurrent(S,io,j)!==true)return false;
+  const end=now();if(!Number.isFinite(end)||end<start||end-start>60000||snapshot()!==before)return false;
+  pin=before;checkedAt=start;return current(j);
+ }
+ return {current,verify};
+}
 function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin,expectedOperationKey=null){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false,publicationAuthorized:false});
  if(!io.storage||!io.privateVersions||!io.authorBinding||typeof io.scopeCurrent!=="function")return out("AUTHOR_CANDIDATE_ADAPTER_REQUIRED");
@@ -755,12 +770,15 @@ function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin,expectedOpe
   const row=journal.read(rowKey),i=row?.intent,b=io.authorBinding;
   if(expectedOperationKey!==null&&i?.key!==expectedOperationKey)return out("AUTHOR_CANDIDATE_OPERATION_CHANGED");
   if(!i||i.binding!==binding||i.policyPin!==policyPin||i.rowKey!==rowKey||i.repository!=="Secileya/Novel"||i.ref!=="main"||b.mode!=="AUTHOR_MAIN_CANDIDATE"||b.productionTarget!==true||b.repository!==i.repository||b.ref!==i.ref||b.writerId!==i.writerId||io.privateVersions.binding?.writerId!==i.writerId||io.privateVersions.binding?.folderId===b.rootId)return out("AUTHOR_CANDIDATE_BINDING_REQUIRED");
-  const scopeCurrent=j=>eq(j,i)&&io.scopeCurrent(j)===true,releaseCurrent=j=>eq(j,i)&&v6WorkspaceAuthorReleaseCurrent(S,io,j)===true&&io.releaseGrant()?.workspaceRootId===b.rootId;
+  const scopeCurrent=j=>eq(j,i)&&io.scopeCurrent(j)===true,fullRelease=j=>eq(j,i)&&v6WorkspaceAuthorReleaseCurrent(S,io,j)===true&&io.releaseGrant()?.workspaceRootId===b.rootId;
+  const session=typeof io.authorTransport==="function"?createV6WorkspaceOperationReleaseSession(S,io,i,b.rootId):null;
+  if(session&&(!scopeCurrent(i)||!session.verify(i)))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
+  const releaseCurrent=j=>session?session.current(j):fullRelease(j),mutationReleaseCurrent=j=>scopeCurrent(j)&&(session?session.verify(j):fullRelease(j));
   const current=j=>scopeCurrent(j)&&releaseCurrent(j);
   if(!current(i))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
   const pendingCurrent=(j,p)=>{const x=journal.read(rowKey);return current(j)&&x?.phase==="PENDING"&&eq(x.intent,j)&&eq(x.preflight,p);};
   const pendingPlan=j=>eq(j,i)&&journal.read(rowKey)?.phase==="PENDING"?journal.read(rowKey).preflight:null;
-  const shared={...io,scopeCurrent,releaseCurrent,pendingCurrent,pendingPlan,current,receipts:journal.operationReceipts(i)};
+  const shared={...io,scopeCurrent,releaseCurrent,mutationReleaseCurrent,pendingCurrent,pendingPlan,current,receipts:journal.operationReceipts(i)};
   // Service construction occurs only under the same locked journal and
   // independent release checks. Injected fixtures retain the old adapter.
   if(typeof io.authorTransport==="function")Object.assign(shared,io.authorTransport(S,shared,i,b));
@@ -793,7 +811,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
   return p;
  }
  let sent=false;
- function sendOnce(cap,fn){pending(cap);if(sent)throw Error("AUTHOR_TRANSPORT_ALREADY_SENT");sent=true;return fn();}
+ function sendOnce(cap,fn){if(sent)throw Error("AUTHOR_TRANSPORT_ALREADY_SENT");pending(cap);if(io.mutationReleaseCurrent?.(i)!==true)throw Error("AUTHOR_TRANSPORT_MUTATION_RELEASE");unchanged();pending(cap);sent=true;return fn();}
  function call(url,method,payload,github,cap=null){
   gate();const token=github?s.githubToken():s.googleToken();
   if(typeof token!=="string"||!token)throw Error("AUTHOR_TRANSPORT_TOKEN");
@@ -899,7 +917,7 @@ function testV6WorkspaceAuthorTransport(S){
     if(url.includes("/documents/doc?"))return resp(doc());
     throw Error("unexpected request");
    }};
-  const io={digest,digestBytes:db,scopeCurrent:()=>f.active,releaseCurrent:()=>f.release,readApproved:()=>f.approved,pendingPlan:()=>f.plan,pendingCurrent:(j,p)=>eq(j,i)&&eq(p,f.plan),readerIO:{meta:k=>f.objects[k]||null,list:k=>({complete:true,items:Object.values(f.objects).filter(m=>m.parents[0]===k)}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>!!m?.appProperties?.novelV6Writer,readSource:()=>f.driveData}};
+  const io={digest,digestBytes:db,scopeCurrent:()=>f.active,releaseCurrent:()=>f.release,mutationReleaseCurrent:()=>f.release&&f.mutationRelease!==false,readApproved:()=>f.approved,pendingPlan:()=>f.plan,pendingCurrent:(j,p)=>eq(j,i)&&eq(p,f.plan),readerIO:{meta:k=>f.objects[k]||null,list:k=>({complete:true,items:Object.values(f.objects).filter(m=>m.parents[0]===k)}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>!!m?.appProperties?.novelV6Writer,readSource:()=>f.driveData}};
   const t=createV6WorkspaceAuthorTransport(S,s,io,i,b);
   f.setPlan=body=>{f.plan={operationKey:i.key,expectedDestination:publish?g:d,...body};f.plan.sha256=digest(C(f.plan));return f.plan;};
   f.gitArgs=()=>["mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}",{input:{branch:{repositoryNameWithOwner:i.repository,branchName:"main"},expectedHeadOid:H,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path,contents:s.base64(data)}]}}}];
@@ -916,15 +934,18 @@ function testV6WorkspaceAuthorTransport(S){
  args=x.gitArgs();args[1].input.fileChanges.additions.push({path:"小說/P/extra",contents:"x"});ok("extra public path refused",fails(()=>t.gitWriter.mutate(...args))&&!f.posts.length);
  f.release=false;ok("revoked release stops provider",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&!f.posts.length);f.release=true;
  f.head=sha("e");ok("head drift stops before POST",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&!f.posts.length);f.head=sha("a");
+ f.mutationRelease=false;ok("cached read release cannot authorize GraphQL POST",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&!f.posts.length);f.mutationRelease=true;
  t.gitWriter.mutate(...x.gitArgs());ok("fixed GraphQL CAS request sent once",f.posts.length===1&&f.posts[0].url==="https://api.github.com/graphql"&&eq(f.posts[0].body.variables,x.gitArgs()[1]));
  ok("same invocation cannot resend",fails(()=>t.gitWriter.mutate(...x.gitArgs()))&&f.posts.length===1);
  ok("arbitrary REST Git write/read endpoint absent",fails(()=>t.gitWriter.get("/git/refs/heads/main"))&&!t.gitWriter.post);
  x=fixture("NATIVE_UPDATE_CANDIDATE");f=x.f;t=x.t;let p=x.docPlan();ok("tampered patch refused before Docs request",fails(()=>t.docsWriter.prepareBatchUpdate("doc",{...p,requests:[]}))&&!f.posts.length);
  const send=t.docsWriter.prepareBatchUpdate("doc",p);f.deny="p";ok("ACL drift after Docs preparation blocks call",fails(send)&&!f.posts.length);f.deny="";
+ f.mutationRelease=false;ok("Docs requires fresh mutation release",fails(()=>t.docsWriter.prepareBatchUpdate("doc",p)())&&!f.posts.length);f.mutationRelease=true;
  t.docsWriter.prepareBatchUpdate("doc",p)();ok("Docs only exact revision body on same document",f.posts.length===1&&f.posts[0].url==="https://docs.googleapis.com/v1/documents/doc:batchUpdate"&&eq(f.posts[0].body,p));
  x=fixture("RAW_CREATE_CANDIDATE");f=x.f;t=x.t;ok("reserved raw ID allocated before pending without media",t.driveCreate.allocateId()==="reserved"&&!f.creates.length);x.createPlan();
  args=x.createArgs();args[0].parents=["other"];ok("create parent substitution rejected",fails(()=>t.driveCreate.create(...args))&&!f.creates.length);
  f.objects.reserved={id:"reserved"};ok("reserved ID collision blocked",fails(()=>t.driveCreate.create(...x.createArgs()))&&!f.creates.length);delete f.objects.reserved;
+ f.mutationRelease=false;ok("Drive create requires fresh mutation release",fails(()=>t.driveCreate.create(...x.createArgs()))&&!f.creates.length);f.mutationRelease=true;
  t.driveCreate.create(...x.createArgs());ok("raw creation uses signed bytes and exact reserved ID",f.creates.length===1&&f.creates[0].m.id==="reserved"&&eq(f.creates[0].x.x,[0,-1,10]));
  x=fixture("NATIVE_CREATE_CANDIDATE");f=x.f;t=x.t;x.createPlan();ok("native import cannot allocate raw ID",fails(()=>t.driveCreate.allocateId()));t.driveCreate.create(...x.createArgs());ok("native import advertised and no reserved ID",f.creates.length===1&&!f.creates[0].m.id&&f.creates[0].m.mimeType==="application/vnd.google-apps.document");
  return out;
