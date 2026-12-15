@@ -4915,7 +4915,15 @@
           "latestCI": {
             "run": 49456461188,
             "source": "ae988938f575c5e7b314d7648cec64605b4dbf0c",
-            "status": "in_progress_at_observation"
+            "status": "cancelled_by_new_documentation_push",
+            "offline": "success",
+            "familyChain": "cancelled",
+            "modules": 70,
+            "checks": 2962,
+            "packageSha256": "3cb7195c19f40979a140ef2e86fab994fdedad3ef2f19cf4ed34aa7d78ef83c8",
+            "replacementRun": 49456609443,
+            "replacementSource": "3656721cb72f6d682b1c6d78a8d3a8793b933b52",
+            "replacementStatus": "in_progress_at_observation"
           },
           "mainObserved": "6c65e6dbe8995bca547aa0549bd37a7a38bb0920",
           "mainDiffFromFullScan": {
@@ -5654,7 +5662,15 @@
         "latestCI": {
           "run": 49456461188,
           "source": "ae988938f575c5e7b314d7648cec64605b4dbf0c",
-          "status": "in_progress_at_observation"
+          "status": "cancelled_by_new_documentation_push",
+          "offline": "success",
+          "familyChain": "cancelled",
+          "modules": 70,
+          "checks": 2962,
+          "packageSha256": "3cb7195c19f40979a140ef2e86fab994fdedad3ef2f19cf4ed34aa7d78ef83c8",
+          "replacementRun": 49456609443,
+          "replacementSource": "3656721cb72f6d682b1c6d78a8d3a8793b933b52",
+          "replacementStatus": "in_progress_at_observation"
         },
         "mainObserved": "6c65e6dbe8995bca547aa0549bd37a7a38bb0920",
         "mainDiffFromFullScan": {
