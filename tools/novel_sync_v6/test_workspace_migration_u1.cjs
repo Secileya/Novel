@@ -99,5 +99,12 @@ const hlink=t.auditDocument(history,"[old](/"+A+"#unproven)",extraTree,extraPlan
 check(hroute&&!hroute.fragmentVerified&&!hroute.targetPinnedUrl.includes("#")&&hroute.fragment==="#unproven","unverified anchor not advertised as exact");
 check(t.programLiteralRole("tools/a.json",{start:1,end:1+A.length},'"'+A+'"')==="STRUCTURED_DATA_EXACT_STRING_REVIEW","program data exact string still review");
 check(t.programLiteralRole("tools/a.js",{start:1,end:1+A.length},"'"+A+"'")==="PROGRAM_QUOTED_PATH_REVIEW","quoted program path separately reviewed");
+
+const gone="小說/P/old.md",goneText="[old](old.md)",goneAudit=t.auditDocument(C,goneText,tree,p),goneLink=goneAudit.links[0],historicalEvidence={verified:true,pin:"a".repeat(40),removalCommit:"b".repeat(40),prefix:"小說/P/",before:t.indexTree([row(gone)]),after:t.indexTree([])};
+const goneRepair=t.historicalActiveRepair(C,goneText,goneLink,tree,ctx,historicalEvidence);
+check(goneRepair?.historicalTarget.blob===row(gone).sha&&goneRepair.replacement.includes("/blob/"+"a".repeat(40)+"/")&&goneRepair.status==="HISTORICAL_TARGET_PIN_PROPOSED","exact removed historical blob linked at fixed parent");
+check(t.auditPatch(C,goneText,{...goneAudit,links:[goneRepair]},tree,x=>x).edits[0].historicalTarget.pin==="a".repeat(40),"history repair carries reversible evidence");
+check(!t.historicalActiveRepair(C,goneText,goneLink,tree,ctx,{...historicalEvidence,after:historicalEvidence.before}),"not removed at verified consolidation held");
+check(!t.historicalActiveRepair(C,goneText,goneLink,tree,ctx,{...historicalEvidence,verified:false})&&!t.historicalActiveRepair(C,goneText,{...goneLink,fragment:"#x"},tree,ctx,historicalEvidence),"missing historical proof or unverified anchor held");
 console.log(JSON.stringify({status:"U1_MIGRATION_SELF_TEST_PASS",checks:n}));
 

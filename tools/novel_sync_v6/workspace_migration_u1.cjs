@@ -224,6 +224,7 @@ function referenceDisposition(source,l,context){
  if(l.status==="PINNED_OR_OTHER_REF")return {role,action:"FIXED_OR_OTHER_REF_KEEP"};
  if(frozen)return {role,action:l.status==="RESOLVED"?"FROZEN_KEEP":"HISTORICAL_COMPATIBILITY_REVIEW"};
  if(l.status==="RESOLVED")return {role,action:"CURRENT_TARGET_KEEP"};
+ if(l.status==="HISTORICAL_TARGET_PIN_PROPOSED")return {role,action:"PINNED_HISTORICAL_TARGET_PATCH_CANDIDATE"};
  if(l.status==="REWRITE_PROPOSED")return {role,action:role==="DERIVED_REGENERATE_REVIEW"?"REGENERATE_DERIVED_REVIEW":"EXACT_RELOCATION_PATCH_CANDIDATE"};
  if(l.status==="DIRECTORY_REVIEW")return {role,action:"DIRECTORY_MEMBERSHIP_REVIEW"};
  if(l.status==="PREEXISTING_MISSING"){
@@ -259,6 +260,26 @@ function mixedReferenceCensus(tree,plan,incoming){
 
 // Keep the detailed report local/private. Aggregate logs only include source
 // repository paths and counts; never link destinations, excerpts or Drive IDs.
+// Explicit prior consolidation evidence. Verify exact old path and blob in
+// the parent of the removal commit, and absence in the resulting/current
+// trees. No presumed equivalence to a newly consolidated document.
+const ACTIVE_HISTORICAL_REMOVAL={
+ parent:"67efe20b7fe7217a62eae66397e0131240afdcab",
+ commit:"1cd3af9297bfc589850facc28f6004a4ac223273",
+ prefix:"小說/巨構世界（法月懷造物）/09_跨AI原始來源/"
+};
+function historicalActiveRepair(source,text,l,tree,context,evidence){
+ if(!evidence||evidence.verified!==true||!evidence.before||!evidence.after||!evidence.pin||!/^[a-f0-9]{40}$/.test(evidence.pin)||referenceSourceRole(source)!=="ACTIVE_NAVIGATION"||context.map.has(source)||l.status!=="PREEXISTING_MISSING"||!["inline","reference"].includes(l.kind)||l.fragment||text.slice(l.start,l.end)!==l.raw||!l.target?.startsWith(evidence.prefix)||tree.has(l.target)||evidence.after.has(l.target))return null;
+ const old=evidence.before.get(l.target);
+ if(!old||!["100644","100755"].includes(old.mode||"100644")||l.missingReview?.candidateCount>0)return null;
+ const lineStart=text.lastIndexOf("\n",l.start-1)+1,lineEnd=text.indexOf("\n",l.end),line=text.slice(lineStart,lineEnd<0?text.length:lineEnd),before=text.slice(0,l.start);
+ if(/^\s{4}|^\t/.test(line)||line.includes("\x60")||line.includes("<!--")||before.lastIndexOf("<!--")>before.lastIndexOf("-->"))return null;
+ const enc=l.target.split("/").map(p=>encodeURIComponent(p).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+ let replacement="https://github.com/Secileya/Novel/blob/"+evidence.pin+"/"+enc;
+ if(l.raw.startsWith("<")&&l.raw.endsWith(">"))replacement="<"+replacement+">";
+ return {...l,status:"HISTORICAL_TARGET_PIN_PROPOSED",replacement,historicalTarget:{path:l.target,blob:old.sha,mode:old.mode,pin:evidence.pin,removalCommit:evidence.removalCommit},destination:l.target};
+}
+
 function activeUnresolvedReason(source,l,tree,context,idx){
  const raw=l.raw.replace(/^<|>$/g,""),target=l.target||"",base=segments(target).pop()||"";
  if(/(?:…|\.\.\.|<[^>]+>|\$\{[^}]+\}|\{\{[^}]+\}\})/.test(raw))return "EXPLICIT_PLACEHOLDER_REVIEW";
@@ -292,10 +313,10 @@ function programLiteralRole(path,ref,text){
 function auditPatch(path,text,q,tree,digest){
  // Raw archives and engineering receipts must retain exact bytes, even when their links age.
  const role=referenceSourceRole(path),frozen=frozenReferenceRole(role),edits=[],held=[];
- for(const l of q.links.filter(x=>["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED"].includes(x.status))){
+ for(const l of q.links.filter(x=>["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED","HISTORICAL_TARGET_PIN_PROPOSED"].includes(x.status))){
   if(frozen||role==="DERIVED_REGENERATE_REVIEW"){held.push({start:l.start,target:l.target,reason:frozen?"IMMUTABLE_EVIDENCE_COMPATIBILITY_REQUIRED":"DERIVED_REGENERATION_REQUIRED"});continue;}
   if(text.slice(l.start,l.end)!==l.raw||typeof l.replacement!=="string"){held.push({start:l.start,target:l.target,reason:"SOURCE_SPAN_MISMATCH"});continue;}
-  edits.push({start:l.start,end:l.end,before:l.raw,after:l.replacement,reason:l.status});
+  edits.push({start:l.start,end:l.end,before:l.raw,after:l.replacement,reason:l.status,...(l.historicalTarget?{historicalTarget:l.historicalTarget}:{})});
  }
  edits.sort((a,b)=>a.start-b.start);
  if(edits.some((e,i)=>i&&e.start<edits[i-1].end))return {path,sha:tree.get(path).sha,edits:[],held:[...held,{reason:"OVERLAPPING_SPANS"}],applyAllowed:false};
@@ -323,7 +344,9 @@ function main(){
  const pin=x=>{if(!/^[a-f0-9]{40,64}$/.test(x))throw Error("PIN_REQUIRED");if(git(["rev-parse",x+"^{commit}"]).toString().trim()!==x)throw Error("PIN_MISMATCH");return x;};
  const readTree=x=>git(["ls-tree","-r","-l","-z",pin(x)]).toString("utf8").split("\0").filter(Boolean).map(s=>{const m=s.match(/^(\d+) blob ([a-f0-9]+)\s+(\d+)\t([\s\S]+)$/);if(!m)throw Error("NON_BLOB_OR_UNSUPPORTED_TREE_ENTRY");return {mode:m[1],sha:m[2],size:Number(m[3]),path:m[4]};});
  const rows=readTree(ref),previous=oldRef&&oldRef!=="-"?readTree(oldRef):[],plan=planTree(rows,previous),tree=indexTree(rows);
- const context=auditContext(tree,plan),idx=referenceIndex(tree,context),docs=migrationDeltaTextRows(rows,previous,deltaOnly),skipped=[],audits=[],counts={},anchors=new Map,anchorQueue=[],missingCounts={},literalCounts={},patches=[],patchCounts={edits:0,held:0},literalAudit=[],roleCounts={},dispositionCounts={},anchorDispositionCounts={},literalDispositionCounts={},mixedIncoming=new Map,rootRepairCounts={proposed:0},activeUnresolved=[],programLiteralReview=[],historyCandidates=[],increment=(o,k)=>{o[k]=(o[k]||0)+1;};
+ let historyEvidence=null;const ev=ACTIVE_HISTORICAL_REMOVAL,ancestor=spawnSync("git",["-C",repo,"merge-base","--is-ancestor",ev.commit,ref]);
+ if(ancestor.status===0){if(git(["rev-parse",ev.commit+"^"]).toString().trim()!==ev.parent)throw Error("HISTORICAL_REMOVAL_PARENT_MISMATCH");historyEvidence={verified:true,pin:ev.parent,removalCommit:ev.commit,prefix:ev.prefix,before:indexTree(readTree(ev.parent)),after:indexTree(readTree(ev.commit))};}
+ const context=auditContext(tree,plan),idx=referenceIndex(tree,context),docs=migrationDeltaTextRows(rows,previous,deltaOnly),skipped=[],audits=[],counts={},anchors=new Map,anchorQueue=[],missingCounts={},literalCounts={},patches=[],patchCounts={edits:0,held:0},literalAudit=[],roleCounts={},dispositionCounts={},anchorDispositionCounts={},literalDispositionCounts={},mixedIncoming=new Map,rootRepairCounts={proposed:0},historyRepairCounts={proposed:0},activeUnresolved=[],programLiteralReview=[],historyCandidates=[],increment=(o,k)=>{o[k]=(o[k]||0)+1;};
  function readTextBatch(batch,fn,skips){batch=batch.filter(r=>{if(r.size>16*1024*1024){skips.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)return;
   const buf=git(["cat-file","--batch"],batch.map(x=>x.sha).join("\n")+"\n",Math.max(1024*1024,batch.reduce((n,x)=>n+x.size+256,0)+4096));let pos=0;
   for(const r of batch){const end=buf.indexOf(10,pos);if(end<0||buf.subarray(pos,end).toString()!==r.sha+" blob "+r.size)throw Error("BLOB_READBACK_MISMATCH");const bytes=buf.subarray(end+1,end+1+r.size);pos=end+2+r.size;if(bytes.length!==r.size||buf[pos-1]!==10)throw Error("BLOB_TRUNCATED");
@@ -336,6 +359,7 @@ function main(){
    if(isDoc){q=auditDocument(r.path,s,tree,plan,context);anchors.set(r.path,anchorIndex(s));for(const l of q.links){counts[l.status]=(counts[l.status]||0)+1;
     if(l.status==="PREEXISTING_MISSING"){l.missingReview=missingReference(r.path,l,tree,context,idx);const k=l.missingReview.kind;missingCounts[k]=(missingCounts[k]||0)+1;}
     const repair=exactRootReferenceRepair(r.path,s,l,tree,context);if(repair){Object.assign(l,repair);rootRepairCounts.proposed++;}
+    else {const hist=historicalActiveRepair(r.path,s,l,tree,context,historyEvidence);if(hist){Object.assign(l,hist);historyRepairCounts.proposed++;}}
     const use=referenceDisposition(r.path,l,context);if(repair)use.action="EXACT_ROOT_REPAIR_CANDIDATE";l.disposition=use;increment(dispositionCounts,use.role+"|"+use.action);
     if(use.role==="ACTIVE_NAVIGATION"&&l.status==="PREEXISTING_MISSING")activeUnresolved.push({source:r.path,sourceBlob:r.sha,raw:l.raw,target:l.target,reason:activeUnresolvedReason(r.path,l,tree,context,idx),start:l.start,end:l.end,applyAllowed:false});
     if(frozenReferenceRole(use.role)&&["REWRITE_PROPOSED","DIRECTORY_REVIEW"].includes(l.status))historyCandidates.push({source:r.path,link:l});
@@ -357,8 +381,8 @@ function main(){
  for(const x of activeUnresolved){const o=activeReviewSummary[x.source]||{};increment(o,x.reason);activeReviewSummary[x.source]=o;}
  for(const x of programLiteralReview){const o=programReviewSummary[x.source]||{};increment(o,x.reason);programReviewSummary[x.source]=o;}
  for(const x of historyCandidates){const l=x.link,result=l.fragment&&l.fragment!=="#"?checkAnchor({...l,source:x.source},l.target,anchors,tree):null,r=historicalReadRoute(ref,x.source,l,tree,context,result);if(r){historicalNavigation.push(r);increment(historySummary,r.disposition+(r.fragmentVerified?"_FRAGMENT_OK":"_ANCHOR_REVIEW"));}else increment(historySummary,"PINNED_TARGET_REVIEW");}
- const report={schema:2,ref,oldRef,files:rows.length,plan,manifest:reversibleManifest(tree,plan),review:{anchorCounts,missingCounts,literalCounts,patchCounts,roleCounts,dispositionCounts,anchorDispositionCounts,literalDispositionCounts,mixedRoles,mixed,rootRepairCounts,activeUnresolved,programLiteralReview,historicalNavigation,activeReviewSummary,programReviewSummary,historySummary,anchors:anchorQueue,literals:literalAudit,patches},scan:{mode:deltaOnly?"CHANGED_TEXT_ONLY":"FULL",anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped,textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["Heading anchors are approximate candidates, explicit IDs exact in scanned text","Literal scanner covers known affected root paths; dynamic code, escaped strings, relative references and arbitrary text still require review","No Drive mutation or verification","No authorization"]}};
+ const report={schema:2,ref,oldRef,files:rows.length,plan,manifest:reversibleManifest(tree,plan),review:{anchorCounts,missingCounts,literalCounts,patchCounts,roleCounts,dispositionCounts,anchorDispositionCounts,literalDispositionCounts,mixedRoles,mixed,rootRepairCounts,historyRepairCounts,activeUnresolved,programLiteralReview,historicalNavigation,activeReviewSummary,programReviewSummary,historySummary,anchors:anchorQueue,literals:literalAudit,patches},scan:{mode:deltaOnly?"CHANGED_TEXT_ONLY":"FULL",anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped,textCandidates:docs.length,documentsAudited:audits.length,skipped,counts,unsupported:audits.reduce((n,x)=>n+x.unsupported,0),anchorChecksPending:audits.reduce((n,x)=>n+x.anchorChecksPending,0),audits,limitations:["Heading anchors are approximate candidates, explicit IDs exact in scanned text","Literal scanner covers known affected root paths; dynamic code, escaped strings, relative references and arbitrary text still require review","No Drive mutation or verification","No authorization"]}};
  fs.writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
- console.log(JSON.stringify({status:"DRY_RUN_ONLY",ref,oldRef,delta:plan.delta,files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,collisions:plan.collisions.length,duplicates:plan.duplicateGroups.length,scan:{mode:report.scan.mode,textCandidates:docs.length,documentsAudited:audits.length,skipped:skipped.length,anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending},review:{anchorCounts,missingCounts,literalCounts,patchCounts,roleCounts,dispositionCounts,anchorDispositionCounts,literalDispositionCounts,mixedRoles,rootRepairCounts,activeReviewSummary,programReviewSummary,historySummary}}));
+ console.log(JSON.stringify({status:"DRY_RUN_ONLY",ref,oldRef,delta:plan.delta,files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,collisions:plan.collisions.length,duplicates:plan.duplicateGroups.length,scan:{mode:report.scan.mode,textCandidates:docs.length,documentsAudited:audits.length,skipped:skipped.length,anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending},review:{anchorCounts,missingCounts,literalCounts,patchCounts,roleCounts,dispositionCounts,anchorDispositionCounts,literalDispositionCounts,mixedRoles,rootRepairCounts,historyRepairCounts,activeReviewSummary,programReviewSummary,historySummary}}));
 }
-if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest,migrationDeltaTextRows,migrationAnchorTargets,mixedRole,referenceSourceRole,referenceDisposition,exactRootReferenceRepair,mixedReferenceCensus,activeUnresolvedReason,historicalReadRoute,programLiteralRole};if(require.main===module)main();}
+if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest,migrationDeltaTextRows,migrationAnchorTargets,mixedRole,referenceSourceRole,referenceDisposition,exactRootReferenceRepair,mixedReferenceCensus,activeUnresolvedReason,historicalReadRoute,programLiteralRole,historicalActiveRepair};if(require.main===module)main();}
