@@ -362,6 +362,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceOwnerObserver(NovelV5Store));
  out.push(...testV6WorkspaceLegacyStateCensus(NovelV5Store));
  out.push(...testV6WorkspaceLegacyStateAdapter(NovelV5Store));
+ out.push(...testV6WorkspaceLegacyPreservationBatch(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -1644,6 +1645,113 @@ function testV6WorkspaceLegacyStateCensus(S){
  ok("unverified original history or different source version held",cover([witness],{...complete,originalVersionHistoryVerified:false}).verified===0&&cover([witness],{...complete,sourceVersion:"4"}).verified===0);
  ok("historical version evidence required",cover([witness],{...complete,preservedVersions:[]}).verified===0);
  active=false;ok("revoked read or coverage blocked",!read()&&!cover([witness],complete));
+ return out;
+}
+
+
+// Current RAW bytes component only. Old Drive version numbers are not
+// revision IDs. An equal current copy never certifies historical lineage.
+function v6WorkspaceLegacyRawPair(S,io,item,w,metadataOnly=false){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
+ const hold=reason=>({status:"HOLD",reason});
+ if(!w||w.sourceId!==item.id||![w.sourceId,w.backupId,w.sourceParentId,w.backupParentId].every(id)||new Set([w.sourceId,w.backupId,w.sourceParentId,w.backupParentId]).size!==4||!version(w.sourceVersion)||!version(w.backupVersion)||!H(w.sha256)||!Number.isSafeInteger(w.bytes)||w.bytes<0||w.bytes>20*1024*1024||typeof w.mime!=="string"||!w.mime||w.mime.startsWith("application/vnd.google-apps."))return hold("RAW_WITNESS_REQUIRED");
+ if(item.recordedVersions.some(v=>v!==w.sourceVersion))return hold("HISTORICAL_VERSION_REQUIRED");
+ const current=()=>io.current()===true;
+ if(!current())return hold("SCOPE_CHANGED");
+ const exact=(m,k,p,v)=>m?.id===k&&m.version===v&&m.mime===w.mime&&String(m.size)===String(w.bytes)&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&m.canDownload===true&&C(m.parents)===C([p])&&(!m.sha256Checksum||m.sha256Checksum===w.sha256);
+ const folder=io.meta(w.backupParentId);
+ if(!folder||folder.id!==w.backupParentId||folder.mime!=="application/vnd.google-apps.folder"||folder.trashed!==false||folder.ownedByMe!==true||folder.shared!==false||folder.driveId||io.privateOwnerOnly(w.backupParentId)!==true)return hold("BACKUP_FOLDER_REVIEW");
+ const a=io.meta(w.sourceId),b=io.meta(w.backupId);
+ if(!exact(a,w.sourceId,w.sourceParentId,w.sourceVersion)||!exact(b,w.backupId,w.backupParentId,w.backupVersion)||io.privateOwnerOnly(w.sourceId)!==true||io.privateOwnerOnly(w.backupId)!==true||!current())return hold("RAW_IDENTITY_OR_ACL_CHANGED");
+ if(metadataOnly){
+  // No checksum means no cheap independently confirmed recheck.
+  if(a.sha256Checksum!==w.sha256||b.sha256Checksum!==w.sha256)return hold("RAW_CHECKSUM_RECHECK_REQUIRED");
+ }else{
+  for(const m of [a,b]){
+   if(!current())return hold("SCOPE_CHANGED");
+   const bytes=io.readSource(m,{key:"RAW",method:"DOWNLOAD",mime:w.mime},{maxBytes:20*1024*1024});
+   if(!bytes||bytes.length!==w.bytes||io.digestBytes(bytes)!==w.sha256)return hold("RAW_BYTES_MISMATCH");
+  }
+ }
+ if(!current()||C(io.meta(w.sourceId))!==C(a)||C(io.meta(w.backupId))!==C(b)||C(io.meta(w.backupParentId))!==C(folder)||io.privateOwnerOnly(w.sourceId)!==true||io.privateOwnerOnly(w.backupId)!==true||io.privateOwnerOnly(w.backupParentId)!==true||!current())return hold("RAW_READBACK_RACE");
+ return {status:"RAW_CURRENT_PAIR_VERIFIED",metadataOnly,sourceVersion:w.sourceVersion,backupVersion:w.backupVersion,sha256:w.sha256,bytes:w.bytes,originalVersionHistoryVerified:false};
+}
+// Bounded durable per-plan sweep, and then a second metadata sweep.
+// It writes only a private checkpoint. Counts are snapshot observations,
+// never a current release receipt; historical coverage remains unresolved.
+function runV6WorkspaceLegacyPreservationBatch(S,io,census,plan,limit=8){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,x={})=>({status,...x,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ if(!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||!plan||!io.storage||typeof io.lock!=="function"||!Number.isSafeInteger(limit)||limit<1||limit>32)return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ const {seal,...body}=plan;
+ if(C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","censusSha256","backupFolderId","journalFolderId","witnesses"].sort())||plan.schema!==1||plan.kind!=="WORKSPACE_LEGACY_PRIVATE_BATCH_V1"||plan.ownerApproved!==true||!id(plan.writerId)||!id(plan.backupFolderId)||!id(plan.journalFolderId)||plan.backupFolderId===plan.journalFolderId||!H(seal)||seal!==io.digest(C(body))||plan.censusSha256!==io.digest(C(census))||!Array.isArray(plan.witnesses)||census.objects.length>100000)return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ const items=census.objects,ids=new Set(items.map(x=>x?.id)),by=new Map(plan.witnesses.map(x=>[x?.sourceId,x]));
+ if(ids.size!==items.length||items.some(x=>!id(x?.id)||!Array.isArray(x.recordedVersions))||by.size!==plan.witnesses.length||new Set(plan.witnesses.map(x=>x?.backupId)).size!==plan.witnesses.length||plan.witnesses.some(x=>!ids.has(x?.sourceId)||ids.has(x.backupId)||x.backupParentId!==plan.backupFolderId||[x.sourceId,x.backupId,x.sourceParentId].includes(plan.journalFolderId)))return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ const pin=C(plan),cp=C(census),current=()=>io.current()===true&&io.scopeCurrent(plan)===true&&C(plan)===pin&&C(census)===cp;
+ if(!current())return out("LEGACY_BATCH_SCOPE_REQUIRED");
+ return io.lock(()=>{
+  const scope="v6_legacy_preserve_"+seal,store=S.build({...io.storage,lock:f=>f(),setHead:(k,v)=>{if(!current())throw Error("LEGACY_BATCH_REVOKED");io.storage.setHead(k,v);}},scope);
+  let h=store.loadHeader();
+  if(!h){
+   if(!current())return out("LEGACY_BATCH_SCOPE_REQUIRED");
+   store.transaction(null,()=>({schema:1,scope,revision:0,planSeal:seal,censusSha256:plan.censusSha256,total:items.length,phase:"BYTES",cursor:0,rawVerified:0,metadataVerified:0,rows:{},receipts:{}}));h=store.loadHeader();
+  }
+  const state=h.state;
+  if(state.planSeal!==seal||state.censusSha256!==plan.censusSha256||state.total!==items.length||!["BYTES","RECHECK","COMPLETE"].includes(state.phase)||!Number.isSafeInteger(state.cursor)||state.cursor<0||state.cursor>items.length)throw Error("LEGACY_BATCH_CHECKPOINT");
+  const summary=s=>out(s.phase==="COMPLETE"?"LEGACY_BATCH_SNAPSHOT_COMPLETE":"LEGACY_BATCH_PROGRESS",{phase:s.phase,cursor:s.cursor,total:s.total,rawVerified:s.rawVerified,metadataVerified:s.metadataVerified,pendingUnpreserved:s.total,unresolvedCoverage:census.holds.slice(),snapshotOnly:true});
+  if(state.phase==="COMPLETE")return summary(state);
+  const end=Math.min(items.length,state.cursor+limit),keys=items.slice(state.cursor,end).map((x,i)=>io.digest(C([seal,state.cursor+i,x.id])));
+  const old=store.loadKeys(keys);
+  if(old.state.revision!==state.revision)throw Error("LEGACY_BATCH_CAS");
+  const changes={},phase=state.phase;let raw=state.rawVerified,meta=state.metadataVerified;
+  for(let i=state.cursor;i<end;i++){
+   if(!current())return out("LEGACY_BATCH_REVOKED");
+   const k=keys[i-state.cursor],item=items[i],prev=old.state.rows[k]||null,w=by.get(item.id),itemPin=io.digest(C(item)),witnessPin=w?io.digest(C(w)):null;
+   if(phase==="BYTES"&&prev||phase==="RECHECK"&&(!prev||prev.itemPin!==itemPin||prev.witnessPin!==witnessPin||prev.recheck!==null))throw Error("LEGACY_BATCH_ROW");
+   if(phase==="BYTES"){
+    const q=v6WorkspaceLegacyRawPair(S,{...io,current},item,w);
+    if(q.status==="RAW_CURRENT_PAIR_VERIFIED")raw++;
+    changes[k]={index:i,itemPin,witnessPin,bytes:q,recheck:null};
+   }else{
+    const q=prev.bytes.status==="RAW_CURRENT_PAIR_VERIFIED"?v6WorkspaceLegacyRawPair(S,{...io,current},item,w,true):{status:"HOLD",reason:"INITIAL_BYTES_UNVERIFIED"};
+    if(q.status==="RAW_CURRENT_PAIR_VERIFIED")meta++;
+    changes[k]={...prev,recheck:q};
+   }
+  }
+  if(!current())return out("LEGACY_BATCH_REVOKED");
+  const nextPhase=end===items.length?(phase==="BYTES"?"RECHECK":"COMPLETE"):phase,nextCursor=end===items.length&&phase==="BYTES"?0:end;
+  const result=store.transactionKeys(state.revision,keys,s=>{
+   if(!current()||s.phase!==phase||s.cursor!==state.cursor||s.planSeal!==seal)throw Error("LEGACY_BATCH_CAS");
+   for(const k of keys){if(C(s.rows[k]||null)!==C(old.state.rows[k]||null))throw Error("LEGACY_BATCH_ROW_CHANGED");s.rows[k]=changes[k];}
+   return {...s,revision:s.revision+1,phase:nextPhase,cursor:nextCursor,rawVerified:raw,metadataVerified:meta};
+  });
+  const after=store.loadKeys(keys).state;
+  if(after.revision!==result.state.revision||keys.some(k=>C(after.rows[k])!==C(changes[k])))throw Error("LEGACY_BATCH_READBACK");
+  return summary(after);
+ });
+}
+function testV6WorkspaceLegacyPreservationBatch(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},D=b=>digest(b.join(",")),sha=D([1,2]);
+ const item=id=>({id,reasons:["WATCH"],recordedVersions:["3"]}),census={objects:[item("a"),item("b"),item("c")],holds:["DISCOVERY_INCOMPLETE"]};
+ const w=k=>({sourceId:k,backupId:"copy"+k,sourceParentId:"src",backupParentId:"backup",sourceVersion:"3",backupVersion:"1",mime:"text/plain",bytes:2,sha256:sha});
+ const body={schema:1,kind:"WORKSPACE_LEGACY_PRIVATE_BATCH_V1",ownerApproved:true,writerId:"writer",censusSha256:digest(C(census)),backupFolderId:"backup",journalFolderId:"journal",witnesses:[w("a"),w("b")]},plan={...body,seal:digest(C(body))};
+ function fixture(){
+  const objects=new Map(),heads=new Map(),f={live:true,acl:true,reads:0,seq:0,fail:false,changed:false,checksum:true,body:[1,2]};
+  const io={digest,digestBytes:D,current:()=>f.live,scopeCurrent:()=>f.live,lock:fn=>fn(),privateOwnerOnly:()=>f.acl,meta:k=>k==="backup"?{id:k,mime:"application/vnd.google-apps.folder",trashed:false,ownedByMe:true,shared:false}:{id:k,mime:"text/plain",size:"2",version:k.startsWith("copy")?"1":f.changed?"4":"3",parents:[k.startsWith("copy")?"backup":"src"],trashed:false,ownedByMe:true,shared:false,canDownload:true,...(f.checksum?{sha256Checksum:sha}:{})},readSource:()=>{f.reads++;if(f.fail)throw Error("budget");return f.body;},storage:{digest,head:k=>heads.get(k)||null,setHead:(k,v)=>heads.set(k,v),put:(k,v)=>{let id="o"+(++f.seq);objects.set(id,v);return id;},get:k=>objects.get(k)}};
+  f.io=io;f.step=(p=plan,n=1)=>runV6WorkspaceLegacyPreservationBatch(S,io,census,p,n);return f;
+ }
+ let f=fixture();ok("first bounded sweep only reads one exact raw pair",f.step().cursor===1&&f.reads===2);
+ f.fail=true;ok("budget interruption cannot advance persisted cursor",fails(()=>f.step()));f.fail=false;ok("restart resumes next exact item",f.step().cursor===2&&f.reads===5);
+ ok("missing witness remains held, transition to recheck",f.step().phase==="RECHECK");
+ const reads=f.reads;ok("recheck uses exact provider checksum and version, not raw bytes",f.step().metadataVerified===1&&f.reads===reads);
+ f.changed=true;ok("changed source version not counted on later sweep",f.step().metadataVerified===1);
+ const q=f.step();ok("completed snapshot retains all historical obligations",q.phase==="COMPLETE"&&q.rawVerified===2&&q.metadataVerified===1&&q.pendingUnpreserved===3&&q.gatePassed===false&&q.unresolvedCoverage.length===1);
+ ok("completed restart performs no provider download",f.step().phase==="COMPLETE"&&f.reads===reads);
+ f=fixture();f.acl=false;ok("shared or unapproved original and backup denied",f.step().rawVerified===0&&f.reads===0);
+ f=fixture();f.body=[9,9];ok("byte mismatch held",f.step().rawVerified===0);
+ f=fixture();f.step();f.live=false;ok("scope revocation blocks next invocation",f.step().status==="LEGACY_BATCH_SCOPE_REQUIRED");
+ f=fixture();ok("witness for different source not admitted",f.step({...plan,witnesses:[w("foreign")]}).status==="LEGACY_BATCH_SCOPE_REQUIRED");
+ ok("historical version never equated with current raw copy",v6WorkspaceLegacyRawPair(S,f.io,{...item("a"),recordedVersions:["2","3"]},w("a")).reason==="HISTORICAL_VERSION_REQUIRED");
+ f=fixture();f.checksum=false;ok("no provider checksum prevents metadata-only recheck",v6WorkspaceLegacyRawPair(S,f.io,item("a"),w("a"),true).reason==="RAW_CHECKSUM_RECHECK_REQUIRED");
  return out;
 }
 
