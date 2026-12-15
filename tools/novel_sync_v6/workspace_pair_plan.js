@@ -606,7 +606,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),sha=x=>/^[a-f0-9]{40}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x),hash=x=>io.digest(C(x)),F="application/vnd.google-apps.folder",D="application/vnd.google-apps.document",out=(status,extra={})=>({status,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,publicationAuthorized:false,activated:false,...extra});
  const layout=grant?.layout,files=grant?.fixtures,run=b?.ref?.match(/^validation\/novel-v6-workspace-([a-z0-9-]{1,60})$/)?.[1],root=io.root;
  if(!io.current()||!run||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!H(b.fixtureSeal)||C(grant.binding)!==C(b)||grant.ownerApproved!==true||grant.schema!==2||!Array.isArray(layout)||layout.length!==3||!Array.isArray(files)||files.length!==1||hash({layout,fixtures:files})!==b.fixtureSeal||layout[0].id!==b.rootId||layout.some((x,i)=>x.name!==["V6_WORKSPACE_FIXTURE_"+run,"小說","測試"][i])||sp.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||files[0].path!==sp.path||files[0].profile!==sp.profile||files[0].name!==sp.path.split("/").pop().slice(0,-4)||!id(root)||new Set([root,...layout.map(x=>x.id),files[0].documentId]).size!==5)return out("W4_LITERAL_PAIR_SCOPE_REQUIRED");
- if(lane!==null&&(!["METADATA","DISCOVERY"].includes(lane)||!run.startsWith("w4a-")))return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
+ if(lane!==null&&(!["METADATA","DISCOVERY","READING","EXCEPTION"].includes(lane)||!run.startsWith("w4a-")))return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
  const file=files[0],all=[...layout,{id:file.documentId,name:file.name}],guard=()=>io.current()&&io.verify(sp).documentId===file.documentId;
  function captureDrive(){
   if(!guard())throw Error("W4_LITERAL_PAIR_FENCE");
@@ -659,7 +659,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  }
  const input=capture(),epoch="W4_LITERAL",revision=1,boundary={kind:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,workspaceName:layout[0].name,workspaceId:layout[0].id,writeRootId:layout[1].id},snapshot={ledger:{scope:boundary.kind,phase:"LIVE",complete:true,epoch,revision,rows:input.rows},observed:{inventoryRevision:revision,epoch},binding:{rootId:root,fixtureSeal:b.fixtureSeal}},tree={sha:input.rootTree,subtree:input.subtree,entries:input.entries},plan=v6WorkspacePairPlanInternal(S,io,snapshot,tree,input.commit,{workspaceId:layout[0].id,writeRootId:layout[1].id,defaultNativeExtension:"txt"},boundary),rows=Object.values(plan.rows||{});
  if(plan.status!=="W4_LITERAL_PAIR_PLAN_PRIVATE_ONLY"||plan.fullInventoryVerified!==false||rows.length!==1||rows[0].path!==sp.path||rows[0].drive?.id!==file.documentId||rows[0].kind!==(input.subtree?"COMPARE_PINNED_BYTES":"DRIVE_NEW_CANDIDATE")||rows[0].profile!==sp.profile||C(capture())!==C(input))return out("W4_LITERAL_PAIR_PLAN_REVIEW");
- if(lane==="DISCOVERY"){
+ if(["DISCOVERY","READING","EXCEPTION"].includes(lane)){
   const key=hash(["METADATA",b.fixtureSeal,input.rows]),saved=laneStore("METADATA").store.loadKeys([key]);
   if(!saved||saved.state.fixtureSeal!==b.fixtureSeal||saved.state.rows[key]===undefined)return out("W4_LITERAL_DISCOVERY_METADATA_REQUIRED");
   if(C(saved.state.rows[key])!==C(metadataRow(input.rows)))throw Error("W4_LITERAL_DISCOVERY_METADATA_READBACK");
@@ -668,6 +668,40 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  if(lane==="DISCOVERY"){
   if(!append(lane,hash(["DISCOVERY",b.fixtureSeal,input]),{input,plan,receipt},()=>C(capture())===C(input)))return out("W4_LITERAL_DISCOVERY_CHANGED_REVIEW");
   return out("W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+ }
+ if(["READING","EXCEPTION"].includes(lane)){
+  const dk=hash(["DISCOVERY",b.fixtureSeal,input]),prior=laneStore("DISCOVERY").store.loadKeys([dk]);
+  if(!prior||prior.state.fixtureSeal!==b.fixtureSeal||prior.state.rows[dk]===undefined)return out("W4_LITERAL_"+lane+"_DISCOVERY_REQUIRED");
+  if(C(prior.state.rows[dk])!==C({input,plan,receipt}))throw Error("W4_LITERAL_DISCOVERY_READBACK");
+  const current=()=>guard()&&io.head()===input.commit&&C(captureDrive())===C(input.rows);
+  if(lane==="READING"){
+   if(!input.subtree)return out("W4_LITERAL_READING_SOURCE_ABSENT");
+   const entry=input.entries.find(x=>x.path===sp.path);
+   if(!entry||entry.size>4096||!current())return out("W4_LITERAL_READING_SOURCE_REVIEW");
+   const source=io.git.capturePinnedSource(input.commit,sp.path,sp.mime);
+   if(!source||source.branch!==b.ref||source.commit!==input.commit||source.path!==sp.path||source.blob!==entry.sha||source.mode!==entry.mode||source.bytes!==entry.size||!io.allowedDigest(source.sha256))return out("W4_LITERAL_READING_SOURCE_REVIEW");
+   const bytes=io.git.readPinnedGit(source).bytes;
+   if(!bytes||bytes.length!==source.bytes||io.digestBytes(bytes)!==source.sha256||!current())return out("W4_LITERAL_READING_SOURCE_REVIEW");
+   // The literal fixture allows only exact UTF-8 source strings; do not
+   // render unknown bytes or dereference any path outside the sealed leaf.
+   const raw=io.texts.find(t=>io.digestBytes(io.encode(t))===source.sha256&&io.encode(t).length===bytes.length&&io.encode(t).every((v,i)=>(v&255)===(bytes[i]&255)));
+   if(typeof raw!=="string")return out("W4_LITERAL_READING_SOURCE_REVIEW");
+   const R=createV6GithubReading(),rendered=R.render(raw,{sourcePath:sp.path,sourceBlob:source.blob,sourceSha256:source.sha256,kind:"chapter"}),edition=R.paginate(rendered,hash(["W4A_READING",source]),io.encode);
+   if(rendered.authority!=="DERIVED_ONLY"||edition.entry.path!==R.targetPath(sp.path)||edition.entry.path===sp.path||edition.parts.length!==0)return out("W4_LITERAL_READING_RENDER_REVIEW");
+   // Private checkpoint stores the actual generated bytes, not a public
+   // Git path or a writable source association. No claim of browser/cloud.
+   const body={schema:1,fixtureSeal:b.fixtureSeal,discoverySeal:receipt.seal,source,revision:R.REV,authority:"DERIVED_ONLY",entry:edition.entry,entrySha256:io.digestBytes(io.encode(edition.entry.markdown)),renderVerified:false,publicationAuthorized:false};
+   if(!append(lane,hash(["READING",b.fixtureSeal,input,R.REV]),{...body,seal:hash(body)},current))return out("W4_LITERAL_READING_CHANGED_REVIEW");
+   return out("W4_LITERAL_READING_WITNESS_VERIFIED",{sourceBytes:source.bytes,derivativeBytes:io.encode(edition.entry.markdown).length,authority:"DERIVED_ONLY",renderVerified:false,unifiedProductionTransportVerified:false});
+  }
+  const d=rows[0].drive,ctx={pin:hash(["W4A_EXCEPTION",b.fixtureSeal,input]),groups:[],directFresh:true,direct:{[d.id]:d}};
+  // Reuse the real classifier on only the four owner-sealed metadata rows.
+  // The internal observation label is a classifier input, not a user census.
+  const dispositions=Object.values(input.rows).map(m=>v6WorkspaceExceptionRow(S,ctx,null,{id:m.id,observations:[{scope:"inventory_user",observed:true,version:m.version,name:m.name,mime:m.mime,parents:m.parents,driveId:null,shortcut:null,originMeta:m.originMeta}]},root));
+  if(dispositions.length!==4||dispositions.filter(x=>x.disposition==="FOLDER_METADATA").length!==3||dispositions.filter(x=>x.disposition==="DIRECT_PAIR_METADATA_HINT").length!==1||dispositions.some(x=>x.publicationAuthorized||x.contentReadAuthorized||x.deletionAuthorized))return out("W4_LITERAL_EXCEPTION_CLASSIFICATION_REVIEW");
+  const body={schema:1,scope:"W4A_LITERAL_SUBTREE_ONLY",fixtureSeal:b.fixtureSeal,discoverySeal:receipt.seal,rows:dispositions,fullInventoryVerified:false,sourceWrites:0};
+  if(!append(lane,hash(["EXCEPTION",b.fixtureSeal,input]),{...body,seal:hash(body)},current))return out("W4_LITERAL_EXCEPTION_CHANGED_REVIEW");
+  return out("W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",{classified:4,fullInventoryVerified:false,sourceWrites:0,unifiedProductionTransportVerified:false});
  }
  const scope="v6_w4_literal_pair",key=hash(["W4_LITERAL_PAIR",b.fixtureSeal]),ns=scope+"_"+key,st=io.storage,gate=()=>{if(!io.current())throw Error("W4_LITERAL_PAIR_FENCE");},scoped={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.head(ns);},setHead:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();st.setHead(ns,v);},put:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.put(ns,v);},get:k=>{gate();return st.get(k);}},store=S.build(scoped,scope),old=store.loadKeys([key]),row={input,plan,receipt};
  if(old&&C(old.state.rows[key])!==C(row))return out("W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW");
@@ -724,5 +758,20 @@ function testV6WorkspaceLiteralPairEvidence(S){
  ml.active=false;ok("revoked read lane cannot write",ml.lane("METADATA").status==="W4_LITERAL_PAIR_SCOPE_REQUIRED"&&ml.writes===aw);
  const tam=fixture(true,"w4a-tamper");tam.lane("METADATA");tam.objects.set([...tam.heads.values()][0].id,"tampered");ok("corrupt metadata blocks discovery",fails(()=>tam.lane("DISCOVERY"))&&tam.heads.size===1);
  ok("non-W4A fixture cannot run read lanes",fixture().lane("METADATA").status==="W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
+ const rr=fixture(true,"w4a-reading-test"),raw="V6 isolated workspace alpha\n",bs=Array.from(raw).map(x=>x.charCodeAt(0)),entry=rr.trees[sha("d")].tree[0];entry.size=bs.length;
+ const enc=t=>Array.from(t).map(x=>x.charCodeAt(0)),db=x=>digest(String.fromCharCode(...x)),source={provider:"github",repository:"Secileya/Novel",branch:rr.b.ref,commit:rr.head,path:rr.sp.path,blob:entry.sha,mode:entry.mode,bytes:bs.length,mime:rr.sp.mime,sha256:db(bs)};
+ let reads=0;Object.assign(rr.io,{texts:[raw],encode:enc,digestBytes:db,allowedDigest:h=>h===source.sha256,git:{capturePinnedSource:()=>{reads++;return source;},readPinnedGit:()=>({bytes:bs.slice()})}});
+ ok("reading cannot use an unobserved pair",rr.lane("READING").status==="W4_LITERAL_DISCOVERY_METADATA_REQUIRED"&&reads===0);
+ rr.lane("METADATA");ok("reading requires same snapshot discovery",rr.lane("READING").status==="W4_LITERAL_READING_DISCOVERY_REQUIRED"&&reads===0);
+ rr.lane("DISCOVERY");const view=rr.lane("READING"),rw=rr.writes;
+ ok("real Git reading renderer produces persisted private derivative",view.status==="W4_LITERAL_READING_WITNESS_VERIFIED"&&view.authority==="DERIVED_ONLY"&&view.renderVerified===false&&rr.heads.size===3&&reads===1);
+ ok("reading replay no extra writes",rr.lane("READING").status===view.status&&rr.writes===rw);
+ rr.io.git.readPinnedGit=()=>({bytes:bs.slice(1)});ok("damaged source bytes cannot produce receipt",rr.lane("READING").status==="W4_LITERAL_READING_SOURCE_REVIEW"&&rr.writes===rw);
+ const exc=rr.lane("EXCEPTION"),ew=rr.writes;
+ ok("real exception classifier handles scoped direct and folder rows only",exc.status==="W4_LITERAL_EXCEPTION_WITNESS_VERIFIED"&&exc.classified===4&&exc.fullInventoryVerified===false&&rr.heads.size===4);
+ ok("exception replay no extra writes",rr.lane("EXCEPTION").status===exc.status&&rr.writes===ew);
+ rr.rows.doc.version="2";ok("stale metadata holds downstream lanes",rr.lane("EXCEPTION").status==="W4_LITERAL_DISCOVERY_METADATA_REQUIRED"&&rr.writes===ew);
+ rr.rows.doc.version="1";rr.rows.doc.shared=true;ok("ACL drift prevents exception receipt",fails(()=>rr.lane("EXCEPTION"))&&rr.writes===ew);
+ const ab=fixture(false,"w4a-no-source");ab.lane("METADATA");ab.lane("DISCOVERY");ok("absent Git source never generates derivative",ab.lane("READING").status==="W4_LITERAL_READING_SOURCE_ABSENT");
  return a;
 }
