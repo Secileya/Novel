@@ -355,6 +355,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceAuthorWorkStep(NovelV5Store));
  out.push(...testV6WorkspaceReleaseEvidenceReader(NovelV5Store));
  out.push(...testV6WorkspacePhaseAuthority(NovelV5Store));
+ out.push(...testV6WorkspaceW5GitStep(NovelV5Store));
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
@@ -1380,6 +1381,77 @@ function v6WorkspacePhaseCurrent(S,io,phase,expected){
  return !!live&&live.releaseSeal===seal&&live.writerId===g.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===0&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&
  Number.isSafeInteger(end)&&end>=now&&end-now<=120000&&end<g.expiresAt&&currentHead===expected.head&&io.phaseGrantCurrent(g)===true&&io.runtimeCurrent()===true&&io.held()===true;
 }
+
+/* W5 complete-tree transaction: independent candidate proof, durable intent,
+ * phase-specific authority, one exact ref CAS, then independent readback.
+ * No public GAS entrypoint or production transport is installed here. */
+function runV6WorkspaceW5GitStep(S,io,plan,expected){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),scope="v6_workspace_w5_git_transaction",out=(status,x={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,driveVerified:false,...x});
+ const fields=["baselineHead","candidateHead","candidateTree","kind","manifestSha256","moves","originalTree","referenceEdits","ref","repository","rollbackTree","schema"];
+ if(!plan||C(Object.keys(plan).sort())!==C(fields.sort())||plan.schema!==1||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.repository!=="Secileya/Novel"||plan.ref!=="main"||
+ ![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.baselineHead===plan.candidateHead||plan.originalTree===plan.candidateTree||plan.originalTree!==plan.rollbackTree||
+ !H(plan.manifestSha256)||!Number.isSafeInteger(plan.moves)||plan.moves<1||!Number.isSafeInteger(plan.referenceEdits)||plan.referenceEdits<0||!expected||typeof io.lock!=="function"||!io.storage)return out("WORKSPACE_W5_PLAN_REQUIRED");
+ const key=io.digest(C(plan));
+ if(!H(key)||expected.operationSeal!==key||expected.head!==plan.baselineHead||io.phaseEvidence?.()?.transition?.baseline?.manifestSha256!==plan.manifestSha256)return out("WORKSPACE_W5_PLAN_SCOPE_REQUIRED");
+ return io.lock(()=>{
+  const g=io.phaseGrant?.(),e=io.phaseEvidence?.();
+  const guard=()=>{if(!g||!e||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.repository!==plan.repository||g.ref!==plan.ref||g.operationSeal!==key||!["writerId","binding","policyPin","scopeSeal","workspaceRootId"].every(k=>g[k]===expected[k])||g.evidenceSha256!==io.digest(C(e)))return false;const {seal,...body}=g;return H(seal)&&seal===io.digest(C(body))&&io.phaseGrantCurrent?.(g)===true&&io.held?.()===true&&io.runtimeCurrent?.()===true;};
+  if(!guard())return out("WORKSPACE_W5_CONTROL_REQUIRED");
+  const store=S.build({...io.storage,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_W5_CONTROL_CHANGED");io.storage.setHead(k,v);}},scope),loaded=store.load(),s=loaded?.state||{schema:1,scope,revision:-1,rows:{},receipts:{}},row=s.rows[key];
+  if(Object.entries(s.rows).some(([k,v])=>k!==key&&v.phase==="PENDING"))return out("WORKSPACE_W5_OTHER_PENDING_REVIEW");
+  const proof=io.verifyCandidate?.(plan);
+  if(proof?.verified!==true||!fields.every(k=>C(proof[k])===C(plan[k]))||proof.parent!==plan.baselineHead||proof.parentCount!==1||proof.immutableMovesVerified!==true||proof.exactScopeVerified!==true||!guard())return out("WORKSPACE_W5_CANDIDATE_REVIEW");
+  function save(old,next,receipt=null){
+   const state=store.load(),prior=state?.state;
+   if(!guard()||C(prior?.rows[key]||null)!==C(old))throw Error("WORKSPACE_W5_JOURNAL_CHANGED");
+   store.transaction(prior?.revision??null,p=>({schema:1,scope,revision:(p?.revision??-1)+1,rows:{...(p?.rows||{}),[key]:next},receipts:{...(p?.receipts||{}),...(receipt?{[key]:receipt}:{})}}));
+   if(C(store.load()?.state.rows[key])!==C(next))throw Error("WORKSPACE_W5_JOURNAL_READBACK");
+  }
+  function readback(pending){
+   if(!guard()||io.head()!==plan.candidateHead)return out("WORKSPACE_W5_PENDING_REVIEW");
+   const q=io.verifyPublished?.(plan);
+   if(q?.verified!==true||q.commit!==plan.candidateHead||q.tree!==plan.candidateTree||q.parent!==plan.baselineHead||q.parentCount!==1||io.head()!==plan.candidateHead||!guard())return out("WORKSPACE_W5_PENDING_REVIEW");
+   const receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:plan.manifestSha256,commit:q.commit,tree:q.tree,parent:q.parent,rollbackTree:plan.rollbackTree};
+   save(pending,{...pending,phase:"VERIFIED",receipt},receipt);
+   return out("WORKSPACE_W5_GIT_READBACK_VERIFIED",{gitVerified:true});
+  }
+  if(row){
+   if(C(row.plan)!==C(plan)||row.grantSeal!==g.seal||!["PENDING","VERIFIED"].includes(row.phase))return out("WORKSPACE_W5_PREVIOUS_INTENT_REVIEW");
+   if(row.phase==="PENDING")return readback(row); // no blind resend
+   if(io.head()!==plan.candidateHead)return out("WORKSPACE_W5_GIT_HISTORICAL_REVIEW");
+   const q=io.verifyPublished?.(plan);
+   return out(q?.verified===true&&q.commit===plan.candidateHead&&q.tree===plan.candidateTree&&q.parent===plan.baselineHead&&q.parentCount===1&&guard()&&io.head()===plan.candidateHead?"WORKSPACE_W5_GIT_ALREADY_VERIFIED":"WORKSPACE_W5_GIT_READBACK_REVIEW");
+  }
+  const phaseCurrent=()=>guard()&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected);
+  if(io.head()!==plan.baselineHead||!phaseCurrent())return out("WORKSPACE_W5_PHASE_REQUIRED");
+  const pending={schema:1,phase:"PENDING",operationSeal:key,grantSeal:g.seal,plan};
+  save(null,pending);
+  if(!phaseCurrent()||io.head()!==plan.baselineHead||C(store.load()?.state.rows[key])!==C(pending))return out("WORKSPACE_W5_PENDING_REVIEW");
+  try{io.publishExactCAS(plan.baselineHead,plan.candidateHead,key,()=>phaseCurrent()&&C(store.load()?.state.rows[key])===C(pending));}catch(err){if(err?.v5Deferred)throw err;return out("WORKSPACE_W5_PENDING_REVIEW");}
+  return readback(pending);
+ });
+}
+function testV6WorkspaceW5GitStep(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40);
+ const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:275,referenceEdits:138},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
+ function fixture(){
+  const workspace={rootId:"root",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:A,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:A,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,activeWriters:0};
+  const e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:"root"}},receipts:{W4_ISOLATED_CLOUD:H}},body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",sourceSha256:H,evidenceSha256:digest(C(e)),expiresAt:100000},g={...body,seal:digest(C(body))};
+  const f={active:true,held:false,head:A,proof:true,readback:true,pushes:0,lose:false,race:false,heads:new Map(),objects:new Map(),seq:0},storage={digest,head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(k,v)=>{const id="w5obj"+(++f.seq);f.objects.set(id,v);return id;},get:k=>f.objects.get(k)};
+  const io={storage,digest,lock:fn=>{if(f.held)throw Error("nested");f.held=true;try{return fn();}finally{f.held=false;}},held:()=>f.held,runtimeCurrent:()=>f.active,now:()=>1000,head:()=>f.head,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>f.active,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:A,workspaceRootId:"root",baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:"root",activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),verifyCandidate:()=>({...plan,verified:f.proof,parent:A,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true}),verifyPublished:()=>({verified:f.readback,commit:B,tree:U,parent:A,parentCount:1}),publishExactCAS:(old,next,k,guard)=>{if(!guard()||old!==A||next!==B||k!==key)throw Error("guard");f.pushes++;if(f.race){f.head="e".repeat(40);throw Error("CAS");}f.head=next;if(f.lose)throw Error("lost");}};
+  f.run=(p=plan,x=expected)=>runV6WorkspaceW5GitStep(S,io,p,x);f.io=io;return f;
+ }
+ let f=fixture(),first=f.run(),second=f.run();ok("sealed full migration transaction records actual readback",first.status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&second.status==="WORKSPACE_W5_GIT_ALREADY_VERIFIED"&&f.pushes===1);
+ f=fixture();f.lose=true;ok("lost send remains durable pending",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===1);ok("exact candidate recovered without resending",f.run().status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&f.pushes===1);
+ f=fixture();f.race=true;ok("CAS conflict keeps other head and pending",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.head==="e".repeat(40)&&f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===1);
+ f=fixture();f.readback=false;ok("provider response alone not a receipt",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===1&&f.run().status==="WORKSPACE_W5_PENDING_REVIEW");
+ f=fixture();f.active=false;ok("no phase authority no intent or send",f.run().status==="WORKSPACE_W5_CONTROL_REQUIRED"&&f.pushes===0&&!f.heads.size);
+ f=fixture();f.proof=false;ok("unverified candidate tree never sent",f.run().status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&f.pushes===0);
+ f=fixture();ok("changed migration scope cannot inherit grant",f.run({...plan,moves:274}).status==="WORKSPACE_W5_PLAN_SCOPE_REQUIRED"&&f.pushes===0);
+ f=fixture();f.io.verifyPreactivationReceipts=()=>false;ok("W4 predecessor evidence required before mutation",f.run().status==="WORKSPACE_W5_PHASE_REQUIRED"&&f.pushes===0&&!f.heads.size);
+ return out;
+}
+
 function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
  if(!prefix||!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
