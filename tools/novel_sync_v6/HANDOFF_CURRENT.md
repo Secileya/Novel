@@ -13,6 +13,18 @@
 
 **RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合，W1 為優先。** 歷史3547測試基線 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package ledger-only commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547（較3502新增45）。原地索引安全擴充、衝突雙表示保全、原件/RAW私人連結與導航、家庭Git/Drive閱讀候選接合完成；實際29冊舊鏡像正文完全相符但raw有額外bytes，新工作區未接主檔與分卷。正式logical寫入/原子parent移動仍停用。真實properties/coverage/backup/observer/W4–W7待。固定main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259全掃0跳過、275搬移138修正675保全hold，非正式遷移。
 
+**唯一下一動作：** 作者要求能做的工程一次做完，不降品質；暫不安裝中間版。最新3635雙CI及私人留言橋接、canonical家庭衍生generation已完成離線實作，尚未取得真實雲端。繼續W5/W6獨立證據及真實準備、quota/scheduler target miss、W7歷史工程件處置；家庭02–13的13個早期來源另做逐段/版本核對，不自動改01。所有剩餘可離線處理者先做，需owner OAuth/部署/舊writer停機等才停止於真實授權邊界；不以mock當驗收、不安裝中間版。
+
+### 最新整批工程：私人AI控制橋、canonical家庭代際及全文稽核
+- 前次跨程序interlock完整雙CI [49543556054](https://github.com/Secileya/Novel/actions/runs/49543556054) source `11954bb9b04302b322702f2f51f0bd1adf66f1b9`，3619整合、6 interlock，補正先前待核。
+- 新 `workspace_owner_mailbox.cjs`（`b16b369e188e0cbdf943340826ca48a1d10c5a40`）：現有Drive connector留言可接owner本機限時worker，專用私人技術Doc、完整owner-only祖先/ACL、同owner author.me、nonce/seq/expiry、最多45分鐘/64命令、僅STATUS/W4_STEP；durable claim/result/ack及原W4 interlock，未知不重送。無公開服務、憑證轉交、trigger或正式寫入。指南 `UPGRADE_ISOLATED.md`，完整雙CI [49545342497](https://github.com/Secileya/Novel/actions/runs/49545342497)，18 mailbox mock。這是可接合候選而非已連線；需要owner同帳號OAuth、排除所有舊writer的私人控制Doc及明確本機session。未建立Doc或執行session。
+- W6 canonical家庭衍生代際：`family_generation.gs` 新internal entry `novelV6WorkspaceFamilyGenerationStep_(observer)`；W6家庭專用target/grant/evidence及phase，須獨立W4/W5證據、精確main/tree/index/generation/root/owner scope、現行policy pin與私有binding。新獨立placement journal及strict adapter只在canonical家庭05/V6_代際_generation建立不可變代際；不建立/改寫正式01、原生原件、舊鏡像或正式設定。每步有界建立一folder/file，保留intent/dispatch/receipt；mutation前fresh phase，導航前先核驗其他件，最後完整set、checksum及ACL讀回。直接閱讀adapter認完整代際32件，含master snapshot、29卷、README、導航；平面舊鏡像只作已核卷連結，不冒稱完整代際。source `13abc08a3e93640c04991f8a339957a9cf24e03a`，[49546410105](https://github.com/Secileya/Novel/actions/runs/49546410105) 雙success，3635（+16）。未啟用公開入口/trigger；真實W6 Drive建檔、primary01遷移、原生導航、獨立AI讀取、quota仍未驗收。
+- 新 `audit_family_merge.cjs`（`9559197773417d05358e35b47bdbbde536138d1c`）讀固定Git blob、驗SHA/UTF-8、逐字byte比對所有實際頂層編號補充，雙04不合併、排除00導航/獨立子目錄文案/歷史卷，僅輸出證據不改內容。固定main `4127f29afca358afafab6636a619e59f508468d0`，主01 blob `87aad4f54241634654ca3990817206eb1e874123`、1,653,365 bytes、33候選，14–33共20個完整連續原文相符；02–13含兩個04共13個需逐段/版本查核（NONCONTIGUOUS_OR_MISSING_REVIEW）。不等於確定內容缺漏，不證語義整合/舊文保全或FAMILY_FULL_MERGE_GATE。按AGENTS同步工程不自動合併正式設定；另行授權正式維護。
+- 最新完整 [CI 49547129463](https://github.com/Secileya/Novel/actions/runs/49547129463)，source `15fd4c271c95be05ec50dd65b5f9e8dca198d0ed`，offline 152551244337 / family-chain 152551245098 均success；3635整合、22 package、10 remote、6 interlock、18 mailbox、25 upgrade、8 literal audit，code SHA256 `87c27e91ae309d09132fffa41d24ad00ec9813fd07767fdd29337f9b27c6a061`；候選artifact 16882962579，2026-12-22T13:07:40Z到期，非安裝授權。家庭29卷、32代際件、267索引、歷史5卷精確Git核對，實際Drive尚未驗。
+- W7同run 103必需source（100新增/3相同/0hold），本地Git overlay完整5617 main entries原樣保留，16檢查、CAS/回滾及GAS bundle精確相同，未發布。歷史optional處置仍待；scheduler capacity診斷仍TARGET_MISS，不能用合成CI宣稱真實吞吐達標。
+- 機器台帳 `be7b5eb71d0119331d475bbd7bf3501c5d15b2d8`。無正式小說、Drive、grant、deployment、trigger寫入，既有V6專案/Token/checkpoint/三舊排程保持。
+
+### 前批下一動作（歷史）
 **唯一下一動作：** 作者暫不安裝。3602遠端client完整CI及3619原地雙向provider組合/5000索引容量完整CI已過；最新本機W4跨程序interlock待CI核對。繼續非雲端AI安全操作接口、provider/receipt呼叫量及W5/W6剩餘工程，尚未取得AI直連，無實際部署；原件/舊排程/七閘門保留，不安裝中間版。
 
 ### 本批原地同步完整 transport 組合、索引容量及遠端 interlock
