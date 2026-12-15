@@ -659,6 +659,78 @@ function runV6UnifiedWorkspaceWheel(S,io){
   return out(overrun?"UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW":io.current(pin)?"UNIFIED_RUNTIME_STEP_RECORDED":"UNIFIED_RUNTIME_RELEASE_CHANGED",{lane,childStatus:status,retryAt:wait,durationMs,chargedMs:cost,allowanceMs:V6_UNIFIED_DAILY_MS,...(diagnostic?{logicalTelemetry:{schema:1,stageNames:V6_UNIFIED_TELEMETRY_STAGES,day:diagnostic.day,settled:diagnostic.settled,missing:diagnostic.missing,last:diagnostic.last,totals:diagnostic.totals,liveLatencyVerified:false}}:{})});
  });
 }
+/* Checkpoint identity and invocation authority are deliberately separate.
+ * Lifecycle revisions, schedule stop/start, replacement clock IDs and
+ * credential rotation must not discard a same-scope journal or restart
+ * the elapsed allowance. All exact raw control bytes remain fenced by
+ * controlCurrent throughout every invocation. A new scope, source,
+ * policy, grant, receipt index or legacy roster still requires review. */
+function v6UnifiedCheckpointPin(S,digest,writer,keys,raw){
+ const C=S.canonical,required=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_GITHUB_TOKEN"];
+ if(typeof writer!=="string"||!writer||!Array.isArray(keys)||!Array.isArray(raw)||keys.length!==raw.length||new Set(keys).size!==keys.length||required.some(k=>!keys.includes(k)))throw Error("UNIFIED_RUNTIME_CHECKPOINT_INPUT");
+ const items=keys.map((k,i)=>{
+  const v=raw[i];
+  if(k==="NOVEL_V6_RUNTIME_CONFIG"){
+   const c=JSON.parse(v||"null");
+   if(!c||c.writerId!==writer||c.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.publicWritesEnabled!==false||c.isolated!==true||!Number.isSafeInteger(c.revision)||c.revision<1||typeof c.enabled!=="boolean"||c.scheduleApproved!==c.enabled)throw Error("UNIFIED_RUNTIME_CHECKPOINT_CONFIG");
+   const {revision,enabled,scheduleApproved,...identity}=c;return [k,identity];
+  }
+  if(k==="NOVEL_V6_WORKSPACE_WRITER_ROSTER"){
+   const r=JSON.parse(v||"null");
+   if(!r||r.writerId!==writer||r.schema!==1||r.mode!=="WORKSPACE_WRITER_ROSTER_V1"||r.ownerApproved!==true||typeof r.seal!=="string"||!Array.isArray(r.legacy)||r.triggerId!==null&&(typeof r.triggerId!=="string"||!r.triggerId))throw Error("UNIFIED_RUNTIME_CHECKPOINT_ROSTER");
+   const {seal,triggerId,...identity}=r;if(seal!==digest(C({...identity,triggerId})))throw Error("UNIFIED_RUNTIME_CHECKPOINT_ROSTER_SEAL");
+   return [k,identity];
+  }
+  if(k==="NOVEL_V6_GITHUB_TOKEN"){
+   if(typeof v!=="string"||!v)throw Error("UNIFIED_RUNTIME_CHECKPOINT_AUTH");
+   return [k,"PRESENT"]; // token never grants authority or changes identity
+  }
+  return [k,v];
+ });
+ return digest(C(["UNIFIED_CHECKPOINT_IDENTITY_V1",writer,items]));
+}
+// A successful durable author phase need not wait another complete
+// wheel rotation. Reuse the actual fair author selector and shared
+// budget; each invocation still rechecks current scope and each mutation
+// still obtains the independent full release proof at its boundary.
+function runV6UnifiedAuthorBatch(io,limit=3){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>3)throw Error("UNIFIED_AUTHOR_BATCH_LIMIT");
+ const progress=new Set(["AUTHOR_TRANSACTION_PREPARED","AUTHOR_TRANSACTION_PENDING_RECORDED","AUTHOR_TRANSACTION_READBACK_RECORDED"]),results=[];
+ let last=null;
+ const finish=(status,retryAt=0)=>({...last,status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,authorBatch:{steps:results.length,limit,phases:results},retryAt});
+ for(let i=0;i<limit;i++){
+  if(!io.current())return finish("UNIFIED_AUTHOR_BATCH_CONTROL_CHANGED");
+  try{
+   if(io.reserve()!==true)return finish("UNIFIED_AUTHOR_BATCH_DEFERRED");
+   last=io.step();
+  }catch(e){if(e?.v5Deferred)return finish("UNIFIED_AUTHOR_BATCH_DEFERRED",Number(e.retryAt)||0);throw e;}
+  if(last?.status!=="AUTHOR_WORK_STEP_RECORDED")return finish(last?.status||"UNIFIED_AUTHOR_BATCH_REVIEW",Number(last?.retryAt)||0);
+  if(!progress.has(last.childStatus))return finish(last.status,Number(last.retryAt)||0);
+  results.push(last.childStatus);
+  if(!io.current())return finish("UNIFIED_AUTHOR_BATCH_CONTROL_CHANGED");
+  if(last.retryAt>0)break;
+ }
+ return finish(last?.status||"UNIFIED_AUTHOR_BATCH_REVIEW",Number(last?.retryAt)||0);
+}
+function testV6UnifiedCheckpointAndAuthorBatch(S){
+ const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},C=S.canonical,digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},writer="writer",keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE"],cfg={writerId:writer,workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",revision:4,enabled:true,scheduleApproved:true,publicWritesEnabled:false,isolated:true,bindings:{git:{repository:"Secileya/Novel",branch:"main"}}},rb={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:writer,legacy:[{writerId:"old",stoppedStateSha256:"state"}],triggerId:"t1"},roster=b=>({...b,seal:digest(C(b))}),raw=[JSON.stringify(cfg),JSON.stringify(roster(rb)),"token1","sealed evidence"],pin=x=>v6UnifiedCheckpointPin(S,digest,writer,keys,x),base=pin(raw),fails=f=>{try{f();return false}catch(_){return true}};
+ const paused=[JSON.stringify({...cfg,revision:5,enabled:false,scheduleApproved:false}),JSON.stringify(roster({...rb,triggerId:null})),"token2",raw[3]];
+ const resumed=[JSON.stringify({...cfg,revision:6}),JSON.stringify(roster({...rb,triggerId:"t2"})),"token3",raw[3]];
+ ok("same scope pause and new exact clock preserve checkpoint identity",pin(paused)===base&&pin(resumed)===base);
+ ok("exact raw control still changes across pause",C(paused)!==C(raw));
+ ok("different grant evidence or legacy stopped state changes pin",pin([...raw.slice(0,3),"different evidence"])!==base&&pin([raw[0],JSON.stringify(roster({...rb,legacy:[{writerId:"old",stoppedStateSha256:"other"}]})),...raw.slice(2)])!==base);
+ ok("public write mode and unsealed roster never normalize",fails(()=>pin([JSON.stringify({...cfg,publicWritesEnabled:true}),...raw.slice(1)]))&&fails(()=>pin([raw[0],JSON.stringify({...roster(rb),triggerId:"unsealed"}),...raw.slice(2)])));
+ let live=true,budget=true,events=[],answers=[],calls=0;
+ const io={current:()=>live,reserve:()=>budget,step:()=>{calls++;const q=answers.shift()||"AUTHOR_TRANSACTION_READBACK_RECORDED";events.push(q);return {status:"AUTHOR_WORK_STEP_RECORDED",childStatus:q};}};
+ answers=["AUTHOR_TRANSACTION_PREPARED","AUTHOR_TRANSACTION_PENDING_RECORDED","AUTHOR_TRANSACTION_READBACK_RECORDED"];
+ const result=runV6UnifiedAuthorBatch(io);ok("three durable stages share one bounded author turn",result.authorBatch.steps===3&&calls===3&&result.authorBatch.phases.join(",")===events.join(","));
+ calls=0;answers=["AUTHOR_TRANSACTION_PENDING_REVIEW"];ok("unknown pending result never loops or resends",runV6UnifiedAuthorBatch(io).authorBatch.steps===0&&calls===1);
+ calls=0;answers=["AUTHOR_TRANSACTION_PREPARED"];io.step=()=>{calls++;budget=false;return {status:"AUTHOR_WORK_STEP_RECORDED",childStatus:"AUTHOR_TRANSACTION_PREPARED"};};ok("second stage budget held without undoing first",runV6UnifiedAuthorBatch(io).status==="UNIFIED_AUTHOR_BATCH_DEFERRED"&&calls===1);
+ budget=true;calls=0;io.step=()=>{calls++;live=false;return {status:"AUTHOR_WORK_STEP_RECORDED",childStatus:"AUTHOR_TRANSACTION_PENDING_RECORDED"};};ok("revocation after durable pending blocks next stage",runV6UnifiedAuthorBatch(io).status==="UNIFIED_AUTHOR_BATCH_CONTROL_CHANGED"&&calls===1);
+ live=true;calls=0;io.step=()=>{calls++;throw Object.assign(Error("private"),{v5Deferred:true,retryAt:7000});};ok("provider cooldown preserved",runV6UnifiedAuthorBatch(io).retryAt===7000&&calls===1);
+ return a;
+}
+
 /* Internal candidate: requires an externally established release observer.
  * The public scheduled handler still fails closed for unified mode until
  * the actual observer, cloud acceptance and final release are installed.
@@ -669,7 +741,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  if(!observer||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||typeof observer.runtimeCurrent!=="function"||!observer.scriptObserver||!cfg||!inv||!readGrant||!grant||!release||novelV5ActiveBudget_)return out("UNIFIED_RUNTIME_OBSERVER_REQUIRED");
  const C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),root=readGrant.workspaceRoot,t=cfg.bindings?.transfer,z=cfg.bindings?.placement,g=cfg.bindings?.git;
  if(!root||!t||!z||!g||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("UNIFIED_RUNTIME_BINDINGS_REQUIRED");
- const pin=digest(C([writer,raw])),controlCurrent=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]),runtime={mode:"UNIFIED_WORKSPACE_V1",writerId:writer,binding:release.binding,policyPin:release.policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:controlCurrent};
+ const pin=v6UnifiedCheckpointPin(S,digest,writer,keys,raw),controlCurrent=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]),runtime={mode:"UNIFIED_WORKSPACE_V1",writerId:writer,binding:release.binding,policyPin:release.policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:controlCurrent};
  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:release.binding,workspaceRoot:root},readGrant)||!v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:x=>controlCurrent()&&x.writerId===writer},{binding:release.binding,policyPin:release.policyPin,workspaceRoot:root},grant)||release.scopeSeal!==grant.seal||release.workspaceRootId!==root.writeRootId)return out("UNIFIED_RUNTIME_SCOPE_REQUIRED");
  const retry="NOVEL_V6_UNIFIED_RUNTIME_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
@@ -723,9 +795,9 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   if(lane==="ADMISSION")return measure("ADMISSION",()=>dispatchPreview(false));
   if(lane==="DISCOVERY")return metaStep("USER");
   if(lane==="EXCEPTION")return runV6UnifiedMaintenanceBatch(S,{pin:()=>pin,current:runtime.current,now:()=>Date.now(),atomic,read:()=>read(maintenanceKey),write:s=>write(maintenanceKey,s),reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:metaStep});
-  if(lane==="AUTHOR")return measure("AUTHOR",()=>atomic(()=>{
+  if(lane==="AUTHOR")return measure("AUTHOR",()=>runV6UnifiedAuthorBatch({current:runtime.releaseLeaseCurrent,reserve:()=>{budget.reserve({fetch:80,drive:24,blob:12},12000);return true;},step:()=>atomic(()=>{
    novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority(),(i,g)=>runtime.releaseLeaseCurrent()&&i.writerId===probe.writerId&&i.binding===probe.binding&&i.policyPin===probe.policyPin&&i.scopeSeal===probe.scopeSeal&&g.seal===release.seal);}finally{novelV5ActiveBudget_=null;}
-  }));
+  })}));
   // Folder mutation needs separate grant and fresh release at its provider boundary.
   if(lane==="FOLDER")return metaStep("FOLDER_PROBE");
   if(lane==="READING")return measure("READING",()=>{
@@ -772,7 +844,7 @@ function testV6UnifiedWorkspaceWheel(S){
  io.day=()=>"2026-12-16";ok("clock day regression held",step().status==="UNIFIED_RUNTIME_ALLOWANCE_REVIEW");
  io.day=()=>"2026-12-17";disk.schema=1;ok("old unaccounted wheel not silently reset",step().status==="UNIFIED_RUNTIME_STATE_REVIEW");disk.schema=2;
  io.step=()=>{now+=V6_UNIFIED_RESERVE_MS;return {status:"STEP_OK"};};ok("overrun persists review rather than undercharging",step().status==="UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW"&&disk.allowance.overrun&&step().status==="UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW");
- return out;
+ return out.concat(testV6UnifiedCheckpointAndAuthorBatch(S));
 }
 
 function testV6UnifiedMetadataBatch(){
