@@ -3548,7 +3548,7 @@ function v6WorkspaceW5PrivateStageInput(S,io,raw,plan,key){
   const x=JSON.parse(raw);
   if(JSON.stringify(x)!==raw||Object.keys(x).sort().join(",")!=="candidateCommitBase64,candidateCommitBytes,candidateCommitSha256,kind,manifestBase64,manifestBytes,operationSeal,plan,releaseAuthorized,schema"||x.schema!==1||x.kind!=="W5_PRIVATE_STAGE_INPUT_V1"||x.releaseAuthorized!==false||x.operationSeal!==key||C(x.plan)!==C(plan)||!H(x.candidateCommitSha256)||!Number.isSafeInteger(x.manifestBytes)||x.manifestBytes<1||x.manifestBytes>4194304||!Number.isSafeInteger(x.candidateCommitBytes)||x.candidateCommitBytes<1||x.candidateCommitBytes>65536)return null;
   function decode(s,n){
-   if(typeof s!=="string"||s.length!==4*Math.ceil(n/3)||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))return null;
+   if(typeof s!=="string"||s.length!==4*Math.ceil(n/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return null;
    const b=io.base64Decode(s);
    return Array.isArray(b)&&b.length===n&&io.base64Encode(b)===s?b:null;
   }
