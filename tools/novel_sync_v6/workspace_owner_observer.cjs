@@ -180,7 +180,7 @@ async function remoteRun(g,op,io){
  try{
   const r=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,2*1024*1024,"POST",{function:REMOTE_OPS[op],parameters:[],devMode:false});
   result=safeRemoteResult(op,r);
-  if(io.current()!==true||C(g)!==pin)result=null;
+  if(io.current()!==true||C(g)!==pin||C(await remotePreflight(g,io))!==C(proof))result=null;
  }catch(_){}
  const receipt={...record,status:result?"RESPONSE_RECORDED":"REMOTE_EXECUTION_UNCERTAIN_STOP",finishedAt:io.now(),result,releaseAuthorized:false};
  io.finish(receipt);return receipt;
@@ -211,6 +211,14 @@ module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOn
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length}));return;}
+ if(mode==="--plan-run"){
+  if(!scopePath||!outPath||extra.length!==4||extra[3]!=="--owner-confirms-private-executable")throw Error("OBSERVER_REMOTE_PLAN_USAGE");
+  const [scriptId,deploymentId,version]=extra,{packageAt}=require("./upgrade_isolated.cjs"),candidate=packageAt(scopePath),dest=privatePath(outPath,false);
+  const body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId,deploymentId,versionNumber:Number(version),codeSha256:candidate.codeSha256,fileSetSha256:candidate.fileSetSha256,allowed:["STATUS","W4_STEP"]},scope=remoteScope({...body,seal:digest(C(body))});
+  await remotePreflight(scope,{current:()=>true,readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,fetch});
+  const bytes=JSON.stringify(scope,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");
+  console.log(JSON.stringify({status:"PRIVATE_EXECUTABLE_SCOPE_SAVED_NO_EXECUTION",releaseAuthorized:false}));return;
+ }
  if(mode==="--run"){
   if(!scopePath||!outPath||extra.length!==1)throw Error("OBSERVER_REMOTE_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
