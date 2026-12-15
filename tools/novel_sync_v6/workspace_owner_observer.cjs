@@ -531,6 +531,13 @@ async function w5InputTests(){
   let f=fixture("one");ok("private upload persists intent before single POST",(await f.run()).status==="W5_INPUT_PENDING_READBACK"&&f.posts===1&&!!f.j.intent());
   ok("second invocation independently pins bytes ACL and version",(await f.run()).status==="W5_INPUT_VERIFIED"&&f.j.descriptor()?.version==="1"&&f.posts===1);
   ok("verified rerun GET only",(await f.run()).status==="W5_INPUT_ALREADY_VERIFIED"&&f.posts===1);
+  const descriptor=f.j.descriptor(),binding={scope:"PRIVATE_ISOLATED",approved:true,writerId:scope.writerId,rootId:scope.rootId,folderId:scope.folderId,maxBytes:6*1024*1024},metadata=()=>({...f.object,mime:f.object.mimeType,canDownload:f.object.capabilities.canDownload}),readBytes=()=>Array.from(f.bits),readIO={digest,digestBytes:D,decode:b=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(b)),encode:s=>Array.from(Buffer.from(s,"utf8")),base64Decode:s=>Array.from(Buffer.from(s,"base64")),base64Encode:b=>Buffer.from(b).toString("base64"),gitObject:G,current:()=>f.live,descriptorCurrent:(x,y)=>C(x)===C(scope)&&C(y)===C(descriptor),checkBinding:()=>true,meta:metadata,privateOwnerOnly:()=>true,readPrivate:()=>({meta:metadata(),bytes:readBytes()})};
+  const gasRead=(d=descriptor,b=binding,io=readIO)=>w5InputCore.read(S,io,scope,d,b,plan,key);
+  const loaded=gasRead();ok("owner REST descriptor feeds exact GAS input decoder and returns original manifest and commit",loaded&&Buffer.from(loaded.manifestBytes).equals(manifest)&&Buffer.from(loaded.candidateCommitBytes).equals(rawCommit));
+  ok("GAS reader refuses a different folder or pointer",!gasRead(descriptor,{...binding,folderId:"foreign"})&&!gasRead({...descriptor,objectId:"foreign"}));
+  ok("GAS reader denies nonprivate ACL or stale descriptor",!gasRead(descriptor,binding,{...readIO,privateOwnerOnly:()=>false})&&!gasRead(descriptor,binding,{...readIO,descriptorCurrent:()=>false}));
+  ok("GAS reader denies changed bytes and mid-read revoke",!gasRead(descriptor,binding,{...readIO,readPrivate:()=>({meta:metadata(),bytes:readBytes().map((x,i)=>i===0?x^1:x)})})&&!gasRead(descriptor,binding,{...readIO,readPrivate:()=>{f.live=false;return {meta:metadata(),bytes:readBytes()};}}));f.live=true;
+
   f.object.version="2";ok("new version never silently accepted",(await f.run()).status==="W5_INPUT_PREVIOUS_REVIEW"&&f.posts===1);
   f=fixture("lost");f.mode="lost";ok("lost reply recovered by GET without resend",(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&(await f.run()).status==="W5_INPUT_VERIFIED"&&f.posts===1);
   f=fixture("absent");f.mode="absent";ok("absent after send held forever without resend",(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&(await f.run()).status==="W5_INPUT_PENDING_REVIEW"&&f.posts===1);
