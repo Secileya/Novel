@@ -251,16 +251,40 @@ async function observeW7Source(g,source,main,io){
   if(x.source!==source||x.codeSha256!==local.codeSha256||x.manifestSha256!==local.manifestSha256||x.fileSetSha256!==g.fileSetSha256)throw Error("OBSERVER_W7_INSTALLED_SOURCE");
   return {source:x.source,codeSha256:x.codeSha256,manifestSha256:x.manifestSha256,fileSetSha256:x.fileSetSha256};
  }
- const a=await installed("/content"),v=await installed("/content?versionNumber="+g.versionNumber);
+ async function deployments(){
+  const seen=new Set(),ids=new Set(),result=[];let token=null;
+  for(let i=0;i<20;i++){
+   check();const q=await remoteRead(base+"/deployments?pageSize=50"+(token?"&pageToken="+encodeURIComponent(token):""),io.readToken(),io.fetch,2*1024*1024);check();
+   if(!q||q.error||Object.keys(q).some(k=>k!=="deployments"&&k!=="nextPageToken")||q.deployments!==undefined&&!Array.isArray(q.deployments)||q.deployments===undefined&&q.nextPageToken)throw Error("OBSERVER_W7_DEPLOYMENT_LIST");
+   for(const d of q.deployments||[]){
+    if(!id(d?.deploymentId)||ids.has(d.deploymentId)||d.deploymentConfig?.scriptId!==g.scriptId||!Number.isSafeInteger(d.deploymentConfig?.versionNumber??0)||(d.deploymentConfig?.versionNumber??0)<0||!Array.isArray(d.entryPoints||[]))throw Error("OBSERVER_W7_DEPLOYMENT_LIST");
+    ids.add(d.deploymentId);const versionNumber=d.deploymentConfig.versionNumber??0,entries=d.entryPoints||[];
+    // Allow the non-executable default HEAD entry but no second executable
+    // or additional versioned endpoint. Never infer roster from one GET.
+    if(d.deploymentId===g.deploymentId){
+     if(versionNumber!==g.versionNumber||entries.length!==1||entries[0].entryPointType!=="EXECUTION_API"||entries[0].executionApi?.entryPointConfig?.access!=="MYSELF")throw Error("OBSERVER_W7_DEPLOYMENT_LIST");
+    }else if(versionNumber!==0||entries.length)throw Error("OBSERVER_W7_EXTRA_DEPLOYMENT");
+    result.push({id:d.deploymentId,versionNumber,entries});
+   }
+   if(result.length>1000)throw Error("OBSERVER_W7_DEPLOYMENT_LIST");
+   token=q.nextPageToken;
+   if(token===undefined||token===""){
+    if(!ids.has(g.deploymentId))throw Error("OBSERVER_W7_DEPLOYMENT_LIST");
+    return result.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+   }
+   if(typeof token!=="string"||token.length>4096||seen.has(token))throw Error("OBSERVER_W7_DEPLOYMENT_LIST");seen.add(token);
+  }throw Error("OBSERVER_W7_DEPLOYMENT_LIST");
+ }
+ const roster=await deployments(),a=await installed("/content"),v=await installed("/content?versionNumber="+g.versionNumber);
  if(C(a)!==C(v))throw Error("OBSERVER_W7_DEPLOYED_SOURCE");
- if(C(await remotePreflight(g,{...io,current}))!==C(deployment)||C(await installed("/content"))!==C(a))throw Error("OBSERVER_W7_DEPLOYMENT_CHANGED");
- await head();const end=check(),body={schema:1,kind:"W7_MAIN_SOURCE_DEPLOYMENT_COMPONENT_V1",repository:"Secileya/Novel",main,mainTree:root,sourceCommit:source,sourceTree:local.root,requiredSourceCount:local.files.length,requiredSourceSha256:digest(C(local.files)),writerId:g.scriptId,deploymentId:g.deploymentId,versionNumber:g.versionNumber,...a,startedAt:start,observedAt:end};
+ if(C(await remotePreflight(g,{...io,current}))!==C(deployment)||C(await installed("/content"))!==C(a)||C(await deployments())!==C(roster))throw Error("OBSERVER_W7_DEPLOYMENT_CHANGED");
+ await head();const end=check(),body={schema:1,kind:"W7_MAIN_SOURCE_DEPLOYMENT_COMPONENT_V1",repository:"Secileya/Novel",main,mainTree:root,sourceCommit:source,sourceTree:local.root,requiredSourceCount:local.files.length,requiredSourceSha256:digest(C(local.files)),writerId:g.scriptId,deploymentId:g.deploymentId,versionNumber:g.versionNumber,deploymentRosterSha256:digest(C(roster)),deploymentCount:roster.length,...a,startedAt:start,observedAt:end};
  return {...body,seal:digest(C(body)),sourceAndDeploymentExact:true,archiveDispositionVerified:false,writerRosterVerified:false,gatePassed:false,releaseAuthorized:false,productionWrites:0};
 }
 async function w7Tests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}};
  const source="a".repeat(40),main="b".repeat(40),root="c".repeat(40),mainTree="d".repeat(40),file={path:"tools/novel_sync_v6/build.cjs",mode:"100644",type:"blob",sha:"e".repeat(40)},files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+source+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]},g={...body,seal:digest(C(body))};
- let mode="",live=true,now=1000,heads=0,requests=0;
+ let mode="",live=true,now=1000,heads=0,requests=0,lists=0;
  const io={now:()=>now,current:()=>live,readToken:()=>"fixture",localSource:()=>({source,root,files:[file],codeSha256:mode==="build"?"f".repeat(64):x.codeSha256,manifestSha256:x.manifestSha256}),gitRead:async p=>{
   if(p==="/git/ref/heads/main"){heads++;return {ref:"refs/heads/main",object:{type:"commit",sha:mode==="race"&&heads>1?source:main}};}
   if(p==="/git/commits/"+source)return {sha:source,tree:{sha:mode==="tree"?mainTree:root}};
@@ -269,12 +293,19 @@ async function w7Tests(){
   throw Error("unexpected fixture Git path");
  },fetch:async(url,opt)=>{requests++;if(opt.method!=="GET"||opt.redirect!=="error"||opt.headers.Authorization!=="Bearer fixture"||!url.startsWith("https://script.googleapis.com/"))throw Error("unexpected fixture request");
   if(mode==="revoke")live=false;if(mode==="expire")now+=120001;
-  const u=new URL(url),r=u.pathname.endsWith("/content")?{scriptId:"script",files:mode==="head"&&!u.searchParams.has("versionNumber")?files.slice(0,3):files}:u.pathname.includes("/deployments/")?{deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:mode==="public"?"ANYONE":"MYSELF"}}}]}:{scriptId:"script",title:"Novel_Sync_V6_PRIVATE"};
+  const u=new URL(url),selected={deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:"MYSELF"}}}]};
+  if(u.pathname.endsWith("/deployments")){
+   lists++;
+   const extra={...selected,deploymentId:"extra"};
+   const list=mode==="pageExtra"&&!u.searchParams.has("pageToken")?{deployments:[selected],nextPageToken:"next"}:mode==="pageExtra"?{deployments:[extra]}:mode==="rosterDrift"&&lists>1?{deployments:[selected,{deploymentId:"newhead",deploymentConfig:{scriptId:"script"}}]}:mode==="missingDeployment"?{deployments:[]}:{deployments:[selected]};
+   return new Response(JSON.stringify(list),{status:200});
+  }
+  const r=u.pathname.endsWith("/content")?{scriptId:"script",files:mode==="head"&&!u.searchParams.has("versionNumber")?files.slice(0,3):files}:u.pathname.includes("/deployments/")?{deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:mode==="public"?"ANYONE":"MYSELF"}}}]}:{scriptId:"script",title:"Novel_Sync_V6_PRIVATE"};
   return new Response(JSON.stringify(r),{status:200});
  }};
- const run=()=>{heads=0;return observeW7Source(g,source,main,io);};
+ const run=()=>{heads=0;lists=0;return observeW7Source(g,source,main,io);};
  const z=await run();ok("main exact and both installed sources independently read, only partial component",z.sourceAndDeploymentExact&&z.gatePassed===false&&z.productionWrites===0&&heads===2&&requests>0);
- for(const m of ["build","tree","missing","changed","truncated","head","public","race"]){mode=m;ok("W7 rejects "+m,await fails(run));}
+ for(const m of ["build","tree","missing","changed","truncated","head","public","race","pageExtra","rosterDrift","missingDeployment"]){mode=m;ok("W7 rejects "+m,await fails(run));}
  mode="revoke";ok("W7 mid-read revocation held",await fails(run));live=true;mode="expire";ok("W7 bounded total observation",await fails(run));
  let urlSeen=false;await w7PublicGitRead("/git/ref/heads/main",async(url,opt)=>{urlSeen=url===W7_GIT_BASE+"/git/ref/heads/main"&&opt.method==="GET"&&opt.redirect==="error"&&!opt.headers.Authorization;return new Response("{}",{status:200});});ok("Git public read uses no Google credential",urlSeen);
  ok("arbitrary Git path denied",await fails(()=>w7PublicGitRead("/issues",()=>{throw Error("unexpected");})));
