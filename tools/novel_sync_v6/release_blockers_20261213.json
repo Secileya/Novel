@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "C2/W1/W4 scoped METADATA/DISCOVERY wheel components wired; verify integrated CI and continue remaining three lanes and complete live provider proof",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，首輪CI 49673754287 offline失敗（DISCOVERY review誤認AUTHOR失聯），已修正測試按AUTHOR lane判定、保留原PENDING不重送斷言；修正源碼21590a52，CI 49673901493 待驗；非真實GAS、非全Drive census、非正式provider驗收。下一批先查修正後CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。"
+    "focus": "C1 independent observer and authenticated W5 transport; C2 full provider and remaining coverage; retain W1–W7 gates",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4637整合（較4601新增36）、48實際本地W5 CAS、17 input/7 principal/16 W7/103 source-package，雙CI 49676028353 success。W4A同一wheel七lane皆已接有界隔離adapter：METADATA/DISCOVERY固定四節點私人receipt；READING讀固定blob/精確bytes並以既有render/paginate生成私人journal衍生版；EXCEPTION用既有分類器只對四節點；FOLDER重用general provider並分離grant/state/journal/root。第14 owner導航用既有第13終態固定version/head，只認已settle exact terminal並要求七lane全到齊；保留舊cursor，不授權、不代表全域wheel/W4，實際GAS未跑。下一批優先C1獨立全gate/roster/receipt/phase observer及authenticated W5 claim/authorize，並完成C2真實全域metadata/discovery與exception、閱讀實際provider/navigation、folder完整coverage、24 phases及衝突/中斷缺口；C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本與公平追趕、正式schedule/activation、C7/W6/W7。固定main 3b76fbb7，5650 entries全保留，103 required 100 add/3 exact/0 hold；家庭31卷+導覽、277 index、歷史5卷未改、21 exact/13 review。重負荷75–270分鐘miss仍在，W5跨provider permission+Git push非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。正式服務不變，作者暫無安裝操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整需求及七閘門不降。C2/W1/W4 本批已在開發分支接入同一 W4A wheel 的 METADATA/DISCOVERY 有界私人 fixture adapter：metadata封存四個節點，無Git內容讀取；discovery核對同版本metadata receipt，再用既有scoped pair planner、固定validation ref/tree、精確讀回、append-only snapshots。23焦點檢查（11新增）通過、三接線檔語法通過，首輪CI 49673754287 offline失敗（DISCOVERY review誤認AUTHOR失聯），已修正測試按AUTHOR lane判定、保留原PENDING不重送斷言；修正源碼21590a52，CI 49673901493 待驗；非真實GAS、非全Drive census、非正式provider驗收。下一批先查修正後CI（若被交接提交取代則查最新同source CI），修復任何回歸；續接READING/FOLDER/EXCEPTION，完善METADATA/DISCOVERY全域provider、真正24 phases、C1獨立全gate/roster/receipt與authenticated W5 claim/authorize、C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本公平追趕、schedule/activation、C7/W6/W7。此前4578整合及48 W5/17 input/7 principal/16 W7/103 source-package成功CI 49670356254仍是歷史已完整驗證基線；最新main起點b45082a7未重跑整庫。W5跨provider許可非原子須獨占停機，重負荷75–270分鐘仍miss；正式tick硬停用，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；保留舊writer/PENDING/247歷史件/原件，不部署、不公開正式資料、不停舊writer、不擴OAuth，無作者操作。",
+    "next": "作者暫不安裝中間版，完整需求及七閘門不降。最新4637整合（較4601新增36）、48實際本地W5 CAS、17 input/7 principal/16 W7/103 source-package，雙CI 49676028353 success。W4A同一wheel七lane皆已接有界隔離adapter：METADATA/DISCOVERY固定四節點私人receipt；READING讀固定blob/精確bytes並以既有render/paginate生成私人journal衍生版；EXCEPTION用既有分類器只對四節點；FOLDER重用general provider並分離grant/state/journal/root。第14 owner導航用既有第13終態固定version/head，只認已settle exact terminal並要求七lane全到齊；保留舊cursor，不授權、不代表全域wheel/W4，實際GAS未跑。下一批優先C1獨立全gate/roster/receipt/phase observer及authenticated W5 claim/authorize，並完成C2真實全域metadata/discovery與exception、閱讀實際provider/navigation、folder完整coverage、24 phases及衝突/中斷缺口；C6 Drive原件/歷史保全及遠端CAS、C3原件、C4實際成本與公平追趕、正式schedule/activation、C7/W6/W7。固定main 3b76fbb7，5650 entries全保留，103 required 100 add/3 exact/0 hold；家庭31卷+導覽、277 index、歷史5卷未改、21 exact/13 review。重負荷75–270分鐘miss仍在，W5跨provider permission+Git push非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。正式服務不變，作者暫無安裝操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -9016,43 +9016,33 @@
         }
       },
       "latestCompleteCI": {
-        "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
-        "run": 49670356254,
-        "offlineJob": 152992549028,
-        "familyChainJob": 152992549604,
-        "integrated": 4578,
-        "package": 22,
-        "refresh": 16,
-        "remote": 19,
-        "interlock": 9,
-        "mailbox": 20,
-        "upgrade": 25,
-        "literalAudit": 17,
-        "w7Component": 16,
-        "w7ActualSourcePackage": 103,
-        "w5ManifestStage": 19,
-        "w5PrivateBinding": 6,
-        "w5ManifestReaderChecks": 9,
-        "codeSha256": "13f98defd4e454fde6133482f31c83e1119b0ab7cc284feb4365398d91501695",
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false,
-        "familyChainStatus": "completed",
-        "familyChainConclusion": "success",
-        "sourceOverlay": {
-          "main": "85f964e20ee173f6b3305163bda2eec591fe5588",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5648,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true,
-          "manifestSha256": "be803c68e7174f154aa5c3370ee5fefc836e0bb1f98bd0ca2149105161a980a1"
-        },
-        "w5NativeDispatch": 17,
-        "w5PrivateInputTransport": 17,
-        "principalComponent": 7
+        "source": "05437090d3337439f592ae639ef1f8a78864b5b7",
+        "runId": 49676028353,
+        "offlineJobId": 153012582317,
+        "familyChainJobId": 153012582492,
+        "offline": "success",
+        "familyChain": "success",
+        "integrated": 4637,
+        "candidate": 22,
+        "requiredSourcePackage": 103,
+        "codeSha256": "7dc6c29354679803d550d50c717c9b08484cd0711f3605ff47c7dd02d27013a8",
+        "pinnedMain": "3b76fbb7d8421dfd11ae3007c81c80d79768bc59",
+        "preservedEntries": 5650,
+        "requiredAdd": 100,
+        "requiredExact": 3,
+        "requiredHold": 0,
+        "localOverlayChecks": 19,
+        "overlayManifestSha256": "4f1b3d6635f70ac9677c428a50e67247760f767be4cd78ab8d751be4a8d9c1b1",
+        "localW5Checks": 48,
+        "moveCount": 277,
+        "referenceEdits": 138,
+        "referenceFiles": 8,
+        "compactManifestBytes": 472345,
+        "bundleBytes": 10765,
+        "manifestSha256": "e0b0de3580a20fe7c23b2be48b5de528fc196e2e76af2628f2f2dc9adf7c7946",
+        "originalTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+        "rollbackTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+        "candidateTree": "5c008dd3c7234b696190484b1d2bc726994fdda5"
       },
       "previousCompleteCI_20261215": {
         "source": "d0910e8653e2343413d33dd1fc4da1ad62398a6d",
@@ -9667,43 +9657,33 @@
         }
       },
       "latestCandidateCI": {
-        "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
-        "run": 49670356254,
-        "offlineJob": 152992549028,
-        "familyChainJob": 152992549604,
-        "integrated": 4578,
-        "package": 22,
-        "refresh": 16,
-        "remote": 19,
-        "interlock": 9,
-        "mailbox": 20,
-        "upgrade": 25,
-        "literalAudit": 17,
-        "w7Component": 16,
-        "w7ActualSourcePackage": 103,
-        "w5ManifestStage": 19,
-        "w5PrivateBinding": 6,
-        "w5ManifestReaderChecks": 9,
-        "codeSha256": "13f98defd4e454fde6133482f31c83e1119b0ab7cc284feb4365398d91501695",
-        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
-        "releaseAuthorized": false,
-        "familyChainStatus": "completed",
-        "familyChainConclusion": "success",
-        "sourceOverlay": {
-          "main": "85f964e20ee173f6b3305163bda2eec591fe5588",
-          "required": 103,
-          "add": 100,
-          "exact": 3,
-          "hold": 0,
-          "mainEntries": 5648,
-          "allPreserved": true,
-          "checks": 19,
-          "archiveDispositionRequired": true,
-          "manifestSha256": "be803c68e7174f154aa5c3370ee5fefc836e0bb1f98bd0ca2149105161a980a1"
-        },
-        "w5NativeDispatch": 17,
-        "w5PrivateInputTransport": 17,
-        "principalComponent": 7
+        "source": "05437090d3337439f592ae639ef1f8a78864b5b7",
+        "runId": 49676028353,
+        "offlineJobId": 153012582317,
+        "familyChainJobId": 153012582492,
+        "offline": "success",
+        "familyChain": "success",
+        "integrated": 4637,
+        "candidate": 22,
+        "requiredSourcePackage": 103,
+        "codeSha256": "7dc6c29354679803d550d50c717c9b08484cd0711f3605ff47c7dd02d27013a8",
+        "pinnedMain": "3b76fbb7d8421dfd11ae3007c81c80d79768bc59",
+        "preservedEntries": 5650,
+        "requiredAdd": 100,
+        "requiredExact": 3,
+        "requiredHold": 0,
+        "localOverlayChecks": 19,
+        "overlayManifestSha256": "4f1b3d6635f70ac9677c428a50e67247760f767be4cd78ab8d751be4a8d9c1b1",
+        "localW5Checks": 48,
+        "moveCount": 277,
+        "referenceEdits": 138,
+        "referenceFiles": 8,
+        "compactManifestBytes": 472345,
+        "bundleBytes": 10765,
+        "manifestSha256": "e0b0de3580a20fe7c23b2be48b5de528fc196e2e76af2628f2f2dc9adf7c7946",
+        "originalTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+        "rollbackTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+        "candidateTree": "5c008dd3c7234b696190484b1d2bc726994fdda5"
       },
       "workspaceW4RecoveryPreview": {
         "date": "2026-12-15",
@@ -11156,7 +11136,7 @@
           "21590a52a94fef16ea641e80f50f0ed1ccbeeada"
         ],
         "mainAtStart": "b45082a7e171cd1719c3693b0893b3606bb3af8a",
-        "status": "SCOPED_COMPONENT_FOCUSED_PASS_CI_TEST_FIX_PENDING",
+        "status": "SCOPED_INTEGRATED_PASS_NOT_LIVE_GATE",
         "focusedChecks": 23,
         "newFocusedChecks": 11,
         "syntaxCheckedFiles": 3,
@@ -11190,7 +11170,117 @@
           "reason": "workspaceAcceptance: unknown PENDING test misclassified DISCOVERY CHILD_REVIEW as AUTHOR failure",
           "fix": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
           "fixVerification": "Syntax passed; integrated rerun pending"
+        },
+        "verifiedAfterRepair": {
+          "source": "7702f32571ff258e0fe3338611901b0b003b11b6",
+          "runId": 49673996017,
+          "offline": "success",
+          "familyChain": "success",
+          "integrated": 4601,
+          "codeSha256": "9b6fbfdc32c9ebc4c246451557a1e3e5102e3be25684c1c40465f7f729501ce4"
         }
+      },
+      "previousCompleteCI_20261216_w5PrivateInputPrincipalTransport": {
+        "source": "977b5cfb118266e3110cc2f49c3666c4d220ca27",
+        "run": 49670356254,
+        "offlineJob": 152992549028,
+        "familyChainJob": 152992549604,
+        "integrated": 4578,
+        "package": 22,
+        "refresh": 16,
+        "remote": 19,
+        "interlock": 9,
+        "mailbox": 20,
+        "upgrade": 25,
+        "literalAudit": 17,
+        "w7Component": 16,
+        "w7ActualSourcePackage": 103,
+        "w5ManifestStage": 19,
+        "w5PrivateBinding": 6,
+        "w5ManifestReaderChecks": 9,
+        "codeSha256": "13f98defd4e454fde6133482f31c83e1119b0ab7cc284feb4365398d91501695",
+        "schedulerDiagnostic": "UNIFIED_SCHEDULER_MODEL_DIAGNOSTIC_NOT_LIVE_HEAVY_TARGET_MISS",
+        "releaseAuthorized": false,
+        "familyChainStatus": "completed",
+        "familyChainConclusion": "success",
+        "sourceOverlay": {
+          "main": "85f964e20ee173f6b3305163bda2eec591fe5588",
+          "required": 103,
+          "add": 100,
+          "exact": 3,
+          "hold": 0,
+          "mainEntries": 5648,
+          "allPreserved": true,
+          "checks": 19,
+          "archiveDispositionRequired": true,
+          "manifestSha256": "be803c68e7174f154aa5c3370ee5fefc836e0bb1f98bd0ca2149105161a980a1"
+        },
+        "w5NativeDispatch": 17,
+        "w5PrivateInputTransport": 17,
+        "principalComponent": 7
+      },
+      "workspaceW4SevenLaneScopedReview": {
+        "date": "2026-12-16",
+        "source": "05437090d3337439f592ae639ef1f8a78864b5b7",
+        "guideCommit": "76100937e17f3b9fb484756ce82ebc383348eb81",
+        "status": "SCOPED_INTEGRATED_PASS_NOT_LIVE_GATE",
+        "commits": [
+          "56d64fb63aa5b01fd7cd22ce39b29f6c5b84bc74",
+          "cb6f1355531766f85bfc538fb12ff7c7e25344ba",
+          "2f3375cf350155216038394ef05428084b1b955d",
+          "ed19d238095329e79f6d20ec3d0a802c9943efec",
+          "4c65577ec00ef9973059c6eb8fe7f1e4dc1cb897",
+          "8ed6a0f28d8918ee9e1c1e3c77dd6faf8cff22ed",
+          "05437090d3337439f592ae639ef1f8a78864b5b7"
+        ],
+        "previousCI": {
+          "source": "4c65577ec00ef9973059c6eb8fe7f1e4dc1cb897",
+          "runId": 49675457538,
+          "offline": "success",
+          "familyChain": "success",
+          "integrated": 4622
+        },
+        "ci": {
+          "source": "05437090d3337439f592ae639ef1f8a78864b5b7",
+          "runId": 49676028353,
+          "offlineJobId": 153012582317,
+          "familyChainJobId": 153012582492,
+          "offline": "success",
+          "familyChain": "success",
+          "integrated": 4637,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "codeSha256": "7dc6c29354679803d550d50c717c9b08484cd0711f3605ff47c7dd02d27013a8",
+          "pinnedMain": "3b76fbb7d8421dfd11ae3007c81c80d79768bc59",
+          "preservedEntries": 5650,
+          "requiredAdd": 100,
+          "requiredExact": 3,
+          "requiredHold": 0,
+          "localOverlayChecks": 19,
+          "overlayManifestSha256": "4f1b3d6635f70ac9677c428a50e67247760f767be4cd78ab8d751be4a8d9c1b1",
+          "localW5Checks": 48,
+          "moveCount": 277,
+          "referenceEdits": 138,
+          "referenceFiles": 8,
+          "compactManifestBytes": 472345,
+          "bundleBytes": 10765,
+          "manifestSha256": "e0b0de3580a20fe7c23b2be48b5de528fc196e2e76af2628f2f2dc9adf7c7946",
+          "originalTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+          "rollbackTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+          "candidateTree": "5c008dd3c7234b696190484b1d2bc726994fdda5"
+        },
+        "closed": [
+          "修復先前metadata/discovery author失聯測試，4601整合雙CI成功",
+          "W4A七lane有界隔離adapter接同一wheel，4622整合雙CI成功",
+          "第14 owner最終七lane exact settled review，4637整合雙CI成功"
+        ],
+        "focused": {
+          "pair": 33,
+          "newPair": 10,
+          "finalReview": 9,
+          "ownerNavigation": 42
+        },
+        "limitations": "C1獨立全gate/roster/receipt/phase observer及authenticated W5 claim/authorize；C2全域實際provider、24 phases、衝突/中斷；C6 Drive原件及歷史與遠端CAS、C3原件、C4重負荷公平追趕及實測成本、正式schedule/activation、C7/W6/W7。未跑真實GAS，未發布，未改正式資料。"
       }
     },
     "workPackages": [
@@ -11372,26 +11462,42 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+        "source": "05437090d3337439f592ae639ef1f8a78864b5b7",
         "ci": {
-          "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
-          "run": 49673901493,
-          "status": "pending",
-          "previousCancelledRun": 49673569278
+          "source": "05437090d3337439f592ae639ef1f8a78864b5b7",
+          "runId": 49676028353,
+          "offlineJobId": 153012582317,
+          "familyChainJobId": 153012582492,
+          "offline": "success",
+          "familyChain": "success",
+          "integrated": 4637,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "codeSha256": "7dc6c29354679803d550d50c717c9b08484cd0711f3605ff47c7dd02d27013a8",
+          "pinnedMain": "3b76fbb7d8421dfd11ae3007c81c80d79768bc59",
+          "preservedEntries": 5650,
+          "requiredAdd": 100,
+          "requiredExact": 3,
+          "requiredHold": 0,
+          "localOverlayChecks": 19,
+          "overlayManifestSha256": "4f1b3d6635f70ac9677c428a50e67247760f767be4cd78ab8d751be4a8d9c1b1",
+          "localW5Checks": 48,
+          "moveCount": 277,
+          "referenceEdits": 138,
+          "referenceFiles": 8,
+          "compactManifestBytes": 472345,
+          "bundleBytes": 10765,
+          "manifestSha256": "e0b0de3580a20fe7c23b2be48b5de528fc196e2e76af2628f2f2dc9adf7c7946",
+          "originalTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+          "rollbackTree": "0effc57f7d9f9431385761f971f8845f054c08b3",
+          "candidateTree": "5c008dd3c7234b696190484b1d2bc726994fdda5"
         },
         "closedSubgap": [
-          "C2 W4A scoped METADATA/DISCOVERY component and source wheel wiring; focused tests only"
+          "修復先前metadata/discovery author失聯測試，4601整合雙CI成功",
+          "W4A七lane有界隔離adapter接同一wheel，4622整合雙CI成功",
+          "第14 owner最終七lane exact settled review，4637整合雙CI成功"
         ],
-        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical.",
-        "firstIntegratedFailure": {
-          "run": 49673754287,
-          "source": "868b843e51a8d8652177891ae41ba6cc65b03251",
-          "offlineJob": 153004540200,
-          "conclusion": "failure",
-          "reason": "workspaceAcceptance: unknown PENDING test misclassified DISCOVERY CHILD_REVIEW as AUTHOR failure",
-          "fix": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
-          "fixVerification": "Syntax passed; integrated rerun pending"
-        }
+        "remaining": "C1獨立全gate/roster/receipt/phase observer及authenticated W5 claim/authorize；C2全域實際provider、24 phases、衝突/中斷；C6 Drive原件及歷史與遠端CAS、C3原件、C4重負荷公平追趕及實測成本、正式schedule/activation、C7/W6/W7。未跑真實GAS，未發布，未改正式資料。"
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -11696,6 +11802,29 @@
           "C1 private V6 owner executable current-principal probe and independent authenticated REST reader"
         ],
         "remaining": "Actual isolated cloud W4 five lanes and full bidirectional provider, authenticated W5 claim/authorize transport and live independent full gate/roster/phase inspector, W5 Drive original/version preservation and actual remote CAS, performance, schedule/activation, W6/W7 actual acceptance; no live gates passed"
+      },
+      "previousProgress_20261216_scopedReadLanes": {
+        "date": "2026-12-16",
+        "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+        "ci": {
+          "source": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+          "run": 49673901493,
+          "status": "pending",
+          "previousCancelledRun": 49673569278
+        },
+        "closedSubgap": [
+          "C2 W4A scoped METADATA/DISCOVERY component and source wheel wiring; focused tests only"
+        ],
+        "remaining": "Full global inventory, reading/folder/exception, live proof and remaining gates; prior complete CI remains historical.",
+        "firstIntegratedFailure": {
+          "run": 49673754287,
+          "source": "868b843e51a8d8652177891ae41ba6cc65b03251",
+          "offlineJob": 153004540200,
+          "conclusion": "failure",
+          "reason": "workspaceAcceptance: unknown PENDING test misclassified DISCOVERY CHILD_REVIEW as AUTHOR failure",
+          "fix": "21590a52a94fef16ea641e80f50f0ed1ccbeeada",
+          "fixVerification": "Syntax passed; integrated rerun pending"
+        }
       }
     }
   }
