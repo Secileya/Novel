@@ -341,6 +341,7 @@ function testV6WorkspaceProvider(){
  z.receipt=null;response=null;ok("missing response still held",w.verifyDispatch(z.intent,z.read())===null);
  z=docsFixture();response=null;z.io.staged=true;z.io.recordResponse=r=>{response=r;};z.io.readResponse=()=>response;w=createV6WorkspaceDocsWriter(z.io,b);w.dispatch(z.intent,spec,bytes("axc\n"));z.d=doc("axc\n","r3");ok("same bytes but changed revision cannot adopt",w.verifyDispatch(z.intent,z.read())===null);
  out.push(...testV6WorkspaceMainGitProvider({canonical:v6NativeCanonical}));
+ out.push(...testV6WorkspaceAuthorProviders(NovelV5Store));
  return out;
 }
 
@@ -624,4 +625,48 @@ function createV6WorkspaceAuthorPreservation(S,io,versions){
   return result(i,r,w);
  }
  return {preserve,verifyPreserved};
+}
+
+function testV6WorkspaceAuthorProviders(S){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},db=x=>digest(C(Array.from(x).map(v=>v&255))),bytes=s=>Array.from(s).map(c=>c.charCodeAt(0)),sha=x=>x.repeat(40),clean=v6WorkspaceCleanObservation;
+ function fixture(route){
+  const raw=route==="RAW_CREATE_CANDIDATE",update=route==="NATIVE_UPDATE_CANDIDATE",profile=raw?"RAW_BYTES":"DOC_TEXT_V1",mime=raw?"application/octet-stream":"text/plain",path="小說/P/"+(raw?"a.bin":"a.txt"),data=raw?[0,-1,13,10]:bytes("axc\n"),old=bytes("abc\n"),rowKey=digest(path);
+  const f={scope:true,release:true,held:false,seq:0,alloc:0,writes:0,lost:false,normalized:false,heads:new Map(),objects:new Map(),raw:new Map(),docRevision:"r1",meta:update?{id:"doc",name:"a",mime:"application/vnd.google-apps.document",parents:["parent"],ownedByMe:true,shared:false,trashed:false,version:"1"}:null,data:update?old:null};
+  const readDrive=()=>f.meta?{state:"PRESENT",verified:true,path,profile,id:f.meta.id,name:f.meta.name,version:f.meta.version,parentId:"parent",contentSha256:db(f.data),bytes:f.data.slice()}:{state:"ABSENT",verified:true,path,profile,parentId:"parent"};
+  const readGit=()=>({state:"PRESENT",verified:true,path,profile,commit:sha("a"),blob:sha("b"),mode:"100644",contentSha256:db(data),bytes:data.slice()});
+  const body={schema:1,repository:"Secileya/Novel",ref:"main",binding:digest("binding"),policyPin:digest("policy"),writerId:"writer",scopeSeal:digest("grant"),rowKey,path,profile,mime,route,action:update?"G2D_UPDATE_CANDIDATE":"G2D_CREATE_CANDIDATE",drive:clean(readDrive()),git:clean(readGit()),baseline:null};
+  const i={...body,key:digest(C(body))},storage={digest,lock:fn=>{if(f.held)throw Error("nested lock");f.held=true;try{return fn();}finally{f.held=false;}},current:()=>f.scope,head:k=>f.heads.get(k)||null,setHead:(k,v)=>f.heads.set(k,v),put:(scope,v)=>{const k="j"+(++f.seq);f.objects.set(k,v);return k;},get:k=>f.objects.get(k)};
+  const store=S.build(storage,"v6_workspace_author_writer");store.transaction(null,()=>({schema:1,scope:"v6_workspace_author_writer",binding:i.binding,policyPin:i.policyPin,revision:0,rows:{[rowKey]:{phase:"ADMITTED",intent:i,productionWritesAuthorized:false,publicationAuthorized:false}},receipts:{}}));
+  const journal=buildV6WorkspaceAuthorTransactionJournal(S,storage,i.binding,i.policyPin);
+  const doc=()=>{const text=v6StrictUtf8(f.data);return {documentId:f.meta.id,revisionId:f.docRevision,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+text.length,paragraph:{elements:[{startIndex:1,endIndex:1+text.length,textRun:{content:text}}]}}]}}}]};};
+  const w=()=>({verified:true,sourceId:i.drive.id,sourceVersion:i.drive.version,profile,exportSha256:i.drive.contentSha256,evidenceSha256:digest("native"),nativeOriginalVerified:true,structureVerified:true,attachmentsVerified:true,revisionCoverageDocumented:true});
+  const receipts=journal.operationReceipts(i),scopeCurrent=()=>f.scope,releaseCurrent=()=>f.release,pendingCurrent=(i,p)=>{const row=journal.read(i.rowKey);return row.phase==="PENDING"&&eq(row.preflight,p);};
+  const priv={held:()=>f.held,checkBinding:()=>f.scope,digestText:digest,digestBytes:db,allocateId:()=>"saved"+(++f.seq),privateOwnerOnly:()=>true,readPrivate:k=>f.raw.get(k)||null,createPrivate:(j,bits,b)=>{if(f.raw.has(j.objectId))throw Error("duplicate");f.raw.set(j.objectId,{meta:{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}},bytes:bits.slice()});}};
+  // Separate private object receipts: this fixture exercises actual version
+  // store readback; the private object storage itself is a mock.
+  const privateRows=new Map(),pv=createV6WorkspacePrivateVersions(S,priv,{scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"snapshots",maxBytes:100},{get:k=>privateRows.get(k)||null,put:(k,old,n)=>{if(!eq(privateRows.get(k)||null,old))throw Error("private cas");privateRows.set(k,n);}});
+  const io={digest,digestBytes:db,scopeCurrent,releaseCurrent,pendingCurrent,readDrive,readGit,receipts,nativePreservationWitness:w,verifyArchivedNative:w,current:()=>f.scope,
+   driveCreate:{maxBytes:100,supportsImport:()=>true,allocateId:()=>{f.alloc++;return "reserved";},findId:k=>f.meta?.id===k?f.meta:null,meta:()=>f.meta,ownerOnly:()=>true,document:doc,create:(m,x)=>{f.writes++;f.meta={...m,id:m.id||"native",mime:m.mimeType,ownedByMe:true,shared:false,trashed:false,version:"1"};f.data=f.normalized?bytes("normalized\n"):x.slice();if(f.lost)throw Error("lost");return {id:f.meta.id};}},
+   docsWriter:{document:doc,currentDrive:o=>eq(clean(readDrive()),clean(o)),batchUpdate:(id,p)=>{if(id!==f.meta.id||p.writeControl.requiredRevisionId!==f.docRevision)throw Error("revision mismatch");f.writes++;f.data=data.slice();f.meta.version="2";f.docRevision="r2";if(f.lost)throw Error("lost");return {documentId:id,writeControl:{requiredRevisionId:f.docRevision}};}}};
+  const provider=createV6WorkspaceAuthorDriveProvider(S,io,i,{mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:i.repository,ref:i.ref,writerId:i.writerId,rootId:"workspace"});
+  const preservation=createV6WorkspaceAuthorPreservation(S,io,pv);
+  f.step=()=>advanceV6WorkspaceAuthorTransaction(S,{...journal,...preservation,digest,scopeCurrent,releaseCurrent,observe:()=>({drive:clean(readDrive()),git:clean(readGit())}),provider},rowKey);
+  f.row=()=>store.load().state.rows[rowKey];f.i=i;f.provider=provider;f.journal=journal;f.receipts=receipts;return f;
+ }
+ let f=fixture("RAW_CREATE_CANDIDATE");
+ ok("author RAW uses real private transaction and reserved ID",f.step().status==="AUTHOR_TRANSACTION_PREPARED"&&f.alloc===1&&f.raw.size===1&&!f.writes);
+ f.release=false;ok("release revoked after preparation prevents Drive call",f.step().status==="AUTHOR_TRANSACTION_HELD"&&!f.writes);f.release=true;
+ f.lost=true;ok("RAW lost response persists pending",fails(f.step)&&f.row().phase==="PENDING"&&f.writes===1&&f.alloc===1);
+ ok("author create tags are editable rather than synthetic",f.meta.appProperties.workspaceV6Create===f.i.key&&!Object.keys(f.meta.appProperties).some(k=>/^novelV[56]/.test(k)));
+ ok("reserved RAW readback verifies without replay or original source bytes",f.step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&f.row().baselineCandidate.driveId==="reserved"&&f.writes===1);
+ f=fixture("NATIVE_CREATE_CANDIDATE");ok("native import prepares without allocating ID",f.step().status==="AUTHOR_TRANSACTION_PREPARED"&&f.alloc===0);ok("native create records pending and response",f.step().status==="AUTHOR_TRANSACTION_PENDING_RECORDED"&&f.writes===1);
+ ok("native import exact structure and export readback",f.step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&f.row().proof.providerEvidence.structure.kind==="LITERAL");
+ f=fixture("NATIVE_CREATE_CANDIDATE");f.step();f.normalized=true;f.step();ok("normalized native import holds without a new baseline",f.step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&!f.row().baselineCandidate&&f.writes===1);
+ f=fixture("NATIVE_UPDATE_CANDIDATE");ok("native revision patch prepared with original witness and two saved versions",f.step().status==="AUTHOR_TRANSACTION_PREPARED"&&f.row().preflight.nativePatch.revisionId==="r1"&&f.raw.size===2);
+ ok("native update dispatch response precedes readback",f.step().status==="AUTHOR_TRANSACTION_PENDING_RECORDED"&&f.writes===1);
+ f.journal.lock(()=>ok("durable response uses author operation receipt",f.receipts.readResponse(f.i.key).revisionId==="r2"));
+ ok("native update reads back same document and archived prewrite representations",f.step().status==="AUTHOR_TRANSACTION_READBACK_RECORDED"&&f.row().baselineCandidate.driveId==="doc"&&f.row().baselineCandidate.driveVersion==="2");
+ f=fixture("NATIVE_UPDATE_CANDIDATE");f.step();f.lost=true;ok("native lost server revision receipt cannot adopt matching bytes",fails(f.step)&&f.step().status==="AUTHOR_TRANSACTION_PENDING_REVIEW"&&f.writes===1);
+ f=fixture("NATIVE_UPDATE_CANDIDATE");f.step();f.step();Array.from(f.raw.values())[0].bytes.push(0);ok("tampered saved prewrite bytes cannot settle transaction",fails(f.step)&&f.row().phase==="PENDING"&&f.writes===1);
+ return out;
 }
