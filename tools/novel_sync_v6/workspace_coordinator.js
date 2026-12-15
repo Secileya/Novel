@@ -577,7 +577,7 @@ function testV6WorkspaceRuntimeMetadataFence(S){
 /* Bounded numeric diagnostics only, no provider text, IDs, paths, tokens
  * or caller-selected labels. Exclusive phase wall time and budget deltas
  * avoid double counting nested proofs. Logical calls, not quota counters. */
-const V6_UNIFIED_TELEMETRY_STAGES=["OTHER","RELEASE_PROBE","RELEASE_RECEIPTS","RELEASE_LIVE","AUTHOR","ADMISSION","USER","SHARED","VISIBLE","PAIR","EXCEPTION","QUEUE","IDENTITY","FOLDER","FOLDER_PROBE","DISPATCH_PREVIEW","READING","PREVIEW","PROMOTION","PRIVATE_HOLD","ADMIT","NOTICE","MUTATION_FOLDER","MUTATION_READING"];
+const V6_UNIFIED_TELEMETRY_STAGES=["OTHER","RELEASE_PROBE","RELEASE_RECEIPTS","RELEASE_LIVE","AUTHOR","ADMISSION","USER","SHARED","VISIBLE","PAIR","EXCEPTION","QUEUE","IDENTITY","FOLDER","FOLDER_PROBE","DISPATCH_PREVIEW","READING","PREVIEW","PROMOTION","PRIVATE_HOLD","ADMIT","NOTICE","MUTATION_FOLDER","MUTATION_READING","METADATA","DISCOVERY"];
 function createV6UnifiedTelemetry(now,counts){
  const stages=V6_UNIFIED_TELEMETRY_STAGES,rows={},stack=[];let invalid=false;
  const valid=n=>Number.isSafeInteger(n)&&n>=0;
