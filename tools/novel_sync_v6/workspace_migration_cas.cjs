@@ -46,10 +46,28 @@ function testLocalMigrationCAS(repo,report){
   run(remote,["update-ref",ref,before,race]);
   let live=true;
   ok("revocation after initial read blocks send",fail(()=>cas(before,candidate,()=>live,()=>{live=false;}))&&pushes===1&&remoteHead()===before);live=true;
-  ok("actual local migration CAS commit succeeds",cas(before,candidate,()=>live)&&remoteHead()===candidate&&remoteTree()===proof.candidateTree);
-  // Lost response recovery may adopt only exact known candidate commit/tree.
+  // Execute the same actual W5 transaction core used by the candidate GAS
+  // bundle. Only phase observation and owner approval are synthetic here.
+  // The private journal is disk-backed, the provider is real local Git.
+  const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,vm=require("node:vm"),load=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
+  const step=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\nrunV6WorkspaceW5GitStep;");
+  const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:before,candidateHead:candidate,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,manifestSha256,moves:proof.moves,referenceEdits:proof.referenceEdits},key=D(C(plan)),hash=D("synthetic W5 authorization fixture");
+  const workspace={rootId:"fixtureRoot",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"fixtureLegacy",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:before,legacyStateSha256:hash,manifestSha256,rollbackVerified:true},observed={gitHead:before,legacyStateSha256:hash,manifestSha256,legacyStillStopped:true,fresh:true,activeWriters:0},expected={writerId:"fixture",binding:hash,policyPin:hash,scopeSeal:hash,operationSeal:key,workspaceRootId:workspace.rootId,head:before};
+  const e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:workspace.rootId}},receipts:{W4_ISOLATED_CLOUD:hash}},body={schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:expected.writerId,binding:hash,policyPin:hash,scopeSeal:hash,operationSeal:key,workspaceRootId:workspace.rootId,sourceSha256:hash,evidenceSha256:D(C(e)),expiresAt:100000},g={...body,seal:D(C(body))};
+  const dir=path.join(tmp,"private-journal");fs.mkdirSync(dir,{mode:0o700});
+  const storage={digest:D,head:k=>{const f=path.join(dir,k+".head");return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):null;},setHead:(k,v)=>{const f=path.join(dir,k+".head"),t=f+".tmp";fs.writeFileSync(t,C(v),{mode:0o600});fs.renameSync(t,f);},put:(k,v)=>{const id="obj-"+crypto.randomUUID();fs.writeFileSync(path.join(dir,id),v,{flag:"wx",mode:0o600});return id;},get:id=>fs.readFileSync(path.join(dir,id),"utf8")};
+  function invocation(lose){
+   let held=false;
+   const io={storage,digest:D,lock:fn=>{if(held)throw Error("nested fixture lock");held=true;try{return fn();}finally{held=false;}},held:()=>held,runtimeCurrent:()=>live,now:()=>1000,head:remoteHead,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>live,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:remoteHead(),workspaceRootId:workspace.rootId,baselineManifestSha256:manifestSha256,legacyStateSha256:hash,rollbackVerified:true,sourceBaselineVerified:remoteHead()===before,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:g.writerId,sourceSha256:hash,workspaceRootId:workspace.rootId,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),
+    verifyCandidate:()=>({...plan,verified:forward(before,candidate)&&run(work,["rev-parse",candidate+"^{tree}"])===proof.candidateTree,parent:before,parentCount:1,immutableMovesVerified:proof.immutableMovedBlobs===proof.moves,exactScopeVerified:proof.exactRollback}),
+    verifyPublished:()=>({verified:remoteHead()===candidate&&remoteTree()===proof.candidateTree&&run(remote,["rev-list","--parents","-n","1",candidate])===candidate+" "+before,commit:remoteHead(),tree:remoteTree(),parent:run(remote,["rev-parse",candidate+"^"]),parentCount:1}),
+    publishExactCAS:(old,next,k,guard)=>{if(k!==key||!cas(old,next,guard))throw Error("fixture CAS conflict");if(lose)throw Error("synthetic lost response after actual Git commit");}};
+   return step(S,io,plan,expected);
+  }
+  ok("actual local migration CAS committed with durable pending after lost response",invocation(true).status==="WORKSPACE_W5_PENDING_REVIEW"&&remoteHead()===candidate&&remoteTree()===proof.candidateTree);
   const recover=()=>remoteHead()===candidate&&remoteTree()===proof.candidateTree&&run(remote,["rev-list","--parents","-n","1",candidate])===candidate+" "+before;
-  ok("lost response exact remote readback without resend",recover()&&pushes===2);
+  ok("fresh transaction invocation recovers exact remote readback without resend",invocation(false).status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&recover()&&pushes===2);
+  ok("persisted verified receipt rechecks current remote without resend",invocation(false).status==="WORKSPACE_W5_GIT_ALREADY_VERIFIED"&&pushes===2);
   const rollback=make(candidate,oldTree,"V6 local W5 rollback "+manifestSha256);
   ok("rollback is new forward commit, not history rewind",forward(candidate,rollback)&&fail(()=>cas(candidate,before,()=>true)));
   const subsequent=make(candidate,proof.candidateTree,"post migration author fixture");
