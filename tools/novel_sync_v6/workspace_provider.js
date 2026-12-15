@@ -343,6 +343,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceMainGitProvider({canonical:v6NativeCanonical}));
  out.push(...testV6WorkspaceAuthorProviders(NovelV5Store));
  out.push(...testV6WorkspaceAuthorTransport(NovelV5Store));
+ out.push(...testV6WorkspaceAuthorBacking(NovelV5Store));
  return out;
 }
 
@@ -855,5 +856,68 @@ function testV6WorkspaceAuthorTransport(S){
  f.objects.reserved={id:"reserved"};ok("reserved ID collision blocked",fails(()=>t.driveCreate.create(...x.createArgs()))&&!f.creates.length);delete f.objects.reserved;
  t.driveCreate.create(...x.createArgs());ok("raw creation uses signed bytes and exact reserved ID",f.creates.length===1&&f.creates[0].m.id==="reserved"&&eq(f.creates[0].x.x,[0,-1,10]));
  x=fixture("NATIVE_CREATE_CANDIDATE");f=x.f;t=x.t;x.createPlan();ok("native import cannot allocate raw ID",fails(()=>t.driveCreate.allocateId()));t.driveCreate.create(...x.createArgs());ok("native import advertised and no reserved ID",f.creates.length===1&&!f.creates[0].m.id&&f.creates[0].m.mimeType==="application/vnd.google-apps.document");
+ return out;
+}
+
+/* Private backing and live Drive reader for author operations. The private
+ * transfer API already verifies owner-only root children and immutable bytes.
+ * Never use a production source folder or the old mirror as the archive.
+ */
+function createV6WorkspaceAuthorBacking(S,io,b){
+ const C=S.canonical,eq=(a,z)=>C(a)===C(z),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),root=b?.workspaceRoot,v=b?.versions,j=b?.journalFolderId;
+ const live=()=>io.current()===true&&b?.mode==="AUTHOR_MAIN_CANDIDATE"&&b.repository==="Secileya/Novel"&&b.ref==="main"&&b.productionTarget===true&&id(b.writerId)&&root?.writeRootId===b.rootId&&[root.myDriveId,root.workspaceId,root.writeRootId,v?.folderId,j].every(id)&&new Set([root.myDriveId,root.workspaceId,root.writeRootId,v.folderId,j]).size===5&&v.scope==="PRIVATE_ISOLATED"&&v.approved===true&&v.writerId===b.writerId&&v.rootId===root.myDriveId&&Number.isSafeInteger(v.maxBytes)&&v.maxBytes>0&&v.maxBytes<=4*1024*1024&&Array.isArray(b.excludedIds)&&b.excludedIds.includes(v.folderId)&&b.excludedIds.includes(j)&&io.privateIO.checkBinding(v)===true&&io.privateIO.checkBinding({...v,folderId:j})===true;
+ if(!live())throw Error("AUTHOR_BACKING_BINDING");
+ const gate=()=>{if(!live())throw Error("AUTHOR_BACKING_FENCE");};
+ const excluded=new Set(b.excludedIds);
+ if([root.myDriveId,root.workspaceId,root.writeRootId].some(x=>excluded.has(x)))throw Error("AUTHOR_BACKING_ROOT_EXCLUDED");
+ const derived=(k,m)=>excluded.has(k)||io.derived(k,m)!==false||Object.keys(m?.appProperties||{}).some(x=>/^novelV[56]/.test(x));
+ const readerIO={meta:(k,missing=false)=>{gate();return io.privateIO.meta(k,missing);},list:k=>{gate();return io.list(k);},ownerOnly:k=>{gate();return io.privateIO.privateOwnerOnly(k);},derived,readSource:(m,rep,cap)=>{gate();if(derived(m.id,m)||!io.privateIO.privateOwnerOnly(m.id))throw Error("AUTHOR_BACKING_SOURCE");return io.privateIO.readSource(m,rep,{maxBytes:Math.min(v.maxBytes,cap.maxBytes)});}};
+ const storage={...io.storage,lock:fn=>io.storage.lock(()=>{gate();return fn();}),setHead:(k,x)=>{gate();io.storage.setHead(k,x);}};
+ const privateVersions={binding:v,io:{held:()=>io.held()===true,checkBinding:x=>live()&&eq(x,v),digestText:io.digest,digestBytes:io.digestBytes,privateOwnerOnly:k=>{gate();return io.privateIO.privateOwnerOnly(k);},allocateId:x=>{gate();if(!eq(x,v))throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.allocateId(v);},readPrivate:(k,x)=>{gate();if(!eq(x,v))throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.readPrivate(k,v);},createPrivate:(row,bytes,x)=>{gate();if(!eq(x,v)||io.held()!==true||row.status!=="WRITE_INTENT")throw Error("AUTHOR_BACKING_PRIVATE_SCOPE");return io.privateIO.createPrivate(row,bytes,v);}}};
+ return {storage,privateVersions,readerIO,maxBytes:v.maxBytes,runtimeCurrent:live};
+}
+// No installed trigger or public entry point. A future runtime must supply
+// separately verified release receipts, current owner scope, native archive
+// evidence and a held outer ScriptLock. This function never mints any of them.
+function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),readRaw=p.getProperty("NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT"),cfg=JSON.parse(raw||"null"),scope=JSON.parse(scopeRaw||"null"),readGrant=JSON.parse(readRaw||"null"),C=S.canonical;
+ if(!authority||typeof authority.held!=="function"||authority.held()!==true||typeof authority.runtimeCurrent!=="function"||typeof authority.verifyReleaseReceipt!=="function"||typeof authority.liveReleaseState!=="function"||!cfg||cfg.writerId!==writer||b.writerId!==writer||!scope||!readGrant||!b.versions||!b.journalFolderId)throw Error("AUTHOR_GAS_BINDING_REQUIRED");
+ const same=(a,z)=>C(a)===C(z),current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw&&p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE")===scopeRaw&&p.getProperty("NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT")===readRaw;
+ const digestBytes=bs=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,Array.from(bs,x=>(x&255)>127?(x&255)-256:x&255)).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),digest=s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes());
+ const catalog={binding:b.binding,policyPin:b.policyPin,workspaceRoot:b.workspaceRoot};
+ const readApproved=i=>current()&&i.binding===b.binding&&i.policyPin===b.policyPin&&v6WorkspaceQueueReadGrant(S,digest,writer,catalog,readGrant);
+ const scopeCurrent=i=>readApproved(i)&&i.writerId===writer&&i.scopeSeal===scope.seal&&v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,scope)&&(()=>{const z=v6WorkspaceDispatchRoute(S,{digest,scopeCurrent:g=>current()&&same(g,scope)},catalog,{path:i.path,candidate:{profile:i.profile},lastObservation:{action:i.action}},scope);return z.scopeMatched&&z.route===i.route;})();
+ const storage={...novelV5PrivateIO_(b.journalFolderId,writer),lock:fn=>{if(!current())throw Error("AUTHOR_GAS_LOCK");return fn();},current};
+ const privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),fields="id,name,mimeType,version,size,sha256Checksum,modifiedTime,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)";
+ function list(parent){
+  if(!current()||!/^[A-Za-z0-9_-]{1,180}$/.test(parent))throw Error("AUTHOR_GAS_LIST_SCOPE");
+  let token=null,items=[],seen=new Set();
+  for(let k=0;k<20;k++){
+   const z=budget.call("drive",()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false",corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:1000,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));
+   if(!current()||z.incompleteSearch||!Array.isArray(z.files))return {complete:false,items};
+   items.push(...z.files.map(m=>({id:m.id,name:m.name,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,size:m.size,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities?.canDownload===true})));
+   if(!z.nextPageToken)return {complete:true,items};if(seen.has(z.nextPageToken))return {complete:false,items};token=z.nextPageToken;seen.add(token);
+  }
+  return {complete:false,items};
+ }
+ const backing=createV6WorkspaceAuthorBacking(S,{current,held:authority.held,privateIO,storage,digest,digestBytes,list,derived:(k,m)=>typeof authority.derived==="function"?authority.derived(k,m):true},b);
+ return {...authority,...backing,digest,digestBytes,readApproved,scopeCurrent,authorBinding:b,authorTransport:(S,x,i,b)=>novelV6WorkspaceAuthorTransport_(S,x,i,b,budget)};
+}
+function testV6WorkspaceAuthorBacking(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}};
+ const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",rootId:"novels",workspaceRoot:{myDriveId:"root",workspaceId:"ws",writeRootId:"novels"},versions:{scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"versions",maxBytes:100},journalFolderId:"journal",excludedIds:["versions","journal","mirror"]};
+ let active=true,held=true,acl=true,writes=0,reads=0;
+ const io={current:()=>active,held:()=>held,derived:()=>false,digest:()=>"",digestBytes:()=>"",list:()=>({complete:true,items:[]}),storage:{lock:f=>f(),setHead:()=>{writes++;}},privateIO:{checkBinding:()=>acl,meta:k=>({id:k}),privateOwnerOnly:()=>true,allocateId:()=>"reserved",readPrivate:()=>({}),readSource:()=>{reads++;return [1];},createPrivate:()=>{writes++;}}};
+ const x=createV6WorkspaceAuthorBacking(S,io,b);
+ ok("private backing uses exact distinct owner folders",x.maxBytes===100&&x.privateVersions.binding.folderId==="versions"&&x.readerIO.derived("mirror",{}));
+ ok("author source tags remain readable",!x.readerIO.derived("source",{appProperties:{workspaceV6Writer:"writer"}})&&x.readerIO.derived("source",{appProperties:{novelV6Writer:"fixture"}}));
+ ok("private object scope cannot be substituted",fails(()=>x.privateVersions.io.allocateId({...b.versions,folderId:"novels"})));
+ ok("private read rejects technical source",fails(()=>x.readerIO.readSource({id:"mirror"},{},{maxBytes:100}))&&!reads);
+ x.readerIO.readSource({id:"source"},{},{maxBytes:100});ok("owner source read passes",reads===1);
+ held=false;ok("private create requires held lock",fails(()=>x.privateVersions.io.createPrivate({status:"WRITE_INTENT"},[1],b.versions))&&!writes);held=true;
+ x.privateVersions.io.createPrivate({status:"WRITE_INTENT"},[1],b.versions);ok("private create uses approved backing",writes===1);
+ acl=false;ok("private folder ACL drift blocks storage and source reads",fails(()=>x.storage.setHead("x",{}))&&fails(()=>x.readerIO.meta("source"))&&writes===1);acl=true;
+ active=false;ok("revoked runtime stops backing",fails(()=>x.privateVersions.io.readPrivate("reserved",b.versions)));active=true;
+ ok("workspace cannot double as private archive",fails(()=>createV6WorkspaceAuthorBacking(S,io,{...b,versions:{...b.versions,folderId:"novels"}})));
  return out;
 }
