@@ -1664,6 +1664,14 @@ function novelV6WorkspacePrincipalObservation_(challenge){
  const S=NovelV5Store,writer=ScriptApp.getScriptId(),p=PropertiesService.getScriptProperties(),u=PropertiesService.getUserProperties(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
  try{return v6WorkspacePrincipalObservation(S,{writerId:()=>ScriptApp.getScriptId(),now:()=>Date.now(),current:()=>true,digest,principal:()=>Session.getEffectiveUser().getEmail(),triggers:()=>v6RuntimeClockTriggers66(),scriptProperties:()=>p.getProperties(),userProperties:()=>u.getProperties(),lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))return null;try{return fn();}finally{l.releaseLock();}}},writer,challenge);}catch(_){return null;}
 }
+// Read-only entrypoint for an explicitly scoped owner executable.
+// It cannot observe another project or another effective principal.
+// No setup, property writes, trigger mutation, or permission issuance.
+function novelV6WorkspaceOwnerPrincipalProbe(challenge){
+ if(typeof challenge!=="string"||!/^[a-f0-9]{64}$/.test(challenge))return {status:"WORKSPACE_OWNER_PRINCIPAL_REVIEW",releaseAuthorized:false,gatePassed:false};
+ const observation=novelV6WorkspacePrincipalObservation_(challenge);
+ return observation?{status:"WORKSPACE_OWNER_PRINCIPAL_COMPONENT",observation,releaseAuthorized:false,gatePassed:false}:{status:"WORKSPACE_OWNER_PRINCIPAL_REVIEW",releaseAuthorized:false,gatePassed:false};
+}
 // Compose independent raw observations for a finite, owner-approved roster.
 // readPrincipal must be a trusted live provider, not an arbitrary uploaded
 // assertion; inspectPreservation must independently read the actual legacy
