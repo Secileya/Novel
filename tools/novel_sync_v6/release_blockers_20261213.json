@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-15",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "Pre-cloud private remote execution client and manifest/upgrade integration; no owner installation yet",
-    "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。"
+    "focus": "Composed logical transport and indexed capacity regression verified; durable owner remote interlock",
+    "next": "作者暫不安裝。前批遠端client/3602完整雙CI已通過；本批原地logical保留原件的真實provider adapter組合在兩方向合成測試通過，5000原件索引一次避免每次全掃；3619完整雙CI通過。現有main小說5581 blobs的深度2–8，無超8；暫保留既有8層writer上限，後續擴展須相稱配額與測試。遠端W4新增本機跨程序每project interlock，未確定結果不能換attempt dir重送，STATUS仍可調查；最新完整CI待核。下一重點繼續縮減實際provider/receipt重讀成本、W5/W6未完成工程及可直接使用的AI安全操作接口（owner local client仍非AI直連）。不自動授權/公開WebApp/新增觸發器/寫正式稿，不安裝中間版。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -7049,7 +7049,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。",
+    "next": "作者暫不安裝。前批遠端client/3602完整雙CI已通過；本批原地logical保留原件的真實provider adapter組合在兩方向合成測試通過，5000原件索引一次避免每次全掃；3619完整雙CI通過。現有main小說5581 blobs的深度2–8，無超8；暫保留既有8層writer上限，後續擴展須相稱配額與測試。遠端W4新增本機跨程序每project interlock，未確定結果不能換attempt dir重送，STATUS仍可調查；最新完整CI待核。下一重點繼續縮減實際provider/receipt重讀成本、W5/W6未完成工程及可直接使用的AI安全操作接口（owner local client仍非AI直連）。不自動授權/公開WebApp/新增觸發器/寫正式稿，不安裝中間版。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -7827,7 +7827,63 @@
         "driveWrites": 0,
         "triggerChanges": 0,
         "releaseAuthorized": false,
-        "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。"
+        "next": "作者暫不安裝。已修復 logical topology probe 的 operation key 缺失/undefined canonical regression，3602 offline 通過。已實作固定版本 owner-only Apps Script API executable 本機 client（STATUS/W4_STEP，獨立 observer 與 execution token，package/deployment/版本/file-set/MYSELF 校驗，pending/result 私有收據，失聯不重送）；現行候選 manifest 僅增 MYSELF，原地升級允許精確該差異並完整回退，無 scope 擴張。遠端 mock 10、upgrade 25 已通過該步，完整雙CI需核實最新pin。下一重點：將可用的 owner bridge 接到 AI 自主操作路徑而不外借高權限 token，容量/完整logical provider組合、W5/W6剩餘非雲端工程。不得以 client allowlist 假稱 Google OAuth 逐函式隔離，無公開webapp或自動部署；實際共同standard Cloud project、OAuth、真實隔離與七閘門待授權。",
+        "lastFull": {
+          "source": "2410b5aad1fa462811d2a0295c8c8cc35d5a725a",
+          "run": 49541862450,
+          "offline": "success",
+          "family": "success",
+          "integratedChecks": 3602,
+          "remoteChecks": 10,
+          "upgradeChecks": 25,
+          "packageTests": 22
+        },
+        "interlock": {
+          "source": "49c4b5df5cd8fcbfe34e9c6832786a48fdd67d39",
+          "guide": "aee38774ddf808a04dce240b96801438ea7b12e3",
+          "run": 49543406983,
+          "status": "PENDING_AT_RECORD",
+          "implementation": "Exclusive per-project file in owner home ~/.novel-v6-remote; separate processes and scope/attempt paths cannot repeat uncertain W4; fsync private receipts, confirmed result before release; STATUS allowed; no automatic stale lock removal; manual exceptional recovery only, different machine or editor requires owner coordination."
+        }
+      },
+      "logicalTransportCapacity": {
+        "date": "2026-12-15",
+        "commits": [
+          "f41054d7af506ce7074bf1dacbaf6275dbac06d9",
+          "3fbed0a10e4a2e7fe533341b818568dd0cc8c80d"
+        ],
+        "verified": {
+          "source": "3fbed0a10e4a2e7fe533341b818568dd0cc8c80d",
+          "run": 49543042783,
+          "offlineJob": 152537051099,
+          "familyJob": 152537050588,
+          "offline": "success",
+          "family": "success",
+          "integratedChecks": 3619,
+          "packageTests": 22,
+          "remoteChecks": 10,
+          "upgradeChecks": 25,
+          "codeSha256": "850832530014205d2983b814ae672df108ada5979c8f87211b2b33e0f5fd52d3"
+        },
+        "implementation": "Index logical original and legacy reservations by source ID and normalized aliases once per invocation; 5000 synthetic unrelated paths and 100 fence checks prove zero repeated unrelated path getter accesses, collision/same-source multi-path still blocked. Composed real pure transport adapters exercise original-ID live reader, actual native relocation reader, topology probe, scoped fence, GraphQL/Docs request construction and forced full mutation proof in both directions, with fake external providers: version, cached ancestry, destination alias, ACL drift block, one exact request only, no copy/retry. No live Google quota or network mutation claimed.",
+        "mainReadOnlyDepth": {
+          "tree": "7baeb5ec61f20de66b9d40d724635a4efd4049c5",
+          "truncated": false,
+          "novelBlobs": 5581,
+          "depthCounts": {
+            "2": 1,
+            "3": 376,
+            "4": 2427,
+            "5": 1839,
+            "6": 458,
+            "7": 415,
+            "8": 65
+          },
+          "above8": 0
+        },
+        "productionWrites": 0,
+        "driveWrites": 0,
+        "releaseAuthorized": false
       }
     },
     "workPackages": [
@@ -7836,7 +7892,7 @@
         "phase": "U1/U2",
         "name": "真實雙向引擎與原生格式",
         "status": "PARTIAL",
-        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI；main-only GraphQL expectedHeadOid原子commit provider候選、單regular blob精確tree delta與lost-response讀回，15 mock焦點；正式transport未接；author Git/native/RAW共用候選與原件/response journal、獨立release證據閘門、live reader；main-only GraphQL/Docs revision/RAW與native create GAS transport及實際私人Drive backing候選、18 transport+13 backing焦點；native舊版歷史證據重驗獨立於來源現版，image原始上傳血緣不明禁止author mutation；GAS native歷史copy/evidence/transfer接線與逐次準備、32單父歷史Git操作精確恢復；獨立七閘門私人收據批次讀回與現行source/manifest/legacy roster核驗候選、操作內短時release read fence及mutation前全重驗；3176整合CI；live observer時間基準修復、全讀取有界及個別觀察新鮮度複核，3186完整CI；native獨立archive recheck、copy結構/owner/ACL/version/checksum或bytes、source drift hold；3406整合離線檢查。；原生Docs同ID遷移/原地索引preview、批次phase fence、PENDING回復與最新稿反向移動候選、3433完整CI。；logical原件private export與既有author mutation fence、舊intent scope重驗，3466完整CI。；V3逆向property雙commitment、原生路徑profile與舊intent cumulative reservation fence，3502完整CI。；明確 logicalWriteIndexPin 與共同基線的原地native既有雙邊update接原author journal/CAS/native archive/真實provider候選，兩方向scope/pending/identity回歸、3594完整CI；短時拓撲proof重用及mutation前強制全重驗待CI。",
+        "done": "共同基線、CAS/journal、隔離本地Git、原生投影、實際Git REST寫入協定與Docs requiredRevisionId 同ID純文字更新、密封原件/結構/修訂/transfer證據核驗、私人版本快照及組合回歸已實作；52模組新增schema2隔離scope、合成雜湊限制、private native copy只讀、分批原生證據及同一ScriptLock GAS fixture runner；24焦點測試；owner授權→existing private install→持久bootstrap→runner整合；獨立合成root/Docs/ref，預留folder IDs、revision CAS、密封grant/initial receipt、撤銷和不確定寫入hold；53模組，最新源碼焦點測試；PREPARED/PENDING/readback分段、server response先持久化、Git單路徑tree delta、快照重驗、合成12階段自動驗收、mock及真實本地Git+模擬Docs完整回歸；54模組2554整合檢查；G2D原生匯入/RAW新建、有限rich Markdown同IDrevision writer與heading/style readback、新作TXT/MD/PNG隔離GAS候選及mock整合、RAW反向無CAS雙版本保全/重驗；57模組2602檢查；新作六階段rich同ID雙向驗收、native原件/結構/修訂及DOCX保全接合GAS候選、rich持久收據及真實writer模擬；27 new project焦點回歸；58模組2635離線檢查；STRUCTURED_MARKDOWN_V1既有單層無序清單/HTTPS連結標籤受限原生patch與結構讀回；native reverse hold雙表示保全、原件證據缺失標記、普通link evidence及明確IMAGE capture gate；63模組2800整合CI、30新增焦點；獨立structured project六階段GAS候選/mock同ID往返；固定內嵌圖DOCX合成匯入與原件、渲染圖、修訂、DOCX witness候選及不確定匯入hold，完成重跑只讀；65模組2827整合CI，本輪27新增焦點；exact巢狀無序及平層1起十進位編號清單run內文字patch/readback、8新增structured焦點；67模組2875整合CI、本輪48新增焦點；既有矩形表格單cell run文字patch/revision CAS/完整style readback與獨立API index模擬，22焦點；巢狀及平層編號獨立六階段GAS合成候選/同ID mock，3焦點；native rendered/original upload/available/full revision coverage分層與reverse hold回報，2焦點；68模組2902整合CI；table獨立六階段GAS候選與同ID/實際cell request mock回歸，3焦點；70模組2932整合CI；main-only GraphQL expectedHeadOid原子commit provider候選、單regular blob精確tree delta與lost-response讀回，15 mock焦點；正式transport未接；author Git/native/RAW共用候選與原件/response journal、獨立release證據閘門、live reader；main-only GraphQL/Docs revision/RAW與native create GAS transport及實際私人Drive backing候選、18 transport+13 backing焦點；native舊版歷史證據重驗獨立於來源現版，image原始上傳血緣不明禁止author mutation；GAS native歷史copy/evidence/transfer接線與逐次準備、32單父歷史Git操作精確恢復；獨立七閘門私人收據批次讀回與現行source/manifest/legacy roster核驗候選、操作內短時release read fence及mutation前全重驗；3176整合CI；live observer時間基準修復、全讀取有界及個別觀察新鮮度複核，3186完整CI；native獨立archive recheck、copy結構/owner/ACL/version/checksum或bytes、source drift hold；3406整合離線檢查。；原生Docs同ID遷移/原地索引preview、批次phase fence、PENDING回復與最新稿反向移動候選、3433完整CI。；logical原件private export與既有author mutation fence、舊intent scope重驗，3466完整CI。；V3逆向property雙commitment、原生路徑profile與舊intent cumulative reservation fence，3502完整CI。；明確 logicalWriteIndexPin 與共同基線的原地native既有雙邊update接原author journal/CAS/native archive/真實provider候選，兩方向scope/pending/identity回歸、3594完整CI；短時拓撲proof重用及mutation前強制全重驗待CI。；原地logical兩方向完整transport adapter合成組合、5000索引100次零重掃、3619雙CI已通過。",
         "remaining": "真實獨立gate inspectors/跨專案observer、正式啟用與真實GAS隔離運行/配額、原始上傳bytes血緣、未證Docs/Drive結果安全處置、RAW無CAS hold、家庭全文/閱讀閘門；原生Docs同ID可逆移動/原地保留與原始歷史獨立驗證，實際archive保全。；實際logical provider quota與合成完整組合驗收、遠端執行橋接、真實release與未成對原件的個別保全/授權處置，不自動新增副本。",
         "exit": "可執行隔離雲端writer與讀回工具；競爭、失敗、衝突及原件保全有回歸；真實雲端證據另於W4取得"
       },
