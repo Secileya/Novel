@@ -9,7 +9,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  if(!rows||L.scope!=="user"||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||O?.inventoryRevision!==L.revision||O?.epoch!==L.epoch||!id(B?.rootId)||!sha(head)||!sha(tree?.sha))return held("FRESH_INVENTORY_AND_GIT_PIN_REQUIRED");
  const live=r=>r?.epoch===L.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status),owner=r=>r&&r.originMeta?.ownedByMe===true&&r.originMeta?.shared===false&&r.originMeta?.trashed===false&&!r.driveId,one=r=>Array.isArray(r?.parents)&&r.parents.length===1&&id(r.parents[0]);
  const safeName=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!/[\/\\\x00-\x1f\x7f]/.test(x)&&!x.startsWith(".")&&!/credential|password|secret|api[_ -]?key|oauth|私密|憑證|密鑰|帳密/i.test(x);
- const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出"].map(norm));
+ const reserved=new Set(["00_操作入口","99_待分類","Drive原生來源封存","Drive來源保全_非正史","05_Gemini_最新版閱讀分卷","04_Gemini_01總檔五冊_2026-11-07","99_原文匯出","衍生閱讀"].map(norm));
  const goodPath=p=>p.length<=1800&&p.startsWith("小說/")&&p.split("/").length>=3&&p.split("/").slice(1).every(x=>safeName(x)&&!reserved.has(norm(x)));
  const kids=new Map(),derived=new Set(options.derivedIds||[]),visited=new Set();
  for(const [k,r] of Object.entries(rows)){
@@ -203,6 +203,9 @@ function testV6WorkspacePairPlan(S){
  x=f();x.rows.block=r("block","New","novels",D);p=x.run();ok("file occupying missing directory blocks descendant creates",!x.rowsOf(p).some(r=>r.kind==="FOLDER_CREATE_CANDIDATE"&&r.path.startsWith("小說/New")));
  x=f();x.rows.old.originMeta.shared=true;p=x.run();ok("shared ancestor blocks direct publication candidates",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));ok("untraversed held subtree included in honest inventory count",p.outsideOrUntraversedInventoryFiles===4);
  x=f();x.rows.old.originMeta.tags={novelV6Technical:"x"};p=x.run();ok("technical ancestor excluded",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.startsWith("小說/Existing/")));
+ x=f();x.tree.tree.push(folder("小說/New/衍生閱讀"),file("小說/New/衍生閱讀/a.txt.md"),file("小說/New/衍生閱讀/00_閱讀目錄.md"));p=x.run();ok("Git generated namespace cannot create source or folder candidates",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&r.path.includes("/衍生閱讀"))&&x.rowsOf(p).filter(r=>r.kind==="REVIEW"&&r.path.includes("/衍生閱讀/")).length===2);
+ x=f();x.rows.reading=r("reading","衍生閱讀","old");x.rows.derived=r("derived","a.txt.md","reading",D);p=x.run();ok("untagged Drive generated namespace is held without deleting originals",!x.rowsOf(p).some(r=>r.kind!=="REVIEW"&&(r.drive?.id==="derived"||r.path.includes("/衍生閱讀")))&&x.rowsOf(p).some(r=>r.kind==="REVIEW"&&r.path==="小說/Existing/衍生閱讀"));
+ x=f();x.tree.tree.push(file("小說/New/衍生閱讀心得.md"));p=x.run();ok("ordinary author filename containing phrase is still eligible",x.rowsOf(p).some(r=>r.kind==="GIT_NEW_CANDIDATE"&&r.path==="小說/New/衍生閱讀心得.md"));
  x=f();x.rows.dup=r("dup","Novel_小說工作區","root");ok("ambiguous workspace root held",x.run().status==="HOLD");
  x=f();x.snapshot.ledger.complete=false;ok("partial inventory not used for absence",x.run().status==="HOLD");
  x=f();x.tree.truncated=true;ok("truncated Git tree rejected",fails(x.run));
