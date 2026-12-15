@@ -829,7 +829,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
   return p;
  }
  let sent=false;
- function sendOnce(cap,fn){if(sent)throw Error("AUTHOR_TRANSPORT_ALREADY_SENT");pending(cap);if(io.mutationReleaseCurrent?.(i)!==true)throw Error("AUTHOR_TRANSPORT_MUTATION_RELEASE");unchanged();pending(cap);sent=true;return fn();}
+ function sendOnce(cap,fn){if(sent)throw Error("AUTHOR_TRANSPORT_ALREADY_SENT");pending(cap);if(io.mutationReleaseCurrent?.(i)!==true)throw Error("AUTHOR_TRANSPORT_MUTATION_RELEASE");unchanged();if(i.drive.logicalOriginal&&io.readerIO.logicalMutationGuard?.(i)!==true)throw Error("AUTHOR_TRANSPORT_LOGICAL_MUTATION_PROOF");pending(cap);sent=true;return fn();}
  function call(url,method,payload,github,cap=null){
   gate();const token=github?s.githubToken():s.googleToken();
   if(typeof token!=="string"||!token)throw Error("AUTHOR_TRANSPORT_TOKEN");
@@ -1014,6 +1014,29 @@ function createV6WorkspaceLogicalAuthorFence(logical,reservations=null,writeInde
   return c.eligible===true&&c.sourceId===i.drive.id&&c.relativePath===i.path&&c.sourceParentId===i.drive.parentId&&c.destinationParentId===l.destinationParentId&&c.previewRowSha256===l.previewRowSha256&&c.before?.name===i.drive.name&&reserved.every(r=>r.sourceId===c.sourceId?r.paths.length===1&&r.paths[0]===i.path:!r.paths.some(overlaps));
  };
 }
+// A logical route has two different costs: live source metadata/ACL and
+// the full source/destination ancestor walks. Reuse only the latter within
+// this single locked invocation, for at most 15s. Never cache bytes or a
+// source version. The transport forces a full proof immediately before a
+// mutation; PENDING recovery gets a new invocation and a fresh full proof.
+function createV6WorkspaceLogicalAuthorProbe(S,io,reader,claimFor,root,scopeCurrent){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b);let cached=null;
+ return (i,force=false)=>{
+  if(!scopeCurrent(i)||!i?.drive?.logicalOriginal||io.current()!==true)return null;
+  const c=claimFor(i.drive.id),m=io.meta(i.drive.id,true),now=io.now(),pin=C([i.key,i.path,i.drive.id,i.drive.logicalOriginal,c?.previewRowSha256,root]);
+  if(!c||!m||!Number.isSafeInteger(now))return null;
+  if(force||!cached||cached.pin!==pin||now<cached.at||now-cached.at>15000){
+   const full=v6WorkspaceLogicalOriginalCurrent(S,io,reader,c,m.version,root);
+   if(!full||!scopeCurrent(i)||io.current()!==true){cached=null;return null;}
+   cached={pin,at:now};return full;
+  }
+  // The short-lived cached proof never replaces the live source identity,
+  // owner-only ACL, version, current claim, or destination absence checks.
+  const a=io.acl(c.sourceId);
+  if(c.eligible!==true||m.id!==c.sourceId||m.name!==c.before?.name||m.mime!=="application/vnd.google-apps.document"||!/^([0-9]{1,40})$/.test(m.version||"")||m.trashed!==false||m.ownedByMe!==true||m.shared!==false||m.driveId||m.canDownload!==true||!eq(m.parents,[c.sourceParentId])||io.derived(m.id,m)!==false||a?.complete!==true||a.ownerOnly!==true||a.sha256!==c.before?.aclSha256||reader.destinationAbsent(c,m.name)!==true||!eq(io.meta(c.sourceId,true),m)||!scopeCurrent(i)||io.current()!==true){cached=null;return null;}
+  return m;
+ };
+}
 function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),raw=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),scopeRaw=p.getProperty("NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"),readRaw=p.getProperty("NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT"),cfg=JSON.parse(raw||"null"),scope=JSON.parse(scopeRaw||"null"),readGrant=JSON.parse(readRaw||"null"),C=S.canonical;
  if(!authority||typeof authority.held!=="function"||authority.held()!==true||typeof authority.runtimeCurrent!=="function"||typeof authority.verifyReleaseReceipt!=="function"||typeof authority.liveReleaseState!=="function"||!cfg||cfg.writerId!==writer||b.writerId!==writer||!scope||!readGrant||!b.versions||!b.journalFolderId)throw Error("AUTHOR_GAS_BINDING_REQUIRED");
@@ -1060,13 +1083,11 @@ function novelV6WorkspaceAuthorGasCandidate_(b,budget,authority){
  const logicalIO={...backing.readerIO,current:()=>current()&&logical.current()&&reservations.current(),digest,acl:logicalAcl};
  const logicalReader=logical.index?createV6WorkspaceNativeRelocationReader(S,logicalIO,{...b.workspaceRoot,nativeBindings:policy?.nativeBindings||{},defaultNativeExtension:policy?.defaultNativeExtension||"md",excludedIds:b.excludedIds}):null;
  const logicalClaims=new Map((logical.index?.claims||[]).map(c=>[c.sourceId,c]));
- const logicalAuthorOriginal=i=>{
-  if(!logicalReader||!i.drive.logicalOriginal||!scopeCurrent(i))return null;
-  const c=logicalClaims.get(i.drive.id),m=logicalIO.meta(i.drive.id,true);
-  if(!c||!m)return null;
-  return v6WorkspaceLogicalOriginalCurrent(S,logicalIO,logicalReader,c,m.version,b.rootId);
- };
+ const probe=logicalReader?createV6WorkspaceLogicalAuthorProbe(S,{...logicalIO,now:()=>Date.now()},logicalReader,k=>logicalClaims.get(k),b.rootId,scopeCurrent):null;
+ const logicalAuthorOriginal=i=>probe?probe(i):null;
+ const logicalMutationGuard=i=>{if(!i.drive.logicalOriginal)return true;const m=probe?.(i,true);return !!m&&m.id===i.drive.id&&m.name===i.drive.name&&m.version===i.drive.version&&same(m.parents,[i.drive.parentId]);};
  backing.readerIO.logicalAuthorOriginal=logicalAuthorOriginal;
+ backing.readerIO.logicalMutationGuard=logicalMutationGuard;
  return {...authority,...backing,digest,digestBytes,readApproved,scopeCurrent,logicalOriginalCurrent:i=>scopeCurrent(i)&&logicalAuthorCurrent(i),authorBinding:b,authorTransport:(S,x,i,b)=>novelV6WorkspaceAuthorTransport_(S,x,i,b,budget),
   authorNativeArchive:(S,x,i,b,row)=>novelV6WorkspaceAuthorNativeArchive_(S,x,i,b,row,cfg,inventory,budget,current)};
 }
@@ -1103,6 +1124,21 @@ function testV6WorkspaceAuthorBacking(S){
  ok("no create or alias retarget",!authorized({...intent,action:"G2D_CREATE_CANDIDATE"})&&!authorized({...intent,path:"小說/P/a.txt"}));
  ok("conflicting reservation blocks logical author operation",!createV6WorkspaceLogicalAuthorFence(logical,{status:"LEGACY_RESERVATIONS_PRIVATE_ONLY",current:()=>true,index:{claims:[{sourceId:"other",paths:["小說/P/a.txt"]}]}},pin)(intent));
  active=false;ok("withdrawn index controls fail closed even on old pending intent",!fence({path:"小說/P/b.md",drive:{id:"other"}}));active=true;
+ // Exact same-ID source probe with live metadata, short topology cache, and
+ // an independent forced topology proof at mutation time.
+ let now=1000,fullReads=0,aclNow=true,absent=true,ancestry=true,version="1";
+ const A=digest("acl"),F=digest("source"),D=digest("destination"),R=digest("route"),c={...claim,before:{name:"a",aclSha256:A,ancestrySha256:F},destinationAncestrySha256:D,routeSha256:R};
+ const m=()=>({id:"original",name:"a",version,mime:"application/vnd.google-apps.document",parents:["legacy"],ownedByMe:true,shared:false,trashed:false,canDownload:true});
+ const pi={now:()=>now,current:()=>active,meta:()=>m(),acl:()=>({complete:true,ownerOnly:aclNow,sha256:A}),derived:()=>false};
+ const pr={folder:k=>{fullReads++;return {ancestrySha256:ancestry?(k==="legacy"?F:D):digest("changed")};},route:()=>({verified:true,sha256:R}),destinationAbsent:()=>absent};
+ const probe=createV6WorkspaceLogicalAuthorProbe(S,pi,pr,()=>c,"novels",()=>active);
+ ok("first logical source probe performs full ancestor walk",probe(intent)?.version==="1"&&fullReads===2);
+ version="2";ok("cached topology never caches native version",probe(intent)?.version==="2"&&fullReads===2);
+ aclNow=false;ok("live ACL change blocks even during topology cache",probe(intent)===null);aclNow=true;
+ ok("cleared cache repeats full proof",probe(intent)?.version==="2"&&fullReads===4);
+ ancestry=false;ok("forced mutation proof rejects ancestor drift",probe(intent,true)===null&&fullReads===6);ancestry=true;
+ probe(intent);now+=15001;ok("expired topology proof independently walks again",probe(intent)?.version==="2"&&fullReads===10);
+ absent=false;ok("destination collision always blocks cached read",probe(intent)===null);
  return out;
 }
 
