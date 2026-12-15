@@ -360,6 +360,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceProjectObservation(NovelV5Store));
  out.push(...testV6WorkspaceOwnerObserver(NovelV5Store));
+ out.push(...testV6WorkspaceLegacyStateCensus(NovelV5Store));
  out.push(...testV6WorkspaceRuntimeMetadataFence(NovelV5Store));
  out.push(...testV6WorkspaceGithubReadingGrant(NovelV5Store));
  out.push(...testV6WorkspaceReadingTreeBaseline(NovelV5Store));
@@ -1487,6 +1488,107 @@ function novelV6WorkspacePrincipalObservation_(challenge){
 // readPrincipal must be a trusted live provider, not an arbitrary uploaded
 // assertion; inspectPreservation must independently read the actual legacy
 // queue, original versions and backup. No generic fallback to flags.
+
+// Source-specific legacy preservation census. It is deliberately conservative:
+// checkpointed/held/staged markers are not proof that the live original is
+// preserved. All tracked IDs are included; unresolved discovery is explicit.
+// These are private components, never a W4/W5 gate receipt.
+function v6WorkspaceLegacyStateCensus(S,io,kind,state){
+ const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),record=x=>!!x&&typeof x==="object"&&!Array.isArray(x),rows=new Map(),holds=new Set();
+ const add=(key,reason,version=null)=>{if(!id(key))throw Error("LEGACY_STATE_ID");if(version!==null&&(typeof version!=="string"||!/^[0-9]{1,40}$/.test(version)))throw Error("LEGACY_STATE_VERSION");let x=rows.get(key);if(!x){x={id:key,reasons:[],recordedVersions:[]};rows.set(key,x);}if(!x.reasons.includes(reason))x.reasons.push(reason);if(version!==null&&!x.recordedVersions.includes(version))x.recordedVersions.push(version);};
+ const map=(s,k)=>{if(!record(s[k])||Object.keys(s[k]).length>100000)throw Error("LEGACY_STATE_MAP_"+k);return Object.entries(s[k]);};
+ if(!record(state))throw Error("LEGACY_STATE_SCHEMA");
+ if(kind==="V3"){
+  if(state.schema!==1||state.repo!=="Secileya/Novel")throw Error("LEGACY_V3_SCHEMA");
+  for(const [p,x] of map(state,"files")){if(!p||!record(x)||!G(x.gitSha))throw Error("LEGACY_V3_MAPPING");add(x.id,"MAPPED_ORIGINAL");}
+  for(const [k,x] of map(state,"watch")){if(!record(x))throw Error("LEGACY_V3_WATCH");add(k,"WATCH",x.version==null?null:String(x.version));if(x.seeded||x.dirty||x.heldSha||x.lastStagedSha&&!(x.lastReview?.main===true))add(k,"WATCH_PENDING");if(x.missing)add(k,"MISSING_REVIEW");}
+  for(const [k,x] of map(state,"reversePending")){if(x!==true)throw Error("LEGACY_V3_PENDING");add(k,"REVERSE_PENDING");}
+  for(const [k,x] of map(state,"candidates")){if(!record(x)||x.id!==undefined&&x.id!==k)throw Error("LEGACY_V3_CANDIDATE");add(k,"CANDIDATE",x.version==null?null:String(x.version));if(x.awaitingReadback)add(k,"AWAITING_READBACK");}
+  for(const [k,x] of map(state,"routes")){if(!record(x))throw Error("LEGACY_V3_ROUTE");add(k,"REVERSE_ROUTE");}
+  for(const [k,x] of map(state,"errors")){if(k.startsWith("drive:")&&id(k.slice(6)))add(k.slice(6),"DRIVE_ERROR");else if(record(x)&&id(x.id))add(x.id,"DISCOVERY_ERROR");else holds.add("UNRESOLVED_ERROR");}
+  if(!record(state.discovery)||!Array.isArray(state.discovery.queue))throw Error("LEGACY_V3_DISCOVERY");
+  if(state.discovery.complete!==true||state.discovery.queue.length||state.discovery.items?.length)holds.add("DISCOVERY_INCOMPLETE");
+  if(state.lastRun?.status==="RUNNING")holds.add("CHECKPOINT_RUNNING");
+ }else if(kind==="ONE_WAY_MIRROR"){
+  if(state.schema!==1)throw Error("LEGACY_MIRROR_SCHEMA");
+  for(const [p,x] of map(state,"files")){
+   if(!p||!record(x)||!["CURRENT","ARCHIVED","SYNC_FAILED"].includes(x.status))throw Error("LEGACY_MIRROR_MAPPING");
+   if(x.driveId)add(x.driveId,"MIRROR_OBJECT");else holds.add("MIRROR_OBJECT_UNRESOLVED");
+   if(x.status!=="CURRENT"){if(x.driveId)add(x.driveId,"MIRROR_PENDING");holds.add("MIRROR_HISTORY_OR_PENDING_REVIEW");}
+  }
+  for(const k of ["quickLanePendingPaths","quickLaneDeferredLargePaths"]){if(state[k]!==undefined&&!Array.isArray(state[k]))throw Error("LEGACY_MIRROR_QUEUE");if(state[k]?.length)holds.add("MIRROR_QUEUE_PENDING");}
+  if(state.pending!==undefined&&(!Number.isSafeInteger(state.pending)||state.pending<0))throw Error("LEGACY_MIRROR_PENDING");if(state.pending>0)holds.add("MIRROR_QUEUE_PENDING");
+ }else if(kind==="FULL_DELTA"){
+  if(!G(state.complete)||!Object.prototype.hasOwnProperty.call(state,"pending"))throw Error("LEGACY_DELTA_POINTER");
+  if(state.pending!==null){const p=state.pending;if(!record(p)||!G(p.head)||!id(p.folder)||!id(p.plan)||!H(p.planHash)||!Number.isSafeInteger(p.cursor)||p.cursor<0)throw Error("LEGACY_DELTA_PENDING");add(p.plan,"DELTA_IMMUTABLE_PLAN");holds.add("DELTA_RECEIPTS_AND_RAW_TREE_REVIEW");}
+  // Even a completed cursor does not independently verify the historical chain.
+  holds.add("DELTA_HISTORY_CHAIN_REVIEW");
+ }else throw Error("LEGACY_STATE_KIND");
+ const objects=[...rows.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(x=>({...x,reasons:x.reasons.sort(),recordedVersions:x.recordedVersions.sort()}));
+ return {schema:1,kind,stateSha256:io.digest(C(state)),objects,holds:[...holds].sort(),pendingUnpreserved:null,gatePassed:false};
+}
+// Stable actual bytes and metadata. Scope is explicit; file discovery by name
+// is never authority. Hash the bytes (not a JSON reserialization) as well as
+// the parsed checkpoint. Source and backup must be independently read.
+function v6WorkspaceLegacyStateReadback(S,io,spec){
+ const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now();
+ if(!spec||!["V3","ONE_WAY_MIRROR"].includes(spec.kind)||!id(spec.id)||!id(spec.parentId)||!H(spec.bytesSha256)||spec.id===spec.parentId||!io.current()||!Number.isSafeInteger(start)||start<0)return null;
+ const pin=C(spec),current=()=>io.current()===true&&C(spec)===pin&&io.now()>=start&&io.now()-start<=120000;
+ const exact=m=>m?.id===spec.id&&m.trashed===false&&m.ownedByMe===true&&m.shared===false&&!m.driveId&&Array.isArray(m.parents)&&C(m.parents)===C([spec.parentId])&&["application/json","text/plain"].includes(m.mime)&&typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version)&&Number.isSafeInteger(m.size)&&m.size>0&&m.size<=20*1024*1024;
+ const a=io.meta(spec.id);if(!exact(a)||io.ownerOnly(spec.id)!==true||!current())return null;
+ const bytes=io.bytes(spec.id),b=io.meta(spec.id);
+ if(!Array.isArray(bytes)||bytes.length!==a.size||io.digestBytes(bytes)!==spec.bytesSha256||!exact(b)||C(a)!==C(b)||io.ownerOnly(spec.id)!==true||!current())return null;
+ const state=JSON.parse(io.utf8(bytes)),census=v6WorkspaceLegacyStateCensus(S,io,spec.kind,state);
+ if(spec.kind==="V3"&&state.controlFolder!==spec.parentId)return null;
+ const body={schema:1,kind:"WORKSPACE_LEGACY_STATE_READBACK_COMPONENT_V1",stateKind:spec.kind,stateId:spec.id,stateVersion:a.version,bytesSha256:spec.bytesSha256,censusSha256:io.digest(C(census)),observedAt:io.now()};
+ return current()?{...body,seal:io.digest(C(body)),census,gatePassed:false,releaseAuthorized:false}:null;
+}
+// Match every known source with a fresh independent private preservation
+// witness. Never convert a recorded old version or a receipt alone into
+// current source preservation; unknown/native history remains a hold.
+function v6WorkspaceLegacyPreservationCoverage(S,io,census,witnesses){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),version=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
+ if(!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||!Array.isArray(witnesses)||!io.current()||new Set(witnesses.map(x=>x?.sourceId)).size!==witnesses.length)return null;
+ const by=new Map(witnesses.map(x=>[x.sourceId,x])),pending=[],verified=[];
+ if(witnesses.some(x=>!census.objects.some(o=>o.id===x.sourceId)))return null;
+ for(const o of census.objects){
+  const w=by.get(o.id);
+  // All actual readbacks come from the independent provider. A stored
+  // witness contains expected identity, not a self-issued "verified" bit.
+  if(!w||!version(w.sourceVersion)||!H(w.sourceSha256)||!H(w.backupSha256)||w.sourceSha256!==w.backupSha256||typeof w.backupId!=="string"||w.sourceId===w.backupId||!version(w.backupVersion)){pending.push(o.id);continue;}
+  const actual=io.inspect(w,o);
+  if(actual?.verified!==true||actual.sourceId!==o.id||actual.sourceVersion!==w.sourceVersion||actual.sourceSha256!==w.sourceSha256||actual.backupId!==w.backupId||actual.backupVersion!==w.backupVersion||actual.backupSha256!==w.backupSha256||actual.ownerOnly!==true||actual.originalVersionHistoryVerified!==true||o.recordedVersions.some(v=>!actual.preservedVersions?.includes(v))){pending.push(o.id);continue;}
+  verified.push(o.id);
+  if(io.current()!==true)return null;
+ }
+ return io.current()===true?{schema:1,kind:"WORKSPACE_LEGACY_PRESERVATION_COVERAGE_COMPONENT_V1",censusSha256:io.digest(C(census)),known:census.objects.length,verified:verified.length,pendingUnpreserved:pending.length,unresolvedCoverage:census.holds.slice(),pendingIds:pending,gatePassed:false,releaseAuthorized:false}:null;
+}
+function testV6WorkspaceLegacyStateCensus(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},G="a".repeat(40),H="b".repeat(64),io={digest},v3={schema:1,repo:"Secileya/Novel",controlFolder:"folder",files:{"小說/A":{id:"a",gitSha:G}},watch:{a:{version:"3",dirty:true},b:{version:"4",lastStagedSha:G}},reversePending:{b:true},candidates:{c:{id:"c",version:"2",awaitingReadback:true}},routes:{d:{path:"小說/D"}},errors:{"drive:e":"error"},discovery:{complete:false,queue:[{}]}},census=v6WorkspaceLegacyStateCensus(S,io,"V3",v3),fails=f=>{try{f();return false}catch(_){return true}};
+ ok("V3 includes clean mappings, staged, queued, candidate, route and error IDs",census.objects.map(x=>x.id).join(",")==="a,b,c,d,e"&&census.objects.find(x=>x.id==="b").reasons.includes("WATCH_PENDING"));
+ ok("incomplete discovery not hidden by checkpoint",census.holds.includes("DISCOVERY_INCOMPLETE")&&census.pendingUnpreserved===null&&!census.gatePassed);
+ ok("V3 malformed pending or missing map held",fails(()=>v6WorkspaceLegacyStateCensus(S,io,"V3",{...v3,reversePending:{b:false}}))&&fails(()=>v6WorkspaceLegacyStateCensus(S,io,"V3",{...v3,candidates:null})));
+ const mirror=v6WorkspaceLegacyStateCensus(S,io,"ONE_WAY_MIRROR",{schema:1,files:{a:{driveId:"a",status:"CURRENT"},b:{driveId:"b",status:"SYNC_FAILED"}},quickLanePendingPaths:["a"],pending:1});
+ ok("one-way schema tracks mirror objects and queue separately",mirror.objects.length===2&&mirror.holds.includes("MIRROR_QUEUE_PENDING")&&!mirror.objects.some(x=>x.reasons.includes("WATCH")));
+ const delta=v6WorkspaceLegacyStateCensus(S,io,"FULL_DELTA",{complete:G,pending:{head:"c".repeat(40),folder:"batch",plan:"plan",planHash:H,cursor:37}});
+ ok("Full Delta cursor is not preservation evidence",delta.objects.length===1&&delta.holds.includes("DELTA_RECEIPTS_AND_RAW_TREE_REVIEW")&&!delta.gatePassed);
+ ok("wrong legacy kind or malformed delta rejected",fails(()=>v6WorkspaceLegacyStateCensus(S,io,"V3",{schema:1,files:{}}))&&fails(()=>v6WorkspaceLegacyStateCensus(S,io,"FULL_DELTA",{complete:G,pending:{cursor:37}})));
+ const raw=JSON.stringify(v3),bytes=Array.from(raw).map(x=>x.charCodeAt(0)),spec={kind:"V3",id:"state",parentId:"folder",bytesSha256:digest(raw)};let active=true,acl=true,drift=false,n=0;
+ const readIO={digest,digestBytes:b=>digest(String.fromCharCode(...b)),utf8:b=>String.fromCharCode(...b),current:()=>active,now:()=>1000,ownerOnly:()=>acl,bytes:()=>bytes,meta:()=>({id:"state",parents:["folder"],mime:"application/json",version:drift?String(++n):"1",size:bytes.length,trashed:false,ownedByMe:true,shared:false})};
+ const read=()=>v6WorkspaceLegacyStateReadback(S,readIO,spec);
+ ok("stable actual checkpoint bytes and private identity readback",read()?.census.objects.length===5);
+ drift=true;ok("state version race held",!read());drift=false;acl=false;ok("nonprivate state held",!read());acl=true;
+ const witness={sourceId:"a",sourceVersion:"3",sourceSha256:H,backupId:"backup",backupVersion:"1",backupSha256:H};
+ const complete={...witness,verified:true,ownerOnly:true,originalVersionHistoryVerified:true,preservedVersions:["3"]};
+ const cover=(w,actual)=>v6WorkspaceLegacyPreservationCoverage(S,{digest,current:()=>active,inspect:()=>actual},census,w);
+ ok("no witness never clears pending",cover([],null).pendingUnpreserved===5);
+ ok("verified private bytes and recorded version only clear exact known item",cover([witness],complete).verified===1&&cover([witness],complete).pendingUnpreserved===4&&cover([witness],complete).unresolvedCoverage.includes("DISCOVERY_INCOMPLETE"));
+ ok("unverified original history or different source version held",cover([witness],{...complete,originalVersionHistoryVerified:false}).verified===0&&cover([witness],{...complete,sourceVersion:"4"}).verified===0);
+ ok("historical version evidence required",cover([witness],{...complete,preservedVersions:[]}).verified===0);
+ active=false;ok("revoked read or coverage blocked",!read()&&!cover([witness],complete));
+ return out;
+}
+
 function createV6WorkspaceWriterObserver(S,io,scope){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),eq=(a,b)=>C(a)===C(b),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
  const scopePin=C(scope);
