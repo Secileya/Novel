@@ -212,6 +212,23 @@ function testV6WorkspaceDispatchPreview(S){
  attach(f);const qBefore=f.q.load().ptr;
  ok("RAW reverse hold saves both versions without public grant",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2&&C(f.q.load().ptr)===C(qBefore));
  ok("unchanged private hold never duplicates saved versions",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&snapshots.size===2);
+ {
+ // Long histories must not force reads of unrelated receipt/plan shards.
+ const capHold=S.build(f.io,"v6_workspace_private_holds"),capPlan=S.build(f.io,"v6_workspace_dispatch_preview"),capQueue=S.build(f.io,"v6_workspace_decision_queue");
+ for(const st of [capHold,capPlan]){
+  const h=st.load();st.transaction(h.state.revision,x=>{for(let n=0;n<4096;n++){const k=digest("historical hold/plan "+n);x.rows[k]={historical:true,n};}x.revision++;return x;});
+ }
+ const holdFull=capHold.load(),planFull=capPlan.load(),holdRefs=new Set(holdFull.manifest.shards.map(x=>x.id)),planRefs=new Set(planFull.manifest.shards.map(x=>x.id)),capGet=f.io.get,holdReads=new Set(),planReads=new Set();
+ f.io.get=k=>{if(holdRefs.has(k))holdReads.add(k);if(planRefs.has(k))planReads.add(k);return capGet(k);};
+ ok("4096 historical holds and plans: unchanged single hold reads one shard each",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&snapshots.size===2&&holdReads.size===1&&planReads.size===1);
+ const used=[...holdReads][0];f.io.get=k=>k===used?"damaged archive":capGet(k);let damaged=false;
+ try{runV6WorkspacePrivateHoldPreservation(S,f.io);}catch(_){damaged=true;}
+ ok("selected archive shard corruption fails closed without duplicate copies",damaged&&snapshots.size===2);
+ f.io.get=capGet;const qh=capQueue.load();capQueue.transaction(qh.state.revision,x=>{for(const row of Object.values(x.rows))row.status="REPRESENTATION_EQUAL";x.revision++;return x;});
+ holdReads.clear();planReads.clear();f.io.get=k=>{if(holdRefs.has(k))holdReads.add(k);if(planRefs.has(k))planReads.add(k);return capGet(k);};
+ ok("idle hold reads zero historic plan and hold shards",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&holdReads.size===0&&planReads.size===0);
+ f.io.get=capGet;
+ }
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH");f.step();snapshots.clear();attach(f);
  ok("native conflict preserves both representations",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2);
  const hold=Object.values(S.build(f.io,"v6_workspace_private_holds").load().state.rows)[0];
@@ -468,7 +485,7 @@ function runV6WorkspaceAuthorPromotion(S,io,limit=1){
  return io.lock(()=>{
   const c=io.catalog(),grant=io.scopeGrant?.(),current=()=>!!c&&io.current(c)&&io.readApproved(c)&&v6WorkspaceDispatchScopeGrant(S,io,c,grant);
   if(!current())return out("WORKSPACE_AUTHOR_PROMOTION_SCOPE_REQUIRED");
-  const a=S.build(io,W).load(),q=S.build(io,Q).load();
+  const a=S.build(io,W).load(),q=S.build(io,Q).loadHeader();
   if(!a)return out("WORKSPACE_AUTHOR_PROMOTION_IDLE");
   if(!q||a.state.binding!==c.binding||a.state.policyPin!==c.policyPin||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot)return out("WORKSPACE_AUTHOR_PROMOTION_REFRESH_REQUIRED");
   let qptr=q.ptr,aptr=a.ptr,promoted=0,held=0;
@@ -619,17 +636,18 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
  return io.lock(()=>{
   const c=io.catalog(),current=()=>!!c&&io.current(c)&&io.readApproved(c),v=io.privateVersions.binding;
   if(!current()||v.rootId!==c.workspaceRoot.myDriveId||[c.workspaceRoot.myDriveId,c.workspaceRoot.workspaceId,c.workspaceRoot.writeRootId].includes(v.folderId)||!io.privateVersions.io.checkBinding(v))return out("WORKSPACE_PRIVATE_HOLD_SCOPE_REQUIRED");
-  const q=S.build(io,Q).load(),p=S.build(io,P).load();
+  const q=S.build(io,Q).load(),planStore=S.build(io,P),p=planStore.loadHeader();
   if(!q||!p||q.state.binding!==c.binding||q.state.policyPin!==c.policyPin||q.state.catalogRevision!==c.revision||q.state.catalogCommit!==c.gitCommit||q.state.catalogRoot!==c.gitRoot||p.state.binding!==c.binding||p.state.policyPin!==c.policyPin)return out("WORKSPACE_PRIVATE_HOLD_REFRESH_REQUIRED");
   const authorPtr=io.head("v6_workspace_author_writer");
   const guard=()=>current()&&eq(io.head(Q),q.ptr)&&eq(io.head(P),p.ptr)&&eq(io.head("v6_workspace_author_writer"),authorPtr)&&io.privateVersions.io.checkBinding(v);
   const store=S.build({...io,lock:fn=>fn(),setHead:(k,z)=>{if(!guard())throw Error("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED");io.setHead(k,z);}},W);
-  let st=store.load()?.state;
+  let st=store.loadHeader();
   // Bind the archive to the same root and private folder. Never silently
   // reset the history if root/owner/folder changes.
   const backingPin=io.digest(C([v.writerId,v.rootId,v.folderId]));
-  if(st&&(st.binding!==c.binding||st.backingPin!==backingPin))return out("WORKSPACE_PRIVATE_HOLD_ARCHIVE_REVIEW");
-  const author=S.build(io,"v6_workspace_author_writer").load(),outstanding=v6WorkspaceAuthorOutstandingRows(author?.state.rows),rows=q.state.rows,plans=p.state.rows;
+  if(st&&(st.state.binding!==c.binding||st.state.backingPin!==backingPin))return out("WORKSPACE_PRIVATE_HOLD_ARCHIVE_REVIEW");
+  const author=S.build(io,"v6_workspace_author_writer").load(),outstanding=v6WorkspaceAuthorOutstandingRows(author?.state.rows),rows=q.state.rows;
+  if(!eq(author?.ptr||null,authorPtr))return out("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED");
   let preserved=0,held=0,scanned=0;
   for(const r of Object.values(rows).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key))){
    if(scanned>=limit)break;
@@ -637,7 +655,15 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
    const pending=author?.state.rows[r.key],i=pending?.intent;
    const unknown=pending?.phase==="PENDING"&&author.state.binding===c.binding&&author.state.policyPin===c.policyPin&&i?.rowKey===r.key&&i.path===r.path&&i.profile===r.candidate.profile&&i.binding===c.binding&&i.policyPin===c.policyPin&&i.repository==="Secileya/Novel"&&i.ref==="main"&&H(i.key)&&(()=>{const {key,...body}=i;return key===io.digest(C(body))&&eq(author.state.receipts[io.digest(C(["AUTHOR_TRANSACTION_PHASE",key,"PENDING"]))],pending);})();
    if(outstanding.has(r.key)&&!unknown||!unknown&&!["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status))continue;
-   const z=plans[r.key],route=unknown?{route:"AUTHOR_PENDING_UNKNOWN_KEEP_BOTH"}:v6WorkspaceDispatchRoute(S,io,c,r,null);
+   const route=unknown?{route:"AUTHOR_PENDING_UNKNOWN_KEEP_BOTH"}:v6WorkspaceDispatchRoute(S,io,c,r,null);
+   // Only potential private holds need the corresponding immutable plan
+   // row. Unknown PENDING uses the verified transaction receipt instead.
+   let z=null;
+   if(!unknown){
+    if(!["PRIVATE_CONFLICT_KEEP_BOTH","RAW_REVERSE_HOLD","LOGICAL_ORIGINAL_CONFLICT_KEEP_BOTH","LEGACY_ORIGINAL_CONFLICT_KEEP_BOTH"].includes(route.route))continue;
+    const hit=planStore.loadKeys([r.key]);if(!hit||!eq(hit.ptr,p.ptr))throw Error("WORKSPACE_PRIVATE_HOLD_PLAN_CHANGED");
+    z=hit.state.rows[r.key];
+   }
    let o=r.lastObservation,obs,n;
    if(unknown){
     // The ordinary queue is latched and its old observation may be stale.
@@ -651,13 +677,15 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
    // blob are still recorded, and content bytes are always rechecked.
    const {commit,...gitLeaf}=o.git,body={schema:1,binding:c.binding,policyPin:c.policyPin,path:r.path,profile:r.candidate.profile,route:route.route,rowKey:r.key,drive:o.drive,git:gitLeaf,baseline:r.baseline||null,...(r.candidate.legacyReservation?{legacyReservation:r.candidate.legacyReservation}:{}),...(unknown?{pendingOperationKey:i.key,pendingPreflightSha256:pending.preflight?.sha256,pendingPreservationSha256:pending.preservation?.receiptSha256}: {})},key=io.digest(C(body));
    if(!H(key))throw Error("WORKSPACE_PRIVATE_HOLD_KEY");
-   const old=st?.rows[key];
+   const hit=st?store.loadKeys([key]):null;
+   if(st&&(!hit||!eq(hit.ptr,st.ptr)))throw Error("WORKSPACE_PRIVATE_HOLD_ARCHIVE_CHANGED");
+   const old=hit?.state.rows[key];
    if(old?.status==="PRIVATE_REPRESENTATIONS_PRESERVED")continue;
    scanned++;
    if(!guard())return out("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED",{preserved,held});
    try{if(!unknown){obs=io.observe(c,r.candidate);n=v6WorkspaceQueueObservation(S,io,c,r,obs);}}catch(e){if(e?.v5Deferred)return out("WORKSPACE_PRIVATE_HOLD_DEFERRED",{preserved,held});held++;continue;}
    if(!unknown&&n.status!==r.status||!n.lastObservation||!eq(n.lastObservation.drive,o.drive)||!eq(n.lastObservation.git,o.git)||n.lastObservation.action!==o.action||!guard()){held++;continue;}
-   if(!st){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,backingPin,revision:0,rows:{},receipts:{}}));st=store.load().state;}
+   if(!st){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,backingPin,revision:0,rows:{},receipts:{}}));st=store.loadHeader();}
    function get(k){return store.loadKeys([k]).state.receipts[k]||null;}
    function put(k,prior,next){
     const side=next?.side==="DRIVE"?o.drive:next?.side==="GIT"?o.git:null;
@@ -671,7 +699,7 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
    const native=r.candidate.profile!=="RAW_BYTES",receipt={...body,key,status:"PRIVATE_REPRESENTATIONS_PRESERVED",refs:proof.refs,gitCommitAtPreservation:commit,nativeOriginalVerified:false,nativeOriginalEvidenceRequired:native,readingReviewRequired:true,reason:unknown?"PENDING_OPERATION_RESULT_UNKNOWN":route.route==="RAW_REVERSE_HOLD"?"RAW_MEDIA_CAS_UNVERIFIED":route.route==="LOGICAL_ORIGINAL_CONFLICT_KEEP_BOTH"?"IN_PLACE_ORIGINAL_CONCURRENT_EDITS":route.route==="LEGACY_ORIGINAL_CONFLICT_KEEP_BOTH"?"RESERVED_ORIGINAL_CONCURRENT_EDITS":"CONCURRENT_OR_UNRELATED_CONTENT",publicationAuthorized:false,productionWritesAuthorized:false};
    receipt.seal=io.digest(C(receipt));
    store.transactionKeys(store.loadHeader().state.revision,[key],s=>{if(s.rows[key])throw Error("WORKSPACE_PRIVATE_HOLD_DUPLICATE");s.rows[key]=receipt;s.revision++;return s;});
-   st=store.load().state;if(!eq(st.rows[key],receipt))throw Error("WORKSPACE_PRIVATE_HOLD_READBACK");preserved++;
+   st=store.loadHeader();const saved=store.loadKeys([key]);if(!eq(saved.ptr,st.ptr)||!eq(saved.state.rows[key],receipt))throw Error("WORKSPACE_PRIVATE_HOLD_READBACK");preserved++;
   }
   return out(preserved?"WORKSPACE_PRIVATE_HOLD_PRESERVED":"WORKSPACE_PRIVATE_HOLD_IDLE",{preserved,held,scanned});
  });
