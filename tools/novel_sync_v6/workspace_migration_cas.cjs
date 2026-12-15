@@ -133,7 +133,7 @@ function testLocalMigrationCAS(repo,report){
   // bundle. Only phase observation and owner approval are synthetic here.
   // The private journal is disk-backed, the provider is real local Git.
   const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,vm=require("node:vm"),load=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
-  const step=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\nrunV6WorkspaceW5GitStep;");
+  const {step,stage,readManifest}=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\n({step:runV6WorkspaceW5ManifestBoundGitStep,stage:runV6WorkspaceW5ManifestStage,readManifest:v6WorkspaceReadW5PrivateManifest});");
   const inspect=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceInspectW5GitReadback;");
   const exact=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceW5ExactManifestProof;");
   // REST-shaped responses generated from actual immutable local Git objects.
@@ -159,14 +159,33 @@ function testLocalMigrationCAS(repo,report){
   const rogue=make(before,oldTree,"unapproved exact manifest fixture");const wrong={...plan,candidateHead:rogue,candidateTree:oldTree};ok("wrong candidate tree rejected despite matching baseline",!exactProof(false,compact,wrong,D(C(wrong))));
   const dir=path.join(tmp,"private-journal");fs.mkdirSync(dir,{mode:0o700});
   const storage={digest:D,head:k=>{const f=path.join(dir,k+".head");return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):null;},setHead:(k,v)=>{const f=path.join(dir,k+".head"),t=f+".tmp";fs.writeFileSync(t,C(v),{mode:0o600});fs.renameSync(t,f);},put:(k,v)=>{const id="obj-"+crypto.randomUUID();fs.writeFileSync(path.join(dir,id),v,{flag:"wx",mode:0o600});return id;},get:id=>fs.readFileSync(path.join(dir,id),"utf8")};
+  // The compact manifest is actually sent through the new staging core
+  // using a disk-backed private Drive simulation. The exact-tree verifier
+  // receives bytes only through its real version-bound manifest reader.
+  const privateDir=path.join(tmp,"private-manifest");fs.mkdirSync(privateDir,{mode:0o700});
+  const privateFile=n=>path.join(privateDir,n),readJSON=n=>fs.existsSync(privateFile(n))?JSON.parse(fs.readFileSync(privateFile(n),"utf8")):null,saveJSON=(n,x)=>{const t=privateFile(n+".tmp");fs.writeFileSync(t,JSON.stringify(x),{mode:0o600});fs.renameSync(t,privateFile(n));};
+  const privateBinding={writerId:expected.writerId,rootId:"fixtureDriveRoot",folderId:"fixturePrivate",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:4*1024*1024};
+  const manifestBytes=bytes(Buffer.from(JSON.stringify(compact),"utf8"));let privateSends=0,privateOwner=true;
+  const privateIO={...codec,held:()=>true,current:()=>live,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>live,now:()=>1000,checkBinding:()=>privateOwner,ownerOnly:()=>privateOwner,reserve:()=>{},allocateId:()=>"fixtureManifestObject",intent:()=>readJSON("intent.json"),descriptor:()=>readJSON("descriptor.json"),saveIntent:x=>saveJSON("intent.json",x),saveDescriptor:x=>saveJSON("descriptor.json",x),meta:()=>readJSON("meta.json"),
+   createPrivate:(j,data,b)=>{if(readJSON("intent.json")?.phase!=="PENDING")throw Error("missing durable private intent");privateSends++;fs.writeFileSync(privateFile("manifest.json"),Buffer.from(data),{mode:0o600,flag:"wx"});saveJSON("meta.json",{id:j.objectId,name:j.name,mime:j.mime,version:"1",ownedByMe:true,shared:false,trashed:false,canDownload:true,parents:[b.folderId],size:String(data.length),appProperties:{novelV6Writer:b.writerId,novelV6Intent:j.key}});},
+   readPrivate:()=>({meta:readJSON("meta.json"),bytes:bytes(fs.readFileSync(privateFile("manifest.json")))})};
+  const stageStep=()=>stage(S,privateIO,privateBinding,plan,key,manifestBytes);
   function invocation(lose){
    let held=false;
    const io={storage,digest:D,lock:fn=>{if(held)throw Error("nested fixture lock");held=true;try{return fn();}finally{held=false;}},held:()=>held,runtimeCurrent:()=>live,now:()=>1000,head:remoteHead,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>live,verifyPreactivationReceipts:()=>true,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:remoteHead(),workspaceRootId:workspace.rootId,baselineManifestSha256:manifestSha256,legacyStateSha256:hash,rollbackVerified:true,sourceBaselineVerified:remoteHead()===before,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:g.writerId,sourceSha256:hash,workspaceRootId:workspace.rootId,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true}),
-    verifyCandidate:()=>exactProof(remoteHead()===candidate),
-    verifyPublished:()=>exactProof(true),
+    manifestState:()=>({intent:privateIO.intent(),descriptor:privateIO.descriptor()}),
+    readManifest:(p,k,d,current)=>readManifest(S,{...privateIO,held:()=>held,current:()=>live&&current(),descriptorCurrent:x=>C(x)===C(privateIO.descriptor())&&current()},privateBinding,d,p,k),
+    proveExactManifest:(p,k,r,published,current)=>current()?exactProof(published,r,p,k):null,
     publishExactCAS:(old,next,k,guard)=>{if(k!==key||!cas(old,next,guard))throw Error("fixture CAS conflict");if(lose)throw Error("synthetic lost response after actual Git commit");}};
-   return step(S,io,plan,expected);
+   return step(S,io,privateBinding,plan,expected);
   }
+  ok("real Git mutation remains blocked before private staging",invocation(false).status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&pushes===1&&remoteHead()===before);
+  ok("actual full migration manifest submitted through durable private staging core",stageStep().status==="WORKSPACE_W5_MANIFEST_STAGE_PENDING_READBACK"&&privateSends===1&&D(fs.readFileSync(privateFile("manifest.json")))===manifestSha256);
+  ok("pending private upload cannot authorize actual Git mutation",invocation(false).status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&pushes===1&&remoteHead()===before);
+  ok("actual full manifest independently bound and reread from private object version",stageStep().status==="WORKSPACE_W5_MANIFEST_STAGE_VERIFIED"&&privateIO.descriptor().version==="1"&&privateSends===1);
+  privateOwner=false;ok("private ACL change blocks actual CAS before send",invocation(false).status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&pushes===1);privateOwner=true;
+  const manifestSaved=fs.readFileSync(privateFile("manifest.json"));fs.writeFileSync(privateFile("manifest.json"),Buffer.concat([manifestSaved,Buffer.from(" ")]));
+  ok("changed private bytes block actual CAS despite unchanged sealed descriptor",invocation(false).status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&pushes===1);fs.writeFileSync(privateFile("manifest.json"),manifestSaved);
   ok("actual local migration CAS committed with durable pending after lost response",invocation(true).status==="WORKSPACE_W5_PENDING_REVIEW"&&remoteHead()===candidate&&remoteTree()===proof.candidateTree);
   const recover=()=>remoteHead()===candidate&&remoteTree()===proof.candidateTree&&run(remote,["rev-list","--parents","-n","1",candidate])===candidate+" "+before;
   ok("fresh transaction invocation recovers exact remote readback without resend",invocation(false).status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&recover()&&pushes===2);
