@@ -12,6 +12,15 @@
 - 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 依作者最新決定，先完成不依賴真實雲端的工程，暫不要求安裝。W1 正式原地 logical writer／安全原件保全及 mutation authority 優先，W2/W3、容量、W6 私人讀寫與遠端橋接並行；W7 精確發布 overlay 已完成實際本地演練，最終依新 main pin 重建，不整分支 merge。既有 V6 同專案/Token/checkpoint、三舊排程保持。待非雲端工程齊備，再經 owner 授權一次停用部署，真實驗收、受控遷移、正式啟用分離；不安裝中間版、不繞七閘門。
+
+### 最新已完成工程（12/15，優先於下方舊紀錄）
+- 上批 W4 owner 單入口完整 [CI 49532998852](https://github.com/Secileya/Novel/actions/runs/49532998852) offline/family-chain 均成功；source `e44550b8c2c93c299994fa08031077a46de4e0ba`、70模組3563、22 package tests，artifact 16876481837。候選未部署，作者選擇暫不安裝。
+- W7 發布整合：`d735703ec5986ab67a470a87b7d620366241a182` [CI 49537659746](https://github.com/Secileya/Novel/actions/runs/49537659746) 雙 job success；實際固定 main `44f17d5648fc3ea004df508b945169d3b21caca8`，101 必需工程檔中98新增、3已相同、0 hold；隔離真實本地 Git overlay 全部5614既有 entries保留（5712 after）、完整GAS bundle相同，16檢查含 stale CAS、後續稿保護、精確原樹forward rollback。未改 main 正式 source；最後重釘，其他歷史工程檔仍需處置分類。
+- 既有 V6 曾回報 LAYOUT 0/16 與手動 OwnerConsole.gs。發現其第五活動來源與四份精確核驗不相容；已提交單次原地升級工具精確 helper pin、完整五份私人備份、明示核准後換成四份、精確回退五份。新內建 `novelV6WorkspaceOwnerStatus` 唯讀進度及冷卻，21 focused（5新增）通過，最新完整 CI 待核實。原保留活動 helper 建議由此修正，未要求作者操作或刪除資料。原專案/Script Properties/Token/checkpoint 保留。
+- [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) `5d320320672e439df9d737464be696cee16adc85`；[台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) `15fe95aaa245437a3cb91b6d155d29623b9a6578`。無正式小說、Drive、grant、部署、trigger 寫入。W1/W2 原地正式寫入、遠端操作/observer、容量與實際原件/coverage/PENDING，W4–W7 仍未全過。
+
+### 前次 W4 交付提案（歷史，作者最新決定暫不安裝）
 **唯一現行下一動作：** W4 停用隔離部署優先。W4 真實隔離驗收與 W7 正式啟用是不同階段；不再要求 W4 先通過才能進行 W4 部署。開發分支已提交 `ca1829bf9a8a899b9c6b8cc59ff0db94a7655190`：同一 owner 編輯器入口 `novelV6WorkspaceOwnerW4Step()`，接既有初始化及 literal、新作、富格式、清單、表格、圖片、folder DAG、一般目錄八組合成 scenario，每次有界續跑、無 trigger／正式 writer／自動 W4 PASS。候選包指南與原地更新手冊已改為 W4/W7 現行流程。最新 CI 尚待核實（台帳提交 `e44550b8c2c93c299994fa08031077a46de4e0ba`）；上一個完整成功仍為 3547／70模組、run 49525816292，該包不含新入口。取得精確新包及必要 owner 同意後，在同一最終 V6 專案停用部署（已存在則原地更新，確認無專案才建立唯一 V6），直接開始真實合成測試；不要求無關中間安裝。八組 scenario 完成仍需獨立收據、observer、完整 W4 其他條件。同步處理 live V3 properties、Full Delta 保全、原件及 inventory/coverage、PENDING、正式路徑及 CAS、容量與 W6 真實 AI／家庭讀寫；保留三舊排程至核准切換，不改原件、不提前 W5/W7、不擴 scope、不繞七閘門。前批 29 冊舊 Drive 正文核對及 raw 差異仍有效，新工作區家庭 01/05 未接。
 
 ### 前批交接（歷史下一動作，已由上方 W4 路徑取代）
