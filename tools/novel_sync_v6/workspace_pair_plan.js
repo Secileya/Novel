@@ -338,7 +338,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  const binding=io.digest(C(["WORKSPACE_PAIR_SCOPE_V1",B.rootId,workspace.id,root.id])),policyPin=io.digest(C(["WORKSPACE_PAIR_POLICY_V1",binding,options.defaultNativeExtension||"md",options.nativeBindings||{},[...new Set(options.policyExclusionIds||options.derivedIds||[])].sort()]));
  const planRows=Object.fromEntries(output),summary={};for(const r of output.values())summary[r.kind]=(summary[r.kind]||0)+1;
  const pairedLogical=new Set([...byPath.values()].filter(r=>r.logicalOriginal).map(r=>r.drive.id)),outside=Object.values(rows).filter(r=>live(r)&&r.mime!==F&&!visited.has(r.id)&&!pairedLogical.has(r.id)).length;
- return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,...(logical?{logicalIndexPin:logical.pin}:{}),...(reservation?{legacyReservationPin:reservation.pin,legacyReservationAncestors:reservation.ancestors}:{}),rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
+ return {status:"WORKSPACE_PAIR_PLAN_PRIVATE_ONLY",binding,policyPin,workspaceRoot:{myDriveId:B.rootId,workspaceId:workspace.id,writeRootId:root.id},inventoryRevision:L.revision,inventoryEpoch:L.epoch,gitCommit:head,gitRoot:tree.sha,...(logical?{logicalIndexPin:logical.pin,logicalIndexAncestors:logical.ancestors||[]}:{}),...(reservation?{legacyReservationPin:reservation.pin,legacyReservationAncestors:reservation.ancestors}:{}),rows:planRows,summary,outsideOrUntraversedInventoryFiles:outside,publicationAuthorized:false,writes:[]};
 }
 function v6WorkspacePairDelta(S,prior,plan){
  const C=S.canonical,old=prior?.binding===plan.binding&&prior.policyPin===plan.policyPin?prior.rows||{}:{},next=plan.rows,ids=new Map(),newIds=new Map();
@@ -354,7 +354,7 @@ function publishV6WorkspacePairPlan(S,io,plan,guard,replacement=null){
  const changedRoot=!!prior&&prior.state.binding!==plan.binding;
  if(prior?.state.legacyReservationPin&&prior.state.legacyReservationPin!==plan.legacyReservationPin&&!plan.legacyReservationAncestors?.includes(prior.state.legacyReservationPin))return {status:"WORKSPACE_LEGACY_RESERVATION_REPLACEMENT_REVIEW",publicationAuthorized:false};
  if(prior?.state.logicalIndexPin&&!plan.logicalIndexPin)return {status:"WORKSPACE_LOGICAL_INDEX_WITHDRAWAL_REVIEW",publicationAuthorized:false};
- if(prior?.state.logicalIndexPin&&prior.state.logicalIndexPin!==plan.logicalIndexPin)return {status:"WORKSPACE_LOGICAL_INDEX_REPLACEMENT_REVIEW",publicationAuthorized:false};
+ if(prior?.state.logicalIndexPin&&prior.state.logicalIndexPin!==plan.logicalIndexPin&&!plan.logicalIndexAncestors?.includes(prior.state.logicalIndexPin))return {status:"WORKSPACE_LOGICAL_INDEX_REPLACEMENT_REVIEW",publicationAuthorized:false};
  if(changedRoot&&replacement?.approved!==true)return {status:"WORKSPACE_PAIR_ROOT_CHANGED",publicationAuthorized:false};
  const rootReplacement=changedRoot?v6WorkspaceRootReplacementReceipt(S,io,prior,plan,replacement.now):prior?.state.rootReplacement||null;
  const delta=v6WorkspacePairDelta(S,prior?.state,plan),header={schema:1,scope,binding:plan.binding,policyPin:plan.policyPin,workspaceRoot:plan.workspaceRoot,inventoryRevision:plan.inventoryRevision,inventoryEpoch:plan.inventoryEpoch,gitCommit:plan.gitCommit,gitRoot:plan.gitRoot,summary:plan.summary,outsideOrUntraversedInventoryFiles:plan.outsideOrUntraversedInventoryFiles,...(plan.logicalIndexPin?{logicalIndexPin:plan.logicalIndexPin}:{}),...(plan.legacyReservationPin?{legacyReservationPin:plan.legacyReservationPin}:{}),...(rootReplacement?{rootReplacement}:{})};
@@ -377,14 +377,27 @@ function v6WorkspaceLogicalIndexContext(S,storage,p,policy,writer,valid,previous
  const keys=["NOVEL_V6_NATIVE_RELOCATION_PREVIEW_GRANT","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),C=S.canonical;
  const anchorScope="v6_workspace_logical_index_anchor",anchor=S.build({...storage,lock:f=>f()},anchorScope).loadHeader();
  const sameAnchor=()=>C(storage.head(anchorScope))===C(anchor?.ptr||null),current=()=>valid()&&sameAnchor()&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ if(anchor?.state.pendingExtension)return {status:"HOLD",reason:"LOGICAL_INDEX_EXTENSION_PENDING",current:()=>false};
  if(!raw[0])return previousPin||anchor?{status:"HOLD",reason:"LOGICAL_INDEX_GRANT_WITHDRAWN",current:()=>false}:{status:"NO_LOGICAL_INDEX",current,index:null};
  const [grant,rg,ng]=raw.map(v=>JSON.parse(v||"null"));
  if(!anchor||anchor.state.planSeal!==grant.planSeal||anchor.state.coveragePin!==grant.coveragePin||anchor.state.workspaceRootId!==policy?.writeRootId)return {status:"HOLD",reason:"LOGICAL_INDEX_RESERVATION_REQUIRED",current:()=>false};
  const index=v6WorkspaceLogicalIndex(S,{...storage,current},grant,rg,ng,policy,writer);
  if(index.status!=="LOGICAL_INDEX_PRIVATE_ONLY")return {...index,current:()=>false};
- if(previousPin&&previousPin!==index.pin)return {status:"HOLD",reason:"LOGICAL_INDEX_REPLACEMENT_REVIEW",current:()=>false};
+ const lineage=anchor.state.ancestors||[],H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),held=reason=>({status:"HOLD",reason,current:()=>false});
+ if(!Array.isArray(lineage)||lineage.length>10000||new Set(lineage.map(x=>x?.indexPin)).size!==lineage.length||lineage.some((x,i)=>!x||![x.indexPin,x.planSeal,x.coveragePin,x.grantSeal,x.nextPlanSeal,x.nextIndexPin].every(H)||!Number.isSafeInteger(x.entryCount)||x.entryCount<0||x.nextPlanSeal!==(lineage[i+1]?.planSeal||index.planSeal)||x.nextIndexPin!==(lineage[i+1]?.indexPin||index.pin)))return held("LOGICAL_INDEX_LINEAGE_REVIEW");
+ // A lagging catalog may follow an explicitly completed extension only
+ // after independent readback of its old preview and exact retained claims.
+ let predecessor=null;
+ if(previousPin&&previousPin!==index.pin){
+  const prior=lineage.find(x=>x.indexPin===previousPin);
+  if(!prior)return held("LOGICAL_INDEX_REPLACEMENT_REVIEW");
+  predecessor=v6WorkspaceCompletedPreview(S,storage,{planSeal:prior.planSeal,coveragePin:prior.coveragePin,workspaceRootId:index.writeRootId});
+  const next=new Map(index.claims.map(x=>[x.sourceId,x]));
+  if(!predecessor||predecessor.pin!==prior.indexPin||predecessor.entries.length!==prior.entryCount||predecessor.entries.some(e=>{const n=next.get(e.sourceId);return !n||n.relativePath!==e.relativePath||n.sourceParentId!==e.sourceParentId||n.destinationParentId!==e.destinationParentId;}))return held("LOGICAL_INDEX_LINEAGE_REVIEW");
+ }
+ index.ancestors=lineage.map(x=>x.indexPin);
  const scope="v6_native_relocation_plan_"+grant.planSeal,coverageScope="v6_legacy_coverage_"+storage.digest(C([rg.planSeal,ng.planSeal]));
- const pinned=()=>current()&&storage.digest(C(storage.head(scope)))===index.pin&&storage.digest(C(storage.head(coverageScope)))===index.coveragePin;
+ const pinned=()=>current()&&storage.digest(C(storage.head(scope)))===index.pin&&storage.digest(C(storage.head(coverageScope)))===index.coveragePin&&(!predecessor||C(storage.head(predecessor.scope))===C(predecessor.ptr));
  return {status:index.status,index,current:pinned};
 }
 function novelV6WorkspacePairDiscoveryStep(){return novelV6WorkspacePairDiscovery_(false);}
