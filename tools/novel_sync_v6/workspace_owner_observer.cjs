@@ -29,7 +29,7 @@ async function transport(req,writer,token,fetcher=fetch){
 }
 async function collect(scope,io){
  approvedScope(scope);
- const started=io.now(),current=()=>io.current()===true&&io.now()>=started&&io.now()-started<=120000&&approvedScope(scope).seal===scope.seal,results=[];
+ const started=io.now(),scopePin=C(scope),current=()=>io.current()===true&&io.now()>=started&&io.now()-started<=120000&&C(scope)===scopePin,results=[];
  if(!current())throw Error("OBSERVER_SCOPE_REQUIRED");
  // Bound concurrent reads. Refuse stale aggregate instead of quietly
  // accepting a mixture of observations from different time windows.
