@@ -209,7 +209,7 @@ function novelV6WorkspaceContextFence_(budget,p,gr,raw,cfg,runtime){
 // Paused real-workspace read-only planning. Reuse the private read grant
 // without requiring evidence from a migration or an activation not yet run.
 function v6WorkspacePreactivationQueueOperation(operation){
- return [runV6WorkspaceQueue,reviewV6WorkspaceIdentities,previewV6WorkspaceFolders,runV6WorkspaceFolderWriter,runV6WorkspaceDispatchPreview].includes(operation);
+ return [runV6WorkspaceQueue,reviewV6WorkspaceIdentities,previewV6WorkspaceFolders,runV6WorkspaceFolderWriter,runV6WorkspaceDispatchPreview,v6WorkspacePrivateReadingRequest].includes(operation);
 }
 function v6WorkspacePreactivationReadDispatch(stage,io){
  if(["USER","SHARED","VISIBLE"].includes(stage))return io.metadata(stage);
@@ -219,7 +219,7 @@ function v6WorkspacePreactivationReadDispatch(stage,io){
  if(!op||!v6WorkspacePreactivationQueueOperation(op))throw Error("WORKSPACE_PREACTIVATION_READ_STAGE");
  return io.queue(op);
 }
-function novelV6WorkspacePreactivationReadStep(){
+function novelV6WorkspacePreactivationReadStep(readingRequest=null){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
  try{
  const cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),policy=JSON.parse(raw[3]||"null");
@@ -232,6 +232,7 @@ function novelV6WorkspacePreactivationReadStep(){
  if(!v6WorkspaceContextMode(cfg,writer,runtime))return out("WORKSPACE_PREACTIVATION_PAUSED_REQUIRED");
  const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",key="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_COORDINATOR",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:120,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
+ if(readingRequest!==null){if(!readingRequest||!["NAVIGATION","RESOLVE","BATCH","FAMILY"].includes(readingRequest.kind)||!readingRequest.args)return out("WORKSPACE_READING_REQUEST_REQUIRED");runtime.readingRequest=readingRequest;return novelV6WorkspaceQueueContext_(v6WorkspacePrivateReadingRequest,false,runtime);}
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("WORKSPACE_PREACTIVATION_BUSY");try{return fn();}finally{l.releaseLock();}},read=()=>JSON.parse(p.getProperty(key)||"null"),write=s=>{const v=JSON.stringify(s);p.setProperty(key,v);if(p.getProperty(key)!==v)throw Error("WORKSPACE_PREACTIVATION_READBACK");};
  let token=null;
  return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>{token=Utilities.getUuid();return token;},current:x=>x===pin&&control(),atomic,read,write,step:stage=>{
