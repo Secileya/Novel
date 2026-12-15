@@ -8,10 +8,20 @@
 **現行狀態：RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合。** W1 雲端雙向引擎為優先，W2/W3 可並行批次施工。以下現行控制台是唯一進度與下一動作；本檔第六節起的日期批次及舊下一動作保留為歷史證據，不得重新當施工指令。
 
 - 最新已核對 main 資料基線：固定CI main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259文字全掃0跳過、275搬移0碰撞、8文件138引用修正、675歷史/衍生保全hold；實際本地Git CAS及獨立整樹讀回、精確原樹回滾14項通過。相對深度基線 `ec482fb3e7b24ed725bfaaebf8ba794f3539c87e` 73新增94修改0刪除、167變動文字37按需錨點0跳過。家庭29卷+導航、267索引、歷史五卷與master SHA256 `af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071` 精確Git驗證；實際舊Drive29冊全文讀回相符，但raw樣本多775 bytes、鄰接主檔多697 bytes且SHA不同，非正式Drive/AI驗收。32現行導航已定位24歷史原件及固定修復候選，4程式literal待遷移後再生成；其餘未解析保留歷史證據。
-- 最新V6候選程式與測試：源碼 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package驗證commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[完整CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547整合檢查（較3502新增45）。已核准原地索引單調擴充、原地/保留原件雙表示衝突保全、私人native/RAW連結與導航、家庭完整Git及canonical Drive checksum連結候選已接。V3實際7735 IDs/297原生hint/27明確route，live property/coverage仍待。新工作區家庭01/05未實接；舊鏡像29冊全文已實際比對。正式logical寫入、原子parent移動及trigger仍硬停用；完整原生歷史、真實backup/observer、W4–W7待。
-- 最新 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
+- 歷史3547測試基線：源碼 `c45ebdd78372e967fe9f561629c7b36d85e213d1`，同package驗證commit `447af55ad8689d43cd28780c20c461eb33f1ac22`；[完整CI 49525816292](https://github.com/Secileya/Novel/actions/runs/49525816292) offline/family-chain均success，70模組3547整合檢查（較3502新增45）。已核准原地索引單調擴充、原地/保留原件雙表示衝突保全、私人native/RAW連結與導航、家庭完整Git及canonical Drive checksum連結候選已接。V3實際7735 IDs/297原生hint/27明確route，live property/coverage仍待。新工作區家庭01/05未實接；舊鏡像29冊全文已實際比對。正式logical寫入、原子parent移動及trigger仍硬停用；完整原生歷史、真實backup/observer、W4–W7待。
+- 歷史 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 作者暫不安裝。遠端client完整3602雙CI及原地雙向provider組合/5000索引容量3619雙CI已過，最新本機W4跨程序interlock待CI核實。優先完成非雲端AI安全操作接口、provider/receipt呼叫量及W5/W6剩餘工程。尚未取得AI直連及真實部署；原專案/Token/checkpoint、舊三排程、原件及七閘門保持，不安裝中間版。
+
+### 最新原地同步 transport 組合及容量優化（12/15）
+- 上批遠端client [49541862450](https://github.com/Secileya/Novel/actions/runs/49541862450) 雙job success，3602整合/22 package/10 remote/25 upgrade，source `2410b5aad1fa462811d2a0295c8c8cc35d5a725a`；前次尚待完整CI的結果已確認。
+- 已完成原地原件索引及legacy reservation依ID/normalized alias一次建索引；5000合成原件、100次檢查零重掃無關路徑，collision及多path仍阻擋。兩方向完整transport合成組合使用真正程式的live reader、relocation reader、拓撲probe、scope fence及GraphQL/Docs protocol，外部provider為mock；版本、祖先、ACL、目標alias變動均拒絕，寫入前強制全重驗、唯一請求/no create/no resend。完整 [CI 49543042783](https://github.com/Secileya/Novel/actions/runs/49543042783) 雙success，3619（+17）、22 package、10 remote、25 upgrade，source `3fbed0a10e4a2e7fe533341b818568dd0cc8c80d`，code SHA256 `850832530014205d2983b814ae672df108ada5979c8f87211b2b33e0f5fd52d3`。真實Google配額與原件歷史未驗。
+- 唯讀main tree `7baeb5ec61f20de66b9d40d724635a4efd4049c5` 未截斷：小說5581 blobs，深度2–8，超8為0；暫保留現有writer深度上限8，未來新超深路徑須容量驗證及擴充。
+- 本機remote W4跨程序每project互鎖及fsync私有receipt `49c4b5df5cd8fcbfe34e9c6832786a48fdd67d39`；未確定結果即使換scope/deployment/attempt仍hold、STATUS可調查、確定回應保存後才解鎖。例外需owner審核，無自動逾時解除；不涵蓋其他電腦或直接編輯器，尚未建立AI直連。最新CI待核。
+- [交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) `11954bb9b04302b322702f2f51f0bd1adf66f1b9`、[台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) `dbcc3d7630184765be5c7f9cc00075c8a8ccc2ac`。未修改小說原件、Drive、部署、grant、trigger。
+
+### 前批下一動作（歷史）
 **唯一現行下一動作：** 作者暫不安裝。原地logical拓撲proof回歸失敗已修正，3602 offline及owner-only Apps Script API executable本機client、候選MYSELF manifest、原地回退測試步通過；最新完整CI待核。繼續非雲端AI自主操作路徑（不外借高權限token）、容量及完整logical provider、W5/W6剩餘工程。遠端client尚未實際連線；原專案/Token/checkpoint、舊三排程、原件及七閘門保持。不擴scope、不建公開webapp、不自動部署、不安裝中間版。
 
 ### 最新私人遠端執行候選與回歸修復（12/15）
