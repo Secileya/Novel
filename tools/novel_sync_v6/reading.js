@@ -554,17 +554,17 @@ function testV6GithubReadingPilot62(S){
  return out;
 }
 
-function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized,pilotPin=null){
+function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized,pilotPin=null,mutationAuthorized=undefined){
  if(!cfg||!cfg.git||!journal||!job||((typeof job.sourcePath==="string")===(typeof job.indexFolder==="string")))throw Error("V6_GIT_READING_CONFIG");
- const held=journal.isHeld,R=createV6GithubReading(),digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
+ const held=()=>journal.isHeld()===true&&(typeof authorized!=="function"||authorized(journal.isHeld)===true),R=createV6GithubReading(),digest=bytes=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),decode=bytes=>Utilities.newBlob(bytes).getDataAsString("UTF-8");
  const snapshot=()=>{
-  if(typeof authorized==="function"&&authorized(held)!==true)return null;
+  if(!held())return null;
   const s=novelV6ReadingSnapshot_(held);
   if(pilotPin){v6GithubReadingPilotPolicy62(R,s,pilotPin);if(!v6GithubReadingRepoPublic62())return null;}
   return s;
  };
  const profile=sourcePath=>readV6GithubReadingProfile(R,snapshot(),sourcePath);
- const baseWriter=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget)),writer=pilotPin?v6GithubReadingScopedWriter62(R,baseWriter,job):baseWriter;
+ const baseWriter=novelV6GitWriterFromGas_(cfg.git,held,budget,token,novelV6PinnedGitFromV3_(cfg.git.maxBytes,budget),mutationAuthorized===undefined?undefined:()=>held()&&mutationAuthorized(journal.isHeld)===true&&!!snapshot()),writer=pilotPin?v6GithubReadingScopedWriter62(R,baseWriter,job):baseWriter;
  const trees=new Map(),treeAt=head=>{if(trees.has(head))return trees.get(head);const t=novelV6ReadingTreeAt_(head);if(trees.size<4)trees.set(head,t);return t;};
  const indexProfile=folder=>{
   const snap=snapshot(),p=readV6GithubReadingPolicy(R,snap);if(!p)return null;
@@ -574,6 +574,58 @@ function novelV6GithubReadingFromGas_(cfg,journal,budget,token,job,authorized,pi
  };
  const env={journal,writer,profile,indexProfile,treeAt,canonical:NovelV5Store.canonical,encode,decode,digestBytes:digest},publisher=createV6GithubReadingPublisher(R);
  return job.indexFolder!==undefined?publisher.indexStep(env,job.indexFolder):publisher.step(env,job.sourcePath);
+}
+
+
+/* Separate derivative-only authorization. Never changes the source writer
+ * config, never reads a private Drive source or author intent. */
+function v6WorkspaceGithubReadingGrantValid(S,digest,cfg,runtime,g){
+ if(!g||!runtime||!cfg||runtime.mode!=="UNIFIED_WORKSPACE_V1"||!v6WorkspaceContextMode(cfg,runtime.writerId,runtime)||typeof runtime.releaseForReading!=="function")return false;
+ const {seal,...body}=g,git=cfg.bindings?.git,p=cfg.bindings?.placement;
+ return Object.keys(body).sort().join(",")==="binding,mode,ownerApproved,policyPin,readingPin,repository,rootId,schema,writerId"&&
+  g.schema===1&&g.mode==="WORKSPACE_GITHUB_DERIVED_ONLY_V1"&&g.ownerApproved===true&&g.repository==="Secileya/Novel"&&
+  g.writerId===runtime.writerId&&g.binding===runtime.binding&&g.policyPin===runtime.policyPin&&g.rootId===runtime.workspaceRoot?.writeRootId&&
+  [g.binding,g.policyPin,seal].every(v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v))&&
+  git?.repository===g.repository&&git.branch==="main"&&git.enabled===false&&git.ownerApproved===false&&Number.isSafeInteger(git.maxBytes)&&git.maxBytes>=1&&git.maxBytes<=20*1024*1024&&
+  p?.writerId===g.writerId&&p.allowInitialize!==true&&p.rootId===runtime.workspaceRoot.myDriveId&&
+  typeof p.journalFolderId==="string"&&p.journalFolderId!==p.rootId&&p.journalFolderId!==p.mirrorId&&
+  ![runtime.workspaceRoot.workspaceId,runtime.workspaceRoot.writeRootId,cfg.bindings?.transfer?.folderId,cfg.bindings?.transfer?.journalFolderId].includes(p.journalFolderId)&&
+  v6GithubReadingPin62(g.readingPin)&&seal===digest(S.canonical(body));
+}
+function novelV6WorkspaceGithubReadingLane_(cfg,budget,runtime,atomic){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),R=createV6GithubReading(),key="NOVEL_V6_WORKSPACE_GITHUB_READING_GRANT",bk="NOVEL_V6_GITHUB_READING_BINDING",tk="NOVEL_V6_GITHUB_TOKEN",raw=p.getProperty(key),binding=p.getProperty(bk),token=p.getProperty(tk),config=p.getProperty("NOVEL_V6_RUNTIME_CONFIG"),g=JSON.parse(raw||"null"),out=status=>({status,overall:"PARTIAL",authority:"DERIVED_ONLY",renderVerified:false,sourceWrites:0});
+ const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ const current=()=>!!binding&&!!token&&p.getProperty(key)===raw&&p.getProperty(bk)===binding&&p.getProperty(tk)===token&&p.getProperty("NOVEL_V6_RUNTIME_CONFIG")===config&&S.canonical(JSON.parse(config||"null"))===S.canonical(cfg)&&v6WorkspaceGithubReadingGrantValid(S,digest,cfg,runtime,g);
+ if(!current())return out("WORKSPACE_DERIVED_GRANT_REQUIRED");
+ const b=cfg.bindings,pin=g.readingPin,job=atomic(()=>{
+  if(!current()||!v6GithubReadingRepoPublic62())return null;
+  const snap=novelV6ReadingSnapshot_(()=>current()),h=nsGh_("/git/ref/heads/main").object.sha,t=novelV6ReadingTreeAt_(h),jobs=v6GithubReadingPilotJobs62(R,snap,pin,t,b.git.maxBytes);
+  if(!current()||nsGh_("/git/ref/heads/main").object.sha!==h)return null;
+  const ck="NOVEL_V6_WORKSPACE_GITHUB_READING_CURSOR",sel=v6RuntimeSelectJob(jobs,JSON.parse(p.getProperty(ck)||"null"),g.seal);
+  if(!sel)return null;
+  const s=JSON.stringify({digest:g.seal,lastKey:sel.lastKey});p.setProperty(ck,s);
+  if(p.getProperty(ck)!==s||!current())throw Error("WORKSPACE_DERIVED_CURSOR_CHANGED");
+  return sel.job;
+ });
+ if(!job)return out("NO_REVIEWED_GIT_READING_JOBS");
+ const journal=buildV6PlacementJournal(S,novelV5PrivateIO_(b.placement.journalFolderId,runtime.writerId),{...b.placement,allowInitialize:false}),git={...b.git,enabled:true,ownerApproved:true};
+ const r=novelV6GithubReadingFromGas_({...b,git},journal,budget,()=>current()?token:null,job,held=>held()&&current(),pin,held=>current()&&runtime.releaseForReading(held)===true&&current());
+ return out(r.status);
+}
+function testV6WorkspaceGithubReadingGrant(S){
+ const H="a".repeat(64),B="b".repeat(64),digest=x=>x.includes("WORKSPACE_GITHUB_DERIVED_ONLY_V1")?H:B,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
+ let live=true;const root={myDriveId:"root",workspaceId:"workspace",writeRootId:"write"},runtime={mode:"UNIFIED_WORKSPACE_V1",writerId:"writer",binding:H,policyPin:B,workspaceRoot:root,current:()=>live,releaseForReading:()=>true};
+ const cfg={writerId:"writer",enabled:true,isolated:true,scheduleApproved:true,workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",publicWritesEnabled:false,bindings:{git:{repository:"Secileya/Novel",branch:"main",enabled:false,ownerApproved:false,maxBytes:1024},placement:{writerId:"writer",rootId:"root",mirrorId:"mirror",journalFolderId:"journal"},transfer:{folderId:"transfer",journalFolderId:"transferJournal"}}};
+ const body={schema:1,mode:"WORKSPACE_GITHUB_DERIVED_ONLY_V1",ownerApproved:true,repository:"Secileya/Novel",writerId:"writer",binding:H,policyPin:B,rootId:"write",readingPin:{revision:1,digest:B}},g={...body,seal:digest(S.canonical(body))},valid=(c=cfg,r=runtime,x=g)=>v6WorkspaceGithubReadingGrantValid(S,digest,c,r,x);
+ ok("independent approved derivative grant accepted",valid());
+ ok("no grant, revoked owner or source scope rejected",!valid(cfg,runtime,null)&&!valid(cfg,runtime,{...g,ownerApproved:false})&&!valid(cfg,runtime,{...g,mode:"WORKSPACE_AUTHOR_MAIN"}));
+ ok("binding, policy, root and seal must match",!valid(cfg,runtime,{...g,binding:B})&&!valid(cfg,runtime,{...g,policyPin:H})&&!valid(cfg,runtime,{...g,rootId:"mirror"})&&!valid(cfg,runtime,{...g,seal:B}));
+ ok("no active source writer or branch override",!valid({...cfg,publicWritesEnabled:true})&&!valid({...cfg,bindings:{...cfg.bindings,git:{...cfg.bindings.git,enabled:true}}})&&!valid({...cfg,bindings:{...cfg.bindings,git:{...cfg.bindings.git,branch:"other"}}}));
+ ok("separate private journal and no automatic initialization",!valid({...cfg,bindings:{...cfg.bindings,placement:{...cfg.bindings.placement,journalFolderId:"write"}}})&&!valid({...cfg,bindings:{...cfg.bindings,placement:{...cfg.bindings.placement,journalFolderId:"transferJournal"}}})&&!valid({...cfg,bindings:{...cfg.bindings,placement:{...cfg.bindings.placement,allowInitialize:true}}}));
+ ok("no preactivation publication or missing mutation verifier",!valid(cfg,{...runtime,mode:"UNIFIED_WORKSPACE_PREACTIVATION_READ_V1"})&&!valid(cfg,{...runtime,releaseForReading:undefined}));
+ ok("policy pin and exact grant shape enforced",!valid(cfg,runtime,{...g,readingPin:{revision:0,digest:B}})&&!valid(cfg,runtime,{...g,unexpected:true}));
+ live=false;ok("revoked runtime blocks derivative grant",!valid());
+ return out;
 }
 
 function testV6GithubReadingPolicy(read,R){
