@@ -269,7 +269,7 @@ function v6WorkspacePairPlan(S,io,snapshot,tree,head,options={}){
  const reservationConflict=(p,sourceId)=>aliases(p).some(k=>[...(reservedOwners.get(k)||[])].some(id=>id!==sourceId))||reservedPaths.has(sourceId)&&(!reservedPaths.get(sourceId).has(p)||reservedPaths.get(sourceId).size!==1);
  // A hold-only proposal never manufactures a route. A direct/current source
  // may still be privately compared if no other original claims the path.
- for(const x of [...byPath.values()])if(reservationConflict(x.path,x.drive.id)){byPath.delete(x.path);block(x.path,"LEGACY_ORIGINAL_RESERVATION_CONFLICT",{id:x.drive.id});}
+ for(const x of [...byPath.values()])if(reservationConflict(x.path,x.drive.id)){byPath.delete(x.path);block(x.path,"LEGACY_ORIGINAL_RESERVATION_CONFLICT",{id:x.drive.id});}else if(reservedPaths.has(x.drive.id)){byPath.set(x.path,{...x,legacyReservation:{pin:reservation.pin,privateReadOnly:true,originalIdMustRemain:true}});}
  for(const c of logicalClaims){
   if(!c||!id(c.sourceId)||!id(c.sourceParentId)||!id(c.destinationParentId)||typeof c.relativePath!=="string"||!goodPath(c.relativePath)||!/\.(md|txt)$/.test(c.relativePath)||logicalIds.has(c.sourceId)||!H(c.previewRowSha256))return held("LOGICAL_INDEX_CLAIM_REVIEW");
   logicalIds.add(c.sourceId);for(const k of aliases(c.relativePath)){const a=logicalNames.get(k)||[];a.push(c.sourceId);logicalNames.set(k,a);}
