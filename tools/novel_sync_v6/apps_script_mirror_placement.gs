@@ -3,8 +3,10 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
  const canonical=x=>x===null||typeof x!=="object"?JSON.stringify(x):Array.isArray(x)?"["+x.map(canonical).join(",")+"]":"{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}";
  const F="application/vnd.google-apps.folder",id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),seg=x=>typeof x==="string"&&x.length>0&&x.length<=255&&x!=="."&&x!==".."&&!x.startsWith(".")&&!/[\/\\\u0000-\u001f\u007f]/.test(x);
  if(!b||b.isolated!==true||!id(b.writerId)||!id(b.rootId)||!id(b.mirrorId)||!Array.isArray(b.anchor)||!b.anchor.length||b.anchor.length>24||b.anchor.some(x=>!id(x.id)||!seg(x.name))||new Set([b.rootId,...b.anchor.map(x=>x.id)]).size!==b.anchor.length+1||b.anchor[b.anchor.length-1].id!==b.mirrorId||b.anchor[b.anchor.length-1].name!=="小說"||!Number.isSafeInteger(b.maxBytes)||b.maxBytes<1||b.maxBytes>20*1024*1024)throw Error("V6_MIRROR_CONFIG");
- const fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canAddChildren)";
- const api="https://www.googleapis.com/drive/v3/files",norm=m=>({id:m.id,name:m.name,mime:m.mimeType,version:typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version)?m.version:Number.isSafeInteger(m.version)&&m.version>=0?String(m.version):null,size:m.size,parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities?.canDownload===true,canAddChildren:m.capabilities?.canAddChildren===true});
+ const familyOnly=b.workspaceFamilyOnly===true;
+ if(familyOnly&&(b.anchor.length!==2||b.anchor[0].name!=="Novel_小說工作區"||b.anchor[1].name!=="小說"))throw Error("WORKSPACE_FAMILY_PLACEMENT_SCOPE");
+ const fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canAddChildren)"+(familyOnly?",sha256Checksum":"");
+ const api="https://www.googleapis.com/drive/v3/files",norm=m=>({id:m.id,name:m.name,mime:m.mimeType,version:typeof m.version==="string"&&/^[0-9]{1,40}$/.test(m.version)?m.version:Number.isSafeInteger(m.version)&&m.version>=0?String(m.version):null,size:m.size,...(familyOnly?{sha256Checksum:m.sha256Checksum||null}:{}),parents:m.parents,trashed:m.trashed,ownedByMe:m.ownedByMe,shared:m.shared,driveId:m.driveId,appProperties:m.appProperties,canDownload:m.capabilities?.canDownload===true,canAddChildren:m.capabilities?.canAddChildren===true});
  function get(url,missing=false){const r=budget.call("fetch",()=>s.fetch(url,{method:"get",headers:{Authorization:"Bearer "+s.token()},muteHttpExceptions:true,followRedirects:false}));const code=r.getResponseCode();budget.http(code,r.getAllHeaders());if(code===404&&missing)return null;if(code!==200)throw Error("V6_DRIVE_HTTP_"+code);return r;}
  const json=url=>JSON.parse(get(url).getContentText());
  function meta(k){if(!id(k))throw Error("V6_DRIVE_ID");const r=get(api+"/"+encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),true);if(!r)return null;const m=norm(JSON.parse(r.getContentText()));if(k!=="root"&&m.id!==k)throw Error("V6_METADATA_ID");return m;}
@@ -17,10 +19,12 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
   if(!id(parent)||!seg(name))throw Error("V6_LIST_SCOPE");
   let token=null,seen=new Set(),ids=new Set(),items=[];
   for(let i=0;i<32;i++){
-   const q=quote(parent)+" in parents and trashed = false and name = "+quote(name);
+   const q=quote(parent)+" in parents and trashed = false"+(familyOnly?"":" and name = "+quote(name));
    const p=json(api+"?corpora=user&spaces=drive&includeItemsFromAllDrives=false&supportsAllDrives=true&pageSize=100&fields="+encodeURIComponent("nextPageToken,incompleteSearch,files("+fields+")")+"&q="+encodeURIComponent(q)+(token?"&pageToken="+encodeURIComponent(token):""));
    if(!Array.isArray(p.files)||p.incompleteSearch===true)return {complete:false,items};
-   for(const r of p.files){const m=norm(r);if(!id(m.id)||ids.has(m.id)||m.name!==name||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==parent||m.trashed!==false)return {complete:false,items};ids.add(m.id);items.push(m);}
+   for(const r of p.files){const m=norm(r);if(!id(m.id)||ids.has(m.id)||typeof m.name!=="string"||!Array.isArray(m.parents)||m.parents.length!==1||m.parents[0]!==parent||m.trashed!==false)return {complete:false,items};ids.add(m.id);
+    if(familyOnly&&m.name.normalize("NFC").toLowerCase()!==name.normalize("NFC").toLowerCase())continue;
+    if(m.name!==name)return {complete:false,items};items.push(m);}
    if(!p.nextPageToken)return {complete:true,items};
    if(typeof p.nextPageToken!=="string"||seen.has(p.nextPageToken))return {complete:false,items};
    token=p.nextPageToken;seen.add(token);
@@ -29,7 +33,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
  }
  // Verify every ancestor by ID, name, parent and owner-only permissions. Only an
  // existing unique descendant under the configured mirror may be a write parent.
- function anchor(){if(!rootMatches(b.rootId))throw Error("V6_ROOT_CHANGED");let parent=b.rootId;for(const x of b.anchor){if(!folder(meta(x.id),parent,x.name)||!ownerPermission(x.id))throw Error("V6_ANCHOR_CHANGED");parent=x.id;}return parent;}
+ function anchor(){if(!rootMatches(b.rootId)||familyOnly&&!ownerPermission(b.rootId))throw Error("V6_ROOT_CHANGED");let parent=b.rootId;for(const x of b.anchor){if(!folder(meta(x.id),parent,x.name)||!ownerPermission(x.id))throw Error("V6_ANCHOR_CHANGED");if(familyOnly){const q=children(parent,x.name);if(!q.complete||q.items.length!==1||q.items[0].id!==x.id)throw Error("V6_ANCHOR_CHANGED");}parent=x.id;}return parent;}
  // Recheck recorded folder identity on every actual media write, even
  // when the path already exists and the folder creation step is not invoked.
  function checkedFolderIntent(parent,name,path,live){
@@ -78,6 +82,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
  // B09: durable reserve + dispatch for bounded one-directory creation.
  // Never recreate a previously dispatched folder after disappearance.
  function ensureOneFolder(path,expectedControl,sourceCurrent){
+  if(familyOnly&&(!expectedControl||path!==v6FamilyFileTarget04(expectedControl.generation,expectedControl.sourcePath)))throw Error("WORKSPACE_FAMILY_PLACEMENT_PATH");
   return journal.lock(()=>{
    const allowed=()=>expectedControl&&expectedControl.privateMirrorApproved===true&&expectedControl.path===path&&typeof sourceCurrent==="function"&&canonical(control.read(path))===canonical(expectedControl)&&sourceCurrent();
    if(!allowed())return {status:"FOLDER_APPROVAL_REQUIRED"};
@@ -87,7 +92,7 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
     prefix+="/"+n;
     const key=s.digestText(JSON.stringify(["FOLDER",b.writerId,b.mirrorId,parent,n])),dispatchKey=s.digestText(JSON.stringify(["V6_FOLDER_DISPATCH",key]));
     if(!hash(key)||!hash(dispatchKey)||key===dispatchKey)throw Error("V6_FOLDER_KEY");
-    const q=children(parent,n);if(!q.complete)return {status:"LIST_INCOMPLETE"};if(q.items.length>1)return {status:"ANCESTOR_COLLISION"};
+    const q=children(parent,n);if(!q.complete)return {status:"LIST_INCOMPLETE"};if(q.items.length>1)return {status:"ANCESTOR_COLLISION"};if(familyOnly&&prefix===V6_FAMILY_ROOT_04&&!q.items.length)return {status:"WORKSPACE_FAMILY_ROOT_REQUIRED"};
     let j=journal.get(key);const sent=journal.get(dispatchKey);
     const expected={key,parentId:parent,name:n,path:prefix};
     if(j&&(!id(j.objectId)||canonical(j)!==canonical(j.operation==="FOLDER_CREATE_V2"?{...expected,objectId:j.objectId,operation:"FOLDER_CREATE_V2"}:{...expected,objectId:j.objectId})))throw Error("V6_FOLDER_INTENT");
@@ -241,12 +246,13 @@ function createV6DrivePlacementIO(s,b,control,journal,budget,git){
    }
    const first=listing();if(!first||first.length!==byId.size)return null;
    for(const m of first){const {r,g}=byId.get(m.id);
-    if(!owner(m)||m.version!==r.version||m.name!==g.path.split("/").pop()||m.parents?.length!==1||m.parents[0]!==parent||m.mime!==g.mime||String(m.size)!==String(g.bytes)||m.appProperties?.novelV6Placement!==r.intentKey||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Derived!=="FAMILY_GENERATION"||!ownerPermission(m.id))return null;
+    if(!owner(m)||familyOnly&&m.sha256Checksum!==g.sha256||m.version!==r.version||m.name!==g.path.split("/").pop()||m.parents?.length!==1||m.parents[0]!==parent||m.mime!==g.mime||String(m.size)!==String(g.bytes)||m.appProperties?.novelV6Placement!==r.intentKey||m.appProperties?.novelV6Writer!==b.writerId||m.appProperties?.novelV6Derived!=="FAMILY_GENERATION"||!ownerPermission(m.id))return null;
    }
    if(canonical(listing())!==canonical(first)||parentFor(grants[0].path)!==parent||!guard()||canonical(control.read(grants[0].path))!==canonical(grants[0]))return null;
    return {parentId:parent,files:receipts.length};
   });
  }
+ if(familyOnly)return {placeFamily04,verifyFamilySet04,lock:fn=>journal.lock(fn),rootMatches,meta};
  return {placePrivateProject09,placeFamily04,verifyFamilySet04,lock:fn=>journal.lock(fn),rootMatches,meta,children,control:p=>control.read(p),digestText:s.digestText,digestBytes:s.digestBytes,gitBlob:git.gitBlob,readPinnedGit:git.readPinnedGit,currentGitBlob:git.currentGitBlob,readDestination,allocateId,getIntent:k=>journal.get(k),putIntent:(k,j)=>journal.put(k,j),reserve:()=>budget.reserve({fetch:10,drive:1},3000),createOnly,createVersionOnly,mirrorPathKnown:p=>journal.mirrorPathKnown(p),mirrorPathHistory:p=>journal.mirrorPathHistory(p),rememberMirrorPath:(s,r)=>journal.rememberMirrorPath(s,r),verifyPrivatePath:p=>parentFor(p,true),verifyReadParent:p=>parentFor(p,true),recordLegacyAdoption:(s,r,k,g,p)=>journal.recordLegacyAdoption(s,r,k,g,p),getMirrorVersion:k=>journal.getMirrorVersion(k),recordMirrorVersion:(s,r,j)=>journal.recordMirrorVersion(s,r,j),ensureOneFolder};
 }
 
