@@ -1496,7 +1496,7 @@ function v6WorkspacePrincipalObservation(S,io,writer,challenge){
    const script=io.scriptProperties(),user=io.userProperties();
    if(!script||!user||Array.isArray(script)||Array.isArray(user)||[script,user].some(x=>typeof x!=="object"||Object.values(x).some(v=>typeof v!=="string")))throw Error("WORKSPACE_PRINCIPAL_STATE");
    const valueHash=k=>Object.prototype.hasOwnProperty.call(script,k)?io.digest(C([k,script[k]])):null;
-   const legacyControls={v3StatePointerSha256:valueHash("NOVEL_SYNC_STATE_ID"),v3Runtime:valueHash("NOVEL_V3_RUNTIME_ENABLED"),v3ReverseMappingsSha256:valueHash("NOVEL_REVERSE_MAPPINGS"),fullDeltaPointerSha256:valueHash("NOVEL_FULL_DELTA_V1")};
+   const legacyControls={v3StatePointerSha256:valueHash("NOVEL_SYNC_STATE_ID"),v3Runtime:valueHash("NOVEL_V3_RUNTIME_ENABLED"),v3ReverseMappingsSha256:valueHash("NOVEL_REVERSE_MAPPINGS"),v3ReverseRootsSha256:valueHash("NOVEL_REVERSE_ROOTS"),fullDeltaPointerSha256:valueHash("NOVEL_FULL_DELTA_V1")};
    return {triggers:triggers.map(t=>({id:t.id,handler:t.handler,clock:t.clock})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0),scriptPropertiesSha256:io.digest(C(script)),userPropertiesSha256:io.digest(C(user)),legacyControls};
   }
   const a=snapshot(),b=snapshot(),observedAt=io.now();
@@ -1580,6 +1580,7 @@ function v6WorkspaceLegacyStateReadback(S,io,spec){
  if(!Array.isArray(bytes)||bytes.length!==a.size||io.digestBytes(bytes)!==spec.bytesSha256||!exact(b)||C(a)!==C(b)||io.ownerOnly(spec.id)!==true||!current())return null;
  const state=JSON.parse(io.utf8(bytes)),census=v6WorkspaceLegacyStateCensus(S,io,spec.kind,state);
  if(spec.kind==="V3"&&state.controlFolder!==spec.parentId)return null;
+ if(typeof io.acceptState==="function"){if(!current())return null;io.acceptState(state,census);if(!current())return null;}
  const body={schema:1,kind:"WORKSPACE_LEGACY_STATE_READBACK_COMPONENT_V1",stateKind:spec.kind,stateId:spec.id,stateVersion:a.version,bytesSha256:spec.bytesSha256,censusSha256:io.digest(C(census)),observedAt:io.now()};
  return current()?{...body,seal:io.digest(C(body)),census,gatePassed:false,releaseAuthorized:false}:null;
 }
@@ -1590,9 +1591,9 @@ function v6WorkspaceLegacyStateReadback(S,io,spec){
 // Existing Drive private read transport, with explicit owner-approved,
 // immutable observation scope. Never search by basename, create files,
 // modify the old project, or consume a state pointer as write authority.
-function novelV6WorkspaceLegacyStateReadback_(spec,scope,principal,budget,current){
+function novelV6WorkspaceLegacyStateReadback_(spec,scope,principal,budget,current,acceptState=null){
  const S=NovelV5Store,C=S.canonical,plain=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),digest=plain.digestText;
- return v6WorkspaceLegacyStateComponentFromIO(S,{...plain,digest,now:()=>Date.now(),current,utf8:v6StrictUtf8},spec,scope,principal);
+ return v6WorkspaceLegacyStateComponentFromIO(S,{...plain,digest,now:()=>Date.now(),current,utf8:v6StrictUtf8,...(acceptState?{acceptState}:{})},spec,scope,principal);
 }
 function v6WorkspaceLegacyStateComponentFromIO(S,io,spec,scope,principal){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),start=io.now();
