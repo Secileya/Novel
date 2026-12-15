@@ -3,188 +3,178 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "820d2a81537232c6d3ccbda7b50066a96ce699c2",
-  "sourceTreeSha": "5e9d3153118348b09e815163223d5c975c9a0a02",
-  "previousSourceCommit": "ae9ee2515b57186d927c9002d8c78cb5b073e6e7",
+  "sourceCommit": "209acc1ab9d85599640bec6ab0fb6ed233820339",
+  "sourceTreeSha": "8f5cf1ee5526989536dbdafe1b4bab4f930423d6",
+  "previousSourceCommit": "820d2a81537232c6d3ccbda7b50066a96ce699c2",
   "changedFiles": [
     {
-      "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "c08117fce10aad1165491fce6bfe52e83e9ad0b7",
-      "change": "modified"
-    },
-    {
-      "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "ef444f7d852f2134b816efccf52df80967e5c46c",
-      "change": "modified"
-    },
-    {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "0c657e415b29a3c5e27022982d87cc12d462e491",
+      "sha": "48b9e4676159b1d236755f9a2c50c42dab08066e",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/00_最新版閱讀導航.md",
-      "sha": "3b25f65b4960818e2f203176f9fb0e86a8b61986",
+      "sha": "4c462b7ae345c30ccdd549a7b0fff575bb46a3c1",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_001.md",
-      "sha": "b465b38d3f37a6e3c333ab07a7b8c6d1beed8964",
+      "sha": "bd7e1f45937ff1a6e66621bd0957cac46f29a7bf",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_002.md",
-      "sha": "7a67c03e2b6a604582555c82cebed20c00c75d41",
+      "sha": "6d7a3380341a292cc7d02496cbcac68eca5276be",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_003.md",
-      "sha": "f99830a89bb431c931066f8ad21b2f5dff8702f5",
+      "sha": "e5062245a159ce72082f54606be40ca91e7b33e7",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_004.md",
-      "sha": "7a83a6cae89517510eaba9d5d3cbc14be213ae22",
+      "sha": "b973d05fbd2256b056970668a87b561bb7ab682e",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_005.md",
-      "sha": "9ef28844b7a29e9436fb87ab9a820a90c3d10aaa",
+      "sha": "fb939aec19fe7c33558187c3a30072c7b9622f4c",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_006.md",
-      "sha": "a3ad607d6ffb7b943a77acc632ae1c579fecfc7e",
+      "sha": "bb619da240d8cbb09ff1dc635d5e8f1d303443d8",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_007.md",
-      "sha": "f965653ec9028e34eb3306e2b1e5ed51a236f4a4",
+      "sha": "c7292d2ca5af1323668fdcb965733a6954b10273",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_008.md",
-      "sha": "0470eeddf7133abc824c89511c577f28ba464a2e",
+      "sha": "ff0573868b3a0a9a5cc7928ecbb94c7b7aa6b906",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_009.md",
-      "sha": "c2cddde827992d2aae9bf03650d99d4d928e09d7",
+      "sha": "b8ff263bbc72137d284629d2224ae8fb3af5965d",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_010.md",
-      "sha": "8d171735275be5b2d81515d06238d24f002de33e",
+      "sha": "2d041ed68ba4e6f69bac2b0a71cc5501cbfbdd95",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_011.md",
-      "sha": "71363fe88cf27325ed06e16737df6578c6ee9fd8",
+      "sha": "5915eadb3aaf20bec66883738dab9fe6123c5037",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_012.md",
-      "sha": "a4f07e5f9d6144f2f710b11ef6eed1fea1e68402",
+      "sha": "0494e3a4ff9ac3f8e424d48c26bc3a185c38afe6",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_013.md",
-      "sha": "4ab052d2201538405f7deee0c6d37393f11d2983",
+      "sha": "ee0eda077443c13a748522c20b9e1d6a8162cf75",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_014.md",
-      "sha": "3becf7fd8608a5b162a8c1bb0faf0af38527d244",
+      "sha": "ec5c0d210fe911f3afdf254054a07a4b27751600",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_015.md",
-      "sha": "8890bacba6694aa2e48f0a4632de58dd883ae5b3",
+      "sha": "2895736982c8e76fc6c47e64cc964668e037d53a",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_016.md",
-      "sha": "6c7bf5c7fe03de998bfb59e81f9cde4d7e4746e4",
+      "sha": "132be0bef5d5cd69a07507301205486413eae132",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_017.md",
-      "sha": "51cc28f899a1c46f774ff3a6c3fccf6cc9ed63b1",
+      "sha": "256c846d219b91d6e859086c09f9f4d17fa0fb9d",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_018.md",
-      "sha": "e7979594459635c65024014d8abfdedc99e62165",
+      "sha": "9b4266588ae6fbc00de4c2d84f377943f65b22ab",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_019.md",
-      "sha": "3d57f045fdacb8d6f08a375c45b0a50655bae6a7",
+      "sha": "874ba6bcaa544f26253e5d986f976139d5f2b529",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_020.md",
-      "sha": "7af12f787620cfddb66919bed3d5cee28daf16ec",
+      "sha": "3098ad35a6a71169b86e9c0ee4b7307eaf80c690",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_021.md",
-      "sha": "9047ac63808a798073e212aa4c8cbefd5c151bfd",
+      "sha": "94f1309e4d12139572de660d1bea31eeff5f2b1f",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_022.md",
-      "sha": "663f5de8a605b31fc4fac5c1ecc600e104b8c6b6",
+      "sha": "939a235eba737fde6e483b5f78e8f13d61c9c9bf",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_023.md",
-      "sha": "8d0b0b77181bf473e801f4282a0c6cc494ec106d",
+      "sha": "91c095a4c34ee8c96e92a2c2db7af6217f5f6e3f",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_024.md",
-      "sha": "266b7dfd63ef1a32af1796217708a429b1db9158",
+      "sha": "ddc6bcf6dc71350d7bdae7981faebbc959831ebf",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_025.md",
-      "sha": "40190e32a4c1b8ea85c444a657abd2bbfb306749",
+      "sha": "96b16adae3364426341c89c728d50dba11f9c755",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_026.md",
-      "sha": "791cd506dadbaf13384effb3ec7d239646e5416a",
+      "sha": "06ead8552f275df2cd9ae4b6502416edd2f3a14a",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_027.md",
-      "sha": "9e97ad85e60baf7788f45b83a3eb0364202fe986",
+      "sha": "2a630995a3caee50d5361a74e4f239f145d28b01",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_028.md",
-      "sha": "a73a555cd4fabf4c3c8f2181f5b2d4c673358e2d",
+      "sha": "43e31d7c8956a186eef766cf41ed7ff10d69e95b",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_029.md",
-      "sha": "18fd07f98ff0858e9da00f01488be85bba4e0990",
+      "sha": "a4ce143e2d3196ec2f2025d12c48bfb05413153c",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_030.md",
-      "sha": "06c8258e5a248d0d79545ac86c0350b2d710b77a",
+      "sha": "96887f0784a270f2bb03dc8d49b4208c89f999af",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_031.md",
-      "sha": "183d71706fa7be75ff3c2f01016789c0bc0c7fa5",
+      "sha": "d3644538076cfe596164cd0b318ba39a272724c2",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/34_絲蒂莉雅薇絲莉雅早期生活習慣與家庭共通可愛玩鬧補充.md",
-      "sha": "51c754144559c426984eb1cc2f528dfd55f0878e",
+      "sha": "74149489edb0f1747dba024ab36381de01897a31",
       "change": "modified"
     }
   ],
@@ -217,8 +207,8 @@
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
-      "sha": "0c657e415b29a3c5e27022982d87cc12d462e491",
-      "size": 1704840
+      "sha": "48b9e4676159b1d236755f9a2c50c42dab08066e",
+      "size": 1711961
     },
     {
       "path": "小說/家庭總檔/02_圖像參考/00_圖像參考索引.md",
@@ -1187,163 +1177,163 @@
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/00_最新版閱讀導航.md",
-      "sha": "3b25f65b4960818e2f203176f9fb0e86a8b61986",
-      "size": 7046
+      "sha": "4c462b7ae345c30ccdd549a7b0fff575bb46a3c1",
+      "size": 7107
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_001.md",
-      "sha": "b465b38d3f37a6e3c333ab07a7b8c6d1beed8964",
-      "size": 47295
+      "sha": "bd7e1f45937ff1a6e66621bd0957cac46f29a7bf",
+      "size": 47478
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_002.md",
-      "sha": "7a67c03e2b6a604582555c82cebed20c00c75d41",
-      "size": 57107
+      "sha": "6d7a3380341a292cc7d02496cbcac68eca5276be",
+      "size": 57157
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_003.md",
-      "sha": "f99830a89bb431c931066f8ad21b2f5dff8702f5",
-      "size": 56702
+      "sha": "e5062245a159ce72082f54606be40ca91e7b33e7",
+      "size": 57533
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_004.md",
-      "sha": "7a83a6cae89517510eaba9d5d3cbc14be213ae22",
-      "size": 60836
+      "sha": "b973d05fbd2256b056970668a87b561bb7ab682e",
+      "size": 61035
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_005.md",
-      "sha": "9ef28844b7a29e9436fb87ab9a820a90c3d10aaa",
-      "size": 56581
+      "sha": "fb939aec19fe7c33558187c3a30072c7b9622f4c",
+      "size": 56780
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_006.md",
-      "sha": "a3ad607d6ffb7b943a77acc632ae1c579fecfc7e",
+      "sha": "bb619da240d8cbb09ff1dc635d5e8f1d303443d8",
       "size": 37481
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_007.md",
-      "sha": "f965653ec9028e34eb3306e2b1e5ed51a236f4a4",
+      "sha": "c7292d2ca5af1323668fdcb965733a6954b10273",
       "size": 58986
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_008.md",
-      "sha": "0470eeddf7133abc824c89511c577f28ba464a2e",
+      "sha": "ff0573868b3a0a9a5cc7928ecbb94c7b7aa6b906",
       "size": 57730
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_009.md",
-      "sha": "c2cddde827992d2aae9bf03650d99d4d928e09d7",
+      "sha": "b8ff263bbc72137d284629d2224ae8fb3af5965d",
       "size": 57848
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_010.md",
-      "sha": "8d171735275be5b2d81515d06238d24f002de33e",
+      "sha": "2d041ed68ba4e6f69bac2b0a71cc5501cbfbdd95",
       "size": 56698
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_011.md",
-      "sha": "71363fe88cf27325ed06e16737df6578c6ee9fd8",
-      "size": 47170
+      "sha": "5915eadb3aaf20bec66883738dab9fe6123c5037",
+      "size": 47817
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_012.md",
-      "sha": "a4f07e5f9d6144f2f710b11ef6eed1fea1e68402",
+      "sha": "0494e3a4ff9ac3f8e424d48c26bc3a185c38afe6",
       "size": 53844
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_013.md",
-      "sha": "4ab052d2201538405f7deee0c6d37393f11d2983",
+      "sha": "ee0eda077443c13a748522c20b9e1d6a8162cf75",
       "size": 39017
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_014.md",
-      "sha": "3becf7fd8608a5b162a8c1bb0faf0af38527d244",
+      "sha": "ec5c0d210fe911f3afdf254054a07a4b27751600",
       "size": 50931
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_015.md",
-      "sha": "8890bacba6694aa2e48f0a4632de58dd883ae5b3",
+      "sha": "2895736982c8e76fc6c47e64cc964668e037d53a",
       "size": 56471
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_016.md",
-      "sha": "6c7bf5c7fe03de998bfb59e81f9cde4d7e4746e4",
+      "sha": "132be0bef5d5cd69a07507301205486413eae132",
       "size": 56685
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_017.md",
-      "sha": "51cc28f899a1c46f774ff3a6c3fccf6cc9ed63b1",
+      "sha": "256c846d219b91d6e859086c09f9f4d17fa0fb9d",
       "size": 48112
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_018.md",
-      "sha": "e7979594459635c65024014d8abfdedc99e62165",
+      "sha": "9b4266588ae6fbc00de4c2d84f377943f65b22ab",
       "size": 66205
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_019.md",
-      "sha": "3d57f045fdacb8d6f08a375c45b0a50655bae6a7",
+      "sha": "874ba6bcaa544f26253e5d986f976139d5f2b529",
       "size": 57563
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_020.md",
-      "sha": "7af12f787620cfddb66919bed3d5cee28daf16ec",
+      "sha": "3098ad35a6a71169b86e9c0ee4b7307eaf80c690",
       "size": 63129
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_021.md",
-      "sha": "9047ac63808a798073e212aa4c8cbefd5c151bfd",
+      "sha": "94f1309e4d12139572de660d1bea31eeff5f2b1f",
       "size": 67159
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_022.md",
-      "sha": "663f5de8a605b31fc4fac5c1ecc600e104b8c6b6",
+      "sha": "939a235eba737fde6e483b5f78e8f13d61c9c9bf",
       "size": 61877
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_023.md",
-      "sha": "8d0b0b77181bf473e801f4282a0c6cc494ec106d",
+      "sha": "91c095a4c34ee8c96e92a2c2db7af6217f5f6e3f",
       "size": 57221
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_024.md",
-      "sha": "266b7dfd63ef1a32af1796217708a429b1db9158",
+      "sha": "ddc6bcf6dc71350d7bdae7981faebbc959831ebf",
       "size": 57711
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_025.md",
-      "sha": "40190e32a4c1b8ea85c444a657abd2bbfb306749",
+      "sha": "96b16adae3364426341c89c728d50dba11f9c755",
       "size": 56277
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_026.md",
-      "sha": "791cd506dadbaf13384effb3ec7d239646e5416a",
+      "sha": "06ead8552f275df2cd9ae4b6502416edd2f3a14a",
       "size": 56658
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_027.md",
-      "sha": "9e97ad85e60baf7788f45b83a3eb0364202fe986",
+      "sha": "2a630995a3caee50d5361a74e4f239f145d28b01",
       "size": 57469
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_028.md",
-      "sha": "a73a555cd4fabf4c3c8f2181f5b2d4c673358e2d",
+      "sha": "43e31d7c8956a186eef766cf41ed7ff10d69e95b",
       "size": 60379
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_029.md",
-      "sha": "18fd07f98ff0858e9da00f01488be85bba4e0990",
+      "sha": "a4ce143e2d3196ec2f2025d12c48bfb05413153c",
       "size": 56551
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_030.md",
-      "sha": "06c8258e5a248d0d79545ac86c0350b2d710b77a",
+      "sha": "96887f0784a270f2bb03dc8d49b4208c89f999af",
       "size": 53812
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/01_最新版閱讀分卷_031.md",
-      "sha": "183d71706fa7be75ff3c2f01016789c0bc0c7fa5",
-      "size": 58812
+      "sha": "d3644538076cfe596164cd0b318ba39a272724c2",
+      "size": 63885
     },
     {
       "path": "小說/家庭總檔/05_Gemini_最新版閱讀分卷/README.md",
@@ -1497,8 +1487,8 @@
     },
     {
       "path": "小說/家庭總檔/34_絲蒂莉雅薇絲莉雅早期生活習慣與家庭共通可愛玩鬧補充.md",
-      "sha": "51c754144559c426984eb1cc2f528dfd55f0878e",
-      "size": 45410
+      "sha": "74149489edb0f1747dba024ab36381de01897a31",
+      "size": 50422
     },
     {
       "path": "小說/家庭總檔/99_原文匯出/上次完整統整後_全部新增與修正設定_2026-10-17_逐字.txt",
