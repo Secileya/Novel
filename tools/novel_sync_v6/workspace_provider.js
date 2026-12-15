@@ -3538,6 +3538,29 @@ function novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected){
 // Prepare only a dispatch ticket via the existing exact proof transaction.
 // No native send in Apps Script. Candidate raw commit bytes are verified
 // against the approved Git OID and independently reconstructed full tree.
+// Private owner-side capsule handoff. The envelope transports only exact
+// manifest and raw commit bytes; the independently approved plan hash is
+// mandatory. Decoding is not staging, permission, or a proof of the tree.
+function v6WorkspaceW5PrivateStageInput(S,io,raw,plan,key){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),max=6*1024*1024;
+ if(typeof raw!=="string"||!raw.length||raw.length>max||!plan||!H(key)||io.digest(C(plan))!==key||io.current()!==true)return null;
+ try{
+  const x=JSON.parse(raw);
+  if(JSON.stringify(x)!==raw||Object.keys(x).sort().join(",")!=="candidateCommitBase64,candidateCommitBytes,candidateCommitSha256,kind,manifestBase64,manifestBytes,operationSeal,plan,releaseAuthorized,schema"||x.schema!==1||x.kind!=="W5_PRIVATE_STAGE_INPUT_V1"||x.releaseAuthorized!==false||x.operationSeal!==key||C(x.plan)!==C(plan)||!H(x.candidateCommitSha256)||!Number.isSafeInteger(x.manifestBytes)||x.manifestBytes<1||x.manifestBytes>4194304||!Number.isSafeInteger(x.candidateCommitBytes)||x.candidateCommitBytes<1||x.candidateCommitBytes>65536)return null;
+  function decode(s,n){
+   if(typeof s!=="string"||s.length!==4*Math.ceil(n/3)||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))return null;
+   const b=io.base64Decode(s);
+   return Array.isArray(b)&&b.length===n&&io.base64Encode(b)===s?b:null;
+  }
+  const manifest=decode(x.manifestBase64,x.manifestBytes),commit=decode(x.candidateCommitBase64,x.candidateCommitBytes);
+  if(!manifest||!commit||io.digestBytes(manifest)!==plan.manifestSha256||io.digestBytes(commit)!==x.candidateCommitSha256||!v6WorkspaceW5UnpublishedCommit(io,plan,commit)||io.current()!==true)return null;
+  return {manifestBytes:manifest,candidateCommitBytes:commit,operationSeal:key};
+ }catch(_){return null;}
+}
+function novelV6WorkspaceDecodeW5PrivateStageInput_(raw,plan,key,current){
+ const hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes=b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b));
+ return v6WorkspaceW5PrivateStageInput(NovelV5Store,{current,digest:s=>digestBytes(encode(s)),digestBytes,decode:v6StrictUtf8,encode,base64Decode:s=>Utilities.base64Decode(s),base64Encode:b=>Utilities.base64Encode(b),gitObject:(t,b)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(t+" "+b.length+"\0").concat(b)))},raw,plan,key);
+}
 function novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,challengeHash,candidateCommitBytes){
  const dispatch=novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected);let result=null;
  const tx=novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,{publishExactCAS:(old,next,key,guard)=>{
