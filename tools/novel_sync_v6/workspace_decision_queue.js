@@ -242,7 +242,14 @@ function novelV6AuthorizeReplacementRootPrivateRead(){return novelV6WorkspaceQue
 function novelV6RebuildWorkspaceQueueRoot(){return novelV6WorkspaceQueueContext_(rebuildV6WorkspaceQueueRoot);}
 function novelV6WorkspaceFolderPreviewStep(){return novelV6WorkspaceQueueContext_(previewV6WorkspaceFolders);}
 function novelV6WorkspaceFolderWriterPreviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceFolderWriter(S,io));}
-function novelV6WorkspaceDispatchPreviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceDispatchPreview(S,io));}
+function novelV6WorkspaceDispatchPreviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>{
+ const preview=runV6WorkspaceDispatchPreview(S,io);
+ // Only private author admission is wired into the paused coordinator.
+ // The staged transaction has no production provider, release verifier or
+ // GAS entrypoint. No scope grant can activate it here.
+ if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
+ return {...preview,authorAdmission:runV6WorkspaceAuthorAdmission(S,io,1)};
+});}
 function novelV6WorkspaceDecisionQueueStep(){return novelV6WorkspaceQueueContext_((S,io)=>runV6WorkspaceQueue(S,io,1));}
 function novelV6WorkspaceIdentityReviewStep(){return novelV6WorkspaceQueueContext_((S,io)=>reviewV6WorkspaceIdentities(S,io,1));}
 function novelV6ReviewWorkspacePolicyForPrivateRead(){return novelV6WorkspaceQueueContext_((S,io)=>approveV6WorkspaceQueuePolicy(S,io));}
