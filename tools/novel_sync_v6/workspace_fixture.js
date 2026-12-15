@@ -126,6 +126,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
  const started=Date.now();
  novelV5ActiveBudget_=budget;
  try{
+  function executeFixture(wheelLane,leaseCurrent,wheelMeter){
   const acceptanceKey=ctx.keys.acceptance;
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&acceptance!=="UNIFIED_W4_PAIR"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
   const transport=novelV6WorkspaceProviderTransport_(b,budget,recovery),scope=transport.fixtureScope,live=transport.fixtureDrive;
@@ -166,10 +167,9 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   }
   if(acceptance==="UNIFIED_W4_AUTHOR"){
    if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
-   const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),initial=read(ctx.keys.evidence).created[0],boot=read(ctx.keys.state),current=()=>held&&transport.valid()&&cfg.scheduleApproved===false;
-   const wheelKey=ctx.keys.state+"_UNIFIED_WHEEL",wheelPin=digest(C(["W4A_PRIVATE_WHEEL_V1",ctx.parentPin,b,sp,initial,boot.base])),wheelCurrent=()=>current()&&ctx.current()&&ScriptApp.getProjectTriggers().length===0&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
-   const result=runV6WorkspaceIsolatedAuthorWheel(S,{pin:wheelPin,current:wheelCurrent,now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),atomic:fn=>{if(!held)throw Error("W4_WHEEL_LOCK");return fn();},read:()=>read(wheelKey),write:s=>{if(!held)throw Error("W4_WHEEL_LOCK");const raw=JSON.stringify(s);if(live.encode(raw).length>8500)throw Error("W4_WHEEL_STATE_LIMIT");props.setProperty(wheelKey,raw);},reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},meter,step:(lane,leaseCurrent)=>runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current:leaseCurrent,lane,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO:{...privateIO,held:()=>held},privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter})});
-   return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
+   if(!wheelMeter||typeof leaseCurrent!=="function"||!["AUTHOR","ADMISSION"].includes(wheelLane)||!leaseCurrent())return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
+   const initial=read(ctx.keys.evidence).created[0],boot=read(ctx.keys.state),current=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&leaseCurrent();
+   return runV6WorkspaceIsolatedLiteralAuthor(S,{binding:b,spec:sp,initial,baseCommit:boot.base,storage:ts,current,lane:wheelLane,root:{myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,observe:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:c=>transport.gitWriter.get("/git/commits/"+c)?.tree?.sha,gitWriter:transport.gitWriter,privateIO:{...privateIO,held:()=>held},privateBinding:t,nativeWitness:witness.verify,prepareNative:prepareOne,reserve:()=>budget.reserve({fetch:12,drive:35,blob:22},12000),now:()=>Date.now(),meter:wheelMeter});
   }
   if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
   const witnessKey=ctx.keys.witness,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
@@ -186,6 +186,20 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,observe,valid:()=>held&&transport.valid(),reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
   const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe:observed,queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,witnessIO,stage,o),valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
   return {...result,logicalCalls:budget.counts(),elapsedMs:Date.now()-started,isolatedPhaseTelemetry:meter.snapshot()};
+  }
+  if(acceptance!=="UNIFIED_W4_AUTHOR")return executeFixture();
+  // Claim and budget the wheel before building any provider adapters or
+  // reading Drive/Git. Even skipped lanes and busy/daily holds stay local.
+  if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
+  const keys=[ctx.keys.grant,ctx.keys.state,ctx.keys.evidence,"NOVEL_V6_GITHUB_TOKEN","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS"],pinnedRaw=keys.map(k=>props.getProperty(k));
+  if(pinnedRaw.some(x=>!x)||pinnedRaw[0]!==raw)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
+  const boot=JSON.parse(pinnedRaw[1]),initial=JSON.parse(pinnedRaw[2])?.created?.[0],selected=path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path,fixture=g.fixtures.find(x=>x.path===selected);
+  if(!fixture||!initial||boot?.ready!==true)return out("W4_LITERAL_AUTHOR_SCOPE_REQUIRED");
+  const sp={path:fixture.path,profile:fixture.profile,mime:fixture.mime},wheelKey=ctx.keys.state+"_UNIFIED_WHEEL",wheelPin=digest(C(["W4A_PRIVATE_WHEEL_V1",ctx.parentPin,b,sp,initial,boot.base]));
+  const wheelCurrent=()=>held&&ctx.current()&&keys.every((k,i)=>props.getProperty(k)===pinnedRaw[i])&&ScriptApp.getProjectTriggers().length===0&&!props.getProperty("NOVEL_V6_RUNTIME_HEALTH");
+  const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts());
+  const result=runV6WorkspaceIsolatedAuthorWheel(S,{pin:wheelPin,current:wheelCurrent,now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),atomic:fn=>{if(!held)throw Error("W4_WHEEL_LOCK");return fn();},read:()=>read(wheelKey),write:s=>{if(!held)throw Error("W4_WHEEL_LOCK");const raw=JSON.stringify(s);if(Utilities.newBlob(raw,"text/plain").getBytes().length>8500)throw Error("W4_WHEEL_STATE_LIMIT");props.setProperty(wheelKey,raw);},reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},meter,step:(lane,current)=>executeFixture(lane,current,meter)});
+  return {...result,isolatedPhaseTelemetry:meter.snapshot(),logicalCalls:budget.counts(),elapsedMs:Date.now()-started};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_FIXTURE_DEFERRED":"WORKSPACE_FIXTURE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts(),elapsedMs:Date.now()-started,retryAt:Number(e?.retryAt)||null});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -245,7 +259,7 @@ function v6WorkspaceNativePreparationStep(io,d){
 // grant. Only isolated author/admission are executable; other lanes are
 // explicit coverage gaps. The caller owns the isolated fixture ScriptLock.
 function runV6WorkspaceIsolatedAuthorWheel(S,io){
- const C=S.canonical,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,activated:false,liveW4Passed:false,unifiedWheelVerified:false,unifiedProductionTransportVerified:false,productionCASVerified:false,notCoveredLanes:[...new Set(V6_UNIFIED_WHEEL.filter(k=>k!=="AUTHOR"&&k!=="ADMISSION"))],...extra});
+ const C=S.canonical,out=(status,extra={})=>({...extra,status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,activated:false,liveW4Passed:false,unifiedWheelVerified:false,unifiedProductionTransportVerified:false,productionCASVerified:false,notCoveredLanes:[...new Set(V6_UNIFIED_WHEEL.filter(k=>k!=="AUTHOR"&&k!=="ADMISSION"))]});
  let child=null;
  const wheel=runV6UnifiedWorkspaceWheel(S,{pin:()=>io.pin,now:io.now,day:io.day,dayElapsedMs:io.dayElapsedMs,uuid:io.uuid,atomic:io.atomic,read:io.read,write:io.write,current:p=>p===io.pin&&io.current(),reserve:io.reserve,telemetry:io.meter.snapshot,step:(lane,claim)=>{
   if(lane!=="AUTHOR"&&lane!=="ADMISSION")return {status:"W4_WHEEL_LANE_NOT_COVERED"};
