@@ -3511,7 +3511,11 @@ function createV6WorkspaceW5Dispatch(S,io,plan,expected){
   if(!fresh(p,r,()=>true))return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
   const at=io.now();if(!time(at)||at<now||at>=r.claimExpiresAt)return out("WORKSPACE_W5_DISPATCH_CLAIM_REVIEW");
   const body={schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_CHECK_V1",claimSeal:r.seal,claimId,operationSeal:key,writerId:p.writerId,sourceSha256:p.sourceSha256,grantSeal:p.grantSeal,descriptorSeal:p.descriptorSeal,baselineHead:p.baselineHead,candidateHead:p.candidateHead,observedAt:at,expiresAt:Math.min(at+15000,r.claimExpiresAt),releaseAuthorized:false,gatePassed:false};
-  return out("WORKSPACE_W5_DISPATCH_CURRENT",{check:sealed(body)});
+  const check=sealed(body),{seal,...prior}=r;
+  // Burn the permit BEFORE returning it. Loss of this response requires
+  // independent readback/review, not another send or new claim.
+  save(p,r,sealed({...prior,state:"SEND_RESERVED",claimSeal:r.seal,check}));
+  return out("WORKSPACE_W5_DISPATCH_CURRENT",{check});
  }
  return {issue,claim,authorize};
 }
@@ -3545,8 +3549,9 @@ function testV6WorkspaceW5Dispatch(S){
  ok("wrong secret or ticket cannot claim",f.client().claim(ticket,"d".repeat(64),claimId).status===P+"CLAIM_REVIEW"&&f.client().claim(H,secret,claimId).status===P+"CLAIM_REVIEW");
  ok("claim persisted before response",f.claim().status===P+"CLAIMED"&&f.row.state==="CLAIMED"&&f.writes===2);
  ok("lost claim response does not permit repeat claim",f.client().claim(ticket,secret,claimId).status===P+"CLAIM_REVIEW"&&f.claim().status===P+"CLAIM_REVIEW"&&f.writes===2);
- ok("current claim check bounded and not a release receipt",f.auth().check?.expiresAt===16000&&f.auth().releaseAuthorized===false&&f.writes===2);
- f.now=f.row.claimExpiresAt;ok("expired claim never reissued or renewed",f.auth().status===P+"CLAIM_REVIEW"&&f.issue().status===P+"PREVIOUS_REVIEW");
+ const check=f.auth();ok("current claim check bounded and not a release receipt",check.check?.expiresAt===16000&&check.releaseAuthorized===false&&f.writes===3&&f.row.state==="SEND_RESERVED");
+ ok("last send permit consumed before response; duplicate permit never issued",f.auth().status===P+"CLAIM_REVIEW"&&f.client().authorize(check.check.claimSeal,secret,claimId).status===P+"CLAIM_REVIEW"&&f.writes===3);
+ f=fixture();f.issue();f.claim();f.now=f.row.claimExpiresAt;ok("expired claim never reissued or renewed",f.auth().status===P+"CLAIM_REVIEW"&&f.issue().status===P+"PREVIOUS_REVIEW");
  f=fixture();f.issue();f.receipt=false;ok("W4 receipt revoked after issue blocks claim",f.claim().status===P+"CONTROL_REQUIRED"&&f.writes===1);
  f=fixture();f.issue();f.claim();f.manifest=false;ok("private manifest revocation blocks send check",f.auth().status===P+"CONTROL_REQUIRED");
  f=fixture();f.issue();f.claim();f.head=B;ok("candidate or advanced main forbids send check",f.auth().status===P+"CONTROL_REQUIRED");
