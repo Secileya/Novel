@@ -1414,6 +1414,77 @@ async function collectPreactivationReview(scope,io){
  return seal(result);
 }
 
+
+// Independent readback of the configured receipt index and actual private
+// predecessor receipts. Shared GAS validators enforce the same envelope
+// and metadata rules. None of these checks independently inspects a gate.
+const releaseReceiptCore=vm.runInNewContext(source+"\n({index:v6WorkspaceReleaseReceiptIndexValid,meta:v6WorkspaceReleaseReceiptMetaValid,shape:v6WorkspaceReleaseReceiptShapeValid,gates:v6WorkspacePreactivationGates,observe:v6WorkspaceReleaseIndexObservation});");
+function phaseReceiptReviewScope(scope,review){
+ const {principalEntry}=preactivationReviewScope(review),{seal,...b}=scope||{},r=review.registry,H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
+ if(!keys(b,"schema,kind,ownerApproved,reviewScopeSeal,phase,operationSeal,privateRootId,receiptFolderId,journalFolderId,policyPin,scopeSeal,index")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1"||b.ownerApproved!==true||b.reviewScopeSeal!==review.seal||b.operationSeal!==review.baselineScope.operationSeal||!releaseReceiptCore.gates(b.phase)||!H(b.policyPin)||!H(b.scopeSeal)||!H(seal)||digest(C(b))!==seal||![b.privateRootId,b.receiptFolderId,b.journalFolderId].every(id)||new Set([b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.myDriveId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId]).size!==7)throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
+ const g={writerId:r.writerId,workspaceRootId:r.workspaceRootId,sourceSha256:r.sourceSha256,binding:r.binding,policyPin:b.policyPin,scopeSeal:b.scopeSeal};
+ // Null is an explicit expected absence, never an empty successful index.
+ if(b.index!==null&&!releaseReceiptCore.index(S,digest,b.index,g,b.receiptFolderId,b.phase))throw Error("OBSERVER_PHASE_RECEIPT_INDEX");
+ if(b.index&&Object.values(b.index.entries).some(x=>[b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.myDriveId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId,review.baselineScope.descriptor.objectId].includes(x.objectId)))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
+ return {g,principalEntry,required:releaseReceiptCore.gates(b.phase)};
+}
+async function observeReleaseIndexCommitment(executable,principalSha256,io){
+ const g=remoteScope(executable),start=io.now(),pin=C([executable,principalSha256]),current=()=>io.current()===true&&C([executable,principalSha256])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ if(!sha256(principalSha256)||!Number.isSafeInteger(start)||start<0||!current())throw Error("OBSERVER_PHASE_INDEX_SCOPE");
+ const proof=await remotePreflight(g,{...io,current}),challenge=crypto.randomBytes(32).toString("hex"),token=io.executionToken(),sent=io.now();
+ if(!current()||sent-start>=120000)throw Error("OBSERVER_PHASE_INDEX_SCOPE");
+ const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerReleaseIndexProbe",parameters:[challenge],devMode:false},120000-(sent-start)),received=io.now(),r=response?.response?.result,x=r?.observation,{seal,...b}=x||{};
+ if(response?.done!==true||response.error||r?.status!=="WORKSPACE_OWNER_RELEASE_INDEX_COMPONENT"||r.gatePassed!==false||r.releaseAuthorized!==false||C(Object.keys(r).sort())!==C(["status","observation","gatePassed","releaseAuthorized"].sort())||!x||Object.keys(b).sort().join(",")!=="challenge,gatePassed,indexPresent,indexRawSha256,indexSha256,kind,observedAt,principalSha256,releaseAuthorized,schema,startedAt,writerId"||b.schema!==1||b.kind!=="WORKSPACE_LOCAL_RELEASE_INDEX_OBSERVATION_V1"||b.writerId!==g.scriptId||b.principalSha256!==principalSha256||b.challenge!==challenge||b.gatePassed!==false||b.releaseAuthorized!==false||typeof b.indexPresent!=="boolean"||(b.indexPresent?!sha256(b.indexSha256)||!sha256(b.indexRawSha256):b.indexSha256!==null||b.indexRawSha256!==null)||![b.startedAt,b.observedAt,received].every(Number.isSafeInteger)||b.startedAt<sent||b.observedAt<b.startedAt||received<b.observedAt||!sha256(seal)||digest(C(b))!==seal||!current())throw Error("OBSERVER_PHASE_INDEX_READBACK");
+ const after=await remotePreflight(g,{...io,current});if(!current()||C(proof)!==C(after)||io.executionToken()!==token)throw Error("OBSERVER_PHASE_INDEX_CHANGED");
+ return {schema:1,kind:"WORKSPACE_OWNER_RELEASE_INDEX_TRANSPORT_V1",source:proof,startedAt:start,finishedAt:io.now(),observation:x,gatePassed:false,releaseAuthorized:false};
+}
+async function observePhaseReceiptComponents(scope,review,io){
+ const {g,principalEntry:e,required}=phaseReceiptReviewScope(scope,review),start=io.now(),pin=C([scope,review]),token=io.driveToken(review.driveSlot),current=()=>io.current()===true&&C([scope,review])===pin&&io.driveToken(review.driveSlot)===token&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const check=()=>{if(!current())throw Error("OBSERVER_PHASE_RECEIPT_REVOKED");};
+ if(typeof token!=="string"||!token||typeof io.record!=="function"||!current())throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
+ const holds=[],receipts=[],records=[],observed=new Map(),script={now:io.now,current,readToken:()=>io.readToken(e.readSlot),executionToken:()=>io.executionToken(e.executionSlot),fetch:io.scriptFetch},drive={now:io.now,current,token:()=>io.driveToken(review.driveSlot),fetch:io.driveFetch};
+ async function record(name,value){check();await io.record(name,JSON.parse(C(value)));check();records.push({name,sha256:digest(C(value))});}
+ const index=scope.index,expected=index===null?null:digest(C(index)),matches=x=>x.observation.indexPresent===(index!==null)&&x.observation.indexSha256===expected;
+ const first=await observeReleaseIndexCommitment(e.scope.executable,e.scope.principalSha256,script);
+ await record("INDEX_OPEN",first);
+ if(!matches(first))holds.push("CONFIGURED_INDEX_MISMATCH");
+ if(index===null)holds.push("REQUIRED_GATE_RECEIPTS_ABSENT");
+ // Never accept receipts merely because the supplied index is sealed.
+ // The exact current installed index must have been read by the RPC.
+ if(matches(first)&&index!==null){
+  for(const gate of required){
+   const p=index.entries[gate],spec={id:p.objectId,parentId:scope.receiptFolderId,version:p.version,mime:"application/json",bytes:p.bytes,bytesSha256:p.sha256};
+   let value;
+   try{
+    const x=await observePrivateDriveObject(spec,drive,{kind:"RAW"});check();
+    if(!releaseReceiptCore.meta(S,x.before,p,gate,g.writerId,scope.receiptFolderId)||!releaseReceiptCore.meta(S,x.after,p,gate,g.writerId,scope.receiptFolderId)||x.rootId!==review.rootScope.myDriveId||C(x.parent.parents)!==C([scope.privateRootId]))throw Error("OBSERVER_PHASE_RECEIPT_METADATA");
+    const receipt=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(x.bytes)));
+    if(!releaseReceiptCore.shape(receipt,gate,g))throw Error("OBSERVER_PHASE_RECEIPT_SHAPE");
+    observed.set(gate,{x,spec});
+    value={schema:1,kind:"WORKSPACE_OWNER_RELEASE_RECEIPT_BYTES_COMPONENT_V1",gate,indexSeal:index.seal,receiptSha256:p.sha256,metadataSha256:digest(C(x.before)),ancestrySha256:x.ancestrySha256,observationSha256:receipt.observationSha256,artifacts:receipt.artifacts,observedAt:x.observedAt,receiptBytesVerified:true,independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
+   }catch(_){check();holds.push(gate+"_RECEIPT_READBACK_REQUIRED");value={status:"COMPONENT_HOLD",reason:gate+"_RECEIPT_READBACK_REQUIRED",gatePassed:false,releaseAuthorized:false};}
+   await record(gate,value);if(value.receiptBytesVerified)receipts.push(value);
+  }
+  // Re-read every object after the entire set, then recheck the installed
+  // index. This fences cross-object drift without claiming atomicity.
+  for(const [gate,{x,spec}] of observed){
+   try{
+    const y=await observePrivateDriveObject(spec,drive,{kind:"RAW",metadataOnly:true});check();
+    if(C(x.after)!==C(y.before)||x.ancestrySha256!==y.ancestrySha256)throw Error("OBSERVER_PHASE_RECEIPT_CHANGED");
+   }catch(_){check();holds.push(gate+"_RECEIPT_CHANGED");}
+  }
+ }
+ const last=await observeReleaseIndexCommitment(e.scope.executable,e.scope.principalSha256,script);await record("INDEX_CLOSE",last);
+ const stable=matches(first)&&matches(last)&&first.observation.indexRawSha256===last.observation.indexRawSha256&&first.observation.challenge!==last.observation.challenge;
+ if(!stable)holds.push("CONFIGURED_INDEX_CHANGED_OR_UNVERIFIED");
+ // Receipt folder ancestry above is verified by object reads. The separate
+ // private journal binding and gate content still need real inspection.
+ if(receipts.length!==required.length)holds.push("PREDECESSOR_RECEIPTS_INCOMPLETE");
+ holds.push("PRIVATE_JOURNAL_BINDING_AND_GATE_ARTIFACT_INSPECTION_REQUIRED","FULL_LEGACY_STOP_DRAIN_AND_HISTORY_REQUIRED","INDEPENDENT_PHASE_AUTHORITY_REQUIRED");
+ check();const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,operationSeal:scope.operationSeal,phase:scope.phase,indexStable:stable,indexPresent:index!==null,required,receiptComponents:receipts.map(x=>({gate:x.gate,receiptSha256:x.receiptSha256,observationSha256:x.observationSha256,artifactCount:x.artifacts.length})),records,holds:[...new Set(holds)],startedAt:start,observedAt:io.now(),receiptBytesVerified:stable&&receipts.length===required.length&&!holds.some(h=>h.endsWith("_RECEIPT_CHANGED")),atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+
 // W5 request transport is separate from ordinary remoteRun. It may only
 // consume an independently issued exact ticket and an installed scope.
 // It is an integration library: no CLI or live server endpoint is enabled
@@ -1655,10 +1726,21 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--observe-phase-receipts"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-phase-receipts")throw Error("OBSERVER_PHASE_RECEIPT_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
+  if(C(Object.keys(input).sort())!==C(["review","scope"]))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
+  phaseReceiptReviewScope(input.scope,input.review);
+  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),input.review.registry.writerId);
+  if(latch.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
+  fs.mkdirSync(dest,{mode:0o700});
+  const result=await observePhaseReceiptComponents(input.scope,input.review,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw&&!latch.held(),readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);console.log(JSON.stringify({status:"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:result.receiptComponents.length,indexStable:result.indexStable,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--collect-preactivation-review"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-preactivation-review")throw Error("OBSERVER_PREACTIVATION_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
