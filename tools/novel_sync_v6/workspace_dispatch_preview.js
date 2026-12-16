@@ -666,7 +666,23 @@ function testV6WorkspaceAuthorReleaseCurrent(S){
  ok("mutation rechecks every gate",session.verify(i)&&checks===14);
  denied="W6_AI_READING";ok("failed fresh mutation release invalidates session",!session.verify(i)&&!session.current(i));denied="";
  ok("wrong operation cannot inherit release session",!session.verify({...i,writerId:"other"}));
- e.receipts.W4_ISOLATED_CLOUD="c".repeat(64);ok("changed receipt invalidates seal",!check());
+ // The wheel already paid for one full probe. Reuse only its original
+ // bounded read fence, not a new receipt, and never skip the send proof.
+ now=100000;checks=0;let claim=true,proofAt=now-1000;
+ io.selectionReleaseCurrent=(j,x)=>claim&&j.scopeSeal===x.scopeSeal;
+ io.claimReleaseStartedAt=(j,x,y)=>claim&&x.evidenceSha256===digest(C(y))?proofAt:null;
+ const borrowed=createV6WorkspaceOperationReleaseSession(S,io,i,"new");
+ ok("same claim initial read skips duplicate seven-gate provider probe",borrowed.begin(i)&&borrowed.current(i)&&checks===0);
+ ok("borrowed read remains bound to original operation",!borrowed.current({...i,writerId:"other"}));
+ claim=false;ok("claim revocation immediately invalidates borrowed fence",!borrowed.current(i));claim=true;
+ proofAt=now-2000;ok("changed proof timestamp cannot extend borrowed fence",!borrowed.current(i));proofAt=now-1000;
+ now=proofAt+60001;ok("age is original probe start, not row selection time",!borrowed.current(i)&&checks===0);
+ ok("expired claim reuse falls back to real complete probe",borrowed.begin(i)&&checks===7);
+ proofAt=now-1000;checks=0;ok("fresh claim can start another bounded read",borrowed.begin(i)&&checks===0);
+ denied="W5_MIGRATION_READBACK";ok("actual mutation verifier still rechecks gate and invalidates borrowed fence",!borrowed.verify(i)&&!borrowed.current(i)&&checks===2);denied="";
+ delete io.selectionReleaseCurrent;delete io.claimReleaseStartedAt;checks=0;
+ ok("standalone operation never borrows release",borrowed.begin(i)&&checks===7);
+ e.receipts.W4_ISOLATED_CLOUD="c".repeat(64);ok("changed receipt invalidates seal and cached read",!check()&&!borrowed.current(i));
  return a;
 }
 

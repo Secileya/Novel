@@ -797,16 +797,35 @@ function testV6WorkspaceAuthorProviders(S){
 // mandatory again at the actual mutation boundary; never persisted as proof.
 function createV6WorkspaceOperationReleaseSession(S,io,i,rootId){
  const C=S.canonical,now=typeof io.now==="function"?()=>io.now():()=>Date.now(),intent=C(i);
- let pin=null,checkedAt=0;
+ let pin=null,checkedAt=0,borrowed=false;
  function snapshot(){const g=io.releaseGrant?.(),e=io.releaseEvidence?.();return g&&e&&g.workspaceRootId===rootId&&io.releaseGrantCurrent?.(g)===true?C([g,e]):null;}
- function current(j){const t=now();return !!pin&&C(j)===intent&&Number.isFinite(t)&&t>=checkedAt&&t-checkedAt<=60000&&snapshot()===pin;}
+ // Only the installed wheel's already verified, still-current claim may
+ // lend its initial read fence. Age is measured from proof START, never
+ // renewed by selecting another row. The mutation path always calls verify.
+ function claimStart(j){
+  const g=io.releaseGrant?.(),e=io.releaseEvidence?.();
+  if(!g||!e||g.writerId!==j?.writerId||g.binding!==j.binding||g.policyPin!==j.policyPin||g.scopeSeal!==j.scopeSeal||g.workspaceRootId!==rootId||io.selectionReleaseCurrent?.(j,g)!==true)return null;
+  const t=io.claimReleaseStartedAt?.(j,g,e);
+  return Number.isSafeInteger(t)&&t>=0?t:null;
+ }
+ function current(j){const t=now();return !!pin&&C(j)===intent&&Number.isFinite(t)&&t>=checkedAt&&t-checkedAt<=60000&&snapshot()===pin&&(!borrowed||claimStart(j)===checkedAt)&&snapshot()===pin;}
  function verify(j){
-  const before=snapshot(),start=now();pin=null;
+  const before=snapshot(),start=now();pin=null;borrowed=false;
   if(C(j)!==intent||!before||!Number.isFinite(start)||v6WorkspaceAuthorReleaseCurrent(S,io,j)!==true)return false;
   const end=now();if(!Number.isFinite(end)||end<start||end-start>60000||snapshot()!==before)return false;
   pin=before;checkedAt=start;return current(j);
  }
- return {current,verify};
+ function begin(j){
+  const before=snapshot(),t=now();pin=null;borrowed=false;
+  if(C(j)!==intent||!before)return false;
+  const start=claimStart(j);
+  if(start!==null&&Number.isFinite(t)&&t>=start&&t-start<=60000&&snapshot()===before){
+   pin=before;checkedAt=start;borrowed=true;
+   if(current(j))return true;
+  }
+  return verify(j);
+ }
+ return {current,verify,begin};
 }
 function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin,expectedOperationKey=null){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=status=>({status,productionWritesAuthorized:false,publicationAuthorized:false});
@@ -818,7 +837,7 @@ function runV6WorkspaceAuthorCandidate(S,io,rowKey,binding,policyPin,expectedOpe
   if(!i||i.binding!==binding||i.policyPin!==policyPin||i.rowKey!==rowKey||i.repository!=="Secileya/Novel"||i.ref!=="main"||b.mode!=="AUTHOR_MAIN_CANDIDATE"||b.productionTarget!==true||b.repository!==i.repository||b.ref!==i.ref||b.writerId!==i.writerId||io.privateVersions.binding?.writerId!==i.writerId||io.privateVersions.binding?.folderId===b.rootId)return out("AUTHOR_CANDIDATE_BINDING_REQUIRED");
   const scopeCurrent=j=>eq(j,i)&&io.scopeCurrent(j)===true,fullRelease=j=>eq(j,i)&&v6WorkspaceAuthorReleaseCurrent(S,io,j)===true&&io.releaseGrant()?.workspaceRootId===b.rootId;
   const session=typeof io.authorTransport==="function"?createV6WorkspaceOperationReleaseSession(S,io,i,b.rootId):null;
-  if(session&&(!scopeCurrent(i)||!session.verify(i)))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
+  if(session&&(!scopeCurrent(i)||!session.begin(i)))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
   const releaseCurrent=j=>session?session.current(j):fullRelease(j),mutationReleaseCurrent=j=>scopeCurrent(j)&&(session?session.verify(j):fullRelease(j));
   const current=j=>scopeCurrent(j)&&releaseCurrent(j);
   if(!current(i))return out("AUTHOR_CANDIDATE_RELEASE_REQUIRED");
@@ -1321,9 +1340,9 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
   const grant=io.releaseGrant?.();if(!grant||io.releaseGrantCurrent?.(grant)!==true)return out("AUTHOR_WORK_RELEASE_REQUIRED");
   const staleScope=io.scopeCurrent(i)!==true||i.scopeSeal!==grant.scopeSeal;
   // A live unified wheel may reuse its already independently verified
-  // release only to select a private journal row. The actual candidate
-  // still verifies all seven receipts and live writer state independently,
-  // and the provider mutation has its own fresh full verification.
+  // release to select a private journal row. The actual candidate may use
+  // the same bounded claim's initial read fence; the provider mutation
+  // always has its own fresh full verification.
   const selectionRelease=()=>typeof io.selectionReleaseCurrent==="function"?
    i.writerId===grant.writerId&&i.binding===grant.binding&&i.policyPin===grant.policyPin&&i.scopeSeal===grant.scopeSeal&&io.selectionReleaseCurrent(i,grant)===true:
    v6WorkspaceAuthorReleaseCurrent(S,io,i)===true;
@@ -1352,9 +1371,9 @@ function runV6WorkspaceAuthorWorkStep(S,io,binding,policyPin){
 // Internal composition point only: caller must hold the single writer lock,
 // own the actual independent release verifiers and supply a real budget.
 // No installed trigger calls this candidate.
-function novelV6WorkspaceAuthorWorkStep_(b,budget,authority,selectionReleaseCurrent=null){
+function novelV6WorkspaceAuthorWorkStep_(b,budget,authority,selectionReleaseCurrent=null,claimReleaseStartedAt=null){
  const io=novelV6WorkspaceAuthorGasCandidate_(b,budget,authority);
- return runV6WorkspaceAuthorWorkStep(NovelV5Store,{...io,...(typeof selectionReleaseCurrent==="function"?{selectionReleaseCurrent}:{}),now:()=>Date.now(),reserveWork:phase=>{budget.reserve({fetch:phase==="PENDING"?50:80,drive:24,blob:12},12000);return true;}},b.binding,b.policyPin);
+ return runV6WorkspaceAuthorWorkStep(NovelV5Store,{...io,...(typeof selectionReleaseCurrent==="function"?{selectionReleaseCurrent}:{}),...(typeof claimReleaseStartedAt==="function"?{claimReleaseStartedAt}:{}),now:()=>Date.now(),reserveWork:phase=>{budget.reserve({fetch:phase==="PENDING"?50:80,drive:24,blob:12},12000);return true;}},b.binding,b.policyPin);
 }
 function testV6WorkspaceAuthorWorkStep(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},C=S.canonical,H="a".repeat(64),P="b".repeat(64),K=["1","2","3"].map(x=>x.repeat(64)),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)};
