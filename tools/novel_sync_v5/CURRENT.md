@@ -12,6 +12,12 @@
 - 歷史 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 12/16 修復正式閘門收據讀取的中途撤權/索引漂移：source 1b76f7a4eae88dbc7eb6c8c4ec09da67485341fc（provider blob 601746c90730af938a67fa3ad48cfdfc2726ca7c）。原程式新測試實際失敗；修正後從GitHub讀回以原checkpoint canonical、ASCII fixture decoder及mock provider執行37/37（4新增），JS語法通過。固定索引與grant，在metadata/ACL/download/inspect前後檢查既有guard；保留批次四次binding檢查，不增加閘門、權限或額外遠端驗證。前輪0646f71c實際CI49780798290 offline153363272793 success、family153363272257 in_progress；本輪CI49781998970 pending，非真實雲端驗收。 下一步直接接通真實獨立gate/preservation inspector、實際已知writer/owner及原件/state/pending保全，再接公開tick；並完成C2–C7真實功能、coverage、CAS/讀回及兩AI閱讀。先核對CI，七gate不降，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。
+
+- 最新開發交接 `1d20e48707760246922f9bf5df4c80933bdddb10`；工程台帳 `919cf48ba412d071486a79302e63367bf93a3636`。本輪只更新工程交接，無正式資料變更。
+
+### 前輪封裝修復證據（歷史）
+
 **唯一現行下一動作：** 12/16 真實CI回歸修復：49778028979兩job均failure，offline153355886498與family153355886832實際logs均為build.cjs的legacy runtime leaked。前輪03d3f571將固定退休源碼字串納入workspace_provider.js，觸發既有封裝regex誤判；不是實際舊runtime載入。修復0646f71c2e3b139e7348531e7917062098dff9cb（provider blob 226b8af491ff6f17eccbf812e85ca18609971b0a）只將固定四handler組成文字資料，不改build guard/manifest/權限/任何退休行為；實際V8重現舊誤判、新檔不觸發、生成兩檔逐位元組相等、真舊handler源碼仍被原guard拒絕、四個舊global均undefined。讀回commit後原canonical定向157/157（project26/activation40/observer23/release30/wheel38），完整CI仍需確認；不能宣告整體封裝成功。 下一步先取得修復版完整CI的真實結果，修實際失敗，不增加假想驗證層；原獨立gate/preservation inspector及實際已知writer/owner、原件/state/pending保全、正式公開tick仍是實際未接阻塞。既有activation及退役GET驗證保留，不能替代停機/保全證明或擅降七gate。C2真實功能、C3/C5實際coverage及可取得原始版本、C6兩端CAS/讀回、C7 canonical家庭與兩AI；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。
 
 - 最新開發交接 `8391ed7265fdff2af1e8f257ccf49be4a86ecad6`：實際CI雙失敗根因已修復，157定向測試全過；完整CI待核。
