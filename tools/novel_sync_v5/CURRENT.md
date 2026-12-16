@@ -72,7 +72,17 @@
 
 ### 固定交接狀態（每包只更新證據，不重寫企劃）
 
-目前 P1：P1.1–P1.5 均待整包收束，P2–P7 排隊。12/17 本輪已實作三個開發源碼提交（69cef8f4、058f9df5、2a645892）：多屬性控制讀取統一為每次現查的 getProperties snapshot，保留撤銷/缺值/空值判斷；observer 重用相同且當次仍重讀的 registry/scope 結構驗證，不緩存 live authority 或 token；release proof lease 自查驗開始計時，逾時與倒退拒絕。實際讀回 coordinator d9c4adaf785b29cd4258e6d02c26497fb5a0afb6、provider 1085be307f2de66fa9ee5fc833a86b4ade530fcf、runtime a3c8a8ee6502586cb62ba5fe3dd7dbbaaee50831。三份實碼+canonical Store 的 V8 mock wheel48（含checkpoint/author batch17）、observer25 通過；完整CI 49853938257 尚無job結果；整套70模組一次取回超出Code Mode工具呼叫上限，本地git連GitHub失敗，未宣稱完整build/端到端通過。關鍵缺口仍為實際歷史gate與preservation驗證接到runtime observer、公開tick和owner phase，以及同入口七lane雙向完整實證；不可把每次日常tick當作歷史全量審計，亦不可將mock或靜態receipt當正式PASS。P1仍以原整包退出條件驗收，不改V3、未部署/正式資料/停機/授權。下一次「繼續」就是**完整執行 P1.1→P1.2→P1.3→P1.4→P1.5**，可做更多繼續P2；不得只完成P1.1或任一安全子函式便提交報告。舊「下一動作」與C1–C8歷史矩陣只用於定位已有程式與實證，不能另行改寫施工包的結束條件。
+**12/17 追加根因與處理決策（作者要求持久化，未完成修復）：** 近期連續多輪研究、逾時及零新增功能提交，不能再沿相同高成本施工方式反覆確認問題。以下三項是已辨識的工程阻塞，納入原 P1，不另開計畫或增加驗收閘門。
+
+| 根本問題 | 已確認的現況 | 實際解決方向及原施工子項 |
+| --- | --- | --- |
+| 安全驗證架構過度複雜 | 歷史驗收、legacy preservation、現行授權及writer查驗在runtime熱路徑反覆耦合；owner歷史重播可能遠超tick時限 | P1.1/P1.4：實質簡化架構，分離可獨立重放的固定歷史證據與日常現況查驗；保留來源、權限、撤銷、唯一writer、操作及原件安全，不用receipt自證或新增同類驗證層代替功能。 |
+| 局部功能已存在，未接成完整系統 | novelV6RuntimeTick對unified config無條件回UNIFIED_RUNTIME_OBSERVER_REQUIRED；observer、phase、七lane與隔離fixture未完整共用正式路徑 | P1.2/P1.3：優先打通正式入口與真正observer/provider，完成同一引擎的新作、雙向增量、索引、再tick及反例，接合後立即保存實碼與測試成果。 |
+| 對話工具不適合大型持續重構 | 本地git直接連GitHub曾DNS失敗；GitHub連接器讀寫仍成功；一次取70模組超工具上限，重複取碼研究屢次逾時且無新增提交 | P1.5及全包執行：優先採可完整取得儲存庫、跨檔修改及完整測試的開發環境；評估/實測Codex Cloud等具體途徑是否真的可用，未實測不稱已切換。當前環境若仍使用，主動改用分批、固定版本、批次修改/CI等可行方式，及時保存實碼；不要求作者自行解決工具障礙，不把改環境提議當作已改善。 |
+
+三項均為未解決的實際施工問題，不算完成率。作者本次指出的是先把發現的根因與解法持久寫入現行交接，而非再下達「繼續施工」指令；此次僅補記決策，不冒充源碼修復。P1.1–P1.5均未結案，施工順序、退出條件、七正式閘門與一次部署要求不變。
+
+目前 P1：P1.1–P1.5 均待整包收束，P2–P7 排隊。12/17 本輪已實作三個開發源碼提交（69cef8f4、058f9df5、2a645892）：多屬性控制讀取統一為每次現查的 getProperties snapshot，保留撤銷/缺值/空值判斷；observer 重用相同且當次仍重讀的 registry/scope 結構驗證，不緩存 live authority 或 token；release proof lease 自查驗開始計時，逾時與倒退拒絕。實際讀回 coordinator d9c4adaf785b29cd4258e6d02c26497fb5a0afb6、provider 1085be307f2de66fa9ee5fc833a86b4ade530fcf、runtime a3c8a8ee6502586cb62ba5fe3dd7dbbaaee50831。三份實碼+canonical Store 的 V8 mock wheel48（含checkpoint/author batch17）、observer25 通過；CI 49853938257 最新讀回：family-chain=success、offline=success；整套70模組一次取回超出Code Mode工具呼叫上限，本地git連GitHub失敗，未宣稱完整build/端到端通過。關鍵缺口仍為實際歷史gate與preservation驗證接到runtime observer、公開tick和owner phase，以及同入口七lane雙向完整實證；不可把每次日常tick當作歷史全量審計，亦不可將mock或靜態receipt當正式PASS。P1仍以原整包退出條件驗收，不改V3、未部署/正式資料/停機/授權。下一次「繼續」就是**完整執行 P1.1→P1.2→P1.3→P1.4→P1.5**，可做更多繼續P2；不得只完成P1.1或任一安全子函式便提交報告。舊「下一動作」與C1–C8歷史矩陣只用於定位已有程式與實證，不能另行改寫施工包的結束條件。
 
 ---
 
