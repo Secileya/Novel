@@ -503,10 +503,10 @@ function novelV6WorkspaceOwnerW4Step(){
 // allowed to run forward. Missing evidence is an explicit HOLD. The two
 // author lanes still require their own independently observed history.
 function v6WorkspaceW4ArtifactKinds(){
- return ["LITERAL","NEW_PROJECT","STRUCTURED","LISTS","TABLE","IMAGE","FOLDER_DAG","GENERAL_FOLDER","UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW","UNIFIED_LITERAL_PAIR","WHEEL_METADATA","WHEEL_DISCOVERY","WHEEL_READING","WHEEL_EXCEPTION","WHEEL_FOLDER"];
+ return ["LITERAL","NEW_PROJECT","STRUCTURED","LISTS","TABLE","IMAGE","FOLDER_DAG","GENERAL_FOLDER","UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW","UNIFIED_LITERAL_PAIR","WHEEL_METADATA","WHEEL_DISCOVERY","WHEEL_READING","WHEEL_EXCEPTION","WHEEL_FOLDER","AUTHOR_HISTORY_CREATE","AUTHOR_HISTORY_D2G","AUTHOR_HISTORY_G2D","WHEEL_ADMISSION"];
 }
 function v6WorkspaceW4ArtifactProbe(S,io,kind,challenge){
- const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=(status,extra={})=>({status,scenario:kind,gatePassed:false,liveW4Passed:false,releaseAuthorized:false,sourceWrites:0,...extra}),start=io.now(),kinds=v6WorkspaceW4ArtifactKinds(),stages=v6WorkspaceOwnerW4Stages().map(x=>x[0]),stage=kind?.startsWith("WHEEL_")?"UNIFIED_LITERAL_WHEEL_REVIEW":kind;
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=(status,extra={})=>({status,scenario:kind,gatePassed:false,liveW4Passed:false,releaseAuthorized:false,sourceWrites:0,...extra}),start=io.now(),kinds=v6WorkspaceW4ArtifactKinds(),stages=v6WorkspaceOwnerW4Stages().map(x=>x[0]),stage=typeof kind==="string"&&(kind.startsWith("WHEEL_")||kind.startsWith("AUTHOR_HISTORY_"))?"UNIFIED_LITERAL_WHEEL_REVIEW":kind;
  if(!kinds.includes(kind)||!H(challenge)||!Number.isSafeInteger(start)||start<0||!io.current())return out("WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
  const pin=io.pin(),cursor=io.cursor(),writer=io.writer(),principal=io.principal();
  if(!H(pin)||typeof writer!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(writer)||!H(principal)||!cursor||cursor.schema!==1||cursor.pin!==pin||!Number.isSafeInteger(cursor.next)||cursor.next<0||cursor.next>stages.length||!Array.isArray(cursor.completed)||cursor.completed.length!==cursor.next||cursor.completed.some((x,i)=>x!==stages[i])||!cursor.completed.includes(stage))return out("WORKSPACE_OWNER_W4_ARTIFACT_INCOMPLETE");
@@ -538,6 +538,8 @@ function novelV6WorkspaceOwnerW4ArtifactProbe(kind,challenge){
    // the original has an explicit coverage gap, not corruption/drift.
    return first.status==="WORKSPACE_W4_ARTIFACT_INCOMPLETE"?novelV6WorkspaceFixtureRun_(undefined,mode,true):first;
   }
+  if(k==="WHEEL_ADMISSION")return novelV6WorkspaceFixtureRun_(undefined,"W4_HISTORY_ADMISSION","AUTHOR");
+  if(k.startsWith("AUTHOR_HISTORY_"))return novelV6WorkspaceFixtureRun_(undefined,"W4_HISTORY_"+k.slice(15),"AUTHOR");
   if(k.startsWith("WHEEL_"))return novelV6WorkspaceFixtureRun_(undefined,"W4_REVIEW_"+k.slice(6),"AUTHOR");
   return out("WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
  }
@@ -549,7 +551,7 @@ function testV6WorkspaceW4ArtifactProbe(S){
  let cursor={schema:1,pin:H,next:14,completed:stages.slice()},live=true,now=1000,calls=0,mode="";
  const io={now:()=>now,current:()=>live,pin:()=>H,cursor:()=>cursor,writer:()=>"writer",principal:()=>H,digest,inspect:k=>{calls++;const body={schema:1,kind:"WORKSPACE_W4_TERMINAL_ARTIFACT_COMPONENT_V1",scenario:k==="WHEEL_FOLDER"?"GENERAL_FOLDER":k,stateSha256:H,observationSha256:H,terminalStatus:"TERMINAL",sourceWrites:0,gatePassed:false,releaseAuthorized:false},component={...body,seal:digest(C(body))};if(mode==="drift")cursor={...cursor,next:13};if(mode==="expired")now+=120001;if(mode==="tamper")component.observationSha256="b".repeat(64);return {status:"WORKSPACE_W4_TERMINAL_ARTIFACT_OBSERVED",component,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false};}};
  const run=k=>v6WorkspaceW4ArtifactProbe(S,io,k,H);
- ok("fixed read-only probes cover 11 scenarios and five final lanes without claiming W4",v6WorkspaceW4ArtifactKinds().length===16&&v6WorkspaceW4ArtifactKinds().every(k=>run(k).status==="WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT"&&run(k).gatePassed===false));
+ ok("fixed read-only probes cover 11 scenarios, five final lanes and four author components without claiming W4",v6WorkspaceW4ArtifactKinds().length===20&&v6WorkspaceW4ArtifactKinds().every(k=>run(k).status==="WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT"&&run(k).gatePassed===false));
  const n=calls;ok("unknown stage and unsupported author lanes are not dispatched",run("AUTHOR").status==="WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED"&&run("UNIFIED_LITERAL_AUTHOR").status==="WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED"&&calls===n);
  cursor={...cursor,next:8,completed:stages.slice(0,8)};ok("missing completed stage never invokes observer",run("UNIFIED_LITERAL_QUEUE").status==="WORKSPACE_OWNER_W4_ARTIFACT_INCOMPLETE"&&calls===n);cursor={...cursor,next:14,completed:stages.slice()};
  mode="tamper";ok("tampered artifact commitment denied",run("LITERAL").status==="WORKSPACE_OWNER_W4_ARTIFACT_REVIEW_REQUIRED");mode="drift";ok("cursor drift during actual inspection denies component",run("LITERAL").status==="WORKSPACE_OWNER_W4_ARTIFACT_CHANGED");cursor={...cursor,next:14,completed:stages.slice()};
