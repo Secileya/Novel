@@ -648,35 +648,37 @@ function w4QueueHistoryInput(scope,w4Scope,records){
 // Obtain the exact private synthetic state through the fixed paused MYSELF
 // RPC; derive the subsequent Drive read scope from this response and the
 // existing terminal transport record. No caller-specified provider IDs.
-async function acquireW4QueueHistoryInput(w4Scope,records,scenario,io){
+async function acquireW4QueueHistoryInput(w4Scope,records,scenario,io){return acquireW4HistoryInput(w4Scope,records,scenario,io,false);}
+async function acquireW4AuthorHistoryInput(w4Scope,records,io){return acquireW4HistoryInput(w4Scope,records,"WHEEL_ADMISSION",io,true);}
+async function acquireW4HistoryInput(w4Scope,records,scenario,io,author){
  const H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),hash=x=>digest(C(x));
  reconcileW4ArtifactComponents(w4Scope,records);
  const tr=records.find(x=>x.observation.scenario===scenario),g=w4Scope.executable,start=io.now(),pin=C([w4Scope,records]),readToken=io.readToken(),executionToken=io.executionToken();
- if(!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(scenario)||!tr||!Number.isSafeInteger(start)||start<0||typeof readToken!=="string"||!readToken||typeof executionToken!=="string"||!executionToken)throw Error("OBSERVER_W4_HISTORY_INPUT_SCOPE");
+ const tag=author?"WORKSPACE_W4_AUTHOR_HISTORY_INPUT":"WORKSPACE_W4_QUEUE_HISTORY_INPUT";
+ if(!(author?scenario==="WHEEL_ADMISSION":["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(scenario))||!tr||!Number.isSafeInteger(start)||start<0||typeof readToken!=="string"||!readToken||typeof executionToken!=="string"||!executionToken)throw Error("OBSERVER_W4_HISTORY_INPUT_SCOPE");
  const current=()=>io.current()===true&&io.readToken()===readToken&&io.executionToken()===executionToken&&C([w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  if(!current())throw Error("OBSERVER_W4_HISTORY_INPUT_REVOKED");
  const proof=await remotePreflight(g,{...io,current}),challenge=crypto.randomBytes(32).toString("hex"),sent=io.now(),expected=tr.observation.component.stateSha256;
  if(!current()||sent-start>=120000)throw Error("OBSERVER_W4_HISTORY_INPUT_CHANGED");
- const r=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",executionToken,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW4QueueHistoryInput",parameters:[scenario,challenge,expected],devMode:false},120000-(sent-start)),received=io.now(),result=r?.response?.result,o=result?.observation;
- if(!current()||r?.done!==true||r.error||!keys(result,"status,scenario,sourceWrites,gatePassed,releaseAuthorized,observation")||result.status!=="WORKSPACE_W4_QUEUE_HISTORY_INPUT_COMPONENT"||result.scenario!==scenario||result.sourceWrites!==0||result.gatePassed!==false||result.releaseAuthorized!==false||!keys(o,"schema,kind,scenario,writerId,principalSha256,challenge,bootstrapPin,cursorSha256,stateSha256,state,journalFolderId,myDriveId,startedAt,observedAt,sourceWrites,gatePassed,releaseAuthorized,seal")||o.schema!==1||o.kind!=="WORKSPACE_W4_QUEUE_HISTORY_INPUT_V1"||o.scenario!==scenario||o.writerId!==g.scriptId||o.principalSha256!==w4Scope.principalSha256||o.challenge!==challenge||o.bootstrapPin!==w4Scope.bootstrapPin||o.cursorSha256!==w4Scope.cursorSha256||o.stateSha256!==expected||!o.state||C(o.state).length>48000||hash(o.state)!==expected||![o.journalFolderId,o.myDriveId].every(id)||o.myDriveId===o.journalFolderId||![o.startedAt,o.observedAt,received].every(Number.isSafeInteger)||o.startedAt<sent||o.observedAt<o.startedAt||received<o.observedAt||o.sourceWrites!==0||o.gatePassed!==false||o.releaseAuthorized!==false||!H(o.seal))throw Error("OBSERVER_W4_HISTORY_INPUT_READBACK");
+ const r=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",executionToken,io.fetch,262144,"POST",{function:author?"novelV6WorkspaceOwnerW4AuthorHistoryInput":"novelV6WorkspaceOwnerW4QueueHistoryInput",parameters:[scenario,challenge,expected],devMode:false},120000-(sent-start)),received=io.now(),result=r?.response?.result,o=result?.observation;
+ if(!current()||r?.done!==true||r.error||!keys(result,"status,scenario,sourceWrites,gatePassed,releaseAuthorized,observation")||result.status!==tag+"_COMPONENT"||result.scenario!==scenario||result.sourceWrites!==0||result.gatePassed!==false||result.releaseAuthorized!==false||!keys(o,"schema,kind,scenario,writerId,principalSha256,challenge,bootstrapPin,cursorSha256,stateSha256,state,journalFolderId,myDriveId,startedAt,observedAt,sourceWrites,gatePassed,releaseAuthorized,seal")||o.schema!==1||o.kind!==tag+"_V1"||o.scenario!==scenario||o.writerId!==g.scriptId||o.principalSha256!==w4Scope.principalSha256||o.challenge!==challenge||o.bootstrapPin!==w4Scope.bootstrapPin||o.cursorSha256!==w4Scope.cursorSha256||o.stateSha256!==expected||!o.state||C(o.state).length>48000||hash(o.state)!==expected||![o.journalFolderId,o.myDriveId].every(id)||o.myDriveId===o.journalFolderId||![o.startedAt,o.observedAt,received].every(Number.isSafeInteger)||o.startedAt<sent||o.observedAt<o.startedAt||received<o.observedAt||o.sourceWrites!==0||o.gatePassed!==false||o.releaseAuthorized!==false||!H(o.seal))throw Error("OBSERVER_W4_HISTORY_INPUT_READBACK");
  const {seal,...body}=o;if(hash(body)!==seal)throw Error("OBSERVER_W4_HISTORY_INPUT_SEAL");
  const after=await remotePreflight(g,{...io,current}),end=io.now();
  if(!current()||C(proof)!==C(after)||end<received)throw Error("OBSERVER_W4_HISTORY_INPUT_CHANGED");
- const b={schema:1,kind:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_SCOPE_V1",ownerApproved:true,w4ScopeSeal:w4Scope.seal,transportSeal:tr.seal,scenario,state:o.state,journalFolderId:o.journalFolderId,myDriveId:o.myDriveId},scope={...b,seal:hash(b)};
- w4QueueHistoryInput(scope,w4Scope,records);
+ const b={schema:1,kind:author?"WORKSPACE_OWNER_W4_AUTHOR_HISTORY_SCOPE_V1":"WORKSPACE_OWNER_W4_QUEUE_HISTORY_SCOPE_V1",ownerApproved:true,w4ScopeSeal:w4Scope.seal,transportSeal:tr.seal,scenario,state:o.state,journalFolderId:o.journalFolderId,myDriveId:o.myDriveId},scope={...b,seal:hash(b)};
+ (author?w4AuthorHistoryInput:w4QueueHistoryInput)(scope,w4Scope,records);
  const receipt={schema:1,kind:"WORKSPACE_OWNER_W4_HISTORY_INPUT_TRANSPORT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:tr.seal,source:proof,startedAt:start,sentAt:sent,receivedAt:received,observedAt:end,inputObservationSeal:seal,stateSha256:expected,gatePassed:false,releaseAuthorized:false};
  return {scope,receipt:{...receipt,seal:hash(receipt)}};
 }
 
-async function observeW4QueueHistory(scope,w4Scope,records,io){
- const v=w4QueueHistoryInput(scope,w4Scope,records),start=io.now(),pin=C([scope,w4Scope,records]),token=io.token(),writer=w4Scope.executable.scriptId,current=()=>io.current()===true&&io.token()===token&&C([scope,w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000;
- const check=()=>{if(!current())throw Error("OBSERVER_W4_QUEUE_HISTORY_REVOKED");};check();
- if(typeof token!=="string"||!token)throw Error("OBSERVER_W4_QUEUE_HISTORY_TOKEN");
+function createW4PrivateJournalReader(scope,writer,io,current,maxObjects){
+ const token=io.token(),check=()=>{if(!current()||io.token()!==token)throw Error("OBSERVER_W4_HISTORY_REVOKED");};
  const observed=new Map(),raw=new Map(),storage={get:k=>{check();if(!raw.has(k))throw Error("OBSERVER_W4_QUEUE_HISTORY_UNOBSERVED");return raw.get(k);}};
  const transport={now:io.now,current,token:io.token,fetch:io.fetch};
  async function read(ref){
-  check();if(raw.has(ref.id))return JSON.parse(raw.get(ref.id));
-  if(observed.size>=26)throw Error("OBSERVER_W4_QUEUE_HISTORY_LIMIT");
+  check();if(!id(ref?.id)||!sha256(ref.sha256)||!["v6_workspace_decision_queue","v6_workspace_dispatch_preview","v6_workspace_author_writer"].includes(ref.storageScope)||[scope.myDriveId,scope.journalFolderId].includes(ref.id))throw Error("OBSERVER_W4_HISTORY_OBJECT_REF");
+  if(raw.has(ref.id)){if(C(observed.get(ref.id).ref)!==C(ref))throw Error("OBSERVER_W4_HISTORY_REF_COLLISION");return JSON.parse(raw.get(ref.id));}
+  if(observed.size>=maxObjects)throw Error("OBSERVER_W4_QUEUE_HISTORY_LIMIT");
   const u=new URL("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(ref.id));u.searchParams.set("fields","id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload),appProperties");u.searchParams.set("supportsAllDrives","true");
   const m=await remoteRead(u.toString(),token,io.fetch,262144);check();
   const exact=x=>x?.id===ref.id&&x.name==="NOVEL_V5_PRIVATE_CHECKPOINT"&&x.mimeType==="application/json"&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&C(x.parents)===C([scope.journalFolderId])&&x.appProperties?.novelV5Writer===writer&&x.appProperties?.novelV5Scope===ref.storageScope&&x.capabilities?.canDownload===true;
@@ -686,6 +688,21 @@ async function observeW4QueueHistory(scope,w4Scope,records,io){
   const value=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(x.bytes));if(digest(value)!==ref.sha256)throw Error("OBSERVER_W4_QUEUE_HISTORY_BYTES");
   const body=JSON.parse(value);raw.set(ref.id,value);observed.set(ref.id,{ref,spec,x});return body;
  }
+
+ async function finish(){
+ for(const {spec,x} of observed.values()){const y=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});if(C(x.after)!==C(y.before)||x.ancestrySha256!==y.ancestrySha256)throw Error("OBSERVER_W4_QUEUE_HISTORY_DRIFT");}
+ check();
+ const artifacts=[...observed.values()].map(({ref,spec,x})=>({id:ref.id,sha256:ref.sha256,version:spec.version,metadataSha256:digest(C(x.before)),ancestrySha256:x.ancestrySha256})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ return artifacts;
+ }
+ return {read,storage,finish};
+}
+
+async function observeW4QueueHistory(scope,w4Scope,records,io){
+ const v=w4QueueHistoryInput(scope,w4Scope,records),start=io.now(),pin=C([scope,w4Scope,records]),token=io.token(),writer=w4Scope.executable.scriptId,current=()=>io.current()===true&&io.token()===token&&C([scope,w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000;
+ const check=()=>{if(!current())throw Error("OBSERVER_W4_QUEUE_HISTORY_REVOKED");};check();
+ if(typeof token!=="string"||!token)throw Error("OBSERVER_W4_QUEUE_HISTORY_TOKEN");
+ const journal=createW4PrivateJournalReader(scope,writer,io,current,26),{read,storage}=journal;
  // The immutable manifests themselves select the historical row shard.
  // Do not accept a caller-provided list of shard IDs or scan other objects.
  for(const ref of [...v.refs.values()]){
@@ -698,12 +715,56 @@ async function observeW4QueueHistory(scope,w4Scope,records,io){
  if(summary.status!=="WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED"||summary.completed!==8||scope.scenario==="UNIFIED_LITERAL_PREVIEW"&&summary.previewCompleted!==5||observedHash!==v.tr.observation.component.observationSha256)throw Error("OBSERVER_W4_QUEUE_HISTORY_RECONSTRUCTION");
  // No atomic snapshot claim: re-read metadata/ancestry after the complete
  // set, with the same sealed local scope and same private owner identity.
- for(const {spec,x} of observed.values()){const y=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});if(C(x.after)!==C(y.before)||x.ancestrySha256!==y.ancestrySha256)throw Error("OBSERVER_W4_QUEUE_HISTORY_DRIFT");}
- check();
- const artifacts=[...observed.values()].map(({ref,spec,x})=>({id:ref.id,sha256:ref.sha256,version:spec.version,metadataSha256:digest(C(x.before)),ancestrySha256:x.ancestrySha256})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ const artifacts=await journal.finish();
  const objectsSha256=digest(C(artifacts)),matched=records.filter(r=>["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(r.observation.scenario)&&r.observation.component.stateSha256===v.tr.observation.component.stateSha256&&r.observation.component.observationSha256===observedHash&&(r.observation.scenario!=="UNIFIED_LITERAL_PREVIEW"||summary.previewCompleted===5)).map(r=>({scenario:r.observation.scenario,terminalComponentSeal:r.observation.component.seal,transportSeal:r.seal})).sort((a,b)=>a.scenario<b.scenario?-1:a.scenario>b.scenario?1:0);
  const evidenceArtifacts=matched.map(m=>({kind:m.scenario==="UNIFIED_LITERAL_QUEUE"?"W4_QUEUE_PROVIDER_JOURNAL":"W4_PREVIEW_PROVIDER_JOURNAL",sha256:digest(C(["W4_PROVIDER_JOURNAL_V1",m.scenario,m.terminalComponentSeal,v.tr.observation.component.stateSha256,observedHash,objectsSha256]))}));
  const body={schema:1,kind:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:v.tr.seal,scenario:scope.scenario,stateSha256:v.tr.observation.component.stateSha256,observationSha256:observedHash,terminalComponentSeal:v.tr.observation.component.seal,objects:artifacts.length,objectsSha256,matched,evidenceArtifacts,completed:summary.completed,previewCompleted:summary.previewCompleted,startedAt:start,observedAt:io.now(),providerJournalReconstructed:true,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+
+// The author state includes the fixed synthetic context in the original
+// terminal commitment. No caller-supplied archive IDs, property names or
+// arbitrary paths are used. Rebuild admission/actor and transaction phases
+// from the two immutable provider checkpoint heads using shared GAS logic.
+const w4AuthorHistoryCore=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_sync_core.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"workspace_fixture.js"),"utf8")+"\n({history:v6WorkspaceW4AuthorHistory,admission:v6WorkspaceW4AuthorAdmissionObservation,finalPin:v6WorkspaceW4FinalReviewPin,texts:v6WorkspaceFixtureTexts,test:testV6WorkspaceW4AuthorHistory});");
+function w4AuthorHistoryInput(scope,w4Scope,records){
+ const {seal,...b}=scope||{},keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),H=sha256,hash=x=>digest(C(x)),v=b.state,ct=v?.context,root=ct?.root,sp=ct?.spec,bind=ct?.binding,initial=ct?.initial,g=w4Scope.executable;
+ reconcileW4ArtifactComponents(w4Scope,records);
+ const tr=records.find(x=>x.observation.scenario==="WHEEL_ADMISSION"),suffix=bind?.ref?.match(/^validation\/novel-v6-workspace-(w4a-[a-z0-9-]{1,40})$/)?.[1];
+ if(!keys(b,"schema,kind,ownerApproved,w4ScopeSeal,transportSeal,scenario,state,journalFolderId,myDriveId")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_W4_AUTHOR_HISTORY_SCOPE_V1"||b.ownerApproved!==true||b.w4ScopeSeal!==w4Scope.seal||!tr||tr.seal!==b.transportSeal||b.scenario!=="WHEEL_ADMISSION"||!H(seal)||hash(b)!==seal||!keys(v,"progress,review,wheel,setupSha256,inventorySha256,context,author,queue")||C(v).length>48000||hash(v)!==tr.observation.component.stateSha256||![v.setupSha256,v.inventorySha256].every(H)||!keys(ct,"binding,spec,root,initial,baseCommit,wheelPin,journalFolderId")||!keys(root,"myDriveId,workspaceId,writeRootId")||!keys(sp,"path,profile,mime")||!suffix||sp.path!=="小說/測試/V6-fixture-"+suffix+".txt"||sp.profile!=="DOC_TEXT_V1"||sp.mime!=="text/plain"||bind.repository!=="Secileya/Novel"||bind.writerId!==g.scriptId||bind.rootId!==root.workspaceId||bind.mode!=="ISOLATED_VALIDATION_ONLY"||bind.productionTarget!==false||!H(bind.fixtureSeal)||!initial||!id(initial.documentId)||!id(initial.parentId)||!/^\d{1,40}$/.test(initial.initialVersion||"")||!H(initial.initialSha256)||!H(ct.wheelPin)||! /^[a-f0-9]{40}$/.test(ct.baseCommit)||![root.myDriveId,root.workspaceId,root.writeRootId,b.journalFolderId,initial.documentId].every(id)||new Set([root.myDriveId,root.workspaceId,root.writeRootId,b.journalFolderId,initial.documentId]).size!==5||root.myDriveId!==b.myDriveId||ct.journalFolderId!==b.journalFolderId||!v.wheel||v.wheel.pin!==ct.wheelPin||v.wheel.lease)throw Error("OBSERVER_W4_AUTHOR_HISTORY_SCOPE");
+ const pin=w4AuthorHistoryCore.finalPin(S,digest,v.progress,bind,sp,initial,ct.baseCommit,ct.wheelPin),r=v.review,lanes=["AUTHOR","ADMISSION","METADATA","DISCOVERY","READING","FOLDER","EXCEPTION"];
+ if(!pin||!keys(r,"schema,pin,completed,seal")||r.schema!==1||r.pin!==pin||!Array.isArray(r.completed)||r.completed.length!==lanes.length||new Set(r.completed).size!==lanes.length||lanes.some(x=>!r.completed.includes(x))||r.seal!==hash({schema:1,pin,completed:r.completed}))throw Error("OBSERVER_W4_AUTHOR_HISTORY_FINAL");
+ const blocked=new Set([root.myDriveId,root.workspaceId,root.writeRootId,b.journalFolderId,initial.documentId,initial.parentId]),ref=(p,storageScope)=>{if(!keys(p,"id,sha256")||!id(p.id)||!H(p.sha256)||blocked.has(p.id))throw Error("OBSERVER_W4_AUTHOR_HISTORY_REF");return {...p,storageScope};};
+ const A="v6_workspace_author_writer",Q="v6_workspace_decision_queue",rowKey=hash(["PATH",sp.path,null,null]),ns="v6_w4a_"+hash(["W4A_LITERAL_V1",bind,sp,root,initial,ct.baseCommit])+"_author",qn=ns.slice(0,-6)+"queue",author=ref(v.author,A),queue=ref(v.queue,Q);
+ if(author.id===queue.id)throw Error("OBSERVER_W4_AUTHOR_HISTORY_REF_COLLISION");
+ return {tr,v,ct,A,Q,rowKey,ns,qn,author,queue,ref};
+}
+async function observeW4AuthorHistory(scope,w4Scope,records,io){
+ const v=w4AuthorHistoryInput(scope,w4Scope,records),start=io.now(),pin=C([scope,w4Scope,records]),token=io.token(),current=()=>io.current()===true&&io.token()===token&&C([scope,w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000;
+ if(!current()||typeof token!=="string"||!token)throw Error("OBSERVER_W4_AUTHOR_HISTORY_REVOKED");
+ const journal=createW4PrivateJournalReader(scope,w4Scope.executable.scriptId,io,current,19),{read,storage}=journal;
+ // The author manifest has exactly 16 immutable shards. Read all of this
+ // fixed synthetic transaction journal (no unrelated provider objects);
+ // the final queue requires only the one row shard. Maximum 19 objects.
+ const am=await read(v.author),qm=await read(v.queue);
+ if(am?.schema!==1||am.scope!==v.A||!Array.isArray(am.shards)||am.shards.length!==16||qm?.schema!==1||qm.scope!==v.Q||!Array.isArray(qm.shards)||qm.shards.length!==16)throw Error("OBSERVER_W4_AUTHOR_HISTORY_MANIFEST");
+ for(const ref of am.shards)await read(v.ref(ref,v.A));
+ await read(v.ref(qm.shards[w4QueueHistoryCore.bucket(v.rowKey)],v.Q));
+ const deny=()=>{throw Error("OBSERVER_W4_AUTHOR_HISTORY_WRITE_DENIED");},head=k=>{if(!current())throw Error("OBSERVER_W4_AUTHOR_HISTORY_REVOKED");if(k===v.ns)return v.v.author;if(k===v.qn)return v.v.queue;throw Error("OBSERVER_W4_AUTHOR_HISTORY_NAMESPACE");},store={...storage,digest,head,lock:fn=>{if(!current())throw Error("OBSERVER_W4_AUTHOR_HISTORY_REVOKED");return fn();},put:deny,setHead:deny},allowed=new Set(w4AuthorHistoryCore.texts().map(digest)),chain=w4AuthorHistoryCore.history(S,{...v.ct,progress:v.v.progress,storage:store,digest,current,allowedDigest:x=>allowed.has(x)}),q=S.build({...store,head:k=>k===v.Q?head(v.qn):deny()},v.Q).loadKeys([v.rowKey]),observation=w4AuthorHistoryCore.admission(S,chain,q,v.rowKey);
+ if(!observation||digest(C(observation))!==v.tr.observation.component.observationSha256||!chain.stable()||!current())throw Error("OBSERVER_W4_AUTHOR_HISTORY_RECONSTRUCTION");
+ const objects=await journal.finish(),objectsSha256=digest(C(objects)),stateSha256=v.tr.observation.component.stateSha256,observationSha256=v.tr.observation.component.observationSha256,terminalComponentSeal=v.tr.observation.component.seal,artifact={kind:"W4_AUTHOR_ADMISSION_JOURNAL",sha256:digest(C(["W4_AUTHOR_ADMISSION_JOURNAL_V1",terminalComponentSeal,stateSha256,observationSha256,objectsSha256]))};
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_AUTHOR_HISTORY_COMPONENT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:v.tr.seal,scenario:"WHEEL_ADMISSION",stateSha256,observationSha256,terminalComponentSeal,objects:objects.length,objectsSha256,artifact,admissions:3,actorReceipts:2,operations:3,phaseReceipts:12,startedAt:start,observedAt:io.now(),providerJournalReconstructed:true,gitHistoricalBytesVerified:false,nativeArchiveContentVerified:false,fullProviderHistoryVerified:false,atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+function compareW4AuthorJournalArtifact(scope,records,component,receiptArtifacts){
+ const terminal=compareW4TerminalReceiptArtifacts(scope,records,receiptArtifacts),kind="W4_AUTHOR_ADMISSION_JOURNAL",tr=records.find(r=>r.observation.scenario==="WHEEL_ADMISSION"),found=receiptArtifacts.find(x=>x.kind===kind);let expected=null;
+ if(component!==null){
+  const {seal,...b}=component,c=tr?.observation.component;
+  if(!tr||b.schema!==1||b.kind!=="WORKSPACE_OWNER_W4_AUTHOR_HISTORY_COMPONENT_V1"||b.w4ScopeSeal!==scope.seal||b.transportSeal!==tr.seal||b.scenario!=="WHEEL_ADMISSION"||b.stateSha256!==c.stateSha256||b.observationSha256!==c.observationSha256||b.terminalComponentSeal!==c.seal||![seal,b.scopeSeal,b.objectsSha256].every(sha256)||digest(C(b))!==seal||!Number.isSafeInteger(b.objects)||b.objects<3||b.objects>19||b.admissions!==3||b.actorReceipts!==2||b.operations!==3||b.phaseReceipts!==12||!Number.isSafeInteger(b.startedAt)||!Number.isSafeInteger(b.observedAt)||b.startedAt<0||b.observedAt<b.startedAt||b.observedAt-b.startedAt>3600000||b.providerJournalReconstructed!==true||[b.gitHistoricalBytesVerified,b.nativeArchiveContentVerified,b.fullProviderHistoryVerified,b.atomicSnapshotVerified,b.independentGateInspectionVerified,b.phaseAuthorityVerified,b.gatePassed,b.releaseAuthorized].some(x=>x!==false))throw Error("OBSERVER_W4_AUTHOR_HISTORY_COMPONENT");
+  expected={kind,sha256:digest(C(["W4_AUTHOR_ADMISSION_JOURNAL_V1",b.terminalComponentSeal,b.stateSha256,b.observationSha256,b.objectsSha256]))};
+  if(C(expected)!==C(b.artifact))throw Error("OBSERVER_W4_AUTHOR_HISTORY_COMPONENT");
+ }
+ const body={schema:1,kind:"WORKSPACE_W4_AUTHOR_JOURNAL_RECEIPT_CONTRACT_V1",terminalContractSeal:terminal.seal,componentSeal:component?.seal??null,expected,receiptPresent:!!found,artifactMatches:!!expected&&!!found&&C(expected)===C(found),terminalSubsetMatches:terminal.terminalSubsetMatches,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 
@@ -749,7 +810,7 @@ async function collectW4ArtifactComponents(scope,io){
 
 async function w4ArtifactTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}};
- const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages,history:v6WorkspaceW4QueueHistoryInputProbe});");
+ const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages,history:v6WorkspaceW4QueueHistoryInputProbe,authorHistory:v6WorkspaceW4AuthorHistoryInputProbe});");
  const kinds=Object.keys(W4_ARTIFACT_TERMINALS),stages=core.stages().map(x=>x[0]),H="a".repeat(64),P="b".repeat(64),cursor={schema:1,pin:H,next:stages.length,completed:stages};
  const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),b={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]},g={...b,seal:digest(C(b))},sb={schema:1,kind:"WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_V1",ownerApproved:true,executable:g,principalSha256:P,bootstrapPin:H,cursorSha256:digest(C(cursor)),scenarios:kinds},scope={...sb,seal:digest(C(sb))};
  let mode="",now=1000,live=true,gets=0,posts=0;const challenges=new Set();
@@ -854,6 +915,42 @@ async function w4ArtifactTests(){
 
 
 
+
+
+ // Build the actual author journal using the existing GAS fixture and real
+ // SHA256. Node only receives synthetic provider bytes, never a prebuilt
+ // success proof. All four author terminals share the same exact state.
+ let af;w4AuthorHistoryCore.test(S,x=>{af=x;},digest,"script");
+ const authorKinds=["AUTHOR_HISTORY_CREATE","AUTHOR_HISTORY_D2G","AUTHOR_HISTORY_G2D","WHEEL_ADMISSION"],ar=both.map(r=>{
+  if(!authorKinds.includes(r.observation.scenario))return r;
+  const {seal:ac,...ab}=r.observation.component,c={...ab,stateSha256:hash(af.state),...(r.observation.scenario==="WHEEL_ADMISSION"?{observationSha256:hash(af.observation)}:{})},{seal:ao,...aob}=r.observation,o={...aob,component:{...c,seal:hash(c)}};return reseal(r,{observation:{...o,seal:hash(o)}});
+ }),atr=ar.find(r=>r.observation.scenario==="WHEEL_ADMISSION"),asb={schema:1,kind:"WORKSPACE_OWNER_W4_AUTHOR_HISTORY_SCOPE_V1",ownerApproved:true,w4ScopeSeal:scope.seal,transportSeal:atr.seal,scenario:"WHEEL_ADMISSION",state:af.state,journalFolderId:"journal",myDriveId:"root"},ascope={...asb,seal:hash(asb)};
+ let amedia=0,agets=0,amode="",amet=new Map(),aobj=new Map(af.objects.map(x=>[x.id,x]));
+ const aio={now:()=>1000,current:()=>true,token:()=>"reader",fetch:async(u,o)=>{
+  agets++;const z=new URL(u),[,,,,k,sub]=z.pathname.split("/");if(z.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("author fixture scope");
+  if(sub==="permissions")return new Response(JSON.stringify({permissions:[{type:"user",role:amode==="acl"&&k==="journal"?"writer":"owner"}]}));
+  if(k==="root"||k==="journal")return new Response(JSON.stringify({id:k,name:k,mimeType:"application/vnd.google-apps.folder",version:"1",...(k==="journal"?{parents:["root"]}:{}),...owner}));
+  const x=aobj.get(k);if(!x)throw Error("unknown author object");
+  if(z.searchParams.get("alt")==="media"){amedia++;return new Response(amode==="bytes"&&amedia===1?Buffer.alloc(Buffer.byteLength(x.raw)):x.raw);}
+  const n=(amet.get(k)||0)+1;amet.set(k,n);return new Response(JSON.stringify({id:k,name:"NOVEL_V5_PRIVATE_CHECKPOINT",mimeType:"application/json",version:amode==="drift"&&n>3?"2":"1",size:String(Buffer.byteLength(x.raw)),parents:["journal"],capabilities:{canDownload:true},appProperties:{novelV5Writer:"script",novelV5Scope:amode==="tag"?"foreign":x.scope},...owner}));
+ }};
+ const ahist=(s=ascope)=>{amedia=agets=0;amet.clear();return observeW4AuthorHistory(s,scope,ar,aio);};
+ const ap=await ahist();ok("actual author journal REST reconstruction verifies twelve phases three admissions and two actor receipts with one final queue shard",ap.objects===19&&amedia===19&&ap.phaseReceipts===12&&ap.admissions===3&&ap.actorReceipts===2&&ap.observationSha256===hash(af.observation)&&!ap.gitHistoricalBytesVerified&&!ap.nativeArchiveContentVerified&&!ap.gatePassed);
+ for(const m of ["bytes","acl","tag","drift"]){amode=m;ok("author journal rejects "+m,await fail(ahist));}amode="";
+ ok("foreign private input fails before author REST",await fail(()=>ahist({...ascope,myDriveId:"other"}))&&agets===0);
+ const all=reconstructW4TerminalArtifacts(scope,ar).artifacts.concat(ap.artifact),ac=compareW4AuthorJournalArtifact(scope,ar,ap,all);
+ ok("author journal commitment matches exact actual receipt artifact, no phase authority",ac.artifactMatches&&ac.terminalSubsetMatches&&!ac.gatePassed&&!ac.phaseAuthorityVerified);
+ ok("receipt alone or incorrect author journal digest cannot pass",!compareW4AuthorJournalArtifact(scope,ar,null,all).artifactMatches&&!compareW4AuthorJournalArtifact(scope,ar,ap,all.map(a=>a.kind===ap.artifact.kind?{...a,sha256:H}:a)).artifactMatches);
+ let apRpc=0,arpMode="";
+ const arpc={...io,fetch:async(u,o)=>{
+  if(o.method!=="POST")return io.fetch(u,o);apRpc++;const z=new URL(u),q=JSON.parse(o.body),[k,ch,expected]=q.parameters;
+  if(z.pathname!=="/v1/scripts/deployment:run"||q.function!=="novelV6WorkspaceOwnerW4AuthorHistoryInput"||q.devMode!==false||k!=="WHEEL_ADMISSION"||expected!==hash(af.state)||o.headers.Authorization!=="Bearer execution")throw Error("author input fixture");
+  if(arpMode==="lost")throw Error("lost");const r=core.authorHistory(S,{now:()=>now,current:()=>live,pin:()=>H,cursor:()=>cursor,writer:()=>"script",principal:()=>P,digest,inspect:()=>({status:"WORKSPACE_W4_HISTORY_INPUT_OBSERVED",state:af.state,stateSha256:hash(af.state),journalFolderId:"journal",myDriveId:"root",sourceWrites:0,gatePassed:false,releaseAuthorized:false,productionWritesAuthorized:false})},k,arpMode==="challenge"?H:ch,expected);
+  return new Response(JSON.stringify({done:true,response:{result:r}}));
+ }};
+ const aacquire=()=>{gets=0;now=1000;live=true;return acquireW4AuthorHistoryInput(scope,ar,arpc);};
+ const ai=await aacquire();ok("fixed author RPC derives independently committed synthetic scope",C(ai.scope)===C(ascope)&&apRpc===1&&gets===6);
+ arpMode="challenge";ok("author RPC challenge mismatch denied",await fail(aacquire));arpMode="lost";ok("lost author RPC is not retried",await fail(aacquire)&&apRpc===3);arpMode="";
 
  const recorded=[];gets=0;now=1000;live=true;const batch=await collectW4ArtifactComponents(scope,{...io,record:(k,r)=>{recorded.push(k);r.observation=null;}});
  ok("live batch runs exact scopes and emits private copies",C(recorded)===C(kinds)&&batch.implementedCoverageComplete&&batch.gatePassed===false);
@@ -2179,6 +2276,7 @@ async function observePhaseReceiptWithHistory(scope,review,io){
  const check=()=>{if(!current())throw Error("OBSERVER_PHASE_HISTORY_REVOKED");};check();
  const journal=[],record=async(name,value)=>{check();const copy=JSON.parse(C(value));await io.record(name,copy);check();journal.push({name,sha256:digest(C(value))});};
  const script={now:io.now,current,readToken:()=>readToken,executionToken:()=>executionToken,fetch:io.scriptFetch},drive={now:io.now,current,token:()=>driveToken,fetch:io.driveFetch},w4Transport=io.reviewRows.filter(x=>x.name.startsWith("W4_")&&x.name!=="W4_SET"&&x.value.status!=="COMPONENT_HOLD").map(x=>x.value),components=[],covered=new Set(),holds=[];
+ const includeAuthor=io.includeAuthorHistory===true;let authorComponent=null;
  const opening=await observeReleaseIndexCommitment(e.scope.executable,e.scope.principalSha256,script);await record("HISTORY_INDEX_OPEN",opening);
  const expected=scope.index===null?null:digest(C(scope.index)),matched=opening.observation.indexPresent===(scope.index!==null)&&opening.observation.indexSha256===expected;
  if(scope.index!==null&&matched){
@@ -2191,6 +2289,11 @@ async function observePhaseReceiptWithHistory(scope,review,io){
    const component=await observeW4QueueHistory(input.scope,review.w4Scope,w4Transport,drive);
    await record("HISTORY_COMPONENT_"+scenario,component);components.push(component);for(const m of component.matched)covered.add(m.scenario);
   }
+  if(includeAuthor&&w4Transport.some(x=>x.observation.scenario==="WHEEL_ADMISSION")){
+   const input=await acquireW4AuthorHistoryInput(review.w4Scope,w4Transport,script);check();
+   if(input.scope.myDriveId!==review.rootScope.myDriveId||[scope.receiptFolderId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId].includes(input.scope.journalFolderId)||[review.rootScope.workspaceId,review.rootScope.writeRootId].includes(input.scope.state.context.root.workspaceId)||[review.rootScope.workspaceId,review.rootScope.writeRootId].includes(input.scope.state.context.root.writeRootId))throw Error("OBSERVER_W4_AUTHOR_HISTORY_ROOT");
+   await record("HISTORY_INPUT_WHEEL_ADMISSION",input);authorComponent=await observeW4AuthorHistory(input.scope,review.w4Scope,w4Transport,drive);await record("HISTORY_COMPONENT_WHEEL_ADMISSION",authorComponent);
+  }
  }else holds.push("W4_HISTORY_INDEX_ABSENT_OR_MISMATCH");
  const phaseRows=new Map(),phase=await observePhaseReceiptComponents(scope,review,{...io,current,record:async(name,value)=>{phaseRows.set(name,JSON.parse(C(value)));await record("PHASE_"+name,value);}});
  const w4=phaseRows.get("W4_ISOLATED_CLOUD"),opening2=phaseRows.get("INDEX_OPEN"),closing=phaseRows.get("INDEX_CLOSE");
@@ -2199,8 +2302,11 @@ async function observePhaseReceiptWithHistory(scope,review,io){
  const contract=w4?.receiptBytesVerified===true?compareW4ProviderJournalArtifacts(review.w4Scope,w4Transport,components,w4.artifacts):null;
  if(contract)await record("W4_PROVIDER_JOURNAL_CONTRACT",contract);
  if(!contract?.providerJournalSubsetMatches)holds.push("W4_PROVIDER_JOURNAL_SUBSET_INCOMPLETE_OR_MISMATCH");
+ const authorContract=includeAuthor&&w4?.receiptBytesVerified===true?compareW4AuthorJournalArtifact(review.w4Scope,w4Transport,authorComponent,w4.artifacts):null;
+ if(authorContract)await record("W4_AUTHOR_JOURNAL_CONTRACT",authorContract);
+ if(includeAuthor&&!authorContract?.artifactMatches)holds.push("W4_AUTHOR_JOURNAL_SUBSET_INCOMPLETE_OR_MISMATCH");
  if(!phase.receiptBytesVerified)holds.push("W4_HISTORY_RECEIPT_READBACK_REQUIRED");
- const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:audit.resultSeal,phase:scope.phase,phaseReviewSeal:phase.seal,phaseReview:phase,historyIndexStable:indexStable,historyComponents:components.map(x=>({seal:x.seal,scenario:x.scenario,matched:x.matched.map(m=>m.scenario),objects:x.objects})),historyContract:contract,records:journal,holds:[...new Set([...holds,...phase.holds])],startedAt:start,observedAt:io.now(),providerJournalSubsetObserved:components.length>0,providerJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&contract?.providerJournalSubsetMatches===true,receiptBytesVerified:indexStable&&phase.receiptBytesVerified,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};check();
+ const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:audit.resultSeal,phase:scope.phase,phaseReviewSeal:phase.seal,phaseReview:phase,historyIndexStable:indexStable,historyComponents:components.map(x=>({seal:x.seal,scenario:x.scenario,matched:x.matched.map(m=>m.scenario),objects:x.objects})),historyContract:contract,...(includeAuthor?{authorHistoryComponentSeal:authorComponent?.seal??null,authorHistoryContract:authorContract,authorJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&authorContract?.artifactMatches===true}:{}),records:journal,holds:[...new Set([...holds,...phase.holds])],startedAt:start,observedAt:io.now(),providerJournalSubsetObserved:components.length>0,providerJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&contract?.providerJournalSubsetMatches===true,receiptBytesVerified:indexStable&&phase.receiptBytesVerified,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};check();
  return {...body,seal:digest(C(body))};
 }
 
@@ -2445,7 +2551,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,compareW4ProviderJournalArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyPreservationPlanInput,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,observePhaseReceiptWithHistory,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,compareW4ProviderJournalArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,w4AuthorHistoryInput,acquireW4AuthorHistoryInput,observeW4AuthorHistory,compareW4AuthorJournalArtifact,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyPreservationPlanInput,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,observePhaseReceiptWithHistory,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -2482,9 +2588,9 @@ if(require.main===module)(async()=>{
   if(!j.current(true))throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
   exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,scenario:result.scenario,objects:result.objects,providerJournalReconstructed:true,gatePassed:false,releaseAuthorized:false}));return;
  }
- if(mode==="--observe-phase-receipts"||mode==="--observe-phase-history"){
-  const withHistory=mode==="--observe-phase-history";
-  if(!scopePath||!outPath||extra.length!==2||extra[1]!== (withHistory?"--owner-confirms-private-phase-history":"--owner-confirms-read-only-phase-receipts"))throw Error("OBSERVER_PHASE_RECEIPT_USAGE");
+ if(mode==="--observe-phase-receipts"||mode==="--observe-phase-history"||mode==="--observe-phase-author-history"){
+  const withAuthor=mode==="--observe-phase-author-history",withHistory=mode==="--observe-phase-history"||withAuthor;
+  if(!scopePath||!outPath||extra.length!==2||extra[1]!== (withAuthor?"--owner-confirms-private-phase-author-history":withHistory?"--owner-confirms-private-phase-history":"--owner-confirms-read-only-phase-receipts"))throw Error("OBSERVER_PHASE_RECEIPT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
   if(C(Object.keys(input).sort())!==C(["review","scope"]))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
   phaseReceiptReviewScope(input.scope,input.review);
@@ -2492,9 +2598,9 @@ if(require.main===module)(async()=>{
   if(journal.audit.resultSeal!==input.scope.reviewResultSeal||journal.audit.rpcUncertain!==false)throw Error("OBSERVER_PHASE_REVIEW_JOURNAL");
   fs.mkdirSync(dest,{mode:0o700});
   const lease=ownerReviewLease(input.scope.seal,withHistory?"PHASE_HISTORY":"PHASE_RECEIPTS",input.review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw&&journal.current());
-  const result=await (withHistory?observePhaseReceiptWithHistory:observePhaseReceiptComponents)(input.scope,input.review,{reviewResult:journal.result,reviewRows:journal.rows,now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  const result=await (withHistory?observePhaseReceiptWithHistory:observePhaseReceiptComponents)(input.scope,input.review,{includeAuthorHistory:withAuthor,reviewResult:journal.result,reviewRows:journal.rows,now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
   if(!journal.current(true))throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
-  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:withHistory?"PHASE_HISTORY_REVIEW_SAVED":"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:(withHistory?result.phaseReview:result).receiptComponents.length,indexStable:withHistory?result.historyIndexStable:result.indexStable,providerJournalReceiptSubsetMatches:withHistory?result.providerJournalReceiptSubsetMatches:false,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:withHistory?"PHASE_HISTORY_REVIEW_SAVED":"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:(withHistory?result.phaseReview:result).receiptComponents.length,indexStable:withHistory?result.historyIndexStable:result.indexStable,providerJournalReceiptSubsetMatches:withHistory?result.providerJournalReceiptSubsetMatches:false,authorJournalReceiptSubsetMatches:withAuthor?result.authorJournalReceiptSubsetMatches:false,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-preactivation-review"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-preactivation-review")throw Error("OBSERVER_PREACTIVATION_USAGE");
