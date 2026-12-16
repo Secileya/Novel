@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "作者12/16明確要求一次清除多項實質部署障礙，停止將每個小工具/新增測試視為交付。12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。 下一批直接完成剩餘真實獨立gate/preservation inspector與正式runtime dispatch，優先重用既有W4/W5/W7/legacy觀察及journal；對已知單owner/退休writer不設想額外跨帳號常駐服務；完成必要的C2–C7功能/coverage/CAS/AI閱讀，區分一次paused部署必需的離線阻塞與只能在真實環境完成的W4–W7，無法在當前工具接觸的授權/原件實證集中一次owner驗收，禁止假PASS。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；公開tick仍硬停用，沒有正式資料/停機/權限/部署操作。"
+    "next": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。 下一批應完成獨立 gate/preservation inspector 的實際 provider 接合（含 cutover proof 保存/讀回），正式 runtime dispatch 及 W1–W3 剩餘必要功能；禁止再擴建備份或另造平行驗證器。維持 W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，真實 Google 驗收集中一次 paused 部署，公開 tick 暫停。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
+    "activeStep": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。 下一批應完成獨立 gate/preservation inspector 的實際 provider 接合（含 cutover proof 保存/讀回），正式 runtime dispatch 及 W1–W3 剩餘必要功能；禁止再擴建備份或另造平行驗證器。維持 W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，真實 Google 驗收集中一次 paused 部署，公開 tick 暫停。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者12/16明確要求一次清除多項實質部署障礙，停止將每個小工具/新增測試視為交付。12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。 下一批直接完成剩餘真實獨立gate/preservation inspector與正式runtime dispatch，優先重用既有W4/W5/W7/legacy觀察及journal；對已知單owner/退休writer不設想額外跨帳號常駐服務；完成必要的C2–C7功能/coverage/CAS/AI閱讀，區分一次paused部署必需的離線阻塞與只能在真實環境完成的W4–W7，無法在當前工具接觸的授權/原件實證集中一次owner驗收，禁止假PASS。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；公開tick仍硬停用，沒有正式資料/停機/權限/部署操作。",
+    "activeStep": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。 下一批應完成獨立 gate/preservation inspector 的實際 provider 接合（含 cutover proof 保存/讀回），正式 runtime dispatch 及 W1–W3 剩餘必要功能；禁止再擴建備份或另造平行驗證器。維持 W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，真實 Google 驗收集中一次 paused 部署，公開 tick 暫停。",
+    "next": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。 下一批應完成獨立 gate/preservation inspector 的實際 provider 接合（含 cutover proof 保存/讀回），正式 runtime dispatch 及 W1–W3 剩餘必要功能；禁止再擴建備份或另造平行驗證器。維持 W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，真實 Google 驗收集中一次 paused 部署，公開 tick 暫停。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13271,14 +13271,25 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16",
-        "description": "12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。",
-        "focusedBatchChecks": 9,
-        "localGitChecks": 3,
-        "retirementProviderChecks": 78,
-        "run": 49787442298,
-        "status": "OPERATIONAL_BATCH_AND_CI_FIX_FOCUSED_PASS",
-        "liveVerified": false
+        "source": "fa6935fe984435515656522c17cb4f88db2beb65",
+        "blob": "ab89fd57e3377f2be83c85be922bb93ca01b5506",
+        "status": "OWNER_RETIRED_SOURCE_BACKUP_ROUTING_CONNECTED_NOT_LIVE",
+        "focusedMockChecks": 6,
+        "newNodeRegressionChecks": 5,
+        "ci": {
+          "run": 49789225568,
+          "status": "pending"
+        },
+        "priorCI": {
+          "run": 49787442298,
+          "offline": "success",
+          "familyChain": "in_progress",
+          "indexCatchup": "success"
+        },
+        "productionWrites": 0,
+        "releaseAuthorized": false,
+        "description": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。",
+        "remaining": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。 下一批應完成獨立 gate/preservation inspector 的實際 provider 接合（含 cutover proof 保存/讀回），正式 runtime dispatch 及 W1–W3 剩餘必要功能；禁止再擴建備份或另造平行驗證器。維持 W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，真實 Google 驗收集中一次 paused 部署，公開 tick 暫停。"
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -14878,7 +14889,18 @@
         "status": "TWO_BLOCKER_GROUPS_CANDIDATE_IMPLEMENTED_NOT_LIVE",
         "liveVerified": false
       },
-      "blockerClosureRule": "作者12/16再次明確：一輪應批次解除實際交付阻塞，重用已完成成果；不以增加新工具、反覆強化同一驗證層、增加流程與文件數為進度。只有既定功能或真實安全缺口才施工。部署前程式與驗證工具、paused部署後真實驗收、正式啟用分開。"
+      "blockerClosureRule": "作者12/16再次明確：一輪應批次解除實際交付阻塞，重用已完成成果；不以增加新工具、反覆強化同一驗證層、增加流程與文件數為進度。只有既定功能或真實安全缺口才施工。部署前程式與驗證工具、paused部署後真實驗收、正式啟用分開。",
+      "previousProgress_20261216_predeploymentBatch": {
+        "date": "2026-12-16",
+        "source": "ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16",
+        "description": "12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。",
+        "focusedBatchChecks": 9,
+        "localGitChecks": 3,
+        "retirementProviderChecks": 78,
+        "run": 49787442298,
+        "status": "OPERATIONAL_BATCH_AND_CI_FIX_FOCUSED_PASS",
+        "liveVerified": false
+      }
     }
   }
 }
