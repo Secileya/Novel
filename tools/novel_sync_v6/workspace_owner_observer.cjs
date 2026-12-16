@@ -1,5 +1,5 @@
 "use strict";
-/* Owner-side read-only observation, no cloud writes, no release grant.
+/* Owner-side observation and explicitly authorized W5 native transport, no release grant.
  * The same generator is used by the candidate GAS adapter.
  * Tokens are read from process environment, never arguments or files. */
 const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto"),vm=require("node:vm"),S=require("../novel_sync_v5/checkpoint_store.js");
@@ -2396,12 +2396,17 @@ async function readPublicGitResponse(p,fetcher){
  finally{await reader.cancel().catch(()=>{});}
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));
 }
-async function observeW5PublishedGit(scope,io){
- const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),{seal,...body}=scope||{},p=scope?.plan,d=scope?.manifest,start=io.now();
+function validateW5PublishedGitScope(scope){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),{seal,...body}=scope||{},p=scope?.plan,d=scope?.manifest;
  const planKeys=["baselineHead","candidateHead","candidateTree","kind","manifestSha256","moves","originalTree","referenceEdits","ref","repository","rollbackTree","schema"].sort().join(",");
- if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="kind,manifest,operationSeal,ownerApproved,plan,schema"||!H(seal)||digest(C(body))!==seal||!p||Object.keys(p).sort().join(",")!==planKeys||p.schema!==1||p.kind!=="W5_EXACT_GIT_MIGRATION_V1"||p.repository!=="Secileya/Novel"||p.ref!=="main"||![p.baselineHead,p.candidateHead,p.originalTree,p.candidateTree,p.rollbackTree].every(G)||p.baselineHead===p.candidateHead||p.originalTree!==p.rollbackTree||p.originalTree===p.candidateTree||!H(p.manifestSha256)||!Number.isSafeInteger(p.moves)||p.moves<1||!Number.isSafeInteger(p.referenceEdits)||p.referenceEdits<0||!H(scope.operationSeal)||digest(C(p))!==scope.operationSeal||!d||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_W5_GIT_SCOPE");
+ if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="kind,manifest,operationSeal,ownerApproved,plan,schema"||!H(seal)||digest(C(body))!==seal||!p||Object.keys(p).sort().join(",")!==planKeys||p.schema!==1||p.kind!=="W5_EXACT_GIT_MIGRATION_V1"||p.repository!=="Secileya/Novel"||p.ref!=="main"||![p.baselineHead,p.candidateHead,p.originalTree,p.candidateTree,p.rollbackTree].every(G)||p.baselineHead===p.candidateHead||p.originalTree!==p.rollbackTree||p.originalTree===p.candidateTree||!H(p.manifestSha256)||!Number.isSafeInteger(p.moves)||p.moves<1||!Number.isSafeInteger(p.referenceEdits)||p.referenceEdits<0||!H(scope.operationSeal)||digest(C(p))!==scope.operationSeal||!d)throw Error("OBSERVER_W5_GIT_SCOPE");
  const {seal:ds,...db}=d;
  if(Object.keys(db).sort().join(",")!=="binding,bytes,folderId,grantSeal,kind,objectId,operationSeal,ownerApproved,schema,sha256,version,writerId"||d.schema!==1||d.kind!=="WORKSPACE_W5_PRIVATE_MANIFEST_V1"||d.ownerApproved!==true||![d.writerId,d.folderId,d.objectId].every(id)||d.folderId===d.objectId||![d.binding,d.grantSeal,d.sha256,ds].every(H)||digest(C(db))!==ds||d.operationSeal!==scope.operationSeal||d.sha256!==p.manifestSha256||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!Number.isSafeInteger(d.bytes)||d.bytes<1||d.bytes>4*1024*1024)throw Error("OBSERVER_W5_GIT_MANIFEST_SCOPE");
+ return {seal,p,d,ds};
+}
+async function observeW5PublishedGit(scope,io){
+ const {seal,p,d,ds}=validateW5PublishedGitScope(scope),start=io.now(),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
+ if(!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_W5_GIT_SCOPE");
  const pin=C(scope),token=io.driveToken(),current=()=>io.current()===true&&C(scope)===pin&&io.driveToken()===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const check=()=>{if(!current())throw Error("OBSERVER_W5_GIT_REVOKED");},get=async path=>{check();const q=await w5PublicGitRead(path,io.gitFetch);check();return q;};
  if(typeof token!=="string"||!token||!current())throw Error("OBSERVER_W5_GIT_SCOPE");
@@ -2454,6 +2459,50 @@ async function observeW5PublishedGit(scope,io){
  return {...evidence,seal:digest(C(evidence))};
 }
 
+
+// Bind the existing native sender and independent readback to ONE exact
+// approved operation. A provider response is not a migration receipt.
+// Never resend, clear a project latch, or infer Drive/phase completion.
+function bindW5DispatchReadback(scope,ticket,readback){
+ const {p,d,ds}=validateW5PublishedGitScope(readback),g=scope?.dispatchScope;
+ if(!g||!ticket||g.operationSeal!==readback.operationSeal||ticket.operationSeal!==readback.operationSeal||g.ticketSeal!==ticket.seal||g.writerId!==d.writerId||ticket.writerId!==d.writerId||ticket.grantSeal!==d.grantSeal||ticket.descriptorSeal!==ds||ticket.manifestSha256!==p.manifestSha256||ticket.baselineHead!==p.baselineHead||ticket.candidateHead!==p.candidateHead)throw Error("OBSERVER_W5_DISPATCH_READBACK_BINDING");
+ return readback.operationSeal;
+}
+async function runW5NativeAndReadback(scope,ticket,readback,io){
+ const key=bindW5DispatchReadback(scope,ticket,readback),pin=C([scope,ticket,readback]),current=()=>io.current()===true&&C([scope,ticket,readback])===pin;
+ if(!current())throw Error("OBSERVER_W5_DISPATCH_REVOKED");
+ // The existing sender verifies the entire capsule, live phase permit,
+ // exclusive local journals and exact Git ref CAS. Never retry it here.
+ const attempt=await io.send(key,current);
+ if(!attempt||attempt.operationSeal!==key||attempt.ticketSeal!==ticket.seal||attempt.writerId!==ticket.writerId||attempt.releaseAuthorized!==false||attempt.gatePassed!==false||attempt.independentReadbackRequired!==true||!["PROVIDER_RESPONSE_ONLY","UNKNOWN_OR_NOT_SENT"].includes(attempt.status))throw Error("OBSERVER_W5_DISPATCH_ATTEMPT");
+ await io.record("attempt",attempt);
+ let proof=null;
+ if(current()){
+  try{
+   const q=await io.readback(readback,current);
+   const {p,d,ds}=validateW5PublishedGitScope(readback),{seal,...body}=q||{};
+   if(current()&&q?.kind==="WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1"&&q.scopeSeal===readback.seal&&q.operationSeal===key&&q.manifestDescriptorSeal===ds&&q.manifestSha256===d.sha256&&q.commit===p.candidateHead&&q.tree===p.candidateTree&&q.originalTree===p.originalTree&&q.rollbackTree===p.rollbackTree&&q.parent===p.baselineHead&&q.gitVerified===true&&q.driveVerified===false&&q.gatePassed===false&&q.releaseAuthorized===false&&seal===digest(C(body)))proof=q;
+  }catch(_){/* unknown or drift: retain the attempt and project latch */}
+ }
+ if(proof)await io.record("git-readback",proof);
+ return {status:proof?"W5_GIT_READBACK_VERIFIED_PHASE_SETTLEMENT_REQUIRED":"W5_NATIVE_ATTEMPT_REVIEW_REQUIRED",operationSeal:key,gitVerified:!!proof,driveVerified:false,gatePassed:false,releaseAuthorized:false,projectInterlockRetained:true};
+}
+async function w5DispatchReadbackTests(){
+ const H=x=>x.repeat(64),G=x=>x.repeat(40),seal=b=>({...b,seal:digest(C(b))});
+ const p={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:G("a"),candidateHead:G("b"),originalTree:G("c"),candidateTree:G("d"),rollbackTree:G("c"),manifestSha256:H("e"),moves:1,referenceEdits:0},key=digest(C(p));
+ const d=seal({schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:"writer",folderId:"folder",binding:H("a"),grantSeal:H("b"),operationSeal:key,objectId:"object",version:"1",bytes:1,sha256:p.manifestSha256});
+ const rb=seal({schema:1,kind:"WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1",ownerApproved:true,plan:p,manifest:d,operationSeal:key}),t={seal:H("c"),operationSeal:key,writerId:d.writerId,grantSeal:d.grantSeal,descriptorSeal:d.seal,manifestSha256:p.manifestSha256,baselineHead:p.baselineHead,candidateHead:p.candidateHead},scope={dispatchScope:{operationSeal:key,ticketSeal:t.seal,writerId:t.writerId}};
+ const proof=seal({kind:"WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1",scopeSeal:rb.seal,operationSeal:key,manifestDescriptorSeal:d.seal,manifestSha256:d.sha256,commit:p.candidateHead,tree:p.candidateTree,originalTree:p.originalTree,rollbackTree:p.rollbackTree,parent:p.baselineHead,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false});
+ const checks=[],ok=(n,v)=>{if(!v)throw Error(n);checks.push(n);};
+ let sends=0,reads=0,records=[],live=true,mode="UNKNOWN_OR_NOT_SENT",observed=proof;
+ const io={current:()=>live,send:async()=>{sends++;return {status:mode,operationSeal:key,ticketSeal:t.seal,writerId:t.writerId,releaseAuthorized:false,gatePassed:false,independentReadbackRequired:true};},readback:async()=>{reads++;if(observed===null)throw Error("offline");return observed;},record:async(k)=>records.push(k)};
+ let result=await runW5NativeAndReadback(scope,t,rb,io);ok("unknown send independently read back without resend",sends===1&&reads===1&&result.gitVerified&&result.projectInterlockRetained&&result.gatePassed===false&&records.join(",")==="attempt,git-readback");
+ mode="PROVIDER_RESPONSE_ONLY";observed=null;result=await runW5NativeAndReadback(scope,t,rb,io);ok("provider response never substitutes for readback",sends===2&&reads===2&&!result.gitVerified);
+ observed={...proof,commit:G("f")};result=await runW5NativeAndReadback(scope,t,rb,io);ok("mismatched proof held",!result.gitVerified&&sends===3);
+ let refused=false;try{await runW5NativeAndReadback(scope,{...t,descriptorSeal:H("f")},rb,io);}catch(_){refused=true;}ok("wrong operation descriptor rejected before send",refused&&sends===3);
+ live=false;refused=false;try{await runW5NativeAndReadback(scope,t,rb,io);}catch(_){refused=true;}ok("revoked operation rejected before send",refused&&sends===3);
+ return checks;
+}
 
 // Independent PRE-send baseline proof. Read the already staged private
 // input, not a caller's report or an unpublished public candidate object.
@@ -3914,7 +3963,7 @@ function ownerReviewLease(scopeSeal,kind,writerId,current){
 }
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,predeploymentBatchChecks:(await predeploymentBatchTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,predeploymentBatchChecks:(await predeploymentBatchTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length,w5DispatchReadbackChecks:(await w5DispatchReadbackTests()).length}));return;}
  if(mode==="--reconstruct-w4-queue-history"){
   if(!scopePath||!outPath||extra.length!==3||!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(extra[1])||extra[2]!=="--owner-confirms-private-w4-queue-history")throw Error("OBSERVER_W4_QUEUE_HISTORY_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),review=JSON.parse(raw),{principalEntry:e}=preactivationReviewScope(review),j=readPreactivationJournal(review,extra[0]),records=j.rows.filter(x=>x.name.startsWith("W4_")&&x.name!=="W4_SET"&&x.value.status!=="COMPONENT_HOLD").map(x=>x.value);
@@ -4084,6 +4133,18 @@ if(require.main===module)(async()=>{
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const result=await observeW5Baseline(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,driveFetch:fetch,gitFetch:fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_W5_BASELINE_COMPONENT_SAVED",sourceBaselineVerified:true,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--run-w5-native-and-readback"){
+  if(!scopePath||!outPath||extra.length!==5||extra[4]!=="--owner-confirms-exact-w5-production-migration")throw Error("OBSERVER_W5_NATIVE_USAGE");
+  const [ticketPath,readbackPath,repo,indir]=extra,inputs=[scopePath,ticketPath,readbackPath].map(x=>privatePath(x,true)),raw=inputs.map(x=>fs.readFileSync(x,"utf8")),[scope,ticket,readback]=raw.map(JSON.parse),dest=privatePath(outPath,false);
+  const challenge=process.env.NOVEL_V6_W5_CHALLENGE,writeToken=process.env.NOVEL_V6_W5_GITHUB_WRITE_TOKEN,readToken=process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken=process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,driveToken=process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN;
+  if(!/^[a-f0-9]{64}$/.test(challenge||"")||![writeToken,readToken,executionToken,driveToken].every(x=>typeof x==="string"&&x.length>0))throw Error("OBSERVER_W5_NATIVE_CREDENTIAL_REQUIRED");
+  bindW5DispatchReadback(scope,ticket,readback);
+  fs.mkdirSync(dest,{mode:0o700});
+  const current=()=>inputs.every((x,i)=>fs.readFileSync(x,"utf8")===raw[i])&&process.env.NOVEL_V6_W5_CHALLENGE===challenge&&process.env.NOVEL_V6_W5_GITHUB_WRITE_TOKEN===writeToken&&process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN===readToken&&process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN===executionToken&&process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN===driveToken;
+  const {withVerifiedW5NativeDispatchRemote}=require("./workspace_migration_cas.cjs");
+  const result=await runW5NativeAndReadback(scope,ticket,readback,{current,send:(key,live)=>withVerifiedW5NativeDispatchRemote(repo,indir,key,{mode:"PRODUCTION_PHASE_TRANSPORT",current:live,writeToken:()=>writeToken},ticket,scope,{current:live,now:()=>Date.now(),readToken:()=>readToken,executionToken:()=>executionToken,fetch},challenge),readback:(rb,live)=>observeW5PublishedGit(rb,{current:live,now:()=>Date.now(),driveToken:()=>driveToken,driveFetch:fetch,gitFetch:fetch}),record:(name,row)=>exclusiveRemoteFile(path.join(dest,name+".json"),row)});
+  exclusiveRemoteFile(path.join(dest,"summary.json"),result);console.log(JSON.stringify(result));if(!result.gitVerified)process.exitCode=2;return;
  }
  if(mode==="--observe-w5-published-git"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w5-git")throw Error("OBSERVER_W5_GIT_USAGE");
