@@ -293,3 +293,8 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-native-ar
 ### 2026-12-16：原生歷史封存跨頁續跑（內部候選）
 
 `--sweep-legacy-native-archive <ordinal-0-scope.json> <existing-private-page-dir> <new-private-result.json> --owner-confirms-read-only-legacy-native-sweep [1-8]`。使用原有批准 scope、固定三個 manifest HEAD、同一 Drive 唯讀 token；每次最多指定頁數，每頁最多八來源，完成頁寫入 owner-only PAGE_XXXXX.json 並 fsync。`--reconcile-legacy-native-archive` 使用相同參數但不重讀完成封存物，只重新檢查原 checkpoint、頁序、封存 ID、census、計數及持久收據。HTTP provider stop 保留已完成頁但不輸出 coverage；相同 scope/dir 新輸出路徑可繼續。未完成頁不保存為成功，未知錯誤保留 review latch；不自動清除崩潰後的 interlock。完整頁集只表示固定快照封存讀回，不證明原始歷史完整、live pointer、pause、部署或發布通過。作者不需先執行。
+
+
+### 2026-12-16：受控舊 writer 退役候選（非現在要求作者操作）
+
+`--prepare-legacy-retirement <existing-source-backup-scope> <new-private-proposal> --owner-confirms-read-only-legacy-source` 重用已核定的完整source backup與獨立project/drive讀回；產生固定的無服務呼叫HEAD候選，不寫任何舊project。只有停機排空、state/原件/可取得版本保全、已知trigger清理、zero versioned deployment以及作者核准全部成立時，才可另行明確更新HEAD；原始完整source可用於經授權的回退，不能自動resume。尚未實作遠端apply。其後 `--observe-legacy-retired-source <same-scope> <new-private-result> <proposal> --owner-confirms-read-only-legacy-source` 僅GET比對固定退役HEAD、部署/在途process及舊原始backup；不宣告各principal觸發器為空、不核准發布、不代替state/history保全。現行active gate verifier尚未接此候選，不要求作者先執行。
