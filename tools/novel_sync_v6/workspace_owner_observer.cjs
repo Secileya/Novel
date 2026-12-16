@@ -1448,13 +1448,95 @@ async function collectPreactivationReview(scope,io){
 }
 
 
+
+// Read existing private evidence, never recreate missing receipts or trust
+// a terminal summary's counts. This is integrity/audit only; even a valid
+// journal may have been fabricated outside the controlled execution.
+function auditPreactivationReview(scope,result,rows){
+ const {principalEntry:e}=preactivationReviewScope(scope),{seal,...b}=result||{},Ceq=(a,b)=>C(a)===C(b),H=sha256,t=x=>Number.isSafeInteger(x)&&x>=0,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
+ if(!keys(b,"schema,kind,status,scopeSeal,operationSeal,registrySeal,startedAt,observedAt,records,holds,rootStable,baselineStable,w4Components,w4Missing,w4AuthorComponentSetComplete,currentPrincipalStable,allCurrentPrincipalsStable,closedCurrentPrincipalCount,rpcUncertain,legacyHolds,legacyReviews,atomicSnapshotVerified,phaseAuthorityVerified,gatePassed,releaseAuthorized")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1"||b.status!=="PREACTIVATION_COMPONENTS_COLLECTED_REVIEW_REQUIRED"||b.scopeSeal!==scope.seal||b.operationSeal!==scope.baselineScope.operationSeal||b.registrySeal!==scope.registry.seal||!H(seal)||digest(C(b))!==seal||!t(b.startedAt)||!t(b.observedAt)||b.observedAt<b.startedAt||b.observedAt-b.startedAt>3600000||b.atomicSnapshotVerified!==false||b.phaseAuthorityVerified!==false||b.gatePassed!==false||b.releaseAuthorized!==false||!Array.isArray(b.records)||!Array.isArray(rows)||rows.length!==b.records.length||rows.length>256||!Array.isArray(b.holds)||new Set(b.holds).size!==b.holds.length||!b.holds.every(x=>typeof x==="string"&&/^[A-Z0-9_]{1,150}$/.test(x)))throw Error("OBSERVER_REVIEW_JOURNAL_SUMMARY");
+ const by=new Map(),sequence=[],holds=[];
+ let previous=b.startedAt;
+ for(const [i,row] of rows.entries()){
+  const {seal:rs,...v}=row||{},ref=b.records[i];
+  if(!keys(v,"schema,kind,scopeSeal,name,recordedAt,value,gatePassed,releaseAuthorized")||v.schema!==1||v.kind!=="WORKSPACE_PREACTIVATION_REVIEW_RECEIPT_V1"||v.scopeSeal!==scope.seal||!H(rs)||rs!==digest(C(v))||!t(v.recordedAt)||v.recordedAt<previous||v.recordedAt>b.observedAt||typeof v.name!=="string"||!/^[A-Z0-9_]{1,100}$/.test(v.name)||by.has(v.name)||v.gatePassed!==false||v.releaseAuthorized!==false||v.value?.gatePassed!==false||v.value?.releaseAuthorized!==false||!Ceq(ref,{name:v.name,receiptSeal:rs,valueSha256:digest(C(v.value))}))throw Error("OBSERVER_REVIEW_JOURNAL_RECEIPT");
+  previous=v.recordedAt;by.set(v.name,v.value);sequence.push(v.name);
+  if(v.value.status==="COMPONENT_HOLD"){
+   const nested=/^LEGACY_\d+_(OBJECT_\d+)$/.exec(v.name);
+   if(v.value.reason!==(nested?nested[1]:v.name)+"_REVIEW_REQUIRED")throw Error("OBSERVER_REVIEW_JOURNAL_HOLD");
+   if(!nested)holds.push(v.value.reason);
+  }
+ }
+ const read=(n,k,seal)=>{const x=by.get(n);if(!x)throw Error("OBSERVER_REVIEW_JOURNAL_MISSING");if(x.status==="COMPONENT_HOLD")return null;const {seal:s,...body}=x;if(x.kind!==k||x.scopeSeal!==seal||!H(s)||digest(C(body))!==s)throw Error("OBSERVER_REVIEW_JOURNAL_COMPONENT");return x;};
+ const r=scope.registry,p=scope.baselineScope,k=scope.rootScope,w=scope.w4Scope,root=n=>{const x=read(n,"WORKSPACE_OWNER_WORKSPACE_ROOT_COMPONENT_V1",k.seal);if(x&&(x.operationSeal!==p.operationSeal||x.writerId!==r.writerId||x.rootId!==r.workspaceRootId||x.workspaceId!==k.workspaceId||!H(x.rootIdentitySha256)||x.fullInventoryVerified!==false||![x.identityVerified,x.ancestryVerified,x.ownerOnlyVerified,x.uniquePathVerified].every(v=>v===true)))throw Error("OBSERVER_REVIEW_JOURNAL_ROOT");return x;},base=n=>{const x=read(n,"WORKSPACE_OWNER_W5_BASELINE_COMPONENT_V1",p.seal);if(x&&(x.operationSeal!==p.operationSeal||x.inputDescriptorSeal!==p.descriptor.seal||x.baselineHead!==p.plan.baselineHead||x.candidateHead!==p.plan.candidateHead||x.sourceBaselineVerified!==true||x.rollbackTreeIdentityVerified!==true||x.candidatePublished!==false||!H(x.exactProofSha256)))throw Error("OBSERVER_REVIEW_JOURNAL_BASELINE");return x;};
+ const ro=root("ROOT_OPEN"),rc=root("ROOT_CLOSE"),bo=base("BASELINE_OPEN"),bc=base("BASELINE_CLOSE"),roster=read("ROSTER","WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",scope.rosterScope.seal);
+ if(roster&&(roster.registrySeal!==r.seal||roster.rosterSeal!==scope.roster.seal||!Array.isArray(roster.currentPrincipals)||!Array.isArray(roster.holds)||roster.allPrincipalsEnumerated!==false||roster.allProjectsEnumerated!==false))throw Error("OBSERVER_REVIEW_JOURNAL_ROSTER");
+ const ordered=["ROOT_OPEN","BASELINE_OPEN","ROSTER"],w4=[],possible=roster?.currentTriggerRosterVerified===true&&roster.currentPrincipals.some(x=>x.principalSha256===w.principalSha256);
+ let uncertain=!roster||roster.holds.some(x=>["CURRENT_PRINCIPAL_OBSERVATION_REQUIRED","CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"].includes(x.reason));
+ if(possible){
+  for(const scenario of w.scenarios){
+   const n="W4_"+scenario,x=by.get(n);if(!x)throw Error("OBSERVER_REVIEW_JOURNAL_W4");ordered.push(n);
+   if(x.status==="COMPONENT_HOLD"){uncertain=true;break;}
+   if(x.observation?.scenario!==scenario)throw Error("OBSERVER_REVIEW_JOURNAL_W4");w4.push(x);
+  }
+ }else holds.push("W4_CURRENT_PRINCIPAL_OR_TRIGGER_REVIEW");
+ const set=reconcileW4ArtifactComponents(w,w4);ordered.push("W4_SET");
+ if(!Ceq(by.get("W4_SET"),set))throw Error("OBSERVER_REVIEW_JOURNAL_W4_SET");
+ let closed=0,primary=false;
+ if(set.implementedCoverageComplete&&!uncertain){
+  const principals=[e,...scope.rosterScope.principalEntries.filter(x=>x.scope.principalSha256!==w.principalSha256)];
+  for(let i=0;i<principals.length;i++){
+   const entry=principals[i],n=i===0?"CURRENT_PRINCIPAL_CLOSE":"CURRENT_PRINCIPAL_CLOSE_"+String(i).padStart(3,"0"),opening=roster.currentPrincipals.find(x=>x.principalSha256===entry.scope.principalSha256);
+   if(!opening){holds.push(n+"_OPENING_REQUIRED");continue;}
+   const x=by.get(n);if(!x)throw Error("OBSERVER_REVIEW_JOURNAL_PRINCIPAL");ordered.push(n);
+   if(x.status==="COMPONENT_HOLD"){uncertain=true;break;}
+   const o=x.observation,{seal:os,coverage,pendingPreservation,releaseAuthorized,...ob}=o||{};
+   if(x.status!=="OWNER_PRINCIPAL_COMPONENT_OBSERVED"||x.scopeSeal!==entry.scope.seal||!H(os)||digest(C(ob))!==os||o.writerId!==r.writerId||o.principalSha256!==entry.scope.principalSha256||o.scriptPropertiesSha256!==opening.scriptPropertiesSha256||o.userPropertiesSha256!==opening.userPropertiesSha256||!Ceq(o.triggers,opening.triggers)||!Ceq(o.legacyControls,opening.legacyControls)||o.challenge===opening.challenge||coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY"||pendingPreservation!=="NOT_OBSERVED"||releaseAuthorized!==false)throw Error("OBSERVER_REVIEW_JOURNAL_PRINCIPAL");
+   closed++;if(i===0)primary=true;
+  }
+ }
+ const legacyReviews=[];
+ for(let i=0;i<r.legacy.length;i++){
+  const old=r.legacy[i],x=scope.legacyStateReviews.find(z=>z.writerId===old.writerId),prefix="LEGACY_"+i+"_";
+  if(!x){holds.push(prefix+"CHECKPOINT_SCOPE_REQUIRED");continue;}
+  const z=read(prefix+"SUMMARY","WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_V1",x.seal);
+  // A failed legacy read may have recorded a strict prefix of tasks.
+  const state=by.get(prefix+"STATE");if(state){if(state.kind!=="LEGACY_APPROVED_CHECKPOINT_BYTES_OBSERVED"||state.stateSha256!==old.stoppedStateSha256||state.livePointerVerified!==false||state.bytesSha256!==x.state.bytesSha256||state.version!==x.state.version)throw Error("OBSERVER_REVIEW_JOURNAL_LEGACY");ordered.push(prefix+"STATE");}
+  for(let j=0;j<x.observations.length;j++){
+   const n="OBJECT_"+String(j).padStart(3,"0"),v=by.get(prefix+n);if(!v)break;
+   if(!state||v.status!=="COMPONENT_HOLD"&&v.scopeSeal!==x.observations[j].seal)throw Error("OBSERVER_REVIEW_JOURNAL_LEGACY");ordered.push(prefix+n);
+   if(z&&!Ceq(z.results[j],{name:n,scopeSeal:x.observations[j].seal,sha256:digest(C(v))}))throw Error("OBSERVER_REVIEW_JOURNAL_LEGACY");
+  }
+  ordered.push(prefix+"SUMMARY");
+  if(z){if(!state||z.writerId!==old.writerId||z.stateSha256!==old.stoppedStateSha256||z.censusSha256!==state.censusSha256||z.results.length!==x.observations.length||z.results.some(q=>!by.has(prefix+q.name))||z.livePointerVerified!==false||z.pausedVerified!==false||z.pendingUnpreserved!==null||z.originalVersionHistoryVerified!==false)throw Error("OBSERVER_REVIEW_JOURNAL_LEGACY");legacyReviews.push({writerId:old.writerId,known:z.known,currentRawPairs:z.currentRawPairs,revisionIndexes:z.revisionIndexes,retainedRevisionComponents:z.retainedRevisionComponents,checkpointStable:z.checkpointStable,holdCount:z.holds.length});holds.push(prefix+"PRESERVATION_REVIEW_REQUIRED");}
+ }
+ ordered.push("ROOT_CLOSE","BASELINE_CLOSE");
+ if(!Ceq(ordered,sequence))throw Error("OBSERVER_REVIEW_JOURNAL_ORDER");
+ const rootStable=!!ro&&!!rc&&ro.rootIdentitySha256===rc.rootIdentitySha256,baselineStable=!!bo&&!!bc&&bo.exactProofSha256===bc.exactProofSha256,all=closed===scope.roster.projects.find(x=>x.writerId===r.writerId).principals.length;
+ if(!rootStable)holds.push("ROOT_DRIFT_OR_MISSING");if(!baselineStable)holds.push("BASELINE_DRIFT_OR_MISSING");if(!set.implementedCoverageComplete)holds.push("W4_ARTIFACT_COVERAGE_INCOMPLETE");if(!set.authorComponentSetComplete)holds.push("W4_AUTHOR_HISTORY_COMPONENTS_INCOMPLETE");if(!primary)holds.push("CURRENT_PRINCIPAL_CLOSING_READBACK_REQUIRED");if(!all)holds.push("ALL_CURRENT_PRINCIPALS_CLOSING_READBACK_REQUIRED");if(uncertain)holds.push("OWNER_RPC_UNCERTAIN_INTERLOCK_REQUIRED");if(!roster?.allPrincipalsEnumerated||!roster?.allProjectsEnumerated)holds.push("LEGACY_PRINCIPAL_PROJECT_COVERAGE_REQUIRED");if(roster?.holds.length)holds.push("LEGACY_ROSTER_HOLDS");
+ holds.push("W4_CROSS_SCENARIO_HISTORY_AND_GATE_AUTHORITY_REQUIRED","LEGACY_PENDING_AND_ORIGINAL_HISTORY_REQUIRED","INDEPENDENT_PHASE_RECEIPT_AUTHORITY_REQUIRED");
+ if(b.rootStable!==rootStable||b.baselineStable!==baselineStable||b.w4Components!==w4.length||!Ceq(b.w4Missing,set.missingImplementedScenarios)||b.w4AuthorComponentSetComplete!==set.authorComponentSetComplete||b.currentPrincipalStable!==primary||b.allCurrentPrincipalsStable!==all||b.closedCurrentPrincipalCount!==closed||b.rpcUncertain!==uncertain||b.legacyHolds!==(roster?.holds.length??null)||!Ceq(b.legacyReviews,legacyReviews)||!Ceq(b.holds.slice().sort(),[...new Set(holds)].sort()))throw Error("OBSERVER_REVIEW_JOURNAL_SUMMARY_MISMATCH");
+ const body={schema:1,kind:"WORKSPACE_OWNER_PREACTIVATION_JOURNAL_INTEGRITY_V1",scopeSeal:scope.seal,resultSeal:seal,recordsSha256:digest(C(rows)),receiptCount:rows.length,w4SetSeal:set.seal,rootStable,baselineStable,allCurrentPrincipalsStable:all,rpcUncertain:uncertain,holds:holds.slice().sort(),receiptIntegrityOnly:true,providerReobserved:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+function readPreactivationJournal(scope,dir){
+ const full=path.resolve(dir),st=fs.lstatSync(full),real=fs.realpathSync(full),repo=fs.realpathSync(path.join(__dirname,"../.."));
+ if(!st.isDirectory()||st.isSymbolicLink()||process.platform!=="win32"&&(st.mode&0o077)!==0||real===repo||real.startsWith(repo+path.sep))throw Error("OBSERVER_REVIEW_JOURNAL_PRIVATE_DIR");
+ const raw=new Map(),read=name=>{if(!/^(review|[A-Z0-9_]{1,100})\.json$/.test(name))throw Error("OBSERVER_REVIEW_JOURNAL_PATH");const p=path.join(real,name),x=fs.lstatSync(p);if(!x.isFile()||x.isSymbolicLink()||x.nlink!==1||x.size<1||x.size>24*1024*1024||process.platform!=="win32"&&(x.mode&0o077)!==0)throw Error("OBSERVER_REVIEW_JOURNAL_PRIVATE_FILE");const b=fs.readFileSync(p,"utf8");raw.set(name,b);return JSON.parse(b);};
+ const result=read("review.json");if(!Array.isArray(result.records)||result.records.length>256)throw Error("OBSERVER_REVIEW_JOURNAL_SUMMARY");
+ const rows=result.records.map(x=>read(x.name+".json")),audit=auditPreactivationReview(scope,result,rows);
+ const current=()=>{try{return fs.realpathSync(full)===real&&C(fs.readdirSync(real).sort())===C([...raw.keys()].sort())&&[...raw].every(([n,v])=>{const p=path.join(real,n),s=fs.lstatSync(p);return s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&(process.platform==="win32"||(s.mode&0o077)===0)&&fs.readFileSync(p,"utf8")===v;});}catch(_){return false;}};
+ if(!current())throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
+ return {result,rows,audit,current};
+}
+
 // Independent readback of the configured receipt index and actual private
 // predecessor receipts. Shared GAS validators enforce the same envelope
 // and metadata rules. None of these checks independently inspects a gate.
 const releaseReceiptCore=vm.runInNewContext(source+"\n({index:v6WorkspaceReleaseReceiptIndexValid,meta:v6WorkspaceReleaseReceiptMetaValid,shape:v6WorkspaceReleaseReceiptShapeValid,gates:v6WorkspacePreactivationGates,observe:v6WorkspaceReleaseIndexObservation});");
 function phaseReceiptReviewScope(scope,review){
  const {principalEntry}=preactivationReviewScope(review),{seal,...b}=scope||{},r=review.registry,H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
- if(!keys(b,"schema,kind,ownerApproved,reviewScopeSeal,phase,operationSeal,privateRootId,receiptFolderId,journalFolderId,policyPin,scopeSeal,index")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1"||b.ownerApproved!==true||b.reviewScopeSeal!==review.seal||b.operationSeal!==review.baselineScope.operationSeal||!releaseReceiptCore.gates(b.phase)||!H(b.policyPin)||!H(b.scopeSeal)||!H(seal)||digest(C(b))!==seal||![b.privateRootId,b.receiptFolderId,b.journalFolderId].every(id)||new Set([b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.myDriveId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId]).size!==7)throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
+ if(!keys(b,"schema,kind,ownerApproved,reviewScopeSeal,reviewResultSeal,phase,operationSeal,privateRootId,receiptFolderId,journalFolderId,policyPin,scopeSeal,index")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1"||b.ownerApproved!==true||b.reviewScopeSeal!==review.seal||!H(b.reviewResultSeal)||b.operationSeal!==review.baselineScope.operationSeal||!releaseReceiptCore.gates(b.phase)||!H(b.policyPin)||!H(b.scopeSeal)||!H(seal)||digest(C(b))!==seal||![b.privateRootId,b.receiptFolderId,b.journalFolderId].every(id)||new Set([b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.myDriveId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId]).size!==7)throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
  const g={writerId:r.writerId,workspaceRootId:r.workspaceRootId,sourceSha256:r.sourceSha256,binding:r.binding,policyPin:b.policyPin,scopeSeal:b.scopeSeal};
  // Null is an explicit expected absence, never an empty successful index.
  if(b.index!==null&&!releaseReceiptCore.index(S,digest,b.index,g,b.receiptFolderId,b.phase))throw Error("OBSERVER_PHASE_RECEIPT_INDEX");
@@ -1472,7 +1554,9 @@ async function observeReleaseIndexCommitment(executable,principalSha256,io){
  return {schema:1,kind:"WORKSPACE_OWNER_RELEASE_INDEX_TRANSPORT_V1",source:proof,startedAt:start,finishedAt:io.now(),observation:x,gatePassed:false,releaseAuthorized:false};
 }
 async function observePhaseReceiptComponents(scope,review,io){
- const {g,principalEntry:e,required}=phaseReceiptReviewScope(scope,review),start=io.now(),pin=C([scope,review]),token=io.driveToken(review.driveSlot),current=()=>io.current()===true&&C([scope,review])===pin&&io.driveToken(review.driveSlot)===token&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const {g,principalEntry:e,required}=phaseReceiptReviewScope(scope,review),audit=auditPreactivationReview(review,io.reviewResult,io.reviewRows);
+ if(audit.resultSeal!==scope.reviewResultSeal||audit.rpcUncertain!==false)throw Error("OBSERVER_PHASE_REVIEW_JOURNAL");
+ const start=io.now(),pin=C([scope,review]),token=io.driveToken(review.driveSlot),current=()=>io.current()===true&&C([scope,review])===pin&&io.driveToken(review.driveSlot)===token&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const check=()=>{if(!current())throw Error("OBSERVER_PHASE_RECEIPT_REVOKED");};
  if(typeof token!=="string"||!token||typeof io.record!=="function"||!current())throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
  const holds=[],receipts=[],records=[],observed=new Map(),script={now:io.now,current,readToken:()=>io.readToken(e.readSlot),executionToken:()=>io.executionToken(e.executionSlot),fetch:io.scriptFetch},drive={now:io.now,current,token:()=>io.driveToken(review.driveSlot),fetch:io.driveFetch};
@@ -1514,7 +1598,7 @@ async function observePhaseReceiptComponents(scope,review,io){
  // private journal binding and gate content still need real inspection.
  if(receipts.length!==required.length)holds.push("PREDECESSOR_RECEIPTS_INCOMPLETE");
  holds.push("PRIVATE_JOURNAL_BINDING_AND_GATE_ARTIFACT_INSPECTION_REQUIRED","FULL_LEGACY_STOP_DRAIN_AND_HISTORY_REQUIRED","INDEPENDENT_PHASE_AUTHORITY_REQUIRED");
- check();const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,operationSeal:scope.operationSeal,phase:scope.phase,indexStable:stable,indexPresent:index!==null,required,receiptComponents:receipts.map(x=>({gate:x.gate,receiptSha256:x.receiptSha256,observationSha256:x.observationSha256,artifactCount:x.artifacts.length})),records,holds:[...new Set(holds)],startedAt:start,observedAt:io.now(),receiptBytesVerified:stable&&receipts.length===required.length&&!holds.some(h=>h.endsWith("_RECEIPT_CHANGED")),atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ check();const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:scope.reviewResultSeal,reviewJournalAuditSeal:audit.seal,operationSeal:scope.operationSeal,phase:scope.phase,indexStable:stable,indexPresent:index!==null,required,receiptComponents:receipts.map(x=>({gate:x.gate,receiptSha256:x.receiptSha256,observationSha256:x.observationSha256,artifactCount:x.artifacts.length})),records,holds:[...new Set(holds)],startedAt:start,observedAt:io.now(),receiptBytesVerified:stable&&receipts.length===required.length&&!holds.some(h=>h.endsWith("_RECEIPT_CHANGED")),atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 
@@ -1759,7 +1843,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -1770,13 +1854,15 @@ if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
  if(mode==="--observe-phase-receipts"){
-  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-phase-receipts")throw Error("OBSERVER_PHASE_RECEIPT_USAGE");
+  if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-phase-receipts")throw Error("OBSERVER_PHASE_RECEIPT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
   if(C(Object.keys(input).sort())!==C(["review","scope"]))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
   phaseReceiptReviewScope(input.scope,input.review);
+  const journal=readPreactivationJournal(input.review,extra[0]);
+  if(journal.audit.resultSeal!==input.scope.reviewResultSeal||journal.audit.rpcUncertain!==false)throw Error("OBSERVER_PHASE_REVIEW_JOURNAL");
   fs.mkdirSync(dest,{mode:0o700});
-  const lease=ownerReviewLease(input.scope.seal,"PHASE_RECEIPTS",input.review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
-  const result=await observePhaseReceiptComponents(input.scope,input.review,{now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  const lease=ownerReviewLease(input.scope.seal,"PHASE_RECEIPTS",input.review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw&&journal.current());
+  const result=await observePhaseReceiptComponents(input.scope,input.review,{reviewResult:journal.result,reviewRows:journal.rows,now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
   exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:result.receiptComponents.length,indexStable:result.indexStable,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-preactivation-review"){
@@ -1785,7 +1871,7 @@ if(require.main===module)(async()=>{
   preactivationReviewScope(scope);fs.mkdirSync(dest,{mode:0o700});
   const lease=ownerReviewLease(scope.seal,"PREACTIVATION",scope.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
   const result=await collectPreactivationReview(scope,{now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,gitFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
-  exclusiveRemoteFile(path.join(dest,"review.json"),result);lease.finish(result);console.log(JSON.stringify({status:result.status,w4Components:result.w4Components,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+  exclusiveRemoteFile(path.join(dest,"review.json"),result);readPreactivationJournal(scope,dest);lease.finish(result);console.log(JSON.stringify({status:result.status,w4Components:result.w4Components,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-w4-artifacts"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w4-artifacts")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
