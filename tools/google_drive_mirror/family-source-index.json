@@ -3,13 +3,13 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "6a809765cd2b8d13c2e6847a68bb8e13682d3da8",
-  "sourceTreeSha": "89fede75a8434be33008193fdedcd04ea8790f73",
-  "previousSourceCommit": "12a8f562681bfa900742b5a62ae95b4eeddd5a0d",
+  "sourceCommit": "197a17d6f1ed28c9655a3a48a7512cd73696b0bf",
+  "sourceTreeSha": "d226e1c755b66d8d23d43e0e448961b3da98b773",
+  "previousSourceCommit": "6a809765cd2b8d13c2e6847a68bb8e13682d3da8",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/06_人物還原研究/00_研究入口與逐檔台帳.md",
-      "sha": "2e096abde4c0613cfe6905287d6e3c53852f2065",
+      "sha": "75899f4a573bae4c233872a8bd53e060a241fdee",
       "change": "modified"
     }
   ],
@@ -1197,8 +1197,8 @@
     },
     {
       "path": "小說/家庭總檔/06_人物還原研究/00_研究入口與逐檔台帳.md",
-      "sha": "2e096abde4c0613cfe6905287d6e3c53852f2065",
-      "size": 130517
+      "sha": "75899f4a573bae4c233872a8bd53e060a241fdee",
+      "size": 135153
     },
     {
       "path": "小說/家庭總檔/06_菲璃安命名與稱呼補充.md",
