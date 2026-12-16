@@ -1163,6 +1163,77 @@ async function observeW5Baseline(scope,io){
  return {...e,seal:digest(C(e))};
 }
 
+
+// Verify the actual two-level author workspace before migration. Metadata
+// and fully paginated exact-name listings are independent of the W5 plan.
+// Owner-only ACL, direct ancestry and duplicate detection are mandatory.
+async function observeWorkspaceRoot(scope,io){
+ const {seal,...b}=scope||{},start=io.now(),H=sha256,folder="application/vnd.google-apps.folder";
+ if(!scope||Object.keys(b).sort().join(",")!=="kind,myDriveId,operationSeal,ownerApproved,schema,workspaceId,writeRootId,writerId"||b.schema!==1||b.kind!=="WORKSPACE_OWNER_WORKSPACE_ROOT_SCOPE_V1"||b.ownerApproved!==true||![b.writerId,b.myDriveId,b.workspaceId,b.writeRootId].every(id)||new Set([b.myDriveId,b.workspaceId,b.writeRootId]).size!==3||!H(b.operationSeal)||!H(seal)||digest(C(b))!==seal||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_WORKSPACE_ROOT_SCOPE");
+ const pin=C(scope),token=io.token(),current=()=>io.current()===true&&C(scope)===pin&&io.token()===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const check=()=>{if(!current())throw Error("OBSERVER_WORKSPACE_ROOT_REVOKED");};
+ const base="https://www.googleapis.com/drive/v3/files",fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId";
+ async function get(path,params){check();const u=new URL(base+path);for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const x=await remoteRead(u.toString(),token,io.fetch,1024*1024);check();return x;}
+ const meta=k=>get("/"+encodeURIComponent(k),{fields,supportsAllDrives:"true"}),own=x=>x&&x.mimeType===folder&&x.ownedByMe===true&&x.shared===false&&x.trashed===false&&!x.driveId&&typeof x.version==="string"&&/^\d{1,40}$/.test(x.version);
+ async function acl(k){
+  const r=await get("/"+encodeURIComponent(k)+"/permissions",{fields:"nextPageToken,permissions(id,type,role,deleted)",pageSize:"100",supportsAllDrives:"true"});
+  if(r?.error||r.nextPageToken||!Array.isArray(r.permissions)||r.permissions.length!==1||!id(r.permissions[0].id)||r.permissions[0].type!=="user"||r.permissions[0].role!=="owner"||r.permissions[0].deleted===true)throw Error("OBSERVER_WORKSPACE_ROOT_ACL");
+  return digest(C(r.permissions));
+ }
+ async function children(parent,name){
+  let token="",rows=[],seen=new Set(),tokens=new Set();
+  for(let i=0;i<40;i++){
+   const r=await get("",{q:"'"+parent+"' in parents and trashed = false and name = '"+name+"'",fields:"nextPageToken,incompleteSearch,files("+fields+")",pageSize:"100",spaces:"drive",corpora:"user",supportsAllDrives:"true",includeItemsFromAllDrives:"false",...(token?{pageToken:token}:{})});
+   if(r?.error||r.incompleteSearch===true||!Array.isArray(r.files)||r.files.some(x=>!id(x?.id)||seen.has(x.id)||x.name!==name||x.trashed!==false||C(x.parents)!==C([parent])))throw Error("OBSERVER_WORKSPACE_ROOT_LIST");
+   for(const x of r.files){if(seen.has(x.id))throw Error("OBSERVER_WORKSPACE_ROOT_LIST");seen.add(x.id);rows.push(x);}
+   if(rows.length>1000)throw Error("OBSERVER_WORKSPACE_ROOT_LIMIT");
+   token=r.nextPageToken;if(token===undefined||token==="")return rows;
+   if(typeof token!=="string"||token.length>4096||tokens.has(token))throw Error("OBSERVER_WORKSPACE_ROOT_PAGE");tokens.add(token);
+  }
+  throw Error("OBSERVER_WORKSPACE_ROOT_LIMIT");
+ }
+ async function inspect(){
+  const root=await meta("root"),w=await meta(b.workspaceId),r=await meta(b.writeRootId);
+  if(root?.id!==b.myDriveId||!own(root)||w?.id!==b.workspaceId||!own(w)||w.name!=="Novel_小說工作區"||C(w.parents)!==C([b.myDriveId])||r?.id!==b.writeRootId||!own(r)||r.name!=="小說"||C(r.parents)!==C([b.workspaceId]))throw Error("OBSERVER_WORKSPACE_ROOT_IDENTITY");
+  const a=await children(b.myDriveId,"Novel_小說工作區"),z=await children(b.workspaceId,"小說");
+  if(a.length!==1||z.length!==1||C(a[0])!==C(w)||C(z[0])!==C(r))throw Error("OBSERVER_WORKSPACE_ROOT_AMBIGUITY");
+  const wa=await acl(b.workspaceId),ra=await acl(b.writeRootId);check();
+  return {root,w,r,wa,ra};
+ }
+ if(typeof token!=="string"||!token||!current())throw Error("OBSERVER_WORKSPACE_ROOT_SCOPE");
+ const before=await inspect(),after=await inspect();
+ if(C(before)!==C(after)||!current())throw Error("OBSERVER_WORKSPACE_ROOT_CHANGED");
+ const e={schema:1,kind:"WORKSPACE_OWNER_WORKSPACE_ROOT_COMPONENT_V1",scopeSeal:seal,operationSeal:b.operationSeal,writerId:b.writerId,rootId:b.writeRootId,workspaceId:b.workspaceId,rootIdentitySha256:digest(C(after)),identityVerified:true,ancestryVerified:true,ownerOnlyVerified:true,uniquePathVerified:true,fullInventoryVerified:false,startedAt:start,observedAt:io.now(),gatePassed:false,releaseAuthorized:false};
+ return {...e,seal:digest(C(e))};
+}
+async function workspaceRootTests(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}},b={schema:1,kind:"WORKSPACE_OWNER_WORKSPACE_ROOT_SCOPE_V1",ownerApproved:true,writerId:"writer",myDriveId:"drive",workspaceId:"work",writeRootId:"novel",operationSeal:digest("operation")},scope={...b,seal:digest(C(b))};
+ let mode="",calls=0,lists=0,live=true,now=1000;
+ const mk=(id,name,parents)=>({id,name,mimeType:"application/vnd.google-apps.folder",version:"1",...(parents?{parents}:{}),trashed:false,ownedByMe:true,shared:false}),root=mk("drive","My Drive"),w=mk("work","Novel_小說工作區",["drive"]),r=mk("novel","小說",["work"]);
+ const io={now:()=>now,current:()=>live,token:()=>"fixture",fetch:async(u,o)=>{
+  calls++;const url=new URL(u),k=url.pathname.split("/").pop(),respond=x=>new Response(JSON.stringify(x),{status:200});
+  if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer fixture")throw Error("fixture transport");
+  if(k==="permissions")return respond({permissions:[{id:"owner",type:"user",role:"owner"},...(mode==="acl"?[{id:"reader",type:"user",role:"reader"}]:[])]});
+  if(k==="root")return respond(mode==="root"?{...root,id:"wrong"}:root);
+  if(k==="work")return respond(mode==="shared"?{...w,shared:true}:w);
+  if(k==="novel")return respond(mode==="drift"&&lists>=4?{...r,version:"2"}:r);
+  if(k==="files"){
+   lists++;const q=url.searchParams.get("q"),row=q.includes("'drive' in parents")?w:r,pt=url.searchParams.get("pageToken");
+   if(mode==="revoke")live=false;if(mode==="expired")now+=120001;
+   if(mode==="incomplete")return respond({incompleteSearch:true,files:[row]});
+   if(mode==="loop")return respond({files:[],nextPageToken:"same"});
+   if(mode==="duplicate")return respond(pt?{files:[{...row,id:"other"}]}:{files:[row],nextPageToken:"page2"});
+   return respond(pt?{files:[row]}:{files:[],nextPageToken:"page2"});
+  }
+  throw Error("fixture path");
+ }};
+ const run=(x=scope)=>{lists=0;live=true;now=1000;return observeWorkspaceRoot(x,io);};
+ const e=await run();ok("actual paginated exact root names, owner ACL and twice verified ancestry",lists===8&&e.rootId==="novel"&&e.identityVerified===true&&e.fullInventoryVerified===false&&e.gatePassed===false);
+ for(const m of ["duplicate","incomplete","loop","shared","acl","root","drift","revoke","expired"]){mode=m;ok("workspace root rejects "+m,await fail(run));}
+ mode="";const n=calls;ok("invalid approval or replaced scope refused before network",await fail(()=>run({...scope,ownerApproved:false}))&&await fail(()=>run({...scope,writeRootId:"foreign"}))&&calls===n);
+ return out;
+}
+
 // W5 request transport is separate from ordinary remoteRun. It may only
 // consume an independently issued exact ticket and an installed scope.
 // It is an integration library: no CLI or live server endpoint is enabled
@@ -1404,10 +1475,10 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
  if(mode==="--collect-w4-artifacts"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w4-artifacts")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
@@ -1440,6 +1511,12 @@ if(require.main===module)(async()=>{
   if(C(Object.keys(input).sort())!==C(["registry","roster","scope"]))throw Error("OBSERVER_ROSTER_SCOPE");
   const result=await observeWriterRosterComponents(input.scope,input.registry,input.roster,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_ROSTER_COMPONENTS_SAVED",declaredProjects:result.declaredProjectCount,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--observe-workspace-root"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-workspace-root")throw Error("OBSERVER_WORKSPACE_ROOT_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
+  const result=await observeWorkspaceRoot(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_WORKSPACE_ROOT_COMPONENT_SAVED",identityVerified:true,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-w5-baseline"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w5-baseline")throw Error("OBSERVER_W5_BASELINE_USAGE");
