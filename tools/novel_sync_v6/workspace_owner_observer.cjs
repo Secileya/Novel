@@ -917,6 +917,7 @@ async function w4ArtifactTests(){
 
 
 
+ {
  // Build the actual author journal using the existing GAS fixture and real
  // SHA256. Node only receives synthetic provider bytes, never a prebuilt
  // success proof. All four author terminals share the same exact state.
@@ -952,6 +953,7 @@ async function w4ArtifactTests(){
  const ai=await aacquire();ok("fixed author RPC derives independently committed synthetic scope",C(ai.scope)===C(ascope)&&apRpc===1&&gets===6);
  arpMode="challenge";ok("author RPC challenge mismatch denied",await fail(aacquire));arpMode="lost";ok("lost author RPC is not retried",await fail(aacquire)&&apRpc===3);arpMode="";
 
+ }
  const recorded=[];gets=0;now=1000;live=true;const batch=await collectW4ArtifactComponents(scope,{...io,record:(k,r)=>{recorded.push(k);r.observation=null;}});
  ok("live batch runs exact scopes and emits private copies",C(recorded)===C(kinds)&&batch.implementedCoverageComplete&&batch.gatePassed===false);
  gets=0;now=1000;live=true;let saved=0;const before=posts;ok("batch stops on failure without retry or fabricated completion",await fail(()=>collectW4ArtifactComponents(scope,{...io,record:()=>{saved++;mode="lost";}}))&&saved===1&&posts===before+2);mode="";
