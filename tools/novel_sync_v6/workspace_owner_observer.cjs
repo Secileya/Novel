@@ -395,7 +395,7 @@ function createRemoteInterlock(root,scriptId){
    if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
   },
   reserveReview(scopeSeal,kind,startedAt){
-   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
+   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY","W4_QUEUE_HISTORY_REVIEW"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
    const row={schema:1,kind:"WORKSPACE_OWNER_READ_REVIEW_INTERLOCK_V1",operation:"OWNER_READ_REVIEW",reviewKind:kind,scopeSeal,writerId:scriptId,startedAt,status:"PENDING",releaseAuthorized:false};
    try{own=exclusiveRemoteFile(file,row);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
@@ -410,7 +410,7 @@ function createRemoteInterlock(root,scriptId){
    // no scripts.run was ambiguous. Do not clear on cancellation, crash,
    // uncertain RPC, missing receipt, or an altered latch.
    if(kind==="PREACTIVATION"&&result.rpcUncertain!==false||kind==="ROSTER"&&result.holds?.some(x=>["CURRENT_PRINCIPAL_OBSERVATION_REQUIRED","CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"].includes(x.reason)))return false;
-   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",LEGACY_COVERAGE:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",W4_QUEUE_HISTORY:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1"}[kind];
+   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",LEGACY_COVERAGE:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",W4_QUEUE_HISTORY:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",W4_QUEUE_HISTORY_REVIEW:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_REVIEW_V1"}[kind];
    if((kind==="PRINCIPAL"||kind==="W4_ARTIFACT"?result.status:result.kind)!==expected)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
    fs.unlinkSync(file);own=null;
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
@@ -645,6 +645,29 @@ function w4QueueHistoryInput(scope,w4Scope,records){
  if(b.scenario==="UNIFIED_LITERAL_PREVIEW"&&w.receipts.filter(x=>x.preview).length!==5)throw Error("OBSERVER_W4_QUEUE_HISTORY_PREVIEW_INCOMPLETE");
  return {tr,w,rowKey,refs,admit};
 }
+// Obtain the exact private synthetic state through the fixed paused MYSELF
+// RPC; derive the subsequent Drive read scope from this response and the
+// existing terminal transport record. No caller-specified provider IDs.
+async function acquireW4QueueHistoryInput(w4Scope,records,scenario,io){
+ const H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),hash=x=>digest(C(x));
+ reconcileW4ArtifactComponents(w4Scope,records);
+ const tr=records.find(x=>x.observation.scenario===scenario),g=w4Scope.executable,start=io.now(),pin=C([w4Scope,records]),readToken=io.readToken(),executionToken=io.executionToken();
+ if(!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(scenario)||!tr||!Number.isSafeInteger(start)||start<0||typeof readToken!=="string"||!readToken||typeof executionToken!=="string"||!executionToken)throw Error("OBSERVER_W4_HISTORY_INPUT_SCOPE");
+ const current=()=>io.current()===true&&io.readToken()===readToken&&io.executionToken()===executionToken&&C([w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ if(!current())throw Error("OBSERVER_W4_HISTORY_INPUT_REVOKED");
+ const proof=await remotePreflight(g,{...io,current}),challenge=crypto.randomBytes(32).toString("hex"),sent=io.now(),expected=tr.observation.component.stateSha256;
+ if(!current()||sent-start>=120000)throw Error("OBSERVER_W4_HISTORY_INPUT_CHANGED");
+ const r=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",executionToken,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW4QueueHistoryInput",parameters:[scenario,challenge,expected],devMode:false},120000-(sent-start)),received=io.now(),result=r?.response?.result,o=result?.observation;
+ if(!current()||r?.done!==true||r.error||!keys(result,"status,scenario,sourceWrites,gatePassed,releaseAuthorized,observation")||result.status!=="WORKSPACE_W4_QUEUE_HISTORY_INPUT_COMPONENT"||result.scenario!==scenario||result.sourceWrites!==0||result.gatePassed!==false||result.releaseAuthorized!==false||!keys(o,"schema,kind,scenario,writerId,principalSha256,challenge,bootstrapPin,cursorSha256,stateSha256,state,journalFolderId,myDriveId,startedAt,observedAt,sourceWrites,gatePassed,releaseAuthorized,seal")||o.schema!==1||o.kind!=="WORKSPACE_W4_QUEUE_HISTORY_INPUT_V1"||o.scenario!==scenario||o.writerId!==g.scriptId||o.principalSha256!==w4Scope.principalSha256||o.challenge!==challenge||o.bootstrapPin!==w4Scope.bootstrapPin||o.cursorSha256!==w4Scope.cursorSha256||o.stateSha256!==expected||!o.state||C(o.state).length>48000||hash(o.state)!==expected||![o.journalFolderId,o.myDriveId].every(id)||o.myDriveId===o.journalFolderId||![o.startedAt,o.observedAt,received].every(Number.isSafeInteger)||o.startedAt<sent||o.observedAt<o.startedAt||received<o.observedAt||o.sourceWrites!==0||o.gatePassed!==false||o.releaseAuthorized!==false||!H(o.seal))throw Error("OBSERVER_W4_HISTORY_INPUT_READBACK");
+ const {seal,...body}=o;if(hash(body)!==seal)throw Error("OBSERVER_W4_HISTORY_INPUT_SEAL");
+ const after=await remotePreflight(g,{...io,current}),end=io.now();
+ if(!current()||C(proof)!==C(after)||end<received)throw Error("OBSERVER_W4_HISTORY_INPUT_CHANGED");
+ const b={schema:1,kind:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_SCOPE_V1",ownerApproved:true,w4ScopeSeal:w4Scope.seal,transportSeal:tr.seal,scenario,state:o.state,journalFolderId:o.journalFolderId,myDriveId:o.myDriveId},scope={...b,seal:hash(b)};
+ w4QueueHistoryInput(scope,w4Scope,records);
+ const receipt={schema:1,kind:"WORKSPACE_OWNER_W4_HISTORY_INPUT_TRANSPORT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:tr.seal,source:proof,startedAt:start,sentAt:sent,receivedAt:received,observedAt:end,inputObservationSeal:seal,stateSha256:expected,gatePassed:false,releaseAuthorized:false};
+ return {scope,receipt:{...receipt,seal:hash(receipt)}};
+}
+
 async function observeW4QueueHistory(scope,w4Scope,records,io){
  const v=w4QueueHistoryInput(scope,w4Scope,records),start=io.now(),pin=C([scope,w4Scope,records]),token=io.token(),writer=w4Scope.executable.scriptId,current=()=>io.current()===true&&io.token()===token&&C([scope,w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000;
  const check=()=>{if(!current())throw Error("OBSERVER_W4_QUEUE_HISTORY_REVOKED");};check();
@@ -678,7 +701,9 @@ async function observeW4QueueHistory(scope,w4Scope,records,io){
  for(const {spec,x} of observed.values()){const y=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});if(C(x.after)!==C(y.before)||x.ancestrySha256!==y.ancestrySha256)throw Error("OBSERVER_W4_QUEUE_HISTORY_DRIFT");}
  check();
  const artifacts=[...observed.values()].map(({ref,spec,x})=>({id:ref.id,sha256:ref.sha256,version:spec.version,metadataSha256:digest(C(x.before)),ancestrySha256:x.ancestrySha256})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
- const body={schema:1,kind:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:v.tr.seal,scenario:scope.scenario,stateSha256:v.tr.observation.component.stateSha256,observationSha256:observedHash,terminalComponentSeal:v.tr.observation.component.seal,objects:artifacts.length,objectsSha256:digest(C(artifacts)),completed:summary.completed,previewCompleted:summary.previewCompleted,startedAt:start,observedAt:io.now(),providerJournalReconstructed:true,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
+ const objectsSha256=digest(C(artifacts)),matched=records.filter(r=>["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(r.observation.scenario)&&r.observation.component.stateSha256===v.tr.observation.component.stateSha256&&r.observation.component.observationSha256===observedHash&&(r.observation.scenario!=="UNIFIED_LITERAL_PREVIEW"||summary.previewCompleted===5)).map(r=>({scenario:r.observation.scenario,terminalComponentSeal:r.observation.component.seal,transportSeal:r.seal})).sort((a,b)=>a.scenario<b.scenario?-1:a.scenario>b.scenario?1:0);
+ const evidenceArtifacts=matched.map(m=>({kind:m.scenario==="UNIFIED_LITERAL_QUEUE"?"W4_QUEUE_PROVIDER_JOURNAL":"W4_PREVIEW_PROVIDER_JOURNAL",sha256:digest(C(["W4_PROVIDER_JOURNAL_V1",m.scenario,m.terminalComponentSeal,v.tr.observation.component.stateSha256,observedHash,objectsSha256]))}));
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:v.tr.seal,scenario:scope.scenario,stateSha256:v.tr.observation.component.stateSha256,observationSha256:observedHash,terminalComponentSeal:v.tr.observation.component.seal,objects:artifacts.length,objectsSha256,matched,evidenceArtifacts,completed:summary.completed,previewCompleted:summary.previewCompleted,startedAt:start,observedAt:io.now(),providerJournalReconstructed:true,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 
@@ -705,7 +730,7 @@ async function collectW4ArtifactComponents(scope,io){
 
 async function w4ArtifactTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}};
- const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages});");
+ const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages,history:v6WorkspaceW4QueueHistoryInputProbe});");
  const kinds=Object.keys(W4_ARTIFACT_TERMINALS),stages=core.stages().map(x=>x[0]),H="a".repeat(64),P="b".repeat(64),cursor={schema:1,pin:H,next:stages.length,completed:stages};
  const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),b={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]},g={...b,seal:digest(C(b))},sb={schema:1,kind:"WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_V1",ownerApproved:true,executable:g,principalSha256:P,bootstrapPin:H,cursorSha256:digest(C(cursor)),scenarios:kinds},scope={...sb,seal:digest(C(sb))};
  let mode="",now=1000,live=true,gets=0,posts=0;const challenges=new Set();
@@ -779,6 +804,26 @@ async function w4ArtifactTests(){
  const proof=await hist();ok("independent Drive REST reconstructs all eight queue and five preview historical manifest/shard pairs",proof.objects===26&&media===26&&proof.previewCompleted===5&&proof.observationSha256===tr.observation.component.observationSha256&&proof.providerJournalReconstructed===true&&proof.fullProviderHistoryVerified===false&&proof.gatePassed===false);
  for(const m of ["bytes","acl","writer","drift"]){mode2=m;ok("independent W4 historical artifact rejects "+m,await fail(hist));}mode2="";
  const badState={...sb2,state:{...state,acceptance:{...state.acceptance,stage:11}}};ok("unbound private state snapshot rejected before any REST",await fail(()=>hist({...badState,seal:hash(badState)}))&&getCount===0);
+
+ // The production GAS probe core supplies the private input; independently
+ // check transport binding before deriving any Drive object read scope.
+ let historyPosts=0,historyMode="";
+ const historyRPC={...io,fetch:async(u,o)=>{
+  if(o.method!=="POST")return io.fetch(u,o);
+  historyPosts++;const url=new URL(u),q=JSON.parse(o.body),[k,ch,expected]=q.parameters;
+  if(url.pathname!=="/v1/scripts/deployment:run"||q.function!=="novelV6WorkspaceOwnerW4QueueHistoryInput"||q.devMode!==false||k!=="UNIFIED_LITERAL_PREVIEW"||expected!==hash(state)||o.headers.Authorization!=="Bearer execution")throw Error("history RPC fixture");
+  if(historyMode==="lost")throw Error("lost");
+  const r=core.history(S,{now:()=>now,current:()=>live,pin:()=>H,cursor:()=>cursor,writer:()=>"script",principal:()=>P,digest,inspect:()=>({status:"WORKSPACE_W4_HISTORY_INPUT_OBSERVED",state,stateSha256:hash(state),journalFolderId:"journal",myDriveId:"rootId",sourceWrites:0,gatePassed:false,releaseAuthorized:false,productionWritesAuthorized:false})},k,historyMode==="challenge"?H:ch,expected);
+  if(historyMode==="tamper")r.observation.state.acceptance.stage=11;
+  return new Response(JSON.stringify({done:true,response:{result:r}}));
+ }};
+ const acquire=()=>{gets=0;now=1000;live=true;return acquireW4QueueHistoryInput(scope,rows,"UNIFIED_LITERAL_PREVIEW",historyRPC);};
+ const input=await acquire();ok("actual paused GAS input probe roundtrip derives exact private scope, no manual artifact IDs",C(input.scope)===C(historyScope)&&input.receipt.stateSha256===hash(state)&&historyPosts===1&&gets===6&&input.receipt.releaseAuthorized===false);
+ historyMode="challenge";ok("history input challenge mismatch denied",await fail(acquire));historyMode="lost";ok("history input lost RPC not automatically retried",await fail(acquire)&&historyPosts===3);historyMode="";
+ const invalidStart=historyPosts;ok("non queue scenario cannot invoke private input RPC",await fail(()=>acquireW4QueueHistoryInput(scope,rows,"IMAGE",historyRPC))&&historyPosts===invalidStart);
+ const qtr=rows.find(x=>x.observation.scenario==="UNIFIED_LITERAL_QUEUE"),{seal:qcSeal,...qc}=qtr.observation.component,qcb={...qc,stateSha256:hash(state),observationSha256:hash(summ)},{seal:qoSeal,...qo}=qtr.observation,qob={...qo,component:{...qcb,seal:hash(qcb)}},both=rows.map(x=>x===qtr?reseal(qtr,{observation:{...qob,seal:hash(qob)}}):x);
+ media=0;seenMetadata.clear();const shared=await observeW4QueueHistory(historyScope,scope,both,fixtureIO);ok("identical exact queue and preview terminal state uses one provider traversal",shared.matched.length===2&&shared.evidenceArtifacts.length===2&&media===26);
+
 
 
  const recorded=[];gets=0;now=1000;live=true;const batch=await collectW4ArtifactComponents(scope,{...io,record:(k,r)=>{recorded.push(k);r.observation=null;}});
@@ -2220,7 +2265,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,w4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -2230,6 +2275,20 @@ function ownerReviewLease(scopeSeal,kind,writerId,current){
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--reconstruct-w4-queue-history"){
+  if(!scopePath||!outPath||extra.length!==3||!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(extra[1])||extra[2]!=="--owner-confirms-private-w4-queue-history")throw Error("OBSERVER_W4_QUEUE_HISTORY_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),review=JSON.parse(raw),{principalEntry:e}=preactivationReviewScope(review),j=readPreactivationJournal(review,extra[0]),records=j.rows.filter(x=>x.name.startsWith("W4_")&&x.name!=="W4_SET"&&x.value.status!=="COMPONENT_HOLD").map(x=>x.value);
+  if(j.audit.rpcUncertain!==false||!records.some(r=>r.observation.scenario===extra[1]))throw Error("OBSERVER_W4_QUEUE_HISTORY_JOURNAL");
+  fs.mkdirSync(dest,{mode:0o700});
+  const lease=ownerReviewLease(review.w4Scope.seal,"W4_QUEUE_HISTORY_REVIEW",review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw&&j.current());
+  const input=await acquireW4QueueHistoryInput(review.w4Scope,records,extra[1],{now:()=>Date.now(),current:lease.current,readToken:()=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+e.readSlot],executionToken:()=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+e.executionSlot],fetch});
+  if(input.scope.myDriveId!==review.rootScope.myDriveId||!j.current(true))throw Error("OBSERVER_W4_QUEUE_HISTORY_ROOT");
+  exclusiveRemoteFile(path.join(dest,"input.json"),{review,scope:input.scope});exclusiveRemoteFile(path.join(dest,"input-transport.json"),input.receipt);
+  const component=await observeW4QueueHistory(input.scope,review.w4Scope,records,{now:()=>Date.now(),current:lease.current,token:()=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+review.driveSlot],fetch});
+  if(!j.current(true))throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
+  const body={schema:1,kind:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_REVIEW_V1",scopeSeal:review.w4Scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:j.result.seal,inputTransportSeal:input.receipt.seal,component,gatePassed:false,releaseAuthorized:false},result={...body,seal:digest(C(body))};
+  exclusiveRemoteFile(path.join(dest,"history-review.json"),result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,matchedScenarios:component.matched.map(x=>x.scenario),objects:component.objects,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--observe-w4-queue-history"){
   if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-w4-queue-history")throw Error("OBSERVER_W4_QUEUE_HISTORY_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
