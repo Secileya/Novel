@@ -2070,12 +2070,8 @@ async function observeLegacySourceBackup(scope,io){
 // copied into executable code. The four known scheduled names do nothing;
 // any other old invocation finds no executable handler. Preserve the entire
 // old project and state separately, and drain before an authorized update.
-function legacyRetirementFiles(){
- return [
-  {name:"appsscript",type:"JSON",source:JSON.stringify({timeZone:"Asia/Taipei",runtimeVersion:"V8",exceptionLogging:"STACKDRIVER"})},
-  {name:"Retired",type:"SERVER_JS",source:'// Novel Sync retired: no service calls, no resume function.\nfunction fullNovelSyncNow(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncQuick(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncHourly(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncNovelBothWays(){return "NOVEL_LEGACY_RETIRED";}\n'}
- ];
-}
+const legacyRetirementFiles=vm.runInNewContext(source+"\nv6WorkspaceLegacyRetirementFiles;");
+const retiredSourceComponent=vm.runInNewContext(source+"\nv6WorkspaceRetiredSourceComponent;");
 async function prepareLegacyRetirement(scope,io){
  // Reuse the existing actual source backup verifier, not a new grant or
  // caller assertion. This is a proposal, not a project mutation.
@@ -2092,7 +2088,7 @@ async function observeLegacyRetiredSource(scope,proposal,io){
  const check=()=>{if(!current())throw Error("OBSERVER_LEGACY_RETIREMENT_REVOKED");},files=legacyRetirementFiles(),backup=proposal?.backup,ps=approvedScope(scope?.projectScope);
  const {seal:scopeSeal,...sb}=scope||{},bb={...backup};for(const k of ["seal","principalCoverage","pendingPreservation","originalHistoryVerified"])delete bb[k];
  if(!current()||!sha256(seal)||digest(C(b))!==seal||proposal.schema!==1||proposal.kind!=="WORKSPACE_LEGACY_RETIREMENT_CANDIDATE_V1"||proposal.requiresExplicitOwnerApply!==true||proposal.requiresStatePreservationAndDrain!==true||proposal.gatePassed!==false||proposal.releaseAuthorized!==false||!sha256(scopeSeal)||digest(C(sb))!==scopeSeal||scope.kind!=="WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1"||scope.ownerApproved!==true||proposal.scopeSeal!==scopeSeal||proposal.writerId!==scope.writerId||proposal.originalSourceSha256!==scope.stoppedSourceSha256||proposal.retiredSourceSha256===proposal.originalSourceSha256||ps.projects.length!==1||ps.projects[0].writerId!==scope.writerId||C(files)!==C(proposal.files)||proposal.retiredSourceSha256!==projectSourceDigest(S,{digest},scope.writerId,{scriptId:scope.writerId,files}).sha256||!backup||!sha256(backup.seal)||digest(C(bb))!==backup.seal||backup.kind!=="WORKSPACE_LEGACY_SOURCE_BACKUP_COMPONENT_V1"||backup.sourceBackupVerified!==true||backup.gatePassed!==false||backup.releaseAuthorized!==false||backup.scopeSeal!==scopeSeal||backup.writerId!==scope.writerId||backup.sourceSha256!==scope.stoppedSourceSha256||backup.backupId!==scope.backup?.id||backup.backupVersion!==scope.backup?.version||backup.backupBytesSha256!==scope.backup?.bytesSha256)throw Error("OBSERVER_LEGACY_RETIREMENT_SCOPE");
- const projectIO={now:io.now,current,token:io.projectToken,get:io.projectGet},exact=x=>x?.projects?.length===1&&x.scopeSeal===ps.seal&&x.projects[0].writerId===scope.writerId&&x.projects[0].sourceSha256===proposal.retiredSourceSha256&&x.projects[0].versionedDeployments===0&&x.projects[0].entryPoints===0&&x.projects[0].nonterminalProcesses===0&&x.projects[0].processReadPasses===2;
+ const projectIO={now:io.now,current,token:io.projectToken,get:io.projectGet},exact=x=>x?.projects?.length===1&&x.scopeSeal===ps.seal&&x.projects[0].sourceSha256===proposal.retiredSourceSha256&&retiredSourceComponent(S,{digest,now:io.now,current},scope.writerId,x.projects[0])?.retiredSourceVerified===true;
  const before=await collect(ps,projectIO);check();if(!exact(before))throw Error("OBSERVER_LEGACY_RETIREMENT_PROJECT_REVIEW");
  const actual=await observePrivateDriveObject(scope.backup,{now:io.now,current,token:io.driveToken,fetch:io.driveFetch});
  if(actual.before.version!==scope.backup.version||actual.after.version!==scope.backup.version)throw Error("OBSERVER_LEGACY_RETIREMENT_BACKUP");

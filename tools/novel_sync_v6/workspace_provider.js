@@ -1713,19 +1713,48 @@ function novelV6WorkspaceObserveProject_(writer,budget,observer){
   return JSON.parse(r.getContentText());
  }},writer);}catch(e){if(e?.v5Deferred)throw e;return null;}
 }
+// One shared canonical retirement source for owner preparation and the
+// runtime read-only drift component. A source hash from an arbitrary roster
+// is insufficient: it must equal the complete fixed inert file set.
+function v6WorkspaceLegacyRetirementFiles(){
+ return [
+  {name:"appsscript",type:"JSON",source:JSON.stringify({timeZone:"Asia/Taipei",runtimeVersion:"V8",exceptionLogging:"STACKDRIVER"})},
+  {name:"Retired",type:"SERVER_JS",source:'// Novel Sync retired: no service calls, no resume function.\nfunction fullNovelSyncNow(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncQuick(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncHourly(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncNovelBothWays(){return "NOVEL_LEGACY_RETIRED";}\n'}
+ ];
+}
+
+function v6WorkspaceRetiredSourceComponent(S,io,writer,remote){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),now=io.now(),fresh=t=>Number.isSafeInteger(t)&&t>=0&&t<=now&&now-t<=120000;
+ if(io.current()!==true||!Number.isSafeInteger(now)||now<0||!remote||typeof writer!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(writer))return null;
+ const {seal,triggerCoverage,principalCoverage,pendingPreservation,releaseAuthorized,...body}=remote;
+ if(!H(seal)||seal!==io.digest(C(body))||body.schema!==1||body.kind!=="WORKSPACE_REST_PROJECT_OBSERVATION_V1"||body.writerId!==writer||!fresh(body.startedAt)||!fresh(body.observedAt)||body.observedAt<body.startedAt||!H(body.deploymentSha256)||body.processReadPasses!==2||body.nonterminalProcesses!==0||body.versionedDeployments!==0||body.entryPoints!==0||triggerCoverage!=="NOT_OBSERVED"||principalCoverage!=="NOT_OBSERVED"||pendingPreservation!=="NOT_OBSERVED"||releaseAuthorized!==false)return null;
+ const expected=v6WorkspaceProjectSourceDigest(S,io,writer,{scriptId:writer,files:v6WorkspaceLegacyRetirementFiles()}).sha256;
+ if(body.sourceSha256!==expected||io.current()!==true)return null;
+ return {schema:1,kind:"WORKSPACE_RETIRED_SOURCE_DRIFT_COMPONENT_V1",writerId:writer,retiredSourceSha256:expected,projectObservationSeal:seal,observedAt:body.observedAt,retiredSourceVerified:true,versionedDeployments:0,entryPoints:0,nonterminalProcesses:0,triggerCoverage:"NOT_OBSERVED",principalCoverage:"NOT_OBSERVED",statePreservationVerified:false,gatePassed:false,releaseAuthorized:false};
+}
+// Uses only the already approved independent GET transport, no scripts.run
+// in a retired project. This component never grants writer/phase authority.
+function novelV6WorkspaceRetiredSourceDrift_(writer,budget,observer){
+ if(!observer||typeof observer.current!=="function"||observer.current()!==true||observer.projectApproved?.(writer)!==true)return null;
+ const S=NovelV5Store,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),current=()=>observer.current()===true&&observer.projectApproved(writer)===true;
+ const remote=novelV6WorkspaceObserveProject_(writer,budget,observer);
+ return v6WorkspaceRetiredSourceComponent(S,{digest,now:()=>Date.now(),current},writer,remote);
+}
+
 function testV6WorkspaceProjectObservation(S){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},fails=f=>{try{f();return false;}catch(_){return true;}};
  let now=1000,enabled=true,mode="",reads=[],count=0;
  const io={now:()=>now,current:()=>enabled,digest,get:r=>{
   reads.push(r);if(mode==="revoke")enabled=false;if(mode==="expire")now+=120001;
   if(r.path==="/v1/projects/old")return {scriptId:mode==="foreign"?"other":"old",title:"fixture"};
-  if(r.path.endsWith("/content"))return {scriptId:"old",files:[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:mode==="source"&&++count>1?"changed":"old"}]};
-  if(r.path.endsWith("/deployments"))return mode==="deployed"?{deployments:[{deploymentId:"dep",deploymentConfig:{scriptId:"old",versionNumber:1},entryPoints:[{entryPointType:"WEB_APP"}]}]}:{};
+  if(r.path.endsWith("/content"))return {scriptId:"old",files:["retired","retired-active","retired-deployed"].includes(mode)?v6WorkspaceLegacyRetirementFiles():[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:mode==="source"&&++count>1?"changed":"old"}]};
+  if(r.path.endsWith("/deployments"))return ["deployed","retired-deployed"].includes(mode)?{deployments:[{deploymentId:"dep",deploymentConfig:{scriptId:"old",versionNumber:1},entryPoints:[{entryPointType:"WEB_APP"}]}]}:{};
   if(mode==="error")return {error:{code:403}};
   if(mode==="loop")return {processes:[],nextPageToken:"repeat"};
   if(mode==="malformed")return {nextPageToken:"x"};
   if(mode==="terminal")return {processes:[{functionName:"f",processStatus:"COMPLETED"}]};
   if(mode==="missing")return {processes:[{functionName:"f"}]};
+  if(mode==="retired-active")return {processes:[{functionName:"syncQuick",processStatus:"RUNNING"}]};
   if(mode==="active"&&!r.query.pageToken)return {processes:[],nextPageToken:"page2"};
   if(mode==="active")return {processes:[{functionName:"unlisted",processStatus:"DELAYED"}]};
   return {};
@@ -1743,6 +1772,16 @@ function testV6WorkspaceProjectObservation(S){
  ok("strict live REST still rejects lower-case file type",fails(()=>v6WorkspaceProjectSourceDigest(S,{digest},"old",backup)));
  ok("missing or added helper changes backup source commitment",v6WorkspaceProjectSourceDigest(S,{digest},"old",{...raw,files:raw.files.slice(0,1)},true).sha256!==source.sha256&&v6WorkspaceProjectSourceDigest(S,{digest},"old",{...raw,files:raw.files.concat({name:"Helper",type:"SERVER_JS",source:"// helper"})},true).sha256!==source.sha256);
  ok("duplicate backup files and wrong project rejected",fails(()=>v6WorkspaceProjectSourceDigest(S,{digest},"old",{...raw,files:[...raw.files,raw.files[1]]},true))&&fails(()=>v6WorkspaceProjectSourceDigest(S,{digest},"foreign",raw,true)));
+ const component=(r,w="old")=>v6WorkspaceRetiredSourceComponent(S,io,w,r);
+ now=1000;mode="";ok("old active code cannot satisfy fixed retired source digest",!component(run()));
+ mode="retired";const retired=run(),z=component(retired);
+ ok("actual two-pass GET proves exact inert source without cross-project execution or preservation claim",z?.retiredSourceVerified===true&&z.triggerCoverage==="NOT_OBSERVED"&&z.principalCoverage==="NOT_OBSERVED"&&!z.statePreservationVerified&&!z.gatePassed&&!z.releaseAuthorized&&reads.every(x=>x.method==="GET"));
+ ok("canonical retired source has only two files and four inert handlers",v6WorkspaceLegacyRetirementFiles().length===2&&new Function(v6WorkspaceLegacyRetirementFiles()[1].source+";return [fullNovelSyncNow(),syncQuick(),syncHourly(),syncNovelBothWays()];")().every(x=>x==="NOVEL_LEGACY_RETIRED"));
+ for(const m of ["retired-active","retired-deployed"]){mode=m;ok("retired code still holds "+m,!component(run()));}
+ ok("foreign writer and tampered observation rejected",!component(retired,"foreign")&&!component({...retired,sourceSha256:"c".repeat(64)}));
+ const {seal:rs,triggerCoverage:tc,principalCoverage:pc,pendingPreservation:pp,releaseAuthorized:ra,...rb}=retired;
+ const altered={...rb,sourceSha256:source.sha256};ok("resealed non-retired source not accepted",!component({...altered,seal:digest(S.canonical(altered)),triggerCoverage:tc,principalCoverage:pc,pendingPreservation:pp,releaseAuthorized:ra}));
+ enabled=false;ok("revoked observer denies cached proof",!component(retired));enabled=true;now+=120001;ok("expired observation cannot act as current drift proof",!component(retired));
  return out;
 }
 
