@@ -1686,6 +1686,12 @@ async function legacyRawRevisionTests(){
 
  const anchor=seal({...reviewBody,observations:[]}),capture=async observations=>{const s=seal({...reviewBody,observations}),summary=await review(s);return {scope:s,summary,records:receipts.map(x=>x[1])};};
  const batchA=await capture([scope()]),batchB=await capture([index()]),merge=xs=>mergeLegacyPreservationBatches(registry,anchor,census,xs);
+ mode="bytes";const heldBatch=await capture([scope(),index()]);mode="";
+ const heldCov=merge([heldBatch]);
+ ok("failed component carries exact scope and source binding; other source evidence remains countable",heldBatch.records[1].scopeSeal===heldBatch.scope.observations[0].seal&&heldBatch.records[1].sourceId==="original"&&heldCov.failedSourceIds.includes("original")&&heldCov.uniqueRevisionIndexes===1&&heldCov.uniqueCurrentRawPairs===0&&heldCov.holds.includes("LEGACY_COMPONENT_REVIEW_REQUIRED")&&!heldCov.gatePassed);
+ const corruptHeld={...heldBatch,records:heldBatch.records.slice()};corruptHeld.records[1]={...corruptHeld.records[1],sourceId:"native"};
+ const {seal:hs0,...hb0}=heldBatch.summary;corruptHeld.summary=seal({...hb0,results:hb0.results.map((x,i)=>i?x:{...x,sha256:digest(C(corruptHeld.records[1]))})});
+ ok("resealed component hold cannot be reassigned to another census source",await fail(()=>merge([corruptHeld])));
  let cov=merge([batchA,batchB]);ok("split legacy batches recompute unique coverage while retaining revision and authority holds",cov.known===2&&cov.uniqueCurrentRawPairs===1&&cov.uniqueRevisionIndexes===1&&cov.unobservedSourceIds.length===0&&cov.missingRevisionIndexSourceIds.length===1&&cov.gatePassed===false&&cov.originalVersionHistoryVerified===false);
  ok("duplicate batch replay rejected",await fail(()=>merge([batchA,batchA])));
  const bad={...batchA,records:batchA.records.slice()};bad.records[1]={...bad.records[1],sourceId:"foreign"};
@@ -1836,6 +1842,8 @@ async function legacyRawRevisionTests(){
  ok("actual retained candidate reaches independent revision byte and archive verification with separate index evidence",rwSummary.retainedRevisionComponents===1&&rwSummary.revisionIndexes===1&&rwSummary.checkpointStable&&rwRecords[1].retainedRevisionBytesVerified===true&&rwSummary.originalVersionHistoryVerified===false);
  const rwCoverage=mergeLegacyPreservationBatches(planRegistry,planAnchor,census,[{scope:rwReviewScope,summary:rwSummary,records:rwRecords}]);
  ok("actual retained evidence links to exact index while other visible revisions remain held",rwCoverage.indexLinkedRetainedRevisionComponents===1&&rwCoverage.missingVisibleRevisionBytes.find(x=>x.sourceId==="original")?.revisionIds.length===3&&rwCoverage.originalVersionHistoryVerified===false);
+ const actualIndex=rwRecords[2];
+ ok("retained linkage requires keepForever, same MIME and size as independently read bytes",legacyRetainedIndexRowMatches(actualIndex.revisionRows,match.id,w.mime,w.bytes)&&!legacyRetainedIndexRowMatches(actualIndex.revisionRows,"purgeable",w.mime,w.bytes)&&!legacyRetainedIndexRowMatches(actualIndex.revisionRows,"wrongSize",w.mime,w.bytes)&&!legacyRetainedIndexRowMatches(actualIndex.revisionRows,match.id,"image/jpeg",w.bytes));
  const {seal:rws,...rwb}=rw;
  ok("resealed candidate row versus task mismatch and false history rejected",await fail(()=>legacyPreservationPlanInput(seal({...rwb,rows:[{...rw.rows[0],candidateRevisionIds:["foreign"]}]})))&&await fail(()=>legacyPreservationPlanInput(seal({...rwb,originalVersionHistoryVerified:true}))));
  rwMode="no-md5";rw=await rwRead();ok("missing MD5, purgeable, size and hash mismatch do not create retained candidates",rw.batchPlan===null&&rw.rows[0].status==="HOLD_NO_MATCHING_RETAINED_REVISION"&&!rw.providerStopped);
@@ -2319,10 +2327,10 @@ async function collectLegacyPreservationReview(scope,registry,io){
     else if(type==="WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"&&r.retainedRevisionBytesVerified===true)retained.push(r);
     else throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
    }
-  }catch(e){check();if(e.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP")throw e;holds.push(name+"_REVIEW_REQUIRED");r={status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",gatePassed:false,releaseAuthorized:false};}
+  }catch(e){check();if(e.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP")throw e;holds.push(name+"_REVIEW_REQUIRED");r={status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",scopeSeal:e.seal,sourceId:e.witness?.sourceId??e.source?.id,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};}
   await io.record(name,r);check();results.push({name,scopeSeal:e.seal,sha256:digest(C(r))});
  }
- for(const r of retained){const x=indexes.get(r.sourceId);if(x&&(x.sourceVersion!==r.sourceVersion||x.revisionIndexSha256!==r.revisionIndexSha256||!x.revisionRows.some(v=>v.id===r.revisionId)))holds.push("REVISION_INDEX_CROSS_READBACK_CHANGED");}
+ for(const r of retained){const x=indexes.get(r.sourceId);if(x&&(x.sourceVersion!==r.sourceVersion||x.revisionIndexSha256!==r.revisionIndexSha256||!legacyRetainedIndexRowMatches(x.revisionRows,r.revisionId,x.mime,r.bytes)))holds.push("REVISION_INDEX_CROSS_READBACK_CHANGED");}
  let stable=false;
  try{const last=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});stable=C(input.after)===C(last.before)&&input.ancestrySha256===last.ancestrySha256;}catch(_){check();}
  if(!stable)holds.push("LEGACY_CHECKPOINT_CHANGED");
@@ -2336,6 +2344,9 @@ async function collectLegacyPreservationReview(scope,registry,io){
 // Merge exact private batch evidence, not summary counts. Coverage is
 // descriptive only: a listed revision is not preserved content, and a
 // stable checkpoint is not proof of a stopped writer or its live pointer.
+function legacyRetainedIndexRowMatches(rows,revisionId,mime,bytes){
+ return Array.isArray(rows)&&rows.some(r=>r?.id===revisionId&&r.keepForever===true&&r.mimeType===mime&&r.size===String(bytes));
+}
 function mergeLegacyPreservationBatches(registry,anchor,census,batches){
  const old=validateLegacyPreservationReview(anchor,registry),pin=legacyCensusDigest(census),ids=new Set(census.objects.map(x=>x.id)),H=sha256;
  if(anchor.observations.length||ids.size!==census.objects.length||census.stateSha256!==old.stoppedStateSha256||!Array.isArray(batches)||!batches.length||batches.length>256)throw Error("OBSERVER_LEGACY_COVERAGE_SCOPE");
@@ -2378,7 +2389,7 @@ function mergeLegacyPreservationBatches(registry,anchor,census,batches){
  for(const k of [...ids].sort()){
   const x=sources.get(k);
   if(!x){missing.push(k);missingIndex.push(k);unknownRepresentation.push(k);continue;}
-  if(x.versions.size>1||x.indexes.size>1||x.mimes.size>1||x.index&&[...x.retained.keys()].some(q=>!x.index.some(v=>v.id===q)))x.drift=true;
+  if(x.versions.size>1||x.indexes.size>1||x.mimes.size>1||x.index&&[...x.retained].some(([q,sig])=>!legacyRetainedIndexRowMatches(x.index,q,[...x.mimes][0],JSON.parse(sig)[2])))x.drift=true;
   if(x.failed)failed.push(k);
   if(x.drift){drift.push(k);missingIndex.push(k);unknownRepresentation.push(k);continue;}
   const mime=x.mimes.size===1?[...x.mimes][0]:null;if(!mime)unknownRepresentation.push(k);else if(mime.startsWith("application/vnd.google-apps."))nativeHistory.push(k);else if(x.raw===null)missingBinaryRaw.push(k);
