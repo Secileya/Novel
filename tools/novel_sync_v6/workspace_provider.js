@@ -2150,7 +2150,7 @@ function runV6WorkspaceLegacyPreservationBatch(S,io,census,plan,limit=8){
 // The approved scope covers readback of existing backups, not creation of
 // backups, author mutations, historical completion or deployment.
 function novelV6WorkspaceLegacyPreservationBatch_(census,plan,limit=4){
- const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_PRESERVATION_BATCH_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,gatePassed:false,releaseAuthorized:false});
+ const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_PRESERVATION_BATCH_GRANT"],raw=v6WorkspaceControlValues(p,keys),out=status=>({status,gatePassed:false,releaseAuthorized:false});
  if(novelV5ActiveBudget_||!raw.every(Boolean)||!plan)return out("LEGACY_BATCH_SETUP_REQUIRED");
  try{
   const cfg=JSON.parse(raw[0]),g=JSON.parse(raw[1]),t=cfg?.bindings?.transfer,S=NovelV5Store,C=S.canonical;
@@ -2159,13 +2159,13 @@ function novelV6WorkspaceLegacyPreservationBatch_(census,plan,limit=4){
   if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!t||t.writerId!==writer||ScriptApp.getProjectTriggers().length||C(Object.keys(b).sort())!==C(["schema","kind","ownerApproved","writerId","rootId","planSeal","backupFolderId","journalFolderId"].sort())||g.schema!==1||g.kind!=="WORKSPACE_LEGACY_BATCH_READBACK_GRANT_V1"||g.ownerApproved!==true||g.writerId!==writer||g.rootId!==t.rootId||g.planSeal!==plan.seal||seal!==digest(C(b))||plan.writerId!==writer||g.backupFolderId!==t.folderId||g.journalFolderId!==t.journalFolderId||plan.backupFolderId!==g.backupFolderId||plan.journalFolderId!==g.journalFolderId||new Set([g.rootId,g.backupFolderId,g.journalFolderId]).size!==3)return out("LEGACY_BATCH_SCOPE_REQUIRED");
   const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_LEGACY_PRESERVATION_RETRY"),v=>p.setProperty("NOVEL_V6_LEGACY_PRESERVATION_RETRY",String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p));
   let held=false;
-  const current=()=>held&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  const current=()=>held&&v6WorkspaceControlsCurrent(p,keys,raw)&&!ScriptApp.getProjectTriggers().length;
   const plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),storage=novelV5PrivateIO_(g.journalFolderId,writer),bind=folderId=>({writerId:writer,rootId:g.rootId,folderId,maxBytes:20*1024*1024});
   const check=()=>current()&&plain.checkBinding(bind(g.backupFolderId))&&plain.checkBinding(bind(g.journalFolderId))&&current();
   const io={...plain,digest,current,scopeCurrent:x=>x.seal===g.planSeal&&x.writerId===writer,storage:{...storage,setHead:(k,v)=>{if(!check())throw Error("LEGACY_BATCH_REVOKED");storage.setHead(k,v);}},lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("LEGACY_BATCH_BUSY");held=true;try{if(!check())return out("LEGACY_BATCH_SCOPE_REQUIRED");return fn();}finally{held=false;l.releaseLock();}}};
   // The common runner tests current before locking. Only this preflight
   // check is unlocked; all provider and checkpoint operations are locked.
-  io.current=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  io.current=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&!ScriptApp.getProjectTriggers().length;
   novelV5ActiveBudget_=budget;
   try{return runV6WorkspaceLegacyPreservationBatch(S,io,census,plan,limit);}finally{novelV5ActiveBudget_=null;}
  }catch(e){return out(e?.v5Deferred?"LEGACY_BATCH_DEFERRED":"LEGACY_BATCH_REVIEW");}
@@ -2265,7 +2265,7 @@ function v6WorkspaceLegacyCaptureTransfer(io,journal,policy,transfer,b,pin,curre
 // All writes are immutable private copies/checkpoints; no old-project,
 // author source, schedule, GitHub, or release-grant mutations.
 function novelV6WorkspaceLegacyCaptureStep_(census,plan,recheck=false){
- const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false});
+ const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_CAPTURE_GRANT"],raw=v6WorkspaceControlValues(p,keys),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false});
  if(novelV5ActiveBudget_||!raw.every(Boolean)||!plan)return out("LEGACY_CAPTURE_SETUP_REQUIRED");
  try{
   const S=NovelV5Store,C=S.canonical,cfg=JSON.parse(raw[0]),g=JSON.parse(raw[1]),t=cfg?.bindings?.transfer,b=plan.binding;
@@ -2274,7 +2274,7 @@ function novelV6WorkspaceLegacyCaptureStep_(census,plan,recheck=false){
   if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!t||t.writerId!==writer||!b||b.writerId!==writer||b.rootId!==t.rootId||b.folderId!==t.folderId||b.journalFolderId!==t.journalFolderId||!Number.isSafeInteger(t.maxBytes)||b.maxBytes>t.maxBytes||ScriptApp.getProjectTriggers().length||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","planSeal","bindingSha256"].sort())||g.schema!==1||g.kind!=="WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1"||g.ownerApproved!==true||g.writerId!==writer||g.planSeal!==plan.seal||g.bindingSha256!==digest(C(b))||seal!==digest(C(body)))return out("LEGACY_CAPTURE_SCOPE_REQUIRED");
   const retry="NOVEL_V6_LEGACY_CAPTURE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p));
   const plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),storage=novelV5PrivateIO_(b.journalFolderId,writer),journal=buildV6TransferJournal(S,storage,{writerId:writer,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId,allowInitialize:false});
-  let held=false;const configCurrent=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  let held=false;const configCurrent=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&!ScriptApp.getProjectTriggers().length;
   const folderCurrent=()=>held&&configCurrent()&&plain.checkBinding(b)&&plain.checkBinding({...b,folderId:b.journalFolderId})&&configCurrent();
   const io={...plain,digest,current:configCurrent,scopeCurrent:x=>x.seal===g.planSeal&&digest(C(x.binding))===g.bindingSha256,checkBinding:x=>C(x)===C(b)&&folderCurrent(),storage:{...storage,setHead:(k,v)=>{if(!folderCurrent())throw Error("LEGACY_CAPTURE_REVOKED");storage.setHead(k,v);}},lock:fn=>journal.lock(()=>{held=true;try{return folderCurrent()?fn():out("LEGACY_CAPTURE_SCOPE_REQUIRED");}finally{held=false;}})};
   io.transfer=(x,pin,current)=>{if(!held||!folderCurrent())throw Error("LEGACY_CAPTURE_SCOPE");return v6WorkspaceLegacyCaptureTransfer(io,journal,createV6FormatPolicy(),createV6PrivateTransfer(),x,pin,()=>held&&current());};
@@ -2710,7 +2710,7 @@ function v6WorkspaceLegacyAssociationDraftReadback(S,io,scope,pin){
 // readback and complete private inventory/coverage journal. No legacy source
 // write, grant issuance, file move, trigger installation or public data.
 function novelV6WorkspaceLegacyAssociationProposal_(spec,scope,principal,properties,census,rawPlan,nativePlan){
- const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],values=keys.map(k=>p.getProperty(k)),out=status=>({status,sourceWrites:0,publicationAuthorized:false,releaseAuthorized:false,originalHistoryVerified:false});
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],values=v6WorkspaceControlValues(p,keys),out=status=>({status,sourceWrites:0,publicationAuthorized:false,releaseAuthorized:false,originalHistoryVerified:false});
  if(novelV5ActiveBudget_||!values.every(Boolean)||spec?.kind!=="V3"||!scope||!principal||!properties||!census||!rawPlan||!nativePlan||ScriptApp.getProjectTriggers().length)return out("LEGACY_ASSOCIATION_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("LEGACY_ASSOCIATION_BUSY");
  let held=true;
@@ -2744,7 +2744,7 @@ function novelV6WorkspaceLegacyAssociationProposal_(spec,scope,principal,propert
 }
 
 function novelV6WorkspaceNativeRelocationPlan_(census,rawPlan,nativePlan,plan,indexOffset=null){
- const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_NATIVE_RELOCATION_PREVIEW_GRANT"],values=keys.map(k=>p.getProperty(k)),out=status=>({status,sourceWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_NATIVE_RELOCATION_PREVIEW_GRANT"],values=v6WorkspaceControlValues(p,keys),out=status=>({status,sourceWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
  if(novelV5ActiveBudget_||!values.every(Boolean)||!census||!rawPlan||!nativePlan||!plan)return out("NATIVE_RELOCATION_SETUP_REQUIRED");
  try{
   const S=NovelV5Store,C=S.canonical,[cfg,inv,setup,rg,ng,policy,g]=values.map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),b=rawPlan.binding,t=cfg?.bindings?.transfer,n=validateV6NativeBindings(cfg,inv,[],writer),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
@@ -3013,7 +3013,7 @@ function runV6WorkspaceLegacyCoverageStep(S,io,census,rawPlan,nativePlan,limit=4
 }
 
 function novelV6WorkspaceLegacyCoverageStep_(census,rawPlan,nativePlan){
- const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],values=keys.map(k=>p.getProperty(k)),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],values=v6WorkspaceControlValues(p,keys),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
  if(novelV5ActiveBudget_||!values.every(Boolean)||!rawPlan||!nativePlan)return out("LEGACY_COVERAGE_SETUP_REQUIRED");
  try{
   const S=NovelV5Store,C=S.canonical,[cfg,inv,setup,rg,ng]=values.map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),n=validateV6NativeBindings(cfg,inv,[],writer),b=rawPlan.binding,t=cfg?.bindings?.transfer;
@@ -3101,13 +3101,13 @@ function runV6WorkspaceLegacyBatch(S,io,census,rawPlan,nativePlan){
 // coordinator lock is released before a child takes the real script lock.
 // The durable wheel contains only seals, lane names, booleans and counters.
 function novelV6WorkspaceLegacyBatchStep_(census,rawPlan,nativePlan){
- const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
+ const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_LEGACY_CAPTURE_GRANT","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=v6WorkspaceControlValues(p,keys),out=status=>({status,authorWrites:0,gatePassed:false,releaseAuthorized:false,originalHistoryVerified:false});
  if(novelV5ActiveBudget_||!raw.every(Boolean)||!rawPlan||!nativePlan)return out("LEGACY_BATCH_SETUP_REQUIRED");
  try{
   const S=NovelV5Store,C=S.canonical,[cfg,g,n]=raw.map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),grant=(x,kind,plan,field,bind)=>{const {seal,...body}=x;return x.schema===1&&x.kind===kind&&x.ownerApproved===true&&x.writerId===writer&&x.planSeal===plan.seal&&x[field]===digest(C(bind))&&seal===digest(C(body));};
   if(cfg.writerId!==writer||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.publicWritesEnabled!==false||!grant(g,"WORKSPACE_LEGACY_PRIVATE_CAPTURE_GRANT_V1",rawPlan,"bindingSha256",rawPlan.binding)||!grant(n,"WORKSPACE_LEGACY_NATIVE_CAPTURE_GRANT_V1",nativePlan,"bindingsSha256",nativePlan.bindings)||ScriptApp.getProjectTriggers().length)return out("LEGACY_BATCH_SCOPE_REQUIRED");
   const key="NOVEL_V6_LEGACY_BATCH_"+digest(C(["COVERAGE_V1",rawPlan.seal,nativePlan.seal,census?.objects?.length]));
-  const current=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  const current=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&!ScriptApp.getProjectTriggers().length;
   return runV6WorkspaceLegacyBatch(S,{digest,current,now:()=>Date.now(),read:()=>{const x=p.getProperty(key);return x?JSON.parse(x):null;},write:x=>{if(!current())throw Error("LEGACY_BATCH_REVOKED");p.setProperty(key,C(x));},lock:f=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("LEGACY_BATCH_BUSY");try{return f();}finally{l.releaseLock();}},step:lane=>{
    if(!current())throw Error("LEGACY_BATCH_REVOKED");
    return lane==="COVERAGE"?novelV6WorkspaceLegacyCoverageStep_(census,rawPlan,nativePlan):lane==="RAW_CAPTURE"?novelV6WorkspaceLegacyCaptureStep_(census,rawPlan):lane==="RAW_RECHECK"?novelV6WorkspaceLegacyCaptureStep_(census,rawPlan,true):lane==="NATIVE_CAPTURE"?novelV6WorkspaceLegacyNativeStep_(census,nativePlan):novelV6WorkspaceLegacyNativeStep_(census,nativePlan,true);
@@ -3333,7 +3333,7 @@ function v6WorkspaceLegacyNativeProvider(S,io,b,copyJournal,evidenceJournal,engi
 // An existing separately sealed bulk approval and initialized journals are
 // required. No automatic grant creation, legacy source mutation or schedule.
 function novelV6WorkspaceLegacyNativeStep_(census,plan,recheck=false){
- const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,sourceWrites:0,gatePassed:false,releaseAuthorized:false});
+ const p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_V6_LEGACY_NATIVE_CAPTURE_GRANT"],raw=v6WorkspaceControlValues(p,keys),out=status=>({status,sourceWrites:0,gatePassed:false,releaseAuthorized:false});
  if(novelV5ActiveBudget_||!raw.every(Boolean)||!plan)return out("LEGACY_NATIVE_SETUP_REQUIRED");
  try{
   const S=NovelV5Store,C=S.canonical,[cfg,inv,setup,g]=raw.map(x=>JSON.parse(x)),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),b=validateV6NativeBindings(cfg,inv,[],writer);
@@ -3344,7 +3344,7 @@ function novelV6WorkspaceLegacyNativeStep_(census,plan,recheck=false){
   const retry="NOVEL_V6_LEGACY_NATIVE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:100000,fetch:180,drive:160,blob:90},v6SharedBudget64(p));
   const plain=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
   let held=false;
-  const configCurrent=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&!ScriptApp.getProjectTriggers().length;
+  const configCurrent=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&!ScriptApp.getProjectTriggers().length;
   const folderCurrent=()=>held&&configCurrent()&&[b.native,b.evidence].every(x=>plain.checkBinding(x)&&plain.checkBinding({...x,folderId:x.journalFolderId}))&&configCurrent();
   const storage=x=>{const base=novelV5PrivateIO_(x.journalFolderId,writer);return {...base,lock:f=>{if(!held)throw Error("LEGACY_NATIVE_LOCK");return f();},setHead:(k,v)=>{if(!folderCurrent())throw Error("LEGACY_NATIVE_REVOKED");base.setHead(k,v);}};};
   const nstore=storage(b.native),estore=storage(b.evidence),nj=buildV6NativeJournal(S,nstore,b.native),ej=buildV6NativeEvidenceJournal(S,estore,b.evidence);
@@ -3544,10 +3544,18 @@ function createV6WorkspaceRuntimeObserverTransport(S,io){
   if(ids.some(k=>!id(k))||new Set(ids).size!==ids.length||C(ids.slice().sort())!==C(actual.slice().sort())||scope.projects.some(x=>!Array.isArray(x.principals)||!x.principals.length||x.principals.length>32||x.principals.some(k=>!H(k))||new Set(x.principals).size!==x.principals.length))return null;
   return new Set(ids);
  };
+ let validated=null;
+ function snapshot(){
+  if(!ready())return null;
+  const registry=io.registry(),scope=io.readScope(),input=C([registry,scope]);
+  if(validated?.input===input)return validated;
+  const ids=projectSet(registry,scope);
+  if(!ids){validated=null;return null;}
+  validated={registry,scope,ids,input};return validated;
+ }
  function pin(){
-  if(!ready())return null;const registry=io.registry(),scope=io.readScope(),ids=projectSet(registry,scope);
-  if(!ids)return null;
-  const input=C([registry,scope]),current=()=>ready()&&C([io.registry(),io.readScope()])===input,tokens=new Map();
+  const s=snapshot();if(!s)return null;const {registry,scope,ids,input}=s;
+  const current=()=>ready()&&C([io.registry(),io.readScope()])===input,tokens=new Map();
   const token=k=>{
    if(!current()||!ids.has(k))return null;
    const t=io.readToken(k);if(typeof t!=="string"||!t||/[\r\n]/.test(t))return null;
@@ -3578,7 +3586,7 @@ function createV6WorkspaceRuntimeObserverTransport(S,io){
   };
   return {scriptObserver,observeWriters,inspectGate:(k,r,g)=>current()?io.inspectGate(k,r,g,{current,budget,scriptObserver}):null,runtimeCurrent:current,...(typeof io.inspectPhase==="function"?{inspectPhase:(...args)=>current()?io.inspectPhase(...args,{current,budget,scriptObserver}):null}:{})};
  }
- return {forAuthority,runtimeCurrent:()=>!!pin()};
+ return {forAuthority,runtimeCurrent:()=>!!snapshot()};
 }
 // This adapter uses the actual GAS local principal observation and existing
 // fixed REST source/process reader. No token is written to properties by
@@ -4072,10 +4080,10 @@ function v6WorkspaceW5SettlementScope(S,D,scope,g,e,row,d,now,writer,principal){
 // Public MYSELF readback uses the already installed owner scope and
 // existing exact provider proof. No caller-selected plan or publisher.
 function novelV6WorkspaceOwnerW5Readback(request){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE","NOVEL_V6_WORKSPACE_W5_NATIVE_DISPATCH","NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE","NOVEL_V6_WORKSPACE_W5_MANIFEST","NOVEL_V6_GITHUB_TOKEN"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,gitVerified:false,driveVerified:false,gatePassed:false,releaseAuthorized:false}),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),C=S.canonical,D=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE","NOVEL_V6_WORKSPACE_W5_NATIVE_DISPATCH","NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE","NOVEL_V6_WORKSPACE_W5_MANIFEST","NOVEL_V6_GITHUB_TOKEN"],raw=v6WorkspaceControlValues(p,keys),out=status=>({status,gitVerified:false,driveVerified:false,gatePassed:false,releaseAuthorized:false}),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),C=S.canonical,D=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
  if(!request||Object.keys(request).sort().join(",")!=="challenge,operationSeal,schema"||request.schema!==1||![request.challenge,request.operationSeal].every(H)||raw.some(x=>!x)||novelV5ActiveBudget_)return out("WORKSPACE_W5_SETTLEMENT_SCOPE_REQUIRED");
  const [cfg,g,e,scope,dispatch,stage,descriptor]=raw.slice(0,7).map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),t=cfg?.bindings?.transfer,mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
- const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&Date.now()<g?.expiresAt&&novelV6WorkspaceLocalPauseCurrent_(p);
+ const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&Date.now()<g?.expiresAt&&novelV6WorkspaceLocalPauseCurrent_(p);
  if(!v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)||!v6WorkspaceW5DispatchScopeValid(S,D,scope)||request.operationSeal!==scope.operationSeal||principal!==scope.principalSha256||!current())return out("WORKSPACE_W5_SETTLEMENT_SCOPE_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_W5_SETTLEMENT_BUSY");let held=true;
  try{
@@ -4131,12 +4139,12 @@ function v6WorkspaceW5PendingControlPlan(S,D,g,scope,row){
 function novelV6WorkspaceOwnerW5Operation_(observer,request){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),C=S.canonical,D=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),out=status=>({status,overall:"PARTIAL",sourceWrites:0,driveVerified:false,gatePassed:false,releaseAuthorized:false}),writer=ScriptApp.getScriptId(),prepare=["STAGE","PREPARE"].includes(request?.operation);
  if(!v6WorkspaceObserverContractPresent(observer,true)||novelV5ActiveBudget_||!request||!["STAGE","PREPARE","CLAIM","AUTHORIZE"].includes(request.operation))return out("WORKSPACE_W5_OWNER_OBSERVER_REQUIRED");
- const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_INPUT_SCOPE","NOVEL_V6_WORKSPACE_W5_INPUT_DESCRIPTOR","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE","NOVEL_V6_GITHUB_TOKEN",prepare?"NOVEL_V6_WORKSPACE_W5_PREPARATION_SCOPE":"NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE"],raw=keys.map(k=>p.getProperty(k));
+ const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_INPUT_SCOPE","NOVEL_V6_WORKSPACE_W5_INPUT_DESCRIPTOR","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE","NOVEL_V6_GITHUB_TOKEN",prepare?"NOVEL_V6_WORKSPACE_W5_PREPARATION_SCOPE":"NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE"],raw=v6WorkspaceControlValues(p,keys);
  if(raw.some(x=>!x)||raw[5]!=="PRODUCTION_MIGRATION")return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_W5_OWNER_BUSY");let held=true;
  try{
   const [cfg,g,e,inputScope,inputDescriptor]=raw.slice(0,5).map(JSON.parse),scope=JSON.parse(raw[7]),t=cfg?.bindings?.transfer,mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
-  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>held&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p)&&Date.now()<g?.expiresAt&&Date.now()<scope?.expiresAt;
+  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>held&&observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw)&&novelV6WorkspaceLocalPauseCurrent_(p)&&Date.now()<g?.expiresAt&&Date.now()<scope?.expiresAt;
   if(!v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)||!g||!e||g.writerId!==writer||g.evidenceSha256!==D(C(e))||!current())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
   if(prepare?!v6WorkspaceW5PreparationScope(S,D,scope,g,principal,request,Date.now())||scope.inputScopeSeal!==inputScope.seal:!v6WorkspaceW5DispatchScopeValid(S,D,scope)||scope.principalSha256!==principal||scope.operationSeal!==g.operationSeal||scope.grantSeal!==g.seal||scope.writerId!==writer||scope.sourceSha256!==g.sourceSha256)return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
   const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_WORKSPACE_W5_CONTROL_RETRY"),v=>p.setProperty("NOVEL_V6_WORKSPACE_W5_CONTROL_RETRY",String(v)),{ms:180000,fetch:280,drive:180,blob:140},v6SharedBudget64(p));novelV5ActiveBudget_=budget;
@@ -4642,8 +4650,8 @@ function v6WorkspaceInspectMigrationPhase(S,io,t,g,head,live){
  return {verified:true,phase:t.phase,currentGitHead:head,workspaceRootId:workspace.rootId,baselineManifestSha256:p.manifestSha256,legacyStateSha256:live.legacyStateSha256,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed};
 }
 function novelV6WorkspaceInspectMigrationPhase_(b,budget,authority,t,g,head,live){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],raw=keys.map(k=>p.getProperty(k)),[cfg,inv,read,policy]=raw.map(x=>JSON.parse(x||"null")),root=read?.workspaceRoot,priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),digest=priv.digestText,C=S.canonical;
- const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&authority.phaseGrantCurrent(g)===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p);
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],raw=v6WorkspaceControlValues(p,keys),[cfg,inv,read,policy]=raw.map(x=>JSON.parse(x||"null")),root=read?.workspaceRoot,priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),digest=priv.digestText,C=S.canonical;
+ const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&authority.phaseGrantCurrent(g)===true&&v6WorkspaceControlsCurrent(p,keys,raw)&&novelV6WorkspaceLocalPauseCurrent_(p);
  if(!cfg||!inv||!root||!v6WorkspaceW5PrivateBindingCurrent(cfg,g.writerId,b)||!v6WorkspaceQueueReadGrant(S,digest,g.writerId,{binding:g.binding,workspaceRoot:root},read)||read.seal!==g.scopeSeal||root.writeRootId!==g.workspaceRootId||root.myDriveId!==b.rootId||!current())return null;
  const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),excludedPin=C([...new Set(excluded)].sort()),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",read.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},JSON.parse(excludedPin)])),scopeCurrent=()=>current()&&C([...new Set(v6RuntimeExcludedIds(cfg.bindings,inv,p))].sort())===excludedPin;
  if(policyPin!==g.policyPin||policy&&(policy.writerId!==g.writerId||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId)||[root.workspaceId,root.writeRootId].some(k=>excluded.includes(k))||!current())return null;
@@ -4667,8 +4675,8 @@ function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase,operation=null)
  if(typeof observer?.forAuthority==="function"){const outer=observer.runtimeCurrent,held=observer.held;if(typeof outer!=="function"||typeof held!=="function")throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");const guard=()=>held()===true&&outer()===true,adapted=observer.forAuthority(guard,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted,runtimeCurrent:()=>guard()&&adapted.runtimeCurrent()===true};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=operation==="FAMILY_GENERATION"&&phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6_FAMILY":operation!==null?null:phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
  if(!prefix||!observer||phase!=="PRODUCTION_MIGRATION"&&typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
- const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
- const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null")),current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=v6WorkspaceControlValues(p,keys);
+ const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null")),current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw);
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
  if(!grant||!evidence||!registry||!raw[3]||!current())throw Error("WORKSPACE_PHASE_CONTROL_REQUIRED");
  const base={...observer,runtimeCurrent:current,phaseGrant:()=>grant,phaseEvidence:()=>evidence,phaseGrantCurrent:g=>current()&&S.canonical(g)===S.canonical(grant),digest,now:()=>Date.now()};
@@ -4729,9 +4737,9 @@ function testV6WorkspacePhaseAuthority(S){
 
 function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
  if(typeof observer?.forAuthority==="function"){const outer=observer.runtimeCurrent,held=observer.held;if(typeof outer!=="function"||typeof held!=="function")throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");const guard=()=>held()===true&&outer()===true,adapted=observer.forAuthority(guard,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted,runtimeCurrent:()=>guard()&&adapted.runtimeCurrent()===true};}
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=v6WorkspaceControlValues(p,keys);
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null"));
- const current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ const current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw);
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
  if(!grant||!evidence||!registry||!raw[3]||!current())throw Error("WORKSPACE_RELEASE_CONTROL_REQUIRED");
  const base={...observer,held:observer.held,runtimeCurrent:current,releaseGrant:()=>grant,releaseEvidence:()=>evidence,releaseGrantCurrent:g=>current()&&S.canonical(g)===S.canonical(grant),digest};
