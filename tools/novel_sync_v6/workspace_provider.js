@@ -3550,6 +3550,44 @@ function novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected){
  }
  return createV6WorkspaceW5Dispatch(S,{...authority,digest,runtimeCurrent,pending:()=>store.load()?.state.rows[key]||null,manifestDescriptor:()=>read(M),verifyManifest,record:()=>read(K),save:x=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_DISPATCH_CONTROL");const raw=JSON.stringify(x);p.setProperty(K,raw);if(p.getProperty(K)!==raw)throw Error("WORKSPACE_W5_DISPATCH_PROPERTY_READBACK");}},plan,expected);
 }
+// Separate exact owner-executable dispatch boundary. The scope is installed
+// independently in the private writer, never supplied as an authorization
+// by the caller. No public GAS entrypoint until a real phase observer exists.
+function v6WorkspaceW5DispatchScopeValid(S,D,scope){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
+ const {seal,...b}=scope||{};
+ return !!scope&&Object.keys(b).sort().join(",")==="expiresAt,grantSeal,kind,operationSeal,ownerApproved,principalSha256,repository,ref,schema,sourceSha256,ticketSeal,writerId"&&scope.schema===1&&scope.kind==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1"&&scope.ownerApproved===true&&scope.repository==="Secileya/Novel"&&scope.ref==="main"&&id(scope.writerId)&&[seal,scope.grantSeal,scope.operationSeal,scope.principalSha256,scope.sourceSha256,scope.ticketSeal].every(H)&&Number.isSafeInteger(scope.expiresAt)&&scope.expiresAt>0&&D(C(b))===seal;
+}
+function v6WorkspaceW5DispatchRequest(S,io,request){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=status=>({status,releaseAuthorized:false,gatePassed:false,driveVerified:false});
+ const scope=io.scope(),grant=io.phaseGrant(),now=io.now();
+ if(!v6WorkspaceW5DispatchScopeValid(S,io.digest,scope)||!request||Object.keys(request).sort().join(",")!=="challenge,claimId,operation,proofSeal,schema,scopeSeal"||request.schema!==1||!["CLAIM","AUTHORIZE"].includes(request.operation)||![request.challenge,request.claimId,request.proofSeal].every(H)||request.scopeSeal!==scope.seal||!Number.isSafeInteger(now)||now<0||now>=scope.expiresAt||!grant||grant.seal!==scope.grantSeal||grant.operationSeal!==scope.operationSeal||grant.sourceSha256!==scope.sourceSha256||grant.writerId!==scope.writerId||grant.repository!==scope.repository||grant.ref!==scope.ref||grant.phase!=="PRODUCTION_MIGRATION"||!Number.isSafeInteger(grant.expiresAt)||scope.expiresAt>grant.expiresAt)return out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW");
+ const pin=C([scope,grant]),rq=C(request),current=()=>io.held()===true&&io.runtimeCurrent()===true&&io.writerId()===scope.writerId&&io.phaseGrantCurrent(grant)===true&&C([io.scope(),io.phaseGrant()])===pin&&C(request)===rq&&Number.isSafeInteger(io.now())&&io.now()>=now&&io.now()<scope.expiresAt&&io.principalSha256()===scope.principalSha256;
+ if(!current()||request.operation==="CLAIM"&&request.proofSeal!==scope.ticketSeal)return out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW");
+ // Reuse the existing persisted dispatch state machine. No arbitrary
+ // function, plan, receipt, authority, issue or Git mutation in this API.
+ const dispatch=io.dispatch(current);
+ if(!dispatch||!current())return out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW");
+ const r=request.operation==="CLAIM"?dispatch.claim(request.proofSeal,request.challenge,request.claimId):dispatch.authorize(request.proofSeal,request.challenge,request.claimId);
+ if(!current()||!r||r.releaseAuthorized!==false||r.gatePassed!==false||r.driveVerified!==false)return out("WORKSPACE_W5_OWNER_DISPATCH_RESPONSE_REVIEW");
+ const successful=request.operation==="CLAIM"?"WORKSPACE_W5_DISPATCH_CLAIMED":"WORKSPACE_W5_DISPATCH_CURRENT",field=request.operation==="CLAIM"?"claim":"check";
+ if(r.status!==successful)return /^WORKSPACE_W5_DISPATCH_(?:CLAIM_REVIEW|CONTROL_REQUIRED)$/.test(r.status||"")?out(r.status):out("WORKSPACE_W5_OWNER_DISPATCH_RESPONSE_REVIEW");
+ const p=r[field];
+ if(!p||p.operationSeal!==scope.operationSeal||p.writerId!==scope.writerId||p.sourceSha256!==scope.sourceSha256||p.grantSeal!==scope.grantSeal||p.claimId!==request.claimId||!H(p.seal))return out("WORKSPACE_W5_OWNER_DISPATCH_RESPONSE_REVIEW");
+ const {seal,...body}=p;
+ if(io.digest(C(body))!==seal||request.operation==="AUTHORIZE"&&(p.claimSeal!==request.proofSeal||p.expiresAt>scope.expiresAt)||request.operation==="CLAIM"&&p.claimExpiresAt>scope.expiresAt)return out("WORKSPACE_W5_OWNER_DISPATCH_RESPONSE_REVIEW");
+ return {...out(successful),[field]:p};
+}
+// Internal adapter only: the caller supplies the already-held script lock
+// and independent phase authority. The extra scope/principal fence is also
+// composed into the actual dispatch guard, before any durable claim/permit.
+function novelV6WorkspaceW5DispatchRequest_(b,budget,authority,plan,expected,request){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE",raw=p.getProperty(K),scope=JSON.parse(raw||"null"),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ const principalSha256=()=>{const e=Session.getEffectiveUser().getEmail();return typeof e==="string"&&e.trim()&&e.includes("@")?digest(S.canonical(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",e.trim().toLowerCase()])):null;};
+ const current=()=>p.getProperty(K)===raw&&authority.held()===true&&authority.runtimeCurrent()===true&&novelV6WorkspaceLocalPauseCurrent_(p);
+ return v6WorkspaceW5DispatchRequest(S,{digest,scope:()=>scope,now:()=>Date.now(),held:authority.held,runtimeCurrent:current,writerId:()=>ScriptApp.getScriptId(),principalSha256,phaseGrant:authority.phaseGrant,phaseGrantCurrent:authority.phaseGrantCurrent,dispatch:fence=>novelV6WorkspaceW5NativeDispatch_(b,budget,{...authority,runtimeCurrent:()=>current()&&fence()},plan,expected)},request);
+}
+
 // Prepare only a dispatch ticket via the existing exact proof transaction.
 // No native send in Apps Script. Candidate raw commit bytes are verified
 // against the approved Git OID and independently reconstructed full tree.
@@ -3651,6 +3689,18 @@ function testV6WorkspaceW5Dispatch(S){
  f=fixture();f.issue();f.now=f.row.expiresAt;ok("expired ticket is held",f.claim().status===P+"CLAIM_REVIEW");
  f=fixture();f.issue();f.claim();f.live=false;ok("runtime revocation fences claim",f.auth().status===P+"CLAIM_REVIEW");
  f=fixture();f.issue();f.claim();const read=f.io.verifyManifest;f.io.verifyManifest=()=>{f.d.version="2";return read();};ok("descriptor changed during verification cannot authorize",f.auth().status===P+"CONTROL_REQUIRED");
+ f=fixture();f.issue();const principal=digest("owner"),scopeBody={schema:1,kind:"WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",operationSeal:key,grantSeal:f.g.seal,sourceSha256:f.g.sourceSha256,principalSha256:principal,ticketSeal:f.row.seal,expiresAt:f.row.expiresAt},scope={...scopeBody,seal:digest(C(scopeBody))};
+ let who=principal,outerCurrent=true,scopeNow=scope;
+ const endpoint={digest,scope:()=>scopeNow,now:()=>f.now,held:()=>f.live,runtimeCurrent:()=>outerCurrent&&f.live,writerId:()=>"writer",principalSha256:()=>who,phaseGrant:()=>f.g,phaseGrantCurrent:()=>f.live,dispatch:fence=>createV6WorkspaceW5Dispatch(S,{...f.io,runtimeCurrent:()=>f.live&&fence()},plan,expected)};
+ const request={schema:1,scopeSeal:scope.seal,operation:"CLAIM",proofSeal:scope.ticketSeal,challenge:secret,claimId},remote=x=>v6WorkspaceW5DispatchRequest(S,endpoint,x);
+ who=digest("foreign");ok("owner request rejects wrong effective principal without mutation",remote(request).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===1);who=principal;
+ ok("owner request forbids extra plan or arbitrary method",remote({...request,plan}).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&remote({...request,operation:"ISSUE"}).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===1);
+ const claimed=remote(request);ok("authenticated boundary consumes exact real core claim only once",claimed.status===P+"CLAIMED"&&f.row.state==="CLAIMED"&&f.writes===2&&remote(request).status===P+"CLAIM_REVIEW"&&f.writes===2);
+ const ar={...request,operation:"AUTHORIZE",proofSeal:claimed.claim.seal};
+ outerCurrent=false;ok("revoked private scope stops authorize",remote(ar).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===2);outerCurrent=true;
+ scopeNow={...scope,ownerApproved:false};ok("tampered installed scope cannot consume permit",remote(ar).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===2);scopeNow=scope;
+ const permit=remote(ar);ok("authenticated boundary uses actual final single-use permit",permit.status===P+"CURRENT"&&f.row.state==="SEND_RESERVED"&&f.writes===3&&permit.gatePassed===false&&remote(ar).status===P+"CLAIM_REVIEW"&&f.writes===3);
+
  return out;
 }
 function testV6WorkspaceW5GitStep(S){
