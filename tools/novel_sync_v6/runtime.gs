@@ -317,6 +317,93 @@ function v6InstallScheduleClock66(env,c){
  if(!v6ClockRoster66(t))return out("SCHEDULE_TRIGGER_REVIEW");
  return t.length===1?out(lost?"SCHEDULE_RECOVERED":"SCHEDULE_CREATED",true):out("SCHEDULE_CREATE_UNCERTAIN");
 }
+
+// Final activation has a circular prerequisite: all seven gates and
+// zero writers must be proven before creating the sole clock, while
+// normal author work requires the exact observed active clock ID.
+// Stage the clock while disabled, bind it to the approved roster, and
+// never enable runtime or mutate registry/data in this operation.
+function v6StageUnifiedRuntimeClock(S,io){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),sign=b=>({...b,seal:io.digest(C(b))}),valid=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return io.digest(C(b))===seal;};
+ const out=(status,extra={})=>({status,overall:"PARTIAL",enabled:false,productionWritesAuthorized:false,publicationAuthorized:false,releaseAuthorized:false,...extra});
+ return io.atomic(()=>{
+  const c=io.config(),r=io.roster(),g=io.authority.releaseGrant?.(),writer=io.writerId();
+  if(!id(writer)||!c||c.writerId!==writer||c.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.isolated!==true||c.enabled!==false||c.scheduleApproved!==false||c.publicWritesEnabled!==false||c.bindings?.git?.enabled!==false||c.bindings.git.ownerApproved!==false||c.privateDiscovery02!==undefined||c.scopedPublication58===true||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true||!Number.isSafeInteger(c.revision)||c.revision<1||![5,10,15,30].includes(c.intervalMinutes))return out("UNIFIED_CLOCK_PAUSED_CONFIG_REQUIRED");
+  if(!valid(r)||r.schema!==1||r.mode!=="WORKSPACE_WRITER_ROSTER_V1"||r.ownerApproved!==true||r.writerId!==writer||r.triggerId!==null||!valid(g)||g.writerId!==writer||r.binding!==g.binding||r.workspaceRootId!==g.workspaceRootId||r.sourceSha256!==g.sourceSha256)return out("UNIFIED_CLOCK_ROSTER_REQUIRED");
+  const probe={writerId:writer,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal},base={schema:1,kind:"WORKSPACE_UNIFIED_CLOCK_STAGE_V1",writerId:writer,configSha256:io.digest(C(c)),pausedRosterSeal:r.seal,releaseSeal:g.seal,intervalMinutes:c.intervalMinutes},sameBase=x=>x&&Object.keys(base).every(k=>eq(x[k],base[k])),noLease=()=>!io.legacyHealth()?.lease&&!io.unifiedHealth()?.lease;
+  const guard=()=>io.current()===true&&eq(io.config(),c)&&eq(io.roster(),r)&&io.authority.releaseGrantCurrent(g)===true&&noLease();
+  if(!guard())return out("UNIFIED_CLOCK_DRAIN_OR_CONTROL_REQUIRED");
+  let prior=io.intent(),clocks=io.triggers();
+  if(!v6ClockRoster66(clocks))return out("UNIFIED_CLOCK_TRIGGER_REVIEW");
+  if(prior&&(!valid(prior)||!sameBase(prior)||!["CREATE_RESERVED","CLOCK_OBSERVED"].includes(prior.phase)||Object.keys(prior).sort().join(",")!==[...Object.keys(base),"phase","triggerId","seal"].sort().join(",")||prior.phase==="CREATE_RESERVED"&&prior.triggerId!==null||prior.phase==="CLOCK_OBSERVED"&&!id(prior.triggerId)))return out("UNIFIED_CLOCK_INTENT_REVIEW");
+  if(!prior){
+   if(clocks.length)return out("UNIFIED_CLOCK_UNBOUND_TRIGGER_REVIEW");
+   if(v6WorkspaceAuthorReleaseReadiness(S,io.authority,probe,true)!==true||!guard()||io.triggers().length!==0)return out("UNIFIED_CLOCK_SEVEN_GATES_REQUIRED");
+   // Write and read back the reservation before the one provider call.
+   // Even a crash before the call is uncertain; never issue another create
+   // merely because a later listing is empty.
+   prior=sign({...base,phase:"CREATE_RESERVED",triggerId:null});io.saveIntent(prior);
+   if(!eq(io.intent(),prior)||!guard()||io.triggers().length!==0)return out("UNIFIED_CLOCK_RESERVATION_REVIEW");
+   try{io.create(c.intervalMinutes);}catch(_){/* only actual trigger readback can settle */}
+   if(!guard()||!eq(io.intent(),prior))return out("UNIFIED_CLOCK_RESERVATION_REVIEW");
+   clocks=io.triggers();
+  }
+  if(!v6ClockRoster66(clocks)||clocks.length!==1)return out("UNIFIED_CLOCK_CREATE_UNCERTAIN",{reservationRetained:true});
+  const triggerId=clocks[0].id;
+  if(!id(triggerId)||prior.phase==="CLOCK_OBSERVED"&&prior.triggerId!==triggerId)return out("UNIFIED_CLOCK_TRIGGER_REVIEW",{reservationRetained:true});
+  const settled=sign({...base,phase:"CLOCK_OBSERVED",triggerId});
+  if(!eq(prior,settled)){if(!guard()||!eq(io.intent(),prior))return out("UNIFIED_CLOCK_RESERVATION_REVIEW");io.saveIntent(settled);}
+  if(!eq(io.intent(),settled)||!guard()||!eq(io.triggers(),clocks))return out("UNIFIED_CLOCK_SETTLEMENT_REVIEW");
+  const {seal,...rosterBody}=r,proposedRoster=sign({...rosterBody,triggerId});
+  return out("UNIFIED_CLOCK_STAGED_DISABLED",{schedulePresent:true,stageSeal:settled.seal,proposedRoster,activeRosterVerified:false,runtimeObserverVerified:false,activationRequired:true});
+ });
+}
+// Internal owner-controlled adapter. No public trigger/install entrypoint
+// calls this until the independent observer transport is fully wired.
+// All input properties remain unchanged; only private stage intent and
+// at most one disabled clock can be created.
+function novelV6UnifiedRuntimeStageClock_(observer){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),k="NOVEL_V6_RUNTIME_CONFIG",rk="NOVEL_V6_WORKSPACE_WRITER_ROSTER",ik="NOVEL_V6_UNIFIED_CLOCK_STAGE_V1",keys=[k,rk,"NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],raw=keys.map(x=>p.getProperty(x)),read=x=>JSON.parse(p.getProperty(x)||"null"),cfg=read(k),t=cfg?.bindings?.transfer,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
+ const out=status=>({status,overall:"PARTIAL",enabled:false,productionWritesAuthorized:false,releaseAuthorized:false});
+ if(!observer||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||typeof observer.runtimeCurrent!=="function"||!observer.scriptObserver||!t||!Number.isSafeInteger(t.maxBytes)||t.maxBytes<1||novelV5ActiveBudget_)return out("UNIFIED_CLOCK_OBSERVER_REQUIRED");
+ const current=()=>observer.runtimeCurrent()===true&&keys.every((x,i)=>p.getProperty(x)===raw[i]),l=LockService.getScriptLock();if(!l.tryLock(5000))return out("UNIFIED_CLOCK_BUSY");
+ try{
+  if(!current())return out("UNIFIED_CLOCK_CONTROL_CHANGED");
+  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_UNIFIED_RUNTIME_RETRY"),v=>p.setProperty("NOVEL_V6_UNIFIED_RUNTIME_RETRY",String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
+  novelV5ActiveBudget_=budget;
+  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,journalFolderId:t.journalFolderId,maxBytes:t.maxBytes},authority=novelV6WorkspaceReleaseAuthority_(b,budget,{...observer,held:()=>true,runtimeCurrent:current});
+  return v6StageUnifiedRuntimeClock(S,{atomic:f=>f(),writerId:()=>writer,digest,config:()=>read(k),roster:()=>read(rk),legacyHealth:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),current,authority,intent:()=>read(ik),saveIntent:x=>{const v=JSON.stringify(x);p.setProperty(ik,v);if(p.getProperty(ik)!==v)throw Error("UNIFIED_CLOCK_INTENT_READBACK");},triggers:v6RuntimeClockTriggers66,create:n=>ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(n).create()});
+ }finally{novelV5ActiveBudget_=null;l.releaseLock();}
+}
+function testV6StageUnifiedRuntimeClock(S){
+ const C=S.canonical,H="a".repeat(64),G="b".repeat(40),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
+ const workspace={rootId:"new",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:G,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:G,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,migrationReadbackVerified:true,fullAcceptanceVerified:true,activeWriters:0},e={activation:{phase:"PRODUCTION_ACTIVATE",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_ACTIVATE",rootId:"new"}},receipts:Object.fromEntries(v6WorkspaceReleaseGates().map(k=>[k,H]))},g=seal({schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,scopeSeal:H,sourceSha256:H,workspaceRootId:"new",evidenceSha256:digest(C(e))}),r=seal({schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"writer",binding:H,workspaceRootId:"new",sourceSha256:H,manifestSha256:H,fileSetSha256:H,sourceCommit:G,triggerId:null,legacy:[{writerId:"old",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["syncQuick"]}]}),cfg={writerId:"writer",workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",isolated:true,enabled:false,scheduleApproved:false,publicWritesEnabled:false,revision:4,intervalMinutes:5,bindings:{git:{enabled:false,ownerApproved:false}}},clock={handler:"novelV6RuntimeTick",id:"clock",clock:true},probe={writerId:"writer",binding:H,policyPin:H,scopeSeal:H};
+ function fixture(){
+  const f={cfg:{...cfg},roster:r,live:true,intent:null,clocks:[],legacyHealth:null,unifiedHealth:null,checks:0,creates:0,pre:0,active:0,allowed:true};
+  const live=n=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:H,workspaceRootId:"new",activeWorkspaceWriters:n,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true});
+  const authority={digest,releaseGrant:()=>g,releaseEvidence:()=>e,releaseGrantCurrent:()=>f.live,verifyReleaseReceipts:()=>{f.checks++;return f.allowed;},preactivationState:()=>{f.pre++;return live(0);},liveReleaseState:()=>{f.active++;return live(1);}};
+  f.io={atomic:x=>x(),writerId:()=>"writer",digest,config:()=>f.cfg,roster:()=>f.roster,legacyHealth:()=>f.legacyHealth,unifiedHealth:()=>f.unifiedHealth,current:()=>f.live,authority,intent:()=>f.intent,saveIntent:x=>{f.intent=x;},triggers:()=>f.clocks.slice(),create:n=>{if(n!==5||f.cfg.enabled||f.intent?.phase!=="CREATE_RESERVED")throw Error("unsafe create");f.creates++;f.clocks.push(clock);}};
+  f.run=()=>v6StageUnifiedRuntimeClock(S,f.io);return f;
+ }
+ let f=fixture(),z=f.run();ok("all seven exact gates and independently zero writers precede one disabled clock",z.status==="UNIFIED_CLOCK_STAGED_DISABLED"&&f.checks===1&&f.pre===1&&f.active===0&&f.creates===1&&f.intent.phase==="CLOCK_OBSERVED"&&!f.cfg.enabled&&z.proposedRoster.triggerId==="clock"&&f.roster.triggerId===null&&!z.releaseAuthorized);
+ ok("staged receipt resumes without new trigger or changing config or roster",C(f.run())===C(z)&&f.creates===1);
+ f=fixture();f.allowed=false;ok("missing gate evidence blocks before intent or trigger",f.run().status==="UNIFIED_CLOCK_SEVEN_GATES_REQUIRED"&&!f.intent&&!f.creates);
+ f=fixture();f.io.authority.preactivationState=()=>f.io.authority.liveReleaseState();ok("active writer cannot satisfy zero-writer staging",f.run().status==="UNIFIED_CLOCK_SEVEN_GATES_REQUIRED"&&!f.creates);
+ f=fixture();ok("zero-writer readiness cannot authorize ordinary author work",v6WorkspaceAuthorReleaseReadiness(S,f.io.authority,probe,true)&&!v6WorkspaceAuthorReleaseCurrent(S,{...f.io.authority,liveReleaseState:f.io.authority.preactivationState},probe));
+ f=fixture();f.unifiedHealth={lease:{id:"retained",until:0}};ok("interrupted unified lease never erased or bypassed",f.run().status==="UNIFIED_CLOCK_DRAIN_OR_CONTROL_REQUIRED"&&!f.creates);
+ f=fixture();f.legacyHealth={lease:{id:"old",until:0}};ok("interrupted legacy lease also blocks",f.run().status==="UNIFIED_CLOCK_DRAIN_OR_CONTROL_REQUIRED"&&!f.creates);
+ f=fixture();f.clocks=[clock];ok("unbound existing trigger not adopted",f.run().status==="UNIFIED_CLOCK_UNBOUND_TRIGGER_REVIEW"&&!f.creates);
+ f=fixture();f.clocks=[{...clock,handler:"other"}];ok("foreign trigger untouched",f.run().status==="UNIFIED_CLOCK_TRIGGER_REVIEW"&&!f.creates);
+ f=fixture();let create=f.io.create;f.io.create=n=>{create(n);throw Error("lost response");};ok("lost create response settles by exact readback while disabled",f.run().status==="UNIFIED_CLOCK_STAGED_DISABLED"&&f.creates===1&&!f.cfg.enabled);
+ f=fixture();f.io.create=()=>{f.creates++;throw Error("unknown");};ok("unknown absent create does not retry on next invocation",f.run().status==="UNIFIED_CLOCK_CREATE_UNCERTAIN"&&f.run().status==="UNIFIED_CLOCK_CREATE_UNCERTAIN"&&f.creates===1&&f.intent.phase==="CREATE_RESERVED");
+ f=fixture();create=f.io.create;f.io.create=n=>{create(n);f.live=false;};ok("revocation after create retains disabled reservation without authorization",f.run().status==="UNIFIED_CLOCK_RESERVATION_REVIEW"&&f.intent.phase==="CREATE_RESERVED"&&!f.cfg.enabled);f.live=true;ok("fresh exact readback resumes reserved observed clock without retry",f.run().status==="UNIFIED_CLOCK_STAGED_DISABLED"&&f.creates===1);
+ f=fixture();f.run();f.clocks=[{...clock,id:"changed"}];ok("clock ID drift blocks staged receipt",f.run().status==="UNIFIED_CLOCK_TRIGGER_REVIEW"&&f.creates===1);
+ f=fixture();f.run();f.cfg={...cfg,revision:5};ok("changed paused config cannot reuse stage intent",f.run().status==="UNIFIED_CLOCK_INTENT_REVIEW"&&f.creates===1);
+ f=fixture();f.cfg={...cfg,enabled:true,scheduleApproved:true};ok("already enabled config cannot enter staging",f.run().status==="UNIFIED_CLOCK_PAUSED_CONFIG_REQUIRED"&&!f.creates);
+ f=fixture();f.io.saveIntent=()=>{};ok("reservation readback failure prevents create",f.run().status==="UNIFIED_CLOCK_RESERVATION_REVIEW"&&!f.creates);
+ return out;
+}
+
 function novelV6RuntimeInstallSchedule(){
  const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS"],raw=keys.map(k=>p.getProperty(k)),v=raw.map(x=>JSON.parse(x||"null")),c=v[0];
  v6RuntimeSchedulePrerequisites66(c,ScriptApp.getScriptId(),...v.slice(1));
@@ -2145,7 +2232,7 @@ function testV6PauseRuntime(){
  f=fixture();f.env.remove=()=>{throw Error("provider")};ok("provider delete failure leaves disabled",fail(f.run)&&!f.c.enabled&&f.t.length===2);
  let writes=0;const cfg={isolated:true,writerId:"writer",revision:1,enabled:true,initializeHealth:true,lanes:["INVENTORY"]},r=createV6Runtime({writerId:()=>"writer",now:()=>0,day:()=>"day",uuid:()=>"id",atomic:f=>f(),current:()=>false,read:()=>null,write:()=>writes++,run:()=>{throw Error("stale tick");}}).tick(cfg);
  ok("stale pre-lock tick cannot reserve lease after pause",r.status==="RUNTIME_CONFIG_CHANGED"&&writes===0);
- return out.concat(testV6ResumePrivateRuntime66(),testV6CutoverSchedule66());
+ return out.concat(testV6ResumePrivateRuntime66(),testV6CutoverSchedule66(),testV6StageUnifiedRuntimeClock(NovelV5Store));
 }
 
 function testV6PrivateSharedIsolation63(S){

@@ -622,7 +622,12 @@ function testV6WorkspaceOutstandingCapacity(S){
  * are historical; the live stopped-writer/runtime fence must be rechecked
  * against the same release seal on every invocation, including recovery.
  */
-function v6WorkspaceAuthorReleaseCurrent(S,io,i){
+// The disabled clock-staging phase uses the identical seven gate proofs,
+// but requires the independent zero-writer observation. Never use this
+// preparatory check as mutation authority.
+function v6WorkspaceAuthorReleaseCurrent(S,io,i){return v6WorkspaceAuthorReleaseReadiness(S,io,i,false);}
+function v6WorkspaceAuthorReleaseReadiness(S,io,i,preactivation){
+ if(typeof preactivation!=="boolean")return false;
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),g=io.releaseGrant?.(),e=io.releaseEvidence?.();
  if(!i||!g||!e||g.schema!==1||g.mode!=="WORKSPACE_AUTHOR_RELEASE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.writerId!==i.writerId||g.binding!==i.binding||g.policyPin!==i.policyPin||g.scopeSeal!==i.scopeSeal||!H(g.sourceSha256)||!H(g.evidenceSha256)||!H(g.seal)||io.releaseGrantCurrent?.(g)!==true)return false;
  const {seal,...body}=g;
@@ -632,10 +637,10 @@ function v6WorkspaceAuthorReleaseCurrent(S,io,i){
  // The receipt validators must inspect actual evidence, not merely trust
  // the flags in this document. A missing receipt or adapter holds.
  const gates=["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK","W6_AI_READING","W7_MAIN_SOURCE_AND_DEPLOYMENT","SYNC_FULL_GOAL_GATE","SYNC_READING_QUALITY_GATE","FAMILY_FULL_MERGE_GATE"];
- if(!e.receipts||gates.some(k=>!H(e.receipts[k])))return false;
+ if(!e.receipts||C(Object.keys(e.receipts).sort())!==C(gates.slice().sort())||gates.some(k=>!H(e.receipts[k])))return false;
  if(typeof io.verifyReleaseReceipts==="function"){if(io.verifyReleaseReceipts(e.receipts,g)!==true)return false;}else if(gates.some(k=>io.verifyReleaseReceipt?.(k,e.receipts[k],g)!==true))return false;
- const live=io.liveReleaseState?.(g);
- return !!live&&live.releaseSeal===g.seal&&live.writerId===i.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===1&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&io.releaseGrantCurrent(g)===true;
+ const live=preactivation?io.preactivationState?.(g):io.liveReleaseState?.(g);
+ return !!live&&live.releaseSeal===g.seal&&live.writerId===i.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===(preactivation?0:1)&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&io.releaseGrantCurrent(g)===true;
 }
 function testV6WorkspaceAuthorReleaseCurrent(S){
  const C=S.canonical,a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},digest=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),G="b".repeat(40);
