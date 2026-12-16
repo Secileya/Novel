@@ -64,11 +64,12 @@ function runV6WorkspaceImageFixture(S,io,c){
  if(s.phase!=="VERIFIED")save({...s,phase:"VERIFIED",evidenceSha256:w.evidenceSha256});
  return out("WORKSPACE_IMAGE_FIXTURE_VERIFIED",{nativeOriginalVerified:true,renderedImageVerified:true,originalUploadPackageSha256:c.packageSha256,originalUploadImageSha256:v6WorkspaceImageFixturePackage().pngSha256,renderedImageEqualsOriginalUpload:"NOT_CLAIMED",providerHistoryMayBeIncomplete:true});
 }
-function novelV6WorkspaceImageFixtureStep(){
+function novelV6WorkspaceImageFixtureStep(){return novelV6WorkspaceImageFixtureRun_(false);}
+function novelV6WorkspaceImageFixtureRun_(reviewOnly=false){
  const p=PropertiesService.getScriptProperties(),G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",C="NOVEL_V6_RUNTIME_CONFIG",R="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",I="NOVEL_RULE_INVENTORY_CONFIG",N="NOVEL_V6_NATIVE_SETUP_PROGRESS",K="NOVEL_V6_WORKSPACE_IMAGE_STATE",raw=p.getProperty(G),cfgRaw=p.getProperty(C),reqRaw=p.getProperty(R),ir=p.getProperty(I),nr=p.getProperty(N),writer=ScriptApp.getScriptId(),S=NovelV5Store,canon=S.canonical,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,sourceWrites:0,...extra});
  if(!raw||!cfgRaw||!reqRaw||!ir||!nr||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_IMAGE_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_IMAGE_BUSY");
- const retry="NOVEL_V6_WORKSPACE_IMAGE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:260,drive:260,blob:140});let held=true;novelV5ActiveBudget_=budget;
+ const retry="NOVEL_V6_WORKSPACE_IMAGE_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>{if(!reviewOnly)p.setProperty(retry,String(v));},{ms:150000,fetch:260,drive:260,blob:140});let held=true;novelV5ActiveBudget_=budget;
  try{
   const cfg=JSON.parse(cfgRaw),g=JSON.parse(raw),req=JSON.parse(reqRaw),f=novelV6WorkspaceFixtureDriveIO_(budget,p,raw,cfgRaw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),bind=validateV6NativeBindings(cfg,JSON.parse(ir),[],writer),setup=JSON.parse(nr),n=bind.native,e=bind.evidence,t=cfg.bindings.transfer,pkg=v6WorkspaceImageFixturePackage(),bs=Utilities.base64Decode(pkg.base64),digest=f.digestText;
   const current=()=>held&&cfg.writerId===writer&&cfg.enabled===false&&cfg.isolated===true&&cfg.publicWritesEnabled===false&&cfg.scheduleApproved===false&&f.current()&&f.noTriggers()&&p.getProperty(R)===reqRaw&&p.getProperty(I)===ir&&p.getProperty(N)===nr;
@@ -92,7 +93,7 @@ function novelV6WorkspaceImageFixtureStep(){
    importDoc:m=>{guard();const st=readState(),key=digest(canon(["IMAGE_IMPORT",c.pin,st.folderId,c.packageSha256]));const siblings=f.list(st.folderId);if(st.phase!=="IMPORT_PENDING"||m.id!==undefined||m.name!==c.name||m.mimeType!=="application/vnd.google-apps.document"||canon(m.parents)!==canon([st.folderId])||canon(m.appProperties)!==canon({novelV6Writer:writer,novelV6WorkspaceImage:key,novelV6WorkspaceSourceSha:pkg.sha256})||!siblings.complete||siblings.items.length)throw Error("WORKSPACE_IMAGE_IMPORT_SCOPE");return call(()=>Drive.Files.create(m,Utilities.newBlob(bs,"application/vnd.openxmlformats-officedocument.wordprocessingml.document","V6-image.docx"),{fields:"id"}));},
    observe:(m,parent)=>{pinned={id:m.id,version:m.version,parentId:parent,name:m.name,state:"PRESENT",verified:true,path:sp.path,profile:sp.profile};const d=readDrive(),doc=document(m.id),shape=v6WorkspaceImageFixtureShape(doc,d.bytes,digest);return {d,shape};},
    prepare:d=>v6WorkspaceNativePreparationStep({captureImages:true,digestText:digest,privateIO,transferIO,n,e,t,nj,ej,tj,budget,out},d),witness:d=>w.verify(sp,d)};
-  return {...runV6WorkspaceImageFixture(S,io,c),logicalCalls:budget.counts()};
+  return {...(reviewOnly?v6WorkspaceW4TerminalReview(S,io,"IMAGE",s=>s?.phase==="VERIFIED",x=>runV6WorkspaceImageFixture(S,x,c),"WORKSPACE_IMAGE_FIXTURE_VERIFIED"):runV6WorkspaceImageFixture(S,io,c)),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_IMAGE_DEFERRED":"WORKSPACE_IMAGE_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
