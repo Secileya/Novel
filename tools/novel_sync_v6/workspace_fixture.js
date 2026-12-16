@@ -1,7 +1,18 @@
 /* Owner-sealed isolated workspace fixture fence and bounded evidence plan.
  * No production target, arbitrary file ID, trigger or bootstrap mutation. */
 function v6WorkspaceFixtureTexts(){
- return ["V6 isolated workspace alpha","V6 isolated workspace beta","V6 isolated workspace conflict"].flatMap(x=>[x,x+"\n"]);
+ const base=["V6 isolated workspace alpha","V6 isolated workspace beta","V6 isolated workspace conflict"].flatMap(x=>[x,x+"\n"]);
+ // Keep the six historical indexes; add only exact known provider export
+ // envelopes. Actual initial bytes pin one envelope and terminal policy.
+ return [...base,...base.map(x=>"\uFEFF"+x.replace(/\n/g,"\r\n"))];
+}
+function v6WorkspaceFixtureInitialIndex(initialSha,digest){
+ const texts=v6WorkspaceFixtureTexts(),hits=[0,1,6,7].filter(i=>digest(texts[i])===initialSha);
+ return hits.length===1?hits[0]:-1;
+}
+function v6WorkspaceFixtureTextAt(initialSha,digest,phase){
+ const i=v6WorkspaceFixtureInitialIndex(initialSha,digest);
+ return i<0||!Number.isSafeInteger(phase)||phase<0||phase>2?null:v6WorkspaceFixtureTexts()[i+2*phase];
 }
 function createV6WorkspaceFixtureFence(io,b,g,cfg){
  const C=v6NativeCanonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),F="application/vnd.google-apps.folder",DOC="application/vnd.google-apps.document";
@@ -109,7 +120,7 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding,re
  function bootstrapProof(x,m,b){
   if(!evidence||evidence.schema!==1||evidence.writerId!==b.writerId||evidence.fixtureSeal!==b.fixtureSeal||evidence.status!=="CREATED_AND_READ_BACK"||!Array.isArray(evidence.created)||!current())return false;
   const rows=evidence.created.filter(r=>r.documentId===x.documentId),r=rows[0];
-  return rows.length===1&&r.name===x.name&&r.parentId===m.parents[0]&&r.origin==="SYNTHETIC_BOOTSTRAP_ONLY"&&/^[0-9]{1,40}$/.test(r.initialVersion||"")&&typeof r.initialRevisionId==="string"&&r.initialRevisionId.length>0&&/^[a-f0-9]{64}$/.test(r.operationKey||"")&&v6WorkspaceFixtureTexts().some(t=>digestText(t)===r.initialSha256)&&evidence.seal===digestText(C({writerId:evidence.writerId,fixtureSeal:evidence.fixtureSeal,created:evidence.created}));
+  return rows.length===1&&r.name===x.name&&r.parentId===m.parents[0]&&r.origin==="SYNTHETIC_BOOTSTRAP_ONLY"&&/^[0-9]{1,40}$/.test(r.initialVersion||"")&&typeof r.initialRevisionId==="string"&&r.initialRevisionId.length>0&&/^[a-f0-9]{64}$/.test(r.operationKey||"")&&v6WorkspaceFixtureInitialIndex(r.initialSha256,digestText)>=0&&evidence.seal===digestText(C({writerId:evidence.writerId,fixtureSeal:evidence.fixtureSeal,created:evidence.created}));
  }
  return {current,noTriggers:()=>ScriptApp.getProjectTriggers().length===0,protectedIds:ctx.protectedIds,meta,ownerOnly,list,bootstrapProof,digestBytes,digestText,encode};
 }
@@ -406,6 +417,7 @@ function v6WorkspaceW4AuthorHistory(S,io){
  const C=S.canonical,hash=x=>io.digest(C(x)),eq=(a,b)=>a===undefined||b===undefined?a===b:C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),V=x=>typeof x==="string"&&/^\d{1,40}$/.test(x),newer=(a,b)=>V(a)&&V(b)&&(a.length>b.length||a.length===b.length&&a>b),b=io.binding,sp=io.spec,initial=io.initial,p=io.progress,root=io.root;
  const run=b?.ref?.match(/^validation\/novel-v6-workspace-(w4a-[a-z0-9-]+)$/)?.[1],hold=reason=>({status:reason,sourceWrites:0,gatePassed:false,releaseAuthorized:false});
  if(!io.current()||!run||b.repository!=="Secileya/Novel"||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||!H(b.fixtureSeal)||sp?.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||sp.mime!=="text/plain"||root?.workspaceId!==b.rootId||new Set(Object.values(root||{})).size!==3||!G(io.baseCommit)||!v6WorkspaceW4FinalReviewPin(S,io.digest,p,b,sp,initial,io.baseCommit,io.wheelPin))return hold("W4A_HISTORY_SCOPE_REQUIRED");
+ if(v6WorkspaceFixtureInitialIndex(initial.initialSha256,io.digest)<0)return hold("W4A_HISTORY_SCOPE_REQUIRED");
  const pin=hash(["W4A_LITERAL_V1",b,sp,root,initial,io.baseCommit]),binding=hash(["W4A_BINDING",pin]),policyPin=hash(["W4A_POLICY",pin]),key=hash(["PATH",sp.path,null,null]),A="v6_workspace_author_writer",ns="v6_w4a_"+pin+"_author",st=io.storage;
  const denied=()=>{throw Error("WORKSPACE_W4_HISTORY_WRITE_DENIED");},current=()=>io.current()===true;
  const guard=()=>{if(!current())throw Error("WORKSPACE_W4_HISTORY_CHANGED");};
@@ -426,7 +438,7 @@ function v6WorkspaceW4AuthorHistory(S,io){
   const op=ops[n],r=z.receipts[phaseKey(op,"PROMOTED")],i=r?.intent,gitWrite=n<2,cap=gitWrite?"ISOLATED_GIT_FAST_FORWARD":"DOC_REQUIRED_REVISION_CAS",route=gitWrite?"ISOLATED_GIT_WRITE_CANDIDATE":"NATIVE_UPDATE_CANDIDATE";
   if(!r||!i||i.schema!==1||i.key!==op||!sealed(i,"key")||i.repository!==b.repository||i.ref!==b.ref||i.writerId!==b.writerId||i.isolatedFixtureSeal!==b.fixtureSeal||i.binding!==binding||i.policyPin!==policyPin||i.rowKey!==key||i.path!==sp.path||i.profile!==sp.profile||i.mime!==sp.mime||i.action!==actions[n]||i.route!==route||![i.queueFingerprint,i.observationDigest,i.planPin].every(H)||!drive(i.drive)||!git(i.git)||createV6WorkspaceCore().decide({drive:i.drive,git:i.git,baseline:i.baseline}).action!==i.action||z.receipts[phaseKey(op,"CANCELLED_UNSENT")])return hold("W4A_HISTORY_INTENT_REVIEW");
   if(n===0?(i.baseline!==null||Object.hasOwn(i,"priorOperationKey")||i.drive.version!==initial.initialVersion||i.drive.contentSha256!==initial.initialSha256||i.git.state!=="ABSENT"||i.git.commit!==io.baseCommit):(!eq(i.baseline,rows[n-1].row.baselineCandidate)||i.priorOperationKey!==ops[n-1]||!eq((n===1?u1:u2).input,{index:n,d:i.drive,g:i.git,baseline:i.baseline,priorOperationKey:i.priorOperationKey})))return hold("W4A_HISTORY_CHAIN_REVIEW");
-  if(n===1&&(!eq(i.git,rows[0].after.g)||i.drive.name!==rows[0].after.d.name||!newer(i.drive.version,rows[0].after.d.version)||i.drive.contentSha256!==io.digest(v6WorkspaceFixtureTexts()[2+(initial.initialSha256===io.digest(v6WorkspaceFixtureTexts()[1])?1:0)]))||n===2&&(!eq(i.drive,rows[1].after.d)||i.git.commit===rows[1].after.g.commit||i.git.mode!==rows[1].after.g.mode||i.git.contentSha256!==io.digest(v6WorkspaceFixtureTexts()[4+(initial.initialSha256===io.digest(v6WorkspaceFixtureTexts()[1])?1:0)])))return hold("W4A_HISTORY_ACTOR_CHAIN_REVIEW");
+  if(n===1&&(!eq(i.git,rows[0].after.g)||i.drive.name!==rows[0].after.d.name||!newer(i.drive.version,rows[0].after.d.version)||i.drive.contentSha256!==io.digest(v6WorkspaceFixtureTextAt(initial.initialSha256,io.digest,1)))||n===2&&(!eq(i.drive,rows[1].after.d)||i.git.commit===rows[1].after.g.commit||i.git.mode!==rows[1].after.g.mode||i.git.contentSha256!==io.digest(v6WorkspaceFixtureTextAt(initial.initialSha256,io.digest,2))))return hold("W4A_HISTORY_ACTOR_CHAIN_REVIEW");
   const w=r.preservation,f=r.preflight,proof=r.proof,to=gitWrite?i.git:i.drive,from=gitWrite?i.drive:i.git,after=gitWrite?{d:i.drive,g:proof?.destination}:{d:proof?.destination,g:i.git};
   if(!sealed(w,"receiptSha256")||w.verified!==true||w.operationKey!==op||w.driveSha256!==i.drive.contentSha256||w.gitSha256!==(i.git.contentSha256||null)||!H(w.nativeEvidenceSha256)||!Array.isArray(w.refs)||w.refs.length!==(n===0?1:2)||!sealed(f,"sha256")||f.operationKey!==op||f.capability!==cap||!eq(f.expectedDestination,to)||!sealed(proof,"receiptSha256")||proof.verified!==true||proof.operationKey!==op||proof.capability!==cap||!drive(after.d)||!git(after.g)||after.g.state!=="PRESENT"||after.d.name!==i.drive.name||after.d.contentSha256!==from.contentSha256||after.g.contentSha256!==from.contentSha256||!eq(r.baselineCandidate,common(after.d,after.g)))return hold("W4A_HISTORY_PROOF_REVIEW");
   for(const [j,side] of (n===0?["DRIVE"]:["DRIVE","GIT"]).entries()){
@@ -640,7 +652,7 @@ function runV6WorkspaceIsolatedLiteralAuthor(S,io){
 // the real queue/preview and the same author transaction/receipt store.
 function runV6WorkspaceIsolatedAuthorUpdates(S,io){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),clean=v6WorkspaceCleanObservation,out=(status,extra={})=>({status,overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,publicationAuthorized:false,activated:false,...extra}),pin=hash(["W4A_EXISTING_UPDATES_V1",io.binding,io.spec,io.initial,io.baseCommit]);
- if(!io.current()||!["AUTHOR","ADMISSION"].includes(io.lane)||!io.actor)return out("W4_LITERAL_AUTHOR_UPDATE_SCOPE_REQUIRED");
+ if(!io.current()||!["AUTHOR","ADMISSION"].includes(io.lane)||!io.actor||v6WorkspaceFixtureInitialIndex(io.initial?.initialSha256,io.digest)<0)return out("W4_LITERAL_AUTHOR_UPDATE_SCOPE_REQUIRED");
  let s=io.readProgress();
  const save=n=>{const next={...n,seal:hash(n)};if(!io.current()||!eq(io.readProgress(),s))throw Error("W4_LITERAL_AUTHOR_PROGRESS_CAS");io.writeProgress(next);if(!eq(io.readProgress(),next))throw Error("W4_LITERAL_AUTHOR_PROGRESS_READBACK");s=next;};
  const body=()=>Object.fromEntries(Object.entries(s).filter(([k])=>k!=="seal")),snapshot=o=>({d:clean(o.d),g:clean(o.g)});
@@ -660,7 +672,7 @@ function runV6WorkspaceIsolatedAuthorUpdates(S,io){
  const index=Math.floor(s.stage/2)+1;
  if(s.stage%2===0){
   if(io.lane!=="AUTHOR")return out("W4_LITERAL_AUTHOR_WAITING_ACTOR");
-  const side=index===1?"DRIVE":"GIT",texts=v6WorkspaceFixtureTexts(),text=texts[(index===1?2:4)+(io.initial.initialSha256===io.digest(texts[1])?1:0)],target=io.digest(text),k=hash(["W4A_EXISTING_EDIT",pin,s.stage,s.expected,target]),o=io.observe(),now=snapshot(o);
+  const side=index===1?"DRIVE":"GIT",text=v6WorkspaceFixtureTextAt(io.initial.initialSha256,io.digest,index),target=io.digest(text),k=hash(["W4A_EXISTING_EDIT",pin,s.stage,s.expected,target]),o=io.observe(),now=snapshot(o);
   if(!s.pending){
    if(!eq(now,s.expected)||now.d.contentSha256!==s.baseline.contentSha256||now.g.contentSha256!==s.baseline.contentSha256)return out("W4_LITERAL_AUTHOR_ACTOR_PRECONDITION_REVIEW");
    const plan=io.actor.plan(side,{...o,row:null},text,k);
