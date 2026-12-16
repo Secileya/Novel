@@ -2327,7 +2327,7 @@ async function collectLegacyPreservationReview(scope,registry,io){
     else if(type==="WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"&&r.retainedRevisionBytesVerified===true)retained.push(r);
     else throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
    }
-  }catch(e){check();if(e.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP")throw e;holds.push(name+"_REVIEW_REQUIRED");r={status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",scopeSeal:e.seal,sourceId:e.witness?.sourceId??e.source?.id,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};}
+  }catch(err){check();if(err.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP")throw err;holds.push(name+"_REVIEW_REQUIRED");r={status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",scopeSeal:e.seal,sourceId:e.witness?.sourceId??e.source?.id,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};}
   await io.record(name,r);check();results.push({name,scopeSeal:e.seal,sha256:digest(C(r))});
  }
  for(const r of retained){const x=indexes.get(r.sourceId);if(x&&(x.sourceVersion!==r.sourceVersion||x.revisionIndexSha256!==r.revisionIndexSha256||!legacyRetainedIndexRowMatches(x.revisionRows,r.revisionId,x.mime,r.bytes)))holds.push("REVISION_INDEX_CROSS_READBACK_CHANGED");}
