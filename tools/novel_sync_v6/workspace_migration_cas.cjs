@@ -439,7 +439,7 @@ async function testLocalMigrationCAS(repo,report){
   fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
   // End-to-end async owner REST -> actual dispatch core -> real local
   // receive-pack. Independent disposable receiver; never GitHub network.
-  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
+  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit,observeW5Baseline}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
   const executableFiles=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(n=>({name:"Code"+n,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+n+" of 3. Do not edit. */\n// fixture"}))],identityProof=identity(executableFiles),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:g.writerId,deploymentId:"fixtureDeployment",versionNumber:3,codeSha256:identityProof.codeSha256,fileSetSha256:identityProof.fileSetSha256,allowed:["STATUS"]});
   let asyncPushes=0,asyncPosts=0,asyncChecks=0;
   const aok=(n,v)=>{ok(n,v);asyncChecks++;},afail=async f=>{try{await f();return false;}catch(_){return true;}};
@@ -486,6 +486,34 @@ async function testLocalMigrationCAS(repo,report){
     const execute=()=>executeW5NativeDispatchAsync(publisher,cp,ticket,control);
     return {execute,posts:()=>posts,sends:()=>sends,row:()=>row,home,nonce,journal,interlock};
    }
+
+   // Independent pre-send proof, actual baseline ref/tree/blob from the
+   // bare receiver. The candidate commit is read from private staged bytes;
+   // the observer is forbidden to fetch its unpublished commit/tree.
+   const baselineRaw=JSON.stringify({schema:1,kind:"W5_PRIVATE_STAGE_INPUT_V1",plan:cp,operationSeal:ck,manifestBytes:ctx.manifestBytes.length,manifestBase64:ctx.manifestBytes.toString("base64"),candidateCommitBytes:ctx.candidateCommitBytes.length,candidateCommitSha256:D(ctx.candidateCommitBytes),candidateCommitBase64:ctx.candidateCommitBytes.toString("base64"),releaseAuthorized:false}),inputBits=Buffer.from(baselineRaw),inputScope=seal({schema:1,kind:"W5_PRIVATE_INPUT_UPLOAD_SCOPE_V1",ownerApproved:true,writerId:ag.writerId,rootId:"driveRoot",folderId:"private",operationSeal:ck,inputSha256:D(inputBits),inputBytes:inputBits.length}),inputDescriptor=seal({schema:1,kind:"W5_PRIVATE_INPUT_DESCRIPTOR_V1",scopeSeal:inputScope.seal,operationSeal:ck,objectId:"input",version:"1",inputSha256:inputScope.inputSha256,inputBytes:inputScope.inputBytes,releaseAuthorized:false}),bscope=seal({schema:1,kind:"WORKSPACE_OWNER_W5_BASELINE_SCOPE_V1",ownerApproved:true,plan:cp,inputScope,descriptor:inputDescriptor,operationSeal:ck});
+   let bmode="",breads=0,bheadReads=0,bmetaReads=0,bblobs=0,bdreads=0;
+   const bo={ownedByMe:true,shared:false,trashed:false},bf="application/vnd.google-apps.folder";
+   const bio={now:()=>1000,current:()=>ctx.current(),driveToken:()=>"fixture-private",driveFetch:async(u,o)=>{
+    bdreads++;const url=new URL(u),[,,,,k,sub]=url.pathname.split("/");
+    if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer fixture-private"||!["root","private","input","wrongRoot"].includes(k))throw Error("baseline Drive");
+    if(url.searchParams.get("alt")==="media")return new Response(bmode==="bytes"?Buffer.alloc(inputBits.length):inputBits,{status:200});
+    const b=sub==="permissions"?{permissions:[{type:"user",role:"owner"}],...(bmode==="acl"?{nextPageToken:"extra"}:{})}:k==="root"?{id:bmode==="root"?"wrongRoot":"driveRoot",name:"root",mimeType:bf,version:"1",...bo}:k==="private"?{id:k,name:k,mimeType:bf,version:"1",parents:[bmode==="root"?"wrongRoot":"driveRoot"],...bo}:{id:k,name:"V6_W5_INPUT_"+inputScope.inputSha256+".json",mimeType:"application/json",version:bmode==="drift"&&++bmetaReads>2?"2":"1",size:String(inputBits.length),parents:["private"],capabilities:{canDownload:true},...bo};
+    return new Response(JSON.stringify(b),{status:200});
+   },gitFetch:async(u,o)=>{
+    breads++;const url=new URL(u),prefix="/repos/Secileya/Novel",q=url.pathname.slice(prefix.length)+url.search;
+    if(url.origin!=="https://api.github.com"||!url.pathname.startsWith(prefix+"/")||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization||q.includes(cp.candidateHead)||q.includes(cp.candidateTree))throw Error("baseline Git");
+    let b;
+    if(q==="/git/ref/heads/main"){bheadReads++;b={ref,object:{type:"commit",sha:bmode==="head"&&bheadReads>1?race:rhead()}};}
+    else if(q.startsWith("/git/blobs/")){bblobs++;const sha=q.slice(11),bits=git(receiver,["cat-file","blob",sha]).stdout;b={sha,size:bits.length,encoding:"base64",content:(bmode==="blob"?Buffer.alloc(bits.length):bits).toString("base64")};}
+    else{b=get(q,receiver);if(q.startsWith("/git/trees/")&&bmode==="tree")b={...b,tree:b.tree.filter((x,i)=>i!==b.tree.findIndex(t=>t.type==="blob"))};}
+    return new Response(JSON.stringify(b),{status:200});
+   }};
+   const baselineRead=()=>{breads=bheadReads=bmetaReads=bblobs=bdreads=0;return observeW5Baseline(bscope,bio);};
+   const bv=await baselineRead();aok("independent actual baseline and unpublished capsule rebuild exact candidate tree without remote candidate objects",bv.sourceBaselineVerified===true&&bv.rollbackTreeIdentityVerified===true&&bv.candidatePublished===false&&bv.gatePassed===false&&bv.releaseAuthorized===false&&bv.files===report.files&&bheadReads===3&&bblobs>0&&bdreads>0&&rhead()===before);
+   for(const m of ["head","bytes","drift","acl","root","tree","blob"]){bmode=m;aok("independent pre-send baseline rejects "+m,await afail(baselineRead));}
+   bmode="";const {seal:oldBaselineSeal,...baselineBody}=bscope;aok("independent baseline denies wrong descriptor or operation before network",await afail(()=>observeW5Baseline(seal({...baselineBody,operationSeal:"f".repeat(64)}),bio))&&await afail(()=>observeW5Baseline(seal({...baselineBody,descriptor:{...inputDescriptor,version:"2"}}),bio)));
+   aok("baseline inspection never changed actual receiver",rhead()===before&&rtree()===oldTree);
+
    let f=fixture("success"),r=await f.execute();
    aok("async REST real core claim + permit then actual local Git exact CAS",r.status==="PROVIDER_RESPONSE_ONLY"&&f.posts()===2&&f.sends()===1&&f.row().state==="SEND_RESERVED"&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&r.releaseAuthorized===false&&r.independentReadbackRequired===true);
    aok("async provider result does not clear canonical repo attempt; restart cannot resend",await afail(f.execute)&&f.posts()===2&&f.sends()===1&&f.journal.read("AUTHORIZE").result.check.seal===r.permitSeal&&f.interlock.held());
