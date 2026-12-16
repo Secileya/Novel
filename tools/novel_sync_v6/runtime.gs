@@ -2145,6 +2145,58 @@ function testV6ReadingSetup(){
 
 /* Owner-run emergency stop for this isolated candidate only. Never restore
  * older data, remove another handler, reset journals, or touch V3. */
+// Once the exact clock is removed and both journals are drained, normalize
+// only its lifecycle identity. The next stage must still verify all seven
+// gates before creating a replacement clock. Never clear uncertain creates.
+function v6UnifiedClockPauseCleanup(S,io,c){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),eq=(a,b)=>C(a)===C(b),valid=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return io.digest(C(b))===seal;};
+ const r=io.roster(),stage=io.intent(),p=io.pause(),writer=io.writerId();
+ const current=()=>eq(io.config(),c)&&!io.health()?.lease&&!io.unifiedHealth()?.lease&&io.triggers().length===0;
+ if(!c||c.writerId!==writer||c.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.enabled!==false||c.scheduleApproved!==false||c.publicWritesEnabled!==false||!current())return false;
+ if(!valid(r)||r.schema!==1||r.mode!=="WORKSPACE_WRITER_ROSTER_V1"||r.ownerApproved!==true||r.writerId!==writer)return false;
+ if(!stage)return r.triggerId===null;
+ if(!valid(stage)||Object.keys(stage).sort().join(",")!=="configSha256,intervalMinutes,kind,pausedRosterSeal,phase,releaseSeal,schema,seal,triggerId,writerId"||stage.schema!==1||stage.kind!=="WORKSPACE_UNIFIED_CLOCK_STAGE_V1"||stage.phase!=="CLOCK_OBSERVED"||stage.writerId!==writer||typeof stage.triggerId!=="string"||!stage.triggerId||!H(stage.releaseSeal)||r.triggerId!==null&&r.triggerId!==stage.triggerId)return false;
+ // Also permit canceling a staged-but-never-enabled clock. For an active
+ // clock, recover the exact prior staged config from the existing pause
+ // fingerprint, not from user-supplied revision numbers.
+ let staged=c;
+ if(!v6UnifiedActivationPausedConfig(S,io.digest,staged,stage)){
+  if(!p||p.schema!==1||p.writer!==writer||p.disabledRevision!==c.revision||p.priorRevision!==c.revision-1||p.disabledDigest!==io.digest(C(c))||c.revision<3)return false;
+  const prior={...c,revision:c.revision-1,enabled:true,scheduleApproved:true};
+  if(p.priorDigest!==io.digest(C(prior)))return false;
+  staged=v6UnifiedActivationPausedConfig(S,io.digest,prior,stage);
+  if(!staged)return false;
+ }
+ const {seal,...body}=r,rb={...body,triggerId:null},paused={...rb,seal:io.digest(C(rb))};
+ if(paused.seal!==stage.pausedRosterSeal||!current()||!eq(io.intent(),stage)||!eq(io.roster(),r))return false;
+ // Roster first: a lost response is recoverable while stage remains. Only
+ // clear the exact observed stage after the null roster reads back.
+ if(!eq(r,paused)){try{io.saveRoster(paused);}catch(_){}}
+ if(!current()||!eq(io.roster(),paused)||!eq(io.intent(),stage))return false;
+ try{io.clearIntent();}catch(_){}
+ return current()&&eq(io.roster(),paused)&&io.intent()===null;
+}
+function testV6UnifiedClockPauseCleanup(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},sign=b=>({...b,seal:digest(C(b))}),H="a".repeat(64);
+ function fixture(){
+  const c={writerId:"writer",workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",isolated:true,revision:4,enabled:false,scheduleApproved:false,publicWritesEnabled:false,intervalMinutes:5,bindings:{git:{enabled:false,ownerApproved:false}}},prior={...c,revision:5,enabled:true,scheduleApproved:true},paused={...c,revision:6};
+  const rb={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"writer",legacy:[{writerId:"old"}],triggerId:null},r=sign({...rb,triggerId:"clock"}),st=sign({schema:1,kind:"WORKSPACE_UNIFIED_CLOCK_STAGE_V1",writerId:"writer",configSha256:digest(C(c)),pausedRosterSeal:sign(rb).seal,releaseSeal:H,intervalMinutes:5,phase:"CLOCK_OBSERVED",triggerId:"clock"});
+  const f={cfg:paused,roster:r,stage:st,pause:{schema:1,writer:"writer",priorRevision:5,disabledRevision:6,priorDigest:digest(C(prior)),disabledDigest:digest(C(paused)),at:1},triggers:[],lease:null,clear:0,writes:0,base:c};
+  f.io={digest,writerId:()=>"writer",config:()=>f.cfg,roster:()=>f.roster,intent:()=>f.stage,pause:()=>f.pause,health:()=>null,unifiedHealth:()=>({lease:f.lease}),triggers:()=>f.triggers,saveRoster:x=>{f.writes++;f.roster=x;},clearIntent:()=>{f.clear++;f.stage=null;}};
+  f.run=()=>v6UnifiedClockPauseCleanup(S,f.io,f.cfg);return f;
+ }
+ let f=fixture();ok("active pause resets only exact clock identity",f.run()&&f.roster.triggerId===null&&f.stage===null&&f.writes===1&&f.clear===1&&f.cfg.revision===6);
+ ok("repeat after cleanup does not modify controls",f.run()&&f.writes===1&&f.clear===1);
+ f=fixture();f.cfg=f.base;ok("cancel never-enabled observed clock",f.run()&&f.stage===null);
+ f=fixture();f.io.clearIntent=()=>{throw Error("lost");};ok("failed clear leaves recoverable null roster and exact stage",!f.run()&&f.roster.triggerId===null&&f.stage!==null);f.io.clearIntent=()=>{f.stage=null;};ok("retry after partial cleanup",f.run()&&f.writes===1);
+ f=fixture();f.io.saveRoster=x=>{f.roster=x;throw Error("lost");};ok("lost roster response recovered only by readback",f.run());
+ f=fixture();f.pause.priorDigest=H;ok("unrelated pause cannot clear previous stage",!f.run()&&!f.writes&&!f.clear);
+ f=fixture();f.triggers=[{id:"other"}];ok("remaining trigger prevents normalization",!f.run()&&!f.writes);
+ f=fixture();f.lease={id:"old",until:0};ok("interrupted lease remains a hold",!f.run()&&!f.writes);
+ f=fixture();const {seal,...b}=f.stage;f.stage=sign({...b,phase:"CREATE_RESERVED",triggerId:null});ok("uncertain creation not erased",!f.run()&&!f.clear);
+ f=fixture();const {seal:rs,...rb}=f.roster;f.roster=sign({...rb,triggerId:"foreign"});ok("foreign clock cannot be normalized",!f.run()&&!f.writes);
+ return out;
+}
 function v6PauseRuntime(env){
  return env.atomic(()=>{
   const c=env.config(),writer=env.writerId(),same=(a,b)=>env.canonical(a)===env.canonical(b);
@@ -2172,12 +2224,15 @@ function v6PauseRuntime(env){
   if(draining())return {status:"PAUSED_DRAINING",overall:"PARTIAL",enabled:false,remainingTriggers:targets().length,leaseRetained:true,dataChanged:false};
   for(const t of targets())env.remove(t);
   const remaining=targets().length;
+  if(unified&&!remaining&&!active&&typeof env.cleanupUnifiedClock==="function"&&env.cleanupUnifiedClock(next)!==true)return {status:"PAUSED_CLOCK_IDENTITY_REVIEW",overall:"PARTIAL",enabled:false,remainingTriggers:0,leaseRetained:false,dataChanged:false};
   return {status:remaining?"PAUSED_TRIGGER_REVIEW":active?"PAUSED_INTERRUPTED_LEASE_REVIEW":"PAUSED",overall:"PARTIAL",enabled:false,remainingTriggers:remaining,leaseRetained:!!active,dataChanged:false};
  });
 }
 function novelV6RuntimePause(){
  const p=PropertiesService.getScriptProperties(),k="NOVEL_V6_RUNTIME_CONFIG",read=x=>JSON.parse(p.getProperty(x)||"null"),write=(x,v)=>{const raw=JSON.stringify(v);p.setProperty(x,raw);if(p.getProperty(x)!==raw)throw Error("V6_PAUSE_READBACK");};
  const env={atomic:f=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");try{return f();}finally{l.releaseLock();}},config:()=>read(k),health:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),writerId:()=>ScriptApp.getScriptId(),canonical:NovelV5Store.canonical,digest:s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>((b+256)%256).toString(16).padStart(2,"0")).join(""),now:()=>Date.now(),record:v=>write("NOVEL_V6_LAST_PAUSE",v),write:v=>write(k,v),triggers:()=>ScriptApp.getProjectTriggers().map(t=>({handler:t.getHandlerFunction(),trigger:t})),remove:x=>{if(x.handler!=="novelV6RuntimeTick"||x.trigger.getHandlerFunction()!==x.handler)throw Error("V6_PAUSE_TRIGGER");ScriptApp.deleteTrigger(x.trigger);}};
+ const rk="NOVEL_V6_WORKSPACE_WRITER_ROSTER",ik="NOVEL_V6_UNIFIED_CLOCK_STAGE_V1";
+ env.cleanupUnifiedClock=c=>v6UnifiedClockPauseCleanup(NovelV5Store,{...env,roster:()=>read(rk),intent:()=>read(ik),pause:()=>read("NOVEL_V6_LAST_PAUSE"),saveRoster:v=>write(rk,v),clearIntent:()=>p.deleteProperty(ik)},c);
  const out=v6PauseRuntime(env);console.log(JSON.stringify(out));return out;
 }
 /* 66: owner-invoked PRIVATE resume of a previously sealed pause.
@@ -2355,7 +2410,7 @@ function testV6PauseRuntime(){
  f=fixture();f.env.remove=()=>{throw Error("provider")};ok("provider delete failure leaves disabled",fail(f.run)&&!f.c.enabled&&f.t.length===2);
  let writes=0;const cfg={isolated:true,writerId:"writer",revision:1,enabled:true,initializeHealth:true,lanes:["INVENTORY"]},r=createV6Runtime({writerId:()=>"writer",now:()=>0,day:()=>"day",uuid:()=>"id",atomic:f=>f(),current:()=>false,read:()=>null,write:()=>writes++,run:()=>{throw Error("stale tick");}}).tick(cfg);
  ok("stale pre-lock tick cannot reserve lease after pause",r.status==="RUNTIME_CONFIG_CHANGED"&&writes===0);
- return out.concat(testV6ResumePrivateRuntime66(),testV6CutoverSchedule66(),testV6StageUnifiedRuntimeClock(NovelV5Store));
+ return out.concat(testV6ResumePrivateRuntime66(),testV6CutoverSchedule66(),testV6StageUnifiedRuntimeClock(NovelV5Store),testV6UnifiedClockPauseCleanup(NovelV5Store));
 }
 
 function testV6PrivateSharedIsolation63(S){
