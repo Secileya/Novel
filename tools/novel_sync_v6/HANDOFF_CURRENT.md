@@ -12,6 +12,13 @@
 
 ### 最新實作證據（接續B，非正式部署）
 
+- 12/17 接續 B：實際下載 a803eb60 CI artifact17035718461，核對全部 SHA256SUMS；取回候選後覆蓋最新四份實際修改源碼及核對 blob，70 模組本地完整建置成功。上一輪 author transport commit6600ce0b，保留 final live release及源/目標CAS檢查，定向45項；舊 CI49923737709 cancelled（後續排隊提交），不能當PASS。
+- 本輪實際將既有 W4 author/queue/preview/transaction/wheel fixture 增加可插入真實持久 provider 的回歸接口、補上 BOM envelope 的完整 author wheel；新 Node 測試使用真實本地 git commit/tree/blob、nonforce expected-head update-ref、SHA256、磁碟 Docs/receipt/checkpoint 讀寫。共118項通過，其中真實本地 Git/磁碟案例三次同步操作：新建 D2G、D2G同路徑更新、G2D同一文件ID覆寫，Git 3次 ref 更新（含外部模擬編輯）、Docs 2次編輯（含外部模擬編輯），四份實際歷史 commit、至少五份私有 bytes snapshot；完整終端讀回、重跑 Git head/內容/checkpoint 原件數不變、撤權拒寫。非重新造同步引擎；仍為同一隔離 author/provider 核心、共用正式 wheel/transaction，native 歷史 witness、其餘 Drive API 模擬，非實際 GAS/正式 main adapter 或獨立 W4 gate；尚未測 OS 程序中斷重啟。提交53842892、8046a477、994d5309，三檔實際讀回逐字一致；最新 CI49925379338 pending，較早49922531295 offline success、family-chain in_progress。
+- 真實 RAW 私人測試（非正式資料）：原測試 BIN 同ID 30bytes → 29bytes → 30bytes，完整 raw API bytes readback 及原 SHA256 70fb48d311cbb9df370b17df1e1a2791d7721c5abcfe0966345ceef0756805f3 復原一致。Drive 實列三個 revision（keepForever=false）；舊二進位 revision 讀取因 connector 無支援 MIME 失敗、update_file 沒有 If-Match/CAS/keepForever 參數。確認同ID可逆更新的能力，但不能保證競爭安全或持久歷史；不放開 RAW 正式覆寫，繼續以現有 RAW_REVERSE_HOLD/雙版本私有保全路徑，正式實用可逆路線需保證不覆蓋競爭編輯。
+- 接續重點：B 隔離最小持久與完整 author wheel 本地往返已增加實證；應直攻公開 paused/正式入口、真實 owner/provider 及新作品/索引接合，不再擴大量孤立安全測試；不降低獨立正式 gate 或改V3/正式小說/排程。C/D/E依原依賴可做。P1/W4尚未結案。
+
+本次同步 CURRENT blob: `6fcfc0639c52e91afc6446d15eec7e411f5a353f`。
+
 本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。
 
 B：接通正式/paused同一執行主幹及實際owner/provider，核對最新CI；重用已證native Docs API CAS與匯出格式修正，續驗RAW CAS或可逆保全路徑及排程成本；不重跑A，不以連接器局部驗證冒充W4。C/D/E按依賴並行。
