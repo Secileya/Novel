@@ -2487,6 +2487,39 @@ async function runW5NativeAndReadback(scope,ticket,readback,io){
  if(proof)await io.record("git-readback",proof);
  return {status:proof?"W5_GIT_READBACK_VERIFIED_PHASE_SETTLEMENT_REQUIRED":"W5_NATIVE_ATTEMPT_REVIEW_REQUIRED",operationSeal:key,gitVerified:!!proof,driveVerified:false,gatePassed:false,releaseAuthorized:false,projectInterlockRetained:true};
 }
+// The existing native transaction holds a project-wide latch. Only
+// independent Git verification AND an authenticated, exact GAS journal
+// settlement can unlock it. Never send again or claim Drive/W5 passed.
+function verifyW5OwnerSettlement(scope,ticket,readback,git,response,challenge,started,finished){
+ const key=bindW5DispatchReadback(scope,ticket,readback),{p,d,ds}=validateW5PublishedGitScope(readback),sc=scope.dispatchScope,q=response?.proof,{seal,...b}=q||{}, {seal:gs,...gb}=git||{};
+ const receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:p.manifestSha256,commit:p.candidateHead,tree:p.candidateTree,parent:p.baselineHead,rollbackTree:p.rollbackTree};
+ if(!git||git.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1"||git.scopeSeal!==readback.seal||git.operationSeal!==key||git.manifestDescriptorSeal!==ds||git.manifestSha256!==d.sha256||git.commit!==receipt.commit||git.tree!==receipt.tree||git.parent!==receipt.parent||git.rollbackTree!==receipt.rollbackTree||git.originalTree!==p.originalTree||git.gitVerified!==true||git.driveVerified!==false||git.gatePassed!==false||git.releaseAuthorized!==false||!sha256(gs)||digest(C(gb))!==gs)return false;
+ return !!q&&response.status==="WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED"&&response.gitVerified===true&&response.driveVerified===false&&response.gatePassed===false&&response.releaseAuthorized===false&&q.schema===1&&q.kind==="WORKSPACE_W5_OWNER_SETTLEMENT_V1"&&q.challenge===challenge&&q.operationSeal===key&&q.scopeSeal===sc.seal&&q.ticketSeal===ticket.seal&&q.writerId===sc.writerId&&q.principalSha256===sc.principalSha256&&q.sourceSha256===sc.sourceSha256&&q.pendingSha256===ticket.pendingSha256&&sha256(q.dispatchSeal)&&sha256(q.journalRowSha256)&&C(q.receipt)===C(receipt)&&Number.isSafeInteger(q.observedAt)&&q.observedAt>=started&&q.observedAt<=finished&&finished-started<=240000&&q.gitVerified===true&&q.driveVerified===false&&q.gatePassed===false&&q.releaseAuthorized===false&&sha256(seal)&&digest(C(b))===seal;
+}
+async function settleW5OwnerProject(scope,ticket,readback,io,home=require("node:os").homedir()){
+ const key=bindW5DispatchReadback(scope,ticket,readback),{seal,...body}=scope||{},ds=scope.dispatchScope,g=remoteScope(scope.executable),pin=C([scope,ticket,readback]),tokens=[io.readToken(),io.executionToken(),io.driveToken()],current=()=>io.current()===true&&C([scope,ticket,readback])===pin&&C([io.readToken(),io.executionToken(),io.driveToken()])===C(tokens);
+ if(scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_W5_EXECUTABLE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="dispatchScope,executable,kind,ownerApproved,schema"||digest(C(body))!==seal||!dispatchCore.valid(S,digest,ds)||ds.writerId!==g.scriptId||ds.sourceSha256!==g.codeSha256||!sha256(ticket.pendingSha256)||!tokens.every(t=>typeof t==="string"&&t&&!/[\\r\\n]/.test(t))||!current())throw Error("OBSERVER_W5_SETTLEMENT_SCOPE");
+ const root=path.join(home,".novel-v6-remote"),file=privatePath(path.join(root,"W4_"+digest(g.scriptId)+".pending.json"),true),archive=path.join(root,"W5_SETTLED_"+key+".json"),raw=fs.readFileSync(file,"utf8"),latch=JSON.parse(raw);
+ if(latch.kind!=="W5_OWNER_PROJECT_INTERLOCK_V1"||latch.operation!=="W5_DISPATCH"||latch.status!=="PENDING"||latch.scopeSeal!==seal||latch.operationSeal!==key||latch.ticketSeal!==ticket.seal||latch.writerId!==g.scriptId||fs.existsSync(archive))throw Error("OBSERVER_W5_SETTLEMENT_LATCH");
+ const fence=()=>current()&&fs.readFileSync(file,"utf8")===raw&&!fs.existsSync(archive);
+ const git=await observeW5PublishedGit(readback,{...io,current:fence});
+ if(!fence())throw Error("OBSERVER_W5_SETTLEMENT_CHANGED");
+ const before=await remotePreflight(g,{...io,current:fence}),challenge=crypto.randomBytes(32).toString("hex"),started=io.now();
+ const resp=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",tokens[1],io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW5Readback",parameters:[{schema:1,operationSeal:key,challenge}],devMode:false},240000),finished=io.now();
+ const result=resp?.response?.result;
+ if(resp?.done!==true||resp.error||!verifyW5OwnerSettlement(scope,ticket,readback,git,result,challenge,started,finished)||!fence())throw Error("OBSERVER_W5_SETTLEMENT_REVIEW");
+ const after=await remotePreflight(g,{...io,current:fence});
+ if(C(before)!==C(after)||!fence())throw Error("OBSERVER_W5_SETTLEMENT_CHANGED");
+ // Exclusive archive doubles as the single settlement winner. Never
+ // remove a latch if archiving or readback failed. An interrupted archive
+ // remains evidence for manual review, not permission to remove a latch.
+ const record={schema:1,kind:"W5_OWNER_PROJECT_SETTLEMENT_V1",latch,git,settlement:result.proof,source:after,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+ const bytes=exclusiveRemoteFile(archive,record);
+ if(fs.readFileSync(archive,"utf8")!==bytes||!current()||fs.readFileSync(file,"utf8")!==raw)throw Error("OBSERVER_W5_SETTLEMENT_ARCHIVE");
+ fs.unlinkSync(file);
+ if(process.platform!=="win32"){const fd=fs.openSync(root,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+ return {status:"W5_OWNER_GIT_SETTLED",operationSeal:key,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false,projectInterlockRetained:false};
+}
 async function w5DispatchReadbackTests(){
  const H=x=>x.repeat(64),G=x=>x.repeat(40),seal=b=>({...b,seal:digest(C(b))});
  const p={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:G("a"),candidateHead:G("b"),originalTree:G("c"),candidateTree:G("d"),rollbackTree:G("c"),manifestSha256:H("e"),moves:1,referenceEdits:0},key=digest(C(p));
@@ -2501,6 +2534,12 @@ async function w5DispatchReadbackTests(){
  observed={...proof,commit:G("f")};result=await runW5NativeAndReadback(scope,t,rb,io);ok("mismatched proof held",!result.gitVerified&&sends===3);
  let refused=false;try{await runW5NativeAndReadback(scope,{...t,descriptorSeal:H("f")},rb,io);}catch(_){refused=true;}ok("wrong operation descriptor rejected before send",refused&&sends===3);
  live=false;refused=false;try{await runW5NativeAndReadback(scope,t,rb,io);}catch(_){refused=true;}ok("revoked operation rejected before send",refused&&sends===3);
+ const sc={...scope.dispatchScope,seal:H("d"),principalSha256:H("e"),sourceSha256:H("f")},ticket={...t,pendingSha256:H("a")},outer={dispatchScope:sc},challenge=H("b"),receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:p.manifestSha256,commit:p.candidateHead,tree:p.candidateTree,parent:p.baselineHead,rollbackTree:p.rollbackTree};
+ const q=seal({schema:1,kind:"WORKSPACE_W5_OWNER_SETTLEMENT_V1",challenge,operationSeal:key,scopeSeal:sc.seal,ticketSeal:t.seal,writerId:t.writerId,principalSha256:sc.principalSha256,sourceSha256:sc.sourceSha256,dispatchSeal:H("c"),pendingSha256:ticket.pendingSha256,journalRowSha256:H("d"),receipt,observedAt:1100,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false}),result2={status:"WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED",gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false,proof:q},verify=(r=result2,g=proof)=>verifyW5OwnerSettlement(outer,ticket,rb,g,r,challenge,1000,1200);
+ ok("latch settlement requires exact independent Git and authenticated GAS receipt",verify());
+ ok("provider response or absent GAS journal cannot unlock",!verify({...result2,proof:null})&&!verify(result2,null));
+ ok("altered receipt, challenge or independent tree cannot unlock",!verify({...result2,proof:{...q,challenge:H("f")}})&&!verify(result2,{...proof,tree:G("f")}));
+
  return checks;
 }
 
@@ -4133,6 +4172,13 @@ if(require.main===module)(async()=>{
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const result=await observeW5Baseline(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,driveFetch:fetch,gitFetch:fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_W5_BASELINE_COMPONENT_SAVED",sourceBaselineVerified:true,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--settle-w5-native"){
+  if(!scopePath||!outPath||extra.length!==3||extra[2]!=="--owner-confirms-exact-w5-readback")throw Error("OBSERVER_W5_SETTLEMENT_USAGE");
+  const inputs=[scopePath,extra[0],extra[1]].map(x=>privatePath(x,true)),raw=inputs.map(x=>fs.readFileSync(x,"utf8")),[scope,ticket,readback]=raw.map(JSON.parse),dest=privatePath(outPath,false);
+  if(fs.existsSync(dest))throw Error("OBSERVER_W5_SETTLEMENT_OUTPUT");
+  const current=()=>inputs.every((x,i)=>fs.readFileSync(x,"utf8")===raw[i]),io={current,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch,driveFetch:fetch,gitFetch:fetch};
+  const result=await settleW5OwnerProject(scope,ticket,readback,io);exclusiveRemoteFile(dest,result);console.log(JSON.stringify(result));return;
  }
  if(mode==="--run-w5-native-and-readback"){
   if(!scopePath||!outPath||extra.length!==5||extra[4]!=="--owner-confirms-exact-w5-production-migration")throw Error("OBSERVER_W5_NATIVE_USAGE");
