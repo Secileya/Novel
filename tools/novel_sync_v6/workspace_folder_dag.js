@@ -62,11 +62,12 @@ function runV6WorkspaceSyntheticFolderDAG(S,io,c){
  v6WorkspaceEnsureFolder({...io,current:()=>{guard();return eq(s.rows[next],r);},parentCurrent:p=>p===i.parentId&&(next===""?owner(io.meta("root"))&&io.meta("root").id===p:exact(parents.get(next),s.rows[parents.get(next)])),reserve:()=>{io.reserve();layout();}},i);
  save({...s,rows:{...s.rows,[next]:{...r,status:"VERIFIED"}}});return out("WORKSPACE_FOLDER_DAG_FOLDER_VERIFIED",{verified:Object.values(s.rows).filter(x=>x.status==="VERIFIED").length});
 }
-function novelV6WorkspaceFolderDAGStep(){
+function novelV6WorkspaceFolderDAGStep(){return novelV6WorkspaceFolderDAGRun_(false);}
+function novelV6WorkspaceFolderDAGRun_(reviewOnly=false){
  const p=PropertiesService.getScriptProperties(),G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",C="NOVEL_V6_RUNTIME_CONFIG",R="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",K="NOVEL_V6_WORKSPACE_FOLDER_DAG_STATE",raw=p.getProperty(G),cfgRaw=p.getProperty(C),reqRaw=p.getProperty(R),writer=ScriptApp.getScriptId(),S=NovelV5Store,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,sourceWrites:0,...extra});
  if(!raw||!cfgRaw||!reqRaw||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FOLDER_DAG_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_FOLDER_DAG_BUSY");
- const retry="NOVEL_V6_WORKSPACE_FOLDER_DAG_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:150000,fetch:80,drive:260,blob:0});let held=true;novelV5ActiveBudget_=budget;
+ const retry="NOVEL_V6_WORKSPACE_FOLDER_DAG_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>{if(!reviewOnly)p.setProperty(retry,String(v));},{ms:150000,fetch:80,drive:260,blob:0});let held=true;novelV5ActiveBudget_=budget;
  try{
   const cfg=JSON.parse(cfgRaw),g=JSON.parse(raw),req=JSON.parse(reqRaw),f=novelV6WorkspaceFixtureDriveIO_(budget,p,raw,cfgRaw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg),t=cfg.bindings.transfer,protectedIds=new Set([t.rootId,...g.layout.map(x=>x.id),...g.fixtureDocumentIds]);
   function collect(o){if(!o||typeof o!=="object")return;for(const [k,v] of Object.entries(o)){if(typeof v==="string"&&(/Id$/.test(k)||k==="id"))protectedIds.add(v);else if(v&&typeof v==="object")collect(v);}}collect(cfg);
@@ -82,7 +83,7 @@ function novelV6WorkspaceFolderDAGStep(){
    if(st?.pin!==c.pin||!i||m.id!==i.objectId||protectedIds.has(m.id)||m.name!==i.name||m.mimeType!=="application/vnd.google-apps.folder"||S.canonical(m.parents)!==S.canonical([i.parentId])||S.canonical(m.appProperties)!==S.canonical({novelV6Writer:writer,novelV6WorkspaceNewProject:i.key}))throw Error("WORKSPACE_FOLDER_DAG_CREATE_SCOPE");
    return call(()=>Drive.Files.create(m,null,{fields:"id"}));
   }};
-  return {...runV6WorkspaceSyntheticFolderDAG(S,io,c),logicalCalls:budget.counts()};
+  return {...(reviewOnly?v6WorkspaceW4TerminalReview(S,io,"FOLDER_DAG",s=>s?.rows&&Object.keys(s.rows).length===c.paths.length+2&&Object.values(s.rows).every(r=>r.status==="VERIFIED"),x=>runV6WorkspaceSyntheticFolderDAG(S,x,c),"WORKSPACE_FOLDER_DAG_VERIFIED"):runV6WorkspaceSyntheticFolderDAG(S,io,c)),logicalCalls:budget.counts()};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_FOLDER_DAG_DEFERRED":"WORKSPACE_FOLDER_DAG_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
