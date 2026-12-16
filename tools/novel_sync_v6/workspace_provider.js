@@ -3648,7 +3648,7 @@ function novelV6WorkspaceScheduledObserver_(event){
   return {dailyActivated:true,runtimeCurrent:current,forAuthority:(held,budget)=>{
    if(typeof held!=="function"||held()!==true||!budget||!current()||!clockCurrent())return null;
    const token=ScriptApp.getOAuthToken(),active=()=>held()===true&&current();
-   if(typeof token!=="string"||!token||/[\\r\\n]/.test(token))return null;
+   if(typeof token!=="string"||!token||/[\r\n]/.test(token))return null;
    const scriptObserver={current:active,projectApproved:k=>active()&&ids.has(k),token:k=>active()&&ids.has(k)?token:null};
    const observeWriters=r=>{
     const start=Date.now();if(!active()||C(r)!==C(registry)||!clockCurrent())return null;
@@ -3663,6 +3663,47 @@ function novelV6WorkspaceScheduledObserver_(event){
    return {runtimeCurrent:active,scriptObserver,observeWriters};
   }};
  }catch(e){if(e?.v5Deferred)throw e;return null;}
+}
+// Actual public entry with simulated GAS and REST services. The engine
+// is a routing spy only; this is not an end-to-end synchronization pass.
+function testV6WorkspaceScheduledEntry(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=x=>{let h=2166136261;for(const c of x)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),H="a".repeat(64),writer="writer",old="old",clock="clock",owner="owner@example.invalid";
+ const base={writerId:writer,workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",isolated:true,enabled:false,scheduleApproved:false,publicWritesEnabled:false,revision:4,intervalMinutes:5,bindings:{git:{enabled:false,ownerApproved:false}}},e={receipts:{}},g=seal({schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:writer,binding:H,policyPin:H,scopeSeal:H,sourceSha256:H,workspaceRootId:"root",evidenceSha256:digest(C(e))});
+ const oldSource=v6WorkspaceProjectSourceDigest(S,{digest},old,{scriptId:old,files:v6WorkspaceLegacyRetirementFiles()}).sha256,rb={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:writer,sourceSha256:H,binding:H,workspaceRootId:"root",triggerId:null,legacy:[{writerId:old,retirementSeal:H,stoppedSourceSha256:oldSource,stoppedStateSha256:H,handlers:["syncQuick"]}]},r=seal({...rb,triggerId:clock}),stage=seal({schema:1,kind:"WORKSPACE_UNIFIED_CLOCK_STAGE_V1",writerId:writer,configSha256:digest(C(base)),pausedRosterSeal:seal(rb).seal,releaseSeal:g.seal,intervalMinutes:5,phase:"CLOCK_OBSERVED",triggerId:clock}),index=seal({schema:1,entries:{}}),cfg={...base,enabled:true,scheduleApproved:true,revision:5,unifiedAcceptance:{acceptedAt:Date.now()-1,ownerPrincipalSha256:digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",owner])),receiptIndexSha256:digest(C(index)),releaseSeal:g.seal,rosterSeal:r.seal,stageSeal:stage.seal}};
+ const data={NOVEL_V6_RUNTIME_CONFIG:JSON.stringify(cfg),NOVEL_V6_UNIFIED_CLOCK_STAGE_V1:JSON.stringify(stage),NOVEL_V6_WORKSPACE_WRITER_ROSTER:JSON.stringify(r),NOVEL_V6_WORKSPACE_RELEASE_GRANT:JSON.stringify(g),NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE:JSON.stringify(e),NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX:JSON.stringify(index)};
+ const properties={getProperty:k=>data[k]??null,getProperties:()=>({...data})};
+ let email=owner,trigger=clock,drift=false,calls=0,reads=0,held=true,captured=null,token="mock-read-token";
+ const script={getScriptId:()=>writer,getOAuthToken:()=>token,EventType:{CLOCK:"clock"},TriggerSource:{CLOCK:"clock"},getProjectTriggers:()=>trigger?[{getHandlerFunction:()=>"novelV6RuntimeTick",getUniqueId:()=>trigger,getEventType:()=>"clock",getTriggerSource:()=>"clock"}]:[]};
+ const utils={DigestAlgorithm:{SHA_256:"sha"},Charset:{UTF_8:"utf8"},computeDigest:(_,x)=>digest(x).match(/../g).map(h=>parseInt(h,16))};
+ const http={fetch:(url,options)=>{
+  if(options.method!=="get"||options.headers.Authorization!=="Bearer mock-read-token")throw Error("unapproved HTTP");
+  reads++;const path=url.split("?")[0];let v;
+  if(path.endsWith("/projects/"+old))v={scriptId:old,title:"fixture"};
+  else if(path.endsWith("/content"))v={scriptId:old,files:drift?[{name:"Code",type:"SERVER_JS",source:"// changed"}]:v6WorkspaceLegacyRetirementFiles()};
+  else if(path.endsWith("/deployments"))v={deployments:[]};
+  else if(path.endsWith("/processes:listScriptProcesses"))v={processes:[]};
+  else throw Error("unexpected read");
+  const raw=JSON.stringify(v);return {getResponseCode:()=>200,getAllHeaders:()=>({}),getContent:()=>Array.from(raw),getContentText:()=>raw};
+ }};
+ const args={NovelV5Store:S,PropertiesService:{getScriptProperties:()=>properties},ScriptApp:script,Session:{getEffectiveUser:()=>({getEmail:()=>email})},Utilities:utils,UrlFetchApp:http,v6WorkspaceControlValues,v6WorkspaceControlsCurrent,v6WorkspaceActivatedHistoryCurrent,v6WorkspaceRunProjectObservation,v6WorkspaceRetiredSourceComponent,novelV6UnifiedWorkspaceRuntimeStep_:observer=>{captured=observer;calls++;return {status:"ENTRY_ROUTED_TO_ENGINE_SPY"};}};
+ const sources=[novelV6WorkspaceObserveProject_,novelV6WorkspaceRetiredSourceDrift_,v6RuntimeClockTriggers66,novelV6WorkspaceScheduledObserver_,novelV6RuntimeTick].map(f=>f.toString()).join("\n");
+ const tick=new Function(...Object.keys(args),sources+"\nreturn novelV6RuntimeTick;")(...Object.values(args));
+ const denied=()=>tick({triggerUid:clock}).status==="UNIFIED_RUNTIME_OBSERVER_REQUIRED",set=c=>{data.NOVEL_V6_RUNTIME_CONFIG=JSON.stringify(c);};
+ set(base);ok("paused public entry never calls the engine",denied()&&calls===0);
+ set({...cfg,unifiedAcceptance:undefined});ok("enabled without actual acceptance is denied",denied()&&calls===0);
+ set(cfg);ok("foreign clock event denied",tick({triggerUid:"foreign"}).status==="UNIFIED_RUNTIME_OBSERVER_REQUIRED"&&calls===0);
+ email="foreign@example.invalid";ok("foreign principal denied",denied()&&calls===0);email=owner;
+ trigger="wrong";ok("actual local trigger drift denied",denied()&&calls===0);trigger=clock;
+ ok("exact activated public entry calls existing engine",tick({triggerUid:clock}).status==="ENTRY_ROUTED_TO_ENGINE_SPY"&&calls===1&&captured.dailyActivated===true);
+ const budget={call:(_,f)=>f(),http:()=>{}};
+ token="bad\nvalue";ok("real newline in token denied",!captured.forAuthority(()=>held,budget));token="mock-read-token";
+ const a=captured.forAuthority(()=>held,budget),live=a?.observeWriters(r);
+ ok("actual scheduled adapter GETs retired source and process state",reads>0&&live?.legacy.length===1&&live.legacy[0].retiredSourceVerified===true&&live.historicalPrincipalCoverage===true&&live.allPrincipalsEnumerated===false);
+ ok("daily token cannot be used for an unknown project",a.scriptObserver.token("foreign")===null);
+ drift=true;ok("actual retired source drift stops scheduled live observation",!a.observeWriters(r));drift=false;
+ held=false;ok("operation without lock cannot observe or use token",!a.observeWriters(r)&&a.scriptObserver.token(old)===null);held=true;
+ data.NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE="null";ok("revoked control stops existing and subsequent invocation",!captured.runtimeCurrent()&&!a.observeWriters(r)&&denied());
+ return out;
 }
 function testV6WorkspaceRuntimeObserverTransport(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),H="a".repeat(64),principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1","owner@example.invalid"]));
