@@ -504,7 +504,7 @@ async function observePrivateDriveObject(spec,io,policy=null){
  if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!index&&!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current()||policy!==null&&(!raw&&!index||!version(spec.version)||!mime(spec.mime)||raw&&(spec.mime.startsWith("application/vnd.google-apps.")||!Number.isSafeInteger(spec.bytes)||spec.bytes<0||spec.bytes>20*1024*1024)||index&&["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(spec.mime)))throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
  if(revision!==null&&(!index||spec.mime.startsWith("application/vnd.google-apps.")||!id(revision.id)||!H(revision.sha256)||!Number.isSafeInteger(revision.bytes)||revision.bytes<0||revision.bytes>20*1024*1024))throw Error("OBSERVER_REVISION_CONTENT_SCOPE");
  const token=io.token();if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_PRIVATE_OBJECT_TOKEN");
- const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)"+(policy?",sha256Checksum,headRevisionId":"");
+ const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)"+(policy?",sha256Checksum,headRevisionId,appProperties":"");
  async function call(k,suffix,q,max,raw=false){
   if(!current()||io.token()!==token||!id(k)||!["","/permissions","/revisions",...(revision&&k===spec.id?["/revisions/"+encodeURIComponent(revision.id)]:[])].includes(suffix))throw Error("OBSERVER_PRIVATE_OBJECT_REVOKED");
   const u=new URL(base+encodeURIComponent(k)+suffix);
@@ -801,6 +801,79 @@ async function legacySourceBackupTests(){
  return out;
 }
 
+
+// Read-only independent W5 Git evidence, separate from native sender and
+// transaction journals. The immutable approved private manifest supplies
+// the exact edits; the actual receiver supplies both full trees and blobs.
+// This component proves Git only, never Drive migration or the W5 gate.
+const w5ProofCore=vm.runInNewContext(source+"\n({proof:v6WorkspaceW5ExactManifestProof,tree:v6WorkspaceW5GitTreeOid,inspect:v6WorkspaceInspectW5GitReadback});");
+async function w5PublicGitRead(p,fetcher=fetch){
+ if(!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}\?recursive=1|blobs\/[a-f0-9]{40})$/.test(p))throw Error("OBSERVER_W5_GIT_PATH");
+ const r=await fetcher(W7_GIT_BASE+p,{method:"GET",redirect:"error",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},signal:AbortSignal.timeout(20000)});
+ if(r.status!==200||!r.body?.getReader)throw Error("OBSERVER_W5_GIT_HTTP");
+ const reader=r.body.getReader(),parts=[];let bytes=0;
+ try{for(;;){const q=await reader.read();if(q.done)break;bytes+=q.value.byteLength;if(bytes>24*1024*1024)throw Error("OBSERVER_W5_GIT_LIMIT");parts.push(Buffer.from(q.value));}}
+ finally{await reader.cancel().catch(()=>{});}
+ return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));
+}
+async function observeW5PublishedGit(scope,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),{seal,...body}=scope||{},p=scope?.plan,d=scope?.manifest,start=io.now();
+ const planKeys="baselineHead,candidateHead,candidateTree,kind,manifestSha256,moves,originalTree,referenceEdits,ref,repository,rollbackTree,schema";
+ if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="kind,manifest,operationSeal,ownerApproved,plan,schema"||!H(seal)||digest(C(body))!==seal||!p||Object.keys(p).sort().join(",")!==planKeys||p.schema!==1||p.kind!=="W5_EXACT_GIT_MIGRATION_V1"||p.repository!=="Secileya/Novel"||p.ref!=="main"||![p.baselineHead,p.candidateHead,p.originalTree,p.candidateTree,p.rollbackTree].every(G)||p.baselineHead===p.candidateHead||p.originalTree!==p.rollbackTree||p.originalTree===p.candidateTree||!H(p.manifestSha256)||!Number.isSafeInteger(p.moves)||p.moves<1||!Number.isSafeInteger(p.referenceEdits)||p.referenceEdits<0||!H(scope.operationSeal)||digest(C(p))!==scope.operationSeal||!d||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_W5_GIT_SCOPE");
+ const {seal:ds,...db}=d;
+ if(Object.keys(db).sort().join(",")!=="binding,bytes,folderId,grantSeal,kind,objectId,operationSeal,ownerApproved,schema,sha256,version,writerId"||d.schema!==1||d.kind!=="WORKSPACE_W5_PRIVATE_MANIFEST_V1"||d.ownerApproved!==true||![d.writerId,d.folderId,d.objectId].every(id)||d.folderId===d.objectId||![d.binding,d.grantSeal,d.sha256,ds].every(H)||digest(C(db))!==ds||d.operationSeal!==scope.operationSeal||d.sha256!==p.manifestSha256||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!Number.isSafeInteger(d.bytes)||d.bytes<1||d.bytes>4*1024*1024)throw Error("OBSERVER_W5_GIT_MANIFEST_SCOPE");
+ const pin=C(scope),token=io.driveToken(),current=()=>io.current()===true&&C(scope)===pin&&io.driveToken()===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const check=()=>{if(!current())throw Error("OBSERVER_W5_GIT_REVOKED");},get=async path=>{check();const q=await w5PublicGitRead(path,io.gitFetch);check();return q;};
+ if(typeof token!=="string"||!token||!current())throw Error("OBSERVER_W5_GIT_SCOPE");
+ const headPath="/git/ref/heads/main",head=async()=>{const x=await get(headPath);if(x?.ref!=="refs/heads/main"||x.object?.type!=="commit"||x.object.sha!==p.candidateHead)throw Error("OBSERVER_W5_GIT_HEAD");return x;};
+ const firstHead=await head(),spec={id:d.objectId,parentId:d.folderId,version:d.version,mime:"application/json",bytes:d.bytes,bytesSha256:d.sha256},dio={now:io.now,current,token:io.driveToken,fetch:io.driveFetch};
+ const manifest=await observePrivateDriveObject(spec,dio,{kind:"RAW"});
+ const exactMeta=m=>m.name==="V6_W5_MANIFEST_"+d.sha256+".json"&&m.appProperties?.novelV6Writer===d.writerId&&m.appProperties?.novelV6Intent===scope.operationSeal;
+ if(!exactMeta(manifest.before))throw Error("OBSERVER_W5_GIT_MANIFEST_METADATA");
+ const raw=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(manifest.bytes)),report=JSON.parse(raw);
+ if(JSON.stringify(report)!==raw||report?.schema!==2||report.ref!==p.baselineHead||!H(report.sourceReportSha256)||report.scan?.mode!=="FULL"||!Array.isArray(report.review?.patches)||report.review.patches.length>128||report.review.patches.some(q=>!q||!Array.isArray(q.edits)||!G(q.sha)||typeof q.path!=="string"))throw Error("OBSERVER_W5_GIT_MANIFEST");
+ const cache=new Map(),blobs=new Map(),save=async path=>{const r=await get(path);cache.set(path,r);return r;};
+ for(const sha of [p.baselineHead,p.candidateHead])await save("/git/commits/"+sha);
+ const codec={digest,current,digestBytes:b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),encode:t=>Array.from(Buffer.from(t,"utf8")),decode:b=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(b)),gitObject:(kind,b)=>crypto.createHash("sha1").update(kind+" "+b.length+"\0").update(Buffer.from(b)).digest("hex")};
+ codec.gitBlob=b=>codec.gitObject("blob",b);
+ const trees=[];
+ for(const sha of [p.originalTree,p.candidateTree]){
+  const x=await save("/git/trees/"+sha+"?recursive=1");
+  if(x?.sha!==sha||x.truncated!==false||!Array.isArray(x.tree)||x.tree.length>100000)throw Error("OBSERVER_W5_GIT_TREE");
+  const rows=new Map(),seen=new Set();
+  for(const q of x.tree){
+   if(!q||typeof q.path!=="string"||!q.path||q.path.split("/").some(k=>!k||k==="."||k===".."||/[\\\x00-\x1f\x7f]/.test(k))||seen.has(q.path)||!G(q.sha))throw Error("OBSERVER_W5_GIT_TREE");
+   seen.add(q.path);
+   if(q.type==="tree"){if(q.mode!=="040000")throw Error("OBSERVER_W5_GIT_TREE");continue;}
+   if(q.type!=="blob"||!["100644","100755","120000"].includes(q.mode)||!Number.isSafeInteger(q.size)||q.size<0)throw Error("OBSERVER_W5_GIT_TREE");
+   rows.set(q.path,{mode:q.mode,sha:q.sha,size:q.size});
+  }
+  if(w5ProofCore.tree(codec,rows)!==sha)throw Error("OBSERVER_W5_GIT_TREE_OID");
+  trees.push(rows);
+ }
+ for(const q of report.review.patches){
+  if(!q.edits.length)continue;
+  const row=trees[0].get(q.path);
+  if(!row||row.sha!==q.sha||row.size>8*1024*1024)throw Error("OBSERVER_W5_GIT_PATCH_BLOB");
+  if(blobs.has(row.sha))continue;
+  const x=await get("/git/blobs/"+row.sha);
+  if(x?.sha!==row.sha||x.encoding!=="base64"||typeof x.content!=="string"||x.size!==row.size)throw Error("OBSERVER_W5_GIT_BLOB");
+  const encoded=x.content.replace(/\s/g,""),b=Buffer.from(encoded,"base64");
+  if(b.toString("base64")!==encoded||b.length!==row.size||codec.gitBlob(Array.from(b))!==row.sha)throw Error("OBSERVER_W5_GIT_BLOB");
+  blobs.set(row.sha,Array.from(b));
+ }
+ const lastHead=await head(),lastManifest=await observePrivateDriveObject(spec,dio,{kind:"RAW",metadataOnly:true});
+ if(C(firstHead)!==C(lastHead)||!exactMeta(lastManifest.before)||C(manifest.after)!==C(lastManifest.before)||manifest.ancestrySha256!==lastManifest.ancestrySha256)throw Error("OBSERVER_W5_GIT_CHANGED");
+ // Use actual immutable provider observations only. A final actual head
+ // re-read brackets both shared proofs; cached head is not a freshness grant.
+ cache.set(headPath,lastHead);
+ const bound={...codec,get:k=>{check();if(!cache.has(k))throw Error("OBSERVER_W5_GIT_SCOPE");return cache.get(k);},readBlob:k=>{check();if(!blobs.has(k))throw Error("OBSERVER_W5_GIT_SCOPE");return blobs.get(k);}};
+ const exact=w5ProofCore.proof(S,bound,p,scope.operationSeal,report,true),structural=w5ProofCore.inspect(S,bound,p,scope.operationSeal);
+ if(exact?.manifestExactVerified!==true||structural?.verified!==true||structural.files!==exact.files||structural.changedDocuments!==exact.changedDocuments||C(await head())!==C(lastHead)||!current())throw Error("OBSERVER_W5_GIT_EXACT_REVIEW");
+ const evidence={schema:1,kind:"WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1",scopeSeal:seal,operationSeal:scope.operationSeal,manifestDescriptorSeal:ds,manifestSha256:d.sha256,commit:p.candidateHead,tree:p.candidateTree,originalTree:p.originalTree,rollbackTree:p.rollbackTree,parent:p.baselineHead,files:exact.files,moves:p.moves,referenceEdits:p.referenceEdits,changedDocuments:exact.changedDocuments,providerProofSha256:structural.sha256,exactProofSha256:digest(C(exact)),startedAt:start,observedAt:io.now(),gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...evidence,seal:digest(C(evidence))};
+}
+
 // W5 request transport is separate from ordinary remoteRun. It may only
 // consume an independently issued exact ticket and an installed scope.
 // It is an integration library: no CLI or live server endpoint is enabled
@@ -1042,7 +1115,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
@@ -1058,6 +1131,12 @@ if(require.main===module)(async()=>{
   if(C(Object.keys(input).sort())!==C(["census","scope"]))throw Error("OBSERVER_LEGACY_PRESERVATION_SCOPE");
   const result=await (mode==="--observe-legacy-raw-pair"?observeLegacyRawPair:mode==="--observe-legacy-revision-index"?observeLegacyRevisionIndex:observeLegacyRetainedRevision)(input.scope,input.census,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status||"OWNER_LEGACY_PRESERVATION_COMPONENT_SAVED",gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--observe-w5-published-git"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w5-git")throw Error("OBSERVER_W5_GIT_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
+  const result=await observeW5PublishedGit(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,driveFetch:fetch,gitFetch:fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_W5_GIT_COMPONENT_SAVED",gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-legacy-source-backup"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-source")throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_USAGE");
