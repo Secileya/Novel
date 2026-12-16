@@ -378,8 +378,18 @@ function createRemoteInterlock(root,scriptId){
    if(own!==null||!Object.hasOwn(REMOTE_OPS,record.operation)||record.operation==="STATUS"||record.status!=="PENDING")throw Error("OBSERVER_REMOTE_INTERLOCK_STATE");
    try{own=exclusiveRemoteFile(file,record);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
   },
+  reserveW5(scope,ticket,startedAt){
+   // Share the existing per-project latch with W4/private-read commands.
+   // No W5 result automatically releases it, even successful receive-pack.
+   const {seal,...b}=scope||{},d=scope?.dispatchScope,g=remoteScope(scope?.executable);
+   if(own!==null||!scope||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_W5_EXECUTABLE_V1"||scope.ownerApproved!==true||Object.keys(b).sort().join(",")!=="dispatchScope,executable,kind,ownerApproved,schema"||digest(C(b))!==seal||!dispatchCore.valid(S,digest,d)||d.writerId!==scriptId||g.scriptId!==scriptId||d.sourceSha256!==g.codeSha256||ticket?.seal!==d.ticketSeal||ticket?.operationSeal!==d.operationSeal||ticket?.writerId!==scriptId||!Number.isSafeInteger(startedAt)||startedAt<ticket.issuedAt||startedAt>=d.expiresAt)throw Error("OBSERVER_W5_PROJECT_INTERLOCK_SCOPE");
+   const row={schema:1,kind:"W5_OWNER_PROJECT_INTERLOCK_V1",operation:"W5_DISPATCH",status:"PENDING",scopeSeal:seal,operationSeal:d.operationSeal,ticketSeal:d.ticketSeal,writerId:scriptId,startedAt,releaseAuthorized:false};
+   try{own=exclusiveRemoteFile(file,row);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
+   if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+   if(fs.readFileSync(file,"utf8")!==own)throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
+  },
   finish(receipt){
-   if(own===null||fs.readFileSync(file,"utf8")!==own)throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
+   if(own===null||fs.readFileSync(file,"utf8")!==own||JSON.parse(own).operation==="W5_DISPATCH")throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    const start=JSON.parse(own);
    if(receipt.operation!==start.operation||receipt.scopeSeal!==start.scopeSeal||receipt.startedAt!==start.startedAt||C(receipt.proof)!==C(start.proof))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
@@ -683,7 +693,14 @@ async function w5DispatchTransportTests(){
  f=fixture();r=await f.claim();f.set("manifest");ok("independent manifest recheck required at final permit",await fails(()=>f.authorize(r))&&f.state().writes===2);
  f=fixture();r=await f.claim();f.head(B);ok("advanced main blocks final permit",await fails(()=>f.authorize(r))&&f.state().writes===2);
  f=fixture();r=await f.claim();f.set("expiry");ok("expired final permit cannot be returned",await fails(()=>f.authorize(r))&&f.state().row.state==="SEND_RESERVED");
- const home=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"novel-w5-request-"));try{const j=w5DispatchOwnerJournal(f.scope,home);j.begin("CLAIM",{fixture:true});const second=w5DispatchOwnerJournal(f.scope,home);ok("canonical owner journal survives restart and duplicate claim",C(second.read("CLAIM"))===C({intent:{fixture:true},result:null})&&await fails(()=>second.begin("CLAIM",{fixture:true})));}finally{fs.rmSync(home,{recursive:true,force:true});}
+ const home=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"novel-w5-request-"));try{
+  const j=w5DispatchOwnerJournal(f.scope,home);j.begin("CLAIM",{fixture:true});const second=w5DispatchOwnerJournal(f.scope,home);ok("canonical owner journal survives restart and duplicate claim",C(second.read("CLAIM"))===C({intent:{fixture:true},result:null})&&await fails(()=>second.begin("CLAIM",{fixture:true})));
+  const root=path.join(home,".novel-v6-remote"),a=createRemoteInterlock(root,f.scope.executable.scriptId),b=createRemoteInterlock(root,f.scope.executable.scriptId),rec={operation:"W4_STEP",status:"PENDING",scopeSeal:"fixture",startedAt:1,proof:{versionNumber:3}};
+  a.begin(rec);ok("W4 already pending blocks W5 project reservation",await fails(()=>b.reserveW5(f.scope,f.ticket,1000))&&a.held());
+  a.finish({...rec,status:"RESPONSE_RECORDED",result:{status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,releaseAuthorized:false}});
+  b.reserveW5(f.scope,f.ticket,1000);ok("W5 holds same project against W4 and private scan across restart",createRemoteInterlock(root,f.scope.executable.scriptId).held()&&await fails(()=>createRemoteInterlock(root,f.scope.executable.scriptId).begin(rec))&&await fails(()=>createRemoteInterlock(root,f.scope.executable.scriptId).begin({...rec,operation:"READ_STEP"})));
+  ok("W5 latch is never cleared by provider success or ordinary response",await fails(()=>b.finish({operation:"W5_DISPATCH",status:"RESPONSE_RECORDED",result:{releaseAuthorized:false,liveW4Passed:false}}))&&b.held());
+ }finally{fs.rmSync(home,{recursive:true,force:true});}
  return out;
 }
 
