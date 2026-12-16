@@ -282,6 +282,10 @@ function novelV6RuntimeTick(){
 function novelV6RuntimeHealth(){
  const p=PropertiesService.getScriptProperties(),s=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_HEALTH")||"null"),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
  if(!c||c.writerId!==ScriptApp.getScriptId())return {status:"RUNTIME_CONFIG_REQUIRED",overall:"PARTIAL"};
+ if(c.workspaceUnifiedMode==="UNIFIED_WORKSPACE_V1"){
+  const wheel=JSON.parse(p.getProperty("NOVEL_V6_UNIFIED_RUNTIME_WHEEL")||"null"),roster=JSON.parse(p.getProperty("NOVEL_V6_WORKSPACE_WRITER_ROSTER")||"null"),clocks=v6RuntimeClockTriggers66(),bound=v6ClockRoster66(clocks)&&clocks.length===1&&clocks[0].id===roster?.triggerId;
+  return {status:wheel?"UNIFIED_HEALTH_OBSERVED":"UNIFIED_HEALTH_NOT_INITIALIZED",overall:"PARTIAL",health:wheel,legacyLeaseRetained:!!s?.lease,enabled:c.enabled===true,matchingTriggers:clocks.filter(t=>t.handler==="novelV6RuntimeTick").length,clockIdentityObserved:bound,coverage:"UNIFIED_LOCAL_SCHEDULER_ONLY",releaseAuthorized:false};
+ }
  return {status:s?"HEALTH_OBSERVED":"HEALTH_NOT_INITIALIZED",overall:"PARTIAL",health:s,enabled:c.enabled===true,matchingTriggers:ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==="novelV6RuntimeTick").length,coverage:c.sharedMetadataApproved===true&&c.sharedVisibilityApproved===true&&c.lanes?.includes("SHARED_VISIBILITY")?"REVIEWED_SCOPES_AND_OPTIONAL_VISIBLE_METADATA_ONLY":c.sharedMetadataApproved===true&&c.lanes?.includes("SHARED_INVENTORY")?"REVIEWED_SCOPES_USER_AND_OPTIONAL_SHARED_METADATA_ONLY":"REVIEWED_SCOPES_AND_USER_INVENTORY_ONLY"};
 }
 
@@ -514,6 +518,12 @@ function testV6StageUnifiedRuntimeClock(S){
  f=activationFixture();let original=C(f.cfg);z=f.activate();
  ok("explicit exact stage and roster plus fresh seven gates enable only lifecycle config",z.status==="UNIFIED_ACTIVATION_CONFIG_ENABLED"&&z.configEnabled&&!z.releaseAuthorized&&f.configWrites===1&&f.creates===1&&f.writes===1&&f.cfg.revision===5&&f.cfg.enabled&&f.cfg.scheduleApproved&&!f.cfg.publicWritesEnabled&&C(v6UnifiedActivationPausedConfig(S,digest,f.cfg,f.intent))===original);
  ok("already enabled exact revision rechecks gates without new save or clock",f.activate().status==="UNIFIED_ACTIVATION_CONFIG_ALREADY_ENABLED"&&f.configWrites===1&&f.creates===1&&f.active===3);
+ f=activationFixture();f.activate();const prior=f.cfg,paused={...prior,revision:prior.revision+1,enabled:false,scheduleApproved:false},pause={schema:1,writer:"writer",priorRevision:prior.revision,disabledRevision:paused.revision,priorDigest:digest(C(prior)),disabledDigest:digest(C(paused)),at:1000};
+ f.cfg=paused;f.clocks=[];const cleanupIO={...f.io,health:f.io.legacyHealth,pause:()=>pause,saveRoster:x=>{f.roster=x;},clearIntent:()=>{f.intent=null;}};
+ ok("activated clock can be fully paused for a clean restage",v6UnifiedClockPauseCleanup(S,cleanupIO,f.cfg)&&f.roster.triggerId===null&&f.intent===null&&!f.cfg.enabled);
+ f.io.create=n=>{if(n!==5||f.cfg.enabled||f.intent?.phase!=="CREATE_RESERVED")throw Error("unsafe restage");f.creates++;f.clocks.push({...clock,id:"replacement"});};
+ const stagedAgain=f.run();ok("fresh seven-gate staging observes replacement clock",stagedAgain.status==="UNIFIED_CLOCK_STAGED_DISABLED"&&stagedAgain.proposedRoster.triggerId==="replacement"&&f.creates===2);
+ ok("replacement binds and activates with the same independent authority",f.bind().status==="UNIFIED_CLOCK_BOUND_DISABLED"&&f.activate().status==="UNIFIED_ACTIVATION_CONFIG_ENABLED"&&f.cfg.revision===7&&f.roster.triggerId==="replacement");
  f=activationFixture(false);ok("unbound clock never activates",f.activate().status==="UNIFIED_ACTIVATION_EXACT_BOUND_CLOCK_REQUIRED"&&!f.configWrites&&!f.cfg.enabled);
  f=activationFixture();ok("wrong explicit owner pin blocks activation before probes",f.activate(H).status==="UNIFIED_ACTIVATION_EXACT_BOUND_CLOCK_REQUIRED"&&!f.configWrites&&f.active===1);
  f=activationFixture();f.allowed=false;ok("revoked gate after binding leaves config disabled",f.activate().status==="UNIFIED_ACTIVATION_SEVEN_GATES_REQUIRED"&&!f.configWrites&&!f.cfg.enabled);
