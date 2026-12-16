@@ -3556,7 +3556,7 @@ function novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected){
 function v6WorkspaceW5DispatchScopeValid(S,D,scope){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x);
  const {seal,...b}=scope||{};
- return !!scope&&Object.keys(b).sort().join(",")==="expiresAt,grantSeal,kind,operationSeal,ownerApproved,principalSha256,repository,ref,schema,sourceSha256,ticketSeal,writerId"&&scope.schema===1&&scope.kind==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1"&&scope.ownerApproved===true&&scope.repository==="Secileya/Novel"&&scope.ref==="main"&&id(scope.writerId)&&[seal,scope.grantSeal,scope.operationSeal,scope.principalSha256,scope.sourceSha256,scope.ticketSeal].every(H)&&Number.isSafeInteger(scope.expiresAt)&&scope.expiresAt>0&&D(C(b))===seal;
+ return !!scope&&Object.keys(b).sort().join(",")==="expiresAt,grantSeal,kind,operationSeal,ownerApproved,principalSha256,ref,repository,schema,sourceSha256,ticketSeal,writerId"&&scope.schema===1&&scope.kind==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1"&&scope.ownerApproved===true&&scope.repository==="Secileya/Novel"&&scope.ref==="main"&&id(scope.writerId)&&[seal,scope.grantSeal,scope.operationSeal,scope.principalSha256,scope.sourceSha256,scope.ticketSeal].every(H)&&Number.isSafeInteger(scope.expiresAt)&&scope.expiresAt>0&&D(C(b))===seal;
 }
 function v6WorkspaceW5DispatchRequest(S,io,request){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=status=>({status,releaseAuthorized:false,gatePassed:false,driveVerified:false});
