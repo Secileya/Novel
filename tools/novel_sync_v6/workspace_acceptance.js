@@ -128,6 +128,24 @@ function v6WorkspaceLiteralWitnessSummary(S,io){
  const coverage=s.receipts.map(r=>({stage:r.stage,action:r.action,telemetry:r.telemetry,previewRoute:r.preview?.route||null})),measured=[...new Set(coverage.flatMap(r=>r.telemetry.map(x=>V6_UNIFIED_TELEMETRY_STAGES[x[0]])))];
  return out(s.receipts.length===stages.length?"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED":"WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP",{completed:s.receipts.length,total:stages.length,previewCompleted:s.receipts.filter(r=>r.preview).length,previewTotal:5,measuredPhases:measured,coverage,unifiedProductionTransportVerified:false,unifiedWheelVerified:false});
 }
+// Terminal inspection is separate from the scenario runner. Read adapters
+// are supplied by the existing scoped provider; all mutation capabilities
+// are replaced before entry, even if a corrupt cursor takes a wrong branch.
+function v6WorkspaceW4ReadOnlyIO(io){
+ const denied=()=>{throw Error("WORKSPACE_W4_REVIEW_WRITE_DENIED");};
+ return {...io,writeState:denied,save:denied,setHead:denied,put:denied,allocateId:denied,allocateFolders:denied,create:denied,createFolder:denied,createRef:denied,importDoc:denied,prepare:denied,prepareSeed:denied,run:denied,richStep:denied,writeApproved:()=>false};
+}
+function v6WorkspaceW4TerminalReview(S,io,kind,ready,run,want){
+ const C=S.canonical,out=(status,extra={})=>({status,scenario:kind,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false,...extra}),current=io.current||io.valid,digest=io.digest||io.digestText;
+ try{
+  if(typeof current!=="function"||typeof digest!=="function"||current()!==true)return out("WORKSPACE_W4_ARTIFACT_SCOPE_REQUIRED");
+  const before=io.readState(),pin=C(before);if(!ready(before))return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
+  const r=run(v6WorkspaceW4ReadOnlyIO(io));
+  if(r?.status!==want||r.productionWritesAuthorized!==false||r.liveW4Passed===true||r.activated===true||current()!==true||C(io.readState())!==pin)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  const stateSha256=digest(pin),observationSha256=digest(C(r)),body={schema:1,kind:"WORKSPACE_W4_TERMINAL_ARTIFACT_COMPONENT_V1",scenario:kind,stateSha256,observationSha256,terminalStatus:want,sourceWrites:0,gatePassed:false,releaseAuthorized:false};
+  return out("WORKSPACE_W4_TERMINAL_ARTIFACT_OBSERVED",{component:{...body,seal:digest(C(body))}});
+ }catch(e){if(e?.v5Deferred)throw e;return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");}
+}
 function createV6WorkspaceAcceptance(io){
  const C=v6NativeCanonical,clean=v6WorkspaceCleanObservation,same=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),sp=io.spec,b=io.binding,hash=x=>io.digestText(C(x));
  const rich=io.rich===true&&sp.profile==="DOC_MARKDOWN_V1",texts=rich?v6WorkspaceAcceptanceRichTexts(io.structured):v6WorkspaceFixtureTexts();
@@ -218,7 +236,32 @@ function createV6WorkspaceAcceptance(io){
   const after=observe();if(!same(snapshot(after),now))return hold("REPLAY_MUTATED");
   return advance(after,kind);
  }
- return {step};
+ // Do not use step() for this review: its incomplete branches mutate.
+ function review(){
+  const want=rich?"WORKSPACE_ACCEPTANCE_RICH_SCENARIO_VERIFIED":"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED";
+  if(!s||!io.valid()||b?.productionTarget!==false||b.mode!=="ISOLATED_VALIDATION_ONLY"||s.schema!==1||s.pin!==pin||s.stage!==phases.length||s.pending!==null||!Array.isArray(s.completed)||s.completed.length!==phases.length||typeof s.terminal!=="boolean"||!s.expect)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
+  const expectedKinds=phases.map(([k,side,n])=>k==="EDIT"?"EDIT_"+side:k==="SYNC"?"SYNC_"+side+"_"+n:k==="CONFLICT"?"CONFLICT_PRESERVED":k);
+  if(s.completed.some((x,i)=>x.stage!==i||x.kind!==expectedKinds[i]||!H(x.proof)))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  const o=observe(),now=snapshot(o);
+  if(!same(now,s.expect)||s.completed.at(-1).proof!==hash(now)||o.row?.pending||o.row?.prepared||!o.row||o.g.state!=="PRESENT")return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  const last=o.row.lastExchange;
+  if(last?.kind!=="EXCHANGE_READBACK"||last.direction!=="D2G"||last.action!=="D2G_UPDATE_CANDIDATE"||!H(last.nativeEvidenceSha256)||!io.receipt(last))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  let evidence;
+  if(rich){
+   const create=s.creationReceipt,update=s.completed[1]?.receipt,final=s.completed[4]?.receipt,actor=s.completed[3];
+   if(create?.key!==io.initial.createKey||create?.creationProof?.createdObjectId!==io.documentId||update?.action!=="G2D_UPDATE_CANDIDATE"||!same(final,last)||![create,update,final].every(r=>r&&io.receipt(r))||!H(actor.nativeEvidenceSha256)||!H(actor.targetStructureSha256)||now.d.contentSha256!==now.g.contentSha256)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+   evidence=[create,update,final,actor.nativeEvidenceSha256,actor.targetStructureSha256];
+  }else{
+   const r=o.row.lastConflictReceipt;
+   if(r?.kind!=="CONFLICT_PRESERVED"||r.key!==o.row.lastConflict||!same(r.drive,now.d)||!same(r.git,now.g)||!H(r.nativeEvidenceSha256)||!io.receipt(r)||now.d.contentSha256===now.g.contentSha256)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+   const v=io.verifyConflict(r.key,o.d,o.g);
+   if(v?.verified!==true||v.key!==r.key||v.driveSha256!==now.d.contentSha256||v.gitSha256!==now.g.contentSha256)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+   evidence=[last,r,v];
+  }
+  if(!same(snapshot(observe()),now)||!same(io.readState(),s)||!io.valid())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  return out(want,{sameDocument:true,stage:s.stage,total:phases.length,terminalSnapshotSha256:hash(now),receiptEvidenceSha256:hash(evidence),historicalPhaseProofsComplete:rich,liveW4Passed:false});
+ }
+ return {step,review};
 }
 function novelV6WorkspaceAcceptanceStep(){return novelV6WorkspaceFixtureRun_(undefined,true);}
 function novelV6WorkspaceAcceptance(){
@@ -279,7 +322,7 @@ function testV6WorkspaceAcceptance(S){
    const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:digest,digestBytes:db,encode:bytes,gitWriter,document:doc,batchUpdate,observe,valid:()=>f.allowed,reserve:()=>{if(f.reserveFail)throw Error("budget");}});
    const meter=createV6UnifiedTelemetry(()=>1000,()=>({...f.counts}));wio.meter=meter;wio.observePreview=observe;
    const a=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:"doc",initial,baseCommit,digestText:digest,digestBytes:db,encode:bytes,observe:withQueue?()=>meter.measure("OTHER",observe):observe,...(withQueue?{queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,wio,stage,o)}:{}),valid:()=>f.allowed,readState:()=>clone(f.state),writeState:s=>{f.state=clone(s);},run:runner,actor,receipt:r=>journal.lock(()=>journal.readReceipt(r)),verifyConflict:(k,d,g)=>journal.lock(()=>preserve.verify(k,d,g))});
-   try{return a.step();}finally{for(const k of Object.keys(f.counts))f.maxCounts[k]=Math.max(f.maxCounts[k],f.counts[k]);}
+   try{return f.reviewOnly?a.review():a.step();}finally{for(const k of Object.keys(f.counts))f.maxCounts[k]=Math.max(f.maxCounts[k],f.counts[k]);}
   }
   f.step=step;f.advanceTo=n=>{for(let i=0;i<100&&(!f.state||f.state.stage<n);i++){const r=step();if(r.status.includes("REVIEW")||r.step==="HOLD"||r.step?.includes("REVIEW"))throw Error("stage "+f.state?.stage+" "+C(r));}if(f.state.stage!==n)throw Error("advance incomplete");};f.finish=()=>{f.advanceTo(12);return step();};return f;
  }
@@ -304,6 +347,12 @@ function testV6WorkspaceAcceptance(S){
  const saved=u.queueWitness;u.queueWitness={...saved,receipts:saved.receipts.slice(0,2)};ok("partial historical receipt prefix reports gap",u.queueSummary().status==="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP");u.queueWitness=saved;
  u.allowed=false;ok("revocation cannot review historical evidence",u.queueSummary().status==="WORKSPACE_UNIFIED_LITERAL_SCOPE_REQUIRED");
  const old=fixture();old.finish();ok("old completed eight-scenario fixture has no fabricated queue evidence",old.queueSummary().status==="WORKSPACE_UNIFIED_LITERAL_COVERAGE_GAP"&&old.queueSummary().completed===0);
+ const reviewed=fixture();reviewed.reviewOnly=true;ok("terminal-only literal review refuses pristine scenario without creating cursor",reviewed.step().status==="WORKSPACE_W4_ARTIFACT_INCOMPLETE"&&reviewed.state===null&&reviewed.gitWrites===0);
+ reviewed.reviewOnly=false;reviewed.finish();reviewed.reviewOnly=true;
+ const beforeReview=C([reviewed.state,[...reviewed.heads],reviewed.seq,reviewed.gitWrites,reviewed.docWrites]),proof=reviewed.step();
+ ok("terminal literal review independently verifies exact conflict bytes and receipt with no writes",proof.status==="WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"&&proof.historicalPhaseProofsComplete===false&&proof.receiptEvidenceSha256&&C([reviewed.state,[...reviewed.heads],reviewed.seq,reviewed.gitWrites,reviewed.docWrites])===beforeReview);
+ const savedState=clone(reviewed.state);reviewed.state.completed[0].kind="NOOP";ok("terminal review rejects altered phase label",reviewed.step().status==="WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");reviewed.state=savedState;
+ const priv=Array.from(reviewed.private.values()).at(-1);priv.bytes.push(7);ok("completed literal cursor cannot hide changed private conflict bytes",fails(reviewed.step)||reviewed.step().status==="WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
  const author=()=>fixture(false,true),advance=(x,phase)=>{for(let j=0;j<24;j++){const r=x.step();if(r.phase===phase||r.status===phase)return r;if(/REVIEW|HELD/.test(r.status))throw Error("isolated author "+C(r));}throw Error("isolated author progress exhausted");};
  const wa=author();advance(wa,"ADMITTED");ok("isolated author admission does not create public objects",wa.gitWrites===0&&wa.private.size===0);
  wa.nativeUnavailable=true;ok("missing native witness retains bounded preparation stage",wa.step().status==="W4_LITERAL_AUTHOR_NATIVE_PREPARATION"&&wa.gitWrites===0);wa.nativeUnavailable=false;
