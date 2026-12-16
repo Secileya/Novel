@@ -703,8 +703,26 @@ function runV6UnifiedWorkspaceWheel(S,io){
 function v6UnifiedCheckpointPin(S,digest,writer,keys,raw){
  const C=S.canonical,required=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_GITHUB_TOKEN"];
  if(typeof writer!=="string"||!writer||!Array.isArray(keys)||!Array.isArray(raw)||keys.length!==raw.length||new Set(keys).size!==keys.length||required.some(k=>!keys.includes(k)))throw Error("UNIFIED_RUNTIME_CHECKPOINT_INPUT");
+ // Release receipts can be independently refreshed without changing the
+ // work identity. Keep the exact raw grant/evidence/index in controlCurrent
+ // for every invocation and every mutation. Only scheduling checkpoints
+ // omit the changing receipt commitments, never source or scope identity.
+ const rk=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],has=rk.map(k=>keys.includes(k)),releaseSet=has.every(Boolean);
+ let releaseIdentity=null,indexIdentity=null;
+ if(releaseSet){
+  const [g,e,idx]=rk.map(k=>JSON.parse(raw[keys.indexOf(k)]||"null")),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+  const cfg=JSON.parse(raw[keys.indexOf("NOVEL_V6_RUNTIME_CONFIG")]||"null"),folder=cfg?.bindings?.transfer?.folderId;
+  if(!g||!e||!idx||g.schema!==1||g.mode!=="WORKSPACE_AUTHOR_RELEASE_V1"||g.ownerApproved!==true||g.writerId!==writer||g.repository!=="Secileya/Novel"||g.ref!=="main"||!H(g.evidenceSha256)||g.evidenceSha256!==digest(C(e)))throw Error("UNIFIED_RUNTIME_CHECKPOINT_RELEASE");
+  const {seal,evidenceSha256,...identity}=g;
+  if(!H(seal)||seal!==digest(C({...identity,evidenceSha256}))||!v6WorkspaceReleaseReceiptIndexValid(S,digest,idx,g,folder)||!e.receipts||C(Object.keys(e.receipts).sort())!==C(v6WorkspaceReleaseGates().slice().sort())||v6WorkspaceReleaseGates().some(k=>e.receipts[k]!==idx.entries[k].sha256))throw Error("UNIFIED_RUNTIME_CHECKPOINT_RELEASE");
+  const {seal:indexSeal,entries,...indexBody}=idx;
+  releaseIdentity=identity;indexIdentity=indexBody;
+ }
  const items=keys.map((k,i)=>{
   const v=raw[i];
+  if(releaseSet&&k===rk[0])return [k,releaseIdentity];
+  if(releaseSet&&k===rk[1])return [k,"BOUND_BY_CURRENT_RELEASE_GRANT"];
+  if(releaseSet&&k===rk[2])return [k,indexIdentity];
   if(k==="NOVEL_V6_RUNTIME_CONFIG"){
    const c=JSON.parse(v||"null");
    if(!c||c.writerId!==writer||c.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.publicWritesEnabled!==false||c.isolated!==true||!Number.isSafeInteger(c.revision)||c.revision<1||typeof c.enabled!=="boolean"||c.scheduleApproved!==c.enabled)throw Error("UNIFIED_RUNTIME_CHECKPOINT_CONFIG");
@@ -755,6 +773,17 @@ function testV6UnifiedCheckpointAndAuthorBatch(S){
  ok("exact raw control still changes across pause",C(paused)!==C(raw));
  ok("different grant evidence or legacy stopped state changes pin",pin([...raw.slice(0,3),"different evidence"])!==base&&pin([raw[0],JSON.stringify(roster({...rb,legacy:[{writerId:"old",stoppedStateSha256:"other"}]})),...raw.slice(2)])!==base);
  ok("public write mode and unsealed roster never normalize",fails(()=>pin([JSON.stringify({...cfg,publicWritesEnabled:true}),...raw.slice(1)]))&&fails(()=>pin([raw[0],JSON.stringify({...roster(rb),triggerId:"unsealed"}),...raw.slice(2)])));
+ // Actual complete release identity: new independent receipt set keeps
+ // work cursor, while changed source/scope or inconsistent proof holds.
+ const H=x=>x.repeat(64),releaseKeys=keys.slice(0,3).concat("NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"),cfg2={...cfg,bindings:{...cfg.bindings,transfer:{folderId:"private"}}},signed=b=>({...b,seal:digest(C(b))});
+ function releaseRaw(ch,source=H("a"),scope=H("b")){
+  const entries=Object.fromEntries(v6WorkspaceReleaseGates().map((k,i)=>[k,{objectId:"receipt"+i+ch,version:"1",bytes:100,sha256:digest(k+ch)}])),e={activation:{phase:"PRODUCTION_ACTIVATE"},receipts:Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,v.sha256]))},g=signed({schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:writer,workspaceRootId:"root",binding:H("c"),policyPin:H("d"),scopeSeal:scope,sourceSha256:source,evidenceSha256:digest(C(e))}),idx=signed({schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,writerId:writer,folderId:"private",workspaceRootId:"root",binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,sourceSha256:g.sourceSha256,entries});
+  return [JSON.stringify(cfg2),raw[1],raw[2],JSON.stringify(g),JSON.stringify(e),JSON.stringify(idx)];
+ }
+ const completePin=x=>v6UnifiedCheckpointPin(S,digest,writer,releaseKeys,x),a1=releaseRaw("1"),a2=releaseRaw("2");
+ ok("same scope independently refreshed seven receipts preserve work checkpoint",completePin(a1)===completePin(a2)&&C(a1)!==C(a2));
+ ok("new source or write scope remains a new work identity",completePin(releaseRaw("2",H("f")))!==completePin(a1)&&completePin(releaseRaw("2",H("a"),H("f")))!==completePin(a1));
+ ok("mixed grant and receipt index cannot normalize",fails(()=>completePin([...a1.slice(0,5),a2[5]]))&&fails(()=>completePin([...a1.slice(0,4),a2[4],a1[5]])));
  let live=true,budget=true,events=[],answers=[],calls=0;
  const io={current:()=>live,reserve:()=>budget,step:()=>{calls++;const q=answers.shift()||"AUTHOR_TRANSACTION_READBACK_RECORDED";events.push(q);return {status:"AUTHOR_WORK_STEP_RECORDED",childStatus:q};}};
  answers=["AUTHOR_TRANSACTION_PREPARED","AUTHOR_TRANSACTION_PENDING_RECORDED","AUTHOR_TRANSACTION_READBACK_RECORDED"];
