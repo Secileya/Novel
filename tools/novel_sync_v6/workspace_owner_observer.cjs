@@ -726,7 +726,7 @@ async function observeW4QueueHistory(scope,w4Scope,records,io){
 // terminal commitment. No caller-supplied archive IDs, property names or
 // arbitrary paths are used. Rebuild admission/actor and transaction phases
 // from the two immutable provider checkpoint heads using shared GAS logic.
-const w4AuthorHistoryCore=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_sync_core.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"workspace_fixture.js"),"utf8")+"\n({history:v6WorkspaceW4AuthorHistory,admission:v6WorkspaceW4AuthorAdmissionObservation,finalPin:v6WorkspaceW4FinalReviewPin,texts:v6WorkspaceFixtureTexts,test:testV6WorkspaceW4AuthorHistory});");
+const w4AuthorHistoryCore=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_sync_core.js"),"utf8")+"\n"+fs.readFileSync(path.join(__dirname,"workspace_fixture.js"),"utf8")+"\n({history:v6WorkspaceW4AuthorHistory,admission:v6WorkspaceW4AuthorAdmissionObservation,finalPin:v6WorkspaceW4FinalReviewPin,texts:v6WorkspaceFixtureTexts,test:v6WorkspaceW4AuthorHistoryTests_});");
 function w4AuthorHistoryInput(scope,w4Scope,records){
  const {seal,...b}=scope||{},keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),H=sha256,hash=x=>digest(C(x)),v=b.state,ct=v?.context,root=ct?.root,sp=ct?.spec,bind=ct?.binding,initial=ct?.initial,g=w4Scope.executable;
  reconcileW4ArtifactComponents(w4Scope,records);
