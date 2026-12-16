@@ -1505,6 +1505,36 @@ function novelV6WorkspaceReleaseEvidenceReader_(b,budget,authority){
  const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty(key)===raw&&b.writerId===writer;
  return createV6WorkspaceReleaseEvidenceReader(S,{...privateIO,held:authority.held,current,index:()=>index,digest:privateIO.digestText,ownerOnly:privateIO.privateOwnerOnly,inspectGate:authority.inspectGate},b);
 }
+// A read-only commitment to the actually configured private receipt index.
+// Do not return the property, IDs, tokens or any receipt contents. It does
+// not inspect a gate, approve an index or issue a phase grant.
+function v6WorkspaceReleaseIndexObservation(S,io,challenge){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),writer=io.writer();
+ if(!H(challenge)||typeof writer!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(writer)||!Number.isSafeInteger(start)||start<0||io.current()!==true)return null;
+ function snap(){
+  if(io.current()!==true||io.writer()!==writer)return null;
+  const principal=io.principal(),raw=io.indexRaw();
+  if(!H(principal)||raw!==null&&(typeof raw!=="string"||!raw||raw.length>65536))return null;
+  if(raw===null)return {principalSha256:principal,indexPresent:false,indexSha256:null,indexRawSha256:null};
+  const index=JSON.parse(raw),{seal,...b}=index||{};
+  if(!index||index.schema!==1||index.mode!=="WORKSPACE_RELEASE_RECEIPT_INDEX_V1"||index.writerId!==writer||!H(seal)||seal!==io.digest(C(b)))return null;
+  return {principalSha256:principal,indexPresent:true,indexSha256:io.digest(C(index)),indexRawSha256:io.digest(C(["NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX",raw]))};
+ }
+ const a=snap(),b=snap(),end=io.now();
+ if(!a||!b||C(a)!==C(b)||io.current()!==true||!Number.isSafeInteger(end)||end<start||end-start>120000)return null;
+ const body={schema:1,kind:"WORKSPACE_LOCAL_RELEASE_INDEX_OBSERVATION_V1",writerId:writer,challenge,startedAt:start,observedAt:end,...a,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:io.digest(C(body))};
+}
+function novelV6WorkspaceOwnerReleaseIndexProbe(challenge){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),out=(status,observation=null)=>({status,observation,gatePassed:false,releaseAuthorized:false});
+ if(typeof challenge!=="string"||!/^[a-f0-9]{64}$/.test(challenge))return out("WORKSPACE_OWNER_RELEASE_INDEX_REVIEW_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_OWNER_RELEASE_INDEX_REVIEW_REQUIRED");
+ try{
+  const x=v6WorkspaceReleaseIndexObservation(S,{now:()=>Date.now(),writer:()=>ScriptApp.getScriptId(),current:()=>!novelV5ActiveBudget_&&novelV6WorkspaceLocalPauseCurrent_(p,true),principal:()=>{const email=Session.getEffectiveUser().getEmail();return typeof email==="string"&&email.includes("@")?digest(S.canonical(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email.trim().toLowerCase()])):null;},indexRaw:()=>p.getProperty("NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"),digest},challenge);
+  return x?out("WORKSPACE_OWNER_RELEASE_INDEX_COMPONENT",x):out("WORKSPACE_OWNER_RELEASE_INDEX_REVIEW_REQUIRED");
+ }catch(_){return out("WORKSPACE_OWNER_RELEASE_INDEX_REVIEW_REQUIRED");}finally{lock.releaseLock();}
+}
+
 function testV6WorkspaceReleaseEvidenceReader(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},encode=s=>Array.from(s).map(x=>x.charCodeAt(0)),db=x=>digest(JSON.stringify(x)),H="a".repeat(64),b={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal"},g={writerId:b.writerId,sourceSha256:H,binding:H,policyPin:H,scopeSeal:H,workspaceRootId:"workspace"};
  let live=true,acl=true,inspection=true,stale=false,bindingChecks=0,objects=new Map(),entries={};
@@ -1516,6 +1546,17 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  const io={held:()=>live,current:()=>live,index:()=>idx,checkBinding:()=>{bindingChecks++;return acl;},ownerOnly:()=>acl,digest,digestBytes:db,meta:k=>objects.get(k)?.meta,readPrivate:k=>objects.get(k),inspectGate:(gate,r)=>inspection?{verified:true,gate,observationSha256:stale?H:r.observationSha256,artifacts:r.artifacts}:null};
  const v=createV6WorkspaceReleaseEvidenceReader(S,io,b),gate=v6WorkspaceReleaseGates()[0],p=entries[gate],verify=()=>v.verifyReleaseReceipt(gate,p.sha256,g);
  ok("seven distinct gate receipts independently read and inspected",v6WorkspaceReleaseGates().every(k=>v.verifyReleaseReceipt(k,entries[k].sha256,g)));
+ // The current installed index is only a private-property commitment.
+ let indexRaw=JSON.stringify(idx),indexReads=0,indexMode="",clock=1000;
+ const indexIO={now:()=>clock,current:()=>live,writer:()=>g.writerId,principal:()=>H,digest,indexRaw:()=>{indexReads++;return indexMode==="drift"&&indexReads%2===0?null:indexRaw;}};
+ const observeIndex=()=>{indexReads=0;return v6WorkspaceReleaseIndexObservation(S,indexIO,H);};
+ let indexObserved=observeIndex();
+ ok("actual property digest twice, no raw receipt index or authorization",indexReads===2&&indexObserved.indexSha256===digest(C(idx))&&indexObserved.indexRawSha256===digest(C(["NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX",indexRaw]))&&indexObserved.gatePassed===false&&!C(indexObserved).includes("objectId"));
+ indexRaw=null;indexObserved=observeIndex();ok("missing index is explicit and cannot be treated as empty pass",indexObserved.indexPresent===false&&indexObserved.indexSha256===null&&indexObserved.releaseAuthorized===false);
+ indexRaw=JSON.stringify(idx);indexMode="drift";ok("index property drift refused",!observeIndex());indexMode="";
+ indexRaw=JSON.stringify({...idx,writerId:"foreign"});ok("wrong installed index identity refused",!observeIndex());indexRaw=JSON.stringify(idx);
+ live=false;ok("unpaused or revoked local index observation refused",!observeIndex());live=true;
+
  const receipts=Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,v.sha256]));
  bindingChecks=0;ok("batch verifies all receipts with one opening and closing binding check",v.verifyReleaseReceipts(receipts,g)&&bindingChecks===4);
  const {W4_ISOLATED_CLOUD:omit,...incomplete}=receipts;ok("incomplete batch cannot authorize",!v.verifyReleaseReceipts(incomplete,g));
