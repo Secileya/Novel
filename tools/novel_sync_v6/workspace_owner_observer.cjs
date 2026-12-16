@@ -1806,7 +1806,7 @@ async function legacyRawRevisionTests(){
 
  // Use the actual capture journal's raw witness and independent archive
  // readback. Revision ID is deliberately unrelated to Drive version 7.
- const rwScope=seal({schema:1,kind:"WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_SCOPE_V1",ownerApproved:true,captureReview:cw,ordinal:0}),match={id:"notDriveVersion",mimeType:w.mime,keepForever:true,size:String(w.bytes),md5Checksum:crypto.createHash("md5").update(raw).digest("hex")};
+ const rwScope=makeLegacyRetainedWitnessScope(cw,0),match={id:"notDriveVersion",mimeType:w.mime,keepForever:true,size:String(w.bytes),md5Checksum:crypto.createHash("md5").update(raw).digest("hex")};
  let rwMode="",rwBodyReads=0,rwIndexReads=0,rwAnchorReads=0;
  const rwFetch=async(u,o)=>{const z=new URL(u),[,,,,k,sub,rid]=z.pathname.split("/");
   if(o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("retained locator fixture scope");
@@ -1824,6 +1824,18 @@ async function legacyRawRevisionTests(){
  let rw=await rwRead();
  ok("retained locator derives only actual keepForever revision ID with size and archive byte MD5 match",rw.locatedRetainedTasks===1&&rw.rows[0].candidateRevisionIds[0]===match.id&&rwBodyReads===1&&rwIndexReads===2&&rw.batchPlan.observations[0].revision.sha256===w.sha256&&rw.sourceContentsRead===false&&rw.providerHistoryVerified===false&&!rw.gatePassed);
  ok("retained candidate review feeds existing bounded preservation runner directly",C(legacyPreservationPlanInput(rw))===C(rw.batchPlan));
+ // Exercise the real downstream independent byte comparison, not only
+ // the scope shape. Candidate and actual retained evidence stay separate.
+ const rwRecords=[],rwVerifyFetch=async(u,o)=>{const z=new URL(u),[,,,,k,sub,rid]=z.pathname.split("/");
+  if(k==="original"&&sub==="revisions"&&rid===match.id){if(o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("retained verification fixture scope");return new Response(z.searchParams.get("alt")==="media"?raw:JSON.stringify(match));}
+  return rwFetch(u,o);
+ };
+ const rwTask=rw.batchPlan.observations[0],ib={schema:1,kind:"WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1",ownerApproved:true,writerId:rwTask.writerId,censusSha256:rwTask.censusSha256,source:rwTask.source},rwReviewScope=legacyPreservationBatchPlan(planFor([rwTask,seal(ib)]))[0];
+ reset();stateMeta=sourceReads=rwBodyReads=rwIndexReads=rwAnchorReads=0;
+ const rwSummary=await collectLegacyPreservationReview(rwReviewScope,planRegistry,{...rio,fetch:rwVerifyFetch,record:(name,value)=>rwRecords.push(value)});
+ ok("actual retained candidate reaches independent revision byte and archive verification with separate index evidence",rwSummary.retainedRevisionComponents===1&&rwSummary.revisionIndexes===1&&rwSummary.checkpointStable&&rwRecords[1].retainedRevisionBytesVerified===true&&rwSummary.originalVersionHistoryVerified===false);
+ const rwCoverage=mergeLegacyPreservationBatches(planRegistry,planAnchor,census,[{scope:rwReviewScope,summary:rwSummary,records:rwRecords}]);
+ ok("actual retained evidence links to exact index while other visible revisions remain held",rwCoverage.indexLinkedRetainedRevisionComponents===1&&rwCoverage.missingVisibleRevisionBytes.find(x=>x.sourceId==="original")?.revisionIds.length===3&&rwCoverage.originalVersionHistoryVerified===false);
  const {seal:rws,...rwb}=rw;
  ok("resealed candidate row versus task mismatch and false history rejected",await fail(()=>legacyPreservationPlanInput(seal({...rwb,rows:[{...rw.rows[0],candidateRevisionIds:["foreign"]}]})))&&await fail(()=>legacyPreservationPlanInput(seal({...rwb,originalVersionHistoryVerified:true}))));
  rwMode="no-md5";rw=await rwRead();ok("missing MD5, purgeable, size and hash mismatch do not create retained candidates",rw.batchPlan===null&&rw.rows[0].status==="HOLD_NO_MATCHING_RETAINED_REVISION"&&!rw.providerStopped);
@@ -2540,6 +2552,10 @@ async function observeLegacyCaptureWitnessPlan(scope,io){
 // capture witnesses. The archive bytes supply SHA256 and a search MD5;
 // matching size/MD5 is a candidate, not revision content verification.
 // Never create retention or archives, guess IDs, or download source revisions.
+function makeLegacyRetainedWitnessScope(captureReview,ordinal){
+ const b={schema:1,kind:"WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_SCOPE_V1",ownerApproved:true,captureReview,ordinal},scope={...b,seal:digest(C(b))};
+ legacyRetainedWitnessScope(scope);return scope;
+}
 function legacyRetainedWitnessScope(scope){
  const {seal,...b}=scope||{},p=b.captureReview;
  if(Object.keys(b).sort().join(",")!=="captureReview,kind,ordinal,ownerApproved,schema"||b.schema!==1||b.kind!=="WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_SCOPE_V1"||b.ownerApproved!==true||!sha256(seal)||digest(C(b))!==seal||p?.kind!=="WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_REVIEW_V1"||!Number.isSafeInteger(b.ordinal)||b.ordinal<0)throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_SCOPE");
@@ -2548,7 +2564,10 @@ function legacyRetainedWitnessScope(scope){
  return {plan,total,tasks:plan.observations.slice(b.ordinal*8,(b.ordinal+1)*8)};
 }
 async function observeLegacyRetainedWitnessPlan(scope,io){
- const input=C(scope),{plan,total,tasks}=legacyRetainedWitnessScope(JSON.parse(input)),start=io.now(),token=io.token(),current=()=>io.current()===true&&io.token()===token&&C(scope)===input&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000,check=()=>{if(!current())throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_REVOKED");};
+ // All requests derive from the parsed private snapshot, never a mutable
+ // caller object. Check its exact original at source boundaries and close;
+ // avoid serializing the full 8000-source plan for every small GET.
+ const input=C(scope),snapshot=JSON.parse(input),{plan,total,tasks}=legacyRetainedWitnessScope(snapshot),start=io.now(),token=io.token(),current=()=>io.current()===true&&io.token()===token&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000,check=()=>{if(!current()||C(scope)!==input)throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_REVOKED");};
  if(typeof token!=="string"||!token)throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_SCOPE");check();
  const transport={...io,current},rows=[],observations=[],holds=["LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_RETAINED_REVISION_INDEPENDENT_READBACK_REQUIRED"],providerStop=e=>e?.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP";
  let before=null,after=null,stopped=false;
@@ -2577,13 +2596,13 @@ async function observeLegacyRetainedWitnessPlan(scope,io){
  if(!stopped&&(!before||!after||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes))))throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_CHANGED");
  if(stopped)holds.push("LEGACY_LOCATOR_PROVIDER_STOP","LEGACY_LOCATOR_CHECKPOINT_RECHECK_REQUIRED");
  if(rows.some(r=>r.status!=="CANDIDATES_LOCATED"))holds.push("LEGACY_RETAINED_REVISION_ARCHIVE_MATCH_REQUIRED");
- if(scope.captureReview.held.length)holds.push("LEGACY_CAPTURE_SOURCE_HOLDS");
- if(scope.ordinal+1<total||scope.ordinal>0)holds.push("LEGACY_RETAINED_LOCATOR_OTHER_BATCHES_REQUIRED");
+ if(snapshot.captureReview.held.length)holds.push("LEGACY_CAPTURE_SOURCE_HOLDS");
+ if(snapshot.ordinal+1<total||snapshot.ordinal>0)holds.push("LEGACY_RETAINED_LOCATOR_OTHER_BATCHES_REQUIRED");
  // A stopped batch never exports usable tasks. Retry only this bounded
  // ordinal with a fresh checkpoint. No source or revision body was read.
  const b={schema:1,kind:"WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1",ownerApproved:true,registry:plan.registry,anchor:plan.anchor,observations},batchPlan=!stopped&&observations.length?{...b,seal:digest(C(b))}:null;
  if(batchPlan)legacyPreservationBatchPlan(batchPlan);
- const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_REVIEW_V1",scopeSeal:scope.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,captureReviewSeal:scope.captureReview.seal,censusSha256:before?legacyCensusDigest(before.census):null,ordinal:scope.ordinal,plannedBatches:total,selectedSources:tasks.length,rows,locatedRetainedTasks:observations.length,batchPlan,holds,startedAt:start,observedAt:io.now(),checkpointStable:!stopped,providerStopped:stopped,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
+ const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_REVIEW_V1",scopeSeal:snapshot.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,captureReviewSeal:snapshot.captureReview.seal,censusSha256:before?legacyCensusDigest(before.census):null,ordinal:snapshot.ordinal,plannedBatches:total,selectedSources:tasks.length,rows,locatedRetainedTasks:observations.length,batchPlan,holds,startedAt:start,observedAt:io.now(),checkpointStable:!stopped,providerStopped:stopped,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...result,seal:digest(C(result))};
 }
 
@@ -3318,7 +3337,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,compareW4ProviderJournalArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,w4AuthorHistoryInput,acquireW4AuthorHistoryInput,observeW4AuthorHistory,compareW4AuthorJournalArtifact,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyPreservationPlanInput,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,legacyCaptureWitnessScope,observeLegacyCaptureWitnessPlan,legacyRetainedWitnessScope,observeLegacyRetainedWitnessPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,observePhaseReceiptWithHistory,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,compareW4ProviderJournalArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,w4AuthorHistoryInput,acquireW4AuthorHistoryInput,observeW4AuthorHistory,compareW4AuthorJournalArtifact,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyPreservationPlanInput,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,legacyCaptureWitnessScope,observeLegacyCaptureWitnessPlan,makeLegacyRetainedWitnessScope,legacyRetainedWitnessScope,observeLegacyRetainedWitnessPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,observePhaseReceiptWithHistory,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -3408,11 +3427,14 @@ if(require.main===module)(async()=>{
   exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,known:result.known,locatedRawTasks:result.locatedRawTasks,held:result.held.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--locate-legacy-retained-witnesses"){
-  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-retained-witness")throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_USAGE");
-  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw),v=legacyRetainedWitnessScope(scope);
-  if(fs.existsSync(dest))throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_OUTPUT");
-  const lease=ownerReviewLease(scope.seal,"LEGACY_RETAINED_WITNESS",v.plan.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
+  if(!scopePath||!outPath||extra.length<1||extra.length>2||extra[0]!=="--owner-confirms-read-only-legacy-retained-witness"||extra.length===2&&!/^(0|[1-9]\d*)$/.test(extra[1]))throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),st=fs.lstatSync(p,{bigint:true}),stamp=x=>C([String(x.dev),String(x.ino),String(x.size),String(x.mtimeNs),String(x.ctimeNs),String(x.mode),String(x.nlink)]),initial=stamp(st),unchanged=()=>{try{return stamp(fs.lstatSync(p,{bigint:true}))===initial;}catch(_){return false;}};
+  if(st.nlink!==1n||st.size>24n*1024n*1024n)throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_PRIVATE_SCOPE");
+  const raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw),scope=extra.length===2?makeLegacyRetainedWitnessScope(input,Number(extra[1])):input,v=legacyRetainedWitnessScope(scope);
+  if(!unchanged()||fs.existsSync(dest))throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_OUTPUT");
+  const lease=ownerReviewLease(scope.seal,"LEGACY_RETAINED_WITNESS",v.plan.registry.writerId,unchanged);
   const result=await observeLegacyRetainedWitnessPlan(scope,{now:()=>Date.now(),current:lease.current,token:()=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+v.plan.anchor.driveSlot],fetch});
+  if(!unchanged()||fs.readFileSync(p,"utf8")!==raw)throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_CHANGED");
   exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,ordinal:result.ordinal,plannedBatches:result.plannedBatches,selectedSources:result.selectedSources,locatedRetainedTasks:result.locatedRetainedTasks,providerStopped:result.providerStopped,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--locate-legacy-index-tasks"||mode==="--reconcile-legacy-index-tasks"){
