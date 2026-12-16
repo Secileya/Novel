@@ -3,23 +3,23 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "de29d5c076b1b17af8331131c6b5611883ee4de7",
-  "sourceTreeSha": "4ed7771d2fd42b6e43193d9a837de0ad18347c93",
-  "previousSourceCommit": "4e73d1bd213a73c85dc7d30d731d624ee77f8089",
+  "sourceCommit": "5de35db2a6834d869d6c1d0e0106d5c84e0c082b",
+  "sourceTreeSha": "d68697ea5e20690dfeff7bb374d18cb9a556c36f",
+  "previousSourceCommit": "de29d5c076b1b17af8331131c6b5611883ee4de7",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "758c6b54eb73001fbebd117916790e1633e334f5",
+      "sha": "d00a8506ed7d137496e129d8de53696843f0cc09",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "17b0e65a8514078ff75cf582e0f935e4eff2c8b7",
+      "sha": "1caedd896a942bfa221a75f67f495957f3459c76",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/06_人物還原研究/00_研究入口與逐檔台帳.md",
-      "sha": "ab55c96210eafa4c89f50d512f0b8059a8331197",
+      "sha": "d8fee931264638adf98e94279ab913955c328635",
       "change": "modified"
     }
   ],
@@ -42,13 +42,13 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "758c6b54eb73001fbebd117916790e1633e334f5",
-      "size": 217956
+      "sha": "d00a8506ed7d137496e129d8de53696843f0cc09",
+      "size": 219003
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "17b0e65a8514078ff75cf582e0f935e4eff2c8b7",
-      "size": 68104
+      "sha": "1caedd896a942bfa221a75f67f495957f3459c76",
+      "size": 69151
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
@@ -1207,8 +1207,8 @@
     },
     {
       "path": "小說/家庭總檔/06_人物還原研究/00_研究入口與逐檔台帳.md",
-      "sha": "ab55c96210eafa4c89f50d512f0b8059a8331197",
-      "size": 39717
+      "sha": "d8fee931264638adf98e94279ab913955c328635",
+      "size": 47199
     },
     {
       "path": "小說/家庭總檔/06_菲璃安命名與稱呼補充.md",
