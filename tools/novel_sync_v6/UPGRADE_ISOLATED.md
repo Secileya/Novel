@@ -158,3 +158,24 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --reconcile-legacy-coverag
 - 舊preactivation journal亦可跨批合併：WORKSPACE_OWNER_LEGACY_COVERAGE_SCOPE_V1（schema=1、kind、ownerApproved=true、registry、anchor、journals、seal），journals各項包含 directory、resultSeal、reviewPath、scopeSeal，必須是原有實際私有review結果。逐份重開、核對scope與receipt/summary，前後獨立重讀checkpoint。合併依實際source/revision key去重，不將摘要相加；版本、checkpoint、修訂index或備份證據漂移保留hold，明列缺少raw/index/revision coverage。不可將目前可見修訂列表當完整歷史，或將checkpoint讀回當作live property pointer、停機、全部principal、pending已保全。
 - W4 phase receipt reader 現從已驗證的20個scenario transport rows重建固定 W4_TERMINAL_* commitments 與 W4_TERMINAL_SET（21個終態artifact子集），比較實際receipt的missing/mismatched/unobserved/uninspected kinds。舊receipt沒有此子集或不符則明列hold；receiptBytesVerified僅證明bytes讀回，並不通過artifact gate。仍需真正獨立provider歷史重算、所有required artifact與完整phase authority。所有gatePassed/releaseAuthorized仍false，不啟用正式W5 owner endpoint。
 - 本輪僅Node程式及mock/本機journal回歸，沒有實際執行舊來源批次、變更Drive、部署、停機或發grant。所有私人ID、receipt內容、token及未授權資料不入Git。
+
+### 獨立 W4 queue/preview 歷史重建與 legacy index locator（候選；非現在要求操作）
+
+新 `novelV6WorkspaceOwnerW4QueueHistoryInput` 為 paused MYSELF 固定synthetic RPC，只接受 UNIFIED_LITERAL_QUEUE / UNIFIED_LITERAL_PREVIEW、一次challenge與先前終態的exact stateSha256；從實際已封存fixture/bootstrap及原始acceptance/witness property取得hash吻合的私有state，原／recovery不匹配時不回傳其他state，不接受任意路徑、object ID或property key。原有terminal probe不改公開回傳形狀。RPC返回僅owner local private transport，禁止將私有state、ID或憑證寫進Git/聊天。前後部署/source/version、principal、bootstrap/cursor、state hash與challenge固定；沒有新OAuth、trigger、grant或寫入。
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --reconstruct-w4-queue-history <approved-private-preactivation-scope> <new-private-output-dir> <existing-preactivation-journal> UNIFIED_LITERAL_PREVIEW --owner-confirms-private-w4-queue-history
+node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-w4-queue-history <private-output-dir>/input.json <new-private-result> <existing-preactivation-journal> --owner-confirms-read-only-w4-queue-history
+```
+
+- 第一條先重開實際已保存的preactivation journal、拒絕不明RPC；從已觀測terminal transport取得expected state hash，再固定MYSELF read-only RPC自動生成private input scope及transport receipt，無需作者手動收集歷史物件ID。沿原slot tokens及同writer本機互鎖。第二條可用前者已保存input獨立重建（如遇未知RPC／未完成interlock，須先沿既有安全程序排查，不能自動清鎖）。
+- 獨立Drive REST僅讀state引用的queue/preview manifests及其實際選定row shard（至多8×2+5×2=26個object），不掃其他shard/資料。逐份核對provider ID、parent、version、owner-only祖先及ACL、novelV5Writer/novelV5Scope、完整raw SHA256，最後全部metadata/ancestry重讀。用現有GAS v6WorkspaceLiteralWitnessSummary真實邏輯重算8 queue/5 preview historical receipts與terminal observation hash。若queue/preview的state及observation commitments完全相同，一次provider traversal可對應兩者；不同則分開取證。固定W4_QUEUE_PROVIDER_JOURNAL、W4_PREVIEW_PROVIDER_JOURNAL證據承諾只代表此子集，仍待完整gate receipt重建/跨scenario及其他provider歷史、獨立phase authority。fullProviderHistoryVerified/gatePassed/releaseAuthorized均false。
+- 以上是後續正式隔離候選使用路線；真實GAS/API、實際26個Drive objects、權限與耗時尚未核驗，本輪mock不可當雲端W4 PASS。
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --locate-legacy-index-tasks <approved-private-locator-plan> <private-locator-journal-dir> <new-private-result> --owner-confirms-read-only-legacy-index-locator [1..8]
+node tools/novel_sync_v6/workspace_owner_observer.cjs --reconcile-legacy-index-tasks <approved-private-locator-plan> <private-locator-journal-dir> <new-private-result> --owner-confirms-read-only-legacy-index-locator
+node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-batches <complete-private-locator-result> <private-preservation-journal-dir> <new-private-coverage> --owner-confirms-read-only-legacy-batches [1..8]
+```
+
+locator計畫為WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1：schema=1、kind、ownerApproved=true、registry、anchor（同registry既有空observations legacy preservation scope）、seal。一次明確核准exact checkpoint census的唯讀metadata定位，沿既有 NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_<driveSlot>。固定source ID，無名稱猜測、無原件bytes/revision內容讀取；metadata兩次、owner-only ancestry及ACL、單parent/version/mime；folder/shortcut/共享／失聯／漂移列hold。批次128 source IDs，單次1–8批，私人exclusive LOCATOR_*.json回執，完整批次續跑跳過、reconcile只讀；前後checkpoint精確bytes重讀。輸出固定read-only REVISION_INDEX scope，完整locator result可直接供既有preservation runner使用（拒絕partial/tamper），不用手動拆JSON或逐來源填ID。已完成但存在unlocated/lineage hold的計畫仍只有已定位子集，coverage明列缺失；不自動推斷RAW backup或retained revision witness，不聲稱修訂內容/完整歷史、live pointer、停機或release。中斷於尚未完成的locator batch可留下前面已完成批次，但未落盤的metadata讀取可能須再次執行；實際配額與全量耗時待測。未實際執行任何正式舊來源locator或部署，作者暫無操作。
