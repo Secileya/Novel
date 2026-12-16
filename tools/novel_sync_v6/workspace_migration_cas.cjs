@@ -439,7 +439,7 @@ async function testLocalMigrationCAS(repo,report){
   fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
   // End-to-end async owner REST -> actual dispatch core -> real local
   // receive-pack. Independent disposable receiver; never GitHub network.
-  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit,observeW5Baseline,collectPreactivationReview,observePhaseReceiptComponents}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
+  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit,observeW5Baseline,collectPreactivationReview,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
   const executableFiles=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(n=>({name:"Code"+n,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+n+" of 3. Do not edit. */\n// fixture"}))],identityProof=identity(executableFiles),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:g.writerId,deploymentId:"fixtureDeployment",versionNumber:3,codeSha256:identityProof.codeSha256,fileSetSha256:identityProof.fileSetSha256,allowed:["STATUS"]});
   let asyncPushes=0,asyncPosts=0,asyncChecks=0;
   const aok=(n,v)=>{ok(n,v);asyncChecks++;},afail=async f=>{try{await f();return false;}catch(_){return true;}};
@@ -555,7 +555,20 @@ async function testLocalMigrationCAS(repo,report){
    const review=(s=reviewScope)=>{reviewPosts=reviewW4=reviewPrincipal=reviewCalls=reviewRootReads=0;reviewRecords=[];reviewLive=true;bmode="";return collectPreactivationReview(s,reviewIO);};
    let rr=await review();aok("integrated preactivation review composes real local Git, actual GAS probe core and independent root/roster transport",rr.w4Components===20&&rr.rootStable&&rr.baselineStable&&rr.currentPrincipalStable&&rr.w4AuthorComponentSetComplete&&rr.legacyHolds>0&&reviewPosts===22&&rr.phaseAuthorityVerified===false&&rr.releaseAuthorized===false&&rr.holds.includes("LEGACY_PENDING_AND_ORIGINAL_HISTORY_REQUIRED"));
    aok("each component receipt bound to common exact scope and private value bytes",rr.records.length===27&&reviewRecords.length===27&&rr.records.every((x,i)=>x.name===reviewRecords[i][0]&&x.receiptSeal===reviewRecords[i][1].seal&&x.valueSha256===D(C(reviewRecords[i][1].value)))&&rhead()===before);
-   reviewMode="lost";rr=await review();aok("lost W4 reply stops further script RPC, retains partial artifacts and continues independent GETs",reviewPosts===3&&rr.w4Components===1&&rr.w4Missing.length===19&&rr.rootStable&&rr.baselineStable&&!rr.currentPrincipalStable&&rr.holds.includes("W4_"+ws.scenarios[1]+"_REVIEW_REQUIRED"));
+
+   const completeReview=rr,completeReviewRows=reviewRecords.map(x=>x[1]),ja=auditPreactivationReview(reviewScope,completeReview,completeReviewRows);
+   aok("independent exact journal recomputation preserves mandatory holds and never grants",ja.receiptCount===27&&ja.allCurrentPrincipalsStable&&ja.rpcUncertain===false&&ja.receiptIntegrityOnly&&ja.providerReobserved===false&&ja.phaseAuthorityVerified===false);
+   const reviewDir=path.join(ctx.work,"private-review-journal");fs.mkdirSync(reviewDir,{mode:0o700});
+   for(const x of completeReviewRows)fs.writeFileSync(path.join(reviewDir,x.name+".json"),JSON.stringify(x),{mode:0o600});
+   fs.writeFileSync(path.join(reviewDir,"review.json"),JSON.stringify(completeReview),{mode:0o600});
+   const reopen=readPreactivationJournal(reviewScope,reviewDir);
+   aok("real private filesystem readback matches actual collector receipts",reopen.current()&&C(reopen.audit)===C(ja));
+   fs.writeFileSync(path.join(reviewDir,"EXTRA.json"),"{}",{mode:0o600});aok("extra private receipt blocks journal reopening",!reopen.current()&&await afail(()=>readPreactivationJournal(reviewScope,reviewDir)));fs.unlinkSync(path.join(reviewDir,"EXTRA.json"));
+   const firstReceipt=path.join(reviewDir,completeReviewRows[0].name+".json"),firstText=fs.readFileSync(firstReceipt,"utf8");fs.writeFileSync(firstReceipt,firstText+" ");aok("post-open journal byte drift invalidates live fence",!reopen.current());fs.writeFileSync(firstReceipt,firstText);
+   const {seal:jrSeal,...jrBody}=completeReview;
+   aok("re-sealed summary cannot remove hold, change counts, or reorder actual receipts",await afail(()=>auditPreactivationReview(reviewScope,seal({...jrBody,holds:[]}),completeReviewRows))&&await afail(()=>auditPreactivationReview(reviewScope,seal({...jrBody,w4Components:19}),completeReviewRows))&&await afail(()=>auditPreactivationReview(reviewScope,completeReview,[completeReviewRows[1],completeReviewRows[0],...completeReviewRows.slice(2)])));
+
+   reviewMode="lost";rr=await review();aok("lost W4 reply stops further script RPC, retains partial artifacts and continues independent GETs",reviewPosts===3&&rr.w4Components===1&&rr.w4Missing.length===19&&rr.rootStable&&rr.baselineStable&&!rr.currentPrincipalStable&&rr.holds.includes("W4_"+ws.scenarios[1]+"_REVIEW_REQUIRED")&&rr.rpcUncertain===true&&auditPreactivationReview(reviewScope,rr,reviewRecords.map(x=>x[1])).rpcUncertain===true);
    reviewMode="active-trigger";rr=await review();aok("unexpected current trigger blocks W4 calls",reviewPosts===1&&rr.w4Components===0&&rr.holds.includes("W4_CURRENT_PRINCIPAL_OR_TRIGGER_REVIEW"));
    reviewMode="root-drift";rr=await review();aok("root version drift across the review window held despite 20 successful probes",rr.w4Components===20&&!rr.rootStable&&rr.holds.includes("ROOT_DRIFT_OR_MISSING"));
    reviewMode="principal-drift";rr=await review();aok("closing principal property drift held despite full transport set",rr.w4Components===20&&!rr.currentPrincipalStable&&rr.holds.includes("CURRENT_PRINCIPAL_CLOSING_READBACK_REQUIRED"));
@@ -571,9 +584,9 @@ async function testLocalMigrationCAS(repo,report){
     const obj={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate,...receiptIdentity,observationSha256:D(gate),artifacts:[{kind:"PROVIDER_RECEIPT",sha256:D(gate+"artifact")}]},bits=Buffer.from(JSON.stringify(obj)),sha256=D(bits),objectId="receipt"+receiptFiles.size;
     gateEntries[gate]={objectId,version:"1",sha256,bytes:bits.length};receiptFiles.set(objectId,{bits,meta:{id:objectId,name:"V6_RELEASE_"+gate+"_"+sha256,mimeType:"application/json",version:"1",size:String(bits.length),parents:["receiptFolder"],capabilities:{canDownload:true},appProperties:{novelV6Writer:registry.writerId,novelV6ReleaseReceipt:sha256},...bo}});
    }
-   const phaseIndex=seal({schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:"receiptFolder",...receiptIdentity,entries:gateEntries}),phaseBody={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1",ownerApproved:true,reviewScopeSeal:reviewScope.seal,phase:"PRODUCTION_READING",operationSeal:ck,privateRootId:"isolated",receiptFolderId:"receiptFolder",journalFolderId:"journalFolder",policyPin:hash,scopeSeal:pin,index:phaseIndex},phaseScope=seal(phaseBody);
+   const phaseIndex=seal({schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:"receiptFolder",...receiptIdentity,entries:gateEntries}),phaseBody={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1",ownerApproved:true,reviewScopeSeal:reviewScope.seal,reviewResultSeal:completeReview.seal,phase:"PRODUCTION_READING",operationSeal:ck,privateRootId:"isolated",receiptFolderId:"receiptFolder",journalFolderId:"journalFolder",policyPin:hash,scopeSeal:pin,index:phaseIndex},phaseScope=seal(phaseBody);
    let phaseMode="",phasePosts=0,phaseGets=0,phaseMeta=new Map(),phaseSaved=[],phaseRaw=JSON.stringify(phaseIndex);
-   const phaseIO={...reviewIO,record:(n,v)=>phaseSaved.push([n,v]),scriptFetch:async(u,o)=>{
+   const phaseIO={...reviewIO,reviewResult:completeReview,reviewRows:completeReviewRows,record:(n,v)=>phaseSaved.push([n,v]),scriptFetch:async(u,o)=>{
     if(o.method!=="POST")return reviewIO.scriptFetch(u,o);
     phasePosts++;const url=new URL(u),q=JSON.parse(o.body);
     if(url.origin!=="https://script.googleapis.com"||q.function!=="novelV6WorkspaceOwnerReleaseIndexProbe"||q.devMode!==false||q.parameters.length!==1||o.headers.Authorization!=="Bearer fixture-execution")throw Error("phase RPC fixture scope");
@@ -601,6 +614,9 @@ async function testLocalMigrationCAS(repo,report){
    phaseRaw=JSON.stringify(limited);pr=await phaseRead(seal({...phaseBody,phase:"PRODUCTION_MIGRATION",index:limited}));aok("migration requires only W4 predecessor, reading additionally requires W5",pr.receiptBytesVerified&&pr.receiptComponents.length===1&&await afail(()=>phaseRead(seal({...phaseBody,index:limited})))&&phasePosts===0&&phaseGets===0);phaseRaw=JSON.stringify(phaseIndex);
    phaseMode="lost";aok("lost initial index RPC stops before receipt reads or retry",await afail(phaseRead)&&phasePosts===1&&phaseGets===0);phaseMode="";
    aok("foreign operation or receipt folder rejected before network",await afail(()=>phaseRead(seal({...phaseBody,operationSeal:hash})))&&phasePosts===0&&phaseGets===0&&await afail(()=>phaseRead(seal({...phaseBody,receiptFolderId:"novel"})))&&phasePosts===0&&phaseGets===0);
+
+
+   aok("phase receipt reader refuses a differently sealed or missing journal before any provider call",await afail(()=>phaseRead(seal({...phaseBody,reviewResultSeal:hash})))&&phasePosts===0&&phaseGets===0&&await afail(()=>observePhaseReceiptComponents(phaseScope,reviewScope,{...phaseIO,reviewRows:completeReviewRows.slice(1)})));
 
    let f=fixture("success"),r=await f.execute();
    aok("async REST real core claim + permit then actual local Git exact CAS",r.status==="PROVIDER_RESPONSE_ONLY"&&f.posts()===2&&f.sends()===1&&f.row().state==="SEND_RESERVED"&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&r.releaseAuthorized===false&&r.independentReadbackRequired===true);
