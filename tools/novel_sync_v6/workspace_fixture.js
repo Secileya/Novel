@@ -358,10 +358,10 @@ function v6WorkspaceW4AuthorHistory(S,io){
  if(!ptr)return hold("W4A_HISTORY_INCOMPLETE");
  const [u1,u2]=p.completed,ops=[u1?.input?.priorOperationKey,u1?.operationKey,u2?.operationKey];
  if(!ops.every(H)||new Set(ops).size!==3||u1.input.index!==1||u2.input?.index!==2||u2.input.priorOperationKey!==ops[1]||p.priorOperationKey!==ops[2])return hold("W4A_HISTORY_CHAIN_REVIEW");
- const phases=["PREPARED","PENDING","READBACK","PROMOTED"],phaseKey=(op,phase)=>hash(["AUTHOR_TRANSACTION_PHASE",op,phase]),archiveKey=op=>hash(["AUTHOR_ADMISSION_HISTORY",op]),admitKey=op=>hash(["W4A_ADMISSION_SNAPSHOT",op]),providerKey=(op,t)=>hash(["AUTHOR_PROVIDER_RESPONSE",op,t]),keys=[key,...ops.flatMap(op=>[...phases.map(phase=>phaseKey(op,phase)),archiveKey(op),admitKey(op),phaseKey(op,"CANCELLED_UNSENT"),providerKey(op,"DOCS_RESPONSE"),providerKey(op,"DOCS_DISPATCH")])];
+ const phases=["PREPARED","PENDING","READBACK","PROMOTED"],phaseKey=(op,phase)=>hash(["AUTHOR_TRANSACTION_PHASE",op,phase]),archiveKey=op=>hash(["AUTHOR_ADMISSION_HISTORY",op]),admitKey=op=>hash(["W4A_ADMISSION_SNAPSHOT",op]),providerKey=(op,t)=>hash(["AUTHOR_PROVIDER_RESPONSE",op,t]),keys=[key,...ops.flatMap(op=>[...phases.map(phase=>phaseKey(op,phase)),archiveKey(op),admitKey(op),phaseKey(op,"CANCELLED_UNSENT"),providerKey(op,"DOCS_RESPONSE"),providerKey(op,"DOCS_DISPATCH")]),...([1,2].map(n=>hash(["W4A_ACTOR_READBACK",p.pin,n])))];
  const header=store.loadHeader(),loaded=store.loadKeys(keys),z=loaded?.state;
  if(!header||!z||!stable()||!eq(header.ptr,ptr)||!eq(loaded.ptr,ptr)||header.state.revision!==z.revision||z.binding!==binding||z.policyPin!==policyPin)return hold("W4A_HISTORY_MANIFEST_REVIEW");
- const actions=["D2G_CREATE_CANDIDATE","D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"],rows=[],missingAdmissions=[];
+ const actions=["D2G_CREATE_CANDIDATE","D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"],rows=[],missingAdmissions=[],missingActors=[];
  const drive=d=>d?.state==="PRESENT"&&d.verified===true&&d.id===initial.documentId&&d.parentId===initial.parentId&&d.path===sp.path&&d.profile===sp.profile&&V(d.version)&&H(d.contentSha256)&&io.allowedDigest(d.contentSha256)&&!d.logicalOriginal&&!Object.hasOwn(d,"bytes");
  const git=g=>g?.verified===true&&g.path===sp.path&&g.profile===sp.profile&&G(g.commit)&&!Object.hasOwn(g,"bytes")&&(g.state==="ABSENT"||g.state==="PRESENT"&&G(g.blob)&&["100644","100755"].includes(g.mode)&&H(g.contentSha256)&&io.allowedDigest(g.contentSha256));
  const common=(d,g)=>({verified:true,driveId:d.id,driveVersion:d.version,path:sp.path,profile:sp.profile,contentSha256:g.contentSha256,gitBlob:g.blob});
@@ -383,10 +383,80 @@ function v6WorkspaceW4AuthorHistory(S,io){
   if(!admission)missingAdmissions.push(n);else if(!eq(admission,v6WorkspaceW4AdmissionRecord(S,io.digest,i,admission.queue,admission.preview)))return hold("W4A_HISTORY_ADMISSION_REVIEW");
   const response=z.receipts[providerKey(op,"DOCS_RESPONSE")],dispatch=z.receipts[providerKey(op,"DOCS_DISPATCH")];
   if(gitWrite?(!!response||!!dispatch):(!response||!dispatch||typeof response.revisionId!=="string"||!response.revisionId||response.revisionId===f.nativePatch.revisionId||!eq(response,{key:op,documentId:i.drive.id,previousRevisionId:f.nativePatch.revisionId,revisionId:response.revisionId,sha256:i.git.contentSha256,patchSha256:f.nativePatch.patchSha256})||!eq(dispatch,{key:op,documentId:i.drive.id,revisionId:response.revisionId,version:after.d.version,sha256:i.git.contentSha256,patchSha256:f.nativePatch.patchSha256})))return hold("W4A_HISTORY_DOCS_RECEIPT_REVIEW");
-  rows.push({row:r,after,admission:admission||null,response:response||null,dispatch:dispatch||null});
+  const actor=n?z.receipts[hash(["W4A_ACTOR_READBACK",p.pin,n])]:null;
+  if(n&&!actor)missingActors.push(n);
+  else if(n&&!eq(actor,v6WorkspaceW4ActorRecord(S,io.digest,p,n,rows[n-1].after,{d:i.drive,g:i.git},actor.plan,actor.response)))return hold("W4A_HISTORY_ACTOR_RECEIPT_REVIEW");
+  rows.push({row:r,after,admission:admission||null,actor:actor||null,response:response||null,dispatch:dispatch||null});
  }
  if(!eq(rows[2].after,p.expected)||!eq(rows[2].row.baselineCandidate,p.baseline)||!stable())return hold("W4A_HISTORY_FINAL_REVIEW");
- return {status:"W4A_HISTORY_CHAIN_RECHECKED",rows,missingAdmissions,manifestSha256:hash(ptr),binding,policyPin,namespace:ns,stable,sourceWrites:0,gatePassed:false,releaseAuthorized:false};
+ return {status:"W4A_HISTORY_CHAIN_RECHECKED",rows,missingAdmissions,missingActors,manifestSha256:hash(ptr),binding,policyPin,namespace:ns,stable,sourceWrites:0,gatePassed:false,releaseAuthorized:false};
+}
+
+
+// Actor evidence is committed before advancing the progress cursor. A crash
+// between the two stores may only reuse the exact existing receipt.
+function v6WorkspaceW4ActorRecord(S,digest,progress,index,before,after,plan,response){
+ const C=S.canonical,hash=x=>digest(C(x)),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),eq=(a,b)=>C(a)===C(b),side=index===1?"DRIVE":"GIT",target=side==="DRIVE"?after?.d:after?.g,prior=side==="DRIVE"?before?.d:before?.g;
+ if(![1,2].includes(index)||!H(progress?.pin)||!target||!prior||!H(target.contentSha256)||target.contentSha256===prior.contentSha256||plan?.side!==side||plan.sha256!==target.contentSha256||plan.key!==hash(["W4A_EXISTING_EDIT",progress.pin,(index-1)*2,before,target.contentSha256]))return null;
+ if(side==="DRIVE"){
+  if(!eq(before.g,after.g)||target.id!==prior.id||target.parentId!==prior.parentId||target.version===prior.version||plan.documentId!==target.id||typeof plan.revisionId!=="string"||!plan.revisionId||!H(plan.patchSha256)||!response||response.documentId!==target.id||typeof response.revisionId!=="string"||!response.revisionId||response.revisionId===plan.revisionId)return null;
+ }else if(!eq(before.d,after.d)||target.commit===prior.commit||!eq(plan.intent,{key:plan.key,path:prior.path,direction:"D2G",action:"D2G_UPDATE_CANDIDATE",source:{path:prior.path,state:"PRESENT",contentSha256:target.contentSha256},destination:prior})||!eq(response,{commit:target.commit,blob:target.blob}))return null;
+ const body={schema:1,kind:"W4A_ACTOR_READBACK_V1",index,before,after,plan,response,sourceWritesDuringReview:0,productionWritesAuthorized:false};
+ return {...body,seal:hash(body)};
+}
+function v6WorkspaceW4SaveActorRecord(S,io,p,index,before,after,plan,response){
+ const C=S.canonical,hash=x=>io.digest(C(x)),record=v6WorkspaceW4ActorRecord(S,io.digest,p,index,before,after,plan,response);
+ if(!record||!io.current())return false;
+ const pin=hash(["W4A_LITERAL_V1",io.binding,io.spec,io.root,io.initial,io.baseCommit]),A="v6_workspace_author_writer",ns="v6_w4a_"+pin+"_author",key=hash(["W4A_ACTOR_READBACK",p.pin,index]),st=io.storage,gate=()=>{if(!io.current())throw Error("WORKSPACE_W4_ACTOR_FENCE");};
+ const scoped={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{gate();if(k!==A)throw Error("WORKSPACE_W4_ACTOR_NAMESPACE");return st.head(ns);},setHead:(k,v)=>{gate();if(k!==A)throw Error("WORKSPACE_W4_ACTOR_NAMESPACE");st.setHead(ns,v);},put:(k,v)=>{gate();return st.put(k,v);},get:k=>{gate();return st.get(k);}};
+ const store=S.build(scoped,A),rowKey=hash(["PATH",io.spec.path,null,null]),loaded=store.loadKeys([rowKey,key]),z=loaded?.state;
+ if(!z||z.binding!==hash(["W4A_BINDING",pin])||z.policyPin!==hash(["W4A_POLICY",pin])||z.rows[rowKey]?.phase!=="PROMOTED"||z.rows[rowKey].intent.key!==p.priorOperationKey||C(z.rows[rowKey].baselineCandidate)!==C(p.baseline))return false;
+ if(z.receipts[key])return C(z.receipts[key])===C(record);
+ store.transactionKeys(z.revision,[rowKey,key],x=>{if(C(x.rows[rowKey])!==C(z.rows[rowKey])||x.receipts[key])throw Error("WORKSPACE_W4_ACTOR_RECEIPT_CAS");x.receipts[key]=record;x.revision++;return x;});
+ const afterRead=store.loadKeys([rowKey,key]).state;return io.current()&&C(afterRead.rows[rowKey])===C(z.rows[rowKey])&&C(afterRead.receipts[key])===C(record);
+}
+
+// Each provider observation is intentionally one operation per invocation.
+// It reads actual historical Git objects, all prewrite private bytes/native
+// archive and the current terminal pair. A missing older actor/admission
+// witness remains a separate coverage hold.
+function v6WorkspaceW4HistoryProviderReview(S,io,chain,index){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),hold=status=>({status,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false});
+ if(chain?.status!=="W4A_HISTORY_CHAIN_RECHECKED"||![0,1,2].includes(index)||!chain.stable()||!io.current())return hold("W4A_HISTORY_PROVIDER_SCOPE_REQUIRED");
+ const sp=io.spec,x=chain.rows[index],r=x.row,i=r.intent,git=io.git,final=chain.rows[2].after;
+ function actual(o){
+  const e=git.locate(o.commit,sp.path);
+  if(o.state==="ABSENT")return e===null?{bytes:0}:null;
+  if(!e||e.blob!==o.blob||e.mode!==o.mode)return null;
+  const p=git.capturePinnedSource(o.commit,sp.path,sp.mime);
+  if(!p||p.blob!==o.blob||p.mode!==o.mode||p.sha256!==o.contentSha256||p.bytes!==e.bytes)return null;
+  const v=git.readPinnedGit(p);
+  return v?.entry?.commit===o.commit&&v.entry.blob===o.blob&&v.entry.mode===o.mode&&v.bytes?.length===e.bytes&&io.digestBytes(v.bytes)===o.contentSha256&&git.gitBlob(v.bytes)===o.blob?{bytes:v.bytes.length}:null;
+ }
+ function delta(from,to,op){
+  const c=io.get("/git/commits/"+to.commit),p=io.get("/git/commits/"+from.commit);
+  return c?.sha===to.commit&&p?.sha===from.commit&&c.parents?.length===1&&c.parents[0].sha===from.commit&&typeof c.message==="string"&&c.message.trim()==="V6 isolated exchange "+op&&v6WorkspaceExactTreeDelta(io.get,p.tree?.sha,c.tree?.sha,sp.path,to.blob,to.mode);
+ }
+ if(git.head()!==final.g.commit||!io.exactFinal())return hold("W4A_HISTORY_FINAL_SOURCE_REVIEW");
+ const before=actual(i.git),after=index<2?actual(x.after.g):before;
+ if(!before||!after)return hold("W4A_HISTORY_GIT_BYTES_REVIEW");
+ if(index<2){if(after.bytes!==r.preflight.byteLength||!delta(i.git,x.after.g,i.key))return hold("W4A_HISTORY_GIT_OPERATION_REVIEW");}
+ else{
+  const prior=chain.rows[1].after,actorKey=hash(["W4A_EXISTING_EDIT",io.progress.pin,2,prior,i.git.contentSha256]);
+  if(!actual(prior.g)||!delta(prior.g,i.git,actorKey))return hold("W4A_HISTORY_GIT_ACTOR_REVIEW");
+ }
+ const v=io.verifyPreservation(i,r.preservation);
+ if(!v||!eq(v.preservation,r.preservation)||!v.native||v.native.literalProjectionVerified!==true||v.native.archived!==true||v.native.fullProviderHistoryVerified!==false||typeof v.native.sourceRevisionId!=="string"||!v.native.sourceRevisionId)return hold("W4A_HISTORY_PRIVATE_ARCHIVE_REVIEW");
+ // Archive for the second operation is the exact post-actor Drive version.
+ if(index===1&&x.actor&&x.actor.response.revisionId!==v.native.sourceRevisionId)return hold("W4A_HISTORY_DRIVE_ACTOR_REVIEW");
+ if(index===0&&chain.rows[1].actor&&chain.rows[1].actor.plan.revisionId!==v.native.sourceRevisionId)return hold("W4A_HISTORY_DRIVE_ACTOR_REVIEW");
+ if(index===2){
+  if(r.preflight.nativePatch.revisionId!==v.native.sourceRevisionId)return hold("W4A_HISTORY_DOCS_PREWRITE_REVIEW");
+  const live=io.observeFinal(),doc=io.document(final.d.id);
+  if(!live||!eq(v6WorkspaceCleanObservation(live.d),final.d)||!eq(v6WorkspaceCleanObservation(live.g),final.g)||io.digestBytes(live.d.bytes)!==final.d.contentSha256||doc?.documentId!==final.d.id||doc.revisionId!==x.dispatch.revisionId)return hold("W4A_HISTORY_DOCS_READBACK_REVIEW");
+ }
+ if(!chain.stable()||git.head()!==final.g.commit||!io.exactFinal()||!io.current())return hold("W4A_HISTORY_CHANGED");
+ return {...hold("W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED"),operationIndex:index,operationSha256:hash(i),manifestSha256:chain.manifestSha256,phaseHistoryVerified:true,admissionSnapshotVerified:!!x.admission,actorReceiptVerified:index===0?false:!!x.actor,gitHistoricalBytesVerified:true,privatePrewriteBytesVerified:true,nativeArchiveLiteralVerified:true,fullProviderHistoryVerified:false};
 }
 
 function runV6WorkspaceIsolatedLiteralAuthor(S,io){
@@ -544,6 +614,7 @@ function runV6WorkspaceIsolatedAuthorUpdates(S,io){
   }
   const plan=s.pending.plan,changed=side==="DRIVE"?now.d:now.g,previous=side==="DRIVE"?s.expected.d:s.expected.g,unchanged=side==="DRIVE"?eq(now.g,s.expected.g):eq(now.d,s.expected.d);
   if(plan?.key!==k||plan.side!==side||plan.sha256!==target||!unchanged||changed.contentSha256!==target||(side==="DRIVE"?changed.id!==previous.id||changed.version===previous.version:changed.commit===previous.commit)||!io.actor.verify(plan,o,s.pending.response))return out("W4_LITERAL_AUTHOR_ACTOR_UNCERTAIN_REVIEW");
+  if(!v6WorkspaceW4SaveActorRecord(S,io,s,index,s.expected,now,plan,s.pending.response))return out("W4_LITERAL_AUTHOR_ACTOR_HISTORY_REVIEW");
   save({...body(),stage:s.stage+1,expected:now,pending:null});return out("W4_LITERAL_AUTHOR_ACTOR_VERIFIED");
  }
  if(s.pending)return out("W4_LITERAL_AUTHOR_UPDATE_PROGRESS_REVIEW");
