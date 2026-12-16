@@ -21,8 +21,11 @@
 
 - 實際讀取V3部署原件93,005 UTF16字元/1454行及V6實碼。V3 nsDecision_七情境與nsUpload_實際函式執行：RAW G2D更新建立新ID、舊ID退役但原件保留；重跑重用同內容。V6明確區分UNAVAILABLE/ABSENT/ID替換/衝突；V3外圍另有防護，非V3完整端到端失敗或兩底座等量效能比較。既有V6交換核心36項模擬實測通過；以實證選V6，停止並行選型。
 - 下載98d1a3a4實際CI候選artifact17034545914，全部SHA256SUMS一致，從建置碼提取既有core/exchange/checkpoint。新測試60816114（blob53a76f6317acface38bc2d063ce6ebf98f380086，本機Git hash完全相符），使用真實本地Git commit/tree/blob/CAS、磁碟Drive模擬、實際SHA256及持久checkpoint，Node實際13/13：新增、D2G/G2D同ID、無迴圈、競爭保全、失聯恢復、未知不重送、撤權及noCAS hold。roundtrip 3次同步mutation，4組持久版本；非真實Google Drive CAS或雲端排程。接入原CI commit78b1304a；本地git連GitHub DNS失敗，但成功利用CI artifact取得完整70模組建置，毋須反覆遠端逐檔讀。
-- 正式執行鏈實質減法：commit a803eb60、coordinator blob3cf5675fe9da7cadcf8e05f80b264ef390d8f96c（本機patched module Git hash完全相符）。僅已activated的日常同一invocation、exact acceptance/control/grant/receipt及持鎖、原查驗起點60s內重用已實讀七歷史收據；首讀與過期重讀仍實查，preactivation/standalone完全不重用，live writer/source及操作CAS/當前授權不緩存。測試5次歷史reader→1次，減少4次全收據讀回，非雲端延遲實測；遠端歷史收據自身漂移在下一次完整查驗才發現，最多60s同輪重用，不是即時稽核。實際本地完整建置碼定向wheel61/release30/receipt46/live32/entry12=181通過；新CI49872398348 pending，未稱完整CI通過。
+- 正式執行鏈實質減法：commit a803eb60、coordinator blob3cf5675fe9da7cadcf8e05f80b264ef390d8f96c（本機patched module Git hash完全相符）。僅已activated的日常同一invocation、exact acceptance/control/grant/receipt及持鎖、原查驗起點60s內重用已實讀七歷史收據；首讀與過期重讀仍實查，preactivation/standalone完全不重用，live writer/source及操作CAS/當前授權不緩存。測試5次歷史reader→1次，減少4次全收據讀回，非雲端延遲實測；遠端歷史收據自身漂移在下一次完整查驗才發現，最多60s同輪重用，不是即時稽核。實際本地完整建置碼定向wheel61/release30/receipt46/live32/entry12=181通過；CI49872398348 offline與family-chain皆success。
 - B尚未結案：已證隔離exchange最小持久主幹，尚須把實際author/provider及正式/paused入口收束到同一可運行路徑；優先native Docs revision-aware同ID寫入、RAW無CAS的可逆保全/版本路由及真實接口成本，保留未授權拒絕，不把磁碟CAS冒充Google CAS。下一批以實際入口與持久讀寫為交付，不擴建平行驗證器，不重跑A。C/D/E可並行。V3及正式小說/Drive資料、部署、權限、正式七gate均未改，P1仍未結案。
+
+- 本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。
+- B：接通正式/paused同一執行主幹及實際owner/provider，核對最新CI；重用已證native Docs API CAS與匯出格式修正，續驗RAW CAS或可逆保全路徑及排程成本；不重跑A，不以連接器局部驗證冒充W4。C/D/E按依賴並行。
 
 ### 現行實作依賴與退出條件
 
