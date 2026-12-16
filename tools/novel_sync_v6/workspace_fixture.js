@@ -154,7 +154,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    const current=()=>held&&ctx.current()&&transport.valid()&&props.getProperty(pk)===pr&&props.getProperty(rk)===rr&&props.getProperty(wk)===wr&&ScriptApp.getProjectTriggers().length===0;
    const exact=()=>{if(!current())return false;const m=scope.verifySource(sp);return m.documentId===d.id&&m.parentId===d.parentId&&m.version===d.version&&transport.git.head()===git.commit&&current();};
    if(!exact())return out("W4_LITERAL_WHEEL_FINAL_SOURCE_REVIEW");
-   if(historyMode)historyReview={initial,baseCommit:boot.base,wheelPin:wp,progress,current,exact,readState:()=>({progress:read(pk),review:read(rk),wheel:read(wk)})};
+   if(historyMode){const setupRaw=props.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS"),invRaw=props.getProperty("NOVEL_RULE_INVENTORY_CONFIG"),controls=()=>current()&&props.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS")===setupRaw&&props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")===invRaw;historyReview={initial,baseCommit:boot.base,wheelPin:wp,progress,current:controls,exact:()=>controls()&&exact()&&controls(),readState:()=>({progress:read(pk),review:read(rk),wheel:read(wk),setupSha256:digest(setupRaw),inventorySha256:digest(invRaw)})};}
    else{
    if(reviewLane==="FOLDER"){
     const r=novelV6WorkspaceGeneralFolderUnderLock_(S,{p:props,cfg,g,req:ctx.request,f:live,scope,writer,budget,current,K:"NOVEL_V6_WORKSPACE_GENERAL_FOLDER_STATE_W4A",A:"NOVEL_V6_WORKSPACE_GENERAL_FOLDER_GRANT_W4A",namespace:ctx.request.runId,extraProtected:ctx.protectedIds,reviewOnly:true});
@@ -207,7 +207,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
     if(index===0&&!chain.rows[1].actor||index>0&&!chain.rows[index].actor)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
     const verifyPreservation=(i,expected)=>{
      if(!chain.stable()||!h.exact())return null;
-     const source=scope.texts.find(x=>digest(x)===i.drive.contentSha256),target=scope.texts.find(x=>x!==source&&x.endsWith("\n")===source?.endsWith("\n"));
+     const source=scope.texts.find(x=>digest(x)===i.drive.contentSha256),targetDigest=index===0?chain.rows[1].row.intent.drive.contentSha256:index===2?chain.rows[2].after.d.contentSha256:null,target=scope.texts.find(x=>targetDigest?digest(x)===targetDigest:x!==source&&x.endsWith("\n")===source?.endsWith("\n"));
      if(typeof source!=="string"||typeof target!=="string")return null;
      const native=witness.verifyArchivedLiteral(sp,i.drive,expected.nativeEvidenceSha256,live.encode(source),live.encode(target));
      if(!native.verified||native.fresh()!==true)return null;
@@ -472,7 +472,7 @@ function v6WorkspaceW4HistoryProviderReview(S,io,chain,index){
  }
  if(git.head()!==final.g.commit||!io.exactFinal())return hold("W4A_HISTORY_FINAL_SOURCE_REVIEW");
  const before=actual(i.git),after=index<2?actual(x.after.g):before;
- if(!before||!after)return hold("W4A_HISTORY_GIT_BYTES_REVIEW");
+ if(!before||!after||x.admission&&i.git.state==="PRESENT"&&x.admission.queue.candidate.git.bytes!==before.bytes)return hold("W4A_HISTORY_GIT_BYTES_REVIEW");
  if(index<2){if(after.bytes!==r.preflight.byteLength||!delta(i.git,x.after.g,i.key))return hold("W4A_HISTORY_GIT_OPERATION_REVIEW");}
  else{
   const prior=chain.rows[1].after,actorKey=hash(["W4A_EXISTING_EDIT",io.progress.pin,2,prior,i.git.contentSha256]);
@@ -482,9 +482,9 @@ function v6WorkspaceW4HistoryProviderReview(S,io,chain,index){
  if(!v||!eq(v.preservation,r.preservation)||!v.native||v.native.literalProjectionVerified!==true||v.native.archived!==true||v.native.fullProviderHistoryVerified!==false||typeof v.native.sourceRevisionId!=="string"||!v.native.sourceRevisionId)return hold("W4A_HISTORY_PRIVATE_ARCHIVE_REVIEW");
  // Archive for the second operation is the exact post-actor Drive version.
  if(index===1&&x.actor&&x.actor.response.revisionId!==v.native.sourceRevisionId)return hold("W4A_HISTORY_DRIVE_ACTOR_REVIEW");
- if(index===0&&chain.rows[1].actor&&chain.rows[1].actor.plan.revisionId!==v.native.sourceRevisionId)return hold("W4A_HISTORY_DRIVE_ACTOR_REVIEW");
+ if(index===0&&chain.rows[1].actor&&(chain.rows[1].actor.plan.revisionId!==v.native.sourceRevisionId||chain.rows[1].actor.plan.patchSha256!==v.native.literalPatchSha256))return hold("W4A_HISTORY_DRIVE_ACTOR_REVIEW");
  if(index===2){
-  if(r.preflight.nativePatch.revisionId!==v.native.sourceRevisionId)return hold("W4A_HISTORY_DOCS_PREWRITE_REVIEW");
+  if(r.preflight.nativePatch.revisionId!==v.native.sourceRevisionId||r.preflight.nativePatch.patchSha256!==v.native.literalPatchSha256)return hold("W4A_HISTORY_DOCS_PREWRITE_REVIEW");
   const live=io.observeFinal(),doc=io.document(final.d.id);
   if(!live||!eq(v6WorkspaceCleanObservation(live.d),final.d)||!eq(v6WorkspaceCleanObservation(live.g),final.g)||io.digestBytes(live.d.bytes)!==final.d.contentSha256||doc?.documentId!==final.d.id||doc.revisionId!==x.dispatch.revisionId)return hold("W4A_HISTORY_DOCS_READBACK_REVIEW");
  }
