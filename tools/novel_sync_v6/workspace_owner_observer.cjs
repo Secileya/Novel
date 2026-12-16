@@ -496,6 +496,80 @@ async function principalTests(){
 }
 
 
+
+// W4 read-only artifact transport. Separate sealed scope; ordinary STATUS
+// permission alone does not authorize an artifact probe. No arbitrary RPC.
+const W4_ARTIFACT_TERMINALS=Object.freeze({
+ LITERAL:"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",NEW_PROJECT:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",STRUCTURED:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",LISTS:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",TABLE:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",IMAGE:"WORKSPACE_IMAGE_FIXTURE_VERIFIED",FOLDER_DAG:"WORKSPACE_FOLDER_DAG_VERIFIED",GENERAL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",
+ UNIFIED_LITERAL_QUEUE:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PREVIEW:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PAIR:"W4_LITERAL_PAIR_WITNESS_VERIFIED",WHEEL_METADATA:"W4_LITERAL_METADATA_WITNESS_VERIFIED",WHEEL_DISCOVERY:"W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",WHEEL_READING:"W4_LITERAL_READING_WITNESS_VERIFIED",WHEEL_EXCEPTION:"W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",WHEEL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED"
+});
+function w4ArtifactScope(scope){
+ const {seal,...b}=scope||{},H=sha256;
+ if(!scope||C(Object.keys(b).sort())!==C(["schema","kind","ownerApproved","executable","principalSha256","bootstrapPin","cursorSha256","scenarios"].sort())||b.schema!==1||b.kind!=="WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_V1"||b.ownerApproved!==true||![seal,b.principalSha256,b.bootstrapPin,b.cursorSha256].every(H)||digest(C(b))!==seal||!Array.isArray(b.scenarios)||!b.scenarios.length||new Set(b.scenarios).size!==b.scenarios.length||b.scenarios.some(k=>!Object.hasOwn(W4_ARTIFACT_TERMINALS,k)))throw Error("OBSERVER_W4_ARTIFACT_SCOPE");
+ remoteScope(b.executable);return scope;
+}
+function validateW4Artifact(scope,kind,challenge,r,start,now){
+ const H=sha256,time=x=>Number.isSafeInteger(x)&&x>=0,keys=(x,k)=>!!x&&C(Object.keys(x).sort())===C(k.split(",").sort());
+ if(!Object.hasOwn(W4_ARTIFACT_TERMINALS,kind)||!scope.scenarios.includes(kind)||!H(challenge)||!time(start)||!time(now)||now<start||now-start>120000||!keys(r,"status,scenario,gatePassed,liveW4Passed,releaseAuthorized,sourceWrites,observation")||r.status!=="WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT"||r.scenario!==kind||r.gatePassed!==false||r.liveW4Passed!==false||r.releaseAuthorized!==false||r.sourceWrites!==0)throw Error("OBSERVER_W4_ARTIFACT_RESPONSE");
+ const x=r.observation;
+ if(!keys(x,"schema,kind,scenario,writerId,principalSha256,challenge,bootstrapPin,cursorSha256,startedAt,observedAt,component,sourceWrites,gatePassed,releaseAuthorized,seal")||x.schema!==1||x.kind!=="WORKSPACE_OWNER_W4_ARTIFACT_OBSERVATION_V1"||x.scenario!==kind||x.writerId!==scope.executable.scriptId||x.principalSha256!==scope.principalSha256||x.challenge!==challenge||x.bootstrapPin!==scope.bootstrapPin||x.cursorSha256!==scope.cursorSha256||!time(x.startedAt)||!time(x.observedAt)||x.startedAt<start||x.observedAt<x.startedAt||x.observedAt>now||x.sourceWrites!==0||x.gatePassed!==false||x.releaseAuthorized!==false)throw Error("OBSERVER_W4_ARTIFACT_IDENTITY");
+ const c=x.component;
+ if(!keys(c,"schema,kind,scenario,stateSha256,observationSha256,terminalStatus,sourceWrites,gatePassed,releaseAuthorized,seal")||c.schema!==1||c.kind!=="WORKSPACE_W4_TERMINAL_ARTIFACT_COMPONENT_V1"||c.scenario!==(kind==="WHEEL_FOLDER"?"GENERAL_FOLDER":kind)||c.terminalStatus!==W4_ARTIFACT_TERMINALS[kind]||![c.stateSha256,c.observationSha256,c.seal,x.seal].every(H)||c.sourceWrites!==0||c.gatePassed!==false||c.releaseAuthorized!==false)throw Error("OBSERVER_W4_ARTIFACT_COMPONENT");
+ const {seal:cs,...cb}=c,{seal:xs,...xb}=x;
+ if(digest(C(cb))!==cs||digest(C(xb))!==xs)throw Error("OBSERVER_W4_ARTIFACT_SEAL");
+ return JSON.parse(C(x));
+}
+async function observeW4Artifact(scope,kind,io){
+ w4ArtifactScope(scope);
+ if(!scope.scenarios.includes(kind))throw Error("OBSERVER_W4_ARTIFACT_SCOPE");
+ const g=scope.executable,pin=C(scope),start=io.now(),current=()=>io.current()===true&&C(scope)===pin;
+ if(!Number.isSafeInteger(start)||start<0||!current())throw Error("OBSERVER_W4_ARTIFACT_SCOPE");
+ const challenge=crypto.randomBytes(32).toString("hex"),proof=await remotePreflight(g,{...io,current}),sent=io.now();
+ if(!current()||!Number.isSafeInteger(sent)||sent<start||sent-start>120000)throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+ // One read-only call, no retries, no source or permission mutations.
+ const token=io.executionToken();
+ if(!current())throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+ const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW4ArtifactProbe",parameters:[kind,challenge],devMode:false}),now=io.now();
+ if(response?.done!==true||response.error||!current())throw Error("OBSERVER_W4_ARTIFACT_RESPONSE");
+ const observation=validateW4Artifact(scope,kind,challenge,response.response?.result,sent,now);
+ const after=await remotePreflight(g,{...io,current}),end=io.now();
+ if(!current()||C(after)!==C(proof)||!Number.isSafeInteger(end)||end<now||end-start>120000)throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_TRANSPORT_COMPONENT_V1",scopeSeal:scope.seal,source:proof,startedAt:start,sentAt:sent,receivedAt:now,finishedAt:end,observation,gatePassed:false,releaseAuthorized:false};
+ return {status:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",...body,seal:digest(C(body))};
+}
+async function w4ArtifactTests(){
+ const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}};
+ const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages});");
+ const kinds=Object.keys(W4_ARTIFACT_TERMINALS),stages=core.stages().map(x=>x[0]),H="a".repeat(64),P="b".repeat(64),cursor={schema:1,pin:H,next:stages.length,completed:stages};
+ const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),b={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]},g={...b,seal:digest(C(b))},sb={schema:1,kind:"WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_V1",ownerApproved:true,executable:g,principalSha256:P,bootstrapPin:H,cursorSha256:digest(C(cursor)),scenarios:kinds},scope={...sb,seal:digest(C(sb))};
+ let mode="",now=1000,live=true,gets=0,posts=0;const challenges=new Set();
+ const io={current:()=>live,now:()=>now,readToken:()=>"observer",executionToken:()=>"execution",fetch:async(u,o)=>{
+  const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.redirect!=="error")throw Error("fixture origin");
+  if(o.method==="POST"){
+   posts++;const q=JSON.parse(o.body),[k,ch]=q.parameters;
+   if(o.headers.Authorization!=="Bearer execution"||url.pathname!=="/v1/scripts/deployment:run"||q.function!=="novelV6WorkspaceOwnerW4ArtifactProbe"||q.devMode!==false||q.parameters.length!==2||challenges.has(ch))throw Error("fixture execution");
+   challenges.add(ch);
+   if(mode==="lost")throw Error("lost");
+   const r=core.probe(S,{now:()=>now,current:()=>live,pin:()=>H,cursor:()=>cursor,writer:()=>mode==="writer"?"other":"script",principal:()=>mode==="principal"?H:P,digest,inspect:()=>{const cb={schema:1,kind:"WORKSPACE_W4_TERMINAL_ARTIFACT_COMPONENT_V1",scenario:k==="WHEEL_FOLDER"?"GENERAL_FOLDER":k,stateSha256:H,observationSha256:P,terminalStatus:mode==="terminal"?"WRONG":W4_ARTIFACT_TERMINALS[k],sourceWrites:0,gatePassed:false,releaseAuthorized:false};return {status:"WORKSPACE_W4_TERMINAL_ARTIFACT_OBSERVED",component:{...cb,seal:digest(C(cb))},sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false};}},k,mode==="challenge"?H:ch);
+   if(mode==="tamper")r.observation.component.stateSha256=P;
+   if(mode==="extra")r.secret="private fixture";
+   if(mode==="revoke")live=false;
+   if(mode==="expired")now+=120001;
+   return new Response(JSON.stringify(mode==="unfinished"?{done:false}:{done:true,response:{result:r}}),{status:200});
+  }
+  gets++;if(o.headers.Authorization!=="Bearer observer")throw Error("fixture observer token");
+  const r=url.pathname.endsWith("/content")?{scriptId:"script",files}:url.pathname.includes("/deployments/")?{deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:mode==="changed"&&gets>3?4:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:mode==="public"?"ANYONE":"MYSELF"}}}]}:{scriptId:"script",title:"Novel_Sync_V6_PRIVATE"};
+  return new Response(JSON.stringify(r),{status:200});
+ }};
+ const run=(kind="LITERAL",s=scope)=>{gets=0;now=1000;live=true;return observeW4Artifact(s,kind,io);};
+ ok("exact GAS and Node artifact kind agreement",C(kinds)===C(core.kinds()));
+ for(const k of kinds){const r=await run(k);ok("actual GAS probe core pinned readback "+k,gets===6&&r.observation.scenario===k&&r.gatePassed===false&&r.releaseAuthorized===false);}
+ for(const m of ["writer","principal","challenge","terminal","tamper","extra","revoke","expired","changed","lost","unfinished"]){mode=m;const n=posts;ok("W4 probe denies "+m,await fail(run)&&posts===n+1);}
+ mode="public";let n=posts;ok("public deployment denied before POST",await fail(run)&&posts===n);mode="";
+ ok("unknown kind and tampered scope denied before POST",await fail(()=>run("WHEEL_AUTHOR"))&&await fail(()=>run("LITERAL",{...scope,cursorSha256:P}))&&posts===n);
+ return out;
+}
+
 // Independently obtain a stable owner-private Drive object via read-only
 // REST. Never accept uploaded bytes as evidence of a provider readback.
 // This component is not a gate inspector or a permission to write.
@@ -1220,10 +1294,16 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--observe-w4-artifact"){
+  if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-w4-artifact")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
+  const result=await observeW4Artifact(scope,extra[0],{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,scenario:result.observation.scenario,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--observe-principal"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
