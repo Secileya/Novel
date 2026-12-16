@@ -501,7 +501,8 @@ async function principalTests(){
 // permission alone does not authorize an artifact probe. No arbitrary RPC.
 const W4_ARTIFACT_TERMINALS=Object.freeze({
  LITERAL:"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",NEW_PROJECT:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",STRUCTURED:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",LISTS:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",TABLE:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",IMAGE:"WORKSPACE_IMAGE_FIXTURE_VERIFIED",FOLDER_DAG:"WORKSPACE_FOLDER_DAG_VERIFIED",GENERAL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",
- UNIFIED_LITERAL_QUEUE:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PREVIEW:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PAIR:"W4_LITERAL_PAIR_WITNESS_VERIFIED",WHEEL_METADATA:"W4_LITERAL_METADATA_WITNESS_VERIFIED",WHEEL_DISCOVERY:"W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",WHEEL_READING:"W4_LITERAL_READING_WITNESS_VERIFIED",WHEEL_EXCEPTION:"W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",WHEEL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED"
+ UNIFIED_LITERAL_QUEUE:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PREVIEW:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PAIR:"W4_LITERAL_PAIR_WITNESS_VERIFIED",WHEEL_METADATA:"W4_LITERAL_METADATA_WITNESS_VERIFIED",WHEEL_DISCOVERY:"W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",WHEEL_READING:"W4_LITERAL_READING_WITNESS_VERIFIED",WHEEL_EXCEPTION:"W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",WHEEL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",
+ AUTHOR_HISTORY_CREATE:"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED",AUTHOR_HISTORY_D2G:"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED",AUTHOR_HISTORY_G2D:"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED",WHEEL_ADMISSION:"W4A_HISTORY_ADMISSION_COMPONENT_RECHECKED"
 });
 function w4ArtifactScope(scope){
  const {seal,...b}=scope||{},H=sha256;
@@ -545,15 +546,16 @@ function reconcileW4ArtifactComponents(scope,records){
  w4ArtifactScope(scope);
  const kinds=Object.keys(W4_ARTIFACT_TERMINALS),time=x=>Number.isSafeInteger(x)&&x>=0,g=scope.executable,source={versionNumber:g.versionNumber,codeSha256:g.codeSha256,fileSetSha256:g.fileSetSha256},seen=new Set(),challenges=new Set(),components=[];
  if(!Array.isArray(records)||records.length>scope.scenarios.length)throw Error("OBSERVER_W4_ARTIFACT_SET");
- let previousEnd=null;
+ let previousEnd=null,authorState=null;const authorKinds=["AUTHOR_HISTORY_CREATE","AUTHOR_HISTORY_D2G","AUTHOR_HISTORY_G2D","WHEEL_ADMISSION"];
  for(const r of records){
   const {status,seal,...body}=r||{},o=body.observation,k=o?.scenario;
   if(status!=="OWNER_W4_ARTIFACT_COMPONENT_OBSERVED"||C(Object.keys(body).sort())!==C(["schema","kind","scopeSeal","source","startedAt","sentAt","receivedAt","finishedAt","observation","gatePassed","releaseAuthorized"].sort())||body.schema!==1||body.kind!=="WORKSPACE_OWNER_W4_TRANSPORT_COMPONENT_V1"||body.scopeSeal!==scope.seal||C(body.source)!==C(source)||body.gatePassed!==false||body.releaseAuthorized!==false||!sha256(seal)||digest(C(body))!==seal||![body.startedAt,body.sentAt,body.receivedAt,body.finishedAt].every(time)||body.startedAt>body.sentAt||body.sentAt>body.receivedAt||body.receivedAt>body.finishedAt||body.finishedAt-body.startedAt>120000||previousEnd!==null&&body.startedAt<previousEnd||seen.has(k)||challenges.has(o?.challenge))throw Error("OBSERVER_W4_ARTIFACT_SET");
   validateW4Artifact(scope,k,o.challenge,{status:"WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT",scenario:k,gatePassed:false,liveW4Passed:false,releaseAuthorized:false,sourceWrites:0,observation:o},body.sentAt,body.receivedAt);
+  if(authorKinds.includes(k)){if(authorState!==null&&authorState!==o.component.stateSha256)throw Error("OBSERVER_W4_AUTHOR_STATE_CHANGED");authorState=o.component.stateSha256;}
   seen.add(k);challenges.add(o.challenge);previousEnd=body.finishedAt;
   components.push({scenario:k,transportSeal:seal,observationSeal:o.seal,componentSeal:o.component.seal});
  }
- const missing=kinds.filter(k=>!seen.has(k)),missingRequested=scope.scenarios.filter(k=>!seen.has(k)),body={schema:1,kind:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",scopeSeal:scope.seal,source,components,missingImplementedScenarios:missing,missingRequestedScenarios:missingRequested,implementedCoverageComplete:missing.length===0,receiptIntegrityOnly:true,historyVerified:false,atomicSnapshotVerified:false,gatePassed:false,liveW4Passed:false,releaseAuthorized:false};
+ const missing=kinds.filter(k=>!seen.has(k)),missingRequested=scope.scenarios.filter(k=>!seen.has(k)),body={schema:1,kind:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",scopeSeal:scope.seal,source,components,missingImplementedScenarios:missing,missingRequestedScenarios:missingRequested,implementedCoverageComplete:missing.length===0,authorComponentSetComplete:authorKinds.every(k=>seen.has(k)),authorStateSha256:authorState,receiptIntegrityOnly:true,historyVerified:false,atomicSnapshotVerified:false,gatePassed:false,liveW4Passed:false,releaseAuthorized:false};
  return {status:"OWNER_W4_ARTIFACT_SET_RECONCILED_NOT_AUTHORIZED",...body,seal:digest(C(body))};
 }
 // Sequential readback from the actual fixed executable; a later failure
@@ -609,13 +611,15 @@ async function w4ArtifactTests(){
  ok("unknown kind and tampered scope denied before POST",await fail(()=>run("WHEEL_AUTHOR"))&&await fail(()=>run("LITERAL",{...scope,cursorSha256:P}))&&posts===n);
 
  const set=reconcileW4ArtifactComponents(scope,records);
- ok("all sixteen implemented components reconciled, no history or W4 gate",set.implementedCoverageComplete&&set.components.length===16&&set.historyVerified===false&&set.atomicSnapshotVerified===false&&set.gatePassed===false&&set.receiptIntegrityOnly===true);
- const partial=reconcileW4ArtifactComponents(scope,records.slice(0,-1));ok("missing component explicitly reported",!partial.implementedCoverageComplete&&C(partial.missingRequestedScenarios)===C(["WHEEL_FOLDER"]));
+ ok("all twenty implemented components reconciled, no history or W4 gate",set.implementedCoverageComplete&&set.components.length===20&&set.authorComponentSetComplete&&set.authorStateSha256===H&&set.historyVerified===false&&set.atomicSnapshotVerified===false&&set.gatePassed===false&&set.receiptIntegrityOnly===true);
+ const partial=reconcileW4ArtifactComponents(scope,records.slice(0,-1));ok("missing component explicitly reported",!partial.implementedCoverageComplete&&C(partial.missingRequestedScenarios)===C(["WHEEL_ADMISSION"])&&!partial.authorComponentSetComplete);
  const rejects=f=>{try{f();return false}catch(_){return true}},reseal=(r,patch)=>{const {status,seal,...body}=r,b={...body,...patch};return {status,...b,seal:digest(C(b))};};
  ok("duplicate or tampered transport receipts rejected",rejects(()=>reconcileW4ArtifactComponents(scope,[records[0],records[0]]))&&rejects(()=>reconcileW4ArtifactComponents(scope,[{...records[0],finishedAt:1001}])));
  ok("foreign scope, source drift, and overlapping observation rejected even if re-sealed",rejects(()=>reconcileW4ArtifactComponents(scope,[reseal(records[0],{scopeSeal:P})]))&&rejects(()=>reconcileW4ArtifactComponents(scope,[reseal(records[0],{source:{...records[0].source,versionNumber:4}})]))&&rejects(()=>reconcileW4ArtifactComponents(scope,[reseal(records[0],{finishedAt:1001}),records[1]])));
  const [r0,r1]=records,{seal:old,...ob}=r1.observation,ob2={...ob,challenge:r0.observation.challenge},replayed=reseal(r1,{observation:{...ob2,seal:digest(C(ob2))}});
  ok("challenge replay across distinct scenarios rejected",rejects(()=>reconcileW4ArtifactComponents(scope,[r0,replayed])));
+ const ar=records.find(x=>x.observation.scenario==="AUTHOR_HISTORY_D2G"),ac=ar.observation.component,{seal:acs,...acb}=ac,ac2={...acb,stateSha256:P},{seal:aos,...aob}=ar.observation,ao2={...aob,component:{...ac2,seal:digest(C(ac2))}},changedAuthor=reseal(ar,{observation:{...ao2,seal:digest(C(ao2))}});
+ ok("author component set rejects mixed historical manifest/state even with correct seals",rejects(()=>reconcileW4ArtifactComponents(scope,records.map(x=>x===ar?changedAuthor:x))));
  const recorded=[];gets=0;now=1000;live=true;const batch=await collectW4ArtifactComponents(scope,{...io,record:(k,r)=>{recorded.push(k);r.observation=null;}});
  ok("live batch runs exact scopes and emits private copies",C(recorded)===C(kinds)&&batch.implementedCoverageComplete&&batch.gatePassed===false);
  gets=0;now=1000;live=true;let saved=0;const before=posts;ok("batch stops on failure without retry or fabricated completion",await fail(()=>collectW4ArtifactComponents(scope,{...io,record:()=>{saved++;mode="lost";}}))&&saved===1&&posts===before+2);mode="";
