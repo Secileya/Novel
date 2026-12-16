@@ -173,13 +173,13 @@ function createV6WorkspaceAcceptance(io){
   if(!io.valid()||b?.productionTarget!==false||b.mode!=="ISOLATED_VALIDATION_ONLY"||(!rich&&sp.profile!=="DOC_TEXT_V1")||!H(pin))return out("WORKSPACE_ACCEPTANCE_SCOPE_REQUIRED");
   const o=observe(),now=snapshot(o);
   if(!s){
-   const alpha=texts[0],t=v6StrictUtf8(o.d.bytes);
+   const alpha=rich?texts[0]:v6WorkspaceFixtureTextAt(io.initial.initialSha256,t=>io.digestBytes(io.encode(t)),0),t=v6StrictUtf8(o.d.bytes);
    if(rich){
     const r=o.row?.lastExchange;
     if(!r||r.kind!=="EXCHANGE_READBACK"||r.action!=="G2D_CREATE_CANDIDATE"||r.key!==io.initial.createKey||r.creationProof?.createdObjectId!==io.documentId||r.creationProof?.structure?.kind!==v6WorkspaceAcceptanceStructure(io.structured)||!io.receipt(r)||o.row.pending||o.row.prepared||!same(r.destination,now.d)||o.g.state!=="PRESENT"||o.g.commit!==io.baseCommit||o.g.contentSha256!==o.d.contentSha256||o.g.blob!==o.row.baseline?.gitBlob||t!==alpha)return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
     save({schema:1,pin,stage:0,terminal:true,expect:now,pending:null,completed:[],creationReceipt:r});
    }else{
-    if(o.row||o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit||o.d.version!==io.initial.initialVersion||o.d.contentSha256!==io.initial.initialSha256||t!==alpha&&t!==alpha+"\n")return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
+    if(o.row||o.g.state!=="ABSENT"||o.g.commit!==io.baseCommit||o.d.version!==io.initial.initialVersion||o.d.contentSha256!==io.initial.initialSha256||alpha===null||t!==alpha)return out("WORKSPACE_ACCEPTANCE_PRISTINE_FIXTURE_REQUIRED");
     save({schema:1,pin,stage:0,terminal:t.endsWith("\n"),expect:now,pending:null,completed:[]});
    }return progress("WORKSPACE_ACCEPTANCE_PINNED");
   }
@@ -189,7 +189,7 @@ function createV6WorkspaceAcceptance(io){
   if(s.stage===phases.length)return !s.pending&&same(now,s.expect)?progress(rich?"WORKSPACE_ACCEPTANCE_RICH_SCENARIO_VERIFIED":"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",{sameDocument:true,conflictPreserved:!rich,liveW4Passed:false}):hold("COMPLETED_SCENARIO_CHANGED");
   const [kind,side,n]=phases[s.stage],expected=s.expect,pairSame=same(now.d,expected.d)&&same(now.g,expected.g);
   if(kind==="EDIT"){
-   const text=rich?texts[n]:texts[n*2]+(s.terminal?"\n":""),target=io.digestBytes(io.encode(text)),k=hash(["SYNTHETIC_ACTOR",pin,s.stage,expected,target]);
+   const text=rich?texts[n]:v6WorkspaceFixtureTextAt(io.initial.initialSha256,t=>io.digestBytes(io.encode(t)),n);if(text===null)return hold("FIXTURE_EXPORT_ENVELOPE_REVIEW");const target=io.digestBytes(io.encode(text)),k=hash(["SYNTHETIC_ACTOR",pin,s.stage,expected,target]);
    if(now.rowHash!==expected.rowHash)return hold("ACTOR_JOURNAL_CHANGED");
    if(!s.pending){
     if(!pairSame||o.row?.pending||o.row?.prepared)return hold("ACTOR_PRECONDITION");
