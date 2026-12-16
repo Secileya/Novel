@@ -394,7 +394,8 @@ function createRemoteInterlock(root,scriptId){
    if(receipt.operation!==start.operation||receipt.scopeSeal!==start.scopeSeal||receipt.startedAt!==start.startedAt||C(receipt.proof)!==C(start.proof))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
   },
-  held:()=>fs.existsSync(file)
+  held:()=>fs.existsSync(file),
+  w5Current:()=>{try{return own!==null&&JSON.parse(own).operation==="W5_DISPATCH"&&fs.readFileSync(file,"utf8")===own;}catch(_){return false;}}
  };
 }
 function remoteInterlockTests(){
@@ -587,6 +588,65 @@ async function legacyStateTests(){
  return out;
 }
 
+
+
+// This independently compares a private backup's full source bytes with
+// the actual stopped legacy project's live file-set. Two project sweeps
+// bracket the Drive read; neither a backup file nor a prior report alone
+// can certify source preservation. Other state/history remains unverified.
+const projectSourceDigest=vm.runInNewContext(source+"\nv6WorkspaceProjectSourceDigest;");
+async function observeLegacySourceBackup(scope,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),{seal,...body}=scope||{},backup=scope?.backup;
+ if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="backup,kind,ownerApproved,projectScope,schema,stoppedSourceSha256,writerId"||!id(scope.writerId)||!H(scope.stoppedSourceSha256)||digest(C(body))!==seal||!backup||Object.keys(backup).sort().join(",")!=="bytesSha256,id,parentId,version"||!id(backup.id)||!id(backup.parentId)||backup.id===backup.parentId||!H(backup.bytesSha256)||typeof backup.version!=="string"||!/^\d{1,40}$/.test(backup.version)||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_SCOPE");
+ const ps=approvedScope(scope.projectScope);
+ if(ps.projects.length!==1||ps.projects[0].writerId!==scope.writerId)throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_SCOPE");
+ const pin=C(scope),current=()=>io.current()===true&&C(scope)===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const check=()=>{if(!current())throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_REVOKED");};
+ const projectIO={now:io.now,current,token:io.projectToken,get:io.projectGet};
+ const exact=batch=>{const p=batch?.projects?.[0];return batch?.scopeSeal===ps.seal&&batch.projects.length===1&&p?.writerId===scope.writerId&&p.sourceSha256===scope.stoppedSourceSha256&&p.processReadPasses===2&&p.nonterminalProcesses===0&&p.versionedDeployments===0&&p.entryPoints===0&&p.releaseAuthorized===false;};
+ check();const before=await collect(ps,projectIO);
+ if(!exact(before))throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_PROJECT_REVIEW");
+ const actual=await observePrivateDriveObject(backup,{now:io.now,current,token:io.driveToken,fetch:io.driveFetch});
+ if(actual.before.version!==backup.version||actual.after.version!==backup.version)throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_VERSION");
+ const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(actual.bytes)));
+ if(!data||Object.keys(data).sort().join(",")!=="files,scriptId"||!Array.isArray(data.files)||data.files.some(f=>!f||Object.keys(f).sort().join(",")!=="name,source,type"))throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_SCHEMA");
+ const backed=projectSourceDigest(S,{digest},scope.writerId,data,true);
+ if(backed.sha256!==scope.stoppedSourceSha256)throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_CONTENT");
+ const after=await collect(ps,projectIO);check();
+ if(!exact(after)||before.projects[0].deploymentSha256!==after.projects[0].deploymentSha256||before.observedAt>actual.observedAt||actual.observedAt>after.startedAt)throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_CHANGED");
+ const evidence={schema:1,kind:"WORKSPACE_LEGACY_SOURCE_BACKUP_COMPONENT_V1",scopeSeal:seal,writerId:scope.writerId,sourceSha256:backed.sha256,fileCount:backed.fileCount,backupId:backup.id,backupVersion:backup.version,backupBytesSha256:backup.bytesSha256,projectBeforeSeal:before.seal,projectAfterSeal:after.seal,startedAt:start,observedAt:io.now(),sourceBackupVerified:true,gatePassed:false,releaseAuthorized:false};
+ return {...evidence,seal:digest(C(evidence)),principalCoverage:"NOT_OBSERVED",pendingPreservation:"NOT_VERIFIED",originalHistoryVerified:false};
+}
+async function legacySourceBackupTests(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false;}catch(_){return true;}},D=b=>crypto.createHash("sha256").update(b).digest("hex"),seal=b=>({...b,seal:digest(C(b))});
+ const files=[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:"// private original source"},{name:"OwnerConsole",type:"SERVER_JS",source:"// private helper"}],projectScope=seal({schema:1,kind:"WORKSPACE_OWNER_REST_READ_SCOPE_V1",ownerApproved:true,projects:[{writerId:"old",credentialSlot:"OLD"}]}),sourceSha256=projectSourceDigest(S,{digest},"old",{scriptId:"old",files}).sha256;
+ const exactRaw=Buffer.from(JSON.stringify({scriptId:"old",files:files.slice().reverse().map(f=>({...f,type:f.type.toLowerCase()}))}));
+ let now=1000,mode="",live=true,raw=exactRaw,projectReads=0,driveReads=0,sourceReads=0;
+ const scope=()=>seal({schema:1,kind:"WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1",ownerApproved:true,writerId:"old",projectScope,stoppedSourceSha256:sourceSha256,backup:{id:"backup",parentId:"folder",version:"7",bytesSha256:D(raw)}});
+ const projectFetch=async(u,o)=>{
+  projectReads++;const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer project-token")throw Error("fixture project");
+  let b={};
+  if(url.pathname.endsWith("/content")){sourceReads++;b={scriptId:"old",files:mode==="source-drift"&&sourceReads>2?files.slice(0,2):files};}
+  else if(url.pathname.endsWith("/deployments"))b=mode==="deployment"?{deployments:[{deploymentId:"d",deploymentConfig:{scriptId:"old",versionNumber:1},entryPoints:[]}]}:{};
+  else if(url.pathname.includes("processes:"))b=mode==="inflight"?{processes:[{functionName:"f",processStatus:"RUNNING"}]}:{};
+  else b={scriptId:"old",title:"Legacy writer"};
+  return new Response(JSON.stringify(b),{status:200});
+ };
+ const owner={ownedByMe:true,shared:false,trashed:false},folderMime="application/vnd.google-apps.folder";
+ const io={now:()=>now,current:()=>live,projectToken:k=>k==="OLD"?"project-token":null,projectGet:(r,w,t)=>transport(r,w,t,projectFetch),driveToken:()=>"drive-token",driveFetch:async(u,o)=>{
+  driveReads++;const url=new URL(u),[, , , ,k,sub]=url.pathname.split("/");if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer drive-token"||!["root","folder","backup"].includes(k))throw Error("fixture drive");
+  if(url.searchParams.get("alt")==="media"){if(mode==="revoked")live=false;return new Response(mode==="bytes"?Buffer.alloc(raw.length):raw,{status:200});}
+  let b=sub==="permissions"?{permissions:[{type:"user",role:"owner"}],...(mode==="acl"?{nextPageToken:"next"}:{})}:k==="root"?{id:"rootId",name:"root",mimeType:folderMime,version:"1",...owner}:k==="folder"?{id:k,name:k,mimeType:folderMime,version:"1",parents:["rootId"],...owner}:{id:k,name:k,mimeType:"application/json",version:mode==="version"?"8":"7",size:String(raw.length),parents:["folder"],capabilities:{canDownload:true},...owner};
+  return new Response(JSON.stringify(b),{status:200});
+ }};
+ const run=(s=scope())=>{projectReads=driveReads=sourceReads=0;live=true;now=1000;return observeLegacySourceBackup(s,io);};
+ const r=await run();ok("private source backup exact complete file set matches four actual project source reads",r.sourceBackupVerified===true&&r.fileCount===3&&sourceReads===4&&driveReads>0&&r.gatePassed===false&&r.pendingPreservation==="NOT_VERIFIED"&&!JSON.stringify(r).includes("private original source"));
+ for(const m of ["source-drift","deployment","inflight","bytes","acl","version","revoked"]){mode=m;ok("source backup denies "+m,await fail(run));}
+ mode="";raw=Buffer.from(JSON.stringify({scriptId:"old",files:files.slice(0,2)}));ok("even correctly hashed partial backup cannot pass complete live source check",await fail(run));
+ raw=Buffer.from(JSON.stringify({scriptId:"foreign",files}));ok("foreign backup project rejected",await fail(run));raw=exactRaw;
+ const bad={...scope(),writerId:"foreign"};ok("tampered scope blocks all REST before reads",await fail(()=>run(bad))&&projectReads===0&&driveReads===0);
+ return out;
+}
 
 // W5 request transport is separate from ordinary remoteRun. It may only
 // consume an independently issued exact ticket and an installed scope.
@@ -829,15 +889,21 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacySourceBackup,legacySourceBackupTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
  if(mode==="--observe-principal"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const result=await observePrincipal(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--observe-legacy-source-backup"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-source")throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
+  const result=await observeLegacySourceBackup(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],projectGet:transport,driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,driveFetch:fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_LEGACY_SOURCE_BACKUP_COMPONENT_SAVED",gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-legacy-state"){
   if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-legacy")throw Error("OBSERVER_LEGACY_STATE_USAGE");
