@@ -195,3 +195,17 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-phase-history <a
 既有 --observe-legacy-batches / --reconcile-legacy-batches 不改操作參數；先掃過全部已存在批次，再進入新批次。任何後段 incomplete/tampered journal 都必須先顯示阻塞，不能因前段有空缺便先開始讀原件；此前完成但 checkpoint/跨批次漂移或 component hold 仍需人工判定，不自動重送。已批准計畫採內部快照，開頭/結束 exact plan 內容、journal 起末實際bytes、期間inode/size/mtime/ctime/permissions/nlink fences，總 invocation 上限60分鐘；合併既有批次時一次整體 coverage 計算，而非逐一重算整個census。重跑無新批次時重用該次已驗證的coverage，仍重讀checkpoint與journal。每次新增批次仍保留自身的驗證與最後全部coverage重算。
 
 源/祖先/ACL/修訂查詢遇到HTTP 401/403/429/5xx時停止 locator 或 preservation 批次，而非將服務錯誤固定成來源永久hold；既有私人紀錄不刪。普通來源失聯、identity/版本 drift 保持明確hold。coverage 額外區分 missingBinaryRawPairSourceIds、nativeHistoryRequiredSourceIds、unclassifiedRepresentationSourceIds；API-visible revision index 不會被當成已保存 native 內容或 RAW backup。仍需真實 raw/retained/native witness、完整歷史與live stop/drain/pointer。此次只有候選與mock，尚未執行實際雲端。
+
+### W4 author 交易歷史及 Git provider 獨立驗證（候選，非現在要求操作）
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-phase-author-history <approved-private-phase-receipt-input> <new-private-output-dir> <existing-preactivation-journal> --owner-confirms-private-phase-author-history
+```
+
+沿 --observe-phase-history 既有配置、scope、前置 journal、單writer本機interlock、index開頭/結尾三次commitment、既有token slots及120秒RPC/60分鐘整輪界限。本命令額外驗證 author admission journal 及 Git provider。舊命令保持原 queue/preview 子集行為。新增固定 paused MYSELF RPC `novelV6WorkspaceOwnerW4AuthorHistoryInput` 僅接受 WHEEL_ADMISSION、一次challenge、先前實際terminal state SHA256；檢查同一bootstrap/cursor/principal/source、已結束的AUTHOR synthetic wheel、無lease、已核定setup及final Drive/Git身份。四個author terminal state現在包含固定synthetic binding/spec/initial/base/wheel及private journal context（同一state承諾）；要對新版source重新觀測terminal，不重寫原歷史交易。無任意file/property/path輸入、無新增OAuth、grant、trigger、production writes。
+
+Node 從該exact state內實際author/queue manifest pointers開始，重用 private checkpoint REST reader；每個物件核對 SHA256、writer/scope metadata、version、parent、owner-only ACL/ancestry。Author固定16 shards，queue只取最終path所在的1 shard，連兩個manifest最多19 objects；所有物件最後再次metadata/ancestry讀回。沿GAS既有 `v6WorkspaceW4AuthorHistory` 與共用 `v6WorkspaceW4AuthorAdmissionObservation` 重算3 operations、12 PREPARED/PENDING/READBACK/PROMOTED phase receipts、3 admission snapshots、2 actor receipts、最終queue promotion/baseline及terminal observation hash；缺少歷史receipt不補造。固定 artifact `W4_AUTHOR_ADMISSION_JOURNAL`。
+
+另從已重建交易鏈而非任意caller IDs，公開唯讀REST查固定 synthetic validation/novel-v6-workspace-w4a-* ref，前後確認相同final head，4個immutable commit IDs、3個single-parent及精確message/path transitions。對該固定fixture路徑逐層重算非遞迴Git tree SHA1（至多24個tree，保留所有sibling IDs、mode/type，拒絕額外變動），重算3個fixture blob SHA1與SHA256、核對mode/size/歷史內容/交易與actor順序；不下載其他小說blob、不讀main作歷史替代、不發任何Git寫入、無新增credential。固定 artifact `W4_AUTHOR_GIT_HISTORY`。Git證據屬獨立子集，不把GAS provider terminal摘要、API回應或private journal當完整 native archive/history。Receipt reader獨立比較上述兩個artifacts；`authorJournalReceiptSubsetMatches` / `authorGitReceiptSubsetMatches` 仍需當輪index/實際receipt bytes穩定且artifact完全相符。Git與Drive歷史讀取為非原子時間窗，native原件archive/Docs歷史、其他scenario、完整gate inspection/phase authority仍未完成；所有gatePassed/releaseAuthorized維持false。
+
+候選CLI新命令已接上；本輪驗證使用真實SHA256 checkpoint與SHA1 Git blob/tree OIDs的synthetic REST fixtures，未實際執行雲端GAS/Drive/Git synthetic branch核驗。完整phase-author組合、歷史指標末端再讀、Docs/native archive獨立取證尚待整合。私人輸出一律留owner本機，不提交Git。失敗/不確定RPC沿既有interlock hold，不自動重送。作者暫無安裝操作。
