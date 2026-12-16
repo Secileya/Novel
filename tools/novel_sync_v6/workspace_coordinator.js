@@ -477,6 +477,9 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  // updates the existing inventory store only; ordinary catalog fences
  // then detect changed revision and hold stale author/dispatch work.
  const V6_UNIFIED_WHEEL=["AUTHOR","METADATA","ADMISSION","DISCOVERY","READING","FOLDER","AUTHOR","METADATA","ADMISSION","DISCOVERY","READING","EXCEPTION"];
+ // The existing two reading slots are split only when family replication
+ // is explicitly enabled. Both retain independent mutation authority.
+ function v6UnifiedReadingMode(cfg,turn){return cfg?.familyGenerationApproved04===true&&Number.isSafeInteger(turn)&&turn>0&&(turn-1)%V6_UNIFIED_WHEEL.length===10?"FAMILY":"GITHUB";}
  function runV6UnifiedMetadataBatch(io,limit=4){
   if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("UNIFIED_METADATA_BATCH_LIMIT");
   let last=null,steps=0;
@@ -834,7 +837,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   // Folder mutation needs separate grant and fresh release at its provider boundary.
   if(lane==="FOLDER")return metaStep("FOLDER_PROBE");
   if(lane==="READING")return measure("READING",()=>{
-   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceGithubReadingLane_(cfg,budget,runtime,atomic);}finally{novelV5ActiveBudget_=null;}
+   novelV5ActiveBudget_=budget;try{return v6UnifiedReadingMode(cfg,claim.turn)==="FAMILY"?novelV6WorkspaceActiveFamilyGenerationStep_(cfg,budget,runtime):novelV6WorkspaceGithubReadingLane_(cfg,budget,runtime,atomic);}finally{novelV5ActiveBudget_=null;}
   });
   return out("UNIFIED_RUNTIME_UNKNOWN_LANE");
  }
@@ -847,6 +850,8 @@ function testV6UnifiedWorkspaceWheel(S){
  const io={pin:()=>H,now:()=>now,day:()=>"2026-12-15",dayElapsedMs:()=>43200000,uuid:()=>"lease"+(++seq),current:k=>active&&k===H,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(disk),write:x=>{if(!locked)throw Error("outside lock");disk=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("outer lock held");events.push(k);return result||{status:"STEP_OK"};}},step=()=>runV6UnifiedWorkspaceWheel(S,io);
  active=false;ok("no release means no work claim",step().status==="UNIFIED_RUNTIME_RELEASE_REQUIRED"&&!disk);active=true;
  capacity=false;ok("budget refusal not charged as work",step().status==="UNIFIED_RUNTIME_BUDGET_DEFERRED"&&!disk);capacity=true;
+ ok("approved family and Git reading retain one slot each per full wheel",v6UnifiedReadingMode({familyGenerationApproved04:true},5)==="GITHUB"&&v6UnifiedReadingMode({familyGenerationApproved04:true},11)==="FAMILY"&&v6UnifiedReadingMode({familyGenerationApproved04:true},23)==="FAMILY");
+ ok("unapproved family never displaces Git reading",v6UnifiedReadingMode({},11)==="GITHUB"&&v6UnifiedReadingMode({familyGenerationApproved04:false},23)==="GITHUB");
  ok("first tick processes author lane",step().lane==="AUTHOR"&&events.length===1&&!disk.lease);
  result={status:"WORKSPACE_METADATA_REVIEW_REQUIRED"};ok("stalled metadata lane does not lock wheel",step().lane==="METADATA"&&disk.retry.METADATA>now);
  result=null;ok("admission gets independent turn despite metadata hold",step().lane==="ADMISSION");
