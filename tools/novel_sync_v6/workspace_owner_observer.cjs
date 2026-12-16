@@ -806,7 +806,7 @@ async function legacySourceBackupTests(){
 // transaction journals. The immutable approved private manifest supplies
 // the exact edits; the actual receiver supplies both full trees and blobs.
 // This component proves Git only, never Drive migration or the W5 gate.
-const w5ProofCore=vm.runInNewContext(source+"\n({proof:v6WorkspaceW5ExactManifestProof,tree:v6WorkspaceW5GitTreeOid,inspect:v6WorkspaceInspectW5GitReadback});");
+const w5ProofCore=vm.runInNewContext(source+"\n({proof:v6WorkspaceW5ExactManifestProof,tree:(io,rows)=>v6WorkspaceW5GitTreeOid(io,new Map(rows)),inspect:v6WorkspaceInspectW5GitReadback});");
 async function w5PublicGitRead(p,fetcher=fetch){
  if(!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}\?recursive=1|blobs\/[a-f0-9]{40})$/.test(p))throw Error("OBSERVER_W5_GIT_PATH");
  const r=await fetcher(W7_GIT_BASE+p,{method:"GET",redirect:"error",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},signal:AbortSignal.timeout(20000)});
