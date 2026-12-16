@@ -1240,19 +1240,85 @@ async function workspaceRootTests(){
 }
 
 
+
+// Direct legacy checkpoint bytes can corroborate an approved stopped-state
+// census, even when the actual old project's local principal is unavailable.
+// They cannot establish that the checkpoint is still the live pointer, or
+// that the old writer cannot resume. All original/history reads stay held
+// at that authority boundary.
+const legacyCensusCore=vm.runInNewContext(source+"\nv6WorkspaceLegacyStateCensus;");
+function validateLegacyPreservationReview(scope,registry){
+ const {seal,...b}=scope||{},H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...body}=x;return digest(C(body))===seal;},state=b.state;
+ const old=registry?.legacy?.find(x=>x.writerId===b.writerId);
+ if(!keys(b,"schema,kind,ownerApproved,registrySeal,writerId,state,driveSlot,observations")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_SCOPE_V1"||b.ownerApproved!==true||!sealed(scope)||!sealed(registry)||b.registrySeal!==registry.seal||!old||!slot(b.driveSlot)||!keys(state,"kind,id,parentId,version,mime,bytes,bytesSha256")||!["V3","ONE_WAY_MIRROR"].includes(state.kind)||![state.id,state.parentId].every(id)||state.id===state.parentId||typeof state.version!=="string"||!/^\d{1,40}$/.test(state.version)||!["application/json","text/plain"].includes(state.mime)||!Number.isSafeInteger(state.bytes)||state.bytes<1||state.bytes>20*1024*1024||!H(state.bytesSha256)||!Array.isArray(b.observations)||b.observations.length>128)throw Error("OBSERVER_LEGACY_REVIEW_SCOPE");
+ const seen=new Set();
+ for(const e of b.observations){
+  if(!sealed(e)||e.ownerApproved!==true||e.schema!==1||e.writerId!==old.writerId||!H(e.censusSha256))throw Error("OBSERVER_LEGACY_REVIEW_TASK");
+  const type=e.kind,sourceId=type==="WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1"?e.witness?.sourceId:e.source?.id,revision=type==="WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"?e.revision?.id:null;
+  if(!["WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1","WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1","WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"].includes(type)||!id(sourceId)||revision!==null&&!id(revision)||type==="WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"&&!revision)throw Error("OBSERVER_LEGACY_REVIEW_TASK");
+  const key=C([type,sourceId,revision]);if(seen.has(key))throw Error("OBSERVER_LEGACY_REVIEW_DUPLICATE");seen.add(key);
+ }
+ return old;
+}
+async function collectLegacyPreservationReview(scope,registry,io){
+ const old=validateLegacyPreservationReview(scope,registry),start=io.now(),pin=C([scope,registry]),token=io.token(),current=()=>io.current()===true&&C([scope,registry])===pin&&io.token()===token&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=60*60*1000;
+ const check=()=>{if(!current())throw Error("OBSERVER_LEGACY_REVIEW_REVOKED");},spec=scope.state,transport={now:io.now,current,token:io.token,fetch:io.fetch};
+ if(typeof token!=="string"||!token||typeof io.record!=="function"||!current())throw Error("OBSERVER_LEGACY_REVIEW_SCOPE");
+ const input=await observePrivateDriveObject(spec,transport,{kind:"RAW"}),raw=new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(input.bytes)),state=JSON.parse(raw);
+ const census=legacyCensusCore(S,{digest},spec.kind,state),censusSha256=digest(C(census));
+ if(census.stateSha256!==old.stoppedStateSha256||spec.kind==="V3"&&state.controlFolder!==spec.parentId||scope.observations.some(e=>e.censusSha256!==censusSha256))throw Error("OBSERVER_LEGACY_REVIEW_CENSUS");
+ const rows=new Map(census.objects.map(x=>[x.id,x]));
+ // Refuse any foreign original before starting preservation reads.
+ for(const e of scope.observations){
+  const original=e.witness?.sourceId??e.source?.id;
+  if(!rows.has(original)||rows.has(e.witness?.backupId??e.archive?.id))throw Error("OBSERVER_LEGACY_REVIEW_CENSUS");
+ }
+ check();await io.record("STATE",{kind:"LEGACY_APPROVED_CHECKPOINT_BYTES_OBSERVED",stateKind:spec.kind,stateSha256:census.stateSha256,censusSha256,bytesSha256:spec.bytesSha256,version:spec.version,known:census.objects.length,censusHolds:census.holds.slice(),livePointerVerified:false,gatePassed:false,releaseAuthorized:false});check();
+ const results=[],rawIds=new Set(),indexes=new Map(),retained=[],holds=[];
+ for(let i=0;i<scope.observations.length;i++){
+  check();const e=scope.observations[i],name="OBJECT_"+String(i).padStart(3,"0"),type=e.kind;
+  let r;
+  try{
+   r=await (type==="WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1"?observeLegacyRawPair:type==="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"?observeLegacyRevisionIndex:observeLegacyRetainedRevision)(e,census,transport);check();
+   if(r?.scopeSeal!==e.seal||r.gatePassed!==false||r.releaseAuthorized!==false||r.originalVersionHistoryVerified!==false)throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
+   if(r.status==="OWNER_LEGACY_RAW_PAIR_HOLD"){holds.push(name+"_HISTORICAL_VERSION_REQUIRED");}
+   else{
+    const {seal,pendingPreservation,...body}=r;
+    if(!sha256(seal)||digest(C(body))!==seal)throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
+    if(type==="WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1"&&r.proof?.status==="RAW_CURRENT_PAIR_VERIFIED")rawIds.add(r.sourceId);
+    else if(type==="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"&&r.apiPaginationComplete===true)indexes.set(r.sourceId,r);
+    else if(type==="WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"&&r.retainedRevisionBytesVerified===true)retained.push(r);
+    else throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
+   }
+  }catch(_){check();holds.push(name+"_REVIEW_REQUIRED");r={status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",gatePassed:false,releaseAuthorized:false};}
+  await io.record(name,r);check();results.push({name,scopeSeal:e.seal,sha256:digest(C(r))});
+ }
+ for(const r of retained){const x=indexes.get(r.sourceId);if(x&&(x.sourceVersion!==r.sourceVersion||x.revisionIndexSha256!==r.revisionIndexSha256||!x.revisionRows.some(v=>v.id===r.revisionId)))holds.push("REVISION_INDEX_CROSS_READBACK_CHANGED");}
+ let stable=false;
+ try{const last=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});stable=C(input.after)===C(last.before)&&input.ancestrySha256===last.ancestrySha256;}catch(_){check();}
+ if(!stable)holds.push("LEGACY_CHECKPOINT_CHANGED");
+ if(census.holds.length)holds.push("LEGACY_CENSUS_UNRESOLVED");
+ if(new Set([...rawIds,...indexes.keys(),...retained.map(x=>x.sourceId)]).size<census.objects.length)holds.push("LEGACY_ORIGINAL_COVERAGE_INCOMPLETE");
+ holds.push("LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED");
+ check();const body={schema:1,kind:"WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_V1",scopeSeal:scope.seal,registrySeal:registry.seal,writerId:old.writerId,stateSha256:census.stateSha256,censusSha256,checkpointStable:stable,known:census.objects.length,currentRawPairs:rawIds.size,revisionIndexes:indexes.size,retainedRevisionComponents:retained.length,results,holds:[...new Set(holds)],startedAt:start,observedAt:io.now(),livePointerVerified:false,pausedVerified:false,pendingUnpreserved:null,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+
 // One owner-approved migration review, with actual provider reads and
 // exclusive per-component receipts. Never turn a persisted receipt into
 // authority: all observations here are partial and are deliberately kept
 // outside the GAS phase-grant / dispatch contract.
 function preactivationReviewScope(scope){
  const {seal,...b}=scope||{},H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...body}=x;return digest(C(body))===seal;};
- if(!keys(b,"schema,kind,ownerApproved,registry,roster,rosterScope,w4Scope,baselineScope,rootScope,driveSlot")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PREACTIVATION_REVIEW_SCOPE_V1"||b.ownerApproved!==true||!sealed(scope)||!slot(b.driveSlot))throw Error("OBSERVER_PREACTIVATION_SCOPE");
+ if(!keys(b,"schema,kind,ownerApproved,registry,roster,rosterScope,w4Scope,baselineScope,rootScope,driveSlot,legacyStateReviews")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PREACTIVATION_REVIEW_SCOPE_V1"||b.ownerApproved!==true||!sealed(scope)||!slot(b.driveSlot))throw Error("OBSERVER_PREACTIVATION_SCOPE");
  const r=b.registry,w=w4ArtifactScope(b.w4Scope),g=w.executable,p=b.baselineScope,k=b.rootScope;
  const {expected}=validateWriterRosterComponents(b.rosterScope,r,b.roster,0);
  const principalEntry=b.rosterScope.principalEntries.find(e=>e.scope.principalSha256===w.principalSha256);
  if(r.triggerId!==null||g.scriptId!==r.writerId||g.codeSha256!==r.sourceSha256||g.fileSetSha256!==r.fileSetSha256||!expected.includes(w.principalSha256)||!principalEntry||C(principalEntry.scope.executable)!==C(g)||C(w.scenarios.slice().sort())!==C(Object.keys(W4_ARTIFACT_TERMINALS).sort()))throw Error("OBSERVER_PREACTIVATION_W4_SCOPE");
  if(!sealed(p)||p.kind!=="WORKSPACE_OWNER_W5_BASELINE_SCOPE_V1"||p.ownerApproved!==true||!H(p.operationSeal)||!p.plan||digest(C(p.plan))!==p.operationSeal||p.plan.repository!=="Secileya/Novel"||p.plan.ref!=="main"||!w5InputCore.scope(S,digest,p.inputScope)||p.inputScope.writerId!==r.writerId||p.inputScope.operationSeal!==p.operationSeal||!p.descriptor||C(w5InputCore.descriptor(S,digest,p.inputScope,p.descriptor.objectId,p.descriptor.version))!==C(p.descriptor))throw Error("OBSERVER_PREACTIVATION_BASELINE_SCOPE");
  if(!sealed(k)||k.kind!=="WORKSPACE_OWNER_WORKSPACE_ROOT_SCOPE_V1"||k.ownerApproved!==true||k.writerId!==r.writerId||k.writeRootId!==r.workspaceRootId||k.operationSeal!==p.operationSeal||k.myDriveId!==p.inputScope.rootId||![k.myDriveId,k.workspaceId,k.writeRootId].every(id)||new Set([k.myDriveId,k.workspaceId,k.writeRootId,p.inputScope.folderId]).size!==4||r.binding!==digest(C(["WORKSPACE_PAIR_SCOPE_V1",k.myDriveId,k.workspaceId,k.writeRootId])))throw Error("OBSERVER_PREACTIVATION_ROOT_SCOPE");
+ if(!Array.isArray(b.legacyStateReviews)||b.legacyStateReviews.length>r.legacy.length||new Set(b.legacyStateReviews.map(x=>x?.writerId)).size!==b.legacyStateReviews.length||b.legacyStateReviews.reduce((n,x)=>n+(Array.isArray(x?.observations)?x.observations.length:0),0)>128)throw Error("OBSERVER_PREACTIVATION_LEGACY_SCOPE");
+ for(const x of b.legacyStateReviews)validateLegacyPreservationReview(x,r);
  return {scope,principalEntry};
 }
 async function collectPreactivationReview(scope,io){
@@ -1300,6 +1366,13 @@ async function collectPreactivationReview(scope,io){
  // Provider GETs remain safe after a failed read-only RPC. Do not claim
  // an atomic snapshot: even matching opening/closing pins cannot prove
  // that no transient mutation occurred between independent calls.
+ const legacyReviews=[];
+ for(let i=0;i<r.legacy.length;i++){
+  const old=r.legacy[i],x=scope.legacyStateReviews.find(z=>z.writerId===old.writerId);
+  if(!x){holds.push("LEGACY_"+i+"_CHECKPOINT_SCOPE_REQUIRED");continue;}
+  const result=await capture("LEGACY_"+i+"_SUMMARY",()=>collectLegacyPreservationReview(x,r,{now:io.now,current,token:()=>io.driveToken(x.driveSlot),fetch:io.driveFetch,record:(name,value)=>record("LEGACY_"+i+"_"+name,value)}),z=>valid(z,"WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_V1",x.seal)&&z.writerId===old.writerId&&z.stateSha256===old.stoppedStateSha256);
+  if(result){legacyReviews.push({writerId:old.writerId,known:result.known,currentRawPairs:result.currentRawPairs,revisionIndexes:result.revisionIndexes,retainedRevisionComponents:result.retainedRevisionComponents,checkpointStable:result.checkpointStable,holdCount:result.holds.length});holds.push("LEGACY_"+i+"_PRESERVATION_REVIEW_REQUIRED");}
+ }
  const lastRoot=await capture("ROOT_CLOSE",root,rootOK),lastBase=await capture("BASELINE_CLOSE",baseline,baselineOK);
  const rootStable=!!firstRoot&&!!lastRoot&&firstRoot.rootIdentitySha256===lastRoot.rootIdentitySha256,baselineStable=!!firstBase&&!!lastBase&&firstBase.exactProofSha256===lastBase.exactProofSha256;
  if(!rootStable)holds.push("ROOT_DRIFT_OR_MISSING");
@@ -1312,7 +1385,7 @@ async function collectPreactivationReview(scope,io){
  // Never erase the remaining safety obligations by collecting 20
  // terminal components or merely matching the baseline twice.
  holds.push("W4_CROSS_SCENARIO_HISTORY_AND_GATE_AUTHORITY_REQUIRED","LEGACY_PENDING_AND_ORIGINAL_HISTORY_REQUIRED","INDEPENDENT_PHASE_RECEIPT_AUTHORITY_REQUIRED");
- check();const result={schema:1,kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",status:"PREACTIVATION_COMPONENTS_COLLECTED_REVIEW_REQUIRED",scopeSeal:scope.seal,operationSeal:p.operationSeal,registrySeal:r.seal,startedAt:start,observedAt:io.now(),records,holds:[...new Set(holds)],rootStable,baselineStable,w4Components:w4.length,w4Missing:set.missingImplementedScenarios,w4AuthorComponentSetComplete:set.authorComponentSetComplete,currentPrincipalStable:!!closing,legacyHolds:roster?.holds.length??null,atomicSnapshotVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ check();const result={schema:1,kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",status:"PREACTIVATION_COMPONENTS_COLLECTED_REVIEW_REQUIRED",scopeSeal:scope.seal,operationSeal:p.operationSeal,registrySeal:r.seal,startedAt:start,observedAt:io.now(),records,holds:[...new Set(holds)],rootStable,baselineStable,w4Components:w4.length,w4Missing:set.missingImplementedScenarios,w4AuthorComponentSetComplete:set.authorComponentSetComplete,currentPrincipalStable:!!closing,legacyHolds:roster?.holds.length??null,legacyReviews,atomicSnapshotVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return seal(result);
 }
 
@@ -1557,7 +1630,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
