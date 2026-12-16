@@ -4589,16 +4589,16 @@ function v6WorkspaceInspectPhaseRoot(S,io,root,legacyRootId){
 // W5 phase uses the actual stopped writer proof, private capsule, exact
 // Git baseline and current root; the transition itself is only the pin.
 function v6WorkspaceInspectMigrationPhase(S,io,t,g,head,live){
- const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),pin=C([t,g,live]),current=()=>io.current()===true&&C([t,g,live])===pin&&io.head()===head;
- if(!g||t?.phase!=="PRODUCTION_MIGRATION"||g.phase!==t.phase||!G(head)||head!==t.baseline?.gitHead||!H(t.baseline?.manifestSha256)||!H(t.baseline?.legacyStateSha256)||!live||live.releaseSeal!==g.seal||live.writerId!==g.writerId||live.sourceSha256!==g.sourceSha256||live.workspaceRootId!==g.workspaceRootId||live.legacyStateSha256!==t.baseline.legacyStateSha256||live.activeWorkspaceWriters!==0||live.legacyStillStopped!==true||live.legacyAllWritersEnumerated!==true||live.legacyInflight!==0||live.legacyPendingUnpreserved!==0||live.legacyAutoResume!==false||live.triggerStateReadbackVerified!==true||live.fresh!==true||!current())return null;
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),pin=C([t,g,live]),current=()=>io.current()===true&&C([t,g,live])===pin,atHead=()=>current()&&io.head()===head&&current();
+ if(!g||t?.phase!=="PRODUCTION_MIGRATION"||g.phase!==t.phase||!G(head)||head!==t.baseline?.gitHead||!H(t.baseline?.manifestSha256)||!H(t.baseline?.legacyStateSha256)||!live||live.releaseSeal!==g.seal||live.writerId!==g.writerId||live.sourceSha256!==g.sourceSha256||live.workspaceRootId!==g.workspaceRootId||live.legacyStateSha256!==t.baseline.legacyStateSha256||live.activeWorkspaceWriters!==0||live.legacyStillStopped!==true||live.legacyAllWritersEnumerated!==true||live.legacyInflight!==0||live.legacyPendingUnpreserved!==0||live.legacyAutoResume!==false||live.triggerStateReadbackVerified!==true||live.fresh!==true||!atHead())return null;
  const workspace=io.root(t.legacy?.mirrorRootId);
  if(!workspace||workspace.rootId!==g.workspaceRootId||workspace.identityVerified!==true||workspace.ancestryVerified!==true||workspace.ownerOnlyVerified!==true||workspace.uniquePathVerified!==true||!current())return null;
  const input=io.input(g.operationSeal);
- if(!input||!input.plan||input.operationSeal!==g.operationSeal||io.digest(C(input.plan))!==g.operationSeal||input.plan.baselineHead!==head||input.plan.manifestSha256!==t.baseline.manifestSha256||input.plan.originalTree!==input.plan.rollbackTree||!current())return null;
+ if(!input||!input.plan||input.operationSeal!==g.operationSeal||io.digest(C(input.plan))!==g.operationSeal||input.plan.baselineHead!==head||input.plan.manifestSha256!==t.baseline.manifestSha256||input.plan.originalTree!==input.plan.rollbackTree||!atHead())return null;
  const p=input.plan,q=io.proof(input,current);
- if(!q||q.verified!==true||q.exactScopeVerified!==true||q.manifestExactVerified!==true||q.immutableMovesVerified!==true||q.parent!==head||q.parentCount!==1||!Object.keys(p).every(k=>C(p[k])===C(q[k]))||!current())return null;
+ if(!q||q.verified!==true||q.exactScopeVerified!==true||q.manifestExactVerified!==true||q.immutableMovesVerified!==true||q.parent!==head||q.parentCount!==1||!Object.keys(p).every(k=>C(p[k])===C(q[k]))||!atHead())return null;
  const last=io.root(t.legacy.mirrorRootId);
- if(!last||C(last)!==C(workspace)||!current())return null;
+ if(!last||C(last)!==C(workspace)||!atHead())return null;
  const legacy={mirrorRootId:t.legacy.mirrorRootId,allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0};
  const observed={gitHead:head,legacyStateSha256:live.legacyStateSha256,manifestSha256:p.manifestSha256,legacyStillStopped:true,fresh:true,activeWriters:0};
  return {verified:true,phase:t.phase,currentGitHead:head,workspaceRootId:workspace.rootId,baselineManifestSha256:p.manifestSha256,legacyStateSha256:live.legacyStateSha256,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed};
@@ -4655,6 +4655,8 @@ function testV6WorkspaceMigrationInspector(S){
  const before=io.proof;io.proof=()=>({...before(),manifestExactVerified:false});ok("W5 unproven rollback or manifest blocks phase",!check());io.proof=before;
  io.proof=()=>{head=D;return before();};ok("W5 concurrent main advance blocks actual phase",!check());head=G;io.proof=before;
  io.proof=()=>{acl=false;return before();};ok("closing workspace ACL rechecked after Git proof",!check());acl=true;io.proof=before;
+ let headReads=0;io.head=()=>{headReads++;return head;};io.proof=(input,guard)=>{for(let i=0;i<6000;i++)if(!guard())throw Error("guard");return before();};
+ ok("full-tree proof guard is local; bounded ref read count independent of file count",check()?.verified===true&&headReads===4);
  const state=[{writerId:"a",stateSha256:H},{writerId:"b",stateSha256:H}];ok("stable stopped state commitment order independent and changes with any writer state",v6WorkspaceStoppedStateSet(S,digest,state)===v6WorkspaceStoppedStateSet(S,digest,state.slice().reverse())&&v6WorkspaceStoppedStateSet(S,digest,state)!==v6WorkspaceStoppedStateSet(S,digest,[state[0],{...state[1],stateSha256:digest("changed")}])&&!v6WorkspaceStoppedStateSet(S,digest,[state[0],state[0]]));
  return out;
 }
@@ -4684,7 +4686,7 @@ function testV6WorkspacePhaseAuthority(S){
  active=false;ok("revocation blocks",!check());active=true;
  const inspect=io.inspectPhase;io.inspectPhase=(...args)=>{head=D;return inspect(...args);};ok("head change during independent inspection rejected",!check());head=G;io.inspectPhase=inspect;
  io.preactivationState=()=>{now+=120001;return null;};ok("long or missing live observation held",!check());
- return out;
+ return out.concat(testV6WorkspaceMigrationInspector(S));
 }
 
 function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
