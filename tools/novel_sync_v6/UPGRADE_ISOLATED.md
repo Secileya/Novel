@@ -242,3 +242,10 @@ Node 從該exact state內實際author/queue manifest pointers開始，重用 pri
 ### 2026-12-16：快速完整CAS／phase-author回歸
 
 開發CI Offline新增 `node tools/novel_sync_v6/workspace_migration_cas.cjs --self-test-small`；由程式自建5檔隔離Git repo，以實際U1 planner生成report，重用完整testLocalMigrationCAS，含phase-author完整回歸，至少132 checks/84 async、0 production writes、精確rollback及原HEAD/worktree保持才成功。原full production-tree family-chain不替換，job timeout 20分鐘、concurrency cancel-in-progress:false，每10 checks輸出fixture checkpoint。新lane尚待實際CI，不能當作已驗收或要求作者提前安裝。
+
+
+### 2026-12-16：快速phase-author通過與legacy原件定位續跑
+
+CI 49755378572實際small real Git完整132/84 checks通過，含完整phase-author；不是full production-tree或live。`--locate-legacy-index-tasks` 原batch大小128維持，現逐筆寫 `LOCATOR_####_ROW_###.json`（exclusive/fsync），保留可審核prefix並以原 `LOCATOR_####.json` 完成batch；重啟只讀未完成source。已明確read-only provider stop輸出sealed負面結果（checkpointStable:false/batchPlan:null），不新增source hold，只有持久讀回後正常結束本次read-only latch；其他未知/竄改仍保持安全interlock。下次用新private output路徑及同一journal目錄，重新核對checkpoint再續跑。
+
+新 `--locate-legacy-raw-witnesses PRIVATE_SCOPE_JSON PRIVATE_RESULT_JSON --owner-confirms-read-only-legacy-capture-witness`：scope kind `WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_SCOPE_V1`，schema=1、ownerApproved=true、registry、anchor（空observations）、capturePlan（現有完整owner-approved RAW capture plan）、captureHead（實際immutable {id,sha256}），canonical seal。使用anchor.driveSlot原Drive唯讀token；從固定capture head驗證manifest+16 shards及舊checkpoint前後一致，產生 `WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_REVIEW_V1`，可直接作既有 `--observe-legacy-batches` 輸入。不得手造capture head或把固定head當live pointer；未讀original/backup bytes，後續runner才做實際獨立readback，歷史/原生/retained證據及live gate保持held。所有scope/result均留私人目錄，不提交真實Drive ID/憑證。新增20項legacy案例待完整CI；13+8焦點mock通過。

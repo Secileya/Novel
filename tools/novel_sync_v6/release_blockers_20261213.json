@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "W4 closing history pointer / final index fence; complete phase-author E2E and final live Docs/provider observations",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新test/CI候選7496535b：將同一完整testLocalMigrationCAS（含phase-author）新增--self-test-small入口，以5個合成檔案的真實隔離local Git repo、實際U1 planner產生1 move/1 patch、完整CAS與phase-author replay；source/rollback tree不變、>=132 checks/>=84 async、0 production writes才能通過。Offline新增這條快速lane，原本full pinned production-tree family-chain保留，job timeout 10→20分鐘（有界，不降低驗收），每10 checks輸出純fixture checkpoint；原branch concurrency cancel-in-progress:false保留。源碼已提交且syntax解析成功，尚未取得新lane結果。CI 49755378572 pending，可能由同source交接commit取代pending；以實際最新執行讀回為準。前次d0526319 CI 49751977375 offline success、family-chain 153265355557 cancelled；log從08:19:28 CAS開始至08:29:02被取消，沒有assertion failure，接近原10min job上限，取消原因未獨立證明；新concurrency設定沒有在交接commit送出時立即取消舊run。f093cab3 CI 49752415062 offline success、family-chain 153271155969 cancelled（尚不宣告本版完整成功，若完成需讀實際log）。上一完整基線 f15bb34e / CI 49749604912 雙success：4764 GAS、115 W4 owner mocks、122 W5 CAS（74 async）、277 moves/138 references/8 files，exact rollback，0 production writes。d0526319新增author pointer之後所有current principal重新驗證與全部indexed receipt bytes closing fence、10項full phase-author整合回歸仍需實際結果；21項stub focused通過，offline既有115 mocks通過，不冒稱full integration。下一批優先讀回最新small lane與全庫family-chain，若有assertion直接修正；利用快速lane驗證完整phase-author後，擴其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。快速完整phase-author已實際成功：7496535b / CI 49755378572 offline 153277045472 success，實際W5_SMALL_REAL_GIT_PHASE_AUTHOR_PASS log 132 checks/84 async、1 move/1 reference edit/1 file、originalTree===rollbackTree、0 production writes，含前輪10項完整phase-author回歸；5檔合成真實local Git與mock Google REST，不是全庫或live。原full family-chain 153277046009 in_progress，未宣告全庫通過（若完成讀實際log）；上一完整基線仍f15bb34e / 49749604912雙success，4764 GAS/115 W4 mocks/122 W5 CAS（74 async）、277 moves/138 references/8 files。新20min full job及concurrency false保留。此次繼續實作：d0bc6c09、025f41f8將legacy locator原128筆batch內逐source持久receipt，fsync、exact census prefix、舊full-only receipt相容、拒絕gap/foreign/resealed mismatch、只從未完成source接續；完整batch可由已完成rows重建，不重讀來源。ae4f139b新增--locate-legacy-raw-witnesses：由已核准private capture plan與exact immutable capture head，重讀舊checkpoint census及17個capture journal manifest/shard實體、共同S.build重建actual capture row，嚴格writer/root/ACL/sha、counts、source/backup/parent/version/mime/bytes、transfer key與history holds，生成既有read-only RAW_PAIR tasks/batchPlan直接供preservation runner，不猜ID、不新授權、不把candidate當source byte/歷史驗收，live pointer仍hold。5dfa5c35修正locator命令列read-only provider stop：已明確401/403/429/5xx停止以sealed negative result持久結算、checkpointStable:false、batchPlan:null、no RPC/no source hold，只有該種正確負面receipt才釋放本地read-review latch；未知錯誤/竄改仍fail-closed。opening stop無census claim；mid/closing stop保留已落盤rows但未重新確認checkpoint不得轉plan。共新增20項legacy REST/本地receipt回歸，尚未取得新版CI；actual committed blob cee139a0f9234f9e441dc59f648edcbd95f65e9c 以V8 stub transport/FS/noncryptographic digest 13 locator +8 capture/store/observer focused checks全過，actual S.build與capture core實際執行。JS syntax解析通過。最新source5dfa5c35 / CI 49757440669 pending；若pending被同source交接取代，讀最新run及full results，修復實際失敗。下一批先核對legacy新增20項REST與全庫完整CI，繼續原生/retained revision witness自動來源、capture head及live principal/pointer/pause/drain/pending獨立驗證、真實全量覆蓋與成本；W4其餘scenario/完整gate artifacts/phase authority並行。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新test/CI候選7496535b：將同一完整testLocalMigrationCAS（含phase-author）新增--self-test-small入口，以5個合成檔案的真實隔離local Git repo、實際U1 planner產生1 move/1 patch、完整CAS與phase-author replay；source/rollback tree不變、>=132 checks/>=84 async、0 production writes才能通過。Offline新增這條快速lane，原本full pinned production-tree family-chain保留，job timeout 10→20分鐘（有界，不降低驗收），每10 checks輸出純fixture checkpoint；原branch concurrency cancel-in-progress:false保留。源碼已提交且syntax解析成功，尚未取得新lane結果。CI 49755378572 pending，可能由同source交接commit取代pending；以實際最新執行讀回為準。前次d0526319 CI 49751977375 offline success、family-chain 153265355557 cancelled；log從08:19:28 CAS開始至08:29:02被取消，沒有assertion failure，接近原10min job上限，取消原因未獨立證明；新concurrency設定沒有在交接commit送出時立即取消舊run。f093cab3 CI 49752415062 offline success、family-chain 153271155969 cancelled（尚不宣告本版完整成功，若完成需讀實際log）。上一完整基線 f15bb34e / CI 49749604912 雙success：4764 GAS、115 W4 owner mocks、122 W5 CAS（74 async）、277 moves/138 references/8 files，exact rollback，0 production writes。d0526319新增author pointer之後所有current principal重新驗證與全部indexed receipt bytes closing fence、10項full phase-author整合回歸仍需實際結果；21項stub focused通過，offline既有115 mocks通過，不冒稱full integration。下一批優先讀回最新small lane與全庫family-chain，若有assertion直接修正；利用快速lane驗證完整phase-author後，擴其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。快速完整phase-author已實際成功：7496535b / CI 49755378572 offline 153277045472 success，實際W5_SMALL_REAL_GIT_PHASE_AUTHOR_PASS log 132 checks/84 async、1 move/1 reference edit/1 file、originalTree===rollbackTree、0 production writes，含前輪10項完整phase-author回歸；5檔合成真實local Git與mock Google REST，不是全庫或live。原full family-chain 153277046009 in_progress，未宣告全庫通過（若完成讀實際log）；上一完整基線仍f15bb34e / 49749604912雙success，4764 GAS/115 W4 mocks/122 W5 CAS（74 async）、277 moves/138 references/8 files。新20min full job及concurrency false保留。此次繼續實作：d0bc6c09、025f41f8將legacy locator原128筆batch內逐source持久receipt，fsync、exact census prefix、舊full-only receipt相容、拒絕gap/foreign/resealed mismatch、只從未完成source接續；完整batch可由已完成rows重建，不重讀來源。ae4f139b新增--locate-legacy-raw-witnesses：由已核准private capture plan與exact immutable capture head，重讀舊checkpoint census及17個capture journal manifest/shard實體、共同S.build重建actual capture row，嚴格writer/root/ACL/sha、counts、source/backup/parent/version/mime/bytes、transfer key與history holds，生成既有read-only RAW_PAIR tasks/batchPlan直接供preservation runner，不猜ID、不新授權、不把candidate當source byte/歷史驗收，live pointer仍hold。5dfa5c35修正locator命令列read-only provider stop：已明確401/403/429/5xx停止以sealed negative result持久結算、checkpointStable:false、batchPlan:null、no RPC/no source hold，只有該種正確負面receipt才釋放本地read-review latch；未知錯誤/竄改仍fail-closed。opening stop無census claim；mid/closing stop保留已落盤rows但未重新確認checkpoint不得轉plan。共新增20項legacy REST/本地receipt回歸，尚未取得新版CI；actual committed blob cee139a0f9234f9e441dc59f648edcbd95f65e9c 以V8 stub transport/FS/noncryptographic digest 13 locator +8 capture/store/observer focused checks全過，actual S.build與capture core實際執行。JS syntax解析通過。最新source5dfa5c35 / CI 49757440669 pending；若pending被同source交接取代，讀最新run及full results，修復實際失敗。下一批先核對legacy新增20項REST與全庫完整CI，繼續原生/retained revision witness自動來源、capture head及live principal/pointer/pause/drain/pending獨立驗證、真實全量覆蓋與成本；W4其餘scenario/完整gate artifacts/phase authority並行。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13246,30 +13246,33 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "7496535b5cb46191051d930418ce65fd69c093f8",
+        "source": "5dfa5c35f00f761f5141b052e29980b68198c24f",
         "ci": {
-          "runId": 49755378572,
+          "runId": 49757440669,
           "status": "pending",
-          "smallLaneAdded": true,
-          "smallLaneVerified": false,
-          "fullFamilyChainVerified": false,
-          "previousRuns": [
-            {
-              "runId": 49751977375,
-              "offline": "success",
-              "familyChain": "cancelled",
-              "familyChainJobId": 153265355557,
-              "casStart": "2026-12-16T08:19:28Z",
-              "cancelledAt": "2026-12-16T08:29:02Z",
-              "assertionFailureObserved": false
-            },
-            {
-              "runId": 49752415062,
-              "offline": "success",
-              "familyChain": "cancelled",
-              "familyChainJobId": 153271155969
-            }
-          ]
+          "addedLegacyRawRevisionCases": 20,
+          "addedLegacyRawRevisionCasesVerified": false,
+          "smallRealGit": {
+            "runId": 49755378572,
+            "source": "7496535b5cb46191051d930418ce65fd69c093f8",
+            "jobId": 153277045472,
+            "offline": "success",
+            "checks": 132,
+            "asyncChecks": 84,
+            "moves": 1,
+            "referenceEdits": 1,
+            "documentsPatched": 1,
+            "exactRollback": true,
+            "productionWrites": 0,
+            "phaseAuthorTenCasesVerified": true,
+            "syntheticFixture": true,
+            "fullProductionTreeVerified": false
+          },
+          "fullFamilyChain": {
+            "runId": 49755378572,
+            "jobId": 153277046009,
+            "status": "in_progress"
+          }
         },
         "previousCompleteCI": {
           "source": "f15bb34e80080836a958ec40a6035882531a095d",
@@ -13286,8 +13289,28 @@
           "w4ArtifactComponentChecks": 115,
           "realProductionWrites": 0
         },
-        "closedSubgap": "Added fast synthetic local Git lane invoking same entire CAS/phase-author test, 5 files and actual planner, explicit minimum 132/84 checks and exact rollback/no production writes; original full pinned production-tree rehearsal retained. Increased bounded full job timeout to 20 minutes, checkpoint logs per 10 checks, concurrency false retained. Syntax parsed; actual new lane pending.",
-        "remaining": "Read actual small-lane and full-family-chain outcomes, repair any failures, then expand scenario/gate artifacts and all prior W1–W7 blockers.",
+        "focusedActualFunctions": {
+          "blob": "cee139a0f9234f9e441dc59f648edcbd95f65e9c",
+          "locatorChecksPassed": 13,
+          "captureChecksPassed": 8,
+          "scope": "Actual committed locator, observer, capture core and checkpoint store; stub transport/filesystem/noncryptographic digest; not full REST or provider acceptance."
+        },
+        "closedSubgaps": [
+          {
+            "source": "d0bc6c0905ab2fc0d1612257f2ea1818f948e124",
+            "followup": "025f41f807dc0050e8ed963286234d5fa259148d",
+            "description": "Durable source-level locator receipts; audited prefix, exact resume and full receipt reconstruction."
+          },
+          {
+            "source": "ae4f139b4ace6d0c78a182604e6c01bed2fb8195",
+            "description": "Independent exact immutable capture checkpoint -> existing raw verification batch plan. No original content or live pointer claim."
+          },
+          {
+            "source": "5dfa5c35f00f761f5141b052e29980b68198c24f",
+            "description": "Controlled negative GET-only provider stop receipt and local read-review latch settlement; no incomplete plan."
+          }
+        ],
+        "remaining": "Read latest full offline/legacy and full production-tree family-chain, native/retained revision witness auto-sourcing and live capture heads, legacy principals/pointers/pause/drain/pending and full coverage, remaining W4 scenario/phase authority and prior W1–W7 blockers.",
         "productionWrites": 0,
         "releaseAuthorized": false
       },
@@ -14420,6 +14443,53 @@
           "allTestsRetained": true
         },
         "remaining": "Read actual complete family-chain and repair any failures; remaining scenario/gate artifact inspection and all prior W1–W7 blockers remain.",
+        "productionWrites": 0,
+        "releaseAuthorized": false
+      },
+      "previousProgress_20261216_fastCAS": {
+        "date": "2026-12-16",
+        "source": "7496535b5cb46191051d930418ce65fd69c093f8",
+        "ci": {
+          "runId": 49755378572,
+          "status": "pending",
+          "smallLaneAdded": true,
+          "smallLaneVerified": false,
+          "fullFamilyChainVerified": false,
+          "previousRuns": [
+            {
+              "runId": 49751977375,
+              "offline": "success",
+              "familyChain": "cancelled",
+              "familyChainJobId": 153265355557,
+              "casStart": "2026-12-16T08:19:28Z",
+              "cancelledAt": "2026-12-16T08:29:02Z",
+              "assertionFailureObserved": false
+            },
+            {
+              "runId": 49752415062,
+              "offline": "success",
+              "familyChain": "cancelled",
+              "familyChainJobId": 153271155969
+            }
+          ]
+        },
+        "previousCompleteCI": {
+          "source": "f15bb34e80080836a958ec40a6035882531a095d",
+          "runId": 49749604912,
+          "offline": "success",
+          "familyChain": "success",
+          "pinnedMain": "b20ee30053d9dee3f077e5eb50f8392dd0d20013",
+          "checks": 122,
+          "asyncChecks": 74,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "exactRollback": true,
+          "w4ArtifactComponentChecks": 115,
+          "realProductionWrites": 0
+        },
+        "closedSubgap": "Added fast synthetic local Git lane invoking same entire CAS/phase-author test, 5 files and actual planner, explicit minimum 132/84 checks and exact rollback/no production writes; original full pinned production-tree rehearsal retained. Increased bounded full job timeout to 20 minutes, checkpoint logs per 10 checks, concurrency false retained. Syntax parsed; actual new lane pending.",
+        "remaining": "Read actual small-lane and full-family-chain outcomes, repair any failures, then expand scenario/gate artifacts and all prior W1–W7 blockers.",
         "productionWrites": 0,
         "releaseAuthorized": false
       }
