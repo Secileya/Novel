@@ -6,7 +6,7 @@ function v6WorkspaceGeneralFolderContract(S,io,bootstrap,root,writer,run){
  const c=v6WorkspaceSyntheticFolderContract(S,io,bootstrap,root,writer,run),rootName="V6_WORKSPACE_GENERAL_FOLDER_"+run;
  return {...c,rootName,pin:io.digest(S.canonical(["GENERAL_FOLDER_PROVIDER_V1",c.pin,rootName]))};
 }
-function runV6WorkspaceGeneralFolderFixture(S,io,c){
+function runV6WorkspaceGeneralFolderFixture(S,io,c,reviewOnly=false){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),norm=x=>x.normalize("NFC").toLowerCase(),F="application/vnd.google-apps.folder",Q="v6_workspace_general_folder_fixture_queue",W="v6_workspace_general_folder_fixture_writer",out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,sourceWrites:0,...extra});
  const paths=["小說/Alpha","小說/Alpha/正文","小說/Alpha/正文/卷一","小說/Alpha/設定","小說/Beta","小說/Beta/正文"],files=["小說/Alpha/正文/卷一/chapter.md","小說/Alpha/設定/info.md","小說/Beta/正文/chapter.md"];
  if(c?.mode!=="ISOLATED_VALIDATION_ONLY"||c.productionTarget!==false||!id(c.root)||!id(c.writerId)||!/^V6_WORKSPACE_GENERAL_FOLDER_[a-z0-9-]+$/.test(c.rootName)||!eq(c.paths,paths)||!eq(c.files,files)||!/^[a-f0-9]{64}$/.test(c.pin||""))throw Error("WORKSPACE_GENERAL_FOLDER_CONTRACT");
@@ -53,6 +53,18 @@ function runV6WorkspaceGeneralFolderFixture(S,io,c){
  if(prior&&(prior.binding!==binding||prior.policyPin!==policyPin))throw Error("WORKSPACE_GENERAL_FOLDER_QUEUE_SCOPE");
  const changed=!prior||!eq(Object.fromEntries(Object.entries(prior.rows).filter(([,r])=>r.status!=="WITHDRAWN_KEEP_HISTORY").map(([k,r])=>[k,r.candidate])),rows),refresh=!!prior&&Object.values(old?.rows||{}).some(r=>r.status==="VERIFIED"&&r.receipt.inventoryRevision===prior.catalogRevision),revision=prior?prior.catalogRevision+(changed||refresh?1:0):1;
  const cat={binding,policyPin,revision,inventoryRevision:revision,gitCommit:"a".repeat(40),gitRoot:"b".repeat(40),workspaceRoot,rows};
+ if(reviewOnly){
+  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+  // Full provider tree above; now independently verify exact durable
+  // queue/receipt lineage instead of invoking reconciliation or writer.
+  if(!old||old.pending!==null||!prior||changed||refresh||seen.size!==paths.length+1||Object.keys(old.rows).length!==paths.length||Object.keys(old.receipts||{}).length!==paths.length||prior.catalogRevision!==revision||prior.catalogCommit!==cat.gitCommit||prior.catalogRoot!==cat.gitRoot)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
+  for(const p of paths){
+   const k=key(p),r=old.rows[k],i=r?.intent,z=r?.receipt;
+   if(r?.status!=="VERIFIED"||r.path!==p||r.key!==k||!i||!H(r.candidateSeal)||r.grantSeal!==grant.seal||i.tag!=="workspaceV6FolderIntent"||i.writerId!==c.writerId||i.key!==hash(["WORKSPACE_FOLDER_CREATE",binding,policyPin,k,r.candidateSeal,i.objectId,i.parentId,c.writerId])||seen.get(p)!==i.objectId||z?.kind!=="FOLDER_IDENTITY_READBACK"||z.path!==p||!eq(z.intent,i)||z.publicationAuthorized!==false||z.requiresFreshInventory!==true||!Number.isSafeInteger(z.inventoryRevision)||z.inventoryRevision>=prior.catalogRevision||!eq(old.receipts[i.key],z))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  }
+  if(!eq(io.head(W),store.load()?.ptr)||!eq(io.head(Q),q.ptr)||!io.current())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  return out("WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",{folders:paths.length+2,projectFolders:paths.length,fileCandidates:files.length,syntheticOnly:true,providerTreeSha256:hash([...seen]),receiptEvidenceSha256:hash([old,q.ptr])});
+ }
  const rootCurrent=()=>{guard();return exact(s.roots[0].intent)&&exact(s.roots[1].intent)&&unique(c.root,c.rootName,workspaceId)&&unique(workspaceId,"小說",writeRootId);};
  // Journal pointer operations recheck the sealed controls without repeating
  // full network ancestry scans; all live probes and provider mutation recheck roots.
@@ -73,29 +85,30 @@ function runV6WorkspaceGeneralFolderFixture(S,io,c){
  if(result.status==="WORKSPACE_FOLDER_WRITER_IDLE"&&seen.size===paths.length+1&&!old?.pending&&Object.values(old?.rows||{}).filter(r=>r.status==="VERIFIED").length===paths.length)return out("WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",{folders:paths.length+2,projectFolders:paths.length,fileCandidates:files.length,syntheticOnly:true});
  return result;
 }
-function novelV6WorkspaceGeneralFolderStep(){
+function novelV6WorkspaceGeneralFolderStep(){return novelV6WorkspaceGeneralFolderRun_(false);}
+function novelV6WorkspaceGeneralFolderRun_(reviewOnly=false){
  const p=PropertiesService.getScriptProperties(),G="NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER",C="NOVEL_V6_RUNTIME_CONFIG",R="NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST",K="NOVEL_V6_WORKSPACE_GENERAL_FOLDER_STATE",A="NOVEL_V6_WORKSPACE_GENERAL_FOLDER_GRANT",raw=p.getProperty(G),cfgRaw=p.getProperty(C),reqRaw=p.getProperty(R),writer=ScriptApp.getScriptId(),S=NovelV5Store,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,sourceWrites:0,...extra});
  if(!raw||!cfgRaw||!reqRaw||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_GENERAL_FOLDER_SETUP_REQUIRED");
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_GENERAL_FOLDER_BUSY");
- const retry="NOVEL_V6_WORKSPACE_GENERAL_FOLDER_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:150,drive:400,blob:0});let held=true;novelV5ActiveBudget_=budget;
+ const retry="NOVEL_V6_WORKSPACE_GENERAL_FOLDER_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>{if(!reviewOnly)p.setProperty(retry,String(v));},{ms:180000,fetch:150,drive:400,blob:0});let held=true;novelV5ActiveBudget_=budget;
  try{
   const cfg=JSON.parse(cfgRaw),g=JSON.parse(raw),req=JSON.parse(reqRaw),f=novelV6WorkspaceFixtureDriveIO_(budget,p,raw,cfgRaw,g.binding),scope=createV6WorkspaceFixtureFence(f,g.binding,g,cfg);
   const current=()=>held&&cfg.writerId===writer&&cfg.enabled===false&&cfg.isolated===true&&cfg.publicWritesEnabled===false&&cfg.scheduleApproved===false&&f.current()&&f.noTriggers()&&p.getProperty(R)===reqRaw;
-  return novelV6WorkspaceGeneralFolderUnderLock_(S,{p,cfg,g,req,f,scope,writer,budget,current,K,A,namespace:null,extraProtected:[]});
+  return novelV6WorkspaceGeneralFolderUnderLock_(S,{p,cfg,g,req,f,scope,writer,budget,current,K,A,namespace:null,extraProtected:[],reviewOnly});
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_GENERAL_FOLDER_DEFERRED":"WORKSPACE_GENERAL_FOLDER_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_|ISOLATION_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
 // Shared adapter, called only while the caller holds the single ScriptLock.
 // The wheel uses its own synthetic root, grant, state and journal heads.
 function novelV6WorkspaceGeneralFolderUnderLock_(S,x){
- const {p,cfg,g,req,f,scope,writer,budget,current,K,A,namespace,extraProtected}=x,t=cfg.bindings.transfer,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,sourceWrites:0,...extra}),protectedIds=new Set([t.rootId,...g.layout.map(y=>y.id),...g.fixtureDocumentIds,...extraProtected]);
+ const {p,cfg,g,req,f,scope,writer,budget,current,K,A,namespace,extraProtected,reviewOnly=false}=x,t=cfg.bindings.transfer,out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,sourceWrites:0,...extra}),protectedIds=new Set([t.rootId,...g.layout.map(y=>y.id),...g.fixtureDocumentIds,...extraProtected]);
  if(namespace!==null&&(!/^w4a-[a-z0-9-]{5,29}$/.test(namespace)||req.runId!==namespace||g.binding.ref!=="validation/novel-v6-workspace-"+namespace||K!=="NOVEL_V6_WORKSPACE_GENERAL_FOLDER_STATE_W4A"||A!=="NOVEL_V6_WORKSPACE_GENERAL_FOLDER_GRANT_W4A"))return out("WORKSPACE_GENERAL_FOLDER_SCOPE_REVIEW");
  function collect(o){if(!o||typeof o!=="object")return;for(const [k,v] of Object.entries(o)){if(typeof v==="string"&&(/Id$/.test(k)||k==="id"))protectedIds.add(v);else if(v&&typeof v==="object")collect(v);}}collect(cfg);
   if(!current()||!scope.privateFolder(t.journalFolderId))return out("WORKSPACE_GENERAL_FOLDER_PRIVATE_SETUP_REQUIRED");
   const c=v6WorkspaceGeneralFolderContract(S,{digest:f.digestText},g.binding,t.rootId,writer,req.runId),body={schema:1,mode:"ISOLATED_GENERAL_FOLDER_PROVIDER_ONLY",ownerApproved:true,productionTarget:false,publicationAuthorized:false,writerId:writer,contractPin:c.pin,rootId:t.rootId},seal=f.digestText(S.canonical(body)),grant={...body,seal},grantRaw=p.getProperty(A);
   // First invocation explicitly establishes a separate derived synthetic
   // grant from the pre-existing owner-approved bootstrap. No author scope.
-  if(!grantRaw){p.setProperty(A,JSON.stringify(grant));if(S.canonical(JSON.parse(p.getProperty(A)))!==S.canonical(grant))throw Error("WORKSPACE_GENERAL_FOLDER_GRANT_READBACK");return out("WORKSPACE_GENERAL_FOLDER_SYNTHETIC_GRANT_PINNED");}
+  if(!grantRaw){if(reviewOnly)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");p.setProperty(A,JSON.stringify(grant));if(S.canonical(JSON.parse(p.getProperty(A)))!==S.canonical(grant))throw Error("WORKSPACE_GENERAL_FOLDER_GRANT_READBACK");return out("WORKSPACE_GENERAL_FOLDER_SYNTHETIC_GRANT_PINNED");}
   if(S.canonical(JSON.parse(grantRaw))!==S.canonical(grant))return out("WORKSPACE_GENERAL_FOLDER_GRANT_REVIEW");
   const valid=()=>current()&&p.getProperty(A)===grantRaw,guard=()=>{if(!valid())throw Error("WORKSPACE_GENERAL_FOLDER_SCOPE");},call=fn=>{guard();return budget.call("drive",fn);};
   function findId(id){
@@ -103,7 +116,7 @@ function novelV6WorkspaceGeneralFolderUnderLock_(S,x){
    const fields="id,name,mimeType,parents,trashed,ownedByMe,shared,driveId,appProperties",r=budget.call("fetch",()=>UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),{headers:{Authorization:"Bearer "+ScriptApp.getOAuthToken()},muteHttpExceptions:true,followRedirects:false}));guard();const status=r.getResponseCode();if(status===404)return null;budget.http(status,r.getAllHeaders());if(status!==200)throw Error("WORKSPACE_GENERAL_FOLDER_PROVIDER");const m=JSON.parse(r.getContentText());return {...m,mime:m.mimeType};
   }
   const st=novelV5PrivateIO_(t.journalFolderId,writer),ns=k=>{if(!["v6_workspace_general_folder_fixture_queue","v6_workspace_general_folder_fixture_writer"].includes(k))throw Error("WORKSPACE_GENERAL_FOLDER_JOURNAL_SCOPE");return namespace?k+"_"+namespace:k;},storage={...st,head:k=>{guard();return st.head(ns(k));},setHead:(k,v)=>{guard();st.setHead(ns(k),v);},put:(k,v)=>{guard();return st.put(ns(k),v);},get:k=>{guard();return st.get(k);}},readState=()=>JSON.parse(p.getProperty(K)||"null"),io={...storage,lock:fn=>fn(),setHead:(k,v)=>{guard();storage.setHead(k,v);},current:valid,writeApproved:()=>valid(),now:()=>Date.now(),meta:k=>{guard();return f.meta(k);},children:k=>{guard();return f.list(k);},ownerOnly:k=>{guard();return f.ownerOnly(k);},findId,protectedId:k=>protectedIds.has(k),digest:f.digestText,readState,writeState:s=>{guard();const text=JSON.stringify(s);if(f.encode(text).length>8500)throw Error("WORKSPACE_GENERAL_FOLDER_STATE_LIMIT");p.setProperty(K,text);},allocateId:()=>call(()=>Drive.Files.generateIds({count:1,space:"drive",type:"files"})).ids[0],reserve:()=>budget.reserve({drive:45,fetch:30},9000),create:m=>{guard();if(protectedIds.has(m.id)||m.mimeType!=="application/vnd.google-apps.folder")throw Error("WORKSPACE_GENERAL_FOLDER_PROVIDER_CREATE");return call(()=>Drive.Files.create(m,null,{fields:"id"}));}};
-  return {...runV6WorkspaceGeneralFolderFixture(S,io,c),logicalCalls:budget.counts()};
+  return {...(reviewOnly?v6WorkspaceW4TerminalReview(S,io,"GENERAL_FOLDER",s=>s?.roots?.length===2&&s.roots.every(r=>r.status==="VERIFIED"),z=>runV6WorkspaceGeneralFolderFixture(S,z,c,true),"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED"):runV6WorkspaceGeneralFolderFixture(S,io,c)),logicalCalls:budget.counts()};
 }
 
 function testV6WorkspaceGeneralFolderFixture(S){
@@ -120,6 +133,8 @@ function testV6WorkspaceGeneralFolderFixture(S){
  const pending=f.writer().pending.intent.objectId;f.until(r=>r.status==="WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED");ok("fresh provider census recovers original pending ID",f.drive.has(pending)&&f.writes===3&&!f.writer().pending);
  const result=f.until(r=>r.status==="WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED");ok("complete branching general writer through actual queue reconciliation",result.folders===8&&result.fileCandidates===3&&f.writes===8&&f.alloc===8);
  ok("completed provider readback does not create",f.step().status==="WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED"&&f.writes===8);
+ const snap=C([f.state,[...f.heads],f.seq,f.alloc,f.writes]);const review=()=>v6WorkspaceW4TerminalReview(S,f.io,"GENERAL_FOLDER",s=>s?.roots?.length===2&&s.roots.every(r=>r.status==="VERIFIED"),z=>runV6WorkspaceGeneralFolderFixture(S,z,f.c,true),"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED");ok("terminal general folder review verifies original receipt index and full provider tree without writes",review().status==="WORKSPACE_W4_TERMINAL_ARTIFACT_OBSERVED"&&C([f.state,[...f.heads],f.seq,f.alloc,f.writes])===snap);
+ const store=S.build(f.io,"v6_workspace_general_folder_fixture_writer"),state=store.load().state;store.transaction(state.revision,x=>({...x,revision:x.revision+1,receipts:{}}));ok("missing original folder receipt index cannot pass completed cursor",review().status==="WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED"&&f.writes===8);
  f.drive.set("foreign",{...owner,id:"foreign",name:"alien",parents:[f.state.roots[1].intent.objectId]});ok("foreign child blocks completed fixture",fails(f.step)&&f.writes===8);
  f=fixture();f.until(r=>r.status==="WORKSPACE_FOLDER_WRITER_RESERVED");f.allowed=false;ok("separate synthetic grant revocation blocks dispatch",f.step().status==="WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED"&&f.writes===2);
  f=fixture();f.until(r=>r.status==="WORKSPACE_FOLDER_WRITER_RESERVED");f.deny=f.state.roots[1].intent.objectId;ok("root ACL drift blocks dispatch",fails(f.step)&&f.writes===2);
