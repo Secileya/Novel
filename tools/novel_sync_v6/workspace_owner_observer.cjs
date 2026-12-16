@@ -1736,30 +1736,32 @@ async function legacyRawRevisionTests(){
   try{mode="late-version";reset();stateMeta=sourceReads=0;const held=await runLegacyIndexLocatorPlan(locPlan,fresh,rio,1);ok("metadata drift remains explicit hold and other source still receives exact index task",held.locatedIndexTasks===1&&held.unlocated.some(x=>x.sourceId==="original")&&held.batchPlan.observations[0].source.id==="native");}finally{mode="";fs.rmSync(fresh,{recursive:true,force:true});}
  }finally{fs.rmSync(locDir,{recursive:true,force:true});}
 
+ const [firstLocatorId,secondLocatorId]=actualCensus.objects.map(x=>x.id);
  const quotaDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-quota-"));
  try{
   let stopped=0,other=0;
-  const qio={...rio,fetch:async(u,o)=>{const z=new URL(u),k=z.pathname.split("/")[4];if(k==="native")other++;if(k==="original"&&z.pathname.endsWith("/permissions")){stopped++;return new Response("{}",{status:429});}return rio.fetch(u,o);}};
+  const qio={...rio,fetch:async(u,o)=>{const z=new URL(u),k=z.pathname.split("/")[4];if(k==="native")other++;if(k===firstLocatorId&&z.pathname.endsWith("/permissions")){stopped++;return new Response("{}",{status:429});}return rio.fetch(u,o);}};
   ok("provider quota failure during source ACL stops locator, not a permanent source hold",await fail(()=>runLegacyIndexLocatorPlan(locPlan,quotaDir,qio,1))&&stopped===1&&fs.readdirSync(quotaDir).length===0);
  }finally{fs.rmSync(quotaDir,{recursive:true,force:true});}
 
  const resumeDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-locator-resume-"));
  try{
   let stop=0,reads=[];
-  const qio={...rio,fetch:async(u,o)=>{const z=new URL(u),k=z.pathname.split("/")[4];if(k==="original"||k==="native")reads.push(k);if(k==="native"&&z.pathname.endsWith("/permissions")){stop++;return new Response("{}",{status:429});}return rio.fetch(u,o);}};
+  const qio={...rio,fetch:async(u,o)=>{const z=new URL(u),k=z.pathname.split("/")[4];if(k==="original"||k==="native")reads.push(k);if(k===secondLocatorId&&z.pathname.endsWith("/permissions")){stop++;return new Response("{}",{status:429});}return rio.fetch(u,o);}};
   reset();stateMeta=sourceReads=0;
   ok("interrupted second source preserves first exact private row receipt",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,qio,1))&&stop===1&&C(fs.readdirSync(resumeDir))===C(["LOCATOR_0000_ROW_000.json"]));
   reset();stateMeta=sourceReads=0;const partial=await runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1,true);
-  ok("observe-only partial locator reports durable progress without rescanning",partial.completedBatches===0&&partial.locatedIndexTasks===1&&C(partial.missingSourceIds)===C(["native"])&&sourceReads===0&&partial.holds.includes("LEGACY_LOCATOR_BATCHES_PENDING")&&await fail(()=>legacyPreservationPlanInput(partial)));
-  const rp=path.join(resumeDir,"LOCATOR_0000_ROW_000.json"),raw=fs.readFileSync(rp,"utf8");fs.writeFileSync(rp,raw.replace("original","foreign"));
+  ok("observe-only partial locator reports durable progress without rescanning",partial.completedBatches===0&&partial.locatedIndexTasks===1&&C(partial.missingSourceIds)===C([secondLocatorId])&&sourceReads===0&&partial.holds.includes("LEGACY_LOCATOR_BATCHES_PENDING")&&await fail(()=>legacyPreservationPlanInput(partial)));
+  const rp=path.join(resumeDir,"LOCATOR_0000_ROW_000.json"),raw=fs.readFileSync(rp,"utf8");fs.writeFileSync(rp,raw.replace(firstLocatorId,"foreign"));
   reset();stateMeta=sourceReads=0;ok("corrupted partial receipt stops before source reads",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1))&&sourceReads===0);fs.writeFileSync(rp,raw);
   reads=[];reset();stateMeta=sourceReads=0;const resumed=await runLegacyIndexLocatorPlan(locPlan,resumeDir,{...rio,fetch:async(u,o)=>{const k=new URL(u).pathname.split("/")[4];if(k==="original"||k==="native")reads.push(k);return rio.fetch(u,o);}},1);
-  ok("resume reads only unfinished source and emits existing complete batch plan",resumed.completedBatches===1&&resumed.locatedIndexTasks===2&&!reads.includes("original")&&reads.includes("native")&&C(legacyPreservationPlanInput(resumed))===C(resumed.batchPlan));
+  ok("resume reads only unfinished source and emits existing complete batch plan",resumed.completedBatches===1&&resumed.locatedIndexTasks===2&&!reads.includes(firstLocatorId)&&reads.includes(secondLocatorId)&&C(legacyPreservationPlanInput(resumed))===C(resumed.batchPlan));
   const full=path.join(resumeDir,"LOCATOR_0000.json"),fullRaw=fs.readFileSync(full,"utf8");fs.unlinkSync(full);
   reset();stateMeta=sourceReads=0;const rebuilt=await runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1);
   ok("all row receipts survive crash before full batch settlement; rebuild without original reads",rebuilt.completedBatches===1&&sourceReads===0&&fs.readFileSync(full,"utf8")===fullRaw);
   const partialReceipt=JSON.parse(raw),{seal:ps,...pb}=partialReceipt;const row=pb.rows[0],changed=seal({...pb,rows:[{...row,metadataSha256:"f".repeat(64)}]});fs.writeFileSync(rp,JSON.stringify(changed));
   reset();stateMeta=sourceReads=0;ok("resealed row versus full receipt mismatch blocks resume before source reads",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1,true))&&sourceReads===0);fs.writeFileSync(rp,raw);
+  fs.unlinkSync(rp);reset();stateMeta=sourceReads=0;ok("missing first sidecar while later sidecar exists is never silently replayed",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1,true))&&sourceReads===0);fs.writeFileSync(rp,raw,{mode:0o600});
  }finally{fs.rmSync(resumeDir,{recursive:true,force:true});}
 
  return out;
