@@ -110,8 +110,8 @@ function novelV6WorkspaceMetadataStep_(stage,runtime=null){
  }finally{novelV5ActiveBudget_=null;}
 }
 function novelV6WorkspaceCoordinatorStep(){
- const p=PropertiesService.getScriptProperties(),key="NOVEL_V6_WORKSPACE_COORDINATOR",keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),cfg=JSON.parse(raw[0]||"null"),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
- const pin=digest(JSON.stringify([writer,raw])),current=x=>x===pin&&cfg?.writerId===writer&&cfg.enabled===false&&cfg.isolated===true&&cfg.publicWritesEnabled===false&&cfg.scheduleApproved===false&&raw.slice(0,6).every(Boolean)&&!!raw[8]&&!novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ const p=PropertiesService.getScriptProperties(),key="NOVEL_V6_WORKSPACE_COORDINATOR",keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE"],raw=v6WorkspaceControlValues(p,keys),writer=ScriptApp.getScriptId(),cfg=JSON.parse(raw[0]||"null"),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
+ const pin=digest(JSON.stringify([writer,raw])),current=x=>x===pin&&cfg?.writerId===writer&&cfg.enabled===false&&cfg.isolated===true&&cfg.publicWritesEnabled===false&&cfg.scheduleApproved===false&&raw.slice(0,6).every(Boolean)&&!!raw[8]&&!novelV5ActiveBudget_&&!ScriptApp.getProjectTriggers().length&&v6WorkspaceControlsCurrent(p,keys,raw);
  const atomic=fn=>{const lock=LockService.getScriptLock();if(!lock.tryLock(5000))throw Error("WORKSPACE_COORDINATOR_BUSY");try{return fn();}finally{lock.releaseLock();}};
  const read=()=>JSON.parse(p.getProperty(key)||"null"),write=s=>{const v=JSON.stringify(s);p.setProperty(key,v);if(p.getProperty(key)!==v)throw Error("WORKSPACE_COORDINATOR_READBACK");};
  try{return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current,atomic,read,write,step:stage=>({USER:()=>novelV6WorkspaceMetadataStep_("USER"),SHARED:()=>novelV6WorkspaceMetadataStep_("SHARED"),VISIBLE:()=>novelV6WorkspaceMetadataStep_("VISIBLE"),PAIR:novelV6WorkspacePairDiscoveryStep,EXCEPTION:novelV6WorkspaceExceptionCatalogStep,QUEUE:novelV6WorkspaceDecisionQueueStep,IDENTITY:novelV6WorkspaceIdentityReviewStep,FOLDER:novelV6WorkspaceFolderPreviewStep,FOLDER_PROBE:novelV6WorkspaceFolderWriterPreviewStep,DISPATCH_PREVIEW:novelV6WorkspaceDispatchPreviewStep})[stage]()});}
@@ -270,8 +270,8 @@ function novelV6WorkspaceLocalPauseCurrent_(p,allowFresh=false){
  return v6WorkspaceLocalPauseCurrent(k=>p.getProperty(k),()=>ScriptApp.getProjectTriggers().length,ScriptApp.getScriptId(),allowFresh);
 }
 function novelV6WorkspaceAuthorizeRealRead_(){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT",keys=["NOVEL_V6_INSTALL_STATE","NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_PRIVATE_CONTROL_ACTIVE","NOVEL_V6_PRIVATE_CONTROL_PENDING"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),out=status=>({status,sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
- const idle=()=>novelV6WorkspaceLocalPauseCurrent_(p)&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT",keys=["NOVEL_V6_INSTALL_STATE","NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_PRIVATE_CONTROL_ACTIVE","NOVEL_V6_PRIVATE_CONTROL_PENDING"],raw=v6WorkspaceControlValues(p,keys),writer=ScriptApp.getScriptId(),out=status=>({status,sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
+ const idle=()=>novelV6WorkspaceLocalPauseCurrent_(p)&&v6WorkspaceControlsCurrent(p,keys,raw);
  if(novelV5ActiveBudget_||!idle())return out("WORKSPACE_PREACTIVATION_READ_SETUP_REQUIRED");
  const l=LockService.getScriptLock();if(!l.tryLock(5000))return out("WORKSPACE_PREACTIVATION_READ_BUSY");
  let held=true;
@@ -369,7 +369,7 @@ function v6WorkspacePreactivationReadDispatch(stage,io){
  return io.queue(op);
 }
 function novelV6WorkspacePreactivationReadStep(readingRequest=null){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT"],raw=v6WorkspaceControlValues(p,keys),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false});
  try{
  const cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),policy=JSON.parse(raw[3]||"null");
  if(!cfg||!inv||!readGrant||!raw[4]||novelV5ActiveBudget_||!novelV6WorkspaceLocalPauseCurrent_(p))return out("WORKSPACE_PREACTIVATION_READ_SETUP_REQUIRED");
@@ -377,7 +377,7 @@ function novelV6WorkspacePreactivationReadStep(readingRequest=null){
  if(!root||!t||!z||!inv.folderId||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:readGrant.binding,workspaceRoot:root},readGrant))return out("WORKSPACE_PREACTIVATION_PRIVATE_READ_REQUIRED");
  if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_PREACTIVATION_POLICY_REVIEW");
  const excluded=()=>v6RuntimeExcludedIds(cfg.bindings,inv,p),initial=excluded(),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",readGrant.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(initial)].sort()]));
- const pin=digest(C([writer,raw,policyPin])),control=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p)&&C(excluded())===C(initial),runtime={mode:"UNIFIED_WORKSPACE_PREACTIVATION_READ_V1",writerId:writer,binding:readGrant.binding,policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:control,excludedIds:initial};
+ const pin=digest(C([writer,raw,policyPin])),control=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&novelV6WorkspaceLocalPauseCurrent_(p)&&C(excluded())===C(initial),runtime={mode:"UNIFIED_WORKSPACE_PREACTIVATION_READ_V1",writerId:writer,binding:readGrant.binding,policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:control,excludedIds:initial};
  if(!v6WorkspaceContextMode(cfg,writer,runtime))return out("WORKSPACE_PREACTIVATION_PAUSED_REQUIRED");
  const retry="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_RETRY",key="NOVEL_V6_WORKSPACE_PREACTIVATION_READ_COORDINATOR",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),readingRequest?.kind==="FAMILY"?{ms:180000,fetch:280,drive:260,blob:180}:{ms:150000,fetch:120,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
@@ -396,7 +396,7 @@ function novelV6WorkspacePreactivationReadStep(readingRequest=null){
  * worker is callable. No author or folder dispatcher, no trigger install,
  * and no final release grant. Observer must be independently provisioned. */
 function novelV6WorkspacePreactivationReadingStep_(observer){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_W6_GRANT","NOVEL_V6_WORKSPACE_W6_EVIDENCE","NOVEL_V6_WORKSPACE_W6_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE"],raw=keys.map(k=>p.getProperty(k)),writer=ScriptApp.getScriptId(),phase="PRODUCTION_READING",out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,authority:"DERIVED_ONLY",renderVerified:false});
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_W6_GRANT","NOVEL_V6_WORKSPACE_W6_EVIDENCE","NOVEL_V6_WORKSPACE_W6_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE"],raw=v6WorkspaceControlValues(p,keys),writer=ScriptApp.getScriptId(),phase="PRODUCTION_READING",out=status=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,authority:"DERIVED_ONLY",renderVerified:false});
  if(!v6WorkspaceObserverContractPresent(observer,true)||novelV5ActiveBudget_)return out("WORKSPACE_W6_OBSERVER_REQUIRED");
  try{
  const [cfg,inv,readGrant,policy]=raw.slice(0,4).map(x=>JSON.parse(x||"null")),grant=JSON.parse(raw[5]||"null"),evidence=JSON.parse(raw[6]||"null"),derived=JSON.parse(raw[7]||"null"),t=cfg?.bindings?.transfer,z=cfg?.bindings?.placement,g=cfg?.bindings?.git,root=readGrant?.workspaceRoot;
@@ -405,7 +405,7 @@ function novelV6WorkspacePreactivationReadingStep_(observer){
  if(!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:grant.binding,workspaceRoot:root},readGrant)||grant.workspaceRootId!==root.writeRootId||grant.binding!==digest(C(["WORKSPACE_PAIR_SCOPE_V1",root.myDriveId,root.workspaceId,root.writeRootId]))||t.rootId!==root.myDriveId||z.rootId!==root.myDriveId||t.writerId!==writer||z.writerId!==writer||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("WORKSPACE_W6_SCOPE_REQUIRED");
  if(policy&&(policy.writerId!==writer||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId))return out("WORKSPACE_W6_SCOPE_REQUIRED");
  const excluded=()=>v6RuntimeExcludedIds(cfg.bindings,inv,p),policyPin=()=>digest(C(["WORKSPACE_PAIR_POLICY_V1",readGrant.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(excluded())].sort()]));
- const control=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p)&&policyPin()===grant.policyPin;
+ const control=()=>observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw)&&novelV6WorkspaceLocalPauseCurrent_(p)&&policyPin()===grant.policyPin;
  const runtime={mode:"UNIFIED_WORKSPACE_PREACTIVATION_READING_V1",writerId:writer,binding:grant.binding,policyPin:grant.policyPin,workspaceRoot:root,readGrant,current:control};
  const retry="NOVEL_V6_WORKSPACE_W6_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:180,blob:120},v6SharedBudget64(p));
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("WORKSPACE_W6_BUSY");let held=true;try{return fn(()=>held);}finally{held=false;l.releaseLock();}};
@@ -700,6 +700,17 @@ function runV6UnifiedWorkspaceWheel(S,io){
  * the elapsed allowance. All exact raw control bytes remain fenced by
  * controlCurrent throughout every invocation. A new scope, source,
  * policy, grant, receipt index or legacy roster still requires review. */
+function v6UnifiedProofFresh(start,verified,now){
+ return [start,verified,now].every(Number.isSafeInteger)&&start>=0&&start<=verified&&verified<=now&&now-start<=120000;
+}
+function v6WorkspaceControlValues(p,keys){
+ const values=p.getProperties();
+ return keys.map(k=>Object.hasOwn(values,k)?values[k]:null);
+}
+function v6WorkspaceControlsCurrent(p,keys,raw){
+ const values=v6WorkspaceControlValues(p,keys);
+ return values.length===raw.length&&values.every((v,i)=>v===raw[i]);
+}
 function v6UnifiedCheckpointPin(S,digest,writer,keys,raw){
  const C=S.canonical,required=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_GITHUB_TOKEN"];
  if(typeof writer!=="string"||!writer||!Array.isArray(keys)||!Array.isArray(raw)||keys.length!==raw.length||new Set(keys).size!==keys.length||required.some(k=>!keys.includes(k)))throw Error("UNIFIED_RUNTIME_CHECKPOINT_INPUT");
@@ -767,6 +778,12 @@ function runV6UnifiedAuthorBatch(io,limit=3){
 }
 function testV6UnifiedCheckpointAndAuthorBatch(S){
  const a=[],ok=(n,v)=>{if(!v)throw Error(n);a.push(n)},C=S.canonical,digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},writer="writer",keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE"],cfg={writerId:writer,workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",revision:4,enabled:true,scheduleApproved:true,publicWritesEnabled:false,isolated:true,bindings:{git:{repository:"Secileya/Novel",branch:"main"}}},rb={schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:writer,legacy:[{writerId:"old",stoppedStateSha256:"state"}],triggerId:"t1"},roster=b=>({...b,seal:digest(C(b))}),raw=[JSON.stringify(cfg),JSON.stringify(roster(rb)),"token1","sealed evidence"],pin=x=>v6UnifiedCheckpointPin(S,digest,writer,keys,x),base=pin(raw),fails=f=>{try{f();return false}catch(_){return true}};
+ let propCalls=0,propsData={a:"old",b:""},prop={getProperties:()=>{propCalls++;return {...propsData};}},propKeys=["a","b","missing"],propPin=v6WorkspaceControlValues(prop,propKeys);
+ ok("one fresh property snapshot pins all controls including absent and empty",propCalls===1&&C(propPin)===C(["old","",null]));
+ ok("one fresh snapshot per live check",v6WorkspaceControlsCurrent(prop,propKeys,propPin)&&propCalls===2);
+ propsData.missing="";ok("new empty property differs from absent",!v6WorkspaceControlsCurrent(prop,propKeys,propPin)&&propCalls===3);
+ delete propsData.missing;propsData.a="revoked";ok("changed control detected without cached authorization",!v6WorkspaceControlsCurrent(prop,propKeys,propPin)&&propCalls===4);
+ ok("proof lease ages from start not completion",v6UnifiedProofFresh(1000,110000,121000)&&!v6UnifiedProofFresh(1000,110000,121001)&&!v6UnifiedProofFresh(1000,999,1000)&&!v6UnifiedProofFresh(1000,110000,109999));
  const paused=[JSON.stringify({...cfg,revision:5,enabled:false,scheduleApproved:false}),JSON.stringify(roster({...rb,triggerId:null})),"token2",raw[3]];
  const resumed=[JSON.stringify({...cfg,revision:6}),JSON.stringify(roster({...rb,triggerId:"t2"})),"token3",raw[3]];
  ok("same scope pause and new exact clock preserve checkpoint identity",pin(paused)===base&&pin(resumed)===base);
@@ -801,11 +818,11 @@ function testV6UnifiedCheckpointAndAuthorBatch(S){
  * No code here mints or installs grants/triggers or resumes legacy jobs.
  */
 function novelV6UnifiedWorkspaceRuntimeStep_(observer){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT","NOVEL_V6_WORKSPACE_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING"],raw=keys.map(k=>p.getProperty(k)),cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),release=JSON.parse(raw[6]||"null"),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false});
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT","NOVEL_V6_WORKSPACE_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING"],raw=v6WorkspaceControlValues(p,keys),cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),release=JSON.parse(raw[6]||"null"),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false});
  if(!v6WorkspaceObserverContractPresent(observer)||!cfg||!inv||!readGrant||!grant||!release||novelV5ActiveBudget_)return out("UNIFIED_RUNTIME_OBSERVER_REQUIRED");
  const C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),root=readGrant.workspaceRoot,t=cfg.bindings?.transfer,z=cfg.bindings?.placement,g=cfg.bindings?.git;
  if(!root||!t||!z||!g||![t.maxBytes,z.maxBytes,g.maxBytes].every(x=>Number.isSafeInteger(x)&&x>0))return out("UNIFIED_RUNTIME_BINDINGS_REQUIRED");
- const pin=v6UnifiedCheckpointPin(S,digest,writer,keys,raw),controlCurrent=()=>observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]),runtime={mode:"UNIFIED_WORKSPACE_V1",writerId:writer,binding:release.binding,policyPin:release.policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:controlCurrent};
+ const pin=v6UnifiedCheckpointPin(S,digest,writer,keys,raw),controlCurrent=()=>observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw),runtime={mode:"UNIFIED_WORKSPACE_V1",writerId:writer,binding:release.binding,policyPin:release.policyPin,workspaceRoot:root,readGrant,privateFolderIds:[t.folderId,t.journalFolderId,inv.folderId],current:controlCurrent};
  if(!v6WorkspaceContextMode(cfg,writer,runtime)||!v6WorkspaceQueueReadGrant(S,digest,writer,{binding:release.binding,workspaceRoot:root},readGrant)||!v6WorkspaceDispatchScopeGrant(S,{digest,scopeCurrent:x=>controlCurrent()&&x.writerId===writer},{binding:release.binding,policyPin:release.policyPin,workspaceRoot:root},grant)||release.scopeSeal!==grant.seal||release.workspaceRootId!==root.writeRootId)return out("UNIFIED_RUNTIME_SCOPE_REQUIRED");
  const retry="NOVEL_V6_UNIFIED_RUNTIME_RETRY",budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty(retry),v=>p.setProperty(retry,String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
  runtime.budget=budget;
@@ -821,7 +838,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  // Independently verify every gate and live writer state before claiming
  // any work. Child mutations recheck the same release independently.
  const probe={writerId:writer,binding:b.binding,policyPin:b.policyPin,scopeSeal:grant.seal};
- let verifiedAt=null,proofStartedAt=null,probeAuthority=null;runtime.releaseLeaseCurrent=()=>verifiedAt!==null&&controlCurrent()&&claimCurrent()&&Date.now()>=verifiedAt&&Date.now()-verifiedAt<=120000;
+ let verifiedAt=null,proofStartedAt=null,probeAuthority=null;runtime.releaseLeaseCurrent=()=>verifiedAt!==null&&controlCurrent()&&claimCurrent()&&v6UnifiedProofFresh(proofStartedAt,verifiedAt,Date.now());
  runtime.releaseForFolder=isHeld=>measure("MUTATION_FOLDER",()=>runtime.releaseLeaseCurrent()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe));
  runtime.releaseForReading=isHeld=>measure("MUTATION_READING",()=>runtime.current()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe)&&runtime.current());
  runtime.current=runtime.releaseLeaseCurrent;
@@ -854,7 +871,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   let approved=false;
   try{approved=measure("RELEASE_PROBE",()=>atomic(()=>{proofStartedAt=Date.now();probeAuthority=authority();return v6WorkspaceAuthorReleaseCurrent(S,probeAuthority,probe);}));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
-  verifiedAt=Date.now();runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
+  verifiedAt=Date.now();if(!v6UnifiedProofFresh(proofStartedAt,verifiedAt,verifiedAt))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
   if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep,independentMaintenance:true})});
   if(lane==="ADMISSION")return measure("ADMISSION",()=>dispatchPreview(false));
   if(lane==="DISCOVERY")return metaStep("USER");
