@@ -244,10 +244,10 @@ function createV6WorkspaceAcceptance(io){
   if(s.completed.some((x,i)=>x.stage!==i||x.kind!==expectedKinds[i]||!H(x.proof)))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
   const o=observe(),now=snapshot(o);
   if(!same(now,s.expect)||s.completed.at(-1).proof!==hash(now)||o.row?.pending||o.row?.prepared||!o.row||o.g.state!=="PRESENT")return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
-  const last=o.row.lastExchange;
-  if(last?.kind!=="EXCHANGE_READBACK"||last.direction!=="D2G"||last.action!=="D2G_UPDATE_CANDIDATE"||!H(last.nativeEvidenceSha256)||!io.receipt(last))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
   let evidence;
   if(rich){
+   const last=o.row.lastExchange;
+   if(last?.kind!=="EXCHANGE_READBACK"||last.direction!=="D2G"||last.action!=="D2G_UPDATE_CANDIDATE"||!H(last.nativeEvidenceSha256)||!io.receipt(last))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
    const create=s.creationReceipt,update=s.completed[1]?.receipt,final=s.completed[4]?.receipt,actor=s.completed[3];
    if(create?.key!==io.initial.createKey||create?.creationProof?.createdObjectId!==io.documentId||update?.action!=="G2D_UPDATE_CANDIDATE"||!same(final,last)||![create,update,final].every(r=>r&&io.receipt(r))||!H(actor.nativeEvidenceSha256)||!H(actor.targetStructureSha256)||now.d.contentSha256!==now.g.contentSha256)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
    evidence=[create,update,final,actor.nativeEvidenceSha256,actor.targetStructureSha256];
@@ -256,10 +256,12 @@ function createV6WorkspaceAcceptance(io){
    if(r?.kind!=="CONFLICT_PRESERVED"||r.key!==o.row.lastConflict||!same(r.drive,now.d)||!same(r.git,now.g)||!H(r.nativeEvidenceSha256)||!io.receipt(r)||now.d.contentSha256===now.g.contentSha256)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
    const v=io.verifyConflict(r.key,o.d,o.g);
    if(v?.verified!==true||v.key!==r.key||v.driveSha256!==now.d.contentSha256||v.gitSha256!==now.g.contentSha256)return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
-   evidence=[last,r,v];
+   // Conflict settlement deliberately replaces the lastExchange field.
+   // Do not invent a historical receipt from the final conflict row.
+   evidence=[r,v];
   }
   if(!same(snapshot(observe()),now)||!same(io.readState(),s)||!io.valid())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
-  return out(want,{sameDocument:true,stage:s.stage,total:phases.length,terminalSnapshotSha256:hash(now),receiptEvidenceSha256:hash(evidence),historicalPhaseProofsComplete:rich,liveW4Passed:false});
+  return out(want,{sameDocument:true,stage:s.stage,total:phases.length,terminalSnapshotSha256:hash(now),receiptEvidenceSha256:hash(evidence),historicalPhaseProofsComplete:false,liveW4Passed:false});
  }
  return {step,review};
 }
