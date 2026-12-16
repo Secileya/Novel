@@ -537,6 +537,46 @@ async function observeW4Artifact(scope,kind,io){
  const body={schema:1,kind:"WORKSPACE_OWNER_W4_TRANSPORT_COMPONENT_V1",scopeSeal:scope.seal,source:proof,startedAt:start,sentAt:sent,receivedAt:now,finishedAt:end,observation,gatePassed:false,releaseAuthorized:false};
  return {status:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",...body,seal:digest(C(body))};
 }
+
+// A transport-set reconciliation, not an attestation or W4 gate. Seals
+// are content commitments, not signatures. Never accept imported JSON as
+// proof of an authenticated execution or of unchanged historical artifacts.
+function reconcileW4ArtifactComponents(scope,records){
+ w4ArtifactScope(scope);
+ const kinds=Object.keys(W4_ARTIFACT_TERMINALS),time=x=>Number.isSafeInteger(x)&&x>=0,g=scope.executable,source={versionNumber:g.versionNumber,codeSha256:g.codeSha256,fileSetSha256:g.fileSetSha256},seen=new Set(),challenges=new Set(),components=[];
+ if(!Array.isArray(records)||records.length>scope.scenarios.length)throw Error("OBSERVER_W4_ARTIFACT_SET");
+ let previousEnd=null;
+ for(const r of records){
+  const {status,seal,...body}=r||{},o=body.observation,k=o?.scenario;
+  if(status!=="OWNER_W4_ARTIFACT_COMPONENT_OBSERVED"||C(Object.keys(body).sort())!==C(["schema","kind","scopeSeal","source","startedAt","sentAt","receivedAt","finishedAt","observation","gatePassed","releaseAuthorized"].sort())||body.schema!==1||body.kind!=="WORKSPACE_OWNER_W4_TRANSPORT_COMPONENT_V1"||body.scopeSeal!==scope.seal||C(body.source)!==C(source)||body.gatePassed!==false||body.releaseAuthorized!==false||!sha256(seal)||digest(C(body))!==seal||![body.startedAt,body.sentAt,body.receivedAt,body.finishedAt].every(time)||body.startedAt>body.sentAt||body.sentAt>body.receivedAt||body.receivedAt>body.finishedAt||body.finishedAt-body.startedAt>120000||previousEnd!==null&&body.startedAt<previousEnd||seen.has(k)||challenges.has(o?.challenge))throw Error("OBSERVER_W4_ARTIFACT_SET");
+  validateW4Artifact(scope,k,o.challenge,{status:"WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT",scenario:k,gatePassed:false,liveW4Passed:false,releaseAuthorized:false,sourceWrites:0,observation:o},body.sentAt,body.receivedAt);
+  seen.add(k);challenges.add(o.challenge);previousEnd=body.finishedAt;
+  components.push({scenario:k,transportSeal:seal,observationSeal:o.seal,componentSeal:o.component.seal});
+ }
+ const missing=kinds.filter(k=>!seen.has(k)),missingRequested=scope.scenarios.filter(k=>!seen.has(k)),body={schema:1,kind:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",scopeSeal:scope.seal,source,components,missingImplementedScenarios:missing,missingRequestedScenarios:missingRequested,implementedCoverageComplete:missing.length===0,receiptIntegrityOnly:true,historyVerified:false,atomicSnapshotVerified:false,gatePassed:false,liveW4Passed:false,releaseAuthorized:false};
+ return {status:"OWNER_W4_ARTIFACT_SET_RECONCILED_NOT_AUTHORIZED",...body,seal:digest(C(body))};
+}
+// Sequential readback from the actual fixed executable; a later failure
+// must not destroy already observed receipts or fabricate a complete set.
+async function collectW4ArtifactComponents(scope,io){
+ w4ArtifactScope(scope);
+ const pin=C(scope),current=()=>io.current()===true&&C(scope)===pin;
+ if(typeof io.record!=="function"||!current())throw Error("OBSERVER_W4_ARTIFACT_SCOPE");
+ const records=[];
+ for(const k of scope.scenarios){
+  if(!current())throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+  const r=await observeW4Artifact(scope,k,{...io,current});
+  if(!current())throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+  // Pass a copy; the local receipt writer cannot modify the in-memory set.
+  await io.record(k,JSON.parse(C(r)));
+  if(!current())throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+  records.push(r);
+ }
+ const result=reconcileW4ArtifactComponents(scope,records);
+ if(result.missingRequestedScenarios.length||!current())throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
+ return result;
+}
+
 async function w4ArtifactTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}};
  const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages});");
@@ -563,10 +603,23 @@ async function w4ArtifactTests(){
  }};
  const run=(kind="LITERAL",s=scope)=>{gets=0;now=1000;live=true;return observeW4Artifact(s,kind,io);};
  ok("exact GAS and Node artifact kind agreement",C(kinds)===C(core.kinds()));
- for(const k of kinds){const r=await run(k);ok("actual GAS probe core pinned readback "+k,gets===6&&r.observation.scenario===k&&r.gatePassed===false&&r.releaseAuthorized===false);}
+ const records=[];for(const k of kinds){const r=await run(k);records.push(r);ok("actual GAS probe core pinned readback "+k,gets===6&&r.observation.scenario===k&&r.gatePassed===false&&r.releaseAuthorized===false);}
  for(const m of ["writer","principal","challenge","terminal","tamper","extra","revoke","expired","changed","lost","unfinished"]){mode=m;const n=posts;ok("W4 probe denies "+m,await fail(run)&&posts===n+1);}
  mode="public";let n=posts;ok("public deployment denied before POST",await fail(run)&&posts===n);mode="";
  ok("unknown kind and tampered scope denied before POST",await fail(()=>run("WHEEL_AUTHOR"))&&await fail(()=>run("LITERAL",{...scope,cursorSha256:P}))&&posts===n);
+
+ const set=reconcileW4ArtifactComponents(scope,records);
+ ok("all sixteen implemented components reconciled, no history or W4 gate",set.implementedCoverageComplete&&set.components.length===16&&set.historyVerified===false&&set.atomicSnapshotVerified===false&&set.gatePassed===false&&set.receiptIntegrityOnly===true);
+ const partial=reconcileW4ArtifactComponents(scope,records.slice(0,-1));ok("missing component explicitly reported",!partial.implementedCoverageComplete&&C(partial.missingRequestedScenarios)===C(["WHEEL_FOLDER"]));
+ const rejects=f=>{try{f();return false}catch(_){return true}},reseal=(r,patch)=>{const {status,seal,...body}=r,b={...body,...patch};return {status,...b,seal:digest(C(b))};};
+ ok("duplicate or tampered transport receipts rejected",rejects(()=>reconcileW4ArtifactComponents(scope,[records[0],records[0]]))&&rejects(()=>reconcileW4ArtifactComponents(scope,[{...records[0],finishedAt:1001}])));
+ ok("foreign scope, source drift, and overlapping observation rejected even if re-sealed",rejects(()=>reconcileW4ArtifactComponents(scope,[reseal(records[0],{scopeSeal:P})]))&&rejects(()=>reconcileW4ArtifactComponents(scope,[reseal(records[0],{source:{...records[0].source,versionNumber:4}})]))&&rejects(()=>reconcileW4ArtifactComponents(scope,[reseal(records[0],{finishedAt:1001}),records[1]])));
+ const [r0,r1]=records,{seal:old,...ob}=r1.observation,ob2={...ob,challenge:r0.observation.challenge},replayed=reseal(r1,{observation:{...ob2,seal:digest(C(ob2))}});
+ ok("challenge replay across distinct scenarios rejected",rejects(()=>reconcileW4ArtifactComponents(scope,[r0,replayed])));
+ const recorded=[];gets=0;now=1000;live=true;const batch=await collectW4ArtifactComponents(scope,{...io,record:(k,r)=>{recorded.push(k);r.observation=null;}});
+ ok("live batch runs exact scopes and emits private copies",C(recorded)===C(kinds)&&batch.implementedCoverageComplete&&batch.gatePassed===false);
+ gets=0;now=1000;live=true;let saved=0;const before=posts;ok("batch stops on failure without retry or fabricated completion",await fail(()=>collectW4ArtifactComponents(scope,{...io,record:()=>{saved++;mode="lost";}}))&&saved===1&&posts===before+2);mode="";
+
  return out;
 }
 
@@ -1294,10 +1347,17 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--collect-w4-artifacts"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w4-artifacts")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
+  fs.mkdirSync(dest,{mode:0o700});
+  const result=await collectW4ArtifactComponents(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  exclusiveRemoteFile(path.join(dest,"reconciled.json"),result);console.log(JSON.stringify({status:result.status,components:result.components.length,implementedCoverageComplete:result.implementedCoverageComplete,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--observe-w4-artifact"){
   if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-w4-artifact")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
