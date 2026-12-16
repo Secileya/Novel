@@ -395,7 +395,7 @@ function createRemoteInterlock(root,scriptId){
    if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
   },
   reserveReview(scopeSeal,kind,startedAt){
-   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY","W4_QUEUE_HISTORY_REVIEW"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
+   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY","W4_QUEUE_HISTORY_REVIEW","LEGACY_INDEX_LOCATOR"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
    const row={schema:1,kind:"WORKSPACE_OWNER_READ_REVIEW_INTERLOCK_V1",operation:"OWNER_READ_REVIEW",reviewKind:kind,scopeSeal,writerId:scriptId,startedAt,status:"PENDING",releaseAuthorized:false};
    try{own=exclusiveRemoteFile(file,row);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
@@ -410,7 +410,7 @@ function createRemoteInterlock(root,scriptId){
    // no scripts.run was ambiguous. Do not clear on cancellation, crash,
    // uncertain RPC, missing receipt, or an altered latch.
    if(kind==="PREACTIVATION"&&result.rpcUncertain!==false||kind==="ROSTER"&&result.holds?.some(x=>["CURRENT_PRINCIPAL_OBSERVATION_REQUIRED","CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"].includes(x.reason)))return false;
-   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",LEGACY_COVERAGE:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",W4_QUEUE_HISTORY:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",W4_QUEUE_HISTORY_REVIEW:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_REVIEW_V1"}[kind];
+   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",LEGACY_COVERAGE:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",W4_QUEUE_HISTORY:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",W4_QUEUE_HISTORY_REVIEW:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_REVIEW_V1",LEGACY_INDEX_LOCATOR:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_REVIEW_V1"}[kind];
    if((kind==="PRINCIPAL"||kind==="W4_ARTIFACT"?result.status:result.kind)!==expected)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
    fs.unlinkSync(file);own=null;
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
@@ -839,8 +839,8 @@ async function w4ArtifactTests(){
 async function observePrivateDriveObject(spec,io,policy=null){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),pin=C(spec),D=b=>crypto.createHash("sha256").update(b).digest("hex");
  const policyPin=C(policy),current=()=>io.current()===true&&C(spec)===pin&&C(policy)===policyPin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
- const raw=policy?.kind==="RAW",index=policy?.kind==="REVISION_INDEX",revision=policy?.revision??null,version=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v),mime=v=>typeof v==="string"&&v.length>0&&v.length<=255;
- if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!index&&!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current()||policy!==null&&(!raw&&!index||!version(spec.version)||!mime(spec.mime)||raw&&(spec.mime.startsWith("application/vnd.google-apps.")||!Number.isSafeInteger(spec.bytes)||spec.bytes<0||spec.bytes>20*1024*1024)||index&&["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(spec.mime)))throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
+ const raw=policy?.kind==="RAW",index=policy?.kind==="REVISION_INDEX",metadata=policy?.kind==="METADATA",revision=policy?.revision??null,version=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v),mime=v=>typeof v==="string"&&v.length>0&&v.length<=255;
+ if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!index&&!metadata&&!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current()||policy!==null&&(!raw&&!index&&!metadata||!version(spec.version)||!mime(spec.mime)||raw&&(spec.mime.startsWith("application/vnd.google-apps.")||!Number.isSafeInteger(spec.bytes)||spec.bytes<0||spec.bytes>20*1024*1024)||(index||metadata)&&["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(spec.mime)))throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
  if(revision!==null&&(!index||spec.mime.startsWith("application/vnd.google-apps.")||!id(revision.id)||!H(revision.sha256)||!Number.isSafeInteger(revision.bytes)||revision.bytes<0||revision.bytes>20*1024*1024))throw Error("OBSERVER_REVISION_CONTENT_SCOPE");
  const token=io.token();if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_PRIVATE_OBJECT_TOKEN");
  const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)"+(policy?",sha256Checksum,headRevisionId,appProperties":"");
@@ -876,7 +876,7 @@ async function observePrivateDriveObject(spec,io,policy=null){
  const exact=m=>{
   if(m?.id!==spec.id||!own(m)||C(m.parents)!==C([spec.parentId])||!version(m.version)||m.capabilities?.canDownload!==true)return false;
   if(policy&&(m.version!==spec.version||m.mimeType!==spec.mime))return false;
-  if(index)return true;
+  if(index||metadata)return true;
   if(typeof m.size!=="string"||!/^(0|[1-9]\d{0,7})$/.test(m.size)||Number(m.size)>20*1024*1024)return false;
   return raw?Number(m.size)===spec.bytes&&(!m.sha256Checksum||m.sha256Checksum===spec.bytesSha256):["application/json","text/plain"].includes(m.mimeType)&&Number(m.size)>0;
  };
@@ -912,7 +912,7 @@ async function observePrivateDriveObject(spec,io,policy=null){
    if(bytes.length!==revision.bytes||D(bytes)!==revision.sha256||row.md5Checksum&&crypto.createHash("md5").update(bytes).digest("hex")!==row.md5Checksum||C(await get())!==C(row))throw Error("OBSERVER_REVISION_BYTES_CHANGED");
   }
   if(!revisionRows.length||C(await revisions())!==C(revisionRows)||a.headRevisionId&&!revisionRows.some(r=>r.id===a.headRevisionId))throw Error("OBSERVER_REVISION_INDEX_CHANGED");
- }else if(!policy?.metadataOnly){
+ }else if(!metadata&&!policy?.metadataOnly){
   bytes=await call(spec.id,"",{alt:"media",supportsAllDrives:"true"},Number(a.size),true);
   if(bytes.length!==Number(a.size)||D(bytes)!==spec.bytesSha256)throw Error("OBSERVER_PRIVATE_OBJECT_BYTES");
  }
@@ -1112,8 +1112,18 @@ async function legacyRawRevisionTests(){
   ok("incomplete journal preserved and never replayed",interrupted.incompleteBatches.length===1&&interrupted.processedBatches.length===0&&interrupted.holds.includes("LEGACY_BATCH_JOURNAL_INCOMPLETE")&&fs.existsSync(file));
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 
-
-
+ const locBody={schema:1,kind:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1",ownerApproved:true,registry:planRegistry,anchor:planAnchor},locPlan=seal(locBody),locDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-locator-"));
+ try{
+  reset();stateMeta=sourceReads=0;reviewMode="";
+  const loc=await runLegacyIndexLocatorPlan(locPlan,locDir,rio,1);
+  ok("actual checkpoint census derives exact native and binary index task scopes without original content or revision reads",loc.known===2&&loc.locatedIndexTasks===2&&loc.batchPlan.observations.length===2&&loc.completedBatches===1&&loc.sourceContentsRead===false&&downloads===0&&lists===0&&loc.gatePassed===false&&legacyPreservationBatchPlan(loc.batchPlan).length===1);
+  reset();stateMeta=sourceReads=0;const resumed=await runLegacyIndexLocatorPlan(locPlan,locDir,rio,1);
+  ok("completed locator private receipt reopens without rescanning originals",resumed.processedBatches.length===0&&resumed.locatedIndexTasks===2&&sourceReads===0&&C(resumed.batchPlan)===C(loc.batchPlan));
+  const p=path.join(locDir,"LOCATOR_0000.json"),raw=fs.readFileSync(p,"utf8");fs.writeFileSync(p,raw.replace("original","foreign"));
+  ok("tampered locator receipt refuses resume",await fail(()=>runLegacyIndexLocatorPlan(locPlan,locDir,rio,1,true)));fs.writeFileSync(p,raw);
+  const fresh=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-locator-hold-"));
+  try{mode="late-version";reset();stateMeta=sourceReads=0;const held=await runLegacyIndexLocatorPlan(locPlan,fresh,rio,1);ok("metadata drift remains explicit hold and other source still receives exact index task",held.locatedIndexTasks===1&&held.unlocated.some(x=>x.sourceId==="original")&&held.batchPlan.observations[0].source.id==="native");}finally{mode="";fs.rmSync(fresh,{recursive:true,force:true});}
+ }finally{fs.rmSync(locDir,{recursive:true,force:true});}
 
  return out;
 }
@@ -1744,6 +1754,74 @@ async function runLegacyBatchPlan(plan,dir,io,limit=1,observeOnly=false){
  return {...result,seal:digest(C(result))};
 }
 
+// Exact checkpoint source IDs, not names, are the locator authority.
+ // Metadata-only discovery prepares the existing read-only revision-index
+ // tasks. A backup pair or retained revision needs independent provenance;
+ // never guess a backup or upgrade metadata into content preservation.
+function legacyIndexLocatorPlan(plan){
+ const {seal,...b}=plan||{},r=b.registry,a=b.anchor;
+ if(Object.keys(b).sort().join(",")!=="anchor,kind,ownerApproved,registry,schema"||b.schema!==1||b.kind!=="WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1"||b.ownerApproved!==true||!sha256(seal)||digest(C(b))!==seal||!id(r?.writerId))throw Error("OBSERVER_LEGACY_LOCATOR_SCOPE");
+ validateLegacyPreservationReview(a,r);if(a.observations.length)throw Error("OBSERVER_LEGACY_LOCATOR_SCOPE");return plan;
+}
+async function locateLegacyIndexSource(plan,census,row,io){
+ const anchor=plan.anchor,writer=anchor.writerId,pin=legacyCensusDigest(census),start=io.now(),token=io.token(),scope=legacyCensusMatches(census,row.id);
+ if(scope.length!==1||C(scope[0])!==C(row)||!id(row.id)||!token||io.current()!==true)throw Error("OBSERVER_LEGACY_LOCATOR_SOURCE");
+ const current=()=>io.current()===true&&io.token()===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const check=()=>{if(!current())throw Error("OBSERVER_LEGACY_LOCATOR_REVOKED");};
+ const u=new URL("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(row.id));u.searchParams.set("fields","id,mimeType,version,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)");u.searchParams.set("supportsAllDrives","true");
+ const hold=reason=>({sourceId:row.id,status:"HOLD",reason,recordedVersions:row.recordedVersions.slice(),gatePassed:false,releaseAuthorized:false});
+ let m;
+ try{check();m=await remoteRead(u.toString(),token,io.fetch,262144);check();}catch(e){check();if(/HTTP_429|HTTP_403|HTTP_5[0-9][0-9]/.test(String(e.message)))throw Error("OBSERVER_LEGACY_LOCATOR_PROVIDER_STOP");return hold("SOURCE_METADATA_UNAVAILABLE");}
+ if(m?.id!==row.id||m.ownedByMe!==true||m.shared!==false||m.trashed!==false||m.driveId||!Array.isArray(m.parents)||m.parents.length!==1||!id(m.parents[0])||m.parents[0]===row.id||typeof m.version!=="string"||!/^\d{1,40}$/.test(m.version)||typeof m.mimeType!=="string"||!m.mimeType||m.mimeType.length>255)return hold("SOURCE_PRIVATE_IDENTITY_REVIEW");
+ if(["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(m.mimeType)||m.capabilities?.canDownload!==true)return hold("SOURCE_REPRESENTATION_REVIEW");
+ const spec={id:row.id,parentId:m.parents[0],version:m.version,mime:m.mimeType};
+ let actual;
+ try{actual=await observePrivateDriveObject(spec,{...io,current},{kind:"METADATA"});check();}catch(e){check();return hold("SOURCE_METADATA_OR_ANCESTRY_CHANGED");}
+ if(actual.bytes!==null||actual.revisionRows!==null||actual.before.id!==row.id||actual.before.version!==spec.version||actual.before.mime!==spec.mime||C(actual.before.parents)!==C([spec.parentId]))throw Error("OBSERVER_LEGACY_LOCATOR_READBACK");
+ const b={schema:1,kind:"WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1",ownerApproved:true,writerId:writer,censusSha256:pin,source:spec},task={...b,seal:digest(C(b))};
+ return {sourceId:row.id,status:"INDEX_TASK_LOCATED",task,metadataSha256:digest(C(actual.before)),ancestrySha256:actual.ancestrySha256,recordedVersions:row.recordedVersions.slice(),lineageReview:row.recordedVersions.length!==1||row.recordedVersions[0]!==spec.version,gatePassed:false,releaseAuthorized:false};
+}
+function readLegacyLocatorReceipt(file,plan,census,expected,ordinal){
+ const st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>24*1024*1024||process.platform!=="win32"&&(st.mode&0o077)!==0)throw Error("OBSERVER_LEGACY_LOCATOR_PRIVATE_FILE");
+ const raw=fs.readFileSync(file,"utf8"),v=JSON.parse(raw),{seal,...b}=v||{},keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),pin=legacyCensusDigest(census);
+ if(!keys(b,"schema,kind,planSeal,censusSha256,ordinal,rows,gatePassed,releaseAuthorized")||b.schema!==1||b.kind!=="WORKSPACE_LEGACY_INDEX_LOCATOR_BATCH_V1"||b.planSeal!==plan.seal||b.censusSha256!==pin||b.ordinal!==ordinal||b.gatePassed!==false||b.releaseAuthorized!==false||!sha256(seal)||digest(C(b))!==seal||!Array.isArray(b.rows)||b.rows.length!==expected.length)throw Error("OBSERVER_LEGACY_LOCATOR_RECEIPT");
+ for(const [i,x] of b.rows.entries()){
+  const r=expected[i];if(x?.sourceId!==r.id||C(x.recordedVersions)!==C(r.recordedVersions)||x.gatePassed!==false||x.releaseAuthorized!==false)throw Error("OBSERVER_LEGACY_LOCATOR_ROW");
+  if(x.status==="HOLD"){
+   if(!keys(x,"sourceId,status,reason,recordedVersions,gatePassed,releaseAuthorized")||!["SOURCE_METADATA_UNAVAILABLE","SOURCE_PRIVATE_IDENTITY_REVIEW","SOURCE_REPRESENTATION_REVIEW","SOURCE_METADATA_OR_ANCESTRY_CHANGED"].includes(x.reason))throw Error("OBSERVER_LEGACY_LOCATOR_HOLD");continue;
+  }
+  const t=x.task,{seal:ts,...tb}=t||{},sp=t?.source;
+  if(x.status!=="INDEX_TASK_LOCATED"||!keys(x,"sourceId,status,task,metadataSha256,ancestrySha256,recordedVersions,lineageReview,gatePassed,releaseAuthorized")||!keys(tb,"schema,kind,ownerApproved,writerId,censusSha256,source")||tb.schema!==1||tb.kind!=="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"||tb.ownerApproved!==true||tb.writerId!==plan.anchor.writerId||tb.censusSha256!==pin||!sha256(ts)||digest(C(tb))!==ts||!keys(sp,"id,parentId,version,mime")||sp.id!==r.id||!id(sp.parentId)||sp.parentId===sp.id||typeof sp.version!=="string"||!/^\d{1,40}$/.test(sp.version)||typeof sp.mime!=="string"||!sp.mime||sp.mime.length>255||["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(sp.mime)||![x.metadataSha256,x.ancestrySha256].every(sha256)||x.lineageReview!==(r.recordedVersions.length!==1||r.recordedVersions[0]!==sp.version))throw Error("OBSERVER_LEGACY_LOCATOR_TASK");
+ }
+ const current=()=>{try{const x=fs.lstatSync(file);return x.isFile()&&!x.isSymbolicLink()&&x.nlink===1&&(process.platform==="win32"||(x.mode&0o077)===0)&&fs.readFileSync(file,"utf8")===raw;}catch(_){return false;}};
+ if(!current())throw Error("OBSERVER_LEGACY_LOCATOR_CHANGED");return {receipt:v,current};
+}
+async function runLegacyIndexLocatorPlan(plan,dir,io,limit=1,observeOnly=false){
+ legacyIndexLocatorPlan(plan);const root=legacyBatchDirectory(dir),start=io.now(),token=io.token(),planPin=digest(C(plan)),current=()=>io.current()===true&&io.token()===token&&legacyBatchDirectory(dir)===root&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000,check=()=>{if(!current())throw Error("OBSERVER_LEGACY_LOCATOR_REVOKED");};
+ if(!Number.isSafeInteger(limit)||limit<1||limit>8||!token)throw Error("OBSERVER_LEGACY_LOCATOR_LIMIT");check();
+ const before=await readLegacyBatchAnchor({...plan,observations:[]},{...io,current}),census=before.census,groups=[];
+ for(let i=0;i<census.objects.length;i+=128)groups.push(census.objects.slice(i,i+128));
+ const names=groups.map((_,i)=>"LOCATOR_"+String(i).padStart(4,"0")+".json"),done=new Map(),processed=[];
+ for(const n of fs.readdirSync(root)){const i=names.indexOf(n);if(i<0)throw Error("OBSERVER_LEGACY_LOCATOR_UNKNOWN_ENTRY");done.set(i,readLegacyLocatorReceipt(path.join(root,n),plan,census,groups[i],i));}
+ for(let i=0;i<groups.length;i++){
+  check();if(done.has(i)||observeOnly||processed.length>=limit)continue;
+  const rows=[];for(const row of groups[i]){check();rows.push(await locateLegacyIndexSource(plan,census,row,{...io,current}));}
+  check();const b={schema:1,kind:"WORKSPACE_LEGACY_INDEX_LOCATOR_BATCH_V1",planSeal:plan.seal,censusSha256:legacyCensusDigest(census),ordinal:i,rows,gatePassed:false,releaseAuthorized:false},file=path.join(root,names[i]);exclusiveRemoteFile(file,{...b,seal:digest(C(b))});
+  if(process.platform!=="win32"){const fd=fs.openSync(root,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+  done.set(i,readLegacyLocatorReceipt(file,plan,census,groups[i],i));processed.push(i);
+ }
+ const after=await readLegacyBatchAnchor({...plan,observations:[]},{...io,current});check();
+ if(planPin!==digest(C(plan))||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes))||[...done.values()].some(x=>!x.current())||C(fs.readdirSync(root).sort())!==C([...done.keys()].map(i=>names[i]).sort()))throw Error("OBSERVER_LEGACY_LOCATOR_CHANGED");
+ const rows=[...done.keys()].sort((a,b)=>a-b).flatMap(i=>done.get(i).receipt.rows),eligible=rows.filter(x=>x.status==="INDEX_TASK_LOCATED"),unlocated=rows.filter(x=>x.status==="HOLD").map(x=>({sourceId:x.sourceId,reason:x.reason})),missing=groups.flatMap((g,i)=>done.has(i)?[]:g.map(x=>x.id)),lineage=eligible.filter(x=>x.lineageReview).map(x=>x.sourceId);
+ // Reuse the existing bounded preservation runner. This is an explicit
+ // owner-approved read-only task plan, not source-publication permission.
+ const body={schema:1,kind:"WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1",ownerApproved:true,registry:plan.registry,anchor:plan.anchor,observations:eligible.map(x=>x.task)},batchPlan=eligible.length&&eligible.length<=32768?{...body,seal:digest(C(body))}:null;
+ if(batchPlan)legacyPreservationBatchPlan(batchPlan);
+ const holds=["LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_RAW_BACKUP_AND_RETAINED_REVISION_WITNESS_REQUIRED"];if(unlocated.length)holds.push("LEGACY_LOCATOR_SOURCE_REVIEW");if(missing.length)holds.push("LEGACY_LOCATOR_BATCHES_PENDING");if(lineage.length)holds.push("LEGACY_RECORDED_VERSION_LINEAGE_REVIEW");if(eligible.length>32768)holds.push("LEGACY_LOCATOR_PLAN_CAPACITY_REVIEW");if(census.holds.length)holds.push("LEGACY_CENSUS_UNRESOLVED");
+ const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_REVIEW_V1",scopeSeal:plan.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,stateSha256:census.stateSha256,censusSha256:legacyCensusDigest(census),known:census.objects.length,plannedBatches:groups.length,completedBatches:done.size,processedBatches:processed,locatedIndexTasks:eligible.length,unlocated,missingSourceIds:missing,lineageReviewSourceIds:lineage,batchPlan,holds,startedAt:start,observedAt:io.now(),checkpointStable:true,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...result,seal:digest(C(result))};
+}
+
 // One owner-approved migration review, with actual provider reads and
 // exclusive per-component receipts. Never turn a persisted receipt into
 // authority: all observations here are partial and are deliberately kept
@@ -2265,7 +2343,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -2344,6 +2422,14 @@ if(require.main===module)(async()=>{
   const lease=ownerReviewLease(scope.seal,"PRINCIPAL",scope.executable.scriptId,()=>fs.readFileSync(p,"utf8")===raw);
   const result=await observePrincipal(scope,{current:lease.current,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--locate-legacy-index-tasks"||mode==="--reconcile-legacy-index-tasks"){
+  if(!scopePath||!outPath||extra.length<2||extra.length>3||extra[1]!=="--owner-confirms-read-only-legacy-index-locator")throw Error("OBSERVER_LEGACY_LOCATOR_USAGE");
+  const p=privatePath(scopePath,true),raw=fs.readFileSync(p,"utf8"),plan=legacyIndexLocatorPlan(JSON.parse(raw)),dest=privatePath(extra[0],false),root=legacyBatchDirectory(outPath),limit=extra.length===3?Number(extra[2]):1;
+  if(dest===root||dest.startsWith(root+path.sep)||fs.existsSync(dest))throw Error("OBSERVER_LEGACY_LOCATOR_OUTPUT");
+  const lease=ownerReviewLease(plan.seal,"LEGACY_INDEX_LOCATOR",plan.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await runLegacyIndexLocatorPlan(plan,root,{now:()=>Date.now(),current:lease.current,token:()=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+plan.anchor.driveSlot],fetch},limit,mode==="--reconcile-legacy-index-tasks");
+  exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,known:result.known,locatedIndexTasks:result.locatedIndexTasks,completedBatches:result.completedBatches,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-legacy-batches"||mode==="--reconcile-legacy-batches"){
   if(!scopePath||!outPath||extra.length<2||extra.length>3||extra[1]!=="--owner-confirms-read-only-legacy-batches")throw Error("OBSERVER_LEGACY_BATCH_USAGE");
