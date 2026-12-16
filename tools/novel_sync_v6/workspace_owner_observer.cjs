@@ -501,7 +501,7 @@ async function observePrivateDriveObject(spec,io,policy=null){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),pin=C(spec),D=b=>crypto.createHash("sha256").update(b).digest("hex");
  const policyPin=C(policy),current=()=>io.current()===true&&C(spec)===pin&&C(policy)===policyPin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const raw=policy?.kind==="RAW",index=policy?.kind==="REVISION_INDEX",version=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v),mime=v=>typeof v==="string"&&v.length>0&&v.length<=255;
- if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!index&&!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current()||policy!==null&&(!raw&&!index||!version(spec.version)||!mime(spec.mime)||raw&&(spec.mime.startsWith("application/vnd.google-apps.")||!Number.isSafeInteger(spec.bytes)||spec.bytes<0||spec.bytes>20*1024*1024)||index&&!(spec.mime.startsWith("application/vnd.google-apps.")||H(spec.bytesSha256))))throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
+ if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!index&&!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current()||policy!==null&&(!raw&&!index||!version(spec.version)||!mime(spec.mime)||raw&&(spec.mime.startsWith("application/vnd.google-apps.")||!Number.isSafeInteger(spec.bytes)||spec.bytes<0||spec.bytes>20*1024*1024)||index&&["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(spec.mime)))throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
  const token=io.token();if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_PRIVATE_OBJECT_TOKEN");
  const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)"+(policy?",sha256Checksum,headRevisionId":"");
  async function call(k,suffix,q,max,raw=false){
@@ -590,22 +590,22 @@ async function observeLegacyRawPair(scope,census,io){
  const ss={id:w.sourceId,parentId:w.sourceParentId,version:w.sourceVersion,mime:w.mime,bytes:w.bytes,bytesSha256:w.sha256},bs={...ss,id:w.backupId,parentId:w.backupParentId,version:w.backupVersion};
  const token=io.token();if(typeof token!=="string"||!token)throw Error("OBSERVER_RAW_PAIR_TOKEN");
  const transport={...io,current:()=>current()&&io.token()===token};
- const [a,b]=await Promise.all([observePrivateDriveObject(ss,transport,{kind:"RAW"}),observePrivateDriveObject(bs,transport,{kind:"RAW"})]);
+ const a=await observePrivateDriveObject(ss,transport,{kind:"RAW"}),b=await observePrivateDriveObject(bs,transport,{kind:"RAW"});
  // Recheck BOTH objects after both byte reads, even if the provider
  // doesn't supply sha256Checksum. Metadata-only here is a race fence,
  // never standalone byte verification.
- const [aa,bb]=await Promise.all([observePrivateDriveObject(ss,transport,{kind:"RAW",metadataOnly:true}),observePrivateDriveObject(bs,transport,{kind:"RAW",metadataOnly:true})]);
+ const aa=await observePrivateDriveObject(ss,transport,{kind:"RAW",metadataOnly:true}),bb=await observePrivateDriveObject(bs,transport,{kind:"RAW",metadataOnly:true});
  const stable=(x,y)=>C(x.after)===C(y.before)&&x.ancestrySha256===y.ancestrySha256&&C(x.parent)===C(y.parent);
  if(!stable(a,aa)||!stable(b,bb)||!transport.current())throw Error("OBSERVER_RAW_PAIR_CHANGED");
- const meta=k=>k===w.sourceId?a.before:k===w.backupId?b.before:k===w.backupParentId?b.parent:null,reads=new Set();
- const result=legacyRawCore(S,{current:transport.current,meta,privateOwnerOnly:k=>!!meta(k),readSource:(m,r,l)=>{if(![w.sourceId,w.backupId].includes(m.id)||reads.has(m.id)||r.method!=="DOWNLOAD"||l.maxBytes!==20*1024*1024)throw Error("OBSERVER_RAW_PAIR_READBACK");reads.add(m.id);return m.id===w.sourceId?a.bytes:b.bytes;},digestBytes:x=>crypto.createHash("sha256").update(Buffer.from(x)).digest("hex")},item,w);
- if(result?.status!=="RAW_CURRENT_PAIR_VERIFIED"||reads.size!==2||!transport.current())throw Error("OBSERVER_RAW_PAIR_REVIEW");
+ const pairs=new Map([[w.sourceId,[a.before,aa.after]],[w.backupId,[b.before,bb.after]],[w.backupParentId,[b.parent,bb.parent]]]),counts=new Map(),reads=new Set(),meta=k=>{const pair=pairs.get(k),i=counts.get(k)||0;if(!pair||i>=2)throw Error("OBSERVER_RAW_PAIR_READBACK");counts.set(k,i+1);return pair[i];};
+ const result=legacyRawCore(S,{current:transport.current,meta,privateOwnerOnly:k=>pairs.has(k),readSource:(m,r,l)=>{if(![w.sourceId,w.backupId].includes(m.id)||reads.has(m.id)||r.method!=="DOWNLOAD"||l.maxBytes!==20*1024*1024)throw Error("OBSERVER_RAW_PAIR_READBACK");reads.add(m.id);return m.id===w.sourceId?a.bytes:b.bytes;},digestBytes:x=>crypto.createHash("sha256").update(Buffer.from(x)).digest("hex")},item,w);
+ if(result?.status!=="RAW_CURRENT_PAIR_VERIFIED"||reads.size!==2||[...pairs.keys()].some(k=>counts.get(k)!==2)||!transport.current())throw Error("OBSERVER_RAW_PAIR_REVIEW");
  const evidence={schema:1,kind:"WORKSPACE_LEGACY_RAW_PAIR_COMPONENT_V1",scopeSeal:seal,censusSha256:scope.censusSha256,writerId:scope.writerId,sourceId:w.sourceId,backupId:w.backupId,proof:result,sourceMetadataSha256:digest(C(a.before)),backupMetadataSha256:digest(C(b.before)),startedAt:start,observedAt:io.now(),originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...evidence,seal:digest(C(evidence)),pendingPreservation:"CURRENT_BYTES_ONLY"};
 }
 async function observeLegacyRevisionIndex(scope,census,io){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),{seal,...body}=scope||{},spec=scope?.source;
- if(!scope||Object.keys(body).sort().join(",")!=="censusSha256,kind,ownerApproved,schema,source,writerId"||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"||scope.ownerApproved!==true||!id(scope.writerId)||!H(seal)||digest(C(body))!==seal||!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||scope.censusSha256!==digest(C(census))||!spec||!id(spec.id)||!id(spec.parentId)||typeof spec.version!=="string"||!/^\d{1,40}$/.test(spec.version)||typeof spec.mime!=="string"||!spec.mime||spec.mime.length>255||Object.keys(spec).sort().join(",")!==(spec.mime.startsWith("application/vnd.google-apps.")?"id,mime,parentId,version":"bytesSha256,id,mime,parentId,version")||census.objects.filter(x=>x?.id===spec.id).length!==1)throw Error("OBSERVER_REVISION_SCOPE");
+ if(!scope||Object.keys(body).sort().join(",")!=="censusSha256,kind,ownerApproved,schema,source,writerId"||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"||scope.ownerApproved!==true||!id(scope.writerId)||!H(seal)||digest(C(body))!==seal||!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||scope.censusSha256!==digest(C(census))||!spec||!id(spec.id)||!id(spec.parentId)||typeof spec.version!=="string"||!/^\d{1,40}$/.test(spec.version)||typeof spec.mime!=="string"||!spec.mime||spec.mime.length>255||Object.keys(spec).sort().join(",")!=="id,mime,parentId,version"||census.objects.filter(x=>x?.id===spec.id).length!==1)throw Error("OBSERVER_REVISION_SCOPE");
  const pin=C([scope,census]),current=()=>io.current()===true&&C([scope,census])===pin,start=io.now();
  const x=await observePrivateDriveObject(spec,{...io,current},{kind:"REVISION_INDEX"});
  if(!current()||!Array.isArray(x.revisionRows)||!x.revisionRows.length)throw Error("OBSERVER_REVISION_REVIEW");
@@ -642,7 +642,7 @@ async function legacyRawRevisionTests(){
  mode="";const old=census;census={...census,objects:[{id:"original",recordedVersions:["6","7"]},census.objects[1]]};r=await pair();ok("recorded prior Drive version remains held without any network",r.reason==="HISTORICAL_VERSION_REQUIRED"&&calls===0);census=old;
  r=await revisions();ok("two full paginated native revision index sweeps retain IDs but no history or bytes claim",lists===4&&downloads===0&&r.apiVisibleRevisions===2&&r.revisionRows[1].id==="revB"&&r.originalVersionHistoryVerified===false&&r.gatePassed===false);
  for(const m of ["duplicate","loop","revision-drift"]){mode=m;ok("revision index denies "+m,await fail(revisions));}
- mode="";reset();ok("foreign source not in sealed census denied before network",await fail(()=>observeLegacyRevisionIndex(seal({...index(),source:{...index().source,id:"foreign"},seal:undefined}),census,io))&&calls===0);
+ mode="";reset();const {seal:ignored,...foreign}=index();ok("foreign source not in sealed census denied before network",await fail(()=>observeLegacyRevisionIndex(seal({...foreign,source:{...foreign.source,id:"foreign"}}),census,io))&&calls===0);
  return out;
 }
 
