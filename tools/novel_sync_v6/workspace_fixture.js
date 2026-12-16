@@ -332,7 +332,7 @@ function runV6WorkspaceIsolatedAuthorWheel(S,io){
 // Admission evidence is captured only at the original admission, atomically
 // alongside the author row. Never regenerate it from a later queue/preview.
 function v6WorkspaceW4AdmissionRecord(S,digest,i,q,p){
- const C=S.canonical,hash=x=>digest(C(x)),eq=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),z=q?.lastObservation,v=p?.observation;
+ const C=S.canonical,hash=x=>digest(C(x)),eq=(a,b)=>a===undefined||b===undefined?a===b:C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),z=q?.lastObservation,v=p?.observation;
  if(!i||!q||!p||!z||!v)return null;
  const observation={drive:i.drive,git:i.git,catalogRevision:z.catalogRevision,policyPin:i.policyPin,scope:"PRIVATE_REPRESENTATION_ONLY"};
  const route=i.action==="G2D_UPDATE_CANDIDATE"?"NATIVE_UPDATE_CANDIDATE":"MAIN_GIT_WRITE_CANDIDATE";
@@ -347,7 +347,7 @@ function v6WorkspaceW4AdmissionRecord(S,digest,i,q,p){
 // The current row, prior promoted archives, and all four phase receipts must
 // agree exactly, not merely share a key. This proves journal consistency only.
 function v6WorkspaceW4AuthorHistory(S,io){
- const C=S.canonical,hash=x=>io.digest(C(x)),eq=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),V=x=>typeof x==="string"&&/^\d{1,40}$/.test(x),newer=(a,b)=>V(a)&&V(b)&&(a.length>b.length||a.length===b.length&&a>b),b=io.binding,sp=io.spec,initial=io.initial,p=io.progress,root=io.root;
+ const C=S.canonical,hash=x=>io.digest(C(x)),eq=(a,b)=>a===undefined||b===undefined?a===b:C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),V=x=>typeof x==="string"&&/^\d{1,40}$/.test(x),newer=(a,b)=>V(a)&&V(b)&&(a.length>b.length||a.length===b.length&&a>b),b=io.binding,sp=io.spec,initial=io.initial,p=io.progress,root=io.root;
  const run=b?.ref?.match(/^validation\/novel-v6-workspace-(w4a-[a-z0-9-]+)$/)?.[1],hold=reason=>({status:reason,sourceWrites:0,gatePassed:false,releaseAuthorized:false});
  if(!io.current()||!run||b.repository!=="Secileya/Novel"||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||!H(b.fixtureSeal)||sp?.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||sp.mime!=="text/plain"||root?.workspaceId!==b.rootId||new Set(Object.values(root||{})).size!==3||!G(io.baseCommit)||!v6WorkspaceW4FinalReviewPin(S,io.digest,p,b,sp,initial,io.baseCommit,io.wheelPin))return hold("W4A_HISTORY_SCOPE_REQUIRED");
  const pin=hash(["W4A_LITERAL_V1",b,sp,root,initial,io.baseCommit]),binding=hash(["W4A_BINDING",pin]),policyPin=hash(["W4A_POLICY",pin]),key=hash(["PATH",sp.path,null,null]),A="v6_workspace_author_writer",ns="v6_w4a_"+pin+"_author",st=io.storage;
@@ -396,7 +396,7 @@ function v6WorkspaceW4AuthorHistory(S,io){
 // Actor evidence is committed before advancing the progress cursor. A crash
 // between the two stores may only reuse the exact existing receipt.
 function v6WorkspaceW4ActorRecord(S,digest,progress,index,before,after,plan,response){
- const C=S.canonical,hash=x=>digest(C(x)),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),eq=(a,b)=>C(a)===C(b),side=index===1?"DRIVE":"GIT",target=side==="DRIVE"?after?.d:after?.g,prior=side==="DRIVE"?before?.d:before?.g;
+ const C=S.canonical,hash=x=>digest(C(x)),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),eq=(a,b)=>a===undefined||b===undefined?a===b:C(a)===C(b),side=index===1?"DRIVE":"GIT",target=side==="DRIVE"?after?.d:after?.g,prior=side==="DRIVE"?before?.d:before?.g;
  if(![1,2].includes(index)||!H(progress?.pin)||!target||!prior||!H(target.contentSha256)||target.contentSha256===prior.contentSha256||plan?.side!==side||plan.sha256!==target.contentSha256||plan.key!==hash(["W4A_EXISTING_EDIT",progress.pin,(index-1)*2,before,target.contentSha256]))return null;
  if(side==="DRIVE"){
   if(!eq(before.g,after.g)||target.id!==prior.id||target.parentId!==prior.parentId||target.version===prior.version||plan.documentId!==target.id||typeof plan.revisionId!=="string"||!plan.revisionId||!H(plan.patchSha256)||!response||response.documentId!==target.id||typeof response.revisionId!=="string"||!response.revisionId||response.revisionId===plan.revisionId)return null;
@@ -421,7 +421,7 @@ function v6WorkspaceW4SaveActorRecord(S,io,p,index,before,after,plan,response){
 // archive and the current terminal pair. A missing older actor/admission
 // witness remains a separate coverage hold.
 function v6WorkspaceW4HistoryProviderReview(S,io,chain,index){
- const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),hold=status=>({status,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false});
+ const C=S.canonical,eq=(a,b)=>a===undefined||b===undefined?a===b:C(a)===C(b),hash=x=>io.digest(C(x)),hold=status=>({status,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false});
  if(chain?.status!=="W4A_HISTORY_CHAIN_RECHECKED"||![0,1,2].includes(index)||!chain.stable()||!io.current())return hold("W4A_HISTORY_PROVIDER_SCOPE_REQUIRED");
  const sp=io.spec,x=chain.rows[index],r=x.row,i=r.intent,git=io.git,final=chain.rows[2].after;
  function actual(o){
