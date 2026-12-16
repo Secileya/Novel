@@ -737,7 +737,8 @@ function testV6WorkspaceW4SettledReview(S){
 }
 
 
-function testV6WorkspaceW4AuthorHistory(S,capture=null,digestOverride=null,writer="writer"){
+function testV6WorkspaceW4AuthorHistory(S){return v6WorkspaceW4AuthorHistoryTests_(S,null,null,"writer");}
+function v6WorkspaceW4AuthorHistoryTests_(S,capture,digestOverride,writer){
  const C=S.canonical,digest=digestOverride|| (t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);}),hash=x=>digest(C(x)),clone=x=>JSON.parse(JSON.stringify(x)),eq=(a,b)=>C(a)===C(b),ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},tests=[];
  const b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,ref:"validation/novel-v6-workspace-w4a-test",writerId:writer,rootId:"workspace",fixtureSeal:digest("fixture")},sp={path:"小說/測試/V6-fixture-w4a-test.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},root={myDriveId:"root",workspaceId:"workspace",writeRootId:"write"},base="a".repeat(40),wp=digest("wheel"),texts=v6WorkspaceFixtureTexts(),ds=[0,2,4].map(n=>digest(texts[n])),initial={documentId:"doc",parentId:"parent",initialVersion:"1",initialSha256:ds[0]},pin=hash(["W4A_LITERAL_V1",b,sp,root,initial,base]),binding=hash(["W4A_BINDING",pin]),policyPin=hash(["W4A_POLICY",pin]),key=hash(["PATH",sp.path,null,null]),ns="v6_w4a_"+pin+"_author",A="v6_workspace_author_writer";
  const d=(n,v)=>({state:"PRESENT",verified:true,path:sp.path,profile:sp.profile,id:"doc",parentId:"parent",name:"fixture",version:String(v),contentSha256:ds[n]}),g=(n,c)=>({state:"PRESENT",verified:true,path:sp.path,profile:sp.profile,commit:c.repeat(40),blob:["1","2","3"][n].repeat(40),mode:"100644",contentSha256:ds[n]}),ga={state:"ABSENT",verified:true,path:sp.path,profile:sp.profile,commit:base};
