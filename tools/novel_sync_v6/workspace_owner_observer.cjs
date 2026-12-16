@@ -1035,6 +1035,62 @@ async function collectW4ArtifactComponents(scope,io){
  return result;
 }
 
+// Synthetic producer fixture for the actual native archive reader. Build
+// immutable checkpoint shards, private bytes and copy document bodies;
+// derive the expected historical witness using the shared live producer
+// validator before the independent REST replay (never reuse its result).
+function w4NativeArchiveRestFixture(ctx){
+ const {binding,root,sp,transfer,before,after,texts}=ctx,core=w4NativeCore(),hash=x=>digest(C(x)),db=x=>crypto.createHash("sha256").update(Buffer.from(x)).digest("hex"),encode=x=>Array.from(Buffer.from(x,"utf8")),DOC="application/vnd.google-apps.document",DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document",mk=(folderId,journalFolderId)=>({writerId:binding.writerId,rootId:root.myDriveId,folderId,journalFolderId,scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1024*1024}),bindings={native:mk("nativeCopies","nativeJournal"),evidence:mk("evidenceBytes","evidenceJournal"),transfer},states={native:{},evidence:{},transfer:{}},privateObjects=[],copyDocs=[],sourceDocs=new Map(),media=new Map(),metadata=new Map();
+ const meta=(id,name,mime,version,parent,appProperties)=>({id,name,mime,version,parents:[parent],ownedByMe:true,shared:false,trashed:false,canDownload:true,appProperties});
+ const binary=(b,k,name,mime,bits,version="1")=>{
+  const id="nativeRaw"+privateObjects.length,bytes=Array.from(bits),m=meta(id,name,mime,version,b.folderId,{novelV6Writer:b.writerId,novelV6Intent:k});
+  privateObjects.push({meta:m,bytes});metadata.set(id,m);media.set(id,{meta:m,bytes});return {objectId:id,sha256:db(bytes),bytes:bytes.length,name,mime};
+ };
+ // Deterministic uncompressed ZIP with an actual minimal OOXML document.
+ // The archived-byte replay is not a claim of current provider revision
+ // access, semantic DOCX rendering or a fresh binary diagnostic.
+ function zip(text){
+  const esc=x=>x.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),files={"[Content_Types].xml":'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',"_rels/.rels":'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',"word/document.xml":'<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'+esc(text)+'</w:t></w:r></w:p></w:body></w:document>'};
+  const crc=x=>{let c=0xffffffff;for(const b of x){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;},local=[],central=[];let offset=0;
+  for(const [name,content] of Object.entries(files)){
+   const n=Buffer.from(name),v=Buffer.from(content),h=Buffer.alloc(30),c=Buffer.alloc(46),sum=crc(v);
+   h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt32LE(sum,14);h.writeUInt32LE(v.length,18);h.writeUInt32LE(v.length,22);h.writeUInt16LE(n.length,26);
+   c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt32LE(sum,16);c.writeUInt32LE(v.length,20);c.writeUInt32LE(v.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);
+   local.push(h,n,v);central.push(c,n);offset+=h.length+n.length+v.length;
+  }
+  const end=Buffer.alloc(22),cd=Buffer.concat(central);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(Object.keys(files).length,8);end.writeUInt16LE(Object.keys(files).length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...local,cd,end]);
+ }
+ const exactDocs=(id,revision,text)=>{const content=text.endsWith("\n")?text:text+"\n";return {documentId:id,revisionId:revision,title:"fixture",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:1+content.length,paragraph:{elements:[{startIndex:1,endIndex:1+content.length,textRun:{content,textStyle:{}}}],paragraphStyle:{namedStyleType:"NORMAL_TEXT"}}}]}}}]};};
+ const unique=[before[0].d,before[1].d];
+ for(const d of unique){
+  const text=texts.find(x=>digest(x)===d.contentSha256),doc=exactDocs(d.id,"r"+d.version,text),st=core.inspect(doc,digest),n=bindings.native,e=bindings.evidence,t=bindings.transfer,nk=digest(JSON.stringify(["V6_NATIVE_COPY",n.writerId,n.rootId,n.folderId,d.id,d.version])),cid="nativeCopy"+copyDocs.length,cm=meta(cid,"V6_NATIVE_"+nk,DOC,"1",n.folderId,{novelV6Writer:n.writerId,novelV6Native:nk}),cd={...doc,documentId:cid,revisionId:"copyRev"+d.version};
+  sourceDocs.set(d.version,doc);copyDocs.push({meta:cm,doc:cd});metadata.set(cid,cm);
+  states.native[nk]={key:nk,phase:"COPY_OBSERVED",sourceId:d.id,sourceVersion:d.version,sha256:st.sha256,objectId:cid,name:cm.name,copyVersion:"1"};
+  const record=(kind,item,mime,bits,summary)=>{const k=core.key(digest,e,d.id,d.version,kind,item),r=binary(e,k,"V6_EVIDENCE_"+k,mime,bits);states.evidence[k]={...r,key:k,phase:"VERIFIED",kind,item,sourceId:d.id,sourceVersion:d.version,copyVersion:"1",summary};};
+  const p=core.plan(doc,true),ids=d.version==="1"?["rev1"]:["rev1","rev2"],ri={sourceId:d.id,sourceVersion:d.version,revisions:ids.map(id=>({id,modifiedTime:null,mimeType:DOC})),providerHistoryMayBeIncomplete:true};
+  record("STRUCTURE","","application/json",encode(C(p.sanitized)),{structureSha256:st.sha256,docsRevision:doc.revisionId,imageLocators:[],unresolved:[]});
+  record("REVISION_INDEX","","application/json",encode(C(ri)),{revisionIds:ids,apiPagesComplete:true,providerHistoryMayBeIncomplete:true});
+  for(const id of ids){const bits=zip(text+" "+id);record("REVISION_DOCX",id,DOCX,bits,{revisionId:id,binaryDiagnostic:{crcVerified:true,sha256:db(bits)}});}
+  const rep=core.format().planPrivate({id:d.id,name:"fixture",version:d.version,mime:DOC,trashed:false}).representations.find(x=>x.key==="NATIVE_DOCX"),tk=digest(JSON.stringify([t.writerId,t.folderId,t.rootId,d.id,d.version,rep.key,rep.mime,rep.path])),tr=binary(t,tk,"V6_TRANSFER_"+tk,DOCX,zip(text));
+  states.transfer[tk]={...tr,key:tk,status:"PRIVATE_VERIFIED",sourceId:d.id,sourceVersion:d.version,representation:"NATIVE_DOCX",path:rep.path,destinationVersion:"1"};
+ }
+ const descriptor={},stores={},journalObjects=[];
+ for(const [kind,name] of [["native","v6_native_copy"],["evidence","v6_native_evidence"],["transfer","v6_transfer_journal"]]){
+  const b=bindings[kind],headMap=new Map(),rawMap=new Map(),bindSha=hash({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId}),bk=kind==="transfer"?"v6_transfer_binding":name+"_binding",st={digest,lock:fn=>fn(),head:k=>headMap.get(k)||null,setHead:(k,v)=>headMap.set(k,v),put:(k,raw)=>{const id="archiveJournal"+journalObjects.length;rawMap.set(id,raw);journalObjects.push({id,raw,scope:k,parentId:b.journalFolderId});return id;},get:k=>rawMap.get(k)};
+  headMap.set(bk,{digest:bindSha});S.build(st,name).transaction(null,()=>({schema:1,scope:name,binding:bindSha,revision:0,rows:states[kind],receipts:{}}));
+  stores[kind]=st;descriptor[kind]={binding:b,head:st.head(name),bindingHead:st.head(bk)};
+ }
+ const evidenceSha256=[];
+ for(const [index,x] of before.entries()){
+  const d=x.d,doc=sourceDocs.get(d.version),text=texts.find(x=>digest(x)===d.contentSha256),sm=meta(d.id,d.name,DOC,d.version,d.parentId,{}),io={held:()=>true,current:()=>true,archiveCurrent:()=>true,checkBinding:()=>true,meta:k=>k===d.id?sm:metadata.get(k)||null,ownerOnly:()=>true,document:k=>k===d.id?doc:copyDocs.find(x=>x.meta.id===k)?.doc,readDrive:()=>({...d,bytes:encode(text)}),digestText:digest,digestBytes:db,readPrivate:k=>media.get(k)||null,nativeStorage:stores.native,evidenceStorage:stores.evidence,transferStorage:stores.transfer};
+  const w=core.witness(S,io,bindings).verify(sp,d);if(!w.verified)throw Error("W4_NATIVE_PRODUCER_FIXTURE "+w.reason);
+  evidenceSha256.push(w.evidenceSha256);
+ }
+ const text=x=>texts.find(t=>digest(t)===x.contentSha256),patch=(old,target)=>{const p=core.patch(sourceDocs.get(old.version),encode(text(old)),encode(text(target)),sp.profile);if(p.status!=="DOC_LITERAL_PATCH")throw Error("W4_NATIVE_FIXTURE_PATCH");return hash(p.body);};
+ return {descriptor,evidenceSha256,actorPatchSha256:patch(before[0].d,before[1].d),nativePatchSha256:patch(before[2].d,after[2].d),journalObjects,privateObjects,copyDocs};
+}
+
 async function w4ArtifactTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false}catch(_){return true}};
  const acceptance=fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8"),core=vm.runInNewContext(acceptance+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages,history:v6WorkspaceW4QueueHistoryInputProbe,authorHistory:v6WorkspaceW4AuthorHistoryInputProbe});");
@@ -1218,6 +1274,47 @@ async function w4ArtifactTests(){
  for(const m of ["bytes","acl","intent","drift"]){pMode=m;ok("private prewrite history rejects "+m,await fail(prewriteRun));}pMode="";
  const pr=compareW4AuthorJournalArtifact(scope,ar,pp,all.concat(pp.prewriteArtifact));ok("prewrite proof separately matches receipt without native archive authority",pr.artifactMatches&&pr.prewriteArtifactMatches&&!pr.gatePassed&&!pr.fullProviderHistoryVerified);
  ok("prewrite claim alone or changed digest cannot satisfy receipt",!compareW4AuthorJournalArtifact(scope,ar,ap,all.concat(pp.prewriteArtifact)).prewriteArtifactMatches&&!compareW4AuthorJournalArtifact(scope,ar,pp,all.concat({...pp.prewriteArtifact,sha256:H})).prewriteArtifactMatches);
+
+
+ // Native archive replay begins with a separate, genuinely generated
+ // checkpoint fixture whose historical evidence hashes are committed in
+ // the author operation receipts, not supplied to the REST validator.
+ let nf;w4AuthorHistoryCore.test(S,x=>{nf=x;},digest,"script",t=>w4GitOid("blob",Buffer.from(t,"utf8")),w4NativeArchiveRestFixture);
+ const nr=ar.map(r=>{
+  if(!authorKinds.includes(r.observation.scenario))return r;
+  const {seal:ac,...ab}=r.observation.component,c={...ab,stateSha256:hash(nf.state),...(r.observation.scenario==="WHEEL_ADMISSION"?{observationSha256:hash(nf.observation)}:{})},{seal:ao,...aob}=r.observation,o={...aob,component:{...c,seal:hash(c)}};return reseal(r,{observation:{...o,seal:hash(o)}});
+ }),nt=nr.find(r=>r.observation.scenario==="WHEEL_ADMISSION"),nb={...asb,transportSeal:nt.seal,state:nf.state},nscope={...nb,seal:hash(nb)};
+ const nObjects=new Map([...nf.objects.map(x=>({...x,parentId:"journal"})),...nf.nativeFixture.journalObjects].map(x=>[x.id,x])),nPrivate=new Map(nf.nativeFixture.privateObjects.map(x=>[x.meta.id,x])),nDocs=new Map(nf.nativeFixture.copyDocs.map(x=>[x.meta.id,x])),nFolders=new Set(["journal","versions","nativeCopies","nativeJournal","evidenceBytes","evidenceJournal"]);
+ let nMode="",nMedia=0,nCopyReads=0,nCalls=0,nMeta=new Map();
+ const nFetch=async(u,o)=>{
+  nCalls++;const z=new URL(u),resp=x=>new Response(JSON.stringify(x));
+  if(o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("native fixture scope");
+  if(z.origin==="https://docs.googleapis.com"){
+   const k=z.pathname.split("/").at(-1),x=nDocs.get(k);if(!x||z.searchParams.get("includeTabsContent")!=="true"||z.searchParams.get("suggestionsViewMode")!=="SUGGESTIONS_INLINE")throw Error("unexpected native docs read");
+   nCopyReads++;return resp(nMode==="copy"?{...x.doc,tabs:[]}:x.doc);
+  }
+  if(z.origin!=="https://www.googleapis.com")throw Error("native fixture origin");
+  const [,,,,k,sub]=z.pathname.split("/");
+  if(k==="doc"||k==="parent"||k==="workspace"||k==="write")throw Error("historical source accessed");
+  if(sub==="permissions")return resp({permissions:[{type:"user",role:nMode==="acl"&&k==="nativeCopies"?"writer":"owner"}]});
+  if(k==="root"||nFolders.has(k))return resp({id:k,name:k,mimeType:"application/vnd.google-apps.folder",version:"1",...(k==="root"?{}:{parents:["root"]}),...owner});
+  const j=nObjects.get(k),p=nPrivate.get(k),d=nDocs.get(k);
+  if(j){
+   if(z.searchParams.get("alt")==="media"){nMedia++;return new Response(j.raw);}
+   return resp({id:k,name:"NOVEL_V5_PRIVATE_CHECKPOINT",mimeType:"application/json",version:"1",size:String(Buffer.byteLength(j.raw)),parents:[j.parentId],capabilities:{canDownload:true},appProperties:{novelV5Writer:"script",novelV5Scope:j.scope},...owner});
+  }
+  if(!p&&!d)throw Error("unexpected native archive object");
+  const x=p||d,m=x.meta,n=(nMeta.get(k)||0)+1;nMeta.set(k,n);
+  if(z.searchParams.get("alt")==="media"){if(!p)throw Error("native copy requested as media");nMedia++;return new Response(nMode==="bytes"?Buffer.alloc(p.bytes.length):Buffer.from(p.bytes));}
+  const {mime,canDownload,...rest}=m;
+  return resp({...rest,mimeType:mime,capabilities:{canDownload},...(p?{size:String(p.bytes.length)}:{}),version:nMode==="drift"&&n>2?"2":m.version});
+ };
+ const nativeRun=()=>{nMedia=nCopyReads=nCalls=0;nMeta.clear();return observeW4AuthorHistory(nscope,scope,nr,{...aio,fetch:nFetch,inspectNative:true});};
+ const np=await nativeRun();ok("independent native archives replay two versions, two actual Docs copy reads and all retained revision and DOCX bytes without source reads",np.nativeArchiveContentVerified&&np.nativeArchiveHistory.copies===2&&np.nativeArchiveHistory.versions===2&&np.nativeArchiveHistory.binaryObjects===9&&np.nativeArchiveHistory.operations===3&&np.nativeArchiveHistory.literalPatchCommitmentsVerified&&nCopyReads===2&&!np.fullProviderHistoryVerified&&!np.gatePassed);
+ for(const m of ["bytes","copy","acl","drift"]){nMode=m;ok("native archive rejects "+m,await fail(nativeRun));}nMode="";
+ const na=reconstructW4TerminalArtifacts(scope,nr).artifacts.concat(np.artifact,np.nativeArchiveArtifact),nc=compareW4AuthorJournalArtifact(scope,nr,np,na);
+ ok("native archive artifact must match actual receipt separately from journal and Git history",nc.artifactMatches&&nc.nativeArtifactMatches&&!nc.gitArtifactMatches&&!nc.gatePassed);
+ ok("missing or wrong native archive receipt cannot satisfy native verification",!compareW4AuthorJournalArtifact(scope,nr,np,na.filter(x=>x.kind!==np.nativeArchiveArtifact.kind)).nativeArtifactMatches&&!compareW4AuthorJournalArtifact(scope,nr,np,na.map(x=>x.kind===np.nativeArchiveArtifact.kind?{...x,sha256:H}:x)).nativeArtifactMatches);
 
  let apRpc=0,arpMode="";
  const arpc={...io,fetch:async(u,o)=>{
