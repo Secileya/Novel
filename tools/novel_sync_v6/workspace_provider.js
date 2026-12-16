@@ -1487,8 +1487,16 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
   if(!stillCurrent()||!x||!exact(x.meta)||!Array.isArray(x.bytes)||x.bytes.length!==p.bytes||io.digestBytes(x.bytes)!==digest)return false;
   const receipt=JSON.parse(v6StrictUtf8(x.bytes));
   if(!v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g)||gate==="W4_ISOLATED_CLOUD"&&!v6WorkspaceW4ReceiptCommitmentValid(S,io.digest,receipt,g)||!stillCurrent())return false;
-  const v=io.inspectGate?.(gate,receipt,g);
-  return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&(batchIndex?guard():current())&&stillCurrent()&&exact(io.meta(p.objectId))&&stillCurrent()&&io.ownerOnly(p.objectId)===true&&stillCurrent();
+  // Independent history replay is an owner activation operation. Daily
+  // verification is allowed only for the exact activated acceptance pin.
+  // Preserve current receipt bytes/version/ACL and binding checks.
+  const daily=phase===null&&typeof io.historicalAcceptanceCurrent==="function";
+  const inspected=()=>{
+   if(daily)return io.historicalAcceptanceCurrent(g)===true;
+   const v=io.inspectGate?.(gate,receipt,g);
+   return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts);
+  };
+  return inspected()&&(batchIndex?guard():current())&&stillCurrent()&&exact(io.meta(p.objectId))&&stillCurrent()&&io.ownerOnly(p.objectId)===true&&stillCurrent()&&(!daily||io.historicalAcceptanceCurrent(g)===true);
  }
  const safe=fn=>{try{return fn()===true;}catch(e){if(e?.v5Deferred)throw e;return false;}};
  return {verifyReleaseReceipt:(gate,digest,g)=>safe(()=>read(gate,digest,g)),verifyReleaseReceipts:(receipts,g)=>safe(()=>{
@@ -1546,7 +1554,7 @@ function novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer){
 function novelV6WorkspaceReleaseEvidenceReader_(b,budget,authority){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),key="NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX",raw=p.getProperty(key),index=JSON.parse(raw||"null"),writer=ScriptApp.getScriptId(),privateIO=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget);
  const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&p.getProperty(key)===raw&&b.writerId===writer;
- return createV6WorkspaceReleaseEvidenceReader(S,{...privateIO,held:authority.held,current,index:()=>index,digest:privateIO.digestText,ownerOnly:privateIO.privateOwnerOnly,inspectGate:authority.inspectGate},b);
+ return createV6WorkspaceReleaseEvidenceReader(S,{...privateIO,held:authority.held,current,index:()=>index,digest:privateIO.digestText,ownerOnly:privateIO.privateOwnerOnly,inspectGate:authority.inspectGate,...(typeof authority.historicalAcceptanceCurrent==="function"?{historicalAcceptanceCurrent:authority.historicalAcceptanceCurrent}:{})},b);
 }
 // A read-only commitment to the actually configured private receipt index.
 // Do not return the property, IDs, tokens or any receipt contents. It does
@@ -1608,6 +1616,13 @@ function testV6WorkspaceReleaseEvidenceReader(S){
 
  const receipts=Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,v.sha256]));
  bindingChecks=0;ok("batch verifies all receipts with one opening and closing binding check",v.verifyReleaseReceipts(receipts,g)&&bindingChecks===4);
+ let accepted=true,dailyInspections=0,dailyDownloads=0;
+ const dailyReader=createV6WorkspaceReleaseEvidenceReader(S,{...io,historicalAcceptanceCurrent:()=>accepted,inspectGate:()=>{dailyInspections++;return null;},readPrivate:k=>{dailyDownloads++;return objects.get(k);}},b);
+ ok("activated daily receipt revalidation avoids seven historical replays",dailyReader.verifyReleaseReceipts(receipts,g)&&dailyDownloads===7&&dailyInspections===0);
+ accepted=false;ok("missing or revoked activation cannot use daily receipts",!dailyReader.verifyReleaseReceipts(receipts,g));accepted=true;
+ acl=false;ok("activated daily path still denies changed ACL",!dailyReader.verifyReleaseReceipts(receipts,g));acl=true;
+ objects.get(p.objectId).bytes.push(0);ok("activated daily path still denies changed bytes",!dailyReader.verifyReleaseReceipts(receipts,g));objects.get(p.objectId).bytes.pop();
+ ok("daily reader cannot substitute for independent phase verification",!dailyReader.verifyPreactivationReceipts("PRODUCTION_MIGRATION",{W4_ISOLATED_CLOUD:receipts.W4_ISOLATED_CLOUD},g)&&dailyInspections===1);
  const {W4_ISOLATED_CLOUD:omit,...incomplete}=receipts;ok("incomplete batch cannot authorize",!v.verifyReleaseReceipts(incomplete,g));
  const w4={W4_ISOLATED_CLOUD:receipts.W4_ISOLATED_CLOUD},w5={...w4,W5_MIGRATION_READBACK:receipts.W5_MIGRATION_READBACK};
  ok("migration needs only independent W4 predecessor",v.verifyPreactivationReceipts("PRODUCTION_MIGRATION",w4,g));
@@ -4735,7 +4750,26 @@ function testV6WorkspacePhaseAuthority(S){
  return out.concat(testV6WorkspaceMigrationInspector(S));
 }
 
-function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
+// Existing activation config is saved only after the independent full
+// acceptance. Staging alone is not acceptance. Bind the exact current
+// receipt index, roster, release, owner and stage to that config.
+function v6WorkspaceActivatedHistoryCurrent(S,digest,cfg,stage,registry,grant,evidence,index){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),valid=x=>{if(!x||!H(x.seal))return false;const {seal,...body}=x;return digest(C(body))===seal;},a=cfg?.unifiedAcceptance;
+ if(!a||Object.keys(a).sort().join(",")!=="acceptedAt,ownerPrincipalSha256,receiptIndexSha256,releaseSeal,rosterSeal,stageSeal"||
+  !Number.isSafeInteger(a.acceptedAt)||a.acceptedAt<0||!H(a.ownerPrincipalSha256)||!valid(stage)||!valid(registry)||!valid(grant)||!valid(index)||!evidence||
+  Object.keys(stage).sort().join(",")!=="configSha256,intervalMinutes,kind,pausedRosterSeal,phase,releaseSeal,schema,seal,triggerId,writerId"||
+  stage.schema!==1||stage.kind!=="WORKSPACE_UNIFIED_CLOCK_STAGE_V1"||stage.phase!=="CLOCK_OBSERVED"||
+  cfg?.enabled!==true||cfg.scheduleApproved!==true||!v6UnifiedActivationPausedConfig(S,digest,cfg,stage)||
+  stage.writerId!==grant.writerId||registry.writerId!==grant.writerId||registry.triggerId!==stage.triggerId||
+  typeof stage.triggerId!=="string"||!stage.triggerId||stage.releaseSeal!==grant.seal||
+  registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||
+  registry.sourceSha256!==grant.sourceSha256||registry.binding!==grant.binding||registry.workspaceRootId!==grant.workspaceRootId||
+  grant.mode!=="WORKSPACE_AUTHOR_RELEASE_V1"||grant.ownerApproved!==true||grant.repository!=="Secileya/Novel"||grant.ref!=="main"||
+  grant.evidenceSha256!==digest(C(evidence))||a.stageSeal!==stage.seal||a.rosterSeal!==registry.seal||a.releaseSeal!==grant.seal||a.receiptIndexSha256!==digest(C(index)))return false;
+ const {seal,...body}=registry;
+ return stage.pausedRosterSeal===digest(C({...body,triggerId:null}));
+}
+function novelV6WorkspaceReleaseAuthority_(b,budget,observer,daily=false){
  if(typeof observer?.forAuthority==="function"){const outer=observer.runtimeCurrent,held=observer.held;if(typeof outer!=="function"||typeof held!=="function")throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");const guard=()=>held()===true&&outer()===true,adapted=observer.forAuthority(guard,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted,runtimeCurrent:()=>guard()&&adapted.runtimeCurrent()===true};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=v6WorkspaceControlValues(p,keys);
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null"));
@@ -4743,6 +4777,15 @@ function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
  if(!grant||!evidence||!registry||!raw[3]||!current())throw Error("WORKSPACE_RELEASE_CONTROL_REQUIRED");
  const base={...observer,held:observer.held,runtimeCurrent:current,releaseGrant:()=>grant,releaseEvidence:()=>evidence,releaseGrantCurrent:g=>current()&&S.canonical(g)===S.canonical(grant),digest};
+ // Only the actual runtime opts into historical acceptance reuse.
+ // Never inherit an injected acceptance callback from the observer.
+ delete base.historicalAcceptanceCurrent;
+ if(daily===true){
+  const controls=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_UNIFIED_CLOCK_STAGE_V1"],values=v6WorkspaceControlValues(p,controls);
+  const cfg=JSON.parse(values[0]||"null"),stage=JSON.parse(values[1]||"null"),index=JSON.parse(raw[3]||"null");
+  const accepted=v6WorkspaceActivatedHistoryCurrent(S,digest,cfg,stage,registry,grant,evidence,index);
+  base.historicalAcceptanceCurrent=g=>accepted&&current()&&S.canonical(g)===S.canonical(grant)&&v6WorkspaceControlsCurrent(p,controls,values);
+ }
  const receipt=novelV6WorkspaceReleaseEvidenceReader_(b,budget,base),live=createV6WorkspaceLiveReleaseVerifier(S,{current,digest,now:()=>Date.now(),writerRegistry:()=>registry,localTriggers:()=>v6RuntimeClockTriggers66(),readSource:(writer,expected)=>novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer.scriptObserver),observeWriters:observer.observeWriters});
  return {...base,...receipt,...live};
 }
