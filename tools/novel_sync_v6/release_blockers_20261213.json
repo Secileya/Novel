@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "W4 closing history pointer / final index fence; complete phase-author E2E and final live Docs/provider observations",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新完整CI：19a0f759 / 49757930914 offline 153286472885、family-chain 153286473402 均success，實際log legacy RAW/revision 67（上一輪新增20已通過）、W4 mocks 115；固定main 78dfbb28真實本地Git CAS 132 checks/84 async、277 moves/138 references/8 files、originalTree===rollbackTree、0 production writes，仍非live。此前7496535b / 49755378572也雙success。新source 58f517e2（blob 5fc138ad41df31be7c75f79e76f1e53bf5e3f9f0），434d514a/a3f75083新增retained revision自動定位與八來源有界batch、固定capture review及私有RAW backup獨立讀回、SHA256驗證後MD5僅作候選篩選，真實revision ID/keepForever/MIME/size、完整分頁、前後checkpoint核對，產生既有獨立原件/歷史驗證plan；a5753e96/58f517e2修復component HOLD缺scope/source及條件運算優先序、拒絕resealed foreign hold、嚴格retained index連結。實際最新函式V8 stub readback/noncryptographic digest定向20/20，完整JS語法通過；新增15整合REST回歸已提交，CI 49759708914兩job in_progress。先讀最新同源CI實際logs，修復真實失敗；續作native歷史及非現有RAW匹配retained archive自動來源、retained跨批持久聚合與成本、live capture head/principal/pointer/pause/drain/pending獨立驗證、全量覆蓋；W4剩餘scenario/完整gate artifacts/phase authority、C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7繼續。retained locator只讀backup body/index、不讀source revision body；候選非保全證明。quota stop無usable plan、重跑當前ordinal，其他已完成private結果保留，尚無逐row retained receipt。先前Stingray 8021去重來源ID/386 errors非遺失，本輪未重查；本地Git網路DNS失敗，使用GitHub connector及V8，未真實執行Drive/GAS、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在，跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。正式服務不變，作者無安裝操作。"
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新完整雙success仍19a0f759 / CI 49757930914（legacy RAW/revision 67、W4 mocks115、W5 full local Git CAS132/84 async、277 moves/138 refs/8 docs、exact rollback、0 production writes，非live）。58f517e2 / CI49759708914 offline153292165536實際failure: unsupported checkpoint value，collectLegacyPreservationReview失敗元件catch(e)遮蔽原task e，導致sourceId/scopeSeal undefined；e7aa4ffa已修正，實際嚴格canonical stub執行collect/merge 4/4（單失敗仍保留其他成功、雙失敗精確歸屬、quota不造hold）。db76b186新增--sweep-legacy-retained-witnesses及--reconcile-legacy-retained-witnesses，以同一已核准private capture review固定全部RAW witness，逐來源exclusive/fsync、exact prefix/seal/原task/backup identity、拒絕gap/foreign/resealed mismatch；bounded limit1–64（default8），opening及closing checkpoint、quota negative receipt、無完整plan不提前交付；重啟只讀未完成source，完成後直接輸出既有歷史驗證batchPlan。f52a66d5修正容量成本：count-only讀回，在完整且<=32768才展開候選task，超容量明確hold。實際blob a9ceb1e256fff44fe68736bc6df9c37980378f18 V8多來源stub FS/REST/noncryptographic digest sweep16/16（另1 source靜態檢查）、collect/merge4/4、JS語法通過；新增6實際REST/FS整合回歸待CI。最新source f52a66d5 CI49761401352 pending，若被同源交接取代讀最新run；前次49759708914 family-chain仍in_progress，e7aa4ffa CI49761030164 cancelled未當作通過。先核對最新CI實際REST及full family結果並修復；再續native capture/evidence/copy immutable journal獨立自動來源及完整archive bytes/Docs structure鏈核驗（已讀runV6WorkspaceLegacyNativeStep/Recheck、v6WorkspaceLegacyNativeProvider及W4 native archive helper，非實作）、非RAW匹配的retained archive來源、實際保全batch interrupted journal續跑/完整coverage、live capture head/principal/pointer/pause/drain/pending；W4其餘scenario/完整gate artifacts/phase authority、C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7繼續。sweep只讀backup body/index，候選仍非歷史保全；大於32768待分段plan、既有單ordinal入口保留。Stingray 8021去重來源ID/386 errors非遺失，本輪未重查；本地git ls-remote DNS仍失敗，走GitHub connector及V8；未實際Drive/GAS、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變、作者無安裝操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新完整CI：19a0f759 / 49757930914 offline 153286472885、family-chain 153286473402 均success，實際log legacy RAW/revision 67（上一輪新增20已通過）、W4 mocks 115；固定main 78dfbb28真實本地Git CAS 132 checks/84 async、277 moves/138 references/8 files、originalTree===rollbackTree、0 production writes，仍非live。此前7496535b / 49755378572也雙success。新source 58f517e2（blob 5fc138ad41df31be7c75f79e76f1e53bf5e3f9f0），434d514a/a3f75083新增retained revision自動定位與八來源有界batch、固定capture review及私有RAW backup獨立讀回、SHA256驗證後MD5僅作候選篩選，真實revision ID/keepForever/MIME/size、完整分頁、前後checkpoint核對，產生既有獨立原件/歷史驗證plan；a5753e96/58f517e2修復component HOLD缺scope/source及條件運算優先序、拒絕resealed foreign hold、嚴格retained index連結。實際最新函式V8 stub readback/noncryptographic digest定向20/20，完整JS語法通過；新增15整合REST回歸已提交，CI 49759708914兩job in_progress。先讀最新同源CI實際logs，修復真實失敗；續作native歷史及非現有RAW匹配retained archive自動來源、retained跨批持久聚合與成本、live capture head/principal/pointer/pause/drain/pending獨立驗證、全量覆蓋；W4剩餘scenario/完整gate artifacts/phase authority、C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7繼續。retained locator只讀backup body/index、不讀source revision body；候選非保全證明。quota stop無usable plan、重跑當前ordinal，其他已完成private結果保留，尚無逐row retained receipt。先前Stingray 8021去重來源ID/386 errors非遺失，本輪未重查；本地Git網路DNS失敗，使用GitHub connector及V8，未真實執行Drive/GAS、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在，跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。正式服務不變，作者無安裝操作。",
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新完整雙success仍19a0f759 / CI 49757930914（legacy RAW/revision 67、W4 mocks115、W5 full local Git CAS132/84 async、277 moves/138 refs/8 docs、exact rollback、0 production writes，非live）。58f517e2 / CI49759708914 offline153292165536實際failure: unsupported checkpoint value，collectLegacyPreservationReview失敗元件catch(e)遮蔽原task e，導致sourceId/scopeSeal undefined；e7aa4ffa已修正，實際嚴格canonical stub執行collect/merge 4/4（單失敗仍保留其他成功、雙失敗精確歸屬、quota不造hold）。db76b186新增--sweep-legacy-retained-witnesses及--reconcile-legacy-retained-witnesses，以同一已核准private capture review固定全部RAW witness，逐來源exclusive/fsync、exact prefix/seal/原task/backup identity、拒絕gap/foreign/resealed mismatch；bounded limit1–64（default8），opening及closing checkpoint、quota negative receipt、無完整plan不提前交付；重啟只讀未完成source，完成後直接輸出既有歷史驗證batchPlan。f52a66d5修正容量成本：count-only讀回，在完整且<=32768才展開候選task，超容量明確hold。實際blob a9ceb1e256fff44fe68736bc6df9c37980378f18 V8多來源stub FS/REST/noncryptographic digest sweep16/16（另1 source靜態檢查）、collect/merge4/4、JS語法通過；新增6實際REST/FS整合回歸待CI。最新source f52a66d5 CI49761401352 pending，若被同源交接取代讀最新run；前次49759708914 family-chain仍in_progress，e7aa4ffa CI49761030164 cancelled未當作通過。先核對最新CI實際REST及full family結果並修復；再續native capture/evidence/copy immutable journal獨立自動來源及完整archive bytes/Docs structure鏈核驗（已讀runV6WorkspaceLegacyNativeStep/Recheck、v6WorkspaceLegacyNativeProvider及W4 native archive helper，非實作）、非RAW匹配的retained archive來源、實際保全batch interrupted journal續跑/完整coverage、live capture head/principal/pointer/pause/drain/pending；W4其餘scenario/完整gate artifacts/phase authority、C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7繼續。sweep只讀backup body/index，候選仍非歷史保全；大於32768待分段plan、既有單ordinal入口保留。Stingray 8021去重來源ID/386 errors非遺失，本輪未重查；本地git ls-remote DNS仍失敗，走GitHub connector及V8；未實際Drive/GAS、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變、作者無安裝操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13246,14 +13246,22 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "58f517e24ce3d36faa65ac574d41cf14a7fa2b34",
+        "source": "f52a66d5d4ece16915f6b04f94a8a72024911d20",
         "ci": {
-          "runId": 49759708914,
-          "status": "in_progress",
-          "offlineJobId": 153292165536,
-          "familyChainJobId": 153292164788,
-          "addedRetainedAndHoldCases": 15,
+          "runId": 49761401352,
+          "status": "pending",
+          "addedSweepCases": 6,
           "addedCasesVerified": false
+        },
+        "previousFailedCI": {
+          "source": "58f517e24ce3d36faa65ac574d41cf14a7fa2b34",
+          "runId": 49759708914,
+          "offlineJobId": 153292165536,
+          "offline": "failure",
+          "familyChainJobId": 153292164788,
+          "familyChain": "in_progress",
+          "reason": "unsupported checkpoint value: catch(e) shadowed source task and emitted undefined receipt fields",
+          "fixedBy": "e7aa4ffae3e92bb21a91d6d285e0476aa8d206c7"
         },
         "previousCompleteCI": {
           "source": "19a0f759f4e882a4fdedc4a398e26dfe262ff334",
@@ -13277,24 +13285,27 @@
           "realProductionWrites": 0
         },
         "focusedActualFunctions": {
-          "blob": "5fc138ad41df31be7c75f79e76f1e53bf5e3f9f0",
-          "checks": 20,
-          "passed": 20,
-          "scope": "actual committed functions; stub readback/noncryptographic digest; syntax parse; first run uncovered precedence bug, fixed and retested; not full REST/live"
+          "blob": "a9ceb1e256fff44fe68736bc6df9c37980378f18",
+          "sweepChecks": 16,
+          "staticSourceChecks": 1,
+          "collectMergeChecks": 4,
+          "scope": "actual committed functions, strict canonical stub, simulated FS/provider readback and noncryptographic digest; not full REST or live"
         },
         "closedSubgaps": [
           {
-            "source": "434d514adda9306f68b258e0e914846237f2a959",
-            "followup": "a3f7508350ef087b514f9beeeb1c294d4ad98e8f",
-            "description": "bounded retained revision candidate locator from private capture review and exact RAW backup, actual revision ID/keepForever/MIME/size/MD5, independent readback plan; no authority or history claim"
+            "source": "e7aa4ffae3e92bb21a91d6d285e0476aa8d206c7",
+            "description": "Fix CI-observed exception variable shadowing in attributable failure receipt"
           },
           {
-            "source": "a5753e96876bdb924dc12b3f5f419546c1095bcc",
-            "followup": "58f517e24ce3d36faa65ac574d41cf14a7fa2b34",
-            "description": "exact source/scope-bound component HOLD and retained coverage linkage; precedence fix"
+            "source": "db76b1861a726ac524c97abaff5e95ec58d59eaa",
+            "description": "Durable source prefix retained sweep/reconcile, bounded 1–64, exact capture/row binding, fresh checkpoint before complete plan"
+          },
+          {
+            "source": "f52a66d5d4ece16915f6b04f94a8a72024911d20",
+            "description": "Count-only candidate validation, materialize plan only within existing capacity"
           }
         ],
-        "remaining": "Latest integrated CI; native/nonmatching retained archive sources, durable cross-ordinal coverage and live capture/principal/pointer/pause/drain/pending, full real coverage; remaining W1–W7 gates and capacity. Retained controlled-stop retries bounded ordinal, not row-resume.",
+        "remaining": "Actual new integrated CI; independent native archive history locator/readback, nonmatching RAW retained archives, actual preservation partial journal resume, over-capacity segmentation, live capture and legacy proof/full coverage, W1–W7 remaining.",
         "productionWrites": 0,
         "releaseAuthorized": false
       },
@@ -14544,6 +14555,60 @@
           }
         ],
         "remaining": "Read latest full offline/legacy and full production-tree family-chain, native/retained revision witness auto-sourcing and live capture heads, legacy principals/pointers/pause/drain/pending and full coverage, remaining W4 scenario/phase authority and prior W1–W7 blockers.",
+        "productionWrites": 0,
+        "releaseAuthorized": false
+      },
+      "previousProgress_20261216_retainedOrdinal": {
+        "date": "2026-12-16",
+        "source": "58f517e24ce3d36faa65ac574d41cf14a7fa2b34",
+        "ci": {
+          "runId": 49759708914,
+          "status": "in_progress",
+          "offlineJobId": 153292165536,
+          "familyChainJobId": 153292164788,
+          "addedRetainedAndHoldCases": 15,
+          "addedCasesVerified": false
+        },
+        "previousCompleteCI": {
+          "source": "19a0f759f4e882a4fdedc4a398e26dfe262ff334",
+          "runId": 49757930914,
+          "offlineJobId": 153286472885,
+          "familyChainJobId": 153286473402,
+          "offline": "success",
+          "familyChain": "success",
+          "legacyRawRevisionChecks": 67,
+          "addedLegacyRawRevisionCasesVerified": true,
+          "w4ArtifactComponentChecks": 115,
+          "pinnedMain": "78dfbb283c98680182699e423e6c6b60f3b05002",
+          "checks": 132,
+          "asyncChecks": 84,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "originalTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "rollbackTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "exactRollback": true,
+          "realProductionWrites": 0
+        },
+        "focusedActualFunctions": {
+          "blob": "5fc138ad41df31be7c75f79e76f1e53bf5e3f9f0",
+          "checks": 20,
+          "passed": 20,
+          "scope": "actual committed functions; stub readback/noncryptographic digest; syntax parse; first run uncovered precedence bug, fixed and retested; not full REST/live"
+        },
+        "closedSubgaps": [
+          {
+            "source": "434d514adda9306f68b258e0e914846237f2a959",
+            "followup": "a3f7508350ef087b514f9beeeb1c294d4ad98e8f",
+            "description": "bounded retained revision candidate locator from private capture review and exact RAW backup, actual revision ID/keepForever/MIME/size/MD5, independent readback plan; no authority or history claim"
+          },
+          {
+            "source": "a5753e96876bdb924dc12b3f5f419546c1095bcc",
+            "followup": "58f517e24ce3d36faa65ac574d41cf14a7fa2b34",
+            "description": "exact source/scope-bound component HOLD and retained coverage linkage; precedence fix"
+          }
+        ],
+        "remaining": "Latest integrated CI; native/nonmatching retained archive sources, durable cross-ordinal coverage and live capture/principal/pointer/pause/drain/pending, full real coverage; remaining W1–W7 gates and capacity. Retained controlled-stop retries bounded ordinal, not row-resume.",
         "productionWrites": 0,
         "releaseAuthorized": false
       }

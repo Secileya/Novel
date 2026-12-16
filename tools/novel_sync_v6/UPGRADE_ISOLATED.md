@@ -258,3 +258,12 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --locate-legacy-retained-w
 ```
 
 使用上一個已密封且完整的私有capture witness review、同一anchor Drive唯讀token；ordinal從0開始，每批最多8個RAW來源，依plannedBatches分批，新exclusive private output每次不同。定位時獨立讀RAW backup bytes驗SHA256，MD5只用來篩選實際keepForever revision ID/MIME/size；核對前後checkpoint及metadata、ACL/ancestry。不下載原始revision內容、不變更retention、不新建grant。checkpointStable且batchPlan非null才供現有 `--observe-legacy-batches` 用各自私人journal獨立驗證歷史原件及備份完整bytes；候選本身非歷史保全。明確provider stop輸出negative receipt且無可用plan，重新執行同一ordinal；未知錯誤fail-closed。已完成ordinal結果保留，不具逐row retained resume；其他歷史版本及native歷史仍held。所有private scope/result/ID/credential留私人，不提交。
+
+
+### 2026-12-16：retained 全來源逐筆續跑（取代手動逐ordinal常態操作）
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --sweep-legacy-retained-witnesses PRIVATE_CAPTURE_REVIEW_JSON PRIVATE_ROW_JOURNAL_DIR PRIVATE_RESULT_JSON --owner-confirms-read-only-legacy-retained-sweep 8
+```
+
+使用同一完整已密封capture witness review、既有anchor Drive唯讀token及repo外owner-only目錄，limit 1–64/default8，輸出新exclusive私人結果；每來源成功候選或無匹配hold後立即落盤及fsync。下輪同一目錄自動核對連續prefix、task seal、source/backup、candidate rows，不重讀已完成來源。`--reconcile-legacy-retained-witnesses` 同參數但只讀本地收據與兩次checkpoint，不讀原始來源／備份。opening provider stop無現時census、mid/closing stop無usable plan、重查checkpoint後才續；未知、竄改、缺口fail-closed。完整、checkpointStable且有候選且<=32768才輸出可直接供既有 `--observe-legacy-batches` 使用的批次plan；零候選或超容量明確hold，尚未分段超容量plan。這是定位收據、不是歷史內容或live gate證明；所有ID/憑證/實體收據留私人。不要求作者目前執行或安裝。
