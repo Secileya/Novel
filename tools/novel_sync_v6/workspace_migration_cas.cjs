@@ -286,7 +286,7 @@ async function testLocalMigrationCAS(repo,report){
  const git=(cwd,args,input,allowFail=false)=>{
   const r=spawnSync("git",["-C",cwd,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always",...args],{input,env,maxBuffer:128*1024*1024});
   if(r.error||r.status!==0&&!allowFail)throw Error("W5_LOCAL_GIT_"+args[0]+": "+String(r.stderr||r.error).slice(0,240));return r;
- },str=r=>r.stdout.toString("utf8").trim(),run=(cwd,args,input)=>str(git(cwd,args,input)),ok=(n,v)=>{if(!v)throw Error(n);checks.push(n)},fail=f=>{try{f();return false}catch(_){return true}};
+ },str=r=>r.stdout.toString("utf8").trim(),run=(cwd,args,input)=>str(git(cwd,args,input)),ok=(n,v)=>{if(!v)throw Error(n);checks.push(n);if(checks.length%10===0)console.log(JSON.stringify({status:"W5_LOCAL_CAS_CHECKPOINT",checks:checks.length,last:n}));},fail=f=>{try{f();return false}catch(_){return true}};
  try{
   if(!H(report?.ref)||!fs.existsSync(source))throw Error("W5_PIN_REQUIRED");
   const sourceRefs=run(source,["show-ref"]),sourceStatus=run(source,["status","--porcelain"]);
@@ -737,5 +737,27 @@ async function testLocalMigrationCAS(repo,report){
   return {status:"W5_ACTUAL_LOCAL_GIT_CAS_PASS_NOT_PRODUCTION",pinnedMain:before,manifestSha256,fullReportSha256:compact.sourceReportSha256,compactManifestBytes:cap.manifestBytes,privateBundleBytes:cap.bundleBytes,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,moves:proof.moves,referenceEdits:proof.referenceEdits,documentsPatched:proof.editedDocuments,checks:checks.length,localPushAttempts:pushes,asyncChecks,asyncPushAttempts:asyncPushes,asyncRESTPosts:asyncPosts,realProductionWrites:0,driveVerified:false,releaseAuthorized:false};
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-if(require.main===module)(async()=>{const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||mode&&!["--prepare-private-capsule","--verify-private-capsule","--export-private-input"].includes(mode)||mode&&!output||!mode&&output||(mode==="--export-private-input"?extra.length!==1:extra.length!==0))throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL | REPO PRIVATE_CAPSULE_DIRECTORY --export-private-input EXPECTED_OPERATION_SEAL PRIVATE_OUTPUT (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else if(mode==="--export-private-input")console.log(JSON.stringify(exportW5PrivateStageInput(repo,file,output,extra[0])));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):await testLocalMigrationCAS(repo,report)));}})().catch(e=>{console.error(e);process.exitCode=1;});
-module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule,withVerifiedW5GitProtocolPublisher,withVerifiedW5NativeDispatch,withVerifiedW5NativeDispatchRemote,exportW5PrivateStageInput};
+// Fast, isolated real-Git regression lane. Exercise the SAME complete
+// CAS/phase-author test against a small generated repo; never substitute
+// this for the pinned full production-tree rehearsal.
+async function testSmallMigrationCAS(){
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"novel-v6-cas-small-")),repo=path.join(tmp,"repo"),reportFile=path.join(tmp,"report.json");
+ const env={PATH:process.env.PATH,HOME:tmp,GIT_CONFIG_NOSYSTEM:"1",GIT_CONFIG_GLOBAL:"/dev/null",GIT_TERMINAL_PROMPT:"0",GIT_AUTHOR_NAME:"Novel local fixture",GIT_AUTHOR_EMAIL:"fixture@example.invalid",GIT_COMMITTER_NAME:"Novel local fixture",GIT_COMMITTER_EMAIL:"fixture@example.invalid"};
+ const git=(...args)=>{const r=spawnSync("git",["-C",repo,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always",...args],{env,encoding:"utf8",maxBuffer:1024*1024});if(r.status!==0||r.error)throw Error("SMALL_CAS_GIT_"+args[0]+": "+String(r.stderr||r.error).slice(0,200));return r.stdout.trim();};
+ try{
+  fs.mkdirSync(repo);git("init","-b","main");
+  for(const [p,t] of Object.entries({"小說/P/Drive原生來源封存/old.md":"# Archive\n<a id=\"exact\"></a>\noriginal fixture\n","小說/P/README.md":"# Fixture index\n[old](Drive原生來源封存/old.md#exact)\n[current](現行.md)\n","小說/P/現行.md":"# Current\nSynthetic text only.\n","小說/P/子資料/設定.md":"# Settings\nSynthetic settings.\n","README.md":"# Disposable test\n"})){
+   const q=path.join(repo,p);fs.mkdirSync(path.dirname(q),{recursive:true});fs.writeFileSync(q,t);
+  }
+  git("add","--all");git("commit","-m","synthetic local CAS baseline");const pin=git("rev-parse","HEAD");
+  const r=spawnSync(process.execPath,[path.join(__dirname,"workspace_migration_u1.cjs"),repo,pin,"-",reportFile],{env,encoding:"utf8",maxBuffer:4*1024*1024});
+  if(r.status!==0||r.error)throw Error("SMALL_CAS_PLANNER: "+String(r.stderr||r.error).slice(0,500));
+  const report=JSON.parse(fs.readFileSync(reportFile,"utf8"));
+  if(report.files!==5||report.plan.moves.length!==1||report.review.patchCounts.edits!==1||report.scan.skipped.length)throw Error("SMALL_CAS_FIXTURE_SHAPE");
+  const result=await testLocalMigrationCAS(repo,report);
+  if(result.checks<132||result.asyncChecks<84||result.realProductionWrites!==0||result.originalTree!==result.rollbackTree||git("rev-parse","HEAD")!==pin||git("status","--porcelain"))throw Error("SMALL_CAS_INCOMPLETE");
+  return {...result,status:"W5_SMALL_REAL_GIT_PHASE_AUTHOR_PASS_NOT_PRODUCTION",syntheticFixture:true,fullProductionTreeVerified:false};
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+}
+if(require.main===module)(async()=>{if(process.argv.length===3&&process.argv[2]==="--self-test-small"){console.log(JSON.stringify(await testSmallMigrationCAS()));return;}const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||mode&&!["--prepare-private-capsule","--verify-private-capsule","--export-private-input"].includes(mode)||mode&&!output||!mode&&output||(mode==="--export-private-input"?extra.length!==1:extra.length!==0))throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL | REPO PRIVATE_CAPSULE_DIRECTORY --export-private-input EXPECTED_OPERATION_SEAL PRIVATE_OUTPUT (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else if(mode==="--export-private-input")console.log(JSON.stringify(exportW5PrivateStageInput(repo,file,output,extra[0])));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):await testLocalMigrationCAS(repo,report)));}})().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={testSmallMigrationCAS,testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule,withVerifiedW5GitProtocolPublisher,withVerifiedW5NativeDispatch,withVerifiedW5NativeDispatchRemote,exportW5PrivateStageInput};
