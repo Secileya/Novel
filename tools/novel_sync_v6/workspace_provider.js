@@ -1756,17 +1756,21 @@ function novelV6WorkspaceLegacyStateReadback_(spec,scope,principal,budget,curren
  const S=NovelV5Store,C=S.canonical,plain=novelV6GasPrivateIO_({read:()=>null},{lock:fn=>fn()},budget),digest=plain.digestText;
  return v6WorkspaceLegacyStateComponentFromIO(S,{...plain,digest,now:()=>Date.now(),current,utf8:v6StrictUtf8,...(acceptState?{acceptState}:{})},spec,scope,principal);
 }
-function v6WorkspaceLegacyStateComponentFromIO(S,io,spec,scope,principal){
+function v6WorkspaceLegacyStateScopeValid(S,io,spec,scope,principal){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),start=io.now();
  const {seal,...body}=scope||{};
- if(!scope||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","stateSpecSha256","principalSha256"].sort())||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_STATE_READ_SCOPE_V1"||scope.ownerApproved!==true||!id(scope.writerId)||!H(seal)||seal!==io.digest(C(body))||!spec||scope.stateSpecSha256!==io.digest(C(spec))||!principal||!H(scope.principalSha256)||scope.principalSha256!==principal.principalSha256||principal.writerId!==scope.writerId||principal.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||!Number.isSafeInteger(principal.observedAt)||principal.observedAt>start||start-principal.observedAt>120000||!io.current())return null;
+ if(!scope||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","writerId","stateSpecSha256","principalSha256"].sort())||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_STATE_READ_SCOPE_V1"||scope.ownerApproved!==true||!id(scope.writerId)||!H(seal)||seal!==io.digest(C(body))||!spec||scope.stateSpecSha256!==io.digest(C(spec))||!principal||!H(scope.principalSha256)||scope.principalSha256!==principal.principalSha256||principal.writerId!==scope.writerId||principal.kind!=="WORKSPACE_LOCAL_PRINCIPAL_OBSERVATION_V1"||!Number.isSafeInteger(principal.observedAt)||principal.observedAt>start||start-principal.observedAt>120000||!io.current())return false;
  const pb={...principal};for(const k of ["seal","coverage","pendingPreservation","releaseAuthorized"])delete pb[k];
- if(!H(principal.seal)||principal.seal!==io.digest(C(pb))||principal.coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY")return null;
+ if(!H(principal.seal)||principal.seal!==io.digest(C(pb))||principal.coverage!=="CURRENT_PROJECT_AND_PRINCIPAL_ONLY")return false;
+ if(!Number.isSafeInteger(start)||start<0||principal.releaseAuthorized!==false||principal.pendingPreservation!=="NOT_OBSERVED"||!Number.isSafeInteger(principal.startedAt)||principal.startedAt<0||principal.startedAt>principal.observedAt||principal.observedAt-principal.startedAt>120000||!H(principal.scriptPropertiesSha256)||!H(principal.userPropertiesSha256)||!H(principal.challenge))return false;
+ if(spec.kind==="FULL_DELTA")return typeof spec.propertyText==="string"&&spec.propertyText.length<=10000&&principal.legacyControls?.fullDeltaPointerSha256===io.digest(C(["NOVEL_FULL_DELTA_V1",spec.propertyText]));
+ if(!["V3","ONE_WAY_MIRROR"].includes(spec.kind)||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!H(spec.bytesSha256))return false;
+ return spec.kind!=="V3"||principal.legacyControls?.v3StatePointerSha256===io.digest(C(["NOVEL_SYNC_STATE_ID",spec.id]));
+}
+function v6WorkspaceLegacyStateComponentFromIO(S,io,spec,scope,principal){
+ const C=S.canonical,start=io.now();
+ if(!v6WorkspaceLegacyStateScopeValid(S,io,spec,scope,principal))return null;
  const pin=C(scope),sp=C(spec),pp=C(principal),current=()=>io.current()===true&&C(scope)===pin&&C(spec)===sp&&C(principal)===pp&&io.now()>=start&&io.now()-start<=120000;
- // A V3 state ID must match the actual local property commitment, not
- // merely a file with a plausible schema. For older mirror the configured
- // root/state location is pinned in the owner reviewed state scope.
- if(spec.kind==="V3"&&principal.legacyControls?.v3StatePointerSha256!==io.digest(C(["NOVEL_SYNC_STATE_ID",spec.id])))return null;
  if(spec.kind==="FULL_DELTA"){
   if(typeof spec.propertyText!=="string"||spec.propertyText.length>10000||principal.legacyControls?.fullDeltaPointerSha256!==io.digest(C(["NOVEL_FULL_DELTA_V1",spec.propertyText])))return null;
   const census=v6WorkspaceLegacyStateCensus(S,io,"FULL_DELTA",JSON.parse(spec.propertyText));
@@ -1800,6 +1804,9 @@ function testV6WorkspaceLegacyStateAdapter(S){
  const p=principal(),fixed=scope(spec,p);time=121001;ok("stale local probe denied",!check(spec,p));const refreshed=principal();ok("one approved stable principal scope accepts fresh observation without manual reapproval",v6WorkspaceLegacyStateComponentFromIO(S,io,spec,fixed,refreshed)?.census.kind==="V3"&&refreshed.seal!==p.seal);time=1000;
  const ds={kind:"FULL_DELTA",propertyText:delta};ok("Full Delta pointer verified against actual property without Drive reads",check(ds)?.census.kind==="FULL_DELTA");
  ok("changed pointer rejected even if syntactically valid",!check({...ds,propertyText:JSON.stringify({complete:"c".repeat(40),pending:null})}));
+ const p2=principal(),badP={...p2,releaseAuthorized:true};ok("principal report cannot carry release authorization",!check(spec,badP));
+ const stale={...p2,startedAt:p2.observedAt+1},pb={...stale};for(const k of ["seal","coverage","pendingPreservation","releaseAuthorized"])delete pb[k];stale.seal=digest(C(pb));ok("invalid observation chronology rejected even with valid seal",!check(spec,stale));
+ ok("state scope preflight independent of Drive reads",v6WorkspaceLegacyStateScopeValid(S,io,spec,scope(spec,p2),p2)&&!v6WorkspaceLegacyStateScopeValid(S,io,{...spec,id:"foreign"},scope({...spec,id:"foreign"},p2),p2));
  return out;
 }
 
