@@ -482,6 +482,101 @@ async function principalTests(){
  return out;
 }
 
+
+// Independently obtain a stable owner-private Drive object via read-only
+// REST. Never accept uploaded bytes as evidence of a provider readback.
+// This component is not a gate inspector or a permission to write.
+async function observePrivateDriveObject(spec,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),pin=C(spec),D=b=>crypto.createHash("sha256").update(b).digest("hex");
+ const current=()=>io.current()===true&&C(spec)===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current())throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
+ const token=io.token();if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_PRIVATE_OBJECT_TOKEN");
+ const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)";
+ async function call(k,suffix,q,max,raw=false){
+  if(!current()||io.token()!==token||!id(k)||!["","/permissions"].includes(suffix))throw Error("OBSERVER_PRIVATE_OBJECT_REVOKED");
+  const u=new URL(base+encodeURIComponent(k)+suffix);
+  for(const [key,v] of Object.entries(q))u.searchParams.set(key,v);
+  const r=await io.fetch(u,{method:"GET",redirect:"error",signal:AbortSignal.timeout(20000),headers:{Authorization:"Bearer "+token,Accept:raw?"application/octet-stream":"application/json"}});
+  if(r.status!==200||!r.body?.getReader)throw Error("OBSERVER_PRIVATE_OBJECT_HTTP");
+  const reader=r.body.getReader(),parts=[];let n=0;
+  try{for(;;){const z=await reader.read();if(z.done)break;n+=z.value.byteLength;if(n>max)throw Error("OBSERVER_PRIVATE_OBJECT_LIMIT");parts.push(Buffer.from(z.value));}}
+  finally{await reader.cancel().catch(()=>{});}
+  if(!current()||io.token()!==token)throw Error("OBSERVER_PRIVATE_OBJECT_REVOKED");
+  const bytes=Buffer.concat(parts);return raw?bytes:JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+ }
+ const meta=k=>call(k,"",{fields,supportsAllDrives:"true"},262144);
+ const own=m=>!!m&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;
+ async function acl(k){
+  const r=await call(k,"/permissions",{fields:"nextPageToken,permissions(id,type,role,deleted)",supportsAllDrives:"true",pageSize:"100"},262144);
+  return !r.nextPageToken&&Array.isArray(r.permissions)&&r.permissions.length===1&&r.permissions[0].type==="user"&&r.permissions[0].role==="owner"&&r.permissions[0].deleted!==true;
+ }
+ async function ancestry(){
+  const root=await meta("root"),chain=[],seen=new Set([spec.id]);let k=spec.parentId;
+  if(!id(root?.id)||!own(root)||root.mimeType!=="application/vnd.google-apps.folder")throw Error("OBSERVER_PRIVATE_OBJECT_ROOT");
+  while(k!==root.id){
+   if(!id(k)||seen.has(k)||chain.length>=32)throw Error("OBSERVER_PRIVATE_OBJECT_ANCESTRY");seen.add(k);
+   const m=await meta(k);
+   if(m?.id!==k||!own(m)||m.mimeType!=="application/vnd.google-apps.folder"||!Array.isArray(m.parents)||m.parents.length!==1||!await acl(k))throw Error("OBSERVER_PRIVATE_OBJECT_ANCESTRY");
+   chain.push(m);k=m.parents[0];
+  }
+  return {root,chain};
+ }
+ const exact=m=>m?.id===spec.id&&own(m)&&C(m.parents)===C([spec.parentId])&&["application/json","text/plain"].includes(m.mimeType)&&typeof m.version==="string"&&/^\d{1,40}$/.test(m.version)&&typeof m.size==="string"&&/^[1-9]\d{0,7}$/.test(m.size)&&Number(m.size)<=20*1024*1024&&m.capabilities?.canDownload===true;
+ const parents=await ancestry(),a=await meta(spec.id);
+ if(!exact(a)||!await acl(spec.id))throw Error("OBSERVER_PRIVATE_OBJECT_METADATA");
+ const bytes=await call(spec.id,"",{alt:"media",supportsAllDrives:"true"},Number(a.size),true);
+ if(bytes.length!==Number(a.size)||D(bytes)!==spec.bytesSha256)throw Error("OBSERVER_PRIVATE_OBJECT_BYTES");
+ const b=await meta(spec.id);
+ if(!exact(b)||C(a)!==C(b)||!await acl(spec.id)||C(await ancestry())!==C(parents)||!current())throw Error("OBSERVER_PRIVATE_OBJECT_CHANGED");
+ const norm=m=>({...m,mime:m.mimeType,canDownload:m.capabilities?.canDownload===true});
+ return {before:norm(a),after:norm(b),bytes:Array.from(bytes),observedAt:io.now()};
+}
+const legacyStateCore=vm.runInNewContext(source+"\n({valid:v6WorkspaceLegacyStateScopeValid,component:v6WorkspaceLegacyStateComponentFromIO,principal:v6WorkspacePrincipalObservation});");
+async function observeLegacyState(scope,spec,principal,io){
+ const start=io.now(),pin=C([scope,spec,principal]),current=()=>io.current()===true&&C([scope,spec,principal])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const coreIO={digest,now:io.now,current,digestBytes:b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),utf8:b=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(b))};
+ if(!legacyStateCore.valid(S,coreIO,spec,scope,principal))throw Error("OBSERVER_LEGACY_STATE_SCOPE");
+ let result,actual=null,reads=0,metas=0,acls=0;
+ if(spec.kind==="FULL_DELTA")result=legacyStateCore.component(S,coreIO,spec,scope,principal);
+ else{
+  actual=await observePrivateDriveObject(spec,{...io,current});
+  // Feed the two independently read provider observations to the existing
+  // shared GAS validator, in its original order; no fabricated metadata.
+  const scoped={...coreIO,meta:k=>{if(k!==spec.id||!current()||metas>=2)throw Error("OBSERVER_LEGACY_STATE_READBACK");return metas++===0?actual.before:actual.after;},privateOwnerOnly:k=>{if(k!==spec.id||!current()||acls>=2)throw Error("OBSERVER_LEGACY_STATE_READBACK");acls++;return true;},readSource:(m,r,b)=>{if(m.id!==spec.id||r.method!=="DOWNLOAD"||b.maxBytes!==20*1024*1024||!current()||reads++)throw Error("OBSERVER_LEGACY_STATE_READBACK");return actual.bytes;}};
+  result=legacyStateCore.component(S,scoped,spec,scope,principal);
+  if(metas!==2||acls!==2||reads!==1)throw Error("OBSERVER_LEGACY_STATE_READBACK");
+ }
+ if(!result||!current()||result.gatePassed!==false||result.releaseAuthorized!==false)throw Error("OBSERVER_LEGACY_STATE_REVIEW");
+ return {status:"OWNER_LEGACY_STATE_COMPONENT_OBSERVED",scopeSeal:scope.seal,principalSeal:principal.seal,component:result,observationSource:actual?"INDEPENDENT_PRIVATE_DRIVE_REST":"PRINCIPAL_PROPERTY_COMMITMENT",pendingPreservation:"NOT_VERIFIED",gatePassed:false,releaseAuthorized:false};
+}
+async function legacyStateTests(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}},D=b=>crypto.createHash("sha256").update(b).digest("hex");
+ const state={schema:1,repo:"Secileya/Novel",controlFolder:"control",files:{chapter:{id:"original",gitSha:"a".repeat(40)}},watch:{original:{version:"7",dirty:true}},reversePending:{original:true},candidates:{},routes:{},errors:{},discovery:{complete:false,queue:[]}},raw=Buffer.from(JSON.stringify(state)),spec={kind:"V3",id:"state",parentId:"control",bytesSha256:D(raw)},delta=JSON.stringify({complete:"a".repeat(40),pending:null});
+ let now=1000,mode="",live=true,token="observer",calls=0,media=0,metaReads=0,folderReads=0;
+ const principal=(pointer="state")=>legacyStateCore.principal(S,{digest,now:()=>now,current:()=>live,writerId:()=>"old",principal:()=>"fixture@example.invalid",triggers:()=>[],scriptProperties:()=>({NOVEL_SYNC_STATE_ID:pointer,NOVEL_FULL_DELTA_V1:delta}),userProperties:()=>({}),lock:f=>f()},"old","a".repeat(64));
+ const scope=(s,p)=>{const b={schema:1,kind:"WORKSPACE_LEGACY_STATE_READ_SCOPE_V1",ownerApproved:true,writerId:"old",stateSpecSha256:digest(C(s)),principalSha256:p.principalSha256};return {...b,seal:digest(C(b))};};
+ const owner={ownedByMe:true,shared:false,trashed:false},F="application/vnd.google-apps.folder";
+ const io={now:()=>now,current:()=>live,token:()=>token,fetch:async(u,o)=>{
+  calls++;const url=new URL(u),parts=url.pathname.split("/"),k=parts[4];if(url.origin!=="https://www.googleapis.com"||!["root","control","state"].includes(k)||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer observer")throw Error("fixture scope");
+  if(mode==="http")return new Response("",{status:403});
+  if(url.searchParams.get("alt")==="media"){media++;if(mode==="revoked")live=false;if(mode==="token")token="changed";return new Response(mode==="bytes"?Buffer.alloc(raw.length):raw,{status:200});}
+  let r;
+  if(parts[5]==="permissions")r={permissions:[{type:"user",role:"owner"}],...(mode==="acl"?{nextPageToken:"next"}:{})};
+  else if(k==="root")r={id:"actualRoot",name:"root",mimeType:F,version:"1",...owner};
+  else if(k==="control"){folderReads++;r={id:k,name:"control",mimeType:F,version:mode==="ancestry"&&folderReads>1?"2":"1",parents:[mode==="cycle"?"control":"actualRoot"],...owner};}
+  else{metaReads++;r={id:k,name:"state",mimeType:"application/json",version:mode==="version"&&metaReads>1?"2":"1",size:String(raw.length),parents:["control"],capabilities:{canDownload:true},...owner,...(mode==="shared"?{shared:true}:{})};}
+  return new Response(JSON.stringify(r),{status:200});
+ }};
+ const run=(s=spec,p=principal())=>{media=0;metaReads=0;folderReads=0;return observeLegacyState(scope(s,p),s,p,io);};
+ const result=await run();ok("actual readonly REST feeds exact shared legacy census and preserves unresolved pending",media===1&&result.component.census.objects[0].id==="original"&&result.component.census.holds.includes("DISCOVERY_INCOMPLETE")&&result.component.census.pendingUnpreserved===null&&result.gatePassed===false&&result.releaseAuthorized===false);
+ const before=calls;ok("wrong actual pointer blocks before any network",await fails(()=>run(spec,principal("different")))&&calls===before);
+ for(const m of ["http","acl","shared","cycle","bytes","version","ancestry","revoked","token"]){mode=m;ok("legacy provider rejects "+m,await fails(()=>run()));live=true;token="observer";}
+ mode="";const p=principal();now+=120001;const n=calls;ok("stale principal no network",await fails(()=>run(spec,p))&&calls===n);
+ const ds={kind:"FULL_DELTA",propertyText:delta},d=await run(ds);ok("Full Delta uses exact principal property commitment, retains historical hold and never fetches Drive",d.component.census.holds.includes("DELTA_HISTORY_CHAIN_REVIEW")&&calls===n&&d.observationSource==="PRINCIPAL_PROPERTY_COMMITMENT");
+ ok("no raw principal property or checkpoint text in private component",!JSON.stringify(result).includes("fixture@example.invalid")&&!JSON.stringify(result).includes("reversePending"));
+ return out;
+}
+
 // Private W5 input upload: separately approved scope, no source writes.
 // A reserved Drive ID is persisted before the only POST. Every subsequent
 // invocation is GET-only, including after an unknown upload result.
@@ -607,14 +702,21 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length}));return;}
  if(mode==="--observe-principal"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const result=await observePrincipal(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--observe-legacy-state"){
+  if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-legacy")throw Error("OBSERVER_LEGACY_STATE_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),pp=privatePath(extra[0],true),raw=fs.readFileSync(p,"utf8"),principalRaw=fs.readFileSync(pp,"utf8"),input=JSON.parse(raw),principal=JSON.parse(principalRaw);
+  if(C(Object.keys(input).sort())!==C(["scope","spec"])||principal.status!=="OWNER_PRINCIPAL_COMPONENT_OBSERVED"||principal.gatePassed!==false||principal.releaseAuthorized!==false)throw Error("OBSERVER_LEGACY_STATE_SCOPE");
+  const result=await observeLegacyState(input.scope,input.spec,principal.observation,{current:()=>fs.readFileSync(p,"utf8")===raw&&fs.readFileSync(pp,"utf8")===principalRaw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--stage-w5-input"){
