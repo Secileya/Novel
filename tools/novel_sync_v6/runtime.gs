@@ -375,6 +375,51 @@ function novelV6UnifiedRuntimeStageClock_(observer){
   return v6StageUnifiedRuntimeClock(S,{atomic:f=>f(),writerId:()=>writer,digest,config:()=>read(k),roster:()=>read(rk),legacyHealth:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),current,authority,intent:()=>read(ik),saveIntent:x=>{const v=JSON.stringify(x);p.setProperty(ik,v);if(p.getProperty(ik)!==v)throw Error("UNIFIED_CLOCK_INTENT_READBACK");},triggers:v6RuntimeClockTriggers66,create:n=>ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(n).create()});
  }finally{novelV5ActiveBudget_=null;l.releaseLock();}
 }
+
+// Install the exact staged clock identity into the roster without enabling
+// execution. The independent active-roster verifier must then read the
+// actual project, all principal/legacy observations and all seven receipts.
+// A failed readback leaves a disabled, recoverable handoff, never a grant.
+function v6BindUnifiedRuntimeClock(S,io){
+ const C=S.canonical,eq=(a,b)=>C(a)===C(b),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),sign=b=>({...b,seal:io.digest(C(b))}),valid=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return io.digest(C(b))===seal;};
+ const out=(status,extra={})=>({status,overall:"PARTIAL",enabled:false,productionWritesAuthorized:false,publicationAuthorized:false,releaseAuthorized:false,...extra});
+ return io.atomic(()=>{
+  const c=io.config(),r=io.roster(),stage=io.intent(),writer=io.writerId(),g=io.releaseGrant(),clocks=io.triggers();
+  if(!id(writer)||!c||c.writerId!==writer||c.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.isolated!==true||c.enabled!==false||c.scheduleApproved!==false||c.publicWritesEnabled!==false||c.bindings?.git?.enabled!==false||c.bindings.git.ownerApproved!==false||c.privateDiscovery02!==undefined||c.scopedPublication58===true||c.bootstrapApproved===true||c.nativeSetupApproved===true||c.readingSetupApproved===true||!Number.isSafeInteger(c.revision)||c.revision<1||![5,10,15,30].includes(c.intervalMinutes))return out("UNIFIED_CLOCK_PAUSED_CONFIG_REQUIRED");
+  if(!valid(stage)||Object.keys(stage).sort().join(",")!=="configSha256,intervalMinutes,kind,pausedRosterSeal,phase,releaseSeal,schema,seal,triggerId,writerId"||stage.schema!==1||stage.kind!=="WORKSPACE_UNIFIED_CLOCK_STAGE_V1"||stage.phase!=="CLOCK_OBSERVED"||stage.writerId!==writer||stage.configSha256!==io.digest(C(c))||stage.intervalMinutes!==c.intervalMinutes||!id(stage.triggerId)||!valid(g)||g.mode!=="WORKSPACE_AUTHOR_RELEASE_V1"||g.ownerApproved!==true||g.repository!=="Secileya/Novel"||g.ref!=="main"||g.writerId!==writer||g.seal!==stage.releaseSeal)return out("UNIFIED_CLOCK_STAGE_REQUIRED");
+  if(!valid(r)||r.schema!==1||r.mode!=="WORKSPACE_WRITER_ROSTER_V1"||r.ownerApproved!==true||r.writerId!==writer||r.binding!==g.binding||r.workspaceRootId!==g.workspaceRootId||r.sourceSha256!==g.sourceSha256||r.triggerId!==null&&r.triggerId!==stage.triggerId||!v6ClockRoster66(clocks)||clocks.length!==1||clocks[0].id!==stage.triggerId)return out("UNIFIED_CLOCK_ROSTER_REQUIRED");
+  const {seal,...body}=r,paused=sign({...body,triggerId:null}),bound=sign({...body,triggerId:stage.triggerId}),noLease=()=>!io.legacyHealth()?.lease&&!io.unifiedHealth()?.lease;
+  if(paused.seal!==stage.pausedRosterSeal)return out("UNIFIED_CLOCK_ROSTER_REQUIRED");
+  const guard=()=>io.current()===true&&eq(io.config(),c)&&eq(io.intent(),stage)&&eq(io.releaseGrant(),g)&&eq(io.triggers(),clocks)&&noLease();
+  if(!guard())return out("UNIFIED_CLOCK_DRAIN_OR_CONTROL_REQUIRED");
+  if(r.triggerId===null){
+   if(!eq(io.roster(),paused))return out("UNIFIED_CLOCK_ROSTER_REQUIRED");
+   // Control binding only. A crash or uncertain save is reconciled by
+   // exact roster readback, with the runtime config still disabled.
+   try{io.saveRoster(bound);}catch(_){}
+  }
+  if(!guard()||!eq(io.roster(),bound))return out("UNIFIED_CLOCK_BIND_READBACK_REQUIRED",{stageSeal:stage.seal});
+  const a=io.authority(),probe={writerId:writer,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal};
+  if(!a||v6WorkspaceAuthorReleaseCurrent(S,a,probe)!==true||!guard()||!eq(io.roster(),bound))return out("UNIFIED_CLOCK_INDEPENDENT_ACTIVE_REVIEW_REQUIRED",{stageSeal:stage.seal,rosterBound:true});
+  return out("UNIFIED_CLOCK_BOUND_DISABLED",{stageSeal:stage.seal,rosterSeal:bound.seal,rosterBound:true,activeRosterVerified:true,allSevenReceiptsVerified:true,runtimeObserverVerified:false,activationRequired:true});
+ });
+}
+// The independent observer must be supplied by the eventual owner
+// transport. No public tick or schedule entrypoint is enabled here.
+function novelV6UnifiedRuntimeBindClock_(observer){
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),k="NOVEL_V6_RUNTIME_CONFIG",rk="NOVEL_V6_WORKSPACE_WRITER_ROSTER",ik="NOVEL_V6_UNIFIED_CLOCK_STAGE_V1",gk="NOVEL_V6_WORKSPACE_RELEASE_GRANT",keys=[k,gk,ik,"NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN"],raw=keys.map(x=>p.getProperty(x)),read=x=>JSON.parse(p.getProperty(x)||"null"),cfg=read(k),t=cfg?.bindings?.transfer,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
+ const out=status=>({status,overall:"PARTIAL",enabled:false,productionWritesAuthorized:false,releaseAuthorized:false});
+ if(!observer||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||typeof observer.runtimeCurrent!=="function"||!observer.scriptObserver||!t||!Number.isSafeInteger(t.maxBytes)||t.maxBytes<1||novelV5ActiveBudget_)return out("UNIFIED_CLOCK_OBSERVER_REQUIRED");
+ const current=()=>observer.runtimeCurrent()===true&&keys.every((x,i)=>p.getProperty(x)===raw[i]),l=LockService.getScriptLock();if(!l.tryLock(5000))return out("UNIFIED_CLOCK_BUSY");
+ try{
+  if(!current())return out("UNIFIED_CLOCK_CONTROL_CHANGED");
+  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_UNIFIED_RUNTIME_RETRY"),v=>p.setProperty("NOVEL_V6_UNIFIED_RUNTIME_RETRY",String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
+  novelV5ActiveBudget_=budget;
+  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,journalFolderId:t.journalFolderId,maxBytes:t.maxBytes};
+  return v6BindUnifiedRuntimeClock(S,{atomic:f=>f(),writerId:()=>writer,digest,config:()=>read(k),roster:()=>read(rk),legacyHealth:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),current,intent:()=>read(ik),releaseGrant:()=>read(gk),saveRoster:x=>{if(!current())throw Error("UNIFIED_CLOCK_CONTROL_CHANGED");const v=JSON.stringify(x);p.setProperty(rk,v);if(p.getProperty(rk)!==v)throw Error("UNIFIED_CLOCK_ROSTER_READBACK");},triggers:v6RuntimeClockTriggers66,authority:()=>novelV6WorkspaceReleaseAuthority_(b,budget,{...observer,held:()=>true,runtimeCurrent:current})});
+ }finally{novelV5ActiveBudget_=null;l.releaseLock();}
+}
+
 function testV6StageUnifiedRuntimeClock(S){
  const C=S.canonical,H="a".repeat(64),G="b".repeat(40),digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
  const workspace={rootId:"new",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:G,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:G,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,migrationReadbackVerified:true,fullAcceptanceVerified:true,activeWriters:0},e={activation:{phase:"PRODUCTION_ACTIVATE",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_ACTIVATE",rootId:"new"}},receipts:Object.fromEntries(v6WorkspaceReleaseGates().map(k=>[k,H]))},g=seal({schema:1,mode:"WORKSPACE_AUTHOR_RELEASE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",binding:H,policyPin:H,scopeSeal:H,sourceSha256:H,workspaceRootId:"new",evidenceSha256:digest(C(e))}),r=seal({schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"writer",binding:H,workspaceRootId:"new",sourceSha256:H,manifestSha256:H,fileSetSha256:H,sourceCommit:G,triggerId:null,legacy:[{writerId:"old",stoppedSourceSha256:H,stoppedStateSha256:H,handlers:["syncQuick"]}]}),cfg={writerId:"writer",workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",isolated:true,enabled:false,scheduleApproved:false,publicWritesEnabled:false,revision:4,intervalMinutes:5,bindings:{git:{enabled:false,ownerApproved:false}}},clock={handler:"novelV6RuntimeTick",id:"clock",clock:true},probe={writerId:"writer",binding:H,policyPin:H,scopeSeal:H};
@@ -401,6 +446,19 @@ function testV6StageUnifiedRuntimeClock(S){
  f=fixture();f.run();f.cfg={...cfg,revision:5};ok("changed paused config cannot reuse stage intent",f.run().status==="UNIFIED_CLOCK_INTENT_REVIEW"&&f.creates===1);
  f=fixture();f.cfg={...cfg,enabled:true,scheduleApproved:true};ok("already enabled config cannot enter staging",f.run().status==="UNIFIED_CLOCK_PAUSED_CONFIG_REQUIRED"&&!f.creates);
  f=fixture();f.io.saveIntent=()=>{};ok("reservation readback failure prevents create",f.run().status==="UNIFIED_CLOCK_RESERVATION_REVIEW"&&!f.creates);
+ function bindFixture(){
+  const x=fixture();x.writes=0;x.bindIO={...x.io,releaseGrant:()=>g,authority:()=>x.io.authority,saveRoster:r=>{x.writes++;x.roster=r;}};x.bind=()=>v6BindUnifiedRuntimeClock(S,x.bindIO);return x;
+ }
+ f=bindFixture();ok("no stage cannot bind any roster",f.bind().status==="UNIFIED_CLOCK_STAGE_REQUIRED"&&!f.writes);
+ f.run();z=f.bind();ok("actual staged identity binds once and independently checks all seven gates and active writer while disabled",z.status==="UNIFIED_CLOCK_BOUND_DISABLED"&&z.activeRosterVerified&&z.allSevenReceiptsVerified&&!z.runtimeObserverVerified&&!z.releaseAuthorized&&!f.cfg.enabled&&f.writes===1&&f.roster.triggerId==="clock"&&f.active===1&&f.checks===2);
+ ok("bound roster restarts by independent verification without rewriting or recreating trigger",C(f.bind())===C(z)&&f.writes===1&&f.creates===1&&f.active===2);
+ f=bindFixture();f.run();f.allowed=false;z=f.bind();ok("missing current gate after binding leaves disabled and requires independent active review",z.status==="UNIFIED_CLOCK_INDEPENDENT_ACTIVE_REVIEW_REQUIRED"&&f.writes===1&&!f.cfg.enabled&&!z.releaseAuthorized);f.allowed=true;ok("fresh independent proof recovers bound disabled state without rewrite",f.bind().status==="UNIFIED_CLOCK_BOUND_DISABLED"&&f.writes===1);
+ f=bindFixture();f.run();f.io.authority.liveReleaseState=()=>f.io.authority.preactivationState();ok("zero-writer observation never satisfies active binding",f.bind().status==="UNIFIED_CLOCK_INDEPENDENT_ACTIVE_REVIEW_REQUIRED"&&!f.cfg.enabled);
+ f=bindFixture();f.run();f.clocks=[{...clock,id:"wrong"}];ok("foreign clock rejected before roster write",f.bind().status==="UNIFIED_CLOCK_ROSTER_REQUIRED"&&!f.writes);
+ f=bindFixture();f.run();f.roster=seal({...Object.fromEntries(Object.entries(r).filter(([k])=>k!=="seal")),legacy:[{...r.legacy[0],stoppedStateSha256:"c".repeat(64)}]});ok("resealed changed paused roster cannot borrow staged clock",f.bind().status==="UNIFIED_CLOCK_ROSTER_REQUIRED"&&!f.writes);
+ f=bindFixture();f.run();f.unifiedHealth={lease:{id:"retained"}};ok("retained lease blocks roster binding",f.bind().status==="UNIFIED_CLOCK_DRAIN_OR_CONTROL_REQUIRED"&&!f.writes);
+ f=bindFixture();f.run();const save=f.bindIO.saveRoster;f.bindIO.saveRoster=x=>{save(x);throw Error("lost response");};ok("lost roster save response independently read back without enabling",f.bind().status==="UNIFIED_CLOCK_BOUND_DISABLED"&&f.writes===1&&!f.cfg.enabled);
+ f=bindFixture();f.run();f.bindIO.saveRoster=()=>{f.writes++;};ok("unconfirmed roster write cannot pass active verification",f.bind().status==="UNIFIED_CLOCK_BIND_READBACK_REQUIRED"&&f.active===0&&!f.cfg.enabled);
  return out;
 }
 
