@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。"
+    "next": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
+    "activeStep": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
-    "next": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
+    "activeStep": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。",
+    "next": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -15088,6 +15088,234 @@
         },
         "live": false
       }
+    },
+    "deliveryPlan": {
+      "date": "2026-12-17",
+      "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃與固定施工包",
+      "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
+      "currentPackage": "P1",
+      "firstUnverifiedTask": "P1.1",
+      "status": "PLAN_PERSISTED_IMPLEMENTATION_NOT_CLOSED",
+      "packages": [
+        {
+          "id": "P1",
+          "title": "打通真正的同步主幹（當前整包，對應 C1/C2、W1/W2/W4 的部署前功能）",
+          "status": "IN_PROGRESS_NOT_CLOSED",
+          "tasks": [
+            {
+              "id": "P1.1",
+              "title": "有限的執行鏈核對與實際減法",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P1.2",
+              "title": "完成同一build的公開入口到真實共用引擎",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P1.3",
+              "title": "由上述真正入口完整跑主幹",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P1.4",
+              "title": "跑同一入口的反例",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P1.5",
+              "title": "完整整合與回歸",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "隔離/本地可執行版本實際跑完整上述序列，正式入口在有效授權環境可路由至同一引擎、無條件拒絕已替換為有實際provider的安全判斷，未授權仍拒絕；相應測試及提交可追溯。正式雲端W4留待P6，不要求作者先裝中間版。只完成P1.1、某個receipt/adapter或僅內部wheel測試均不能結束P1。"
+        },
+        {
+          "id": "P2",
+          "title": "把同步能力補齊至日常可用（C2/C3/C4，W1/W2）",
+          "status": "QUEUED",
+          "tasks": [
+            {
+              "id": "P2.1",
+              "title": "沿P1同一主幹完成文字/Markdown/TXT、native Docs結構/清單/表格/圖片及附件、RAW和其他格式、資料夾/新作品/新章節的支援矩陣。實際原始上傳bytes與rendered圖分開；修復已知RAW reverse、native parent/version條件、原圖血緣與不支援格式安全處置。API沒有CAS時採已允許的可逆原地/版本保全路徑及衝突例外，不假造原子能力或靜默漏檔。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P2.2",
+              "title": "全域發現（My Drive根、深層、共享/可見、完整分頁）、變更/移動/同名/刪除/復原、路徑歸屬、已核准工作區自動同步、私人未知例外/通知與恢復；不重新掃已固定且未變資料，不將來源辨識變成人工待辦。實際索引刷新、來源/歷史/衍生隔離、原件讀回。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P2.3",
+              "title": "用P1實測logical成本及既有 audit_scheduler_capacity08.cjs 的同一目標修正排程、metadata、索引、熱路徑、配額退避和公平追趕；不反覆全歷史審計，不使高負荷正常情況長期停擺。既有10/30/75s失敗情境逐一重測，若物理配額使某目標不可達，提供實際量化、最佳可行實作與清楚未達標狀態，不改測試門檻掩蓋。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P2.4",
+              "title": "把所有格式/發現/例外/衝突/恢復/通知/閱讀/重跑情境在共用入口完成回歸，提交並核對；保留適用24phase/七lane遙測。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "完整使用情境有可執行實作與讀回，不存在無理由的功能hold；已知可修復效能缺陷處理、既定模型與真實驗收差異記清，仍待雲端測量不標正式PASS。"
+        },
+        {
+          "id": "P3",
+          "title": "完整可逆遷移、舊資料保全與兩端整治（C3/C5/C6，W3/W5）",
+          "status": "QUEUED",
+          "tasks": [
+            {
+              "id": "P3.1",
+              "title": "重用已驗證全庫分類/候選277搬移及138引用改動，重新釘最新main及可存取Drive，僅重算差分、活動引用/導航與重複角色；核對根目錄來源/原件血緣、未知/排除/未同步來源，不重跑已證全庫、不以歷史缺鏈數清零為目標。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P3.2",
+              "title": "用已有legacy state census、RAW/native capture/recheck、revision/source backup、owner observer、retained witness實作完整可續跑保全及獨立讀回，包含舊V3/one-way mirror/full-delta的pending、歷史、源碼和實際writer名冊。修正備份/restore可操作缺口；不刪原件、不改舊writer、不用不存在的API證據保證完整歷史；不可取的歷史依既定安全要求保留原ID與實際例外。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P3.3",
+              "title": "接通真正owner W5 STAGE/PREPARE/CLAIM/AUTHORIZE/READBACK、private input、phase/gate、一次性遠端CAS與Drive搬移/原地保全、readback和rollback；已有CAS native sender、同一批准自動派票、完整Git樹本地驗證直接重用。核對實際Drive ID/ACL/版本/目標/新增稿，不提前正式寫。把配置自動生成，禁止要求作者逐檔填ID或手工批准同一操作多次。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P3.4",
+              "title": "在固定當前樹與隔離/本地環境完整演練正向遷移、競爭、斷線、恢復、回滾與遷移後的新稿保留；驗證兩端manifest、可恢復原件、索引與引用、未知結果不重送；提交實際工具/整合測試。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "所有部署前遷移程式及演練完成，W5僅剩經授權的真實環境動作；未解釋資料差異不能標結案。"
+        },
+        {
+          "id": "P4",
+          "title": "閱讀、家庭總檔、兩AI準備（C7，W6）",
+          "status": "QUEUED",
+          "tasks": [
+            {
+              "id": "P4.1",
+              "title": "接通真正W6 phase inspector、閱讀/家庭公開owner工作流程及paused生成；重用固定Git代際及精確全文生成器，針對新工作區缺的canonical 01/05做實際生成/讀回接線、正確導航及更新。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P4.2",
+              "title": "重新釘當前家庭來源；利用已有13個補充檔候選、逐段及版本稽核、既有完整合併候選和34卷/287索引證據。批次核對所有有效內容、原文/版本衝突和差異，保留來源；僅依另行授權的正式維護合併Canon，不用字面命中假裝語義完成。未授權內容保留候選不升格。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P4.3",
+              "title": "跑閱讀格式、完整原文、上下文/導航、大型分卷、桌面/手機與最新增量回歸，驗證AI從共用入口定位完整正確來源、保存到正確相對路徑、再次讀回所需的規則/工具；ChatGPT可用連接器實證先做，Gemini實際使用留P6。接入遷移後重新生成及索引更新，不另造第二個閱讀底座。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "家庭與閱讀程式、可驗證資料及兩AI操作鏈已部署前準備完成；真正canonical Drive、實際兩AI使用及正式家庭閘門仍依證據判定。"
+        },
+        {
+          "id": "P5",
+          "title": "完整最終候選包、初始化與操作鏈（C8，W4–W7部署前）",
+          "status": "QUEUED",
+          "tasks": [
+            {
+              "id": "P5.1",
+              "title": "用已完成P1–P4的源碼做完整build、端到端及回歸、真實本地Git、效能模型/安全/回滾/閱讀；修掉已知可處理的缺陷，不用全綠CI掩蓋目標未達。核對所需實際build模組/發布檔，重用既有overlay/upgrade/rollback及分類；不為維持歷史模組數保留死路徑。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P5.2",
+              "title": "生成一次可重現的安裝包、實際可操作的初始化與配置生成、owner部署/OAuth/隔離執行、保全/停機排空、W5/W6、七閘門及最後啟用/回滾的一條操作鏈。重用owner工具，把必要手工操作限於真實Google授權、現場部署與正式許可，無逐檔操作、無假想多帳號常駐RPC、無中間版安裝。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P5.3",
+              "title": "釘最新main/dev，核對正式發布清冊的全部必需源碼與候選差分、保留作者並行新稿與歷史，做精確發布候選及回滾演練；未授權不發布工程源碼/小說/Drive或停舊writer。同步實際版本、測試和剩餘真實環境要求。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "已完成所有可先做的程式及工具，最終包可實際安裝且有可重現操作鏈。只有到這個出口，才可向作者提出一次最終部署/授權；不得以P1–P4部分完成提前要求安裝。"
+        },
+        {
+          "id": "P6",
+          "title": "一次受控部署後真實驗收及遷移（W4/W5/W6）",
+          "status": "QUEUED",
+          "tasks": [
+            {
+              "id": "P6.1",
+              "title": "在作者實際OAuth/安裝後讀回Apps Script source/manifest/觸發器，保持paused/隔離；跑W4真實七lane/24phase、雙向與全部格式/新作/衝突/中斷/權限、版本保全、獨立歷史證據及真實配額/延遲，修實際缺陷後再驗；不以離線代替。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P6.2",
+              "title": "W4通過且取得具體授權後，舊writer實際備份、停用排空，重新釘兩端，執行W5分批CAS遷移、原件/歷史/新稿保全與獨立讀回。兩端樹、內容、版本、引用、排除及恢復證據一致才過；失敗可保留新稿回滾。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P6.3",
+              "title": "W5通過後完成canonical Drive家庭01/05、有效家庭全文合併及閱讀導航；ChatGPT及Gemini各自實際讀規則、讀全文、保存正確路徑、更新和重讀；全庫差分與原件保全逐項核對。只有真實證據成立才過W6及相應閱讀/家庭/全庫閘門。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "真實W4、W5、W6及適用資料/閱讀/家庭驗收具備獨立實證；所有授權、不可操作環節據實，不跨越順序。"
+        },
+        {
+          "id": "P7",
+          "title": "正式發布與唯一writer切換（W7）",
+          "status": "QUEUED",
+          "tasks": [
+            {
+              "id": "P7.1",
+              "title": "經批准在最新main精確發布全部必要工程檔，讀回正式Git及同一GAS實際source/部署/觸發器；核對實際七gate、舊writer停止/排空/保全、現行唯一writer與回滾路徑。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P7.2",
+              "title": "受控啟用唯一正式時鐘，實際觀察自動雙向增量、完整性、延遲、重跑與新稿讀寫；確認舊系統可安全退役、不刪歷史。任一實證不符即依既有安全規則停寫、保存後來新稿、修復/回滾，不能硬標PASS。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            },
+            {
+              "id": "P7.3",
+              "title": "最終交付實際版本、安裝/日常使用入口、兩AI驗收、資料與回滾證據；全部既定正式閘門通過才宣告完成，不再無目的增加工程。",
+              "status": "NOT_VERIFIED_COMPLETE",
+              "evidence": []
+            }
+          ],
+          "exit": "全部既定正式閘門具真實獨立實證、唯一writer正常運行、舊writer安全退役、回滾路徑可用且最終交付。"
+        }
+      ],
+      "baseline": {
+        "sourceCommit": "9bdf020be647a0457b587e1aeb2bcaa81bc43206",
+        "ciRun": 49839737458,
+        "offline": "success",
+        "familyChain": "success",
+        "unifiedTick": "UNIFIED_RUNTIME_OBSERVER_REQUIRED",
+        "schedulerModelPassed": 2,
+        "schedulerModelTotal": 5,
+        "formalGatesPassed": 0
+      },
+      "completionRule": "All current package tasks, exit evidence, fixes, integration, commit/readback and durable checkpoint before ordinary completion response; continue other feasible subtasks on actual blocker. No new plan or duplicate verification layer; no premature install, no fake PASS, no relaxation of existing safety gates.",
+      "next": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。"
     }
   }
 }
