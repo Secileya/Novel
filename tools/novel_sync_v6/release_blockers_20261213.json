@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "W4 closing history pointer / final index fence; complete phase-author E2E and final live Docs/provider observations",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新完整雙success仍19a0f759 / CI49757930914（legacy67、W4 mocks115、W5 full local Git CAS132/84 async、277 moves/138 refs/8 docs、exact rollback、0 production writes，非live）；58f517e2 / 49759708914 offline failure已由e7aa4ffa修復但尚未取得新版offline pass；本輪讀回同CI family-chain153292164788 success，固定main fefaebf8，實際log 132/84 async、277/138/8、originalTree=rollbackTree=809d6182abccd67cfad24f7329e4b5b856e95f3d、0 production writes、driveVerified=false。前輪retained sweep/f52a66d5保留（原始碼定向16+4，整合未通過確認）。本輪46c35609新增--observe-legacy-native-archive：固定approved native capturePlan及capture/copy/evidence immutable heads與census ordinal（每頁8來源），重用S.build及private journal reader、v6NativeTaskPlan、inspectV6NativeDocument；從原capture row推導copy/evidence keys，選取必要manifest/shards、核對capture/copy/evidence綁定及來源/版本/完整taskPin/chainSha256；獨立讀原生副本Docs結構及已封存structure、revision index、圖片、revision DOCX完整bytes/SHA256/ACL/ancestry/version，拒絕foreign object/receipt、內容漂移、任務順序/歷史lineage不符，原始來源不讀寫、不跟contentUri/export URL、不擴grant。CAPTURE_HELD與NON_NATIVE分類保留；native revision export不等於原生完整provider history，rendered image不等於原始上傳bytes。616df6f2加入6項完整S.build immutable journal/mock REST與chain回歸；實際blob 23165e7f0144c5347d94849b2e005b4170867223，JS語法解析通過，V8 actual verifier及共享planner/inspect/plan定向13/13（stub readback/非密碼學digest），尚未執行完整REST於本地。最新CI49762854321 offline153302288901及family153302288223 in_progress；如被同源交接run取代查最新實際logs，修復真實failure。續作native page全來源持久化自動調度/聚合、來源級可恢復provider stop（目前未知及quota均fail-closed需明確latch恢復）、原始附件與live歷史/原件例外，其他非匹配RAW retained archive來源、actual preservation batch interrupted journal續跑及超容量分段、live capture head/principal/pointer/pause/drain/pending、全量覆蓋；W4其餘scenario/完整gate artifacts/phase authority、C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7繼續。新native讀回僅8來源頁、未聚合也未確認全provider history，原始ZIP CRC僅保留capture diagnostic/核對精確archive bytes，非重新格式審核。Stingray 8021去重來源ID/386 errors非遺失，本輪未重查；走GitHub connector及V8，未實際Drive/GAS、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在，跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變、作者無安裝操作。"
+    "next": "作者要求補真正阻塞並繼續，完整目標及七閘門不降，暫不安裝中間版。優先C1/C8正式執行控制鏈：現行公開novelV6RuntimeTick仍拒絕unified mode，內部novelV6UnifiedWorkspaceRuntimeStep_(observer)已有七lane與24phase；不得以自報布林、過期本地收據或空observer解除。先把現有owner獨立證據/全principal及實際provider讀回接成可執行authority與排程所需observer，核對實際GAS/Node邊界、憑證與時效，不能要求長期手動逐tick；無需外部付費服務或新權限，若真實環境不支援再明確評估架構。新52561ac2拆分同一七gate verifier的zero-writer preparatory check與active writer author check（七項exact keys），v6StageUnifiedRuntimeClock/內部GAS adapter保持cfg disabled，要求獨立preactivation/legacy stop+drain/全七gate、同一release seal及paused roster，持久CREATE_RESERVED後最多一次create，精確readback CLOCK_OBSERVED，未知absent不重送，產出唯一trigger ID與proposed roster，不啟用。8c6fe138新增v6BindUnifiedRuntimeClock/內部GAS adapter，由exact stage自動綁定新roster seal，失聯讀回、仍disabled，獨立active roster及七gate重新驗證，成功UNIFIED_CLOCK_BOUND_DISABLED仍runtimeObserverVerified=false/releaseAuthorized=false。實際blob runtime 8bd92bd61fe1f74533dee9063882a15a03b35895、preview c954b09159a98b4c10764479721049c825d54371，語法解析及V8執行原函式28/28（共享transition/author validator、嚴格canonical stub、非密碼學digest、模擬trigger與authority），新增28整合回歸已接testV6PauseRuntime，最新CI49764968603 pending。前次616df6f2 / CI49762854321 offline153302288901 success，實際OWNER_REST log legacyRawRevisionChecks94（先前67+15+6+6）、W4 artifact115、修復及原生archive回歸均通過；family-chain153302288223 in_progress。先查最新同源CI修復真實failure；此前19a0f759/49757930914完整雙success，49759708914 offline曾fail而family success（132/84 async、277/138/8、exact rollback、0 production writes）。並行完成C2全域provider/24phase及衝突中斷/閱讀/folder、C3/C5舊資料與可取得版本/原件保全（native archive已讀回候選，仍需跨頁自動聚合/配額續跑、actual preservation partial journal及實際live capture head/principal/pointer/pause/drain/pending）、C4重負荷75–270分鐘miss/公平追趕、C6實際Drive/Git遷移與遠端CAS、C7家庭canonical及兩AI、C8一次paused部署/驗收/切換。以既定契約收束：不追求Google API未提供的歷史版本/原始附件或歷史缺鏈數歸零；先保留原始ID、所有可取得歷史及可操作例外，不能靜默遺漏或造成新增資料損失，未確認安全仍hold，不能把無法取得當作已完整驗證。不可為此新增無關驗收層或放寬gate。新clock兩內部adapter僅源碼未部署，未實際建trigger、未更改roster/正式cfg、未寫資料、未擴OAuth、不開W5 owner endpoint；正式runtime observer/activation commit及安全公開接線仍未完成，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新完整雙success仍19a0f759 / CI49757930914（legacy67、W4 mocks115、W5 full local Git CAS132/84 async、277 moves/138 refs/8 docs、exact rollback、0 production writes，非live）；58f517e2 / 49759708914 offline failure已由e7aa4ffa修復但尚未取得新版offline pass；本輪讀回同CI family-chain153292164788 success，固定main fefaebf8，實際log 132/84 async、277/138/8、originalTree=rollbackTree=809d6182abccd67cfad24f7329e4b5b856e95f3d、0 production writes、driveVerified=false。前輪retained sweep/f52a66d5保留（原始碼定向16+4，整合未通過確認）。本輪46c35609新增--observe-legacy-native-archive：固定approved native capturePlan及capture/copy/evidence immutable heads與census ordinal（每頁8來源），重用S.build及private journal reader、v6NativeTaskPlan、inspectV6NativeDocument；從原capture row推導copy/evidence keys，選取必要manifest/shards、核對capture/copy/evidence綁定及來源/版本/完整taskPin/chainSha256；獨立讀原生副本Docs結構及已封存structure、revision index、圖片、revision DOCX完整bytes/SHA256/ACL/ancestry/version，拒絕foreign object/receipt、內容漂移、任務順序/歷史lineage不符，原始來源不讀寫、不跟contentUri/export URL、不擴grant。CAPTURE_HELD與NON_NATIVE分類保留；native revision export不等於原生完整provider history，rendered image不等於原始上傳bytes。616df6f2加入6項完整S.build immutable journal/mock REST與chain回歸；實際blob 23165e7f0144c5347d94849b2e005b4170867223，JS語法解析通過，V8 actual verifier及共享planner/inspect/plan定向13/13（stub readback/非密碼學digest），尚未執行完整REST於本地。最新CI49762854321 offline153302288901及family153302288223 in_progress；如被同源交接run取代查最新實際logs，修復真實failure。續作native page全來源持久化自動調度/聚合、來源級可恢復provider stop（目前未知及quota均fail-closed需明確latch恢復）、原始附件與live歷史/原件例外，其他非匹配RAW retained archive來源、actual preservation batch interrupted journal續跑及超容量分段、live capture head/principal/pointer/pause/drain/pending、全量覆蓋；W4其餘scenario/完整gate artifacts/phase authority、C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7繼續。新native讀回僅8來源頁、未聚合也未確認全provider history，原始ZIP CRC僅保留capture diagnostic/核對精確archive bytes，非重新格式審核。Stingray 8021去重來源ID/386 errors非遺失，本輪未重查；走GitHub connector及V8，未實際Drive/GAS、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在，跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變、作者無安裝操作。",
+    "next": "作者要求補真正阻塞並繼續，完整目標及七閘門不降，暫不安裝中間版。優先C1/C8正式執行控制鏈：現行公開novelV6RuntimeTick仍拒絕unified mode，內部novelV6UnifiedWorkspaceRuntimeStep_(observer)已有七lane與24phase；不得以自報布林、過期本地收據或空observer解除。先把現有owner獨立證據/全principal及實際provider讀回接成可執行authority與排程所需observer，核對實際GAS/Node邊界、憑證與時效，不能要求長期手動逐tick；無需外部付費服務或新權限，若真實環境不支援再明確評估架構。新52561ac2拆分同一七gate verifier的zero-writer preparatory check與active writer author check（七項exact keys），v6StageUnifiedRuntimeClock/內部GAS adapter保持cfg disabled，要求獨立preactivation/legacy stop+drain/全七gate、同一release seal及paused roster，持久CREATE_RESERVED後最多一次create，精確readback CLOCK_OBSERVED，未知absent不重送，產出唯一trigger ID與proposed roster，不啟用。8c6fe138新增v6BindUnifiedRuntimeClock/內部GAS adapter，由exact stage自動綁定新roster seal，失聯讀回、仍disabled，獨立active roster及七gate重新驗證，成功UNIFIED_CLOCK_BOUND_DISABLED仍runtimeObserverVerified=false/releaseAuthorized=false。實際blob runtime 8bd92bd61fe1f74533dee9063882a15a03b35895、preview c954b09159a98b4c10764479721049c825d54371，語法解析及V8執行原函式28/28（共享transition/author validator、嚴格canonical stub、非密碼學digest、模擬trigger與authority），新增28整合回歸已接testV6PauseRuntime，最新CI49764968603 pending。前次616df6f2 / CI49762854321 offline153302288901 success，實際OWNER_REST log legacyRawRevisionChecks94（先前67+15+6+6）、W4 artifact115、修復及原生archive回歸均通過；family-chain153302288223 in_progress。先查最新同源CI修復真實failure；此前19a0f759/49757930914完整雙success，49759708914 offline曾fail而family success（132/84 async、277/138/8、exact rollback、0 production writes）。並行完成C2全域provider/24phase及衝突中斷/閱讀/folder、C3/C5舊資料與可取得版本/原件保全（native archive已讀回候選，仍需跨頁自動聚合/配額續跑、actual preservation partial journal及實際live capture head/principal/pointer/pause/drain/pending）、C4重負荷75–270分鐘miss/公平追趕、C6實際Drive/Git遷移與遠端CAS、C7家庭canonical及兩AI、C8一次paused部署/驗收/切換。以既定契約收束：不追求Google API未提供的歷史版本/原始附件或歷史缺鏈數歸零；先保留原始ID、所有可取得歷史及可操作例外，不能靜默遺漏或造成新增資料損失，未確認安全仍hold，不能把無法取得當作已完整驗證。不可為此新增無關驗收層或放寬gate。新clock兩內部adapter僅源碼未部署，未實際建trigger、未更改roster/正式cfg、未寫資料、未擴OAuth、不開W5 owner endpoint；正式runtime observer/activation commit及安全公開接線仍未完成，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13246,31 +13246,22 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
+        "source": "8c6fe1387bcd14813cd1434765bf8ee6ff3d5e74",
         "ci": {
-          "runId": 49762854321,
-          "offlineJobId": 153302288901,
-          "familyChainJobId": 153302288223,
-          "status": "in_progress",
-          "addedNativeArchiveCases": 6,
+          "runId": 49764968603,
+          "status": "pending",
+          "addedActivationChecks": 28,
           "addedCasesVerified": false
         },
-        "priorPartialCI": {
-          "runId": 49759708914,
-          "offline": "failure",
-          "familyChain": "success",
-          "familyChainJobId": 153292164788,
-          "pinnedMain": "fefaebf86106fa1c5503892946b8c8951710deba",
-          "checks": 132,
-          "asyncChecks": 84,
-          "moves": 277,
-          "referenceEdits": 138,
-          "documentsPatched": 8,
-          "originalTree": "809d6182abccd67cfad24f7329e4b5b856e95f3d",
-          "rollbackTree": "809d6182abccd67cfad24f7329e4b5b856e95f3d",
-          "productionWrites": 0,
-          "driveVerified": false,
-          "releaseAuthorized": false
+        "priorNativeCI": {
+          "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
+          "runId": 49762854321,
+          "offlineJobId": 153302288901,
+          "offline": "success",
+          "familyChainJobId": 153302288223,
+          "familyChain": "in_progress",
+          "legacyRawRevisionChecks": 94,
+          "w4ArtifactComponentChecks": 115
         },
         "previousCompleteCI": {
           "source": "19a0f759f4e882a4fdedc4a398e26dfe262ff334",
@@ -13294,21 +13285,23 @@
           "realProductionWrites": 0
         },
         "focusedActualFunctions": {
-          "blob": "23165e7f0144c5347d94849b2e005b4170867223",
-          "nativeArchiveChecks": 13,
-          "scope": "Actual committed verifier plus shared native planner, inspect and evidence-plan functions; deterministic stub digest/readback, not real REST/live."
+          "runtimeBlob": "8bd92bd61fe1f74533dee9063882a15a03b35895",
+          "previewBlob": "c954b09159a98b4c10764479721049c825d54371",
+          "activationChecks": 28,
+          "passed": 28,
+          "scope": "Actual committed stage/bind/shared transition and release validator, strict canonical stub, synthetic digest and trigger/authority provider; syntax parsed; not actual cloud."
         },
         "closedSubgaps": [
           {
-            "source": "46c356098244c84c72ae0db4fe0cab2a3e791f01",
-            "description": "Independent native archive page reader from capture/copy/evidence immutable journals and exact census, shared task planner, byte and structural archive readback, no full original history claim."
+            "source": "52561ac2283da2b67a7a3df785993fd256109f02",
+            "description": "Same seven gate readiness with independent zero writers; durable one-attempt disabled clock stage and exact trigger readback."
           },
           {
-            "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
-            "description": "Six integrated native journal/REST/chain regressions, actual shared S.build fixture, pending full CI."
+            "source": "8c6fe1387bcd14813cd1434765bf8ee6ff3d5e74",
+            "description": "Exact staged roster binding and independent active roster/seven-gate recheck, no config enable or release authorization."
           }
         ],
-        "remaining": "Latest integrated CI; native full-page auto-sweep/resumable aggregation and provider stop; native source original upload/full history and other nonmatching retained archive sources; actual preservation partial journal resume and live proof/full coverage; W1-W7 remaining.",
+        "remaining": "Actual independent observer transport/authority, final runtime activation and scheduled entry; C2–C8 remaining and live seven gates, native/retained/actual preservation coverage and practical exception disposition; latest full CI. No new gate or all-unavailable-history requirement.",
         "productionWrites": 0,
         "releaseAuthorized": false
       },
@@ -14677,6 +14670,74 @@
           }
         ],
         "remaining": "Actual new integrated CI; independent native archive history locator/readback, nonmatching RAW retained archives, actual preservation partial journal resume, over-capacity segmentation, live capture and legacy proof/full coverage, W1–W7 remaining.",
+        "productionWrites": 0,
+        "releaseAuthorized": false
+      },
+      "previousProgress_20261216_nativeArchive": {
+        "date": "2026-12-16",
+        "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
+        "ci": {
+          "runId": 49762854321,
+          "offlineJobId": 153302288901,
+          "familyChainJobId": 153302288223,
+          "status": "in_progress",
+          "addedNativeArchiveCases": 6,
+          "addedCasesVerified": false
+        },
+        "priorPartialCI": {
+          "runId": 49759708914,
+          "offline": "failure",
+          "familyChain": "success",
+          "familyChainJobId": 153292164788,
+          "pinnedMain": "fefaebf86106fa1c5503892946b8c8951710deba",
+          "checks": 132,
+          "asyncChecks": 84,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "originalTree": "809d6182abccd67cfad24f7329e4b5b856e95f3d",
+          "rollbackTree": "809d6182abccd67cfad24f7329e4b5b856e95f3d",
+          "productionWrites": 0,
+          "driveVerified": false,
+          "releaseAuthorized": false
+        },
+        "previousCompleteCI": {
+          "source": "19a0f759f4e882a4fdedc4a398e26dfe262ff334",
+          "runId": 49757930914,
+          "offlineJobId": 153286472885,
+          "familyChainJobId": 153286473402,
+          "offline": "success",
+          "familyChain": "success",
+          "legacyRawRevisionChecks": 67,
+          "addedLegacyRawRevisionCasesVerified": true,
+          "w4ArtifactComponentChecks": 115,
+          "pinnedMain": "78dfbb283c98680182699e423e6c6b60f3b05002",
+          "checks": 132,
+          "asyncChecks": 84,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "originalTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "rollbackTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "exactRollback": true,
+          "realProductionWrites": 0
+        },
+        "focusedActualFunctions": {
+          "blob": "23165e7f0144c5347d94849b2e005b4170867223",
+          "nativeArchiveChecks": 13,
+          "scope": "Actual committed verifier plus shared native planner, inspect and evidence-plan functions; deterministic stub digest/readback, not real REST/live."
+        },
+        "closedSubgaps": [
+          {
+            "source": "46c356098244c84c72ae0db4fe0cab2a3e791f01",
+            "description": "Independent native archive page reader from capture/copy/evidence immutable journals and exact census, shared task planner, byte and structural archive readback, no full original history claim."
+          },
+          {
+            "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
+            "description": "Six integrated native journal/REST/chain regressions, actual shared S.build fixture, pending full CI."
+          }
+        ],
+        "remaining": "Latest integrated CI; native full-page auto-sweep/resumable aggregation and provider stop; native source original upload/full history and other nonmatching retained archive sources; actual preservation partial journal resume and live proof/full coverage; W1-W7 remaining.",
         "productionWrites": 0,
         "releaseAuthorized": false
       }

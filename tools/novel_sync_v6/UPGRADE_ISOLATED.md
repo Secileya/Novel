@@ -276,3 +276,8 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-native-ar
 ```
 
 私有scope為schema=1、kind=WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_SCOPE_V1、ownerApproved=true、registry、anchor（空observations）、完整既有owner-approved native capturePlan、captureHead/copyHead/evidenceHead（真實固定immutable {id,sha256}）、ordinal（0起每頁8 census來源）、canonical seal。不得自行猜測head或物件ID；使用現有anchor Drive唯讀token，Docs副本只讀API需已具備適用授權。由固定實體manifest/shards及shared planner重建精確任務與archive chain，讀副本Docs結構、結構JSON、revision index JSON、已保存的rendered image與revision DOCX bytes，核對SHA256、版本、私人權限及祖先、前後checkpoint與journal。原始來源不讀取、URL不跟隨、無寫入、無新grant。結果只描述固定封存件及capture分類，不能代表live歷史、原始上傳bytes或gate；目前每頁輸出獨立私有收據，尚無全頁自動彙總及provider stop恢復，未知/配額錯誤fail-closed。此次測試使用合成DOCX archive，未獨立重跑ZIP CRC。作者目前不需安裝或操作，所有私有ID/憑證/收據不得提交。
+
+
+### 2026-12-16：統一排程停用式預備及名冊接合（內部候選，作者不需操作）
+
+`novelV6UnifiedRuntimeStageClock_(observer)` 使用現有完整author release grant及七道獨立gate、zero-writer/legacy stop-drain observer；只接受disabled unified config、未綁clock的sealed roster、兩套runtime無retained lease。持久`NOVEL_V6_UNIFIED_CLOCK_STAGE_V1` CREATE_RESERVED後才允許一次建立；讀回唯一實際clock後為CLOCK_OBSERVED。未知absent不重送，不收養無預備收據clock。`novelV6UnifiedRuntimeBindClock_(observer)`由同一精確stage綁定實際clock ID及新roster seal，獨立active roster及七gate重新驗證；回覆遺失可精確讀回，失敗仍disabled。兩者不啟用config、不給release authority、不是公開可呼叫部署流程；目前公開tick仍拒絕unified mode，待真正獨立observer transport與啟用接線，不能以人手填receipt或mock代替。沒有實際建立觸發器或修改正式名冊。本候選不要求作者先安裝。
