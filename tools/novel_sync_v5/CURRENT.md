@@ -72,6 +72,12 @@
 
 ### 固定交接狀態（每包只更新證據，不重寫企劃）
 
+**12/17 架構重整已開始實作（沿原P1，未完成整包）：** 作者同意以功能導向四部分分工補入既有企劃：①同步核心（雙向傳輸、增量、共同版本、衝突及恢復）；②資料管理（全域發現、路徑、分類、私人例外）；③閱讀系統（原文、索引、家庭、附件及兩AI入口）；④遷移與驗收（歷史保全、一次切換、回滾及獨立稽核）。同步核心可先在隔離scope運行，其他三部分不應成為隔離主幹前置。正式切換仍須七gate。不是另開V7、不是並行新引擎，按原P1–P7交付。實際只讀V3部署備份93,005字元/1454行：nsRun_/nsForward_/nsReverse_/nsWriteMain_已有實用鎖、增量、基線、原地版本及nonforce Git提交。V6既有workspace_sync_core的明確ABSENT/UNAVAILABLE、雙端基線和same-ID決策更完善，故選擇保留同一V6實際核心/author provider，吸收V3簡明執行次序，不照搬私有ID/舊資料夾或較弱的缺失判定。
+
+已提交7筆實碼（4個既有檔案，efbec410、e27af34f、fc3f8023、0ead89e3、573cfea6、f46e7bbe、98d1a3a4）：公開novelV6RuntimeTick(event)在確切activated config及owner/clock時構建真實scheduled observer並呼叫現有統一wheel；既有activation的獨立全部gate查驗成功後，以同一次config save綁定stage/roster/release/receipt index/owner principal；每日仍讀回receipt bytes、版本/ACL/授權及live source/clock/舊writer drift，停止重播歷史gate與已完成的legacy保全；每日使用GAS本身token，不要求常駐外部CLI；明確區分歷史principal coverage與live inert source。最終切換若採此路徑，所有已知舊writer須在實際保全、停排空與批准後退役為固定inert source，先不動V3；非退役舊writer不得啟用不可運行的clock。候選manifest加script.projects.readonly、script.deployments.readonly、script.processes、userinfo.email，未授權/未部署，Google Apps Script API可用性與最終一次授權待P5/P6實證。保持原件、回滾、撤權、CAS、PENDING、防重送及公開範圍防護；歷史artifact後續完整性須有可重放證據及獨立稽核，不能宣稱已實測持久保全。
+
+實際原碼V8定向八組共267項（release reader46、live verifier32、clock49、pause11、wheel48、observer25、project26、author release30）；另公開入口12項使用實碼+GAS/HTTP模擬、engine spy（非雙向同步驗收），測得token regex缺陷並修復，合計279項。最新runtime末次retirement前置修改只做語法/讀回，完整CI 49868135127 pending，不當PASS。最後四檔blob：provider 8cae525f871e2bbb065ec7d3c0c634b4d2233177、runtime ed678451228e05a9211ac0c1aa76cdcea945a163、coordinator a0a6ac2f9806d30e4687a8b167f92820279b6d9c、build 61aa1cd4390aaa83f8c46afa3fc54816dc42ff6f，均已讀回。公開日常入口已不再無條件拒絕，但真實owner歷史/phase inspector建置、共用核心的隔離scope端到端新作→D2G→G2D同ID→原文/索引→增量及反例仍未完成，現有fixture未證七lane完全共用。P1.1–P1.5全部維持未結案。下一步實際改共用入口的隔離scope及現有author/provider接線並跑真實本地Git與可檢查Drive儲存；不能先要求正式授權、再以更多孤立安全函式代替。完整owner驗收在獨立時段接合，非每日重播。依原退出條件修錯、整合及保存成果。每次大型施工前用一小段告知作者本輪目標、實際成果和必要方向變動，非等待確認。沒有正式資料、舊writer、部署或授權變動。
+
 **12/17 追加根因與處理決策（作者要求持久化，未完成修復）：** 近期連續多輪研究、逾時及零新增功能提交，不能再沿相同高成本施工方式反覆確認問題。以下三項是已辨識的工程阻塞，納入原 P1，不另開計畫或增加驗收閘門。
 
 | 根本問題 | 已確認的現況 | 實際解決方向及原施工子項 |
