@@ -395,7 +395,7 @@ function createRemoteInterlock(root,scriptId){
    if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
   },
   reserveReview(scopeSeal,kind,startedAt){
-   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY","W4_QUEUE_HISTORY_REVIEW","LEGACY_INDEX_LOCATOR","LEGACY_CAPTURE_WITNESS","LEGACY_RETAINED_WITNESS","LEGACY_RETAINED_SWEEP","LEGACY_NATIVE_ARCHIVE","PHASE_HISTORY"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
+   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY","W4_QUEUE_HISTORY_REVIEW","LEGACY_INDEX_LOCATOR","LEGACY_CAPTURE_WITNESS","LEGACY_RETAINED_WITNESS","LEGACY_RETAINED_SWEEP","LEGACY_NATIVE_ARCHIVE","LEGACY_NATIVE_SWEEP","PHASE_HISTORY"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
    const row={schema:1,kind:"WORKSPACE_OWNER_READ_REVIEW_INTERLOCK_V1",operation:"OWNER_READ_REVIEW",reviewKind:kind,scopeSeal,writerId:scriptId,startedAt,status:"PENDING",releaseAuthorized:false};
    try{own=exclusiveRemoteFile(file,row);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
@@ -410,13 +410,14 @@ function createRemoteInterlock(root,scriptId){
    // no scripts.run was ambiguous. Do not clear on cancellation, crash,
    // uncertain RPC, missing receipt, or an altered latch.
    if(kind==="PREACTIVATION"&&result.rpcUncertain!==false||kind==="ROSTER"&&result.holds?.some(x=>["CURRENT_PRINCIPAL_OBSERVATION_REQUIRED","CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"].includes(x.reason)))return false;
-   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",LEGACY_COVERAGE:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",W4_QUEUE_HISTORY:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",W4_QUEUE_HISTORY_REVIEW:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_REVIEW_V1",LEGACY_INDEX_LOCATOR:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_REVIEW_V1",LEGACY_CAPTURE_WITNESS:"WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_REVIEW_V1",LEGACY_RETAINED_WITNESS:"WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_REVIEW_V1",LEGACY_RETAINED_SWEEP:"WORKSPACE_OWNER_LEGACY_RETAINED_SWEEP_REVIEW_V1",LEGACY_NATIVE_ARCHIVE:"WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_REVIEW_V1",PHASE_HISTORY:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1"}[kind];
+   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",LEGACY_COVERAGE:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",W4_QUEUE_HISTORY:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_COMPONENT_V1",W4_QUEUE_HISTORY_REVIEW:"WORKSPACE_OWNER_W4_QUEUE_HISTORY_REVIEW_V1",LEGACY_INDEX_LOCATOR:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_REVIEW_V1",LEGACY_CAPTURE_WITNESS:"WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_REVIEW_V1",LEGACY_RETAINED_WITNESS:"WORKSPACE_OWNER_LEGACY_RETAINED_WITNESS_REVIEW_V1",LEGACY_RETAINED_SWEEP:"WORKSPACE_OWNER_LEGACY_RETAINED_SWEEP_REVIEW_V1",LEGACY_NATIVE_ARCHIVE:"WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_REVIEW_V1",LEGACY_NATIVE_SWEEP:"WORKSPACE_OWNER_LEGACY_NATIVE_SWEEP_REVIEW_V1",PHASE_HISTORY:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1"}[kind];
    if((kind==="PRINCIPAL"||kind==="W4_ARTIFACT"?result.status:result.kind)!==expected)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
    if(["LEGACY_INDEX_LOCATOR","LEGACY_RETAINED_WITNESS","LEGACY_RETAINED_SWEEP"].includes(kind)&&result.checkpointStable!==true){
     const {seal:stopSeal,...body}=result;
     if(result.checkpointStable!==false||result.providerStopped!==true||result.batchPlan!==null||result.sourceContentsRead!==false||result.providerHistoryVerified!==false||result.livePointerVerified!==false||result.originalVersionHistoryVerified!==false||!Array.isArray(result.holds)||!result.holds.includes("LEGACY_LOCATOR_PROVIDER_STOP")||!result.holds.includes("LEGACY_LOCATOR_CHECKPOINT_RECHECK_REQUIRED")||!sha256(stopSeal)||digest(C(body))!==stopSeal)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
    }
    if(kind==="LEGACY_COVERAGE"&&result.checkpointStable!==true){const {seal:stopSeal,...body}=result;if(result.checkpointStable!==false||result.providerStopped!==true||result.coverage!==null||result.providerHistoryReobserved!==false||result.livePointerVerified!==false||result.originalVersionHistoryVerified!==false||!Array.isArray(result.holds)||!result.holds.includes("LEGACY_BATCH_PROVIDER_STOP")||!result.holds.includes("LEGACY_BATCH_CHECKPOINT_RECHECK_REQUIRED")||!sha256(stopSeal)||digest(C(body))!==stopSeal)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");}
+   if(kind==="LEGACY_NATIVE_SWEEP"){const {seal,...body}=result;if(!sha256(seal)||digest(C(body))!==seal||result.sourceContentsRead!==false||result.providerHistoryVerified!==false||result.livePointerVerified!==false||result.originalVersionHistoryVerified!==false||result.checkpointStable!==true&&(result.checkpointStable!==false||result.providerStopped!==true||result.coverage!==null||result.complete!==false||!result.holds?.includes("LEGACY_NATIVE_SWEEP_PROVIDER_STOP")||!result.holds?.includes("LEGACY_NATIVE_SWEEP_CHECKPOINT_RECHECK_REQUIRED")))throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");}
    fs.unlinkSync(file);own=null;
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
    return true;
@@ -1884,6 +1885,28 @@ async function legacyRawRevisionTests(){
  const nFixtureIO={check:()=>{},copyRows:async()=>[nCopyRow],evidenceRows:async ks=>ks.map(k=>nRows[k]),readCopy:async()=>nCopy,readBinary:async r=>Array.from(nArchive.get(r.objectId).b)};
  ok("native archive rejects a mismatched capture receipt chain even with exact archive bytes",await fail(()=>verifyLegacyNativeArchiveRow(nItem,nOrdinal,badNative,np,nc,nFixtureIO)));
 
+ const nSweepDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-native-sweep-"));
+ try{
+  const sweep=async(reconcile=false)=>{reset();stateMeta=sourceReads=nGets=nArchiveReads=nDocReads=0;return runLegacyNativeArchiveSweep(nScope,nSweepDir,{...rio,fetch:nFetch},1,reconcile);};
+  let result=await sweep();
+  ok("native archive sweep commits exact completed page with private filesystem and leaves live gates held",result.complete&&result.coverage.counts.verified===1&&result.coverage.archiveObjects===4&&result.processedPages===1&&nArchiveReads===3&&sourceReads===0&&!result.gatePassed);
+  result=await sweep(true);
+  ok("native archive sweep reconcile rereads anchor but not archived content",result.complete&&result.processedPages===0&&nArchiveReads===0&&nDocReads===0&&sourceReads===0);
+  const pagePath=path.join(nSweepDir,"PAGE_00000.json"),page=JSON.parse(fs.readFileSync(pagePath,"utf8")),ap={...page};delete ap.seal;
+  ok("native archive sweep rejects duplicated archive identity even with resealed page",await fail(async()=>mergeLegacyNativeArchivePages(nScope,actualCensus,page.anchorSha256,[seal({...ap,archiveObjectIds:Array(page.archiveObjects).fill(page.archiveObjectIds[0])})])));
+  fs.writeFileSync(pagePath,JSON.stringify(seal({...ap,ordinal:1})));
+  ok("native archive sweep rejects foreign ordinal before archive reads",await fail(sweep)&&nArchiveReads===0);
+ }finally{fs.rmSync(nSweepDir,{recursive:true,force:true});}
+ const nStopDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-native-sweep-stop-"));
+ try{
+  reset();stateMeta=sourceReads=0;
+  const stopFetch=async(u,o)=>{const z=new URL(u);if(z.pathname.includes("/nativeArtifact")&&z.searchParams.get("alt")==="media")return new Response("{}",{status:429});return nFetch(u,o);};
+  const stop=await runLegacyNativeArchiveSweep(nScope,nStopDir,{...rio,fetch:stopFetch});
+  ok("native archive sweep provider stop retains no incomplete page and exposes no coverage",stop.providerStopped&&!stop.checkpointStable&&stop.coverage===null&&stop.completedPages===0&&fs.readdirSync(nStopDir).length===0);
+  reset();stateMeta=sourceReads=0;
+  const resumed=await runLegacyNativeArchiveSweep(nScope,nStopDir,{...rio,fetch:nFetch});
+  ok("native archive sweep resumes a provider-stopped page without weakening gates",resumed.complete&&resumed.processedPages===1&&!resumed.releaseAuthorized);
+ }finally{fs.rmSync(nStopDir,{recursive:true,force:true});}
  const rwScope=makeLegacyRetainedWitnessScope(cw,0),match={id:"notDriveVersion",mimeType:w.mime,keepForever:true,size:String(w.bytes),md5Checksum:crypto.createHash("md5").update(raw).digest("hex")};
  let rwMode="",rwBodyReads=0,rwIndexReads=0,rwAnchorReads=0;
  const rwFetch=async(u,o)=>{const z=new URL(u),[,,,,k,sub,rid]=z.pathname.split("/");
@@ -2767,7 +2790,78 @@ async function observeLegacyNativeArchivePage(scope,io){
  const journals=[];for(const x of [cap,copies,evidence])journals.push(...await x.j.finish());
  const after=await readLegacyBatchAnchor(base,transport);check();
  if(C(scope)!==input||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes)))throw Error("OBSERVER_LEGACY_NATIVE_ARCHIVE_CHANGED");
- const body={schema:1,kind:"WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_REVIEW_V1",scopeSeal:snapshot.seal,registrySeal:registry.seal,writerId:anchor.writerId,censusSha256:hash,capturePlanSeal:p.seal,captureHeadSha256:captureHead.sha256,copyHeadSha256:copyHead.sha256,evidenceHeadSha256:evidenceHead.sha256,ordinal,plannedBatches:total,selectedSources:selected.length,rows:results,verifiedArchives:results.filter(x=>x.status==="CAPTURED_ARCHIVE_BYTES_VERIFIED").length,journalObjects:journals.length,journalObjectsSha256:digest(C(journals)),archiveObjects:objects.length,archiveObjectsSha256:digest(C(objects)),startedAt:start,observedAt:io.now(),checkpointStable:true,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false,holds:["LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_NATIVE_CAPTURE_INDEX_NOT_LIVE","LEGACY_ORIGINAL_UPLOAD_BYTES_REQUIRED_WHERE_APPLICABLE",...(results.some(x=>x.status==="CAPTURE_HELD")?["LEGACY_NATIVE_CAPTURE_SOURCE_HOLDS"]:[]),...(total>1?["LEGACY_NATIVE_ARCHIVE_OTHER_PAGES_REQUIRED"]:[])]};return {...body,seal:digest(C(body))};
+ const body={schema:1,kind:"WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_REVIEW_V1",scopeSeal:snapshot.seal,registrySeal:registry.seal,writerId:anchor.writerId,censusSha256:hash,capturePlanSeal:p.seal,captureHeadSha256:captureHead.sha256,copyHeadSha256:copyHead.sha256,evidenceHeadSha256:evidenceHead.sha256,ordinal,plannedBatches:total,selectedSources:selected.length,rows:results,verifiedArchives:results.filter(x=>x.status==="CAPTURED_ARCHIVE_BYTES_VERIFIED").length,journalObjects:journals.length,journalObjectsSha256:digest(C(journals)),archiveObjects:objects.length,archiveObjectsSha256:digest(C(objects)),archiveObjectIds:objects.map(x=>x.id),anchorSha256:legacyNativeArchiveAnchorPin(before),captureCounts:{verified:h.verifiedCurrent,held:h.held,nonNative:h.nonNative},startedAt:start,observedAt:io.now(),checkpointStable:true,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false,holds:["LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_NATIVE_CAPTURE_INDEX_NOT_LIVE","LEGACY_ORIGINAL_UPLOAD_BYTES_REQUIRED_WHERE_APPLICABLE",...(results.some(x=>x.status==="CAPTURE_HELD")?["LEGACY_NATIVE_CAPTURE_SOURCE_HOLDS"]:[]),...(total>1?["LEGACY_NATIVE_ARCHIVE_OTHER_PAGES_REQUIRED"]:[])]};return {...body,seal:digest(C(body))};
+}
+
+// Snapshot-only page sweep. Reuse completed independently observed pages
+// across provider stops; never present their historical checks as live proof.
+function legacyNativeArchiveAnchorPin(a){
+ return digest(C([a.input.after,a.input.ancestrySha256,crypto.createHash("sha256").update(Buffer.from(a.input.bytes)).digest("hex")]));
+}
+function legacyNativeArchivePageScope(base,ordinal){
+ const {seal,...b}=base,body={...b,ordinal};return {...body,seal:digest(C(body))};
+}
+function mergeLegacyNativeArchivePages(base,census,anchorPin,pages){
+ const total=Math.ceil(census.objects.length/8),p=base.capturePlan,seen=new Set(),archives=new Set(),counts={verified:0,held:0,nonNative:0};
+ let captureCounts=null;
+ if(!Array.isArray(pages)||pages.length>total||legacyCensusDigest(census)!==p.censusSha256)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_PREFIX");
+ for(const [i,r] of pages.entries()){
+  const {seal,...b}=r||{},scope=legacyNativeArchivePageScope(base,i),selected=census.objects.slice(i*8,(i+1)*8);
+  if(!sha256(seal)||digest(C(b))!==seal||r.schema!==1||r.kind!=="WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_REVIEW_V1"||r.scopeSeal!==scope.seal||r.registrySeal!==base.registry.seal||r.writerId!==base.anchor.writerId||r.censusSha256!==p.censusSha256||r.capturePlanSeal!==p.seal||r.captureHeadSha256!==base.captureHead.sha256||r.copyHeadSha256!==base.copyHead.sha256||r.evidenceHeadSha256!==base.evidenceHead.sha256||r.anchorSha256!==anchorPin||r.ordinal!==i||r.plannedBatches!==total||r.selectedSources!==selected.length||!Array.isArray(r.rows)||C(r.rows.map(x=>x?.sourceId))!==C(selected.map(x=>x.id))||!Array.isArray(r.archiveObjectIds)||r.archiveObjectIds.length!==r.archiveObjects||!sha256(r.archiveObjectsSha256)||r.checkpointStable!==true||!["sourceContentsRead","providerHistoryVerified","livePointerVerified","pausedVerified","originalVersionHistoryVerified","gatePassed","releaseAuthorized"].every(k=>r[k]===false)||!Number.isSafeInteger(r.startedAt)||!Number.isSafeInteger(r.observedAt)||r.startedAt<0||r.observedAt<r.startedAt)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_PAGE");
+  const c=r.captureCounts;
+  if(!c||Object.keys(c).sort().join(",")!=="held,nonNative,verified"||!Object.values(c).every(x=>Number.isSafeInteger(x)&&x>=0)||c.verified+c.held+c.nonNative!==census.objects.length||captureCounts&&C(c)!==C(captureCounts))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_COUNTS");
+  captureCounts=c;
+  let verified=0,objects=0;
+  for(const row of r.rows){
+   if(seen.has(row.sourceId))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_COLLISION");seen.add(row.sourceId);
+   if(row.status==="CAPTURED_ARCHIVE_BYTES_VERIFIED"){
+    if(!Number.isSafeInteger(row.archiveObjects)||row.archiveObjects<3||row.fullProviderHistoryVerified!==false||row.originalUploadBytesVerified!==false||!sha256(row.chainSha256))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_ROW");
+    verified++;objects+=row.archiveObjects;counts.verified++;
+   }else if(row.status==="CAPTURE_HELD")counts.held++;
+   else if(row.status==="NON_NATIVE_CAPTURE_CLASSIFICATION")counts.nonNative++;
+   else throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_ROW");
+  }
+  if(verified!==r.verifiedArchives||objects!==r.archiveObjects)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_COUNTS");
+  for(const k of r.archiveObjectIds){if(!id(k)||archives.has(k)||legacyCensusHas(census,k))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_COLLISION");archives.add(k);}
+ }
+ const complete=pages.length===total&&total>0;
+ if(captureCounts&&(Object.keys(counts).some(k=>counts[k]>captureCounts[k])||complete&&C(counts)!==C(captureCounts)))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_COUNTS");
+ return {total,complete,counts,archiveObjects:archives.size,completedSources:seen.size};
+}
+async function runLegacyNativeArchiveSweep(input,dir,io,limit=1,reconcile=false){
+ const pin=C(input),base=JSON.parse(pin);legacyNativeArchiveScope(base);
+ if(base.ordinal!==0||!Number.isSafeInteger(limit)||limit<1||limit>8)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_SCOPE");
+ const root=legacyBatchDirectory(dir),start=io.now(),token=io.token(),current=()=>io.current()===true&&io.token()===token&&legacyBatchDirectory(dir)===root&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000,check=()=>{if(!current()||C(input)!==pin)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_REVOKED");};
+ if(typeof token!=="string"||!token)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_SCOPE");
+ const name=i=>"PAGE_"+String(i).padStart(5,"0")+".json",names=fs.readdirSync(root).sort(),pages=[],raws=[];
+ function read(n){const file=path.join(root,n),st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>24*1024*1024||process.platform!=="win32"&&(st.mode&0o077)!==0)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_PRIVATE_FILE");return fs.readFileSync(file,"utf8");}
+ if(names.length>12500||names.some((n,i)=>n!==name(i)))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_PREFIX");
+ for(const n of names){check();const raw=read(n);raws.push(raw);pages.push(JSON.parse(raw));}
+ const journalCurrent=()=>{check();if(C(fs.readdirSync(root).sort())!==C(raws.map((_,i)=>name(i)))||raws.some((raw,i)=>read(name(i))!==raw))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_CHANGED");};
+ const providerStop=e=>e?.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP",transport={...io,current},anchor={registry:base.registry,anchor:base.anchor,observations:[]};
+ let before=null,after=null,stopped=false,merged=null,processed=0;
+ try{before=await readLegacyBatchAnchor(anchor,transport);}catch(e){check();if(!providerStop(e))throw e;stopped=true;}
+ if(before){
+  const census=before.census,anchorPin=legacyNativeArchiveAnchorPin(before);
+  merged=mergeLegacyNativeArchivePages(base,census,anchorPin,pages);
+  while(!reconcile&&!stopped&&processed<limit&&pages.length<merged.total){
+   journalCurrent();let result;
+   try{result=await observeLegacyNativeArchivePage(legacyNativeArchivePageScope(base,pages.length),transport);}catch(e){check();if(!providerStop(e))throw e;stopped=true;break;}
+   const next=mergeLegacyNativeArchivePages(base,census,anchorPin,[...pages,result]);journalCurrent();
+   const raw=exclusiveRemoteFile(path.join(root,name(pages.length)),result);
+   if(process.platform!=="win32"){const fd=fs.openSync(root,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+   pages.push(result);raws.push(raw);merged=next;processed++;
+  }
+  if(!stopped)try{after=await readLegacyBatchAnchor(anchor,transport);}catch(e){check();if(!providerStop(e))throw e;stopped=true;}
+  if(!stopped&&legacyNativeArchiveAnchorPin(after)!==anchorPin)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_CHANGED");
+ }
+ journalCurrent();
+ const stable=!stopped&&!!after,complete=stable&&merged?.complete===true,holds=["LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_NATIVE_CAPTURE_INDEX_NOT_LIVE","LEGACY_ORIGINAL_UPLOAD_BYTES_REQUIRED_WHERE_APPLICABLE"];
+ if(!complete)holds.push("LEGACY_NATIVE_ARCHIVE_OTHER_PAGES_REQUIRED");
+ if(merged?.counts.held)holds.push("LEGACY_NATIVE_CAPTURE_SOURCE_HOLDS");
+ if(stopped)holds.push("LEGACY_NATIVE_SWEEP_PROVIDER_STOP","LEGACY_NATIVE_SWEEP_CHECKPOINT_RECHECK_REQUIRED");
+ const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_NATIVE_SWEEP_REVIEW_V1",scopeSeal:base.seal,registrySeal:base.registry.seal,writerId:base.anchor.writerId,censusSha256:base.capturePlan.censusSha256,completedPages:pages.length,processedPages:processed,plannedBatches:merged?.total??null,coverage:stable?{...merged,pageSealsSha256:digest(C(pages.map(x=>x.seal)))}:null,complete,checkpointStable:stable,providerStopped:stopped,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false,holds,startedAt:start,observedAt:io.now()};
+ return {...result,seal:digest(C(result))};
 }
 
 function makeLegacyRetainedWitnessScope(captureReview,ordinal){
@@ -3709,6 +3803,15 @@ if(require.main===module)(async()=>{
   const lease=ownerReviewLease(scope.seal,"LEGACY_CAPTURE_WITNESS",scope.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
   const result=await observeLegacyCaptureWitnessPlan(scope,{now:()=>Date.now(),current:lease.current,token:()=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+scope.anchor.driveSlot],fetch});
   exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,known:result.known,locatedRawTasks:result.locatedRawTasks,held:result.held.length,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--sweep-legacy-native-archive"||mode==="--reconcile-legacy-native-archive"){
+  if(!scopePath||!outPath||extra.length<2||extra.length>3||extra[1]!=="--owner-confirms-read-only-legacy-native-sweep"||extra.length===3&&!/^[1-8]$/.test(extra[2]))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_USAGE");
+  const p=privatePath(scopePath,true),root=legacyBatchDirectory(outPath),dest=privatePath(extra[0],false),st=fs.lstatSync(p),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
+  if(st.nlink!==1||st.size>24*1024*1024||dest===root||dest.startsWith(root+path.sep)||p.startsWith(root+path.sep)||fs.existsSync(dest))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_PRIVATE_SCOPE");
+  legacyNativeArchiveScope(scope);if(scope.ordinal!==0)throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_SCOPE");
+  const lease=ownerReviewLease(scope.seal,"LEGACY_NATIVE_SWEEP",scope.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await runLegacyNativeArchiveSweep(scope,root,{now:()=>Date.now(),current:lease.current,token:()=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+scope.anchor.driveSlot],fetch},extra.length===3?Number(extra[2]):1,mode==="--reconcile-legacy-native-archive");
+  exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({kind:result.kind,completedPages:result.completedPages,processedPages:result.processedPages,plannedBatches:result.plannedBatches,complete:result.complete,providerStopped:result.providerStopped,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-legacy-native-archive"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-native-archive")throw Error("OBSERVER_LEGACY_NATIVE_ARCHIVE_USAGE");
