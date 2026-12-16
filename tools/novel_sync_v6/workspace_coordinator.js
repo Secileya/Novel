@@ -789,7 +789,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  // Independently verify every gate and live writer state before claiming
  // any work. Child mutations recheck the same release independently.
  const probe={writerId:writer,binding:b.binding,policyPin:b.policyPin,scopeSeal:grant.seal};
- let verifiedAt=null,proofStartedAt=null;runtime.releaseLeaseCurrent=()=>verifiedAt!==null&&controlCurrent()&&claimCurrent()&&Date.now()>=verifiedAt&&Date.now()-verifiedAt<=120000;
+ let verifiedAt=null,proofStartedAt=null,probeAuthority=null;runtime.releaseLeaseCurrent=()=>verifiedAt!==null&&controlCurrent()&&claimCurrent()&&Date.now()>=verifiedAt&&Date.now()-verifiedAt<=120000;
  runtime.releaseForFolder=isHeld=>measure("MUTATION_FOLDER",()=>runtime.releaseLeaseCurrent()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe));
  runtime.releaseForReading=isHeld=>measure("MUTATION_READING",()=>runtime.current()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe)&&runtime.current());
  runtime.current=runtime.releaseLeaseCurrent;
@@ -820,7 +820,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   // only after durable elapsed reservation and include it in the same budget.
   novelV5ActiveBudget_=budget;
   let approved=false;
-  try{approved=measure("RELEASE_PROBE",()=>atomic(()=>{proofStartedAt=Date.now();return v6WorkspaceAuthorReleaseCurrent(S,authority(),probe);}));}finally{novelV5ActiveBudget_=null;}
+  try{approved=measure("RELEASE_PROBE",()=>atomic(()=>{proofStartedAt=Date.now();probeAuthority=authority();return v6WorkspaceAuthorReleaseCurrent(S,probeAuthority,probe);}));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   verifiedAt=Date.now();runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
   if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep,independentMaintenance:true})});
@@ -828,8 +828,8 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   if(lane==="DISCOVERY")return metaStep("USER");
   if(lane==="EXCEPTION")return runV6UnifiedMaintenanceBatch(S,{pin:()=>pin,current:runtime.current,now:()=>Date.now(),atomic,read:()=>read(maintenanceKey),write:s=>write(maintenanceKey,s),reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:metaStep});
   if(lane==="AUTHOR")return measure("AUTHOR",()=>runV6UnifiedAuthorBatch({current:runtime.releaseLeaseCurrent,reserve:()=>{budget.reserve({fetch:80,drive:24,blob:12},12000);return true;},step:()=>atomic(()=>{
-   const selected=(i,g)=>held&&runtime.releaseLeaseCurrent()&&i.writerId===probe.writerId&&i.binding===probe.binding&&i.policyPin===probe.policyPin&&i.scopeSeal===probe.scopeSeal&&g.seal===release.seal;
-   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority(),selected,(i,g,e)=>selected(i,g)&&Number.isSafeInteger(proofStartedAt)&&g.evidenceSha256===digest(C(e))?proofStartedAt:null);}finally{novelV5ActiveBudget_=null;}
+   const selected=(i,g)=>held&&runtime.releaseLeaseCurrent()&&probeAuthority?.runtimeCurrent()===true&&probeAuthority.releaseGrantCurrent(g)===true&&i.writerId===probe.writerId&&i.binding===probe.binding&&i.policyPin===probe.policyPin&&i.scopeSeal===probe.scopeSeal&&g.seal===release.seal;
+   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority(),selected,(i,g,e)=>selected(i,g)&&Number.isSafeInteger(proofStartedAt)&&C(e)===C(probeAuthority.releaseEvidence())?proofStartedAt:null);}finally{novelV5ActiveBudget_=null;}
   })}));
   // Folder mutation needs separate grant and fresh release at its provider boundary.
   if(lane==="FOLDER")return metaStep("FOLDER_PROBE");
