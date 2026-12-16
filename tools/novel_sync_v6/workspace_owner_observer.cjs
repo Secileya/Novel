@@ -1140,8 +1140,8 @@ function compareW4ProviderJournalArtifacts(scope,records,components,receiptArtif
 // provider artifacts. The receipt does not exist yet, so it cannot be
 // an input to its own reconstruction. This is a private draft, not PASS,
 // an installed index, a phase grant, or an independent release inspector.
-function buildW4ReceiptDraft(w4Scope,g,records,components,author,closing){
- if(!closing||closing.indexAbsent!==true||closing.indexStable!==true||closing.principalsStable!==true||closing.authorPointerStable!==true||author?.finalDocsVerified!==true||g?.writerId!==w4Scope.executable.scriptId||g?.sourceSha256!==w4Scope.executable.codeSha256)return null;
+function reconstructW4ReceiptEvidence(w4Scope,g,records,components,author,closing){
+ if(!closing||closing.indexStable!==true||closing.principalsStable!==true||closing.authorPointerStable!==true||author?.finalDocsVerified!==true||g?.writerId!==w4Scope.executable.scriptId||g?.sourceSha256!==w4Scope.executable.codeSha256)return null;
  const terminal=reconstructW4TerminalArtifacts(w4Scope,records);
  if(terminal.missingScenarios.length||!terminal.authorComponentSetComplete||terminal.artifacts.length!==terminal.requiredKinds.length)return null;
  const history=components.flatMap(x=>x.evidenceArtifacts||[]),authorArtifacts=[author.artifact,author.gitArtifact,author.prewriteArtifact,author.nativeArchiveArtifact];
@@ -1152,10 +1152,27 @@ function buildW4ReceiptDraft(w4Scope,g,records,components,author,closing){
  if(!t.terminalSubsetMatches||!p.providerJournalSubsetMatches||!a.artifactMatches||!a.gitArtifactMatches||!a.prewriteArtifactMatches||!a.nativeArtifactMatches||!a.providerTerminalReceiptSubsetMatches)return null;
  const known=new Set([...terminal.requiredKinds,...p.recomputedArtifacts.map(x=>x.kind),a.expected.kind,a.gitExpected.kind,a.prewriteExpected.kind,a.nativeExpected.kind]);
  if(artifacts.length!==known.size||artifacts.some(x=>!known.has(x.kind)))return null;
- const observation={schema:1,kind:"WORKSPACE_W4_OWNER_RECEIPT_DRAFT_OBSERVATION_V1",w4ScopeSeal:w4Scope.seal,terminalContractSeal:t.seal,providerContractSeal:p.seal,authorContractSeal:a.seal,finalDocsSeal:author.finalDocs.seal,closingEvidenceSeal:closing.seal,artifacts,gatePassed:false,releaseAuthorized:false};
- const receipt={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate:"W4_ISOLATED_CLOUD",writerId:g.writerId,sourceSha256:g.sourceSha256,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,workspaceRootId:g.workspaceRootId,observationSha256:digest(C(observation)),artifacts};
- if(!releaseReceiptCore.shape(receipt,"W4_ISOLATED_CLOUD",g))return null;
- const body={schema:1,kind:"WORKSPACE_OWNER_W4_RECEIPT_DRAFT_V1",receipt,observation,receiptSha256:digest(JSON.stringify(receipt)),independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
+ const stable=releaseReceiptCore.w4Observation(S,digest,g,artifacts);
+ if(!stable)return null;
+ const receipt={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate:"W4_ISOLATED_CLOUD",writerId:g.writerId,sourceSha256:g.sourceSha256,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,workspaceRootId:g.workspaceRootId,observationSha256:stable.observationSha256,artifacts:stable.artifacts};
+ if(!releaseReceiptCore.w4Commitment(S,digest,receipt,g))return null;
+ // Keep the time-sensitive transport evidence in the audit journal, not
+ // in the stable receipt commitment which must survive later observations.
+ const replay={w4ScopeSeal:w4Scope.seal,terminalContractSeal:t.seal,providerContractSeal:p.seal,authorContractSeal:a.seal,finalDocsSeal:author.finalDocs.seal,closingEvidenceSeal:closing.seal};
+ return {receipt,observation:stable.observation,replay,receiptSha256:digest(JSON.stringify(receipt))};
+}
+function buildW4ReceiptDraft(w4Scope,g,records,components,author,closing){
+ if(closing?.indexAbsent!==true)return null;
+ const observed=reconstructW4ReceiptEvidence(w4Scope,g,records,components,author,closing);
+ if(!observed)return null;
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_RECEIPT_DRAFT_V1",...observed,independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+function compareInstalledW4Receipt(w4Scope,g,records,components,author,closing,installed){
+ if(closing?.indexAbsent!==false||closing.receiptsStable!==true||installed?.receiptBytesVerified!==true)return null;
+ const observed=reconstructW4ReceiptEvidence(w4Scope,g,records,components,author,closing);
+ if(!observed||installed.gate!=="W4_ISOLATED_CLOUD"||installed.observationSha256!==observed.receipt.observationSha256||C(installed.artifacts)!==C(observed.receipt.artifacts))return null;
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_EXACT_ARTIFACT_REPLAY_V1",receiptSha256:installed.receiptSha256,observationSha256:installed.observationSha256,artifactCount:observed.receipt.artifacts.length,replay:observed.replay,exactArtifactSetReobserved:true,independentGateInspectionVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 
@@ -1508,6 +1525,12 @@ async function w4ArtifactTests(capture=null,fixtureWriter="script"){
  ok("first W4 candidate reconstructed from all twenty terminals and six independently replayed artifacts without requiring an existing receipt",draft?.receipt.artifacts.length===27&&draft.receiptSha256===digest(JSON.stringify(draft.receipt))&&draft.receipt.observationSha256===digest(C(draft.observation))&&draft.gatePassed===false&&draft.releaseAuthorized===false);
  ok("first W4 draft refuses missing history, terminal, final Docs or changed index",!buildW4ReceiptDraft(scope,draftGrant,jointRecords,[],joint,draftClosing)&&!buildW4ReceiptDraft(scope,draftGrant,jointRecords.slice(0,-1),[shared],joint,draftClosing)&&!buildW4ReceiptDraft(scope,draftGrant,jointRecords,[shared],{...joint,finalDocsVerified:false},draftClosing)&&!buildW4ReceiptDraft(scope,draftGrant,jointRecords,[shared],joint,{...draftClosing,indexStable:false}));
  ok("first W4 draft refuses foreign writer and source",!buildW4ReceiptDraft(scope,{...draftGrant,writerId:"foreign"},jointRecords,[shared],joint,draftClosing)&&!buildW4ReceiptDraft(scope,{...draftGrant,sourceSha256:"0".repeat(64)},jointRecords,[shared],joint,draftClosing));
+ const freshDraft=buildW4ReceiptDraft(scope,draftGrant,jointRecords,[shared],joint,{...draftClosing,seal:P});
+ ok("closing nonce changes audit evidence but never stable receipt identity",freshDraft.receiptSha256===draft.receiptSha256&&freshDraft.seal!==draft.seal);
+ const installed={gate:"W4_ISOLATED_CLOUD",receiptBytesVerified:true,receiptSha256:draft.receiptSha256,observationSha256:draft.receipt.observationSha256,artifacts:draft.receipt.artifacts},closingReplay={...draftClosing,indexAbsent:false,receiptsStable:true,seal:P};
+ const replay=compareInstalledW4Receipt(scope,draftGrant,jointRecords,[shared],joint,closingReplay,installed);
+ ok("first W4 receipt exact readback uses independently reobserved evidence and no gate grant",replay?.exactArtifactSetReobserved===true&&replay.artifactCount===27&&!replay.gatePassed);
+ ok("installed W4 replay rejects foreign observation, additional artifacts and changed closing state",!compareInstalledW4Receipt(scope,draftGrant,jointRecords,[shared],joint,closingReplay,{...installed,observationSha256:P})&&!compareInstalledW4Receipt(scope,draftGrant,jointRecords,[shared],joint,closingReplay,{...installed,artifacts:installed.artifacts.concat({kind:"EXTRA",sha256:H})})&&!compareInstalledW4Receipt(scope,draftGrant,jointRecords,[shared],joint,{...closingReplay,receiptsStable:false},installed));
  ok("independent author terminal hashes match exact existing three terminal receipts",jc.providerTerminalReceiptSubsetMatches&&jc.providerExpected.length===3&&jc.gitArtifactMatches&&jc.prewriteArtifactMatches&&jc.nativeArtifactMatches&&!jc.gatePassed);
  for(const kind of W4_AUTHOR_PROVIDER_KINDS){
   const wrong=jointRecords.map(r=>{if(r.observation.scenario!==kind)return r;const {seal:cs,...cb}=r.observation.component,c={...cb,observationSha256:H},{seal:os,...ob}=r.observation,z={...ob,component:{...c,seal:hash(c)}};return reseal(r,{observation:{...z,seal:hash(z)}});});
@@ -3610,7 +3633,7 @@ function readPreactivationJournal(scope,dir){
 // Independent readback of the configured receipt index and actual private
 // predecessor receipts. Shared GAS validators enforce the same envelope
 // and metadata rules. None of these checks independently inspects a gate.
-const releaseReceiptCore=vm.runInNewContext(source+"\n({index:v6WorkspaceReleaseReceiptIndexValid,meta:v6WorkspaceReleaseReceiptMetaValid,shape:v6WorkspaceReleaseReceiptShapeValid,gates:v6WorkspacePreactivationGates,observe:v6WorkspaceReleaseIndexObservation});");
+const releaseReceiptCore=vm.runInNewContext(source+"\n({index:v6WorkspaceReleaseReceiptIndexValid,meta:v6WorkspaceReleaseReceiptMetaValid,shape:v6WorkspaceReleaseReceiptShapeValid,w4Observation:v6WorkspaceW4ReceiptObservation,w4Commitment:v6WorkspaceW4ReceiptCommitmentValid,gates:v6WorkspacePreactivationGates,observe:v6WorkspaceReleaseIndexObservation});");
 function phaseReceiptReviewScope(scope,review){
  const {principalEntry}=preactivationReviewScope(review),{seal,...b}=scope||{},r=review.registry,H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
  if(!keys(b,"schema,kind,ownerApproved,reviewScopeSeal,reviewResultSeal,phase,operationSeal,privateRootId,receiptFolderId,journalFolderId,policyPin,scopeSeal,index")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1"||b.ownerApproved!==true||b.reviewScopeSeal!==review.seal||!H(b.reviewResultSeal)||b.operationSeal!==review.baselineScope.operationSeal||!releaseReceiptCore.gates(b.phase)||!H(b.policyPin)||!H(b.scopeSeal)||!H(seal)||digest(C(b))!==seal||![b.privateRootId,b.receiptFolderId,b.journalFolderId].every(id)||(b.privateRootId!==review.rootScope.myDriveId||new Set([b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId]).size!==6))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
@@ -3676,7 +3699,7 @@ async function observePhaseReceiptComponents(scope,review,io){
     const x=await observePrivateDriveObject(spec,drive,{kind:"RAW"});check();
     if(!releaseReceiptCore.meta(S,x.before,p,gate,g.writerId,scope.receiptFolderId)||!releaseReceiptCore.meta(S,x.after,p,gate,g.writerId,scope.receiptFolderId)||x.rootId!==review.rootScope.myDriveId||C(x.parent.parents)!==C([scope.privateRootId])||x.parent.version!==bindingOpen.receipt.version)throw Error("OBSERVER_PHASE_RECEIPT_METADATA");
     const receipt=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(x.bytes)));
-    if(!releaseReceiptCore.shape(receipt,gate,g))throw Error("OBSERVER_PHASE_RECEIPT_SHAPE");
+    if(!releaseReceiptCore.shape(receipt,gate,g)||gate==="W4_ISOLATED_CLOUD"&&!releaseReceiptCore.w4Commitment(S,digest,receipt,g))throw Error("OBSERVER_PHASE_RECEIPT_SHAPE");
     const terminalContract=gate==="W4_ISOLATED_CLOUD"?compareW4TerminalReceiptArtifacts(review.w4Scope,w4Transport,receipt.artifacts):null;
     if(terminalContract&&!terminalContract.terminalSubsetMatches)holds.push("W4_TERMINAL_ARTIFACT_CONTRACT_INCOMPLETE_OR_MISMATCH");
     observed.set(gate,{x,spec});
@@ -3808,6 +3831,12 @@ async function observePhaseReceiptWithHistory(scope,review,io){
   if(w4ReceiptDraft)await record("W4_RECEIPT_CANDIDATE",w4ReceiptDraft);
   else holds.push("W4_RECEIPT_DRAFT_EVIDENCE_INCOMPLETE");
  }
+ let exactW4Replay=null;
+ if(includeAuthor&&indexStable&&authorPointerStable&&historyReceiptStable&&authorClosure?.principalsStable===true){
+  exactW4Replay=compareInstalledW4Receipt(review.w4Scope,g,w4Transport,components,authorComponent,{indexAbsent:false,indexStable:true,principalsStable:true,authorPointerStable:true,receiptsStable:true,seal:authorClosure.seal},w4);
+  if(exactW4Replay)await record("W4_EXACT_ARTIFACT_REPLAY",exactW4Replay);
+  else holds.push("W4_EXACT_ARTIFACT_REPLAY_REQUIRED");
+ }
  const contract=w4?.receiptBytesVerified===true?compareW4ProviderJournalArtifacts(review.w4Scope,w4Transport,components,w4.artifacts):null;
  if(contract)await record("W4_PROVIDER_JOURNAL_CONTRACT",contract);
  if(!contract?.providerJournalSubsetMatches)holds.push("W4_PROVIDER_JOURNAL_SUBSET_INCOMPLETE_OR_MISMATCH");
@@ -3821,7 +3850,7 @@ async function observePhaseReceiptWithHistory(scope,review,io){
  if(includeAuthor&&authorComponent?.finalDocsVerified!==true)holds.push("W4_AUTHOR_FINAL_DOCS_REQUIRED");
  if(includeAuthor&&!authorContract?.providerTerminalReceiptSubsetMatches)holds.push("W4_AUTHOR_PROVIDER_TERMINALS_SUBSET_INCOMPLETE_OR_MISMATCH");
  if(!phase.receiptBytesVerified)holds.push("W4_HISTORY_RECEIPT_READBACK_REQUIRED");
- const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:audit.resultSeal,phase:scope.phase,phaseReviewSeal:phase.seal,phaseReview:phase,historyIndexStable:indexStable,historyComponents:components.map(x=>({seal:x.seal,scenario:x.scenario,matched:x.matched.map(m=>m.scenario),objects:x.objects})),historyContract:contract,...(includeAuthor?{authorHistoryComponentSeal:authorComponent?.seal??null,authorClosingEvidenceSeal:authorClosure?.seal??null,authorClosingPrincipalsStable:authorClosure?.principalsStable===true,authorClosingReceiptsStable:authorClosure?.receiptStable===true,authorFinalDocsSeal:authorComponent?.finalDocs?.seal??null,authorFinalDocsReobserved:indexStable&&authorPointerStable&&historyReceiptStable&&authorComponent?.finalDocsVerified===true,authorHistoryContract:authorContract,authorProviderTerminalReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.providerTerminalReceiptSubsetMatches===true,authorLivePointerReobserved:authorPointerStable,authorClosingInputTransportSeal:authorClosing?.receipt.seal??null,authorJournalReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.artifactMatches===true,authorGitReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.gitArtifactMatches===true,authorPrewriteReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.prewriteArtifactMatches===true,authorNativeArchiveReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.nativeArtifactMatches===true}:{}),records:journal,holds:[...new Set([...holds,...phase.holds])],startedAt:start,observedAt:io.now(),w4ReceiptDraftSeal:w4ReceiptDraft?.seal??null,w4ReceiptDraftPrepared:!!w4ReceiptDraft,providerJournalSubsetObserved:components.length>0,providerJournalReceiptSubsetMatches:indexStable&&historyReceiptStable&&contract?.providerJournalSubsetMatches===true,receiptBytesVerified:indexStable&&historyReceiptStable,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};check();
+ const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:audit.resultSeal,phase:scope.phase,phaseReviewSeal:phase.seal,phaseReview:phase,historyIndexStable:indexStable,historyComponents:components.map(x=>({seal:x.seal,scenario:x.scenario,matched:x.matched.map(m=>m.scenario),objects:x.objects})),historyContract:contract,...(includeAuthor?{authorHistoryComponentSeal:authorComponent?.seal??null,authorClosingEvidenceSeal:authorClosure?.seal??null,authorClosingPrincipalsStable:authorClosure?.principalsStable===true,authorClosingReceiptsStable:authorClosure?.receiptStable===true,authorFinalDocsSeal:authorComponent?.finalDocs?.seal??null,authorFinalDocsReobserved:indexStable&&authorPointerStable&&historyReceiptStable&&authorComponent?.finalDocsVerified===true,authorHistoryContract:authorContract,authorProviderTerminalReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.providerTerminalReceiptSubsetMatches===true,authorLivePointerReobserved:authorPointerStable,authorClosingInputTransportSeal:authorClosing?.receipt.seal??null,authorJournalReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.artifactMatches===true,authorGitReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.gitArtifactMatches===true,authorPrewriteReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.prewriteArtifactMatches===true,authorNativeArchiveReceiptSubsetMatches:indexStable&&authorPointerStable&&historyReceiptStable&&authorContract?.nativeArtifactMatches===true}:{}),records:journal,holds:[...new Set([...holds,...phase.holds])],startedAt:start,observedAt:io.now(),w4ReceiptDraftSeal:w4ReceiptDraft?.seal??null,w4ReceiptDraftPrepared:!!w4ReceiptDraft,w4ExactArtifactReplaySeal:exactW4Replay?.seal??null,w4ExactArtifactSetReobserved:!!exactW4Replay,providerJournalSubsetObserved:components.length>0,providerJournalReceiptSubsetMatches:indexStable&&historyReceiptStable&&contract?.providerJournalSubsetMatches===true,receiptBytesVerified:indexStable&&historyReceiptStable,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};check();
  return {...body,seal:digest(C(body))};
 }
 
