@@ -142,3 +142,19 @@ CI 49687978077 固定源碼 `ab1f9c7fb1c355d60a3e1a37e1122ab98dd6b2cd`，4697整
 - `--collect-preactivation-review` 改為對全部已宣告V6 principal逐一opening/closing同一身分script/user property/trigger/legacyControls hashes核對，primary先close，缺證或不明RPC停止後續scripts.run；新增allCurrentPrincipalsStable、closedCurrentPrincipalCount、rpcUncertain及對應hold。實際寫入的review必須由獨立journal reader重算，才可結束已明確完成的本地lease。
 - Canonical `~/.novel-v6-remote` 同一writer interlock現涵蓋PREACTIVATION、PHASE_RECEIPTS、PRINCIPAL、W4_ARTIFACT、W4_SET、ROSTER與原W4/READ/W5 mutation latch；exclusive fsync、scope seal、kind及writer pin，只有完整結果落盤讀回且無不明RPC才可解除；unknown/cancel/crash/revocation/disk failure持續hold，不能自動清理或重送。此為同一owner環境的持久互斥，非跨主機/全雲端分散鎖。未要求作者立即部署/設定。
 - 固定候選source `6408c780505c71182f786f7c4a8bf7feeef511ce`，[CI 49716678847](https://github.com/Secileya/Novel/actions/runs/49716678847) offline 153150025175 / family-chain 153150024901 雙success。4741 GAS（+10）、15 interlock（+6）、114本地W5 CAS（+23，66 async）、42 W4 owner mock、24 legacy preservation mock、22 candidate、103 source-package、6實際browser；code SHA256 `3012963a71b0be67ad9a8c41f7034969302eff5ea5bf446c35972610d730768b`。固定main dc5739e61abb1185fec25178d93c21b85458bb57、5658 entries全保留、277 moves/138 references/8 files、19 overlay。完整family-chain約7m24，在10m限額內；新增回歸反覆真實Git/capsule重建，下一批應減少不相關fixture重算而不減硬閘門。先前doc-only CI 49707255384 已雙success。實際GAS/Drive安裝及phase/gate authority仍待；本批雲端寫入0、未改舊服務、不擴OAuth、未啟用W5 owner endpoint。
+
+### 大量舊來源保全批次及 W4 終態證據重算（owner-side 候選）
+
+既有獨立原件/修訂觀察已接成同一份核准計畫的有界批次，不需每128筆重跑 W4 RPC。此為後續實際保全取證工具，不是現在要求操作、授權停機或部署。
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-batches <approved-private-plan> <private-journal-root> <new-private-result> --owner-confirms-read-only-legacy-batches [1..8]
+node tools/novel_sync_v6/workspace_owner_observer.cjs --reconcile-legacy-batches <approved-private-plan> <private-journal-root> <new-private-result> --owner-confirms-read-only-legacy-batches
+node tools/novel_sync_v6/workspace_owner_observer.cjs --reconcile-legacy-coverage <approved-private-coverage-scope> <new-private-result> --owner-confirms-read-only-legacy-coverage
+```
+
+- 計畫為封存 WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1：schema=1、kind、ownerApproved=true、registry、anchor、observations、seal；anchor 為同 registry 的既有 WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_SCOPE_V1，observations 為空陣列。每個 observation 使用既有 RAW_PAIR / REVISION_INDEX / RETAINED_REVISION scope 及精確 witness，不可由名稱猜測來源或備份、不得自行造核准。至多32768 tasks，按128筆自動分批；全計畫先檢查重複task及census一致性。8021個合成核准task測得63批；不是實際8021個Drive來源已保全，也不保證每來源僅需一個task。
+- journal根目錄使用 repo 外 owner 私有位置，既有私有目錄權限須合規；新輸出檔使用不同未存在路徑。沿用 NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_<driveSlot> 及既有核准scope。僅GET，固定實際checkpoint bytes及census；每批exclusive private receipts，完成摘要落盤後重開核對。每次至多1–8批；reconcile只重查既有journal與checkpoint，不重跑原件觀察。已完整驗證批次跳過，缺件、partial、未知結果與tamper保留，不自動刪除或重送。共用同一owner本機 canonical writer interlock。
+- 舊preactivation journal亦可跨批合併：WORKSPACE_OWNER_LEGACY_COVERAGE_SCOPE_V1（schema=1、kind、ownerApproved=true、registry、anchor、journals、seal），journals各項包含 directory、resultSeal、reviewPath、scopeSeal，必須是原有實際私有review結果。逐份重開、核對scope與receipt/summary，前後獨立重讀checkpoint。合併依實際source/revision key去重，不將摘要相加；版本、checkpoint、修訂index或備份證據漂移保留hold，明列缺少raw/index/revision coverage。不可將目前可見修訂列表當完整歷史，或將checkpoint讀回當作live property pointer、停機、全部principal、pending已保全。
+- W4 phase receipt reader 現從已驗證的20個scenario transport rows重建固定 W4_TERMINAL_* commitments 與 W4_TERMINAL_SET（21個終態artifact子集），比較實際receipt的missing/mismatched/unobserved/uninspected kinds。舊receipt沒有此子集或不符則明列hold；receiptBytesVerified僅證明bytes讀回，並不通過artifact gate。仍需真正獨立provider歷史重算、所有required artifact與完整phase authority。所有gatePassed/releaseAuthorized仍false，不啟用正式W5 owner endpoint。
+- 本輪僅Node程式及mock/本機journal回歸，沒有實際執行舊來源批次、變更Drive、部署、停機或發grant。所有私人ID、receipt內容、token及未授權資料不入Git。
