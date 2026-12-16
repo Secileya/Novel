@@ -1741,6 +1741,29 @@ async function legacyRawRevisionTests(){
 
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 
+
+ {
+ const preservationStopDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-batch-stop-"));
+ try{
+  const p=planFor([scope(),index()]),journal=path.join(preservationStopDir,"BATCH_0000");let stopMode="mid",anchorMedia=0;
+  const stopIO={...rio,fetch:async(u,o)=>{const z=new URL(u),[,,,,k,sub]=z.pathname.split("/");
+   if(stopMode==="mid"&&k==="native"&&sub==="revisions")return new Response("{}",{status:429});
+   if(k==="checkpoint"&&z.searchParams.get("alt")==="media"){anchorMedia++;if(stopMode==="outer-close"&&anchorMedia===3)return new Response("{}",{status:429});}
+   return rio.fetch(u,o);
+  }};
+  reset();stateMeta=sourceReads=anchorMedia=0;let sr=await runLegacyBatchPlan(p,preservationStopDir,stopIO,1);
+  ok("actual REST quota during revision index leaves raw receipt, suppresses coverage and final summary",sr.providerStopped&&!sr.checkpointStable&&sr.coverage===null&&sr.incompleteBatches.length===1&&fs.existsSync(path.join(journal,"OBJECT_000.json"))&&!fs.existsSync(path.join(journal,"OBJECT_001.json"))&&!fs.existsSync(path.join(journal,"summary.json"))&&downloads===2);
+  const stopLatch=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-batch-stop-latch-"));
+  try{const l=createRemoteInterlock(stopLatch,planRegistry.writerId);l.reserveReview(p.seal,"LEGACY_COVERAGE",1000);ok("sealed controlled GET-only preservation stop releases review latch",l.finishReview(p.seal,"LEGACY_COVERAGE",sr,true)&&!l.held());}finally{fs.rmSync(stopLatch,{recursive:true,force:true});}
+  stopMode="";reset();stateMeta=sourceReads=anchorMedia=0;sr=await runLegacyBatchPlan(p,preservationStopDir,stopIO,1);
+  ok("actual REST resumes stopped preservation batch from exact raw receipt without repeat download",sr.completedBatches===1&&sr.coverage.uniqueCurrentRawPairs===1&&sr.coverage.uniqueRevisionIndexes===1&&downloads===0&&lists>0);
+  fs.rmSync(journal,{recursive:true,force:true});stopMode="outer-close";reset();stateMeta=sourceReads=anchorMedia=0;sr=await runLegacyBatchPlan(p,preservationStopDir,stopIO,1);
+  ok("actual final checkpoint quota retains completed batch but exports no coverage",sr.providerStopped&&!sr.checkpointStable&&sr.coverage===null&&sr.completedBatches===1&&fs.existsSync(path.join(journal,"summary.json")));
+  stopMode="";reset();stateMeta=sourceReads=anchorMedia=0;sr=await runLegacyBatchPlan(p,preservationStopDir,stopIO,1);
+  ok("fresh checkpoint reconciles completed batch after final quota without source replay",sr.checkpointStable&&sr.completedBatches===1&&sr.coverage.uniqueRevisionIndexes===1&&downloads===0&&lists===0);
+ }finally{fs.rmSync(preservationStopDir,{recursive:true,force:true});}
+ }
+
  const locBody={schema:1,kind:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1",ownerApproved:true,registry:planRegistry,anchor:planAnchor},locPlan=seal(locBody),locDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-locator-"));
  try{
   reset();stateMeta=sourceReads=0;reviewMode="";
