@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "以解除部署阻塞為施工單位：已具備原始碼/狀態封存，禁止再擴建備份工具；家庭34/34全文合併候選已備妥，不重跑13來源同等比對，最後用最新main重算和CAS接既有publisher。直接完成真實獨立gate/preservation inspector（接既有證據，不另造平行驗證器）、實際已知writer/owner的cutover保全和正式tick；按C2–C7原目標一次收束缺口，先核對完整CI。退役控制改動需最終owner批准，七gate不降；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。所有可提前施工收束才一次paused部署，正式資料/權限/停機不得提前操作。"
+    "next": "作者12/16明確要求一次清除多項實質部署障礙，停止將每個小工具/新增測試視為交付。12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。 下一批直接完成剩餘真實獨立gate/preservation inspector與正式runtime dispatch，優先重用既有W4/W5/W7/legacy觀察及journal；對已知單owner/退休writer不設想額外跨帳號常駐服務；完成必要的C2–C7功能/coverage/CAS/AI閱讀，區分一次paused部署必需的離線阻塞與只能在真實環境完成的W4–W7，無法在當前工具接觸的授權/原件實證集中一次owner驗收，禁止假PASS。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；公開tick仍硬停用，沒有正式資料/停機/權限/部署操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "以解除部署阻塞為施工單位：已具備原始碼/狀態封存，禁止再擴建備份工具；家庭34/34全文合併候選已備妥，不重跑13來源同等比對，最後用最新main重算和CAS接既有publisher。直接完成真實獨立gate/preservation inspector（接既有證據，不另造平行驗證器）、實際已知writer/owner的cutover保全和正式tick；按C2–C7原目標一次收束缺口，先核對完整CI。退役控制改動需最終owner批准，七gate不降；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。所有可提前施工收束才一次paused部署，正式資料/權限/停機不得提前操作。",
+    "next": "作者12/16明確要求一次清除多項實質部署障礙，停止將每個小工具/新增測試視為交付。12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。 下一批直接完成剩餘真實獨立gate/preservation inspector與正式runtime dispatch，優先重用既有W4/W5/W7/legacy觀察及journal；對已知單owner/退休writer不設想額外跨帳號常駐服務；完成必要的C2–C7功能/coverage/CAS/AI閱讀，區分一次paused部署必需的離線阻塞與只能在真實環境完成的W4–W7，無法在當前工具接觸的授權/原件實證集中一次owner驗收，禁止假PASS。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；公開tick仍硬停用，沒有正式資料/停機/權限/部署操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13242,7 +13242,7 @@
       "status": "INITIAL_SOURCE_AND_LEDGER_REVIEW_NOT_FULL_AUDIT",
       "policy": "Retain all approved goals and seven gates; finish all AI-executable work before one owner deployment; never defer known fixable defects, never add unnecessary goals or repeat verified work. Track implementation, pre-deploy verification, real owner-dependent verification and delivery separately.",
       "knownCriticalPath": "### 2026-12-16｜交付收束與部署前完整性（現行強制，不新增工作包）\n作者已再次要求避免無限施工及過早安裝。沿用 AGENTS.md 2026-12-12／12-14 已有效分工：**完整目標、安全及七閘門一項不降；所有可提前發現、修復、測試和整合的缺口由AI先完成，不能以交付後改善為由擅自刪減既定需求。** 不因每輪對話、測試數或文件增加而宣稱完成；亦不以歷史例外數歸零或重複已通過的同等檢查作為新的前置。能並行的證據與功能批次處理，優先解除阻斷最終使用的真實依賴。每個W分開標示「功能實作／部署前驗證／需owner的真實驗收／最終交付」；只有退出條件的實際證據成立才標完成，不以PARTIAL泛稱掩蓋缺口。以下是本輪原始碼、現行台帳和最新CI所能確認的初始收束基線，**不是已完成全源碼審核或任何正式閘門**。\n| W | 可提前處理的已知缺口（含驗收工具） | 確需真實環境／授權的部分 |\n|---|---|---|\n| W1 | 共享author已測create/雙向update；補齊原生/RAW/附件原始來源與未知結果處置、歷史獨立證據、實際執行入口接合；不能把舊exchange驗收冒充新版 | native/Drive/Git provider、main expectedHeadOid、原件與歷史讀回、配額 |\n| W2 | `runtime.gs` 的 `v6RuntimeConfigValid67` 及 `novelV6RuntimeTick` 明確拒絕workspaceUnifiedMode；內部 `novelV6UnifiedWorkspaceRuntimeStep_` 仍需外部observer。保留硬停用，同時完成受七閘門約束的正式入口/初始化/排程/觀察器接合；五lane缺隔離覆蓋、重負荷模型miss、增量與積壓需查漏 | 真實observer、live properties、全Drive scope、quota/latency、受控啟用 |\n| W3 | 固定main全文本掃描及本地Git CAS回滾已實證；最新277搬移，138引用修正，675歷史hold。核對活動導航、Drive來源血緣、衍生重建和可逆方案；不重跑無變更的深度人工查核 | 釘當時實際main及Drive、遷移後索引/閱讀 |\n| W4 | owner第13項既有檔雙向已實裝並離線驗證；補剩餘必要lane、24phase、正式接線、衝突及失聯重跑等未覆蓋情境與自動化驗收，優先實際可執行流程 | 一次paused部署/OAuth後隔離實測；不得用mock代替 |\n| W5 | 現行本地整樹CAS已過；確認可執行的遠端CAS、Drive同ID移動/原件保全、備份完整性及回滾、舊writer觀察/排空工具 | 作者授權、正式兩端CAS、停舊writer與實際讀回；W4之前不破壞性遷移 |\n| W6 | 家庭13來源185行157區塊未定位，屬版本核對而非確認缺漏；完成canonical 01/05及導航、兩AI的實際全文/保存驗收準備 | 真實Gemini/ChatGPT讀寫、canonical Drive generation及家庭完整性、閱讀gate |\n| W7 | 完成精確source overlay、部署與一次初始化、保全/回退及端到端可重現流程；現有本地overlay與升級工具已過，不重建 | owner OAuth、live source/trigger、正式發布、唯一writer切換與退役 |\n收束判定：W1–W3的程式／部署前部分仍PARTIAL，W4驗收工具PARTIAL且live NOT_PASSED，W5未執行，W6未通過，W7未發布；不可用比例或預估日期冒充完成。下一批須從上述明確阻塞出發，直接實作/測試/修復，並在同一矩陣補證據；當所有可提前事項完成才提一次部署。未來若发现真正影響既定功能/安全的新缺陷，修復並記錄依賴；非必要擴張不得延長關鍵路徑。\n",
-      "source": "923a038dbb85da9662ae2f63ec53255b0a6188c0",
+      "source": "ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16",
       "criticalPathReview": {
         "date": "2026-12-16",
         "status": "KNOWN_REQUIREMENTS_AND_SOURCE_DEPENDENCY_MAP_NOT_EXHAUSTIVE_BUG_AUDIT",
@@ -13271,14 +13271,13 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "923a038dbb85da9662ae2f63ec53255b0a6188c0",
-        "sourceFirst": "00c2f7b2c4aaf8b13484e6f2afb62be697eb26d2",
-        "description": "12/16 依作者要求改為一次解除一組交付阻塞，不把單一小工具或增加驗證層當施工成果。實際兩組：(1) C7 固定main eafe5c31428a47d765d900e9e87c3ea1baca4091 建立獨立validation/v6-family-full-merge-20261216候選，13早期副檔151147 Bytes逐字附錄，原主檔1792353 Bytes完整原樣前綴保留，候選1945934 Bytes；主檔f20baed3acdde37b51aaaa58a483a3b47116e015/blob dc657ba22ed21b8d9788d01e1e5c8e1df4d2bd0d；依既有Python生成器相同演算法在V8重現基線34個生成物的實際Git SHA/bytes完全相符，再生成候選35冊+導航，完整重構原文，max67530 Bytes；generation bae301c65395f0c01dbb6f140a73908981fc600a、索引commit 55a53c920c967226093a92687b7afcab3d333186（286列、blob40161b0516c618d228a4fae61d31fec5a0f91bf4、tree5f7ad2ee709a7f55c865991e58a9d8b2e8b9dd0d）。GitHub候選讀回34/34頂層02–34副檔完整原文包含（04兩份），381非01/生成物原始blob不變，索引tree精確。這是完整逐字合併候選，不是已合併main或家庭語義/Drive/AI驗收；main仍在並行更新，最終以最新head CAS重算附錄及既有publisher，不覆寫新稿。(2) C1/C8 根治退役固定inert source與每輪舊project principal RPC矛盾。source 00c2f7b2c4aaf8b13484e6f2afb62be697eb26d2 + 923a038dbb85da9662ae2f63ec53255b0a6188c0（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9）。沿用原observer與preservation inspector：退役前真實完整principal/零trigger/零inflight/原件state/pending保全驗證形成cutover proof，退役後僅在owner roster釘該proof、實際固定inert source/零deployment/process及獨立保全讀回成立時不再執行舊project；明示歷史trigger census而非live枚舉，非inert或proof/權限/歷史漂移拒絕。不新增閘門、RPC、OAuth或新平行架構；重大控制契約改動須owner最終批准才實際啟用。真實獨立gate/preservation inspector（含保存及讀回cutover proof）與正式公開tick尚未接通。提交後讀回實際canonical及provider定向101/101（owner23/transport25/live27/project26，mock transport/digest），13新增回歸、語法通過；新CI49786633415 pending，前一commit CI49786201574 pending，其他49781998970/49783074970/49783614432尚無job。沒有正式資料搬移、停機、部署或權限改變。",
-        "focusedChecks": 101,
-        "newIntegratedChecks": 13,
-        "run": 49786633415,
-        "familyCandidate": "55a53c920c967226093a92687b7afcab3d333186",
-        "status": "TWO_BLOCKER_GROUPS_CANDIDATE_IMPLEMENTED_NOT_LIVE",
+        "source": "ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16",
+        "description": "12/16 按作者要求以解除部署阻塞為批次，停止細碎保全工具擴張。① owner observer --run-predeployment（W4/READ/ALL）直接批量執行現有14情境W4及真實工作區唯讀盤點完整cycle，沿用remoteRun/逐步durable intent/同一project interlock，正常有界續跑、遇明確hold/不確定立即停止、不自動重送；無新GAS endpoint/權限/gate。source 56befadbc779eb2e3478c2a8d3ad081db412c892，blob 5664b3722bcf5b22b610a23730113a75a1628f55；原批次新測試發現SETUP_REQUIRED未停，修復後9/9 mock V8原canonical通過，非live。②實查6c9fd4a2的CI49783614432、60675fac的49787094738均cancelled，純交接CI49783867992仍執行；移除兩份台帳/交接純紀錄push觸發，保留程式/工作流程變更完整CI，加入手動dispatch，先有界等待現有family publisher追上最新main並固定同一coherent snapshot供所有現有稽核，仍stale則失敗不降標準。source ae32cdbfc1a667a7aa21a7de2c73e3fc08d87f16（workflow blob b14a1c7aace7c73b9b32f170d70f4916355b2947），實際本機Git3/3 coherent、stale追趕、持續stale拒絕（測試以空sleep替代等待）；CI49787442298 pending。③分支另已有retired source/cutover proof方案（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9，非本輪新增），讀回實際V8原canonical三組78/78，退休後使用固定inert source+live GET與既有cutover保全，不必維持舊專案跨project RPC；真正保存驗證adapter仍缺。",
+        "focusedBatchChecks": 9,
+        "localGitChecks": 3,
+        "retirementProviderChecks": 78,
+        "run": 49787442298,
+        "status": "OPERATIONAL_BATCH_AND_CI_FIX_FOCUSED_PASS",
         "liveVerified": false
       },
       "previousProgress_20261216_checkpointBatch": {
@@ -14869,13 +14868,14 @@
       },
       "previousProgress_20261216_stateCapture": {
         "date": "2026-12-16",
-        "source": "6c9fd4a2e8e18a913a4d510f0956b0d5082629bd",
-        "description": "12/16 C1/C8 原始碼封存後接通既有舊state讀回與實體備份：source 6c9fd4a2e8e18a913a4d510f0956b0d5082629bd（owner observer blob c11dae37c3acb5e38962faf3b2b12b87e5551f00）。新增 --capture-legacy-state-backup，沿用已批准principal/指標及獨立Drive讀回，V3/單向鏡像保存原始位元組（一次下載），Full Delta保存精確已承諾property文字；原observe不輸出raw，備份只寫repo外exclusive 0600/fsync及byte readback，無雲端寫入。讀回提交後V8定向9/9（原checkpoint canonical及shared state validator、mock private object及非密碼學fixture digest）；另實際Node本機檔案5/5（使用相同兩個writer函式），原Node整合自測新增7項，語法通過。新CI49783614432 pending；49781998970/49783074970仍無job結果。前輪0646f71c CI49780798290 offline成功，family153363272257實際failure：固定main928677739c771a59f96a95c5325a068d38a0b0dc的INDEX_TREE_STALE；原master生成逐位元組驗證已先通過，local race重建/瀏覽器亦通過。現main實際索引blob0d4a3fc466176838805970168178d1788e6a29aa、284列、sourceCommit5e99f2259869126509ab88a5a53d2b0036731693，compare sourceCommit→main為ahead1且唯一修改是索引，既有publisher已追趕；不宣告新完整CI或Drive驗收成功。",
-        "focusedChecks": 9,
-        "actualLocalNodeChecks": 5,
-        "newIntegratedChecks": 7,
-        "run": 49783614432,
-        "status": "FOCUSED_PASS_CI_PENDING",
+        "source": "923a038dbb85da9662ae2f63ec53255b0a6188c0",
+        "sourceFirst": "00c2f7b2c4aaf8b13484e6f2afb62be697eb26d2",
+        "description": "12/16 依作者要求改為一次解除一組交付阻塞，不把單一小工具或增加驗證層當施工成果。實際兩組：(1) C7 固定main eafe5c31428a47d765d900e9e87c3ea1baca4091 建立獨立validation/v6-family-full-merge-20261216候選，13早期副檔151147 Bytes逐字附錄，原主檔1792353 Bytes完整原樣前綴保留，候選1945934 Bytes；主檔f20baed3acdde37b51aaaa58a483a3b47116e015/blob dc657ba22ed21b8d9788d01e1e5c8e1df4d2bd0d；依既有Python生成器相同演算法在V8重現基線34個生成物的實際Git SHA/bytes完全相符，再生成候選35冊+導航，完整重構原文，max67530 Bytes；generation bae301c65395f0c01dbb6f140a73908981fc600a、索引commit 55a53c920c967226093a92687b7afcab3d333186（286列、blob40161b0516c618d228a4fae61d31fec5a0f91bf4、tree5f7ad2ee709a7f55c865991e58a9d8b2e8b9dd0d）。GitHub候選讀回34/34頂層02–34副檔完整原文包含（04兩份），381非01/生成物原始blob不變，索引tree精確。這是完整逐字合併候選，不是已合併main或家庭語義/Drive/AI驗收；main仍在並行更新，最終以最新head CAS重算附錄及既有publisher，不覆寫新稿。(2) C1/C8 根治退役固定inert source與每輪舊project principal RPC矛盾。source 00c2f7b2c4aaf8b13484e6f2afb62be697eb26d2 + 923a038dbb85da9662ae2f63ec53255b0a6188c0（provider blob45c1e1ff0d386d965c651cbac9da920dfc4222f9）。沿用原observer與preservation inspector：退役前真實完整principal/零trigger/零inflight/原件state/pending保全驗證形成cutover proof，退役後僅在owner roster釘該proof、實際固定inert source/零deployment/process及獨立保全讀回成立時不再執行舊project；明示歷史trigger census而非live枚舉，非inert或proof/權限/歷史漂移拒絕。不新增閘門、RPC、OAuth或新平行架構；重大控制契約改動須owner最終批准才實際啟用。真實獨立gate/preservation inspector（含保存及讀回cutover proof）與正式公開tick尚未接通。提交後讀回實際canonical及provider定向101/101（owner23/transport25/live27/project26，mock transport/digest），13新增回歸、語法通過；新CI49786633415 pending，前一commit CI49786201574 pending，其他49781998970/49783074970/49783614432尚無job。沒有正式資料搬移、停機、部署或權限改變。",
+        "focusedChecks": 101,
+        "newIntegratedChecks": 13,
+        "run": 49786633415,
+        "familyCandidate": "55a53c920c967226093a92687b7afcab3d333186",
+        "status": "TWO_BLOCKER_GROUPS_CANDIDATE_IMPLEMENTED_NOT_LIVE",
         "liveVerified": false
       },
       "blockerClosureRule": "作者12/16再次明確：一輪應批次解除實際交付阻塞，重用已完成成果；不以增加新工具、反覆強化同一驗證層、增加流程與文件數為進度。只有既定功能或真實安全缺口才施工。部署前程式與驗證工具、paused部署後真實驗收、正式啟用分開。"
