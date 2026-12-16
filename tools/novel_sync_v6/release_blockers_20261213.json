@@ -15093,7 +15093,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃與固定施工包",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "8bb5e9aec62d421f3d228a20891c15464005852c",
+      "planCurrentBlob": "4b2065277c425e46aa7068d66cb3c040b3f84f76",
       "currentPackage": "P1",
       "firstUnverifiedTask": "P1.1",
       "status": "PLAN_PERSISTED_IMPLEMENTATION_NOT_CLOSED",
@@ -15118,6 +15118,14 @@
                   "sourceReadback": true,
                   "implemented": "Fresh batch property controls; validated same-value registry/scope reuse; release proof age from start",
                   "remaining": "Historical gate/preservation provider and public runtime integration"
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "DIAGNOSED_ROOT_CAUSE_NOT_FIXED",
+                  "currentCommit": "704be8c4dfef3f7137a6980968d3882c4c65d4a2",
+                  "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
+                  "issue": "Historical gate and preservation replay coupled to hot path",
+                  "resolution": "Separate independently replayable historical proof from current authority checks; simplify without reducing safeguards"
                 }
               ]
             },
@@ -15125,13 +15133,31 @@
               "id": "P1.2",
               "title": "完成同一build的公開入口到真實共用引擎",
               "status": "NOT_VERIFIED_COMPLETE",
-              "evidence": []
+              "evidence": [
+                {
+                  "date": "2026-12-17",
+                  "kind": "DIAGNOSED_ROOT_CAUSE_NOT_FIXED",
+                  "currentCommit": "704be8c4dfef3f7137a6980968d3882c4c65d4a2",
+                  "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
+                  "issue": "Unified public tick unconditionally refuses; concrete observer and phase dependencies unconnected",
+                  "resolution": "Wire real observer/provider and same engine entry, preserve fail closed"
+                }
+              ]
             },
             {
               "id": "P1.3",
               "title": "由上述真正入口完整跑主幹",
               "status": "NOT_VERIFIED_COMPLETE",
-              "evidence": []
+              "evidence": [
+                {
+                  "date": "2026-12-17",
+                  "kind": "DIAGNOSED_ROOT_CAUSE_NOT_FIXED",
+                  "currentCommit": "704be8c4dfef3f7137a6980968d3882c4c65d4a2",
+                  "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
+                  "issue": "Partial lane fixtures and actual production path not fully connected",
+                  "resolution": "Exercise same-entry full bidirectional sequence, index and repeat tick"
+                }
+              ]
             },
             {
               "id": "P1.4",
@@ -15145,6 +15171,14 @@
                   "observerChecks": 25,
                   "checkpointAuthorBatchIncludedInWheel": 17,
                   "fullSameEntry": false
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "DIAGNOSED_ROOT_CAUSE_NOT_FIXED",
+                  "currentCommit": "704be8c4dfef3f7137a6980968d3882c4c65d4a2",
+                  "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
+                  "issue": "Repeated verification cost and long history replay exceed practical tick budget",
+                  "resolution": "Measure and simplify current checks without false PASS"
                 }
               ]
             },
@@ -15159,6 +15193,24 @@
                   "status": "NO_JOB_RESULT_YET",
                   "sourceReadback": true,
                   "fullBuildVerified": false
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "DIAGNOSED_ROOT_CAUSE_NOT_FIXED",
+                  "currentCommit": "704be8c4dfef3f7137a6980968d3882c4c65d4a2",
+                  "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
+                  "issue": "Direct Git DNS failure, connector batch limit, repeated reads and timeout without new code",
+                  "resolution": "Verify full-repository development environment such as Codex Cloud; availability not verified; if continuing current environment use pinned batches, commits and CI; do not assign tool issue to author"
+                },
+                {
+                  "sourceCommit": "2a64589219b4694ceb80d422a8e08d102c509920",
+                  "ciRun": 49853938257,
+                  "status": "COMPLETED_SUCCESS",
+                  "jobs": {
+                    "offline": "success",
+                    "family-chain": "success"
+                  },
+                  "fullSameEntry": false
                 }
               ]
             }
