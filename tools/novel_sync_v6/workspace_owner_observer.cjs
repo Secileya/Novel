@@ -500,12 +500,13 @@ async function principalTests(){
 async function observePrivateDriveObject(spec,io,policy=null){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),pin=C(spec),D=b=>crypto.createHash("sha256").update(b).digest("hex");
  const policyPin=C(policy),current=()=>io.current()===true&&C(spec)===pin&&C(policy)===policyPin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
- const raw=policy?.kind==="RAW",index=policy?.kind==="REVISION_INDEX",version=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v),mime=v=>typeof v==="string"&&v.length>0&&v.length<=255;
+ const raw=policy?.kind==="RAW",index=policy?.kind==="REVISION_INDEX",revision=policy?.revision??null,version=v=>typeof v==="string"&&/^[0-9]{1,40}$/.test(v),mime=v=>typeof v==="string"&&v.length>0&&v.length<=255;
  if(!spec||!id(spec.id)||!id(spec.parentId)||spec.id===spec.parentId||!index&&!H(spec.bytesSha256)||!Number.isSafeInteger(start)||start<0||!current()||policy!==null&&(!raw&&!index||!version(spec.version)||!mime(spec.mime)||raw&&(spec.mime.startsWith("application/vnd.google-apps.")||!Number.isSafeInteger(spec.bytes)||spec.bytes<0||spec.bytes>20*1024*1024)||index&&["application/vnd.google-apps.folder","application/vnd.google-apps.shortcut"].includes(spec.mime)))throw Error("OBSERVER_PRIVATE_OBJECT_SCOPE");
+ if(revision!==null&&(!index||spec.mime.startsWith("application/vnd.google-apps.")||!id(revision.id)||!H(revision.sha256)||!Number.isSafeInteger(revision.bytes)||revision.bytes<0||revision.bytes>20*1024*1024))throw Error("OBSERVER_REVISION_CONTENT_SCOPE");
  const token=io.token();if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_PRIVATE_OBJECT_TOKEN");
  const base="https://www.googleapis.com/drive/v3/files/",fields="id,name,mimeType,version,size,parents,trashed,ownedByMe,shared,driveId,capabilities(canDownload)"+(policy?",sha256Checksum,headRevisionId":"");
  async function call(k,suffix,q,max,raw=false){
-  if(!current()||io.token()!==token||!id(k)||!["","/permissions","/revisions"].includes(suffix))throw Error("OBSERVER_PRIVATE_OBJECT_REVOKED");
+  if(!current()||io.token()!==token||!id(k)||!["","/permissions","/revisions",...(revision&&k===spec.id?["/revisions/"+encodeURIComponent(revision.id)]:[])].includes(suffix))throw Error("OBSERVER_PRIVATE_OBJECT_REVOKED");
   const u=new URL(base+encodeURIComponent(k)+suffix);
   for(const [key,v] of Object.entries(q))u.searchParams.set(key,v);
   const r=await io.fetch(u,{method:"GET",redirect:"error",signal:AbortSignal.timeout(20000),headers:{Authorization:"Bearer "+token,Accept:raw?"application/octet-stream":"application/json"}});
@@ -563,6 +564,14 @@ async function observePrivateDriveObject(spec,io,policy=null){
  let bytes=null,revisionRows=null;
  if(index){
   revisionRows=await revisions();
+  if(revision){
+   const row=revisionRows.find(r=>r.id===revision.id),path="/revisions/"+encodeURIComponent(revision.id);
+   if(!row||row.keepForever!==true||row.mimeType!==spec.mime||row.size!==String(revision.bytes))throw Error("OBSERVER_REVISION_NOT_RETAINED");
+   const get=()=>call(spec.id,path,{fields:"id,mimeType,modifiedTime,keepForever,size,md5Checksum,published"},262144);
+   if(C(await get())!==C(row))throw Error("OBSERVER_REVISION_METADATA_CHANGED");
+   bytes=await call(spec.id,path,{alt:"media"},revision.bytes,true);
+   if(bytes.length!==revision.bytes||D(bytes)!==revision.sha256||row.md5Checksum&&crypto.createHash("md5").update(bytes).digest("hex")!==row.md5Checksum||C(await get())!==C(row))throw Error("OBSERVER_REVISION_BYTES_CHANGED");
+  }
   if(!revisionRows.length||C(await revisions())!==C(revisionRows)||a.headRevisionId&&!revisionRows.some(r=>r.id===a.headRevisionId))throw Error("OBSERVER_REVISION_INDEX_CHANGED");
  }else if(!policy?.metadataOnly){
   bytes=await call(spec.id,"",{alt:"media",supportsAllDrives:"true"},Number(a.size),true);
@@ -612,6 +621,23 @@ async function observeLegacyRevisionIndex(scope,census,io){
  const evidence={schema:1,kind:"WORKSPACE_LEGACY_REVISION_INDEX_COMPONENT_V1",scopeSeal:seal,censusSha256:scope.censusSha256,writerId:scope.writerId,sourceId:spec.id,sourceVersion:spec.version,mime:spec.mime,metadataSha256:digest(C(x.before)),revisionIndexSha256:digest(C(x.revisionRows)),apiVisibleRevisions:x.revisionRows.length,revisionRows:x.revisionRows,startedAt:start,observedAt:x.observedAt,apiPaginationComplete:true,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...evidence,seal:digest(C(evidence)),pendingPreservation:"REVISION_CONTENT_AND_COMPLETENESS_NOT_VERIFIED"};
 }
+
+// Binary revisions already marked keepForever can be independently read
+// and compared against a fixed private archive. Do not change retention,
+// do not treat Drive version numbers as revision IDs, and do not claim
+// that all past revisions were retained or their contents preserved.
+async function observeLegacyRetainedRevision(scope,census,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),version=x=>typeof x==="string"&&/^\d{1,40}$/.test(x),{seal,...body}=scope||{},spec=scope?.source,r=scope?.revision,b=scope?.archive,start=io.now();
+ if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="archive,censusSha256,kind,ownerApproved,revision,schema,source,writerId"||!id(scope.writerId)||!H(seal)||digest(C(body))!==seal||!census||!Array.isArray(census.objects)||!Array.isArray(census.holds)||scope.censusSha256!==digest(C(census))||!spec||Object.keys(spec).sort().join(",")!=="id,mime,parentId,version"||!id(spec.id)||!id(spec.parentId)||!version(spec.version)||typeof spec.mime!=="string"||!spec.mime||spec.mime.length>255||spec.mime.startsWith("application/vnd.google-apps.")||!r||Object.keys(r).sort().join(",")!=="bytes,id,sha256"||!id(r.id)||!H(r.sha256)||!Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>20*1024*1024||!b||Object.keys(b).sort().join(",")!=="id,parentId,version"||!id(b.id)||!id(b.parentId)||!version(b.version)||new Set([spec.id,spec.parentId,b.id,b.parentId]).size!==4||census.objects.filter(x=>x?.id===spec.id).length!==1||census.objects.some(x=>x?.id===b.id)||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_RETAINED_REVISION_SCOPE");
+ const pin=C([scope,census]),token=io.token(),current=()=>io.current()===true&&C([scope,census])===pin&&io.token()===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ if(typeof token!=="string"||!token||!current())throw Error("OBSERVER_RETAINED_REVISION_SCOPE");
+ const read={...io,current},a=await observePrivateDriveObject(spec,read,{kind:"REVISION_INDEX",revision:r}),bs={...b,mime:spec.mime,bytes:r.bytes,bytesSha256:r.sha256};
+ const archive=await observePrivateDriveObject(bs,read,{kind:"RAW"}),last=await observePrivateDriveObject(spec,read,{kind:"REVISION_INDEX"}),lastArchive=await observePrivateDriveObject(bs,read,{kind:"RAW",metadataOnly:true});
+ if(C(a.after)!==C(last.before)||a.ancestrySha256!==last.ancestrySha256||C(a.revisionRows)!==C(last.revisionRows)||C(archive.after)!==C(lastArchive.before)||archive.ancestrySha256!==lastArchive.ancestrySha256||!Buffer.from(a.bytes).equals(Buffer.from(archive.bytes))||!current())throw Error("OBSERVER_RETAINED_REVISION_CHANGED");
+ const evidence={schema:1,kind:"WORKSPACE_LEGACY_RETAINED_REVISION_COMPONENT_V1",scopeSeal:seal,censusSha256:scope.censusSha256,writerId:scope.writerId,sourceId:spec.id,sourceVersion:spec.version,revisionId:r.id,revisionIndexSha256:digest(C(a.revisionRows)),archiveId:b.id,archiveVersion:b.version,bytes:r.bytes,sha256:r.sha256,startedAt:start,observedAt:io.now(),retainedRevisionBytesVerified:true,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...evidence,seal:digest(C(evidence)),pendingPreservation:"OTHER_REVISIONS_AND_VERSION_LINEAGE_NOT_VERIFIED"};
+}
+
 async function legacyRawRevisionTests(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false;}catch(_){return true;}},D=b=>crypto.createHash("sha256").update(b).digest("hex"),seal=b=>({...b,seal:digest(C(b))});
  const raw=Buffer.from([0,1,2,255]),w={sourceId:"original",sourceParentId:"sourceFolder",sourceVersion:"7",backupId:"backup",backupParentId:"backupFolder",backupVersion:"2",mime:"image/png",bytes:raw.length,sha256:D(raw)};
@@ -643,6 +669,29 @@ async function legacyRawRevisionTests(){
  r=await revisions();ok("two full paginated native revision index sweeps retain IDs but no history or bytes claim",lists===4&&downloads===0&&r.apiVisibleRevisions===2&&r.revisionRows[1].id==="revB"&&r.originalVersionHistoryVerified===false&&r.gatePassed===false);
  for(const m of ["duplicate","loop","revision-drift"]){mode=m;ok("revision index denies "+m,await fail(revisions));}
  mode="";reset();const {seal:ignored,...foreign}=index();ok("foreign source not in sealed census denied before network",await fail(()=>observeLegacyRevisionIndex(seal({...foreign,source:{...foreign.source,id:"foreign"}}),census,io))&&calls===0);
+ // A separate raw revision fixture exercises only fixed GET paths.
+ const history=Buffer.from([7,6,5]),rev={id:"historical",mimeType:"image/png",keepForever:true,size:String(history.length),md5Checksum:crypto.createHash("md5").update(history).digest("hex")};
+ const hs=()=>seal({schema:1,kind:"WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1",ownerApproved:true,writerId:"old",censusSha256:digest(C(census)),source:{id:"original",parentId:"sourceFolder",version:"7",mime:"image/png"},revision:{id:rev.id,bytes:history.length,sha256:D(history)},archive:{id:"backup",parentId:"backupFolder",version:"2"}});
+ let hmode="",hmedia=0,hgets=0;
+ const hio={...io,fetch:async(u,o)=>{
+  const url=new URL(u),[, , , ,k,sub,rid]=url.pathname.split("/");
+  if(o.method!=="GET"||o.redirect!=="error"||url.origin!=="https://www.googleapis.com"||o.headers.Authorization!=="Bearer reader")throw Error("historical fixture scope");
+  if(sub==="revisions"){
+   if(k!=="original"||rid&&rid!==rev.id)throw Error("historical scope");
+   const row={...rev,keepForever:hmode!=="purgeable"};
+   if(url.searchParams.get("alt")==="media"){hmedia++;return new Response(hmode==="revision-bytes"?Buffer.alloc(history.length):history,{status:200});}
+   hgets++;return new Response(JSON.stringify(rid?row:{revisions:[row]}),{status:200});
+  }
+  if(k==="backup"&&!sub){
+   if(url.searchParams.get("alt")==="media")return new Response(hmode==="archive-bytes"?Buffer.alloc(history.length):history,{status:200});
+   return new Response(JSON.stringify({id:k,name:k,mimeType:w.mime,version:"2",size:String(history.length),parents:["backupFolder"],capabilities:{canDownload:true},...owner}),{status:200});
+  }
+  return io.fetch(u,o);
+ }};
+ const retained=()=>{reset();hmedia=hgets=0;return observeLegacyRetainedRevision(hs(),census,hio);};
+ r=await retained();ok("retained binary revision bytes match actual private archive; no full history claim",hmedia===1&&hgets===6&&r.retainedRevisionBytesVerified===true&&r.originalVersionHistoryVerified===false&&r.gatePassed===false);
+ for(const m of ["purgeable","revision-bytes","archive-bytes"]){hmode=m;ok("retained revision holds "+m,await fail(retained));}
+ hmode="purgeable";ok("purgeable revision never downloaded or mutated",await fail(retained)&&hmedia===0);
  return out;
 }
 
@@ -993,7 +1042,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
@@ -1003,12 +1052,12 @@ if(require.main===module)(async()=>{
   const result=await observePrincipal(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
  }
- if(mode==="--observe-legacy-raw-pair"||mode==="--observe-legacy-revision-index"){
+ if(mode==="--observe-legacy-raw-pair"||mode==="--observe-legacy-revision-index"||mode==="--observe-legacy-retained-revision"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-preservation")throw Error("OBSERVER_LEGACY_PRESERVATION_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
   if(C(Object.keys(input).sort())!==C(["census","scope"]))throw Error("OBSERVER_LEGACY_PRESERVATION_SCOPE");
-  const result=await (mode==="--observe-legacy-raw-pair"?observeLegacyRawPair:observeLegacyRevisionIndex)(input.scope,input.census,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
-  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status||"OWNER_LEGACY_REVISION_INDEX_SAVED",gatePassed:false,releaseAuthorized:false}));return;
+  const result=await (mode==="--observe-legacy-raw-pair"?observeLegacyRawPair:mode==="--observe-legacy-revision-index"?observeLegacyRevisionIndex:observeLegacyRetainedRevision)(input.scope,input.census,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status||"OWNER_LEGACY_PRESERVATION_COMPONENT_SAVED",gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-legacy-source-backup"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-source")throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_USAGE");
