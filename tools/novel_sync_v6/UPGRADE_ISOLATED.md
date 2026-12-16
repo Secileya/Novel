@@ -179,3 +179,19 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-batches <
 ```
 
 locator計畫為WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1：schema=1、kind、ownerApproved=true、registry、anchor（同registry既有空observations legacy preservation scope）、seal。一次明確核准exact checkpoint census的唯讀metadata定位，沿既有 NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_<driveSlot>。固定source ID，無名稱猜測、無原件bytes/revision內容讀取；metadata兩次、owner-only ancestry及ACL、單parent/version/mime；folder/shortcut/共享／失聯／漂移列hold。批次128 source IDs，單次1–8批，私人exclusive LOCATOR_*.json回執，完整批次續跑跳過、reconcile只讀；前後checkpoint精確bytes重讀。輸出固定read-only REVISION_INDEX scope，完整locator result可直接供既有preservation runner使用（拒絕partial/tamper），不用手動拆JSON或逐來源填ID。已完成但存在unlocated/lineage hold的計畫仍只有已定位子集，coverage明列缺失；不自動推斷RAW backup或retained revision witness，不聲稱修訂內容/完整歷史、live pointer、停機或release。中斷於尚未完成的locator batch可留下前面已完成批次，但未落盤的metadata讀取可能須再次執行；實際配額與全量耗時待測。未實際執行任何正式舊來源locator或部署，作者暫無操作。
+
+### W4 history 與實際 predecessor receipt 同輪獨立比對（候選，未安裝）
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-phase-history <approved-private-phase-receipt-input> <new-private-output-dir> <existing-preactivation-journal> --owner-confirms-private-phase-history
+```
+
+沿原有 --observe-phase-receipts 的 input（{review,scope}）、已實際讀回的 preactivation journal、slot credentials、owner approval 與單 writer 本機持久 interlock。不需人工補 history object IDs，也不接受外部自稱 provider history 已驗證的摘要。整輪上限60分鐘；各固定RPC及最後 ordinary receipt reader 繼續120秒 fence。先核對實際配置的 index commitment；只有 exact matching 且存在的 index 才執行 W4 queue/preview 私人 input RPC、重讀原始歷史 manifest/selected shards、重算終態 observation。完全同state/observation的兩個scenario共享一次遍歷。最後透過既有 receipt reader 讀取實際 index 及指定 receipt bytes、metadata、ACL/ancestor，三個 index observations 的 raw/canonical commitments 與 challenge fence 均需一致；不主張跨物件原子。
+
+私人輸出保存 HISTORY_INDEX_OPEN、HISTORY_INPUT_*、HISTORY_COMPONENT_*、PHASE_* 及 W4_PROVIDER_JOURNAL_CONTRACT，最終 receipt-review.json 綁定前置 review/operation 與全部紀錄。重算 W4_QUEUE_PROVIDER_JOURNAL / W4_PREVIEW_PROVIDER_JOURNAL，分開列 missingReceiptKinds、mismatchedReceiptKinds、unobservedKinds、uninspectedKinds、terminalSubsetMatches、providerJournalSubsetMatches。只有實際 receipt bytes 及 index 穩定且兩個 history commitments 一致時，才報 providerJournalReceiptSubsetMatches。這只是兩個scenario的子集；fullProviderHistoryVerified/independentGateInspectionVerified/phaseAuthorityVerified/gatePassed/releaseAuthorized仍false。原 --observe-phase-receipts 行為維持。若 RPC unknown/timeout、歷史重讀失敗或私人 journal 寫入中斷，停止、不重送、保留interlock；沒有新OAuth或W5 dispatch endpoint。不可將任何私有輸出提交Git。
+
+### 大量 legacy 批次重啟及配額防護
+
+既有 --observe-legacy-batches / --reconcile-legacy-batches 不改操作參數；先掃過全部已存在批次，再進入新批次。任何後段 incomplete/tampered journal 都必須先顯示阻塞，不能因前段有空缺便先開始讀原件；此前完成但 checkpoint/跨批次漂移或 component hold 仍需人工判定，不自動重送。已批准計畫採內部快照，開頭/結束 exact plan 內容、journal 起末實際bytes、期間inode/size/mtime/ctime/permissions/nlink fences，總 invocation 上限60分鐘；合併既有批次時一次整體 coverage 計算，而非逐一重算整個census。重跑無新批次時重用該次已驗證的coverage，仍重讀checkpoint與journal。每次新增批次仍保留自身的驗證與最後全部coverage重算。
+
+源/祖先/ACL/修訂查詢遇到HTTP 401/403/429/5xx時停止 locator 或 preservation 批次，而非將服務錯誤固定成來源永久hold；既有私人紀錄不刪。普通來源失聯、identity/版本 drift 保持明確hold。coverage 額外區分 missingBinaryRawPairSourceIds、nativeHistoryRequiredSourceIds、unclassifiedRepresentationSourceIds；API-visible revision index 不會被當成已保存 native 內容或 RAW backup。仍需真實 raw/retained/native witness、完整歷史與live stop/drain/pointer。此次只有候選與mock，尚未執行實際雲端。
