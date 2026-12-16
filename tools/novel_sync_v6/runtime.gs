@@ -481,6 +481,10 @@ function novelV6UnifiedRuntimeActivateClock_(observer,expectedStageSeal,expected
   return v6ActivateUnifiedRuntimeClock(S,{atomic:f=>f(),writerId:()=>writer,digest,config:()=>read(k),roster:()=>read(rk),legacyHealth:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),current,controlsCurrent,intent:()=>read(ik),releaseGrant:()=>read(gk),triggers:v6RuntimeClockTriggers66,authority:()=>novelV6WorkspaceReleaseAuthority_(b,budget,{...observer,held:()=>true,runtimeCurrent:current}),acceptanceBinding:(c,stage,r,g)=>{
    const index=read("NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"),email=Session.getEffectiveUser().getEmail();
    if(!current()||!index||typeof email!=="string"||!email.includes("@"))return null;
+   // Do not enable a clock that the concrete daily adapter cannot run.
+   // Retire old executable writers only after the independent owner
+   // cutover/backup proof above; keep the prior source for rollback.
+   if(!Array.isArray(r.legacy)||!r.legacy.length||r.legacy.length>32||r.legacy.some(x=>!x||typeof x.retirementSeal!=="string"||!(/^[a-f0-9]{64}$/).test(x.retirementSeal)||x.stoppedSourceSha256!==v6WorkspaceProjectSourceDigest(S,{digest},x.writerId,{scriptId:x.writerId,files:v6WorkspaceLegacyRetirementFiles()}).sha256))return null;
    const pin={acceptedAt:c.enabled===true?c.unifiedAcceptance?.acceptedAt:Date.now(),ownerPrincipalSha256:digest(S.canonical(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email.trim().toLowerCase()])),receiptIndexSha256:digest(S.canonical(index)),releaseSeal:g.seal,rosterSeal:r.seal,stageSeal:stage.seal};
    const next={...v6UnifiedClockConfigIdentity(c),revision:c.enabled===true?c.revision:c.revision+1,enabled:true,scheduleApproved:true,unifiedAcceptance:pin};
    return v6WorkspaceActivatedHistoryCurrent(S,digest,next,stage,r,g,read("NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE"),index)&&current()?pin:null;
