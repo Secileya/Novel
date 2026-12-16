@@ -1743,6 +1743,25 @@ async function legacyRawRevisionTests(){
   ok("provider quota failure during source ACL stops locator, not a permanent source hold",await fail(()=>runLegacyIndexLocatorPlan(locPlan,quotaDir,qio,1))&&stopped===1&&fs.readdirSync(quotaDir).length===0);
  }finally{fs.rmSync(quotaDir,{recursive:true,force:true});}
 
+ const resumeDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-locator-resume-"));
+ try{
+  let stop=0,reads=[];
+  const qio={...rio,fetch:async(u,o)=>{const z=new URL(u),k=z.pathname.split("/")[4];if(k==="original"||k==="native")reads.push(k);if(k==="native"&&z.pathname.endsWith("/permissions")){stop++;return new Response("{}",{status:429});}return rio.fetch(u,o);}};
+  reset();stateMeta=sourceReads=0;
+  ok("interrupted second source preserves first exact private row receipt",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,qio,1))&&stop===1&&C(fs.readdirSync(resumeDir))===C(["LOCATOR_0000_ROW_000.json"]));
+  reset();stateMeta=sourceReads=0;const partial=await runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1,true);
+  ok("observe-only partial locator reports durable progress without rescanning",partial.completedBatches===0&&partial.locatedIndexTasks===1&&C(partial.missingSourceIds)===C(["native"])&&sourceReads===0&&partial.holds.includes("LEGACY_LOCATOR_BATCHES_PENDING")&&await fail(()=>legacyPreservationPlanInput(partial)));
+  const rp=path.join(resumeDir,"LOCATOR_0000_ROW_000.json"),raw=fs.readFileSync(rp,"utf8");fs.writeFileSync(rp,raw.replace("original","foreign"));
+  reset();stateMeta=sourceReads=0;ok("corrupted partial receipt stops before source reads",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1))&&sourceReads===0);fs.writeFileSync(rp,raw);
+  reads=[];reset();stateMeta=sourceReads=0;const resumed=await runLegacyIndexLocatorPlan(locPlan,resumeDir,{...rio,fetch:async(u,o)=>{const k=new URL(u).pathname.split("/")[4];if(k==="original"||k==="native")reads.push(k);return rio.fetch(u,o);}},1);
+  ok("resume reads only unfinished source and emits existing complete batch plan",resumed.completedBatches===1&&resumed.locatedIndexTasks===2&&!reads.includes("original")&&reads.includes("native")&&C(legacyPreservationPlanInput(resumed))===C(resumed.batchPlan));
+  const full=path.join(resumeDir,"LOCATOR_0000.json"),fullRaw=fs.readFileSync(full,"utf8");fs.unlinkSync(full);
+  reset();stateMeta=sourceReads=0;const rebuilt=await runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1);
+  ok("all row receipts survive crash before full batch settlement; rebuild without original reads",rebuilt.completedBatches===1&&sourceReads===0&&fs.readFileSync(full,"utf8")===fullRaw);
+  const partialReceipt=JSON.parse(raw),{seal:ps,...pb}=partialReceipt;const row=pb.rows[0],changed=seal({...pb,rows:[{...row,metadataSha256:"f".repeat(64)}]});fs.writeFileSync(rp,JSON.stringify(changed));
+  reset();stateMeta=sourceReads=0;ok("resealed row versus full receipt mismatch blocks resume before source reads",await fail(()=>runLegacyIndexLocatorPlan(locPlan,resumeDir,rio,1,true))&&sourceReads===0);fs.writeFileSync(rp,raw);
+ }finally{fs.rmSync(resumeDir,{recursive:true,force:true});}
+
  return out;
 }
 
@@ -2446,23 +2465,35 @@ async function runLegacyIndexLocatorPlan(plan,dir,io,limit=1,observeOnly=false){
  if(!Number.isSafeInteger(limit)||limit<1||limit>8||!token)throw Error("OBSERVER_LEGACY_LOCATOR_LIMIT");check();
  const before=await readLegacyBatchAnchor({...plan,observations:[]},{...io,current}),census=before.census,groups=[];
  for(let i=0;i<census.objects.length;i+=128)groups.push(census.objects.slice(i,i+128));
- const names=groups.map((_,i)=>"LOCATOR_"+String(i).padStart(4,"0")+".json"),done=new Map(),processed=[];
- for(const n of fs.readdirSync(root)){const i=names.indexOf(n);if(i<0)throw Error("OBSERVER_LEGACY_LOCATOR_UNKNOWN_ENTRY");done.set(i,readLegacyLocatorReceipt(path.join(root,n),plan,census,groups[i],i));}
+ const names=groups.map((_,i)=>"LOCATOR_"+String(i).padStart(4,"0")+".json"),rowName=(i,j)=>names[i].slice(0,-5)+"_ROW_"+String(j).padStart(3,"0")+".json",done=new Map(),partial=new Map(),processed=[],present=new Set(),allReceipts=new Map();
+ // A provider interruption must not discard up to 127 completed source
+ // observations. Each source receipt is durable before the next GET.
+ // Existing full-batch journals remain valid without row sidecars.
+ const index=new Map(names.map((n,i)=>[n,{i,j:null}]));
+ for(const [i,g] of groups.entries())for(const [j] of g.entries())index.set(rowName(i,j),{i,j});
+ function install(n,p){const {i,j}=p,expected=j===null?groups[i]:[groups[i][j]],r=readLegacyLocatorReceipt(path.join(root,n),plan,census,expected,i);present.add(n);allReceipts.set(n,r);if(j===null)done.set(i,r);else{if(!partial.has(i))partial.set(i,new Map());partial.get(i).set(j,r);}}
+ for(const n of fs.readdirSync(root)){const p=index.get(n);if(!p)throw Error("OBSERVER_LEGACY_LOCATOR_UNKNOWN_ENTRY");install(n,p);}
+ function prefix(i){const p=partial.get(i)||new Map(),keys=[...p.keys()].sort((a,b)=>a-b);if(keys.some((j,k)=>j!==k))throw Error("OBSERVER_LEGACY_LOCATOR_PARTIAL_GAP");const rows=keys.map(j=>p.get(j).receipt.rows[0]),full=done.get(i);if(full&&rows.some((r,j)=>C(r)!==C(full.receipt.rows[j])))throw Error("OBSERVER_LEGACY_LOCATOR_PARTIAL_MISMATCH");return rows;}
+ for(const i of partial.keys())prefix(i);
+ const fsync=()=>{if(process.platform!=="win32"){const fd=fs.openSync(root,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}};
+ function persist(n,rows,i,j){check();if(present.has(n)||planPin!==digest(C(plan)))throw Error("OBSERVER_LEGACY_LOCATOR_CHANGED");const b={schema:1,kind:"WORKSPACE_LEGACY_INDEX_LOCATOR_BATCH_V1",planSeal:plan.seal,censusSha256:legacyCensusDigest(census),ordinal:i,rows,gatePassed:false,releaseAuthorized:false};exclusiveRemoteFile(path.join(root,n),{...b,seal:digest(C(b))});fsync();install(n,{i,j});}
  for(let i=0;i<groups.length;i++){
   check();if(done.has(i)||observeOnly||processed.length>=limit)continue;
-  const rows=[];for(const row of groups[i]){check();rows.push(await locateLegacyIndexSource(plan,census,row,{...io,current}));}
-  check();const b={schema:1,kind:"WORKSPACE_LEGACY_INDEX_LOCATOR_BATCH_V1",planSeal:plan.seal,censusSha256:legacyCensusDigest(census),ordinal:i,rows,gatePassed:false,releaseAuthorized:false},file=path.join(root,names[i]);exclusiveRemoteFile(file,{...b,seal:digest(C(b))});
-  if(process.platform!=="win32"){const fd=fs.openSync(root,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
-  done.set(i,readLegacyLocatorReceipt(file,plan,census,groups[i],i));processed.push(i);
+  const rows=prefix(i);
+  for(let j=rows.length;j<groups[i].length;j++){check();const row=await locateLegacyIndexSource(plan,census,groups[i][j],{...io,current});persist(rowName(i,j),[row],i,j);rows.push(row);}
+  // Only the existing full receipt shape makes a completed batch. Sidecars
+  // are retained and audited, including after crash between row and batch.
+  if(C(prefix(i))!==C(rows)||rows.length!==groups[i].length)throw Error("OBSERVER_LEGACY_LOCATOR_PARTIAL_MISMATCH");
+  persist(names[i],rows,i,null);processed.push(i);
  }
  const after=await readLegacyBatchAnchor({...plan,observations:[]},{...io,current});check();
- if(planPin!==digest(C(plan))||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes))||[...done.values()].some(x=>!x.current())||C(fs.readdirSync(root).sort())!==C([...done.keys()].map(i=>names[i]).sort()))throw Error("OBSERVER_LEGACY_LOCATOR_CHANGED");
- const rows=[...done.keys()].sort((a,b)=>a-b).flatMap(i=>done.get(i).receipt.rows),eligible=rows.filter(x=>x.status==="INDEX_TASK_LOCATED"),unlocated=rows.filter(x=>x.status==="HOLD").map(x=>({sourceId:x.sourceId,reason:x.reason})),missing=groups.flatMap((g,i)=>done.has(i)?[]:g.map(x=>x.id)),lineage=eligible.filter(x=>x.lineageReview).map(x=>x.sourceId);
+ if(planPin!==digest(C(plan))||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes))||[...allReceipts.values()].some(x=>!x.current())||C(fs.readdirSync(root).sort())!==C([...present].sort()))throw Error("OBSERVER_LEGACY_LOCATOR_CHANGED");
+ const observedRows=groups.map((_,i)=>done.has(i)?done.get(i).receipt.rows:prefix(i)),rows=observedRows.flat(),eligible=rows.filter(x=>x.status==="INDEX_TASK_LOCATED"),unlocated=rows.filter(x=>x.status==="HOLD").map(x=>({sourceId:x.sourceId,reason:x.reason})),missing=groups.flatMap((g,i)=>g.slice(observedRows[i].length).map(x=>x.id)),lineage=eligible.filter(x=>x.lineageReview).map(x=>x.sourceId);
  // Reuse the existing bounded preservation runner. This is an explicit
  // owner-approved read-only task plan, not source-publication permission.
  const body={schema:1,kind:"WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1",ownerApproved:true,registry:plan.registry,anchor:plan.anchor,observations:eligible.map(x=>x.task)},batchPlan=eligible.length&&eligible.length<=32768?{...body,seal:digest(C(body))}:null;
  if(batchPlan)legacyPreservationBatchPlan(batchPlan);
- const holds=["LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_RAW_BACKUP_AND_RETAINED_REVISION_WITNESS_REQUIRED"];if(unlocated.length)holds.push("LEGACY_LOCATOR_SOURCE_REVIEW");if(missing.length)holds.push("LEGACY_LOCATOR_BATCHES_PENDING");if(lineage.length)holds.push("LEGACY_RECORDED_VERSION_LINEAGE_REVIEW");if(eligible.length>32768)holds.push("LEGACY_LOCATOR_PLAN_CAPACITY_REVIEW");if(census.holds.length)holds.push("LEGACY_CENSUS_UNRESOLVED");
+ const holds=["LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_RAW_BACKUP_AND_RETAINED_REVISION_WITNESS_REQUIRED"];if(unlocated.length)holds.push("LEGACY_LOCATOR_SOURCE_REVIEW");if(done.size!==groups.length)holds.push("LEGACY_LOCATOR_BATCHES_PENDING");if(lineage.length)holds.push("LEGACY_RECORDED_VERSION_LINEAGE_REVIEW");if(eligible.length>32768)holds.push("LEGACY_LOCATOR_PLAN_CAPACITY_REVIEW");if(census.holds.length)holds.push("LEGACY_CENSUS_UNRESOLVED");
  const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_REVIEW_V1",scopeSeal:plan.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,stateSha256:census.stateSha256,censusSha256:legacyCensusDigest(census),known:census.objects.length,plannedBatches:groups.length,completedBatches:done.size,processedBatches:processed,locatedIndexTasks:eligible.length,unlocated,missingSourceIds:missing,lineageReviewSourceIds:lineage,batchPlan,holds,startedAt:start,observedAt:io.now(),checkpointStable:true,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...result,seal:digest(C(result))};
 }
