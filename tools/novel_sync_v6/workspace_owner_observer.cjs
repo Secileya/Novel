@@ -1055,7 +1055,7 @@ async function legacyRawRevisionTests(){
  const registry=seal({legacy:[{writerId:"old",stoppedStateSha256:actualCensus.stateSha256}]}),spec={kind:"V3",id:"checkpoint",parentId:"sourceFolder",version:"1",mime:"application/json",bytes:stateBytes.length,bytesSha256:D(stateBytes)},reviewBody={schema:1,kind:"WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_SCOPE_V1",ownerApproved:true,registrySeal:registry.seal,writerId:"old",state:spec,driveSlot:"DRIVE",observations:[scope(),index()]},reviewScope=seal(reviewBody);
  let reviewMode="",stateMeta=0,sourceReads=0,receipts=[];
  const rio={...io,record:(name,r)=>receipts.push([name,r]),fetch:async(u,o)=>{
-  const z=new URL(u),[, , , ,k,sub]=z.pathname.split("/");if(k!=="checkpoint"){sourceReads++;return io.fetch(u,o);}
+  const z=new URL(u),[, , , ,k,sub]=z.pathname.split("/");if(k!=="checkpoint"){if(["original","native","backup"].includes(k))sourceReads++;return io.fetch(u,o);}
   if(z.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("checkpoint fixture");
   if(z.searchParams.get("alt")==="media")return new Response(reviewMode==="bytes"?Buffer.alloc(stateBytes.length):stateBytes,{status:200});
   const q=sub==="permissions"?{permissions:[{type:"user",role:"owner"}]}:{id:k,name:k,mimeType:"application/json",version:reviewMode==="drift"&&++stateMeta>2?"2":"1",size:String(stateBytes.length),parents:["sourceFolder"],capabilities:{canDownload:true},...owner};
@@ -2546,4 +2546,4 @@ if(require.main===module)(async()=>{
  const bytes=JSON.stringify(result,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});
  if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_PRIVATE_READBACK");
  console.log(JSON.stringify({status:"OWNER_REST_PARTIAL_OBSERVATION_SAVED",projects:result.projects.length,nonterminal:result.projects.reduce((n,p)=>n+p.nonterminalProcesses,0),releaseAuthorized:false}));
-})().catch(e=>{console.error(/^OBSERVER_[A-Z0-9_]+$/.test(e.message)||/^WORKSPACE_OBSERVER_[A-Z0-9_]+$/.test(e.message)?e.message:"OBSERVER_REVIEW_REQUIRED");process.exitCode=1;});
+})().catch(e=>{if(process.argv.length===3&&process.argv[2]==="--self-test")console.error(e.stack||e.message);else console.error(/^OBSERVER_[A-Z0-9_]+$/.test(e.message)||/^WORKSPACE_OBSERVER_[A-Z0-9_]+$/.test(e.message)?e.message:"OBSERVER_REVIEW_REQUIRED");process.exitCode=1;});
