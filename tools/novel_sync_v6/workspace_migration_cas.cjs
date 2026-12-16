@@ -439,7 +439,7 @@ async function testLocalMigrationCAS(repo,report){
   fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
   // End-to-end async owner REST -> actual dispatch core -> real local
   // receive-pack. Independent disposable receiver; never GitHub network.
-  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit,observeW5Baseline,collectPreactivationReview}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
+  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit,observeW5Baseline,collectPreactivationReview,observePhaseReceiptComponents}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
   const executableFiles=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(n=>({name:"Code"+n,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+n+" of 3. Do not edit. */\n// fixture"}))],identityProof=identity(executableFiles),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:g.writerId,deploymentId:"fixtureDeployment",versionNumber:3,codeSha256:identityProof.codeSha256,fileSetSha256:identityProof.fileSetSha256,allowed:["STATUS"]});
   let asyncPushes=0,asyncPosts=0,asyncChecks=0;
   const aok=(n,v)=>{ok(n,v);asyncChecks++;},afail=async f=>{try{await f();return false;}catch(_){return true;}};
@@ -518,7 +518,7 @@ async function testLocalMigrationCAS(repo,report){
    // Real provider composition: actual bare Git baseline, private input
    // bytes, real GAS pure principal/artifact probe cores, mock REST root
    // and legacy project. Never use mocked "verified phase" callbacks.
-   const vm=require("node:vm"),provider=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_provider.js"),"utf8")+"\n({principal:v6WorkspacePrincipalObservation,sourceDigest:v6WorkspaceProjectSourceDigest});"),accept=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8")+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages});"),email="fixture-review@example.invalid",principal=D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email])),pin=D("bootstrap"),stages=accept.stages().map(x=>x[0]),cursor={schema:1,pin,next:stages.length,completed:stages};
+   const vm=require("node:vm"),provider=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_provider.js"),"utf8")+"\n({principal:v6WorkspacePrincipalObservation,sourceDigest:v6WorkspaceProjectSourceDigest,index:v6WorkspaceReleaseIndexObservation});"),accept=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_acceptance.js"),"utf8")+"\n({probe:v6WorkspaceW4ArtifactProbe,kinds:v6WorkspaceW4ArtifactKinds,stages:v6WorkspaceOwnerW4Stages});"),email="fixture-review@example.invalid",principal=D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email])),pin=D("bootstrap"),stages=accept.stages().map(x=>x[0]),cursor={schema:1,pin,next:stages.length,completed:stages};
    const terminal={LITERAL:"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED",NEW_PROJECT:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",STRUCTURED:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",LISTS:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",TABLE:"WORKSPACE_NEW_PROJECT_SCENARIO_VERIFIED",IMAGE:"WORKSPACE_IMAGE_FIXTURE_VERIFIED",FOLDER_DAG:"WORKSPACE_FOLDER_DAG_VERIFIED",GENERAL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",UNIFIED_LITERAL_QUEUE:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PREVIEW:"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED",UNIFIED_LITERAL_PAIR:"W4_LITERAL_PAIR_WITNESS_VERIFIED",WHEEL_METADATA:"W4_LITERAL_METADATA_WITNESS_VERIFIED",WHEEL_DISCOVERY:"W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",WHEEL_READING:"W4_LITERAL_READING_WITNESS_VERIFIED",WHEEL_EXCEPTION:"W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",WHEEL_FOLDER:"WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",AUTHOR_HISTORY_CREATE:"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED",AUTHOR_HISTORY_D2G:"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED",AUTHOR_HISTORY_G2D:"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED",WHEEL_ADMISSION:"W4A_HISTORY_ADMISSION_COMPONENT_RECHECKED"};
    const oldFiles=[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:"// old fixture"}],oldSha=provider.sourceDigest(S,{digest:D},"legacy",{scriptId:"legacy",files:oldFiles}).sha256;
    const registry=seal({schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:ag.writerId,binding:D(C(["WORKSPACE_PAIR_SCOPE_V1","driveRoot","work","novel"])),workspaceRootId:"novel",sourceSha256:identityProof.codeSha256,manifestSha256:identityProof.manifestSha256,fileSetSha256:identityProof.fileSetSha256,sourceCommit:identityProof.source,triggerId:null,legacy:[{writerId:"legacy",stoppedSourceSha256:oldSha,stoppedStateSha256:hash,handlers:["syncQuick"]}]});
@@ -561,6 +561,46 @@ async function testLocalMigrationCAS(repo,report){
    reviewMode="principal-drift";rr=await review();aok("closing principal property drift held despite full transport set",rr.w4Components===20&&!rr.currentPrincipalStable&&rr.holds.includes("CURRENT_PRINCIPAL_CLOSING_READBACK_REQUIRED"));
    reviewMode="record-failure";aok("private journal failure stops before any script RPC",await afail(review)&&reviewPosts===0);
    reviewMode="";const {seal:ignoredRoot,...rbody}=rscope;aok("foreign root or incomplete W4 scope refused before network",await afail(()=>review(seal({...reviewBody,rootScope:seal({...rbody,writeRootId:"foreign"})})))&&reviewCalls===0&&await afail(()=>review(seal({...reviewBody,w4Scope:seal({...Object.fromEntries(Object.entries(ws).filter(([k])=>k!=="seal")),scenarios:ws.scenarios.slice(0,-1)})})))&&reviewCalls===0);
+
+
+   // Phase-predecessor receipt verification uses the actual configured
+   // index probe core and the exact private file bytes/metadata, not a
+   // caller's assertion that the receipt itself means PASS.
+   const receiptIdentity={writerId:registry.writerId,workspaceRootId:registry.workspaceRootId,sourceSha256:registry.sourceSha256,binding:registry.binding,policyPin:hash,scopeSeal:pin},gateNames=["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK"],receiptFiles=new Map(),gateEntries={};
+   for(const gate of gateNames){
+    const obj={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate,...receiptIdentity,observationSha256:D(gate),artifacts:[{kind:"PROVIDER_RECEIPT",sha256:D(gate+"artifact")}]},bits=Buffer.from(JSON.stringify(obj)),sha256=D(bits),objectId="receipt"+receiptFiles.size;
+    gateEntries[gate]={objectId,version:"1",sha256,bytes:bits.length};receiptFiles.set(objectId,{bits,meta:{id:objectId,name:"V6_RELEASE_"+gate+"_"+sha256,mimeType:"application/json",version:"1",size:String(bits.length),parents:["receiptFolder"],capabilities:{canDownload:true},appProperties:{novelV6Writer:registry.writerId,novelV6ReleaseReceipt:sha256},...bo}});
+   }
+   const phaseIndex=seal({schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:"receiptFolder",...receiptIdentity,entries:gateEntries}),phaseBody={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1",ownerApproved:true,reviewScopeSeal:reviewScope.seal,phase:"PRODUCTION_READING",operationSeal:ck,privateRootId:"isolated",receiptFolderId:"receiptFolder",journalFolderId:"journalFolder",policyPin:hash,scopeSeal:pin,index:phaseIndex},phaseScope=seal(phaseBody);
+   let phaseMode="",phasePosts=0,phaseGets=0,phaseMeta=new Map(),phaseSaved=[],phaseRaw=JSON.stringify(phaseIndex);
+   const phaseIO={...reviewIO,record:(n,v)=>phaseSaved.push([n,v]),scriptFetch:async(u,o)=>{
+    if(o.method!=="POST")return reviewIO.scriptFetch(u,o);
+    phasePosts++;const url=new URL(u),q=JSON.parse(o.body);
+    if(url.origin!=="https://script.googleapis.com"||q.function!=="novelV6WorkspaceOwnerReleaseIndexProbe"||q.devMode!==false||q.parameters.length!==1||o.headers.Authorization!=="Bearer fixture-execution")throw Error("phase RPC fixture scope");
+    if(phaseMode==="lost")throw Error("lost index RPC");
+    const raw=phaseMode==="index-mismatch"?null:phaseMode==="index-drift"&&phasePosts>1?JSON.stringify(phaseIndex,null,2):phaseRaw,obs=provider.index(S,{now:()=>1000,writer:()=>registry.writerId,current:()=>phaseMode!=="unpaused",principal:()=>principal,indexRaw:()=>raw,digest:D},q.parameters[0]);
+    return new Response(JSON.stringify({done:true,response:{result:{status:obs?"WORKSPACE_OWNER_RELEASE_INDEX_COMPONENT":"WORKSPACE_OWNER_RELEASE_INDEX_REVIEW_REQUIRED",observation:obs,gatePassed:false,releaseAuthorized:false}}}),{status:200});
+   },driveFetch:async(u,o)=>{
+    phaseGets++;const url=new URL(u),[, , , ,k,sub]=url.pathname.split("/"),resp=x=>new Response(JSON.stringify(x),{status:200});
+    if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer fixture-private")throw Error("phase Drive");
+    const row=receiptFiles.get(k);if(sub==="permissions")return resp({permissions:[{id:"owner",type:"user",role:"owner"}],...(phaseMode==="acl"&&row?{nextPageToken:"unknown"}:{})});
+    if(k==="root")return resp({id:"driveRoot",name:"root",mimeType:bf,version:"1",...bo});
+    if(k==="isolated")return resp({id:k,name:k,mimeType:bf,version:"1",parents:["driveRoot"],...bo});
+    if(k==="receiptFolder"||k==="journalFolder")return resp({id:k,name:k,mimeType:bf,version:"1",parents:["isolated"],...bo});
+    if(!row)throw Error("unexpected object");
+    if(url.searchParams.get("alt")==="media")return new Response(phaseMode==="bytes"?Buffer.alloc(row.bits.length):row.bits,{status:200});
+    phaseMeta.set(k,(phaseMeta.get(k)||0)+1);
+    return resp({...row.meta,...(phaseMode==="late-version"&&phaseMeta.get(k)>2?{version:"2"}:{}),...(phaseMode==="tag"?{appProperties:{}}:{})});
+   }};
+   const phaseRead=(s=phaseScope)=>{phasePosts=phaseGets=0;phaseMeta=new Map();phaseSaved=[];return observePhaseReceiptComponents(s,reviewScope,phaseIO);};
+   let pr=await phaseRead();aok("actual configured index and private predecessor bytes read twice with real shared GAS checks; never a gate pass",phasePosts===2&&pr.indexStable&&pr.receiptBytesVerified&&pr.receiptComponents.length===2&&pr.records.length===4&&pr.gatePassed===false&&pr.independentGateInspectionVerified===false&&pr.phaseAuthorityVerified===false&&rhead()===before);
+   for(const m of ["bytes","acl","tag","late-version","index-drift"]){phaseMode=m;pr=await phaseRead();aok("phase receipt review holds "+m,pr.receiptBytesVerified===false&&pr.gatePassed===false&&pr.holds.length>3);}
+   phaseMode="index-mismatch";pr=await phaseRead();aok("configured index mismatch blocks all Drive receipt downloads",phaseGets===0&&phasePosts===2&&!pr.indexStable&&!pr.receiptBytesVerified);
+   phaseMode="";phaseRaw=null;pr=await phaseRead(seal({...phaseBody,index:null}));aok("actual missing index explicit, no Drive requests or authority",phasePosts===2&&phaseGets===0&&pr.indexStable&&!pr.indexPresent&&!pr.receiptBytesVerified&&pr.holds.includes("REQUIRED_GATE_RECEIPTS_ABSENT"));phaseRaw=JSON.stringify(phaseIndex);
+   const {seal:ignoreIndex,...indexBody}=phaseIndex,limited=seal({...indexBody,entries:{W4_ISOLATED_CLOUD:gateEntries.W4_ISOLATED_CLOUD}});
+   phaseRaw=JSON.stringify(limited);pr=await phaseRead(seal({...phaseBody,phase:"PRODUCTION_MIGRATION",index:limited}));aok("migration requires only W4 predecessor, reading additionally requires W5",pr.receiptBytesVerified&&pr.receiptComponents.length===1&&await afail(()=>phaseRead(seal({...phaseBody,index:limited})))&&phasePosts===0&&phaseGets===0);phaseRaw=JSON.stringify(phaseIndex);
+   phaseMode="lost";aok("lost initial index RPC stops before receipt reads or retry",await afail(phaseRead)&&phasePosts===1&&phaseGets===0);phaseMode="";
+   aok("foreign operation or receipt folder rejected before network",await afail(()=>phaseRead(seal({...phaseBody,operationSeal:hash})))&&phasePosts===0&&phaseGets===0&&await afail(()=>phaseRead(seal({...phaseBody,receiptFolderId:"novel"})))&&phasePosts===0&&phaseGets===0);
 
    let f=fixture("success"),r=await f.execute();
    aok("async REST real core claim + permit then actual local Git exact CAS",r.status==="PROVIDER_RESPONSE_ONLY"&&f.posts()===2&&f.sends()===1&&f.row().state==="SEND_RESERVED"&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&r.releaseAuthorized===false&&r.independentReadbackRequired===true);
