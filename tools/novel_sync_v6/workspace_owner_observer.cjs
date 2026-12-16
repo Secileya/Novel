@@ -2436,16 +2436,25 @@ async function observeW5PublishedGit(scope,io){
   if(w5ProofCore.tree(codec,rows)!==sha)throw Error("OBSERVER_W5_GIT_TREE_OID");
   trees.push(rows);
  }
+ const patchRows=new Map();
  for(const q of report.review.patches){
   if(!q.edits.length)continue;
   const row=trees[0].get(q.path);
   if(!row||row.sha!==q.sha||row.size>8*1024*1024)throw Error("OBSERVER_W5_GIT_PATCH_BLOB");
-  if(blobs.has(row.sha))continue;
-  const x=await get("/git/blobs/"+row.sha);
-  if(x?.sha!==row.sha||x.encoding!=="base64"||typeof x.content!=="string"||x.size!==row.size)throw Error("OBSERVER_W5_GIT_BLOB");
-  const encoded=x.content.replace(/\s/g,""),b=Buffer.from(encoded,"base64");
-  if(b.toString("base64")!==encoded||b.length!==row.size||codec.gitBlob(Array.from(b))!==row.sha)throw Error("OBSERVER_W5_GIT_BLOB");
-  blobs.set(row.sha,Array.from(b));
+  patchRows.set(row.sha,row);
+ }
+ // Immutable Git objects can be fetched concurrently. Bound concurrency
+ // to four, preserve the same 120-second fence and exact blob verification.
+ const requests=[...patchRows.values()];
+ for(let i=0;i<requests.length;i+=4){
+  const batch=await Promise.all(requests.slice(i,i+4).map(async row=>{
+   const x=await get("/git/blobs/"+row.sha);
+   if(x?.sha!==row.sha||x.encoding!=="base64"||typeof x.content!=="string"||x.size!==row.size)throw Error("OBSERVER_W5_GIT_BLOB");
+   const encoded=x.content.replace(/\s/g,""),b=Buffer.from(encoded,"base64");
+   if(b.toString("base64")!==encoded||b.length!==row.size||codec.gitBlob(Array.from(b))!==row.sha)throw Error("OBSERVER_W5_GIT_BLOB");
+   return [row.sha,Array.from(b)];
+  }));
+  check();for(const [sha,bytes] of batch)blobs.set(sha,bytes);
  }
  const lastHead=await head(),lastManifest=await observePrivateDriveObject(spec,dio,{kind:"RAW",metadataOnly:true});
  if(C(firstHead)!==C(lastHead)||!exactMeta(lastManifest.before)||C(manifest.after)!==C(lastManifest.before)||manifest.ancestrySha256!==lastManifest.ancestrySha256)throw Error("OBSERVER_W5_GIT_CHANGED");
@@ -2505,7 +2514,7 @@ async function settleW5OwnerProject(scope,ticket,readback,io,home=require("node:
  const git=await observeW5PublishedGit(readback,{...io,current:fence});
  if(!fence())throw Error("OBSERVER_W5_SETTLEMENT_CHANGED");
  const before=await remotePreflight(g,{...io,current:fence}),challenge=crypto.randomBytes(32).toString("hex"),started=io.now();
- const resp=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",tokens[1],io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW5Readback",parameters:[{schema:1,operationSeal:key,challenge}],devMode:false},240000),finished=io.now();
+ const resp=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",tokens[1],io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW5Readback",parameters:[{schema:1,operationSeal:key,challenge}],devMode:false}),finished=io.now();
  const result=resp?.response?.result;
  if(resp?.done!==true||resp.error||!verifyW5OwnerSettlement(scope,ticket,readback,git,result,challenge,started,finished)||!fence())throw Error("OBSERVER_W5_SETTLEMENT_REVIEW");
  const after=await remotePreflight(g,{...io,current:fence});
