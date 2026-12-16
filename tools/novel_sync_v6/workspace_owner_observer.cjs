@@ -358,11 +358,16 @@ async function remoteRun(g,op,io){
 // home, independent of the scope filename, deployment or attempt directory.
 // A missing result, crash or uncertain response deliberately leaves the
 // interlock in place. STATUS remains available for investigation.
+function exclusiveRemoteBytes(file,bytes){
+ if(!Buffer.isBuffer(bytes))throw Error("OBSERVER_REMOTE_RECEIPT");
+ const fd=fs.openSync(file,"wx",0o600);
+ try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ if(!fs.readFileSync(file).equals(bytes))throw Error("OBSERVER_REMOTE_RECEIPT");
+}
 function exclusiveRemoteFile(file,body){
- const bytes=JSON.stringify(body,null,2)+"\n",fd=fs.openSync(file,"wx",0o600);
- try{fs.writeFileSync(fd,bytes,"utf8");fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
- if(fs.readFileSync(file,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");
- return bytes;
+ const text=JSON.stringify(body,null,2)+"\n";
+ exclusiveRemoteBytes(file,Buffer.from(text,"utf8"));
+ return text;
 }
 function createRemoteInterlock(root,scriptId){
  if(!id(scriptId))throw Error("OBSERVER_REMOTE_SCOPE");
@@ -1991,7 +1996,7 @@ async function legacyRawRevisionTests(){
 }
 
 const legacyStateCore=vm.runInNewContext(source+"\n({valid:v6WorkspaceLegacyStateScopeValid,component:v6WorkspaceLegacyStateComponentFromIO,principal:v6WorkspacePrincipalObservation});");
-async function observeLegacyState(scope,spec,principal,io){
+async function observeLegacyState(scope,spec,principal,io,capture=false){
  const start=io.now(),pin=C([scope,spec,principal]),current=()=>io.current()===true&&C([scope,spec,principal])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const coreIO={digest,now:io.now,current,digestBytes:b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),utf8:b=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(b))};
  if(!legacyStateCore.valid(S,coreIO,spec,scope,principal))throw Error("OBSERVER_LEGACY_STATE_SCOPE");
@@ -2006,7 +2011,13 @@ async function observeLegacyState(scope,spec,principal,io){
   if(metas!==2||acls!==2||reads!==1)throw Error("OBSERVER_LEGACY_STATE_READBACK");
  }
  if(!result||!current()||result.gatePassed!==false||result.releaseAuthorized!==false)throw Error("OBSERVER_LEGACY_STATE_REVIEW");
- return {status:"OWNER_LEGACY_STATE_COMPONENT_OBSERVED",scopeSeal:scope.seal,principalSeal:principal.seal,component:result,observationSource:actual?"INDEPENDENT_PRIVATE_DRIVE_REST":"PRINCIPAL_PROPERTY_COMMITMENT",pendingPreservation:"NOT_VERIFIED",gatePassed:false,releaseAuthorized:false};
+ const observation={status:"OWNER_LEGACY_STATE_COMPONENT_OBSERVED",scopeSeal:scope.seal,principalSeal:principal.seal,component:result,observationSource:actual?"INDEPENDENT_PRIVATE_DRIVE_REST":"PRINCIPAL_PROPERTY_COMMITMENT",pendingPreservation:"NOT_VERIFIED",gatePassed:false,releaseAuthorized:false};
+ if(!capture)return observation;
+ // Reuse the verified bytes, never serialize the parsed census or read the
+ // state file a second time. Full Delta is the exact committed property text.
+ const backupBytes=actual?Buffer.from(actual.bytes):Buffer.from(spec.propertyText,"utf8"),backupBytesSha256=crypto.createHash("sha256").update(backupBytes).digest("hex");
+ if(!current()||actual&&backupBytesSha256!==spec.bytesSha256)throw Error("OBSERVER_LEGACY_STATE_REVIEW");
+ return {observation,backupBytes,backupBytesSha256};
 }
 async function legacyStateTests(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}},D=b=>crypto.createHash("sha256").update(b).digest("hex");
@@ -2026,13 +2037,27 @@ async function legacyStateTests(){
   else{metaReads++;r={id:k,name:"state",mimeType:"application/json",version:mode==="version"&&metaReads>1?"2":"1",size:String(raw.length),parents:["control"],capabilities:{canDownload:true},...owner,...(mode==="shared"?{shared:true}:{})};}
   return new Response(JSON.stringify(r),{status:200});
  }};
- const run=(s=spec,p=principal())=>{media=0;metaReads=0;folderReads=0;return observeLegacyState(scope(s,p),s,p,io);};
+ const run=(s=spec,p=principal(),capture=false)=>{media=0;metaReads=0;folderReads=0;return observeLegacyState(scope(s,p),s,p,io,capture);};
  const result=await run();ok("actual readonly REST feeds exact shared legacy census and preserves unresolved pending",media===1&&result.component.census.objects[0].id==="original"&&result.component.census.holds.includes("DISCOVERY_INCOMPLETE")&&result.component.census.pendingUnpreserved===null&&result.gatePassed===false&&result.releaseAuthorized===false);
  const before=calls;ok("wrong actual pointer blocks before any network",await fails(()=>run(spec,principal("different")))&&calls===before);
  for(const m of ["http","acl","shared","cycle","bytes","version","ancestry","revoked","token"]){mode=m;ok("legacy provider rejects "+m,await fails(()=>run()));live=true;token="observer";}
  mode="";const p=principal();now+=120001;const n=calls;ok("stale principal no network",await fails(()=>run(spec,p))&&calls===n);
  const ds={kind:"FULL_DELTA",propertyText:delta},d=await run(ds);ok("Full Delta uses exact principal property commitment, retains historical hold and never fetches Drive",d.component.census.holds.includes("DELTA_HISTORY_CHAIN_REVIEW")&&calls===n&&d.observationSource==="PRINCIPAL_PROPERTY_COMMITMENT");
  ok("no raw principal property or checkpoint text in private component",!JSON.stringify(result).includes("fixture@example.invalid")&&!JSON.stringify(result).includes("reversePending"));
+ const captured=await run(spec,principal(),true);
+ ok("capture preserves exact original state bytes with one provider download",media===1&&captured.backupBytes.equals(raw)&&captured.backupBytesSha256===spec.bytesSha256&&captured.observation.component.census.pendingUnpreserved===null&&!captured.observation.releaseAuthorized);
+ const prior=calls,deltaCapture=await run(ds,principal(),true);
+ ok("Full Delta capture preserves exact committed property without network",deltaCapture.backupBytes.equals(Buffer.from(delta))&&deltaCapture.backupBytesSha256===D(Buffer.from(delta))&&calls===prior&&!deltaCapture.observation.gatePassed);
+ const denied=calls;ok("capture rejects wrong state pointer before read",await fails(()=>run(spec,principal("foreign"),true))&&calls===denied);
+ mode="version";ok("capture rejects state drift",await fails(()=>run(spec,principal(),true)));
+ mode="revoked";ok("capture rejects mid-download revocation",await fails(()=>run(spec,principal(),true)));live=true;mode="";
+ const temp=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-state-backup-"));
+ try{
+  const f=path.join(temp,"state.json"),exact=Buffer.from(" {\r\n  \"name\": \"舊狀態\"\r\n}\r\n","utf8");
+  exclusiveRemoteBytes(f,exact);
+  ok("exclusive backup writer keeps non-ASCII CRLF and whitespace bytes",fs.readFileSync(f).equals(exact)&&(process.platform==="win32"||(fs.statSync(f).mode&0o077)===0));
+  ok("existing backup cannot be overwritten",await fails(()=>exclusiveRemoteBytes(f,raw))&&fs.readFileSync(f).equals(exact));
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
  return out;
 }
 
@@ -4027,11 +4052,19 @@ if(require.main===module)(async()=>{
   const result=await observeLegacySourceBackup(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],projectGet:transport,driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,driveFetch:fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_LEGACY_SOURCE_BACKUP_COMPONENT_SAVED",gatePassed:false,releaseAuthorized:false}));return;
  }
- if(mode==="--observe-legacy-state"){
+ if(mode==="--observe-legacy-state"||mode==="--capture-legacy-state-backup"){
+  const capture=mode==="--capture-legacy-state-backup";
   if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-legacy")throw Error("OBSERVER_LEGACY_STATE_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),pp=privatePath(extra[0],true),raw=fs.readFileSync(p,"utf8"),principalRaw=fs.readFileSync(pp,"utf8"),input=JSON.parse(raw),principal=JSON.parse(principalRaw);
   if(C(Object.keys(input).sort())!==C(["scope","spec"])||principal.status!=="OWNER_PRINCIPAL_COMPONENT_OBSERVED"||principal.gatePassed!==false||principal.releaseAuthorized!==false)throw Error("OBSERVER_LEGACY_STATE_SCOPE");
-  const result=await observeLegacyState(input.scope,input.spec,principal.observation,{current:()=>fs.readFileSync(p,"utf8")===raw&&fs.readFileSync(pp,"utf8")===principalRaw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
+  const current=()=>fs.readFileSync(p,"utf8")===raw&&fs.readFileSync(pp,"utf8")===principalRaw;
+  if(capture&&fs.existsSync(dest))throw Error("OBSERVER_LEGACY_STATE_CAPTURE_EXISTS");
+  const result=await observeLegacyState(input.scope,input.spec,principal.observation,{current,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch},capture);
+  if(capture){
+   if(!current())throw Error("OBSERVER_LEGACY_STATE_REVIEW");
+   exclusiveRemoteBytes(dest,result.backupBytes);
+   console.log(JSON.stringify({status:"OWNER_LEGACY_STATE_CAPTURE_SAVED_PRIVATE_LOCAL_ONLY",backupBytes:result.backupBytes.length,backupBytesSha256:result.backupBytesSha256,stateKind:input.spec.kind,known:result.observation.component.census.objects.length,pendingPreservation:"NOT_VERIFIED",gatePassed:false,releaseAuthorized:false}));return;
+  }
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--stage-w5-input"){
