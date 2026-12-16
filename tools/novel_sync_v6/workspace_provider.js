@@ -4010,6 +4010,44 @@ function novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expect
  }},plan,expected,candidateCommitBytes);
  return {status:result?.status||tx.status,transactionStatus:tx.status,ticket:result?.ticket||null,releaseAuthorized:false,gatePassed:false,driveVerified:false};
 }
+// Settlement is not another send. Read only the original consumed permit
+// and actual private journal; a short permit expiry never authorizes replay.
+function v6WorkspaceW5SettlementScope(S,D,scope,g,e,row,d,now,writer,principal){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),valid=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return D(C(b))===seal;};
+ if(!v6WorkspaceW5DispatchScopeValid(S,D,scope)||!valid(g)||!valid(d)||!e||!row||!Number.isSafeInteger(now)||now<0||writer!==scope.writerId||principal!==scope.principalSha256||g.schema!==1||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.phase!=="PRODUCTION_MIGRATION"||g.repository!==scope.repository||g.ref!==scope.ref||g.writerId!==writer||g.sourceSha256!==scope.sourceSha256||g.seal!==scope.grantSeal||g.operationSeal!==scope.operationSeal||g.evidenceSha256!==D(C(e))||!Number.isSafeInteger(g.expiresAt)||now>=g.expiresAt||scope.expiresAt>g.expiresAt||!["PENDING","VERIFIED"].includes(row.phase)||row.schema!==1||row.operationSeal!==g.operationSeal||row.grantSeal!==g.seal||D(C(row.plan))!==g.operationSeal)return null;
+ const p=row.plan,q=d.check,{seal,...body}=d;
+ if(d.schema!==1||d.kind!=="WORKSPACE_W5_NATIVE_DISPATCH_V1"||d.state!=="SEND_RESERVED"||!valid(q)||d.writerId!==writer||d.sourceSha256!==g.sourceSha256||d.grantSeal!==g.seal||d.evidenceSha256!==g.evidenceSha256||d.scopeSeal!==g.scopeSeal||d.operationSeal!==g.operationSeal||d.baselineHead!==p.baselineHead||d.candidateHead!==p.candidateHead||d.manifestSha256!==p.manifestSha256||d.grantExpiresAt!==g.expiresAt||d.pendingSha256!==D(C({schema:1,phase:"PENDING",operationSeal:g.operationSeal,grantSeal:g.seal,plan:p})))return null;
+ const {state,claimId,claimedAt,claimExpiresAt,claimSeal,check,...base}=body;
+ if(D(C({...base,state:"ISSUED",claimId:null,claimedAt:null,claimExpiresAt:null}))!==scope.ticketSeal||D(C({...base,state:"CLAIMED",claimId,claimedAt,claimExpiresAt}))!==claimSeal||!H(claimId)||!H(d.descriptorSeal)||q.schema!==1||q.kind!=="WORKSPACE_W5_NATIVE_DISPATCH_CHECK_V1"||q.claimSeal!==claimSeal||q.claimId!==claimId||q.operationSeal!==g.operationSeal||q.writerId!==writer||q.sourceSha256!==g.sourceSha256||q.grantSeal!==g.seal||q.descriptorSeal!==d.descriptorSeal||q.baselineHead!==p.baselineHead||q.candidateHead!==p.candidateHead||q.releaseAuthorized!==false||q.gatePassed!==false||![q.observedAt,q.expiresAt,claimedAt,claimExpiresAt,d.issuedAt,d.expiresAt].every(Number.isSafeInteger)||q.observedAt<claimedAt||q.expiresAt<=q.observedAt||q.expiresAt>Math.min(q.observedAt+15000,claimExpiresAt,scope.expiresAt)||now<q.expiresAt)return null;
+ return {plan:p,expected:{writerId:writer,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,operationSeal:g.operationSeal,workspaceRootId:g.workspaceRootId,head:p.baselineHead},pendingSha256:d.pendingSha256,dispatchSeal:d.seal};
+}
+// Public MYSELF readback uses the already installed owner scope and
+// existing exact provider proof. No caller-selected plan or publisher.
+function novelV6WorkspaceOwnerW5Readback(request){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE","NOVEL_V6_WORKSPACE_W5_NATIVE_DISPATCH","NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE","NOVEL_V6_WORKSPACE_W5_MANIFEST","NOVEL_V6_GITHUB_TOKEN"],raw=keys.map(k=>p.getProperty(k)),out=status=>({status,gitVerified:false,driveVerified:false,gatePassed:false,releaseAuthorized:false}),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),C=S.canonical,D=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
+ if(!request||Object.keys(request).sort().join(",")!=="challenge,operationSeal,schema"||request.schema!==1||![request.challenge,request.operationSeal].every(H)||raw.some(x=>!x)||novelV5ActiveBudget_)return out("WORKSPACE_W5_SETTLEMENT_SCOPE_REQUIRED");
+ const [cfg,g,e,scope,dispatch,stage,descriptor]=raw.slice(0,7).map(x=>JSON.parse(x)),writer=ScriptApp.getScriptId(),t=cfg?.bindings?.transfer,mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
+ const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>keys.every((k,i)=>p.getProperty(k)===raw[i])&&Date.now()<g?.expiresAt&&novelV6WorkspaceLocalPauseCurrent_(p);
+ if(!v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)||!v6WorkspaceW5DispatchScopeValid(S,D,scope)||request.operationSeal!==scope.operationSeal||principal!==scope.principalSha256||!current())return out("WORKSPACE_W5_SETTLEMENT_SCOPE_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_W5_SETTLEMENT_BUSY");let held=true;
+ try{
+  if(!current())return out("WORKSPACE_W5_SETTLEMENT_SCOPE_REQUIRED");
+  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_WORKSPACE_W5_SETTLEMENT_RETRY"),v=>p.setProperty("NOVEL_V6_WORKSPACE_W5_SETTLEMENT_RETRY",String(v)),{ms:180000,fetch:280,drive:180,blob:140},v6SharedBudget64(p));novelV5ActiveBudget_=budget;
+  const priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
+  if(!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId}))return out("WORKSPACE_W5_SETTLEMENT_SCOPE_REQUIRED");
+  const storage=novelV5PrivateIO_(b.journalFolderId,writer),store=S.build({...storage,lock:fn=>fn()},"v6_workspace_w5_git_transaction"),read=()=>store.load()?.state.rows[scope.operationSeal]||null,row=read(),auth=v6WorkspaceW5SettlementScope(S,D,scope,g,e,row,dispatch,Date.now(),writer,principal);
+  if(!auth||descriptor?.seal!==dispatch.descriptorSeal||stage?.descriptor?.seal!==descriptor.seal||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
+  const head=()=>{const x=nsGh_("/git/ref/heads/main");return x?.ref==="refs/heads/main"&&x.object?.type==="commit"?x.object.sha:null;},authority={held:()=>held,runtimeCurrent:current,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:x=>current()&&C(x)===C(g),now:()=>Date.now(),head};
+  if(head()!==auth.plan.candidateHead)return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
+  const tx=novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,{publishExactCAS:()=>{throw Error("WORKSPACE_W5_SETTLEMENT_NO_SEND");}},auth.plan,auth.expected);
+  if(!["WORKSPACE_W5_GIT_READBACK_VERIFIED","WORKSPACE_W5_GIT_ALREADY_VERIFIED"].includes(tx.status)||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
+  const final=read(),receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:scope.operationSeal,manifestSha256:auth.plan.manifestSha256,commit:auth.plan.candidateHead,tree:auth.plan.candidateTree,parent:auth.plan.baselineHead,rollbackTree:auth.plan.rollbackTree};
+  if(!v6WorkspaceW5SettlementScope(S,D,scope,g,e,final,dispatch,Date.now(),writer,principal)||final.phase!=="VERIFIED"||C(final.receipt)!==C(receipt)||head()!==receipt.commit||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
+  const proof={schema:1,kind:"WORKSPACE_W5_OWNER_SETTLEMENT_V1",challenge:request.challenge,operationSeal:scope.operationSeal,scopeSeal:scope.seal,ticketSeal:scope.ticketSeal,writerId:writer,principalSha256:principal,sourceSha256:g.sourceSha256,dispatchSeal:auth.dispatchSeal,pendingSha256:auth.pendingSha256,journalRowSha256:D(C(final)),receipt,observedAt:Date.now(),gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+  return {...out("WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED"),gitVerified:true,proof:{...proof,seal:D(C(proof))}};
+ }catch(e){return out(e?.v5Deferred?"WORKSPACE_W5_SETTLEMENT_DEFERRED":"WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");}
+ finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
+}
 function testV6WorkspaceW5Dispatch(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:1,referenceEdits:1},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
  function fixture(){
@@ -4046,6 +4084,14 @@ function testV6WorkspaceW5Dispatch(S){
  outerCurrent=false;ok("revoked private scope stops authorize",remote(ar).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===2);outerCurrent=true;
  scopeNow={...scope,ownerApproved:false};ok("tampered installed scope cannot consume permit",remote(ar).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===2);scopeNow=scope;
  const permit=remote(ar);ok("authenticated boundary uses actual final single-use permit",permit.status===P+"CURRENT"&&f.row.state==="SEND_RESERVED"&&f.writes===3&&permit.gatePassed===false&&remote(ar).status===P+"CLAIM_REVIEW"&&f.writes===3);
+ const settle=(row=f.pending,d=f.row,who=principal,at=f.now)=>v6WorkspaceW5SettlementScope(S,digest,{...scopeBody,seal:digest(C(scopeBody))},f.g,f.e,row,d,at,"writer",who);
+ ok("settlement waits until consumed permit expires",!settle());
+ f.now=permit.check.expiresAt;
+ ok("exact consumed ticket and durable pending permit private readback",settle()?.plan.candidateHead===B);
+ ok("foreign owner or changed pending cannot settle",!settle(f.pending,f.row,H)&&!settle({...f.pending,grantSeal:H}));
+ ok("tampered dispatch cannot settle",!settle(f.pending,{...f.row,state:"CLAIMED"}));
+ ok("settlement after ticket expiry still requires original phase grant",!!settle(f.pending,f.row,principal,scopeBody.expiresAt+1)&&!settle(f.pending,f.row,principal,f.g.expiresAt));
+
 
  return out;
 }
