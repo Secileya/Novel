@@ -1717,9 +1717,13 @@ function novelV6WorkspaceObserveProject_(writer,budget,observer){
 // runtime read-only drift component. A source hash from an arbitrary roster
 // is insufficient: it must equal the complete fixed inert file set.
 function v6WorkspaceLegacyRetirementFiles(){
+ const handlers=["fullNovelSyncNow","syncQuick","syncHourly","syncNovelBothWays"];
+ // This is literal source data for a separately approved old project, not
+ // a V6 runtime handler. Keep the emitted bytes identical to the candidate.
+ const source=["// Novel Sync retired: no service calls, no resume function.",...handlers.map(h=>"function "+h+'(){return "NOVEL_LEGACY_RETIRED";}'),""].join("\n");
  return [
   {name:"appsscript",type:"JSON",source:JSON.stringify({timeZone:"Asia/Taipei",runtimeVersion:"V8",exceptionLogging:"STACKDRIVER"})},
-  {name:"Retired",type:"SERVER_JS",source:'// Novel Sync retired: no service calls, no resume function.\nfunction fullNovelSyncNow(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncQuick(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncHourly(){return "NOVEL_LEGACY_RETIRED";}\nfunction syncNovelBothWays(){return "NOVEL_LEGACY_RETIRED";}\n'}
+  {name:"Retired",type:"SERVER_JS",source}
  ];
 }
 
