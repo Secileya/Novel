@@ -3780,35 +3780,6 @@ function w5DispatchOwnerJournal(scope,home=require("node:os").homedir()){
  function save(p,x){exclusiveRemoteFile(p,x);if(process.platform!=="win32"){const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}
  return {read:op=>{const intent=readFile(name(op,"intent")),result=readFile(name(op,"result"));if(!intent&&result)throw Error("OBSERVER_W5_REMOTE_JOURNAL");return intent?{intent,result}:null;},begin:(op,x)=>save(name(op,"intent"),x),finish:(op,x)=>save(name(op,"result"),x)};
 }
-// One owner command connects the existing verified capsule, single-use
-// phase permit, exact receive-pack lease and independent Git/Drive-manifest
-// readback. No phase grant is created here, no retry or latch reset.
-async function executeW5OwnerOperation(input,io){
- const {scope,ticket,readbackScope:review,repo,capsule}=input||{},d=scope?.dispatchScope,p=review?.plan,m=review?.manifest;
- const sealed=x=>{const {seal,...body}=x||{};return sha256(seal)&&digest(C(body))===seal;};
- const pin=C(input||null),current=()=>io.current()===true&&C(input)===pin;
- if(!input||Object.keys(input).sort().join(",")!=="capsule,readbackScope,repo,scope,ticket"||
- ![repo,capsule].every(x=>typeof x==="string"&&path.isAbsolute(x))||
- !sealed(scope)||!sealed(ticket)||!sealed(review)||!sealed(m)||!dispatchCore.valid(S,digest,d)||
- scope.kind!=="WORKSPACE_OWNER_W5_EXECUTABLE_V1"||scope.ownerApproved!==true||
- review.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1"||review.ownerApproved!==true||
- review.operationSeal!==d.operationSeal||digest(C(p))!==d.operationSeal||
- ticket.seal!==d.ticketSeal||ticket.operationSeal!==d.operationSeal||ticket.writerId!==d.writerId||
- ticket.sourceSha256!==d.sourceSha256||ticket.grantSeal!==d.grantSeal||
- p?.baselineHead!==ticket.baselineHead||p?.candidateHead!==ticket.candidateHead||
- p?.manifestSha256!==ticket.manifestSha256||m.seal!==ticket.descriptorSeal||
- m.operationSeal!==d.operationSeal||m.writerId!==d.writerId||m.grantSeal!==d.grantSeal||
- m.sha256!==ticket.manifestSha256||!current())throw Error("OBSERVER_W5_OPERATION_SCOPE");
- const dispatch=await io.dispatch(repo,capsule,d.operationSeal,scope,ticket,current);
- if(!dispatch||dispatch.operationSeal!==d.operationSeal||dispatch.ticketSeal!==ticket.seal||
- dispatch.releaseAuthorized!==false||dispatch.gatePassed!==false||dispatch.independentReadbackRequired!==true||
- !["PROVIDER_RESPONSE_ONLY","UNKNOWN_OR_NOT_SENT"].includes(dispatch.status))throw Error("OBSERVER_W5_OPERATION_RESULT");
- // A provider response is not evidence. Even an ambiguous response may
- // have committed; read only, never repeat receive-pack or release latch.
- let readback=null;
- if(current())try{const x=await io.observe(review,current);if(current()&&x?.gitVerified===true&&x.driveVerified===false&&x.gatePassed===false&&x.releaseAuthorized===false&&x.operationSeal===d.operationSeal&&x.manifestDescriptorSeal===m.seal&&x.commit===p.candidateHead&&x.tree===p.candidateTree&&sealed(x))readback=x;}catch(_){}
- return {status:readback?"W5_OWNER_GIT_READBACK_VERIFIED":"W5_OWNER_GIT_READBACK_REQUIRED",operationSeal:d.operationSeal,dispatch,readback,gitVerified:!!readback,driveVerified:false,gatePassed:false,releaseAuthorized:false};
-}
 async function w5DispatchTransportTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),seal=b=>({...b,seal:digest(C(b))});
  const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],ident=identity(files),exec=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"writer",deploymentId:"deployment",versionNumber:3,codeSha256:ident.codeSha256,fileSetSha256:ident.fileSetSha256,allowed:["STATUS"]});
@@ -4156,18 +4127,6 @@ if(require.main===module)(async()=>{
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const result=await observeWorkspaceRoot(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_WORKSPACE_ROOT_COMPONENT_SAVED",identityVerified:true,gatePassed:false,releaseAuthorized:false}));return;
- }
- if(mode==="--execute-w5"){
-  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-exact-w5-publication")throw Error("OBSERVER_W5_OPERATION_USAGE");
-  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
-  const dir=fs.lstatSync(path.dirname(dest));
-  if(fs.existsSync(dest)||!dir.isDirectory()||process.platform!=="win32"&&(dir.mode&0o077)!==0)throw Error("OBSERVER_W5_OPERATION_OUTPUT");
-  const names=["NOVEL_V6_W5_GIT_WRITE_TOKEN","NOVEL_V6_REMOTE_OBSERVER_TOKEN","NOVEL_V6_REMOTE_EXECUTION_TOKEN","NOVEL_V6_LEGACY_DRIVE_READ_TOKEN","NOVEL_V6_W5_DISPATCH_CHALLENGE"],values=names.map(k=>process.env[k]),current=()=>fs.readFileSync(p,"utf8")===raw&&names.every((k,i)=>process.env[k]===values[i]);
-  if(values.some(x=>typeof x!=="string"||!x||/[\\r\\n]/.test(x))||!sha256(values[4])||!current())throw Error("OBSERVER_W5_OPERATION_CREDENTIALS");
-  const {withVerifiedW5NativeDispatchRemote}=require("./workspace_migration_cas.cjs");
-  const result=await executeW5OwnerOperation(input,{current,dispatch:(repo,capsule,key,scope,ticket,fence)=>withVerifiedW5NativeDispatchRemote(repo,capsule,key,{mode:"PRODUCTION_PHASE_TRANSPORT",current:fence,writeToken:()=>values[0]},ticket,scope,{current:fence,now:()=>Date.now(),readToken:()=>values[1],executionToken:()=>values[2],fetch},values[4]),observe:(review,fence)=>observeW5PublishedGit(review,{current:fence,now:()=>Date.now(),driveToken:()=>values[3],driveFetch:fetch,gitFetch:fetch})});
-  exclusiveRemoteFile(dest,result);
-  console.log(JSON.stringify({status:result.status,gitVerified:result.gitVerified,driveVerified:false,gatePassed:false,releaseAuthorized:false}));if(!result.gitVerified)process.exitCode=2;return;
  }
  if(mode==="--observe-w5-baseline"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w5-baseline")throw Error("OBSERVER_W5_BASELINE_USAGE");
