@@ -3889,12 +3889,13 @@ function createV6WorkspaceW5Dispatch(S,io,plan,expected){
  const stable=(p,r)=>{const a=snapshot();return !!a&&eq(a,p)&&eq(io.record(),r);};
  const fresh=(p,r,guard)=>stable(p,r)&&io.head()===plan.baselineHead&&guard()===true&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected)&&io.verifyManifest()===true&&stable(p,r)&&io.head()===plan.baselineHead&&stable(p,r);
  function save(p,old,next){if(!stable(p,old))throw Error("WORKSPACE_W5_DISPATCH_CHANGED");io.save(next);if(!stable(p,next))throw Error("WORKSPACE_W5_DISPATCH_READBACK");}
- function issue(challengeHash,guard){
+ function issue(challengeHash,guard,deadline=null){
   const p=snapshot(),r=read(),now=io.now();
+  if(deadline!==null&&(!time(deadline)||deadline<=now||!p||deadline>p.grantExpiresAt))return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
   if(!p||!H(challengeHash)||!time(now)||r!==null)return out("WORKSPACE_W5_DISPATCH_PREVIOUS_REVIEW");
   if(typeof guard!=="function"||!fresh(p,null,guard))return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
-  const at=io.now();if(!time(at)||at<now||at>=p.grantExpiresAt)return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
-  const next=sealed({schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_V1",...p,challengeHash,issuedAt:at,expiresAt:Math.min(at+600000,p.grantExpiresAt),state:"ISSUED",claimId:null,claimedAt:null,claimExpiresAt:null});
+  const at=io.now(),expiresAt=Math.min(at+600000,p.grantExpiresAt,deadline??p.grantExpiresAt);if(!time(at)||at<now||at>=expiresAt)return out("WORKSPACE_W5_DISPATCH_CONTROL_REQUIRED");
+  const next=sealed({schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_V1",...p,challengeHash,issuedAt:at,expiresAt,state:"ISSUED",claimId:null,claimedAt:null,claimExpiresAt:null});
   save(p,null,next);return out("WORKSPACE_W5_DISPATCH_ISSUED",{ticket:next});
  }
  function claim(ticketSeal,challenge,claimId){
@@ -4048,11 +4049,11 @@ function novelV6WorkspaceDecodeW5PrivateStageInput_(raw,plan,key,current){
  const hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes=b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b));
  return v6WorkspaceW5PrivateStageInput(NovelV5Store,{current,digest:s=>digestBytes(encode(s)),digestBytes,decode:v6StrictUtf8,encode,base64Decode:s=>Utilities.base64Decode(s),base64Encode:b=>Utilities.base64Encode(b),gitObject:(t,b)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(t+" "+b.length+"\0").concat(b)))},raw,plan,key);
 }
-function novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,challengeHash,candidateCommitBytes){
+function novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,challengeHash,candidateCommitBytes,deadline=null){
  const dispatch=novelV6WorkspaceW5NativeDispatch_(b,budget,authority,plan,expected);let result=null;
  const tx=novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,{publishExactCAS:(old,next,key,guard)=>{
   if(old!==plan.baselineHead||next!==plan.candidateHead||key!==expected.operationSeal)throw Error("WORKSPACE_W5_DISPATCH_SCOPE");
-  result=dispatch.issue(challengeHash,guard);
+  result=dispatch.issue(challengeHash,guard,deadline);
   if(result.status!=="WORKSPACE_W5_DISPATCH_ISSUED")throw Error("WORKSPACE_W5_DISPATCH_REVIEW");
  }},plan,expected,candidateCommitBytes);
  return {status:result?.status||tx.status,transactionStatus:tx.status,ticket:result?.ticket||null,releaseAuthorized:false,gatePassed:false,driveVerified:false};
@@ -4100,8 +4101,22 @@ function novelV6WorkspaceOwnerW5Readback(request){
 // from CLAIM/AUTHORIZE and cannot consume an existing dispatch.
 function v6WorkspaceW5PreparationScope(S,D,scope,g,principal,request,now){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),{seal,...body}=scope||{};
- if(!scope||Object.keys(body).sort().join(",")!=="challengeHash,expiresAt,grantSeal,inputScopeSeal,kind,operationSeal,ownerApproved,principalSha256,schema,writerId"||scope.schema!==1||scope.kind!=="WORKSPACE_W5_OWNER_PREPARATION_SCOPE_V1"||scope.ownerApproved!==true||![seal,scope.challengeHash,scope.grantSeal,scope.inputScopeSeal,scope.operationSeal,scope.principalSha256].every(H)||D(C(body))!==seal||!g||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.writerId!==scope.writerId||g.seal!==scope.grantSeal||g.operationSeal!==scope.operationSeal||principal!==scope.principalSha256||!Number.isSafeInteger(now)||!Number.isSafeInteger(scope.expiresAt)||!Number.isSafeInteger(g.expiresAt)||now>=scope.expiresAt||scope.expiresAt>g.expiresAt)return false;
+ if(!scope||!["challengeHash,expiresAt,grantSeal,inputScopeSeal,kind,operationSeal,ownerApproved,principalSha256,schema,writerId","challengeHash,dispatchApproved,expiresAt,grantSeal,inputScopeSeal,kind,operationSeal,ownerApproved,principalSha256,schema,writerId"].includes(Object.keys(body).sort().join(","))||Object.hasOwn(body,"dispatchApproved")&&body.dispatchApproved!==true||scope.schema!==1||scope.kind!=="WORKSPACE_W5_OWNER_PREPARATION_SCOPE_V1"||scope.ownerApproved!==true||![seal,scope.challengeHash,scope.grantSeal,scope.inputScopeSeal,scope.operationSeal,scope.principalSha256].every(H)||D(C(body))!==seal||!g||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.writerId!==scope.writerId||g.seal!==scope.grantSeal||g.operationSeal!==scope.operationSeal||principal!==scope.principalSha256||!Number.isSafeInteger(now)||!Number.isSafeInteger(scope.expiresAt)||!Number.isSafeInteger(g.expiresAt)||now>=scope.expiresAt||scope.expiresAt>g.expiresAt)return false;
  return !!request&&Object.keys(request).sort().join(",")==="operation,schema,scopeSeal"&&request.schema===1&&request.scopeSeal===seal&&["STAGE","PREPARE"].includes(request.operation);
+}
+// The owner may explicitly include dispatch approval in the existing
+// preparation scope. Derive the exact final scope only after independently
+// reading the durable ISSUED ticket; neither approval nor expiry is widened.
+function v6WorkspaceW5BindPreparedDispatch(S,D,io,prep,g,principal,inputScope,request){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),now=io.now(),pin=C([prep,g,inputScope,request]),current=()=>io.current()===true&&C([prep,g,inputScope,request])===pin&&io.now()>=now&&v6WorkspaceW5PreparationScope(S,D,prep,g,principal,request,io.now())&&prep.dispatchApproved===true&&prep.inputScopeSeal===inputScope?.seal&&v6WorkspaceW5InputScope(S,D,inputScope)&&inputScope.writerId===g.writerId&&inputScope.operationSeal===g.operationSeal;
+ if(request?.operation!=="PREPARE"||!current())return null;
+ const ticket=io.ticket(),prior=io.scope();
+ if(!ticket||ticket.state!=="ISSUED"||ticket.kind!=="WORKSPACE_W5_NATIVE_DISPATCH_V1"||ticket.schema!==1||ticket.writerId!==g.writerId||ticket.sourceSha256!==g.sourceSha256||ticket.grantSeal!==g.seal||ticket.evidenceSha256!==g.evidenceSha256||ticket.scopeSeal!==g.scopeSeal||ticket.operationSeal!==g.operationSeal||ticket.challengeHash!==prep.challengeHash||ticket.grantExpiresAt!==g.expiresAt||ticket.claimId!==null||ticket.claimedAt!==null||ticket.claimExpiresAt!==null||![ticket.seal,ticket.descriptorSeal,ticket.pendingSha256,ticket.manifestSha256].every(H)||!Number.isSafeInteger(ticket.issuedAt)||ticket.issuedAt>now||!Number.isSafeInteger(ticket.expiresAt)||ticket.expiresAt<=now||ticket.expiresAt>Math.min(ticket.issuedAt+600000,prep.expiresAt,g.expiresAt))return null;
+ const {seal,...tb}=ticket;if(D(C(tb))!==seal)return null;
+ const body={schema:1,kind:"WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1",ownerApproved:true,repository:g.repository,ref:g.ref,writerId:g.writerId,operationSeal:g.operationSeal,grantSeal:g.seal,sourceSha256:g.sourceSha256,principalSha256:principal,ticketSeal:seal,expiresAt:ticket.expiresAt},scope={...body,seal:D(C(body))};
+ if(!v6WorkspaceW5DispatchScopeValid(S,D,scope)||!io.validateTicket(ticket,scope)||!current()||C(io.ticket())!==C(ticket)||C(io.scope())!==C(prior)||prior!==null&&C(prior)!==C(scope))return null;
+ if(prior===null){io.save(scope);if(!current()||C(io.scope())!==C(scope)||C(io.ticket())!==C(ticket))return null;}
+ return {scope,ticket};
 }
 function v6WorkspaceW5PendingControlPlan(S,D,g,scope,row){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),p=row?.plan;
@@ -4138,7 +4153,19 @@ function novelV6WorkspaceOwnerW5Operation_(observer,request){
   const plan=input.plan,expected={writerId:writer,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,operationSeal:g.operationSeal,workspaceRootId:g.workspaceRootId,head:plan.baselineHead};
   if(head()!==plan.baselineHead||e.transition?.baseline?.manifestSha256!==plan.manifestSha256||!v6WorkspacePhaseCurrent(S,authority,"PRODUCTION_MIGRATION",expected)||!current())return out("WORKSPACE_W5_PHASE_REQUIRED");
   if(request.operation==="STAGE")return novelV6WorkspaceStageW5PrivateManifest_(b,budget,authority,plan,g.operationSeal,input.manifestBytes);
-  return novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,scope.challengeHash,input.candidateCommitBytes);
+  if(scope.dispatchApproved!==true)return novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,scope.challengeHash,input.candidateCommitBytes);
+  const K="NOVEL_V6_WORKSPACE_W5_NATIVE_DISPATCH",J="NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE",read=k=>JSON.parse(p.getProperty(k)||"null"),store=S.build({...novelV5PrivateIO_(b.journalFolderId,writer),lock:f=>f()},"v6_workspace_w5_git_transaction");
+  // A lost reply may recover the still-ISSUED ticket, never reissue or
+  // recreate an already consumed one. Existing different scope is a hold.
+  let result=null;
+  if(read(K)===null&&read(J)===null)result=novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,scope.challengeHash,input.candidateCommitBytes,scope.expiresAt);
+  const bound=v6WorkspaceW5BindPreparedDispatch(S,D,{now:()=>Date.now(),current:()=>current()&&authority.runtimeCurrent(),ticket:()=>read(K),scope:()=>read(J),save:v=>{if(!current()||p.getProperty(J)!==null)throw Error("WORKSPACE_W5_DISPATCH_SCOPE_CHANGED");const raw=JSON.stringify(v);p.setProperty(J,raw);if(p.getProperty(J)!==raw)throw Error("WORKSPACE_W5_DISPATCH_SCOPE_READBACK");},validateTicket:(ticket,ds)=>{
+   const row=store.load()?.state.rows[g.operationSeal],d=read("NOVEL_V6_WORKSPACE_W5_MANIFEST"),stage=read("NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE"),auth=v6WorkspaceW5PendingControlPlan(S,D,g,ds,row);
+   if(!auth||C(auth.plan)!==C(plan)||ticket.baselineHead!==plan.baselineHead||ticket.candidateHead!==plan.candidateHead||ticket.manifestSha256!==plan.manifestSha256||ticket.pendingSha256!==D(C(row))||!d||ticket.descriptorSeal!==d.seal||!stage||stage.phase!=="VERIFIED"||C(stage.descriptor)!==C(d))return false;
+   const report=novelV6WorkspaceReadW5PrivateManifest_(b,budget,authority,plan,g.operationSeal);
+   return !!report&&current()&&head()===plan.baselineHead;
+  }},scope,g,principal,inputScope,request);
+  return bound?{status:"WORKSPACE_W5_DISPATCH_ISSUED",transactionStatus:result?.transactionStatus||"WORKSPACE_W5_PENDING_REVIEW",ticket:bound.ticket,dispatchScope:bound.scope,releaseAuthorized:false,gatePassed:false,driveVerified:false}:result?.ticket?out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"):result||out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW");
  }catch(err){return out(err?.v5Deferred?"WORKSPACE_W5_OWNER_DEFERRED":"WORKSPACE_W5_OWNER_REVIEW");}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
@@ -4182,6 +4209,17 @@ function testV6WorkspaceW5Dispatch(S){
  ok("owner preparation scope pins exact input, principal and existing grant",v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,pr,f.now)&&v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,operation:"PREPARE"},f.now));
  ok("preparation cannot accept arbitrary plan, caller-selected challenge or dispatch operation",!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,plan},f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,challengeHash:H},f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,operation:"CLAIM"},f.now));
  ok("preparation rejects foreign effective principal, changed grant and expiry",!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,H,pr,f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,{...f.g,seal:H},principal,pr,f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,pr,prep.expiresAt));
+ // Use fresh original fixtures: the preceding RPC test consumed its permit.
+ const q=fixture(),ub={schema:1,kind:"W5_PRIVATE_INPUT_UPLOAD_SCOPE_V1",ownerApproved:true,writerId:"writer",rootId:"root",folderId:"private",operationSeal:key,inputSha256:H,inputBytes:100},u={...ub,seal:digest(C(ub))},pb={...prepBody,grantSeal:q.g.seal,inputScopeSeal:u.seal,dispatchApproved:true,expiresAt:5000},pp={...pb,seal:digest(C(pb))},req={schema:1,operation:"PREPARE",scopeSeal:pp.seal};
+ let saved=null,saves=0,allow=true;
+ const bindIO={now:()=>q.now,current:()=>q.live,ticket:()=>q.row,scope:()=>saved,save:x=>{saved=x;saves++;},validateTicket:()=>allow},bind=(p=pp,r=req)=>v6WorkspaceW5BindPreparedDispatch(S,digest,bindIO,p,q.g,principal,u,r);
+ ok("explicit preparation deadline bounds original dispatch ticket",q.client().issue(digest(secret),()=>true,pp.expiresAt).ticket?.expiresAt===pp.expiresAt);
+ const bound=bind();ok("approved preparation binds exactly one durable issued ticket without manual scope installation",bound?.scope.ticketSeal===q.row.seal&&bound.scope.expiresAt===pp.expiresAt&&v6WorkspaceW5DispatchScopeValid(S,digest,bound.scope)&&saves===1);
+ ok("lost reply recovers existing scope without another dispatch or write",C(bind())===C(bound)&&saves===1&&q.writes===1);
+ const {dispatchApproved:unused,...no}=pb,oldPrep={...no,seal:digest(C(no))};ok("old staging approval cannot become dispatch approval",!bind(oldPrep,{...req,scopeSeal:oldPrep.seal})&&saves===1);
+ allow=false;ok("actual private ticket validation mandatory",!bind()&&saves===1);allow=true;
+ const oldSaved=saved;saved={...saved,expiresAt:4000};ok("foreign prior scope cannot be replaced",!bind()&&saves===1);saved=oldSaved;
+ q.claim();ok("claimed ticket cannot be re-exposed as issued",!bind()&&saves===1);
  const pendingAuth=v6WorkspaceW5PendingControlPlan(S,digest,f.g,scope,f.pending);
  ok("dispatch derives plan and expected head from actual matching PENDING journal",C(pendingAuth?.plan)===C(plan)&&C(pendingAuth?.expected)===C(expected));
  ok("dispatch cannot use verified, foreign or modified journal plan",!v6WorkspaceW5PendingControlPlan(S,digest,f.g,scope,{...f.pending,phase:"VERIFIED"})&&!v6WorkspaceW5PendingControlPlan(S,digest,f.g,{...scope,grantSeal:H},f.pending)&&!v6WorkspaceW5PendingControlPlan(S,digest,f.g,scope,{...f.pending,plan:{...plan,candidateHead:T}}));
@@ -4607,7 +4645,7 @@ function novelV6WorkspaceInspectMigrationPhase_(b,budget,authority,t,g,head,live
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],raw=keys.map(k=>p.getProperty(k)),[cfg,inv,read,policy]=raw.map(x=>JSON.parse(x||"null")),root=read?.workspaceRoot,priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),digest=priv.digestText,C=S.canonical;
  const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&authority.phaseGrantCurrent(g)===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p);
  if(!cfg||!inv||!root||!v6WorkspaceW5PrivateBindingCurrent(cfg,g.writerId,b)||!v6WorkspaceQueueReadGrant(S,digest,g.writerId,{binding:g.binding,workspaceRoot:root},read)||read.seal!==g.scopeSeal||root.writeRootId!==g.workspaceRootId||root.myDriveId!==b.rootId||!current())return null;
- const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",read.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(excluded)].sort()]));
+ const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),excludedPin=C([...new Set(excluded)].sort()),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",read.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},JSON.parse(excludedPin)])),scopeCurrent=()=>current()&&C([...new Set(v6RuntimeExcludedIds(cfg.bindings,inv,p))].sort())===excludedPin;
  if(policyPin!==g.policyPin||policy&&(policy.writerId!==g.writerId||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId)||[root.workspaceId,root.writeRootId].some(k=>excluded.includes(k))||!current())return null;
  function list(parent){
   let pageToken=null,items=[],seen=new Set();
@@ -4619,7 +4657,7 @@ function novelV6WorkspaceInspectMigrationPhase_(b,budget,authority,t,g,head,live
    if(!pageToken)return {complete:current(),items};if(typeof pageToken!=="string"||seen.has(pageToken))break;seen.add(pageToken);
   }return {complete:false,items:[]};
  }
- return v6WorkspaceInspectMigrationPhase(S,{digest,current,head:authority.head,root:old=>v6WorkspaceInspectPhaseRoot(S,{current,meta:priv.meta,ownerOnly:priv.privateOwnerOnly,list},root,old),input:key=>novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,null,key),proof:(input,guard)=>{
+ return v6WorkspaceInspectMigrationPhase(S,{digest,current:scopeCurrent,head:authority.head,root:old=>v6WorkspaceInspectPhaseRoot(S,{current:scopeCurrent,meta:priv.meta,ownerOnly:priv.privateOwnerOnly,list},root,old),input:key=>novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,null,key),proof:(input,guard)=>{
   const report=JSON.parse(v6StrictUtf8(input.manifestBytes));
   if(digest(JSON.stringify(report))!==input.plan.manifestSha256)return null;
   return novelV6WorkspaceW5ExactManifestProof_(input.plan,input.operationSeal,report,()=>current()&&guard(),false,input.candidateCommitBytes);
