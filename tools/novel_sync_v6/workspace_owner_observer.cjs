@@ -460,8 +460,8 @@ async function observePrincipal(scope,io,sharedChallenge=null){
  const challenge=sharedChallenge===null?crypto.randomBytes(32).toString("hex"):sharedChallenge;
  if(!H(challenge))throw Error("OBSERVER_PRINCIPAL_CHALLENGE");
  const proof=await remotePreflight(g,{...io,current});
- const token=io.executionToken();if(!current())throw Error("OBSERVER_PRINCIPAL_REVOKED");
- const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerPrincipalProbe",parameters:[challenge],devMode:false},120000-(io.now()-start));
+ const token=io.executionToken(),sent=io.now();if(!current()||!time(sent)||sent<start||sent-start>=120000)throw Error("OBSERVER_PRINCIPAL_REVOKED");
+ const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerPrincipalProbe",parameters:[challenge],devMode:false},120000-(sent-start));
  const r=response?.response?.result;
  if(response?.done!==true||response.error||r?.status!=="WORKSPACE_OWNER_PRINCIPAL_COMPONENT"||r.releaseAuthorized!==false||r.gatePassed!==false||C(Object.keys(r).sort())!==C(["status","observation","releaseAuthorized","gatePassed"].sort()))throw Error("OBSERVER_PRINCIPAL_UNAVAILABLE");
  const x=r.observation,now=io.now();
@@ -845,7 +845,7 @@ async function legacyRawRevisionTests(){
  reviewMode="drift";r=await review();ok("checkpoint drift after original reads retained as explicit hold",r.currentRawPairs===1&&r.revisionIndexes===1&&!r.checkpointStable&&r.holds.includes("LEGACY_CHECKPOINT_CHANGED"));
  reviewMode="";mode="bytes";r=await review();ok("one original failure does not conceal other independently read revision index",r.currentRawPairs===0&&r.revisionIndexes===1&&r.holds.includes("OBJECT_000_REVIEW_REQUIRED"));mode="";
  r=await review(seal({...reviewBody,observations:[scope()]}));ok("missing approved original scope remains explicit coverage hold",r.currentRawPairs===1&&r.revisionIndexes===0&&r.holds.includes("LEGACY_ORIGINAL_COVERAGE_INCOMPLETE"));
- const foreign={...index().source,id:"foreign"},badIndex=seal({...Object.fromEntries(Object.entries(index()).filter(([k])=>k!=="seal")),source:foreign});
+ const foreignOriginal={...index().source,id:"foreign"},badIndex=seal({...Object.fromEntries(Object.entries(index()).filter(([k])=>k!=="seal")),source:foreignOriginal});
  ok("foreign or duplicate original scope rejected, never downloaded",await fail(()=>review(seal({...reviewBody,observations:[badIndex]})))&&receipts.length===0&&await fail(()=>review(seal({...reviewBody,observations:[scope(),scope()]})))&&sourceReads===0);
  const wrongCensus=seal({...Object.fromEntries(Object.entries(index()).filter(([k])=>k!=="seal")),censusSha256:"f".repeat(64)});
  ok("caller census digest cannot substitute actual checkpoint census",await fail(()=>review(seal({...reviewBody,observations:[wrongCensus]})))&&receipts.length===0);
