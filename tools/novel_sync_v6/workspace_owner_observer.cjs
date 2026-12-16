@@ -2599,9 +2599,10 @@ function validateLegacyRetainedRawWitness(t,census){
  if(t?.kind!=="WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1"||t.censusSha256!==legacyCensusDigest(census)||!w||Object.keys(w).sort().join(",")!=="backupId,backupParentId,backupVersion,bytes,mime,sha256,sourceId,sourceParentId,sourceVersion"||![w.sourceId,w.sourceParentId,w.backupId,w.backupParentId].every(id)||new Set([w.sourceId,w.sourceParentId,w.backupId,w.backupParentId]).size!==4||!ver(w.sourceVersion)||!ver(w.backupVersion)||!sha256(w.sha256)||!Number.isSafeInteger(w.bytes)||w.bytes<0||w.bytes>20*1024*1024||typeof w.mime!=="string"||!w.mime||w.mime.length>255||w.mime.startsWith("application/vnd.google-apps.")||!legacyCensusHas(census,w.sourceId)||legacyCensusHas(census,w.backupId))throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_TASK");
  return w;
 }
-function legacyRetainedRowTasks(t,row){
+function legacyRetainedRowTasks(t,row,countOnly=false){
  const w=t.witness,ids=row?.candidateRevisionIds;
  if(!row||Object.keys(row).sort().join(",")!=="apiVisibleRevisions,archiveId,archiveSha256,candidateRevisionIds,revisionIndexSha256,sourceId,status"||row.sourceId!==w.sourceId||row.archiveId!==w.backupId||row.archiveSha256!==w.sha256||!sha256(row.revisionIndexSha256)||!Number.isSafeInteger(row.apiVisibleRevisions)||row.apiVisibleRevisions<1||row.apiVisibleRevisions>4000||!Array.isArray(ids)||ids.length>row.apiVisibleRevisions||ids.some((k,i)=>!id(k)||i>0&&k<=ids[i-1])||row.status!==(ids.length?"CANDIDATES_LOCATED":"HOLD_NO_MATCHING_RETAINED_REVISION"))throw Error("OBSERVER_LEGACY_RETAINED_ROW");
+ if(countOnly)return ids.length;
  const source={id:w.sourceId,parentId:w.sourceParentId,version:w.sourceVersion,mime:w.mime},archive={id:w.backupId,parentId:w.backupParentId,version:w.backupVersion};
  return ids.map(k=>{const b={schema:1,kind:"WORKSPACE_LEGACY_RETAINED_REVISION_SCOPE_V1",ownerApproved:true,writerId:t.writerId,censusSha256:t.censusSha256,source,revision:{id:k,bytes:w.bytes,sha256:w.sha256},archive};return {...b,seal:digest(C(b))};});
 }
@@ -2611,7 +2612,7 @@ async function locateLegacyRetainedRow(t,census,transport,check){
  if(C(a.after)!==C(last.before)||a.ancestrySha256!==last.ancestrySha256||a.rootId!==index.rootId||!Array.isArray(a.bytes)||a.bytes.length!==w.bytes||crypto.createHash("sha256").update(Buffer.from(a.bytes)).digest("hex")!==w.sha256)throw Error("OBSERVER_LEGACY_RETAINED_WITNESS_CHANGED");
  const md5=crypto.createHash("md5").update(Buffer.from(a.bytes)).digest("hex"),matches=index.revisionRows.filter(r=>r.keepForever===true&&r.mimeType===w.mime&&r.size===String(w.bytes)&&r.md5Checksum===md5);
  const row={sourceId:w.sourceId,archiveId:w.backupId,revisionIndexSha256:digest(C(index.revisionRows)),archiveSha256:w.sha256,apiVisibleRevisions:index.revisionRows.length,candidateRevisionIds:matches.map(r=>r.id),status:matches.length?"CANDIDATES_LOCATED":"HOLD_NO_MATCHING_RETAINED_REVISION"};
- legacyRetainedRowTasks(t,row);return row;
+ legacyRetainedRowTasks(t,row,true);return row;
 }
 
 async function observeLegacyRetainedWitnessPlan(scope,io){
@@ -2657,8 +2658,8 @@ function readLegacyRetainedSweepRow(file,review,task,ordinal){
  const st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>24*1024*1024||process.platform!=="win32"&&(st.mode&0o077)!==0)throw Error("OBSERVER_LEGACY_RETAINED_SWEEP_PRIVATE_FILE");
  const raw=fs.readFileSync(file,"utf8"),r=JSON.parse(raw),{seal,...b}=r||{};
  if(Object.keys(b).sort().join(",")!=="captureReviewSeal,censusSha256,gatePassed,kind,ordinal,releaseAuthorized,row,schema,taskSeal"||b.schema!==1||b.kind!=="WORKSPACE_OWNER_LEGACY_RETAINED_SWEEP_ROW_V1"||b.captureReviewSeal!==review.seal||b.censusSha256!==task.censusSha256||b.taskSeal!==task.seal||b.ordinal!==ordinal||b.gatePassed!==false||b.releaseAuthorized!==false||!sha256(seal)||digest(C(b))!==seal)throw Error("OBSERVER_LEGACY_RETAINED_SWEEP_RECEIPT");
- const tasks=legacyRetainedRowTasks(task,b.row),current=()=>{try{const x=fs.lstatSync(file);return x.isFile()&&!x.isSymbolicLink()&&x.nlink===1&&(process.platform==="win32"||(x.mode&0o077)===0)&&fs.readFileSync(file,"utf8")===raw;}catch(_){return false;}};
- if(!current())throw Error("OBSERVER_LEGACY_RETAINED_SWEEP_CHANGED");return {row:b.row,tasks,seal,current};
+ const count=legacyRetainedRowTasks(task,b.row,true),current=()=>{try{const x=fs.lstatSync(file);return x.isFile()&&!x.isSymbolicLink()&&x.nlink===1&&(process.platform==="win32"||(x.mode&0o077)===0)&&fs.readFileSync(file,"utf8")===raw;}catch(_){return false;}};
+ if(!current())throw Error("OBSERVER_LEGACY_RETAINED_SWEEP_CHANGED");return {row:b.row,count,seal,current};
 }
 async function runLegacyRetainedWitnessSweep(captureReview,dir,io,limit=8,observeOnly=false){
  const input=C(captureReview),review=JSON.parse(input);
@@ -2687,9 +2688,9 @@ async function runLegacyRetainedWitnessSweep(captureReview,dir,io,limit=8,observ
  if(C(captureReview)!==input||receipts.some(r=>!r.current())||C(fs.readdirSync(root).sort())!==C(names.slice(0,receipts.length))||!stopped&&(!before||!after||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes))))throw Error("OBSERVER_LEGACY_RETAINED_SWEEP_CHANGED");
  // A failed opening checkpoint cannot establish a current census.
  // Preserve private receipts, but report no current source observations.
- const rows=before?receipts.map(x=>x.row):[],located=before?receipts.reduce((n,x)=>n+x.tasks.length,0):0,complete=!!before&&!stopped&&receipts.length===tasks.length,holds=["LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_RETAINED_REVISION_INDEPENDENT_READBACK_REQUIRED"];
+ const rows=before?receipts.map(x=>x.row):[],located=before?receipts.reduce((n,x)=>n+x.count,0):0,complete=!!before&&!stopped&&receipts.length===tasks.length,holds=["LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED","LEGACY_RETAINED_REVISION_INDEPENDENT_READBACK_REQUIRED"];
  if(!complete)holds.push("LEGACY_RETAINED_SWEEP_PENDING");if(stopped)holds.push("LEGACY_LOCATOR_PROVIDER_STOP","LEGACY_LOCATOR_CHECKPOINT_RECHECK_REQUIRED");if(rows.some(r=>r.status!=="CANDIDATES_LOCATED"))holds.push("LEGACY_RETAINED_REVISION_ARCHIVE_MATCH_REQUIRED");if(review.held.length)holds.push("LEGACY_CAPTURE_SOURCE_HOLDS");if(located>32768)holds.push("LEGACY_RETAINED_SWEEP_PLAN_CAPACITY_REVIEW");
- const b={schema:1,kind:"WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1",ownerApproved:true,registry:plan.registry,anchor:plan.anchor,observations:complete&&located<=32768?receipts.flatMap(x=>x.tasks):[]},batchPlan=complete&&located>0&&located<=32768?{...b,seal:digest(C(b))}:null;
+ const b={schema:1,kind:"WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1",ownerApproved:true,registry:plan.registry,anchor:plan.anchor,observations:complete&&located<=32768?receipts.flatMap((x,i)=>legacyRetainedRowTasks(tasks[i],x.row)):[]},batchPlan=complete&&located>0&&located<=32768?{...b,seal:digest(C(b))}:null;
  if(batchPlan)legacyPreservationBatchPlan(batchPlan);
  const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_RETAINED_SWEEP_REVIEW_V1",scopeSeal:review.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,captureReviewSeal:review.seal,censusSha256:before?legacyCensusDigest(before.census):null,selectedSources:tasks.length,completedSources:rows.length,processedSources:processed,complete,rows,locatedRetainedTasks:located,rowReceiptsSha256:digest(C(receipts.map(x=>x.seal))),batchPlan,holds,startedAt:start,observedAt:io.now(),checkpointStable:!stopped,providerStopped:stopped,sourceContentsRead:false,providerHistoryVerified:false,livePointerVerified:false,pausedVerified:false,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...result,seal:digest(C(result))};
