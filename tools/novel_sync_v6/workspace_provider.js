@@ -3616,6 +3616,12 @@ function testV6WorkspaceRuntimeObserverTransport(S){
  ok("exact activated revision retains the approved bound principal roster",C(rebind(bound,stage,{...cfg,revision:5,enabled:true,scheduleApproved:true}))===C(bscope));
  ok("later config edits or pause cannot borrow old staged principal approval",!rebind(bound,stage,{...cfg,revision:6,enabled:true,scheduleApproved:true})&&!rebind(bound,stage,{...cfg,revision:6})&&!rebind(bound,stage,{...cfg,revision:5,enabled:true,scheduleApproved:true,publicWritesEnabled:true}));
  ok("bridge contract recognized before acquiring authority lock, empty observer rejected",v6WorkspaceObserverContractPresent(b)&&!v6WorkspaceObserverContractPresent({runtimeCurrent:()=>true}));
+ const noRPC=createV6WorkspaceRuntimeObserverTransport(S,{...io,readOtherPrincipal:null});
+ ok("missing old principal provider still blocks an unretired project",!noRPC.forAuthority(()=>held,{}).observeWriters(r));
+ const proof=z.legacy[0].cutoverProof,inert=v6WorkspaceProjectSourceDigest(S,{digest},"old",{scriptId:"old",files:v6WorkspaceLegacyRetirementFiles()}).sha256,retired=seal({...rb,legacy:[{...r.legacy[0],stoppedSourceSha256:inert,retirementSeal:proof.seal}]});
+ actual=retired;actualScope=seal({...Object.fromEntries(Object.entries(scope).filter(([k])=>k!=="seal")),registrySeal:retired.seal});now+=86400000;
+ const ready=createV6WorkspaceRuntimeObserverTransport(S,{...io,readOtherPrincipal:null,readProject:(w,budget,observer)=>v6WorkspaceRunProjectObservation(S,{digest,now:()=>now,current:observer.current,get:req=>{if(req.method!=="GET"||!observer.projectApproved(w)||!observer.token(w))throw Error("scope");if(req.path.endsWith("/content"))return {scriptId:w,files:v6WorkspaceLegacyRetirementFiles()};if(req.path.endsWith("/deployments")||req.path.includes("processes:"))return {};return {scriptId:w,title:"fixture"};}},w),inspectPreservation:(w,o,remote,locals)=>locals.length?null:{...proof.state,sourceSha256:remote.sourceSha256,originalSourceSha256:proof.originalSourceSha256,cutoverProof:proof,observedAt:now}}),result=ready.forAuthority(()=>held,{}).observeWriters(retired);
+ ok("shared runtime transport works after retirement without any old execution callback",result?.legacy[0].retiredSourceVerified===true&&result.legacy[0].cutoverSeal===proof.seal);
  return out;
 }
 
@@ -3667,12 +3673,13 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
   if(!fresh(started,now)||!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==(preactivation?0:1)||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
   for(const p of registry.legacy){
    const x=observed.legacy.find(x=>x.writerId===p.writerId);
+   if(Object.hasOwn(p,"retirementSeal")&&p.stoppedSourceSha256!==v6WorkspaceProjectSourceDigest(S,{digest:io.digest},p.writerId,{scriptId:p.writerId,files:v6WorkspaceLegacyRetirementFiles()}).sha256)return null;
    if(!x||(Object.hasOwn(p,"retirementSeal")?(x.observationSource!=="INDEPENDENT_RETIRED_SOURCE_AND_CUTOVER_READBACK"||x.retiredSourceVerified!==true||x.cutoverSeal!==p.retirementSeal||x.triggerCoverage!=="CUTOVER_STOPPED_INERT_SOURCE"||!Number.isSafeInteger(x.cutoverObservedAt)||x.cutoverObservedAt<0||x.cutoverObservedAt>x.observedAt):x.observationSource!=="INDEPENDENT_PROJECT_AND_EXECUTION_READBACK")||!fresh(x.observedAt,now)||x.sourceSha256!==p.stoppedSourceSha256||x.stateSha256!==p.stoppedStateSha256||!eq(x.reviewedHandlers,p.handlers)||x.allPrincipalsEnumerated!==true||!Array.isArray(x.activeTriggers)||x.activeTriggers.length!==0||x.inflight!==0||x.pendingUnpreserved!==0||x.paused!==true||x.autoResume!==false)return null;
   }
   if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster))return null;
   const finished=io.now();
   if(finished<now||!fresh(started,finished)||!fresh(observed.observedAt,finished)||observed.legacy.some(x=>!fresh(x.observedAt,finished)))return null;
-  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
+  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,...(registry.legacy.some(x=>Object.hasOwn(x,"retirementSeal"))?{legacyTriggerCoverage:"CUTOVER_STOPPED_AND_LIVE_INERT_SOURCE",legacyLiveTriggerEnumerationVerified:registry.legacy.every(x=>!Object.hasOwn(x,"retirementSeal"))}:{}),fresh:true};
  }
  const safe=(g,pre)=>{try{return verify(g,pre);}catch(e){if(e?.v5Deferred)throw e;return null;}};
  return {liveReleaseState:g=>safe(g,false),preactivationState:g=>safe(g,true)};
@@ -4466,6 +4473,18 @@ function testV6WorkspaceLiveReleaseVerifier(S){
  observed.activeWorkspaceWriters=1;ok("preactivation rejects active workspace writer",!v.preactivationState(g));observed.activeWorkspaceWriters=0;
  roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}];ok("preactivation refuses even one local trigger",!v.preactivationState(g));roster=[];
  observed.legacy[0].pendingUnpreserved=1;ok("preactivation also requires legacy drain",!v.preactivationState(g));observed.legacy[0].pendingUnpreserved=0;
+ // Full release accepts the retired path only for the exact inert source,
+ // an owner-pinned cutover, and the explicitly differentiated coverage.
+ const inert=v6WorkspaceProjectSourceDigest(S,{digest},"old1",{scriptId:"old1",files:v6WorkspaceLegacyRetirementFiles()}).sha256,retiredBody={...body,legacy:[{...body.legacy[0],stoppedSourceSha256:inert,retirementSeal:H},body.legacy[1]]},retired={...retiredBody,seal:digest(C(retiredBody))};
+ io.writerRegistry=()=>retired;roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}];observed.registrySeal=retired.seal;observed.activeWorkspaceWriters=1;
+ observed.legacy[0]={...observed.legacy[0],sourceSha256:inert,observationSource:"INDEPENDENT_RETIRED_SOURCE_AND_CUTOVER_READBACK",retiredSourceVerified:true,cutoverSeal:H,cutoverObservedAt:now-86400000,triggerCoverage:"CUTOVER_STOPPED_INERT_SOURCE"};
+ // Fixture clock is made sufficiently large for a historical cutover.
+ now+=86400000;observed.legacy[0].cutoverObservedAt=now-86400000;
+ const vret=check();ok("final release distinguishes historical trigger census and current inert code",vret?.fresh===true&&vret.legacyTriggerCoverage==="CUTOVER_STOPPED_AND_LIVE_INERT_SOURCE"&&vret.legacyLiveTriggerEnumerationVerified===false);
+ observed.legacy[0].cutoverSeal="b".repeat(64);ok("final release denies a different retirement record",!check());observed.legacy[0].cutoverSeal=H;
+ const alteredBody={...retiredBody,legacy:[{...retiredBody.legacy[0],stoppedSourceSha256:H},retiredBody.legacy[1]]},altered={...alteredBody,seal:digest(C(alteredBody))};
+ io.writerRegistry=()=>altered;observed.registrySeal=altered.seal;observed.legacy[0].sourceSha256=H;
+ ok("even a matching observer summary cannot label arbitrary active source retired",!check());
  active=false;ok("revocation blocks",!check()&&!v.preactivationState(g));
  return out;
 }
