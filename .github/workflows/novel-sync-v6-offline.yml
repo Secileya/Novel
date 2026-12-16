@@ -11,7 +11,9 @@ permissions:
   contents: read
 concurrency:
   group: novel-sync-v6-offline-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve the running full CAS/family verification when handoff docs land.
+  # Keep one branch-wide group; new pending work may supersede older pending work.
+  cancel-in-progress: false
 jobs:
   offline:
     if: github.ref == 'refs/heads/development/novel-sync-v6'

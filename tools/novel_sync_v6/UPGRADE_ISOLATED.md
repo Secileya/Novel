@@ -230,3 +230,10 @@ Node 從該exact state內實際author/queue manifest pointers開始，重用 pri
 ### 2026-12-16：三個 author provider 終態共同重算
 
 既有 `--observe-phase-author-history` 在同一封閉author history及四組REST獨立讀回全部成功後，重新讀取固定synthetic Git branch HEAD，再重算 AUTHOR_HISTORY_CREATE/D2G/G2D 三個完整GAS provider terminal observation canonical bodies / SHA256；比對各自已驗證transport component及既有 `W4_TERMINAL_*` receipt seal。`authorProviderTerminalReceiptSubsetMatches` 只在receipt、pointer、index fences及三項receipt皆相符時成立；仍非跨provider原子快照，無完整gate/phase authority。不增加receipt種類、OAuth或寫入能力。49749292804 offline 115 W4 mocks（新增10）成功，family-chain尚待完成；實際雲端驗收仍held。
+
+
+### 2026-12-16：phase-author closing principal與receipt fence
+
+`--observe-phase-author-history` 在既有author/queue closing input pointers後，對每個宣告current principal，以原audited closing snapshot核對新challenge、部署source與trigger、script/user property及legacy control commitments，固定各credential slot；再讀全部indexed predecessor receipts的原始bytes及metadata/ACL/ancestry，兩次私人binding與前次讀回比對，最後原有第四index fence。新增 `authorClosingPrincipalsStable`、`authorClosingReceiptsStable` 與closing evidence seal；unknown RPC不重送，receipt drift使外層全部match claims held。非原子快照、非phase authority、不擴OAuth。10項整合案例已提交，offline成功，family-chain尚待完整讀回。
+
+已直接核對 workflow 原設定 branch-wide concurrency + cancel-in-progress:true，交接提交會取消正在執行的完整CI。本輪改為false，維持同一branch group、10分鐘job限制、contents:read與全部既有測試；不改部署或正式服務。新排隊commit可能取代舊pending，但正在執行的run不主動取消。
