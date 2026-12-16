@@ -497,14 +497,15 @@ function testV6WorkspaceMainGitProvider(S){
 }
 
 function testV6WorkspaceNativeWitness(S){
+ function scenario(literal=false){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},clone=x=>JSON.parse(JSON.stringify(x)),digest=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},hash=b=>digest(JSON.stringify(Array.from(b))),encode=s=>Array.from(s).map(x=>x.charCodeAt(0));
  const binding=k=>({writerId:"writer",rootId:"root",folderId:k,journalFolderId:k+"Journal",scope:"PRIVATE_ISOLATED",approved:true,maxBytes:1000000,allowInitialize:true}),b={native:binding("native"),evidence:binding("evidence"),transfer:binding("transfer")},DOC="application/vnd.google-apps.document",DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
- const spec={path:"小說/測試/正文.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"},raw=encode("original\n"),source={id:"source",version:"7",state:"PRESENT",parentId:"sourceParent",path:spec.path,profile:spec.profile,contentSha256:hash(raw)};
+ const spec=literal?{path:"小說/測試/正文.txt",profile:"DOC_TEXT_V1",mime:"text/plain"}:{path:"小說/測試/正文.md",profile:"DOC_MARKDOWN_V1",mime:"text/markdown"},raw=encode("original\n"),source={id:"source",version:"7",state:"PRESENT",parentId:"sourceParent",path:spec.path,profile:spec.profile,contentSha256:hash(raw)};
  const f={held:true,allowed:true,seq:0,meta:new Map(),docs:new Map(),objects:new Map()};
  const storage=()=>{const heads=new Map(),objects=new Map();return {digest,lock:fn=>fn(),head:k=>heads.has(k)?clone(heads.get(k)):null,setHead:(k,v)=>heads.set(k,clone(v)),put:(scope,v)=>{const k="j"+(++f.seq);objects.set(k,v);return k;},get:k=>objects.get(k)};};
  const ns=storage(),es=storage(),ts=storage(),nj=buildV6NativeJournal(S,ns,b.native),ej=buildV6NativeEvidenceJournal(S,es,b.evidence),tj=buildV6TransferJournal(S,ts,b.transfer);
  const meta=(k,name,mime,version,parent,appProperties={})=>({id:k,name,mime,version,parents:[parent],ownedByMe:true,shared:false,trashed:false,canCopy:true,canDownload:true,appProperties});
- const doc={documentId:"source",revisionId:"r1",title:"original",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"original",textStyle:{link:{url:"https://example.invalid/chapter"}}}},{inlineObjectElement:{inlineObjectId:"i"}},{textRun:{content:"\n"}}]}}]},inlineObjects:{i:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"https://lh3.googleusercontent.com/synthetic"}}}}}}}]};
+ const doc=literal?{documentId:"source",revisionId:"r1",title:"original",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:10,paragraph:{elements:[{startIndex:1,endIndex:10,textRun:{content:"original\n",textStyle:{}}}],paragraphStyle:{namedStyleType:"NORMAL_TEXT"}}}]}}}]}:{documentId:"source",revisionId:"r1",title:"original",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{paragraph:{elements:[{textRun:{content:"original",textStyle:{link:{url:"https://example.invalid/chapter"}}}},{inlineObjectElement:{inlineObjectId:"i"}},{textRun:{content:"\n"}}]}}]},inlineObjects:{i:{inlineObjectProperties:{embeddedObject:{imageProperties:{contentUri:"https://lh3.googleusercontent.com/synthetic"}}}}}}}]};
  f.meta.set("source",meta("source","original",DOC,"7","sourceParent"));f.docs.set("source",doc);
  const io={held:()=>f.held,current:()=>f.allowed,archiveCurrent:()=>f.allowed,checkBinding:()=>f.allowed,meta:k=>f.meta.has(k)?clone(f.meta.get(k)):null,document:k=>clone(f.docs.get(k)),ownerOnly:()=>true,digestText:digest,digestBytes:hash,readDrive:()=>({...source,version:f.meta.get("source").version,bytes:raw}),nativeStorage:ns,evidenceStorage:es,transferStorage:ts,readPrivate:k=>f.objects.has(k)?clone(f.objects.get(k)):null};
  const common={...io,control:()=>({privateApproved:true,unclassifiedPrivateApproved:true,sourceParentId:"sourceParent",revision:1}),reserve:()=>{},allocateId:()=>"obj"+(++f.seq),createPrivate:(j,bytes,target)=>{const m=meta(j.objectId,j.name,j.mime,"1",target.folderId,{novelV6Writer:"writer",novelV6Intent:j.key});f.meta.set(j.objectId,m);f.objects.set(j.objectId,{meta:m,bytes:bytes.slice()});}};
@@ -513,6 +514,20 @@ function testV6WorkspaceNativeWitness(S){
  const eIO={...common,lock:ej.lock,get:ej.get,put:ej.put,encode,image:uri=>{if(uri!=="https://lh3.googleusercontent.com/synthetic")throw Error("unexpected URI");imageReads++;return {mime:"image/png",bytes:imageBytes.slice()};},revisions:()=>({revisions:[{id:"rev1"}]}),revision:()=>({id:"rev1",exportLinks:{[DOCX]:"https://docs.google.com/document/d/source/export?format=docx&revision=rev1"}}),revisionBytes:()=>[80,75,3,4,1,2],auditBinary:(bytes,mime)=>({authority:"PRIVATE_DIAGNOSTIC_ONLY",complete:false,status:"DIAGNOSTIC",sha256:hash(bytes),bytes:bytes.length,mime,crcVerified:true})};
  const ev=(kind,more={})=>createV6NativeEvidence(inspectV6NativeDocument,v6NativeEvidencePlan).step(eIO,b.evidence,{sourceId:"source",sourceVersion:"7",kind,...more});
  const verify=()=>createV6WorkspaceNativeWitness(S,io,b).verify(spec,source);
+ if(literal){
+  ok("literal archive begins with genuine private native copy receipt",createV6NativePreservation(inspectV6NativeDocument).step(nIO,b.native,{sourceId:"source",sourceVersion:"7"}).status==="NATIVE_COPY_STRUCTURE_VERIFIED");
+  ev("STRUCTURE");ev("REVISION_INDEX");ev("REVISION_DOCX",{revisionId:"rev1"});
+  const tr=createV6PrivateTransfer().step(createV6FormatPolicy(),{...common,lock:tj.lock,getJournal:tj.get,putJournal:tj.put,readSource:()=>[80,75,3,4,3,4]},b.transfer,{sourceId:"source",sourceVersion:"7",privateOnly:true,representation:"NATIVE_DOCX"});
+  const witness=verify();ok("literal prewrite archive witness includes listed history and export",tr.status==="PRIVATE_VERIFIED"&&witness.verified&&witness.coverage.renderedImages===0);
+  f.meta.get("source").version="8";
+  const historical=createV6WorkspaceNativeWitness(S,{...io,document:k=>{if(k==="source")throw Error("no live document");return io.document(k);},readDrive:()=>{throw Error("no live export");},meta:k=>{if(k==="source")throw Error("no live metadata");return io.meta(k);}},b),target=encode("changed\n"),patch=v6WorkspacePlainDocPlan(doc,raw,target,spec.profile);
+  const result=historical.verifyArchivedLiteral(spec,source,witness.evidenceSha256,raw,target);
+  ok("literal historical structure is independently projected and exact revision/patch commitment preserved",result.verified&&result.literalProjectionVerified&&result.sourceRevisionId==="r1"&&result.literalPatchSha256===digest(S.canonical(patch.body))&&result.evidenceSha256===witness.evidenceSha256&&result.fullProviderHistoryVerified===false&&result.fresh());
+  ok("same archive cannot authenticate another export or a non-edit",!historical.verifyArchivedLiteral(spec,source,witness.evidenceSha256,encode("foreign\n"),target).verified&&!historical.verifyArchivedLiteral(spec,source,witness.evidenceSha256,raw,raw).verified);
+  f.meta.get("copy").version="2";ok("literal archive drift blocks historical projection witness",!historical.verifyArchivedLiteral(spec,source,witness.evidenceSha256,raw,target).verified);
+  return out;
+ }
+
  ok("no witness without original journal",!verify().verified);
  ok("existing native copy engine produces receipt",createV6NativePreservation(inspectV6NativeDocument).step(nIO,b.native,{sourceId:"source",sourceVersion:"7"}).status==="NATIVE_COPY_STRUCTURE_VERIFIED");
  ok("copy alone insufficient",!verify().verified);
@@ -537,6 +552,8 @@ function testV6WorkspaceNativeWitness(S){
  f.meta.get("source").version="7";
  f.allowed=false;ok("scope revoked",!verify().verified);
  return out;
+ }
+ return scenario().concat(scenario(true));
 }
 
 
