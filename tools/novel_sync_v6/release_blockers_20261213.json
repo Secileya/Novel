@@ -15093,7 +15093,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "371887bae2074075ba36dab8b6fb026853783eb5",
+      "planCurrentBlob": "b9752d9a36cb1f398e39c5af2229f4eacde5b8a1",
       "currentPackage": "P1",
       "firstUnverifiedTask": "B",
       "status": "SUBSTRATE_SELECTED_LOCAL_PROOF_PASSED_PRODUCTION_INTEGRATION_OPEN",
@@ -15493,7 +15493,7 @@
         "formalGatesPassed": 0
       },
       "completionRule": "P1–P7 are outcome/evidence categories, not mandatory serial work order. Preserve seven formal acceptance outcomes, user scope, privacy, versions, Canon, rollback and one final deployment. Reorder implementation using evidence; report concrete verified results and blockers, no fake PASS.",
-      "next": "接合現存 author/provider 與正常、暫停入口的共用可運行同步核心；先驗 native Docs revision-aware 同 ID、RAW 無 CAS 可逆保全路由及真實介面成本。P1 未結案；C/D/E 可按依賴並行。",
+      "next": "B：接通正式/paused同一執行主幹及實際owner/provider，核對最新CI；重用已證native Docs API CAS與匯出格式修正，續驗RAW CAS或可逆保全路徑及排程成本；不重跑A，不以連接器局部驗證冒充W4。C/D/E按依賴並行。",
       "activeWork": "B",
       "dependencyOrder": [
         "A",
@@ -15531,7 +15531,33 @@
         "archiveDriftDetection": "next full verification; not immediate remote archive audit",
         "cloudLatencyMeasured": false,
         "ciRunId": 49872398348,
-        "fullCiPassClaimed": false
+        "fullCiPassClaimed": true,
+        "ciJobs": {
+          "offline": "success",
+          "family-chain": "success"
+        }
+      },
+      "nativeTextCloudProbe": {
+        "sourceCommit": "31796942b488da6f961f3545d1d77be24483c4ce",
+        "commits": [
+          "81217e2b526214a10f3516e3e90b5b18da3cb2b1",
+          "a5682db72573590cccddd8aef04953710425d79f",
+          "8e73fcc37a69e7d97b34920f7100decf5b7cf370",
+          "9149a7867a3342ba45c0bd6913508e42969f34ba",
+          "31796942b488da6f961f3545d1d77be24483c4ce"
+        ],
+        "sameId": true,
+        "staleRevisionHttp": 400,
+        "staleContentUnchanged": true,
+        "verifiedBytes": 77,
+        "blankBytes": 3,
+        "initializedBytes": 30,
+        "focusedTests": 228,
+        "ciRunId": 49922531295,
+        "ciStatus": "pending",
+        "formalW4Passed": false,
+        "rawCasProven": false,
+        "evidence": "本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。"
       }
     }
   }
