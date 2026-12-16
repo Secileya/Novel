@@ -380,7 +380,7 @@ async function runPredeploymentBatch(g,mode,io,limit=128){
  const pin=C(g),current=()=>io.current()===true&&C(g)===pin,results=[];
  let phase=mode==="READ"?"READ_AUTHORIZE":"W4_STEP",last=null,repeat=0,cycle=null;
  const finish=(status)=>({status,phase,attempts:results.length,last,completedW4:phase!=="W4_STEP"&&mode!=="READ",privateReadCycleCompleted:status==="PREDEPLOYMENT_OPERATIONS_COMPLETE"&&mode!=="W4",gatePassed:false,releaseAuthorized:false});
- const blocked=x=>[x.operation,x.detail,x.reason,x.providerStatus,x.childStatus].filter(Boolean).some(v=>/(?:_BUSY|_PAUSE_REQUIRED|_SCOPE_REQUIRED|_SCOPE_REVIEW|_REVIEW_REQUIRED|_DEFERRED|_COOLDOWN|_UNCERTAIN|_FAILED|_HOLD|_HELD|_ERROR|_QUOTA|_DENIED)$/.test(v));
+ const blocked=x=>[x.operation,x.detail,x.reason,x.providerStatus,x.childStatus].filter(Boolean).some(v=>/(?:_BUSY|_REQUIRED|_REVIEW|_DEFERRED|_COOLDOWN|_UNCERTAIN|_FAILED|_HOLD|_HELD|_ERROR|_QUOTA|_DENIED)$/.test(v));
  for(let i=0;i<limit;i++){
   if(!current())return finish("PREDEPLOYMENT_SCOPE_CHANGED");
   const receipt=await io.run(phase,i);
