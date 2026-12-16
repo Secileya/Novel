@@ -2410,7 +2410,7 @@ async function observeW5PublishedGit(scope,io){
  const pin=C(scope),token=io.driveToken(),current=()=>io.current()===true&&C(scope)===pin&&io.driveToken()===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const check=()=>{if(!current())throw Error("OBSERVER_W5_GIT_REVOKED");},get=async path=>{check();const q=await w5PublicGitRead(path,io.gitFetch);check();return q;};
  if(typeof token!=="string"||!token||!current())throw Error("OBSERVER_W5_GIT_SCOPE");
- const headPath="/git/ref/heads/main",head=async()=>{const x=await get(headPath);if(x?.ref!=="refs/heads/main"||x.object?.type!=="commit"||x.object.sha!==p.candidateHead)throw Error("OBSERVER_W5_GIT_HEAD");return x;};
+ const headPath="/git/ref/heads/main",head=async()=>{const x=await get(headPath);if(x?.ref!=="refs/heads/main"||x.object?.type!=="commit"||!G(x.object.sha))throw Error("OBSERVER_W5_GIT_HEAD");return x;};
  const firstHead=await head(),spec={id:d.objectId,parentId:d.folderId,version:d.version,mime:"application/json",bytes:d.bytes,bytesSha256:d.sha256},dio={now:io.now,current,token:io.driveToken,fetch:io.driveFetch};
  const manifest=await observePrivateDriveObject(spec,dio,{kind:"RAW"});
  const exactMeta=m=>m.name==="V6_W5_MANIFEST_"+d.sha256+".json"&&m.appProperties?.novelV6Writer===d.writerId&&m.appProperties?.novelV6Intent===scope.operationSeal;
@@ -2419,6 +2419,18 @@ async function observeW5PublishedGit(scope,io){
  if(JSON.stringify(report)!==raw||report?.schema!==2||report.ref!==p.baselineHead||!H(report.sourceReportSha256)||report.scan?.mode!=="FULL"||!Array.isArray(report.review?.patches)||report.review.patches.length>128||report.review.patches.some(q=>!q||!Array.isArray(q.edits)||!G(q.sha)||typeof q.path!=="string"))throw Error("OBSERVER_W5_GIT_MANIFEST");
  const cache=new Map(),blobs=new Map(),save=async path=>{const r=await get(path);cache.set(path,r);return r;};
  for(const sha of [p.baselineHead,p.candidateHead])await save("/git/commits/"+sha);
+ const observedMainHead=firstHead.object.sha,historical=observedMainHead!==p.candidateHead;
+ // A concurrent family/index publisher or author commit may have advanced
+ // main since the consumed CAS. Read the actual bounded ancestry, then
+ // independently prove the original exact migration; never move main back.
+ let ancestor=observedMainHead;const seenAncestors=new Set();
+ for(let depth=0;ancestor!==p.candidateHead;depth++){
+  if(depth>=32||seenAncestors.has(ancestor))throw Error("OBSERVER_W5_GIT_ANCESTRY");
+  seenAncestors.add(ancestor);
+  const k="/git/commits/"+ancestor,x=cache.has(k)?cache.get(k):await save(k);
+  if(x?.sha!==ancestor||!Array.isArray(x.parents)||x.parents.length!==1||!G(x.parents[0]?.sha))throw Error("OBSERVER_W5_GIT_ANCESTRY");
+  ancestor=x.parents[0].sha;
+ }
  const codec={digest,current,digestBytes:b=>crypto.createHash("sha256").update(Buffer.from(b)).digest("hex"),encode:t=>Array.from(Buffer.from(t,"utf8")),decode:b=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(b)),gitObject:(kind,b)=>crypto.createHash("sha1").update(kind+" "+b.length+"\0").update(Buffer.from(b)).digest("hex")};
  codec.gitBlob=b=>codec.gitObject("blob",b);
  const trees=[];
@@ -2461,10 +2473,10 @@ async function observeW5PublishedGit(scope,io){
  // Use actual immutable provider observations only. A final actual head
  // re-read brackets both shared proofs; cached head is not a freshness grant.
  cache.set(headPath,lastHead);
- const bound={...codec,get:k=>{check();if(!cache.has(k))throw Error("OBSERVER_W5_GIT_SCOPE");return cache.get(k);},readBlob:k=>{check();if(!blobs.has(k))throw Error("OBSERVER_W5_GIT_SCOPE");return blobs.get(k);}};
+ const bound={...codec,settlementHead:observedMainHead,get:k=>{check();if(!cache.has(k))throw Error("OBSERVER_W5_GIT_SCOPE");return cache.get(k);},readBlob:k=>{check();if(!blobs.has(k))throw Error("OBSERVER_W5_GIT_SCOPE");return blobs.get(k);}};
  const exact=w5ProofCore.proof(S,bound,p,scope.operationSeal,report,true),structural=w5ProofCore.inspect(S,bound,p,scope.operationSeal);
- if(exact?.manifestExactVerified!==true||structural?.verified!==true||structural.files!==exact.files||structural.changedDocuments!==exact.changedDocuments||C(await head())!==C(lastHead)||!current())throw Error("OBSERVER_W5_GIT_EXACT_REVIEW");
- const evidence={schema:1,kind:"WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1",scopeSeal:seal,operationSeal:scope.operationSeal,manifestDescriptorSeal:ds,manifestSha256:d.sha256,commit:p.candidateHead,tree:p.candidateTree,originalTree:p.originalTree,rollbackTree:p.rollbackTree,parent:p.baselineHead,files:exact.files,moves:p.moves,referenceEdits:p.referenceEdits,changedDocuments:exact.changedDocuments,providerProofSha256:structural.sha256,exactProofSha256:digest(C(exact)),startedAt:start,observedAt:io.now(),gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+ if(exact?.manifestExactVerified!==true||structural?.verified!==true||structural.files!==exact.files||structural.changedDocuments!==exact.changedDocuments||exact.observedMainHead!==observedMainHead||structural.observedMainHead!==observedMainHead||exact.historical!==historical||structural.historical!==historical||C(await head())!==C(lastHead)||!current())throw Error("OBSERVER_W5_GIT_EXACT_REVIEW");
+ const evidence={schema:1,kind:"WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1",scopeSeal:seal,operationSeal:scope.operationSeal,manifestDescriptorSeal:ds,manifestSha256:d.sha256,commit:p.candidateHead,tree:p.candidateTree,originalTree:p.originalTree,rollbackTree:p.rollbackTree,parent:p.baselineHead,files:exact.files,moves:p.moves,referenceEdits:p.referenceEdits,changedDocuments:exact.changedDocuments,providerProofSha256:structural.sha256,exactProofSha256:digest(C(exact)),observedMainHead,historical,startedAt:start,observedAt:io.now(),gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...evidence,seal:digest(C(evidence))};
 }
 
@@ -2490,7 +2502,7 @@ async function runW5NativeAndReadback(scope,ticket,readback,io){
   try{
    const q=await io.readback(readback,current);
    const {p,d,ds}=validateW5PublishedGitScope(readback),{seal,...body}=q||{};
-   if(current()&&q?.kind==="WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1"&&q.scopeSeal===readback.seal&&q.operationSeal===key&&q.manifestDescriptorSeal===ds&&q.manifestSha256===d.sha256&&q.commit===p.candidateHead&&q.tree===p.candidateTree&&q.originalTree===p.originalTree&&q.rollbackTree===p.rollbackTree&&q.parent===p.baselineHead&&q.gitVerified===true&&q.driveVerified===false&&q.gatePassed===false&&q.releaseAuthorized===false&&seal===digest(C(body)))proof=q;
+   if(current()&&q?.kind==="WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1"&&q.scopeSeal===readback.seal&&q.operationSeal===key&&q.manifestDescriptorSeal===ds&&q.manifestSha256===d.sha256&&q.commit===p.candidateHead&&q.tree===p.candidateTree&&q.originalTree===p.originalTree&&q.rollbackTree===p.rollbackTree&&q.parent===p.baselineHead&&w5HistoricalHeadValid(q,p.candidateHead)&&q.gitVerified===true&&q.driveVerified===false&&q.gatePassed===false&&q.releaseAuthorized===false&&seal===digest(C(body)))proof=q;
   }catch(_){/* unknown or drift: retain the attempt and project latch */}
  }
  if(proof)await io.record("git-readback",proof);
@@ -2499,11 +2511,12 @@ async function runW5NativeAndReadback(scope,ticket,readback,io){
 // The existing native transaction holds a project-wide latch. Only
 // independent Git verification AND an authenticated, exact GAS journal
 // settlement can unlock it. Never send again or claim Drive/W5 passed.
+function w5HistoricalHeadValid(proof,candidate){return !!proof&&typeof proof.observedMainHead==="string"&&/^[a-f0-9]{40}$/.test(proof.observedMainHead)&&proof.historical===(proof.observedMainHead!==candidate);}
 function verifyW5OwnerSettlement(scope,ticket,readback,git,response,challenge,started,finished){
  const key=bindW5DispatchReadback(scope,ticket,readback),{p,d,ds}=validateW5PublishedGitScope(readback),sc=scope.dispatchScope,q=response?.proof,{seal,...b}=q||{}, {seal:gs,...gb}=git||{};
  const receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:p.manifestSha256,commit:p.candidateHead,tree:p.candidateTree,parent:p.baselineHead,rollbackTree:p.rollbackTree};
- if(!git||git.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1"||git.scopeSeal!==readback.seal||git.operationSeal!==key||git.manifestDescriptorSeal!==ds||git.manifestSha256!==d.sha256||git.commit!==receipt.commit||git.tree!==receipt.tree||git.parent!==receipt.parent||git.rollbackTree!==receipt.rollbackTree||git.originalTree!==p.originalTree||git.gitVerified!==true||git.driveVerified!==false||git.gatePassed!==false||git.releaseAuthorized!==false||!sha256(gs)||digest(C(gb))!==gs)return false;
- return !!q&&response.status==="WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED"&&response.gitVerified===true&&response.driveVerified===false&&response.gatePassed===false&&response.releaseAuthorized===false&&q.schema===1&&q.kind==="WORKSPACE_W5_OWNER_SETTLEMENT_V1"&&q.challenge===challenge&&q.operationSeal===key&&q.scopeSeal===sc.seal&&q.ticketSeal===ticket.seal&&q.writerId===sc.writerId&&q.principalSha256===sc.principalSha256&&q.sourceSha256===sc.sourceSha256&&q.pendingSha256===ticket.pendingSha256&&sha256(q.dispatchSeal)&&sha256(q.journalRowSha256)&&C(q.receipt)===C(receipt)&&Number.isSafeInteger(q.observedAt)&&q.observedAt>=started&&q.observedAt<=finished&&finished-started<=240000&&q.gitVerified===true&&q.driveVerified===false&&q.gatePassed===false&&q.releaseAuthorized===false&&sha256(seal)&&digest(C(b))===seal;
+ if(!git||git.kind!=="WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1"||git.scopeSeal!==readback.seal||git.operationSeal!==key||git.manifestDescriptorSeal!==ds||git.manifestSha256!==d.sha256||git.commit!==receipt.commit||git.tree!==receipt.tree||git.parent!==receipt.parent||git.rollbackTree!==receipt.rollbackTree||git.originalTree!==p.originalTree||!w5HistoricalHeadValid(git,p.candidateHead)||git.gitVerified!==true||git.driveVerified!==false||git.gatePassed!==false||git.releaseAuthorized!==false||!sha256(gs)||digest(C(gb))!==gs)return false;
+ return !!q&&response.status==="WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED"&&response.gitVerified===true&&response.driveVerified===false&&response.gatePassed===false&&response.releaseAuthorized===false&&q.schema===1&&q.kind==="WORKSPACE_W5_OWNER_SETTLEMENT_V1"&&q.challenge===challenge&&q.operationSeal===key&&q.scopeSeal===sc.seal&&q.ticketSeal===ticket.seal&&q.writerId===sc.writerId&&q.principalSha256===sc.principalSha256&&q.sourceSha256===sc.sourceSha256&&q.pendingSha256===ticket.pendingSha256&&sha256(q.dispatchSeal)&&sha256(q.journalRowSha256)&&C(q.receipt)===C(receipt)&&w5HistoricalHeadValid(q,p.candidateHead)&&q.observedMainHead===git.observedMainHead&&q.historical===git.historical&&Number.isSafeInteger(q.observedAt)&&q.observedAt>=started&&q.observedAt<=finished&&finished-started<=240000&&q.gitVerified===true&&q.driveVerified===false&&q.gatePassed===false&&q.releaseAuthorized===false&&sha256(seal)&&digest(C(b))===seal;
 }
 function w5SettlementTokenValid(t){return typeof t==="string"&&t.length>0&&!/[\r\n]/.test(t);}
 async function settleW5OwnerProject(scope,ticket,readback,io,home=require("node:os").homedir()){
@@ -2528,14 +2541,14 @@ async function settleW5OwnerProject(scope,ticket,readback,io,home=require("node:
  if(fs.readFileSync(archive,"utf8")!==bytes||!current()||fs.readFileSync(file,"utf8")!==raw)throw Error("OBSERVER_W5_SETTLEMENT_ARCHIVE");
  fs.unlinkSync(file);
  if(process.platform!=="win32"){const fd=fs.openSync(root,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
- return {status:"W5_OWNER_GIT_SETTLED",operationSeal:key,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false,projectInterlockRetained:false};
+ return {status:"W5_OWNER_GIT_SETTLED",operationSeal:key,observedMainHead:git.observedMainHead,historical:git.historical,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false,projectInterlockRetained:false};
 }
 async function w5DispatchReadbackTests(){
  const H=x=>x.repeat(64),G=x=>x.repeat(40),seal=b=>({...b,seal:digest(C(b))});
  const p={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:G("a"),candidateHead:G("b"),originalTree:G("c"),candidateTree:G("d"),rollbackTree:G("c"),manifestSha256:H("e"),moves:1,referenceEdits:0},key=digest(C(p));
  const d=seal({schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:"writer",folderId:"folder",binding:H("a"),grantSeal:H("b"),operationSeal:key,objectId:"object",version:"1",bytes:1,sha256:p.manifestSha256});
  const rb=seal({schema:1,kind:"WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1",ownerApproved:true,plan:p,manifest:d,operationSeal:key}),t={seal:H("c"),operationSeal:key,writerId:d.writerId,grantSeal:d.grantSeal,descriptorSeal:d.seal,manifestSha256:p.manifestSha256,baselineHead:p.baselineHead,candidateHead:p.candidateHead},scope={dispatchScope:{operationSeal:key,ticketSeal:t.seal,writerId:t.writerId}};
- const proof=seal({kind:"WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1",scopeSeal:rb.seal,operationSeal:key,manifestDescriptorSeal:d.seal,manifestSha256:d.sha256,commit:p.candidateHead,tree:p.candidateTree,originalTree:p.originalTree,rollbackTree:p.rollbackTree,parent:p.baselineHead,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false});
+ const proof=seal({kind:"WORKSPACE_OWNER_W5_GIT_READBACK_COMPONENT_V1",scopeSeal:rb.seal,operationSeal:key,manifestDescriptorSeal:d.seal,manifestSha256:d.sha256,commit:p.candidateHead,tree:p.candidateTree,originalTree:p.originalTree,rollbackTree:p.rollbackTree,parent:p.baselineHead,observedMainHead:p.candidateHead,historical:false,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false});
  const checks=[],ok=(n,v)=>{if(!v)throw Error(n);checks.push(n);};
  let sends=0,reads=0,records=[],live=true,mode="UNKNOWN_OR_NOT_SENT",observed=proof;
  const io={current:()=>live,send:async()=>{sends++;return {status:mode,operationSeal:key,ticketSeal:t.seal,writerId:t.writerId,releaseAuthorized:false,gatePassed:false,independentReadbackRequired:true};},readback:async()=>{reads++;if(observed===null)throw Error("offline");return observed;},record:async(k)=>records.push(k)};
@@ -2545,10 +2558,15 @@ async function w5DispatchReadbackTests(){
  let refused=false;try{await runW5NativeAndReadback(scope,{...t,descriptorSeal:H("f")},rb,io);}catch(_){refused=true;}ok("wrong operation descriptor rejected before send",refused&&sends===3);
  live=false;refused=false;try{await runW5NativeAndReadback(scope,t,rb,io);}catch(_){refused=true;}ok("revoked operation rejected before send",refused&&sends===3);
  const sc={...scope.dispatchScope,seal:H("d"),principalSha256:H("e"),sourceSha256:H("f")},ticket={...t,pendingSha256:H("a")},outer={dispatchScope:sc},challenge=H("b"),receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:p.manifestSha256,commit:p.candidateHead,tree:p.candidateTree,parent:p.baselineHead,rollbackTree:p.rollbackTree};
- const q=seal({schema:1,kind:"WORKSPACE_W5_OWNER_SETTLEMENT_V1",challenge,operationSeal:key,scopeSeal:sc.seal,ticketSeal:t.seal,writerId:t.writerId,principalSha256:sc.principalSha256,sourceSha256:sc.sourceSha256,dispatchSeal:H("c"),pendingSha256:ticket.pendingSha256,journalRowSha256:H("d"),receipt,observedAt:1100,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false}),result2={status:"WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED",gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false,proof:q},verify=(r=result2,g=proof)=>verifyW5OwnerSettlement(outer,ticket,rb,g,r,challenge,1000,1200);
+ const q=seal({schema:1,kind:"WORKSPACE_W5_OWNER_SETTLEMENT_V1",challenge,operationSeal:key,scopeSeal:sc.seal,ticketSeal:t.seal,writerId:t.writerId,principalSha256:sc.principalSha256,sourceSha256:sc.sourceSha256,dispatchSeal:H("c"),pendingSha256:ticket.pendingSha256,journalRowSha256:H("d"),receipt,observedMainHead:p.candidateHead,historical:false,observedAt:1100,gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false}),result2={status:"WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED",gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false,proof:q},verify=(r=result2,g=proof)=>verifyW5OwnerSettlement(outer,ticket,rb,g,r,challenge,1000,1200);
  ok("latch settlement requires exact independent Git and authenticated GAS receipt",verify());
  ok("settlement accepts normal bearer characters and refuses actual header line breaks",["normal-token","refresh_123","ya29.A0rNnR"].every(w5SettlementTokenValid)&&["",null,"bad\rvalue","bad\nvalue"].every(t=>!w5SettlementTokenValid(t)));
  ok("provider response or absent GAS journal cannot unlock",!verify({...result2,proof:null})&&!verify(result2,null));
+ const resign=(x,fields)=>{const {seal:old,...body}=x;return seal({...body,...fields});};
+ const later={observedMainHead:G("f"),historical:true},historicGit=resign(proof,later),historicGas={...result2,proof:resign(q,later)};
+ ok("matching historical main proof permits exact journal settlement without claiming current tree",verify(historicGas,historicGit));
+ ok("main advanced between independent and GAS readbacks must be retried without resending",!verify(historicGas,proof)&&!verify(result2,historicGit));
+ ok("historical flag cannot misrepresent observed head",!verify({...result2,proof:resign(q,{...later,historical:false})},resign(proof,{...later,historical:false})));
  ok("altered receipt, challenge or independent tree cannot unlock",!verify({...result2,proof:{...q,challenge:H("f")}})&&!verify(result2,{...proof,tree:G("f")}));
 
  return checks;
