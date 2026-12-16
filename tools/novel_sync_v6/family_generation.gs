@@ -333,6 +333,20 @@ function runV6WorkspaceActiveFamilyStep(S,io){
  const body={schema:1,kind:"WORKSPACE_ACTIVE_FAMILY_TARGET_V1",head,familyTree:f.sha,indexBlob:i.sha,generation:plan.generation,rootId:io.rootId,writerId:io.writerId},target={...body,seal:io.digest(S.canonical(body))};
  return runV6WorkspaceFamilyGenerationStep(S,{...io,tree:h=>h===head?tree:null},target);
 }
+// Use the existing one-file transaction repeatedly, only while the same
+// runtime release lease and budget remain current. Never retry a held or
+// ambiguous placement, or reserve another file after the budget refuses.
+function runV6WorkspaceActiveFamilyBatch(S,io,reserve,maxSteps=8){
+ const out=(r,n)=>({...r,familyBatchSteps:n});
+ let result={status:"WORKSPACE_FAMILY_DEFERRED",overall:"PARTIAL",sourceWrites:0,releaseAuthorized:false,fullMergeVerified:false,destinationVerified:false},n=0;
+ if(!Number.isSafeInteger(maxSteps)||maxSteps<1||maxSteps>8)return out(result,n);
+ while(n<maxSteps&&io.current()===true){
+  try{if(reserve()!==true)return out(result,n);}catch(e){if(e?.v5Deferred)return out({...result,retryAt:Number(e.retryAt)||0},n);throw e;}
+  result=runV6WorkspaceActiveFamilyStep(S,io);n++;
+  if(!["WORKSPACE_FAMILY_PLAN_RECORDED","WORKSPACE_FAMILY_FILE_RECORDED"].includes(result.status))break;
+ }
+ return out(result,n);
+}
 function novelV6WorkspaceActiveFamilyGenerationStep_(cfg,budget,runtime){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),codec=v6FamilyGasCodec04(),digest=s=>codec.sha256(codec.encode(s)),C=S.canonical,out=status=>({status,overall:"PARTIAL",sourceWrites:0,releaseAuthorized:false,destinationVerified:false,fullMergeVerified:false});
  if(!budget||novelV5ActiveBudget_!==budget||!v6WorkspaceActiveFamilyConfig(S,digest,cfg,runtime,writer))return out("WORKSPACE_FAMILY_ACTIVE_SCOPE_REQUIRED");
@@ -350,7 +364,11 @@ function novelV6WorkspaceActiveFamilyGenerationStep_(cfg,budget,runtime){
   return createV6DrivePlacementIO(service,binding,{read:path=>journal.isHeld()&&current()&&byPath.get(path)||null},journal,budget,{gitBlob:codec.gitBlob,currentGitBlob:path=>current()&&guard()?rows.get(path)?.sha||null:null});
  };
  const recordWitness=w=>{if(!journal.isHeld()||!current())throw Error("WORKSPACE_FAMILY_WITNESS");const k="NOVEL_V6_WORKSPACE_FAMILY_LATEST",v=JSON.stringify(w);p.setProperty(k,v);if(p.getProperty(k)!==v)throw Error("WORKSPACE_FAMILY_WITNESS_READBACK");};
- try{return runV6WorkspaceActiveFamilyStep(S,{current,phaseApproved:current,head,tree,codec,digest,writerId:writer,rootId:root.writeRootId,readBytes:nsGitBytes_,maxBytes,journal,adapter,quota:()=>budget.call("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota,margin:128*1024*1024,now:()=>Date.now(),recordWitness});}
+ // The Git tree is immutable by commit; re-read main before every step
+ // and mutation, but do not download the identical full tree eight times.
+ let treeHead=null,treeValue=null;
+ const cachedTree=h=>{if(!current())throw Error("WORKSPACE_FAMILY_SOURCE_SCOPE");if(h!==treeHead){treeValue=tree(h);treeHead=h;}return treeValue;};
+ try{return runV6WorkspaceActiveFamilyBatch(S,{current,phaseApproved:current,head,tree:cachedTree,codec,digest,writerId:writer,rootId:root.writeRootId,readBytes:nsGitBytes_,maxBytes,journal,adapter,quota:()=>budget.call("drive",()=>Drive.About.get({fields:"storageQuota"})).storageQuota,margin:128*1024*1024,now:()=>Date.now(),recordWitness},()=>{budget.reserve({fetch:40,drive:32,blob:12},15000);return true;});}
  catch(e){return { ...out(e?.v5Deferred?"WORKSPACE_FAMILY_DEFERRED":"WORKSPACE_FAMILY_REVIEW"),retryAt:Number(e?.retryAt)||0};}
 }
 function testV6WorkspaceFamilyDerivedStep(S){
@@ -373,5 +391,14 @@ function testV6WorkspaceFamilyDerivedStep(S){
  const treeRows=tree.tree;treeRows[0].type="tree";treeRows[1].type="blob";const activeIO={...io,digest,writerId:"writer",rootId:"novels"};head=J;witness=null;const live=runV6WorkspaceActiveFamilyStep(S,activeIO);ok("active generation reuses W6 journal at a new main head with unchanged family tree and index",live.destinationVerified&&witness.head===J&&witness.generation===generation&&writes===4&&!live.releaseAuthorized);
  approved=false;ok("active family refuses missing release lease",runV6WorkspaceActiveFamilyStep(S,activeIO).status==="WORKSPACE_FAMILY_PHASE_REQUIRED");approved=true;
  treeRows[1].sha=G;ok("changed family index cannot reuse old plan",runV6WorkspaceActiveFamilyStep(S,activeIO).status==="WORKSPACE_FAMILY_PLAN_REVIEW");treeRows[1].sha=J;
+ receipts=files.map(()=>null);writes=0;witness=null;let reserves=0;
+ const batch=()=>runV6WorkspaceActiveFamilyBatch(S,activeIO,()=>++reserves<=3);
+ const partial=batch();ok("bounded batch makes three real file transactions before budget refusal",partial.familyBatchSteps===3&&writes===3&&!witness);
+ reserves=0;const done=batch();ok("next batch resumes exact receipts and verifies navigation last",done.destinationVerified&&done.familyBatchSteps===2&&writes===4&&witness.files===4);
+ receipts=files.map(()=>null);writes=0;verified=false;reserves=0;
+ const held=runV6WorkspaceActiveFamilyBatch(S,activeIO,()=>{reserves++;return true;});
+ ok("batch stops immediately at ambiguous navigation review",held.status==="WORKSPACE_FAMILY_PRE_NAVIGATION_REVIEW"&&held.familyBatchSteps===4&&writes===3&&reserves===4);
+ verified=true;active=false;reserves=0;
+ ok("revoked batch neither reserves nor dispatches",runV6WorkspaceActiveFamilyBatch(S,activeIO,()=>{reserves++;return true;}).familyBatchSteps===0&&reserves===0&&writes===3);
  return out;
 }
