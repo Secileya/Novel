@@ -249,3 +249,12 @@ Node 從該exact state內實際author/queue manifest pointers開始，重用 pri
 CI 49755378572實際small real Git完整132/84 checks通過，含完整phase-author；不是full production-tree或live。`--locate-legacy-index-tasks` 原batch大小128維持，現逐筆寫 `LOCATOR_####_ROW_###.json`（exclusive/fsync），保留可審核prefix並以原 `LOCATOR_####.json` 完成batch；重啟只讀未完成source。已明確read-only provider stop輸出sealed負面結果（checkpointStable:false/batchPlan:null），不新增source hold，只有持久讀回後正常結束本次read-only latch；其他未知/竄改仍保持安全interlock。下次用新private output路徑及同一journal目錄，重新核對checkpoint再續跑。
 
 新 `--locate-legacy-raw-witnesses PRIVATE_SCOPE_JSON PRIVATE_RESULT_JSON --owner-confirms-read-only-legacy-capture-witness`：scope kind `WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_SCOPE_V1`，schema=1、ownerApproved=true、registry、anchor（空observations）、capturePlan（現有完整owner-approved RAW capture plan）、captureHead（實際immutable {id,sha256}），canonical seal。使用anchor.driveSlot原Drive唯讀token；從固定capture head驗證manifest+16 shards及舊checkpoint前後一致，產生 `WORKSPACE_OWNER_LEGACY_CAPTURE_WITNESS_REVIEW_V1`，可直接作既有 `--observe-legacy-batches` 輸入。不得手造capture head或把固定head當live pointer；未讀original/backup bytes，後續runner才做實際獨立readback，歷史/原生/retained證據及live gate保持held。所有scope/result均留私人目錄，不提交真實Drive ID/憑證。新增20項legacy案例待完整CI；13+8焦點mock通過。
+
+
+2026-12-16 retained revision witness 自動定位（僅工程驗收、作者現在不安裝）：
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --locate-legacy-retained-witnesses PRIVATE_CAPTURE_REVIEW_JSON PRIVATE_RETAINED_REVIEW_JSON --owner-confirms-read-only-legacy-retained-witness 0
+```
+
+使用上一個已密封且完整的私有capture witness review、同一anchor Drive唯讀token；ordinal從0開始，每批最多8個RAW來源，依plannedBatches分批，新exclusive private output每次不同。定位時獨立讀RAW backup bytes驗SHA256，MD5只用來篩選實際keepForever revision ID/MIME/size；核對前後checkpoint及metadata、ACL/ancestry。不下載原始revision內容、不變更retention、不新建grant。checkpointStable且batchPlan非null才供現有 `--observe-legacy-batches` 用各自私人journal獨立驗證歷史原件及備份完整bytes；候選本身非歷史保全。明確provider stop輸出negative receipt且無可用plan，重新執行同一ordinal；未知錯誤fail-closed。已完成ordinal結果保留，不具逐row retained resume；其他歷史版本及native歷史仍held。所有private scope/result/ID/credential留私人，不提交。
