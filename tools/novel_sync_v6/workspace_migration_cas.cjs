@@ -439,7 +439,7 @@ async function testLocalMigrationCAS(repo,report){
   fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
   // End-to-end async owner REST -> actual dispatch core -> real local
   // receive-pack. Independent disposable receiver; never GitHub network.
-  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
+  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock,observeW5PublishedGit}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
   const executableFiles=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(n=>({name:"Code"+n,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+n+" of 3. Do not edit. */\n// fixture"}))],identityProof=identity(executableFiles),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:g.writerId,deploymentId:"fixtureDeployment",versionNumber:3,codeSha256:identityProof.codeSha256,fileSetSha256:identityProof.fileSetSha256,allowed:["STATUS"]});
   let asyncPushes=0,asyncPosts=0,asyncChecks=0;
   const aok=(n,v)=>{ok(n,v);asyncChecks++;},afail=async f=>{try{await f();return false;}catch(_){return true;}};
@@ -497,6 +497,42 @@ async function testLocalMigrationCAS(repo,report){
    f=fixture("lost-push");r=await f.execute();aok("lost actual Git response stays pending; independent exact receiver tree retained",r.status==="UNKNOWN_OR_NOT_SENT"&&f.posts()===2&&f.sends()===1&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&await afail(f.execute));
    f=fixture("concurrent");const both=await Promise.allSettled([f.execute(),f.execute()]);aok("two async callers sharing canonical native journal send only once",both.filter(x=>x.status==="fulfilled").length===1&&f.posts()===2&&f.sends()===1&&rhead()===cp.candidateHead);
    aok("verified disposable capsule remains alive throughout asynchronous execution",fs.existsSync(ctx.work)&&ctx.current());
+   // Independently inspect the actual published candidate on the isolated
+   // receiver, through the owner-side REST reader and private manifest
+   // transport, not through the sender or its local success journal.
+   let mode="",reads=0,blobReads=0,headReads=0,driveReads=0,manifestMetaReads=0;
+   const oscope=seal({schema:1,kind:"WORKSPACE_OWNER_W5_GIT_READBACK_SCOPE_V1",ownerApproved:true,operationSeal:ck,plan:cp,manifest:descriptor});
+   const owner={ownedByMe:true,shared:false,trashed:false},folderMime="application/vnd.google-apps.folder";
+   const oio={now:()=>1000,current:()=>ctx.current(),driveToken:()=>"fixture-private",driveFetch:async(u,o)=>{
+    driveReads++;const url=new URL(u),[,,,,k,sub]=url.pathname.split("/");
+    if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer fixture-private"||!["root","private","manifest"].includes(k))throw Error("independent fixture Drive");
+    if(url.searchParams.get("alt")==="media")return new Response(mode==="manifest-bytes"?Buffer.alloc(manifest.length):manifest,{status:200});
+    let b=sub==="permissions"?{permissions:[{type:"user",role:"owner"}]}:k==="root"?{id:"driveRoot",name:"root",mimeType:folderMime,version:"1",...owner}:k==="private"?{id:k,name:k,mimeType:folderMime,version:"1",parents:["driveRoot"],...owner}:{
+     id:k,name:"V6_W5_MANIFEST_"+cp.manifestSha256+".json",mimeType:"application/json",version:mode==="manifest-drift"&&++manifestMetaReads>2?"2":"1",size:String(manifest.length),parents:["private"],capabilities:{canDownload:true},appProperties:{novelV6Writer:ag.writerId,novelV6Intent:ck},...owner};
+    return new Response(JSON.stringify(b),{status:200});
+   },gitFetch:async(u,o)=>{
+    reads++;const url=new URL(u),prefix="/repos/Secileya/Novel",q=url.pathname.slice(prefix.length)+url.search;
+    if(url.origin!=="https://api.github.com"||!url.pathname.startsWith(prefix+"/")||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization)throw Error("independent fixture Git");
+    let b;
+    if(q==="/git/ref/heads/main"){headReads++;b={ref,object:{type:"commit",sha:mode==="head-drift"&&headReads>1?race:rhead()}};}
+    else if(q.startsWith("/git/blobs/")){
+     blobReads++;const sha=q.slice(11),bits=git(receiver,["cat-file","blob",sha]).stdout;
+     b={sha,size:bits.length,encoding:"base64",content:(mode==="blob-bytes"?Buffer.alloc(bits.length):bits).toString("base64")};
+    }else{
+     b=get(q,receiver);
+     if(q.startsWith("/git/trees/")&&q.includes(cp.candidateTree)){
+      if(mode==="truncated")b={...b,truncated:true};
+      if(mode==="tree-omit")b={...b,tree:b.tree.filter((x,i)=>i!==b.tree.findIndex(t=>t.type==="blob"))};
+      if(mode==="tree-substitute"){const i=b.tree.findIndex(x=>x.type==="blob");b={...b,tree:b.tree.map((x,j)=>i===j?{...x,sha:"f".repeat(40)}:x)};}
+     }
+    }
+    return new Response(JSON.stringify(b),{status:200});
+   }};
+   const readback=()=>{reads=blobReads=headReads=driveReads=manifestMetaReads=0;return observeW5PublishedGit(oscope,oio);};
+   const verified=await readback();aok("independent W5 actual receiver complete tree OIDs and exact approved manifest bytes verified",verified.gitVerified===true&&verified.driveVerified===false&&verified.gatePassed===false&&verified.files===report.files&&verified.moves===cp.moves&&verified.referenceEdits===cp.referenceEdits&&headReads===3&&blobReads>0&&driveReads>0);
+   for(const m of ["head-drift","manifest-bytes","manifest-drift","truncated","tree-omit","tree-substitute","blob-bytes"]){mode=m;aok("independent published Git proof rejects "+m,await afail(readback));}
+   mode="";const {seal:unused,...bad}=oscope;aok("wrong operation scope denied before provider reads",await afail(()=>observeW5PublishedGit(seal({...bad,operationSeal:"a".repeat(64)}),oio)));
+   aok("independent evidence reader does not mutate receiver",rhead()===cp.candidateHead&&rtree()===cp.candidateTree);
    return ctx.root;
   },true);
   aok("async verified capsule clone removed only after settlement",!fs.existsSync(asyncResult));
