@@ -1414,27 +1414,36 @@ function v6WorkspacePreactivationGates(phase){
  if(phase==="PRODUCTION_READING")return ["W4_ISOLATED_CLOUD","W5_MIGRATION_READBACK"];
  return null;
 }
+// Shared pure checks for the installed GAS reader and the owner-side
+// independent REST reader. Receipt identity is NOT gate evidence.
+function v6WorkspaceReleaseReceiptIndexValid(S,digest,index,g,folderId,phase=null){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),gates=v6WorkspaceReleaseGates(),{seal,...body}=index||{};
+ if(!g||!id(g.writerId)||!id(g.workspaceRootId)||!id(folderId)||![g.binding,g.policyPin,g.scopeSeal,g.sourceSha256].every(H)||!index||index.schema!==1||index.mode!=="WORKSPACE_RELEASE_RECEIPT_INDEX_V1"||index.ownerApproved!==true||index.writerId!==g.writerId||index.folderId!==folderId||index.binding!==g.binding||index.policyPin!==g.policyPin||index.scopeSeal!==g.scopeSeal||index.sourceSha256!==g.sourceSha256||index.workspaceRootId!==g.workspaceRootId||!H(seal)||seal!==digest(C(body))||!index.entries||typeof index.entries!=="object"||Array.isArray(index.entries))return false;
+ const required=phase===null?gates:v6WorkspacePreactivationGates(phase),indexed=Object.keys(index.entries),entries=Object.values(index.entries);
+ return !!required&&!indexed.some(k=>!gates.includes(k))&&!required.some(k=>!indexed.includes(k))&&(phase!==null||C(indexed.slice().sort())===C(gates.slice().sort()))&&!entries.some(x=>!id(x?.objectId)||!ver(x.version)||!H(x.sha256)||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>1024*1024)&&new Set(entries.map(x=>x.objectId)).size===indexed.length&&new Set(entries.map(x=>x.sha256)).size===indexed.length;
+}
+function v6WorkspaceReleaseReceiptMetaValid(S,m,p,gate,writerId,folderId){
+ return !!p&&m?.id===p.objectId&&m.version===p.version&&m.name==="V6_RELEASE_"+gate+"_"+p.sha256&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&S.canonical(m.parents)===S.canonical([folderId])&&m.appProperties?.novelV6Writer===writerId&&m.appProperties?.novelV6ReleaseReceipt===p.sha256;
+}
+function v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ return !!g&&!!receipt&&receipt.schema===1&&receipt.kind==="WORKSPACE_RELEASE_GATE_RECEIPT_V1"&&receipt.gate===gate&&receipt.writerId===g.writerId&&receipt.sourceSha256===g.sourceSha256&&receipt.binding===g.binding&&receipt.policyPin===g.policyPin&&receipt.scopeSeal===g.scopeSeal&&receipt.workspaceRootId===g.workspaceRootId&&H(receipt.observationSha256)&&Array.isArray(receipt.artifacts)&&receipt.artifacts.length>0&&receipt.artifacts.length<=128&&!receipt.artifacts.some(z=>!z||!H(z.sha256)||typeof z.kind!=="string"||!/^[A-Z][A-Z0-9_]{0,79}$/.test(z.kind))&&new Set(receipt.artifacts.map(z=>z.kind)).size===receipt.artifacts.length;
+}
 function createV6WorkspaceReleaseEvidenceReader(S,io,b){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),gates=v6WorkspaceReleaseGates();
  const guard=()=>io.held()===true&&io.current()===true&&b?.scope==="PRIVATE_ISOLATED"&&b.approved===true&&id(b.writerId)&&id(b.folderId)&&id(b.rootId)&&id(b.journalFolderId)&&new Set([b.rootId,b.folderId,b.journalFolderId]).size===3;
  const current=()=>guard()&&io.checkBinding(b)===true&&io.checkBinding({...b,folderId:b.journalFolderId})===true;
  function read(gate,digest,g,batchIndex=null,phase=null){
   if(!(batchIndex?guard():current())||!gates.includes(gate)||!H(digest)||g?.writerId!==b.writerId||!H(g.sourceSha256)||!H(g.binding)||!H(g.policyPin)||!H(g.scopeSeal))return false;
-  const index=io.index(),seal=index?.seal,{seal:ignored,...body}=index||{};
-  if(batchIndex&&C(index)!==batchIndex)return false;
-  if(!index||index.schema!==1||index.mode!=="WORKSPACE_RELEASE_RECEIPT_INDEX_V1"||index.ownerApproved!==true||index.writerId!==g.writerId||index.folderId!==b.folderId||index.binding!==g.binding||index.policyPin!==g.policyPin||index.scopeSeal!==g.scopeSeal||index.sourceSha256!==g.sourceSha256||index.workspaceRootId!==g.workspaceRootId||!H(seal)||seal!==io.digest(C(body))||!index.entries)return false;
-  const required=phase===null?gates:v6WorkspacePreactivationGates(phase),indexed=Object.keys(index.entries);
-  if(!required||indexed.some(k=>!gates.includes(k))||required.some(k=>!indexed.includes(k))||phase===null&&!eq(indexed.sort(),gates.slice().sort()))return false;
-  const entries=Object.values(index.entries);
-  if(entries.some(x=>!id(x?.objectId)||!ver(x.version)||!H(x.sha256)||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>1024*1024)||new Set(entries.map(x=>x.objectId)).size!==indexed.length||new Set(entries.map(x=>x.sha256)).size!==indexed.length)return false;
-  const p=index.entries[gate];if(p.sha256!==digest)return false;
-  const name="V6_RELEASE_"+gate+"_"+digest,exact=m=>m?.id===p.objectId&&m.version===p.version&&m.name===name&&m.mime==="application/json"&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&eq(m.parents,[b.folderId])&&m.appProperties?.novelV6Writer===b.writerId&&m.appProperties?.novelV6ReleaseReceipt===digest;
+  const index=io.index();
+  if(batchIndex&&C(index)!==batchIndex||!v6WorkspaceReleaseReceiptIndexValid(S,io.digest,index,g,b.folderId,phase))return false;
+  const p=index.entries[gate];if(p?.sha256!==digest)return false;
+  const exact=m=>v6WorkspaceReleaseReceiptMetaValid(S,m,p,gate,b.writerId,b.folderId);
   if(!exact(io.meta(p.objectId))||io.ownerOnly(p.objectId)!==true)return false;
   const x=io.readPrivate(p.objectId,b);
   if(!x||!exact(x.meta)||!Array.isArray(x.bytes)||x.bytes.length!==p.bytes||io.digestBytes(x.bytes)!==digest)return false;
   const receipt=JSON.parse(v6StrictUtf8(x.bytes));
-  if(receipt.schema!==1||receipt.kind!=="WORKSPACE_RELEASE_GATE_RECEIPT_V1"||receipt.gate!==gate||receipt.writerId!==g.writerId||receipt.sourceSha256!==g.sourceSha256||receipt.binding!==g.binding||receipt.policyPin!==g.policyPin||receipt.scopeSeal!==g.scopeSeal||receipt.workspaceRootId!==g.workspaceRootId||!H(receipt.observationSha256)||!Array.isArray(receipt.artifacts)||!receipt.artifacts.length||receipt.artifacts.length>128)return false;
-  if(receipt.artifacts.some(z=>!z||!H(z.sha256)||typeof z.kind!=="string"||!/^[A-Z][A-Z0-9_]{0,79}$/.test(z.kind))||new Set(receipt.artifacts.map(z=>z.kind)).size!==receipt.artifacts.length)return false;
+  if(!v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g))return false;
   const v=io.inspectGate?.(gate,receipt,g);
   return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&(batchIndex?guard():current())&&eq(io.index(),index)&&exact(io.meta(p.objectId))&&io.ownerOnly(p.objectId)===true;
  }
