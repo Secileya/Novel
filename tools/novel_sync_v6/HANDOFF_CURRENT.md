@@ -9,6 +9,15 @@
 
 私人清冊 50筆只是定位起點，不是永久白名單或公開授權。全 Drive 搜尋必含根目錄及完整分頁；新工作區不取消舊來源盤點。共用規則、家庭01全文合併、閱讀可用性、版本/衝突/原件/隱私及真正雲端驗收保持。GitHub 為公開，未批准的範圍不發布。正常已核准範圍可持續同步，不應每章人工授權；新作品在批准邊界內自動發現，不擅自擴張。
 
+
+### 最新實作證據（接續B，非正式部署）
+
+本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。
+
+B：接通正式/paused同一執行主幹及實際owner/provider，核對最新CI；重用已證native Docs API CAS與匯出格式修正，續驗RAW CAS或可逆保全路徑及排程成本；不重跑A，不以連接器局部驗證冒充W4。C/D/E按依賴並行。
+
+main CURRENT blob: `b9752d9a36cb1f398e39c5af2229f4eacde5b8a1`
+
 ## 現行控制台（獨立審查修訂，唯一有效停點）
 
 作者已批准執行。以 main CURRENT 現行 A–G 依賴圖為準，P1–P7 為交付需求及驗收分類，不是固定串行施工門檻。
@@ -19,7 +28,7 @@
 - 正式 coordinator 已實質減法（a803eb60）：每日已啟用路徑同一 invocation 內，在精確 grant/acceptance/control/receipt、鎖及原始查驗起點 60 秒範圍重用已核驗七份歷史收據，live writer/source、授權及操作 CAS 不緩存；preactivation/standalone 仍完整驗證。遠端收據自身漂移於下一次完整查驗發現，非即時稽核。實際建置碼定向 181 項通過；五次全收據 reader 呼叫降至一次的 spy 證據，非雲端延遲測量。最新 CI 49872398348 尚未取得完整通過證據。
 - 下一實作：接合現存 author/provider 與正常、暫停入口的共用可運行同步核心；先驗 native Docs revision-aware 同 ID 及 RAW 無 CAS 可逆保全路由，量測實際介面成本。不重跑 A，不把模擬冒充正式驗收。P1 未結案，C/D/E 可按依賴並行。
 
-V3、正式小說及 Drive 資料、部署、權限、七項正式閘門均未變更。CURRENT blob 371887bae2074075ba36dab8b6fb026853783eb5。
+V3、正式小說及 Drive 資料、部署、權限、七項正式閘門均未變更。CURRENT blob b9752d9a36cb1f398e39c5af2229f4eacde5b8a1。
 
 ## 歷史施工紀錄（下列所有舊「唯一下一動作」均已失去指揮效力）
 
