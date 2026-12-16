@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "W4 closing history pointer / final index fence; complete phase-author E2E and final live Docs/provider observations",
-    "next": "作者要求補真正阻塞並繼續，完整目標及七閘門不降，暫不安裝中間版。優先C1/C8正式執行控制鏈：現行公開novelV6RuntimeTick仍拒絕unified mode，內部novelV6UnifiedWorkspaceRuntimeStep_(observer)已有七lane與24phase；不得以自報布林、過期本地收據或空observer解除。先把現有owner獨立證據/全principal及實際provider讀回接成可執行authority與排程所需observer，核對實際GAS/Node邊界、憑證與時效，不能要求長期手動逐tick；無需外部付費服務或新權限，若真實環境不支援再明確評估架構。新52561ac2拆分同一七gate verifier的zero-writer preparatory check與active writer author check（七項exact keys），v6StageUnifiedRuntimeClock/內部GAS adapter保持cfg disabled，要求獨立preactivation/legacy stop+drain/全七gate、同一release seal及paused roster，持久CREATE_RESERVED後最多一次create，精確readback CLOCK_OBSERVED，未知absent不重送，產出唯一trigger ID與proposed roster，不啟用。8c6fe138新增v6BindUnifiedRuntimeClock/內部GAS adapter，由exact stage自動綁定新roster seal，失聯讀回、仍disabled，獨立active roster及七gate重新驗證，成功UNIFIED_CLOCK_BOUND_DISABLED仍runtimeObserverVerified=false/releaseAuthorized=false。實際blob runtime 8bd92bd61fe1f74533dee9063882a15a03b35895、preview c954b09159a98b4c10764479721049c825d54371，語法解析及V8執行原函式28/28（共享transition/author validator、嚴格canonical stub、非密碼學digest、模擬trigger與authority），新增28整合回歸已接testV6PauseRuntime，最新CI49764968603 pending。前次616df6f2 / CI49762854321 offline153302288901 success，實際OWNER_REST log legacyRawRevisionChecks94（先前67+15+6+6）、W4 artifact115、修復及原生archive回歸均通過；family-chain153302288223 in_progress。先查最新同源CI修復真實failure；此前19a0f759/49757930914完整雙success，49759708914 offline曾fail而family success（132/84 async、277/138/8、exact rollback、0 production writes）。並行完成C2全域provider/24phase及衝突中斷/閱讀/folder、C3/C5舊資料與可取得版本/原件保全（native archive已讀回候選，仍需跨頁自動聚合/配額續跑、actual preservation partial journal及實際live capture head/principal/pointer/pause/drain/pending）、C4重負荷75–270分鐘miss/公平追趕、C6實際Drive/Git遷移與遠端CAS、C7家庭canonical及兩AI、C8一次paused部署/驗收/切換。以既定契約收束：不追求Google API未提供的歷史版本/原始附件或歷史缺鏈數歸零；先保留原始ID、所有可取得歷史及可操作例外，不能靜默遺漏或造成新增資料損失，未確認安全仍hold，不能把無法取得當作已完整驗證。不可為此新增無關驗收層或放寬gate。新clock兩內部adapter僅源碼未部署，未實際建trigger、未更改roster/正式cfg、未寫資料、未擴OAuth、不開W5 owner endpoint；正式runtime observer/activation commit及安全公開接線仍未完成，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。"
+    "next": "作者要求補真正阻塞並繼續，完整目標及七閘門不降，暫不安裝中間版。最新完整雙success已更新至40dc4a7e / CI49765243833（offline153310945578 legacyRawRevision94、W4 artifacts115、前輪clock stage/bind28整合過；family153310945974實際log固定main e02ddf9a、132/84 async、277 moves/138 refs/8 docs、originalTree=rollbackTree=c356ecf8990174cdfe3b596f72e178eb99b29517、0 production writes、driveVerified=false）；616df6f2/49762854321亦完整雙success，native archive與retained前輪實證。新f6ddd4df/890552a1/cf6264dd建立installed GAS runtime observer transport橋：本專案真實effective principal/trigger/properties probe使用已持有ScriptLock（非重複取鎖），依既有closed principal roster精確限定project IDs與獨立唯讀token，實際REST project/source/deployments/process讀回重用既有provider；禁止foreign principal、token/scope/claim drift；W5/W6/release authority及runtime/stage/bind入口接受factory，outer claim+held於每次read生效；stage CLOCK_OBSERVED只可依exact原paused roster及cfg推導相同principal清單的新clock registry seal。未擴OAuth、未儲存token、未公開runtime tick；其他principal、preservation及七gate實體artifact inspector仍需真正的獨立adapter，缺失必hold，不自填verified。實際Google官方限制：getProjectTriggers只見current project/current user；scripts.run要求同standard Cloud project、已部署API executable及合適OAuth、不能service account替代；現行legacy observer要求zero versioned deployments/entrypoints與fresh legacy principal proof，因此不能以runtime local listing或無deployment REST冒充每位舊principal。優先收束此真正架構依賴：核對可取得的既有owner/legacy principal執行及唯讀權限，完成真實gate/preservation adapters和可持續的自動observer；若無法同時滿足fresh legacy principal與zero deployment，評估有完整source backup、明確不可自動resume與獨立持續驗證的受控retirement方案，任何改legacy source、部署/授權或安全契約的實質改變先保留候選供owner最終核定，不降低現行gate或以每tick人工執行冒充自動化。官方https://developers.google.com/apps-script/reference/script/script-app#getprojecttriggers、https://developers.google.com/apps-script/api/how-tos/execute。87caf0c0/cf6264dd actual preservation batch runner支援逐元件持久prefix續跑（不是candidate locator）：固定STATE及原task seal，重用merge verifier驗每個receipt，gap/foreign/failed held，fsync，GET-only 429保留prefix、closing quota不輸出coverage、完整prefix缺summary可fresh anchor重建，不重讀已完成source；owner latch只接受sealed controlled stop。定向actual committed observer bridge21/21+舊owner/project32/32、preservation runner14/14（strict canonical/模擬FS/provider/noncryptographic digest，非live）；新增21 bridge及8 batch REST/FS回歸已接suite；最新source cf6264dd，provider blob 1a811a8692d3dd4dac89ee296e38b28d6672d8ad，owner observer blob a4286d82f333b550df3d29b288edc26b41fdfd88，語法通過，CI49768435745 pending。先核對最新完整CI，修復真實failure。並行C2全域provider/24phase與W4缺scenario、C3/C5原件及可取得歷史（native全頁聚合/其他非匹配RAW archive來源、全量coverage及live pointer/principal/drain/pending）、C4重負荷75–270分鐘miss、公平追趕、C6正式Drive/Git CAS、C7家庭canonical與雙AI、C8一次paused部署/驗收/切換。不要追求API未提供歷史或歷史缺鏈歸零；保留原始ID/可取得歷史及明確例外，不能靜默新增資料損失或降低gate。未實際建trigger、改roster/正式cfg、寫正式資料、停機/部署、擴OAuth；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者要求補真正阻塞並繼續，完整目標及七閘門不降，暫不安裝中間版。優先C1/C8正式執行控制鏈：現行公開novelV6RuntimeTick仍拒絕unified mode，內部novelV6UnifiedWorkspaceRuntimeStep_(observer)已有七lane與24phase；不得以自報布林、過期本地收據或空observer解除。先把現有owner獨立證據/全principal及實際provider讀回接成可執行authority與排程所需observer，核對實際GAS/Node邊界、憑證與時效，不能要求長期手動逐tick；無需外部付費服務或新權限，若真實環境不支援再明確評估架構。新52561ac2拆分同一七gate verifier的zero-writer preparatory check與active writer author check（七項exact keys），v6StageUnifiedRuntimeClock/內部GAS adapter保持cfg disabled，要求獨立preactivation/legacy stop+drain/全七gate、同一release seal及paused roster，持久CREATE_RESERVED後最多一次create，精確readback CLOCK_OBSERVED，未知absent不重送，產出唯一trigger ID與proposed roster，不啟用。8c6fe138新增v6BindUnifiedRuntimeClock/內部GAS adapter，由exact stage自動綁定新roster seal，失聯讀回、仍disabled，獨立active roster及七gate重新驗證，成功UNIFIED_CLOCK_BOUND_DISABLED仍runtimeObserverVerified=false/releaseAuthorized=false。實際blob runtime 8bd92bd61fe1f74533dee9063882a15a03b35895、preview c954b09159a98b4c10764479721049c825d54371，語法解析及V8執行原函式28/28（共享transition/author validator、嚴格canonical stub、非密碼學digest、模擬trigger與authority），新增28整合回歸已接testV6PauseRuntime，最新CI49764968603 pending。前次616df6f2 / CI49762854321 offline153302288901 success，實際OWNER_REST log legacyRawRevisionChecks94（先前67+15+6+6）、W4 artifact115、修復及原生archive回歸均通過；family-chain153302288223 in_progress。先查最新同源CI修復真實failure；此前19a0f759/49757930914完整雙success，49759708914 offline曾fail而family success（132/84 async、277/138/8、exact rollback、0 production writes）。並行完成C2全域provider/24phase及衝突中斷/閱讀/folder、C3/C5舊資料與可取得版本/原件保全（native archive已讀回候選，仍需跨頁自動聚合/配額續跑、actual preservation partial journal及實際live capture head/principal/pointer/pause/drain/pending）、C4重負荷75–270分鐘miss/公平追趕、C6實際Drive/Git遷移與遠端CAS、C7家庭canonical及兩AI、C8一次paused部署/驗收/切換。以既定契約收束：不追求Google API未提供的歷史版本/原始附件或歷史缺鏈數歸零；先保留原始ID、所有可取得歷史及可操作例外，不能靜默遺漏或造成新增資料損失，未確認安全仍hold，不能把無法取得當作已完整驗證。不可為此新增無關驗收層或放寬gate。新clock兩內部adapter僅源碼未部署，未實際建trigger、未更改roster/正式cfg、未寫資料、未擴OAuth、不開W5 owner endpoint；正式runtime observer/activation commit及安全公開接線仍未完成，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
+    "next": "作者要求補真正阻塞並繼續，完整目標及七閘門不降，暫不安裝中間版。最新完整雙success已更新至40dc4a7e / CI49765243833（offline153310945578 legacyRawRevision94、W4 artifacts115、前輪clock stage/bind28整合過；family153310945974實際log固定main e02ddf9a、132/84 async、277 moves/138 refs/8 docs、originalTree=rollbackTree=c356ecf8990174cdfe3b596f72e178eb99b29517、0 production writes、driveVerified=false）；616df6f2/49762854321亦完整雙success，native archive與retained前輪實證。新f6ddd4df/890552a1/cf6264dd建立installed GAS runtime observer transport橋：本專案真實effective principal/trigger/properties probe使用已持有ScriptLock（非重複取鎖），依既有closed principal roster精確限定project IDs與獨立唯讀token，實際REST project/source/deployments/process讀回重用既有provider；禁止foreign principal、token/scope/claim drift；W5/W6/release authority及runtime/stage/bind入口接受factory，outer claim+held於每次read生效；stage CLOCK_OBSERVED只可依exact原paused roster及cfg推導相同principal清單的新clock registry seal。未擴OAuth、未儲存token、未公開runtime tick；其他principal、preservation及七gate實體artifact inspector仍需真正的獨立adapter，缺失必hold，不自填verified。實際Google官方限制：getProjectTriggers只見current project/current user；scripts.run要求同standard Cloud project、已部署API executable及合適OAuth、不能service account替代；現行legacy observer要求zero versioned deployments/entrypoints與fresh legacy principal proof，因此不能以runtime local listing或無deployment REST冒充每位舊principal。優先收束此真正架構依賴：核對可取得的既有owner/legacy principal執行及唯讀權限，完成真實gate/preservation adapters和可持續的自動observer；若無法同時滿足fresh legacy principal與zero deployment，評估有完整source backup、明確不可自動resume與獨立持續驗證的受控retirement方案，任何改legacy source、部署/授權或安全契約的實質改變先保留候選供owner最終核定，不降低現行gate或以每tick人工執行冒充自動化。官方https://developers.google.com/apps-script/reference/script/script-app#getprojecttriggers、https://developers.google.com/apps-script/api/how-tos/execute。87caf0c0/cf6264dd actual preservation batch runner支援逐元件持久prefix續跑（不是candidate locator）：固定STATE及原task seal，重用merge verifier驗每個receipt，gap/foreign/failed held，fsync，GET-only 429保留prefix、closing quota不輸出coverage、完整prefix缺summary可fresh anchor重建，不重讀已完成source；owner latch只接受sealed controlled stop。定向actual committed observer bridge21/21+舊owner/project32/32、preservation runner14/14（strict canonical/模擬FS/provider/noncryptographic digest，非live）；新增21 bridge及8 batch REST/FS回歸已接suite；最新source cf6264dd，provider blob 1a811a8692d3dd4dac89ee296e38b28d6672d8ad，owner observer blob a4286d82f333b550df3d29b288edc26b41fdfd88，語法通過，CI49768435745 pending。先核對最新完整CI，修復真實failure。並行C2全域provider/24phase與W4缺scenario、C3/C5原件及可取得歷史（native全頁聚合/其他非匹配RAW archive來源、全量coverage及live pointer/principal/drain/pending）、C4重負荷75–270分鐘miss、公平追趕、C6正式Drive/Git CAS、C7家庭canonical與雙AI、C8一次paused部署/驗收/切換。不要追求API未提供歷史或歷史缺鏈歸零；保留原始ID/可取得歷史及明確例外，不能靜默新增資料損失或降低gate。未實際建trigger、改roster/正式cfg、寫正式資料、停機/部署、擴OAuth；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13246,62 +13246,70 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "8c6fe1387bcd14813cd1434765bf8ee6ff3d5e74",
+        "source": "cf6264dd16bb7943b3f76c69bf4cf2d256c18adc",
         "ci": {
-          "runId": 49764968603,
+          "runId": 49768435745,
           "status": "pending",
-          "addedActivationChecks": 28,
+          "addedBridgeChecks": 21,
+          "netAddedLegacyBatchChecks": 8,
           "addedCasesVerified": false
         },
-        "priorNativeCI": {
-          "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
-          "runId": 49762854321,
-          "offlineJobId": 153302288901,
-          "offline": "success",
-          "familyChainJobId": 153302288223,
-          "familyChain": "in_progress",
-          "legacyRawRevisionChecks": 94,
-          "w4ArtifactComponentChecks": 115
-        },
         "previousCompleteCI": {
-          "source": "19a0f759f4e882a4fdedc4a398e26dfe262ff334",
-          "runId": 49757930914,
-          "offlineJobId": 153286472885,
-          "familyChainJobId": 153286473402,
+          "source": "40dc4a7e1a0bffc85360df483912ea8bcf158868",
+          "runId": 49765243833,
+          "offlineJobId": 153310945578,
+          "familyChainJobId": 153310945974,
           "offline": "success",
           "familyChain": "success",
-          "legacyRawRevisionChecks": 67,
-          "addedLegacyRawRevisionCasesVerified": true,
+          "legacyRawRevisionChecks": 94,
           "w4ArtifactComponentChecks": 115,
-          "pinnedMain": "78dfbb283c98680182699e423e6c6b60f3b05002",
+          "pinnedMain": "e02ddf9acbe037c8fe25937efeee36103af128a4",
           "checks": 132,
           "asyncChecks": 84,
           "moves": 277,
           "referenceEdits": 138,
           "documentsPatched": 8,
-          "originalTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
-          "rollbackTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "originalTree": "c356ecf8990174cdfe3b596f72e178eb99b29517",
+          "rollbackTree": "c356ecf8990174cdfe3b596f72e178eb99b29517",
           "exactRollback": true,
+          "realProductionWrites": 0,
+          "driveVerified": false
+        },
+        "priorNativeCI": {
+          "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
+          "runId": 49762854321,
+          "offlineJobId": 153302288901,
+          "familyChainJobId": 153302288223,
+          "offline": "success",
+          "familyChain": "success",
+          "pinnedMain": "1049d69e6421bf90bcfa2bc6c74ecae8ade072f9",
+          "originalTree": "4427957c2a97fcb031404c1aca9d36ec3e935077",
+          "rollbackTree": "4427957c2a97fcb031404c1aca9d36ec3e935077",
+          "checks": 132,
+          "asyncChecks": 84,
           "realProductionWrites": 0
         },
         "focusedActualFunctions": {
-          "runtimeBlob": "8bd92bd61fe1f74533dee9063882a15a03b35895",
-          "previewBlob": "c954b09159a98b4c10764479721049c825d54371",
-          "activationChecks": 28,
-          "passed": 28,
-          "scope": "Actual committed stage/bind/shared transition and release validator, strict canonical stub, synthetic digest and trigger/authority provider; syntax parsed; not actual cloud."
+          "providerBlob": "1a811a8692d3dd4dac89ee296e38b28d6672d8ad",
+          "observerBlob": "a4286d82f333b550df3d29b288edc26b41fdfd88",
+          "bridgeChecks": 21,
+          "priorOwnerProjectChecks": 32,
+          "legacyBatchChecks": 14,
+          "scope": "actual committed functions, strict canonical stub, simulated FS/provider and noncryptographic digest; syntax parsed, not live or new full CI"
         },
         "closedSubgaps": [
           {
-            "source": "52561ac2283da2b67a7a3df785993fd256109f02",
-            "description": "Same seven gate readiness with independent zero writers; durable one-attempt disabled clock stage and exact trigger readback."
+            "source": "f6ddd4df56eaf3e1eeac4eaa0613136d97fd1ea0",
+            "followup": "890552a15f2e3a1da5813a61e2ecf5322d7fc380",
+            "description": "Locked GAS local principal and independently scoped REST project observer bridge; actual authority/entrypoint wiring, exact staged clock roster derivation."
           },
           {
-            "source": "8c6fe1387bcd14813cd1434765bf8ee6ff3d5e74",
-            "description": "Exact staged roster binding and independent active roster/seven-gate recheck, no config enable or release authorization."
+            "source": "87caf0c0de256b275dac53094358369087a5e2ab",
+            "followup": "cf6264dd16bb7943b3f76c69bf4cf2d256c18adc",
+            "description": "Actual preservation read-only batch durable prefix resume, strict component/census/STATE verification, no completed source replay, controlled GET quota stop and latch settlement."
           }
         ],
-        "remaining": "Actual independent observer transport/authority, final runtime activation and scheduled entry; C2–C8 remaining and live seven gates, native/retained/actual preservation coverage and practical exception disposition; latest full CI. No new gate or all-unavailable-history requirement.",
+        "remaining": "Latest full CI, actual other-principal/preservation/gate inspectors and sustainable automatic observer, final activation/public runtime, actual live legacy retirement constraints and C2–C8. Google current-principal-only trigger visibility and API executable/shared standard project restrictions require explicit practical resolution; no new gate, no all-unavailable-history requirement.",
         "productionWrites": 0,
         "releaseAuthorized": false
       },
@@ -14738,6 +14746,67 @@
           }
         ],
         "remaining": "Latest integrated CI; native full-page auto-sweep/resumable aggregation and provider stop; native source original upload/full history and other nonmatching retained archive sources; actual preservation partial journal resume and live proof/full coverage; W1-W7 remaining.",
+        "productionWrites": 0,
+        "releaseAuthorized": false
+      },
+      "previousProgress_20261216_clockStage": {
+        "date": "2026-12-16",
+        "source": "8c6fe1387bcd14813cd1434765bf8ee6ff3d5e74",
+        "ci": {
+          "runId": 49764968603,
+          "status": "pending",
+          "addedActivationChecks": 28,
+          "addedCasesVerified": false
+        },
+        "priorNativeCI": {
+          "source": "616df6f222b4b3f0f3a7a8f729113268c57ee458",
+          "runId": 49762854321,
+          "offlineJobId": 153302288901,
+          "offline": "success",
+          "familyChainJobId": 153302288223,
+          "familyChain": "in_progress",
+          "legacyRawRevisionChecks": 94,
+          "w4ArtifactComponentChecks": 115
+        },
+        "previousCompleteCI": {
+          "source": "19a0f759f4e882a4fdedc4a398e26dfe262ff334",
+          "runId": 49757930914,
+          "offlineJobId": 153286472885,
+          "familyChainJobId": 153286473402,
+          "offline": "success",
+          "familyChain": "success",
+          "legacyRawRevisionChecks": 67,
+          "addedLegacyRawRevisionCasesVerified": true,
+          "w4ArtifactComponentChecks": 115,
+          "pinnedMain": "78dfbb283c98680182699e423e6c6b60f3b05002",
+          "checks": 132,
+          "asyncChecks": 84,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "originalTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "rollbackTree": "fc62b331092b61d25e02fd226d0d45b27160cc85",
+          "exactRollback": true,
+          "realProductionWrites": 0
+        },
+        "focusedActualFunctions": {
+          "runtimeBlob": "8bd92bd61fe1f74533dee9063882a15a03b35895",
+          "previewBlob": "c954b09159a98b4c10764479721049c825d54371",
+          "activationChecks": 28,
+          "passed": 28,
+          "scope": "Actual committed stage/bind/shared transition and release validator, strict canonical stub, synthetic digest and trigger/authority provider; syntax parsed; not actual cloud."
+        },
+        "closedSubgaps": [
+          {
+            "source": "52561ac2283da2b67a7a3df785993fd256109f02",
+            "description": "Same seven gate readiness with independent zero writers; durable one-attempt disabled clock stage and exact trigger readback."
+          },
+          {
+            "source": "8c6fe1387bcd14813cd1434765bf8ee6ff3d5e74",
+            "description": "Exact staged roster binding and independent active roster/seven-gate recheck, no config enable or release authorization."
+          }
+        ],
+        "remaining": "Actual independent observer transport/authority, final runtime activation and scheduled entry; C2–C8 remaining and live seven gates, native/retained/actual preservation coverage and practical exception disposition; latest full CI. No new gate or all-unavailable-history requirement.",
         "productionWrites": 0,
         "releaseAuthorized": false
       }

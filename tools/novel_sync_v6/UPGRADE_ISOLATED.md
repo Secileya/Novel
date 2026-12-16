@@ -281,3 +281,10 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-native-ar
 ### 2026-12-16：統一排程停用式預備及名冊接合（內部候選，作者不需操作）
 
 `novelV6UnifiedRuntimeStageClock_(observer)` 使用現有完整author release grant及七道獨立gate、zero-writer/legacy stop-drain observer；只接受disabled unified config、未綁clock的sealed roster、兩套runtime無retained lease。持久`NOVEL_V6_UNIFIED_CLOCK_STAGE_V1` CREATE_RESERVED後才允許一次建立；讀回唯一實際clock後為CLOCK_OBSERVED。未知absent不重送，不收養無預備收據clock。`novelV6UnifiedRuntimeBindClock_(observer)`由同一精確stage綁定實際clock ID及新roster seal，獨立active roster及七gate重新驗證；回覆遺失可精確讀回，失敗仍disabled。兩者不啟用config、不給release authority、不是公開可呼叫部署流程；目前公開tick仍拒絕unified mode，待真正獨立observer transport與啟用接線，不能以人手填receipt或mock代替。沒有實際建立觸發器或修改正式名冊。本候選不要求作者先安裝。
+
+
+### 2026-12-16：runtime observer bridge 與實際保全中斷續跑
+
+`novelV6WorkspaceRuntimeObserverTransport_(approved)` 接收既有owner-approved closed principal roster及獨立唯讀token callback、其他principal探測、preservation及gate inspectors；不儲存token、不新增OAuth。W5/W6/release authority在已持有ScriptLock及既有budget內建立scope/claim-bound adapter；本project effective principal/trigger/properties直接讀回，其他principal仍須真正獨立來源；project REST使用固定project IDs及已有唯讀憑證。exact staged clock可推導相同principal清單的新roster seal；仍不開公開tick。Google trigger清冊為current project/current user，遠端scripts.run另有同standard Cloud project及API executable/OAuth要求，legacy zero deployment及fresh principal需實際解決；不能手造receipt或以local清冊充當全principal。參考 https://developers.google.com/apps-script/reference/script/script-app#getprojecttriggers 、 https://developers.google.com/apps-script/api/how-tos/execute 。
+
+既有 `--observe-legacy-batches` / `--reconcile-legacy-batches` 參數不變。保全批次在同一owner-only journal可恢復exact STATE/OBJECT連續prefix，先重驗原scope/census/component seal，逐筆fsync；缺summary時重新check checkpoint並由已驗收據重建，已完成raw/index/revision不重讀。`reconcile`僅查收據及anchor、不重播。已確認GET provider stop輸出sealed `providerStopped=true`、`checkpointStable=false`、`coverage=null` 的私有結果，保留已完成prefix；可使用相同plan/dir與新exclusive result續跑。若receipt範圍不符、缺口、未知錯誤或真實component fail，保留並fail-closed，不重播。仍非live原始歷史驗收。作者不需先安裝或操作。
