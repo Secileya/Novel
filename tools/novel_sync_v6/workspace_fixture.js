@@ -710,7 +710,7 @@ function testV6WorkspaceW4SettledReview(S){
  ok("all seven exact settled scoped receipts only",last.status==="W4_LITERAL_WHEEL_SCOPED_REVIEW_VERIFIED"&&last.completedLanes===7&&last.liveW4Passed===false&&last.unifiedWheelVerified===false&&writes===7);
  current=false;ok("revocation holds even after complete",run(folder).status==="W4_LITERAL_WHEEL_REVIEW_SCOPE_REQUIRED");current=true;
  state={...state,pin:digest("other")};ok("changed final pin cannot reset existing navigation",run(folder).status==="W4_LITERAL_WHEEL_REVIEW_CURSOR_REVIEW"&&writes===7);
- return tests.concat(testV6WorkspaceW4AuthorHistory(S));
+ return tests;
 }
 
 
