@@ -225,3 +225,8 @@ Node 從該exact state內實際author/queue manifest pointers開始，重用 pri
 ### 2026-12-16：final author Docs 獨立讀回
 
 現行 `--observe-phase-author-history` 額外重讀已核對的 synthetic source Doc：同一ID、Drive version、Docs revision（dispatch receipt）、固定完整私人三層layout與owner ACL，兩次 all-tabs Docs GET中間取一次 exact text/plain export，使用原有literal patch planner核對結構相容性與預期bytes。前後metadata/ancestry及完整Docs結構一致，完成後仍需原本pointer與index fence；`authorFinalDocsReobserved`與`authorFinalDocsSeal`只表達獨立讀回，無新artifact／gate authority。現有token與scope不擴大。10項mock已於49748388167 offline成功；新family-chain結果尚待讀回。上一完整CI 49745050666雙success。不得把這些測試當正式雲端驗收。
+
+
+### 2026-12-16：三個 author provider 終態共同重算
+
+既有 `--observe-phase-author-history` 在同一封閉author history及四組REST獨立讀回全部成功後，重新讀取固定synthetic Git branch HEAD，再重算 AUTHOR_HISTORY_CREATE/D2G/G2D 三個完整GAS provider terminal observation canonical bodies / SHA256；比對各自已驗證transport component及既有 `W4_TERMINAL_*` receipt seal。`authorProviderTerminalReceiptSubsetMatches` 只在receipt、pointer、index fences及三項receipt皆相符時成立；仍非跨provider原子快照，無完整gate/phase authority。不增加receipt種類、OAuth或寫入能力。49749292804 offline 115 W4 mocks（新增10）成功，family-chain尚待完成；實際雲端驗收仍held。

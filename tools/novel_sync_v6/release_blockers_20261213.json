@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "W4 closing history pointer / final index fence; complete phase-author E2E and final live Docs/provider observations",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。已確認完整基線 d5647258 / CI 49745050666 雙 success，實際 pinned main 399a6a79；4764 GAS、22 candidate、103 required source、95 W4 owner mocks、122 W5 actual local Git CAS（74 async）、277搬移138引用8檔、exact inverse tree，前輪新增三項整合回歸通過；先前49744493432兩次cancelled不再重跑。最新候選 ad7758ca / CI 49748388167 offline 153253485813 success；實際log確認105 W4 owner mocks（+10）、4764 GAS、22 candidate、103 required source、47 legacy preservation、15 interlock；family-chain 153253485284 in_progress，未宣稱新完整CI。新增 final live Docs independent REST 讀回：exact source ID/Drive version/Docs revision/原生結構、原生text/plain export bytes、owner ACL與固定三層隔離layout、讀回前後結構與metadata fences；共用literal patch planner核對結構可投影的預期文字及版本語義，未知／漂移拒絕，phase-author結果新增final Docs seal與獨立reobserved欄位；十項mock覆蓋九種異常。此前author journal、Git歷史、prewrite及native archive四個artifact與所有closing pointers及第四index fence均保留；final Docs不新增gate artifact或phase authority，非跨provider原子快照。下一批優先將三個author provider terminal observation的完整內容由上述獨立證據共同重算並比對（非僅state與admission），完整phase-author端到端及author-specific closing principal/receipt競態、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新候選3c90d103 / CI 49749292804 offline 153256574314 success，實際log確認4764 GAS、22 candidate、103 required source、115 W4 owner mocks（+10）、47 legacy raw revision、15 interlock，GAS code SHA256不變；family-chain 153256573961 當下in_progress，未宣稱完成。前次final Docs候選ad7758ca的49748388167及同source交接16bb0d44的49748675764均offline success、family-chain cancelled（CAS階段），先前已實際完整基線 d5647258 / CI 49745050666雙success仍有效，pinned main 399a6a79，122 W5 CAS（74 async）、277搬移138引用8檔、exact inverse tree。新source共同重算三個 AUTHOR_HISTORY_CREATE/D2G/G2D 完整GAS provider terminal observation：從同一完整immutable journal及四種實際獨立REST證據（Git歷史、5 prewrite、原生archive、final Docs）建構完整observation body及SHA256，包含原有否定授權欄位；對各自實際transport component seal與原既有W4_TERMINAL receipt比對；所有四證據完成後第三次固定synthetic Git branch HEAD重讀，拒絕late drift。phase-author新增providerTerminalReceiptSubsetMatches及獨立hold，仍需closing pointers、第四index、receipt fences；不新增artifact種類、寫入權限、OAuth或phase authority。10項完整合成REST回歸已通過（joint success、receipt matches、三組resealed mismatch及missing receipt、缺final Docs、late Git HEAD）；實際blob 0cef72369c5b7ef9811c4038c61741be31005496 的新function在V8 stub/noncryptographic digest 15焦點測試通過（含unknown/revocation），非真實雲端驗收。下一批優先完整phase-author端到端及author-specific closing principal/receipt競態、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。已確認完整基線 d5647258 / CI 49745050666 雙 success，實際 pinned main 399a6a79；4764 GAS、22 candidate、103 required source、95 W4 owner mocks、122 W5 actual local Git CAS（74 async）、277搬移138引用8檔、exact inverse tree，前輪新增三項整合回歸通過；先前49744493432兩次cancelled不再重跑。最新候選 ad7758ca / CI 49748388167 offline 153253485813 success；實際log確認105 W4 owner mocks（+10）、4764 GAS、22 candidate、103 required source、47 legacy preservation、15 interlock；family-chain 153253485284 in_progress，未宣稱新完整CI。新增 final live Docs independent REST 讀回：exact source ID/Drive version/Docs revision/原生結構、原生text/plain export bytes、owner ACL與固定三層隔離layout、讀回前後結構與metadata fences；共用literal patch planner核對結構可投影的預期文字及版本語義，未知／漂移拒絕，phase-author結果新增final Docs seal與獨立reobserved欄位；十項mock覆蓋九種異常。此前author journal、Git歷史、prewrite及native archive四個artifact與所有closing pointers及第四index fence均保留；final Docs不新增gate artifact或phase authority，非跨provider原子快照。下一批優先將三個author provider terminal observation的完整內容由上述獨立證據共同重算並比對（非僅state與admission），完整phase-author端到端及author-specific closing principal/receipt競態、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新候選3c90d103 / CI 49749292804 offline 153256574314 success，實際log確認4764 GAS、22 candidate、103 required source、115 W4 owner mocks（+10）、47 legacy raw revision、15 interlock，GAS code SHA256不變；family-chain 153256573961 當下in_progress，未宣稱完成。前次final Docs候選ad7758ca的49748388167及同source交接16bb0d44的49748675764均offline success、family-chain cancelled（CAS階段），先前已實際完整基線 d5647258 / CI 49745050666雙success仍有效，pinned main 399a6a79，122 W5 CAS（74 async）、277搬移138引用8檔、exact inverse tree。新source共同重算三個 AUTHOR_HISTORY_CREATE/D2G/G2D 完整GAS provider terminal observation：從同一完整immutable journal及四種實際獨立REST證據（Git歷史、5 prewrite、原生archive、final Docs）建構完整observation body及SHA256，包含原有否定授權欄位；對各自實際transport component seal與原既有W4_TERMINAL receipt比對；所有四證據完成後第三次固定synthetic Git branch HEAD重讀，拒絕late drift。phase-author新增providerTerminalReceiptSubsetMatches及獨立hold，仍需closing pointers、第四index、receipt fences；不新增artifact種類、寫入權限、OAuth或phase authority。10項完整合成REST回歸已通過（joint success、receipt matches、三組resealed mismatch及missing receipt、缺final Docs、late Git HEAD）；實際blob 0cef72369c5b7ef9811c4038c61741be31005496 的新function在V8 stub/noncryptographic digest 15焦點測試通過（含unknown/revocation），非真實雲端驗收。下一批優先完整phase-author端到端及author-specific closing principal/receipt競態、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13246,22 +13246,36 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "ad7758cac13a4e01214e1292d8bb7cefdc5b99be",
+        "source": "3c90d1032daa643498c07ee75fcc56e3fcef25b7",
         "ci": {
-          "runId": 49748388167,
-          "offlineJobId": 153253485813,
+          "runId": 49749292804,
+          "offlineJobId": 153256574314,
           "offline": "success",
-          "familyChainJobId": 153253485284,
+          "familyChainJobId": 153256573961,
           "familyChain": "in_progress",
           "integrated": 4764,
           "candidate": 22,
           "requiredSourcePackage": 103,
-          "w4ArtifactComponentChecks": 105,
+          "w4ArtifactComponentChecks": 115,
           "addedW4OwnerMockCases": 10,
           "legacyRawRevisionChecks": 47,
           "remoteInterlockChecks": 15,
           "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9"
         },
+        "previousCancelled": [
+          {
+            "source": "ad7758cac13a4e01214e1292d8bb7cefdc5b99be",
+            "runId": 49748388167,
+            "offline": "success",
+            "familyChain": "cancelled"
+          },
+          {
+            "source": "16bb0d446e83c92989d9201224e854dd0aca8aa0",
+            "runId": 49748675764,
+            "offline": "success",
+            "familyChain": "cancelled"
+          }
+        ],
         "previousCompleteCI": {
           "source": "d564725858238ffe6d26c1e900d3aebb2e073e54",
           "runId": 49745050666,
@@ -13277,8 +13291,13 @@
           "addedHistoryClosingCasesVerified": true,
           "realProductionWrites": 0
         },
-        "closedSubgap": "Final Docs independent REST exact raw text/plain bytes and literal native structure, current Drive version and dispatched Docs revision, full fixed synthetic private folder ancestry, before/after fences, phase history integration. Ten committed and passing owner mocks. No new authority or provider acceptance.",
-        "remaining": "Joint reconstruction of three author provider terminal observations, complete phase-author wrapper and author-specific closing races; all prior W1–W7 blockers remain.",
+        "focusedActualFunction": {
+          "blob": "0cef72369c5b7ef9811c4038c61741be31005496",
+          "checksPassed": 15,
+          "scope": "Actual function executed in V8; stub dependencies and noncryptographic digest, not full integration/provider acceptance."
+        },
+        "closedSubgap": "Jointly reconstruct all three existing GAS provider terminal observation bodies from exact author chain and independent Git/prewrite/native archive/final Docs REST proofs; final Git head recheck after all reads; compare existing receipt terminal seals; integrate with history pointer/index/receipt fences. Ten complete synthetic REST regressions pass.",
+        "remaining": "Complete phase-author wrapper and author-specific closing principal/receipt races, all other existing W1–W7 blockers remain.",
         "productionWrites": 0,
         "releaseAuthorized": false
       },
@@ -14267,6 +14286,44 @@
           "checksPassed": 14,
           "scope": "Exact committed function control flow executed in V8; dependencies stubbed, synthetic noncryptographic commitments; not full integration or provider acceptance."
         }
+      },
+      "previousProgress_20261216_finalDocs": {
+        "date": "2026-12-16",
+        "source": "ad7758cac13a4e01214e1292d8bb7cefdc5b99be",
+        "ci": {
+          "runId": 49748388167,
+          "offlineJobId": 153253485813,
+          "offline": "success",
+          "familyChainJobId": 153253485284,
+          "familyChain": "in_progress",
+          "integrated": 4764,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "w4ArtifactComponentChecks": 105,
+          "addedW4OwnerMockCases": 10,
+          "legacyRawRevisionChecks": 47,
+          "remoteInterlockChecks": 15,
+          "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9"
+        },
+        "previousCompleteCI": {
+          "source": "d564725858238ffe6d26c1e900d3aebb2e073e54",
+          "runId": 49745050666,
+          "offline": "success",
+          "familyChain": "success",
+          "pinnedMain": "399a6a7952d178d6d4eabb3266cb075ca5f10f79",
+          "checks": 122,
+          "asyncChecks": 74,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "exactRollback": true,
+          "addedHistoryClosingCasesVerified": true,
+          "realProductionWrites": 0
+        },
+        "closedSubgap": "Final Docs independent REST exact raw text/plain bytes and literal native structure, current Drive version and dispatched Docs revision, full fixed synthetic private folder ancestry, before/after fences, phase history integration. Ten committed and passing owner mocks. No new authority or provider acceptance.",
+        "remaining": "Joint reconstruction of three author provider terminal observations, complete phase-author wrapper and author-specific closing races; all prior W1–W7 blockers remain.",
+        "productionWrites": 0,
+        "releaseAuthorized": false
       }
     }
   }
