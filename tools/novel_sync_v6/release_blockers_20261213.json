@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。 尚缺真實獨立gate/preservation inspector及正式公開tick接通，W6家族canonical01/05與兩AI實際讀寫、W5遷移仍未驗收；家庭每turn一次有界placement尚無live吞吐證明，不以衍生代際代替canonical交付。下一步直接接既有獨立證據及正式入口，避免新增平行工具；所有可提前障礙清除後一次paused部署，W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未停機、部署、改正式資料或權限。"
+    "next": "12/16 實際施工：W5原生Git send後原本缺少GAS private journal VERIFIED及owner project interlock解除路徑，會使W6後續操作永久被阻擋。新增正式owner MYSELF readback入口，僅精確SEND_RESERVED、原授權仍有效、短permit已過期、原principal/paused/manifest/operation一致，重用已存在的實際Git完整manifest proof及journal；絕無再次publication。owner CLI --settle-w5-native 先獨立Git讀回，再經固定部署版本/source preflight與challenge呼叫正式readback，核對exact receipt及journal seal，私有排他archive持久化後才清同一project latch。保留Drive/W5 gate未通過；失聯或archive中斷仍hold。獨立Git patch blob四路有界併發，使用既定120秒fence；settlement RPC採正常POST timeout，仍驗240秒返回界線。上一輪同scope七receipt刷新不重置排程checkpoint已提交。 剩餘主要依賴仍是正式獨立gate/preservation inspector、W5原生CLAIM/AUTHORIZE public入口與真實phase authority、public tick、canonical家庭01/05與兩AI、真實兩端遷移/保全及live部署。上述settlement只解Git half與local interlock，不是Drive完成。整合CI尚未確認，無live環境操作；若main在migration後推進仍需精確基線處置；archive寫入後未unlink中斷需review，不自動reset。停止新增平行工具。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。 尚缺真實獨立gate/preservation inspector及正式公開tick接通，W6家族canonical01/05與兩AI實際讀寫、W5遷移仍未驗收；家庭每turn一次有界placement尚無live吞吐證明，不以衍生代際代替canonical交付。下一步直接接既有獨立證據及正式入口，避免新增平行工具；所有可提前障礙清除後一次paused部署，W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未停機、部署、改正式資料或權限。",
+    "activeStep": "12/16 實際施工：W5原生Git send後原本缺少GAS private journal VERIFIED及owner project interlock解除路徑，會使W6後續操作永久被阻擋。新增正式owner MYSELF readback入口，僅精確SEND_RESERVED、原授權仍有效、短permit已過期、原principal/paused/manifest/operation一致，重用已存在的實際Git完整manifest proof及journal；絕無再次publication。owner CLI --settle-w5-native 先獨立Git讀回，再經固定部署版本/source preflight與challenge呼叫正式readback，核對exact receipt及journal seal，私有排他archive持久化後才清同一project latch。保留Drive/W5 gate未通過；失聯或archive中斷仍hold。獨立Git patch blob四路有界併發，使用既定120秒fence；settlement RPC採正常POST timeout，仍驗240秒返回界線。上一輪同scope七receipt刷新不重置排程checkpoint已提交。 剩餘主要依賴仍是正式獨立gate/preservation inspector、W5原生CLAIM/AUTHORIZE public入口與真實phase authority、public tick、canonical家庭01/05與兩AI、真實兩端遷移/保全及live部署。上述settlement只解Git half與local interlock，不是Drive完成。整合CI尚未確認，無live環境操作；若main在migration後推進仍需精確基線處置；archive寫入後未unlink中斷需review，不自動reset。停止新增平行工具。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。 尚缺真實獨立gate/preservation inspector及正式公開tick接通，W6家族canonical01/05與兩AI實際讀寫、W5遷移仍未驗收；家庭每turn一次有界placement尚無live吞吐證明，不以衍生代際代替canonical交付。下一步直接接既有獨立證據及正式入口，避免新增平行工具；所有可提前障礙清除後一次paused部署，W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未停機、部署、改正式資料或權限。",
-    "next": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。 尚缺真實獨立gate/preservation inspector及正式公開tick接通，W6家族canonical01/05與兩AI實際讀寫、W5遷移仍未驗收；家庭每turn一次有界placement尚無live吞吐證明，不以衍生代際代替canonical交付。下一步直接接既有獨立證據及正式入口，避免新增平行工具；所有可提前障礙清除後一次paused部署，W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未停機、部署、改正式資料或權限。",
+    "activeStep": "12/16 實際施工：W5原生Git send後原本缺少GAS private journal VERIFIED及owner project interlock解除路徑，會使W6後續操作永久被阻擋。新增正式owner MYSELF readback入口，僅精確SEND_RESERVED、原授權仍有效、短permit已過期、原principal/paused/manifest/operation一致，重用已存在的實際Git完整manifest proof及journal；絕無再次publication。owner CLI --settle-w5-native 先獨立Git讀回，再經固定部署版本/source preflight與challenge呼叫正式readback，核對exact receipt及journal seal，私有排他archive持久化後才清同一project latch。保留Drive/W5 gate未通過；失聯或archive中斷仍hold。獨立Git patch blob四路有界併發，使用既定120秒fence；settlement RPC採正常POST timeout，仍驗240秒返回界線。上一輪同scope七receipt刷新不重置排程checkpoint已提交。 剩餘主要依賴仍是正式獨立gate/preservation inspector、W5原生CLAIM/AUTHORIZE public入口與真實phase authority、public tick、canonical家庭01/05與兩AI、真實兩端遷移/保全及live部署。上述settlement只解Git half與local interlock，不是Drive完成。整合CI尚未確認，無live環境操作；若main在migration後推進仍需精確基線處置；archive寫入後未unlink中斷需review，不自動reset。停止新增平行工具。",
+    "next": "12/16 實際施工：W5原生Git send後原本缺少GAS private journal VERIFIED及owner project interlock解除路徑，會使W6後續操作永久被阻擋。新增正式owner MYSELF readback入口，僅精確SEND_RESERVED、原授權仍有效、短permit已過期、原principal/paused/manifest/operation一致，重用已存在的實際Git完整manifest proof及journal；絕無再次publication。owner CLI --settle-w5-native 先獨立Git讀回，再經固定部署版本/source preflight與challenge呼叫正式readback，核對exact receipt及journal seal，私有排他archive持久化後才清同一project latch。保留Drive/W5 gate未通過；失聯或archive中斷仍hold。獨立Git patch blob四路有界併發，使用既定120秒fence；settlement RPC採正常POST timeout，仍驗240秒返回界線。上一輪同scope七receipt刷新不重置排程checkpoint已提交。 剩餘主要依賴仍是正式獨立gate/preservation inspector、W5原生CLAIM/AUTHORIZE public入口與真實phase authority、public tick、canonical家庭01/05與兩AI、真實兩端遷移/保全及live部署。上述settlement只解Git half與local interlock，不是Drive完成。整合CI尚未確認，無live環境操作；若main在migration後推進仍需精確基線處置；archive寫入後未unlink中斷需review，不自動reset。停止新增平行工具。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13271,46 +13271,24 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6",
+        "source": "fc0cb2431829779b82a9d3c889580b504dcc7d5e",
         "sources": [
-          "22455f4577e6f0d190a844d06cc277f04dad25c3",
-          "aa6cffad839aae277374e9fd0b96c07cd7e2438e",
-          "1bd0b4be6e7abdbcf5eb5226ba53e405b6112282",
-          "b3024c962fe3eca8b9d616a03e3f43103adfa451",
-          "f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6"
+          "077b301ec3dceaf9799f83e6f58a3a6d8c45d22b",
+          "74ca7372c070496ce82ab639900157b7e3b4744d",
+          "a5d58b23f1c92d5122e1818bd04ba1997d67a4cc",
+          "fc0cb2431829779b82a9d3c889580b504dcc7d5e"
         ],
-        "blobs": {
-          "runtime": "8fde47114a06bf75b488b845ac204ad71990184f",
-          "family": "41b910fb123e0aea7097bf6fa84305ca863f3f8d",
-          "coordinator": "5d724dd56d65f9762994998f28521d39f7bc70e9"
-        },
-        "status": "CLOCK_RESTAGE_AND_ACTIVE_FAMILY_READING_CONNECTED_OFFLINE",
+        "status": "W5_NATIVE_GIT_SETTLEMENT_AND_PROJECT_LATCH_CONNECTED_OFFLINE",
+        "description": "12/16 實際施工：W5原生Git send後原本缺少GAS private journal VERIFIED及owner project interlock解除路徑，會使W6後續操作永久被阻擋。新增正式owner MYSELF readback入口，僅精確SEND_RESERVED、原授權仍有效、短permit已過期、原principal/paused/manifest/operation一致，重用已存在的實際Git完整manifest proof及journal；絕無再次publication。owner CLI --settle-w5-native 先獨立Git讀回，再經固定部署版本/source preflight與challenge呼叫正式readback，核對exact receipt及journal seal，私有排他archive持久化後才清同一project latch。保留Drive/W5 gate未通過；失聯或archive中斷仍hold。獨立Git patch blob四路有界併發，使用既定120秒fence；settlement RPC採正常POST timeout，仍驗240秒返回界線。上一輪同scope七receipt刷新不重置排程checkpoint已提交。",
+        "remaining": "剩餘主要依賴仍是正式獨立gate/preservation inspector、W5原生CLAIM/AUTHORIZE public入口與真實phase authority、public tick、canonical家庭01/05與兩AI、真實兩端遷移/保全及live部署。上述settlement只解Git half與local interlock，不是Drive完成。整合CI尚未確認，無live環境操作；若main在migration後推進仍需精確基線處置；archive寫入後未unlink中斷需review，不自動reset。停止新增平行工具。",
         "focusedChecks": {
-          "lifecycle": 54,
-          "wheel": 40,
-          "family": 12,
-          "scope": 7
+          "checkpointAndBatch": 12,
+          "w5Dispatch": 28,
+          "ownerReadback": 8
         },
-        "ci": {
-          "run": 49792225523,
-          "status": "pending"
-        },
-        "priorCI": [
-          {
-            "run": 49787442298,
-            "offline": "success",
-            "familyChain": "success"
-          },
-          {
-            "run": 49789225568,
-            "offline": "success",
-            "familyChain": "success"
-          }
-        ],
+        "testMode": "actual canonical and synthetic provider/digest fixtures; source syntax checked; no live verification",
         "productionWrites": 0,
-        "releaseAuthorized": false,
-        "description": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。",
-        "remaining": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。 尚缺真實獨立gate/preservation inspector及正式公開tick接通，W6家族canonical01/05與兩AI實際讀寫、W5遷移仍未驗收；家庭每turn一次有界placement尚無live吞吐證明，不以衍生代際代替canonical交付。下一步直接接既有獨立證據及正式入口，避免新增平行工具；所有可提前障礙清除後一次paused部署，W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未停機、部署、改正式資料或權限。"
+        "releaseAuthorized": false
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -14943,6 +14921,49 @@
         "releaseAuthorized": false,
         "description": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。",
         "remaining": "12/16 C1/C8：owner roster 實際退役路徑與原備份 verifier 接合，提交 fa6935fe984435515656522c17cb4f88db2beb65（blob ab89fd57e3377f2be83c85be922bb93ca01b5506）。退役後分別驗固定 inert HEAD/零執行與原始 source 備份，沿用 observeLegacyRetiredSource，不要求已移除的舊 RPC；缺 cutover proof/實體 state/history 仍 hold。讀回語法通過，實際提交函式 V8 路由 mock 6/6（非密碼學 fixture digest），Node roster 新回歸5項尚待 CI 49789225568。前輪 CI 49787442298 offline success，family-chain 已通過索引追趕/required source compare/changed audit，完整 job 仍進行中。無部署、停機、權限或正式資料改動。 下一批應完成獨立 gate/preservation inspector 的實際 provider 接合（含 cutover proof 保存/讀回），正式 runtime dispatch 及 W1–W3 剩餘必要功能；禁止再擴建備份或另造平行驗證器。維持 W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，真實 Google 驗收集中一次 paused 部署，公開 tick 暫停。"
+      },
+      "previousProgress_20261216_clockRestageAndFamily": {
+        "date": "2026-12-16",
+        "source": "f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6",
+        "sources": [
+          "22455f4577e6f0d190a844d06cc277f04dad25c3",
+          "aa6cffad839aae277374e9fd0b96c07cd7e2438e",
+          "1bd0b4be6e7abdbcf5eb5226ba53e405b6112282",
+          "b3024c962fe3eca8b9d616a03e3f43103adfa451",
+          "f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6"
+        ],
+        "blobs": {
+          "runtime": "8fde47114a06bf75b488b845ac204ad71990184f",
+          "family": "41b910fb123e0aea7097bf6fa84305ca863f3f8d",
+          "coordinator": "5d724dd56d65f9762994998f28521d39f7bc70e9"
+        },
+        "status": "CLOCK_RESTAGE_AND_ACTIVE_FAMILY_READING_CONNECTED_OFFLINE",
+        "focusedChecks": {
+          "lifecycle": 54,
+          "wheel": 40,
+          "family": 12,
+          "scope": 7
+        },
+        "ci": {
+          "run": 49792225523,
+          "status": "pending"
+        },
+        "priorCI": [
+          {
+            "run": 49787442298,
+            "offline": "success",
+            "familyChain": "success"
+          },
+          {
+            "run": 49789225568,
+            "offline": "success",
+            "familyChain": "success"
+          }
+        ],
+        "productionWrites": 0,
+        "releaseAuthorized": false,
+        "description": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。",
+        "remaining": "12/16 C1/C4/C7/C8：① 暫停後保留已刪除clock ID與舊stage造成無法恢復，已接實際pause的精確清理；雙lease排空且實際零trigger、原stage/roster/paused fingerprint吻合才清舊clock身分，保留所有同步checkpoint，重新stage/bind/activate仍須既有七gate；不清unknown CREATE_RESERVED。② W6家庭入口改用與W6閱讀同一個lock-bound observer契約，消除真實forAuthority傳輸被舊直連檢查拒絕。③ 家庭正式運行原本無持續Drive generation lane，已接現有unified reading wheel、W6 journal與精確Git plan/create-only placement；僅既有familyGenerationApproved04=true、live release lease與每次mutation獨立release核對成立時啟用，固定新工作區家庭衍生分卷路徑，不改Canon、不啟用舊鏡像。兩個reading slots各給Git與家庭，未批准家庭則維持原Git兩slot；同family tree/index跨無關main head可續跑。新增本機unified health實際wheel/clock readback。實際commit 22455f4577e6f0d190a844d06cc277f04dad25c3、aa6cffad839aae277374e9fd0b96c07cd7e2438e、1bd0b4be6e7abdbcf5eb5226ba53e405b6112282、b3024c962fe3eca8b9d616a03e3f43103adfa451、f4b4039dc0896cc9b09e15f17ad059c3b1be1ad6。原canonical+mock provider定向54 lifecycle、40 wheel、12 family、7 active scope checks通過；JS語法及實際提交blob讀回通過。前兩輪完整CI 49787442298、49789225568均offline/family-chain success；最新完整CI 49792225523 pending。 尚缺真實獨立gate/preservation inspector及正式公開tick接通，W6家族canonical01/05與兩AI實際讀寫、W5遷移仍未驗收；家庭每turn一次有界placement尚無live吞吐證明，不以衍生代際代替canonical交付。下一步直接接既有獨立證據及正式入口，避免新增平行工具；所有可提前障礙清除後一次paused部署，W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未停機、部署、改正式資料或權限。"
       }
     }
   }
