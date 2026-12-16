@@ -12,6 +12,12 @@
 - 歷史 [開發交接](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/HANDOFF_CURRENT.md) 提交 `a94c17632370b7129ad50ec149aab9cdceb49407` 與 [機器可讀工程台帳](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/release_blockers_20261213.json) 提交 `bd09efdff902f6bb2de4dd46051142392a088ad5`，均已精確讀回。本輪只更新本工程交接，不改小說資料。
 - Full Delta 作者已回報移除 `fullNovelSyncNow` 單一觸發器，尚未獨立查證停機排空；保留其歷史資料，不修復/重啟。其他三個 `syncQuick`、`syncHourly`、`syncNovelBothWays` 暫留至受控切換。V5 A 不再用，B/Unified 不安裝。現階段無需作者操作。
 
+**唯一現行下一動作：** 12/16 C1/C8 補上真正舊專案完整源碼封存入口：source 7632dfd2fd6013403e0fe77460bc0dd2fbf2d503（owner observer blob 53833816b71f65719b1a97f2473295e83f28889a）。新增 --capture-legacy-source-backup，重用既有兩遍Apps Script GET觀察，保留全部file name/type/source及原換行、統一排序，與現有source backup verifier相同JSON；可在舊writer仍運行時先保全，不宣告停機，授權/源碼漂移或多project scope拒絕。輸出只在repo外以既有exclusive 0600/fsync/讀回工具建立私人本機JSON，不上傳、不覆蓋、不輸出原始碼，不新增OAuth。實際提交讀回V8語法及原canonical/provider generator定向10/10（mock transport與非密碼學fixture digest），原Node自測新增7項、CI49783074970 pending；前輪49780798290 offline成功、family仍in_progress，49781998970尚無job結果。未執行真實Google封存；本機備份之後仍須放入已批准私人Drive目的地並由現有完整備份驗證器讀回，state/pending/history與stop/drain獨立驗證維持。 下一步先完成可操作的實際已知project/owner及state/pending保全，接通原有獨立gate/preservation inspector、正式公開tick；並收束C2–C7功能/coverage/CAS/兩AI閱讀。先核對實際CI，不增加假想常駐RPC或發布閘門。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。
+
+- 最新開發交接 `fbcc5db66090fc777c8d23b59dcdbe9b93d5cb88`；工程台帳 `793106983a0892279c633726f476f33d2a3b4ec4`。只更新工程交接，無正式資料變更。
+
+### 前輪收據讀取修復（歷史）
+
 **唯一現行下一動作：** 12/16 修復正式閘門收據讀取的中途撤權/索引漂移：source 1b76f7a4eae88dbc7eb6c8c4ec09da67485341fc（provider blob 601746c90730af938a67fa3ad48cfdfc2726ca7c）。原程式新測試實際失敗；修正後從GitHub讀回以原checkpoint canonical、ASCII fixture decoder及mock provider執行37/37（4新增），JS語法通過。固定索引與grant，在metadata/ACL/download/inspect前後檢查既有guard；保留批次四次binding檢查，不增加閘門、權限或額外遠端驗證。前輪0646f71c實際CI49780798290 offline153363272793 success、family153363272257 in_progress；本輪CI49781998970 pending，非真實雲端驗收。 下一步直接接通真實獨立gate/preservation inspector、實際已知writer/owner及原件/state/pending保全，再接公開tick；並完成C2–C7真實功能、coverage、CAS/讀回及兩AI閱讀。先核對CI，七gate不降，W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。
 
 - 最新開發交接 `1d20e48707760246922f9bf5df4c80933bdddb10`；工程台帳 `919cf48ba412d071486a79302e63367bf93a3636`。本輪只更新工程交接，無正式資料變更。
