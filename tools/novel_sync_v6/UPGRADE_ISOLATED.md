@@ -220,3 +220,8 @@ Node 從該exact state內實際author/queue manifest pointers開始，重用 pri
 - 2026-12-16 `1785502d`：所有實際開啟的 queue/preview history input 在 phase receipt 後再次用固定 RPC exact-state 讀回；比較 scope、source proof、獨立 challenge 所形成的 seal、時間 fence。author closing 同時比較 source proof。所有 pointer closing 後第四次配置 index probe，raw/canonical digest、存在性與四個獨立challenge皆須一致；late drift 阻斷 subset claims，unknown 不重送。三項新增競態回歸位於 family-chain，CI 49744493432 offline success、family-chain in_progress，未取得實際新測試輸出前不稱通過。無新授權或原子性承諾。
 - 原 family-chain 153240866694 完成狀態cancelled，已送出單job重試；新job 153242154033 觀測in_progress，未宣稱完成。實際 GitHub blob 6da5644bbc6fb226d4c0508a337a1c0ccc7c19f7 的 observePhaseReceiptWithHistory 由V8直接執行14項焦點控制流測試全過：author+queue成功關閉、兩類pointer/source/replay/unknown、final index drift/challenge replay/principal拒絕/unknown、非author模式；底層為stub、合成非密碼學commitments，非完整provider或family-chain。
 - 測試為真實SHA256 checkpoint及原件bytes、SHA1 Git objects、含最小OOXML ZIP的synthetic REST fixtures，非已執行雲端。最新offline已通過；完整phase-author wrapper端到端測試（含closing RPC/index race）、最終活體Docs exact bytes/revision獨立讀回與三個author provider terminal observation完整重算仍待。不得跳過或代作者啟動。
+
+
+### 2026-12-16：final author Docs 獨立讀回
+
+現行 `--observe-phase-author-history` 額外重讀已核對的 synthetic source Doc：同一ID、Drive version、Docs revision（dispatch receipt）、固定完整私人三層layout與owner ACL，兩次 all-tabs Docs GET中間取一次 exact text/plain export，使用原有literal patch planner核對結構相容性與預期bytes。前後metadata/ancestry及完整Docs結構一致，完成後仍需原本pointer與index fence；`authorFinalDocsReobserved`與`authorFinalDocsSeal`只表達獨立讀回，無新artifact／gate authority。現有token與scope不擴大。10項mock已於49748388167 offline成功；新family-chain結果尚待讀回。上一完整CI 49745050666雙success。不得把這些測試當正式雲端驗收。
