@@ -3,18 +3,23 @@
   "repository": "Secileya/Novel",
   "branch": "main",
   "sourcePrefix": "小說/家庭總檔/",
-  "sourceCommit": "25aaaf4d372612c03ce89ddb20129fa63b868b4e",
-  "sourceTreeSha": "8a824c4a4e2c90a7a0ba5953e53a3466acc09856",
-  "previousSourceCommit": "450bdaa204809f1e3ca2cad43b8adc2569d34e45",
+  "sourceCommit": "283c5c3c8fdf8a81a1aecaaeb7654a325892a0cd",
+  "sourceTreeSha": "f7b5ba3be1e310fdc4c016f26ad27fbdf0da9730",
+  "previousSourceCommit": "25aaaf4d372612c03ce89ddb20129fa63b868b4e",
   "changedFiles": [
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "72057d8302d6beacb913fa5d836e36b81dc15ea5",
+      "sha": "75147420ca14e5731161cfc3be2fcc8cfe7ef39f",
       "change": "modified"
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "90e76c9dec9a9e594eae3cb6540cb25b25544df0",
+      "sha": "8fd9b387809a3b7152d5c5adfe3c7de540c19309",
+      "change": "modified"
+    },
+    {
+      "path": "小說/家庭總檔/12_瑟莉思媞_Celeste_親子與家庭關係補充.md",
+      "sha": "635b7ae115a913bcc5d0dd82fda03bd33ae53700",
       "change": "modified"
     }
   ],
@@ -37,13 +42,13 @@
     },
     {
       "path": "小說/家庭總檔/00_總檔交接.md",
-      "sha": "72057d8302d6beacb913fa5d836e36b81dc15ea5",
-      "size": 209642
+      "sha": "75147420ca14e5731161cfc3be2fcc8cfe7ef39f",
+      "size": 211097
     },
     {
       "path": "小說/家庭總檔/00_請先讀_正式主檔與歷史五冊使用說明.md",
-      "sha": "90e76c9dec9a9e594eae3cb6540cb25b25544df0",
-      "size": 59790
+      "sha": "8fd9b387809a3b7152d5c5adfe3c7de540c19309",
+      "size": 61245
     },
     {
       "path": "小說/家庭總檔/01_家庭完整角色設定總檔.md",
@@ -1227,8 +1232,8 @@
     },
     {
       "path": "小說/家庭總檔/12_瑟莉思媞_Celeste_親子與家庭關係補充.md",
-      "sha": "92ed7494e1b455c289b12b1a634b06cfda80de43",
-      "size": 32229
+      "sha": "635b7ae115a913bcc5d0dd82fda03bd33ae53700",
+      "size": 33425
     },
     {
       "path": "小說/家庭總檔/13_跨世界力量體系與客觀層級差_共通寫作準則.md",
