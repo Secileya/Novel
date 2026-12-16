@@ -30,6 +30,8 @@ jobs:
           persist-credentials: false
       - name: Verify minimal bidirectional substrate on real local Git and disk Drive simulator
         run: node tools/novel_sync_v6/test_workspace_substrate.cjs
+      - name: Verify shared author wheel on real local Git and persistent Docs simulator
+        run: node tools/novel_sync_v6/test_workspace_author_wheel_disk.cjs
       - name: Reproduce concurrent family publisher push with local Git remote
         run: PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/test_family_publish_race.py
       - name: Verify actual committed source and mocked provider adapters
