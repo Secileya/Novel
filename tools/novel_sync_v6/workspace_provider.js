@@ -1458,14 +1458,17 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
   const index=io.index();
   if(batchIndex&&C(index)!==batchIndex||!v6WorkspaceReleaseReceiptIndexValid(S,io.digest,index,g,b.folderId,phase))return false;
   const p=index.entries[gate];if(p?.sha256!==digest)return false;
+  // Preserve the approved receipt identity across provider calls without
+  // repeating the expensive folder binding reads for every receipt.
+  const pin=C(index),grantPin=C(g),stillCurrent=()=>guard()&&C(io.index())===pin&&C(g)===grantPin;
   const exact=m=>v6WorkspaceReleaseReceiptMetaValid(S,m,p,gate,b.writerId,b.folderId);
-  if(!exact(io.meta(p.objectId))||io.ownerOnly(p.objectId)!==true)return false;
+  if(!stillCurrent()||!exact(io.meta(p.objectId))||!stillCurrent()||io.ownerOnly(p.objectId)!==true||!stillCurrent())return false;
   const x=io.readPrivate(p.objectId,b);
-  if(!x||!exact(x.meta)||!Array.isArray(x.bytes)||x.bytes.length!==p.bytes||io.digestBytes(x.bytes)!==digest)return false;
+  if(!stillCurrent()||!x||!exact(x.meta)||!Array.isArray(x.bytes)||x.bytes.length!==p.bytes||io.digestBytes(x.bytes)!==digest)return false;
   const receipt=JSON.parse(v6StrictUtf8(x.bytes));
-  if(!v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g))return false;
+  if(!v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g)||!stillCurrent())return false;
   const v=io.inspectGate?.(gate,receipt,g);
-  return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&(batchIndex?guard():current())&&eq(io.index(),index)&&exact(io.meta(p.objectId))&&io.ownerOnly(p.objectId)===true;
+  return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&(batchIndex?guard():current())&&stillCurrent()&&exact(io.meta(p.objectId))&&stillCurrent()&&io.ownerOnly(p.objectId)===true&&stillCurrent();
  }
  const safe=fn=>{try{return fn()===true;}catch(e){if(e?.v5Deferred)throw e;return false;}};
  return {verifyReleaseReceipt:(gate,digest,g)=>safe(()=>read(gate,digest,g)),verifyReleaseReceipts:(receipts,g)=>safe(()=>{
@@ -1598,6 +1601,25 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  ok("another gate digest cannot be substituted",!v.verifyReleaseReceipt(gate,entries.W5_MIGRATION_READBACK.sha256,g));
  ok("release source drift blocked",!v.verifyReleaseReceipt(gate,p.sha256,{...g,sourceSha256:digest("other")}));
  live=false;ok("revoked release evidence read blocked",!verify());live=true;
+ const originalMeta=io.meta,originalRead=io.readPrivate,originalInspect=io.inspectGate;
+ let downloads=0,inspections=0,metadataReads=0;
+ io.readPrivate=k=>{downloads++;return originalRead(k);};
+ io.inspectGate=(...args)=>{inspections++;return originalInspect(...args);};
+ io.meta=k=>{metadataReads++;const m=originalMeta(k);live=false;return m;};
+ ok("revocation during metadata stops before private download",!verify()&&downloads===0&&inspections===0);
+ live=true;io.meta=originalMeta;
+ io.readPrivate=k=>{downloads++;const row=originalRead(k);live=false;return row;};
+ ok("revocation during download stops before independent inspector",!verify()&&downloads===1&&inspections===0);
+ live=true;io.readPrivate=originalRead;
+ io.meta=k=>{metadataReads++;return originalMeta(k);};metadataReads=0;
+ io.inspectGate=(...args)=>{inspections++;const result=originalInspect(...args);live=false;return result;};
+ ok("revocation during inspector stops before closing provider reads",!verify()&&metadataReads===1);
+ live=true;io.meta=originalMeta;io.inspectGate=originalInspect;
+ downloads=0;io.readPrivate=k=>{downloads++;return originalRead(k);};
+ io.ownerOnly=()=>{p.version="2";return true;};
+ ok("in-place index drift during ACL check stops before download",!verify()&&downloads===0);
+ p.version="1";io.ownerOnly=()=>acl;io.readPrivate=originalRead;
+
  const manifest={runtimeVersion:"V8",oauthScopes:["private"]},sourceCommit="a".repeat(40),bodies=["function fixture(){}","// part two","// part three"],code="/* V6 isolated candidate. No credentials or installed trigger. */\n"+bodies.join("\n\n"),packed=[{name:"appsscript",type:"json",source:JSON.stringify(manifest)},...bodies.map((s,i)=>({name:"Code"+(i+1),type:"server_js",source:"/* GENERATED V6 isolated build, source "+sourceCommit+". Part "+(i+1)+" of 3. Do not edit. */\n"+s}))],expected={codeSha256:digest(code),manifestSha256:digest(C(manifest)),fileSetSha256:digest(JSON.stringify(packed)),sourceCommit};
  let files=packed.map(f=>({...f,type:f.type.toUpperCase()})).reverse(),scriptId="writer";
  const source=()=>v6WorkspaceReadbackScriptSource(S,{current:()=>live,digest,getContent:()=>({scriptId,files})},"writer",expected);
