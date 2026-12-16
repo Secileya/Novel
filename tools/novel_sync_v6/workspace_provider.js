@@ -1449,6 +1449,26 @@ function v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  return !!g&&!!receipt&&receipt.schema===1&&receipt.kind==="WORKSPACE_RELEASE_GATE_RECEIPT_V1"&&receipt.gate===gate&&receipt.writerId===g.writerId&&receipt.sourceSha256===g.sourceSha256&&receipt.binding===g.binding&&receipt.policyPin===g.policyPin&&receipt.scopeSeal===g.scopeSeal&&receipt.workspaceRootId===g.workspaceRootId&&H(receipt.observationSha256)&&Array.isArray(receipt.artifacts)&&receipt.artifacts.length>0&&receipt.artifacts.length<=128&&!receipt.artifacts.some(z=>!z||!H(z.sha256)||typeof z.kind!=="string"||!/^[A-Z][A-Z0-9_]{0,79}$/.test(z.kind))&&new Set(receipt.artifacts.map(z=>z.kind)).size===receipt.artifacts.length;
 }
+// Stable W4 evidence commitment. Replaying a historical acceptance run
+// must not depend on the nonce, timestamps, or transient closing seals.
+// This checks identity and coverage only; independent artifact inspection
+// is still required before any phase or release is authorized.
+function v6WorkspaceW4ReceiptKinds(){
+ return ["LITERAL","NEW_PROJECT","STRUCTURED","LISTS","TABLE","IMAGE","FOLDER_DAG","GENERAL_FOLDER","UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW","UNIFIED_LITERAL_PAIR","WHEEL_METADATA","WHEEL_DISCOVERY","WHEEL_READING","WHEEL_EXCEPTION","WHEEL_FOLDER","AUTHOR_HISTORY_CREATE","AUTHOR_HISTORY_D2G","AUTHOR_HISTORY_G2D","WHEEL_ADMISSION"].map(k=>"W4_TERMINAL_"+k).concat(["W4_TERMINAL_SET","W4_QUEUE_PROVIDER_JOURNAL","W4_PREVIEW_PROVIDER_JOURNAL","W4_AUTHOR_ADMISSION_JOURNAL","W4_AUTHOR_GIT_HISTORY","W4_AUTHOR_PREWRITE_HISTORY","W4_AUTHOR_NATIVE_ARCHIVE_HISTORY"]).sort();
+}
+function v6WorkspaceW4ReceiptObservation(S,digest,g,artifacts){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),kinds=v6WorkspaceW4ReceiptKinds();
+ if(!g||![g.writerId,g.workspaceRootId].every(id)||![g.sourceSha256,g.binding,g.policyPin,g.scopeSeal].every(H)||!Array.isArray(artifacts)||artifacts.length!==kinds.length||artifacts.some(x=>!x||Object.keys(x).sort().join(",")!=="kind,sha256"||typeof x.kind!=="string"||!H(x.sha256)))return null;
+ const a=artifacts.slice().sort((x,y)=>x.kind<y.kind?-1:x.kind>y.kind?1:0);
+ if(C(a.map(x=>x.kind))!==C(kinds))return null;
+ const observation={schema:1,kind:"WORKSPACE_W4_STABLE_ARTIFACT_OBSERVATION_V1",gate:"W4_ISOLATED_CLOUD",writerId:g.writerId,sourceSha256:g.sourceSha256,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,workspaceRootId:g.workspaceRootId,artifacts:a};
+ return {observation,observationSha256:digest(C(observation)),artifacts:a};
+}
+function v6WorkspaceW4ReceiptCommitmentValid(S,digest,receipt,g){
+ if(!v6WorkspaceReleaseReceiptShapeValid(receipt,"W4_ISOLATED_CLOUD",g))return false;
+ const observed=v6WorkspaceW4ReceiptObservation(S,digest,g,receipt.artifacts);
+ return !!observed&&receipt.observationSha256===observed.observationSha256&&S.canonical(receipt.artifacts)===S.canonical(observed.artifacts);
+}
 function createV6WorkspaceReleaseEvidenceReader(S,io,b){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),ver=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x),gates=v6WorkspaceReleaseGates();
  const guard=()=>io.held()===true&&io.current()===true&&b?.scope==="PRIVATE_ISOLATED"&&b.approved===true&&id(b.writerId)&&id(b.folderId)&&id(b.rootId)&&id(b.journalFolderId)&&new Set([b.rootId,b.folderId,b.journalFolderId]).size===3;
@@ -1466,7 +1486,7 @@ function createV6WorkspaceReleaseEvidenceReader(S,io,b){
   const x=io.readPrivate(p.objectId,b);
   if(!stillCurrent()||!x||!exact(x.meta)||!Array.isArray(x.bytes)||x.bytes.length!==p.bytes||io.digestBytes(x.bytes)!==digest)return false;
   const receipt=JSON.parse(v6StrictUtf8(x.bytes));
-  if(!v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g)||!stillCurrent())return false;
+  if(!v6WorkspaceReleaseReceiptShapeValid(receipt,gate,g)||gate==="W4_ISOLATED_CLOUD"&&!v6WorkspaceW4ReceiptCommitmentValid(S,io.digest,receipt,g)||!stillCurrent())return false;
   const v=io.inspectGate?.(gate,receipt,g);
   return v?.verified===true&&v.gate===gate&&v.observationSha256===receipt.observationSha256&&eq(v.artifacts,receipt.artifacts)&&(batchIndex?guard():current())&&stillCurrent()&&exact(io.meta(p.objectId))&&stillCurrent()&&io.ownerOnly(p.objectId)===true&&stillCurrent();
  }
@@ -1562,13 +1582,19 @@ function testV6WorkspaceReleaseEvidenceReader(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},encode=s=>Array.from(s).map(x=>x.charCodeAt(0)),db=x=>digest(JSON.stringify(x)),H="a".repeat(64),b={scope:"PRIVATE_ISOLATED",approved:true,writerId:"writer",rootId:"root",folderId:"private",journalFolderId:"journal"},g={writerId:b.writerId,sourceSha256:H,binding:H,policyPin:H,scopeSeal:H,workspaceRootId:"workspace"};
  let live=true,acl=true,inspection=true,stale=false,bindingChecks=0,objects=new Map(),entries={};
  for(const gate of v6WorkspaceReleaseGates()){
-  const receipt={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate,...g,observationSha256:digest(gate),artifacts:[{kind:"PROVIDER_RECEIPT",sha256:digest(gate+"artifact")}]},bytes=encode(JSON.stringify(receipt)),sha256=db(bytes),objectId="obj"+objects.size,meta={id:objectId,version:"1",name:"V6_RELEASE_"+gate+"_"+sha256,mime:"application/json",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6ReleaseReceipt:sha256}};
+  const stable=gate==="W4_ISOLATED_CLOUD"?v6WorkspaceW4ReceiptObservation(S,digest,g,v6WorkspaceW4ReceiptKinds().map(kind=>({kind,sha256:digest(kind)}))):null;
+  const receipt={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate,...g,observationSha256:stable?.observationSha256??digest(gate),artifacts:stable?.artifacts??[{kind:"PROVIDER_RECEIPT",sha256:digest(gate+"artifact")}]},bytes=encode(JSON.stringify(receipt)),sha256=db(bytes),objectId="obj"+objects.size,meta={id:objectId,version:"1",name:"V6_RELEASE_"+gate+"_"+sha256,mime:"application/json",ownedByMe:true,shared:false,trashed:false,parents:[b.folderId],appProperties:{novelV6Writer:b.writerId,novelV6ReleaseReceipt:sha256}};
   objects.set(objectId,{meta,bytes});entries[gate]={objectId,version:"1",sha256,bytes:bytes.length};
  }
  const body={schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:b.folderId,...g,entries},idx={...body,seal:digest(C(body))};
  const io={held:()=>live,current:()=>live,index:()=>idx,checkBinding:()=>{bindingChecks++;return acl;},ownerOnly:()=>acl,digest,digestBytes:db,meta:k=>objects.get(k)?.meta,readPrivate:k=>objects.get(k),inspectGate:(gate,r)=>inspection?{verified:true,gate,observationSha256:stale?H:r.observationSha256,artifacts:r.artifacts}:null};
  const v=createV6WorkspaceReleaseEvidenceReader(S,io,b),gate=v6WorkspaceReleaseGates()[0],p=entries[gate],verify=()=>v.verifyReleaseReceipt(gate,p.sha256,g);
  ok("seven distinct gate receipts independently read and inspected",v6WorkspaceReleaseGates().every(k=>v.verifyReleaseReceipt(k,entries[k].sha256,g)));
+ const wa=v6WorkspaceW4ReceiptKinds().map(kind=>({kind,sha256:digest(kind)})),wobs=v6WorkspaceW4ReceiptObservation(S,digest,g,wa),wreceipt={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate:"W4_ISOLATED_CLOUD",...g,artifacts:wa,observationSha256:wobs.observationSha256};
+ ok("W4 stable commitment reproducible across independently reordered artifact observations",v6WorkspaceW4ReceiptCommitmentValid(S,digest,wreceipt,g)&&v6WorkspaceW4ReceiptObservation(S,digest,g,wa.slice().reverse()).observationSha256===wobs.observationSha256);
+ ok("W4 exact set refuses missing duplicate or uninspected artifacts",!v6WorkspaceW4ReceiptObservation(S,digest,g,wa.slice(1))&&!v6WorkspaceW4ReceiptObservation(S,digest,g,wa.slice(1).concat(wa[1]))&&!v6WorkspaceW4ReceiptObservation(S,digest,g,wa.slice(1).concat({kind:"UNINSPECTED",sha256:digest("other")})));
+ ok("W4 stable commitment refuses changed artifact bytes or foreign owner scope",!v6WorkspaceW4ReceiptCommitmentValid(S,digest,{...wreceipt,artifacts:wa.map((a,i)=>i?a:{...a,sha256:digest("changed")})},g)&&!v6WorkspaceW4ReceiptCommitmentValid(S,digest,wreceipt,{...g,scopeSeal:digest("changed")}));
+ ok("W4 receipt refuses a noncanonical artifact order or arbitrary observation hash",!v6WorkspaceW4ReceiptCommitmentValid(S,digest,{...wreceipt,artifacts:wa.slice().reverse()},g)&&!v6WorkspaceW4ReceiptCommitmentValid(S,digest,{...wreceipt,observationSha256:digest("arbitrary")},g));
  // The current installed index is only a private-property commitment.
  let indexRaw=JSON.stringify(idx),indexReads=0,indexMode="",clock=1000;
  const indexIO={now:()=>clock,current:()=>live,writer:()=>g.writerId,principal:()=>H,digest,indexRaw:()=>{indexReads++;return indexMode==="drift"&&indexReads%2===0?null:indexRaw;}};
