@@ -577,6 +577,116 @@ async function legacyStateTests(){
  return out;
 }
 
+
+// W5 request transport is separate from ordinary remoteRun. It may only
+// consume an independently issued exact ticket and an installed scope.
+// It is an integration library: no CLI or live server endpoint is enabled
+// until the independent full phase authority and native sender are wired.
+const dispatchCore=vm.runInNewContext(fs.readFileSync(path.join(__dirname,"workspace_sync_core.js"),"utf8")+"\n"+source+"\n({valid:v6WorkspaceW5DispatchScopeValid,request:v6WorkspaceW5DispatchRequest,dispatch:createV6WorkspaceW5Dispatch});");
+function createW5DispatchRemoteClient(scope,ticket,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),time=x=>Number.isSafeInteger(x)&&x>=0,eq=(a,b)=>C(a)===C(b);
+ const {seal,...body}=scope||{},g=remoteScope(scope?.executable),d=scope?.dispatchScope,{seal:ts,...tb}=ticket||{};
+ if(!scope||Object.keys(body).sort().join(",")!=="dispatchScope,executable,kind,ownerApproved,schema"||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_W5_EXECUTABLE_V1"||scope.ownerApproved!==true||!H(seal)||digest(C(body))!==seal||!dispatchCore.valid(S,digest,d)||d.writerId!==g.scriptId||d.sourceSha256!==g.codeSha256||!ticket||ticket.schema!==1||ticket.kind!=="WORKSPACE_W5_NATIVE_DISPATCH_V1"||ticket.state!=="ISSUED"||ticket.claimId!==null||ticket.claimedAt!==null||ticket.claimExpiresAt!==null||ts!==d.ticketSeal||digest(C(tb))!==ts||ticket.writerId!==d.writerId||ticket.sourceSha256!==d.sourceSha256||ticket.operationSeal!==d.operationSeal||ticket.grantSeal!==d.grantSeal||ticket.expiresAt!==d.expiresAt||![ticket.challengeHash,ticket.descriptorSeal,ticket.pendingSha256,ticket.evidenceSha256,ticket.manifestSha256,ticket.scopeSeal].every(H)||![ticket.baselineHead,ticket.candidateHead].every(G)||ticket.baselineHead===ticket.candidateHead||!time(ticket.issuedAt)||!time(ticket.expiresAt)||!time(ticket.grantExpiresAt)||ticket.expiresAt>Math.min(ticket.issuedAt+600000,ticket.grantExpiresAt)||typeof io.read!=="function"||typeof io.begin!=="function"||typeof io.finish!=="function")throw Error("OBSERVER_W5_REMOTE_SCOPE");
+ const pin=C([scope,ticket]),current=()=>io.current()===true&&C([scope,ticket])===pin&&time(io.now())&&io.now()>=ticket.issuedAt&&io.now()<ticket.expiresAt;
+ function validateClaim(q,id,started,now){
+  if(!q||!time(q.claimedAt)||!time(q.claimExpiresAt)||q.claimedAt<started||q.claimedAt>now||q.claimExpiresAt<=now||q.claimExpiresAt>Math.min(q.claimedAt+120000,ticket.expiresAt))return false;
+  const b={...tb,state:"CLAIMED",claimId:id,claimedAt:q.claimedAt,claimExpiresAt:q.claimExpiresAt};
+  return eq(q,{...b,seal:digest(C(b))});
+ }
+ function validatePermit(v,q,id,now){
+  if(!v||!time(v.observedAt)||!time(v.expiresAt)||v.observedAt<q.claimedAt||v.observedAt>now||v.expiresAt<=now||v.expiresAt>Math.min(v.observedAt+15000,q.claimExpiresAt))return false;
+  const b={schema:1,kind:"WORKSPACE_W5_NATIVE_DISPATCH_CHECK_V1",claimSeal:q.seal,claimId:id,operationSeal:ticket.operationSeal,writerId:ticket.writerId,sourceSha256:ticket.sourceSha256,grantSeal:ticket.grantSeal,descriptorSeal:ticket.descriptorSeal,baselineHead:ticket.baselineHead,candidateHead:ticket.candidateHead,observedAt:v.observedAt,expiresAt:v.expiresAt,releaseAuthorized:false,gatePassed:false};
+  return eq(v,{...b,seal:digest(C(b))});
+ }
+ async function run(operation,proofSeal,challenge,claimId){
+  if(!current()||!["CLAIM","AUTHORIZE"].includes(operation)||![proofSeal,challenge,claimId].every(H)||digest(challenge)!==ticket.challengeHash)throw Error("OBSERVER_W5_REMOTE_REQUEST");
+  if(io.read(operation)!==null)throw Error("OBSERVER_W5_REMOTE_PREVIOUS_REVIEW");
+  let claimed=null;
+  if(operation==="CLAIM"){
+   if(proofSeal!==ts)throw Error("OBSERVER_W5_REMOTE_REQUEST");
+  }else{
+   const prior=io.read("CLAIM"),p=prior?.intent,r=prior?.result;
+   if(!p||!r||p.schema!==1||p.kind!=="W5_OWNER_REMOTE_INTENT_V1"||p.operation!=="CLAIM"||p.scopeSeal!==seal||p.operationSeal!==d.operationSeal||p.ticketSeal!==ts||p.claimId!==claimId||p.proofSeal!==ts||!time(p.startedAt)||r.status!=="WORKSPACE_W5_DISPATCH_CLAIMED"||r.claim?.seal!==proofSeal||!validateClaim(r.claim,claimId,p.startedAt,io.now()))throw Error("OBSERVER_W5_REMOTE_CLAIM_REQUIRED");
+   claimed=r.claim;
+  }
+  const active=()=>current()&&(!claimed||io.now()<claimed.claimExpiresAt);
+  const proof=await remotePreflight(g,{...io,current:active});
+  if(!active()||io.read(operation)!==null||proof.codeSha256!==d.sourceSha256)throw Error("OBSERVER_W5_REMOTE_CHANGED");
+  const startedAt=io.now(),intent={schema:1,kind:"W5_OWNER_REMOTE_INTENT_V1",scopeSeal:seal,operationSeal:d.operationSeal,ticketSeal:ts,operation,claimId,proofSeal,startedAt,releaseAuthorized:false};
+  io.begin(operation,intent);
+  if(!active()||!eq(io.read(operation),{intent,result:null}))throw Error("OBSERVER_W5_REMOTE_JOURNAL");
+  const request={schema:1,scopeSeal:d.seal,operation,proofSeal,challenge,claimId};
+  let result;
+  // Exactly one POST, devMode false, same pinned MYSELF executable.
+  // A lost reply leaves the durable intent in place forever for review.
+  try{
+   const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",io.executionToken(),io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW5Dispatch",parameters:[request],devMode:false}),r=response?.response?.result,now=io.now(),field=operation==="CLAIM"?"claim":"check",status=operation==="CLAIM"?"WORKSPACE_W5_DISPATCH_CLAIMED":"WORKSPACE_W5_DISPATCH_CURRENT";
+   if(!active()||response?.done!==true||response.error||!r||r.status!==status||r.releaseAuthorized!==false||r.gatePassed!==false||r.driveVerified!==false||Object.keys(r).sort().join(",")!==[field,"driveVerified","gatePassed","releaseAuthorized","status"].sort().join(",")||!(operation==="CLAIM"?validateClaim(r.claim,claimId,startedAt,now):validatePermit(r.check,claimed,claimId,now)))throw Error("OBSERVER_W5_REMOTE_RESPONSE");
+   result=JSON.parse(C(r));
+  }catch(_){throw Error("OBSERVER_W5_REMOTE_UNCERTAIN_STOP");}
+  if(!active()||!eq(io.read(operation),{intent,result:null}))throw Error("OBSERVER_W5_REMOTE_UNCERTAIN_STOP");
+  io.finish(operation,result);
+  if(!eq(io.read(operation),{intent,result})||!active()||operation==="AUTHORIZE"&&io.now()>=result.check.expiresAt)throw Error("OBSERVER_W5_REMOTE_UNCERTAIN_STOP");
+  return result;
+ }
+ return {claim:(seal,challenge,id)=>run("CLAIM",seal,challenge,id),authorize:(seal,challenge,id)=>run("AUTHORIZE",seal,challenge,id)};
+}
+// One canonical private journal per approved operation; caller cannot
+// choose an alternate attempt directory. Raw challenge/token never stored.
+function w5DispatchOwnerJournal(scope,home=require("node:os").homedir()){
+ if(!dispatchCore.valid(S,digest,scope?.dispatchScope))throw Error("OBSERVER_W5_REMOTE_SCOPE");
+ const root=path.join(home,".novel-v6-remote"),dir=path.join(root,"W5_DISPATCH_"+scope.dispatchScope.operationSeal);
+ for(const p of [root,dir]){
+  try{fs.mkdirSync(p,{mode:0o700});}catch(e){if(e.code!=="EEXIST")throw e;}
+  w5InputLocalJournal(p);
+ }
+ const name=(op,suffix)=>{if(!["CLAIM","AUTHORIZE"].includes(op))throw Error("OBSERVER_W5_REMOTE_REQUEST");return path.join(dir,op+"."+suffix+".json");};
+ function readFile(p){if(!fs.existsSync(p))return null;const f=privatePath(p,true);if(fs.lstatSync(f).size>65536)throw Error("OBSERVER_W5_REMOTE_JOURNAL");return JSON.parse(fs.readFileSync(f,"utf8"));}
+ function save(p,x){exclusiveRemoteFile(p,x);if(process.platform!=="win32"){const fd=fs.openSync(dir,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}
+ return {read:op=>{const intent=readFile(name(op,"intent")),result=readFile(name(op,"result"));if(!intent&&result)throw Error("OBSERVER_W5_REMOTE_JOURNAL");return intent?{intent,result}:null;},begin:(op,x)=>save(name(op,"intent"),x),finish:(op,x)=>save(name(op,"result"),x)};
+}
+async function w5DispatchTransportTests(){
+ const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),seal=b=>({...b,seal:digest(C(b))});
+ const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],ident=identity(files),exec=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"writer",deploymentId:"deployment",versionNumber:3,codeSha256:ident.codeSha256,fileSetSha256:ident.fileSetSha256,allowed:["STATUS"]});
+ const plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:"c".repeat(40),candidateTree:"d".repeat(40),rollbackTree:"c".repeat(40),manifestSha256:H,moves:1,referenceEdits:1},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
+ function fixture(){
+  let now=1000,active=true,head=A,row=null,mode="",posts=0,writes=0,records=new Map();
+  const workspace={rootId:"root",identityVerified:true,ancestryVerified:true},legacy={mirrorRootId:"old",allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0},baseline={gitHead:A,legacyStateSha256:H,manifestSha256:H,rollbackVerified:true},observed={gitHead:A,legacyStateSha256:H,manifestSha256:H,legacyStillStopped:true,fresh:true,activeWriters:0},e={transition:{phase:"PRODUCTION_MIGRATION",workspace,legacy,baseline,observed,authorization:{ownerApproved:true,phase:"PRODUCTION_MIGRATION",rootId:"root"}},receipts:{W4_ISOLATED_CLOUD:H}},g=seal({schema:1,mode:"WORKSPACE_PREACTIVATION_PHASE_V1",phase:"PRODUCTION_MIGRATION",ownerApproved:true,repository:plan.repository,ref:plan.ref,writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",sourceSha256:exec.codeSha256,evidenceSha256:digest(C(e)),expiresAt:1000000}),desc=seal({schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:"writer",folderId:"private",binding:H,grantSeal:g.seal,operationSeal:key,objectId:"manifest",version:"1",bytes:100,sha256:H}),pending={schema:1,phase:"PENDING",operationSeal:key,grantSeal:g.seal,plan};
+  const coreIO={digest,now:()=>now,head:()=>head,held:()=>active,runtimeCurrent:()=>active,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:()=>active,pending:()=>pending,manifestDescriptor:()=>desc,verifyManifest:()=>mode!=="manifest",record:()=>row,save:x=>{writes++;row=JSON.parse(JSON.stringify(x));},verifyPreactivationReceipts:()=>mode!=="receipt",inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:A,workspaceRootId:"root",baselineManifestSha256:H,legacyStateSha256:H,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed}),preactivationState:()=>({releaseSeal:g.seal,writerId:"writer",sourceSha256:exec.codeSha256,workspaceRootId:"root",activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true})};
+  const ticket=dispatchCore.dispatch(S,coreIO,plan,expected).issue(digest(secret),()=>true).ticket;
+  if(!ticket)throw Error("fixture ticket");
+  const principal=digest("owner"),ds=seal({schema:1,kind:"WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",writerId:"writer",operationSeal:key,grantSeal:g.seal,sourceSha256:exec.codeSha256,principalSha256:principal,ticketSeal:ticket.seal,expiresAt:ticket.expiresAt}),scope=seal({schema:1,kind:"WORKSPACE_OWNER_W5_EXECUTABLE_V1",ownerApproved:true,executable:exec,dispatchScope:ds});
+  const endpoint={...coreIO,scope:()=>ds,writerId:()=>"writer",principalSha256:()=>mode==="principal"?H:principal,dispatch:fence=>dispatchCore.dispatch(S,{...coreIO,runtimeCurrent:()=>active&&fence()},plan,expected)};
+  const io={now:()=>now,current:()=>active,readToken:()=>"observer",executionToken:()=>"execute",read:k=>records.get(k)||null,begin:(k,x)=>{if(records.has(k)||mode==="disk")throw Error("fixture disk");records.set(k,{intent:x,result:null});},finish:(k,x)=>{if(mode==="finish")throw Error("fixture disk");records.get(k).result=x;},fetch:async(u,o)=>{
+   const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.redirect!=="error")throw Error("fixture scope");
+   if(o.method==="POST"){
+    posts++;const q=JSON.parse(o.body);if(o.headers.Authorization!=="Bearer execute"||q.function!=="novelV6WorkspaceOwnerW5Dispatch"||q.devMode!==false||q.parameters.length!==1||url.pathname!=="/v1/scripts/deployment:run")throw Error("fixture request");
+    const r=dispatchCore.request(S,endpoint,q.parameters[0]);
+    if(mode==="lost")throw Error("lost");
+    if(mode==="expiry")now+=15001;
+    return new Response(JSON.stringify({done:true,response:{result:mode==="tamper"?{...r,releaseAuthorized:true}:r}}),{status:200});
+   }
+   if(o.headers.Authorization!=="Bearer observer")throw Error("fixture observer");
+   const r=url.pathname.endsWith("/content")?{scriptId:"writer",files}:url.pathname.includes("/deployments/")?{deploymentId:"deployment",deploymentConfig:{scriptId:"writer",versionNumber:mode==="version"?4:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:"MYSELF"}}}]}:{scriptId:"writer",title:"Novel_Sync_V6_PRIVATE"};
+   return new Response(JSON.stringify(r),{status:200});
+  }};
+  const client=createW5DispatchRemoteClient(scope,ticket,io),claim=()=>client.claim(ticket.seal,secret,claimId),authorize=q=>client.authorize(q.claim.seal,secret,claimId);
+  return {scope,ticket,io,client,claim,authorize,set:m=>{mode=m;},state:()=>({posts,writes,row,records}),head:k=>{head=k;}};
+ }
+ let f=fixture(),r=await f.claim();ok("authenticated fixed REST request executes real durable claim",r.status==="WORKSPACE_W5_DISPATCH_CLAIMED"&&f.state().posts===1&&f.state().writes===2&&f.state().row.state==="CLAIMED");
+ ok("same claim cannot be resent",await fails(f.claim)&&f.state().posts===1);
+ const v=await f.authorize(r);ok("actual single-use final permit is consumed before response",v.status==="WORKSPACE_W5_DISPATCH_CURRENT"&&f.state().posts===2&&f.state().writes===3&&f.state().row.state==="SEND_RESERVED"&&v.gatePassed===false);
+ ok("no second authorization or secret persisted",await fails(()=>f.authorize(r))&&f.state().posts===2&&!JSON.stringify([...f.state().records.values()]).includes('"challenge":'));
+ for(const m of ["version","disk"]){f=fixture();f.set(m);ok(m+" denies POST before durable reservation",await fails(f.claim)&&f.state().posts===0);}
+ for(const m of ["lost","tamper","finish"]){f=fixture();f.set(m);ok(m+" leaves pending and blocks resend",await fails(f.claim)&&await fails(f.claim)&&f.state().posts===1&&f.state().records.get("CLAIM").result===null);}
+ f=fixture();f.set("principal");ok("wrong effective principal cannot consume actual claim",await fails(f.claim)&&f.state().writes===1);
+ f=fixture();r=await f.claim();f.set("manifest");ok("independent manifest recheck required at final permit",await fails(()=>f.authorize(r))&&f.state().writes===2);
+ f=fixture();r=await f.claim();f.head(B);ok("advanced main blocks final permit",await fails(()=>f.authorize(r))&&f.state().writes===2);
+ f=fixture();r=await f.claim();f.set("expiry");ok("expired final permit cannot be returned",await fails(()=>f.authorize(r))&&f.state().row.state==="SEND_RESERVED");
+ const home=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"novel-w5-request-"));try{const j=w5DispatchOwnerJournal(f.scope,home);j.begin("CLAIM",{fixture:true});const second=w5DispatchOwnerJournal(f.scope,home);ok("canonical owner journal survives restart and duplicate claim",C(second.read("CLAIM"))===C({intent:{fixture:true},result:null})&&await fails(()=>second.begin("CLAIM",{fixture:true})));}finally{fs.rmSync(home,{recursive:true,force:true});}
+ return out;
+}
+
 // Private W5 input upload: separately approved scope, no source writes.
 // A reserved Drive ID is persisted before the only POST. Every subsequent
 // invocation is GET-only, including after an unknown upload result.
@@ -702,10 +812,10 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
  if(mode==="--observe-principal"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
