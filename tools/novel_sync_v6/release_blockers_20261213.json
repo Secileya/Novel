@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "12/16 W5正式owner控制鏈實作：a0369fc1接通既有private input capsule、manifest STAGE、PREPARE exact transaction、durable PENDING journal與CLAIM/AUTHORIZE，集中同一個held ScriptLock、budget、固定phase grant/evidence及現行獨立observer contract。STAGE/PREPARE由另行核准的私有preparation scope限制實際principal、input scope、operation、grant、challenge hash及期限；plan從已核對ACL/version/bytes SHA的既有capsule解析並驗operationSeal，不接受RPC指定plan/Drive ID/發布者；CLAIM/AUTHORIZE只從原PENDING journal取得plan與expected，重用原先單次dispatch及phase/manifest/live驗證，拒絕foreign、已VERIFIED或篡改journal；仍不開公開入口，正式獨立observer未具體接通時必須hold。4d2487dd補owner REST→GAS reader原有fixture plan discovery及篡改/ACL/descriptor三項回歸。實際provider blob 94580d010ed9cb4cd37a79b7f23174d1c5f19406、owner blob 226d95c83e1ce9523b93364bbce22d965e779b5a語法/讀回通過；原canonical V8 dispatch mock33/33（+5），owner新增3項待完整CI。上一輪49822608275 offline已success、family-chain in_progress，證明小型實際local Git整合W4 fixture已修正，完整family-chain仍待核對。此輪是實際W5 GAS內部控制接合，非已部署或公開API；新preparation scope需與現有owner設定交付整合，不要求作者現在手填。下一動作：直接接通實際獨立gate/preservation/phase inspector、正式observer provider及既有W5公開入口、公開tick、Drive與canonical家庭01/05交付；不重造W5/ W4工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停舊writer、改正式資料或授權。"
+    "next": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "12/16 W5正式owner控制鏈實作：a0369fc1接通既有private input capsule、manifest STAGE、PREPARE exact transaction、durable PENDING journal與CLAIM/AUTHORIZE，集中同一個held ScriptLock、budget、固定phase grant/evidence及現行獨立observer contract。STAGE/PREPARE由另行核准的私有preparation scope限制實際principal、input scope、operation、grant、challenge hash及期限；plan從已核對ACL/version/bytes SHA的既有capsule解析並驗operationSeal，不接受RPC指定plan/Drive ID/發布者；CLAIM/AUTHORIZE只從原PENDING journal取得plan與expected，重用原先單次dispatch及phase/manifest/live驗證，拒絕foreign、已VERIFIED或篡改journal；仍不開公開入口，正式獨立observer未具體接通時必須hold。4d2487dd補owner REST→GAS reader原有fixture plan discovery及篡改/ACL/descriptor三項回歸。實際provider blob 94580d010ed9cb4cd37a79b7f23174d1c5f19406、owner blob 226d95c83e1ce9523b93364bbce22d965e779b5a語法/讀回通過；原canonical V8 dispatch mock33/33（+5），owner新增3項待完整CI。上一輪49822608275 offline已success、family-chain in_progress，證明小型實際local Git整合W4 fixture已修正，完整family-chain仍待核對。此輪是實際W5 GAS內部控制接合，非已部署或公開API；新preparation scope需與現有owner設定交付整合，不要求作者現在手填。下一動作：直接接通實際獨立gate/preservation/phase inspector、正式observer provider及既有W5公開入口、公開tick、Drive與canonical家庭01/05交付；不重造W5/ W4工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停舊writer、改正式資料或授權。",
+    "activeStep": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "12/16 W5正式owner控制鏈實作：a0369fc1接通既有private input capsule、manifest STAGE、PREPARE exact transaction、durable PENDING journal與CLAIM/AUTHORIZE，集中同一個held ScriptLock、budget、固定phase grant/evidence及現行獨立observer contract。STAGE/PREPARE由另行核准的私有preparation scope限制實際principal、input scope、operation、grant、challenge hash及期限；plan從已核對ACL/version/bytes SHA的既有capsule解析並驗operationSeal，不接受RPC指定plan/Drive ID/發布者；CLAIM/AUTHORIZE只從原PENDING journal取得plan與expected，重用原先單次dispatch及phase/manifest/live驗證，拒絕foreign、已VERIFIED或篡改journal；仍不開公開入口，正式獨立observer未具體接通時必須hold。4d2487dd補owner REST→GAS reader原有fixture plan discovery及篡改/ACL/descriptor三項回歸。實際provider blob 94580d010ed9cb4cd37a79b7f23174d1c5f19406、owner blob 226d95c83e1ce9523b93364bbce22d965e779b5a語法/讀回通過；原canonical V8 dispatch mock33/33（+5），owner新增3項待完整CI。上一輪49822608275 offline已success、family-chain in_progress，證明小型實際local Git整合W4 fixture已修正，完整family-chain仍待核對。此輪是實際W5 GAS內部控制接合，非已部署或公開API；新preparation scope需與現有owner設定交付整合，不要求作者現在手填。下一動作：直接接通實際獨立gate/preservation/phase inspector、正式observer provider及既有W5公開入口、公開tick、Drive與canonical家庭01/05交付；不重造W5/ W4工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停舊writer、改正式資料或授權。",
-    "next": "12/16 W5正式owner控制鏈實作：a0369fc1接通既有private input capsule、manifest STAGE、PREPARE exact transaction、durable PENDING journal與CLAIM/AUTHORIZE，集中同一個held ScriptLock、budget、固定phase grant/evidence及現行獨立observer contract。STAGE/PREPARE由另行核准的私有preparation scope限制實際principal、input scope、operation、grant、challenge hash及期限；plan從已核對ACL/version/bytes SHA的既有capsule解析並驗operationSeal，不接受RPC指定plan/Drive ID/發布者；CLAIM/AUTHORIZE只從原PENDING journal取得plan與expected，重用原先單次dispatch及phase/manifest/live驗證，拒絕foreign、已VERIFIED或篡改journal；仍不開公開入口，正式獨立observer未具體接通時必須hold。4d2487dd補owner REST→GAS reader原有fixture plan discovery及篡改/ACL/descriptor三項回歸。實際provider blob 94580d010ed9cb4cd37a79b7f23174d1c5f19406、owner blob 226d95c83e1ce9523b93364bbce22d965e779b5a語法/讀回通過；原canonical V8 dispatch mock33/33（+5），owner新增3項待完整CI。上一輪49822608275 offline已success、family-chain in_progress，證明小型實際local Git整合W4 fixture已修正，完整family-chain仍待核對。此輪是實際W5 GAS內部控制接合，非已部署或公開API；新preparation scope需與現有owner設定交付整合，不要求作者現在手填。下一動作：直接接通實際獨立gate/preservation/phase inspector、正式observer provider及既有W5公開入口、公開tick、Drive與canonical家庭01/05交付；不重造W5/ W4工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停舊writer、改正式資料或授權。",
+    "activeStep": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
+    "next": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13271,25 +13271,17 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "status": "W5_INTERNAL_OWNER_CONTROL_CONNECTED",
-        "summary": "12/16 W5正式owner控制鏈實作：a0369fc1接通既有private input capsule、manifest STAGE、PREPARE exact transaction、durable PENDING journal與CLAIM/AUTHORIZE，集中同一個held ScriptLock、budget、固定phase grant/evidence及現行獨立observer contract。STAGE/PREPARE由另行核准的私有preparation scope限制實際principal、input scope、operation、grant、challenge hash及期限；plan從已核對ACL/version/bytes SHA的既有capsule解析並驗operationSeal，不接受RPC指定plan/Drive ID/發布者；CLAIM/AUTHORIZE只從原PENDING journal取得plan與expected，重用原先單次dispatch及phase/manifest/live驗證，拒絕foreign、已VERIFIED或篡改journal；仍不開公開入口，正式獨立observer未具體接通時必須hold。4d2487dd補owner REST→GAS reader原有fixture plan discovery及篡改/ACL/descriptor三項回歸。實際provider blob 94580d010ed9cb4cd37a79b7f23174d1c5f19406、owner blob 226d95c83e1ce9523b93364bbce22d965e779b5a語法/讀回通過；原canonical V8 dispatch mock33/33（+5），owner新增3項待完整CI。上一輪49822608275 offline已success、family-chain in_progress，證明小型實際local Git整合W4 fixture已修正，完整family-chain仍待核對。此輪是實際W5 GAS內部控制接合，非已部署或公開API；新preparation scope需與現有owner設定交付整合，不要求作者現在手填。下一動作：直接接通實際獨立gate/preservation/phase inspector、正式observer provider及既有W5公開入口、公開tick、Drive與canonical家庭01/05交付；不重造W5/ W4工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停舊writer、改正式資料或授權。",
+        "status": "W5_PHASE_AND_DISPATCH_SCOPE_CONNECTED",
+        "summary": "12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。",
         "sourceCommits": [
-          "a0369fc1befc1be47660089c4b84bf862b69557c",
-          "4d2487ddb8f46d36a2184315c22b3fb214a7e2ad"
+          "9bdf020be647a0457b587e1aeb2bcaa81bc43206"
         ],
-        "blobs": {
-          "provider": "94580d010ed9cb4cd37a79b7f23174d1c5f19406",
-          "owner": "226d95c83e1ce9523b93364bbce22d965e779b5a"
-        },
+        "recoveredProviderBlob": "abb059a4edbc431a232bfaede5bb8dd83f9679f2",
+        "providerBlob": "8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f",
         "checks": {
-          "dispatch": 33,
-          "ownerInputPending": 3
-        },
-        "ci": {
-          "previous": 49822608275,
-          "offline": "success",
-          "familyChain": "in_progress",
-          "latest": "not yet returned"
+          "migrationInspector": 12,
+          "dispatch": 40,
+          "writerObserver": 23
         },
         "live": false
       },
@@ -15069,6 +15061,30 @@
           "failed": 49816304969,
           "fix": 49822345053,
           "pending": 49822608275
+        },
+        "live": false
+      },
+      "previousProgress_20261216_W5Owner": {
+        "date": "2026-12-16",
+        "status": "W5_INTERNAL_OWNER_CONTROL_CONNECTED",
+        "summary": "12/16 W5正式owner控制鏈實作：a0369fc1接通既有private input capsule、manifest STAGE、PREPARE exact transaction、durable PENDING journal與CLAIM/AUTHORIZE，集中同一個held ScriptLock、budget、固定phase grant/evidence及現行獨立observer contract。STAGE/PREPARE由另行核准的私有preparation scope限制實際principal、input scope、operation、grant、challenge hash及期限；plan從已核對ACL/version/bytes SHA的既有capsule解析並驗operationSeal，不接受RPC指定plan/Drive ID/發布者；CLAIM/AUTHORIZE只從原PENDING journal取得plan與expected，重用原先單次dispatch及phase/manifest/live驗證，拒絕foreign、已VERIFIED或篡改journal；仍不開公開入口，正式獨立observer未具體接通時必須hold。4d2487dd補owner REST→GAS reader原有fixture plan discovery及篡改/ACL/descriptor三項回歸。實際provider blob 94580d010ed9cb4cd37a79b7f23174d1c5f19406、owner blob 226d95c83e1ce9523b93364bbce22d965e779b5a語法/讀回通過；原canonical V8 dispatch mock33/33（+5），owner新增3項待完整CI。上一輪49822608275 offline已success、family-chain in_progress，證明小型實際local Git整合W4 fixture已修正，完整family-chain仍待核對。此輪是實際W5 GAS內部控制接合，非已部署或公開API；新preparation scope需與現有owner設定交付整合，不要求作者現在手填。下一動作：直接接通實際獨立gate/preservation/phase inspector、正式observer provider及既有W5公開入口、公開tick、Drive與canonical家庭01/05交付；不重造W5/ W4工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停舊writer、改正式資料或授權。",
+        "sourceCommits": [
+          "a0369fc1befc1be47660089c4b84bf862b69557c",
+          "4d2487ddb8f46d36a2184315c22b3fb214a7e2ad"
+        ],
+        "blobs": {
+          "provider": "94580d010ed9cb4cd37a79b7f23174d1c5f19406",
+          "owner": "226d95c83e1ce9523b93364bbce22d965e779b5a"
+        },
+        "checks": {
+          "dispatch": 33,
+          "ownerInputPending": 3
+        },
+        "ci": {
+          "previous": 49822608275,
+          "offline": "success",
+          "familyChain": "in_progress",
+          "latest": "not yet returned"
         },
         "live": false
       }
