@@ -5,6 +5,8 @@
 
 ## 現行控制台（以最上方為準）
 
+**本輪實際收束（12/16，優先於下方舊施工紀錄）：** 開發分支 owner roster 已接既有退役 verifier，退役後固定 inert HEAD 與原始 source 私人備份分開核對，不再要求舊專案仍有可執行 RPC；cutover/state/history 未獨立核驗仍 hold。source `fa6935fe984435515656522c17cb4f88db2beb65`，提交讀回 blob `ab89fd57e3377f2be83c85be922bb93ca01b5506`，語法與定向 mock 路由 6/6 通過（非密碼學 fixture digest）；Node 新回歸5項待 [CI 49789225568](https://github.com/Secileya/Novel/actions/runs/49789225568)。[前輪 CI 49787442298](https://github.com/Secileya/Novel/actions/runs/49787442298) offline success，family-chain 索引追趕、required source compare、changed audit 已 success，完整 job 仍 in_progress。最新開發交接 `b76d2720b8666bae796af437ec8b1d47dc977e9a`、台帳 `fe67d7288cfc84f586300811a4e9724cdc7a17a4`。**下一動作**：直接接通既有獨立 gate/preservation inspector（cutover proof 保存/讀回與真實原件歷史），正式 runtime dispatch 及 W1–W3 剩餘必要功能，不再擴建備份；真實 Google 驗收集中一次 paused 部署。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED，公開 tick 尚停用。程式只在開發分支，main 僅更新本交接，無正式資料、停機、部署或授權改動。
+
 **現行狀態：RELEASE_BLOCKED_UNIFIED_WORKSPACE_REBASE；U1/U2 接合。** W1 雲端雙向引擎為優先，W2/W3 可並行批次施工。以下現行控制台是唯一進度與下一動作；本檔第六節起的日期批次及舊下一動作保留為歷史證據，不得重新當施工指令。
 
 - 歷史已核對 main 資料基線：固定CI main `1788638149a3e2b658da1266bf15ea35a9842f4d` 5612 blobs、5259文字全掃0跳過、275搬移0碰撞、8文件138引用修正、675歷史/衍生保全hold；實際本地Git CAS及獨立整樹讀回、精確原樹回滾14項通過。相對深度基線 `ec482fb3e7b24ed725bfaaebf8ba794f3539c87e` 73新增94修改0刪除、167變動文字37按需錨點0跳過。家庭29卷+導航、267索引、歷史五卷與master SHA256 `af54a11ac6ff197e375d8867b9e1bc7945986b6a9868fe768b7123c622603071` 精確Git驗證；實際舊Drive29冊全文讀回相符，但raw樣本多775 bytes、鄰接主檔多697 bytes且SHA不同，非正式Drive/AI驗收。32現行導航已定位24歷史原件及固定修復候選，4程式literal待遷移後再生成；其餘未解析保留歷史證據。
