@@ -275,7 +275,7 @@ async function withVerifiedW5NativeDispatchRemote(repo,indir,operationSeal,trans
  },true);
 }
 
-function testLocalMigrationCAS(repo,report){
+async function testLocalMigrationCAS(repo,report){
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"novel-w5-local-")),source=fs.realpathSync(repo),work=path.join(tmp,"work"),remote=path.join(tmp,"receiver.git"),checks=[];
  // Do not inherit hooks, URL rewriting, credential helpers, injected config
  // or protocol handlers. This rehearsal may communicate only with local Git.
@@ -321,7 +321,7 @@ function testLocalMigrationCAS(repo,report){
   // bundle. Only phase observation and owner approval are synthetic here.
   // The private journal is disk-backed, the provider is real local Git.
   const S=require("../novel_sync_v5/checkpoint_store.js"),C=S.canonical,vm=require("node:vm"),load=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
-  const {step,stage,readManifest,dispatch,decodeStageInput}=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\n({step:runV6WorkspaceW5ManifestBoundGitStep,stage:runV6WorkspaceW5ManifestStage,readManifest:v6WorkspaceReadW5PrivateManifest,dispatch:createV6WorkspaceW5Dispatch,decodeStageInput:v6WorkspaceW5PrivateStageInput});");
+  const {step,stage,readManifest,dispatch,request,decodeStageInput}=vm.runInNewContext(load("workspace_sync_core.js")+"\n"+load("workspace_provider.js")+"\n({step:runV6WorkspaceW5ManifestBoundGitStep,stage:runV6WorkspaceW5ManifestStage,readManifest:v6WorkspaceReadW5PrivateManifest,dispatch:createV6WorkspaceW5Dispatch,request:v6WorkspaceW5DispatchRequest,decodeStageInput:v6WorkspaceW5PrivateStageInput});");
   const inspect=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceInspectW5GitReadback;");
   const exact=vm.runInNewContext(load("workspace_provider.js")+"\nv6WorkspaceW5ExactManifestProof;");
   // REST-shaped responses generated from actual immutable local Git objects.
@@ -434,8 +434,71 @@ function testLocalMigrationCAS(repo,report){
   ok("receiver refuses unapproved commit and release claims",replace("capsule.json",b=>JSON.stringify({...JSON.parse(b),releaseAuthorized:true}))&&replace("capsule.json",b=>JSON.stringify({...JSON.parse(b),plan:{...meta.plan,candidateHead:before}})));
   if(process.platform!=="win32"){fs.chmodSync(capfile("manifest.json"),0o644);ok("receiver refuses shared private input",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.chmodSync(capfile("manifest.json"),0o600);}
   fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
-  return {status:"W5_ACTUAL_LOCAL_GIT_CAS_PASS_NOT_PRODUCTION",pinnedMain:before,manifestSha256,fullReportSha256:compact.sourceReportSha256,compactManifestBytes:cap.manifestBytes,privateBundleBytes:cap.bundleBytes,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,moves:proof.moves,referenceEdits:proof.referenceEdits,documentsPatched:proof.editedDocuments,checks:checks.length,localPushAttempts:pushes,realProductionWrites:0,driveVerified:false,releaseAuthorized:false};
+  // End-to-end async owner REST -> actual dispatch core -> real local
+  // receive-pack. Independent disposable receiver; never GitHub network.
+  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
+  const executableFiles=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(n=>({name:"Code"+n,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+n+" of 3. Do not edit. */\n// fixture"}))],identityProof=identity(executableFiles),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:g.writerId,deploymentId:"fixtureDeployment",versionNumber:3,codeSha256:identityProof.codeSha256,fileSetSha256:identityProof.fileSetSha256,allowed:["STATUS"]});
+  let asyncPushes=0,asyncPosts=0,asyncChecks=0;
+  const aok=(n,v)=>{ok(n,v);asyncChecks++;},afail=async f=>{try{await f();return false;}catch(_){return true;}};
+  const asyncResult=await inspectW5Capsule(source,capsuleDir,meta.operationSeal,async ctx=>{
+   const cp=ctx.plan,ck=ctx.operationSeal,receiver=path.join(ctx.root,"async-receiver.git");run(ctx.root,["clone","--shared","--bare","--",source,receiver]);
+   run(receiver,["update-ref",ref,before]);
+   const rhead=()=>run(receiver,["rev-parse",ref]),rtree=()=>run(receiver,["rev-parse",ref+"^{tree}"]);
+   const ae={...e,transition:{...e.transition,baseline:{...baseline,manifestSha256:cp.manifestSha256},observed:{...observed,manifestSha256:cp.manifestSha256}}};
+   const ag=seal({...body,operationSeal:ck,sourceSha256:executable.codeSha256,evidenceSha256:D(C(ae))}),ax={...expected,operationSeal:ck},descriptor=seal({schema:1,kind:"WORKSPACE_W5_PRIVATE_MANIFEST_V1",ownerApproved:true,writerId:ag.writerId,folderId:"private",binding:ag.binding,grantSeal:ag.seal,operationSeal:ck,objectId:"manifest",version:"1",bytes:manifest.length,sha256:cp.manifestSha256}),pending={schema:1,phase:"PENDING",operationSeal:ck,grantSeal:ag.seal,plan:cp};
+   const expectedPrincipal=D("fixture async principal");
+   function fixture(mode){
+    // A separate synthetic journal per case, but one canonical home per
+    // attempt within the case. Fixture-only ref resets between cases.
+    if(rhead()!==before)run(receiver,["update-ref",ref,before,rhead()]);
+    const home=fs.mkdtempSync(path.join(ctx.root,"owner-"));let now=1000,row=null,posts=0,sends=0,valid=true,held=true;
+    const nonce=crypto.randomBytes(32).toString("hex"),baseIO={digest:D,now:()=>now,head:rhead,held:()=>held,runtimeCurrent:()=>valid,phaseGrant:()=>ag,phaseEvidence:()=>ae,phaseGrantCurrent:()=>valid,pending:()=>pending,manifestDescriptor:()=>descriptor,verifyManifest:()=>valid,record:()=>row,save:x=>{row=JSON.parse(JSON.stringify(x));},verifyPreactivationReceipts:()=>valid,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:rhead(),workspaceRootId:workspace.rootId,baselineManifestSha256:cp.manifestSha256,legacyStateSha256:hash,rollbackVerified:true,sourceBaselineVerified:rhead()===before,workspace,legacy,observed:ae.transition.observed}),preactivationState:()=>({releaseSeal:ag.seal,writerId:ag.writerId,sourceSha256:ag.sourceSha256,workspaceRootId:workspace.rootId,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true})};
+    const ticket=dispatch(S,baseIO,cp,ax).issue(D(nonce),()=>true).ticket;if(!ticket)throw Error("fixture issue");
+    const ds=seal({schema:1,kind:"WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1",ownerApproved:true,repository:cp.repository,ref:cp.ref,writerId:ag.writerId,operationSeal:ck,grantSeal:ag.seal,sourceSha256:ag.sourceSha256,principalSha256:expectedPrincipal,ticketSeal:ticket.seal,expiresAt:ticket.expiresAt}),scope=seal({schema:1,kind:"WORKSPACE_OWNER_W5_EXECUTABLE_V1",ownerApproved:true,executable,dispatchScope:ds}),journal=w5DispatchOwnerJournal(scope,home);
+    const server={...baseIO,scope:()=>ds,writerId:()=>ag.writerId,principalSha256:()=>expectedPrincipal,dispatch:fence=>dispatch(S,{...baseIO,runtimeCurrent:()=>valid&&fence()},cp,ax)};
+    const rio={...journal,current:()=>valid&&ctx.current(),now:()=>now,readToken:()=>"fixture-observer",executionToken:()=>"fixture-execution",fetch:async(u,o)=>{
+     await Promise.resolve(); // Exercise real asynchronous continuation.
+     if(!fs.existsSync(ctx.work)||!ctx.current())throw Error("capsule disposed");
+     const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.redirect!=="error")throw Error("fixture endpoint");
+     if(o.method==="POST"){
+      posts++;asyncPosts++;const q=JSON.parse(o.body);
+      if(o.headers.Authorization!=="Bearer fixture-execution"||q.function!=="novelV6WorkspaceOwnerW5Dispatch"||q.devMode!==false||q.parameters.length!==1)throw Error("fixture request");
+      const op=q.parameters[0].operation,r=request(S,server,q.parameters[0]);
+      if(mode==="lost-claim"&&op==="CLAIM"||mode==="lost-permit"&&op==="AUTHORIZE")throw Error("fixture loss");
+      if(mode==="permit-expired"&&op==="AUTHORIZE")now+=15001;
+      if(mode==="revoked"&&op==="AUTHORIZE")valid=false;
+      if(mode==="race"&&op==="AUTHORIZE"){run(receiver,["fetch","--no-tags","--",work,race]);run(receiver,["update-ref",ref,race,before]);}
+      return new Response(JSON.stringify({done:true,response:{result:r}}),{status:200});
+     }
+     if(o.headers.Authorization!=="Bearer fixture-observer")throw Error("fixture observer");
+     const r=url.pathname.endsWith("/content")?{scriptId:ag.writerId,files:executableFiles}:url.pathname.includes("/deployments/")?{deploymentId:executable.deploymentId,deploymentConfig:{scriptId:ag.writerId,versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:"MYSELF"}}}]}:{scriptId:ag.writerId,title:"Novel_Sync_V6_PRIVATE"};
+     return new Response(JSON.stringify(r),{status:200});
+    }};
+    const client=createW5DispatchRemoteClient(scope,ticket,rio),actual=createW5GitProtocolPublisher(ctx,{mode:"LOCAL_REHEARSAL",receiver,current:()=>valid}),publisher={...actual,publishExactCASAsync:async(old,next,key,permit,fence)=>{
+     const r=await actual.publishExactCASAsync(old,next,key,permit,()=>{if(mode==="post-permit-expiry")now+=15001;const ok=fence();if(ok){sends++;asyncPushes++;}return ok;});
+     if(mode==="lost-push")throw Error("fixture lost actual receive-pack response");return r;
+    }};
+    const control={...client,challenge:nonce,expectedTicketSeal:ticket.seal,expectedWriterId:ag.writerId,expectedSourceSha256:ag.sourceSha256,journalDirectory:path.join(home,".novel-v6-remote"),now:()=>now,current:()=>valid&&ctx.current()};
+    const execute=()=>executeW5NativeDispatchAsync(publisher,cp,ticket,control);
+    return {execute,posts:()=>posts,sends:()=>sends,row:()=>row,home,nonce,journal};
+   }
+   let f=fixture("success"),r=await f.execute();
+   aok("async REST real core claim + permit then actual local Git exact CAS",r.status==="PROVIDER_RESPONSE_ONLY"&&f.posts()===2&&f.sends()===1&&f.row().state==="SEND_RESERVED"&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&r.releaseAuthorized===false&&r.independentReadbackRequired===true);
+   aok("async provider result does not clear canonical repo attempt; restart cannot resend",await afail(f.execute)&&f.posts()===2&&f.sends()===1&&f.journal.read("AUTHORIZE").result.check.seal===r.permitSeal);
+   aok("native and REST journals never persist raw challenge",[...fs.readdirSync(path.join(f.home,".novel-v6-remote")).filter(n=>n.endsWith(".json")).map(n=>fs.readFileSync(path.join(f.home,".novel-v6-remote",n),"utf8")),JSON.stringify(f.journal.read("CLAIM")),JSON.stringify(f.journal.read("AUTHORIZE"))].every(x=>!x.includes(f.nonce)));
+   for(const mode of ["lost-claim","lost-permit","permit-expired","post-permit-expiry","revoked"]){
+    f=fixture(mode);r=await f.execute();aok("async "+mode+" is held before actual Git send",r.status==="UNKNOWN_OR_NOT_SENT"&&f.sends()===0&&rhead()===before&&await afail(f.execute)&&f.posts()===(mode==="lost-claim"?1:2));
+   }
+   f=fixture("race");r=await f.execute();aok("real receiver lease rejects competing commit after async permit",r.status==="UNKNOWN_OR_NOT_SENT"&&f.posts()===2&&f.sends()===1&&rhead()===race&&rtree()===oldTree);
+   f=fixture("lost-push");r=await f.execute();aok("lost actual Git response stays pending; independent exact receiver tree retained",r.status==="UNKNOWN_OR_NOT_SENT"&&f.posts()===2&&f.sends()===1&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&await afail(f.execute));
+   f=fixture("concurrent");const both=await Promise.allSettled([f.execute(),f.execute()]);aok("two async callers sharing canonical native journal send only once",both.filter(x=>x.status==="fulfilled").length===1&&f.posts()===2&&f.sends()===1&&rhead()===cp.candidateHead);
+   aok("verified disposable capsule remains alive throughout asynchronous execution",fs.existsSync(ctx.work)&&ctx.current());
+   return ctx.root;
+  },true);
+  aok("async verified capsule clone removed only after settlement",!fs.existsSync(asyncResult));
+  aok("async rehearsal preserves original source refs and worktree",run(source,["show-ref"])===sourceRefs&&run(source,["status","--porcelain"])===sourceStatus);
+  return {status:"W5_ACTUAL_LOCAL_GIT_CAS_PASS_NOT_PRODUCTION",pinnedMain:before,manifestSha256,fullReportSha256:compact.sourceReportSha256,compactManifestBytes:cap.manifestBytes,privateBundleBytes:cap.bundleBytes,originalTree:oldTree,candidateTree:proof.candidateTree,rollbackTree:proof.rollbackTree,moves:proof.moves,referenceEdits:proof.referenceEdits,documentsPatched:proof.editedDocuments,checks:checks.length,localPushAttempts:pushes,asyncChecks,asyncPushAttempts:asyncPushes,asyncRESTPosts:asyncPosts,realProductionWrites:0,driveVerified:false,releaseAuthorized:false};
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-if(require.main===module){const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||mode&&!["--prepare-private-capsule","--verify-private-capsule","--export-private-input"].includes(mode)||mode&&!output||!mode&&output||(mode==="--export-private-input"?extra.length!==1:extra.length!==0))throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL | REPO PRIVATE_CAPSULE_DIRECTORY --export-private-input EXPECTED_OPERATION_SEAL PRIVATE_OUTPUT (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else if(mode==="--export-private-input")console.log(JSON.stringify(exportW5PrivateStageInput(repo,file,output,extra[0])));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):testLocalMigrationCAS(repo,report)));}}
+if(require.main===module)(async()=>{const [repo,file,mode,output,...extra]=process.argv.slice(2);if(!repo||!file||mode&&!["--prepare-private-capsule","--verify-private-capsule","--export-private-input"].includes(mode)||mode&&!output||!mode&&output||(mode==="--export-private-input"?extra.length!==1:extra.length!==0))throw Error("usage: node workspace_migration_cas.cjs REPO REPORT_JSON [--prepare-private-capsule PRIVATE_EMPTY_DIRECTORY] | REPO PRIVATE_CAPSULE_DIRECTORY --verify-private-capsule EXPECTED_OPERATION_SEAL | REPO PRIVATE_CAPSULE_DIRECTORY --export-private-input EXPECTED_OPERATION_SEAL PRIVATE_OUTPUT (local only)");if(mode==="--verify-private-capsule")console.log(JSON.stringify(verifyW5Capsule(repo,file,output)));else if(mode==="--export-private-input")console.log(JSON.stringify(exportW5PrivateStageInput(repo,file,output,extra[0])));else{const report=JSON.parse(fs.readFileSync(file,"utf8"));console.log(JSON.stringify(mode?prepareW5Capsule(repo,report,output):await testLocalMigrationCAS(repo,report)));}})().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={testLocalMigrationCAS,compactW5Report,prepareW5Capsule,verifyW5Capsule,withVerifiedW5GitProtocolPublisher,withVerifiedW5NativeDispatch,withVerifiedW5NativeDispatchRemote,exportW5PrivateStageInput};
