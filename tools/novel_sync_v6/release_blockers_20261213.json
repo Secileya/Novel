@@ -15093,7 +15093,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃與固定施工包",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "4b2065277c425e46aa7068d66cb3c040b3f84f76",
+      "planCurrentBlob": "5064f4ed118a51eebc912e0f80659e14fa5f7d92",
       "currentPackage": "P1",
       "firstUnverifiedTask": "P1.1",
       "status": "PLAN_PERSISTED_IMPLEMENTATION_NOT_CLOSED",
@@ -15126,6 +15126,24 @@
                   "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
                   "issue": "Historical gate and preservation replay coupled to hot path",
                   "resolution": "Separate independently replayable historical proof from current authority checks; simplify without reducing safeguards"
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "IMPLEMENTED_PARTIAL_NOT_PACKAGE_PASS",
+                  "commits": [
+                    "efbec4104d545ac0660c99e0f494c4f0e941b2a6",
+                    "e27af34f6fe9ba5823620679c5d1b1108a23845e",
+                    "fc3f8023621c0869f3c79747f4f73cf895ecc90c",
+                    "0ead89e3d6f2fe0b244bb89ea3c8f736d245133a",
+                    "573cfea6dbcd136c97e7ec88e6f72fe6cba954d8",
+                    "f46e7bbee96a9bc34c78746e761c9d13871379b7",
+                    "98d1a3a4a0bf13e325764087e23e4820c9b59501"
+                  ],
+                  "currentCommit": "2ed29fe418925b5fc1e08d8dab8fbe6c8b7ba9fc",
+                  "handoffCommit": "bcf35cb86d9108f8a4ad3e54592911f76d907982",
+                  "sourceReadback": true,
+                  "implemented": "Four functional domains; actual V3 source inspected; daily historical gate and legacy history replay split from live checks; exact activation config pins evidence",
+                  "remaining": "Independent historical inspector and durable artifact replay/audit still incomplete"
                 }
               ]
             },
@@ -15141,6 +15159,24 @@
                   "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
                   "issue": "Unified public tick unconditionally refuses; concrete observer and phase dependencies unconnected",
                   "resolution": "Wire real observer/provider and same engine entry, preserve fail closed"
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "IMPLEMENTED_PARTIAL_NOT_PACKAGE_PASS",
+                  "commits": [
+                    "efbec4104d545ac0660c99e0f494c4f0e941b2a6",
+                    "e27af34f6fe9ba5823620679c5d1b1108a23845e",
+                    "fc3f8023621c0869f3c79747f4f73cf895ecc90c",
+                    "0ead89e3d6f2fe0b244bb89ea3c8f736d245133a",
+                    "573cfea6dbcd136c97e7ec88e6f72fe6cba954d8",
+                    "f46e7bbee96a9bc34c78746e761c9d13871379b7",
+                    "98d1a3a4a0bf13e325764087e23e4820c9b59501"
+                  ],
+                  "currentCommit": "2ed29fe418925b5fc1e08d8dab8fbe6c8b7ba9fc",
+                  "handoffCommit": "bcf35cb86d9108f8a4ad3e54592911f76d907982",
+                  "sourceReadback": true,
+                  "implemented": "Public tick conditional real scheduled GAS observer and existing wheel; owner/clock and actual retired-source GET; acceptance pin on existing atomic activation save; candidate native OAuth read scopes",
+                  "remaining": "Actual owner inspector/phase provider, shared isolated scope, real Google API authorization and deployment not done"
                 }
               ]
             },
@@ -15156,6 +15192,24 @@
                   "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
                   "issue": "Partial lane fixtures and actual production path not fully connected",
                   "resolution": "Exercise same-entry full bidirectional sequence, index and repeat tick"
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "IMPLEMENTED_PARTIAL_NOT_PACKAGE_PASS",
+                  "commits": [
+                    "efbec4104d545ac0660c99e0f494c4f0e941b2a6",
+                    "e27af34f6fe9ba5823620679c5d1b1108a23845e",
+                    "fc3f8023621c0869f3c79747f4f73cf895ecc90c",
+                    "0ead89e3d6f2fe0b244bb89ea3c8f736d245133a",
+                    "573cfea6dbcd136c97e7ec88e6f72fe6cba954d8",
+                    "f46e7bbee96a9bc34c78746e761c9d13871379b7",
+                    "98d1a3a4a0bf13e325764087e23e4820c9b59501"
+                  ],
+                  "currentCommit": "2ed29fe418925b5fc1e08d8dab8fbe6c8b7ba9fc",
+                  "handoffCommit": "bcf35cb86d9108f8a4ad3e54592911f76d907982",
+                  "sourceReadback": true,
+                  "implemented": "Existing V6 content decision/provider kept; no parallel engine",
+                  "remaining": "Same-entry new work and bidirectional actual storage sequence, all seven lanes"
                 }
               ]
             },
@@ -15179,6 +15233,27 @@
                   "handoffCommit": "94f1c638c897cfe465b185f8ab9a1215ad3a0fa1",
                   "issue": "Repeated verification cost and long history replay exceed practical tick budget",
                   "resolution": "Measure and simplify current checks without false PASS"
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "IMPLEMENTED_PARTIAL_NOT_PACKAGE_PASS",
+                  "commits": [
+                    "efbec4104d545ac0660c99e0f494c4f0e941b2a6",
+                    "e27af34f6fe9ba5823620679c5d1b1108a23845e",
+                    "fc3f8023621c0869f3c79747f4f73cf895ecc90c",
+                    "0ead89e3d6f2fe0b244bb89ea3c8f736d245133a",
+                    "573cfea6dbcd136c97e7ec88e6f72fe6cba954d8",
+                    "f46e7bbee96a9bc34c78746e761c9d13871379b7",
+                    "98d1a3a4a0bf13e325764087e23e4820c9b59501"
+                  ],
+                  "currentCommit": "2ed29fe418925b5fc1e08d8dab8fbe6c8b7ba9fc",
+                  "handoffCommit": "bcf35cb86d9108f8a4ad3e54592911f76d907982",
+                  "sourceReadback": true,
+                  "implemented": "Eight targeted actual source suites 267, plus actual scheduled entry with engine spy and mock GAS HTTP 12; token regex defect reproduced and fixed",
+                  "remaining": "Full same-entry storage scenarios, actual costs, latest retirement precondition integration",
+                  "targetedV8Checks": 279,
+                  "engineSpy": true,
+                  "fullSameEntry": false
                 }
               ]
             },
@@ -15211,6 +15286,27 @@
                     "family-chain": "success"
                   },
                   "fullSameEntry": false
+                },
+                {
+                  "date": "2026-12-17",
+                  "kind": "IMPLEMENTED_PARTIAL_NOT_PACKAGE_PASS",
+                  "commits": [
+                    "efbec4104d545ac0660c99e0f494c4f0e941b2a6",
+                    "e27af34f6fe9ba5823620679c5d1b1108a23845e",
+                    "fc3f8023621c0869f3c79747f4f73cf895ecc90c",
+                    "0ead89e3d6f2fe0b244bb89ea3c8f736d245133a",
+                    "573cfea6dbcd136c97e7ec88e6f72fe6cba954d8",
+                    "f46e7bbee96a9bc34c78746e761c9d13871379b7",
+                    "98d1a3a4a0bf13e325764087e23e4820c9b59501"
+                  ],
+                  "currentCommit": "2ed29fe418925b5fc1e08d8dab8fbe6c8b7ba9fc",
+                  "handoffCommit": "bcf35cb86d9108f8a4ad3e54592911f76d907982",
+                  "sourceReadback": true,
+                  "implemented": "Seven source commits in four existing files, syntax and exact readback; CI run 49868135127 pending",
+                  "remaining": "Full build/CI, exact same-entry E2E, fix regressions",
+                  "ciRun": 49868135127,
+                  "ciStatus": "pending",
+                  "fullBuildVerified": false
                 }
               ]
             }
