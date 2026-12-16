@@ -2043,6 +2043,33 @@ async function legacyStateTests(){
 // bracket the Drive read; neither a backup file nor a prior report alone
 // can certify source preservation. Other state/history remains unverified.
 const projectSourceDigest=vm.runInNewContext(source+"\nv6WorkspaceProjectSourceDigest;");
+// Capture the original file set before stopping a writer. Use the same
+// two-pass REST observer, with no additional GETs or cloud writes. The
+// private JSON is directly consumable by observeLegacySourceBackup once
+// placed in the owner's approved backup folder. Never print source bytes.
+async function captureLegacySourceBackup(scope,io){
+ const approved=approvedScope(scope);
+ if(approved.projects.length!==1)throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_SCOPE");
+ const p=approved.projects[0],pin=C(scope),token=io.projectToken(p.credentialSlot),start=io.now();
+ const current=()=>io.current()===true&&C(scope)===pin&&io.projectToken(p.credentialSlot)===token&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ if(typeof token!=="string"||!token||/[\r\n]/.test(token)||!Number.isSafeInteger(start)||start<0||!current())throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_SCOPE");
+ const captures=[];
+ const result=await collect(approved,{now:io.now,current,token:k=>k===p.credentialSlot&&current()?token:null,get:async(req,w,t)=>{
+  if(!current()||w!==p.writerId||t!==token)throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_REVOKED");
+  const q=await io.projectGet(req,w,t);
+  if(!current())throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_REVOKED");
+  if(req.path==="/v1/projects/"+encodeURIComponent(w)+"/content"){
+   const identity=projectSourceDigest(S,{digest},w,q);
+   const files=q.files.map(f=>({name:f.name,type:f.type,source:f.source})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+   captures.push({backup:{scriptId:w,files},identity});
+  }
+  return q;
+ }});
+ const x=result.projects[0],a=captures[0],z=captures[1];
+ if(!current()||captures.length!==2||!a||!z||C(a.backup)!==C(z.backup)||a.identity.sha256!==x.sourceSha256||z.identity.sha256!==x.sourceSha256)throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_CHANGED");
+ const bytes=JSON.stringify(z.backup,null,2)+"\n";
+ return {backup:z.backup,sourceSha256:x.sourceSha256,backupBytesSha256:digest(bytes),fileCount:z.identity.fileCount,versionedDeployments:x.versionedDeployments,entryPoints:x.entryPoints,nonterminalProcesses:x.nonterminalProcesses,sourceCaptured:true,gatePassed:false,releaseAuthorized:false};
+}
 async function observeLegacySourceBackup(scope,io){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),{seal,...body}=scope||{},backup=scope?.backup;
  if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1"||scope.ownerApproved!==true||Object.keys(body).sort().join(",")!=="backup,kind,ownerApproved,projectScope,schema,stoppedSourceSha256,writerId"||!id(scope.writerId)||!H(scope.stoppedSourceSha256)||digest(C(body))!==seal||!backup||Object.keys(backup).sort().join(",")!=="bytesSha256,id,parentId,version"||!id(backup.id)||!id(backup.parentId)||backup.id===backup.parentId||!H(backup.bytesSha256)||typeof backup.version!=="string"||!/^\d{1,40}$/.test(backup.version)||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_LEGACY_SOURCE_BACKUP_SCOPE");
@@ -2108,7 +2135,7 @@ async function legacySourceBackupTests(){
  const projectFetch=async(u,o)=>{
   projectReads++;const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer project-token")throw Error("fixture project");
   let b={};
-  if(url.pathname.endsWith("/content")){sourceReads++;b={scriptId:"old",files:mode==="retired"?legacyRetirementFiles():mode==="retired-drift"?sourceReads>2?files:legacyRetirementFiles():mode==="source-drift"&&sourceReads>2?files.slice(0,2):files};}
+  if(url.pathname.endsWith("/content")){sourceReads++;b={scriptId:"old",files:mode==="retired"?legacyRetirementFiles():mode==="retired-drift"?sourceReads>2?files:legacyRetirementFiles():(mode==="source-drift"&&sourceReads>2||mode==="capture-drift"&&sourceReads>1)?files.slice(0,2):files};}
   else if(url.pathname.endsWith("/deployments"))b=mode==="deployment"?{deployments:[{deploymentId:"d",deploymentConfig:{scriptId:"old",versionNumber:1},entryPoints:[]}]}:{};
   else if(url.pathname.includes("processes:"))b=mode==="inflight"?{processes:[{functionName:"f",processStatus:"RUNNING"}]}:{};
   else b={scriptId:"old",title:"Legacy writer"};
@@ -2127,6 +2154,19 @@ async function legacySourceBackupTests(){
  mode="";raw=Buffer.from(JSON.stringify({scriptId:"old",files:files.slice(0,2)}));ok("even correctly hashed partial backup cannot pass complete live source check",await fail(run));
  raw=Buffer.from(JSON.stringify({scriptId:"foreign",files}));ok("foreign backup project rejected",await fail(run));raw=exactRaw;
  const bad={...scope(),writerId:"foreign"};ok("tampered scope blocks all REST before reads",await fail(()=>run(bad))&&projectReads===0&&driveReads===0);
+ mode="";projectReads=driveReads=sourceReads=0;live=true;
+ const captured=await captureLegacySourceBackup(projectScope,io);
+ ok("capture reads actual complete source twice without requiring an existing Drive backup",sourceReads===2&&driveReads===0&&captured.sourceSha256===sourceSha256&&captured.fileCount===3&&captured.sourceCaptured&&!captured.gatePassed&&!captured.releaseAuthorized);
+ ok("captured private JSON directly fits the existing backup verifier and exact byte commitment",projectSourceDigest(S,{digest},"old",captured.backup,true).sha256===sourceSha256&&captured.backupBytesSha256===D(Buffer.from(JSON.stringify(captured.backup,null,2)+"\n"))&&Object.keys(captured.backup).sort().join(",")==="files,scriptId");
+ mode="inflight";const running=await captureLegacySourceBackup(projectScope,io);
+ ok("capture may preserve a still-running writer but never claims stopped",running.nonterminalProcesses===1&&!running.releaseAuthorized);
+ mode="deployment";const deployed=await captureLegacySourceBackup(projectScope,io);
+ ok("capture preserves a deployed writer without claiming retirement",deployed.versionedDeployments===1&&!deployed.gatePassed);
+ mode="capture-drift";sourceReads=0;ok("changed source between the two reads cannot produce a backup",await fail(()=>captureLegacySourceBackup(projectScope,io)));
+ mode="";let credential="project-token";const driftIO={...io,projectToken:()=>credential,projectGet:async(...args)=>{const q=await io.projectGet(...args);credential="changed";return q;}};
+ ok("credential change aborts capture before a second provider request",await fail(()=>captureLegacySourceBackup(projectScope,driftIO)));
+ const many=seal({...Object.fromEntries(Object.entries(projectScope).filter(([k])=>k!=="seal")),projects:[...projectScope.projects,{writerId:"other",credentialSlot:"OLD"}]});
+ const priorReads=projectReads;ok("one capture cannot silently choose from multiple approved projects",await fail(()=>captureLegacySourceBackup(many,io))&&projectReads===priorReads);
  mode="";const retirementScope=scope(),candidate=await prepareLegacyRetirement(retirementScope,io),sandbox=vm.createContext({});
  vm.runInContext(candidate.files[1].source,sandbox);
  ok("retirement proposal uses actual backup proof and only four inert handlers",candidate.backup.sourceBackupVerified&&candidate.originalSourceSha256===sourceSha256&&candidate.retiredSourceSha256!==sourceSha256&&Object.keys(sandbox).sort().join(",")==="fullNovelSyncNow,syncHourly,syncNovelBothWays,syncQuick"&&Object.values(sandbox).every(fn=>fn()==="NOVEL_LEGACY_RETIRED")&&!candidate.releaseAuthorized);
@@ -3961,6 +4001,17 @@ if(require.main===module)(async()=>{
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const result=await observeW5PublishedGit(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),driveToken:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,driveFetch:fetch,gitFetch:fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_W5_GIT_COMPONENT_SAVED",gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--capture-legacy-source-backup"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-source")throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw),current=()=>fs.readFileSync(p,"utf8")===raw;
+  if(fs.existsSync(dest))throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_EXISTS");
+  const result=await captureLegacySourceBackup(scope,{current,now:()=>Date.now(),projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],projectGet:transport});
+  if(!current())throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_REVOKED");
+  const bytes=exclusiveRemoteFile(dest,result.backup);
+  if(digest(bytes)!==result.backupBytesSha256)throw Error("OBSERVER_LEGACY_SOURCE_CAPTURE_CHANGED");
+  const {backup,...summary}=result;
+  console.log(JSON.stringify({status:"OWNER_LEGACY_SOURCE_CAPTURE_SAVED_PRIVATE_LOCAL_ONLY",...summary}));return;
  }
  if(mode==="--prepare-legacy-retirement"||mode==="--observe-legacy-retired-source"){
   const verifying=mode==="--observe-legacy-retired-source";
