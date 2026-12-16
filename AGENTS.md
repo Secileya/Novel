@@ -1,5 +1,8 @@
 # 小說資料庫 AI 接手規則
 
+## 2026-12-17｜Novel Sync V6 完整施工包與回覆條件（同步工程專屬，優先）
+同步工程任何「繼續」必須實際讀 main [SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) 所指 CURRENT 最上方「完整交付行動企劃與固定施工包」，核對 dev HANDOFF 及台帳 workspaceRebase.deliveryPlan。依目前 P1–P7 施工包內全部子項及退出條件執行，從第一個未證子項接續。普通完成回覆必須有整包功能、整合實測、修復、提交及讀回證據；不能因讀完文件、完成單個子項、增加測試或一次提交就停止。真實工具/授權/執行限制只阻塞受影響部分，先完成同包其他可行事項、保存checkpoint，明示未完及障礙，不換包、不虛報、不提前要求安裝。舊局部下一動作與歷史C/W清單只作實作證據；禁止重新規劃、無目的疊加驗證或降低七正式閘門、原件/歷史/Canon/公開權限及一次部署要求。此條不適用創作或其他專屬研究。
+
 ## 2026-12-14｜同步工程自動化優先與每輪持久交接（強制）
 任何同步接手或「繼續」先讀 main [SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) 所指 CURRENT 最上方現行控制台，及本分支 [HANDOFF](tools/novel_sync_v6/HANDOFF_CURRENT.md) / [台帳](tools/novel_sync_v6/release_blockers_20261213.json)。U1–U4、W1–W7 及唯一下一動作以該入口為準，歷史段落不再指揮施工。檔案/引用/測試數量不是人工審核清單；優先程式批次核對、同類問題一次修復、重用已驗證基線並補差、只處理真正例外。保留完整性、安全與最終驗收，不要求歷史引用全部人工修復才做引擎。每輪完成可行的實質工作、驗證後，**自行更新同一 CURRENT、HANDOFF、台帳和證據並讀回**，不等待作者要求更新；記錄阻塞、實際結果、唯一下一動作。不得以純研究、規劃或重複報告代替尚可執行的施工；不復舊S3、不開V7、不未授權遷移/公開/部署/停舊系統。
 
