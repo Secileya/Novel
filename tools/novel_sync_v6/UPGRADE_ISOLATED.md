@@ -267,3 +267,12 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --sweep-legacy-retained-wi
 ```
 
 使用同一完整已密封capture witness review、既有anchor Drive唯讀token及repo外owner-only目錄，limit 1–64/default8，輸出新exclusive私人結果；每來源成功候選或無匹配hold後立即落盤及fsync。下輪同一目錄自動核對連續prefix、task seal、source/backup、candidate rows，不重讀已完成來源。`--reconcile-legacy-retained-witnesses` 同參數但只讀本地收據與兩次checkpoint，不讀原始來源／備份。opening provider stop無現時census、mid/closing stop無usable plan、重查checkpoint後才續；未知、竄改、缺口fail-closed。完整、checkpointStable且有候選且<=32768才輸出可直接供既有 `--observe-legacy-batches` 使用的批次plan；零候選或超容量明確hold，尚未分段超容量plan。這是定位收據、不是歷史內容或live gate證明；所有ID/憑證/實體收據留私人。不要求作者目前執行或安裝。
+
+
+### 2026-12-16：原生文件封存獨立讀回（工程驗收候選）
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-native-archive PRIVATE_NATIVE_ARCHIVE_SCOPE_JSON PRIVATE_RESULT_JSON --owner-confirms-read-only-legacy-native-archive
+```
+
+私有scope為schema=1、kind=WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_SCOPE_V1、ownerApproved=true、registry、anchor（空observations）、完整既有owner-approved native capturePlan、captureHead/copyHead/evidenceHead（真實固定immutable {id,sha256}）、ordinal（0起每頁8 census來源）、canonical seal。不得自行猜測head或物件ID；使用現有anchor Drive唯讀token，Docs副本只讀API需已具備適用授權。由固定實體manifest/shards及shared planner重建精確任務與archive chain，讀副本Docs結構、結構JSON、revision index JSON、已保存的rendered image與revision DOCX bytes，核對SHA256、版本、私人權限及祖先、前後checkpoint與journal。原始來源不讀取、URL不跟隨、無寫入、無新grant。結果只描述固定封存件及capture分類，不能代表live歷史、原始上傳bytes或gate；目前每頁輸出獨立私有收據，尚無全頁自動彙總及provider stop恢復，未知/配額錯誤fail-closed。此次測試使用合成DOCX archive，未獨立重跑ZIP CRC。作者目前不需安裝或操作，所有私有ID/憑證/收據不得提交。
