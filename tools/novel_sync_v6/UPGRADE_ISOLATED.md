@@ -237,3 +237,8 @@ Node 從該exact state內實際author/queue manifest pointers開始，重用 pri
 `--observe-phase-author-history` 在既有author/queue closing input pointers後，對每個宣告current principal，以原audited closing snapshot核對新challenge、部署source與trigger、script/user property及legacy control commitments，固定各credential slot；再讀全部indexed predecessor receipts的原始bytes及metadata/ACL/ancestry，兩次私人binding與前次讀回比對，最後原有第四index fence。新增 `authorClosingPrincipalsStable`、`authorClosingReceiptsStable` 與closing evidence seal；unknown RPC不重送，receipt drift使外層全部match claims held。非原子快照、非phase authority、不擴OAuth。10項整合案例已提交，offline成功，family-chain尚待完整讀回。
 
 已直接核對 workflow 原設定 branch-wide concurrency + cancel-in-progress:true，交接提交會取消正在執行的完整CI。本輪改為false，維持同一branch group、10分鐘job限制、contents:read與全部既有測試；不改部署或正式服務。新排隊commit可能取代舊pending，但正在執行的run不主動取消。
+
+
+### 2026-12-16：快速完整CAS／phase-author回歸
+
+開發CI Offline新增 `node tools/novel_sync_v6/workspace_migration_cas.cjs --self-test-small`；由程式自建5檔隔離Git repo，以實際U1 planner生成report，重用完整testLocalMigrationCAS，含phase-author完整回歸，至少132 checks/84 async、0 production writes、精確rollback及原HEAD/worktree保持才成功。原full production-tree family-chain不替換，job timeout 20分鐘、concurrency cancel-in-progress:false，每10 checks輸出fixture checkpoint。新lane尚待實際CI，不能當作已驗收或要求作者提前安裝。

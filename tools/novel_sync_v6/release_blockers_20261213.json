@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "W4 closing history pointer / final index fence; complete phase-author E2E and final live Docs/provider observations",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新候選d0526319 / CI 49751977375 offline 153265355068 success；實際log 4764 GAS、22 candidate、103 required source、115 W4 owner mocks、47 legacy raw revision、15 interlock；GAS code SHA256不變。family-chain 153265355557 正在CAS步驟in_progress，尚未宣告本版完整CI。上一完整基線 f15bb34e / CI 49749604912 已實際offline/family-chain雙success（115 W4 mocks、122 W5 CAS，74 async、277 moves/138 references/8 files，精確原樹回滾，0 production writes，pinned main b20ee300）；舊取消不重跑。本輪closePhaseAuthorEvidence在author/queue closing pointer後，對所有宣告current principal固定read/exec token，重讀既有已audit principal scope、source/trigger/script/user/legacy property hash及新challenge，拒絕漂移/unknown；再次讀回所有indexed predecessor receipt原始bytes及metadata/ACL/ancestry與兩次binding，與前次實際收據讀回比較；任一缺失/改變使所有外層歷史與receipt match claims失效，仍以末端第四index fence關閉，無跨provider atomic snapshot/phase authority。原source blob 9a9277ed60be8462654e4124a34951b42351f2c9 已直接執行21項stub/noncryptographic digest焦點測試全過（兩個principal與兩個receipt，未知、identity/property/trigger/source/replay/time/revoke、binding/bytes/ancestry/meta）。完整phase-author以實際既有author REST fixture的immutable journal及4 provider readers接入real GAS pure probe、audited preactivation journal、receipt bytes與pointer/index fences，新增10項family-chain整合案例（完整成功、closing lost/foreign/pointer、principal lost/drift/trigger、late receipt/index、missing terminal receipt），已提交尚待完整CI。已直接核對 workflow 原設定 branch-wide concurrency + cancel-in-progress:true，交接提交會取消正在執行的完整CI。本輪改為false，維持同一branch group、10分鐘job限制、contents:read與全部既有測試；不改部署或正式服務。新排隊commit可能取代舊pending，但正在執行的run不主動取消。下一批優先實際讀回d0526319及後續交接commit完整family-chain、修復完整phase-author fixture若有失敗、擴其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新test/CI候選7496535b：將同一完整testLocalMigrationCAS（含phase-author）新增--self-test-small入口，以5個合成檔案的真實隔離local Git repo、實際U1 planner產生1 move/1 patch、完整CAS與phase-author replay；source/rollback tree不變、>=132 checks/>=84 async、0 production writes才能通過。Offline新增這條快速lane，原本full pinned production-tree family-chain保留，job timeout 10→20分鐘（有界，不降低驗收），每10 checks輸出純fixture checkpoint；原branch concurrency cancel-in-progress:false保留。源碼已提交且syntax解析成功，尚未取得新lane結果。CI 49755378572 pending，可能由同source交接commit取代pending；以實際最新執行讀回為準。前次d0526319 CI 49751977375 offline success、family-chain 153265355557 cancelled；log從08:19:28 CAS開始至08:29:02被取消，沒有assertion failure，接近原10min job上限，取消原因未獨立證明；新concurrency設定沒有在交接commit送出時立即取消舊run。f093cab3 CI 49752415062 offline success、family-chain 153271155969 cancelled（尚不宣告本版完整成功，若完成需讀實際log）。上一完整基線 f15bb34e / CI 49749604912 雙success：4764 GAS、115 W4 owner mocks、122 W5 CAS（74 async）、277 moves/138 references/8 files，exact rollback，0 production writes。d0526319新增author pointer之後所有current principal重新驗證與全部indexed receipt bytes closing fence、10項full phase-author整合回歸仍需實際結果；21項stub focused通過，offline既有115 mocks通過，不冒稱full integration。下一批優先讀回最新small lane與全庫family-chain，若有assertion直接修正；利用快速lane驗證完整phase-author後，擴其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新候選d0526319 / CI 49751977375 offline 153265355068 success；實際log 4764 GAS、22 candidate、103 required source、115 W4 owner mocks、47 legacy raw revision、15 interlock；GAS code SHA256不變。family-chain 153265355557 正在CAS步驟in_progress，尚未宣告本版完整CI。上一完整基線 f15bb34e / CI 49749604912 已實際offline/family-chain雙success（115 W4 mocks、122 W5 CAS，74 async、277 moves/138 references/8 files，精確原樹回滾，0 production writes，pinned main b20ee300）；舊取消不重跑。本輪closePhaseAuthorEvidence在author/queue closing pointer後，對所有宣告current principal固定read/exec token，重讀既有已audit principal scope、source/trigger/script/user/legacy property hash及新challenge，拒絕漂移/unknown；再次讀回所有indexed predecessor receipt原始bytes及metadata/ACL/ancestry與兩次binding，與前次實際收據讀回比較；任一缺失/改變使所有外層歷史與receipt match claims失效，仍以末端第四index fence關閉，無跨provider atomic snapshot/phase authority。原source blob 9a9277ed60be8462654e4124a34951b42351f2c9 已直接執行21項stub/noncryptographic digest焦點測試全過（兩個principal與兩個receipt，未知、identity/property/trigger/source/replay/time/revoke、binding/bytes/ancestry/meta）。完整phase-author以實際既有author REST fixture的immutable journal及4 provider readers接入real GAS pure probe、audited preactivation journal、receipt bytes與pointer/index fences，新增10項family-chain整合案例（完整成功、closing lost/foreign/pointer、principal lost/drift/trigger、late receipt/index、missing terminal receipt），已提交尚待完整CI。已直接核對 workflow 原設定 branch-wide concurrency + cancel-in-progress:true，交接提交會取消正在執行的完整CI。本輪改為false，維持同一branch group、10分鐘job限制、contents:read與全部既有測試；不改部署或正式服務。新排隊commit可能取代舊pending，但正在執行的run不主動取消。下一批優先實際讀回d0526319及後續交接commit完整family-chain、修復完整phase-author fixture若有失敗、擴其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新test/CI候選7496535b：將同一完整testLocalMigrationCAS（含phase-author）新增--self-test-small入口，以5個合成檔案的真實隔離local Git repo、實際U1 planner產生1 move/1 patch、完整CAS與phase-author replay；source/rollback tree不變、>=132 checks/>=84 async、0 production writes才能通過。Offline新增這條快速lane，原本full pinned production-tree family-chain保留，job timeout 10→20分鐘（有界，不降低驗收），每10 checks輸出純fixture checkpoint；原branch concurrency cancel-in-progress:false保留。源碼已提交且syntax解析成功，尚未取得新lane結果。CI 49755378572 pending，可能由同source交接commit取代pending；以實際最新執行讀回為準。前次d0526319 CI 49751977375 offline success、family-chain 153265355557 cancelled；log從08:19:28 CAS開始至08:29:02被取消，沒有assertion failure，接近原10min job上限，取消原因未獨立證明；新concurrency設定沒有在交接commit送出時立即取消舊run。f093cab3 CI 49752415062 offline success、family-chain 153271155969 cancelled（尚不宣告本版完整成功，若完成需讀實際log）。上一完整基線 f15bb34e / CI 49749604912 雙success：4764 GAS、115 W4 owner mocks、122 W5 CAS（74 async）、277 moves/138 references/8 files，exact rollback，0 production writes。d0526319新增author pointer之後所有current principal重新驗證與全部indexed receipt bytes closing fence、10項full phase-author整合回歸仍需實際結果；21項stub focused通過，offline既有115 mocks通過，不冒稱full integration。下一批優先讀回最新small lane與全庫family-chain，若有assertion直接修正；利用快速lane驗證完整phase-author後，擴其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13246,22 +13246,30 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "d05263196e13bba99253459245f35364a42065ba",
+        "source": "7496535b5cb46191051d930418ce65fd69c093f8",
         "ci": {
-          "runId": 49751977375,
-          "offlineJobId": 153265355068,
-          "offline": "success",
-          "familyChainJobId": 153265355557,
-          "familyChain": "in_progress",
-          "integrated": 4764,
-          "candidate": 22,
-          "requiredSourcePackage": 103,
-          "w4ArtifactComponentChecks": 115,
-          "legacyRawRevisionChecks": 47,
-          "remoteInterlockChecks": 15,
-          "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9",
-          "addedFamilyChainCases": 10,
-          "addedFamilyChainCasesVerified": false
+          "runId": 49755378572,
+          "status": "pending",
+          "smallLaneAdded": true,
+          "smallLaneVerified": false,
+          "fullFamilyChainVerified": false,
+          "previousRuns": [
+            {
+              "runId": 49751977375,
+              "offline": "success",
+              "familyChain": "cancelled",
+              "familyChainJobId": 153265355557,
+              "casStart": "2026-12-16T08:19:28Z",
+              "cancelledAt": "2026-12-16T08:29:02Z",
+              "assertionFailureObserved": false
+            },
+            {
+              "runId": 49752415062,
+              "offline": "success",
+              "familyChain": "cancelled",
+              "familyChainJobId": 153271155969
+            }
+          ]
         },
         "previousCompleteCI": {
           "source": "f15bb34e80080836a958ec40a6035882531a095d",
@@ -13278,20 +13286,8 @@
           "w4ArtifactComponentChecks": 115,
           "realProductionWrites": 0
         },
-        "focusedActualFunction": {
-          "blob": "9a9277ed60be8462654e4124a34951b42351f2c9",
-          "checksPassed": 21,
-          "scope": "Actual helper executed in V8; stub dependencies and noncryptographic digest, not full integration/provider acceptance."
-        },
-        "closedSubgap": "Close all declared current principals and indexed receipt bytes after author/queue pointer probes, then final index fence. Full phase-author integration fixture and ten race/receipt regression cases implemented; pending full CI.",
-        "workflowConcurrency": {
-          "path": ".github/workflows/novel-sync-v6-offline.yml",
-          "previousCancelInProgress": true,
-          "changed": true,
-          "cancelInProgress": false,
-          "allTestsRetained": true
-        },
-        "remaining": "Read actual complete family-chain and repair any failures; remaining scenario/gate artifact inspection and all prior W1–W7 blockers remain.",
+        "closedSubgap": "Added fast synthetic local Git lane invoking same entire CAS/phase-author test, 5 files and actual planner, explicit minimum 132/84 checks and exact rollback/no production writes; original full pinned production-tree rehearsal retained. Increased bounded full job timeout to 20 minutes, checkpoint logs per 10 checks, concurrency false retained. Syntax parsed; actual new lane pending.",
+        "remaining": "Read actual small-lane and full-family-chain outcomes, repair any failures, then expand scenario/gate artifacts and all prior W1–W7 blockers.",
         "productionWrites": 0,
         "releaseAuthorized": false
       },
@@ -14373,6 +14369,57 @@
         },
         "closedSubgap": "Jointly reconstruct all three existing GAS provider terminal observation bodies from exact author chain and independent Git/prewrite/native archive/final Docs REST proofs; final Git head recheck after all reads; compare existing receipt terminal seals; integrate with history pointer/index/receipt fences. Ten complete synthetic REST regressions pass.",
         "remaining": "Complete phase-author wrapper and author-specific closing principal/receipt races, all other existing W1–W7 blockers remain.",
+        "productionWrites": 0,
+        "releaseAuthorized": false
+      },
+      "previousProgress_20261216_phaseAuthorClosing": {
+        "date": "2026-12-16",
+        "source": "d05263196e13bba99253459245f35364a42065ba",
+        "ci": {
+          "runId": 49751977375,
+          "offlineJobId": 153265355068,
+          "offline": "success",
+          "familyChainJobId": 153265355557,
+          "familyChain": "in_progress",
+          "integrated": 4764,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "w4ArtifactComponentChecks": 115,
+          "legacyRawRevisionChecks": 47,
+          "remoteInterlockChecks": 15,
+          "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9",
+          "addedFamilyChainCases": 10,
+          "addedFamilyChainCasesVerified": false
+        },
+        "previousCompleteCI": {
+          "source": "f15bb34e80080836a958ec40a6035882531a095d",
+          "runId": 49749604912,
+          "offline": "success",
+          "familyChain": "success",
+          "pinnedMain": "b20ee30053d9dee3f077e5eb50f8392dd0d20013",
+          "checks": 122,
+          "asyncChecks": 74,
+          "moves": 277,
+          "referenceEdits": 138,
+          "documentsPatched": 8,
+          "exactRollback": true,
+          "w4ArtifactComponentChecks": 115,
+          "realProductionWrites": 0
+        },
+        "focusedActualFunction": {
+          "blob": "9a9277ed60be8462654e4124a34951b42351f2c9",
+          "checksPassed": 21,
+          "scope": "Actual helper executed in V8; stub dependencies and noncryptographic digest, not full integration/provider acceptance."
+        },
+        "closedSubgap": "Close all declared current principals and indexed receipt bytes after author/queue pointer probes, then final index fence. Full phase-author integration fixture and ten race/receipt regression cases implemented; pending full CI.",
+        "workflowConcurrency": {
+          "path": ".github/workflows/novel-sync-v6-offline.yml",
+          "previousCancelInProgress": true,
+          "changed": true,
+          "cancelInProgress": false,
+          "allTestsRetained": true
+        },
+        "remaining": "Read actual complete family-chain and repair any failures; remaining scenario/gate artifact inspection and all prior W1–W7 blockers remain.",
         "productionWrites": 0,
         "releaseAuthorized": false
       }
