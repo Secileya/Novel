@@ -737,7 +737,7 @@ function v6UnifiedCheckpointPin(S,digest,writer,keys,raw){
   if(k==="NOVEL_V6_RUNTIME_CONFIG"){
    const c=JSON.parse(v||"null");
    if(!c||c.writerId!==writer||c.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.publicWritesEnabled!==false||c.isolated!==true||!Number.isSafeInteger(c.revision)||c.revision<1||typeof c.enabled!=="boolean"||c.scheduleApproved!==c.enabled)throw Error("UNIFIED_RUNTIME_CHECKPOINT_CONFIG");
-   const {revision,enabled,scheduleApproved,...identity}=c;return [k,identity];
+   const {revision,enabled,scheduleApproved,unifiedAcceptance,...identity}=c;return [k,identity];
   }
   if(k==="NOVEL_V6_WORKSPACE_WRITER_ROSTER"){
    const r=JSON.parse(v||"null");
@@ -831,12 +831,13 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("UNIFIED_RUNTIME_BUSY");held=true;try{return fn();}finally{held=false;l.releaseLock();}};
  const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:"Secileya/Novel",ref:"main",writerId:writer,binding:release.binding,policyPin:release.policyPin,rootId:root.writeRootId,workspaceRoot:root,journalFolderId:t.journalFolderId,versions:{scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)},excludedIds:v6RuntimeExcludedIds(cfg.bindings,inv,p)};
  const authority=(isHeld=()=>held)=>{
-  const a=novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:()=>controlCurrent()&&claimCurrent()&&(!claimActive||runtime.current())});
+  const a=novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:()=>controlCurrent()&&claimCurrent()&&(!claimActive||runtime.current())},observer.dailyActivated===true);
   return {...a,verifyReleaseReceipts:(...args)=>measure("RELEASE_RECEIPTS",()=>a.verifyReleaseReceipts(...args)),liveReleaseState:(...args)=>measure("RELEASE_LIVE",()=>a.liveReleaseState(...args))};
  };
  runtime.excludedIds=b.excludedIds;runtime.controlPin=pin;
- // Independently verify every gate and live writer state before claiming
- // any work. Child mutations recheck the same release independently.
+ // Activated runtime revalidates the pinned historical receipts and the
+ // current writer/source state before work. First activation still needs
+ // independent history replay; each mutation retains its live fence.
  const probe={writerId:writer,binding:b.binding,policyPin:b.policyPin,scopeSeal:grant.seal};
  let verifiedAt=null,proofStartedAt=null,probeAuthority=null;runtime.releaseLeaseCurrent=()=>verifiedAt!==null&&controlCurrent()&&claimCurrent()&&v6UnifiedProofFresh(proofStartedAt,verifiedAt,Date.now());
  runtime.releaseForFolder=isHeld=>measure("MUTATION_FOLDER",()=>runtime.releaseLeaseCurrent()&&v6WorkspaceAuthorReleaseCurrent(S,authority(isHeld),probe));
