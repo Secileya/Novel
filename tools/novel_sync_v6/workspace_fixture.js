@@ -117,7 +117,7 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding,re
 // ScriptLocks: all journals run under the one actual outer lock. No scheduling.
 function novelV6WorkspaceFixtureStep(path){return novelV6WorkspaceFixtureRun_(path,false);}
 function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false,historyStateSha256=null){
- const reviewLane=typeof acceptance==="string"?(/^W4_REVIEW_(METADATA|DISCOVERY|READING|EXCEPTION|FOLDER)$/.exec(acceptance)||[])[1]:null,historyMode=typeof acceptance==="string"?(/^W4_HISTORY_(CREATE|D2G|G2D|ADMISSION)$/.exec(acceptance)||[])[1]:null,reviewOnly=!!reviewLane||!!historyMode||["W4_LITERAL_TERMINAL","W4_QUEUE_TERMINAL","W4_PREVIEW_TERMINAL","W4_PAIR_TERMINAL","W4_QUEUE_HISTORY_INPUT"].includes(acceptance);
+ const reviewLane=typeof acceptance==="string"?(/^W4_REVIEW_(METADATA|DISCOVERY|READING|EXCEPTION|FOLDER)$/.exec(acceptance)||[])[1]:null,historyMode=typeof acceptance==="string"?(/^W4_HISTORY_(CREATE|D2G|G2D|ADMISSION|INPUT)$/.exec(acceptance)||[])[1]:null,reviewOnly=!!reviewLane||!!historyMode||["W4_LITERAL_TERMINAL","W4_QUEUE_TERMINAL","W4_PREVIEW_TERMINAL","W4_PAIR_TERMINAL","W4_QUEUE_HISTORY_INPUT"].includes(acceptance);
  const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store,C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digest,writer,recovery),raw=props.getProperty(ctx.keys.grant),g=JSON.parse(raw||"null"),cfg=ctx.cfg;
  const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
  if(!g||g.schema!==2||g.ownerApproved!==true||!g.binding||!props.getProperty(ctx.keys.evidence)||!cfg||cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FIXTURE_OWNER_SETUP_REQUIRED");
@@ -190,17 +190,19 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false,historyState
   const witness=createV6WorkspaceNativeWitness(S,{...privateIO,held:()=>held,ownerOnly:privateIO.privateOwnerOnly,document:transport.document,privateDocument:transport.privateDocument,current:currentDrive,archiveCurrent:(source,spec)=>held&&transport.valid()&&(!historyReview||historyReview.current())&&source.id===pinned.documentId&&source.parentId===pinned.parentId&&scope.allowedDigest(source.contentSha256)&&scope.verifySource(spec).documentId===source.id,readDrive,nativeStorage:ns,evidenceStorage:es,transferStorage:ts}, {native:n,evidence:e,transfer:t});
   if(historyReview){
    const h=historyReview,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},hash=x=>digest(C(x)),ns="v6_w4a_"+hash(["W4A_LITERAL_V1",b,sp,root,h.initial,h.baseCommit])+"_author",qn=ns.slice(0,-6)+"queue",A="v6_workspace_author_writer",Q="v6_workspace_decision_queue",denied=()=>{throw Error("WORKSPACE_W4_HISTORY_WRITE_DENIED");};
-   const readState=()=>({...h.readState(),author:ts.head(ns),queue:ts.head(qn)}),readOnlyStore=(name,scopeName)=>({digest,lock:fn=>{if(!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return fn();},head:k=>{if(k!==scopeName||!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return ts.head(name);},get:k=>{if(!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return ts.get(k);},put:denied,setHead:denied});
+   const context={binding:b,spec:sp,root,initial:h.initial,baseCommit:h.baseCommit,wheelPin:h.wheelPin,journalFolderId:t.journalFolderId},readState=()=>({...h.readState(),context,author:ts.head(ns),queue:ts.head(qn)}),readOnlyStore=(name,scopeName)=>({digest,lock:fn=>{if(!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return fn();},head:k=>{if(k!==scopeName||!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return ts.head(name);},get:k=>{if(!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return ts.get(k);},put:denied,setHead:denied});
+   if(historyMode==="INPUT"){
+    const state=readState(),stateSha256=digest(C(state));
+    if(!state.author||!state.queue||stateSha256!==historyStateSha256||!h.exact()||C(readState())!==C(state))return out("WORKSPACE_W4_HISTORY_INPUT_NOT_MATCHED");
+    return out("WORKSPACE_W4_HISTORY_INPUT_OBSERVED",{state,stateSha256,journalFolderId:t.journalFolderId,myDriveId:t.rootId,sourceWrites:0,gatePassed:false,releaseAuthorized:false});
+   }
    const kind=historyMode==="ADMISSION"?"WHEEL_ADMISSION":"AUTHOR_HISTORY_"+historyMode,want=historyMode==="ADMISSION"?"W4A_HISTORY_ADMISSION_COMPONENT_RECHECKED":"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED";
    return v6WorkspaceW4TerminalReview(S,{current:h.current,digest,readState},kind,x=>!!x.author&&!!x.queue,()=>{
     const io={...h,binding:b,spec:sp,root,storage:ts,digest,allowedDigest:scope.allowedDigest},chain=v6WorkspaceW4AuthorHistory(S,io);
     if(chain.status!=="W4A_HISTORY_CHAIN_RECHECKED"||!h.exact())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
-    const rowKey=hash(["PATH",sp.path,null,null]),q=S.build(readOnlyStore(qn,Q),Q).loadKeys([rowKey]),last=chain.rows[2].row,qr=q?.state.rows[rowKey];
-    if(!q||q.state.binding!==chain.binding||q.state.policyPin!==chain.policyPin||!qr||C(qr.baseline)!==C(last.baselineCandidate)||C(qr.authorPromotion)!==C(last.promotion)||qr.scopeReviewRequired||qr.identityReviewRequired||qr.status!=="REPRESENTATION_EQUAL"||!chain.stable())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
-    if(historyMode==="ADMISSION"){
-     if(chain.missingAdmissions.length||chain.missingActors.length)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
-     return {status:want,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false,manifestSha256:chain.manifestSha256,admissions:3,actorReceipts:2,gatePassed:false};
-    }
+    const rowKey=hash(["PATH",sp.path,null,null]),q=S.build(readOnlyStore(qn,Q),Q).loadKeys([rowKey]);
+    if(!v6WorkspaceW4AuthorQueueMatches(S,chain,q,rowKey))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+    if(historyMode==="ADMISSION")return v6WorkspaceW4AuthorAdmissionObservation(S,chain,q,rowKey)||out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
     const index=["CREATE","D2G","G2D"].indexOf(historyMode),as=S.build(readOnlyStore(ns,A),A);
     // Future complete history needs both original actor witnesses. Older
     // already-promoted fixtures may not be repaired by inventing receipts.
@@ -384,6 +386,17 @@ function v6WorkspaceW4AdmissionRecord(S,digest,i,q,p){
  if(p.kind!=="PRIVATE_DISPATCH_PLAN_ONLY"||p.route!==route||p.path!==i.path||p.profile!==i.profile||p.dispatchAllowed!==false||p.scopeMatched!==false||p.grantPin!==null||p.publicationAuthorized!==false||p.productionWritesAuthorized!==false||p.fingerprint!==q.fingerprint||p.queueObservationDigest!==z.digest||p.planPin!==i.planPin||p.planPin!==hash([i.binding,i.policyPin,q.fingerprint,z.digest,i.baseline,null])||!eq(p.baseline,i.baseline)||!eq(v,{drive:i.drive,git:i.git,digest:z.digest,action:i.action,catalogRevision:z.catalogRevision}))return null;
  const body={schema:1,kind:"W4A_ADMISSION_SNAPSHOT_V1",operationKey:i.key,queue:q,preview:p,productionWritesAuthorized:false,publicationAuthorized:false};
  return {...body,seal:hash(body)};
+}
+
+// Shared exact terminal queue/admission check. The independent REST
+// verifier supplies digest-verified checkpoint objects, not a GAS result.
+function v6WorkspaceW4AuthorQueueMatches(S,chain,q,rowKey){
+ const C=S.canonical,last=chain?.rows?.[2]?.row,qr=q?.state?.rows?.[rowKey];
+ return chain?.status==="W4A_HISTORY_CHAIN_RECHECKED"&&!!last&&!!q&&q.state.binding===chain.binding&&q.state.policyPin===chain.policyPin&&!!qr&&C(qr.baseline??null)===C(last.baselineCandidate)&&C(qr.authorPromotion??null)===C(last.promotion)&&!qr.scopeReviewRequired&&!qr.identityReviewRequired&&qr.status==="REPRESENTATION_EQUAL"&&chain.stable()===true;
+}
+function v6WorkspaceW4AuthorAdmissionObservation(S,chain,q,rowKey){
+ if(!v6WorkspaceW4AuthorQueueMatches(S,chain,q,rowKey)||chain.missingAdmissions.length||chain.missingActors.length)return null;
+ return {status:"W4A_HISTORY_ADMISSION_COMPONENT_RECHECKED",sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false,manifestSha256:chain.manifestSha256,admissions:3,actorReceipts:2,gatePassed:false};
 }
 
 // Independently load the three operations from one immutable author manifest.
@@ -724,9 +737,9 @@ function testV6WorkspaceW4SettledReview(S){
 }
 
 
-function testV6WorkspaceW4AuthorHistory(S){
- const C=S.canonical,digest=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},hash=x=>digest(C(x)),clone=x=>JSON.parse(JSON.stringify(x)),eq=(a,b)=>C(a)===C(b),ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},tests=[];
- const b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,ref:"validation/novel-v6-workspace-w4a-test",writerId:"writer",rootId:"workspace",fixtureSeal:digest("fixture")},sp={path:"小說/測試/V6-fixture-w4a-test.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},root={myDriveId:"root",workspaceId:"workspace",writeRootId:"write"},base="a".repeat(40),wp=digest("wheel"),texts=v6WorkspaceFixtureTexts(),ds=[0,2,4].map(n=>digest(texts[n])),initial={documentId:"doc",parentId:"parent",initialVersion:"1",initialSha256:ds[0]},pin=hash(["W4A_LITERAL_V1",b,sp,root,initial,base]),binding=hash(["W4A_BINDING",pin]),policyPin=hash(["W4A_POLICY",pin]),key=hash(["PATH",sp.path,null,null]),ns="v6_w4a_"+pin+"_author",A="v6_workspace_author_writer";
+function testV6WorkspaceW4AuthorHistory(S,capture=null,digestOverride=null,writer="writer"){
+ const C=S.canonical,digest=digestOverride|| (t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);}),hash=x=>digest(C(x)),clone=x=>JSON.parse(JSON.stringify(x)),eq=(a,b)=>C(a)===C(b),ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},tests=[];
+ const b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,ref:"validation/novel-v6-workspace-w4a-test",writerId:writer,rootId:"workspace",fixtureSeal:digest("fixture")},sp={path:"小說/測試/V6-fixture-w4a-test.txt",profile:"DOC_TEXT_V1",mime:"text/plain"},root={myDriveId:"root",workspaceId:"workspace",writeRootId:"write"},base="a".repeat(40),wp=digest("wheel"),texts=v6WorkspaceFixtureTexts(),ds=[0,2,4].map(n=>digest(texts[n])),initial={documentId:"doc",parentId:"parent",initialVersion:"1",initialSha256:ds[0]},pin=hash(["W4A_LITERAL_V1",b,sp,root,initial,base]),binding=hash(["W4A_BINDING",pin]),policyPin=hash(["W4A_POLICY",pin]),key=hash(["PATH",sp.path,null,null]),ns="v6_w4a_"+pin+"_author",A="v6_workspace_author_writer";
  const d=(n,v)=>({state:"PRESENT",verified:true,path:sp.path,profile:sp.profile,id:"doc",parentId:"parent",name:"fixture",version:String(v),contentSha256:ds[n]}),g=(n,c)=>({state:"PRESENT",verified:true,path:sp.path,profile:sp.profile,commit:c.repeat(40),blob:["1","2","3"][n].repeat(40),mode:"100644",contentSha256:ds[n]}),ga={state:"ABSENT",verified:true,path:sp.path,profile:sp.profile,commit:base};
  const before=[{d:d(0,1),g:ga},{d:d(1,2),g:g(0,"b")},{d:d(1,2),g:g(2,"d")}],after=[{d:d(0,1),g:g(0,"b")},{d:d(1,2),g:g(1,"c")},{d:d(2,3),g:g(2,"d")}],actions=["D2G_CREATE_CANDIDATE","D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"],baseline=x=>({verified:true,driveId:x.d.id,driveVersion:x.d.version,path:sp.path,profile:sp.profile,contentSha256:x.d.contentSha256,gitBlob:x.g.blob}),sealed=(v,k)=>({...v,[k]:hash(v)}),rows=[],receipts={},phaseKey=(op,t)=>hash(["AUTHOR_TRANSACTION_PHASE",op,t]),admitKey=op=>hash(["W4A_ADMISSION_SNAPSHOT",op]),archiveKey=op=>hash(["AUTHOR_ADMISSION_HISTORY",op]),providerKey=(op,t)=>hash(["AUTHOR_PROVIDER_RESPONSE",op,t]);
  for(let n=0;n<3;n++){
@@ -747,9 +760,22 @@ function testV6WorkspaceW4AuthorHistory(S){
   const storeIO={digest,lock:fn=>fn(),head:k=>heads.get(k)||null,setHead:(k,v)=>{writes++;heads.set(k,v);},put:(k,v)=>{writes++;const id="obj"+(++seq);objects.set(id,v);return id;},get:k=>objects.get(k)};
   const st=S.build({...storeIO,head:()=>storeIO.head(ns),setHead:(_,v)=>storeIO.setHead(ns,v)},A),state=clone({schema:1,scope:A,binding,policyPin,revision:0,rows:{[key]:rows[2]},receipts});if(mutate)mutate(state);st.transaction(null,()=>state);writes=0;
   const io={binding:b,spec:sp,root,initial,baseCommit:base,wheelPin:wp,progress:clone(progress),digest,allowedDigest:h=>ds.includes(h),storage:storeIO,current:()=>live};
-  return {io,run:()=>v6WorkspaceW4AuthorHistory(S,io),writes:()=>writes,stop:()=>{live=false;}};
+  return {io,run:()=>v6WorkspaceW4AuthorHistory(S,io),writes:()=>writes,stop:()=>{live=false;},fixtureObjects:objects,fixtureHeads:heads};
+
  }
  const f=fixture(),r=f.run();ok("W4A history reads real immutable checkpoint shards for three operations",r.status==="W4A_HISTORY_CHAIN_RECHECKED"&&r.rows.length===3&&r.missingAdmissions.length===0&&r.missingActors.length===0&&f.writes()===0&&r.gatePassed===false);
+ const Q="v6_workspace_decision_queue",qn=ns.slice(0,-6)+"queue",qf=fixture(),qs=S.build({...qf.io.storage,head:()=>qf.io.storage.head(qn),setHead:(_,v)=>qf.io.storage.setHead(qn,v)},Q);
+ qs.transaction(null,()=>({schema:1,scope:Q,binding,policyPin,revision:0,rows:{[key]:{status:"REPRESENTATION_EQUAL",baseline:rows[2].baselineCandidate,authorPromotion:rows[2].promotion}},receipts:{}}));
+ const q=qs.loadKeys([key]),admission=v6WorkspaceW4AuthorAdmissionObservation(S,r,q,key);
+ ok("actual final queue and complete phase chain reproduce exact admission observation",admission?.admissions===3&&admission.actorReceipts===2&&admission.manifestSha256===r.manifestSha256&&admission.gatePassed===false);
+ const qBad=clone(q);qBad.state.rows[key].authorPromotion.operationKey=digest("wrong");
+ ok("independently loaded final queue must match promoted author receipt",v6WorkspaceW4AuthorAdmissionObservation(S,r,qBad,key)===null);
+ if(typeof capture==="function"){
+  const rp=v6WorkspaceW4FinalReviewPin(S,digest,progress,b,sp,initial,base,wp),rb={schema:1,pin:rp,completed:["AUTHOR","ADMISSION","METADATA","DISCOVERY","READING","FOLDER","EXCEPTION"]},state={progress,review:{...rb,seal:hash(rb)},wheel:{pin:wp,lease:null},setupSha256:digest("setup"),inventorySha256:digest("inventory"),context:{binding:b,spec:sp,root,initial,baseCommit:base,wheelPin:wp,journalFolderId:"journal"},author:qf.fixtureHeads.get(ns),queue:qf.fixtureHeads.get(qn)};
+  capture({state:clone(state),observation:clone(admission),objects:[...qf.fixtureObjects].map(([id,raw])=>({id,raw,scope:JSON.parse(raw).scope}))});
+  return tests;
+ }
+
  let t=fixture(z=>delete z.receipts[admitKey(rows[0].intent.key)]),v=t.run();ok("old admission gap stays explicit and is never reconstructed",v.status==="W4A_HISTORY_CHAIN_RECHECKED"&&eq(v.missingAdmissions,[0])&&t.writes()===0);
  t=fixture(z=>delete z.receipts[actorKey(1)]);ok("old actor receipt gap stays explicit",eq(t.run().missingActors,[1])&&t.writes()===0);
  const fails=[z=>{z.receipts[actorKey(2)].response.blob="0".repeat(40);},z=>delete z.receipts[phaseKey(rows[0].intent.key,"PENDING")],z=>{z.receipts[phaseKey(rows[1].intent.key,"PREPARED")].preflight.byteLength=42;},z=>delete z.receipts[archiveKey(rows[0].intent.key)],z=>{z.receipts[admitKey(rows[1].intent.key)].preview.dispatchAllowed=true;},z=>delete z.receipts[providerKey(rows[2].intent.key,"DOCS_RESPONSE")],z=>{z.rows[key].promotion.baseline.gitBlob="0".repeat(40);},z=>{z.receipts[phaseKey(rows[0].intent.key,"CANCELLED_UNSENT")]={phase:"CANCELLED_UNSENT"};}];
