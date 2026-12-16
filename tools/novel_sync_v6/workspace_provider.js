@@ -370,6 +370,7 @@ function testV6WorkspaceProvider(){
  out.push(...testV6WorkspaceLiveReleaseVerifier(NovelV5Store));
  out.push(...testV6WorkspaceProjectObservation(NovelV5Store));
  out.push(...testV6WorkspaceOwnerObserver(NovelV5Store));
+ out.push(...testV6WorkspaceRuntimeObserverTransport(NovelV5Store));
  out.push(...testV6WorkspaceLegacyStateCensus(NovelV5Store));
  out.push(...testV6WorkspaceLegacyStateAdapter(NovelV5Store));
  out.push(...testV6WorkspaceLegacyPreservationBatch(NovelV5Store));
@@ -1494,7 +1495,7 @@ function novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer){
  const S=NovelV5Store,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
  return v6WorkspaceReadbackScriptSource(S,{current:observer.current,digest,getContent:k=>{
   if(observer.current()!==true||!observer.projectApproved?.(k))throw Error("WORKSPACE_SCRIPT_READ_SCOPE");
-  const token=observer.token();if(typeof token!=="string"||!token)throw Error("WORKSPACE_SCRIPT_READ_AUTH");
+  const token=observer.token(k);if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("WORKSPACE_SCRIPT_READ_AUTH");
   const r=budget.call("fetch",()=>{if(observer.current()!==true)throw Error("WORKSPACE_SCRIPT_READ_SCOPE");return UrlFetchApp.fetch("https://script.googleapis.com/v1/projects/"+encodeURIComponent(k)+"/content",{method:"get",headers:{Authorization:"Bearer "+token},muteHttpExceptions:true,followRedirects:false});});
   budget.http(r.getResponseCode(),r.getAllHeaders());if(r.getResponseCode()!==200||r.getContent().length>12*1024*1024)throw Error("WORKSPACE_SCRIPT_READBACK");
   return JSON.parse(r.getContentText());
@@ -1685,7 +1686,7 @@ function novelV6WorkspaceObserveProject_(writer,budget,observer){
  const S=NovelV5Store,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),current=()=>observer.current()===true&&observer.projectApproved(writer)===true;
  try{return v6WorkspaceRunProjectObservation(S,{now:()=>Date.now(),digest,current,get:req=>{
   if(!current()||req.method!=="GET")throw Error("WORKSPACE_OBSERVER_SCOPE");
-  const token=observer.token();if(typeof token!=="string"||!token)throw Error("WORKSPACE_OBSERVER_AUTH");
+  const token=observer.token(writer);if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("WORKSPACE_OBSERVER_AUTH");
   const q=Object.entries(req.query).flatMap(([k,v])=>(Array.isArray(v)?v:[v]).map(x=>encodeURIComponent(k)+"="+encodeURIComponent(String(x)))).join("&");
   const r=budget.call("fetch",()=>{if(!current())throw Error("WORKSPACE_OBSERVER_SCOPE");return UrlFetchApp.fetch("https://script.googleapis.com"+req.path+(q?"?"+q:""),{method:"get",headers:{Authorization:"Bearer "+token},muteHttpExceptions:true,followRedirects:false});});
   budget.http(r.getResponseCode(),r.getAllHeaders());
@@ -1753,9 +1754,9 @@ function v6WorkspacePrincipalObservation(S,io,writer,challenge){
 }
 // No installation, no trigger mutation and no OAuth scope expansion. If
 // identity is unavailable under the granted account scopes this returns null.
-function novelV6WorkspacePrincipalObservation_(challenge){
+function novelV6WorkspacePrincipalObservation_(challenge,authorityHeld=null){
  const S=NovelV5Store,writer=ScriptApp.getScriptId(),p=PropertiesService.getScriptProperties(),u=PropertiesService.getUserProperties(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
- try{return v6WorkspacePrincipalObservation(S,{writerId:()=>ScriptApp.getScriptId(),now:()=>Date.now(),current:()=>true,digest,principal:()=>Session.getEffectiveUser().getEmail(),triggers:()=>v6RuntimeClockTriggers66(),scriptProperties:()=>p.getProperties(),userProperties:()=>u.getProperties(),lock:fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))return null;try{return fn();}finally{l.releaseLock();}}},writer,challenge);}catch(_){return null;}
+ try{return v6WorkspacePrincipalObservation(S,{writerId:()=>ScriptApp.getScriptId(),now:()=>Date.now(),current:()=>true,digest,principal:()=>Session.getEffectiveUser().getEmail(),triggers:()=>v6RuntimeClockTriggers66(),scriptProperties:()=>p.getProperties(),userProperties:()=>u.getProperties(),lock:fn=>{if(authorityHeld!==null)return typeof authorityHeld==="function"&&authorityHeld()===true?fn():null;const l=LockService.getScriptLock();if(!l.tryLock(5000))return null;try{return fn();}finally{l.releaseLock();}}},writer,challenge);}catch(_){return null;}
 }
 // Read-only entrypoint for an explicitly scoped owner executable.
 // It cannot observe another project or another effective principal.
@@ -3383,6 +3384,99 @@ function createV6WorkspaceWriterObserver(S,io,scope){
  }
  return {observeWriters:registry=>{try{return observe(registry);}catch(e){if(e?.v5Deferred)throw e;return null;}}};
 }
+
+// Concrete bridge for the installed runtime's observer contract. Current
+// project/principal is freshly observed under its already-held ScriptLock;
+// other principals cannot be substituted with a local trigger listing.
+// Source/process reads use the existing independent read-only token.
+// Gate and legacy preservation evidence still require actual inspectors.
+function createV6WorkspaceRuntimeObserverTransport(S,io){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return io.digest(C(b))===seal;};
+ const ready=()=>io.current()===true,required=["readScope","registry","readToken","readLocalPrincipal","readProject","readOtherPrincipal","inspectPreservation","inspectGate"];
+ if(!required.every(k=>typeof io[k]==="function")||!id(io.writerId()))return null;
+ const projectSet=(registry,scope)=>{
+  if(!sealed(registry)||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==io.writerId()||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||!sealed(scope)||scope.schema!==1||scope.kind!=="WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1"||scope.ownerApproved!==true||scope.registrySeal!==registry.seal||scope.writerId!==registry.writerId||!Array.isArray(scope.projects))return null;
+  const ids=[registry.writerId,...registry.legacy.map(x=>x?.writerId)],actual=scope.projects.map(x=>x?.writerId);
+  if(ids.some(k=>!id(k))||new Set(ids).size!==ids.length||C(ids.slice().sort())!==C(actual.slice().sort())||scope.projects.some(x=>!Array.isArray(x.principals)||!x.principals.length||x.principals.length>32||x.principals.some(k=>!H(k))||new Set(x.principals).size!==x.principals.length))return null;
+  return new Set(ids);
+ };
+ function pin(){
+  if(!ready())return null;const registry=io.registry(),scope=io.readScope(),ids=projectSet(registry,scope);
+  if(!ids)return null;
+  const input=C([registry,scope]),current=()=>ready()&&C([io.registry(),io.readScope()])===input,tokens=new Map();
+  const token=k=>{
+   if(!current()||!ids.has(k))return null;
+   const t=io.readToken(k);if(typeof t!=="string"||!t||/[\r\n]/.test(t))return null;
+   if(tokens.has(k)&&tokens.get(k)!==t)return null;
+   tokens.set(k,t);return t;
+  };
+  const scriptObserver={current:()=>current()&&[...tokens].every(([k,t])=>io.readToken(k)===t),projectApproved:k=>current()&&ids.has(k),token};
+  return {registry,scope,ids,current:scriptObserver.current,scriptObserver};
+ }
+ // A single authority construction pins the project and scope roster for
+ // all its source/receipt/live reads. Never mix two different registries.
+ function forAuthority(held,budget){
+  const p=pin();if(!p||typeof held!=="function"||held()!==true||!budget)return null;
+  const current=()=>held()===true&&p.current(),scriptObserver={...p.scriptObserver,current};
+  let local=null,challenge=null;
+  const observeWriters=registry=>{
+   if(!current()||C(registry)!==C(p.registry))return null;
+   local=null;challenge=null;
+   return createV6WorkspaceWriterObserver(S,{digest:io.digest,now:io.now,current,scopeCurrent:x=>current()&&C(x)===C(p.scope),challenge:()=>{
+    challenge=io.challenge();if(!H(challenge))throw Error("WORKSPACE_RUNTIME_OBSERVER_CHALLENGE");return challenge;
+   },readPrincipal:(w,principal,ch)=>{
+    if(!current()||ch!==challenge||!p.ids.has(w))return null;
+    if(w===p.registry.writerId){
+     if(local===null)local=io.readLocalPrincipal(ch,held);
+     if(local?.principalSha256===principal)return local;
+    }
+    return io.readOtherPrincipal(w,principal,ch,{current,budget,scriptObserver});
+   },readProject:w=>current()&&p.ids.has(w)?io.readProject(w,budget,scriptObserver):null,inspectPreservation:(w,old,remote,principals)=>current()?io.inspectPreservation(w,old,remote,principals,{current,budget,scriptObserver}):null},p.scope).observeWriters(registry);
+  };
+  return {scriptObserver,observeWriters,inspectGate:(k,r,g)=>current()?io.inspectGate(k,r,g,{current,budget,scriptObserver}):null,runtimeCurrent:current,...(typeof io.inspectPhase==="function"?{inspectPhase:(...args)=>current()?io.inspectPhase(...args,{current,budget,scriptObserver}):null}:{})};
+ }
+ return {forAuthority,runtimeCurrent:()=>!!pin()};
+}
+// This adapter uses the actual GAS local principal observation and existing
+// fixed REST source/process reader. No token is written to properties by
+// this code, no scope expansion, no cross-project execution deployment.
+// Independent other-principal and gate/preservation adapters are mandatory.
+function novelV6WorkspaceRuntimeObserverTransport_(approved){
+ if(!approved||typeof approved.current!=="function"||typeof approved.readScope!=="function"||typeof approved.readToken!=="function"||typeof approved.readOtherPrincipal!=="function"||typeof approved.inspectPreservation!=="function"||typeof approved.inspectGate!=="function")return null;
+ const p=PropertiesService.getScriptProperties(),S=NovelV5Store,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
+ return createV6WorkspaceRuntimeObserverTransport(S,{...approved,digest,now:()=>Date.now(),writerId:()=>ScriptApp.getScriptId(),registry:()=>JSON.parse(p.getProperty("NOVEL_V6_WORKSPACE_WRITER_ROSTER")||"null"),challenge:()=>digest(CanonicalV6RuntimeObserverNonce_()),readLocalPrincipal:(ch,held)=>novelV6WorkspacePrincipalObservation_(ch,held),readProject:(w,budget,observer)=>novelV6WorkspaceObserveProject_(w,budget,observer)});
+}
+function CanonicalV6RuntimeObserverNonce_(){return Utilities.getUuid()+":"+Utilities.getUuid()+":"+String(Date.now());}
+function testV6WorkspaceRuntimeObserverTransport(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),H="a".repeat(64),principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1","owner@example.invalid"]));
+ let current=true,held=true,now=1000,mode="",localCalls=0,otherCalls=0,projectCalls=0,gateCalls=0,token="read",localWriter="new",localEmail="owner@example.invalid";
+ const oldFiles=[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:"// stopped"}],oldSha=v6WorkspaceProjectSourceDigest(S,{digest},"old",{scriptId:"old",files:oldFiles}).sha256;
+ const r=seal({schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"new",binding:H,workspaceRootId:"root",sourceSha256:H,manifestSha256:H,fileSetSha256:H,sourceCommit:"b".repeat(40),triggerId:null,legacy:[{writerId:"old",stoppedSourceSha256:oldSha,stoppedStateSha256:H,handlers:["syncQuick"]}]}),scope=seal({schema:1,kind:"WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1",ownerApproved:true,registrySeal:r.seal,writerId:"new",projects:[{writerId:"new",principals:[principal]},{writerId:"old",principals:[principal]}]});
+ let actual=r,actualScope=scope;
+ const local=(w,email,ch)=>v6WorkspacePrincipalObservation(S,{digest,now:()=>now,writerId:()=>w,current:()=>current,principal:()=>email,triggers:()=>mode==="old-trigger"&&w==="old"?[{id:"unexpected",handler:"syncQuick",clock:true}]:[],scriptProperties:()=>({fixture:"private"}),userProperties:()=>({}),lock:f=>f()},w,ch);
+ const io={digest,now:()=>now,writerId:()=>"new",current:()=>current,registry:()=>actual,readScope:()=>actualScope,readToken:k=>k==="new"||k==="old"?token:null,challenge:()=>H,readLocalPrincipal:(ch,h)=>{localCalls++;return h()?local(localWriter,localEmail,ch):null;},readOtherPrincipal:(w,p,ch)=>{otherCalls++;return mode==="missing-principal"?null:local(w,"owner@example.invalid",ch);},readProject:(w,budget,observer)=>{projectCalls++;if(!observer.projectApproved(w)||!observer.token(w))return null;return v6WorkspaceRunProjectObservation(S,{digest,now:()=>now,current:observer.current,get:req=>{
+  if(req.method!=="GET")throw Error("GET only");
+  if(req.path==="/v1/projects/old")return {scriptId:"old",title:"fixture"};
+  if(req.path.endsWith("/content"))return {scriptId:"old",files:oldFiles};
+  if(req.path.endsWith("/deployments"))return {};
+  if(req.path==="/v1/processes:listScriptProcesses")return mode==="process"?{processes:[{functionName:"syncQuick",processStatus:"RUNNING"}]}:{};
+  throw Error("foreign REST path");
+ }},w);},inspectPreservation:(w,o,remote,ls)=>mode==="missing-preservation"?null:{verified:true,writerId:w,sourceSha256:remote.sourceSha256,stateSha256:H,scriptPropertiesSha256:ls[0].scriptPropertiesSha256,principalSeals:ls.map(x=>x.seal),sourceBackupVerified:true,paused:true,autoResume:false,pendingUnpreserved:0,preservationSha256:H,observedAt:now},inspectGate:()=>{gateCalls++;return null;}};
+ const b=createV6WorkspaceRuntimeObserverTransport(S,io),make=()=>b.forAuthority(()=>held,{});let a=make(),z=a.observeWriters(r);
+ ok("actual local probe plus independent REST project observation and other-principal inspector compose",z?.activeWorkspaceWriters===0&&z.legacy.length===1&&localCalls===1&&otherCalls===1&&projectCalls===1);
+ ok("foreign script is never approved or given a token",!a.scriptObserver.projectApproved("foreign")&&a.scriptObserver.token("foreign")===null);
+ ok("actual local owner read is not sent through cross-project execution",localCalls===1&&otherCalls===1);
+ for(const m of ["missing-principal","old-trigger","process","missing-preservation"]){mode=m;ok("live bridge holds "+m,!make().observeWriters(r));}mode="";
+ ok("missing independent gate result never manufactures success",make().inspectGate("W4_ISOLATED_CLOUD",{},r)===null&&gateCalls===1);
+ a=make();ok("read token pinned per approved project",a.scriptObserver.token("old")==="read");token="changed";ok("token drift invalidates existing authority",!a.runtimeCurrent()&&!a.observeWriters(r));token="read";
+ a=make();actualScope=seal({...Object.fromEntries(Object.entries(scope).filter(([k])=>k!=="seal")),projects:[scope.projects[0]]});ok("scope drift and incomplete project set deny",!a.runtimeCurrent()&&make()===null);actualScope=scope;
+ a=make();actual=seal({...Object.fromEntries(Object.entries(r).filter(([k])=>k!=="seal")),triggerId:"changed"});ok("changed writer roster cannot borrow previous authority",!a.observeWriters(r)&&make()===null);actual=r;
+ held=false;ok("local principal read requires already-held authority lock",make()===null);held=true;
+ current=false;ok("revocation denies new observer",!b.runtimeCurrent()&&make()===null);current=true;
+ ok("incomplete inspector adapter not accepted",createV6WorkspaceRuntimeObserverTransport(S,{...io,inspectPreservation:null})===null);
+ return out;
+}
+
 function testV6WorkspaceOwnerObserver(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1","owner@example.invalid"]));
  let now=1000,active=true,email="owner@example.invalid",triggers=[],secret="private fixture token",drift=false,calls=0,writer="old";
@@ -4133,6 +4227,7 @@ function testV6WorkspaceW5GitProviderInspector(S){
 }
 
 function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase,operation=null){
+ if(typeof observer?.forAuthority==="function"){const adapted=observer.forAuthority(observer.held,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=operation==="FAMILY_GENERATION"&&phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6_FAMILY":operation!==null?null:phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
  if(!prefix||!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
  const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
@@ -4173,6 +4268,7 @@ function testV6WorkspacePhaseAuthority(S){
 }
 
 function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
+ if(typeof observer?.forAuthority==="function"){const adapted=observer.forAuthority(observer.held,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null"));
  const current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
