@@ -3392,7 +3392,7 @@ function createV6WorkspaceWriterObserver(S,io,scope){
 // Gate and legacy preservation evidence still require actual inspectors.
 function createV6WorkspaceRuntimeObserverTransport(S,io){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return io.digest(C(b))===seal;};
- const ready=()=>io.current()===true,required=["readScope","registry","readToken","readLocalPrincipal","readProject","readOtherPrincipal","inspectPreservation","inspectGate"];
+ const ready=()=>io.current()===true,required=["readScope","registry","readToken","readLocalPrincipal","readProject","readOtherPrincipal","inspectPreservation","inspectGate","challenge","now","digest","writerId","current"];
  if(!required.every(k=>typeof io[k]==="function")||!id(io.writerId()))return null;
  const projectSet=(registry,scope)=>{
   if(!sealed(registry)||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==io.writerId()||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||!sealed(scope)||scope.schema!==1||scope.kind!=="WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1"||scope.ownerApproved!==true||scope.registrySeal!==registry.seal||scope.writerId!==registry.writerId||!Array.isArray(scope.projects))return null;
@@ -3423,13 +3423,12 @@ function createV6WorkspaceRuntimeObserverTransport(S,io){
    if(!current()||C(registry)!==C(p.registry))return null;
    local=null;challenge=null;
    return createV6WorkspaceWriterObserver(S,{digest:io.digest,now:io.now,current,scopeCurrent:x=>current()&&C(x)===C(p.scope),challenge:()=>{
-    challenge=io.challenge();if(!H(challenge))throw Error("WORKSPACE_RUNTIME_OBSERVER_CHALLENGE");return challenge;
+    challenge=io.challenge();if(!H(challenge))throw Error("WORKSPACE_RUNTIME_OBSERVER_CHALLENGE");
+    local=io.readLocalPrincipal(challenge,held);
+    if(!local||local.writerId!==p.registry.writerId||local.challenge!==challenge||!p.scope.projects.find(x=>x.writerId===p.registry.writerId).principals.includes(local.principalSha256))throw Error("WORKSPACE_RUNTIME_LOCAL_PRINCIPAL_REQUIRED");return challenge;
    },readPrincipal:(w,principal,ch)=>{
     if(!current()||ch!==challenge||!p.ids.has(w))return null;
-    if(w===p.registry.writerId){
-     if(local===null)local=io.readLocalPrincipal(ch,held);
-     if(local?.principalSha256===principal)return local;
-    }
+    if(w===p.registry.writerId&&local.principalSha256===principal)return local;
     return io.readOtherPrincipal(w,principal,ch,{current,budget,scriptObserver});
    },readProject:w=>current()&&p.ids.has(w)?io.readProject(w,budget,scriptObserver):null,inspectPreservation:(w,old,remote,principals)=>current()?io.inspectPreservation(w,old,remote,principals,{current,budget,scriptObserver}):null},p.scope).observeWriters(registry);
   };
@@ -3441,12 +3440,28 @@ function createV6WorkspaceRuntimeObserverTransport(S,io){
 // fixed REST source/process reader. No token is written to properties by
 // this code, no scope expansion, no cross-project execution deployment.
 // Independent other-principal and gate/preservation adapters are mandatory.
+
+// An already approved principal list can be rebound to the exact staged
+// clock identity, but never to a changed writer, source, or project set.
+// This is a mechanical identity derivation, not new owner approval.
+function v6WorkspacePrincipalScopeForStagedClock(S,digest,scope,registry,stage,cfg){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),valid=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return digest(C(b))===seal;},sign=b=>({...b,seal:digest(C(b))});
+ if(!valid(scope)||!valid(registry)||scope.schema!==1||scope.kind!=="WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1"||scope.ownerApproved!==true||scope.writerId!==registry.writerId)return null;
+ if(scope.registrySeal===registry.seal)return scope;
+ if(!valid(stage)||stage.kind!=="WORKSPACE_UNIFIED_CLOCK_STAGE_V1"||stage.schema!==1||stage.phase!=="CLOCK_OBSERVED"||stage.writerId!==registry.writerId||stage.triggerId!==registry.triggerId||typeof registry.triggerId!=="string"||!registry.triggerId||stage.pausedRosterSeal!==scope.registrySeal||!cfg||cfg.writerId!==registry.writerId||cfg.enabled!==false||cfg.scheduleApproved!==false||cfg.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||stage.configSha256!==digest(C(cfg)))return null;
+ const {seal,...rb}=registry,paused=sign({...rb,triggerId:null});if(paused.seal!==stage.pausedRosterSeal)return null;
+ const {seal:ss,...sb}=scope;return sign({...sb,registrySeal:registry.seal});
+}
+function v6WorkspaceObserverContractPresent(observer,phase=false){
+ return !!observer&&typeof observer.runtimeCurrent==="function"&&(typeof observer.forAuthority==="function"||typeof observer.inspectGate==="function"&&typeof observer.observeWriters==="function"&&!!observer.scriptObserver&&(!phase||typeof observer.inspectPhase==="function"));
+}
+
 function novelV6WorkspaceRuntimeObserverTransport_(approved){
  if(!approved||typeof approved.current!=="function"||typeof approved.readScope!=="function"||typeof approved.readToken!=="function"||typeof approved.readOtherPrincipal!=="function"||typeof approved.inspectPreservation!=="function"||typeof approved.inspectGate!=="function")return null;
  const p=PropertiesService.getScriptProperties(),S=NovelV5Store,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
- return createV6WorkspaceRuntimeObserverTransport(S,{...approved,digest,now:()=>Date.now(),writerId:()=>ScriptApp.getScriptId(),registry:()=>JSON.parse(p.getProperty("NOVEL_V6_WORKSPACE_WRITER_ROSTER")||"null"),challenge:()=>digest(CanonicalV6RuntimeObserverNonce_()),readLocalPrincipal:(ch,held)=>novelV6WorkspacePrincipalObservation_(ch,held),readProject:(w,budget,observer)=>novelV6WorkspaceObserveProject_(w,budget,observer)});
+ const read=k=>JSON.parse(p.getProperty(k)||"null"),registry=()=>read("NOVEL_V6_WORKSPACE_WRITER_ROSTER");
+ return createV6WorkspaceRuntimeObserverTransport(S,{...approved,digest,now:()=>Date.now(),writerId:()=>ScriptApp.getScriptId(),registry,readScope:()=>v6WorkspacePrincipalScopeForStagedClock(S,digest,approved.readScope(),registry(),read("NOVEL_V6_UNIFIED_CLOCK_STAGE_V1"),read("NOVEL_V6_RUNTIME_CONFIG")),challenge:()=>digest(Utilities.getUuid()+":"+Utilities.getUuid()+":"+String(Date.now())),readLocalPrincipal:(ch,held)=>novelV6WorkspacePrincipalObservation_(ch,held),readProject:(w,budget,observer)=>novelV6WorkspaceObserveProject_(w,budget,observer)});
 }
-function CanonicalV6RuntimeObserverNonce_(){return Utilities.getUuid()+":"+Utilities.getUuid()+":"+String(Date.now());}
 function testV6WorkspaceRuntimeObserverTransport(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),H="a".repeat(64),principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1","owner@example.invalid"]));
  let current=true,held=true,now=1000,mode="",localCalls=0,otherCalls=0,projectCalls=0,gateCalls=0,token="read",localWriter="new",localEmail="owner@example.invalid";
@@ -3474,6 +3489,13 @@ function testV6WorkspaceRuntimeObserverTransport(S){
  held=false;ok("local principal read requires already-held authority lock",make()===null);held=true;
  current=false;ok("revocation denies new observer",!b.runtimeCurrent()&&make()===null);current=true;
  ok("incomplete inspector adapter not accepted",createV6WorkspaceRuntimeObserverTransport(S,{...io,inspectPreservation:null})===null);
+ localEmail="foreign@example.invalid";const priorOther=otherCalls;ok("actual local principal must belong to approved scope, no fallback substitution",!make().observeWriters(r)&&otherCalls===priorOther);localEmail="owner@example.invalid";
+ localWriter="foreign";ok("foreign local project cannot be substituted",!make().observeWriters(r));localWriter="new";
+ const cfg={writerId:"new",workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",enabled:false,scheduleApproved:false},rb=Object.fromEntries(Object.entries(r).filter(([k])=>k!=="seal")),bound=seal({...rb,triggerId:"clock"}),stage=seal({schema:1,kind:"WORKSPACE_UNIFIED_CLOCK_STAGE_V1",phase:"CLOCK_OBSERVED",writerId:"new",pausedRosterSeal:r.seal,configSha256:digest(C(cfg)),triggerId:"clock"}),rebind=(reg=bound,st=stage,c=cfg)=>v6WorkspacePrincipalScopeForStagedClock(S,digest,scope,reg,st,c);
+ let bscope=rebind();ok("exact staged clock rebind preserves all approved principals",bscope.registrySeal===bound.seal&&C(bscope.projects)===C(scope.projects)&&bscope.seal!==scope.seal);
+ ok("changed legacy source cannot borrow staged principal approval",!rebind(seal({...rb,triggerId:"clock",legacy:[{...r.legacy[0],stoppedSourceSha256:H}]})));
+ ok("wrong clock or enabled config cannot borrow paused principal approval",!rebind(seal({...rb,triggerId:"other"}))&&!rebind(bound,stage,{...cfg,enabled:true,scheduleApproved:true}));
+ ok("bridge contract recognized before acquiring authority lock, empty observer rejected",v6WorkspaceObserverContractPresent(b)&&!v6WorkspaceObserverContractPresent({runtimeCurrent:()=>true}));
  return out;
 }
 
@@ -4227,7 +4249,7 @@ function testV6WorkspaceW5GitProviderInspector(S){
 }
 
 function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase,operation=null){
- if(typeof observer?.forAuthority==="function"){const adapted=observer.forAuthority(observer.held,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted};}
+ if(typeof observer?.forAuthority==="function"){const outer=observer.runtimeCurrent,adapted=observer.forAuthority(observer.held,budget);if(!adapted||typeof outer!=="function")throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted,runtimeCurrent:()=>outer()===true&&adapted.runtimeCurrent()===true};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=operation==="FAMILY_GENERATION"&&phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6_FAMILY":operation!==null?null:phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
  if(!prefix||!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
  const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
@@ -4268,7 +4290,7 @@ function testV6WorkspacePhaseAuthority(S){
 }
 
 function novelV6WorkspaceReleaseAuthority_(b,budget,observer){
- if(typeof observer?.forAuthority==="function"){const adapted=observer.forAuthority(observer.held,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted};}
+ if(typeof observer?.forAuthority==="function"){const outer=observer.runtimeCurrent,adapted=observer.forAuthority(observer.held,budget);if(!adapted||typeof outer!=="function")throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted,runtimeCurrent:()=>outer()===true&&adapted.runtimeCurrent()===true};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null"));
  const current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
