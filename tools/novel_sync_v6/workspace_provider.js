@@ -3629,6 +3629,41 @@ function novelV6WorkspaceRuntimeObserverTransport_(approved){
  const read=k=>JSON.parse(p.getProperty(k)||"null"),registry=()=>read("NOVEL_V6_WORKSPACE_WRITER_ROSTER");
  return createV6WorkspaceRuntimeObserverTransport(S,{...approved,digest,now:()=>Date.now(),writerId:()=>ScriptApp.getScriptId(),registry,readScope:()=>v6WorkspacePrincipalScopeForStagedClock(S,digest,approved.readScope(),registry(),read("NOVEL_V6_UNIFIED_CLOCK_STAGE_V1"),read("NOVEL_V6_RUNTIME_CONFIG")),challenge:()=>digest(Utilities.getUuid()+":"+Utilities.getUuid()+":"+String(Date.now())),readLocalPrincipal:(ch,held)=>novelV6WorkspacePrincipalObservation_(ch,held),readProject:(w,budget,observer)=>novelV6WorkspaceObserveProject_(w,budget,observer)});
 }
+// Actual scheduled entry: no external executable/RPC or owner CLI must
+// stay online. The owner activation pins the prior independent acceptance;
+// every daily execution checks its actual current owner and clock identity.
+// Old projects must be safely retired by the approved cutover, not merely
+// assumed stopped. OAuth token is read from GAS, never persisted here.
+function novelV6WorkspaceScheduledObserver_(event){
+ try{
+  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),C=S.canonical,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
+  const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_UNIFIED_CLOCK_STAGE_V1","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=v6WorkspaceControlValues(p,keys),[cfg,stage,registry,grant,evidence,index]=raw.map(x=>JSON.parse(x||"null"));
+  const mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
+  if(!v6WorkspaceActivatedHistoryCurrent(S,digest,cfg,stage,registry,grant,evidence,index)||writer!==cfg.writerId||!principal||principal!==cfg.unifiedAcceptance.ownerPrincipalSha256||cfg.unifiedAcceptance.acceptedAt>Date.now()||
+   event!==undefined&&event!==null&&String(event.triggerUid||"")!==stage.triggerId||
+   !Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!x||typeof x.retirementSeal!=="string"||!/^[a-f0-9]{64}$/.test(x.retirementSeal))||
+   new Set([writer,...registry.legacy.map(x=>x.writerId)]).size!==registry.legacy.length+1)return null;
+  const ids=new Set([writer,...registry.legacy.map(x=>x.writerId)]),clockCurrent=()=>{const t=v6RuntimeClockTriggers66();return t.length===1&&t[0].id===stage.triggerId&&t[0].handler==="novelV6RuntimeTick"&&t[0].clock===true;},current=()=>v6WorkspaceControlsCurrent(p,keys,raw);
+  if(!current()||!clockCurrent())return null;
+  return {dailyActivated:true,runtimeCurrent:current,forAuthority:(held,budget)=>{
+   if(typeof held!=="function"||held()!==true||!budget||!current()||!clockCurrent())return null;
+   const token=ScriptApp.getOAuthToken(),active=()=>held()===true&&current();
+   if(typeof token!=="string"||!token||/[\\r\\n]/.test(token))return null;
+   const scriptObserver={current:active,projectApproved:k=>active()&&ids.has(k),token:k=>active()&&ids.has(k)?token:null};
+   const observeWriters=r=>{
+    const start=Date.now();if(!active()||C(r)!==C(registry)||!clockCurrent())return null;
+    const legacy=[];
+    for(const old of registry.legacy){
+     const z=novelV6WorkspaceRetiredSourceDrift_(old.writerId,budget,scriptObserver);
+     if(!z||z.retiredSourceVerified!==true||z.retiredSourceSha256!==old.stoppedSourceSha256||!active())return null;
+     legacy.push({writerId:old.writerId,observationSource:"ACTIVATED_CUTOVER_AND_LIVE_INERT_SOURCE",observedAt:z.observedAt,sourceSha256:z.retiredSourceSha256,stateSha256:old.stoppedStateSha256,retiredSourceVerified:true,cutoverSeal:old.retirementSeal,activationVerifiedAt:cfg.unifiedAcceptance.acceptedAt,versionedDeployments:z.versionedDeployments,entryPoints:z.entryPoints,nonterminalProcesses:z.nonterminalProcesses});
+    }
+    const end=Date.now();return active()&&clockCurrent()&&end>=start&&end-start<=120000?{registrySeal:registry.seal,allPrincipalsEnumerated:false,historicalPrincipalCoverage:true,allProjectsEnumerated:true,activeWorkspaceWriters:1,observedAt:end,legacy}:null;
+   };
+   return {runtimeCurrent:active,scriptObserver,observeWriters};
+  }};
+ }catch(e){if(e?.v5Deferred)throw e;return null;}
+}
 function testV6WorkspaceRuntimeObserverTransport(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},seal=b=>({...b,seal:digest(C(b))}),H="a".repeat(64),principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1","owner@example.invalid"]));
  let current=true,held=true,now=1000,mode="",localCalls=0,otherCalls=0,projectCalls=0,gateCalls=0,token="read",localWriter="new",localEmail="owner@example.invalid";
@@ -3714,6 +3749,8 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
  function verify(g,preactivation=false){
   if(io.current()!==true||!g||!H(g.seal)||!H(g.sourceSha256))return null;
+  const daily=!preactivation&&typeof io.historicalAcceptanceCurrent==="function";
+  if(daily&&io.historicalAcceptanceCurrent(g)!==true)return null;
   const started=io.now(),registry=io.writerRegistry(),{seal,...body}=registry||{};
   if(!Number.isSafeInteger(started)||started<0||!registry||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||registry.writerId!==g.writerId||registry.binding!==g.binding||registry.workspaceRootId!==g.workspaceRootId||registry.sourceSha256!==g.sourceSha256||!H(registry.manifestSha256)||!H(registry.fileSetSha256)||!/^[a-f0-9]{40}$/.test(registry.sourceCommit||"")||!H(seal)||seal!==io.digest(C(body))||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x.writerId)||x.writerId===g.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||Object.hasOwn(x,"retirementSeal")&&!H(x.retirementSeal)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length||(preactivation?registry.triggerId!==null:!id(registry.triggerId)))return null;
   // Source and manifest are read from the actual installed project, not
@@ -3725,16 +3762,26 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
   const observed=io.observeWriters(registry),now=io.now();
   // Observation timestamps belong to completed provider reads, not request start.
   // Bound the entire verification and reject clock regression or future evidence.
-  if(!fresh(started,now)||!observed||observed.registrySeal!==seal||observed.allPrincipalsEnumerated!==true||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==(preactivation?0:1)||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
+  if(!fresh(started,now)||!observed||observed.registrySeal!==seal||(daily?observed.historicalPrincipalCoverage!==true||observed.allPrincipalsEnumerated!==false:observed.allPrincipalsEnumerated!==true)||observed.allProjectsEnumerated!==true||observed.activeWorkspaceWriters!==(preactivation?0:1)||!fresh(observed.observedAt,now)||!Array.isArray(observed.legacy)||observed.legacy.length!==registry.legacy.length||new Set(observed.legacy.map(x=>x.writerId)).size!==registry.legacy.length)return null;
   for(const p of registry.legacy){
    const x=observed.legacy.find(x=>x.writerId===p.writerId);
    if(Object.hasOwn(p,"retirementSeal")&&p.stoppedSourceSha256!==v6WorkspaceProjectSourceDigest(S,{digest:io.digest},p.writerId,{scriptId:p.writerId,files:v6WorkspaceLegacyRetirementFiles()}).sha256)return null;
+   if(daily){
+    // The actual activation already verified the exact roster/cutover and
+    // original preservation. Daily reads verify each retired project is
+    // still the fixed inert executable, without inventing a fresh census.
+    if(!x||!Object.hasOwn(p,"retirementSeal")||x.observationSource!=="ACTIVATED_CUTOVER_AND_LIVE_INERT_SOURCE"||
+     x.cutoverSeal!==p.retirementSeal||x.retiredSourceVerified!==true||x.sourceSha256!==p.stoppedSourceSha256||
+     x.stateSha256!==p.stoppedStateSha256||!fresh(x.observedAt,now)||!Number.isSafeInteger(x.activationVerifiedAt)||
+     x.activationVerifiedAt<0||x.activationVerifiedAt>x.observedAt||x.versionedDeployments!==0||x.entryPoints!==0||x.nonterminalProcesses!==0)return null;
+    continue;
+   }
    if(!x||(Object.hasOwn(p,"retirementSeal")?(x.observationSource!=="INDEPENDENT_RETIRED_SOURCE_AND_CUTOVER_READBACK"||x.retiredSourceVerified!==true||x.cutoverSeal!==p.retirementSeal||x.triggerCoverage!=="CUTOVER_STOPPED_INERT_SOURCE"||!Number.isSafeInteger(x.cutoverObservedAt)||x.cutoverObservedAt<0||x.cutoverObservedAt>x.observedAt):x.observationSource!=="INDEPENDENT_PROJECT_AND_EXECUTION_READBACK")||!fresh(x.observedAt,now)||x.sourceSha256!==p.stoppedSourceSha256||x.stateSha256!==p.stoppedStateSha256||!eq(x.reviewedHandlers,p.handlers)||x.allPrincipalsEnumerated!==true||!Array.isArray(x.activeTriggers)||x.activeTriggers.length!==0||x.inflight!==0||x.pendingUnpreserved!==0||x.paused!==true||x.autoResume!==false)return null;
   }
-  if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster))return null;
+  if(io.current()!==true||daily&&io.historicalAcceptanceCurrent(g)!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster))return null;
   const finished=io.now();
   if(finished<now||!fresh(started,finished)||!fresh(observed.observedAt,finished)||observed.legacy.some(x=>!fresh(x.observedAt,finished)))return null;
-  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,legacyStateSha256:v6WorkspaceStoppedStateSet(S,io.digest,observed.legacy),activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,...(registry.legacy.some(x=>Object.hasOwn(x,"retirementSeal"))?{legacyTriggerCoverage:"CUTOVER_STOPPED_AND_LIVE_INERT_SOURCE",legacyLiveTriggerEnumerationVerified:registry.legacy.every(x=>!Object.hasOwn(x,"retirementSeal"))}:{}),fresh:true};
+  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,legacyStateSha256:v6WorkspaceStoppedStateSet(S,io.digest,observed.legacy),activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,...(registry.legacy.some(x=>Object.hasOwn(x,"retirementSeal"))?{legacyTriggerCoverage:daily?"ACTIVATED_HISTORICAL_CUTOVER_AND_LIVE_INERT_SOURCE":"CUTOVER_STOPPED_AND_LIVE_INERT_SOURCE",legacyLiveTriggerEnumerationVerified:!daily&&registry.legacy.every(x=>!Object.hasOwn(x,"retirementSeal"))}:{}),fresh:true};
  }
  const safe=(g,pre)=>{try{return verify(g,pre);}catch(e){if(e?.v5Deferred)throw e;return null;}};
  return {liveReleaseState:g=>safe(g,false),preactivationState:g=>safe(g,true)};
@@ -4786,7 +4833,7 @@ function novelV6WorkspaceReleaseAuthority_(b,budget,observer,daily=false){
   const accepted=v6WorkspaceActivatedHistoryCurrent(S,digest,cfg,stage,registry,grant,evidence,index);
   base.historicalAcceptanceCurrent=g=>accepted&&current()&&S.canonical(g)===S.canonical(grant)&&v6WorkspaceControlsCurrent(p,controls,values);
  }
- const receipt=novelV6WorkspaceReleaseEvidenceReader_(b,budget,base),live=createV6WorkspaceLiveReleaseVerifier(S,{current,digest,now:()=>Date.now(),writerRegistry:()=>registry,localTriggers:()=>v6RuntimeClockTriggers66(),readSource:(writer,expected)=>novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer.scriptObserver),observeWriters:observer.observeWriters});
+ const receipt=novelV6WorkspaceReleaseEvidenceReader_(b,budget,base),live=createV6WorkspaceLiveReleaseVerifier(S,{current,digest,now:()=>Date.now(),writerRegistry:()=>registry,localTriggers:()=>v6RuntimeClockTriggers66(),readSource:(writer,expected)=>novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer.scriptObserver),observeWriters:observer.observeWriters,...(daily===true?{historicalAcceptanceCurrent:base.historicalAcceptanceCurrent}:{})});
  return {...base,...receipt,...live};
 }
 function testV6WorkspaceLiveReleaseVerifier(S){
@@ -4837,6 +4884,19 @@ function testV6WorkspaceLiveReleaseVerifier(S){
  const alteredBody={...retiredBody,legacy:[{...retiredBody.legacy[0],stoppedSourceSha256:H},retiredBody.legacy[1]]},altered={...alteredBody,seal:digest(C(alteredBody))};
  io.writerRegistry=()=>altered;observed.registrySeal=altered.seal;observed.legacy[0].sourceSha256=H;
  ok("even a matching observer summary cannot label arbitrary active source retired",!check());
+ // Daily runtime uses prior independent cutover plus actual inert source
+ // observations; no simulated current other-principal enumeration.
+ const bothBody={...body,legacy:body.legacy.map((x,i)=>({...x,stoppedSourceSha256:v6WorkspaceProjectSourceDigest(S,{digest},x.writerId,{scriptId:x.writerId,files:v6WorkspaceLegacyRetirementFiles()}).sha256,retirementSeal:digest("retired"+i)}))},both={...bothBody,seal:digest(C(bothBody))};
+ let historyCurrent=true;
+ io.writerRegistry=()=>both;io.localTriggers=()=>roster;roster=[{id:"clock",handler:"novelV6RuntimeTick",clock:true}];
+ observed={registrySeal:both.seal,allPrincipalsEnumerated:false,historicalPrincipalCoverage:true,allProjectsEnumerated:true,activeWorkspaceWriters:1,observedAt:now,legacy:both.legacy.map(x=>({writerId:x.writerId,observationSource:"ACTIVATED_CUTOVER_AND_LIVE_INERT_SOURCE",observedAt:now,sourceSha256:x.stoppedSourceSha256,stateSha256:x.stoppedStateSha256,retiredSourceVerified:true,cutoverSeal:x.retirementSeal,activationVerifiedAt:now-1,versionedDeployments:0,entryPoints:0,nonterminalProcesses:0}))};
+ io.observeWriters=()=>observed;
+ const daily=createV6WorkspaceLiveReleaseVerifier(S,{...io,historicalAcceptanceCurrent:()=>historyCurrent});
+ ok("daily current source plus inert old writers accepts pinned historical cutover",daily.liveReleaseState(g)?.legacyTriggerCoverage==="ACTIVATED_HISTORICAL_CUTOVER_AND_LIVE_INERT_SOURCE"&&daily.liveReleaseState(g)?.legacyLiveTriggerEnumerationVerified===false&&!check());
+ historyCurrent=false;ok("daily history revocation stops live authorization",!daily.liveReleaseState(g));historyCurrent=true;
+ observed.legacy[0].nonterminalProcesses=1;ok("daily actual old in-flight execution blocks",!daily.liveReleaseState(g));observed.legacy[0].nonterminalProcesses=0;
+ observed.legacy[0].sourceSha256=H;ok("daily old executable drift blocks",!daily.liveReleaseState(g));observed.legacy[0].sourceSha256=both.legacy[0].stoppedSourceSha256;
+ ok("daily path cannot satisfy owner preactivation",!daily.preactivationState(g));
  active=false;ok("revocation blocks",!check()&&!v.preactivationState(g));
  return out;
 }
