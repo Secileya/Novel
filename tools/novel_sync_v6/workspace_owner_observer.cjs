@@ -431,6 +431,15 @@ function remoteInterlockTests(){
   a.finish(success);ok("confirmed response permits next explicit step",!b.held());b.begin({...rec,startedAt:2});
   b.finish({...rec,startedAt:2,status:"REMOTE_EXECUTION_UNCERTAIN_STOP",result:null});ok("uncertain response stays latched across process restart",createRemoteInterlock(root,"fixture").held()&&fails(()=>createRemoteInterlock(root,"fixture").begin(rec)));
   const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());const read={...rec,operation:"READ_STEP"};other.begin(read);ok("private scan and W4 share existing project interlock",fails(()=>createRemoteInterlock(root,"different").begin(rec)));other.finish({...success,operation:"READ_STEP",result:{...success.result,status:"WORKSPACE_OWNER_READ_STEP"}});ok("confirmed scan response releases same interlock",!other.held());
+  const z=createRemoteInterlock(root,"review"),peer=createRemoteInterlock(root,"review"),h=digest("scope"),result={kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",scopeSeal:h,rpcUncertain:false,gatePassed:false,releaseAuthorized:false};
+  z.reserveReview(h,"PREACTIVATION",1);
+  ok("read review holds the same canonical writer latch as mutation",z.reviewCurrent()&&peer.held()&&fails(()=>peer.begin(rec))&&fails(()=>peer.reserveReview(h,"PHASE_RECEIPTS",2)));
+  ok("mutating response and wrong result cannot release read review",fails(()=>z.finish(success))&&fails(()=>z.finishReview(digest("wrong"),"PREACTIVATION",result,true))&&z.reviewCurrent());
+  ok("unread or uncertain result retains durable latch",fails(()=>z.finishReview(h,"PREACTIVATION",result,false))&&z.finishReview(h,"PREACTIVATION",{...result,rpcUncertain:true},true)===false&&peer.held());
+  ok("confirmed readback with no uncertain RPC releases lock",z.finishReview(h,"PREACTIVATION",result,true)&&!peer.held());
+  peer.reserveReview(h,"PHASE_RECEIPTS",2);ok("independent receipt review shares lock after restart",peer.reviewCurrent()&&fails(()=>z.reserveReview(h,"PREACTIVATION",3)));
+  const file=path.join(root,"W4_"+digest("review")+".pending.json");fs.appendFileSync(file," ");
+  ok("altered local interlock cannot be cleared",!peer.reviewCurrent()&&fails(()=>peer.finishReview(h,"PHASE_RECEIPTS",{kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",scopeSeal:h,gatePassed:false,releaseAuthorized:false},true)));
   if(process.platform!=="win32"){fs.chmodSync(root,0o755);ok("insecure directory denied",fails(()=>createRemoteInterlock(root,"fixture")));fs.chmodSync(root,0o700);}
   return out;
  }finally{fs.rmSync(root,{recursive:true,force:true});}
@@ -1525,8 +1534,9 @@ function readPreactivationJournal(scope,dir){
  const raw=new Map(),read=name=>{if(!/^(review|[A-Z0-9_]{1,100})\.json$/.test(name))throw Error("OBSERVER_REVIEW_JOURNAL_PATH");const p=path.join(real,name),x=fs.lstatSync(p);if(!x.isFile()||x.isSymbolicLink()||x.nlink!==1||x.size<1||x.size>24*1024*1024||process.platform!=="win32"&&(x.mode&0o077)!==0)throw Error("OBSERVER_REVIEW_JOURNAL_PRIVATE_FILE");const b=fs.readFileSync(p,"utf8");raw.set(name,b);return JSON.parse(b);};
  const result=read("review.json");if(!Array.isArray(result.records)||result.records.length>256)throw Error("OBSERVER_REVIEW_JOURNAL_SUMMARY");
  const rows=result.records.map(x=>read(x.name+".json")),audit=auditPreactivationReview(scope,result,rows);
- const current=()=>{try{return fs.realpathSync(full)===real&&C(fs.readdirSync(real).sort())===C([...raw.keys()].sort())&&[...raw].every(([n,v])=>{const p=path.join(real,n),s=fs.lstatSync(p);return s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&(process.platform==="win32"||(s.mode&0o077)===0)&&fs.readFileSync(p,"utf8")===v;});}catch(_){return false;}};
- if(!current())throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
+ const stamp=s=>C([String(s.dev),String(s.ino),String(s.size),String(s.mtimeNs),String(s.ctimeNs),String(s.mode),String(s.nlink)]),stamps=new Map([...raw.keys()].map(n=>[n,stamp(fs.lstatSync(path.join(real,n),{bigint:true}))]));
+ const current=(exact=false)=>{try{return fs.realpathSync(full)===real&&C(fs.readdirSync(real).sort())===C([...raw.keys()].sort())&&[...raw].every(([n,v])=>{const p=path.join(real,n),s=fs.lstatSync(p,{bigint:true});return s.isFile()&&!s.isSymbolicLink()&&s.nlink===1n&&(process.platform==="win32"||(s.mode&0o077n)===0n)&&stamp(s)===stamps.get(n)&&(!exact||fs.readFileSync(p,"utf8")===v);});}catch(_){return false;}};
+ if(!current(true))throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
  return {result,rows,audit,current};
 }
 
@@ -1848,7 +1858,7 @@ function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
  latch.reserveReview(scopeSeal,kind,Date.now());
- return {current:()=>current()===true&&latch.reviewCurrent(),finish:result=>latch.finishReview(scopeSeal,kind,result,true)};
+ return {current:()=>current()===true&&latch.reviewCurrent(),finish:result=>{if(current()!==true||!latch.reviewCurrent())throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");return latch.finishReview(scopeSeal,kind,result,true);}};
 }
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
@@ -1863,6 +1873,7 @@ if(require.main===module)(async()=>{
   fs.mkdirSync(dest,{mode:0o700});
   const lease=ownerReviewLease(input.scope.seal,"PHASE_RECEIPTS",input.review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw&&journal.current());
   const result=await observePhaseReceiptComponents(input.scope,input.review,{reviewResult:journal.result,reviewRows:journal.rows,now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  if(!journal.current(true))throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
   exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:result.receiptComponents.length,indexStable:result.indexStable,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-preactivation-review"){
