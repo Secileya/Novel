@@ -739,6 +739,88 @@ function w4AuthorHistoryInput(scope,w4Scope,records){
  if(author.id===queue.id)throw Error("OBSERVER_W4_AUTHOR_HISTORY_REF_COLLISION");
  return {tr,v,ct,A,Q,rowKey,ns,qn,author,queue,ref};
 }
+// Git object bytes are independently reconstructed; only tree metadata
+// along the fixed synthetic path is fetched. The rest of the repository
+// remains represented by verified unchanged sibling object IDs.
+function w4GitOid(kind,bytes){return crypto.createHash("sha1").update(kind+" "+bytes.length+"\0").update(bytes).digest("hex");}
+function w4DirectGitTreeOid(rows){
+ const names=new Set(),entries=[];
+ if(!Array.isArray(rows)||rows.length>100000)throw Error("OBSERVER_W4_GIT_TREE");
+ for(const x of rows){
+  if(!x||typeof x.path!=="string"||!x.path||x.path==="."||x.path===".."||/[\/\\\x00-\x1f\x7f]/.test(x.path)||names.has(x.path)||!gitSha(x.sha)||!(x.type==="tree"&&x.mode==="040000"||x.type==="blob"&&["100644","100755","120000"].includes(x.mode)||x.type==="commit"&&x.mode==="160000"))throw Error("OBSERVER_W4_GIT_TREE_ENTRY");
+  names.add(x.path);const n=Buffer.from(x.path,"utf8");if(n.toString("utf8")!==x.path)throw Error("OBSERVER_W4_GIT_TREE_ENTRY");
+  entries.push({sort:x.type==="tree"?Buffer.concat([n,Buffer.from("/")]):n,bytes:Buffer.concat([Buffer.from((x.type==="tree"?"40000":x.mode)+" "),n,Buffer.from([0]),Buffer.from(x.sha,"hex")])});
+ }
+ entries.sort((a,b)=>Buffer.compare(a.sort,b.sort));return w4GitOid("tree",Buffer.concat(entries.map(x=>x.bytes)));
+}
+async function observeW4AuthorGitObjects(v,chain,io,current){
+ const b=v.ct.binding,sp=v.ct.spec,rows=chain.rows,headPath="/git/ref/heads/"+b.ref,final=rows[2].after.g,steps=[{from:rows[0].row.intent.git,to:rows[0].after.g,op:rows[0].row.intent.key},{from:rows[1].row.intent.git,to:rows[1].after.g,op:rows[1].row.intent.key},{from:rows[1].after.g,to:rows[2].row.intent.git,op:rows[2].actor?.plan?.key}],parts=sp.path.split("/"),commits=new Map(),trees=new Map(),blobs=new Map(),proofs=[],check=()=>{if(!current()||!chain.stable())throw Error("OBSERVER_W4_AUTHOR_GIT_REVOKED");};
+ if(typeof io.gitFetch!=="function"||!/^validation\/novel-v6-workspace-w4a-[a-z0-9-]{1,40}$/.test(b.ref)||parts.length!==3||!steps.every(x=>sha256(x.op)&&gitSha(x.from.commit)&&gitSha(x.to.commit))||new Set([steps[0].from.commit,...steps.map(x=>x.to.commit)]).size!==4||C(steps[0].to)!==C(steps[1].from)||C(steps[1].to)!==C(steps[2].from)||C(steps[2].to)!==C(final))throw Error("OBSERVER_W4_AUTHOR_GIT_SCOPE");
+ const get=async p=>{check();if(p!==headPath&&!/^\/git\/(?:commits|trees|blobs)\/[a-f0-9]{40}$/.test(p))throw Error("OBSERVER_W4_AUTHOR_GIT_PATH");const r=await readPublicGitResponse(p,io.gitFetch);check();return r;};
+ const head=async()=>{const q=await get(headPath);if(q?.ref!=="refs/heads/"+b.ref||q.object?.type!=="commit"||q.object.sha!==final.commit)throw Error("OBSERVER_W4_AUTHOR_GIT_HEAD");return q;};
+ const first=await head();
+ async function commit(sha){
+  if(commits.has(sha))return commits.get(sha);
+  if(commits.size>=4)throw Error("OBSERVER_W4_AUTHOR_GIT_LIMIT");
+  const c=await get("/git/commits/"+sha);if(c?.sha!==sha||!gitSha(c.tree?.sha)||!Array.isArray(c.parents)||c.parents.some(p=>!gitSha(p.sha))||typeof c.message!=="string")throw Error("OBSERVER_W4_AUTHOR_GIT_COMMIT");
+  commits.set(sha,c);return c;
+ }
+ async function tree(sha){
+  if(sha===null)return new Map();
+  if(trees.has(sha))return trees.get(sha);
+  if(trees.size>=24)throw Error("OBSERVER_W4_AUTHOR_GIT_LIMIT");
+  const t=await get("/git/trees/"+sha);if(t?.sha!==sha||t.truncated!==false||w4DirectGitTreeOid(t.tree)!==sha)throw Error("OBSERVER_W4_AUTHOR_GIT_TREE_OID");
+  const m=new Map(t.tree.map(x=>[x.path,{path:x.path,sha:x.sha,mode:x.mode,type:x.type,...(x.type==="blob"?{size:x.size}:{})}]));
+  trees.set(sha,m);return m;
+ }
+ async function locate(treeSha){
+  let k=treeSha;
+  for(let i=0;i<parts.length;i++){
+   const x=(await tree(k)).get(parts[i]);if(!x)return null;
+   if(i===parts.length-1){if(x.type!=="blob")throw Error("OBSERVER_W4_AUTHOR_GIT_PATH");return x;}
+   if(x.type!=="tree")throw Error("OBSERVER_W4_AUTHOR_GIT_PATH");k=x.sha;
+  }
+  throw Error("OBSERVER_W4_AUTHOR_GIT_PATH");
+ }
+ const sameSiblings=(a,z,n)=>{const clean=x=>({path:x.path,sha:x.sha,mode:x.mode,type:x.type}),x=[...a].filter(([k])=>k!==n),y=[...z].filter(([k])=>k!==n);return x.length===y.length&&x.every(([k,r])=>z.has(k)&&C(clean(r))===C(clean(z.get(k))));};
+ async function delta(a,z,i,expected){
+  if(a===z)throw Error("OBSERVER_W4_AUTHOR_GIT_DELTA");
+  const x=await tree(a),y=await tree(z),name=parts[i],old=x.get(name),now=y.get(name);
+  if(!sameSiblings(x,y,name)||!now)throw Error("OBSERVER_W4_AUTHOR_GIT_DELTA");
+  if(i===parts.length-1){
+   if(now.type!=="blob"||now.mode!==expected.mode||now.sha!==expected.blob||old&&(old.type!=="blob"||old.mode!==expected.mode||old.sha===now.sha))throw Error("OBSERVER_W4_AUTHOR_GIT_DELTA");
+  }else{
+   if(now.type!=="tree"||old&&old.type!=="tree")throw Error("OBSERVER_W4_AUTHOR_GIT_DELTA");
+   await delta(old?.sha??null,now.sha,i+1,expected);
+  }
+ }
+ async function actual(o,c){
+  const x=await locate(c.tree.sha);
+  if(o.state==="ABSENT"){if(x!==null)throw Error("OBSERVER_W4_AUTHOR_GIT_ABSENCE");return 0;}
+  if(o.state!=="PRESENT"||!x||x.sha!==o.blob||x.mode!==o.mode||!Number.isSafeInteger(x.size)||x.size<0||x.size>1024*1024)throw Error("OBSERVER_W4_AUTHOR_GIT_BLOB");
+  if(!blobs.has(x.sha)){
+   if(blobs.size>=3)throw Error("OBSERVER_W4_AUTHOR_GIT_LIMIT");
+   const z=await get("/git/blobs/"+x.sha);
+   if(z?.sha!==x.sha||z.encoding!=="base64"||typeof z.content!=="string"||z.size!==x.size)throw Error("OBSERVER_W4_AUTHOR_GIT_BLOB");
+   const enc=z.content.replace(/\s/g,""),bytes=Buffer.from(enc,"base64");
+   if(bytes.toString("base64")!==enc||bytes.length!==x.size||w4GitOid("blob",bytes)!==x.sha)throw Error("OBSERVER_W4_AUTHOR_GIT_BLOB");
+   blobs.set(x.sha,{sha256:crypto.createHash("sha256").update(bytes).digest("hex"),bytes:bytes.length});
+  }
+  const p=blobs.get(x.sha);if(p.sha256!==o.contentSha256||p.bytes!==x.size)throw Error("OBSERVER_W4_AUTHOR_GIT_BYTES");return p.bytes;
+ }
+ for(const [i,step] of steps.entries()){
+  const a=await commit(step.from.commit),z=await commit(step.to.commit);
+  if(z.parents.length!==1||z.parents[0].sha!==a.sha||z.message.trim()!=="V6 isolated exchange "+step.op)throw Error("OBSERVER_W4_AUTHOR_GIT_LINEAGE");
+  const before=await actual(step.from,a),after=await actual(step.to,z);
+  if(i<2&&after!==rows[i].row.preflight.byteLength||i===1&&before!==rows[1].admission.queue.candidate.git.bytes||i===2&&after!==rows[2].admission.queue.candidate.git.bytes)throw Error("OBSERVER_W4_AUTHOR_GIT_LENGTH");
+  await delta(a.tree.sha,z.tree.sha,0,step.to);
+  proofs.push({operationKey:step.op,parent:a.sha,commit:z.sha,beforeTree:a.tree.sha,afterTree:z.tree.sha,blob:step.to.blob,contentSha256:step.to.contentSha256,bytes:after,mode:step.to.mode});
+ }
+ if(C(first)!==C(await head())||!chain.stable())throw Error("OBSERVER_W4_AUTHOR_GIT_CHANGED");
+ check();const body={schema:1,kind:"WORKSPACE_W4_AUTHOR_GIT_HISTORY_V1",historySha256:digest(C(proofs)),commits:commits.size,trees:trees.size,blobs:blobs.size,exactPathTransitions:proofs.length,finalCommit:final.commit,gitHistoricalBytesVerified:true,gitTreeOidsVerified:true,commitLineageVerified:true,nativeArchiveContentVerified:false,fullProviderHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...body,seal:digest(C(body))};
+}
+
 async function observeW4AuthorHistory(scope,w4Scope,records,io){
  const v=w4AuthorHistoryInput(scope,w4Scope,records),start=io.now(),pin=C([scope,w4Scope,records]),token=io.token(),current=()=>io.current()===true&&io.token()===token&&C([scope,w4Scope,records])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000;
  if(!current()||typeof token!=="string"||!token)throw Error("OBSERVER_W4_AUTHOR_HISTORY_REVOKED");
@@ -752,19 +834,26 @@ async function observeW4AuthorHistory(scope,w4Scope,records,io){
  await read(v.ref(qm.shards[w4QueueHistoryCore.bucket(v.rowKey)],v.Q));
  const deny=()=>{throw Error("OBSERVER_W4_AUTHOR_HISTORY_WRITE_DENIED");},head=k=>{if(!current())throw Error("OBSERVER_W4_AUTHOR_HISTORY_REVOKED");if(k===v.ns)return v.v.author;if(k===v.qn)return v.v.queue;throw Error("OBSERVER_W4_AUTHOR_HISTORY_NAMESPACE");},store={...storage,digest,head,lock:fn=>{if(!current())throw Error("OBSERVER_W4_AUTHOR_HISTORY_REVOKED");return fn();},put:deny,setHead:deny},allowed=new Set(w4AuthorHistoryCore.texts().map(digest)),chain=w4AuthorHistoryCore.history(S,{...v.ct,progress:v.v.progress,storage:store,digest,current,allowedDigest:x=>allowed.has(x)}),q=S.build({...store,head:k=>k===v.Q?head(v.qn):deny()},v.Q).loadKeys([v.rowKey]),observation=w4AuthorHistoryCore.admission(S,chain,q,v.rowKey);
  if(!observation||digest(C(observation))!==v.tr.observation.component.observationSha256||!chain.stable()||!current())throw Error("OBSERVER_W4_AUTHOR_HISTORY_RECONSTRUCTION");
- const objects=await journal.finish(),objectsSha256=digest(C(objects)),stateSha256=v.tr.observation.component.stateSha256,observationSha256=v.tr.observation.component.observationSha256,terminalComponentSeal=v.tr.observation.component.seal,artifact={kind:"W4_AUTHOR_ADMISSION_JOURNAL",sha256:digest(C(["W4_AUTHOR_ADMISSION_JOURNAL_V1",terminalComponentSeal,stateSha256,observationSha256,objectsSha256]))};
- const body={schema:1,kind:"WORKSPACE_OWNER_W4_AUTHOR_HISTORY_COMPONENT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:v.tr.seal,scenario:"WHEEL_ADMISSION",stateSha256,observationSha256,terminalComponentSeal,objects:objects.length,objectsSha256,artifact,admissions:3,actorReceipts:2,operations:3,phaseReceipts:12,startedAt:start,observedAt:io.now(),providerJournalReconstructed:true,gitHistoricalBytesVerified:false,nativeArchiveContentVerified:false,fullProviderHistoryVerified:false,atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ const gitHistory=typeof io.gitFetch==="function"?await observeW4AuthorGitObjects(v,chain,io,current):null;
+ const objects=await journal.finish(),objectsSha256=digest(C(objects)),stateSha256=v.tr.observation.component.stateSha256,observationSha256=v.tr.observation.component.observationSha256,terminalComponentSeal=v.tr.observation.component.seal,artifact={kind:"W4_AUTHOR_ADMISSION_JOURNAL",sha256:digest(C(["W4_AUTHOR_ADMISSION_JOURNAL_V1",terminalComponentSeal,stateSha256,observationSha256,objectsSha256]))},gitArtifact=gitHistory?{kind:"W4_AUTHOR_GIT_HISTORY",sha256:digest(C(["W4_AUTHOR_GIT_HISTORY_V1",terminalComponentSeal,stateSha256,objectsSha256,gitHistory.seal]))}:null;
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_AUTHOR_HISTORY_COMPONENT_V1",scopeSeal:scope.seal,w4ScopeSeal:w4Scope.seal,transportSeal:v.tr.seal,scenario:"WHEEL_ADMISSION",stateSha256,observationSha256,terminalComponentSeal,objects:objects.length,objectsSha256,artifact,gitHistory,gitArtifact,admissions:3,actorReceipts:2,operations:3,phaseReceipts:12,startedAt:start,observedAt:io.now(),providerJournalReconstructed:true,gitHistoricalBytesVerified:!!gitHistory,nativeArchiveContentVerified:false,fullProviderHistoryVerified:false,atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 function compareW4AuthorJournalArtifact(scope,records,component,receiptArtifacts){
- const terminal=compareW4TerminalReceiptArtifacts(scope,records,receiptArtifacts),kind="W4_AUTHOR_ADMISSION_JOURNAL",tr=records.find(r=>r.observation.scenario==="WHEEL_ADMISSION"),found=receiptArtifacts.find(x=>x.kind===kind);let expected=null;
+ const terminal=compareW4TerminalReceiptArtifacts(scope,records,receiptArtifacts),kind="W4_AUTHOR_ADMISSION_JOURNAL",tr=records.find(r=>r.observation.scenario==="WHEEL_ADMISSION"),found=receiptArtifacts.find(x=>x.kind===kind),gitFound=receiptArtifacts.find(x=>x.kind==="W4_AUTHOR_GIT_HISTORY");let expected=null,gitExpected=null;
  if(component!==null){
   const {seal,...b}=component,c=tr?.observation.component;
-  if(!tr||b.schema!==1||b.kind!=="WORKSPACE_OWNER_W4_AUTHOR_HISTORY_COMPONENT_V1"||b.w4ScopeSeal!==scope.seal||b.transportSeal!==tr.seal||b.scenario!=="WHEEL_ADMISSION"||b.stateSha256!==c.stateSha256||b.observationSha256!==c.observationSha256||b.terminalComponentSeal!==c.seal||![seal,b.scopeSeal,b.objectsSha256].every(sha256)||digest(C(b))!==seal||!Number.isSafeInteger(b.objects)||b.objects<3||b.objects>19||b.admissions!==3||b.actorReceipts!==2||b.operations!==3||b.phaseReceipts!==12||!Number.isSafeInteger(b.startedAt)||!Number.isSafeInteger(b.observedAt)||b.startedAt<0||b.observedAt<b.startedAt||b.observedAt-b.startedAt>3600000||b.providerJournalReconstructed!==true||[b.gitHistoricalBytesVerified,b.nativeArchiveContentVerified,b.fullProviderHistoryVerified,b.atomicSnapshotVerified,b.independentGateInspectionVerified,b.phaseAuthorityVerified,b.gatePassed,b.releaseAuthorized].some(x=>x!==false))throw Error("OBSERVER_W4_AUTHOR_HISTORY_COMPONENT");
+  if(!tr||b.schema!==1||b.kind!=="WORKSPACE_OWNER_W4_AUTHOR_HISTORY_COMPONENT_V1"||b.w4ScopeSeal!==scope.seal||b.transportSeal!==tr.seal||b.scenario!=="WHEEL_ADMISSION"||b.stateSha256!==c.stateSha256||b.observationSha256!==c.observationSha256||b.terminalComponentSeal!==c.seal||![seal,b.scopeSeal,b.objectsSha256].every(sha256)||digest(C(b))!==seal||!Number.isSafeInteger(b.objects)||b.objects<3||b.objects>19||b.admissions!==3||b.actorReceipts!==2||b.operations!==3||b.phaseReceipts!==12||!Number.isSafeInteger(b.startedAt)||!Number.isSafeInteger(b.observedAt)||b.startedAt<0||b.observedAt<b.startedAt||b.observedAt-b.startedAt>3600000||b.providerJournalReconstructed!==true||b.gitHistoricalBytesVerified!==(b.gitHistory!==null)||[b.nativeArchiveContentVerified,b.fullProviderHistoryVerified,b.atomicSnapshotVerified,b.independentGateInspectionVerified,b.phaseAuthorityVerified,b.gatePassed,b.releaseAuthorized].some(x=>x!==false))throw Error("OBSERVER_W4_AUTHOR_HISTORY_COMPONENT");
   expected={kind,sha256:digest(C(["W4_AUTHOR_ADMISSION_JOURNAL_V1",b.terminalComponentSeal,b.stateSha256,b.observationSha256,b.objectsSha256]))};
   if(C(expected)!==C(b.artifact))throw Error("OBSERVER_W4_AUTHOR_HISTORY_COMPONENT");
+  if(b.gitHistory!==null){
+   const {seal:gs,...gb}=b.gitHistory||{};
+   if(gb.schema!==1||gb.kind!=="WORKSPACE_W4_AUTHOR_GIT_HISTORY_V1"||!sha256(gs)||digest(C(gb))!==gs||!sha256(gb.historySha256)||gb.commits!==4||!Number.isSafeInteger(gb.trees)||gb.trees<4||gb.trees>24||!Number.isSafeInteger(gb.blobs)||gb.blobs<1||gb.blobs>3||gb.exactPathTransitions!==3||!gitSha(gb.finalCommit)||[gb.gitHistoricalBytesVerified,gb.gitTreeOidsVerified,gb.commitLineageVerified].some(x=>x!==true)||[gb.nativeArchiveContentVerified,gb.fullProviderHistoryVerified,gb.gatePassed,gb.releaseAuthorized].some(x=>x!==false))throw Error("OBSERVER_W4_AUTHOR_GIT_HISTORY_COMPONENT");
+   gitExpected={kind:"W4_AUTHOR_GIT_HISTORY",sha256:digest(C(["W4_AUTHOR_GIT_HISTORY_V1",b.terminalComponentSeal,b.stateSha256,b.objectsSha256,gs]))};
+  }
+  if(C(gitExpected)!==C(b.gitArtifact))throw Error("OBSERVER_W4_AUTHOR_GIT_HISTORY_COMPONENT");
  }
- const body={schema:1,kind:"WORKSPACE_W4_AUTHOR_JOURNAL_RECEIPT_CONTRACT_V1",terminalContractSeal:terminal.seal,componentSeal:component?.seal??null,expected,receiptPresent:!!found,artifactMatches:!!expected&&!!found&&C(expected)===C(found),terminalSubsetMatches:terminal.terminalSubsetMatches,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ const body={schema:1,kind:"WORKSPACE_W4_AUTHOR_JOURNAL_RECEIPT_CONTRACT_V1",terminalContractSeal:terminal.seal,componentSeal:component?.seal??null,expected,receiptPresent:!!found,artifactMatches:!!expected&&!!found&&C(expected)===C(found),gitExpected,gitReceiptPresent:!!gitFound,gitArtifactMatches:!!gitExpected&&!!gitFound&&C(gitExpected)===C(gitFound),terminalSubsetMatches:terminal.terminalSubsetMatches,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 
@@ -921,7 +1010,7 @@ async function w4ArtifactTests(){
  // Build the actual author journal using the existing GAS fixture and real
  // SHA256. Node only receives synthetic provider bytes, never a prebuilt
  // success proof. All four author terminals share the same exact state.
- let af;w4AuthorHistoryCore.test(S,x=>{af=x;},digest,"script");
+ let af;w4AuthorHistoryCore.test(S,x=>{af=x;},digest,"script",t=>w4GitOid("blob",Buffer.from(t,"utf8")));
  const authorKinds=["AUTHOR_HISTORY_CREATE","AUTHOR_HISTORY_D2G","AUTHOR_HISTORY_G2D","WHEEL_ADMISSION"],ar=both.map(r=>{
   if(!authorKinds.includes(r.observation.scenario))return r;
   const {seal:ac,...ab}=r.observation.component,c={...ab,stateSha256:hash(af.state),...(r.observation.scenario==="WHEEL_ADMISSION"?{observationSha256:hash(af.observation)}:{})},{seal:ao,...aob}=r.observation,o={...aob,component:{...c,seal:hash(c)}};return reseal(r,{observation:{...o,seal:hash(o)}});
@@ -942,6 +1031,35 @@ async function w4ArtifactTests(){
  const all=reconstructW4TerminalArtifacts(scope,ar).artifacts.concat(ap.artifact),ac=compareW4AuthorJournalArtifact(scope,ar,ap,all);
  ok("author journal commitment matches exact actual receipt artifact, no phase authority",ac.artifactMatches&&ac.terminalSubsetMatches&&!ac.gatePassed&&!ac.phaseAuthorityVerified);
  ok("receipt alone or incorrect author journal digest cannot pass",!compareW4AuthorJournalArtifact(scope,ar,null,all).artifactMatches&&!compareW4AuthorJournalArtifact(scope,ar,ap,all.map(a=>a.kind===ap.artifact.kind?{...a,sha256:H}:a)).artifactMatches);
+
+ // Git objects use real SHA1 blob and tree IDs, and actual immutable
+ // author journal commitments. Only provider REST responses are mocked.
+ const gTrees=new Map(),gCommits=new Map(),gBlobs=new Map(),gRows=af.gitRows,fixturePath=af.state.context.spec.path.split("/"),gRef=af.state.context.binding.ref,treeOf=xs=>{const sha=w4DirectGitTreeOid(xs);gTrees.set(sha,{sha,truncated:false,tree:xs});return sha;},unrelated=Buffer.from("unrelated"),unrelatedSha=w4GitOid("blob",unrelated),gText=new Map(w4AuthorHistoryCore.texts().map(t=>[digest(t),t]));
+ const views=[gRows[0].row.intent.git,gRows[0].after.g,gRows[1].after.g,gRows[2].row.intent.git],ops=[null,gRows[0].row.intent.key,gRows[1].row.intent.key,gRows[2].actor.plan.key];
+ for(const [i,x] of views.entries()){
+  let subtree=[];
+  if(i){const bytes=Buffer.from(gText.get(x.contentSha256),"utf8"),oid=w4GitOid("blob",bytes);if(oid!==x.blob)throw Error("fixture oid");gBlobs.set(oid,{sha:oid,size:bytes.length,encoding:"base64",content:bytes.toString("base64")});subtree.push({path:fixturePath[2],type:"blob",mode:x.mode,sha:oid,size:bytes.length});}
+  subtree.push({path:"existing.txt",type:"blob",mode:"100644",sha:unrelatedSha,size:unrelated.length});
+  const testTree=treeOf(subtree),novelTree=treeOf([{path:fixturePath[1],type:"tree",mode:"040000",sha:testTree}]),rootTree=treeOf([{path:fixturePath[0],type:"tree",mode:"040000",sha:novelTree},{path:"README.md",type:"blob",mode:"100644",sha:unrelatedSha,size:unrelated.length}]);
+  gCommits.set(x.commit,{sha:x.commit,tree:{sha:rootTree},parents:i?[{sha:views[i-1].commit}]:[],message:i?"V6 isolated exchange "+ops[i]:"base"});
+ }
+ let gMode="",gPosts=0,gReads=0,gHeads=0;
+ const gFetch=async(u,o)=>{
+  gReads++;const z=new URL(u),p=z.pathname.slice("/repos/Secileya/Novel".length),resp=x=>new Response(JSON.stringify(x));
+  if(z.origin!=="https://api.github.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization)throw Error("git scope");
+  if(p==="/git/ref/heads/"+gRef){gHeads++;return resp({ref:"refs/heads/"+gRef,object:{type:"commit",sha:gMode==="head"&&gHeads>1?views[1].commit:views[3].commit}});}
+  const [, ,type,k]=p.split("/");
+  if(type==="commits"){const x=gCommits.get(k);return resp(gMode==="parent"&&k===views[2].commit?{...x,parents:[{sha:views[0].commit}]}:x);}
+  if(type==="trees"){const x=gTrees.get(k);return resp(gMode==="tree"?{...x,tree:x.tree.slice(1)}:x);}
+  if(type==="blobs"){gPosts++;const x=gBlobs.get(k);return resp(gMode==="blob"?{...x,content:Buffer.alloc(x.size).toString("base64")}:x);}
+  throw Error("unknown git object");
+ };
+ const gitRun=()=>{gReads=gHeads=gPosts=0;amedia=agets=0;amet.clear();return observeW4AuthorHistory(ascope,scope,ar,{...aio,gitFetch:gFetch});};
+ const gp=await gitRun();ok("independent actual blob and tree OIDs plus three exact Git transitions match author journal with bounded path reads",gp.gitHistoricalBytesVerified&&gp.gitHistory.gitTreeOidsVerified&&gp.gitHistory.exactPathTransitions===3&&gp.gitHistory.commits===4&&gHeads===2&&gPosts===3&&gp.nativeArchiveContentVerified===false&&gp.fullProviderHistoryVerified===false);
+ for(const mode of ["head","parent","tree","blob"]){gMode=mode;ok("independent Git author history rejects "+mode,await fail(gitRun));}gMode="";
+ const gr=compareW4AuthorJournalArtifact(scope,ar,gp,all.concat(gp.gitArtifact));ok("independent Git history artifact and admission artifact separately match receipts",gr.artifactMatches&&gr.gitArtifactMatches&&!gr.gatePassed);
+ ok("Git receipt missing or wrong does not turn into provider history pass",!compareW4AuthorJournalArtifact(scope,ar,gp,all).gitArtifactMatches&&!compareW4AuthorJournalArtifact(scope,ar,gp,all.concat({...gp.gitArtifact,sha256:H})).gitArtifactMatches);
+
  let apRpc=0,arpMode="";
  const arpc={...io,fetch:async(u,o)=>{
   if(o.method!=="POST")return io.fetch(u,o);apRpc++;const z=new URL(u),q=JSON.parse(o.body),[k,ch,expected]=q.parameters;
@@ -1487,7 +1605,9 @@ async function rosterComponentTests(){
 // This component proves Git only, never Drive migration or the W5 gate.
 const w5ProofCore=vm.runInNewContext(source+"\n({proof:v6WorkspaceW5ExactManifestProof,tree:(io,rows)=>v6WorkspaceW5GitTreeOid(io,new Map(rows)),inspect:v6WorkspaceInspectW5GitReadback});");
 async function w5PublicGitRead(p,fetcher=fetch){
- if(!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}\?recursive=1|blobs\/[a-f0-9]{40})$/.test(p))throw Error("OBSERVER_W5_GIT_PATH");
+ if(!/^\/git\/(?:ref\/heads\/main|commits\/[a-f0-9]{40}|trees\/[a-f0-9]{40}\?recursive=1|blobs\/[a-f0-9]{40})$/.test(p))throw Error("OBSERVER_W5_GIT_PATH");return readPublicGitResponse(p,fetcher);
+}
+async function readPublicGitResponse(p,fetcher){
  const r=await fetcher(W7_GIT_BASE+p,{method:"GET",redirect:"error",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},signal:AbortSignal.timeout(20000)});
  if(r.status!==200||!r.body?.getReader)throw Error("OBSERVER_W5_GIT_HTTP");
  const reader=r.body.getReader(),parts=[];let bytes=0;
@@ -2294,7 +2414,7 @@ async function observePhaseReceiptWithHistory(scope,review,io){
   if(includeAuthor&&w4Transport.some(x=>x.observation.scenario==="WHEEL_ADMISSION")){
    const input=await acquireW4AuthorHistoryInput(review.w4Scope,w4Transport,script);check();
    if(input.scope.myDriveId!==review.rootScope.myDriveId||[scope.receiptFolderId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId].includes(input.scope.journalFolderId)||[review.rootScope.workspaceId,review.rootScope.writeRootId].includes(input.scope.state.context.root.workspaceId)||[review.rootScope.workspaceId,review.rootScope.writeRootId].includes(input.scope.state.context.root.writeRootId))throw Error("OBSERVER_W4_AUTHOR_HISTORY_ROOT");
-   await record("HISTORY_INPUT_WHEEL_ADMISSION",input);authorComponent=await observeW4AuthorHistory(input.scope,review.w4Scope,w4Transport,drive);await record("HISTORY_COMPONENT_WHEEL_ADMISSION",authorComponent);
+   await record("HISTORY_INPUT_WHEEL_ADMISSION",input);authorComponent=await observeW4AuthorHistory(input.scope,review.w4Scope,w4Transport,{...drive,gitFetch:io.gitFetch});await record("HISTORY_COMPONENT_WHEEL_ADMISSION",authorComponent);
   }
  }else holds.push("W4_HISTORY_INDEX_ABSENT_OR_MISMATCH");
  const phaseRows=new Map(),phase=await observePhaseReceiptComponents(scope,review,{...io,current,record:async(name,value)=>{phaseRows.set(name,JSON.parse(C(value)));await record("PHASE_"+name,value);}});
@@ -2307,8 +2427,9 @@ async function observePhaseReceiptWithHistory(scope,review,io){
  const authorContract=includeAuthor&&w4?.receiptBytesVerified===true?compareW4AuthorJournalArtifact(review.w4Scope,w4Transport,authorComponent,w4.artifacts):null;
  if(authorContract)await record("W4_AUTHOR_JOURNAL_CONTRACT",authorContract);
  if(includeAuthor&&!authorContract?.artifactMatches)holds.push("W4_AUTHOR_JOURNAL_SUBSET_INCOMPLETE_OR_MISMATCH");
+ if(includeAuthor&&!authorContract?.gitArtifactMatches)holds.push("W4_AUTHOR_GIT_SUBSET_INCOMPLETE_OR_MISMATCH");
  if(!phase.receiptBytesVerified)holds.push("W4_HISTORY_RECEIPT_READBACK_REQUIRED");
- const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:audit.resultSeal,phase:scope.phase,phaseReviewSeal:phase.seal,phaseReview:phase,historyIndexStable:indexStable,historyComponents:components.map(x=>({seal:x.seal,scenario:x.scenario,matched:x.matched.map(m=>m.scenario),objects:x.objects})),historyContract:contract,...(includeAuthor?{authorHistoryComponentSeal:authorComponent?.seal??null,authorHistoryContract:authorContract,authorJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&authorContract?.artifactMatches===true}:{}),records:journal,holds:[...new Set([...holds,...phase.holds])],startedAt:start,observedAt:io.now(),providerJournalSubsetObserved:components.length>0,providerJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&contract?.providerJournalSubsetMatches===true,receiptBytesVerified:indexStable&&phase.receiptBytesVerified,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};check();
+ const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_HISTORY_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:audit.resultSeal,phase:scope.phase,phaseReviewSeal:phase.seal,phaseReview:phase,historyIndexStable:indexStable,historyComponents:components.map(x=>({seal:x.seal,scenario:x.scenario,matched:x.matched.map(m=>m.scenario),objects:x.objects})),historyContract:contract,...(includeAuthor?{authorHistoryComponentSeal:authorComponent?.seal??null,authorHistoryContract:authorContract,authorJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&authorContract?.artifactMatches===true,authorGitReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&authorContract?.gitArtifactMatches===true}:{}),records:journal,holds:[...new Set([...holds,...phase.holds])],startedAt:start,observedAt:io.now(),providerJournalSubsetObserved:components.length>0,providerJournalReceiptSubsetMatches:indexStable&&phase.receiptBytesVerified&&contract?.providerJournalSubsetMatches===true,receiptBytesVerified:indexStable&&phase.receiptBytesVerified,atomicSnapshotVerified:false,fullProviderHistoryVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};check();
  return {...body,seal:digest(C(body))};
 }
 
@@ -2600,9 +2721,9 @@ if(require.main===module)(async()=>{
   if(journal.audit.resultSeal!==input.scope.reviewResultSeal||journal.audit.rpcUncertain!==false)throw Error("OBSERVER_PHASE_REVIEW_JOURNAL");
   fs.mkdirSync(dest,{mode:0o700});
   const lease=ownerReviewLease(input.scope.seal,withHistory?"PHASE_HISTORY":"PHASE_RECEIPTS",input.review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw&&journal.current());
-  const result=await (withHistory?observePhaseReceiptWithHistory:observePhaseReceiptComponents)(input.scope,input.review,{includeAuthorHistory:withAuthor,reviewResult:journal.result,reviewRows:journal.rows,now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  const result=await (withHistory?observePhaseReceiptWithHistory:observePhaseReceiptComponents)(input.scope,input.review,{includeAuthorHistory:withAuthor,reviewResult:journal.result,reviewRows:journal.rows,now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,gitFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
   if(!journal.current(true))throw Error("OBSERVER_REVIEW_JOURNAL_CHANGED");
-  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:withHistory?"PHASE_HISTORY_REVIEW_SAVED":"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:(withHistory?result.phaseReview:result).receiptComponents.length,indexStable:withHistory?result.historyIndexStable:result.indexStable,providerJournalReceiptSubsetMatches:withHistory?result.providerJournalReceiptSubsetMatches:false,authorJournalReceiptSubsetMatches:withAuthor?result.authorJournalReceiptSubsetMatches:false,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:withHistory?"PHASE_HISTORY_REVIEW_SAVED":"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:(withHistory?result.phaseReview:result).receiptComponents.length,indexStable:withHistory?result.historyIndexStable:result.indexStable,providerJournalReceiptSubsetMatches:withHistory?result.providerJournalReceiptSubsetMatches:false,authorJournalReceiptSubsetMatches:withAuthor?result.authorJournalReceiptSubsetMatches:false,authorGitReceiptSubsetMatches:withAuthor?result.authorGitReceiptSubsetMatches:false,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-preactivation-review"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-preactivation-review")throw Error("OBSERVER_PREACTIVATION_USAGE");
