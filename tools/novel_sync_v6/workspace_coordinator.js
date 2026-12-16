@@ -700,6 +700,25 @@ function runV6UnifiedWorkspaceWheel(S,io){
  * the elapsed allowance. All exact raw control bytes remain fenced by
  * controlCurrent throughout every invocation. A new scope, source,
  * policy, grant, receipt index or legacy roster still requires review. */
+/* Historical acceptance is verified once per bounded invocation window.
+ * Current authorization and live writer/source fences still run on every
+ * mutation. No persisted cache, no preactivation reuse, no lease renewal
+ * on a hit. A remote historical archive drift is detected by the next
+ * full receipt read, at most 60s of reuse within this invocation. */
+function createV6UnifiedHistoricalReceiptMemo(S,now){
+ let memo=null;
+ return (daily,a,receipts,g)=>{
+  if(daily!==true)return a.verifyReleaseReceipts(receipts,g);
+  const start=now(),pin=S.canonical([g,receipts]),current=()=>a.held()===true&&a.runtimeCurrent()===true&&a.releaseGrantCurrent(g)===true&&a.historicalAcceptanceCurrent?.(g)===true;
+  if(!Number.isSafeInteger(start)||start<0||!current()||memo&&start<memo.startedAt){memo=null;return false;}
+  if(memo?.pin===pin&&start-memo.startedAt<=60000){if(current())return true;memo=null;return false;}
+  memo=null;
+  if(a.verifyReleaseReceipts(receipts,g)!==true||!current())return false;
+  const end=now();if(!Number.isSafeInteger(end)||end<start)return false;
+  if(end-start<=60000)memo={pin,startedAt:start};
+  return true;
+ };
+}
 function v6UnifiedProofFresh(start,verified,now){
  return [start,verified,now].every(Number.isSafeInteger)&&start>=0&&start<=verified&&verified<=now&&now-start<=120000;
 }
@@ -830,9 +849,10 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  let held=false,claimActive=false,claimCurrent=()=>true;
  const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("UNIFIED_RUNTIME_BUSY");held=true;try{return fn();}finally{held=false;l.releaseLock();}};
  const b={mode:"AUTHOR_MAIN_CANDIDATE",productionTarget:true,repository:"Secileya/Novel",ref:"main",writerId:writer,binding:release.binding,policyPin:release.policyPin,rootId:root.writeRootId,workspaceRoot:root,journalFolderId:t.journalFolderId,versions:{scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,maxBytes:Math.min(4*1024*1024,t.maxBytes,z.maxBytes,g.maxBytes)},excludedIds:v6RuntimeExcludedIds(cfg.bindings,inv,p)};
+ const verifyHistoricalReceipts=createV6UnifiedHistoricalReceiptMemo(S,()=>Date.now());
  const authority=(isHeld=()=>held)=>{
   const a=novelV6WorkspaceReleaseAuthority_({...b.versions,journalFolderId:t.journalFolderId},budget,{...observer,held:isHeld,runtimeCurrent:()=>controlCurrent()&&claimCurrent()&&(!claimActive||runtime.current())},observer.dailyActivated===true);
-  return {...a,verifyReleaseReceipts:(...args)=>measure("RELEASE_RECEIPTS",()=>a.verifyReleaseReceipts(...args)),liveReleaseState:(...args)=>measure("RELEASE_LIVE",()=>a.liveReleaseState(...args))};
+  return {...a,verifyReleaseReceipts:(receipts,g)=>measure("RELEASE_RECEIPTS",()=>verifyHistoricalReceipts(observer.dailyActivated===true,a,receipts,g)),liveReleaseState:(...args)=>measure("RELEASE_LIVE",()=>a.liveReleaseState(...args))};
  };
  runtime.excludedIds=b.excludedIds;runtime.controlPin=pin;
  // Activated runtime revalidates the pinned historical receipts and the
@@ -893,6 +913,23 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
 }
 function testV6UnifiedWorkspaceWheel(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),clone=x=>JSON.parse(JSON.stringify(x));
+ // The production authority closure uses this exact memo. Count actual full
+ // reader calls while the current live fence is deliberately NOT memoized.
+ {let t=1000,calls=0,active=true,held=true,history=true,pass=true;const g={seal:H},r={W4:H},a={held:()=>held,runtimeCurrent:()=>active,releaseGrantCurrent:()=>active,historicalAcceptanceCurrent:()=>history,verifyReleaseReceipts:()=>{calls++;return pass;}},memo=createV6UnifiedHistoricalReceiptMemo(S,()=>t);
+  ok("daily receipt memo first checks actual historical reader",memo(true,a,r,g)&&calls===1);
+  ok("same tick four mutations reuse history without new downloads",Array.from({length:4},()=>memo(true,a,r,g)).every(Boolean)&&calls===1);
+  active=false;ok("revoked current controls cannot inherit history",!memo(true,a,r,g)&&calls===1);active=true;
+  ok("after revoked controls full history must revalidate",memo(true,a,r,g)&&calls===2);
+  held=false;ok("lost lock cannot inherit history",!memo(true,a,r,g)&&calls===2);held=true;
+  history=false;ok("changed acceptance pin cannot inherit history",!memo(true,a,r,g)&&calls===2);history=true;
+  ok("restored current acceptance starts with full read",memo(true,a,r,g)&&calls===3);
+  t+=60001;pass=false;ok("expired historical proof detects archive drift and fails closed",!memo(true,a,r,g)&&calls===4);pass=true;
+  ok("failed reader never memoized",memo(true,a,r,g)&&calls===5);
+  ok("changed receipt set does not use old proof",memo(true,a,{W4:"b".repeat(64)},g)&&calls===6);
+  t--;ok("clock regression invalidates receipt reuse",!memo(true,a,{W4:"b".repeat(64)},g)&&calls===6);t++;
+  ok("preactivation and standalone calls never reuse history",memo(false,a,r,g)&&memo(false,a,r,g)&&calls===8);
+  const newTick=createV6UnifiedHistoricalReceiptMemo(S,()=>t);ok("new invocation always reads actual history",newTick(true,a,r,g)&&calls===9);
+ }
  let disk=null,now=1000,seq=0,active=true,locked=false,capacity=true,events=[],result=null;
  const io={pin:()=>H,now:()=>now,day:()=>"2026-12-15",dayElapsedMs:()=>43200000,uuid:()=>"lease"+(++seq),current:k=>active&&k===H,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(disk),write:x=>{if(!locked)throw Error("outside lock");disk=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("outer lock held");events.push(k);return result||{status:"STEP_OK"};}},step=()=>runV6UnifiedWorkspaceWheel(S,io);
  active=false;ok("no release means no work claim",step().status==="UNIFIED_RUNTIME_RELEASE_REQUIRED"&&!disk);active=true;
