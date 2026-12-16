@@ -921,30 +921,36 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
  const git=createV6PinnedGit({repository:"Secileya/Novel",branch:"main",maxBytes,get,gitBytes:k=>{const r=get("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("AUTHOR_TRANSPORT_GIT_BLOB");return s.decodeBase64(r.content.replace(/\s/g,""));},gitBlob:s.gitBlob,digestBytes:io.digestBytes,reserve:()=>s.reserve({fetch:1},1000)});
  const reader=createV6WorkspaceAuthorLiveReader(S,{...io.readerIO,git,maxBytes,digestBytes:io.digestBytes,scopeCurrent:j=>eq(i,j)&&live(),mainRefCurrent:live,readApproved:io.readApproved},b.workspaceRoot,i);
  function unchanged(){
-  gate();if(!eq(clean(reader.readDrive(i)),i.drive)||!eq(clean(reader.readGit(i)),i.git))throw Error("AUTHOR_TRANSPORT_SOURCE_CHANGED");
+  gate();const d=reader.readDrive(i);if(!eq(clean(d),i.drive))throw Error("AUTHOR_TRANSPORT_SOURCE_CHANGED");
+  const g=reader.readGit(i);if(!eq(clean(g),i.git))throw Error("AUTHOR_TRANSPORT_SOURCE_CHANGED");
+  return {d,g};
  }
  const query="mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}";
  function mutate(q,v){
   const p=pending("GIT_EXPECTED_HEAD_CAS");if(i.route!=="MAIN_GIT_WRITE_CANDIDATE"||q!==query)throw Error("AUTHOR_TRANSPORT_GRAPHQL_SCOPE");
-  unchanged();const d=reader.readDrive(i),bits=d.bytes;
-  if(io.digestBytes(bits)!==p.sourceSha256||p.sourceSha256!==i.drive.contentSha256||s.gitBlob(bits)!==p.expectedBlob||bits.length!==p.byteLength||git.head()!==i.git.commit)throw Error("AUTHOR_TRANSPORT_GRAPHQL_BYTES");
+  const {d,g}=unchanged(),bits=d.bytes;
+  if(io.digestBytes(bits)!==p.sourceSha256||p.sourceSha256!==i.drive.contentSha256||s.gitBlob(bits)!==p.expectedBlob||bits.length!==p.byteLength||g.commit!==i.git.commit)throw Error("AUTHOR_TRANSPORT_GRAPHQL_BYTES");
   const expected={input:{branch:{repositoryNameWithOwner:"Secileya/Novel",branchName:"main"},expectedHeadOid:i.git.commit,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path:i.path,contents:s.base64(bits)}]}}};
   if(!eq(v,expected))throw Error("AUTHOR_TRANSPORT_GRAPHQL_PAYLOAD");
   return sendOnce(p.capability,()=>call("https://api.github.com/graphql","post",{query,variables:expected},true,p.capability));
  }
- function document(k){
+ // The private helper may reuse only a fresh observation from this call's
+ // own unchanged() check. Public document reads still acquire a new one.
+ function documentAfterRead(k,before){
   gate();if(!id(k))throw Error("AUTHOR_TRANSPORT_DOC_ID");
-  const before=reader.readDrive(i);
   if(before.state!=="PRESENT"||before.id!==k||i.profile==="RAW_BYTES")throw Error("AUTHOR_TRANSPORT_DOC_SCOPE");
   const d=call(docs+encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get",undefined,false);
   if(d.documentId!==k||!eq(clean(reader.readDrive(i)),clean(before)))throw Error("AUTHOR_TRANSPORT_DOC_RACE");return d;
  }
+ function document(k){gate();if(!id(k))throw Error("AUTHOR_TRANSPORT_DOC_ID");return documentAfterRead(k,reader.readDrive(i));}
  function prepareBatchUpdate(k,body){
   const p=pending("DOC_REQUIRED_REVISION_CAS");
   if(i.route!=="NATIVE_UPDATE_CANDIDATE"||k!==i.drive.id||p.nativePatch?.documentId!==k||body?.writeControl?.requiredRevisionId!==p.nativePatch.revisionId||io.digest(C(body))!==p.nativePatch.patchSha256)throw Error("AUTHOR_TRANSPORT_DOC_PATCH");
-  unchanged();const d=reader.readDrive(i),g=reader.readGit(i),doc=document(k),plan=v6WorkspaceDocPatchPlan(doc,d.bytes,g.bytes,i.profile,io.digest);
+  const {d,g}=unchanged(),doc=documentAfterRead(k,d),plan=v6WorkspaceDocPatchPlan(doc,d.bytes,g.bytes,i.profile,io.digest);
   if(!v6WorkspaceDocPatchAdmitted(plan)||!eq(plan.body,body)||doc.revisionId!==p.nativePatch.revisionId)throw Error("AUTHOR_TRANSPORT_DOC_REPLAN");
-  return ()=>{unchanged();return sendOnce(p.capability,()=>call(docs+encodeURIComponent(k)+":batchUpdate","post",body,false,p.capability));};
+  // sendOnce performs a fresh full release check and exact observation
+  // immediately before the one CAS request. Do not read both twice here.
+  return ()=>sendOnce(p.capability,()=>call(docs+encodeURIComponent(k)+":batchUpdate","post",body,false,p.capability));
  }
  function supportsImport(from,to){
   gate();const n=v6WorkspaceNewFileName(i);if(!n?.native||from!==n.sourceMime||to!==n.mime)return false;
@@ -964,7 +970,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
   if(!a||!n||!["RAW_CREATE_CANDIDATE","NATIVE_CREATE_CANDIDATE"].includes(i.route)||a.key!==i.key||a.parentId!==i.drive.parentId||a.path!==i.path||a.profile!==i.profile||a.sha256!==i.git.contentSha256||a.native!==n.native||a.native!==(i.route==="NATIVE_CREATE_CANDIDATE")||!eq({name:a.name,sourceName:a.sourceName,mime:a.mime,sourceMime:a.sourceMime,native:a.native},n)||a.native&&a.objectId!==null||!a.native&&!id(a.objectId)||mime!==a.sourceMime||name!==a.sourceName||bits.length!==a.bytes||bits.length>maxBytes||io.digestBytes(bits)!==a.sha256)throw Error("AUTHOR_TRANSPORT_CREATE_PLAN");
   const expected={...(a.objectId?{id:a.objectId}:{}),name:a.name,mimeType:a.mime,parents:[a.parentId],appProperties:{workspaceV6Writer:i.writerId,workspaceV6Create:i.key,workspaceV6SourceSha:a.sha256}};
   if(!eq(meta,expected)||a.objectId&&findId(a.objectId)!==null||a.native&&!supportsImport(mime,a.mime))throw Error("AUTHOR_TRANSPORT_CREATE_METADATA");
-  unchanged();return sendOnce(cap,()=>s.call("drive",()=>{pending(cap);return s.create(expected,s.blob(bits,mime,name),{fields:"id"});}));
+  return sendOnce(cap,()=>s.call("drive",()=>{pending(cap);return s.create(expected,s.blob(bits,mime,name),{fields:"id"});}));
  }
  gate();
  return {...reader,gitWriter:{git,get,mutate,base64:s.base64,decodeBase64:s.decodeBase64,maxBytes},
@@ -1006,7 +1012,7 @@ function testV6WorkspaceAuthorTransport(S){
     if(url.includes("/documents/doc?"))return resp(doc());
     throw Error("unexpected request");
    }};
-  const io={digest,digestBytes:db,scopeCurrent:()=>f.active,releaseCurrent:()=>f.release,mutationReleaseCurrent:()=>f.release&&f.mutationRelease!==false,readApproved:()=>f.approved,pendingPlan:()=>f.plan,pendingCurrent:(j,p)=>eq(j,i)&&eq(p,f.plan),readerIO:{meta:k=>f.objects[k]||null,list:k=>({complete:true,items:Object.values(f.objects).filter(m=>m.parents[0]===k)}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>!!m?.appProperties?.novelV6Writer,readSource:()=>f.driveData}};
+  const io={digest,digestBytes:db,scopeCurrent:()=>f.active,releaseCurrent:()=>f.release,mutationReleaseCurrent:()=>{if(f.onMutationRelease)f.onMutationRelease();return f.release&&f.mutationRelease!==false;},readApproved:()=>f.approved,pendingPlan:()=>f.plan,pendingCurrent:(j,p)=>eq(j,i)&&eq(p,f.plan),readerIO:{meta:k=>f.objects[k]||null,list:k=>({complete:true,items:Object.values(f.objects).filter(m=>m.parents[0]===k)}),ownerOnly:k=>k!==f.deny,derived:(k,m)=>!!m?.appProperties?.novelV6Writer,readSource:()=>{f.sourceReads=(f.sourceReads||0)+1;return f.driveData;}}};
   if(logical){
    f.objects.legacy=mk("legacy","Legacy","root",F);f.objects.doc.parents=["legacy"];d.parentId="legacy";
    const pin=digest("logical-index"),proofPin=digest("preview-row"),base={sourceId:"doc",sourceParentId:"legacy",destinationParentId:"p",relativePath:path,eligible:true,previewRowSha256:proofPin};
@@ -1060,6 +1066,29 @@ function testV6WorkspaceAuthorTransport(S){
   f.deny="doc";ok("logical source owner ACL revoked "+route,fails(send)&&!f.posts.length);f.deny="";
   send();ok("composed logical transport sends only exact existing original operation "+route,f.posts.length===1&&f.fullMutationProofs===2&&f.creates.length===0);
   ok("logical transport never sends twice "+route,fails(send)&&f.posts.length===1);
+ }
+ const limits={MAIN_GIT_WRITE_CANDIDATE:[2,10],NATIVE_UPDATE_CANDIDATE:[3,11],RAW_CREATE_CANDIDATE:[0,7],NATIVE_CREATE_CANDIDATE:[0,8]};
+ for(const route of Object.keys(limits)){
+  const q=fixture(route),f=q.f,start={source:f.sourceReads||0,gets:f.gets.length};
+  if(route==="MAIN_GIT_WRITE_CANDIDATE"){q.gitPlan();q.t.gitWriter.mutate(...q.gitArgs());}
+  else if(route==="NATIVE_UPDATE_CANDIDATE"){const p=q.docPlan();q.t.docsWriter.prepareBatchUpdate("doc",p)();}
+  else {q.createPlan();q.t.driveCreate.create(...q.createArgs());}
+  const [source,gets]=limits[route];
+  ok("bounded fresh observations and one write "+route,(f.sourceReads||0)-start.source<=source&&f.gets.length-start.gets<=gets&&f.posts.length+f.creates.length===1);
+ }
+ // Final fresh observation must reject drift DURING the full release check,
+ // not just before initial preparation. Covers source and Git head.
+ for(const route of Object.keys(limits)){
+  const q=fixture(route),f=q.f;
+  const run=route==="MAIN_GIT_WRITE_CANDIDATE"?(q.gitPlan(),()=>q.t.gitWriter.mutate(...q.gitArgs())):route==="NATIVE_UPDATE_CANDIDATE"?q.t.docsWriter.prepareBatchUpdate("doc",q.docPlan()):(q.createPlan(),()=>q.t.driveCreate.create(...q.createArgs()));
+  f.onMutationRelease=()=>{f.head=sha("e");};
+  ok("head changes during mutation release stop "+route,fails(run)&&f.posts.length+f.creates.length===0);
+ }
+ for(const route of ["MAIN_GIT_WRITE_CANDIDATE","NATIVE_UPDATE_CANDIDATE"]){
+  const q=fixture(route),f=q.f;
+  const run=route==="MAIN_GIT_WRITE_CANDIDATE"?(q.gitPlan(),()=>q.t.gitWriter.mutate(...q.gitArgs())):q.t.docsWriter.prepareBatchUpdate("doc",q.docPlan());
+  f.onMutationRelease=()=>{f.objects.doc.version="2";};
+  ok("Drive revision changes during mutation release stop "+route,fails(run)&&!f.posts.length);
  }
  return out;
 }
