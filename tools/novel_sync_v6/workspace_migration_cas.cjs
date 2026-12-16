@@ -266,13 +266,15 @@ function withVerifiedW5NativeDispatch(repo,indir,operationSeal,transport,ticket,
 // Not invoked by CLI, and a live endpoint remains deliberately absent.
 async function withVerifiedW5NativeDispatchRemote(repo,indir,operationSeal,transport,ticket,scope,remoteIO,challenge){
  if(transport?.mode!=="PRODUCTION_PHASE_TRANSPORT"||typeof transport.current!=="function"||typeof transport.writeToken!=="function"||typeof remoteIO?.current!=="function"||scope?.dispatchScope?.operationSeal!==operationSeal)throw Error("W5_PROTOCOL_PHASE_REQUIRED");
- const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock}=require("./workspace_owner_observer.cjs"),C=require("../novel_sync_v5/checkpoint_store.js").canonical,pin=C([scope,ticket]),current=()=>transport.current()===true&&remoteIO.current()===true&&C([scope,ticket])===pin;
- const journal=w5DispatchOwnerJournal(scope),client=createW5DispatchRemoteClient(scope,ticket,{...remoteIO,...journal,current});
- const journalDirectory=path.join(os.homedir(),".novel-v6-remote"),interlock=createRemoteInterlock(journalDirectory,scope.dispatchScope.writerId);
+ const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock}=require("./workspace_owner_observer.cjs"),C=require("../novel_sync_v5/checkpoint_store.js").canonical,pin=C([scope,ticket]);
+ const journal=w5DispatchOwnerJournal(scope),journalDirectory=path.join(os.homedir(),".novel-v6-remote"),interlock=createRemoteInterlock(journalDirectory,scope.dispatchScope.writerId);
+ let reserved=false;
+ const current=()=>transport.current()===true&&remoteIO.current()===true&&C([scope,ticket])===pin&&(!reserved||interlock.w5Current());
+ const client=createW5DispatchRemoteClient(scope,ticket,{...remoteIO,...journal,current});
  if(interlock.held())throw Error("W5_DISPATCH_OWNER_PREVIOUS_REVIEW");
  return inspectW5Capsule(repo,indir,operationSeal,async ctx=>{
   const live=()=>current()&&ctx.current(),publisher=createW5GitProtocolPublisher(ctx,{...transport,current});
-  return executeW5NativeDispatchAsync(publisher,JSON.parse(JSON.stringify(ctx.plan)),ticket,{...client,claim:(...args)=>{interlock.reserveW5(scope,ticket,remoteIO.now());return client.claim(...args);},challenge,expectedTicketSeal:scope.dispatchScope.ticketSeal,expectedWriterId:scope.dispatchScope.writerId,expectedSourceSha256:scope.dispatchScope.sourceSha256,journalDirectory,now:remoteIO.now,current:live});
+  return executeW5NativeDispatchAsync(publisher,JSON.parse(JSON.stringify(ctx.plan)),ticket,{...client,claim:(...args)=>{interlock.reserveW5(scope,ticket,remoteIO.now());reserved=true;if(!current())throw Error("W5_DISPATCH_OWNER_REVOKED");return client.claim(...args);},challenge,expectedTicketSeal:scope.dispatchScope.ticketSeal,expectedWriterId:scope.dispatchScope.writerId,expectedSourceSha256:scope.dispatchScope.sourceSha256,journalDirectory,now:remoteIO.now,current:live});
  },true);
 }
 
@@ -452,12 +454,13 @@ async function testLocalMigrationCAS(repo,report){
     // A separate synthetic journal per case, but one canonical home per
     // attempt within the case. Fixture-only ref resets between cases.
     if(rhead()!==before)run(receiver,["update-ref",ref,before,rhead()]);
-    const home=fs.mkdtempSync(path.join(ctx.root,"owner-"));let now=1000,row=null,posts=0,sends=0,valid=true,held=true;
+    const home=fs.mkdtempSync(path.join(ctx.root,"owner-"));let now=1000,row=null,posts=0,sends=0,valid=true,held=true,reserved=false;
     const nonce=crypto.randomBytes(32).toString("hex"),baseIO={digest:D,now:()=>now,head:rhead,held:()=>held,runtimeCurrent:()=>valid,phaseGrant:()=>ag,phaseEvidence:()=>ae,phaseGrantCurrent:()=>valid,pending:()=>pending,manifestDescriptor:()=>descriptor,verifyManifest:()=>valid,record:()=>row,save:x=>{row=JSON.parse(JSON.stringify(x));},verifyPreactivationReceipts:()=>valid,inspectPhase:()=>({verified:true,phase:"PRODUCTION_MIGRATION",currentGitHead:rhead(),workspaceRootId:workspace.rootId,baselineManifestSha256:cp.manifestSha256,legacyStateSha256:hash,rollbackVerified:true,sourceBaselineVerified:rhead()===before,workspace,legacy,observed:ae.transition.observed}),preactivationState:()=>({releaseSeal:ag.seal,writerId:ag.writerId,sourceSha256:ag.sourceSha256,workspaceRootId:workspace.rootId,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true})};
     const ticket=dispatch(S,baseIO,cp,ax).issue(D(nonce),()=>true).ticket;if(!ticket)throw Error("fixture issue");
     const ds=seal({schema:1,kind:"WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1",ownerApproved:true,repository:cp.repository,ref:cp.ref,writerId:ag.writerId,operationSeal:ck,grantSeal:ag.seal,sourceSha256:ag.sourceSha256,principalSha256:expectedPrincipal,ticketSeal:ticket.seal,expiresAt:ticket.expiresAt}),scope=seal({schema:1,kind:"WORKSPACE_OWNER_W5_EXECUTABLE_V1",ownerApproved:true,executable,dispatchScope:ds}),journal=w5DispatchOwnerJournal(scope,home);
     const server={...baseIO,scope:()=>ds,writerId:()=>ag.writerId,principalSha256:()=>expectedPrincipal,dispatch:fence=>dispatch(S,{...baseIO,runtimeCurrent:()=>valid&&fence()},cp,ax)};
-    const rio={...journal,current:()=>valid&&ctx.current(),now:()=>now,readToken:()=>"fixture-observer",executionToken:()=>"fixture-execution",fetch:async(u,o)=>{
+    const interlock=createRemoteInterlock(path.join(home,".novel-v6-remote"),ag.writerId),liveAttempt=()=>valid&&ctx.current()&&(!reserved||interlock.w5Current());
+    const rio={...journal,current:liveAttempt,now:()=>now,readToken:()=>"fixture-observer",executionToken:()=>"fixture-execution",fetch:async(u,o)=>{
      await Promise.resolve(); // Exercise real asynchronous continuation.
      if(!fs.existsSync(ctx.work)||!ctx.current())throw Error("capsule disposed");
      const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.redirect!=="error")throw Error("fixture endpoint");
@@ -475,12 +478,11 @@ async function testLocalMigrationCAS(repo,report){
      const r=url.pathname.endsWith("/content")?{scriptId:ag.writerId,files:executableFiles}:url.pathname.includes("/deployments/")?{deploymentId:executable.deploymentId,deploymentConfig:{scriptId:ag.writerId,versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:"MYSELF"}}}]}:{scriptId:ag.writerId,title:"Novel_Sync_V6_PRIVATE"};
      return new Response(JSON.stringify(r),{status:200});
     }};
-    const client=createW5DispatchRemoteClient(scope,ticket,rio),actual=createW5GitProtocolPublisher(ctx,{mode:"LOCAL_REHEARSAL",receiver,current:()=>valid}),publisher={...actual,publishExactCASAsync:async(old,next,key,permit,fence)=>{
-     const r=await actual.publishExactCASAsync(old,next,key,permit,()=>{if(mode==="post-permit-expiry")now+=15001;const ok=fence();if(ok){sends++;asyncPushes++;}return ok;});
+    const client=createW5DispatchRemoteClient(scope,ticket,rio),actual=createW5GitProtocolPublisher(ctx,{mode:"LOCAL_REHEARSAL",receiver,current:liveAttempt}),publisher={...actual,publishExactCASAsync:async(old,next,key,permit,fence)=>{
+     const r=await actual.publishExactCASAsync(old,next,key,permit,()=>{if(mode==="post-permit-expiry")now+=15001;if(mode==="post-permit-latch"){const root=path.join(home,".novel-v6-remote"),name=fs.readdirSync(root).find(n=>n.startsWith("W4_")&&n.endsWith(".pending.json"));fs.appendFileSync(path.join(root,name)," ");}const ok=fence();if(ok){sends++;asyncPushes++;}return ok;});
      if(mode==="lost-push")throw Error("fixture lost actual receive-pack response");return r;
     }};
-    const interlock=createRemoteInterlock(path.join(home,".novel-v6-remote"),ag.writerId);
-    const control={...client,claim:(...args)=>{interlock.reserveW5(scope,ticket,now);return client.claim(...args);},challenge:nonce,expectedTicketSeal:ticket.seal,expectedWriterId:ag.writerId,expectedSourceSha256:ag.sourceSha256,journalDirectory:path.join(home,".novel-v6-remote"),now:()=>now,current:()=>valid&&ctx.current()};
+    const control={...client,claim:(...args)=>{interlock.reserveW5(scope,ticket,now);reserved=true;if(!liveAttempt())throw Error("fixture interlock");return client.claim(...args);},challenge:nonce,expectedTicketSeal:ticket.seal,expectedWriterId:ag.writerId,expectedSourceSha256:ag.sourceSha256,journalDirectory:path.join(home,".novel-v6-remote"),now:()=>now,current:liveAttempt};
     const execute=()=>executeW5NativeDispatchAsync(publisher,cp,ticket,control);
     return {execute,posts:()=>posts,sends:()=>sends,row:()=>row,home,nonce,journal,interlock};
    }
@@ -488,7 +490,7 @@ async function testLocalMigrationCAS(repo,report){
    aok("async REST real core claim + permit then actual local Git exact CAS",r.status==="PROVIDER_RESPONSE_ONLY"&&f.posts()===2&&f.sends()===1&&f.row().state==="SEND_RESERVED"&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&r.releaseAuthorized===false&&r.independentReadbackRequired===true);
    aok("async provider result does not clear canonical repo attempt; restart cannot resend",await afail(f.execute)&&f.posts()===2&&f.sends()===1&&f.journal.read("AUTHORIZE").result.check.seal===r.permitSeal&&f.interlock.held());
    aok("native and REST journals never persist raw challenge",[...fs.readdirSync(path.join(f.home,".novel-v6-remote")).filter(n=>n.endsWith(".json")).map(n=>fs.readFileSync(path.join(f.home,".novel-v6-remote",n),"utf8")),JSON.stringify(f.journal.read("CLAIM")),JSON.stringify(f.journal.read("AUTHORIZE"))].every(x=>!x.includes(f.nonce)));
-   for(const mode of ["lost-claim","lost-permit","permit-expired","post-permit-expiry","revoked"]){
+   for(const mode of ["lost-claim","lost-permit","permit-expired","post-permit-expiry","post-permit-latch","revoked"]){
     f=fixture(mode);r=await f.execute();aok("async "+mode+" is held before actual Git send",r.status==="UNKNOWN_OR_NOT_SENT"&&f.sends()===0&&rhead()===before&&await afail(f.execute)&&f.posts()===(mode==="lost-claim"?1:2));
    }
    f=fixture("race");r=await f.execute();aok("real receiver lease rejects competing commit after async permit",r.status==="UNKNOWN_OR_NOT_SENT"&&f.posts()===2&&f.sends()===1&&rhead()===race&&rtree()===oldTree);
