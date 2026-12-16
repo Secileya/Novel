@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "12/16 W5正式遷移結案修復：上一輪8ce0b973修正owner bearer驗證誤拒r/n字元（7/7）。本輪a6817b289、d2cba933將已消耗的W5交易之唯讀結案接上實際main後續提交：最多32層單父祖先鏈，獨立owner與GAS各自驗原候選commit、完整原/候選樹與原批准manifest；僅已有durable journal可settle，禁止重送或回退main；兩側observedMainHead與historical須一致，競爭、merge、改寫、深鏈或缺證hold。原canonical V8 mock定向Git transaction20、provider inspector13、dispatch28、owner settlement12通過；實際blob讀回，非live。前輪fc0cb243完整CI49808776893 success；本輪W5中間CI49813724607及49813619114 cancelled，最新整合CI49814400385 pending。W5僅歷史Git交易結案，不證明現main仍是遷移後完整樹、不證明Drive或W5 gate；W6仍需實際當前baseline核驗。archive完成未unlink中斷仍review，不自動reset。下一動作：直接收束正式獨立gate/preservation inspector、W5 CLAIM/AUTHORIZE與真實phase authority、公開tick及Drive原件遷移、canonical家庭01/05與兩AI讀寫；不重建已成的W5 Git工具或新增平行備份。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；無正式資料/停機/部署/授權操作。 同批續作：217efeef 補W4首份收據候選的實際循環依賴：原owner phase-author-history只有已安裝receipt index才讀完整歷史，無法由同一流程產生第一份收據。現有 --observe-phase-author-history 在PRODUCTION_MIGRATION、已核准scope明確index=null、四次實際index觀察均證明未安裝且穩定時，重用既有20終態、queue/preview journal、author admission/Git/prewrite/native/final Docs獨立重建和closing principal/pointer，生成27個固定artifact的私有W4_RECEIPT_CANDIDATE與精確receipt bytes SHA；未完成任何組件、來源不符或index變動則hold。不是新執行入口、未安裝index/收據、未授權W4或W5；正式獨立gate inspector仍須接上真實核驗，不可把draft當PASS。實際source blob bdf6d59de1c496eb96ba52829abcc844f8e7de68已讀回並語法通過，既有Node整合自測新增3項，完整CI49814400385 pending；前一CI49813724607 cancelled。當前容器無DNS GitHub，無本機Node整合執行，透過已連GitHub提交並用既有CI。"
+    "next": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "12/16 W5正式遷移結案修復：上一輪8ce0b973修正owner bearer驗證誤拒r/n字元（7/7）。本輪a6817b289、d2cba933將已消耗的W5交易之唯讀結案接上實際main後續提交：最多32層單父祖先鏈，獨立owner與GAS各自驗原候選commit、完整原/候選樹與原批准manifest；僅已有durable journal可settle，禁止重送或回退main；兩側observedMainHead與historical須一致，競爭、merge、改寫、深鏈或缺證hold。原canonical V8 mock定向Git transaction20、provider inspector13、dispatch28、owner settlement12通過；實際blob讀回，非live。前輪fc0cb243完整CI49808776893 success；本輪W5中間CI49813724607及49813619114 cancelled，最新整合CI49814400385 pending。W5僅歷史Git交易結案，不證明現main仍是遷移後完整樹、不證明Drive或W5 gate；W6仍需實際當前baseline核驗。archive完成未unlink中斷仍review，不自動reset。下一動作：直接收束正式獨立gate/preservation inspector、W5 CLAIM/AUTHORIZE與真實phase authority、公開tick及Drive原件遷移、canonical家庭01/05與兩AI讀寫；不重建已成的W5 Git工具或新增平行備份。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；無正式資料/停機/部署/授權操作。 同批續作：217efeef 補W4首份收據候選的實際循環依賴：原owner phase-author-history只有已安裝receipt index才讀完整歷史，無法由同一流程產生第一份收據。現有 --observe-phase-author-history 在PRODUCTION_MIGRATION、已核准scope明確index=null、四次實際index觀察均證明未安裝且穩定時，重用既有20終態、queue/preview journal、author admission/Git/prewrite/native/final Docs獨立重建和closing principal/pointer，生成27個固定artifact的私有W4_RECEIPT_CANDIDATE與精確receipt bytes SHA；未完成任何組件、來源不符或index變動則hold。不是新執行入口、未安裝index/收據、未授權W4或W5；正式獨立gate inspector仍須接上真實核驗，不可把draft當PASS。實際source blob bdf6d59de1c496eb96ba52829abcc844f8e7de68已讀回並語法通過，既有Node整合自測新增3項，完整CI49814400385 pending；前一CI49813724607 cancelled。當前容器無DNS GitHub，無本機Node整合執行，透過已連GitHub提交並用既有CI。",
+    "activeStep": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "12/16 W5正式遷移結案修復：上一輪8ce0b973修正owner bearer驗證誤拒r/n字元（7/7）。本輪a6817b289、d2cba933將已消耗的W5交易之唯讀結案接上實際main後續提交：最多32層單父祖先鏈，獨立owner與GAS各自驗原候選commit、完整原/候選樹與原批准manifest；僅已有durable journal可settle，禁止重送或回退main；兩側observedMainHead與historical須一致，競爭、merge、改寫、深鏈或缺證hold。原canonical V8 mock定向Git transaction20、provider inspector13、dispatch28、owner settlement12通過；實際blob讀回，非live。前輪fc0cb243完整CI49808776893 success；本輪W5中間CI49813724607及49813619114 cancelled，最新整合CI49814400385 pending。W5僅歷史Git交易結案，不證明現main仍是遷移後完整樹、不證明Drive或W5 gate；W6仍需實際當前baseline核驗。archive完成未unlink中斷仍review，不自動reset。下一動作：直接收束正式獨立gate/preservation inspector、W5 CLAIM/AUTHORIZE與真實phase authority、公開tick及Drive原件遷移、canonical家庭01/05與兩AI讀寫；不重建已成的W5 Git工具或新增平行備份。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；無正式資料/停機/部署/授權操作。 同批續作：217efeef 補W4首份收據候選的實際循環依賴：原owner phase-author-history只有已安裝receipt index才讀完整歷史，無法由同一流程產生第一份收據。現有 --observe-phase-author-history 在PRODUCTION_MIGRATION、已核准scope明確index=null、四次實際index觀察均證明未安裝且穩定時，重用既有20終態、queue/preview journal、author admission/Git/prewrite/native/final Docs獨立重建和closing principal/pointer，生成27個固定artifact的私有W4_RECEIPT_CANDIDATE與精確receipt bytes SHA；未完成任何組件、來源不符或index變動則hold。不是新執行入口、未安裝index/收據、未授權W4或W5；正式獨立gate inspector仍須接上真實核驗，不可把draft當PASS。實際source blob bdf6d59de1c496eb96ba52829abcc844f8e7de68已讀回並語法通過，既有Node整合自測新增3項，完整CI49814400385 pending；前一CI49813724607 cancelled。當前容器無DNS GitHub，無本機Node整合執行，透過已連GitHub提交並用既有CI。",
-    "next": "12/16 W5正式遷移結案修復：上一輪8ce0b973修正owner bearer驗證誤拒r/n字元（7/7）。本輪a6817b289、d2cba933將已消耗的W5交易之唯讀結案接上實際main後續提交：最多32層單父祖先鏈，獨立owner與GAS各自驗原候選commit、完整原/候選樹與原批准manifest；僅已有durable journal可settle，禁止重送或回退main；兩側observedMainHead與historical須一致，競爭、merge、改寫、深鏈或缺證hold。原canonical V8 mock定向Git transaction20、provider inspector13、dispatch28、owner settlement12通過；實際blob讀回，非live。前輪fc0cb243完整CI49808776893 success；本輪W5中間CI49813724607及49813619114 cancelled，最新整合CI49814400385 pending。W5僅歷史Git交易結案，不證明現main仍是遷移後完整樹、不證明Drive或W5 gate；W6仍需實際當前baseline核驗。archive完成未unlink中斷仍review，不自動reset。下一動作：直接收束正式獨立gate/preservation inspector、W5 CLAIM/AUTHORIZE與真實phase authority、公開tick及Drive原件遷移、canonical家庭01/05與兩AI讀寫；不重建已成的W5 Git工具或新增平行備份。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；無正式資料/停機/部署/授權操作。 同批續作：217efeef 補W4首份收據候選的實際循環依賴：原owner phase-author-history只有已安裝receipt index才讀完整歷史，無法由同一流程產生第一份收據。現有 --observe-phase-author-history 在PRODUCTION_MIGRATION、已核准scope明確index=null、四次實際index觀察均證明未安裝且穩定時，重用既有20終態、queue/preview journal、author admission/Git/prewrite/native/final Docs獨立重建和closing principal/pointer，生成27個固定artifact的私有W4_RECEIPT_CANDIDATE與精確receipt bytes SHA；未完成任何組件、來源不符或index變動則hold。不是新執行入口、未安裝index/收據、未授權W4或W5；正式獨立gate inspector仍須接上真實核驗，不可把draft當PASS。實際source blob bdf6d59de1c496eb96ba52829abcc844f8e7de68已讀回並語法通過，既有Node整合自測新增3項，完整CI49814400385 pending；前一CI49813724607 cancelled。當前容器無DNS GitHub，無本機Node整合執行，透過已連GitHub提交並用既有CI。",
+    "activeStep": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
+    "next": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13271,41 +13271,26 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "status": "FOCUSED_OFFLINE_PASS_FULL_CI_PENDING",
-        "summary": "12/16 W5正式遷移結案修復：上一輪8ce0b973修正owner bearer驗證誤拒r/n字元（7/7）。本輪a6817b289、d2cba933將已消耗的W5交易之唯讀結案接上實際main後續提交：最多32層單父祖先鏈，獨立owner與GAS各自驗原候選commit、完整原/候選樹與原批准manifest；僅已有durable journal可settle，禁止重送或回退main；兩側observedMainHead與historical須一致，競爭、merge、改寫、深鏈或缺證hold。原canonical V8 mock定向Git transaction20、provider inspector13、dispatch28、owner settlement12通過；實際blob讀回，非live。前輪fc0cb243完整CI49808776893 success；本輪W5中間CI49813724607及49813619114 cancelled，最新整合CI49814400385 pending。W5僅歷史Git交易結案，不證明現main仍是遷移後完整樹、不證明Drive或W5 gate；W6仍需實際當前baseline核驗。archive完成未unlink中斷仍review，不自動reset。下一動作：直接收束正式獨立gate/preservation inspector、W5 CLAIM/AUTHORIZE與真實phase authority、公開tick及Drive原件遷移、canonical家庭01/05與兩AI讀寫；不重建已成的W5 Git工具或新增平行備份。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；無正式資料/停機/部署/授權操作。 同批續作：217efeef 補W4首份收據候選的實際循環依賴：原owner phase-author-history只有已安裝receipt index才讀完整歷史，無法由同一流程產生第一份收據。現有 --observe-phase-author-history 在PRODUCTION_MIGRATION、已核准scope明確index=null、四次實際index觀察均證明未安裝且穩定時，重用既有20終態、queue/preview journal、author admission/Git/prewrite/native/final Docs獨立重建和closing principal/pointer，生成27個固定artifact的私有W4_RECEIPT_CANDIDATE與精確receipt bytes SHA；未完成任何組件、來源不符或index變動則hold。不是新執行入口、未安裝index/收據、未授權W4或W5；正式獨立gate inspector仍須接上真實核驗，不可把draft當PASS。實際source blob bdf6d59de1c496eb96ba52829abcc844f8e7de68已讀回並語法通過，既有Node整合自測新增3項，完整CI49814400385 pending；前一CI49813724607 cancelled。當前容器無DNS GitHub，無本機Node整合執行，透過已連GitHub提交並用既有CI。",
+        "status": "FOCUSED_MOCK_PASS_INTEGRATED_CI_PENDING",
+        "summary": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
         "sourceCommits": [
-          "8ce0b973ec0d7e8b2d7cfee2696d36a94d79c88c",
-          "a6817b289cebd4ad059561d7d5da50b6b12e5b81",
-          "d2cba933614e9c4dd896eb0f0e4dceebd9d5b52d",
-          "217efeef077a3106ccc452094de147832a96b0f2"
+          "dd4846bd182247f1bb050897e9609c6fd5f04990",
+          "b5d2b68659b7e3dfea531762ccdffdd76c16cbee"
         ],
         "blobs": {
-          "provider": "7498add08cae4c152ad5f2f9c44b01657ba9ac5d",
-          "owner": "bdf6d59de1c496eb96ba52829abcc844f8e7de68"
+          "provider": "9688b3a28e8f04706fa7526e08245534ba319372",
+          "owner": "f637fa5caf44142467eedaec9c6ddbace733d5b2"
         },
         "checks": {
-          "gitTransaction": 20,
-          "providerInspector": 13,
-          "dispatch": 28,
-          "ownerSettlement": 12
+          "releaseEvidenceReader": 41,
+          "ownerIntegratedPending": 3
         },
         "ci": {
-          "lastFullSuccess": 49808776893,
-          "pending": 49814400385,
-          "cancelled": [
-            49813619114,
-            49813724607
-          ]
+          "id": 49816304969,
+          "status": "pending",
+          "conclusion": null
         },
-        "live": false,
-        "w4ReceiptDraft": {
-          "status": "IMPLEMENTED_SYNTAX_PASS_INTEGRATED_TEST_PENDING",
-          "terminalArtifacts": 21,
-          "providerJournalArtifacts": 2,
-          "authorHistoryArtifacts": 4,
-          "live": false,
-          "gatePassed": false
-        }
+        "live": false
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -15002,6 +14987,44 @@
         "testMode": "actual canonical and synthetic provider/digest fixtures; source syntax checked; no live verification",
         "productionWrites": 0,
         "releaseAuthorized": false
+      },
+      "previousProgress_20261216_W4FirstReceipt": {
+        "date": "2026-12-16",
+        "status": "FOCUSED_OFFLINE_PASS_FULL_CI_PENDING",
+        "summary": "12/16 W5正式遷移結案修復：上一輪8ce0b973修正owner bearer驗證誤拒r/n字元（7/7）。本輪a6817b289、d2cba933將已消耗的W5交易之唯讀結案接上實際main後續提交：最多32層單父祖先鏈，獨立owner與GAS各自驗原候選commit、完整原/候選樹與原批准manifest；僅已有durable journal可settle，禁止重送或回退main；兩側observedMainHead與historical須一致，競爭、merge、改寫、深鏈或缺證hold。原canonical V8 mock定向Git transaction20、provider inspector13、dispatch28、owner settlement12通過；實際blob讀回，非live。前輪fc0cb243完整CI49808776893 success；本輪W5中間CI49813724607及49813619114 cancelled，最新整合CI49814400385 pending。W5僅歷史Git交易結案，不證明現main仍是遷移後完整樹、不證明Drive或W5 gate；W6仍需實際當前baseline核驗。archive完成未unlink中斷仍review，不自動reset。下一動作：直接收束正式獨立gate/preservation inspector、W5 CLAIM/AUTHORIZE與真實phase authority、公開tick及Drive原件遷移、canonical家庭01/05與兩AI讀寫；不重建已成的W5 Git工具或新增平行備份。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；無正式資料/停機/部署/授權操作。 同批續作：217efeef 補W4首份收據候選的實際循環依賴：原owner phase-author-history只有已安裝receipt index才讀完整歷史，無法由同一流程產生第一份收據。現有 --observe-phase-author-history 在PRODUCTION_MIGRATION、已核准scope明確index=null、四次實際index觀察均證明未安裝且穩定時，重用既有20終態、queue/preview journal、author admission/Git/prewrite/native/final Docs獨立重建和closing principal/pointer，生成27個固定artifact的私有W4_RECEIPT_CANDIDATE與精確receipt bytes SHA；未完成任何組件、來源不符或index變動則hold。不是新執行入口、未安裝index/收據、未授權W4或W5；正式獨立gate inspector仍須接上真實核驗，不可把draft當PASS。實際source blob bdf6d59de1c496eb96ba52829abcc844f8e7de68已讀回並語法通過，既有Node整合自測新增3項，完整CI49814400385 pending；前一CI49813724607 cancelled。當前容器無DNS GitHub，無本機Node整合執行，透過已連GitHub提交並用既有CI。",
+        "sourceCommits": [
+          "8ce0b973ec0d7e8b2d7cfee2696d36a94d79c88c",
+          "a6817b289cebd4ad059561d7d5da50b6b12e5b81",
+          "d2cba933614e9c4dd896eb0f0e4dceebd9d5b52d",
+          "217efeef077a3106ccc452094de147832a96b0f2"
+        ],
+        "blobs": {
+          "provider": "7498add08cae4c152ad5f2f9c44b01657ba9ac5d",
+          "owner": "bdf6d59de1c496eb96ba52829abcc844f8e7de68"
+        },
+        "checks": {
+          "gitTransaction": 20,
+          "providerInspector": 13,
+          "dispatch": 28,
+          "ownerSettlement": 12
+        },
+        "ci": {
+          "lastFullSuccess": 49808776893,
+          "pending": 49814400385,
+          "cancelled": [
+            49813619114,
+            49813724607
+          ]
+        },
+        "live": false,
+        "w4ReceiptDraft": {
+          "status": "IMPLEMENTED_SYNTAX_PASS_INTEGRATED_TEST_PENDING",
+          "terminalArtifacts": 21,
+          "providerJournalArtifacts": 2,
+          "authorHistoryArtifacts": 4,
+          "live": false,
+          "gatePassed": false
+        }
       }
     }
   }
