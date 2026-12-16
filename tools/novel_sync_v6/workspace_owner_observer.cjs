@@ -369,6 +369,47 @@ function exclusiveRemoteFile(file,body){
  exclusiveRemoteBytes(file,Buffer.from(text,"utf8"));
  return text;
 }
+// Run the existing paused acceptance and private-read operations in a
+// bounded owner session. Each call still uses remoteRun's durable intent,
+// exact executable pin and independent completion. No new GAS operation,
+// authority, retry of uncertain execution, or production mutation.
+async function runPredeploymentBatch(g,mode,io,limit=128){
+ remoteScope(g);
+ const needed=mode==="W4"?["W4_STEP"]:mode==="READ"?["READ_AUTHORIZE","READ_STEP"]:mode==="ALL"?["W4_STEP","READ_AUTHORIZE","READ_STEP"]:null;
+ if(!needed||!needed.every(k=>g.allowed.includes(k))||!Number.isSafeInteger(limit)||limit<1||limit>512||typeof io.run!=="function"||typeof io.current!=="function")throw Error("OBSERVER_PREDEPLOYMENT_SCOPE");
+ const pin=C(g),current=()=>io.current()===true&&C(g)===pin,results=[];
+ let phase=mode==="READ"?"READ_AUTHORIZE":"W4_STEP",last=null,repeat=0,cycle=null;
+ const finish=(status)=>({status,phase,attempts:results.length,last,completedW4:phase!=="W4_STEP"&&mode!=="READ",privateReadCycleCompleted:status==="PREDEPLOYMENT_OPERATIONS_COMPLETE"&&mode!=="W4",gatePassed:false,releaseAuthorized:false});
+ const blocked=x=>[x.operation,x.detail,x.reason,x.providerStatus,x.childStatus].filter(Boolean).some(v=>/(?:_BUSY|_PAUSE_REQUIRED|_SCOPE_REQUIRED|_SCOPE_REVIEW|_REVIEW_REQUIRED|_DEFERRED|_COOLDOWN|_UNCERTAIN|_FAILED|_HOLD|_HELD|_ERROR|_QUOTA|_DENIED)$/.test(v));
+ for(let i=0;i<limit;i++){
+  if(!current())return finish("PREDEPLOYMENT_SCOPE_CHANGED");
+  const receipt=await io.run(phase,i);
+  if(!current()||receipt?.status!=="RESPONSE_RECORDED"||receipt.operation!==phase||receipt.scopeSeal!==g.seal||receipt.releaseAuthorized!==false||!receipt.result||receipt.result.releaseAuthorized!==false||receipt.result.liveW4Passed!==false||!remoteStatusForOperation(phase,receipt.result.status))return finish("PREDEPLOYMENT_UNCERTAIN_STOP");
+  const x=receipt.result,prior=last;last=x;results.push(phase);
+  if(phase==="W4_STEP"){
+   if(x.status==="WORKSPACE_OWNER_W4_SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED"){
+    if(x.completedScenarios!==x.totalScenarios||!Number.isSafeInteger(x.totalScenarios)||x.totalScenarios<1)return finish("PREDEPLOYMENT_REVIEW_REQUIRED");
+    if(mode==="W4"){phase="W4_FINISHED";return finish("PREDEPLOYMENT_OPERATIONS_COMPLETE");}
+    phase="READ_AUTHORIZE";repeat=0;continue;
+   }
+   if(!["WORKSPACE_OWNER_W4_INITIALIZING","WORKSPACE_OWNER_W4_INITIALIZED","WORKSPACE_OWNER_W4_SCENARIO_STEP","WORKSPACE_OWNER_W4_SCENARIO_RECORDED"].includes(x.status)||blocked(x))return finish("PREDEPLOYMENT_REVIEW_REQUIRED");
+  }else if(phase==="READ_AUTHORIZE"){
+   if(x.status!=="WORKSPACE_OWNER_READ_AUTHORIZATION"||!["WORKSPACE_PREACTIVATION_READ_APPROVED","WORKSPACE_PREACTIVATION_READ_ALREADY_APPROVED"].includes(x.operation))return finish("PREDEPLOYMENT_REVIEW_REQUIRED");
+   phase="READ_STEP";repeat=0;continue;
+  }else{
+   if(x.status!=="WORKSPACE_OWNER_READ_STEP"||x.operation!=="WORKSPACE_COORDINATOR_STEP_RECORDED"||blocked(x)||!Number.isSafeInteger(x.cycles)||x.cycles<0||x.retryAt>io.now())return finish("PREDEPLOYMENT_REVIEW_REQUIRED");
+   if(cycle===null)cycle=x.cycles;
+   else if(x.cycles<cycle)return finish("PREDEPLOYMENT_REVIEW_REQUIRED");
+   if(x.cycles>cycle||x.stage==="DISPATCH_PREVIEW"&&x.nextStage==="USER"){phase="READ_FINISHED";return finish("PREDEPLOYMENT_OPERATIONS_COMPLETE");}
+  }
+  repeat=C(prior)===C(x)?repeat+1:0;
+  // Some child steps advance private cursors without changing their public
+  // summary. Bound repeated identical responses; do not reset their state.
+  if(repeat>=15)return finish("PREDEPLOYMENT_PROGRESS_REVIEW_REQUIRED");
+ }
+ return finish("PREDEPLOYMENT_BATCH_LIMIT_REACHED");
+}
+
 function createRemoteInterlock(root,scriptId){
  if(!id(scriptId))throw Error("OBSERVER_REMOTE_SCOPE");
  if(!fs.existsSync(root)){try{fs.mkdirSync(root,{mode:0o700});}catch(e){if(e.code!=="EEXIST")throw e;}}
@@ -455,6 +496,23 @@ function remoteInterlockTests(){
   return out;
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
+async function predeploymentBatchTests(){
+ const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),b={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:1,codeSha256:H,fileSetSha256:H,allowed:Object.keys(REMOTE_OPS)},g={...b,seal:digest(C(b))};
+ const W=(status,extra={})=>({status:"WORKSPACE_OWNER_W4_"+status,...extra}),R=(operation,extra={})=>({status:"WORKSPACE_OWNER_READ_STEP",operation,...extra}),A={status:"WORKSPACE_OWNER_READ_AUTHORIZATION",operation:"WORKSPACE_PREACTIVATION_READ_ALREADY_APPROVED"},finished=W("SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED",{completedScenarios:14,totalScenarios:14});
+ const run=async(mode,steps,limit=128)=>{let n=0;const seen=[];const z=await runPredeploymentBatch(g,mode,{current:()=>true,now:()=>1000,run:async op=>{seen.push(op);const x=steps[n++];return {status:x?"RESPONSE_RECORDED":"REMOTE_EXECUTION_UNCERTAIN_STOP",scopeSeal:g.seal,operation:op,releaseAuthorized:false,result:x?{...x,releaseAuthorized:false,liveW4Passed:false}:null};}},limit);return {z,seen};};
+ let x=await run("ALL",[W("INITIALIZING",{operation:"WORKSPACE_INITIALIZE_PROGRESS"}),W("SCENARIO_RECORDED",{completedScenarios:1}),finished,A,R("WORKSPACE_COORDINATOR_STEP_RECORDED",{cycles:0,stage:"USER",nextStage:"SHARED"}),R("WORKSPACE_COORDINATOR_STEP_RECORDED",{cycles:1,stage:"DISPATCH_PREVIEW",nextStage:"USER"})]);
+ ok("one session runs existing W4 then private-read cycle without claiming gate pass",x.z.status==="PREDEPLOYMENT_OPERATIONS_COMPLETE"&&x.z.completedW4&&x.z.privateReadCycleCompleted&&!x.z.gatePassed&&x.seen.join(",")==="W4_STEP,W4_STEP,W4_STEP,READ_AUTHORIZE,READ_STEP,READ_STEP");
+ x=await run("W4",[finished]);ok("W4-only stops at actual terminal scenario count",x.z.status==="PREDEPLOYMENT_OPERATIONS_COMPLETE"&&x.z.completedW4&&!x.z.privateReadCycleCompleted&&x.seen.length===1);
+ x=await run("W4",[W("SCENARIO_STEP",{operation:"WORKSPACE_FIXTURE_PRIVATE_SETUP_REQUIRED"})]);ok("real setup blocker stops immediately",x.z.status==="PREDEPLOYMENT_REVIEW_REQUIRED"&&x.seen.length===1);
+ x=await run("W4",[W("SCENARIO_STEP"),null,finished]);ok("uncertain execution never retries",x.z.status==="PREDEPLOYMENT_UNCERTAIN_STOP"&&x.seen.length===2);
+ x=await run("W4",Array.from({length:30},()=>W("SCENARIO_STEP")));ok("bounded stall stops without changing remote cursor",x.z.status==="PREDEPLOYMENT_PROGRESS_REVIEW_REQUIRED"&&x.seen.length===16);
+ x=await run("W4",[W("SCENARIO_STEP"),finished],1);ok("explicit session limit does not claim completion",x.z.status==="PREDEPLOYMENT_BATCH_LIMIT_REACHED"&&x.seen.length===1&&!x.z.completedW4);
+ x=await run("READ",[A,R("WORKSPACE_COORDINATOR_CHILD_HELD",{cycles:2})]);ok("private inventory hold stops",x.z.status==="PREDEPLOYMENT_REVIEW_REQUIRED"&&x.seen.length===2);
+ x=await run("READ",[A,R("WORKSPACE_COORDINATOR_STEP_RECORDED",{cycles:2,retryAt:1001})]);ok("no automatic busy loop during provider cooldown",x.z.status==="PREDEPLOYMENT_REVIEW_REQUIRED");
+ x=await run("W4",[W("SCENARIO_RUNS_FINISHED_REVIEW_REQUIRED",{completedScenarios:13,totalScenarios:14})]);ok("incomplete terminal cannot claim W4 runs complete",x.z.status==="PREDEPLOYMENT_REVIEW_REQUIRED");
+ return out;
+}
+
 async function remoteTests(){
  const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=async f=>{try{await f();return false;}catch(_){return true;}};
  const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"script",deploymentId:"deployment",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS","W4_STEP"]},g={...body,seal:digest(C(body))};
@@ -3850,7 +3908,7 @@ function ownerReviewLease(scopeSeal,kind,writerId,current){
 }
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,predeploymentBatchChecks:(await predeploymentBatchTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
  if(mode==="--reconstruct-w4-queue-history"){
   if(!scopePath||!outPath||extra.length!==3||!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(extra[1])||extra[2]!=="--owner-confirms-private-w4-queue-history")throw Error("OBSERVER_W4_QUEUE_HISTORY_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),review=JSON.parse(raw),{principalEntry:e}=preactivationReviewScope(review),j=readPreactivationJournal(review,extra[0]),records=j.rows.filter(x=>x.name.startsWith("W4_")&&x.name!=="W4_SET"&&x.value.status!=="COMPONENT_HOLD").map(x=>x.value);
@@ -4087,6 +4145,22 @@ if(require.main===module)(async()=>{
   await remotePreflight(scope,{current:()=>true,readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,fetch});
   const bytes=JSON.stringify(scope,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");
   console.log(JSON.stringify({status:"PRIVATE_EXECUTABLE_SCOPE_SAVED_NO_EXECUTION",releaseAuthorized:false}));return;
+ }
+ if(mode==="--run-predeployment"){
+  if(!scopePath||!outPath||extra.length<2||extra.length>3||extra[1]!=="--owner-confirms-private-preactivation"||!["W4","READ","ALL"].includes(extra[0])||extra.length===3&&!/^[1-9]\d{0,2}$/.test(extra[2]))throw Error("OBSERVER_PREDEPLOYMENT_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=remoteScope(JSON.parse(raw)),limit=extra.length===3?Number(extra[2]):128,current=()=>fs.readFileSync(p,"utf8")===raw;
+  if(limit>512||!current())throw Error("OBSERVER_PREDEPLOYMENT_SCOPE");
+  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.scriptId);
+  if(latch.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
+  fs.mkdirSync(dest,{mode:0o700});
+  const result=await runPredeploymentBatch(scope,extra[0],{current,now:()=>Date.now(),run:async(op,i)=>{
+   if(!current()||latch.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
+   const dir=path.join(dest,String(i+1).padStart(4,"0"));fs.mkdirSync(dir,{mode:0o700});
+   const x=await remoteRun(scope,op,{current,fetch,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,begin:r=>{latch.begin(r);exclusiveRemoteFile(path.join(dir,"pending.json"),r);},finish:r=>{exclusiveRemoteFile(path.join(dir,"result.json"),r);latch.finish(r);}});
+   console.log(JSON.stringify({attempt:i+1,operation:op,status:x.status,result:x.result,releaseAuthorized:false}));return x;
+  }},limit);
+  exclusiveRemoteFile(path.join(dest,"summary.json"),result);
+  console.log(JSON.stringify(result));if(result.status!=="PREDEPLOYMENT_OPERATIONS_COMPLETE")process.exitCode=2;return;
  }
  if(mode==="--run"){
   if(!scopePath||!outPath||extra.length!==1)throw Error("OBSERVER_REMOTE_USAGE");
