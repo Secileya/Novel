@@ -3738,8 +3738,12 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
   if(!guard())return out("WORKSPACE_W5_CONTROL_REQUIRED");
   const store=S.build({...io.storage,lock:fn=>fn(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_W5_CONTROL_CHANGED");io.storage.setHead(k,v);}},scope),loaded=store.load(),s=loaded?.state||{schema:1,scope,revision:-1,rows:{},receipts:{}},row=s.rows[key];
   if(Object.entries(s.rows).some(([k,v])=>k!==key&&v.phase==="PENDING"))return out("WORKSPACE_W5_OTHER_PENDING_REVIEW");
+  const settlement=io.settlementHead!=null,readbackHead=settlement?io.settlementHead:plan.candidateHead;
+  // This mode may only settle an existing durable transaction, never send.
+  if(settlement&&(!G(readbackHead)||!row||io.head()!==readbackHead))return out("WORKSPACE_W5_PENDING_REVIEW");
+  const historicalProof=q=>!settlement||q?.observedMainHead===readbackHead&&q.historical===(readbackHead!==plan.candidateHead);
   const proof=io.verifyCandidate?.(plan);
-  if(proof?.verified!==true||!fields.every(k=>C(proof[k])===C(plan[k]))||proof.parent!==plan.baselineHead||proof.parentCount!==1||proof.immutableMovesVerified!==true||proof.exactScopeVerified!==true||proof.manifestExactVerified!==true||!guard())return out("WORKSPACE_W5_CANDIDATE_REVIEW");
+  if(!historicalProof(proof)||proof?.verified!==true||!fields.every(k=>C(proof[k])===C(plan[k]))||proof.parent!==plan.baselineHead||proof.parentCount!==1||proof.immutableMovesVerified!==true||proof.exactScopeVerified!==true||proof.manifestExactVerified!==true||!guard())return out("WORKSPACE_W5_CANDIDATE_REVIEW");
   function save(old,next,receipt=null){
    const state=store.load(),prior=state?.state;
    if(!guard()||C(prior?.rows[key]||null)!==C(old))throw Error("WORKSPACE_W5_JOURNAL_CHANGED");
@@ -3747,9 +3751,9 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
    if(C(store.load()?.state.rows[key])!==C(next))throw Error("WORKSPACE_W5_JOURNAL_READBACK");
   }
   function readback(pending){
-   if(!guard()||io.head()!==plan.candidateHead)return out("WORKSPACE_W5_PENDING_REVIEW");
+   if(!guard()||io.head()!==readbackHead)return out("WORKSPACE_W5_PENDING_REVIEW");
    const q=io.verifyPublished?.(plan);
-   if(q?.verified!==true||q.manifestExactVerified!==true||q.commit!==plan.candidateHead||q.tree!==plan.candidateTree||q.parent!==plan.baselineHead||q.parentCount!==1||io.head()!==plan.candidateHead||!guard())return out("WORKSPACE_W5_PENDING_REVIEW");
+   if(q?.verified!==true||q.manifestExactVerified!==true||q.commit!==plan.candidateHead||q.tree!==plan.candidateTree||q.parent!==plan.baselineHead||q.parentCount!==1||!historicalProof(q)||io.head()!==readbackHead||!guard())return out("WORKSPACE_W5_PENDING_REVIEW");
    const receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:key,manifestSha256:plan.manifestSha256,commit:q.commit,tree:q.tree,parent:q.parent,rollbackTree:plan.rollbackTree};
    save(pending,{...pending,phase:"VERIFIED",receipt},receipt);
    return out("WORKSPACE_W5_GIT_READBACK_VERIFIED",{gitVerified:true});
@@ -3757,9 +3761,9 @@ function runV6WorkspaceW5GitStep(S,io,plan,expected){
   if(row){
    if(C(row.plan)!==C(plan)||row.grantSeal!==g.seal||!["PENDING","VERIFIED"].includes(row.phase))return out("WORKSPACE_W5_PREVIOUS_INTENT_REVIEW");
    if(row.phase==="PENDING")return readback(row); // no blind resend
-   if(io.head()!==plan.candidateHead)return out("WORKSPACE_W5_GIT_HISTORICAL_REVIEW");
+   if(io.head()!==readbackHead)return out("WORKSPACE_W5_GIT_HISTORICAL_REVIEW");
    const q=io.verifyPublished?.(plan);
-   return out(q?.verified===true&&q.manifestExactVerified===true&&q.commit===plan.candidateHead&&q.tree===plan.candidateTree&&q.parent===plan.baselineHead&&q.parentCount===1&&guard()&&io.head()===plan.candidateHead?"WORKSPACE_W5_GIT_ALREADY_VERIFIED":"WORKSPACE_W5_GIT_READBACK_REVIEW");
+   return out(q?.verified===true&&q.manifestExactVerified===true&&q.commit===plan.candidateHead&&q.tree===plan.candidateTree&&q.parent===plan.baselineHead&&q.parentCount===1&&historicalProof(q)&&guard()&&io.head()===readbackHead?"WORKSPACE_W5_GIT_ALREADY_VERIFIED":"WORKSPACE_W5_GIT_READBACK_REVIEW");
   }
   const phaseCurrent=()=>guard()&&v6WorkspacePhaseCurrent(S,io,"PRODUCTION_MIGRATION",expected);
   if(io.head()!==plan.baselineHead||!phaseCurrent())return out("WORKSPACE_W5_PHASE_REQUIRED");
@@ -3797,9 +3801,10 @@ function runV6WorkspaceW5ManifestBoundGitStep(S,io,b,plan,expected){
  function prove(p,published){
   if(C(p)!==planPin)return null;
   const head=io.head();
-  if(published?head!==plan.candidateHead:head!==plan.baselineHead&&head!==plan.candidateHead)return null;
+  const settlement=io.settlementHead!=null;
+  if(settlement?head!==io.settlementHead:published?head!==plan.candidateHead:head!==plan.baselineHead&&head!==plan.candidateHead)return null;
   const r=report();
-  return r?io.proveExactManifest(plan,key,r,head===plan.candidateHead,current):null;
+  return r?io.proveExactManifest(plan,key,r,settlement||head===plan.candidateHead,current):null;
  }
  return runV6WorkspaceW5GitStep(S,{...io,
   runtimeCurrent:()=>io.runtimeCurrent()===true&&(pin===null||current()),
@@ -3820,7 +3825,7 @@ function novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,publisher,pl
  const storage=novelV5PrivateIO_(b.journalFolderId,b.writerId);
  return runV6WorkspaceW5ManifestBoundGitStep(S,{...authority,runtimeCurrent,digest:priv.digestText,lock:fn=>{if(!runtimeCurrent())throw Error("WORKSPACE_W5_BOUND_LOCK");return fn();},storage,manifestState:()=>({intent:read(J),descriptor:read(K)}),
   readManifest:(p,k,d,current)=>v6WorkspaceReadW5PrivateManifest(S,{...priv,digest:priv.digestText,decode:v6StrictUtf8,held:authority.held,current:()=>runtimeCurrent()&&current(),phaseGrant:authority.phaseGrant,phaseEvidence:authority.phaseEvidence,phaseGrantCurrent:authority.phaseGrantCurrent,descriptorCurrent:x=>S.canonical(x)===S.canonical(d)&&S.canonical(read(K))===S.canonical(d)&&current(),ownerOnly:priv.privateOwnerOnly},b,d,p,k),
-  proveExactManifest:(p,k,r,published,current)=>novelV6WorkspaceW5ExactManifestProof_(p,k,r,()=>runtimeCurrent()&&current(),published,published?null:candidateCommitBytes),
+  proveExactManifest:(p,k,r,published,current)=>novelV6WorkspaceW5ExactManifestProof_(p,k,r,()=>runtimeCurrent()&&current(),published,published?null:candidateCommitBytes,authority.settlementHead??null),
   publishExactCAS:(old,next,k,guard)=>publisher.publishExactCAS(old,next,k,()=>runtimeCurrent()&&guard())},b,plan,expected);
 }
 // Cross-runtime handoff. The script owns the single durable dispatch.
@@ -4038,12 +4043,13 @@ function novelV6WorkspaceOwnerW5Readback(request){
   const storage=novelV5PrivateIO_(b.journalFolderId,writer),store=S.build({...storage,lock:fn=>fn()},"v6_workspace_w5_git_transaction"),read=()=>store.load()?.state.rows[scope.operationSeal]||null,row=read(),auth=v6WorkspaceW5SettlementScope(S,D,scope,g,e,row,dispatch,Date.now(),writer,principal);
   if(!auth||descriptor?.seal!==dispatch.descriptorSeal||stage?.descriptor?.seal!==descriptor.seal||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
   const head=()=>{const x=nsGh_("/git/ref/heads/main");return x?.ref==="refs/heads/main"&&x.object?.type==="commit"?x.object.sha:null;},authority={held:()=>held,runtimeCurrent:current,phaseGrant:()=>g,phaseEvidence:()=>e,phaseGrantCurrent:x=>current()&&C(x)===C(g),now:()=>Date.now(),head};
-  if(head()!==auth.plan.candidateHead)return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
-  const tx=novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,authority,{publishExactCAS:()=>{throw Error("WORKSPACE_W5_SETTLEMENT_NO_SEND");}},auth.plan,auth.expected);
+  const observedMainHead=head();
+  if(!/^[a-f0-9]{40}$/.test(observedMainHead||""))return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
+  const tx=novelV6WorkspaceW5ManifestBoundGitStep_(b,budget,{...authority,settlementHead:observedMainHead},{publishExactCAS:()=>{throw Error("WORKSPACE_W5_SETTLEMENT_NO_SEND");}},auth.plan,auth.expected);
   if(!["WORKSPACE_W5_GIT_READBACK_VERIFIED","WORKSPACE_W5_GIT_ALREADY_VERIFIED"].includes(tx.status)||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
   const final=read(),receipt={kind:"W5_GIT_CAS_READBACK_V1",operationSeal:scope.operationSeal,manifestSha256:auth.plan.manifestSha256,commit:auth.plan.candidateHead,tree:auth.plan.candidateTree,parent:auth.plan.baselineHead,rollbackTree:auth.plan.rollbackTree};
-  if(!v6WorkspaceW5SettlementScope(S,D,scope,g,e,final,dispatch,Date.now(),writer,principal)||final.phase!=="VERIFIED"||C(final.receipt)!==C(receipt)||head()!==receipt.commit||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
-  const proof={schema:1,kind:"WORKSPACE_W5_OWNER_SETTLEMENT_V1",challenge:request.challenge,operationSeal:scope.operationSeal,scopeSeal:scope.seal,ticketSeal:scope.ticketSeal,writerId:writer,principalSha256:principal,sourceSha256:g.sourceSha256,dispatchSeal:auth.dispatchSeal,pendingSha256:auth.pendingSha256,journalRowSha256:D(C(final)),receipt,observedAt:Date.now(),gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+  if(!v6WorkspaceW5SettlementScope(S,D,scope,g,e,final,dispatch,Date.now(),writer,principal)||final.phase!=="VERIFIED"||C(final.receipt)!==C(receipt)||head()!==observedMainHead||!current())return out("WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");
+  const proof={schema:1,kind:"WORKSPACE_W5_OWNER_SETTLEMENT_V1",challenge:request.challenge,operationSeal:scope.operationSeal,scopeSeal:scope.seal,ticketSeal:scope.ticketSeal,writerId:writer,principalSha256:principal,sourceSha256:g.sourceSha256,dispatchSeal:auth.dispatchSeal,pendingSha256:auth.pendingSha256,journalRowSha256:D(C(final)),receipt,observedMainHead,historical:observedMainHead!==receipt.commit,observedAt:Date.now(),gitVerified:true,driveVerified:false,gatePassed:false,releaseAuthorized:false};
   return {...out("WORKSPACE_W5_OWNER_SETTLEMENT_VERIFIED"),gitVerified:true,proof:{...proof,seal:D(C(proof))}};
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_W5_SETTLEMENT_DEFERRED":"WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
@@ -4108,6 +4114,12 @@ function testV6WorkspaceW5GitStep(S){
  let f=fixture(),first=f.run(),second=f.run();ok("sealed full migration transaction records actual readback",first.status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&second.status==="WORKSPACE_W5_GIT_ALREADY_VERIFIED"&&f.pushes===1);
  f=fixture();f.lose=true;ok("lost send remains durable pending",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===1);ok("exact candidate recovered without resending",f.run().status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&f.pushes===1);
  f=fixture();f.race=true;ok("CAS conflict keeps other head and pending",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.head==="e".repeat(40)&&f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===1);
+ f=fixture();f.lose=true;f.run();f.head="e".repeat(40);f.io.settlementHead=f.head;
+ const candidateProof=f.io.verifyCandidate,publishedProof=f.io.verifyPublished;
+ f.io.verifyCandidate=()=>({...candidateProof(),observedMainHead:f.head,historical:true});
+ f.io.verifyPublished=()=>({...publishedProof(),observedMainHead:f.head,historical:true});
+ ok("existing consumed transaction may settle at independently proven later head without resending",f.run().status==="WORKSPACE_W5_GIT_READBACK_VERIFIED"&&f.run().status==="WORKSPACE_W5_GIT_ALREADY_VERIFIED"&&f.pushes===1);
+ f=fixture();f.io.settlementHead=B;f.head=B;ok("settlement cannot create a fresh transaction",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===0&&!f.heads.size);
  f=fixture();f.readback=false;ok("provider response alone not a receipt",f.run().status==="WORKSPACE_W5_PENDING_REVIEW"&&f.pushes===1&&f.run().status==="WORKSPACE_W5_PENDING_REVIEW");
  f=fixture();f.active=false;ok("no phase authority no intent or send",f.run().status==="WORKSPACE_W5_CONTROL_REQUIRED"&&f.pushes===0&&!f.heads.size);
  f=fixture();f.proof=false;ok("unverified candidate tree never sent",f.run().status==="WORKSPACE_W5_CANDIDATE_REVIEW"&&f.pushes===0);
@@ -4120,6 +4132,25 @@ function testV6WorkspaceW5GitStep(S){
 // Independently verify the immutable Git half of the W5 migration receipt.
 // A Git proof alone is NOT W5_MIGRATION_READBACK: Drive identity, original
 // preservation and the full two-sided receipt still need their own inspector.
+// Settlement is historical proof of the exact consumed migration, not
+// proof that the current author tree still equals the migration tree.
+// Only the explicitly pinned read-only owner settlement may use this path.
+// Ref movement, merge ancestry, a missing commit or a deep chain holds.
+function v6WorkspaceW5SettlementAncestry(io,observed,candidate){
+ const G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
+ if(!G(observed)||!G(candidate)||io.current()!==true)return false;
+ let sha=observed;const seen=new Set();
+ for(let depth=0;depth<=32;depth++){
+  if(io.current()!==true||seen.has(sha))return false;
+  if(sha===candidate)return true;
+  if(depth===32)return false;
+  seen.add(sha);
+  const row=io.get("/git/commits/"+sha);
+  if(row?.sha!==sha||!Array.isArray(row.parents)||row.parents.length!==1||!G(row.parents[0]?.sha))return false;
+  sha=row.parents[0].sha;
+ }
+ return false;
+}
 function v6WorkspaceInspectW5GitReadback(S,io,plan,operationSeal){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),fields=["baselineHead","candidateHead","candidateTree","kind","manifestSha256","moves","originalTree","referenceEdits","ref","repository","rollbackTree","schema"];
  if(!plan||C(Object.keys(plan).sort())!==C(fields.slice().sort())||plan.schema!==1||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.repository!=="Secileya/Novel"||plan.ref!=="main"||
@@ -4140,7 +4171,8 @@ function v6WorkspaceInspectW5GitReadback(S,io,plan,operationSeal){
    m.set(e.path,[e.mode,e.sha,e.size]);
   }return m;
  }
- if(head()!==plan.candidateHead)return null;
+ const observed=io.settlementHead??plan.candidateHead;
+ if(head()!==observed||!v6WorkspaceW5SettlementAncestry(io,observed,plan.candidateHead))return null;
  const base=commit(plan.baselineHead,plan.originalTree),candidate=commit(plan.candidateHead,plan.candidateTree);
  if(!base||!candidate||candidate.parents.length!==1||candidate.parents[0].sha!==plan.baselineHead)return null;
  const before=readTree(plan.originalTree),after=readTree(plan.candidateTree);
@@ -4157,8 +4189,8 @@ function v6WorkspaceInspectW5GitReadback(S,io,plan,operationSeal){
   moved.push(dest);
  }
  const additions=[...after.keys()].filter(p=>!before.has(p));
- if(moved.length!==plan.moves||C(additions.sort())!==C(moved.sort())||changed.length>plan.referenceEdits||head()!==plan.candidateHead||io.current()!==true)return null;
- const body={kind:"W5_GIT_PROVIDER_READBACK_COMPONENT_V1",operationSeal,manifestSha256:plan.manifestSha256,commit:plan.candidateHead,tree:plan.candidateTree,parent:plan.baselineHead,rollbackTree:plan.originalTree,files:after.size,moves:moved.length,changedDocuments:changed.length};
+ if(moved.length!==plan.moves||C(additions.sort())!==C(moved.sort())||changed.length>plan.referenceEdits||head()!==observed||io.current()!==true)return null;
+ const body={kind:"W5_GIT_PROVIDER_READBACK_COMPONENT_V1",...(io.settlementHead!=null?{observedMainHead:observed,historical:observed!==plan.candidateHead}:{}),operationSeal,manifestSha256:plan.manifestSha256,commit:plan.candidateHead,tree:plan.candidateTree,parent:plan.baselineHead,rollbackTree:plan.originalTree,files:after.size,moves:moved.length,changedDocuments:changed.length};
  return {...body,sha256:io.digest(C(body)),verified:true,parentCount:1,driveVerified:false,gatePassed:false,releaseAuthorized:false};
 }
 // Independently prove the *exact* approved dry-run manifest against both
@@ -4209,8 +4241,8 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),eq=(a,b)=>C(a)===C(b),pathOK=x=>typeof x==="string"&&x.length>0&&x.split("/").every(k=>k&&k!=="."&&k!==".."&&!/[\\\x00-\x1f\x7f]/.test(k));
  if(!plan||!report||report.schema!==2||report.ref!==plan.baselineHead||report.plan?.applyAllowed!==false||report.manifest?.applyAllowed!==false||report.scan?.mode!=="FULL"||!Array.isArray(report.scan.skipped)||report.scan.skipped.length||report.scan.documentsAudited!==report.scan.textCandidates||!Array.isArray(report.plan.holds)||report.plan.holds.length||!Array.isArray(report.plan.collisions)||report.plan.collisions.length||!Array.isArray(report.plan.moves)||!Array.isArray(report.manifest.moves)||!Array.isArray(report.review?.patches)||!H(plan.manifestSha256)||io.digest(JSON.stringify(report))!==plan.manifestSha256||io.digest(C(plan))!==operationSeal||io.current()!==true)return null;
  if(plan.repository!=="Secileya/Novel"||plan.ref!=="main"||plan.kind!=="W5_EXACT_GIT_MIGRATION_V1"||plan.schema!==1||![plan.baselineHead,plan.candidateHead,plan.originalTree,plan.candidateTree,plan.rollbackTree].every(G)||plan.rollbackTree!==plan.originalTree||plan.candidateTree===plan.originalTree||!Number.isSafeInteger(plan.moves)||plan.moves<1||!Number.isSafeInteger(plan.referenceEdits)||plan.referenceEdits<0)return null;
- const head=()=>{const r=io.get("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"?r.object.sha:null;},want=published===true?plan.candidateHead:plan.baselineHead;
- if(head()!==want)return null;
+ const head=()=>{const r=io.get("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"?r.object.sha:null;},want=published===true?(io.settlementHead??plan.candidateHead):plan.baselineHead;
+ if(head()!==want||published===true&&!v6WorkspaceW5SettlementAncestry(io,want,plan.candidateHead))return null;
  const unpublished=published!==true&&io.candidateCommitBytes!==undefined&&io.candidateCommitBytes!==null;
  const base=io.get("/git/commits/"+plan.baselineHead);
  if(base?.sha!==plan.baselineHead||base.tree?.sha!==plan.originalTree)return null;
@@ -4258,11 +4290,11 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
   expected.set(p.path,{mode:r.mode,sha,size:b.length});patched.add(p.path);documents++;edits+=p.edits.length;
  }
  if(edits!==plan.referenceEdits||expected.size!==before.size||(!unpublished&&(expected.size!==after.size||[...expected].some(([k,r])=>!eq(after.get(k),r))))||(unpublished&&v6WorkspaceW5GitTreeOid(io,expected)!==plan.candidateTree)||head()!==want||io.current()!==true)return null;
- return {...plan,verified:true,parent:plan.baselineHead,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true,manifestExactVerified:true,commit:plan.candidateHead,tree:plan.candidateTree,files:expected.size,changedDocuments:documents,driveVerified:false,gatePassed:false,releaseAuthorized:false};
+ return {...plan,...(published===true&&io.settlementHead!=null?{observedMainHead:want,historical:want!==plan.candidateHead}:{}),verified:true,parent:plan.baselineHead,parentCount:1,immutableMovesVerified:true,exactScopeVerified:true,manifestExactVerified:true,commit:plan.candidateHead,tree:plan.candidateTree,files:expected.size,changedDocuments:documents,driveVerified:false,gatePassed:false,releaseAuthorized:false};
 }
-function novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,published,candidateCommitBytes=null){
+function novelV6WorkspaceW5ExactManifestProof_(plan,operationSeal,report,current,published,candidateCommitBytes=null,settlementHead=null){
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),hex=x=>x.map(v=>(v&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes();
- try{return v6WorkspaceW5ExactManifestProof(NovelV5Store,{digest,current,get:nsGh_,readBlob:k=>{const r=nsGh_("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_W5_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},decode:v6StrictUtf8,encode,candidateCommitBytes,digestBytes:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b)),gitBlob:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode("blob "+b.length+"\0").concat(b))),gitObject:(type,b)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(type+" "+b.length+"\0").concat(b)))},plan,operationSeal,report,published);}catch(e){if(e?.v5Deferred)throw e;return null;}
+ try{return v6WorkspaceW5ExactManifestProof(NovelV5Store,{digest,current,get:nsGh_,readBlob:k=>{const r=nsGh_("/git/blobs/"+k);if(r.sha!==k||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_W5_BLOB");return Utilities.base64Decode(r.content.replace(/\s/g,""));},decode:v6StrictUtf8,encode,candidateCommitBytes,settlementHead,digestBytes:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b)),gitBlob:b=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode("blob "+b.length+"\0").concat(b))),gitObject:(type,b)=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,encode(type+" "+b.length+"\0").concat(b)))},plan,operationSeal,report,published);}catch(e){if(e?.v5Deferred)throw e;return null;}
 }
 
 // Read the exact approved execution manifest from the existing owner-only
@@ -4425,6 +4457,13 @@ function testV6WorkspaceW5GitProviderInspector(S){
  ok("independent actual provider ref commit and complete tree readback returns Git component only",check()?.verified===true&&check().moves===1&&check().gatePassed===false&&check().driveVerified===false);
  ok("wrong operation seal cannot inspect",!check(plan,H));truncated=true;ok("truncated tree rejected",!check());truncated=false;
  parent=X;ok("unrelated parent rejected",!check());parent=A;head=A;ok("current main must be exact",!check());head=B;
+ const getter=io.get;head=Y;io.settlementHead=Y;
+ io.get=k=>k==="/git/commits/"+Y?{sha:Y,parents:[{sha:B}]}:getter(k);
+ ok("pinned later single-parent main verifies historical migration only",check()?.historical===true&&check().observedMainHead===Y&&check().gatePassed===false);
+ io.get=k=>k==="/git/commits/"+Y?{sha:Y,parents:[{sha:A},{sha:B}]}:getter(k);
+ ok("merge history never substitutes for exact settlement lineage",!check());
+ io.get=k=>k==="/git/commits/"+Y?{sha:Y,parents:[{sha:A}]}:getter(k);
+ ok("unrelated later head rejected",!check());io.get=getter;delete io.settlementHead;head=B;
  next=[blob(to,Y),blob(doc,Y)];ok("moved original bytes must match",!check());next=[blob("小說/P/redirected.txt",X),blob(doc,Y)];ok("redirected archive rejected",!check());
  next=[blob(to,X),blob(doc,Y),blob("other.md",X)];ok("extra unplanned addition rejected",!check());next=[blob(to,X),blob(doc,Y)];
  changeHead=true;ok("head drift during readback holds",!check());changeHead=false;
