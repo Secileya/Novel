@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。"
+    "next": "12/16 本輪收束兩批：① 實際CI49816304969 offline/family-chain雙failure，已讀兩job完整log定位同一fixture仍生成舊W4任意單artifact；非正式雲端失敗。db464350修正現有workspace_migration_cas整合測試使用共用27項穩定commitment；未觀測部分明示mock placeholder，不當歷史證據；新增第一份收據由真正mock provider replay生成、缺項及錯hash拒絕、完整exact replay斷言，不降正式驗證。② b428342f完成W6 paused家庭代際工作跨無關main提交續跑及批次化：保持原批准target/operationSeal不改，選當前head且family tree/index精確相同、仍通過獨立phase baseline驗證才可續跑；新family index/來源變動或當次head競爭hold。每turn重用實際固定tree、既有journal與同一批次runner，最多8步、每次保留budget及mutation phase重驗，導航最後，witness同記原批准head與實際head；不是canonical01/05及兩AI驗收。實際source blob CAS fixture 4aefa532571a233be47435a50d411f1327490da1、family 7fdcbb5df969d6d6680355e696a2ab2807c20aba，語法/讀回通過；canonical V8 mock family19/19。修正後完整CI49822345053 in_progress、合併最新49822608275 pending，尚未確認雙success。前輪W4 receipt reader41/41保留，CI failure須追至通過。下一動作仍為真正獨立gate/preservation與phase observer、W5 CLAIM/AUTHORIZE、公開tick、Drive及canonical家庭交付；不要重建W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停止舊writer、改正式資料或授權。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
+    "activeStep": "12/16 本輪收束兩批：① 實際CI49816304969 offline/family-chain雙failure，已讀兩job完整log定位同一fixture仍生成舊W4任意單artifact；非正式雲端失敗。db464350修正現有workspace_migration_cas整合測試使用共用27項穩定commitment；未觀測部分明示mock placeholder，不當歷史證據；新增第一份收據由真正mock provider replay生成、缺項及錯hash拒絕、完整exact replay斷言，不降正式驗證。② b428342f完成W6 paused家庭代際工作跨無關main提交續跑及批次化：保持原批准target/operationSeal不改，選當前head且family tree/index精確相同、仍通過獨立phase baseline驗證才可續跑；新family index/來源變動或當次head競爭hold。每turn重用實際固定tree、既有journal與同一批次runner，最多8步、每次保留budget及mutation phase重驗，導航最後，witness同記原批准head與實際head；不是canonical01/05及兩AI驗收。實際source blob CAS fixture 4aefa532571a233be47435a50d411f1327490da1、family 7fdcbb5df969d6d6680355e696a2ab2807c20aba，語法/讀回通過；canonical V8 mock family19/19。修正後完整CI49822345053 in_progress、合併最新49822608275 pending，尚未確認雙success。前輪W4 receipt reader41/41保留，CI failure須追至通過。下一動作仍為真正獨立gate/preservation與phase observer、W5 CLAIM/AUTHORIZE、公開tick、Drive及canonical家庭交付；不要重建W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停止舊writer、改正式資料或授權。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
-    "next": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
+    "activeStep": "12/16 本輪收束兩批：① 實際CI49816304969 offline/family-chain雙failure，已讀兩job完整log定位同一fixture仍生成舊W4任意單artifact；非正式雲端失敗。db464350修正現有workspace_migration_cas整合測試使用共用27項穩定commitment；未觀測部分明示mock placeholder，不當歷史證據；新增第一份收據由真正mock provider replay生成、缺項及錯hash拒絕、完整exact replay斷言，不降正式驗證。② b428342f完成W6 paused家庭代際工作跨無關main提交續跑及批次化：保持原批准target/operationSeal不改，選當前head且family tree/index精確相同、仍通過獨立phase baseline驗證才可續跑；新family index/來源變動或當次head競爭hold。每turn重用實際固定tree、既有journal與同一批次runner，最多8步、每次保留budget及mutation phase重驗，導航最後，witness同記原批准head與實際head；不是canonical01/05及兩AI驗收。實際source blob CAS fixture 4aefa532571a233be47435a50d411f1327490da1、family 7fdcbb5df969d6d6680355e696a2ab2807c20aba，語法/讀回通過；canonical V8 mock family19/19。修正後完整CI49822345053 in_progress、合併最新49822608275 pending，尚未確認雙success。前輪W4 receipt reader41/41保留，CI failure須追至通過。下一動作仍為真正獨立gate/preservation與phase observer、W5 CLAIM/AUTHORIZE、公開tick、Drive及canonical家庭交付；不要重建W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停止舊writer、改正式資料或授權。",
+    "next": "12/16 本輪收束兩批：① 實際CI49816304969 offline/family-chain雙failure，已讀兩job完整log定位同一fixture仍生成舊W4任意單artifact；非正式雲端失敗。db464350修正現有workspace_migration_cas整合測試使用共用27項穩定commitment；未觀測部分明示mock placeholder，不當歷史證據；新增第一份收據由真正mock provider replay生成、缺項及錯hash拒絕、完整exact replay斷言，不降正式驗證。② b428342f完成W6 paused家庭代際工作跨無關main提交續跑及批次化：保持原批准target/operationSeal不改，選當前head且family tree/index精確相同、仍通過獨立phase baseline驗證才可續跑；新family index/來源變動或當次head競爭hold。每turn重用實際固定tree、既有journal與同一批次runner，最多8步、每次保留budget及mutation phase重驗，導航最後，witness同記原批准head與實際head；不是canonical01/05及兩AI驗收。實際source blob CAS fixture 4aefa532571a233be47435a50d411f1327490da1、family 7fdcbb5df969d6d6680355e696a2ab2807c20aba，語法/讀回通過；canonical V8 mock family19/19。修正後完整CI49822345053 in_progress、合併最新49822608275 pending，尚未確認雙success。前輪W4 receipt reader41/41保留，CI failure須追至通過。下一動作仍為真正獨立gate/preservation與phase observer、W5 CLAIM/AUTHORIZE、公開tick、Drive及canonical家庭交付；不要重建W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停止舊writer、改正式資料或授權。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13271,24 +13271,23 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "status": "FOCUSED_MOCK_PASS_INTEGRATED_CI_PENDING",
-        "summary": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
+        "status": "CI_FIX_AND_W6_BATCH_FOCUSED_PASS",
+        "summary": "12/16 本輪收束兩批：① 實際CI49816304969 offline/family-chain雙failure，已讀兩job完整log定位同一fixture仍生成舊W4任意單artifact；非正式雲端失敗。db464350修正現有workspace_migration_cas整合測試使用共用27項穩定commitment；未觀測部分明示mock placeholder，不當歷史證據；新增第一份收據由真正mock provider replay生成、缺項及錯hash拒絕、完整exact replay斷言，不降正式驗證。② b428342f完成W6 paused家庭代際工作跨無關main提交續跑及批次化：保持原批准target/operationSeal不改，選當前head且family tree/index精確相同、仍通過獨立phase baseline驗證才可續跑；新family index/來源變動或當次head競爭hold。每turn重用實際固定tree、既有journal與同一批次runner，最多8步、每次保留budget及mutation phase重驗，導航最後，witness同記原批准head與實際head；不是canonical01/05及兩AI驗收。實際source blob CAS fixture 4aefa532571a233be47435a50d411f1327490da1、family 7fdcbb5df969d6d6680355e696a2ab2807c20aba，語法/讀回通過；canonical V8 mock family19/19。修正後完整CI49822345053 in_progress、合併最新49822608275 pending，尚未確認雙success。前輪W4 receipt reader41/41保留，CI failure須追至通過。下一動作仍為真正獨立gate/preservation與phase observer、W5 CLAIM/AUTHORIZE、公開tick、Drive及canonical家庭交付；不要重建W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；未部署、停止舊writer、改正式資料或授權。",
         "sourceCommits": [
-          "dd4846bd182247f1bb050897e9609c6fd5f04990",
-          "b5d2b68659b7e3dfea531762ccdffdd76c16cbee"
+          "db464350301dc7c3891f7a0b128ccbe3018461ae",
+          "b428342fdb740f9a47e51fc9741764b0cb2b434c"
         ],
         "blobs": {
-          "provider": "9688b3a28e8f04706fa7526e08245534ba319372",
-          "owner": "f637fa5caf44142467eedaec9c6ddbace733d5b2"
+          "cas": "4aefa532571a233be47435a50d411f1327490da1",
+          "family": "7fdcbb5df969d6d6680355e696a2ab2807c20aba"
         },
         "checks": {
-          "releaseEvidenceReader": 41,
-          "ownerIntegratedPending": 3
+          "family": 19
         },
         "ci": {
-          "id": 49816304969,
-          "status": "pending",
-          "conclusion": null
+          "failed": 49816304969,
+          "fix": 49822345053,
+          "pending": 49822608275
         },
         "live": false
       },
@@ -15025,6 +15024,29 @@
           "live": false,
           "gatePassed": false
         }
+      },
+      "previousProgress_20261216_W4StableReplay": {
+        "date": "2026-12-16",
+        "status": "FOCUSED_MOCK_PASS_INTEGRATED_CI_PENDING",
+        "summary": "12/16 W4驗收收據跨輪重驗接合：前輪217efeef的首份draft將closing seal（含challenge/時間）納入receipt observation，下一輪真實重驗無法重建同一hash。本輪dd4846bd、b5d2b686共用provider穩定W4 commitment：以既有20終態+集合、2 queue/preview、4 author history共27固定artifact及同writer/source/binding/policy/scope/root計算排序後的observationSha256；GAS正式release reader在獨立inspectGate前驗精確種類、唯一性、hash與scope，不再容許只靠任意W4 observation或subset。owner既有phase-author-history在已裝index且實際receipt bytes、全部獨立歷史及closing principal/pointer/index穩定時，重建同一完整artifact集合與observation，記錄W4_EXACT_ARTIFACT_REPLAY；首份候選與重驗使用同一函數，nonce仍保留audit，不影響receipt hash。定向原canonical V8 release reader 41/41（ASCII fixture decoder、mock provider/digest，非真實雲端）；兩源碼語法及blob讀回通過，Node整合新增3項仍須CI。最新CI 49816304969 pending。這是完整27項已實作artifact重驗，不等於W4全目標（實際吞吐、隔離全情境、未覆蓋歷史仍須驗）；未把replay結果升gate。W5前輪歷史Git結案73/73保留。下一動作仍是正式獨立gate/preservation inspector接入統一runtime、W5公開CLAIM/AUTHORIZE/phase、正式tick與真實Drive/家庭交付；不再重造W4子工具。W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。未部署/停機/改正式資料或授權。",
+        "sourceCommits": [
+          "dd4846bd182247f1bb050897e9609c6fd5f04990",
+          "b5d2b68659b7e3dfea531762ccdffdd76c16cbee"
+        ],
+        "blobs": {
+          "provider": "9688b3a28e8f04706fa7526e08245534ba319372",
+          "owner": "f637fa5caf44142467eedaec9c6ddbace733d5b2"
+        },
+        "checks": {
+          "releaseEvidenceReader": 41,
+          "ownerIntegratedPending": 3
+        },
+        "ci": {
+          "id": 49816304969,
+          "status": "pending",
+          "conclusion": null
+        },
+        "live": false
       }
     }
   }
