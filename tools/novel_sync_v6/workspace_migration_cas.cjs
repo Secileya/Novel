@@ -266,12 +266,13 @@ function withVerifiedW5NativeDispatch(repo,indir,operationSeal,transport,ticket,
 // Not invoked by CLI, and a live endpoint remains deliberately absent.
 async function withVerifiedW5NativeDispatchRemote(repo,indir,operationSeal,transport,ticket,scope,remoteIO,challenge){
  if(transport?.mode!=="PRODUCTION_PHASE_TRANSPORT"||typeof transport.current!=="function"||typeof transport.writeToken!=="function"||typeof remoteIO?.current!=="function"||scope?.dispatchScope?.operationSeal!==operationSeal)throw Error("W5_PROTOCOL_PHASE_REQUIRED");
- const {createW5DispatchRemoteClient,w5DispatchOwnerJournal}=require("./workspace_owner_observer.cjs"),C=require("../novel_sync_v5/checkpoint_store.js").canonical,pin=C([scope,ticket]),current=()=>transport.current()===true&&remoteIO.current()===true&&C([scope,ticket])===pin;
+ const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock}=require("./workspace_owner_observer.cjs"),C=require("../novel_sync_v5/checkpoint_store.js").canonical,pin=C([scope,ticket]),current=()=>transport.current()===true&&remoteIO.current()===true&&C([scope,ticket])===pin;
  const journal=w5DispatchOwnerJournal(scope),client=createW5DispatchRemoteClient(scope,ticket,{...remoteIO,...journal,current});
- const journalDirectory=path.join(os.homedir(),".novel-v6-remote");
+ const journalDirectory=path.join(os.homedir(),".novel-v6-remote"),interlock=createRemoteInterlock(journalDirectory,scope.dispatchScope.writerId);
+ if(interlock.held())throw Error("W5_DISPATCH_OWNER_PREVIOUS_REVIEW");
  return inspectW5Capsule(repo,indir,operationSeal,async ctx=>{
   const live=()=>current()&&ctx.current(),publisher=createW5GitProtocolPublisher(ctx,{...transport,current});
-  return executeW5NativeDispatchAsync(publisher,JSON.parse(JSON.stringify(ctx.plan)),ticket,{...client,challenge,expectedTicketSeal:scope.dispatchScope.ticketSeal,expectedWriterId:scope.dispatchScope.writerId,expectedSourceSha256:scope.dispatchScope.sourceSha256,journalDirectory,now:remoteIO.now,current:live});
+  return executeW5NativeDispatchAsync(publisher,JSON.parse(JSON.stringify(ctx.plan)),ticket,{...client,claim:(...args)=>{interlock.reserveW5(scope,ticket,remoteIO.now());return client.claim(...args);},challenge,expectedTicketSeal:scope.dispatchScope.ticketSeal,expectedWriterId:scope.dispatchScope.writerId,expectedSourceSha256:scope.dispatchScope.sourceSha256,journalDirectory,now:remoteIO.now,current:live});
  },true);
 }
 
@@ -436,7 +437,7 @@ async function testLocalMigrationCAS(repo,report){
   fs.writeFileSync(capfile("unexpected.txt"),"fixture",{mode:0o600});ok("receiver refuses extra capsule entries",fail(()=>verifyW5Capsule(source,capsuleDir,meta.operationSeal)));fs.unlinkSync(capfile("unexpected.txt"));
   // End-to-end async owner REST -> actual dispatch core -> real local
   // receive-pack. Independent disposable receiver; never GitHub network.
-  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
+  const {createW5DispatchRemoteClient,w5DispatchOwnerJournal,createRemoteInterlock}=require("./workspace_owner_observer.cjs"),{identity}=require("./upgrade_isolated.cjs"),seal=b=>({...b,seal:D(C(b))});
   const executableFiles=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(n=>({name:"Code"+n,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+n+" of 3. Do not edit. */\n// fixture"}))],identityProof=identity(executableFiles),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:g.writerId,deploymentId:"fixtureDeployment",versionNumber:3,codeSha256:identityProof.codeSha256,fileSetSha256:identityProof.fileSetSha256,allowed:["STATUS"]});
   let asyncPushes=0,asyncPosts=0,asyncChecks=0;
   const aok=(n,v)=>{ok(n,v);asyncChecks++;},afail=async f=>{try{await f();return false;}catch(_){return true;}};
@@ -478,13 +479,14 @@ async function testLocalMigrationCAS(repo,report){
      const r=await actual.publishExactCASAsync(old,next,key,permit,()=>{if(mode==="post-permit-expiry")now+=15001;const ok=fence();if(ok){sends++;asyncPushes++;}return ok;});
      if(mode==="lost-push")throw Error("fixture lost actual receive-pack response");return r;
     }};
-    const control={...client,challenge:nonce,expectedTicketSeal:ticket.seal,expectedWriterId:ag.writerId,expectedSourceSha256:ag.sourceSha256,journalDirectory:path.join(home,".novel-v6-remote"),now:()=>now,current:()=>valid&&ctx.current()};
+    const interlock=createRemoteInterlock(path.join(home,".novel-v6-remote"),ag.writerId);
+    const control={...client,claim:(...args)=>{interlock.reserveW5(scope,ticket,now);return client.claim(...args);},challenge:nonce,expectedTicketSeal:ticket.seal,expectedWriterId:ag.writerId,expectedSourceSha256:ag.sourceSha256,journalDirectory:path.join(home,".novel-v6-remote"),now:()=>now,current:()=>valid&&ctx.current()};
     const execute=()=>executeW5NativeDispatchAsync(publisher,cp,ticket,control);
-    return {execute,posts:()=>posts,sends:()=>sends,row:()=>row,home,nonce,journal};
+    return {execute,posts:()=>posts,sends:()=>sends,row:()=>row,home,nonce,journal,interlock};
    }
    let f=fixture("success"),r=await f.execute();
    aok("async REST real core claim + permit then actual local Git exact CAS",r.status==="PROVIDER_RESPONSE_ONLY"&&f.posts()===2&&f.sends()===1&&f.row().state==="SEND_RESERVED"&&rhead()===cp.candidateHead&&rtree()===cp.candidateTree&&r.releaseAuthorized===false&&r.independentReadbackRequired===true);
-   aok("async provider result does not clear canonical repo attempt; restart cannot resend",await afail(f.execute)&&f.posts()===2&&f.sends()===1&&f.journal.read("AUTHORIZE").result.check.seal===r.permitSeal);
+   aok("async provider result does not clear canonical repo attempt; restart cannot resend",await afail(f.execute)&&f.posts()===2&&f.sends()===1&&f.journal.read("AUTHORIZE").result.check.seal===r.permitSeal&&f.interlock.held());
    aok("native and REST journals never persist raw challenge",[...fs.readdirSync(path.join(f.home,".novel-v6-remote")).filter(n=>n.endsWith(".json")).map(n=>fs.readFileSync(path.join(f.home,".novel-v6-remote",n),"utf8")),JSON.stringify(f.journal.read("CLAIM")),JSON.stringify(f.journal.read("AUTHORIZE"))].every(x=>!x.includes(f.nonce)));
    for(const mode of ["lost-claim","lost-permit","permit-expired","post-permit-expiry","revoked"]){
     f=fixture(mode);r=await f.execute();aok("async "+mode+" is held before actual Git send",r.status==="UNKNOWN_OR_NOT_SENT"&&f.sends()===0&&rhead()===before&&await afail(f.execute)&&f.posts()===(mode==="lost-claim"?1:2));
