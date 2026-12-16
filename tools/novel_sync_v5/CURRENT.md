@@ -72,7 +72,7 @@
 
 ### 固定交接狀態（每包只更新證據，不重寫企劃）
 
-目前 P1：P1.1–P1.5 均待整包收束，先前局部成果可重用但不能自動標完成；P2–P7 排隊。此次作者要求建立完整行動企劃，未修改同步程式/正式資料/部署，不能將本次文件交付計作 P1 完成。下一次「繼續」就是**完整執行 P1.1→P1.2→P1.3→P1.4→P1.5**，可做更多繼續P2；不得只完成P1.1或任一安全子函式便提交報告。舊「下一動作」與C1–C8歷史矩陣只用於定位已有程式與實證，不能另行改寫施工包的結束條件。
+目前 P1：P1.1–P1.5 均待整包收束，P2–P7 排隊。12/17 本輪已實作三個開發源碼提交（69cef8f4、058f9df5、2a645892）：多屬性控制讀取統一為每次現查的 getProperties snapshot，保留撤銷/缺值/空值判斷；observer 重用相同且當次仍重讀的 registry/scope 結構驗證，不緩存 live authority 或 token；release proof lease 自查驗開始計時，逾時與倒退拒絕。實際讀回 coordinator d9c4adaf785b29cd4258e6d02c26497fb5a0afb6、provider 1085be307f2de66fa9ee5fc833a86b4ade530fcf、runtime a3c8a8ee6502586cb62ba5fe3dd7dbbaaee50831。三份實碼+canonical Store 的 V8 mock wheel48（含checkpoint/author batch17）、observer25 通過；完整CI 49853938257 尚無job結果；整套70模組一次取回超出Code Mode工具呼叫上限，本地git連GitHub失敗，未宣稱完整build/端到端通過。關鍵缺口仍為實際歷史gate與preservation驗證接到runtime observer、公開tick和owner phase，以及同入口七lane雙向完整實證；不可把每次日常tick當作歷史全量審計，亦不可將mock或靜態receipt當正式PASS。P1仍以原整包退出條件驗收，不改V3、未部署/正式資料/停機/授權。下一次「繼續」就是**完整執行 P1.1→P1.2→P1.3→P1.4→P1.5**，可做更多繼續P2；不得只完成P1.1或任一安全子函式便提交報告。舊「下一動作」與C1–C8歷史矩陣只用於定位已有程式與實證，不能另行改寫施工包的結束條件。
 
 ---
 
