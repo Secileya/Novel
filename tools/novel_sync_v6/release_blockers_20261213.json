@@ -3202,8 +3202,8 @@
   "executionMode": {
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
-    "focus": "C1/W4 full phase-author integration and closing pointers; native prewrite/archive/Docs revision and other independent provider histories, complete receipt/phase authority; legacy raw/retained/native witnesses/live stop; C2/C6 provider integration",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選4a34babb，CI 49740570335 offline success：4764 GAS（+11）、22 candidate、103 source-package、81 W4 owner mock（+18）、47 legacy preservation mock、15 interlock；family-chain觀察時仍執行，不冒稱雙success。上一完整CI 8023fe46/49734963541雙success已讀回，固定main 723ce6bd、119本地W5 CAS（71 async，上一批新增5項phase history整合已全通過）、277 moves/138 references/8 files、31卷/277 index、6真實browser checks、103 required 100 missing/3 exact/0 different。新--observe-phase-author-history沿原index/receipt/queue history/private interlock，固定paused MYSELF WHEEL_ADMISSION input RPC用exact terminal state hash綁synthetic author context，獨立REST重讀兩manifest/16 author shards/1 queue shard（最多19），重算3 operations/12 phase receipts/3 admission/2 actor及final queue promotion/terminal observation；不補歷史缺件。Git固定isolated validation ref前後head，4 commits/3 exact path transitions、逐層重算非遞迴tree SHA1與3 blobs SHA1+SHA256、未變sibling OIDs，僅synthetic path內容；新 W4_AUTHOR_ADMISSION_JOURNAL/W4_AUTHOR_GIT_HISTORY分開比對indexed receipt，仍非完整provider歷史或gate authority。下一批優先核對新完整CI、補全phase-author組合與末端author/queue live pointer/principal再讀、獨立native private prewrite/archive/Docs revision與GAS provider terminal observation重算、其餘scenario/gate artifacts/phase authority。legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
+    "focus": "W4 author prewrite/native archive independent verification; close complete phase-author E2E, live Docs and provider terminal observations before gate authority; continue full V6 plan",
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選cc64d2e5，CI 49742994066 offline success：4764 GAS、22 candidate、103 source-package、95 W4 owner mock（+14）、47 legacy preservation mock、15 interlock；family-chain cancelled（觀測時狀態）。先前已確認完整CI 8023fe46/49734963541雙success，固定main 723ce6bd、119本地W5 CAS（71 async）、277 moves/138 references/8 files、31卷/277 index、6實際browser checks、103 required 100 missing/3 exact/0 different。新版author terminal綁定transfer與native copy/evidence/transfer actual heads；獨立REST從author交易3 operations讀回5 prewrite projections（3 Drive/2 Git）、精確私有parent/ACL/ancestry/version/tags/bytes及共用版本reader重算，W4_AUTHOR_PREWRITE_HISTORY；從兩歷史來源版本精確定位三個native/evidence/transfer manifest及selected shards（最多51 journal objects），重讀兩份Docs原生copy/STRUCTURE/REVISION_INDEX/已保存REVISION_DOCX/當時NATIVE_DOCX，重新計算archive evidence SHA、literal source revision/patch承諾，與actor/dispatch核對；W4_AUTHOR_NATIVE_ARCHIVE_HISTORY。只證實已保留API-visible歷史bytes，不作full provider history/原始上傳/獨立CRC診斷。--observe-phase-author-history同輪加上述兩個receipt比較及末端固定WHEEL_ADMISSION input重新取得exact state/principal/heads/source（不同challenge），未驗證完整組合race，無閘門授權。下一批優先最新完整CI、phase-author完整端到端與closing pointer/index/principal競態、final live Docs exact bytes/revision及三個author provider terminal observation共同重算、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選4a34babb，CI 49740570335 offline success：4764 GAS（+11）、22 candidate、103 source-package、81 W4 owner mock（+18）、47 legacy preservation mock、15 interlock；family-chain觀察時仍執行，不冒稱雙success。上一完整CI 8023fe46/49734963541雙success已讀回，固定main 723ce6bd、119本地W5 CAS（71 async，上一批新增5項phase history整合已全通過）、277 moves/138 references/8 files、31卷/277 index、6真實browser checks、103 required 100 missing/3 exact/0 different。新--observe-phase-author-history沿原index/receipt/queue history/private interlock，固定paused MYSELF WHEEL_ADMISSION input RPC用exact terminal state hash綁synthetic author context，獨立REST重讀兩manifest/16 author shards/1 queue shard（最多19），重算3 operations/12 phase receipts/3 admission/2 actor及final queue promotion/terminal observation；不補歷史缺件。Git固定isolated validation ref前後head，4 commits/3 exact path transitions、逐層重算非遞迴tree SHA1與3 blobs SHA1+SHA256、未變sibling OIDs，僅synthetic path內容；新 W4_AUTHOR_ADMISSION_JOURNAL/W4_AUTHOR_GIT_HISTORY分開比對indexed receipt，仍非完整provider歷史或gate authority。下一批優先核對新完整CI、補全phase-author組合與末端author/queue live pointer/principal再讀、獨立native private prewrite/archive/Docs revision與GAS provider terminal observation重算、其餘scenario/gate artifacts/phase authority。legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
+    "next": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選cc64d2e5，CI 49742994066 offline success：4764 GAS、22 candidate、103 source-package、95 W4 owner mock（+14）、47 legacy preservation mock、15 interlock；family-chain cancelled（觀測時狀態）。先前已確認完整CI 8023fe46/49734963541雙success，固定main 723ce6bd、119本地W5 CAS（71 async）、277 moves/138 references/8 files、31卷/277 index、6實際browser checks、103 required 100 missing/3 exact/0 different。新版author terminal綁定transfer與native copy/evidence/transfer actual heads；獨立REST從author交易3 operations讀回5 prewrite projections（3 Drive/2 Git）、精確私有parent/ACL/ancestry/version/tags/bytes及共用版本reader重算，W4_AUTHOR_PREWRITE_HISTORY；從兩歷史來源版本精確定位三個native/evidence/transfer manifest及selected shards（最多51 journal objects），重讀兩份Docs原生copy/STRUCTURE/REVISION_INDEX/已保存REVISION_DOCX/當時NATIVE_DOCX，重新計算archive evidence SHA、literal source revision/patch承諾，與actor/dispatch核對；W4_AUTHOR_NATIVE_ARCHIVE_HISTORY。只證實已保留API-visible歷史bytes，不作full provider history/原始上傳/獨立CRC診斷。--observe-phase-author-history同輪加上述兩個receipt比較及末端固定WHEEL_ADMISSION input重新取得exact state/principal/heads/source（不同challenge），未驗證完整組合race，無閘門授權。下一批優先最新完整CI、phase-author完整端到端與closing pointer/index/principal競態、final live Docs exact bytes/revision及三個author provider terminal observation共同重算、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -9670,18 +9670,18 @@
         }
       },
       "latestCandidateCI": {
-        "source": "4a34babb8ede9de3ad5bad8e2b36a144990b3b16",
-        "runId": 49740570335,
-        "offlineJobId": 153228124848,
-        "familyChainJobId": 153228124619,
+        "source": "cc64d2e5e0d21ed756af12106416154cdaa2ff2f",
+        "runId": 49742994066,
+        "offlineJobId": 153235990954,
+        "familyChainJobId": 153235990554,
         "offline": "success",
-        "familyChain": "in_progress_at_observation",
+        "familyChain": "cancelled",
         "integrated": 4764,
         "candidate": 22,
         "requiredSourcePackage": 103,
-        "codeSha256": "15dc294295f46dc7320c49ed7c2ebcdf4ae34126b6628cbe63803e6fc71c92fc",
+        "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9",
         "legacyRawRevisionChecks": 47,
-        "w4ArtifactComponentChecks": 81,
+        "w4ArtifactComponentChecks": 95,
         "remoteInterlockChecks": 15,
         "legacyStateComponentChecks": 14,
         "legacySourceBackupChecks": 11,
@@ -12949,6 +12949,122 @@
         "phaseAuthorityVerified": false,
         "gatePassed": false,
         "releaseAuthorized": false
+      },
+      "workspaceW4IndependentAuthorPrewriteNativeArchive": {
+        "date": "2026-12-16",
+        "source": "cc64d2e5e0d21ed756af12106416154cdaa2ff2f",
+        "commits": [
+          "979d2754b132ae8b4562b37d27aa00f005286558",
+          "c6554bafaf6c3fc066d364500a0a19b2172b60ed",
+          "56f631a6cd22123f90c6c281582d35307f06ddcc",
+          "b1d89eb7aa32982f1c191d273a8f4bd6cdd9bf66",
+          "cc64d2e5e0d21ed756af12106416154cdaa2ff2f"
+        ],
+        "guideCommit": "aa23017a1369c6526bcc78f4f9b854f78d082ad7",
+        "status": "OFFLINE_SUCCESS_NOT_AUTHORIZED",
+        "ci": {
+          "source": "cc64d2e5e0d21ed756af12106416154cdaa2ff2f",
+          "runId": 49742994066,
+          "offlineJobId": 153235990954,
+          "familyChainJobId": 153235990554,
+          "offline": "success",
+          "familyChain": "cancelled",
+          "integrated": 4764,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9",
+          "legacyRawRevisionChecks": 47,
+          "w4ArtifactComponentChecks": 95,
+          "remoteInterlockChecks": 15,
+          "legacyStateComponentChecks": 14,
+          "legacySourceBackupChecks": 11,
+          "rosterComponentChecks": 10,
+          "w5DispatchTransportChecks": 17,
+          "principalComponentChecks": 7,
+          "w5PrivateInputChecks": 17,
+          "workspaceRootComponentChecks": 11
+        },
+        "previousCompleteCI": {
+          "source": "8023fe46a616465a6dad9a80e87b9a7b6cd377ed",
+          "runId": 49734963541,
+          "offlineJobId": 153209755994,
+          "familyChainJobId": 153209755629,
+          "offline": "success",
+          "familyChain": "success",
+          "integrated": 4753,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "codeSha256": "8c06033b41b4c5545bd608680990ec9493599439352f6791b6b3eaa7c61008a7",
+          "legacyRawRevisionChecks": 47,
+          "w4ArtifactComponentChecks": 63,
+          "remoteInterlockChecks": 15,
+          "legacyStateComponentChecks": 14,
+          "legacySourceBackupChecks": 11,
+          "rosterComponentChecks": 10,
+          "w5DispatchTransportChecks": 17,
+          "principalComponentChecks": 7,
+          "w5PrivateInputChecks": 17,
+          "workspaceRootComponentChecks": 11,
+          "pinnedMain": "723ce6bd8f55792193c4278cc2907ddf6dc64740",
+          "localW5Checks": 119,
+          "asyncW5Checks": 71,
+          "asyncPushAttempts": 4,
+          "asyncRESTPosts": 19,
+          "moveCount": 277,
+          "referenceEdits": 138,
+          "referenceFiles": 8,
+          "compactManifestBytes": 472345,
+          "bundleBytes": 10794,
+          "manifestSha256": "80c8d9539a7567adffe269ee201a2fd57aa48c198171385edabc5f48184c34f6",
+          "originalTree": "49e07a218f5013b3082750552fa92a4347ecb4af",
+          "rollbackTree": "49e07a218f5013b3082750552fa92a4347ecb4af",
+          "candidateTree": "0ce462985bc82cbff72636fc7599133119d7dff6",
+          "browserChecks": 6,
+          "requiredAdd": 100,
+          "requiredExact": 3,
+          "requiredHold": 0,
+          "familyVolumeCount": 31,
+          "familyIndexFiles": 277
+        },
+        "closed": [
+          "Author terminal exact transfer binding and three native archive manifest/binding head commitments; historical state reobserved at closing with fresh WHEEL_ADMISSION challenge.",
+          "Independent actual prewrite journal REST reads: three operations, five immutable objects, three Drive and two Git projections; exact owner scope, parent, ACL, ancestry, metadata, version, tags, bytes and final reread; shared version reader reconstructs receipts.",
+          "Independent native archive REST reads: two source versions, two native Docs copies, actual manifest/selected shards and retained STRUCTURE, REVISION_INDEX, REVISION_DOCX and NATIVE_DOCX bytes; reconstruct shared GAS native witness evidence digest and literal revision/patch commitments.",
+          "Native REST synthetic producer fixtures with immutable SHA256 journal records and actual OOXML ZIP bytes; corruption, ACL, drift, copy and receipt mismatch rejection. Latest 95 W4 mock checks."
+        ],
+        "limits": [
+          "No final live Docs export/revision readback or independent recomputation of all three provider terminal observations; no complete phase-author wrapper/race E2E test yet.",
+          "Archived listed revisions only, not full provider history, original uploaded attachment, fresh independent CRC diagnostic, or live cloud evidence.",
+          "No actual GAS deployment, production Drive mutation, Git migration or stop; seven gates unchanged."
+        ],
+        "intermediateCI": [
+          {
+            "runId": 49741908157,
+            "offline": "failure",
+            "reason": "sequential GAS/Node state schema mismatch; corrected"
+          },
+          {
+            "runId": 49742147269,
+            "offline": "success",
+            "w4ArtifactComponentChecks": 88
+          },
+          {
+            "runId": 49742614604,
+            "offline": "failure",
+            "reason": "sequential native archive state schema mismatch; corrected"
+          },
+          {
+            "runId": 49742765113,
+            "offline": "success",
+            "w4ArtifactComponentChecks": 88
+          }
+        ],
+        "productionWrites": 0,
+        "fullProviderHistoryVerified": false,
+        "independentGateInspectionVerified": false,
+        "phaseAuthorityVerified": false,
+        "gatePassed": false,
+        "releaseAuthorized": false
       }
     },
     "workPackages": [
@@ -13130,20 +13246,20 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "4a34babb8ede9de3ad5bad8e2b36a144990b3b16",
+        "source": "cc64d2e5e0d21ed756af12106416154cdaa2ff2f",
         "ci": {
-          "source": "4a34babb8ede9de3ad5bad8e2b36a144990b3b16",
-          "runId": 49740570335,
-          "offlineJobId": 153228124848,
-          "familyChainJobId": 153228124619,
+          "source": "cc64d2e5e0d21ed756af12106416154cdaa2ff2f",
+          "runId": 49742994066,
+          "offlineJobId": 153235990954,
+          "familyChainJobId": 153235990554,
           "offline": "success",
-          "familyChain": "in_progress_at_observation",
+          "familyChain": "cancelled",
           "integrated": 4764,
           "candidate": 22,
           "requiredSourcePackage": 103,
-          "codeSha256": "15dc294295f46dc7320c49ed7c2ebcdf4ae34126b6628cbe63803e6fc71c92fc",
+          "codeSha256": "43f032309a31419ca38e28bbd3621a84cc89843b2282690e677e4e779b8624b9",
           "legacyRawRevisionChecks": 47,
-          "w4ArtifactComponentChecks": 81,
+          "w4ArtifactComponentChecks": 95,
           "remoteInterlockChecks": 15,
           "legacyStateComponentChecks": 14,
           "legacySourceBackupChecks": 11,
@@ -13153,8 +13269,8 @@
           "w5PrivateInputChecks": 17,
           "workspaceRootComponentChecks": 11
         },
-        "closedSubgap": "Fixed paused MYSELF author history input RPC only WHEEL_ADMISSION exact terminal commitment, synthetic binding/spec/initial/base/wheel/private context added to all four author terminal state hashes, no stored transaction rewrite or arbitrary IDs. Shared GAS author admission final queue check and independent Node REST reads actual immutable author and queue heads, at most 19 objects, validates exact transaction and admission/actor history using existing core and actual SHA256, final metadata/ancestry readback. New author journal artifact compared separately against indexed receipt. Independent Git readback from validated journal chain: fixed synthetic ref opening/closing, four commit identities, three parent/message/path transitions, nonrecursive Git tree SHA1 and unchanged sibling entries, three blobs SHA1/SHA256 and byte lengths; separate Git artifact receipt comparison. Synthetic actual hash objects, mock REST only. New opt-in phase-author-history CLI includes prior queue/preview pipeline plus author journal/Git proof. Existing phase-history unchanged. Full composition remains untested as a single combined case; terminal and provider history subsets do not grant authority.",
-        "remaining": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選4a34babb，CI 49740570335 offline success：4764 GAS（+11）、22 candidate、103 source-package、81 W4 owner mock（+18）、47 legacy preservation mock、15 interlock；family-chain觀察時仍執行，不冒稱雙success。上一完整CI 8023fe46/49734963541雙success已讀回，固定main 723ce6bd、119本地W5 CAS（71 async，上一批新增5項phase history整合已全通過）、277 moves/138 references/8 files、31卷/277 index、6真實browser checks、103 required 100 missing/3 exact/0 different。新--observe-phase-author-history沿原index/receipt/queue history/private interlock，固定paused MYSELF WHEEL_ADMISSION input RPC用exact terminal state hash綁synthetic author context，獨立REST重讀兩manifest/16 author shards/1 queue shard（最多19），重算3 operations/12 phase receipts/3 admission/2 actor及final queue promotion/terminal observation；不補歷史缺件。Git固定isolated validation ref前後head，4 commits/3 exact path transitions、逐層重算非遞迴tree SHA1與3 blobs SHA1+SHA256、未變sibling OIDs，僅synthetic path內容；新 W4_AUTHOR_ADMISSION_JOURNAL/W4_AUTHOR_GIT_HISTORY分開比對indexed receipt，仍非完整provider歷史或gate authority。下一批優先核對新完整CI、補全phase-author組合與末端author/queue live pointer/principal再讀、獨立native private prewrite/archive/Docs revision與GAS provider terminal observation重算、其餘scenario/gate artifacts/phase authority。legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
+        "closedSubgap": "Author terminal exact transfer binding and three native archive manifest/binding head commitments; historical state reobserved at closing with fresh WHEEL_ADMISSION challenge. Independent actual prewrite journal REST reads: three operations, five immutable objects, three Drive and two Git projections; exact owner scope, parent, ACL, ancestry, metadata, version, tags, bytes and final reread; shared version reader reconstructs receipts. Independent native archive REST reads: two source versions, two native Docs copies, actual manifest/selected shards and retained STRUCTURE, REVISION_INDEX, REVISION_DOCX and NATIVE_DOCX bytes; reconstruct shared GAS native witness evidence digest and literal revision/patch commitments. Native REST synthetic producer fixtures with immutable SHA256 journal records and actual OOXML ZIP bytes; corruption, ACL, drift, copy and receipt mismatch rejection. Latest 95 W4 mock checks.",
+        "remaining": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選cc64d2e5，CI 49742994066 offline success：4764 GAS、22 candidate、103 source-package、95 W4 owner mock（+14）、47 legacy preservation mock、15 interlock；family-chain cancelled（觀測時狀態）。先前已確認完整CI 8023fe46/49734963541雙success，固定main 723ce6bd、119本地W5 CAS（71 async）、277 moves/138 references/8 files、31卷/277 index、6實際browser checks、103 required 100 missing/3 exact/0 different。新版author terminal綁定transfer與native copy/evidence/transfer actual heads；獨立REST從author交易3 operations讀回5 prewrite projections（3 Drive/2 Git）、精確私有parent/ACL/ancestry/version/tags/bytes及共用版本reader重算，W4_AUTHOR_PREWRITE_HISTORY；從兩歷史來源版本精確定位三個native/evidence/transfer manifest及selected shards（最多51 journal objects），重讀兩份Docs原生copy/STRUCTURE/REVISION_INDEX/已保存REVISION_DOCX/當時NATIVE_DOCX，重新計算archive evidence SHA、literal source revision/patch承諾，與actor/dispatch核對；W4_AUTHOR_NATIVE_ARCHIVE_HISTORY。只證實已保留API-visible歷史bytes，不作full provider history/原始上傳/獨立CRC診斷。--observe-phase-author-history同輪加上述兩個receipt比較及末端固定WHEEL_ADMISSION input重新取得exact state/principal/heads/source（不同challenge），未驗證完整組合race，無閘門授權。下一批優先最新完整CI、phase-author完整端到端與closing pointer/index/principal競態、final live Docs exact bytes/revision及三個author provider terminal observation共同重算、其餘scenario/完整gate artifacts/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
       },
       "previousProgress_20261216_checkpointBatch": {
         "date": "2026-12-16",
@@ -14055,6 +14171,34 @@
         },
         "closedSubgap": "Independent phase-history composition automatically re-observes actual index, pinned owner synthetic state, private journal objects, then actual indexed predecessor receipt; compares two provider-journal commitments with exact terminal rows, separates missing/mismatch/unobserved/uninspected, three independent index observations; no gate authority. Actual local Git/REST mock integration test cases added for matching history, valid receipt with mismatched historical artifact, unknown history RPC, corrupted historical bytes and absent index. Full family-chain pending at observation; not claimed passed. Legacy all-existing-batch preflight before new originals, no replay of later partial/corrupt journals, existing drift/holds block new work. Immutable approved plan snapshot, overall 60min fence, exact initial/final local bytes plus intermediate metadata stamps, eliminate repeated full-census merge for each already-completed batch. HTTP 401/403/429/5xx from metadata/ACL/revision operations stop locator/preservation rather than become permanent source holds; distinct binary current raw, native history and unknown representation coverage gaps.",
         "remaining": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選43a911d，CI 49734560781 offline success：4753 GAS、22 candidate、103 source-package、63 W4 owner mock（+5）、47 legacy preservation mock（+2）、15 interlock；family-chain觀察時仍執行，新跨provider整合測試未宣稱通過。上一完整CI 045966b/49725797996雙success已核對，固定main 9cdc49c2、114本地W5 CAS（66 async）、277 moves/138 references/8 files、31卷/277 index、6真實browser checks、103 required 100 missing/3 exact/0 different。新增--observe-phase-history：同一private interlock/actual preactivation journal先核實configured index，從固定paused MYSELF RPC取exact synthetic terminal state、獨立REST重算queue/preview歷史，再讀實際indexed receipt bytes並比對固定history artifacts、terminal subset、缺失/不符/未觀測/未檢查，三次index observations fence；index absent/mismatch不進歷史讀，unknown RPC不重送；仍非full gate authority。legacy runner先完整audit所有已有批次、再執行新原件；後段incomplete/tamper或既有drift/hold阻擋，immutable task snapshot、總60min、實際journal起末bytes與期間stamps，已完成集合一次coverage重算；HTTP 401/403/429/5xx停止locator/preservation，不當永久source hold；分別標示missing binary RAW/native history/unknown representation。下一批優先確認最新完整CI與新增5項phase history真實local Git/mock REST組合、完整獨立W4 author admission/provider歷史及其餘scenario/gate artifact重算/phase authority；legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查，未實際執行GAS/Drive歷史/locator，未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
+      },
+      "previousProgress_20261216_authorJournalGitHistory": {
+        "date": "2026-12-16",
+        "source": "4a34babb8ede9de3ad5bad8e2b36a144990b3b16",
+        "ci": {
+          "source": "4a34babb8ede9de3ad5bad8e2b36a144990b3b16",
+          "runId": 49740570335,
+          "offlineJobId": 153228124848,
+          "familyChainJobId": 153228124619,
+          "offline": "success",
+          "familyChain": "in_progress_at_observation",
+          "integrated": 4764,
+          "candidate": 22,
+          "requiredSourcePackage": 103,
+          "codeSha256": "15dc294295f46dc7320c49ed7c2ebcdf4ae34126b6628cbe63803e6fc71c92fc",
+          "legacyRawRevisionChecks": 47,
+          "w4ArtifactComponentChecks": 81,
+          "remoteInterlockChecks": 15,
+          "legacyStateComponentChecks": 14,
+          "legacySourceBackupChecks": 11,
+          "rosterComponentChecks": 10,
+          "w5DispatchTransportChecks": 17,
+          "principalComponentChecks": 7,
+          "w5PrivateInputChecks": 17,
+          "workspaceRootComponentChecks": 11
+        },
+        "closedSubgap": "Fixed paused MYSELF author history input RPC only WHEEL_ADMISSION exact terminal commitment, synthetic binding/spec/initial/base/wheel/private context added to all four author terminal state hashes, no stored transaction rewrite or arbitrary IDs. Shared GAS author admission final queue check and independent Node REST reads actual immutable author and queue heads, at most 19 objects, validates exact transaction and admission/actor history using existing core and actual SHA256, final metadata/ancestry readback. New author journal artifact compared separately against indexed receipt. Independent Git readback from validated journal chain: fixed synthetic ref opening/closing, four commit identities, three parent/message/path transitions, nonrecursive Git tree SHA1 and unchanged sibling entries, three blobs SHA1/SHA256 and byte lengths; separate Git artifact receipt comparison. Synthetic actual hash objects, mock REST only. New opt-in phase-author-history CLI includes prior queue/preview pipeline plus author journal/Git proof. Existing phase-history unchanged. Full composition remains untested as a single combined case; terminal and provider history subsets do not grant authority.",
+        "remaining": "作者暫不安裝中間版，完整目標及七閘門不降。最新工程候選4a34babb，CI 49740570335 offline success：4764 GAS（+11）、22 candidate、103 source-package、81 W4 owner mock（+18）、47 legacy preservation mock、15 interlock；family-chain觀察時仍執行，不冒稱雙success。上一完整CI 8023fe46/49734963541雙success已讀回，固定main 723ce6bd、119本地W5 CAS（71 async，上一批新增5項phase history整合已全通過）、277 moves/138 references/8 files、31卷/277 index、6真實browser checks、103 required 100 missing/3 exact/0 different。新--observe-phase-author-history沿原index/receipt/queue history/private interlock，固定paused MYSELF WHEEL_ADMISSION input RPC用exact terminal state hash綁synthetic author context，獨立REST重讀兩manifest/16 author shards/1 queue shard（最多19），重算3 operations/12 phase receipts/3 admission/2 actor及final queue promotion/terminal observation；不補歷史缺件。Git固定isolated validation ref前後head，4 commits/3 exact path transitions、逐層重算非遞迴tree SHA1與3 blobs SHA1+SHA256、未變sibling OIDs，僅synthetic path內容；新 W4_AUTHOR_ADMISSION_JOURNAL/W4_AUTHOR_GIT_HISTORY分開比對indexed receipt，仍非完整provider歷史或gate authority。下一批優先核對新完整CI、補全phase-author組合與末端author/queue live pointer/principal再讀、獨立native private prewrite/archive/Docs revision與GAS provider terminal observation重算、其餘scenario/gate artifacts/phase authority。legacy raw backup/retained/native歷史witness自動來源、live principal/pointer/pause/drain/pending與真實全量覆蓋，locator配額/中斷及fixture成本。續接C2全域provider/24 phases及衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4公平追趕、正式schedule/activation、C7/W6/W7。先前實際Stingray checkpoint RUNNING且漂移，8021去重來源ID/386 errors非遺失；本輪未重查、未實際執行GAS/Drive/Git synthetic branch history/locator、未停機/部署、不擴OAuth、不開W5 owner endpoint。重負荷75–270分鐘miss仍在、跨provider非原子須獨占停機；W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；正式服務不變，作者暫無安裝操作。"
       }
     }
   }
