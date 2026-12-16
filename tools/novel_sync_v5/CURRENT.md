@@ -7,7 +7,7 @@
 
 ## 2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）
 
-**現行施工停點：A，技術底座實證與最小雙向主幹。** 作者已批准開始。原P1–P7保留為需求及驗收範圍，不再是固定串行施工包。既有W1–W7、七正式驗收結果、完整原件/歷史/Canon/私人公開邊界、家庭全文及一次最終安裝均不降低。既有內部控制契約、模組和施工順序允許替換，不另開V7。
+**現行施工停點：B，將已證可運行的最小同步核心接合正式與隔離共用執行路徑。** A已完成技術選型決策：保留V6同步判定/交換/持久checkpoint，選擇性吸收V3簡明傳輸排程，不另造引擎。作者已批准開始。原P1–P7保留為需求及驗收範圍，不再是固定串行施工包。既有W1–W7、七正式驗收結果、完整原件/歷史/Canon/私人公開邊界、家庭全文及一次最終安裝均不降低。既有內部控制契約、模組和施工順序允許替換，不另開V7。
 
 ### 目標、基線及不能再混淆的事
 
@@ -15,6 +15,14 @@
 
 已核對基線（2026-12-17）：dev HEAD 3ee34ea83606965fee7b1702ecb74da88ff2ca12；最後功能提交 9bdf020be647a0457b587e1aeb2bcaa81bc43206 的 CI 49839737458 offline 與 family-chain 均 success。實際CI用本地Git驗證277搬移、138引用改動與精確回滾、家庭34卷/287索引/全文精確重組、大型原件重建及真實瀏覽器閱讀；均值得重用，非正式遷移或GAS驗收。CI所釘main的103必需發布源碼只3個exact是發布狀態，不是開發百分比。正式 novelV6RuntimeTick 在任何 unified config 直接回 UNIFIED_RUNTIME_OBSERVER_REQUIRED，已用實際函式+最小property mock執行重現；真正 observer construction 未接上公開入口，W5/W6仍有內部入口依賴。排程既有5種負荷模型僅2種達標，10/30/75s模型的原稿間隔40/90/200分鐘、閱讀75/175/400分鐘；不能以整體CI綠色掩蓋。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED；舊V3仍現行。任何新進AI以實際最新HEAD/差分為準，不重做這些已證項目。
 
+
+
+### 本輪實際成果（2026-12-17；非正式部署）
+
+- 實際讀取V3部署原件93,005 UTF16字元/1454行及V6實碼。V3 nsDecision_七情境與nsUpload_實際函式執行：RAW G2D更新建立新ID、舊ID退役但原件保留；重跑重用同內容。V6明確區分UNAVAILABLE/ABSENT/ID替換/衝突；V3外圍另有防護，非V3完整端到端失敗或兩底座等量效能比較。既有V6交換核心36項模擬實測通過；以實證選V6，停止並行選型。
+- 下載98d1a3a4實際CI候選artifact17034545914，全部SHA256SUMS一致，從建置碼提取既有core/exchange/checkpoint。新測試60816114（blob53a76f6317acface38bc2d063ce6ebf98f380086，本機Git hash完全相符），使用真實本地Git commit/tree/blob/CAS、磁碟Drive模擬、實際SHA256及持久checkpoint，Node實際13/13：新增、D2G/G2D同ID、無迴圈、競爭保全、失聯恢復、未知不重送、撤權及noCAS hold。roundtrip 3次同步mutation，4組持久版本；非真實Google Drive CAS或雲端排程。接入原CI commit78b1304a；本地git連GitHub DNS失敗，但成功利用CI artifact取得完整70模組建置，毋須反覆遠端逐檔讀。
+- 正式執行鏈實質減法：commit a803eb60、coordinator blob3cf5675fe9da7cadcf8e05f80b264ef390d8f96c（本機patched module Git hash完全相符）。僅已activated的日常同一invocation、exact acceptance/control/grant/receipt及持鎖、原查驗起點60s內重用已實讀七歷史收據；首讀與過期重讀仍實查，preactivation/standalone完全不重用，live writer/source及操作CAS/當前授權不緩存。測試5次歷史reader→1次，減少4次全收據讀回，非雲端延遲實測；遠端歷史收據自身漂移在下一次完整查驗才發現，最多60s同輪重用，不是即時稽核。實際本地完整建置碼定向wheel61/release30/receipt46/live32/entry12=181通過；新CI49872398348 pending，未稱完整CI通過。
+- B尚未結案：已證隔離exchange最小持久主幹，尚須把實際author/provider及正式/paused入口收束到同一可運行路徑；優先native Docs revision-aware同ID寫入、RAW無CAS的可逆保全/版本路由及真實接口成本，保留未授權拒絕，不把磁碟CAS冒充Google CAS。下一批以實際入口與持久讀寫為交付，不擴建平行驗證器，不重跑A。C/D/E可並行。V3及正式小說/Drive資料、部署、權限、正式七gate均未改，P1仍未結案。
 
 ### 現行實作依賴與退出條件
 
