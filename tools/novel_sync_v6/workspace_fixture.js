@@ -117,7 +117,7 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding,re
 // ScriptLocks: all journals run under the one actual outer lock. No scheduling.
 function novelV6WorkspaceFixtureStep(path){return novelV6WorkspaceFixtureRun_(path,false);}
 function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
- const reviewLane=typeof acceptance==="string"?(/^W4_REVIEW_(METADATA|DISCOVERY|READING|EXCEPTION|FOLDER)$/.exec(acceptance)||[])[1]:null,reviewOnly=!!reviewLane||["W4_LITERAL_TERMINAL","W4_QUEUE_TERMINAL","W4_PREVIEW_TERMINAL","W4_PAIR_TERMINAL"].includes(acceptance);
+ const reviewLane=typeof acceptance==="string"?(/^W4_REVIEW_(METADATA|DISCOVERY|READING|EXCEPTION|FOLDER)$/.exec(acceptance)||[])[1]:null,historyMode=typeof acceptance==="string"?(/^W4_HISTORY_(CREATE|D2G|G2D|ADMISSION)$/.exec(acceptance)||[])[1]:null,reviewOnly=!!reviewLane||!!historyMode||["W4_LITERAL_TERMINAL","W4_QUEUE_TERMINAL","W4_PREVIEW_TERMINAL","W4_PAIR_TERMINAL"].includes(acceptance);
  const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store,C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digest,writer,recovery),raw=props.getProperty(ctx.keys.grant),g=JSON.parse(raw||"null"),cfg=ctx.cfg;
  const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
  if(!g||g.schema!==2||g.ownerApproved!==true||!g.binding||!props.getProperty(ctx.keys.evidence)||!cfg||cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FIXTURE_OWNER_SETUP_REQUIRED");
@@ -127,7 +127,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
  const started=Date.now();
  novelV5ActiveBudget_=budget;
  try{
-  let finalReview=null,reviewRecheck=null;
+  let finalReview=null,reviewRecheck=null,historyReview=null;
   function executeFixture(wheelLane,leaseCurrent,wheelMeter){
   const acceptanceKey=ctx.keys.acceptance;
   if(!reviewOnly&&acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&acceptance!=="UNIFIED_W4_PAIR"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
@@ -142,7 +142,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    reviewRecheck=()=>finalReview.current()&&held&&transport.valid()&&leaseCurrent()&&exact(scope.verifySource(sp))&&transport.git.head()===git.commit;
    if(!exact(pinned)||!reviewRecheck())return out("W4_LITERAL_WHEEL_FINAL_SOURCE_REVIEW");
   }
-  if(reviewLane){
+  if(reviewLane||historyMode){
    // Derive the same sealed final review identity without taking a wheel
    // lease or changing its turn/cursor. Use only already settled artifacts.
    if(recovery!=="AUTHOR"||cfg.scheduleApproved!==false)return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
@@ -154,6 +154,8 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    const current=()=>held&&ctx.current()&&transport.valid()&&props.getProperty(pk)===pr&&props.getProperty(rk)===rr&&props.getProperty(wk)===wr&&ScriptApp.getProjectTriggers().length===0;
    const exact=()=>{if(!current())return false;const m=scope.verifySource(sp);return m.documentId===d.id&&m.parentId===d.parentId&&m.version===d.version&&transport.git.head()===git.commit&&current();};
    if(!exact())return out("W4_LITERAL_WHEEL_FINAL_SOURCE_REVIEW");
+   if(historyMode)historyReview={initial,baseCommit:boot.base,wheelPin:wp,progress,current,exact,readState:()=>({progress:read(pk),review:read(rk),wheel:read(wk)})};
+   else{
    if(reviewLane==="FOLDER"){
     const r=novelV6WorkspaceGeneralFolderUnderLock_(S,{p:props,cfg,g,req:ctx.request,f:live,scope,writer,budget,current,K:"NOVEL_V6_WORKSPACE_GENERAL_FOLDER_STATE_W4A",A:"NOVEL_V6_WORKSPACE_GENERAL_FOLDER_GRANT_W4A",namespace:ctx.request.runId,extraProtected:ctx.protectedIds,reviewOnly:true});
     return exact()?r:out("W4_LITERAL_WHEEL_FINAL_SOURCE_REVIEW");
@@ -161,6 +163,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    const store=v6WorkspaceW4ReadOnlyIO(novelV5PrivateIO_(t.journalFolderId,writer)),rio={reviewOnly:true,current,root:t.rootId,verify:scope.verify,meta:live.meta,list:live.list,ownerOnly:live.ownerOnly,head:transport.git.head,get:transport.gitWriter.get,digest:transport.digestText,storage:{...store,lock:fn=>{if(!current()||!scope.privateFolder(t.journalFolderId))throw Error("WORKSPACE_W4_REVIEW_SCOPE");return fn();}},git:transport.git,encode:live.encode,digestBytes:transport.digestBytes,texts:scope.texts,allowedDigest:scope.allowedDigest};
    const want="W4_LITERAL_"+reviewLane+"_WITNESS_VERIFIED";
    return v6WorkspaceW4TerminalReview(S,{...rio,readState:()=>({progress:read(pk),review:read(rk),wheel:read(wk)})},"WHEEL_"+reviewLane,x=>!!x.review&&!!x.progress,()=>{const r=v6WorkspaceLiteralPairEvidence(S,rio,b,g,sp,reviewLane);return exact()&&r.artifactSha256?r:out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");},want);
+   }
   }
   const storage=id=>({...(reviewOnly?v6WorkspaceW4ReadOnlyIO(novelV5PrivateIO_(id,writer)):novelV5PrivateIO_(id,writer)),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
   if(["METADATA","DISCOVERY","READING","EXCEPTION","FOLDER"].includes(wheelLane)){
@@ -179,12 +182,42 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    if(!held||![n,e,t].some(x=>C(x)===C(target))||id!==pinned.documentId||!transport.valid())return null;
    const now=scope.verify(sp);return now.version===pinned.version?{privateApproved:true,unclassifiedPrivateApproved:true,revision:1,sourceParentId:now.parentId}:null;
   }};
-  const privateIO=novelV6GasPrivateIO_(control,j,budget),transferIO=novelV6GasPrivateIO_(control,tj,budget);
+  const plainPrivateIO=novelV6GasPrivateIO_(control,j,budget),privateIO=historyReview?v6WorkspaceW4ReadOnlyIO(plainPrivateIO):plainPrivateIO,transferIO=novelV6GasPrivateIO_(control,tj,budget);
   const bridge=createV6WorkspaceReadBridge({git:transport.git,placement:{verifyReadParent:p=>scope.verify(scope.spec(p)).parentId,childrenByNames:(parent,names)=>{const r=live.list(parent);return {complete:r.complete,items:r.items.filter(x=>names.includes(x.name))};}},privateIO,isDerived:id=>id!==pinned.documentId,digestBytes:transport.digestBytes,maxBytes:1024*1024});
   const readDrive=spec=>scope.observation(spec,bridge.drive(spec),"DRIVE"),readGit=spec=>scope.observation(spec,bridge.git(spec),"GIT");
   const isolation=(binding,spec)=>held&&transport.valid()&&C(binding)===C(b)&&scope.verifySource(spec).documentId===pinned.documentId;
   const currentDrive=(o,spec)=>{const x=scope.verifySource(spec);return held&&transport.valid()&&x.documentId===o.id&&x.version===o.version&&x.parentId===o.parentId;};
-  const witness=createV6WorkspaceNativeWitness(S,{...privateIO,held:()=>held,ownerOnly:privateIO.privateOwnerOnly,document:transport.document,privateDocument:transport.privateDocument,current:currentDrive,archiveCurrent:(source,spec)=>held&&transport.valid()&&source.id===pinned.documentId&&source.parentId===pinned.parentId&&scope.allowedDigest(source.contentSha256)&&scope.verifySource(spec).documentId===source.id,readDrive,nativeStorage:ns,evidenceStorage:es,transferStorage:ts}, {native:n,evidence:e,transfer:t});
+  const witness=createV6WorkspaceNativeWitness(S,{...privateIO,held:()=>held,ownerOnly:privateIO.privateOwnerOnly,document:transport.document,privateDocument:transport.privateDocument,current:currentDrive,archiveCurrent:(source,spec)=>held&&transport.valid()&&(!historyReview||historyReview.current())&&source.id===pinned.documentId&&source.parentId===pinned.parentId&&scope.allowedDigest(source.contentSha256)&&scope.verifySource(spec).documentId===source.id,readDrive,nativeStorage:ns,evidenceStorage:es,transferStorage:ts}, {native:n,evidence:e,transfer:t});
+  if(historyReview){
+   const h=historyReview,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},hash=x=>digest(C(x)),ns="v6_w4a_"+hash(["W4A_LITERAL_V1",b,sp,root,h.initial,h.baseCommit])+"_author",qn=ns.slice(0,-6)+"queue",A="v6_workspace_author_writer",Q="v6_workspace_decision_queue",denied=()=>{throw Error("WORKSPACE_W4_HISTORY_WRITE_DENIED");};
+   const readState=()=>({...h.readState(),author:ts.head(ns),queue:ts.head(qn)}),readOnlyStore=(name,scopeName)=>({digest,lock:fn=>{if(!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return fn();},head:k=>{if(k!==scopeName||!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return ts.head(name);},get:k=>{if(!h.current())throw Error("WORKSPACE_W4_HISTORY_SCOPE");return ts.get(k);},put:denied,setHead:denied});
+   const kind=historyMode==="ADMISSION"?"WHEEL_ADMISSION":"AUTHOR_HISTORY_"+historyMode,want=historyMode==="ADMISSION"?"W4A_HISTORY_ADMISSION_COMPONENT_RECHECKED":"W4A_HISTORY_PROVIDER_COMPONENT_RECHECKED";
+   return v6WorkspaceW4TerminalReview(S,{current:h.current,digest,readState},kind,x=>!!x.author&&!!x.queue,()=>{
+    const io={...h,binding:b,spec:sp,root,storage:ts,digest,allowedDigest:scope.allowedDigest},chain=v6WorkspaceW4AuthorHistory(S,io);
+    if(chain.status!=="W4A_HISTORY_CHAIN_RECHECKED"||!h.exact())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+    const rowKey=hash(["PATH",sp.path,null,null]),q=S.build(readOnlyStore(qn,Q),Q).loadKeys([rowKey]),last=chain.rows[2].row,qr=q?.state.rows[rowKey];
+    if(!q||q.state.binding!==chain.binding||q.state.policyPin!==chain.policyPin||!qr||C(qr.baseline)!==C(last.baselineCandidate)||C(qr.authorPromotion)!==C(last.promotion)||qr.scopeReviewRequired||qr.identityReviewRequired||qr.status!=="REPRESENTATION_EQUAL"||!chain.stable())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+    if(historyMode==="ADMISSION"){
+     if(chain.missingAdmissions.length||chain.missingActors.length)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
+     return {status:want,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false,manifestSha256:chain.manifestSha256,admissions:3,actorReceipts:2,gatePassed:false};
+    }
+    const index=["CREATE","D2G","G2D"].indexOf(historyMode),as=S.build(readOnlyStore(ns,A),A);
+    // Future complete history needs both original actor witnesses. Older
+    // already-promoted fixtures may not be repaired by inventing receipts.
+    if(index===0&&!chain.rows[1].actor||index>0&&!chain.rows[index].actor)return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
+    const verifyPreservation=(i,expected)=>{
+     if(!chain.stable()||!h.exact())return null;
+     const source=scope.texts.find(x=>digest(x)===i.drive.contentSha256),target=scope.texts.find(x=>x!==source&&x.endsWith("\n")===source?.endsWith("\n"));
+     if(typeof source!=="string"||typeof target!=="string")return null;
+     const native=witness.verifyArchivedLiteral(sp,i.drive,expected.nativeEvidenceSha256,live.encode(source),live.encode(target));
+     if(!native.verified||native.fresh()!==true)return null;
+     const versions=createV6WorkspacePrivateVersions(S,{...privateIO,held:()=>chain.stable()&&h.current()},t,{get:k=>{if(!chain.stable())throw Error("WORKSPACE_W4_HISTORY_SCOPE");const z=as.loadKeys([k]);return z?.state.receipts[k]||null;},put:denied});
+     const preservation=createV6WorkspaceAuthorPreservation(S,{current:()=>chain.stable()&&h.current(),digest,verifyArchivedNative:()=>native},versions).verifyPreserved(i);
+     return native.fresh()===true&&chain.stable()?{preservation,native}:null;
+    };
+    return v6WorkspaceW4HistoryProviderReview(S,{...io,git:transport.git,get:transport.gitWriter.get,digestBytes:transport.digestBytes,exactFinal:h.exact,verifyPreservation,observeFinal:()=>({d:readDrive(sp),g:readGit(sp)}),document:transport.document},chain,index);
+   },want);
+  }
   const preserve=createV6WorkspacePrivateVersions(S,{...privateIO,held:()=>held},t,j);
   const queue=createV6WorkspaceSyntheticQueue(S,{...ts,current:()=>held&&transport.valid()&&scope.privateFolder(t.journalFolderId),allowed:(spec,h)=>scope.allowedDigest(h),digestBytes:transport.digestBytes},b,sp);
   const engine=createV6WorkspaceProviderExchange(S,{admit:queue.admit,staged:true,reserveDispatch:i=>budget.reserve({fetch:i.direction==="G2D"?8:6,drive:35,blob:22},9000),verifyPreserved:preserve.verify,gitWriter:transport.gitWriter,docsWriter:{document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,digestText:transport.digestText,digestBytes:transport.digestBytes,currentDrive,checkIsolation:isolation},journal:j,readDrive,readGit,nativePreservationWitness:witness.verify,checkIsolation:isolation,digestBytes:transport.digestBytes,digestText:transport.digestText,preserveBoth:preserve.preserve},b);
