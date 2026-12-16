@@ -177,9 +177,9 @@ function remoteScope(g){
  if(!g||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","scriptId","deploymentId","versionNumber","codeSha256","fileSetSha256","allowed"].sort())||g.schema!==1||g.kind!=="WORKSPACE_OWNER_EXECUTABLE_V1"||g.ownerApproved!==true||!id(g.scriptId)||!id(g.deploymentId)||!Number.isSafeInteger(g.versionNumber)||g.versionNumber<1||!H(g.codeSha256)||!H(g.fileSetSha256)||!Array.isArray(g.allowed)||!g.allowed.length||g.allowed.length>Object.keys(REMOTE_OPS).length||new Set(g.allowed).size!==g.allowed.length||g.allowed.some(k=>!Object.hasOwn(REMOTE_OPS,k))||!H(seal)||seal!==digest(C(body)))throw Error("OBSERVER_REMOTE_SCOPE");
  return g;
 }
-async function remoteRead(url,token,fetcher,max,method="GET",body){
+async function remoteRead(url,token,fetcher,max,method="GET",body,timeoutMs=null){
  if(typeof token!=="string"||!token||/[\r\n]/.test(token))throw Error("OBSERVER_REMOTE_TOKEN");
- const r=await fetcher(url,{method,redirect:"error",headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},signal:AbortSignal.timeout(method==="POST"?380000:20000),...(body?{body:JSON.stringify(body)}:{})});
+ const r=await fetcher(url,{method,redirect:"error",headers:{Authorization:"Bearer "+token,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},signal:AbortSignal.timeout(timeoutMs===null?(method==="POST"?380000:20000):Math.max(1,Math.min(timeoutMs,120000))),...(body?{body:JSON.stringify(body)}:{})});
  if(r.status!==200)throw Error("OBSERVER_REMOTE_HTTP_"+r.status);
  const reader=r.body?.getReader();if(!reader)throw Error("OBSERVER_REMOTE_BODY");
  let n=0,parts=[];try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max)throw Error("OBSERVER_REMOTE_BODY_LIMIT");parts.push(Buffer.from(value));}}finally{await reader.cancel().catch(()=>{});}
@@ -461,7 +461,7 @@ async function observePrincipal(scope,io,sharedChallenge=null){
  if(!H(challenge))throw Error("OBSERVER_PRINCIPAL_CHALLENGE");
  const proof=await remotePreflight(g,{...io,current});
  const token=io.executionToken();if(!current())throw Error("OBSERVER_PRINCIPAL_REVOKED");
- const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerPrincipalProbe",parameters:[challenge],devMode:false});
+ const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerPrincipalProbe",parameters:[challenge],devMode:false},120000-(io.now()-start));
  const r=response?.response?.result;
  if(response?.done!==true||response.error||r?.status!=="WORKSPACE_OWNER_PRINCIPAL_COMPONENT"||r.releaseAuthorized!==false||r.gatePassed!==false||C(Object.keys(r).sort())!==C(["status","observation","releaseAuthorized","gatePassed"].sort()))throw Error("OBSERVER_PRINCIPAL_UNAVAILABLE");
  const x=r.observation,now=io.now();
@@ -530,7 +530,7 @@ async function observeW4Artifact(scope,kind,io){
  // One read-only call, no retries, no source or permission mutations.
  const token=io.executionToken();
  if(!current())throw Error("OBSERVER_W4_ARTIFACT_CHANGED");
- const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW4ArtifactProbe",parameters:[kind,challenge],devMode:false}),now=io.now();
+ const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerW4ArtifactProbe",parameters:[kind,challenge],devMode:false},120000-(io.now()-start)),now=io.now();
  if(response?.done!==true||response.error||!current())throw Error("OBSERVER_W4_ARTIFACT_RESPONSE");
  const observation=validateW4Artifact(scope,kind,challenge,response.response?.result,sent,now);
  const after=await remotePreflight(g,{...io,current}),end=io.now();
@@ -963,14 +963,15 @@ async function observeWriterRosterComponents(scope,registry,roster,io){
  const start=io.now(),{legacyScope,ids,expected}=validateWriterRosterComponents(scope,registry,roster,start);
  const pin=C([scope,registry,roster]),current=()=>io.current()===true&&C([scope,registry,roster])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const check=()=>{if(!current())throw Error("OBSERVER_ROSTER_REVOKED");},challenge=crypto.randomBytes(32).toString("hex"),principals=[],holds=[];
- check();
+ check();let uncertainExecution=false;
  for(const p of expected){
+  if(uncertainExecution){holds.push({writerId:registry.writerId,principalSha256:p,reason:"CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"});continue;}
   const e=scope.principalEntries.find(x=>x.scope.principalSha256===p);
   if(!e){holds.push({writerId:registry.writerId,principalSha256:p,reason:"CURRENT_PRINCIPAL_SCOPE_MISSING"});continue;}
   try{
    const readToken=()=>io.readToken(e.readSlot),executionToken=()=>io.executionToken(e.executionSlot),result=await observePrincipal(e.scope,{now:io.now,current,readToken,executionToken,fetch:io.scriptFetch},challenge);
    check();principals.push(result.observation);
-  }catch(_){check();holds.push({writerId:registry.writerId,principalSha256:p,reason:"CURRENT_PRINCIPAL_OBSERVATION_REQUIRED"});}
+  }catch(_){check();uncertainExecution=true;holds.push({writerId:registry.writerId,principalSha256:p,reason:"CURRENT_PRINCIPAL_OBSERVATION_REQUIRED"});}
  }
  const triggers=principals.flatMap(x=>x.triggers);
  const triggerMatch=principals.length===expected.length&&new Set(principals.map(x=>x.scriptPropertiesSha256)).size===1&&new Set(triggers.map(x=>x.id)).size===triggers.length&&(registry.triggerId===null?triggers.length===0:triggers.length===1&&triggers[0].id===registry.triggerId&&triggers[0].handler==="novelV6RuntimeTick"&&triggers[0].clock===true);
