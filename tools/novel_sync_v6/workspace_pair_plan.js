@@ -607,6 +607,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  const layout=grant?.layout,files=grant?.fixtures,run=b?.ref?.match(/^validation\/novel-v6-workspace-([a-z0-9-]{1,60})$/)?.[1],root=io.root;
  if(!io.current()||!run||b.mode!=="ISOLATED_VALIDATION_ONLY"||b.productionTarget!==false||b.repository!=="Secileya/Novel"||!H(b.fixtureSeal)||C(grant.binding)!==C(b)||grant.ownerApproved!==true||grant.schema!==2||!Array.isArray(layout)||layout.length!==3||!Array.isArray(files)||files.length!==1||hash({layout,fixtures:files})!==b.fixtureSeal||layout[0].id!==b.rootId||layout.some((x,i)=>x.name!==["V6_WORKSPACE_FIXTURE_"+run,"小說","測試"][i])||sp.path!=="小說/測試/V6-fixture-"+run+".txt"||sp.profile!=="DOC_TEXT_V1"||files[0].path!==sp.path||files[0].profile!==sp.profile||files[0].name!==sp.path.split("/").pop().slice(0,-4)||!id(root)||new Set([root,...layout.map(x=>x.id),files[0].documentId]).size!==5)return out("W4_LITERAL_PAIR_SCOPE_REQUIRED");
  if(lane!==null&&(!["METADATA","DISCOVERY","READING","EXCEPTION"].includes(lane)||!run.startsWith("w4a-")))return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
+ const reviewOnly=io.reviewOnly===true,reviewEvidence=[];
  const file=files[0],all=[...layout,{id:file.documentId,name:file.name}],guard=()=>io.current()&&io.verify(sp).documentId===file.documentId;
  function captureDrive(){
   if(!guard())throw Error("W4_LITERAL_PAIR_FENCE");
@@ -635,6 +636,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
   if(old&&old.state.fixtureSeal!==b.fixtureSeal)throw Error("W4_LITERAL_READ_LANE_SCOPE");
   if(previous!==undefined&&C(previous)!==C(row))throw Error("W4_LITERAL_READ_LANE_PRIOR_CHANGED");
   if(!validate())return false;
+  if(reviewOnly){if(!old||previous===undefined)return false;const again=store.loadKeys([key]);if(!again||C(again.ptr)!==C(old.ptr)||C(again.state.rows[key])!==C(row)||!validate())return false;reviewEvidence.push(hash([kind,key,old.ptr,row]));return true;}
   if(!old)store.transaction(null,()=>({schema:1,scope,revision:0,fixtureSeal:b.fixtureSeal,rows:{[key]:row},receipts:{}}));
   else if(previous===undefined)store.transactionKeys(old.state.revision,[key],state=>{if(state.fixtureSeal!==b.fixtureSeal)throw Error("W4_LITERAL_READ_LANE_SCOPE");return {...state,revision:state.revision+1,rows:{...state.rows,[key]:row}};});
   const saved=store.loadKeys([key]);
@@ -644,7 +646,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  if(lane==="METADATA"){
   const rows=captureDrive(),row=metadataRow(rows),key=hash(["METADATA",b.fixtureSeal,rows]);
   if(!append(lane,key,row,()=>C(captureDrive())===C(rows)))return out("W4_LITERAL_METADATA_CHANGED_REVIEW");
-  return out("W4_LITERAL_METADATA_WITNESS_VERIFIED",{driveRows:4,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+  return out("W4_LITERAL_METADATA_WITNESS_VERIFIED",{driveRows:4,fullInventoryVerified:false,unifiedProductionTransportVerified:false,...(reviewOnly?{artifactSha256:hash(reviewEvidence)}:{})});
  }
  function capture(){
   const rows=captureDrive();
@@ -667,7 +669,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
  const proof={schema:1,scope:"W4_LITERAL_SUBTREE",fixtureSeal:b.fixtureSeal,inputSha256:hash(input),planSha256:hash(plan),gitCommit:input.commit,gitRoot:input.rootTree,gitSubtree:input.subtree,driveRows:4,gitEntries:input.entries.length,kind:rows[0].kind,fullInventoryVerified:false},receipt={...proof,seal:hash(proof)};
  if(lane==="DISCOVERY"){
   if(!append(lane,hash(["DISCOVERY",b.fixtureSeal,input]),{input,plan,receipt},()=>C(capture())===C(input)))return out("W4_LITERAL_DISCOVERY_CHANGED_REVIEW");
-  return out("W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+  return out("W4_LITERAL_DISCOVERY_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false,...(reviewOnly?{artifactSha256:hash(reviewEvidence)}:{})});
  }
  if(["READING","EXCEPTION"].includes(lane)){
   const dk=hash(["DISCOVERY",b.fixtureSeal,input]),prior=laneStore("DISCOVERY").store.loadKeys([dk]);
@@ -692,7 +694,7 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
    // Git path or a writable source association. No claim of browser/cloud.
    const body={schema:1,fixtureSeal:b.fixtureSeal,discoverySeal:receipt.seal,source,revision:R.REV,authority:"DERIVED_ONLY",entry:edition.entry,entrySha256:io.digestBytes(io.encode(edition.entry.markdown)),renderVerified:false,publicationAuthorized:false};
    if(!append(lane,hash(["READING",b.fixtureSeal,input,R.REV]),{...body,seal:hash(body)},current))return out("W4_LITERAL_READING_CHANGED_REVIEW");
-   return out("W4_LITERAL_READING_WITNESS_VERIFIED",{sourceBytes:source.bytes,derivativeBytes:io.encode(edition.entry.markdown).length,authority:"DERIVED_ONLY",renderVerified:false,unifiedProductionTransportVerified:false});
+   return out("W4_LITERAL_READING_WITNESS_VERIFIED",{sourceBytes:source.bytes,derivativeBytes:io.encode(edition.entry.markdown).length,authority:"DERIVED_ONLY",renderVerified:false,unifiedProductionTransportVerified:false,...(reviewOnly?{artifactSha256:hash(reviewEvidence)}:{})});
   }
   const d=rows[0].drive,ctx={pin:hash(["W4A_EXCEPTION",b.fixtureSeal,input]),groups:[],directFresh:true,direct:{[d.id]:d}};
   // Reuse the real classifier on only the four owner-sealed metadata rows.
@@ -701,13 +703,15 @@ function v6WorkspaceLiteralPairEvidence(S,io,b,grant,sp,lane=null){
   if(dispositions.length!==4||dispositions.filter(x=>x.disposition==="FOLDER_METADATA").length!==3||dispositions.filter(x=>x.disposition==="DIRECT_PAIR_METADATA_HINT").length!==1||dispositions.some(x=>x.publicationAuthorized||x.contentReadAuthorized||x.deletionAuthorized))return out("W4_LITERAL_EXCEPTION_CLASSIFICATION_REVIEW");
   const body={schema:1,scope:"W4A_LITERAL_SUBTREE_ONLY",fixtureSeal:b.fixtureSeal,discoverySeal:receipt.seal,rows:dispositions,fullInventoryVerified:false,sourceWrites:0};
   if(!append(lane,hash(["EXCEPTION",b.fixtureSeal,input]),{...body,seal:hash(body)},current))return out("W4_LITERAL_EXCEPTION_CHANGED_REVIEW");
-  return out("W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",{classified:4,fullInventoryVerified:false,sourceWrites:0,unifiedProductionTransportVerified:false});
+  return out("W4_LITERAL_EXCEPTION_WITNESS_VERIFIED",{classified:4,fullInventoryVerified:false,sourceWrites:0,unifiedProductionTransportVerified:false,...(reviewOnly?{artifactSha256:hash(reviewEvidence)}:{})});
  }
  const scope="v6_w4_literal_pair",key=hash(["W4_LITERAL_PAIR",b.fixtureSeal]),ns=scope+"_"+key,st=io.storage,gate=()=>{if(!io.current())throw Error("W4_LITERAL_PAIR_FENCE");},scoped={digest:io.digest,lock:fn=>{gate();return st.lock(fn);},head:k=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.head(ns);},setHead:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();st.setHead(ns,v);},put:(k,v)=>{if(k!==scope)throw Error("W4_LITERAL_PAIR_NAMESPACE");gate();return st.put(ns,v);},get:k=>{gate();return st.get(k);}},store=S.build(scoped,scope),old=store.loadKeys([key]),row={input,plan,receipt};
  if(old&&C(old.state.rows[key])!==C(row))return out("W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW");
+ if(!old&&reviewOnly)return out("W4_LITERAL_PAIR_PRIOR_REQUIRED");
  if(!old)store.transaction(null,()=>({schema:1,scope,revision:0,binding:plan.binding,policyPin:plan.policyPin,rows:{[key]:row},receipts:{}}));
  const saved=store.loadKeys([key]);if(C(saved?.state.rows[key])!==C(row)||!guard()||io.head()!==input.commit)throw Error("W4_LITERAL_PAIR_READBACK");
- return out("W4_LITERAL_PAIR_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false});
+ if(reviewOnly&&C(saved.ptr)!==C(old.ptr))return out("W4_LITERAL_PAIR_PRIOR_CHANGED_REVIEW");
+ return out("W4_LITERAL_PAIR_WITNESS_VERIFIED",{paired:1,driveRows:4,gitEntries:proof.gitEntries,fullInventoryVerified:false,unifiedProductionTransportVerified:false,...(reviewOnly?{artifactSha256:hash([key,saved.ptr,row])}:{})});
 }
 
 function testV6WorkspaceLiteralPairEvidence(S){
