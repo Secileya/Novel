@@ -1,11 +1,15 @@
 name: V6 isolated offline regression
 on:
+  workflow_dispatch:
   push:
     branches:
       - development/novel-sync-v6
     paths:
       - 'tools/novel_sync_v5/**'
       - 'tools/novel_sync_v6/**'
+      # Handoff-only bookkeeping must not supersede a queued source run.
+      - '!tools/novel_sync_v6/HANDOFF_CURRENT.md'
+      - '!tools/novel_sync_v6/release_blockers_20261213.json'
       - '.github/workflows/novel-sync-v6-offline.yml'
 permissions:
   contents: read
@@ -71,6 +75,23 @@ jobs:
           path: production-source
           fetch-depth: 0
           persist-credentials: false
+      - name: Pin current production tree after the existing family index publisher catches up
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            tree="$(git -C production-source rev-parse 'HEAD:小說/家庭總檔')"
+            indexed="$(python3 -c 'import json; print(json.load(open("production-source/tools/google_drive_mirror/family-source-index.json"))["sourceTreeSha"])')"
+            if [ "$tree" = "$indexed" ]; then
+              echo "Pinned production snapshot: $(git -C production-source rev-parse HEAD)"
+              exit 0
+            fi
+            if [ "$attempt" -eq 6 ]; then
+              echo "INDEX_TREE_STALE: current production publisher has not caught up"
+              exit 1
+            fi
+            sleep 10
+            git -C production-source fetch --no-tags origin refs/heads/main
+            git -C production-source checkout --detach FETCH_HEAD
+          done
       - name: Compare all required release source files with pinned main (read only)
         run: node tools/novel_sync_v6/audit_main_publication.cjs production-source
       - name: Audit actual changed text since last deep migration baseline (read only)
