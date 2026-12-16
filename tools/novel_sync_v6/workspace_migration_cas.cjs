@@ -590,7 +590,7 @@ async function testLocalMigrationCAS(repo,report){
     const obj={schema:1,kind:"WORKSPACE_RELEASE_GATE_RECEIPT_V1",gate,...receiptIdentity,observationSha256:D(gate),artifacts:[{kind:"PROVIDER_RECEIPT",sha256:D(gate+"artifact")}]},bits=Buffer.from(JSON.stringify(obj)),sha256=D(bits),objectId="receipt"+receiptFiles.size;
     gateEntries[gate]={objectId,version:"1",sha256,bytes:bits.length};receiptFiles.set(objectId,{bits,meta:{id:objectId,name:"V6_RELEASE_"+gate+"_"+sha256,mimeType:"application/json",version:"1",size:String(bits.length),parents:["receiptFolder"],capabilities:{canDownload:true},appProperties:{novelV6Writer:registry.writerId,novelV6ReleaseReceipt:sha256},...bo}});
    }
-   const phaseIndex=seal({schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:"receiptFolder",...receiptIdentity,entries:gateEntries}),phaseBody={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1",ownerApproved:true,reviewScopeSeal:reviewScope.seal,reviewResultSeal:completeReview.seal,phase:"PRODUCTION_READING",operationSeal:ck,privateRootId:"isolated",receiptFolderId:"receiptFolder",journalFolderId:"journalFolder",policyPin:hash,scopeSeal:pin,index:phaseIndex},phaseScope=seal(phaseBody);
+   const phaseIndex=seal({schema:1,mode:"WORKSPACE_RELEASE_RECEIPT_INDEX_V1",ownerApproved:true,folderId:"receiptFolder",...receiptIdentity,entries:gateEntries}),phaseBody={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1",ownerApproved:true,reviewScopeSeal:reviewScope.seal,reviewResultSeal:completeReview.seal,phase:"PRODUCTION_READING",operationSeal:ck,privateRootId:"driveRoot",receiptFolderId:"receiptFolder",journalFolderId:"journalFolder",policyPin:hash,scopeSeal:pin,index:phaseIndex},phaseScope=seal(phaseBody);
    let phaseMode="",phasePosts=0,phaseGets=0,phaseMeta=new Map(),phaseSaved=[],phaseRaw=JSON.stringify(phaseIndex);
    const phaseIO={...reviewIO,reviewResult:completeReview,reviewRows:completeReviewRows,record:(n,v)=>phaseSaved.push([n,v]),scriptFetch:async(u,o)=>{
     if(o.method!=="POST")return reviewIO.scriptFetch(u,o);
@@ -602,18 +602,18 @@ async function testLocalMigrationCAS(repo,report){
    },driveFetch:async(u,o)=>{
     phaseGets++;const url=new URL(u),[, , , ,k,sub]=url.pathname.split("/"),resp=x=>new Response(JSON.stringify(x),{status:200});
     if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer fixture-private")throw Error("phase Drive");
-    const row=receiptFiles.get(k);if(sub==="permissions")return resp({permissions:[{id:"owner",type:"user",role:"owner"}],...(phaseMode==="acl"&&row?{nextPageToken:"unknown"}:{})});
+    const row=receiptFiles.get(k);if(sub==="permissions")return resp({permissions:[{id:"owner",type:"user",role:"owner"}],...((phaseMode==="acl"&&row||phaseMode==="journal-acl"&&k==="journalFolder")?{nextPageToken:"unknown"}:{})});
     if(k==="root")return resp({id:"driveRoot",name:"root",mimeType:bf,version:"1",...bo});
     if(k==="isolated")return resp({id:k,name:k,mimeType:bf,version:"1",parents:["driveRoot"],...bo});
-    if(k==="receiptFolder"||k==="journalFolder")return resp({id:k,name:k,mimeType:bf,version:"1",parents:["isolated"],...bo});
+    if(k==="receiptFolder"||k==="journalFolder"){phaseMeta.set(k,(phaseMeta.get(k)||0)+1);return resp({id:k,name:k,mimeType:bf,version:k==="journalFolder"&&phaseMode==="journal-drift"&&phaseMeta.get(k)>1?"2":"1",parents:[phaseMode==="journal-parent"&&k==="journalFolder"?"foreign":"driveRoot"],...bo});}
     if(!row)throw Error("unexpected object");
     if(url.searchParams.get("alt")==="media")return new Response(phaseMode==="bytes"?Buffer.alloc(row.bits.length):row.bits,{status:200});
     phaseMeta.set(k,(phaseMeta.get(k)||0)+1);
     return resp({...row.meta,...(phaseMode==="late-version"&&phaseMeta.get(k)>2?{version:"2"}:{}),...(phaseMode==="tag"?{appProperties:{}}:{})});
    }};
    const phaseRead=(s=phaseScope)=>{phasePosts=phaseGets=0;phaseMeta=new Map();phaseSaved=[];return observePhaseReceiptComponents(s,reviewScope,phaseIO);};
-   let pr=await phaseRead();aok("actual configured index and private predecessor bytes read twice with real shared GAS checks; never a gate pass",phasePosts===2&&pr.indexStable&&pr.receiptBytesVerified&&pr.receiptComponents.length===2&&pr.records.length===4&&pr.gatePassed===false&&pr.independentGateInspectionVerified===false&&pr.phaseAuthorityVerified===false&&rhead()===before);
-   for(const m of ["bytes","acl","tag","late-version","index-drift"]){phaseMode=m;pr=await phaseRead();aok("phase receipt review holds "+m,pr.receiptBytesVerified===false&&pr.gatePassed===false&&pr.holds.length>3);}
+   let pr=await phaseRead();aok("actual configured index and private predecessor bytes read twice with real shared GAS checks; never a gate pass",phasePosts===2&&pr.indexStable&&pr.receiptBytesVerified&&pr.receiptComponents.length===2&&pr.records.length===6&&pr.privateFolderBindingVerified&&pr.gatePassed===false&&pr.independentGateInspectionVerified===false&&pr.phaseAuthorityVerified===false&&rhead()===before);
+   for(const m of ["bytes","acl","tag","late-version","index-drift","journal-acl","journal-parent","journal-drift"]){phaseMode=m;pr=await phaseRead();aok("phase receipt review holds "+m,pr.receiptBytesVerified===false&&pr.gatePassed===false&&pr.holds.length>3);}
    phaseMode="index-mismatch";pr=await phaseRead();aok("configured index mismatch blocks all Drive receipt downloads",phaseGets===0&&phasePosts===2&&!pr.indexStable&&!pr.receiptBytesVerified);
    phaseMode="";phaseRaw=null;pr=await phaseRead(seal({...phaseBody,index:null}));aok("actual missing index explicit, no Drive requests or authority",phasePosts===2&&phaseGets===0&&pr.indexStable&&!pr.indexPresent&&!pr.receiptBytesVerified&&pr.holds.includes("REQUIRED_GATE_RECEIPTS_ABSENT"));phaseRaw=JSON.stringify(phaseIndex);
    const {seal:ignoreIndex,...indexBody}=phaseIndex,limited=seal({...indexBody,entries:{W4_ISOLATED_CLOUD:gateEntries.W4_ISOLATED_CLOUD}});
