@@ -117,19 +117,20 @@ function novelV6WorkspaceFixtureDriveIO_(budget,props,grantRaw,cfgRaw,binding,re
 // ScriptLocks: all journals run under the one actual outer lock. No scheduling.
 function novelV6WorkspaceFixtureStep(path){return novelV6WorkspaceFixtureRun_(path,false);}
 function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
+ const reviewOnly=acceptance==="W4_LITERAL_TERMINAL"||acceptance==="W4_QUEUE_TERMINAL"||acceptance==="W4_PREVIEW_TERMINAL";
  const props=PropertiesService.getScriptProperties(),read=k=>JSON.parse(props.getProperty(k)||"null"),writer=ScriptApp.getScriptId(),S=NovelV5Store,C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digest,writer,recovery),raw=props.getProperty(ctx.keys.grant),g=JSON.parse(raw||"null"),cfg=ctx.cfg;
  const out=(status,extra={})=>({status,overall:"PARTIAL",productionWritesAuthorized:false,activated:false,...extra});
  if(!g||g.schema!==2||g.ownerApproved!==true||!g.binding||!props.getProperty(ctx.keys.evidence)||!cfg||cfg.writerId!==writer||cfg.enabled!==false||cfg.isolated!==true||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_FIXTURE_OWNER_SETUP_REQUIRED");
  const b=g.binding,lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_FIXTURE_BUSY");
  let held=true;
- const retry=ctx.keys.retry,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>props.setProperty(retry,String(t)),{ms:110000,fetch:260,drive:260,blob:120});
+ const retry=ctx.keys.retry,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),t=>{if(!reviewOnly)props.setProperty(retry,String(t));},{ms:110000,fetch:260,drive:260,blob:120});
  const started=Date.now();
  novelV5ActiveBudget_=budget;
  try{
   let finalReview=null,reviewRecheck=null;
   function executeFixture(wheelLane,leaseCurrent,wheelMeter){
   const acceptanceKey=ctx.keys.acceptance;
-  if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&acceptance!=="UNIFIED_W4_PAIR"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
+  if(!reviewOnly&&acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW"&&acceptance!=="UNIFIED_W4_PAIR"&&props.getProperty(acceptanceKey))return out("WORKSPACE_ACCEPTANCE_OWNS_FIXTURE");
   const transport=novelV6WorkspaceProviderTransport_(b,budget,recovery),scope=transport.fixtureScope,live=transport.fixtureDrive;
   const sp=scope.spec(path===undefined?g.fixtures.length===1?g.fixtures[0].path:g.activePath:path);
   if(!transport.valid())return out("WORKSPACE_FIXTURE_BOOTSTRAP_SEAL_REQUIRED");
@@ -141,7 +142,7 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    reviewRecheck=()=>finalReview.current()&&held&&transport.valid()&&leaseCurrent()&&exact(scope.verifySource(sp))&&transport.git.head()===git.commit;
    if(!exact(pinned)||!reviewRecheck())return out("W4_LITERAL_WHEEL_FINAL_SOURCE_REVIEW");
   }
-  const storage=id=>({...novelV5PrivateIO_(id,writer),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
+  const storage=id=>({...(reviewOnly?v6WorkspaceW4ReadOnlyIO(novelV5PrivateIO_(id,writer)):novelV5PrivateIO_(id,writer)),lock:fn=>{if(!held||!transport.valid()||!scope.privateFolder(id))throw Error("WORKSPACE_FIXTURE_STORAGE_LOCK");return fn();}});
   if(["METADATA","DISCOVERY","READING","EXCEPTION","FOLDER"].includes(wheelLane)){
    if(recovery!=="AUTHOR"||!["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES","UNIFIED_W4_WHEEL_REVIEW"].includes(acceptance)||cfg.scheduleApproved!==false||typeof leaseCurrent!=="function"||!leaseCurrent())return out("W4_LITERAL_READ_LANE_SCOPE_REQUIRED");
    const current=()=>held&&leaseCurrent()&&transport.valid();
@@ -187,11 +188,16 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
    const progressKey=ctx.keys.state+"_AUTHOR_UPDATES",actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,observe:()=>({...authorIO.observe(),row:null}),valid:current,reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
    return runV6WorkspaceIsolatedAuthorUpdates(S,{...authorIO,actor,readProgress:()=>read(progressKey),writeProgress:x=>{if(finalReview)throw Error("W4_LITERAL_WHEEL_FINAL_PROGRESS_IMMUTABLE");const raw=JSON.stringify(x);if(!current()||live.encode(raw).length>8500)throw Error("WORKSPACE_FIXTURE_AUTHOR_PROGRESS_LIMIT");props.setProperty(progressKey,raw);}});
   }
-  if(acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
+  if(!reviewOnly&&acceptance!==true&&acceptance!=="UNIFIED_W4_REVIEW")return {...runOne(),elapsedMs:Date.now()-started};
   const witnessKey=ctx.keys.witness,root={myDriveId:t.rootId,workspaceId:g.layout[0].id,writeRootId:g.layout[1].id},witnessPin=transport.digestText(C(["UNIFIED_LITERAL_QUEUE_V1",b,sp,root,pinned.documentId,pinned.parentId])),witnessRead=()=>read(witnessKey),witnessCurrent=()=>held&&transport.valid()&&cfg.scheduleApproved===false&&scope.privateFolder(t.journalFolderId);
   // Existing bootstrap alone supplies the fixed source identity. The
   // witness has no production adapter, no grant, no caller arguments.
   const meter=createV6UnifiedTelemetry(()=>Date.now(),()=>budget.counts()),witnessIO={binding:b,spec:sp,root,documentId:pinned.documentId,parentId:pinned.parentId,pin:witnessPin,rowKey:transport.digestText(C(["PATH",sp.path,null,null])),digest:transport.digestText,digestBytes:transport.digestBytes,allowedDigest:scope.allowedDigest,current:()=>held&&transport.valid()&&cfg.scheduleApproved===false,storage:ts,read:witnessRead,save:x=>{if(!witnessCurrent())throw Error("WORKSPACE_UNIFIED_LITERAL_FENCE");const raw=JSON.stringify(x);if(live.encode(raw).length>8500)throw Error("WORKSPACE_UNIFIED_LITERAL_RECEIPT_LIMIT");props.setProperty(witnessKey,raw);},now:()=>Date.now(),meter,observePreview:()=>({d:readDrive(sp),g:readGit(sp)}),gitRoot:commit=>{const x=transport.gitWriter.get("/git/commits/"+commit);return x?.sha===commit&&transport.git.head()===commit?x.tree?.sha:null;},recheck:o=>{const m=scope.verify(sp);return m.documentId===o.d.id&&m.version===o.d.version&&m.parentId===o.d.parentId&&transport.git.head()===o.g.commit;}};
+  if(acceptance==="W4_QUEUE_TERMINAL"||acceptance==="W4_PREVIEW_TERMINAL"){
+   const kind=acceptance==="W4_QUEUE_TERMINAL"?"UNIFIED_LITERAL_QUEUE":"UNIFIED_LITERAL_PREVIEW",prior=read(acceptanceKey);
+   if(prior?.stage!==12||prior.pending!==null||!witnessCurrent())return out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");
+   return {...v6WorkspaceW4TerminalReview(S,{...witnessIO,readState:()=>({acceptance:read(acceptanceKey),witness:witnessRead()})},kind,x=>x?.witness?.receipts?.length===8,()=>{const r=v6WorkspaceLiteralWitnessSummary(S,witnessIO);return r.completed===8&&(kind==="UNIFIED_LITERAL_QUEUE"||r.previewCompleted===5)?r:out("WORKSPACE_W4_ARTIFACT_INCOMPLETE");},"WORKSPACE_UNIFIED_LITERAL_QUEUE_WITNESSES_VERIFIED"),logicalCalls:budget.counts()};
+  }
   if(acceptance==="UNIFIED_W4_REVIEW"){
    const prior=read(acceptanceKey);
    if(prior?.stage!==12||prior.pending||!witnessCurrent())return out("WORKSPACE_UNIFIED_LITERAL_LEGACY_NOT_FINISHED");
@@ -200,7 +206,8 @@ function novelV6WorkspaceFixtureRun_(path,acceptance,recovery=false){
   const observed=()=>meter.measure("OTHER",observe);
   const initial=read(ctx.keys.evidence),boot=read(ctx.keys.state);
   const actor=createV6WorkspaceAcceptanceActor({spec:sp,binding:b,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,gitWriter:transport.gitWriter,document:transport.document,batchUpdate:transport.batchUpdate,prepareBatchUpdate:transport.prepareBatchUpdate,observe,valid:()=>held&&transport.valid(),reserve:side=>budget.reserve({fetch:side==="GIT"?30:12,drive:30,blob:0},5000)});
-  const result=createV6WorkspaceAcceptance({spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe:observed,queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,witnessIO,stage,o),valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))}).step();
+  const acceptanceIO={spec:sp,binding:b,documentId:pinned.documentId,initial:initial.created[0],baseCommit:boot.base,digestText:transport.digestText,digestBytes:transport.digestBytes,encode:live.encode,observe:observed,queueWitness:(stage,o)=>v6WorkspaceLiteralQueueWitness(S,witnessIO,stage,o),valid:()=>held&&transport.valid(),readState:()=>read(acceptanceKey),writeState:s=>props.setProperty(acceptanceKey,JSON.stringify(s)),run:runOne,actor,receipt:r=>j.lock(()=>j.readReceipt(r)),verifyConflict:(k,d,g)=>j.lock(()=>preserve.verify(k,d,g))};
+  const result=acceptance==="W4_LITERAL_TERMINAL"?v6WorkspaceW4TerminalReview(S,acceptanceIO,"LITERAL",s=>s?.stage===12&&s.pending===null,z=>createV6WorkspaceAcceptance(z).review(),"WORKSPACE_ACCEPTANCE_LITERAL_SCENARIO_VERIFIED"):createV6WorkspaceAcceptance(acceptanceIO).step();
   return {...result,logicalCalls:budget.counts(),elapsedMs:Date.now()-started,isolatedPhaseTelemetry:meter.snapshot()};
   }
   if(!["UNIFIED_W4_AUTHOR","UNIFIED_W4_AUTHOR_UPDATES","UNIFIED_W4_WHEEL_REVIEW"].includes(acceptance))return executeFixture();
