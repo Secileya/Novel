@@ -3,6 +3,17 @@
  * No legacy route refresh, writer, trigger, publication or automatic grant.
  */
 function v6WorkspaceCoordinatorNeedsInventory(r){return ["V6_CLAIM_SNAPSHOT_CHANGED","V6_CLAIM_LEDGER_MISSING","V6_CLAIM_FRESHNESS_INPUT","V6_CLAIM_INVENTORY_ADVANCED","V6_CLAIM_CHANGES_DEFERRED","V6_CLAIM_CHANGES_UNVERIFIED","V6_CLAIM_CHANGE_CURSOR","V6_CLAIM_CHANGE_TERMINAL"].includes(r?.reason);}
+// A missing/stale pair can be returned by the common queue provider BEFORE
+// any stage-specific child runs. Recover it identically at every queue-backed
+// stage, but never turn permission, root, or policy review into a retry loop.
+function v6WorkspaceQueueNeedsPairRefresh(r){
+ return ["WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED","WORKSPACE_QUEUE_CATALOG_STALE","WORKSPACE_QUEUE_SCOPE_CHANGED"].includes(r?.status)||r?.status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r);
+}
+function v6WorkspaceAdmissionRecoveryStage(r){
+ if(v6WorkspaceQueueNeedsPairRefresh(r))return "USER";
+ if(r?.status==="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED")return "QUEUE";
+ return null;
+}
 function v6WorkspaceCoordinatorTransition(s,r,independentMaintenance=false){
  const stage=s.stage,status=r?.status,stay={stage,sharedPhase:s.sharedPhase,folderReturn:s.folderReturn||"USER"},go=stage=>({stage,sharedPhase:"DRAIN",folderReturn:"USER"});
  if(typeof status!=="string"||!/^[A-Z][A-Z0-9_]{0,99}$/.test(status))throw Error("WORKSPACE_COORDINATOR_RESULT");
@@ -25,29 +36,25 @@ function v6WorkspaceCoordinatorTransition(s,r,independentMaintenance=false){
   if(["WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_COMPLETE","WORKSPACE_EXCEPTION_CENSUS_SNAPSHOT_PARTIAL"].includes(status))return r.directPairMetadataCurrent===true?go("QUEUE"):go("USER");
   if(status==="WORKSPACE_EXCEPTION_PIN_CHANGED")return go("USER");
  }
+ if(["QUEUE","IDENTITY","FOLDER","FOLDER_PROBE","DISPATCH_PREVIEW"].includes(stage)&&v6WorkspaceQueueNeedsPairRefresh(r))return go("USER");
  if(stage==="QUEUE"){
   if(status==="WORKSPACE_QUEUE_RECONCILED")return {...go("FOLDER"),folderReturn:"QUEUE"};
   if(status==="WORKSPACE_QUEUE_IDLE")return go("IDENTITY");
-  if(["WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_QUEUE_CATALOG_STALE","WORKSPACE_QUEUE_SCOPE_CHANGED","WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED"].includes(status))return go("USER");
-  if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
  }
  if(stage==="IDENTITY"){
   if(status==="WORKSPACE_IDENTITY_IDLE")return go("FOLDER");
-  if(["WORKSPACE_IDENTITY_QUEUE_REFRESH_REQUIRED","WORKSPACE_IDENTITY_PIN_CHANGED","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"].includes(status))return go("USER");
-  if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
+  if(["WORKSPACE_IDENTITY_QUEUE_REFRESH_REQUIRED","WORKSPACE_IDENTITY_PIN_CHANGED"].includes(status))return go("USER");
  }
  if(stage==="FOLDER"){
   if(["WORKSPACE_FOLDER_PREVIEW_SAVED","WORKSPACE_FOLDER_PREVIEW_CURRENT"].includes(status))return go(s.folderReturn==="QUEUE"?"QUEUE":"FOLDER_PROBE");
-  if(["WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED","WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
+  if(["WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
  }
  if(stage==="FOLDER_PROBE"){
   if(["WORKSPACE_FOLDER_WRITER_ABSENCE_PREVIEW_SAVED","WORKSPACE_FOLDER_WRITER_COLLISION_REVIEW","WORKSPACE_FOLDER_WRITER_IDLE","WORKSPACE_FOLDER_WRITER_SCOPE_REBASED"].includes(status))return go("DISPATCH_PREVIEW");
-  if(["WORKSPACE_FOLDER_WRITER_QUEUE_REFRESH_REQUIRED","WORKSPACE_FOLDER_WRITER_PARENT_CHANGED_REVIEW","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"].includes(status))return go("USER");
-  if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
+  if(["WORKSPACE_FOLDER_WRITER_QUEUE_REFRESH_REQUIRED","WORKSPACE_FOLDER_WRITER_PARENT_CHANGED_REVIEW"].includes(status))return go("USER");
  }
  if(stage==="DISPATCH_PREVIEW"){
-  if(["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE","WORKSPACE_DISPATCH_PREVIEW_SCOPE_REBASED","WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED","WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"].includes(status))return go("USER");
-  if(status==="WORKSPACE_QUEUE_REVIEW_REQUIRED"&&v6WorkspaceCoordinatorNeedsInventory(r))return go("USER");
+  if(["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE","WORKSPACE_DISPATCH_PREVIEW_SCOPE_REBASED","WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
  }
  return stay;
 }
@@ -68,6 +75,13 @@ function runV6WorkspaceCoordinator(io){
   // Existing child journals remain untouched when a prior cursor is parked
   // in a stage now serviced by the independent maintenance wheel.
   if(io.independentMaintenance===true&&["SHARED","VISIBLE","EXCEPTION"].includes(s.stage))s={...s,stage:"PAIR",sharedPhase:"DRAIN",folderReturn:"USER"};
+  // Only a live admission response can request recovery. Preserve USER/PAIR
+  // progress, existing cooldown and lease, and all immutable child journals.
+  // A current pair with a stale queue can resume directly at QUEUE.
+  if(io.independentMaintenance===true){
+   const recover=io.admissionRecoveryStage;
+   if((recover==="USER"&&!["USER","PAIR"].includes(s.stage))||(recover==="QUEUE"&&["IDENTITY","FOLDER","FOLDER_PROBE","DISPATCH_PREVIEW"].includes(s.stage)))s={...s,stage:recover,sharedPhase:"DRAIN",folderReturn:"USER"};
+  }
   const n={...s,revision:s.revision+1,retryAt:0,lease:{id:nonce,until:now+600000}};
   io.write(n);return {claim:n};
  });
@@ -165,6 +179,43 @@ function testV6WorkspaceCoordinator(){
  ok("unified direct census advances to pair independently of shared and visible backlog",f.run().nextStage==="PAIR"&&f.run().nextStage==="QUEUE");
  ok("unified queue can progress without a completed exception generation",f.run({status:"WORKSPACE_QUEUE_OBSERVED"}).nextStage==="QUEUE"&&f.events.join(",")==="USER,PAIR,QUEUE");
  for(const stage of ["SHARED","VISIBLE","EXCEPTION"]){f=fixture();f.run();f.state.stage=stage;f.io.independentMaintenance=true;ok("existing unified "+stage+" cursor resumes at direct pair",f.run().stage==="PAIR"&&f.state.stage==="QUEUE");}
+ // The same queue provider can return a stale or missing catalog before
+ // IDENTITY/FOLDER/DISPATCH child execution. Every dependent stage recovers.
+ for(const stage of ["QUEUE","IDENTITY","FOLDER","FOLDER_PROBE","DISPATCH_PREVIEW"]){
+  for(const r of [{status:"WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED"},{status:"WORKSPACE_QUEUE_CATALOG_STALE"},{status:"WORKSPACE_QUEUE_SCOPE_CHANGED"},{status:"WORKSPACE_QUEUE_REVIEW_REQUIRED",reason:"V6_CLAIM_INVENTORY_ADVANCED"}]){
+   f=fixture();f.io.independentMaintenance=true;f.run();f.state.stage=stage;
+   ok(stage+" recovers "+(r.reason||r.status),f.run(r).nextStage==="USER");
+  }
+  f=fixture();f.io.independentMaintenance=true;f.run();f.state.stage=stage;
+  ok(stage+" still holds runtime scope mismatch",f.run({status:"WORKSPACE_QUEUE_RUNTIME_SCOPE_CHANGED"}).nextStage===stage);
+ }
+ // Exercise the actual admission entry helper + bounded batch + durable
+ // coordinator together (not three unrelated simulated return values).
+ function admission(f,first){
+  let hint=null;
+  return runV6UnifiedAdmissionTurn({current:()=>f.active,preview:()=>first,recover:stage=>{hint=stage;
+   return runV6UnifiedMetadataBatch({current:()=>f.active,reserve:()=>true,step:()=>{f.io.admissionRecoveryStage=hint;hint=null;return f.run();}});
+  }});
+ }
+ f=fixture();f.io.independentMaintenance=true;f.run();f.state.stage="FOLDER";f.events=[];
+ let recovered=admission(f,{status:"WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"});
+ ok("stale admission resumes durable USER then PAIR instead of old folder",recovered.admissionRecoveryStage==="USER"&&recovered.metadataBatch.steps===4&&f.events.join(",")==="USER,PAIR,QUEUE,IDENTITY"&&f.state.stage==="FOLDER");
+ f=fixture();f.io.independentMaintenance=true;f.run();f.state.stage="DISPATCH_PREVIEW";f.events=[];
+ recovered=admission(f,{status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED"});
+ ok("current pair with stale queue resumes at QUEUE without redundant USER or PAIR",recovered.admissionRecoveryStage==="QUEUE"&&f.events.join(",")==="QUEUE,IDENTITY,FOLDER,FOLDER_PROBE"&&f.state.stage==="DISPATCH_PREVIEW");
+ f=fixture();f.io.independentMaintenance=true;f.run();f.events=[];
+ recovered=admission(f,{status:"WORKSPACE_QUEUE_PAIR_PLAN_REQUIRED"});
+ ok("ongoing pair progress not repeatedly reset by admission",recovered.metadataBatch.steps===4&&f.events[0]==="PAIR");
+ f=fixture();f.io.independentMaintenance=true;f.run();f.state.stage="FOLDER";f.state.retryAt=1000;f.events=[];
+ ok("admission recovery honors existing durable cooldown",admission(f,{status:"WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"}).status==="WORKSPACE_COORDINATOR_COOLDOWN"&&f.events.length===0&&f.state.stage==="FOLDER");
+ f.state.retryAt=0;f.state.lease={id:"inflight",until:1000};
+ ok("admission recovery never steals an active lease",admission(f,{status:"WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"}).status==="WORKSPACE_COORDINATOR_BUSY"&&f.events.length===0&&f.state.lease.id==="inflight");
+ const noRecovery={status:"WORKSPACE_QUEUE_RUNTIME_SCOPE_CHANGED"};
+ ok("scope review does not activate repair",admission(f,noRecovery)===noRecovery&&f.events.length===0);
+ const fast={status:"WORKSPACE_DISPATCH_PREVIEW_RECORDED",authorAdmission:{status:"WORKSPACE_AUTHOR_ADMITTED"}};
+ ok("ordinary direct admission keeps its original result and avoids census",admission(f,fast)===fast&&f.events.length===0);
+ let called=0;
+ ok("revocation after stale preview blocks recovery",runV6UnifiedAdmissionTurn({current:()=>++called===1,preview:()=>({status:"WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"}),recover:()=>{throw Error("unexpected");}}).status==="UNIFIED_ADMISSION_CONTROL_CHANGED");
  return checks;
 }
 
@@ -470,7 +521,9 @@ function testV6WorkspaceRuntimeMetadataFence(S){
  // Reserve the entire six-minute Apps Script execution ceiling plus overhead
  // before any external observation. Interrupted attempts remain charged.
  const V6_UNIFIED_RESERVE_MS=365000,V6_UNIFIED_DAILY_MS=3600000;
- // The admission lane is independent of the metadata full-census cursor.
+ // The admission lane normally bypasses the metadata full-census cursor.
+ // When it proves the pair/queue stale, it shares that durable cursor to
+ // recover instead of waiting for another metadata wheel turn.
  // An observed candidate does not wait for every other queued file.
  // Two evenly spaced slots per hot lane; maintenance gets one per hour.
  // USER changes polling is not blocked by QUEUE/IDENTITY drainage. It
@@ -499,6 +552,18 @@ function testV6WorkspaceRuntimeMetadataFence(S){
    if(last.retryAt>0||last.nextStage==="USER"||last.stage==="DISPATCH_PREVIEW"||last.nextStage===last.stage&&!pageProgress.has(last.childStatus)||/REVIEW_REQUIRED|DEFERRED|COOLDOWN|PIN_CHANGED|SCOPE_CHANGED/.test(last.childStatus))break;
   }
   return finish(last.status,Number(last.retryAt)||0);
+ }
+ // Direct admission stays fast when the current queue is usable. A known
+ // stale snapshot drives the SAME bounded metadata pipeline, not a second
+ // queue, independent writer, or unbounded retry. The next lane can reuse
+ // every committed checkpoint even if recovery is deferred.
+ function runV6UnifiedAdmissionTurn(io){
+  if(!io.current())return {status:"UNIFIED_ADMISSION_CONTROL_CHANGED",overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false};
+  const first=io.preview(),recovery=v6WorkspaceAdmissionRecoveryStage(first);
+  if(!recovery)return first;
+  if(!io.current())return {status:"UNIFIED_ADMISSION_CONTROL_CHANGED",overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false};
+  const result=io.recover(recovery);
+  return {...result,admissionInitialStatus:first.status,admissionRecoveryStage:recovery};
  }
  // A separate durable subwheel shares the existing hourly maintenance slot.
  // No additional hot-lane slot is consumed. Each child owns its checkpoint
@@ -883,6 +948,13 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   if(stage==="DISPATCH_PREVIEW")return dispatchPreview();
   throw Error("UNIFIED_RUNTIME_METADATA_STAGE");
  }
+ function metadataBatch(recovery=null){
+  let hint=recovery;
+  return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>{
+   const requested=hint;hint=null;
+   return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep,independentMaintenance:true,admissionRecoveryStage:requested});
+  }});
+ }
  function step(lane,claim){
   claimCurrent=()=>C(read(key))===C(claim);
   if(!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_CHANGED");
@@ -893,8 +965,8 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   try{approved=measure("RELEASE_PROBE",()=>atomic(()=>{proofStartedAt=Date.now();probeAuthority=authority();return v6WorkspaceAuthorReleaseCurrent(S,probeAuthority,probe);}));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   verifiedAt=Date.now();if(!v6UnifiedProofFresh(proofStartedAt,verifiedAt,verifiedAt))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
-  if(lane==="METADATA")return runV6UnifiedMetadataBatch({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:()=>runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep,independentMaintenance:true})});
-  if(lane==="ADMISSION")return measure("ADMISSION",()=>dispatchPreview(false));
+  if(lane==="METADATA")return metadataBatch();
+  if(lane==="ADMISSION")return measure("ADMISSION",()=>runV6UnifiedAdmissionTurn({current:runtime.current,preview:()=>dispatchPreview(false),recover:metadataBatch}));
   if(lane==="DISCOVERY")return metaStep("USER");
   if(lane==="EXCEPTION")return runV6UnifiedMaintenanceBatch(S,{pin:()=>pin,current:runtime.current,now:()=>Date.now(),atomic,read:()=>read(maintenanceKey),write:s=>write(maintenanceKey,s),reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:metaStep});
   if(lane==="AUTHOR")return measure("AUTHOR",()=>runV6UnifiedAuthorBatch({current:runtime.releaseLeaseCurrent,reserve:()=>{budget.reserve({fetch:80,drive:24,blob:12},12000);return true;},step:()=>atomic(()=>{
