@@ -1527,6 +1527,24 @@ function testV6WorkspaceReleaseEvidenceReader(S){
 // and owner-side Node, so both use exactly the same bounded request set.
 // It does NOT claim trigger enumeration, principal identity or pending
 // preservation: Google exposes no cross-project ScriptProperties/trigger API.
+// Same complete file-set digest for actual Script REST content and a
+// private source-backup readback. Only the explicitly declared backup
+// encoding may normalize the lower-case import representation.
+function v6WorkspaceProjectSourceDigest(S,io,writer,q,backup=false){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(typeof writer!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(writer)||!q||q.scriptId!==writer||!Array.isArray(q.files)||!q.files.length||q.files.length>128)throw Error("WORKSPACE_OBSERVER_CONTENT");
+ const names=new Set(),files=[];
+ for(const f of q.files){
+  const type=backup&&typeof f?.type==="string"?f.type.toUpperCase():f?.type;
+  if(!f||typeof f.name!=="string"||!f.name||f.name.length>180||names.has(f.name)||typeof f.source!=="string"||f.source.length>8*1024*1024||!["JSON","SERVER_JS","HTML"].includes(type))throw Error("WORKSPACE_OBSERVER_FILE");
+  names.add(f.name);files.push({name:f.name,type,source:f.source});
+ }
+ files.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
+ if(files.reduce((n,f)=>n+f.source.length,0)>12*1024*1024||files.filter(f=>f.name==="appsscript"&&f.type==="JSON").length!==1)throw Error("WORKSPACE_OBSERVER_MANIFEST");
+ const sha256=io.digest(C(files));if(!H(sha256))throw Error("WORKSPACE_OBSERVER_DIGEST");
+ return {sha256,fileCount:files.length};
+}
+
 function* v6WorkspaceProjectObservation(S,io,writer){
  const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),started=io.now();
  if(!id(writer)||!Number.isSafeInteger(started)||started<0||io.current()!==true)throw Error("WORKSPACE_OBSERVER_SCOPE");
@@ -1552,15 +1570,7 @@ function* v6WorkspaceProjectObservation(S,io,writer){
  }
  function* source(){
   const q=yield* get(root+"/content");
-  if(q.scriptId!==writer||!Array.isArray(q.files)||!q.files.length||q.files.length>128)throw Error("WORKSPACE_OBSERVER_CONTENT");
-  const names=new Set(),files=[];
-  for(const f of q.files){
-   if(!f||typeof f.name!=="string"||!f.name||f.name.length>180||names.has(f.name)||typeof f.source!=="string"||f.source.length>8*1024*1024||!["JSON","SERVER_JS","HTML"].includes(f.type))throw Error("WORKSPACE_OBSERVER_FILE");
-   names.add(f.name);files.push({name:f.name,type:f.type,source:f.source});
-  }
-  files.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
-  if(files.reduce((n,f)=>n+f.source.length,0)>12*1024*1024||files.filter(f=>f.name==="appsscript"&&f.type==="JSON").length!==1)throw Error("WORKSPACE_OBSERVER_MANIFEST");
-  const sha256=io.digest(C(files));if(!H(sha256))throw Error("WORKSPACE_OBSERVER_DIGEST");return sha256;
+  return v6WorkspaceProjectSourceDigest(S,io,writer,q).sha256;
  }
  function* deployments(){
   const rows=yield* pages(root+"/deployments",{},"deployments"),seen=new Set(),out=[];
@@ -1630,6 +1640,12 @@ function testV6WorkspaceProjectObservation(S){
  for(const m of ["foreign","source","loop","malformed","terminal","missing","error"]){mode=m;ok("reject "+m,fails(run));}
  mode="revoke";ok("mid-request revocation holds",fails(run));enabled=true;
  mode="expire";ok("overall 120 second bound",fails(run));
+ const raw={scriptId:"old",files:[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:"old"}]},backup={scriptId:"old",files:raw.files.slice().reverse().map(f=>({...f,type:f.type.toLowerCase()}))};
+ const source=v6WorkspaceProjectSourceDigest(S,{digest},"old",raw);
+ ok("backup uses same complete source hash despite imported type casing and order",v6WorkspaceProjectSourceDigest(S,{digest},"old",backup,true).sha256===source.sha256&&source.fileCount===2);
+ ok("strict live REST still rejects lower-case file type",fails(()=>v6WorkspaceProjectSourceDigest(S,{digest},"old",backup)));
+ ok("missing or added helper changes backup source commitment",v6WorkspaceProjectSourceDigest(S,{digest},"old",{...raw,files:raw.files.slice(0,1)},true).sha256!==source.sha256&&v6WorkspaceProjectSourceDigest(S,{digest},"old",{...raw,files:raw.files.concat({name:"Helper",type:"SERVER_JS",source:"// helper"})},true).sha256!==source.sha256);
+ ok("duplicate backup files and wrong project rejected",fails(()=>v6WorkspaceProjectSourceDigest(S,{digest},"old",{...raw,files:[...raw.files,raw.files[1]]},true))&&fails(()=>v6WorkspaceProjectSourceDigest(S,{digest},"foreign",raw,true)));
  return out;
 }
 
