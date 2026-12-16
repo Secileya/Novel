@@ -2653,7 +2653,7 @@ async function observePhaseReceiptWithHistory(scope,review,io){
  const current=()=>io.current()===true&&C([scope,review])===pin&&io.driveToken(review.driveSlot)===driveToken&&io.readToken(e.readSlot)===readToken&&io.executionToken(e.executionSlot)===executionToken&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000;
  const check=()=>{if(!current())throw Error("OBSERVER_PHASE_HISTORY_REVOKED");};check();
  const journal=[],record=async(name,value)=>{check();const copy=JSON.parse(C(value));await io.record(name,copy);check();journal.push({name,sha256:digest(C(value))});};
- const script={now:io.now,current,readToken:()=>readToken,executionToken:()=>executionToken,fetch:io.scriptFetch},drive={now:io.now,current,token:()=>driveToken,fetch:io.driveFetch},w4Transport=io.reviewRows.filter(x=>x.name.startsWith("W4_")&&x.name!=="W4_SET"&&x.value.status!=="COMPONENT_HOLD").map(x=>x.value),components=[],covered=new Set(),holds=[];
+ const script={now:io.now,current,readToken:()=>readToken,executionToken:()=>executionToken,fetch:io.scriptFetch},drive={now:io.now,current,token:()=>driveToken,fetch:io.driveFetch},w4Transport=io.reviewRows.filter(x=>x.name.startsWith("W4_")&&x.name!=="W4_SET"&&x.value.status!=="COMPONENT_HOLD").map(x=>x.value),components=[],covered=new Set(),holds=[],queueInputs=[];
  const includeAuthor=io.includeAuthorHistory===true;let authorComponent=null,authorInput=null,authorClosing=null;
  const opening=await observeReleaseIndexCommitment(e.scope.executable,e.scope.principalSha256,script);await record("HISTORY_INDEX_OPEN",opening);
  const expected=scope.index===null?null:digest(C(scope.index)),matched=opening.observation.indexPresent===(scope.index!==null)&&opening.observation.indexSha256===expected;
@@ -2664,6 +2664,7 @@ async function observePhaseReceiptWithHistory(scope,review,io){
    const input=await acquireW4QueueHistoryInput(review.w4Scope,w4Transport,scenario,script);check();
    if(input.scope.myDriveId!==review.rootScope.myDriveId||[scope.receiptFolderId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId].includes(input.scope.journalFolderId))throw Error("OBSERVER_W4_QUEUE_HISTORY_ROOT");
    await record("HISTORY_INPUT_"+scenario,input); // private only
+   queueInputs.push(input);
    const component=await observeW4QueueHistory(input.scope,review.w4Scope,w4Transport,drive);
    await record("HISTORY_COMPONENT_"+scenario,component);components.push(component);for(const m of component.matched)covered.add(m.scenario);
   }
@@ -2676,10 +2677,19 @@ async function observePhaseReceiptWithHistory(scope,review,io){
  const phaseRows=new Map(),phase=await observePhaseReceiptComponents(scope,review,{...io,current,record:async(name,value)=>{phaseRows.set(name,JSON.parse(C(value)));await record("PHASE_"+name,value);}});
  // Independently reacquire the exact author/queue pointers and principal after
  // provider and receipt reads. Never treat cached heads as live pointers.
- if(authorInput){authorClosing=await acquireW4AuthorHistoryInput(review.w4Scope,w4Transport,script);await record("HISTORY_INPUT_WHEEL_ADMISSION_CLOSE",authorClosing);if(C(authorClosing.scope)!==C(authorInput.scope)||authorClosing.receipt.inputObservationSeal===authorInput.receipt.inputObservationSeal||authorClosing.receipt.startedAt<authorInput.receipt.observedAt)throw Error("OBSERVER_W4_AUTHOR_LIVE_POINTER_CHANGED");}
+ if(authorInput){authorClosing=await acquireW4AuthorHistoryInput(review.w4Scope,w4Transport,script);await record("HISTORY_INPUT_WHEEL_ADMISSION_CLOSE",authorClosing);if(C(authorClosing.scope)!==C(authorInput.scope)||C(authorClosing.receipt.source)!==C(authorInput.receipt.source)||authorClosing.receipt.inputObservationSeal===authorInput.receipt.inputObservationSeal||authorClosing.receipt.startedAt<authorInput.receipt.observedAt)throw Error("OBSERVER_W4_AUTHOR_LIVE_POINTER_CHANGED");}
  const authorPointerStable=!!authorInput&&!!authorClosing;
+ // A receipt/index read can itself race with the later pointer probe. Close
+ // every distinct history input, then re-read the installed index again.
+ // Fresh challenges bind each observation; this remains non-atomic.
+ for(const input of queueInputs){
+  const end=await acquireW4QueueHistoryInput(review.w4Scope,w4Transport,input.scope.scenario,script);
+  await record("HISTORY_INPUT_"+input.scope.scenario+"_CLOSE",end);
+  if(C(end.scope)!==C(input.scope)||C(end.receipt.source)!==C(input.receipt.source)||end.receipt.inputObservationSeal===input.receipt.inputObservationSeal||end.receipt.startedAt<input.receipt.observedAt)throw Error("OBSERVER_W4_QUEUE_LIVE_POINTER_CHANGED");
+ }
+ const finalIndex=await observeReleaseIndexCommitment(e.scope.executable,e.scope.principalSha256,script);await record("HISTORY_INDEX_CLOSE",finalIndex);
  const w4=phaseRows.get("W4_ISOLATED_CLOUD"),opening2=phaseRows.get("INDEX_OPEN"),closing=phaseRows.get("INDEX_CLOSE");
- const indexStable=matched&&phase.indexStable===true&&opening.observation.indexRawSha256===opening2?.observation.indexRawSha256&&opening.observation.indexRawSha256===closing?.observation.indexRawSha256&&new Set([opening.observation.challenge,opening2?.observation.challenge,closing?.observation.challenge]).size===3;
+ const indexStable=matched&&phase.indexStable===true&&opening.observation.indexRawSha256===opening2?.observation.indexRawSha256&&opening.observation.indexRawSha256===closing?.observation.indexRawSha256&&finalIndex.observation.indexPresent===opening.observation.indexPresent&&finalIndex.observation.indexSha256===opening.observation.indexSha256&&finalIndex.observation.indexRawSha256===opening.observation.indexRawSha256&&new Set([opening.observation.challenge,opening2?.observation.challenge,closing?.observation.challenge,finalIndex.observation.challenge]).size===4;
  if(!indexStable)holds.push("W4_HISTORY_CONFIGURED_INDEX_CHANGED");
  const contract=w4?.receiptBytesVerified===true?compareW4ProviderJournalArtifacts(review.w4Scope,w4Transport,components,w4.artifacts):null;
  if(contract)await record("W4_PROVIDER_JOURNAL_CONTRACT",contract);
