@@ -389,10 +389,32 @@ function createRemoteInterlock(root,scriptId){
    if(fs.readFileSync(file,"utf8")!==own)throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
   },
   finish(receipt){
-   if(own===null||fs.readFileSync(file,"utf8")!==own||JSON.parse(own).operation==="W5_DISPATCH")throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
+   if(own===null||fs.readFileSync(file,"utf8")!==own||["W5_DISPATCH","OWNER_READ_REVIEW"].includes(JSON.parse(own).operation))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    const start=JSON.parse(own);
    if(receipt.operation!==start.operation||receipt.scopeSeal!==start.scopeSeal||receipt.startedAt!==start.startedAt||C(receipt.proof)!==C(start.proof))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
+  },
+  reserveReview(scopeSeal,kind,startedAt){
+   if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
+   const row={schema:1,kind:"WORKSPACE_OWNER_READ_REVIEW_INTERLOCK_V1",operation:"OWNER_READ_REVIEW",reviewKind:kind,scopeSeal,writerId:scriptId,startedAt,status:"PENDING",releaseAuthorized:false};
+   try{own=exclusiveRemoteFile(file,row);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
+   if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+   if(fs.readFileSync(file,"utf8")!==own)throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
+  },
+  reviewCurrent:()=>{try{return own!==null&&JSON.parse(own).operation==="OWNER_READ_REVIEW"&&fs.readFileSync(file,"utf8")===own;}catch(_){return false;}},
+  finishReview(scopeSeal,kind,result,receiptReadback){
+   if(own===null||fs.readFileSync(file,"utf8")!==own||receiptReadback!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
+   const row=JSON.parse(own);
+   if(row.operation!=="OWNER_READ_REVIEW"||row.scopeSeal!==scopeSeal||row.reviewKind!==kind||!result||result.scopeSeal!==scopeSeal||result.gatePassed!==false||result.releaseAuthorized!==false)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
+   // A completed partial observation may release the local lock only if
+   // no scripts.run was ambiguous. Do not clear on cancellation, crash,
+   // uncertain RPC, missing receipt, or an altered latch.
+   if(kind==="PREACTIVATION"&&result.rpcUncertain!==false||kind==="ROSTER"&&result.holds?.some(x=>["CURRENT_PRINCIPAL_OBSERVATION_REQUIRED","CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"].includes(x.reason)))return false;
+   const expected={PREACTIVATION:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",PHASE_RECEIPTS:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",PRINCIPAL:"OWNER_PRINCIPAL_COMPONENT_OBSERVED",W4_ARTIFACT:"OWNER_W4_ARTIFACT_COMPONENT_OBSERVED",W4_SET:"WORKSPACE_OWNER_W4_TRANSPORT_SET_V1",ROSTER:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1"}[kind];
+   if((kind==="PRINCIPAL"||kind==="W4_ARTIFACT"?result.status:result.kind)!==expected)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
+   fs.unlinkSync(file);own=null;
+   if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+   return true;
   },
   held:()=>fs.existsSync(file),
   w5Current:()=>{try{return own!==null&&JSON.parse(own).operation==="W5_DISPATCH"&&fs.readFileSync(file,"utf8")===own;}catch(_){return false;}}
@@ -1371,6 +1393,7 @@ async function collectPreactivationReview(scope,io){
  const firstRoot=await capture("ROOT_OPEN",root,rootOK),firstBase=await capture("BASELINE_OPEN",baseline,baselineOK);
  const roster=await capture("ROSTER",()=>observeWriterRosterComponents(scope.rosterScope,r,scope.roster,{...io,current}),x=>valid(x,"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",scope.rosterScope.seal)&&x.registrySeal===r.seal&&x.rosterSeal===scope.roster.seal&&Array.isArray(x.holds));
  const principal=roster?.currentPrincipals.find(x=>x.principalSha256===w.principalSha256);
+ let rpcUncertain=!roster||roster.holds.some(x=>["CURRENT_PRINCIPAL_OBSERVATION_REQUIRED","CURRENT_PRINCIPAL_PREVIOUS_RPC_UNCERTAIN"].includes(x.reason));
  // A known active trigger or ambiguous principal blocks any further
  // scripts.run. Missing legacy evidence is preserved but does not stop
  // read-only observation of an otherwise paused, isolated V6.
@@ -1379,14 +1402,21 @@ async function collectPreactivationReview(scope,io){
    const x=await capture("W4_"+kind,()=>observeW4Artifact(w,kind,script),v=>{
     try{return reconcileW4ArtifactComponents(w,w4.concat([v])).components.length===w4.length+1;}catch(_){return false;}
    });
-   if(!x)break; // unknown execution: no retry and no more scripts.run
+   if(!x){rpcUncertain=true;break;} // unknown execution: no retry and no more scripts.run
    w4.push(x);
   }
  }else holds.push("W4_CURRENT_PRINCIPAL_OR_TRIGGER_REVIEW");
  const set=reconcileW4ArtifactComponents(w,w4);await record("W4_SET",set);
- let closing=null;
- if(set.implementedCoverageComplete){
-  closing=await capture("CURRENT_PRINCIPAL_CLOSE",()=>observePrincipal(e.scope,script),x=>x?.status==="OWNER_PRINCIPAL_COMPONENT_OBSERVED"&&x.scopeSeal===e.scope.seal&&x.gatePassed===false&&x.releaseAuthorized===false&&x.observation?.scriptPropertiesSha256===principal.scriptPropertiesSha256&&x.observation?.userPropertiesSha256===principal.userPropertiesSha256&&C(x.observation.triggers)===C(principal.triggers));
+ let closing=null,closedPrincipals=[];
+ if(set.implementedCoverageComplete&&!rpcUncertain){
+  const ordered=[e,...scope.rosterScope.principalEntries.filter(x=>x.scope.principalSha256!==w.principalSha256)];
+  for(let i=0;i<ordered.length;i++){
+   const entry=ordered[i],opening=roster.currentPrincipals.find(x=>x.principalSha256===entry.scope.principalSha256),name=i===0?"CURRENT_PRINCIPAL_CLOSE":"CURRENT_PRINCIPAL_CLOSE_"+String(i).padStart(3,"0");
+   if(!opening){holds.push(name+"_OPENING_REQUIRED");continue;}
+   const x=await capture(name,()=>observePrincipal(entry.scope,{now:io.now,current,readToken:()=>io.readToken(entry.readSlot),executionToken:()=>io.executionToken(entry.executionSlot),fetch:io.scriptFetch}),z=>z?.status==="OWNER_PRINCIPAL_COMPONENT_OBSERVED"&&z.scopeSeal===entry.scope.seal&&z.gatePassed===false&&z.releaseAuthorized===false&&z.observation?.scriptPropertiesSha256===opening.scriptPropertiesSha256&&z.observation?.userPropertiesSha256===opening.userPropertiesSha256&&C(z.observation.triggers)===C(opening.triggers)&&C(z.observation.legacyControls)===C(opening.legacyControls));
+   if(!x){rpcUncertain=true;break;}
+   if(i===0)closing=x;closedPrincipals.push(entry.scope.principalSha256);
+  }
  }
  // Provider GETs remain safe after a failed read-only RPC. Do not claim
  // an atomic snapshot: even matching opening/closing pins cannot prove
@@ -1405,12 +1435,15 @@ async function collectPreactivationReview(scope,io){
  if(!set.implementedCoverageComplete)holds.push("W4_ARTIFACT_COVERAGE_INCOMPLETE");
  if(!set.authorComponentSetComplete)holds.push("W4_AUTHOR_HISTORY_COMPONENTS_INCOMPLETE");
  if(!closing)holds.push("CURRENT_PRINCIPAL_CLOSING_READBACK_REQUIRED");
+ const allCurrentPrincipalsStable=closedPrincipals.length===scope.roster.projects.find(x=>x.writerId===r.writerId).principals.length;
+ if(!allCurrentPrincipalsStable)holds.push("ALL_CURRENT_PRINCIPALS_CLOSING_READBACK_REQUIRED");
+ if(rpcUncertain)holds.push("OWNER_RPC_UNCERTAIN_INTERLOCK_REQUIRED");
  if(!roster?.allPrincipalsEnumerated||!roster?.allProjectsEnumerated)holds.push("LEGACY_PRINCIPAL_PROJECT_COVERAGE_REQUIRED");
  if(roster?.holds.length)holds.push("LEGACY_ROSTER_HOLDS");
  // Never erase the remaining safety obligations by collecting 20
  // terminal components or merely matching the baseline twice.
  holds.push("W4_CROSS_SCENARIO_HISTORY_AND_GATE_AUTHORITY_REQUIRED","LEGACY_PENDING_AND_ORIGINAL_HISTORY_REQUIRED","INDEPENDENT_PHASE_RECEIPT_AUTHORITY_REQUIRED");
- check();const result={schema:1,kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",status:"PREACTIVATION_COMPONENTS_COLLECTED_REVIEW_REQUIRED",scopeSeal:scope.seal,operationSeal:p.operationSeal,registrySeal:r.seal,startedAt:start,observedAt:io.now(),records,holds:[...new Set(holds)],rootStable,baselineStable,w4Components:w4.length,w4Missing:set.missingImplementedScenarios,w4AuthorComponentSetComplete:set.authorComponentSetComplete,currentPrincipalStable:!!closing,legacyHolds:roster?.holds.length??null,legacyReviews,atomicSnapshotVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ check();const result={schema:1,kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",status:"PREACTIVATION_COMPONENTS_COLLECTED_REVIEW_REQUIRED",scopeSeal:scope.seal,operationSeal:p.operationSeal,registrySeal:r.seal,startedAt:start,observedAt:io.now(),records,holds:[...new Set(holds)],rootStable,baselineStable,w4Components:w4.length,w4Missing:set.missingImplementedScenarios,w4AuthorComponentSetComplete:set.authorComponentSetComplete,currentPrincipalStable:!!closing,allCurrentPrincipalsStable,closedCurrentPrincipalCount:closedPrincipals.length,rpcUncertain,legacyHolds:roster?.holds.length??null,legacyReviews,atomicSnapshotVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return seal(result);
 }
 
@@ -1727,6 +1760,12 @@ async function w5InputTests(){
 }
 
 module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+function ownerReviewLease(scopeSeal,kind,writerId,current){
+ const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
+ if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
+ latch.reserveReview(scopeSeal,kind,Date.now());
+ return {current:()=>current()===true&&latch.reviewCurrent(),finish:result=>latch.finishReview(scopeSeal,kind,result,true)};
+}
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
@@ -1735,38 +1774,40 @@ if(require.main===module)(async()=>{
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
   if(C(Object.keys(input).sort())!==C(["review","scope"]))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
   phaseReceiptReviewScope(input.scope,input.review);
-  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),input.review.registry.writerId);
-  if(latch.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
   fs.mkdirSync(dest,{mode:0o700});
-  const result=await observePhaseReceiptComponents(input.scope,input.review,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw&&!latch.held(),readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
-  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);console.log(JSON.stringify({status:"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:result.receiptComponents.length,indexStable:result.indexStable,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+  const lease=ownerReviewLease(input.scope.seal,"PHASE_RECEIPTS",input.review.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await observePhaseReceiptComponents(input.scope,input.review,{now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  exclusiveRemoteFile(path.join(dest,"receipt-review.json"),result);lease.finish(result);console.log(JSON.stringify({status:"PHASE_RECEIPT_COMPONENT_REVIEW_SAVED",receipts:result.receiptComponents.length,indexStable:result.indexStable,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-preactivation-review"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-preactivation-review")throw Error("OBSERVER_PREACTIVATION_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   preactivationReviewScope(scope);fs.mkdirSync(dest,{mode:0o700});
-  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.registry.writerId);
-  const result=await collectPreactivationReview(scope,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw&&!latch.held(),readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,gitFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
-  exclusiveRemoteFile(path.join(dest,"review.json"),result);console.log(JSON.stringify({status:result.status,w4Components:result.w4Components,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+  const lease=ownerReviewLease(scope.seal,"PREACTIVATION",scope.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await collectPreactivationReview(scope,{now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,gitFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  exclusiveRemoteFile(path.join(dest,"review.json"),result);lease.finish(result);console.log(JSON.stringify({status:result.status,w4Components:result.w4Components,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--collect-w4-artifacts"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w4-artifacts")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
   fs.mkdirSync(dest,{mode:0o700});
-  const result=await collectW4ArtifactComponents(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
-  exclusiveRemoteFile(path.join(dest,"reconciled.json"),result);console.log(JSON.stringify({status:result.status,components:result.components.length,implementedCoverageComplete:result.implementedCoverageComplete,gatePassed:false,releaseAuthorized:false}));return;
+  const lease=ownerReviewLease(scope.seal,"W4_SET",scope.executable.scriptId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await collectW4ArtifactComponents(scope,{current:lease.current,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  exclusiveRemoteFile(path.join(dest,"reconciled.json"),result);lease.finish(result);console.log(JSON.stringify({status:result.status,components:result.components.length,implementedCoverageComplete:result.implementedCoverageComplete,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-w4-artifact"){
   if(!scopePath||!outPath||extra.length!==2||extra[1]!=="--owner-confirms-read-only-w4-artifact")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
-  const result=await observeW4Artifact(scope,extra[0],{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
-  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,scenario:result.observation.scenario,gatePassed:false,releaseAuthorized:false}));return;
+  const lease=ownerReviewLease(scope.seal,"W4_ARTIFACT",scope.executable.scriptId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await observeW4Artifact(scope,extra[0],{current:lease.current,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({status:result.status,scenario:result.observation.scenario,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-principal"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
-  const result=await observePrincipal(scope,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
-  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
+  const lease=ownerReviewLease(scope.seal,"PRINCIPAL",scope.executable.scriptId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await observePrincipal(scope,{current:lease.current,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,fetch});
+  exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({status:result.status,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-legacy-raw-pair"||mode==="--observe-legacy-revision-index"||mode==="--observe-legacy-retained-revision"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-legacy-preservation")throw Error("OBSERVER_LEGACY_PRESERVATION_USAGE");
@@ -1779,8 +1820,9 @@ if(require.main===module)(async()=>{
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-roster-components")throw Error("OBSERVER_ROSTER_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
   if(C(Object.keys(input).sort())!==C(["registry","roster","scope"]))throw Error("OBSERVER_ROSTER_SCOPE");
-  const result=await observeWriterRosterComponents(input.scope,input.registry,input.roster,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch});
-  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_ROSTER_COMPONENTS_SAVED",declaredProjects:result.declaredProjectCount,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+  const lease=ownerReviewLease(input.scope.seal,"ROSTER",input.registry.writerId,()=>fs.readFileSync(p,"utf8")===raw);
+  const result=await observeWriterRosterComponents(input.scope,input.registry,input.roster,{now:()=>Date.now(),current:lease.current,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch});
+  exclusiveRemoteFile(dest,result);lease.finish(result);console.log(JSON.stringify({status:"OWNER_ROSTER_COMPONENTS_SAVED",declaredProjects:result.declaredProjectCount,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-workspace-root"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-workspace-root")throw Error("OBSERVER_WORKSPACE_ROOT_USAGE");
