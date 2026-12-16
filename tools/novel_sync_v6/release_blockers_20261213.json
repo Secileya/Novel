@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "12/16 C1/C8 補上真正舊專案完整源碼封存入口：source 7632dfd2fd6013403e0fe77460bc0dd2fbf2d503（owner observer blob 53833816b71f65719b1a97f2473295e83f28889a）。新增 --capture-legacy-source-backup，重用既有兩遍Apps Script GET觀察，保留全部file name/type/source及原換行、統一排序，與現有source backup verifier相同JSON；可在舊writer仍運行時先保全，不宣告停機，授權/源碼漂移或多project scope拒絕。輸出只在repo外以既有exclusive 0600/fsync/讀回工具建立私人本機JSON，不上傳、不覆蓋、不輸出原始碼，不新增OAuth。實際提交讀回V8語法及原canonical/provider generator定向10/10（mock transport與非密碼學fixture digest），原Node自測新增7項、CI49783074970 pending；前輪49780798290 offline成功、family仍in_progress，49781998970尚無job結果。未執行真實Google封存；本機備份之後仍須放入已批准私人Drive目的地並由現有完整備份驗證器讀回，state/pending/history與stop/drain獨立驗證維持。 下一步先完成可操作的實際已知project/owner及state/pending保全，接通原有獨立gate/preservation inspector、正式公開tick；並收束C2–C7功能/coverage/CAS/兩AI閱讀。先核對實際CI，不增加假想常駐RPC或發布閘門。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。"
+    "next": "12/16 C1/C8 原始碼封存後接通既有舊state讀回與實體備份：source 6c9fd4a2e8e18a913a4d510f0956b0d5082629bd（owner observer blob c11dae37c3acb5e38962faf3b2b12b87e5551f00）。新增 --capture-legacy-state-backup，沿用已批准principal/指標及獨立Drive讀回，V3/單向鏡像保存原始位元組（一次下載），Full Delta保存精確已承諾property文字；原observe不輸出raw，備份只寫repo外exclusive 0600/fsync及byte readback，無雲端寫入。讀回提交後V8定向9/9（原checkpoint canonical及shared state validator、mock private object及非密碼學fixture digest）；另實際Node本機檔案5/5（使用相同兩個writer函式），原Node整合自測新增7項，語法通過。新CI49783614432 pending；49781998970/49783074970仍無job結果。前輪0646f71c CI49780798290 offline成功，family153363272257實際failure：固定main928677739c771a59f96a95c5325a068d38a0b0dc的INDEX_TREE_STALE；原master生成逐位元組驗證已先通過，local race重建/瀏覽器亦通過。現main實際索引blob0d4a3fc466176838805970168178d1788e6a29aa、284列、sourceCommit5e99f2259869126509ab88a5a53d2b0036731693，compare sourceCommit→main為ahead1且唯一修改是索引，既有publisher已追趕；不宣告新完整CI或Drive驗收成功。 下一步沿用既有私人目的地/保全驗證，實際已知writer/owner、state/pending及完整可取得原件版本保全仍需真實證據；正式獨立gate/preservation inspector及公開tick未接通。並收束C2–C7功能、coverage、CAS及兩AI閱讀，不增加假想RPC或發布閘門。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -8117,7 +8117,7 @@
       "deployed": false
     },
     "activeStep": "U1_UNIFIED_WORKSPACE_BASELINE_AND_MIGRATION",
-    "next": "12/16 C1/C8 補上真正舊專案完整源碼封存入口：source 7632dfd2fd6013403e0fe77460bc0dd2fbf2d503（owner observer blob 53833816b71f65719b1a97f2473295e83f28889a）。新增 --capture-legacy-source-backup，重用既有兩遍Apps Script GET觀察，保留全部file name/type/source及原換行、統一排序，與現有source backup verifier相同JSON；可在舊writer仍運行時先保全，不宣告停機，授權/源碼漂移或多project scope拒絕。輸出只在repo外以既有exclusive 0600/fsync/讀回工具建立私人本機JSON，不上傳、不覆蓋、不輸出原始碼，不新增OAuth。實際提交讀回V8語法及原canonical/provider generator定向10/10（mock transport與非密碼學fixture digest），原Node自測新增7項、CI49783074970 pending；前輪49780798290 offline成功、family仍in_progress，49781998970尚無job結果。未執行真實Google封存；本機備份之後仍須放入已批准私人Drive目的地並由現有完整備份驗證器讀回，state/pending/history與stop/drain獨立驗證維持。 下一步先完成可操作的實際已知project/owner及state/pending保全，接通原有獨立gate/preservation inspector、正式公開tick；並收束C2–C7功能/coverage/CAS/兩AI閱讀。先核對實際CI，不增加假想常駐RPC或發布閘門。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。",
+    "next": "12/16 C1/C8 原始碼封存後接通既有舊state讀回與實體備份：source 6c9fd4a2e8e18a913a4d510f0956b0d5082629bd（owner observer blob c11dae37c3acb5e38962faf3b2b12b87e5551f00）。新增 --capture-legacy-state-backup，沿用已批准principal/指標及獨立Drive讀回，V3/單向鏡像保存原始位元組（一次下載），Full Delta保存精確已承諾property文字；原observe不輸出raw，備份只寫repo外exclusive 0600/fsync及byte readback，無雲端寫入。讀回提交後V8定向9/9（原checkpoint canonical及shared state validator、mock private object及非密碼學fixture digest）；另實際Node本機檔案5/5（使用相同兩個writer函式），原Node整合自測新增7項，語法通過。新CI49783614432 pending；49781998970/49783074970仍無job結果。前輪0646f71c CI49780798290 offline成功，family153363272257實際failure：固定main928677739c771a59f96a95c5325a068d38a0b0dc的INDEX_TREE_STALE；原master生成逐位元組驗證已先通過，local race重建/瀏覽器亦通過。現main實際索引blob0d4a3fc466176838805970168178d1788e6a29aa、284列、sourceCommit5e99f2259869126509ab88a5a53d2b0036731693，compare sourceCommit→main為ahead1且唯一修改是索引，既有publisher已追趕；不宣告新完整CI或Drive驗收成功。 下一步沿用既有私人目的地/保全驗證，實際已知writer/owner、state/pending及完整可取得原件版本保全仍需真實證據；正式獨立gate/preservation inspector及公開tick未接通。並收束C2–C7功能、coverage、CAS及兩AI閱讀，不增加假想RPC或發布閘門。W1–W3 PARTIAL、W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。無正式資料/權限/停機/部署操作，無中間安裝。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13217,7 +13217,7 @@
       "status": "INITIAL_SOURCE_AND_LEDGER_REVIEW_NOT_FULL_AUDIT",
       "policy": "Retain all approved goals and seven gates; finish all AI-executable work before one owner deployment; never defer known fixable defects, never add unnecessary goals or repeat verified work. Track implementation, pre-deploy verification, real owner-dependent verification and delivery separately.",
       "knownCriticalPath": "### 2026-12-16｜交付收束與部署前完整性（現行強制，不新增工作包）\n作者已再次要求避免無限施工及過早安裝。沿用 AGENTS.md 2026-12-12／12-14 已有效分工：**完整目標、安全及七閘門一項不降；所有可提前發現、修復、測試和整合的缺口由AI先完成，不能以交付後改善為由擅自刪減既定需求。** 不因每輪對話、測試數或文件增加而宣稱完成；亦不以歷史例外數歸零或重複已通過的同等檢查作為新的前置。能並行的證據與功能批次處理，優先解除阻斷最終使用的真實依賴。每個W分開標示「功能實作／部署前驗證／需owner的真實驗收／最終交付」；只有退出條件的實際證據成立才標完成，不以PARTIAL泛稱掩蓋缺口。以下是本輪原始碼、現行台帳和最新CI所能確認的初始收束基線，**不是已完成全源碼審核或任何正式閘門**。\n| W | 可提前處理的已知缺口（含驗收工具） | 確需真實環境／授權的部分 |\n|---|---|---|\n| W1 | 共享author已測create/雙向update；補齊原生/RAW/附件原始來源與未知結果處置、歷史獨立證據、實際執行入口接合；不能把舊exchange驗收冒充新版 | native/Drive/Git provider、main expectedHeadOid、原件與歷史讀回、配額 |\n| W2 | `runtime.gs` 的 `v6RuntimeConfigValid67` 及 `novelV6RuntimeTick` 明確拒絕workspaceUnifiedMode；內部 `novelV6UnifiedWorkspaceRuntimeStep_` 仍需外部observer。保留硬停用，同時完成受七閘門約束的正式入口/初始化/排程/觀察器接合；五lane缺隔離覆蓋、重負荷模型miss、增量與積壓需查漏 | 真實observer、live properties、全Drive scope、quota/latency、受控啟用 |\n| W3 | 固定main全文本掃描及本地Git CAS回滾已實證；最新277搬移，138引用修正，675歷史hold。核對活動導航、Drive來源血緣、衍生重建和可逆方案；不重跑無變更的深度人工查核 | 釘當時實際main及Drive、遷移後索引/閱讀 |\n| W4 | owner第13項既有檔雙向已實裝並離線驗證；補剩餘必要lane、24phase、正式接線、衝突及失聯重跑等未覆蓋情境與自動化驗收，優先實際可執行流程 | 一次paused部署/OAuth後隔離實測；不得用mock代替 |\n| W5 | 現行本地整樹CAS已過；確認可執行的遠端CAS、Drive同ID移動/原件保全、備份完整性及回滾、舊writer觀察/排空工具 | 作者授權、正式兩端CAS、停舊writer與實際讀回；W4之前不破壞性遷移 |\n| W6 | 家庭13來源185行157區塊未定位，屬版本核對而非確認缺漏；完成canonical 01/05及導航、兩AI的實際全文/保存驗收準備 | 真實Gemini/ChatGPT讀寫、canonical Drive generation及家庭完整性、閱讀gate |\n| W7 | 完成精確source overlay、部署與一次初始化、保全/回退及端到端可重現流程；現有本地overlay與升級工具已過，不重建 | owner OAuth、live source/trigger、正式發布、唯一writer切換與退役 |\n收束判定：W1–W3的程式／部署前部分仍PARTIAL，W4驗收工具PARTIAL且live NOT_PASSED，W5未執行，W6未通過，W7未發布；不可用比例或預估日期冒充完成。下一批須從上述明確阻塞出發，直接實作/測試/修復，並在同一矩陣補證據；當所有可提前事項完成才提一次部署。未來若发现真正影響既定功能/安全的新缺陷，修復並記錄依賴；非必要擴張不得延長關鍵路徑。\n",
-      "source": "7632dfd2fd6013403e0fe77460bc0dd2fbf2d503",
+      "source": "6c9fd4a2e8e18a913a4d510f0956b0d5082629bd",
       "criticalPathReview": {
         "date": "2026-12-16",
         "status": "KNOWN_REQUIREMENTS_AND_SOURCE_DEPENDENCY_MAP_NOT_EXHAUSTIVE_BUG_AUDIT",
@@ -13246,11 +13246,12 @@
       },
       "latestProgress": {
         "date": "2026-12-16",
-        "source": "7632dfd2fd6013403e0fe77460bc0dd2fbf2d503",
-        "description": "12/16 C1/C8 補上真正舊專案完整源碼封存入口：source 7632dfd2fd6013403e0fe77460bc0dd2fbf2d503（owner observer blob 53833816b71f65719b1a97f2473295e83f28889a）。新增 --capture-legacy-source-backup，重用既有兩遍Apps Script GET觀察，保留全部file name/type/source及原換行、統一排序，與現有source backup verifier相同JSON；可在舊writer仍運行時先保全，不宣告停機，授權/源碼漂移或多project scope拒絕。輸出只在repo外以既有exclusive 0600/fsync/讀回工具建立私人本機JSON，不上傳、不覆蓋、不輸出原始碼，不新增OAuth。實際提交讀回V8語法及原canonical/provider generator定向10/10（mock transport與非密碼學fixture digest），原Node自測新增7項、CI49783074970 pending；前輪49780798290 offline成功、family仍in_progress，49781998970尚無job結果。未執行真實Google封存；本機備份之後仍須放入已批准私人Drive目的地並由現有完整備份驗證器讀回，state/pending/history與stop/drain獨立驗證維持。",
-        "focusedChecks": 10,
+        "source": "6c9fd4a2e8e18a913a4d510f0956b0d5082629bd",
+        "description": "12/16 C1/C8 原始碼封存後接通既有舊state讀回與實體備份：source 6c9fd4a2e8e18a913a4d510f0956b0d5082629bd（owner observer blob c11dae37c3acb5e38962faf3b2b12b87e5551f00）。新增 --capture-legacy-state-backup，沿用已批准principal/指標及獨立Drive讀回，V3/單向鏡像保存原始位元組（一次下載），Full Delta保存精確已承諾property文字；原observe不輸出raw，備份只寫repo外exclusive 0600/fsync及byte readback，無雲端寫入。讀回提交後V8定向9/9（原checkpoint canonical及shared state validator、mock private object及非密碼學fixture digest）；另實際Node本機檔案5/5（使用相同兩個writer函式），原Node整合自測新增7項，語法通過。新CI49783614432 pending；49781998970/49783074970仍無job結果。前輪0646f71c CI49780798290 offline成功，family153363272257實際failure：固定main928677739c771a59f96a95c5325a068d38a0b0dc的INDEX_TREE_STALE；原master生成逐位元組驗證已先通過，local race重建/瀏覽器亦通過。現main實際索引blob0d4a3fc466176838805970168178d1788e6a29aa、284列、sourceCommit5e99f2259869126509ab88a5a53d2b0036731693，compare sourceCommit→main為ahead1且唯一修改是索引，既有publisher已追趕；不宣告新完整CI或Drive驗收成功。",
+        "focusedChecks": 9,
+        "actualLocalNodeChecks": 5,
         "newIntegratedChecks": 7,
-        "run": 49783074970,
+        "run": 49783614432,
         "status": "FOCUSED_PASS_CI_PENDING",
         "liveVerified": false
       },
@@ -14827,6 +14828,16 @@
         "focusedChecks": 37,
         "newChecks": 4,
         "run": 49781998970,
+        "status": "FOCUSED_PASS_CI_PENDING",
+        "liveVerified": false
+      },
+      "previousProgress_20261216_sourceCapture": {
+        "date": "2026-12-16",
+        "source": "7632dfd2fd6013403e0fe77460bc0dd2fbf2d503",
+        "description": "12/16 C1/C8 補上真正舊專案完整源碼封存入口：source 7632dfd2fd6013403e0fe77460bc0dd2fbf2d503（owner observer blob 53833816b71f65719b1a97f2473295e83f28889a）。新增 --capture-legacy-source-backup，重用既有兩遍Apps Script GET觀察，保留全部file name/type/source及原換行、統一排序，與現有source backup verifier相同JSON；可在舊writer仍運行時先保全，不宣告停機，授權/源碼漂移或多project scope拒絕。輸出只在repo外以既有exclusive 0600/fsync/讀回工具建立私人本機JSON，不上傳、不覆蓋、不輸出原始碼，不新增OAuth。實際提交讀回V8語法及原canonical/provider generator定向10/10（mock transport與非密碼學fixture digest），原Node自測新增7項、CI49783074970 pending；前輪49780798290 offline成功、family仍in_progress，49781998970尚無job結果。未執行真實Google封存；本機備份之後仍須放入已批准私人Drive目的地並由現有完整備份驗證器讀回，state/pending/history與stop/drain獨立驗證維持。",
+        "focusedChecks": 10,
+        "newIntegratedChecks": 7,
+        "run": 49783074970,
         "status": "FOCUSED_PASS_CI_PENDING",
         "liveVerified": false
       }
