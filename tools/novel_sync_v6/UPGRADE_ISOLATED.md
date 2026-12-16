@@ -88,15 +88,24 @@ W5 新增獨立 `WORKSPACE_W5_OWNER_DISPATCH_SCOPE_V1` 及 server internal `nove
 
 ## W4 終態獨立驗收元件（候選，未部署）
 
-新增固定 `novelV6WorkspaceOwnerW4ArtifactProbe(kind, challenge)`；GAS 候選唯讀探測入口與 Node 固定版本呼叫器及聚合器皆已接合，仍未部署，不是現在可要求作者執行的安裝命令。依當前 MYSELF principal、已停用 bootstrap、既有完成 cursor、固定 kind、challenge及 scope/terminal artifact 雜湊核對，120秒界限。前八scenario終態唯讀、literal queue/preview/pair既有不可變證據重讀、W4A五條final lane（METADATA/DISCOVERY/READING/EXCEPTION/FOLDER）終態獨立元件；固定owner GAS探測入口共16 kind（11 scenario+5 lane），新鮮challenge、MYSELF當前principal、paused bootstrap與cursor、scope、終態雜湊、120秒界限；拒絕缺證、漂移及review寫入，不生成補造收據。
+新增固定 `novelV6WorkspaceOwnerW4ArtifactProbe(kind, challenge)`；GAS 候選唯讀探測入口與 Node 固定版本呼叫器及聚合器皆已接合，仍未部署，不是現在可要求作者執行的安裝命令。依當前 MYSELF principal、已停用 bootstrap、既有完成 cursor、固定 kind、challenge及 scope/terminal artifact 雜湊核對，120秒界限。前八scenario終態唯讀、literal queue/preview/pair既有不可變證據重讀、W4A五條final lane（METADATA/DISCOVERY/READING/EXCEPTION/FOLDER）終態獨立元件；原始固定owner GAS探測入口16 kind（11 scenario+5 lane）；下節擴充至20 kind，新鮮challenge、MYSELF當前principal、paused bootstrap與cursor、scope、終態雜湊、120秒界限；拒絕缺證、漂移及review寫入，不生成補造收據。
 
-原有情境步進與終態驗證分離；驗證不建立缺少的歷史收據、不重跑寫入或輪轉 lane、不領新lease、不推進checkpoint。一般資料夾驗證沿原有完整provider tree與queue/writer receipt索引；圖片／原生文件重用既有獨立讀回檢查，不代表完整修訂史。W4A author create/updates的完整獨立歷史及ADMISSION/AUTHOR final lane、完整跨scenario/lane歷史與phase/receipt/gate authority、實際GAS/Drive隔離驗收仍缺。既有terminal/current artifact非全歷史證明；不能從完成游標推W4 PASS，不能啟用owner W5 endpoint。legacy每principal及完整pending/原件/歷史保全、C2全域provider/24 phases與衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4成本公平追趕、正式schedule/activation、C7/W6/W7仍待。
+原有情境步進與終態驗證分離；驗證不建立缺少的歷史收據、不重跑寫入或輪轉 lane、不領新lease、不推進checkpoint。一般資料夾驗證沿原有完整provider tree與queue/writer receipt索引；圖片／原生文件重用既有獨立讀回檢查，不代表完整修訂史。W4A author歷史及ADMISSION/AUTHOR的候選程式已在下節接合；完整跨scenario/lane歷史與phase/receipt/gate authority、實際GAS/Drive隔離驗收仍缺。既有terminal/current artifact非全歷史證明；不能從完成游標推W4 PASS，不能啟用owner W5 endpoint。legacy每principal及完整pending/原件/歷史保全、C2全域provider/24 phases與衝突中斷/閱讀/folder、C6 Drive歷史/遠端CAS、C3原件、C4成本公平追趕、正式schedule/activation、C7/W6/W7仍待。
 
 CI 49687978077 固定源碼 `ab1f9c7fb1c355d60a3e1a37e1122ab98dd6b2cd`，4697整合、22 candidate、73本地W5 CAS、103 source-package，offline/family-chain均success。無新OAuth、真實部署、正式資料寫入或gate升級。
 
 ### W4 owner 端固定傳輸與唯讀回執集合（候選，不需現在操作）
 
-- 私人 scope 為 WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_V1，欄位精確為 schema=1,kind,ownerApproved=true,executable（既有已核准 MYSELF remote scope）,principalSha256,bootstrapPin,cursorSha256,scenarios,seal；必須由實際核准及既有真實讀回取得，不能手填當作PASS。scenarios為16個固定kind的非空去重子集，不能指定任意函式。保持既有 observer/execution 分離 token，不增加 OAuth。
+- 私人 scope 為 WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_V1，欄位精確為 schema=1,kind,ownerApproved=true,executable（既有已核准 MYSELF remote scope）,principalSha256,bootstrapPin,cursorSha256,scenarios,seal；必須由實際核准及既有真實讀回取得，不能手填當作PASS。scenarios為20個固定kind的非空去重子集（舊16 kind子集仍有效，不代表新完整集合），不能指定任意函式。保持既有 observer/execution 分離 token，不增加 OAuth。
 - `--observe-w4-artifact <scope> <new-private-output> <kind> --owner-confirms-read-only-w4-artifact`：前後獨立查驗固定部署version、原始碼及file-set SHA256、MYSELF；固定函式、隨機32-byte challenge、devMode=false，僅一次 scripts.run POST。整體120秒，嚴格校驗writer、principal、bootstrap/cursor、kind、terminal status、時間順序、兩層seal、sourceWrites=0、gate/release=false，拒絕缺失、異常欄位、漂移、超時。不重試未知執行。
 - `--collect-w4-artifacts <scope> <new-private-dir> --owner-confirms-read-only-w4-artifacts`：順序執行每個核准kind，各獨立前後部署驗證與fresh challenge；repo外新私人目錄、獨占寫入每個回執及reconciled.json，失敗停止並保留已完成回執。集合驗證source/scope、nested seals、時間順序、重複kind與challenge replay，明列已核准及已實作kind的缺證。沒有跨probe原子快照，SHA封存不是數位簽名，外部自填JSON不是實際provider執行證明；receiptIntegrityOnly=true、historyVerified=false、atomicSnapshotVerified=false、gatePassed=false、liveW4Passed=false、releaseAuthorized=false。
 - 固定source `38af612ff5fc2f1b6a509344073a94ccf6715229`；CI 49691923048 offline/family-chain雙success，37個W4 owner transport/reconciliation mock檢查（16種真實GAS函式mock接合及拒絕案例），4697 GAS整合不變、22 candidate、103 source-package、73本地W5 CAS。此為transport component，不是獨立完整歷史、phase/gate authority或真實W4驗收，不啟用W5 owner endpoint。
+
+### W4A 三次 author 交易歷史及 admission／actor 證據（候選，未部署）
+
+新增四個固定唯讀 kind：`AUTHOR_HISTORY_CREATE`、`AUTHOR_HISTORY_D2G`、`AUTHOR_HISTORY_G2D`、`WHEEL_ADMISSION`。只在已完成既有14 scenario cursor、W4A 最終七 lane 已封存、paused bootstrap、無trigger、無wheel lease及精確最終Doc ID/parent/version/Git head情況下讀取。原本 owner scope、MYSELF、120秒、challenge及前後部署讀回規則不變；每次歷史provider probe只處理一筆交易，實際GAS配額/耗時仍待驗。三次author component與admission集合必須同一stateSha256；Node新增authorComponentSetComplete與authorStateSha256，僅回執集合一致性，非跨probe原子快照、簽名、W4或正式授權。
+
+- 原始 admission 當下以同一author journal CAS保存queue/preview與intent，核對fingerprint、observation digest、plan pin、scope及無公開/dispatch授權；actor verified edit後、progress前保存before/after、plan、provider response及seal，重跑僅接受完全相同的已存receipt。舊歷史缺件如實hold，不補造、重置或重新執行來源寫入。
+- 同一不可變manifest讀回三個operation、各PREPARED/PENDING/READBACK/PROMOTED、兩個歷史promoted archive、最終row與queue promotion，固定CREATE→D2G UPDATE→G2D UPDATE、同一Doc ID、已知合成內容、baseline/operation key、Docs response/dispatch；拒絕缺證、錯序、tamper或漂移。
+- 歷史Git固定commit、parent、operation message、精確單path tree delta、實際blob bytes及SHA讀回；原生私有copy/結構、已列修訂、DOCX與prewrite bytes重新核對。舊native結構直接重建literal patch，與actor／G2D preflight的revision及patch hash一致才通過該組件；最終Docs response revision與live export一致。仍保留fullProviderHistoryVerified=false，Google API不可見歷史不冒充保全，無source write或正式gate。
+- 固定候選源碼 `a0af78cfb6af008e6242286952e018e8dffc745e`：CI 49695961953 offline success，4731 GAS整合（+34，移除歷史測試重複註冊後），42 W4 owner REST/reconciliation mock（+5），22 candidate，103 source-package；實際owner雲端驗收與phase/gate authority未完成，不開啟W5 owner executable endpoint。
