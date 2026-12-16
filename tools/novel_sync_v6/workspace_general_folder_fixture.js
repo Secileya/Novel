@@ -27,7 +27,7 @@ function runV6WorkspaceGeneralFolderFixture(S,io,c,reviewOnly=false){
   const roots=s.roots.slice();roots[pending]={...roots[pending],status:"VERIFIED"};save({...s,roots});return out("WORKSPACE_GENERAL_FOLDER_ROOT_VERIFIED");
  }
  const workspaceId=s.roots[0].intent.objectId,writeRootId=s.roots[1].intent.objectId,workspaceRoot={myDriveId:c.root,workspaceId,writeRootId},binding=hash(["GENERAL_FOLDER_FIXTURE",c.pin,workspaceRoot]),policyPin=hash([binding,"CREATE_FIXED_SYNTHETIC_FOLDERS_ONLY"]),body={schema:1,mode:"WORKSPACE_FOLDER_CREATE_ONLY",ownerApproved:true,publicationAuthorized:false,binding,policyPin,workspaceRoot,writerId:c.writerId},grant={...body,seal:hash(body)},parent=p=>p.slice(0,p.lastIndexOf("/")),key=p=>hash(["PATH",p,null,null]);
- const store=S.build(io,W),old=store.load()?.state;
+ const store=S.build(io,W),loaded=store.load(),old=loaded?.state;
  if(old&&(old.binding!==binding||old.policyPin!==policyPin))throw Error("WORKSPACE_GENERAL_FOLDER_PRIOR_SCOPE");
  // A completed tree must be read back from the provider every invocation.
  // Unknown children, reused IDs, nonfolder content, tag/ACL drift all hold.
@@ -62,7 +62,7 @@ function runV6WorkspaceGeneralFolderFixture(S,io,c,reviewOnly=false){
    const k=key(p),r=old.rows[k],i=r?.intent,z=r?.receipt;
    if(r?.status!=="VERIFIED"||r.path!==p||r.key!==k||!i||!H(r.candidateSeal)||r.grantSeal!==grant.seal||i.tag!=="workspaceV6FolderIntent"||i.writerId!==c.writerId||i.key!==hash(["WORKSPACE_FOLDER_CREATE",binding,policyPin,k,r.candidateSeal,i.objectId,i.parentId,c.writerId])||seen.get(p)!==i.objectId||z?.kind!=="FOLDER_IDENTITY_READBACK"||z.path!==p||!eq(z.intent,i)||z.publicationAuthorized!==false||z.requiresFreshInventory!==true||!Number.isSafeInteger(z.inventoryRevision)||z.inventoryRevision>=prior.catalogRevision||!eq(old.receipts[i.key],z))return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
   }
-  if(!eq(io.head(W),store.load()?.ptr)||!eq(io.head(Q),q.ptr)||!io.current())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
+  if(!eq(io.head(W),loaded.ptr)||!eq(io.head(Q),q.ptr)||!io.current())return out("WORKSPACE_W4_ARTIFACT_REVIEW_REQUIRED");
   return out("WORKSPACE_GENERAL_FOLDER_PROVIDER_VERIFIED",{folders:paths.length+2,projectFolders:paths.length,fileCandidates:files.length,syntheticOnly:true,providerTreeSha256:hash([...seen]),receiptEvidenceSha256:hash([old,q.ptr])});
  }
  const rootCurrent=()=>{guard();return exact(s.roots[0].intent)&&exact(s.roots[1].intent)&&unique(c.root,c.rootName,workspaceId)&&unique(workspaceId,"小說",writeRootId);};
