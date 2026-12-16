@@ -1116,6 +1116,8 @@ async function legacyRawRevisionTests(){
  try{
   reset();stateMeta=sourceReads=0;reviewMode="";
   const loc=await runLegacyIndexLocatorPlan(locPlan,locDir,rio,1);
+  ok("completed locator result passes directly into the existing preservation runner",C(legacyPreservationPlanInput(loc))===C(loc.batchPlan));
+  const {seal:ls,...lb}=loc;ok("partial or tampered locator result cannot become a preservation plan",await fail(()=>legacyPreservationPlanInput(seal({...lb,completedBatches:0})))&&await fail(()=>legacyPreservationPlanInput({...loc,locatedIndexTasks:3})));
   ok("actual checkpoint census derives exact native and binary index task scopes without original content or revision reads",loc.known===2&&loc.locatedIndexTasks===2&&loc.batchPlan.observations.length===2&&loc.completedBatches===1&&loc.sourceContentsRead===false&&downloads===0&&lists===0&&loc.gatePassed===false&&legacyPreservationBatchPlan(loc.batchPlan).length===1);
   reset();stateMeta=sourceReads=0;const resumed=await runLegacyIndexLocatorPlan(locPlan,locDir,rio,1);
   ok("completed locator private receipt reopens without rescanning originals",resumed.processedBatches.length===0&&resumed.locatedIndexTasks===2&&sourceReads===0&&C(resumed.batchPlan)===C(loc.batchPlan));
@@ -1758,6 +1760,14 @@ async function runLegacyBatchPlan(plan,dir,io,limit=1,observeOnly=false){
  // Metadata-only discovery prepares the existing read-only revision-index
  // tasks. A backup pair or retained revision needs independent provenance;
  // never guess a backup or upgrade metadata into content preservation.
+// The completed locator result is directly consumable by the preservation
+// runner: do not ask the owner to extract or edit thousands of task IDs.
+function legacyPreservationPlanInput(input){
+ if(input?.kind==="WORKSPACE_OWNER_LEGACY_BATCH_PLAN_V1"){legacyPreservationBatchPlan(input);return input;}
+ const {seal,...b}=input||{},p=b.batchPlan;
+ if(b.kind!=="WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_REVIEW_V1"||b.schema!==1||!sha256(seal)||digest(C(b))!==seal||b.gatePassed!==false||b.releaseAuthorized!==false||b.checkpointStable!==true||b.sourceContentsRead!==false||b.providerHistoryVerified!==false||b.originalVersionHistoryVerified!==false||!Number.isSafeInteger(b.plannedBatches)||b.plannedBatches<1||b.completedBatches!==b.plannedBatches||!Array.isArray(b.missingSourceIds)||b.missingSourceIds.length!==0||!Array.isArray(b.unlocated)||!Number.isSafeInteger(b.known)||b.known!==b.locatedIndexTasks+b.unlocated.length||!p||p.registry?.seal!==b.registrySeal||p.anchor?.writerId!==b.writerId||p.observations?.length!==b.locatedIndexTasks||!p.observations.every(t=>t.kind==="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"&&t.censusSha256===b.censusSha256))throw Error("OBSERVER_LEGACY_LOCATOR_RESULT_NOT_READY");
+ legacyPreservationBatchPlan(p);return p;
+}
 function legacyIndexLocatorPlan(plan){
  const {seal,...b}=plan||{},r=b.registry,a=b.anchor;
  if(Object.keys(b).sort().join(",")!=="anchor,kind,ownerApproved,registry,schema"||b.schema!==1||b.kind!=="WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1"||b.ownerApproved!==true||!sha256(seal)||digest(C(b))!==seal||!id(r?.writerId))throw Error("OBSERVER_LEGACY_LOCATOR_SCOPE");
@@ -2343,7 +2353,7 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,reconstructW4TerminalArtifacts,compareW4TerminalReceiptArtifacts,w4QueueHistoryInput,acquireW4QueueHistoryInput,observeW4QueueHistory,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,validateLegacyPreservationReview,collectLegacyPreservationReview,mergeLegacyPreservationBatches,collectLegacyCoverageReview,legacyPreservationBatchPlan,readLegacyBatchJournal,runLegacyBatchPlan,legacyPreservationPlanInput,legacyIndexLocatorPlan,runLegacyIndexLocatorPlan,phaseReceiptReviewScope,observeReleaseIndexCommitment,observePhaseReceiptComponents,auditPreactivationReview,readPreactivationJournal,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 function ownerReviewLease(scopeSeal,kind,writerId,current){
  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),writerId);
  if(current()!==true)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -2433,7 +2443,7 @@ if(require.main===module)(async()=>{
  }
  if(mode==="--observe-legacy-batches"||mode==="--reconcile-legacy-batches"){
   if(!scopePath||!outPath||extra.length<2||extra.length>3||extra[1]!=="--owner-confirms-read-only-legacy-batches")throw Error("OBSERVER_LEGACY_BATCH_USAGE");
-  const p=privatePath(scopePath,true),raw=fs.readFileSync(p,"utf8"),plan=JSON.parse(raw),dest=privatePath(extra[0],false),root=legacyBatchDirectory(outPath),limit=extra.length===3?Number(extra[2]):1;
+  const p=privatePath(scopePath,true),raw=fs.readFileSync(p,"utf8"),plan=legacyPreservationPlanInput(JSON.parse(raw)),dest=privatePath(extra[0],false),root=legacyBatchDirectory(outPath),limit=extra.length===3?Number(extra[2]):1;
   if(dest===root||dest.startsWith(root+path.sep)||fs.existsSync(dest))throw Error("OBSERVER_LEGACY_BATCH_OUTPUT");
   const st=fs.lstatSync(p,{bigint:true}),stamp=x=>C([String(x.dev),String(x.ino),String(x.size),String(x.mtimeNs),String(x.ctimeNs),String(x.mode),String(x.nlink)]),initial=stamp(st);
   if(st.nlink!==1n)throw Error("OBSERVER_LEGACY_BATCH_PRIVATE_SCOPE");
