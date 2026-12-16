@@ -133,7 +133,7 @@ function v6WorkspaceLiteralWitnessSummary(S,io){
 // are replaced before entry, even if a corrupt cursor takes a wrong branch.
 function v6WorkspaceW4ReadOnlyIO(io){
  const denied=()=>{throw Error("WORKSPACE_W4_REVIEW_WRITE_DENIED");};
- return {...io,writeState:denied,save:denied,setHead:denied,put:denied,allocateId:denied,allocateFolders:denied,create:denied,createFolder:denied,createRef:denied,importDoc:denied,prepare:denied,prepareSeed:denied,run:denied,richStep:denied,writeApproved:()=>false};
+ const copy={...io};for(const k of ["writeState","save","setHead","put","allocateId","allocateFolders","create","createFolder","createRef","importDoc","prepare","prepareSeed","run","richStep","batchUpdate","prepareBatchUpdate","post","patch","createPrivate","createMedia","recordResponse","recordDispatch","recordCreateResponse"])if(typeof copy[k]==="function")copy[k]=denied;return {...copy,writeApproved:()=>false};
 }
 function v6WorkspaceW4TerminalReview(S,io,kind,ready,run,want){
  const C=S.canonical,out=(status,extra={})=>({status,scenario:kind,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false,...extra}),current=io.current||io.valid,digest=io.digest||io.digestText;
