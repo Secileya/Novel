@@ -2367,7 +2367,7 @@ function mergeLegacyPreservationBatches(registry,anchor,census,batches){
    const x=row(k),version=e.witness?.sourceVersion??e.source?.version;
    if(!z.checkpointStable){x.drift=true;holds.add("LEGACY_BATCH_CHECKPOINT_CHANGED");}
    if(v.status==="COMPONENT_HOLD"||v.status==="OWNER_LEGACY_RAW_PAIR_HOLD"){
-    if(v.status==="COMPONENT_HOLD"?v.reason!==name+"_REVIEW_REQUIRED":v.reason!=="HISTORICAL_VERSION_REQUIRED"||v.scopeSeal!==e.seal||v.sourceId!==k)throw Error("OBSERVER_LEGACY_COVERAGE_HOLD");
+    if((v.status==="COMPONENT_HOLD"?v.reason!==name+"_REVIEW_REQUIRED":v.reason!=="HISTORICAL_VERSION_REQUIRED")||v.scopeSeal!==e.seal||v.sourceId!==k||v.originalVersionHistoryVerified!==false)throw Error("OBSERVER_LEGACY_COVERAGE_HOLD");
     x.failed=true;continue;
    }
    if(!checkSeal(v,true)||v.scopeSeal!==e.seal||v.writerId!==old.writerId||v.censusSha256!==pin||v.sourceId!==k||v.originalVersionHistoryVerified!==false)throw Error("OBSERVER_LEGACY_COVERAGE_COMPONENT");
