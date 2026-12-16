@@ -451,13 +451,15 @@ async function remoteTests(){
 
 // Independent read-only current-principal probe. Explicit separate scope:
 // never extend the ordinary executable allowlist to a migration operation.
-async function observePrincipal(scope,io){
+async function observePrincipal(scope,io,sharedChallenge=null){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),time=x=>Number.isSafeInteger(x)&&x>=0;
  const {seal,...body}=scope||{};
  if(!scope||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_PRINCIPAL_SCOPE_V1"||scope.ownerApproved!==true||!H(scope.principalSha256)||!H(seal)||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","executable","principalSha256"].sort())||digest(C(body))!==seal)throw Error("OBSERVER_PRINCIPAL_SCOPE");
  const g=remoteScope(scope.executable),pin=C(scope),start=io.now(),current=()=>io.current()===true&&C(scope)===pin;
  if(!time(start)||!current())throw Error("OBSERVER_PRINCIPAL_SCOPE");
- const proof=await remotePreflight(g,{...io,current}),challenge=crypto.randomBytes(32).toString("hex");
+ const challenge=sharedChallenge===null?crypto.randomBytes(32).toString("hex"):sharedChallenge;
+ if(!H(challenge))throw Error("OBSERVER_PRINCIPAL_CHALLENGE");
+ const proof=await remotePreflight(g,{...io,current});
  const token=io.executionToken();if(!current())throw Error("OBSERVER_PRINCIPAL_REVOKED");
  const response=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,262144,"POST",{function:"novelV6WorkspaceOwnerPrincipalProbe",parameters:[challenge],devMode:false});
  const r=response?.response?.result;
@@ -802,6 +804,109 @@ async function legacySourceBackupTests(){
 }
 
 
+
+// Independently collect the declared registry's available components in
+// one bounded window. This is NOT a closed live roster grant: the current
+// owner executable can observe only its own principal. Old projects still
+// need actual per-principal execution and preservation at the final cutover.
+// Never let a caller supply an asserted "all principals enumerated" result.
+async function observeWriterRosterComponents(scope,registry,roster,io){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),same=(a,b)=>C(a)===C(b),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return digest(C(b))===seal;},keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
+ if(!sealed(registry)||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||!id(registry.writerId)||!id(registry.workspaceRootId)||![registry.binding,registry.sourceSha256,registry.manifestSha256,registry.fileSetSha256].every(H)||!gitSha(registry.sourceCommit)||registry.triggerId!==null&&!id(registry.triggerId)||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x?.writerId)||x.writerId===registry.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length)throw Error("OBSERVER_ROSTER_REGISTRY");
+ const ids=[registry.writerId,...registry.legacy.map(x=>x.writerId)],sorted=x=>x.slice().sort();
+ if(!sealed(roster)||!keys(roster,"schema,kind,ownerApproved,registrySeal,writerId,projects,seal")||roster.schema!==1||roster.kind!=="WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1"||roster.ownerApproved!==true||roster.registrySeal!==registry.seal||roster.writerId!==registry.writerId||!Array.isArray(roster.projects)||!same(sorted(roster.projects.map(x=>x?.writerId)),sorted(ids))||roster.projects.some(x=>!keys(x,"writerId,principals")||!id(x.writerId)||!Array.isArray(x.principals)||!x.principals.length||x.principals.length>32||x.principals.some(p=>!H(p))||new Set(x.principals).size!==x.principals.length))throw Error("OBSERVER_ROSTER_SCOPE");
+ if(!sealed(scope)||!keys(scope,"schema,kind,ownerApproved,registrySeal,rosterSeal,legacyProjects,principalEntries,backupEntries,seal")||scope.schema!==1||scope.kind!=="WORKSPACE_OWNER_ROSTER_COMPONENT_SCOPE_V1"||scope.ownerApproved!==true||scope.registrySeal!==registry.seal||scope.rosterSeal!==roster.seal||!Array.isArray(scope.principalEntries)||!Array.isArray(scope.backupEntries)||!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_ROSTER_SCOPE");
+ const legacyScope=approvedScope(scope.legacyProjects),legacyIds=registry.legacy.map(x=>x.writerId),expected=roster.projects.find(x=>x.writerId===registry.writerId).principals;
+ if(!same(sorted(legacyScope.projects.map(x=>x.writerId)),sorted(legacyIds))||scope.principalEntries.length>expected.length||new Set(scope.principalEntries.map(x=>x?.scope?.principalSha256)).size!==scope.principalEntries.length||scope.backupEntries.length>legacyIds.length||new Set(scope.backupEntries.map(x=>x?.scope?.writerId)).size!==scope.backupEntries.length)throw Error("OBSERVER_ROSTER_SCOPE");
+ for(const e of scope.principalEntries){
+  const p=e?.scope,g=remoteScope(p?.executable);
+  if(!keys(e,"scope,readSlot,executionSlot")||!slot(e.readSlot)||!slot(e.executionSlot)||!sealed(p)||!keys(p,"schema,kind,ownerApproved,executable,principalSha256,seal")||p.schema!==1||p.kind!=="WORKSPACE_OWNER_PRINCIPAL_SCOPE_V1"||p.ownerApproved!==true||!expected.includes(p.principalSha256)||g.scriptId!==registry.writerId||g.codeSha256!==registry.sourceSha256||g.fileSetSha256!==registry.fileSetSha256)throw Error("OBSERVER_ROSTER_PRINCIPAL_SCOPE");
+ }
+ for(const e of scope.backupEntries){
+  const b=e?.scope,old=registry.legacy.find(x=>x.writerId===b?.writerId),project=legacyScope.projects.find(x=>x.writerId===b?.writerId),ps=approvedScope(b?.projectScope),d=b?.backup;
+  if(!keys(e,"scope,driveSlot")||!slot(e.driveSlot)||!sealed(b)||!keys(b,"schema,kind,ownerApproved,writerId,stoppedSourceSha256,projectScope,backup,seal")||b.schema!==1||b.kind!=="WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1"||b.ownerApproved!==true||!old||b.stoppedSourceSha256!==old.stoppedSourceSha256||!same(ps.projects,[project])||!keys(d,"id,parentId,version,bytesSha256")||!id(d.id)||!id(d.parentId)||d.id===d.parentId||!H(d.bytesSha256)||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version))throw Error("OBSERVER_ROSTER_BACKUP_SCOPE");
+ }
+ const pin=C([scope,registry,roster]),current=()=>io.current()===true&&C([scope,registry,roster])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
+ const check=()=>{if(!current())throw Error("OBSERVER_ROSTER_REVOKED");},challenge=crypto.randomBytes(32).toString("hex"),principals=[],holds=[];
+ check();
+ for(const p of expected){
+  const e=scope.principalEntries.find(x=>x.scope.principalSha256===p);
+  if(!e){holds.push({writerId:registry.writerId,principalSha256:p,reason:"CURRENT_PRINCIPAL_SCOPE_MISSING"});continue;}
+  try{
+   const readToken=()=>io.readToken(e.readSlot),executionToken=()=>io.executionToken(e.executionSlot),result=await observePrincipal(e.scope,{now:io.now,current,readToken,executionToken,fetch:io.scriptFetch},challenge);
+   check();principals.push(result.observation);
+  }catch(_){check();holds.push({writerId:registry.writerId,principalSha256:p,reason:"CURRENT_PRINCIPAL_OBSERVATION_REQUIRED"});}
+ }
+ const triggers=principals.flatMap(x=>x.triggers);
+ const triggerMatch=principals.length===expected.length&&new Set(principals.map(x=>x.scriptPropertiesSha256)).size===1&&new Set(triggers.map(x=>x.id)).size===triggers.length&&(registry.triggerId===null?triggers.length===0:triggers.length===1&&triggers[0].id===registry.triggerId&&triggers[0].handler==="novelV6RuntimeTick"&&triggers[0].clock===true);
+ if(!triggerMatch)holds.push({writerId:registry.writerId,reason:"CURRENT_TRIGGER_OR_PRINCIPAL_ROSTER_REVIEW"});
+ const legacy=[];
+ // Per-project observation prevents one inaccessible project from hiding
+ // successful independent observations of other registered writers.
+ for(const old of registry.legacy){
+  check();const p=legacyScope.projects.find(x=>x.writerId===old.writerId),body={schema:1,kind:"WORKSPACE_OWNER_REST_READ_SCOPE_V1",ownerApproved:true,projects:[p]},single={...body,seal:digest(C(body))};
+  let project=null,backup=null;
+  try{
+   project=(await collect(single,{now:io.now,current,token:io.projectToken,get:(r,w,t)=>transport(r,w,t,io.scriptFetch)})).projects[0];check();
+  }catch(_){check();holds.push({writerId:old.writerId,reason:"LEGACY_PROJECT_OBSERVATION_REQUIRED"});}
+  const stoppedComponent=!!project&&project.sourceSha256===old.stoppedSourceSha256&&project.nonterminalProcesses===0&&project.versionedDeployments===0&&project.entryPoints===0;
+  if(!stoppedComponent)holds.push({writerId:old.writerId,reason:"LEGACY_SOURCE_DEPLOYMENT_OR_PROCESS_REVIEW"});
+  const b=scope.backupEntries.find(x=>x.scope.writerId===old.writerId);
+  if(stoppedComponent&&b){
+   try{backup=await observeLegacySourceBackup(b.scope,{now:io.now,current,projectToken:io.projectToken,projectGet:(r,w,t)=>transport(r,w,t,io.scriptFetch),driveToken:()=>io.driveToken(b.driveSlot),driveFetch:io.driveFetch});check();}
+   catch(_){check();holds.push({writerId:old.writerId,reason:"LEGACY_SOURCE_BACKUP_REVIEW"});}
+  }else holds.push({writerId:old.writerId,reason:"LEGACY_SOURCE_BACKUP_NOT_VERIFIED"});
+  const required=roster.projects.find(x=>x.writerId===old.writerId).principals;
+  for(const principalSha256 of required)holds.push({writerId:old.writerId,principalSha256,reason:"LEGACY_ACTUAL_PRINCIPAL_PROBE_REQUIRED"});
+  holds.push({writerId:old.writerId,reason:"LEGACY_STATE_AND_ORIGINAL_HISTORY_REQUIRED"});
+  legacy.push({writerId:old.writerId,project,sourceBackup:backup,requiredPrincipals:required.length,observedPrincipals:0,sourceDeploymentProcessComponentVerified:stoppedComponent,pausedVerified:false,pendingPreservation:"NOT_VERIFIED"});
+ }
+ check();
+ const evidence={schema:1,kind:"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",scopeSeal:scope.seal,registrySeal:registry.seal,rosterSeal:roster.seal,startedAt:start,observedAt:io.now(),challenge,declaredProjectCount:ids.length,declaredPrincipalCount:roster.projects.reduce((n,x)=>n+x.principals.length,0),currentPrincipals:principals,currentTriggerRosterVerified:triggerMatch,legacy,holds,allPrincipalsEnumerated:false,allProjectsEnumerated:false,gatePassed:false,releaseAuthorized:false};
+ return {...evidence,seal:digest(C(evidence))};
+}
+async function rosterComponentTests(){
+ const {identity}=require("./upgrade_isolated.cjs"),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fail=async f=>{try{await f();return false;}catch(_){return true;}},seal=b=>({...b,seal:digest(C(b))}),H="a".repeat(64),email="fixture-owner@example.invalid",principal=digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email]));
+ const files=[{name:"appsscript",type:"JSON",source:'{"runtimeVersion":"V8","executionApi":{"access":"MYSELF"}}'},...[1,2,3].map(i=>({name:"Code"+i,type:"SERVER_JS",source:"/* GENERATED V6 isolated build, source "+"a".repeat(40)+". Part "+i+" of 3. Do not edit. */\n// fixture"}))],x=identity(files),executable=seal({schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId:"writer",deploymentId:"dep",versionNumber:3,codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,allowed:["STATUS"]}),ps=seal({schema:1,kind:"WORKSPACE_OWNER_PRINCIPAL_SCOPE_V1",ownerApproved:true,executable,principalSha256:principal});
+ const oldFiles=[{name:"appsscript",type:"JSON",source:"{}"},{name:"Code",type:"SERVER_JS",source:"// old source"}],oldSha=projectSourceDigest(S,{digest},"old",{scriptId:"old",files:oldFiles}).sha256,oldRaw=Buffer.from(JSON.stringify({scriptId:"old",files:oldFiles})),oldProject=seal({schema:1,kind:"WORKSPACE_OWNER_REST_READ_SCOPE_V1",ownerApproved:true,projects:[{writerId:"old",credentialSlot:"OLD"}]}),backup=seal({schema:1,kind:"WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1",ownerApproved:true,writerId:"old",stoppedSourceSha256:oldSha,projectScope:oldProject,backup:{id:"backup",parentId:"folder",version:"1",bytesSha256:crypto.createHash("sha256").update(oldRaw).digest("hex")}});
+ const registry=seal({schema:1,mode:"WORKSPACE_WRITER_ROSTER_V1",ownerApproved:true,writerId:"writer",binding:H,workspaceRootId:"root",sourceSha256:x.codeSha256,manifestSha256:x.manifestSha256,fileSetSha256:x.fileSetSha256,sourceCommit:x.source,triggerId:null,legacy:[{writerId:"old",stoppedSourceSha256:oldSha,stoppedStateSha256:H,handlers:["syncQuick"]}]});
+ const roster=seal({schema:1,kind:"WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1",ownerApproved:true,registrySeal:registry.seal,writerId:"writer",projects:[{writerId:"writer",principals:[principal]},{writerId:"old",principals:[principal]}]}),body={schema:1,kind:"WORKSPACE_OWNER_ROSTER_COMPONENT_SCOPE_V1",ownerApproved:true,registrySeal:registry.seal,rosterSeal:roster.seal,legacyProjects:oldProject,principalEntries:[{scope:ps,readSlot:"READ",executionSlot:"EXEC"}],backupEntries:[{scope:backup,driveSlot:"DRIVE"}]},scope=seal(body);
+ let mode="",now=1000,live=true,calls=0,posts=0;
+ const owner={ownedByMe:true,shared:false,trashed:false},F="application/vnd.google-apps.folder";
+ const io={now:()=>now,current:()=>live,readToken:k=>k==="READ"?"read":null,executionToken:k=>k==="EXEC"?"exec":null,projectToken:k=>k==="OLD"?"legacy":null,driveToken:k=>k==="DRIVE"?"drive":null,scriptFetch:async(u,o)=>{
+  calls++;const url=new URL(u);if(url.origin!=="https://script.googleapis.com"||o.redirect!=="error")throw Error("fixture");
+  let b;
+  if(o.method==="POST"){
+   posts++;const q=JSON.parse(o.body);if(o.headers.Authorization!=="Bearer exec"||q.function!=="novelV6WorkspaceOwnerPrincipalProbe"||q.devMode!==false)throw Error("fixture request");
+   const observation=legacyStateCore.principal(S,{digest,now:()=>now,current:()=>true,writerId:()=>"writer",principal:()=>mode==="wrong-principal"?"other@example.invalid":email,triggers:()=>mode==="trigger"?[{id:"extra",handler:"unknown",clock:true}]:[],scriptProperties:()=>({}),userProperties:()=>({}),lock:f=>f()},"writer",q.parameters[0]);b={done:true,response:{result:{status:"WORKSPACE_OWNER_PRINCIPAL_COMPONENT",observation,gatePassed:false,releaseAuthorized:false}}};
+  }else if(url.pathname.includes("/projects/writer")){
+   if(o.headers.Authorization!=="Bearer read")throw Error("fixture credential");
+   b=url.pathname.endsWith("/content")?{scriptId:"writer",files}:url.pathname.includes("/deployments/")?{deploymentId:"dep",deploymentConfig:{scriptId:"writer",versionNumber:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:"MYSELF"}}}]}:{scriptId:"writer",title:"Novel_Sync_V6_PRIVATE"};
+  }else{
+   if(o.headers.Authorization!=="Bearer legacy")throw Error("fixture legacy credential");
+   if(mode==="legacy-denied")return new Response("",{status:403});
+   b=url.pathname.endsWith("/content")?{scriptId:"old",files:oldFiles}:url.pathname.endsWith("/deployments")?{}:url.pathname.includes("processes:")?mode==="legacy-running"?{processes:[{functionName:"syncQuick",processStatus:"RUNNING"}]}:{}:{scriptId:"old",title:"Legacy"};
+  }
+  return new Response(JSON.stringify(b),{status:200});
+ },driveFetch:async(u,o)=>{
+  calls++;const url=new URL(u),[,,,,k,sub]=url.pathname.split("/");
+  if(url.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer drive"||!["root","folder","backup"].includes(k))throw Error("fixture drive");
+  if(url.searchParams.get("alt")==="media")return new Response(mode==="bad-backup"?Buffer.alloc(oldRaw.length):oldRaw,{status:200});
+  const b=sub==="permissions"?{permissions:[{type:"user",role:"owner"}]}:k==="root"?{id:"rootId",name:k,mimeType:F,version:"1",...owner}:k==="folder"?{id:k,name:k,mimeType:F,version:"1",parents:["rootId"],...owner}:{id:k,name:k,mimeType:"application/json",version:"1",size:String(oldRaw.length),parents:["folder"],capabilities:{canDownload:true},...owner};
+  return new Response(JSON.stringify(b),{status:200});
+ }};
+ const run=(s=scope,r=registry,t=roster)=>{calls=posts=0;return observeWriterRosterComponents(s,r,t,io);};
+ let r=await run();ok("actual V6 principal, legacy REST project and private backup composed into partial closed registry observation",posts===1&&r.currentTriggerRosterVerified===true&&r.legacy[0].sourceBackup.sourceBackupVerified===true&&r.legacy[0].sourceDeploymentProcessComponentVerified===true&&r.allPrincipalsEnumerated===false&&r.gatePassed===false&&r.holds.some(x=>x.reason==="LEGACY_ACTUAL_PRINCIPAL_PROBE_REQUIRED"));
+ for(const m of ["wrong-principal","trigger"]){mode=m;r=await run();ok("current "+m+" stays hold",r.currentTriggerRosterVerified===false&&r.holds.some(x=>x.reason==="CURRENT_TRIGGER_OR_PRINCIPAL_ROSTER_REVIEW"));}
+ for(const m of ["legacy-denied","legacy-running"]){mode=m;r=await run();ok("old "+m+" remains explicitly unverified",r.legacy[0].sourceDeploymentProcessComponentVerified===false&&r.legacy[0].sourceBackup===null);}
+ mode="bad-backup";r=await run();ok("actual backup drift prevents source preservation component",r.legacy[0].sourceBackup===null&&r.holds.some(x=>x.reason==="LEGACY_SOURCE_BACKUP_REVIEW"));
+ mode="";r=await run(seal({...body,principalEntries:[],backupEntries:[]}));ok("missing component scopes retained as holds without pretending all known principals observed",posts===0&&r.currentTriggerRosterVerified===false&&r.legacy[0].sourceBackup===null);
+ const {seal:ignored,...rb}=roster;ok("omitted declared legacy project blocks before network",await fail(()=>run(scope,registry,seal({...rb,projects:[roster.projects[0]]})))&&calls===0);
+ ok("foreign principal scope blocks before network",await fail(()=>run(seal({...body,principalEntries:[{...body.principalEntries[0],scope:seal({...Object.fromEntries(Object.entries(ps).filter(([k])=>k!=="seal")),principalSha256:H})}]})))&&calls===0);
+ live=false;ok("revoked scope no provider access",await fail(run)&&calls===0);
+ return out;
+}
+
 // Read-only independent W5 Git evidence, separate from native sender and
 // transaction journals. The immutable approved private manifest supplies
 // the exact edits; the actual receiver supplies both full trees and blobs.
@@ -1115,10 +1220,10 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
- if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,principalComponentChecks:(await principalTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
  if(mode==="--observe-principal"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-principal")throw Error("OBSERVER_PRINCIPAL_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
@@ -1131,6 +1236,13 @@ if(require.main===module)(async()=>{
   if(C(Object.keys(input).sort())!==C(["census","scope"]))throw Error("OBSERVER_LEGACY_PRESERVATION_SCOPE");
   const result=await (mode==="--observe-legacy-raw-pair"?observeLegacyRawPair:mode==="--observe-legacy-revision-index"?observeLegacyRevisionIndex:observeLegacyRetainedRevision)(input.scope,input.census,{current:()=>fs.readFileSync(p,"utf8")===raw,now:()=>Date.now(),token:()=>process.env.NOVEL_V6_LEGACY_DRIVE_READ_TOKEN,fetch});
   exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:result.status||"OWNER_LEGACY_PRESERVATION_COMPONENT_SAVED",gatePassed:false,releaseAuthorized:false}));return;
+ }
+ if(mode==="--observe-roster-components"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-roster-components")throw Error("OBSERVER_ROSTER_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),input=JSON.parse(raw);
+  if(C(Object.keys(input).sort())!==C(["registry","roster","scope"]))throw Error("OBSERVER_ROSTER_SCOPE");
+  const result=await observeWriterRosterComponents(input.scope,input.registry,input.roster,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw,readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch});
+  exclusiveRemoteFile(dest,result);console.log(JSON.stringify({status:"OWNER_ROSTER_COMPONENTS_SAVED",declaredProjects:result.declaredProjectCount,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
  }
  if(mode==="--observe-w5-published-git"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w5-git")throw Error("OBSERVER_W5_GIT_USAGE");
