@@ -1,6 +1,6 @@
 # Novel Sync V6｜統一工作區重構：現行工程接手入口
 
-更新：2026-12-16。工程規則，非小說 Canon。
+更新：2026-12-17。工程規則，非小說 Canon。
 
 **舊 S3 已被作者新目標取代，禁止繼續舊待辦。** 先讀 main 的 [唯一永久入口 SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) → [現行 CURRENT / 完整新總目標](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)，再讀 [統一讀寫入口與路由](https://github.com/Secileya/Novel/blob/main/小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md) 及本分支 [台帳](release_blockers_20261213.json) 的 workspaceRebase、handoff.activeStep、executionMode.next。新進 AI 不依賴聊天摘要。舊版本文件、MODULE_MAP、B01–B12 是待重用證據，不是現行施工清單。
 
@@ -10,6 +10,13 @@
 私人清冊 50筆只是定位起點，不是永久白名單或公開授權。全 Drive 搜尋必含根目錄及完整分頁；新工作區不取消舊來源盤點。共用規則、家庭01全文合併、閱讀可用性、版本/衝突/原件/隱私及真正雲端驗收保持。GitHub 為公開，未批准的範圍不發布。正常已核准範圍可持續同步，不應每章人工授權；新作品在批准邊界內自動發現，不擅自擴張。
 
 ## 現行控制台（唯一施工停點）
+
+### 2026-12-17｜現行唯一施工包 P1：打通真正的同步主幹
+
+必讀 main [CURRENT 完整交付行動企劃與固定施工包](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md) 最上方 12/17 企劃（已讀回 blob 97c6d30e3c9dd121a26e76864481c1aa6a8c71e3），及本分支台帳 workspaceRebase.deliveryPlan。**P1.1–P1.5 全部完成才是正常回覆條件，非完成其中一項就停。** 次序：執行鏈核對並實際簡化 → 公開入口及真實observer/共用引擎接合 → 新作/雙向更新/讀回/索引/再次tick主幹 → 競爭/撤銷/失聯/恢復/單一writer反例與成本 → 完整整合、CI、修錯、提交讀回。後續 P2 功能與效能、P3 遷移與保全、P4 閱讀家庭、P5 最終候選包、P6 真實驗收遷移、P7 正式發布切換；完整子項及退出條件只以 main CURRENT 企劃為準，不另定微型下一動作。
+
+現行 P1.1–P1.5 尚待整包收束；既有成果直接重用。最新功能提交 9bdf020be647a0457b587e1aeb2bcaa81bc43206 的 CI 49839737458 offline/family-chain 均成功；正式 tick 仍硬停用 unified mode，未完成接線；既有排程模型5情境僅2達標。此次僅補齊作者要求的固定企劃及交接路由，沒有改同步程式或正式資料，不能計為P1完成。真實工具/權限障礙只阻塞受影響部分，其他可行子項照做；逾時重接從同包未完成子項續作。七正式閘門、版本保全及一次最終部署維持，不新增同類驗證層。以下舊施工下一動作一律歷史，不再指揮施工。
+
 
 **12/16 最新實際施工（優先於下方歷史）：** 12/16 已回收逾時前兩個實際dev提交（差異97新增/6刪除，原provider blob abb059a4edbc431a232bfaede5bb8dd83f9679f2）：W5實際phase inspector已接入phase authority，核對真實owner-only新工作區兩層目錄、完整分頁及同名歧義、現行stopped writer state集合commitment、owner private capsule、exact Git baseline/rollback/candidate proof，拒絕head漂移及root/ACL變更；完整樹guard維持固定4次head讀取，不逐檔打ref。9bdf020b補全W5 preparation→durable ticket→owner dispatch scope自動接合：同一已核准preparation可明示dispatchApproved=true，才從已落盤ISSUED ticket衍生既有owner dispatch scope；不另要求手工輸入ticket seal，期限不超原核准，核對實際PENDING journal/manifest/descriptor，回覆遺失只讀回原ticket/相同scope，禁止重發、覆蓋異scope或回收已CLAIMED ticket。既有分開核准方式保持；動態排除範圍改變亦使W5 root/phase失效。實際source blob 8405e82ac19bf9b7e36bae540cb2df93c9ea1e6f；canonical V8 fixtures migration inspector12/12、dispatch40/40（新增7）、writer observer23/23；語法通過。phase/runtime完整測試缺其他build模組，未宣稱通過；最新完整CI仍未讀回。這些是GAS開發源碼，不是雲端完成；真正獨立W4 gate與legacy preservation仍是正式observer/public W5/tick的首要阻塞。下一動作優先實際私有歷史artifact/preservation replay與gate接線，再公開入口、W6實際phase/家庭canonical01/05、Drive migration，不新增同類手工核准。未部署、停舊writer、遷移或正式授權；W4/W6 NOT_PASSED、W5 NOT_APPLIED、W7 NOT_RELEASED。 台帳 `571bddbbb4738f8eaddd17f79d1d5dfcdf1ffd4f`。
 
