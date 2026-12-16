@@ -15091,12 +15091,12 @@
     },
     "deliveryPlan": {
       "date": "2026-12-17",
-      "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃與固定施工包",
+      "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "5064f4ed118a51eebc912e0f80659e14fa5f7d92",
+      "planCurrentBlob": "8a859e14661d33dbb2cd0df50b2ab260ebf8aad6",
       "currentPackage": "P1",
-      "firstUnverifiedTask": "P1.1",
-      "status": "PLAN_PERSISTED_IMPLEMENTATION_NOT_CLOSED",
+      "firstUnverifiedTask": "A",
+      "status": "REVIEW_APPROVED_SUBSTRATE_COMPARISON_NOT_CLOSED",
       "packages": [
         {
           "id": "P1",
@@ -15492,8 +15492,21 @@
         "schedulerModelTotal": 5,
         "formalGatesPassed": 0
       },
-      "completionRule": "All current package tasks, exit evidence, fixes, integration, commit/readback and durable checkpoint before ordinary completion response; continue other feasible subtasks on actual blocker. No new plan or duplicate verification layer; no premature install, no fake PASS, no relaxation of existing safety gates.",
-      "next": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。"
+      "completionRule": "P1–P7 are outcome/evidence categories, not mandatory serial work order. Preserve seven formal acceptance outcomes, user scope, privacy, versions, Canon, rollback and one final deployment. Reorder implementation using evidence; report concrete verified results and blockers, no fake PASS.",
+      "next": "A: bounded V3/V6 executable comparison; B: minimum real bidirectional persistence path. C/D/E independently where possible; early API/AI capability validation. No production writes or V3 changes.",
+      "activeWork": "A",
+      "dependencyOrder": [
+        "A",
+        "B",
+        [
+          "C",
+          "D",
+          "E"
+        ],
+        "F",
+        "G"
+      ],
+      "packageSemantics": "Historical task details retained as product acceptance requirements; no fixed implementation sequence or mandatory historical control architecture."
     }
   }
 }
