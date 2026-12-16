@@ -15093,10 +15093,10 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "8a859e14661d33dbb2cd0df50b2ab260ebf8aad6",
+      "planCurrentBlob": "371887bae2074075ba36dab8b6fb026853783eb5",
       "currentPackage": "P1",
-      "firstUnverifiedTask": "A",
-      "status": "REVIEW_APPROVED_SUBSTRATE_COMPARISON_NOT_CLOSED",
+      "firstUnverifiedTask": "B",
+      "status": "SUBSTRATE_SELECTED_LOCAL_PROOF_PASSED_PRODUCTION_INTEGRATION_OPEN",
       "packages": [
         {
           "id": "P1",
@@ -15493,8 +15493,8 @@
         "formalGatesPassed": 0
       },
       "completionRule": "P1–P7 are outcome/evidence categories, not mandatory serial work order. Preserve seven formal acceptance outcomes, user scope, privacy, versions, Canon, rollback and one final deployment. Reorder implementation using evidence; report concrete verified results and blockers, no fake PASS.",
-      "next": "A: bounded V3/V6 executable comparison; B: minimum real bidirectional persistence path. C/D/E independently where possible; early API/AI capability validation. No production writes or V3 changes.",
-      "activeWork": "A",
+      "next": "接合現存 author/provider 與正常、暫停入口的共用可運行同步核心；先驗 native Docs revision-aware 同 ID、RAW 無 CAS 可逆保全路由及真實介面成本。P1 未結案；C/D/E 可按依賴並行。",
+      "activeWork": "B",
       "dependencyOrder": [
         "A",
         "B",
@@ -15506,7 +15506,33 @@
         "F",
         "G"
       ],
-      "packageSemantics": "Historical task details retained as product acceptance requirements; no fixed implementation sequence or mandatory historical control architecture."
+      "packageSemantics": "Historical task details retained as product acceptance requirements; no fixed implementation sequence or mandatory historical control architecture.",
+      "selectionEvidence": {
+        "decision": "V6 existing core/exchange/checkpoint",
+        "v3": "實際部署備份 1454 行；原始 nsDecision_ / nsUpload_ 定向執行，非完整雲端效能比較",
+        "v6ExistingIsolationTests": 36
+      },
+      "localProof": {
+        "artifactId": 17034545914,
+        "packageSha256Verified": true,
+        "testCommit": "60816114eb31a9c606eb0920e32e7e014003b28c",
+        "ciIntegrationCommit": "78b1304a1f5f955ff35c390209695fedbb19d81d",
+        "passed": 13,
+        "total": 13,
+        "storage": "real local Git and persistent disk Drive simulation",
+        "googleDriveCASProven": false
+      },
+      "runtimeReduction": {
+        "commit": "a803eb60277c1a509886613de028f7c7058f0940",
+        "passedFocusedTests": 181,
+        "historyReaderCallsBefore": 5,
+        "historyReaderCallsAfter": 1,
+        "scope": "daily activated invocation only, exact current controls and lock, <=60 seconds from original check; no live authorization/writer/source/CAS caching",
+        "archiveDriftDetection": "next full verification; not immediate remote archive audit",
+        "cloudLatencyMeasured": false,
+        "ciRunId": 49872398348,
+        "fullCiPassClaimed": false
+      }
     }
   }
 }
