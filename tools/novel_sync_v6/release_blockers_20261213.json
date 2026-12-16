@@ -15093,7 +15093,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃與固定施工包",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "8d12a327e9733fe51a1dfab31d0e5f8af2446e9c",
+      "planCurrentBlob": "8bb5e9aec62d421f3d228a20891c15464005852c",
       "currentPackage": "P1",
       "firstUnverifiedTask": "P1.1",
       "status": "PLAN_PERSISTED_IMPLEMENTATION_NOT_CLOSED",
@@ -15107,7 +15107,19 @@
               "id": "P1.1",
               "title": "有限的執行鏈核對與實際減法",
               "status": "NOT_VERIFIED_COMPLETE",
-              "evidence": []
+              "evidence": [
+                {
+                  "date": "2026-12-17",
+                  "commits": [
+                    "69cef8f447cd33c8f67893f0952c4fdce59c4d06",
+                    "058f9df5f2d92802114aeb064e8fb54fda421e25",
+                    "2a64589219b4694ceb80d422a8e08d102c509920"
+                  ],
+                  "sourceReadback": true,
+                  "implemented": "Fresh batch property controls; validated same-value registry/scope reuse; release proof age from start",
+                  "remaining": "Historical gate/preservation provider and public runtime integration"
+                }
+              ]
             },
             {
               "id": "P1.2",
@@ -15125,13 +15137,30 @@
               "id": "P1.4",
               "title": "跑同一入口的反例",
               "status": "NOT_VERIFIED_COMPLETE",
-              "evidence": []
+              "evidence": [
+                {
+                  "sourceCommit": "2a64589219b4694ceb80d422a8e08d102c509920",
+                  "kind": "TARGETED_V8_MOCK",
+                  "wheelChecks": 48,
+                  "observerChecks": 25,
+                  "checkpointAuthorBatchIncludedInWheel": 17,
+                  "fullSameEntry": false
+                }
+              ]
             },
             {
               "id": "P1.5",
               "title": "完整整合與回歸",
               "status": "NOT_VERIFIED_COMPLETE",
-              "evidence": []
+              "evidence": [
+                {
+                  "sourceCommit": "2a64589219b4694ceb80d422a8e08d102c509920",
+                  "ciRun": 49853938257,
+                  "status": "NO_JOB_RESULT_YET",
+                  "sourceReadback": true,
+                  "fullBuildVerified": false
+                }
+              ]
             }
           ],
           "exit": "隔離/本地可執行版本實際跑完整上述序列，正式入口在有效授權環境可路由至同一引擎、無條件拒絕已替換為有實際provider的安全判斷，未授權仍拒絕；相應測試及提交可追溯。正式雲端W4留待P6，不要求作者先裝中間版。只完成P1.1、某個receipt/adapter或僅內部wheel測試均不能結束P1。"
