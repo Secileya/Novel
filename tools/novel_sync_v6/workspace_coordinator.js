@@ -46,11 +46,22 @@ function v6WorkspaceCoordinatorTransition(s,r,independentMaintenance=false){
   if(["WORKSPACE_IDENTITY_QUEUE_REFRESH_REQUIRED","WORKSPACE_IDENTITY_PIN_CHANGED"].includes(status))return go("USER");
  }
  if(stage==="FOLDER"){
-  if(["WORKSPACE_FOLDER_PREVIEW_SAVED","WORKSPACE_FOLDER_PREVIEW_CURRENT"].includes(status))return go(s.folderReturn==="QUEUE"?"QUEUE":"FOLDER_PROBE");
+  if(["WORKSPACE_FOLDER_PREVIEW_SAVED","WORKSPACE_FOLDER_PREVIEW_CURRENT"].includes(status)){
+   // After reconciliation let ready parent folders make progress without
+   // waiting for all unrelated queued file observations or hourly slot.
+   if(independentMaintenance&&s.folderReturn==="QUEUE"&&Number.isSafeInteger(r.summary?.READY_PARENT_RECHECK)&&r.summary.READY_PARENT_RECHECK>0)return {...go("FOLDER_PROBE"),folderReturn:"QUEUE"};
+   return go(s.folderReturn==="QUEUE"?"QUEUE":"FOLDER_PROBE");
+  }
   if(["WORKSPACE_FOLDER_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_FOLDER_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
  }
  if(stage==="FOLDER_PROBE"){
-  if(["WORKSPACE_FOLDER_WRITER_ABSENCE_PREVIEW_SAVED","WORKSPACE_FOLDER_WRITER_COLLISION_REVIEW","WORKSPACE_FOLDER_WRITER_IDLE","WORKSPACE_FOLDER_WRITER_SCOPE_REBASED"].includes(status))return go("DISPATCH_PREVIEW");
+  const resume=s.folderReturn==="QUEUE"?"QUEUE":"DISPATCH_PREVIEW";
+  if(status==="WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED"||status==="WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED"&&r.refreshRequired===true)return go("USER");
+  if(status==="WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED"&&r.refreshRequired===false)return go(resume);
+  if(["WORKSPACE_FOLDER_WRITER_ABSENCE_PREVIEW_SAVED","WORKSPACE_FOLDER_WRITER_COLLISION_REVIEW","WORKSPACE_FOLDER_WRITER_IDLE","WORKSPACE_FOLDER_WRITER_SCOPE_REBASED"].includes(status))return go(resume);
+  // A held folder or pending intent is not permission to mutate it; keep
+  // its journal, but allow unrelated file work in the production cycle.
+  if(independentMaintenance&&["WORKSPACE_FOLDER_WRITER_AUTHORITY_REQUIRED","WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED","WORKSPACE_FOLDER_WRITER_INTENT_STALE_REVIEW","WORKSPACE_FOLDER_WRITER_PREVIOUS_INTENT_REVIEW"].includes(status))return go(resume);
   if(["WORKSPACE_FOLDER_WRITER_QUEUE_REFRESH_REQUIRED","WORKSPACE_FOLDER_WRITER_PARENT_CHANGED_REVIEW"].includes(status))return go("USER");
  }
  if(stage==="DISPATCH_PREVIEW"){
@@ -216,6 +227,18 @@ function testV6WorkspaceCoordinator(){
  ok("ordinary direct admission keeps its original result and avoids census",admission(f,fast)===fast&&f.events.length===0);
  let called=0;
  ok("revocation after stale preview blocks recovery",runV6UnifiedAdmissionTurn({current:()=>++called===1,preview:()=>({status:"WORKSPACE_QUEUE_PAIR_REFRESH_REQUIRED"}),recover:()=>{throw Error("unexpected");}}).status==="UNIFIED_ADMISSION_CONTROL_CHANGED");
+ f=fixture();f.io.independentMaintenance=true;f.run();f.run();
+ ok("new folder backlog discovered at reconciliation",f.run({status:"WORKSPACE_QUEUE_RECONCILED"}).nextStage==="FOLDER");
+ ok("ready parent goes to the actual provider immediately",f.run({status:"WORKSPACE_FOLDER_PREVIEW_SAVED",summary:{READY_PARENT_RECHECK:1}}).nextStage==="FOLDER_PROBE"&&f.state.folderReturn==="QUEUE");
+ let proceeds=0;
+ const batch=runV6UnifiedMetadataBatch({current:()=>f.active,reserve:()=>true,step:()=>f.run(++proceeds===1?{status:"WORKSPACE_FOLDER_WRITER_RESERVED"}:{status:"WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED",refreshRequired:true})});
+ ok("reservation and provider readback in one bounded turn then fresh USER",batch.metadataBatch.steps===2&&f.state.stage==="USER"&&proceeds===2);
+ f=fixture();f.io.independentMaintenance=true;f.run();f.state.stage="FOLDER_PROBE";f.state.folderReturn="QUEUE";
+ ok("already witnessed receipt returns to queue without artificial census",f.run({status:"WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED",refreshRequired:false}).nextStage==="QUEUE");
+ f.state.stage="FOLDER_PROBE";f.state.folderReturn="QUEUE";
+ ok("existing pending authority hold leaves journal for review and unrelated queue proceeds",f.run({status:"WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED"}).nextStage==="QUEUE");
+ f.state.stage="FOLDER_PROBE";f.state.retryAt=0;
+ ok("unwitnessed created folder requests actual inventory refresh",f.run({status:"WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED"}).nextStage==="USER");
  return checks;
 }
 
@@ -537,7 +560,7 @@ function testV6WorkspaceRuntimeMetadataFence(S){
   if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("UNIFIED_METADATA_BATCH_LIMIT");
   let last=null,steps=0;
   const finish=(status,retryAt=0)=>({...last,status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,metadataBatch:{steps,limit,completeScopeVerified:false},retryAt});
-  const pageProgress=new Set(["INVENTORY_PAGE_COMMITTED","SHARED_ROUND_RECORDED","VISIBLE_PAGE_RECORDED","WORKSPACE_EXCEPTION_PAGE_SAVED","WORKSPACE_QUEUE_OBSERVED","WORKSPACE_IDENTITY_REVIEW_RECORDED"]);
+  const pageProgress=new Set(["INVENTORY_PAGE_COMMITTED","SHARED_ROUND_RECORDED","VISIBLE_PAGE_RECORDED","WORKSPACE_EXCEPTION_PAGE_SAVED","WORKSPACE_QUEUE_OBSERVED","WORKSPACE_IDENTITY_REVIEW_RECORDED","WORKSPACE_FOLDER_WRITER_RESERVED"]);
   for(let i=0;i<limit;i++){
    if(!io.current())return finish("UNIFIED_METADATA_BATCH_CONTROL_CHANGED");
    try{

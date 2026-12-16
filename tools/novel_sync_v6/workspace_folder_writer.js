@@ -6,6 +6,25 @@ function v6WorkspaceFolderWriterGrant(S,io,c,g){
  if(!g||g.schema!==1||g.mode!=="WORKSPACE_FOLDER_CREATE_ONLY"||g.ownerApproved!==true||g.publicationAuthorized!==false||g.binding!==c.binding||g.policyPin!==c.policyPin||S.canonical(g.workspaceRoot)!==S.canonical(c.workspaceRoot)||typeof g.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(g.writerId))return false;
  const {seal,...body}=g;return /^[a-f0-9]{64}$/.test(seal||"")&&seal===io.digest(S.canonical(body))&&io.writeCurrent?.(g)===true;
 }
+// The provider's fresh inventory can already contain a folder after a
+// lost response. Prove the exact ID and every ancestor from the pinned
+// complete ledger; a newer revision alone is not this positive witness.
+function v6WorkspaceFolderInventoryWitness(S,L,c,path,i,excluded){
+ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(x),norm=x=>x.normalize("NFC").toLowerCase(),F="application/vnd.google-apps.folder",root=c?.workspaceRoot?.writeRootId,parts=typeof path==="string"?path.split("/"):[],rows=L?.rows;
+ if(!rows||L.scope!=="user"||L.phase!=="LIVE"||L.complete!==true||L.rosterRefreshRequired||L.revision!==c?.inventoryRevision||L.epoch!==c?.inventoryEpoch||!id(root)||parts.length<2||parts.length>64||parts[0]!=="小說"||parts.some(x=>!x||x==="."||x==="..")||!id(i?.objectId)||!id(i?.parentId)||i.name!==parts.at(-1)||!excluded||typeof excluded.has!=="function")return false;
+ const live=r=>r?.epoch===L.epoch&&!["UNAVAILABLE_KEEP_HISTORY","NOT_OBSERVED_IN_SCOPE_KEEP_HISTORY"].includes(r.status);
+ let k=i.objectId;
+ for(let n=parts.length-1;n>=1;n--){
+  const r=rows[k],parent=r?.parents?.[0];
+  if(!id(k)||!r||r.id!==k||!live(r)||r.name!==parts[n]||r.mime!==F||r.originMeta?.ownedByMe!==true||r.originMeta?.shared!==false||r.originMeta?.trashed!==false||r.driveId||excluded.has(k)||Object.keys(r.originMeta?.tags||{}).some(t=>/^novelV[56]/.test(t))||!Array.isArray(r.parents)||r.parents.length!==1||!id(parent)||n===parts.length-1&&parent!==i.parentId)return false;
+  // Case/normalization aliases and multiple live children cannot establish
+  // a unique folder identity. The live writer still probes ACL and tags.
+  const matches=Object.values(rows).filter(x=>live(x)&&Array.isArray(x.parents)&&x.parents.includes(parent)&&typeof x.name==="string"&&norm(x.name)===norm(parts[n]));
+  if(matches.length!==1||matches[0].id!==k)return false;
+  k=parent;
+ }
+ return k===root;
+}
 function runV6WorkspaceFolderWriter(S,io){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),scope=io.isolatedGeneralFolder===true?"v6_workspace_general_folder_fixture_writer":"v6_workspace_folder_writer",queueScope=io.isolatedGeneralFolder===true?"v6_workspace_general_folder_fixture_queue":"v6_workspace_decision_queue",F="application/vnd.google-apps.folder",out=(status,extra={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,fileWrites:0,...extra});
  return io.lock(()=>{
@@ -42,9 +61,10 @@ function runV6WorkspaceFolderWriter(S,io){
     if(live.matches.length!==1||live.matches[0].id!==i.objectId||live.matches[0].name!==i.name||!exact(io.findId(i.objectId)))return out("WORKSPACE_FOLDER_WRITER_COLLISION_REVIEW");
     // A lost response can be settled on a refreshed catalog even if the
     // former missing-folder row disappeared. No second provider write.
-    const receipt={kind:"FOLDER_IDENTITY_READBACK",path:p.path,intent:i,catalogRevision:c.revision,inventoryRevision:c.inventoryRevision,verifiedAt:io.now(),requiresFreshInventory:true,publicationAuthorized:false};
+    const observed=io.folderInventoryCurrent?.(p.path,i)===true;
+    const receipt={kind:"FOLDER_IDENTITY_READBACK",path:p.path,intent:i,catalogRevision:c.revision,inventoryRevision:c.inventoryRevision,verifiedAt:io.now(),requiresFreshInventory:!observed,publicationAuthorized:false};
     save({...s,pending:null,rows:{...s.rows,[k]:{...p,status:"VERIFIED",receipt}},receipts:{...s.receipts,[i.key]:receipt}});
-    return out("WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED",{recovered:true,folderWrites:0,refreshRequired:true});
+    return out("WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED",{recovered:true,folderWrites:0,refreshRequired:!observed});
    }
    if(!ready(k)||rowSeal(k)!==p.candidateSeal||plan.rows[k].path!==p.path||plan.rows[k].parentId!==i.parentId||io.findId(i.objectId)!==null)return out("WORKSPACE_FOLDER_WRITER_INTENT_STALE_REVIEW");
    const validIntent=()=>authorized()&&eq(io.head(scope),loaded.ptr)&&ready(k)&&rowSeal(k)===p.candidateSeal;
@@ -58,7 +78,7 @@ function runV6WorkspaceFolderWriter(S,io){
   }
   // A verified directory must appear in a fresh inventory before another
   // child is admitted. The old queue is not edited by this writer.
-  if(Object.values(s.rows).some(r=>r.status==="VERIFIED"&&r.receipt.inventoryRevision===c.inventoryRevision))return out("WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED");
+  if(Object.values(s.rows).some(r=>r.status==="VERIFIED"&&r.receipt.inventoryRevision===c.inventoryRevision&&r.receipt.requiresFreshInventory!==false&&!(eq(r.intent,r.receipt.intent)&&io.folderInventoryCurrent?.(r.path,r.intent)===true)))return out("WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED");
   const candidates=Object.entries(plan.rows).filter(([k])=>ready(k)).sort((a,b)=>a[1].path.split("/").length-b[1].path.split("/").length||a[1].path.localeCompare(b[1].path));
   if(g&&!authorized())return out("WORKSPACE_FOLDER_WRITER_AUTHORITY_REQUIRED");
   const selected=candidates.find(([k])=>{const r=s.rows[k];return r?.status!=="VERIFIED"&&(g?!(r?.status==="COLLISION"&&r.catalogRevision===c.revision&&r.candidateSeal===rowSeal(k)):!(r?.candidateSeal===rowSeal(k)));});
@@ -95,6 +115,44 @@ function testV6WorkspaceFolderWriter(S){
  ok("children wait for subsequent inventory refresh",f.step().status==="WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED");f.c.revision++;f.c.inventoryRevision++;runV6WorkspaceQueue(S,f.io);
  ok("child reserves only after proven live parent",f.step().status==="WORKSPACE_FOLDER_WRITER_RESERVED"&&f.store.load().state.pending.intent.parentId==="folder1");
  ok("child provider creation verified, not technical artifact tag",f.step().folderWrites===1&&f.drive.get("folder2").appProperties.workspaceV6Writer==="w"&&!f.drive.get("folder2").appProperties.novelV6Writer);
+ // Real ledger-shaped witness with no extra revision: model the normal
+ // cloud case where the create succeeded, the response was lost, and the
+ // next verified inventory ALREADY contains the exact reserved folder.
+ function ledgerWitness(f){
+  f.c.inventoryEpoch="epoch";
+  const rows=Object.fromEntries([...f.drive.values()].map(m=>[m.id,{id:m.id,name:m.name,mime:m.mime,parents:m.parents,epoch:"epoch",status:"DISCOVERED_UNCLASSIFIED",originMeta:{ownedByMe:m.ownedByMe,shared:m.shared,trashed:m.trashed,tags:{}}}]));
+  const ledger={scope:"user",phase:"LIVE",complete:true,revision:f.c.inventoryRevision,epoch:"epoch",rows};
+  f.io.folderInventoryCurrent=(path,intent)=>v6WorkspaceFolderInventoryWitness(S,ledger,f.c,path,intent,new Set());
+  return ledger;
+ }
+ f=fixture();f.write=true;f.step();f.lost=true;fails(f.step);f.refresh();
+ let ledger=ledgerWitness(f),intent=f.store.load().state.pending.intent,rev=f.c.inventoryRevision;
+ ok("fresh complete census positively witnesses the exact reserved parent",f.io.folderInventoryCurrent(folder,intent));
+ ledger.rows[intent.objectId].originMeta.shared=true;
+ ok("shared folder cannot satisfy the inventory witness",!f.io.folderInventoryCurrent(folder,intent));
+ ledger.rows[intent.objectId].originMeta.shared=false;
+ ledger.rows.alias={...ledger.rows[intent.objectId],id:"alias",name:"p"};
+ ok("normalization collision cannot satisfy the inventory witness",!f.io.folderInventoryCurrent(folder,intent));delete ledger.rows.alias;
+ ok("wrong reserved ID cannot satisfy inventory witness",!f.io.folderInventoryCurrent(folder,{...intent,objectId:"another"}));
+ let recovered=f.step();
+ ok("lost response recovered using already-current inventory with no artificial refresh",recovered.status==="WORKSPACE_FOLDER_WRITER_RECEIPT_VERIFIED"&&recovered.refreshRequired===false&&f.writes===1&&f.c.inventoryRevision===rev);
+ ok("child reserves on the SAME proven inventory revision",f.step().status==="WORKSPACE_FOLDER_WRITER_RESERVED"&&f.c.inventoryRevision===rev&&f.store.load().state.pending.intent.parentId===intent.objectId);
+ ok("child folder created under exact reserved parent",f.step().folderWrites===1&&f.drive.get("folder2").parents[0]===intent.objectId&&f.writes===2);
+ // After actual folder IDs are present, run the real queue, dispatch
+ // preview and author admission on the first chapter in the new work.
+ // The fixture does not invoke a source writer or grant production access.
+ delete f.c.rows[key(child)];f.c.rows[key(file)].existingParentId="folder2";f.c.rows[key(file)].missingFolders=[];f.c.revision++;f.c.inventoryRevision++;
+ const chapter=f.c.rows[key(file)],bits=[65],digestBytes=x=>hash(C(x)),gbody={schema:1,mode:"WORKSPACE_SOURCE_WRITE_SCOPE_V1",ownerApproved:true,repository:"Secileya/Novel",ref:"main",binding:f.c.binding,policyPin:f.c.policyPin,workspaceRoot:f.c.workspaceRoot,writerId:"w",prefixes:[folder],allowPublic:false,allowDriveCreate:true,allowDriveNativeUpdate:false},sg={...gbody,seal:hash(C(gbody))};
+ Object.assign(f.io,{scopeGrant:()=>sg,scopeCurrent:()=>true,digestBytes,classify:()=>({code:"PROVIDER_REVIEW",retry:false}),observe:()=>({d:{path:file,profile:chapter.profile,state:"ABSENT",verified:true,parentId:"folder2"},g:{path:file,profile:chapter.profile,state:"PRESENT",verified:true,commit:f.c.gitCommit,blob:chapter.git.blob,mode:chapter.git.mode,bytes:bits,contentSha256:digestBytes(bits)}})});
+ const queue=S.build(f.io,"v6_workspace_decision_queue"),author=S.build(f.io,"v6_workspace_author_writer");
+ ok("new work chapter leaves WAIT_PARENT after exact child is discovered",runV6WorkspaceQueue(S,f.io,1).status==="WORKSPACE_QUEUE_RECONCILED"&&queue.load().state.rows[key(file)].status==="QUEUED");
+ ok("new work first chapter becomes G2D create candidate",runV6WorkspaceQueue(S,f.io,1).status==="WORKSPACE_QUEUE_OBSERVED"&&queue.load().state.rows[key(file)].lastObservation.action==="G2D_CREATE_CANDIDATE");
+ ok("actual private dispatch preview produces native create",runV6WorkspaceDispatchPreview(S,f.io,1).plans.NATIVE_CREATE_CANDIDATE===1);
+ ok("actual author admission pins the newly witnessed child ID",runV6WorkspaceAuthorAdmission(S,f.io,1).admitted===1&&author.load().state.rows[key(file)].intent.drive.parentId==="folder2"&&f.writes===2);
+ f=fixture();f.write=true;f.step();f.lost=true;fails(f.step);f.refresh();
+ ok("old receipt without census witness retains hold",f.step().refreshRequired===true&&f.step().status==="WORKSPACE_FOLDER_WRITER_INVENTORY_REFRESH_REQUIRED");
+ ledger=ledgerWitness(f);
+ ok("existing same-revision receipt can resume once exact inventory evidence is present",f.step().status==="WORKSPACE_FOLDER_WRITER_RESERVED"&&f.store.load().state.pending.intent.parentId==="folder1");
  f=fixture();f.write=true;f.step();f.write=false;ok("revoked grant blocks reserved dispatch",f.step().status==="WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED"&&!f.writes);
  f=fixture();f.write=true;f.step();f.drive.set("foreign",{...owner,id:"foreign",name:"p",parents:["novels"]});ok("same-name foreign object is not adopted",f.step().status==="WORKSPACE_FOLDER_WRITER_COLLISION_REVIEW"&&!f.writes);
  f=fixture();f.write=true;f.step();f.grant.seal=hash("bad");ok("changed grant cannot inherit pending",f.step().status==="WORKSPACE_FOLDER_WRITER_PENDING_AUTHORITY_REQUIRED"&&!f.writes);
