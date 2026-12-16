@@ -941,8 +941,8 @@ async function legacySourceBackupTests(){
 // owner executable can observe only its own principal. Old projects still
 // need actual per-principal execution and preservation at the final cutover.
 // Never let a caller supply an asserted "all principals enumerated" result.
-async function observeWriterRosterComponents(scope,registry,roster,io){
- const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),start=io.now(),same=(a,b)=>C(a)===C(b),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return digest(C(b))===seal;},keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
+function validateWriterRosterComponents(scope,registry,roster,start){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),same=(a,b)=>C(a)===C(b),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...b}=x;return digest(C(b))===seal;},keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
  if(!sealed(registry)||registry.schema!==1||registry.mode!=="WORKSPACE_WRITER_ROSTER_V1"||registry.ownerApproved!==true||!id(registry.writerId)||!id(registry.workspaceRootId)||![registry.binding,registry.sourceSha256,registry.manifestSha256,registry.fileSetSha256].every(H)||!gitSha(registry.sourceCommit)||registry.triggerId!==null&&!id(registry.triggerId)||!Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!id(x?.writerId)||x.writerId===registry.writerId||!H(x.stoppedSourceSha256)||!H(x.stoppedStateSha256)||!Array.isArray(x.handlers)||!x.handlers.length||x.handlers.some(h=>typeof h!=="string"||!/^[A-Za-z_][A-Za-z0-9_]{0,79}$/.test(h))||new Set(x.handlers).size!==x.handlers.length)||new Set(registry.legacy.map(x=>x.writerId)).size!==registry.legacy.length)throw Error("OBSERVER_ROSTER_REGISTRY");
  const ids=[registry.writerId,...registry.legacy.map(x=>x.writerId)],sorted=x=>x.slice().sort();
  if(!sealed(roster)||!keys(roster,"schema,kind,ownerApproved,registrySeal,writerId,projects,seal")||roster.schema!==1||roster.kind!=="WORKSPACE_CLOSED_PRINCIPAL_ROSTER_V1"||roster.ownerApproved!==true||roster.registrySeal!==registry.seal||roster.writerId!==registry.writerId||!Array.isArray(roster.projects)||!same(sorted(roster.projects.map(x=>x?.writerId)),sorted(ids))||roster.projects.some(x=>!keys(x,"writerId,principals")||!id(x.writerId)||!Array.isArray(x.principals)||!x.principals.length||x.principals.length>32||x.principals.some(p=>!H(p))||new Set(x.principals).size!==x.principals.length))throw Error("OBSERVER_ROSTER_SCOPE");
@@ -957,6 +957,10 @@ async function observeWriterRosterComponents(scope,registry,roster,io){
   const b=e?.scope,old=registry.legacy.find(x=>x.writerId===b?.writerId),project=legacyScope.projects.find(x=>x.writerId===b?.writerId),ps=approvedScope(b?.projectScope),d=b?.backup;
   if(!keys(e,"scope,driveSlot")||!slot(e.driveSlot)||!sealed(b)||!keys(b,"schema,kind,ownerApproved,writerId,stoppedSourceSha256,projectScope,backup,seal")||b.schema!==1||b.kind!=="WORKSPACE_LEGACY_SOURCE_BACKUP_SCOPE_V1"||b.ownerApproved!==true||!old||b.stoppedSourceSha256!==old.stoppedSourceSha256||!same(ps.projects,[project])||!keys(d,"id,parentId,version,bytesSha256")||!id(d.id)||!id(d.parentId)||d.id===d.parentId||!H(d.bytesSha256)||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version))throw Error("OBSERVER_ROSTER_BACKUP_SCOPE");
  }
+ return {legacyScope,ids,expected};
+}
+async function observeWriterRosterComponents(scope,registry,roster,io){
+ const start=io.now(),{legacyScope,ids,expected}=validateWriterRosterComponents(scope,registry,roster,start);
  const pin=C([scope,registry,roster]),current=()=>io.current()===true&&C([scope,registry,roster])===pin&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=120000;
  const check=()=>{if(!current())throw Error("OBSERVER_ROSTER_REVOKED");},challenge=crypto.randomBytes(32).toString("hex"),principals=[],holds=[];
  check();
@@ -1234,6 +1238,83 @@ async function workspaceRootTests(){
  return out;
 }
 
+
+// One owner-approved migration review, with actual provider reads and
+// exclusive per-component receipts. Never turn a persisted receipt into
+// authority: all observations here are partial and are deliberately kept
+// outside the GAS phase-grant / dispatch contract.
+function preactivationReviewScope(scope){
+ const {seal,...b}=scope||{},H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(","),sealed=x=>{if(!x||!H(x.seal))return false;const {seal,...body}=x;return digest(C(body))===seal;};
+ if(!keys(b,"schema,kind,ownerApproved,registry,roster,rosterScope,w4Scope,baselineScope,rootScope,driveSlot")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PREACTIVATION_REVIEW_SCOPE_V1"||b.ownerApproved!==true||!sealed(scope)||!slot(b.driveSlot))throw Error("OBSERVER_PREACTIVATION_SCOPE");
+ const r=b.registry,w=w4ArtifactScope(b.w4Scope),g=w.executable,p=b.baselineScope,k=b.rootScope;
+ const {expected}=validateWriterRosterComponents(b.rosterScope,r,b.roster,0);
+ const principalEntry=b.rosterScope.principalEntries.find(e=>e.scope.principalSha256===w.principalSha256);
+ if(r.triggerId!==null||g.scriptId!==r.writerId||g.codeSha256!==r.sourceSha256||g.fileSetSha256!==r.fileSetSha256||!expected.includes(w.principalSha256)||!principalEntry||C(principalEntry.scope.executable)!==C(g)||C(w.scenarios.slice().sort())!==C(Object.keys(W4_ARTIFACT_TERMINALS).sort()))throw Error("OBSERVER_PREACTIVATION_W4_SCOPE");
+ if(!sealed(p)||p.kind!=="WORKSPACE_OWNER_W5_BASELINE_SCOPE_V1"||p.ownerApproved!==true||!H(p.operationSeal)||!p.plan||digest(C(p.plan))!==p.operationSeal||p.plan.repository!=="Secileya/Novel"||p.plan.ref!=="main"||!w5InputCore.scope(S,digest,p.inputScope)||p.inputScope.writerId!==r.writerId||p.inputScope.operationSeal!==p.operationSeal||!p.descriptor||C(w5InputCore.descriptor(S,digest,p.inputScope,p.descriptor.objectId,p.descriptor.version))!==C(p.descriptor))throw Error("OBSERVER_PREACTIVATION_BASELINE_SCOPE");
+ if(!sealed(k)||k.kind!=="WORKSPACE_OWNER_WORKSPACE_ROOT_SCOPE_V1"||k.ownerApproved!==true||k.writerId!==r.writerId||k.writeRootId!==r.workspaceRootId||k.operationSeal!==p.operationSeal||k.myDriveId!==p.inputScope.rootId||![k.myDriveId,k.workspaceId,k.writeRootId].every(id)||new Set([k.myDriveId,k.workspaceId,k.writeRootId,p.inputScope.folderId]).size!==4||r.binding!==digest(C(["WORKSPACE_PAIR_SCOPE_V1",k.myDriveId,k.workspaceId,k.writeRootId])))throw Error("OBSERVER_PREACTIVATION_ROOT_SCOPE");
+ return {scope,principalEntry};
+}
+async function collectPreactivationReview(scope,io){
+ const {principalEntry:e}=preactivationReviewScope(scope),start=io.now(),pin=C(scope),r=scope.registry,w=scope.w4Scope,p=scope.baselineScope,k=scope.rootScope;
+ const current=()=>io.current()===true&&C(scope)===pin&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=60*60*1000;
+ const check=()=>{if(!current())throw Error("OBSERVER_PREACTIVATION_REVOKED");};
+ if(typeof io.record!=="function"||!current())throw Error("OBSERVER_PREACTIVATION_SCOPE");
+ const records=[],holds=[],w4=[],saved=new Set(),seal=b=>({...b,seal:digest(C(b))});
+ async function record(name,value){
+  check();if(saved.has(name))throw Error("OBSERVER_PREACTIVATION_DUPLICATE");
+  const body={schema:1,kind:"WORKSPACE_PREACTIVATION_REVIEW_RECEIPT_V1",scopeSeal:scope.seal,name,recordedAt:io.now(),value,gatePassed:false,releaseAuthorized:false},receipt=seal(body);
+  await io.record(name,JSON.parse(C(receipt)));check();saved.add(name);records.push({name,receiptSeal:receipt.seal,valueSha256:digest(C(value))});
+ }
+ async function capture(name,fn,validate){
+  check();let result;
+  try{result=await fn();check();if(!validate(result))throw Error("OBSERVER_PREACTIVATION_COMPONENT");}
+  catch(_){check();holds.push(name+"_REVIEW_REQUIRED");await record(name,{status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",gatePassed:false,releaseAuthorized:false});return null;}
+  await record(name,result);return result;
+ }
+ const valid=(x,kind,scopeSeal)=>{if(!x||x.kind!==kind||x.scopeSeal!==scopeSeal||x.gatePassed!==false||x.releaseAuthorized!==false||!sha256(x.seal))return false;const {seal,...body}=x;return digest(C(body))===seal;};
+ const drive={now:io.now,current,token:()=>io.driveToken(scope.driveSlot),fetch:io.driveFetch},script={now:io.now,current,readToken:()=>io.readToken(e.readSlot),executionToken:()=>io.executionToken(e.executionSlot),fetch:io.scriptFetch};
+ const root=()=>observeWorkspaceRoot(k,drive),baseline=()=>observeW5Baseline(p,{now:io.now,current,driveToken:drive.token,driveFetch:io.driveFetch,gitFetch:io.gitFetch});
+ const rootOK=x=>valid(x,"WORKSPACE_OWNER_WORKSPACE_ROOT_COMPONENT_V1",k.seal)&&x.rootId===r.workspaceRootId&&x.operationSeal===p.operationSeal&&x.identityVerified===true&&x.ancestryVerified===true&&x.ownerOnlyVerified===true&&x.uniquePathVerified===true;
+ const baselineOK=x=>valid(x,"WORKSPACE_OWNER_W5_BASELINE_COMPONENT_V1",p.seal)&&x.operationSeal===p.operationSeal&&x.inputDescriptorSeal===p.descriptor.seal&&x.baselineHead===p.plan.baselineHead&&x.candidateHead===p.plan.candidateHead&&x.sourceBaselineVerified===true&&x.rollbackTreeIdentityVerified===true&&x.candidatePublished===false;
+ const firstRoot=await capture("ROOT_OPEN",root,rootOK),firstBase=await capture("BASELINE_OPEN",baseline,baselineOK);
+ const roster=await capture("ROSTER",()=>observeWriterRosterComponents(scope.rosterScope,r,scope.roster,{...io,current}),x=>valid(x,"WORKSPACE_OWNER_WRITER_ROSTER_COMPONENTS_V1",scope.rosterScope.seal)&&x.registrySeal===r.seal&&x.rosterSeal===scope.roster.seal&&Array.isArray(x.holds));
+ const principal=roster?.currentPrincipals.find(x=>x.principalSha256===w.principalSha256);
+ // A known active trigger or ambiguous principal blocks any further
+ // scripts.run. Missing legacy evidence is preserved but does not stop
+ // read-only observation of an otherwise paused, isolated V6.
+ if(roster?.currentTriggerRosterVerified===true&&principal){
+  for(const kind of w.scenarios){
+   const x=await capture("W4_"+kind,()=>observeW4Artifact(w,kind,script),v=>{
+    try{return reconcileW4ArtifactComponents(w,w4.concat([v])).components.length===w4.length+1;}catch(_){return false;}
+   });
+   if(!x)break; // unknown execution: no retry and no more scripts.run
+   w4.push(x);
+  }
+ }else holds.push("W4_CURRENT_PRINCIPAL_OR_TRIGGER_REVIEW");
+ const set=reconcileW4ArtifactComponents(w,w4);await record("W4_SET",set);
+ let closing=null;
+ if(set.implementedCoverageComplete){
+  closing=await capture("CURRENT_PRINCIPAL_CLOSE",()=>observePrincipal(e.scope,script),x=>x?.status==="OWNER_PRINCIPAL_COMPONENT_OBSERVED"&&x.scopeSeal===e.scope.seal&&x.gatePassed===false&&x.releaseAuthorized===false&&x.observation?.scriptPropertiesSha256===principal.scriptPropertiesSha256&&x.observation?.userPropertiesSha256===principal.userPropertiesSha256&&C(x.observation.triggers)===C(principal.triggers));
+ }
+ // Provider GETs remain safe after a failed read-only RPC. Do not claim
+ // an atomic snapshot: even matching opening/closing pins cannot prove
+ // that no transient mutation occurred between independent calls.
+ const lastRoot=await capture("ROOT_CLOSE",root,rootOK),lastBase=await capture("BASELINE_CLOSE",baseline,baselineOK);
+ const rootStable=!!firstRoot&&!!lastRoot&&firstRoot.rootIdentitySha256===lastRoot.rootIdentitySha256,baselineStable=!!firstBase&&!!lastBase&&firstBase.exactProofSha256===lastBase.exactProofSha256;
+ if(!rootStable)holds.push("ROOT_DRIFT_OR_MISSING");
+ if(!baselineStable)holds.push("BASELINE_DRIFT_OR_MISSING");
+ if(!set.implementedCoverageComplete)holds.push("W4_ARTIFACT_COVERAGE_INCOMPLETE");
+ if(!set.authorComponentSetComplete)holds.push("W4_AUTHOR_HISTORY_COMPONENTS_INCOMPLETE");
+ if(!closing)holds.push("CURRENT_PRINCIPAL_CLOSING_READBACK_REQUIRED");
+ if(!roster?.allPrincipalsEnumerated||!roster?.allProjectsEnumerated)holds.push("LEGACY_PRINCIPAL_PROJECT_COVERAGE_REQUIRED");
+ if(roster?.holds.length)holds.push("LEGACY_ROSTER_HOLDS");
+ // Never erase the remaining safety obligations by collecting 20
+ // terminal components or merely matching the baseline twice.
+ holds.push("W4_CROSS_SCENARIO_HISTORY_AND_GATE_AUTHORITY_REQUIRED","LEGACY_PENDING_AND_ORIGINAL_HISTORY_REQUIRED","INDEPENDENT_PHASE_RECEIPT_AUTHORITY_REQUIRED");
+ check();const result={schema:1,kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",status:"PREACTIVATION_COMPONENTS_COLLECTED_REVIEW_REQUIRED",scopeSeal:scope.seal,operationSeal:p.operationSeal,registrySeal:r.seal,startedAt:start,observedAt:io.now(),records,holds:[...new Set(holds)],rootStable,baselineStable,w4Components:w4.length,w4Missing:set.missingImplementedScenarios,w4AuthorComponentSetComplete:set.authorComponentSetComplete,currentPrincipalStable:!!closing,legacyHolds:roster?.holds.length??null,atomicSnapshotVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ return seal(result);
+}
+
 // W5 request transport is separate from ordinary remoteRun. It may only
 // consume an independently issued exact ticket and an installed scope.
 // It is an integration library: no CLI or live server endpoint is enabled
@@ -1475,10 +1556,18 @@ async function w5InputTests(){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 
-module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
+module.exports={approvedScope,requestURL,transport,collect,selfTest,createReadOnlyCredentialProvider,refreshTests,remoteScope,remotePreflight,remoteRun,remoteTests,createRemoteInterlock,remoteInterlockTests,observeW7Source,w7LocalSource,w7Tests,stageW5PrivateInput,w5InputLocalJournal,w5InputOwnerJournal,w5InputTests,observePrincipal,principalTests,observeW4Artifact,w4ArtifactScope,reconcileW4ArtifactComponents,collectW4ArtifactComponents,w4ArtifactTests,observePrivateDriveObject,observeLegacyState,legacyStateTests,observeLegacyRawPair,observeLegacyRevisionIndex,observeLegacyRetainedRevision,legacyRawRevisionTests,observeLegacySourceBackup,legacySourceBackupTests,observeWriterRosterComponents,rosterComponentTests,observeW5PublishedGit,observeW5Baseline,observeWorkspaceRoot,workspaceRootTests,preactivationReviewScope,collectPreactivationReview,createW5DispatchRemoteClient,w5DispatchOwnerJournal,w5DispatchTransportTests};
 if(require.main===module)(async()=>{
  const [mode,scopePath,outPath,...extra]=process.argv.slice(2);
  if(mode==="--self-test"&&!scopePath){console.log(JSON.stringify({status:"OWNER_REST_OBSERVER_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length,refreshChecks:(await refreshTests()).length,remoteChecks:(await remoteTests()).length,remoteInterlockChecks:remoteInterlockTests().length,w7ComponentChecks:(await w7Tests()).length,w5PrivateInputChecks:(await w5InputTests()).length,workspaceRootComponentChecks:(await workspaceRootTests()).length,principalComponentChecks:(await principalTests()).length,w4ArtifactComponentChecks:(await w4ArtifactTests()).length,legacyStateComponentChecks:(await legacyStateTests()).length,legacyRawRevisionChecks:(await legacyRawRevisionTests()).length,legacySourceBackupChecks:(await legacySourceBackupTests()).length,rosterComponentChecks:(await rosterComponentTests()).length,w5DispatchTransportChecks:(await w5DispatchTransportTests()).length}));return;}
+ if(mode==="--collect-preactivation-review"){
+  if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-preactivation-review")throw Error("OBSERVER_PREACTIVATION_USAGE");
+  const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
+  preactivationReviewScope(scope);fs.mkdirSync(dest,{mode:0o700});
+  const latch=createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.registry.writerId);
+  const result=await collectPreactivationReview(scope,{now:()=>Date.now(),current:()=>fs.readFileSync(p,"utf8")===raw&&!latch.held(),readToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],executionToken:k=>process.env["NOVEL_V6_OWNER_EXECUTION_TOKEN_"+k],projectToken:k=>process.env["NOVEL_V6_OBSERVER_TOKEN_"+k],driveToken:k=>process.env["NOVEL_V6_LEGACY_DRIVE_READ_TOKEN_"+k],scriptFetch:fetch,driveFetch:fetch,gitFetch:fetch,record:(k,r)=>exclusiveRemoteFile(path.join(dest,k+".json"),r)});
+  exclusiveRemoteFile(path.join(dest,"review.json"),result);console.log(JSON.stringify({status:result.status,w4Components:result.w4Components,holds:result.holds.length,gatePassed:false,releaseAuthorized:false}));return;
+ }
  if(mode==="--collect-w4-artifacts"){
   if(!scopePath||!outPath||extra.length!==1||extra[0]!=="--owner-confirms-read-only-w4-artifacts")throw Error("OBSERVER_W4_ARTIFACT_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=w4ArtifactScope(JSON.parse(raw));
