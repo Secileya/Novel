@@ -1893,6 +1893,13 @@ async function legacyRawRevisionTests(){
   result=await sweep(true);
   ok("native archive sweep reconcile rereads anchor but not archived content",result.complete&&result.processedPages===0&&nArchiveReads===0&&nDocReads===0&&sourceReads===0);
   const pagePath=path.join(nSweepDir,"PAGE_00000.json"),page=JSON.parse(fs.readFileSync(pagePath,"utf8")),ap={...page};delete ap.seal;
+  // Multi-page composition exercises ordering and counts separately from
+  // the two-source REST fixture above. No synthetic page is exported.
+  const large={...actualCensus,objects:[...actualCensus.objects,...Array.from({length:7},(_,i)=>({id:"extra"+i,recordedVersions:[]}))]},largeHash=legacyCensusDigest(large),{seal:ignoredPlan,...largePlanBody}=np,largePlan=seal({...largePlanBody,censusSha256:largeHash}),largeScope=seal({...nsb,capturePlan:largePlan});
+  const baseRows=large.objects.slice(0,8).map(x=>page.rows.find(y=>y.sourceId===x.id)||{sourceId:x.id,status:"NON_NATIVE_CAPTURE_CLASSIFICATION",reason:null}),lastRows=[{sourceId:large.objects[8].id,status:"NON_NATIVE_CAPTURE_CLASSIFICATION",reason:null}],summaryPin={censusSha256:largeHash,capturePlanSeal:largePlan.seal,plannedBatches:2,captureCounts:{verified:1,held:0,nonNative:8}},largePage0=seal({...ap,...summaryPin,scopeSeal:largeScope.seal,selectedSources:8,rows:baseRows}),largePage1=seal({...ap,...summaryPin,scopeSeal:legacyNativeArchivePageScope(largeScope,1).seal,ordinal:1,selectedSources:1,rows:lastRows,verifiedArchives:0,archiveObjects:0,archiveObjectIds:[],archiveObjectsSha256:digest(C([]))});
+  const partial=mergeLegacyNativeArchivePages(largeScope,large,page.anchorSha256,[largePage0]),full=mergeLegacyNativeArchivePages(largeScope,large,page.anchorSha256,[largePage0,largePage1]);
+  ok("native archive sweep merges exact multi-page source coverage without treating non-native classifications as verified archives",!partial.complete&&partial.completedSources===8&&full.complete&&full.completedSources===9&&full.counts.nonNative===8&&full.counts.verified===1);
+  ok("native archive sweep rejects missing leading page and false final count",await fail(async()=>mergeLegacyNativeArchivePages(largeScope,large,page.anchorSha256,[largePage1]))&&await fail(async()=>mergeLegacyNativeArchivePages(largeScope,large,page.anchorSha256,[largePage0,seal({...Object.fromEntries(Object.entries(largePage1).filter(([k])=>k!=="seal")),captureCounts:{verified:0,held:1,nonNative:8}})])));
   ok("native archive sweep rejects duplicated archive identity even with resealed page",await fail(async()=>mergeLegacyNativeArchivePages(nScope,actualCensus,page.anchorSha256,[seal({...ap,archiveObjectIds:Array(page.archiveObjects).fill(page.archiveObjectIds[0])})])));
   fs.writeFileSync(pagePath,JSON.stringify(seal({...ap,ordinal:1})));
   ok("native archive sweep rejects foreign ordinal before archive reads",await fail(sweep)&&nArchiveReads===0);
@@ -1904,8 +1911,14 @@ async function legacyRawRevisionTests(){
   const stop=await runLegacyNativeArchiveSweep(nScope,nStopDir,{...rio,fetch:stopFetch});
   ok("native archive sweep provider stop retains no incomplete page and exposes no coverage",stop.providerStopped&&!stop.checkpointStable&&stop.coverage===null&&stop.completedPages===0&&fs.readdirSync(nStopDir).length===0);
   reset();stateMeta=sourceReads=0;
+  const docStop=await runLegacyNativeArchiveSweep(nScope,nStopDir,{...rio,fetch:async(u,o)=>new URL(u).hostname==="docs.googleapis.com"?new Response("{}",{status:429}):nFetch(u,o)});
+  ok("native archive sweep also recognizes fixed Docs GET provider quota",docStop.providerStopped&&docStop.coverage===null&&docStop.completedPages===0);
+  reset();stateMeta=sourceReads=0;let anchorReads=0;
+  const closeStop=await runLegacyNativeArchiveSweep(nScope,nStopDir,{...rio,fetch:async(u,o)=>{const z=new URL(u);if(z.pathname.endsWith("/checkpoint")&&z.searchParams.get("alt")==="media"&&++anchorReads===4)return new Response("{}",{status:429});return nFetch(u,o);}});
+  ok("native archive sweep closing quota preserves completed page but publishes no coverage",closeStop.providerStopped&&closeStop.completedPages===1&&closeStop.coverage===null&&!closeStop.complete&&fs.readdirSync(nStopDir).length===1);
+  reset();stateMeta=sourceReads=nArchiveReads=nDocReads=0;
   const resumed=await runLegacyNativeArchiveSweep(nScope,nStopDir,{...rio,fetch:nFetch});
-  ok("native archive sweep resumes a provider-stopped page without weakening gates",resumed.complete&&resumed.processedPages===1&&!resumed.releaseAuthorized);
+  ok("native archive sweep resumes after closing quota without rereading completed archive",resumed.complete&&resumed.processedPages===0&&nArchiveReads===0&&nDocReads===0&&!resumed.releaseAuthorized);
  }finally{fs.rmSync(nStopDir,{recursive:true,force:true});}
  const rwScope=makeLegacyRetainedWitnessScope(cw,0),match={id:"notDriveVersion",mimeType:w.mime,keepForever:true,size:String(w.bytes),md5Checksum:crypto.createHash("md5").update(raw).digest("hex")};
  let rwMode="",rwBodyReads=0,rwIndexReads=0,rwAnchorReads=0;
@@ -2838,7 +2851,9 @@ async function runLegacyNativeArchiveSweep(input,dir,io,limit=1,reconcile=false)
  if(names.length>12500||names.some((n,i)=>n!==name(i)))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_PREFIX");
  for(const n of names){check();const raw=read(n);raws.push(raw);pages.push(JSON.parse(raw));}
  const journalCurrent=()=>{check();if(C(fs.readdirSync(root).sort())!==C(raws.map((_,i)=>name(i)))||raws.some((raw,i)=>read(name(i))!==raw))throw Error("OBSERVER_LEGACY_NATIVE_SWEEP_CHANGED");};
- const providerStop=e=>e?.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP",transport={...io,current},anchor={registry:base.registry,anchor:base.anchor,observations:[]};
+ // The native page uses both the private Drive reader and fixed GET-only
+ // Docs / journal metadata remoteRead. Both can stop on provider quotas.
+ const providerStop=e=>e?.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP"||/^OBSERVER_REMOTE_HTTP_(?:401|403|429|5\d\d)$/.test(e?.message||""),transport={...io,current},anchor={registry:base.registry,anchor:base.anchor,observations:[]};
  let before=null,after=null,stopped=false,merged=null,processed=0;
  try{before=await readLegacyBatchAnchor(anchor,transport);}catch(e){check();if(!providerStop(e))throw e;stopped=true;}
  if(before){
