@@ -825,6 +825,31 @@ async function legacyRawRevisionTests(){
  r=await retained();ok("retained binary revision bytes match actual private archive; no full history claim",hmedia===1&&hgets===6&&r.retainedRevisionBytesVerified===true&&r.originalVersionHistoryVerified===false&&r.gatePassed===false);
  for(const m of ["purgeable","revision-bytes","archive-bytes"]){hmode=m;ok("retained revision holds "+m,await fail(retained));}
  hmode="purgeable";ok("purgeable revision never downloaded or mutated",await fail(retained)&&hmedia===0);
+
+ // Actual checkpoint bytes -> shared census -> raw/current and native
+ // revision observation, with the live-pointer / full-history hold retained.
+ mode="";const state={schema:1,repo:"Secileya/Novel",controlFolder:"sourceFolder",files:{"小說/a.png":{id:"original",gitSha:"a".repeat(40)},"小說/b.md":{id:"native",gitSha:"b".repeat(40)}},watch:{original:{version:"7"},native:{version:"9"}},reversePending:{},candidates:{},routes:{},errors:{},discovery:{complete:true,queue:[]}},stateBytes=Buffer.from(JSON.stringify(state)),actualCensus=legacyCensusCore(S,{digest},"V3",state);
+ census=actualCensus;
+ const registry=seal({legacy:[{writerId:"old",stoppedStateSha256:actualCensus.stateSha256}]}),spec={kind:"V3",id:"checkpoint",parentId:"sourceFolder",version:"1",mime:"application/json",bytes:stateBytes.length,bytesSha256:D(stateBytes)},reviewBody={schema:1,kind:"WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_SCOPE_V1",ownerApproved:true,registrySeal:registry.seal,writerId:"old",state:spec,driveSlot:"DRIVE",observations:[scope(),index()]},reviewScope=seal(reviewBody);
+ let reviewMode="",stateMeta=0,sourceReads=0,receipts=[];
+ const rio={...io,record:(name,r)=>receipts.push([name,r]),fetch:async(u,o)=>{
+  const z=new URL(u),[, , , ,k,sub]=z.pathname.split("/");if(k!=="checkpoint"){sourceReads++;return io.fetch(u,o);}
+  if(z.origin!=="https://www.googleapis.com"||o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("checkpoint fixture");
+  if(z.searchParams.get("alt")==="media")return new Response(reviewMode==="bytes"?Buffer.alloc(stateBytes.length):stateBytes,{status:200});
+  const q=sub==="permissions"?{permissions:[{type:"user",role:"owner"}]}:{id:k,name:k,mimeType:"application/json",version:reviewMode==="drift"&&++stateMeta>2?"2":"1",size:String(stateBytes.length),parents:["sourceFolder"],capabilities:{canDownload:true},...owner};
+  return new Response(JSON.stringify(q),{status:200});
+ }};
+ const review=(s=reviewScope)=>{reset();stateMeta=sourceReads=0;receipts=[];return collectLegacyPreservationReview(s,registry,rio);};
+ r=await review();ok("actual legacy checkpoint bytes drive shared census and both current raw/native revision components without live-pointer or history claim",r.known===2&&r.currentRawPairs===1&&r.revisionIndexes===1&&r.checkpointStable&&r.livePointerVerified===false&&r.pendingUnpreserved===null&&r.gatePassed===false&&receipts.length===3&&r.holds.includes("LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED"));
+ reviewMode="bytes";ok("changed checkpoint bytes block before original observations",await fail(review)&&receipts.length===0);
+ reviewMode="drift";r=await review();ok("checkpoint drift after original reads retained as explicit hold",r.currentRawPairs===1&&r.revisionIndexes===1&&!r.checkpointStable&&r.holds.includes("LEGACY_CHECKPOINT_CHANGED"));
+ reviewMode="";mode="bytes";r=await review();ok("one original failure does not conceal other independently read revision index",r.currentRawPairs===0&&r.revisionIndexes===1&&r.holds.includes("OBJECT_000_REVIEW_REQUIRED"));mode="";
+ r=await review(seal({...reviewBody,observations:[scope()]}));ok("missing approved original scope remains explicit coverage hold",r.currentRawPairs===1&&r.revisionIndexes===0&&r.holds.includes("LEGACY_ORIGINAL_COVERAGE_INCOMPLETE"));
+ const foreign={...index().source,id:"foreign"},badIndex=seal({...Object.fromEntries(Object.entries(index()).filter(([k])=>k!=="seal")),source:foreign});
+ ok("foreign or duplicate original scope rejected, never downloaded",await fail(()=>review(seal({...reviewBody,observations:[badIndex]})))&&receipts.length===0&&await fail(()=>review(seal({...reviewBody,observations:[scope(),scope()]})))&&sourceReads===0);
+ const wrongCensus=seal({...Object.fromEntries(Object.entries(index()).filter(([k])=>k!=="seal")),censusSha256:"f".repeat(64)});
+ ok("caller census digest cannot substitute actual checkpoint census",await fail(()=>review(seal({...reviewBody,observations:[wrongCensus]})))&&receipts.length===0);
+
  return out;
 }
 
@@ -1322,15 +1347,15 @@ function preactivationReviewScope(scope){
  return {scope,principalEntry};
 }
 async function collectPreactivationReview(scope,io){
- const {principalEntry:e}=preactivationReviewScope(scope),start=io.now(),pin=C(scope),r=scope.registry,w=scope.w4Scope,p=scope.baselineScope,k=scope.rootScope;
- const current=()=>io.current()===true&&C(scope)===pin&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=60*60*1000;
+ const {principalEntry:e}=preactivationReviewScope(scope),start=io.now(),pin=C(scope),r=scope.registry,w=scope.w4Scope,p=scope.baselineScope,k=scope.rootScope;let journalFailed=false;
+ const current=()=>!journalFailed&&io.current()===true&&C(scope)===pin&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=60*60*1000;
  const check=()=>{if(!current())throw Error("OBSERVER_PREACTIVATION_REVOKED");};
  if(typeof io.record!=="function"||!current())throw Error("OBSERVER_PREACTIVATION_SCOPE");
  const records=[],holds=[],w4=[],saved=new Set(),seal=b=>({...b,seal:digest(C(b))});
  async function record(name,value){
   check();if(saved.has(name))throw Error("OBSERVER_PREACTIVATION_DUPLICATE");
   const body={schema:1,kind:"WORKSPACE_PREACTIVATION_REVIEW_RECEIPT_V1",scopeSeal:scope.seal,name,recordedAt:io.now(),value,gatePassed:false,releaseAuthorized:false},receipt=seal(body);
-  await io.record(name,JSON.parse(C(receipt)));check();saved.add(name);records.push({name,receiptSeal:receipt.seal,valueSha256:digest(C(value))});
+  try{await io.record(name,JSON.parse(C(receipt)));}catch(e){journalFailed=true;throw e;}check();saved.add(name);records.push({name,receiptSeal:receipt.seal,valueSha256:digest(C(value))});
  }
  async function capture(name,fn,validate){
   check();let result;
