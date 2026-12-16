@@ -499,6 +499,64 @@ function novelV6WorkspaceOwnerW4Step(){
  // status record is logged. Never log private IDs, content, tokens or raw errors.
  console.log(JSON.stringify(result));return result;
 }
+// Fixed read-only owner artifact probes. A terminal scenario is never
+// allowed to run forward. Missing evidence is an explicit HOLD. The two
+// author lanes still require their own independently observed history.
+function v6WorkspaceW4ArtifactKinds(){
+ return ["LITERAL","NEW_PROJECT","STRUCTURED","LISTS","TABLE","IMAGE","FOLDER_DAG","GENERAL_FOLDER","UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW","UNIFIED_LITERAL_PAIR","WHEEL_METADATA","WHEEL_DISCOVERY","WHEEL_READING","WHEEL_EXCEPTION","WHEEL_FOLDER"];
+}
+function v6WorkspaceW4ArtifactProbe(S,io,kind,challenge){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),out=(status,extra={})=>({status,scenario:kind,gatePassed:false,liveW4Passed:false,releaseAuthorized:false,sourceWrites:0,...extra}),start=io.now(),kinds=v6WorkspaceW4ArtifactKinds(),stages=v6WorkspaceOwnerW4Stages().map(x=>x[0]),stage=kind?.startsWith("WHEEL_")?"UNIFIED_LITERAL_WHEEL_REVIEW":kind;
+ if(!kinds.includes(kind)||!H(challenge)||!Number.isSafeInteger(start)||start<0||!io.current())return out("WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
+ const pin=io.pin(),cursor=io.cursor(),writer=io.writer(),principal=io.principal();
+ if(!H(pin)||typeof writer!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(writer)||!H(principal)||!cursor||cursor.schema!==1||cursor.pin!==pin||!Number.isSafeInteger(cursor.next)||cursor.next<0||cursor.next>stages.length||!Array.isArray(cursor.completed)||cursor.completed.length!==cursor.next||cursor.completed.some((x,i)=>x!==stages[i])||!cursor.completed.includes(stage))return out("WORKSPACE_OWNER_W4_ARTIFACT_INCOMPLETE");
+ const raw=C(cursor),current=()=>io.current()&&io.pin()===pin&&C(io.cursor())===raw&&io.writer()===writer&&io.principal()===principal;
+ if(!current())return out("WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
+ const result=io.inspect(kind),c=result?.component,end=io.now();
+ if(!current()||!Number.isSafeInteger(end)||end<start||end-start>120000)return out("WORKSPACE_OWNER_W4_ARTIFACT_CHANGED");
+ if(result?.status!=="WORKSPACE_W4_TERMINAL_ARTIFACT_OBSERVED"||result.sourceWrites!==0||result.productionWritesAuthorized!==false||result.liveW4Passed!==false||result.releaseAuthorized!==false||!c||c.schema!==1||c.kind!=="WORKSPACE_W4_TERMINAL_ARTIFACT_COMPONENT_V1"||c.scenario!==(kind==="WHEEL_FOLDER"?"GENERAL_FOLDER":kind)||!H(c.stateSha256)||!H(c.observationSha256)||!H(c.seal)||c.sourceWrites!==0||c.gatePassed!==false||c.releaseAuthorized!==false)return out("WORKSPACE_OWNER_W4_ARTIFACT_REVIEW_REQUIRED");
+ const {seal,...cb}=c;if(seal!==io.digest(C(cb)))return out("WORKSPACE_OWNER_W4_ARTIFACT_REVIEW_REQUIRED");
+ const body={schema:1,kind:"WORKSPACE_OWNER_W4_ARTIFACT_OBSERVATION_V1",scenario:kind,writerId:writer,principalSha256:principal,challenge,bootstrapPin:pin,cursorSha256:io.digest(raw),startedAt:start,observedAt:end,component:c,sourceWrites:0,gatePassed:false,releaseAuthorized:false};
+ return out("WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT",{observation:{...body,seal:io.digest(C(body))}});
+}
+function novelV6WorkspaceOwnerW4ArtifactProbe(kind,challenge){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=()=>ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>(b&255).toString(16).padStart(2,"0")).join(""),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],out=status=>({status,scenario:v6WorkspaceW4ArtifactKinds().includes(kind)?kind:null,gatePassed:false,liveW4Passed:false,releaseAuthorized:false,sourceWrites:0});
+ if(!v6WorkspaceW4ArtifactKinds().includes(kind)||typeof challenge!=="string"||!/^[a-f0-9]{64}$/.test(challenge))return out("WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
+ const lock=LockService.getUserLock();if(!lock.tryLock(5000))return out("WORKSPACE_OWNER_W4_ARTIFACT_BUSY");
+ const current=()=>!novelV5ActiveBudget_&&novelV6WorkspaceLocalPauseCurrent_(p,true),pin=()=>{const raw=keys.map(k=>p.getProperty(k));if(raw.some(x=>!x)||!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return null;const [r,c,s,g,e]=raw.map(JSON.parse);return c.writerId===writer()&&c.scheduleApproved===false&&v6WorkspaceBootstrapGrantValid(digest,r,c,s,g,e)?digest(S.canonical([writer(),...raw])):null;};
+ const principal=()=>{const email=Session.getEffectiveUser().getEmail();return typeof email==="string"&&email.includes("@")?digest(S.canonical(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",email.trim().toLowerCase()])):null;};
+ function inspect(k){
+  if(k==="LITERAL")return novelV6WorkspaceFixtureRun_(undefined,"W4_LITERAL_TERMINAL");
+  if(["NEW_PROJECT","STRUCTURED","LISTS","TABLE"].includes(k))return novelV6WorkspaceNewProjectRun_(k==="TABLE"?"table":k==="LISTS"?"lists":k==="STRUCTURED",true);
+  if(k==="IMAGE")return novelV6WorkspaceImageFixtureRun_(true);
+  if(k==="FOLDER_DAG")return novelV6WorkspaceFolderDAGRun_(true);
+  if(k==="GENERAL_FOLDER")return novelV6WorkspaceGeneralFolderRun_(true);
+  if(k==="UNIFIED_LITERAL_PAIR")return novelV6WorkspaceFixtureRun_(undefined,"W4_PAIR_TERMINAL");
+  if(k==="UNIFIED_LITERAL_QUEUE"||k==="UNIFIED_LITERAL_PREVIEW"){
+   const mode=k==="UNIFIED_LITERAL_QUEUE"?"W4_QUEUE_TERMINAL":"W4_PREVIEW_TERMINAL",first=novelV6WorkspaceFixtureRun_(undefined,mode);
+   // Existing separately sealed recovery artifacts may be used only when
+   // the original has an explicit coverage gap, not corruption/drift.
+   return first.status==="WORKSPACE_W4_ARTIFACT_INCOMPLETE"?novelV6WorkspaceFixtureRun_(undefined,mode,true):first;
+  }
+  if(k.startsWith("WHEEL_"))return novelV6WorkspaceFixtureRun_(undefined,"W4_REVIEW_"+k.slice(6),"AUTHOR");
+  return out("WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
+ }
+ try{return v6WorkspaceW4ArtifactProbe(S,{now:()=>Date.now(),current,pin,cursor:()=>JSON.parse(p.getProperty("NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR")||"null"),writer,principal,digest,inspect},kind,challenge);}
+ catch(_){return out("WORKSPACE_OWNER_W4_ARTIFACT_REVIEW_REQUIRED");}finally{lock.releaseLock();}
+}
+function testV6WorkspaceW4ArtifactProbe(S){
+ const C=S.canonical,digest=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8);},out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},H="a".repeat(64),stages=v6WorkspaceOwnerW4Stages().map(x=>x[0]);
+ let cursor={schema:1,pin:H,next:14,completed:stages.slice()},live=true,now=1000,calls=0,mode="";
+ const io={now:()=>now,current:()=>live,pin:()=>H,cursor:()=>cursor,writer:()=>"writer",principal:()=>H,digest,inspect:k=>{calls++;const body={schema:1,kind:"WORKSPACE_W4_TERMINAL_ARTIFACT_COMPONENT_V1",scenario:k==="WHEEL_FOLDER"?"GENERAL_FOLDER":k,stateSha256:H,observationSha256:H,terminalStatus:"TERMINAL",sourceWrites:0,gatePassed:false,releaseAuthorized:false},component={...body,seal:digest(C(body))};if(mode==="drift")cursor={...cursor,next:13};if(mode==="expired")now+=120001;if(mode==="tamper")component.observationSha256="b".repeat(64);return {status:"WORKSPACE_W4_TERMINAL_ARTIFACT_OBSERVED",component,sourceWrites:0,productionWritesAuthorized:false,liveW4Passed:false,releaseAuthorized:false};}};
+ const run=k=>v6WorkspaceW4ArtifactProbe(S,io,k,H);
+ ok("fixed read-only probes cover 11 scenarios and five final lanes without claiming W4",v6WorkspaceW4ArtifactKinds().length===16&&v6WorkspaceW4ArtifactKinds().every(k=>run(k).status==="WORKSPACE_OWNER_W4_ARTIFACT_COMPONENT"&&run(k).gatePassed===false));
+ const n=calls;ok("unknown stage and unsupported author lanes are not dispatched",run("AUTHOR").status==="WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED"&&run("UNIFIED_LITERAL_AUTHOR").status==="WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED"&&calls===n);
+ cursor={...cursor,next:8,completed:stages.slice(0,8)};ok("missing completed stage never invokes observer",run("UNIFIED_LITERAL_QUEUE").status==="WORKSPACE_OWNER_W4_ARTIFACT_INCOMPLETE"&&calls===n);cursor={...cursor,next:14,completed:stages.slice()};
+ mode="tamper";ok("tampered artifact commitment denied",run("LITERAL").status==="WORKSPACE_OWNER_W4_ARTIFACT_REVIEW_REQUIRED");mode="drift";ok("cursor drift during actual inspection denies component",run("LITERAL").status==="WORKSPACE_OWNER_W4_ARTIFACT_CHANGED");cursor={...cursor,next:14,completed:stages.slice()};
+ mode="expired";ok("elapsed bound prevents stale result",run("LITERAL").status==="WORKSPACE_OWNER_W4_ARTIFACT_CHANGED");mode="";live=false;ok("revocation denies inspection",run("LITERAL").status==="WORKSPACE_OWNER_W4_ARTIFACT_SCOPE_REQUIRED");
+ return out;
+}
+
 function testV6WorkspaceOwnerW4(){
  const tests=[],ok=(n,v)=>{if(!v)throw Error(n);tests.push(n);},stages=v6WorkspaceOwnerW4Stages();
  let s=null,enabled=true,pin="pin",ready=false,results=[],calls=0;
@@ -517,7 +575,7 @@ function testV6WorkspaceOwnerW4(){
  step();ok("old nine-stage cursor resumes preview only",s.next===9&&step().unifiedPreviewWitnesses===5&&s.next===10);
  s={schema:1,pin,next:8,completed:stages.slice(0,8).map(x=>x[0])};results.push({status:stages[8][1],completed:8,total:8,previewCompleted:5,previewTotal:5,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:["QUEUE","PREVIEW"]});ok("same verified review records both completed coverage entries without repeating scenario",step().completedScenarios===10&&s.next===10);ok("old ten-stage cursor runs new independent scoped pair",step().completedScenarios===11&&s.next===11);results.push({status:stages[11][1],phase:"PROMOTED",productionCASVerified:false,unifiedProductionTransportVerified:false});ok("old direct author witness cannot stand in for settled wheel",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===11);ok("new isolated author scenario requires independently settled promoted author lane",step().completedScenarios===12&&s.next===12);ok("old twelve-stage cursor continues existing updates without resetting",step().completedScenarios===13&&s.next===13);results.push({status:stages[13][1],scopedReviewOnly:true,completedLanes:6,totalLanes:7,unifiedWheelVerified:false,unifiedProductionTransportVerified:false,liveW4Passed:false,productionWritesAuthorized:false,activated:false});ok("old thirteen-stage cursor waits for all seven final scoped lanes",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===13);ok("all seven final scoped lanes advance existing owner cursor without a live W4 claim",step().completedScenarios===14&&s.next===14);const end2=calls;
  s.completed[0]="tampered";ok("damaged cursor held",step().status==="WORKSPACE_OWNER_W4_SCOPE_REVIEW"&&calls===end2);
- return tests.concat(testV6WorkspaceOwnerStatus(),testV6WorkspaceW4LiteralRecovery());
+ return tests.concat(testV6WorkspaceOwnerStatus(),testV6WorkspaceW4LiteralRecovery(),testV6WorkspaceW4ArtifactProbe(NovelV5Store));
 }
 
 
