@@ -298,3 +298,8 @@ node tools/novel_sync_v6/workspace_owner_observer.cjs --observe-legacy-native-ar
 ### 2026-12-16：受控舊 writer 退役候選（非現在要求作者操作）
 
 `--prepare-legacy-retirement <existing-source-backup-scope> <new-private-proposal> --owner-confirms-read-only-legacy-source` 重用已核定的完整source backup與獨立project/drive讀回；產生固定的無服務呼叫HEAD候選，不寫任何舊project。只有停機排空、state/原件/可取得版本保全、已知trigger清理、zero versioned deployment以及作者核准全部成立時，才可另行明確更新HEAD；原始完整source可用於經授權的回退，不能自動resume。尚未實作遠端apply。其後 `--observe-legacy-retired-source <same-scope> <new-private-result> <proposal> --owner-confirms-read-only-legacy-source` 僅GET比對固定退役HEAD、部署/在途process及舊原始backup；不宣告各principal觸發器為空、不核准發布、不代替state/history保全。現行active gate verifier尚未接此候選，不要求作者先執行。
+
+
+### 2026-12-16：已核定同一claim的讀取驗證重用
+
+12/16 C4實際減少重複release probe：a103406881f559a75d5d974594b808c6988e3812 + cd12dc76ed45f2f61d9c5f3d1c759deeb2ae696b，沿用現有createV6WorkspaceOperationReleaseSession/selectionReleaseCurrent，不增加持久化或新gate。原本每tick已完整驗七gate/live，AUTHOR每個row初始讀取又重驗；同一已驗claim、held ScriptLock、精確grant/evidence/intent、原probe authority（含原token pin）仍current時，可借用從原probe開始計算的60秒initial read fence，不因新row延長；失效即退回獨立完整驗證，provider mutation仍強制session.verify七gate/live、原交易PENDING及CAS fence，standalone不借用。scope/撤權/receipt/token/claim變動皆hold。實際committed session+transition+release test在V8定向30/30（9新增，末項強化；strict canonical stub、非密碼學fixture digest，非live）；3檔JS語法通過。尚未量測真實吞吐，不能宣稱C4達標。上一輪native sweep CI49772304407 offline153335957989 success、family153335957123 in_progress；retirement 49773408318未取得完整結果；本輪source CI49774283915待。實際Google Drive connector針對三個已連接帳號查詢Novel/小說/Sync命名的未刪除 Apps Script MIME檔，均返回0且無next page；該connector非Apps Script管理API，不能據此宣稱沒有專案/沒有其他owner/沒有trigger，仍不把多帳號假設當已知阻塞。未接通正式tick或退休live驗證，無live停機/部署/權限/正式資料變動。
