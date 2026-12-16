@@ -1546,7 +1546,7 @@ function readPreactivationJournal(scope,dir){
 const releaseReceiptCore=vm.runInNewContext(source+"\n({index:v6WorkspaceReleaseReceiptIndexValid,meta:v6WorkspaceReleaseReceiptMetaValid,shape:v6WorkspaceReleaseReceiptShapeValid,gates:v6WorkspacePreactivationGates,observe:v6WorkspaceReleaseIndexObservation});");
 function phaseReceiptReviewScope(scope,review){
  const {principalEntry}=preactivationReviewScope(review),{seal,...b}=scope||{},r=review.registry,H=sha256,keys=(x,k)=>!!x&&Object.keys(x).sort().join(",")===k.split(",").sort().join(",");
- if(!keys(b,"schema,kind,ownerApproved,reviewScopeSeal,reviewResultSeal,phase,operationSeal,privateRootId,receiptFolderId,journalFolderId,policyPin,scopeSeal,index")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1"||b.ownerApproved!==true||b.reviewScopeSeal!==review.seal||!H(b.reviewResultSeal)||b.operationSeal!==review.baselineScope.operationSeal||!releaseReceiptCore.gates(b.phase)||!H(b.policyPin)||!H(b.scopeSeal)||!H(seal)||digest(C(b))!==seal||![b.privateRootId,b.receiptFolderId,b.journalFolderId].every(id)||new Set([b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.myDriveId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId]).size!==7)throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
+ if(!keys(b,"schema,kind,ownerApproved,reviewScopeSeal,reviewResultSeal,phase,operationSeal,privateRootId,receiptFolderId,journalFolderId,policyPin,scopeSeal,index")||b.schema!==1||b.kind!=="WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_SCOPE_V1"||b.ownerApproved!==true||b.reviewScopeSeal!==review.seal||!H(b.reviewResultSeal)||b.operationSeal!==review.baselineScope.operationSeal||!releaseReceiptCore.gates(b.phase)||!H(b.policyPin)||!H(b.scopeSeal)||!H(seal)||digest(C(b))!==seal||![b.privateRootId,b.receiptFolderId,b.journalFolderId].every(id)||(b.privateRootId!==review.rootScope.myDriveId||new Set([b.privateRootId,b.receiptFolderId,b.journalFolderId,review.rootScope.workspaceId,review.rootScope.writeRootId,review.baselineScope.inputScope.folderId]).size!==6))throw Error("OBSERVER_PHASE_RECEIPT_SCOPE");
  const g={writerId:r.writerId,workspaceRootId:r.workspaceRootId,sourceSha256:r.sourceSha256,binding:r.binding,policyPin:b.policyPin,scopeSeal:b.scopeSeal};
  // Null is an explicit expected absence, never an empty successful index.
  if(b.index!==null&&!releaseReceiptCore.index(S,digest,b.index,g,b.receiptFolderId,b.phase))throw Error("OBSERVER_PHASE_RECEIPT_INDEX");
@@ -1563,6 +1563,24 @@ async function observeReleaseIndexCommitment(executable,principalSha256,io){
  const after=await remotePreflight(g,{...io,current});if(!current()||C(proof)!==C(after)||io.executionToken()!==token)throw Error("OBSERVER_PHASE_INDEX_CHANGED");
  return {schema:1,kind:"WORKSPACE_OWNER_RELEASE_INDEX_TRANSPORT_V1",source:proof,startedAt:start,finishedAt:io.now(),observation:x,gatePassed:false,releaseAuthorized:false};
 }
+// Actual GAS private binding uses the provider's MyDrive root and two
+// distinct direct children, not a caller-chosen intermediate folder.
+async function observePhaseReceiptBinding(scope,io){
+ const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId",token=io.token(),base="https://www.googleapis.com/drive/v3/files/",ids=[scope.privateRootId,scope.receiptFolderId,scope.journalFolderId],folder="application/vnd.google-apps.folder";
+ const current=()=>io.current()===true&&io.token()===token;
+ async function read(k,sub,q){
+  if(!current()||!["root",...ids].includes(k)||!["","/permissions"].includes(sub))throw Error("OBSERVER_PHASE_BINDING_SCOPE");
+  const u=new URL(base+encodeURIComponent(k)+sub);for(const [a,b] of Object.entries(q))u.searchParams.set(a,b);
+  const x=await remoteRead(u.toString(),token,io.fetch,262144);if(!current())throw Error("OBSERVER_PHASE_BINDING_REVOKED");return x;
+ }
+ const meta=k=>read(k,"",{fields,supportsAllDrives:"true"}),own=m=>m?.mimeType===folder&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&typeof m.version==="string"&&/^\d{1,40}$/.test(m.version);
+ async function acl(k){const x=await read(k,"/permissions",{fields:"nextPageToken,permissions(id,type,role,deleted)",pageSize:"100",supportsAllDrives:"true"});if(x?.error||x.nextPageToken||!Array.isArray(x.permissions)||x.permissions.length!==1||!id(x.permissions[0].id)||x.permissions[0].role!=="owner"||x.permissions[0].type!=="user"||x.permissions[0].deleted===true)throw Error("OBSERVER_PHASE_BINDING_ACL");return digest(C(x.permissions));}
+ const root=await meta("root"),receipt=await meta(ids[1]),journal=await meta(ids[2]);
+ if(root?.id!==ids[0]||!own(root)||receipt?.id!==ids[1]||journal?.id!==ids[2]||!own(receipt)||!own(journal)||C(receipt.parents)!==C([ids[0]])||C(journal.parents)!==C([ids[0]]))throw Error("OBSERVER_PHASE_BINDING_IDENTITY");
+ const ra=await acl(ids[1]),ja=await acl(ids[2]);if(!current())throw Error("OBSERVER_PHASE_BINDING_REVOKED");
+ return {root,receipt,journal,ra,ja};
+}
+
 async function observePhaseReceiptComponents(scope,review,io){
  const {g,principalEntry:e,required}=phaseReceiptReviewScope(scope,review),audit=auditPreactivationReview(review,io.reviewResult,io.reviewRows);
  if(audit.resultSeal!==scope.reviewResultSeal||audit.rpcUncertain!==false)throw Error("OBSERVER_PHASE_REVIEW_JOURNAL");
@@ -1578,13 +1596,18 @@ async function observePhaseReceiptComponents(scope,review,io){
  if(index===null)holds.push("REQUIRED_GATE_RECEIPTS_ABSENT");
  // Never accept receipts merely because the supplied index is sealed.
  // The exact current installed index must have been read by the RPC.
+ let bindingOpen=null,bindingStable=false;
  if(matches(first)&&index!==null){
+  try{bindingOpen=await observePhaseReceiptBinding(scope,drive);}catch(_){check();holds.push("PRIVATE_RECEIPT_JOURNAL_BINDING_REQUIRED");}
+  await record("BINDING_OPEN",{bindingSha256:bindingOpen?digest(C(bindingOpen)):null,bindingVerified:!!bindingOpen,gatePassed:false,releaseAuthorized:false});
+ }
+ if(bindingOpen){
   for(const gate of required){
    const p=index.entries[gate],spec={id:p.objectId,parentId:scope.receiptFolderId,version:p.version,mime:"application/json",bytes:p.bytes,bytesSha256:p.sha256};
    let value;
    try{
     const x=await observePrivateDriveObject(spec,drive,{kind:"RAW"});check();
-    if(!releaseReceiptCore.meta(S,x.before,p,gate,g.writerId,scope.receiptFolderId)||!releaseReceiptCore.meta(S,x.after,p,gate,g.writerId,scope.receiptFolderId)||x.rootId!==review.rootScope.myDriveId||C(x.parent.parents)!==C([scope.privateRootId]))throw Error("OBSERVER_PHASE_RECEIPT_METADATA");
+    if(!releaseReceiptCore.meta(S,x.before,p,gate,g.writerId,scope.receiptFolderId)||!releaseReceiptCore.meta(S,x.after,p,gate,g.writerId,scope.receiptFolderId)||x.rootId!==review.rootScope.myDriveId||C(x.parent.parents)!==C([scope.privateRootId])||x.parent.version!==bindingOpen.receipt.version)throw Error("OBSERVER_PHASE_RECEIPT_METADATA");
     const receipt=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(x.bytes)));
     if(!releaseReceiptCore.shape(receipt,gate,g))throw Error("OBSERVER_PHASE_RECEIPT_SHAPE");
     observed.set(gate,{x,spec});
@@ -1600,15 +1623,18 @@ async function observePhaseReceiptComponents(scope,review,io){
     if(C(x.after)!==C(y.before)||x.ancestrySha256!==y.ancestrySha256)throw Error("OBSERVER_PHASE_RECEIPT_CHANGED");
    }catch(_){check();holds.push(gate+"_RECEIPT_CHANGED");}
   }
+  let endBinding=null;try{endBinding=await observePhaseReceiptBinding(scope,drive);bindingStable=C(endBinding)===C(bindingOpen);}catch(_){check();}
+  await record("BINDING_CLOSE",{bindingSha256:endBinding?digest(C(endBinding)):null,bindingVerified:bindingStable,gatePassed:false,releaseAuthorized:false});
+  if(!bindingStable)holds.push("PRIVATE_RECEIPT_JOURNAL_BINDING_CHANGED");
  }
  const last=await observeReleaseIndexCommitment(e.scope.executable,e.scope.principalSha256,script);await record("INDEX_CLOSE",last);
  const stable=matches(first)&&matches(last)&&first.observation.indexRawSha256===last.observation.indexRawSha256&&first.observation.challenge!==last.observation.challenge;
  if(!stable)holds.push("CONFIGURED_INDEX_CHANGED_OR_UNVERIFIED");
- // Receipt folder ancestry above is verified by object reads. The separate
- // private journal binding and gate content still need real inspection.
+ // The private folder binding is only identity/ACL, not journal content
+ // or the independent gate-specific historical evidence.
  if(receipts.length!==required.length)holds.push("PREDECESSOR_RECEIPTS_INCOMPLETE");
- holds.push("PRIVATE_JOURNAL_BINDING_AND_GATE_ARTIFACT_INSPECTION_REQUIRED","FULL_LEGACY_STOP_DRAIN_AND_HISTORY_REQUIRED","INDEPENDENT_PHASE_AUTHORITY_REQUIRED");
- check();const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:scope.reviewResultSeal,reviewJournalAuditSeal:audit.seal,operationSeal:scope.operationSeal,phase:scope.phase,indexStable:stable,indexPresent:index!==null,required,receiptComponents:receipts.map(x=>({gate:x.gate,receiptSha256:x.receiptSha256,observationSha256:x.observationSha256,artifactCount:x.artifacts.length})),records,holds:[...new Set(holds)],startedAt:start,observedAt:io.now(),receiptBytesVerified:stable&&receipts.length===required.length&&!holds.some(h=>h.endsWith("_RECEIPT_CHANGED")),atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
+ holds.push("PRIVATE_JOURNAL_CONTENT_AND_GATE_ARTIFACT_INSPECTION_REQUIRED","FULL_LEGACY_STOP_DRAIN_AND_HISTORY_REQUIRED","INDEPENDENT_PHASE_AUTHORITY_REQUIRED");
+ check();const body={schema:1,kind:"WORKSPACE_OWNER_PHASE_RECEIPT_REVIEW_V1",scopeSeal:scope.seal,reviewScopeSeal:review.seal,reviewResultSeal:scope.reviewResultSeal,reviewJournalAuditSeal:audit.seal,operationSeal:scope.operationSeal,phase:scope.phase,indexStable:stable,privateFolderBindingVerified:bindingStable,indexPresent:index!==null,required,receiptComponents:receipts.map(x=>({gate:x.gate,receiptSha256:x.receiptSha256,observationSha256:x.observationSha256,artifactCount:x.artifacts.length})),records,holds:[...new Set(holds)],startedAt:start,observedAt:io.now(),receiptBytesVerified:stable&&bindingStable&&receipts.length===required.length&&!holds.some(h=>h.endsWith("_RECEIPT_CHANGED")),atomicSnapshotVerified:false,independentGateInspectionVerified:false,phaseAuthorityVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...body,seal:digest(C(body))};
 }
 
