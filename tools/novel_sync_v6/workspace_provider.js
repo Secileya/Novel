@@ -3681,6 +3681,12 @@ function testV6WorkspaceOwnerObserver(S){
  return out;
 }
 
+// Stable identity of the independently observed stopped state set.
+function v6WorkspaceStoppedStateSet(S,digest,rows){
+ const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+ if(!Array.isArray(rows)||!rows.length||rows.length>32||rows.some(x=>!x||typeof x.writerId!=="string"||!/^[A-Za-z0-9_-]{1,180}$/.test(x.writerId)||!H(x.stateSha256))||new Set(rows.map(x=>x.writerId)).size!==rows.length)return null;
+ return digest(S.canonical(["WORKSPACE_STOPPED_STATE_SET_V1",rows.map(x=>[x.writerId,x.stateSha256]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]));
+}
 function createV6WorkspaceLiveReleaseVerifier(S,io){
  const C=S.canonical,eq=(a,z)=>C(a)===C(z),H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),fresh=(x,now)=>Number.isSafeInteger(x)&&x<=now&&now-x<=120000;
  function verify(g,preactivation=false){
@@ -3705,7 +3711,7 @@ function createV6WorkspaceLiveReleaseVerifier(S,io){
   if(io.current()!==true||!eq(io.writerRegistry(),registry)||!eq(io.localTriggers(),roster))return null;
   const finished=io.now();
   if(finished<now||!fresh(started,finished)||!fresh(observed.observedAt,finished)||observed.legacy.some(x=>!fresh(x.observedAt,finished)))return null;
-  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,...(registry.legacy.some(x=>Object.hasOwn(x,"retirementSeal"))?{legacyTriggerCoverage:"CUTOVER_STOPPED_AND_LIVE_INERT_SOURCE",legacyLiveTriggerEnumerationVerified:registry.legacy.every(x=>!Object.hasOwn(x,"retirementSeal"))}:{}),fresh:true};
+  return {releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,legacyStateSha256:v6WorkspaceStoppedStateSet(S,io.digest,observed.legacy),activeWorkspaceWriters:preactivation?0:1,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,...(registry.legacy.some(x=>Object.hasOwn(x,"retirementSeal"))?{legacyTriggerCoverage:"CUTOVER_STOPPED_AND_LIVE_INERT_SOURCE",legacyLiveTriggerEnumerationVerified:registry.legacy.every(x=>!Object.hasOwn(x,"retirementSeal"))}:{}),fresh:true};
  }
  const safe=(g,pre)=>{try{return verify(g,pre);}catch(e){if(e?.v5Deferred)throw e;return null;}};
  return {liveReleaseState:g=>safe(g,false),preactivationState:g=>safe(g,true)};
@@ -3735,14 +3741,16 @@ function v6WorkspacePhaseCurrent(S,io,phase,expected){
  // A W6 derivative may advance main without invalidating the migration
  // baseline. The independently inspected current head must prove the same
  // preserved author tree and rollback manifest, not just be a descendant.
- const inspected=io.inspectPhase?.(phase,t,g,expected.head);
+ const migrationInspector=phase==="PRODUCTION_MIGRATION"&&typeof io.inspectMigrationPhase==="function";
+ const migrationLive=migrationInspector?io.preactivationState?.(g):null;
+ const inspected=migrationInspector?io.inspectMigrationPhase(t,g,expected.head,migrationLive):io.inspectPhase?.(phase,t,g,expected.head);
  if(inspected?.verified!==true||inspected.phase!==phase||inspected.currentGitHead!==expected.head||
  inspected.workspaceRootId!==g.workspaceRootId||inspected.workspace?.rootId!==g.workspaceRootId||inspected.baselineManifestSha256!==t.baseline.manifestSha256||
  inspected.legacyStateSha256!==t.baseline.legacyStateSha256||inspected.rollbackVerified!==true||
  inspected.sourceBaselineVerified!==true||inspected.observed?.gitHead!==t.baseline.gitHead||
  inspected.observed?.activeWriters!==0||
  createV6WorkspaceTransition().inspect({...t,workspace:inspected.workspace,legacy:inspected.legacy,observed:inspected.observed}).status!=="ELIGIBLE_FOR_SEPARATE_EXECUTION_AUTHORITY")return false;
- const live=io.preactivationState?.(g),currentHead=io.head?.(),end=io.now();
+ const live=migrationInspector?migrationLive:io.preactivationState?.(g),currentHead=io.head?.(),end=io.now();
  return !!live&&live.releaseSeal===seal&&live.writerId===g.writerId&&live.sourceSha256===g.sourceSha256&&live.workspaceRootId===g.workspaceRootId&&live.activeWorkspaceWriters===0&&live.legacyStillStopped===true&&live.legacyAllWritersEnumerated===true&&live.legacyInflight===0&&live.legacyPendingUnpreserved===0&&live.legacyAutoResume===false&&live.triggerStateReadbackVerified===true&&live.fresh===true&&
  Number.isSafeInteger(end)&&end>=now&&end-now<=120000&&end<g.expiresAt&&currentHead===expected.head&&io.phaseGrantCurrent(g)===true&&io.runtimeCurrent()===true&&io.held()===true;
 }
@@ -4557,17 +4565,98 @@ function testV6WorkspaceW5GitProviderInspector(S){
  live=false;ok("scope revoked holds",!check());return out;
 }
 
+// Current two-level owner-only workspace proof. Complete listings detect
+// case/Unicode aliases as well as exact duplicates. No grant or mutation.
+function v6WorkspaceInspectPhaseRoot(S,io,root,legacyRootId){
+ const C=S.canonical,id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),F="application/vnd.google-apps.folder",pin=C(root),current=()=>io.current()===true&&C(root)===pin;
+ if(!root||![root.myDriveId,root.workspaceId,root.writeRootId,legacyRootId].every(id)||new Set([root.myDriveId,root.workspaceId,root.writeRootId,legacyRootId]).size!==4||!current())return null;
+ const folder=(m,k)=>m?.id===k&&m.mime===F&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId;
+ function unique(parent,name,expected){
+  const r=io.list(parent);
+  if(!current()||r?.complete!==true||!Array.isArray(r.items)||r.items.some(x=>!id(x.id)||typeof x.name!=="string")||new Set(r.items.map(x=>x.id)).size!==r.items.length)return false;
+  const rows=r.items.filter(x=>x.name.normalize("NFC").toLowerCase()===name.normalize("NFC").toLowerCase());
+  return rows.length===1&&rows[0].id===expected&&rows[0].name===name;
+ }
+ function inspect(){
+  if(!current())return null;
+  const m=io.meta("root"),w=io.meta(root.workspaceId),r=io.meta(root.writeRootId);
+  if(!folder(m,root.myDriveId)||!folder(w,root.workspaceId)||!folder(r,root.writeRootId)||w.name!=="Novel_小說工作區"||r.name!=="小說"||C(w.parents)!==C([root.myDriveId])||C(r.parents)!==C([root.workspaceId])||!unique(root.myDriveId,w.name,w.id)||!unique(w.id,r.name,r.id)||io.ownerOnly(w.id)!==true||io.ownerOnly(r.id)!==true||!current())return null;
+  return {rootId:r.id,workspaceId:w.id,myDriveId:m.id,identityVerified:true,ancestryVerified:true,ownerOnlyVerified:true,uniquePathVerified:true};
+ }
+ const a=inspect(),z=a&&inspect();
+ return a&&z&&C(a)===C(z)&&current()?z:null;
+}
+// W5 phase uses the actual stopped writer proof, private capsule, exact
+// Git baseline and current root; the transition itself is only the pin.
+function v6WorkspaceInspectMigrationPhase(S,io,t,g,head,live){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),pin=C([t,g,live]),current=()=>io.current()===true&&C([t,g,live])===pin&&io.head()===head;
+ if(!g||t?.phase!=="PRODUCTION_MIGRATION"||g.phase!==t.phase||!G(head)||head!==t.baseline?.gitHead||!H(t.baseline?.manifestSha256)||!H(t.baseline?.legacyStateSha256)||!live||live.releaseSeal!==g.seal||live.writerId!==g.writerId||live.sourceSha256!==g.sourceSha256||live.workspaceRootId!==g.workspaceRootId||live.legacyStateSha256!==t.baseline.legacyStateSha256||live.activeWorkspaceWriters!==0||live.legacyStillStopped!==true||live.legacyAllWritersEnumerated!==true||live.legacyInflight!==0||live.legacyPendingUnpreserved!==0||live.legacyAutoResume!==false||live.triggerStateReadbackVerified!==true||live.fresh!==true||!current())return null;
+ const workspace=io.root(t.legacy?.mirrorRootId);
+ if(!workspace||workspace.rootId!==g.workspaceRootId||workspace.identityVerified!==true||workspace.ancestryVerified!==true||workspace.ownerOnlyVerified!==true||workspace.uniquePathVerified!==true||!current())return null;
+ const input=io.input(g.operationSeal);
+ if(!input||!input.plan||input.operationSeal!==g.operationSeal||io.digest(C(input.plan))!==g.operationSeal||input.plan.baselineHead!==head||input.plan.manifestSha256!==t.baseline.manifestSha256||input.plan.originalTree!==input.plan.rollbackTree||!current())return null;
+ const p=input.plan,q=io.proof(input,current);
+ if(!q||q.verified!==true||q.exactScopeVerified!==true||q.manifestExactVerified!==true||q.immutableMovesVerified!==true||q.parent!==head||q.parentCount!==1||!Object.keys(p).every(k=>C(p[k])===C(q[k]))||!current())return null;
+ const last=io.root(t.legacy.mirrorRootId);
+ if(!last||C(last)!==C(workspace)||!current())return null;
+ const legacy={mirrorRootId:t.legacy.mirrorRootId,allWritersEnumerated:true,actualProjectReadback:true,paused:true,inflight:0,stateReadbackVerified:true,sourceBackupVerified:true,triggerStateReadback:true,canResumeAutomatically:false,pendingUnpreserved:0};
+ const observed={gitHead:head,legacyStateSha256:live.legacyStateSha256,manifestSha256:p.manifestSha256,legacyStillStopped:true,fresh:true,activeWriters:0};
+ return {verified:true,phase:t.phase,currentGitHead:head,workspaceRootId:workspace.rootId,baselineManifestSha256:p.manifestSha256,legacyStateSha256:live.legacyStateSha256,rollbackVerified:true,sourceBaselineVerified:true,workspace,legacy,observed};
+}
+function novelV6WorkspaceInspectMigrationPhase_(b,budget,authority,t,g,head,live){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],raw=keys.map(k=>p.getProperty(k)),[cfg,inv,read,policy]=raw.map(x=>JSON.parse(x||"null")),root=read?.workspaceRoot,priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget),digest=priv.digestText,C=S.canonical;
+ const current=()=>authority.held()===true&&authority.runtimeCurrent()===true&&authority.phaseGrantCurrent(g)===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p);
+ if(!cfg||!inv||!root||!v6WorkspaceW5PrivateBindingCurrent(cfg,g.writerId,b)||!v6WorkspaceQueueReadGrant(S,digest,g.writerId,{binding:g.binding,workspaceRoot:root},read)||read.seal!==g.scopeSeal||root.writeRootId!==g.workspaceRootId||root.myDriveId!==b.rootId||!current())return null;
+ const excluded=v6RuntimeExcludedIds(cfg.bindings,inv,p),policyPin=digest(C(["WORKSPACE_PAIR_POLICY_V1",read.binding,policy?.defaultNativeExtension||"md",policy?.nativeBindings||{},[...new Set(excluded)].sort()]));
+ if(policyPin!==g.policyPin||policy&&(policy.writerId!==g.writerId||policy.routingOnly!==true||policy.workspaceId&&policy.workspaceId!==root.workspaceId||policy.writeRootId&&policy.writeRootId!==root.writeRootId)||[root.workspaceId,root.writeRootId].some(k=>excluded.includes(k))||!current())return null;
+ function list(parent){
+  let pageToken=null,items=[],seen=new Set();
+  for(let i=0;i<20;i++){
+   if(!current())return {complete:false,items:[]};
+   const x=budget.call("drive",()=>Drive.Files.list({q:"'"+parent+"' in parents and trashed=false",corpora:"user",spaces:"drive",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:1000,fields:"nextPageToken,incompleteSearch,files(id,name)",...(pageToken?{pageToken}:{})}));
+   if(x?.incompleteSearch||!Array.isArray(x?.files))return {complete:false,items:[]};
+   items.push(...x.files);pageToken=x.nextPageToken;
+   if(!pageToken)return {complete:current(),items};if(typeof pageToken!=="string"||seen.has(pageToken))break;seen.add(pageToken);
+  }return {complete:false,items:[]};
+ }
+ return v6WorkspaceInspectMigrationPhase(S,{digest,current,head:authority.head,root:old=>v6WorkspaceInspectPhaseRoot(S,{current,meta:priv.meta,ownerOnly:priv.privateOwnerOnly,list},root,old),input:key=>novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,null,key),proof:(input,guard)=>{
+  const report=JSON.parse(v6StrictUtf8(input.manifestBytes));
+  if(digest(JSON.stringify(report))!==input.plan.manifestSha256)return null;
+  return novelV6WorkspaceW5ExactManifestProof_(input.plan,input.operationSeal,report,()=>current()&&guard(),false,input.candidateCommitBytes);
+ }},t,g,head,live);
+}
 function novelV6WorkspacePhaseAuthority_(b,budget,observer,phase,operation=null){
  if(typeof observer?.forAuthority==="function"){const outer=observer.runtimeCurrent,held=observer.held;if(typeof outer!=="function"||typeof held!=="function")throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");const guard=()=>held()===true&&outer()===true,adapted=observer.forAuthority(guard,budget);if(!adapted)throw Error("WORKSPACE_RUNTIME_OBSERVER_TRANSPORT_REQUIRED");observer={...observer,...adapted,runtimeCurrent:()=>guard()&&adapted.runtimeCurrent()===true};}
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),prefix=operation==="FAMILY_GENERATION"&&phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6_FAMILY":operation!==null?null:phase==="PRODUCTION_MIGRATION"?"NOVEL_V6_WORKSPACE_W5":phase==="PRODUCTION_READING"?"NOVEL_V6_WORKSPACE_W6":null;
- if(!prefix||!observer||typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
+ if(!prefix||!observer||phase!=="PRODUCTION_MIGRATION"&&typeof observer.inspectPhase!=="function"||typeof observer.inspectGate!=="function"||typeof observer.observeWriters!=="function"||!observer.scriptObserver)throw Error("WORKSPACE_PHASE_OBSERVER_REQUIRED");
  const keys=[prefix+"_GRANT",prefix+"_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=keys.map(k=>p.getProperty(k));
  const [grant,evidence,registry]=raw.slice(0,3).map(x=>JSON.parse(x||"null")),current=()=>observer.held()===true&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i]);
  const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join("");
  if(!grant||!evidence||!registry||!raw[3]||!current())throw Error("WORKSPACE_PHASE_CONTROL_REQUIRED");
  const base={...observer,runtimeCurrent:current,phaseGrant:()=>grant,phaseEvidence:()=>evidence,phaseGrantCurrent:g=>current()&&S.canonical(g)===S.canonical(grant),digest,now:()=>Date.now()};
  const receipt=novelV6WorkspaceReleaseEvidenceReader_(b,budget,base),live=createV6WorkspaceLiveReleaseVerifier(S,{current,digest,now:base.now,writerRegistry:()=>registry,localTriggers:()=>v6RuntimeClockTriggers66(),readSource:(writer,expected)=>novelV6WorkspaceReadbackScriptSource_(writer,expected,budget,observer.scriptObserver),observeWriters:observer.observeWriters});
- return {...base,...receipt,...live};
+ const authority={...base,...receipt,...live};
+ if(phase==="PRODUCTION_MIGRATION")authority.inspectMigrationPhase=(t,g,h,stopped)=>novelV6WorkspaceInspectMigrationPhase_(b,budget,authority,t,g,h,stopped);
+ return authority;
+}
+function testV6WorkspaceMigrationInspector(S){
+ const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),G="b".repeat(40),D="c".repeat(40);
+ let head=G,active=true,acl=true,complete=true;
+ const root={myDriveId:"drive",workspaceId:"workspace",writeRootId:"novels"},folder=(id,name,parents)=>({id,name,parents,mime:"application/vnd.google-apps.folder",ownedByMe:true,shared:false,trashed:false}),rows=[folder("drive","My Drive",[]),folder("workspace","Novel_小說工作區",["drive"]),folder("novels","小說",["workspace"])];
+ const rootIO={current:()=>active,meta:k=>rows.find(x=>x.id===(k==="root"?"drive":k)),ownerOnly:()=>acl,list:k=>({complete,items:rows.filter(x=>x.parents.includes(k))})},readRoot=old=>v6WorkspaceInspectPhaseRoot(S,rootIO,root,old);
+ ok("phase root derives unique owner-only workspace from actual listings",readRoot("old")?.rootId==="novels");
+ rows.push(folder("alias","小說",["workspace"]));ok("phase root duplicate rejected",!readRoot("old"));rows.pop();
+ acl=false;ok("phase root ACL rejected",!readRoot("old"));acl=true;complete=false;ok("phase root incomplete list rejected",!readRoot("old"));complete=true;
+ ok("legacy mirror cannot be same as new root",!readRoot("novels"));
+ const plan={baselineHead:G,manifestSha256:H,originalTree:D,rollbackTree:D,candidateHead:D,candidateTree:G},key=digest(C(plan)),g={phase:"PRODUCTION_MIGRATION",seal:H,writerId:"writer",sourceSha256:H,workspaceRootId:"novels",operationSeal:key},t={phase:g.phase,baseline:{gitHead:G,manifestSha256:H,legacyStateSha256:H},legacy:{mirrorRootId:"old"}},live={releaseSeal:g.seal,writerId:g.writerId,sourceSha256:g.sourceSha256,workspaceRootId:g.workspaceRootId,legacyStateSha256:H,activeWorkspaceWriters:0,legacyStillStopped:true,legacyAllWritersEnumerated:true,legacyInflight:0,legacyPendingUnpreserved:0,legacyAutoResume:false,triggerStateReadbackVerified:true,fresh:true};
+ const io={digest,current:()=>active,head:()=>head,root:readRoot,input:()=>({plan,operationSeal:key}),proof:()=>({...plan,verified:true,exactScopeVerified:true,manifestExactVerified:true,immutableMovesVerified:true,parent:G,parentCount:1})},check=()=>v6WorkspaceInspectMigrationPhase(S,io,t,g,G,live);
+ ok("W5 phase observes exact private baseline and fresh stopped state rather than transition flags",check()?.sourceBaselineVerified===true);
+ live.legacyStateSha256=digest("changed");ok("W5 stopped state change blocks actual phase",!check());live.legacyStateSha256=H;
+ const before=io.proof;io.proof=()=>({...before(),manifestExactVerified:false});ok("W5 unproven rollback or manifest blocks phase",!check());io.proof=before;
+ io.proof=()=>{head=D;return before();};ok("W5 concurrent main advance blocks actual phase",!check());head=G;io.proof=before;
+ io.proof=()=>{acl=false;return before();};ok("closing workspace ACL rechecked after Git proof",!check());acl=true;io.proof=before;
+ const state=[{writerId:"a",stateSha256:H},{writerId:"b",stateSha256:H}];ok("stable stopped state commitment order independent and changes with any writer state",v6WorkspaceStoppedStateSet(S,digest,state)===v6WorkspaceStoppedStateSet(S,digest,state.slice().reverse())&&v6WorkspaceStoppedStateSet(S,digest,state)!==v6WorkspaceStoppedStateSet(S,digest,[state[0],{...state[1],stateSha256:digest("changed")}])&&!v6WorkspaceStoppedStateSet(S,digest,[state[0],state[0]]));
+ return out;
 }
 function testV6WorkspacePhaseAuthority(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),G="b".repeat(40),D="c".repeat(40);
