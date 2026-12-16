@@ -522,21 +522,29 @@ function v6WorkspaceW4ArtifactProbe(S,io,kind,challenge){
 // Private input transport is a fixed, read-only companion to the
 // terminal probe. Return state only when its hash matches a previously
 // observed terminal component; all private IDs stay in owner transport.
-function v6WorkspaceW4QueueHistoryInputProbe(S,io,kind,challenge,expected){
+function v6WorkspaceW4QueueHistoryInputProbe(S,io,kind,challenge,expected){return v6WorkspaceW4HistoryInputProbe(S,io,kind,challenge,expected,false);}
+function v6WorkspaceW4AuthorHistoryInputProbe(S,io,kind,challenge,expected){return v6WorkspaceW4HistoryInputProbe(S,io,kind,challenge,expected,true);}
+function v6WorkspaceW4HistoryInputProbe(S,io,kind,challenge,expected,author){
  const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),out=(status,extra={})=>({status,scenario:kind,sourceWrites:0,gatePassed:false,releaseAuthorized:false,...extra}),start=io.now(),stages=v6WorkspaceOwnerW4Stages().map(x=>x[0]);
- if(!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(kind)||!H(challenge)||!H(expected)||!Number.isSafeInteger(start)||start<0||!io.current())return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
+ const stage=author?"UNIFIED_LITERAL_WHEEL_REVIEW":kind,tag=author?"WORKSPACE_W4_AUTHOR_HISTORY_INPUT":"WORKSPACE_W4_QUEUE_HISTORY_INPUT";
+ if(!(author?kind==="WHEEL_ADMISSION":["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(kind))||!H(challenge)||!H(expected)||!Number.isSafeInteger(start)||start<0||!io.current())return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
  const pin=io.pin(),cursor=io.cursor(),writer=io.writer(),principal=io.principal(),raw=C(cursor);
- if(!H(pin)||!id(writer)||!H(principal)||cursor?.schema!==1||cursor.pin!==pin||!Number.isSafeInteger(cursor.next)||cursor.next<0||cursor.next>stages.length||!Array.isArray(cursor.completed)||cursor.completed.length!==cursor.next||cursor.completed.some((x,i)=>x!==stages[i])||!cursor.completed.includes(kind))return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
+ if(!H(pin)||!id(writer)||!H(principal)||cursor?.schema!==1||cursor.pin!==pin||!Number.isSafeInteger(cursor.next)||cursor.next<0||cursor.next>stages.length||!Array.isArray(cursor.completed)||cursor.completed.length!==cursor.next||cursor.completed.some((x,i)=>x!==stages[i])||!cursor.completed.includes(stage))return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
  const current=()=>io.current()===true&&io.pin()===pin&&C(io.cursor())===raw&&io.writer()===writer&&io.principal()===principal;
  if(!current())return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
  const r=io.inspect(expected),end=io.now(),state=r?.state;
  if(!current()||!Number.isSafeInteger(end)||end<start||end-start>120000||r?.status!=="WORKSPACE_W4_HISTORY_INPUT_OBSERVED"||r.stateSha256!==expected||r.sourceWrites!==0||r.gatePassed!==false||r.releaseAuthorized!==false||r.productionWritesAuthorized!==false||!id(r.myDriveId)||!id(r.journalFolderId)||r.myDriveId===r.journalFolderId||!state||C(state).length>48000||io.digest(C(state))!==expected)return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
- const b={schema:1,kind:"WORKSPACE_W4_QUEUE_HISTORY_INPUT_V1",scenario:kind,writerId:writer,principalSha256:principal,challenge,bootstrapPin:pin,cursorSha256:io.digest(raw),stateSha256:expected,state,journalFolderId:r.journalFolderId,myDriveId:r.myDriveId,startedAt:start,observedAt:end,sourceWrites:0,gatePassed:false,releaseAuthorized:false};
- return out("WORKSPACE_W4_QUEUE_HISTORY_INPUT_COMPONENT",{observation:{...b,seal:io.digest(C(b))}});
+ if(author&&(state.context?.binding?.writerId!==writer||state.context?.root?.myDriveId!==r.myDriveId||state.context?.journalFolderId!==r.journalFolderId||state.context.binding.mode!=="ISOLATED_VALIDATION_ONLY"||state.context.binding.productionTarget!==false||!state.author||!state.queue))return out("WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED");
+ const b={schema:1,kind:tag+"_V1",scenario:kind,writerId:writer,principalSha256:principal,challenge,bootstrapPin:pin,cursorSha256:io.digest(raw),stateSha256:expected,state,journalFolderId:r.journalFolderId,myDriveId:r.myDriveId,startedAt:start,observedAt:end,sourceWrites:0,gatePassed:false,releaseAuthorized:false};
+ return out(tag+"_COMPONENT",{observation:{...b,seal:io.digest(C(b))}});
 }
 function novelV6WorkspaceOwnerW4ArtifactProbe(kind,challenge){return novelV6WorkspaceOwnerW4Read_(kind,challenge,null);}
 function novelV6WorkspaceOwnerW4QueueHistoryInput(kind,challenge,expectedStateSha256){
  if(!["UNIFIED_LITERAL_QUEUE","UNIFIED_LITERAL_PREVIEW"].includes(kind)||typeof expectedStateSha256!=="string"||!/^[a-f0-9]{64}$/.test(expectedStateSha256))return {status:"WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED",sourceWrites:0,gatePassed:false,releaseAuthorized:false};
+ return novelV6WorkspaceOwnerW4Read_(kind,challenge,expectedStateSha256);
+}
+function novelV6WorkspaceOwnerW4AuthorHistoryInput(kind,challenge,expectedStateSha256){
+ if(kind!=="WHEEL_ADMISSION"||typeof expectedStateSha256!=="string"||!/^[a-f0-9]{64}$/.test(expectedStateSha256))return {status:"WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED",sourceWrites:0,gatePassed:false,releaseAuthorized:false};
  return novelV6WorkspaceOwnerW4Read_(kind,challenge,expectedStateSha256);
 }
 function novelV6WorkspaceOwnerW4Read_(kind,challenge,expectedStateSha256){
@@ -565,6 +573,7 @@ function novelV6WorkspaceOwnerW4Read_(kind,challenge,expectedStateSha256){
  }
  try{
   const io={now:()=>Date.now(),current,pin,cursor:()=>JSON.parse(p.getProperty("NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR")||"null"),writer,principal,digest,inspect};
+  if(expectedStateSha256!==null&&kind==="WHEEL_ADMISSION")return v6WorkspaceW4AuthorHistoryInputProbe(S,{...io,inspect:expected=>novelV6WorkspaceFixtureRun_(undefined,"W4_HISTORY_INPUT","AUTHOR",expected)},kind,challenge,expectedStateSha256);
   if(expectedStateSha256!==null)return v6WorkspaceW4QueueHistoryInputProbe(S,{...io,inspect:expected=>{
    const first=novelV6WorkspaceFixtureRun_(undefined,"W4_QUEUE_HISTORY_INPUT",false,expected);
    return first.status==="WORKSPACE_W4_HISTORY_INPUT_NOT_MATCHED"?novelV6WorkspaceFixtureRun_(undefined,"W4_QUEUE_HISTORY_INPUT",true,expected):first;
@@ -591,6 +600,12 @@ function testV6WorkspaceW4ArtifactProbe(S){
  ok("foreign scenario cannot read private history input",v6WorkspaceW4QueueHistoryInputProbe(S,hi,"IMAGE",H,expected).status==="WORKSPACE_W4_HISTORY_INPUT_REVIEW_REQUIRED"&&privateCalls===1);
  ok("different expected digest cannot export state",!v6WorkspaceW4QueueHistoryInputProbe(S,hi,"UNIFIED_LITERAL_QUEUE",H,"b".repeat(64)).observation);
  mutate=true;ok("cursor drift denies private input export",!v6WorkspaceW4QueueHistoryInputProbe(S,hi,"UNIFIED_LITERAL_QUEUE",H,expected).observation);
+ cursor={schema:1,pin:H,next:stages.length,completed:stages.slice()};mutate=false;
+ const authorState={context:{binding:{writerId:"writer",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false},root:{myDriveId:"root"},journalFolderId:"journal"},author:{id:"author",sha256:H},queue:{id:"queue",sha256:H}},ah=digest(C(authorState)),ai={...io,inspect:()=>({status:"WORKSPACE_W4_HISTORY_INPUT_OBSERVED",state:authorState,stateSha256:ah,journalFolderId:"journal",myDriveId:"root",sourceWrites:0,gatePassed:false,releaseAuthorized:false,productionWritesAuthorized:false})};
+ ok("fixed author admission input bound to synthetic scope and exact state commitment",v6WorkspaceW4AuthorHistoryInputProbe(S,ai,"WHEEL_ADMISSION",H,ah).status==="WORKSPACE_W4_AUTHOR_HISTORY_INPUT_COMPONENT");
+ ok("author input cannot export other terminal scenarios or use queue endpoint",!v6WorkspaceW4AuthorHistoryInputProbe(S,ai,"AUTHOR_HISTORY_CREATE",H,ah).observation&&!v6WorkspaceW4QueueHistoryInputProbe(S,ai,"WHEEL_ADMISSION",H,ah).observation);
+ authorState.context.binding.productionTarget=true;
+ ok("author input denies production context even with matching digest",!v6WorkspaceW4AuthorHistoryInputProbe(S,{...ai,inspect:()=>({...ai.inspect(),stateSha256:digest(C(authorState))})},"WHEEL_ADMISSION",H,digest(C(authorState))).observation);
  return out;
 }
 
