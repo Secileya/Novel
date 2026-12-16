@@ -168,6 +168,20 @@ function v6WorkspacePlainDocPlan(doc,beforeBytes,afterBytes,profile){
  }
  if(!text.endsWith("\n"))return hold("DOC_TERMINAL_NEWLINE");
  let before,after;try{before=v6StrictUtf8(beforeBytes);after=v6StrictUtf8(afterBytes);}catch(_){return hold("DOC_UTF8");}
+ // Google text/plain exports can carry a UTF-8 BOM and CRLF, while the
+ // Docs API body uses LF and has no transport BOM. Decode only for index
+ // planning: the exchange still compares and preserves exact export bytes.
+ // A different target envelope is not a same-representation update.
+ if(profile==="DOC_TEXT_V1"){
+  const envelope=s=>{
+   const bom=s.startsWith("\uFEFF"),body=bom?s.slice(1):s,withoutPairs=body.replace(/\r\n/g,"");
+   if(withoutPairs.includes("\r")||body.includes("\r\n")&&withoutPairs.includes("\n"))return null;
+   return {bom,separator:body.includes("\r\n")?"CRLF":body.includes("\n")?"LF":null,text:body.replace(/\r\n/g,"\n")};
+  };
+  const a=envelope(before),z=envelope(after);
+  if(!a||!z||a.bom!==z.bom||z.separator!==null&&z.separator!==(a.separator||(a.bom?"CRLF":"LF")))return hold("DOC_EXPORT_ENVELOPE_REVIEW");
+  before=a.text;after=z.text;
+ }
  const valid=s=>!/[^\S \n\t]|\t|[\x00-\x1f\x7f\uFEFF]/.test(s.replace(/\n/g,""))&&!/[\uD800-\uDFFF]/u.test(s); // /u accepts valid surrogate pairs
  if(!valid(before)||!valid(after))return hold("DOC_CONTROL_OR_ENCODING");
  const hasTerminal=before===text;if(!hasTerminal&&before!==text.slice(0,-1))return hold("DOC_EXPORT_NOT_LITERAL");
@@ -325,6 +339,16 @@ function testV6WorkspaceProvider(){
  const multi=doc();multi.tabs.push(multi.tabs[0]);ok("multiple tabs held",v6WorkspacePlainDocPlan(multi,bytes("abc"),bytes("xyz"),"DOC_TEXT_V1").status==="HOLD");
  ok("mismatched export held",v6WorkspacePlainDocPlan(doc(),bytes("other"),bytes("xyz"),"DOC_TEXT_V1").status==="HOLD");
  ok("invalid UTF8 held",v6WorkspacePlainDocPlan(doc(),[255],bytes("xyz"),"DOC_TEXT_V1").status==="HOLD");
+ const utf8=s=>Array.from(unescape(encodeURIComponent(s)),ch=>ch.charCodeAt(0)),multiDoc=doc();
+ multiDoc.tabs[0].documentTab.body.content=["第二版\n","第一章：測試。\n"].reduce((rows,t)=>{const a=rows.length?rows[rows.length-1].endIndex:1;rows.push({startIndex:a,endIndex:a+t.length,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT",direction:"LEFT_TO_RIGHT"},elements:[{startIndex:a,endIndex:a+t.length,textRun:{content:t,textStyle:{}}}]}});return rows;},[]);
+ const remoteBefore="\uFEFF第二版\r\n第一章：測試。",remoteAfter="\uFEFF第二版\r\n第一章：同步成功 🐋。",remotePatch=v6WorkspacePlainDocPlan(multiDoc,utf8(remoteBefore),utf8(remoteAfter),"DOC_TEXT_V1");
+ ok("real Google text export BOM CRLF maps to native LF without changing export bytes",remotePatch.status==="DOC_LITERAL_PATCH"&&remotePatch.targetText==="第二版\n第一章：同步成功 🐋。\n"&&remotePatch.body.requests[1].insertText.text==="同步成功 🐋"&&remotePatch.body.requests[0].deleteContentRange.range.startIndex===9);
+ ok("changed BOM envelope held",v6WorkspacePlainDocPlan(multiDoc,utf8(remoteBefore),utf8(remoteAfter.slice(1)),"DOC_TEXT_V1").reason==="DOC_EXPORT_ENVELOPE_REVIEW");
+ ok("changed line separator envelope held",v6WorkspacePlainDocPlan(multiDoc,utf8(remoteBefore),utf8(remoteAfter.replace(/\r\n/g,"\n")),"DOC_TEXT_V1").reason==="DOC_EXPORT_ENVELOPE_REVIEW");
+ ok("mixed or lone CR held",v6WorkspacePlainDocPlan(multiDoc,utf8(remoteBefore),utf8(remoteAfter+"\r"),"DOC_TEXT_V1").reason==="DOC_EXPORT_ENVELOPE_REVIEW"&&v6WorkspacePlainDocPlan(multiDoc,utf8(remoteBefore),utf8(remoteAfter+"\nline"),"DOC_TEXT_V1").reason==="DOC_EXPORT_ENVELOPE_REVIEW");
+ ok("BOM single line can add CRLF paragraph using observed Google envelope",v6WorkspacePlainDocPlan(doc(),utf8("\uFEFFabc"),utf8("\uFEFFabc\r\nxyz"),"DOC_TEXT_V1").status==="DOC_LITERAL_PATCH");
+ ok("embedded BOM never accepted as literal control",v6WorkspacePlainDocPlan(doc(),utf8("\uFEFFabc"),utf8("\uFEFFa\uFEFFbc"),"DOC_TEXT_V1").status==="HOLD");
+
  const b={repository:"Secileya/Novel",mode:"ISOLATED_VALIDATION_ONLY",productionTarget:false,ref:"validation/novel-v6-workspace-test"},path="小說/測試/正文.txt",old="a".repeat(40),tree="b".repeat(40),blob="c".repeat(40),commit="d".repeat(40),newTree="e".repeat(40),payload=[1,2],key="f".repeat(64);
  const i={key,path,direction:"D2G",action:"D2G_CREATE_CANDIDATE",source:{path,state:"PRESENT",contentSha256:digest(payload)},destination:{path,state:"ABSENT",commit:old}};
  function fixture(){
