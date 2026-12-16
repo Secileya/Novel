@@ -4001,7 +4001,7 @@ function v6WorkspaceW5InputDescriptor(S,D,scope,objectId,version){
 }
 function v6WorkspaceReadW5PrivateInput(S,io,scope,descriptor,b,plan,key){
  const C=S.canonical,D=io.digest;
- if(!v6WorkspaceW5InputScope(S,D,scope)||!descriptor||!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||scope.writerId!==b.writerId||scope.rootId!==b.rootId||scope.folderId!==b.folderId||!Number.isSafeInteger(b.maxBytes)||scope.inputBytes>b.maxBytes||scope.operationSeal!==key||D(C(plan))!==key||C(v6WorkspaceW5InputDescriptor(S,D,scope,descriptor.objectId,descriptor.version))!==C(descriptor))return null;
+ if(!v6WorkspaceW5InputScope(S,D,scope)||!descriptor||!b||b.scope!=="PRIVATE_ISOLATED"||b.approved!==true||scope.writerId!==b.writerId||scope.rootId!==b.rootId||scope.folderId!==b.folderId||!Number.isSafeInteger(b.maxBytes)||scope.inputBytes>b.maxBytes||scope.operationSeal!==key||plan!==null&&D(C(plan))!==key||C(v6WorkspaceW5InputDescriptor(S,D,scope,descriptor.objectId,descriptor.version))!==C(descriptor))return null;
  const pin=C([scope,descriptor,b,plan]),current=()=>io.current()===true&&io.descriptorCurrent(scope,descriptor)===true&&C([scope,descriptor,b,plan])===pin;
  const name="V6_W5_INPUT_"+scope.inputSha256+".json",exact=m=>m?.id===descriptor.objectId&&m.name===name&&m.mime==="application/json"&&m.version===descriptor.version&&m.ownedByMe===true&&m.shared===false&&m.trashed===false&&!m.driveId&&m.canDownload===true&&C(m.parents)===C([b.folderId])&&String(m.size)===String(scope.inputBytes);
  if(!current()||io.checkBinding(b)!==true||!exact(io.meta(descriptor.objectId))||io.privateOwnerOnly(descriptor.objectId)!==true||!current())return null;
@@ -4009,6 +4009,14 @@ function v6WorkspaceReadW5PrivateInput(S,io,scope,descriptor,b,plan,key){
  if(!r||!exact(r.meta)||!Array.isArray(r.bytes)||r.bytes.length!==scope.inputBytes||io.digestBytes(r.bytes)!==scope.inputSha256||!current()||!exact(io.meta(descriptor.objectId))||io.privateOwnerOnly(descriptor.objectId)!==true||io.checkBinding(b)!==true||!current())return null;
  const raw=io.decode(r.bytes),encoded=io.encode(raw);
  if(!Array.isArray(encoded)||encoded.length!==r.bytes.length||encoded.some((v,i)=>(v&255)!==(r.bytes[i]&255)))return null;
+ // Discovery is only from the already byte-verified, owner-pinned
+ // capsule. The operation seal, not an RPC argument, selects the plan.
+ if(plan===null){
+  let selected;try{selected=JSON.parse(raw).plan;}catch(_){return null;}
+  if(!selected||D(C(selected))!==key||!current())return null;
+  const input=v6WorkspaceW5PrivateStageInput(S,{...io,current},raw,selected,key);
+  return input?{...input,plan:selected}:null;
+ }
  return v6WorkspaceW5PrivateStageInput(S,{...io,current},raw,plan,key);
 }
 // Internal, property-pinned reader. The descriptor is transport evidence,
@@ -4080,6 +4088,52 @@ function novelV6WorkspaceOwnerW5Readback(request){
  }catch(e){return out(e?.v5Deferred?"WORKSPACE_W5_SETTLEMENT_DEFERRED":"WORKSPACE_W5_SETTLEMENT_PENDING_REVIEW");}
  finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
 }
+// Exact owner-control operation selector. Preparation is separately scoped
+// from CLAIM/AUTHORIZE and cannot consume an existing dispatch.
+function v6WorkspaceW5PreparationScope(S,D,scope,g,principal,request,now){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),{seal,...body}=scope||{};
+ if(!scope||Object.keys(body).sort().join(",")!=="challengeHash,expiresAt,grantSeal,inputScopeSeal,kind,operationSeal,ownerApproved,principalSha256,schema,writerId"||scope.schema!==1||scope.kind!=="WORKSPACE_W5_OWNER_PREPARATION_SCOPE_V1"||scope.ownerApproved!==true||![seal,scope.challengeHash,scope.grantSeal,scope.inputScopeSeal,scope.operationSeal,scope.principalSha256].every(H)||D(C(body))!==seal||!g||g.phase!=="PRODUCTION_MIGRATION"||g.mode!=="WORKSPACE_PREACTIVATION_PHASE_V1"||g.ownerApproved!==true||g.writerId!==scope.writerId||g.seal!==scope.grantSeal||g.operationSeal!==scope.operationSeal||principal!==scope.principalSha256||!Number.isSafeInteger(now)||!Number.isSafeInteger(scope.expiresAt)||!Number.isSafeInteger(g.expiresAt)||now>=scope.expiresAt||scope.expiresAt>g.expiresAt)return false;
+ return !!request&&Object.keys(request).sort().join(",")==="operation,schema,scopeSeal"&&request.schema===1&&request.scopeSeal===seal&&["STAGE","PREPARE"].includes(request.operation);
+}
+function v6WorkspaceW5PendingControlPlan(S,D,g,scope,row){
+ const C=S.canonical,H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),p=row?.plan;
+ if(!g||!scope||!row||!p||!H(g.operationSeal)||g.operationSeal!==scope.operationSeal||g.seal!==scope.grantSeal||g.writerId!==scope.writerId||g.sourceSha256!==scope.sourceSha256||p.repository!==g.repository||p.ref!==g.ref||D(C(p))!==g.operationSeal||row.schema!==1||row.phase!=="PENDING"||row.operationSeal!==g.operationSeal||row.grantSeal!==g.seal||C(Object.keys(row).sort())!==C(["schema","phase","operationSeal","grantSeal","plan"].sort())||p.kind!=="W5_EXACT_GIT_MIGRATION_V1"||p.schema!==1||![p.baselineHead,p.candidateHead,p.originalTree,p.candidateTree,p.rollbackTree].every(G)||p.baselineHead===p.candidateHead||p.originalTree!==p.rollbackTree||p.originalTree===p.candidateTree||!H(p.manifestSha256))return null;
+ return {plan:p,expected:{writerId:g.writerId,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,operationSeal:g.operationSeal,workspaceRootId:g.workspaceRootId,head:p.baselineHead}};
+}
+// Connect the existing exact private capsule, manifest staging, transaction
+// and dispatch to one lock/budget/phase authority. The observer MUST be the
+// independently provisioned transport; no caller supplies a plan, Drive ID,
+// publisher or grant. This remains internal until the installed observer
+// provider can prove every required predecessor and preservation component.
+function novelV6WorkspaceOwnerW5Operation_(observer,request){
+ const S=NovelV5Store,p=PropertiesService.getScriptProperties(),C=S.canonical,D=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),out=status=>({status,overall:"PARTIAL",sourceWrites:0,driveVerified:false,gatePassed:false,releaseAuthorized:false}),writer=ScriptApp.getScriptId(),prepare=["STAGE","PREPARE"].includes(request?.operation);
+ if(!v6WorkspaceObserverContractPresent(observer,true)||novelV5ActiveBudget_||!request||!["STAGE","PREPARE","CLAIM","AUTHORIZE"].includes(request.operation))return out("WORKSPACE_W5_OWNER_OBSERVER_REQUIRED");
+ const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_INPUT_SCOPE","NOVEL_V6_WORKSPACE_W5_INPUT_DESCRIPTOR","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE","NOVEL_V6_GITHUB_TOKEN",prepare?"NOVEL_V6_WORKSPACE_W5_PREPARATION_SCOPE":"NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE"],raw=keys.map(k=>p.getProperty(k));
+ if(raw.some(x=>!x)||raw[5]!=="PRODUCTION_MIGRATION")return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_W5_OWNER_BUSY");let held=true;
+ try{
+  const [cfg,g,e,inputScope,inputDescriptor]=raw.slice(0,5).map(JSON.parse),scope=JSON.parse(raw[7]),t=cfg?.bindings?.transfer,mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
+  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>held&&observer.runtimeCurrent()===true&&keys.every((k,i)=>p.getProperty(k)===raw[i])&&novelV6WorkspaceLocalPauseCurrent_(p)&&Date.now()<g?.expiresAt&&Date.now()<scope?.expiresAt;
+  if(!v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)||!g||!e||g.writerId!==writer||g.evidenceSha256!==D(C(e))||!current())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
+  if(prepare?!v6WorkspaceW5PreparationScope(S,D,scope,g,principal,request,Date.now())||scope.inputScopeSeal!==inputScope.seal:!v6WorkspaceW5DispatchScopeValid(S,D,scope)||scope.principalSha256!==principal||scope.operationSeal!==g.operationSeal||scope.grantSeal!==g.seal||scope.writerId!==writer||scope.sourceSha256!==g.sourceSha256)return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
+  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_WORKSPACE_W5_CONTROL_RETRY"),v=>p.setProperty("NOVEL_V6_WORKSPACE_W5_CONTROL_RETRY",String(v)),{ms:180000,fetch:280,drive:180,blob:140},v6SharedBudget64(p));novelV5ActiveBudget_=budget;
+  const head=()=>{const r=nsGh_("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"&&/^[a-f0-9]{40}$/.test(r.object.sha||"")?r.object.sha:null;},authority=novelV6WorkspacePhaseAuthority_(b,budget,{...observer,held:()=>held,runtimeCurrent:current,head},"PRODUCTION_MIGRATION");
+  const priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
+  if(!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId})||!authority.runtimeCurrent())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
+  if(!prepare){
+   const store=S.build({...novelV5PrivateIO_(b.journalFolderId,writer),lock:f=>f()},"v6_workspace_w5_git_transaction"),auth=v6WorkspaceW5PendingControlPlan(S,D,g,scope,store.load()?.state.rows[g.operationSeal]);
+   if(!auth||!current())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
+   return novelV6WorkspaceW5DispatchRequest_(b,budget,authority,auth.plan,auth.expected,request);
+  }
+  const input=novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,null,g.operationSeal);
+  if(!input||!current())return out("WORKSPACE_W5_PRIVATE_INPUT_REVIEW");
+  const plan=input.plan,expected={writerId:writer,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,operationSeal:g.operationSeal,workspaceRootId:g.workspaceRootId,head:plan.baselineHead};
+  if(head()!==plan.baselineHead||e.transition?.baseline?.manifestSha256!==plan.manifestSha256||!v6WorkspacePhaseCurrent(S,authority,"PRODUCTION_MIGRATION",expected)||!current())return out("WORKSPACE_W5_PHASE_REQUIRED");
+  if(request.operation==="STAGE")return novelV6WorkspaceStageW5PrivateManifest_(b,budget,authority,plan,g.operationSeal,input.manifestBytes);
+  return novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,scope.challengeHash,input.candidateCommitBytes);
+ }catch(err){return out(err?.v5Deferred?"WORKSPACE_W5_OWNER_DEFERRED":"WORKSPACE_W5_OWNER_REVIEW");}
+ finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
+}
 function testV6WorkspaceW5Dispatch(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:1,referenceEdits:1},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
  function fixture(){
@@ -4116,6 +4170,13 @@ function testV6WorkspaceW5Dispatch(S){
  outerCurrent=false;ok("revoked private scope stops authorize",remote(ar).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===2);outerCurrent=true;
  scopeNow={...scope,ownerApproved:false};ok("tampered installed scope cannot consume permit",remote(ar).status==="WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"&&f.writes===2);scopeNow=scope;
  const permit=remote(ar);ok("authenticated boundary uses actual final single-use permit",permit.status===P+"CURRENT"&&f.row.state==="SEND_RESERVED"&&f.writes===3&&permit.gatePassed===false&&remote(ar).status===P+"CLAIM_REVIEW"&&f.writes===3);
+ const prepBody={schema:1,kind:"WORKSPACE_W5_OWNER_PREPARATION_SCOPE_V1",ownerApproved:true,writerId:"writer",principalSha256:principal,grantSeal:f.g.seal,operationSeal:key,inputScopeSeal:H,challengeHash:digest(secret),expiresAt:scope.expiresAt},prep={...prepBody,seal:digest(C(prepBody))},pr={schema:1,operation:"STAGE",scopeSeal:prep.seal};
+ ok("owner preparation scope pins exact input, principal and existing grant",v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,pr,f.now)&&v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,operation:"PREPARE"},f.now));
+ ok("preparation cannot accept arbitrary plan, caller-selected challenge or dispatch operation",!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,plan},f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,challengeHash:H},f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,{...pr,operation:"CLAIM"},f.now));
+ ok("preparation rejects foreign effective principal, changed grant and expiry",!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,H,pr,f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,{...f.g,seal:H},principal,pr,f.now)&&!v6WorkspaceW5PreparationScope(S,digest,prep,f.g,principal,pr,prep.expiresAt));
+ const pendingAuth=v6WorkspaceW5PendingControlPlan(S,digest,f.g,scope,f.pending);
+ ok("dispatch derives plan and expected head from actual matching PENDING journal",C(pendingAuth?.plan)===C(plan)&&C(pendingAuth?.expected)===C(expected));
+ ok("dispatch cannot use verified, foreign or modified journal plan",!v6WorkspaceW5PendingControlPlan(S,digest,f.g,scope,{...f.pending,phase:"VERIFIED"})&&!v6WorkspaceW5PendingControlPlan(S,digest,f.g,{...scope,grantSeal:H},f.pending)&&!v6WorkspaceW5PendingControlPlan(S,digest,f.g,scope,{...f.pending,plan:{...plan,candidateHead:T}}));
  const settle=(row=f.pending,d=f.row,who=principal,at=f.now)=>v6WorkspaceW5SettlementScope(S,digest,{...scopeBody,seal:digest(C(scopeBody))},f.g,f.e,row,d,at,"writer",who);
  ok("settlement waits until consumed permit expires",!settle());
  f.now=permit.check.expiresAt;
