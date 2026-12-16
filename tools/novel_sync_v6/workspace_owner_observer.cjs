@@ -1812,6 +1812,45 @@ async function legacyRawRevisionTests(){
 
  // Use the actual capture journal's raw witness and independent archive
  // readback. Revision ID is deliberately unrelated to Drive version 7.
+
+ // Native archive fixture uses the real shared planner and the real
+ // immutable S.build manifest/shard representation, then independent
+ // REST readback of the archived Docs and each captured binary artifact.
+ const nc=w4NativeCore(),nb={writerId:"new",rootId:"rootId",folderId:"nativeArchive",journalFolderId:"nativeCopyJournal",scope:"PRIVATE_ISOLATED",approved:true,allowInitialize:false,maxBytes:8*1024*1024},eb={...nb,folderId:"nativeEvidence",journalFolderId:"nativeEvidenceJournal"},np=seal({schema:1,kind:"WORKSPACE_LEGACY_NATIVE_CAPTURE_V1",ownerApproved:true,bindings:{native:nb,evidence:eb},censusSha256:digest(C(actualCensus)),sourceParentIds:["sourceFolder"]}),ns="v6_legacy_native_"+np.seal,nItem=actualCensus.objects.find(x=>x.id==="native"),nOrdinal=actualCensus.objects.indexOf(nItem),nDoc={documentId:"native",revisionId:"docsOriginal",title:"source",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[{startIndex:1,endIndex:3,paragraph:{elements:[{startIndex:1,endIndex:3,textRun:{content:"x\n",textStyle:{}}}]}}]}}}]},nCopy={...nDoc,documentId:"nativeCopy",revisionId:"docsCopy",title:"copy"},nHash=nc.inspect(nDoc,digest).sha256,nCopyKey=digest(JSON.stringify(["V6_NATIVE_COPY",nb.writerId,nb.rootId,nb.folderId,"native","9"])),nCopyRow={key:nCopyKey,sourceId:"native",sourceVersion:"9",sha256:nHash,name:"V6_NATIVE_"+nCopyKey,phase:"COPY_OBSERVED",objectId:"nativeCopy",copyVersion:"2"},nCopied={objectId:"nativeCopy",version:"2",structureSha256:nHash},nArchive=new Map(),nJournal=new Map(),nHeads=new Map();
+ function nReceipt(kind,item,mime,bytes,summary){
+  const key=nc.key(digest,eb,"native","9",kind,item),objectId="nativeArtifact"+nArchive.size,b=Buffer.from(bytes),r={key,sourceId:"native",sourceVersion:"9",kind,item,objectId,name:"V6_EVIDENCE_"+key,mime,bytes:b.length,sha256:D(b),summary,phase:"VERIFIED",copyVersion:"3"};
+  nArchive.set(objectId,{r,b});return r;
+ }
+ const nStructure=nReceipt("STRUCTURE","","application/json",C(nc.plan(nDoc).sanitized),{structureSha256:nHash,docsRevision:nDoc.revisionId,imageLocators:[],unresolved:[]}),nIndex=nReceipt("REVISION_INDEX","","application/json",C({sourceId:"native",sourceVersion:"9",revisions:[{id:"revA",modifiedTime:null,mimeType:rev1.mimeType}],providerHistoryMayBeIncomplete:true}),{revisionIds:["revA"],apiPagesComplete:true,providerHistoryMayBeIncomplete:true}),nRevision=nReceipt("REVISION_DOCX","revA","application/vnd.openxmlformats-officedocument.wordprocessingml.document",Buffer.from([80,75,3,4,1,2,3]),{revisionId:"revA",representation:"REVISION_DOCX_EXPORT_NOT_NATIVE_HISTORY",binaryDiagnostic:{crcVerified:true}}),nRows=Object.fromEntries([nStructure,nIndex,nRevision].map(x=>[x.key,x])),nTasks=nc.taskPlan(digest,eb,{sourceId:"native",captureImages:true,captureRevisionExports:true},"9",nStructure,nIndex);
+ let nChain=digest(C([digest(C([])),"COPY",nCopied]));for(const t of nTasks.slice(1))nChain=digest(C([nChain,t.kind,digest(C(nRows[t.key]))]));
+ const nCaptured={index:nOrdinal,itemPin:digest(C(nItem)),phase:"CAPTURED",pin:{sourceId:"native",sourceVersion:"9",sourceParentId:"sourceFolder",metadataSha256:digest("source meta")},nextTask:nTasks.length,copy:nCopied,structurePin:digest(C(nStructure)),indexPin:digest(C(nIndex)),taskPin:digest(C(nTasks)),chainSha256:nChain,renderedImages:0,revisionExports:1,providerHistoryMayBeIncomplete:true,originalUploadsUnverified:true,originalHistoryVerified:false,recordedVersionsUnmapped:nItem.recordedVersions.slice()},nCaptureRows=Object.fromEntries(actualCensus.objects.map((x,i)=>[digest(C([np.seal,i,x.id])),x.id==="native"?nCaptured:{index:i,itemPin:digest(C(x)),phase:"NON_NATIVE"}]));
+ function nStore(name,b,header,rows){
+  const storage={digest,lock:f=>f(),head:k=>nHeads.get(k)||null,setHead:(k,v)=>nHeads.set(k,v),put:(k,v)=>{const key="nativeJournalObj"+nJournal.size;nJournal.set(key,{raw:v,scope:k,parent:b.journalFolderId});return key;},get:k=>nJournal.get(k).raw};
+  S.build(storage,name).transaction(null,()=>({schema:1,scope:name,revision:0,...header,rows,receipts:{}}));return nHeads.get(name);
+ }
+ const nBindingPin=b=>digest(C({writerId:b.writerId,rootId:b.rootId,folderId:b.folderId,journalFolderId:b.journalFolderId})),nCapHead=nStore(ns,eb,{planSeal:np.seal,total:2,cursor:2,verifiedCurrent:1,held:0,nonNative:1},nCaptureRows),nCopyHead=nStore("v6_native_copy",nb,{binding:nBindingPin(nb)},{[nCopyKey]:nCopyRow}),nEvidenceHead=nStore("v6_native_evidence",eb,{binding:nBindingPin(eb)},nRows),nScope=seal({schema:1,kind:"WORKSPACE_OWNER_LEGACY_NATIVE_ARCHIVE_SCOPE_V1",ownerApproved:true,registry:planRegistry,anchor:planAnchor,capturePlan:np,captureHead:nCapHead,copyHead:nCopyHead,evidenceHead:nEvidenceHead,ordinal:0});
+ let nMode="",nGets=0,nArchiveReads=0,nDocReads=0;
+ const nFetch=async(u,o)=>{const z=new URL(u),[,,,,k,sub]=z.pathname.split("/");
+  if(o.method!=="GET"||o.redirect!=="error"||o.headers.Authorization!=="Bearer reader")throw Error("native archive GET-only fixture");
+  if(z.hostname==="docs.googleapis.com"){nDocReads++;if(z.pathname!=="/v1/documents/nativeCopy")throw Error("unexpected source Docs read");return new Response(JSON.stringify(nMode==="copy-drift"?{...nCopy,tabs:[]}:nCopy));}
+  if(["native","original"].includes(k))throw Error("source read forbidden");const j=nJournal.get(k),a=nArchive.get(k),folders=[nb.folderId,nb.journalFolderId,eb.folderId,eb.journalFolderId];
+  if(!j&&!a&&k!=="nativeCopy"&&!folders.includes(k))return rio.fetch(u,o);
+  nGets++;if(sub==="permissions")return new Response(JSON.stringify({permissions:[{type:"user",role:"owner"}]}));
+  if(folders.includes(k))return new Response(JSON.stringify({id:k,name:k,mimeType:F,version:"1",parents:["rootId"],...owner}));
+  if(k==="nativeCopy")return new Response(JSON.stringify({id:k,name:nCopyRow.name,mimeType:rev1.mimeType,version:"2",parents:[nb.folderId],capabilities:{canDownload:true},appProperties:{novelV6Writer:"new",novelV6Native:nCopyKey},...owner}));
+  if(z.searchParams.get("alt")==="media"){if(a)nArchiveReads++;const b=j?Buffer.from(j.raw):a.b;return new Response(nMode==="archive-bytes"&&a?Buffer.alloc(b.length):b);}
+  return new Response(JSON.stringify(j?{id:k,name:"NOVEL_V5_PRIVATE_CHECKPOINT",mimeType:"application/json",version:"1",size:String(Buffer.byteLength(j.raw)),parents:[j.parent],capabilities:{canDownload:true},appProperties:{novelV5Writer:"new",novelV5Scope:j.scope},...owner}:{id:k,name:a.r.name,mimeType:a.r.mime,version:"3",size:String(a.b.length),parents:[eb.folderId],capabilities:{canDownload:true},appProperties:{novelV6Writer:"new",novelV6Intent:nMode==="foreign-intent"?"wrong":a.r.key},...owner}));
+ };
+ const nRead=(x=nScope)=>{reset();stateMeta=sourceReads=nGets=nArchiveReads=nDocReads=0;return observeLegacyNativeArchivePage(x,{...rio,fetch:nFetch});};
+ let na=await nRead();
+ ok("native archive independently reconstructs fixed capture, copy and evidence journals and reads exact historical bytes",na.verifiedArchives===1&&na.archiveObjects===4&&nDocReads===1&&nArchiveReads===3&&sourceReads===0&&na.rows.find(x=>x.sourceId==="native").listedRevisionExports===1&&na.rows.find(x=>x.sourceId==="original").status==="NON_NATIVE_CAPTURE_CLASSIFICATION"&&na.checkpointStable&&!na.originalVersionHistoryVerified&&!na.gatePassed);
+ for(const m of ["copy-drift","archive-bytes","foreign-intent"]){nMode=m;ok("native archive rejects "+m,await fail(nRead)&&sourceReads===0);}nMode="";
+ const {seal:nss,...nsb}=nScope;
+ ok("native archive rejects foreign binding or out-of-range ordinal before archive reads",await fail(()=>nRead(seal({...nsb,ordinal:1})))&&nGets===0&&await fail(()=>nRead(seal({...nsb,copyHead:nCapHead})))&&nGets===0);
+ const badNative={...nCaptured,chainSha256:digest("wrong")};
+ const nFixtureIO={check:()=>{},copyRows:async()=>[nCopyRow],evidenceRows:async ks=>ks.map(k=>nRows[k]),readCopy:async()=>nCopy,readBinary:async r=>Array.from(nArchive.get(r.objectId).b)};
+ ok("native archive rejects a mismatched capture receipt chain even with exact archive bytes",await fail(()=>verifyLegacyNativeArchiveRow(nItem,nOrdinal,badNative,np,nc,nFixtureIO)));
+
  const rwScope=makeLegacyRetainedWitnessScope(cw,0),match={id:"notDriveVersion",mimeType:w.mime,keepForever:true,size:String(w.bytes),md5Checksum:crypto.createHash("md5").update(raw).digest("hex")};
  let rwMode="",rwBodyReads=0,rwIndexReads=0,rwAnchorReads=0;
  const rwFetch=async(u,o)=>{const z=new URL(u),[,,,,k,sub,rid]=z.pathname.split("/");
