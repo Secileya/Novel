@@ -416,6 +416,7 @@ function createRemoteInterlock(root,scriptId){
     const {seal:stopSeal,...body}=result;
     if(result.checkpointStable!==false||result.providerStopped!==true||result.batchPlan!==null||result.sourceContentsRead!==false||result.providerHistoryVerified!==false||result.livePointerVerified!==false||result.originalVersionHistoryVerified!==false||!Array.isArray(result.holds)||!result.holds.includes("LEGACY_LOCATOR_PROVIDER_STOP")||!result.holds.includes("LEGACY_LOCATOR_CHECKPOINT_RECHECK_REQUIRED")||!sha256(stopSeal)||digest(C(body))!==stopSeal)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");
    }
+   if(kind==="LEGACY_COVERAGE"&&result.checkpointStable!==true){const {seal:stopSeal,...body}=result;if(result.checkpointStable!==false||result.providerStopped!==true||result.coverage!==null||result.providerHistoryReobserved!==false||result.livePointerVerified!==false||result.originalVersionHistoryVerified!==false||!Array.isArray(result.holds)||!result.holds.includes("LEGACY_BATCH_PROVIDER_STOP")||!result.holds.includes("LEGACY_BATCH_CHECKPOINT_RECHECK_REQUIRED")||!sha256(stopSeal)||digest(C(body))!==stopSeal)throw Error("OBSERVER_REVIEW_INTERLOCK_STATE");}
    fs.unlinkSync(file);own=null;
    if(process.platform!=="win32"){const fd=fs.openSync(real,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
    return true;
@@ -1727,8 +1728,17 @@ async function legacyRawRevisionTests(){
   const file=path.join(tmp,"BATCH_0000","OBJECT_000.json"),bytes=fs.readFileSync(file,"utf8");fs.writeFileSync(file,bytes.replace("original","foreign"));
   ok("tampered persisted private object receipt blocks resume",await fail(()=>runLegacyBatchPlan(p,tmp,rio,1,true)));fs.writeFileSync(file,bytes);
   const summary=path.join(tmp,"BATCH_0000","summary.json");fs.unlinkSync(summary);
-  const interrupted=await runLegacyBatchPlan(p,tmp,rio,1);
-  ok("incomplete journal preserved and never replayed",interrupted.incompleteBatches.length===1&&interrupted.processedBatches.length===0&&interrupted.holds.includes("LEGACY_BATCH_JOURNAL_INCOMPLETE")&&interrupted.holds.includes("LEGACY_PRIOR_BATCH_REVIEW_REQUIRED")&&fs.existsSync(file));
+  reset();stateMeta=sourceReads=0;
+  const interrupted=await runLegacyBatchPlan(p,tmp,rio,1,true);
+  ok("observe-only reports incomplete exact prefix without source replay",interrupted.incompleteBatches.length===1&&interrupted.processedBatches.length===0&&interrupted.holds.includes("LEGACY_BATCH_JOURNAL_INCOMPLETE")&&downloads===0&&lists===0&&fs.existsSync(file));
+  reset();stateMeta=sourceReads=0;const settled=await runLegacyBatchPlan(p,tmp,rio,1);
+  ok("complete receipt prefix with lost summary settles without source or revision replay",settled.completedBatches===1&&settled.incompleteBatches.length===0&&downloads===0&&lists===0&&fs.existsSync(summary));
+  const second=path.join(tmp,"BATCH_0000","OBJECT_001.json");fs.unlinkSync(summary);fs.unlinkSync(second);
+  reset();stateMeta=sourceReads=0;const tail=await runLegacyBatchPlan(p,tmp,rio,1);
+  ok("partial preservation batch resumes only missing revision index, not completed raw pair",tail.completedBatches===1&&tail.coverage.uniqueCurrentRawPairs===1&&tail.coverage.uniqueRevisionIndexes===1&&downloads===0&&lists>0);
+  fs.unlinkSync(summary);fs.unlinkSync(file);
+  reset();stateMeta=sourceReads=0;ok("non-prefix journal gap fails before source reads",await fail(()=>runLegacyBatchPlan(p,tmp,rio,1))&&downloads===0&&lists===0);
+
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 
  const locBody={schema:1,kind:"WORKSPACE_OWNER_LEGACY_INDEX_LOCATOR_PLAN_V1",ownerApproved:true,registry:planRegistry,anchor:planAnchor},locPlan=seal(locBody),locDir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"v6-legacy-locator-"));
@@ -2355,6 +2365,26 @@ function validateLegacyPreservationReview(scope,registry){
  }
  return old;
 }
+
+function legacyPreservationStateRecord(scope,census){
+ const spec=scope.state;return {kind:"LEGACY_APPROVED_CHECKPOINT_BYTES_OBSERVED",stateKind:spec.kind,stateSha256:census.stateSha256,censusSha256:legacyCensusDigest(census),bytesSha256:spec.bytesSha256,version:spec.version,known:census.objects.length,censusHolds:census.holds.slice(),livePointerVerified:false,gatePassed:false,releaseAuthorized:false};
+}
+// A partial GET-only journal is descriptive historical evidence. Reuse
+// the exact existing coverage verifier on its bounded prefix, not a
+// relaxed second component validator. No final summary is fabricated on
+// disk and no provider-history/current-source claim is promoted.
+function validateLegacyPreservationPrefix(scope,registry,census,records){
+ validateLegacyPreservationReview(scope,registry);
+ if(!Array.isArray(records)||records.length>scope.observations.length+1)throw Error("OBSERVER_LEGACY_BATCH_PREFIX");
+ if(!records.length)return {reviewRequired:false};
+ if(C(records[0])!==C(legacyPreservationStateRecord(scope,census)))throw Error("OBSERVER_LEGACY_BATCH_PREFIX_STATE");
+ if(records.length===1)return {reviewRequired:false};
+ const {seal:unused,...base}=scope,sign=b=>({...b,seal:digest(C(b))}),anchor=sign({...base,observations:[]}),prefix=sign({...base,observations:scope.observations.slice(0,records.length-1)}),items=records.slice(1),results=items.map((r,i)=>({name:"OBJECT_"+String(i).padStart(3,"0"),scopeSeal:prefix.observations[i].seal,sha256:digest(C(r))})),count=k=>items.filter(r=>r.kind===k).length;
+ const summary=sign({schema:1,kind:"WORKSPACE_OWNER_LEGACY_PRESERVATION_REVIEW_V1",scopeSeal:prefix.seal,registrySeal:registry.seal,writerId:scope.writerId,stateSha256:census.stateSha256,censusSha256:legacyCensusDigest(census),known:census.objects.length,checkpointStable:true,currentRawPairs:count("WORKSPACE_LEGACY_RAW_PAIR_COMPONENT_V1"),revisionIndexes:count("WORKSPACE_LEGACY_REVISION_INDEX_COMPONENT_V1"),retainedRevisionComponents:count("WORKSPACE_LEGACY_RETAINED_REVISION_COMPONENT_V1"),results,livePointerVerified:false,pausedVerified:false,pendingUnpreserved:null,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false});
+ const cov=mergeLegacyPreservationBatches(registry,anchor,census,[{scope:prefix,summary,records}]);
+ return {reviewRequired:cov.holds.some(h=>["LEGACY_CROSS_BATCH_DRIFT","LEGACY_COMPONENT_REVIEW_REQUIRED","LEGACY_BATCH_CHECKPOINT_CHANGED"].includes(h))};
+}
+
 async function collectLegacyPreservationReview(scope,registry,io){
  const old=validateLegacyPreservationReview(scope,registry),start=io.now(),pin=C([scope,registry]),token=io.token(),current=()=>io.current()===true&&C([scope,registry])===pin&&io.token()===token&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=60*60*1000;
  const check=()=>{if(!current())throw Error("OBSERVER_LEGACY_REVIEW_REVOKED");},spec=scope.state,transport={now:io.now,current,token:io.token,fetch:io.fetch};
@@ -2368,13 +2398,15 @@ async function collectLegacyPreservationReview(scope,registry,io){
   const original=e.witness?.sourceId??e.source?.id;
   if(!rows.has(original)||rows.has(e.witness?.backupId??e.archive?.id))throw Error("OBSERVER_LEGACY_REVIEW_CENSUS");
  }
- check();await io.record("STATE",{kind:"LEGACY_APPROVED_CHECKPOINT_BYTES_OBSERVED",stateKind:spec.kind,stateSha256:census.stateSha256,censusSha256,bytesSha256:spec.bytesSha256,version:spec.version,known:census.objects.length,censusHolds:census.holds.slice(),livePointerVerified:false,gatePassed:false,releaseAuthorized:false});check();
+ const prior=io.priorRecords||[],prefix=validateLegacyPreservationPrefix(scope,registry,census,prior);
+ if(prefix.reviewRequired)throw Error("OBSERVER_LEGACY_BATCH_PREFIX_REVIEW_REQUIRED");
+ check();if(!prior.length)await io.record("STATE",legacyPreservationStateRecord(scope,census));check();
  const results=[],rawIds=new Set(),indexes=new Map(),retained=[],holds=[];
  for(let i=0;i<scope.observations.length;i++){
   check();const e=scope.observations[i],name="OBJECT_"+String(i).padStart(3,"0"),type=e.kind;
   let r;
   try{
-   r=await (type==="WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1"?observeLegacyRawPair:type==="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"?observeLegacyRevisionIndex:observeLegacyRetainedRevision)(e,census,transport);check();
+   r=i+1<prior.length?prior[i+1]:await (type==="WORKSPACE_LEGACY_RAW_PAIR_SCOPE_V1"?observeLegacyRawPair:type==="WORKSPACE_LEGACY_REVISION_INDEX_SCOPE_V1"?observeLegacyRevisionIndex:observeLegacyRetainedRevision)(e,census,transport);check();
    if(r?.scopeSeal!==e.seal||r.gatePassed!==false||r.releaseAuthorized!==false||r.originalVersionHistoryVerified!==false)throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
    if(r.status==="OWNER_LEGACY_RAW_PAIR_HOLD"){holds.push(name+"_HISTORICAL_VERSION_REQUIRED");}
    else{
@@ -2386,11 +2418,11 @@ async function collectLegacyPreservationReview(scope,registry,io){
     else throw Error("OBSERVER_LEGACY_REVIEW_COMPONENT");
    }
   }catch(err){check();if(err.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP")throw err;holds.push(name+"_REVIEW_REQUIRED");r={status:"COMPONENT_HOLD",reason:name+"_REVIEW_REQUIRED",scopeSeal:e.seal,sourceId:e.witness?.sourceId??e.source?.id,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};}
-  await io.record(name,r);check();results.push({name,scopeSeal:e.seal,sha256:digest(C(r))});
+  if(i+1>=prior.length)await io.record(name,r);else if(C(r)!==C(prior[i+1]))throw Error("OBSERVER_LEGACY_BATCH_PREFIX_CHANGED");check();results.push({name,scopeSeal:e.seal,sha256:digest(C(r))});
  }
  for(const r of retained){const x=indexes.get(r.sourceId);if(x&&(x.sourceVersion!==r.sourceVersion||x.revisionIndexSha256!==r.revisionIndexSha256||!legacyRetainedIndexRowMatches(x.revisionRows,r.revisionId,x.mime,r.bytes)))holds.push("REVISION_INDEX_CROSS_READBACK_CHANGED");}
  let stable=false;
- try{const last=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});stable=C(input.after)===C(last.before)&&input.ancestrySha256===last.ancestrySha256;}catch(_){check();}
+ try{const last=await observePrivateDriveObject(spec,transport,{kind:"RAW",metadataOnly:true});stable=C(input.after)===C(last.before)&&input.ancestrySha256===last.ancestrySha256;}catch(e){check();if(e?.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP")throw e;}
  if(!stable)holds.push("LEGACY_CHECKPOINT_CHANGED");
  if(census.holds.length)holds.push("LEGACY_CENSUS_UNRESOLVED");
  if(new Set([...rawIds,...indexes.keys(),...retained.map(x=>x.sourceId)]).size<census.objects.length)holds.push("LEGACY_ORIGINAL_COVERAGE_INCOMPLETE");
@@ -2511,14 +2543,15 @@ function legacyBatchDirectory(root){
  return real;
 }
 function legacyBatchName(i){return "BATCH_"+String(i).padStart(4,"0");}
-function readLegacyBatchJournal(dir,scope){
- const real=legacyBatchDirectory(dir),names=["STATE.json",...scope.observations.map((_,i)=>"OBJECT_"+String(i).padStart(3,"0")+".json"),"summary.json"],files=new Map();
- const read=n=>{const p=path.join(real,n),st=fs.lstatSync(p);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>24*1024*1024||process.platform!=="win32"&&(st.mode&0o077)!==0)throw Error("OBSERVER_LEGACY_BATCH_PRIVATE_FILE");const raw=fs.readFileSync(p,"utf8");files.set(n,raw);return JSON.parse(raw);};
- const records=names.slice(0,-1).map(read),summary=read("summary.json");
- const stamp=x=>C([String(x.dev),String(x.ino),String(x.size),String(x.mtimeNs),String(x.ctimeNs),String(x.mode),String(x.nlink)]),stamps=new Map([...files.keys()].map(n=>[n,stamp(fs.lstatSync(path.join(real,n),{bigint:true}))]));
- const current=(exact=true)=>{try{return legacyBatchDirectory(dir)===real&&C(fs.readdirSync(real).sort())===C(names.slice().sort())&&[...files].every(([n,raw])=>{const p=path.join(real,n),st=fs.lstatSync(p,{bigint:true});return st.isFile()&&!st.isSymbolicLink()&&st.nlink===1n&&(process.platform==="win32"||(st.mode&0o077n)===0n)&&stamp(st)===stamps.get(n)&&(!exact||fs.readFileSync(p,"utf8")===raw);});}catch(_){return false;}};
+function readLegacyBatchJournal(dir,scope,allowPartial=false){
+ const real=legacyBatchDirectory(dir),names=["STATE.json",...scope.observations.map((_,i)=>"OBJECT_"+String(i).padStart(3,"0")+".json"),"summary.json"],files=new Map(),listed=fs.readdirSync(real).sort(),partial=!listed.includes("summary.json"),expected=partial?names.slice(0,listed.length):names;
+ if(partial&&!allowPartial||C(listed)!==C(expected.slice().sort()))throw Error("OBSERVER_LEGACY_BATCH_PREFIX");
+ const stamp=x=>C([String(x.dev),String(x.ino),String(x.size),String(x.mtimeNs),String(x.ctimeNs),String(x.mode),String(x.nlink)]),stamps=new Map();
+ const read=n=>{const p=path.join(real,n),st=fs.lstatSync(p,{bigint:true});if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1n||st.size<1n||st.size>24n*1024n*1024n||process.platform!=="win32"&&(st.mode&0o077n)!==0n)throw Error("OBSERVER_LEGACY_BATCH_PRIVATE_FILE");const raw=fs.readFileSync(p,"utf8");files.set(n,raw);stamps.set(n,stamp(st));return JSON.parse(raw);};
+ const records=(partial?expected:names.slice(0,-1)).map(read),summary=partial?null:read("summary.json");
+ const current=(exact=true,allowAppend=false)=>{try{const present=fs.readdirSync(real).sort(),wanted=allowAppend?names.slice(0,present.length).sort():expected.slice().sort();return legacyBatchDirectory(dir)===real&&present.length>=expected.length&&C(present)===C(wanted)&&[...files].every(([n,raw])=>{const p=path.join(real,n),st=fs.lstatSync(p,{bigint:true});return st.isFile()&&!st.isSymbolicLink()&&st.nlink===1n&&(process.platform==="win32"||(st.mode&0o077n)===0n)&&stamp(st)===stamps.get(n)&&(!exact||fs.readFileSync(p,"utf8")===raw);});}catch(_){return false;}};
  if(!current(true))throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
- return {scope,summary,records,current};
+ return {scope,summary,records,current,partial};
 }
 async function readLegacyBatchAnchor(plan,io){
  const a=plan.anchor,old=validateLegacyPreservationReview(a,plan.registry),input=await observePrivateDriveObject(a.state,io,{kind:"RAW"}),state=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(input.bytes))),census=legacyCensusSnapshot(legacyCensusCore(S,{digest},a.state.kind,state));
@@ -2528,44 +2561,46 @@ async function readLegacyBatchAnchor(plan,io){
 }
 
 async function runLegacyBatchPlan(inputPlan,dir,io,limit=1,observeOnly=false){
- // Snapshot approved tasks once. External mutable objects cannot redirect
- // a later provider read. The exact input and on-disk scope fence are
- // still checked at settlement; no authorization is enlarged.
- const inputPin=C(inputPlan),plan=JSON.parse(inputPin),scopes=legacyPreservationBatchPlan(plan),real=legacyBatchDirectory(dir),names=scopes.map((_,i)=>legacyBatchName(i)),start=io.now(),token=io.token(),current=()=>io.current()===true&&io.token()===token&&legacyBatchDirectory(dir)===real&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000,check=()=>{if(!current())throw Error("OBSERVER_LEGACY_BATCH_REVOKED");},transport={...io,current};
- if(!Number.isSafeInteger(limit)||limit<1||limit>8||!token)throw Error("OBSERVER_LEGACY_BATCH_LIMIT");check();
- const before=await readLegacyBatchAnchor(plan,transport),by=new Map(),missing=[],incomplete=[],processed=[],present=new Set(fs.readdirSync(real));
+ const inputPin=C(inputPlan),plan=JSON.parse(inputPin),scopes=legacyPreservationBatchPlan(plan),real=legacyBatchDirectory(dir),names=scopes.map((_,i)=>legacyBatchName(i)),start=io.now(),token=io.token(),current=()=>io.current()===true&&io.token()===token&&legacyBatchDirectory(dir)===real&&Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(io.now())&&io.now()>=start&&io.now()-start<=3600000,check=()=>{if(!current())throw Error("OBSERVER_LEGACY_BATCH_REVOKED");},transport={...io,current},providerStop=e=>e?.message==="OBSERVER_PRIVATE_OBJECT_PROVIDER_STOP";
+ if(!Number.isSafeInteger(limit)||limit<1||limit>8||typeof token!=="string"||!token)throw Error("OBSERVER_LEGACY_BATCH_LIMIT");check();
+ let before=null,after=null,stopped=false,blocked=false,prior=null;
+ const by=new Map(),partial=new Map(),processed=[],present=new Set(fs.readdirSync(real));
  for(const n of present)if(!names.includes(n))throw Error("OBSERVER_LEGACY_BATCH_UNKNOWN_ENTRY");
- // Audit every existing batch before touching any new original. A later
- // interrupted or corrupted journal must not allow an earlier gap to be
- // silently executed. Validate the existing set in one coverage pass.
+ // Every prior file is read and fenced before any new source observation.
  for(const [i,n] of names.entries()){
   check();if(!present.has(n))continue;const p=path.join(real,n);
   if(legacyBatchDirectory(p)!==p)throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
-  if(!fs.readdirSync(p).includes("summary.json")){incomplete.push(n);continue;}
-  by.set(i,readLegacyBatchJournal(p,scopes[i]));
+  const v=readLegacyBatchJournal(p,scopes[i],true);(v.partial?partial:by).set(i,v);
  }
- const values=()=>[...by.keys()].sort((a,b)=>a-b).map(i=>by.get(i)),prior=by.size?mergeLegacyPreservationBatches(plan.registry,plan.anchor,before.census,values()):null;
- const blocked=incomplete.length>0||!!prior?.holds.some(h=>["LEGACY_BATCH_CHECKPOINT_CHANGED","LEGACY_CROSS_BATCH_DRIFT","LEGACY_COMPONENT_REVIEW_REQUIRED"].includes(h));
- for(const [i,n] of names.entries()){
-  check();if(present.has(n))continue;
-  if(observeOnly||blocked||processed.length>=limit||processed.some(x=>x.stop)){missing.push(n);continue;}
-  if(C(inputPlan)!==inputPin||values().some(v=>!v.current(false)))throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
-  const p=path.join(real,n);fs.mkdirSync(p,{mode:0o700});present.add(n);
-  const summary=await collectLegacyPreservationReview(scopes[i],plan.registry,{...transport,record:(name,value)=>{check();if(legacyBatchDirectory(p)!==p)throw Error("OBSERVER_LEGACY_BATCH_CHANGED");return exclusiveRemoteFile(path.join(p,name+".json"),value);}});check();
-  if(legacyBatchDirectory(p)!==p)throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
-  exclusiveRemoteFile(path.join(p,"summary.json"),summary);
-  if(process.platform!=="win32"){for(const d of [p,real]){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}
-  const v=readLegacyBatchJournal(p,scopes[i]);by.set(i,v);
-  // Check the newly produced bounded receipt set before continuing. No
-  // repeated full-census finalization for every already-completed batch.
-  const one=mergeLegacyPreservationBatches(plan.registry,plan.anchor,before.census,[v]);
-  processed.push({name:n,stop:!summary.checkpointStable||one.holds.some(h=>["LEGACY_BATCH_CHECKPOINT_CHANGED","LEGACY_CROSS_BATCH_DRIFT","LEGACY_COMPONENT_REVIEW_REQUIRED"].includes(h))||summary.holds.includes("REVISION_INDEX_CROSS_READBACK_CHANGED")});
+ const values=()=>[...by.keys()].sort((a,b)=>a-b).map(i=>by.get(i));
+ try{before=await readLegacyBatchAnchor(plan,transport);}catch(e){check();if(!providerStop(e))throw e;stopped=true;}
+ if(before){
+  prior=by.size?mergeLegacyPreservationBatches(plan.registry,plan.anchor,before.census,values()):null;
+  blocked=!!prior?.holds.some(h=>["LEGACY_BATCH_CHECKPOINT_CHANGED","LEGACY_CROSS_BATCH_DRIFT","LEGACY_COMPONENT_REVIEW_REQUIRED"].includes(h));
+  for(const [i,v] of partial){const q=validateLegacyPreservationPrefix(scopes[i],plan.registry,before.census,v.records);if(q.reviewRequired)blocked=true;}
+  for(const [i,n] of names.entries()){
+   check();if(by.has(i))continue;
+   if(observeOnly||blocked||stopped||processed.length>=limit||processed.some(x=>x.stop))continue;
+   if(C(inputPlan)!==inputPin||values().some(v=>!v.current(false))||[...partial.values()].some(v=>!v.current(false)))throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
+   const p=path.join(real,n),old=partial.get(i);
+   if(!old){fs.mkdirSync(p,{mode:0o700});present.add(n);}
+   const guard=()=>{check();if(legacyBatchDirectory(p)!==p||old&&!old.current(false,true))throw Error("OBSERVER_LEGACY_BATCH_CHANGED");};
+   try{
+    const summary=await collectLegacyPreservationReview(scopes[i],plan.registry,{...transport,priorRecords:old?.records||[],record:(name,value)=>{guard();exclusiveRemoteFile(path.join(p,name+".json"),value);if(process.platform!=="win32"){const fd=fs.openSync(p,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}});
+    guard();exclusiveRemoteFile(path.join(p,"summary.json"),summary);
+    if(process.platform!=="win32"){for(const d of [p,real]){const fd=fs.openSync(d,"r");try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}}
+    const v=readLegacyBatchJournal(p,scopes[i]);partial.delete(i);by.set(i,v);
+    const one=mergeLegacyPreservationBatches(plan.registry,plan.anchor,before.census,[v]);
+    processed.push({name:n,stop:!summary.checkpointStable||one.holds.some(h=>["LEGACY_BATCH_CHECKPOINT_CHANGED","LEGACY_CROSS_BATCH_DRIFT","LEGACY_COMPONENT_REVIEW_REQUIRED"].includes(h))||summary.holds.includes("REVISION_INDEX_CROSS_READBACK_CHANGED")});
+   }catch(e){guard();if(!providerStop(e))throw e;const v=readLegacyBatchJournal(p,scopes[i],true);if(!v.partial)throw Error("OBSERVER_LEGACY_BATCH_CHANGED");validateLegacyPreservationPrefix(scopes[i],plan.registry,before.census,v.records);partial.set(i,v);stopped=true;}
+  }
+  if(!stopped)try{after=await readLegacyBatchAnchor(plan,transport);}catch(e){check();if(!providerStop(e))throw e;stopped=true;}
  }
- const after=await readLegacyBatchAnchor(plan,transport);check();const batches=values();
- if(C(inputPlan)!==inputPin||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes))||batches.some(v=>!v.current(true))||C(fs.readdirSync(real).sort())!==C([...present].sort()))throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
- const coverage=batches.length?(processed.length===0?prior:mergeLegacyPreservationBatches(plan.registry,plan.anchor,before.census,batches)):null,holds=new Set(coverage?.holds??["LEGACY_ORIGINAL_COVERAGE_INCOMPLETE","LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED"]);
- if(missing.length)holds.add("LEGACY_BATCHES_PENDING");if(incomplete.length)holds.add("LEGACY_BATCH_JOURNAL_INCOMPLETE");if(blocked)holds.add("LEGACY_PRIOR_BATCH_REVIEW_REQUIRED");
- const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",scopeSeal:plan.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,stateSha256:before.census.stateSha256,censusSha256:legacyCensusDigest(before.census),known:before.census.objects.length,plannedBatches:scopes.length,completedBatches:batches.length,processedBatches:processed,missingBatches:missing,incompleteBatches:incomplete,coverage,holds:[...holds].sort(),startedAt:start,observedAt:io.now(),checkpointStable:true,providerHistoryReobserved:false,receiptIntegrityOnly:true,livePointerVerified:false,pausedVerified:false,pendingUnpreserved:null,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
+ check();const batches=values(),incomplete=[...partial.keys()].sort((a,b)=>a-b).map(i=>names[i]),missing=names.filter(n=>!present.has(n));
+ if(C(inputPlan)!==inputPin||!stopped&&(!before||!after||C(before.input.after)!==C(after.input.before)||before.input.ancestrySha256!==after.input.ancestrySha256||!Buffer.from(before.input.bytes).equals(Buffer.from(after.input.bytes)))||batches.some(v=>!v.current(true))||[...partial.values()].some(v=>!v.current(true))||C(fs.readdirSync(real).sort())!==C([...present].sort()))throw Error("OBSERVER_LEGACY_BATCH_CHANGED");
+ const coverage=!stopped&&batches.length?(processed.length===0?prior:mergeLegacyPreservationBatches(plan.registry,plan.anchor,before.census,batches)):null,holds=new Set(coverage?.holds??["LEGACY_ORIGINAL_COVERAGE_INCOMPLETE","LEGACY_LIVE_POINTER_AND_PRINCIPAL_REQUIRED","LEGACY_COMPLETE_ORIGINAL_HISTORY_REQUIRED"]);
+ if(missing.length)holds.add("LEGACY_BATCHES_PENDING");if(incomplete.length)holds.add("LEGACY_BATCH_JOURNAL_INCOMPLETE");if(blocked)holds.add("LEGACY_PRIOR_BATCH_REVIEW_REQUIRED");if(stopped){holds.add("LEGACY_BATCH_PROVIDER_STOP");holds.add("LEGACY_BATCH_CHECKPOINT_RECHECK_REQUIRED");}
+ const result={schema:1,kind:"WORKSPACE_OWNER_LEGACY_COVERAGE_REVIEW_V1",scopeSeal:plan.seal,registrySeal:plan.registry.seal,writerId:plan.anchor.writerId,stateSha256:before?.census.stateSha256??null,censusSha256:before?legacyCensusDigest(before.census):null,known:before?.census.objects.length??null,plannedBatches:scopes.length,completedBatches:batches.length,processedBatches:processed,missingBatches:missing,incompleteBatches:incomplete,coverage,holds:[...holds].sort(),startedAt:start,observedAt:io.now(),checkpointStable:!stopped,providerStopped:stopped,providerHistoryReobserved:false,receiptIntegrityOnly:true,livePointerVerified:false,pausedVerified:false,pendingUnpreserved:null,originalVersionHistoryVerified:false,gatePassed:false,releaseAuthorized:false};
  return {...result,seal:digest(C(result))};
 }
 
