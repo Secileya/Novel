@@ -9,6 +9,12 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
+### 12/17 最新｜按需呼叫接線完成候選；下一步真實 owner 授權與雙端驗收
+
+- 上一版 CI [50074052872](https://github.com/Secileya/Novel/actions/runs/50074052872) 的 offline、family-chain 均成功（W5 原行固定修正）。現行開發分支新增獨立日常 owner executable [8b997b0](https://github.com/Secileya/Novel/commit/8b997b0b1ae01b6519266026d338438d68bfb2b5)，固定 MYSELF/部署與版本/無參數 `novelV6SyncNow()`；舊部署前 scope 不能觸發日常寫入，未知回應不重試，共用原有 interlock。完整 owner observer mock suite 通過（27 remote、19 interlock 等）；不是 live OAuth。
+- 既有私人 Drive 留言橋接新增日常模式 [bc9d5ef](https://github.com/Secileya/Novel/commit/bc9d5eff0c87a229e9c4299c2a9ffd3f799fbfe0)，25 mock checks 通過。已連接同 owner Drive 的 AI 可在 owner 明確開啟的有限 session 中送出固定 `SYNC_NOW` 留言；worker 每15秒讀取，回報有界步驟、partial 或 hold，不假稱兩端全同步。需本機 worker 運行、已部署及 OAuth，不能冒稱全天候或已上線。直接 owner API 為主、該既有橋接為選用；不公開 Web App、不外借 token、不新建同步器。
+- [精確操作說明](https://github.com/Secileya/Novel/blob/development/novel-sync-v6/tools/novel_sync_v6/UPGRADE_ISOLATED.md)；**現行阻塞是實際 owner-only 部署及同標準 Cloud project OAuth、可用 AI 授權通道，而非再增加同步模組。** 接續先核對真正 owner/私人工作區及一次受控安裝的準備，完成隔離實證、正式切換及兩AI按需操作/readback 才算交付。V3、正式 Drive 與正式小說檔皆未變動。最新候選 CI 尚未核實。
+
 ### 2026-12-17｜作者重申後的簡化施工方案（現行優先順序）
 
 **目的只有一套可被 GPT/Gemini 使用的乾淨雙向小說工作區。** 不維護第二套同步引擎，不以技術收據或歷史驗收當日常工作前置。保留已證實的 V6 判定、Drive/Git 讀寫與持久復原，將功能收斂成三件事：
