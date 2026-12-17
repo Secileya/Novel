@@ -45,6 +45,8 @@
 
 ### 本輪實際成果（2026-12-17；非正式部署）
 
+- 12/17 W5修補後小型實體 Git fixture 已完整執行 `W5_SMALL_REAL_GIT_PHASE_AUTHOR_PASS_NOT_PRODUCTION`：140 checks（內含86 async checks）、兩個固定行號連結及六類重封印偽造 metadata 拒絕、3 referenceEdits、精確 rollback tree 等於原樹、realProductionWrites=0；70模組本地組裝成功 SHA256 `136a4bc8ced045482d1de7834bd98bcbd410f9ed390a29db1ba6f4bcf5730c8c`（本地工作副本組裝，非正式發行或雲端完整核驗）。GitHub 24列導航表真實瀏覽器 Preview 成功渲染；家庭互動文案 Drive 已實列8個組別子目錄（2～9人，直接檔案0），未動原件。Google Docs connector連續429後，瀏覽器替代路線顯示 Google 登入頁，未要求或取用新憑證；暫無法更新既有私有共用指南，不能宣稱 Gemini 已讀回。正式驗收仍須 owner/GAS 與兩AI真實執行。
+
 - 12/17 W5 獨立驗證回歸修補：最新 CI 50018731596 offline 成功、family-chain 失敗於 `independent complete manifest proof before provider mutation`，根因 U1 新增 ORIGINAL_LINE_PIN_PROPOSED 未同步進獨立 verifier。修復 provider 精確核對已批准同資料夾 TXT 原稿 path/blob、baseline pin、UTF-8、原行實際行數、舊 link span/新 URL，按 blob 去重取回；兩個 owner observer 同步限定取回這些原始 blobs，仍受現行授權及120秒 fence；小型實體 Git CAS fixture 加入兩個行號固定連結及6項重封印偽造 metadata 拒絕檢查。局部實際測試已通過原本失敗點、原件及發布前/後讀回的前100項；完整 CI 重跑以本提交為準，不把候選或程式碼視為已部署。 修補提交 [`8bf7ab9`](https://github.com/Secileya/Novel/commit/8bf7ab921ac13ea8f6ced7de4762bd4660835c20)，[CI 50074052872](https://github.com/Secileya/Novel/actions/runs/50074052872) 執行中。
 - 12/17 尋址：main `80428f174c951e4f57813bcc8ac3df896f9c200c` 完整樹與 Drive 可授權小說工作區24個第一層目錄精確同名，缺額0、多餘0；逐一列完24個根目錄，直接子目錄16、直接檔案0，工作區仍為骨架，不把內容視為已同步。GitHub [統一讀寫入口與同步路由](https://github.com/Secileya/Novel/commit/0259be4bd0a3328975a3e61db92afeb2146c1593) 已新增24個實存首讀入口與保存相對路徑、逐項查樹且讀回一致；私人共用 Google Docs 讀取 API 兩次429 RESOURCE_EXHAUSTED，未改私有原件、未盲寫指南。先前 browser 的 Apps Script Dashboard 重導向公開文件，沒有實際 owner runtime 呼叫、授權與延遲證據。V3 未動，正式切換前仍須真實 owner/兩AI驗收。
 
