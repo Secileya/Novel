@@ -65,6 +65,7 @@ function v6WorkspaceCoordinatorTransition(s,r,independentMaintenance=false){
   if(["WORKSPACE_FOLDER_WRITER_QUEUE_REFRESH_REQUIRED","WORKSPACE_FOLDER_WRITER_PARENT_CHANGED_REVIEW"].includes(status))return go("USER");
  }
  if(stage==="DISPATCH_PREVIEW"){
+  if(independentMaintenance&&status==="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED"&&r.requeued===true)return go("QUEUE");
   if(["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE","WORKSPACE_DISPATCH_PREVIEW_SCOPE_REBASED","WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED","WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED"].includes(status))return go("USER");
  }
  return stay;
@@ -956,6 +957,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   const preview=measure("PREVIEW",()=>runV6WorkspaceDispatchPreview(S,io,1));
   if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
   const authorPromotion=measure("PROMOTION",()=>runV6WorkspaceAuthorPromotion(S,io,1)),privateHold=measure("PRIVATE_HOLD",()=>runV6WorkspacePrivateHoldPreservation(S,io,1)),authorAdmission=measure("ADMIT",()=>runV6WorkspaceAuthorAdmission(S,io,1));
+  if(authorAdmission.requeued===true)return {...preview,status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED",requeued:true,authorPromotion,privateHold,authorAdmission};
   let notice={status:"WORKSPACE_NOTICE_NOT_SCHEDULED"};if(withNotice)try{notice=measure("NOTICE",()=>io.recordNotice(v6WorkspaceNoticeCounts(S,io,io.catalog())));}catch(e){notice={status:"WORKSPACE_NOTICE_REVIEW"};}
   return {...preview,authorPromotion,privateHold,authorAdmission,notice};
  },false,runtime);}
@@ -1066,6 +1068,11 @@ function testV6UnifiedWorkspaceWheel(S){
 
 function testV6UnifiedMetadataBatch(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
+ const stage={stage:"DISPATCH_PREVIEW",sharedPhase:"DRAIN",folderReturn:"USER"};
+ ok("production stale representation immediately revisits existing queue",v6WorkspaceCoordinatorTransition(stage,{status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED",requeued:true},true).stage==="QUEUE");
+ ok("ordinary stale catalog still requires inventory recovery",v6WorkspaceCoordinatorTransition(stage,{status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED"},true).stage==="USER");
+ let recovery=null;const requeued=runV6UnifiedAdmissionTurn({current:()=>true,preview:()=>({status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED",requeued:true}),recover:s=>{recovery=s;return {status:"WORKSPACE_COORDINATOR_STEP_RECORDED"};}});
+ ok("admission reuses same metadata recovery without new writer",recovery==="QUEUE"&&requeued.admissionRecoveryStage==="QUEUE");
  let active=true,capacity=true,events=[],rows=[];
  const r=(stage,nextStage,childStatus,retryAt=0)=>({status:"WORKSPACE_COORDINATOR_STEP_RECORDED",stage,nextStage,childStatus,retryAt});
  const io={current:()=>active,reserve:()=>capacity,step:()=>{events.push("step");return rows.shift();}};

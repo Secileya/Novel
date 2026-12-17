@@ -46,6 +46,19 @@ function v6WorkspaceQueueStatusSnapshot(S,io,statuses,keys=[]){
  const hints=store.rowHints(h);
  return hints?store.loadBucketsFromHeader(h,hints.flatMap((x,j)=>statuses.some(k=>x.counts[k]>0)?[j]:[]),keys):store.loadFromHeader(h);
 }
+// A verified newer representation can arrive while metadata and Git pins
+// are unchanged. Return only that exact row to the existing private queue;
+// never clear baselines, scope/identity latches or an unresolved transaction.
+// The old queue manifest and dispatch plans remain immutable history.
+function v6WorkspaceRequeueStaleAction(S,io,q,r,guard,now){
+ const C=S.canonical,Q="v6_workspace_decision_queue";
+ if(!guard()||!Number.isSafeInteger(now)||now<0||!["ACTION_CANDIDATE","CONFLICT_REVIEW"].includes(r.status)||r.scopeReviewRequired||r.identityReviewRequired||r.candidate?.missingFolders?.length||v6WorkspaceAuthorOutstanding(S,io,[r.key]).has(r.key)||!guard())return false;
+ const store=S.build({...io,lock:f=>f(),setHead:(k,v)=>{if(!guard())throw Error("WORKSPACE_QUEUE_PIN_CHANGED");io.setHead(k,v);}},Q);
+ const next={...r,status:"QUEUED",reason:"DISPATCH_REOBSERVATION_REQUIRED",attempts:0,nextAt:now};
+ store.transactionKeys(q.state.revision,[r.key],s=>{if(C(s.rows[r.key])!==C(r))throw Error("WORKSPACE_QUEUE_ROW_CAS");s.rows[r.key]=next;s.revision++;return s;});
+ if(C(store.loadKeys([r.key]).state.rows[r.key])!==C(next))throw Error("WORKSPACE_QUEUE_REOBSERVATION_READBACK");
+ return true;
+}
 function runV6WorkspaceDispatchPreview(S,io,limit=1){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),hash=x=>io.digest(C(x)),H=x=>/^[a-f0-9]{64}$/.test(x||""),Q="v6_workspace_decision_queue",W="v6_workspace_dispatch_preview",out=(status,extra={})=>({status,overall:"PARTIAL",sourceWrites:0,productionWritesAuthorized:false,publicationAuthorized:false,...extra});
  if(!Number.isSafeInteger(limit)||limit<1||limit>4)throw Error("WORKSPACE_DISPATCH_PREVIEW_LIMIT");
@@ -67,7 +80,9 @@ function runV6WorkspaceDispatchPreview(S,io,limit=1){
   const selected=loaded?store.loadKeys(candidates.map(r=>r.key)):null;
   if(loaded&&(!selected||!eq(selected.ptr,loaded.ptr)))throw Error("WORKSPACE_DISPATCH_PREVIEW_STORE_CHANGED");
   const rows=selected?.state.rows||{};
-  const jobs=candidates.filter(r=>rows[r.key]?.planPin!==pin(r)||rows[r.key]?.retryAt>0&&rows[r.key].retryAt<=now).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
+  // Existing stale receipts from before the recovery fix may otherwise
+  // never become due. Recheck each once; unresolved/unknown remains review.
+  const jobs=candidates.filter(r=>rows[r.key]?.planPin!==pin(r)||rows[r.key]?.retryAt>0&&rows[r.key].retryAt<=now||rows[r.key]?.route==="OBSERVATION_CHANGED_REVIEW"&&rows[r.key]?.reobserveChecked!==true).sort((a,b)=>a.firstSeenAt-b.firstSeenAt||a.key.localeCompare(b.key)).slice(0,limit);
   if(!jobs.length)return out("WORKSPACE_DISPATCH_PREVIEW_IDLE");
   let rev=prior?.revision??null,processed=0,stale=0,plans={};
   for(const r of jobs){
@@ -80,11 +95,15 @@ function runV6WorkspaceDispatchPreview(S,io,limit=1){
     // catalog can reuse the same row, but never an old Git head or changed
     // representation. Require exact both sides and the same action.
     const old=r.lastObservation,z=n.lastObservation;
-    if(!z||!eq(z.drive,old.drive)||!eq(z.git,old.git)||z.action!==old.action||n.status!==r.status){route={route:"OBSERVATION_CHANGED_REVIEW",requires:["QUEUE_REOBSERVATION"],scopeMatched:false,dispatchAllowed:false};stale++;}
+    if(!z||!eq(z.drive,old.drive)||!eq(z.git,old.git)||z.action!==old.action||n.status!==r.status){
+     stale++;
+     if(z&&v6WorkspaceRequeueStaleAction(S,io,q,r,guard,now))return out("WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED",{processed,stale,plans,requeued:true});
+     route={route:"OBSERVATION_CHANGED_REVIEW",requires:["QUEUE_REOBSERVATION"],scopeMatched:false,dispatchAllowed:false};
+    }
     else {observation={drive:z.drive,git:z.git,digest:z.digest,action:z.action,catalogRevision:c.revision};route=v6WorkspaceDispatchRoute(S,io,c,r,grant);}
    }catch(e){if(e?.v5Deferred)return out("WORKSPACE_DISPATCH_PREVIEW_DEFERRED",{processed,stale,plans});const x=io.classify(e);if(!x||!/^[A-Z0-9_]{1,100}$/.test(x.code||""))throw Error("WORKSPACE_DISPATCH_PREVIEW_ERROR_CLASS");attempts=(rows[r.key]?.planPin===pin(r)?rows[r.key].attempts||0:0)+1;retryAt=x.retry===true&&attempts<4?now+Math.min(3600000,60000*2**attempts):0;route={route:retryAt?"PROVIDER_RETRY":"PROVIDER_REVIEW",requires:[x.code],scopeMatched:false,dispatchAllowed:false};}
    if(!guard()||grantPin&&(!v6WorkspaceDispatchScopeGrant(S,io,c,grant)||grant.seal!==grantPin))return out("WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED",{processed,stale,plans});
-   const receipt={...route,kind:"PRIVATE_DISPATCH_PLAN_ONLY",path:r.path,profile:r.candidate.profile,planPin:pin(r),fingerprint:r.fingerprint,queueObservationDigest:r.lastObservation.digest,baseline:r.baseline||null,observation,grantPin,checkedAt:now,retryAt,attempts,publicationAuthorized:false,productionWritesAuthorized:false};
+   const receipt={...route,...(route.route==="OBSERVATION_CHANGED_REVIEW"?{reobserveChecked:true}:{}),kind:"PRIVATE_DISPATCH_PLAN_ONLY",path:r.path,profile:r.candidate.profile,planPin:pin(r),fingerprint:r.fingerprint,queueObservationDigest:r.lastObservation.digest,baseline:r.baseline||null,observation,grantPin,checkedAt:now,retryAt,attempts,publicationAuthorized:false,productionWritesAuthorized:false};
    if(!H(receipt.planPin))throw Error("WORKSPACE_DISPATCH_PREVIEW_RECEIPT");
    if(rev===null){store.transaction(null,()=>({...header,revision:0,rows:{[r.key]:receipt},receipts:{}}));rev=0;}
    else {store.transactionKeys(rev,[r.key],x=>{x.rows[r.key]=receipt;x.revision++;return x;});rev++;}
@@ -152,7 +171,28 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","G2D");f.scope();ok("native update requires revision and structural proof",f.step().plans.NATIVE_UPDATE_CANDIDATE===1&&f.row().requires.includes("DOC_REQUIRED_REVISION_CAS")&&f.row().scopeMatched);
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH");ok("conflict remains private and does not select a winner",f.step().plans.PRIVATE_CONFLICT_KEEP_BOTH===1&&!f.row().scopeMatched);
  f=fixture("小說/家庭總檔/a.md");f.scope({prefixes:["小說/家庭總檔"]});ok("family source cannot bypass merge and reading gates",f.step().plans.FAMILY_FULL_MERGE_AND_READING_GATE_REQUIRED===1&&!f.row().dispatchAllowed);
- f=fixture();f.change=true;ok("changed exact bytes invalidate queued action",f.step().stale===1&&f.row().route==="OBSERVATION_CHANGED_REVIEW"&&!f.row().observation);
+ f=fixture();f.scope();f.change=true;
+ const staleKey=key("小說/P/a.md"),staleBefore=f.q.load().state.rows[staleKey];
+ ok("verified changed bytes requeue existing action instead of permanently caching a stale plan",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED"&&f.q.load().state.rows[staleKey].status==="QUEUED"&&C(f.q.load().state.rows[staleKey].baseline)===C(staleBefore.baseline)&&!f.row());
+ ok("ordinary queue reobserves same metadata and admits new exact bytes",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.step().plans.MAIN_GIT_WRITE_CANDIDATE===1&&runV6WorkspaceAuthorAdmission(S,f.io).admitted===1&&S.build(f.io,"v6_workspace_author_writer").loadKeys([staleKey]).state.rows[staleKey].intent.drive.contentSha256===db([9]));
+ // Unknown or already-dispatched work must remain untouched.
+ f=fixture();f.scope();f.change=true;
+ const ws="v6_workspace_author_writer",heldWriter=S.build(f.io,ws);
+ heldWriter.transaction(null,()=>({schema:1,scope:ws,binding:f.c.binding,policyPin:f.c.policyPin,revision:0,rows:{[staleKey]:{phase:"PENDING"}},receipts:{}}));
+ const pendingHead=heldWriter.load().ptr,heldQueue=f.q.load().ptr;
+ ok("unresolved dispatch protects original queue and author pointers",f.step().stale===1&&f.row().route==="OBSERVATION_CHANGED_REVIEW"&&C(f.q.load().ptr)===C(heldQueue)&&C(heldWriter.load().ptr)===C(pendingHead));
+ f=fixture();f.scope();const readUnverified=f.io.observe;f.io.observe=(...args)=>{const x=readUnverified(...args);return {...x,d:{...x.d,verified:false}};};
+ const unverifiedHead=f.q.load().ptr;
+ ok("unverified bytes remain review without requeue or author dispatch",f.step().stale===1&&f.row().route==="OBSERVATION_CHANGED_REVIEW"&&C(f.q.load().ptr)===C(unverifiedHead)&&!S.build(f.io,ws).load());
+ const readsAfterHold=f.reads;
+ ok("new unverified stale receipt does not repeatedly read unknown bytes",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE"&&f.reads===readsAfterHold);
+ // A persisted pre-fix stale receipt has no reobserveChecked marker.
+ const oldPlan=S.build(f.io,"v6_workspace_dispatch_preview"),oldPlanHead=oldPlan.loadHeader();
+ oldPlan.transactionKeys(oldPlanHead.state.revision,[staleKey],s=>{delete s.rows[staleKey].reobserveChecked;s.revision++;return s;});
+ f.io.observe=readUnverified;f.change=true;
+ ok("existing pre-fix stale receipt recovers after deployment without clearing journal",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED"&&f.q.load().state.rows[staleKey].status==="QUEUED"&&f.row().route==="OBSERVATION_CHANGED_REVIEW");
+
+
  f=fixture();f.race=true;ok("revocation during re-read does not persist plan",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_PIN_CHANGED"&&!f.row());
  f=fixture();f.io.observe=()=>{throw Error("temporary");};f.io.classify=()=>({code:"TEMP_PROVIDER",retry:true});ok("provider failure records bounded private retry",f.step().plans.PROVIDER_RETRY===1&&f.row().retryAt>f.now);ok("provider retry does not repeat before due",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_IDLE");
  f=fixture();f.approved=false;ok("private read grant independent",f.step().status==="WORKSPACE_DISPATCH_PREVIEW_PRIVATE_GRANT_REQUIRED");
@@ -216,7 +256,8 @@ function testV6WorkspaceDispatchPreview(S){
  runV6WorkspaceQueue(S,f.io);ok("new census retains promotion lineage",qrow().authorPromotion.operationKey===ix.key);
  f=fixture();f.scope();f.step();f.c.revision++;runV6WorkspaceQueue(S,f.io);
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
- f=fixture();f.scope();f.step();f.change=true;ok("admission rejects changed live bytes without journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&!ar());
+ f=fixture();f.scope();f.step();f.change=true;ok("admission requeues verified changed live bytes without author journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&f.q.load().state.rows[staleKey].status==="QUEUED"&&!ar());
+ ok("ordinary queue recovers stale admission and author intent uses new bytes",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.step().plans.MAIN_GIT_WRITE_CANDIDATE===1&&author().admitted===1&&ar().intent.drive.contentSha256===db([9]));
  f=fixture();f.scope();f.step();author();const ci=ar().intent,cj=buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>true},f.c.binding,f.c.policyPin);
  const cw={verified:true,operationKey:ci.key,driveSha256:ci.drive.contentSha256,gitSha256:ci.git.contentSha256,receiptSha256:digest("versions"),nativeEvidenceSha256:digest("native")},pl={...plan,operationKey:ci.key,expectedDestination:ci.git};
  let currentObs={drive:ci.drive,git:ci.git},sends=0;
@@ -360,8 +401,11 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
    if(!intent||old?.intent.key===intent.key)continue;
    if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
    // Exact bytes are reread, not reconstructed from a previous hash.
-   const observed=v6WorkspaceQueueObservation(S,io,c,r,io.observe(c,r.candidate));
-   if(observed.status!==r.status||!observed.lastObservation||!eq(observed.lastObservation.drive,r.lastObservation.drive)||!eq(observed.lastObservation.git,r.lastObservation.git)||observed.lastObservation.action!==r.lastObservation.action||!guard())return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held});
+   const observed=v6WorkspaceQueueObservation(S,io,c,{...r,lastObservation:null},io.observe(c,r.candidate));
+   if(observed.status!==r.status||!observed.lastObservation||!eq(observed.lastObservation.drive,r.lastObservation.drive)||!eq(observed.lastObservation.git,r.lastObservation.git)||observed.lastObservation.action!==r.lastObservation.action||!guard()){
+    const requeued=!!observed.lastObservation&&v6WorkspaceRequeueStaleAction(S,io,q,r,guard,io.now());
+    return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held,requeued});
+   }
    const row={phase:"ADMITTED",intent,productionWritesAuthorized:false,publicationAuthorized:false};
    if(rev===null){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,policyPin:c.policyPin,revision:0,rows:{[r.key]:row},receipts:{}}));rev=0;}
    else {const archive=old?io.digest(C(["AUTHOR_ADMISSION_HISTORY",old.intent.key])):r.key;store.transactionKeys(rev,[...new Set([r.key,archive])],s=>{if(!eq(s.rows[r.key]||null,old||null))throw Error("WORKSPACE_AUTHOR_ADMISSION_CAS");if(old){if(s.receipts[archive]&&!eq(s.receipts[archive],old))throw Error("WORKSPACE_AUTHOR_ADMISSION_HISTORY");s.receipts[archive]=old;}s.rows[r.key]=row;s.revision++;return s;});rev++;}
