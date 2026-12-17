@@ -6,7 +6,7 @@
 
 ## 核心方向
 
-**現行簡化施工停點：** B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。 詳見 [CURRENT 簡化施工方案](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)。已刷新最新 GitHub 小说樹 5,670 檔 / 494 資料夾、185 相同內容群、283 可規劃搬移（130來源封存、153技術證據；零規劃碰撞）；精確清單在既有 migration evidence 的 `latestOwnerReplanTreePreview`。這是唯讀候選，不是最新引用完整掃描或正式整理。保留活躍小說/閱讀與歷史原件；未改正式資料或 V3。
+**現行簡化施工停點：** B + GitHub 整治（原 C/P3.1）並行：283搬移與138引用已在最新完整Git樹可逆演練；接續36+4錨點、1目錄成員與家庭索引修正。按需入口已接現有統一引擎、尚待真實授權與雲端延遲驗收；V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。 詳見 [CURRENT 簡化施工方案](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)。已刷新最新 GitHub 小说樹 5,670 檔 / 494 資料夾、185 相同內容群、283 可規劃搬移（130來源封存、153技術證據；零規劃碰撞）；精確清單在既有 migration evidence 的 `latestOwnerReplanTreePreview`。這是唯讀候選，不是最新引用完整掃描或正式整理。保留活躍小說/閱讀與歷史原件；未改正式資料或 V3。
 
 
 **作者 12/17 再確認優先交付：** GPT 更新設定後 Drive 儘快同步；兩端 AI 清楚知道讀寫真實位置；一句「雙方同步一下」可以立即啟動同一核心的按需雙向增量同步並讀回；Drive 新稿絕不被舊 Git／鏡像覆蓋。同檔雙改保留兩版，不同檔雙改正常雙向同步。以 [CURRENT 的四項日常交付標準](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md) 為準，優先接通真實使用入口，而非增加工程層級。此次僅釐清要求，未宣稱按需入口已上線。
@@ -17,6 +17,9 @@
 
 
 ### 最新實作證據（接續B，非正式部署）
+
+- 12/17 按需入口已接通開發分支既有引擎：`43852a050e2170ba564903dbb407ef9ae4a18eff`（runtime.gs / workspace_coordinator.js，70 模組產物 SHA256 4a3abbc465fa9bb92367ccff0c46649391b82b4062b78a8834abe09f89c9d41e；501 項定向離線核驗、118 項既有持久 Git/disk fixture，非可相加的獨立驗收）。`novelV6SyncNow()` 由實際 owner/activated/schedule/release gate 驗證，沿用統一 wheel claim、每日額度、候選現行性與同一 writer；依序發現、metadata、admission、author、promotion，有限批次或 cooldown 可續跑，明示尚未完整 scope readback。無另一 writer；未部署、未接通 GPT 遠端授權呼叫、未量測 real latency。
+- GitHub 清理：在 main `bdf9666b2d8c35bb3384d8b313e26a6b3c986166` 的完整實際 Git 樹通過 [U1 CI 50015192344](https://github.com/Secileya/Novel/actions/runs/50015192344)：5,345 文字檔、0跳過、283 搬移、8 文件/138 精確引用改寫、0 holds/碰撞，675 歷史固定引用保留；候選 tree 7298f62becafc6ed5d87b13cb41e9372c515a7d2，可逆還原 f728b8d390d8c53aadfcb6a00db853316e906769。仍須審查36個 active missing anchor、4個 active heading candidate、1個目錄成員，重新生成 family-source-index（286→282）；未搬正式來源、未改 V3/Drive。下一步完成精確導航/索引修正及按需真實授權與端到端驗收，不再重做已驗證搬移規劃。
 
 - 12/17 接續 B（RAW保全及作者入列避免卡首列）：本輪不冒進 RAW 原件覆寫（現行 Drive connector update_file 仍無版本前置條件，官方 files.update 未明訂可依賴的 binary CAS；同ID可逆更新不等於競爭安全）。實際重現舊 admission 遇未驗證 bytes／provider error、以及 RAW 或其他 private hold 在 plan 後發生變動，首列舊計畫不能自行退出。沿用既有逐列 CAS 重新觀察機制：只撤回舊私有候選，保留 baseline、歷史/原件、scope/identity 及 unresolved PENDING/PREPARED/READBACK；普通 queue 負責 REVIEW 或 bounded RETRY、重讀成功後才導入新計畫；private hold requeued 立即回原 metadata QUEUE，不再對過期候選做 admission。新回歸原碼先失敗；兩候選驗證首列未驗證後第二列正常 admission，provider 暫時失敗交給現有 backoff，RAW G2D hold 遇 Drive 新 bytes 轉 conflict 後精確保全新的兩版、未驗證不複製。舊 preview 遇未驗證仍維持原 review；歷史 pending 不重送。dev atomic nonforce expected HEAD 提交 73c677903333bfbca2e165e4a9521885fb74ec3b，兩 blob 0096e1b1fde3b35f122d3ddd7fd12ef1b3268733 / 1f3ac3ee8a5b96c467b04f1b0386649492820824，兩檔均遠端讀回。70模組建置 SHA256 3830036663176c9a87d1c8b7acd978ee746c61c652d385adebcde083b7dd4284；定向483 checks、真實本地Git/disk fixture 118 checks 通過（有重疊，非GAS/Drive正式驗收）。前CI49968591143 success，本輪CI49970041751 in_progress。B未結案，RAW CAS仍未證實；未安裝、未改V3/正式小說/排程。優先接續真實 owner/provider、同入口端到端、成本與閱讀接合，不擴建平行引擎。
 

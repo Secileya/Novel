@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
-    "next": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
+    "activeStep": "B + GitHub 整治（原 C/P3.1）並行：283搬移與138引用已在最新完整Git樹可逆演練；接續36+4錨點、1目錄成員與家庭索引修正。按需入口已接現有統一引擎、尚待真實授權與雲端延遲驗收；V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
+    "next": "B + GitHub 整治（原 C/P3.1）並行：283搬移與138引用已在最新完整Git樹可逆演練；接續36+4錨點、1目錄成員與家庭索引修正。按需入口已接現有統一引擎、尚待真實授權與雲端延遲驗收；V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -15094,7 +15094,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "9bd25aa74d410d3bd63bea8c62c17ef13c4c23b6",
+      "planCurrentBlob": "b794fedc24ad49ccb20d34ab7d73dc1eb46ac8c2",
       "currentPackage": "P1 + P3.1 (parallel; packages remain acceptance categories)",
       "firstUnverifiedTask": "B + C/P3.1",
       "status": "SIMPLIFIED_DAILY_SYNC_AND_GITHUB_CLEANUP_IN_PROGRESS",
@@ -15590,25 +15590,21 @@
         "evidence": "本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。"
       },
       "latestRuntimeIntegration": {
-        "commit": "73c677903333bfbca2e165e4a9521885fb74ec3b",
+        "commit": "43852a050e2170ba564903dbb407ef9ae4a18eff",
         "sourceBlobs": {
-          "workspace_dispatch_preview": "0096e1b1fde3b35f122d3ddd7fd12ef1b3268733",
-          "workspace_coordinator": "1f3ac3ee8a5b96c467b04f1b0386649492820824"
+          "runtime.gs": "4e9ea042a61c4aaea30d1427ad2139866cbebe5d",
+          "workspace_coordinator.js": "08e381e84137e2c1aeafb252de0597903e256a26"
         },
-        "buildSha256": "3830036663176c9a87d1c8b7acd978ee746c61c652d385adebcde083b7dd4284",
+        "buildSha256": "4a3abbc465fa9bb92367ccff0c46649391b82b4062b78a8834abe09f89c9d41e",
         "modules": 70,
-        "targetedChecks": 483,
+        "targetedChecks": 501,
         "persistentLocalChecks": 118,
         "checksOverlap": true,
-        "previousCI": {
-          "run": 49968591143,
+        "priorCI": {
+          "run": 49970041751,
           "status": "success"
         },
-        "ci": {
-          "run": 49970041751,
-          "status": "in_progress"
-        },
-        "result": "Stale private hold or failed admission requeues exactly the candidate through existing ordinary queue, preserving baseline and unresolved journal. Unverified first item can leave the actionable list so a verified second file can admit; transient error uses queue retry; changed RAW pair is reobserved then privately preserved without RAW original overwrite. Existing preview unknown review remains. RAW media CAS still unverified. Local simulated provider plus real Git/disk, not cloud acceptance.",
+        "result": "Owner-only activated on-demand call through existing wheel; bounded discovery, metadata, admission, author, promotion; shared lease/allowance/cooldown; explicit incomplete scope and continuation; no new writer. GitHub path verified. GPT remote authorized invocation and live latency unverified.",
         "productionChanged": false,
         "formalGatePassed": false
       },
@@ -15645,7 +15641,37 @@
         "scope": "Complete recursive 小说 Git tree; archive root absent in root tree; tree-only existing planner, exact latest reference rewrites not yet recomputed",
         "manifest": "workspace_migration_u1_evidence.json#latestOwnerReplanTreePreview",
         "applied": false,
-        "sourceWrites": 0
+        "sourceWrites": 0,
+        "fullReferenceRehearsal": {
+          "pinnedMain": "bdf9666b2d8c35bb3384d8b313e26a6b3c986166",
+          "workflowCommit": "7d6c11b163966e0a64daa2d4b40ee284f9ed3b19",
+          "run": 50015192344,
+          "job": 154174445246,
+          "conclusion": "success",
+          "repoBlobs": 5704,
+          "documentsAudited": 5345,
+          "skipped": 0,
+          "moves": 283,
+          "changedDocuments": 8,
+          "referenceEdits": 138,
+          "holds": 0,
+          "collisions": 0,
+          "frozenHistoricalReferences": 675,
+          "originalTree": "f728b8d390d8c53aadfcb6a00db853316e906769",
+          "candidateTree": "7298f62becafc6ed5d87b13cb41e9372c515a7d2",
+          "rollbackTree": "f728b8d390d8c53aadfcb6a00db853316e906769",
+          "checks": 120,
+          "activeMissingAnchor": 36,
+          "activeHeadingCandidate": 4,
+          "activeDirectoryMembershipReview": 1,
+          "familySourceIndex": {
+            "before": 286,
+            "after": 282,
+            "regenerationPending": true
+          },
+          "sourceWrites": 0,
+          "applied": false
+        }
       }
     }
   }

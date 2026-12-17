@@ -2917,6 +2917,36 @@
         "action": "PROPOSE_MOVE_PRESERVE_BYTES"
       }
     ],
-    "notes": "Existing classification/planTree invoked with current recursive novel tree. Proposed moves retain existing exact blobs in archive roots. Prior rehearsals retained as historical evidence, latest full reference/navigation scan and exact candidate rehearsal still required. Do not auto-deduplicate or apply while V3 remains active."
+    "notes": "Existing classification/planTree invoked with current recursive novel tree. Proposed moves retain existing exact blobs in archive roots. Prior rehearsals retained as historical evidence, latest full reference/navigation scan and exact candidate rehearsal still required. Do not auto-deduplicate or apply while V3 remains active.",
+    "fullReferenceRehearsal": {
+      "pinnedMain": "bdf9666b2d8c35bb3384d8b313e26a6b3c986166",
+      "workflowCommit": "7d6c11b163966e0a64daa2d4b40ee284f9ed3b19",
+      "run": 50015192344,
+      "job": 154174445246,
+      "conclusion": "success",
+      "repoBlobs": 5704,
+      "documentsAudited": 5345,
+      "skipped": 0,
+      "moves": 283,
+      "changedDocuments": 8,
+      "referenceEdits": 138,
+      "holds": 0,
+      "collisions": 0,
+      "frozenHistoricalReferences": 675,
+      "originalTree": "f728b8d390d8c53aadfcb6a00db853316e906769",
+      "candidateTree": "7298f62becafc6ed5d87b13cb41e9372c515a7d2",
+      "rollbackTree": "f728b8d390d8c53aadfcb6a00db853316e906769",
+      "checks": 120,
+      "activeMissingAnchor": 36,
+      "activeHeadingCandidate": 4,
+      "activeDirectoryMembershipReview": 1,
+      "familySourceIndex": {
+        "before": 286,
+        "after": 282,
+        "regenerationPending": true
+      },
+      "sourceWrites": 0,
+      "applied": false
+    }
   }
 }
