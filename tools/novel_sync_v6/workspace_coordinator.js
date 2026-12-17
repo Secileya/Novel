@@ -730,6 +730,36 @@ function testV6UnifiedTelemetry(S){
  ok("full fixed phase diagnostic fits script property",size<4000);
  return a;
 }
+// One immediate, bounded work pass through the existing provider lanes.
+ // No second queue or checkpoint, and no claim that a partial pass drained
+ // all changes. Every step uses the same active runtime claim and budget.
+function runV6UnifiedSyncNow(io){
+ const stages=[],valid=s=>typeof s==="string"&&/^[A-Z][A-Z0-9_]{0,99}$/.test(s),statusOf=r=>valid(r?.status)?r.status:"UNIFIED_SYNC_NOW_REVIEW",count=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+ const finish=(status,retryAt=0)=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,retryAt,syncNow:{stages,completeScopeVerified:false,continuationMayBeRequired:true}});
+ const steps=[
+  ["DISCOVERY",io.discovery,r=>r.phase==="LIVE"&&r.metadataCoverage==="USER_SCOPE_LIST_AND_REPLAY_COMPLETE"&&["NO_CHANGE","EMPTY_CURSOR_ADVANCED","INVENTORY_PAGE_COMMITTED"].includes(r.status)],
+  ["METADATA",io.metadata,r=>r.status==="WORKSPACE_COORDINATOR_STEP_RECORDED"],
+  ["ADMISSION",io.admission,r=>["WORKSPACE_DISPATCH_PREVIEW_IDLE","WORKSPACE_DISPATCH_PREVIEW_RECORDED"].includes(r.status)],
+  ["AUTHOR",io.author,r=>["AUTHOR_WORK_STEP_RECORDED","AUTHOR_WORK_IDLE"].includes(r.status)],
+  ["PROMOTION",io.admission,r=>["WORKSPACE_DISPATCH_PREVIEW_IDLE","WORKSPACE_DISPATCH_PREVIEW_RECORDED"].includes(r.status)]
+ ];
+ for(const [stage,fn,proceed] of steps){
+  if(!io.current())return finish("UNIFIED_SYNC_NOW_CONTROL_CHANGED");
+  let r;
+  try{if(io.reserve(stage)!==true)return finish("UNIFIED_SYNC_NOW_DEFERRED");r=fn();}
+  catch(e){if(e?.v5Deferred)return finish("UNIFIED_SYNC_NOW_DEFERRED",Number(e.retryAt)||0);throw e;}
+  const status=statusOf(r),retryAt=Number.isSafeInteger(r?.retryAt)&&r.retryAt>0?r.retryAt:0;
+  const row={stage,status};
+  if(stage==="METADATA")row.steps=count(r?.metadataBatch?.steps);
+  if(stage==="ADMISSION"||stage==="PROMOTION"){row.admitted=count(r?.authorAdmission?.admitted);row.promoted=count(r?.authorPromotion?.promoted);row.preserved=count(r?.privateHold?.preserved);}
+  if(stage==="AUTHOR"){row.steps=count(r?.authorBatch?.steps);row.phases=(r?.authorBatch?.phases||[]).filter(valid).slice(0,3);}
+  stages.push(row);
+  if(!io.current())return finish("UNIFIED_SYNC_NOW_CONTROL_CHANGED");
+  if(retryAt||/DEFERRED|COOLDOWN|BUSY/.test(status))return finish("UNIFIED_SYNC_NOW_DEFERRED",retryAt);
+  if(!proceed(r||{}))return finish("UNIFIED_SYNC_NOW_CONTINUATION_REQUIRED");
+ }
+ return finish("UNIFIED_SYNC_NOW_PROGRESS_RECORDED");
+}
 function runV6UnifiedWorkspaceWheel(S,io){
  const C=S.canonical,H=x=>/^[a-f0-9]{64}$/.test(x||""),id=x=>/^[A-Za-z0-9_-]{1,180}$/.test(x||""),wheel=V6_UNIFIED_WHEEL,out=(status,x={})=>({status,overall:"PARTIAL",publicationAuthorized:false,productionWritesAuthorized:false,...x}),pin=io.pin(),now=io.now();
  if(!H(pin)||!Number.isSafeInteger(now)||now<0||typeof io.day!=="function"||typeof io.dayElapsedMs!=="function")return out("UNIFIED_RUNTIME_INPUT_REVIEW");
@@ -748,13 +778,16 @@ function runV6UnifiedWorkspaceWheel(S,io){
   if(allowance.chargedMs+V6_UNIFIED_RESERVE_MS>v6UnifiedPacedAllowance(elapsed))return out("UNIFIED_RUNTIME_PACED_ALLOWANCE",{chargedMs:allowance.chargedMs});
   // Never discard an interrupted operation or its journal; move the wheel
   // past its previous claim, and let that lane reconcile on its next turn.
-  const due=Array.from({length:wheel.length},(_,n)=>({lane:wheel[(s.turn+n)%wheel.length],skip:n})).find(x=>(s.retry[x.lane]||0)<=now);
+  const manual=io.onDemand===true;
+  // Manual work borrows the existing ADMISSION lease without advancing
+  // the scheduled rotation. Respect cooldowns for all lanes it may use.
+  const due=manual?(["DISCOVERY","METADATA","ADMISSION","AUTHOR"].every(k=>(s.retry[k]||0)<=now)?{lane:"ADMISSION",skip:0}:null):Array.from({length:wheel.length},(_,n)=>({lane:wheel[(s.turn+n)%wheel.length],skip:n})).find(x=>(s.retry[x.lane]||0)<=now);
   if(!due)return out("UNIFIED_RUNTIME_COOLDOWN");
   if(io.reserve(due.lane)!==true)return out("UNIFIED_RUNTIME_BUDGET_DEFERRED");
   const token=io.uuid();if(!id(token))throw Error("UNIFIED_RUNTIME_LEASE");
   if(!io.current(pin))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   if(s.turn+due.skip+1>=Number.MAX_SAFE_INTEGER)return out("UNIFIED_RUNTIME_STATE_REVIEW");
-  const next={...s,allowance:{...allowance,chargedMs:allowance.chargedMs+V6_UNIFIED_RESERVE_MS,lastAt:now},turn:s.turn+due.skip+1,lease:{id:token,lane:due.lane,until:now+600000}};
+  const next={...s,allowance:{...allowance,chargedMs:allowance.chargedMs+V6_UNIFIED_RESERVE_MS,lastAt:now},turn:manual?s.turn:s.turn+due.skip+1,lease:{id:token,lane:due.lane,until:now+600000}};
   io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_CLAIM_READBACK");
   return {claim:next};
  });
@@ -780,7 +813,7 @@ function runV6UnifiedWorkspaceWheel(S,io){
    diagnostic=v6UnifiedTelemetrySettle(s.telemetry,endDay,lane,rows,durationMs);
   }
   const next={...s,allowance:{day:endDay,chargedMs:cost,lastAt:ended,overrun},retry:{...s.retry,[lane]:wait},lease:null,...(diagnostic?{telemetry:diagnostic}:{})};io.write(next);if(C(io.read())!==C(next))throw Error("UNIFIED_RUNTIME_SETTLE_READBACK");
-  return out(overrun?"UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW":io.current(pin)?"UNIFIED_RUNTIME_STEP_RECORDED":"UNIFIED_RUNTIME_RELEASE_CHANGED",{lane,childStatus:status,retryAt:wait,durationMs,chargedMs:cost,allowanceMs:V6_UNIFIED_DAILY_MS,...(diagnostic?{logicalTelemetry:{schema:1,stageNames:V6_UNIFIED_TELEMETRY_STAGES,day:diagnostic.day,settled:diagnostic.settled,missing:diagnostic.missing,last:diagnostic.last,totals:diagnostic.totals,liveLatencyVerified:false}}:{})});
+  return out(overrun?"UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW":io.current(pin)?"UNIFIED_RUNTIME_STEP_RECORDED":"UNIFIED_RUNTIME_RELEASE_CHANGED",{lane,childStatus:status,retryAt:wait,durationMs,chargedMs:cost,allowanceMs:V6_UNIFIED_DAILY_MS,...(io.onDemand===true&&result?.syncNow?{syncNow:result.syncNow}:{}),...(diagnostic?{logicalTelemetry:{schema:1,stageNames:V6_UNIFIED_TELEMETRY_STAGES,day:diagnostic.day,settled:diagnostic.settled,missing:diagnostic.missing,last:diagnostic.last,totals:diagnostic.totals,liveLatencyVerified:false}}:{})});
  });
 }
 /* Checkpoint identity and invocation authority are deliberately separate.
@@ -925,7 +958,7 @@ function testV6UnifiedCheckpointAndAuthorBatch(S){
  * the actual observer, cloud acceptance and final release are installed.
  * No code here mints or installs grants/triggers or resumes legacy jobs.
  */
-function novelV6UnifiedWorkspaceRuntimeStep_(observer){
+function novelV6UnifiedWorkspaceRuntimeStep_(observer,onDemand=false){
  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY","NOVEL_V6_GITHUB_TOKEN","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_FOLDER_CREATE_GRANT","NOVEL_V6_WORKSPACE_GITHUB_READING_GRANT","NOVEL_V6_GITHUB_READING_BINDING"],raw=v6WorkspaceControlValues(p,keys),cfg=JSON.parse(raw[0]||"null"),inv=JSON.parse(raw[1]||"null"),readGrant=JSON.parse(raw[2]||"null"),grant=JSON.parse(raw[3]||"null"),release=JSON.parse(raw[6]||"null"),writer=ScriptApp.getScriptId(),out=status=>({status,overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false});
  if(!v6WorkspaceObserverContractPresent(observer)||!cfg||!inv||!readGrant||!grant||!release||novelV5ActiveBudget_)return out("UNIFIED_RUNTIME_OBSERVER_REQUIRED");
  const C=S.canonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),root=readGrant.workspaceRoot,t=cfg.bindings?.transfer,z=cfg.bindings?.placement,g=cfg.bindings?.git;
@@ -982,6 +1015,10 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
    return runV6WorkspaceCoordinator({pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&runtime.current(),atomic,read:()=>read(metadataKey),write:s=>write(metadataKey,s),step:metaStep,independentMaintenance:true,admissionRecoveryStage:requested});
   }});
  }
+ function authorBatch(){return measure("AUTHOR",()=>runV6UnifiedAuthorBatch({current:runtime.releaseLeaseCurrent,reserve:()=>{budget.reserve({fetch:80,drive:24,blob:12},12000);return true;},step:()=>atomic(()=>{
+   const selected=(i,g)=>held&&runtime.releaseLeaseCurrent()&&probeAuthority?.runtimeCurrent()===true&&probeAuthority.releaseGrantCurrent(g)===true&&i.writerId===probe.writerId&&i.binding===probe.binding&&i.policyPin===probe.policyPin&&i.scopeSeal===probe.scopeSeal&&g.seal===release.seal;
+   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority(),selected,(i,g,e)=>selected(i,g)&&Number.isSafeInteger(proofStartedAt)&&C(e)===C(probeAuthority.releaseEvidence())?proofStartedAt:null);}finally{novelV5ActiveBudget_=null;}
+  })}));}
  function step(lane,claim){
   claimCurrent=()=>C(read(key))===C(claim);
   if(!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_CHANGED");
@@ -992,14 +1029,12 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   try{approved=measure("RELEASE_PROBE",()=>atomic(()=>{proofStartedAt=Date.now();probeAuthority=authority();return v6WorkspaceAuthorReleaseCurrent(S,probeAuthority,probe);}));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   verifiedAt=Date.now();if(!v6UnifiedProofFresh(proofStartedAt,verifiedAt,verifiedAt))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
+  if(onDemand===true)return runV6UnifiedSyncNow({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},discovery:()=>metaStep("USER"),metadata:()=>metadataBatch(),admission:()=>measure("ADMISSION",()=>dispatchPreview(false)),author:authorBatch});
   if(lane==="METADATA")return metadataBatch();
   if(lane==="ADMISSION")return measure("ADMISSION",()=>runV6UnifiedAdmissionTurn({current:runtime.current,preview:()=>dispatchPreview(false),recover:metadataBatch}));
   if(lane==="DISCOVERY")return metaStep("USER");
   if(lane==="EXCEPTION")return runV6UnifiedMaintenanceBatch(S,{pin:()=>pin,current:runtime.current,now:()=>Date.now(),atomic,read:()=>read(maintenanceKey),write:s=>write(maintenanceKey,s),reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},step:metaStep});
-  if(lane==="AUTHOR")return measure("AUTHOR",()=>runV6UnifiedAuthorBatch({current:runtime.releaseLeaseCurrent,reserve:()=>{budget.reserve({fetch:80,drive:24,blob:12},12000);return true;},step:()=>atomic(()=>{
-   const selected=(i,g)=>held&&runtime.releaseLeaseCurrent()&&probeAuthority?.runtimeCurrent()===true&&probeAuthority.releaseGrantCurrent(g)===true&&i.writerId===probe.writerId&&i.binding===probe.binding&&i.policyPin===probe.policyPin&&i.scopeSeal===probe.scopeSeal&&g.seal===release.seal;
-   novelV5ActiveBudget_=budget;try{return novelV6WorkspaceAuthorWorkStep_(b,budget,authority(),selected,(i,g,e)=>selected(i,g)&&Number.isSafeInteger(proofStartedAt)&&C(e)===C(probeAuthority.releaseEvidence())?proofStartedAt:null);}finally{novelV5ActiveBudget_=null;}
-  })}));
+  if(lane==="AUTHOR")return authorBatch();
   // Folder mutation needs separate grant and fresh release at its provider boundary.
   if(lane==="FOLDER")return metaStep("FOLDER_PROBE");
   if(lane==="READING")return measure("READING",()=>{
@@ -1007,7 +1042,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
   });
   return out("UNIFIED_RUNTIME_UNKNOWN_LANE");
  }
- try{return runV6UnifiedWorkspaceWheel(S,{pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),atomic,read:()=>read(key),write:s=>write(key,s),reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},step:(lane,claim)=>measure("OTHER",()=>step(lane,claim)),telemetry:telemetry.snapshot});}
+ try{return runV6UnifiedWorkspaceWheel(S,{onDemand:onDemand===true,pin:()=>pin,now:()=>Date.now(),uuid:()=>Utilities.getUuid(),current:x=>x===pin&&controlCurrent(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),atomic,read:()=>read(key),write:s=>write(key,s),reserve:()=>{budget.reserve({fetch:32,drive:24,blob:10},12000);return true;},step:(lane,claim)=>measure("OTHER",()=>step(lane,claim)),telemetry:telemetry.snapshot});}
  catch(e){return out(e?.v5Deferred?"UNIFIED_RUNTIME_BUDGET_DEFERRED":"UNIFIED_RUNTIME_REVIEW");}
 }
 function testV6UnifiedWorkspaceWheel(S){
@@ -1031,6 +1066,36 @@ function testV6UnifiedWorkspaceWheel(S){
  }
  let disk=null,now=1000,seq=0,active=true,locked=false,capacity=true,events=[],result=null;
  const io={pin:()=>H,now:()=>now,day:()=>"2026-12-15",dayElapsedMs:()=>43200000,uuid:()=>"lease"+(++seq),current:k=>active&&k===H,atomic:fn=>{if(locked)throw Error("nested");locked=true;try{return fn();}finally{locked=false;}},read:()=>clone(disk),write:x=>{if(!locked)throw Error("outside lock");disk=clone(x);},reserve:()=>capacity,step:k=>{if(locked)throw Error("outer lock held");events.push(k);return result||{status:"STEP_OK"};}},step=()=>runV6UnifiedWorkspaceWheel(S,io);
+ // Exercise the actual public owner entry without pretending a deployed
+ // API executable or remote AI access exists.
+ {
+  let cfg=null,authorized=false,calls=0,requested=null;const props={getScriptProperties:()=>({getProperty:()=>JSON.stringify(cfg)})};
+  const manual=new Function("PropertiesService","novelV6WorkspaceScheduledObserver_","novelV6UnifiedWorkspaceRuntimeStep_",novelV6SyncNow.toString()+"\nreturn novelV6SyncNow;")(props,()=>authorized?{dailyActivated:true}:null,(observer,x)=>{calls++;requested=x;return {status:"ENGINE_SPY"};});
+  ok("manual entry cannot run legacy or unconfigured runtime",manual().status==="UNIFIED_RUNTIME_OBSERVER_REQUIRED"&&calls===0);
+  cfg={workspaceUnifiedMode:"UNIFIED_WORKSPACE_V1",enabled:false,scheduleApproved:true,unifiedAcceptance:{}};authorized=true;
+  ok("manual entry cannot resume a paused writer",manual().status==="UNIFIED_RUNTIME_OBSERVER_REQUIRED"&&calls===0);
+  cfg.enabled=true;authorized=false;ok("manual entry needs same real owner observer",manual().status==="UNIFIED_RUNTIME_OBSERVER_REQUIRED"&&calls===0);
+  authorized=true;ok("manual public entry routes into same runtime with explicit request",manual().status==="ENGINE_SPY"&&calls===1&&requested===true);
+ }
+ // One manual request shares the actual claim, state, allowance and
+ // current provider lanes. It cannot skip a live lease or scheduled cooldown.
+ {
+  let state=null,t=1000,serial=0,live=true,budget=true,turns=[],phase=[],mode="OK";
+  const discovery=()=>{phase.push("DISCOVERY");return {status:"NO_CHANGE",phase:"LIVE",metadataCoverage:"USER_SCOPE_LIST_AND_REPLAY_COMPLETE"};};
+  const metadata=()=>{phase.push("METADATA");if(mode==="REVOKED")live=false;return {status:"WORKSPACE_COORDINATOR_STEP_RECORDED",metadataBatch:{steps:4}};};
+  const admission=()=>{phase.push("ADMISSION");return {status:mode==="STALE"?"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED":"WORKSPACE_DISPATCH_PREVIEW_RECORDED",authorAdmission:{admitted:1},authorPromotion:{promoted:phase.length===5?1:0}};};
+  const author=()=>{phase.push("AUTHOR");return {status:"AUTHOR_WORK_STEP_RECORDED",authorBatch:{steps:3,phases:["AUTHOR_TRANSACTION_PREPARED","AUTHOR_TRANSACTION_PENDING_RECORDED","AUTHOR_TRANSACTION_READBACK_RECORDED"]}};};
+  const m={pin:()=>H,now:()=>t,day:()=>"2026-12-15",dayElapsedMs:()=>43200000,uuid:()=>"manual"+(++serial),current:()=>live,atomic:f=>f(),read:()=>clone(state),write:x=>{state=clone(x);},reserve:()=>budget,onDemand:true,step:(lane,claim)=>{turns.push(lane);return runV6UnifiedSyncNow({current:()=>live&&C(state)===C(claim),reserve:x=>budget&&!(mode==="BUDGET"&&x==="AUTHOR"),discovery,metadata,admission,author});}},run=()=>runV6UnifiedWorkspaceWheel(S,m);
+  const first=run();ok("one owner request executes discovery metadata admission author and promotion in same lease",first.childStatus==="UNIFIED_SYNC_NOW_PROGRESS_RECORDED"&&phase.join(",")==="DISCOVERY,METADATA,ADMISSION,AUTHOR,ADMISSION"&&first.syncNow.stages[3].steps===3&&first.syncNow.stages[4].promoted===1&&!first.syncNow.completeScopeVerified);
+  ok("manual request preserves scheduled turn and charges actual shared allowance",state.turn===0&&state.allowance.chargedMs===10000&&!state.lease&&turns[0]==="ADMISSION");
+  m.onDemand=false;m.step=k=>{turns.push(k);return {status:"STEP_OK"};};ok("same wheel immediately resumes next ordinary lane",run().lane==="AUTHOR"&&state.turn===1);m.onDemand=true;
+  m.step=(lane,claim)=>runV6UnifiedSyncNow({current:()=>live&&C(state)===C(claim),reserve:x=>budget&&!(mode==="BUDGET"&&x==="AUTHOR"),discovery,metadata,admission,author});
+  state.lease={id:"active",lane:"AUTHOR",until:t+100};state.allowance.chargedMs+=V6_UNIFIED_RESERVE_MS;phase=[];ok("manual cannot overlap active scheduled writer",run().status==="UNIFIED_RUNTIME_BUSY"&&!phase.length);
+  state.lease=null;state.allowance.chargedMs-=V6_UNIFIED_RESERVE_MS;state.retry.AUTHOR=t+100;ok("manual cannot bypass existing author cooldown",run().status==="UNIFIED_RUNTIME_COOLDOWN"&&!phase.length);delete state.retry.AUTHOR;
+  mode="STALE";const stale=run();ok("stale admission ends manual pass before author writes",stale.childStatus==="UNIFIED_SYNC_NOW_CONTINUATION_REQUIRED"&&phase.join(",")==="DISCOVERY,METADATA,ADMISSION");
+  t+=60001;phase=[];mode="BUDGET";const def=run();ok("manual budget refusal retains prior checkpoints and no author dispatch",def.childStatus==="UNIFIED_SYNC_NOW_DEFERRED"&&def.syncNow.stages.length===3&&!phase.includes("AUTHOR"));
+  t+=60001;phase=[];mode="REVOKED";const rev=run();ok("revocation after metadata stops manual entry before writes",rev.status==="UNIFIED_RUNTIME_RELEASE_CHANGED"&&!phase.includes("AUTHOR")&&!state.lease);
+ }
  active=false;ok("no release means no work claim",step().status==="UNIFIED_RUNTIME_RELEASE_REQUIRED"&&!disk);active=true;
  capacity=false;ok("budget refusal not charged as work",step().status==="UNIFIED_RUNTIME_BUDGET_DEFERRED"&&!disk);capacity=true;
  ok("approved family and Git reading retain one slot each per full wheel",v6UnifiedReadingMode({familyGenerationApproved04:true},5)==="GITHUB"&&v6UnifiedReadingMode({familyGenerationApproved04:true},11)==="FAMILY"&&v6UnifiedReadingMode({familyGenerationApproved04:true},23)==="FAMILY");

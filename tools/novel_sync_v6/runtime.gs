@@ -284,6 +284,15 @@ function novelV6RuntimeTick(event){
  return novelV6NoticeAfterTick06(props,raw,cfg,atomic,createV6Runtime(env).tick(cfg),true);
 }
 
+// Explicit owner invocation; no legacy fallback or second writer. The
+// same activated observer verifies the real effective principal and clock.
+function novelV6SyncNow(){
+ const p=PropertiesService.getScriptProperties(),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null"),denied={status:"UNIFIED_RUNTIME_OBSERVER_REQUIRED",overall:"PARTIAL",productionWritesAuthorized:false};
+ if(c?.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||c.enabled!==true||c.scheduleApproved!==true||!c.unifiedAcceptance)return denied;
+ const observer=typeof novelV6WorkspaceScheduledObserver_==="function"?novelV6WorkspaceScheduledObserver_():null;
+ return observer?novelV6UnifiedWorkspaceRuntimeStep_(observer,true):denied;
+}
+
 function novelV6RuntimeHealth(){
  const p=PropertiesService.getScriptProperties(),s=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_HEALTH")||"null"),c=JSON.parse(p.getProperty("NOVEL_V6_RUNTIME_CONFIG")||"null");
  if(!c||c.writerId!==ScriptApp.getScriptId())return {status:"RUNTIME_CONFIG_REQUIRED",overall:"PARTIAL"};
