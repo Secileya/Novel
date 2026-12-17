@@ -51,6 +51,21 @@ node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve <private-scope-file
 
 官方 Drive comments.list/get 及 replies.create： https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/list 、https://developers.google.com/workspace/drive/api/reference/rest/v3/comments/get 、https://developers.google.com/workspace/drive/api/reference/rest/v3/replies/create 。此路線避免外借高權限 OAuth token，仍需同一 owner 端有限執行窗口；不等於 ChatGPT 已有 Google Apps Script OAuth。
 
+### 日常按需（正式啟用後才使用，同一 executable／同一 writer）
+
+`workspace_owner_observer.cjs` 的 `--plan-daily-sync` 只准 `SYNC_NOW`（獨立日常 scope，舊 W4／READ scope 不可升權）；`--run-daily-sync` 固定呼叫 `novelV6SyncNow()`，無參數、devMode=false，前後核對 MYSELF 部署及固定版本、先持久 pending、同 project interlock、未知回應不重送。真正授權與版本競爭判定仍由既有已啟用 runtime 檢查，客戶端不能開啟 release 或 schedule。所有正常回應仍是 PARTIAL，分列 stage、進度及 retryAt，未完成雙端讀回不能宣稱同步完成。
+
+```sh
+node tools/novel_sync_v6/workspace_owner_observer.cjs --plan-daily-sync <candidate-dir> <new-private-daily-scope> <script-id> <deployment-id> <version-number> --owner-confirms-daily-sync
+node tools/novel_sync_v6/workspace_owner_observer.cjs --run-daily-sync <private-daily-scope> <new-private-attempt-dir> --owner-confirms-daily-sync
+```
+
+若 AI 無同 Cloud project OAuth，選用既有私人 Drive 留言橋接：以**相同 owner-only 專用 Doc、既有本機 OAuth 及已部署正式 V6** 開啟另一個有界日常 session（不與 W4 session 或別的 worker 同時運行）。
+```sh
+node tools/novel_sync_v6/workspace_owner_mailbox.cjs --serve-daily <private-daily-scope> <control-doc-id> <new-private-session-dir> 45 64 --owner-confirms-private-daily-comments
+```
+AI 讀取最新 READY，於有效期限內按序留言 `NOVEL_V6_COMMAND {"session":"<nonce>","seq":1,"operation":"SYNC_NOW"}`；讀回對應 RESULT 才回報執行狀態。worker 閒置每15秒檢查一次，並非等待 GAS 定時同步，但需 owner 電腦運作、有效 token 和可用 Drive 留言工具；45分鐘／64命令上限，不是全天常駐、不會自動續約。遇未知執行、重複序號、ACL漂移、撤權或失聯停止，不重送。自動排程仍沿同一引擎，不新增 trigger／webapp／另一 writer。正式部署、OAuth、AI 實際留言與回覆、雙端逐檔讀回、延遲實測皆未完成；本地 mock 不當雲端驗收。
+
 ## 統一引擎驗收分層（現行候選）
 原八項隔離測試使用舊synthetic exchange、固定原件及驗證ref；新增第九項 `UNIFIED_LITERAL_QUEUE`，在literal階段獨立跑現行統一decision queue（D2G create、共同基線、G2D/D2G update、兩次刷新、衝突與重跑）。來源來自實際隔離讀取，另存固定私有namespace，末次重開每個immutable manifest及row shard驗證摘要。舊actor仍負責隔離實際寫入；此項只驗新queue，不驗main-bound author transport、production release receipts、全域pair/inventory、正式wheel或其24階段完整耗時。`OTHER`/`QUEUE`為完成witness當次實測logical counters，不是全流程總耗時或配額。已有八項cursor保留；若舊literal已越過未記錄phase，第九項先獨立檢查既存收據；僅COVERAGE_GAP可由同owner入口按原合法bootstrap及完成狀態派生固定W4R新fixture/ref。每次只選新bootstrap、literal或review其中一步；獨立property/交易journal，舊原件與cursor不清除、不假造收據。未知舊PENDING、損毀收據、原scope改變一律hold。此路線仍待實際雲端執行與其餘統一驗收。
 
