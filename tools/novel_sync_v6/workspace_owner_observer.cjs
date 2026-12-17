@@ -171,10 +171,11 @@ async function selfTest(){
 // separate from the independent read-only observer token. No deployment,
 // credential creation, public endpoint, arbitrary function, or automatic retry.
 const REMOTE_OPS={STATUS:"novelV6WorkspaceOwnerStatus",W4_STEP:"novelV6WorkspaceOwnerW4Step",READ_AUTHORIZE:"novelV6WorkspaceOwnerAuthorizeRead",READ_STEP:"novelV6WorkspaceOwnerReadStep"};
-function remoteScope(g){
+const DAILY_SYNC_OP="SYNC_NOW",DAILY_SCOPE_KIND="WORKSPACE_OWNER_DAILY_EXECUTABLE_V1";
+function remoteScope(g,daily=false){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
  const {seal,...body}=g||{};
- if(!g||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","scriptId","deploymentId","versionNumber","codeSha256","fileSetSha256","allowed"].sort())||g.schema!==1||g.kind!=="WORKSPACE_OWNER_EXECUTABLE_V1"||g.ownerApproved!==true||!id(g.scriptId)||!id(g.deploymentId)||!Number.isSafeInteger(g.versionNumber)||g.versionNumber<1||!H(g.codeSha256)||!H(g.fileSetSha256)||!Array.isArray(g.allowed)||!g.allowed.length||g.allowed.length>Object.keys(REMOTE_OPS).length||new Set(g.allowed).size!==g.allowed.length||g.allowed.some(k=>!Object.hasOwn(REMOTE_OPS,k))||!H(seal)||seal!==digest(C(body)))throw Error("OBSERVER_REMOTE_SCOPE");
+ if(!g||C(Object.keys(body).sort())!==C(["schema","kind","ownerApproved","scriptId","deploymentId","versionNumber","codeSha256","fileSetSha256","allowed"].sort())||g.schema!==1||g.kind!==(daily?DAILY_SCOPE_KIND:"WORKSPACE_OWNER_EXECUTABLE_V1")||g.ownerApproved!==true||!id(g.scriptId)||!id(g.deploymentId)||!Number.isSafeInteger(g.versionNumber)||g.versionNumber<1||!H(g.codeSha256)||!H(g.fileSetSha256)||!Array.isArray(g.allowed)||!g.allowed.length||(daily?C(g.allowed)!==C([DAILY_SYNC_OP]):g.allowed.length>Object.keys(REMOTE_OPS).length||new Set(g.allowed).size!==g.allowed.length||g.allowed.some(k=>!Object.hasOwn(REMOTE_OPS,k)))||!H(seal)||seal!==digest(C(body)))throw Error("OBSERVER_REMOTE_SCOPE");
  return g;
 }
 async function remoteRead(url,token,fetcher,max,method="GET",body,timeoutMs=null){
@@ -185,8 +186,8 @@ async function remoteRead(url,token,fetcher,max,method="GET",body,timeoutMs=null
  let n=0,parts=[];try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>max)throw Error("OBSERVER_REMOTE_BODY_LIMIT");parts.push(Buffer.from(value));}}finally{await reader.cancel().catch(()=>{});}
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));
 }
-async function remotePreflight(g,io){
- remoteScope(g);const pin=C(g),current=()=>io.current()===true&&C(g)===pin,base="https://script.googleapis.com/v1/projects/"+encodeURIComponent(g.scriptId);
+async function remotePreflight(g,io,daily=false){
+ remoteScope(g,daily);const pin=C(g),current=()=>io.current()===true&&C(g)===pin,base="https://script.googleapis.com/v1/projects/"+encodeURIComponent(g.scriptId);
  if(!current())throw Error("OBSERVER_REMOTE_SCOPE");
  const get=async suffix=>{if(!current())throw Error("OBSERVER_REMOTE_SCOPE");return remoteRead(base+suffix,io.readToken(),io.fetch,20*1024*1024);};
  const p=await get(""),d=await get("/deployments/"+encodeURIComponent(g.deploymentId));
@@ -336,9 +337,27 @@ function safeRemoteResult(op,r){
  if(op.startsWith("READ_")&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.retryAt=x.retryAt;
  return out;
 }
-async function remoteRun(g,op,io){
- remoteScope(g);if(!Object.hasOwn(REMOTE_OPS,op)||!g.allowed.includes(op))throw Error("OBSERVER_REMOTE_OPERATION");
- const proof=await remotePreflight(g,io),pin=C(g),token=io.executionToken();
+// Daily RPC is a distinct owner approval, not another preactivation operation.
+// These are the actual return states of novelV6SyncNow / unified wheel.
+// A response records the bounded pass, never full two-way verification.
+const DAILY_RUNTIME_STATES=new Set(["UNIFIED_RUNTIME_OBSERVER_REQUIRED","UNIFIED_RUNTIME_BINDINGS_REQUIRED","UNIFIED_RUNTIME_SCOPE_REQUIRED","UNIFIED_RUNTIME_INPUT_REVIEW","UNIFIED_RUNTIME_DAY_CLOCK_REVIEW","UNIFIED_RUNTIME_RELEASE_REQUIRED","UNIFIED_RUNTIME_STATE_REVIEW","UNIFIED_RUNTIME_BUSY","UNIFIED_RUNTIME_ALLOWANCE_REVIEW","UNIFIED_RUNTIME_ALLOWANCE_OVERRUN_REVIEW","UNIFIED_RUNTIME_DAILY_ALLOWANCE","UNIFIED_RUNTIME_PACED_ALLOWANCE","UNIFIED_RUNTIME_COOLDOWN","UNIFIED_RUNTIME_BUDGET_DEFERRED","UNIFIED_RUNTIME_LEASE_CHANGED","UNIFIED_RUNTIME_RELEASE_CHANGED","UNIFIED_RUNTIME_STEP_RECORDED","UNIFIED_RUNTIME_REVIEW"]);
+function safeDailySyncResult(r){
+ const x=r?.response?.result,word=v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{0,99}$/.test(v),count=v=>Number.isSafeInteger(v)&&v>=0;
+ if(r?.done!==true||r.error||!x||!DAILY_RUNTIME_STATES.has(x.status)||x.overall!=="PARTIAL"||x.productionWritesAuthorized!==false||x.publicationAuthorized===true||x.releaseAuthorized===true)return null;
+ if(x.status==="UNIFIED_RUNTIME_STEP_RECORDED"&&(!word(x.childStatus)||x.lane!=="ADMISSION"))return null;
+ const out={status:x.status,overall:"PARTIAL",completeScopeVerified:false,continuationMayBeRequired:true};
+ if(word(x.childStatus))out.childStatus=x.childStatus;
+ for(const k of ["retryAt","durationMs","chargedMs"])if(count(x[k]))out[k]=x[k];
+ if(x.syncNow!==undefined){
+  const z=x.syncNow,stages=["DISCOVERY","METADATA","ADMISSION","RECOVERY","ADMISSION_RETRY","AUTHOR","PROMOTION"];
+  if(!z||z.completeScopeVerified!==false||z.continuationMayBeRequired!==true||!Array.isArray(z.stages)||z.stages.length>stages.length||z.stages.some((r,i)=>!r||!word(r.status)||!stages.includes(r.stage)||i&&stages.indexOf(r.stage)<=stages.indexOf(z.stages[i-1].stage)))return null;
+  out.stages=z.stages.map(r=>{const row={stage:r.stage,status:r.status};for(const k of ["steps","admitted","promoted","preserved"])if(count(r[k]))row[k]=r[k];return row;});
+ }
+ return out;
+}
+async function remoteRun(g,op,io,daily=false){
+ remoteScope(g,daily);if((daily?op!==DAILY_SYNC_OP:!Object.hasOwn(REMOTE_OPS,op))||!g.allowed.includes(op))throw Error("OBSERVER_REMOTE_OPERATION");
+ const proof=await remotePreflight(g,io,daily),pin=C(g),token=io.executionToken();
  if(!token||io.current()!==true)throw Error("OBSERVER_REMOTE_TOKEN");
  // One explicit invocation, durable local intent before network. Never
  // treat a lost/failed/unfinished response as permission to resend W4.
@@ -347,9 +366,9 @@ async function remoteRun(g,op,io){
  if(io.current()!==true||C(g)!==pin)throw Error("OBSERVER_REMOTE_SCOPE");
  let result=null;
  try{
-  const r=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,2*1024*1024,"POST",{function:REMOTE_OPS[op],parameters:[],devMode:false});
-  result=safeRemoteResult(op,r);
-  if(io.current()!==true||C(g)!==pin||C(await remotePreflight(g,io))!==C(proof))result=null;
+  const r=await remoteRead("https://script.googleapis.com/v1/scripts/"+encodeURIComponent(g.deploymentId)+":run",token,io.fetch,2*1024*1024,"POST",{function:daily?"novelV6SyncNow":REMOTE_OPS[op],parameters:[],devMode:false});
+  result=daily?safeDailySyncResult(r):safeRemoteResult(op,r);
+  if(io.current()!==true||C(g)!==pin||C(await remotePreflight(g,io,daily))!==C(proof))result=null;
  }catch(_){}
  const receipt={...record,status:result?"RESPONSE_RECORDED":"REMOTE_EXECUTION_UNCERTAIN_STOP",finishedAt:io.now(),result,releaseAuthorized:false};
  io.finish(receipt);return receipt;
@@ -421,7 +440,7 @@ function createRemoteInterlock(root,scriptId){
  let own=null;
  return {
   begin(record){
-   if(own!==null||!Object.hasOwn(REMOTE_OPS,record.operation)||record.operation==="STATUS"||record.status!=="PENDING")throw Error("OBSERVER_REMOTE_INTERLOCK_STATE");
+   if(own!==null||(!Object.hasOwn(REMOTE_OPS,record.operation)&&record.operation!==DAILY_SYNC_OP)||record.operation==="STATUS"||record.status!=="PENDING")throw Error("OBSERVER_REMOTE_INTERLOCK_STATE");
    try{own=exclusiveRemoteFile(file,record);}catch(e){if(e.code==="EEXIST")throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");throw e;}
   },
   reserveW5(scope,ticket,startedAt){
@@ -438,7 +457,7 @@ function createRemoteInterlock(root,scriptId){
    if(own===null||fs.readFileSync(file,"utf8")!==own||["W5_DISPATCH","OWNER_READ_REVIEW"].includes(JSON.parse(own).operation))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
    const start=JSON.parse(own);
    if(receipt.operation!==start.operation||receipt.scopeSeal!==start.scopeSeal||receipt.startedAt!==start.startedAt||C(receipt.proof)!==C(start.proof))throw Error("OBSERVER_REMOTE_INTERLOCK_CHANGED");
-   if(receipt.status==="RESPONSE_RECORDED"&&receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status)){fs.unlinkSync(file);own=null;}
+   if(receipt.status==="RESPONSE_RECORDED"&&(start.operation===DAILY_SYNC_OP?DAILY_RUNTIME_STATES.has(receipt.result?.status)&&receipt.result.overall==="PARTIAL"&&receipt.result.completeScopeVerified===false&&receipt.result.continuationMayBeRequired===true:receipt.result?.liveW4Passed===false&&receipt.result?.releaseAuthorized===false&&remoteStatusForOperation(start.operation,receipt.result.status))){fs.unlinkSync(file);own=null;}
   },
   reserveReview(scopeSeal,kind,startedAt){
    if(own!==null||!sha256(scopeSeal)||!["PREACTIVATION","PHASE_RECEIPTS","PRINCIPAL","W4_ARTIFACT","W4_SET","ROSTER","LEGACY_COVERAGE","W4_QUEUE_HISTORY","W4_QUEUE_HISTORY_REVIEW","LEGACY_INDEX_LOCATOR","LEGACY_CAPTURE_WITNESS","LEGACY_RETAINED_WITNESS","LEGACY_RETAINED_SWEEP","LEGACY_NATIVE_ARCHIVE","LEGACY_NATIVE_SWEEP","PHASE_HISTORY"].includes(kind)||!Number.isSafeInteger(startedAt)||startedAt<0)throw Error("OBSERVER_REVIEW_INTERLOCK_SCOPE");
@@ -483,6 +502,11 @@ function remoteInterlockTests(){
   a.finish(success);ok("confirmed response permits next explicit step",!b.held());b.begin({...rec,startedAt:2});
   b.finish({...rec,startedAt:2,status:"REMOTE_EXECUTION_UNCERTAIN_STOP",result:null});ok("uncertain response stays latched across process restart",createRemoteInterlock(root,"fixture").held()&&fails(()=>createRemoteInterlock(root,"fixture").begin(rec)));
   const other=createRemoteInterlock(root,"different");ok("separate script has independent latch",!other.held());const read={...rec,operation:"READ_STEP"};other.begin(read);ok("private scan and W4 share existing project interlock",fails(()=>createRemoteInterlock(root,"different").begin(rec)));other.finish({...success,operation:"READ_STEP",result:{...success.result,status:"WORKSPACE_OWNER_READ_STEP"}});ok("confirmed scan response releases same interlock",!other.held());
+  const daily=createRemoteInterlock(root,"daily"),dailyPeer=createRemoteInterlock(root,"daily"),dr={...rec,operation:DAILY_SYNC_OP},done={...dr,status:"RESPONSE_RECORDED",result:{status:"UNIFIED_RUNTIME_STEP_RECORDED",overall:"PARTIAL",completeScopeVerified:false,continuationMayBeRequired:true}};
+  daily.begin(dr);ok("daily shares canonical per-project latch with W4",dailyPeer.held()&&fails(()=>dailyPeer.begin(rec)));
+  daily.finish({...done,result:{...done.result,completeScopeVerified:true}});ok("false full-sync result cannot release daily latch",dailyPeer.held());
+  daily.finish(done);ok("recorded bounded daily response releases latch",!dailyPeer.held());
+  dailyPeer.begin(dr);dailyPeer.finish({...dr,status:"REMOTE_EXECUTION_UNCERTAIN_STOP",result:null});ok("lost daily response remains latched across process restart",createRemoteInterlock(root,"daily").held());
   const z=createRemoteInterlock(root,"review"),peer=createRemoteInterlock(root,"review"),h=digest("scope"),result={kind:"WORKSPACE_OWNER_PREACTIVATION_REVIEW_V1",scopeSeal:h,rpcUncertain:false,gatePassed:false,releaseAuthorized:false};
   z.reserveReview(h,"PREACTIVATION",1);
   ok("read review holds the same canonical writer latch as mutation",z.reviewCurrent()&&peer.held()&&fails(()=>peer.begin(rec))&&fails(()=>peer.reserveReview(h,"PHASE_RECEIPTS",2)));
@@ -523,7 +547,13 @@ async function remoteTests(){
    if(mode==="lost")throw Error("network");
    const request=JSON.parse(opt.body),readOp=["novelV6WorkspaceOwnerAuthorizeRead","novelV6WorkspaceOwnerReadStep"].includes(request.function);
    if(readOp&&mode!=="read")throw Error("unexpected read execution");
-   if(readOp)b={done:true,response:{result:{status:request.function.endsWith("AuthorizeRead")?"WORKSPACE_OWNER_READ_AUTHORIZATION":"WORKSPACE_OWNER_READ_STEP",sourceWrites:0,liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,stage:"USER",nextStage:"PAIR",childStatus:"INVENTORY_PAGE_COMMITTED",cycles:2,privateField:"private secret"}}};
+   if(request.function==="novelV6SyncNow"){
+    if(request.parameters.length||!["daily","dailyHold","dailyWrong","dailyLost","dailyChanged"].includes(mode))throw Error("unexpected daily call");
+    if(mode==="dailyLost")throw Error("network");
+    if(mode==="dailyChanged")active=false;
+    b={done:true,response:{result:mode==="dailyWrong"?{status:"WORKSPACE_OWNER_STATUS_READ_ONLY",overall:"PARTIAL",productionWritesAuthorized:false}:mode==="dailyHold"?{status:"UNIFIED_RUNTIME_OBSERVER_REQUIRED",overall:"PARTIAL",productionWritesAuthorized:false}:{status:"UNIFIED_RUNTIME_STEP_RECORDED",overall:"PARTIAL",productionWritesAuthorized:false,publicationAuthorized:false,lane:"ADMISSION",childStatus:"UNIFIED_SYNC_NOW_PROGRESS_RECORDED",syncNow:{stages:[{stage:"DISCOVERY",status:"NO_CHANGE",privateField:"private secret"},{stage:"AUTHOR",status:"AUTHOR_WORK_STEP_RECORDED",steps:2}],completeScopeVerified:false,continuationMayBeRequired:true},privateField:"private secret"}}};
+   }
+   else if(readOp)b={done:true,response:{result:{status:request.function.endsWith("AuthorizeRead")?"WORKSPACE_OWNER_READ_AUTHORIZATION":"WORKSPACE_OWNER_READ_STEP",sourceWrites:0,liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,stage:"USER",nextStage:"PAIR",childStatus:"INVENTORY_PAGE_COMMITTED",cycles:2,privateField:"private secret"}}};
    else b=mode==="unfinished"?{done:false}:mode==="error"?{done:true,error:{message:"private secret"}}:{done:true,response:{result:{status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false,privateField:"private secret",scenario:"LITERAL"}}};
   }else{if(opt.headers.Authorization!=="Bearer observer")throw Error("wrong observer");if(u.pathname.endsWith("/content")){if(u.searchParams.get("versionNumber")!=="3")throw Error("version");b={scriptId:"script",files:mode==="source"?files.slice(0,3):files};}
    else if(u.pathname.includes("/deployments/"))b={deploymentId:"deployment",deploymentConfig:{scriptId:"script",versionNumber:mode==="version"?4:3},entryPoints:[{entryPointType:"EXECUTION_API",executionApi:{entryPointConfig:{access:mode==="public"?"ANYONE":"MYSELF"}}}]};
@@ -546,6 +576,16 @@ async function remoteTests(){
  ok("unknown owner status cannot settle remote intent",safeRemoteResult("W4_STEP",wrap({...w4,status:"WORKSPACE_OWNER_W4_UNKNOWN"}))===null);
  ok("unexpected release or publication is not silently redacted",["releaseAuthorized","publicationAuthorized","publicWritesEnabled"].every(k=>safeRemoteResult("W4_STEP",wrap({...w4,[k]:true}))===null));
  ok("status only projects safe fields",safeRemoteResult("STATUS",{done:true,response:{result:{status:"WORKSPACE_OWNER_STATUS_READ_ONLY",liveW4Passed:false,releaseAuthorized:false,layoutCompleted:3,secret:"secret"}}}).layoutCompleted===3);
+ const dailyBody={...body,kind:DAILY_SCOPE_KIND,allowed:[DAILY_SYNC_OP]},daily={...dailyBody,seal:digest(C(dailyBody))};
+ let before=calls;
+ ok("daily scope and preactivation scope are mutually exclusive",await fails(()=>remoteRun(daily,"W4_STEP",io))&&await fails(()=>remoteRun(g,DAILY_SYNC_OP,io,true))&&await fails(()=>remoteRun(daily,"STATUS",io,true))&&calls===before);
+ mode="daily";let priorPosts=posts;r=await remoteRun(daily,DAILY_SYNC_OP,io,true);
+ ok("daily invokes exact parameterless pinned function once and reports partial",posts===priorPosts+1&&r.result?.childStatus==="UNIFIED_SYNC_NOW_PROGRESS_RECORDED"&&r.result.stages[1].steps===2&&r.result.completeScopeVerified===false&&!JSON.stringify(r).includes("private secret"));
+ mode="dailyHold";r=await remoteRun(daily,DAILY_SYNC_OP,io,true);ok("inactive owner gate reported honestly",r.result?.status==="UNIFIED_RUNTIME_OBSERVER_REQUIRED"&&r.result.completeScopeVerified===false);
+ for(const m of ["dailyWrong","dailyLost","dailyChanged"]){mode=m;priorPosts=posts;r=await remoteRun(daily,DAILY_SYNC_OP,io,true);ok(m+" retains uncertainty without replay",posts===priorPosts+1&&r.status==="REMOTE_EXECUTION_UNCERTAIN_STOP"&&r.result===null);active=true;}
+ mode="public";priorPosts=posts;ok("daily cannot invoke public deployment",await fails(()=>remoteRun(daily,DAILY_SYNC_OP,io,true))&&posts===priorPosts);
+ ok("daily rejects claimed scope completion and foreign operation",safeDailySyncResult(wrap({status:"UNIFIED_RUNTIME_STEP_RECORDED",overall:"COMPLETE",productionWritesAuthorized:false}))===null&&safeDailySyncResult(wrap(w4))===null);
+
  return out;
 }
 
@@ -4363,13 +4403,14 @@ if(require.main===module)(async()=>{
   const bytes=JSON.stringify(result,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_PRIVATE_READBACK");
   console.log(JSON.stringify({status:"W7_SOURCE_DEPLOYMENT_COMPONENT_SAVED_NOT_AUTHORIZED",requiredSourceCount:result.requiredSourceCount,gatePassed:false,releaseAuthorized:false}));return;
  }
- if(mode==="--plan-run"){
-  if(!scopePath||!outPath||extra.length!==4||!["--owner-confirms-private-executable","--owner-confirms-private-preactivation"].includes(extra[3]))throw Error("OBSERVER_REMOTE_PLAN_USAGE");
+ if(mode==="--plan-run"||mode==="--plan-daily-sync"){
+  const daily=mode==="--plan-daily-sync";
+  if(!scopePath||!outPath||extra.length!==4||!(daily?extra[3]==="--owner-confirms-daily-sync":["--owner-confirms-private-executable","--owner-confirms-private-preactivation"].includes(extra[3])))throw Error("OBSERVER_REMOTE_PLAN_USAGE");
   const [scriptId,deploymentId,version]=extra,{packageAt}=require("./upgrade_isolated.cjs"),candidate=packageAt(scopePath),dest=privatePath(outPath,false);
-  const body={schema:1,kind:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId,deploymentId,versionNumber:Number(version),codeSha256:candidate.codeSha256,fileSetSha256:candidate.fileSetSha256,allowed:extra[3]==="--owner-confirms-private-preactivation"?Object.keys(REMOTE_OPS):["STATUS","W4_STEP"]},scope=remoteScope({...body,seal:digest(C(body))});
-  await remotePreflight(scope,{current:()=>true,readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,fetch});
+  const body={schema:1,kind:daily?DAILY_SCOPE_KIND:"WORKSPACE_OWNER_EXECUTABLE_V1",ownerApproved:true,scriptId,deploymentId,versionNumber:Number(version),codeSha256:candidate.codeSha256,fileSetSha256:candidate.fileSetSha256,allowed:daily?[DAILY_SYNC_OP]:extra[3]==="--owner-confirms-private-preactivation"?Object.keys(REMOTE_OPS):["STATUS","W4_STEP"]},scope=remoteScope({...body,seal:digest(C(body))},daily);
+  await remotePreflight(scope,{current:()=>true,readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,fetch},daily);
   const bytes=JSON.stringify(scope,null,2)+"\n";fs.writeFileSync(dest,bytes,{mode:0o600,flag:"wx"});if(fs.readFileSync(dest,"utf8")!==bytes)throw Error("OBSERVER_REMOTE_RECEIPT");
-  console.log(JSON.stringify({status:"PRIVATE_EXECUTABLE_SCOPE_SAVED_NO_EXECUTION",releaseAuthorized:false}));return;
+  console.log(JSON.stringify({status:daily?"DAILY_SYNC_SCOPE_SAVED_NO_EXECUTION":"PRIVATE_EXECUTABLE_SCOPE_SAVED_NO_EXECUTION",releaseAuthorized:false}));return;
  }
  if(mode==="--run-predeployment"){
   if(!scopePath||!outPath||extra.length<2||extra.length>3||extra[1]!=="--owner-confirms-private-preactivation"||!["W4","READ","ALL"].includes(extra[0])||extra.length===3&&!/^[1-9]\d{0,2}$/.test(extra[2]))throw Error("OBSERVER_PREDEPLOYMENT_USAGE");
@@ -4387,16 +4428,18 @@ if(require.main===module)(async()=>{
   exclusiveRemoteFile(path.join(dest,"summary.json"),result);
   console.log(JSON.stringify(result));if(result.status!=="PREDEPLOYMENT_OPERATIONS_COMPLETE")process.exitCode=2;return;
  }
- if(mode==="--run"){
-  if(!scopePath||!outPath||extra.length!==1)throw Error("OBSERVER_REMOTE_USAGE");
+ if(mode==="--run"||mode==="--run-daily-sync"){
+  const daily=mode==="--run-daily-sync";
+  if(!scopePath||!outPath||extra.length!==1||daily&&extra[0]!=="--owner-confirms-daily-sync")throw Error("OBSERVER_REMOTE_USAGE");
   const p=privatePath(scopePath,true),dest=privatePath(outPath,false),raw=fs.readFileSync(p,"utf8"),scope=JSON.parse(raw);
   const current=()=>fs.readFileSync(p,"utf8")===raw;
   // Exclusive new receipt directory. Never reuse a previous attempt path.
-  remoteScope(scope);
-  const latch=extra[0]!=="STATUS"?createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.scriptId):null;
+  remoteScope(scope,daily);
+  const op=daily?DAILY_SYNC_OP:extra[0];
+  const latch=op!=="STATUS"?createRemoteInterlock(path.join(require("node:os").homedir(),".novel-v6-remote"),scope.scriptId):null;
   if(latch?.held())throw Error("OBSERVER_REMOTE_PREVIOUS_W4_PENDING");
   fs.mkdirSync(dest,{mode:0o700});const write=(name,x)=>exclusiveRemoteFile(path.join(dest,name),x);
-  const result=await remoteRun(scope,extra[0],{current,fetch,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,begin:x=>{latch?.begin(x);write("pending.json",x);},finish:x=>{write("result.json",x);latch?.finish(x);}});
+  const result=await remoteRun(scope,op,{current,fetch,now:()=>Date.now(),readToken:()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN,executionToken:()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,begin:x=>{latch?.begin(x);write("pending.json",x);},finish:x=>{write("result.json",x);latch?.finish(x);}},daily);
   console.log(JSON.stringify({status:result.status,result:result.result,releaseAuthorized:false}));if(!result.result)process.exitCode=2;return;
  }
  if(!["--collect","--collect-refresh"].includes(mode)||!scopePath||!outPath||extra.length)throw Error("OBSERVER_USAGE");
