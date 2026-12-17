@@ -6,13 +6,13 @@
 - 使用當前 main CURRENT 核定的精確候選包（`verify_candidate.cjs --package <new-dir>` 產出，含 SHA256SUMS）。
 - Google Apps Script API 已啟用且本機擁有者已有相應 `script.projects` OAuth 授權；工具不開啟 API、不索取/保存憑證、不把 token 寫入 GitHub 或聊天。由擁有者的本機授權環境提供 `GOOGLE_APPS_SCRIPT_ACCESS_TOKEN`。尚未確認實際授權或 API 存取可用。
 - 用既有 health / Apps Script 管理介面確認**沒有觸發器、在途執行或其他編輯者**；若隔離專案已有排程，沿現有 pause 流程並核對完成。工具不能從 projects API 讀出 Script Properties 或觸發器，也不能取得跨編輯者鎖。Google projects.updateContent 替換整個文件集合，沒有本工具能使用的 CAS，因此需要獨佔操作窗口。
-- 僅接受獨立且名為 Novel_Sync_V6_PRIVATE 的專案，現行三個有固定來源頭的 .gs 與 manifest；未知檔案、非 V6 或 OAuth/manifest 改動一律停。唯一允許的 manifest 差異是新增 executionApi.access=MYSELF（其他欄位、OAuth scopes 完全相同），由同一備份及明示 apply 流程處置；不會建立部署。既有手動 OwnerConsole.gs 是唯一可明確處置的附加檔：先用 --inspect 取得本機讀回的確切 SHA256，再於 --plan 明示該 SHA256 並備份完整五份來源；更新為四份正式候選（診斷已內建），回退精確恢復五份。未明示、內容改變或其他附加檔一律拒絕，不自動刪除。
+- 僅接受獨立且名為 Novel_Sync_V6_PRIVATE 的專案，現行三個有固定來源頭的 .gs 與 manifest；未知檔案、非 V6 或 OAuth/manifest 改動一律停。允許的 manifest 差異限新增 executionApi.access=MYSELF，以及已知舊三個 scope 到候選七個 scope 的精確轉換：增加 script.projects.readonly、script.deployments.readonly、script.processes、userinfo.email；其他欄位及 scope 保持。後者需作者明示同意並在 --plan、--apply 皆帶 --owner-confirms-v6-observer-scopes，禁止其他 scope 差異；不會建立部署或自動授權 OAuth。既有手動 OwnerConsole.gs 是唯一可明確處置的附加檔：先用 --inspect 取得本機讀回的確切 SHA256，再於 --plan 明示該 SHA256 並備份完整五份來源；更新為四份正式候選（診斷已內建），回退精確恢復五份。未明示、內容改變或其他附加檔一律拒絕，不自動刪除。
 
 ## 命令（不是現在要求作者操作）
 ```sh
 node tools/novel_sync_v6/upgrade_isolated.cjs --inspect <isolated-script-id>
-node tools/novel_sync_v6/upgrade_isolated.cjs --plan <isolated-script-id> <candidate-dir> <known-old-code-sha256> <new-private-backup-dir> [exact-old-owner-console-sha256]
-node tools/novel_sync_v6/upgrade_isolated.cjs --apply <candidate-dir> <private-backup-dir> --owner-confirms-paused-no-inflight-exclusive
+node tools/novel_sync_v6/upgrade_isolated.cjs --plan <isolated-script-id> <candidate-dir> <known-old-code-sha256> <new-private-backup-dir> [exact-old-owner-console-sha256] [--owner-confirms-v6-observer-scopes]
+node tools/novel_sync_v6/upgrade_isolated.cjs --apply <candidate-dir> <private-backup-dir> --owner-confirms-paused-no-inflight-exclusive [--owner-confirms-v6-observer-scopes]
 # 只在需要回退且再次核對停機時：
 node tools/novel_sync_v6/upgrade_isolated.cjs --rollback <candidate-dir> <private-backup-dir> --owner-confirms-paused-no-inflight-exclusive
 ```
@@ -21,7 +21,7 @@ node tools/novel_sync_v6/upgrade_isolated.cjs --rollback <candidate-dir> <privat
 
 Google 官方 API: https://developers.google.com/apps-script/api/reference/rest/v1/projects/updateContent ，https://developers.google.com/apps-script/api/reference/rest/v1/projects/getContent 。同一專案更新不是重裝，但真正的 OAuth、GAS 及回退結果仍需實測。
 ## 選用的私人遠端執行（程式已實作，尚未連線／部署）
-不必為此安裝中間版。正式候選包只新增 `executionApi.access=MYSELF`，不新增 OAuth scope、公開 Web App 或 trigger。經作者另外核准並在**同一既有 V6 專案**建立固定版本 API executable 後，才使用以下 owner-side client。官方要求呼叫端 OAuth client 與 Apps Script 共用標準 Google Cloud project（預設 project 不足），啟用 Apps Script API，執行 token 涵蓋腳本全部既有 scopes；無 service-account 替代。參考 https://developers.google.com/apps-script/api/how-tos/execute 、https://developers.google.com/apps-script/api/reference/rest/v1/scripts/run 。
+不必為此安裝中間版。正式候選包的 `executionApi.access=MYSELF` 僅部署者可用，不新增公開 Web App 或 trigger；舊三 scope 專案升級至七 scope 必須經作者核准，新增的四個 observer scopes 如上，不另加入 `script.projects` 寫入權限至 runtime manifest。經作者另外核准並在**同一既有 V6 專案**建立固定版本 API executable 後，才使用以下 owner-side client。官方要求呼叫端 OAuth client 與 Apps Script 共用標準 Google Cloud project（預設 project 不足），啟用 Apps Script API，執行 token 涵蓋腳本全部既有 scopes；無 service-account 替代。參考 https://developers.google.com/apps-script/api/how-tos/execute 、https://developers.google.com/apps-script/api/reference/rest/v1/scripts/run 。
 
 僅在本機安全的 owner 授權環境使用：
 - `NOVEL_V6_REMOTE_OBSERVER_TOKEN`：獨立唯讀 projects/deployments 權限。
