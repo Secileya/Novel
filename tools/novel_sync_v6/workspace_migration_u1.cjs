@@ -224,6 +224,7 @@ function referenceDisposition(source,l,context){
  if(l.status==="PINNED_OR_OTHER_REF")return {role,action:"FIXED_OR_OTHER_REF_KEEP"};
  if(frozen)return {role,action:l.status==="RESOLVED"?"FROZEN_KEEP":"HISTORICAL_COMPATIBILITY_REVIEW"};
  if(l.status==="RESOLVED")return {role,action:"CURRENT_TARGET_KEEP"};
+ if(l.status==="ORIGINAL_LINE_PIN_PROPOSED")return {role,action:"PINNED_ORIGINAL_LINE_PATCH_CANDIDATE"};
  if(l.status==="HISTORICAL_TARGET_PIN_PROPOSED")return {role,action:"PINNED_HISTORICAL_TARGET_PATCH_CANDIDATE"};
  if(l.status==="REWRITE_PROPOSED")return {role,action:role==="DERIVED_REGENERATE_REVIEW"?"REGENERATE_DERIVED_REVIEW":"EXACT_RELOCATION_PATCH_CANDIDATE"};
  if(l.status==="DIRECTORY_REVIEW")return {role,action:"DIRECTORY_MEMBERSHIP_REVIEW"};
@@ -292,6 +293,24 @@ function activeUnresolvedReason(source,l,tree,context,idx){
  if(/\.(?:md|txt|json|png|webp|svg|pdf|zip|html?|js|py|cjs|gs)$/i.test(base))return "EXPLICIT_FILE_TARGET_NOT_IN_PIN";
  return "UNRESOLVED_TARGET_SYNTAX_REVIEW";
 }
+// Exact line-addressed original references: the archive index describes fixed
+// ranges, not changing current text. Pin to the actually audited Git commit;
+// never guess a range, rename an original, or touch other creative sources.
+function originalLinePinRepair(ref,source,text,l,tree,context,readTarget){
+ const root="小說/家庭總檔/03_互動文案/99_絲蒂莉雅與薇絲莉雅早期文案回收_2026-08/";
+ if(source!==root+"00_原件及版本索引.md"||referenceSourceRole(source)!=="ACTIVE_NAVIGATION"||context.map.has(source)||!/^[a-f0-9]{40}$/.test(ref)||l.status!=="RESOLVED"||l.kind!=="inline"||text.slice(l.start,l.end)!==l.raw)return null;
+ const t=targetOf(source,l.raw),m=t.fragment?.match(/^#L([1-9]\d*)-L([1-9]\d*)$/),file=tree.get(t.target);
+ if(t.status!=="LOCAL"||t.style!=="relative"||!m||!file||file.mode!=="100644"||!t.target.startsWith(root)||t.target.slice(root.length).includes("/")||!t.target.endsWith(".txt"))return null;
+ const prior=text.slice(0,l.start),line=text.slice(prior.lastIndexOf("\n")+1,text.indexOf("\n",l.end)<0?text.length:text.indexOf("\n",l.end));
+ if(/^\s{4}|^\t/.test(line)||line.includes("\x60")||line.includes("<!--")||prior.lastIndexOf("<!--")>prior.lastIndexOf("-->"))return null;
+ const raw=readTarget(file);if(typeof raw!=="string")return null;
+ const lines=raw.split(/\r?\n/).length-(raw.endsWith("\n")?1:0),first=Number(m[1]),last=Number(m[2]);
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first>last||last>lines)return null;
+ const enc=t.target.split("/").map(p=>encodeURIComponent(p).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/");
+ let replacement="https://github.com/Secileya/Novel/blob/"+ref+"/"+enc+t.fragment;
+ if(l.raw.startsWith("<")&&l.raw.endsWith(">"))replacement="<"+replacement+">";
+ return {...l,status:"ORIGINAL_LINE_PIN_PROPOSED",replacement,originalLineTarget:{pin:ref,path:t.target,blob:file.sha,first,last,lines}};
+}
 function historicalReadRoute(ref,source,l,tree,context,anchorResult=null){
  const role=referenceSourceRole(source);
  if(!/^[a-f0-9]{40}$/.test(ref)||!frozenReferenceRole(role)||!tree.has(source)||!["REWRITE_PROPOSED","DIRECTORY_REVIEW"].includes(l.status))return null;
@@ -335,10 +354,10 @@ function programLiteralRole(path,ref,text){
 function auditPatch(path,text,q,tree,digest){
  // Raw archives and engineering receipts must retain exact bytes, even when their links age.
  const role=referenceSourceRole(path),frozen=frozenReferenceRole(role),edits=[],held=[];
- for(const l of q.links.filter(x=>["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED","HISTORICAL_TARGET_PIN_PROPOSED"].includes(x.status))){
+ for(const l of q.links.filter(x=>["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED","HISTORICAL_TARGET_PIN_PROPOSED","ORIGINAL_LINE_PIN_PROPOSED"].includes(x.status))){
   if(frozen||role==="DERIVED_REGENERATE_REVIEW"){held.push({start:l.start,target:l.target,reason:frozen?"IMMUTABLE_EVIDENCE_COMPATIBILITY_REQUIRED":"DERIVED_REGENERATION_REQUIRED"});continue;}
   if(text.slice(l.start,l.end)!==l.raw||typeof l.replacement!=="string"){held.push({start:l.start,target:l.target,reason:"SOURCE_SPAN_MISMATCH"});continue;}
-  edits.push({start:l.start,end:l.end,before:l.raw,after:l.replacement,reason:l.status,...(l.historicalTarget?{historicalTarget:l.historicalTarget}:{})});
+  edits.push({start:l.start,end:l.end,before:l.raw,after:l.replacement,reason:l.status,...(l.historicalTarget?{historicalTarget:l.historicalTarget}:{}),...(l.originalLineTarget?{originalLineTarget:l.originalLineTarget}:{})});
  }
  edits.sort((a,b)=>a.start-b.start);
  if(edits.some((e,i)=>i&&e.start<edits[i-1].end))return {path,sha:tree.get(path).sha,edits:[],held:[...held,{reason:"OVERLAPPING_SPANS"}],applyAllowed:false};
@@ -369,7 +388,7 @@ function main(){
  let historyEvidence=null;const ev=ACTIVE_HISTORICAL_REMOVAL,ancestor=spawnSync("git",["-C",repo,"merge-base","--is-ancestor",ev.commit,ref]);
  if(ancestor.status===0){if(git(["rev-parse",ev.commit+"^"]).toString().trim()!==ev.parent)throw Error("HISTORICAL_REMOVAL_PARENT_MISMATCH");historyEvidence={verified:true,pin:ev.parent,removalCommit:ev.commit,prefix:ev.prefix,before:indexTree(readTree(ev.parent)),after:indexTree(readTree(ev.commit))};}
  const context=auditContext(tree,plan),idx=referenceIndex(tree,context),docs=migrationDeltaTextRows(rows,previous,deltaOnly),skipped=[],audits=[],counts={},anchors=new Map,anchorQueue=[],missingCounts={},literalCounts={},patches=[],patchCounts={edits:0,held:0},literalAudit=[],roleCounts={},dispositionCounts={},anchorDispositionCounts={},literalDispositionCounts={},mixedIncoming=new Map,rootRepairCounts={proposed:0},historyRepairCounts={proposed:0},activeUnresolved=[],programLiteralReview=[],historyCandidates=[],increment=(o,k)=>{o[k]=(o[k]||0)+1;};
- let familyIndexPreview=null;
+ let familyIndexPreview=null;const originalLineTargets=new Map;
  function readTextBatch(batch,fn,skips){batch=batch.filter(r=>{if(r.size>16*1024*1024){skips.push({path:r.path,reason:"OVERSIZED_TEXT"});return false;}return true;});if(!batch.length)return;
   const buf=git(["cat-file","--batch"],batch.map(x=>x.sha).join("\n")+"\n",Math.max(1024*1024,batch.reduce((n,x)=>n+x.size+256,0)+4096));let pos=0;
   for(const r of batch){const end=buf.indexOf(10,pos);if(end<0||buf.subarray(pos,end).toString()!==r.sha+" blob "+r.size)throw Error("BLOB_READBACK_MISMATCH");const bytes=buf.subarray(end+1,end+1+r.size);pos=end+2+r.size;if(bytes.length!==r.size||buf[pos-1]!==10)throw Error("BLOB_TRUNCATED");
@@ -383,7 +402,8 @@ function main(){
    if(isDoc){q=auditDocument(r.path,s,tree,plan,context);anchors.set(r.path,anchorIndex(s));for(const l of q.links){counts[l.status]=(counts[l.status]||0)+1;
     if(l.status==="PREEXISTING_MISSING"){l.missingReview=missingReference(r.path,l,tree,context,idx);const k=l.missingReview.kind;missingCounts[k]=(missingCounts[k]||0)+1;}
     const repair=exactRootReferenceRepair(r.path,s,l,tree,context);if(repair){Object.assign(l,repair);rootRepairCounts.proposed++;}
-    else {const hist=historicalActiveRepair(r.path,s,l,tree,context,historyEvidence);if(hist){Object.assign(l,hist);historyRepairCounts.proposed++;}}
+    else {const hist=historicalActiveRepair(r.path,s,l,tree,context,historyEvidence);if(hist){Object.assign(l,hist);historyRepairCounts.proposed++;}
+    else {const pinned=originalLinePinRepair(ref,r.path,s,l,tree,context,file=>{if(!originalLineTargets.has(file.sha)){let body=null;readTextBatch([file],(_,x)=>{body=x;},[]);originalLineTargets.set(file.sha,body);}return originalLineTargets.get(file.sha);});if(pinned)Object.assign(l,pinned);}}
     const use=referenceDisposition(r.path,l,context);if(repair)use.action="EXACT_ROOT_REPAIR_CANDIDATE";l.disposition=use;increment(dispositionCounts,use.role+"|"+use.action);
     if(use.role==="ACTIVE_NAVIGATION"&&l.status==="PREEXISTING_MISSING")activeUnresolved.push({source:r.path,sourceBlob:r.sha,raw:l.raw,target:l.target,reason:activeUnresolvedReason(r.path,l,tree,context,idx),start:l.start,end:l.end,applyAllowed:false});
     if(frozenReferenceRole(use.role)&&["REWRITE_PROPOSED","DIRECTORY_REVIEW"].includes(l.status))historyCandidates.push({source:r.path,link:l});
@@ -399,7 +419,7 @@ function main(){
  for(let i=0;i<hydrate.length;i+=32)readTextBatch(hydrate.slice(i,i+32),(r,s)=>{anchors.set(r.path,anchorIndex(s));hydrated++;},hydrationSkipped);
  // Path mentions inside code, JSON, bare URLs and arbitrary prose require a separate audit.
  // No publication or source edit. Output may contain existing private-linked references: keep local/private.
- const anchorCounts={};for(const l of anchorQueue){l.result=checkAnchor(l,l.target,anchors,tree);anchorCounts[l.result]=(anchorCounts[l.result]||0)+1;increment(anchorDispositionCounts,(frozenReferenceRole(l.role)?"HISTORICAL":l.role==="ACTIVE_NAVIGATION"?"ACTIVE":"CONTEXT")+"|"+l.result);}
+ const anchorCounts={};for(const l of anchorQueue){l.result=l.status==="ORIGINAL_LINE_PIN_PROPOSED"?"ANCHOR_ORIGINAL_LINE_PIN_VERIFIED":checkAnchor(l,l.target,anchors,tree);anchorCounts[l.result]=(anchorCounts[l.result]||0)+1;increment(anchorDispositionCounts,(frozenReferenceRole(l.role)?"HISTORICAL":l.role==="ACTIVE_NAVIGATION"?"ACTIVE":"CONTEXT")+"|"+l.result);}
  const mixed=mixedReferenceCensus(tree,plan,mixedIncoming),mixedRoles={};for(const r of mixed)increment(mixedRoles,r.role);
  const activeReviewSummary={},programReviewSummary={},historySummary={},historicalNavigation=[];
  for(const x of activeUnresolved){const o=activeReviewSummary[x.source]||{};increment(o,x.reason);activeReviewSummary[x.source]=o;}
@@ -409,4 +429,4 @@ function main(){
  fs.writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx"});
  console.log(JSON.stringify({status:"DRY_RUN_ONLY",ref,oldRef,delta:plan.delta,files:rows.length,classes:plan.classes,moves:plan.moves.length,holds:plan.holds.length,collisions:plan.collisions.length,duplicates:plan.duplicateGroups.length,scan:{mode:report.scan.mode,textCandidates:docs.length,documentsAudited:audits.length,skipped:skipped.length,anchorTargetsHydrated:hydrated,anchorHydrationSkipped:hydrationSkipped.length,counts,unsupported:report.scan.unsupported,anchorChecksPending:report.scan.anchorChecksPending},review:{anchorCounts,missingCounts,literalCounts,patchCounts,roleCounts,dispositionCounts,anchorDispositionCounts,literalDispositionCounts,mixedRoles,rootRepairCounts,historyRepairCounts,activeReviewSummary,programReviewSummary,historySummary,familyIndexPreview:familyIndexPreview?{status:familyIndexPreview.status,pinnedEntries:familyIndexPreview.pinnedEntries,currentEntriesBefore:familyIndexPreview.currentEntriesBefore,expectedEntriesAfterPathMoves:familyIndexPreview.expectedEntriesAfterPathMoves,removed:familyIndexPreview.removed.length,added:familyIndexPreview.added,modified:familyIndexPreview.modified,outgoing:familyIndexPreview.outgoing.length,allOutgoingPinned:familyIndexPreview.outgoing.every(x=>x.sourceIndexPinned)}:null}}));
 }
-if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest,migrationDeltaTextRows,migrationAnchorTargets,mixedRole,referenceSourceRole,referenceDisposition,exactRootReferenceRepair,mixedReferenceCensus,activeUnresolvedReason,historicalReadRoute,programLiteralRole,historicalActiveRepair,familyIndexRegenerationPreview};if(require.main===module)main();}
+if(typeof module!=="undefined"){module.exports={classify,indexTree,planTree,workspacePath,targetOf,extractLinks,auditDocument,auditContext,referenceIndex,missingReference,anchorIndex,checkAnchor,literalReferences,auditPatch,reversibleManifest,migrationDeltaTextRows,migrationAnchorTargets,mixedRole,referenceSourceRole,referenceDisposition,exactRootReferenceRepair,mixedReferenceCensus,activeUnresolvedReason,historicalReadRoute,originalLinePinRepair,programLiteralRole,historicalActiveRepair,familyIndexRegenerationPreview};if(require.main===module)main();}

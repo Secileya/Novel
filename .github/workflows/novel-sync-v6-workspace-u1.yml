@@ -55,7 +55,7 @@ jobs:
           report = json.loads((tmp / "workspace-migration-current-private.json").read_text())
           rehearsal = json.loads((tmp / "workspace-migration-candidate.json").read_text())
           for a in report["review"]["anchors"]:
-              if a["role"] == "ACTIVE_NAVIGATION" and a["result"] not in ("ANCHOR_EXPLICIT_MATCH", "ANCHOR_LINE_RANGE"):
+              if a["role"] == "ACTIVE_NAVIGATION" and a["result"] not in ("ANCHOR_EXPLICIT_MATCH", "ANCHOR_LINE_RANGE", "ANCHOR_ORIGINAL_LINE_PIN_VERIFIED"):
                   # Only tracked repo paths and their anchor identifiers, never raw external URLs or document content.
                   print("ACTIVE_ANCHOR", json.dumps({k:a[k] for k in ("source","target","fragment","status","result")}, ensure_ascii=False))
           for a in report["scan"]["audits"]:
