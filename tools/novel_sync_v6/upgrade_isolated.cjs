@@ -74,25 +74,38 @@ function ownerExecutableOnly(before,candidate){
  if(a.executionApi!==undefined||a.webapp!==undefined||b.webapp!==undefined||JSON.stringify(canonical(b.executionApi))!==JSON.stringify({access:"MYSELF"}))return false;
  const {executionApi,...rest}=b;return JSON.stringify(canonical(a))===JSON.stringify(canonical(rest));
 }
-async function makePlan(api,id,candidate,expectedOld,expectedOwnerConsole=null){
+// The real 2026-12-13 paused install predates the independent owner
+// observer. Explicitly allow only the fixed three-to-seven scope upgrade;
+// do not accept arbitrary manifest changes or any new write authority.
+const LEGACY_SCOPES=['drive','script.external_request','script.scriptapp'].map(x=>'https://www.googleapis.com/auth/'+x);
+const OBSERVER_SCOPES=['script.projects.readonly','script.deployments.readonly','script.processes','userinfo.email'].map(x=>'https://www.googleapis.com/auth/'+x);
+function exactObserverManifestUpgrade(before,candidate){
+ const a=JSON.parse(before.files[0].source),b=JSON.parse(candidate.files[0].source),sc=x=>Array.isArray(x)&&new Set(x).size===x.length?JSON.stringify([...x].sort()):null;
+ if(sc(a.oauthScopes)!==sc(LEGACY_SCOPES)||sc(b.oauthScopes)!==sc([...LEGACY_SCOPES,...OBSERVER_SCOPES])||a.webapp!==undefined||b.webapp!==undefined||a.executionApi!==undefined&&JSON.stringify(canonical(a.executionApi))!==JSON.stringify({access:'MYSELF'})||JSON.stringify(canonical(b.executionApi))!==JSON.stringify({access:'MYSELF'}))return false;
+ const {oauthScopes:oldScopes,executionApi:oldApi,...oldRest}=a,{oauthScopes:newScopes,executionApi:newApi,...newRest}=b;
+ return JSON.stringify(canonical(oldRest))===JSON.stringify(canonical(newRest));
+}
+async function makePlan(api,id,candidate,expectedOld,expectedOwnerConsole=null,ownerObserverScopesApproved=false){
  check(typeof id==='string'&&/^[A-Za-z0-9_-]{12,160}$/.test(id)&&hex(expectedOld),'TARGET_INPUT');
  const before=await observe(api,id);
  check(before.codeSha256===expectedOld,'EXPECTED_OLD_SOURCE');
  check((expectedOwnerConsole===null||hex(expectedOwnerConsole))&&before.ownerConsoleSha256===expectedOwnerConsole,'OWNER_CONSOLE_EXACT_PIN_REQUIRED');
- check(ownerExecutableOnly(before,candidate),'MANIFEST_CHANGE_REQUIRES_REVIEW');
- const plan={schema:1,scriptId:id,title:TITLE,oldSource:before.source,oldCodeSha256:before.codeSha256,oldFileSetSha256:before.fileSetSha256,oldOwnerConsoleSha256:before.ownerConsoleSha256,newSource:candidate.source,newCodeSha256:candidate.codeSha256,newFileSetSha256:candidate.fileSetSha256,manifestSha256:before.manifestSha256,newManifestSha256:candidate.manifestSha256,productionAuthorized:false};
+ const observerScopeUpgrade=!ownerExecutableOnly(before,candidate);
+ check(!observerScopeUpgrade||ownerObserverScopesApproved===true&&exactObserverManifestUpgrade(before,candidate),'MANIFEST_CHANGE_REQUIRES_REVIEW');
+ const plan={schema:1,scriptId:id,title:TITLE,oldSource:before.source,oldCodeSha256:before.codeSha256,oldFileSetSha256:before.fileSetSha256,oldOwnerConsoleSha256:before.ownerConsoleSha256,newSource:candidate.source,newCodeSha256:candidate.codeSha256,newFileSetSha256:candidate.fileSetSha256,manifestSha256:before.manifestSha256,newManifestSha256:candidate.manifestSha256,...(observerScopeUpgrade?{observerScopeUpgrade:true}:{}),productionAuthorized:false};
  return {plan,backup:{scriptId:id,files:before.files}};
 }
 function bound(plan,backup,candidate){
  check(plan?.schema===1&&plan.title===TITLE&&plan.productionAuthorized===false&&backup?.scriptId===plan.scriptId,'PLAN_IDENTITY');
  const old=installedIdentity(backup.files);
  check(old.ownerConsoleSha256===(plan.oldOwnerConsoleSha256??null),'OWNER_CONSOLE_BACKUP_BINDING');
- check(old.source===plan.oldSource&&old.codeSha256===plan.oldCodeSha256&&old.fileSetSha256===plan.oldFileSetSha256&&candidate.source===plan.newSource&&candidate.codeSha256===plan.newCodeSha256&&candidate.fileSetSha256===plan.newFileSetSha256&&old.manifestSha256===plan.manifestSha256&&candidate.manifestSha256===(plan.newManifestSha256??plan.manifestSha256)&&ownerExecutableOnly(old,candidate),'PLAN_BINDING');
+ check(old.source===plan.oldSource&&old.codeSha256===plan.oldCodeSha256&&old.fileSetSha256===plan.oldFileSetSha256&&candidate.source===plan.newSource&&candidate.codeSha256===plan.newCodeSha256&&candidate.fileSetSha256===plan.newFileSetSha256&&old.manifestSha256===plan.manifestSha256&&candidate.manifestSha256===(plan.newManifestSha256??plan.manifestSha256)&&(plan.observerScopeUpgrade===true?exactObserverManifestUpgrade(old,candidate):plan.observerScopeUpgrade===undefined&&ownerExecutableOnly(old,candidate)),'PLAN_BINDING');
  return old;
 }
-async function replace(api,plan,backup,candidate,mode,exclusive){
+async function replace(api,plan,backup,candidate,mode,exclusive,ownerObserverScopesApproved=false){
  check(exclusive===true&&['apply','rollback'].includes(mode),'OWNER_EXCLUSIVE_WINDOW_REQUIRED');
  const old=bound(plan,backup,candidate),from=mode==='apply'?old:candidate,to=mode==='apply'?candidate:old;
+ check(mode==='rollback'||plan.observerScopeUpgrade!==true||ownerObserverScopesApproved===true,'OWNER_OBSERVER_SCOPE_APPROVAL_REQUIRED');
  const a=await observe(api,plan.scriptId);
  if(a.fileSetSha256===to.fileSetSha256)return {status:'ALREADY_AT_REQUESTED_SOURCE',writes:0,codeSha256:to.codeSha256};
  check(a.fileSetSha256===from.fileSetSha256,'REMOTE_ADVANCED');
@@ -172,6 +185,25 @@ async function selfTest(){
  assert('owner-only manifest update and exact old rollback', (await replace(api,apiPlan.plan,apiPlan.backup,apiOwner,'apply',true)).status==='UPDATED_READBACK_EXACT'&&(await replace(api,apiPlan.plan,apiPlan.backup,apiOwner,'rollback',true)).status==='UPDATED_READBACK_EXACT'&&current.fileSetSha256===old.fileSetSha256);
  const pub=identity(apiOwner.files.map(f=>f.name==='appsscript'?{...f,source:f.source.replace('MYSELF','ANYONE')}:f));
  assert('public executable manifest change denied',await fails(()=>makePlan(api,id,pub,old.codeSha256))&&puts===2);
+ // Fixture the live legacy three-scope manifest and the exact tested
+ // candidate observer scope set, including refusal of unapproved grants.
+ const withManifest=(i,m)=>identity(i.files.map(f=>f.name==='appsscript'?{...f,source:JSON.stringify(m)}:f));
+ const legacy=withManifest(old,{runtimeVersion:'V8',oauthScopes:LEGACY_SCOPES});
+ const observer=withManifest(next,{runtimeVersion:'V8',oauthScopes:[...LEGACY_SCOPES,...OBSERVER_SCOPES],executionApi:{access:'MYSELF'}});
+ current=legacy;puts=0;
+ assert('exact legacy observer upgrade still requires explicit approval',await fails(()=>makePlan(api,id,observer,legacy.codeSha256))&&puts===0);
+ const obsPlan=await makePlan(api,id,observer,legacy.codeSha256,null,true);
+ assert('fixed observed read scopes are bound in plan with no write',obsPlan.plan.observerScopeUpgrade===true&&obsPlan.plan.newManifestSha256===observer.manifestSha256&&puts===0);
+ assert('apply requires separate fixed observer approval',await fails(()=>replace(api,obsPlan.plan,obsPlan.backup,observer,'apply',true))&&puts===0);
+ assert('scope plan cannot be converted to ordinary plan',await fails(()=>replace(api,{...obsPlan.plan,observerScopeUpgrade:undefined},obsPlan.backup,observer,'apply',true,true))&&puts===0);
+ assert('authorized exact legacy observer transition and rollback', (await replace(api,obsPlan.plan,obsPlan.backup,observer,'apply',true,true)).status==='UPDATED_READBACK_EXACT'&&(await replace(api,obsPlan.plan,obsPlan.backup,observer,'rollback',true)).status==='UPDATED_READBACK_EXACT'&&current.fileSetSha256===legacy.fileSetSha256&&puts===2);
+ for(const m of [
+  {runtimeVersion:'V8',oauthScopes:[...LEGACY_SCOPES,...OBSERVER_SCOPES,'https://www.googleapis.com/auth/script.projects'],executionApi:{access:'MYSELF'}},
+  {runtimeVersion:'V8',oauthScopes:[...LEGACY_SCOPES,...OBSERVER_SCOPES.slice(1)],executionApi:{access:'MYSELF'}},
+  {runtimeVersion:'V8',oauthScopes:[...LEGACY_SCOPES,...OBSERVER_SCOPES,OBSERVER_SCOPES[0]],executionApi:{access:'MYSELF'}},
+  {runtimeVersion:'V8',oauthScopes:[...LEGACY_SCOPES,...OBSERVER_SCOPES],executionApi:{access:'ANYONE'}},
+  {runtimeVersion:'V8',timeZone:'changed',oauthScopes:[...LEGACY_SCOPES,...OBSERVER_SCOPES],executionApi:{access:'MYSELF'}}
+ ])assert('explicit observer flag cannot authorize other manifest changes',await fails(()=>makePlan(api,id,withManifest(next,m),legacy.codeSha256,null,true))&&puts===2);
  return ok;
 }
 module.exports={identity,installedIdentity,packageAt,makePlan,replace,selfTest,restFiles};
@@ -184,13 +216,15 @@ if(require.main===module)(async()=>{
   console.log(JSON.stringify({status:'PRIVATE_SOURCE_INSPECTED_NO_WRITE',codeSha256:x.codeSha256,fileSetSha256:x.fileSetSha256,ownerConsoleSha256:x.ownerConsoleSha256}));return;
  }
  if(mode==='--plan'){
-  check(args.length===4||args.length===5&&hex(args[4]),'USAGE_PLAN_SCRIPTID_PACKAGE_EXPECTED_OLD_SHA_NEW_BACKUP_DIR_OPTIONAL_OWNER_CONSOLE_SHA');
-  const [id,pkg,sha,dir,helper=null]=args,candidate=packageAt(pkg),api=transport(process.env.GOOGLE_APPS_SCRIPT_ACCESS_TOKEN);
-  const x=await makePlan(api,id,candidate,sha,helper);writePlan(dir,x);
+  const approval=args.at(-1)==='--owner-confirms-v6-observer-scopes',planArgs=approval?args.slice(0,-1):args;
+  check(planArgs.length===4||planArgs.length===5&&hex(planArgs[4]),'USAGE_PLAN_SCRIPTID_PACKAGE_EXPECTED_OLD_SHA_NEW_BACKUP_DIR_OPTIONAL_OWNER_CONSOLE_SHA');
+  const [id,pkg,sha,dir,helper=null]=planArgs,candidate=packageAt(pkg),api=transport(process.env.GOOGLE_APPS_SCRIPT_ACCESS_TOKEN);
+  const x=await makePlan(api,id,candidate,sha,helper,approval);writePlan(dir,x);
   console.log(JSON.stringify({status:'PRIVATE_UPGRADE_PLAN_WRITTEN_NO_CLOUD_WRITE',oldCodeSha256:x.plan.oldCodeSha256,newCodeSha256:x.plan.newCodeSha256}));return;
  }
- check(['--apply','--rollback'].includes(mode)&&args.length===3&&args[2]==='--owner-confirms-paused-no-inflight-exclusive','USAGE_APPLY_OR_ROLLBACK_PACKAGE_BACKUP_DIR_OWNER_CONFIRMATION');
+ const approval=args.length===4&&args[3]==='--owner-confirms-v6-observer-scopes';
+ check(['--apply','--rollback'].includes(mode)&&(args.length===3||approval)&&args[2]==='--owner-confirms-paused-no-inflight-exclusive','USAGE_APPLY_OR_ROLLBACK_PACKAGE_BACKUP_DIR_OWNER_CONFIRMATION');
  const [pkg,dir]=args,read=n=>JSON.parse(fs.readFileSync(path.join(dir,n),'utf8')),candidate=packageAt(pkg),api=transport(process.env.GOOGLE_APPS_SCRIPT_ACCESS_TOKEN);
- const result=await replace(api,read('plan.json'),read('backup.json'),candidate,mode.slice(2),true);
+ const result=await replace(api,read('plan.json'),read('backup.json'),candidate,mode.slice(2),true,approval);
  console.log(JSON.stringify(result));if(result.reviewRequired)process.exitCode=2;
 })().catch(e=>{console.error(/^(V6_UPGRADE_[A-Z0-9_]+)$/.test(e.message)?e.message:'V6_UPGRADE_REVIEW_REQUIRED');process.exitCode=1;});
