@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。"
+    "next": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。",
+    "activeStep": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。",
-    "next": "P1 整包：P1.1→P1.2→P1.3→P1.4→P1.5；按 main CURRENT 12/17 固定企劃全部執行及退出驗證，非完成第一子項即停。",
+    "activeStep": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
+    "next": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -13235,7 +13235,8 @@
         "Record source commit, test/run outcome, scope, remaining blockers and user decisions. Read back committed files and refs; CAS against current head, resolve concurrent updates without discarding author changes.",
         "If persistence fails, report exact failure and what was actually completed; do not invent successful handoff. No need for author to request documentation updates; no background work implied."
       ],
-      "stop": "When all user-facing and safety gates genuinely pass, stop adding purposeless features/tests; only maintenance when needed."
+      "stop": "When all user-facing and safety gates genuinely pass, stop adding purposeless features/tests; only maintenance when needed.",
+      "prioritySemantics": "W1–W7 priority list is formal outcome coverage, not serial implementation; use deliveryPlan.dependencyOrder A/B, C/D/E, F/G and main CURRENT top."
     },
     "deliveryClosure": {
       "date": "2026-12-16",
@@ -15493,7 +15494,7 @@
         "formalGatesPassed": 0
       },
       "completionRule": "P1–P7 are outcome/evidence categories, not mandatory serial work order. Preserve seven formal acceptance outcomes, user scope, privacy, versions, Canon, rollback and one final deployment. Reorder implementation using evidence; report concrete verified results and blockers, no fake PASS.",
-      "next": "B：接通正式/paused同一執行主幹及實際owner/provider，核對最新CI；重用已證native Docs API CAS與匯出格式修正，續驗RAW CAS或可逆保全路徑及排程成本；不重跑A，不以連接器局部驗證冒充W4。C/D/E按依賴並行。",
+      "next": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
       "activeWork": "B",
       "dependencyOrder": [
         "A",
@@ -15558,6 +15559,29 @@
         "formalW4Passed": false,
         "rawCasProven": false,
         "evidence": "本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。"
+      },
+      "latestRuntimeIntegration": {
+        "commit": "ee9be2d87928681297d2c9bf4734cb7fee8916fc",
+        "sourceBlobs": {
+          "workspace_dispatch_preview": "40d7dfab37c722ee47231d037cfd9d8d84fa7ee1",
+          "workspace_coordinator": "bc668b9e99075038eca6b30ab66992b1bf953f92"
+        },
+        "buildSha256": "2bd179a0ec669db2c25921af85e59b4507469f1d48686bbc14b83588043e19c4",
+        "modules": 70,
+        "targetedChecks": 476,
+        "persistentLocalChecks": 118,
+        "checksOverlap": true,
+        "previousCI": {
+          "run": 49931828960,
+          "status": "success"
+        },
+        "ci": {
+          "run": 49968591143,
+          "status": "in_progress"
+        },
+        "result": "Verified stale exact source representation requeues existing private row and admits fresh bytes; preserves unresolved transactions and no new source authority. Local simulated provider plus actual Git/disk, not cloud acceptance.",
+        "productionChanged": false,
+        "formalGatePassed": false
       }
     }
   }
