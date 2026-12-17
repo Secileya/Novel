@@ -15094,7 +15094,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "1b00e84ff185bf5c6502ed232e356386c954e708",
+      "planCurrentBlob": "ba4700555de5cbb87ad42aeae3591b7921e5b1a9",
       "currentPackage": "P1",
       "firstUnverifiedTask": "B",
       "status": "SUBSTRATE_SELECTED_LOCAL_PROOF_PASSED_PRODUCTION_INTEGRATION_OPEN",
@@ -15582,6 +15582,16 @@
         "result": "Stale private hold or failed admission requeues exactly the candidate through existing ordinary queue, preserving baseline and unresolved journal. Unverified first item can leave the actionable list so a verified second file can admit; transient error uses queue retry; changed RAW pair is reobserved then privately preserved without RAW original overwrite. Existing preview unknown review remains. RAW media CAS still unverified. Local simulated provider plus real Git/disk, not cloud acceptance.",
         "productionChanged": false,
         "formalGatePassed": false
+      },
+      "ownerDailyAcceptance": {
+        "date": "2026-12-17",
+        "requirements": [
+          "Rapid GitHub-to-Drive updates for approved ordinary settings/chapters",
+          "Both AIs locate and save through the same logical paths",
+          "User-requested immediate bidirectional incremental reconciliation through the same authorized core and checkpoint with actual readback",
+          "Drive-only changes never overwritten by stale Git; independent edits sync both ways; concurrent same-file changes preserve both"
+        ],
+        "status": "REQUIREMENTS_CONFIRMED_IMPLEMENTATION_AND_LIVE_ACCEPTANCE_PENDING"
       }
     }
   }
