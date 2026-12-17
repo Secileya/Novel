@@ -4563,7 +4563,7 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
  const sort=a=>a.slice().sort((x,y)=>x.from<y.from?-1:x.from>y.from?1:0);
  const manifest=moves.map(m=>({...m,mode:before.get(m.from).mode,rollback:{from:m.to,to:m.from,expectedOriginalBlob:m.sha,mode:before.get(m.from).mode},requiresTargetAbsent:true,immutableBytes:true}));
  if(moves.length!==plan.moves||!eq(sort(moves),sort(report.plan.moves))||!eq(sort(manifest),sort(report.manifest.moves)))return null;
- let edits=0,documents=0;const patched=new Set();
+ let edits=0,documents=0;const patched=new Set(),originalLineCounts=new Map();
  for(const p of report.review.patches){
   if(!p||!Array.isArray(p.edits))return null;if(!p.edits.length)continue;
   const r=before.get(p.path),prefix="小說/00_總索引與交接/Drive回補與圖像核驗/";
@@ -4573,7 +4573,29 @@ function v6WorkspaceW5ExactManifestProof(S,io,plan,operationSeal,report,publishe
   const original=io.decode(bytes);if(typeof original!=="string"||!eq(io.encode(original).map(x=>x&255),bytes.map(x=>x&255)))return null;
   let last=0;
   for(const e of p.edits){
-   if(!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<last||e.end<=e.start||e.end>original.length||typeof e.before!=="string"||typeof e.after!=="string"||original.slice(e.start,e.end)!==e.before||!["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED","HISTORICAL_TARGET_PIN_PROPOSED"].includes(e.reason))return null;last=e.end;
+   if(!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<last||e.end<=e.start||e.end>original.length||typeof e.before!=="string"||typeof e.after!=="string"||original.slice(e.start,e.end)!==e.before||!["REWRITE_PROPOSED","EXACT_ROOT_REPAIR_PROPOSED","HISTORICAL_TARGET_PIN_PROPOSED","ORIGINAL_LINE_PIN_PROPOSED"].includes(e.reason))return null;last=e.end;
+   // The planner may pin only the early-family original index's existing
+   // relative line links. Prove independently against the immutable baseline
+   // blob and exact original link span; never accept a caller's line count.
+   if(e.reason==="ORIGINAL_LINE_PIN_PROPOSED"){
+    const root="小說/家庭總檔/03_互動文案/99_絲蒂莉雅與薇絲莉雅早期文案回收_2026-08/",h=e.originalLineTarget;
+    if(p.path!==root+"00_原件及版本索引.md"||!h||!eq(Object.keys(h).sort(),["blob","first","last","lines","path","pin"])||h.pin!==plan.baselineHead||!pathOK(h.path)||!h.path.startsWith(root)||h.path.slice(root.length).includes("/")||!h.path.endsWith(".txt")||!G(h.blob)||!Number.isSafeInteger(h.first)||!Number.isSafeInteger(h.last)||!Number.isSafeInteger(h.lines)||h.first<1||h.last<h.first||h.lines<h.last||original.slice(e.start-2,e.start)!=="]("||original[e.end]!==")")return null;
+    const src=e.before,angle=src.startsWith("<")&&src.endsWith(">"),bare=angle?src.slice(1,-1):src,m=/^((?:\.\/)?[^\/#?]+)#L([1-9]\d*)-L([1-9]\d*)$/.exec(bare);
+    if(!m||/%2f|%5c|%00/i.test(m[1])||Number(m[2])!==h.first||Number(m[3])!==h.last)return null;
+    let name;try{name=decodeURIComponent(m[1].replace(/^\.\//,""));}catch(_){return null;}
+    if(root+name!==h.path)return null;
+    const prior=original.slice(0,e.start),lineEnd=original.indexOf("\n",e.end),line=original.slice(prior.lastIndexOf("\n")+1,lineEnd<0?original.length:lineEnd);
+    if(/^\s{4}|^\t/.test(line)||line.includes("\x60")||line.includes("<!--")||prior.lastIndexOf("<!--")>prior.lastIndexOf("-->")||!io.current())return null;
+    const target=before.get(h.path);if(!target||target.mode!=="100644"||target.sha!==h.blob||!eq(expected.get(h.path),target))return null;
+    if(!originalLineCounts.has(h.blob)){
+     const raw=io.readBlob(h.blob);if(!Array.isArray(raw)||raw.length!==target.size||io.gitBlob(raw)!==h.blob)return null;
+     const plain=io.decode(raw);if(typeof plain!=="string"||!eq(io.encode(plain).map(x=>x&255),raw.map(x=>x&255)))return null;
+     originalLineCounts.set(h.blob,plain.split(/\r?\n/).length-(plain.endsWith("\n")?1:0));
+    }
+    if(originalLineCounts.get(h.blob)!==h.lines)return null;
+    const url="https://github.com/Secileya/Novel/blob/"+h.pin+"/"+h.path.split("/").map(x=>encodeURIComponent(x).replace(/[!\x27()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase())).join("/")+"#L"+h.first+"-L"+h.last;
+    if(e.after!==(angle?"<"+url+">":url))return null;
+   }
    // Historical links are pinned to the exact approved report. The
    // independent local planner additionally verifies the removal ancestry.
    if(e.reason==="HISTORICAL_TARGET_PIN_PROPOSED"){

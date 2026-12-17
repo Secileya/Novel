@@ -15714,6 +15714,50 @@
           "productionChanged": false,
           "applyAllowed": false
         }
+      },
+      "latestNavigationVerification": {
+        "date": "2026-12-17",
+        "mainPin": "80428f174c951e4f57813bcc8ac3df896f9c200c",
+        "driveRootFolders": 24,
+        "gitRootFolders": 24,
+        "missing": 0,
+        "extra": 0,
+        "driveDirectChildrenFolders": 16,
+        "driveDirectChildrenFiles": 0,
+        "routeCommit": "0259be4bd0a3328975a3e61db92afeb2146c1593",
+        "routeReadbackVerified": true,
+        "privateGuideUpdated": false,
+        "privateGuideBlocker": "DOCS_READ_RATE_LIMITED_429",
+        "ownerRuntimeInvoked": false,
+        "productionCutover": false
+      },
+      "latestLinePinVerifierRepair": {
+        "failedRun": 50018731596,
+        "failedJob": 154189279665,
+        "rootCause": "ORIGINAL_LINE_PIN_PROPOSED unsupported by W5 independent proof",
+        "blobs": [
+          {
+            "path": "tools/novel_sync_v6/workspace_provider.js",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "f3d3ed72c6e0bbb30f2dbf188e134b7f24c67da8"
+          },
+          {
+            "path": "tools/novel_sync_v6/workspace_owner_observer.cjs",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "eb92af89baa44d73a0cc18e3b88db4b5991919a0"
+          },
+          {
+            "path": "tools/novel_sync_v6/workspace_migration_cas.cjs",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "b3fb3b2d88a0432bd0dca5cd33dee1f6bb43e751"
+          }
+        ],
+        "localSmallChecksObservedAtLeast": 100,
+        "ciPending": true,
+        "productionWrites": 0
       }
     }
   }

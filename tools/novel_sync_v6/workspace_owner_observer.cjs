@@ -2455,6 +2455,22 @@ function validateW5PublishedGitScope(scope){
  if(Object.keys(db).sort().join(",")!=="binding,bytes,folderId,grantSeal,kind,objectId,operationSeal,ownerApproved,schema,sha256,version,writerId"||d.schema!==1||d.kind!=="WORKSPACE_W5_PRIVATE_MANIFEST_V1"||d.ownerApproved!==true||![d.writerId,d.folderId,d.objectId].every(id)||d.folderId===d.objectId||![d.binding,d.grantSeal,d.sha256,ds].every(H)||digest(C(db))!==ds||d.operationSeal!==scope.operationSeal||d.sha256!==p.manifestSha256||typeof d.version!=="string"||!/^\d{1,40}$/.test(d.version)||!Number.isSafeInteger(d.bytes)||d.bytes<1||d.bytes>4*1024*1024)throw Error("OBSERVER_W5_GIT_MANIFEST_SCOPE");
  return {seal,p,d,ds};
 }
+// Both owner observations must fetch the immutable original text addressed
+// by a line-pin repair as well as the edited index blob. Deduplicate reads;
+// the shared exact proof still validates the URL, byte hash and line range.
+function w5ManifestPatchReadRows(report,rows,error){
+ const root="小說/家庭總檔/03_互動文案/99_絲蒂莉雅與薇絲莉雅早期文案回收_2026-08/",out=new Map();
+ function add(path,sha){const r=rows.get(path);if(!r||r.mode!=="100644"||r.sha!==sha||r.size>8*1024*1024)throw Error(error);out.set(r.sha,r);}
+ for(const q of report.review.patches){
+  if(!q.edits.length)continue;add(q.path,q.sha);
+  for(const e of q.edits){if(e?.reason!=="ORIGINAL_LINE_PIN_PROPOSED")continue;
+   const h=e.originalLineTarget;
+   if(q.path!==root+"00_原件及版本索引.md"||!h||h.pin!==report.ref||typeof h.path!=="string"||!h.path.startsWith(root)||h.path.slice(root.length).includes("/")||!h.path.endsWith(".txt")||!gitSha(h.blob))throw Error(error);
+   add(h.path,h.blob);
+  }
+ }
+ if(out.size>256)throw Error(error);return [...out.values()];
+}
 async function observeW5PublishedGit(scope,io){
  const {seal,p,d,ds}=validateW5PublishedGitScope(scope),start=io.now(),H=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x),G=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x);
  if(!Number.isSafeInteger(start)||start<0)throw Error("OBSERVER_W5_GIT_SCOPE");
@@ -2499,16 +2515,9 @@ async function observeW5PublishedGit(scope,io){
   if(w5ProofCore.tree(codec,rows)!==sha)throw Error("OBSERVER_W5_GIT_TREE_OID");
   trees.push(rows);
  }
- const patchRows=new Map();
- for(const q of report.review.patches){
-  if(!q.edits.length)continue;
-  const row=trees[0].get(q.path);
-  if(!row||row.sha!==q.sha||row.size>8*1024*1024)throw Error("OBSERVER_W5_GIT_PATCH_BLOB");
-  patchRows.set(row.sha,row);
- }
  // Immutable Git objects can be fetched concurrently. Bound concurrency
  // to four, preserve the same 120-second fence and exact blob verification.
- const requests=[...patchRows.values()];
+ const requests=w5ManifestPatchReadRows(report,trees[0],"OBSERVER_W5_GIT_PATCH_BLOB");
  for(let i=0;i<requests.length;i+=4){
   const batch=await Promise.all(requests.slice(i,i+4).map(async row=>{
    const x=await get("/git/blobs/"+row.sha);
@@ -2656,10 +2665,7 @@ async function observeW5Baseline(scope,io){
   rows.set(q.path,{mode:q.mode,sha:q.sha,size:q.size});
  }
  if(w5ProofCore.tree(codec,rows)!==p.originalTree)throw Error("OBSERVER_W5_BASELINE_TREE_OID");
- for(const q of report.review.patches){
-  if(!q.edits.length)continue;const r=rows.get(q.path);
-  if(!r||r.sha!==q.sha||r.size>8*1024*1024)throw Error("OBSERVER_W5_BASELINE_PATCH");
-  if(blobs.has(r.sha))continue;
+ for(const r of w5ManifestPatchReadRows(report,rows,"OBSERVER_W5_BASELINE_PATCH")){
   const x=await get("/git/blobs/"+r.sha);
   if(x?.sha!==r.sha||x.encoding!=="base64"||typeof x.content!=="string"||x.size!==r.size)throw Error("OBSERVER_W5_BASELINE_BLOB");
   const encoded=x.content.replace(/\s/g,""),bytes=Buffer.from(encoded,"base64");

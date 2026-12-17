@@ -351,6 +351,16 @@ async function testLocalMigrationCAS(repo,report){
   const bytes=b=>Array.from(b),codec={digest:D,digestBytes:b=>D(Buffer.from(b)),encode:t=>bytes(Buffer.from(t,"utf8")),decode:b=>Buffer.from(b).toString("utf8"),gitBlob:b=>crypto.createHash("sha1").update("blob "+b.length+"\0").update(Buffer.from(b)).digest("hex"),gitObject:(type,b)=>crypto.createHash("sha1").update(type+" "+b.length+"\0").update(Buffer.from(b)).digest("hex")};
   const exactProof=(published=false,r=compact,p=plan,k=key)=>{const where=published?remote:work;return exact(S,{...codec,current:()=>live,get:x=>get(x,where),readBlob:x=>bytes(git(where,["cat-file","blob",x]).stdout)},p,k,r,published);};
   ok("independent complete manifest proof before provider mutation",exactProof()?.manifestExactVerified===true);
+  // A line-pin edit must be independently checked even after an attacker
+  // recomputes the manifest digest and operation seal. Changing metadata
+  // alone leaves the candidate tree untouched, so the tree check is not enough.
+  const linePatch=compact.review.patches.find(q=>q.edits.some(e=>e.reason==="ORIGINAL_LINE_PIN_PROPOSED"));
+  if(linePatch){
+   for(const [field,corrupt] of Object.entries({pin:()=>'0'.repeat(40),blob:()=>'0'.repeat(40),path:h=>h.path+".txt",first:h=>h.first+1,last:h=>h.last+1,lines:h=>h.lines+1})){
+    const r=JSON.parse(JSON.stringify(compact)),e=r.review.patches.find(q=>q.path===linePatch.path).edits.find(e=>e.reason==="ORIGINAL_LINE_PIN_PROPOSED");e.originalLineTarget[field]=corrupt(e.originalLineTarget);
+    const p={...plan,manifestSha256:D(JSON.stringify(r))};ok("re-sealed forged original line "+field+" rejected",!exactProof(false,r,p,D(C(p)))&&remoteHead()===before);
+   }
+  }
   // Candidate bytes stay private: prepublication verifier may read only
   // immutable baseline objects, never the candidate commit or tree.
   const privateCommit=bytes(git(work,["cat-file","commit",candidate]).stdout);
@@ -750,14 +760,15 @@ async function testSmallMigrationCAS(){
  const git=(...args)=>{const r=spawnSync("git",["-C",repo,"-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-c","protocol.file.allow=always",...args],{env,encoding:"utf8",maxBuffer:1024*1024});if(r.status!==0||r.error)throw Error("SMALL_CAS_GIT_"+args[0]+": "+String(r.stderr||r.error).slice(0,200));return r.stdout.trim();};
  try{
   fs.mkdirSync(repo);git("init","-b","main");
-  for(const [p,t] of Object.entries({"小說/P/Drive原生來源封存/old.md":"# Archive\n<a id=\"exact\"></a>\noriginal fixture\n","小說/P/README.md":"# Fixture index\n[old](Drive原生來源封存/old.md#exact)\n[current](現行.md)\n","小說/P/現行.md":"# Current\nSynthetic text only.\n","小說/P/子資料/設定.md":"# Settings\nSynthetic settings.\n","README.md":"# Disposable test\n"})){
+  const originalRoot="小說/家庭總檔/03_互動文案/99_絲蒂莉雅與薇絲莉雅早期文案回收_2026-08/";
+  for(const [p,t] of Object.entries({"小說/P/Drive原生來源封存/old.md":"# Archive\n<a id=\"exact\"></a>\noriginal fixture\n","小說/P/README.md":"# Fixture index\n[old](Drive原生來源封存/old.md#exact)\n[current](現行.md)\n","小說/P/現行.md":"# Current\nSynthetic text only.\n","小說/P/子資料/設定.md":"# Settings\nSynthetic settings.\n","README.md":"# Disposable test\n",[originalRoot+"00_原件及版本索引.md"]:"# Fixture line index\n[range one](./原稿.txt#L1-L2)\n[range two](./原稿.txt#L2-L3)\n",[originalRoot+"原稿.txt"]:"Synthetic line one\nSynthetic line two\nSynthetic line three\n"})){
    const q=path.join(repo,p);fs.mkdirSync(path.dirname(q),{recursive:true});fs.writeFileSync(q,t);
   }
   git("add","--all");git("commit","-m","synthetic local CAS baseline");const pin=git("rev-parse","HEAD");
   const r=spawnSync(process.execPath,[path.join(__dirname,"workspace_migration_u1.cjs"),repo,pin,"-",reportFile],{env,encoding:"utf8",maxBuffer:4*1024*1024});
   if(r.status!==0||r.error)throw Error("SMALL_CAS_PLANNER: "+String(r.stderr||r.error).slice(0,500));
   const report=JSON.parse(fs.readFileSync(reportFile,"utf8"));
-  if(report.files!==5||report.plan.moves.length!==1||report.review.patchCounts.edits!==1||report.scan.skipped.length)throw Error("SMALL_CAS_FIXTURE_SHAPE");
+  if(report.files!==7||report.plan.moves.length!==1||report.review.patchCounts.edits!==3||report.review.patches.flatMap(q=>q.edits).filter(e=>e.reason==="ORIGINAL_LINE_PIN_PROPOSED").length!==2||report.scan.skipped.length)throw Error("SMALL_CAS_FIXTURE_SHAPE");
   const result=await testLocalMigrationCAS(repo,report);
   if(result.checks<132||result.asyncChecks<84||result.realProductionWrites!==0||result.originalTree!==result.rollbackTree||git("rev-parse","HEAD")!==pin||git("status","--porcelain"))throw Error("SMALL_CAS_INCOMPLETE");
   return {...result,status:"W5_SMALL_REAL_GIT_PHASE_AUTHOR_PASS_NOT_PRODUCTION",syntheticFixture:true,fullProductionTreeVerified:false};
