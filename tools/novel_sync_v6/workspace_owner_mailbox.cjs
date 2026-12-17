@@ -3,7 +3,8 @@
  * Opt-in, finite owner-side command bridge for the existing Google Drive
  * connector. Commands/replies are comments on one owner-private technical Doc,
  * never its body or a novel source. No server, public endpoint, new Apps Script
- * trigger, token transfer, arbitrary function, or production authorization.
+ * trigger, token transfer, arbitrary function, or new production authorization.
+ * Daily mode is separately owner-approved and invokes the activated engine only.
  */
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os"),crypto=require("node:crypto");
 const S=require("../novel_sync_v5/checkpoint_store.js"),{remoteScope,remotePreflight,remoteRun,createRemoteInterlock}=require("./workspace_owner_observer.cjs");
@@ -82,7 +83,8 @@ function createDriveMailbox(io,fileId){
  return {verify,comments,get,ready:content=>post(content),reply:(key,content)=>post(content,key)};
 }
 function sessionValid(s,scope){
- return !!s&&s.schema===1&&H(s.nonce)&&s.scopeSeal===scope.seal&&id(s.fileId)&&H(s.mailboxPin)&&Number.isSafeInteger(s.startedAt)&&Number.isSafeInteger(s.expiresAt)&&s.expiresAt>s.startedAt&&s.expiresAt-s.startedAt<=MAX_MS&&Number.isSafeInteger(s.maxCommands)&&s.maxCommands>=1&&s.maxCommands<=MAX_COMMANDS&&Array.isArray(s.allowed)&&s.allowed.length>=1&&s.allowed.every(x=>scope.allowed.includes(x)&&["STATUS","W4_STEP","READ_AUTHORIZE","READ_STEP"].includes(x))&&new Set(s.allowed).size===s.allowed.length;
+ const allowed=scope.kind==="WORKSPACE_OWNER_DAILY_EXECUTABLE_V1"?["SYNC_NOW"]:["STATUS","W4_STEP","READ_AUTHORIZE","READ_STEP"];
+ return !!s&&s.schema===1&&H(s.nonce)&&s.scopeSeal===scope.seal&&id(s.fileId)&&H(s.mailboxPin)&&Number.isSafeInteger(s.startedAt)&&Number.isSafeInteger(s.expiresAt)&&s.expiresAt>s.startedAt&&s.expiresAt-s.startedAt<=MAX_MS&&Number.isSafeInteger(s.maxCommands)&&s.maxCommands>=1&&s.maxCommands<=MAX_COMMANDS&&Array.isArray(s.allowed)&&s.allowed.length>=1&&s.allowed.every(x=>scope.allowed.includes(x)&&allowed.includes(x))&&new Set(s.allowed).size===s.allowed.length;
 }
 function command(c,s,now){
  if(!c||!id(c.id)||c.author?.me!==true||c.deleted===true||c.resolved===true||typeof c.content!=="string"||!c.content.startsWith(COMMAND)||c.content.length>512)return null;
@@ -94,9 +96,18 @@ function command(c,s,now){
 }
 // Never echo arbitrary provider strings or IDs into Drive comments.
 function publicReceipt(s,k,r){
- const x=r?.result,out={session:s.nonce,seq:k.seq,operation:k.operation,status:r?.status==="RESPONSE_RECORDED"?"RESPONSE_RECORDED":"REMOTE_EXECUTION_UNCERTAIN_STOP",releaseAuthorized:false,liveW4Passed:false};
+ const x=r?.result,out={session:s.nonce,seq:k.seq,operation:k.operation,status:r?.status==="RESPONSE_RECORDED"?"RESPONSE_RECORDED":"REMOTE_EXECUTION_UNCERTAIN_STOP",releaseAuthorized:false,...(k.operation==="SYNC_NOW"?{}:{liveW4Passed:false})};
  if(out.status==="RESPONSE_RECORDED"&&x){
   const word=v=>typeof v==="string"&&/^[A-Z][A-Z0-9_]{0,100}$/.test(v);
+  if(k.operation==="SYNC_NOW"){
+   if(!word(x.status)||!x.status.startsWith("UNIFIED_RUNTIME_")||x.overall!=="PARTIAL"||x.completeScopeVerified!==false||x.continuationMayBeRequired!==true)throw Error("MAILBOX_REMOTE_RESULT");
+   const count=v=>Number.isSafeInteger(v)&&v>=0;
+   out.result={status:x.status,overall:"PARTIAL",completeScopeVerified:false,continuationMayBeRequired:true};
+   if(word(x.childStatus))out.result.childStatus=x.childStatus;
+   for(const k of ["retryAt","durationMs","chargedMs"])if(count(x[k]))out.result[k]=x[k];
+   if(Array.isArray(x.stages))out.result.stages=x.stages.slice(0,7).map(r=>{if(!word(r.stage)||!word(r.status))throw Error("MAILBOX_REMOTE_RESULT");const row={stage:r.stage,status:r.status};for(const k of ["steps","admitted","promoted","preserved"])if(count(r[k]))row[k]=r[k];return row;});
+   return out;
+  }
   if(!word(x.status)||!x.status.startsWith("WORKSPACE_OWNER_")||x.liveW4Passed!==false||x.releaseAuthorized!==false)throw Error("MAILBOX_REMOTE_RESULT");
   out.result={status:x.status,releaseAuthorized:false,liveW4Passed:false};
   for(const k of ["installPhase","scenarioCursor","activeScenario","scenario","operation","detail","reason","providerStatus","stage","nextStage","childStatus"])if(word(x[k]))out.result[k]=x[k];
@@ -130,7 +141,7 @@ async function mailboxStep(s,scope,io,next){
  // W4 errors, cooldown and finished-review are not progress; keep STATUS
  // accessible via the independent client, rather than automatically doing more.
  const status=receipt.result.status,detail=[receipt.result.operation,receipt.result.detail,receipt.result.reason,receipt.result.providerStatus,receipt.result.childStatus].filter(Boolean).join(" ");
- const stop=k.operation!=="STATUS"&&(/REVIEW|BUSY|PAUSE_REQUIRED/.test(status)||/REVIEW|DEFERRED|COOLDOWN|RETRY|BLOCKED|UNCERTAIN|FAILED|NOT_READY|REQUIRED/.test(detail));
+ const stop=k.operation==="SYNC_NOW"?/REVIEW|required/i.test(status)||/REVIEW/.test(detail):k.operation!=="STATUS"&&(/REVIEW|BUSY|PAUSE_REQUIRED/.test(status)||/REVIEW|DEFERRED|COOLDOWN|RETRY|BLOCKED|UNCERTAIN|FAILED|NOT_READY|REQUIRED/.test(detail));
  return {status:stop?"MAILBOX_OWNER_REVIEW_REQUIRED":"MAILBOX_COMMAND_RECORDED",next:next+1,receipt};
 }
 async function selfTest(){
@@ -155,6 +166,15 @@ async function selfTest(){
  test("old mailbox scope does not accept new read command",(await step(1)).status==="MAILBOX_IDLE");
  const readResult=()=>({status:"RESPONSE_RECORDED",result:{status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,releaseAuthorized:false,operation:"WORKSPACE_COORDINATOR_STEP_RECORDED",childStatus:"WORKSPACE_PAIR_REVIEW_REQUIRED",stage:"PAIR",cycles:3,secret:"private-secret"}});
  const z=await mailboxStep(readSession,readScope,{...io,run:async()=>readResult()},1);test("approved read mailbox stops on child review and preserves bounded progress",z.status==="MAILBOX_OWNER_REVIEW_REQUIRED"&&z.receipt.result.stage==="PAIR"&&z.receipt.result.cycles===3&&!JSON.stringify(z).includes("private-secret"));
+ const dailyScope={kind:"WORKSPACE_OWNER_DAILY_EXECUTABLE_V1",seal:"daily",allowed:["SYNC_NOW"]},dailySession={...s,scopeSeal:"daily",allowed:dailyScope.allowed};
+ list=[msg(1,"SYNC_NOW")];test("old preactivation mailbox does not admit daily command",(await step(1)).status==="MAILBOX_IDLE");
+ const dailyResult={status:"RESPONSE_RECORDED",result:{status:"UNIFIED_RUNTIME_STEP_RECORDED",childStatus:"UNIFIED_SYNC_NOW_PROGRESS_RECORDED",overall:"PARTIAL",completeScopeVerified:false,continuationMayBeRequired:true,stages:[{stage:"AUTHOR",status:"AUTHOR_WORK_STEP_RECORDED",steps:2,secret:"private-secret"}],secret:"private-secret"}};
+ const dr=await mailboxStep(dailySession,dailyScope,{...io,run:async op=>{ok(op==="SYNC_NOW","DAILY_OP");return dailyResult;}},1);
+ test("daily exact command returns bounded progress, no private data or full-sync claim",dr.status==="MAILBOX_COMMAND_RECORDED"&&dr.receipt.result.completeScopeVerified===false&&dr.receipt.result.stages[0].steps===2&&!JSON.stringify(dr).includes("private-secret"));
+ list=[msg(1,"W4_STEP")];test("daily mailbox does not authorize W4",(await mailboxStep(dailySession,dailyScope,io,1)).status==="MAILBOX_IDLE");
+ list=[msg(1,"SYNC_NOW")];const busy=await mailboxStep(dailySession,dailyScope,{...io,run:async()=>({...dailyResult,result:{...dailyResult.result,status:"UNIFIED_RUNTIME_BUSY"}})},1);
+ test("busy response is explicit partial not automatic replay",busy.status==="MAILBOX_COMMAND_RECORDED"&&busy.receipt.result.status==="UNIFIED_RUNTIME_BUSY"&&busy.next===2);
+ let deny=false;try{publicReceipt(dailySession,{seq:1,operation:"SYNC_NOW"},{...dailyResult,result:{...dailyResult.result,completeScopeVerified:true}});}catch(_){deny=true;}test("claimed full verification rejected",deny);
  // Actual REST wrapper, complete privacy proof and exact comment endpoints.
  let mode="",posts=0,reads=0;
  const fake=async(url,opt)=>{
@@ -178,13 +198,13 @@ async function selfTest(){
  test("only ready comment and exact reply write",await d.ready(READY+"test")==="reply"&&await d.reply("comment1",RESULT+"test")==="reply"&&posts===2);
  return out;
 }
-async function serve(scopePath,fileId,outDir,minutes,count){
- const scopeFile=exactPrivateFile(scopePath,true),raw=fs.readFileSync(scopeFile,"utf8"),scope=remoteScope(JSON.parse(raw)),dest=exactPrivateFile(outDir,false);
+async function serve(scopePath,fileId,outDir,minutes,count,daily=false){
+ const scopeFile=exactPrivateFile(scopePath,true),raw=fs.readFileSync(scopeFile,"utf8"),scope=remoteScope(JSON.parse(raw),daily),dest=exactPrivateFile(outDir,false);
  ok(id(fileId)&&Number.isSafeInteger(minutes)&&minutes>=1&&minutes<=45&&Number.isSafeInteger(count)&&count>=1&&count<=MAX_COMMANDS,"OWNER_LIMIT");
  const token=()=>process.env.NOVEL_V6_REMOTE_EXECUTION_TOKEN,readToken=()=>process.env.NOVEL_V6_REMOTE_OBSERVER_TOKEN;
  const started=Date.now(),expiresAt=started+minutes*60000,current=()=>Date.now()<expiresAt&&fs.readFileSync(scopeFile,"utf8")===raw;
  const mailbox=createDriveMailbox({current,token,fetch},fileId);
- await remotePreflight(scope,{current,readToken,fetch});
+ await remotePreflight(scope,{current,readToken,fetch},daily);
  const pin=await mailbox.verify(),s={schema:1,nonce:crypto.randomBytes(32).toString("hex"),scopeSeal:scope.seal,fileId,mailboxPin:pin,startedAt:started,expiresAt,maxCommands:count,allowed:scope.allowed.slice()};
  ok(sessionValid(s,scope)&&current(),"SESSION");
  const home=ownerHome(),lock=path.join(home,"MAILBOX_"+hash(scope.scriptId)+".pending.json");
@@ -199,7 +219,7 @@ async function serve(scopePath,fileId,outDir,minutes,count){
   const run=async(op,seq)=>{
    const folder=path.join(dest,"command_"+seq),latch=op!=="STATUS"?createRemoteInterlock(home,scope.scriptId):null;
    ok(!latch?.held(),"PREVIOUS_W4_PENDING");fs.mkdirSync(folder,{mode:0o700});
-   return remoteRun(scope,op,{current,fetch,now:()=>Date.now(),readToken,executionToken:token,begin:x=>{latch?.begin(x);writeOnce(path.join(folder,"pending.json"),x);},finish:x=>{writeOnce(path.join(folder,"result.json"),x);latch?.finish(x);}});
+   return remoteRun(scope,op,{current,fetch,now:()=>Date.now(),readToken,executionToken:token,begin:x=>{latch?.begin(x);writeOnce(path.join(folder,"pending.json"),x);},finish:x=>{writeOnce(path.join(folder,"result.json"),x);latch?.finish(x);}},daily);
   };
   const io={mailbox,current,now:()=>Date.now(),run,claim:k=>writeOnce(path.join(dest,"claim_"+k.seq+".json"),k),record:(k,r)=>writeOnce(path.join(dest,"receipt_"+k.seq+".json"),r),ack:k=>writeOnce(path.join(dest,"ack_"+k.seq+".json"),{seq:k.seq,commentId:k.commentId})};
   while(current()&&next<=count){
@@ -219,6 +239,7 @@ module.exports={createDriveMailbox,sessionValid,command,publicReceipt,mailboxSte
 if(require.main===module)(async()=>{
  const [mode,...args]=process.argv.slice(2);
  if(mode==="--self-test"&&!args.length){console.log(JSON.stringify({status:"MAILBOX_MOCK_PASS_NOT_AUTHORIZED",checks:(await selfTest()).length}));return;}
- ok(mode==="--serve"&&args.length===6&&args[5]==="--owner-confirms-private-w4-comments","USAGE");
- if(!await serve(args[0],args[1],args[2],Number(args[3]),Number(args[4])))process.exitCode=2;
+ const daily=mode==="--serve-daily";
+ ok((daily||mode==="--serve")&&args.length===6&&args[5]===(daily?"--owner-confirms-private-daily-comments":"--owner-confirms-private-w4-comments"),"USAGE");
+ if(!await serve(args[0],args[1],args[2],Number(args[3]),Number(args[4]),daily))process.exitCode=2;
 })().catch(e=>{console.error(/^MAILBOX_[A-Z0-9_]+$/.test(e.message)?e.message:"MAILBOX_REVIEW_REQUIRED");process.exitCode=1;});
