@@ -5,6 +5,7 @@ on:
       - development/novel-sync-v6
     paths:
       - 'tools/novel_sync_v6/workspace_migration_u1.cjs'
+      - 'tools/novel_sync_v6/workspace_migration_u1_evidence.json'
       - 'tools/novel_sync_v6/test_workspace_migration_u1.cjs'
       - 'tools/novel_sync_v6/workspace_sync_core.js'
       - 'tools/novel_sync_v6/test_workspace_sync_core.cjs'
@@ -42,6 +43,7 @@ jobs:
       - name: Audit latest main complete reference roles and rehearse current migration
         run: |
           pin="$(git -C latest-main rev-parse HEAD)"
+          echo "Latest main audit pinned to $pin"
           node tools/novel_sync_v6/workspace_migration_u1.cjs latest-main "$pin" ec482fb3e7b24ed725bfaaebf8ba794f3539c87e "$RUNNER_TEMP/workspace-migration-current-private.json"
           node tools/novel_sync_v6/rehearse_workspace_migration.cjs latest-main "$RUNNER_TEMP/workspace-migration-current-private.json"
       - name: Remove local detailed report (only aggregate logs retained)
