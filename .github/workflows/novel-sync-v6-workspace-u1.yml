@@ -45,7 +45,62 @@ jobs:
           pin="$(git -C latest-main rev-parse HEAD)"
           echo "Latest main audit pinned to $pin"
           node tools/novel_sync_v6/workspace_migration_u1.cjs latest-main "$pin" ec482fb3e7b24ed725bfaaebf8ba794f3539c87e "$RUNNER_TEMP/workspace-migration-current-private.json"
-          node tools/novel_sync_v6/rehearse_workspace_migration.cjs latest-main "$RUNNER_TEMP/workspace-migration-current-private.json"
+          node tools/novel_sync_v6/rehearse_workspace_migration.cjs latest-main "$RUNNER_TEMP/workspace-migration-current-private.json" | tee "$RUNNER_TEMP/workspace-migration-candidate.json"
+      - name: Review active navigation exceptions and rehearse existing family generation
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, tempfile, sys, hashlib
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          repo = pathlib.Path("latest-main").resolve()
+          report = json.loads((tmp / "workspace-migration-current-private.json").read_text())
+          rehearsal = json.loads((tmp / "workspace-migration-candidate.json").read_text())
+          for a in report["review"]["anchors"]:
+              if a["role"] == "ACTIVE_NAVIGATION" and a["result"] not in ("ANCHOR_EXPLICIT_MATCH", "ANCHOR_LINE_RANGE"):
+                  # Only tracked repo paths and their anchor identifiers, never raw external URLs or document content.
+                  print("ACTIVE_ANCHOR", json.dumps({k:a[k] for k in ("source","target","fragment","status","result")}, ensure_ascii=False))
+          for a in report["scan"]["audits"]:
+              for l in a["links"]:
+                  if l.get("disposition",{}).get("role") == "ACTIVE_NAVIGATION" and l["status"] == "DIRECTORY_REVIEW":
+                      print("ACTIVE_DIRECTORY", json.dumps({"source":a["path"],"target":l["target"]}, ensure_ascii=False))
+          def git(root, *args, input=None):
+              return subprocess.check_output(["git","-C",str(root),"-c","core.hooksPath=/dev/null",*args], input=input)
+          pin = report["ref"]
+          candidate = rehearsal["candidateTree"]
+          original = git(repo, "rev-parse", "HEAD").decode().strip()
+          assert original == pin
+          commit = git(repo, "-c", "user.name=V6 local rehearsal", "-c", "user.email=v6-rehearsal@example.invalid", "commit-tree", candidate, "-p", pin, input=b"Local migration rehearsal; never publish\n").decode().strip()
+          with tempfile.TemporaryDirectory(prefix="novel-u1-family-") as temp:
+              work = pathlib.Path(temp) / "candidate"
+              git(repo, "worktree", "add", "--detach", str(work), commit)
+              try:
+                  sys.path.insert(0, str(work / "tools/google_drive_mirror"))
+                  import publish_family_generation as generation
+                  # Call its local-only prepare function, never its publish or refresh functions.
+                  generated = generation.prepare(work, commit)
+                  p = work / "tools/google_drive_mirror/family-source-index.json"
+                  data = json.loads(p.read_text(encoding="utf-8"))
+                  tree = git(work, "ls-tree","-r","-l","-z","HEAD","小說/家庭總檔").decode("utf-8")
+                  rows = []
+                  for record in tree.split("\0"):
+                      if not record: continue
+                      info, path = record.split("\t",1)
+                      mode, kind, blob, size = info.split()
+                      if path.lower().endswith((".md",".json",".mjs",".svg",".txt")):
+                          assert kind == "blob"
+                          rows.append({"path":path,"sha":blob,"size":int(size)})
+                  rows.sort(key=lambda e:e["path"])
+                  assert data["files"] == rows
+                  assert data["sourceTreeSha"] == git(work,"rev-parse","HEAD:小說/家庭總檔").decode().strip()
+                  assert git(work,"rev-parse",data["sourceCommit"]+":小說/家庭總檔").decode().strip() == data["sourceTreeSha"]
+                  outgoing = report["review"]["familyIndexPreview"]["outgoing"]
+                  assert all(x["path"] in data["removedFiles"] and git(work,"rev-parse","HEAD:"+x["destination"]).decode().strip() == x["blob"] for x in outgoing)
+                  assert generation.prepare(work, generated) == generated
+                  print("FAMILY_CANDIDATE_GENERATED",json.dumps({"migrationCandidate":candidate,"generatedTree":git(work,"rev-parse","HEAD^{tree}").decode().strip(),"localSourceCommit":data["sourceCommit"],"subtree":data["sourceTreeSha"],"files":len(rows),"removed":len(data["removedFiles"]),"outgoingPreserved":len(outgoing),"idempotent":True,"published":False}))
+              finally:
+                  git(repo, "worktree", "remove", "--force", str(work))
+          assert git(repo,"rev-parse","HEAD").decode().strip() == original
+          assert not git(repo,"status","--porcelain","--untracked-files=no")
+          PY
       - name: Remove local detailed report (only aggregate logs retained)
         if: always()
-        run: rm -f "$RUNNER_TEMP/workspace-migration-private.json" "$RUNNER_TEMP/workspace-migration-current-private.json"
+        run: rm -f "$RUNNER_TEMP/workspace-migration-private.json" "$RUNNER_TEMP/workspace-migration-current-private.json" "$RUNNER_TEMP/workspace-migration-candidate.json"
