@@ -15094,7 +15094,7 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "b9752d9a36cb1f398e39c5af2229f4eacde5b8a1",
+      "planCurrentBlob": "1b00e84ff185bf5c6502ed232e356386c954e708",
       "currentPackage": "P1",
       "firstUnverifiedTask": "B",
       "status": "SUBSTRATE_SELECTED_LOCAL_PROOF_PASSED_PRODUCTION_INTEGRATION_OPEN",
@@ -15561,25 +15561,25 @@
         "evidence": "本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。"
       },
       "latestRuntimeIntegration": {
-        "commit": "ee9be2d87928681297d2c9bf4734cb7fee8916fc",
+        "commit": "73c677903333bfbca2e165e4a9521885fb74ec3b",
         "sourceBlobs": {
-          "workspace_dispatch_preview": "40d7dfab37c722ee47231d037cfd9d8d84fa7ee1",
-          "workspace_coordinator": "bc668b9e99075038eca6b30ab66992b1bf953f92"
+          "workspace_dispatch_preview": "0096e1b1fde3b35f122d3ddd7fd12ef1b3268733",
+          "workspace_coordinator": "1f3ac3ee8a5b96c467b04f1b0386649492820824"
         },
-        "buildSha256": "2bd179a0ec669db2c25921af85e59b4507469f1d48686bbc14b83588043e19c4",
+        "buildSha256": "3830036663176c9a87d1c8b7acd978ee746c61c652d385adebcde083b7dd4284",
         "modules": 70,
-        "targetedChecks": 476,
+        "targetedChecks": 483,
         "persistentLocalChecks": 118,
         "checksOverlap": true,
         "previousCI": {
-          "run": 49931828960,
+          "run": 49968591143,
           "status": "success"
         },
         "ci": {
-          "run": 49968591143,
+          "run": 49970041751,
           "status": "in_progress"
         },
-        "result": "Verified stale exact source representation requeues existing private row and admits fresh bytes; preserves unresolved transactions and no new source authority. Local simulated provider plus actual Git/disk, not cloud acceptance.",
+        "result": "Stale private hold or failed admission requeues exactly the candidate through existing ordinary queue, preserving baseline and unresolved journal. Unverified first item can leave the actionable list so a verified second file can admit; transient error uses queue retry; changed RAW pair is reobserved then privately preserved without RAW original overwrite. Existing preview unknown review remains. RAW media CAS still unverified. Local simulated provider plus real Git/disk, not cloud acceptance.",
         "productionChanged": false,
         "formalGatePassed": false
       }
