@@ -9,11 +9,18 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜真實 owner 原地隔離升級已保存、四檔雲端讀回一致（現行停點；未正式同步）
+### 12/18｜真實 Google 授權及隔離初始化 13/16；已重現並修正 live blocker（現行停點）
+
+- 作者明示核准七項 scope，Google 真實 OAuth 身分核對與三項新增 Apps Script 查看權限已完成；既有 Drive/外部連線/自動執行授權保持，未增 `script.projects` 管理權。真實 `novelV6WorkspaceOwnerStatus` 回報 LAYOUT 0/16、0 triggers、runtime/schedule/publicWrites 全 false、14 scenarios 尚未開始。V3 未動，正式同步未啟用。
+- 真實 `novelV6WorkspaceOwnerW4Step` 兩次有界執行：第一輪 INSTALL_LAYOUT_PROGRESS、第二輪 INSTALL_REVIEW_REQUIRED。獨立唯讀 status 確認 LAYOUT 13/16、0 triggers、無 cooldown、三個 base/native/reading 仍0，W4 0/14。控制目錄 owner-only、精確預留第14物件 `NOVEL_V6_RUNTIME_JOBS.json` 已存在且 56 bytes SHA256 `4b5c38492092ddd3e77c728cb0239443a42b0695809665ccb9ecf5393813ab62` 與空 jobs 內容完全吻合、owner-only、正確父目錄；名稱搜尋漏掉 JSON，不可把搜尋空結果當檔不存在。受控 installer 診斷一次回報 PRIVATE_SETUP_REVIEW/UNKNOWN、4 drive/4 fetch/1 blob、非已觀察 quota、無 retryAt，仍13/16。
+- 根因：真實 My Drive adapter 對省略的可選欄位如 driveId 產生 undefined，installer 對整個 metadata 使用嚴格 checkpoint canonical，讀取有效 JSON 後丟出 unsupported checkpoint value。已在舊完整候選 + 真實形狀 mock 重現同樣 PRIVATE_SETUP_REVIEW/UNKNOWN、13/16；修補只在 metadata 比對邊界省略頂層 undefined，保持所有已定義欄位及 checkpoint 嚴格性。修補後同預留 ID 直接13→14，0 create、0 allocate，版本競爭時拒絕且保持13/16。70 模組本地組裝，39 installer checks（新14項）。[修補 fcb7b06](https://github.com/Secileya/Novel/commit/fcb7b061c85af25576de228de1dee2b358a2cb42) [CI 50177381776](https://github.com/Secileya/Novel/actions/runs/50177381776) 等待 runner；未套用修補至雲端，禁止手改 checkpoint 或重複建檔。
+- 下一動作：確認該 CI offline/family-chain 全部成功並下載、核對新固定候選，使用同一已授權且停用 V6 專案原地更新，保持目前 state/property 與原始保全；重新讀回四份來源，執行原有 installer/W4，從 13/16 繼續，不重新初始化。若又 REVIEW，停下診斷。同步未上線；正式主稿、V3、排程未動。
+
+### 12/18｜真實 owner 原地隔離升級已保存、四檔雲端讀回一致（已完成之歷史步驟；未正式同步）
 
 - [CI 50078764477](https://github.com/Secileya/Novel/actions/runs/50078764477) offline／family-chain 均成功；下載固定來源 `3b276cf9f6b714c8e20f5edcdabe2e6c214ebef1` artifact 17130890613，7 個 SHA256 全吻合、70 模組、5296 離線檢查；完整程式 SHA256 `72ebc8b1a311ddf925ab7ecfb1ceaeeb9d2a69b1d6b4cb06736706a2957c41d2`。候選非正式部署。
 - 既有 owner 的私人 Novel_Sync_V6_PRIVATE 已在真實 Apps Script 介面核對：無觸發器、無 deployment、初始化 LAYOUT 0/16、未啟用 runtime／公開寫入、無冷卻。沒有另建 V6、沒有修改 V3；24 作品的兩AI 私人 Drive 共用指南已修正與讀回核對（24 Drive 路徑、24 Git 首讀連結），正式工作區仍為未遷移骨架。
-- 作者核准同一現有私人專案的停用隔離更新，不含正式切換。實讀完整舊五份來源（含 OwnerConsole.gs、manifest）並保存到私人可還原備份，逐一驗證 SHA256；作者另行明示核准移除暫時 OwnerConsole.gs；已透過 Apps Script 編輯器移除該檔、保存四份新版來源至同一既有專案，重載後逐份完整讀回與 CI SHA256 完全一致；未開 trigger、未正式部署。舊三 scope 到七 scope 僅增加 projects/deployments 唯讀、processes、userinfo.email；明示 scope 過渡的 CLI helper [71d0ecc](https://github.com/Secileya/Novel/commit/71d0ecc6d09ea417cfd25cd02e2122eec2d722f3) 回歸35項，說明 [ee5fac4](https://github.com/Secileya/Novel/commit/ee5fac37dca5b497ac4efa2567a665b0d4a53ea0)。現行以 owner 編輯器直接操作避免額外 `script.projects` 管理全部腳本的 API grant。下一動作：已選定唯讀 `novelV6WorkspaceOwnerStatus` 並嘗試執行，Google 因新版 scope 要求重新身分驗證；待 owner 手機核准後核對實際 OAuth 權限及狀態，再逐步推進隔離 W4。禁止未完成四檔核驗就執行新版、擅自清除 property、在正式小說寫入或開排程。
+- 作者核准同一現有私人專案的停用隔離更新，不含正式切換。實讀完整舊五份來源（含 OwnerConsole.gs、manifest）並保存到私人可還原備份，逐一驗證 SHA256；作者另行明示核准移除暫時 OwnerConsole.gs；已透過 Apps Script 編輯器移除該檔、保存四份新版來源至同一既有專案，重載後逐份完整讀回與 CI SHA256 完全一致；未開 trigger、未正式部署。舊三 scope 到七 scope 僅增加 projects/deployments 唯讀、processes、userinfo.email；明示 scope 過渡的 CLI helper [71d0ecc](https://github.com/Secileya/Novel/commit/71d0ecc6d09ea417cfd25cd02e2122eec2d722f3) 回歸35項，說明 [ee5fac4](https://github.com/Secileya/Novel/commit/ee5fac37dca5b497ac4efa2567a665b0d4a53ea0)。現行以 owner 編輯器直接操作避免額外 `script.projects` 管理全部腳本的 API grant。其後作者 OAuth 核准、唯讀狀態與真實初始化進度以較上方 12/18 記錄為準。禁止未完成四檔核驗就執行新版、擅自清除 property、在正式小說寫入或開排程。
 
 ### 12/17 最新｜按需呼叫接線完成候選；下一步真實 owner 授權與雙端驗收
 
