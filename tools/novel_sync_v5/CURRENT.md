@@ -7,7 +7,7 @@
 
 ## 2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）
 
-**現行施工停點：B 與 GitHub 整治（原 C/P3.1）立即並行，先交付共同路由、日常雙向核心和按需入口，正式遷移依既有安全前置。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
+**現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
 ### 2026-12-17｜作者重申後的簡化施工方案（現行優先順序）
 
@@ -44,6 +44,9 @@
 
 
 ### 本輪實際成果（2026-12-17；非正式部署）
+
+- 12/17 U1 候選完整更新：dev `621da69791074c55123222868330d1693ad7f9ef`、[CI 50018014704](https://github.com/Secileya/Novel/actions/runs/50018014704) 成功；實際 main pin `2e0b7de97db6378c23d37b3a1c3acb5b9e7fde0f`，5,345文字檔/0 skipped、283原件搬移、9文件174引用（新增36個原稿行號精確固定連結，臨場原件行數/來源 SHA/版本再核對；歷史675 held保持），活躍目標 unresolved 為0、原稿行號未找到為0；其餘4個標題候選實際逐一核對3個來源標題存在，1個目錄鏈接為「家庭總檔所在資料夾」仍存在，保持不改，未做真實瀏覽器點擊驗證。候選 tree 054b591e0b847649d99539797d7bd213bb641ee9，回滾原 tree 54e176944e06935bd220abfaa63c354048d00d3f；現行原件未移。重用 main 家庭 publish_family_generation.prepare（不執行 publish），隔離 detached worktree實際生成分卷與索引，282 entries、4 removed全數原件SHA在archive、完全匹配候選 Git tree、再次執行 no-op。生成 tree 8ab0b19e9a31a51fb1a3fa491465fd89b5f43f8a 本地未發布，非正式 main 可引用版本。79 planner、27 core、20 rehearsal及實際生成回歸；未改V3/Drive。
+- 12/17 按需效率修復：`0647c6190ca9d509d1a45a49488d6656ae9087b2`（coordinator blob `0ace13333e91f81344e96f660a122cd44d07bdd8`）重現先前按需遇已知 stale queue 只能中止、等下一輪的缺口；同 claim、同額度執行一次既有 metadataBatch(USER或QUEUE)，完成後再 admission 一次，仍舊卡住/預算不足/撤權立即停止且禁止 author。先加入失敗測試再修復；70模組 SHA256 b6d478779118ecc3cd8e4e7c02d3874a609186e7e40c41566a8959a291d8b9c0，77 wheel、79 coordinator、115 acceptance 定向回歸、118既有real Git/disk fixture通過（非互斥測試集合）。CI 50018267593 待執行，未部署、未驗收雲端延遲/真正GPT呼叫。現有GitHub及Google Drive connector皆無Apps Script執行入口，目錄搜尋也未找到專門執行工具；下一步驗證owner登入的直接呼叫路線，避免建立不必要匿名webhook或第二writer。正式切換仍須原本安全及授權閘門。
 
 - 12/17 按需入口已接通開發分支既有引擎：`43852a050e2170ba564903dbb407ef9ae4a18eff`（runtime.gs / workspace_coordinator.js，70 模組產物 SHA256 4a3abbc465fa9bb92367ccff0c46649391b82b4062b78a8834abe09f89c9d41e；501 項定向離線核驗、118 項既有持久 Git/disk fixture，非可相加的獨立驗收）。`novelV6SyncNow()` 由實際 owner/activated/schedule/release gate 驗證，沿用統一 wheel claim、每日額度、候選現行性與同一 writer；依序發現、metadata、admission、author、promotion，有限批次或 cooldown 可續跑，明示尚未完整 scope readback。無另一 writer；未部署、未接通 GPT 遠端授權呼叫、未量測 real latency。
 - GitHub 清理：在 main `bdf9666b2d8c35bb3384d8b313e26a6b3c986166` 的完整實際 Git 樹通過 [U1 CI 50015192344](https://github.com/Secileya/Novel/actions/runs/50015192344)：5,345 文字檔、0跳過、283 搬移、8 文件/138 精確引用改寫、0 holds/碰撞，675 歷史固定引用保留；候選 tree 7298f62becafc6ed5d87b13cb41e9372c515a7d2，可逆還原 f728b8d390d8c53aadfcb6a00db853316e906769。仍須審查36個 active missing anchor、4個 active heading candidate、1個目錄成員，重新生成 family-source-index（286→282）；未搬正式來源、未改 V3/Drive。下一步完成精確導航/索引修正及按需真實授權與端到端驗收，不再重做已驗證搬移規劃。
