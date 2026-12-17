@@ -46,8 +46,8 @@ function v6WorkspaceQueueStatusSnapshot(S,io,statuses,keys=[]){
  const hints=store.rowHints(h);
  return hints?store.loadBucketsFromHeader(h,hints.flatMap((x,j)=>statuses.some(k=>x.counts[k]>0)?[j]:[]),keys):store.loadFromHeader(h);
 }
-// A verified newer representation can arrive while metadata and Git pins
-// are unchanged. Return only that exact row to the existing private queue;
+// Representation bytes or provider availability can change after planning.
+// Return only that exact row to the existing private observation queue;
 // never clear baselines, scope/identity latches or an unresolved transaction.
 // The old queue manifest and dispatch plans remain immutable history.
 function v6WorkspaceRequeueStaleAction(S,io,q,r,guard,now){
@@ -258,6 +258,27 @@ function testV6WorkspaceDispatchPreview(S){
  ok("unrelated catalog revision can admit only after live reobservation",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_RECORDED");
  f=fixture();f.scope();f.step();f.change=true;ok("admission requeues verified changed live bytes without author journal",runV6WorkspaceAuthorAdmission(S,f.io).status==="WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED"&&f.q.load().state.rows[staleKey].status==="QUEUED"&&!ar());
  ok("ordinary queue recovers stale admission and author intent uses new bytes",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.step().plans.MAIN_GIT_WRITE_CANDIDATE===1&&author().admitted===1&&ar().intent.drive.contentSha256===db([9]));
+ // Admission must not leave an unusable first plan permanently ahead of
+ // the other candidates. Queue review is private, not a write decision.
+ f=fixture();f.scope();f.step();
+ const second=fixture("小說/P/b.md"),secondKey=key("小說/P/b.md"),firstObserve=f.io.observe,secondObserve=second.io.observe;
+ const secondCandidate=JSON.parse(JSON.stringify(second.c.rows[secondKey]));secondCandidate.drive.id="doc2";
+ f.c.rows[secondKey]=secondCandidate;f.c.revision++;
+ f.io.observe=(c,r)=>r.path===secondCandidate.path?(()=>{const x=secondObserve(c,r);return {...x,d:{...x.d,id:"doc2"}};})():firstObserve(c,r);
+ runV6WorkspaceQueue(S,f.io);runV6WorkspaceQueue(S,f.io);
+ // The fixture's second file needs a common baseline to be actionable.
+ let secondQ=f.q.load();f.q.transactionKeys(secondQ.state.revision,[secondKey],x=>{x.rows[secondKey]={...x.rows[secondKey],baseline:{verified:true,driveId:"doc2",driveVersion:"1",path:secondCandidate.path,profile:secondCandidate.profile,contentSha256:db([1]),gitBlob:sha("d")},status:"QUEUED",nextAt:f.now};x.revision++;return x;});
+ runV6WorkspaceQueue(S,f.io);runV6WorkspaceDispatchPreview(S,f.io,4);
+ const goodObserve=f.io.observe;
+ const oldFirst=f.q.loadKeys([staleKey]).state.rows[staleKey];
+ // Force the first item to be earlier even if hash order differs.
+ const bothQ=f.q.load();f.q.transactionKeys(bothQ.state.revision,[secondKey],x=>{x.rows[secondKey].firstSeenAt=oldFirst.firstSeenAt+1;x.revision++;return x;});
+ f.io.observe=(c,r)=>{const x=goodObserve(c,r);return r.path===oldFirst.path?{...x,d:{...x.d,verified:false}}:x;};
+ ok("unverified admission requeues only the old first plan",author().requeued===true&&f.q.loadKeys([staleKey]).state.rows[staleKey].status==="QUEUED"&&!ar());
+ ok("ordinary queue reviews unverified bytes while retaining the baseline",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.q.loadKeys([staleKey]).state.rows[staleKey].status==="REVIEW"&&C(f.q.loadKeys([staleKey]).state.rows[staleKey].baseline)===C(oldFirst.baseline));
+ ok("second verified file can be admitted after first file loses verification",author().admitted===1&&S.build(f.io,ws).loadKeys([secondKey]).state.rows[secondKey].phase==="ADMITTED"&&!ar());
+ f=fixture();f.scope();f.step();f.io.observe=()=>{throw Error("provider unavailable");};f.io.classify=()=>({code:"TEMP_PROVIDER",retry:true});
+ ok("admission provider failure uses ordinary queue backoff",author().requeued===true&&runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.q.loadKeys([staleKey]).state.rows[staleKey].status==="RETRY"&&!ar());
  f=fixture();f.scope();f.step();author();const ci=ar().intent,cj=buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>true},f.c.binding,f.c.policyPin);
  const cw={verified:true,operationKey:ci.key,driveSha256:ci.drive.contentSha256,gitSha256:ci.git.contentSha256,receiptSha256:digest("versions"),nativeEvidenceSha256:digest("native")},pl={...plan,operationKey:ci.key,expectedDestination:ci.git};
  let currentObs={drive:ci.drive,git:ci.git},sends=0;
@@ -299,6 +320,14 @@ function testV6WorkspaceDispatchPreview(S){
  ok("idle private hold with 8192 history rows reads no author or queue shards",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===0&&historyReads.size===0);
  f.io.get=capGet;
  }
+ f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();snapshots.clear();attach(f);
+ const rawKey=key("小說/P/a.png"),rawBaseline=f.q.loadKeys([rawKey]).state.rows[rawKey].baseline;
+ f.change=true;
+ ok("stale RAW hold requeues rather than preserving old bytes or starving the next hold",runV6WorkspacePrivateHoldPreservation(S,f.io).requeued===true&&f.q.loadKeys([rawKey]).state.rows[rawKey].status==="QUEUED"&&!snapshots.size&&C(f.q.loadKeys([rawKey]).state.rows[rawKey].baseline)===C(rawBaseline));
+ ok("same queue observes new RAW conflict and then preserves exact two fresh representations",runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.q.loadKeys([rawKey]).state.rows[rawKey].status==="CONFLICT_REVIEW"&&f.step().plans.PRIVATE_CONFLICT_KEEP_BOTH===1&&runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2&&[...snapshots.values()].some(x=>C(x.bytes)===C([9])));
+ f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();snapshots.clear();attach(f);
+ const rawObserve=f.io.observe;f.io.observe=(...args)=>{const x=rawObserve(...args);return {...x,d:{...x.d,verified:false}};};
+ ok("unverified RAW hold returns to queue review without copying either version",runV6WorkspacePrivateHoldPreservation(S,f.io).requeued===true&&runV6WorkspaceQueue(S,f.io).status==="WORKSPACE_QUEUE_OBSERVED"&&f.q.loadKeys([rawKey]).state.rows[rawKey].status==="REVIEW"&&!snapshots.size);
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH");f.step();snapshots.clear();attach(f);
  ok("native conflict preserves both representations",runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2);
  const hold=Object.values(S.build(f.io,"v6_workspace_private_holds").load().state.rows)[0];
@@ -313,11 +342,11 @@ function testV6WorkspaceDispatchPreview(S){
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH","RESERVED");snapshots.clear();attach(f);f.step();
  ok("unresolved direct reservation permits dual private preservation without releasing hold",f.row().route==="LEGACY_ORIGINAL_CONFLICT_KEEP_BOTH"&&runV6WorkspacePrivateHoldPreservation(S,f.io).preserved===1&&snapshots.size===2&&Object.values(S.build(f.io,"v6_workspace_private_holds").load().state.rows)[0].legacyReservation.pin===digest("reservation"));
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH","LOGICAL");snapshots.clear();attach(f);f.step();f.change=true;
- ok("in-place conflict with changed source bytes does not preserve a mislabeled pair",runV6WorkspacePrivateHoldPreservation(S,f.io).held===1&&snapshots.size===0);
+ ok("in-place conflict with changed source bytes does not preserve a mislabeled pair",runV6WorkspacePrivateHoldPreservation(S,f.io).requeued===true&&snapshots.size===0);
  f=fixture("小說/P/a.md","DOC_MARKDOWN_V1","BOTH","LOGICAL");snapshots.clear();attach(f);f.step();f.approved=false;
  ok("revoked in-place private read grant prevents dual preservation",runV6WorkspacePrivateHoldPreservation(S,f.io).status==="WORKSPACE_PRIVATE_HOLD_SCOPE_REQUIRED"&&snapshots.size===0);
  f=fixture("小說/P/a.png","RAW_BYTES","G2D");f.step();attach(f);snapshots.clear();f.change=true;
- ok("changed hold bytes require refreshed observation",runV6WorkspacePrivateHoldPreservation(S,f.io).held===1&&!snapshots.size);
+ ok("changed hold bytes require refreshed observation",runV6WorkspacePrivateHoldPreservation(S,f.io).requeued===true&&!snapshots.size);
  f.approved=false;ok("revoked private read prevents preservation",runV6WorkspacePrivateHoldPreservation(S,f.io).status==="WORKSPACE_PRIVATE_HOLD_SCOPE_REQUIRED");
  f=fixture();f.scope();f.step();author();snapshots.clear();attach(f);
  const pi=ar().intent,pj=buildV6WorkspaceAuthorTransactionJournal(S,{...f.io,current:()=>true},f.c.binding,f.c.policyPin);
@@ -401,9 +430,16 @@ function runV6WorkspaceAuthorAdmission(S,io,limit=1){
    if(!intent||old?.intent.key===intent.key)continue;
    if(!guard())return out("WORKSPACE_AUTHOR_ADMISSION_PIN_CHANGED",{admitted,held});
    // Exact bytes are reread, not reconstructed from a previous hash.
-   const observed=v6WorkspaceQueueObservation(S,io,c,{...r,lastObservation:null},io.observe(c,r.candidate));
+   let observed;
+   try{observed=v6WorkspaceQueueObservation(S,io,c,{...r,lastObservation:null},io.observe(c,r.candidate));}
+   catch(e){if(e?.v5Deferred)return out("WORKSPACE_AUTHOR_ADMISSION_DEFERRED",{admitted,held});
+    const requeued=v6WorkspaceRequeueStaleAction(S,io,q,r,guard,io.now());
+    return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held,requeued});
+   }
    if(observed.status!==r.status||!observed.lastObservation||!eq(observed.lastObservation.drive,r.lastObservation.drive)||!eq(observed.lastObservation.git,r.lastObservation.git)||observed.lastObservation.action!==r.lastObservation.action||!guard()){
-    const requeued=!!observed.lastObservation&&v6WorkspaceRequeueStaleAction(S,io,q,r,guard,io.now());
+    // Only revoke this private candidate, never promote an unverified
+    // observation. Queue owns provider retry and terminal review.
+    const requeued=v6WorkspaceRequeueStaleAction(S,io,q,r,guard,io.now());
     return out("WORKSPACE_AUTHOR_ADMISSION_REOBSERVE_REQUIRED",{admitted,held,requeued});
    }
    const row={phase:"ADMITTED",intent,productionWritesAuthorized:false,publicationAuthorized:false};
@@ -795,8 +831,15 @@ function runV6WorkspacePrivateHoldPreservation(S,io,limit=1){
    if(old?.status==="PRIVATE_REPRESENTATIONS_PRESERVED")continue;
    scanned++;
    if(!guard())return out("WORKSPACE_PRIVATE_HOLD_PIN_CHANGED",{preserved,held});
-   try{if(!unknown){obs=io.observe(c,r.candidate);n=v6WorkspaceQueueObservation(S,io,c,r,obs);}}catch(e){if(e?.v5Deferred)return out("WORKSPACE_PRIVATE_HOLD_DEFERRED",{preserved,held});held++;continue;}
-   if(!unknown&&n.status!==r.status||!n.lastObservation||!eq(n.lastObservation.drive,o.drive)||!eq(n.lastObservation.git,o.git)||n.lastObservation.action!==o.action||!guard()){held++;continue;}
+   try{if(!unknown){obs=io.observe(c,r.candidate);n=v6WorkspaceQueueObservation(S,io,c,{...r,lastObservation:null},obs);}}catch(e){
+    if(e?.v5Deferred)return out("WORKSPACE_PRIVATE_HOLD_DEFERRED",{preserved,held});
+    if(!unknown&&v6WorkspaceRequeueStaleAction(S,io,q,r,guard,io.now()))return out("WORKSPACE_PRIVATE_HOLD_REOBSERVE_REQUIRED",{preserved,held,requeued:true});
+    held++;continue;
+   }
+   if((!unknown&&n.status!==r.status)||!n.lastObservation||!eq(n.lastObservation.drive,o.drive)||!eq(n.lastObservation.git,o.git)||n.lastObservation.action!==o.action||!guard()){
+    if(!unknown&&v6WorkspaceRequeueStaleAction(S,io,q,r,guard,io.now()))return out("WORKSPACE_PRIVATE_HOLD_REOBSERVE_REQUIRED",{preserved,held,requeued:true});
+    held++;continue;
+   }
    if(!st){store.transaction(null,()=>({schema:1,scope:W,binding:c.binding,backingPin,revision:0,rows:{},receipts:{}}));st=store.loadHeader();}
    function get(k){return store.loadKeys([k]).state.receipts[k]||null;}
    function put(k,prior,next){

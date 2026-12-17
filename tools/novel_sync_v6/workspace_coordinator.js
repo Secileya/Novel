@@ -956,7 +956,9 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer){
  function dispatchPreview(withNotice=true){return novelV6WorkspaceQueueContext_((S,io)=>{
   const preview=measure("PREVIEW",()=>runV6WorkspaceDispatchPreview(S,io,1));
   if(!["WORKSPACE_DISPATCH_PREVIEW_RECORDED","WORKSPACE_DISPATCH_PREVIEW_IDLE"].includes(preview.status))return preview;
-  const authorPromotion=measure("PROMOTION",()=>runV6WorkspaceAuthorPromotion(S,io,1)),privateHold=measure("PRIVATE_HOLD",()=>runV6WorkspacePrivateHoldPreservation(S,io,1)),authorAdmission=measure("ADMIT",()=>runV6WorkspaceAuthorAdmission(S,io,1));
+  const authorPromotion=measure("PROMOTION",()=>runV6WorkspaceAuthorPromotion(S,io,1)),privateHold=measure("PRIVATE_HOLD",()=>runV6WorkspacePrivateHoldPreservation(S,io,1));
+  if(privateHold.requeued===true)return {...preview,status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED",requeued:true,authorPromotion,privateHold};
+  const authorAdmission=measure("ADMIT",()=>runV6WorkspaceAuthorAdmission(S,io,1));
   if(authorAdmission.requeued===true)return {...preview,status:"WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED",requeued:true,authorPromotion,privateHold,authorAdmission};
   let notice={status:"WORKSPACE_NOTICE_NOT_SCHEDULED"};if(withNotice)try{notice=measure("NOTICE",()=>io.recordNotice(v6WorkspaceNoticeCounts(S,io,io.catalog())));}catch(e){notice={status:"WORKSPACE_NOTICE_REVIEW"};}
   return {...preview,authorPromotion,privateHold,authorAdmission,notice};
