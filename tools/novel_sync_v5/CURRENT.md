@@ -1,5 +1,5 @@
 # Novel Sync V6｜現行總目標與唯一工程交接
-更新：2026-12-17。作者已確認架構級重構。工程規則，非小說 Canon。
+更新：2026-12-18。作者已確認架構級重構。工程規則，非小說 Canon。
 
 > 永久入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。本檔保留歷史路徑 novel_sync_v5，不表示回到 V5。**舊 S3 與 S1–S4/B01–B12 施工順序已被新目標取代，禁止繼續舊待辦。** 新 AI 不必依賴聊天記憶或要求作者重述需求。舊48模組、2356測試和74必需發布檔只是基線，不是必須維持的架構。
 
@@ -8,6 +8,12 @@
 ## 2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
+
+### 12/18｜真實 owner 原地隔離升級前置（現行停點；未正式同步）
+
+- [CI 50078764477](https://github.com/Secileya/Novel/actions/runs/50078764477) offline／family-chain 均成功；下載固定來源 `3b276cf9f6b714c8e20f5edcdabe2e6c214ebef1` artifact 17130890613，7 個 SHA256 全吻合、70 模組、5296 離線檢查；完整程式 SHA256 `72ebc8b1a311ddf925ab7ecfb1ceaeeb9d2a69b1d6b4cb06736706a2957c41d2`。候選非正式部署。
+- 既有 owner 的私人 Novel_Sync_V6_PRIVATE 已在真實 Apps Script 介面核對：無觸發器、無 deployment、初始化 LAYOUT 0/16、未啟用 runtime／公開寫入、無冷卻。沒有另建 V6、沒有修改 V3；24 作品的兩AI 私人 Drive 共用指南已修正與讀回核對（24 Drive 路徑、24 Git 首讀連結），正式工作區仍為未遷移骨架。
+- 作者核准同一現有私人專案的停用隔離更新，不含正式切換。實讀完整舊五份來源（含 OwnerConsole.gs、manifest）並保存到私人可還原備份，逐一驗證 SHA256；新四份程式/manifest 在編輯器貼入後逐位元比對均吻合，尚未完成雲端儲存與最後讀回。舊三 scope 到七 scope 僅增加 projects/deployments 唯讀、processes、userinfo.email；明示 scope 過渡的 CLI helper [71d0ecc](https://github.com/Secileya/Novel/commit/71d0ecc6d09ea417cfd25cd02e2122eec2d722f3) 回歸35項，說明 [ee5fac4](https://github.com/Secileya/Novel/commit/ee5fac37dca5b497ac4efa2567a665b0d4a53ea0)。現行以 owner 編輯器直接操作避免額外 `script.projects` 管理全部腳本的 API grant。下一動作：單獨取得移除已備份暫時 OwnerConsole 的核准，完成四份源碼保存／重載逐份讀回，唯讀 owner Status 後再逐步推進隔離 W4。禁止未完成四檔核驗就執行新版、擅自清除 property、在正式小說寫入或開排程。
 
 ### 12/17 最新｜按需呼叫接線完成候選；下一步真實 owner 授權與雙端驗收
 
