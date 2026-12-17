@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。"
+    "next": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
+    "activeStep": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
-    "next": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
+    "activeStep": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
+    "next": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -15094,10 +15094,10 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "ba4700555de5cbb87ad42aeae3591b7921e5b1a9",
-      "currentPackage": "P1",
-      "firstUnverifiedTask": "B",
-      "status": "SUBSTRATE_SELECTED_LOCAL_PROOF_PASSED_PRODUCTION_INTEGRATION_OPEN",
+      "planCurrentBlob": "9bd25aa74d410d3bd63bea8c62c17ef13c4c23b6",
+      "currentPackage": "P1 + P3.1 (parallel; packages remain acceptance categories)",
+      "firstUnverifiedTask": "B + C/P3.1",
+      "status": "SIMPLIFIED_DAILY_SYNC_AND_GITHUB_CLEANUP_IN_PROGRESS",
       "packages": [
         {
           "id": "P1",
@@ -15349,13 +15349,40 @@
         {
           "id": "P3",
           "title": "完整可逆遷移、舊資料保全與兩端整治（C3/C5/C6，W3/W5）",
-          "status": "QUEUED",
+          "status": "IN_PROGRESS_NOT_CLOSED",
           "tasks": [
             {
               "id": "P3.1",
               "title": "重用已驗證全庫分類/候選277搬移及138引用改動，重新釘最新main及可存取Drive，僅重算差分、活動引用/導航與重複角色；核對根目錄來源/原件血緣、未知/排除/未同步來源，不重跑已證全庫、不以歷史缺鏈數清零為目標。 遷移清冊核對實際全文、附件、原生文件、歷史、引用與新工作區缺失內容，含舊閱讀庫、根目錄及其他創作來源；目錄存在不算內容已搬。",
               "status": "NOT_VERIFIED_COMPLETE",
-              "evidence": []
+              "evidence": [
+                {
+                  "kind": "LATEST_TREE_ONLY_DRY_RUN",
+                  "mainCommit": "03ad4e592e215ec5e1546afe6049d5d7733f5185",
+                  "novelTree": "80ff5d62cae1e99bd3490b4b17632128efb70469",
+                  "files": 5670,
+                  "folders": 494,
+                  "bytes": 511143213,
+                  "classes": {
+                    "CREATIVE_OR_REVIEW": 5188,
+                    "SOURCE_ARCHIVE": 130,
+                    "MIXED_REVIEW": 66,
+                    "SYNC_EVIDENCE": 153,
+                    "RULE_OR_NAVIGATION": 87,
+                    "HISTORY_REVIEW": 10,
+                    "DERIVED_KEEP_READABLE": 36
+                  },
+                  "proposedMoves": 283,
+                  "holds": 0,
+                  "collisions": 0,
+                  "duplicateGroups": 185,
+                  "duplicatePaths": 370,
+                  "scope": "Complete recursive 小说 Git tree; archive root absent in root tree; tree-only existing planner, exact latest reference rewrites not yet recomputed",
+                  "manifest": "workspace_migration_u1_evidence.json#latestOwnerReplanTreePreview",
+                  "applied": false,
+                  "sourceWrites": 0
+                }
+              ]
             },
             {
               "id": "P3.2",
@@ -15494,18 +15521,20 @@
         "formalGatesPassed": 0
       },
       "completionRule": "P1–P7 are outcome/evidence categories, not mandatory serial work order. Preserve seven formal acceptance outcomes, user scope, privacy, versions, Canon, rollback and one final deployment. Reorder implementation using evidence; report concrete verified results and blockers, no fake PASS.",
-      "next": "B：完成正式/paused共用同步主幹的持久雙向實測，直接攻真實 owner/provider、Docs/RAW CAS或可逆保全、排程成本及衍生閱讀銜接；重用已證實功能，不重跑A或擴建平行驗證器。C/D/E依依賴並行，P1–P7為需求與驗收範圍，非固定施工順序。",
-      "activeWork": "B",
+      "next": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
+      "activeWork": "B_AND_GITHUB_CLEANUP",
       "dependencyOrder": [
-        "A",
-        "B",
+        "A_SELECTION_COMPLETED",
         [
-          "C",
-          "D",
-          "E"
+          "B_DAILY_SYNC_AND_ON_DEMAND",
+          "C_GITHUB_CLEANUP_CANDIDATE"
         ],
-        "F",
-        "G"
+        [
+          "D_OTHER_FORMATS",
+          "E_READING_AND_REMAINING_MIGRATION_PREPARATION"
+        ],
+        "F_CONTROLLED_MIGRATION_AND_LIVE_VERIFICATION",
+        "G_FINAL_RELEASE"
       ],
       "packageSemantics": "Historical task details retained as product acceptance requirements; no fixed implementation sequence or mandatory historical control architecture.",
       "selectionEvidence": {
@@ -15592,6 +15621,31 @@
           "Drive-only changes never overwritten by stale Git; independent edits sync both ways; concurrent same-file changes preserve both"
         ],
         "status": "REQUIREMENTS_CONFIRMED_IMPLEMENTATION_AND_LIVE_ACCEPTANCE_PENDING"
+      },
+      "latestGitCleanupPreview": {
+        "mainCommit": "03ad4e592e215ec5e1546afe6049d5d7733f5185",
+        "novelTree": "80ff5d62cae1e99bd3490b4b17632128efb70469",
+        "files": 5670,
+        "folders": 494,
+        "bytes": 511143213,
+        "classes": {
+          "CREATIVE_OR_REVIEW": 5188,
+          "SOURCE_ARCHIVE": 130,
+          "MIXED_REVIEW": 66,
+          "SYNC_EVIDENCE": 153,
+          "RULE_OR_NAVIGATION": 87,
+          "HISTORY_REVIEW": 10,
+          "DERIVED_KEEP_READABLE": 36
+        },
+        "proposedMoves": 283,
+        "holds": 0,
+        "collisions": 0,
+        "duplicateGroups": 185,
+        "duplicatePaths": 370,
+        "scope": "Complete recursive 小说 Git tree; archive root absent in root tree; tree-only existing planner, exact latest reference rewrites not yet recomputed",
+        "manifest": "workspace_migration_u1_evidence.json#latestOwnerReplanTreePreview",
+        "applied": false,
+        "sourceWrites": 0
       }
     }
   }

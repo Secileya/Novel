@@ -6,6 +6,9 @@
 
 ## 核心方向
 
+**現行簡化施工停點：** B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。 詳見 [CURRENT 簡化施工方案](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)。已刷新最新 GitHub 小说樹 5,670 檔 / 494 資料夾、185 相同內容群、283 可規劃搬移（130來源封存、153技術證據；零規劃碰撞）；精確清單在既有 migration evidence 的 `latestOwnerReplanTreePreview`。這是唯讀候選，不是最新引用完整掃描或正式整理。保留活躍小說/閱讀與歷史原件；未改正式資料或 V3。
+
+
 **作者 12/17 再確認優先交付：** GPT 更新設定後 Drive 儘快同步；兩端 AI 清楚知道讀寫真實位置；一句「雙方同步一下」可以立即啟動同一核心的按需雙向增量同步並讀回；Drive 新稿絕不被舊 Git／鏡像覆蓋。同檔雙改保留兩版，不同檔雙改正常雙向同步。以 [CURRENT 的四項日常交付標準](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md) 為準，優先接通真實使用入口，而非增加工程層級。此次僅釐清要求，未宣稱按需入口已上線。
 
 以既已建立的 Novel_小說工作區/小說/ 與 GitHub 小說/ 為同一個邏輯可寫資料樹。正常創作直接對應路徑，不再經過 auto02_ 私人保全命名空間、逐檔人工路由或大量技術副本。真正未知或未授權來源才進私人例外流程。鏡像成為可安全雙向編輯的工作區，而非迫使 Gemini 把新稿放到根目錄。保留一個清楚的使用者入口，物理原件/歷史/衍生/技術狀態由程式隔離。GitHub 本身也要全庫整治，並修復引用；禁止把混亂原樣鏡像。
@@ -28,13 +31,13 @@
 - 真實 RAW 私人測試（非正式資料）：原測試 BIN 同ID 30bytes → 29bytes → 30bytes，完整 raw API bytes readback 及原 SHA256 70fb48d311cbb9df370b17df1e1a2791d7721c5abcfe0966345ceef0756805f3 復原一致。Drive 實列三個 revision（keepForever=false）；舊二進位 revision 讀取因 connector 無支援 MIME 失敗、update_file 沒有 If-Match/CAS/keepForever 參數。確認同ID可逆更新的能力，但不能保證競爭安全或持久歷史；不放開 RAW 正式覆寫，繼續以現有 RAW_REVERSE_HOLD/雙版本私有保全路徑，正式實用可逆路線需保證不覆蓋競爭編輯。
 - 接續重點：B 隔離最小持久與完整 author wheel 本地往返已增加實證；應直攻公開 paused/正式入口、真實 owner/provider 及新作品/索引接合，不再擴大量孤立安全測試；不降低獨立正式 gate 或改V3/正式小說/排程。C/D/E依原依賴可做。P1/W4尚未結案。
 
-本次同步 CURRENT blob: `ba4700555de5cbb87ad42aeae3591b7921e5b1a9`。
+本次同步 CURRENT blob: `9bd25aa74d410d3bd63bea8c62c17ef13c4c23b6`。
 
 本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。
 
 B：接通正式/paused同一執行主幹及實際owner/provider，核對最新CI；重用已證native Docs API CAS與匯出格式修正，續驗RAW CAS或可逆保全路徑及排程成本；不重跑A，不以連接器局部驗證冒充W4。C/D/E按依賴並行。
 
-main CURRENT blob: `ba4700555de5cbb87ad42aeae3591b7921e5b1a9`
+main CURRENT blob: `9bd25aa74d410d3bd63bea8c62c17ef13c4c23b6`
 
 ## 現行控制台（獨立審查修訂，唯一有效停點）
 
