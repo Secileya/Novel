@@ -3203,7 +3203,7 @@
     "date": "2026-12-16",
     "strategy": "UNIFIED_WORKSPACE_REBASE: one logical writable creative tree, full-repository cleanup, direct relative paths, existing V6 foundation selectively reused/replaced. Canonical goals in main CURRENT; no parallel V7, no legacy S3 continuation.",
     "focus": "C1/C8 practical known-writer retirement candidate; eliminate hypothetical multi-account recurring RPC; actual C2–C7 delivery",
-    "next": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。"
+    "next": "B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。"
   },
   "overview": {
     "date": "2026-12-14",
@@ -3352,7 +3352,7 @@
         "liveComplete": false
       }
     },
-    "activeStep": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
+    "activeStep": "B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
     "orderedSteps": [
       {
         "id": "U1",
@@ -8116,8 +8116,8 @@
       },
       "deployed": false
     },
-    "activeStep": "B + GitHub 整治（原 C/P3.1）並行：283搬移與138引用已在最新完整Git樹可逆演練；接續36+4錨點、1目錄成員與家庭索引修正。按需入口已接現有統一引擎、尚待真實授權與雲端延遲驗收；V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
-    "next": "B + GitHub 整治（原 C/P3.1）並行：283搬移與138引用已在最新完整Git樹可逆演練；接續36+4錨點、1目錄成員與家庭索引修正。按需入口已接現有統一引擎、尚待真實授權與雲端延遲驗收；V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
+    "activeStep": "B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
+    "next": "B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
     "implementationStarted": true,
     "productionChanged": false,
     "u1": {
@@ -15094,9 +15094,9 @@
       "date": "2026-12-17",
       "authority": "main:tools/novel_sync_v5/CURRENT.md#2026-12-17｜完整交付行動企劃（獨立審查修訂，最高優先）",
       "planInitialBlob": "97c6d30e3c9dd121a26e76864481c1aa6a8c71e3",
-      "planCurrentBlob": "b794fedc24ad49ccb20d34ab7d73dc1eb46ac8c2",
+      "planCurrentBlob": "773008d5d31de6d2ff2808e68112c647b10aed0e",
       "currentPackage": "P1 + P3.1 (parallel; packages remain acceptance categories)",
-      "firstUnverifiedTask": "B + C/P3.1",
+      "firstUnverifiedTask": "B live provider / owner invocation and daily end-to-end; C/P3.1 candidate refresh and safe migration only after cutover authorization",
       "status": "SIMPLIFIED_DAILY_SYNC_AND_GITHUB_CLEANUP_IN_PROGRESS",
       "packages": [
         {
@@ -15521,7 +15521,7 @@
         "formalGatesPassed": 0
       },
       "completionRule": "P1–P7 are outcome/evidence categories, not mandatory serial work order. Preserve seven formal acceptance outcomes, user scope, privacy, versions, Canon, rollback and one final deployment. Reorder implementation using evidence; report concrete verified results and blockers, no fake PASS.",
-      "next": "B + GitHub 整治（原 C/P3.1）並行：優先乾淨目錄、同一讀寫路由、普通文件快速增量及按需雙向入口；最新283搬移候選已 tree-only 重算，接續引用/導航與可逆候選演練；真實 owner/provider 與延遲、V3安全切換、其餘格式/閱讀/全庫驗收保持。A選型不重做、不新增writer、P1–P7為需求及驗收範圍。",
+      "next": "B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。",
       "activeWork": "B_AND_GITHUB_CLEANUP",
       "dependencyOrder": [
         "A_SELECTION_COMPLETED",
@@ -15590,21 +15590,25 @@
         "evidence": "本輪（2026-12-17）：CI 49868135127、49872398348 的 offline/family-chain 均 success。使用既有私人驗收資料夾兩份純測試 Docs 實測 requiredRevisionId：過期修訂 HTTP 400 且原文不變，最新修訂同ID更新。實際 text/plain 匯出為 UTF-8 BOM+CRLF（空白為3 bytes），舊規劃器與初始化皆阻塞。修改 workspace_provider.js、workspace_fixture.js、workspace_bootstrap.js、workspace_acceptance.js；保留精確原始 bytes 比對，僅規劃層轉換 API 索引，拒絕混雜或改變 envelope，固定已知初始 fixture digest。使用修改後真實規劃器經連接器寫入並讀回77/77 bytes（中文+Emoji），空白3→30 bytes精確一致。同一ID均保留。五組本地定向回歸228/228（含BOM十二階段），新提交31796942，CI 49922531295 待結果；非正式GAS端到端或W4通過。RAW同ID CAS：Google Drive MCP upload_file_revision 的etag為可研究路徑，現行連接器/GAS尚未證可用，保持noCAS hold並核對安全替代。未動V3、正式資料、排程或權限。"
       },
       "latestRuntimeIntegration": {
-        "commit": "43852a050e2170ba564903dbb407ef9ae4a18eff",
+        "commit": "0647c6190ca9d509d1a45a49488d6656ae9087b2",
         "sourceBlobs": {
-          "runtime.gs": "4e9ea042a61c4aaea30d1427ad2139866cbebe5d",
-          "workspace_coordinator.js": "08e381e84137e2c1aeafb252de0597903e256a26"
+          "workspace_coordinator.js": "0ace13333e91f81344e96f660a122cd44d07bdd8"
         },
-        "buildSha256": "4a3abbc465fa9bb92367ccff0c46649391b82b4062b78a8834abe09f89c9d41e",
+        "previousManualCommit": "43852a050e2170ba564903dbb407ef9ae4a18eff",
+        "buildSha256": "b6d478779118ecc3cd8e4e7c02d3874a609186e7e40c41566a8959a291d8b9c0",
         "modules": 70,
-        "targetedChecks": 501,
+        "targetedChecks": {
+          "wheel": 77,
+          "coordinator": 79,
+          "acceptance": 115
+        },
         "persistentLocalChecks": 118,
         "checksOverlap": true,
-        "priorCI": {
-          "run": 49970041751,
-          "status": "success"
+        "ci": {
+          "run": 50018267593,
+          "status": "pending_at_observation"
         },
-        "result": "Owner-only activated on-demand call through existing wheel; bounded discovery, metadata, admission, author, promotion; shared lease/allowance/cooldown; explicit incomplete scope and continuation; no new writer. GitHub path verified. GPT remote authorized invocation and live latency unverified.",
+        "result": "Known stale admission in same on-demand lease invokes existing bounded metadata(USER/QUEUE) recovery once then retries once; remains stale, revoked, or over budget stops before author. No second writer and no added publication/authorization. Local tests, not GAS deployment.",
         "productionChanged": false,
         "formalGatePassed": false
       },
@@ -15671,6 +15675,44 @@
           },
           "sourceWrites": 0,
           "applied": false
+        },
+        "navigationAndFamilyRehearsal": {
+          "commit": "621da69791074c55123222868330d1693ad7f9ef",
+          "workflowRun": 50018014704,
+          "workflowJob": 154183974365,
+          "conclusion": "success",
+          "mainPin": "2e0b7de97db6378c23d37b3a1c3acb5b9e7fde0f",
+          "files": 5704,
+          "documentsAudited": 5345,
+          "skipped": 0,
+          "moves": 283,
+          "editedDocuments": 9,
+          "referenceEdits": 174,
+          "originalLinePins": 36,
+          "activeMissingAnchors": 0,
+          "activeMissingTargets": 0,
+          "headingCandidates": 4,
+          "headingSourceReview": "3 exact heading texts located by source read; browser rendering not independently tested",
+          "directoryReview": "Explicit parent-directory navigation to retained family folder, leave unchanged",
+          "historicalHeld": 675,
+          "originalTree": "54e176944e06935bd220abfaa63c354048d00d3f",
+          "candidateTree": "054b591e0b847649d99539797d7bd213bb641ee9",
+          "rollbackTree": "54e176944e06935bd220abfaa63c354048d00d3f",
+          "familyGeneration": {
+            "workflow": "existing publish_family_generation.prepare only; isolated local worktree",
+            "generatedTree": "8ab0b19e9a31a51fb1a3fa491465fd89b5f43f8a",
+            "localSourceCommit": "c5cda501299611d67d07c38951a99eb75ee175a6",
+            "subtree": "f44a115d40951eaf858e3dc67d844fdf9b4fabf2",
+            "files": 282,
+            "removed": 4,
+            "outgoingOriginalBlobsPreserved": 4,
+            "exactTreeEntries": true,
+            "idempotent": true,
+            "published": false
+          },
+          "sourceWrites": 0,
+          "productionChanged": false,
+          "applyAllowed": false
         }
       }
     }

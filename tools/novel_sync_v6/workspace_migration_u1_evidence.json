@@ -2947,6 +2947,44 @@
       },
       "sourceWrites": 0,
       "applied": false
+    },
+    "navigationAndFamilyRehearsal": {
+      "commit": "621da69791074c55123222868330d1693ad7f9ef",
+      "workflowRun": 50018014704,
+      "workflowJob": 154183974365,
+      "conclusion": "success",
+      "mainPin": "2e0b7de97db6378c23d37b3a1c3acb5b9e7fde0f",
+      "files": 5704,
+      "documentsAudited": 5345,
+      "skipped": 0,
+      "moves": 283,
+      "editedDocuments": 9,
+      "referenceEdits": 174,
+      "originalLinePins": 36,
+      "activeMissingAnchors": 0,
+      "activeMissingTargets": 0,
+      "headingCandidates": 4,
+      "headingSourceReview": "3 exact heading texts located by source read; browser rendering not independently tested",
+      "directoryReview": "Explicit parent-directory navigation to retained family folder, leave unchanged",
+      "historicalHeld": 675,
+      "originalTree": "54e176944e06935bd220abfaa63c354048d00d3f",
+      "candidateTree": "054b591e0b847649d99539797d7bd213bb641ee9",
+      "rollbackTree": "54e176944e06935bd220abfaa63c354048d00d3f",
+      "familyGeneration": {
+        "workflow": "existing publish_family_generation.prepare only; isolated local worktree",
+        "generatedTree": "8ab0b19e9a31a51fb1a3fa491465fd89b5f43f8a",
+        "localSourceCommit": "c5cda501299611d67d07c38951a99eb75ee175a6",
+        "subtree": "f44a115d40951eaf858e3dc67d844fdf9b4fabf2",
+        "files": 282,
+        "removed": 4,
+        "outgoingOriginalBlobsPreserved": 4,
+        "exactTreeEntries": true,
+        "idempotent": true,
+        "published": false
+      },
+      "sourceWrites": 0,
+      "productionChanged": false,
+      "applyAllowed": false
     }
   }
 }
