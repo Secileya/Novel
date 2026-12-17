@@ -1,5 +1,14 @@
 # Novel Sync V6｜新 AI 接手入口
-更新：2026-12-13。整體 RELEASE_BLOCKED。此文件是工程交接，不是小說設定或完成證書。
+更新：2026-12-18。整體 RELEASE_BLOCKED。此文件是工程交接，不是小說設定或完成證書。
+
+## 2026-12-18｜現行接手（優先於下方 12/13 歷史資料）
+
+唯一現行總目標與停點以 [main CURRENT](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md) 最上方為準。不要回去施工舊 B01–B12；沿 P/W 範圍及使用者簡化後的單一 writer。保持正式 main/V3、原稿、排程不動，除核准的工程紀錄；不重建私人 V6。
+
+- 作者核准現有 V6 停用隔離升級、移除已備份舊 OwnerConsole 與精確七項 OAuth scope。CI 50078764477 源碼 `3b276cf9f6b714c8e20f5edcdabe2e6c214ebef1` 四檔已實際保存、重載逐位元核對；真實 owner OAuth 成功，0 triggers，runtime/publicWrites/schedule false。
+- 兩次 W4 bounded initialize 合計實際到 LAYOUT 13/16，0/14 scenarios；第一個 JSON 控制檔已用 checkpoint 精確 ID 獨立讀到 owner-only、正確父目錄，56 bytes SHA256 與空 jobs 完全相符。原 installer 讀回時對 optional undefined provider metadata 使用嚴格 canonical 造成 REVIEW；不是已觀察 quota。名稱搜尋漏 file，不代表不存在。
+- [修補 fcb7b06](https://github.com/Secileya/Novel/commit/fcb7b061c85af25576de228de1dee2b358a2cb42) 只修 metadata 邊界比較，不放寬版本/父層/權限/內容/checkpoint，39 installer checks；用舊完整候選與真實 adapter 形狀 mock 重現13/16 PRIVATE_SETUP_REVIEW/UNKNOWN，修補後13→14、0 create/allocate、變更版本拒絕且13/16保留。原候選三份程式替換該精確修補後本地 5289 core + 17 provider/provision mock = 5306 檢查通過；另有 CI [50177381776](https://github.com/Secileya/Novel/actions/runs/50177381776) 等待執行，未擅自套入尚未核驗的雲端程式。
+- 先等 CI offline/family-chain，核對新候選與完整 SHA256，再原地更新同一 V6、保持現有 13/16 checkpoint，續隔離初始化/W4，不手改屬性或重複創建。不得當成正式同步或 W4 pass。私有 ID/token 不入庫。
 
 ## 先讀、再施工
 1. 讀取本 repo 的 [AGENTS.md](../../AGENTS.md)，特別是 SYNC_FULL_GOAL_GATE、FAMILY_FULL_MERGE_GATE；實際遵守，不以索引或離線測試替代驗收。
