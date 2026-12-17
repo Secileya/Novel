@@ -35,6 +35,17 @@ function v6InstallPlan(S,state,digest){
  if(!v6ReadingSetupReady(ready.config,ready.inventory,rp))throw Error("V6_INSTALL_READY_PLAN");
  return {base,native,reading,ready,bp,np,rp};
 }
+// The Drive adapter materializes absent optional provider fields (e.g. driveId)
+// as undefined. Canonical checkpoint serialization correctly rejects undefined,
+// so compare only defined provider fields at this metadata boundary. Never
+// normalize checkpoint state or ignore a change to any defined metadata value.
+function v6InstallSameMetadata(S,before,after){
+ const normalized=m=>{
+  if(!m||typeof m!=="object"||Array.isArray(m))throw Error("V6_INSTALL_METADATA_SHAPE");
+  return Object.fromEntries(Object.entries(m).filter(([,value])=>value!==undefined));
+ };
+ try{return S.canonical(normalized(before))===S.canonical(normalized(after));}catch(_){return false;}
+}
 function v6InstallLayoutStep(S,env){
  const out=(status,state)=>({status,completed:state.next,total:state.ids.length,overall:"PARTIAL",activated:false});
  if(!env.idle())throw Error("V6_INSTALL_NOT_IDLE");
@@ -105,7 +116,7 @@ function novelV6InstallPrivateStep(){
    if(obj.body!==null){
     if(String(m.size)!==String(obj.body.length))return false;
     const raw=novelV5Call_("blob",()=>DriveApp.getFileById(obj.id).getBlob(),"LAYOUT_BLOB_READ"),after=io.meta(obj.id,true);
-    if(!after||!same(m,after)||raw.getBytes().length!==obj.body.length||raw.getDataAsString("UTF-8")!==obj.body)return false;
+    if(!v6InstallSameMetadata(S,m,after)||raw.getBytes().length!==obj.body.length||raw.getDataAsString("UTF-8")!==obj.body)return false;
    }
    return true;
   }
@@ -155,6 +166,18 @@ function testV6InstallPrivate(S){
   const e={writer:()=>"writer",root:()=>f.root,digest,idle:()=>f.live,fresh:()=>f.fresh,read:()=>f.state,write:v=>{f.state=JSON.parse(JSON.stringify(v));},allocate:n=>{f.allocations++;return Array.from({length:n},(_,i)=>"obj"+i);},meta:id=>f.files.get(id)||null,create:o=>{f.writes++;f.files.set(o.id,{...o});if(f.lost)throw Error("lost");},verify:o=>f.valid&&S.canonical(f.files.get(o.id))===S.canonical(o)};
   f.step=()=>v6InstallLayoutStep(S,e);f.complete=()=>{while(!f.state||f.state.next<f.state.ids.length)f.step();return v6InstallPlan(S,f.state,digest);};return f;
  }
+ // Reproduce real My Drive adapter shape: driveId is absent from Drive JSON
+ // but the adapter's returned object has driveId:undefined. Old full canonical
+ // compare threw unsupported checkpoint value after successfully reading bytes.
+ const metadata={id:"obj13",name:"NOVEL_V6_RUNTIME_JOBS.json",mime:"application/json",version:"1",size:"56",sha256Checksum:"a".repeat(64),modifiedTime:"2026-12-18T00:00:00Z",parents:["control"],trashed:false,ownedByMe:true,shared:false,driveId:undefined,appProperties:{novelV6Writer:"writer",novelV6Intent:"intent",novelV6Derived:"INSTALL_LAYOUT"},canDownload:true,canCopy:true};
+ ok("real My Drive optional field reproduces old canonical failure",fails(()=>S.canonical(metadata)));
+ ok("identical My Drive metadata including missing optional field is accepted",v6InstallSameMetadata(S,metadata,{...metadata}));
+ const {driveId,...withoutDriveId}=metadata;ok("omitted and undefined provider field equivalent",v6InstallSameMetadata(S,metadata,withoutDriveId));
+ for(const [key,value] of Object.entries({version:"2",sha256Checksum:"b".repeat(64),parents:["other"],shared:true,driveId:"shared-drive",appProperties:{...metadata.appProperties,novelV6Intent:"other"},size:"57",canDownload:false,modifiedTime:"2026-12-18T00:01:00Z"})){
+  ok("changed metadata refused "+key,!v6InstallSameMetadata(S,metadata,{...metadata,[key]:value}));
+ }
+ ok("missing required metadata value refused",!v6InstallSameMetadata(S,metadata,{...metadata,version:undefined}));
+ ok("null and nested unsupported values refused",!v6InstallSameMetadata(S,metadata,null)&&!v6InstallSameMetadata(S,metadata,{...metadata,appProperties:{novelV6Intent:undefined}}));
  let f=fixture(),p=f.complete();ok("16 isolated create-only objects and one allocation",f.files.size===16&&f.writes===16&&f.allocations===1&&f.state.next===16);
  ok("layout rerun no duplicates",f.step().status==="INSTALL_LAYOUT_COMPLETE"&&f.writes===16);
  ok("control bodies exact and remain empty",p.base.controls.jobs.bytes===56&&p.base.controls.route.bytes===36&&p.base.controls.scope.bytes===82);
