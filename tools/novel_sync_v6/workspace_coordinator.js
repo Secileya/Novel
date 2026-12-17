@@ -743,20 +743,28 @@ function runV6UnifiedSyncNow(io){
   ["AUTHOR",io.author,r=>["AUTHOR_WORK_STEP_RECORDED","AUTHOR_WORK_IDLE"].includes(r.status)],
   ["PROMOTION",io.admission,r=>["WORKSPACE_DISPATCH_PREVIEW_IDLE","WORKSPACE_DISPATCH_PREVIEW_RECORDED"].includes(r.status)]
  ];
- for(const [stage,fn,proceed] of steps){
+ for(let index=0;index<steps.length;index++){
+  const [stage,fn,proceed,recoveryStage]=steps[index];
   if(!io.current())return finish("UNIFIED_SYNC_NOW_CONTROL_CHANGED");
   let r;
   try{if(io.reserve(stage)!==true)return finish("UNIFIED_SYNC_NOW_DEFERRED");r=fn();}
   catch(e){if(e?.v5Deferred)return finish("UNIFIED_SYNC_NOW_DEFERRED",Number(e.retryAt)||0);throw e;}
   const status=statusOf(r),retryAt=Number.isSafeInteger(r?.retryAt)&&r.retryAt>0?r.retryAt:0;
   const row={stage,status};
-  if(stage==="METADATA")row.steps=count(r?.metadataBatch?.steps);
-  if(stage==="ADMISSION"||stage==="PROMOTION"){row.admitted=count(r?.authorAdmission?.admitted);row.promoted=count(r?.authorPromotion?.promoted);row.preserved=count(r?.privateHold?.preserved);}
+  if(stage==="METADATA"||stage==="RECOVERY")row.steps=count(r?.metadataBatch?.steps);
+  if(stage==="RECOVERY")row.recoveryStage=recoveryStage;
+  if(stage==="ADMISSION"||stage==="ADMISSION_RETRY"||stage==="PROMOTION"){row.admitted=count(r?.authorAdmission?.admitted);row.promoted=count(r?.authorPromotion?.promoted);row.preserved=count(r?.privateHold?.preserved);}
   if(stage==="AUTHOR"){row.steps=count(r?.authorBatch?.steps);row.phases=(r?.authorBatch?.phases||[]).filter(valid).slice(0,3);}
   stages.push(row);
   if(!io.current())return finish("UNIFIED_SYNC_NOW_CONTROL_CHANGED");
   if(retryAt||/DEFERRED|COOLDOWN|BUSY/.test(status))return finish("UNIFIED_SYNC_NOW_DEFERRED",retryAt);
-  if(!proceed(r||{}))return finish("UNIFIED_SYNC_NOW_CONTINUATION_REQUIRED");
+  if(!proceed(r||{})){
+   // Only the first admission may request the existing bounded metadata
+   // repair. Recheck its candidate once, under the same claim/budget.
+   const recover=stage==="ADMISSION"&&typeof io.recover==="function"?v6WorkspaceAdmissionRecoveryStage(r):null;
+   if(!recover)return finish("UNIFIED_SYNC_NOW_CONTINUATION_REQUIRED");
+   steps.splice(index+1,0,["RECOVERY",()=>io.recover(recover),x=>x.status==="WORKSPACE_COORDINATOR_STEP_RECORDED",recover],["ADMISSION_RETRY",io.admission,proceed]);
+  }
  }
  return finish("UNIFIED_SYNC_NOW_PROGRESS_RECORDED");
 }
@@ -1029,7 +1037,7 @@ function novelV6UnifiedWorkspaceRuntimeStep_(observer,onDemand=false){
   try{approved=measure("RELEASE_PROBE",()=>atomic(()=>{proofStartedAt=Date.now();probeAuthority=authority();return v6WorkspaceAuthorReleaseCurrent(S,probeAuthority,probe);}));}finally{novelV5ActiveBudget_=null;}
   if(!approved||!controlCurrent()||!claimCurrent())return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");
   verifiedAt=Date.now();if(!v6UnifiedProofFresh(proofStartedAt,verifiedAt,verifiedAt))return out("UNIFIED_RUNTIME_RELEASE_REQUIRED");runtime.current=runtime.releaseLeaseCurrent;claimActive=true;
-  if(onDemand===true)return runV6UnifiedSyncNow({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},discovery:()=>metaStep("USER"),metadata:()=>metadataBatch(),admission:()=>measure("ADMISSION",()=>dispatchPreview(false)),author:authorBatch});
+  if(onDemand===true)return runV6UnifiedSyncNow({current:runtime.current,reserve:()=>{budget.reserve({fetch:16,drive:16,blob:8},10000);return true;},discovery:()=>metaStep("USER"),metadata:()=>metadataBatch(),admission:()=>measure("ADMISSION",()=>dispatchPreview(false)),recover:metadataBatch,author:authorBatch});
   if(lane==="METADATA")return metadataBatch();
   if(lane==="ADMISSION")return measure("ADMISSION",()=>runV6UnifiedAdmissionTurn({current:runtime.current,preview:()=>dispatchPreview(false),recover:metadataBatch}));
   if(lane==="DISCOVERY")return metaStep("USER");
@@ -1093,6 +1101,16 @@ function testV6UnifiedWorkspaceWheel(S){
   state.lease={id:"active",lane:"AUTHOR",until:t+100};state.allowance.chargedMs+=V6_UNIFIED_RESERVE_MS;phase=[];ok("manual cannot overlap active scheduled writer",run().status==="UNIFIED_RUNTIME_BUSY"&&!phase.length);
   state.lease=null;state.allowance.chargedMs-=V6_UNIFIED_RESERVE_MS;state.retry.AUTHOR=t+100;ok("manual cannot bypass existing author cooldown",run().status==="UNIFIED_RUNTIME_COOLDOWN"&&!phase.length);delete state.retry.AUTHOR;
   mode="STALE";const stale=run();ok("stale admission ends manual pass before author writes",stale.childStatus==="UNIFIED_SYNC_NOW_CONTINUATION_REQUIRED"&&phase.join(",")==="DISCOVERY,METADATA,ADMISSION");
+  // A stale candidate must not require waiting for the scheduled admission
+  // lane: request the same bounded recovery, then recheck exactly once.
+  {
+   let events=[],attempts=0,revoked=false,kind="WORKSPACE_DISPATCH_PREVIEW_QUEUE_REFRESH_REQUIRED";
+   const x={current:()=>!revoked,reserve:()=>true,discovery,metadata,admission:()=>{events.push("ADMISSION");attempts++;return {status:attempts===1?kind:"WORKSPACE_DISPATCH_PREVIEW_IDLE"};},author:()=>{events.push("AUTHOR");return {status:"AUTHOR_WORK_IDLE"};},recover:stage=>{events.push(stage);return {status:"WORKSPACE_COORDINATOR_STEP_RECORDED",metadataBatch:{steps:2}};}};
+   const good=runV6UnifiedSyncNow(x);ok("manual stale queue recovers and admits in the same bounded pass",good.status==="UNIFIED_SYNC_NOW_PROGRESS_RECORDED"&&events.join(",")==="ADMISSION,QUEUE,ADMISSION,AUTHOR,ADMISSION"&&good.syncNow.stages.some(r=>r.stage==="RECOVERY"&&r.recoveryStage==="QUEUE"));
+   attempts=0;events=[];kind="WORKSPACE_QUEUE_CATALOG_STALE";x.admission=()=>{attempts++;return {status:kind};};ok("manual still-stale recovery stops after one retry before author",runV6UnifiedSyncNow(x).status==="UNIFIED_SYNC_NOW_CONTINUATION_REQUIRED"&&attempts===2&&events.join(",")==="USER");
+   attempts=0;events=[];x.recover=()=>{revoked=true;return {status:"WORKSPACE_COORDINATOR_STEP_RECORDED"};};ok("manual revoke in recovery prevents retry and author",runV6UnifiedSyncNow(x).status==="UNIFIED_SYNC_NOW_CONTROL_CHANGED"&&attempts===1);
+   revoked=false;attempts=0;x.reserve=stage=>stage!=="RECOVERY";ok("manual recovery uses same budget",runV6UnifiedSyncNow(x).status==="UNIFIED_SYNC_NOW_DEFERRED"&&attempts===1);
+  }
   t+=60001;phase=[];mode="BUDGET";const def=run();ok("manual budget refusal retains prior checkpoints and no author dispatch",def.childStatus==="UNIFIED_SYNC_NOW_DEFERRED"&&def.syncNow.stages.length===3&&!phase.includes("AUTHOR"));
   t+=60001;phase=[];mode="REVOKED";const rev=run();ok("revocation after metadata stops manual entry before writes",rev.status==="UNIFIED_RUNTIME_RELEASE_CHANGED"&&!phase.includes("AUTHOR")&&!state.lease);
  }
