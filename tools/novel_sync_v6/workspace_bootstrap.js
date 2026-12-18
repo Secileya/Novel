@@ -20,10 +20,19 @@ function createV6WorkspaceBootstrap(io,request,cfg){
  function key(i){return io.digestText(C(["WORKSPACE_FIXTURE_CREATE",pin,s.nonce,i]));}
  function parent(i){return i===0?root:s.rows[i-1].id;}
  function checkedList(p,n){const q=io.find(p,n);if(!q||q.complete!==true||!Array.isArray(q.items)||q.items.length>1)throw Error("WORKSPACE_BOOTSTRAP_NAME_COLLISION");return q.items;}
- function exact(m,i){return owner(m)&&id(m.id)&&!protectedIds.has(m.id)&&(i<3?m.id===s.folderIds[i]:!s.folderIds.includes(m.id))&&m.name===names[i]&&m.mime===(i===3?DOC:F)&&same(m.parents,[parent(i)])&&m.appProperties?.novelV6WorkspaceBootstrap===key(i)&&m.appProperties?.novelV6Writer===writer&&io.ownerOnly(m.id)===true;}
+ function exactFields(m,i){return owner(m)&&id(m.id)&&!protectedIds.has(m.id)&&(i<3?m.id===s.folderIds[i]:!s.folderIds.includes(m.id))&&m.name===names[i]&&m.mime===(i===3?DOC:F)&&same(m.parents,[parent(i)])&&m.appProperties?.novelV6WorkspaceBootstrap===key(i)&&m.appProperties?.novelV6Writer===writer;}
+ function exact(m,i){return exactFields(m,i)&&io.ownerOnly(m.id)===true;}
  function recheckRows(){
-  const seen=new Set(protectedIds);
-  for(let i=0;i<s.rows.length;i++){const r=s.rows[i],q=checkedList(parent(i),names[i]),m=io.meta(r.id);if(r.index!==i||r.key!==key(i)||seen.has(r.id)||q.length!==1||q[0].id!==r.id||!exact(m,i)||m.id!==r.id)throw Error("WORKSPACE_BOOTSTRAP_ROW_CHANGED");seen.add(r.id);}
+  const seen=new Set(protectedIds),complete=s.rows.length===4&&!s.ready;
+  for(let i=0;i<s.rows.length;i++){
+   const r=s.rows[i];let q;
+   // Once all four rows exist, one complete child listing proves both
+   // exact-name uniqueness and absence of extra children. Check its fields
+   // and the independent metadata/ACL once, without duplicate list/ACL calls.
+   if(complete&&i>0){const c=io.children(parent(i));if(!c||c.complete!==true||!Array.isArray(c.items)||c.items.length!==1||!exactFields(c.items[0],i))throw Error("WORKSPACE_BOOTSTRAP_EXTRA_CHILD");q=c.items;}
+   else q=checkedList(parent(i),names[i]);
+   const m=io.meta(r.id);if(r.index!==i||r.key!==key(i)||seen.has(r.id)||q.length!==1||q[0].id!==r.id||!exact(m,i)||m.id!==r.id)throw Error("WORKSPACE_BOOTSTRAP_ROW_CHANGED");seen.add(r.id);
+  }
  }
  function layout(){return s.rows.slice(0,3).map((r,i)=>({id:r.id,name:names[i]}));}
  function fixtures(){return [{documentId:s.rows[3].id,name,path,profile:"DOC_TEXT_V1",mime:"text/plain",origin:"SYNTHETIC_BOOTSTRAP_ONLY"}];}
@@ -31,9 +40,6 @@ function createV6WorkspaceBootstrap(io,request,cfg){
  function docRead(){
   const x=io.readDocument(s.rows[3].id);
   if(!x||!exact(x.meta,3)||x.meta.id!==s.rows[3].id||!ver(x.meta.version)||x.doc?.documentId!==x.meta.id||typeof x.doc.revisionId!=="string"||!x.doc.revisionId||!x.bytes||x.bytes.length>4096)throw Error("WORKSPACE_BOOTSTRAP_DOC_READBACK");return x;
- }
- function layoutComplete(){
-  for(let i=0;i<3;i++){const q=io.children(s.rows[i].id);if(!q||q.complete!==true||!Array.isArray(q.items)||q.items.length!==1||q.items[0].id!==s.rows[i+1].id||!exact(q.items[0],i+1))throw Error("WORKSPACE_BOOTSTRAP_EXTRA_CHILD");}
  }
  function validRef(r){return r&&r.ref==="refs/heads/"+ref&&r.object?.type==="commit"&&r.object.sha===s.base;}
  function blankPlan(x){
@@ -79,7 +85,6 @@ function createV6WorkspaceBootstrap(io,request,cfg){
    const m=io.meta(found[0].id);if(!exact(m,i)||s.rows.some(r=>r.id===m.id))throw Error("WORKSPACE_BOOTSTRAP_CREATED_IDENTITY");
    save({...s,rows:[...s.rows,{index:i,key:k,id:m.id}],pending:null});return out("WORKSPACE_BOOTSTRAP_CREATED",{stage:i});
   }
-  layoutComplete();
   if(!s.tagged){
    const x=docRead(),k=seal(),intent={kind:"TAG",key:k};
    if(!blankPlan(x)||s.pending&&!same(s.pending,intent))throw Error("WORKSPACE_BOOTSTRAP_TAG_PRECONDITION");
@@ -198,8 +203,13 @@ function novelV6WorkspaceBootstrapRun_(recovery){
   function fill(k,p){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="FILL"||p.writeControl?.requiredRevisionId!==s.pending.revision||digestText(C(p))!==s.pending.patchSha256||p.requests?.length!==1||p.requests[0].insertText?.text!==v6WorkspaceFixtureTexts()[0])throw Error("WORKSPACE_BOOTSTRAP_FILL_SCOPE");return http(docsHost,encodeURIComponent(k)+":batchUpdate","post",p);}
   const io={current,ready,noTriggers,parentPin:ctx.parentPin,protectedIds:ctx.protectedIds,meta,ownerOnly,find:list,children:p=>list(p),allocateFolders:()=>call(()=>Drive.Files.generateIds({count:3,space:"drive",type:"files"})).ids,findReserved:k=>{const s=read(STATE);if(!id(k)||!s?.folderIds?.includes(k))throw Error("WORKSPACE_BOOTSTRAP_RESERVED_SCOPE");return http(driveHost,encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),"get",undefined,true);},digestBytes,digestText,encode,nonce:()=>Utilities.getUuid(),mainHead:git.head,pathAt:git.locate,gitRef:r=>{if(r!==branch)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/ref/heads/"+r,"get",undefined,true);},createRef:(r,base)=>{const s=read(STATE);if(r!==branch||s?.pending?.kind!=="REF"||s.base!==base||s.pending.base!==base)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/refs","post",{ref:"refs/heads/"+r,sha:base});},create,tag,fill,readDocument,readState:()=>read(STATE),writeState:s=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperty(STATE,JSON.stringify(s));},readGrant:()=>read(GRANT),readEvidence:()=>read(EVID),writeSeal:(g,e)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperties({[GRANT]:JSON.stringify(g),[EVID]:JSON.stringify(e)});}};
   const result=createV6WorkspaceBootstrap(io,request,cfg).step();return {...result,logicalCalls:budget.counts()};
- }catch(e){return out(e?.v5Deferred?"WORKSPACE_BOOTSTRAP_DEFERRED":"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",{reason:/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW",logicalCalls:budget.counts()});}
+ }catch(e){const reason=e?.v5Deferred?v6WorkspaceBootstrapDeferredReason(e):/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW";return out(e?.v5Deferred?"WORKSPACE_BOOTSTRAP_DEFERRED":"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",{reason,logicalCalls:budget.counts()});}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+
+function v6WorkspaceBootstrapDeferredReason(e){
+ const k=NovelV5Budget.diagnostic(e).kind;
+ return ["DAILY_RATE","RATE","DOWNLOAD_LIMIT","LOCAL_BUDGET","LOCAL_COOLDOWN","SHARED_COOLDOWN","HTTP_RATE","HTTP_RETRY_AFTER"].includes(k)?"WORKSPACE_BOOTSTRAP_DEFERRED_"+k:"WORKSPACE_BOOTSTRAP_DEFERRED_UNKNOWN";
 }
 
 function testV6WorkspaceBootstrap(){
@@ -230,6 +240,12 @@ function testV6WorkspaceBootstrap(){
  ok("same checkpoint proceeds to ref and seals new observed baseline",drift.step().status==="WORKSPACE_BOOTSTRAP_REF_READY"&&drift.step().status==="WORKSPACE_BOOTSTRAP_READY"&&drift.evidence.created[0].initialVersion==="5"&&drift.evidence.created[0].seedVersion==="3"&&v6WorkspaceBootstrapGrantValid(hash,drift.request,drift.cfg,drift.state,drift.grant,drift.evidence));
  for(const [label,change] of [["revision",x=>{x.objects.f4.revision="foreign";}],["content",x=>{x.objects.f4.text="other";}],["ACL",x=>{x.objects.f4.shared=true;}],["tag",x=>{x.objects.f4.appProperties.novelV6WorkspaceFixture="bad";}],["rollback",x=>{x.objects.f4.version="2";}],["foreign pending",x=>{x.state.pending={kind:"FILL"};}],["unexpected evidence",x=>{x.evidence={};}]]){const x=fixture();x.advance(7);x.objects.f4.version="4";change(x);const before=C(x.state),n=x.calls.length;ok("synthetic version drift with "+label+" is held",fails(x.step)&&C(x.state)===before&&x.calls.length===n);}
  const lateDrift=fixture();lateDrift.advance(8);lateDrift.lose="SEAL";fails(lateDrift.step);lateDrift.objects.f4.version="4";ok("lost seal response cannot rewrite original evidence",fails(lateDrift.step)&&lateDrift.state.filled.initialVersion==="3");
+ const lean=fixture();lean.advance(7);const lc={find:0,children:0,acl:0},find=lean.io.find,children=lean.io.children,acl=lean.io.ownerOnly;
+ lean.io.find=(...a)=>{lc.find++;return find(...a);};lean.io.children=(...a)=>{lc.children++;return children(...a);};lean.io.ownerOnly=(...a)=>{lc.acl++;return acl(...a);};ok("complete bootstrap checks each parent and row ACL once before ref",lean.step().status==="WORKSPACE_BOOTSTRAP_REF_READY"&&C(lc)===C({find:1,children:3,acl:5}));
+ const staleList=fixture();staleList.advance(7);const oldChildren=staleList.io.children;staleList.io.children=p=>{const x=oldChildren(p);if(p==="f2")x.items[0].appProperties.novelV6Writer="foreign";return x;};ok("complete listing fields independently checked",fails(staleList.step)&&!staleList.ref);
+ const incomplete=fixture();incomplete.advance(7);incomplete.io.children=()=>({complete:false,items:[]});ok("incomplete full child list stops before ref",fails(incomplete.step)&&!incomplete.ref);
+ for(const k of ["DAILY_RATE","RATE","LOCAL_COOLDOWN","HTTP_RATE"])ok("deferred cause bounded "+k,v6WorkspaceBootstrapDeferredReason({v6ProviderDiagnostic:{kind:k}})==="WORKSPACE_BOOTSTRAP_DEFERRED_"+k);
+ ok("deferred provider detail never leaked",v6WorkspaceBootstrapDeferredReason({message:"secret",v6ProviderDiagnostic:{kind:"secret"}})==="WORKSPACE_BOOTSTRAP_DEFERRED_UNKNOWN");
  const lostDoc=fixture();lostDoc.advance(4);lostDoc.failBefore=true;ok("native create lost before mutation",fails(lostDoc.step));const nativeCalls=lostDoc.calls.length;ok("native create without receipt held not repeated",lostDoc.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_CREATE"&&lostDoc.calls.length===nativeCalls);
  const moved=fixture();moved.step();moved.failBefore=true;fails(moved.step);moved.objects.f1={id:"f1",name:"moved",parents:["else"],mime:"application/vnd.google-apps.folder"};ok("reserved folder moved cannot be recreated",fails(moved.step)&&moved.calls.length===1);
  const y=fixture();y.advance(6);y.lose="FILL";ok("lost Docs fill response recorded as uncertain",fails(y.step));const before=y.calls.length;ok("no blind reissue of uncertain Docs write",y.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_FILL"&&y.calls.length===before);
