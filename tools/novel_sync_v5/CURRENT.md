@@ -9,7 +9,14 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜隔離安裝 31/31 READY，W4 fixture 已建立，Google Docs 初次驗證需診斷（現行停點）
+### 12/18｜真實 Docs API SERVICE_DISABLED 已修復，W4 fixture 可續（現行停點）
+
+- 以同一 Apps Script 內新建、已 Syntax check / local mock / 完整雲端讀回驗證的臨時純讀診斷，確認全部4 fixture rows 的 owner、ACL、精確身分、私有 app tags、唯一名稱及三層精確子項通過，root/version/meta readback/stability 全 true；真實 GAS Docs REST GET 回 HTTP403/PERMISSION_DENIED/`SERVICE_DISABLED`，Drive export HTTP200。無 property/fixture/文件/觸發器寫入。證實不是資料破損或 OAuth scope 缺失。
+- 該 Google 專案設定為「預設」Cloud project；[官方進階服務說明](https://developers.google.com/apps-script/guides/services/advanced) 確認加入 Docs v1 自動啟用相應 API，既有 drive scope 已足夠（[Docs GET scopes](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get)）。同一專案 UI 加入 Docs v1，重載 manifest 與經本地 build 驗證的預期精確相同，仍7 scope、executionApi MYSELF、Drive v3 未動，未要求新授權。Manifest SHA256 `8ad944e533a54bb95a7569915497304f9dfa2dc8577f8dbb380c2815e48c1450`。**沒有切換 GCP project**。
+- 啟用後同一純讀 probe 真實 Docs GET 200、Drive export 200（GAS 空白匯出 0 bytes；Drive connector 空白匯出另外觀察3 bytes BOM，兩種既有 projector 都支持），metadataStable/owner/version/untagged/contextStable true、1 tab/2 body items、`DOC_LITERAL_PATCH` 唯一預期 insertion。臨時探針已移除（有已驗證原始副本），重載確認僅 appsscript.json+Code1/2/3，三份程式精確等於先前已驗證 CI source 1e4d3978，沒有改 runtime。施工仍停用、fixture state 4 rows/pending null/tagged false；可原位續跑同一 W4，不重建。 
+- 建置來源已修正 [cf871314](https://github.com/Secileya/Novel/commit/cf8713144d0173b47510d6c8b1c11563a5f9c0f7)，僅 build.cjs 依賴新增 Docs v1；本地70 modules build 測試七 scope 和 MYSELF 完全不變、manifest 符合預期；[CI 50218923495](https://github.com/Secileya/Novel/actions/runs/50218923495) 進行中。待兩組 CI 成功再核驗完整新 artifact/source標記供最終正式 release；目前不必停止同版 runtime 的私有隔離測試，任何新 REVIEW 先診斷，未完成 W4 仍不能正式遷移、啟用或宣稱雙向同步可用。
+
+### 12/18｜隔離安裝 31/31 READY，W4 fixture 已建立，Google Docs 初次驗證需診斷（歷史診斷停點；已修復）
 
 - 重新接續後 Read-only status 確認 `READING 2/3`，下一次 `novelV6WorkspaceOwnerW4Step` 結束 `WORKSPACE_INITIALIZE_FIXTURE_STEP / WORKSPACE_BOOTSTRAP_CREATED`；再次唯讀 status 明確回報 phase READY，LAYOUT 16/16、BASE 8/8、NATIVE 4/4、READING 3/3，總31/31，0 trigger、no cooldown、runtime/schedule/publicWrites/releaseAuthorized 全 false，W4 0/14。
 - 下一次有界 W4 回報 `WORKSPACE_INITIALIZE_FIXTURE_STEP / WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED` 且正常終止。以 owner 專案設定唯讀檢查確定 `NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE` 已持久建立全部4 rows（三預留 folder ID、其下唯一 native Doc），pending=null、tagged=false、filled=null、refReady=false、ready=false；禁止重建/刪除或盲重試。直接 Drive/Docs 連接器針對同一 fixture 精確 ID 唯讀驗證，Doc owner-only、shared=false、正確第三層父目錄、1 tab 空白內容、有效 revision；實際 text/plain export 3 bytes EF BB BF (UTF-8 BOM)。用原樣 Doc 結構/真實 bytes 及 CI 完整程式本地 VM 重跑 `v6WorkspacePlainDocPlan` 回報 DOC_LITERAL_PATCH，正確唯一 insertText。這排除空白文檔格式本身，尚不足以證實 Apps Script 自己的 Google Docs API/讀回條件。
