@@ -9,7 +9,14 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜真實 Google 授權及隔離初始化 13/16；已重現並修正 live blocker（現行停點）
+### 12/18｜修補版本已原地驗證、隔離初始化已推進至 READING 2/3（現行停點）
+
+- [CI 50177984513](https://github.com/Secileya/Novel/actions/runs/50177984513) offline 與 family-chain 均成功（全遷移 manifest/W5 local CAS 18分30秒，前次15分17秒）。固定候選 `1e4d3978dc9a8632b9ac3613ae9b1d12ae67c3d9`，artifact 17174930480；ZIP SHA256 `29b5e77a2d304608441b953b0e9d3d870e707241b86595b362e197267b8d74ec`，封包內7份 SHA256全吻合，70模組、5310含 adapters 檢查通過，完整程式 SHA256 `6b647a34022203338386a9520acd5794d42c2d278fa7585e16929cef43e4c23e`。這是離線驗收而非日常同步耗時。
+- 同一原有、已授權且停用的 `Novel_Sync_V6_PRIVATE` 已原地保存此版本；三份 Code.gs 舊內容及新內容逐字比對，逐檔保存及重載讀回完全一致；第四份 appsscript.json 與候選逐字相同，七 scope 未變、更無新增權限。Code1/2 僅來源標記；Code3 含 metadata comparator 的真正修補。未清除任何 property、沒有新專案、沒有公開 deployment、未動 V3 或正式小說資料。
+- 真實 W4 有界步驟從原 LAYOUT 13/16 卡關直接推進，依次回報 BOOTSTRAP_PROGRESS、NATIVE_SETUP_PROGRESS、NATIVE_SETUP_PRIVATE_READY、READING_SETUP_PROGRESS。重新接續後唯讀 `novelV6WorkspaceOwnerStatus` 明確回報 LAYOUT 16/16、BASE 8/8、NATIVE 4/4、READING 2/3（phase READING），`cooldownActive:false,triggerCount:0,runtimeEnabled:false,scheduleApproved:false,publicWritesEnabled:false,scenarioCursor:NOT_STARTED,completedScenarios:0,totalScenarios:14,liveW4Passed:false,releaseAuthorized:false`。此為持久進度，證實真實 blocker 已排除。
+- 12/18 接續時已啟動下一次 `novelV6WorkspaceOwnerW4Step`，僅最後 Reading 初始化及 cursor；若對話中斷，**先用唯讀 `novelV6WorkspaceOwnerStatus` 查真實最新 checkpoint 並核實上次執行已終止，再接續**，不要重建資料夾、不要手改 checkpoint、不要重跑 CI/重新貼程式、不要當成已完成 W4。後續同一函式依封閉 fixture 有界推進14個 W4 scenarios，遇 REVIEW/unknown 停下診斷。維持 0 trigger/正式寫入停用；未獲正式切換批准前不改 V3、不部署公開通道、不寫正式小說。日常端到端同步仍待實證。
+
+### 12/18｜真實 Google 授權及隔離初始化 13/16；已重現並修正 live blocker（歷史根因及修補；已排除）
 
 - 作者明示核准七項 scope，Google 真實 OAuth 身分核對與三項新增 Apps Script 查看權限已完成；既有 Drive/外部連線/自動執行授權保持，未增 `script.projects` 管理權。真實 `novelV6WorkspaceOwnerStatus` 回報 LAYOUT 0/16、0 triggers、runtime/schedule/publicWrites 全 false、14 scenarios 尚未開始。V3 未動，正式同步未啟用。
 - 真實 `novelV6WorkspaceOwnerW4Step` 兩次有界執行：第一輪 INSTALL_LAYOUT_PROGRESS、第二輪 INSTALL_REVIEW_REQUIRED。獨立唯讀 status 確認 LAYOUT 13/16、0 triggers、無 cooldown、三個 base/native/reading 仍0，W4 0/14。控制目錄 owner-only、精確預留第14物件 `NOVEL_V6_RUNTIME_JOBS.json` 已存在且 56 bytes SHA256 `4b5c38492092ddd3e77c728cb0239443a42b0695809665ccb9ecf5393813ab62` 與空 jobs 內容完全吻合、owner-only、正確父目錄；名稱搜尋漏掉 JSON，不可把搜尋空結果當檔不存在。受控 installer 診斷一次回報 PRIVATE_SETUP_REVIEW/UNKNOWN、4 drive/4 fetch/1 blob、非已觀察 quota、無 retryAt，仍13/16。
