@@ -9,7 +9,13 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜W4 真實文件已寫入並核銷，隔離 Git REF 尚未建立（現行停點）
+### 12/18｜W4 REF 安全復原版已原位安裝，現卡既有文件收據讀回（現行停點）
+
+- 開發分支 [f7dfe008](https://github.com/Secileya/Novel/commit/f7dfe008bebfe1576e43b0c7441bd26d1f654b9e) 修正唯一固定 synthetic ref 在 durable intent 後、POST 前中斷時無法續跑：只有原 pin/base、已確認 ref 不存在、原 base 無 fixture path、現行授權仍有效才可 create-only 再送一次；既有 ref 永不覆寫，Docs 不重送；W4 初始化回傳已限制的 reason。兩模組 atomic nonforce CAS，GitHub blob SHA 精確核對；本地以 CI 前一個已驗證3份原碼逐模組比較，僅這兩模組不同。70模組重組 `ffe6ee5f69b957bafc2eaf098aa72afee59d184875e52454657b8ae0688c9a22`，完整本地 verifier 5298 + adapter 17、實際本地Git/磁碟Docs 120 checks 通過（重疊測試勿加總成獨立項）。CI [50220797182](https://github.com/Secileya/Novel/actions/runs/50220797182) 尚未完成，正式 release 不認定 PASS。
+- 以原有批准在 paused `Novel_Sync_V6_PRIVATE` 原位保存三份 code，無新 scope/部署/觸發器或設定重置；重新載入逐份 clipboard SHA 精確核對 Code1 `6ad86cdb7f8cecd046166e21f21590a663c600805033c0f5d90161819bc912eb`、Code2 `4ec88278c38134edc7f07a1cba3317a6bde3109e40cf91d92a16ac044ef8c305`、Code3 `54dedb334334f405247f4a196def08c33f84a255ce52d8ce7d4646045893a4fc`、manifest 同 `8ad944e533a54bb95a7569915497304f9dfa2dc8577f8dbb380c2815e48c1450`。
+- 同一 W4 下一次實跑正常結束，`WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED / WORKSPACE_BOOTSTRAP_INITIAL_CHANGED`，先於 REF mutation，W4 0/14。現有 `filled`、pending REF 皆須保留；不推定 GitHub token 權限不足。下一步以固定本 fixture、只讀 GAS 對照 `filled.initialVersion`, revision, exact known bytes、結構及 ACL，不寫 checkpoint 或文件；若只是 Drive provider metadata/revision 漂移，需證據後才設計狹窄安全復原，不放寬一般源稿CAS。GitHub 權杖設定 UI 要登入，未登入或增權；只有實際創建回應/證據證明權限不足才徵詢。正式 runtime/V3 仍不動。
+
+### 12/18｜W4 真實文件已寫入並核銷，隔離 Git REF 尚未建立（前一停點）
 
 - **最新停點（取代以下 FILL 待核實）：** 同一 GAS 私有專案唯讀探針確認 Docs GET/Drive export 200，實際匯出無 BOM 27 bytes，SHA256 `d0a1eecf810a5b7e695c29ea57a6801d8ea6e4a892a36802fcfe38e4313cdc4c`，精確符合 alpha、response revision、版本變更及結構；ACL/owner/root/meta 均通過。探針已移除，僅剩原3程式與更新 manifest。W4 續跑保存 `filled` receipt（version 8、相同 SHA），`pending.kind=REF` 且 pending base 相符，refReady=false、ready=false。禁止重新建立 fixture、重新 insert、清除或手改 checkpoint。GitHub 連接器以 exact ref `validation/novel-v6-workspace-d79e761750624d71a9e2` 查詢回 404，固定 base `eb8594c156480fe7873fff82faf503f712c08f77`。需先判明 GAS REF transport/permission/guard failure，不以連接器代建分支冒充 GAS 實證。CI 50218923495 offline 成功、family-chain 仍進行。正式同步維持停用，V3 不動。
 
