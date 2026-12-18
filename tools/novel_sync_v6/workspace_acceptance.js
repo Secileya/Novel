@@ -447,7 +447,7 @@ function v6WorkspaceOwnerW4Step(io){
   // Do not create any cursor property until the existing fresh installer is
   // finished: its allowlist intentionally rejects unknown initial properties.
   const r=io.initialize();
-  if(r?.status!=="WORKSPACE_INITIALIZE_READY_DISABLED")return out("WORKSPACE_OWNER_W4_INITIALIZING",{operation:safe(r?.status),detail:safe(r?.step?.status)});
+  if(r?.status!=="WORKSPACE_INITIALIZE_READY_DISABLED")return out("WORKSPACE_OWNER_W4_INITIALIZING",{operation:safe(r?.status),detail:safe(r?.step?.status),reason:safe(r?.step?.reason)});
   const pin=io.pin();
   if(!pin||!io.idle()||io.read()!==null)return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW");
   s={schema:1,pin,next:0,completed:[]};
@@ -627,6 +627,9 @@ function testV6WorkspaceOwnerW4(){
  const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1],...(k.startsWith("UNIFIED_LITERAL_AUTHOR")?{sameDocument:true,updates:["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"],phase:"PROMOTED",productionCASVerified:false,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,isolatedWheelStepRecorded:true,wheelLane:"AUTHOR",wheelStatus:"UNIFIED_RUNTIME_STEP_RECORDED"}:k==="UNIFIED_LITERAL_WHEEL_REVIEW"?{scopedReviewOnly:true,completedLanes:7,totalLanes:7,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,liveW4Passed:false,productionWritesAuthorized:false,activated:false}:k==="UNIFIED_LITERAL_PAIR"?{paired:1,driveRows:4,fullInventoryVerified:false,unifiedProductionTransportVerified:false}:k.startsWith("UNIFIED_LITERAL_")?{completed:8,total:8,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:k==="UNIFIED_LITERAL_PREVIEW"?["QUEUE","PREVIEW"]:["QUEUE"],previewCompleted:k==="UNIFIED_LITERAL_PREVIEW"?5:0,previewTotal:5}:{})};}};
  const step=()=>v6WorkspaceOwnerW4Step(io);
  ok("fresh setup never writes cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZING"&&s===null&&calls===0);
+ io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"WORKSPACE_BOOTSTRAP_HTTP_403"}});ok("initialization exposes bounded provider reason",step().reason==="WORKSPACE_BOOTSTRAP_HTTP_403"&&s===null);
+ io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"unexpected secret data"}});ok("initialization redacts raw provider reason",step().reason===null&&s===null);
+ io.initialize=()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}});
  ready=true;ok("single editor entry initializes paused cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZED"&&s.next===0&&calls===0);
  results.push({status:"WORKSPACE_ACCEPTANCE_PROGRESS",reason:"private text should not be logged"});const a=step();ok("partial scenario never advances and redacts raw detail",a.status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&a.reason===null&&s.next===0);
  results.push({status:stages[0][1],productionWritesAuthorized:true});ok("unexpected authorization never advances",step().status==="WORKSPACE_OWNER_W4_SCENARIO_STEP"&&s.next===0);

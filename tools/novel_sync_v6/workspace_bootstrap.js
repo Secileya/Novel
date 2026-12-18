@@ -106,7 +106,17 @@ function createV6WorkspaceBootstrap(io,request,cfg){
   if(!s.refReady){
    const r=io.gitRef(ref),intent={kind:"REF",base:s.base};
    if(s.pending&&!same(s.pending,intent))throw Error("WORKSPACE_BOOTSTRAP_REF_STATE");
-   if(!s.pending){if(r!==null||io.pathAt(s.base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_PREEXISTING");save({...s,pending:intent});guard();if(io.gitRef(ref)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_RACE");const result=io.createRef(ref,s.base);if(!validRef(result))throw Error("WORKSPACE_BOOTSTRAP_REF_RESPONSE");}
+   const fresh=!s.pending;
+   if(fresh){if(r!==null||io.pathAt(s.base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_PREEXISTING");save({...s,pending:intent});}
+   // Git's create-only ref endpoint cannot replace an existing ref. Unlike
+   // native document creation/insertion, an exact pinned ref/base may be
+   // retried once per step after fresh absence and path readback. This also
+   // recovers interruption between the durable intent and the POST.
+   if(r===null){
+    if(!fresh&&io.pathAt(s.base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_CHANGED");
+    guard();if(io.gitRef(ref)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_RACE");
+    const result=io.createRef(ref,s.base);if(!validRef(result))throw Error("WORKSPACE_BOOTSTRAP_REF_RESPONSE");
+   }
    const a=io.gitRef(ref);if(a===null)return out("WORKSPACE_BOOTSTRAP_UNCERTAIN_REF");if(!validRef(a)||io.pathAt(s.base,path)!==null)throw Error("WORKSPACE_BOOTSTRAP_REF_CHANGED");
    save({...s,refReady:true,pending:null});return out("WORKSPACE_BOOTSTRAP_REF_READY");
   }
@@ -200,6 +210,11 @@ function testV6WorkspaceBootstrap(){
  const writes=f.calls.length;ok("idempotent completed bootstrap",f.step().status==="WORKSPACE_BOOTSTRAP_ALREADY_READY"&&f.calls.length===writes);
  for(const [kind,n,expected] of [["CREATE",1,"WORKSPACE_BOOTSTRAP_CREATED"],["TAG",5,"WORKSPACE_BOOTSTRAP_TAGGED"],["REF",7,"WORKSPACE_BOOTSTRAP_REF_READY"],["SEAL",8,"WORKSPACE_BOOTSTRAP_READY"]]){const x=fixture();x.advance(n);x.lose=kind;ok("lost "+kind+" response",fails(x.step));const calls=x.calls.length;ok("recover "+kind+" without duplicate create",x.step().status===expected&&(kind==="SEAL"?x.calls.length===calls+1:x.calls.length===calls));}
  const lostFolder=fixture();lostFolder.step();lostFolder.failBefore=true;ok("folder create lost before mutation",fails(lostFolder.step)&&!lostFolder.objects.f1);ok("reserved folder replays same ID",lostFolder.step().status==="WORKSPACE_BOOTSTRAP_CREATED"&&lostFolder.state.rows[0].id==="f1");
+ const lostRef=fixture();lostRef.advance(7);lostRef.failBefore=true;ok("ref attempt lost before creation retains exact intent",fails(lostRef.step)&&lostRef.ref===null&&lostRef.state.pending.kind==="REF");
+ const refBase=lostRef.state.base;lostRef.main="b".repeat(40);ok("pending absent ref safely retries pinned base once",lostRef.step().status==="WORKSPACE_BOOTSTRAP_REF_READY"&&lostRef.ref.object.sha===refBase&&lostRef.calls.filter(x=>x==="REF").length===2);
+ const changedRef=fixture();changedRef.advance(7);changedRef.failBefore=true;fails(changedRef.step);changedRef.ref={ref:"refs/heads/validation/novel-v6-workspace-test-123",object:{type:"commit",sha:"b".repeat(40)}};ok("pending conflicting ref is never replaced",fails(changedRef.step)&&changedRef.calls.filter(x=>x==="REF").length===1);
+ const changedPath=fixture();changedPath.advance(7);changedPath.failBefore=true;fails(changedPath.step);changedPath.existingPath=true;ok("pending ref with unexpected pinned path cannot retry",fails(changedPath.step)&&changedPath.calls.filter(x=>x==="REF").length===1);
+ const pauseRef=fixture();pauseRef.advance(7);pauseRef.failBefore=true;fails(pauseRef.step);pauseRef.current=false;ok("pending ref with revoked authority cannot retry",fails(pauseRef.step)&&pauseRef.calls.filter(x=>x==="REF").length===1);
  const lostDoc=fixture();lostDoc.advance(4);lostDoc.failBefore=true;ok("native create lost before mutation",fails(lostDoc.step));const nativeCalls=lostDoc.calls.length;ok("native create without receipt held not repeated",lostDoc.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_CREATE"&&lostDoc.calls.length===nativeCalls);
  const moved=fixture();moved.step();moved.failBefore=true;fails(moved.step);moved.objects.f1={id:"f1",name:"moved",parents:["else"],mime:"application/vnd.google-apps.folder"};ok("reserved folder moved cannot be recreated",fails(moved.step)&&moved.calls.length===1);
  const y=fixture();y.advance(6);y.lose="FILL";ok("lost Docs fill response recorded as uncertain",fails(y.step));const before=y.calls.length;ok("no blind reissue of uncertain Docs write",y.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_FILL"&&y.calls.length===before);
