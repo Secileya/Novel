@@ -9,7 +9,12 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜W4 REF 安全復原版已原位安裝，現卡既有文件收據讀回（現行停點）
+### 12/18｜W4 真實 Drive 版本號單獨漂移已確診（現行停點）
+
+- **最新實證：** 同一已停用 GAS 專案對原 synthetic fixture 的臨時唯讀探針（SHA256 `e27bad4cd58652ea9804f5536f8a7b3b274733e29f8532a0aa140c8acf6bd22f`，3個本地 mock 情境及雲端逐字讀回通過）確認 Docs GET 200、Drive export 200，27 bytes、SHA256 `d0a1eecf810a5b7e695c29ea57a6801d8ea6e4a892a36802fcfe38e4313cdc4c` 完全等於 `filled.initialSha256`，revisionMatches=true、exactKnownAlpha=true、1 tab/2 body items、下一步正常 `DOC_LITERAL_PATCH`，root/4 rows owner/ACL/appTags/identity/unique/children/metadata/context 均 true。**唯一收據不符是 Drive version 8→9；不是字面內容或 Docs revision 改變。** 探針已移除，重查僅3 code+manifest 四檔。禁止手改 receipt、重插文件、重建 fixture 或放鬆正式原稿 CAS。下一步在固定 synthetic bootstrap 中設計有保留原收據的 version-only 重新觀察證據，必須同 revision/精確 SHA/結構/完整 ACL scope/不變 pin、無倒退；實證後再由同一 checkpoint 續跑 REF。其後才有真實 Git 權限結果。
+- 本次 [CI 50220797182](https://github.com/Secileya/Novel/actions/runs/50220797182) 與前次 [CI 50218923495](https://github.com/Secileya/Novel/actions/runs/50218923495) 最新讀回均 offline=success、family-chain=success。私人 V6 仍未通過 W4 14 項，不開正式同步、不改 V3。
+
+### 12/18｜W4 REF 安全復原版已原位安裝，現卡既有文件收據讀回（前一停點）
 
 - 開發分支 [f7dfe008](https://github.com/Secileya/Novel/commit/f7dfe008bebfe1576e43b0c7441bd26d1f654b9e) 修正唯一固定 synthetic ref 在 durable intent 後、POST 前中斷時無法續跑：只有原 pin/base、已確認 ref 不存在、原 base 無 fixture path、現行授權仍有效才可 create-only 再送一次；既有 ref 永不覆寫，Docs 不重送；W4 初始化回傳已限制的 reason。兩模組 atomic nonforce CAS，GitHub blob SHA 精確核對；本地以 CI 前一個已驗證3份原碼逐模組比較，僅這兩模組不同。70模組重組 `ffe6ee5f69b957bafc2eaf098aa72afee59d184875e52454657b8ae0688c9a22`，完整本地 verifier 5298 + adapter 17、實際本地Git/磁碟Docs 120 checks 通過（重疊測試勿加總成獨立項）。CI [50220797182](https://github.com/Secileya/Novel/actions/runs/50220797182) 尚未完成，正式 release 不認定 PASS。
 - 以原有批准在 paused `Novel_Sync_V6_PRIVATE` 原位保存三份 code，無新 scope/部署/觸發器或設定重置；重新載入逐份 clipboard SHA 精確核對 Code1 `6ad86cdb7f8cecd046166e21f21590a663c600805033c0f5d90161819bc912eb`、Code2 `4ec88278c38134edc7f07a1cba3317a6bde3109e40cf91d92a16ac044ef8c305`、Code3 `54dedb334334f405247f4a196def08c33f84a255ce52d8ce7d4646045893a4fc`、manifest 同 `8ad944e533a54bb95a7569915497304f9dfa2dc8577f8dbb380c2815e48c1450`。
