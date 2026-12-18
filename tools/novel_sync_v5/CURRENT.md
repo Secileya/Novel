@@ -9,7 +9,12 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜W4 真實 Drive 版本號單獨漂移已確診（現行停點）
+### 12/18｜版本漂移復原修補已安裝，真實 provider 冷卻需等待（現行停點）
+
+- 開發源碼 [04fe57ba](https://github.com/Secileya/Novel/commit/04fe57ba84742113b3a516e1b976aee2ae15a0ae) 只改 workspace_bootstrap.js；原始 fill 版本保留為 seedVersion，限未 sealed synthetic fixture，當 revision/精確 SHA/結構/私有 ACL/身分/pin/REF intent 仍正確、Drive version 嚴格上升且沒有既有 grant/evidence 才重新觀察；不重送 Doc 寫入，不改正式 CAS。11個新回歸含多次漂移、原始收據保留、實際內容/revision/ACL/tag/版本倒退/foreign intent/既有 seal 拒絕。70模組本地重組 SHA `93778b42596d9f503b42f401a6f74194a1e2b722afe1ffa473380c1e174c0010`，僅預期 module 改變，5309 core+17 provider mocks、120真實 local Git+disk Docs checks 通過（部分重疊）。CI [50262639598](https://github.com/Secileya/Novel/actions/runs/50262639598) 進行中。
+- 已原地保存 Google Apps Script 三份 source+不變 manifest，重新載入逐檔精確 readback：Code1 `c11cfa5ae665a08c0dded63e70cad5db9d4b8c75b5c8e76d3843065228968816`、2 `eb969dd3e92535972818104b29c543fca3f23b2f5b6061a9bff193119d6cf737`、3 `c434c30914b2b757258d4718dbe70c8936822b779319805142c660b0a161e20b`、manifest 不變 `8ad944e533a54bb95a7569915497304f9dfa2dc8577f8dbb380c2815e48c1450`。同一 W4 真正執行回 `WORKSPACE_BOOTSTRAP_DEFERRED / PROVIDER_OR_SCOPE_REVIEW`；property readback `filled.initialVersion=8`, seedVersion 未設、pending REF/refReady=false/ready=false；`NOVEL_V6_WORKSPACE_BOOTSTRAP_RETRY` 已持久化約1h provider cooldown（確認時剩3583133ms）。當前沒有完成 version reobservation、沒有 REF 寫入；禁止清冷卻、反覆送 provider、重建 fixture、重置原收據。等到原 cooldown 自然到期再跑同一 W4 入口；判明是否為 rate limit／daily quota 後再繼續。V3、正式同步、正式小說原件未動。
+
+### 12/18｜W4 真實 Drive 版本號單獨漂移已確診（前一停點）
 
 - **最新實證：** 同一已停用 GAS 專案對原 synthetic fixture 的臨時唯讀探針（SHA256 `e27bad4cd58652ea9804f5536f8a7b3b274733e29f8532a0aa140c8acf6bd22f`，3個本地 mock 情境及雲端逐字讀回通過）確認 Docs GET 200、Drive export 200，27 bytes、SHA256 `d0a1eecf810a5b7e695c29ea57a6801d8ea6e4a892a36802fcfe38e4313cdc4c` 完全等於 `filled.initialSha256`，revisionMatches=true、exactKnownAlpha=true、1 tab/2 body items、下一步正常 `DOC_LITERAL_PATCH`，root/4 rows owner/ACL/appTags/identity/unique/children/metadata/context 均 true。**唯一收據不符是 Drive version 8→9；不是字面內容或 Docs revision 改變。** 探針已移除，重查僅3 code+manifest 四檔。禁止手改 receipt、重插文件、重建 fixture 或放鬆正式原稿 CAS。下一步在固定 synthetic bootstrap 中設計有保留原收據的 version-only 重新觀察證據，必須同 revision/精確 SHA/結構/完整 ACL scope/不變 pin、無倒退；實證後再由同一 checkpoint 續跑 REF。其後才有真實 Git 權限結果。
 - 本次 [CI 50220797182](https://github.com/Secileya/Novel/actions/runs/50220797182) 與前次 [CI 50218923495](https://github.com/Secileya/Novel/actions/runs/50218923495) 最新讀回均 offline=success、family-chain=success。私人 V6 仍未通過 W4 14 項，不開正式同步、不改 V3。
