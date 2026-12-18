@@ -102,7 +102,16 @@ function createV6WorkspaceBootstrap(io,request,cfg){
    const a=docRead(),h=initial(a);if(a.doc.revisionId!==s.pending.responseRevision||h!==s.pending.targetSha256||a.meta.version===s.pending.version)throw Error("WORKSPACE_BOOTSTRAP_FILL_READBACK");
    save({...s,filled:{initialVersion:a.meta.version,initialRevisionId:a.doc.revisionId,initialSha256:h},pending:null});return out("WORKSPACE_BOOTSTRAP_FILLED");
   }
-  const x=docRead();if(x.meta.version!==s.filled.initialVersion||x.doc.revisionId!==s.filled.initialRevisionId||initial(x)!==s.filled.initialSha256)throw Error("WORKSPACE_BOOTSTRAP_INITIAL_CHANGED");
+  const x=docRead();
+  if(!v6WorkspaceBootstrapFillReceiptValid(s.filled,io.digestText)||x.doc.revisionId!==s.filled.initialRevisionId||initial(x)!==s.filled.initialSha256)throw Error("WORKSPACE_BOOTSTRAP_INITIAL_CHANGED");
+  // Drive can advance its metadata version after a completed native write.
+  // Only this synthetic, unsealed bootstrap may re-observe the exact same
+  // revision and bytes, retaining the original fill receipt version.
+  if(x.meta.version!==s.filled.initialVersion){
+   if(!v6WorkspaceBootstrapVersionAdvances(s.filled.initialVersion,x.meta.version)||s.pending&&(s.refReady||!same(s.pending,{kind:"REF",base:s.base}))||io.readGrant()||io.readEvidence())throw Error("WORKSPACE_BOOTSTRAP_INITIAL_CHANGED");
+   save({...s,filled:{...s.filled,seedVersion:s.filled.seedVersion??s.filled.initialVersion,initialVersion:x.meta.version}});
+   return out("WORKSPACE_BOOTSTRAP_VERSION_REOBSERVED");
+  }
   if(!s.refReady){
    const r=io.gitRef(ref),intent={kind:"REF",base:s.base};
    if(s.pending&&!same(s.pending,intent))throw Error("WORKSPACE_BOOTSTRAP_REF_STATE");
@@ -215,6 +224,12 @@ function testV6WorkspaceBootstrap(){
  const changedRef=fixture();changedRef.advance(7);changedRef.failBefore=true;fails(changedRef.step);changedRef.ref={ref:"refs/heads/validation/novel-v6-workspace-test-123",object:{type:"commit",sha:"b".repeat(40)}};ok("pending conflicting ref is never replaced",fails(changedRef.step)&&changedRef.calls.filter(x=>x==="REF").length===1);
  const changedPath=fixture();changedPath.advance(7);changedPath.failBefore=true;fails(changedPath.step);changedPath.existingPath=true;ok("pending ref with unexpected pinned path cannot retry",fails(changedPath.step)&&changedPath.calls.filter(x=>x==="REF").length===1);
  const pauseRef=fixture();pauseRef.advance(7);pauseRef.failBefore=true;fails(pauseRef.step);pauseRef.current=false;ok("pending ref with revoked authority cannot retry",fails(pauseRef.step)&&pauseRef.calls.filter(x=>x==="REF").length===1);
+ const drift=fixture();drift.advance(7);drift.failBefore=true;fails(drift.step);const driftCalls=drift.calls.length,oldFilled=clone(drift.state.filled),oldPending=clone(drift.state.pending);drift.objects.f4.version="4";
+ ok("settled synthetic metadata version reobserved without provider mutation",drift.step().status==="WORKSPACE_BOOTSTRAP_VERSION_REOBSERVED"&&drift.calls.length===driftCalls&&C(drift.state.pending)===C(oldPending)&&drift.state.filled.seedVersion===oldFilled.initialVersion&&drift.state.filled.initialRevisionId===oldFilled.initialRevisionId&&drift.state.filled.initialSha256===oldFilled.initialSha256&&drift.state.filled.initialVersion==="4");
+ drift.objects.f4.version="5";ok("further monotonic same-revision observation retains original version",drift.step().status==="WORKSPACE_BOOTSTRAP_VERSION_REOBSERVED"&&drift.state.filled.seedVersion==="3"&&drift.state.filled.initialVersion==="5"&&drift.calls.length===driftCalls);
+ ok("same checkpoint proceeds to ref and seals new observed baseline",drift.step().status==="WORKSPACE_BOOTSTRAP_REF_READY"&&drift.step().status==="WORKSPACE_BOOTSTRAP_READY"&&drift.evidence.created[0].initialVersion==="5"&&drift.evidence.created[0].seedVersion==="3"&&v6WorkspaceBootstrapGrantValid(hash,drift.request,drift.cfg,drift.state,drift.grant,drift.evidence));
+ for(const [label,change] of [["revision",x=>{x.objects.f4.revision="foreign";}],["content",x=>{x.objects.f4.text="other";}],["ACL",x=>{x.objects.f4.shared=true;}],["tag",x=>{x.objects.f4.appProperties.novelV6WorkspaceFixture="bad";}],["rollback",x=>{x.objects.f4.version="2";}],["foreign pending",x=>{x.state.pending={kind:"FILL"};}],["unexpected evidence",x=>{x.evidence={};}]]){const x=fixture();x.advance(7);x.objects.f4.version="4";change(x);const before=C(x.state),n=x.calls.length;ok("synthetic version drift with "+label+" is held",fails(x.step)&&C(x.state)===before&&x.calls.length===n);}
+ const lateDrift=fixture();lateDrift.advance(8);lateDrift.lose="SEAL";fails(lateDrift.step);lateDrift.objects.f4.version="4";ok("lost seal response cannot rewrite original evidence",fails(lateDrift.step)&&lateDrift.state.filled.initialVersion==="3");
  const lostDoc=fixture();lostDoc.advance(4);lostDoc.failBefore=true;ok("native create lost before mutation",fails(lostDoc.step));const nativeCalls=lostDoc.calls.length;ok("native create without receipt held not repeated",lostDoc.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_CREATE"&&lostDoc.calls.length===nativeCalls);
  const moved=fixture();moved.step();moved.failBefore=true;fails(moved.step);moved.objects.f1={id:"f1",name:"moved",parents:["else"],mime:"application/vnd.google-apps.folder"};ok("reserved folder moved cannot be recreated",fails(moved.step)&&moved.calls.length===1);
  const y=fixture();y.advance(6);y.lose="FILL";ok("lost Docs fill response recorded as uncertain",fails(y.step));const before=y.calls.length;ok("no blind reissue of uncertain Docs write",y.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_FILL"&&y.calls.length===before);
@@ -255,6 +270,13 @@ function testV6WorkspaceBootstrap(){
 function v6WorkspaceBootstrapRequestValid(r,writer){
  return !!(r&&r.schema===1&&r.writerId===writer&&/^[A-Za-z0-9_-]{1,180}$/.test(writer||"")&&r.ownerApproved===true&&r.productionTarget===false&&r.mode==="ISOLATED_VALIDATION_ONLY"&&typeof r.runId==="string"&&/^[a-z0-9][a-z0-9-]{5,29}$/.test(r.runId)&&v6NativeCanonical(Object.keys(r).sort())===v6NativeCanonical(["mode","ownerApproved","productionTarget","runId","schema","writerId"].sort()));
 }
+function v6WorkspaceBootstrapVersionAdvances(a,b){
+ const v=x=>typeof x==="string"&&/^[0-9]{1,40}$/.test(x);
+ return v(a)&&v(b)&&a.padStart(40,"0")<b.padStart(40,"0");
+}
+function v6WorkspaceBootstrapFillReceiptValid(f,digest){
+ return !!(f&&/^[0-9]{1,40}$/.test(f.initialVersion||"")&&typeof f.initialVersion==="string"&&typeof f.initialRevisionId==="string"&&f.initialRevisionId&&v6WorkspaceFixtureInitialIndex(f.initialSha256,digest)>=0&&(!Object.hasOwn(f,"seedVersion")||v6WorkspaceBootstrapVersionAdvances(f.seedVersion,f.initialVersion))&&Object.keys(f).every(k=>["initialVersion","initialRevisionId","initialSha256","seedVersion"].includes(k)));
+}
 // Match the grant to the completed creation checkpoint, not merely two
 // independently editable properties. Revoking the owner request stops writes.
 function v6WorkspaceBootstrapGrantValid(digest,r,cfg,s,g,e,parentPin){
@@ -263,7 +285,7 @@ function v6WorkspaceBootstrapGrantValid(digest,r,cfg,s,g,e,parentPin){
  const name="V6-fixture-"+r.runId,path="小說/測試/"+name+".txt",layout=s.rows.slice(0,3).map((x,i)=>({id:x.id,name:["V6_WORKSPACE_FIXTURE_"+r.runId,"小說","測試"][i]})),fixtures=[{documentId:s.rows[3].id,name,path,profile:"DOC_TEXT_V1",mime:"text/plain",origin:"SYNTHETIC_BOOTSTRAP_ONLY"}],seal=digest(C({layout,fixtures}));
  const binding={repository:"Secileya/Novel",mode:r.mode,productionTarget:false,writerId:w,rootId:s.rows[0].id,ref:"validation/novel-v6-workspace-"+r.runId,fixtureSeal:seal};
  const grant={schema:2,ownerApproved:true,writerId:w,mode:r.mode,productionTarget:false,binding,layout,fixtures,fixtureDocumentIds:[s.rows[3].id],activePath:path};
- if(C(g)!==C(grant)||!/^[0-9]{1,40}$/.test(s.filled.initialVersion||"")||typeof s.filled.initialRevisionId!=="string"||!s.filled.initialRevisionId||v6WorkspaceFixtureInitialIndex(s.filled.initialSha256,digest)<0)return false;
+ if(C(g)!==C(grant)||!v6WorkspaceBootstrapFillReceiptValid(s.filled,digest))return false;
  const created=[{documentId:s.rows[3].id,name,parentId:s.rows[2].id,origin:"SYNTHETIC_BOOTSTRAP_ONLY",operationKey:s.rows[3].key,...s.filled}];
  return C(e)===C({schema:1,writerId:w,fixtureSeal:seal,status:"CREATED_AND_READ_BACK",created,seal:digest(C({writerId:w,fixtureSeal:seal,created}))});
 }
@@ -296,7 +318,7 @@ function novelV6WorkspaceInitializeStep(){
  return v6WorkspaceInitializeStep({authorized,idle,installState:()=>read("NOVEL_V6_INSTALL_STATE"),privateReady,installStep:novelV6InstallPrivateStep,bootstrapStep:novelV6WorkspaceBootstrapStep});
 }
 function novelV6WorkspaceInitialize(){
- const start=Date.now(),advance=new Set(["INSTALL_LAYOUT_PROGRESS","INSTALL_LAYOUT_COMPLETE","INSTALL_CONFIGURED_BASE","INSTALL_CONFIGURED_NATIVE","INSTALL_CONFIGURED_READING","INSTALL_PRIVATE_READY_DISABLED","BOOTSTRAP_PROGRESS","BOOTSTRAP_PRIVATE_READY","NATIVE_SETUP_PROGRESS","NATIVE_SETUP_PRIVATE_READY","READING_SETUP_PROGRESS","READING_SETUP_PRIVATE_READY","WORKSPACE_BOOTSTRAP_PINNED","WORKSPACE_BOOTSTRAP_CREATED","WORKSPACE_BOOTSTRAP_TAGGED","WORKSPACE_BOOTSTRAP_FILLED","WORKSPACE_BOOTSTRAP_REF_READY"]);
+ const start=Date.now(),advance=new Set(["INSTALL_LAYOUT_PROGRESS","INSTALL_LAYOUT_COMPLETE","INSTALL_CONFIGURED_BASE","INSTALL_CONFIGURED_NATIVE","INSTALL_CONFIGURED_READING","INSTALL_PRIVATE_READY_DISABLED","BOOTSTRAP_PROGRESS","BOOTSTRAP_PRIVATE_READY","NATIVE_SETUP_PROGRESS","NATIVE_SETUP_PRIVATE_READY","READING_SETUP_PROGRESS","READING_SETUP_PRIVATE_READY","WORKSPACE_BOOTSTRAP_PINNED","WORKSPACE_BOOTSTRAP_CREATED","WORKSPACE_BOOTSTRAP_TAGGED","WORKSPACE_BOOTSTRAP_FILLED","WORKSPACE_BOOTSTRAP_VERSION_REOBSERVED","WORKSPACE_BOOTSTRAP_REF_READY"]);
  let n=0,result;
  do{result=novelV6WorkspaceInitializeStep();n++;if(!advance.has(result.step?.status))break;}while(n<8&&Date.now()-start<60000);
  return {...result,stepsThisRun:n};
