@@ -9,7 +9,10 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜真實 Docs API SERVICE_DISABLED 已修復，W4 fixture 可續（現行停點）
+### 12/18｜真實 Docs API SERVICE_DISABLED 已修復，W4 fixture 已完成寫入，讀回需核實（現行停點）
+
+- **最新續跑實證（優先於以下早期停點）：** Docs API 修復後同一 W4 再執行回 REVIEW。唯讀 Apps Script property 確認4 rows、tagged=true、filled=false、pending.kind=FILL 且已有 responseRevision，refReady=false、ready=false；禁止再送 insert 或手改 checkpoint。預期 target SHA256 `d0a1eecf810a5b7e695c29ea57a6801d8ea6e4a892a36802fcfe38e4313cdc4c` 精確為 27-byte 無 BOM alpha；Drive/Docs connector 實讀文件唯一 alpha 段、原回應 revision 雜湊與目前 Docs revision 完全相同，實際 connector export 30-byte BOM+alpha SHA256 `70fb48d311cbb9df370b17df1e1a2791d7721c5abcfe0966345ceef0756805f3` 是既有 fixture envelope variant 6。**此次已確實寫入，不能重做。** 下一步用 GAS 同一路徑只讀核實非空匯出實際 bytes/digest、Drive version 及 responseRevision、同份文檔結構。若確認空/非空 envelope 漂移，修補務必只允許已驗證 responseRevision、已變更 Drive version、synthetic fixture 同字面且已知精確 exporter envelope，保持一般正式來源 CAS/字節基線嚴格。禁止僅為通過驗收手改 targetSha 或重寫 alpha。
+
 
 - 以同一 Apps Script 內新建、已 Syntax check / local mock / 完整雲端讀回驗證的臨時純讀診斷，確認全部4 fixture rows 的 owner、ACL、精確身分、私有 app tags、唯一名稱及三層精確子項通過，root/version/meta readback/stability 全 true；真實 GAS Docs REST GET 回 HTTP403/PERMISSION_DENIED/`SERVICE_DISABLED`，Drive export HTTP200。無 property/fixture/文件/觸發器寫入。證實不是資料破損或 OAuth scope 缺失。
 - 該 Google 專案設定為「預設」Cloud project；[官方進階服務說明](https://developers.google.com/apps-script/guides/services/advanced) 確認加入 Docs v1 自動啟用相應 API，既有 drive scope 已足夠（[Docs GET scopes](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get)）。同一專案 UI 加入 Docs v1，重載 manifest 與經本地 build 驗證的預期精確相同，仍7 scope、executionApi MYSELF、Drive v3 未動，未要求新授權。Manifest SHA256 `8ad944e533a54bb95a7569915497304f9dfa2dc8577f8dbb380c2815e48c1450`。**沒有切換 GCP project**。
