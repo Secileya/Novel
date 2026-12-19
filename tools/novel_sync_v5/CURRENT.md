@@ -1,5 +1,5 @@
 # Novel Sync V6｜現行總目標與唯一工程交接
-更新：2026-12-18。作者已確認架構級重構。工程規則，非小說 Canon。
+更新：2026-12-19。作者已確認架構級重構。工程規則，非小說 Canon。
 
 > 永久入口：[SYNC_CURRENT.md](../../SYNC_CURRENT.md)。本檔保留歷史路徑 novel_sync_v5，不表示回到 V5。**舊 S3 與 S1–S4/B01–B12 施工順序已被新目標取代，禁止繼續舊待辦。** 新 AI 不必依賴聊天記憶或要求作者重述需求。舊48模組、2356測試和74必需發布檔只是基線，不是必須維持的架構。
 
@@ -9,7 +9,15 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/18｜隔離 bootstrap 精簡版已原位安裝，等待既有冷卻到期（現行停點）
+### 12/19｜W4 每日限額與唯讀狀態修正（現行停點）
+
+- 依台灣時間，19:42 已核對舊程式、無其他執行、安裝 31/31、0 個觸發器，從同一筆隔離測試執行一次 `novelV6WorkspaceOwnerW4Step`。19:42:44 回報 `WORKSPACE_BOOTSTRAP_DEFERRED_DAILY_RATE`。原狀態仍是 4 列、初始版 8、沒有 seedVersion，原文摘要及 REF base 相符，REF pending，refReady 與 ready 均為 false。未觀察到測試分支，W4 仍為 0/14。這版沒有指出是哪個請求，不據此推斷 GitHub 寫入權限。
+- [105ff605](https://github.com/Secileya/Novel/commit/105ff605777d669d8fe9675eaddb00931a9565ad) 修正 `novelV6WorkspaceOwnerStatus` 只讀安裝計時器的問題。現在同時讀取各隔離階段已有的冷卻時間，顯示尚未到期的最晚期限。W4 啟動遇限額時傳回固定操作名稱與 retryAt，排除私人內容。原先的安裝、文件、授權、版本與衝突檢查保持。原專案已原位保存，重新載入後三份程式與 manifest 逐檔符合候選包，換行統一為 LF。20:08:27 唯讀查詢確認 `W4_BOOTSTRAP`、cooldownActive=true、retryAt=1797684164476、0 觸發器、正式寫入及排程均停用。
+- 本地 70 模組 5,353 項核心與 21 項介面檢查通過。另以相同建置模擬版本 8→9、七個請求位置的每日限額、建立 REF 後回應遺失共九種路徑，均只建立一次合成 REF，沒有重寫文件。這些結果不能代替雲端驗收。[94b328bf](https://github.com/Secileya/Novel/commit/94b328bfdde268872df50f7021e9aec7269684b6) 只把 family-chain 時間上限調成 40 分鐘。[回歸 754](https://github.com/Secileya/Novel/actions/runs/50482860001) 兩項均通過。[回歸 755](https://github.com/Secileya/Novel/actions/runs/50483799578) 的 offline 已通過，family-chain 待讀回。
+- 家庭檔僅做離線重建。固定 main `8bfaf7ec` 的 01 原文 1,901,411 bytes，35 份副檔中 22 份在 01 內逐字連續出現。12/16 的附錄套用現有主檔只能達到 34/35，第 12 號已更動。以最新第 12 號及其餘 12 份重建測試副本，原 01 前綴完全保留，35/35 全文吻合，37 卷可重建 2,056,188 bytes，候選 blob `4cdbd680efe368b0b62f542b6fb71e58ed84e465`。未合併、未變動正式原稿或分卷，未認定語義驗收通過。
+- 下一步在 2026-12-19 20:42:44.476 +08:00 之後核對唯讀狀態與在途執行，再由同一私人專案執行一次 W4。此為本地重試下限，沒有預測供應商的配額重設時間。檢查回傳的 detail、reason、providerStatus、retryAt 及既有收據。保留 REF 意圖和原文件，不清計時器、不手建分支、不碰 V3、不開正式同步。
+
+### 12/18｜隔離 bootstrap 精簡版已原位安裝，等待既有冷卻到期（前一停點）
 
 - 在冷卻期間只進行離線重構及已核准的原位 source 更新，不再發送 provider fixture 請求。[b9c011a7](https://github.com/Secileya/Novel/commit/b9c011a7a631fcb13c07520ac0eb13291594eb79) 只改既有 workspace_bootstrap.js：四列完整時合併逐項名稱查找和完整子層查找，獨立 metadata、唯一完整 child list、精確欄位與每列 ACL 均保留，少3次 list+3次 ACL logical calls；已 ready 後的歷史行搜尋不變。保留完整版本漂移修補。冷卻時回報 bounded reason enum，例如 DAILY_RATE/HTTP_RATE/LOCAL_COOLDOWN，不洩漏 provider message。定向新增8項、bootstrap65、initializer13通過；70模組完整 local verifier 5317+17 adapter mocks，SHA `22a35b67d3fa183ce78f785795112d56c11425b1db88b185c859b6565871206b`，逐模組比對只變這一個模組。新 CI [50263607657](https://github.com/Secileya/Novel/actions/runs/50263607657) pending；前版 CI50262639598 offline success/family-chain 尚進行。
 - 私人 `Novel_Sync_V6_PRIVATE` 已保存並重新載入驗證當前4檔：Code1 `cb9a7e5653512d46cd37d648cad0e634e71f12af87377a7bd08e10fa8339eca2`、2 `fca088361fee187764e524a95fb57742e38a57eab9a91dc6a9088f0b4bec816a`、3 `2f4132b201e36b59c22f683b6bcbeb8b8ebdc0c79b1b495ad3ed48b14dc46f90`、原 manifest `8ad944e533a54bb95a7569915497304f9dfa2dc8577f8dbb380c2815e48c1450` 未變。確認 state 仍初始版本8、REF pending、refReady=false、ready=false；enabled/scheduleApproved/publicWritesEnabled=false。**保存的現有 cooldown 到台灣時間 2026-12-18 18:07:58**（讀回尚餘55分鐘），不能清除、不能提前嘗試 provider、不能改舊 V3 或正式資料。時間過後使用同一 W4 入口，先觀察 `WORKSPACE_BOOTSTRAP_VERSION_REOBSERVED` 或具體原因；若成功再固定 REF 驗收，繼續以收據核銷，不重做 Doc 或建其他 fixture。無需使用者額外授權。真實 W4 尚未通過、正式同步尚未啟用。
