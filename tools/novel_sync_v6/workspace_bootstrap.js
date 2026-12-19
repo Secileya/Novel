@@ -173,38 +173,51 @@ function novelV6WorkspaceBootstrapRun_(recovery){
  const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_BOOTSTRAP_BUSY");
  const retry=ctx.keys.bootstrapRetry,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),x=>props.setProperty(retry,String(x)),{ms:75000,fetch:80,drive:160,blob:20});
  novelV5ActiveBudget_=budget;
+ // Fixed labels below identify the attempted operation without logging a URL,
+ // document, provider response, exception or credential.
+ let operation=null;
  try{
+  budget.check();
   const current=()=>ctx.current()&&props.getProperty(invKey)===invRaw&&props.getProperty(setupKey)===setupRaw&&(!recovery||!props.getProperty("NOVEL_V6_RUNTIME_HEALTH"));
   const noTriggers=()=>ScriptApp.getProjectTriggers().length===0,bind=validateV6NativeBindings(cfg,inv,[],writer);
   if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[bind.native,bind.evidence,cfg.bindings.transfer].some(x=>x.allowInitialize!==false))return out("WORKSPACE_BOOTSTRAP_PRIVATE_SETUP_REQUIRED");
   const ready=()=>current()&&noTriggers(),read=k=>JSON.parse(props.getProperty(k)||"null"),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=a=>a.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bs)),digestText=s=>digestBytes(encode(s));
   const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)",norm=m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true});
-  const call=fn=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");return budget.call("drive",fn);};
-  function meta(k){if(!id(k))throw Error("WORKSPACE_BOOTSTRAP_ID");return norm(call(()=>Drive.Files.get(k,{fields,supportsAllDrives:true})));}
-  function ownerOnly(k){if(!id(k))return false;const p=call(()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";}
+  const call=(label,fn)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");operation=label;return budget.call("drive",fn);};
+  function meta(k){if(!id(k))throw Error("WORKSPACE_BOOTSTRAP_ID");return norm(call("DRIVE_METADATA",()=>Drive.Files.get(k,{fields,supportsAllDrives:true})));}
+  function ownerOnly(k){if(!id(k))return false;const p=call("DRIVE_ACL",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";}
   function list(p,n){
    if(!id(p)||n!==undefined&&(!["小說","測試","V6_WORKSPACE_FIXTURE_"+request.runId,"V6-fixture-"+request.runId].includes(n)))throw Error("WORKSPACE_BOOTSTRAP_LIST_SCOPE");
    const q="'"+p+"' in parents and trashed=false"+(n===undefined?"":" and name='"+n+"'");let token=null,seen=new Set(),items=[];
-   for(let i=0;i<4;i++){const r=call(()=>Drive.Files.list({q,spaces:"drive",corpora:"user",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};seen.add(r.nextPageToken);token=r.nextPageToken;}
+   for(let i=0;i<4;i++){const r=call("DRIVE_LIST",()=>Drive.Files.list({q,spaces:"drive",corpora:"user",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};seen.add(r.nextPageToken);token=r.nextPageToken;}
    return {complete:false,items};
   }
   const gitHost="https://api.github.com/repos/Secileya/Novel",docsHost="https://docs.googleapis.com/v1/documents/",driveHost="https://www.googleapis.com/drive/v3/files/",branch="validation/novel-v6-workspace-"+request.runId;
   function http(host,p,method,body,missing=false,bytes=false){
    if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");const git=host===gitHost,token=git?props.getProperty("NOVEL_V6_GITHUB_TOKEN"):ScriptApp.getOAuthToken();if(!token)throw Error("WORKSPACE_BOOTSTRAP_AUTH");
    const o={method,headers:{Authorization:"Bearer "+token,Accept:git?"application/vnd.github+json":"application/json"},muteHttpExceptions:true,followRedirects:false};if(git)o.headers["X-GitHub-Api-Version"]="2022-11-28";if(body!==undefined){o.contentType="application/json";o.payload=JSON.stringify(body);}
+   operation=git?(method==="post"?"FETCH_GIT_CREATE_REF":"FETCH_GIT_READ"):host===docsHost?(method==="post"?"FETCH_DOCS_WRITE":"FETCH_DOCS_READ"):bytes?"FETCH_DRIVE_EXPORT":"FETCH_DRIVE_METADATA";
    const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+p,o)),status=r.getResponseCode();if(status===404&&missing)return null;budget.http(status,r.getAllHeaders());if(status!==200&&status!==201)throw Error("WORKSPACE_BOOTSTRAP_HTTP_"+status);const b=r.getContent();if(b.length>16*1024*1024)throw Error("WORKSPACE_BOOTSTRAP_RESPONSE_SIZE");return bytes?b:JSON.parse(r.getContentText());
   }
   function gitGet(p){if(p!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}$/.test(p))throw Error("WORKSPACE_BOOTSTRAP_GIT_GET");return http(gitHost,p,"get");}
   const git=createV6PinnedGit({repository:"Secileya/Novel",maxBytes:4096,get:v6ImmutableGitReadCache(gitGet),gitBytes:()=>{throw Error("WORKSPACE_BOOTSTRAP_GIT_BYTES_DENIED");},gitBlob:()=>null,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
   function knownDoc(k){const s=read(STATE);if(!id(k)||s?.rows?.length!==4||s.rows[3].id!==k)throw Error("WORKSPACE_BOOTSTRAP_DOC_SCOPE");return k;}
   function readDocument(k){knownDoc(k);const a=meta(k),d=http(docsHost,encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get"),bytes=http(driveHost,encodeURIComponent(k)+"/export?mimeType=text%2Fplain","get",undefined,false,true),z=meta(k);if(C(a)!==C(z)||!ownerOnly(k))throw Error("WORKSPACE_BOOTSTRAP_DOC_RACE");return {meta:z,doc:d,bytes};}
-  function create(m){const s=read(STATE),p=s?.pending;if(p?.kind!=="CREATE"||(p.reservedId?m.id!==p.reservedId||m.mimeType!=="application/vnd.google-apps.folder":m.id!==undefined||m.mimeType!=="application/vnd.google-apps.document")||m.parents?.length!==1||m.parents[0]!==p.parentId||m.appProperties?.novelV6WorkspaceBootstrap!==p.key||m.appProperties?.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_CREATE_SCOPE");return call(()=>Drive.Files.create(m,null,{fields:"id"}));}
-  function tag(k,t){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="TAG"||t.novelV6WorkspaceFixture!==s.pending.key||t.novelV6WorkspaceBootstrap!==s.rows[3].key||t.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_TAG_SCOPE");return call(()=>Drive.Files.update({appProperties:t},k,null,{fields:"id"}));}
+  function create(m){const s=read(STATE),p=s?.pending;if(p?.kind!=="CREATE"||(p.reservedId?m.id!==p.reservedId||m.mimeType!=="application/vnd.google-apps.folder":m.id!==undefined||m.mimeType!=="application/vnd.google-apps.document")||m.parents?.length!==1||m.parents[0]!==p.parentId||m.appProperties?.novelV6WorkspaceBootstrap!==p.key||m.appProperties?.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_CREATE_SCOPE");return call("DRIVE_CREATE",()=>Drive.Files.create(m,null,{fields:"id"}));}
+  function tag(k,t){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="TAG"||t.novelV6WorkspaceFixture!==s.pending.key||t.novelV6WorkspaceBootstrap!==s.rows[3].key||t.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_TAG_SCOPE");return call("DRIVE_TAG",()=>Drive.Files.update({appProperties:t},k,null,{fields:"id"}));}
   function fill(k,p){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="FILL"||p.writeControl?.requiredRevisionId!==s.pending.revision||digestText(C(p))!==s.pending.patchSha256||p.requests?.length!==1||p.requests[0].insertText?.text!==v6WorkspaceFixtureTexts()[0])throw Error("WORKSPACE_BOOTSTRAP_FILL_SCOPE");return http(docsHost,encodeURIComponent(k)+":batchUpdate","post",p);}
-  const io={current,ready,noTriggers,parentPin:ctx.parentPin,protectedIds:ctx.protectedIds,meta,ownerOnly,find:list,children:p=>list(p),allocateFolders:()=>call(()=>Drive.Files.generateIds({count:3,space:"drive",type:"files"})).ids,findReserved:k=>{const s=read(STATE);if(!id(k)||!s?.folderIds?.includes(k))throw Error("WORKSPACE_BOOTSTRAP_RESERVED_SCOPE");return http(driveHost,encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),"get",undefined,true);},digestBytes,digestText,encode,nonce:()=>Utilities.getUuid(),mainHead:git.head,pathAt:git.locate,gitRef:r=>{if(r!==branch)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/ref/heads/"+r,"get",undefined,true);},createRef:(r,base)=>{const s=read(STATE);if(r!==branch||s?.pending?.kind!=="REF"||s.base!==base||s.pending.base!==base)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/refs","post",{ref:"refs/heads/"+r,sha:base});},create,tag,fill,readDocument,readState:()=>read(STATE),writeState:s=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperty(STATE,JSON.stringify(s));},readGrant:()=>read(GRANT),readEvidence:()=>read(EVID),writeSeal:(g,e)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperties({[GRANT]:JSON.stringify(g),[EVID]:JSON.stringify(e)});}};
+  const io={current,ready,noTriggers,parentPin:ctx.parentPin,protectedIds:ctx.protectedIds,meta,ownerOnly,find:list,children:p=>list(p),allocateFolders:()=>call("DRIVE_IDS",()=>Drive.Files.generateIds({count:3,space:"drive",type:"files"})).ids,findReserved:k=>{const s=read(STATE);if(!id(k)||!s?.folderIds?.includes(k))throw Error("WORKSPACE_BOOTSTRAP_RESERVED_SCOPE");return http(driveHost,encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),"get",undefined,true);},digestBytes,digestText,encode,nonce:()=>Utilities.getUuid(),mainHead:git.head,pathAt:git.locate,gitRef:r=>{if(r!==branch)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/ref/heads/"+r,"get",undefined,true);},createRef:(r,base)=>{const s=read(STATE);if(r!==branch||s?.pending?.kind!=="REF"||s.base!==base||s.pending.base!==base)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/refs","post",{ref:"refs/heads/"+r,sha:base});},create,tag,fill,readDocument,readState:()=>read(STATE),writeState:s=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperty(STATE,JSON.stringify(s));},readGrant:()=>read(GRANT),readEvidence:()=>read(EVID),writeSeal:(g,e)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperties({[GRANT]:JSON.stringify(g),[EVID]:JSON.stringify(e)});}};
   const result=createV6WorkspaceBootstrap(io,request,cfg).step();return {...result,logicalCalls:budget.counts()};
- }catch(e){const reason=e?.v5Deferred?v6WorkspaceBootstrapDeferredReason(e):/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW";return out(e?.v5Deferred?"WORKSPACE_BOOTSTRAP_DEFERRED":"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",{reason,logicalCalls:budget.counts()});}
+ }catch(e){const reason=e?.v5Deferred?v6WorkspaceBootstrapDeferredReason(e):/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW";return out(e?.v5Deferred?"WORKSPACE_BOOTSTRAP_DEFERRED":"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",{reason,logicalCalls:budget.counts(),...v6WorkspaceBootstrapPause(e,operation)});}
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
+}
+
+function v6WorkspaceBootstrapPause(e,operation){
+ if(e?.v5Deferred!==true)return {};
+ const k=NovelV5Budget.diagnostic(e).kind;
+ const local=["LOCAL_BUDGET","LOCAL_COOLDOWN","SHARED_COOLDOWN"].includes(k);
+ const allowed=["DRIVE_METADATA","DRIVE_ACL","DRIVE_LIST","DRIVE_CREATE","DRIVE_TAG","DRIVE_IDS","FETCH_GIT_CREATE_REF","FETCH_GIT_READ","FETCH_DOCS_WRITE","FETCH_DOCS_READ","FETCH_DRIVE_EXPORT","FETCH_DRIVE_METADATA"];
+ return {providerStatus:!local&&allowed.includes(operation)?operation:null,retryAt:Number.isSafeInteger(e.retryAt)&&e.retryAt>0?e.retryAt:0};
 }
 
 function v6WorkspaceBootstrapDeferredReason(e){
@@ -246,6 +259,19 @@ function testV6WorkspaceBootstrap(){
  const incomplete=fixture();incomplete.advance(7);incomplete.io.children=()=>({complete:false,items:[]});ok("incomplete full child list stops before ref",fails(incomplete.step)&&!incomplete.ref);
  for(const k of ["DAILY_RATE","RATE","LOCAL_COOLDOWN","HTTP_RATE"])ok("deferred cause bounded "+k,v6WorkspaceBootstrapDeferredReason({v6ProviderDiagnostic:{kind:k}})==="WORKSPACE_BOOTSTRAP_DEFERRED_"+k);
  ok("deferred provider detail never leaked",v6WorkspaceBootstrapDeferredReason({message:"secret",v6ProviderDiagnostic:{kind:"secret"}})==="WORKSPACE_BOOTSTRAP_DEFERRED_UNKNOWN");
+ let until=0,called=0,err;
+ const budget=NovelV5Budget.create(()=>1000,()=>until,t=>{until=t;},{ms:5000,drive:2,fetch:2,blob:1});
+ try{budget.call("fetch",()=>{called++;throw Error("Service invoked too many times for one day: urlfetch. private data");});}catch(ex){err=ex;}
+ const info=v6WorkspaceBootstrapPause(err,"FETCH_DOCS_READ");
+ ok("daily pause keeps exact retry time and bounded operation",info.retryAt===3601000&&until===info.retryAt&&info.providerStatus==="FETCH_DOCS_READ"&&!JSON.stringify(info).includes("private"));
+ ok("unknown operation never exposed",v6WorkspaceBootstrapPause(err,"PRIVATE_STRING").providerStatus===null);
+ let wait;try{budget.call("drive",()=>{called++;});}catch(ex){wait=ex;}
+ ok("deferred budget cannot issue another call",called===1&&wait?.v5Deferred===true);
+ const next=NovelV5Budget.create(()=>2000,()=>until,()=>{throw Error("unexpected cooldown reset");},{ms:5000,drive:2,fetch:2,blob:1});
+ try{next.call("drive",()=>{called++;});}catch(ex){wait=ex;}
+ const local=v6WorkspaceBootstrapPause(wait,"DRIVE_LIST");
+ ok("stored cooldown does not blame a provider or move the timer",called===1&&local.providerStatus===null&&local.retryAt===until&&next.counts().drive===0);
+ ok("ordinary errors carry no retry claim",Object.keys(v6WorkspaceBootstrapPause(Error("oops"),"DRIVE_ACL")).length===0);
  const lostDoc=fixture();lostDoc.advance(4);lostDoc.failBefore=true;ok("native create lost before mutation",fails(lostDoc.step));const nativeCalls=lostDoc.calls.length;ok("native create without receipt held not repeated",lostDoc.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_CREATE"&&lostDoc.calls.length===nativeCalls);
  const moved=fixture();moved.step();moved.failBefore=true;fails(moved.step);moved.objects.f1={id:"f1",name:"moved",parents:["else"],mime:"application/vnd.google-apps.folder"};ok("reserved folder moved cannot be recreated",fails(moved.step)&&moved.calls.length===1);
  const y=fixture();y.advance(6);y.lose="FILL";ok("lost Docs fill response recorded as uncertain",fails(y.step));const before=y.calls.length;ok("no blind reissue of uncertain Docs write",y.step().status==="WORKSPACE_BOOTSTRAP_UNCERTAIN_FILL"&&y.calls.length===before);

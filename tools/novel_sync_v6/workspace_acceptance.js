@@ -447,7 +447,14 @@ function v6WorkspaceOwnerW4Step(io){
   // Do not create any cursor property until the existing fresh installer is
   // finished: its allowlist intentionally rejects unknown initial properties.
   const r=io.initialize();
-  if(r?.status!=="WORKSPACE_INITIALIZE_READY_DISABLED")return out("WORKSPACE_OWNER_W4_INITIALIZING",{operation:safe(r?.status),detail:safe(r?.step?.status),reason:safe(r?.step?.reason)});
+  if(r?.status!=="WORKSPACE_INITIALIZE_READY_DISABLED"){
+   const step=r?.step,info={operation:safe(r?.status),detail:safe(step?.status),reason:safe(step?.reason)};
+   if(step?.status==="WORKSPACE_BOOTSTRAP_DEFERRED"){
+    info.providerStatus=safe(step.providerStatus);
+    info.retryAt=Number.isSafeInteger(step.retryAt)&&step.retryAt>0?step.retryAt:0;
+   }
+   return out("WORKSPACE_OWNER_W4_INITIALIZING",info);
+  }
   const pin=io.pin();
   if(!pin||!io.idle()||io.read()!==null)return out("WORKSPACE_OWNER_W4_SCOPE_REVIEW");
   s={schema:1,pin,next:0,completed:[]};
@@ -627,6 +634,12 @@ function testV6WorkspaceOwnerW4(){
  const io={idle:()=>enabled,pin:()=>pin,read:()=>s&&JSON.parse(JSON.stringify(s)),save:x=>{s=JSON.parse(JSON.stringify(x));},initialize:()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}}),run:k=>{calls++;return results.shift()||{status:stages.find(x=>x[0]===k)[1],...(k.startsWith("UNIFIED_LITERAL_AUTHOR")?{sameDocument:true,updates:["D2G_UPDATE_CANDIDATE","G2D_UPDATE_CANDIDATE"],phase:"PROMOTED",productionCASVerified:false,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,isolatedWheelStepRecorded:true,wheelLane:"AUTHOR",wheelStatus:"UNIFIED_RUNTIME_STEP_RECORDED"}:k==="UNIFIED_LITERAL_WHEEL_REVIEW"?{scopedReviewOnly:true,completedLanes:7,totalLanes:7,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,liveW4Passed:false,productionWritesAuthorized:false,activated:false}:k==="UNIFIED_LITERAL_PAIR"?{paired:1,driveRows:4,fullInventoryVerified:false,unifiedProductionTransportVerified:false}:k.startsWith("UNIFIED_LITERAL_")?{completed:8,total:8,unifiedProductionTransportVerified:false,unifiedWheelVerified:false,measuredPhases:k==="UNIFIED_LITERAL_PREVIEW"?["QUEUE","PREVIEW"]:["QUEUE"],previewCompleted:k==="UNIFIED_LITERAL_PREVIEW"?5:0,previewTotal:5}:{})};}};
  const step=()=>v6WorkspaceOwnerW4Step(io);
  ok("fresh setup never writes cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZING"&&s===null&&calls===0);
+ io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_DEFERRED",reason:"WORKSPACE_BOOTSTRAP_DEFERRED_DAILY_RATE",providerStatus:"FETCH_DOCS_READ",retryAt:3601000,message:"private details"}});
+ const paused=step();
+ ok("owner sees retry deadline and stage without raw response or cursor writes",paused.retryAt===3601000&&paused.providerStatus==="FETCH_DOCS_READ"&&!JSON.stringify(paused).includes("private")&&s===null&&calls===0);
+ io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_DEFERRED",providerStatus:"private details",retryAt:"private details"}});
+ const badPause=step();
+ ok("owner strips invalid provider and deadline",badPause.retryAt===0&&badPause.providerStatus===null&&s===null);
  io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"WORKSPACE_BOOTSTRAP_HTTP_403"}});ok("initialization exposes bounded provider reason",step().reason==="WORKSPACE_BOOTSTRAP_HTTP_403"&&s===null);
  io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"unexpected secret data"}});ok("initialization redacts raw provider reason",step().reason===null&&s===null);
  io.initialize=()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}});
@@ -648,15 +661,31 @@ function testV6WorkspaceOwnerW4(){
 
  // Read-only replacement for the manually installed OwnerConsole diagnostic.
  // No configuration changes, provider calls, token reads or private IDs.
+// Read only the existing install and isolated fixture timers. A stored
+// deadline is a local hold, never a claim that the provider has reset.
+function v6WorkspaceOwnerPause(read,now){
+ const timers=[["INSTALL","NOVEL_V6_INSTALL_RETRY"]];
+ for(const suffix of ["","_W4R","_W4A"])for(const kind of ["BOOTSTRAP","FIXTURE"])
+  timers.push(["W4_"+kind+suffix,"NOVEL_V6_WORKSPACE_"+kind+"_RETRY"+suffix]);
+ let retryAt=0,stage=null;
+ for(const [label,key] of timers){
+  const raw=read(key);
+  if(raw==null)continue;
+  if(typeof raw!=="string"||!/^\d{1,16}$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw Error("WORKSPACE_OWNER_TIMER_REVIEW");
+  const value=Number(raw);
+  if(value>now&&value>retryAt){retryAt=value;stage=label;}
+ }
+ return {cooldownActive:retryAt>0,retryAt,stage};
+}
 function v6WorkspaceOwnerStatus(read,now,triggers){
  const stages=v6WorkspaceOwnerW4Stages(),number=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max?v:null,readJSON=k=>{const raw=read(k);return raw?JSON.parse(raw):null;};
  try{
-  const state=readJSON("NOVEL_V6_INSTALL_STATE"),cursor=readJSON("NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR"),cfg=readJSON("NOVEL_V6_RUNTIME_CONFIG"),retry=Number(read("NOVEL_V6_INSTALL_RETRY")||0);
+  const state=readJSON("NOVEL_V6_INSTALL_STATE"),cursor=readJSON("NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR"),cfg=readJSON("NOVEL_V6_RUNTIME_CONFIG"),pause=v6WorkspaceOwnerPause(read,now);
   const phase=state===null?"NOT_STARTED":["LAYOUT","BASE","NATIVE","READING","READY"].includes(state.phase)?state.phase:"REVIEW_REQUIRED";
   const layout=state&&Array.isArray(state.ids)&&state.ids.length===16?number(state.next,16):null;
   const cursorValid=cursor&&cursor.schema===1&&number(cursor.next,stages.length)!==null&&Array.isArray(cursor.completed)&&cursor.completed.length===cursor.next&&cursor.completed.every((x,i)=>x===stages[i][0]);
   const progress=(k,max)=>{const x=readJSON(k);return x?number(x.next,max):0;};
-  return {status:"WORKSPACE_OWNER_STATUS_READ_ONLY",installPhase:phase,layoutCompleted:layout,layoutTotal:16,baseCompleted:progress("NOVEL_V6_BOOTSTRAP_PROGRESS",8),nativeCompleted:progress("NOVEL_V6_NATIVE_SETUP_PROGRESS",4),readingCompleted:progress("NOVEL_V6_READING_SETUP_PROGRESS",3),cooldownActive:Number.isSafeInteger(retry)&&retry>now,triggerCount:number(triggers,10000),runtimeEnabled:cfg?.enabled===true,scheduleApproved:cfg?.scheduleApproved===true,publicWritesEnabled:cfg?.publicWritesEnabled===true,scenarioCursor:cursor===null?"NOT_STARTED":cursorValid?"RECORDED":"REVIEW_REQUIRED",completedScenarios:cursorValid?cursor.next:cursor===null?0:null,totalScenarios:stages.length,activeScenario:cursorValid&&cursor.next<stages.length?stages[cursor.next][0]:null,liveW4Passed:false,releaseAuthorized:false};
+  return {status:"WORKSPACE_OWNER_STATUS_READ_ONLY",installPhase:phase,layoutCompleted:layout,layoutTotal:16,baseCompleted:progress("NOVEL_V6_BOOTSTRAP_PROGRESS",8),nativeCompleted:progress("NOVEL_V6_NATIVE_SETUP_PROGRESS",4),readingCompleted:progress("NOVEL_V6_READING_SETUP_PROGRESS",3),...pause,triggerCount:number(triggers,10000),runtimeEnabled:cfg?.enabled===true,scheduleApproved:cfg?.scheduleApproved===true,publicWritesEnabled:cfg?.publicWritesEnabled===true,scenarioCursor:cursor===null?"NOT_STARTED":cursorValid?"RECORDED":"REVIEW_REQUIRED",completedScenarios:cursorValid?cursor.next:cursor===null?0:null,totalScenarios:stages.length,activeScenario:cursorValid&&cursor.next<stages.length?stages[cursor.next][0]:null,liveW4Passed:false,releaseAuthorized:false};
  }catch(_){return {status:"WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED",liveW4Passed:false,releaseAuthorized:false};}
 }
 function novelV6WorkspaceOwnerStatus(){
@@ -670,6 +699,23 @@ function testV6WorkspaceOwnerStatus(){
  ok("fresh read-only status",check().installPhase==="NOT_STARTED"&&check().completedScenarios===0);
  data.NOVEL_V6_INSTALL_STATE=JSON.stringify({phase:"LAYOUT",next:0,ids:Array(16).fill("private-id"),writer:"private-script"});data.NOVEL_V6_INSTALL_RETRY="2000";
  const x=check();ok("legacy layout zero and cooldown preserved",x.layoutCompleted===0&&x.cooldownActive&&x.installPhase==="LAYOUT"&&!JSON.stringify(x).includes("private-"));
+ const retry="NOVEL_V6_WORKSPACE_BOOTSTRAP_RETRY",fixture="NOVEL_V6_WORKSPACE_FIXTURE_RETRY";
+ data[retry]="3601000";data[fixture]="3000";
+ const held=check();ok("bootstrap hold outlasts install and fixture",held.cooldownActive&&held.retryAt===3601000&&held.stage==="W4_BOOTSTRAP");
+ delete data.NOVEL_V6_INSTALL_RETRY;
+ ok("stored W4 pause remains visible after installer completes",check().retryAt===3601000);
+ const clear=v6WorkspaceOwnerStatus(read,3601000,0);
+ ok("expiry reports no local cooldown without deleting anything",!clear.cooldownActive&&clear.retryAt===0&&clear.stage===null&&data[retry]==="3601000");
+ delete data[retry];ok("fixture-only hold visible",check().stage==="W4_FIXTURE");
+ for(const suffix of ["_W4R","_W4A"]){
+  data[fixture+suffix]="9000";data[retry+suffix]="6000";
+  ok("separate fixture deadline "+suffix,check().stage==="W4_FIXTURE"+suffix&&check().retryAt===9000);
+  delete data[fixture+suffix];ok("separate bootstrap deadline "+suffix,check().stage==="W4_BOOTSTRAP"+suffix);
+  delete data[retry+suffix];
+ }
+ data[fixture]="private-data";const bad=check();
+ ok("invalid timers require review without private data",bad.status==="WORKSPACE_OWNER_STATUS_REVIEW_REQUIRED"&&!JSON.stringify(bad).includes("private"));
+ delete data[fixture];
  data.NOVEL_V6_RUNTIME_CONFIG=JSON.stringify({enabled:false,publicWritesEnabled:false,scheduleApproved:false,bindings:{secret:"private"}});data.NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR=JSON.stringify({schema:1,next:1,completed:["LITERAL"],pin:"private"});
  ok("scenario navigation only",check().activeScenario==="NEW_PROJECT"&&check().completedScenarios===1&&!check().liveW4Passed&&!JSON.stringify(check()).includes("private"));
  data.NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR=JSON.stringify({schema:1,next:8,completed:[]});ok("damaged cursor never reports complete",check().scenarioCursor==="REVIEW_REQUIRED"&&check().completedScenarios===null);

@@ -334,7 +334,7 @@ function safeRemoteResult(op,r){
  for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses","unifiedPreviewWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out[k]=x[k];
  for(const k of ["cooldownActive","runtimeEnabled","scheduleApproved","publicWritesEnabled"])if(typeof x[k]==="boolean")out[k]=x[k];
  if(op.startsWith("READ_")&&Number.isSafeInteger(x.cycles)&&x.cycles>=0)out.cycles=x.cycles;
- if(op.startsWith("READ_")&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.retryAt=x.retryAt;
+ if((op==="STATUS"||op==="W4_STEP"||op.startsWith("READ_"))&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.retryAt=x.retryAt;
  return out;
 }
 // Daily RPC is a distinct owner approval, not another preactivation operation.
@@ -570,6 +570,10 @@ async function remoteTests(){
  r=await remoteRun(rg,"READ_STEP",io);ok("actual read step response sanitized with progress",r.status==="RESPONSE_RECORDED"&&r.result.stage==="USER"&&r.result.nextStage==="PAIR"&&r.result.cycles===2&&!JSON.stringify(r).includes("private secret"));mode="";
  ok("read results reject accidental source writes",safeRemoteResult("READ_STEP",{done:true,response:{result:{status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,releaseAuthorized:false,productionWritesAuthorized:false,activated:false,sourceWrites:1}}})===null);
  const w4={status:"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false},read={status:"WORKSPACE_OWNER_READ_STEP",liveW4Passed:false,productionWritesAuthorized:false,activated:false,sourceWrites:0,releaseAuthorized:false},wrap=result=>({done:true,response:{result}});
+ const deferred=safeRemoteResult("W4_STEP",wrap({...w4,status:"WORKSPACE_OWNER_W4_INITIALIZING",providerStatus:"FETCH_DOCS_READ",retryAt:3601000,raw:"private detail"}));
+ ok("W4 preserves the bounded deadline and operation only",deferred.retryAt===3601000&&deferred.providerStatus==="FETCH_DOCS_READ"&&!Object.hasOwn(deferred,"raw"));
+ const timer={status:"WORKSPACE_OWNER_STATUS_READ_ONLY",liveW4Passed:false,releaseAuthorized:false,cooldownActive:true,stage:"W4_BOOTSTRAP"};
+ ok("status preserves only a numeric retry time",safeRemoteResult("STATUS",wrap({...timer,retryAt:3601000})).retryAt===3601000&&safeRemoteResult("STATUS",wrap({...timer,retryAt:"private"})).retryAt===undefined);
  ok("W4 cannot settle with another owner operation result",safeRemoteResult("W4_STEP",wrap(read))===null);
  ok("read authorization and read step successes are distinct",safeRemoteResult("READ_AUTHORIZE",wrap(read))===null&&safeRemoteResult("READ_STEP",wrap({...read,status:"WORKSPACE_OWNER_READ_AUTHORIZATION"}))===null);
  ok("explicit common read holds are valid for either read operation",["READ_STEP","READ_AUTHORIZE"].every(op=>safeRemoteResult(op,wrap({...read,status:"WORKSPACE_OWNER_READ_BUSY"}))!==null));

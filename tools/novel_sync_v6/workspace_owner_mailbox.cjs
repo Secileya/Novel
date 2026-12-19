@@ -114,7 +114,7 @@ function publicReceipt(s,k,r){
   for(const k of ["layoutCompleted","layoutTotal","baseCompleted","nativeCompleted","readingCompleted","triggerCount","completedScenarios","totalScenarios","unifiedQueueWitnesses","unifiedPreviewWitnesses"])if(Number.isSafeInteger(x[k])&&x[k]>=0&&x[k]<=10000)out.result[k]=x[k];
   for(const k of ["cooldownActive","runtimeEnabled","scheduleApproved","publicWritesEnabled"])if(typeof x[k]==="boolean")out.result[k]=x[k];
    if(k.operation.startsWith("READ_")&&Number.isSafeInteger(x.cycles)&&x.cycles>=0)out.result.cycles=x.cycles;
-  if(k.operation.startsWith("READ_")&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.result.retryAt=x.retryAt;
+  if((k.operation==="STATUS"||k.operation==="W4_STEP"||k.operation.startsWith("READ_"))&&Number.isSafeInteger(x.retryAt)&&x.retryAt>=0)out.result.retryAt=x.retryAt;
  }else out.status="REMOTE_EXECUTION_UNCERTAIN_STOP";
  return out;
 }
@@ -150,6 +150,11 @@ async function selfTest(){
  const msg=(seq=1,operation="W4_STEP",extra={})=>({id:"comment"+seq,author:{me:true},createdTime:new Date(1500).toISOString(),modifiedTime:new Date(1500).toISOString(),deleted:false,resolved:false,content:COMMAND+JSON.stringify({session:s.nonce,seq,operation,...extra})});
  const io={current:()=>active,now:()=>now,mailbox:{verify:async()=>privatePin,comments:async()=>list,get:async k=>changed?msg(1,"STATUS"):list.find(x=>x.id===k),reply:async(k,content)=>{replies++;ok(!content.includes("private-secret"),"REDACTION");if(replyLost)throw Error("lost reply");}},claim:()=>claims++,record:()=>receipts++,ack:()=>acks++,run:async()=>{runs++;return uncertain?{status:"REMOTE_EXECUTION_UNCERTAIN_STOP"}:{status:"RESPONSE_RECORDED",result:{status:review?"WORKSPACE_OWNER_W4_REVIEW_REQUIRED":"WORKSPACE_OWNER_W4_SCENARIO_STEP",liveW4Passed:false,releaseAuthorized:false,scenario:"LITERAL",secret:"private-secret"}};}};
  const step=n=>mailboxStep(s,scope,io,n);
+ for(const operation of ["STATUS","W4_STEP"]){
+  const held={status:"RESPONSE_RECORDED",result:{status:operation==="STATUS"?"WORKSPACE_OWNER_STATUS_READ_ONLY":"WORKSPACE_OWNER_W4_INITIALIZING",cooldownActive:true,retryAt:3601000,liveW4Passed:false,releaseAuthorized:false,raw:"private-secret"}};
+  const receipt=publicReceipt(s,{seq:1,operation},held);
+  test("bounded timer without provider contents "+operation,receipt.result.retryAt===3601000&&!JSON.stringify(receipt).includes("private-secret"));
+ }
  test("empty inbox idle", (await step(1)).status==="MAILBOX_IDLE"&&!runs);
  list=[{...msg(),author:{me:false}},msg(1,"delete"),msg(1,"W4_STEP",{path:"小說/secret"})];test("other principal arbitrary op and payload rejected",(await step(1)).status==="MAILBOX_IDLE"&&!runs);
  list=[{...msg(),createdTime:new Date(500).toISOString()}];test("old command cannot replay",(await step(1)).status==="MAILBOX_IDLE"&&!runs);
