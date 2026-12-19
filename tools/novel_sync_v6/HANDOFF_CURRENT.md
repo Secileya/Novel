@@ -1,8 +1,14 @@
 # Novel Sync V6｜統一工作區重構：現行工程接手入口
 
-更新：2026-12-17。工程規則，非小說 Canon。
+更新：2026-12-19。工程規則，非小說 Canon。
 
 **舊 S3 已被作者新目標取代，禁止繼續舊待辦。** 先讀 main 的 [唯一永久入口 SYNC_CURRENT](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md) → [現行 CURRENT / 完整新總目標](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md)，再讀 [統一讀寫入口與路由](https://github.com/Secileya/Novel/blob/main/小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md) 及本分支 [台帳](release_blockers_20261213.json) 的 workspaceRebase、handoff.activeStep、executionMode.next。新進 AI 不依賴聊天摘要。舊版本文件、MODULE_MAP、B01–B12 是待重用證據，不是現行施工清單。
+
+## 2026-12-19｜W4 從既有進度續跑
+
+B 續接原停用 V6 的 W4。20:42:44.476 +08:00 等待期限已過，到期後未送出呼叫。先查執行項目和 novelV6WorkspaceOwnerStatus，無執行、無排程及冷卻再執行 novelV6WorkspaceOwnerW4Step 一次，依 detail、reason、providerStatus、retryAt 和原收據處理。W4 0/14，保留原文件與待建立的隔離 REF，V3 和正式同步保持原狀。
+
+[105ff605](https://github.com/Secileya/Novel/commit/105ff605777d669d8fe9675eaddb00931a9565ad) 已更新狀態查詢及限額資訊，同一停用專案已重載並核對全部四檔。31/31、0 個觸發器。[CI 755](https://github.com/Secileya/Novel/actions/runs/50483799578) 的 offline 及 family-chain 均通過。正式 01 已有最新 36 號。離線重建包含 36/36 份副檔，38 卷可完整回復。主庫仍有 13 份待核對，未做正式合併。詳見 [main CURRENT](https://github.com/Secileya/Novel/blob/main/tools/novel_sync_v5/CURRENT.md) 最上方。不要用較舊的安裝描述回退進度。
 
 ## 核心方向
 
