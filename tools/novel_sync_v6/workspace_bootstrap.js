@@ -197,7 +197,14 @@ function novelV6WorkspaceBootstrapRun_(recovery){
    if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");const git=host===gitHost,token=git?props.getProperty("NOVEL_V6_GITHUB_TOKEN"):ScriptApp.getOAuthToken();if(!token)throw Error("WORKSPACE_BOOTSTRAP_AUTH");
    const o={method,headers:{Authorization:"Bearer "+token,Accept:git?"application/vnd.github+json":"application/json"},muteHttpExceptions:true,followRedirects:false};if(git)o.headers["X-GitHub-Api-Version"]="2022-11-28";if(body!==undefined){o.contentType="application/json";o.payload=JSON.stringify(body);}
    operation=git?(method==="post"?"FETCH_GIT_CREATE_REF":"FETCH_GIT_READ"):host===docsHost?(method==="post"?"FETCH_DOCS_WRITE":"FETCH_DOCS_READ"):bytes?"FETCH_DRIVE_EXPORT":"FETCH_DRIVE_METADATA";
-   const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+p,o)),status=r.getResponseCode();if(status===404&&missing)return null;budget.http(status,r.getAllHeaders());if(status!==200&&status!==201)throw Error("WORKSPACE_BOOTSTRAP_HTTP_"+status);const b=r.getContent();if(b.length>16*1024*1024)throw Error("WORKSPACE_BOOTSTRAP_RESPONSE_SIZE");return bytes?b:JSON.parse(r.getContentText());
+   const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+p,o)),status=r.getResponseCode();if(status===404&&missing)return null;
+   const denied=status===403?v6WorkspaceBootstrapForbidden_(r,git):null;
+   budget.http(status,r.getAllHeaders(),denied?.rate);
+   if(status!==200&&status!==201){
+    const error=Error("WORKSPACE_BOOTSTRAP_HTTP_"+status+(denied?.suffix||""));
+    error.httpStatus=status;throw error;
+   }
+   const b=r.getContent();if(b.length>16*1024*1024)throw Error("WORKSPACE_BOOTSTRAP_RESPONSE_SIZE");return bytes?b:JSON.parse(r.getContentText());
   }
   function gitGet(p){if(p!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}$/.test(p))throw Error("WORKSPACE_BOOTSTRAP_GIT_GET");return http(gitHost,p,"get");}
   const git=createV6PinnedGit({repository:"Secileya/Novel",maxBytes:4096,get:v6ImmutableGitReadCache(gitGet),gitBytes:()=>{throw Error("WORKSPACE_BOOTSTRAP_GIT_BYTES_DENIED");},gitBlob:()=>null,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
@@ -212,8 +219,30 @@ function novelV6WorkspaceBootstrapRun_(recovery){
  finally{novelV5ActiveBudget_=null;lock.releaseLock();}
 }
 
+// Classify only known 403 responses in memory. Never log response text or headers.
+function v6WorkspaceBootstrapForbidden_(r,git){
+ const unknown={suffix:"",rate:null};
+ try{
+  const raw=r.getContentText();if(typeof raw!=="string"||raw.length>16384)return unknown;
+  const body=JSON.parse(raw);
+  if(git){
+   const msg=body?.message;if(typeof msg!=="string")return unknown;
+   if(/^Resource not accessible by personal access token\.?$/i.test(msg))return {suffix:"_PAT_DENIED"};
+   if(/^Resource not accessible by integration\.?$/i.test(msg))return {suffix:"_INTEGRATION_DENIED"};
+   if(/^refusing to allow .* to create or update workflow\b/i.test(msg))return {suffix:"_WORKFLOW_DENIED"};
+   if(/^Repository rule violations found\b/i.test(msg))return {suffix:"_REPO_RULES"};
+   if(/^(API rate limit exceeded\b|You have exceeded a secondary rate limit\b)/i.test(msg))return {rate:"rateLimitExceeded"};
+  }else{
+   const reason=body?.error?.errors?.[0]?.reason,kind=NovelV5Budget.reasonKind(reason);
+   if(["DAILY_RATE","RATE","DOWNLOAD_LIMIT"].includes(kind))return {rate:reason};
+   if(["CONFIG","PERMISSION","AUTH","CAPACITY","EXPORT_LIMIT"].includes(kind))return {suffix:"_"+kind};
+  }
+ }catch(_){}
+ return unknown;
+}
+
 function v6WorkspaceBootstrapPause(e,operation){
- if(e?.v5Deferred!==true)return {};
+ if(e?.v5Deferred!==true&&!(Number.isInteger(e?.httpStatus)&&e.httpStatus>=300&&e.httpStatus<=599))return {};
  const k=NovelV5Budget.diagnostic(e).kind;
  const local=["LOCAL_BUDGET","LOCAL_COOLDOWN","SHARED_COOLDOWN"].includes(k);
  const allowed=["DRIVE_METADATA","DRIVE_ACL","DRIVE_LIST","DRIVE_CREATE","DRIVE_TAG","DRIVE_IDS","FETCH_GIT_CREATE_REF","FETCH_GIT_READ","FETCH_DOCS_WRITE","FETCH_DOCS_READ","FETCH_DRIVE_EXPORT","FETCH_DRIVE_METADATA"];
@@ -259,6 +288,13 @@ function testV6WorkspaceBootstrap(){
  const incomplete=fixture();incomplete.advance(7);incomplete.io.children=()=>({complete:false,items:[]});ok("incomplete full child list stops before ref",fails(incomplete.step)&&!incomplete.ref);
  for(const k of ["DAILY_RATE","RATE","LOCAL_COOLDOWN","HTTP_RATE"])ok("deferred cause bounded "+k,v6WorkspaceBootstrapDeferredReason({v6ProviderDiagnostic:{kind:k}})==="WORKSPACE_BOOTSTRAP_DEFERRED_"+k);
  ok("deferred provider detail never leaked",v6WorkspaceBootstrapDeferredReason({message:"secret",v6ProviderDiagnostic:{kind:"secret"}})==="WORKSPACE_BOOTSTRAP_DEFERRED_UNKNOWN");
+ const deny=(message,git=true)=>v6WorkspaceBootstrapForbidden_({getContentText:()=>JSON.stringify(git?{message}:{error:{errors:[{reason:message}]}})},git);
+ ok("distinguish GitHub PAT from integration rejection",deny("Resource not accessible by personal access token").suffix==="_PAT_DENIED"&&deny("Resource not accessible by integration").suffix==="_INTEGRATION_DENIED");
+ ok("rules and workflows do not disclose paths",deny("Repository rule violations found for secret").suffix==="_REPO_RULES"&&deny("refusing to allow a token to create or update workflow secret").suffix==="_WORKFLOW_DENIED");
+ ok("Google config and permissions classified separately",deny("accessNotConfigured",false).suffix==="_CONFIG"&&deny("insufficientPermissions",false).suffix==="_PERMISSION");
+ ok("unknown responses not echoed",deny("SECRET").suffix===""&&deny("SECRET",false).suffix===""&&v6WorkspaceBootstrapForbidden_({getContentText:()=>"bad json"},true).suffix==="");
+ ok("403 rate markers reuse the existing cooldown",deny("You have exceeded a secondary rate limit.").rate==="rateLimitExceeded"&&deny("dailyLimitExceeded",false).rate==="dailyLimitExceeded");
+ ok("HTTP review records only the failing request",v6WorkspaceBootstrapPause({httpStatus:403},"FETCH_GIT_CREATE_REF").providerStatus==="FETCH_GIT_CREATE_REF"&&v6WorkspaceBootstrapPause({httpStatus:403},"SECRET").providerStatus===null&&!v6WorkspaceBootstrapPause(Error("state changed"),"FETCH_GIT_READ").providerStatus);
  let until=0,called=0,err;
  const budget=NovelV5Budget.create(()=>1000,()=>until,t=>{until=t;},{ms:5000,drive:2,fetch:2,blob:1});
  try{budget.call("fetch",()=>{called++;throw Error("Service invoked too many times for one day: urlfetch. private data");});}catch(ex){err=ex;}

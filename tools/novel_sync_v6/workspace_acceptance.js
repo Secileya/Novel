@@ -449,6 +449,7 @@ function v6WorkspaceOwnerW4Step(io){
   const r=io.initialize();
   if(r?.status!=="WORKSPACE_INITIALIZE_READY_DISABLED"){
    const step=r?.step,info={operation:safe(r?.status),detail:safe(step?.status),reason:safe(step?.reason)};
+   if(step?.status==="WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED"&&info.reason?.startsWith("WORKSPACE_BOOTSTRAP_HTTP_"))info.providerStatus=safe(step.providerStatus);
    if(step?.status==="WORKSPACE_BOOTSTRAP_DEFERRED"){
     info.providerStatus=safe(step.providerStatus);
     info.retryAt=Number.isSafeInteger(step.retryAt)&&step.retryAt>0?step.retryAt:0;
@@ -641,6 +642,8 @@ function testV6WorkspaceOwnerW4(){
  const badPause=step();
  ok("owner strips invalid provider and deadline",badPause.retryAt===0&&badPause.providerStatus===null&&s===null);
  io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"WORKSPACE_BOOTSTRAP_HTTP_403"}});ok("initialization exposes bounded provider reason",step().reason==="WORKSPACE_BOOTSTRAP_HTTP_403"&&s===null);
+ io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"WORKSPACE_BOOTSTRAP_HTTP_403_PAT_DENIED",providerStatus:"FETCH_GIT_CREATE_REF",message:"private details"}});
+ const denied=step();ok("HTTP review keeps the operation without raw data or a retry timer",denied.providerStatus==="FETCH_GIT_CREATE_REF"&&denied.reason==="WORKSPACE_BOOTSTRAP_HTTP_403_PAT_DENIED"&&!Object.hasOwn(denied,"retryAt")&&!JSON.stringify(denied).includes("private")&&s===null&&calls===0);
  io.initialize=()=>({status:"WORKSPACE_INITIALIZE_FIXTURE_STEP",step:{status:"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",reason:"unexpected secret data"}});ok("initialization redacts raw provider reason",step().reason===null&&s===null);
  io.initialize=()=>({status:ready?"WORKSPACE_INITIALIZE_READY_DISABLED":"WORKSPACE_INITIALIZE_PRIVATE_STEP",step:{status:"INSTALL_LAYOUT_PROGRESS"}});
  ready=true;ok("single editor entry initializes paused cursor",step().status==="WORKSPACE_OWNER_W4_INITIALIZED"&&s.next===0&&calls===0);
