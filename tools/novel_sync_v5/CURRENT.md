@@ -9,7 +9,14 @@
 
 **現行施工停點：B 優先接續真實 owner/provider、兩AI有效位置與按需授權/延遲驗收；GitHub 整治（原 C/P3.1）已完成283搬移＋174引用＋家庭索引可逆隔離候選，保留現行V3直到受控切換，部署前刷新候選；其他格式/閱讀/全庫驗收保持。A選型不重做、不新增writer。** 已完成 A 選型不重做；P1–P7 是需求與驗收範圍，非固定施工順序；不增加另一套引擎。
 
-### 12/19｜W4 每日限額與唯讀狀態修正（現行停點）
+### 12/19｜冷卻已到期，待原專案續跑 W4（現行停點）
+
+- 20:43 +08:00 核對，上一輪儲存的 20:42:44.476 重試下限已過。編輯器連線中斷，尚未發出到期後的 W4 呼叫，也沒有觀察到合成分支。最後實測維持 31/31、W4 0/14、REF pending。沒有證據顯示供應商配額已恢復或 GitHub 權限有問題。
+- 續接同一個 `Novel_Sync_V6_PRIVATE`，先確認沒有執行中工作，再執行 `novelV6WorkspaceOwnerStatus`。確認 READY、0 triggers、runtimeEnabled、scheduleApproved、publicWritesEnabled、cooldownActive 均為 false 後，跑一次 `novelV6WorkspaceOwnerW4Step`，讀回狀態及分支。若 DEFERRED，記下 providerStatus、reason、retryAt 後停止。若 REVIEW 或 UNCERTAIN 先核對收據，勿重建、手改版本、重送文件或代建分支。V3 與正式寫入維持原狀。
+- [105ff605 的 CI 755](https://github.com/Secileya/Novel/actions/runs/50483799578) 已結束，offline 及 family-chain 均成功，30 個工作步驟全數完成。70 模組建置 SHA-256 `d03d2e9cb05f54f5ccf73a0d3ca6a3537a850a2b860af10e3f273038fc492bbf`，與原位安裝版相符。全部 5,374 項離線檢查、140 項本地 Git 更新驗收及瀏覽器六項檢查通過，未啟用同步。
+- 這次 CI 固定的 main `c39b5a3e` 已含 36 號副檔，與 `8006d097` 僅工程交接有差別。最新 01 及所有 36 份編號來源均已重讀或以相同 Git blob 複核。36 號已完整收入 01，目前共 23/36 逐字連續吻合，仍有 13 份要保全。僅在離線副本沿用既有附錄格式，改用現行 12 號，保留原 01 的 1,910,865 bytes，重建後 36/36 逐字涵蓋，38 卷可完整重組 2,065,642 bytes，候選 blob `87910ffca2042d5d5b0549c8efe24901c39aa04e`。正式內容、分卷、來源與既有驗證分支未改。正式維護仍須獨立授權及版本複核。
+
+### 12/19｜W4 每日限額與唯讀狀態修正（前一停點）
 
 - 依台灣時間，19:42 已核對舊程式、無其他執行、安裝 31/31、0 個觸發器，從同一筆隔離測試執行一次 `novelV6WorkspaceOwnerW4Step`。19:42:44 回報 `WORKSPACE_BOOTSTRAP_DEFERRED_DAILY_RATE`。原狀態仍是 4 列、初始版 8、沒有 seedVersion，原文摘要及 REF base 相符，REF pending，refReady 與 ready 均為 false。未觀察到測試分支，W4 仍為 0/14。這版沒有指出是哪個請求，不據此推斷 GitHub 寫入權限。
 - [105ff605](https://github.com/Secileya/Novel/commit/105ff605777d669d8fe9675eaddb00931a9565ad) 修正 `novelV6WorkspaceOwnerStatus` 只讀安裝計時器的問題。現在同時讀取各隔離階段已有的冷卻時間，顯示尚未到期的最晚期限。W4 啟動遇限額時傳回固定操作名稱與 retryAt，排除私人內容。原先的安裝、文件、授權、版本與衝突檢查保持。原專案已原位保存，重新載入後三份程式與 manifest 逐檔符合候選包，換行統一為 LF。20:08:27 唯讀查詢確認 `W4_BOOTSTRAP`、cooldownActive=true、retryAt=1797684164476、0 觸發器、正式寫入及排程均停用。
