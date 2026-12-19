@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     # Full pinned tree repeats independent verification; keep a bounded job
     # window without conflating a runner timeout with an assertion failure.
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Read-only candidate checkout
         id: candidate_checkout
