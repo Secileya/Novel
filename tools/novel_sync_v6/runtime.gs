@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 /* V6 isolated runtime: one fair bounded lane per invocation; explicit installation only. */
 // Only numeric progress and known stop reasons leave the private byte journal.
 function v6SafeWorkBatch(m,safe){
@@ -261,28 +262,7 @@ function v6RuntimePrerequisiteStatus06(pending,active,setup,nativeSetup,readingR
  if(!readingReady)return "READING_SETUP_REQUIRED";
  return null;
 }
-function novelV6RuntimeTick(event){
- const props=PropertiesService.getScriptProperties(),raw=props.getProperty("NOVEL_V6_RUNTIME_CONFIG"),cfg=JSON.parse(raw||"null");
- if(cfg?.workspaceUnifiedMode!==undefined){
-  const denied={status:"UNIFIED_RUNTIME_OBSERVER_REQUIRED",overall:"PARTIAL",productionWritesAuthorized:false};
-  if(cfg.workspaceUnifiedMode!=="UNIFIED_WORKSPACE_V1"||cfg.enabled!==true||cfg.scheduleApproved!==true||!cfg.unifiedAcceptance)return denied;
-  const observer=typeof novelV6WorkspaceScheduledObserver_==="function"?novelV6WorkspaceScheduledObserver_(event):null;
-  return observer?novelV6UnifiedWorkspaceRuntimeStep_(observer):denied;
- }
- const atomic=fn=>{const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");try{return fn();}finally{l.releaseLock();}};
- const healthKey="NOVEL_V6_RUNTIME_HEALTH",setup=JSON.parse(props.getProperty("NOVEL_V6_BOOTSTRAP_PROGRESS")||"null"),nativeSetup=JSON.parse(props.getProperty("NOVEL_V6_NATIVE_SETUP_PROGRESS")||"null");
- const ready=v6RuntimePrerequisiteStatus06(props.getProperty(V6_PRIVATE_CONTROL_PENDING),props.getProperty(V6_PRIVATE_CONTROL_ACTIVE),setup,nativeSetup,v6ReadingSetupReady(cfg,JSON.parse(props.getProperty("NOVEL_RULE_INVENTORY_CONFIG")||"null"),JSON.parse(props.getProperty("NOVEL_V6_READING_SETUP_PROGRESS")||"null")));
- if(ready)return novelV6NoticeAfterTick06(props,raw,cfg,atomic,{status:ready,overall:"PARTIAL"});
- const shared=v6SharedBudget64(props);
- const env={now:()=>Date.now(),day:t=>Utilities.formatDate(new Date(t),"Asia/Taipei","yyyy-MM-dd"),dayElapsedMs:t=>v6LocalDayElapsed08(Utilities.formatDate(new Date(t),"Asia/Taipei","HH:mm:ss.SSS")),uuid:()=>Utilities.getUuid(),writerId:()=>ScriptApp.getScriptId(),atomic,providerWait:k=>v6RuntimeProviderWait64(shared,k,cfg),current:()=>props.getProperty("NOVEL_V6_RUNTIME_CONFIG")===raw,read:()=>JSON.parse(props.getProperty(healthKey)||"null"),write:s=>{const v=JSON.stringify(s);props.setProperty(healthKey,v);if(props.getProperty(healthKey)!==v)throw Error("V6_RUNTIME_HEALTH_READBACK");},run:lane=>{
-  if(props.getProperty("NOVEL_V6_RUNTIME_CONFIG")!==raw)throw Error("V6_RUNTIME_CONFIG_CHANGED");
-  const key="NOVEL_V6_RUNTIME_RETRY_"+lane,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(key),t=>props.setProperty(key,String(t)),["BYTE_AUDIT","FRESH_COVERAGE"].includes(lane)?{ms:75000,fetch:220,drive:300,blob:180}:lane==="AUDIT"?{ms:75000,fetch:20,drive:240,blob:160}:["NATIVE_READING","ROUTE_NATIVE_READING","READING_ENTRY","GITHUB_READING"].includes(lane)?{ms:75000,fetch:260,drive:190,blob:100}:lane==="SHARED_COVERAGE"?{ms:75000,fetch:180,drive:300,blob:180}:{ms:75000,fetch:180,drive:150,blob:80},shared);
-  if(novelV5ActiveBudget_)throw Error("V6_RUNTIME_NESTED_BUDGET");
-  novelV5ActiveBudget_=budget;
-  try{return novelV6RunLane_(cfg,lane,budget,atomic);}finally{novelV5ActiveBudget_=null;}
- }};
- return novelV6NoticeAfterTick06(props,raw,cfg,atomic,createV6Runtime(env).tick(cfg),true);
-}
+function novelV6RuntimeTick(event){ return {status:"RETIRED",scheduled:false,githubWrites:false}; }
 
 // Explicit owner invocation; no legacy fallback or second writer. The
 // same activated observer verifies the real effective principal and clock.
@@ -380,19 +360,7 @@ function v6StageUnifiedRuntimeClock(S,io){
 // calls this until the independent observer transport is fully wired.
 // All input properties remain unchanged; only private stage intent and
 // at most one disabled clock can be created.
-function novelV6UnifiedRuntimeStageClock_(observer){
- const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),k="NOVEL_V6_RUNTIME_CONFIG",rk="NOVEL_V6_WORKSPACE_WRITER_ROSTER",ik="NOVEL_V6_UNIFIED_CLOCK_STAGE_V1",keys=[k,rk,"NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX","NOVEL_V6_WORKSPACE_PRIVATE_READ_GRANT","NOVEL_V6_WORKSPACE_SOURCE_WRITE_SCOPE","NOVEL_V6_WORKSPACE_PREVIEW_POLICY"],raw=v6WorkspaceControlValues(p,keys),read=x=>JSON.parse(p.getProperty(x)||"null"),cfg=read(k),t=cfg?.bindings?.transfer,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
- const out=status=>({status,overall:"PARTIAL",enabled:false,productionWritesAuthorized:false,releaseAuthorized:false});
- if(!v6WorkspaceObserverContractPresent(observer)||!t||!Number.isSafeInteger(t.maxBytes)||t.maxBytes<1||novelV5ActiveBudget_)return out("UNIFIED_CLOCK_OBSERVER_REQUIRED");
- const current=()=>observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw),l=LockService.getScriptLock();if(!l.tryLock(5000))return out("UNIFIED_CLOCK_BUSY");
- try{
-  if(!current())return out("UNIFIED_CLOCK_CONTROL_CHANGED");
-  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_UNIFIED_RUNTIME_RETRY"),v=>p.setProperty("NOVEL_V6_UNIFIED_RUNTIME_RETRY",String(v)),{ms:180000,fetch:280,drive:260,blob:180},v6SharedBudget64(p));
-  novelV5ActiveBudget_=budget;
-  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t.rootId,folderId:t.folderId,journalFolderId:t.journalFolderId,maxBytes:t.maxBytes},authority=novelV6WorkspaceReleaseAuthority_(b,budget,{...observer,held:()=>true,runtimeCurrent:current});
-  return v6StageUnifiedRuntimeClock(S,{atomic:f=>f(),writerId:()=>writer,digest,config:()=>read(k),roster:()=>read(rk),legacyHealth:()=>read("NOVEL_V6_RUNTIME_HEALTH"),unifiedHealth:()=>read("NOVEL_V6_UNIFIED_RUNTIME_WHEEL"),current,authority,intent:()=>read(ik),saveIntent:x=>{const v=JSON.stringify(x);p.setProperty(ik,v);if(p.getProperty(ik)!==v)throw Error("UNIFIED_CLOCK_INTENT_READBACK");},triggers:v6RuntimeClockTriggers66,create:n=>ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(n).create()});
- }finally{novelV5ActiveBudget_=null;l.releaseLock();}
-}
+function novelV6UnifiedRuntimeStageClock_(observer){ return {status:"RETIRED",scheduled:false,githubWrites:false}; }
 
 // Install the exact staged clock identity into the roster without enabling
 // execution. The independent active-roster verifier must then read the
@@ -579,17 +547,7 @@ function testV6StageUnifiedRuntimeClock(S){
  return out;
 }
 
-function novelV6RuntimeInstallSchedule(){
- const p=PropertiesService.getScriptProperties(),keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS"],raw=v6WorkspaceControlValues(p,keys),v=raw.map(x=>JSON.parse(x||"null")),c=v[0];
- v6RuntimeSchedulePrerequisites66(c,ScriptApp.getScriptId(),...v.slice(1));
- const l=LockService.getScriptLock();if(!l.tryLock(5000))throw Error("V6_RUNTIME_BUSY");
- try{
-  if(!v6WorkspaceControlsCurrent(p,keys,raw))throw Error("V6_SCHEDULE_CONFIG_CHANGED");
-  if(p.getProperty(V6_PRIVATE_CONTROL_PENDING)&&!p.getProperty(V6_PRIVATE_CONTROL_ACTIVE))throw Error("V6_CONTROL_PENDING_REVIEW");
-  const current=()=>v6WorkspaceControlsCurrent(p,keys,raw)&&(!p.getProperty(V6_PRIVATE_CONTROL_PENDING)||!!p.getProperty(V6_PRIVATE_CONTROL_ACTIVE));
-  return v6InstallScheduleClock66({current,triggers:v6RuntimeClockTriggers66,create:n=>ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(n).create()},c);
- }finally{l.releaseLock();}
-}
+function novelV6RuntimeInstallSchedule(){ return {status:"RETIRED",scheduled:false,githubWrites:false}; }
 
 function testV6Runtime(make){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)};
@@ -2331,22 +2289,7 @@ function v6ResumePrivateRuntime66(env){
   return out("PRIVATE_RUNTIME_RESUMED",{activated:true,schedulePresent:true});
  });
 }
-function novelV6ResumePrivateRuntime66(){
- const p=PropertiesService.getScriptProperties(),S=NovelV5Store,writer=ScriptApp.getScriptId(),key="NOVEL_V6_RUNTIME_CONFIG",pauseKey="NOVEL_V6_LAST_PAUSE",intentKey="NOVEL_V6_PRIVATE_RESUME_66",read=k=>JSON.parse(p.getProperty(k)||"null"),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(n=>((n+256)%256).toString(16).padStart(2,"0")).join("");
- const out=status=>({status,overall:"PARTIAL",publicWritesAuthorized:false,v3Changed:false,cutoverAuthorized:false});
- if(novelV5ActiveBudget_)return out("PRIVATE_RESUME_BUSY");
- const cfgRaw=p.getProperty(key),cfg=JSON.parse(cfgRaw||"null"),names=[pauseKey,"NOVEL_V6_BOOTSTRAP_PROGRESS","NOVEL_V6_NATIVE_SETUP_PROGRESS","NOVEL_RULE_INVENTORY_CONFIG","NOVEL_V6_READING_SETUP_PROGRESS",V6_PRIVATE_START_KEY_49,V6_PRIVATE_CONTROL_ACTIVE,V6_PRIVATE_CONTROL_PENDING,"NOVEL_V6_RUNTIME_JOBS_BINDING","NOVEL_V6_ROUTE_TABLE_BINDING","NOVEL_V6_SCOPE_POLICY_BINDING","NOVEL_V6_PRIVATE_REVIEW_INPUT","NOVEL_V6_LEGACY_INDEX_BINDING"],raw=names.map(k=>p.getProperty(k)),v=raw.map(x=>JSON.parse(x||"null"));
- if(!cfg||cfg.writerId!==writer||!v[5]||!v[6]||!v[0]||!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return out("PRIVATE_RESUME_PREREQUISITES_REVIEW");
- let cap=null;if(cfg.enabled===false){cap=novelV6PreviewReviewedMirror();if(cap.status!=="CAPACITY_BASELINE_SUFFICIENT")return out("PRIVATE_RESUME_CAPACITY_REVIEW");}
- const w=v6EffectivePrivateControl(p,"NOVEL_V6_RUNTIME_JOBS_BINDING",writer);
- const current=()=>names.every((k,i)=>p.getProperty(k)===raw[i])&&!!w.active&&w.current()&&!!p.getProperty("NOVEL_V6_GITHUB_TOKEN");
- const l=LockService.getScriptLock();if(!l.tryLock(5000))return out("PRIVATE_RESUME_BUSY");
- try{
-  if(p.getProperty(key)!==cfgRaw||!current())return out("PRIVATE_RESUME_INPUT_CHANGED");
-  const write=(k,x)=>{const text=JSON.stringify(x);p.setProperty(k,text);if(p.getProperty(k)!==text)throw Error("V6_PRIVATE_RESUME_READBACK");};
-  return v6ResumePrivateRuntime66({atomic:f=>f(),writerId:()=>writer,canonical:S.canonical,digest,config:()=>read(key),pause:()=>read(pauseKey),intent:()=>read(intentKey),health:()=>read("NOVEL_V6_RUNTIME_HEALTH"),current,ready:c=>!!cap&&cap.status==="CAPACITY_BASELINE_SUFFICIENT"&&v[1]?.schema===1&&v[1].next===8&&v[2]?.schema===1&&v[2].next===4&&v[4]?.schema===1&&v[4].next===3&&v6RuntimeSchedulePrerequisites66(c,writer,...v.slice(1,5)),saveIntent:x=>write(intentKey,x),saveConfig:x=>write(key,x),triggers:v6RuntimeClockTriggers66,create:n=>ScriptApp.newTrigger("novelV6RuntimeTick").timeBased().everyMinutes(n).create()});
- }finally{l.releaseLock();}
-}
+function novelV6ResumePrivateRuntime66(){ return {status:"RETIRED",scheduled:false,githubWrites:false}; }
 /* Cutover is an external handoff. Local V6 state is observable; no
  * synthetic flag or historical coverage may certify the separate V3 project. */
 function v6CutoverPreflight66(c,h,triggers,release,setupReady,writer){

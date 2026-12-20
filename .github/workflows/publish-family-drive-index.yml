@@ -1,28 +1,14 @@
-name: Publish 家庭總檔 Drive source index
+name: 家庭總檔索引檢查（手動預覽）
 on:
-  push:
-    branches: [main]
-    paths:
-      - '小說/家庭總檔/**'
-      - 'tools/google_drive_mirror/build_family_source_index.py'
-      - '.github/workflows/publish-family-drive-index.yml'
-      - 'tools/google_drive_mirror/publish_family_generation.py'
   workflow_dispatch:
-  schedule:
-    - cron: '42 3 * * *'
 permissions:
-  contents: write
-concurrency:
-  group: drive-source-index-main
-  cancel-in-progress: false
+  contents: read
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  preview:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-          fetch-depth: 0
-      - name: Generate and publish both volumes and source index on a fresh main
+          persist-credentials: false
+      - name: Build only in the runner
         run: python3 tools/google_drive_mirror/publish_family_generation.py

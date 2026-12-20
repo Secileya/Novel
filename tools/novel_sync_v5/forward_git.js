@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 /* Main-branch candidate, exact attested path only. Uses GitHub Contents PUT
  * without update SHA (create-only) rather than exposing loose public blobs.
  * No force push, delete, overwrite, branch creation or Canon path. */
@@ -81,25 +82,7 @@ function createV6GitWriter(env,b){
  return {head,readGit,readAt:at,inspectAt:entry,pathHasHistory,gitBlob:env.gitBlob,createOnly:(x,g)=>write(x,g,"CREATE"),updateOnly:(x,g)=>write(x,g,"UPDATE")};
 }
 
-function novelV6GitWriterFromGas_(binding,held,budget,token,reader,beforeCommit=undefined){
- // Token is supplied by existing private runtime, never returned or logged.
- const digest=(algorithm,bytes)=>Utilities.computeDigest(algorithm,bytes).map(x=>((x+256)%256).toString(16).padStart(2,"0")).join("");
- const gitBlob=bytes=>digest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bytes.length+"\u0000").getBytes().concat(Array.from(bytes)));
- function req(url,method,payload){
-  if(held()!==true||typeof token()!=="string"||!token())throw Error("V6_GIT_RUNTIME_AUTH");
-  const opts={method,headers:{Authorization:"Bearer "+token(),Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},muteHttpExceptions:true,followRedirects:false};
-  if(payload!==undefined){opts.contentType="application/json";opts.payload=JSON.stringify(payload);}
-  const r=budget.call("fetch",()=>UrlFetchApp.fetch(url,opts)),code=r.getResponseCode();
-  budget.http(code,r.getAllHeaders());if(code!==200)throw Error("V6_GIT_HTTP_"+code);
-  return JSON.parse(r.getContentText());
- }
- function raw(blob){const r=req("https://api.github.com/repos/Secileya/Novel/git/blobs/"+blob,"get");if(!r||r.sha!==blob||r.encoding!=="base64"||typeof r.content!=="string")throw Error("V6_GIT_BLOB_RESPONSE");const bytes=Utilities.base64Decode(r.content.replace(/\s/g,""));if(r.size!==bytes.length)throw Error("V6_GIT_BLOB_SIZE");return bytes;}
- return createV6GitWriter({held,reader,raw,gitBlob,beforeCommit,history:(commit,path)=>{const r=req("https://api.github.com/repos/Secileya/Novel/commits?sha="+encodeURIComponent(commit)+"&path="+encodeURIComponent(path)+"&per_page=1","get");if(!Array.isArray(r)||r.some(x=>!x||!/^[a-f0-9]{40}$/.test(x.sha||"")))throw Error("V6_GIT_HISTORY_RESPONSE");return r.length>0;},digestBytes:b=>digest(Utilities.DigestAlgorithm.SHA_256,b),base64:b=>Utilities.base64Encode(b),reserve:n=>budget.reserve({fetch:12},3000),commit:input=>{
-  const r=req("https://api.github.com/graphql","post",{query:"mutation V6Commit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}",variables:{input}});
-  if(!r||r.errors&&r.errors.length||!r.data||!r.data.createCommitOnBranch||!r.data.createCommitOnBranch.commit)throw Error("V6_GIT_GRAPHQL_REJECTED");
-  return r.data.createCommitOnBranch.commit;
- }},binding);
-}
+function novelV6GitWriterFromGas_(binding,held,budget,token,reader,beforeCommit=undefined){ throw new Error("GITHUB_WRITES_REMOVED"); }
 
 function testV6GitWriter(make){
  const checks=[],ok=(n,f)=>{if(!f())throw Error(n);checks.push(n)},fails=f=>{try{f();return false}catch(e){return true}};

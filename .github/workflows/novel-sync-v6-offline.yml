@@ -1,130 +1,47 @@
-name: V6 isolated offline regression
+name: V6 manual review and read-only archive checks
 on:
   workflow_dispatch:
   push:
-    branches:
-      - development/novel-sync-v6
+    branches: [development/novel-sync-v6]
     paths:
       - 'tools/novel_sync_v5/**'
       - 'tools/novel_sync_v6/**'
-      # Handoff-only bookkeeping must not supersede a queued source run.
-      - '!tools/novel_sync_v6/HANDOFF_CURRENT.md'
-      - '!tools/novel_sync_v6/release_blockers_20261213.json'
       - '.github/workflows/novel-sync-v6-offline.yml'
 permissions:
   contents: read
-concurrency:
-  group: novel-sync-v6-offline-${{ github.ref }}
-  # Preserve the running full CAS/family verification when handoff docs land.
-  # Keep one branch-wide group; new pending work may supersede older pending work.
-  cancel-in-progress: false
 jobs:
   offline:
     if: github.ref == 'refs/heads/development/novel-sync-v6'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - name: Read-only checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify minimal bidirectional substrate on real local Git and disk Drive simulator
-        run: node tools/novel_sync_v6/test_workspace_substrate.cjs
-      - name: Verify shared author wheel on real local Git and persistent Docs simulator
-        run: node tools/novel_sync_v6/test_workspace_author_wheel_disk.cjs
-      - name: Reproduce concurrent family publisher push with local Git remote
-        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/test_family_publish_race.py
-      - name: Verify actual committed source and mocked provider adapters
+      - name: Verify retired handlers and zero-permission package
+        run: node tools/novel_sync_v6/test_manual_only.cjs
+      - name: Check local inventory, change detection and migration fixtures
         run: |
-          node --version
-          node tools/novel_sync_v6/verify_candidate.cjs --package "$RUNNER_TEMP/v6-candidate"
-      - name: Verify read-only owner REST transport against mocked API responses
-        run: |
-          node tools/novel_sync_v6/workspace_owner_observer.cjs --self-test
-          node -e 'const a=require("./tools/novel_sync_v6/workspace_owner_observer.cjs"),b=require("./tools/novel_sync_v6/upgrade_isolated.cjs").packageAt(process.argv[1]),p=a.w7LocalSource(b.source),n=require("./tools/novel_sync_v6/audit_main_publication.cjs").required.length;if(p.codeSha256!==b.codeSha256||p.manifestSha256!==b.manifestSha256||p.files.length!==n)throw Error("W7_ACTUAL_SOURCE_PACKAGE_MISMATCH");console.log(JSON.stringify({status:"W7_ACTUAL_PINNED_SOURCE_PACKAGE_EXACT_NOT_LIVE",source:p.source,required:p.files.length,codeSha256:p.codeSha256,releaseAuthorized:false}));' "$RUNNER_TEMP/v6-candidate"
-      - name: Verify complete phase-author and CAS on a small real local Git fixture
-        run: node tools/novel_sync_v6/workspace_migration_cas.cjs --self-test-small
-      - name: Verify private owner comment command bridge without cloud writes
-        run: node tools/novel_sync_v6/workspace_owner_mailbox.cjs --self-test
-      - name: Diagnose real scheduler cadence and logical allowance (not live latency acceptance)
-        run: node tools/novel_sync_v6/audit_scheduler_capacity08.cjs
-      - name: Verify isolated source upgrade and rollback without Google writes
-        run: |
-          node tools/novel_sync_v6/upgrade_isolated.cjs --self-test
-          node -e 'const v=require("./tools/novel_sync_v6/upgrade_isolated.cjs").packageAt(process.argv[1]); console.log(JSON.stringify({status:"UPGRADE_PACKAGE_EXACT",source:v.source,codeSha256:v.codeSha256,files:v.files.length}));' "$RUNNER_TEMP/v6-candidate"
-      - name: Preserve exact source-only candidate package (not release)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: v6-offline-candidate-${{ github.sha }}
-          path: ${{ runner.temp }}/v6-candidate/
-          retention-days: 7
-          if-no-files-found: error
-  family-chain:
-    if: github.ref == 'refs/heads/development/novel-sync-v6'
-    runs-on: ubuntu-latest
-    # Full pinned tree repeats independent verification; keep a bounded job
-    # window without conflating a runner timeout with an assertion failure.
-    timeout-minutes: 40
-    steps:
-      - name: Read-only candidate checkout
-        id: candidate_checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Read-only production source checkout
-        id: production_checkout
+          node tools/novel_sync_v6/test_workspace_sync_core.cjs
+          node tools/novel_sync_v6/test_workspace_migration_u1.cjs
+          node tools/novel_sync_v6/test_workspace_exchange_local.cjs
+      - name: Read source snapshot without write permission
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: main
           path: production-source
           fetch-depth: 0
           persist-credentials: false
-      - name: Pin current production tree after the existing family index publisher catches up
+      - name: Check family sources, reading volumes and historical originals
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
         run: |
-          for attempt in 1 2 3 4 5 6; do
-            tree="$(git -C production-source rev-parse 'HEAD:小說/家庭總檔')"
-            indexed="$(python3 -c 'import json; print(json.load(open("production-source/tools/google_drive_mirror/family-source-index.json"))["sourceTreeSha"])')"
-            if [ "$tree" = "$indexed" ]; then
-              echo "Pinned production snapshot: $(git -C production-source rev-parse HEAD)"
-              exit 0
-            fi
-            if [ "$attempt" -eq 6 ]; then
-              echo "INDEX_TREE_STALE: current production publisher has not caught up"
-              exit 1
-            fi
-            sleep 10
-            git -C production-source fetch --no-tags origin refs/heads/main
-            git -C production-source checkout --detach FETCH_HEAD
-          done
-      - name: Compare all required release source files with pinned main (read only)
-        run: node tools/novel_sync_v6/audit_main_publication.cjs production-source
-      - name: Audit actual changed text since last deep migration baseline (read only)
-        run: |
-          node tools/novel_sync_v6/test_workspace_migration_u1.cjs
-          pin="$(git -C production-source rev-parse HEAD)"
-          node tools/novel_sync_v6/workspace_migration_u1.cjs production-source "$pin" ec482fb3e7b24ed725bfaaebf8ba794f3539c87e "$RUNNER_TEMP/v6-migration-delta.json" --delta-only
-          rm -f "$RUNNER_TEMP/v6-migration-delta.json"
-      - name: Verify full migration manifest and atomic W5 local Git CAS on pinned main
-        run: |
-          pin="$(git -C production-source rev-parse HEAD)"
-          node tools/novel_sync_v6/workspace_migration_u1.cjs production-source "$pin" - "$RUNNER_TEMP/v6-w5-private.json"
-          node tools/novel_sync_v6/workspace_migration_cas.cjs production-source "$RUNNER_TEMP/v6-w5-private.json"
-          rm -f "$RUNNER_TEMP/v6-w5-private.json"
-      - name: Verify actual production family generator under local Git race
-        run: PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/test_family_publish_real.py production-source
-      - name: Verify existing generator and exact committed family generation
-        run: |
-          PYTHONDONTWRITEBYTECODE=1 python3 production-source/tools/google_drive_mirror/test_family_reading_volumes.py
-          PYTHONDONTWRITEBYTECODE=1 python3 tools/novel_sync_v6/audit_family_generation.py production-source
+          python3 production-source/tools/google_drive_mirror/test_family_reading_volumes.py
+          python3 tools/novel_sync_v6/audit_family_generation.py production-source
           node tools/novel_sync_v6/audit_family_runtime04.cjs production-source
-      - name: Audit literal coverage of all numbered family supplements without merging
-        run: node tools/novel_sync_v6/audit_family_merge.cjs production-source
-      - name: Reconstruct real large original from exact verified ranges
-        if: ${{ !cancelled() && steps.candidate_checkout.outcome == 'success' && steps.production_checkout.outcome == 'success' }}
-        run: node tools/novel_sync_v6/restore_range_archive.cjs --self-test production-source
-      - name: Verify exact private reading pages from four real source categories
-        if: ${{ !cancelled() && steps.candidate_checkout.outcome == 'success' && steps.production_checkout.outcome == 'success' }}
-        run: node tools/novel_sync_v6/audit_real_reading10.cjs production-source
-      - name: Real browser layout smoke on desktop and mobile
-        if: ${{ !cancelled() && steps.candidate_checkout.outcome == 'success' && steps.production_checkout.outcome == 'success' }}
-        run: node tools/novel_sync_v6/audit_browser_reading10.cjs production-source
+          node tools/novel_sync_v6/audit_family_merge.cjs production-source
+      - name: Reconstruct large original and verify reading samples
+        run: |
+          node tools/novel_sync_v6/restore_range_archive.cjs --self-test production-source
+          node tools/novel_sync_v6/audit_real_reading10.cjs production-source
+          node tools/novel_sync_v6/audit_browser_reading10.cjs production-source

@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 function v6WorkspaceExactTreeDelta(get,before,after,path,blob,mode){
  const H=x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x),C=v6NativeCanonical;
  if(!H(before)||!H(after)||!H(blob)||!["100644","100755"].includes(mode)||typeof path!=="string"||!path.startsWith("小說/"))return false;
@@ -280,48 +281,7 @@ function createV6WorkspaceProviderExchange(S,io,b){
 // GAS REST plumbing: fixed service hosts, no redirect, no credentials in
 // receipts or logs. An owner-sealed isolated provider grant is required in
 // addition to the higher-level path/ancestry/preservation checks.
-function novelV6WorkspaceProviderTransport_(binding,budget,recovery=false){
- const props=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digest,writer,recovery),raw=props.getProperty(ctx.keys.grant),runtime=ctx.cfgRaw,tokenRaw=props.getProperty("NOVEL_V6_GITHUB_TOKEN");
- let grant,cfg;try{grant=JSON.parse(raw||"null");cfg=JSON.parse(runtime||"null");}catch(_){throw Error("WORKSPACE_PROVIDER_CONFIG");}
- const C=v6NativeCanonical,valid=()=>!!tokenRaw&&tokenRaw===props.getProperty("NOVEL_V6_GITHUB_TOKEN")&&ctx.current()&&raw===props.getProperty(ctx.keys.grant)&&runtime===props.getProperty("NOVEL_V6_RUNTIME_CONFIG")&&grant?.schema===2&&grant.ownerApproved===true&&grant.writerId===writer&&grant.mode==="ISOLATED_VALIDATION_ONLY"&&grant.productionTarget===false&&C(grant.binding)===C(binding)&&binding.writerId===writer&&binding.repository==="Secileya/Novel"&&/^validation\/novel-v6-workspace-[a-z0-9-]+$/.test(binding.ref)&&cfg?.writerId===writer&&cfg.isolated===true&&cfg.enabled===false&&cfg.publicWritesEnabled===false&&Array.isArray(grant.fixtureDocumentIds)&&grant.fixtureDocumentIds.every(x=>/^[A-Za-z0-9_-]{1,180}$/.test(x));
- if(!valid())throw Error("WORKSPACE_PROVIDER_SCOPE");
- const hex=bs=>bs.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),digestBytes=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bs)),digestText=s=>digestBytes(Utilities.newBlob(s,"text/plain").getBytes()),gitBlob=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(Array.from(bs))));
- const fixtureDrive=novelV6WorkspaceFixtureDriveIO_(budget,props,raw,runtime,binding,recovery),fixtureScope=createV6WorkspaceFixtureFence(fixtureDrive,binding,grant,cfg);
- function call(host,path,method,payload,token){
-  if(!valid()||!fixtureDrive.current()||!fixtureDrive.noTriggers()||typeof token!=="string"||!token)throw Error("WORKSPACE_PROVIDER_AUTH");
-  const options={method,headers:{Authorization:"Bearer "+token,Accept:"application/json"},muteHttpExceptions:true,followRedirects:false};
-  if(host==="https://api.github.com/repos/Secileya/Novel"){options.headers.Accept="application/vnd.github+json";options.headers["X-GitHub-Api-Version"]="2022-11-28";}
-  if(payload!==undefined){options.contentType="application/json";options.payload=JSON.stringify(payload);}
-  const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+path,options)),status=r.getResponseCode();budget.http(status,r.getAllHeaders());
-  if(status!==200&&status!==201)throw Error("WORKSPACE_PROVIDER_HTTP_"+status);
-  if(r.getContent().length>16*1024*1024)throw Error("WORKSPACE_PROVIDER_RESPONSE_LIMIT");
-  return JSON.parse(r.getContentText());
- }
- const gitHost="https://api.github.com/repos/Secileya/Novel",docsHost="https://docs.googleapis.com/v1/documents/",gitToken=()=>tokenRaw;
- function ghGet(p){if(p!=="/git/ref/heads/"+binding.ref&&!/^\/git\/(?:commits|trees|blobs)\/[a-f0-9]{40}$/.test(p))throw Error("WORKSPACE_GIT_GET_SCOPE");return call(gitHost,p,"get",undefined,gitToken());}
- function ghPost(p,v){
-  if(!["/git/blobs","/git/trees","/git/commits"].includes(p))throw Error("WORKSPACE_GIT_POST_SCOPE");
-  if(p==="/git/blobs"&&(v.encoding!=="base64"||typeof v.content!=="string"||v.content.length>4096||!fixtureScope.allowedDigest(digestBytes(Utilities.base64Decode(v.content)))))throw Error("WORKSPACE_GIT_FIXTURE_BYTES");
-  if(p==="/git/trees"){if(!Array.isArray(v.tree)||v.tree.length!==1||v.tree[0].type!=="blob"||!["100644","100755"].includes(v.tree[0].mode))throw Error("WORKSPACE_GIT_FIXTURE_PATH");fixtureScope.verify(fixtureScope.spec(v.tree[0].path));}
-  if(p==="/git/commits"&&(!/^V6 isolated exchange [a-f0-9]{64}$/.test(v.message)||v.parents?.length!==1))throw Error("WORKSPACE_GIT_COMMIT_SCOPE");
-  return call(gitHost,p,"post",v,gitToken());
- }
- function ghPatch(p,v){if(p!=="/git/refs/heads/"+binding.ref||v.force!==false||!/^[a-f0-9]{40}$/.test(v.sha))throw Error("WORKSPACE_GIT_PATCH_SCOPE");fixtureScope.layoutNow();return call(gitHost,p,"patch",v,gitToken());}
- const docId=id=>{if(!grant.fixtureDocumentIds.includes(id))throw Error("WORKSPACE_DOC_FIXTURE_SCOPE");return encodeURIComponent(id);};
- function getDocument(id){return call(docsHost,encodeURIComponent(id)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get",undefined,ScriptApp.getOAuthToken());}
- function document(id){docId(id);const sp=fixtureScope.byId(id),before=fixtureScope.verify(sp),d=getDocument(id),after=fixtureScope.verify(sp);if(d.documentId!==id||C(before)!==C(after))throw Error("WORKSPACE_FIXTURE_DOC_READBACK");return d;}
- function privateDocument(id,proof){const before=fixtureScope.copy(id,proof),d=getDocument(id),after=fixtureScope.copy(id,proof);if(d.documentId!==id||C(before)!==C(after))throw Error("WORKSPACE_FIXTURE_COPY_READBACK");return d;}
- function prepareBatchUpdate(id,p){
-  if(typeof p?.writeControl?.requiredRevisionId!=="string"||!p.writeControl.requiredRevisionId||Object.keys(p.writeControl).length!==1||!Array.isArray(p.requests)||p.requests.length<1||p.requests.length>2||p.requests.some(r=>Object.keys(r).length!==1||!r.insertText&&!r.deleteContentRange))throw Error("WORKSPACE_DOC_PATCH_SCOPE");
-  const sp=fixtureScope.byId(id),before=fixtureScope.verifySource(sp),doc=document(id),allowed=fixtureScope.texts.some(a=>fixtureScope.texts.some(z=>{const plan=v6WorkspacePlainDocPlan(doc,fixtureDrive.encode(a),fixtureDrive.encode(z),sp.profile);return plan.status==="DOC_LITERAL_PATCH"&&C(plan.body)===C(p);}));
-  if(!allowed||!fixtureDrive.current()||C(before)!==C(fixtureScope.verifySource(sp)))throw Error("WORKSPACE_FIXTURE_DOC_SYNTHETIC_PATCH");
-  return ()=>{if(C(before)!==C(fixtureScope.verify(sp)))throw Error("WORKSPACE_FIXTURE_DOC_REVISION_CHANGED");return call(docsHost,docId(id)+":batchUpdate","post",p,ScriptApp.getOAuthToken());};
- }
- function batchUpdate(id,p){return prepareBatchUpdate(id,p)();}
- const cachedGet=v6ImmutableGitReadCache(ghGet);
- const git=createV6PinnedGit({repository:binding.repository,branch:binding.ref,maxBytes:1024*1024,get:cachedGet,gitBytes:sha=>{const r=ghGet("/git/blobs/"+sha);if(r.sha!==sha||r.encoding!=="base64"||typeof r.content!=="string")throw Error("WORKSPACE_GIT_BLOB_RESPONSE");return Utilities.base64Decode(r.content.replace(/\s/g,""));},gitBlob,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
- return {valid:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers(),git,gitWriter:{git,get:cachedGet,post:ghPost,patch:ghPatch,base64:bs=>Utilities.base64Encode(bs),digestBytes,maxBytes:1024*1024,checkIsolation:()=>valid()&&fixtureDrive.current()&&fixtureDrive.noTriggers()},document,privateDocument,batchUpdate,prepareBatchUpdate,digestBytes,digestText,fixtureScope,fixtureDrive};
-}
+function novelV6WorkspaceProviderTransport_(binding,budget,recovery=false){ throw new Error("GITHUB_WRITES_REMOVED"); }
 
 function testV6WorkspaceProvider(){
  const out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false;}catch(_){return true;}};
@@ -926,14 +886,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
   return {d,g};
  }
  const query="mutation V6MainAuthorCommit($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){clientMutationId commit{oid}}}";
- function mutate(q,v){
-  const p=pending("GIT_EXPECTED_HEAD_CAS");if(i.route!=="MAIN_GIT_WRITE_CANDIDATE"||q!==query)throw Error("AUTHOR_TRANSPORT_GRAPHQL_SCOPE");
-  const {d,g}=unchanged(),bits=d.bytes;
-  if(io.digestBytes(bits)!==p.sourceSha256||p.sourceSha256!==i.drive.contentSha256||s.gitBlob(bits)!==p.expectedBlob||bits.length!==p.byteLength||g.commit!==i.git.commit)throw Error("AUTHOR_TRANSPORT_GRAPHQL_BYTES");
-  const expected={input:{branch:{repositoryNameWithOwner:"Secileya/Novel",branchName:"main"},expectedHeadOid:i.git.commit,clientMutationId:i.key,message:{headline:"V6 author exchange "+i.key},fileChanges:{additions:[{path:i.path,contents:s.base64(bits)}]}}};
-  if(!eq(v,expected))throw Error("AUTHOR_TRANSPORT_GRAPHQL_PAYLOAD");
-  return sendOnce(p.capability,()=>call("https://api.github.com/graphql","post",{query,variables:expected},true,p.capability));
- }
+ function mutate(q,v){ throw new Error("GITHUB_WRITES_REMOVED"); }
  // The private helper may reuse only a fresh observation from this call's
  // own unchanged() check. Public document reads still acquire a new one.
  function documentAfterRead(k,before){
@@ -980,13 +933,7 @@ function createV6WorkspaceAuthorTransport(S,s,io,i,b){
 // Actual GAS service binding; only reachable from the candidate composition
 // when its external scope/release verifiers and durable journal are present.
 // No trigger, grant installer, or callable production entrypoint is added.
-function novelV6WorkspaceAuthorTransport_(S,io,i,b,budget){
- const props=PropertiesService.getScriptProperties(),token=props.getProperty("NOVEL_V6_GITHUB_TOKEN"),writer=ScriptApp.getScriptId();
- const maxBytes=Math.min(4*1024*1024,io.maxBytes||0);
- if(!token||maxBytes<1||writer!==i.writerId)throw Error("AUTHOR_TRANSPORT_CONFIG");
- const hex=bs=>bs.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),signed=bs=>Array.from(bs,x=>(x&255)>127?(x&255)-256:x&255);
- return createV6WorkspaceAuthorTransport(S,{maxBytes,current:()=>props.getProperty("NOVEL_V6_GITHUB_TOKEN")===token&&ScriptApp.getScriptId()===writer&&io.runtimeCurrent()===true,githubToken:()=>token,googleToken:()=>ScriptApp.getOAuthToken(),fetch:(u,o)=>UrlFetchApp.fetch(u,o),call:(lane,fn)=>budget.call(lane,fn),http:(n,h)=>budget.http(n,h),reserve:(v,ms)=>budget.reserve(v,ms),base64:bs=>Utilities.base64Encode(signed(bs)),decodeBase64:s=>Utilities.base64Decode(s),gitBlob:bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1,Utilities.newBlob("blob "+bs.length+"\0").getBytes().concat(signed(bs)))),generate:o=>Drive.Files.generateIds(o),blob:(bs,m,n)=>Utilities.newBlob(signed(bs),m,n),create:(m,blob,o)=>Drive.Files.create(m,blob,o)},io,i,b);
-}
+function novelV6WorkspaceAuthorTransport_(S,io,i,b,budget){ throw new Error("GITHUB_WRITES_REMOVED"); }
 
 function testV6WorkspaceAuthorTransport(S){
  const C=S.canonical,eq=(a,b)=>C(a)===C(b),out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},fails=f=>{try{f();return false}catch(_){return true}},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},db=x=>digest(C(Array.from(x).map(v=>v&255))),sha=x=>x.repeat(40),bytes=s=>Array.from(s).map(x=>x.charCodeAt(0)),blob=x=>db(x).slice(0,40),clean=v6WorkspaceCleanObservation;
@@ -3687,36 +3634,7 @@ function novelV6WorkspaceRuntimeObserverTransport_(approved){
 // every daily execution checks its actual current owner and clock identity.
 // Old projects must be safely retired by the approved cutover, not merely
 // assumed stopped. OAuth token is read from GAS, never persisted here.
-function novelV6WorkspaceScheduledObserver_(event){
- try{
-  const S=NovelV5Store,p=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),C=S.canonical,digest=x=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x,Utilities.Charset.UTF_8).map(v=>(v&255).toString(16).padStart(2,"0")).join("");
-  const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_UNIFIED_CLOCK_STAGE_V1","NOVEL_V6_WORKSPACE_WRITER_ROSTER","NOVEL_V6_WORKSPACE_RELEASE_GRANT","NOVEL_V6_WORKSPACE_RELEASE_EVIDENCE","NOVEL_V6_WORKSPACE_RELEASE_RECEIPT_INDEX"],raw=v6WorkspaceControlValues(p,keys),[cfg,stage,registry,grant,evidence,index]=raw.map(x=>JSON.parse(x||"null"));
-  const mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?digest(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
-  if(!v6WorkspaceActivatedHistoryCurrent(S,digest,cfg,stage,registry,grant,evidence,index)||writer!==cfg.writerId||!principal||principal!==cfg.unifiedAcceptance.ownerPrincipalSha256||cfg.unifiedAcceptance.acceptedAt>Date.now()||
-   event!==undefined&&event!==null&&String(event.triggerUid||"")!==stage.triggerId||
-   !Array.isArray(registry.legacy)||!registry.legacy.length||registry.legacy.length>32||registry.legacy.some(x=>!x||typeof x.retirementSeal!=="string"||!/^[a-f0-9]{64}$/.test(x.retirementSeal))||
-   new Set([writer,...registry.legacy.map(x=>x.writerId)]).size!==registry.legacy.length+1)return null;
-  const ids=new Set([writer,...registry.legacy.map(x=>x.writerId)]),clockCurrent=()=>{const t=v6RuntimeClockTriggers66();return t.length===1&&t[0].id===stage.triggerId&&t[0].handler==="novelV6RuntimeTick"&&t[0].clock===true;},current=()=>v6WorkspaceControlsCurrent(p,keys,raw);
-  if(!current()||!clockCurrent())return null;
-  return {dailyActivated:true,runtimeCurrent:current,forAuthority:(held,budget)=>{
-   if(typeof held!=="function"||held()!==true||!budget||!current()||!clockCurrent())return null;
-   const token=ScriptApp.getOAuthToken(),active=()=>held()===true&&current();
-   if(typeof token!=="string"||!token||/[\r\n]/.test(token))return null;
-   const scriptObserver={current:active,projectApproved:k=>active()&&ids.has(k),token:k=>active()&&ids.has(k)?token:null};
-   const observeWriters=r=>{
-    const start=Date.now();if(!active()||C(r)!==C(registry)||!clockCurrent())return null;
-    const legacy=[];
-    for(const old of registry.legacy){
-     const z=novelV6WorkspaceRetiredSourceDrift_(old.writerId,budget,scriptObserver);
-     if(!z||z.retiredSourceVerified!==true||z.retiredSourceSha256!==old.stoppedSourceSha256||!active())return null;
-     legacy.push({writerId:old.writerId,observationSource:"ACTIVATED_CUTOVER_AND_LIVE_INERT_SOURCE",observedAt:z.observedAt,sourceSha256:z.retiredSourceSha256,stateSha256:old.stoppedStateSha256,retiredSourceVerified:true,cutoverSeal:old.retirementSeal,activationVerifiedAt:cfg.unifiedAcceptance.acceptedAt,versionedDeployments:z.versionedDeployments,entryPoints:z.entryPoints,nonterminalProcesses:z.nonterminalProcesses});
-    }
-    const end=Date.now();return active()&&clockCurrent()&&end>=start&&end-start<=120000?{registrySeal:registry.seal,allPrincipalsEnumerated:false,historicalPrincipalCoverage:true,allProjectsEnumerated:true,activeWorkspaceWriters:1,observedAt:end,legacy}:null;
-   };
-   return {runtimeCurrent:active,scriptObserver,observeWriters};
-  }};
- }catch(e){if(e?.v5Deferred)throw e;return null;}
-}
+function novelV6WorkspaceScheduledObserver_(event){ return {status:"RETIRED",scheduled:false,githubWrites:false}; }
 // Actual public entry with simulated GAS and REST services. The engine
 // is a routing spy only; this is not an end-to-end synchronization pass.
 function testV6WorkspaceScheduledEntry(S){
@@ -4292,47 +4210,7 @@ function v6WorkspaceW5PendingControlPlan(S,D,g,scope,row){
 // independently provisioned transport; no caller supplies a plan, Drive ID,
 // publisher or grant. This remains internal until the installed observer
 // provider can prove every required predecessor and preservation component.
-function novelV6WorkspaceOwnerW5Operation_(observer,request){
- const S=NovelV5Store,p=PropertiesService.getScriptProperties(),C=S.canonical,D=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),out=status=>({status,overall:"PARTIAL",sourceWrites:0,driveVerified:false,gatePassed:false,releaseAuthorized:false}),writer=ScriptApp.getScriptId(),prepare=["STAGE","PREPARE"].includes(request?.operation);
- if(!v6WorkspaceObserverContractPresent(observer,true)||novelV5ActiveBudget_||!request||!["STAGE","PREPARE","CLAIM","AUTHORIZE"].includes(request.operation))return out("WORKSPACE_W5_OWNER_OBSERVER_REQUIRED");
- const keys=["NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_W5_GRANT","NOVEL_V6_WORKSPACE_W5_EVIDENCE","NOVEL_V6_WORKSPACE_W5_INPUT_SCOPE","NOVEL_V6_WORKSPACE_W5_INPUT_DESCRIPTOR","NOVEL_V6_WORKSPACE_PREACTIVATION_PHASE","NOVEL_V6_GITHUB_TOKEN",prepare?"NOVEL_V6_WORKSPACE_W5_PREPARATION_SCOPE":"NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE"],raw=v6WorkspaceControlValues(p,keys);
- if(raw.some(x=>!x)||raw[5]!=="PRODUCTION_MIGRATION")return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
- const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_W5_OWNER_BUSY");let held=true;
- try{
-  const [cfg,g,e,inputScope,inputDescriptor]=raw.slice(0,5).map(JSON.parse),scope=JSON.parse(raw[7]),t=cfg?.bindings?.transfer,mail=Session.getEffectiveUser().getEmail(),principal=typeof mail==="string"&&mail.includes("@")?D(C(["WORKSPACE_EFFECTIVE_PRINCIPAL_V1",mail.trim().toLowerCase()])):null;
-  const b={scope:"PRIVATE_ISOLATED",approved:true,writerId:writer,rootId:t?.rootId,folderId:t?.folderId,journalFolderId:t?.journalFolderId,maxBytes:t?.maxBytes},current=()=>held&&observer.runtimeCurrent()===true&&v6WorkspaceControlsCurrent(p,keys,raw)&&novelV6WorkspaceLocalPauseCurrent_(p)&&Date.now()<g?.expiresAt&&Date.now()<scope?.expiresAt;
-  if(!v6WorkspaceW5PrivateBindingCurrent(cfg,writer,b)||!g||!e||g.writerId!==writer||g.evidenceSha256!==D(C(e))||!current())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
-  if(prepare?!v6WorkspaceW5PreparationScope(S,D,scope,g,principal,request,Date.now())||scope.inputScopeSeal!==inputScope.seal:!v6WorkspaceW5DispatchScopeValid(S,D,scope)||scope.principalSha256!==principal||scope.operationSeal!==g.operationSeal||scope.grantSeal!==g.seal||scope.writerId!==writer||scope.sourceSha256!==g.sourceSha256)return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
-  const budget=NovelV5Budget.create(()=>Date.now(),()=>p.getProperty("NOVEL_V6_WORKSPACE_W5_CONTROL_RETRY"),v=>p.setProperty("NOVEL_V6_WORKSPACE_W5_CONTROL_RETRY",String(v)),{ms:180000,fetch:280,drive:180,blob:140},v6SharedBudget64(p));novelV5ActiveBudget_=budget;
-  const head=()=>{const r=nsGh_("/git/ref/heads/main");return r?.ref==="refs/heads/main"&&r.object?.type==="commit"&&/^[a-f0-9]{40}$/.test(r.object.sha||"")?r.object.sha:null;},authority=novelV6WorkspacePhaseAuthority_(b,budget,{...observer,held:()=>held,runtimeCurrent:current,head},"PRODUCTION_MIGRATION");
-  const priv=novelV6GasPrivateIO_({read:()=>null},{lock:f=>f()},budget);
-  if(!priv.checkBinding(b)||!priv.checkBinding({...b,folderId:b.journalFolderId})||!authority.runtimeCurrent())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
-  if(!prepare){
-   const store=S.build({...novelV5PrivateIO_(b.journalFolderId,writer),lock:f=>f()},"v6_workspace_w5_git_transaction"),auth=v6WorkspaceW5PendingControlPlan(S,D,g,scope,store.load()?.state.rows[g.operationSeal]);
-   if(!auth||!current())return out("WORKSPACE_W5_OWNER_CONTROL_REQUIRED");
-   return novelV6WorkspaceW5DispatchRequest_(b,budget,authority,auth.plan,auth.expected,request);
-  }
-  const input=novelV6WorkspaceReadW5PrivateInput_(b,budget,authority,null,g.operationSeal);
-  if(!input||!current())return out("WORKSPACE_W5_PRIVATE_INPUT_REVIEW");
-  const plan=input.plan,expected={writerId:writer,binding:g.binding,policyPin:g.policyPin,scopeSeal:g.scopeSeal,operationSeal:g.operationSeal,workspaceRootId:g.workspaceRootId,head:plan.baselineHead};
-  if(head()!==plan.baselineHead||e.transition?.baseline?.manifestSha256!==plan.manifestSha256||!v6WorkspacePhaseCurrent(S,authority,"PRODUCTION_MIGRATION",expected)||!current())return out("WORKSPACE_W5_PHASE_REQUIRED");
-  if(request.operation==="STAGE")return novelV6WorkspaceStageW5PrivateManifest_(b,budget,authority,plan,g.operationSeal,input.manifestBytes);
-  if(scope.dispatchApproved!==true)return novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,scope.challengeHash,input.candidateCommitBytes);
-  const K="NOVEL_V6_WORKSPACE_W5_NATIVE_DISPATCH",J="NOVEL_V6_WORKSPACE_W5_OWNER_DISPATCH_SCOPE",read=k=>JSON.parse(p.getProperty(k)||"null"),store=S.build({...novelV5PrivateIO_(b.journalFolderId,writer),lock:f=>f()},"v6_workspace_w5_git_transaction");
-  // A lost reply may recover the still-ISSUED ticket, never reissue or
-  // recreate an already consumed one. Existing different scope is a hold.
-  let result=null;
-  if(read(K)===null&&read(J)===null)result=novelV6WorkspacePrepareW5NativeDispatch_(b,budget,authority,plan,expected,scope.challengeHash,input.candidateCommitBytes,scope.expiresAt);
-  const bound=v6WorkspaceW5BindPreparedDispatch(S,D,{now:()=>Date.now(),current:()=>current()&&authority.runtimeCurrent(),ticket:()=>read(K),scope:()=>read(J),save:v=>{if(!current()||p.getProperty(J)!==null)throw Error("WORKSPACE_W5_DISPATCH_SCOPE_CHANGED");const raw=JSON.stringify(v);p.setProperty(J,raw);if(p.getProperty(J)!==raw)throw Error("WORKSPACE_W5_DISPATCH_SCOPE_READBACK");},validateTicket:(ticket,ds)=>{
-   const row=store.load()?.state.rows[g.operationSeal],d=read("NOVEL_V6_WORKSPACE_W5_MANIFEST"),stage=read("NOVEL_V6_WORKSPACE_W5_MANIFEST_STAGE"),auth=v6WorkspaceW5PendingControlPlan(S,D,g,ds,row);
-   if(!auth||C(auth.plan)!==C(plan)||ticket.baselineHead!==plan.baselineHead||ticket.candidateHead!==plan.candidateHead||ticket.manifestSha256!==plan.manifestSha256||ticket.pendingSha256!==D(C(row))||!d||ticket.descriptorSeal!==d.seal||!stage||stage.phase!=="VERIFIED"||C(stage.descriptor)!==C(d))return false;
-   const report=novelV6WorkspaceReadW5PrivateManifest_(b,budget,authority,plan,g.operationSeal);
-   return !!report&&current()&&head()===plan.baselineHead;
-  }},scope,g,principal,inputScope,request);
-  return bound?{status:"WORKSPACE_W5_DISPATCH_ISSUED",transactionStatus:result?.transactionStatus||"WORKSPACE_W5_PENDING_REVIEW",ticket:bound.ticket,dispatchScope:bound.scope,releaseAuthorized:false,gatePassed:false,driveVerified:false}:result?.ticket?out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW"):result||out("WORKSPACE_W5_OWNER_DISPATCH_SCOPE_REVIEW");
- }catch(err){return out(err?.v5Deferred?"WORKSPACE_W5_OWNER_DEFERRED":"WORKSPACE_W5_OWNER_REVIEW");}
- finally{held=false;novelV5ActiveBudget_=null;lock.releaseLock();}
-}
+function novelV6WorkspaceOwnerW5Operation_(observer,request){ throw new Error("GITHUB_WRITES_REMOVED"); }
 function testV6WorkspaceW5Dispatch(S){
  const C=S.canonical,out=[],ok=(n,v)=>{if(!v)throw Error(n);out.push(n)},digest=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,"0").repeat(8)},H="a".repeat(64),A="a".repeat(40),B="b".repeat(40),T="c".repeat(40),U="d".repeat(40),secret="b".repeat(64),claimId="c".repeat(64),plan={schema:1,kind:"W5_EXACT_GIT_MIGRATION_V1",repository:"Secileya/Novel",ref:"main",baselineHead:A,candidateHead:B,originalTree:T,candidateTree:U,rollbackTree:T,manifestSha256:H,moves:1,referenceEdits:1},key=digest(C(plan)),expected={writerId:"writer",binding:H,policyPin:H,scopeSeal:H,operationSeal:key,workspaceRootId:"root",head:A};
  function fixture(){

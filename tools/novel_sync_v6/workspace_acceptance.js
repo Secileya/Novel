@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 // Fixed rich scenario content. This is never a caller-selected allowlist.
 function v6WorkspaceRichAcceptanceTexts(){return ["# V6 heading\n\nHello **alpha** and *beta*\n","# V6 headings\n\nHello **alpine** and *better*\n","# V6 heading\n\nHello **alphabet** and *betas*\n"];}
 function v6WorkspaceStructuredAcceptanceTexts(){return ["A [chapter](https://example.invalid/a) here\n\n- First item\n- Second item\n","A [chaptor](https://example.invalid/a) here\n\n- First text item\n- Second item\n","A [chapter](https://example.invalid/a) here\n\n- First next item\n- Second item\n"];}
@@ -488,37 +489,7 @@ function v6WorkspaceW4LiteralRecoveryStep(io,requirePreview=false){
  if(nav==="REVIEW")return io.reviewRecovery();
  return out("WORKSPACE_UNIFIED_LITERAL_RECOVERY_REVIEW",null,null);
 }
-function novelV6WorkspaceOwnerW4Step(){
- const p=PropertiesService.getScriptProperties(),K="NOVEL_V6_WORKSPACE_OWNER_W4_CURSOR",writer=ScriptApp.getScriptId(),keys=["NOVEL_V6_WORKSPACE_BOOTSTRAP_REQUEST","NOVEL_V6_RUNTIME_CONFIG","NOVEL_V6_WORKSPACE_BOOTSTRAP_STATE","NOVEL_V6_WORKSPACE_ISOLATED_PROVIDER","NOVEL_V6_WORKSPACE_BOOTSTRAP_EVIDENCE"],S=NovelV5Store;
- const digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(b=>(b&255).toString(16).padStart(2,"0")).join("");
- const idle=()=>!novelV5ActiveBudget_&&novelV6WorkspaceLocalPauseCurrent_(p,true);
- function pin(){
-  try{
-   const raw=keys.map(k=>p.getProperty(k));if(raw.some(x=>!x)||!p.getProperty("NOVEL_V6_GITHUB_TOKEN"))return null;
-   const [request,cfg,state,grant,evidence]=raw.map(JSON.parse);
-   if(cfg.writerId!==writer||cfg.scheduleApproved!==false||!v6WorkspaceBootstrapGrantValid(digest,request,cfg,state,grant,evidence))return null;
-   return digest(S.canonical([writer,...raw]));
-  }catch(_){return null;}
- }
- const unifiedRun=requirePreview=>v6WorkspaceW4LiteralRecoveryStep({reviewOriginal:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW"),recoveryNavigation:()=>{const c=v6WorkspaceFixtureContext(k=>p.getProperty(k),digest,writer,true),b=JSON.parse(p.getProperty(c.keys.state)||"null"),a=JSON.parse(p.getProperty(c.keys.acceptance)||"null");return b?.ready!==true?"BOOTSTRAP":a?.stage===12&&!a.pending?"REVIEW":"RUN";},bootstrap:()=>novelV6WorkspaceBootstrapRun_(true),run:()=>novelV6WorkspaceFixtureRun_(undefined,true,true),reviewRecovery:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_REVIEW",true)},requirePreview);
- const run={
-  LITERAL:novelV6WorkspaceAcceptanceStep,NEW_PROJECT:novelV6WorkspaceNewProjectStep,
-  STRUCTURED:novelV6WorkspaceStructuredProjectStep,LISTS:novelV6WorkspaceListProjectStep,
-  TABLE:novelV6WorkspaceTableProjectStep,IMAGE:novelV6WorkspaceImageFixtureStep,
-  FOLDER_DAG:novelV6WorkspaceFolderDAGStep,GENERAL_FOLDER:novelV6WorkspaceGeneralFolderStep,UNIFIED_LITERAL_QUEUE:()=>unifiedRun(false),UNIFIED_LITERAL_PREVIEW:()=>unifiedRun(true),UNIFIED_LITERAL_PAIR:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_PAIR"),UNIFIED_LITERAL_AUTHOR:()=>{const c=v6WorkspaceFixtureContext(k=>p.getProperty(k),digest,writer,"AUTHOR"),b=JSON.parse(p.getProperty(c.keys.state)||"null");return b?.ready!==true?novelV6WorkspaceBootstrapRun_("AUTHOR"):novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_AUTHOR","AUTHOR");},UNIFIED_LITERAL_AUTHOR_UPDATES:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_AUTHOR_UPDATES","AUTHOR"),UNIFIED_LITERAL_WHEEL_REVIEW:()=>novelV6WorkspaceFixtureRun_(undefined,"UNIFIED_W4_WHEEL_REVIEW","AUTHOR")
- };
- // UserLock serializes this owner-only dispatcher without nesting ScriptLock
- // around engines that acquire it themselves. No trigger is ever installed.
- const lock=LockService.getUserLock();let result;
- if(!lock.tryLock(5000))result={status:"WORKSPACE_OWNER_W4_BUSY",overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,activated:false};
- else try{
-  result=v6WorkspaceOwnerW4Step({idle,pin,read:()=>JSON.parse(p.getProperty(K)||"null"),save:s=>{const raw=JSON.stringify(s);p.setProperty(K,raw);if(p.getProperty(K)!==raw)throw Error("WORKSPACE_OWNER_W4_CURSOR_READBACK");},initialize:novelV6AuthorizeAndInitializeWorkspace,run:k=>run[k]()});
- }catch(e){result={status:"WORKSPACE_OWNER_W4_REVIEW_REQUIRED",reason:/^WORKSPACE_[A-Z0-9_]{1,90}$/.test(e.message||"")?e.message:"CHECK_PRIVATE_EXECUTION",overall:"PARTIAL",liveW4Passed:false,productionWritesAuthorized:false,activated:false};}
- finally{lock.releaseLock();}
- // Apps Script editor does not display return values; only a small safe
- // status record is logged. Never log private IDs, content, tokens or raw errors.
- console.log(JSON.stringify(result));return result;
-}
+function novelV6WorkspaceOwnerW4Step(){ throw new Error("GITHUB_WRITES_REMOVED"); }
 // Fixed read-only owner artifact probes. A terminal scenario is never
 // allowed to run forward. Missing evidence is an explicit HOLD. The two
 // author lanes still require their own independently observed history.

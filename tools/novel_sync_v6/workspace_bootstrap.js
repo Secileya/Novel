@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 /* Explicitly authorized, resumable isolated fixture bootstrap.
  * One provider mutation per step. Never adopts arbitrary existing documents,
  * never writes main, never installs a trigger. Owner must authorize the
@@ -166,58 +167,7 @@ function v6WorkspaceFixtureContext(read,digest,writer,recovery=false){
  return {keys:separate,request:derived,cfg,cfgRaw,parentPin,protectedIds,current:()=>parentKeys.every((k,i)=>read(k)===raw[i])};
 }
 function novelV6WorkspaceBootstrapStep(){return novelV6WorkspaceBootstrapRun_(false);}
-function novelV6WorkspaceBootstrapRun_(recovery){
- const props=PropertiesService.getScriptProperties(),writer=ScriptApp.getScriptId(),C=v6NativeCanonical,digest=s=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,s,Utilities.Charset.UTF_8).map(x=>(x&255).toString(16).padStart(2,"0")).join(""),ctx=v6WorkspaceFixtureContext(k=>props.getProperty(k),digest,writer,recovery),{state:STATE,grant:GRANT,evidence:EVID}=ctx.keys,invKey="NOVEL_RULE_INVENTORY_CONFIG",setupKey="NOVEL_V6_NATIVE_SETUP_PROGRESS",invRaw=props.getProperty(invKey),setupRaw=props.getProperty(setupKey),request=ctx.request,cfg=ctx.cfg,inv=JSON.parse(invRaw||"null"),setup=JSON.parse(setupRaw||"null");
- const out=(status,extra={})=>({status,overall:"PARTIAL",activated:false,productionWritesAuthorized:false,...extra});
- if(!request||!cfg||cfg.writerId!==writer||cfg.isolated!==true||cfg.enabled!==false||cfg.publicWritesEnabled!==false||ScriptApp.getProjectTriggers().length||novelV5ActiveBudget_)return out("WORKSPACE_BOOTSTRAP_OWNER_SETUP_REQUIRED");
- const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return out("WORKSPACE_BOOTSTRAP_BUSY");
- const retry=ctx.keys.bootstrapRetry,budget=NovelV5Budget.create(()=>Date.now(),()=>props.getProperty(retry),x=>props.setProperty(retry,String(x)),{ms:75000,fetch:80,drive:160,blob:20});
- novelV5ActiveBudget_=budget;
- // Fixed labels below identify the attempted operation without logging a URL,
- // document, provider response, exception or credential.
- let operation=null;
- try{
-  budget.check();
-  const current=()=>ctx.current()&&props.getProperty(invKey)===invRaw&&props.getProperty(setupKey)===setupRaw&&(!recovery||!props.getProperty("NOVEL_V6_RUNTIME_HEALTH"));
-  const noTriggers=()=>ScriptApp.getProjectTriggers().length===0,bind=validateV6NativeBindings(cfg,inv,[],writer);
-  if(setup?.schema!==1||setup.next!==4||C(setup.bindings)!==C(bind)||[bind.native,bind.evidence,cfg.bindings.transfer].some(x=>x.allowInitialize!==false))return out("WORKSPACE_BOOTSTRAP_PRIVATE_SETUP_REQUIRED");
-  const ready=()=>current()&&noTriggers(),read=k=>JSON.parse(props.getProperty(k)||"null"),id=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,180}$/.test(x),hex=a=>a.map(x=>(x&255).toString(16).padStart(2,"0")).join(""),encode=s=>Utilities.newBlob(s,"text/plain").getBytes(),digestBytes=bs=>hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,bs)),digestText=s=>digestBytes(encode(s));
-  const fields="id,name,mimeType,version,parents,trashed,ownedByMe,shared,driveId,appProperties,capabilities(canDownload,canCopy)",norm=m=>({...m,mime:m.mimeType,version:typeof m.version==="string"?m.version:Number.isSafeInteger(m.version)?String(m.version):null,canDownload:m.capabilities?.canDownload===true});
-  const call=(label,fn)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");operation=label;return budget.call("drive",fn);};
-  function meta(k){if(!id(k))throw Error("WORKSPACE_BOOTSTRAP_ID");return norm(call("DRIVE_METADATA",()=>Drive.Files.get(k,{fields,supportsAllDrives:true})));}
-  function ownerOnly(k){if(!id(k))return false;const p=call("DRIVE_ACL",()=>Drive.Permissions.list(k,{fields:"nextPageToken,permissions(type,role)",supportsAllDrives:true}));return !p.nextPageToken&&p.permissions?.length===1&&p.permissions[0].type==="user"&&p.permissions[0].role==="owner";}
-  function list(p,n){
-   if(!id(p)||n!==undefined&&(!["小說","測試","V6_WORKSPACE_FIXTURE_"+request.runId,"V6-fixture-"+request.runId].includes(n)))throw Error("WORKSPACE_BOOTSTRAP_LIST_SCOPE");
-   const q="'"+p+"' in parents and trashed=false"+(n===undefined?"":" and name='"+n+"'");let token=null,seen=new Set(),items=[];
-   for(let i=0;i<4;i++){const r=call("DRIVE_LIST",()=>Drive.Files.list({q,spaces:"drive",corpora:"user",includeItemsFromAllDrives:false,supportsAllDrives:true,pageSize:100,fields:"nextPageToken,incompleteSearch,files("+fields+")",...(token?{pageToken:token}:{})}));if(r.incompleteSearch||!Array.isArray(r.files))return {complete:false,items};items.push(...r.files.map(norm));if(!r.nextPageToken)return {complete:true,items};if(seen.has(r.nextPageToken))return {complete:false,items};seen.add(r.nextPageToken);token=r.nextPageToken;}
-   return {complete:false,items};
-  }
-  const gitHost="https://api.github.com/repos/Secileya/Novel",docsHost="https://docs.googleapis.com/v1/documents/",driveHost="https://www.googleapis.com/drive/v3/files/",branch="validation/novel-v6-workspace-"+request.runId;
-  function http(host,p,method,body,missing=false,bytes=false){
-   if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");const git=host===gitHost,token=git?props.getProperty("NOVEL_V6_GITHUB_TOKEN"):ScriptApp.getOAuthToken();if(!token)throw Error("WORKSPACE_BOOTSTRAP_AUTH");
-   const o={method,headers:{Authorization:"Bearer "+token,Accept:git?"application/vnd.github+json":"application/json"},muteHttpExceptions:true,followRedirects:false};if(git)o.headers["X-GitHub-Api-Version"]="2022-11-28";if(body!==undefined){o.contentType="application/json";o.payload=JSON.stringify(body);}
-   operation=git?(method==="post"?"FETCH_GIT_CREATE_REF":"FETCH_GIT_READ"):host===docsHost?(method==="post"?"FETCH_DOCS_WRITE":"FETCH_DOCS_READ"):bytes?"FETCH_DRIVE_EXPORT":"FETCH_DRIVE_METADATA";
-   const r=budget.call("fetch",()=>UrlFetchApp.fetch(host+p,o)),status=r.getResponseCode();if(status===404&&missing)return null;
-   const denied=status===403?v6WorkspaceBootstrapForbidden_(r,git):null;
-   budget.http(status,r.getAllHeaders(),denied?.rate);
-   if(status!==200&&status!==201){
-    const error=Error("WORKSPACE_BOOTSTRAP_HTTP_"+status+(denied?.suffix||""));
-    error.httpStatus=status;throw error;
-   }
-   const b=r.getContent();if(b.length>16*1024*1024)throw Error("WORKSPACE_BOOTSTRAP_RESPONSE_SIZE");return bytes?b:JSON.parse(r.getContentText());
-  }
-  function gitGet(p){if(p!=="/git/ref/heads/main"&&!/^\/git\/(?:commits|trees)\/[a-f0-9]{40}$/.test(p))throw Error("WORKSPACE_BOOTSTRAP_GIT_GET");return http(gitHost,p,"get");}
-  const git=createV6PinnedGit({repository:"Secileya/Novel",maxBytes:4096,get:v6ImmutableGitReadCache(gitGet),gitBytes:()=>{throw Error("WORKSPACE_BOOTSTRAP_GIT_BYTES_DENIED");},gitBlob:()=>null,digestBytes,reserve:()=>budget.reserve({fetch:1},1000)});
-  function knownDoc(k){const s=read(STATE);if(!id(k)||s?.rows?.length!==4||s.rows[3].id!==k)throw Error("WORKSPACE_BOOTSTRAP_DOC_SCOPE");return k;}
-  function readDocument(k){knownDoc(k);const a=meta(k),d=http(docsHost,encodeURIComponent(k)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE","get"),bytes=http(driveHost,encodeURIComponent(k)+"/export?mimeType=text%2Fplain","get",undefined,false,true),z=meta(k);if(C(a)!==C(z)||!ownerOnly(k))throw Error("WORKSPACE_BOOTSTRAP_DOC_RACE");return {meta:z,doc:d,bytes};}
-  function create(m){const s=read(STATE),p=s?.pending;if(p?.kind!=="CREATE"||(p.reservedId?m.id!==p.reservedId||m.mimeType!=="application/vnd.google-apps.folder":m.id!==undefined||m.mimeType!=="application/vnd.google-apps.document")||m.parents?.length!==1||m.parents[0]!==p.parentId||m.appProperties?.novelV6WorkspaceBootstrap!==p.key||m.appProperties?.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_CREATE_SCOPE");return call("DRIVE_CREATE",()=>Drive.Files.create(m,null,{fields:"id"}));}
-  function tag(k,t){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="TAG"||t.novelV6WorkspaceFixture!==s.pending.key||t.novelV6WorkspaceBootstrap!==s.rows[3].key||t.novelV6Writer!==writer)throw Error("WORKSPACE_BOOTSTRAP_TAG_SCOPE");return call("DRIVE_TAG",()=>Drive.Files.update({appProperties:t},k,null,{fields:"id"}));}
-  function fill(k,p){knownDoc(k);const s=read(STATE);if(s.pending?.kind!=="FILL"||p.writeControl?.requiredRevisionId!==s.pending.revision||digestText(C(p))!==s.pending.patchSha256||p.requests?.length!==1||p.requests[0].insertText?.text!==v6WorkspaceFixtureTexts()[0])throw Error("WORKSPACE_BOOTSTRAP_FILL_SCOPE");return http(docsHost,encodeURIComponent(k)+":batchUpdate","post",p);}
-  const io={current,ready,noTriggers,parentPin:ctx.parentPin,protectedIds:ctx.protectedIds,meta,ownerOnly,find:list,children:p=>list(p),allocateFolders:()=>call("DRIVE_IDS",()=>Drive.Files.generateIds({count:3,space:"drive",type:"files"})).ids,findReserved:k=>{const s=read(STATE);if(!id(k)||!s?.folderIds?.includes(k))throw Error("WORKSPACE_BOOTSTRAP_RESERVED_SCOPE");return http(driveHost,encodeURIComponent(k)+"?supportsAllDrives=true&fields="+encodeURIComponent(fields),"get",undefined,true);},digestBytes,digestText,encode,nonce:()=>Utilities.getUuid(),mainHead:git.head,pathAt:git.locate,gitRef:r=>{if(r!==branch)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/ref/heads/"+r,"get",undefined,true);},createRef:(r,base)=>{const s=read(STATE);if(r!==branch||s?.pending?.kind!=="REF"||s.base!==base||s.pending.base!==base)throw Error("WORKSPACE_BOOTSTRAP_REF_SCOPE");return http(gitHost,"/git/refs","post",{ref:"refs/heads/"+r,sha:base});},create,tag,fill,readDocument,readState:()=>read(STATE),writeState:s=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperty(STATE,JSON.stringify(s));},readGrant:()=>read(GRANT),readEvidence:()=>read(EVID),writeSeal:(g,e)=>{if(!ready())throw Error("WORKSPACE_BOOTSTRAP_SCOPE_CHANGED");props.setProperties({[GRANT]:JSON.stringify(g),[EVID]:JSON.stringify(e)});}};
-  const result=createV6WorkspaceBootstrap(io,request,cfg).step();return {...result,logicalCalls:budget.counts()};
- }catch(e){const reason=e?.v5Deferred?v6WorkspaceBootstrapDeferredReason(e):/^(WORKSPACE_|V6_)[A-Z0-9_]+$/.test(String(e?.message||""))?e.message:"PROVIDER_OR_SCOPE_REVIEW";return out(e?.v5Deferred?"WORKSPACE_BOOTSTRAP_DEFERRED":"WORKSPACE_BOOTSTRAP_REVIEW_REQUIRED",{reason,logicalCalls:budget.counts(),...v6WorkspaceBootstrapPause(e,operation)});}
- finally{novelV5ActiveBudget_=null;lock.releaseLock();}
-}
+function novelV6WorkspaceBootstrapRun_(recovery){ throw new Error("GITHUB_WRITES_REMOVED"); }
 
 // Classify only known 403 responses in memory. Never log response text or headers.
 function v6WorkspaceBootstrapForbidden_(r,git){

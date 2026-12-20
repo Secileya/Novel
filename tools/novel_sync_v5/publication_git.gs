@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 /* B publication fixture Git adapter. Exact built-in synthetic bytes only.
  * No production branch, project or arbitrary content is allowed.
  * The actual Apps Script adapter uses the verified V3 Git primitives.
@@ -42,29 +43,7 @@ function create(env,c,writer,repo){
   if(env.gitSha(body)!==f.sha)throw Error('Git blob hash mismatch');
   return {bytes:body,sha256:env.digestBytes(body),receiptId:'git:'+f.sha,blob:f.sha};
  }
- function write(x,guard){
-  pathCheck(x.path);
-  if(typeof guard!=='function'||!x.expectedAbsent||!h40(x.expectedHead)||x.mime!=='text/plain'||x.sha256!==sha||!exact(x.bytes)||env.digestBytes(x.bytes)!==sha)throw Error('SYNTHETIC_FIXTURE_BYTES_REQUIRED');
-  if(head()!==x.expectedHead)throw Error('branch CAS mismatch');
-  var s=snapshot(x.expectedHead);ancestors(s);if(s.files.has(path))throw Error('immutable destination exists');
-  // A public blob can become reachable before a branch ref is changed.
-  // Recheck immediately before blob upload, and again before ref update.
-  // Only built-in synthetic bytes may be submitted to this adapter.
-  if(env.reserveReadback)env.reserveReadback();
-  guard();check();if(head()!==s.head)throw Error('branch changed before blob');
-  var blob=env.gh('/git/blobs','post',{encoding:'base64',content:env.base64(x.bytes)});
-  if(!blob||blob.sha!==env.gitSha(x.bytes))throw Error('created blob mismatch');
-  var tree=env.gh('/git/trees','post',{base_tree:s.tree,tree:[{path,type:'blob',mode:'100644',sha:blob.sha}]});
-  if(!tree||!h40(tree.sha))throw Error('invalid new tree');
-  var next=env.gh('/git/commits','post',{message:'V5 B isolated synthetic publication fixture',tree:tree.sha,parents:[s.head]});
-  if(!next||!h40(next.sha))throw Error('invalid new commit');
-  if(env.reserveReadback)env.reserveReadback();
-  guard();check();if(head()!==s.head)throw Error('branch changed before ref');
-  env.gh('/git/refs/heads/'+ref,'patch',{sha:next.sha,force:false});
-  var actual=read(path);
-  if(!actual||actual.sha256!==sha||!exact(actual.bytes))throw Error('fixture destination readback failed');
-  return actual;
- }
+ function write(x,guard){ throw new Error("GITHUB_WRITES_REMOVED"); }
  return {head,read,createOnly:write,path,sha256:sha,bytes:bytes.length};
 }
 return {config,create,payload,name,root};

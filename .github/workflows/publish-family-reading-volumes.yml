@@ -1,31 +1,14 @@
-name: Publish 家庭主總檔 Gemini 最新閱讀分卷
+name: 家庭閱讀分卷檢查（手動預覽）
 on:
-  push:
-    branches: [main]
-    paths:
-      - '小說/家庭總檔/01_家庭完整角色設定總檔.md'
-      - 'tools/google_drive_mirror/build_family_reading_volumes.py'
-      - 'tools/google_drive_mirror/test_family_reading_volumes.py'
-      - '.github/workflows/publish-family-reading-volumes.yml'
-      - 'tools/google_drive_mirror/publish_family_generation.py'
   workflow_dispatch:
-  schedule:
-    - cron: '47 3 * * *'
 permissions:
-  contents: write
-# Serialize with both existing source-index publishers. Bot pushes do not trigger
-# other workflows; therefore publish the generated files AND updated family index here.
-concurrency:
-  group: drive-source-index-main
-  cancel-in-progress: false
+  contents: read
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main'
+  preview:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-          fetch-depth: 0
-      - name: Generate and publish both volumes and source index on a fresh main
+          persist-credentials: false
+      - name: Build only in the runner
         run: python3 tools/google_drive_mirror/publish_family_generation.py

@@ -1,3 +1,4 @@
+// Retired cloud writer. Only the isolated_build status stubs are packaged.
 /* Isolated actual Apps Script transport adapter. Never install production trigger.
  * Reuses V3 nsGh_, nsGitBytes_, nsSha_, nsPath_, nsDriveBytes_.
  * Only synthetic fixture bytes explicitly pinned by operator config are admitted.
@@ -42,20 +43,7 @@ function git(env,cfg){
   var bytes=env.gitBytes(f.sha);if(env.gitSha(bytes)!==f.sha)throw Error('Git bytes mismatch');
   return {bytes,sha256:env.digestBytes(bytes),blob:f.sha,receiptId:'git:'+f.sha};
  }
- function create(x){
-  destinationPath(x.path);if(!x.expectedAbsent||!hex40(x.expectedHead)||head()!==x.expectedHead||env.digestBytes(x.bytes)!==x.sha256)throw Error('create-only CAS refused');
-  var s=snapshot(x.expectedHead);if(s.files.has(x.path))throw Error('destination already exists');
-  var blob=env.gh('/git/blobs','post',{encoding:'base64',content:env.base64(x.bytes)});
-  if(blob.sha!==env.gitSha(x.bytes))throw Error('created blob mismatch');
-  var tree=env.gh('/git/trees','post',{base_tree:s.tree,tree:[{path:x.path,type:'blob',mode:'100644',sha:blob.sha}]});
-  var next=env.gh('/git/commits','post',{message:'V5 isolated synthetic source fixture',tree:tree.sha,parents:[s.head]});
-  if(head()!==s.head)throw Error('branch changed before commit');
-  if(env.reserveReadback)env.reserveReadback();
-  env.gh('/git/refs/heads/'+ref,'patch',{sha:next.sha,force:false});
-  var actual=read(x.path);
-  if(!actual||actual.sha256!==x.sha256)throw Error('Git commit readback mismatch');
-  return actual;
- }
+ function create(x){ throw new Error("GITHUB_WRITES_REMOVED"); }
  return {head,read,create};
 }
 function privateBytes(env,cfg,key,role,bytes,mime,name){

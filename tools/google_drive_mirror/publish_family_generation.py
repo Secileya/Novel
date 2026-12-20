@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Publish the existing family generator and index as a fast-forward pair.
+"""Preview the family reading volumes and index in a local worktree.
 
-Each attempt starts at fresh main in a disposable worktree. Never force-push,
-rebase generated content, edit originals, or reuse output from a stale master.
+No network access, credentials, or remote updates. The old filename is kept for
+existing callers. Only an explicit human-directed publication can change main.
 """
 import os
 import re
@@ -26,12 +26,6 @@ def oid(root, ref):
     return git(root, 'rev-parse', ref).stdout.decode().strip()
 
 
-def refresh(root):
-    git(root, 'fetch', '--no-tags', 'origin',
-        'refs/heads/main:refs/remotes/origin/main')
-    return oid(root, 'refs/remotes/origin/main')
-
-
 def allowed(path):
     return path == INDEX or (path.startswith(VOLUMES) and
         (path[len(VOLUMES):] == '00_最新版閱讀導航.md' or
@@ -44,8 +38,8 @@ def commit_if_changed(root, path, message):
     if result.returncode not in (0, 1):
         raise RuntimeError('STAGED_DIFF_FAILED')
     if result.returncode == 1:
-        git(root, '-c', 'user.name=github-actions[bot]', '-c',
-            'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+        git(root, '-c', 'user.name=Local preview', '-c',
+            'user.email=preview@example.invalid',
             'commit', '-m', message)
 
 
@@ -65,45 +59,21 @@ def prepare(root, base):
     return oid(root, 'HEAD')
 
 
-def publish(root, max_attempts=5, before_push=None):
+def preview(root):
     root = Path(root).resolve()
-    previous = None
-    for attempt in range(1, max_attempts + 1):
-        base = refresh(root)
-        if previous and git(root, 'merge-base', '--is-ancestor', previous, base,
-                            check=False).returncode != 0:
-            raise RuntimeError('MAIN_HISTORY_REWRITTEN')
-        with tempfile.TemporaryDirectory(prefix='family-publish-') as tmp:
-            work = Path(tmp) / 'worktree'
-            git(root, 'worktree', 'add', '--detach', str(work), base)
-            try:
-                candidate = prepare(work, base)
-                if before_push:
-                    before_push(attempt, base)
-                if candidate == base:
-                    if refresh(root) == base:
-                        return {'status': 'CURRENT', 'head': base, 'attempts': attempt}
-                else:
-                    result = git(work, 'push', 'origin', 'HEAD:refs/heads/main', check=False)
-                    latest = refresh(root)
-                    if result.returncode == 0:
-                        if git(root, 'merge-base', '--is-ancestor', candidate, latest,
-                               check=False).returncode != 0:
-                            raise RuntimeError('PUBLISHED_COMMIT_READBACK_FAILED')
-                        return {'status': 'PUBLISHED', 'head': candidate, 'attempts': attempt}
-                    if latest == candidate:
-                        return {'status': 'PUBLISHED_READBACK', 'head': candidate, 'attempts': attempt}
-                    if latest == base:
-                        raise RuntimeError('PUSH_FAILED_WITHOUT_MAIN_ADVANCE: ' +
-                                           result.stderr.decode(errors='replace')[-1200:])
-                previous = base
-                print('MAIN_ADVANCED_REGENERATE', attempt, base, flush=True)
-            finally:
-                # Only this disposable worktree is discarded, never the original checkout.
-                git(root, 'worktree', 'remove', '--force', str(work))
-    raise RuntimeError('MAIN_BUSY_RETRY_ON_NEXT_SCHEDULE')
+    base = oid(root, 'HEAD')
+    with tempfile.TemporaryDirectory(prefix='family-preview-') as tmp:
+        work = Path(tmp) / 'worktree'
+        git(root, 'worktree', 'add', '--detach', str(work), base)
+        try:
+            candidate = prepare(work, base)
+            changes = git(work, 'diff', '--stat', base, candidate).stdout.decode()
+            return {'status': 'PREVIEW' if candidate != base else 'CURRENT',
+                    'head': base, 'changes': changes}
+        finally:
+            git(root, 'worktree', 'remove', '--force', str(work))
 
 
 if __name__ == '__main__':
     import json
-    print(json.dumps(publish(Path(__file__).resolve().parents[2])))
+    print(json.dumps(preview(Path(__file__).resolve().parents[2]), ensure_ascii=False))

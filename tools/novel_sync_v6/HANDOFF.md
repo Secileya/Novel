@@ -1,3 +1,5 @@
+> **歷史文件**　自 2026-12-20 起停用自動發佈。存檔、同步與寫入授權以[現行規則](https://github.com/Secileya/Novel/blob/main/SYNC_CURRENT.md)為準。以下舊步驟不再執行。
+
 # Novel Sync V6｜新 AI 接手入口
 更新：2026-12-18。整體 RELEASE_BLOCKED。此文件是工程交接，不是小說設定或完成證書。
 
