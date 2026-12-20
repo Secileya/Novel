@@ -22,25 +22,38 @@ function installNovelMirror() {
   console.log('GitHub read-only → Drive | ' + JSON.stringify(result));
 }
 
-// Replace only this job's former one-minute trigger, never a legacy trigger.
-function setNovelMirrorFiveMinutes() {
-  const current = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job);
-  const fresh = ScriptApp.newTrigger(NMIR.job).timeBased().everyMinutes(5).create();
-  for (const t of current) if (t.getUniqueId() !== fresh.getUniqueId()) ScriptApp.deleteTrigger(t);
-  console.log('Five-minute mirror timers: ' +
-    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job).length);
-}
-
+// Quota failures must never mark a batch complete or generate a storm of retries.
 function runNovelMirror() {
-  const result = nmRun_(false);
-  if (result && result.errors) throw new Error('Pending files retained for retry');
+  const p = PropertiesService.getScriptProperties(), key = NMIR.prop + '.wait';
+  const pause = JSON.parse(p.getProperty(key) || 'null');
+  if (pause && Date.now() < pause.until) {
+    console.log('Pending quota retry after ' + new Date(pause.until).toISOString());
+    return;
+  }
+  try {
+    const result = nmRun_(false);
+    if (!result) return;
+    if (result.errors) throw new Error('Pending files retained for retry');
+    if (pause) p.deleteProperty(key);
+  } catch (err) {
+    const msg = String(err.message);
+    const quota = /urlfetch|quota|rate limit|remaining=0|too many times|次數過多|GitHub (API|file) (403|429)/i.test(msg);
+    if (quota || /Pending files/.test(msg)) {
+      const minutes = Math.min(60, pause ? pause.minutes * 2 : (quota ? 15 : 5));
+      const until = Math.max(Date.now() + 60000 * minutes, Number(err.reset) || 0);
+      p.setProperty(key, JSON.stringify({until, minutes, quota}));
+      console.warn('Batch pending, retry after ' + new Date(until).toISOString());
+    }
+    throw err;
+  }
 }
 
 function novelMirrorStatus() {
   const p = PropertiesService.getScriptProperties();
   const state = JSON.parse(p.getProperty(NMIR.prop) || '{}');
   console.log(JSON.stringify({last: state.last, to: state.to, verified: state.verified,
-    retry: state.retry, lastBatch: state.lastBatch}));
+    retry: state.retry, lastBatch: state.lastBatch,
+    pause: JSON.parse(p.getProperty(NMIR.prop + '.wait') || 'null')}));
   console.log('Active mirror timers: ' +
     ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job).length);
 }
@@ -55,8 +68,11 @@ function nmGitGet_(address, json) {
   if (r.getResponseCode() !== 200) {
     const headers = r.getAllHeaders();
     const left = headers['x-ratelimit-remaining'] || headers['X-RateLimit-Remaining'];
-    throw new Error('GitHub ' + (json ? 'API ' : 'file ') + r.getResponseCode() +
+    const err = new Error('GitHub ' + (json ? 'API ' : 'file ') + r.getResponseCode() +
       (left !== undefined ? ' remaining=' + left : ''));
+    if (Number(left) === 0)
+      err.reset = Number(headers['x-ratelimit-reset'] || headers['X-RateLimit-Reset']) * 1000;
+    throw err;
   }
   return json ? JSON.parse(r.getContentText('UTF-8')) : r;
 }
