@@ -118,6 +118,29 @@ export function applyEvidenceRevalidations(data,home=HOME){
      for(const a of x.evidence||[])if(a.line>=m.insert_before)a.line+=m.insert_count;
     }
    }else{
+    // Directory maintenance can move a URL inside a reviewed quotation.
+    // Only replay exact, reversible link edits on the pinned source version.
+    if(m.link_only && (x.git_blob_sha===m.from_sha || x.git_blob_sha_verified===m.from_sha)){
+     function relocate(item,lineKey,quoteKey){
+      const c=m.changes.find(c=>c.line===item[lineKey]),q=item[quoteKey];
+      if(!c||!q||c.new_line.includes(q))return;
+      if(!c.old_line.includes(q))throw Error('original quotation mismatch '+loc+':'+c.line);
+      let old=c.old_line;
+      for(const {before,after} of c.links){
+       if(!before||!after.startsWith('https://github.com/Secileya/Novel/blob/')||!old.includes(before))
+        throw Error('unverified archive URL '+loc);
+       old=old.replace(before,()=>after);
+      }
+      if(old!==c.new_line)throw Error('non-link change in archive patch '+loc);
+      // Preserve every word of the surrounding text, even if the old
+      // excerpt ended midway through a path. No changes to the ledger.
+      item[quoteKey]=c.new_line.trim();
+     }
+     for(const a of x.source_outline||[])relocate(a,'excerpt_line','excerpt');
+     for(const a of Array.isArray(x.reviewed_sections)?x.reviewed_sections:[])relocate(a,'anchor_line','quote');
+     for(const a of x.semantic_quality_v2?.material_units||[])relocate(a,'line','quote');
+     for(const a of x.semantic_quality_v2?.countercheck_questions||[])relocate(a,'line','quote');
+    }
     if(x.git_blob_sha===m.from_sha){
      const c=m.changes.find(c=>c.line===x.line);
      if(c&&typeof x.quote==='string'&&c.old_line.includes(x.quote)&&!c.new_line.includes(x.quote))x.quote=c.new_line;

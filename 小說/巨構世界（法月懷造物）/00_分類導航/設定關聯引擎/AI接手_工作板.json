@@ -14,7 +14,7 @@
     "result": "success"
   },
   "fact_snapshot": {
-    "raw_source_files": 485,
+    "raw_source_files": 853,
     "source_paths_with_prior_fine_grained_references": 164,
     "source_role_cards_awaiting_full_claim_arbitration": 171,
     "source_dossiers_machine_screened": 213,
@@ -22,7 +22,7 @@
     "candidate_version_text_diff_pairs": 37,
     "candidate_version_human_semantic_reviews": 14,
     "version_decision_nodes": 16,
-    "nine_folder_files": 50,
+    "nine_folder_files": 51,
     "canon_formal_chapters": 0,
     "prewrite_hold": true,
     "important": "2026-11-13八輪黏接原文USER_PASTED_VISIBLE_TEXT完整29,642字元入09 SHA cd01b87b 已讀回兩版第三個座位及末尾完整段；08獨立辨識作者8輪和助手8輪+防禦性措辭/10項QA SHA92991473；06可直接貼Gemini第十輪提示詞SHA a52a4a6b。第039/038公開高危非賣票副本，第115W/K修正，K01可含社會及危區，隱藏靜謐更難但不自動這次找到。當前動態459來源、382舊驗收、77待審，09共45份、正式Canon0章PREWRITE HOLD。；2026-11-13 BATCH55第16/17章12份全文語義驗收源SHA已分片建檔，1,861行57段171命題342非Canon關聯，待Git主CI；目前動態459來源，預定394已審／65待審，正式Canon0章PREWRITE HOLD。；BATCH55第16/17章12份1,861行、57段171原文錨點342非Canon關聯通過完整主CI 43426127956，動態394/459已驗，65待審。這是非Canon編輯性驗收，未得作者採案。；2026-11-13 第十輪Gemini A～G USER_PASTED_VISIBLE_TEXT原文12,258字元完整入09 (blob e7ccbd2b) 並Git讀回；06三案接口比較 (blob043d27af)、08獨立D08-01～10閉環表與新增N10-01～12 QA (blob3c01fea1)。新增3份來源不等於編輯性驗收；動態462來源、394既有已驗、68待審，09原文46份。正式Canon0章PREWRITE HOLD。；第十輪新增3份來源已經GitHub主CI43430188000 Success，三份Drive鏡像與Git文字完整一致(比對Git blob e7ccbd2b/043d27af/3c01fea1)；來源462/394已驗/68待審保持不變。；2026-11-13 無聲鐵林的回音R1 GPT新07正文 blob cc36db2d1240d9ae3f454e33b4498d6c6956292c 4,437字元＋08 R0→R1獨立差異與7項餘缺 blob 52333854264c2a27d726fbe60d181ef971e58bbc，均已GitHub全文讀回。前第十輪Gemini完整09 blob e7ccbd2b原文未改；R1還是OPEN候選非Canon，非正式第20章。全庫464來源、394份先前已整檔驗收、70待審；09仍46。；2026-11-14 BATCH57十二份19章23處R0/R1差分與Gemini各輪獨立QA，824行56段56原文錨112非Canon關聯通過主CI 43469995956，動態418/464已驗、46待審，正式Canon0章PREWRITE HOLD。；2026-11-14 第十一輪Gemini使用者上傳247行／12,804字元可見全文，09 Git原始位元組SHA c7a952b91775f62611d78f5d00112eeff46e7b24，另存06研究摘要與08獨立QA；來源由464增467，待審46增49，既有418份驗收不變、Canon0章 PREWRITE HOLD；新增非Canon不自動升格。；2026-11-14 第58/59批新增24來源3379行303段/303 SHA錨/606非Canon關聯，預計442/467，主CI待核，正式Canon0章。；第58/59批24份主CI43478993215 success、Drive索引43478993276 success；已驗442/467、尚待25份、Canon0章。；2026-11-14第60/61/62批最後25份，5737行/625段/625原文SHA錨/1250非Canon關聯，16/17/19章103/55/23逐行差分及128題雙格式逐條一致，工作板登錄467/467待主CI。；第60～62批最後25份原文與128題雙格式、16/17/19章差分完成本次Git主CI43484555191 success與Drive索引43484555161 success；現行467/467待審0/待CI0。；2026-11-15接收第十二輪Gemini使用者可見回貼，一至八節及三段非正史試演09全文，另存06研究索引、08獨立18項QA。新來源09/06/08共3份，從全庫467/467驗收(待審0)轉為467/470(待審3)；既有467份已驗證原文不改，作者Canon仍0章PREWRITE HOLD。；2026-11-15 第十三輪Gemini三段小說試演可見回貼09全文、07 A/B/C原文獨立摘錄、08 GPT 21項實質QA新增3份；動態總來源470→473，九號原始庫48→49，現467份舊驗收不變、待審3→6。第12輪3份仍待驗，全部試演與新地理人物屬OPEN候選，正式Canon0章PREWRITE HOLD。；2026-11-15 基於使用者Library原著TXT（9,677,647位元組/1,030章/SHA256 937cfb6998f521ad3613a9793df31d3479eab5ae5139827e75dc1d7c6861189c）直接核對七色、萬機、維多利亞、主角與配角情緒、終章；新增單一06跨作品研究入口（原文不入Git、候選非Canon）。全庫來源474，已驗467待審7；正式Canon仍0章。；2026-11-15依原第19章R1全文（Git blob 643e1726）製作完整節奏重剪R0（原版22444字元→重剪正文8111字元／-63.9%、blob e7a2cd3e）與06逐場景對照（blob a2da2571），2檔均非Canon、不覆寫原版，保留醫館取樣未等於領料、母塔2.15低於2.5及未開K-00-甲；來源總476、已驗467、待審9、Canon0章。；2026-11-15 再次回看13～19章與19重剪R0後，確認單章節流未解跨章查表/公文結構問題；新增06跨章冷讀，核出第15章甲三/甲四與前後章衝突、19R0前一日上午錯作昨夜、額帶/彩色泉水缺舊文前置。提出方案A舊19劇情在新18、方案B舊13～19收成新13～17，全部非Canon，現總477已驗467待審10。；2026-11-17 依作者新補充，原槍實為前文明已成功製成、原本可用於升維之最高端設備，瑟莉思緹到來在預定使用之前；藍色權柄空間、紫色權柄未來且各自在相應領域對下層能力具高代碼優先級。核心與普通工具耗材區別，其他色數/槍分散原因/發動條件不預設。第1～7章重查51,086字元及Library《異常大舞台》1,2,11與174-180原文、明確發現前兩次小事件暗銀模組自融、作用配重初次說明缺失及專名密度。新增04作者設定一份與06非正史稽核一份，保持所有原文不覆寫，總479驗467待12，正式Canon0章。；2026-11-17 作者再澄清：紫未來/藍空間僅作《異常大舞台》示例，非已選配表。此前04及06與本工作板出現誤認為定案的舊文已加上明確更正，源文件直接修正；跨領域真正時間歷史回溯原則連帶撤回效應範圍內其他攻擊之結果。來源仍479／已驗467、待審12。；2026-11-17 新增06《異常大舞台》權柄/色彩具體案例原文復查，實查第177-178、353、676、963、1023-1024及917章原文；第963章紅維度與藍時間碰撞造成時空跳躍，第1023章紅色維度攻擊與逆生之樹覆蓋死亡形成僵持，維多利亞言色彩互爭難分勝負屬該戰人物判斷。提出原槍色彩=原生權柄（B）＋高維執行優先（C）而非簡單插槽（A）的非Canon比較，槍已完成供升維且顏色表尚未定；定位第05章短銃『對著遠方核心突然傳來震動』句法錯置、『放血括刀』『翅膀煽動』及第06章『那只玻璃罐』。保持Canon0章，總480份/已驗467/待審13。；2026-11-18 已建立原創非Canon完整事件《倒回來的火與消失的橋》R0，專測時間全域歷史回溯與空間／維度攻擊相互作用：跨域破壞能撤回、時間也可能讓阻止封橋造成更嚴重災難，最後需兩權柄持有者與車上人自主協作救援而非相剋。場景人物、能力細節、權柄色彩均不入Canon，正文未覆寫。新增一份來源，現467／481已驗14待。；2026-11-22 作者允許委託 Gemini 回修第1～7章、可進行多輪討論，並質疑諾亞是否被過度塑為沉著冷酷型男主。實查3/21/29/30/58/59/105/183及候選1～3章，原人格應多面雙向：危急時可沉著但不固定高冷/全知，亦能好奇搞事、反逗、嘴硬、誤判與真情緒。新增03人物活人感非Canon診斷及06可直接貼給 Gemini 的分輪完整提示兩份；來源只指 Gemini 已接 Google Drive 鏡像，絕不要求其讀寫 GitHub。原槍本來已製成升維成果、瑟莉思緹於啟動前來臨、色彩分配未定等決策齊備；Gemini尚未實際被呼叫、候選正文未覆寫、正式Canon0章。統計467／483已驗、16待審。；2026-11-22 已直接於 Google Drive Stingray《巨構世界》06_敘事規劃與工作流資料夾建立 Gemini 可讀原生 Google Doc 交接：https://docs.google.com/document/d/1aYnjavOFT2Mo3Hwpf17Lt7vKQZen0w3TxrdSCkfuf4U/edit?usp=drivesdk，讀回核對 GitHub 來源全文去空白後5032字元完全相符，確認父資料夾=1ArAJYEr26wsdA5Cn-39Qj_9eAgzQhE9Y；GitHub Drive 索引發佈 CI 成功但這**不是 Gemini 已接收或已執行回修**。主CI 45019071726曾因歷史 journal entry137缺少必填欄位失敗，本次補齊舊欄位並新增修復紀錄後應重跑檢查，候選正文未改。；2026-11-23已收到Gemini新第一章〈不賣票的上升線〉完整可見336行（當日使用者上傳TXT），09全文原樣封存，08另存全章獨立冷讀（改法二角色先說話較佳，但作者未選定及未宣布定稿）；後者明確指出銀釘回收數量／名字提前出現／第一章一夕組隊／命運導向同一目的地過順／黑銃連接消除尚是候選機制。原文不改、正式Canon0章PREWRITE HOLD；動態來源485，已有467份整檔來源驗收、18待審，09原始庫50。",
@@ -32,12 +32,12 @@
     "full_file_editorial_remaining": 0,
     "all_source_historical_baseline": 335,
     "all_source_full_file_editorial_accepted": 467,
-    "all_source_full_file_editorial_remaining": 18,
+    "all_source_full_file_editorial_remaining": 386,
     "historical_164_full_file_acceptance": 153,
     "historical_171_full_file_acceptance": 171,
     "all_source_progress_is_dynamic": true,
     "all_source_full_file_editorial_accepted_pending_ci": 0,
-    "all_source_full_file_editorial_pending": 18
+    "all_source_full_file_editorial_pending": 386
   },
   "rules": {
     "priority": "Explicit current user task > real verified breakage > lowest numeric priority, then listed order",
@@ -161,7 +161,7 @@
       "progress": {
         "baseline_total": 335,
         "verified_complete": 467,
-        "pending": 18,
+        "pending": 386,
         "source_cohorts": {
           "historic_fine_grained_reference_only": 164,
           "historic_role_card": 171
