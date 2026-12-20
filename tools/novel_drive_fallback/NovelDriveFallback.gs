@@ -1,0 +1,324 @@
+// Secileya/Novel | one-way incremental reading mirror, independent of legacy jobs.
+// Apps Script V8, Advanced Drive v3. Uses the existing Drive, external request and
+// ScriptApp permissions. Run installNovelMirror once. No GitHub credential needed.
+const NMIR = Object.freeze({
+  repo: 'Secileya/Novel',
+  first: '1b280f55cb9bf695196e926b91d1d564c0336b9f',
+  root: 'Novel_小說工作區',
+  doc: 'application/vnd.google-apps.document',
+  dir: 'application/vnd.google-apps.folder',
+  fields: 'id,name,parents,ownedByMe,shared,trashed,mimeType,size,appProperties',
+  prop: 'novel.mirror.v1',
+  job: 'runNovelMirror',
+  maxFiles: 6
+});
+
+function installNovelMirror() {
+  const result = nmRun_(true);
+  nmCheck_(result && !result.errors, 'Preflight incomplete, check the run log');
+  const existing = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job);
+  nmCheck_(existing.length <= 1, 'Check duplicate mirror timers');
+  if (!existing.length) ScriptApp.newTrigger(NMIR.job).timeBased().everyMinutes(1).create();
+  console.log('GitHub read-only → Drive | one-minute timer | ' + JSON.stringify(result));
+}
+
+function runNovelMirror() {
+  const result = nmRun_(false);
+  if (result && result.errors) throw new Error('Pending files retained for retry');
+}
+
+function novelMirrorStatus() {
+  const p = PropertiesService.getScriptProperties();
+  console.log(p.getProperty(NMIR.prop) || 'Not initialized');
+  console.log('Active mirror timers: ' +
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job).length);
+}
+
+function nmCheck_(ok, reason) {
+  if (!ok) throw new Error(reason);
+}
+
+function nmGitGet_(address, json) {
+  // Only constant public GitHub origins, only GET, never send Google credentials.
+  const r = UrlFetchApp.fetch(address, {method: 'get', followRedirects: false, muteHttpExceptions: true});
+  nmCheck_(r.getResponseCode() === 200, 'GitHub GET ' + r.getResponseCode());
+  return json ? JSON.parse(r.getContentText('UTF-8')) : r;
+}
+
+function nmApi_(path) {
+  return nmGitGet_('https://api.github.com/repos/' + NMIR.repo + '/' + path, true);
+}
+
+function nmSha_(s) {
+  nmCheck_(/^[a-f0-9]{40}$/.test(s), 'Invalid Git object');
+  return s;
+}
+
+function nmHead_(state, force) {
+  const now = Date.now();
+  // A small public feed is a hint. Confirm new commits against the branch.
+  // Recheck the API every five minutes even if the feed is cached or unavailable.
+  if (!force && now - (state.checked || 0) < 300000) {
+    let hint;
+    try {
+      const url = 'https://github.com/' + NMIR.repo + '/commits/main.atom';
+      hint = nmGitGet_(url, false).getContentText().match(/<entry\b[\s\S]*?<id>[^<]*?([0-9a-f]{40})<\/id>/i);
+    } catch (_) { return state.last; }
+    if (!hint || hint[1] === state.last || hint[1] === state.hint) return state.last;
+    state.hint = hint[1];
+  }
+  const head = nmSha_(nmApi_('git/ref/heads/main').object.sha);
+  state.checked = now;
+  return head;
+}
+
+function nmDelta_(from, to) {
+  const d = nmApi_('compare/' + nmSha_(from) + '...' + nmSha_(to));
+  nmCheck_(d.status === 'ahead' && d.base_commit.sha === from && d.behind_by === 0 &&
+    Array.isArray(d.files), 'Branch diverged or incomplete comparison');
+  // Never advance from a possibly truncated comparison.
+  if (d.files.length >= 300) return nmTreeDelta_(from, to);
+  return d.files.filter(f => f.status !== 'removed' && f.filename.startsWith('小說/'))
+    .map(f => ({path: f.filename, sha: nmSha_(f.sha), modified: f.status === 'modified'}));
+}
+
+function nmTreeDelta_(from, to) {
+  function snapshot(ref) {
+    const root = nmApi_('git/trees/' + ref);
+    nmCheck_(!root.truncated, 'Incomplete root');
+    const folder = root.tree.find(f => f.path === '小說' && f.type === 'tree');
+    nmCheck_(folder, 'Missing novel tree');
+    const tree = nmApi_('git/trees/' + nmSha_(folder.sha) + '?recursive=1');
+    nmCheck_(!tree.truncated, 'Incomplete novel tree');
+    return tree.tree.filter(f => f.type === 'blob');
+  }
+  const before = new Map(snapshot(from).map(f => [f.path, f.sha]));
+  return snapshot(to).filter(f => f.sha !== before.get(f.path))
+    .map(f => ({path: '小說/' + f.path, sha: nmSha_(f.sha), modified: before.has(f.path)}));
+}
+
+function nmRun_(force) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return null;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const s = JSON.parse(props.getProperty(NMIR.prop) || 'null') || {last: NMIR.first};
+    const persist = () => props.setProperty(NMIR.prop, JSON.stringify(s));
+    const dir = force ? nmRoot_(s) : null;
+    const prevCheck = s.checked;
+    const head = s.to || nmHead_(s, force);
+    if (head === s.last) {
+      if (force || prevCheck !== s.checked) persist();
+      if (!force) console.log('No change ' + head.slice(0, 10));
+      if (force) console.log('Current at ' + head);
+      return {head, changed: 0};
+    }
+    const changes = nmDelta_(s.last, head);
+    const root = dir || (changes.length && nmRoot_(s));
+    if (!s.to) {
+      s.to = head;
+      s.next = 0;
+      s.retry = [];
+      s.totals = {newFile: 0, same: 0, updated: 0, separate: 0};
+      persist();
+    }
+    const until = Date.now() + 120000;
+    const work = s.retry.splice(0, Math.max(0, NMIR.maxFiles - Math.min(changes.length - s.next, NMIR.maxFiles)));
+    while (work.length < NMIR.maxFiles && s.next < changes.length) work.push(s.next++);
+    for (const i of work) {
+      if (Date.now() >= until) { s.retry.push(i); continue; }
+      try {
+        const action = nmMirror_(root, changes[i], s.last, head);
+        s.totals[action]++;
+      } catch (err) {
+        s.retry.push(i);
+        console.warn('Pending file #' + i + ': ' + String(err.message).slice(0, 130));
+      }
+    }
+    const result = {head, changed: changes.length, totals: s.totals,
+      remaining: changes.length - s.next + s.retry.length, errors: s.retry.length};
+    if (!result.remaining) {
+      s.last = head;
+      s.verified = new Date().toISOString();
+      if (changes.length) s.lastBatch = result;
+      delete s.to; delete s.next; delete s.retry; delete s.totals;
+    }
+    persist();
+    console.log(JSON.stringify(result));
+    return result;
+  } finally { lock.releaseLock(); }
+}
+
+function nmQuote_(name) {
+  return "'" + name.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+}
+
+function nmList_(q) {
+  const all = [];
+  let token;
+  do {
+    const opts = {q: 'trashed = false and ' + q, pageSize: 100,
+      fields: 'nextPageToken,incompleteSearch,files(' + NMIR.fields + ')'};
+    if (token) opts.pageToken = token;
+    const page = Drive.Files.list(opts);
+    nmCheck_(!page.incompleteSearch, 'Incomplete Drive search');
+    all.push(...(page.files || []));
+    token = page.nextPageToken;
+  } while (token);
+  return all;
+}
+
+function nmPrivate_(file, parent) {
+  nmCheck_(file && file.ownedByMe && file.shared === false && !file.trashed &&
+    (!parent || (file.parents && file.parents.length === 1 && file.parents[0] === parent)),
+    'Check ownership, parent or sharing');
+  return file;
+}
+
+function nmFolder_(parent, name, canCreate) {
+  const files = nmList_((parent ? nmQuote_(parent) + ' in parents and ' : "'me' in owners and ") +
+    'name = ' + nmQuote_(name));
+  if (!files.length && canCreate && parent) {
+    files.push(Drive.Files.create({name, parents: [parent], mimeType: NMIR.dir}, null, {fields: NMIR.fields}));
+  }
+  nmCheck_(files.length === 1 && files[0].mimeType === NMIR.dir, 'Missing or ambiguous folder');
+  return nmPrivate_(files[0], parent).id;
+}
+
+function nmRoot_(s) {
+  const top = nmFolder_(null, NMIR.root, false);
+  const folder = nmFolder_(top, '小說', false);
+  nmCheck_(!s.folder || folder === s.folder, 'Workspace changed');
+  s.folder = folder;
+  return folder;
+}
+
+function nmDigest_(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1, bytes)
+    .map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+
+function nmHash_(bytes) {
+  return nmDigest_(Utilities.newBlob('blob ' + bytes.length + '\0').getBytes().concat(bytes));
+}
+
+function nmRaw_(path, ref, expected) {
+  const url = 'https://raw.githubusercontent.com/' + NMIR.repo + '/' + nmSha_(ref) + '/' +
+    path.split('/').map(p => encodeURIComponent(p)).join('/');
+  const blob = nmGitGet_(url, false).getBlob();
+  const bytes = blob.getBytes();
+  if (expected) nmCheck_(nmHash_(bytes) === expected, 'Git blob verification failed');
+  const text = /\.(md|txt|markdown|json|csv|yaml|yml|tsv|text)$/i.test(path) ? blob.getDataAsString('UTF-8') : null;
+  if (text !== null) {
+    nmCheck_(!text.startsWith('version https://git-lfs.github.com/spec/'), 'LFS pointer only');
+    nmCheck_(nmDigest_(Utilities.newBlob(text).getBytes()) === nmDigest_(bytes), 'Text conversion mismatch');
+  }
+  return {blob, text: text === null ? null : text.replace(/\r\n?/g, '\n')};
+}
+
+// Existing Drive scope authorizes this fixed Docs endpoint. Do not follow redirects.
+// No credentials are stored, returned, logged or sent to GitHub.
+function nmDocs_(id, write) {
+  nmCheck_(/^[a-zA-Z0-9_-]+$/.test(id), 'Invalid document ID');
+  const url = 'https://docs.googleapis.com/v1/documents/' + id +
+    (write ? ':batchUpdate' : '?includeTabsContent=true');
+  const opt = {method: write ? 'post' : 'get', followRedirects: false, muteHttpExceptions: true,
+    headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}};
+  if (write) {
+    opt.contentType = 'application/json';
+    opt.payload = JSON.stringify(write);
+  }
+  const r = UrlFetchApp.fetch(url, opt);
+  nmCheck_(r.getResponseCode() === 200, 'Docs ' + r.getResponseCode() + ' (reread before retry)');
+  return JSON.parse(r.getContentText('UTF-8'));
+}
+
+function nmRead_(id) {
+  const d = nmDocs_(id);
+  if (!d.tabs || d.tabs.length !== 1 || (d.tabs[0].childTabs || []).length) return null;
+  const t = d.tabs[0], doc = t.documentTab;
+  if (!doc || ['headers','footers','footnotes','inlineObjects','positionedObjects','namedRanges']
+    .some(k => Object.keys(doc[k] || {}).length)) return null;
+  const parts = [];
+  for (const item of doc.body.content) {
+    if (item.sectionBreak && !item.startIndex) continue;
+    const p = item.paragraph;
+    if (!p || p.bullet) return null;
+    for (const e of p.elements) {
+      const r = e.textRun;
+      if (!r || r.textStyle && r.textStyle.link ||
+        Object.keys(r).some(k => k.startsWith('suggested'))) return null;
+      parts.push(r.content);
+    }
+  }
+  const body = parts.join('');
+  if (!body.endsWith('\n')) return null;
+  return {text: body.slice(0, -1), rev: d.revisionId, tabId: t.tabId};
+}
+
+function nmReplace_(file, doc, text, parent) {
+  nmCheck_(doc.rev && doc.tabId && text.length, 'No write guard');
+  const fresh = nmPrivate_(Drive.Files.get(file.id, {fields: NMIR.fields}), parent);
+  nmCheck_(fresh.name === file.name, 'Drive file was renamed');
+  const requests = [];
+  if (doc.text.length) requests.push({deleteContentRange: {range: {
+    tabId: doc.tabId, startIndex: 1, endIndex: doc.text.length + 1}}});
+  requests.push({insertText: {location: {tabId: doc.tabId, index: 1}, text}});
+  nmDocs_(file.id, {requests, writeControl: {requiredRevisionId: doc.rev}});
+  const after = nmRead_(file.id);
+  nmCheck_(after && after.text === text, 'Document readback mismatch');
+}
+
+function nmMirror_(root, change, from, to) {
+  const parts = change.path.split('/');
+  nmCheck_(parts.shift() === '小說' && parts.length && parts.every(s => s && s !== '.' && s !== '..' &&
+    !/[\x00-\x1f]/.test(s)), 'Not a novel path');
+  const name = parts.pop();
+  const source = nmRaw_(change.path, to, change.sha);
+  const native = source.text && source.text.length <= 650000 &&
+    !/[\x00-\x08\x0B\x0C\x0E-\x1f\uE000-\uF8FF]/.test(source.text);
+  let folder = root;
+  for (const p of parts) folder = nmFolder_(folder, p, true);
+  const key = nmDigest_(Utilities.newBlob(change.path).getBytes());
+  const alt = name + '〔GitHub ' + to.slice(0, 10) + '〕';
+  const names = [...new Set([name, name.replace(/\.(txt|md|markdown)$/i, ''), name + '.txt', alt])];
+  const q = names.map(n => 'name = ' + nmQuote_(n)).join(' or ');
+  const files = nmList_(nmQuote_(folder) + ' in parents and (' + q +
+    " or appProperties has { key='novelPath' and value='" + key + "' })");
+  let candidate;
+  for (const file of files) {
+    nmPrivate_(file, folder);
+    const owned = (file.appProperties || {}).novelPath === key;
+    if (file.mimeType === NMIR.doc && source.text !== null) {
+      const doc = nmRead_(file.id);
+      if (doc && doc.text === source.text) return 'same';
+      if (native && doc && owned && file.name === name && files.length === 1) {
+        if (doc.text && change.modified && doc.text === nmRaw_(change.path, from).text)
+          candidate = {file, doc};
+      }
+    } else if (!file.mimeType.startsWith('application/vnd.google-apps.') &&
+               Number(file.size) === source.blob.getBytes().length &&
+               nmHash_(DriveApp.getFileById(file.id).getBlob().getBytes()) === change.sha) {
+      return 'same';
+    }
+  }
+  if (candidate) {
+    nmReplace_(candidate.file, candidate.doc, source.text, folder);
+    return 'updated';
+  }
+  nmCheck_(!files.some(f => f.name === alt), 'Conflict copy edited, needs review');
+  const meta = {name: files.length ? alt : name, parents: [folder],
+    appProperties: {novelPath: key}};
+  if (native) {
+    meta.mimeType = NMIR.doc;
+    const f = nmPrivate_(Drive.Files.create(meta, null, {fields: NMIR.fields}), folder);
+    const doc = nmRead_(f.id);
+    nmCheck_(doc && doc.text === '', 'Unexpected new document state');
+    nmReplace_(f, doc, source.text, folder);
+  } else {
+    if (source.text !== null) source.blob.setContentType('text/plain');
+    const f = nmPrivate_(Drive.Files.create(meta, source.blob.setName(meta.name), {fields: NMIR.fields}), folder);
+    nmCheck_(nmHash_(DriveApp.getFileById(f.id).getBlob().getBytes()) === change.sha, 'File readback mismatch');
+  }
+  return files.length ? 'separate' : 'newFile';
+}
