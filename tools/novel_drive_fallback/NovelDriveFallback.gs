@@ -1,5 +1,5 @@
 // Secileya/Novel | one-way incremental reading mirror, independent of legacy jobs.
-// Apps Script V8, Advanced Drive v3. Uses the existing Drive, external request and
+// Apps Script V8, Advanced Drive v3 + Docs v1. Uses existing Drive, external request and
 // ScriptApp permissions. Run installNovelMirror once. No GitHub credential needed.
 const NMIR = Object.freeze({
   repo: 'Secileya/Novel',
@@ -18,8 +18,17 @@ function installNovelMirror() {
   nmCheck_(result && !result.errors, 'Preflight incomplete, check the run log');
   const existing = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job);
   nmCheck_(existing.length <= 1, 'Check duplicate mirror timers');
-  if (!existing.length) ScriptApp.newTrigger(NMIR.job).timeBased().everyMinutes(1).create();
-  console.log('GitHub read-only → Drive | one-minute timer | ' + JSON.stringify(result));
+  if (!existing.length) ScriptApp.newTrigger(NMIR.job).timeBased().everyMinutes(5).create();
+  console.log('GitHub read-only → Drive | ' + JSON.stringify(result));
+}
+
+// Replace only this job's former one-minute trigger, never a legacy trigger.
+function setNovelMirrorFiveMinutes() {
+  const current = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job);
+  const fresh = ScriptApp.newTrigger(NMIR.job).timeBased().everyMinutes(5).create();
+  for (const t of current) if (t.getUniqueId() !== fresh.getUniqueId()) ScriptApp.deleteTrigger(t);
+  console.log('Five-minute mirror timers: ' +
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job).length);
 }
 
 function runNovelMirror() {
@@ -41,7 +50,12 @@ function nmCheck_(ok, reason) {
 function nmGitGet_(address, json) {
   // Only constant public GitHub origins, only GET, never send Google credentials.
   const r = UrlFetchApp.fetch(address, {method: 'get', followRedirects: false, muteHttpExceptions: true});
-  nmCheck_(r.getResponseCode() === 200, 'GitHub GET ' + r.getResponseCode());
+  if (r.getResponseCode() !== 200) {
+    const headers = r.getAllHeaders();
+    const left = headers['x-ratelimit-remaining'] || headers['X-RateLimit-Remaining'];
+    throw new Error('GitHub ' + (json ? 'API ' : 'file ') + r.getResponseCode() +
+      (left !== undefined ? ' remaining=' + left : ''));
+  }
   return json ? JSON.parse(r.getContentText('UTF-8')) : r;
 }
 
@@ -54,47 +68,21 @@ function nmSha_(s) {
   return s;
 }
 
-function nmHead_(state, force) {
-  const now = Date.now();
-  // A small public feed is a hint. Confirm new commits against the branch.
-  // Recheck the API every five minutes even if the feed is cached or unavailable.
-  if (!force && now - (state.checked || 0) < 300000) {
-    let hint;
-    try {
-      const url = 'https://github.com/' + NMIR.repo + '/commits/main.atom';
-      hint = nmGitGet_(url, false).getContentText().match(/<entry\b[\s\S]*?<id>[^<]*?([0-9a-f]{40})<\/id>/i);
-    } catch (_) { return state.last; }
-    if (!hint || hint[1] === state.last || hint[1] === state.hint) return state.last;
-    state.hint = hint[1];
-  }
-  const head = nmSha_(nmApi_('git/ref/heads/main').object.sha);
-  state.checked = now;
-  return head;
-}
-
-function nmDelta_(from, to) {
-  // Bootstrap comparison already verified against GitHub. Recheck both blob IDs on download.
-  if (from === NMIR.first && to === 'bc4cb89837e486a1d8bbdf7b2f702056f81eb8fa') {
-    return [
-      {
-        "path": "小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md",
-        "sha": "b7004cf60f23aefe5a69fd145e72c65d20f2f81f",
-        "modified": true
-      },
-      {
-        "path": "小說/README.md",
-        "sha": "0cbaadd3e9eb275a9aa2595a669bd26ab5da2ed3",
-        "modified": true
-      }
-    ];
-  }
-  const d = nmApi_('compare/' + nmSha_(from) + '...' + nmSha_(to));
-  nmCheck_(d.status === 'ahead' && d.base_commit.sha === from && d.behind_by === 0 &&
-    Array.isArray(d.files), 'Branch diverged or incomplete comparison');
-  // Never advance from a possibly truncated comparison.
-  if (d.files.length >= 300) return nmTreeDelta_(from, to);
-  return d.files.filter(f => f.status !== 'removed' && f.filename.startsWith('小說/'))
+// A single comparison resolves both the live head and the list of files.
+// The returned commit is pinned for every subsequent raw-file read.
+function nmCompare_(from, target) {
+  const d = nmApi_('compare/' + nmSha_(from) + '...' + (target ? nmSha_(target) : 'main'));
+  nmCheck_(d.base_commit.sha === from && d.behind_by === 0 &&
+    d.merge_base_commit.sha === from, 'Branch diverged or incomplete comparison');
+  if (d.status === 'identical') return {head: from, changes: []};
+  nmCheck_(d.status === 'ahead' && Array.isArray(d.files) && d.commits.length,
+    'Unrecognized comparison');
+  const head = nmSha_(d.commits[d.commits.length - 1].sha);
+  nmCheck_(!target || head === target, 'Comparison changed');
+  if (d.files.length >= 300) return {head, changes: nmTreeDelta_(from, head)};
+  const changes = d.files.filter(f => f.status !== 'removed' && f.filename.startsWith('小說/'))
     .map(f => ({path: f.filename, sha: nmSha_(f.sha), modified: f.status === 'modified'}));
+  return {head, changes};
 }
 
 function nmTreeDelta_(from, to) {
@@ -120,15 +108,14 @@ function nmRun_(force) {
     const s = JSON.parse(props.getProperty(NMIR.prop) || 'null') || {last: NMIR.first};
     const persist = () => props.setProperty(NMIR.prop, JSON.stringify(s));
     const dir = force ? nmRoot_(s) : null;
-    const prevCheck = s.checked;
-    const head = s.to || nmHead_(s, force);
+    const {head, changes} = s.to && s.batch ? {head: s.to, changes: s.batch} :
+      nmCompare_(s.last, s.to);
     if (head === s.last) {
-      if (force || prevCheck !== s.checked) persist();
+      if (force) persist();
       if (!force) console.log('No change ' + head.slice(0, 10));
       if (force) console.log('Current at ' + head);
       return {head, changed: 0};
     }
-    const changes = s.batch || nmDelta_(s.last, head);
     const root = dir || (changes.length && nmRoot_(s));
     if (!s.to) {
       s.to = head;
@@ -233,21 +220,10 @@ function nmRaw_(path, ref, expected) {
   return {blob, text: text === null ? null : text.replace(/\r\n?/g, '\n')};
 }
 
-// Existing Drive scope authorizes this fixed Docs endpoint. Do not follow redirects.
-// No credentials are stored, returned, logged or sent to GitHub.
+// Google handles the document request with this project's existing permissions.
 function nmDocs_(id, write) {
-  nmCheck_(/^[a-zA-Z0-9_-]+$/.test(id), 'Invalid document ID');
-  const url = 'https://docs.googleapis.com/v1/documents/' + id +
-    (write ? ':batchUpdate' : '?includeTabsContent=true');
-  const opt = {method: write ? 'post' : 'get', followRedirects: false, muteHttpExceptions: true,
-    headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}};
-  if (write) {
-    opt.contentType = 'application/json';
-    opt.payload = JSON.stringify(write);
-  }
-  const r = UrlFetchApp.fetch(url, opt);
-  nmCheck_(r.getResponseCode() === 200, 'Docs ' + r.getResponseCode() + ' (reread before retry)');
-  return JSON.parse(r.getContentText('UTF-8'));
+  return write ? Docs.Documents.batchUpdate(write, id) :
+    Docs.Documents.get(id, {includeTabsContent: true});
 }
 
 function nmRead_(id) {
