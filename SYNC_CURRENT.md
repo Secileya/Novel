@@ -15,3 +15,7 @@ Drive 是可閱讀的鏡像，檔案格式可不同。兩邊有獨立新增就�
 [作品目錄](小說/README.md) · [讀寫位置](小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md) · [完整同步步驟](tools/novel_sync_v5/CURRENT.md) · [封存位置](archive/README.md)
 
 自 2026-12-20 起沿用以上分工。舊 W4、雙向排程及自動寫入 GitHub 的流程均不啟用。
+
+## 跨帳號工程接手
+
+沒有舊對話或長期記憶的 AI，先讀[現行操作與工程執行契約](tools/novel_drive_fallback/handoff.md)，再依 [CURRENT 最新實際游標](tools/novel_sync_v5/CURRENT.md) 接續。已完成事項不重做；不改變單向補漏、AI 雙向同步的分工。
