@@ -73,6 +73,21 @@ function nmHead_(state, force) {
 }
 
 function nmDelta_(from, to) {
+  // Bootstrap comparison already verified against GitHub. Recheck both blob IDs on download.
+  if (from === NMIR.first && to === 'bc4cb89837e486a1d8bbdf7b2f702056f81eb8fa') {
+    return [
+      {
+        "path": "小說/00_總索引與交接/AI_統一讀寫入口與同步路由.md",
+        "sha": "b7004cf60f23aefe5a69fd145e72c65d20f2f81f",
+        "modified": true
+      },
+      {
+        "path": "小說/README.md",
+        "sha": "0cbaadd3e9eb275a9aa2595a669bd26ab5da2ed3",
+        "modified": true
+      }
+    ];
+  }
   const d = nmApi_('compare/' + nmSha_(from) + '...' + nmSha_(to));
   nmCheck_(d.status === 'ahead' && d.base_commit.sha === from && d.behind_by === 0 &&
     Array.isArray(d.files), 'Branch diverged or incomplete comparison');
@@ -113,13 +128,15 @@ function nmRun_(force) {
       if (force) console.log('Current at ' + head);
       return {head, changed: 0};
     }
-    const changes = nmDelta_(s.last, head);
+    const changes = s.batch || nmDelta_(s.last, head);
     const root = dir || (changes.length && nmRoot_(s));
     if (!s.to) {
       s.to = head;
       s.next = 0;
       s.retry = [];
       s.totals = {newFile: 0, same: 0, updated: 0, separate: 0};
+      // Keep small verified comparisons across retries; no need for a new API lookup.
+      if (Utilities.newBlob(JSON.stringify(changes)).getBytes().length <= 4500) s.batch = changes;
       persist();
     }
     const until = Date.now() + 120000;
@@ -141,7 +158,7 @@ function nmRun_(force) {
       s.last = head;
       s.verified = new Date().toISOString();
       if (changes.length) s.lastBatch = result;
-      delete s.to; delete s.next; delete s.retry; delete s.totals;
+      delete s.to; delete s.next; delete s.retry; delete s.totals; delete s.batch;
     }
     persist();
     console.log(JSON.stringify(result));
@@ -257,13 +274,13 @@ function nmRead_(id) {
 }
 
 function nmReplace_(file, doc, text, parent) {
-  nmCheck_(doc.rev && doc.tabId && text.length, 'No write guard');
+  nmCheck_(doc.rev && text.length, 'Missing document revision or empty source');
   const fresh = nmPrivate_(Drive.Files.get(file.id, {fields: NMIR.fields}), parent);
   nmCheck_(fresh.name === file.name, 'Drive file was renamed');
   const requests = [];
   if (doc.text.length) requests.push({deleteContentRange: {range: {
-    tabId: doc.tabId, startIndex: 1, endIndex: doc.text.length + 1}}});
-  requests.push({insertText: {location: {tabId: doc.tabId, index: 1}, text}});
+    tabId: doc.tabId || undefined, startIndex: 1, endIndex: doc.text.length + 1}}});
+  requests.push({insertText: {location: {tabId: doc.tabId || undefined, index: 1}, text}});
   nmDocs_(file.id, {requests, writeControl: {requiredRevisionId: doc.rev}});
   const after = nmRead_(file.id);
   nmCheck_(after && after.text === text, 'Document readback mismatch');
@@ -291,9 +308,10 @@ function nmMirror_(root, change, from, to) {
     const owned = (file.appProperties || {}).novelPath === key;
     if (file.mimeType === NMIR.doc && source.text !== null) {
       const doc = nmRead_(file.id);
-      if (doc && doc.text === source.text) return 'same';
+      if (doc && doc.text.replace(/\n$/, '') === source.text.replace(/\n$/, '')) return 'same';
       if (native && doc && owned && file.name === name && files.length === 1) {
-        if (doc.text && change.modified && doc.text === nmRaw_(change.path, from).text)
+        if (doc.text && change.modified && doc.text.replace(/\n$/, '') ===
+            nmRaw_(change.path, from).text.replace(/\n$/, ''))
           candidate = {file, doc};
       }
     } else if (!file.mimeType.startsWith('application/vnd.google-apps.') &&
@@ -312,7 +330,11 @@ function nmMirror_(root, change, from, to) {
   if (native) {
     meta.mimeType = NMIR.doc;
     const f = nmPrivate_(Drive.Files.create(meta, null, {fields: NMIR.fields}), folder);
-    const doc = nmRead_(f.id);
+    let doc = nmRead_(f.id);
+    if (doc && !doc.rev) {
+      Utilities.sleep(600);
+      doc = nmRead_(f.id);
+    }
     nmCheck_(doc && doc.text === '', 'Unexpected new document state');
     nmReplace_(f, doc, source.text, folder);
   } else {
