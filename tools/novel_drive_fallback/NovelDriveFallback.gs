@@ -161,6 +161,7 @@ function nmRun_(force) {
       return {head, changed: 0};
     }
     const root = dir || (changes.length && nmRoot_(s));
+    const receipts = nmEditions_(root);
     if (!s.to) {
       s.to = head;
       s.next = 0;
@@ -176,8 +177,9 @@ function nmRun_(force) {
     for (const i of work) {
       if (Date.now() >= until) { s.retry.push(i); continue; }
       try {
-        const action = nmMirror_(root, changes[i], s.last, head);
-        s.totals[action]++;
+        const action = nmDelivered_(root, receipts, changes[i]) ? 'delivered' :
+          nmMirror_(root, changes[i], s.last, head);
+        s.totals[action] = (s.totals[action] || 0) + 1;
       } catch (err) {
         s.retry.push(i);
         console.warn('Pending file #' + i + ': ' + String(err.message).slice(0, 130));
@@ -239,6 +241,52 @@ function nmRoot_(s) {
   nmCheck_(!s.folder || folder === s.folder, 'Workspace changed');
   s.folder = folder;
   return folder;
+}
+
+// A private receipt links a previously checked Git blob to a typeset native document.
+// It records delivery, not a claim that subsequent Drive edits match the original.
+function nmEditions_(root) {
+  const receipts = new Map();
+  if (!root) return receipts;
+  const get = id => Drive.Files.get(id, {fields: NMIR.fields});
+  const work = nmPrivate_(get(root)).parents[0];
+  const find = (parent, name, type) => {
+    const files = nmList_(nmQuote_(parent) + ' in parents and name = ' + nmQuote_(name));
+    if (!files.length) return null;
+    nmCheck_(files.length === 1 && files[0].mimeType === type, 'Ambiguous reading registry');
+    return nmPrivate_(files[0], parent).id;
+  };
+  const ops = find(work, '00_操作入口', NMIR.dir);
+  const id = ops && find(ops, '03_閱讀版對照表', NMIR.doc);
+  if (!id) return receipts;
+  const table = nmRead_(id);
+  nmCheck_(table, 'Cannot read delivery receipts');
+  for (const line of table.text.split('\n')) {
+    if (!line.startsWith('[')) continue;
+    const row = JSON.parse(line);
+    nmCheck_(Array.isArray(row) && row.length === 5 && row.every(x => typeof x === 'string' && x) &&
+      row[0].startsWith('小說/') && !receipts.has(row[0]), 'Invalid or duplicate receipt');
+    receipts.set(row[0], {sha: nmSha_(row[1]), id: row[2], parent: row[3], name: row[4]});
+  }
+  return receipts;
+}
+
+function nmDelivered_(root, receipts, change) {
+  const r = receipts.get(change.path);
+  if (!r || r.sha !== change.sha) return false;
+  const file = Drive.Files.get(r.id, {fields: NMIR.fields});
+  if (file.trashed) return false;
+  nmPrivate_(file, r.parent);
+  nmCheck_(file.name === r.name && file.mimeType === NMIR.doc, 'Review renamed reading copy');
+  let parent = r.parent;
+  for (const name of change.path.split('/').slice(1, -1).reverse()) {
+    const dir = nmPrivate_(Drive.Files.get(parent, {fields: NMIR.fields}));
+    nmCheck_(dir.name === name && dir.mimeType === NMIR.dir && dir.parents.length === 1,
+      'Review reading folder');
+    parent = dir.parents[0];
+  }
+  nmCheck_(parent === root, 'Review reading workspace');
+  return true;
 }
 
 function nmDigest_(bytes) {
