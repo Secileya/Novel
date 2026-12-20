@@ -225,3 +225,43 @@ test('P1: large comparison uses fixed last head and tree fallback; reject diverg
   response={...response,behind_by:1};assert.throws(()=>h.e('nmCompare_("'+sha(1)+'")'),/diverged/);
   assert.equal(treeCalls.length,2);
 });
+test('P2: existing credential only goes to fixed GitHub repository GET REST endpoints',()=>{
+  const token='test-only-placeholder', h=setup({NOVEL_V6_GITHUB_TOKEN:token});
+  let calls=[];
+  h.env.UrlFetchApp={fetch:(address,opts)=>{
+    calls.push({address,opts});
+    return {getResponseCode:()=>200,getContentText:()=>'{"ok":true}',
+      getAllHeaders:()=>({'X-RateLimit-Limit':'5000','x-ratelimit-remaining':'4999','X-RateLimit-Reset':'1234'})};
+  }};
+  const result=JSON.parse(h.e('JSON.stringify(novelMirrorAuthStatus())'));
+  assert.deepEqual(result,{http:200,limit:5000,remaining:4999,reset:1234});
+  h.e('nmApi_("compare/'+sha(1)+'...main")');
+  h.e('nmApi_("git/commits/'+sha(1)+'")');
+  h.e('nmApi_("git/trees/'+sha(1)+'?recursive=1")');
+  assert.equal(calls.length,4);
+  for(const c of calls){
+    assert.equal(c.opts.method,'get');
+    assert.equal(c.opts.followRedirects,false);
+    assert.equal(c.opts.headers.Authorization,'Bearer '+token);
+    assert(c.address.startsWith('https://api.github.com/repos/Secileya/Novel'));
+  }
+  h.e('nmGitGet_("https://raw.githubusercontent.com/Secileya/Novel/'+sha(1)+'/README.md", false)');
+  assert.equal(calls.at(-1).opts.headers,undefined);
+  assert.throws(()=>h.e('nmApi_("contents/README.md")'),/outside allowed scope/);
+  assert.throws(()=>h.e('nmGitGet_("https://api.github.com/repos/Secileya/Other",true)'),/outside allowed scope/);
+  assert.throws(()=>h.e('nmGitGet_("https://example.test/",false)'),/outside allowed scope/);
+  assert.equal(calls.length,5);
+});
+test('P2: missing or rejected authentication never silently reverts to anonymous REST; errors do not expose secrets',()=>{
+  const h=setup();let calls=0;
+  h.env.UrlFetchApp={fetch:()=>{calls++;throw Error('secret must not appear');}};
+  assert.throws(()=>h.e('novelMirrorAuthStatus()'),/missing or invalid/);
+  assert.equal(calls,0);
+  h.p.setProperty('NOVEL_V6_GITHUB_TOKEN','test-only-placeholder');
+  assert.throws(()=>h.e('novelMirrorAuthStatus()'),/^Error: GitHub read transport failed$/);
+  assert.equal(calls,1);
+  h.env.UrlFetchApp.fetch=()=>({getResponseCode:()=>401,getAllHeaders:()=>({})});
+  assert.throws(()=>h.e('novelMirrorAuthStatus()'),/GitHub API 401/);
+  h.env.UrlFetchApp.fetch=()=>({getResponseCode:()=>403,getAllHeaders:()=>({'x-ratelimit-remaining':'0','x-ratelimit-reset':'1234'})});
+  assert.throws(()=>h.e('novelMirrorAuthStatus()'),e=>e.message==='GitHub API 403 remaining=0'&&e.reset===1234000);
+});

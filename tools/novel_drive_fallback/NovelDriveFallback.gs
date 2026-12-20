@@ -1,6 +1,7 @@
 // Secileya/Novel | one-way incremental reading mirror, independent of legacy jobs.
 // Apps Script V8, Advanced Drive v3 + Docs v1. Uses existing Drive, external request and
-// ScriptApp permissions. Run installNovelMirror once. No GitHub credential needed.
+// ScriptApp permissions. The existing project credential is used only for
+// narrowly allowed read-only REST requests; never add a credential to source.
 const NMIR = Object.freeze({
   repo: 'Secileya/Novel',
   first: '1b280f55cb9bf695196e926b91d1d564c0336b9f',
@@ -10,6 +11,7 @@ const NMIR = Object.freeze({
   fields: 'id,name,parents,ownedByMe,shared,trashed,mimeType,size,appProperties',
   prop: 'novel.mirror.v1',
   job: 'runNovelMirror',
+  authProperty: 'NOVEL_V6_GITHUB_TOKEN',
   maxFiles: 6,
   scanFiles: 40
 });
@@ -71,9 +73,35 @@ function nmCheck_(ok, reason) {
   if (!ok) throw new Error(reason);
 }
 
-function nmGitGet_(address, json) {
-  // Only constant public GitHub origins, only GET, never send Google credentials.
-  const r = UrlFetchApp.fetch(address, {method: 'get', followRedirects: false, muteHttpExceptions: true});
+function nmGitResponse_(address, json) {
+  const opts = {method: 'get', followRedirects: false, muteHttpExceptions: true};
+  // Restrict authenticated requests even if a future caller supplies an URL.
+  // Raw public source reads are immutable and never receive the credential.
+  if (json) {
+    const prefix = 'https://api.github.com/repos/' + NMIR.repo;
+    const rest = address.slice(prefix.length);
+    nmCheck_(address.startsWith(prefix) &&
+      (rest === '' ||
+       /^\/compare\/[a-f0-9]{40}\.\.\.(main|[a-f0-9]{40})$/.test(rest) ||
+       /^\/git\/commits\/[a-f0-9]{40}$/.test(rest) ||
+       /^\/git\/trees\/[a-f0-9]{40}(\?recursive=1)?$/.test(rest)),
+      'GitHub REST read outside allowed scope');
+    const token = PropertiesService.getScriptProperties().getProperty(NMIR.authProperty);
+    nmCheck_(token && !/\s/.test(token), 'GitHub read credential missing or invalid');
+    opts.headers = {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json'};
+  } else {
+    nmCheck_(address.startsWith('https://raw.githubusercontent.com/' + NMIR.repo + '/') &&
+      /^https:\/\/raw\.githubusercontent\.com\/Secileya\/Novel\/[a-f0-9]{40}\//.test(address),
+      'GitHub raw read outside allowed scope');
+  }
+  let r;
+  try {
+    r = UrlFetchApp.fetch(address, opts);
+  } catch (err) {
+    // External errors may contain request headers. Do not surface them.
+    throw new Error(/quota|too many times|limit/i.test(String(err.message)) ?
+      'UrlFetch quota while reading GitHub' : 'GitHub read transport failed');
+  }
   if (r.getResponseCode() !== 200) {
     const headers = r.getAllHeaders();
     const left = headers['x-ratelimit-remaining'] || headers['X-RateLimit-Remaining'];
@@ -83,11 +111,34 @@ function nmGitGet_(address, json) {
       err.reset = Number(headers['x-ratelimit-reset'] || headers['X-RateLimit-Reset']) * 1000;
     throw err;
   }
-  return json ? JSON.parse(r.getContentText('UTF-8')) : r;
+  return r;
+}
+
+function nmGitGet_(address, json) {
+  const r = nmGitResponse_(address, json);
+  if (!json) return r;
+  try { return JSON.parse(r.getContentText('UTF-8')); }
+  catch (err) { throw new Error('GitHub REST returned invalid JSON'); }
 }
 
 function nmApi_(path) {
   return nmGitGet_('https://api.github.com/repos/' + NMIR.repo + '/' + path, true);
+}
+
+// Read-only proof of the actual quota bucket; no token, response body or
+// account metadata in the log. No write or cursor mutation occurs here.
+function novelMirrorAuthStatus() {
+  const r = nmGitResponse_('https://api.github.com/repos/' + NMIR.repo, true);
+  const header = name => {
+    const h = r.getAllHeaders();
+    const key = Object.keys(h).find(k => k.toLowerCase() === name);
+    const value = key && Number(h[key]);
+    return Number.isFinite(value) ? value : null;
+  };
+  const result = {http: r.getResponseCode(), limit: header('x-ratelimit-limit'),
+    remaining: header('x-ratelimit-remaining'), reset: header('x-ratelimit-reset')};
+  console.log(JSON.stringify(result));
+  return result;
 }
 
 function nmSha_(s) {
