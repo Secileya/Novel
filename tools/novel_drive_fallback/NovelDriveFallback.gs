@@ -95,31 +95,29 @@ function nmSha_(s) {
   return s;
 }
 
-// Use the main commit and the files in each small edit. Nothing is applied until
-// the previous confirmed commit is reached. For merges and long histories use
-// the full comparison. The newest event for each path wins, including removals.
+// A single compare request handles both unchanged and changed main, avoiding
+// up to eight per-commit requests before a redundant compare. Keep the immutable
+// head from this response, and fall back to complete trees for large comparisons.
+// GitHub's unpaginated compare returns up to 250 commits (last is newest) and
+// up to 300 changed files. Never use a potentially truncated file set.
 function nmCompare_(from, target) {
-  nmSha_(from);
-  const seen = new Set(), changes = [];
-  let current = target ? nmSha_(target) : 'main', head;
-  for (let i = 0; i < 8; i++) {
-    const c = nmApi_('commits/' + current);
-    const sha = nmSha_(c.sha);
-    nmCheck_(current === 'main' || current === sha, 'Unexpected commit');
-    if (!head) head = sha;
-    if (sha === from) return {head, changes};
-    if (!c.parents || c.parents.length !== 1 || !Array.isArray(c.files) || c.files.length >= 300)
-      return nmFullCompare_(from, head);
-    for (const f of c.files) {
-      for (const event of nmEvents_(f)) {
-        if (!seen.has(event.path)) changes.push(event);
-        seen.add(event.path);
-      }
-    }
-    current = nmSha_(c.parents[0].sha);
-    if (current === from) return {head, changes};
+  const d = nmApi_('compare/' + nmSha_(from) + '...' + (target ? nmSha_(target) : 'main'));
+  nmCheck_(d.base_commit && d.merge_base_commit && d.base_commit.sha === from &&
+    d.behind_by === 0 && d.merge_base_commit.sha === from,
+    'Branch diverged or incomplete comparison');
+  if (d.status === 'identical') {
+    nmCheck_(!target || target === from, 'Comparison changed');
+    return {head: from, changes: []};
   }
-  return nmFullCompare_(from, head);
+  nmCheck_(d.status === 'ahead' && Array.isArray(d.files) &&
+    Array.isArray(d.commits) && d.commits.length &&
+    Number.isInteger(d.total_commits) && d.total_commits >= d.commits.length,
+    'Unrecognized comparison');
+  const head = nmSha_(d.commits[d.commits.length - 1].sha);
+  nmCheck_(!target || head === target, 'Comparison changed');
+  if (d.files.length >= 300 || d.total_commits > d.commits.length)
+    return {head, changes: nmTreeDelta_(from, head)};
+  return {head, changes: d.files.flatMap(nmEvents_)};
 }
 
 // Include removals only to cancel obsolete queued work. Never delete from Drive.
@@ -133,21 +131,6 @@ function nmEvents_(file) {
       file.previous_filename.startsWith('小說/'))
     events.push({path: file.previous_filename, removed: true});
   return events;
-}
-
-function nmFullCompare_(from, target) {
-  const d = nmApi_('compare/' + nmSha_(from) + '...' + (target ? nmSha_(target) : 'main'));
-  nmCheck_(d.base_commit.sha === from && d.behind_by === 0 &&
-    d.merge_base_commit.sha === from, 'Branch diverged or incomplete comparison');
-  if (d.status === 'identical') return {head: from, changes: []};
-  nmCheck_(d.status === 'ahead' && Array.isArray(d.files) && d.commits.length,
-    'Unrecognized comparison');
-  const head = target || nmSha_(d.commits[d.commits.length - 1].sha);
-  nmSha_(head);
-  if (d.files.length >= 300 || d.total_commits > d.commits.length)
-    return {head, changes: nmTreeDelta_(from, head)};
-  nmCheck_(d.commits[d.commits.length - 1].sha === head, 'Comparison changed');
-  return {head, changes: d.files.flatMap(nmEvents_)};
 }
 
 function nmTreeDelta_(from, to) {

@@ -193,3 +193,35 @@ test('shell revision fingerprint fits appProperties even with a 129-character Do
   const f=d.files[0];assert.equal(f.appProperties.novelPendingRev.length,40);
   assert.equal(d.mirror(),'recovered');
 });
+test('P1: one compare request discovers multiple commits or unchanged main; ignores non-novel files',()=>{
+  const h=setup();let requests=[], commits=[{sha:sha(2)},{sha:sha(3)}];
+  const base={base_commit:{sha:sha(1)},merge_base_commit:{sha:sha(1)},behind_by:0};
+  let response={...base,status:'ahead',total_commits:2,commits,files:[
+    {filename:'小說/A.md',status:'added',sha:sha(10)},
+    {filename:'小說/B.md',status:'renamed',previous_filename:'小說/C.md',sha:sha(11)},
+    {filename:'tools/a.js',status:'modified',sha:sha(12)}]};
+  h.env.api=p=>{requests.push(p);return response;};
+  h.e('nmApi_=api');
+  const res=JSON.parse(h.e('JSON.stringify(nmCompare_("'+sha(1)+'"))'));
+  assert.equal(res.head,sha(3));assert.equal(res.changes.length,3);
+  assert.deepEqual(requests,['compare/'+sha(1)+'...main']);
+  response={...base,status:'identical',total_commits:0,commits:[],files:[]};requests=[];
+  assert.equal(h.e('nmCompare_("'+sha(1)+'").head'),sha(1));
+  assert.deepEqual(requests,['compare/'+sha(1)+'...main']);
+});
+test('P1: large comparison uses fixed last head and tree fallback; reject divergent or mismatched fixed head',()=>{
+  const h=setup();let treeCalls=[],requests=[];
+  let response={base_commit:{sha:sha(1)},merge_base_commit:{sha:sha(1)},behind_by:0,
+    status:'ahead',total_commits:301,commits:[{sha:sha(3)}],files:[]};
+  h.env.api=p=>{requests.push(p);return response;};
+  h.env.tree=(from,head)=>{treeCalls.push([from,head]);return [event('A',11)];};
+  h.e('nmApi_=api;nmTreeDelta_=tree');
+  assert.equal(h.e('nmCompare_("'+sha(1)+'").head'),sha(3));
+  assert.deepEqual(treeCalls,[[sha(1),sha(3)]]);
+  assert.throws(()=>h.e('nmCompare_("'+sha(1)+'","'+sha(4)+'")'),/Comparison changed/);
+  response={...response,total_commits:1,files:Array.from({length:300},()=>({}))};
+  assert.equal(h.e('nmCompare_("'+sha(1)+'","'+sha(3)+'").changes.length'),1);
+  assert.equal(requests.at(-1),'compare/'+sha(1)+'...'+sha(3));
+  response={...response,behind_by:1};assert.throws(()=>h.e('nmCompare_("'+sha(1)+'")'),/diverged/);
+  assert.equal(treeCalls.length,2);
+});
