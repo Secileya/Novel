@@ -38,7 +38,9 @@ function runNovelMirror() {
 
 function novelMirrorStatus() {
   const p = PropertiesService.getScriptProperties();
-  console.log(p.getProperty(NMIR.prop) || 'Not initialized');
+  const state = JSON.parse(p.getProperty(NMIR.prop) || '{}');
+  console.log(JSON.stringify({last: state.last, to: state.to, verified: state.verified,
+    retry: state.retry, lastBatch: state.lastBatch}));
   console.log('Active mirror timers: ' +
     ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === NMIR.job).length);
 }
@@ -68,9 +70,35 @@ function nmSha_(s) {
   return s;
 }
 
-// A single comparison resolves both the live head and the list of files.
-// The returned commit is pinned for every subsequent raw-file read.
+// Use the main commit and the files in each small edit. Nothing is applied until
+// the previous confirmed commit is reached. For merges and long histories use
+// the full comparison. The newest event for each path wins, including removals.
 function nmCompare_(from, target) {
+  nmSha_(from);
+  const seen = new Set(), changes = [];
+  let current = target ? nmSha_(target) : 'main', head;
+  for (let i = 0; i < 8; i++) {
+    const c = nmApi_('commits/' + current);
+    const sha = nmSha_(c.sha);
+    nmCheck_(current === 'main' || current === sha, 'Unexpected commit');
+    if (!head) head = sha;
+    if (sha === from) return {head, changes};
+    if (!c.parents || c.parents.length !== 1 || !Array.isArray(c.files) || c.files.length >= 300)
+      return nmFullCompare_(from, head);
+    for (const f of c.files) {
+      if (!seen.has(f.filename) && f.filename.startsWith('小說/') && f.status !== 'removed') {
+        changes.push({path: f.filename, sha: nmSha_(f.sha), modified: f.status === 'modified'});
+      }
+      seen.add(f.filename);
+      if (f.previous_filename) seen.add(f.previous_filename);
+    }
+    current = nmSha_(c.parents[0].sha);
+    if (current === from) return {head, changes};
+  }
+  return nmFullCompare_(from, head);
+}
+
+function nmFullCompare_(from, target) {
   const d = nmApi_('compare/' + nmSha_(from) + '...' + (target ? nmSha_(target) : 'main'));
   nmCheck_(d.base_commit.sha === from && d.behind_by === 0 &&
     d.merge_base_commit.sha === from, 'Branch diverged or incomplete comparison');
