@@ -265,3 +265,37 @@ test('P2: missing or rejected authentication never silently reverts to anonymous
   h.env.UrlFetchApp.fetch=()=>({getResponseCode:()=>403,getAllHeaders:()=>({'x-ratelimit-remaining':'0','x-ratelimit-reset':'1234'})});
   assert.throws(()=>h.e('novelMirrorAuthStatus()'),e=>e.message==='GitHub API 403 remaining=0'&&e.reset===1234000);
 });
+
+test('Pinned blob fallback: raw mismatch uses only authenticated exact blob and verifies bytes',()=>{
+  const h=setup({NOVEL_V6_GITHUB_TOKEN:'test-only-placeholder'});
+  const source='原始文字\r\n第二行\n', bytes=Buffer.from(source);
+  const id=digest([...Buffer.from('blob '+bytes.length+'\0'),...bytes]);
+  const calls=[];
+  h.env.Utilities.newBlob=x=>{
+    const b=Buffer.from(x);return {getBytes:()=>[...b],getDataAsString:()=>b.toString('utf8')};
+  };
+  h.env.Utilities.base64Decode=x=>[...Buffer.from(x,'base64')];
+  let object={sha:id,size:bytes.length,encoding:'base64',content:bytes.toString('base64')};
+  let raw='錯誤來源';
+  h.env.UrlFetchApp={fetch:(address,opts)=>{
+    calls.push({address,opts});
+    return {getResponseCode:()=>200,getAllHeaders:()=>({}),
+      getBlob:()=>h.env.Utilities.newBlob(raw),getContentText:()=>JSON.stringify(object)};
+  }};
+  h.env.id=id;
+  assert.equal(h.e('nmRaw_("小說/試驗.txt","'+sha(1)+'",id).text'),'原始文字\n第二行\n');
+  assert.equal(calls.length,2);assert.equal(calls[0].opts.headers,undefined);
+  assert.equal(calls[1].address,'https://api.github.com/repos/Secileya/Novel/git/blobs/'+id);
+  assert.equal(calls[1].opts.method,'get');assert.equal(calls[1].opts.followRedirects,false);
+  assert.equal(calls[1].opts.headers.Authorization,'Bearer test-only-placeholder');
+  calls.length=0;raw=source;
+  assert.equal(h.e('nmRaw_("小說/試驗.txt","'+sha(1)+'",id).text'),'原始文字\n第二行\n');
+  assert.equal(calls.length,1);
+  raw='錯誤來源';object={...object,size:bytes.length+1};
+  assert.throws(()=>h.e('nmRaw_("小說/試驗.txt","'+sha(1)+'",id)'),/Git blob verification failed/);
+  object={...object,size:bytes.length,sha:sha(999)};
+  assert.throws(()=>h.e('nmRaw_("小說/試驗.txt","'+sha(1)+'",id)'),/Invalid pinned Git blob/);
+  object={...object,sha:id,content:Buffer.alloc(bytes.length,97).toString('base64')};
+  assert.throws(()=>h.e('nmRaw_("小說/試驗.txt","'+sha(1)+'",id)'),/Git blob verification failed/);
+  assert.throws(()=>h.e('nmApi_("git/blobs/not-a-sha")'),/outside allowed scope/);
+});
