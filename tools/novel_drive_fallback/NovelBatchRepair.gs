@@ -4,6 +4,8 @@
 const NBR_20261222 = Object.freeze({
   state: 'novel.baseline.20261222.state',
   lease: 'novel.baseline.20261222.lease',
+  standby: 'novel.baseline.20261222.standby',
+  ownerFile: '00_BATCH_OWNER_20261222.json',
   handler: 'novelBatchRepairTick',
   maxFiles: 30, maxBytes: 8 * 1024 * 1024, maxSingle: 20 * 1024 * 1024,
   pilotFiles: 6, automaticMs: 45000, manualMs: 140000,
@@ -17,6 +19,19 @@ const NBR_20261222 = Object.freeze({
 });
 function nbrState_(p) { return JSON.parse(p.getProperty(NBR_20261222.state) || 'null'); }
 function nbrSave_(p,s) { p.setProperty(NBR_20261222.state,JSON.stringify(s)); }
+// Persistent fail-closed standby; never mutate the normal mirror state.
+function nbrStandby_(p){return p.getProperty(NBR_20261222.standby)!==null;}
+function nbrBatchOwner_(){
+  const top=nmFolder_(null,NMIR.root,false);
+  const parent=nmFolder_(nmFolder_(top,'00_操作入口',false),NBR_20261222.ledger,false);
+  const matches=nmList_(nmQuote_(parent)+' in parents and name = '+nmQuote_(NBR_20261222.ownerFile));
+  nmCheck_(matches.length===1,'Missing or ambiguous batch owner; refuse resume');
+  const f=nmPrivate_(matches[0],parent);
+  nmCheck_(f.name===NBR_20261222.ownerFile&&Number(f.size)>0&&Number(f.size)<=4096,'Invalid batch owner file');
+  const ctl=JSON.parse(DriveApp.getFileById(f.id).getBlob().getDataAsString('UTF-8'));
+  nmCheck_(ctl.schema==='novel-baseline-owner/v1'&&['fast','slow','none'].includes(ctl.owner),'Unknown batch owner');
+  return ctl.owner;
+}
 function nbrNormal_(p,quiet) {
   const n=JSON.parse(p.getProperty(NMIR.prop)||'null');
   if(!n || !n.last || n.scan) return null;
@@ -164,6 +179,7 @@ function nbrProcess_(root,source,payload,head,cache,p,deadline) {
   if(!lock.tryLock(1))return {action:'defer'};
   let created;
   try{
+    if(nbrStandby_(p))return {action:'defer'};
     const normal=nbrNormal_(p,true);
     if(!normal||normal.last!==head||Date.now()>=deadline)return {action:'defer'};
     folder=nbrFolder_(root,parts,true,cache);
@@ -196,6 +212,7 @@ function nbrLog_(head,mode,rows) {
 function nbrClaim_(p,mode) {
   const l=LockService.getScriptLock(); if(!l.tryLock(1))return null;
   try {
+    if(nbrStandby_(p))return null;
     const n=nbrNormal_(p,true);if(!n)return null;
     const old=JSON.parse(p.getProperty(NBR_20261222.lease)||'null');
     if(old&&old.until>Date.now())return null;
@@ -322,7 +339,7 @@ function nbrSchedule_(eventId){
   // Only this handler's timers are touched; never wait on the ordinary script lock.
   {
     const all=nbrTriggers_();
-    if(!s||s.phase==='done'||s.phase==='stopped'){all.forEach(t=>ScriptApp.deleteTrigger(t));return;}
+    if(nbrStandby_(p)||!s||s.phase==='done'||s.phase==='stopped'){all.forEach(t=>ScriptApp.deleteTrigger(t));return;}
     const future=all.filter(t=>t.getUniqueId()!==eventId);
     if(future.length>1)future.slice(1).forEach(t=>ScriptApp.deleteTrigger(t));
     if(!future.length){
@@ -340,6 +357,7 @@ function nbrSchedule_(eventId){
 function novelBatchRepairPilot(){nbrRun_('pilot');}
 function novelBatchRepairStart(){
   const p=PropertiesService.getScriptProperties(),old=nbrState_(p);
+  nmCheck_(!nbrStandby_(p),'Baseline on standby; coordinated release required');
   if(!old){
     const head=nbrHead_(p);nmCheck_(head,'Ordinary sync has priority; retry after its next run');
     nbrSave_(p,{phase:'full',pin:head,cursor:0,counts:{},startedAt:new Date().toISOString()});
@@ -351,8 +369,35 @@ function novelBatchRepairTick(e){nbrSchedule_(e&&e.triggerUid);nbrRun_('auto');c
 function novelBatchRepairContinue(){nbrRun_('manual');const s=nbrState_(PropertiesService.getScriptProperties());if(s&&s.phase==='done')nbrSchedule_(null);}
 function novelBatchRepairStatus(){
   const p=PropertiesService.getScriptProperties();
-  console.log(JSON.stringify({baseline:nbrState_(p),batchTimers:nbrTriggers_().length,
+  console.log(JSON.stringify({baseline:nbrState_(p),standby:nbrStandby_(p),batchTimers:nbrTriggers_().length,
     ordinaryTimers:ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()===NMIR.job).length}));
+}
+// Pause only the temporary low-speed baseline, preserving the exact cursor/budget.
+function novelBatchRepairStandby(){
+  const p=PropertiesService.getScriptProperties(),lock=LockService.getScriptLock();
+  nmCheck_(lock.tryLock(1000),'Busy; retry standby');
+  try{
+    const lease=JSON.parse(p.getProperty(NBR_20261222.lease)||'null');
+    nmCheck_(!lease||lease.until<=Date.now(),'Batch running; wait for lease to finish');
+    if(!nbrStandby_(p))p.setProperty(NBR_20261222.standby,JSON.stringify({since:new Date().toISOString(),reason:'fast-primary'}));
+    nbrTriggers_().forEach(t=>ScriptApp.deleteTrigger(t));
+  }finally{lock.releaseLock();}
+  novelBatchRepairStatus();
+}
+// Operator-only fallback: first disable external task and verify no running iteration;
+// transfer the private owner file to slow. A fast or unknown owner always blocks resume.
+function novelBatchRepairResumeStandby(){
+  const p=PropertiesService.getScriptProperties();
+  nmCheck_(nbrBatchOwner_()==='slow','Fast/unknown owner; refuse low-speed resume');
+  const lock=LockService.getScriptLock();nmCheck_(lock.tryLock(1000),'Busy; retry resume');
+  try{
+    const s=nbrState_(p),lease=JSON.parse(p.getProperty(NBR_20261222.lease)||'null');
+    nmCheck_(s&&s.phase!=='done'&&s.phase!=='stopped','No resumable baseline');
+    nmCheck_(!lease||lease.until<=Date.now(),'Batch running; refuse resume');
+    p.deleteProperty(NBR_20261222.standby);
+  }finally{lock.releaseLock();}
+  nbrSchedule_(null);
+  novelBatchRepairStatus();
 }
 function novelBatchRepairStop(){
   const p=PropertiesService.getScriptProperties();
