@@ -84,7 +84,8 @@ function nmGitResponse_(address, json) {
       (rest === '' ||
        /^\/compare\/[a-f0-9]{40}\.\.\.(main|[a-f0-9]{40})$/.test(rest) ||
        /^\/git\/commits\/[a-f0-9]{40}$/.test(rest) ||
-       /^\/git\/trees\/[a-f0-9]{40}(\?recursive=1)?$/.test(rest)),
+       /^\/git\/trees\/[a-f0-9]{40}(\?recursive=1)?$/.test(rest) ||
+       /^\/git\/blobs\/[a-f0-9]{40}$/.test(rest)),
       'GitHub REST read outside allowed scope');
     const token = PropertiesService.getScriptProperties().getProperty(NMIR.authProperty);
     nmCheck_(token && !/\s/.test(token), 'GitHub read credential missing or invalid');
@@ -472,8 +473,21 @@ function nmHash_(bytes) {
 function nmRaw_(path, ref, expected) {
   const url = 'https://raw.githubusercontent.com/' + NMIR.repo + '/' + nmSha_(ref) + '/' +
     path.split('/').map(p => encodeURIComponent(p)).join('/');
-  const blob = nmGitGet_(url, false).getBlob();
-  const bytes = blob.getBytes();
+  let blob = nmGitGet_(url, false).getBlob();
+  let bytes = blob.getBytes();
+  // The raw endpoint can return bytes different from the pinned Git blob.
+  // On mismatch only, read that exact immutable blob using the same read-only
+  // repository credential. Never accept data without the original Git hash.
+  if (expected && nmHash_(bytes) !== expected) {
+    const object = nmApi_('git/blobs/' + nmSha_(expected));
+    nmCheck_(object && object.sha === expected && object.encoding === 'base64' &&
+      typeof object.content === 'string' && Number.isSafeInteger(object.size) &&
+      object.size >= 0, 'Invalid pinned Git blob response');
+    bytes = Utilities.base64Decode(object.content.replace(/\s/g, ''));
+    nmCheck_(bytes.length === object.size && nmHash_(bytes) === expected,
+      'Git blob verification failed');
+    blob = Utilities.newBlob(bytes);
+  }
   if (expected) nmCheck_(nmHash_(bytes) === expected, 'Git blob verification failed');
   const text = /\.(md|txt|markdown|json|csv|yaml|yml|tsv|text)$/i.test(path) ? blob.getDataAsString('UTF-8') : null;
   if (text !== null) {
