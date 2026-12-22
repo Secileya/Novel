@@ -147,8 +147,8 @@ def render(source_bytes):
     navigation = (
         '# 家庭《01》最新版閱讀分卷｜Gemini 閱讀導航\n\n'
         + '> **本目錄自動由正式主總檔生成，不是新設定，也不是舊五冊的更新。** 這些分卷只是方便分批讀取的逐字複本。\n\n'
-        + '**正式主檔（Stingray Drive 鏡像）**：https://drive.google.com/file/d/1xUF7VBAAWbI3VIGHg1IFWbXvcfIGLMFP/view\n\n'
-        + '**Gemini 鏡像資料夾**：https://drive.google.com/drive/folders/11ui-zviN5uhgY6iGm6Og5bPUOsBWIUEM\n\n'
+        + '**正式主檔**：[01_家庭完整角色設定總檔.md](../01_家庭完整角色設定總檔.md)\n\n'
+        + '**Gemini 讀取位置**：私人 Novel_小說工作區/小說/家庭總檔/05_Gemini_最新版閱讀分卷；先從工作區的共用首讀入口確認現行路徑，舊鏡像只供追溯。\n\n'
         + '- 正式來源：小說/家庭總檔/01_家庭完整角色設定總檔.md\n'
         + '- **原始 Git blob SHA：** ' + whole_sha + '\n'
         + '- 原文 UTF-8 位元組數：**{:,}**\n'.format(len(source_bytes))
@@ -157,7 +157,7 @@ def render(source_bytes):
         + '- 完整性：依順序取出每冊原文起點標記後的全部文字，逐字串接即為主總檔原文（包含原空白與換行）。不同 SHA 不可混讀。\n'
         + '- 舊的 04_Gemini_01總檔五冊_2026-11-07/ 僅供**歷史比對**，不會隨新版本更新。\n'
         + '- 03_互動文案/ 與 家人生活/ **另外獨立鏡像**，不會重複加入本次《01》分卷；主檔本來就有的部分仍原樣保留。\n'
-        + '- 若 Drive 同步狀態非 CURRENT 或各冊原檔 SHA 不一致，請回報 MIRROR_PENDING，不得拿舊五冊冒充最新版。\n\n'
+        + '- 若 Drive 各冊原檔 SHA、原文區間或實際內容未核對主檔，請回報 MIRROR_PENDING，不得拿舊五冊冒充最新版。\n\n'
         + '| 分卷 | 原文章節位置 | 原文 Bytes | 位元組區間（左含右不含） | SHA-256 前16碼 |\n'
         + '|---|---|---:|---:|---|\n'
         + '\n'.join(rows) + '\n\n'
