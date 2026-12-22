@@ -2,7 +2,7 @@
 
 這個目錄不是新的家庭設定，更不是舊版 01A～01E 的續寫。**唯一正式權威仍是上一層的 `01_家庭完整角色設定總檔.md`。**
 
-GitHub Actions 每當該主檔更新，會由 `tools/google_drive_mirror/build_family_reading_volumes.py` 自動生成：
+每當正式主檔更新，負責存檔的 AI 必須在同一輪執行 `tools/google_drive_mirror/build_family_reading_volumes.py`，驗證分卷可逐字還原現行01，先提交 GitHub 再補到私人 Drive 並讀回。既有 GitHub Actions 僅手動、唯讀預覽，不會自動寫回 GitHub；禁止把舊分卷當最新。生成內容如下：
 
 - `00_最新版閱讀導航.md`：列出來源 Git blob SHA、各冊的原文章節範圍與位元組區間。
 - `01_最新版閱讀分卷_001.md` 等：逐字複製主檔的連續原文片段，每冊完整檔案不超過 80,000 Bytes。
