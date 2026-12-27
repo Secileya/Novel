@@ -1,0 +1,21 @@
+{
+  "schema": "mega-source-revalidation-v1",
+  "date": "2026-12-27",
+  "editorial_not_canon": true,
+  "newly_accepted_source_count": 0,
+  "method": "核對 865e8cf56dd904d9968cec8051341e429db87663 的 +634,9 差異。保留第1至636行含原末尾 LF，移除新增第637至642行含 LF 即逐位元還原。按換行切分含最後空項，驗收範圍637變643。原稿第35行及匿名場景不改。",
+  "anchor_migrations": [
+    {
+      "path": "07_候選故事與場景/139_非正史記憶完整試寫_無名的母女與靜謐迴廊雛形.md",
+      "from_sha": "f4e881255055442f2e6de7f389826087c8e46bda",
+      "to_sha": "e7d77fc9bef2de81b466154dbbdf166d76db1a1c",
+      "insert_before": 637,
+      "insert_count": 6,
+      "decision_line": 640,
+      "decision_quote": "瑟莉思媞對母親使用第二人稱時應為「您」",
+      "meaning": "末尾附加作者層稱呼勘誤。第35行「妳看」仍是原試寫證據，未來修稿女兒對母親用「您」，母親對女兒用「妳」，可省代詞。親暱不變，讀者段仍匿名，非正史，不增加驗收數。"
+    }
+  ],
+  "attestation_replacements": [],
+  "claim_interpretations": {}
+}

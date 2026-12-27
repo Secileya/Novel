@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Batch 12 SHA and line evidence; check anonymized scene for exact-name leaks. */
+import {readEffectiveJson} from './來源後修_證據覆核.mjs';
 import fs from 'node:fs';import {createHash} from 'node:crypto';import {resolve,dirname,sep} from 'node:path';import {fileURLToPath} from 'node:url';
-const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),a=JSON.parse(fs.readFileSync(resolve(here,'20261109_第十二批六份_匿名記憶視覺與升級_全文v2審核.json'),'utf8')),errors=[],cached=new Map(),ids=new Set();let count=0;
+const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),a=readEffectiveJson('20261109_第十二批六份_匿名記憶視覺與升級_全文v2審核.json',here),errors=[],cached=new Map(),ids=new Set();let count=0;
 function read(p){if(typeof p!=='string'||!p||p.startsWith('/')||p.includes('\\')||p.split('/').includes('..'))throw Error('unsafe source');const f=resolve(root,p);if(!f.startsWith(root+sep))throw Error('outside');if(!cached.has(p)){const b=fs.readFileSync(f);cached.set(p,{sha:createHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex'),lines:b.toString('utf8').split(/\r?\n/)})}return cached.get(p)}
 function valid(e){const s=read(e.source_path);return s.sha===e.git_blob_sha&&Number.isInteger(e.line)&&e.line>0&&typeof e.quote==='string'&&e.quote.length>0&&!!s.lines[e.line-1]?.includes(e.quote)}
 for(const r of a.records){if(!r.id||ids.has(r.id))errors.push('duplicate '+r.id);ids.add(r.id);if(!r.guardrail||!r.authority||!r.evidence?.length)errors.push('incomplete claim '+r.id);for(const e of r.evidence||[]){count++;if(!valid(e))errors.push('bad quote '+r.id+':'+e.line)}}

@@ -41,13 +41,14 @@ export function readRevalidations(home=HOME){
  const allMigrations=patches.flatMap(p=>[...(p.anchor_migrations||[]),...(p.line_replacements||[])]),migrationKeys=new Set();
  for(const p of patches){
   for(const m of p.anchor_migrations){
-   if(!m.path||m.path.includes('..')||m.path.includes('\\')||path.isAbsolute(m.path)||!Number.isInteger(m.insert_before)||!Number.isInteger(m.insert_count)||m.insert_count<1)throw Error('invalid anchor migration');
+   if(!m.path||m.path.includes('..')||m.path.includes('\\')||path.isAbsolute(m.path)||!Number.isInteger(m.insert_before)||m.insert_before<1||!Number.isInteger(m.insert_count)||m.insert_count<1)throw Error('invalid anchor migration');
    if(!/^[a-f0-9]{40}$/.test(m.from_sha)||!/^[a-f0-9]{40}$/.test(m.to_sha))throw Error('invalid migration SHA');
    const key=m.path+'@'+m.from_sha;if(migrationKeys.has(key))throw Error('duplicate/forked source revision');migrationKeys.add(key);
    const current=revisionBytes(m.path,m.to_sha,allMigrations,home),newLines=current.toString('utf8').split(/\r?\n/);
-   const restored=current.toString('utf8').split('\n');restored.splice(m.insert_before-1,m.insert_count);
+   const restored=current.toString('utf8').split('\n');if(m.insert_before-1+m.insert_count>restored.length)throw Error('insertion outside source '+m.path);
+   restored.splice(m.insert_before-1,m.insert_count);
    if(sha(Buffer.from(restored.join('\n')))!==m.from_sha)throw Error('migration is not the reviewed exact insertion '+m.path);
-   if(m.decision_line<m.insert_before||m.decision_line>=m.insert_before+m.insert_count||!newLines[m.decision_line-1]?.includes(m.decision_quote)||m.meaning.length<30)throw Error('missing substantive revision evidence');
+   if(!Number.isInteger(m.decision_line)||typeof m.decision_quote!=="string"||!m.decision_quote.trim()||m.decision_line<m.insert_before||m.decision_line>=m.insert_before+m.insert_count||!newLines[m.decision_line-1]?.includes(m.decision_quote)||m.meaning.length<30)throw Error('missing substantive revision evidence');
   }
   for(const m of p.line_replacements||[]){
    if(!m.path||m.path.includes('..')||m.path.includes('\\')||path.isAbsolute(m.path)||!/^[a-f0-9]{40}$/.test(m.from_sha)||!/^[a-f0-9]{40}$/.test(m.to_sha)||m.meaning?.length<30||!Array.isArray(m.changes)||m.changes.length<1)throw Error('invalid SHA-pinned same-line replacement');
@@ -87,19 +88,26 @@ export function applyEvidenceRevalidations(data,home=HOME){
   const loc=x.source_path||x.path;
   for(const m of revisions)if(m.path===loc){
    if(Number.isInteger(m.insert_before)){
-    // Full-file attestations are section- and line-pinned. A verified prefix
-    // insertion shifts the original anchors, while the FIRST reviewed section
-    // must also account for the newly added lines (not silently drop them).
+    // Use original coordinates. An insertion at a section start belongs
+    // to that section. A true append belongs to the final section.
     if(x.status==='FULL_FILE_EDITORIAL_ATTESTED'&&x.source_path===m.path&&x.git_blob_sha===m.from_sha){
-     x.source_line_count+=m.insert_count;
-     for(const [i,s] of (x.reviewed_sections||[]).entries()){
-      if(i>0)s.from+=m.insert_count;
-      s.to+=m.insert_count;
-      s.anchor_line+=m.insert_count;
-      if(i===0)s.meaning=(s.meaning||'')+'【後出前綴】'+m.meaning;
+     const at=m.insert_before,n=m.insert_count,sections=x.reviewed_sections;
+     const shift=line=>line>=at?line+n:line;
+     const owner=at===x.source_line_count+1?sections.at(-1):sections.find(s=>s.from<=at&&at<=s.to);
+     if(!owner)throw Error('insertion outside reviewed sections '+loc);
+     for(const s of sections){
+      if(s===owner){
+       s.to+=n;
+       s.meaning=(s.meaning||'')+(at===1?'【後出前綴】':'【後出增補】')+m.meaning;
+      }else{
+       s.from=shift(s.from);
+       s.to=shift(s.to);
+      }
+      s.anchor_line=shift(s.anchor_line);
      }
-     for(const u of x.semantic_quality_v2?.material_units||[])u.line+=m.insert_count;
-     for(const c of x.semantic_quality_v2?.countercheck_questions||[])c.line+=m.insert_count;
+     x.source_line_count+=n;
+     for(const u of x.semantic_quality_v2?.material_units||[])u.line=shift(u.line);
+     for(const c of x.semantic_quality_v2?.countercheck_questions||[])c.line=shift(c.line);
     }
     if(x.git_blob_sha===m.from_sha){
      x.git_blob_sha=m.to_sha;
