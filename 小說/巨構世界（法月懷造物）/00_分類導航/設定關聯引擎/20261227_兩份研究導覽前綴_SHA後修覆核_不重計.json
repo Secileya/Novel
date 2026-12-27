@@ -1,0 +1,31 @@
+{
+  "schema": "mega-source-revalidation-v1",
+  "date": "2026-12-27",
+  "editorial_not_canon": true,
+  "newly_accepted_source_count": 0,
+  "method": "對照12/20提交c1775e02fed88527b9ed88881cd7e7da5258a539與12/26新增ac8241b9c9c592e5c64f926e43b81b9fd52391f5及當前HEAD；兩檔分別只增加四／二行前綴，可逐位元還原先前Git blob。原始研究文字另存，來源 blob 1dd02a47a0a4c73f5940dccb2e06769d706b44f1。維持全部舊驗收紀錄，不宣告新增整檔語義驗收。",
+  "anchor_migrations": [
+    {
+      "path": "09_跨AI原始來源/README.md",
+      "from_sha": "3ce176ddcb33fbef02114c9c72c0bafd2b6adfa8",
+      "to_sha": "cf9378fc0fb37639c653a106bd9bd3b5e7ddf5fa",
+      "insert_before": 1,
+      "insert_count": 4,
+      "decision_line": 1,
+      "decision_quote": "2026-12-26",
+      "meaning": "十二月二十六日增加四行諾亞×艾莉維亞跨AI研究原文導覽，連至現存獨立非正史文字來源；完整還原前版且不改下方歷史正文、作者採用狀態、驗收計數。"
+    },
+    {
+      "path": "README.md",
+      "from_sha": "c64b5546c0cae93b6a3f9cd71207cd7078eaa0ad",
+      "to_sha": "0a87f1d5991ba75581541d957a9feb7d1d6097c3",
+      "insert_before": 1,
+      "insert_count": 2,
+      "decision_line": 1,
+      "decision_quote": "2026-12-26",
+      "meaning": "十二月二十六日增加兩行同一研究來源的專案首頁導覽，完整還原前版；非正史原文、候選試寫和作者後出修正仍依原件及既有決議，不增加驗收計數。"
+    }
+  ],
+  "attestation_replacements": [],
+  "claim_interpretations": {}
+}
