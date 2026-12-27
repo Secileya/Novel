@@ -1487,13 +1487,13 @@
   },
   "latest_progress": {
     "task_id": "NEXT-009",
-    "stage": "139_APPEND_AND_ARCHIVE_TEXT_CHECK__467_REGISTERED_OF_1963",
-    "scope": "139 稱呼末尾六行與原稿分開覆核。09 新增四份純文字逐份固定 SHA。以 Git 樹刷新盤點，未增加整檔驗收或正史。",
-    "commit": "0f94dec3919a72e2f3750905e95bc08865f20c3d",
-    "ci_result": "pending",
-    "ci_run_url": null,
-    "not_finished": "前筆 52104423023 停在 09 檔名。後續修復請按最新 main 查 Actions。1496 份未登記整檔驗收，與 CI 通過分開。",
-    "next_step": "先核對最新執行結果；設定研究由專案根 000_設定總檔 進入，依作者後修與完整原話比對。"
+    "stage": "139_AND_ARCHIVE_VERIFIED__467_REGISTERED_OF_1963",
+    "scope": "139 末尾六行、四份研究原件、來源盤點與日誌已通過 52105227570。根目錄 000_設定總檔 第十二節另接第三輪研究，屬候選。",
+    "commit": "4383c65da4ad05c73181f6ed02235c0d5ab78562",
+    "ci_result": "success",
+    "ci_run_url": "https://github.com/Secileya/Novel/actions/runs/52105227570",
+    "not_finished": "此收據只涵蓋上列修復提交，後續提交另查 Actions。1496 份整檔待審，研究不計入。",
+    "next_step": "先讀總檔第十二節與五處詳頁，對照候選前史與近處返抵證據，分開檢驗危機前提。"
   },
   "audited_batch_paths": [
     "00_分類導航/設定關聯引擎/20261109_171待深審_第四批跨源語義衝突與審核門檻.json",
@@ -1575,5 +1575,15 @@
     "ci_run_url": null,
     "not_finished": "新計入的來源仍需按原規則逐份覆核。目錄整理未新增語義驗收或正史認定。",
     "next_step": "需要繼續研究時，先讀上次編輯工作交接，按現有版本核對待審清單。"
+  },
+  "progress_before_52105227570": {
+    "task_id": "NEXT-009",
+    "stage": "139_APPEND_AND_ARCHIVE_TEXT_CHECK__467_REGISTERED_OF_1963",
+    "scope": "139 稱呼末尾六行與原稿分開覆核。09 新增四份純文字逐份固定 SHA。以 Git 樹刷新盤點，未增加整檔驗收或正史。",
+    "commit": "0f94dec3919a72e2f3750905e95bc08865f20c3d",
+    "ci_result": "pending",
+    "ci_run_url": null,
+    "not_finished": "前筆 52104423023 停在 09 檔名。後續修復請按最新 main 查 Actions。1496 份未登記整檔驗收，與 CI 通過分開。",
+    "next_step": "先核對最新執行結果；設定研究由專案根 000_設定總檔 進入，依作者後修與完整原話比對。"
   }
 }
