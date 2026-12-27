@@ -15,8 +15,22 @@ const should=['README.md','195_A_對話與核心決議_含031與189全文_2026-1
 '195_D_第三至六章QA_第七章保全與PR核驗_2026-11-05.md'].sort();
 const existing=fs.readdirSync(resolve(PROJECT,'09_跨AI原始來源')).sort();
 if(should.some(n=>!existing.includes(n)))err.push('09缺少原五檔封存來源');
+// Reviewed verbatim research exports. Keep the existing dated Markdown
+// policy for all other additions. Neither renaming nor editing is implicit.
+const textExports=new Map([
+ ['20261225-26_諾亞×艾莉維亞_互動原句試寫精華與方九莉雅敘事吸收總檔_非正史.txt','1dd02a47a0a4c73f5940dccb2e06769d706b44f1'],
+ ['20261226_Gemini討論_使用者回貼原件_01_貼上的文字 (1)(20261226-084327).txt','3ac5b3a22eeef524e037921ef41d342a2aa62647'],
+ ['20261226_Gemini討論_使用者回貼原件_02_貼上的文字 (2)(3).txt','c03834c2a7dc121b6cd020b4c25027e450e627a6'],
+ ['20261226_Gemini討論_使用者回貼原件_03_貼上的文字 (3).txt','fe8ea2fd7180b95506bdc47d314443a4c0968a09'],
+]);
+for(const [n,expected] of textExports){
+ if(!existing.includes(n)){err.push('09缺少已核原文 '+n);continue;}
+ const b=fs.readFileSync(resolve(PROJECT,'09_跨AI原始來源',n));
+ const actual=createHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex');
+ if(actual!==expected)err.push('09原文內容變更 '+n);
+}
 for(const n of existing.filter(n=>!should.includes(n))){
- if(!/^202\d{5}_.*\.md$/.test(n))err.push('09未識別新增原文 '+n);
+ if(!textExports.has(n)&&!/^202\d{5}_.*\.md$/.test(n))err.push('09未識別新增原文 '+n);
  const p='09_跨AI原始來源/'+n;
  const result=execFileSync('git',['ls-tree','HEAD','--',p],{cwd:PROJECT,encoding:'utf8'});
  if(!result.includes('blob'))err.push('09新增來源未納Git '+p);
