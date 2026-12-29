@@ -5,13 +5,14 @@
   "project_root": "小說/巨構世界（法月懷造物）",
   "manual_path": "00_分類導航/設定關聯引擎/AI接手_完整作業流程.md",
   "scope": "ALL_CURRENT_AND_FUTURE_SOURCE_FILES__FULL_FILE_SEMANTIC_ACCEPTANCE_AND_ALL_DOMAIN_GRAPH_INTEGRATION. Historical 164 vs 171 are only provenance cohorts; neither constitutes complete acceptance; first 335 has 2 attested, 333 pending. PREWRITE HOLD remains.",
-  "last_checked_head_before_handoff": "4ac4fa28a85ecaecc312b22e89dd0a6cb502fb68",
+  "last_checked_head_before_handoff": "1302bbfb5041693d353d54ef4364497a4fe58beb",
   "last_checked_successful_ci": {
-    "head_sha": "e7d0a82c88ac867c923737c2100f24a77dfc5d36",
-    "run_id": 43484555191,
-    "run_url": "https://github.com/Secileya/Novel/actions/runs/43484555191",
-    "drive_index_run_url": "https://github.com/Secileya/Novel/actions/runs/43484555161",
-    "result": "success"
+    "head_sha": "1302bbfb5041693d353d54ef4364497a4fe58beb",
+    "run_id": 52482756213,
+    "run_url": "https://github.com/Secileya/Novel/actions/runs/52482756213",
+    "result": "success",
+    "checks_passed": 69,
+    "drive_mirror_readback": "8/8 exact bytes on 2026-12-29"
   },
   "fact_snapshot": {
     "raw_source_files": 1976,
@@ -1487,13 +1488,13 @@
   },
   "latest_progress": {
     "task_id": "NEXT-009",
-    "stage": "SOURCE_INTAKE_REFRESH__467_REGISTERED_OF_1976",
-    "scope": "依 Git HEAD 重新盤點：來源 1963→1976，09 頂層原文 58→59；影像原件獨立驗證，不新增整檔語義驗收。",
-    "commit": "bfe077f1413fd472bb7a982bb68da2bce180df1f",
-    "ci_result": "pending",
-    "ci_run_url": null,
-    "not_finished": "1509 份待審；本次盤點提交仍需完整 CI 實證，Canon 及 PREWRITE HOLD 不變。",
-    "next_step": "核對此次提交的完整 CI 和搜尋回執；新增資料仍保留待驗狀態，後續研究按原來源與版本規則。"
+    "stage": "SOURCE_INTAKE_REFRESH_VERIFIED__467_REGISTERED_OF_1976",
+    "scope": "巨構搜尋器完整 CI 69 項成功（含真實 W01 十二區與舊九區查詢、11 份影像原件 SHA、來源盤點）；8 份修補檔於 GitHub 與 Drive 實際逐位元讀回一致。來源 1976、既有整檔驗收 467、待審 1509。",
+    "commit": "1302bbfb5041693d353d54ef4364497a4fe58beb",
+    "ci_result": "success",
+    "ci_run_url": "https://github.com/Secileya/Novel/actions/runs/52482756213",
+    "not_finished": "1509 份未完成整檔語義驗收；未修改小說正史或歷史原稿。此次 CI 證明機械與搜尋器驗證，不代替逐檔理解。",
+    "next_step": "後續新增來源後執行 AI接手_狀態檢查.mjs --refresh-source-counts 更新派生盤點，再依原本流程提交、驗證；研究仍須手動與引擎雙軌查原文。"
   },
   "audited_batch_paths": [
     "00_分類導航/設定關聯引擎/20261109_171待深審_第四批跨源語義衝突與審核門檻.json",
