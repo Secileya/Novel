@@ -52,6 +52,10 @@ jobs:
         run: node '小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/驗證來源後修覆核.mjs' --negative-test
       - name: Next AI handoff verifier syntax
         run: node --check '小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_狀態檢查.mjs'
+      - name: Execute live source inventory refresh and reject stale committed counts
+        run: |
+          node '小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_狀態檢查.mjs' --refresh-source-counts
+          git diff --exit-code
       - name: Machine-readable handoff board and source invariants
         run: node '小說/巨構世界（法月懷造物）/00_分類導航/設定關聯引擎/AI接手_狀態檢查.mjs' --check
       - name: Required per-turn remaining-work and next-step report
