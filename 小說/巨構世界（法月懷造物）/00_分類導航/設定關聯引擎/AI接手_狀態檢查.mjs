@@ -10,6 +10,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {buildLiveReviewReport} from './全量來源_動態納管與驗收.mjs';
+import {sourceRefreshPlan,sourceRefreshNegativeTests} from './AI接手_來源盤點刷新.mjs';
 const HOME=path.dirname(fileURLToPath(import.meta.url));
 const PROJECT=path.resolve(HOME,'../..');
 const B=JSON.parse(fs.readFileSync(path.join(HOME,'AI接手_工作板.json'),'utf8'));
@@ -32,6 +33,8 @@ let head='NOT_VERIFIED_GIT_CHECKOUT';
 try{head=execFileSync('git',['rev-parse','HEAD'],{cwd:PROJECT,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}
 catch{warnings.push('未取得本機git HEAD；請用GitHub連接器查main HEAD，不得自行推定')}
 const snapshot=B.fact_snapshot;
+// Only top-level original files count toward this legacy field; media folders/files are included in the full Git source universe.
+const directArchiveFileCount=fs.readdirSync(path.join(PROJECT,'09_跨AI原始來源'),{withFileTypes:true}).filter(e=>e.isFile()).length;
 const FULL=loadLedger(HOME);
 const historical171Paths=new Set(BACK.sources.map(x=>x.path));
 const editorialAccepted=FULL.records.filter(x=>x.status==='FULL_FILE_EDITORIAL_ATTESTED'&&historical171Paths.has(x.source_path)).length;
@@ -58,7 +61,7 @@ const latestDerivedMetrics={
   version_nodes:VER.records.length,
   audited_batched_claims:auditedRecords.length,
   audited_original_quote_anchors:auditedAnchorsCount,
-  original_archive_09_files:fs.readdirSync(path.join(PROJECT,'09_跨AI原始來源')).length,
+  original_archive_09_files:directArchiveFileCount,
   formal_novel_chapters:snapshot.canon_formal_chapters,
   prewrite_hold:snapshot.prewrite_hold,
   full_file_editorial_accepted:editorialAccepted,
@@ -81,7 +84,7 @@ const actualCoverage=Object.freeze({
   targeted_reviewed_claims:auditedRecords.length,
   verified_source_quotes:auditedAnchorsCount,
   version_decisions:VER.records.length,
-  original_archive_09_files:fs.readdirSync(path.join(PROJECT,'09_跨AI原始來源')).length,
+  original_archive_09_files:directArchiveFileCount,
   full_file_semantic_review_completed:'EDITORIAL_ATTESTED__NOT_AUTHOR_CANON_SIGNOFF',
   full_file_editorial_accepted:editorialAccepted,
   full_file_editorial_remaining:BACK.sources.length-editorialAccepted,
@@ -112,7 +115,7 @@ check('targeted_audit_records',auditedRecords.length,snapshot.targeted_audit_rec
 check('targeted_audit_verified_quotes',auditedAnchorsCount,snapshot.targeted_audit_verified_quotes);
 check('version_decision_nodes',VER.records.length,snapshot.version_decision_nodes);
 check('full_file_editorial_accepted',editorialAccepted,snapshot.full_file_editorial_accepted);
-check('nine_folder_files',fs.readdirSync(path.join(PROJECT,'09_跨AI原始來源')).length,snapshot.nine_folder_files);
+check('nine_folder_files',directArchiveFileCount,snapshot.nine_folder_files);
 if(snapshot.canon_formal_chapters!==0||snapshot.prewrite_hold!==true)
  faults.push('PREWRITE HOLD / 正式0章快照被更改：需要核對明確作者採案與現有正式正文真源');
 if(!fs.existsSync(path.join(HOME,'AI接手_完整作業流程.md')))
@@ -141,7 +144,29 @@ for(const task of B.tasks||[]){
 const allAudits=new Set(auditedRecords.map(x=>x.id));
 for(const v of VER.records)for(const id of v.related_audit_ids||[])
  if(!allAudits.has(id))faults.push(v.id+': audit ID not in reviewed evidence: '+id);
-if(args.includes('--metrics')){
+if(args.includes('--refresh-source-counts')){
+ if(!GLOBAL)throw Error('Live complete Git checkout required');
+ const date=new Date().toISOString().slice(0,10);
+ sourceRefreshNegativeTests(B,COVER,GLOBAL,directArchiveFileCount,head,date);
+ const plan=sourceRefreshPlan(B,COVER,GLOBAL,directArchiveFileCount,head,date,faults);
+ if(!plan.changed){console.log('Source counts already synchronized');}
+ else{
+  const files=['AI接手_工作板.json','語義覆蓋計數快照.json','AI接手_經驗更新日誌.jsonl','最新交接_請先讀.md'];
+  const before=new Map(files.map(n=>[n,fs.readFileSync(path.join(HOME,n))]));
+  const journal=before.get(files[2]).toString('utf8');
+  if(journal.split(/\r?\n/).filter(Boolean).some(l=>JSON.parse(l).batch===plan.entry.batch))throw Error('Duplicate source intake journal');
+  const write=(n,data)=>{const tmp=path.join(HOME,n+'.refresh-tmp');fs.writeFileSync(tmp,data);fs.renameSync(tmp,path.join(HOME,n));};
+  try{
+   write(files[0],JSON.stringify(plan.board,null,2)+'\n');
+   write(files[1],JSON.stringify(plan.coverage,null,2)+'\n');
+   write(files[2],journal.replace(/\s*$/,'')+'\n'+JSON.stringify(plan.entry)+'\n');
+   execFileSync(process.execPath,[path.join(HOME,'AI接手_最新交接產生器.mjs'),'--write'],{cwd:PROJECT,stdio:'inherit'});
+   execFileSync(process.execPath,[path.join(HOME,'AI接手_經驗回寫驗證.mjs'),'--check','--negative-test'],{cwd:PROJECT,stdio:'inherit'});
+   execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--check'],{cwd:PROJECT,stdio:'ignore'});
+  }catch(e){for(const [n,bytes] of before)write(n,bytes);throw e;}
+  console.log('Source count refresh complete; review and commit all four derived files, then verify CI.');
+ }
+}else if(args.includes('--metrics')){
  console.log(JSON.stringify({schema:'mega-derived-live-coverage-v1',git_head:head,
   historical_baseline_categories_335:derivedCategories,
   historical_baseline_metrics:latestDerivedMetrics,
